@@ -9,8 +9,11 @@ import {
   SESSION_ENDED,
   setAccountChangedHandler,
   setCurrentUserId,
+  setRequestTimeoutMs,
   setSessionExpiredHandler,
+  TIMED_OUT,
 } from '../src/api.ts'
+import { createLatest } from '../src/latest.ts'
 
 const realFetch = globalThis.fetch
 
@@ -29,6 +32,7 @@ afterEach(() => {
   setCurrentUserId(null)
   setSessionExpiredHandler(null)
   setAccountChangedHandler(null)
+  setRequestTimeoutMs(20_000)
 })
 
 test('Codex 12번: 성공 번호(200)인데 JSON 이 아니면(예: 화면 파일 HTML) 실패로 본다', async () => {
@@ -128,6 +132,33 @@ test('세션이 끝났다는 401(SESSION_ENDED)이면 서버의 까닭 문장을
   fakeFetch(() => new Response(JSON.stringify({ message: text, code: SESSION_ENDED }), { status: 401 }))
   await api('GET', '/api/notifications', undefined, { background: true })
   assert.deepEqual(told, [{ message: text, code: SESSION_ENDED }])
+})
+
+test('독립 리뷰 C15: 답이 오지 않으면 정한 시간 뒤에 기다리기를 멈추고 실패로 끝낸다 (화면의 저장 중 잠금이 풀린다)', async () => {
+  setCurrentUserId(7)
+  setRequestTimeoutMs(50)
+  // 연결이 멈춘 것처럼 답을 주지 않다가, 멈추라는 신호(abort)가 오면 그때 끝나는 가짜 fetch
+  globalThis.fetch = ((_url: string, init?: { signal?: AbortSignal }) =>
+    new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('멈춤', 'AbortError')))
+    })) as typeof fetch
+  const started = Date.now()
+  const result = await api('POST', '/api/schedules', { title: '치과' })
+  assert.equal(result.ok, false)
+  assert.equal(result.status, 0)
+  assert.equal(result.code, TIMED_OUT)
+  assert.match(result.message, /너무 늦어서/)
+  assert.ok(Date.now() - started < 2000)
+})
+
+test('독립 리뷰 C13: 먼저 보낸 요청의 답이 늦게 오면, 이미 반영한 나중 답을 덮지 않는다', () => {
+  const order = createLatest()
+  const poll = order.next() // 1분 조회를 보냄 (서버가 "안 읽음 3"을 읽음)
+  const read = order.next() // 그다음 읽음 처리를 보냄
+  assert.equal(order.apply(read), true) // 읽음 처리의 답(0)이 먼저 옴 → 반영
+  assert.equal(order.apply(poll), false) // 1분 조회의 답(3)이 늦게 옴 → 버림
+  const later = order.next()
+  assert.equal(order.apply(later), true) // 그 뒤의 조회는 반영
 })
 
 test('서버에 닿지 못하면 상태 0 과 안내 문장', async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type User } from './api'
+import { api, isStale, type User } from './api'
 import { colorOf } from './labelColors'
 
 // 서버가 주는 상황 하나와 그 상황의 기본 라벨
@@ -11,10 +11,13 @@ type SituationOption = {
 
 type Props = {
   onDone: (user: User) => void // 설문을 저장하면 부른다
+  onAlreadyDone: () => void // 다른 탭에서 이미 설문을 마쳤을 때(409) 부른다. App 이 회원 정보를 다시 받아 설문 화면을 닫는다
+  onLogout: () => void // "로그아웃" 버튼
 }
 
-// 처음 로그인했을 때 한 번 보이는 설문. 상황과 쓰는 방식을 고른다
-function SurveyForm({ onDone }: Props) {
+// 처음 로그인했을 때 한 번 보이는 설문. 상황과 쓰는 방식을 고른다.
+// 설문을 마치기 전에도 로그아웃할 수 있다 (여럿이 쓰는 PC 에서 잘못 로그인했을 때. 독립 리뷰 A7)
+function SurveyForm({ onDone, onAlreadyDone, onLogout }: Props) {
   const [options, setOptions] = useState<SituationOption[] | null>(null)
   const [situation, setSituation] = useState('')
   const [useType, setUseType] = useState('')
@@ -57,6 +60,10 @@ function SurveyForm({ onDone }: Props) {
       onDone(result.data)
     } else {
       setError(result.message)
+      // 409 = 다른 탭에서 이미 설문을 마쳤다. 설문은 한 번만이라 저장되지 않았다. 지금 회원 정보를 다시 받아 설문 화면을 닫는다
+      if (isStale(result, [409])) {
+        onAlreadyDone()
+      }
     }
   }
 
@@ -143,6 +150,10 @@ function SurveyForm({ onDone }: Props) {
           {sending ? '저장하는 중...' : '시작하기'}
         </button>
       </form>
+
+      <button type="button" className="btn-secondary logout" disabled={sending} onClick={onLogout}>
+        로그아웃
+      </button>
     </main>
   )
 }

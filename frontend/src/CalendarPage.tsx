@@ -171,8 +171,12 @@ function CalendarPage() {
     return true
   }
 
-  // 일정 지우기. 화면이 받은 판 번호를 같이 보낸다
+  // 일정 지우기. 먼저 한 번 묻는다 (휴대폰에서 바로 옆의 "고치기"를 누르려다 잘못 누르는 일이 있다. 되돌리기는 없다 — 독립 리뷰 C10).
+  // 화면이 받은 판 번호를 같이 보낸다
   async function deleteSchedule(schedule: Schedule) {
+    if (!window.confirm(`'${schedule.title}' 일정을 지울까요? 지우면 되돌릴 수 없어요.`)) {
+      return
+    }
     setBusy(true)
     setPanelError('')
     const result = await api<null>('DELETE', `/api/schedules/${schedule.id}?revision=${schedule.revision}`)

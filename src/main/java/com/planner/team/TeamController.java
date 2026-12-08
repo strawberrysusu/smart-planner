@@ -58,9 +58,10 @@ public class TeamController {
     // 팀 만들기
     @PostMapping
     public ResponseEntity<?> create(@RequestBody CreateTeamRequest request, HttpServletRequest httpRequest) {
-        String name = request == null || request.name() == null ? "" : request.name().trim();
+        // 보이지 않는 글자를 빼고 앞뒤 빈칸(전각 빈칸 포함)을 뗀 이름. 빈칸·보이지 않는 글자로만 된 이름은 받지 않는다 (독립 리뷰 E5)
+        String name = request == null || request.name() == null ? "" : Letters.clean(request.name());
         // 글자 수는 사람이 보는 글자로 센다 (Letters 참고)
-        if (name.isEmpty() || Letters.count(name) > 20) {
+        if (name.isEmpty() || !Letters.hasVisible(name) || Letters.count(name) > 20) {
             return status(HttpStatus.BAD_REQUEST, "팀 이름은 1~20자로 입력해 주세요.");
         }
         Long userId = LoginSession.getUserId(httpRequest);

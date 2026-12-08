@@ -47,6 +47,11 @@ public class SurveyController {
         // 회원 번호는 화면이 보낸 값이 아니라 세션에서 꺼낸다
         Long userId = LoginSession.getUserId(httpRequest);
         User user = surveyService.complete(userId, situation, useType);
+        if (user == null) {
+            // 이미 설문을 마쳤다 (다른 탭에서). 화면은 이 답을 받으면 지금 회원 정보를 다시 받아 와서 설문 화면을 닫는다
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(new MessageResponse("이미 설문을 마쳤어요. 상황과 쓰는 방식은 메뉴 > 설정에서 바꿀 수 있어요."));
+        }
         return ResponseEntity.ok(UserResponse.from(user));
     }
 

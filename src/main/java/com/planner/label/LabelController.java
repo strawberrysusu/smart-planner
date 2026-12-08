@@ -41,7 +41,7 @@ public class LabelController {
         }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
-            labelService.create(userId, request.name().trim(), request.color());
+            labelService.create(userId, Letters.clean(request.name()), request.color());
         } catch (LabelRuleException e) {
             return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
@@ -74,7 +74,7 @@ public class LabelController {
         }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
-            labelService.update(userId, id, request.name().trim(), request.color());
+            labelService.update(userId, id, Letters.clean(request.name()), request.color());
         } catch (LabelRuleException e) {
             return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
@@ -95,13 +95,15 @@ public class LabelController {
         return ResponseEntity.ok(listOf(userId));
     }
 
-    // 이름과 색 검사. 문제가 있으면 안내 문장을, 없으면 null
+    // 이름과 색 검사. 문제가 있으면 안내 문장을, 없으면 null.
+    // 이름은 보이지 않는 글자를 빼고 앞뒤 빈칸을 뗀 뒤(Letters.clean) 검사하고 그대로 저장한다.
+    // 빈칸·보이지 않는 글자·한글 채움 문자(ㅤ)로만 된 이름은 받지 않는다 (독립 리뷰 E5: 달력에 빈 이름표가 보였다)
     private String validate(LabelRequest request) {
-        if (request == null || request.name() == null || request.name().isBlank()) {
+        if (request == null || request.name() == null || !Letters.hasVisible(Letters.clean(request.name()))) {
             return "라벨 이름을 입력해 주세요.";
         }
         // 글자 수는 사람이 보는 글자로 센다 (Letters 참고)
-        if (Letters.count(request.name().trim()) > Label.NAME_MAX) {
+        if (Letters.count(Letters.clean(request.name())) > Label.NAME_MAX) {
             return "라벨 이름은 " + Label.NAME_MAX + "자 이하여야 합니다.";
         }
         if (request.color() == null || !Label.COLORS.contains(request.color())) {

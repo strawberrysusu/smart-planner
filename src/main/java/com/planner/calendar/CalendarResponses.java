@@ -37,16 +37,17 @@ public final class CalendarResponses {
     }
 
     // 팀 캘린더에 보이는 일정 하나. 알림 설정은 팀원에게 보내지 않는다.
-    // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"이 들어간다 (시간은 보인다)
+    // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"이 들어가고 일정 번호(id)도 보내지 않는다(null). 시간은 보인다.
+    // 번호가 그대로면, 공유일 때 본 일정이 나중에 "나만 보기"로 바뀌어도 같은 번호로 어디로 옮겼는지 알아볼 수 있었다 (독립 리뷰 D12)
     public record TeamScheduleResponse(Long id, String date, String startTime, String endTime, String title,
             boolean privateToMe) {
 
         public static final String HIDDEN_TITLE = "비공개 일정";
 
-        // viewerId = 팀 캘린더를 보는 사람. 자기 일정은 "나만 보기"여도 제목이 그대로 보인다
+        // viewerId = 팀 캘린더를 보는 사람. 자기 일정은 "나만 보기"여도 제목과 번호가 그대로 보인다
         public static TeamScheduleResponse from(Schedule schedule, Long viewerId) {
             boolean hidden = schedule.isPrivateToMe() && !schedule.getUserId().equals(viewerId);
-            return new TeamScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(),
+            return new TeamScheduleResponse(hidden ? null : schedule.getId(), schedule.getScheduleDate().toString(),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
                     hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe());
         }

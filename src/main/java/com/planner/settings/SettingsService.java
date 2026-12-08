@@ -123,7 +123,10 @@ public class SettingsService {
         int added = 0;
         int skippedForLimit = 0;
         for (PresetLabel preset : presetLabelRepository.findBySituationOrderBySortOrderAsc(situation.name())) {
-            if (hasName(labels, preset.getName())) {
+            // 자바의 비교(대소문자 무시)에 더해 DB 에도 묻는다. 운영 MySQL 은 악센트·보이지 않는 글자를 무시하고 비교해서,
+            // 자바는 다르다고 본 이름을 "같은 이름 금지" 약속에 걸리는 이름으로 볼 수 있다 (독립 리뷰 B6·E4).
+            // 회원 줄을 잠근 뒤라 그사이 다른 요청이 라벨을 만들 수 없다
+            if (hasName(labels, preset.getName()) || labelRepository.existsByUserIdAndName(userId, preset.getName())) {
                 continue;
             }
             if (count >= Label.MAX_PER_USER) {

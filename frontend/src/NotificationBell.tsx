@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { shortDateTime } from './dates'
+import { createLatest } from './latest'
 import type { NotificationItem, NotificationList } from './types'
 
 // 안 읽은 알림 수를 다시 받아 오는 간격 (60초)
@@ -20,6 +21,8 @@ function NotificationBell() {
   const buttonRef = useRef<HTMLButtonElement>(null)
   // 목록을 열 때마다 1씩 늘어나는 번호. 닫았다가 다시 열었을 때 앞서 보낸 요청의 답이 늦게 와도 무시하려고 쓴다
   const openCount = useRef(0)
+  // 안 읽은 수를 바꾸는 요청(1분 조회, 목록 받기, 읽음 처리)의 순서표. 먼저 보낸 요청의 답이 늦게 와서 더 새 숫자를 덮지 않게 한다
+  const unreadOrder = useRef(createLatest())
 
   // 안 읽은 수를 처음 한 번, 그리고 60초마다 받아 온다.
   // 사람이 누른 요청이 아니므로 background 로 보낸다. 그래야 창을 띄워 두기만 한 채 30분이 지나면 로그인이 풀린다
@@ -29,9 +32,10 @@ function NotificationBell() {
       if (document.visibilityState !== 'visible') {
         return
       }
+      const seq = unreadOrder.current.next()
       const result = await api<NotificationList>('GET', '/api/notifications', undefined, { background: true })
       // 서버에 닿지 못했으면 조용히 넘어가고 1분 뒤에 다시 묻는다
-      if (!cancelled && result.ok && result.data !== null) {
+      if (!cancelled && result.ok && result.data !== null && unreadOrder.current.apply(seq)) {
         setUnread(result.data.unreadCount)
       }
     }
@@ -85,6 +89,7 @@ function NotificationBell() {
     setError('')
     setLeft(0)
 
+    const listSeq = unreadOrder.current.next()
     const result = await api<NotificationList>('GET', '/api/notifications')
     if (openCount.current !== mine) {
       return
@@ -96,13 +101,21 @@ function NotificationBell() {
     // 목록은 받아 온 그대로(안 읽은 것은 진하게, 맨 위에) 보여 주고,
     // 서버에는 "이번에 보여 준 안 읽은 알림은 이것들"이라고 번호로 알린다. 목록에 들지 못한 알림은 안 읽은 채로 남는다
     setItems(result.data.items)
-    setUnread(result.data.unreadCount)
+    if (unreadOrder.current.apply(listSeq)) {
+      setUnread(result.data.unreadCount)
+    }
     const shownUnread = result.data.items.filter((item) => !item.read).map((item) => item.id)
     if (shownUnread.length > 0) {
+      const readSeq = unreadOrder.current.next()
       const marked = await api<NotificationList>('POST', '/api/notifications/read', { ids: shownUnread })
-      if (openCount.current === mine && marked.ok && marked.data !== null) {
-        setUnread(marked.data.unreadCount)
-        setLeft(marked.data.unreadCount)
+      if (marked.ok && marked.data !== null) {
+        // 종 위의 숫자는 목록을 닫았어도 바꾼다 (서버는 이미 읽음으로 바꿨다. 예전에는 닫으면 예전 숫자가 1분 동안 남았다)
+        if (unreadOrder.current.apply(readSeq)) {
+          setUnread(marked.data.unreadCount)
+        }
+        if (openCount.current === mine) {
+          setLeft(marked.data.unreadCount)
+        }
       }
     }
   }

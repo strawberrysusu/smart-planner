@@ -21,6 +21,9 @@ public interface LabelRepository extends JpaRepository<Label, Long> {
     // 이 회원에게 라벨이 하나라도 있는지
     boolean existsByUserId(Long userId);
 
+    // 이 회원에게 이 이름의 라벨이 있는지. DB 가 비교하므로 운영 MySQL 에서는 "같은 이름 금지" 약속과 같은 기준이다
+    boolean existsByUserIdAndName(Long userId, String name);
+
     // 이 회원의 라벨 수
     long countByUserId(Long userId);
 

@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -151,8 +152,15 @@ public class SettingsController {
             return message(HttpStatus.BAD_REQUEST, "상황을 골라 주세요.");
         }
         boolean addPresets = Boolean.TRUE.equals(request.addPresetLabels());
-        SituationChange change = settingsService.changeSituation(LoginSession.getUserId(httpRequest), situation,
-                addPresets);
+        SituationChange change;
+        try {
+            change = settingsService.changeSituation(LoginSession.getUserId(httpRequest), situation, addPresets);
+        } catch (DataIntegrityViolationException e) {
+            // 위의 검사를 지나서도 "같은 이름 금지" 약속에 걸린 경우 (DB 가 자바와 다르게 같은 이름으로 본 경우).
+            // 상황 바꾸기도 함께 취소되었다. 예전에는 500 이었다 (독립 리뷰 B6·E4)
+            return message(HttpStatus.CONFLICT,
+                    "기본 라벨 중에 이미 있는 라벨과 같은 이름이 있어서 바꾸지 못했습니다. '기본 라벨도 더하기'를 끄고 다시 해 주세요.");
+        }
         return ResponseEntity.ok(new SituationResponse(UserResponse.from(change.user()), change.addedLabels(),
                 change.skippedForLimit()));
     }

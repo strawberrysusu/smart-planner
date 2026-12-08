@@ -172,11 +172,13 @@ public class CalendarController {
                 return "끝나는 시각은 시작 시각과 달라야 합니다.";
             }
         }
-        if (request.title() == null || request.title().isBlank()) {
+        // 제목은 보이지 않는 글자를 빼고 앞뒤 빈칸을 뗀 뒤(Letters.clean) 검사하고 그대로 저장한다.
+        // 빈칸·보이지 않는 글자로만 된 제목은 받지 않는다 (독립 리뷰 E5: 팀원에게 제목 없는 일정이 보였다)
+        if (request.title() == null || !Letters.hasVisible(Letters.clean(request.title()))) {
             return "일정 제목을 입력해 주세요.";
         }
         // 글자 수는 사람이 보는 글자로 센다 (Letters 참고)
-        if (Letters.count(request.title().trim()) > 50) {
+        if (Letters.count(Letters.clean(request.title())) > 50) {
             return "일정 제목은 50자 이하여야 합니다.";
         }
         // 알림은 비워 두거나(알림 없음) 정해 둔 값 중 하나여야 한다
@@ -189,7 +191,7 @@ public class CalendarController {
     // 검사를 통과한 글자 값을 날짜·시각 값으로 바꾼다
     private ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), request.title().trim(), request.remindMinutes(), privateToMe);
+                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe);
     }
 
     // 끝나는 시각이 비어 있으면 null

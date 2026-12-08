@@ -86,18 +86,24 @@ class SurveyApiTests {
         return labelRepository.findByUserIdOrderBySortOrderAsc(userId);
     }
 
+    // 독립 리뷰 C5: 다른 탭에 남아 있던 설문 화면이 나중에 저장하면 이미 고른 상황을 덮어썼다.
+    // 설문은 처음 한 번만이다. 두 번째는 409 이고 처음 답과 라벨이 그대로 남는다
     @Test
-    void submittingTwiceDoesNotCopyLabelsTwice() throws Exception {
+    void submittingTwiceIsRefusedAndKeepsTheFirstAnswer() throws Exception {
         MockHttpSession session = TestAccounts.surveyed(mvc, "survey-twice@example.com", "두번", "SHIFT_WORKER", "SOLO");
 
         mvc.perform(post("/api/survey")
                         .session(session)
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"situation\":\"SHIFT_WORKER\",\"useType\":\"TEAM\"}"))
-                .andExpect(status().isOk());
+                        .content("{\"situation\":\"STUDENT\",\"useType\":\"TEAM\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("이미 설문을 마쳤어요. 상황과 쓰는 방식은 메뉴 > 설정에서 바꿀 수 있어요."));
 
         assertThat(labelsOf("survey-twice@example.com")).hasSize(6);
+        mvc.perform(get("/api/auth/me").session(session))
+                .andExpect(jsonPath("$.situation").value("SHIFT_WORKER"))
+                .andExpect(jsonPath("$.useType").value("SOLO"));
     }
 
     @Test

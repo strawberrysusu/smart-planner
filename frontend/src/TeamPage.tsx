@@ -383,8 +383,9 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
                     </div>
                     {schedules.length > 0 && (
                       <ul className="schedule-list compact">
-                        {schedules.map((s) => (
-                          <li key={s.id}>
+                        {/* 남의 "나만 보기" 일정은 번호(id)가 오지 않아서 순서로 구분한다 */}
+                        {schedules.map((s, i) => (
+                          <li key={s.id ?? `hidden-${i}`}>
                             <span className="time">{timeRange(s)}</span>
                             <span className={s.privateToMe && member.userId !== meId ? 'schedule-title hidden-title' : 'schedule-title'}>
                               {s.title}

@@ -70,6 +70,19 @@ export function setAccountChangedHandler(handler: (() => void) | null) {
   onAccountChanged = handler
 }
 
+// 답을 기다리는 가장 긴 시간 (20초). 이보다 늦으면 기다리기를 멈추고 실패로 끝낸다.
+// 휴대폰이 지하철에서 연결이 멈추면 답이 몇 분씩 오지 않아서, 그동안 저장 중(busy)으로 잠긴 화면을 아무것도 누를 수 없었다 (독립 리뷰 C15)
+let requestTimeoutMs = 20_000
+
+// 자동 테스트가 기다리는 시간을 짧게 바꿀 때 쓴다
+export function setRequestTimeoutMs(ms: number) {
+  requestTimeoutMs = ms
+}
+
+// 기다리기를 멈췄을 때의 이름과 안내. 서버는 이미 저장했을 수도 있어서, 다시 하기 전에 확인하라고 알려 준다
+export const TIMED_OUT = 'TIMED_OUT'
+const TIMED_OUT_MESSAGE = '응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요.'
+
 // 요청을 보낸 뒤 이 탭에서 로그아웃하거나 다른 계정으로 바뀌었으면, 늦게 온 답은 예전 계정의 것이라 쓰지 않는다
 function staleResult<T>(): ApiResult<T> {
   return {
@@ -104,19 +117,28 @@ export async function api<T>(
 
   let response: Response
   let text: string
+  // 정한 시간이 지나도 답(내용까지)을 다 받지 못하면 요청을 멈춘다
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), requestTimeoutMs)
   try {
     response = await fetch(path, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
+      signal: controller.signal,
     })
     text = await response.text()
   } catch {
-    // 요청이 서버에 닿지도 못했거나, 답을 받는 도중에 끊긴 경우
+    // 요청이 서버에 닿지도 못했거나, 답을 받는 도중에 끊겼거나, 너무 늦어서 멈춘 경우
     if (sentAs !== currentUserId) {
       return staleResult()
     }
+    if (controller.signal.aborted) {
+      return { ok: false, status: 0, data: null, message: TIMED_OUT_MESSAGE, code: TIMED_OUT }
+    }
     return { ok: false, status: 0, data: null, message: '서버에 연결할 수 없습니다.', code: '' }
+  } finally {
+    clearTimeout(timer)
   }
 
   // 기다리는 사이 이 탭에서 로그아웃했거나 다른 계정으로 바뀌었다

@@ -30,9 +30,9 @@ export type Schedule = {
 }
 
 // 팀 캘린더에 보이는 일정 하나. 알림 설정은 오지 않는다.
-// 남의 "나만 보기" 일정은 title 이 "비공개 일정"으로 온다 (privateToMe = true)
+// 남의 "나만 보기" 일정은 title 이 "비공개 일정"으로, id 는 null 로 온다 (privateToMe = true)
 export type TeamSchedule = {
-  id: number
+  id: number | null
   date: string
   startTime: string
   endTime: string | null

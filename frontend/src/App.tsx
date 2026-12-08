@@ -112,6 +112,10 @@ function App() {
           setTab('calendar')
           setNotice('')
           setBanner(`다른 탭에서 ${user.nickname} 계정으로 로그인해서, 이 탭도 ${user.nickname} 계정 화면으로 바꿨어요.`)
+        } else {
+          // 같은 계정이어도 다른 탭에서 바뀐 것(설문을 마침, 닉네임)은 받아 둔다. 번호가 같아서 화면을 처음부터 다시 그리지는 않는다.
+          // 그래서 다른 탭에서 설문을 마쳤으면 이 탭의 설문 화면이 닫힌다 (독립 리뷰 C5)
+          setMe((prev) => (prev && prev.id === user.id && JSON.stringify(prev) !== JSON.stringify(user) ? user : prev))
         }
       } else if (result.status === 401 && getCurrentUserId() !== null) {
         // 아무도 로그인해 있지 않다 (다른 탭에서 로그아웃했거나 로그인이 풀림)
@@ -282,6 +286,8 @@ function App() {
           // 팀으로 쓰겠다고 했으면 팀 화면부터 보여 준다
           setTab(user.useType === 'TEAM' ? 'team' : 'calendar')
         }}
+        onAlreadyDone={() => recheckAccount('visible')}
+        onLogout={logout}
       />
     )
   }
