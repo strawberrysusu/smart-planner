@@ -132,6 +132,22 @@ class ReminderMailTests {
         assertThat(mail.getText()).startsWith("10분 뒤 일정: 1월 10일 09:00 아침 회의");
     }
 
+    // Codex 18번: 알림 작업은 한 차례를 시작한 시각(now) 하나로 "늦었는지"를 판단했다. 앞의 메일들이 오래 걸려(한 통에 최대 5초)
+    // 이 일정의 메일을 보낼 차례가 됐을 때 이미 일정이 시작했어도 메일이 갔다.
+    // 이제는 메일마다 보내기 직전에 시계를 다시 본다. 여기서는 실제 시계(지금)보다 과거의 일정으로 그 순간을 흉내 낸다:
+    // 작업이 시작한 09:55 에는 아직 시작 전이라 화면 알림은 생기지만, 메일을 보내려는 지금은 이미 지난 일정이다
+    @Test
+    void mailIsSkippedWhenTheScheduleStartedBeforeItsTurn() throws Exception {
+        MockHttpSession on = TestAccounts.surveyed(mvc, "mail-late@example.com", "늦은메일", "STUDENT", "SOLO");
+        turnOnEmail("mail-late@example.com");
+        createSchedule(on, "2020-01-10", "10:00", "이미 시작한 일정");
+
+        reminderService.sendDueReminders(LocalDateTime.of(2020, 1, 10, 9, 55));
+
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(userIdOf(on))).hasSize(1);
+        assertThat(fakeMailSender.sent).isEmpty();
+    }
+
     @Test
     void failedMailKeepsTheNotificationAndIsNotRetried() throws Exception {
         MockHttpSession on = TestAccounts.surveyed(mvc, "mail-fail@example.com", "실패", "STUDENT", "SOLO");

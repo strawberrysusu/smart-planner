@@ -1,7 +1,9 @@
 package com.planner.notification;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.slf4j.Logger;
@@ -23,7 +25,9 @@ import com.planner.user.UserRepository;
 //   표시가 없을 때만 남길 수 있게 해서, 작업이 두 번 겹치거나 서버를 다시 켜도 두 번 알리지 않는다
 // - 서버가 꺼져 있다가 늦게 켜졌을 때: 일정이 아직 시작 전이면 늦게라도 알리고,
 //   이미 시작 시각이 지났으면 알리지 않고 "처리했다"는 표시만 남긴다 (지난 일정 알림이 한꺼번에 쏟아지지 않게)
-// - 메일은 알림을 DB에 저장한 다음에 보낸다. 메일이 실패해도 화면 안 알림은 남고, 메일을 다시 보내지는 않는다
+// - 메일은 이번 차례의 알림을 DB에 모두 저장한 다음에 보낸다. 메일이 실패해도 화면 안 알림은 남고, 메일을 다시 보내지는 않는다
+// - 메일 한 통은 메일 서버가 느리면 몇 초씩 걸릴 수 있다. 그래서 메일마다 보내기 직전에 시계를 다시 보고,
+//   그사이 일정이 이미 시작했으면 그 메일은 보내지 않는다 (화면 안 알림은 남는다)
 @Service
 public class ReminderService {
 
@@ -38,74 +42,93 @@ public class ReminderService {
     private final ReminderMailer mailer;
     // "이 안의 일은 전부 되거나 전부 안 된다"를 코드 안에서 직접 정할 때 쓰는 도구 (@Transactional 과 같은 일)
     private final TransactionTemplate transaction;
+    // 메일을 보내기 직전에 "지금"을 다시 잴 때 쓰는 시계 (한국 시간)
+    private final Clock clock;
 
     public ReminderService(ScheduleRepository scheduleRepository, NotificationRepository notificationRepository,
-            UserRepository userRepository, ReminderMailer mailer, TransactionTemplate transaction) {
+            UserRepository userRepository, ReminderMailer mailer, TransactionTemplate transaction, Clock clock) {
         this.scheduleRepository = scheduleRepository;
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
         this.mailer = mailer;
         this.transaction = transaction;
+        this.clock = clock;
+    }
+
+    // 알림 하나를 만든 결과. 메일을 보낼 때 쓴다 (startAt = 일정이 시작하는 시각)
+    private record Created(Long userId, String message, LocalDateTime startAt) {
     }
 
     // now 를 "지금"으로 보고, 알릴 때가 된 일정들을 처리한다. 새로 만든 알림 수를 돌려준다.
     // 테스트는 now 에 정해 둔 시각을 넣어서 부른다
     public int sendDueReminders(LocalDateTime now) {
+        // 1. 화면 안 알림부터 전부 만든다 (DB 일만 해서 금방 끝난다)
         List<Schedule> due = scheduleRepository.findDueReminders(now, PageRequest.of(0, BATCH_SIZE));
-        int created = 0;
+        List<Created> created = new ArrayList<>();
         for (Schedule schedule : due) {
             try {
-                if (remindOne(schedule, now)) {
-                    created++;
+                Created one = remindOne(schedule, now);
+                if (one != null) {
+                    created.add(one);
                 }
             } catch (RuntimeException e) {
                 // 한 일정에서 문제가 생겨도 나머지 일정은 계속 처리한다
                 log.warn("일정 {}번의 알림을 처리하지 못했습니다.", schedule.getId(), e);
             }
         }
-        if (created > 0) {
-            log.info("알림 {}개를 만들었습니다.", created);
+        if (!created.isEmpty()) {
+            log.info("알림 {}개를 만들었습니다.", created.size());
         }
-        return created;
+
+        // 2. 그다음 메일을 보낸다
+        for (Created one : created) {
+            sendMail(one, now);
+        }
+        return created.size();
     }
 
-    // 일정 하나를 처리한다. 알림을 새로 만들었으면 true
-    private boolean remindOne(Schedule schedule, LocalDateTime now) {
-        // 이미 시작했으면 너무 늦은 것이다. 알림은 만들지 않고 표시만 남긴다
-        boolean tooLate = !now.isBefore(schedule.getStartAt());
-        String message = tooLate ? null : messageOf(schedule, now);
-
-        Notification saved = transaction.execute(status -> {
-            // 표시를 남기는 데 성공한 쪽(1)만 다음으로 간다. 0이면 다른 쪽이 이미 처리했거나 일정 시각이 바뀐 것이다
+    // 일정 하나를 처리한다. 알림을 새로 만들었으면 그 내용을, 아니면 null 을 돌려준다
+    private Created remindOne(Schedule schedule, LocalDateTime now) {
+        return transaction.execute(status -> {
+            // 표시를 남기는 데 성공한 쪽(1)만 다음으로 간다. 0이면 다른 쪽이 이미 처리했거나 일정 시각이 바뀐 것이다.
+            // 회원이 이 일정을 고치는 중이면(일정 줄 잠금) 그 일이 끝날 때까지 기다렸다가, 바뀐 뒤의 값으로 판단한다
             if (scheduleRepository.markReminded(schedule.getId(), schedule.getRemindAt(), now) == 0) {
                 return null;
             }
-            if (tooLate) {
+            // 표시를 남긴 뒤 일정을 다시 읽는다. 처음 목록을 읽은 뒤 회원이 제목을 고쳤어도 지금 제목으로 알린다
+            Schedule current = scheduleRepository.findById(schedule.getId()).orElse(null);
+            // 이미 시작했으면 너무 늦은 것이다. 알림은 만들지 않고 표시만 남긴다
+            if (current == null || !now.isBefore(current.getStartAt())) {
                 return null;
             }
-            return notificationRepository.save(new Notification(schedule.getUserId(), schedule.getId(), message, now));
+            String message = messageOf(current, now);
+            notificationRepository.save(new Notification(current.getUserId(), current.getId(), message, now));
+            return new Created(current.getUserId(), message, current.getStartAt());
         });
-        if (saved == null) {
-            return false;
-        }
-
-        sendMail(schedule.getUserId(), message);
-        return true;
     }
 
     // 회원이 이메일 알림을 켰고 서버가 메일을 보낼 수 있으면 메일도 보낸다
-    private void sendMail(Long userId, String message) {
+    private void sendMail(Created one, LocalDateTime now) {
         if (!mailer.isAvailable()) {
             return;
         }
-        User user = userRepository.findById(userId).orElse(null);
+        // 보내기 직전에 시계를 다시 본다. 앞의 메일들이 오래 걸려서 그사이 일정이 시작했으면 이 메일은 보내지 않는다
+        LocalDateTime sendingAt = LocalDateTime.now(clock);
+        if (sendingAt.isBefore(now)) {
+            sendingAt = now;
+        }
+        if (!sendingAt.isBefore(one.startAt())) {
+            log.info("회원 {}번의 일정이 이미 시작해서 알림 메일은 보내지 않았습니다.", one.userId());
+            return;
+        }
+        User user = userRepository.findById(one.userId()).orElse(null);
         if (user == null || !user.isEmailNotify()) {
             return;
         }
         try {
-            mailer.send(user.getEmail(), message);
+            mailer.send(user.getEmail(), one.message());
         } catch (MailException e) {
-            log.warn("회원 {}번에게 알림 메일을 보내지 못했습니다: {}", userId, e.getMessage());
+            log.warn("회원 {}번에게 알림 메일을 보내지 못했습니다: {}", one.userId(), e.getMessage());
         }
     }
 

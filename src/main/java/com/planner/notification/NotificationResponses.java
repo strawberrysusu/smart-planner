@@ -24,8 +24,8 @@ public final class NotificationResponses {
         }
     }
 
-    // 읽음 처리할 때 화면이 보내는 값. upToId = 화면이 받아 간 알림 중 가장 큰 번호 (없으면 전부)
-    public record ReadRequest(Long upToId) {
+    // 읽음 처리할 때 화면이 보내는 값. ids = 화면이 목록에서 보여 준 안 읽은 알림 번호들
+    public record ReadRequest(List<Long> ids) {
     }
 
 }

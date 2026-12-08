@@ -6,7 +6,7 @@ import type { NotificationItem, NotificationList } from './types'
 // 안 읽은 알림 수를 다시 받아 오는 간격 (60초)
 const REFRESH_MS = 60_000
 
-// 화면 오른쪽 위의 종 버튼. 안 읽은 알림 수를 보여 주고, 누르면 알림 목록이 열린다.
+// 화면 오른쪽 위의 종 버튼. 안 읽은 알림 수를 보여 주고, 누르면 알림 목록(안 읽은 것 먼저, 최대 30개)이 열린다.
 // 로그인한 동안 60초마다 서버에 다시 묻는다. 다른 탭을 보고 있거나 창을 내려 두었을 때는 묻지 않는다
 function NotificationBell() {
   const [unread, setUnread] = useState(0)
@@ -14,6 +14,8 @@ function NotificationBell() {
   // 목록을 열 때 받아 온 알림들. null = 받는 중
   const [items, setItems] = useState<NotificationItem[] | null>(null)
   const [error, setError] = useState('')
+  // 이번에 열었을 때 목록에 다 들지 못해 아직 안 읽은 채로 남은 알림 수
+  const [left, setLeft] = useState(0)
   const boxRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
   // 목록을 열 때마다 1씩 늘어나는 번호. 닫았다가 다시 열었을 때 앞서 보낸 요청의 답이 늦게 와도 무시하려고 쓴다
@@ -80,6 +82,7 @@ function NotificationBell() {
     setOpen(true)
     setItems(null)
     setError('')
+    setLeft(0)
 
     const result = await api<NotificationList>('GET', '/api/notifications')
     if (openCount.current !== mine) {
@@ -89,14 +92,16 @@ function NotificationBell() {
       setError(result.message)
       return
     }
-    // 목록은 받아 온 그대로(안 읽은 것은 진하게) 보여 주고, 서버에는 "여기까지 봤다"고 알린다
+    // 목록은 받아 온 그대로(안 읽은 것은 진하게, 맨 위에) 보여 주고,
+    // 서버에는 "이번에 보여 준 안 읽은 알림은 이것들"이라고 번호로 알린다. 목록에 들지 못한 알림은 안 읽은 채로 남는다
     setItems(result.data.items)
     setUnread(result.data.unreadCount)
-    const newest = result.data.items[0]
-    if (result.data.unreadCount > 0 && newest !== undefined) {
-      const marked = await api<NotificationList>('POST', '/api/notifications/read-all', { upToId: newest.id })
+    const shownUnread = result.data.items.filter((item) => !item.read).map((item) => item.id)
+    if (shownUnread.length > 0) {
+      const marked = await api<NotificationList>('POST', '/api/notifications/read', { ids: shownUnread })
       if (openCount.current === mine && marked.ok && marked.data !== null) {
         setUnread(marked.data.unreadCount)
+        setLeft(marked.data.unreadCount)
       }
     }
   }
@@ -134,6 +139,10 @@ function NotificationBell() {
           {items === null && error === '' && <p className="sub small">불러오는 중...</p>}
           {items !== null && items.length === 0 && (
             <p className="sub small">아직 알림이 없어요. 일정을 넣을 때 알림을 고르면 그 시각에 여기에 떠요.</p>
+          )}
+          {/* 목록에 다 들지 못한 안 읽은 알림이 남아 있으면 알려 준다 (닫았다 다시 열면 맨 위에 보인다) */}
+          {items !== null && left > 0 && (
+            <p className="sub small">아직 못 본 알림이 {left}개 더 있어요. 닫았다가 다시 열면 보여요.</p>
           )}
           {items !== null && items.length > 0 && (
             <ul className="bell-list">
