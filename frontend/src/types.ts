@@ -1,0 +1,60 @@
+// 서버와 주고받는 캘린더·팀 값의 모양. 서버의 CalendarResponses, TeamResponses 와 같은 모양이다
+
+// 라벨 하나. color 는 색 이름 (blue, purple ...)
+export type Label = {
+  id: number
+  name: string
+  color: string
+}
+
+// 날짜 하나에 붙은 라벨. date = "2026-12-09"
+export type DayLabel = {
+  date: string
+  labelId: number
+}
+
+// 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다
+export type Schedule = {
+  id: number
+  date: string
+  startTime: string
+  endTime: string | null
+  title: string
+}
+
+// 내 캘린더 한 달 치
+export type MonthData = {
+  month: string
+  labels: Label[]
+  dayLabels: DayLabel[]
+  schedules: Schedule[]
+}
+
+// 팀원 한 명
+export type Member = {
+  id: number
+  nickname: string
+}
+
+// 팀 하나
+export type Team = {
+  id: number
+  name: string
+  inviteCode: string
+  members: Member[]
+}
+
+// 팀 캘린더에서 팀원 한 명의 한 달 치
+export type MemberMonth = {
+  userId: number
+  nickname: string
+  labels: Label[]
+  dayLabels: DayLabel[]
+  schedules: Schedule[]
+}
+
+// 팀 캘린더 한 달 치
+export type TeamMonth = {
+  month: string
+  members: MemberMonth[]
+}
