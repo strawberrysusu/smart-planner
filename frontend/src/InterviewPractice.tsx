@@ -1,0 +1,299 @@
+import { useCallback, useEffect, useState } from 'react'
+import { ACCOUNT_CHANGED, api } from './api'
+import { countLetters } from './letters'
+import { clockText, durationText, PRACTICE_SECONDS, secondsLeft } from './practice'
+import type { InterviewData, InterviewQuestion } from './types'
+
+type Props = {
+  question: InterviewQuestion
+  answerMax: number // 답 최대 글자 수
+  locked: boolean // 목록을 바꾸는 중(질문 지우기 등)이면 true. 버튼을 막는다
+  onUpdated: (question: InterviewQuestion) => void // 서버가 돌려준 이 질문의 새 값을 목록에 알린다
+  onReload: (message?: string) => Promise<InterviewData | null> // 내 질문을 다시 받아 온다 (message 는 목록 위에 보여 줄 안내)
+  onDirtyChange: (dirty: boolean) => void // 저장하지 않은 글이 생기거나 없어지면 알린다
+  onPracticingChange: (practicing: boolean) => void // 시간 재기가 시작되거나 끝나면 알린다
+  onDelete: () => void // "이 질문 지우기"
+}
+
+// 면접 질문 하나를 펼친 칸: 시간을 재며 연습하기(위)와 답 적어 두기(아래).
+// 질문마다 따로 만들어진다 (InterviewPage 가 key 로 질문 번호를 준다). 다른 질문을 펼치면 이 칸은 사라지고, 재던 시간도 멈춘다
+function InterviewPractice({
+  question,
+  answerMax,
+  locked,
+  onUpdated,
+  onReload,
+  onDirtyChange,
+  onPracticingChange,
+  onDelete,
+}: Props) {
+  const questionId = question.id
+
+  // 시간 재기. startedAt = 시작한 때(밀리초, 재지 않을 때는 null), now = 마지막으로 확인한 지금
+  const [seconds, setSeconds] = useState(90)
+  const [startedAt, setStartedAt] = useState<number | null>(null)
+  const [now, setNow] = useState(0)
+  const [recording, setRecording] = useState(false)
+  const [practiceError, setPracticeError] = useState('')
+  const [practiceStatus, setPracticeStatus] = useState('')
+
+  // 답 칸. base = 서버에서 받은 답과 그 저장 번호 (저장할 때 이 번호를 보낸다)
+  const [draft, setDraft] = useState(question.answer)
+  const [base, setBase] = useState({ answer: question.answer, revision: question.answerRevision })
+  // 다른 탭이 먼저 답을 저장해서 내 글을 저장하지 못했을 때, 그 글을 여기에 남겨 둔다
+  const [unsaved, setUnsaved] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [answerError, setAnswerError] = useState('')
+  const [answerStatus, setAnswerStatus] = useState('')
+
+  const running = startedAt !== null
+  const left = running ? secondsLeft(startedAt, seconds, now) : seconds
+
+  // 연습 한 번을 서버에 적는다 (횟수 + 1, 마지막 연습 날). prefix = 안내 앞에 붙일 말
+  const record = useCallback(
+    async (prefix: string) => {
+      setRecording(true)
+      setPracticeError('')
+      const result = await api<InterviewQuestion>('POST', `/api/interview/questions/${questionId}/practice`)
+      setRecording(false)
+      const saved = result.data
+      if (result.ok && saved !== null) {
+        onUpdated(saved)
+        setPracticeStatus(`${prefix}연습을 적어 두었어요. 이 질문은 지금까지 ${saved.practiceCount}번 연습했어요.`)
+        return
+      }
+      setPracticeError(result.message)
+      // 404 = 다른 탭에서 이 질문을 지웠다. 목록을 다시 받아 온다 (이 칸은 닫히므로 안내는 목록 위에 보인다)
+      if (result.status === 404 && result.code !== ACCOUNT_CHANGED) {
+        onReload(result.message)
+      }
+    },
+    [questionId, onUpdated, onReload],
+  )
+
+  // 시간을 재는 동안 0.25초마다 남은 시간을 다시 계산한다. 0 이 되면 멈추고 연습 한 번을 적는다.
+  // 이 칸이 사라지면(다른 질문을 펼치거나 다른 메뉴로 감) return 의 clearInterval 로 멈추고, 그 연습은 세지 않는다
+  useEffect(() => {
+    if (startedAt === null) {
+      return
+    }
+    const id = window.setInterval(() => {
+      const current = Date.now()
+      setNow(current)
+      if (secondsLeft(startedAt, seconds, current) === 0) {
+        window.clearInterval(id)
+        setStartedAt(null)
+        onPracticingChange(false)
+        record('시간이 다 됐어요. ')
+      }
+    }, 250)
+    return () => {
+      window.clearInterval(id)
+    }
+  }, [startedAt, seconds, record, onPracticingChange])
+
+  // 이 칸이 사라질 때(질문을 접거나, 다른 탭에서 지워져 목록에서 빠질 때) "저장하지 않은 글", "재는 중" 표시를 내려 둔다.
+  // 그래야 사라진 칸 때문에 다른 질문을 펼칠 때 쓸데없는 확인 창이 뜨지 않는다
+  useEffect(() => {
+    return () => {
+      onDirtyChange(false)
+      onPracticingChange(false)
+    }
+  }, [onDirtyChange, onPracticingChange])
+
+  function start() {
+    const time = Date.now()
+    setStartedAt(time)
+    setNow(time)
+    setPracticeError('')
+    setPracticeStatus('')
+    onPracticingChange(true)
+  }
+
+  // "다 말했어요": 시간이 남았어도 연습 한 번으로 센다
+  function finish() {
+    setStartedAt(null)
+    onPracticingChange(false)
+    record('')
+  }
+
+  // "그만두기": 이번 연습은 세지 않는다
+  function cancel() {
+    setStartedAt(null)
+    onPracticingChange(false)
+    setPracticeStatus('연습을 멈췄어요. 이번 연습은 세지 않아요.')
+  }
+
+  function changeDraft(text: string) {
+    setDraft(text)
+    setAnswerStatus('')
+    onDirtyChange(text !== base.answer || unsaved !== null)
+  }
+
+  async function saveAnswer(event: { preventDefault: () => void }) {
+    event.preventDefault()
+    if (countLetters(draft.trim()) > answerMax) {
+      setAnswerError(`답은 ${answerMax}자까지 쓸 수 있어요.`)
+      return
+    }
+    const sent = draft
+    setSaving(true)
+    setAnswerError('')
+    setAnswerStatus('')
+    // 이 답을 읽어 올 때 받은 저장 번호를 같이 보낸다. 그사이 다른 곳에서 답을 저장했으면 서버가 409 로 거절한다
+    const result = await api<InterviewQuestion>('PUT', `/api/interview/questions/${questionId}/answer`, {
+      answer: sent,
+      revision: base.revision,
+    })
+    setSaving(false)
+    const saved = result.data
+    if (result.ok && saved !== null) {
+      setBase({ answer: saved.answer, revision: saved.answerRevision })
+      // 서버가 앞뒤 빈칸을 뗀 답으로 칸을 맞춘다 (저장하는 동안 칸이 잠겨 있어서 그사이 쓴 글은 없다)
+      setDraft(saved.answer)
+      onDirtyChange(unsaved !== null)
+      onUpdated(saved)
+      setAnswerStatus(saved.answer === '' ? '답을 지웠어요.' : '답을 저장했어요.')
+      return
+    }
+    setAnswerError(result.message)
+    if (result.code === ACCOUNT_CHANGED) {
+      return
+    }
+    if (result.status === 409) {
+      // 다른 탭(또는 다른 기기)에서 먼저 저장한 답이 있다. 그 답을 모르고 덮어쓰지 않도록,
+      // 최신 답을 받아 와서 답 칸에 넣고, 내가 쓴 글은 아래 "저장하지 못한 내 글"에 남겨 둔다
+      const fresh = await onReload()
+      const latest = fresh?.questions.find((q) => q.id === questionId)
+      if (latest !== undefined) {
+        setUnsaved(sent)
+        setDraft(latest.answer)
+        setBase({ answer: latest.answer, revision: latest.answerRevision })
+        onDirtyChange(true)
+      }
+    } else if (result.status === 404) {
+      // 다른 탭에서 이 질문을 지웠다 (이 칸은 닫히므로 안내는 목록 위에 보인다)
+      onReload(result.message)
+    }
+  }
+
+  // "저장하지 못한 내 글"을 답 칸에 다시 넣는다. 이제 저장하면 방금 받아 온 최신 답 대신 이 글이 들어간다 (내가 보고 고른 일)
+  function restoreUnsaved() {
+    if (unsaved === null) {
+      return
+    }
+    setDraft(unsaved)
+    setUnsaved(null)
+    setAnswerError('')
+    onDirtyChange(unsaved !== base.answer)
+  }
+
+  function dropUnsaved() {
+    setUnsaved(null)
+    onDirtyChange(draft !== base.answer)
+  }
+
+  const letters = countLetters(draft.trim())
+  const tooLong = letters > answerMax
+  const busy = locked || saving || recording
+
+  return (
+    <div className="practice">
+      <section className="practice-timer" aria-label="시간 재며 연습하기">
+        <p className="sub small">시간을 정하고 소리 내어 답해 보세요. 다 말했거나 시간이 끝나면 연습 한 번으로 적어 둬요.</p>
+        <div className="segmented three" role="radiogroup" aria-label="연습 시간">
+          {PRACTICE_SECONDS.map((choice) => (
+            <label key={choice} className={choice === seconds ? 'segment on' : 'segment'}>
+              <input
+                type="radio"
+                name={`practice-seconds-${questionId}`}
+                value={choice}
+                checked={choice === seconds}
+                disabled={running || busy}
+                onChange={() => setSeconds(choice)}
+              />
+              {durationText(choice)}
+            </label>
+          ))}
+        </div>
+        {/* 남은 시간. 1초마다 바뀌므로 화면 읽기 프로그램이 계속 읽지 않게 한다 (끝났을 때만 아래 status 로 알린다) */}
+        <p className={running && left <= 10 ? 'clock soon' : 'clock'} aria-hidden="true">
+          {clockText(left)}
+        </p>
+        <div className="button-row">
+          {running ? (
+            <>
+              <button type="button" className="btn-primary" onClick={finish}>
+                다 말했어요
+              </button>
+              <button type="button" className="btn-secondary" onClick={cancel}>
+                그만두기
+              </button>
+            </>
+          ) : (
+            <button type="button" className="btn-primary" disabled={busy} onClick={start}>
+              연습 시작 ({durationText(seconds)})
+            </button>
+          )}
+        </div>
+        {practiceError !== '' && (
+          <p className="error" role="alert">
+            {practiceError}
+          </p>
+        )}
+        <p className="status" role="status">
+          {practiceStatus}
+        </p>
+      </section>
+
+      {/* 연습하는 동안에는 적어 둔 답을 가린다 (보고 읽지 않고 말해 보게). 가리기만 하므로 쓰던 글은 그대로 남는다 */}
+      <form className="answer-form" onSubmit={saveAnswer} noValidate hidden={running}>
+        <label>
+          내 답 (적어 두면 다음에 다시 볼 수 있어요)
+          <textarea value={draft} rows={8} disabled={saving} onChange={(event) => changeDraft(event.target.value)} />
+        </label>
+        <p className={tooLong ? 'counter over' : 'counter'}>
+          {letters} / {answerMax}자
+        </p>
+        {draft !== base.answer && !saving && <p className="sub small">아직 저장하지 않은 글이 있어요.</p>}
+
+        {unsaved !== null && (
+          <div className="unsaved-box">
+            <p className="small">
+              저장하지 못한 내 글이에요. 다른 곳에서 저장한 최신 답을 위 칸에 불러왔어요. 내 글이 맞다면 "답 칸에 다시 넣기"를 누른
+              뒤 저장해 주세요.
+            </p>
+            <textarea value={unsaved} rows={4} readOnly aria-label="저장하지 못한 내 글" />
+            <div className="button-row">
+              <button type="button" className="btn-secondary" disabled={saving} onClick={restoreUnsaved}>
+                답 칸에 다시 넣기
+              </button>
+              <button type="button" className="text-button" disabled={saving} onClick={dropUnsaved}>
+                버리기
+              </button>
+            </div>
+          </div>
+        )}
+
+        {answerError !== '' && (
+          <p className="error" role="alert">
+            {answerError}
+          </p>
+        )}
+        <p className="status" role="status">
+          {answerStatus}
+        </p>
+        <div className="button-row">
+          <button type="submit" className="btn-primary" disabled={busy || draft === base.answer || tooLong}>
+            답 저장
+          </button>
+          <button type="button" className="text-button danger" disabled={busy} onClick={onDelete}>
+            이 질문 지우기
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+export default InterviewPractice

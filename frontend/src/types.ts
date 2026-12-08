@@ -135,6 +135,26 @@ export type RecommendData = {
   titleMax: number // 항목 이름 최대 글자 수
 }
 
+// 면접 질문 하나. answer = 적어 둔 답 (없으면 빈 글자), answerRevision = 답을 저장한 횟수 (답을 저장할 때 다시 보낸다),
+// practiceCount = 연습한 횟수, lastPracticedOn = 마지막으로 연습한 날 "2026-12-09" (없으면 null)
+export type InterviewQuestion = {
+  id: number
+  question: string
+  answer: string
+  answerRevision: number
+  practiceCount: number
+  lastPracticedOn: string | null
+}
+
+// 면접 연습 화면이 받는 값. ready = 내 상황의 기본 질문을 이미 받았는지 (false 면 POST /api/interview/start 로 받는다)
+export type InterviewData = {
+  ready: boolean
+  questions: InterviewQuestion[]
+  limit: number // 최대 질문 수
+  questionMax: number // 질문 최대 글자 수
+  answerMax: number // 답 최대 글자 수
+}
+
 // 설정 화면을 열 때 한 번에 받는 값
 export type SettingsData = {
   user: User

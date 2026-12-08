@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, type User } from './api'
+import InterviewPage from './InterviewPage'
 import SettingsPage from './SettingsPage'
 
 type Props = {
@@ -8,11 +9,11 @@ type Props = {
   onMeChange: (user: User) => void // 설정에서 회원 정보가 바뀌면 App 에 알린다
 }
 
-// 메뉴: 내 정보, 메뉴 항목(설정 ...), 로그아웃.
+// 메뉴: 내 정보, 메뉴 항목(면접 연습, 설정 ...), 로그아웃.
 // 메뉴 항목을 누르면 이 탭 안에서 그 화면으로 바뀐다. 다른 탭에 갔다 오면 메뉴 첫 화면으로 돌아온다
 function MenuPage({ me, onLogout, onMeChange }: Props) {
   // 지금 보고 있는 화면. 'home' = 메뉴 첫 화면
-  const [screen, setScreen] = useState<'home' | 'settings'>('home')
+  const [screen, setScreen] = useState<'home' | 'interview' | 'settings'>('home')
   // 상황의 한국어 이름은 설문 목록에서 찾는다 (서버의 Situation 목록이 기준)
   const [situationName, setSituationName] = useState('')
 
@@ -34,6 +35,9 @@ function MenuPage({ me, onLogout, onMeChange }: Props) {
 
   if (screen === 'settings') {
     return <SettingsPage onMeChange={onMeChange} onBack={() => setScreen('home')} />
+  }
+  if (screen === 'interview') {
+    return <InterviewPage onBack={() => setScreen('home')} />
   }
 
   return (
@@ -57,6 +61,15 @@ function MenuPage({ me, onLogout, onMeChange }: Props) {
       </section>
 
       <nav className="panel menu-list" aria-label="메뉴 항목">
+        <button type="button" className="menu-item" onClick={() => setScreen('interview')}>
+          <span>
+            <span className="menu-item-name">면접 연습</span>
+            <span className="sub small">질문마다 시간을 재며 말해 보고, 답을 적어 두기</span>
+          </span>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 6l6 6-6 6"></path>
+          </svg>
+        </button>
         <button type="button" className="menu-item" onClick={() => setScreen('settings')}>
           <span>
             <span className="menu-item-name">설정</span>
