@@ -1,10 +1,13 @@
 // 서버와 주고받는 일을 한 곳에 모은 파일. 화면의 모든 서버 요청은 api() 를 거친다
 
-// 서버가 돌려주는 회원 정보
+// 서버가 돌려주는 회원 정보.
+// situation 과 useType 이 null 이면 아직 설문을 하지 않은 회원이다
 export type User = {
   id: number
   email: string
   nickname: string
+  situation: string | null
+  useType: string | null
 }
 
 // api() 가 돌려주는 결과
@@ -23,7 +26,7 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 }
 
 export async function api<T>(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<ApiResult<T>> {

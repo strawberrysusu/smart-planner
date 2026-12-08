@@ -1,3 +1,5 @@
+/* ========== 로그인·가입 화면 (가운데 카드 하나) ========== */
+
 .card {
   max-width: 400px;
   margin: 80px auto 0;
@@ -19,28 +21,6 @@
   text-align: left;
 }
 
-.card label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 14px;
-  color: var(--text-sub);
-}
-
-.card input {
-  padding: 10px 12px;
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid #c9ced6;
-  border-radius: 8px;
-}
-
-.card input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
 .card button {
   padding: 12px 20px;
   font: inherit;
@@ -57,12 +37,7 @@
   cursor: default;
 }
 
-.card button:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 2px;
-}
-
-/* 글자처럼 보이는 버튼 (회원가입으로, 로그아웃) */
+/* 글자처럼 보이는 버튼 (회원가입으로) */
 .card button.link {
   margin-top: 20px;
   padding: 4px 8px;
@@ -70,15 +45,6 @@
   color: var(--accent);
   background: none;
   text-decoration: underline;
-}
-
-.welcome {
-  margin: 0 0 24px;
-}
-
-.sub {
-  margin: 24px 0 0;
-  color: var(--text-sub);
 }
 
 .notice {
@@ -89,14 +55,645 @@
   border-radius: 8px;
 }
 
+/* ========== 공통: 입력칸, 버튼, 글자 ========== */
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-sub);
+}
+
+input[type='text'],
+input[type='email'],
+input[type='password'],
+input[type='time'] {
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #c9ced6;
+  border-radius: 8px;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.btn-primary {
+  min-height: 44px;
+  padding: 0 20px;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--accent);
+  border: none;
+  border-radius: 10px;
+}
+
+.btn-secondary {
+  min-height: 44px;
+  padding: 0 16px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #c9ced6;
+  border-radius: 10px;
+}
+
+.icon-button {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #e3e6eb;
+  border-radius: 12px;
+}
+
+.text-button {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--accent);
+  background: none;
+  border: none;
+  text-decoration: underline;
+}
+
+.text-button.danger {
+  color: #b3261e;
+}
+
+.sub {
+  margin: 0;
+  color: var(--text-sub);
+}
+
+.small {
+  font-size: 13px;
+}
+
 .error {
   margin: 0;
   color: #b3261e;
 }
 
-/* 휴대폰처럼 좁은 화면 */
-@media (max-width: 480px) {
-  .card {
-    margin: 24px 16px 0;
+.panel {
+  padding: 16px;
+  background: var(--surface);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.panel h3 {
+  margin: 4px 0 0;
+  font-size: 15px;
+}
+
+/* ========== 로그인한 뒤의 틀: 메뉴 + 본문 ========== */
+
+.app {
+  min-height: 100svh;
+}
+
+.app-main {
+  max-width: 1100px;
+  margin: 0 auto;
+  /* 휴대폰에서는 아래 메뉴에 가려지지 않게 아래를 비워 둔다 */
+  padding: 20px 16px 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* 휴대폰: 화면 아래에 붙은 메뉴 */
+.nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+  background: var(--surface);
+  border-top: 1px solid #e3e6eb;
+}
+
+.nav-brand {
+  display: none;
+}
+
+.nav button {
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-sub);
+  background: none;
+  border: none;
+  border-radius: 10px;
+}
+
+.nav button[aria-current='page'] {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* PC: 왼쪽에 세로로 선 메뉴 */
+@media (min-width: 768px) {
+  .app {
+    display: flex;
   }
+
+  .nav {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    width: 200px;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 24px 12px;
+    border-top: none;
+    border-right: 1px solid #e3e6eb;
+  }
+
+  .nav-brand {
+    display: block;
+    margin: 0 12px 16px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .nav button {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 0 12px;
+    font-size: 15px;
+  }
+
+  .nav button[aria-current='page'] {
+    background: #e9effc;
+  }
+
+  .app-main {
+    flex-grow: 1;
+    min-width: 0;
+    padding: 32px;
+  }
+}
+
+/* ========== 달 제목과 이전·다음 달 버튼 ========== */
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.page-head h1 {
+  margin: 0;
+  font-size: 24px;
+}
+
+.page-head-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-sub);
+}
+
+.month-nav {
+  display: flex;
+  gap: 8px;
+}
+
+/* ========== 달력 ========== */
+
+/* 휴대폰: 달력 아래에 고른 날짜 칸. 넓은 PC: 달력 오른쪽에 */
+.calendar-layout {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .calendar-layout {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 10px;
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.month {
+  background: var(--surface);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.weekdays,
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekdays {
+  padding: 8px 0 6px;
+  font-size: 12px;
+  color: var(--text-sub);
+  text-align: center;
+}
+
+.cell {
+  min-height: 60px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 4px 2px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  color: var(--text);
+  background: var(--surface);
+  border: none;
+  border-top: 1px solid #eef0f3;
+}
+
+.cell.selected {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+
+.cell-day {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+}
+
+.cell-day.today {
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.cell.outside .cell-day {
+  color: #8a909c;
+}
+
+/* 날짜 칸 안의 라벨 */
+.tag {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 2px 1px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.3;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tag.small {
+  font-size: 11px;
+  padding: 1px;
+}
+
+/* 팀 캘린더 칸의 닉네임. 휴대폰처럼 좁은 칸에서는 숨긴다 */
+@media (max-width: 767px) {
+  .tag-who {
+    display: none;
+  }
+}
+
+.tag.inline {
+  width: auto;
+  padding: 2px 8px;
+}
+
+.more {
+  font-size: 11px;
+  color: var(--text-sub);
+}
+
+/* 그날 일정이 있다는 표시 */
+.dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+@media (min-width: 768px) {
+  .cell {
+    min-height: 88px;
+  }
+}
+
+/* ========== 고른 날짜 칸 ========== */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 2px solid transparent;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.schedule-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.schedule-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.schedule-list.compact li {
+  min-height: 0;
+  padding: 2px 0;
+  border-bottom: none;
+  font-size: 14px;
+}
+
+.time {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.schedule-title {
+  flex-grow: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.schedule-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid #eef0f3;
+}
+
+.time-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* ========== 설문 ========== */
+
+.survey {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 40px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.survey h1 {
+  margin: 0;
+  font-size: 26px;
+}
+
+.survey form {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.survey fieldset {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.survey legend {
+  margin-bottom: 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.choices {
+  display: grid;
+  gap: 10px;
+}
+
+@media (min-width: 600px) {
+  .choices {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.choice {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  color: var(--text);
+  background: var(--surface);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.choice.on {
+  border-color: var(--accent);
+}
+
+.choice input {
+  margin: 3px 0 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+
+.choice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.choice-name {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.choice-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mini-tag {
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* ========== 팀 ========== */
+
+.team-forms {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 768px) {
+  .team-forms {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.invite-code {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.member-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.member-list li {
+  padding: 4px 10px;
+  background: var(--bg);
+  border-radius: 14px;
+  font-size: 14px;
+}
+
+.team-info {
+  align-items: flex-start;
+}
+
+.team-day {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.team-day > li {
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.team-day-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.member-name {
+  font-weight: 700;
+}
+
+/* ========== 메뉴 ========== */
+
+.info {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+}
+
+.info dt {
+  color: var(--text-sub);
+}
+
+.info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

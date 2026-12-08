@@ -35,6 +35,14 @@ public class User {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    // 설문에서 고른 상황 (Situation 의 영어 이름). 아직 설문을 안 했으면 비어 있다(null)
+    @Column(length = 30)
+    private String situation;
+
+    // 설문에서 고른 쓰는 방식 (SOLO 또는 TEAM). 아직 설문을 안 했으면 비어 있다(null)
+    @Column(length = 10)
+    private String useType;
+
     // JPA가 DB에서 읽어 올 때 쓰는 빈 생성자. 우리가 직접 부르지는 않는다
     protected User() {
     }
@@ -65,6 +73,20 @@ public class User {
 
     public LocalDateTime getCreatedAt() {
         return createdAt;
+    }
+
+    public String getSituation() {
+        return situation;
+    }
+
+    public String getUseType() {
+        return useType;
+    }
+
+    // 설문 결과를 적는다
+    public void completeSurvey(Situation situation, UseType useType) {
+        this.situation = situation.name();
+        this.useType = useType.name();
     }
 
 }

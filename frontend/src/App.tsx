@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { api, setSessionExpiredHandler, type User } from './api'
 import LoginForm from './LoginForm'
+import MenuPage from './MenuPage'
 import SignupForm from './SignupForm'
+import SurveyForm from './SurveyForm'
 import './App.css'
-
-const FIRST_MESSAGE = '아직 서버에 물어보지 않았습니다.'
 
 function App() {
   // 로그인한 사람. undefined = 아직 확인 중, null = 로그인 안 함, 그 밖 = 로그인한 회원
@@ -13,8 +13,6 @@ function App() {
   const [screen, setScreen] = useState<'login' | 'signup'>('login')
   // 로그인 화면 위에 보여 줄 안내 문장
   const [notice, setNotice] = useState('')
-  // "서버에 인사하기" 버튼의 결과
-  const [message, setMessage] = useState(FIRST_MESSAGE)
   // 처음 확인할 때 서버에 닿지 못했으면 true
   const [serverDown, setServerDown] = useState(false)
 
@@ -53,28 +51,17 @@ function App() {
     }
   }, [])
 
-  // "서버에 인사하기" 버튼
-  async function askServer() {
-    const result = await api<{ message: string }>('GET', '/api/hello')
-    if (result.ok && result.data !== null) {
-      setMessage(result.data.message)
-    } else {
-      setMessage(result.message)
-    }
-  }
-
-  // "로그아웃" 버튼
+  // "로그아웃" 버튼 (메뉴 화면에 있다)
   async function logout() {
     const result = await api<null>('POST', '/api/auth/logout')
     // 서버에 닿지 못했으면 로그인이 그대로 남아 있으므로 화면도 그대로 둔다
     if (!result.ok && result.status !== 401) {
-      setMessage(result.message)
+      window.alert(result.message)
       return
     }
     setMe(null)
     setScreen('login')
     setNotice('로그아웃했습니다.')
-    setMessage(FIRST_MESSAGE)
   }
 
   if (serverDown) {
@@ -117,8 +104,6 @@ function App() {
         notice={notice}
         onLoggedIn={(user) => {
           setNotice('')
-          // 새로 로그인하면 인사 결과를 처음 문장으로 되돌린다
-          setMessage(FIRST_MESSAGE)
           setMe(user)
         }}
         onGoSignup={() => {
@@ -129,17 +114,21 @@ function App() {
     )
   }
 
+  // 아직 설문을 하지 않았으면 설문부터
+  if (me.situation === null || me.useType === null) {
+    return (
+      <SurveyForm
+        onDone={(user) => {
+          setMe(user)
+        }}
+      />
+    )
+  }
+
+  // 달력은 다음 단계에서 붙는다. 지금은 내 정보와 로그아웃만 보인다
   return (
-    <main className="card">
-      <h1>스마트 플래너</h1>
-      <p className="welcome">{me.nickname}님, 안녕하세요.</p>
-      <button type="button" onClick={askServer}>
-        서버에 인사하기
-      </button>
-      <p className="sub" role="status">{message}</p>
-      <button type="button" className="link" onClick={logout}>
-        로그아웃
-      </button>
+    <main className="app-main">
+      <MenuPage me={me} onLogout={logout} />
     </main>
   )
 }
