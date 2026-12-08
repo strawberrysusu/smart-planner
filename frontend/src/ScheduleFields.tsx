@@ -1,0 +1,53 @@
+import { REMIND_CHOICES } from './reminders'
+
+// 일정을 만들거나 고칠 때 서버에 보내는 값 (일정 추가 칸과 고치기 칸이 같이 쓴다)
+export type ScheduleValues = {
+  date: string
+  startTime: string
+  endTime: string
+  title: string
+  remindMinutes: number | null
+  privateToMe: boolean
+}
+
+// 알림 고르기 (없음 / 5분 전 / ... / 하루 전)
+type RemindSelectProps = {
+  value: number | null
+  onChange: (minutes: number | null) => void
+  disabled: boolean
+}
+
+export function RemindSelect({ value, onChange, disabled }: RemindSelectProps) {
+  return (
+    <label>
+      알림
+      <select
+        value={value === null ? '' : String(value)}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))}
+      >
+        {REMIND_CHOICES.map((choice) => (
+          <option key={choice.text} value={choice.minutes === null ? '' : String(choice.minutes)}>
+            {choice.text}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+// "나만 보기" 체크 상자. 팀에 들어가 있을 때 팀원에게 이 일정의 제목을 숨긴다 (시간은 보인다)
+type PrivateCheckProps = {
+  value: boolean
+  onChange: (on: boolean) => void
+  disabled: boolean
+}
+
+export function PrivateCheck({ value, onChange, disabled }: PrivateCheckProps) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={value} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      나만 보기 (팀원에게는 제목 대신 "비공개 일정"과 시간만 보여요)
+    </label>
+  )
+}

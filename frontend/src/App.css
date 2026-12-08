@@ -547,6 +547,11 @@ button:disabled {
   border-top: 1px solid #eef0f3;
 }
 
+/* 일정을 고치는 동안 숨긴 추가 칸 (위의 display 설정이 hidden 을 덮지 않게) */
+.schedule-form[hidden] {
+  display: none;
+}
+
 .time-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
