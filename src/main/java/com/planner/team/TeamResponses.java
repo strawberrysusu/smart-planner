@@ -1,0 +1,43 @@
+package com.planner.team;
+
+import java.util.List;
+
+import com.planner.calendar.CalendarResponses.DayLabelResponse;
+import com.planner.calendar.CalendarResponses.ScheduleResponse;
+import com.planner.label.LabelResponse;
+
+// 팀 화면과 주고받는 값의 모양을 모아 둔 곳
+public final class TeamResponses {
+
+    private TeamResponses() {
+    }
+
+    // 내 팀. 팀이 없으면 team 이 null 이다
+    public record MyTeamResponse(TeamResponse team) {
+    }
+
+    // 팀 하나와 팀원 목록
+    public record TeamResponse(Long id, String name, String inviteCode, List<MemberResponse> members) {
+    }
+
+    // 팀원 한 명. 이메일은 보여 주지 않고 닉네임만
+    public record MemberResponse(Long id, String nickname) {
+    }
+
+    // 팀 캘린더 한 달 치: 팀원마다 라벨, 날짜별 라벨, 일정
+    public record TeamMonthResponse(String month, List<MemberMonth> members) {
+    }
+
+    public record MemberMonth(Long userId, String nickname, List<LabelResponse> labels,
+            List<DayLabelResponse> dayLabels, List<ScheduleResponse> schedules) {
+    }
+
+    // 팀을 만들 때 화면이 보내는 값
+    public record CreateTeamRequest(String name) {
+    }
+
+    // 팀에 들어갈 때 화면이 보내는 값
+    public record JoinTeamRequest(String inviteCode) {
+    }
+
+}

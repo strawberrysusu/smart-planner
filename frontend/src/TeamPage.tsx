@@ -1,0 +1,352 @@
+import { useEffect, useState } from 'react'
+import { api } from './api'
+import { koreanDate, monthKey, timeRange, todayKey } from './dates'
+import { colorOf } from './labelColors'
+import MonthGrid from './MonthGrid'
+import MonthNav from './MonthNav'
+import type { Member, MemberMonth, Team, TeamMonth } from './types'
+
+// 한 칸에 보여 줄 팀원 라벨 수. 넘으면 "+2" 처럼 줄여 보여 준다
+const MAX_TAGS = 3
+
+// 팀 화면. 팀이 없으면 만들기·들어가기, 있으면 초대 코드와 팀 캘린더
+function TeamPage() {
+  // 내 팀. undefined = 확인 중, null = 팀 없음
+  const [team, setTeam] = useState<Team | null | undefined>(undefined)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  // 팀이 처음 뜰 때 내 팀을 확인한다
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
+      if (cancelled) {
+        return
+      }
+      if (result.ok && result.data !== null) {
+        setTeam(result.data.team)
+      } else {
+        setError(result.message)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  async function leave() {
+    if (!window.confirm('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.')) {
+      return
+    }
+    setBusy(true)
+    setError('')
+    const result = await api<null>('POST', '/api/teams/leave')
+    setBusy(false)
+    if (result.ok) {
+      setTeam(null)
+    } else {
+      setError(result.message)
+    }
+  }
+
+  if (team === undefined) {
+    return error !== '' ? (
+      <p className="error" role="alert">
+        {error}
+      </p>
+    ) : (
+      <p className="sub">불러오는 중...</p>
+    )
+  }
+
+  if (team === null) {
+    return <NoTeam onJoined={setTeam} />
+  }
+
+  return (
+    <>
+      {/* 팀 캘린더를 받아 올 때마다 팀원 목록도 그 답으로 새로 맞춘다 (그사이 누가 들어오거나 나갔을 수 있다) */}
+      <TeamCalendar
+        team={team}
+        onMembers={(members) => setTeam((prev) => (prev ? { ...prev, members } : prev))}
+      />
+
+      <section className="panel team-info" aria-labelledby="team-info-title">
+        <h2 id="team-info-title">{team.name}</h2>
+        <InviteCode code={team.inviteCode} />
+        <h3>팀원 {team.members.length}명</h3>
+        <ul className="member-list">
+          {team.members.map((member) => (
+            <li key={member.id}>{member.nickname}</li>
+          ))}
+        </ul>
+        {error !== '' && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="button" className="text-button danger" disabled={busy} onClick={leave}>
+          팀에서 나가기
+        </button>
+      </section>
+    </>
+  )
+}
+
+// 팀이 없을 때: 팀 만들기와 초대 코드로 들어가기
+function NoTeam({ onJoined }: { onJoined: (team: Team) => void }) {
+  const [name, setName] = useState('')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function create(event: { preventDefault: () => void }) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const result = await api<{ team: Team }>('POST', '/api/teams', { name })
+    setBusy(false)
+    if (result.ok && result.data !== null) {
+      onJoined(result.data.team)
+    } else {
+      setError(result.message)
+    }
+  }
+
+  async function join(event: { preventDefault: () => void }) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const result = await api<{ team: Team }>('POST', '/api/teams/join', { inviteCode: code })
+    setBusy(false)
+    if (result.ok && result.data !== null) {
+      onJoined(result.data.team)
+    } else {
+      setError(result.message)
+    }
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <h1>팀</h1>
+      </div>
+      <p className="sub">팀을 만들면 초대 코드가 생겨요. 코드를 받은 친구가 들어오면 서로의 달력을 같이 볼 수 있어요.</p>
+
+      {error !== '' && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="team-forms">
+        <form className="panel" onSubmit={create} noValidate>
+          <h2>새 팀 만들기</h2>
+          <label>
+            팀 이름 (20자 이하)
+            <input type="text" value={name} maxLength={20} onChange={(event) => setName(event.target.value)} />
+          </label>
+          <button type="submit" className="btn-primary" disabled={busy}>
+            만들기
+          </button>
+        </form>
+
+        <form className="panel" onSubmit={join} noValidate>
+          <h2>초대 코드로 들어가기</h2>
+          <label>
+            초대 코드 (6자리)
+            <input
+              type="text"
+              value={code}
+              maxLength={10}
+              autoCapitalize="characters"
+              autoComplete="off"
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </label>
+          <button type="submit" className="btn-primary" disabled={busy}>
+            들어가기
+          </button>
+        </form>
+      </div>
+    </>
+  )
+}
+
+// 초대 코드와 복사 버튼
+function InviteCode({ code }: { code: string }) {
+  const [copied, setCopied] = useState(false)
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+    } catch {
+      setCopied(false)
+    }
+  }
+
+  return (
+    <div className="invite">
+      <span className="sub small">초대 코드</span>
+      <span className="invite-code">{code}</span>
+      <button type="button" className="btn-secondary" onClick={copy}>
+        {copied ? '복사했어요' : '복사'}
+      </button>
+    </div>
+  )
+}
+
+// 팀 캘린더: 날짜 칸마다 팀원들의 라벨, 고른 날짜의 팀원별 라벨과 일정
+type TeamCalendarProps = {
+  team: Team
+  onMembers: (members: Member[]) => void // 받아 온 팀원 목록을 알려 준다
+}
+
+function TeamCalendar({ team, onMembers }: TeamCalendarProps) {
+  const today = todayKey()
+  const [year, setYear] = useState(() => Number(today.slice(0, 4)))
+  const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
+  const [selected, setSelected] = useState(today)
+  const [data, setData] = useState<TeamMonth | null>(null)
+  const [loadError, setLoadError] = useState('')
+
+  // 보고 있는 달이 바뀌면 팀 캘린더를 다시 받아 온다
+  useEffect(() => {
+    let cancelled = false
+    async function load() {
+      setData(null)
+      setLoadError('')
+      const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${monthKey(year, month)}`)
+      if (cancelled) {
+        return
+      }
+      if (result.ok && result.data !== null) {
+        setData(result.data)
+        onMembers(result.data.members.map((m) => ({ id: m.userId, nickname: m.nickname })))
+      } else {
+        setLoadError(result.message)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+    // onMembers 는 TeamPage 가 그릴 때마다 새로 만들어지므로 일부러 빼 두었다 (넣으면 계속 다시 받아 온다)
+  }, [year, month])
+
+  function showMonth(nextYear: number, nextMonth: number) {
+    setYear(nextYear)
+    setMonth(nextMonth)
+    const key = monthKey(nextYear, nextMonth)
+    setSelected(today.startsWith(key) ? today : `${key}-01`)
+  }
+
+  // 한 팀원의 그 날짜 라벨 (없으면 undefined)
+  function labelOn(member: MemberMonth, key: string) {
+    const dayLabel = member.dayLabels.find((d) => d.date === key)
+    return dayLabel ? member.labels.find((l) => l.id === dayLabel.labelId) : undefined
+  }
+
+  return (
+    <>
+      <MonthNav year={year} month={month} onChange={showMonth} title={team.name} />
+
+      {loadError !== '' && (
+        <p className="error" role="alert">
+          {loadError}
+        </p>
+      )}
+      {data === null && loadError === '' && <p className="sub">불러오는 중...</p>}
+
+      {data !== null && (
+        <div className="calendar-layout">
+          <section aria-label="팀 달력">
+            <MonthGrid
+              year={year}
+              month={month}
+              selected={selected}
+              today={today}
+              onSelect={setSelected}
+              describe={(key) => {
+                const names = data.members
+                  .map((member) => {
+                    const label = labelOn(member, key)
+                    return label ? `${member.nickname} ${label.name}` : null
+                  })
+                  .filter((text) => text !== null)
+                return `${koreanDate(key)}${names.length > 0 ? `, ${names.join(', ')}` : ''}`
+              }}
+              renderCell={(key) => {
+                const tags = data.members
+                  .map((member) => ({ member, label: labelOn(member, key) }))
+                  .filter((item) => item.label !== undefined)
+                const hasSchedule = data.members.some((member) => member.schedules.some((s) => s.date === key))
+                return (
+                  <>
+                    {tags.slice(0, MAX_TAGS).map(({ member, label }) => {
+                      const color = colorOf(label!.color)
+                      return (
+                        <span
+                          key={member.userId}
+                          className="tag small"
+                          style={{ background: color.bg, color: color.fg }}
+                          title={`${member.nickname}: ${label!.name}`}
+                        >
+                          {/* 넓은 화면에서만 닉네임 앞 두 글자를 같이 보여 준다 (좁은 휴대폰 칸에서는 라벨만) */}
+                          <span className="tag-who">{member.nickname.slice(0, 2)} </span>
+                          {label!.name}
+                        </span>
+                      )
+                    })}
+                    {tags.length > MAX_TAGS && <span className="more">+{tags.length - MAX_TAGS}</span>}
+                    {hasSchedule && <span className="dot" aria-hidden="true"></span>}
+                  </>
+                )
+              }}
+            />
+          </section>
+
+          <section className="panel day-panel" aria-labelledby="team-day-title">
+            <h2 id="team-day-title">{koreanDate(selected)}</h2>
+            <ul className="team-day">
+              {data.members.map((member) => {
+                const label = labelOn(member, selected)
+                const color = label ? colorOf(label.color) : null
+                const schedules = member.schedules.filter((s) => s.date === selected)
+                return (
+                  <li key={member.userId}>
+                    <div className="team-day-head">
+                      <span className="member-name">{member.nickname}</span>
+                      {label && color ? (
+                        <span className="tag inline" style={{ background: color.bg, color: color.fg }}>
+                          {label.name}
+                        </span>
+                      ) : (
+                        <span className="sub small">라벨 없음</span>
+                      )}
+                    </div>
+                    {schedules.length > 0 && (
+                      <ul className="schedule-list compact">
+                        {schedules.map((s) => (
+                          <li key={s.id}>
+                            <span className="time">{timeRange(s)}</span>
+                            <span className="schedule-title">{s.title}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        </div>
+      )}
+    </>
+  )
+}
+
+export default TeamPage

@@ -5,9 +5,10 @@ import LoginForm from './LoginForm'
 import MenuPage from './MenuPage'
 import SignupForm from './SignupForm'
 import SurveyForm from './SurveyForm'
+import TeamPage from './TeamPage'
 import './App.css'
 
-type Tab = 'calendar' | 'menu'
+type Tab = 'calendar' | 'team' | 'menu'
 
 function App() {
   // 로그인한 사람. undefined = 아직 확인 중, null = 로그인 안 함, 그 밖 = 로그인한 회원
@@ -127,7 +128,8 @@ function App() {
       <SurveyForm
         onDone={(user) => {
           setMe(user)
-          setTab('calendar')
+          // 팀으로 쓰겠다고 했으면 팀 화면부터 보여 준다
+          setTab(user.useType === 'TEAM' ? 'team' : 'calendar')
         }}
       />
     )
@@ -145,6 +147,14 @@ function App() {
           </svg>
           내 캘린더
         </button>
+        <button type="button" aria-current={tab === 'team' ? 'page' : undefined} onClick={() => setTab('team')}>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="9" cy="9" r="3"></circle>
+            <circle cx="17" cy="10" r="2.5"></circle>
+            <path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"></path>
+          </svg>
+          팀
+        </button>
         <button type="button" aria-current={tab === 'menu' ? 'page' : undefined} onClick={() => setTab('menu')}>
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 7h14M5 12h14M5 17h14"></path>
@@ -155,6 +165,7 @@ function App() {
 
       <main className="app-main">
         {tab === 'calendar' && <CalendarPage />}
+        {tab === 'team' && <TeamPage />}
         {tab === 'menu' && <MenuPage me={me} onLogout={logout} />}
       </main>
     </div>
