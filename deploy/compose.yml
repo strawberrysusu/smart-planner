@@ -18,8 +18,10 @@ services:
     # 관리자(root)가 아닌 사용자로 실행한다. 1000 = 서버의 ubuntu 사용자와 같은 번호 (jar 파일을 읽을 수만 있으면 된다)
     user: "1000:1000"
     working_dir: /app
-    # 힙(자바가 쓰는 메모리) 상한 256MB. 컨테이너 전체 상한(mem_limit)은 512MB
-    command: ["java", "-Xms64m", "-Xmx256m", "-XX:+UseSerialGC", "-Duser.timezone=Asia/Seoul", "-jar", "/app/smart-planner.jar"]
+    # 힙(자바가 쓰는 메모리) 상한 256MB, 클래스 정보(메타스페이스) 상한 192MB, 컴파일된 코드 보관 상한 64MB.
+    # 컨테이너 전체 상한(mem_limit)은 512MB.
+    # 메모리가 모자라 OutOfMemoryError 가 나면 어정쩡하게 버티지 않고 바로 끝낸다 (그러면 도커가 다시 켠다)
+    command: ["java", "-Xms64m", "-Xmx256m", "-XX:MaxMetaspaceSize=192m", "-XX:ReservedCodeCacheSize=64m", "-XX:+ExitOnOutOfMemoryError", "-XX:+UseSerialGC", "-Duser.timezone=Asia/Seoul", "-jar", "/app/smart-planner.jar"]
     # DB 주소·계정·비밀번호와 SPRING_PROFILES_ACTIVE=prod 는 이 파일에서 읽는다 (서버에만 있음, chmod 600)
     env_file: ./planner.env
     environment:
@@ -31,7 +33,24 @@ services:
     ports:
       # 이 서버 안(127.0.0.1)에서만 열린다. 바깥에서는 nginx(443)를 거쳐서만 들어온다. 8080 은 VocaMaster 가 쓰고 있다
       - "127.0.0.1:8090:8080"
+    # 같은 서버의 VocaMaster 를 지키는 상한들 (docs/deploy.md "VocaMaster를 지키는 규칙")
+    # 메모리 512MB. 스왑까지 합친 상한도 512MB = 스왑을 쓰지 않는다.
+    # 상한에 닿으면 이 컨테이너만 멈췄다가 다시 켜진다 (VocaMaster 의 메모리를 스왑으로 밀어내지 않는다)
     mem_limit: 512m
+    memswap_limit: 512m
+    # 서버 전체 메모리가 모자라면 리눅스가 VocaMaster 보다 이 컨테이너를 먼저 끈다
+    oom_score_adj: 1000
+    # CPU 는 코어 반 개까지만. 가입·로그인(BCrypt 계산)이 몰려도 VocaMaster 몫의 CPU 를 빼앗지 못한다
+    cpus: 0.5
+    # 만들 수 있는 프로세스·스레드 수 상한
+    pids_limit: 256
+    # 컨테이너 안의 파일은 읽기만 한다. 쓸 수 있는 곳은 /tmp(메모리 위 임시 폴더, 64MB) 하나
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    # 리눅스 특별 권한(capability)은 하나도 쓰지 않는다
+    cap_drop:
+      - ALL
     security_opt:
       - no-new-privileges:true
     healthcheck:
