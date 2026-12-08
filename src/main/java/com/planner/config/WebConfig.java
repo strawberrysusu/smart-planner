@@ -8,7 +8,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-// 문지기 두 명을 어느 주소 앞에, 어떤 순서로 세울지 정한다.
+// 문지기 세 명을 어느 주소 앞에, 어떤 순서로 세울지 정한다.
 //
 // 규칙
 // - 새 API 는 반드시 /api 아래에 만든다. /api 밖에는 문지기가 없다
@@ -29,6 +29,13 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/**")
                 .excludePathPatterns("/api/auth/signup", "/api/auth/login")
                 .order(2);
+
+        // 3번: 화면이 믿는 회원 번호(X-Planner-User)가 세션의 회원 번호와 같은지 본다 (다른 탭에서 계정이 바뀐 경우).
+        // "지금 누구인지" 묻는 /api/auth/me 는 빼 준다. 엇갈렸을 때 화면이 다시 맞추려고 부르는 주소이기 때문이다
+        registry.addInterceptor(new AccountMatchInterceptor())
+                .addPathPatterns("/api/**")
+                .excludePathPatterns("/api/auth/signup", "/api/auth/login", "/api/auth/me")
+                .order(3);
     }
 
     // 화면 파일을 브라우저가 얼마나 오래 저장해 두고 써도 되는지 (배포용 jar 에만 화면 파일이 들어 있다. build.gradle 참고)

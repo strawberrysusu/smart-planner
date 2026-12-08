@@ -62,7 +62,8 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
         </button>
       </form>
 
-      <button type="button" className="link" onClick={onGoSignup}>
+      {/* 로그인 답을 기다리는 동안에는 막는다. 늦게 온 로그인 성공이 가입 화면을 갑자기 없애지 않게 */}
+      <button type="button" className="link" disabled={sending} onClick={onGoSignup}>
         처음이면 회원가입
       </button>
     </main>

@@ -1,5 +1,14 @@
-import { useEffect, useState } from 'react'
-import { api, setSessionExpiredHandler, type User } from './api'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  ACCOUNT_CHANGED,
+  api,
+  getCurrentUserId,
+  setAccountChangedHandler,
+  setCurrentUserId,
+  setSessionExpiredHandler,
+  type ApiResult,
+  type User,
+} from './api'
 import CalendarPage from './CalendarPage'
 import LoginForm from './LoginForm'
 import MenuPage from './MenuPage'
@@ -11,6 +20,14 @@ import './App.css'
 
 type Tab = 'calendar' | 'team' | 'menu'
 
+// 계정을 다시 확인하게 된 까닭. 안내 문장을 고를 때 쓴다
+// conflict = 서버가 "다른 탭에서 계정이 바뀌었다"(409)고 알려 줌, broadcast = 다른 탭이 로그인·로그아웃을 알려 줌,
+// visible = 다른 탭을 보다가 이 탭으로 돌아옴
+type RecheckReason = 'conflict' | 'broadcast' | 'visible'
+
+// 같은 브라우저의 탭끼리 "로그인했다 / 로그아웃했다"를 알리는 통로 이름
+const ACCOUNT_CHANNEL = 'smart-planner-account'
+
 function App() {
   // 로그인한 사람. undefined = 아직 확인 중, null = 로그인 안 함, 그 밖 = 로그인한 회원
   const [me, setMe] = useState<User | null | undefined>(undefined)
@@ -20,63 +37,179 @@ function App() {
   const [notice, setNotice] = useState('')
   // 로그인한 뒤 보고 있는 메뉴
   const [tab, setTab] = useState<Tab>('calendar')
-  // 처음 확인할 때 서버에 닿지 못했으면 true
-  const [serverDown, setServerDown] = useState(false)
+  // 처음 확인이 실패했을 때 보여 줄 문장 (빈 글자 = 실패 아님)
+  const [startError, setStartError] = useState('')
+  // 다른 탭 때문에 계정이 바뀌었을 때 화면 위쪽에 보여 줄 안내
+  const [banner, setBanner] = useState('')
 
-  // 화면이 처음 뜰 때 한 번 실행된다.
+  // 처음 확인을 몇 번째 하는지. "다시 시도"를 누르면 1 늘어나서 아래 확인이 다시 돈다
+  const [attempt, setAttempt] = useState(0)
+
+  // 처음 확인이 끝났는지. 끝나기 전에는 다시 확인하지 않는다
+  const ready = useRef(false)
+  // 다시 확인하는 중인지, 그사이 또 확인해 달라는 요청이 왔는지
+  const recheck = useRef({ running: false, again: false, reason: 'visible' as RecheckReason })
+  const channel = useRef<BroadcastChannel | null>(null)
+
+  // 화면이 처음 뜰 때(그리고 "다시 시도"를 누를 때) 서버에 "지금 로그인한 사람이 누구야?" 하고 물어본다.
+  // 새로고침을 하면 화면이 기억하던 값은 사라지지만, 브라우저의 쿠키와 서버의 세션은 남아 있다.
   // 개발할 때(npm run dev)는 React 가 일부러 두 번 실행한다. 그래서 cancelled 로 첫 번째 답을 버린다
   useEffect(() => {
     let cancelled = false
-
-    // 서버에 "지금 로그인한 사람이 누구야?" 하고 물어본다.
-    // 새로고침을 하면 화면이 기억하던 값은 사라지지만, 브라우저의 쿠키와 서버의 세션은 남아 있다
     async function checkMe() {
       const result = await api<User>('GET', '/api/auth/me')
       if (cancelled) {
         return
       }
-      if (result.ok) {
+      if (result.ok && result.data !== null) {
+        setCurrentUserId(result.data.id)
         setMe(result.data)
       } else if (result.status === 401) {
+        setCurrentUserId(null)
         setMe(null)
       } else {
-        setServerDown(true)
+        setStartError(startErrorMessage(result))
+        return
       }
+      ready.current = true
     }
     checkMe()
-
-    // 쓰는 도중에 로그인이 풀리면 로그인 화면으로 보낸다
-    setSessionExpiredHandler(() => {
-      setMe(null)
-      setScreen('login')
-      setNotice('로그인이 만료되었습니다. 다시 로그인해 주세요.')
-    })
-
     return () => {
       cancelled = true
-      setSessionExpiredHandler(null)
     }
+  }, [attempt])
+
+  // 지금 누구인지 다시 물어서, 이 탭이 보여 주는 계정과 다르면 맞춘다.
+  // 409 가 여러 번 겹쳐 와도 한 번씩 차례로 확인한다 (확인하는 동안 또 오면 끝난 뒤 한 번 더)
+  const recheckAccount = useCallback(async (reason: RecheckReason) => {
+    if (!ready.current) {
+      return
+    }
+    const state = recheck.current
+    state.reason = reason
+    if (state.running) {
+      state.again = true
+      return
+    }
+    state.running = true
+    do {
+      state.again = false
+      const why = state.reason
+      const result = await api<User>('GET', '/api/auth/me')
+      if (result.ok && result.data !== null) {
+        const user = result.data
+        if (user.id !== getCurrentUserId()) {
+          // 다른 계정이 로그인해 있다. 이 탭의 화면을 그 계정으로 새로 그린다 (예전 계정의 데이터는 모두 버린다)
+          setCurrentUserId(user.id)
+          setMe(user)
+          setTab('calendar')
+          setNotice('')
+          setBanner(`다른 탭에서 ${user.nickname} 계정으로 로그인해서, 이 탭도 ${user.nickname} 계정 화면으로 바꿨어요.`)
+        }
+      } else if (result.status === 401 && getCurrentUserId() !== null) {
+        // 아무도 로그인해 있지 않다 (다른 탭에서 로그아웃했거나 로그인이 풀림)
+        setCurrentUserId(null)
+        setMe(null)
+        setScreen('login')
+        setBanner('')
+        setNotice(
+          why === 'broadcast' ? '다른 탭에서 로그아웃했습니다. 다시 로그인해 주세요.' : '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+        )
+      }
+      // 서버에 닿지 못했으면 화면을 그대로 둔다. 다음 요청이나 다음 확인 때 다시 맞춘다
+    } while (state.again)
+    state.running = false
   }, [])
+
+  // 화면이 처음 뜰 때 한 번: 로그인이 풀리거나 계정이 바뀐 것을 알아채는 장치들을 건다
+  useEffect(() => {
+    // 쓰는 도중에 로그인이 풀리면 로그인 화면으로 보낸다
+    setSessionExpiredHandler(() => {
+      setCurrentUserId(null)
+      setMe(null)
+      setScreen('login')
+      setBanner('')
+      setNotice('로그인이 만료되었습니다. 다시 로그인해 주세요.')
+    })
+    // 서버가 "다른 탭에서 계정이 바뀌었다"고 알려 주면 지금 누구인지 다시 확인한다
+    setAccountChangedHandler(() => {
+      recheckAccount('conflict')
+    })
+
+    // 다른 탭에서 로그인·로그아웃하면 알려 준다 (이 기능이 없는 오래된 브라우저는 서버의 409 로 알아챈다)
+    const accountChannel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(ACCOUNT_CHANNEL)
+    if (accountChannel !== null) {
+      accountChannel.onmessage = () => {
+        recheckAccount('broadcast')
+      }
+    }
+    channel.current = accountChannel
+
+    // 다른 탭을 보다가 이 탭으로 돌아오면 다시 확인한다
+    function onVisible() {
+      if (document.visibilityState === 'visible') {
+        recheckAccount('visible')
+      }
+    }
+    document.addEventListener('visibilitychange', onVisible)
+
+    return () => {
+      setSessionExpiredHandler(null)
+      setAccountChangedHandler(null)
+      accountChannel?.close()
+      channel.current = null
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [recheckAccount])
+
+  // 다른 탭에 "이 브라우저의 로그인 상태가 바뀌었다"고 알린다
+  function tellOtherTabs() {
+    channel.current?.postMessage('changed')
+  }
+
+  // 설정 화면 등에서 회원 정보가 바뀌었을 때.
+  // 늦게 온 답이 다른 계정(또는 로그아웃한 뒤)의 것이면 반영하지 않는다
+  function changeMe(user: User) {
+    setMe((prev) => (prev && prev.id === user.id ? user : prev))
+  }
 
   // "로그아웃" 버튼 (메뉴 화면에 있다)
   async function logout() {
     const result = await api<null>('POST', '/api/auth/logout')
+    // 다른 탭에서 이미 다른 계정으로 바뀌었다. 그 계정을 로그아웃시키지 않고, 화면만 그 계정으로 다시 맞춘다
+    if (result.code === ACCOUNT_CHANGED) {
+      return
+    }
     // 서버에 닿지 못했으면 로그인이 그대로 남아 있으므로 화면도 그대로 둔다
     if (!result.ok && result.status !== 401) {
       window.alert(result.message)
       return
     }
+    setCurrentUserId(null)
     setMe(null)
     setScreen('login')
     setTab('calendar')
+    setBanner('')
     setNotice('로그아웃했습니다.')
+    tellOtherTabs()
   }
 
-  if (serverDown) {
+  if (startError !== '') {
     return (
       <main className="card">
         <h1>스마트 플래너</h1>
-        <p className="error" role="alert">서버에 연결할 수 없습니다. 서버를 켠 뒤 새로고침해 주세요.</p>
+        <p className="error" role="alert">
+          {startError}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setStartError('')
+            setAttempt((n) => n + 1)
+          }}
+        >
+          다시 시도
+        </button>
       </main>
     )
   }
@@ -111,9 +244,12 @@ function App() {
       <LoginForm
         notice={notice}
         onLoggedIn={(user) => {
+          setCurrentUserId(user.id)
           setNotice('')
+          setBanner('')
           setTab('calendar')
           setMe(user)
+          tellOtherTabs()
         }}
         onGoSignup={() => {
           setNotice('')
@@ -123,12 +259,14 @@ function App() {
     )
   }
 
-  // 아직 설문을 하지 않았으면 설문부터
+  // 아직 설문을 하지 않았으면 설문부터.
+  // key 에 회원 번호를 주면, 계정이 바뀔 때 화면을 처음부터 새로 그린다 (예전 계정의 값이 남지 않는다)
   if (me.situation === null || me.useType === null) {
     return (
       <SurveyForm
+        key={me.id}
         onDone={(user) => {
-          setMe(user)
+          changeMe(user)
           // 팀으로 쓰겠다고 했으면 팀 화면부터 보여 준다
           setTab(user.useType === 'TEAM' ? 'team' : 'calendar')
         }}
@@ -137,7 +275,9 @@ function App() {
   }
 
   return (
-    <div className="app">
+    // key 가 회원 번호라서, 다른 탭 때문에 계정이 바뀌면 아래 화면(달력, 팀, 메뉴, 종)을 모두 새로 만든다.
+    // 예전 계정의 달력·팀 데이터가 새 계정 화면에 남지 않는다
+    <div className="app" key={me.id}>
       {/* 휴대폰에서는 아래 메뉴, PC에서는 왼쪽 메뉴 (모양은 App.css 가 정한다) */}
       <nav className="nav" aria-label="메뉴">
         <p className="nav-brand">스마트 플래너</p>
@@ -167,12 +307,36 @@ function App() {
       <main className="app-main">
         {/* 오른쪽 위의 종 버튼. 메뉴를 옮겨 다녀도 그대로 남아서 1분마다 알림을 확인한다 */}
         <NotificationBell />
+        {banner !== '' && (
+          <div className="account-banner" role="status">
+            <p>{banner}</p>
+            <button type="button" className="text-button" onClick={() => setBanner('')}>
+              닫기
+            </button>
+          </div>
+        )}
         {tab === 'calendar' && <CalendarPage />}
         {tab === 'team' && <TeamPage />}
-        {tab === 'menu' && <MenuPage me={me} onLogout={logout} onMeChange={setMe} />}
+        {tab === 'menu' && <MenuPage me={me} onLogout={logout} onMeChange={changeMe} />}
       </main>
     </div>
   )
+}
+
+// 처음 확인이 실패했을 때의 안내. 서버에 닿지 못한 것인지, 서버가 오류를 낸 것인지, 그 밖인지 나눠서 알려 준다
+function startErrorMessage(result: ApiResult<User>) {
+  const status = result.status
+  // 0 = 요청이 닿지 못함, 502·503·504 = 중간(화면 서버나 nginx)이 스프링 서버에 닿지 못함
+  if (status === 0 || status === 502 || status === 503 || status === 504) {
+    return '서버에 연결할 수 없습니다. 서버가 켜져 있는지 확인한 뒤 다시 시도해 주세요.'
+  }
+  if (status >= 500) {
+    return `서버 안에서 오류가 났습니다. (상태 코드 ${status}) 잠시 뒤 다시 시도해 주세요.`
+  }
+  if (status >= 200 && status < 300) {
+    return '서버 응답을 이해하지 못했습니다. 화면 서버의 /api 연결 설정을 확인해 주세요.'
+  }
+  return `로그인 상태를 확인하지 못했습니다. (상태 코드 ${status}) 주소가 맞는지 확인한 뒤 다시 시도해 주세요.`
 }
 
 export default App

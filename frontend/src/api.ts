@@ -16,6 +16,24 @@ export type ApiResult<T> = {
   status: number // 상태 코드 (200, 401 ...). 서버에 닿지 못했으면 0
   data: T | null // 성공했을 때 서버가 준 값
   message: string // 실패했을 때 화면에 보여 줄 문장
+  code: string // 실패한 까닭을 나타내는 짧은 이름 (예: ACCOUNT_CHANGED). 없으면 빈 글자
+}
+
+// 서버가 "다른 탭에서 계정이 바뀌었다"고 알려 줄 때 쓰는 이름 (서버의 AccountMatchInterceptor 와 같아야 한다)
+export const ACCOUNT_CHANGED = 'ACCOUNT_CHANGED'
+
+// 이 탭의 화면이 몇 번 회원의 화면인지. 로그인하지 않았으면 null.
+// 모든 요청에 X-Planner-User 머리글로 실어 보낸다. 같은 브라우저의 다른 탭에서 계정이 바뀌면
+// 서버가 세션의 회원 번호와 달라진 것을 알아채고 409 로 돌려보낸다 (그 요청은 저장되지 않는다)
+let currentUserId: number | null = null
+
+// App 이 로그인·로그아웃·계정 바꾸기 때 부른다
+export function setCurrentUserId(id: number | null) {
+  currentUserId = id
+}
+
+export function getCurrentUserId() {
+  return currentUserId
 }
 
 // 로그인이 풀렸을 때 부를 함수. App 이 등록해 둔다
@@ -25,41 +43,94 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
   onSessionExpired = handler
 }
 
+// 다른 탭에서 계정이 바뀌었다는 답(409 ACCOUNT_CHANGED)을 받았을 때 부를 함수. App 이 등록해 둔다
+let onAccountChanged: (() => void) | null = null
+
+export function setAccountChangedHandler(handler: (() => void) | null) {
+  onAccountChanged = handler
+}
+
+// 요청을 보낸 뒤 이 탭에서 로그아웃하거나 다른 계정으로 바뀌었으면, 늦게 온 답은 예전 계정의 것이라 쓰지 않는다
+function staleResult<T>(): ApiResult<T> {
+  return {
+    ok: false,
+    status: 409,
+    data: null,
+    message: '계정이 바뀌어서 예전 화면의 요청 결과는 쓰지 않았습니다.',
+    code: ACCOUNT_CHANGED,
+  }
+}
+
 export async function api<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
 ): Promise<ApiResult<T>> {
+  // 보내는 순간 이 화면이 누구의 화면인지 적어 둔다
+  const sentAs = currentUserId
+  const headers: Record<string, string> = {
+    // 보내는 내용이 JSON 이라는 표시
+    'Content-Type': 'application/json',
+    // 우리 화면이 보낸 요청이라는 표시. 서버의 문지기는 이 헤더가 없는 POST 를 돌려보낸다
+    'X-Requested-With': 'fetch',
+  }
+  if (sentAs !== null) {
+    headers['X-Planner-User'] = String(sentAs)
+  }
+
   let response: Response
+  let text: string
   try {
     response = await fetch(path, {
       method,
-      headers: {
-        // 보내는 내용이 JSON 이라는 표시
-        'Content-Type': 'application/json',
-        // 우리 화면이 보낸 요청이라는 표시. 서버의 문지기는 이 헤더가 없는 POST 를 돌려보낸다
-        'X-Requested-With': 'fetch',
-      },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     })
+    text = await response.text()
   } catch {
-    // 요청이 서버에 닿지도 못한 경우
-    return { ok: false, status: 0, data: null, message: '서버에 연결할 수 없습니다.' }
+    // 요청이 서버에 닿지도 못했거나, 답을 받는 도중에 끊긴 경우
+    if (sentAs !== currentUserId) {
+      return staleResult()
+    }
+    return { ok: false, status: 0, data: null, message: '서버에 연결할 수 없습니다.', code: '' }
   }
 
-  // 답의 내용을 읽는다. 내용이 없거나 JSON 이 아니면 null 로 둔다
+  // 기다리는 사이 이 탭에서 로그아웃했거나 다른 계정으로 바뀌었다
+  if (sentAs !== currentUserId) {
+    return staleResult()
+  }
+
+  // 답의 내용을 읽는다. 내용이 없으면 null 로 둔다
   let data: unknown = null
-  try {
-    const text = await response.text()
-    if (text !== '') {
+  let readable = true
+  if (text !== '') {
+    try {
       data = JSON.parse(text)
+    } catch {
+      readable = false
     }
-  } catch {
-    data = null
   }
 
   if (response.ok) {
-    return { ok: true, status: response.status, data: data as T, message: '' }
+    // 성공 번호(200 등)인데 내용이 JSON 이 아니면 우리 서버의 답이 아니다 (예: 주소 설정이 틀려서 화면 파일이 온 경우).
+    // 성공으로 보면 "가입이 완료되었습니다" 같은 거짓 안내가 뜨므로 실패로 본다. 내용이 없는 답(204)은 성공이다
+    if (!readable) {
+      return {
+        ok: false,
+        status: response.status,
+        data: null,
+        message: '서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
+        code: '',
+      }
+    }
+    return { ok: true, status: response.status, data: data as T, message: '', code: '' }
+  }
+
+  const code = pickCode(data)
+
+  // 다른 탭에서 계정이 바뀌었다. App 이 "지금 누구인지" 다시 물어보고 화면을 새로 그린다
+  if (response.status === 409 && code === ACCOUNT_CHANGED && onAccountChanged !== null) {
+    onAccountChanged()
   }
 
   // 로그인과 "나 누구야" 확인을 뺀 요청에서 401 이 오면, 쓰는 도중에 로그인이 풀린 것이다
@@ -68,12 +139,12 @@ export async function api<T>(
     onSessionExpired()
   }
 
-  return { ok: false, status: response.status, data: null, message: pickMessage(response.status, data) }
+  return { ok: false, status: response.status, data: null, message: pickMessage(response.status, data), code }
 }
 
 // 실패했을 때 화면에 보여 줄 문장을 고른다
 function pickMessage(status: number, data: unknown): string {
-  // 502 는 화면 서버가 스프링 서버에 전달하지 못했다는 뜻이다
+  // 502 는 화면 서버(또는 nginx)가 스프링 서버에 전달하지 못했다는 뜻이다
   if (status === 502) {
     return '서버에 연결할 수 없습니다.'
   }
@@ -88,4 +159,12 @@ function pickMessage(status: number, data: unknown): string {
   }
 
   return '요청을 처리하지 못했습니다.'
+}
+
+// 서버가 보낸 {"code":"..."} 를 꺼낸다. 없으면 빈 글자
+function pickCode(data: unknown): string {
+  if (typeof data === 'object' && data !== null && 'code' in data && typeof data.code === 'string') {
+    return data.code
+  }
+  return ''
 }

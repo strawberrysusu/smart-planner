@@ -193,6 +193,24 @@ button:disabled {
   gap: 16px;
 }
 
+/* 다른 탭 때문에 계정이 바뀌었을 때 맨 위에 뜨는 안내 (오른쪽 위 종 버튼과 겹치지 않게 비워 둔다) */
+.account-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-right: 56px;
+  padding: 10px 12px;
+  background: #fdf0e6;
+  border-radius: 8px;
+}
+
+.account-banner p {
+  margin: 0;
+  flex: 1 1 200px;
+}
+
 /* 휴대폰: 화면 아래에 붙은 메뉴 */
 .nav {
   position: fixed;

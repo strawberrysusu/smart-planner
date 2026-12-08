@@ -30,7 +30,8 @@ function SignupForm({ onSignedUp, onGoLogin }: Props) {
     const result = await api<User>('POST', '/api/auth/signup', { email, password, nickname })
     setSending(false)
 
-    if (result.ok) {
+    // 성공 번호만으로 믿지 않고, 서버가 만든 회원 정보까지 받았을 때만 가입된 것으로 본다
+    if (result.ok && result.data !== null) {
       onSignedUp()
     } else {
       setError(result.message)
@@ -86,7 +87,8 @@ function SignupForm({ onSignedUp, onGoLogin }: Props) {
         </button>
       </form>
 
-      <button type="button" className="link" onClick={onGoLogin}>
+      {/* 가입 답을 기다리는 동안에는 막는다 */}
+      <button type="button" className="link" disabled={sending} onClick={onGoLogin}>
         이미 가입했으면 로그인
       </button>
     </main>
