@@ -6,7 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -27,6 +29,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
+import com.planner.calendar.Schedule;
+import com.planner.calendar.ScheduleRepository;
 import com.planner.support.TestAccounts;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
@@ -81,6 +85,9 @@ class ReminderMailTests {
 
     @Autowired
     private FakeMailSender fakeMailSender;
+
+    @Autowired
+    private ScheduleRepository scheduleRepository;
 
     @AfterEach
     void reset() {
@@ -140,7 +147,9 @@ class ReminderMailTests {
     void mailIsSkippedWhenTheScheduleStartedBeforeItsTurn() throws Exception {
         MockHttpSession on = TestAccounts.surveyed(mvc, "mail-late@example.com", "늦은메일", "STUDENT", "SOLO");
         turnOnEmail("mail-late@example.com");
-        createSchedule(on, "2020-01-10", "10:00", "이미 시작한 일정");
+        // 알릴 시각이 이미 지난 알림은 API 가 받지 않으므로(독립 리뷰 E3), 그 전에 만들어 둔 일정처럼 DB 에 바로 넣는다
+        scheduleRepository.save(new Schedule(userIdOf(on), LocalDate.of(2020, 1, 10), LocalTime.of(10, 0), null,
+                "이미 시작한 일정", 10, false));
 
         reminderService.sendDueReminders(LocalDateTime.of(2020, 1, 10, 9, 55));
 

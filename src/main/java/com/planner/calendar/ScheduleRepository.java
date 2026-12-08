@@ -2,6 +2,7 @@ package com.planner.calendar;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -40,6 +41,17 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     // 알릴 시각이 지났는데(now 이전) 아직 처리하지 않은 일정들. 알릴 시각이 이른 것부터
     @Query("select s from Schedule s where s.remindedAt is null and s.remindAt <= :now order by s.remindAt asc, s.id asc")
     List<Schedule> findDueReminders(@Param("now") LocalDateTime now, Pageable pageable);
+
+    // 알릴 시각이 지났고 아직 처리하지 않았는데, 일정이 이미 시작한(시작 시각 <= now) 줄을 한 번에 "처리했다"로 표시한다.
+    // 알림은 만들지 않는다 (시작한 일정을 알리는 것은 너무 늦다). 바뀐 줄 수를 돌려준다.
+    // 서버가 오래 꺼져 있었거나 지난 알림이 쌓여도 한 문장으로 끝내서, 다른 사람의 알림 처리가 밀리지 않게 한다 (독립 리뷰 E3).
+    // 그사이 회원이 일정을 고치는 중이면(일정 줄 잠금) 그 일이 끝날 때까지 기다렸다가 바뀐 뒤의 값으로 다시 판단한다
+    @Modifying
+    @Transactional
+    @Query("update Schedule s set s.remindedAt = :now where s.remindedAt is null and s.remindAt <= :now"
+            + " and (s.scheduleDate < :today or (s.scheduleDate = :today and s.startTime <= :time))")
+    int markStartedAsReminded(@Param("now") LocalDateTime now, @Param("today") LocalDate today,
+            @Param("time") LocalTime time);
 
     // 이 일정에 "처리했다"는 표시를 한다. 바뀐 줄 수(0 또는 1)를 돌려준다.
     // 아직 표시가 없고, 알릴 시각이 읽었을 때와 같을 때만 바뀐다.

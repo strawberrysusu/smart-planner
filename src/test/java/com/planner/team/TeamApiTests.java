@@ -275,18 +275,18 @@ class TeamApiTests {
         // 팀에 들어가기 전에 넣은 일정 (공유)
         mvc.perform(post("/api/schedules").session(member).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"08:00\",\"title\":\"가입 전 일정\"}"))
+                        .content("{\"date\":\"2030-12-16\",\"startTime\":\"08:00\",\"title\":\"가입 전 일정\"}"))
                 .andExpect(status().isCreated());
         mvc.perform(post("/api/teams/join").session(member).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + code + "\"}"))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/schedules").session(member).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"10:00\",\"endTime\":\"11:00\","
+                        .content("{\"date\":\"2030-12-16\",\"startTime\":\"10:00\",\"endTime\":\"11:00\","
                                 + "\"title\":\"병원 진료\",\"remindMinutes\":30,\"privateToMe\":true}"))
                 .andExpect(status().isCreated());
 
-        String leaderView = mvc.perform(get("/api/teams/calendar").param("month", "2026-12").session(leader))
+        String leaderView = mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(leader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.members[1].nickname").value("멤버"))
                 .andExpect(jsonPath("$.members[1].schedules[0].title").value("가입 전 일정"))
@@ -299,7 +299,7 @@ class TeamApiTests {
         assertThat(leaderView).doesNotContain("병원 진료").doesNotContain("remindMinutes");
 
         // 자기 일정은 팀 캘린더에서도 제목이 보인다
-        mvc.perform(get("/api/teams/calendar").param("month", "2026-12").session(member))
+        mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(member))
                 .andExpect(jsonPath("$.members[1].schedules[1].title").value("병원 진료"))
                 .andExpect(jsonPath("$.members[1].schedules[1].privateToMe").value(true));
     }

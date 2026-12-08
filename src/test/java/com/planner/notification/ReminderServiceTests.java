@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +27,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
@@ -259,6 +263,95 @@ class ReminderServiceTests {
                     .filter(n -> n.getScheduleId().equals(id)).count();
             assertThat(count).as("round %d", round).isEqualTo(1);
         }
+    }
+
+    // 독립 리뷰 E3: 지난 시각의 알림이 쌓이면, 작업이 한 차례에 200개만(알릴 시각이 이른 것부터) 처리해서 다른 사람의 알림이 늦거나 빠졌다.
+    // 이제 이미 시작한 일정의 밀린 알림은 한 문장으로 표시만 하고, 알릴 때가 된 것은 한 차례에 모두 처리한다
+    @Test
+    void aBacklogDoesNotDelayOtherPeoplesReminders() throws Exception {
+        MockHttpSession piler = TestAccounts.surveyed(mvc, "rem-backlog-a@example.com", "쌓기", "STUDENT", "SOLO");
+        long pilerId = userIdOf(piler);
+        // 예전에 받아 둔(또는 서버가 꺼져 있던 동안 밀린) 알림: 이미 시작한 일정 250개, 아직 시작 전이지만 알릴 때가 지난 일정 210개
+        List<Schedule> backlog = new ArrayList<>();
+        for (int i = 0; i < 250; i++) {
+            backlog.add(new Schedule(pilerId, LocalDate.of(1900, 1, 2), LocalTime.of(0, 0), null, "옛" + i, 5, false));
+        }
+        for (int i = 0; i < 210; i++) {
+            backlog.add(new Schedule(pilerId, LocalDate.of(2033, 3, 3), LocalTime.of(15, 0), null, "늦은" + i, 1440, false));
+        }
+        scheduleRepository.saveAll(backlog);
+        MockHttpSession other = TestAccounts.surveyed(mvc, "rem-backlog-b@example.com", "다른사람", "STUDENT", "SOLO");
+        long otherId = userIdOf(other);
+        createSchedule(other, "2033-03-03", "14:00", "면접", 10);
+
+        reminderService.sendDueReminders(at(2033, 3, 3, 13, 50));
+
+        // 한 차례 만에 다른 사람의 알림이 제때 생긴다
+        assertThat(notificationsOf(otherId)).extracting(Notification::getMessage)
+                .containsExactly("10분 뒤 일정: 3월 3일 14:00 면접");
+        // 시작 전인 210개는 늦게라도 알림이 생기고, 이미 시작한 250개는 알림 없이 처리됐다. 처리 안 된 것이 남지 않는다
+        assertThat(notificationRepository.countByUserIdAndReadAtIsNull(pilerId)).isEqualTo(210);
+        assertThat(scheduleRepository.findDueReminders(at(2033, 3, 3, 13, 50), PageRequest.of(0, 10))).isEmpty();
+    }
+
+    // 독립 리뷰 E3: 알릴 시각이 이미 지난 알림은 저장할 때 받지 않는다 (예전에는 받아서 작업의 줄을 막았다)
+    @Test
+    void reminderTimesThatHavePassedAreRefused() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "rem-past@example.com", "지남", "STUDENT", "SOLO");
+
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(scheduleJson("1900-01-01", "00:00", "옛날", 5)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("알림 시각(12월 31일 23:55)이 이미 지났어요. 알림을 더 짧게 고르거나 '알림 없음'으로 해 주세요."));
+        // 오늘 밤 일정이어도 "하루 전"은 어제라서 이미 지났다
+        String today = LocalDate.now(clock).toString();
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(scheduleJson(today, "23:59", "오늘 밤", 1440)))
+                .andExpect(status().isBadRequest());
+        // 알림 없이는 된다
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(scheduleJson(today, "23:59", "오늘 밤", null)))
+                .andExpect(status().isCreated());
+    }
+
+    // 지난 일정의 제목만 고치는 것처럼 알림이 그대로면 검사하지 않는다. 시각을 옮겨서 알림이 새로 걸리는데 그 시각이 지났으면 400
+    @Test
+    void aPastScheduleCanBeEditedWhenItsReminderIsNotTouched() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "rem-past-edit@example.com", "지난일정", "STUDENT", "SOLO");
+        long userId = userIdOf(session);
+        Schedule old = scheduleRepository.save(new Schedule(userId, LocalDate.of(2020, 5, 5), LocalTime.of(10, 0), null,
+                "지난 회의", 10, false));
+
+        mvc.perform(put("/api/schedules/" + old.getId()).session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(editJson("2020-05-05", "10:00", "지난 회의 메모", 10, 0)))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/schedules/" + old.getId()).session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(editJson("2020-05-05", "10:30", "지난 회의 메모", 10, 1)))
+                .andExpect(status().isBadRequest());
+        mvc.perform(put("/api/schedules/" + old.getId()).session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(editJson("2020-05-05", "10:30", "지난 회의 메모", null, 1)))
+                .andExpect(status().isOk());
+    }
+
+    // 독립 리뷰 E7: 14:00 일정의 "10분 전" 알림이 간 뒤 14:20, "30분 전"으로 바꾸면 알릴 시각은 13:50 그대로라서 다시 알리지 않았다.
+    // 시작 시각이 바뀌었으면 다시 알린다 (늦었지만 시작 전이므로 바로 다음 차례에)
+    @Test
+    void movingTheStartRemindsAgainEvenWhenTheReminderTimeStaysTheSame() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "rem-move@example.com", "옮김", "STUDENT", "SOLO");
+        long userId = userIdOf(session);
+        long id = createSchedule(session, "2031-07-11", "14:00", "회의", 10);
+        reminderService.sendDueReminders(at(2031, 7, 11, 13, 50));
+        assertThat(notificationsOf(userId)).hasSize(1);
+
+        mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(editJson("2031-07-11", "14:20", "회의", 30, 0)))
+                .andExpect(status().isOk());
+        reminderService.sendDueReminders(at(2031, 7, 11, 13, 53));
+
+        List<Notification> list = notificationsOf(userId);
+        assertThat(list).hasSize(2);
+        assertThat(list.get(0).getMessage()).isEqualTo("27분 뒤 일정: 7월 11일 14:20 회의");
     }
 
     @Test

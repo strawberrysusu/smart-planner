@@ -99,9 +99,14 @@ public class CalendarController {
         if (error != null) {
             return badRequest(error);
         }
-        Schedule schedule = calendarService.createSchedule(LoginSession.getUserId(httpRequest),
-                inputOf(request, Boolean.TRUE.equals(request.privateToMe())));
-        return ResponseEntity.status(HttpStatus.CREATED).body(ScheduleResponse.from(schedule));
+        try {
+            Schedule schedule = calendarService.createSchedule(LoginSession.getUserId(httpRequest),
+                    inputOf(request, Boolean.TRUE.equals(request.privateToMe())));
+            return ResponseEntity.status(HttpStatus.CREATED).body(ScheduleResponse.from(schedule));
+        } catch (CalendarRuleException e) {
+            // 알릴 시각이 이미 지남(400)
+            return ruleBroken(e);
+        }
     }
 
     // 일정 고치기. 화면이 받은 판 번호(revision)와 "나만 보기"를 꼭 같이 보내야 한다.

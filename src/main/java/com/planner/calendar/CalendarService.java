@@ -1,6 +1,8 @@
 package com.planner.calendar;
 
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -35,13 +37,16 @@ public class CalendarService {
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
     private final ScheduleRepository scheduleRepository;
+    // 알릴 시각이 이미 지났는지 볼 때 쓰는 시계 (한국 시간)
+    private final Clock clock;
 
     public CalendarService(UserRepository userRepository, LabelRepository labelRepository,
-            DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository) {
+            DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository, Clock clock) {
         this.userRepository = userRepository;
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
         this.scheduleRepository = scheduleRepository;
+        this.clock = clock;
     }
 
     // 일정을 만들거나 고칠 때 쓰는 값 (컨트롤러가 검사하고 글자를 날짜·시각으로 바꾼 뒤)
@@ -94,9 +99,11 @@ public class CalendarService {
         dayLabelRepository.findByUserIdAndLabelDate(userId, date).ifPresent(dayLabelRepository::delete);
     }
 
-    // 일정을 만든다. 새 줄을 넣기만 하므로 잠글 것이 없다
+    // 일정을 만든다. 새 줄을 넣기만 하므로 잠글 것이 없다.
+    // 알림을 골랐는데 알릴 시각이 이미 지났으면 400 (아래 checkReminderNotPast)
     @Transactional
     public Schedule createSchedule(Long userId, ScheduleInput input) {
+        checkReminderNotPast(Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes()));
         return scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
                 input.title(), input.remindMinutes(), input.privateToMe()));
     }
@@ -109,6 +116,11 @@ public class CalendarService {
     @Transactional
     public Schedule updateSchedule(Long userId, Long id, long revision, ScheduleInput input) {
         Schedule schedule = lockMySchedule(userId, id, revision);
+        // 알림이 새로 걸리는 고치기(알릴 시각이나 시작 시각이 바뀜)만 "이미 지난 시각"인지 본다.
+        // 지난 일정의 제목만 고치는 것처럼 알림이 그대로면 검사하지 않는다
+        if (schedule.wouldRearm(input.date(), input.startTime(), input.remindMinutes())) {
+            checkReminderNotPast(Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes()));
+        }
         schedule.update(input.date(), input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
         // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
@@ -119,6 +131,16 @@ public class CalendarService {
     @Transactional
     public void deleteSchedule(Long userId, Long id, long revision) {
         scheduleRepository.delete(lockMySchedule(userId, id, revision));
+    }
+
+    // 알릴 시각이 이미 지났으면 400. 예전에는 받아 두고 1분 알림 작업이 처리하게 했는데, 지난 시각의 알림이
+    // 쌓이면(누가 일부러 많이 넣으면) 작업이 그것부터 처리하느라 다른 사람의 알림이 늦거나 빠졌다 (독립 리뷰 E3)
+    private void checkReminderNotPast(LocalDateTime remindAt) {
+        if (remindAt != null && remindAt.isBefore(LocalDateTime.now(clock))) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "알림 시각(" + remindAt.getMonthValue() + "월 "
+                    + remindAt.getDayOfMonth() + "일 " + String.format("%02d:%02d", remindAt.getHour(), remindAt.getMinute())
+                    + ")이 이미 지났어요. 알림을 더 짧게 고르거나 '알림 없음'으로 해 주세요.");
+        }
     }
 
     // 내 일정 줄을 잠그고 읽은 뒤 판 번호를 비교한다

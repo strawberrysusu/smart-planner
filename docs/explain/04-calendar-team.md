@@ -42,7 +42,7 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 ## 한 달 치 내 캘린더 읽기
 
 1. `CalendarPage.tsx` 36줄의 `useEffect`가 보고 있는 달이 바뀔 때마다 41줄에서 `GET /api/calendar?month=2026-12`를 부릅니다.
-2. 서버의 `CalendarController.java` 47줄이 받습니다. 53줄에서 회원 번호를 세션에서 꺼내고, `CalendarService.java` 53줄의 `month`가 그 회원의 라벨 목록, 그 달의 날짜 라벨(62줄), 그 달의 일정을 읽어 한 번에 돌려줍니다.
+2. 서버의 `CalendarController.java` 47줄이 받습니다. 53줄에서 회원 번호를 세션에서 꺼내고, `CalendarService.java` 58줄의 `month`가 그 회원의 라벨 목록, 그 달의 날짜 라벨(67줄), 그 달의 일정을 읽어 한 번에 돌려줍니다.
 
 컨트롤러(`CalendarController`)는 입력을 검사하고 답을 만들기만 하고, DB를 바꾸는 실제 일은 서비스(`CalendarService`)가 한 트랜잭션 안에서 합니다. 같은 줄을 동시에 바꾸는 요청을 차례로 처리하는 잠금도 서비스에 있습니다(08번 글).
 3. 답은 이런 모양입니다.
@@ -71,19 +71,19 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 - 이미 그 라벨이 붙어 있으면 떼고(96줄, `DELETE`), 아니면 붙입니다(103줄, `PUT`). 같은 이름표를 한 번 더 누르면 떼어지는 이유입니다.
 
-서버의 `CalendarController.java` 59줄 `setDayLabel`이 받고, 68줄에서 회원 번호를 세션에서 꺼낸 뒤 `CalendarService.java` 75줄의 `setDayLabel`에 시킵니다.
+서버의 `CalendarController.java` 59줄 `setDayLabel`이 받고, 68줄에서 회원 번호를 세션에서 꺼낸 뒤 `CalendarService.java` 80줄의 `setDayLabel`에 시킵니다.
 
-1. 76줄: 회원 줄을 잠급니다. 설정에서 라벨을 지우는 일(`LabelService.delete`)도 같은 줄을 잠그기 때문에, "라벨이 내 것인지 확인한 다음 저장하기 전에 그 라벨이 지워지는" 일이 생기지 않습니다.
-2. 78줄: 보낸 라벨 번호가 이 회원의 라벨이 맞는지 확인합니다. `findByIdAndUserId`는 "번호가 이것이고 주인이 이 회원인 라벨"을 찾기 때문에, 남의 라벨 번호나 방금 지워진 라벨 번호를 보내면 아무것도 찾지 못하고, 컨트롤러가 78줄에서 400("라벨을 다시 골라 주세요.")으로 답합니다. 화면은 이 400을 받으면 다른 탭에서 라벨이 바뀐 것으로 보고 그 달을 다시 받아 옵니다.
-3. 81줄: 이 회원의 그 날짜 줄이 이미 있는지 찾습니다. 있으면 84줄에서 라벨 번호만 바꾸고, 없으면 87줄에서 새 줄을 만듭니다.
+1. 81줄: 회원 줄을 잠급니다. 설정에서 라벨을 지우는 일(`LabelService.delete`)도 같은 줄을 잠그기 때문에, "라벨이 내 것인지 확인한 다음 저장하기 전에 그 라벨이 지워지는" 일이 생기지 않습니다.
+2. 83줄: 보낸 라벨 번호가 이 회원의 라벨이 맞는지 확인합니다. `findByIdAndUserId`는 "번호가 이것이고 주인이 이 회원인 라벨"을 찾기 때문에, 남의 라벨 번호나 방금 지워진 라벨 번호를 보내면 아무것도 찾지 못하고, 컨트롤러가 78줄에서 400("라벨을 다시 골라 주세요.")으로 답합니다. 화면은 이 400을 받으면 다른 탭에서 라벨이 바뀐 것으로 보고 그 달을 다시 받아 옵니다.
+3. 86줄: 이 회원의 그 날짜 줄이 이미 있는지 찾습니다. 있으면 89줄에서 라벨 번호만 바꾸고, 없으면 92줄에서 새 줄을 만듭니다.
 4. 같은 날짜에 줄이 두 개 생기려 하면 DB의 "한 줄만" 약속에 걸리는데, 컨트롤러 73줄에서 그 경우를 잡아 "잠시 후 다시 눌러 주세요."로 답합니다. 회원 줄 잠금으로 차례로 처리하므로 거의 일어나지 않고, DB 약속은 마지막 안전장치입니다.
 
 ## 일정 넣기와 지우기
 
-- 넣기: `ScheduleForm.tsx` 21줄의 `submit` → `CalendarPage.tsx` 121줄 `addSchedule` → 124줄 `POST /api/schedules` → `CalendarController.java` 97줄 → `CalendarService.java` 99줄. 저장하기 전에 컨트롤러 148줄의 `validate`가 날짜 모양, 시작 시각, 제목이 비었는지·50자를 넘는지를 검사합니다. 끝 시각은 비워도 되고, 시작보다 이르면 다음 날에 끝나는 일정으로 봅니다(나이트 근무 22:00 ~ 07:00 같은 경우). 화면에는 "(다음 날)"이 붙어서 보입니다(`dates.ts` 62줄의 `timeRange`). 시간은 00:00부터 23:59까지만 받습니다. `24:00`은 400입니다(예전에는 그날 00:00으로 저장됐습니다).
-- 지우기: `ScheduleList.tsx` 56줄 → `CalendarPage.tsx` 175줄 `deleteSchedule` → 178줄 `DELETE /api/schedules/3?revision=0` → `CalendarController.java` 134줄 → `CalendarService.java` 120줄. 126줄에서 "번호가 3이고 주인이 이 회원인 일정"을 잠가서 찾습니다. 남의 일정이면 찾지 못하고 404("일정을 찾을 수 없습니다.")로 답합니다. 남의 일정이 있는지조차 알려 주지 않는 것입니다.
+- 넣기: `ScheduleForm.tsx` 21줄의 `submit` → `CalendarPage.tsx` 121줄 `addSchedule` → 124줄 `POST /api/schedules` → `CalendarController.java` 97줄 → `CalendarService.java` 105줄. 저장하기 전에 컨트롤러 153줄의 `validate`가 날짜 모양, 시작 시각, 제목이 비었는지·50자를 넘는지를 검사합니다. 끝 시각은 비워도 되고, 시작보다 이르면 다음 날에 끝나는 일정으로 봅니다(나이트 근무 22:00 ~ 07:00 같은 경우). 화면에는 "(다음 날)"이 붙어서 보입니다(`dates.ts` 62줄의 `timeRange`). 시간은 00:00부터 23:59까지만 받습니다. `24:00`은 400입니다(예전에는 그날 00:00으로 저장됐습니다).
+- 지우기: `ScheduleList.tsx` 56줄 → `CalendarPage.tsx` 175줄 `deleteSchedule` → 178줄 `DELETE /api/schedules/3?revision=0` → `CalendarController.java` 139줄 → `CalendarService.java` 132줄. 148줄에서 "번호가 3이고 주인이 이 회원인 일정"을 잠가서 찾습니다. 남의 일정이면 찾지 못하고 404("일정을 찾을 수 없습니다.")로 답합니다. 남의 일정이 있는지조차 알려 주지 않는 것입니다.
 
-일정마다 판 번호(`revision`)가 있습니다. 처음 만들면 0이고, 고칠 때마다 1씩 늘어납니다(`Schedule.java` 140줄). 화면은 받은 판 번호를 고치기·지우기 요청에 그대로 실어 보내고, 서버는 일정 줄을 잠근 뒤 지금 판 번호와 같은지 봅니다(`CalendarService.java` 128줄). 다르면 다른 탭이나 다른 기기에서 그사이 고친 것이므로 아무것도 바꾸지 않고 409(`"code":"SCHEDULE_CHANGED"`)로 답합니다. 판 번호 없이 온 고치기·지우기는 400("화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.")입니다. 왜 이것이 필요한지는 06번 글의 "일정 고치기"와 08번 글에 있습니다.
+일정마다 판 번호(`revision`)가 있습니다. 처음 만들면 0이고, 고칠 때마다 1씩 늘어납니다(`Schedule.java` 154줄). 화면은 받은 판 번호를 고치기·지우기 요청에 그대로 실어 보내고, 서버는 일정 줄을 잠근 뒤 지금 판 번호와 같은지 봅니다(`CalendarService.java` 150줄). 다르면 다른 탭이나 다른 기기에서 그사이 고친 것이므로 아무것도 바꾸지 않고 409(`"code":"SCHEDULE_CHANGED"`)로 답합니다. 판 번호 없이 온 고치기·지우기는 400("화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.")입니다. 왜 이것이 필요한지는 06번 글의 "일정 고치기"와 08번 글에 있습니다.
 
 날짜와 시간은 `"2026-12-09"`, `"14:00"` 같은 글자로 주고받습니다. 글자를 자바의 날짜·시간 값으로 바꾸는 것은 `calendar/DateTexts.java`이고, 모양이 틀리면 `null`을 돌려줘서 컨트롤러가 한국어 안내와 함께 400으로 답합니다.
 
@@ -95,9 +95,9 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 | 하려는 일 | 막는 곳 | 남의 것이면 |
 |---|---|---|
-| 남의 라벨을 내 날짜에 붙이기 | `CalendarService.java` 78줄 | 400 |
-| 남의 일정 고치기 | `CalendarService.java` 126줄 | 404 |
-| 남의 일정 지우기 | `CalendarService.java` 126줄 | 404 |
+| 남의 라벨을 내 날짜에 붙이기 | `CalendarService.java` 83줄 | 400 |
+| 남의 일정 고치기 | `CalendarService.java` 148줄 | 404 |
+| 남의 일정 지우기 | `CalendarService.java` 148줄 | 404 |
 | 남의 달력 읽기 | `CalendarController.java` 53줄 (세션의 번호로만 읽음) | 내 것만 보임 |
 
 자동 테스트(`CalendarApiTests.java`의 `cannotUseSomeoneElsesLabel`, `cannotTouchSomeoneElsesSchedule`)가 이 표의 경우를 실제로 시도해 보고 막히는지 확인합니다.

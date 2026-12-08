@@ -4,7 +4,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +26,9 @@ import com.planner.user.UserRepository;
 // - 일정 하나는 한 번만 알린다. 알림을 만들 때 일정 줄에 "처리했다"는 표시(reminded_at)를 같이 남기고,
 //   표시가 없을 때만 남길 수 있게 해서, 작업이 두 번 겹치거나 서버를 다시 켜도 두 번 알리지 않는다
 // - 서버가 꺼져 있다가 늦게 켜졌을 때: 일정이 아직 시작 전이면 늦게라도 알리고,
-//   이미 시작 시각이 지났으면 알리지 않고 "처리했다"는 표시만 남긴다 (지난 일정 알림이 한꺼번에 쏟아지지 않게)
+//   이미 시작 시각이 지났으면 알리지 않고 "처리했다"는 표시만 남긴다 (지난 일정 알림이 한꺼번에 쏟아지지 않게).
+//   이미 시작한 것은 한 문장으로 한꺼번에 표시하고, 알릴 때가 된 것은 한 차례 안에서 모두 처리한다 (밀린 줄 때문에 다른 알림이 늦지 않게)
+// - 알릴 시각이 이미 지난 알림은 저장할 때 받지 않는다 (CalendarService). 그래서 평소에는 그 분에 할 알림만 쌓인다
 // - 메일은 이번 차례의 알림을 DB에 모두 저장한 다음에 보낸다. 메일이 실패해도 화면 안 알림은 남고, 메일을 다시 보내지는 않는다
 // - 메일 한 통은 메일 서버가 느리면 몇 초씩 걸릴 수 있다. 그래서 메일마다 보내기 직전에 시계를 다시 보고,
 //   그사이 일정이 이미 시작했으면 그 메일은 보내지 않는다 (화면 안 알림은 남는다)
@@ -33,8 +37,10 @@ public class ReminderService {
 
     private static final Logger log = LoggerFactory.getLogger(ReminderService.class);
 
-    // 한 번에 처리하는 일정 수. 더 많으면 1분 뒤 다음 차례에 이어서 처리한다
-    private static final int BATCH_SIZE = 200;
+    // 한 번에 읽어 오는 일정 수. 더 있으면 같은 차례 안에서 이어서 읽는다
+    static final int BATCH_SIZE = 200;
+    // 한 차례에 읽는 최대 횟수 (200 x 50 = 1만 개). 끝없이 도는 일을 막는 안전장치다
+    private static final int MAX_ROUNDS = 50;
 
     private final ScheduleRepository scheduleRepository;
     private final NotificationRepository notificationRepository;
@@ -62,18 +68,37 @@ public class ReminderService {
     // now 를 "지금"으로 보고, 알릴 때가 된 일정들을 처리한다. 새로 만든 알림 수를 돌려준다.
     // 테스트는 now 에 정해 둔 시각을 넣어서 부른다
     public int sendDueReminders(LocalDateTime now) {
-        // 1. 화면 안 알림부터 전부 만든다 (DB 일만 해서 금방 끝난다)
-        List<Schedule> due = scheduleRepository.findDueReminders(now, PageRequest.of(0, BATCH_SIZE));
+        // 0. 이미 시작한 일정의 밀린 알림은 알리지 않고 한 문장으로 "처리했다"고 표시한다.
+        //    예전에는 한 차례에 200개만, 알릴 시각이 이른 것부터 처리해서, 지난 알림이 쌓이면(일부러 많이 넣으면)
+        //    작업이 그것만 처리하다가 다른 사람의 알림이 늦거나 시작 시각을 넘겨 빠졌다 (독립 리뷰 E3)
+        int skipped = scheduleRepository.markStartedAsReminded(now, now.toLocalDate(), now.toLocalTime());
+        if (skipped > 0) {
+            log.info("이미 시작한 일정의 알림 {}개는 알리지 않고 처리했습니다.", skipped);
+        }
+
+        // 1. 알릴 때가 된 일정을 이번 차례에 모두 처리한다 (200개씩 여러 번 읽는다). 화면 안 알림부터 전부 만든다
         List<Created> created = new ArrayList<>();
-        for (Schedule schedule : due) {
-            try {
-                Created one = remindOne(schedule, now);
-                if (one != null) {
-                    created.add(one);
+        Set<Long> seen = new HashSet<>();
+        for (int round = 0; round < MAX_ROUNDS; round++) {
+            List<Schedule> due = scheduleRepository.findDueReminders(now, PageRequest.of(0, BATCH_SIZE));
+            // 처리하다 오류가 난 일정은 표시가 남지 않아 다시 읽히므로, 이번 차례에 이미 본 것은 건너뛴다
+            List<Schedule> fresh = due.stream().filter(schedule -> seen.add(schedule.getId())).toList();
+            if (fresh.isEmpty()) {
+                break;
+            }
+            for (Schedule schedule : fresh) {
+                try {
+                    Created one = remindOne(schedule, now);
+                    if (one != null) {
+                        created.add(one);
+                    }
+                } catch (RuntimeException e) {
+                    // 한 일정에서 문제가 생겨도 나머지 일정은 계속 처리한다
+                    log.warn("일정 {}번의 알림을 처리하지 못했습니다.", schedule.getId(), e);
                 }
-            } catch (RuntimeException e) {
-                // 한 일정에서 문제가 생겨도 나머지 일정은 계속 처리한다
-                log.warn("일정 {}번의 알림을 처리하지 못했습니다.", schedule.getId(), e);
+            }
+            if (due.size() < BATCH_SIZE) {
+                break;
             }
         }
         if (!created.isEmpty()) {

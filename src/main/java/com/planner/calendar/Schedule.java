@@ -74,7 +74,20 @@ public class Schedule {
         this.title = title;
         this.privateToMe = privateToMe;
         this.revision = 0L;
-        changeReminder(remindMinutes);
+        changeReminder(remindMinutes, null);
+    }
+
+    // 알릴 시각 = 날짜와 시작 시각에서 minutes 만큼 뺀 시각. 알림이 없으면(null) null
+    public static LocalDateTime remindAtOf(LocalDate date, LocalTime start, Integer minutes) {
+        return minutes == null ? null : LocalDateTime.of(date, start).minusMinutes(minutes);
+    }
+
+    // 이 값으로 고치면 알림이 새로 걸리는지. 알릴 시각이나 시작 시각이 바뀌면 새로 걸린다 (아래 changeReminder 와 같은 규칙).
+    // 새로 걸리는 알림만 "알릴 시각이 이미 지났는지" 검사한다 (CalendarService). 제목만 고치면 검사하지 않는다
+    public boolean wouldRearm(LocalDate date, LocalTime start, Integer minutes) {
+        LocalDateTime newRemindAt = remindAtOf(date, start, minutes);
+        return newRemindAt != null
+                && (!newRemindAt.equals(remindAt) || !LocalDateTime.of(date, start).equals(getStartAt()));
     }
 
     public Long getId() {
@@ -131,21 +144,24 @@ public class Schedule {
     // 날짜, 시간, 제목, 알림, 나만 보기를 고친다. 판 번호가 1 늘어난다
     public void update(LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
             Integer remindMinutes, boolean privateToMe) {
+        LocalDateTime oldStart = getStartAt();
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;
         this.endTime = endTime;
         this.title = title;
         this.privateToMe = privateToMe;
-        changeReminder(remindMinutes);
+        changeReminder(remindMinutes, oldStart);
         this.revision = getRevision() + 1;
     }
 
-    // 알림 시각을 다시 계산한다.
-    // 알릴 시각이 바뀌었으면 "처리했다"는 표시를 지워서 새 시각에 다시 알리게 한다.
-    // 제목만 고친 것처럼 알릴 시각이 그대로면 표시를 남겨 둔다. 이미 알린 일정을 또 알리지 않기 위해서다
-    private void changeReminder(Integer minutes) {
-        LocalDateTime newRemindAt = minutes == null ? null : getStartAt().minusMinutes(minutes);
-        if (!Objects.equals(newRemindAt, remindAt)) {
+    // 알림 시각을 다시 계산한다. oldStart = 고치기 전의 시작 시각 (새로 만들 때는 null).
+    // 알릴 시각이나 시작 시각이 바뀌었으면 "처리했다"는 표시를 지워서 새 시각에 다시 알리게 한다.
+    // (시작을 14:00 → 14:20 으로, 알림을 10분 전 → 30분 전으로 같이 바꾸면 알릴 시각은 13:50 그대로지만 일정은 바뀐 것이다.
+    //  예전에는 알릴 시각만 봐서 이때 다시 알리지 않았다 — 독립 리뷰 E7)
+    // 제목만 고친 것처럼 둘 다 그대로면 표시를 남겨 둔다. 이미 알린 일정을 또 알리지 않기 위해서다
+    private void changeReminder(Integer minutes, LocalDateTime oldStart) {
+        LocalDateTime newRemindAt = remindAtOf(scheduleDate, startTime, minutes);
+        if (!Objects.equals(newRemindAt, remindAt) || !getStartAt().equals(oldStart)) {
             remindedAt = null;
         }
         remindMinutes = minutes;
