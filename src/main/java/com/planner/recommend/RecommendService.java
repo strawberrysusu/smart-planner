@@ -78,9 +78,11 @@ public class RecommendService {
         if (presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND)) {
             return;
         }
-        // 표시는 없는데 목록이 있는 경우(예전 데이터를 손으로 고친 경우 등)는 복사하지 않고 표시만 남긴다
-        if (!categoryRepository.existsByUserId(userId)) {
-            copyPresets(userId, user.getSituation());
+        // 표시는 없는데 목록이 있는 경우(예전 데이터를 손으로 고친 경우 등)는 복사하지 않고 표시만 남긴다.
+        // 견본 표가 비어 있어서 복사할 것이 없으면 표시를 남기지 않는다. 견본을 다시 채우는 동안(표를 비우고 서버를 다시 켜는 사이)
+        // 처음 연 사람도 다음에 열 때 받을 수 있게 하려는 것이다
+        if (!categoryRepository.existsByUserId(userId) && !copyPresets(userId, user.getSituation())) {
+            return;
         }
         presetCopyRepository.save(new PresetCopy(userId, PresetCopy.RECOMMEND, LocalDateTime.now(clock)));
     }
@@ -114,8 +116,9 @@ public class RecommendService {
         itemRepository.delete(item);
     }
 
-    // 상황의 기본 항목을 읽어 목록과 항목으로 복사한다. 목록은 처음 나온 순서대로 1, 2, ... 번이 된다
-    private void copyPresets(Long userId, String situation) {
+    // 상황의 기본 항목을 읽어 목록과 항목으로 복사한다. 목록은 처음 나온 순서대로 1, 2, ... 번이 된다.
+    // 하나라도 복사했으면 true, 견본이 없어서 복사한 것이 없으면 false
+    private boolean copyPresets(Long userId, String situation) {
         Map<String, RecommendCategory> categories = new HashMap<>();
         for (PresetRecommendItem preset : presetRepository.findBySituationOrderBySortOrderAsc(situation)) {
             RecommendCategory category = categories.get(preset.getCategory());
@@ -126,6 +129,7 @@ public class RecommendService {
             }
             itemRepository.save(new RecommendItem(userId, category.getId(), preset.getTitle()));
         }
+        return !categories.isEmpty();
     }
 
     // 이 회원 줄을 잠그고 읽는다. 이 트랜잭션이 끝날 때까지 같은 회원의 다른 바꾸는 요청은 기다린다

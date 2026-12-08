@@ -147,6 +147,32 @@ class RecommendApiTests {
         assertThat((String) JsonPath.read(other, "$.categories[1].name")).isEqualTo("오늘 할 일");
     }
 
+    // 견본 표를 비우고 서버를 다시 켜는 사이(견본 다시 채우기)에 처음 연 사람: 복사할 것이 없으면 "받았다" 표시를 남기지 않아서,
+    // 견본이 다시 채워진 뒤에 열면 받을 수 있다
+    @Test
+    void nothingToCopyLeavesNoMarkSoALaterVisitStillGetsThePresets() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "rec-empty@example.com", "빈견본", "OFFICE_WORKER", "SOLO");
+        long userId = userIdOf(me);
+        List<PresetRecommendItem> rows = presetRepository.findBySituationOrderBySortOrderAsc("OFFICE_WORKER");
+        List<PresetRecommendItem> copies = new ArrayList<>();
+        for (PresetRecommendItem row : rows) {
+            copies.add(new PresetRecommendItem(row.getSituation(), row.getCategory(), row.getTitle(), row.getSortOrder()));
+        }
+        presetRepository.deleteAll(rows);
+        try {
+            String empty = start(me);
+            assertThat((Boolean) JsonPath.read(empty, "$.ready")).isFalse();
+            assertThat((Integer) JsonPath.read(empty, "$.categories.length()")).isZero();
+            assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.RECOMMEND)).isZero();
+        } finally {
+            presetRepository.saveAll(copies);
+        }
+        String later = start(me);
+        assertThat((Boolean) JsonPath.read(later, "$.ready")).isTrue();
+        assertThat((String) JsonPath.read(later, "$.categories[0].name")).isEqualTo("점심 메뉴");
+        assertThat((Integer) JsonPath.read(later, "$.categories[0].items.length()")).isEqualTo(10);
+    }
+
     @Test
     void startNeedsTheSurvey() throws Exception {
         MockHttpSession me = TestAccounts.signUpAndLogin(mvc, "rec-nosurvey@example.com", "설문전");

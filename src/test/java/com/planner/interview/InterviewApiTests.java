@@ -155,6 +155,31 @@ class InterviewApiTests {
                 .isEqualTo("교대 근무를 하면서 생활 리듬은 어떻게 관리하나요?");
     }
 
+    // 견본 표를 비우고 서버를 다시 켜는 사이에 처음 연 사람: 복사할 것이 없으면 "받았다" 표시를 남기지 않는다
+    @Test
+    void nothingToCopyLeavesNoMarkSoALaterVisitStillGetsThePresets() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "int-empty@example.com", "빈견본", "OFFICE_WORKER", "SOLO");
+        long userId = userIdOf(me);
+        List<PresetInterviewQuestion> rows = presetRepository.findBySituationOrderBySortOrderAsc("OFFICE_WORKER");
+        List<PresetInterviewQuestion> copies = new ArrayList<>();
+        for (PresetInterviewQuestion row : rows) {
+            copies.add(new PresetInterviewQuestion(row.getSituation(), row.getQuestion(), row.getSortOrder()));
+        }
+        presetRepository.deleteAll(rows);
+        try {
+            String empty = start(me);
+            assertThat((Boolean) JsonPath.read(empty, "$.ready")).isFalse();
+            assertThat((Integer) JsonPath.read(empty, "$.questions.length()")).isZero();
+            assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.INTERVIEW)).isZero();
+        } finally {
+            presetRepository.saveAll(copies);
+        }
+        String later = start(me);
+        assertThat((Boolean) JsonPath.read(later, "$.ready")).isTrue();
+        assertThat((String) JsonPath.read(later, "$.questions[0].question")).isEqualTo("지금 하고 있는 일을 1분 안에 소개해 주세요.");
+        assertThat((Integer) JsonPath.read(later, "$.questions.length()")).isEqualTo(9);
+    }
+
     @Test
     void startNeedsTheSurvey() throws Exception {
         MockHttpSession me = TestAccounts.signUpAndLogin(mvc, "int-nosurvey@example.com", "설문전");

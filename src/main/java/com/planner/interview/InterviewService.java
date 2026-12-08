@@ -69,7 +69,12 @@ public class InterviewService {
         }
         // 표시는 없는데 질문이 있는 경우(예전 데이터를 손으로 고친 경우 등)는 복사하지 않고 표시만 남긴다
         if (!questionRepository.existsByUserId(userId)) {
-            for (PresetInterviewQuestion preset : presetRepository.findBySituationOrderBySortOrderAsc(user.getSituation())) {
+            List<PresetInterviewQuestion> presets = presetRepository.findBySituationOrderBySortOrderAsc(user.getSituation());
+            // 견본 표가 비어 있어서 복사할 것이 없으면 표시를 남기지 않는다 (견본을 다시 채운 뒤 열면 받을 수 있게)
+            if (presets.isEmpty()) {
+                return;
+            }
+            for (PresetInterviewQuestion preset : presets) {
                 questionRepository.save(new InterviewQuestion(userId, preset.getQuestion()));
             }
         }
