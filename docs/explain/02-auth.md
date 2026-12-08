@@ -125,14 +125,14 @@ String passwordHash = passwordEncoder.encode(rawPassword);
 
 같은 비밀번호를 두 번 넣어도 결과는 매번 다릅니다. BCrypt가 넣을 때마다 무작위 값(소금이라고 부릅니다)을 섞기 때문입니다. 그래서 두 사람이 같은 비밀번호를 써도 DB에서는 서로 다른 값으로 보입니다.
 
-그러면 로그인할 때는 어떻게 비교할까요. 저장된 60글자 안에 그때 쓴 소금이 같이 들어 있어서, 입력한 비밀번호를 같은 소금으로 다시 갈아 보고 결과가 같은지 봅니다. 이 일을 하는 것이 `AuthService.java` 64줄의 `passwordEncoder.matches`입니다.
+그러면 로그인할 때는 어떻게 비교할까요. 저장된 60글자 안에 그때 쓴 소금이 같이 들어 있어서, 입력한 비밀번호를 같은 소금으로 다시 갈아 보고 결과가 같은지 봅니다. 이 일을 하는 것이 `AuthService.java` 74줄의 `passwordEncoder.matches`입니다.
 
 ## 로그인: 번호표를 받기까지
 
 1. `LoginForm.tsx` 38줄의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `api('POST', '/api/auth/login', { email, password })`를 부릅니다.
 2. 문지기 1은 헤더가 있으니 통과시키고, 문지기 2는 로그인 주소를 검사하지 않습니다.
 3. `AuthController.java` 66줄의 `login` 메서드가 실행됩니다. 82줄에서 `authService.login`을 부릅니다. 그 전에 76줄에서 로그인 시도 횟수를 먼저 봅니다(9단계에서 넣음). 짧은 시간에 너무 여러 번 틀렸으면 비밀번호를 비교하지 않고 429로 돌려보냅니다. 자세한 것은 [07번 글](07-deploy.md)에 있습니다.
-4. `AuthService.java` 56줄에서 이메일로 회원을 찾고, 64줄에서 비밀번호를 비교합니다. 맞으면 그 회원을, 틀리면 `null`을 돌려줍니다.
+4. `AuthService.java` 61줄에서 이메일이 가입 때와 같은 모양(영문·숫자 등, 100자 이하)인지 보고, 66줄에서 이메일로 회원을 찾고, 74줄에서 비밀번호를 비교합니다. 맞으면 그 회원을, 틀리면 `null`을 돌려줍니다.
 5. `null`이면 `AuthController.java` 84줄에서 401과 "이메일 또는 비밀번호가 올바르지 않습니다."를 돌려줍니다. 이메일이 없는 경우와 비밀번호가 틀린 경우에 같은 문장을 씁니다. 다르게 답하면 아무 이메일이나 넣어 보면서 누가 가입했는지 알아낼 수 있기 때문입니다.
 6. 맞으면 88줄에서 시도 기록을 지우고 89줄에서 `startSession`을 부릅니다.
 
@@ -248,7 +248,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 | 401 | 누구인지 모름 | 로그인하지 않음, 이메일이나 비밀번호가 틀림 |
 | 403 | 이 요청은 받지 않음 | 약속한 표시(헤더)가 없는 POST |
 | 409 | 지금 상태와 맞지 않음 | 이미 가입된 이메일, 다른 탭에서 계정이 바뀜(문지기 3) |
-| 429 | 너무 자주 시도함 | 같은 이메일로 15분에 5번, 같은 IP에서 15분에 20번 로그인 시도 |
+| 429 | 너무 자주 시도함 | 같은 이메일로 15분에 5번, 같은 IP에서 15분에 100번 로그인 시도 |
 
 ## 코드에 없는 일은 누가 하나
 
@@ -262,7 +262,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 | `findByEmail`, `existsByEmail`, `save`가 실제로 실행하는 SQL | Spring Data JPA와 Hibernate | `UserRepository.java` 16줄, 19줄 (`save`는 `JpaRepository`에 들어 있어서 우리 파일에는 없음) |
 | 요청 안의 글자를 `SignupRequest` 상자로, 상자를 다시 글자로 바꾸기 | 스프링 | `AuthController.java`의 `@RequestBody` |
 | 문지기를 컨트롤러보다 먼저 부르기 | 스프링 | `WebConfig.java` 23~38줄 |
-| 비밀번호를 가는 계산 | BCrypt 라이브러리 | `AuthService.java` 44줄, 64줄 |
+| 비밀번호를 가는 계산 | BCrypt 라이브러리 | `AuthService.java` 44줄, 74줄 |
 | `new AuthController(...)`처럼 객체를 만들고 서로 이어 주기 | 스프링 | `@RestController`, `@Service` 같은 표시 |
 
 콘솔에 찍히는 SQL을 보면 Hibernate가 무엇을 실행했는지 확인할 수 있습니다. `application.properties` 18~19줄이 그 출력을 켜는 설정입니다(운영 서버에서는 끕니다). 값 자리는 `?`로만 찍혀서 비밀번호 해시는 보이지 않습니다.
@@ -311,6 +311,6 @@ MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. 
 | 해야 했던 일 | 한 곳 |
 |---|---|
 | 주소를 https로 하고, 번호표 쿠키가 https에서만 오가게 하기 | 서버 앞의 nginx가 https를 받고(`deploy/nginx/smart-planner.conf`), 운영 설정 `application-prod.properties`에서 쿠키에 `Secure`를 켬 |
-| 비밀번호를 여러 번 틀리면 잠시 막기 | `auth/LoginAttemptLimiter.java` (같은 이메일 15분에 5번, 같은 IP 15분에 20번) |
+| 비밀번호를 여러 번 틀리면 잠시 막기 | `auth/LoginAttemptLimiter.java` (같은 이메일 15분에 5번, 같은 IP 15분에 100번) |
 | SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | 운영 설정에서 끔. `ddl-auto`는 `update`를 그대로 쓰고, 유일 키를 지웠다 만드는 일만 막음(`application.properties` 16줄) |
 | DB 비밀번호를 파일 대신 환경변수로 | 운영 서버의 `planner.env` 파일(서버에만 있음)에서 `SPRING_DATASOURCE_PASSWORD`로 받음 |

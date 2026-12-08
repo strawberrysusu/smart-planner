@@ -63,7 +63,7 @@ class LoginAttemptLimiterTests {
     }
 
     @Test
-    void sameIpIsBlockedAfterTwentyAttemptsWithDifferentEmails() {
+    void sameIpIsBlockedAfterTheIpLimitWithDifferentEmails() {
         for (int i = 0; i < LoginAttemptLimiter.IP_LIMIT; i++) {
             assertThat(limiter.checkAndCount("user" + i + "@example.com", "2.2.2.2")).isNull();
         }
@@ -72,6 +72,16 @@ class LoginAttemptLimiterTests {
         assertThat(limiter.checkAndCount("new@example.com", "2.2.2.2")).isEqualTo(LoginAttemptLimiter.WINDOW);
         // 다른 IP 는 그대로 된다
         assertThat(limiter.checkAndCount("new@example.com", "3.3.3.3")).isNull();
+    }
+
+    // 독립 리뷰 A3·D7: 한 IP 에서 여러 사람이 한 번씩 틀린 것(반 전체의 오타)이 20번 쌓여도 다른 사람은 막히지 않는다
+    @Test
+    void classroomTyposBelowTheIpLimitDoNotBlockOthers() {
+        for (int i = 0; i < 20; i++) {
+            assertThat(limiter.checkAndCount("typo" + i + "@example.com", "8.8.8.8")).isNull();
+        }
+        assertThat(limiter.checkAndCount("innocent@example.com", "8.8.8.8")).isNull();
+        assertThat(LoginAttemptLimiter.IP_LIMIT).isEqualTo(100);
     }
 
     @Test

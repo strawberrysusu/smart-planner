@@ -53,7 +53,17 @@ public class AuthService {
             return null;
         }
 
-        Optional<User> found = userRepository.findByEmail(normalizeEmail(email));
+        // 가입 때와 같은 이메일 모양 검사(영문·숫자 등 ASCII 만, 100자 이하)를 통과하지 못하면 그런 회원은 있을 수 없다.
+        // DB 를 찾아보지 않고 없는 이메일과 똑같이 답한다 (독립 리뷰 A2·D4·E2).
+        // 운영 MySQL 은 'kím@…'(악센트), 'ｋim@…'(전각), 'k​im@…'(보이지 않는 글자)를 'kim@…' 과 같은 이메일로 찾아 준다.
+        // 로그인 시도 제한은 보낸 글자 그대로 세므로, 이렇게 바꿔 쓴 이메일마다 5번씩 새로 넣어 볼 수 있었다
+        String normalized = normalizeEmail(email);
+        if (normalized.length() > 100 || !SignupValidator.looksLikeEmail(normalized)) {
+            passwordEncoder.matches(rawPassword, dummyHash);
+            return null;
+        }
+
+        Optional<User> found = userRepository.findByEmail(normalized);
         if (found.isEmpty()) {
             passwordEncoder.matches(rawPassword, dummyHash);
             return null;

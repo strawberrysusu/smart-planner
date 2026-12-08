@@ -12,8 +12,11 @@ import org.springframework.stereotype.Component;
 //
 // 규칙
 // - 같은 이메일로 15분 안에 5번 시도하면, 그 15분이 끝날 때까지 그 이메일의 로그인을 막는다
-// - 같은 IP(접속한 곳의 주소)에서 15분 안에 20번 시도하면, 그 IP 의 로그인을 막는다
-//   (여러 이메일을 바꿔 가며 넣어 보는 경우. 학원처럼 여럿이 같은 IP 를 써도 성공한 로그인은 세지 않으므로 막히지 않는다)
+// - 같은 IP(접속한 곳의 주소)에서 15분 안에 100번 시도하면, 그 IP 의 로그인을 막는다 (여러 이메일을 바꿔 가며 넣어 보는 경우)
+//   학원처럼 여럿이 같은 IP 로 나가면, 성공한 로그인은 빼 주지만 여러 사람의 틀린 시도(오타, 가입 전 로그인)는 한데 쌓인다.
+//   예전에는 20번이라 반 전체의 오타만으로도 그 IP 전체가 15분 동안 막혔다 (독립 리뷰 A3·D7). 그래서 넉넉히 100번으로 올렸다.
+//   한 사람이 쏟아붓는 것은 앞의 nginx 가 IP 하나당 1분에 60번으로 먼저 막는다 (deploy/nginx). 다만 누가 일부러 100번을 틀리면
+//   그 IP 의 다른 사람들도 15분 동안 로그인하지 못한다 (남은 약점, docs/explain/07-deploy.md)
 // - 로그인에 성공하면 그 이메일의 횟수는 지우고, IP 의 횟수에서는 이번 한 번을 뺀다
 // - 막혀 있는 동안의 시도는 비밀번호를 비교하지 않고 바로 돌려보낸다 (횟수도 늘리지 않는다)
 //
@@ -21,8 +24,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class LoginAttemptLimiter {
 
-    static final int EMAIL_LIMIT = 5;
-    static final int IP_LIMIT = 20;
+    public static final int EMAIL_LIMIT = 5;
+    public static final int IP_LIMIT = 100;
     static final Duration WINDOW = Duration.ofMinutes(15);
 
     // 기록이 이만큼 쌓이면 시간이 지난 기록을 지운다 (메모리가 끝없이 늘지 않게)

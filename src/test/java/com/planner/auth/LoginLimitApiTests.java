@@ -72,12 +72,28 @@ class LoginLimitApiTests {
                 .andExpect(status().isOk());
     }
 
+    // 독립 리뷰 A3·D7: 학원처럼 여럿이 같은 IP 로 나가면 여러 사람의 오타가 한데 쌓인다.
+    // 예전에는 20번째 실패부터 그 IP 의 모든 사람이(맞는 비밀번호여도) 15분 동안 막혔다. 지금은 넉넉히 100번이다
     @Test
-    void twentyAttemptsFromOneIpBlockThatIpOnly() throws Exception {
+    void aClassroomsTyposDoNotLockOutTheSharedIp() throws Exception {
+        signUp("limit-room@example.com");
+
+        // 같은 IP 에서 30명이 한 번씩 틀림 (오타, 가입 전에 로그인해 봄)
+        for (int i = 0; i < 30; i++) {
+            login("typo" + i + "@limit.example.com", "wrong-password", "10.50.0.1")
+                    .andExpect(status().isUnauthorized());
+        }
+        // 같은 IP 의 다른 학생은 그대로 로그인된다
+        login("limit-room@example.com", "password1", "10.50.0.1")
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void manyAttemptsFromOneIpBlockThatIpOnly() throws Exception {
         signUp("limit-c@example.com");
 
-        // 같은 IP 에서 이메일을 바꿔 가며 20번 (없는 이메일도 똑같이 센다)
-        for (int i = 0; i < 20; i++) {
+        // 같은 IP 에서 이메일을 바꿔 가며 정한 횟수(100번)만큼 (없는 이메일도 똑같이 센다)
+        for (int i = 0; i < LoginAttemptLimiter.IP_LIMIT; i++) {
             login("nobody" + i + "@limit.example.com", "password1", "10.30.0.1")
                     .andExpect(status().isUnauthorized());
         }

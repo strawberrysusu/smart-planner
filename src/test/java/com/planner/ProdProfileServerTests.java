@@ -16,6 +16,8 @@ import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.planner.auth.LoginAttemptLimiter;
+
 // 운영 설정(application-prod.properties)으로 진짜 웹 서버(톰캣)를 띄워서, nginx 뒤에 섰을 때처럼 요청을 보내 본다.
 // 가짜 요청(MockMvc)으로는 볼 수 없는 것 — 쿠키의 Secure 표시, nginx 가 붙이는 X-Forwarded-* 머리글 처리, 오류 답의 모양 — 을 확인한다.
 // DB 는 MySQL 대신 메모리 속 DB(H2)를 쓴다
@@ -76,8 +78,8 @@ class ProdProfileServerTests {
 
     @Test
     void loginLimitCountsTheAddressNginxForwards() throws Exception {
-        // nginx 가 알려 준 실제 접속 주소 203.0.113.50 에서 이메일을 바꿔 가며 20번 틀림
-        for (int i = 0; i < 20; i++) {
+        // nginx 가 알려 준 실제 접속 주소 203.0.113.50 에서 이메일을 바꿔 가며 정한 횟수(100번)만큼 틀림
+        for (int i = 0; i < LoginAttemptLimiter.IP_LIMIT; i++) {
             HttpResponse<String> wrong = send("POST", "/api/auth/login",
                     "{\"email\":\"prod-nobody" + i + "@example.com\",\"password\":\"password1\"}",
                     "X-Requested-With", "fetch", "X-Forwarded-For", "203.0.113.50");
