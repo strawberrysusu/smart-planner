@@ -81,10 +81,15 @@ https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸�
 
 | 파일 | 머리글 | 어디서 |
 |---|---|---|
-| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | `WebConfig.java` 65~69줄 |
-| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음) | `application.properties` 24줄 |
+| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | `WebConfig.java` 67~71줄 |
+| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | `application.properties` 24줄, 28줄 |
+| `/api/...`의 모든 답 | `no-store` (브라우저가 저장하지 않음) | `SecurityHeadersFilter.java` 52줄 |
 
 `assets` 파일은 이름에 내용의 지문이 붙어서 내용이 바뀌면 이름도 바뀝니다. 새 버전을 올리면 새 `index.html`이 새 이름을 가리키므로 오래 저장해도 됩니다. 반대로 `index.html`을 오래 저장하면 새 버전을 올린 뒤에도 예전 화면이 뜨거나, 지워진 예전 파일을 찾다가 빈 화면이 될 수 있어서 매번 묻게 했습니다.
+
+처음에는 "바뀌었나요?"에 파일 시각(`Last-Modified`)으로 답했습니다. 그런데 jar 안의 화면 파일 시각은 jar 파일의 시각이라서, 문제가 생겨 예전 jar로 되돌리면(파일 시각이 더 이름) 새 버전의 `index.html`을 가진 브라우저가 "안 바뀌었다"(304)는 답을 받고 새 버전 화면을 계속 썼습니다(독립 리뷰 F4). 지금은 파일 시각을 쓰지 않아서 `index.html`은 언제나 새로 받습니다. 운영 설정으로 진짜 톰캣을 띄운 테스트(`ProdProfileServerTests`)에서 고치기 전에는 2100년 날짜로 물어도 304였고, 고친 뒤에는 200과 지금 파일입니다.
+
+API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`를 붙입니다(독립 리뷰 A8·D14). 학원 PC처럼 여럿이 쓰는 컴퓨터에서 로그아웃한 뒤에도 브라우저의 디스크 캐시에 남지 않게 하려는 것입니다.
 
 ## 운영 설정과 비밀번호
 
@@ -143,7 +148,7 @@ https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸�
 
 ## 보안 머리글
 
-모든 답에 "브라우저야, 이렇게 조심해 줘" 하는 머리글을 붙입니다. 화면 파일이든 API든 오류 화면이든 같은 서버가 보내므로 `config/SecurityHeadersFilter.java` 한 곳에서 붙입니다. 18줄의 `@Order`로 다른 어떤 처리보다 먼저 돌고, 61줄 덕분에 오류 화면을 다시 만들 때도 붙습니다.
+모든 답에 "브라우저야, 이렇게 조심해 줘" 하는 머리글을 붙입니다. 화면 파일이든 API든 오류 화면이든 같은 서버가 보내므로 `config/SecurityHeadersFilter.java` 한 곳에서 붙입니다. 18줄의 `@Order`로 다른 어떤 처리보다 먼저 돌고, 68줄 덕분에 오류 화면을 다시 만들 때도 붙습니다.
 
 | 머리글 | 줄 | 뜻 |
 |---|---|---|

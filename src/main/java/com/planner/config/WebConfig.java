@@ -60,7 +60,9 @@ public class WebConfig implements WebMvcConfigurer {
     // - /assets/ 아래 파일(index-BlUIwBVI.js 같은 것)은 이름에 내용의 지문이 붙어서, 내용이 바뀌면 이름도 바뀐다.
     //   그래서 1년 동안 서버에 다시 묻지 않고 써도 된다
     // - index.html 과 나머지는 application.properties 의 no-cache 설정으로 쓸 때마다 서버에 "바뀌었나요?" 를 묻는다.
-    //   새 버전을 올린 뒤 브라우저가 예전 index.html 을 붙잡고 있다가 없어진 파일을 찾는 일을 막는다
+    //   파일 시각(Last-Modified)으로는 답하지 않게 해서(use-last-modified=false) 브라우저가 매번 새로 받는다.
+    //   새 버전을 올리거나 예전 버전으로 되돌린 뒤 브라우저가 다른 버전의 index.html 을 붙잡고 있다가 없어진 파일을 찾는 일을 막는다
+    // - API 의 답은 SecurityHeadersFilter 가 Cache-Control: no-store 를 붙인다 (브라우저가 저장하지 않음)
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         registry.addResourceHandler("/assets/**")

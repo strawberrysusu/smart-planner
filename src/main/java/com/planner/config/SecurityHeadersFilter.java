@@ -46,6 +46,13 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
         response.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
 
+        // API 의 답(내 일정, 이메일, 팀원 일정 같은 개인 정보)은 브라우저가 디스크에 저장해 두지 않게 한다.
+        // 학원 PC 처럼 여럿이 쓰는 컴퓨터에서 로그아웃한 뒤에도 캐시 파일에 남는 일을 막는다 (독립 리뷰 A8·D14).
+        // 화면 파일(/assets/, index.html)은 따로 정한 대로 둔다
+        if (request.getRequestURI().startsWith("/api/")) {
+            response.setHeader("Cache-Control", "no-store");
+        }
+
         // request.isSecure() 는 nginx 가 붙여 준 X-Forwarded-Proto: https 를 보고 true 가 된다
         // (application-prod.properties 의 server.request.header.forwarded.strategy 설정 덕분).
         // 내 PC 의 http://localhost 에는 붙이지 않는다. 붙이면 브라우저가 localhost 를 https 로만 열려고 한다

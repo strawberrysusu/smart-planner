@@ -100,6 +100,35 @@ class ProdProfileServerTests {
         assertThat(other.statusCode()).isEqualTo(401);
     }
 
+    // 독립 리뷰 F4: index.html 이 jar 파일 시각(Last-Modified)으로 304 를 받을 수 있어서, 예전 jar 로 되돌리면
+    // 브라우저가 새 버전의 index.html 을 계속 썼다. 이제 index.html 은 언제나 새로 받는다 (테스트용 index.html 로 확인)
+    @Test
+    void indexHtmlIsAlwaysSentFresh() throws Exception {
+        for (String path : new String[] { "/", "/index.html" }) {
+            HttpResponse<String> first = send("GET", path, null);
+            assertThat(first.statusCode()).isEqualTo(200);
+            assertThat(first.body()).contains("테스트용 index.html");
+            assertThat(first.headers().firstValue("Last-Modified")).isEmpty();
+            assertThat(first.headers().firstValue("Cache-Control")).hasValue("no-cache");
+            // 더 새 index.html 을 가진 브라우저(예전 jar 로 되돌린 경우)가 물어도 304 가 아니라 지금 파일을 준다
+            HttpResponse<String> again = send("GET", path, null, "If-Modified-Since", "Fri, 31 Dec 2100 23:59:59 GMT");
+            assertThat(again.statusCode()).isEqualTo(200);
+            assertThat(again.body()).contains("테스트용 index.html");
+        }
+        // 이름에 내용의 지문이 붙는 /assets/ 파일은 그대로 1년 동안 다시 묻지 않는다
+        HttpResponse<String> asset = send("GET", "/assets/test-asset.js", null);
+        assertThat(asset.statusCode()).isEqualTo(200);
+        assertThat(asset.headers().firstValue("Cache-Control")).hasValue("max-age=31536000, public, immutable");
+    }
+
+    // 독립 리뷰 A8·D14: API 의 답(개인 정보)은 브라우저가 디스크에 저장하지 않게 한다
+    @Test
+    void apiAnswersAreNotStored() throws Exception {
+        HttpResponse<String> me = send("GET", "/api/auth/me", null);
+        assertThat(me.statusCode()).isEqualTo(401);
+        assertThat(me.headers().firstValue("Cache-Control")).hasValue("no-store");
+    }
+
     @Test
     void errorAnswersHaveNoStackTrace() throws Exception {
         // 깨진 JSON → 스프링이 만든 400 오류 답
