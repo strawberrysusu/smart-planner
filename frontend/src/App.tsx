@@ -169,7 +169,7 @@ function App() {
         <NotificationBell />
         {tab === 'calendar' && <CalendarPage />}
         {tab === 'team' && <TeamPage />}
-        {tab === 'menu' && <MenuPage me={me} onLogout={logout} />}
+        {tab === 'menu' && <MenuPage me={me} onLogout={logout} onMeChange={setMe} />}
       </main>
     </div>
   )

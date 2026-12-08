@@ -23,7 +23,18 @@ public final class SignupValidator {
             return "이메일 형식이 올바르지 않습니다.";
         }
 
-        String password = request.password();
+        String passwordError = passwordError(request.password());
+        if (passwordError != null) {
+            return passwordError;
+        }
+        return nicknameError(request.nickname());
+    }
+
+    // 비밀번호 규칙. 가입할 때와 설정에서 비밀번호를 바꿀 때 같이 쓴다. 문제가 없으면 null
+    public static String passwordError(String password) {
+        if (isBlank(password)) {
+            return "비밀번호를 입력해 주세요.";
+        }
         if (password.length() < 8) {
             return "비밀번호는 8자 이상이어야 합니다.";
         }
@@ -31,8 +42,15 @@ public final class SignupValidator {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             return "비밀번호가 너무 깁니다. (영문 72자, 한글 24자 이하)";
         }
+        return null;
+    }
 
-        String nickname = request.nickname().trim();
+    // 닉네임 규칙. 가입할 때와 설정에서 닉네임을 바꿀 때 같이 쓴다. 문제가 없으면 null
+    public static String nicknameError(String rawNickname) {
+        if (isBlank(rawNickname)) {
+            return "닉네임을 입력해 주세요.";
+        }
+        String nickname = rawNickname.trim();
         if (nickname.length() > 20) {
             return "닉네임은 1~20자로 입력해 주세요.";
         }
@@ -40,7 +58,6 @@ public final class SignupValidator {
         if (!hasLetterOrDigit(nickname)) {
             return "닉네임에는 글자나 숫자가 하나 이상 있어야 합니다.";
         }
-
         return null;
     }
 

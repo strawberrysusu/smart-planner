@@ -1,13 +1,18 @@
 import { useEffect, useState } from 'react'
 import { api, type User } from './api'
+import SettingsPage from './SettingsPage'
 
 type Props = {
   me: User
   onLogout: () => void
+  onMeChange: (user: User) => void // 설정에서 회원 정보가 바뀌면 App 에 알린다
 }
 
-// 메뉴: 내 정보와 로그아웃
-function MenuPage({ me, onLogout }: Props) {
+// 메뉴: 내 정보, 메뉴 항목(설정 ...), 로그아웃.
+// 메뉴 항목을 누르면 이 탭 안에서 그 화면으로 바뀐다. 다른 탭에 갔다 오면 메뉴 첫 화면으로 돌아온다
+function MenuPage({ me, onLogout, onMeChange }: Props) {
+  // 지금 보고 있는 화면. 'home' = 메뉴 첫 화면
+  const [screen, setScreen] = useState<'home' | 'settings'>('home')
   // 상황의 한국어 이름은 설문 목록에서 찾는다 (서버의 Situation 목록이 기준)
   const [situationName, setSituationName] = useState('')
 
@@ -27,6 +32,10 @@ function MenuPage({ me, onLogout }: Props) {
     }
   }, [me.situation])
 
+  if (screen === 'settings') {
+    return <SettingsPage onMeChange={onMeChange} onBack={() => setScreen('home')} />
+  }
+
   return (
     <>
       <div className="page-head">
@@ -45,10 +54,23 @@ function MenuPage({ me, onLogout }: Props) {
           <dt>쓰는 방식</dt>
           <dd>{me.useType === 'TEAM' ? '팀과 같이 쓰기' : '혼자 쓰기'}</dd>
         </dl>
-        <button type="button" className="btn-secondary" onClick={onLogout}>
-          로그아웃
-        </button>
       </section>
+
+      <nav className="panel menu-list" aria-label="메뉴 항목">
+        <button type="button" className="menu-item" onClick={() => setScreen('settings')}>
+          <span>
+            <span className="menu-item-name">설정</span>
+            <span className="sub small">닉네임, 비밀번호, 상황, 라벨, 이메일 알림</span>
+          </span>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9 6l6 6-6 6"></path>
+          </svg>
+        </button>
+      </nav>
+
+      <button type="button" className="btn-secondary logout" onClick={onLogout}>
+        로그아웃
+      </button>
     </>
   )
 }

@@ -21,4 +21,7 @@ public interface LabelRepository extends JpaRepository<Label, Long> {
     // 이 회원에게 라벨이 하나라도 있는지
     boolean existsByUserId(Long userId);
 
+    // 이 회원의 라벨 수
+    long countByUserId(Long userId);
+
 }

@@ -1,0 +1,143 @@
+package com.planner.settings;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.planner.auth.LoginSession;
+import com.planner.auth.MessageResponse;
+import com.planner.auth.SignupValidator;
+import com.planner.auth.UserResponse;
+import com.planner.label.Label;
+import com.planner.label.LabelService;
+import com.planner.notification.ReminderMailer;
+import com.planner.settings.SettingsResponses.EmailNotifyRequest;
+import com.planner.settings.SettingsResponses.EmailNotifyResponse;
+import com.planner.settings.SettingsResponses.NicknameRequest;
+import com.planner.settings.SettingsResponses.Option;
+import com.planner.settings.SettingsResponses.PasswordRequest;
+import com.planner.settings.SettingsResponses.SettingsResponse;
+import com.planner.settings.SettingsResponses.SituationRequest;
+import com.planner.settings.SettingsResponses.SituationResponse;
+import com.planner.settings.SettingsResponses.UseTypeRequest;
+import com.planner.settings.SettingsService.SituationChange;
+import com.planner.survey.SurveyService;
+import com.planner.user.Situation;
+import com.planner.user.UseType;
+import com.planner.user.User;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+// 설정 화면의 요청을 받는 곳. 로그인한 사람만 들어온다 (문지기가 먼저 확인한다).
+// 회원 번호는 언제나 세션에서 꺼낸다. 그래서 남의 닉네임, 비밀번호, 상황은 바꿀 수 없다.
+// 라벨 관리는 label/LabelController 가 따로 받는다
+@RestController
+@RequestMapping("/api/settings")
+public class SettingsController {
+
+    private final SettingsService settingsService;
+    private final LabelService labelService;
+    private final SurveyService surveyService;
+    private final ReminderMailer reminderMailer;
+
+    public SettingsController(SettingsService settingsService, LabelService labelService, SurveyService surveyService,
+            ReminderMailer reminderMailer) {
+        this.settingsService = settingsService;
+        this.labelService = labelService;
+        this.surveyService = surveyService;
+        this.reminderMailer = reminderMailer;
+    }
+
+    // 설정 화면에 필요한 것을 한 번에
+    @GetMapping
+    public SettingsResponse settings(HttpServletRequest httpRequest) {
+        Long userId = LoginSession.getUserId(httpRequest);
+        User user = settingsService.findUser(userId);
+
+        List<Option> useTypes = new ArrayList<>();
+        for (UseType useType : UseType.values()) {
+            useTypes.add(new Option(useType.name(), useType.getKoreanName()));
+        }
+        return new SettingsResponse(UserResponse.from(user), user.isEmailNotify(), reminderMailer.isAvailable(),
+                surveyService.situationOptions(), useTypes, labelService.list(userId), Label.MAX_PER_USER, Label.NAME_MAX);
+    }
+
+    // 닉네임 바꾸기. 규칙은 가입할 때와 같다
+    @PutMapping("/nickname")
+    public ResponseEntity<?> nickname(@RequestBody NicknameRequest request, HttpServletRequest httpRequest) {
+        String error = SignupValidator.nicknameError(request == null ? null : request.nickname());
+        if (error != null) {
+            return message(HttpStatus.BAD_REQUEST, error);
+        }
+        User user = settingsService.changeNickname(LoginSession.getUserId(httpRequest), request.nickname().trim());
+        return ResponseEntity.ok(UserResponse.from(user));
+    }
+
+    // 비밀번호 바꾸기. 지금 비밀번호를 한 번 더 확인한다 (자리를 비운 사이에 남이 바꾸지 못하게)
+    @PutMapping("/password")
+    public ResponseEntity<?> password(@RequestBody PasswordRequest request, HttpServletRequest httpRequest) {
+        if (request == null || request.currentPassword() == null || request.currentPassword().isEmpty()) {
+            return message(HttpStatus.BAD_REQUEST, "지금 비밀번호를 입력해 주세요.");
+        }
+        String error = SignupValidator.passwordError(request.newPassword());
+        if (error != null) {
+            return message(HttpStatus.BAD_REQUEST, error);
+        }
+        boolean changed = settingsService.changePassword(LoginSession.getUserId(httpRequest),
+                request.currentPassword(), request.newPassword());
+        if (!changed) {
+            // 401 이 아니라 400 으로 답한다. 화면은 401 을 "로그인이 풀렸다"로 알아듣기 때문이다
+            return message(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
+        }
+        // 세션 번호표를 새것으로 바꾼다. 로그인은 그대로 유지된다
+        httpRequest.changeSessionId();
+        return ResponseEntity.noContent().build();
+    }
+
+    // 상황 바꾸기
+    @PutMapping("/situation")
+    public ResponseEntity<?> situation(@RequestBody SituationRequest request, HttpServletRequest httpRequest) {
+        Situation situation = request == null ? null : Situation.find(request.situation());
+        if (situation == null) {
+            return message(HttpStatus.BAD_REQUEST, "상황을 골라 주세요.");
+        }
+        boolean addPresets = Boolean.TRUE.equals(request.addPresetLabels());
+        SituationChange change = settingsService.changeSituation(LoginSession.getUserId(httpRequest), situation,
+                addPresets);
+        return ResponseEntity.ok(new SituationResponse(UserResponse.from(change.user()), change.addedLabels(),
+                change.skippedForLimit()));
+    }
+
+    // 쓰는 방식(혼자 / 팀) 바꾸기
+    @PutMapping("/use-type")
+    public ResponseEntity<?> useType(@RequestBody UseTypeRequest request, HttpServletRequest httpRequest) {
+        UseType useType = request == null ? null : UseType.find(request.useType());
+        if (useType == null) {
+            return message(HttpStatus.BAD_REQUEST, "쓰는 방식을 골라 주세요.");
+        }
+        User user = settingsService.changeUseType(LoginSession.getUserId(httpRequest), useType);
+        return ResponseEntity.ok(UserResponse.from(user));
+    }
+
+    // 이메일 알림 켜기 / 끄기. 서버가 메일을 보낼 수 없는 상태여도 켜 둘 수는 있다 (서버가 켜지면 그때부터 간다)
+    @PutMapping("/email-notify")
+    public ResponseEntity<?> emailNotify(@RequestBody EmailNotifyRequest request, HttpServletRequest httpRequest) {
+        if (request == null || request.on() == null) {
+            return message(HttpStatus.BAD_REQUEST, "켜기 또는 끄기를 골라 주세요.");
+        }
+        User user = settingsService.changeEmailNotify(LoginSession.getUserId(httpRequest), request.on());
+        return ResponseEntity.ok(new EmailNotifyResponse(user.isEmailNotify(), reminderMailer.isAvailable()));
+    }
+
+    private ResponseEntity<MessageResponse> message(HttpStatus status, String text) {
+        return ResponseEntity.status(status).body(new MessageResponse(text));
+    }
+
+}

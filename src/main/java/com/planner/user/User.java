@@ -102,4 +102,24 @@ public class User {
         this.useType = useType.name();
     }
 
+    // 닉네임을 바꾼다 (설정)
+    public void changeNickname(String nickname) {
+        this.nickname = nickname;
+    }
+
+    // 비밀번호를 바꾼다 (설정). 받는 값은 이미 되돌릴 수 없게 바꾼 값(해시)이다
+    public void changePasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
+    // 상황을 바꾼다 (설정)
+    public void changeSituation(Situation situation) {
+        this.situation = situation.name();
+    }
+
+    // 쓰는 방식을 바꾼다 (설정)
+    public void changeUseType(UseType useType) {
+        this.useType = useType.name();
+    }
+
 }
