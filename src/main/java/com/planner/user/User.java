@@ -43,6 +43,9 @@ public class User {
     @Column(length = 10)
     private String useType;
 
+    // 일정 알림을 이메일로도 받을지. 비어 있으면(null) 꺼진 것으로 본다 (처음 가입하면 꺼져 있다)
+    private Boolean emailNotify;
+
     // JPA가 DB에서 읽어 올 때 쓰는 빈 생성자. 우리가 직접 부르지는 않는다
     protected User() {
     }
@@ -81,6 +84,16 @@ public class User {
 
     public String getUseType() {
         return useType;
+    }
+
+    // 이메일 알림을 켰으면 true
+    public boolean isEmailNotify() {
+        return Boolean.TRUE.equals(emailNotify);
+    }
+
+    // 이메일 알림을 켜거나 끈다
+    public void changeEmailNotify(boolean on) {
+        this.emailNotify = on;
     }
 
     // 설문 결과를 적는다

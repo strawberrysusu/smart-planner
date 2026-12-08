@@ -13,13 +13,15 @@ export type DayLabel = {
   labelId: number
 }
 
-// 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다
+// 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다.
+// remindMinutes = 시작 몇 분 전에 알릴지 (null = 알림 없음)
 export type Schedule = {
   id: number
   date: string
   startTime: string
   endTime: string | null
   title: string
+  remindMinutes: number | null
 }
 
 // 내 캘린더 한 달 치
@@ -57,4 +59,18 @@ export type MemberMonth = {
 export type TeamMonth = {
   month: string
   members: MemberMonth[]
+}
+
+// 알림 하나. createdAt = "2026-12-09 13:50"
+export type NotificationItem = {
+  id: number
+  message: string
+  createdAt: string
+  read: boolean
+}
+
+// 내 알림 목록 (최근 30개)과 안 읽은 수
+export type NotificationList = {
+  unreadCount: number
+  items: NotificationItem[]
 }

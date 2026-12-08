@@ -131,7 +131,8 @@ public class CalendarController {
         }
         Long userId = LoginSession.getUserId(httpRequest);
         Schedule schedule = new Schedule(userId, DateTexts.parseDate(request.date()),
-                DateTexts.parseTime(request.startTime()), endTimeOf(request), request.title().trim());
+                DateTexts.parseTime(request.startTime()), endTimeOf(request), request.title().trim(),
+                request.remindMinutes());
         schedule = scheduleRepository.save(schedule);
         return ResponseEntity.status(HttpStatus.CREATED).body(ScheduleResponse.from(schedule));
     }
@@ -151,7 +152,7 @@ public class CalendarController {
         }
         Schedule schedule = found.get();
         schedule.update(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), request.title().trim());
+                endTimeOf(request), request.title().trim(), request.remindMinutes());
         schedule = scheduleRepository.save(schedule);
         return ResponseEntity.ok(ScheduleResponse.from(schedule));
     }
@@ -193,6 +194,10 @@ public class CalendarController {
         }
         if (request.title().trim().length() > 50) {
             return "일정 제목은 50자 이하여야 합니다.";
+        }
+        // 알림은 비워 두거나(알림 없음) 정해 둔 값 중 하나여야 한다
+        if (request.remindMinutes() != null && !Schedule.REMIND_CHOICES.contains(request.remindMinutes())) {
+            return "알림 시각을 다시 골라 주세요.";
         }
         return null;
     }

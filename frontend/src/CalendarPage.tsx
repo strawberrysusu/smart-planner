@@ -4,6 +4,7 @@ import { koreanDate, monthKey, sortByTime, timeRange, todayKey } from './dates'
 import { colorOf } from './labelColors'
 import MonthGrid from './MonthGrid'
 import MonthNav from './MonthNav'
+import { REMIND_CHOICES, remindText } from './reminders'
 import type { DayLabel, MonthData, Schedule } from './types'
 
 // 내 캘린더. 날짜를 고르고, 라벨을 붙이고, 시간이 있는 일정을 넣는다
@@ -22,6 +23,8 @@ function CalendarPage() {
   const [startTime, setStartTime] = useState('09:00')
   const [endTime, setEndTime] = useState('')
   const [title, setTitle] = useState('')
+  // 알림: 시작 몇 분 전 (null = 알림 없음)
+  const [remind, setRemind] = useState<number | null>(null)
 
   // 보고 있는 달이 바뀔 때마다 그 달을 서버에서 받아 온다
   useEffect(() => {
@@ -98,7 +101,13 @@ function CalendarPage() {
     event.preventDefault()
     setBusy(true)
     setPanelError('')
-    const result = await api<Schedule>('POST', '/api/schedules', { date: selected, startTime, endTime, title })
+    const result = await api<Schedule>('POST', '/api/schedules', {
+      date: selected,
+      startTime,
+      endTime,
+      title,
+      remindMinutes: remind,
+    })
     const saved = result.data
     if (result.ok && saved !== null) {
       setData((prev) =>
@@ -229,7 +238,10 @@ function CalendarPage() {
                 {daySchedules.map((s) => (
                   <li key={s.id}>
                     <span className="time">{timeRange(s)}</span>
-                    <span className="schedule-title">{s.title}</span>
+                    <span className="schedule-title">
+                      {s.title}
+                      {s.remindMinutes !== null && <span className="remind">알림 {remindText(s.remindMinutes)}</span>}
+                    </span>
                     <button
                       type="button"
                       className="text-button"
@@ -264,6 +276,19 @@ function CalendarPage() {
                   placeholder="예: 치과, 팀 회의"
                   onChange={(event) => setTitle(event.target.value)}
                 />
+              </label>
+              <label>
+                알림
+                <select
+                  value={remind === null ? '' : String(remind)}
+                  onChange={(event) => setRemind(event.target.value === '' ? null : Number(event.target.value))}
+                >
+                  {REMIND_CHOICES.map((choice) => (
+                    <option key={choice.text} value={choice.minutes === null ? '' : String(choice.minutes)}>
+                      {choice.text}
+                    </option>
+                  ))}
+                </select>
               </label>
               <button type="submit" className="btn-primary" disabled={busy}>
                 일정 추가

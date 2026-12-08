@@ -3,6 +3,7 @@ import { api, setSessionExpiredHandler, type User } from './api'
 import CalendarPage from './CalendarPage'
 import LoginForm from './LoginForm'
 import MenuPage from './MenuPage'
+import NotificationBell from './NotificationBell'
 import SignupForm from './SignupForm'
 import SurveyForm from './SurveyForm'
 import TeamPage from './TeamPage'
@@ -164,6 +165,8 @@ function App() {
       </nav>
 
       <main className="app-main">
+        {/* 오른쪽 위의 종 버튼. 메뉴를 옮겨 다녀도 그대로 남아서 1분마다 알림을 확인한다 */}
+        <NotificationBell />
         {tab === 'calendar' && <CalendarPage />}
         {tab === 'team' && <TeamPage />}
         {tab === 'menu' && <MenuPage me={me} onLogout={logout} />}

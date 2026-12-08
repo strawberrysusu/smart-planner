@@ -68,7 +68,8 @@ label {
 input[type='text'],
 input[type='email'],
 input[type='password'],
-input[type='time'] {
+input[type='time'],
+select {
   min-height: 44px;
   box-sizing: border-box;
   padding: 8px 12px;
@@ -180,6 +181,8 @@ button:disabled {
 }
 
 .app-main {
+  /* 종 버튼(.bell)을 이 안의 오른쪽 위에 붙이기 위한 기준 */
+  position: relative;
   max-width: 1100px;
   margin: 0 auto;
   /* 휴대폰에서는 아래 메뉴에 가려지지 않게 아래를 비워 둔다 */
@@ -283,6 +286,8 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  /* 오른쪽 위의 종 버튼과 겹치지 않게 비워 둔다 */
+  padding-right: 56px;
 }
 
 .page-head h1 {
@@ -502,6 +507,13 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+/* 일정 제목 아래의 "알림 10분 전" */
+.remind {
+  display: block;
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
 .schedule-form {
   display: flex;
   flex-direction: column;
@@ -696,4 +708,111 @@ button:disabled {
 .info dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+/* ========== 알림 (오른쪽 위의 종 버튼) ========== */
+
+.bell {
+  position: absolute;
+  top: 20px;
+  right: 16px;
+  /* 휴대폰의 아래 메뉴(10)보다 위에 보이게 */
+  z-index: 20;
+}
+
+@media (min-width: 768px) {
+  .bell {
+    top: 32px;
+    right: 32px;
+  }
+}
+
+.bell-button {
+  position: relative;
+}
+
+/* 안 읽은 수 */
+.bell-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  color: #ffffff;
+  background: #b3261e;
+}
+
+/* 종을 누르면 열리는 목록 */
+.bell-panel {
+  position: absolute;
+  top: 52px;
+  right: 0;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(480px, 70vh);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: 0 8px 28px rgba(22, 24, 29, 0.18);
+}
+
+.bell-panel h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.bell-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bell-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 10px;
+}
+
+/* 이번에 처음 보는 알림은 바탕색과 굵은 글씨로 */
+.bell-list li.unread {
+  background: #e9effc;
+}
+
+.bell-list li.unread .bell-message {
+  font-weight: 700;
+}
+
+.bell-message {
+  overflow-wrap: anywhere;
+}
+
+.bell-time {
+  font-size: 12px;
+  color: var(--text-sub);
+}
+
+/* 화면에는 보이지 않고 화면 읽기 프로그램만 읽는 글자 */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

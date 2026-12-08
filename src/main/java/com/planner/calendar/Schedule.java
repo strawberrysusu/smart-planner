@@ -1,19 +1,27 @@
 package com.planner.calendar;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-// 시간이 있는 일정 하나 (schedules 표의 한 줄). 예: 12월 9일 14:00 치과
+// 시간이 있는 일정 하나 (schedules 표의 한 줄). 예: 12월 9일 14:00 치과.
+// 알림 작업이 "알릴 때가 됐는데 아직 처리하지 않은 일정"을 1분마다 찾기 때문에, 그 두 열에 색인(index)을 걸어 빨리 찾게 했다
 @Entity
-@Table(name = "schedules")
+@Table(name = "schedules", indexes = @Index(name = "idx_schedules_remind", columnList = "reminded_at, remind_at"))
 public class Schedule {
+
+    // 알림으로 고를 수 있는 값 (시작 몇 분 전). 5분, 10분, 30분, 1시간, 하루
+    public static final List<Integer> REMIND_CHOICES = List.of(5, 10, 30, 60, 1440);
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -36,15 +44,26 @@ public class Schedule {
     @Column(nullable = false, length = 50)
     private String title;
 
+    // 시작 몇 분 전에 알릴지 (REMIND_CHOICES 중 하나). 비어 있으면(null) 알림 없음
+    private Integer remindMinutes;
+
+    // 알릴 시각 = 날짜와 시작 시각에서 remindMinutes 만큼 뺀 시각 (한국 시간). 알림이 없으면 null
+    private LocalDateTime remindAt;
+
+    // 알림을 처리한 시각. 알림을 만들었거나, 너무 늦어서 건너뛰었으면 채워진다. 비어 있으면 아직 처리 전이다
+    private LocalDateTime remindedAt;
+
     protected Schedule() {
     }
 
-    public Schedule(Long userId, LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title) {
+    public Schedule(Long userId, LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
+            Integer remindMinutes) {
         this.userId = userId;
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;
         this.endTime = endTime;
         this.title = title;
+        changeReminder(remindMinutes);
     }
 
     public Long getId() {
@@ -71,12 +90,43 @@ public class Schedule {
         return title;
     }
 
-    // 날짜, 시간, 제목을 고친다
-    public void update(LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title) {
+    public Integer getRemindMinutes() {
+        return remindMinutes;
+    }
+
+    public LocalDateTime getRemindAt() {
+        return remindAt;
+    }
+
+    public LocalDateTime getRemindedAt() {
+        return remindedAt;
+    }
+
+    // 일정이 시작하는 날짜와 시각을 하나로 합친 값
+    public LocalDateTime getStartAt() {
+        return LocalDateTime.of(scheduleDate, startTime);
+    }
+
+    // 날짜, 시간, 제목, 알림을 고친다
+    public void update(LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
+            Integer remindMinutes) {
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;
         this.endTime = endTime;
         this.title = title;
+        changeReminder(remindMinutes);
+    }
+
+    // 알림 시각을 다시 계산한다.
+    // 알릴 시각이 바뀌었으면 "처리했다"는 표시를 지워서 새 시각에 다시 알리게 한다.
+    // 제목만 고친 것처럼 알릴 시각이 그대로면 표시를 남겨 둔다. 이미 알린 일정을 또 알리지 않기 위해서다
+    private void changeReminder(Integer minutes) {
+        LocalDateTime newRemindAt = minutes == null ? null : getStartAt().minusMinutes(minutes);
+        if (!Objects.equals(newRemindAt, remindAt)) {
+            remindedAt = null;
+        }
+        remindMinutes = minutes;
+        remindAt = newRemindAt;
     }
 
 }

@@ -29,6 +29,13 @@ export function koreanDate(key: string) {
   return `${m}월 ${d}일 ${WEEKDAYS[date.getDay()]}요일`
 }
 
+// "2026-12-09 13:50" -> "12월 9일 13:50"
+export function shortDateTime(text: string) {
+  const [date, time] = text.split(' ')
+  const [, m, d] = date.split('-').map(Number)
+  return `${m}월 ${d}일 ${time}`
+}
+
 // 달력에 그릴 칸 목록. 일요일부터 시작하고, 앞뒤 달의 날짜로 빈 곳을 채워 한 주(7칸) 단위로 맞춘다
 export type Cell = {
   key: string

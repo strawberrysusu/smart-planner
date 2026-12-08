@@ -162,6 +162,38 @@ class CalendarApiTests {
     }
 
     @Test
+    void reminderChoices() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "cal-remind@example.com", "알림", "STUDENT", "SOLO");
+
+        // 정해 둔 값(5, 10, 30, 60, 1440)이 아니면 400
+        for (String bad : new String[] { "0", "7", "-10", "100000" }) {
+            mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"date\":\"2026-12-09\",\"startTime\":\"10:00\",\"title\":\"a\",\"remindMinutes\":" + bad + "}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("알림 시각을 다시 골라 주세요."));
+        }
+
+        String created = mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-09\",\"startTime\":\"10:00\",\"title\":\"발표\",\"remindMinutes\":1440}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.remindMinutes").value(1440))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(created, "$.id")).longValue();
+
+        mvc.perform(get("/api/calendar").param("month", "2026-12").session(session))
+                .andExpect(jsonPath("$.schedules[0].remindMinutes").value(1440));
+
+        // 고칠 때 remindMinutes 를 빼고 보내면 알림이 꺼진다
+        mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-09\",\"startTime\":\"10:00\",\"title\":\"발표\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.remindMinutes").value(Matchers.nullValue()));
+    }
+
+    @Test
     void overnightScheduleIsAllowed() throws Exception {
         MockHttpSession session = TestAccounts.surveyed(mvc, "cal-night@example.com", "야간", "SHIFT_WORKER", "SOLO");
 
