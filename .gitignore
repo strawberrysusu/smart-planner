@@ -35,3 +35,7 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Local secrets (never commit) ###
+/config/secret.properties
+/config/*.local.sql

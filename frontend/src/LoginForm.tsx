@@ -1,0 +1,72 @@
+import { useState } from 'react'
+import { api, type User } from './api'
+
+type Props = {
+  notice: string // 폼 위에 보여 줄 안내 문장 (없으면 빈 글자)
+  onLoggedIn: (user: User) => void // 로그인에 성공하면 부른다
+  onGoSignup: () => void // "회원가입" 을 누르면 부른다
+}
+
+function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  // 서버 답을 기다리는 동안 true. 버튼을 두 번 누르지 못하게 한다
+  const [sending, setSending] = useState(false)
+
+  async function submit(event: { preventDefault: () => void }) {
+    // 폼의 기본 동작(페이지를 새로 여는 것)을 막는다
+    event.preventDefault()
+
+    setSending(true)
+    setError('')
+    const result = await api<User>('POST', '/api/auth/login', { email, password })
+    setSending(false)
+
+    if (result.ok && result.data !== null) {
+      onLoggedIn(result.data)
+    } else {
+      setError(result.message)
+    }
+  }
+
+  return (
+    <main className="card">
+      <h1>스마트 플래너</h1>
+      {notice !== '' && <p className="notice" role="status">{notice}</p>}
+
+      <form onSubmit={submit} noValidate>
+        <label>
+          이메일
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="username"
+          />
+        </label>
+        <label>
+          비밀번호
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            autoComplete="current-password"
+          />
+        </label>
+
+        {error !== '' && <p className="error" role="alert">{error}</p>}
+
+        <button type="submit" disabled={sending}>
+          {sending ? '확인 중...' : '로그인'}
+        </button>
+      </form>
+
+      <button type="button" className="link" onClick={onGoSignup}>
+        처음이면 회원가입
+      </button>
+    </main>
+  )
+}
+
+export default LoginForm

@@ -1,5 +1,5 @@
-.hello {
-  max-width: 480px;
+.card {
+  max-width: 400px;
   margin: 80px auto 0;
   padding: 32px 24px;
   background: var(--surface);
@@ -7,12 +7,41 @@
   text-align: center;
 }
 
-.hello h1 {
+.card h1 {
   margin: 0 0 24px;
   font-size: 28px;
 }
 
-.hello button {
+.card form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  text-align: left;
+}
+
+.card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-sub);
+}
+
+.card input {
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid #c9ced6;
+  border-radius: 8px;
+}
+
+.card input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.card button {
   padding: 12px 20px;
   font: inherit;
   font-weight: 700;
@@ -23,12 +52,51 @@
   cursor: pointer;
 }
 
-.hello button:focus-visible {
+.card button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.card button:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 2px;
 }
 
-.answer {
+/* 글자처럼 보이는 버튼 (회원가입으로, 로그아웃) */
+.card button.link {
+  margin-top: 20px;
+  padding: 4px 8px;
+  font-weight: 400;
+  color: var(--accent);
+  background: none;
+  text-decoration: underline;
+}
+
+.welcome {
+  margin: 0 0 24px;
+}
+
+.sub {
   margin: 24px 0 0;
   color: var(--text-sub);
+}
+
+.notice {
+  margin: 0 0 20px;
+  padding: 10px 12px;
+  color: var(--text);
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+.error {
+  margin: 0;
+  color: #b3261e;
+}
+
+/* 휴대폰처럼 좁은 화면 */
+@media (max-width: 480px) {
+  .card {
+    margin: 24px 16px 0;
+  }
 }

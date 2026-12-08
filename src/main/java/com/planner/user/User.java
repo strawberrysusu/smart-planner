@@ -1,0 +1,70 @@
+package com.planner.user;
+
+import java.time.LocalDateTime;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+// DB의 users 표 한 줄을 나타내는 클래스. 필드 하나가 열 하나다
+@Entity
+@Table(name = "users")
+public class User {
+
+    // 회원 번호. DB가 1, 2, 3... 순서로 알아서 붙인다
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    // 이메일. 비어 있을 수 없고, 같은 이메일이 두 번 들어갈 수 없다
+    @Column(nullable = false, unique = true)
+    private String email;
+
+    // 비밀번호를 되돌릴 수 없게 바꾼 값. 원래 비밀번호는 어디에도 저장하지 않는다
+    @Column(nullable = false)
+    private String passwordHash;
+
+    // 화면에 보여 줄 이름
+    @Column(nullable = false)
+    private String nickname;
+
+    // 가입한 시각
+    @Column(nullable = false)
+    private LocalDateTime createdAt;
+
+    // JPA가 DB에서 읽어 올 때 쓰는 빈 생성자. 우리가 직접 부르지는 않는다
+    protected User() {
+    }
+
+    // 새 회원을 만들 때 쓰는 생성자
+    public User(String email, String passwordHash, String nickname) {
+        this.email = email;
+        this.passwordHash = passwordHash;
+        this.nickname = nickname;
+        this.createdAt = LocalDateTime.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getPasswordHash() {
+        return passwordHash;
+    }
+
+    public String getNickname() {
+        return nickname;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+}
