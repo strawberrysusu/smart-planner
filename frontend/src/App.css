@@ -526,6 +526,12 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
+/* 팀 캘린더에서 남의 "나만 보기" 일정 ("비공개 일정") */
+.hidden-title {
+  color: var(--text-sub);
+  font-style: italic;
+}
+
 /* 일정 제목 아래의 "알림 10분 전" */
 .remind {
   display: block;

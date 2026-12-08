@@ -15,9 +15,10 @@ public final class SettingsResponses {
     // 설정 화면을 처음 열 때 한 번에 받아 가는 값.
     // mailAvailable = 지금 서버가 메일을 보낼 수 있는지 (false 면 이메일 알림을 켜도 메일이 가지 않는다)
     // situations = 고를 수 있는 상황과 상황마다의 기본 라벨 (설문 화면과 같은 모양)
+    // teamName = 지금 들어가 있는 팀 이름 (없으면 null). 팀원에게 내 달력이 보이는지 알려 줄 때 쓴다
     public record SettingsResponse(UserResponse user, boolean emailNotify, boolean mailAvailable,
             List<SituationOption> situations, List<Option> useTypes, List<LabelSetting> labels, int labelLimit,
-            int labelNameMax) {
+            int labelNameMax, String teamName) {
     }
 
     // 고르기 항목 하나. code = 저장할 때 보내는 영어 이름, name = 화면에 보이는 한국어 이름

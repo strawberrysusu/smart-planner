@@ -71,7 +71,16 @@ class SettingsApiTests {
                 .andExpect(jsonPath("$.labels[0].name").value("수업"))
                 .andExpect(jsonPath("$.labels[0].dayCount").value(0))
                 .andExpect(jsonPath("$.labelLimit").value(20))
-                .andExpect(jsonPath("$.labelNameMax").value(10));
+                .andExpect(jsonPath("$.labelNameMax").value(10))
+                // 팀에 들어가 있지 않다
+                .andExpect(jsonPath("$.teamName").value(org.hamcrest.Matchers.nullValue()));
+
+        // 22번: 팀에 들어가 있으면 설정 화면이 "지금 이 팀과 공유 중"을 보여 줄 수 있게 팀 이름을 같이 보낸다
+        mvc.perform(post("/api/teams").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"설정 팀\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/settings").session(session))
+                .andExpect(jsonPath("$.teamName").value("설정 팀"));
     }
 
     @Test

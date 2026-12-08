@@ -123,7 +123,9 @@ function SurveyForm({ onDone }: Props) {
               />
               <span className="choice-body">
                 <span className="choice-name">팀과 같이 쓰기</span>
-                <span className="sub small">다음 화면에서 팀을 만들거나 초대 코드로 들어가요.</span>
+                <span className="sub small">
+                  다음 화면에서 팀을 만들거나 초대 코드로 들어가요. 팀원끼리 라벨과 일정(제목·시간)을 같이 봐요.
+                </span>
               </span>
             </label>
           </div>

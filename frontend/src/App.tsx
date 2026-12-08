@@ -316,7 +316,7 @@ function App() {
           </div>
         )}
         {tab === 'calendar' && <CalendarPage />}
-        {tab === 'team' && <TeamPage />}
+        {tab === 'team' && <TeamPage meId={me.id} />}
         {tab === 'menu' && <MenuPage me={me} onLogout={logout} onMeChange={changeMe} />}
       </main>
     </div>

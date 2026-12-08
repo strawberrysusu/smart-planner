@@ -264,6 +264,46 @@ class TeamApiTests {
         }
     }
 
+    // 21번 (사용자에게 알린 기본값): 팀원은 내 라벨과 일정(제목·시간)을 본다. 팀에 들어가기 전에 넣은 일정도 보인다.
+    // "나만 보기" 일정은 팀원에게 제목 대신 "비공개 일정"과 시간만 보이고, 알림 설정은 팀 캘린더에 아예 실리지 않는다
+    @Test
+    void teammatesSeePrivateSchedulesOnlyAsBusyTime() throws Exception {
+        MockHttpSession leader = TestAccounts.surveyed(mvc, "team-priv-l@example.com", "리더", "STUDENT", "TEAM");
+        MockHttpSession member = TestAccounts.surveyed(mvc, "team-priv-m@example.com", "멤버", "STUDENT", "TEAM");
+        String code = createTeam(leader, "공유 범위");
+
+        // 팀에 들어가기 전에 넣은 일정 (공유)
+        mvc.perform(post("/api/schedules").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"08:00\",\"title\":\"가입 전 일정\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/teams/join").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + code + "\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/schedules").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"10:00\",\"endTime\":\"11:00\","
+                                + "\"title\":\"병원 진료\",\"remindMinutes\":30,\"privateToMe\":true}"))
+                .andExpect(status().isCreated());
+
+        String leaderView = mvc.perform(get("/api/teams/calendar").param("month", "2026-12").session(leader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[1].nickname").value("멤버"))
+                .andExpect(jsonPath("$.members[1].schedules[0].title").value("가입 전 일정"))
+                .andExpect(jsonPath("$.members[1].schedules[0].privateToMe").value(false))
+                .andExpect(jsonPath("$.members[1].schedules[1].title").value("비공개 일정"))
+                .andExpect(jsonPath("$.members[1].schedules[1].startTime").value("10:00"))
+                .andExpect(jsonPath("$.members[1].schedules[1].endTime").value("11:00"))
+                .andExpect(jsonPath("$.members[1].schedules[1].privateToMe").value(true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(leaderView).doesNotContain("병원 진료").doesNotContain("remindMinutes");
+
+        // 자기 일정은 팀 캘린더에서도 제목이 보인다
+        mvc.perform(get("/api/teams/calendar").param("month", "2026-12").session(member))
+                .andExpect(jsonPath("$.members[1].schedules[1].title").value("병원 진료"))
+                .andExpect(jsonPath("$.members[1].schedules[1].privateToMe").value(true));
+    }
+
     @Test
     void rejectsBadInput() throws Exception {
         MockHttpSession session = TestAccounts.surveyed(mvc, "team-bad@example.com", "검사", "STUDENT", "TEAM");

@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.planner.calendar.CalendarResponses.DayLabelResponse;
-import com.planner.calendar.CalendarResponses.ScheduleResponse;
+import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
 import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.Schedule;
@@ -134,6 +134,8 @@ public class TeamService {
 
     // 팀 캘린더 한 달 치. 요청한 회원이 들어가 있는 팀의 것만 돌려준다.
     // 팀 번호를 화면에서 받지 않고 세션의 회원 번호로 팀을 찾기 때문에, 남의 팀 캘린더는 볼 수 없다.
+    // 팀원의 라벨과 일정(제목·시간)이 보인다. 팀에 들어오기 전에 넣은 일정도 보인다 (화면이 들어가기 전에 이렇게 안내한다).
+    // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"과 시간만, 알림 설정은 아무에게도 보내지 않는다.
     // 팀이 없으면 null
     public TeamMonthResponse teamMonth(Long userId, YearMonth month) {
         Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
@@ -152,7 +154,7 @@ public class TeamService {
         // 팀원 모두의 라벨, 날짜 라벨, 일정을 한 번씩만 읽고, 회원 번호별로 나눠 담는다
         Map<Long, List<LabelResponse>> labels = new HashMap<>();
         Map<Long, List<DayLabelResponse>> dayLabels = new HashMap<>();
-        Map<Long, List<ScheduleResponse>> schedules = new HashMap<>();
+        Map<Long, List<TeamScheduleResponse>> schedules = new HashMap<>();
         for (Long id : userIds) {
             labels.put(id, new ArrayList<>());
             dayLabels.put(id, new ArrayList<>());
@@ -166,7 +168,7 @@ public class TeamService {
         }
         for (Schedule schedule : scheduleRepository
                 .findByUserIdInAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userIds, start, end)) {
-            schedules.get(schedule.getUserId()).add(ScheduleResponse.from(schedule));
+            schedules.get(schedule.getUserId()).add(TeamScheduleResponse.from(schedule, userId));
         }
 
         List<MemberMonth> members = new ArrayList<>();
@@ -176,6 +178,15 @@ public class TeamService {
         }
         // 어느 팀의 달력인지도 같이 보낸다. 화면은 자기가 보여 주던 팀과 다르면(다른 탭에서 팀이 바뀜) 내 팀을 다시 불러온다
         return new TeamMonthResponse(month.toString(), team.get().getId(), team.get().getName(), members);
+    }
+
+    // 이 회원이 들어가 있는 팀의 이름. 팀이 없으면 null (설정 화면이 "지금 OO 팀과 공유 중"을 보여 줄 때 쓴다. 읽기만 한다)
+    public String teamNameOf(Long userId) {
+        Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
+        if (me.isEmpty()) {
+            return null;
+        }
+        return teamRepository.findById(me.get().getTeamId()).map(Team::getName).orElse(null);
     }
 
     // 한 팀의 팀원들을 들어온 순서대로

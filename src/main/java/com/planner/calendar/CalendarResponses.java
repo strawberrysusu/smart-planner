@@ -23,15 +23,31 @@ public final class CalendarResponses {
         }
     }
 
-    // 일정 하나. startTime, endTime = "09:30" (endTime 은 없을 수 있다).
-    // remindMinutes = 시작 몇 분 전에 알릴지 (없으면 null)
+    // 내 일정 하나. startTime, endTime = "09:30" (endTime 은 없을 수 있다).
+    // remindMinutes = 시작 몇 분 전에 알릴지 (없으면 null), privateToMe = "나만 보기" 일정인지
     public record ScheduleResponse(Long id, String date, String startTime, String endTime, String title,
-            Integer remindMinutes) {
+            Integer remindMinutes, boolean privateToMe) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return new ScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
-                    schedule.getTitle(), schedule.getRemindMinutes());
+                    schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe());
+        }
+    }
+
+    // 팀 캘린더에 보이는 일정 하나. 알림 설정은 팀원에게 보내지 않는다.
+    // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"이 들어간다 (시간은 보인다)
+    public record TeamScheduleResponse(Long id, String date, String startTime, String endTime, String title,
+            boolean privateToMe) {
+
+        public static final String HIDDEN_TITLE = "비공개 일정";
+
+        // viewerId = 팀 캘린더를 보는 사람. 자기 일정은 "나만 보기"여도 제목이 그대로 보인다
+        public static TeamScheduleResponse from(Schedule schedule, Long viewerId) {
+            boolean hidden = schedule.isPrivateToMe() && !schedule.getUserId().equals(viewerId);
+            return new TeamScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(),
+                    DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
+                    hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe());
         }
     }
 
@@ -39,9 +55,10 @@ public final class CalendarResponses {
     public record DayLabelRequest(Long labelId) {
     }
 
-    // 일정을 만들거나 고칠 때 화면이 보내는 값. remindMinutes 는 없어도 된다(null = 알림 없음)
+    // 일정을 만들거나 고칠 때 화면이 보내는 값. remindMinutes 는 없어도 된다(null = 알림 없음).
+    // privateToMe 도 없어도 된다(null = 팀원에게 공유)
     public record ScheduleRequest(String date, String startTime, String endTime, String title,
-            Integer remindMinutes) {
+            Integer remindMinutes, Boolean privateToMe) {
     }
 
 }

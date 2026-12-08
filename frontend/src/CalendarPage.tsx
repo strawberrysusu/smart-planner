@@ -26,6 +26,8 @@ function CalendarPage() {
   const [title, setTitle] = useState('')
   // 알림: 시작 몇 분 전 (null = 알림 없음)
   const [remind, setRemind] = useState<number | null>(null)
+  // "나만 보기": 팀원에게 제목 대신 "비공개 일정"과 시간만 보인다
+  const [privateToMe, setPrivateToMe] = useState(false)
   // 고치고 있는 일정 번호 (없으면 null)
   const [editingId, setEditingId] = useState<number | null>(null)
   // 한 달 치를 다시 받아 오고 싶을 때 1 늘린다 (다른 탭에서 라벨·일정이 바뀐 것을 알았을 때)
@@ -126,6 +128,7 @@ function CalendarPage() {
       endTime,
       title,
       remindMinutes: remind,
+      privateToMe,
     })
     const saved = result.data
     if (result.ok && saved !== null) {
@@ -308,6 +311,7 @@ function CalendarPage() {
                       <span className="schedule-title">
                         {s.title}
                         {s.remindMinutes !== null && <span className="remind">알림 {remindText(s.remindMinutes)}</span>}
+                        {s.privateToMe && <span className="remind">나만 보기 (팀원에게는 비공개 일정)</span>}
                       </span>
                       <button
                         type="button"
@@ -366,6 +370,7 @@ function CalendarPage() {
                   />
                 </label>
                 <RemindSelect value={remind} onChange={setRemind} disabled={busy} />
+                <PrivateCheck value={privateToMe} onChange={setPrivateToMe} disabled={busy} />
                 <button type="submit" className="btn-primary" disabled={busy}>
                   일정 추가
                 </button>
@@ -385,6 +390,17 @@ type ScheduleValues = {
   endTime: string
   title: string
   remindMinutes: number | null
+  privateToMe: boolean
+}
+
+// "나만 보기" 체크 상자. 팀에 들어가 있을 때 팀원에게 이 일정의 제목을 숨긴다 (시간은 보인다)
+function PrivateCheck({ value, onChange, disabled }: { value: boolean; onChange: (on: boolean) => void; disabled: boolean }) {
+  return (
+    <label className="check">
+      <input type="checkbox" checked={value} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+      나만 보기 (팀원에게는 제목 대신 "비공개 일정"과 시간만 보여요)
+    </label>
+  )
 }
 
 // 알림 고르기 (없음 / 5분 전 / ... / 하루 전)
@@ -427,10 +443,11 @@ function ScheduleEditForm({ schedule, busy, onSave, onCancel }: ScheduleEditForm
   const [endTime, setEndTime] = useState(schedule.endTime ?? '')
   const [title, setTitle] = useState(schedule.title)
   const [remind, setRemind] = useState(schedule.remindMinutes)
+  const [privateToMe, setPrivateToMe] = useState(schedule.privateToMe)
 
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
-    await onSave({ date, startTime, endTime, title, remindMinutes: remind })
+    await onSave({ date, startTime, endTime, title, remindMinutes: remind, privateToMe })
   }
 
   return (
@@ -460,6 +477,7 @@ function ScheduleEditForm({ schedule, busy, onSave, onCancel }: ScheduleEditForm
         />
       </label>
       <RemindSelect value={remind} onChange={setRemind} disabled={busy} />
+      <PrivateCheck value={privateToMe} onChange={setPrivateToMe} disabled={busy} />
       <div className="button-row">
         <button type="submit" className="btn-primary" disabled={busy}>
           저장

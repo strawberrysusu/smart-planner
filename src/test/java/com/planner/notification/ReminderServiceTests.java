@@ -241,7 +241,7 @@ class ReminderServiceTests {
 
             Together.run(List.of(
                     () -> calendarService.updateSchedule(userId, id,
-                            new ScheduleInput(start.toLocalDate(), start.toLocalTime(), null, newTitle, 10)),
+                            new ScheduleInput(start.toLocalDate(), start.toLocalTime(), null, newTitle, 10, false)),
                     () -> reminderService.sendDueReminders(remindAt)));
             // 1분 뒤 작업이 한 번 더 돈다. 처리 표시가 지워졌다면 여기서 두 번째 알림이 생긴다
             reminderService.sendDueReminders(remindAt.plusMinutes(1));

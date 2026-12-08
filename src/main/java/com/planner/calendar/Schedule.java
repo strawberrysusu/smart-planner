@@ -53,16 +53,21 @@ public class Schedule {
     // 알림을 처리한 시각. 알림을 만들었거나, 너무 늦어서 건너뛰었으면 채워진다. 비어 있으면 아직 처리 전이다
     private LocalDateTime remindedAt;
 
+    // "나만 보기" 일정인지. true 면 팀 캘린더에서 팀원에게 제목 대신 "비공개 일정"과 시간만 보인다.
+    // 비어 있으면(null) 팀원에게 공유하는 일정이다 (이 열이 생기기 전의 일정도 그렇다)
+    private Boolean privateToMe;
+
     protected Schedule() {
     }
 
     public Schedule(Long userId, LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes) {
+            Integer remindMinutes, boolean privateToMe) {
         this.userId = userId;
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;
         this.endTime = endTime;
         this.title = title;
+        this.privateToMe = privateToMe;
         changeReminder(remindMinutes);
     }
 
@@ -102,18 +107,24 @@ public class Schedule {
         return remindedAt;
     }
 
+    // "나만 보기" 일정이면 true
+    public boolean isPrivateToMe() {
+        return Boolean.TRUE.equals(privateToMe);
+    }
+
     // 일정이 시작하는 날짜와 시각을 하나로 합친 값
     public LocalDateTime getStartAt() {
         return LocalDateTime.of(scheduleDate, startTime);
     }
 
-    // 날짜, 시간, 제목, 알림을 고친다
+    // 날짜, 시간, 제목, 알림, 나만 보기를 고친다
     public void update(LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes) {
+            Integer remindMinutes, boolean privateToMe) {
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;
         this.endTime = endTime;
         this.title = title;
+        this.privateToMe = privateToMe;
         changeReminder(remindMinutes);
     }
 

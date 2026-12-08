@@ -9,8 +9,14 @@ import type { Member, MemberMonth, Team, TeamMonth } from './types'
 // 한 칸에 보여 줄 팀원 라벨 수. 넘으면 "+2" 처럼 줄여 보여 준다
 const MAX_TAGS = 3
 
-// 팀 화면. 팀이 없으면 만들기·들어가기, 있으면 초대 코드와 팀 캘린더
-function TeamPage() {
+// 팀에 들어가기 전에, 그리고 팀 화면에서 보여 주는 공유 안내
+const SHARING_NOTICE =
+  '팀에 들어가면 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. 팀에 들어가기 전에 넣은 일정도 보여요. ' +
+  '보여 주고 싶지 않은 일정은 내 캘린더에서 "나만 보기"를 고르면, 팀원에게는 "비공개 일정"과 시간만 보여요.'
+
+// 팀 화면. 팀이 없으면 만들기·들어가기, 있으면 초대 코드와 팀 캘린더.
+// meId = 로그인한 회원 번호 (팀 캘린더에서 내 일정을 알아보려고 쓴다)
+function TeamPage({ meId }: { meId: number }) {
   // 내 팀. undefined = 확인 중, null = 팀 없음
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
   const [error, setError] = useState('')
@@ -87,10 +93,13 @@ function TeamPage() {
   return (
     <>
       {/* 팀 캘린더를 받아 올 때마다 팀원 목록도 그 답으로 새로 맞춘다 (그사이 누가 들어오거나 나갔을 수 있다) */}
-      <TeamCalendar team={team} onMembers={updateMembers} onTeamChanged={teamChanged} />
+      <TeamCalendar team={team} meId={meId} onMembers={updateMembers} onTeamChanged={teamChanged} />
 
       <section className="panel team-info" aria-labelledby="team-info-title">
         <h2 id="team-info-title">{team.name}</h2>
+        <p className="sub small">
+          팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.
+        </p>
         <InviteCode code={team.inviteCode} />
         <h3>팀원 {team.members.length}명</h3>
         <ul className="member-list">
@@ -158,6 +167,8 @@ function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
         <h1>팀</h1>
       </div>
       <p className="sub">팀을 만들면 초대 코드가 생겨요. 코드를 받은 친구가 들어오면 서로의 달력을 같이 볼 수 있어요.</p>
+      {/* 들어가기 전에 무엇이 보이는지 분명히 알려 준다 (지난 일정도 보인다) */}
+      <p className="notice-box">{SHARING_NOTICE}</p>
 
       {error !== '' && (
         <p className="error" role="alert">
@@ -226,11 +237,12 @@ function InviteCode({ code }: { code: string }) {
 // 팀 캘린더: 날짜 칸마다 팀원들의 라벨, 고른 날짜의 팀원별 라벨과 일정
 type TeamCalendarProps = {
   team: Team
+  meId: number // 로그인한 회원 번호
   onMembers: (members: Member[]) => void // 받아 온 팀원 목록을 알려 준다
   onTeamChanged: (message: string) => void // 서버가 다른 팀의 달력을 줬을 때 (다른 화면에서 팀이 바뀜)
 }
 
-function TeamCalendar({ team, onMembers, onTeamChanged }: TeamCalendarProps) {
+function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProps) {
   const today = todayKey()
   const [year, setYear] = useState(() => Number(today.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
@@ -364,7 +376,13 @@ function TeamCalendar({ team, onMembers, onTeamChanged }: TeamCalendarProps) {
                         {schedules.map((s) => (
                           <li key={s.id}>
                             <span className="time">{timeRange(s)}</span>
-                            <span className="schedule-title">{s.title}</span>
+                            <span className={s.privateToMe && member.userId !== meId ? 'schedule-title hidden-title' : 'schedule-title'}>
+                              {s.title}
+                              {/* 내 "나만 보기" 일정: 나에게는 제목이 보이지만 팀원에게는 가려져 있다는 표시 */}
+                              {s.privateToMe && member.userId === meId && (
+                                <span className="remind">나만 보기 (팀원에게는 비공개 일정)</span>
+                              )}
+                            </span>
                           </li>
                         ))}
                       </ul>

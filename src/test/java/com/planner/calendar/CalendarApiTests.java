@@ -209,6 +209,34 @@ class CalendarApiTests {
                 .andExpect(jsonPath("$.message").value("일정 제목은 50자 이하여야 합니다."));
     }
 
+    // 21번: 일정마다 "나만 보기"를 고를 수 있다. 보내지 않으면 팀원에게 공유하는 일정이다
+    @Test
+    void privateToMeRoundTrip() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "cal-private@example.com", "비공개", "STUDENT", "TEAM");
+
+        String created = mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"10:00\",\"title\":\"병원\",\"privateToMe\":true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.privateToMe").value(true))
+                .andReturn().getResponse().getContentAsString();
+        long id = ((Number) JsonPath.read(created, "$.id")).longValue();
+        mvc.perform(get("/api/calendar").param("month", "2026-12").session(session))
+                .andExpect(jsonPath("$.schedules[0].title").value("병원"))
+                .andExpect(jsonPath("$.schedules[0].privateToMe").value(true));
+
+        // 고칠 때 privateToMe 를 빼고 보내면 공유로 돌아간다
+        mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"10:00\",\"title\":\"병원\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.privateToMe").value(false));
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-17\",\"startTime\":\"10:00\",\"title\":\"공유\"}"))
+                .andExpect(jsonPath("$.privateToMe").value(false));
+    }
+
     @Test
     void reminderChoices() throws Exception {
         MockHttpSession session = TestAccounts.surveyed(mvc, "cal-remind@example.com", "알림", "STUDENT", "SOLO");

@@ -15,8 +15,8 @@ export type DayLabel = {
   labelId: number
 }
 
-// 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다.
-// remindMinutes = 시작 몇 분 전에 알릴지 (null = 알림 없음)
+// 내 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다.
+// remindMinutes = 시작 몇 분 전에 알릴지 (null = 알림 없음), privateToMe = "나만 보기" 일정인지
 export type Schedule = {
   id: number
   date: string
@@ -24,6 +24,18 @@ export type Schedule = {
   endTime: string | null
   title: string
   remindMinutes: number | null
+  privateToMe: boolean
+}
+
+// 팀 캘린더에 보이는 일정 하나. 알림 설정은 오지 않는다.
+// 남의 "나만 보기" 일정은 title 이 "비공개 일정"으로 온다 (privateToMe = true)
+export type TeamSchedule = {
+  id: number
+  date: string
+  startTime: string
+  endTime: string | null
+  title: string
+  privateToMe: boolean
 }
 
 // 내 캘린더 한 달 치
@@ -54,7 +66,7 @@ export type MemberMonth = {
   nickname: string
   labels: Label[]
   dayLabels: DayLabel[]
-  schedules: Schedule[]
+  schedules: TeamSchedule[]
 }
 
 // 팀 캘린더 한 달 치. teamId, teamName = 어느 팀의 달력인지 (서버가 지금 내 팀으로 찾은 팀)
@@ -110,4 +122,5 @@ export type SettingsData = {
   labels: LabelSetting[]
   labelLimit: number
   labelNameMax: number
+  teamName: string | null // 지금 들어가 있는 팀 (없으면 null)
 }

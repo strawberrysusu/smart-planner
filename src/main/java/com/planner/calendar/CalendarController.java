@@ -165,7 +165,8 @@ public class CalendarController {
     // 검사를 통과한 글자 값을 날짜·시각 값으로 바꾼다
     private ScheduleInput inputOf(ScheduleRequest request) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), request.title().trim(), request.remindMinutes());
+                endTimeOf(request), request.title().trim(), request.remindMinutes(),
+                Boolean.TRUE.equals(request.privateToMe()));
     }
 
     // 끝나는 시각이 비어 있으면 null

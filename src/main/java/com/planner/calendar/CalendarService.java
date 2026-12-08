@@ -44,7 +44,7 @@ public class CalendarService {
 
     // 일정을 만들거나 고칠 때 쓰는 값 (컨트롤러가 검사하고 글자를 날짜·시각으로 바꾼 뒤)
     public record ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes) {
+            Integer remindMinutes, boolean privateToMe) {
     }
 
     // 한 달 치 내 캘린더: 내 라벨 목록, 그 달의 날짜 라벨, 그 달의 일정
@@ -96,7 +96,7 @@ public class CalendarService {
     @Transactional
     public Schedule createSchedule(Long userId, ScheduleInput input) {
         return scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
-                input.title(), input.remindMinutes()));
+                input.title(), input.remindMinutes(), input.privateToMe()));
     }
 
     // 내 일정을 고친다. 내 일정이 아니면(남의 것이거나 이미 지워짐) 비어 있다
@@ -104,7 +104,7 @@ public class CalendarService {
     public Optional<Schedule> updateSchedule(Long userId, Long id, ScheduleInput input) {
         Optional<Schedule> found = scheduleRepository.findByIdAndUserIdForUpdate(id, userId);
         found.ifPresent(schedule -> schedule.update(input.date(), input.startTime(), input.endTime(), input.title(),
-                input.remindMinutes()));
+                input.remindMinutes(), input.privateToMe()));
         // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
         return found;
     }

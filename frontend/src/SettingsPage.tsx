@@ -318,6 +318,13 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
     <section className="panel" aria-labelledby="use-type-title">
       <h2 id="use-type-title">쓰는 방식</h2>
       <p className="sub small">팀에 들어가고 나가는 것은 팀 화면에서 해요. 여기서는 어떻게 쓸지만 적어 둬요.</p>
+      {/* 지금 내 달력이 팀원에게 보이는지. "혼자 쓰기"를 골라도 팀에서 나가지지는 않으므로 분명히 알려 준다 */}
+      <p className="notice-box">
+        {data.teamName !== null
+          ? `지금 '${data.teamName}' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. ` +
+            '"혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.'
+          : '지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요.'}
+      </p>
       <div className="segmented" role="radiogroup" aria-labelledby="use-type-title">
         {data.useTypes.map((option) => (
           <label key={option.code} className={data.user.useType === option.code ? 'segment on' : 'segment'}>
@@ -372,6 +379,9 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
         />
         일정 알림을 이메일({data.user.email})로도 받기
       </label>
+      <p className="sub small">
+        켜면 가입한 이메일로 일정 제목과 시간이 가요. 이메일 주소가 정말 내 것인지는 확인하지 않으니, 주소가 맞는지 먼저 확인해 주세요.
+      </p>
       {!data.mailAvailable && (
         <p className="notice-box">
           지금은 서버에서 메일을 보내지 않아요. 켜 두면 서버에서 메일 보내기를 시작한 뒤부터 받아요. 화면 오른쪽 위 종

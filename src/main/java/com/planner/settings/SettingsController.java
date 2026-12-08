@@ -29,6 +29,7 @@ import com.planner.settings.SettingsResponses.SituationResponse;
 import com.planner.settings.SettingsResponses.UseTypeRequest;
 import com.planner.settings.SettingsService.SituationChange;
 import com.planner.survey.SurveyService;
+import com.planner.team.TeamService;
 import com.planner.user.Situation;
 import com.planner.user.UseType;
 import com.planner.user.User;
@@ -46,13 +47,15 @@ public class SettingsController {
     private final LabelService labelService;
     private final SurveyService surveyService;
     private final ReminderMailer reminderMailer;
+    private final TeamService teamService;
 
     public SettingsController(SettingsService settingsService, LabelService labelService, SurveyService surveyService,
-            ReminderMailer reminderMailer) {
+            ReminderMailer reminderMailer, TeamService teamService) {
         this.settingsService = settingsService;
         this.labelService = labelService;
         this.surveyService = surveyService;
         this.reminderMailer = reminderMailer;
+        this.teamService = teamService;
     }
 
     // 설정 화면에 필요한 것을 한 번에
@@ -66,7 +69,8 @@ public class SettingsController {
             useTypes.add(new Option(useType.name(), useType.getKoreanName()));
         }
         return new SettingsResponse(UserResponse.from(user), user.isEmailNotify(), reminderMailer.isAvailable(),
-                surveyService.situationOptions(), useTypes, labelService.list(userId), Label.MAX_PER_USER, Label.NAME_MAX);
+                surveyService.situationOptions(), useTypes, labelService.list(userId), Label.MAX_PER_USER, Label.NAME_MAX,
+                teamService.teamNameOf(userId));
     }
 
     // 닉네임 바꾸기. 규칙은 가입할 때와 같다
