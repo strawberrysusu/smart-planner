@@ -1,5 +1,7 @@
 package com.planner.team;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.time.YearMonth;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -15,7 +17,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.DateTexts;
+import com.planner.common.AttemptLimiter;
 import com.planner.common.Letters;
+import com.planner.common.TooManyAttempts;
 import com.planner.team.TeamResponses.CreateTeamRequest;
 import com.planner.team.TeamResponses.JoinTeamRequest;
 import com.planner.team.TeamResponses.LeaveTeamRequest;
@@ -31,10 +35,18 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/teams")
 public class TeamController {
 
-    private final TeamService teamService;
+    // 틀린 초대 코드: 한 회원당 15분에 10번, 한 IP 당 15분에 50번 (학원처럼 여럿이 같은 IP 를 써도 오타로는 잘 닿지 않게 넉넉히)
+    static final int CODE_TRIES_PER_USER = 10;
+    static final int CODE_TRIES_PER_IP = 50;
 
-    public TeamController(TeamService teamService) {
+    private final TeamService teamService;
+    private final AttemptLimiter codeTriesByUser;
+    private final AttemptLimiter codeTriesByIp;
+
+    public TeamController(TeamService teamService, Clock clock) {
         this.teamService = teamService;
+        this.codeTriesByUser = new AttemptLimiter(clock, CODE_TRIES_PER_USER, Duration.ofMinutes(15));
+        this.codeTriesByIp = new AttemptLimiter(clock, CODE_TRIES_PER_IP, Duration.ofMinutes(15));
     }
 
     // 내 팀 (없으면 {"team":null})
@@ -64,23 +76,49 @@ public class TeamController {
         return ResponseEntity.status(HttpStatus.CREATED).body(new MyTeamResponse(teamService.myTeam(userId)));
     }
 
-    // 초대 코드로 팀에 들어가기
+    // 초대 코드로 팀에 들어가기.
+    // 틀린 코드는 한 회원당 15분에 10번, 한 IP 당 15분에 50번까지만 넣어 볼 수 있다. 넘으면 코드를 찾아보지 않고 429.
+    // 코드는 6자리라서, 막지 않으면 끝없이 넣어 보다가 남의 팀에 들어가 팀원들의 일정을 볼 수 있다 (독립 리뷰 A9·D3)
     @PostMapping("/join")
     public ResponseEntity<?> join(@RequestBody JoinTeamRequest request, HttpServletRequest httpRequest) {
         if (request == null || request.inviteCode() == null || request.inviteCode().isBlank()) {
             return status(HttpStatus.BAD_REQUEST, "초대 코드를 입력해 주세요.");
         }
         Long userId = LoginSession.getUserId(httpRequest);
+        String userKey = String.valueOf(userId);
+        String ip = httpRequest.getRemoteAddr();
+        // 코드를 찾기 전에 센다 (같은 순간에 많이 보내도 정한 횟수를 넘겨 찾아보지 못한다). IP 가 막혀 있으면 회원 쪽 센 것은 되돌린다
+        Duration wait = codeTriesByUser.checkAndCount(userKey);
+        if (wait == null) {
+            wait = codeTriesByIp.checkAndCount(ip);
+            if (wait != null) {
+                codeTriesByUser.undo(userKey);
+            }
+        }
+        if (wait != null) {
+            return TooManyAttempts.answer(wait, "초대 코드를 너무 여러 번 틀렸습니다.");
+        }
         try {
             teamService.join(userId, request.inviteCode());
         } catch (TeamRuleException e) {
-            // 없는 코드(404), 이미 팀에 있음(409)
+            // 없는 코드(404)만 틀린 시도로 남긴다. 이미 팀에 있음(409)은 코드를 넣어 본 것이 아니므로 되돌린다
+            if (e.getStatus() != HttpStatus.NOT_FOUND) {
+                undoCodeTry(userKey, ip);
+            }
             return status(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             // 거의 같은 순간에 다른 팀에도 들어가려 한 경우 (한 사람 한 팀 약속에 걸림)
+            undoCodeTry(userKey, ip);
             return status(HttpStatus.CONFLICT, TeamService.ALREADY_IN_TEAM);
         }
+        // 맞는 코드였으므로 틀린 시도로 세지 않는다
+        undoCodeTry(userKey, ip);
         return ResponseEntity.ok(new MyTeamResponse(teamService.myTeam(userId)));
+    }
+
+    private void undoCodeTry(String userKey, String ip) {
+        codeTriesByUser.undo(userKey);
+        codeTriesByIp.undo(ip);
     }
 
     // 팀에서 나가기. 화면이 보고 있던 팀 번호를 같이 보낸다. 예: {"teamId":3}

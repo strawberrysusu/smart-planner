@@ -79,18 +79,30 @@ public class TeamService {
     }
 
     // 초대 코드로 팀에 들어간다. 들어간 팀을 돌려준다.
-    // 팀 들어가기와 나가기는 둘 다 "그 팀 줄을 먼저 잠그고" 시작한다. 그래서 같은 팀에 대한 일은 하나씩 차례로 처리된다.
+    // 1. 이미 팀에 있으면 코드가 맞든 틀리든 같은 409 다. 예전에는 코드부터 찾아서, 팀에 있는 사람이 "있는 코드는 409,
+    //    없는 코드는 404"로 코드가 맞는지 몰래 알아볼 수 있었다 (독립 리뷰 A9·D3)
+    // 2. 코드로 팀 번호만 찾고(잠그지 않음), 그 팀 줄을 번호로 잠근다. 나가기도 팀 줄을 번호로 잠그므로 두 일이 같은 순서로 잠근다.
+    //    예전에는 코드로 찾으면서 잠가서(초대 코드 색인 → 팀 줄 순서) 나가기(팀 줄 → 팀을 지울 때 초대 코드 색인)와 순서가 엇갈려,
+    //    MySQL 에서 마지막 팀원 나가기와 들어가기가 겹치면 서로 기다리다 한쪽이 오류(500)로 끝났다 (독립 리뷰 B3)
+    // 팀 들어가기와 나가기는 둘 다 그 팀 줄을 잠그므로 같은 팀에 대한 일은 하나씩 차례로 처리된다.
     // 예: 마지막 팀원이 나가면서 팀을 지우는 중에 누가 코드로 들어오면, 나가기가 끝날 때까지 기다렸다가
     //     팀이 사라진 것을 보고 "초대 코드를 찾을 수 없습니다"가 된다 (지워진 팀에 들어간 줄이 남지 않는다)
     @Transactional
     public Team join(Long userId, String inviteCode) {
-        Team team = teamRepository.findByInviteCodeForUpdate(normalizeCode(inviteCode))
-                .orElseThrow(() -> new TeamRuleException(HttpStatus.NOT_FOUND, "초대 코드를 찾을 수 없습니다."));
         if (teamMemberRepository.findByUserId(userId).isPresent()) {
             throw new TeamRuleException(HttpStatus.CONFLICT, ALREADY_IN_TEAM);
         }
+        Long teamId = teamRepository.findByInviteCode(normalizeCode(inviteCode)).map(Team::getId)
+                .orElseThrow(TeamService::codeNotFound);
+        // 찾은 뒤 잠그기 전에 그 팀이 지워졌으면(마지막 팀원이 나감) 잠그는 읽기가 비어서 404 가 된다
+        Team team = teamRepository.findByIdForUpdate(teamId).orElseThrow(TeamService::codeNotFound);
+        // 같은 사람이 다른 탭에서 거의 같은 순간에 다른 팀에 들어가면, 팀원 줄의 "한 사람 한 줄" 약속(DB)이 마지막으로 막는다 (409)
         teamMemberRepository.save(new TeamMember(team.getId(), userId));
         return team;
+    }
+
+    private static TeamRuleException codeNotFound() {
+        return new TeamRuleException(HttpStatus.NOT_FOUND, "초대 코드를 찾을 수 없습니다.");
     }
 
     // 팀에서 나간다. teamId = 화면이 보여 주고 있던 팀. 마지막 한 명이 나가면 팀도 지운다.
