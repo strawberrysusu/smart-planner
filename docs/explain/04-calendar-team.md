@@ -93,16 +93,16 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 ## 팀 만들기와 초대 코드
 
-팀이 없으면 팀 화면에 "새 팀 만들기"와 "초대 코드로 들어가기"가 보입니다(`TeamPage.tsx` 99줄 `NoTeam`).
+팀이 없으면 팀 화면에 "새 팀 만들기"와 "초대 코드로 들어가기"가 보입니다(`TeamPage.tsx` 102줄 `NoTeam`).
 
-- 만들기: 109줄 `POST /api/teams` → `TeamController.java` 44줄. 51줄에서 이미 팀에 있으면 409로 막고, 55줄에서 `TeamService.create`(71줄)를 부릅니다. 72줄에서 초대 코드를 새로 만들어 팀을 저장하고, 만든 사람을 첫 팀원으로 넣습니다.
+- 만들기: 112줄 `POST /api/teams` → `TeamController.java` 44줄. 51줄에서 이미 팀에 있으면 409로 막고, 55줄에서 `TeamService.create`(71줄)를 부릅니다. 72줄에서 초대 코드를 새로 만들어 팀을 저장하고, 만든 사람을 첫 팀원으로 넣습니다.
 - 초대 코드는 `TeamService.java` 188줄 `newInviteCode`가 만듭니다. 37줄의 글자들 중에서 6개를 무작위로 고르는데, 헷갈리는 0·O·1·I는 뺐습니다. 이미 다른 팀이 쓰는 코드면(194줄) 다시 뽑습니다.
-- 들어가기: 122줄 `POST /api/teams/join` → `TeamController.java` 64줄. 73줄에서 코드로 팀을 찾고, 없으면 75줄에서 404("초대 코드를 찾을 수 없습니다."). 소문자나 앞뒤 빈칸이 섞여도 같은 코드로 봅니다.
-- 나가기: `TeamPage.tsx` 45줄 → `TeamService.java` 90줄 `leave`. 마지막 한 명이 나가면 97줄에서 팀도 지웁니다.
+- 들어가기: 125줄 `POST /api/teams/join` → `TeamController.java` 64줄. 73줄에서 코드로 팀을 찾고, 없으면 75줄에서 404("초대 코드를 찾을 수 없습니다."). 소문자나 앞뒤 빈칸이 섞여도 같은 코드로 봅니다.
+- 나가기: `TeamPage.tsx` 51줄 → `TeamService.java` 90줄 `leave`. 마지막 한 명이 나가면 97줄에서 팀도 지웁니다.
 
 ## 팀 캘린더
 
-`TeamPage.tsx` 208줄의 `TeamCalendar`가 222줄에서 `GET /api/teams/calendar?month=2026-12`를 부릅니다. 서버의 `TeamService.java` 126줄 `teamMonth`가 답을 만듭니다.
+`TeamPage.tsx` 211줄의 `TeamCalendar`가 225줄에서 `GET /api/teams/calendar?month=2026-12`를 부릅니다. 서버의 `TeamService.java` 126줄 `teamMonth`가 답을 만듭니다.
 
 1. 127줄: 세션의 회원 번호로 이 회원이 들어가 있는 팀을 찾습니다. 화면에서 팀 번호를 받지 않습니다. 그래서 남의 팀 달력을 달라고 할 방법이 아예 없고, 팀에서 나간 사람은 다음 요청부터 바로 404를 받습니다. "팀 일정을 보여 줄 때는 요청한 사람이 그 팀의 팀원인지 서버에서 매번 확인한다"는 기획의 규칙이 이 한 줄입니다.
 2. 148~155줄: 팀원 모두의 라벨, 그 달의 날짜 라벨, 그 달의 일정을 한 번씩만 읽고 팀원별로 나눠 담습니다. 팀원이 5명이어도 DB에 묻는 횟수는 같습니다.

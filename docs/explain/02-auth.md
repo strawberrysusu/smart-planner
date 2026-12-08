@@ -77,13 +77,13 @@
 4. `api.ts` 32줄의 `fetch`가 요청을 보냅니다. 40줄의 `JSON.stringify`가 세 값을 `{"email":"Susu@Example.com","password":"password1","nickname":"수수"}`라는 글자로 바꿔서 요청 안에 넣습니다. 36줄과 38줄은 요청에 붙이는 표시(헤더) 두 개입니다.
 5. 요청은 01번 글에서 본 대로 화면 서버(5173)를 거쳐 스프링 서버(8080)로 갑니다.
 6. 문지기 1이 먼저 봅니다. POST 요청이므로 `CsrfHeaderInterceptor.java` 23줄에서 `X-Requested-With` 헤더가 있는지 확인하고, 있으니 통과시킵니다.
-7. 문지기 2는 가입 주소를 검사하지 않습니다. `WebConfig.java` 26줄에서 가입과 로그인 두 주소를 빼 두었기 때문입니다. 가입하려는 사람은 아직 로그인할 수가 없으니까요.
-8. `AuthController.java` 29줄의 `signup` 메서드가 실행됩니다. 스프링이 요청 안의 글자를 `SignupRequest` 상자에 담아서 넘겨줍니다.
+7. 문지기 2는 가입 주소를 검사하지 않습니다. `WebConfig.java` 30줄에서 가입과 로그인 두 주소를 빼 두었기 때문입니다. 가입하려는 사람은 아직 로그인할 수가 없으니까요.
+8. `AuthController.java` 34줄의 `signup` 메서드가 실행됩니다. 스프링이 요청 안의 글자를 `SignupRequest` 상자에 담아서 넘겨줍니다.
 9. 32줄에서 `SignupValidator.validate`로 입력값을 검사합니다. 문제가 있으면 34줄에서 400과 안내 문장을 돌려주고 끝납니다.
 10. 38줄에서 이미 가입된 이메일인지 봅니다. 있으면 39줄에서 409와 "이미 가입된 이메일입니다."를 돌려줍니다.
 11. 45줄에서 `authService.createUser`를 부릅니다.
 12. `AuthService.java` 44줄에서 비밀번호를 해시로 바꿉니다. 45줄에서 이메일을 소문자로 맞추고 `User`를 만듭니다. 46줄의 `userRepository.save(user)`가 DB에 저장합니다.
-13. `AuthController.java` 51줄에서 201과 회원 정보를 돌려줍니다. 이 회원 정보(`UserResponse`)에는 번호, 이메일, 닉네임만 있고 비밀번호와 관련된 값은 없습니다.
+13. `AuthController.java` 56줄에서 201과 회원 정보를 돌려줍니다. 이 회원 정보(`UserResponse`)에는 번호, 이메일, 닉네임만 있고 비밀번호와 관련된 값은 없습니다.
 14. 화면으로 돌아와서 `SignupForm.tsx` 34줄이 `onSignedUp()`을 부르고, `App.tsx` 103~104줄이 "가입이 완료되었습니다. 로그인해 주세요."라는 안내와 함께 로그인 화면으로 바꿉니다.
 
 값이 어떻게 바뀌는지만 따로 보면 이렇습니다.
@@ -130,12 +130,12 @@ String passwordHash = passwordEncoder.encode(rawPassword);
 
 1. `LoginForm.tsx` 38줄의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `api('POST', '/api/auth/login', { email, password })`를 부릅니다.
 2. 문지기 1은 헤더가 있으니 통과시키고, 문지기 2는 로그인 주소를 검사하지 않습니다.
-3. `AuthController.java` 55줄의 `login` 메서드가 실행됩니다. 63줄에서 `authService.login`을 부릅니다.
+3. `AuthController.java` 60줄의 `login` 메서드가 실행됩니다. 77줄에서 `authService.login`을 부릅니다. 그 전에 71줄에서 로그인 시도 횟수를 먼저 봅니다(9단계에서 넣음). 짧은 시간에 너무 여러 번 틀렸으면 비밀번호를 비교하지 않고 429로 돌려보냅니다. 자세한 것은 [07번 글](07-deploy.md)에 있습니다.
 4. `AuthService.java` 56줄에서 이메일로 회원을 찾고, 64줄에서 비밀번호를 비교합니다. 맞으면 그 회원을, 틀리면 `null`을 돌려줍니다.
-5. `null`이면 `AuthController.java` 65줄에서 401과 "이메일 또는 비밀번호가 올바르지 않습니다."를 돌려줍니다. 이메일이 없는 경우와 비밀번호가 틀린 경우에 같은 문장을 씁니다. 다르게 답하면 아무 이메일이나 넣어 보면서 누가 가입했는지 알아낼 수 있기 때문입니다.
-6. 맞으면 69줄에서 `startSession`을 부릅니다.
+5. `null`이면 `AuthController.java` 79줄에서 401과 "이메일 또는 비밀번호가 올바르지 않습니다."를 돌려줍니다. 이메일이 없는 경우와 비밀번호가 틀린 경우에 같은 문장을 씁니다. 다르게 답하면 아무 이메일이나 넣어 보면서 누가 가입했는지 알아낼 수 있기 때문입니다.
+6. 맞으면 83줄에서 시도 기록을 지우고 84줄에서 `startSession`을 부릅니다.
 
-`startSession`은 `AuthController.java` 99~107줄입니다.
+`startSession`은 `AuthController.java` 125~133줄입니다.
 
 ```java
 endSession(httpRequest);
@@ -154,7 +154,7 @@ session.setAttribute(LoginSession.USER_ID, userId);
 Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 ```
 
-이 줄을 만들어 붙이는 코드는 우리 저장소에 없습니다. 스프링 안에 들어 있는 웹 서버(톰캣)가 105줄을 보고 알아서 합니다. 브라우저는 이 줄을 보고 번호표를 저장합니다. `HttpOnly`와 `SameSite=Lax`는 `application.properties` 24줄과 27줄의 설정에서 온 것이고, 뜻은 아래 "번호표를 지키는 설정"에 적었습니다.
+이 줄을 만들어 붙이는 코드는 우리 저장소에 없습니다. 스프링 안에 들어 있는 웹 서버(톰캣)가 131줄을 보고 알아서 합니다. 브라우저는 이 줄을 보고 번호표를 저장합니다. `HttpOnly`와 `SameSite=Lax`는 `application.properties` 24줄과 27줄의 설정에서 온 것이고, 뜻은 아래 "번호표를 지키는 설정"에 적었습니다.
 
 마지막으로 화면에서는 `LoginForm.tsx` 27줄이 `onLoggedIn`을 부르고, `App.tsx` 122줄의 `setMe(user)`로 로그인한 사람이 기록되어, 135줄에서 "수수님, 안녕하세요."가 보입니다.
 
@@ -173,7 +173,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 1. `App.tsx` 23줄의 `useEffect`는 화면이 처음 뜰 때 실행되는 부분입니다. 29줄에서 `/api/auth/me`를 부릅니다.
 2. 브라우저가 이 요청에 번호표 쿠키를 알아서 붙입니다. 우리 코드에는 쿠키를 붙이는 줄이 없습니다.
 3. 문지기 2(`LoginCheckInterceptor.java` 17줄)가 `LoginSession.getUserId`로 회원 번호를 꺼내 봅니다. `LoginSession.java` 19줄에서 번호표에 맞는 세션을 찾고, 24줄에서 거기 적힌 회원 번호를 꺼냅니다.
-4. 번호가 있으면 통과해서 `AuthController.java` 74줄의 `me` 메서드가 회원 정보를 돌려주고, `App.tsx` 34줄의 `setMe`로 화면이 다시 로그인 상태가 됩니다.
+4. 번호가 있으면 통과해서 `AuthController.java` 89줄의 `me` 메서드가 회원 정보를 돌려주고, `App.tsx` 34줄의 `setMe`로 화면이 다시 로그인 상태가 됩니다.
 5. 번호가 없으면 문지기 2가 401을 돌려주고, `App.tsx` 36줄에서 `me`가 `null`이 되어 로그인 화면이 보입니다.
 
 `App.tsx` 11줄의 `me`는 세 가지 값을 가집니다.
@@ -188,7 +188,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 ## 로그인하지 않은 사람 막기
 
-문지기 두 명을 세우는 곳이 `WebConfig.java` 17~28줄입니다. 둘 다 `/api`로 시작하는 모든 주소 앞에 섭니다.
+문지기 두 명을 세우는 곳이 `WebConfig.java` 21~32줄입니다. 둘 다 `/api`로 시작하는 모든 주소 앞에 섭니다.
 
 문지기 2부터 보겠습니다. `LoginCheckInterceptor.java` 17~23줄입니다. 세션에서 회원 번호를 꺼내 보고, 없으면 401과 "로그인이 필요합니다."를 돌려주고 `false`를 반환합니다. `false`면 요청은 컨트롤러까지 가지 못합니다. 가입과 로그인 두 주소만 예외입니다(`WebConfig.java` 26줄).
 
@@ -208,7 +208,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 ### 번호표를 지키는 설정
 
-`application.properties` 22~27줄입니다.
+`application.properties` 28~33줄입니다.
 
 - 22줄 `timeout=30m`: 30분 동안 아무 요청이 없으면 서버가 세션을 지웁니다. 로그인이 풀립니다.
 - 24줄 `http-only=true`: 화면의 자바스크립트가 번호표 쿠키를 읽지 못합니다. 나쁜 스크립트가 끼어들어도 번호표를 훔쳐 가기 어렵게 합니다.
@@ -218,7 +218,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 `App.tsx` 140줄의 로그아웃 버튼을 누르면 67줄의 `logout` 함수가 실행되고, 68줄에서 `POST /api/auth/logout`을 보냅니다.
 
-서버에서는 `AuthController.java` 92줄의 `logout`이 94줄에서 `endSession`을 부릅니다. `endSession`(110~115줄)의 113줄 `session.invalidate()`가 서버의 사물함을 없앱니다. 브라우저에 번호표가 남아 있어도 서버에 그 번호의 사물함이 없으므로 더는 쓸 수 없습니다.
+서버에서는 `AuthController.java` 107줄의 `logout`이 109줄에서 `endSession`을 부릅니다. `endSession`(136~141줄)의 139줄 `session.invalidate()`가 서버의 사물함을 없앱니다. 브라우저에 번호표가 남아 있어도 서버에 그 번호의 사물함이 없으므로 더는 쓸 수 없습니다.
 
 화면은 `App.tsx` 74~76줄에서 `me`를 `null`로 바꾸고 "로그아웃했습니다."와 함께 로그인 화면을 보여 줍니다.
 
@@ -244,16 +244,16 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 | 일 | 대신 하는 것 | 우리 코드에 보이는 것 |
 |---|---|---|
-| 번호표 쿠키를 만들어 답에 붙이고, 다음 요청의 번호표로 세션을 찾기 | 톰캣 (스프링 안의 웹 서버) | `AuthController.java` 105줄 `getSession(true)` |
+| 번호표 쿠키를 만들어 답에 붙이고, 다음 요청의 번호표로 세션을 찾기 | 톰캣 (스프링 안의 웹 서버) | `AuthController.java` 131줄 `getSession(true)` |
 | 번호표를 저장했다가 요청마다 붙이기 | 브라우저 | 없음 |
 | users 표 만들기 | Hibernate | `User.java`, `application.properties` 13줄 |
 | `findByEmail`, `save`가 실제로 실행하는 SQL | Spring Data JPA와 Hibernate | `UserRepository.java` 11줄, 14줄 |
 | 요청 안의 글자를 `SignupRequest` 상자로, 상자를 다시 글자로 바꾸기 | 스프링 | `AuthController.java`의 `@RequestBody` |
-| 문지기를 컨트롤러보다 먼저 부르기 | 스프링 | `WebConfig.java` 19~27줄 |
+| 문지기를 컨트롤러보다 먼저 부르기 | 스프링 | `WebConfig.java` 23~31줄 |
 | 비밀번호를 가는 계산 | BCrypt 라이브러리 | `AuthService.java` 44줄, 64줄 |
 | `new AuthController(...)`처럼 객체를 만들고 서로 이어 주기 | 스프링 | `@RestController`, `@Service` 같은 표시 |
 
-콘솔에 찍히는 SQL을 보면 Hibernate가 무엇을 실행했는지 확인할 수 있습니다. `application.properties` 15~16줄이 그 출력을 켜는 설정입니다. 값 자리는 `?`로만 찍혀서 비밀번호 해시는 보이지 않습니다.
+콘솔에 찍히는 SQL을 보면 Hibernate가 무엇을 실행했는지 확인할 수 있습니다. `application.properties` 18~19줄이 그 출력을 켜는 설정입니다(운영 서버에서는 끕니다). 값 자리는 `?`로만 찍혀서 비밀번호 해시는 보이지 않습니다.
 
 ## DB 비밀번호는 어디에 있나
 
@@ -286,11 +286,13 @@ MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. 
 5. F5를 누릅니다. 로그인이 유지됩니다.
 6. 로그아웃하고 F5를 누릅니다. 로그인 화면이 그대로입니다.
 
-## 배포하기 전에 할 일
+## 배포하면서 바뀐 것 (9단계)
 
-지금 설정은 내 PC에서 개발할 때를 기준으로 한 것입니다. 인터넷에 올리기 전에 아래를 해야 합니다.
+이 글의 설정은 내 PC에서 개발할 때를 기준으로 한 것입니다. 인터넷에 올리기 전에 해야 했던 네 가지는 9단계에서 아래처럼 했습니다. 자세한 것은 [07번 글](07-deploy.md)에 있습니다.
 
-- 주소를 https로 하고, 번호표 쿠키가 https에서만 오가도록 설정을 켠다.
-- 비밀번호를 여러 번 틀리면 잠시 막는 기능을 넣는다. 지금은 몇 번이든 시도할 수 있다.
-- 콘솔에 SQL을 찍는 설정(`show-sql`)을 끄고, 표를 자동으로 고치는 설정(`ddl-auto`)을 다시 정한다.
-- DB 비밀번호는 파일 대신 서버의 환경변수로 준다.
+| 해야 했던 일 | 한 곳 |
+|---|---|
+| 주소를 https로 하고, 번호표 쿠키가 https에서만 오가게 하기 | 서버 앞의 nginx가 https를 받고(`deploy/nginx/smart-planner.conf`), 운영 설정 `application-prod.properties`에서 쿠키에 `Secure`를 켬 |
+| 비밀번호를 여러 번 틀리면 잠시 막기 | `auth/LoginAttemptLimiter.java` (같은 이메일 15분에 5번, 같은 IP 15분에 20번) |
+| SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | 운영 설정에서 끔. `ddl-auto`는 `update`를 그대로 쓰고, 유일 키를 지웠다 만드는 일만 막음(`application.properties` 16줄) |
+| DB 비밀번호를 파일 대신 환경변수로 | 운영 서버의 `planner.env` 파일(서버에만 있음)에서 `SPRING_DATASOURCE_PASSWORD`로 받음 |

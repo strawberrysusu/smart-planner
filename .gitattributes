@@ -1,3 +1,6 @@
 /gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
+# 서버(리눅스)로 복사해서 쓰는 파일은 Windows 에서도 줄바꿈을 LF 로 둔다 (CRLF 면 bash 스크립트와 환경변수 파일이 깨진다)
+deploy/** text eol=lf
+*.sh text eol=lf

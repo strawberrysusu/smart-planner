@@ -3,6 +3,8 @@ package com.planner.config;
 import java.time.Clock;
 import java.time.ZoneId;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -14,6 +16,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 public class TimeConfig {
 
+    private static final Logger log = LoggerFactory.getLogger(TimeConfig.class);
+
     // 일정의 날짜와 시각은 전부 한국 시간으로 적고 읽는다
     public static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
 
@@ -21,6 +25,9 @@ public class TimeConfig {
     // 테스트에서는 이 시계 대신 정해 둔 시각을 직접 넘겨서 확인한다
     @Bean
     public Clock clock() {
+        // 서버를 켤 때 로그에 한 줄 남긴다. 운영 서버에서 "Asia/Seoul" 이 찍히는지 보면 시간대 설정을 확인할 수 있다
+        // (main 에서 정하는 프로그램 기본 시간대. SmartPlannerApplication 참고)
+        log.info("JVM 기본 시간대: {}", ZoneId.systemDefault());
         return Clock.system(ZONE);
     }
 

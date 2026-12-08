@@ -1,0 +1,65 @@
+package com.planner.config;
+
+import java.io.IOException;
+
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+// 모든 답(화면 파일, API, 오류 화면)에 "브라우저야, 이렇게 조심해 줘" 하는 머리글(헤더)을 붙인다.
+// 화면 파일이든 API 든 같은 서버가 보내므로 여기 한 곳에서 붙인다
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+public class SecurityHeadersFilter extends OncePerRequestFilter {
+
+    // 이 사이트의 화면이 불러와도 되는 것: 우리 서버의 파일만. 다른 사이트의 스크립트·글꼴·이미지는 막는다.
+    // frame-ancestors 'none' = 다른 사이트가 우리 화면을 자기 화면 안에(iframe) 넣지 못한다
+    public static final String CONTENT_SECURITY_POLICY = String.join("; ",
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self'",
+            "img-src 'self' data:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "object-src 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+            "frame-ancestors 'none'");
+
+    // https 로 들어온 요청에만 붙인다. "앞으로 1년 동안 이 주소는 https 로만 열어라" 라는 뜻이다
+    public static final String STRICT_TRANSPORT_SECURITY = "max-age=31536000";
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        // 브라우저가 파일 종류를 멋대로 짐작하지 않게 한다 (글자 파일을 스크립트로 실행하는 일 막기)
+        response.setHeader("X-Content-Type-Options", "nosniff");
+        // 다른 사이트가 우리 화면을 투명하게 겹쳐 놓고 클릭을 가로채는 일 막기 (오래된 브라우저용, 새 브라우저는 CSP 의 frame-ancestors)
+        response.setHeader("X-Frame-Options", "DENY");
+        // 다른 사이트로 넘어갈 때 우리 주소 전체가 아니라 사이트 이름만 알려 준다
+        response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+        response.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+
+        // request.isSecure() 는 nginx 가 붙여 준 X-Forwarded-Proto: https 를 보고 true 가 된다
+        // (application-prod.properties 의 server.request.header.forwarded.strategy 설정 덕분).
+        // 내 PC 의 http://localhost 에는 붙이지 않는다. 붙이면 브라우저가 localhost 를 https 로만 열려고 한다
+        if (request.isSecure()) {
+            response.setHeader("Strict-Transport-Security", STRICT_TRANSPORT_SECURITY);
+        }
+
+        chain.doFilter(request, response);
+    }
+
+    // 오류가 나서 스프링이 오류 화면을 다시 만들 때(오류 처리용 두 번째 처리)에도 머리글을 다시 붙인다
+    @Override
+    protected boolean shouldNotFilterErrorDispatch() {
+        return false;
+    }
+
+}

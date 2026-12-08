@@ -42,3 +42,49 @@ dependencies {
 tasks.named('test') {
     useJUnitPlatform()
 }
+
+// ---------- 배포용: jar 파일 하나에 화면(React)까지 넣기 (9단계) ----------
+// ./gradlew bootJar 를 하면
+//   1. frontend 폴더에서 npm ci (package-lock.json 그대로 설치)
+//   2. npm run build (tsc 검사 + vite 빌드 → frontend/dist)
+//   3. dist 안의 파일을 jar 안의 static 폴더에 넣는다. 스프링은 static 폴더의 파일을 그대로 화면으로 보내 준다
+// 이 일은 bootJar 에만 걸려 있다. ./gradlew test 나 IntelliJ 에서 서버를 켤 때는 npm 을 돌리지 않는다
+// (개발할 때는 지금처럼 npm run dev 를 따로 켠다). 입력 파일이 그대로면 Gradle 이 1·2번을 건너뛴다
+def npmCommand = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') ? 'npm.cmd' : 'npm'
+
+def npmInstall = tasks.register('npmInstall', Exec) {
+    group = 'frontend'
+    description = 'frontend/package-lock.json 그대로 node_modules 를 설치한다 (npm ci)'
+    workingDir = file('frontend')
+    commandLine npmCommand, 'ci'
+    inputs.file('frontend/package-lock.json')
+    // npm 이 설치를 마치면 이 파일을 쓴다. 이 파일이 있고 package-lock.json 이 그대로면 다시 설치하지 않는다
+    outputs.file('frontend/node_modules/.package-lock.json')
+}
+
+def npmBuild = tasks.register('npmBuild', Exec) {
+    group = 'frontend'
+    description = '화면을 빌드해서 frontend/dist 를 만든다 (npm run build)'
+    dependsOn npmInstall
+    workingDir = file('frontend')
+    commandLine npmCommand, 'run', 'build'
+    inputs.dir('frontend/src')
+    inputs.dir('frontend/public')
+    inputs.files('frontend/index.html', 'frontend/package.json', 'frontend/package-lock.json',
+            'frontend/vite.config.ts', 'frontend/tsconfig.json', 'frontend/tsconfig.app.json', 'frontend/tsconfig.node.json')
+    outputs.dir('frontend/dist')
+}
+
+tasks.named('bootJar') {
+    // 서버에 올릴 파일 이름을 버전과 상관없이 늘 같게 한다 (build/libs/smart-planner.jar)
+    archiveFileName = 'smart-planner.jar'
+    // npmBuild 가 만든 frontend/dist 의 내용을 jar 안 BOOT-INF/classes/static 에 넣는다 (npmBuild 가 먼저 실행된다)
+    from(npmBuild) {
+        into 'BOOT-INF/classes/static'
+    }
+}
+
+// 화면이 빠진 두 번째 jar(…-plain.jar)는 쓰지 않으므로 만들지 않는다. build/libs 에 jar 가 하나만 남는다
+tasks.named('jar') {
+    enabled = false
+}

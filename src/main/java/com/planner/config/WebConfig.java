@@ -1,7 +1,11 @@
 package com.planner.config;
 
+import java.time.Duration;
+
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 // 문지기 두 명을 어느 주소 앞에, 어떤 순서로 세울지 정한다.
@@ -25,6 +29,18 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/**")
                 .excludePathPatterns("/api/auth/signup", "/api/auth/login")
                 .order(2);
+    }
+
+    // 화면 파일을 브라우저가 얼마나 오래 저장해 두고 써도 되는지 (배포용 jar 에만 화면 파일이 들어 있다. build.gradle 참고)
+    // - /assets/ 아래 파일(index-BlUIwBVI.js 같은 것)은 이름에 내용의 지문이 붙어서, 내용이 바뀌면 이름도 바뀐다.
+    //   그래서 1년 동안 서버에 다시 묻지 않고 써도 된다
+    // - index.html 과 나머지는 application.properties 의 no-cache 설정으로 쓸 때마다 서버에 "바뀌었나요?" 를 묻는다.
+    //   새 버전을 올린 뒤 브라우저가 예전 index.html 을 붙잡고 있다가 없어진 파일을 찾는 일을 막는다
+    @Override
+    public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        registry.addResourceHandler("/assets/**")
+                .addResourceLocations("classpath:/static/assets/")
+                .setCacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable());
     }
 
 }

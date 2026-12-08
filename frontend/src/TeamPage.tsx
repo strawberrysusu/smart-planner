@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import { koreanDate, monthKey, timeRange, todayKey } from './dates'
 import { colorOf } from './labelColors'
@@ -36,6 +36,12 @@ function TeamPage() {
     }
   }, [])
 
+  // 팀 캘린더가 받아 온 팀원 목록으로 내 팀의 팀원 목록을 바꾼다.
+  // useCallback 으로 감싸서 TeamPage 를 다시 그려도 같은 함수가 넘어가게 한다 (그래야 팀 캘린더가 쓸데없이 다시 받아 오지 않는다)
+  const updateMembers = useCallback((members: Member[]) => {
+    setTeam((prev) => (prev ? { ...prev, members } : prev))
+  }, [])
+
   async function leave() {
     if (!window.confirm('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.')) {
       return
@@ -68,10 +74,7 @@ function TeamPage() {
   return (
     <>
       {/* 팀 캘린더를 받아 올 때마다 팀원 목록도 그 답으로 새로 맞춘다 (그사이 누가 들어오거나 나갔을 수 있다) */}
-      <TeamCalendar
-        team={team}
-        onMembers={(members) => setTeam((prev) => (prev ? { ...prev, members } : prev))}
-      />
+      <TeamCalendar team={team} onMembers={updateMembers} />
 
       <section className="panel team-info" aria-labelledby="team-info-title">
         <h2 id="team-info-title">{team.name}</h2>
@@ -234,8 +237,8 @@ function TeamCalendar({ team, onMembers }: TeamCalendarProps) {
     return () => {
       cancelled = true
     }
-    // onMembers 는 TeamPage 가 그릴 때마다 새로 만들어지므로 일부러 빼 두었다 (넣으면 계속 다시 받아 온다)
-  }, [year, month])
+    // onMembers 는 TeamPage 가 useCallback 으로 한 번만 만들어 넘기므로, 여기에 넣어도 달이 바뀔 때만 다시 받아 온다
+  }, [year, month, onMembers])
 
   function showMonth(nextYear: number, nextMonth: number) {
     setYear(nextYear)
