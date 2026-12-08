@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ACCOUNT_CHANGED, api } from './api'
+import { api, isStale } from './api'
 import DayLabelPicker from './DayLabelPicker'
 import { koreanDate, monthKey, sortByTime, todayKey } from './dates'
 import { colorOf } from './labelColors'
 import MonthGrid from './MonthGrid'
 import MonthNav from './MonthNav'
-import type { ScheduleValues } from './ScheduleFields'
+import type { ScheduleEditValues, ScheduleValues } from './ScheduleFields'
 import ScheduleForm from './ScheduleForm'
 import ScheduleList from './ScheduleList'
 import type { DayLabel, MonthData, Schedule } from './types'
@@ -65,11 +65,12 @@ function CalendarPage() {
     setEditingId(null)
   }
 
-  // 실패한 까닭이 "화면이 낡아서"(다른 탭에서 라벨이 지워짐, 일정이 지워짐)면 이 달을 다시 받아 온다.
-  // 고치던 일정이 없어졌을 수 있으므로 고치기 칸도 닫는다 (닫지 않으면 "일정 추가" 칸까지 숨은 채로 남는다)
-  function showError(result: { message: string; status: number; code: string }, staleStatus: number) {
+  // 실패한 까닭이 "화면이 낡아서"(다른 탭에서 라벨이 지워짐, 일정이 지워지거나 바뀜)면 이 달을 다시 받아 온다.
+  // 고치던 일정이 없어졌거나 바뀌었으므로 고치기 칸도 닫는다 (닫지 않으면 "일정 추가" 칸까지 숨은 채로 남는다).
+  // 안내 문장(panelError)은 다시 받아 온 뒤에도 남아서, 왜 칸이 닫혔는지 알려 준다
+  function showError(result: { message: string; status: number; code: string }, staleStatuses: number[]) {
     setPanelError(result.message)
-    if (result.status === staleStatus && result.code !== ACCOUNT_CHANGED) {
+    if (isStale(result, staleStatuses)) {
       setEditingId(null)
       setReloadKey((n) => n + 1)
     }
@@ -110,7 +111,7 @@ function CalendarPage() {
         )
       } else {
         // 400 = 그 라벨이 다른 탭(설정)에서 지워졌다. 라벨 목록을 다시 받아 온다
-        showError(result, 400)
+        showError(result, [400])
       }
     }
     setBusy(false)
@@ -139,16 +140,17 @@ function CalendarPage() {
     return true
   }
 
-  // 일정 고치기. 성공하면 true (고치는 칸을 닫는다)
-  async function updateSchedule(id: number, values: ScheduleValues) {
+  // 일정 고치기. values 에는 고치기 칸을 열 때 받은 판 번호(revision)가 들어 있다. 성공하면 true (고치는 칸을 닫는다)
+  async function updateSchedule(id: number, values: ScheduleEditValues) {
     setBusy(true)
     setPanelError('')
     const result = await api<Schedule>('PUT', `/api/schedules/${id}`, values)
     setBusy(false)
     const saved = result.data
     if (!result.ok || saved === null) {
-      // 404 = 다른 탭에서 이 일정을 지웠다. 이 달을 다시 받아 온다
-      showError(result, 404)
+      // 404 = 다른 탭에서 이 일정을 지웠다. 409 = 다른 탭·다른 기기에서 이 일정을 고쳤다 (판 번호가 다름).
+      // 둘 다 저장되지 않았으므로, 고치기 칸을 닫고 이 달을 다시 받아 와서 지금 내용을 보여 준다
+      showError(result, [404, 409])
       return false
     }
     setData((prev) => {
@@ -169,15 +171,16 @@ function CalendarPage() {
     return true
   }
 
-  async function deleteSchedule(id: number) {
+  // 일정 지우기. 화면이 받은 판 번호를 같이 보낸다
+  async function deleteSchedule(schedule: Schedule) {
     setBusy(true)
     setPanelError('')
-    const result = await api<null>('DELETE', `/api/schedules/${id}`)
+    const result = await api<null>('DELETE', `/api/schedules/${schedule.id}?revision=${schedule.revision}`)
     if (result.ok) {
-      setData((prev) => prev && { ...prev, schedules: prev.schedules.filter((s) => s.id !== id) })
+      setData((prev) => prev && { ...prev, schedules: prev.schedules.filter((s) => s.id !== schedule.id) })
     } else {
-      // 404 = 다른 탭에서 이미 지웠다. 이 달을 다시 받아 온다
-      showError(result, 404)
+      // 404 = 다른 탭에서 이미 지웠다. 409 = 다른 화면에서 고쳤다 (지우지 않았다). 이 달을 다시 받아 온다
+      showError(result, [404, 409])
     }
     setBusy(false)
   }

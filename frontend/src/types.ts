@@ -16,7 +16,8 @@ export type DayLabel = {
 }
 
 // 내 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다.
-// remindMinutes = 시작 몇 분 전에 알릴지 (null = 알림 없음), privateToMe = "나만 보기" 일정인지
+// remindMinutes = 시작 몇 분 전에 알릴지 (null = 알림 없음), privateToMe = "나만 보기" 일정인지,
+// revision = 판 번호. 고치기·지우기 때 그대로 돌려보낸다 (그사이 다른 화면에서 바뀌었으면 서버가 409 로 막는다)
 export type Schedule = {
   id: number
   date: string
@@ -25,6 +26,7 @@ export type Schedule = {
   title: string
   remindMinutes: number | null
   privateToMe: boolean
+  revision: number
 }
 
 // 팀 캘린더에 보이는 일정 하나. 알림 설정은 오지 않는다.

@@ -24,14 +24,15 @@ public final class CalendarResponses {
     }
 
     // 내 일정 하나. startTime, endTime = "09:30" (endTime 은 없을 수 있다).
-    // remindMinutes = 시작 몇 분 전에 알릴지 (없으면 null), privateToMe = "나만 보기" 일정인지
+    // remindMinutes = 시작 몇 분 전에 알릴지 (없으면 null), privateToMe = "나만 보기" 일정인지,
+    // revision = 판 번호 (화면이 고치기·지우기 때 그대로 돌려보낸다)
     public record ScheduleResponse(Long id, String date, String startTime, String endTime, String title,
-            Integer remindMinutes, boolean privateToMe) {
+            Integer remindMinutes, boolean privateToMe, long revision) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return new ScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
-                    schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe());
+                    schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision());
         }
     }
 
@@ -56,9 +57,11 @@ public final class CalendarResponses {
     }
 
     // 일정을 만들거나 고칠 때 화면이 보내는 값. remindMinutes 는 없어도 된다(null = 알림 없음).
-    // privateToMe 도 없어도 된다(null = 팀원에게 공유)
+    // 만들 때는 privateToMe 가 없어도 된다(null = 팀원에게 공유). revision 은 쓰지 않는다.
+    // 고칠 때는 privateToMe 와 revision(화면이 받은 판 번호)이 꼭 있어야 한다. 빠지면 400 이다
+    // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
     public record ScheduleRequest(String date, String startTime, String endTime, String title,
-            Integer remindMinutes, Boolean privateToMe) {
+            Integer remindMinutes, Boolean privateToMe, Long revision) {
     }
 
 }

@@ -1,7 +1,7 @@
 import { timeRange } from './dates'
 import { remindText } from './reminders'
 import ScheduleEditForm from './ScheduleEditForm'
-import type { ScheduleValues } from './ScheduleFields'
+import type { ScheduleEditValues } from './ScheduleFields'
 import type { Schedule } from './types'
 
 type Props = {
@@ -10,8 +10,8 @@ type Props = {
   busy: boolean // 저장하는 동안 true. 버튼을 막는다
   onEdit: (id: number) => void // "고치기"
   onCancelEdit: () => void
-  onSave: (id: number, values: ScheduleValues) => Promise<boolean>
-  onDelete: (id: number) => void // "지우기"
+  onSave: (id: number, values: ScheduleEditValues) => Promise<boolean>
+  onDelete: (schedule: Schedule) => void // "지우기" (화면이 받은 판 번호와 함께 지운다)
 }
 
 // 고른 날짜의 일정 목록. 고치고 있는 줄은 고치기 칸으로 바뀐다
@@ -53,7 +53,7 @@ function ScheduleList({ schedules, editingId, busy, onEdit, onCancelEdit, onSave
               type="button"
               className="text-button danger"
               disabled={busy}
-              onClick={() => onDelete(s.id)}
+              onClick={() => onDelete(s)}
               aria-label={`${s.title} 지우기`}
             >
               지우기

@@ -10,6 +10,9 @@ export type ScheduleValues = {
   privateToMe: boolean
 }
 
+// 고칠 때 보내는 값: 위의 값 + 고치기 칸을 열 때 받은 판 번호
+export type ScheduleEditValues = ScheduleValues & { revision: number }
+
 // 알림 고르기 (없음 / 5분 전 / ... / 하루 전)
 type RemindSelectProps = {
   value: number | null

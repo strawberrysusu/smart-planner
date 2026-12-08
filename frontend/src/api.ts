@@ -22,6 +22,15 @@ export type ApiResult<T> = {
 // 서버가 "다른 탭에서 계정이 바뀌었다"고 알려 줄 때 쓰는 이름 (서버의 AccountMatchInterceptor 와 같아야 한다)
 export const ACCOUNT_CHANGED = 'ACCOUNT_CHANGED'
 
+// 서버가 "다른 화면에서 이 일정이 바뀌었다"(판 번호가 다름)고 알려 줄 때 쓰는 이름 (서버의 CalendarRuleException 과 같아야 한다)
+export const SCHEDULE_CHANGED = 'SCHEDULE_CHANGED'
+
+// 실패한 까닭이 "이 화면이 낡아서"인지. staleStatuses = 그 요청에서 "낡았다"는 뜻인 상태 코드들 (예: 404, 409).
+// 계정이 바뀐 409(ACCOUNT_CHANGED)는 App 이 화면 전체를 새로 그리므로 여기서는 낡은 것으로 치지 않는다
+export function isStale(result: { status: number; code: string }, staleStatuses: number[]) {
+  return staleStatuses.includes(result.status) && result.code !== ACCOUNT_CHANGED
+}
+
 // 이 탭의 화면이 몇 번 회원의 화면인지. 로그인하지 않았으면 null.
 // 모든 요청에 X-Planner-User 머리글로 실어 보낸다. 같은 브라우저의 다른 탭에서 계정이 바뀌면
 // 서버가 세션의 회원 번호와 달라진 것을 알아채고 409 로 돌려보낸다 (그 요청은 저장되지 않는다)

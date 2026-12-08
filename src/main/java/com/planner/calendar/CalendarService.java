@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +26,8 @@ import com.planner.user.UserRepository;
 // - 날짜 라벨 붙이기·떼기: 회원 줄을 잠근다. 라벨 지우기(LabelService.delete)도 같은 회원 줄을 잠그므로,
 //   "라벨이 내 것인지 확인한 뒤 저장하기 전에 그 라벨이 지워져서, 지워진 라벨을 가리키는 날짜가 남는" 일이 없다
 // - 일정 고치기·지우기: 그 일정 줄을 잠근다. 알림 작업이 같은 줄에 "처리했다"는 표시를 남기는 일과 차례로 처리되어,
-//   고치기가 그 표시를 옛 값으로 덮어써서 같은 알림이 두 번 가는 일이 없다
+//   고치기가 그 표시를 옛 값으로 덮어써서 같은 알림이 두 번 가는 일이 없다.
+//   잠근 뒤에는 화면이 받은 판 번호(revision)와 지금 판 번호를 비교해서, 낡은 화면의 저장을 막는다 (독립 리뷰 B2·C1·D1·E1)
 @Service
 public class CalendarService {
 
@@ -99,22 +101,36 @@ public class CalendarService {
                 input.title(), input.remindMinutes(), input.privateToMe()));
     }
 
-    // 내 일정을 고친다. 내 일정이 아니면(남의 것이거나 이미 지워짐) 비어 있다
+    // 내 일정을 고친다. revision = 화면이 이 일정을 받았을 때의 판 번호.
+    // 1. 일정 줄을 잠그고 읽는다. 내 일정이 아니면(남의 것이거나 이미 지워짐) 404
+    // 2. 지금 판 번호가 화면이 받은 판 번호와 다르면 409. 다른 탭·다른 기기에서 그사이 고친 것이다.
+    //    낡은 화면의 값(예: "나만 보기" 꺼짐)으로 덮어쓰면 그쪽에서 고친 것이 모르는 사이에 사라지므로 아무것도 바꾸지 않는다
+    // 3. 같으면 고치고 판 번호를 1 올린다. 잠근 채로 비교하므로, 같은 판 번호로 두 화면이 동시에 저장해도 하나만 된다
     @Transactional
-    public Optional<Schedule> updateSchedule(Long userId, Long id, ScheduleInput input) {
-        Optional<Schedule> found = scheduleRepository.findByIdAndUserIdForUpdate(id, userId);
-        found.ifPresent(schedule -> schedule.update(input.date(), input.startTime(), input.endTime(), input.title(),
-                input.remindMinutes(), input.privateToMe()));
+    public Schedule updateSchedule(Long userId, Long id, long revision, ScheduleInput input) {
+        Schedule schedule = lockMySchedule(userId, id, revision);
+        schedule.update(input.date(), input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
+                input.privateToMe());
         // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
-        return found;
+        return schedule;
     }
 
-    // 내 일정을 지운다. 내 일정이 아니면 false
+    // 내 일정을 지운다. 고치기와 같은 순서로 확인한다 (없으면 404, 판 번호가 다르면 409)
     @Transactional
-    public boolean deleteSchedule(Long userId, Long id) {
-        Optional<Schedule> found = scheduleRepository.findByIdAndUserIdForUpdate(id, userId);
-        found.ifPresent(scheduleRepository::delete);
-        return found.isPresent();
+    public void deleteSchedule(Long userId, Long id, long revision) {
+        scheduleRepository.delete(lockMySchedule(userId, id, revision));
+    }
+
+    // 내 일정 줄을 잠그고 읽은 뒤 판 번호를 비교한다
+    private Schedule lockMySchedule(Long userId, Long id, long revision) {
+        Schedule schedule = scheduleRepository.findByIdAndUserIdForUpdate(id, userId)
+                .orElseThrow(() -> new CalendarRuleException(HttpStatus.NOT_FOUND, "일정을 찾을 수 없습니다."));
+        if (schedule.getRevision() != revision) {
+            throw new CalendarRuleException(HttpStatus.CONFLICT,
+                    "다른 화면에서 이 일정이 바뀌었어요. 아무것도 바꾸지 않았으니, 새로 불러온 내용을 확인한 뒤 다시 해 주세요.",
+                    CalendarRuleException.SCHEDULE_CHANGED);
+        }
+        return schedule;
     }
 
     // 이 회원 줄을 잠근다. 이 트랜잭션이 끝날 때까지 같은 회원 줄을 잠그려는 다른 요청(라벨 지우기 등)은 기다린다

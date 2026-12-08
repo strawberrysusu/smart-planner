@@ -57,6 +57,11 @@ public class Schedule {
     // 비어 있으면(null) 팀원에게 공유하는 일정이다 (이 열이 생기기 전의 일정도 그렇다)
     private Boolean privateToMe;
 
+    // 판 번호. 고칠 때마다 1씩 늘어난다. 화면은 받은 판 번호를 고치기·지우기 요청에 같이 보내고,
+    // 서버는 지금 판 번호와 다르면(다른 탭·다른 기기에서 그사이 고침) 아무것도 바꾸지 않고 409 로 답한다.
+    // 비어 있으면(null) 0 으로 본다 (이 열이 생기기 전에 만든 일정. 운영 DB 에 열이 NULL 로 덧붙여진다)
+    private Long revision;
+
     protected Schedule() {
     }
 
@@ -68,6 +73,7 @@ public class Schedule {
         this.endTime = endTime;
         this.title = title;
         this.privateToMe = privateToMe;
+        this.revision = 0L;
         changeReminder(remindMinutes);
     }
 
@@ -112,12 +118,17 @@ public class Schedule {
         return Boolean.TRUE.equals(privateToMe);
     }
 
+    // 지금 판 번호 (비어 있으면 0)
+    public long getRevision() {
+        return revision == null ? 0 : revision;
+    }
+
     // 일정이 시작하는 날짜와 시각을 하나로 합친 값
     public LocalDateTime getStartAt() {
         return LocalDateTime.of(scheduleDate, startTime);
     }
 
-    // 날짜, 시간, 제목, 알림, 나만 보기를 고친다
+    // 날짜, 시간, 제목, 알림, 나만 보기를 고친다. 판 번호가 1 늘어난다
     public void update(LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
             Integer remindMinutes, boolean privateToMe) {
         this.scheduleDate = scheduleDate;
@@ -126,6 +137,7 @@ public class Schedule {
         this.title = title;
         this.privateToMe = privateToMe;
         changeReminder(remindMinutes);
+        this.revision = getRevision() + 1;
     }
 
     // 알림 시각을 다시 계산한다.

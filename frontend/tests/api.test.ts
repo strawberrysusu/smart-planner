@@ -4,6 +4,8 @@ import { afterEach, test } from 'node:test'
 import {
   ACCOUNT_CHANGED,
   api,
+  isStale,
+  SCHEDULE_CHANGED,
   setAccountChangedHandler,
   setCurrentUserId,
   setSessionExpiredHandler,
@@ -109,6 +111,19 @@ test('서버에 닿지 못하면 상태 0 과 안내 문장', async () => {
   const result = await api('GET', '/api/auth/me')
   assert.equal(result.status, 0)
   assert.equal(result.message, '서버에 연결할 수 없습니다.')
+})
+
+test('독립 리뷰 B2·C1: 일정 고치기의 409(다른 화면에서 바뀜)와 404 는 "화면이 낡음"이라 다시 받아 오고, 계정이 바뀐 409 는 아니다', async () => {
+  setCurrentUserId(7)
+  fakeFetch(() => new Response(JSON.stringify({ message: '다른 화면에서 이 일정이 바뀌어서 저장하지 않았어요.', code: SCHEDULE_CHANGED }), { status: 409 }))
+  const changed = await api('PUT', '/api/schedules/3', { revision: 0 })
+  assert.equal(changed.code, SCHEDULE_CHANGED)
+  assert.equal(isStale(changed, [404, 409]), true)
+  assert.equal(isStale({ status: 404, code: '' }, [404, 409]), true)
+  // 계정이 바뀐 409 는 App 이 화면 전체를 새로 그리므로 이 화면의 "다시 받아 오기"는 하지 않는다
+  assert.equal(isStale({ status: 409, code: ACCOUNT_CHANGED }, [404, 409]), false)
+  // 입력이 틀린 400 은 낡은 것이 아니다 (고치기 칸을 닫지 않는다)
+  assert.equal(isStale({ status: 400, code: '' }, [404, 409]), false)
 })
 
 test('스프링이 만든 오류(timestamp 가 있음)의 문장은 쓰지 않는다', async () => {

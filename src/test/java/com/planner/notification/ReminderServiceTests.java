@@ -99,6 +99,12 @@ class ReminderServiceTests {
                 + "\",\"remindMinutes\":" + remind + "}";
     }
 
+    // 고치기 요청 몸통: 만들 때와 같은 값 + "나만 보기" + 화면이 받은 판 번호
+    private static String editJson(String date, String start, String title, Integer remind, long revision) {
+        return "{\"date\":\"" + date + "\",\"startTime\":\"" + start + "\",\"endTime\":\"\",\"title\":\"" + title
+                + "\",\"remindMinutes\":" + remind + ",\"privateToMe\":false,\"revision\":" + revision + "}";
+    }
+
     private List<Notification> notificationsOf(long userId) {
         return notificationRepository.findTop30ByUserIdOrderByIdDesc(userId);
     }
@@ -178,7 +184,7 @@ class ReminderServiceTests {
         // 제목만 고치면 알릴 시각이 그대로라 다시 알리지 않는다
         mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(scheduleJson("2031-07-10", "14:00", "팀 회의", 10)))
+                        .content(editJson("2031-07-10", "14:00", "팀 회의", 10, 0)))
                 .andExpect(status().isOk());
         reminderService.sendDueReminders(at(2031, 7, 10, 13, 52));
         assertThat(notificationsOf(userId)).hasSize(1);
@@ -186,7 +192,7 @@ class ReminderServiceTests {
         // 시작 시각을 15:00 으로 옮기면 새 시각(14:50)에 다시 알린다
         mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(scheduleJson("2031-07-10", "15:00", "팀 회의", 10)))
+                        .content(editJson("2031-07-10", "15:00", "팀 회의", 10, 1)))
                 .andExpect(status().isOk());
         reminderService.sendDueReminders(at(2031, 7, 10, 14, 49));
         assertThat(notificationsOf(userId)).hasSize(1);
@@ -240,7 +246,7 @@ class ReminderServiceTests {
             String newTitle = "제목만 바꿈" + round;
 
             Together.run(List.of(
-                    () -> calendarService.updateSchedule(userId, id,
+                    () -> calendarService.updateSchedule(userId, id, 0L,
                             new ScheduleInput(start.toLocalDate(), start.toLocalTime(), null, newTitle, 10, false)),
                     () -> reminderService.sendDueReminders(remindAt)));
             // 1분 뒤 작업이 한 번 더 돈다. 처리 표시가 지워졌다면 여기서 두 번째 알림이 생긴다

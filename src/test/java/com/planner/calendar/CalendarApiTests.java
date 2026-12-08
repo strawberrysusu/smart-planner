@@ -147,14 +147,17 @@ class CalendarApiTests {
                 .andExpect(jsonPath("$.schedules[0].title").value("회의"))
                 .andExpect(jsonPath("$.schedules[1].title").value("치과"));
 
+        // 고칠 때는 받은 판 번호(처음 0)와 "나만 보기"를 같이 보낸다. 고치면 판 번호가 1 늘어난다
         mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"date\":\"2026-12-10\",\"startTime\":\"10:00\",\"title\":\"치과 (바꿈)\"}"))
+                        .content("{\"date\":\"2026-12-10\",\"startTime\":\"10:00\",\"title\":\"치과 (바꿈)\","
+                                + "\"privateToMe\":false,\"revision\":0}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.date").value("2026-12-10"))
-                .andExpect(jsonPath("$.endTime").value(Matchers.nullValue()));
+                .andExpect(jsonPath("$.endTime").value(Matchers.nullValue()))
+                .andExpect(jsonPath("$.revision").value(1));
 
-        mvc.perform(delete("/api/schedules/" + id).session(session).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/schedules/" + id).param("revision", "1").session(session).header(HEADER, "fetch"))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/calendar").param("month", "2026-12").session(session))
                 .andExpect(jsonPath("$.schedules.length()").value(1));
@@ -225,12 +228,21 @@ class CalendarApiTests {
                 .andExpect(jsonPath("$.schedules[0].title").value("병원"))
                 .andExpect(jsonPath("$.schedules[0].privateToMe").value(true));
 
-        // 고칠 때 privateToMe 를 빼고 보내면 공유로 돌아간다
+        // 고칠 때 privateToMe 를 빼고 보내면 공유로 보지 않고 400 이다 (독립 리뷰 E1: 예전에는 공유로 돌아갔다)
         mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"10:00\",\"title\":\"병원\"}"))
+                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"10:00\",\"title\":\"병원\",\"revision\":0}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/calendar").param("month", "2026-12").session(session))
+                .andExpect(jsonPath("$.schedules[0].privateToMe").value(true));
+        // 끄겠다고 분명히 보내면 공유로 바뀐다
+        mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-16\",\"startTime\":\"10:00\",\"title\":\"병원\","
+                                + "\"privateToMe\":false,\"revision\":0}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.privateToMe").value(false));
+        // 만들 때는 빼고 보내면 공유다
         mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"date\":\"2026-12-17\",\"startTime\":\"10:00\",\"title\":\"공유\"}"))
@@ -264,7 +276,8 @@ class CalendarApiTests {
         // 고칠 때 remindMinutes 를 빼고 보내면 알림이 꺼진다
         mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"date\":\"2026-12-09\",\"startTime\":\"10:00\",\"title\":\"발표\"}"))
+                        .content("{\"date\":\"2026-12-09\",\"startTime\":\"10:00\",\"title\":\"발표\","
+                                + "\"privateToMe\":false,\"revision\":0}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.remindMinutes").value(Matchers.nullValue()));
     }
@@ -303,11 +316,13 @@ class CalendarApiTests {
                 .andReturn().getResponse().getContentAsString();
         long id = ((Number) JsonPath.read(created, "$.id")).longValue();
 
+        // 판 번호까지 맞게 보내도 남의 일정은 없는 것처럼 404
         mvc.perform(put("/api/schedules/" + id).session(other).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"date\":\"2026-12-09\",\"startTime\":\"14:00\",\"title\":\"바꿈\"}"))
+                        .content("{\"date\":\"2026-12-09\",\"startTime\":\"14:00\",\"title\":\"바꿈\","
+                                + "\"privateToMe\":false,\"revision\":0}"))
                 .andExpect(status().isNotFound());
-        mvc.perform(delete("/api/schedules/" + id).session(other).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/schedules/" + id).param("revision", "0").session(other).header(HEADER, "fetch"))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/calendar").param("month", "2026-12").session(other))
                 .andExpect(jsonPath("$.schedules.length()").value(0));

@@ -3,7 +3,6 @@ package com.planner.calendar;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
-import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -17,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.planner.auth.CodeMessageResponse;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.CalendarResponses.DayLabelRequest;
@@ -33,6 +33,9 @@ import jakarta.servlet.http.HttpServletRequest;
 // 여기서는 입력을 검사하고 답을 만들기만 한다. DB 를 바꾸는 실제 일(잠금 포함)은 CalendarService 가 한다
 @RestController
 public class CalendarController {
+
+    // 판 번호 없이 온 고치기·지우기 (판 번호를 보내기 전의 화면이 열려 있는 경우)
+    private static final String OLD_SCREEN = "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.";
 
     private final CalendarService calendarService;
 
@@ -89,38 +92,54 @@ public class CalendarController {
         return ResponseEntity.noContent().build();
     }
 
-    // 일정 만들기
+    // 일정 만들기. "나만 보기"를 보내지 않으면 팀원에게 공유하는 일정이다
     @PostMapping("/api/schedules")
     public ResponseEntity<?> createSchedule(@RequestBody ScheduleRequest request, HttpServletRequest httpRequest) {
         String error = validate(request);
         if (error != null) {
             return badRequest(error);
         }
-        Schedule schedule = calendarService.createSchedule(LoginSession.getUserId(httpRequest), inputOf(request));
+        Schedule schedule = calendarService.createSchedule(LoginSession.getUserId(httpRequest),
+                inputOf(request, Boolean.TRUE.equals(request.privateToMe())));
         return ResponseEntity.status(HttpStatus.CREATED).body(ScheduleResponse.from(schedule));
     }
 
-    // 일정 고치기. 내 일정이 아니면 없는 것처럼 404 로 답한다
+    // 일정 고치기. 화면이 받은 판 번호(revision)와 "나만 보기"를 꼭 같이 보내야 한다.
+    // 내 일정이 아니면 없는 것처럼 404, 그사이 다른 화면에서 바뀌었으면 409 (code: SCHEDULE_CHANGED)
     @PutMapping("/api/schedules/{id}")
     public ResponseEntity<?> updateSchedule(@PathVariable Long id, @RequestBody ScheduleRequest request,
             HttpServletRequest httpRequest) {
         String error = validate(request);
+        if (error == null && request.revision() == null) {
+            error = OLD_SCREEN;
+        }
+        if (error == null && request.privateToMe() == null) {
+            error = "나만 보기를 켤지 끌지 다시 골라 주세요.";
+        }
         if (error != null) {
             return badRequest(error);
         }
-        Optional<Schedule> updated = calendarService.updateSchedule(LoginSession.getUserId(httpRequest), id,
-                inputOf(request));
-        if (updated.isEmpty()) {
-            return notFound();
+        try {
+            Schedule updated = calendarService.updateSchedule(LoginSession.getUserId(httpRequest), id,
+                    request.revision(), inputOf(request, request.privateToMe()));
+            return ResponseEntity.ok(ScheduleResponse.from(updated));
+        } catch (CalendarRuleException e) {
+            return ruleBroken(e);
         }
-        return ResponseEntity.ok(ScheduleResponse.from(updated.get()));
     }
 
-    // 일정 지우기. 내 일정이 아니면 없는 것처럼 404 로 답한다
+    // 일정 지우기. 화면이 받은 판 번호를 같이 보낸다. 예: DELETE /api/schedules/12?revision=3
+    // 내 일정이 아니면 없는 것처럼 404, 그사이 다른 화면에서 바뀌었으면 409
     @DeleteMapping("/api/schedules/{id}")
-    public ResponseEntity<?> deleteSchedule(@PathVariable Long id, HttpServletRequest httpRequest) {
-        if (!calendarService.deleteSchedule(LoginSession.getUserId(httpRequest), id)) {
-            return notFound();
+    public ResponseEntity<?> deleteSchedule(@PathVariable Long id, @RequestParam(required = false) Long revision,
+            HttpServletRequest httpRequest) {
+        if (revision == null) {
+            return badRequest(OLD_SCREEN);
+        }
+        try {
+            calendarService.deleteSchedule(LoginSession.getUserId(httpRequest), id, revision);
+        } catch (CalendarRuleException e) {
+            return ruleBroken(e);
         }
         return ResponseEntity.noContent().build();
     }
@@ -163,10 +182,9 @@ public class CalendarController {
     }
 
     // 검사를 통과한 글자 값을 날짜·시각 값으로 바꾼다
-    private ScheduleInput inputOf(ScheduleRequest request) {
+    private ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), request.title().trim(), request.remindMinutes(),
-                Boolean.TRUE.equals(request.privateToMe()));
+                endTimeOf(request), request.title().trim(), request.remindMinutes(), privateToMe);
     }
 
     // 끝나는 시각이 비어 있으면 null
@@ -181,8 +199,12 @@ public class CalendarController {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new MessageResponse(message));
     }
 
-    private ResponseEntity<MessageResponse> notFound() {
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new MessageResponse("일정을 찾을 수 없습니다."));
+    // 일정 규칙에 걸렸을 때의 답. code 가 있으면 같이 보낸다 (예: {"message":"...","code":"SCHEDULE_CHANGED"})
+    private ResponseEntity<?> ruleBroken(CalendarRuleException e) {
+        if (e.getCode() == null) {
+            return ResponseEntity.status(e.getStatus()).body(new MessageResponse(e.getMessage()));
+        }
+        return ResponseEntity.status(e.getStatus()).body(new CodeMessageResponse(e.getMessage(), e.getCode()));
     }
 
 }
