@@ -21,14 +21,15 @@ function NotificationBell() {
   // 목록을 열 때마다 1씩 늘어나는 번호. 닫았다가 다시 열었을 때 앞서 보낸 요청의 답이 늦게 와도 무시하려고 쓴다
   const openCount = useRef(0)
 
-  // 안 읽은 수를 처음 한 번, 그리고 60초마다 받아 온다
+  // 안 읽은 수를 처음 한 번, 그리고 60초마다 받아 온다.
+  // 사람이 누른 요청이 아니므로 background 로 보낸다. 그래야 창을 띄워 두기만 한 채 30분이 지나면 로그인이 풀린다
   useEffect(() => {
     let cancelled = false
     async function refresh() {
       if (document.visibilityState !== 'visible') {
         return
       }
-      const result = await api<NotificationList>('GET', '/api/notifications')
+      const result = await api<NotificationList>('GET', '/api/notifications', undefined, { background: true })
       // 서버에 닿지 못했으면 조용히 넘어가고 1분 뒤에 다시 묻는다
       if (!cancelled && result.ok && result.data !== null) {
         setUnread(result.data.unreadCount)

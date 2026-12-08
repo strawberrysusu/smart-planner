@@ -54,7 +54,7 @@
 
 ## 설문: 버튼에서 DB까지
 
-1. `App.tsx` 264줄: 로그인한 회원의 `situation`이나 `useType`이 비어 있으면, 달력 대신 266줄의 설문 화면(`SurveyForm`)을 보여 줍니다. 로그인할 때 받은 회원 정보(02번 글의 `/api/auth/me`)에 이 두 값이 같이 들어 있습니다.
+1. `App.tsx` 276줄: 로그인한 회원의 `situation`이나 `useType`이 비어 있으면, 달력 대신 278줄의 설문 화면(`SurveyForm`)을 보여 줍니다. 로그인할 때 받은 회원 정보(02번 글의 `/api/auth/me`)에 이 두 값이 같이 들어 있습니다.
 2. `SurveyForm.tsx` 25줄의 `useEffect`가 화면이 뜰 때 28줄에서 `GET /api/survey/options`를 부릅니다. 상황 목록과 상황마다의 기본 라벨을 받아 옵니다.
 3. 서버에서는 `survey/SurveyController.java` 32줄이 이 요청을 받고, `survey/SurveyService.java` 34줄의 `situationOptions`가 답을 만듭니다. 36줄에서 상황을 하나씩 돌며, 38줄에서 그 상황의 기본 라벨을 `preset_labels` 표에서 읽어 담습니다.
 4. 화면은 받은 목록으로 고르기 칸을 그립니다(`SurveyForm.tsx` 76줄의 라디오 버튼). 상황마다 기본 라벨을 색깔 있는 작은 이름표로 보여 주는데, 색 이름(`blue`)을 실제 색으로 바꾸는 것은 86줄의 `colorOf`이고, 그 색표는 `labelColors.ts` 3줄에 있습니다.
@@ -62,8 +62,8 @@
 6. 서버의 `SurveyController.java` 38줄이 받습니다. 41~42줄에서 보낸 글자가 목록에 있는 값인지 확인합니다. `Situation.find`(`Situation.java` 24줄)는 목록에 없는 글자면 `null`을 돌려주고, 그러면 44줄에서 400과 "상황과 쓰는 방식을 골라 주세요."로 답합니다.
 7. 48줄에서 회원 번호를 세션에서 꺼냅니다(02번 글과 같은 방법). 화면이 보낸 번호는 쓰지 않습니다.
 8. 49줄에서 `surveyService.complete`를 부릅니다.
-9. `SurveyService.java` 50줄의 `complete`가 53줄에서 회원에게 설문 결과를 적고(`User.java` 100줄 `completeSurvey`), 56줄에서 이 회원에게 아직 라벨이 하나도 없으면 57~58줄에서 내 상황의 기본 라벨을 한 줄씩 읽어 `labels` 표에 복사합니다.
-10. `SurveyController.java` 50줄이 바뀐 회원 정보를 돌려주고, 화면은 `SurveyForm.tsx` 57줄의 `onDone`으로 그 정보를 `App.tsx`에 넘깁니다. 이제 `situation`이 비어 있지 않으므로 설문 대신 달력이 보입니다. 팀으로 쓰겠다고 골랐으면 `App.tsx` 271줄에서 팀 화면부터 보여 줍니다.
+9. `SurveyService.java` 50줄의 `complete`가 53줄에서 회원에게 설문 결과를 적고(`User.java` 105줄 `completeSurvey`), 56줄에서 이 회원에게 아직 라벨이 하나도 없으면 57~58줄에서 내 상황의 기본 라벨을 한 줄씩 읽어 `labels` 표에 복사합니다.
+10. `SurveyController.java` 50줄이 바뀐 회원 정보를 돌려주고, 화면은 `SurveyForm.tsx` 57줄의 `onDone`으로 그 정보를 `App.tsx`에 넘깁니다. 이제 `situation`이 비어 있지 않으므로 설문 대신 달력이 보입니다. 팀으로 쓰겠다고 골랐으면 `App.tsx` 283줄에서 팀 화면부터 보여 줍니다.
 
 교대 근무를 고른 3번 회원이 설문을 마쳤을 때 `labels` 표에는 이렇게 들어갑니다.
 

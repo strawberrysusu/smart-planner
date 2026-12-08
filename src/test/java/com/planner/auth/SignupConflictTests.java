@@ -45,7 +45,7 @@ class SignupConflictTests {
                 throw new DataIntegrityViolationException("이메일과 상관없는 DB 약속");
             }
         };
-        AuthController controller = new AuthController(failing, null);
+        AuthController controller = new AuthController(failing, null, java.time.Clock.systemUTC());
 
         assertThatThrownBy(() -> controller.signup(new SignupRequest("conflict-none@example.com", "password1", "제약")))
                 .isInstanceOf(DataIntegrityViolationException.class);

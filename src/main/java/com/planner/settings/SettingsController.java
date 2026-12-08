@@ -32,6 +32,7 @@ import com.planner.settings.SettingsResponses.SituationRequest;
 import com.planner.settings.SettingsResponses.SituationResponse;
 import com.planner.settings.SettingsResponses.UseTypeRequest;
 import com.planner.settings.SettingsService.PasswordChange;
+import com.planner.settings.SettingsService.PasswordResult;
 import com.planner.settings.SettingsService.SituationChange;
 import com.planner.survey.SurveyService;
 import com.planner.team.TeamService;
@@ -40,6 +41,7 @@ import com.planner.user.UseType;
 import com.planner.user.User;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 // 설정 화면의 요청을 받는 곳. 로그인한 사람만 들어온다 (문지기가 먼저 확인한다).
 // 회원 번호는 언제나 세션에서 꺼낸다. 그래서 남의 닉네임, 비밀번호, 상황은 바꿀 수 없다.
@@ -113,18 +115,30 @@ public class SettingsController {
         if (wait != null) {
             return TooManyAttempts.answer(wait, "지금 비밀번호를 너무 여러 번 틀렸습니다.");
         }
-        PasswordChange result = settingsService.tryChangePassword(userId, request.currentPassword(),
-                request.newPassword());
-        if (result == PasswordChange.WRONG_PASSWORD) {
+        // 비밀번호를 바꾸면 로그인 판 번호가 1 올라가서, 세션에 옛 번호가 적힌 로그인은 문지기 2가 끝낸다.
+        // 이 세션(지금 바꾸는 사람)은 남아야 하므로 바꾼 뒤 새 번호를 적는다. 그런데 DB 에 저장된 뒤 새 번호를 적기 전의
+        // 아주 짧은 틈에 같은 브라우저의 다른 탭 요청이 오면 끝나 버리므로, 바꾸는 동안에는 "곧 바뀔 번호"를 적어 둔다
+        HttpSession session = httpRequest.getSession(false);
+        session.setAttribute(LoginSession.PENDING_VERSION, LoginSession.getSessionVersion(session) + 1);
+        PasswordResult result;
+        try {
+            result = settingsService.tryChangePassword(userId, request.currentPassword(), request.newPassword());
+            if (result.outcome() == PasswordChange.CHANGED) {
+                session.setAttribute(LoginSession.SESSION_VERSION, result.sessionVersion());
+            }
+        } finally {
+            session.removeAttribute(LoginSession.PENDING_VERSION);
+        }
+        if (result.outcome() == PasswordChange.WRONG_PASSWORD) {
             // 401 이 아니라 400 으로 답한다. 화면은 401 을 "로그인이 풀렸다"로 알아듣기 때문이다
             return message(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
         }
         // 지금 비밀번호는 맞았으므로 틀린 횟수는 지운다
         passwordChecks.forget(key);
-        if (result == PasswordChange.CHANGED_ELSEWHERE) {
+        if (result.outcome() == PasswordChange.CHANGED_ELSEWHERE) {
             return message(HttpStatus.CONFLICT, "그사이 다른 곳에서 비밀번호가 바뀌어서 바꾸지 않았습니다. 바뀐 비밀번호로 다시 해 주세요.");
         }
-        // 세션 번호표를 새것으로 바꾼다. 로그인은 그대로 유지된다
+        // 세션 번호표를 새것으로 바꾼다. 이 세션의 로그인은 그대로 유지된다
         httpRequest.changeSessionId();
         return ResponseEntity.noContent().build();
     }

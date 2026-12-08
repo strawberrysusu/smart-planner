@@ -45,11 +45,22 @@ export function getCurrentUserId() {
   return currentUserId
 }
 
-// 로그인이 풀렸을 때 부를 함수. App 이 등록해 둔다
-let onSessionExpired: (() => void) | null = null
+// 서버가 "이 세션은 끝났다"(30분 동안 쓰지 않음, 다른 곳에서 비밀번호가 바뀜)고 알려 줄 때 쓰는 이름
+// (서버의 LoginCheckInterceptor 와 같아야 한다). 이때는 서버가 보낸 까닭 문장을 로그인 화면에 보여 준다
+export const SESSION_ENDED = 'SESSION_ENDED'
 
-export function setSessionExpiredHandler(handler: (() => void) | null) {
+// 로그인이 풀렸을 때 부를 함수. App 이 등록해 둔다. result = 401 답 (message, code 로 까닭을 알 수 있다)
+let onSessionExpired: ((result: { message: string; code: string }) => void) | null = null
+
+export function setSessionExpiredHandler(handler: ((result: { message: string; code: string }) => void) | null) {
   onSessionExpired = handler
+}
+
+// api() 의 덧붙임 설정. background = 사람이 누르지 않은 요청 (종 버튼의 1분 조회 등).
+// 이런 요청에는 X-Planner-Background 머리글을 붙인다. 서버는 이 요청으로 "마지막으로 쓴 시각"을 늘리지 않아서,
+// 창을 띄워 두기만 하고 30분 동안 아무것도 하지 않으면 로그인이 풀린다
+export type ApiOptions = {
+  background?: boolean
 }
 
 // 다른 탭에서 계정이 바뀌었다는 답(409 ACCOUNT_CHANGED)을 받았을 때 부를 함수. App 이 등록해 둔다
@@ -74,6 +85,7 @@ export async function api<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
+  options: ApiOptions = {},
 ): Promise<ApiResult<T>> {
   // 보내는 순간 이 화면이 누구의 화면인지 적어 둔다
   const sentAs = currentUserId
@@ -85,6 +97,9 @@ export async function api<T>(
   }
   if (sentAs !== null) {
     headers['X-Planner-User'] = String(sentAs)
+  }
+  if (options.background === true) {
+    headers['X-Planner-Background'] = '1'
   }
 
   let response: Response
@@ -142,13 +157,15 @@ export async function api<T>(
     onAccountChanged()
   }
 
+  const message = pickMessage(response.status, data)
+
   // 로그인과 "나 누구야" 확인을 뺀 요청에서 401 이 오면, 쓰는 도중에 로그인이 풀린 것이다
   const isAuthCheck = path === '/api/auth/login' || path === '/api/auth/me'
   if (response.status === 401 && !isAuthCheck && onSessionExpired !== null) {
-    onSessionExpired()
+    onSessionExpired({ message, code })
   }
 
-  return { ok: false, status: response.status, data: null, message: pickMessage(response.status, data), code }
+  return { ok: false, status: response.status, data: null, message, code }
 }
 
 // 실패했을 때 화면에 보여 줄 문장을 고른다

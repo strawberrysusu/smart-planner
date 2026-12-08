@@ -6,6 +6,7 @@ import {
   api,
   isStale,
   SCHEDULE_CHANGED,
+  SESSION_ENDED,
   setAccountChangedHandler,
   setCurrentUserId,
   setSessionExpiredHandler,
@@ -104,6 +105,29 @@ test('쓰는 도중 401 이면 로그인이 풀린 것으로 알리지만, 로�
   const result = await api('GET', '/api/calendar?month=2026-12')
   assert.equal(expired, 1)
   assert.equal(result.message, '로그인이 필요합니다.')
+})
+
+test('독립 리뷰 A4·C2: 사람이 누르지 않은 요청(background)에만 X-Planner-Background 를 싣는다', async () => {
+  const sent = fakeFetch(() => new Response('{}', { status: 200 }))
+  setCurrentUserId(7)
+  await api('GET', '/api/notifications', undefined, { background: true })
+  await api('GET', '/api/notifications')
+  await api('POST', '/api/notifications/read', { ids: [1] })
+  assert.equal(sent[0].headers['X-Planner-Background'], '1')
+  assert.equal(sent[1].headers['X-Planner-Background'], undefined)
+  assert.equal(sent[2].headers['X-Planner-Background'], undefined)
+})
+
+test('세션이 끝났다는 401(SESSION_ENDED)이면 서버의 까닭 문장을 App 에 넘긴다', async () => {
+  setCurrentUserId(7)
+  const told: { message: string; code: string }[] = []
+  setSessionExpiredHandler((result) => {
+    told.push(result)
+  })
+  const text = '30분 동안 쓰지 않아서 로그아웃되었습니다. 다시 로그인해 주세요.'
+  fakeFetch(() => new Response(JSON.stringify({ message: text, code: SESSION_ENDED }), { status: 401 }))
+  await api('GET', '/api/notifications', undefined, { background: true })
+  assert.deepEqual(told, [{ message: text, code: SESSION_ENDED }])
 })
 
 test('서버에 닿지 못하면 상태 0 과 안내 문장', async () => {

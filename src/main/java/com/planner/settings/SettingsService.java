@@ -65,6 +65,10 @@ public class SettingsService {
         CHANGED, WRONG_PASSWORD, CHANGED_ELSEWHERE
     }
 
+    // 결과와, 바꿨을 때의 새 로그인 판 번호 (바꾸지 않았으면 -1)
+    public record PasswordResult(PasswordChange outcome, int sessionVersion) {
+    }
+
     // 지금 비밀번호가 맞으면 새 비밀번호로 바꾼다.
     // BCrypt 계산(비교 0.1초쯤 + 새 해시 0.1초쯤)은 DB 연결과 회원 줄 잠금을 쥐지 않은 채로 먼저 한다 (독립 리뷰 B5·D11).
     // 예전에는 잠근 채로 계산해서, 한 계정이 동시에 몇 번만 보내도 DB 연결 5개가 모두 잠금을 기다리며 묶이고
@@ -72,31 +76,31 @@ public class SettingsService {
     // 1. 회원 줄을 잠그지 않고 읽어서, 지금 비밀번호를 그 해시와 비교하고 새 해시를 만든다 (DB 연결은 읽는 순간에만 쓴다)
     // 2. 짧은 트랜잭션에서 회원 줄을 잠그고, 저장된 해시가 1에서 확인한 해시와 글자까지 같은지만 본다.
     //    다르면 그사이 다른 곳에서 비밀번호가 바뀐 것이므로 바꾸지 않는다 (같은 지금 비밀번호로 동시에 두 번 보내도 하나만 된다)
-    // 3. 같으면 새 해시를 저장한다
-    public PasswordChange tryChangePassword(Long userId, String currentPassword, String newPassword) {
+    // 3. 같으면 새 해시를 저장한다. 로그인 판 번호도 1 올라가서, 다른 곳에 남아 있던 로그인은 다음 요청에서 풀린다
+    public PasswordResult tryChangePassword(Long userId, String currentPassword, String newPassword) {
         // 72바이트를 넘는 비밀번호는 가입 때 받지 않았으므로 맞을 수가 없다 (BCrypt 가 오류를 내지 않게 먼저 거른다)
         if (currentPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
-            return PasswordChange.WRONG_PASSWORD;
+            return new PasswordResult(PasswordChange.WRONG_PASSWORD, -1);
         }
         String checkedHash = userRepository.findById(userId).orElseThrow().getPasswordHash();
         if (!passwordEncoder.matches(currentPassword, checkedHash)) {
-            return PasswordChange.WRONG_PASSWORD;
+            return new PasswordResult(PasswordChange.WRONG_PASSWORD, -1);
         }
         String newHash = passwordEncoder.encode(newPassword);
 
         return transaction.execute(status -> {
             User user = lockUser(userId);
             if (!user.getPasswordHash().equals(checkedHash)) {
-                return PasswordChange.CHANGED_ELSEWHERE;
+                return new PasswordResult(PasswordChange.CHANGED_ELSEWHERE, -1);
             }
             user.changePasswordHash(newHash);
-            return PasswordChange.CHANGED;
+            return new PasswordResult(PasswordChange.CHANGED, user.getSessionVersion());
         });
     }
 
     // 바꿨으면 true. 결과의 까닭까지는 필요 없을 때 쓴다 (자동 테스트가 동시에 바꾸기를 확인할 때)
     public boolean changePassword(Long userId, String currentPassword, String newPassword) {
-        return tryChangePassword(userId, currentPassword, newPassword) == PasswordChange.CHANGED;
+        return tryChangePassword(userId, currentPassword, newPassword).outcome() == PasswordChange.CHANGED;
     }
 
     // 상황을 바꾼다. addPresets 가 true 면 새 상황의 기본 라벨을 내 라벨 뒤에 더한다.

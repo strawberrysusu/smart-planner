@@ -46,6 +46,11 @@ public class User {
     // 일정 알림을 이메일로도 받을지. 비어 있으면(null) 꺼진 것으로 본다 (처음 가입하면 꺼져 있다)
     private Boolean emailNotify;
 
+    // 로그인 판 번호. 비밀번호를 바꿀 때마다 1씩 늘어난다. 비어 있으면(null) 0 으로 본다 (이 열이 생기기 전의 회원).
+    // 로그인할 때 세션에 이 번호를 적어 두고, 요청마다 DB 의 번호와 비교해서 다르면 그 세션을 끝낸다 (LoginCheckInterceptor).
+    // 그래서 비밀번호를 바꾸면 다른 브라우저·기기에 남아 있던 로그인이 다음 요청에서 풀린다
+    private Integer sessionVersion;
+
     // JPA가 DB에서 읽어 올 때 쓰는 빈 생성자. 우리가 직접 부르지는 않는다
     protected User() {
     }
@@ -107,9 +112,16 @@ public class User {
         this.nickname = nickname;
     }
 
-    // 비밀번호를 바꾼다 (설정). 받는 값은 이미 되돌릴 수 없게 바꾼 값(해시)이다
+    // 비밀번호를 바꾼다 (설정). 받는 값은 이미 되돌릴 수 없게 바꾼 값(해시)이다.
+    // 로그인 판 번호도 1 올린다. 다른 곳에 남아 있던 로그인은 다음 요청에서 풀린다
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+        this.sessionVersion = getSessionVersion() + 1;
+    }
+
+    // 로그인 판 번호 (비어 있으면 0)
+    public int getSessionVersion() {
+        return sessionVersion == null ? 0 : sessionVersion;
     }
 
     // 상황을 바꾼다 (설정)

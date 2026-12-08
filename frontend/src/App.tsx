@@ -3,6 +3,7 @@ import {
   ACCOUNT_CHANGED,
   api,
   getCurrentUserId,
+  SESSION_ENDED,
   setAccountChangedHandler,
   setCurrentUserId,
   setSessionExpiredHandler,
@@ -67,6 +68,10 @@ function App() {
       } else if (result.status === 401) {
         setCurrentUserId(null)
         setMe(null)
+        // 서버가 세션을 끝낸 까닭(30분 동안 쓰지 않음, 다른 곳에서 비밀번호가 바뀜)이 있으면 로그인 화면에 보여 준다
+        if (result.code === SESSION_ENDED) {
+          setNotice(result.message)
+        }
       } else {
         setStartError(startErrorMessage(result))
         return
@@ -95,7 +100,9 @@ function App() {
     do {
       state.again = false
       const why = state.reason
-      const result = await api<User>('GET', '/api/auth/me')
+      // 다른 탭의 알림이나 서버의 409 때문에 묻는 것은 사람이 누른 요청이 아니므로 background 로 보낸다.
+      // 이 탭으로 돌아와서(visible) 묻는 것은 사람이 한 일이다
+      const result = await api<User>('GET', '/api/auth/me', undefined, { background: why !== 'visible' })
       if (result.ok && result.data !== null) {
         const user = result.data
         if (user.id !== getCurrentUserId()) {
@@ -112,9 +119,13 @@ function App() {
         setMe(null)
         setScreen('login')
         setBanner('')
-        setNotice(
-          why === 'broadcast' ? '다른 탭에서 로그아웃했습니다. 다시 로그인해 주세요.' : '로그인이 풀렸습니다. 다시 로그인해 주세요.',
-        )
+        if (result.code === SESSION_ENDED) {
+          setNotice(result.message)
+        } else {
+          setNotice(
+            why === 'broadcast' ? '다른 탭에서 로그아웃했습니다. 다시 로그인해 주세요.' : '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+          )
+        }
       }
       // 서버에 닿지 못했으면 화면을 그대로 둔다. 다음 요청이나 다음 확인 때 다시 맞춘다
     } while (state.again)
@@ -123,13 +134,14 @@ function App() {
 
   // 화면이 처음 뜰 때 한 번: 로그인이 풀리거나 계정이 바뀐 것을 알아채는 장치들을 건다
   useEffect(() => {
-    // 쓰는 도중에 로그인이 풀리면 로그인 화면으로 보낸다
-    setSessionExpiredHandler(() => {
+    // 쓰는 도중에 로그인이 풀리면 로그인 화면으로 보낸다.
+    // 서버가 끝낸 까닭(30분 동안 쓰지 않음, 다른 곳에서 비밀번호가 바뀜)을 보냈으면 그 문장을 보여 준다
+    setSessionExpiredHandler((result) => {
       setCurrentUserId(null)
       setMe(null)
       setScreen('login')
       setBanner('')
-      setNotice('로그인이 만료되었습니다. 다시 로그인해 주세요.')
+      setNotice(result.code === SESSION_ENDED ? result.message : '로그인이 만료되었습니다. 다시 로그인해 주세요.')
     })
     // 서버가 "다른 탭에서 계정이 바뀌었다"고 알려 주면 지금 누구인지 다시 확인한다
     setAccountChangedHandler(() => {

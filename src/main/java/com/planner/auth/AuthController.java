@@ -1,5 +1,6 @@
 package com.planner.auth;
 
+import java.time.Clock;
 import java.time.Duration;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,10 +25,12 @@ public class AuthController {
 
     private final AuthService authService;
     private final LoginAttemptLimiter loginAttemptLimiter;
+    private final Clock clock;
 
-    public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter) {
+    public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter, Clock clock) {
         this.authService = authService;
         this.loginAttemptLimiter = loginAttemptLimiter;
+        this.clock = clock;
     }
 
     // 회원가입
@@ -86,7 +89,7 @@ public class AuthController {
         }
 
         loginAttemptLimiter.loginSucceeded(email, ip);
-        startSession(httpRequest, user.getId());
+        startSession(httpRequest, user);
         return ResponseEntity.ok(UserResponse.from(user));
     }
 
@@ -116,14 +119,17 @@ public class AuthController {
     }
 
     // 로그인 성공 시 세션을 새로 만든다
-    private void startSession(HttpServletRequest httpRequest, Long userId) {
+    private void startSession(HttpServletRequest httpRequest, User user) {
         // 예전 세션이 있으면 버린다. 남이 미리 쥐여 준 번호표로 로그인되는 일을 막는다
         endSession(httpRequest);
 
         // 새 세션을 만들고, 이 세션의 주인이 몇 번 회원인지 적어 둔다.
-        // 이때 브라우저에는 새 번호표(JSESSIONID 쿠키)가 나간다
+        // 이때 브라우저에는 새 번호표(JSESSIONID 쿠키)가 나간다.
+        // 로그인 판 번호와 "사람이 마지막으로 무언가를 한 시각"도 적는다 (LoginSession, LoginCheckInterceptor 참고)
         HttpSession session = httpRequest.getSession(true);
-        session.setAttribute(LoginSession.USER_ID, userId);
+        session.setAttribute(LoginSession.USER_ID, user.getId());
+        session.setAttribute(LoginSession.SESSION_VERSION, user.getSessionVersion());
+        session.setAttribute(LoginSession.LAST_ACTIVE, clock.millis());
     }
 
     // 세션이 있으면 없앤다. 서버가 기억하던 "이 번호표는 몇 번 회원"이 지워진다

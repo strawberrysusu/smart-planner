@@ -1,12 +1,16 @@
 package com.planner.config;
 
+import java.time.Clock;
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import com.planner.user.UserRepository;
 
 // 문지기 세 명을 어느 주소 앞에, 어떤 순서로 세울지 정한다.
 //
@@ -17,6 +21,19 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 
+    private final UserRepository userRepository;
+    private final Clock clock;
+    // 로그인 유지 시간 (application.properties 의 server.servlet.session.timeout = 30분).
+    // 문지기 2는 "사람이 마지막으로 무언가를 한 뒤" 이 시간이 지나면 세션을 끝낸다
+    private final Duration idleLimit;
+
+    public WebConfig(UserRepository userRepository, Clock clock,
+            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit) {
+        this.userRepository = userRepository;
+        this.clock = clock;
+        this.idleLimit = idleLimit;
+    }
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 1번: /api 로 시작하는 모든 요청. 바꾸는 요청에 헤더가 있는지 본다
@@ -24,8 +41,9 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/**")
                 .order(1);
 
-        // 2번: /api 로 시작하는 모든 요청. 로그인했는지 본다. 가입과 로그인만 빼 준다
-        registry.addInterceptor(new LoginCheckInterceptor())
+        // 2번: /api 로 시작하는 모든 요청. 로그인했는지 본다(30분 동안 아무것도 안 했거나, 다른 곳에서 비밀번호가 바뀌었으면
+        // 세션을 끝낸다). 가입과 로그인만 빼 준다
+        registry.addInterceptor(new LoginCheckInterceptor(userRepository, clock, idleLimit))
                 .addPathPatterns("/api/**")
                 .excludePathPatterns("/api/auth/signup", "/api/auth/login")
                 .order(2);

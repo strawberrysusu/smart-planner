@@ -81,7 +81,7 @@ https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸�
 
 | 파일 | 머리글 | 어디서 |
 |---|---|---|
-| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | `WebConfig.java` 47~51줄 |
+| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | `WebConfig.java` 65~69줄 |
 | `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음) | `application.properties` 24줄 |
 
 `assets` 파일은 이름에 내용의 지문이 붙어서 내용이 바뀌면 이름도 바뀝니다. 새 버전을 올리면 새 `index.html`이 새 이름을 가리키므로 오래 저장해도 됩니다. 반대로 `index.html`을 오래 저장하면 새 버전을 올린 뒤에도 예전 화면이 뜨거나, 지워진 예전 파일을 찾다가 빈 화면이 될 수 있어서 매번 묻게 했습니다.
@@ -129,11 +129,11 @@ https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸�
 로그인 버튼을 누르면 이렇게 지나갑니다.
 
 1. `LoginForm.tsx` 38줄의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `POST /api/auth/login`을 보냅니다.
-2. `AuthController.java` 75줄에서 접속한 곳의 주소를 꺼내고, 76줄에서 `LoginAttemptLimiter`에게 "이 이메일, 이 주소로 해 봐도 되나?"를 묻습니다.
+2. `AuthController.java` 78줄에서 접속한 곳의 주소를 꺼내고, 79줄에서 `LoginAttemptLimiter`에게 "이 이메일, 이 주소로 해 봐도 되나?"를 묻습니다.
 3. `LoginAttemptLimiter.java` 52줄 `checkAndCount`: 막혀 있으면 풀릴 때까지 남은 시간을 돌려주고(60줄), 아니면 이번 시도를 한 번 셉니다(63줄). 규칙의 숫자는 27~29줄에 있습니다.
-4. 막혀 있으면 `AuthController.java` 78줄에서 `TooManyAttempts.java` 19줄의 `answer`로 갑니다. 상태 코드 429(요청이 너무 많음)와 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요." 같은 문장, 몇 초 뒤에 다시 하면 되는지 적은 `Retry-After` 머리글을 돌려줍니다. 비밀번호 바꾸기와 초대 코드의 시도 제한도 같은 `answer`로 429를 만듭니다.
-5. 막혀 있지 않으면 82줄에서 지금까지처럼 비밀번호를 비교하고, 맞으면 88줄에서 기록을 정리한 뒤 로그인시킵니다.
-6. 화면은 `api.ts` 155줄의 `pickMessage`가 서버 문장을 꺼내고, `LoginForm.tsx` 29줄이 그 문장을 빨간 글씨로 보여 줍니다. 화면 코드는 고치지 않았습니다.
+4. 막혀 있으면 `AuthController.java` 81줄에서 `TooManyAttempts.java` 19줄의 `answer`로 갑니다. 상태 코드 429(요청이 너무 많음)와 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요." 같은 문장, 몇 초 뒤에 다시 하면 되는지 적은 `Retry-After` 머리글을 돌려줍니다. 비밀번호 바꾸기와 초대 코드의 시도 제한도 같은 `answer`로 429를 만듭니다.
+5. 막혀 있지 않으면 85줄에서 지금까지처럼 비밀번호를 비교하고, 맞으면 91줄에서 기록을 정리한 뒤 로그인시킵니다.
+6. 화면은 `api.ts` 172줄의 `pickMessage`가 서버 문장을 꺼내고, `LoginForm.tsx` 29줄이 그 문장을 빨간 글씨로 보여 줍니다. 화면 코드는 고치지 않았습니다.
 
 운영 서버에서 "접속한 곳의 주소"는 nginx가 `X-Forwarded-For`에 적어 준 실제 주소입니다(위 "이름으로 나눠 보내기" 50줄). 내 PC의 Docker에서 nginx를 거쳐 가짜 주소를 매번 바꿔 넣어 보내 봤는데, nginx가 덮어써서 같은 주소로 세어졌고 그때 기준인 20번째에서 막혔습니다(지금 기준은 100번).
 
