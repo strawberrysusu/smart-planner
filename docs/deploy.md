@@ -16,7 +16,8 @@ smart-planner 컨테이너 ──도커 네트워크 vocamaster-aws_default─�
 | 무엇 | 어디 |
 |---|---|
 | 서버 접속 | 내 PC에서 `ssh vocamaster-aws` |
-| 플래너 폴더 | `/home/ubuntu/smart-planner` (`compose.yml`, `planner.env`, `create-db.sh`, `app/`, `backups/`, `nginx/`) |
+| 플래너 폴더 | `/home/ubuntu/smart-planner` (`compose.yml`, `planner.env`, `create-db.sh`, `backup-db.sh`, `restore-db.sh`, `app/`, `backups/`, `nginx/`) |
+| DB 백업·되돌리기 | `bash backup-db.sh` (끝까지 된 것만 `backups/`에 최근 10개), `bash restore-db.sh <파일>` (사용자에게 묻고 나서만) |
 | 실행 중인 jar | `/home/ubuntu/smart-planner/app/smart-planner.jar` (바로 전 것은 `smart-planner.jar.prev`) |
 | 비밀값 | `/home/ubuntu/smart-planner/planner.env` (chmod 600, 서버에만) |
 | 컨테이너 | `smart-planner` (이미지 `eclipse-temurin:17-jre`, 메모리 상한 512MB, 127.0.0.1:8090) |
@@ -97,7 +98,7 @@ chmod 700 ~/smart-planner
 내 PC의 PowerShell에서 (저장소 폴더 `C:\Dev\smart-planner`):
 
 ```powershell
-scp deploy\compose.yml deploy\planner.env.example deploy\create-db.sh vocamaster-aws:smart-planner/
+scp deploy\compose.yml deploy\planner.env.example deploy\create-db.sh deploy\backup-db.sh deploy\restore-db.sh vocamaster-aws:smart-planner/
 ```
 
 ```powershell
@@ -314,13 +315,10 @@ scp build\libs\smart-planner.jar vocamaster-aws:smart-planner/app/smart-planner.
 서버에서 DB를 백업하고, 백업이 끝까지 됐는지 확인한 다음에만 jar를 바꾸고 컨테이너를 다시 켭니다. 다시 켜는 30~60초는 플래너만 502가 납니다(VocaMaster는 그대로).
 
 ```bash
-cd ~/smart-planner
-set -o pipefail
-F=backups/smart_planner-$(TZ=Asia/Seoul date +%Y%m%d-%H%M%S).sql.gz
-sudo -n docker exec vocamaster-aws-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF --databases smart_planner' | gzip > "$F" && zcat "$F" | tail -1 | grep -q 'Dump completed' && echo "BACKUP-OK $F" || echo "BACKUP-FAILED"
+cd ~/smart-planner && bash backup-db.sh
 ```
 
-`BACKUP-OK`가 나와야 다음으로 갑니다(`BACKUP-FAILED`면 jar를 바꾸지 않습니다).
+`BACKUP-OK backups/smart_planner-….sql.gz`가 나와야 다음으로 갑니다(`BACKUP-FAILED`면 jar를 바꾸지 않습니다). `backup-db.sh`는 백업을 `.part` 이름으로 쓰고, 끝까지 됐는지(마지막 줄 `Dump completed`, users 표) 검사를 통과해야 정식 이름을 붙입니다. 실패한 백업은 남기지 않고, 정식 이름의 백업만 최근 10개를 남깁니다.
 
 ```bash
 cd ~/smart-planner/app && cp -p smart-planner.jar smart-planner.jar.prev && mv smart-planner.jar.new smart-planner.jar && cd ..
@@ -331,11 +329,9 @@ curl -fsS -o /dev/null http://127.0.0.1:8090/ || echo "NOT UP: 아래 되돌리�
 sudo -n docker logs --since 3m smart-planner 2>&1 | grep -E 'JVM 기본 시간대|Started|WARN|ERROR'
 ```
 
-`mv`는 파일 이름만 바꾸므로, 다시 켜기 전까지 돌고 있는 프로그램은 옛 파일을 그대로 씁니다. `UP`과 `Started`가 나오면 끝입니다. 이어서 VocaMaster 확인. 백업은 10개만 남깁니다.
+`mv`는 파일 이름만 바꾸므로, 다시 켜기 전까지 돌고 있는 프로그램은 옛 파일을 그대로 씁니다. `UP`과 `Started`가 나오면 끝입니다. 이어서 VocaMaster 확인.
 
-```bash
-ls -1t ~/smart-planner/backups/*.sql.gz | tail -n +11 | xargs -r rm --
-```
+`deploy/` 안의 스크립트(`backup-db.sh`, `restore-db.sh`, `create-db.sh`)나 `compose.yml`을 고친 버전이면 jar와 함께 서버로 다시 올립니다(2단계의 `scp` 줄). `compose.yml`이 바뀌었으면 `restart` 대신 `sudo -n docker compose up -d`로 컨테이너를 새로 만듭니다.
 
 ## 되돌리기
 
@@ -354,13 +350,27 @@ curl -fsS -o /dev/null http://127.0.0.1:8090/ || echo "NOT UP"
 
 여기서는 `cp`에 `-p`를 붙이지 않습니다. 붙이면 jar 시각이 옛날로 돌아가는데, 화면 파일의 "마지막 수정 시각"이 jar 시각을 따라가서 브라우저가 새 버전 화면을 계속 쓸 수 있습니다.
 
-DB는 되돌리지 않습니다. 새 버전이 표나 열을 더했어도 옛 버전은 그것을 쓰지 않을 뿐 그대로 돕니다(새 열은 NULL 허용으로 만든다는 규칙 덕분. NOT NULL 열을 더한 버전에서 되돌리면 옛 버전의 저장이 실패하므로 그 규칙을 꼭 지킵니다). 데이터까지 되돌려야 하면 사용자에게 먼저 묻고, **플래너를 멈춘 다음** 백업으로 되돌리고 다시 켭니다(그 사이에 들어온 데이터는 사라집니다. 다시 켜면 메모리에 있던 로그인도 모두 풀립니다. 켜 둔 채로 되돌리면, 되돌리기 전에 만들어진 계정의 로그인이 남아 같은 번호를 받은 새 계정으로 쓰일 수 있습니다).
+DB는 되돌리지 않습니다. 새 버전이 표나 열을 더했어도 옛 버전은 그것을 쓰지 않을 뿐 그대로 돕니다(새 열은 NULL 허용으로 만든다는 규칙 덕분. NOT NULL 열을 더한 버전에서 되돌리면 옛 버전의 저장이 실패하므로 그 규칙을 꼭 지킵니다).
+
+데이터까지 되돌려야 하면 **사용자에게 먼저 묻고**(백업 뒤에 들어온 데이터는 모두 사라집니다) `restore-db.sh`로만 되돌립니다.
 
 ```bash
-cd ~/smart-planner && sudo -n docker compose stop
-gunzip -c ~/smart-planner/backups/<되돌릴 파일>.sql.gz | sudo -n docker exec -i vocamaster-aws-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot'
-sudo -n docker compose start
+cd ~/smart-planner && ls -1t backups/
 ```
+
+```bash
+cd ~/smart-planner && bash restore-db.sh backups/<되돌릴 파일>.sql.gz
+```
+
+`restore-db.sh`가 하는 일과 까닭:
+
+1. 백업 파일이 끝까지 된 것인지 봅니다. 아니면 아무것도 바꾸지 않고 멈춥니다.
+2. 플래너를 멈춥니다. 켜 둔 채로 되돌리면, 되돌리기 전에 만들어진 계정의 로그인이 남아서 같은 번호를 다시 받은 새 계정으로 쓰일 수 있습니다. 다시 켜면 메모리에 있던 로그인은 모두 풀립니다.
+3. 지금 DB를 먼저 백업합니다(되돌리기가 잘못이었을 때 돌아올 곳). 이 백업이 실패하면 아무것도 바꾸지 않고 플래너를 다시 켭니다.
+4. `smart_planner` DB를 지우고 빈 DB로 다시 만든 뒤 백업을 읽어 들입니다. 기존 DB 위에 그냥 읽으면 백업 뒤에 생긴 표(목표·면접 등)가 남아서, 예전 회원 번호를 다시 받은 새 회원에게 남의 데이터가 붙을 수 있기 때문입니다.
+5. users 표가 있는지 확인한 다음에만 플래너를 켭니다. 4·5단계에서 실패하면 플래너는 멈춘 채로 두고 까닭을 찍습니다. 그때는 3단계에서 만든 백업으로 같은 명령을 다시 실행합니다.
+
+끝에 `RESTORE-OK`가 나오면 됩니다. 이어서 VocaMaster 확인. (내 PC의 MySQL 8.0.46 컨테이너에서 연습함: 백업 뒤 만든 표·회원이 사라짐, 잘린 파일·없는 파일은 거절, 30만 줄 백업도 통과, planner 계정 권한 그대로)
 
 nginx를 되돌릴 때는 링크만 지우면 VocaMaster만 있던 때와 같아집니다.
 
@@ -414,10 +424,10 @@ SQL
 |---|---|
 | 브라우저에 502 | 컨테이너가 꺼졌거나 켜지는 중. `sudo -n docker ps`와 `sudo -n docker logs --tail 100 smart-planner` |
 | 로그에 `Communications link failure` | DB 주소. `sudo -n docker exec smart-planner getent hosts mysql`이 비면 컨테이너가 VocaMaster 네트워크에 없는 것 → `cd ~/smart-planner && sudo -n docker compose up -d --force-recreate` |
-| 로그에 `Access denied for user 'planner'` | `planner.env`의 비밀번호와 DB 계정이 다름 → `bash create-db.sh`를 다시 실행하고 `sudo -n docker compose restart smart-planner` |
+| 로그에 `Access denied for user 'planner'` | `planner.env`의 비밀번호와 DB 계정이 다름 → `bash create-db.sh`를 다시 실행하고(DB 계정을 `planner.env` 값으로 맞춤) `cd ~/smart-planner && sudo -n docker compose up -d --force-recreate smart-planner`(컨테이너를 새로 만들어야 `planner.env`의 지금 값을 읽습니다. `restart`는 만들 때의 예전 값을 그대로 씁니다) |
 | 컨테이너가 계속 다시 켜짐, `OOMKilled` | `sudo -n docker inspect smart-planner --format '{{.State.OOMKilled}}'`. 메모리 상한(512m)에 걸린 것 → 사용자에게 알리고 상한을 정함. 다시 켜지기를 되풀이하면 먼저 `sudo -n docker compose stop`(CPU는 반 개로 묶여 있지만 계속 쓰므로) |
 | 로그인이 바로 풀림 | https가 아닌 주소로 열었는지 확인. 운영에서는 쿠키에 `Secure`가 있어서 http로는 로그인이 유지되지 않습니다 |
-| "로그인 시도가 너무 많습니다" | 같은 이메일 5번 또는 같은 IP 20번(15분 안). 15분 기다리거나, 급하면 `sudo -n docker compose restart smart-planner`(기록이 메모리에만 있어서 지워집니다) |
+| "로그인 시도가 너무 많습니다" | 앱: 같은 이메일로 5번 또는 같은 IP에서 100번 틀림(15분 안, `LoginAttemptLimiter`). nginx: 같은 IP에서 가입·로그인 요청이 1분에 60번(한꺼번에 30번 더)을 넘음(이때는 화면에 "요청을 처리하지 못했습니다"). 15분(nginx는 1분) 기다리거나, 앱의 기록은 급하면 `sudo -n docker compose restart smart-planner`로 지워집니다(메모리에만 있음). 학원처럼 한 IP를 여럿이 쓰는데 자주 걸리면 숫자를 바꾸기 전에 사용자에게 알립니다 |
 
 VocaMaster 쪽에서 `docker compose down`을 해야 하는 날이 와도 플래너를 먼저 멈추지 않습니다. 플래너가 붙어 있는 동안에는 네트워크가 지워지지 않고 그대로 남아서, VocaMaster를 다시 올리면 같은 네트워크에 다시 붙습니다. 혹시 네트워크가 새로 만들어져서 플래너가 켜지지 않으면(`network ... not found`) `cd ~/smart-planner && sudo -n docker compose up -d --force-recreate`로 컨테이너를 새 네트워크에 다시 만듭니다.
 

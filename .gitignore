@@ -39,3 +39,10 @@ out/
 ### Local secrets (never commit) ###
 /config/secret.properties
 /config/*.local.sql
+# 서버용 환경변수 파일(DB·메일 비밀번호). 견본 planner.env.example 만 저장소에 둔다
+/deploy/planner.env
+/deploy/*.env
+!/deploy/*.env.example
+# 배포 연습 때 생길 수 있는 DB 백업
+/deploy/backups/
+*.sql.gz
