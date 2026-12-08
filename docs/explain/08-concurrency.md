@@ -35,15 +35,16 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 
 | 때 | 비밀번호 바꾸기 | 닉네임 바꾸기 |
 |---|---|---|
-| 0.00초 | 회원 줄을 잠그고 읽음 | |
-| 0.01초 | BCrypt 계산 중 | 같은 줄을 잠그려다 기다림 |
-| 0.12초 | 저장하고 잠금을 풂 | |
-| 0.12초 | | 이제 잠그고 읽음 (새 비밀번호가 들어간 줄) → 닉네임 저장 |
+| 0.00초 | 잠그지 않고 읽어서 BCrypt 계산 (비교·새 해시) | |
+| 0.01초 | 계산 중 | 회원 줄을 잠그고 읽음 → 닉네임을 "새이름"으로 저장, 잠금을 풂 |
+| 0.20초 | 이제 잠그고 읽음 (닉네임 "새이름"이 들어간 줄). 해시가 계산 전과 같은지 보고 새 해시만 넣어 저장 | |
 | 결과 | 둘 다 남음 | |
 
-설정에서 회원 줄을 바꾸는 메서드는 이제 전부 첫 줄에서 잠급니다(`SettingsService.java` 119줄의 `lockUser`). 닉네임, 비밀번호, 상황, 쓰는 방식, 이메일 알림이 모두 같은 줄을 쓰기 때문입니다. 설문(`SurveyService`)과 라벨 바꾸기(`LabelService.java` 52, 66, 79, 88줄)는 예전부터 이렇게 했습니다.
+설정에서 회원 줄을 바꾸는 메서드는 이제 전부 잠근 다음에 읽고 저장합니다(`SettingsService.java` 153줄의 `lockUser`). 닉네임, 비밀번호, 상황, 쓰는 방식, 이메일 알림이 모두 같은 줄을 쓰기 때문입니다. 설문(`SurveyService`)과 라벨 바꾸기(`LabelService.java` 52, 66, 79, 88줄)는 예전부터 이렇게 했습니다.
 
-여기서 한 가지가 중요합니다. **잠근 다음에 읽어야 합니다.** 잠그기 전에 읽어 둔 값은 앞 사람이 바꾸기 전의 값일 수 있습니다. 그래서 모든 메서드가 첫 줄에서 잠그고, 그 뒤에 필요한 것을 읽습니다.
+여기서 한 가지가 중요합니다. **잠근 다음에 읽어야 합니다.** 잠그기 전에 읽어 둔 값은 앞 사람이 바꾸기 전의 값일 수 있습니다. 그래서 모든 메서드가 잠근 뒤에 필요한 것을 읽습니다.
+
+비밀번호 바꾸기만은 무거운 BCrypt 계산(0.1초쯤 두 번)을 잠그기 전에 합니다. 처음에는 계산까지 잠근 채로 했는데, 그러면 한 계정이 동시에 여러 번 보낼 때 요청마다 DB 연결을 쥐고 잠금을 기다려서, 운영 서버의 DB 연결 5개가 다 묶이고 다른 사람들의 요청까지 멈췄습니다(독립 리뷰 B5). 대신 잠근 뒤에 "저장된 해시가 계산할 때 확인한 해시와 글자까지 같은지"를 봅니다(`SettingsService.java` 89줄). 그사이 다른 탭이 비밀번호를 먼저 바꿨으면 해시가 달라서 바꾸지 않고 409로 답합니다. 같은 지금 비밀번호로 동시에 두 번 보내도 여전히 하나만 됩니다.
 
 ### 같은 방법을 쓴 곳
 
@@ -170,7 +171,7 @@ Codex 검산 뒤에 한 번 더 받은 독립 리뷰에서, 낡은 화면이 "�
 | `POST /api/auth/signup` | users (새 줄) | 유일 제약(email) + 걸리면 정말 있는지 다시 확인 | `SignupConflictTests` (같은 이메일 4개 동시 → 201 하나) |
 | `POST /api/auth/login`, `logout` | 세션, 로그인 시도 기록(메모리) | 시도 기록은 한 번에 하나씩(`synchronized`), 로그아웃은 문지기 3 | `LoginAttemptLimiterTests`, `AccountMatchApiTests` |
 | `POST /api/survey` | users, labels | 회원 줄 잠금 | `SurveyApiTests` |
-| `PUT /api/settings/nickname, password, situation, use-type, email-notify` | users (situation 은 labels 도) | 회원 줄 잠금 | `SettingsApiTests` (동시 바꾸기 10번씩) |
+| `PUT /api/settings/nickname, password, situation, use-type, email-notify` | users (situation 은 labels 도) | 회원 줄 잠금. 비밀번호는 BCrypt 를 잠그기 전에 하고, 잠근 뒤 확인한 해시와 같은지 비교(다르면 409) + 틀린 시도 15분에 5번 | `SettingsApiTests` (동시 바꾸기 10번씩), `PasswordChangeLockTests` |
 | `POST /api/labels`, `PUT /api/labels/{id}`, `PUT /api/labels/order` | labels | 회원 줄 잠금 + 유일 제약(회원, 이름) | `LabelApiTests` |
 | `DELETE /api/labels/{id}` | labels, day_labels | 회원 줄 잠금 | `LabelApiTests`, `CalendarApiTests` |
 | `PUT`·`DELETE /api/day-labels/{date}` | day_labels | 회원 줄 잠금 + 유일 제약(회원, 날짜) | `CalendarApiTests` (라벨 지우기와 동시 40번) |

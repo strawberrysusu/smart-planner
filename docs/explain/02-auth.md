@@ -136,7 +136,7 @@ String passwordHash = passwordEncoder.encode(rawPassword);
 5. `null`이면 `AuthController.java` 84줄에서 401과 "이메일 또는 비밀번호가 올바르지 않습니다."를 돌려줍니다. 이메일이 없는 경우와 비밀번호가 틀린 경우에 같은 문장을 씁니다. 다르게 답하면 아무 이메일이나 넣어 보면서 누가 가입했는지 알아낼 수 있기 때문입니다.
 6. 맞으면 88줄에서 시도 기록을 지우고 89줄에서 `startSession`을 부릅니다.
 
-`startSession`은 `AuthController.java` 130~138줄입니다.
+`startSession`은 `AuthController.java` 119~127줄입니다.
 
 ```java
 endSession(httpRequest);
@@ -145,9 +145,9 @@ HttpSession session = httpRequest.getSession(true);
 session.setAttribute(LoginSession.USER_ID, userId);
 ```
 
-- 132줄 `endSession`은 예전 세션이 있으면 버립니다.
-- 136줄 `getSession(true)`는 새 세션(사물함)을 만듭니다.
-- 137줄 `setAttribute`는 그 사물함에 "주인은 몇 번 회원"이라고 적습니다. 세션에 넣는 값은 이 회원 번호 하나뿐입니다.
+- 121줄 `endSession`은 예전 세션이 있으면 버립니다.
+- 125줄 `getSession(true)`는 새 세션(사물함)을 만듭니다.
+- 126줄 `setAttribute`는 그 사물함에 "주인은 몇 번 회원"이라고 적습니다. 세션에 넣는 값은 이 회원 번호 하나뿐입니다.
 
 이때 서버의 답에는 아래와 같은 줄이 붙어서 나갑니다.
 
@@ -155,7 +155,7 @@ session.setAttribute(LoginSession.USER_ID, userId);
 Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 ```
 
-이 줄을 만들어 붙이는 코드는 우리 저장소에 없습니다. 스프링 안에 들어 있는 웹 서버(톰캣)가 136줄을 보고 알아서 합니다. 브라우저는 이 줄을 보고 번호표를 저장합니다. `HttpOnly`와 `SameSite=Lax`는 `application.properties` 30줄과 33줄의 설정에서 온 것이고, 뜻은 아래 "번호표를 지키는 설정"에 적었습니다.
+이 줄을 만들어 붙이는 코드는 우리 저장소에 없습니다. 스프링 안에 들어 있는 웹 서버(톰캣)가 125줄을 보고 알아서 합니다. 브라우저는 이 줄을 보고 번호표를 저장합니다. `HttpOnly`와 `SameSite=Lax`는 `application.properties` 30줄과 33줄의 설정에서 온 것이고, 뜻은 아래 "번호표를 지키는 설정"에 적었습니다.
 
 마지막으로 화면에서는 `LoginForm.tsx` 27줄이 `onLoggedIn`을 부르고, `App.tsx` 251줄의 `setMe(user)`로 로그인한 사람이 기록되어, 280줄부터의 달력·팀·메뉴 화면이 보입니다(설문을 아직 안 했으면 264줄에서 설문부터). 같은 줄 근처의 `setCurrentUserId`(247줄)는 "이 탭은 이 회원의 화면"이라고 적어 두는 일이고, `tellOtherTabs`(252줄)는 같은 브라우저의 다른 탭에 로그인했다고 알리는 일입니다.
 
@@ -227,7 +227,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 메뉴 화면의 로그아웃 버튼(`MenuPage.tsx` 71줄)을 누르면 `App.tsx` 177줄의 `logout` 함수가 실행되고, 178줄에서 `POST /api/auth/logout`을 보냅니다.
 
-서버에서는 `AuthController.java` 113줄의 `logout`이 114줄에서 `endSession`을 부릅니다. `endSession`(141~146줄)의 144줄 `session.invalidate()`가 서버의 사물함을 없앱니다. 브라우저에 번호표가 남아 있어도 서버에 그 번호의 사물함이 없으므로 더는 쓸 수 없습니다.
+서버에서는 `AuthController.java` 113줄의 `logout`이 114줄에서 `endSession`을 부릅니다. `endSession`(130~135줄)의 133줄 `session.invalidate()`가 서버의 사물함을 없앱니다. 브라우저에 번호표가 남아 있어도 서버에 그 번호의 사물함이 없으므로 더는 쓸 수 없습니다.
 
 화면은 `App.tsx` 188~193줄에서 `me`를 `null`로 바꾸고 "로그아웃했습니다."와 함께 로그인 화면을 보여 줍니다. 그리고 194줄에서 같은 브라우저의 다른 탭에 "로그인 상태가 바뀌었다"고 알립니다. 다른 탭들도 바로 로그인 화면으로 바뀝니다.
 
@@ -256,7 +256,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 | 일 | 대신 하는 것 | 우리 코드에 보이는 것 |
 |---|---|---|
-| 번호표 쿠키를 만들어 답에 붙이고, 다음 요청의 번호표로 세션을 찾기 | 톰캣 (스프링 안의 웹 서버) | `AuthController.java` 136줄 `getSession(true)` |
+| 번호표 쿠키를 만들어 답에 붙이고, 다음 요청의 번호표로 세션을 찾기 | 톰캣 (스프링 안의 웹 서버) | `AuthController.java` 125줄 `getSession(true)` |
 | 번호표를 저장했다가 요청마다 붙이기 | 브라우저 | 없음 |
 | users 표 만들기 | Hibernate | `User.java`, `application.properties` 13줄 |
 | `findByEmail`, `existsByEmail`, `save`가 실제로 실행하는 SQL | Spring Data JPA와 Hibernate | `UserRepository.java` 16줄, 19줄 (`save`는 `JpaRepository`에 들어 있어서 우리 파일에는 없음) |

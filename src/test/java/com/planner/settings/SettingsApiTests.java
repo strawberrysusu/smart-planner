@@ -256,6 +256,43 @@ class SettingsApiTests {
         }
     }
 
+    // 독립 리뷰 D11: 지금 비밀번호를 끝없이 넣어 볼 수 있었다. 한 회원당 15분에 5번까지 (맞히면 처음부터)
+    @Test
+    void wrongCurrentPasswordIsLimitedPerAccount() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "set-pw-limit@example.com", "제한", "STUDENT", "SOLO");
+        MockHttpSession other = TestAccounts.surveyed(mvc, "set-pw-limit2@example.com", "다른사람", "STUDENT", "SOLO");
+
+        for (int i = 0; i < SettingsController.PASSWORD_CHECK_LIMIT; i++) {
+            putJson(me, "/api/settings/password", "{\"currentPassword\":\"guess" + i + "\",\"newPassword\":\"new-password-1\"}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("지금 비밀번호가 맞지 않습니다."));
+        }
+        // 6번째는 맞는 비밀번호여도 비교하지 않고 429
+        putJson(me, "/api/settings/password", "{\"currentPassword\":\"password1\",\"newPassword\":\"new-password-1\"}")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Retry-After", "900"))
+                .andExpect(jsonPath("$.message").value("지금 비밀번호를 너무 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요."));
+        // 비밀번호는 그대로다
+        mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"set-pw-limit@example.com\",\"password\":\"password1\"}"))
+                .andExpect(status().isOk());
+
+        // 다른 회원은 막히지 않는다. 4번 틀린 뒤 맞히면 횟수가 지워져서 다시 5번까지 틀릴 수 있다
+        for (int i = 0; i < SettingsController.PASSWORD_CHECK_LIMIT - 1; i++) {
+            putJson(other, "/api/settings/password", "{\"currentPassword\":\"guess" + i + "\",\"newPassword\":\"new-password-1\"}")
+                    .andExpect(status().isBadRequest());
+        }
+        putJson(other, "/api/settings/password", "{\"currentPassword\":\"password1\",\"newPassword\":\"new-password-1\"}")
+                .andExpect(status().isNoContent());
+        for (int i = 0; i < SettingsController.PASSWORD_CHECK_LIMIT; i++) {
+            putJson(other, "/api/settings/password", "{\"currentPassword\":\"again" + i + "\",\"newPassword\":\"new-password-2\"}")
+                    .andExpect(status().isBadRequest());
+        }
+        putJson(other, "/api/settings/password", "{\"currentPassword\":\"new-password-1\",\"newPassword\":\"new-password-2\"}")
+                .andExpect(status().isTooManyRequests());
+    }
+
     @Test
     void needsLoginAndHeader() throws Exception {
         mvc.perform(get("/api/settings")).andExpect(status().isUnauthorized());

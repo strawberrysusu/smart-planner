@@ -3,7 +3,6 @@ package com.planner.auth;
 import java.time.Duration;
 
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.planner.common.TooManyAttempts;
 import com.planner.user.User;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -75,7 +75,7 @@ public class AuthController {
         String ip = httpRequest.getRemoteAddr();
         Duration wait = loginAttemptLimiter.checkAndCount(email, ip);
         if (wait != null) {
-            return tooManyAttempts(wait);
+            return TooManyAttempts.answer(wait, "로그인 시도가 너무 많습니다.");
         }
 
         // 없는 이메일이든 틀린 비밀번호든 똑같은 문장으로 답한다. 어느 쪽이 틀렸는지 알려 주지 않는다
@@ -113,17 +113,6 @@ public class AuthController {
     public ResponseEntity<Void> logout(HttpServletRequest httpRequest) {
         endSession(httpRequest);
         return ResponseEntity.noContent().build();
-    }
-
-    // 429 (요청이 너무 많음). 몇 분 뒤에 다시 하면 되는지 문장으로 알려 주고,
-    // 같은 내용을 초 단위로 Retry-After 머리글에도 적는다
-    private ResponseEntity<MessageResponse> tooManyAttempts(Duration wait) {
-        long seconds = wait.toSeconds() + (wait.toNanosPart() > 0 ? 1 : 0);
-        seconds = Math.max(1, seconds);
-        long minutes = (seconds + 59) / 60;
-        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
-                .body(new MessageResponse("로그인 시도가 너무 많습니다. " + minutes + "분 뒤에 다시 시도해 주세요."));
     }
 
     // 로그인 성공 시 세션을 새로 만든다

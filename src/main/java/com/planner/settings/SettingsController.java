@@ -1,5 +1,7 @@
 package com.planner.settings;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -15,6 +17,8 @@ import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.auth.SignupValidator;
 import com.planner.auth.UserResponse;
+import com.planner.common.AttemptLimiter;
+import com.planner.common.TooManyAttempts;
 import com.planner.label.Label;
 import com.planner.label.LabelService;
 import com.planner.notification.ReminderMailer;
@@ -27,6 +31,7 @@ import com.planner.settings.SettingsResponses.SettingsResponse;
 import com.planner.settings.SettingsResponses.SituationRequest;
 import com.planner.settings.SettingsResponses.SituationResponse;
 import com.planner.settings.SettingsResponses.UseTypeRequest;
+import com.planner.settings.SettingsService.PasswordChange;
 import com.planner.settings.SettingsService.SituationChange;
 import com.planner.survey.SurveyService;
 import com.planner.team.TeamService;
@@ -43,19 +48,24 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/settings")
 public class SettingsController {
 
+    // 지금 비밀번호 확인: 한 회원당 15분에 5번까지 (서버 메모리에만 기록, AttemptLimiter 참고)
+    static final int PASSWORD_CHECK_LIMIT = 5;
+
     private final SettingsService settingsService;
     private final LabelService labelService;
     private final SurveyService surveyService;
     private final ReminderMailer reminderMailer;
     private final TeamService teamService;
+    private final AttemptLimiter passwordChecks;
 
     public SettingsController(SettingsService settingsService, LabelService labelService, SurveyService surveyService,
-            ReminderMailer reminderMailer, TeamService teamService) {
+            ReminderMailer reminderMailer, TeamService teamService, Clock clock) {
         this.settingsService = settingsService;
         this.labelService = labelService;
         this.surveyService = surveyService;
         this.reminderMailer = reminderMailer;
         this.teamService = teamService;
+        this.passwordChecks = new AttemptLimiter(clock, PASSWORD_CHECK_LIMIT, Duration.ofMinutes(15));
     }
 
     // 설정 화면에 필요한 것을 한 번에
@@ -84,7 +94,9 @@ public class SettingsController {
         return ResponseEntity.ok(UserResponse.from(user));
     }
 
-    // 비밀번호 바꾸기. 지금 비밀번호를 한 번 더 확인한다 (자리를 비운 사이에 남이 바꾸지 못하게)
+    // 비밀번호 바꾸기. 지금 비밀번호를 한 번 더 확인한다 (자리를 비운 사이에 남이 바꾸지 못하게).
+    // 지금 비밀번호 확인은 한 회원당 15분에 5번까지다. 넘으면 비밀번호를 비교하지 않고 429 로 돌려보낸다
+    // (독립 리뷰 D11: 로그인해 둔 채 두고 간 PC 에서 남이 지금 비밀번호를 끝없이 넣어 볼 수 있었다)
     @PutMapping("/password")
     public ResponseEntity<?> password(@RequestBody PasswordRequest request, HttpServletRequest httpRequest) {
         if (request == null || request.currentPassword() == null || request.currentPassword().isEmpty()) {
@@ -94,11 +106,23 @@ public class SettingsController {
         if (error != null) {
             return message(HttpStatus.BAD_REQUEST, error);
         }
-        boolean changed = settingsService.changePassword(LoginSession.getUserId(httpRequest),
-                request.currentPassword(), request.newPassword());
-        if (!changed) {
+        Long userId = LoginSession.getUserId(httpRequest);
+        String key = String.valueOf(userId);
+        // BCrypt 를 하기 전에 센다. 그래서 같은 순간에 많이 보내도 5번을 넘겨 비교하지 못한다
+        Duration wait = passwordChecks.checkAndCount(key);
+        if (wait != null) {
+            return TooManyAttempts.answer(wait, "지금 비밀번호를 너무 여러 번 틀렸습니다.");
+        }
+        PasswordChange result = settingsService.tryChangePassword(userId, request.currentPassword(),
+                request.newPassword());
+        if (result == PasswordChange.WRONG_PASSWORD) {
             // 401 이 아니라 400 으로 답한다. 화면은 401 을 "로그인이 풀렸다"로 알아듣기 때문이다
             return message(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
+        }
+        // 지금 비밀번호는 맞았으므로 틀린 횟수는 지운다
+        passwordChecks.forget(key);
+        if (result == PasswordChange.CHANGED_ELSEWHERE) {
+            return message(HttpStatus.CONFLICT, "그사이 다른 곳에서 비밀번호가 바뀌어서 바꾸지 않았습니다. 바뀐 비밀번호로 다시 해 주세요.");
         }
         // 세션 번호표를 새것으로 바꾼다. 로그인은 그대로 유지된다
         httpRequest.changeSessionId();
