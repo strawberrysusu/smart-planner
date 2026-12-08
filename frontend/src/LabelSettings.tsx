@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api } from './api'
+import { ACCOUNT_CHANGED, api } from './api'
 import { COLOR_CHOICES, colorOf } from './labelColors'
 import type { LabelList, LabelSetting } from './types'
 
@@ -8,10 +8,11 @@ type Props = {
   limit: number // 최대 라벨 수
   nameMax: number // 라벨 이름 최대 글자 수
   onChange: (labels: LabelSetting[]) => void // 서버가 돌려준 바뀐 뒤의 라벨 목록을 알려 준다
+  onStale: () => void // 다른 탭에서 라벨이 바뀐 것 같을 때 라벨 목록을 다시 받아 온다
 }
 
 // 설정의 "라벨 관리": 이름·색 바꾸기, 새로 만들기, 지우기, 순서 바꾸기
-function LabelSettings({ labels, limit, nameMax, onChange }: Props) {
+function LabelSettings({ labels, limit, nameMax, onChange, onStale }: Props) {
   // 고치고 있는 라벨 번호 (없으면 null)와 고치는 칸의 값
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
@@ -37,6 +38,10 @@ function LabelSettings({ labels, limit, nameMax, onChange }: Props) {
       return true
     }
     setError(result.message)
+    // 404(없는 라벨), 409(목록이 바뀜, 같은 이름, 20개)는 다른 탭에서 라벨이 바뀌었을 수 있다. 목록을 새로 받아 온다
+    if ((result.status === 404 || result.status === 409) && result.code !== ACCOUNT_CHANGED) {
+      onStale()
+    }
     return false
   }
 

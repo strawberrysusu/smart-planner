@@ -819,6 +819,12 @@ button:disabled {
   border-radius: 8px;
 }
 
+/* 흰 상자 밖(회색 바탕 위)에 놓는 안내 상자 */
+.notice-box.on-page {
+  background: var(--surface);
+  border: 1px solid #e3e6eb;
+}
+
 /* 체크 상자와 글자가 한 줄인 칸 */
 .check {
   flex-direction: row;

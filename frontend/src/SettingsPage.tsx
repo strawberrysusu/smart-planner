@@ -81,6 +81,7 @@ function SettingsPage({ onMeChange, onBack }: Props) {
             limit={data.labelLimit}
             nameMax={data.labelNameMax}
             onChange={changeLabels}
+            onStale={reloadLabels}
           />
         </div>
       )}

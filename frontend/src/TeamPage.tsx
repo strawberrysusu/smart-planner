@@ -87,7 +87,8 @@ function TeamPage({ meId }: { meId: number }) {
   }
 
   if (team === null) {
-    return <NoTeam onJoined={setTeam} onTeamChanged={teamChanged} />
+    // error = 다른 화면에서 팀이 바뀌어 "팀 없음"으로 돌아왔을 때의 안내
+    return <NoTeam notice={error} onJoined={setTeam} onTeamChanged={teamChanged} />
   }
 
   return (
@@ -122,11 +123,12 @@ function TeamPage({ meId }: { meId: number }) {
 
 // 팀이 없을 때: 팀 만들기와 초대 코드로 들어가기
 type NoTeamProps = {
+  notice: string // 위에 보여 줄 안내 (없으면 빈 글자)
   onJoined: (team: Team) => void
   onTeamChanged: (message: string) => void // 다른 화면에서 이미 팀에 들어간 것을 알았을 때
 }
 
-function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
+function NoTeam({ notice, onJoined, onTeamChanged }: NoTeamProps) {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -168,7 +170,12 @@ function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
       </div>
       <p className="sub">팀을 만들면 초대 코드가 생겨요. 코드를 받은 친구가 들어오면 서로의 달력을 같이 볼 수 있어요.</p>
       {/* 들어가기 전에 무엇이 보이는지 분명히 알려 준다 (지난 일정도 보인다) */}
-      <p className="notice-box">{SHARING_NOTICE}</p>
+      <p className="notice-box on-page">{SHARING_NOTICE}</p>
+      {notice !== '' && (
+        <p className="error" role="alert">
+          {notice}
+        </p>
+      )}
 
       {error !== '' && (
         <p className="error" role="alert">
@@ -269,6 +276,9 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
         }
         setData(result.data)
         onMembers(result.data.members.map((m) => ({ id: m.userId, nickname: m.nickname })))
+      } else if (result.status === 404) {
+        // 404 = 지금은 팀이 없다 (다른 화면에서 팀을 나갔거나, 마지막 사람이 나가 팀이 지워짐)
+        onTeamChanged('팀 정보가 바뀌었습니다. 지금은 들어가 있는 팀이 없어요.')
       } else {
         setLoadError(result.message)
       }

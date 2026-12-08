@@ -68,10 +68,12 @@ function CalendarPage() {
     setEditingId(null)
   }
 
-  // 실패한 까닭이 "화면이 낡아서"(다른 탭에서 라벨이 지워짐, 일정이 지워짐)면 이 달을 다시 받아 온다
+  // 실패한 까닭이 "화면이 낡아서"(다른 탭에서 라벨이 지워짐, 일정이 지워짐)면 이 달을 다시 받아 온다.
+  // 고치던 일정이 없어졌을 수 있으므로 고치기 칸도 닫는다 (닫지 않으면 "일정 추가" 칸까지 숨은 채로 남는다)
   function showError(result: { message: string; status: number; code: string }, staleStatus: number) {
     setPanelError(result.message)
     if (result.status === staleStatus && result.code !== ACCOUNT_CHANGED) {
+      setEditingId(null)
       setReloadKey((n) => n + 1)
     }
   }
