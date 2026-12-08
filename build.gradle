@@ -72,6 +72,10 @@ def npmBuild = tasks.register('npmBuild', Exec) {
     inputs.dir('frontend/public')
     inputs.files('frontend/index.html', 'frontend/package.json', 'frontend/package-lock.json',
             'frontend/vite.config.ts', 'frontend/tsconfig.json', 'frontend/tsconfig.app.json', 'frontend/tsconfig.node.json')
+    // 메뉴의 "단어 학습" 링크 주소(VITE_VOCA_URL)는 빌드할 때 화면 파일에 들어간다.
+    // 환경 변수나 frontend/.env 파일로 주소를 바꾸면 화면을 다시 빌드하도록 Gradle 에 알려 준다 (없는 파일은 "없음"으로 기억한다)
+    inputs.property('vocaUrl', providers.environmentVariable('VITE_VOCA_URL').orElse(''))
+    inputs.files('frontend/.env', 'frontend/.env.local', 'frontend/.env.production', 'frontend/.env.production.local')
     outputs.dir('frontend/dist')
 }
 

@@ -191,6 +191,14 @@ Codex 검산 뒤에 한 번 더 받은 독립 리뷰에서, 낡은 화면이 "�
 | `POST /api/teams/leave` | team_members, teams | 팀 줄 잠금 + 화면이 보던 팀 번호와 비교 | `TeamApiTests` (두 사람 동시 15번, 옛 화면) |
 | `GET /api/teams/me` (지워진 팀을 가리키는 줄 정리) | team_members | 세션 회원만. 위의 잠금 뒤로는 생기지 않는 줄이라 안전장치로만 둠 | `TeamApiTests` |
 | 서버를 켤 때 기본 라벨 채우기 | preset_labels | 서버가 켜질 때 한 번, 표가 비어 있을 때만 | `SurveyApiTests` |
+| `POST /api/recommend/start`, `POST /api/interview/start` (처음 한 번 기본 목록 복사, 09·10번 글) | preset_copies, recommend_categories, recommend_items, interview_questions (새 줄) | 회원 줄 잠금 + "받았다" 표시 + 유일 제약(회원, 종류) | `RecommendApiTests`, `InterviewApiTests` (동시 4번 → 한 번만 복사) |
+| `POST /api/recommend/categories/{id}/items`, `DELETE /api/recommend/items/{id}` | recommend_items | 회원 줄 잠금 + 유일 제약(목록, 이름) | `RecommendApiTests` (30개 앞에서 동시 4개) |
+| `POST /api/interview/questions`, `DELETE /api/interview/questions/{id}` | interview_questions | 회원 줄 잠금 + 유일 제약(회원, 질문) | `InterviewApiTests` (50개 앞에서 동시 4개) |
+| `PUT /api/interview/questions/{id}/answer` | interview_questions.answer | 회원 줄 잠금 + 판 번호 비교 (읽어 간 번호와 다르면 409, 10번 글) | `InterviewApiTests` (같은 판 번호로 동시 저장 10번 → 매번 하나만) |
+| `POST /api/interview/questions/{id}/practice` | interview_questions.practice_count | 회원 줄 잠금 | `InterviewApiTests` (동시 5번 → 5번 다 셈) |
+| `POST /api/goals`, `PUT /api/goals/{id}/done`, `DELETE /api/goals/{id}` | goals | 회원 줄 잠금 + 유일 제약(회원, 이름) | `GoalApiTests` (20개 앞에서 동시 4개, 다 했음+지우기 동시 10번) |
+| 서버를 켤 때 기본 추천 항목·면접 질문 채우기 | preset_recommend_items, preset_interview_questions | 서버가 켜질 때 한 번, 표가 비어 있을 때만 | `RecommendApiTests`, `InterviewApiTests` |
+| "오늘 일정에 넣기" (추천 화면) | schedules (새 줄) | 위의 `POST /api/schedules`와 같은 주소 | `CalendarApiTests` |
 
 잠그는 순서도 정해 두었습니다. 두 일이 서로 상대가 잠근 줄을 기다리면 둘 다 영원히 멈추기 때문입니다(교착). 회원 줄을 잠그는 일은 회원 줄 하나만, 일정 넣기·고치기는 회원 줄 → 일정 줄, 팀 일은 언제나 팀 줄을 번호로 먼저 잠그고 그다음 팀원 줄을 바꿉니다. 거꾸로 잠그는 곳은 없습니다. 1분 알림 작업은 일정 줄만 건드립니다.
 

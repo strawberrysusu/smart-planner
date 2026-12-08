@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api } from './api'
 import { countLetters } from './letters'
 import { clockText, durationText, PRACTICE_SECONDS, secondsLeft } from './practice'
@@ -45,6 +45,9 @@ function InterviewPractice({
   const [saving, setSaving] = useState(false)
   const [answerError, setAnswerError] = useState('')
   const [answerStatus, setAnswerStatus] = useState('')
+  // 이 칸이 아직 화면에 있는지. 저장 답이 늦게 와서 그사이 칸이 닫혔으면(다른 질문을 펼침),
+  // 이 칸의 "저장하지 않은 글" 표시를 바꾸지 않는다 (지금 펼친 다른 질문의 표시를 잘못 바꾸지 않게)
+  const alive = useRef(true)
 
   const running = startedAt !== null
   const left = running ? secondsLeft(startedAt, seconds, now) : seconds
@@ -95,7 +98,9 @@ function InterviewPractice({
   // 이 칸이 사라질 때(질문을 접거나, 다른 탭에서 지워져 목록에서 빠질 때) "저장하지 않은 글", "재는 중" 표시를 내려 둔다.
   // 그래야 사라진 칸 때문에 다른 질문을 펼칠 때 쓸데없는 확인 창이 뜨지 않는다
   useEffect(() => {
+    alive.current = true
     return () => {
+      alive.current = false
       onDirtyChange(false)
       onPracticingChange(false)
     }
@@ -145,36 +150,41 @@ function InterviewPractice({
       answer: sent,
       revision: base.revision,
     })
-    setSaving(false)
     const saved = result.data
     if (result.ok && saved !== null) {
+      // 저장된 답은 칸이 닫혔어도 목록에 넣는다 (더 새 값만 들어간다)
+      onUpdated(saved)
+      if (!alive.current) {
+        return
+      }
       setBase({ answer: saved.answer, revision: saved.answerRevision })
       // 서버가 앞뒤 빈칸을 뗀 답으로 칸을 맞춘다 (저장하는 동안 칸이 잠겨 있어서 그사이 쓴 글은 없다)
       setDraft(saved.answer)
       onDirtyChange(unsaved !== null)
-      onUpdated(saved)
       setAnswerStatus(saved.answer === '' ? '답을 지웠어요.' : '답을 저장했어요.')
+    } else if (!alive.current) {
+      // 칸이 이미 닫혔다 (넘어갈 때 "저장하지 않고 넘어갈까요?"에 그렇다고 했다). 할 일이 없다
       return
-    }
-    setAnswerError(result.message)
-    if (result.code === ACCOUNT_CHANGED) {
-      return
-    }
-    if (result.status === 409) {
-      // 다른 탭(또는 다른 기기)에서 먼저 저장한 답이 있다. 그 답을 모르고 덮어쓰지 않도록,
-      // 최신 답을 받아 와서 답 칸에 넣고, 내가 쓴 글은 아래 "저장하지 못한 내 글"에 남겨 둔다
-      const fresh = await onReload()
-      const latest = fresh?.questions.find((q) => q.id === questionId)
-      if (latest !== undefined) {
-        setUnsaved(sent)
-        setDraft(latest.answer)
-        setBase({ answer: latest.answer, revision: latest.answerRevision })
-        onDirtyChange(true)
+    } else {
+      setAnswerError(result.message)
+      if (result.status === 409 && result.code !== ACCOUNT_CHANGED) {
+        // 다른 탭(또는 다른 기기)에서 먼저 저장한 답이 있다. 그 답을 모르고 덮어쓰지 않도록,
+        // 최신 답을 받아 와서 답 칸에 넣고, 내가 쓴 글은 아래 "저장하지 못한 내 글"에 남겨 둔다.
+        // 받아 오는 동안에도 답 칸을 잠가 둔다 (그사이 쓴 글이 최신 답에 덮이지 않게)
+        const fresh = await onReload()
+        const latest = fresh?.questions.find((q) => q.id === questionId)
+        if (latest !== undefined && alive.current) {
+          setUnsaved(sent)
+          setDraft(latest.answer)
+          setBase({ answer: latest.answer, revision: latest.answerRevision })
+          onDirtyChange(true)
+        }
+      } else if (result.status === 404 && result.code !== ACCOUNT_CHANGED) {
+        // 다른 탭에서 이 질문을 지웠다 (이 칸은 닫히므로 안내는 목록 위에 보인다)
+        onReload(result.message)
       }
-    } else if (result.status === 404) {
-      // 다른 탭에서 이 질문을 지웠다 (이 칸은 닫히므로 안내는 목록 위에 보인다)
-      onReload(result.message)
     }
+    setSaving(false)
   }
 
   // "저장하지 못한 내 글"을 답 칸에 다시 넣는다. 이제 저장하면 방금 받아 온 최신 답 대신 이 글이 들어간다 (내가 보고 고른 일)

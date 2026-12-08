@@ -793,6 +793,12 @@ button:disabled {
   background: var(--bg);
 }
 
+/* 다른 사이트로 가는 메뉴 항목 (단어 학습). 버튼으로 된 항목과 같은 모양으로 보이게 밑줄을 없앤다 */
+a.menu-item {
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
 .menu-item-name {
   display: block;
   font-size: 16px;
@@ -1293,6 +1299,92 @@ button:disabled {
 
 .unsaved-box p {
   margin: 0;
+}
+
+/* ========== 목표 ========== */
+
+.goals {
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.goal-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 목표 한 줄: [체크 + 이름] [D-day + 날짜] [지우기]. 좁은 휴대폰에서는 D-day 와 지우기가 둘째 줄로 내려간다 */
+.goal-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid #eef0f3;
+}
+
+.goal-check {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.goal-title {
+  overflow-wrap: anywhere;
+}
+
+/* 다 한 목표는 흐리게, 가운데 줄 */
+.goal-list > li.done .goal-title {
+  color: var(--text-sub);
+  text-decoration: line-through;
+}
+
+.goal-when {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* D-day 표시. 7일 안이면 주황, 그날이면 파랑 바탕, 지났으면 회색, 다 했으면 초록 */
+.dday {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--accent);
+  background: #e9effc;
+}
+
+.dday.soon {
+  color: #8a4b00;
+  background: #fdf0e6;
+}
+
+.dday.today {
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.dday.past {
+  color: var(--text-sub);
+  background: #eef0f3;
+}
+
+.dday.done {
+  color: #1b5e3a;
+  background: #e3f1e8;
+}
+
+.goal-new {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 /* ========== 알림 (오른쪽 위의 종 버튼) ========== */

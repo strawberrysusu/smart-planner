@@ -49,6 +49,20 @@ export function practiceSummary(count: number, lastDate: string | null) {
 // 질문 하나에 서버가 준 새 값(답 저장, 연습 기록의 답)을 합친다.
 // 답은 저장 번호(answerRevision)가, 연습은 횟수(practiceCount)가 늘기만 하므로 더 큰 쪽이 더 새 값이다.
 // 그래서 늦게 도착한 옛 답이 그 뒤에 받은 새 값을 덮지 않는다
+// 서버가 준 질문 목록 전부(incoming)를 화면이 가진 목록(previous)과 합친다.
+// 목록에는 서버가 준 질문만 남지만(지워진 질문은 빠진다), 같은 질문은 mergeQuestion 으로 더 새 값을 고른다.
+// 예: 답 저장이 끝나기 직전에 서버가 읽은 목록이 저장의 답보다 늦게 도착해도, 방금 저장한 답이 옛 답으로 돌아가지 않는다
+export function mergeList<T extends Progress & { id: number }>(previous: T[] | undefined, incoming: T[]): T[] {
+  if (previous === undefined) {
+    return incoming
+  }
+  const byId = new Map(previous.map((q) => [q.id, q]))
+  return incoming.map((q) => {
+    const old = byId.get(q.id)
+    return old === undefined ? q : mergeQuestion(old, q)
+  })
+}
+
 export function mergeQuestion<T extends Progress>(current: T, incoming: T): T {
   const newerAnswer = incoming.answerRevision >= current.answerRevision
   const newerPractice = incoming.practiceCount >= current.practiceCount

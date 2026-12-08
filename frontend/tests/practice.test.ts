@@ -1,7 +1,15 @@
 // 면접 연습의 계산(src/practice.ts)을 확인한다
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { clockText, durationText, mergeQuestion, PRACTICE_SECONDS, practiceSummary, secondsLeft } from '../src/practice.ts'
+import {
+  clockText,
+  durationText,
+  mergeList,
+  mergeQuestion,
+  PRACTICE_SECONDS,
+  practiceSummary,
+  secondsLeft,
+} from '../src/practice.ts'
 
 test('고를 수 있는 연습 시간은 60, 90, 120초', () => {
   assert.deepEqual(PRACTICE_SECONDS, [60, 90, 120])
@@ -47,4 +55,24 @@ test('늦게 온 옛 값은 새 값을 덮지 않는다', () => {
   assert.deepEqual(mergeQuestion(now, saved), { ...now, answer: '더 새 답', answerRevision: 4 })
   // 둘 다 같으면 그대로
   assert.deepEqual(mergeQuestion(now, { ...now }), now)
+})
+
+test('목록 전부를 받아도 방금 저장한 새 값은 남고, 지워진 질문은 빠지고, 새 질문은 들어온다', () => {
+  const q = (id: number, answer: string, answerRevision: number, practiceCount: number) => ({
+    id,
+    question: `질문 ${id}`,
+    answer,
+    answerRevision,
+    practiceCount,
+    lastPracticedOn: practiceCount === 0 ? null : '2026-12-09',
+  })
+  // 화면: 1번 질문의 답을 방금 저장했다(판 2). 서버의 목록은 그 저장 전에 읽혔다(판 1)
+  const screen = [q(1, '방금 저장한 답', 2, 0), q(2, '', 0, 3)]
+  const late = [q(1, '옛 답', 1, 1), q(3, '', 0, 0)]
+  assert.deepEqual(mergeList(screen, late), [
+    { ...q(1, '방금 저장한 답', 2, 1) },
+    q(3, '', 0, 0),
+  ])
+  // 처음 받을 때는 그대로
+  assert.deepEqual(mergeList(undefined, late), late)
 })

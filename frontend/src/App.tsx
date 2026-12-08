@@ -11,6 +11,7 @@ import {
   type User,
 } from './api'
 import CalendarPage from './CalendarPage'
+import { canLeavePage } from './leaveGuard'
 import LoginForm from './LoginForm'
 import MenuPage from './MenuPage'
 import NotificationBell from './NotificationBell'
@@ -180,6 +181,14 @@ function App() {
     }
   }, [recheckAccount])
 
+  // 아래·왼쪽 메뉴로 다른 칸에 간다. 지금 화면에 저장하지 않은 글이 있으면(면접 연습의 답) 먼저 물어본다 (leaveGuard.ts)
+  function goTo(next: Tab) {
+    if (next !== tab && !canLeavePage()) {
+      return
+    }
+    setTab(next)
+  }
+
   // 다른 탭에 "이 브라우저의 로그인 상태가 바뀌었다"고 알린다
   function tellOtherTabs() {
     channel.current?.postMessage('changed')
@@ -301,14 +310,14 @@ function App() {
       {/* 휴대폰에서는 아래 메뉴, PC에서는 왼쪽 메뉴 (모양은 App.css 가 정한다) */}
       <nav className="nav" aria-label="메뉴">
         <p className="nav-brand">스마트 플래너</p>
-        <button type="button" aria-current={tab === 'calendar' ? 'page' : undefined} onClick={() => setTab('calendar')}>
+        <button type="button" aria-current={tab === 'calendar' ? 'page' : undefined} onClick={() => goTo('calendar')}>
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <rect x="4" y="5" width="16" height="15" rx="2"></rect>
             <path d="M4 10h16M9 3v4M15 3v4"></path>
           </svg>
           내 캘린더
         </button>
-        <button type="button" aria-current={tab === 'team' ? 'page' : undefined} onClick={() => setTab('team')}>
+        <button type="button" aria-current={tab === 'team' ? 'page' : undefined} onClick={() => goTo('team')}>
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="9" cy="9" r="3"></circle>
             <circle cx="17" cy="10" r="2.5"></circle>
@@ -316,7 +325,7 @@ function App() {
           </svg>
           팀
         </button>
-        <button type="button" aria-current={tab === 'recommend' ? 'page' : undefined} onClick={() => setTab('recommend')}>
+        <button type="button" aria-current={tab === 'recommend' ? 'page' : undefined} onClick={() => goTo('recommend')}>
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <rect x="4" y="4" width="16" height="16" rx="3"></rect>
             <circle cx="9" cy="9" r="1.2" fill="currentColor"></circle>
@@ -326,7 +335,7 @@ function App() {
           </svg>
           추천
         </button>
-        <button type="button" aria-current={tab === 'menu' ? 'page' : undefined} onClick={() => setTab('menu')}>
+        <button type="button" aria-current={tab === 'menu' ? 'page' : undefined} onClick={() => goTo('menu')}>
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 7h14M5 12h14M5 17h14"></path>
           </svg>

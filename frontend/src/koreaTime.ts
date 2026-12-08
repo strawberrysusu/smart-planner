@@ -26,6 +26,11 @@ export function seoulToday(now: Date) {
   return seoulParts(now).date
 }
 
+// 지금 이 순간의 한국 날짜 (화면에서 쓰는 짧은 이름. 테스트는 위의 seoulToday 에 정해 둔 때를 넣어서 한다)
+export function seoulTodayNow() {
+  return seoulToday(new Date())
+}
+
 // "오늘 일정에 넣기"의 처음 시간: 다음 정각부터 한 시간. 예: 14:20 이면 15:00 ~ 16:00.
 // 밤 11시가 넘으면 다음 정각이 내일 0시라서, 오늘 23:00 ~ 00:00(다음 날 0시에 끝남)으로 둔다
 export function nextHourRange(now: Date) {

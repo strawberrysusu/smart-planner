@@ -155,6 +155,21 @@ export type InterviewData = {
   answerMax: number // 답 최대 글자 수
 }
 
+// 목표 하나. targetDate = "2027-03-31" (없으면 null), done = 다 했는지
+export type Goal = {
+  id: number
+  title: string
+  targetDate: string | null
+  done: boolean
+}
+
+// 목표 화면이 받는 값. goals 는 만든 순서로 온다 (보여 줄 순서는 goals.ts 의 sortGoals 가 정한다)
+export type GoalList = {
+  goals: Goal[]
+  limit: number // 최대 목표 수
+  titleMax: number // 목표 이름 최대 글자 수
+}
+
 // 설정 화면을 열 때 한 번에 받는 값
 export type SettingsData = {
   user: User

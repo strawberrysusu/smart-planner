@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import InterviewPractice from './InterviewPractice'
-import { mergeQuestion, practiceSummary } from './practice'
+import { setLeaveGuard } from './leaveGuard'
+import { mergeList, mergeQuestion, practiceSummary } from './practice'
 import type { InterviewData, InterviewQuestion } from './types'
 
 type Props = {
@@ -66,7 +67,8 @@ function InterviewPage({ onBack }: Props) {
       return null
     }
     const next = result.data
-    setData(next)
+    // 목록 전부를 바꾸되, 그사이 받은 더 새 답·연습 기록은 남긴다 (practice.ts 의 mergeList)
+    setData((prev) => ({ ...next, questions: mergeList(prev?.questions, next.questions) }))
     setOpenId((id) => (id !== null && next.questions.some((q) => q.id === id) ? id : null))
     return next
   }, [])
@@ -88,7 +90,7 @@ function InterviewPage({ onBack }: Props) {
   }, [])
 
   // 펼친 질문을 떠나도 되는지 묻는다. 저장하지 않은 글이나 재고 있는 시간이 있으면 확인 창을 띄운다
-  function canLeave() {
+  const canLeave = useCallback(() => {
     if (practicing.current && !window.confirm('연습 시간을 재고 있어요. 멈추고 넘어갈까요? (이번 연습은 세지 않아요)')) {
       return false
     }
@@ -98,7 +100,23 @@ function InterviewPage({ onBack }: Props) {
     dirty.current = false
     practicing.current = false
     return true
-  }
+  }, [])
+
+  // 이 화면이 떠 있는 동안: 아래·왼쪽 메뉴로 다른 칸에 갈 때도 위의 canLeave 로 묻고(App 이 leaveGuard 로 부른다),
+  // 저장하지 않은 글이 있으면 새로고침하거나 브라우저 탭을 닫을 때 브라우저가 "떠날까요?"를 묻게 한다
+  useEffect(() => {
+    setLeaveGuard(canLeave)
+    function onBeforeUnload(event: BeforeUnloadEvent) {
+      if (dirty.current) {
+        event.preventDefault()
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => {
+      setLeaveGuard(null)
+      window.removeEventListener('beforeunload', onBeforeUnload)
+    }
+  }, [canLeave])
 
   // 질문을 누르면 펼치고, 펼친 질문을 다시 누르면 접는다
   function toggle(id: number) {
@@ -121,8 +139,9 @@ function InterviewPage({ onBack }: Props) {
     if (mine !== latest.current) {
       return false
     }
-    if (result.ok && result.data !== null) {
-      setData(result.data)
+    const next = result.data
+    if (result.ok && next !== null) {
+      setData((prev) => ({ ...next, questions: mergeList(prev?.questions, next.questions) }))
       setStatus(done)
       return true
     }

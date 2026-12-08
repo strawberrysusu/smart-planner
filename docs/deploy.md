@@ -155,6 +155,8 @@ git status --short; git log --oneline -1
 .\gradlew.bat test bootJar
 ```
 
+메뉴의 "단어 학습" 링크를 보이게 하려면 이 명령 전에 `frontend/.env.production.local`에 `VITE_VOCA_URL=https://단어-사이트-주소` 한 줄을 적어 둡니다(깃허브에 올라가지 않는 파일). 없으면 링크 없이 빌드됩니다. 자세한 것은 `docs/explain/11-goals.md`.
+
 ```powershell
 scp build\libs\smart-planner.jar vocamaster-aws:smart-planner/app/smart-planner.jar
 ```
