@@ -57,9 +57,11 @@ export type MemberMonth = {
   schedules: Schedule[]
 }
 
-// 팀 캘린더 한 달 치
+// 팀 캘린더 한 달 치. teamId, teamName = 어느 팀의 달력인지 (서버가 지금 내 팀으로 찾은 팀)
 export type TeamMonth = {
   month: string
+  teamId: number
+  teamName: string
   members: MemberMonth[]
 }
 

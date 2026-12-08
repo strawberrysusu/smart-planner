@@ -24,8 +24,8 @@ public final class TeamResponses {
     public record MemberResponse(Long id, String nickname) {
     }
 
-    // 팀 캘린더 한 달 치: 팀원마다 라벨, 날짜별 라벨, 일정
-    public record TeamMonthResponse(String month, List<MemberMonth> members) {
+    // 팀 캘린더 한 달 치: 어느 팀인지(teamId, teamName)와 팀원마다 라벨, 날짜별 라벨, 일정
+    public record TeamMonthResponse(String month, Long teamId, String teamName, List<MemberMonth> members) {
     }
 
     public record MemberMonth(Long userId, String nickname, List<LabelResponse> labels,
@@ -38,6 +38,10 @@ public final class TeamResponses {
 
     // 팀에 들어갈 때 화면이 보내는 값
     public record JoinTeamRequest(String inviteCode) {
+    }
+
+    // 팀에서 나갈 때 화면이 보내는 값: 화면이 보여 주고 있던 팀의 번호
+    public record LeaveTeamRequest(Long teamId) {
     }
 
 }

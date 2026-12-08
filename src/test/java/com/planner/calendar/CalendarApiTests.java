@@ -1,12 +1,17 @@
 package com.planner.calendar;
 
 import static com.planner.support.TestAccounts.HEADER;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
@@ -19,7 +24,11 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
+import com.planner.label.Label;
+import com.planner.label.LabelRepository;
+import com.planner.label.LabelService;
 import com.planner.support.TestAccounts;
+import com.planner.support.Together;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -28,6 +37,18 @@ class CalendarApiTests {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private CalendarService calendarService;
+
+    @Autowired
+    private LabelService labelService;
+
+    @Autowired
+    private LabelRepository labelRepository;
+
+    @Autowired
+    private DayLabelRepository dayLabelRepository;
 
     // 이 세션 회원의 첫 번째 라벨 번호
     private long firstLabelId(MockHttpSession session) throws Exception {
@@ -237,6 +258,35 @@ class CalendarApiTests {
                 .andExpect(jsonPath("$.schedules.length()").value(0));
         mvc.perform(get("/api/calendar").param("month", "2026-12").session(owner))
                 .andExpect(jsonPath("$.schedules[0].title").value("비밀"));
+    }
+
+    // Codex 8번: 날짜에 라벨을 붙이는 요청이 "내 라벨이 맞다"고 확인한 뒤 저장하기 전에 설정에서 그 라벨이 지워지면,
+    // 지워진 라벨을 가리키는 날짜 줄이 남았다. 두 일 모두 회원 줄을 먼저 잠그므로 차례로 처리되어야 한다
+    @Test
+    void labelDeletedWhileBeingPutOnADateLeavesNoBrokenRow() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "cal-race@example.com", "경합", "STUDENT", "SOLO");
+        String me = mvc.perform(get("/api/auth/me").session(session)).andReturn().getResponse().getContentAsString();
+        long userId = ((Number) JsonPath.read(me, "$.id")).longValue();
+
+        for (int round = 0; round < 40; round++) {
+            String name = "임시" + round;
+            labelService.create(userId, name, "gray");
+            long labelId = labelRepository.findByUserIdOrderBySortOrderAsc(userId).stream()
+                    .filter(label -> label.getName().equals(name)).map(Label::getId).findFirst().orElseThrow();
+            LocalDate date = LocalDate.of(2032, 1, 1).plusDays(round);
+
+            Together.run(List.of(
+                    () -> calendarService.setDayLabel(userId, date, labelId),
+                    () -> {
+                        labelService.delete(userId, labelId);
+                        return null;
+                    }));
+
+            // 라벨은 지워졌다. 그 날짜에 줄이 남아 있다면 지워진 라벨을 가리키는 것이므로 없어야 한다
+            assertThat(labelRepository.findById(labelId)).isEmpty();
+            Optional<DayLabel> row = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
+            assertThat(row).isEmpty();
+        }
     }
 
     @Test

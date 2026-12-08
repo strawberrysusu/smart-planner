@@ -3,8 +3,6 @@ package com.planner.calendar;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,29 +21,22 @@ import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.CalendarResponses.DayLabelRequest;
 import com.planner.calendar.CalendarResponses.DayLabelResponse;
-import com.planner.calendar.CalendarResponses.MonthResponse;
 import com.planner.calendar.CalendarResponses.ScheduleRequest;
 import com.planner.calendar.CalendarResponses.ScheduleResponse;
-import com.planner.label.Label;
-import com.planner.label.LabelRepository;
-import com.planner.label.LabelResponse;
+import com.planner.calendar.CalendarService.ScheduleInput;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 // 내 캘린더 요청을 받는 곳. 로그인한 사람만 들어온다 (문지기가 먼저 확인한다).
-// 모든 메서드는 회원 번호를 세션에서 꺼내고, 그 회원의 줄만 읽고 고친다
+// 모든 메서드는 회원 번호를 세션에서 꺼내고, 그 회원의 줄만 읽고 고친다.
+// 여기서는 입력을 검사하고 답을 만들기만 한다. DB 를 바꾸는 실제 일(잠금 포함)은 CalendarService 가 한다
 @RestController
 public class CalendarController {
 
-    private final LabelRepository labelRepository;
-    private final DayLabelRepository dayLabelRepository;
-    private final ScheduleRepository scheduleRepository;
+    private final CalendarService calendarService;
 
-    public CalendarController(LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
-            ScheduleRepository scheduleRepository) {
-        this.labelRepository = labelRepository;
-        this.dayLabelRepository = dayLabelRepository;
-        this.scheduleRepository = scheduleRepository;
+    public CalendarController(CalendarService calendarService) {
+        this.calendarService = calendarService;
     }
 
     // 한 달 치 내 캘린더. 예: GET /api/calendar?month=2026-12
@@ -56,24 +47,7 @@ public class CalendarController {
             return badRequest("month 는 2026-12 같은 모양이어야 합니다.");
         }
         Long userId = LoginSession.getUserId(httpRequest);
-        LocalDate start = yearMonth.atDay(1);
-        LocalDate end = yearMonth.atEndOfMonth();
-
-        List<LabelResponse> labels = new ArrayList<>();
-        for (Label label : labelRepository.findByUserIdOrderBySortOrderAsc(userId)) {
-            labels.add(LabelResponse.from(label));
-        }
-        List<DayLabelResponse> dayLabels = new ArrayList<>();
-        for (DayLabel dayLabel : dayLabelRepository.findByUserIdAndLabelDateBetween(userId, start, end)) {
-            dayLabels.add(DayLabelResponse.from(dayLabel));
-        }
-        List<ScheduleResponse> schedules = new ArrayList<>();
-        for (Schedule schedule : scheduleRepository
-                .findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userId, start, end)) {
-            schedules.add(ScheduleResponse.from(schedule));
-        }
-
-        return ResponseEntity.ok(new MonthResponse(yearMonth.toString(), labels, dayLabels, schedules));
+        return ResponseEntity.ok(calendarService.month(userId, yearMonth));
     }
 
     // 날짜에 라벨 붙이기 (이미 있으면 바꾸기). 예: PUT /api/day-labels/2026-12-09
@@ -84,28 +58,21 @@ public class CalendarController {
         if (labelDate == null) {
             return badRequest("날짜가 올바르지 않습니다.");
         }
-        Long userId = LoginSession.getUserId(httpRequest);
-
-        // 내 라벨이 맞는지 확인한다. 남의 라벨 번호를 보내면 여기서 막힌다
-        if (request == null || request.labelId() == null
-                || labelRepository.findByIdAndUserId(request.labelId(), userId).isEmpty()) {
+        if (request == null || request.labelId() == null) {
             return badRequest("라벨을 다시 골라 주세요.");
         }
+        Long userId = LoginSession.getUserId(httpRequest);
 
-        Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, labelDate);
         DayLabel dayLabel;
-        if (found.isPresent()) {
-            dayLabel = found.get();
-            dayLabel.changeLabel(request.labelId());
-        } else {
-            dayLabel = new DayLabel(userId, labelDate, request.labelId());
-        }
-
         try {
-            dayLabel = dayLabelRepository.save(dayLabel);
+            dayLabel = calendarService.setDayLabel(userId, labelDate, request.labelId());
         } catch (DataIntegrityViolationException e) {
-            // 같은 날짜를 아주 빠르게 두 번 눌러 줄이 동시에 생기려 한 경우
+            // 같은 날짜에 줄이 두 개 생기려 한 경우 (회원 줄 잠금으로 차례로 처리하므로 거의 없지만, DB 약속이 마지막으로 막는다)
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("잠시 후 다시 눌러 주세요."));
+        }
+        // 내 라벨이 아니거나, 그사이 설정에서 지워진 라벨이면 null 이다
+        if (dayLabel == null) {
+            return badRequest("라벨을 다시 골라 주세요.");
         }
         return ResponseEntity.ok(DayLabelResponse.from(dayLabel));
     }
@@ -117,8 +84,7 @@ public class CalendarController {
         if (labelDate == null) {
             return badRequest("날짜가 올바르지 않습니다.");
         }
-        Long userId = LoginSession.getUserId(httpRequest);
-        dayLabelRepository.findByUserIdAndLabelDate(userId, labelDate).ifPresent(dayLabelRepository::delete);
+        calendarService.clearDayLabel(LoginSession.getUserId(httpRequest), labelDate);
         return ResponseEntity.noContent().build();
     }
 
@@ -129,11 +95,7 @@ public class CalendarController {
         if (error != null) {
             return badRequest(error);
         }
-        Long userId = LoginSession.getUserId(httpRequest);
-        Schedule schedule = new Schedule(userId, DateTexts.parseDate(request.date()),
-                DateTexts.parseTime(request.startTime()), endTimeOf(request), request.title().trim(),
-                request.remindMinutes());
-        schedule = scheduleRepository.save(schedule);
+        Schedule schedule = calendarService.createSchedule(LoginSession.getUserId(httpRequest), inputOf(request));
         return ResponseEntity.status(HttpStatus.CREATED).body(ScheduleResponse.from(schedule));
     }
 
@@ -145,27 +107,20 @@ public class CalendarController {
         if (error != null) {
             return badRequest(error);
         }
-        Long userId = LoginSession.getUserId(httpRequest);
-        Optional<Schedule> found = scheduleRepository.findByIdAndUserId(id, userId);
-        if (found.isEmpty()) {
+        Optional<Schedule> updated = calendarService.updateSchedule(LoginSession.getUserId(httpRequest), id,
+                inputOf(request));
+        if (updated.isEmpty()) {
             return notFound();
         }
-        Schedule schedule = found.get();
-        schedule.update(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), request.title().trim(), request.remindMinutes());
-        schedule = scheduleRepository.save(schedule);
-        return ResponseEntity.ok(ScheduleResponse.from(schedule));
+        return ResponseEntity.ok(ScheduleResponse.from(updated.get()));
     }
 
     // 일정 지우기. 내 일정이 아니면 없는 것처럼 404 로 답한다
     @DeleteMapping("/api/schedules/{id}")
     public ResponseEntity<?> deleteSchedule(@PathVariable Long id, HttpServletRequest httpRequest) {
-        Long userId = LoginSession.getUserId(httpRequest);
-        Optional<Schedule> found = scheduleRepository.findByIdAndUserId(id, userId);
-        if (found.isEmpty()) {
+        if (!calendarService.deleteSchedule(LoginSession.getUserId(httpRequest), id)) {
             return notFound();
         }
-        scheduleRepository.delete(found.get());
         return ResponseEntity.noContent().build();
     }
 
@@ -200,6 +155,12 @@ public class CalendarController {
             return "알림 시각을 다시 골라 주세요.";
         }
         return null;
+    }
+
+    // 검사를 통과한 글자 값을 날짜·시각 값으로 바꾼다
+    private ScheduleInput inputOf(ScheduleRequest request) {
+        return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
+                endTimeOf(request), request.title().trim(), request.remindMinutes());
     }
 
     // 끝나는 시각이 비어 있으면 null

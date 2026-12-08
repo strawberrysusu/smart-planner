@@ -1,0 +1,125 @@
+package com.planner.calendar;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.planner.calendar.CalendarResponses.DayLabelResponse;
+import com.planner.calendar.CalendarResponses.MonthResponse;
+import com.planner.calendar.CalendarResponses.ScheduleResponse;
+import com.planner.label.Label;
+import com.planner.label.LabelRepository;
+import com.planner.label.LabelResponse;
+import com.planner.user.UserRepository;
+
+// 내 캘린더의 실제 일: 한 달 읽기, 날짜 라벨 붙이기·떼기, 일정 만들기·고치기·지우기.
+// CalendarController 는 입력 검사와 답만 하고, DB 를 바꾸는 일은 여기서 한 트랜잭션(@Transactional) 안에서 한다.
+//
+// 같은 줄을 거의 동시에 바꾸는 요청이 와도 하나씩 차례로 처리되게 먼저 잠근다
+// - 날짜 라벨 붙이기·떼기: 회원 줄을 잠근다. 라벨 지우기(LabelService.delete)도 같은 회원 줄을 잠그므로,
+//   "라벨이 내 것인지 확인한 뒤 저장하기 전에 그 라벨이 지워져서, 지워진 라벨을 가리키는 날짜가 남는" 일이 없다
+// - 일정 고치기·지우기: 그 일정 줄을 잠근다. 알림 작업이 같은 줄에 "처리했다"는 표시를 남기는 일과 차례로 처리되어,
+//   고치기가 그 표시를 옛 값으로 덮어써서 같은 알림이 두 번 가는 일이 없다
+@Service
+public class CalendarService {
+
+    private final UserRepository userRepository;
+    private final LabelRepository labelRepository;
+    private final DayLabelRepository dayLabelRepository;
+    private final ScheduleRepository scheduleRepository;
+
+    public CalendarService(UserRepository userRepository, LabelRepository labelRepository,
+            DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository) {
+        this.userRepository = userRepository;
+        this.labelRepository = labelRepository;
+        this.dayLabelRepository = dayLabelRepository;
+        this.scheduleRepository = scheduleRepository;
+    }
+
+    // 일정을 만들거나 고칠 때 쓰는 값 (컨트롤러가 검사하고 글자를 날짜·시각으로 바꾼 뒤)
+    public record ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
+            Integer remindMinutes) {
+    }
+
+    // 한 달 치 내 캘린더: 내 라벨 목록, 그 달의 날짜 라벨, 그 달의 일정
+    public MonthResponse month(Long userId, YearMonth yearMonth) {
+        LocalDate start = yearMonth.atDay(1);
+        LocalDate end = yearMonth.atEndOfMonth();
+
+        List<LabelResponse> labels = new ArrayList<>();
+        for (Label label : labelRepository.findByUserIdOrderBySortOrderAsc(userId)) {
+            labels.add(LabelResponse.from(label));
+        }
+        List<DayLabelResponse> dayLabels = new ArrayList<>();
+        for (DayLabel dayLabel : dayLabelRepository.findByUserIdAndLabelDateBetween(userId, start, end)) {
+            dayLabels.add(DayLabelResponse.from(dayLabel));
+        }
+        List<ScheduleResponse> schedules = new ArrayList<>();
+        for (Schedule schedule : scheduleRepository
+                .findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userId, start, end)) {
+            schedules.add(ScheduleResponse.from(schedule));
+        }
+        return new MonthResponse(yearMonth.toString(), labels, dayLabels, schedules);
+    }
+
+    // 날짜에 라벨을 붙인다 (이미 있으면 바꾼다). 내 라벨이 아니거나 그사이 지워졌으면 null
+    @Transactional
+    public DayLabel setDayLabel(Long userId, LocalDate date, Long labelId) {
+        lockUser(userId);
+        // 내 라벨이 맞는지 확인한다. 남의 라벨 번호나 방금 지워진 라벨 번호면 여기서 막힌다
+        if (labelRepository.findByIdAndUserId(labelId, userId).isEmpty()) {
+            return null;
+        }
+        Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
+        if (found.isPresent()) {
+            DayLabel dayLabel = found.get();
+            dayLabel.changeLabel(labelId);
+            return dayLabel;
+        }
+        return dayLabelRepository.save(new DayLabel(userId, date, labelId));
+    }
+
+    // 날짜의 라벨을 뗀다 (없으면 아무것도 하지 않는다)
+    @Transactional
+    public void clearDayLabel(Long userId, LocalDate date) {
+        lockUser(userId);
+        dayLabelRepository.findByUserIdAndLabelDate(userId, date).ifPresent(dayLabelRepository::delete);
+    }
+
+    // 일정을 만든다. 새 줄을 넣기만 하므로 잠글 것이 없다
+    @Transactional
+    public Schedule createSchedule(Long userId, ScheduleInput input) {
+        return scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
+                input.title(), input.remindMinutes()));
+    }
+
+    // 내 일정을 고친다. 내 일정이 아니면(남의 것이거나 이미 지워짐) 비어 있다
+    @Transactional
+    public Optional<Schedule> updateSchedule(Long userId, Long id, ScheduleInput input) {
+        Optional<Schedule> found = scheduleRepository.findByIdAndUserIdForUpdate(id, userId);
+        found.ifPresent(schedule -> schedule.update(input.date(), input.startTime(), input.endTime(), input.title(),
+                input.remindMinutes()));
+        // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
+        return found;
+    }
+
+    // 내 일정을 지운다. 내 일정이 아니면 false
+    @Transactional
+    public boolean deleteSchedule(Long userId, Long id) {
+        Optional<Schedule> found = scheduleRepository.findByIdAndUserIdForUpdate(id, userId);
+        found.ifPresent(scheduleRepository::delete);
+        return found.isPresent();
+    }
+
+    // 이 회원 줄을 잠근다. 이 트랜잭션이 끝날 때까지 같은 회원 줄을 잠그려는 다른 요청(라벨 지우기 등)은 기다린다
+    private void lockUser(Long userId) {
+        userRepository.findByIdForUpdate(userId).orElseThrow();
+    }
+
+}

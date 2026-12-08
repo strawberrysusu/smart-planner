@@ -17,13 +17,15 @@ import com.planner.auth.MessageResponse;
 import com.planner.calendar.DateTexts;
 import com.planner.team.TeamResponses.CreateTeamRequest;
 import com.planner.team.TeamResponses.JoinTeamRequest;
+import com.planner.team.TeamResponses.LeaveTeamRequest;
 import com.planner.team.TeamResponses.MyTeamResponse;
 import com.planner.team.TeamResponses.TeamMonthResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 
 // 팀 요청을 받는 곳. 로그인한 사람만 들어온다 (문지기가 먼저 확인한다).
-// 어느 팀인지는 화면이 보낸 값이 아니라, 세션의 회원 번호로 매번 다시 찾는다
+// 어느 팀인지는 화면이 보낸 값이 아니라, 세션의 회원 번호로 매번 다시 찾는다.
+// (나가기만은 화면이 보고 있던 팀 번호를 같이 받는다. 지금 팀과 같은지 확인하는 데만 쓰고, 다르면 409 로 막는다)
 @RestController
 @RequestMapping("/api/teams")
 public class TeamController {
@@ -49,13 +51,13 @@ public class TeamController {
         }
         Long userId = LoginSession.getUserId(httpRequest);
         if (teamService.isInTeam(userId)) {
-            return status(HttpStatus.CONFLICT, "이미 팀에 들어가 있습니다. 지금은 팀 하나에만 들어갈 수 있습니다.");
+            return status(HttpStatus.CONFLICT, TeamService.ALREADY_IN_TEAM);
         }
         try {
             teamService.create(userId, name);
         } catch (DataIntegrityViolationException e) {
-            // 거의 같은 순간에 팀을 두 번 만들려 한 경우
-            return status(HttpStatus.CONFLICT, "이미 팀에 들어가 있습니다. 지금은 팀 하나에만 들어갈 수 있습니다.");
+            // 거의 같은 순간에 팀을 두 번 만들거나 다른 팀에 들어가려 한 경우 (한 사람 한 팀 약속에 걸림)
+            return status(HttpStatus.CONFLICT, TeamService.ALREADY_IN_TEAM);
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(new MyTeamResponse(teamService.myTeam(userId)));
     }
@@ -67,25 +69,31 @@ public class TeamController {
             return status(HttpStatus.BAD_REQUEST, "초대 코드를 입력해 주세요.");
         }
         Long userId = LoginSession.getUserId(httpRequest);
-        if (teamService.isInTeam(userId)) {
-            return status(HttpStatus.CONFLICT, "이미 팀에 들어가 있습니다. 지금은 팀 하나에만 들어갈 수 있습니다.");
-        }
-        Team team = teamService.findByCode(request.inviteCode());
-        if (team == null) {
-            return status(HttpStatus.NOT_FOUND, "초대 코드를 찾을 수 없습니다.");
-        }
         try {
-            teamService.join(userId, team);
+            teamService.join(userId, request.inviteCode());
+        } catch (TeamRuleException e) {
+            // 없는 코드(404), 이미 팀에 있음(409)
+            return status(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
-            return status(HttpStatus.CONFLICT, "이미 팀에 들어가 있습니다. 지금은 팀 하나에만 들어갈 수 있습니다.");
+            // 거의 같은 순간에 다른 팀에도 들어가려 한 경우 (한 사람 한 팀 약속에 걸림)
+            return status(HttpStatus.CONFLICT, TeamService.ALREADY_IN_TEAM);
         }
         return ResponseEntity.ok(new MyTeamResponse(teamService.myTeam(userId)));
     }
 
-    // 팀에서 나가기
+    // 팀에서 나가기. 화면이 보고 있던 팀 번호를 같이 보낸다. 예: {"teamId":3}
     @PostMapping("/leave")
-    public ResponseEntity<Void> leave(HttpServletRequest httpRequest) {
-        teamService.leave(LoginSession.getUserId(httpRequest));
+    public ResponseEntity<?> leave(@RequestBody(required = false) LeaveTeamRequest request,
+            HttpServletRequest httpRequest) {
+        if (request == null || request.teamId() == null) {
+            return status(HttpStatus.BAD_REQUEST, "나갈 팀을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
+        try {
+            teamService.leave(LoginSession.getUserId(httpRequest), request.teamId());
+        } catch (TeamRuleException e) {
+            // 화면의 팀과 지금 팀이 다름(409)
+            return status(e.getStatus(), e.getMessage());
+        }
         return ResponseEntity.noContent().build();
     }
 

@@ -1,11 +1,14 @@
 package com.planner.settings;
 
 import static com.planner.support.TestAccounts.HEADER;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -14,9 +17,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.jayway.jsonpath.JsonPath;
 import com.planner.support.TestAccounts;
+import com.planner.support.Together;
+import com.planner.user.User;
+import com.planner.user.UserRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -25,6 +33,20 @@ class SettingsApiTests {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private SettingsService settingsService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    private long userIdOf(MockHttpSession session) throws Exception {
+        String body = mvc.perform(get("/api/auth/me").session(session)).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.id")).longValue();
+    }
 
     private org.springframework.test.web.servlet.ResultActions putJson(MockHttpSession session, String path,
             String body) throws Exception {
@@ -179,6 +201,50 @@ class SettingsApiTests {
                 .andExpect(jsonPath("$.emailNotify").value(false));
         putJson(me, "/api/settings/email-notify", "{}")
                 .andExpect(status().isBadRequest());
+    }
+
+    // Codex 재현 5번: 같은 "지금 비밀번호"로 바꾸기를 동시에 두 번 보내면 둘 다 성공했다.
+    // 회원 줄을 잠그고 차례로 처리하므로, 뒤에 처리된 쪽은 이미 바뀐 비밀번호와 비교되어 실패해야 한다
+    @Test
+    void samePasswordChangeSentTwiceAtOnceSucceedsOnlyOnce() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            long id = userIdOf(TestAccounts.surveyed(mvc, "set-pw-race" + round + "@example.com", "동시" + round,
+                    "STUDENT", "SOLO"));
+
+            List<Object> results = Together.run(List.of(
+                    () -> settingsService.changePassword(id, "password1", "new-pass-a"),
+                    () -> settingsService.changePassword(id, "password1", "new-pass-b")));
+
+            assertThat(results).containsExactlyInAnyOrder(true, false);
+            // 이긴 쪽의 새 비밀번호만 맞는다
+            String hash = userRepository.findById(id).orElseThrow().getPasswordHash();
+            String winner = Boolean.TRUE.equals(results.get(0)) ? "new-pass-a" : "new-pass-b";
+            String loser = winner.equals("new-pass-a") ? "new-pass-b" : "new-pass-a";
+            assertThat(passwordEncoder.matches(winner, hash)).isTrue();
+            assertThat(passwordEncoder.matches(loser, hash)).isFalse();
+        }
+    }
+
+    // Codex 재현 4번: 비밀번호 바꾸기(BCrypt 계산 중)와 닉네임 바꾸기가 겹치면 둘 다 성공했다고 답했는데 닉네임이 사라졌다.
+    // 차례로 처리되므로 두 가지 바뀐 값이 모두 남아야 한다
+    @Test
+    void passwordAndNicknameChangedAtOnceBothStay() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            long id = userIdOf(TestAccounts.surveyed(mvc, "set-lost" + round + "@example.com", "처음" + round,
+                    "STUDENT", "SOLO"));
+            String nickname = "바뀐이름" + round;
+
+            List<Object> results = Together.run(List.of(
+                    () -> settingsService.changePassword(id, "password1", "new-pass-c"),
+                    () -> settingsService.changeNickname(id, nickname),
+                    () -> settingsService.changeEmailNotify(id, true)));
+
+            assertThat(results.get(0)).isEqualTo(true);
+            User user = userRepository.findById(id).orElseThrow();
+            assertThat(user.getNickname()).isEqualTo(nickname);
+            assertThat(passwordEncoder.matches("new-pass-c", user.getPasswordHash())).isTrue();
+            assertThat(user.isEmailNotify()).isTrue();
+        }
     }
 
     @Test

@@ -29,8 +29,12 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
+import com.planner.calendar.CalendarService;
+import com.planner.calendar.CalendarService.ScheduleInput;
+import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
 import com.planner.support.TestAccounts;
+import com.planner.support.Together;
 
 // 알림 작업을 정해 둔 시각으로 직접 불러서 확인한다.
 // 1분마다 도는 진짜 작업은 테스트에서 꺼 두었다 (src/test/resources/config/application.properties)
@@ -50,6 +54,9 @@ class ReminderServiceTests {
 
     @Autowired
     private ScheduleRepository scheduleRepository;
+
+    @Autowired
+    private CalendarService calendarService;
 
     @Autowired
     private ReminderMailer reminderMailer;
@@ -216,6 +223,36 @@ class ReminderServiceTests {
 
         // 14:00, 14:01 ... 14:04 일정 다섯 개. 14:00 일정은 이미 시작해서 건너뛰고, 나머지 넷은 한 번씩만
         assertThat(notificationsOf(userId)).hasSize(4);
+    }
+
+    // Codex 9번: 일정 고치기가 일정을 읽은 뒤 알림 작업이 "처리했다"(reminded_at)를 남기고,
+    // 고치기가 옛 값(비어 있음)으로 줄 전체를 다시 쓰면 표시가 지워져서 같은 알림이 한 번 더 갔다.
+    // 고치기가 일정 줄을 잠그고 하므로, 제목만 고친 일정은 몇 번을 겹쳐도 한 번만 알린다
+    @Test
+    void editingTheTitleWhileTheJobRunsStillRemindsOnce() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "rem-edit-race@example.com", "경합", "STUDENT", "SOLO");
+        long userId = userIdOf(session);
+
+        for (int round = 0; round < 40; round++) {
+            LocalDateTime start = at(2034, 1, 1, 14, 0).plusDays(round);
+            long id = createSchedule(session, start.toLocalDate().toString(), "14:00", "회의" + round, 10);
+            LocalDateTime remindAt = start.minusMinutes(10);
+            String newTitle = "제목만 바꿈" + round;
+
+            Together.run(List.of(
+                    () -> calendarService.updateSchedule(userId, id,
+                            new ScheduleInput(start.toLocalDate(), start.toLocalTime(), null, newTitle, 10)),
+                    () -> reminderService.sendDueReminders(remindAt)));
+            // 1분 뒤 작업이 한 번 더 돈다. 처리 표시가 지워졌다면 여기서 두 번째 알림이 생긴다
+            reminderService.sendDueReminders(remindAt.plusMinutes(1));
+
+            Schedule schedule = scheduleRepository.findById(id).orElseThrow();
+            assertThat(schedule.getTitle()).isEqualTo(newTitle);
+            assertThat(schedule.getRemindedAt()).isNotNull();
+            long count = notificationRepository.findTop30ByUserIdOrderByIdDesc(userId).stream()
+                    .filter(n -> n.getScheduleId().equals(id)).count();
+            assertThat(count).as("round %d", round).isEqualTo(1);
+        }
     }
 
     @Test

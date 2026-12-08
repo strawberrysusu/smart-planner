@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +37,9 @@ public class TeamService {
     // 초대 코드에 쓰는 글자. 헷갈리는 0, O, 1, I 는 뺐다
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 6;
+
+    static final String ALREADY_IN_TEAM = "이미 팀에 들어가 있습니다. 지금은 팀 하나에만 들어갈 수 있습니다.";
+    static final String TEAM_CHANGED = "팀 정보가 바뀌었습니다. 다시 확인해 주세요.";
 
     private final TeamRepository teamRepository;
     private final TeamMemberRepository teamMemberRepository;
@@ -74,28 +78,35 @@ public class TeamService {
         return team;
     }
 
-    // 초대 코드로 팀을 찾는다. 없으면 null
-    public Team findByCode(String inviteCode) {
-        return teamRepository.findByInviteCode(normalizeCode(inviteCode)).orElse(null);
-    }
-
-    // 팀에 들어간다
+    // 초대 코드로 팀에 들어간다. 들어간 팀을 돌려준다.
+    // 팀 들어가기와 나가기는 둘 다 "그 팀 줄을 먼저 잠그고" 시작한다. 그래서 같은 팀에 대한 일은 하나씩 차례로 처리된다.
+    // 예: 마지막 팀원이 나가면서 팀을 지우는 중에 누가 코드로 들어오면, 나가기가 끝날 때까지 기다렸다가
+    //     팀이 사라진 것을 보고 "초대 코드를 찾을 수 없습니다"가 된다 (지워진 팀에 들어간 줄이 남지 않는다)
     @Transactional
-    public void join(Long userId, Team team) {
-        teamMemberRepository.save(new TeamMember(team.getId(), userId));
-    }
-
-    // 팀에서 나간다. 마지막 한 명이 나가면 팀도 지운다
-    @Transactional
-    public void leave(Long userId) {
-        Optional<TeamMember> found = teamMemberRepository.findByUserId(userId);
-        if (found.isEmpty()) {
-            return;
+    public Team join(Long userId, String inviteCode) {
+        Team team = teamRepository.findByInviteCodeForUpdate(normalizeCode(inviteCode))
+                .orElseThrow(() -> new TeamRuleException(HttpStatus.NOT_FOUND, "초대 코드를 찾을 수 없습니다."));
+        if (teamMemberRepository.findByUserId(userId).isPresent()) {
+            throw new TeamRuleException(HttpStatus.CONFLICT, ALREADY_IN_TEAM);
         }
-        Long teamId = found.get().getTeamId();
-        teamMemberRepository.delete(found.get());
+        teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        return team;
+    }
+
+    // 팀에서 나간다. teamId = 화면이 보여 주고 있던 팀. 마지막 한 명이 나가면 팀도 지운다.
+    // 1. 그 팀 줄을 먼저 잠근다. 마지막 두 사람이 동시에 나가도 차례로 처리되어, 뒤에 나간 사람이 "남은 사람 0명"을 보고 팀을 지운다
+    // 2. 내가 지금 들어가 있는 팀이 화면의 팀과 같은지 본다. 화면을 연 뒤 다른 탭에서 그 팀을 나가고 새 팀에 들어갔다면
+    //    여기서 409 로 막힌다 (예전 화면의 "나가기"가 새 팀을 나가 버리고 지우는 일을 막는다)
+    @Transactional
+    public void leave(Long userId, Long teamId) {
+        Optional<Team> team = teamRepository.findByIdForUpdate(teamId);
+        Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
+        if (team.isEmpty() || me.isEmpty() || !me.get().getTeamId().equals(teamId)) {
+            throw new TeamRuleException(HttpStatus.CONFLICT, TEAM_CHANGED);
+        }
+        teamMemberRepository.delete(me.get());
         if (teamMemberRepository.countByTeamId(teamId) == 0) {
-            teamRepository.deleteById(teamId);
+            teamRepository.delete(team.get());
         }
     }
 
@@ -107,7 +118,8 @@ public class TeamService {
         }
         Optional<Team> found = teamRepository.findById(me.get().getTeamId());
         if (found.isEmpty()) {
-            // 마지막 팀원이 나가 팀이 지워지는 순간에 들어온 경우: 남은 팀원 줄을 지우고 "팀 없음"으로 본다
+            // 지워진 팀을 가리키는 팀원 줄 (들어가기·나가기가 팀 줄 잠금으로 차례로 처리되므로 이제는 생기지 않는다.
+            // 그래도 예전 데이터에 남아 있을 수 있어서 안전장치로 둔다): 그 줄을 지우고 "팀 없음"으로 본다
             teamMemberRepository.delete(me.get());
             return null;
         }
@@ -125,10 +137,11 @@ public class TeamService {
     // 팀이 없으면 null
     public TeamMonthResponse teamMonth(Long userId, YearMonth month) {
         Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
-        if (me.isEmpty() || !teamRepository.existsById(me.get().getTeamId())) {
+        Optional<Team> team = me.isEmpty() ? Optional.empty() : teamRepository.findById(me.get().getTeamId());
+        if (team.isEmpty()) {
             return null;
         }
-        List<User> users = membersOf(me.get().getTeamId());
+        List<User> users = membersOf(team.get().getId());
         List<Long> userIds = new ArrayList<>();
         for (User user : users) {
             userIds.add(user.getId());
@@ -161,7 +174,8 @@ public class TeamService {
             members.add(new MemberMonth(user.getId(), user.getNickname(), labels.get(user.getId()),
                     dayLabels.get(user.getId()), schedules.get(user.getId())));
         }
-        return new TeamMonthResponse(month.toString(), members);
+        // 어느 팀의 달력인지도 같이 보낸다. 화면은 자기가 보여 주던 팀과 다르면(다른 탭에서 팀이 바뀜) 내 팀을 다시 불러온다
+        return new TeamMonthResponse(month.toString(), team.get().getId(), team.get().getName(), members);
     }
 
     // 한 팀의 팀원들을 들어온 순서대로

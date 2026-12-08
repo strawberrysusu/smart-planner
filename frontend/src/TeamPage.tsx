@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { api } from './api'
+import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { koreanDate, monthKey, timeRange, todayKey } from './dates'
 import { colorOf } from './labelColors'
 import MonthGrid from './MonthGrid'
@@ -42,16 +42,29 @@ function TeamPage() {
     setTeam((prev) => (prev ? { ...prev, members } : prev))
   }, [])
 
-  async function leave() {
+  // 다른 탭(화면)에서 팀이 바뀐 것을 알았을 때: 안내를 남기고 내 팀을 서버에서 다시 받아 온다
+  const teamChanged = useCallback(async (message: string) => {
+    setError(message)
+    const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
+    if (result.ok && result.data !== null) {
+      setTeam(result.data.team)
+    }
+  }, [])
+
+  async function leave(teamId: number) {
     if (!window.confirm('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.')) {
       return
     }
     setBusy(true)
     setError('')
-    const result = await api<null>('POST', '/api/teams/leave')
+    // 지금 화면이 보여 주는 팀의 번호를 같이 보낸다. 서버는 지금 내 팀과 다르면 아무것도 하지 않고 409 로 답한다
+    const result = await api<null>('POST', '/api/teams/leave', { teamId })
     setBusy(false)
     if (result.ok) {
       setTeam(null)
+    } else if (result.status === 409 && result.code !== ACCOUNT_CHANGED) {
+      // 다른 화면에서 이미 팀을 나갔거나 다른 팀에 들어갔다
+      await teamChanged(result.message)
     } else {
       setError(result.message)
     }
@@ -68,13 +81,13 @@ function TeamPage() {
   }
 
   if (team === null) {
-    return <NoTeam onJoined={setTeam} />
+    return <NoTeam onJoined={setTeam} onTeamChanged={teamChanged} />
   }
 
   return (
     <>
       {/* 팀 캘린더를 받아 올 때마다 팀원 목록도 그 답으로 새로 맞춘다 (그사이 누가 들어오거나 나갔을 수 있다) */}
-      <TeamCalendar team={team} onMembers={updateMembers} />
+      <TeamCalendar team={team} onMembers={updateMembers} onTeamChanged={teamChanged} />
 
       <section className="panel team-info" aria-labelledby="team-info-title">
         <h2 id="team-info-title">{team.name}</h2>
@@ -90,7 +103,7 @@ function TeamPage() {
             {error}
           </p>
         )}
-        <button type="button" className="text-button danger" disabled={busy} onClick={leave}>
+        <button type="button" className="text-button danger" disabled={busy} onClick={() => leave(team.id)}>
           팀에서 나가기
         </button>
       </section>
@@ -99,11 +112,27 @@ function TeamPage() {
 }
 
 // 팀이 없을 때: 팀 만들기와 초대 코드로 들어가기
-function NoTeam({ onJoined }: { onJoined: (team: Team) => void }) {
+type NoTeamProps = {
+  onJoined: (team: Team) => void
+  onTeamChanged: (message: string) => void // 다른 화면에서 이미 팀에 들어간 것을 알았을 때
+}
+
+function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+
+  // 만들기·들어가기의 답을 처리한다. 409(이미 팀에 있음)는 다른 화면에서 팀에 들어간 경우라 내 팀을 다시 받아 온다
+  function handle(result: ApiResult<{ team: Team }>) {
+    if (result.ok && result.data !== null) {
+      onJoined(result.data.team)
+    } else if (result.status === 409 && result.code !== ACCOUNT_CHANGED) {
+      onTeamChanged(result.message)
+    } else {
+      setError(result.message)
+    }
+  }
 
   async function create(event: { preventDefault: () => void }) {
     event.preventDefault()
@@ -111,11 +140,7 @@ function NoTeam({ onJoined }: { onJoined: (team: Team) => void }) {
     setError('')
     const result = await api<{ team: Team }>('POST', '/api/teams', { name })
     setBusy(false)
-    if (result.ok && result.data !== null) {
-      onJoined(result.data.team)
-    } else {
-      setError(result.message)
-    }
+    handle(result)
   }
 
   async function join(event: { preventDefault: () => void }) {
@@ -124,11 +149,7 @@ function NoTeam({ onJoined }: { onJoined: (team: Team) => void }) {
     setError('')
     const result = await api<{ team: Team }>('POST', '/api/teams/join', { inviteCode: code })
     setBusy(false)
-    if (result.ok && result.data !== null) {
-      onJoined(result.data.team)
-    } else {
-      setError(result.message)
-    }
+    handle(result)
   }
 
   return (
@@ -206,9 +227,10 @@ function InviteCode({ code }: { code: string }) {
 type TeamCalendarProps = {
   team: Team
   onMembers: (members: Member[]) => void // 받아 온 팀원 목록을 알려 준다
+  onTeamChanged: (message: string) => void // 서버가 다른 팀의 달력을 줬을 때 (다른 화면에서 팀이 바뀜)
 }
 
-function TeamCalendar({ team, onMembers }: TeamCalendarProps) {
+function TeamCalendar({ team, onMembers, onTeamChanged }: TeamCalendarProps) {
   const today = todayKey()
   const [year, setYear] = useState(() => Number(today.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
@@ -227,6 +249,12 @@ function TeamCalendar({ team, onMembers }: TeamCalendarProps) {
         return
       }
       if (result.ok && result.data !== null) {
+        // 서버는 지금 내 팀의 달력을 준다. 그 팀이 이 화면이 보여 주던 팀과 다르면 (다른 화면에서 팀을 바꿈)
+        // 다른 팀의 달력을 이 팀 이름 아래에 그리지 않고, 내 팀을 다시 받아 온다
+        if (result.data.teamId !== team.id) {
+          onTeamChanged('팀 정보가 바뀌었습니다. 지금 들어가 있는 팀을 다시 불러왔어요.')
+          return
+        }
         setData(result.data)
         onMembers(result.data.members.map((m) => ({ id: m.userId, nickname: m.nickname })))
       } else {
@@ -237,8 +265,8 @@ function TeamCalendar({ team, onMembers }: TeamCalendarProps) {
     return () => {
       cancelled = true
     }
-    // onMembers 는 TeamPage 가 useCallback 으로 한 번만 만들어 넘기므로, 여기에 넣어도 달이 바뀔 때만 다시 받아 온다
-  }, [year, month, onMembers])
+    // onMembers, onTeamChanged 는 TeamPage 가 useCallback 으로 한 번만 만들어 넘기므로, 여기에 넣어도 달이나 팀이 바뀔 때만 다시 받아 온다
+  }, [year, month, team.id, onMembers, onTeamChanged])
 
   function showMonth(nextYear: number, nextMonth: number) {
     setYear(nextYear)

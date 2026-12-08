@@ -1,11 +1,15 @@
 package com.planner.team;
 
 import static com.planner.support.TestAccounts.HEADER;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Optional;
 
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
@@ -19,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
 import com.planner.support.TestAccounts;
+import com.planner.support.Together;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -31,12 +36,34 @@ class TeamApiTests {
     @Autowired
     private TeamRepository teamRepository;
 
+    @Autowired
+    private TeamMemberRepository teamMemberRepository;
+
+    @Autowired
+    private TeamService teamService;
+
     private String createTeam(MockHttpSession session, String name) throws Exception {
         String body = mvc.perform(post("/api/teams").session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"" + name + "\"}"))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.team.inviteCode");
+    }
+
+    private long teamIdOf(String inviteCode) {
+        return teamRepository.findByInviteCode(inviteCode).orElseThrow().getId();
+    }
+
+    private long userIdOf(MockHttpSession session) throws Exception {
+        String body = mvc.perform(get("/api/auth/me").session(session)).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.id")).longValue();
+    }
+
+    // 화면이 보고 있던 팀 번호와 함께 나가기를 보낸다
+    private org.springframework.test.web.servlet.ResultActions leave(MockHttpSession session, long teamId)
+            throws Exception {
+        return mvc.perform(post("/api/teams/leave").session(session).header(HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"teamId\":" + teamId + "}"));
     }
 
     @Test
@@ -76,6 +103,8 @@ class TeamApiTests {
 
         mvc.perform(get("/api/teams/calendar").param("month", "2026-12").session(leader))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.teamId").value(teamIdOf(code)))
+                .andExpect(jsonPath("$.teamName").value("우리 팀"))
                 .andExpect(jsonPath("$.members.length()").value(2))
                 .andExpect(jsonPath("$.members[1].nickname").value("팀원"))
                 .andExpect(jsonPath("$.members[1].labels[0].name").value("수업"))
@@ -84,16 +113,15 @@ class TeamApiTests {
                 .andExpect(jsonPath("$.members[0].labels[0].name").value("데이"));
 
         // 팀원이 나가면 팀장만 남고, 나간 사람은 팀 캘린더를 볼 수 없다
-        mvc.perform(post("/api/teams/leave").session(member).header(HEADER, "fetch"))
-                .andExpect(status().isNoContent());
+        long teamId = teamIdOf(code);
+        leave(member, teamId).andExpect(status().isNoContent());
         mvc.perform(get("/api/teams/me").session(leader))
                 .andExpect(jsonPath("$.team.members.length()").value(1));
         mvc.perform(get("/api/teams/calendar").param("month", "2026-12").session(member))
                 .andExpect(status().isNotFound());
 
         // 마지막 한 명이 나가면 팀이 사라지고 코드로도 못 들어간다
-        mvc.perform(post("/api/teams/leave").session(leader).header(HEADER, "fetch"))
-                .andExpect(status().isNoContent());
+        leave(leader, teamId).andExpect(status().isNoContent());
         mvc.perform(post("/api/teams/join").session(member).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + code + "\"}"))
                 .andExpect(status().isNotFound());
@@ -141,6 +169,99 @@ class TeamApiTests {
                 .andExpect(status().isNotFound());
         // 남은 줄이 지워졌으므로 새 팀을 다시 만들 수 있다
         createTeam(session, "새 팀");
+    }
+
+    // Codex 재현 2번: 화면 1에 X팀을 열어 둔 채, 다른 화면에서 X팀을 나가고 Y팀을 새로 만든 뒤,
+    // 화면 1에서 "팀에서 나가기"를 누르면 Y팀에서 나가지고(마지막 1명이라) Y팀이 지워졌다
+    @Test
+    void leavingFromAnOldScreenDoesNotTouchTheNewTeam() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "team-stale@example.com", "옛화면", "STUDENT", "TEAM");
+        long teamX = teamIdOf(createTeam(me, "X팀"));
+
+        // 다른 화면: X팀을 나가고 Y팀을 만든다
+        leave(me, teamX).andExpect(status().isNoContent());
+        String codeY = createTeam(me, "Y팀");
+
+        // 화면 1(아직 X팀을 보여 줌)의 나가기 → 409, Y팀은 그대로
+        leave(me, teamX)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("팀 정보가 바뀌었습니다. 다시 확인해 주세요."));
+        mvc.perform(get("/api/teams/me").session(me))
+                .andExpect(jsonPath("$.team.name").value("Y팀"));
+        MockHttpSession friend = TestAccounts.surveyed(mvc, "team-stale-friend@example.com", "친구", "STUDENT", "TEAM");
+        mvc.perform(post("/api/teams/join").session(friend).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + codeY + "\"}"))
+                .andExpect(status().isOk());
+
+        // 팀 번호 없이 보낸 나가기(예전 화면)는 400, 아무것도 바뀌지 않는다
+        mvc.perform(post("/api/teams/leave").session(me).header(HEADER, "fetch"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/teams/me").session(me))
+                .andExpect(jsonPath("$.team.members.length()").value(2));
+    }
+
+    // Codex 10번: 마지막 팀원이 나가는 순간에 누가 들어오면, 지워진 팀에 들어간 줄이 남거나 팀원 없는 팀이 남을 수 있었다.
+    // 들어가기·나가기가 둘 다 팀 줄을 먼저 잠그므로 차례로 처리된다: 어느 쪽이 먼저든 "팀이 있으면 팀원이 있다"가 지켜진다
+    @Test
+    void lastMemberLeavingWhileSomeoneJoinsLeavesNoBrokenRows() throws Exception {
+        for (int round = 0; round < 15; round++) {
+            MockHttpSession last = TestAccounts.surveyed(mvc, "team-race-l" + round + "@example.com", "마지막" + round,
+                    "STUDENT", "TEAM");
+            MockHttpSession joiner = TestAccounts.surveyed(mvc, "team-race-j" + round + "@example.com", "새로" + round,
+                    "STUDENT", "TEAM");
+            long lastId = userIdOf(last);
+            long joinerId = userIdOf(joiner);
+            String code = createTeam(last, "경합" + round);
+            long teamId = teamIdOf(code);
+
+            Together.run(List.of(
+                    () -> {
+                        teamService.leave(lastId, teamId);
+                        return null;
+                    },
+                    () -> teamService.join(joinerId, code)));
+
+            Optional<TeamMember> joined = teamMemberRepository.findByUserId(joinerId);
+            if (teamRepository.existsById(teamId)) {
+                // 들어가기가 먼저: 팀은 남고 새 사람이 팀원이다
+                assertThat(joined).isPresent();
+                assertThat(joined.get().getTeamId()).isEqualTo(teamId);
+                assertThat(teamMemberRepository.countByTeamId(teamId)).isEqualTo(1);
+            } else {
+                // 나가기가 먼저: 팀이 지워졌고, 들어가기는 "초대 코드를 찾을 수 없습니다"로 끝나서 줄이 없다
+                assertThat(joined).isEmpty();
+            }
+        }
+    }
+
+    // Codex 10번: 마지막 두 사람이 동시에 나가면 서로 상대가 아직 남은 것으로 보고 팀을 지우지 않아, 팀원 0명인 팀이 남았다
+    @Test
+    void lastTwoMembersLeavingAtOnceDeleteTheTeam() throws Exception {
+        for (int round = 0; round < 15; round++) {
+            MockHttpSession a = TestAccounts.surveyed(mvc, "team-two-a" + round + "@example.com", "가" + round,
+                    "STUDENT", "TEAM");
+            MockHttpSession b = TestAccounts.surveyed(mvc, "team-two-b" + round + "@example.com", "나" + round,
+                    "STUDENT", "TEAM");
+            long aId = userIdOf(a);
+            long bId = userIdOf(b);
+            String code = createTeam(a, "둘" + round);
+            long teamId = teamIdOf(code);
+            teamService.join(bId, code);
+
+            List<Object> results = Together.run(List.of(
+                    () -> {
+                        teamService.leave(aId, teamId);
+                        return "ok";
+                    },
+                    () -> {
+                        teamService.leave(bId, teamId);
+                        return "ok";
+                    }));
+
+            assertThat(results).containsExactly("ok", "ok");
+            assertThat(teamRepository.existsById(teamId)).isFalse();
+            assertThat(teamMemberRepository.countByTeamId(teamId)).isZero();
+        }
     }
 
     @Test

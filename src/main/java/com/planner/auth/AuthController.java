@@ -44,12 +44,17 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("이미 가입된 이메일입니다."));
         }
 
-        // 3. 저장. 두 사람이 같은 이메일로 동시에 가입하면 DB의 "중복 금지" 약속에 걸리므로 그때도 409
+        // 3. 저장. 두 사람이 같은 이메일로 동시에 가입하면 DB의 "중복 금지" 약속에 걸리므로 그때도 409.
+        //    DB 약속에 걸린 까닭이 이메일이 아닐 수도 있으므로(예: 열 길이), 그 이메일이 정말 있는지 다시 보고 있을 때만 409 로 답한다.
+        //    아니면 예외를 그대로 던진다. 그러면 500 이 되고 서버 로그에 진짜 원인이 남는다
         User user;
         try {
             user = authService.createUser(request.email(), request.password(), request.nickname());
         } catch (DataIntegrityViolationException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("이미 가입된 이메일입니다."));
+            if (authService.emailExists(request.email())) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("이미 가입된 이메일입니다."));
+            }
+            throw e;
         }
 
         // 4. 성공하면 201 과 회원 정보(비밀번호 없음)
