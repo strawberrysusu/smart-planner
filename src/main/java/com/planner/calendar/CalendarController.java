@@ -24,6 +24,7 @@ import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.ScheduleRequest;
 import com.planner.calendar.CalendarResponses.ScheduleResponse;
 import com.planner.calendar.CalendarService.ScheduleInput;
+import com.planner.common.Letters;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -129,15 +130,18 @@ public class CalendarController {
         if (request == null || DateTexts.parseDate(request.date()) == null) {
             return "날짜가 올바르지 않습니다.";
         }
+        if (request.startTime() == null || request.startTime().isBlank()) {
+            return "시작 시각을 입력해 주세요.";
+        }
         LocalTime start = DateTexts.parseTime(request.startTime());
         if (start == null) {
-            return "시작 시각을 입력해 주세요.";
+            return "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
         }
         boolean hasEnd = request.endTime() != null && !request.endTime().isBlank();
         if (hasEnd) {
             LocalTime end = DateTexts.parseTime(request.endTime());
             if (end == null) {
-                return "끝나는 시각이 올바르지 않습니다.";
+                return "끝나는 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
             }
             // 끝나는 시각이 시작보다 이르면 다음 날로 본다 (예: 나이트 근무 22:00 ~ 07:00)
             if (end.equals(start)) {
@@ -147,7 +151,8 @@ public class CalendarController {
         if (request.title() == null || request.title().isBlank()) {
             return "일정 제목을 입력해 주세요.";
         }
-        if (request.title().trim().length() > 50) {
+        // 글자 수는 사람이 보는 글자로 센다 (Letters 참고)
+        if (Letters.count(request.title().trim()) > 50) {
             return "일정 제목은 50자 이하여야 합니다.";
         }
         // 알림은 비워 두거나(알림 없음) 정해 둔 값 중 하나여야 한다

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.DateTexts;
+import com.planner.common.Letters;
 import com.planner.team.TeamResponses.CreateTeamRequest;
 import com.planner.team.TeamResponses.JoinTeamRequest;
 import com.planner.team.TeamResponses.LeaveTeamRequest;
@@ -46,7 +47,8 @@ public class TeamController {
     @PostMapping
     public ResponseEntity<?> create(@RequestBody CreateTeamRequest request, HttpServletRequest httpRequest) {
         String name = request == null || request.name() == null ? "" : request.name().trim();
-        if (name.isEmpty() || name.length() > 20) {
+        // 글자 수는 사람이 보는 글자로 센다 (Letters 참고)
+        if (name.isEmpty() || Letters.count(name) > 20) {
             return status(HttpStatus.BAD_REQUEST, "팀 이름은 1~20자로 입력해 주세요.");
         }
         Long userId = LoginSession.getUserId(httpRequest);

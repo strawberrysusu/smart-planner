@@ -165,7 +165,15 @@ class CalendarApiTests {
         MockHttpSession session = TestAccounts.surveyed(mvc, "cal-sched-bad@example.com", "검사", "STUDENT", "SOLO");
         String[][] cases = {
                 { "{\"date\":\"2026-12-09\",\"startTime\":\"\",\"title\":\"a\"}", "시작 시각을 입력해 주세요." },
-                { "{\"date\":\"2026-12-09\",\"startTime\":\"25:00\",\"title\":\"a\"}", "시작 시각을 입력해 주세요." },
+                { "{\"date\":\"2026-12-09\",\"startTime\":\"25:00\",\"title\":\"a\"}",
+                        "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)" },
+                // Codex 7번: 24:00 이 그날 00:00 으로 저장됐다
+                { "{\"date\":\"2026-12-09\",\"startTime\":\"24:00\",\"title\":\"a\"}",
+                        "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)" },
+                { "{\"date\":\"2026-12-09\",\"startTime\":\"9:30\",\"title\":\"a\"}",
+                        "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)" },
+                { "{\"date\":\"2026-12-09\",\"startTime\":\"10:00\",\"endTime\":\"24:00\",\"title\":\"a\"}",
+                        "끝나는 시각이 올바르지 않습니다. (00:00 ~ 23:59)" },
                 { "{\"date\":\"2026-12-09\",\"startTime\":\"10:00\",\"endTime\":\"10:00\",\"title\":\"a\"}",
                         "끝나는 시각은 시작 시각과 달라야 합니다." },
                 { "{\"date\":\"+10000-01-01\",\"startTime\":\"10:00\",\"title\":\"a\"}", "날짜가 올바르지 않습니다." },
@@ -180,6 +188,25 @@ class CalendarApiTests {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value(c[1]));
         }
+    }
+
+    @Test
+    void edgesOfTheDayAndLongTitlesCountedByLetters() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "cal-edge@example.com", "경계", "STUDENT", "SOLO");
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-09\",\"startTime\":\"00:00\",\"endTime\":\"23:59\",\"title\":\"하루 종일\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.startTime").value("00:00"))
+                .andExpect(jsonPath("$.endTime").value("23:59"));
+        // Codex 16번: 제목 글자 수는 사람이 보는 글자로 센다 (이모지 하나 = 한 글자). 51자는 막힌다.
+        // (이모지가 섞인 50자가 저장되는지는 MySQL 에서 확인했다. 테스트용 H2 는 VARCHAR 길이를 이모지 하나에 2로 세어서 여기서는 못 본다)
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2026-12-09\",\"startTime\":\"09:00\",\"title\":\""
+                                + "가".repeat(26) + "😀".repeat(25) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("일정 제목은 50자 이하여야 합니다."));
     }
 
     @Test

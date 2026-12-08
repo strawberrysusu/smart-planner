@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { api } from './api'
+import { useEffect, useRef, useState } from 'react'
+import { ACCOUNT_CHANGED, api } from './api'
 import { koreanDate, monthKey, sortByTime, timeRange, todayKey } from './dates'
 import { colorOf } from './labelColors'
 import MonthGrid from './MonthGrid'
@@ -16,7 +16,8 @@ function CalendarPage() {
   // 서버에서 받은 한 달 치. null = 아직 받는 중
   const [data, setData] = useState<MonthData | null>(null)
   const [loadError, setLoadError] = useState('')
-  // 서버에 저장하는 동안 true. 버튼을 여러 번 누르지 못하게 한다
+  // 서버에 저장하는 동안 true. 버튼을 여러 번 누르지 못하게 하고, 달 넘기기·날짜 고르기·입력도 막는다.
+  // (저장 답이 오기 전에 다른 달로 가면, 늦게 온 답이 지금 보는 달과 엇갈린다 — Codex 재현 3번, 6번)
   const [busy, setBusy] = useState(false)
   const [panelError, setPanelError] = useState('')
   // 일정 추가 칸
@@ -27,8 +28,12 @@ function CalendarPage() {
   const [remind, setRemind] = useState<number | null>(null)
   // 고치고 있는 일정 번호 (없으면 null)
   const [editingId, setEditingId] = useState<number | null>(null)
+  // 한 달 치를 다시 받아 오고 싶을 때 1 늘린다 (다른 탭에서 라벨·일정이 바뀐 것을 알았을 때)
+  const [reloadKey, setReloadKey] = useState(0)
+  // 지금 화면에 보이는 달 ("2026-12"). 늦게 온 답을 처리할 때 "요청을 보낸 때의 달"이 아니라 "지금 달"과 비교하려고 쓴다
+  const viewing = useRef(monthKey(year, month))
 
-  // 보고 있는 달이 바뀔 때마다 그 달을 서버에서 받아 온다
+  // 보고 있는 달이 바뀔 때마다(또는 다시 받아 오기를 부탁받으면) 그 달을 서버에서 받아 온다
   useEffect(() => {
     let cancelled = false
     async function load() {
@@ -48,16 +53,25 @@ function CalendarPage() {
     return () => {
       cancelled = true
     }
-  }, [year, month])
+  }, [year, month, reloadKey])
 
   // 다른 달로 넘어가면 그 달의 1일을 고른다 (이번 달이면 오늘)
   function showMonth(nextYear: number, nextMonth: number) {
+    const key = monthKey(nextYear, nextMonth)
+    viewing.current = key
     setYear(nextYear)
     setMonth(nextMonth)
-    const key = monthKey(nextYear, nextMonth)
     setSelected(today.startsWith(key) ? today : `${key}-01`)
     setPanelError('')
     setEditingId(null)
+  }
+
+  // 실패한 까닭이 "화면이 낡아서"(다른 탭에서 라벨이 지워짐, 일정이 지워짐)면 이 달을 다시 받아 온다
+  function showError(result: { message: string; status: number; code: string }, staleStatus: number) {
+    setPanelError(result.message)
+    if (result.status === staleStatus && result.code !== ACCOUNT_CHANGED) {
+      setReloadKey((n) => n + 1)
+    }
   }
 
   // 그 날짜에 붙은 라벨 줄 (없으면 undefined)
@@ -87,14 +101,15 @@ function CalendarPage() {
       const result = await api<DayLabel>('PUT', `/api/day-labels/${date}`, { labelId })
       const saved = result.data
       if (result.ok && saved !== null) {
-        // 기다리는 사이에 다른 달로 넘어갔으면 그 달의 화면은 건드리지 않는다
+        // 받아 둔 달과 같은 달일 때만 화면에 넣는다
         setData((prev) =>
           prev && prev.month === saved.date.slice(0, 7)
             ? { ...prev, dayLabels: [...prev.dayLabels.filter((d) => d.date !== saved.date), saved] }
             : prev,
         )
       } else {
-        setPanelError(result.message)
+        // 400 = 그 라벨이 다른 탭(설정)에서 지워졌다. 라벨 목록을 다시 받아 온다
+        showError(result, 400)
       }
     }
     setBusy(false)
@@ -104,6 +119,7 @@ function CalendarPage() {
     event.preventDefault()
     setBusy(true)
     setPanelError('')
+    const sentTitle = title
     const result = await api<Schedule>('POST', '/api/schedules', {
       date: selected,
       startTime,
@@ -115,10 +131,15 @@ function CalendarPage() {
     if (result.ok && saved !== null) {
       setData((prev) =>
         prev && prev.month === saved.date.slice(0, 7)
-          ? { ...prev, schedules: sortByTime([...prev.schedules, saved]) }
+          ? {
+              ...prev,
+              // 같은 번호의 일정이 이미 목록에 있으면(그사이 달을 다시 받아 왔으면) 바꿔 넣는다. 두 개로 보이지 않게
+              schedules: sortByTime([...prev.schedules.filter((s) => s.id !== saved.id), saved]),
+            }
           : prev,
       )
-      setTitle('')
+      // 보낸 뒤에 새로 쓴 제목은 지우지 않는다 (보낸 제목 그대로일 때만 비운다)
+      setTitle((now) => (now === sentTitle ? '' : now))
       setEndTime('')
     } else {
       setPanelError(result.message)
@@ -134,7 +155,8 @@ function CalendarPage() {
     setBusy(false)
     const saved = result.data
     if (!result.ok || saved === null) {
-      setPanelError(result.message)
+      // 404 = 다른 탭에서 이 일정을 지웠다. 이 달을 다시 받아 온다
+      showError(result, 404)
       return false
     }
     setData((prev) => {
@@ -146,8 +168,9 @@ function CalendarPage() {
       const schedules = prev.month === saved.date.slice(0, 7) ? sortByTime([...others, saved]) : others
       return { ...prev, schedules }
     })
-    // 같은 달의 다른 날짜로 옮겼으면 그 날짜를 보여 준다
-    if (saved.date.slice(0, 7) === monthKey(year, month)) {
+    // 같은 달의 다른 날짜로 옮겼으면 그 날짜를 보여 준다.
+    // 요청을 보낼 때의 달(year, month)이 아니라 지금 보고 있는 달과 비교한다 (그사이 달이 바뀌었으면 고르지 않는다)
+    if (saved.date.slice(0, 7) === viewing.current) {
       setSelected(saved.date)
     }
     setEditingId(null)
@@ -161,7 +184,8 @@ function CalendarPage() {
     if (result.ok) {
       setData((prev) => prev && { ...prev, schedules: prev.schedules.filter((s) => s.id !== id) })
     } else {
-      setPanelError(result.message)
+      // 404 = 다른 탭에서 이미 지웠다. 이 달을 다시 받아 온다
+      showError(result, 404)
     }
     setBusy(false)
   }
@@ -171,7 +195,7 @@ function CalendarPage() {
 
   return (
     <>
-      <MonthNav year={year} month={month} onChange={showMonth} />
+      <MonthNav year={year} month={month} onChange={showMonth} disabled={busy} />
 
       {loadError !== '' && (
         <p className="error" role="alert">
@@ -202,6 +226,7 @@ function CalendarPage() {
               month={month}
               selected={selected}
               today={today}
+              disabled={busy}
               onSelect={(key) => {
                 setSelected(key)
                 setPanelError('')
@@ -317,11 +342,16 @@ function CalendarPage() {
                 <div className="time-row">
                   <label>
                     시작
-                    <input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
+                    <input
+                      type="time"
+                      value={startTime}
+                      disabled={busy}
+                      onChange={(event) => setStartTime(event.target.value)}
+                    />
                   </label>
                   <label>
                     끝 (없어도 돼요, 시작보다 이르면 다음 날)
-                    <input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} />
+                    <input type="time" value={endTime} disabled={busy} onChange={(event) => setEndTime(event.target.value)} />
                   </label>
                 </div>
                 <label>
@@ -331,10 +361,11 @@ function CalendarPage() {
                     value={title}
                     maxLength={50}
                     placeholder="예: 치과, 팀 회의"
+                    disabled={busy}
                     onChange={(event) => setTitle(event.target.value)}
                   />
                 </label>
-                <RemindSelect value={remind} onChange={setRemind} />
+                <RemindSelect value={remind} onChange={setRemind} disabled={busy} />
                 <button type="submit" className="btn-primary" disabled={busy}>
                   일정 추가
                 </button>
@@ -357,12 +388,19 @@ type ScheduleValues = {
 }
 
 // 알림 고르기 (없음 / 5분 전 / ... / 하루 전)
-function RemindSelect({ value, onChange }: { value: number | null; onChange: (minutes: number | null) => void }) {
+type RemindSelectProps = {
+  value: number | null
+  onChange: (minutes: number | null) => void
+  disabled: boolean
+}
+
+function RemindSelect({ value, onChange, disabled }: RemindSelectProps) {
   return (
     <label>
       알림
       <select
         value={value === null ? '' : String(value)}
+        disabled={disabled}
         onChange={(event) => onChange(event.target.value === '' ? null : Number(event.target.value))}
       >
         {REMIND_CHOICES.map((choice) => (
@@ -399,23 +437,29 @@ function ScheduleEditForm({ schedule, busy, onSave, onCancel }: ScheduleEditForm
     <form className="schedule-edit-form" onSubmit={submit} noValidate aria-label={`${schedule.title} 고치기`}>
       <label>
         날짜
-        <input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+        <input type="date" value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} />
       </label>
       <div className="time-row">
         <label>
           시작
-          <input type="time" value={startTime} onChange={(event) => setStartTime(event.target.value)} />
+          <input type="time" value={startTime} disabled={busy} onChange={(event) => setStartTime(event.target.value)} />
         </label>
         <label>
           끝 (없어도 돼요)
-          <input type="time" value={endTime} onChange={(event) => setEndTime(event.target.value)} />
+          <input type="time" value={endTime} disabled={busy} onChange={(event) => setEndTime(event.target.value)} />
         </label>
       </div>
       <label>
         제목
-        <input type="text" value={title} maxLength={50} onChange={(event) => setTitle(event.target.value)} />
+        <input
+          type="text"
+          value={title}
+          maxLength={50}
+          disabled={busy}
+          onChange={(event) => setTitle(event.target.value)}
+        />
       </label>
-      <RemindSelect value={remind} onChange={setRemind} />
+      <RemindSelect value={remind} onChange={setRemind} disabled={busy} />
       <div className="button-row">
         <button type="submit" className="btn-primary" disabled={busy}>
           저장

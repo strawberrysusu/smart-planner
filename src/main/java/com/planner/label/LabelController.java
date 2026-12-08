@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
+import com.planner.common.Letters;
 import com.planner.label.LabelSettingResponses.LabelListResponse;
 import com.planner.label.LabelSettingResponses.LabelOrderRequest;
 import com.planner.label.LabelSettingResponses.LabelRequest;
@@ -99,7 +100,8 @@ public class LabelController {
         if (request == null || request.name() == null || request.name().isBlank()) {
             return "라벨 이름을 입력해 주세요.";
         }
-        if (request.name().trim().length() > Label.NAME_MAX) {
+        // 글자 수는 사람이 보는 글자로 센다 (Letters 참고)
+        if (Letters.count(request.name().trim()) > Label.NAME_MAX) {
             return "라벨 이름은 " + Label.NAME_MAX + "자 이하여야 합니다.";
         }
         if (request.color() == null || !Label.COLORS.contains(request.color())) {

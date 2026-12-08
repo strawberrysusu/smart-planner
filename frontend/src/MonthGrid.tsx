@@ -9,10 +9,11 @@ type Props = {
   onSelect: (key: string) => void
   renderCell: (key: string) => ReactNode // 날짜 숫자 아래에 그릴 것 (라벨 등)
   describe: (key: string) => string // 화면 읽기 프로그램이 읽을 날짜 설명
+  disabled?: boolean // true 면 날짜를 고르지 못한다 (저장하는 동안)
 }
 
 // 한 달 달력. 내 캘린더와 팀 캘린더가 같이 쓴다
-function MonthGrid({ year, month, selected, today, onSelect, renderCell, describe }: Props) {
+function MonthGrid({ year, month, selected, today, onSelect, renderCell, describe, disabled = false }: Props) {
   const cells = buildMonthCells(year, month)
 
   return (
@@ -31,6 +32,7 @@ function MonthGrid({ year, month, selected, today, onSelect, renderCell, describ
               className={cell.key === selected ? 'cell selected' : 'cell'}
               aria-pressed={cell.key === selected}
               aria-label={describe(cell.key)}
+              disabled={disabled}
               onClick={() => onSelect(cell.key)}
             >
               <span className={cell.key === today ? 'cell-day today' : 'cell-day'}>{cell.day}</span>

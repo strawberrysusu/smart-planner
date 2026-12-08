@@ -2,6 +2,8 @@ package com.planner.auth;
 
 import java.nio.charset.StandardCharsets;
 
+import com.planner.common.Letters;
+
 // 가입할 때 받은 값이 규칙에 맞는지 검사한다.
 // 문제가 있으면 화면에 보여 줄 안내 문장을, 문제가 없으면 null 을 돌려준다
 public final class SignupValidator {
@@ -35,7 +37,8 @@ public final class SignupValidator {
         if (isBlank(password)) {
             return "비밀번호를 입력해 주세요.";
         }
-        if (password.length() < 8) {
+        // 글자 수는 사람이 보는 글자로 센다 (이모지 4개는 8자가 아니라 4자)
+        if (Letters.count(password) < 8) {
             return "비밀번호는 8자 이상이어야 합니다.";
         }
         // BCrypt 는 72바이트까지만 받는다. 영문은 한 글자가 1바이트, 한글은 3바이트다
@@ -51,24 +54,14 @@ public final class SignupValidator {
             return "닉네임을 입력해 주세요.";
         }
         String nickname = rawNickname.trim();
-        if (nickname.length() > 20) {
+        if (Letters.count(nickname) > 20) {
             return "닉네임은 1~20자로 입력해 주세요.";
         }
-        // 기호나 보이지 않는 문자만으로 된 닉네임은 화면에서 누구인지 알아볼 수 없다
-        if (!hasLetterOrDigit(nickname)) {
+        // 기호나 보이지 않는 문자(한글 채움 문자 포함)만으로 된 닉네임은 화면에서 누구인지 알아볼 수 없다
+        if (!Letters.hasLetterOrDigit(nickname)) {
             return "닉네임에는 글자나 숫자가 하나 이상 있어야 합니다.";
         }
         return null;
-    }
-
-    // 글자(한글, 영문 등)나 숫자가 하나라도 있으면 true
-    private static boolean hasLetterOrDigit(String value) {
-        for (char c : value.toCharArray()) {
-            if (Character.isLetterOrDigit(c)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // null 이거나, 빈칸만 있으면 true
@@ -76,25 +69,39 @@ public final class SignupValidator {
         return value == null || value.isBlank();
     }
 
-    // "글자@글자.글자" 모양인지만 본다. 진짜 있는 주소인지는 확인하지 않는다
-    private static boolean looksLikeEmail(String email) {
-        // 키보드로 치는 영문, 숫자, 기호만 받는다. 빈칸, 한글, 보이지 않는 문자가 끼어 있으면 안 된다
-        for (char c : email.toCharArray()) {
-            if (c <= ' ' || c > '~') {
-                return false;
-            }
-        }
-
+    // 이메일 모양인지 본다. 진짜 있는 주소인지(메일이 가는지)는 확인하지 않는다.
+    // 예: first.last+tag@sub.example.co.kr 는 통과, a@b..com / a@.example.com / a@b/.com 은 거절
+    static boolean looksLikeEmail(String email) {
         // @ 는 딱 한 개, 맨 앞이 아닌 곳에 있어야 한다
         int at = email.indexOf('@');
         if (at <= 0 || email.indexOf('@', at + 1) != -1) {
             return false;
         }
+        return isLocalPart(email.substring(0, at)) && isDomain(email.substring(at + 1));
+    }
 
-        // @ 뒤쪽에는 점이 있어야 하고, 그 점이 맨 앞이나 맨 끝이면 안 된다
-        String domain = email.substring(at + 1);
-        int dot = domain.lastIndexOf('.');
-        return dot > 0 && dot < domain.length() - 1;
+    // @ 앞부분: 1~64자, 영문·숫자와 . _ % + - 만. 점으로 시작하거나 끝나면 안 되고, 점 두 개가 붙어 있으면 안 된다
+    private static boolean isLocalPart(String local) {
+        return local.length() <= 64
+                && local.matches("[A-Za-z0-9._%+-]+")
+                && !local.startsWith(".") && !local.endsWith(".") && !local.contains("..");
+    }
+
+    // @ 뒷부분: 점으로 나눈 칸이 2개 이상(example.com). 칸마다 1~63자 영문·숫자·- 만, - 로 시작하거나 끝나면 안 된다.
+    // 마지막 칸(com, kr 같은 것)은 영문 2자 이상
+    private static boolean isDomain(String domain) {
+        // -1 을 주면 빈칸도 버리지 않고 센다 ("a..com" 은 가운데 빈칸 때문에 거절된다)
+        String[] parts = domain.split("\\.", -1);
+        if (parts.length < 2) {
+            return false;
+        }
+        for (String part : parts) {
+            if (part.isEmpty() || part.length() > 63 || !part.matches("[A-Za-z0-9-]+")
+                    || part.startsWith("-") || part.endsWith("-")) {
+                return false;
+            }
+        }
+        return parts[parts.length - 1].matches("[A-Za-z]{2,}");
     }
 
 }

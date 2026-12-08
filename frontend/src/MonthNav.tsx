@@ -5,10 +5,11 @@ type Props = {
   month: number // 0(1월) ~ 11(12월)
   onChange: (year: number, month: number) => void
   title?: string // 달 앞에 붙일 말 (예: 팀 이름)
+  disabled?: boolean // true 면 달을 넘기지 못한다 (저장하는 동안)
 }
 
 // "2026년 12월" 제목과 이전 달 / 오늘 / 다음 달 버튼
-function MonthNav({ year, month, onChange, title }: Props) {
+function MonthNav({ year, month, onChange, title, disabled = false }: Props) {
   // 달을 delta 만큼 옮긴다. 12월에서 +1 하면 다음 해 1월
   function move(delta: number) {
     const total = year * 12 + month + delta
@@ -27,15 +28,15 @@ function MonthNav({ year, month, onChange, title }: Props) {
         {year}년 {month + 1}월
       </h1>
       <div className="month-nav">
-        <button type="button" className="icon-button" aria-label="이전 달" onClick={() => move(-1)}>
+        <button type="button" className="icon-button" aria-label="이전 달" disabled={disabled} onClick={() => move(-1)}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M15 6l-6 6 6 6"></path>
           </svg>
         </button>
-        <button type="button" className="btn-secondary" onClick={goToday}>
+        <button type="button" className="btn-secondary" disabled={disabled} onClick={goToday}>
           오늘
         </button>
-        <button type="button" className="icon-button" aria-label="다음 달" onClick={() => move(1)}>
+        <button type="button" className="icon-button" aria-label="다음 달" disabled={disabled} onClick={() => move(1)}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M9 6l6 6-6 6"></path>
           </svg>

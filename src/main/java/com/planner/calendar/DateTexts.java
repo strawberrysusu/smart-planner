@@ -5,13 +5,16 @@ import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 
 // 화면과 주고받는 날짜·시간 글자를 자바 값으로 바꾸고, 다시 글자로 바꾸는 곳.
 // 글자 모양: 날짜 "2026-12-09", 달 "2026-12", 시간 "09:30"
 // 모양이 틀리면 null 을 돌려준다. 그러면 컨트롤러가 400 으로 답한다
 public final class DateTexts {
 
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    // 시간은 00:00 ~ 23:59 만 받는다. STRICT 가 없으면 "24:00" 을 그날 00:00 으로 바꿔서 받아 버린다
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm")
+            .withResolverStyle(ResolverStyle.STRICT);
 
     private DateTexts() {
     }
