@@ -31,6 +31,12 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     // 이 번호의 일정이 이 회원의 것일 때만 찾아 준다. 남의 일정이면 비어 있다
     Optional<Schedule> findByIdAndUserId(Long id, Long userId);
 
+    // 이 회원의 그날 일정 수 (하루 50개 제한)
+    long countByUserIdAndScheduleDate(Long userId, LocalDate scheduleDate);
+
+    // 이 회원의 모든 일정 수 (모두 합쳐 5000개 제한)
+    long countByUserId(Long userId);
+
     // 위와 같은데, 찾으면서 그 일정 줄을 잠근다 (일정을 고치거나 지울 때).
     // 잠근 동안 알림 작업의 "처리했다" 표시(markReminded)는 이 일이 끝날 때까지 기다렸다가, 바뀐 뒤의 값을 보고 판단한다.
     // 그래서 고치기가 알림 작업이 남긴 표시를 옛 값(비어 있음)으로 덮어써서 같은 알림이 두 번 가는 일이 없다

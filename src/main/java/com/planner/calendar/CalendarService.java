@@ -30,6 +30,8 @@ import com.planner.user.UserRepository;
 // - 일정 고치기·지우기: 그 일정 줄을 잠근다. 알림 작업이 같은 줄에 "처리했다"는 표시를 남기는 일과 차례로 처리되어,
 //   고치기가 그 표시를 옛 값으로 덮어써서 같은 알림이 두 번 가는 일이 없다.
 //   잠근 뒤에는 화면이 받은 판 번호(revision)와 지금 판 번호를 비교해서, 낡은 화면의 저장을 막는다 (독립 리뷰 B2·C1·D1·E1)
+// - 일정 넣기와 고치기는 그 전에 회원 줄을 먼저 잠근다 (하루 50개 제한을 같은 회원의 동시 요청이 같이 넘지 못하게).
+//   잠그는 순서는 언제나 회원 줄 → 일정 줄이다. 거꾸로 잠그는 곳이 없어서 서로 기다리다 멈추지 않는다
 @Service
 public class CalendarService {
 
@@ -99,11 +101,18 @@ public class CalendarService {
         dayLabelRepository.findByUserIdAndLabelDate(userId, date).ifPresent(dayLabelRepository::delete);
     }
 
-    // 일정을 만든다. 새 줄을 넣기만 하므로 잠글 것이 없다.
-    // 알림을 골랐는데 알릴 시각이 이미 지났으면 400 (아래 checkReminderNotPast)
+    // 일정을 만든다. 알림을 골랐는데 알릴 시각이 이미 지났으면 400 (아래 checkReminderNotPast).
+    // 하루에 50개, 모두 합쳐 5000개를 넘으면 400 (독립 리뷰 F6: 끝없이 넣어 VocaMaster 와 같이 쓰는 DB 를 채우는 일을 막는다).
+    // 개수를 세기 전에 회원 줄을 잠근다. 같은 회원이 동시에 여러 개를 넣어도 차례로 세어서 제한을 같이 넘지 못한다
     @Transactional
     public Schedule createSchedule(Long userId, ScheduleInput input) {
+        lockUser(userId);
         checkReminderNotPast(Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes()));
+        checkRoomOn(userId, input.date());
+        if (scheduleRepository.countByUserId(userId) >= Schedule.MAX_PER_USER) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
+        }
         return scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
                 input.title(), input.remindMinutes(), input.privateToMe()));
     }
@@ -115,11 +124,17 @@ public class CalendarService {
     // 3. 같으면 고치고 판 번호를 1 올린다. 잠근 채로 비교하므로, 같은 판 번호로 두 화면이 동시에 저장해도 하나만 된다
     @Transactional
     public Schedule updateSchedule(Long userId, Long id, long revision, ScheduleInput input) {
+        // 회원 줄 → 일정 줄 순서로 잠근다 (일정 넣기와 같은 순서. 다른 날짜로 옮길 때 그날의 개수를 차례로 세려고)
+        lockUser(userId);
         Schedule schedule = lockMySchedule(userId, id, revision);
         // 알림이 새로 걸리는 고치기(알릴 시각이나 시작 시각이 바뀜)만 "이미 지난 시각"인지 본다.
         // 지난 일정의 제목만 고치는 것처럼 알림이 그대로면 검사하지 않는다
         if (schedule.wouldRearm(input.date(), input.startTime(), input.remindMinutes())) {
             checkReminderNotPast(Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes()));
+        }
+        // 다른 날짜로 옮기면 그날에 자리가 있는지 본다
+        if (!input.date().equals(schedule.getScheduleDate())) {
+            checkRoomOn(userId, input.date());
         }
         schedule.update(input.date(), input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
@@ -140,6 +155,14 @@ public class CalendarService {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "알림 시각(" + remindAt.getMonthValue() + "월 "
                     + remindAt.getDayOfMonth() + "일 " + String.format("%02d:%02d", remindAt.getHour(), remindAt.getMinute())
                     + ")이 이미 지났어요. 알림을 더 짧게 고르거나 '알림 없음'으로 해 주세요.");
+        }
+    }
+
+    // 그날 일정이 이미 50개면 400
+    private void checkRoomOn(Long userId, LocalDate date) {
+        if (scheduleRepository.countByUserIdAndScheduleDate(userId, date) >= Schedule.MAX_PER_DAY) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    "하루에 일정은 " + Schedule.MAX_PER_DAY + "개까지 넣을 수 있어요.");
         }
     }
 

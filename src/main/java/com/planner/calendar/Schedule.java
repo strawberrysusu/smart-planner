@@ -15,13 +15,22 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
 // 시간이 있는 일정 하나 (schedules 표의 한 줄). 예: 12월 9일 14:00 치과.
-// 알림 작업이 "알릴 때가 됐는데 아직 처리하지 않은 일정"을 1분마다 찾기 때문에, 그 두 열에 색인(index)을 걸어 빨리 찾게 했다
+// 색인(index) 두 개로 빨리 찾는다
+// - idx_schedules_remind: 알림 작업이 "알릴 때가 됐는데 아직 처리하지 않은 일정"을 1분마다 찾는다
+// - idx_schedules_user_date: 내 캘린더·팀 캘린더가 "이 회원의 이 달 일정"을 찾는다. 이것이 없으면 표 전체를 다 읽어서,
+//   일정이 많아지면 VocaMaster 와 같이 쓰는 MySQL 이 느려진다 (독립 리뷰 F6). 운영 DB 에는 ddl-auto 가 색인을 만들어 준다
 @Entity
-@Table(name = "schedules", indexes = @Index(name = "idx_schedules_remind", columnList = "reminded_at, remind_at"))
+@Table(name = "schedules", indexes = {
+        @Index(name = "idx_schedules_remind", columnList = "reminded_at, remind_at"),
+        @Index(name = "idx_schedules_user_date", columnList = "user_id, schedule_date") })
 public class Schedule {
 
     // 알림으로 고를 수 있는 값 (시작 몇 분 전). 5분, 10분, 30분, 1시간, 하루
     public static final List<Integer> REMIND_CHOICES = List.of(5, 10, 30, 60, 1440);
+
+    // 한 회원이 하루에 넣을 수 있는 일정 수, 모두 합쳐 가질 수 있는 일정 수 (끝없이 넣어 DB 를 채우는 일을 막는다)
+    public static final int MAX_PER_DAY = 50;
+    public static final int MAX_PER_USER = 5000;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
