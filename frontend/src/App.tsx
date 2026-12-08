@@ -14,12 +14,14 @@ import CalendarPage from './CalendarPage'
 import LoginForm from './LoginForm'
 import MenuPage from './MenuPage'
 import NotificationBell from './NotificationBell'
+import RecommendPage from './RecommendPage'
 import SignupForm from './SignupForm'
 import SurveyForm from './SurveyForm'
 import TeamPage from './TeamPage'
 import './App.css'
 
-type Tab = 'calendar' | 'team' | 'menu'
+// 아래(휴대폰)·왼쪽(PC) 메뉴의 칸. 4칸을 넘기지 않는다. 면접 연습, 목표, 설정 같은 것은 "메뉴" 화면 안에 넣는다
+type Tab = 'calendar' | 'team' | 'recommend' | 'menu'
 
 // 계정을 다시 확인하게 된 까닭. 안내 문장을 고를 때 쓴다
 // conflict = 서버가 "다른 탭에서 계정이 바뀌었다"(409)고 알려 줌, broadcast = 다른 탭이 로그인·로그아웃을 알려 줌,
@@ -314,6 +316,16 @@ function App() {
           </svg>
           팀
         </button>
+        <button type="button" aria-current={tab === 'recommend' ? 'page' : undefined} onClick={() => setTab('recommend')}>
+          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+            <circle cx="9" cy="9" r="1.2" fill="currentColor"></circle>
+            <circle cx="15" cy="9" r="1.2" fill="currentColor"></circle>
+            <circle cx="9" cy="15" r="1.2" fill="currentColor"></circle>
+            <circle cx="15" cy="15" r="1.2" fill="currentColor"></circle>
+          </svg>
+          추천
+        </button>
         <button type="button" aria-current={tab === 'menu' ? 'page' : undefined} onClick={() => setTab('menu')}>
           <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M5 7h14M5 12h14M5 17h14"></path>
@@ -335,6 +347,7 @@ function App() {
         )}
         {tab === 'calendar' && <CalendarPage />}
         {tab === 'team' && <TeamPage meId={me.id} />}
+        {tab === 'recommend' && <RecommendPage />}
         {tab === 'menu' && <MenuPage me={me} onLogout={logout} onMeChange={changeMe} />}
       </main>
     </div>

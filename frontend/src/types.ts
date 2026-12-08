@@ -114,6 +114,27 @@ export type SituationOption = {
   labels: { name: string; color: string }[]
 }
 
+// 추천 목록의 항목 하나 (예: "김치볶음밥")
+export type RecommendItem = {
+  id: number
+  title: string
+}
+
+// 추천 목록 하나 (예: "저녁 메뉴")와 그 안의 항목들
+export type RecommendCategory = {
+  id: number
+  name: string
+  items: RecommendItem[]
+}
+
+// 추천 화면이 받는 값. ready = 내 상황의 기본 목록을 이미 받았는지 (false 면 POST /api/recommend/start 로 받는다)
+export type RecommendData = {
+  ready: boolean
+  categories: RecommendCategory[]
+  itemLimit: number // 한 목록의 최대 항목 수
+  titleMax: number // 항목 이름 최대 글자 수
+}
+
 // 설정 화면을 열 때 한 번에 받는 값
 export type SettingsData = {
   user: User
