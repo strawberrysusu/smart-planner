@@ -1,7 +1,7 @@
 // 한국 시간 도구(src/koreaTime.ts)를 확인한다. 컴퓨터의 시간대와 상관없이 같은 답이 나와야 한다
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { daysBetween, nextHourRange, seoulParts, seoulToday } from '../src/koreaTime.ts'
+import { daysBetween, msUntilSeoulMidnight, nextHourRange, seoulParts, seoulToday } from '../src/koreaTime.ts'
 
 test('UTC 15:00 은 한국 다음 날 0시다', () => {
   // 2026-12-09 15:00 UTC = 2026-12-10 00:00 한국
@@ -22,6 +22,17 @@ test('오늘 일정에 넣기의 처음 시간은 다음 정각부터 한 시간
   assert.deepEqual(nextHourRange(new Date('2026-12-09T14:40:00Z')), { startTime: '23:00', endTime: '00:00' })
   // 한국 0:05 -> 01:00 ~ 02:00
   assert.deepEqual(nextHourRange(new Date('2026-12-09T15:05:00Z')), { startTime: '01:00', endTime: '02:00' })
+})
+
+test('다음 한국 자정까지 남은 시간 (자정이 지나면 캘린더의 오늘을 다시 그린다)', () => {
+  // 한국 23:59:50 -> 10초
+  assert.equal(msUntilSeoulMidnight(new Date('2026-12-09T14:59:50Z')), 10_000)
+  // 한국 0시 정각 -> 다음 자정까지 하루
+  assert.equal(msUntilSeoulMidnight(new Date('2026-12-09T15:00:00Z')), 24 * 60 * 60 * 1000)
+  // 한국 0시 0.001초 -> 하루에서 1밀리초 모자람
+  assert.equal(msUntilSeoulMidnight(new Date('2026-12-09T15:00:00.001Z')), 24 * 60 * 60 * 1000 - 1)
+  // 한국 낮 12시 -> 12시간
+  assert.equal(msUntilSeoulMidnight(new Date('2026-12-09T03:00:00Z')), 12 * 60 * 60 * 1000)
 })
 
 test('두 날짜 사이의 날 수', () => {

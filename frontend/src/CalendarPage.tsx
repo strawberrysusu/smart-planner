@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { clearedAfterAdd, readAddDraft, type AddDraft, type AddFormValues } from './addForm'
 import { api, getCurrentUserId, isStale } from './api'
 import DayLabelPicker from './DayLabelPicker'
 import { inMonthView, koreanDate, monthKey, schedulesOn, showsOn, sortByTime, todayKey } from './dates'
 import { loadDraft, saveDraft, SCHEDULE_DRAFT } from './drafts'
+import { msUntilSeoulMidnight } from './koreaTime'
 import { colorOf } from './labelColors'
 import MonthGrid from './MonthGrid'
 import MonthNav from './MonthNav'
@@ -38,6 +39,17 @@ function CalendarPage() {
   // 그 전에 보낸 받아 오기의 답(바꾸기 전의 내용일 수 있다)이 방금 바꾼 화면을 덮지 않게 하고, 바꾸기가 끝난 뒤 다시 받아 온다
   const loadSeq = useRef(0)
   const loading = useRef(false)
+  // 지금 진행 중인 바꾸는 요청의 수 (startChange 에서 늘고 finishChange 에서 준다).
+  // 바꾸는 중에는 다시 받아 오지 않는다. 받아 온 답이 바꾸기 전의 내용이면, 방금 바꾼 화면을 덮기 때문이다
+  const changing = useRef(0)
+  // 바꾸기가 끝나면 이 달을 다시 받아 와야 하는지 (받아 오던 답을 버렸거나, 바꾸는 사이 이 탭으로 돌아왔다)
+  const reloadWanted = useRef(false)
+  // 다음 받아 오기가 사람이 누른 것이 아닌지 (이 탭으로 돌아와서 다시 받기). 이런 요청은 서버의 30분 로그아웃 시계를 늘리지 않는다
+  const quietReload = useRef(false)
+  // 이 탭으로 돌아와서 마지막으로 다시 받은 때 (visibilitychange 와 focus 가 거의 같이 와도 한 번만 받으려고)
+  const lastWake = useRef(0)
+  // 한국 자정이 지날 때마다 1씩 늘어난다. 화면을 다시 그려서 "오늘" 동그라미와 오늘 버튼이 다음 날을 가리키게 한다
+  const [midnightTick, setMidnightTick] = useState(0)
 
   // "일정 추가" 칸. 이 화면이 쥐고 탭에 맡겨 두어서, 달력을 다시 받아 오거나 다른 메뉴에 다녀와도 쓰던 값이 남는다 (Codex 3차 3번).
   // pending = 보냈는데 성공을 확인하지 못한 추가 (같은 내용으로 다시 누르면 같은 요청 번호를 보내서 두 개 생기지 않는다, 독립 리뷰 C3)
@@ -54,10 +66,12 @@ function CalendarPage() {
     const key = monthKey(year, month)
     const mine = ++loadSeq.current
     loading.current = true
+    const background = quietReload.current
+    quietReload.current = false
     async function load() {
       setData((prev) => (prev !== null && prev.month === key ? prev : null))
       setLoadError('')
-      const result = await api<MonthData>('GET', `/api/calendar?month=${key}`)
+      const result = await api<MonthData>('GET', `/api/calendar?month=${key}`, undefined, { background })
       if (cancelled || mine !== loadSeq.current) {
         return
       }
@@ -79,15 +93,63 @@ function CalendarPage() {
     const interrupted = loading.current
     loadSeq.current++
     loading.current = false
+    changing.current++
     return interrupted
   }
 
+  // 바꾸는 요청의 답을 받은 뒤에 부른다. 받아 오던 답을 버렸거나, 바꾸는 사이 다시 받아 오기를 부탁받았으면(이 탭으로 돌아옴)
+  // 진행 중인 바꾸기가 모두 끝난 지금 받아 온다
   function finishChange(interrupted: boolean) {
+    changing.current = Math.max(0, changing.current - 1)
     if (interrupted) {
+      reloadWanted.current = true
+    }
+    if (reloadWanted.current && changing.current === 0) {
+      reloadWanted.current = false
       setReloadKey((n) => n + 1)
     }
   }
 
+  // 이 달을 다시 받아 온다. 바꾸는 요청이 진행 중이면 그것이 끝난 뒤에 받는다 (finishChange).
+  // quiet = 사람이 누른 것이 아님 (이 탭으로 돌아옴). ref 와 setState 만 쓰므로 한 번 만든 함수를 계속 쓴다
+  const reloadMonth = useCallback((quiet: boolean) => {
+    if (changing.current > 0) {
+      reloadWanted.current = true
+      return
+    }
+    quietReload.current = quiet
+    setReloadKey((n) => n + 1)
+  }, [])
+
+  // 다른 탭·다른 앱을 보다가 이 탭으로 돌아오면 보고 있는 달을 다시 받아 온다 (독립 리뷰 C8).
+  // 예전에는 한 번 받은 달력을 다시 받지 않아서, 다른 탭이나 휴대폰에서 넣은 일정이 달을 넘기기 전까지 보이지 않았다.
+  // 받는 동안 늦게 온 옛 답은 순서 번호(loadSeq)가, 다른 달로 넘어간 뒤 온 답은 cancelled 가 버린다
+  useEffect(() => {
+    function wake() {
+      if (document.visibilityState !== 'visible') {
+        return
+      }
+      const now = Date.now()
+      if (now - lastWake.current < 1000) {
+        return
+      }
+      lastWake.current = now
+      reloadMonth(true)
+    }
+    document.addEventListener('visibilitychange', wake)
+    window.addEventListener('focus', wake)
+    return () => {
+      document.removeEventListener('visibilitychange', wake)
+      window.removeEventListener('focus', wake)
+    }
+  }, [reloadMonth])
+
+  // 한국 자정이 지나면 다시 그린다 ("오늘" 동그라미, 오늘 버튼). 고른 날짜는 사람이 고른 것이라 그대로 둔다.
+  // 타이머가 깨어날 때마다 다음 자정으로 다시 건다 (컴퓨터가 잠들었다 깨서 늦게 깨어나도 그때 다시 그린다)
+  useEffect(() => {
+    const id = window.setTimeout(() => setMidnightTick((n) => n + 1), msUntilSeoulMidnight(new Date()) + 1000)
+    return () => window.clearTimeout(id)
+  }, [midnightTick])
   // "일정 추가" 칸의 값을 바꾸고 탭에 맡겨 둔다
   function changeAddDraft(next: AddDraft) {
     setAddDraft(next)
@@ -96,16 +158,33 @@ function CalendarPage() {
     }
   }
 
-  // 다른 달로 넘어가면 그 달의 1일을 고른다 (이번 달이면 오늘)
+  // 다른 달로 넘어가면 그 달의 1일을 고른다 (이번 달이면 오늘).
+  // "오늘"은 누른 순간의 한국 날짜로 다시 구한다 (화면을 그린 때의 오늘을 쓰면, 자정을 넘겨 열어 둔 화면에서 어제를 고른다)
   function showMonth(nextYear: number, nextMonth: number) {
     const key = monthKey(nextYear, nextMonth)
+    const now = todayKey()
     viewing.current = key
     setYear(nextYear)
     setMonth(nextMonth)
-    setSelected(today.startsWith(key) ? today : `${key}-01`)
+    setSelected(now.startsWith(`${key}-`) ? now : `${key}-01`)
     setPanelError('')
     setAddError('')
     setEditingId(null)
+  }
+
+  // "오늘" 버튼: 누른 순간의 한국 날짜를 고른다. 이미 이번 달을 보고 있으면 달은 그대로 두고 오늘을 고른 뒤,
+  // 이 달을 다시 받아 온다 (다른 탭·휴대폰에서 바뀐 것이 있을 수 있다, 독립 리뷰 C8)
+  function goToday() {
+    const now = todayKey()
+    if (!now.startsWith(`${viewing.current}-`)) {
+      showMonth(Number(now.slice(0, 4)), Number(now.slice(5, 7)) - 1)
+      return
+    }
+    setSelected(now)
+    setPanelError('')
+    setAddError('')
+    setEditingId(null)
+    reloadMonth(false)
   }
 
   // 실패한 까닭이 "화면이 낡아서"(다른 탭에서 라벨이 지워짐, 일정이 지워지거나 바뀜)면 이 달을 다시 받아 온다.
@@ -272,6 +351,10 @@ function CalendarPage() {
   // 고른 날짜에 보이는 일정: 전날 밤에 시작해 이날 새벽까지 이어지는 일정(먼저) + 이날 시작하는 일정 (독립 리뷰 E6)
   const dayEntries = data === null ? [] : schedulesOn(data.schedules, selected)
   const selectedLabel = dayLabelOf(selected)
+  // 고치기 칸을 연 일정이 고른 날짜에 아직 있는지. 이 탭으로 돌아와 다시 받은 달에서 그 일정이 없어졌으면
+  // (다른 화면에서 지웠거나 다른 날로 옮김) 고치기 칸은 사라진다. 그때는 "일정 추가" 칸을 다시 보이고 까닭을 알려 준다
+  const editingShown = editingId !== null && dayEntries.some((entry) => entry.schedule.id === editingId)
+  const editingLost = editingId !== null && data !== null && !editingShown
 
   // 그 날짜 칸에 보이는 일정 수 (전날부터 이어지는 일정도 센다)
   function countOn(key: string) {
@@ -280,7 +363,7 @@ function CalendarPage() {
 
   return (
     <>
-      <MonthNav year={year} month={month} onChange={showMonth} disabled={busy} />
+      <MonthNav year={year} month={month} onChange={showMonth} onToday={goToday} disabled={busy} />
 
       {loadError !== '' && (
         <p className="error" role="alert">
@@ -358,6 +441,11 @@ function CalendarPage() {
                 {panelError}
               </p>
             )}
+            {editingLost && (
+              <p className="error" role="alert">
+                고치던 일정이 다른 화면에서 지워졌거나 바뀌어서 이 날짜에 더는 없어요. 고치던 내용은 저장하지 않았어요.
+              </p>
+            )}
 
             <h3>일정</h3>
             <ScheduleList
@@ -382,7 +470,7 @@ function CalendarPage() {
               }}
               error={addError}
               busy={busy}
-              hidden={editingId !== null}
+              hidden={editingShown}
               onAdd={addSchedule}
             />
           </section>

@@ -48,3 +48,8 @@ function dayNumber(key: string) {
   const [y, m, d] = key.split('-').map(Number)
   return Date.UTC(y, m - 1, d)
 }
+
+// 다음 한국 자정(0시)까지 남은 밀리초 (1 ~ 하루). 자정이 지나면 캘린더를 다시 그려 "오늘"을 다음 날로 옮길 때 쓴다
+export function msUntilSeoulMidnight(now: Date) {
+  return ONE_DAY - ((now.getTime() + NINE_HOURS) % ONE_DAY)
+}
