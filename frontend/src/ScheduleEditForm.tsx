@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { PrivateCheck, RemindSelect, type ScheduleEditValues } from './ScheduleFields'
+import { letterLimit } from './letters'
+import { PrivateCheck, RemindSelect, TITLE_MAX, type ScheduleEditValues } from './ScheduleFields'
 import type { Schedule } from './types'
 
 type Props = {
@@ -44,13 +45,7 @@ function ScheduleEditForm({ schedule, busy, onSave, onCancel }: Props) {
       </div>
       <label>
         제목
-        <input
-          type="text"
-          value={title}
-          maxLength={50}
-          disabled={busy}
-          onChange={(event) => setTitle(event.target.value)}
-        />
+        <input type="text" value={title} disabled={busy} {...letterLimit(title, TITLE_MAX, setTitle)} />
       </label>
       <RemindSelect value={remind} onChange={setRemind} disabled={busy} />
       <PrivateCheck value={privateToMe} onChange={setPrivateToMe} disabled={busy} />

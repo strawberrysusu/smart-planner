@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type User } from './api'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
+import { letterLimit } from './letters'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
 
@@ -161,7 +162,8 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
       <p className="sub small">팀원들에게 보이는 이름이에요. 이메일({user.email})은 바꿀 수 없어요.</p>
       <label>
         닉네임 (1~20자)
-        <input type="text" value={nickname} maxLength={20} onChange={(event) => setNickname(event.target.value)} />
+        {/* 서버(SignupValidator)와 같은 셈으로 20자까지 (이모지도 한 글자, letters.ts 의 letterLimit) */}
+        <input type="text" value={nickname} {...letterLimit(nickname, 20, setNickname)} />
       </label>
       <Result error={error} status={status} />
       <button type="submit" className="btn-primary" disabled={busy}>

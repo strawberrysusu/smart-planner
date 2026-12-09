@@ -1,5 +1,9 @@
 import { REMIND_CHOICES } from './reminders'
 
+// 일정 제목의 최대 글자 수 (서버 CalendarController 의 검사와 같은 50자, 이모지·𠮷 도 한 글자).
+// 추가 칸과 고치기 칸이 letters.ts 의 letterLimit 으로 이 수만큼만 받는다 (HTML maxLength 는 이모지를 2로 세서 쓰지 않는다)
+export const TITLE_MAX = 50
+
 // 일정을 만들거나 고칠 때 서버에 보내는 값 (일정 추가 칸과 고치기 칸이 같이 쓴다)
 export type ScheduleValues = {
   date: string

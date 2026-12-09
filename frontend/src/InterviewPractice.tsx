@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api, getCurrentUserId } from './api'
 import { ANSWER_DRAFT, loadDraft, removeDraft, saveDraft } from './drafts'
-import { countLetters } from './letters'
+import { countLetters, letterLimit } from './letters'
 import { clockText, durationText, PRACTICE_SECONDS, restoreAnswerDraft, secondsLeft } from './practice'
 import type { InterviewData, InterviewQuestion } from './types'
 
@@ -190,7 +190,7 @@ function InterviewPractice({
 
   async function saveAnswer(event: { preventDefault: () => void }) {
     event.preventDefault()
-    if (countLetters(draft.trim()) > answerMax) {
+    if (countLetters(draft) > answerMax) {
       setAnswerError(`답은 ${answerMax}자까지 쓸 수 있어요.`)
       return
     }
@@ -270,7 +270,10 @@ function InterviewPractice({
     setUnsaved(null)
   }
 
-  const letters = countLetters(draft.trim())
+  // 칸에 쓴 글자 수 (이모지도 한 글자). 칸이 막는 수(letterLimit)와 같게 앞뒤 빈칸까지 센다.
+  // 서버는 앞뒤 빈칸을 뗀 뒤 세므로, 이 수가 한도 안이면 서버도 받는다.
+  // 한도를 넘는 글은 칠 수 없지만, 다시 넣은 초안이나 "답 칸에 다시 넣기"로 넘칠 수 있다. 그때는 빨갛게 보이고 저장이 막힌다
+  const letters = countLetters(draft)
   const tooLong = letters > answerMax
   const busy = locked || saving || recording
 
@@ -327,7 +330,7 @@ function InterviewPractice({
       <form className="answer-form" onSubmit={saveAnswer} noValidate hidden={running}>
         <label>
           내 답 (적어 두면 다음에 다시 볼 수 있어요)
-          <textarea value={draft} rows={8} disabled={saving} onChange={(event) => changeDraft(event.target.value)} />
+          <textarea value={draft} rows={8} disabled={saving} {...letterLimit(draft, answerMax, changeDraft)} />
         </label>
         <p className={tooLong ? 'counter over' : 'counter'}>
           {letters} / {answerMax}자

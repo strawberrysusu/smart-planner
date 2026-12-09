@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { COLOR_CHOICES, colorOf } from './labelColors'
+import { letterLimit } from './letters'
 import type { LabelList, LabelSetting } from './types'
 
 // 서버가 "화면이 본 것과 지금이 다르다"고 알려 줄 때의 이름 (서버의 LabelService 와 같아야 한다)
@@ -176,12 +177,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
                 <form onSubmit={saveEdit} noValidate>
                   <label>
                     이름 ({nameMax}자 이하)
-                    <input
-                      type="text"
-                      value={editName}
-                      maxLength={nameMax}
-                      onChange={(event) => setEditName(event.target.value)}
-                    />
+                    {/* 서버와 같은 셈으로 nameMax 자까지 (이모지도 한 글자, letters.ts 의 letterLimit) */}
+                    <input type="text" value={editName} {...letterLimit(editName, nameMax, setEditName)} />
                   </label>
                   <ColorPicker name={`edit-color-${label.id}`} value={editColor} onChange={setEditColor} />
                   {editNotice !== '' && <p className="notice-box">{editNotice}</p>}
@@ -270,9 +267,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
               <input
                 type="text"
                 value={newName}
-                maxLength={nameMax}
                 placeholder="예: 야근, 운동"
-                onChange={(event) => setNewName(event.target.value)}
+                {...letterLimit(newName, nameMax, setNewName)}
               />
             </label>
             <ColorPicker name="new-label-color" value={newColor} onChange={setNewColor} />

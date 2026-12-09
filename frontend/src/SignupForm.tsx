@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api, type User } from './api'
+import { letterLimit } from './letters'
 
 type Props = {
   onSignedUp: () => void // 가입에 성공하면 부른다
@@ -72,12 +73,8 @@ function SignupForm({ onSignedUp, onGoLogin }: Props) {
         </label>
         <label>
           닉네임 (20자 이하)
-          <input
-            type="text"
-            value={nickname}
-            onChange={(event) => setNickname(event.target.value)}
-            autoComplete="nickname"
-          />
+          {/* 서버(SignupValidator)와 같은 셈으로 20자까지 (이모지도 한 글자, letters.ts 의 letterLimit) */}
+          <input type="text" value={nickname} autoComplete="nickname" {...letterLimit(nickname, 20, setNickname)} />
         </label>
 
         {error !== '' && <p className="error" role="alert">{error}</p>}

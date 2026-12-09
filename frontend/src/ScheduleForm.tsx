@@ -1,5 +1,6 @@
 import type { AddFormValues } from './addForm'
-import { PrivateCheck, RemindSelect } from './ScheduleFields'
+import { letterLimit } from './letters'
+import { PrivateCheck, RemindSelect, TITLE_MAX } from './ScheduleFields'
 
 type Props = {
   values: AddFormValues // 쓰고 있는 값 (CalendarPage 가 쥐고 있다)
@@ -42,13 +43,13 @@ function ScheduleForm({ values, onChange, error, busy, hidden, onAdd }: Props) {
       </div>
       <label>
         제목
+        {/* 50자까지 (서버와 같은 셈: 이모지·𠮷 도 한 글자, letters.ts 의 letterLimit) */}
         <input
           type="text"
           value={values.title}
-          maxLength={50}
           placeholder="예: 치과, 팀 회의"
           disabled={busy}
-          onChange={(event) => onChange({ ...values, title: event.target.value })}
+          {...letterLimit(values.title, TITLE_MAX, (title) => onChange({ ...values, title }))}
         />
       </label>
       <RemindSelect
