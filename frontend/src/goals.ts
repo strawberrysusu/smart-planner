@@ -3,6 +3,16 @@
 import { koreanDate } from './dates.ts'
 import { daysBetween } from './koreaTime.ts'
 
+const NINE_HOURS = 9 * 60 * 60 * 1000
+const ONE_DAY = 24 * 60 * 60 * 1000
+
+// now 부터 다음 한국 자정(0시 0분)까지 남은 밀리초. 1 ~ 24시간 (정확히 0시면 다음 날 0시까지 24시간).
+// 한국은 서머타임이 없어서 언제나 세계 표준시보다 9시간 빠르다 (koreaTime.ts 와 같은 계산)
+export function msUntilNextSeoulMidnight(now: Date) {
+  const sinceMidnight = (((now.getTime() + NINE_HOURS) % ONE_DAY) + ONE_DAY) % ONE_DAY
+  return ONE_DAY - sinceMidnight
+}
+
 // 목표 날짜 글자. 올해면 "12월 21일 월요일까지", 다른 해면 "2027년 3월 31일 수요일까지"
 export function goalDateText(targetDate: string, today: string) {
   const year = targetDate.slice(0, 4)

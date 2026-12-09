@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api } from './api'
-import { dDayKind, dDayText, goalDateText, sortGoals } from './goals'
+import { dDayKind, dDayText, goalDateText, msUntilNextSeoulMidnight, sortGoals } from './goals'
 import { seoulTodayNow } from './koreaTime'
 import type { Goal, GoalList } from './types'
 
@@ -23,6 +23,39 @@ function GoalsPage({ onBack }: Props) {
   const [reloadKey, setReloadKey] = useState(0)
   // 목록을 받아 오거나 바꾸는 요청마다 1 늘리는 번호. 늦게 온 답이 그 뒤에 보낸 요청의 답을 덮지 않게 한다
   const latest = useRef(0)
+  // 오늘 날짜 (한국). D-day 는 이 날짜로 센다 (컴퓨터의 시간대가 달라도 같다).
+  // 예전에는 화면을 그릴 때만 구해서, 목표 화면을 열어 둔 채 한국 자정이 지나도 무엇을 누르기 전까지 "D-1"이 그대로였다 (Codex 3차 2번)
+  const [today, setToday] = useState(seoulTodayNow)
+
+  // 한국 자정이 지나면 오늘 날짜를 다시 구한다.
+  // 1. 타이머: 다음 자정 1초 뒤에 한 번 (그리고 그다음 자정을 또 예약한다)
+  // 2. 다른 탭에 있다가 돌아오거나(visibilitychange) 창을 다시 누르면(focus): 브라우저는 숨은 탭의 타이머를 늦추고,
+  //    컴퓨터가 잠자는 동안에는 타이머가 멈추므로, 돌아온 순간에도 다시 구한다. 날짜가 그대로면 React 는 다시 그리지 않는다
+  useEffect(() => {
+    let timer = 0
+    function refresh() {
+      setToday(seoulTodayNow())
+    }
+    function schedule() {
+      timer = window.setTimeout(() => {
+        refresh()
+        schedule()
+      }, msUntilNextSeoulMidnight(new Date()) + 1000)
+    }
+    function onVisible() {
+      if (document.visibilityState === 'visible') {
+        refresh()
+      }
+    }
+    schedule()
+    document.addEventListener('visibilitychange', onVisible)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -96,8 +129,6 @@ function GoalsPage({ onBack }: Props) {
     await change('DELETE', `/api/goals/${goal.id}`, undefined, `'${goal.title}' 목표를 지웠어요.`)
   }
 
-  // D-day 는 한국 날짜로 센다 (컴퓨터의 시간대가 달라도 같다)
-  const today = seoulTodayNow()
   const goals = data === null ? [] : sortGoals(data.goals)
   const full = data !== null && data.goals.length >= data.limit
 
