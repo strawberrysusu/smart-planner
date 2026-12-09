@@ -8,7 +8,7 @@
 
 | 파일 | 사이트의 어느 기능 | 쓰는 것 |
 | --- | --- | --- |
-| `Drill1TitleCheck.java` | 일정 제목이 비었거나 30자를 넘으면 막기 | if, 글자 수 세기 |
+| `Drill1TitleCheck.java` | 일정 제목이 비었거나 50자를 넘으면 막기 | if, 글자 수 세기 |
 | `Drill2Dday.java` | 목표 날짜까지 며칠 남았는지 | 날짜 차이, 글자 잇기 |
 | `Drill3Roulette.java` | 룰렛에서 저녁 메뉴 하나 뽑기 | 목록, 무작위 숫자, 반복문 |
 | `Drill4InviteCode.java` | 팀 초대 코드 만들기 | 반복문, 글자 하나 꺼내기 |

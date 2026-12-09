@@ -1,6 +1,6 @@
 // 연습 1. 제목 검사
 //
-// 사이트에서 하는 일: 일정 제목이 비어 있거나 30자를 넘으면 저장을 막는다.
+// 사이트에서 하는 일: 일정 제목이 비어 있거나 50자를 넘으면 저장을 막는다.
 // 쓰는 것: if, 글자 수 세기
 //
 // 하는 법: /* ① */ 처럼 번호가 적힌 자리를 지우고 알맞은 코드를 적는다.
@@ -17,7 +17,7 @@ public class Drill1TitleCheck {
         if (/* ① */) {
             return false;
         }
-        // ② 제목이 30자를 넘으면 막는다.
+        // ② 제목이 50자를 넘으면 막는다.
         if (/* ② */) {
             return false;
         }
@@ -29,7 +29,7 @@ public class Drill1TitleCheck {
         System.out.println(isValidTitle("치과 예약"));       // true
         System.out.println(isValidTitle(""));                // false
         System.out.println(isValidTitle("   "));             // false
-        System.out.println(isValidTitle("가".repeat(30)));   // true  (딱 30자)
-        System.out.println(isValidTitle("가".repeat(31)));   // false (31자)
+        System.out.println(isValidTitle("가".repeat(50)));   // true  (딱 50자)
+        System.out.println(isValidTitle("가".repeat(51)));   // false (51자)
     }
 }
