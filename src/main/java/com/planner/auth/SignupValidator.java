@@ -45,7 +45,8 @@ public final class SignupValidator {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
             return "비밀번호가 너무 깁니다. (영문 72자, 한글 24자 이하)";
         }
-        return null;
+        // 길이가 맞아도 너무 쉬운 비밀번호(aaaaaaaa, 12345678, password1 ...)는 받지 않는다 (WeakPasswords, 독립 리뷰 D9)
+        return WeakPasswords.reason(password);
     }
 
     // 닉네임 규칙. 가입할 때와 설정에서 닉네임을 바꿀 때 같이 쓴다. 문제가 없으면 null

@@ -97,7 +97,7 @@ class PasswordChangeLockTests {
                 transactionTemplate);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
-            Future<PasswordChange> change = pool.submit(() -> slow.tryChangePassword(id, "password1", "new-pass-x").outcome());
+            Future<PasswordChange> change = pool.submit(() -> slow.tryChangePassword(id, "plan-test-77", "new-pass-x").outcome());
             assertThat(pausing.entered.await(10, TimeUnit.SECONDS)).isTrue();
 
             // 비밀번호 바꾸기가 BCrypt 비교 중인데, 같은 회원 줄을 잠그는 닉네임 바꾸기가 기다리지 않고 바로 끝난다.
@@ -125,11 +125,11 @@ class PasswordChangeLockTests {
                 transactionTemplate);
         ExecutorService pool = Executors.newFixedThreadPool(1);
         try {
-            Future<PasswordChange> change = pool.submit(() -> slow.tryChangePassword(id, "password1", "new-pass-slow").outcome());
+            Future<PasswordChange> change = pool.submit(() -> slow.tryChangePassword(id, "plan-test-77", "new-pass-slow").outcome());
             assertThat(pausing.entered.await(10, TimeUnit.SECONDS)).isTrue();
 
             // 느린 쪽이 지금 비밀번호를 확인하는 사이, 다른 탭이 같은 지금 비밀번호로 먼저 바꾼다
-            assertThat(settingsService.changePassword(id, "password1", "new-pass-fast")).isTrue();
+            assertThat(settingsService.changePassword(id, "plan-test-77", "new-pass-fast")).isTrue();
 
             pausing.release.countDown();
             // 느린 쪽은 확인한 해시가 이미 바뀐 것을 보고 아무것도 바꾸지 않는다 (먼저 바꾼 비밀번호가 남는다)

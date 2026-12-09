@@ -49,8 +49,8 @@ class SessionIdleServerTests {
     private HttpClient loggedIn(String email) throws Exception {
         HttpClient browser = browser();
         send(browser, "POST", "/api/auth/signup",
-                "{\"email\":\"" + email + "\",\"password\":\"password1\",\"nickname\":\"확인\"}", false);
-        assertThat(send(browser, "POST", "/api/auth/login", "{\"email\":\"" + email + "\",\"password\":\"password1\"}",
+                "{\"email\":\"" + email + "\",\"password\":\"plan-test-77\",\"nickname\":\"확인\"}", false);
+        assertThat(send(browser, "POST", "/api/auth/login", "{\"email\":\"" + email + "\",\"password\":\"plan-test-77\"}",
                 false).statusCode()).isEqualTo(200);
         return browser;
     }

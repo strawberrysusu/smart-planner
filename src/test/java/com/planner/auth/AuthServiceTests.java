@@ -26,25 +26,25 @@ class AuthServiceTests {
 
     @Test
     void storesHashInsteadOfPassword() {
-        User user = authService.createUser("hash@example.com", "password1", "해시");
+        User user = authService.createUser("hash@example.com", "plan-test-77", "해시");
 
-        assertThat(user.getPasswordHash()).isNotEqualTo("password1");
+        assertThat(user.getPasswordHash()).isNotEqualTo("plan-test-77");
         assertThat(user.getPasswordHash()).startsWith("$2");
         assertThat(user.getPasswordHash()).hasSize(60);
-        assertThat(passwordEncoder.matches("password1", user.getPasswordHash())).isTrue();
+        assertThat(passwordEncoder.matches("plan-test-77", user.getPasswordHash())).isTrue();
     }
 
     @Test
     void samePasswordGivesDifferentHashes() {
-        User first = authService.createUser("salt1@example.com", "password1", "하나");
-        User second = authService.createUser("salt2@example.com", "password1", "둘");
+        User first = authService.createUser("salt1@example.com", "plan-test-77", "하나");
+        User second = authService.createUser("salt2@example.com", "plan-test-77", "둘");
 
         assertThat(first.getPasswordHash()).isNotEqualTo(second.getPasswordHash());
     }
 
     @Test
     void storesEmailInLowerCaseAndTreatsUpperCaseAsSame() {
-        User user = authService.createUser("  Mixed@Example.COM ", "password1", "  섞임  ");
+        User user = authService.createUser("  Mixed@Example.COM ", "plan-test-77", "  섞임  ");
 
         assertThat(user.getEmail()).isEqualTo("mixed@example.com");
         assertThat(user.getNickname()).isEqualTo("섞임");
@@ -54,27 +54,27 @@ class AuthServiceTests {
 
     @Test
     void sameEmailCannotBeSavedTwice() {
-        authService.createUser("dup@example.com", "password1", "하나");
+        authService.createUser("dup@example.com", "plan-test-77", "하나");
 
         // DB의 "중복 금지" 약속에 걸려서 저장이 실패해야 한다. 컨트롤러는 이 실패를 409 로 바꿔 답한다
-        assertThatThrownBy(() -> authService.createUser("DUP@example.com", "password1", "둘"))
+        assertThatThrownBy(() -> authService.createUser("DUP@example.com", "plan-test-77", "둘"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test
     void loginReturnsUserOnlyWhenPasswordMatches() {
-        User created = authService.createUser("login@example.com", "password1", "로그인");
+        User created = authService.createUser("login@example.com", "plan-test-77", "로그인");
 
-        assertThat(authService.login("login@example.com", "password1").getId()).isEqualTo(created.getId());
-        assertThat(authService.login("LOGIN@Example.com ", "password1").getId()).isEqualTo(created.getId());
+        assertThat(authService.login("login@example.com", "plan-test-77").getId()).isEqualTo(created.getId());
+        assertThat(authService.login("LOGIN@Example.com ", "plan-test-77").getId()).isEqualTo(created.getId());
         assertThat(authService.login("login@example.com", "wrong-password")).isNull();
-        assertThat(authService.login("nobody@example.com", "password1")).isNull();
+        assertThat(authService.login("nobody@example.com", "plan-test-77")).isNull();
         assertThat(authService.login("login@example.com", "a".repeat(100))).isNull();
     }
 
     @Test
     void findUserReturnsNullForUnknownId() {
-        User created = authService.createUser("find@example.com", "password1", "찾기");
+        User created = authService.createUser("find@example.com", "plan-test-77", "찾기");
 
         assertThat(authService.findUser(created.getId()).getEmail()).isEqualTo("find@example.com");
         assertThat(authService.findUser(-1L)).isNull();

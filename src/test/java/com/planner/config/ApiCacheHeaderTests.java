@@ -46,7 +46,7 @@ class ApiCacheHeaderTests {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("Cache-Control", "no-store"));
         mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"cache-me@example.com\",\"password\":\"password1\"}"))
+                        .content("{\"email\":\"cache-me@example.com\",\"password\":\"plan-test-77\"}"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"));
     }

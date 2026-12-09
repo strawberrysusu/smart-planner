@@ -53,13 +53,13 @@ class AuthApiTests {
     void writeRequestWithoutHeaderIsRejected() throws Exception {
         mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"a@example.com\",\"password\":\"password1\"}"))
+                        .content("{\"email\":\"a@example.com\",\"password\":\"plan-test-77\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("잘못된 요청입니다."));
 
         mvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"a@example.com\",\"password\":\"password1\",\"nickname\":\"a\"}"))
+                        .content("{\"email\":\"a@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"a\"}"))
                 .andExpect(status().isForbidden());
     }
 
@@ -86,7 +86,7 @@ class AuthApiTests {
         MvcResult signup = mvc.perform(post("/api/auth/signup")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"Flow@Example.com\",\"password\":\"password1\",\"nickname\":\"흐름\"}"))
+                        .content("{\"email\":\"Flow@Example.com\",\"password\":\"plan-test-77\",\"nickname\":\"흐름\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("flow@example.com"))
                 .andExpect(jsonPath("$.nickname").value("흐름"))
@@ -100,7 +100,7 @@ class AuthApiTests {
         mvc.perform(post("/api/auth/signup")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"FLOW@example.com\",\"password\":\"password2\",\"nickname\":\"또\"}"))
+                        .content("{\"email\":\"FLOW@example.com\",\"password\":\"plan-test-88\",\"nickname\":\"또\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("이미 가입된 이메일입니다."));
 
@@ -115,7 +115,7 @@ class AuthApiTests {
         mvc.perform(post("/api/auth/login")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"nobody@example.com\",\"password\":\"password1\"}"))
+                        .content("{\"email\":\"nobody@example.com\",\"password\":\"plan-test-77\"}"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value(wrong));
 
@@ -132,7 +132,7 @@ class AuthApiTests {
                         .session(oldSession)
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"flow@example.com\",\"password\":\"password1\"}"))
+                        .content("{\"email\":\"flow@example.com\",\"password\":\"plan-test-77\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nickname").value("흐름"))
                 .andReturn();

@@ -117,7 +117,7 @@ class SettingsApiTests {
         putJson(me, "/api/settings/password", "{\"currentPassword\":\"wrong-password\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("지금 비밀번호가 맞지 않습니다."));
-        putJson(me, "/api/settings/password", "{\"currentPassword\":\"password1\",\"newPassword\":\"short\"}")
+        putJson(me, "/api/settings/password", "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"short\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("비밀번호는 8자 이상이어야 합니다."));
         putJson(me, "/api/settings/password", "{\"newPassword\":\"new-password-1\"}")
@@ -128,14 +128,14 @@ class SettingsApiTests {
                 "{\"currentPassword\":\"" + "a".repeat(100) + "\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isBadRequest());
 
-        putJson(me, "/api/settings/password", "{\"currentPassword\":\"password1\",\"newPassword\":\"new-password-1\"}")
+        putJson(me, "/api/settings/password", "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isNoContent());
 
         // 바꾼 뒤에도 이 창의 로그인은 그대로
         mvc.perform(get("/api/auth/me").session(me)).andExpect(status().isOk());
         // 예전 비밀번호로는 로그인이 안 되고, 새 비밀번호로는 된다
         mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"set-pw@example.com\",\"password\":\"password1\"}"))
+                        .content("{\"email\":\"set-pw@example.com\",\"password\":\"plan-test-77\"}"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"set-pw@example.com\",\"password\":\"new-password-1\"}"))
@@ -221,8 +221,8 @@ class SettingsApiTests {
                     "STUDENT", "SOLO"));
 
             List<Object> results = Together.run(List.of(
-                    () -> settingsService.changePassword(id, "password1", "new-pass-a"),
-                    () -> settingsService.changePassword(id, "password1", "new-pass-b")));
+                    () -> settingsService.changePassword(id, "plan-test-77", "new-pass-a"),
+                    () -> settingsService.changePassword(id, "plan-test-77", "new-pass-b")));
 
             assertThat(results).containsExactlyInAnyOrder(true, false);
             // 이긴 쪽의 새 비밀번호만 맞는다
@@ -244,7 +244,7 @@ class SettingsApiTests {
             String nickname = "바뀐이름" + round;
 
             List<Object> results = Together.run(List.of(
-                    () -> settingsService.changePassword(id, "password1", "new-pass-c"),
+                    () -> settingsService.changePassword(id, "plan-test-77", "new-pass-c"),
                     () -> settingsService.changeNickname(id, nickname),
                     () -> settingsService.changeEmailNotify(id, true)));
 
@@ -268,14 +268,14 @@ class SettingsApiTests {
                     .andExpect(jsonPath("$.message").value("지금 비밀번호가 맞지 않습니다."));
         }
         // 6번째는 맞는 비밀번호여도 비교하지 않고 429
-        putJson(me, "/api/settings/password", "{\"currentPassword\":\"password1\",\"newPassword\":\"new-password-1\"}")
+        putJson(me, "/api/settings/password", "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isTooManyRequests())
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("Retry-After", "900"))
                 .andExpect(jsonPath("$.message").value("지금 비밀번호를 너무 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요."));
         // 비밀번호는 그대로다
         mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"set-pw-limit@example.com\",\"password\":\"password1\"}"))
+                        .content("{\"email\":\"set-pw-limit@example.com\",\"password\":\"plan-test-77\"}"))
                 .andExpect(status().isOk());
 
         // 다른 회원은 막히지 않는다. 4번 틀린 뒤 맞히면 횟수가 지워져서 다시 5번까지 틀릴 수 있다
@@ -283,7 +283,7 @@ class SettingsApiTests {
             putJson(other, "/api/settings/password", "{\"currentPassword\":\"guess" + i + "\",\"newPassword\":\"new-password-1\"}")
                     .andExpect(status().isBadRequest());
         }
-        putJson(other, "/api/settings/password", "{\"currentPassword\":\"password1\",\"newPassword\":\"new-password-1\"}")
+        putJson(other, "/api/settings/password", "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isNoContent());
         for (int i = 0; i < SettingsController.PASSWORD_CHECK_LIMIT; i++) {
             putJson(other, "/api/settings/password", "{\"currentPassword\":\"again" + i + "\",\"newPassword\":\"new-password-2\"}")

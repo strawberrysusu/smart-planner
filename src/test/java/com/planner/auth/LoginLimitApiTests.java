@@ -34,7 +34,7 @@ class LoginLimitApiTests {
         mvc.perform(post("/api/auth/signup")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"password1\",\"nickname\":\"제한\"}"))
+                        .content("{\"email\":\"" + email + "\",\"password\":\"plan-test-77\",\"nickname\":\"제한\"}"))
                 .andExpect(status().isCreated());
     }
 
@@ -61,14 +61,14 @@ class LoginLimitApiTests {
         }
 
         // 6번째는 맞는 비밀번호여도, 다른 IP 에서 와도, 대문자로 적어도 429
-        login("LIMIT-A@example.com", "password1", "10.20.0.2")
+        login("LIMIT-A@example.com", "plan-test-77", "10.20.0.2")
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().string("Retry-After", "900"))
                 .andExpect(jsonPath("$.message").value("로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요."));
 
         // 같은 IP 에서 다른 회원은 그대로 로그인할 수 있다
         signUp("limit-b@example.com");
-        login("limit-b@example.com", "password1", "10.20.0.1")
+        login("limit-b@example.com", "plan-test-77", "10.20.0.1")
                 .andExpect(status().isOk());
     }
 
@@ -84,7 +84,7 @@ class LoginLimitApiTests {
                     .andExpect(status().isUnauthorized());
         }
         // 같은 IP 의 다른 학생은 그대로 로그인된다
-        login("limit-room@example.com", "password1", "10.50.0.1")
+        login("limit-room@example.com", "plan-test-77", "10.50.0.1")
                 .andExpect(status().isOk());
     }
 
@@ -94,15 +94,15 @@ class LoginLimitApiTests {
 
         // 같은 IP 에서 이메일을 바꿔 가며 정한 횟수(100번)만큼 (없는 이메일도 똑같이 센다)
         for (int i = 0; i < LoginAttemptLimiter.IP_LIMIT; i++) {
-            login("nobody" + i + "@limit.example.com", "password1", "10.30.0.1")
+            login("nobody" + i + "@limit.example.com", "plan-test-77", "10.30.0.1")
                     .andExpect(status().isUnauthorized());
         }
 
         // 그 IP 에서는 진짜 회원도 막힌다
-        login("limit-c@example.com", "password1", "10.30.0.1")
+        login("limit-c@example.com", "plan-test-77", "10.30.0.1")
                 .andExpect(status().isTooManyRequests());
         // 다른 IP 에서는 된다
-        login("limit-c@example.com", "password1", "10.30.0.2")
+        login("limit-c@example.com", "plan-test-77", "10.30.0.2")
                 .andExpect(status().isOk());
     }
 
@@ -121,7 +121,7 @@ class LoginLimitApiTests {
                     .andExpect(status().isForbidden());
         }
         signUp("limit-d@example.com");
-        login("limit-d@example.com", "password1", "10.40.0.1").andExpect(status().isOk());
+        login("limit-d@example.com", "plan-test-77", "10.40.0.1").andExpect(status().isOk());
     }
 
     @Test

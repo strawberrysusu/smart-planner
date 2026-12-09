@@ -68,13 +68,13 @@ class SessionEndTests {
     @Test
     void passwordChangeEndsTheOtherSessionsButNotThisOne() throws Exception {
         MockHttpSession home = TestAccounts.surveyed(mvc, "sess-pw@example.com", "집", "STUDENT", "SOLO");
-        MockHttpSession classroom = login("sess-pw@example.com", "password1");
+        MockHttpSession classroom = login("sess-pw@example.com", "plan-test-77");
         mvc.perform(get("/api/calendar").param("month", "2030-12").session(classroom)).andExpect(status().isOk());
 
         // 집에서 비밀번호를 바꾼다
         mvc.perform(put("/api/settings/password").session(home).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"currentPassword\":\"password1\",\"newPassword\":\"password2\"}"))
+                        .content("{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"plan-test-88\"}"))
                 .andExpect(status().isNoContent());
 
         // 바꾼 쪽은 그대로 쓴다
@@ -86,7 +86,7 @@ class SessionEndTests {
                 .andExpect(jsonPath("$.message").value("다른 곳에서 비밀번호가 바뀌어서 로그아웃되었습니다. 새 비밀번호로 다시 로그인해 주세요."));
         assertThat(classroom.isInvalid()).isTrue();
         // 새 비밀번호로 다시 로그인하면 된다
-        MockHttpSession again = login("sess-pw@example.com", "password2");
+        MockHttpSession again = login("sess-pw@example.com", "plan-test-88");
         mvc.perform(get("/api/calendar").param("month", "2030-12").session(again)).andExpect(status().isOk());
         mvc.perform(get("/api/calendar").param("month", "2030-12").session(home)).andExpect(status().isOk());
     }
@@ -134,7 +134,7 @@ class SessionEndTests {
 
         // 바꾸기를 시작하며 "곧 바뀔 번호"(1)를 적어 두고, DB 에는 저장됐지만 세션의 번호(0)는 아직 그대로인 순간
         session.setAttribute(LoginSession.PENDING_VERSION, 1);
-        assertThat(settingsService.changePassword(id, "password1", "password2")).isTrue();
+        assertThat(settingsService.changePassword(id, "plan-test-77", "plan-test-88")).isTrue();
         mvc.perform(get("/api/calendar").param("month", "2030-12").session(session)).andExpect(status().isOk());
 
         // "곧 바뀔 번호"가 없는데 번호가 다르면 끝낸다

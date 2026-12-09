@@ -33,7 +33,7 @@ class LoginLookAlikeEmailTests {
     private final PasswordEncoder realEncoder = new BCryptPasswordEncoder(4);
     private final AtomicInteger bcryptChecks = new AtomicInteger();
     private final List<String> lookups = new ArrayList<>();
-    private final User kim = new User("kim@example.com", realEncoder.encode("password1"), "김");
+    private final User kim = new User("kim@example.com", realEncoder.encode("plan-test-77"), "김");
 
     // 회원 창구 흉내: 이메일 찾기만 MySQL 처럼 하고, 나머지는 쓰지 않는다
     private final UserRepository mySqlLike = (UserRepository) Proxy.newProxyInstance(
@@ -70,7 +70,7 @@ class LoginLookAlikeEmailTests {
 
             lookups.clear();
             bcryptChecks.set(0);
-            assertThat(authService.login(email, "password1")).as(email).isNull();
+            assertThat(authService.login(email, "plan-test-77")).as(email).isNull();
             // DB 를 찾아보지 않고, 없는 이메일과 똑같이 가짜 값으로 BCrypt 비교를 한 번 한다 (걸리는 시간이 같도록)
             assertThat(lookups).as(email).isEmpty();
             assertThat(bcryptChecks.get()).as(email).isEqualTo(1);
@@ -79,8 +79,8 @@ class LoginLookAlikeEmailTests {
 
     @Test
     void theRealEmailStillWorks() {
-        assertThat(authService.login("kim@example.com", "password1")).isSameAs(kim);
-        assertThat(authService.login("  KIM@Example.com ", "password1")).isSameAs(kim);
+        assertThat(authService.login("kim@example.com", "plan-test-77")).isSameAs(kim);
+        assertThat(authService.login("  KIM@Example.com ", "plan-test-77")).isSameAs(kim);
         assertThat(authService.login("kim@example.com", "wrong-pass")).isNull();
         assertThat(lookups).containsExactly("kim@example.com", "kim@example.com", "kim@example.com");
     }
@@ -90,7 +90,7 @@ class LoginLookAlikeEmailTests {
         for (String email : new String[] { "a".repeat(95) + "@x.com", "not-an-email", "a@b..com" }) {
             lookups.clear();
             bcryptChecks.set(0);
-            assertThat(authService.login(email, "password1")).isNull();
+            assertThat(authService.login(email, "plan-test-77")).isNull();
             assertThat(lookups).isEmpty();
             assertThat(bcryptChecks.get()).isEqualTo(1);
         }

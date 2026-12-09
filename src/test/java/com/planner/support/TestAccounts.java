@@ -13,6 +13,9 @@ public final class TestAccounts {
 
     public static final String HEADER = "X-Requested-With";
 
+    // 테스트 계정의 비밀번호. 너무 쉬운 비밀번호(password1, 12345678 등)는 가입에서 막히므로 규칙을 통과하는 값을 쓴다
+    public static final String PASSWORD = "plan-test-77";
+
     private TestAccounts() {
     }
 
@@ -21,13 +24,13 @@ public final class TestAccounts {
         mvc.perform(post("/api/auth/signup")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"password1\",\"nickname\":\"" + nickname + "\"}"))
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"nickname\":\"" + nickname + "\"}"))
                 .andExpect(status().isCreated());
 
         MvcResult login = mvc.perform(post("/api/auth/login")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"password1\"}"))
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
         return (MockHttpSession) login.getRequest().getSession(false);

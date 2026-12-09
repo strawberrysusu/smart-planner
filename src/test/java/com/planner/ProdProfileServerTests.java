@@ -50,11 +50,11 @@ class ProdProfileServerTests {
     @Test
     void sessionCookieIsSecureAndHttpOnly() throws Exception {
         send("POST", "/api/auth/signup",
-                "{\"email\":\"prod-cookie@example.com\",\"password\":\"password1\",\"nickname\":\"운영\"}",
+                "{\"email\":\"prod-cookie@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",
                 "X-Requested-With", "fetch");
 
         HttpResponse<String> login = send("POST", "/api/auth/login",
-                "{\"email\":\"prod-cookie@example.com\",\"password\":\"password1\"}",
+                "{\"email\":\"prod-cookie@example.com\",\"password\":\"plan-test-77\"}",
                 "X-Requested-With", "fetch", "X-Forwarded-Proto", "https");
 
         assertThat(login.statusCode()).isEqualTo(200);
@@ -81,13 +81,13 @@ class ProdProfileServerTests {
         // nginx 가 알려 준 실제 접속 주소 203.0.113.50 에서 이메일을 바꿔 가며 정한 횟수(100번)만큼 틀림
         for (int i = 0; i < LoginAttemptLimiter.IP_LIMIT; i++) {
             HttpResponse<String> wrong = send("POST", "/api/auth/login",
-                    "{\"email\":\"prod-nobody" + i + "@example.com\",\"password\":\"password1\"}",
+                    "{\"email\":\"prod-nobody" + i + "@example.com\",\"password\":\"plan-test-77\"}",
                     "X-Requested-With", "fetch", "X-Forwarded-For", "203.0.113.50");
             assertThat(wrong.statusCode()).isEqualTo(401);
         }
 
         HttpResponse<String> blocked = send("POST", "/api/auth/login",
-                "{\"email\":\"prod-other@example.com\",\"password\":\"password1\"}",
+                "{\"email\":\"prod-other@example.com\",\"password\":\"plan-test-77\"}",
                 "X-Requested-With", "fetch", "X-Forwarded-For", "203.0.113.50");
         assertThat(blocked.statusCode()).isEqualTo(429);
         assertThat(blocked.body()).contains("로그인 시도가 너무 많습니다.");
@@ -95,7 +95,7 @@ class ProdProfileServerTests {
 
         // 같은 컴퓨터(127.0.0.1)를 거쳐 왔어도 실제 주소가 다르면 막히지 않는다
         HttpResponse<String> other = send("POST", "/api/auth/login",
-                "{\"email\":\"prod-other@example.com\",\"password\":\"password1\"}",
+                "{\"email\":\"prod-other@example.com\",\"password\":\"plan-test-77\"}",
                 "X-Requested-With", "fetch", "X-Forwarded-For", "203.0.113.51");
         assertThat(other.statusCode()).isEqualTo(401);
     }

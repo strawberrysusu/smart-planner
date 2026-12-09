@@ -48,7 +48,7 @@ class SignupConflictTests {
         AuthController controller = new AuthController(failing, null, java.time.Clock.systemUTC(),
                 java.time.Duration.ofMinutes(30));
 
-        assertThatThrownBy(() -> controller.signup(new SignupRequest("conflict-none@example.com", "password1", "제약")))
+        assertThatThrownBy(() -> controller.signup(new SignupRequest("conflict-none@example.com", "plan-test-77", "제약")))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 
@@ -57,7 +57,7 @@ class SignupConflictTests {
         List<Callable<Object>> jobs = new ArrayList<>();
         for (int i = 0; i < 4; i++) {
             String nickname = "동시가입" + i;
-            jobs.add(() -> authController.signup(new SignupRequest("conflict-race@example.com", "password1", nickname)));
+            jobs.add(() -> authController.signup(new SignupRequest("conflict-race@example.com", "plan-test-77", nickname)));
         }
 
         List<Object> results = Together.run(jobs);
