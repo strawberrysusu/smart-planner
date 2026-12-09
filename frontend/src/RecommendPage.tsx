@@ -3,7 +3,7 @@ import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { koreanDate, timeRange } from './dates'
 import { nextHourRange, seoulToday } from './koreaTime'
 import { pendingRequest, type PendingRequest } from './requestIds'
-import { pickIndex, spinFrames } from './roulette'
+import { pickItem, spinFrames } from './roulette'
 import { PrivateCheck } from './ScheduleFields'
 import type { RecommendCategory, RecommendData, RecommendItem, Schedule } from './types'
 
@@ -58,8 +58,9 @@ function RecommendPage() {
   // 목록을 다시 받아 오고 싶을 때 1 늘린다 (다른 탭에서 목록이 바뀐 것을 알았을 때)
   const [reloadKey, setReloadKey] = useState(0)
 
-  // 방금 멈춘 번호. 다음에 같은 것이 연달아 나오지 않게 한다
-  const lastIndex = useRef<number | null>(null)
+  // 방금 멈춘 항목의 id. 다음에 같은 것이 연달아 나오지 않게 한다.
+  // 목록 안의 자리(몇 번째)로 기억하면, 앞쪽 항목을 지운 뒤 자리가 당겨져서 같은 항목이 또 나올 수 있었다 (roulette.ts 의 pickItem)
+  const lastPickedId = useRef<number | null>(null)
   // "오늘 일정에 넣기"를 보냈는데 성공을 확인하지 못한 것. 같은 내용으로 다시 누르면 같은 요청 번호를 보내서
   // 일정이 두 개 생기지 않는다 (독립 리뷰 C3, 내 캘린더의 "일정 추가"와 같은 방법)
   const todayPending = useRef<PendingRequest<Record<string, unknown>> | null>(null)
@@ -124,7 +125,7 @@ function RecommendPage() {
     setCategoryId(id)
     setPicked(null)
     setShown(null)
-    lastIndex.current = null
+    lastPickedId.current = null
     setTodayError('')
     setTodayStatus('')
     setListError('')
@@ -137,8 +138,8 @@ function RecommendPage() {
       return
     }
     const items = category.items
-    const final = pickIndex(items.length, Math.random, lastIndex.current)
-    lastIndex.current = final
+    const final = pickItem(items, Math.random, lastPickedId.current)
+    lastPickedId.current = items[final].id
     const result: Picked = { categoryId: category.id, title: items[final].title }
     // 일정 칸의 처음 시간: 다음 정각부터 한 시간 (한국 시간)
     const range = nextHourRange(new Date())

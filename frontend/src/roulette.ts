@@ -18,6 +18,15 @@ export function pickIndex(count: number, random: () => number, avoid: number | n
   return index >= avoid ? index + 1 : index
 }
 
+// 항목 목록에서 하나를 고르고, 그 항목이 목록의 몇 번째인지 돌려준다 (고를 것이 없으면 -1).
+// lastId = 방금 멈춘 항목의 id (없으면 null). 고를 것이 두 개 이상이면 그 항목은 빼고 고른다.
+// "방금 나온 것"을 목록 안의 자리(몇 번째)가 아니라 항목 id 로 기억하는 까닭: 앞쪽 항목을 지우거나 다른 탭에서 목록이 바뀌면
+// 자리가 한 칸씩 당겨져서, 자리로 기억하면 엉뚱한 항목을 빼고 방금 나온 항목이 또 나올 수 있었다 (Codex 3차 3번)
+export function pickItem(items: { id: number }[], random: () => number, lastId: number | null): number {
+  const avoid = lastId === null ? -1 : items.findIndex((item) => item.id === lastId)
+  return pickIndex(items.length, random, avoid >= 0 ? avoid : null)
+}
+
 // 돌아가는 동안 차례로 잠깐씩 보여 줄 번호들. 길이는 length 이고, 마지막은 언제나 final(멈추는 곳)이다.
 // 바로 앞 번호와 같은 번호가 연달아 나오지 않게 해서 글자가 계속 바뀌어 보이게 한다
 export function spinFrames(count: number, final: number, random: () => number, length: number): number[] {
