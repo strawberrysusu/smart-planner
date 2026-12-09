@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { clearedAfterAdd, readAddDraft, type AddDraft, type AddFormValues } from './addForm'
 import { api, getCurrentUserId, isStale } from './api'
 import DayLabelPicker from './DayLabelPicker'
-import { koreanDate, monthKey, sortByTime, todayKey } from './dates'
+import { inMonthView, koreanDate, monthKey, schedulesOn, showsOn, sortByTime, todayKey } from './dates'
 import { loadDraft, saveDraft, SCHEDULE_DRAFT } from './drafts'
 import { colorOf } from './labelColors'
 import MonthGrid from './MonthGrid'
@@ -190,7 +190,7 @@ function CalendarPage() {
     // 성공했을 때만 칸을 비운다. 이 화면이 이미 사라졌어도(다른 메뉴로 감) 맡겨 둔 칸을 비워서, 돌아왔을 때 같은 글이 남지 않게 한다
     finishAdd(pending.requestId)
     setData((prev) =>
-      prev && prev.month === saved.date.slice(0, 7)
+      prev && inMonthView(saved, prev.month)
         ? {
             ...prev,
             // 같은 번호의 일정이 이미 목록에 있으면(그사이 달을 다시 받아 왔으면) 바꿔 넣는다. 두 개로 보이지 않게
@@ -215,6 +215,8 @@ function CalendarPage() {
 
   // 일정 고치기. values 에는 고치기 칸을 열 때 받은 판 번호(revision)가 들어 있다. 성공하면 true (고치는 칸을 닫는다)
   async function updateSchedule(id: number, values: ScheduleEditValues) {
+    // 고치기 전의 날짜 (날짜를 옮겼는지 볼 때 쓴다)
+    const beforeDate = data?.schedules.find((s) => s.id === id)?.date
     setBusy(true)
     setPanelError('')
     const interrupted = startChange()
@@ -233,14 +235,15 @@ function CalendarPage() {
         return prev
       }
       const others = prev.schedules.filter((s) => s.id !== id)
-      // 다른 달로 옮겼으면 이 달 화면에서는 빠진다
-      const schedules = prev.month === saved.date.slice(0, 7) ? sortByTime([...others, saved]) : others
+      // 이 달 화면에 계속 보이는 일정이면 넣고(이달에 시작하거나, 지난달 마지막 날 밤에 시작해 1일로 이어짐), 아니면 뺀다
+      const schedules = inMonthView(saved, prev.month) ? sortByTime([...others, saved]) : others
       return { ...prev, schedules }
     })
-    // 같은 달의 다른 날짜로 옮겼으면 그 날짜를 보여 준다.
+    // 같은 달의 다른 날짜로 옮겼거나, 고른 날짜에 더는 보이지 않으면(밤을 넘기지 않게 고침) 그 일정의 날짜를 보여 준다.
+    // 전날부터 이어지는 줄에서 고쳤고 여전히 이어지면 고른 날짜에 그대로 둔다 (독립 리뷰 E6).
     // 요청을 보낼 때의 달(year, month)이 아니라 지금 보고 있는 달과 비교한다 (그사이 달이 바뀌었으면 고르지 않는다)
     if (saved.date.slice(0, 7) === viewing.current) {
-      setSelected(saved.date)
+      setSelected((day) => (saved.date !== beforeDate || !showsOn(saved, day) ? saved.date : day))
     }
     setEditingId(null)
     return true
@@ -266,8 +269,14 @@ function CalendarPage() {
     finishChange(interrupted)
   }
 
-  const daySchedules = data?.schedules.filter((s) => s.date === selected) ?? []
+  // 고른 날짜에 보이는 일정: 전날 밤에 시작해 이날 새벽까지 이어지는 일정(먼저) + 이날 시작하는 일정 (독립 리뷰 E6)
+  const dayEntries = data === null ? [] : schedulesOn(data.schedules, selected)
   const selectedLabel = dayLabelOf(selected)
+
+  // 그 날짜 칸에 보이는 일정 수 (전날부터 이어지는 일정도 센다)
+  function countOn(key: string) {
+    return data === null ? 0 : data.schedules.filter((s) => showsOn(s, key)).length
+  }
 
   return (
     <>
@@ -312,13 +321,13 @@ function CalendarPage() {
               describe={(key) => {
                 const dayLabel = dayLabelOf(key)
                 const label = dayLabel ? labelById(dayLabel.labelId) : undefined
-                const count = data.schedules.filter((s) => s.date === key).length
+                const count = countOn(key)
                 return `${koreanDate(key)}${label ? `, ${label.name}` : ''}${count > 0 ? `, 일정 ${count}개` : ''}`
               }}
               renderCell={(key) => {
                 const dayLabel = dayLabelOf(key)
                 const label = dayLabel ? labelById(dayLabel.labelId) : undefined
-                const hasSchedule = data.schedules.some((s) => s.date === key)
+                const hasSchedule = countOn(key) > 0
                 const color = label ? colorOf(label.color) : null
                 return (
                   <>
@@ -352,7 +361,7 @@ function CalendarPage() {
 
             <h3>일정</h3>
             <ScheduleList
-              schedules={daySchedules}
+              entries={dayEntries}
               editingId={editingId}
               busy={busy}
               onEdit={(id) => {

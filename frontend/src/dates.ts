@@ -82,6 +82,52 @@ export function timeRange(schedule: { startTime: string; endTime: string | null 
   return `${schedule.startTime} ~ ${schedule.endTime}${nextDay}`
 }
 
+// ---------- 밤을 넘기는 일정 (독립 리뷰 E6) ----------
+// 끝나는 시각이 시작보다 이르면 다음 날 새벽에 끝나는 일정이다 (나이트 근무 22:00 ~ 07:00).
+// 예전에는 시작한 날에만 보여서, 다음 날을 열면 새벽까지 일하는 중인데도 아무것도 없었다.
+// 이제 다음 날에도 "(전날부터) ~ 07:00"으로 보인다. 달이 바뀌는 날(11월 30일 밤 → 12월 1일)도 보이도록
+// 서버가 한 달 치에 "지난달 마지막 날 밤에 시작한 일정"을 같이 보낸다 (CalendarService.month)
+
+type TimedSchedule = { date: string; startTime: string; endTime: string | null }
+
+// 다음 날까지 이어지는 일정인지. 0시 정각에 끝나는 일정(23:00 ~ 00:00)은 다음 날로 넘어가지 않는다.
+// 서버의 CalendarService 에도 같은 규칙이 있다 (둘이 같아야 한다)
+export function endsNextDay(schedule: { startTime: string; endTime: string | null }) {
+  return schedule.endTime !== null && schedule.endTime !== '00:00' && schedule.endTime < schedule.startTime
+}
+
+// 전날 시작해서 이날 새벽까지 이어지는 일정의 시간 글자. "(전날부터) ~ 07:00"
+export const CONTINUED_FROM = '(전날부터)'
+
+export function continuedRange(schedule: { endTime: string | null }) {
+  return `${CONTINUED_FROM} ~ ${schedule.endTime}`
+}
+
+// 그날 보여 줄 일정 하나. continued = 전날 밤에 시작해서 이날 새벽까지 이어지는 일정
+export type DayEntry<T> = { schedule: T; continued: boolean }
+
+// 그 날짜(day)에 보여 줄 일정: 전날 시작해 이날로 이어지는 일정(먼저, 이날 0시부터 이어지므로) + 이날 시작하는 일정 (각각 시작 시각 순서)
+export function schedulesOn<T extends TimedSchedule>(list: T[], day: string): DayEntry<T>[] {
+  const yesterday = addDays(day, -1)
+  const continued = sortByTime(list.filter((s) => s.date === yesterday && endsNextDay(s)))
+  const own = sortByTime(list.filter((s) => s.date === day))
+  return [
+    ...continued.map((schedule) => ({ schedule, continued: true })),
+    ...own.map((schedule) => ({ schedule, continued: false })),
+  ]
+}
+
+// 이 일정이 그 날짜 칸에 보이는지 (그날 시작하거나, 전날 시작해 그날로 이어짐)
+export function showsOn(schedule: TimedSchedule, day: string) {
+  return schedule.date === day || (endsNextDay(schedule) && addDays(schedule.date, 1) === day)
+}
+
+// 이 일정이 그 달("2026-12") 화면에 보이는지: 그 달에 시작하거나, 지난달 마지막 날 밤에 시작해 1일로 이어진다.
+// 서버가 한 달 치로 보내는 일정과 같은 기준이다 (고친 일정을 받아 둔 달에 넣을지 뺄지 정할 때 쓴다)
+export function inMonthView(schedule: TimedSchedule, month: string) {
+  return schedule.date.startsWith(`${month}-`) || showsOn(schedule, `${month}-01`)
+}
+
 // 일정 목록을 날짜, 시작 시각 순서로 정렬한 새 목록
 export function sortByTime<T extends { date: string; startTime: string }>(list: T[]) {
   return [...list].sort((a, b) =>

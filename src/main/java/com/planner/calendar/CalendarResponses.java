@@ -10,7 +10,9 @@ public final class CalendarResponses {
     private CalendarResponses() {
     }
 
-    // 한 달 치 내 캘린더: 내 라벨 목록, 날짜별 라벨, 일정
+    // 한 달 치 내 캘린더: 내 라벨 목록, 날짜별 라벨, 일정.
+    // 일정에는 그 달에 시작하는 일정과, 지난달 마지막 날 밤에 시작해서 이달 1일 새벽까지 이어지는 일정이 들어 있다
+    // (그 일정의 date 는 지난달 날짜 그대로다, CalendarService.month)
     public record MonthResponse(String month, List<LabelResponse> labels, List<DayLabelResponse> dayLabels,
             List<ScheduleResponse> schedules) {
     }

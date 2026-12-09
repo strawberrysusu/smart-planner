@@ -56,7 +56,10 @@ public class CalendarService {
             Integer remindMinutes, boolean privateToMe) {
     }
 
-    // 한 달 치 내 캘린더: 내 라벨 목록, 그 달의 날짜 라벨, 그 달의 일정
+    // 한 달 치 내 캘린더: 내 라벨 목록, 그 달의 날짜 라벨, 그 달의 일정.
+    // 일정에는 지난달 마지막 날 밤에 시작해서 이달 1일 새벽까지 이어지는 일정(아래 endsNextDay)도 같이 넣는다 (독립 리뷰 E6).
+    // 화면은 그 일정을 1일에 "(전날부터) ~ 07:00"으로 그린다. 예전에는 11월 30일 밤에 시작한 나이트 근무가 12월 달력에 오지 않아서
+    // 12월 1일 새벽에 일하는 중인데도 아무것도 보이지 않았다. 달 안의 다음 날(17일 밤 → 18일)은 화면이 같은 목록에서 찾아 그린다
     public MonthResponse month(Long userId, YearMonth yearMonth) {
         LocalDate start = yearMonth.atDay(1);
         LocalDate end = yearMonth.atEndOfMonth();
@@ -69,12 +72,24 @@ public class CalendarService {
         for (DayLabel dayLabel : dayLabelRepository.findByUserIdAndLabelDateBetween(userId, start, end)) {
             dayLabels.add(DayLabelResponse.from(dayLabel));
         }
+        // 지난달 마지막 날부터 읽는다 (같은 색인으로 하루만 더 읽는다). 그날 것은 1일로 이어지는 일정만 남긴다
         List<ScheduleResponse> schedules = new ArrayList<>();
         for (Schedule schedule : scheduleRepository
-                .findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userId, start, end)) {
+                .findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userId, start.minusDays(1), end)) {
+            if (schedule.getScheduleDate().isBefore(start) && !endsNextDay(schedule)) {
+                continue;
+            }
             schedules.add(ScheduleResponse.from(schedule));
         }
         return new MonthResponse(yearMonth.toString(), labels, dayLabels, schedules);
+    }
+
+    // 다음 날 새벽까지 이어지는 일정인지: 끝나는 시각이 시작보다 이르다 (나이트 근무 22:00 ~ 07:00).
+    // 0시 정각에 끝나는 일정(23:00 ~ 00:00)은 그날 밤에 끝나므로 다음 날로 넘어가지 않는다. 끝나는 시각이 없어도 넘어가지 않는다.
+    // 화면의 dates.ts endsNextDay 와 같은 규칙이다 (둘이 같아야 한다). 팀 캘린더도 같은 규칙을 쓸 수 있게 열어 둔다
+    public static boolean endsNextDay(Schedule schedule) {
+        LocalTime endTime = schedule.getEndTime();
+        return endTime != null && !endTime.equals(LocalTime.MIDNIGHT) && endTime.isBefore(schedule.getStartTime());
     }
 
     // 날짜에 라벨을 붙인다 (이미 있으면 바꾼다). 내 라벨이 아니거나 그사이 지워졌으면 null.
