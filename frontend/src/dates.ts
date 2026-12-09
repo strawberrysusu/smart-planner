@@ -1,4 +1,10 @@
-// 날짜를 다루는 작은 도구들. 날짜는 "2026-12-09" 같은 글자(key)로 주고받는다
+// 날짜를 다루는 작은 도구들. 날짜는 "2026-12-09" 같은 글자(key)로 주고받는다. npm test 로 확인한다 (tests/dates.test.ts, todayKorea.test.ts).
+//
+// "오늘"은 언제나 한국 날짜다 (서버도 한국 시간만 쓴다, config/TimeConfig.java). 예전에는 컴퓨터의 시간대로 오늘을 구해서,
+// 시간대가 한국이 아닌 기기에서는 캘린더의 "오늘"과 추천의 "오늘 일정에 넣기"가 서로 다른 날을 가리켰다 (Codex 3차 11번).
+// 달력 계산(칸, 요일, 하루 더하기)도 컴퓨터의 시간대를 쓰지 않으려고 UTC 로 센다 (서머타임이 있는 곳에서도 하루가 23·25시간이 되지 않는다)
+// 다른 파일을 가져올 때 .ts 까지 적는다 (Node 로 테스트를 돌린다)
+import { seoulToday } from './koreaTime.ts'
 
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 
@@ -7,14 +13,19 @@ function pad(n: number) {
   return String(n).padStart(2, '0')
 }
 
-// 자바스크립트 날짜를 "2026-12-09" 로
-export function toKey(date: Date) {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+// UTC 로 만든 날짜를 "2026-12-09" 로
+function utcKey(date: Date) {
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`
 }
 
-// 오늘 날짜 글자
-export function todayKey() {
-  return toKey(new Date())
+// "2026-12-09" -> 그날 0시(UTC)의 날짜 값. 일(d)이 달을 넘어도(0, 32 등) 앞뒤 달로 알맞게 넘어간다
+function utcDate(year: number, month: number, day: number) {
+  return new Date(Date.UTC(year, month, day))
+}
+
+// 오늘 날짜 글자 (한국 날짜). now 는 테스트가 정해 둔 때를 넣을 때만 쓴다
+export function todayKey(now: Date = new Date()) {
+  return seoulToday(now)
 }
 
 // 달 글자. month 는 0(1월)부터 11(12월)까지. (2026, 11) -> "2026-12"
@@ -22,11 +33,16 @@ export function monthKey(year: number, month: number) {
   return `${year}-${pad(month + 1)}`
 }
 
+// 날짜 글자에 며칠을 더한(빼면 음수) 날짜 글자. ("2026-12-01", -1) -> "2026-11-30"
+export function addDays(key: string, days: number) {
+  const [y, m, d] = key.split('-').map(Number)
+  return utcKey(utcDate(y, m - 1, d + days))
+}
+
 // "2026-12-09" -> "12월 9일 수요일"
 export function koreanDate(key: string) {
   const [y, m, d] = key.split('-').map(Number)
-  const date = new Date(y, m - 1, d)
-  return `${m}월 ${d}일 ${WEEKDAYS[date.getDay()]}요일`
+  return `${m}월 ${d}일 ${WEEKDAYS[utcDate(y, m - 1, d).getUTCDay()]}요일`
 }
 
 // "2026-12-09 13:50" -> "12월 9일 13:50"
@@ -44,15 +60,14 @@ export type Cell = {
 }
 
 export function buildMonthCells(year: number, month: number): Cell[] {
-  const first = new Date(year, month, 1)
-  const startOffset = first.getDay()
-  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const startOffset = utcDate(year, month, 1).getUTCDay()
+  const daysInMonth = utcDate(year, month + 1, 0).getUTCDate()
   const total = Math.ceil((startOffset + daysInMonth) / 7) * 7
 
   const cells: Cell[] = []
   for (let i = 0; i < total; i++) {
-    const date = new Date(year, month, 1 - startOffset + i)
-    cells.push({ key: toKey(date), day: date.getDate(), inMonth: date.getMonth() === month })
+    const date = utcDate(year, month, 1 - startOffset + i)
+    cells.push({ key: utcKey(date), day: date.getUTCDate(), inMonth: date.getUTCMonth() === month })
   }
   return cells
 }

@@ -1,7 +1,7 @@
 // 화면의 날짜 도구(src/dates.ts)를 확인한다. 실행: frontend 폴더에서 npm test
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildMonthCells, koreanDate, monthKey, shortDateTime, sortByTime, timeRange } from '../src/dates.ts'
+import { addDays, buildMonthCells, koreanDate, monthKey, shortDateTime, sortByTime, timeRange } from '../src/dates.ts'
 
 test('달 글자는 0부터 세는 달에 1을 더해 두 자리로 쓴다', () => {
   assert.equal(monthKey(2026, 11), '2026-12')
@@ -11,6 +11,14 @@ test('달 글자는 0부터 세는 달에 1을 더해 두 자리로 쓴다', () 
 test('날짜를 한국어로', () => {
   assert.equal(koreanDate('2026-12-09'), '12월 9일 수요일')
   assert.equal(shortDateTime('2026-12-09 13:50'), '12월 9일 13:50')
+})
+
+test('날짜에 며칠 더하기: 달·해·윤년을 넘어도 맞다', () => {
+  assert.equal(addDays('2026-12-09', 1), '2026-12-10')
+  assert.equal(addDays('2026-12-01', -1), '2026-11-30')
+  assert.equal(addDays('2027-01-01', -1), '2026-12-31')
+  assert.equal(addDays('2028-02-28', 1), '2028-02-29')
+  assert.equal(addDays('2027-03-01', -1), '2027-02-28')
 })
 
 test('2026년 12월 달력은 일요일부터 5주(35칸), 앞에 11월 29·30일', () => {
