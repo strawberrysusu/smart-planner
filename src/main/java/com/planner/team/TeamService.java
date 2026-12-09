@@ -4,11 +4,14 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -148,6 +151,8 @@ public class TeamService {
     // 팀 번호를 화면에서 받지 않고 세션의 회원 번호로 팀을 찾기 때문에, 남의 팀 캘린더는 볼 수 없다.
     // 팀원의 라벨과 일정(제목·시간)이 보인다. 팀에 들어오기 전에 넣은 일정도 보인다 (화면이 들어가기 전에 이렇게 안내한다).
     // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"과 시간만, 알림 설정은 아무에게도 보내지 않는다.
+    // 라벨은 그달 날짜에 실제로 붙인 것만 보낸다. 예전에는 팀원이 가진 라벨을 전부 보내서, 아직 아무 날짜에도 붙이지 않은
+    // 라벨(예: 다음 달을 위해 만들어 둔 "정신과")의 이름까지 팀원이 개발자 도구로 볼 수 있었다 (독립 리뷰 D12 b)
     // 팀이 없으면 null
     public TeamMonthResponse teamMonth(Long userId, YearMonth month) {
         Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
@@ -163,20 +168,33 @@ public class TeamService {
         LocalDate start = month.atDay(1);
         LocalDate end = month.atEndOfMonth();
 
-        // 팀원 모두의 라벨, 날짜 라벨, 일정을 한 번씩만 읽고, 회원 번호별로 나눠 담는다
+        // 팀원 모두의 날짜 라벨, 라벨, 일정을 한 번씩만 읽고, 회원 번호별로 나눠 담는다
         Map<Long, List<LabelResponse>> labels = new HashMap<>();
         Map<Long, List<DayLabelResponse>> dayLabels = new HashMap<>();
         Map<Long, List<TeamScheduleResponse>> schedules = new HashMap<>();
+        // 회원 번호 → 그 사람이 그달 날짜에 붙인 라벨 번호들
+        Map<Long, Set<Long>> usedLabelIds = new HashMap<>();
         for (Long id : userIds) {
             labels.put(id, new ArrayList<>());
             dayLabels.put(id, new ArrayList<>());
             schedules.put(id, new ArrayList<>());
+            usedLabelIds.put(id, new HashSet<>());
         }
-        for (Label label : labelRepository.findByUserIdInOrderBySortOrderAsc(userIds)) {
-            labels.get(label.getUserId()).add(LabelResponse.from(label));
-        }
+        Set<Long> allUsed = new HashSet<>();
         for (DayLabel dayLabel : dayLabelRepository.findByUserIdInAndLabelDateBetween(userIds, start, end)) {
             dayLabels.get(dayLabel.getUserId()).add(DayLabelResponse.from(dayLabel));
+            usedLabelIds.get(dayLabel.getUserId()).add(dayLabel.getLabelId());
+            allUsed.add(dayLabel.getLabelId());
+        }
+        // 그달에 쓴 라벨만 번호로 읽고, 라벨 관리에서 정한 순서(같으면 번호 순)로 늘어놓는다
+        List<Label> used = new ArrayList<>(labelRepository.findAllById(allUsed));
+        used.sort(Comparator.comparingInt(Label::getSortOrder).thenComparing(Label::getId));
+        for (Label label : used) {
+            // 그 라벨을 붙인 사람이 라벨의 주인일 때만 담는다 (남의 라벨 번호가 섞여도 그 이름이 다른 사람 칸에 실리지 않게)
+            Set<Long> ownerUsed = usedLabelIds.get(label.getUserId());
+            if (ownerUsed != null && ownerUsed.contains(label.getId())) {
+                labels.get(label.getUserId()).add(LabelResponse.from(label));
+            }
         }
         for (Schedule schedule : scheduleRepository
                 .findByUserIdInAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userIds, start, end)) {

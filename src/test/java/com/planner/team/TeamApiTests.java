@@ -111,7 +111,9 @@ class TeamApiTests {
                 .andExpect(jsonPath("$.members[1].labels[0].name").value("수업"))
                 .andExpect(jsonPath("$.members[1].dayLabels[0].date").value("2026-12-15"))
                 .andExpect(jsonPath("$.members[1].schedules[0].title").value("조별 과제"))
-                .andExpect(jsonPath("$.members[0].labels[0].name").value("데이"));
+                // 팀장은 이달 날짜에 라벨을 붙이지 않았으므로 라벨 이름이 하나도 가지 않는다 (그달에 쓴 라벨만 보낸다)
+                .andExpect(jsonPath("$.members[0].labels.length()").value(0))
+                .andExpect(jsonPath("$.members[1].labels.length()").value(1));
 
         // 팀원이 나가면 팀장만 남고, 나간 사람은 팀 캘린더를 볼 수 없다
         long teamId = teamIdOf(code);
@@ -293,6 +295,9 @@ class TeamApiTests {
                 .andExpect(jsonPath("$.members[1].schedules[0].title").value("가입 전 일정"))
                 .andExpect(jsonPath("$.members[1].schedules[0].privateToMe").value(false))
                 .andExpect(jsonPath("$.members[1].schedules[1].title").value("비공개 일정"))
+                // 가려진 일정은 일정 번호도 오지 않는다 (번호로 같은 일정을 뒤쫓을 수 없게, 독립 리뷰 D12 a)
+                .andExpect(jsonPath("$.members[1].schedules[1].id").value(Matchers.nullValue()))
+                .andExpect(jsonPath("$.members[1].schedules[0].id").value(Matchers.notNullValue()))
                 .andExpect(jsonPath("$.members[1].schedules[1].startTime").value("10:00"))
                 .andExpect(jsonPath("$.members[1].schedules[1].endTime").value("11:00"))
                 .andExpect(jsonPath("$.members[1].schedules[1].privateToMe").value(true))
@@ -303,6 +308,67 @@ class TeamApiTests {
         mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(member))
                 .andExpect(jsonPath("$.members[1].schedules[1].title").value("병원 진료"))
                 .andExpect(jsonPath("$.members[1].schedules[1].privateToMe").value(true));
+    }
+
+    // 팀 캘린더에는 그달 날짜에 실제로 붙인 라벨만 실린다. 아직 아무 날짜에도 붙이지 않은 라벨(예: 다음 달을 위해 만든 "정신과")이나
+    // 다른 달에만 쓴 라벨의 이름은 팀원에게 가지 않는다 (독립 리뷰 D12 b, Codex 3차 1번)
+    @Test
+    void teammatesGetOnlyTheLabelsUsedThatMonth() throws Exception {
+        MockHttpSession leader = TestAccounts.surveyed(mvc, "team-lab-l@example.com", "리더", "STUDENT", "TEAM");
+        MockHttpSession member = TestAccounts.surveyed(mvc, "team-lab-m@example.com", "멤버", "STUDENT", "TEAM");
+        String code = createTeam(leader, "라벨 범위");
+        mvc.perform(post("/api/teams/join").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + code + "\"}"))
+                .andExpect(status().isOk());
+
+        // 멤버가 새 라벨 "정신과"를 만들고 아무 날짜에도 붙이지 않는다
+        mvc.perform(post("/api/labels").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"정신과\",\"color\":\"blue\"}"))
+                .andExpect(status().isCreated());
+        // 멤버의 기본 라벨 두 개: 첫째는 11월에만, 둘째는 12월에만 붙인다
+        String memberCal = mvc.perform(get("/api/calendar").param("month", "2030-12").session(member))
+                .andReturn().getResponse().getContentAsString();
+        long november = ((Number) JsonPath.read(memberCal, "$.labels[0].id")).longValue();
+        long december = ((Number) JsonPath.read(memberCal, "$.labels[1].id")).longValue();
+        String novemberName = JsonPath.read(memberCal, "$.labels[0].name");
+        // previousLabelId 0 = 화면이 본 그 날짜에는 라벨이 없었다
+        mvc.perform(put("/api/day-labels/2030-11-20").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"labelId\":" + november + ",\"previousLabelId\":0}"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/day-labels/2030-12-05").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"labelId\":" + december + ",\"previousLabelId\":0}"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/day-labels/2030-12-06").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"labelId\":" + december + ",\"previousLabelId\":0}"))
+                .andExpect(status().isOk());
+
+        // 리더가 보는 12월: 멤버의 라벨은 12월에 붙인 하나뿐 (두 날짜에 붙여도 한 번), 리더 자신은 붙인 날짜가 없어서 빈 목록
+        String decemberView = mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(leader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[0].labels.length()").value(0))
+                .andExpect(jsonPath("$.members[1].labels.length()").value(1))
+                .andExpect(jsonPath("$.members[1].labels[0].id").value(december))
+                .andExpect(jsonPath("$.members[1].dayLabels.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(decemberView).doesNotContain("정신과").doesNotContain(novemberName);
+
+        // 11월: 11월에 붙인 라벨 하나만
+        String novemberView = mvc.perform(get("/api/teams/calendar").param("month", "2030-11").session(leader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[1].labels.length()").value(1))
+                .andExpect(jsonPath("$.members[1].labels[0].id").value(november))
+                .andExpect(jsonPath("$.members[1].labels[0].name").value(novemberName))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(novemberView).doesNotContain("정신과");
+
+        // 라벨을 하나도 붙이지 않은 달은 라벨 목록이 비어 있다
+        mvc.perform(get("/api/teams/calendar").param("month", "2031-01").session(leader))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.members[0].labels.length()").value(0))
+                .andExpect(jsonPath("$.members[1].labels.length()").value(0));
     }
 
     @Test
