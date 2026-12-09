@@ -268,11 +268,13 @@ class SettingsApiTests {
                     .andExpect(jsonPath("$.message").value("지금 비밀번호가 맞지 않습니다."));
         }
         // 6번째는 맞는 비밀번호여도 비교하지 않고 429
-        putJson(me, "/api/settings/password", "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"new-password-1\"}")
+        String retryAfter = putJson(me, "/api/settings/password",
+                        "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isTooManyRequests())
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
-                        .string("Retry-After", "900"))
-                .andExpect(jsonPath("$.message").value("지금 비밀번호를 너무 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요."));
+                .andExpect(jsonPath("$.message").value("지금 비밀번호를 너무 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요."))
+                .andReturn().getResponse().getHeader("Retry-After");
+        // 첫 시도부터 15분(900초)이고, 다섯 번 BCrypt 로 비교하는 동안 지난 시간만큼 줄어든다 (바쁜 컴퓨터에서는 899 이하)
+        assertThat(Integer.parseInt(retryAfter)).isBetween(890, 900);
         // 비밀번호는 그대로다
         mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"set-pw-limit@example.com\",\"password\":\"plan-test-77\"}"))

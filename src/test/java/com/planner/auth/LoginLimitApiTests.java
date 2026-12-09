@@ -61,10 +61,13 @@ class LoginLimitApiTests {
         }
 
         // 6번째는 맞는 비밀번호여도, 다른 IP 에서 와도, 대문자로 적어도 429
-        login("LIMIT-A@example.com", "plan-test-77", "10.20.0.2")
+        String retryAfter = login("LIMIT-A@example.com", "plan-test-77", "10.20.0.2")
                 .andExpect(status().isTooManyRequests())
-                .andExpect(header().string("Retry-After", "900"))
-                .andExpect(jsonPath("$.message").value("로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요."));
+                .andExpect(jsonPath("$.message").value("로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요."))
+                .andReturn().getResponse().getHeader("Retry-After");
+        // 첫 실패부터 15분(900초)이고, 다섯 번 틀리는 데 걸린 시간만큼 줄어든다. 로그인마다 BCrypt 를 돌려서
+        // 바쁜 컴퓨터에서는 1초를 넘기므로 900 하나만 기대하지 않는다 (예전에는 899 가 나와서 가끔 실패했다)
+        org.assertj.core.api.Assertions.assertThat(Integer.parseInt(retryAfter)).isBetween(890, 900);
 
         // 같은 IP 에서 다른 회원은 그대로 로그인할 수 있다
         signUp("limit-b@example.com");
