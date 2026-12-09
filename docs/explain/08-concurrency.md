@@ -40,7 +40,7 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 | 0.20초 | 이제 잠그고 읽음 (닉네임 "새이름"이 들어간 줄). 해시가 계산 전과 같은지 보고 새 해시만 넣어 저장 | |
 | 결과 | 둘 다 남음 | |
 
-설정에서 회원 줄을 바꾸는 메서드는 이제 전부 잠근 다음에 읽고 저장합니다(`SettingsService.java` 160줄의 `lockUser`). 닉네임, 비밀번호, 상황, 쓰는 방식, 이메일 알림이 모두 같은 줄을 쓰기 때문입니다. 설문(`SurveyService`)과 라벨 바꾸기(`LabelService.java` 52, 66, 79, 88줄)는 예전부터 이렇게 했습니다.
+설정에서 회원 줄을 바꾸는 메서드는 이제 전부 잠근 다음에 읽고 저장합니다(`SettingsService.java` 160줄의 `lockUser`). 닉네임, 비밀번호, 상황, 쓰는 방식, 이메일 알림이 모두 같은 줄을 쓰기 때문입니다. 설문(`SurveyService`)과 라벨 바꾸기(`LabelService.java` 59, 74, 94, 118줄)는 예전부터 이렇게 했습니다.
 
 여기서 한 가지가 중요합니다. **잠근 다음에 읽어야 합니다.** 잠그기 전에 읽어 둔 값은 앞 사람이 바꾸기 전의 값일 수 있습니다. 그래서 모든 메서드가 잠근 뒤에 필요한 것을 읽습니다.
 
@@ -56,7 +56,7 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 | 마지막 팀원 나가기 + 새 사람 들어가기 | 들어가기 | 새 사람이 들어온 뒤 나가기 → 팀은 남고 팀원 1명 |
 | 마지막 두 사람 나가기 | 어느 쪽이든 | 뒤에 처리된 쪽이 "남은 사람 0명"을 보고 팀을 지움 |
 
-**날짜에 라벨 붙이기 ↔ 설정에서 그 라벨 지우기** (Codex 8번). 붙이기가 "내 라벨이 맞다"고 확인한 다음, 저장하기 전에 그 라벨이 지워지면 지워진 라벨을 가리키는 날짜가 남았습니다. 지금은 둘 다 같은 회원 줄을 먼저 잠급니다(`CalendarService.java` 83줄, `LabelService.java` 79줄). 지우기가 먼저면 붙이기는 "라벨을 다시 골라 주세요."가 되고, 붙이기가 먼저면 지우기가 그 날짜에서도 라벨을 뺍니다.
+**날짜에 라벨 붙이기 ↔ 설정에서 그 라벨 지우기** (Codex 8번). 붙이기가 "내 라벨이 맞다"고 확인한 다음, 저장하기 전에 그 라벨이 지워지면 지워진 라벨을 가리키는 날짜가 남았습니다. 지금은 둘 다 같은 회원 줄을 먼저 잠급니다(`CalendarService.java` 87줄, `LabelService.java` 94줄). 지우기가 먼저면 붙이기는 "라벨을 다시 골라 주세요."가 되고, 붙이기가 먼저면 지우기가 그 날짜에서도 라벨을 뺍니다.
 
 **일정 고치기 ↔ 1분 알림 작업** (Codex 9번). 이것도 "줄 전체를 다시 쓰기" 문제였습니다. 고치기가 일정을 읽은 뒤 알림 작업이 "처리했다"(`reminded_at`)를 남기고, 고치기가 처음 읽어 둔 "처리 안 함"으로 줄 전체를 다시 쓰면 표시가 지워져서, 1분 뒤 작업이 같은 일정을 또 알렸습니다. 지금은 고치기와 지우기가 그 일정 줄을 잠그고 합니다(`ScheduleRepository.java` 48줄). 알림 작업의 저장은 고치기가 끝날 때까지 기다렸다가 바뀐 뒤의 값을 보고 판단합니다.
 
@@ -81,7 +81,7 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 
 고친 방법은 두 가지입니다.
 
-- 저장하는 동안(`busy`, `CalendarPage.tsx` 29줄)에는 달 넘기기, 날짜 고르기, 입력 칸을 모두 잠급니다(269줄, 300줄). 답이 오기 전에는 화면이 바뀌지 않으니 엇갈릴 일이 없습니다. 저장은 보통 0.1초 안에 끝나므로 쓰는 사람은 거의 느끼지 못합니다.
+- 저장하는 동안(`busy`, `CalendarPage.tsx` 29줄)에는 달 넘기기, 날짜 고르기, 입력 칸을 모두 잠급니다(274줄, 305줄). 답이 오기 전에는 화면이 바뀌지 않으니 엇갈릴 일이 없습니다. 저장은 보통 0.1초 안에 끝나므로 쓰는 사람은 거의 느끼지 못합니다.
 - 그래도 만약을 위해, 답을 처리할 때 "보낼 때의 달"이 아니라 "지금 보고 있는 달"(`viewing`, 36줄)과 비교합니다.
 
 ### 하나 넣었는데 두 개 보임 (Codex 6번)
@@ -160,7 +160,7 @@ const o = window.fetch; window.fetch = async (u, i) => { if (String(u).includes(
 
 Codex 검산 뒤에 한 번 더 받은 독립 리뷰에서, 낡은 화면이 "지워진 것"은 알아채지만 "바뀐 것"은 모른다는 점이 나왔습니다. 화면 1에 내 캘린더를 열어 둔 채 화면 2에서 일정의 "나만 보기"를 켜고, 화면 1에서 그 일정의 시각만 바꿔 저장하면, 화면 1이 보낸 낡은 값(나만 보기 꺼짐)으로 일정 전체가 덮여서 팀원에게 숨겼던 제목이 다시 보였습니다. 일정 줄 잠금은 두 저장을 차례로 처리할 뿐, 뒤의 저장이 낡은 값에서 시작했다는 것은 모릅니다.
 
-지금은 일정마다 판 번호가 있고, 고치기·지우기는 화면이 받은 판 번호를 같이 보냅니다. 서버는 일정 줄을 잠근 뒤 판 번호를 비교해서 다르면 409로 아무것도 바꾸지 않습니다(`CalendarService.java` 192줄). 화면은 고치기 칸을 닫고 그 달을 다시 받아 옵니다. 자세한 것은 06번 글의 "낡은 고치기 칸"에 있습니다.
+지금은 일정마다 판 번호가 있고, 고치기·지우기는 화면이 받은 판 번호를 같이 보냅니다. 서버는 일정 줄을 잠근 뒤 판 번호를 비교해서 다르면 409로 아무것도 바꾸지 않습니다(`CalendarService.java` 224줄). 화면은 고치기 칸을 닫고 그 달을 다시 받아 옵니다. 자세한 것은 06번 글의 "낡은 고치기 칸"에 있습니다.
 
 | 순서 | 고치기 전 | 고친 뒤 |
 |---|---|---|
@@ -179,9 +179,9 @@ Codex 검산 뒤에 한 번 더 받은 독립 리뷰에서, 낡은 화면이 "�
 | 모든 `/api` 요청의 문지기 2 (세션 끝내기) | 세션 | 30분 동안 사람이 아무것도 안 했거나 로그인 판 번호가 DB와 다르면 세션을 지움. 비밀번호를 바꾸는 세션은 "곧 바뀔 번호"도 맞는 것으로 봄 | `SessionEndTests`, `SessionIdleServerTests` (진짜 톰캣, 유지 시간 3초) |
 | `POST /api/survey` | users, labels | 회원 줄 잠금 + 이미 마쳤으면 아무것도 바꾸지 않고 409 | `SurveyApiTests` (두 번째 설문 409) |
 | `PUT /api/settings/nickname, password, situation, use-type, email-notify` | users (situation 은 labels 도) | 회원 줄 잠금. 비밀번호는 BCrypt 를 잠그기 전에 하고, 잠근 뒤 확인한 해시와 같은지 비교(다르면 409) + 틀린 시도 15분에 5번. 기본 라벨 더하기는 같은 이름을 DB에도 물어보고, 그래도 유일 제약에 걸리면 409 | `SettingsApiTests` (동시 바꾸기 10번씩), `PasswordChangeLockTests` |
-| `POST /api/labels`, `PUT /api/labels/{id}`, `PUT /api/labels/order` | labels | 회원 줄 잠금 + 유일 제약(회원, 이름) | `LabelApiTests` |
-| `DELETE /api/labels/{id}` | labels, day_labels | 회원 줄 잠금 | `LabelApiTests`, `CalendarApiTests` |
-| `PUT`·`DELETE /api/day-labels/{date}` | day_labels | 회원 줄 잠금 + 유일 제약(회원, 날짜) | `CalendarApiTests` (라벨 지우기와 동시 40번) |
+| `POST /api/labels`, `PUT /api/labels/{id}`, `PUT /api/labels/order` | labels | 회원 줄 잠금 + 유일 제약(회원, 이름) + 고치기는 화면이 본 이름·색, 순서는 화면이 본 순서와 비교(다르면 409) | `LabelApiTests`, `LabelStaleTests` (같은 값을 본 고치기 두 개 동시 10번 → 하나만) |
+| `DELETE /api/labels/{id}` | labels, day_labels | 회원 줄 잠금 + 잠근 뒤 붙은 날짜 수를 다시 세어 화면이 본 수와 비교(다르면 409 와 지금 수) | `LabelApiTests`, `LabelStaleTests` (날짜 붙이기와 동시 10번), `CalendarApiTests` |
+| `PUT`·`DELETE /api/day-labels/{date}` | day_labels | 회원 줄 잠금 + 유일 제약(회원, 날짜) + 화면이 그 날짜에 보던 라벨과 비교(다르면 409) | `CalendarApiTests` (라벨 지우기와 동시 40번), `DayLabelStaleTests` (같은 날짜를 두 화면이 동시에 바꾸기 10번 → 하나만) |
 | `POST /api/schedules` | schedules (새 줄) | 세션 회원만 + 회원 줄 잠금 뒤 하루 50개·모두 5000개 세기 + 알릴 시각이 지난 알림은 400 + 같은 요청 번호면 먼저 만든 일정을 돌려줌(유일 제약(회원, 요청 번호)) | `CalendarApiTests`, `ScheduleLimitTests` (같은 날 동시 10개 → 5개만), `ScheduleRequestIdTests` (같은 번호 동시 10번 → 1개), `ReminderServiceTests` |
 | `PUT`·`DELETE /api/schedules/{id}` | schedules | (고치기는 회원 줄 먼저) 일정 줄 잠금 + 내 일정만 + 잠근 뒤 판 번호 비교(다르면 409) | `ReminderServiceTests` (알림 작업과 동시 40번), `ScheduleRevisionTests` (낡은 화면, 같은 판 번호로 동시 저장 20번) |
 | 1분 알림 작업 | schedules.reminded_at, notifications (새 줄) | 조건이 붙은 UPDATE (표시가 없을 때만) | `ReminderServiceTests` (작업 두 개 동시) |
@@ -193,7 +193,7 @@ Codex 검산 뒤에 한 번 더 받은 독립 리뷰에서, 낡은 화면이 "�
 | 서버를 켤 때 기본 라벨 채우기 | preset_labels | 서버가 켜질 때 한 번, 표가 비어 있을 때만 | `SurveyApiTests` |
 | `POST /api/recommend/start`, `POST /api/interview/start` (처음 한 번 기본 목록 복사, 09·10번 글) | preset_copies, recommend_categories, recommend_items, interview_questions (새 줄) | 회원 줄 잠금 + "받았다" 표시 + 유일 제약(회원, 종류) | `RecommendApiTests`, `InterviewApiTests` (동시 4번 → 한 번만 복사) |
 | `POST /api/recommend/categories/{id}/items`, `DELETE /api/recommend/items/{id}` | recommend_items | 회원 줄 잠금 + 유일 제약(목록, 이름) | `RecommendApiTests` (30개 앞에서 동시 4개) |
-| `POST /api/interview/questions`, `DELETE /api/interview/questions/{id}` | interview_questions | 회원 줄 잠금 + 유일 제약(회원, 질문) | `InterviewApiTests` (50개 앞에서 동시 4개) |
+| `POST /api/interview/questions`, `DELETE /api/interview/questions/{id}` | interview_questions | 회원 줄 잠금 + 유일 제약(회원, 질문) + 지우기는 화면이 본 답의 판 번호와 비교(다르면 409) | `InterviewApiTests` (50개 앞에서 동시 4개), `InterviewDeleteRevisionTests` (같은 번호로 답 저장과 지우기 동시 8번 → 하나만) |
 | `PUT /api/interview/questions/{id}/answer` | interview_questions.answer | 회원 줄 잠금 + 판 번호 비교 (읽어 간 번호와 다르면 409, 10번 글) | `InterviewApiTests` (같은 판 번호로 동시 저장 10번 → 매번 하나만) |
 | `POST /api/interview/questions/{id}/practice` | interview_questions.practice_count | 회원 줄 잠금 | `InterviewApiTests` (동시 5번 → 5번 다 셈) |
 | `POST /api/goals`, `PUT /api/goals/{id}/done`, `DELETE /api/goals/{id}` | goals | 회원 줄 잠금 + 유일 제약(회원, 이름) | `GoalApiTests` (20개 앞에서 동시 4개, 다 했음+지우기 동시 10번) |

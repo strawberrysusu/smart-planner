@@ -109,35 +109,54 @@ function InterviewPractice({
   }, [startedAt, seconds, record, onPracticingChange])
 
   // 이 칸이 사라질 때(질문을 접거나, 다른 탭에서 지워져 목록에서 빠질 때) "저장하지 않은 글", "재는 중" 표시를 내려 둔다.
-  // 그래야 사라진 칸 때문에 다른 질문을 펼칠 때 쓸데없는 확인 창이 뜨지 않는다.
-  // 열 때 되살린 글이 있으면 "저장하지 않은 글이 있음"으로 알린다 (다른 질문을 펼치거나 떠날 때 물어보게)
+  // 그래야 사라진 칸 때문에 다른 질문을 펼칠 때 쓸데없는 확인 창이 뜨지 않는다
   useEffect(() => {
     alive.current = true
-    if (restored.restored !== 'none') {
-      onDirtyChange(true)
-    }
     return () => {
       alive.current = false
       onDirtyChange(false)
       onPracticingChange(false)
     }
-  }, [onDirtyChange, onPracticingChange, restored])
+  }, [onDirtyChange, onPracticingChange])
 
-  // 쓰던 글을 탭에 맡겨 두거나(저장하지 않은 글이 있을 때), 지운다(저장한 답과 같아졌을 때).
+  // 답 칸과 상자의 글이 바뀔 때마다: 쓰던 글을 탭에 맡겨 두거나(저장하지 않은 글이 있을 때) 지우고(저장한 답과 같아졌을 때),
+  // "저장하지 않은 글이 있음"을 목록에 알린다 (다른 질문을 펼치거나 떠날 때 물어보게).
   // 로그인이 풀려도, 새로고침해도 같은 계정으로 이 질문을 다시 열면 되살아난다. 다른 계정 화면은 읽지 않는다
-  function remember(nextDraft: string, nextBase: { answer: string; revision: number }, nextUnsaved: string | null) {
-    if (meId === null) {
-      return
+  const questionText = question.question
+  useEffect(() => {
+    if (meId !== null) {
+      if (draft === base.answer && unsaved === null) {
+        removeDraft(ANSWER_DRAFT, meId, questionId)
+      } else {
+        saveDraft(ANSWER_DRAFT, meId, questionId, {
+          text: draft,
+          revision: base.revision,
+          question: questionText,
+          unsaved,
+          edited: draft !== base.answer,
+        })
+      }
     }
-    if (nextDraft === nextBase.answer && nextUnsaved === null) {
-      removeDraft(ANSWER_DRAFT, meId, questionId)
-    } else {
-      saveDraft(ANSWER_DRAFT, meId, questionId, {
-        text: nextDraft,
-        revision: nextBase.revision,
-        question: question.question,
-        unsaved: nextUnsaved,
-      })
+    onDirtyChange(draft !== base.answer || unsaved !== null)
+  }, [meId, questionId, questionText, draft, base, unsaved, onDirtyChange])
+
+  // 목록에서 이 질문의 더 새 답을 받았을 때 (다른 탭에서 저장한 답을 "다시 받기"로 알게 됨, 지우기가 409 를 받은 뒤 등):
+  // 답 칸을 그 답으로 맞추고, 쓰던 글이 있었으면 버리지 않고 "저장하지 못한 내 글" 상자로 옮긴다.
+  // 사람이 새 답을 본 뒤에 다시 고르게 한다 (Codex 3차 7번). 저장하는 중이면 저장의 답이 맞춘다
+  const [knownRevision, setKnownRevision] = useState(question.answerRevision)
+  if (question.answerRevision !== knownRevision) {
+    setKnownRevision(question.answerRevision)
+    if (question.answerRevision > base.revision && !saving) {
+      const typed = draft !== base.answer && draft !== question.answer
+      const kept = typed ? (unsaved === null ? draft : `${unsaved}\n\n${draft}`) : unsaved
+      setBase({ answer: question.answer, revision: question.answerRevision })
+      setDraft(question.answer)
+      setUnsaved(kept)
+      setAnswerStatus(
+        typed
+          ? '다른 곳에서 저장한 최신 답을 불러왔어요. 쓰던 글은 아래 상자에 남겨 두었어요.'
+          : '다른 곳에서 저장한 최신 답을 불러왔어요.',
+      )
     }
   }
 
@@ -167,8 +186,6 @@ function InterviewPractice({
   function changeDraft(text: string) {
     setDraft(text)
     setAnswerStatus('')
-    onDirtyChange(text !== base.answer || unsaved !== null)
-    remember(text, base, unsaved)
   }
 
   async function saveAnswer(event: { preventDefault: () => void }) {
@@ -190,16 +207,28 @@ function InterviewPractice({
     if (result.ok && saved !== null) {
       // 저장된 답은 칸이 닫혔어도 목록에 넣는다 (더 새 값만 들어간다)
       onUpdated(saved)
-      const savedBase = { answer: saved.answer, revision: saved.answerRevision }
-      // 저장했으니 탭에 맡겨 둔 글을 지운다 ("저장하지 못한 내 글" 상자가 남아 있으면 그것만 남긴다)
-      remember(saved.answer, savedBase, unsaved)
       if (!alive.current) {
+        // 칸이 이미 닫혔다 (저장 답을 기다리는 사이 다른 질문을 펼침). 저장했으니 탭에 맡겨 둔 글을 지운다
+        // ("저장하지 못한 내 글" 상자가 있었으면 그것만 남긴다)
+        if (meId !== null) {
+          if (unsaved === null) {
+            removeDraft(ANSWER_DRAFT, meId, questionId)
+          } else {
+            saveDraft(ANSWER_DRAFT, meId, questionId, {
+              text: saved.answer,
+              revision: saved.answerRevision,
+              question: question.question,
+              unsaved,
+              edited: false,
+            })
+          }
+        }
         return
       }
-      setBase(savedBase)
-      // 서버가 앞뒤 빈칸을 뗀 답으로 칸을 맞춘다 (저장하는 동안 칸이 잠겨 있어서 그사이 쓴 글은 없다)
+      // 서버가 앞뒤 빈칸을 뗀 답으로 칸을 맞춘다 (저장하는 동안 칸이 잠겨 있어서 그사이 쓴 글은 없다).
+      // 탭에 맡겨 둔 글은 위의 useEffect 가 지운다
+      setBase({ answer: saved.answer, revision: saved.answerRevision })
       setDraft(saved.answer)
-      onDirtyChange(unsaved !== null)
       setAnswerStatus(saved.answer === '' ? '답을 지웠어요.' : '답을 저장했어요.')
     } else if (!alive.current) {
       // 칸이 이미 닫혔다 (넘어갈 때 "저장하지 않고 넘어갈까요?"에 그렇다고 했거나, 로그인이 풀려 로그인 화면으로 갔다).
@@ -214,12 +243,9 @@ function InterviewPractice({
         const fresh = await onReload()
         const latest = fresh?.questions.find((q) => q.id === questionId)
         if (latest !== undefined && alive.current) {
-          const latestBase = { answer: latest.answer, revision: latest.answerRevision }
           setUnsaved(sent)
           setDraft(latest.answer)
-          setBase(latestBase)
-          onDirtyChange(true)
-          remember(latest.answer, latestBase, sent)
+          setBase({ answer: latest.answer, revision: latest.answerRevision })
         }
       } else if (result.status === 404 && result.code !== ACCOUNT_CHANGED) {
         // 다른 탭에서 이 질문을 지웠다. 목록을 다시 받으면 이 칸은 닫히지만, 쓰던 글은 탭에 맡겨 둔 그대로라
@@ -238,14 +264,10 @@ function InterviewPractice({
     setDraft(unsaved)
     setUnsaved(null)
     setAnswerError('')
-    onDirtyChange(unsaved !== base.answer)
-    remember(unsaved, base, null)
   }
 
   function dropUnsaved() {
     setUnsaved(null)
-    onDirtyChange(draft !== base.answer)
-    remember(draft, base, null)
   }
 
   const letters = countLetters(draft.trim())

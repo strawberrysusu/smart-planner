@@ -17,9 +17,16 @@ import com.planner.user.UserRepository;
 
 // 설정의 "라벨 관리"에서 하는 실제 일: 만들기, 이름·색 바꾸기, 지우기, 순서 바꾸기.
 // 바꾸는 일은 전부 먼저 회원 줄을 잠그고 시작한다. 같은 사람이 두 번 빠르게 눌러도 하나씩 차례로 처리되어서
-// "20개까지"나 "같은 이름 금지" 검사를 둘 다 통과해 버리는 일이 없다
+// "20개까지"나 "같은 이름 금지" 검사를 둘 다 통과해 버리는 일이 없다.
+// 고치기·지우기·순서 바꾸기는 화면이 "자기가 본 것"(이름과 색, 붙은 날짜 수, 순서)을 같이 보내고, 잠근 뒤 지금과 비교해서
+// 다르면 아무것도 바꾸지 않고 409 로 답한다. 설정 화면을 연 뒤 다른 화면에서 바뀐 것을 모르고 덮어쓰거나 지우지 않게 한다
+// (Codex 3차 9·10번, 독립 리뷰 C1·C4). 날짜에 라벨 붙이기(CalendarService)도 같은 회원 줄을 잠그므로 날짜 수는 잠근 동안 바뀌지 않는다
 @Service
 public class LabelService {
+
+    // 화면이 까닭을 알아보는 이름: 지우려는 라벨이 붙은 날짜 수가 화면이 본 것과 다름 / 이름·색이 화면이 본 것과 다름
+    public static final String DAY_COUNT_CHANGED = "LABEL_DAYS_CHANGED";
+    public static final String LABEL_CHANGED = "LABEL_CHANGED";
 
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
@@ -60,11 +67,16 @@ public class LabelService {
         labelRepository.save(new Label(userId, name, color, nextSortOrder(labels)));
     }
 
-    // 내 라벨의 이름과 색을 바꾼다. 남의 라벨이면 없는 것처럼 404
+    // 내 라벨의 이름과 색을 바꾼다. 남의 라벨이면 없는 것처럼 404.
+    // previousName·previousColor = 고치기 칸을 열 때 화면이 본 이름과 색. 지금과 다르면(다른 화면에서 바꿈) 409
     @Transactional
-    public void update(Long userId, Long labelId, String name, String color) {
+    public void update(Long userId, Long labelId, String name, String color, String previousName, String previousColor) {
         lockUser(userId);
         Label label = labelRepository.findByIdAndUserId(labelId, userId).orElseThrow(LabelService::notFound);
+        if (!label.getName().equals(previousName) || !label.getColor().equals(previousColor)) {
+            throw new LabelRuleException(HttpStatus.CONFLICT, "다른 화면에서 이 라벨이 '" + label.getName()
+                    + "'(으)로 바뀌었어요. 바꾸지 않았으니, 지금 이름과 색을 보고 다시 저장해 주세요.", LABEL_CHANGED, null);
+        }
         if (hasName(labelRepository.findByUserIdOrderBySortOrderAsc(userId), name, labelId)) {
             throw sameName();
         }
@@ -73,20 +85,45 @@ public class LabelService {
         labelRepository.saveAndFlush(label);
     }
 
-    // 내 라벨을 지운다. 그 라벨을 붙여 둔 날짜들에서도 라벨이 빠진다 (두 일은 함께 되거나 함께 안 된다)
+    // 내 라벨을 지운다. 그 라벨을 붙여 둔 날짜들에서도 라벨이 빠진다 (두 일은 함께 되거나 함께 안 된다).
+    // shownDays = 지우기 전에 화면이 "날짜 N개에서도 빠져요"라고 보여 준 N. 잠근 뒤 다시 센 숫자와 다르면
+    // (설정을 연 뒤 다른 화면에서 이 라벨을 더 붙이거나 뗌) 지우지 않고 409 와 지금 숫자를 돌려준다. 화면은 새 숫자로 다시 묻는다.
+    // shownDays 가 null 이면 세지 않는다 (서버 안의 자동 테스트만 쓴다. 화면의 요청은 컨트롤러가 꼭 받게 한다)
     @Transactional
-    public void delete(Long userId, Long labelId) {
+    public void delete(Long userId, Long labelId, Long shownDays) {
         lockUser(userId);
         Label label = labelRepository.findByIdAndUserId(labelId, userId).orElseThrow(LabelService::notFound);
+        if (shownDays != null) {
+            long days = dayLabelRepository.countByUserIdAndLabelId(userId, labelId);
+            if (days != shownDays) {
+                throw new LabelRuleException(HttpStatus.CONFLICT, "그사이 이 라벨을 붙인 날짜가 " + days
+                        + "개로 바뀌었어요. 지우지 않았으니, 다시 확인한 뒤 지워 주세요.", DAY_COUNT_CHANGED, days);
+            }
+        }
         dayLabelRepository.deleteByUserIdAndLabelId(userId, labelId);
         labelRepository.delete(label);
     }
 
-    // 순서를 바꾼다. ids 는 내 라벨 번호 전부를 원하는 순서대로 담고 있어야 한다
+    // 날짜 수를 세지 않고 지운다 (서버 안의 자동 테스트만 쓴다).
+    // 같은 클래스 안에서 부르면 위 메서드의 @Transactional 이 걸리지 않으므로 여기에도 붙인다
     @Transactional
-    public void reorder(Long userId, List<Long> ids) {
+    public void delete(Long userId, Long labelId) {
+        delete(userId, labelId, null);
+    }
+
+    // 순서를 바꾼다. ids 는 내 라벨 번호 전부를 원하는 순서대로 담고 있어야 한다.
+    // previousIds = 화면이 보던 순서. 지금 순서와 다르면(다른 화면에서 순서를 바꾸거나 라벨을 더하고 지움) 거절한다
+    @Transactional
+    public void reorder(Long userId, List<Long> ids, List<Long> previousIds) {
         lockUser(userId);
         List<Label> labels = labelRepository.findByUserIdOrderBySortOrderAsc(userId);
+        List<Long> nowIds = new ArrayList<>();
+        for (Label label : labels) {
+            nowIds.add(label.getId());
+        }
+        if (previousIds == null || !previousIds.equals(nowIds)) {
+            throw stale();
+        }
         // 빠지거나, 겹치거나, 남의 번호가 섞였으면 다른 창에서 라벨이 바뀐 것으로 보고 거절한다
         if (ids == null || ids.size() != labels.size() || new HashSet<>(ids).size() != ids.size()) {
             throw stale();

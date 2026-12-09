@@ -77,22 +77,25 @@ class LabelApiTests {
                 .andReturn().getResponse().getContentAsString();
         long id = ((Number) JsonPath.read(created, "$.labels[6].id")).longValue();
 
-        send(put("/api/labels/" + id), me, "{\"name\":\"야간 근무\",\"color\":\"teal\"}")
+        send(put("/api/labels/" + id), me,
+                "{\"name\":\"야간 근무\",\"color\":\"teal\",\"previousName\":\"야근\",\"previousColor\":\"orange\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.labels[6].name").value("야간 근무"))
                 .andExpect(jsonPath("$.labels[6].color").value("teal"));
 
         // 이 라벨을 날짜 두 곳에 붙인 뒤 지우면, 날짜에서도 빠진다
         for (String date : new String[] { "2026-12-09", "2026-12-10" }) {
-            send(put("/api/day-labels/" + date), me, "{\"labelId\":" + id + "}").andExpect(status().isOk());
+            send(put("/api/day-labels/" + date), me, "{\"labelId\":" + id + ",\"previousLabelId\":0}")
+                    .andExpect(status().isOk());
         }
         long otherLabel = labelIds(me).get(0).longValue();
-        send(put("/api/day-labels/2026-12-11"), me, "{\"labelId\":" + otherLabel + "}").andExpect(status().isOk());
+        send(put("/api/day-labels/2026-12-11"), me, "{\"labelId\":" + otherLabel + ",\"previousLabelId\":0}")
+                .andExpect(status().isOk());
         mvc.perform(get("/api/settings").session(me))
                 .andExpect(jsonPath("$.labels[6].dayCount").value(2))
                 .andExpect(jsonPath("$.labels[0].dayCount").value(1));
 
-        mvc.perform(delete("/api/labels/" + id).session(me).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/labels/" + id).param("dayCount", "2").session(me).header(HEADER, "fetch"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.labels.length()").value(6));
         mvc.perform(get("/api/calendar").param("month", "2026-12").session(me))
@@ -130,10 +133,13 @@ class LabelApiTests {
         create(me, "Gym", "green").andExpect(status().isCreated());
         create(me, "gym", "green").andExpect(status().isConflict());
         // 과제를 수업으로 바꾸기 -> 겹침
-        send(put("/api/labels/" + ids.get(1)), me, "{\"name\":\"수업\",\"color\":\"purple\"}")
-                .andExpect(status().isConflict());
+        send(put("/api/labels/" + ids.get(1)), me,
+                "{\"name\":\"수업\",\"color\":\"purple\",\"previousName\":\"과제\",\"previousColor\":\"purple\"}")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("이미 같은 이름의 라벨이 있습니다."));
         // 자기 이름 그대로 색만 바꾸기는 된다
-        send(put("/api/labels/" + ids.get(0)), me, "{\"name\":\"수업\",\"color\":\"gray\"}")
+        send(put("/api/labels/" + ids.get(0)), me,
+                "{\"name\":\"수업\",\"color\":\"gray\",\"previousName\":\"수업\",\"previousColor\":\"blue\"}")
                 .andExpect(status().isOk());
     }
 
@@ -155,12 +161,13 @@ class LabelApiTests {
         List<Number> ownersIds = labelIds(owner);
         long ownersLabel = ownersIds.get(0).longValue();
 
-        send(put("/api/labels/" + ownersLabel), other, "{\"name\":\"뺏기\",\"color\":\"gray\"}")
+        send(put("/api/labels/" + ownersLabel), other,
+                "{\"name\":\"뺏기\",\"color\":\"gray\",\"previousName\":\"수업\",\"previousColor\":\"blue\"}")
                 .andExpect(status().isNotFound());
-        mvc.perform(delete("/api/labels/" + ownersLabel).session(other).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/labels/" + ownersLabel).param("dayCount", "0").session(other).header(HEADER, "fetch"))
                 .andExpect(status().isNotFound());
-        // 남의 번호로 순서 바꾸기
-        send(put("/api/labels/order"), other, "{\"ids\":" + ownersIds + "}")
+        // 남의 번호로 순서 바꾸기 (화면이 본 순서는 자기 것을 맞게 보내도)
+        send(put("/api/labels/order"), other, "{\"ids\":" + ownersIds + ",\"previousIds\":" + labelIds(other) + "}")
                 .andExpect(status().isConflict());
 
         mvc.perform(get("/api/settings").session(owner))
@@ -175,7 +182,7 @@ class LabelApiTests {
         List<Number> reversed = new ArrayList<>(ids);
         java.util.Collections.reverse(reversed);
 
-        send(put("/api/labels/order"), me, "{\"ids\":" + reversed + "}")
+        send(put("/api/labels/order"), me, "{\"ids\":" + reversed + ",\"previousIds\":" + ids + "}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.labels[0].name").value("휴일"))
                 .andExpect(jsonPath("$.labels[4].name").value("수업"));
@@ -183,12 +190,12 @@ class LabelApiTests {
         mvc.perform(get("/api/calendar").param("month", "2026-12").session(me))
                 .andExpect(jsonPath("$.labels[0].name").value("휴일"));
 
-        // 빠졌거나 겹친 목록은 거절
-        send(put("/api/labels/order"), me, "{\"ids\":" + ids.subList(0, 4) + "}")
+        // 빠졌거나 겹친 목록은 거절 (화면이 본 순서는 지금 순서와 같게 보내도)
+        send(put("/api/labels/order"), me, "{\"ids\":" + ids.subList(0, 4) + ",\"previousIds\":" + reversed + "}")
                 .andExpect(status().isConflict());
         List<Number> doubled = new ArrayList<>(ids.subList(0, 4));
         doubled.add(ids.get(0));
-        send(put("/api/labels/order"), me, "{\"ids\":" + doubled + "}")
+        send(put("/api/labels/order"), me, "{\"ids\":" + doubled + ",\"previousIds\":" + reversed + "}")
                 .andExpect(status().isConflict());
         send(put("/api/labels/order"), me, "{}")
                 .andExpect(status().isConflict());

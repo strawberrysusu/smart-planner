@@ -27,6 +27,9 @@ public interface DayLabelRepository extends JpaRepository<DayLabel, Long> {
     @Query("select d.labelId as labelId, count(d) as days from DayLabel d where d.userId = :userId group by d.labelId")
     List<LabelDays> countDaysByLabel(@Param("userId") Long userId);
 
+    // 이 회원의 날짜 중 이 라벨이 붙은 날짜 수 (라벨을 지우기 직전에, 화면이 본 숫자와 같은지 다시 셀 때)
+    long countByUserIdAndLabelId(Long userId, Long labelId);
+
     // 위 질문의 답 한 줄: 라벨 번호와 날짜 수
     interface LabelDays {
         Long getLabelId();

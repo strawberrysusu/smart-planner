@@ -94,7 +94,8 @@ class TeamApiTests {
                 .andReturn().getResponse().getContentAsString();
         long memberLabel = ((Number) JsonPath.read(memberCal, "$.labels[0].id")).longValue();
         mvc.perform(put("/api/day-labels/2026-12-15").session(member).header(HEADER, "fetch")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"labelId\":" + memberLabel + "}"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"labelId\":" + memberLabel + ",\"previousLabelId\":0}"))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/schedules").session(member).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)

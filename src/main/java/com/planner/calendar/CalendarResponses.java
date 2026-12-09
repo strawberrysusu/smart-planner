@@ -53,8 +53,8 @@ public final class CalendarResponses {
         }
     }
 
-    // 날짜에 라벨을 붙일 때 화면이 보내는 값
-    public record DayLabelRequest(Long labelId) {
+    // 날짜에 라벨을 붙일 때 화면이 보내는 값. previousLabelId = 화면이 그 날짜에 보던 라벨 번호 (없었으면 0). 꼭 있어야 한다
+    public record DayLabelRequest(Long labelId, Long previousLabelId) {
     }
 
     // 일정을 만들거나 고칠 때 화면이 보내는 값. remindMinutes 는 없어도 된다(null = 알림 없음).

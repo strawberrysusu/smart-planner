@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
@@ -74,12 +75,17 @@ public class InterviewController {
         return ResponseEntity.status(HttpStatus.CREATED).body(interviewService.list(userId));
     }
 
-    // 질문 지우기. 예: DELETE /api/interview/questions/7
+    // 질문 지우기. 화면이 본 답의 판 번호(answerRevision)를 같이 보낸다. 예: DELETE /api/interview/questions/7?revision=2
+    // 그사이 다른 곳에서 답이 바뀌었으면 409, 판 번호를 보내지 않은 예전 화면은 400
     @DeleteMapping("/questions/{id}")
-    public ResponseEntity<?> deleteQuestion(@PathVariable Long id, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> deleteQuestion(@PathVariable Long id, @RequestParam(required = false) Long revision,
+            HttpServletRequest httpRequest) {
+        if (revision == null) {
+            return message(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
-            interviewService.deleteQuestion(userId, id);
+            interviewService.deleteQuestion(userId, id, revision);
         } catch (RuleException e) {
             return message(e.getStatus(), e.getMessage());
         }

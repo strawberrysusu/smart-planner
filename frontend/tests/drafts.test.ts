@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { clearAllDrafts, draftKey, listDrafts, loadDraft, removeDraft, saveDraft, type DraftStore } from '../src/drafts.ts'
-import { restoreAnswerDraft } from '../src/practice.ts'
+import { findOrphans, restoreAnswerDraft } from '../src/practice.ts'
 
 function fakeStore(): DraftStore & { map: Map<string, string> } {
   const map = new Map<string, string>()
@@ -80,4 +80,24 @@ test('맡겨 둔 면접 답: 서버의 답이 그대로면 답 칸에 다시 넣
   })
   // 모양이 틀린 값은 버린다
   assert.equal(restoreAnswerDraft({ text: 3 }, server).restored, 'none')
+  // 답 칸은 고치지 않았고(저장된 옛 답 그대로) 상자의 글만 있었다 → 그 글만 상자로
+  assert.deepEqual(
+    restoreAnswerDraft({ text: '더 옛 답', revision: 1, question: 'q', unsaved: '상자의 글', edited: false }, server),
+    { text: '예전 답', unsaved: '상자의 글', restored: 'changed' },
+  )
+})
+
+test('Codex 3차 2번: 목록에 없는 질문(다른 곳에서 지움)의 초안은 "지워진 질문에 쓰던 글"로 옮긴다. 고치지 않은 저장된 답은 옮기지 않는다', () => {
+  const drafts = [
+    { itemId: '3', value: { text: '살아 있는 질문의 글', revision: 0, question: '살아 있음', unsaved: null, edited: true } },
+    { itemId: '7', value: { text: '지워진 질문에 쓰던 글', revision: 0, question: '지워짐', unsaved: null, edited: true } },
+    { itemId: '8', value: { text: '저장된 답', revision: 1, question: '지워짐2', unsaved: '상자의 글', edited: false } },
+    { itemId: '9', value: '깨진 값' },
+  ]
+  const { gone, orphans } = findOrphans(drafts, [3])
+  assert.deepEqual(gone, ['7', '8', '9'])
+  assert.deepEqual(orphans, [
+    { question: '지워짐', text: '지워진 질문에 쓰던 글' },
+    { question: '지워짐2', text: '상자의 글' },
+  ])
 })

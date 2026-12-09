@@ -64,8 +64,9 @@ export function mergeList<T extends Progress & { id: number }>(previous: T[] | u
 }
 
 // 탭에 맡겨 둔 면접 답 초안 (drafts.ts). text = 답 칸에 쓰던 글, revision = 그 글을 쓰기 시작할 때의 답 저장 번호,
-// question = 질문 글 (질문이 지워졌을 때 무엇에 쓰던 글인지 보여 주려고), unsaved = "저장하지 못한 내 글" 상자의 글
-export type AnswerDraft = { text: string; revision: number; question: string; unsaved: string | null }
+// question = 질문 글 (질문이 지워졌을 때 무엇에 쓰던 글인지 보여 주려고), unsaved = "저장하지 못한 내 글" 상자의 글,
+// edited = 답 칸의 글이 저장된 답과 다른지 (false 면 text 는 저장된 답 그대로라 "쓰던 글"이 아니다)
+export type AnswerDraft = { text: string; revision: number; question: string; unsaved: string | null; edited: boolean }
 
 // 맡겨 둔 값이 위 모양인지 본다 (탭 저장소의 값은 손으로 바뀌었을 수도 있어서 그대로 믿지 않는다)
 export function readAnswerDraft(value: unknown): AnswerDraft | null {
@@ -77,7 +78,8 @@ export function readAnswerDraft(value: unknown): AnswerDraft | null {
     return null
   }
   const unsaved = typeof v.unsaved === 'string' ? v.unsaved : null
-  return { text: v.text, revision: v.revision, question: v.question, unsaved }
+  const edited = typeof v.edited === 'boolean' ? v.edited : true
+  return { text: v.text, revision: v.revision, question: v.question, unsaved, edited }
 }
 
 // 질문 칸을 열 때 맡겨 둔 초안과 서버의 지금 답을 보고, 답 칸과 "저장하지 못한 내 글" 상자에 무엇을 넣을지 정한다.
@@ -97,7 +99,7 @@ export function restoreAnswerDraft(
     return { text: draft.text, unsaved: draft.unsaved, restored: changed ? 'same' : 'none' }
   }
   // 상자에 넣을 글: 쓰던 글(답과 다를 때)과 예전에 상자에 있던 글. 둘 다 있으면 빈 줄로 이어서 하나도 버리지 않는다
-  const kept = [draft.unsaved, draft.text !== server.answer ? draft.text : null].filter(
+  const kept = [draft.unsaved, draft.edited && draft.text !== server.answer ? draft.text : null].filter(
     (text): text is string => text !== null && text !== '',
   )
   if (kept.length === 0) {
@@ -121,7 +123,8 @@ export function findOrphans(drafts: { itemId: string; value: unknown }[], questi
     if (draft === null) {
       continue
     }
-    for (const text of new Set([draft.unsaved, draft.text])) {
+    // 답 칸의 글은 고친 것일 때만 옮긴다 (고치지 않았으면 저장된 답 그대로라, 질문과 함께 지워진 것이 맞다)
+    for (const text of new Set([draft.unsaved, draft.edited ? draft.text : null])) {
       if (text !== null && text.trim() !== '') {
         orphans.push({ question: draft.question, text })
       }

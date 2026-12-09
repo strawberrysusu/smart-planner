@@ -77,15 +77,26 @@ public class CalendarService {
         return new MonthResponse(yearMonth.toString(), labels, dayLabels, schedules);
     }
 
-    // 날짜에 라벨을 붙인다 (이미 있으면 바꾼다). 내 라벨이 아니거나 그사이 지워졌으면 null
+    // 날짜에 라벨을 붙인다 (이미 있으면 바꾼다). 내 라벨이 아니거나 그사이 지워졌으면 null.
+    // previousLabelId = 화면이 그 날짜에 보던 라벨 번호 (없었으면 0). 지금 붙은 라벨이 그것과 다르면, 다른 화면에서 그사이
+    // 바꾼 것을 모르고 덮어쓰게 되므로 아무것도 바꾸지 않고 409 (Codex 3차 8번). 회원 줄을 잠근 뒤 비교한다.
+    // 이미 원하는 라벨이 붙어 있으면(다른 화면이 먼저 같은 일을 함) 그대로 성공이다.
+    // previousLabelId 가 null 이면 비교하지 않는다 (서버 안의 자동 테스트만 쓴다. 화면의 요청은 컨트롤러가 꼭 받게 한다)
     @Transactional
-    public DayLabel setDayLabel(Long userId, LocalDate date, Long labelId) {
+    public DayLabel setDayLabel(Long userId, LocalDate date, Long labelId, Long previousLabelId) {
         lockUser(userId);
         // 내 라벨이 맞는지 확인한다. 남의 라벨 번호나 방금 지워진 라벨 번호면 여기서 막힌다
         if (labelRepository.findByIdAndUserId(labelId, userId).isEmpty()) {
             return null;
         }
         Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
+        long now = found.map(DayLabel::getLabelId).orElse(0L);
+        if (now == labelId) {
+            return found.get();
+        }
+        if (previousLabelId != null && now != previousLabelId) {
+            throw dayLabelChanged();
+        }
         if (found.isPresent()) {
             DayLabel dayLabel = found.get();
             dayLabel.changeLabel(labelId);
@@ -94,11 +105,32 @@ public class CalendarService {
         return dayLabelRepository.save(new DayLabel(userId, date, labelId));
     }
 
-    // 날짜의 라벨을 뗀다 (없으면 아무것도 하지 않는다)
+    // 화면이 본 라벨을 비교하지 않고 붙인다 (서버 안의 자동 테스트만 쓴다).
+    // 같은 클래스 안에서 부르면 위 메서드의 @Transactional 이 걸리지 않으므로 여기에도 붙인다
     @Transactional
-    public void clearDayLabel(Long userId, LocalDate date) {
+    public DayLabel setDayLabel(Long userId, LocalDate date, Long labelId) {
+        return setDayLabel(userId, date, labelId, null);
+    }
+
+    // 날짜의 라벨을 뗀다. shownLabelId = 화면이 그 날짜에 보던 라벨 번호.
+    // 이미 없으면 아무것도 하지 않는다. 지금 붙은 라벨이 화면이 본 것과 다르면(다른 화면에서 바꿈) 그 라벨을 떼지 않고 409
+    @Transactional
+    public void clearDayLabel(Long userId, LocalDate date, long shownLabelId) {
         lockUser(userId);
-        dayLabelRepository.findByUserIdAndLabelDate(userId, date).ifPresent(dayLabelRepository::delete);
+        Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
+        if (found.isEmpty()) {
+            return;
+        }
+        if (found.get().getLabelId() != shownLabelId) {
+            throw dayLabelChanged();
+        }
+        dayLabelRepository.delete(found.get());
+    }
+
+    private static CalendarRuleException dayLabelChanged() {
+        return new CalendarRuleException(HttpStatus.CONFLICT,
+                "다른 화면에서 이 날짜의 라벨이 바뀌었어요. 아무것도 바꾸지 않았으니, 새로 불러온 라벨을 확인한 뒤 다시 눌러 주세요.",
+                CalendarRuleException.DAY_LABEL_CHANGED);
     }
 
     // 일정 만들기의 결과. created = 이번에 새로 만들었는지 (false = 같은 요청 번호로 먼저 만든 일정을 돌려줌)

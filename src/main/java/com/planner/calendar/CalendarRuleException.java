@@ -11,6 +11,9 @@ public class CalendarRuleException extends RuntimeException {
     // 다른 화면(다른 탭, 다른 기기)에서 그사이 일정이 바뀌었다는 뜻의 이름. 화면은 이것을 받으면 이 달을 다시 받아 온다
     public static final String SCHEDULE_CHANGED = "SCHEDULE_CHANGED";
 
+    // 다른 화면에서 그사이 그 날짜의 라벨이 바뀌었다는 뜻의 이름 (화면이 본 라벨과 지금 라벨이 다름). 화면은 이 달을 다시 받아 온다
+    public static final String DAY_LABEL_CHANGED = "DAY_LABEL_CHANGED";
+
     private final HttpStatus status;
     private final String code;
 

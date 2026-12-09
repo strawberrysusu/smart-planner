@@ -144,7 +144,7 @@ class InterviewApiTests {
         // 다 지워도 처음 쓰기를 다시 불러서 기본 질문이 되살아나지 않는다
         List<Number> ids = JsonPath.read(first, "$.questions[*].id");
         for (Number id : ids) {
-            mvc.perform(delete("/api/interview/questions/" + id).session(me).header(HEADER, "fetch"))
+            mvc.perform(delete("/api/interview/questions/" + id).param("revision", "0").session(me).header(HEADER, "fetch"))
                     .andExpect(status().isOk());
         }
         assertThat((Integer) JsonPath.read(start(me), "$.questions.length()")).isZero();
@@ -200,11 +200,11 @@ class InterviewApiTests {
                 .andReturn().getResponse().getContentAsString();
         long id = idAt(added, "$.questions[9].id");
 
-        mvc.perform(delete("/api/interview/questions/" + id).session(me).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/interview/questions/" + id).param("revision", "0").session(me).header(HEADER, "fetch"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.questions.length()").value(9));
         // 이미 지운 질문 (다른 탭에서 지운 경우)
-        mvc.perform(delete("/api/interview/questions/" + id).session(me).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/interview/questions/" + id).param("revision", "0").session(me).header(HEADER, "fetch"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("질문을 찾을 수 없습니다."));
         saveAnswer(me, id, "늦은 답", 0).andExpect(status().isNotFound());
@@ -345,7 +345,7 @@ class InterviewApiTests {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("질문을 찾을 수 없습니다."));
         practice(other, ownersQuestion).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/interview/questions/" + ownersQuestion).session(other).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/interview/questions/" + ownersQuestion).param("revision", "0").session(other).header(HEADER, "fetch"))
                 .andExpect(status().isNotFound());
         practice(other, 99_999_999L).andExpect(status().isNotFound());
 
@@ -384,7 +384,7 @@ class InterviewApiTests {
 
         // 같은 질문을 같은 순간에 두 번 (하나 지운 뒤) -> 하나만
         long last = questionRepository.findByUserIdOrderByIdAsc(userId).get(49).getId();
-        interviewService.deleteQuestion(userId, last);
+        interviewService.deleteQuestion(userId, last, 0);
         Together.run(List.of(() -> add(userId, "같은 질문"), () -> add(userId, "같은 질문")));
         long same = questionRepository.findByUserIdOrderByIdAsc(userId).stream()
                 .filter(q -> q.getQuestion().equals("같은 질문")).count();

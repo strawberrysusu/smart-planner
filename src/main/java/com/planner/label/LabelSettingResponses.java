@@ -16,12 +16,16 @@ public final class LabelSettingResponses {
     public record LabelListResponse(List<LabelSetting> labels, int limit) {
     }
 
-    // 라벨을 만들거나 고칠 때 화면이 보내는 값
-    public record LabelRequest(String name, String color) {
+    // 라벨을 만들거나 고칠 때 화면이 보내는 값. 고칠 때는 고치기 칸을 열 때 본 이름과 색(previousName, previousColor)도 꼭 보낸다
+    public record LabelRequest(String name, String color, String previousName, String previousColor) {
     }
 
-    // 순서를 바꿀 때 화면이 보내는 값: 내 라벨 번호를 원하는 순서대로 전부
-    public record LabelOrderRequest(List<Long> ids) {
+    // 순서를 바꿀 때 화면이 보내는 값: 내 라벨 번호를 원하는 순서대로 전부(ids)와, 화면이 보던 순서(previousIds)
+    public record LabelOrderRequest(List<Long> ids, List<Long> previousIds) {
+    }
+
+    // 라벨 규칙에 걸렸을 때의 답에 까닭 이름(code)과 지금 붙은 날짜 수(dayCount, 지우기를 막았을 때만)를 같이 보낸다
+    public record LabelConflictResponse(String message, String code, Long dayCount) {
     }
 
 }

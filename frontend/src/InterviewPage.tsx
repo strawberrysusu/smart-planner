@@ -208,7 +208,14 @@ function InterviewPage({ onBack }: Props) {
     if (!window.confirm(`이 질문을 지울까요?\n"${question.question}"\n적어 둔 답과 연습 기록도 같이 지워져요.`)) {
       return
     }
-    const ok = await change('DELETE', `/api/interview/questions/${question.id}`, undefined, '질문을 지웠어요.')
+    // 화면이 본 답의 판 번호를 같이 보낸다. 그사이 다른 탭에서 답이 저장됐으면 서버가 409 로 거절하고(아무것도 안 지움),
+    // 목록을 다시 받아 새 답을 보여 준다. 사람이 새 답을 본 뒤에 다시 지울지 고른다 (Codex 3차 7번)
+    const ok = await change(
+      'DELETE',
+      `/api/interview/questions/${question.id}?revision=${question.answerRevision}`,
+      undefined,
+      '질문을 지웠어요.',
+    )
     if (ok) {
       dirty.current = false
       practicing.current = false

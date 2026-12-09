@@ -28,6 +28,7 @@ import com.planner.user.UserRepository;
 public class InterviewService {
 
     static final String SAME_QUESTION = "이미 같은 질문이 있습니다.";
+    static final String ANSWER_CHANGED = "다른 곳에서 이 질문의 답이 바뀌었어요. 지우지 않았으니, 새 답을 확인한 뒤 다시 지워 주세요.";
 
     private final InterviewQuestionRepository questionRepository;
     private final PresetInterviewQuestionRepository presetRepository;
@@ -99,11 +100,18 @@ public class InterviewService {
         questionRepository.save(new InterviewQuestion(userId, text));
     }
 
-    // 내 질문을 지운다 (적어 둔 답과 연습 기록도 같이 없어진다). 남의 질문이거나 이미 지워졌으면 404
+    // 내 질문을 지운다 (적어 둔 답과 연습 기록도 같이 없어진다). 남의 질문이거나 이미 지워졌으면 404.
+    // revision = 화면이 본 답의 판 번호. 그사이 다른 탭에서 답을 저장해서 번호가 달라졌으면, 사람이 보지 못한 새 답까지
+    // 지우게 되므로 아무것도 지우지 않고 409 로 답한다 (Codex 3차 7번). 화면은 목록을 다시 받아 새 답을 보여 준다.
+    // 회원 줄을 잠근 뒤 비교하므로, 같은 번호로 답 저장과 지우기가 동시에 와도 둘 중 하나만 된다
     @Transactional
-    public void deleteQuestion(Long userId, Long questionId) {
+    public void deleteQuestion(Long userId, Long questionId, long revision) {
         lockUser(userId);
-        questionRepository.delete(findMine(userId, questionId));
+        InterviewQuestion question = findMine(userId, questionId);
+        if (question.getAnswerRevision() != revision) {
+            throw new RuleException(HttpStatus.CONFLICT, ANSWER_CHANGED);
+        }
+        questionRepository.delete(question);
     }
 
     // 답을 저장한다. revision = 화면이 답을 읽어 갈 때 받은 번호.

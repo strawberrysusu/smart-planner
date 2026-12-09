@@ -58,13 +58,16 @@ function SettingsPage({ onMeChange, onBack }: Props) {
     }
   }
 
-  // 라벨 목록을 다시 받아 온다 (상황을 바꾸며 기본 라벨이 늘었을 때, 다른 탭에서 라벨이 바뀐 것을 알았을 때)
-  async function reloadLabels() {
+  // 라벨 목록을 다시 받아 온다 (상황을 바꾸며 기본 라벨이 늘었을 때, 다른 탭에서 라벨이 바뀐 것을 알았을 때).
+  // 받아 온 목록을 돌려준다 (라벨 관리가 "지금 값"으로 다시 묻거나 알려 줄 때 쓴다). 못 받으면 null
+  async function reloadLabels(): Promise<LabelSetting[] | null> {
     const seq = labelOrder.current.next()
     const result = await api<SettingsData>('GET', '/api/settings')
     if (result.ok && result.data !== null) {
       takeLabels(seq, result.data.labels, false)
+      return result.data.labels
     }
+    return null
   }
 
   return (

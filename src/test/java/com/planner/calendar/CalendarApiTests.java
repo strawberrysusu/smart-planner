@@ -70,14 +70,15 @@ class CalendarApiTests {
         long night = secondLabelId(session);
 
         mvc.perform(put("/api/day-labels/2026-12-09").session(session).header(HEADER, "fetch")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"labelId\":" + day + "}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"labelId\":" + day + ",\"previousLabelId\":0}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.date").value("2026-12-09"))
                 .andExpect(jsonPath("$.labelId").value(day));
 
-        // 같은 날짜에 다시 붙이면 바뀐다 (줄이 두 개가 되지 않는다)
+        // 같은 날짜에 다시 붙이면 바뀐다 (줄이 두 개가 되지 않는다). 화면이 보던 라벨(day)을 같이 보낸다
         mvc.perform(put("/api/day-labels/2026-12-09").session(session).header(HEADER, "fetch")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"labelId\":" + night + "}"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"labelId\":" + night + ",\"previousLabelId\":" + day + "}"))
                 .andExpect(status().isOk());
 
         mvc.perform(get("/api/calendar").param("month", "2026-12").session(session))
@@ -88,7 +89,8 @@ class CalendarApiTests {
         mvc.perform(get("/api/calendar").param("month", "2027-01").session(session))
                 .andExpect(jsonPath("$.dayLabels.length()").value(0));
 
-        mvc.perform(delete("/api/day-labels/2026-12-09").session(session).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/day-labels/2026-12-09").param("labelId", String.valueOf(night)).session(session)
+                        .header(HEADER, "fetch"))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/calendar").param("month", "2026-12").session(session))
                 .andExpect(jsonPath("$.dayLabels.length()").value(0));
@@ -101,7 +103,8 @@ class CalendarApiTests {
         long ownersLabel = firstLabelId(owner);
 
         mvc.perform(put("/api/day-labels/2026-12-10").session(other).header(HEADER, "fetch")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"labelId\":" + ownersLabel + "}"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"labelId\":" + ownersLabel + ",\"previousLabelId\":0}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("라벨을 다시 골라 주세요."));
     }

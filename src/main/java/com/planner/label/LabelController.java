@@ -9,11 +9,13 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
+import com.planner.label.LabelSettingResponses.LabelConflictResponse;
 import com.planner.label.LabelSettingResponses.LabelListResponse;
 import com.planner.label.LabelSettingResponses.LabelOrderRequest;
 import com.planner.label.LabelSettingResponses.LabelRequest;
@@ -25,6 +27,9 @@ import jakarta.servlet.http.HttpServletRequest;
 @RestController
 @RequestMapping("/api/labels")
 public class LabelController {
+
+    // 화면이 본 것(이름과 색, 붙은 날짜 수)을 보내지 않은 고치기·지우기 (보내기 전의 예전 화면이 열려 있는 경우)
+    private static final String OLD_SCREEN = "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.";
 
     private final LabelService labelService;
 
@@ -51,48 +56,69 @@ public class LabelController {
         return ResponseEntity.status(HttpStatus.CREATED).body(listOf(userId));
     }
 
-    // 순서 바꾸기. 예: PUT /api/labels/order {"ids":[3,1,2]}
+    // 순서 바꾸기. 예: PUT /api/labels/order {"ids":[3,1,2],"previousIds":[1,2,3]}
+    // previousIds = 화면이 보던 순서. 지금 순서와 다르면 409 (다른 화면에서 바꾼 순서를 모르고 덮어쓰지 않게)
     // (아래 {id} 보다 이 주소가 먼저 맞춰진다. 글자가 정확히 같은 주소가 우선이다)
     @PutMapping("/order")
     public ResponseEntity<?> reorder(@RequestBody LabelOrderRequest request, HttpServletRequest httpRequest) {
         Long userId = LoginSession.getUserId(httpRequest);
         try {
-            labelService.reorder(userId, request == null ? null : request.ids());
+            labelService.reorder(userId, request == null ? null : request.ids(),
+                    request == null ? null : request.previousIds());
         } catch (LabelRuleException e) {
-            return message(e.getStatus(), e.getMessage());
+            return ruleBroken(e);
         }
         return ResponseEntity.ok(listOf(userId));
     }
 
-    // 이름과 색 바꾸기. 예: PUT /api/labels/3
+    // 이름과 색 바꾸기. 예: PUT /api/labels/3 {"name":"헬스","color":"teal","previousName":"운동","previousColor":"green"}
+    // previousName·previousColor = 고치기 칸을 열 때 본 이름과 색. 지금과 다르면 409, 보내지 않은 예전 화면은 400
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody LabelRequest request,
             HttpServletRequest httpRequest) {
         String error = validate(request);
+        if (error == null && (request.previousName() == null || request.previousColor() == null)) {
+            error = OLD_SCREEN;
+        }
         if (error != null) {
             return message(HttpStatus.BAD_REQUEST, error);
         }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
-            labelService.update(userId, id, Letters.clean(request.name()), request.color());
+            labelService.update(userId, id, Letters.clean(request.name()), request.color(), request.previousName(),
+                    request.previousColor());
         } catch (LabelRuleException e) {
-            return message(e.getStatus(), e.getMessage());
+            return ruleBroken(e);
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, "이미 같은 이름의 라벨이 있습니다.");
         }
         return ResponseEntity.ok(listOf(userId));
     }
 
-    // 지우기. 그 라벨이 붙은 날짜에서도 빠진다. 예: DELETE /api/labels/3
+    // 지우기. 그 라벨이 붙은 날짜에서도 빠진다. 화면이 확인 창에 보여 준 "붙은 날짜 수"를 같이 보낸다.
+    // 예: DELETE /api/labels/3?dayCount=8. 지금 날짜 수와 다르면 409(지금 숫자를 dayCount 로 돌려줌), 보내지 않은 예전 화면은 400
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> delete(@PathVariable Long id, @RequestParam(required = false) Long dayCount,
+            HttpServletRequest httpRequest) {
+        if (dayCount == null) {
+            return message(HttpStatus.BAD_REQUEST, OLD_SCREEN);
+        }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
-            labelService.delete(userId, id);
+            labelService.delete(userId, id, dayCount);
         } catch (LabelRuleException e) {
-            return message(e.getStatus(), e.getMessage());
+            return ruleBroken(e);
         }
         return ResponseEntity.ok(listOf(userId));
+    }
+
+    // 라벨 규칙에 걸렸을 때의 답. 까닭 이름(code)이 있으면 같이 보낸다
+    private ResponseEntity<?> ruleBroken(LabelRuleException e) {
+        if (e.getCode() == null) {
+            return message(e.getStatus(), e.getMessage());
+        }
+        return ResponseEntity.status(e.getStatus())
+                .body(new LabelConflictResponse(e.getMessage(), e.getCode(), e.getDayCount()));
     }
 
     // 이름과 색 검사. 문제가 있으면 안내 문장을, 없으면 null.

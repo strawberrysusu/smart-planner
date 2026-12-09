@@ -136,15 +136,20 @@ function CalendarPage() {
     setPanelError('')
     const interrupted = startChange()
 
+    // 그 날짜에 이 화면이 보던 라벨을 같이 보낸다 (없으면 0). 그사이 다른 화면에서 그 날짜의 라벨이 바뀌었으면
+    // 서버가 아무것도 바꾸지 않고 409 로 답하고, 이 달을 다시 받아 와서 지금 라벨을 보여 준다 (Codex 3차 8번)
     if (current !== undefined && current.labelId === labelId) {
-      const result = await api<null>('DELETE', `/api/day-labels/${date}`)
+      const result = await api<null>('DELETE', `/api/day-labels/${date}?labelId=${current.labelId}`)
       if (result.ok) {
         setData((prev) => prev && { ...prev, dayLabels: prev.dayLabels.filter((d) => d.date !== date) })
       } else {
-        setPanelError(result.message)
+        showError(result, [409])
       }
     } else {
-      const result = await api<DayLabel>('PUT', `/api/day-labels/${date}`, { labelId })
+      const result = await api<DayLabel>('PUT', `/api/day-labels/${date}`, {
+        labelId,
+        previousLabelId: current === undefined ? 0 : current.labelId,
+      })
       const saved = result.data
       if (result.ok && saved !== null) {
         // 받아 둔 달과 같은 달일 때만 화면에 넣는다
@@ -154,8 +159,8 @@ function CalendarPage() {
             : prev,
         )
       } else {
-        // 400 = 그 라벨이 다른 탭(설정)에서 지워졌다. 라벨 목록을 다시 받아 온다
-        showError(result, [400])
+        // 400 = 그 라벨이 다른 탭(설정)에서 지워졌다. 409 = 그 날짜의 라벨이 다른 화면에서 바뀌었다. 이 달을 다시 받아 온다
+        showError(result, [400, 409])
       }
     }
     setBusy(false)

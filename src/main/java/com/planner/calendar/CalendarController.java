@@ -54,7 +54,8 @@ public class CalendarController {
         return ResponseEntity.ok(calendarService.month(userId, yearMonth));
     }
 
-    // 날짜에 라벨 붙이기 (이미 있으면 바꾸기). 예: PUT /api/day-labels/2026-12-09
+    // 날짜에 라벨 붙이기 (이미 있으면 바꾸기). 예: PUT /api/day-labels/2026-12-09 {"labelId":5,"previousLabelId":0}
+    // previousLabelId = 화면이 그 날짜에 보던 라벨 (없었으면 0). 그사이 다른 화면에서 바뀌었으면 409, 보내지 않은 예전 화면은 400
     @PutMapping("/api/day-labels/{date}")
     public ResponseEntity<?> setDayLabel(@PathVariable String date, @RequestBody DayLabelRequest request,
             HttpServletRequest httpRequest) {
@@ -65,11 +66,16 @@ public class CalendarController {
         if (request == null || request.labelId() == null) {
             return badRequest("라벨을 다시 골라 주세요.");
         }
+        if (request.previousLabelId() == null) {
+            return badRequest(OLD_SCREEN);
+        }
         Long userId = LoginSession.getUserId(httpRequest);
 
         DayLabel dayLabel;
         try {
-            dayLabel = calendarService.setDayLabel(userId, labelDate, request.labelId());
+            dayLabel = calendarService.setDayLabel(userId, labelDate, request.labelId(), request.previousLabelId());
+        } catch (CalendarRuleException e) {
+            return ruleBroken(e);
         } catch (DataIntegrityViolationException e) {
             // 같은 날짜에 줄이 두 개 생기려 한 경우 (회원 줄 잠금으로 차례로 처리하므로 거의 없지만, DB 약속이 마지막으로 막는다)
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("잠시 후 다시 눌러 주세요."));
@@ -81,14 +87,23 @@ public class CalendarController {
         return ResponseEntity.ok(DayLabelResponse.from(dayLabel));
     }
 
-    // 날짜의 라벨 지우기. 예: DELETE /api/day-labels/2026-12-09
+    // 날짜의 라벨 지우기. 화면이 그 날짜에 보던 라벨 번호를 같이 보낸다. 예: DELETE /api/day-labels/2026-12-09?labelId=5
+    // 지금 붙은 라벨이 그것과 다르면(다른 화면에서 바꿈) 떼지 않고 409, 보내지 않은 예전 화면은 400
     @DeleteMapping("/api/day-labels/{date}")
-    public ResponseEntity<?> clearDayLabel(@PathVariable String date, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> clearDayLabel(@PathVariable String date, @RequestParam(required = false) Long labelId,
+            HttpServletRequest httpRequest) {
         LocalDate labelDate = DateTexts.parseDate(date);
         if (labelDate == null) {
             return badRequest("날짜가 올바르지 않습니다.");
         }
-        calendarService.clearDayLabel(LoginSession.getUserId(httpRequest), labelDate);
+        if (labelId == null) {
+            return badRequest(OLD_SCREEN);
+        }
+        try {
+            calendarService.clearDayLabel(LoginSession.getUserId(httpRequest), labelDate, labelId);
+        } catch (CalendarRuleException e) {
+            return ruleBroken(e);
+        }
         return ResponseEntity.noContent().build();
     }
 
