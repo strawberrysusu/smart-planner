@@ -101,20 +101,39 @@ public class CalendarService {
         dayLabelRepository.findByUserIdAndLabelDate(userId, date).ifPresent(dayLabelRepository::delete);
     }
 
+    // 일정 만들기의 결과. created = 이번에 새로 만들었는지 (false = 같은 요청 번호로 먼저 만든 일정을 돌려줌)
+    public record Created(Schedule schedule, boolean created) {
+    }
+
     // 일정을 만든다. 알림을 골랐는데 알릴 시각이 이미 지났으면 400 (아래 checkReminderNotPast).
     // 하루에 50개, 모두 합쳐 5000개를 넘으면 400 (독립 리뷰 F6: 끝없이 넣어 VocaMaster 와 같이 쓰는 DB 를 채우는 일을 막는다).
-    // 개수를 세기 전에 회원 줄을 잠근다. 같은 회원이 동시에 여러 개를 넣어도 차례로 세어서 제한을 같이 넘지 못한다
+    // 개수를 세기 전에 회원 줄을 잠근다. 같은 회원이 동시에 여러 개를 넣어도 차례로 세어서 제한을 같이 넘지 못한다.
+    // requestId = 화면이 "일정 추가" 한 번마다 붙인 요청 번호 (없어도 된다). 이 회원이 같은 번호로 이미 만든 일정이 있으면
+    // 새로 만들지 않고 그 일정을 돌려준다. 답을 못 받아 다시 눌러도 일정이 두 개 생기지 않는다 (독립 리뷰 C3).
+    // 회원 줄을 잠근 뒤에 찾으므로, 같은 번호의 요청 두 개가 동시에 와도 뒤의 것은 앞의 것이 끝난 뒤에 찾아서 그 일정을 받는다
     @Transactional
-    public Schedule createSchedule(Long userId, ScheduleInput input) {
+    public Created createSchedule(Long userId, ScheduleInput input, String requestId) {
         lockUser(userId);
+        if (requestId != null) {
+            Optional<Schedule> earlier = scheduleRepository.findByUserIdAndRequestId(userId, requestId);
+            if (earlier.isPresent()) {
+                return new Created(earlier.get(), false);
+            }
+        }
         checkReminderNotPast(Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes()));
         checkRoomOn(userId, input.date());
         if (scheduleRepository.countByUserId(userId) >= Schedule.MAX_PER_USER) {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
                     "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
         }
-        return scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
-                input.title(), input.remindMinutes(), input.privateToMe()));
+        Schedule saved = scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
+                input.title(), input.remindMinutes(), input.privateToMe(), requestId));
+        return new Created(saved, true);
+    }
+
+    // 같은 요청 번호로 먼저 만든 일정 (DB 의 "한 번호 한 줄" 약속에 걸린 뒤 다시 찾을 때). 없으면 null
+    public Schedule findByRequestId(Long userId, String requestId) {
+        return scheduleRepository.findByUserIdAndRequestId(userId, requestId).orElse(null);
     }
 
     // 내 일정을 고친다. revision = 화면이 이 일정을 받았을 때의 판 번호.

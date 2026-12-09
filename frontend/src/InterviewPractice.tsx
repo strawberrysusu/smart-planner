@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ACCOUNT_CHANGED, api } from './api'
+import { ACCOUNT_CHANGED, api, getCurrentUserId } from './api'
+import { ANSWER_DRAFT, loadDraft, removeDraft, saveDraft } from './drafts'
 import { countLetters } from './letters'
-import { clockText, durationText, PRACTICE_SECONDS, secondsLeft } from './practice'
+import { clockText, durationText, PRACTICE_SECONDS, restoreAnswerDraft, secondsLeft } from './practice'
 import type { InterviewData, InterviewQuestion } from './types'
 
 type Props = {
@@ -28,6 +29,12 @@ function InterviewPractice({
   onDelete,
 }: Props) {
   const questionId = question.id
+  // 이 화면의 회원 번호. 쓰던 글을 이 회원 이름으로 탭에 맡겨 둔다 (다른 계정 화면은 읽지 않는다)
+  const [meId] = useState(getCurrentUserId)
+  // 이 칸을 열 때, 탭에 맡겨 둔 쓰던 글이 있으면 되살린다 (로그인이 풀려 다시 로그인했거나, 새로고침했거나, 다른 메뉴에 다녀온 경우)
+  const [restored] = useState(() =>
+    restoreAnswerDraft(meId === null ? null : loadDraft(ANSWER_DRAFT, meId, questionId), question),
+  )
 
   // 시간 재기. startedAt = 시작한 때(밀리초, 재지 않을 때는 null), now = 마지막으로 확인한 지금
   const [seconds, setSeconds] = useState(90)
@@ -38,13 +45,19 @@ function InterviewPractice({
   const [practiceStatus, setPracticeStatus] = useState('')
 
   // 답 칸. base = 서버에서 받은 답과 그 저장 번호 (저장할 때 이 번호를 보낸다)
-  const [draft, setDraft] = useState(question.answer)
+  const [draft, setDraft] = useState(restored.text)
   const [base, setBase] = useState({ answer: question.answer, revision: question.answerRevision })
   // 다른 탭이 먼저 답을 저장해서 내 글을 저장하지 못했을 때, 그 글을 여기에 남겨 둔다
-  const [unsaved, setUnsaved] = useState<string | null>(null)
+  const [unsaved, setUnsaved] = useState<string | null>(restored.unsaved)
   const [saving, setSaving] = useState(false)
   const [answerError, setAnswerError] = useState('')
-  const [answerStatus, setAnswerStatus] = useState('')
+  const [answerStatus, setAnswerStatus] = useState(
+    restored.restored === 'same'
+      ? '저장하지 않고 두었던 글을 다시 불러왔어요. 확인한 뒤 "답 저장"을 눌러 주세요.'
+      : restored.restored === 'changed'
+        ? '쓰다 둔 글을 다시 불러왔어요. 그사이 다른 곳에서 답이 저장되어서 아래 상자에 넣어 두었어요.'
+        : '',
+  )
   // 이 칸이 아직 화면에 있는지. 저장 답이 늦게 와서 그사이 칸이 닫혔으면(다른 질문을 펼침),
   // 이 칸의 "저장하지 않은 글" 표시를 바꾸지 않는다 (지금 펼친 다른 질문의 표시를 잘못 바꾸지 않게)
   const alive = useRef(true)
@@ -96,15 +109,37 @@ function InterviewPractice({
   }, [startedAt, seconds, record, onPracticingChange])
 
   // 이 칸이 사라질 때(질문을 접거나, 다른 탭에서 지워져 목록에서 빠질 때) "저장하지 않은 글", "재는 중" 표시를 내려 둔다.
-  // 그래야 사라진 칸 때문에 다른 질문을 펼칠 때 쓸데없는 확인 창이 뜨지 않는다
+  // 그래야 사라진 칸 때문에 다른 질문을 펼칠 때 쓸데없는 확인 창이 뜨지 않는다.
+  // 열 때 되살린 글이 있으면 "저장하지 않은 글이 있음"으로 알린다 (다른 질문을 펼치거나 떠날 때 물어보게)
   useEffect(() => {
     alive.current = true
+    if (restored.restored !== 'none') {
+      onDirtyChange(true)
+    }
     return () => {
       alive.current = false
       onDirtyChange(false)
       onPracticingChange(false)
     }
-  }, [onDirtyChange, onPracticingChange])
+  }, [onDirtyChange, onPracticingChange, restored])
+
+  // 쓰던 글을 탭에 맡겨 두거나(저장하지 않은 글이 있을 때), 지운다(저장한 답과 같아졌을 때).
+  // 로그인이 풀려도, 새로고침해도 같은 계정으로 이 질문을 다시 열면 되살아난다. 다른 계정 화면은 읽지 않는다
+  function remember(nextDraft: string, nextBase: { answer: string; revision: number }, nextUnsaved: string | null) {
+    if (meId === null) {
+      return
+    }
+    if (nextDraft === nextBase.answer && nextUnsaved === null) {
+      removeDraft(ANSWER_DRAFT, meId, questionId)
+    } else {
+      saveDraft(ANSWER_DRAFT, meId, questionId, {
+        text: nextDraft,
+        revision: nextBase.revision,
+        question: question.question,
+        unsaved: nextUnsaved,
+      })
+    }
+  }
 
   function start() {
     const time = Date.now()
@@ -133,6 +168,7 @@ function InterviewPractice({
     setDraft(text)
     setAnswerStatus('')
     onDirtyChange(text !== base.answer || unsaved !== null)
+    remember(text, base, unsaved)
   }
 
   async function saveAnswer(event: { preventDefault: () => void }) {
@@ -154,16 +190,20 @@ function InterviewPractice({
     if (result.ok && saved !== null) {
       // 저장된 답은 칸이 닫혔어도 목록에 넣는다 (더 새 값만 들어간다)
       onUpdated(saved)
+      const savedBase = { answer: saved.answer, revision: saved.answerRevision }
+      // 저장했으니 탭에 맡겨 둔 글을 지운다 ("저장하지 못한 내 글" 상자가 남아 있으면 그것만 남긴다)
+      remember(saved.answer, savedBase, unsaved)
       if (!alive.current) {
         return
       }
-      setBase({ answer: saved.answer, revision: saved.answerRevision })
+      setBase(savedBase)
       // 서버가 앞뒤 빈칸을 뗀 답으로 칸을 맞춘다 (저장하는 동안 칸이 잠겨 있어서 그사이 쓴 글은 없다)
       setDraft(saved.answer)
       onDirtyChange(unsaved !== null)
       setAnswerStatus(saved.answer === '' ? '답을 지웠어요.' : '답을 저장했어요.')
     } else if (!alive.current) {
-      // 칸이 이미 닫혔다 (넘어갈 때 "저장하지 않고 넘어갈까요?"에 그렇다고 했다). 할 일이 없다
+      // 칸이 이미 닫혔다 (넘어갈 때 "저장하지 않고 넘어갈까요?"에 그렇다고 했거나, 로그인이 풀려 로그인 화면으로 갔다).
+      // 쓰던 글은 탭에 맡겨 둔 그대로 남는다. 같은 계정으로 이 질문을 다시 열면 되살아난다
       return
     } else {
       setAnswerError(result.message)
@@ -174,13 +214,16 @@ function InterviewPractice({
         const fresh = await onReload()
         const latest = fresh?.questions.find((q) => q.id === questionId)
         if (latest !== undefined && alive.current) {
+          const latestBase = { answer: latest.answer, revision: latest.answerRevision }
           setUnsaved(sent)
           setDraft(latest.answer)
-          setBase({ answer: latest.answer, revision: latest.answerRevision })
+          setBase(latestBase)
           onDirtyChange(true)
+          remember(latest.answer, latestBase, sent)
         }
       } else if (result.status === 404 && result.code !== ACCOUNT_CHANGED) {
-        // 다른 탭에서 이 질문을 지웠다 (이 칸은 닫히므로 안내는 목록 위에 보인다)
+        // 다른 탭에서 이 질문을 지웠다. 목록을 다시 받으면 이 칸은 닫히지만, 쓰던 글은 탭에 맡겨 둔 그대로라
+        // 면접 연습 화면 위쪽의 "저장하지 못한 내 글" 상자로 옮겨진다 (InterviewPage 의 keepOrphans, Codex 3차 2번)
         onReload(result.message)
       }
     }
@@ -196,11 +239,13 @@ function InterviewPractice({
     setUnsaved(null)
     setAnswerError('')
     onDirtyChange(unsaved !== base.answer)
+    remember(unsaved, base, null)
   }
 
   function dropUnsaved() {
     setUnsaved(null)
     onDirtyChange(draft !== base.answer)
+    remember(draft, base, null)
   }
 
   const letters = countLetters(draft.trim())

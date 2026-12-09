@@ -1,32 +1,21 @@
-import { useState } from 'react'
-import { PrivateCheck, RemindSelect, type ScheduleValues } from './ScheduleFields'
+import type { AddFormValues } from './addForm'
+import { PrivateCheck, RemindSelect } from './ScheduleFields'
 
 type Props = {
-  date: string // 고른 날짜 "2026-12-09". 이 날짜에 일정을 넣는다
+  values: AddFormValues // 쓰고 있는 값 (CalendarPage 가 쥐고 있다)
+  onChange: (values: AddFormValues) => void
+  error: string // 추가하다 실패한 까닭. 칸 바로 아래(버튼 위)에 보인다 (빈 글자 = 없음)
   busy: boolean // 저장하는 동안 true. 입력과 버튼을 막는다
   hidden: boolean // 일정을 고치는 동안 true (칸을 숨기지만 입력한 값은 그대로 둔다)
-  onAdd: (values: ScheduleValues) => Promise<boolean> // 저장에 성공하면 true
+  onAdd: () => void
 }
 
-// 고른 날짜에 일정 넣기 칸. 입력한 값은 이 칸이 기억한다
-function ScheduleForm({ date, busy, hidden, onAdd }: Props) {
-  const [startTime, setStartTime] = useState('09:00')
-  const [endTime, setEndTime] = useState('')
-  const [title, setTitle] = useState('')
-  // 알림: 시작 몇 분 전 (null = 알림 없음)
-  const [remind, setRemind] = useState<number | null>(null)
-  // "나만 보기": 팀원에게 제목 대신 "비공개 일정"과 시간만 보인다
-  const [privateToMe, setPrivateToMe] = useState(false)
-
-  async function submit(event: { preventDefault: () => void }) {
+// 고른 날짜에 일정 넣기 칸. 값은 CalendarPage 가 쥐고 있어서, 달력을 다시 받아 와도(다른 탭에서 라벨이 지워진 것을 알았을 때 등)
+// 쓰던 제목이 사라지지 않는다. 예전에는 이 칸이 값을 쥐고 있어서 달력을 다시 그릴 때 같이 지워졌다 (Codex 3차 3번)
+function ScheduleForm({ values, onChange, error, busy, hidden, onAdd }: Props) {
+  function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
-    const sentTitle = title
-    const saved = await onAdd({ date, startTime, endTime, title, remindMinutes: remind, privateToMe })
-    if (saved) {
-      // 보낸 뒤에 새로 쓴 제목은 지우지 않는다 (보낸 제목 그대로일 때만 비운다)
-      setTitle((now) => (now === sentTitle ? '' : now))
-      setEndTime('')
-    }
+    onAdd()
   }
 
   return (
@@ -34,26 +23,46 @@ function ScheduleForm({ date, busy, hidden, onAdd }: Props) {
       <div className="time-row">
         <label>
           시작
-          <input type="time" value={startTime} disabled={busy} onChange={(event) => setStartTime(event.target.value)} />
+          <input
+            type="time"
+            value={values.startTime}
+            disabled={busy}
+            onChange={(event) => onChange({ ...values, startTime: event.target.value })}
+          />
         </label>
         <label>
           끝 (없어도 돼요, 시작보다 이르면 다음 날)
-          <input type="time" value={endTime} disabled={busy} onChange={(event) => setEndTime(event.target.value)} />
+          <input
+            type="time"
+            value={values.endTime}
+            disabled={busy}
+            onChange={(event) => onChange({ ...values, endTime: event.target.value })}
+          />
         </label>
       </div>
       <label>
         제목
         <input
           type="text"
-          value={title}
+          value={values.title}
           maxLength={50}
           placeholder="예: 치과, 팀 회의"
           disabled={busy}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(event) => onChange({ ...values, title: event.target.value })}
         />
       </label>
-      <RemindSelect value={remind} onChange={setRemind} disabled={busy} />
-      <PrivateCheck value={privateToMe} onChange={setPrivateToMe} disabled={busy} />
+      <RemindSelect
+        value={values.remindMinutes}
+        onChange={(remindMinutes) => onChange({ ...values, remindMinutes })}
+        disabled={busy}
+      />
+      <PrivateCheck value={values.privateToMe} onChange={(privateToMe) => onChange({ ...values, privateToMe })} disabled={busy} />
+      {/* 추가하다 실패한 까닭은 이 칸 바로 아래에 보인다. 예전에는 일정 목록 위에 떠서, 휴대폰에서는 화면 밖이라 보이지 않았다 (독립 리뷰 C11) */}
+      {error !== '' && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <button type="submit" className="btn-primary" disabled={busy}>
         일정 추가
       </button>

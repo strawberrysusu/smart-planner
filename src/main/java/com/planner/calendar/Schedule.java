@@ -13,17 +13,23 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 // 시간이 있는 일정 하나 (schedules 표의 한 줄). 예: 12월 9일 14:00 치과.
 // 색인(index) 두 개로 빨리 찾는다
 // - idx_schedules_remind: 알림 작업이 "알릴 때가 됐는데 아직 처리하지 않은 일정"을 1분마다 찾는다
 // - idx_schedules_user_date: 내 캘린더·팀 캘린더가 "이 회원의 이 달 일정"을 찾는다. 이것이 없으면 표 전체를 다 읽어서,
 //   일정이 많아지면 VocaMaster 와 같이 쓰는 MySQL 이 느려진다 (독립 리뷰 F6). 운영 DB 에는 ddl-auto 가 색인을 만들어 준다
+// 같은 회원의 같은 요청 번호(request_id)는 한 줄만 있을 수 있다 (uk_schedules_user_request). 요청 번호가 빈 줄(NULL)은 몇 개여도 된다
 @Entity
 @Table(name = "schedules", indexes = {
         @Index(name = "idx_schedules_remind", columnList = "reminded_at, remind_at"),
-        @Index(name = "idx_schedules_user_date", columnList = "user_id, schedule_date") })
+        @Index(name = "idx_schedules_user_date", columnList = "user_id, schedule_date") },
+        uniqueConstraints = @UniqueConstraint(name = "uk_schedules_user_request", columnNames = { "user_id", "request_id" }))
 public class Schedule {
+
+    // 요청 번호에 쓸 수 있는 글자와 길이. 화면은 crypto.randomUUID() 로 만든 36자 글자를 보낸다
+    public static final int REQUEST_ID_MAX = 64;
 
     // 알림으로 고를 수 있는 값 (시작 몇 분 전). 5분, 10분, 30분, 1시간, 하루
     public static final List<Integer> REMIND_CHOICES = List.of(5, 10, 30, 60, 1440);
@@ -71,11 +77,22 @@ public class Schedule {
     // 비어 있으면(null) 0 으로 본다 (이 열이 생기기 전에 만든 일정. 운영 DB 에 열이 NULL 로 덧붙여진다)
     private Long revision;
 
+    // 화면이 "일정 추가"를 보낼 때 붙인 요청 번호 (한 번 누른 추가마다 하나). 비어 있어도 된다(null).
+    // 답을 받지 못해(20초 멈춤, 연결 끊김, 화면 이동) 같은 내용을 다시 보내면 같은 번호가 와서, 새 줄을 만들지 않고
+    // 먼저 만든 줄을 돌려준다 (독립 리뷰 C3: 다시 누르면 같은 일정이 두 개 생겼다). 이 열이 생기기 전의 일정은 비어 있다
+    @Column(length = REQUEST_ID_MAX)
+    private String requestId;
+
     protected Schedule() {
     }
 
     public Schedule(Long userId, LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
             Integer remindMinutes, boolean privateToMe) {
+        this(userId, scheduleDate, startTime, endTime, title, remindMinutes, privateToMe, null);
+    }
+
+    public Schedule(Long userId, LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
+            Integer remindMinutes, boolean privateToMe, String requestId) {
         this.userId = userId;
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;
@@ -83,6 +100,7 @@ public class Schedule {
         this.title = title;
         this.privateToMe = privateToMe;
         this.revision = 0L;
+        this.requestId = requestId;
         changeReminder(remindMinutes, null);
     }
 
@@ -143,6 +161,10 @@ public class Schedule {
     // 지금 판 번호 (비어 있으면 0)
     public long getRevision() {
         return revision == null ? 0 : revision;
+    }
+
+    public String getRequestId() {
+        return requestId;
     }
 
     // 일정이 시작하는 날짜와 시각을 하나로 합친 값

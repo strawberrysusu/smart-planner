@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { koreanDate, timeRange } from './dates'
 import { nextHourRange, seoulToday } from './koreaTime'
+import { pendingRequest, type PendingRequest } from './requestIds'
 import { pickIndex, spinFrames } from './roulette'
 import { PrivateCheck } from './ScheduleFields'
 import type { RecommendCategory, RecommendData, RecommendItem, Schedule } from './types'
@@ -59,6 +60,9 @@ function RecommendPage() {
 
   // 방금 멈춘 번호. 다음에 같은 것이 연달아 나오지 않게 한다
   const lastIndex = useRef<number | null>(null)
+  // "오늘 일정에 넣기"를 보냈는데 성공을 확인하지 못한 것. 같은 내용으로 다시 누르면 같은 요청 번호를 보내서
+  // 일정이 두 개 생기지 않는다 (독립 리뷰 C3, 내 캘린더의 "일정 추가"와 같은 방법)
+  const todayPending = useRef<PendingRequest<Record<string, unknown>> | null>(null)
   // 목록을 받아 오거나 바꾸는 요청을 보낼 때마다 1 늘리는 번호. 늦게 온 답이 그 뒤에 보낸 요청의 답을 덮지 않게 한다
   const latest = useRef(0)
 
@@ -162,7 +166,7 @@ function RecommendPage() {
     setTodayError('')
     setTodayStatus('')
     // 오늘 = 누른 순간의 한국 날짜 (화면을 밤새 열어 두었어도 누른 날)
-    const result = await api<Schedule>('POST', '/api/schedules', {
+    const pending = pendingRequest(todayPending.current, {
       date: seoulToday(new Date()),
       startTime,
       endTime,
@@ -170,9 +174,12 @@ function RecommendPage() {
       remindMinutes: null,
       privateToMe,
     })
+    todayPending.current = pending
+    const result = await api<Schedule>('POST', '/api/schedules', { ...pending.sent, requestId: pending.requestId })
     setBusy(false)
     const saved = result.data
     if (result.ok && saved !== null) {
+      todayPending.current = null
       setTodayStatus(`${koreanDate(saved.date)} ${timeRange(saved)}에 "${saved.title}" 일정을 넣었어요. 내 캘린더에서 볼 수 있어요.`)
     } else {
       setTodayError(result.message)

@@ -3,6 +3,7 @@ package com.planner.auth;
 import java.time.Clock;
 import java.time.Duration;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -26,11 +27,28 @@ public class AuthController {
     private final AuthService authService;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final Clock clock;
+    // 사람이 아무것도 하지 않아도 로그인이 남아 있는 시간 (server.servlet.session.timeout, 30분)
+    private final Duration idleLimit;
 
-    public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter, Clock clock) {
+    public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter, Clock clock,
+            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit) {
         this.authService = authService;
         this.loginAttemptLimiter = loginAttemptLimiter;
         this.clock = clock;
+        this.idleLimit = idleLimit;
+    }
+
+    // "아직 쓰고 있어요" 알리기. 화면은 사람이 글을 쓰는 동안 몇 분에 한 번 이 주소를 부른다 (frontend/src/api.ts 의 noteTyping).
+    // 면접 답처럼 긴 글은 쓰는 동안 서버에 요청이 하나도 가지 않아서, 30분 로그아웃이 쓰는 도중에 와 버렸다 (Codex 3차 1번).
+    // 하는 일은 없다. 문지기 2가 다른 요청과 똑같이 로그인과 30분을 검사하고, 사람이 한 요청이라 "마지막으로 한 시각"을 지금으로 바꾼다.
+    // 답에는 그 30분을 초로 넣어 준다. 화면은 이 값의 3분의 1(최대 5분)마다 한 번만 부른다
+    @GetMapping("/alive")
+    public AliveResponse alive() {
+        return new AliveResponse(idleLimit.toSeconds());
+    }
+
+    // alive 의 답: 사람이 아무것도 하지 않아도 되는 시간(초)
+    public record AliveResponse(long idleSeconds) {
     }
 
     // 회원가입

@@ -73,7 +73,8 @@ function SurveyForm({ onDone, onAlreadyDone, onLogout }: Props) {
       <p className="sub">고른 상황에 맞춰 달력에 채울 라벨이 달라져요.</p>
 
       <form onSubmit={submit} noValidate>
-        <fieldset>
+        {/* 보내는 동안에는 고르기를 잠근다. 예전에는 "혼자"를 보낸 뒤 "팀"을 누를 수 있어서, 저장은 혼자인데 화면은 팀으로 보였다 (Codex 3차 5번) */}
+        <fieldset disabled={sending}>
           <legend>지금 어떤 상황이에요?</legend>
           {options === null && error === '' && <p className="sub">불러오는 중...</p>}
           <div className="choices">
@@ -104,7 +105,7 @@ function SurveyForm({ onDone, onAlreadyDone, onLogout }: Props) {
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset disabled={sending}>
           <legend>어떻게 쓸 거예요?</legend>
           <div className="choices two">
             <label className={useType === 'SOLO' ? 'choice on' : 'choice'}>

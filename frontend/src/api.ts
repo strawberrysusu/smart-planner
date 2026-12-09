@@ -94,14 +94,120 @@ function staleResult<T>(): ApiResult<T> {
   }
 }
 
+// 사람이 한 요청(background 가 아닌 요청)을 마지막으로 보낸 때 (Date.now() 밀리초).
+// 서버는 이런 요청을 받을 때마다 30분 로그아웃 시계를 처음부터 다시 센다
+let lastUserRequestAt = 0
+
+// ---------- 글을 쓰는 동안 "아직 쓰고 있어요" 알리기 (Codex 3차 1번) ----------
+// 면접 답처럼 긴 글은 쓰는 동안 서버에 요청이 하나도 가지 않아서, 30분 로그아웃이 쓰는 도중에 와 버렸다.
+// 그래서 사람이 글자를 칠 때마다 noteTyping() 을 부르고(App 이 입력 칸 전체에 걸어 둔다), 사람이 한 요청이 한동안 없었으면
+// GET /api/auth/alive 를 한 번 보낸다. 이 요청은 사람이 한 요청이라 서버의 30분 시계를 다시 센다.
+// 서버가 알려 준 시간(30분)의 3분의 1, 많아야 5분에 한 번만 보낸다. 이미 로그인이 풀렸으면 이 요청이 401 을 받아 로그인 화면으로 간다
+const KEEP_ALIVE_MAX_MS = 5 * 60_000
+let keepAliveEveryMs = KEEP_ALIVE_MAX_MS
+// 서버의 시간을 아직 모르면 처음 칠 때 바로 한 번 묻는다. 묻다가 실패하면 30초 뒤에 다시
+let keepAliveKnown = false
+let keepAliveTriedAt = 0
+let keepAliveSending = false
+
+export function noteTyping() {
+  if (currentUserId === null || keepAliveSending) {
+    return
+  }
+  const now = Date.now()
+  const waitMore = keepAliveKnown ? now - lastUserRequestAt < keepAliveEveryMs : now - keepAliveTriedAt < 30_000
+  if (waitMore) {
+    return
+  }
+  keepAliveSending = true
+  keepAliveTriedAt = now
+  api<{ idleSeconds: number }>('GET', '/api/auth/alive').then((result) => {
+    keepAliveSending = false
+    const seconds = result.data?.idleSeconds
+    if (result.ok && typeof seconds === 'number' && seconds > 0) {
+      keepAliveEveryMs = Math.min(KEEP_ALIVE_MAX_MS, (seconds * 1000) / 3)
+      keepAliveKnown = true
+    }
+  })
+}
+
+// 자동 테스트가 처음 상태로 되돌릴 때 쓴다
+export function resetKeepAliveForTest() {
+  lastUserRequestAt = 0
+  keepAliveEveryMs = KEEP_ALIVE_MAX_MS
+  keepAliveKnown = false
+  keepAliveTriedAt = 0
+  keepAliveSending = false
+}
+
+// ---------- 401 을 받았을 때 정말 로그인이 풀렸는지 한 번 더 묻기 (독립 리뷰 C14) ----------
+// 비밀번호를 바꾸는 순간 서버는 그 세션의 번호표(쿠키)를 새것으로 바꾼다. 바로 그때 같은 브라우저의 다른 탭이 옛 번호표로 보낸
+// 요청은 401 을 받는데, 예전에는 그 401 하나로 그 탭을 로그아웃시켰다 (로그인은 살아 있는데).
+// 이제는 "나 누구야"(/api/auth/me)를 물어서
+// - 같은 계정이 로그인해 있으면(same) 로그아웃하지 않고 그 요청을 한 번만 다시 보낸다.
+//   401 은 서버의 문지기가 컨트롤러 전에 돌려보낸 답이라 서버에서 아무 일도 일어나지 않았으므로, 다시 보내도 두 번 저장되지 않는다
+// - 아무도 로그인해 있지 않으면(none) 그때 로그인 화면으로 보낸다 (처음 401 의 까닭 문장과 함께)
+// - 다른 계정이 로그인해 있으면(other) App 이 그 계정 화면으로 바꾼다
+// - 서버에 닿지 못하면(unknown) 화면을 그대로 둔다
+// 401 이 여러 개 겹쳐 와도 묻는 것은 한 번이다 (같은 답을 나눠 쓴다)
+type LoginCheck = 'same' | 'other' | 'none' | 'unknown'
+let checkingLogin: Promise<LoginCheck> | null = null
+
+function checkLoginAgain(background: boolean): Promise<LoginCheck> {
+  if (checkingLogin === null) {
+    const askedFor = currentUserId
+    checkingLogin = (async (): Promise<LoginCheck> => {
+      try {
+        const headers: Record<string, string> = { 'X-Requested-With': 'fetch' }
+        if (background) {
+          headers['X-Planner-Background'] = '1'
+        }
+        const response = await fetch('/api/auth/me', { headers })
+        if (response.status === 401) {
+          return 'none'
+        }
+        if (!response.ok) {
+          return 'unknown'
+        }
+        const user = JSON.parse(await response.text()) as { id?: unknown }
+        return user.id === askedFor ? 'same' : 'other'
+      } catch {
+        return 'unknown'
+      }
+    })().finally(() => {
+      checkingLogin = null
+    })
+  }
+  return checkingLogin
+}
+
+// 로그인 상태와 상관없이 쓰는 주소. 이 주소들의 401 은 "로그인이 풀렸다"는 뜻이 아니다 (틀린 비밀번호, 이미 로그아웃함 등)
+function isAuthPath(path: string) {
+  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
+}
+
 export async function api<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
   options: ApiOptions = {},
 ): Promise<ApiResult<T>> {
+  return send<T>(method, path, body, options, true)
+}
+
+// 요청 하나를 보낸다. mayRetry = 401 뒤에 로그인이 살아 있으면 한 번 다시 보내도 되는지 (다시 보낸 요청은 false)
+async function send<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE',
+  path: string,
+  body: unknown,
+  options: ApiOptions,
+  mayRetry: boolean,
+): Promise<ApiResult<T>> {
   // 보내는 순간 이 화면이 누구의 화면인지 적어 둔다
   const sentAs = currentUserId
+  if (options.background !== true) {
+    lastUserRequestAt = Date.now()
+  }
   const headers: Record<string, string> = {
     // 보내는 내용이 JSON 이라는 표시
     'Content-Type': 'application/json',
@@ -181,10 +287,23 @@ export async function api<T>(
 
   const message = pickMessage(response.status, data)
 
-  // 로그인과 "나 누구야" 확인을 뺀 요청에서 401 이 오면, 쓰는 도중에 로그인이 풀린 것이다
-  const isAuthCheck = path === '/api/auth/login' || path === '/api/auth/me'
-  if (response.status === 401 && !isAuthCheck && onSessionExpired !== null) {
-    onSessionExpired({ message, code })
+  // 로그인·가입·로그아웃·"나 누구야"를 뺀 요청에서 401 이 오면, 쓰는 도중에 로그인이 풀렸을 수 있다.
+  // 바로 로그아웃시키지 않고 정말 풀렸는지 한 번 더 묻는다 (위의 checkLoginAgain)
+  if (response.status === 401 && !isAuthPath(path) && sentAs !== null) {
+    const check = await checkLoginAgain(options.background === true)
+    if (sentAs !== currentUserId) {
+      return staleResult()
+    }
+    if (check === 'same' && mayRetry) {
+      return send<T>(method, path, body, options, false)
+    }
+    if (check === 'other') {
+      onAccountChanged?.()
+      return staleResult()
+    }
+    if (check === 'none' && onSessionExpired !== null) {
+      onSessionExpired({ message, code })
+    }
   }
 
   return { ok: false, status: response.status, data: null, message, code }

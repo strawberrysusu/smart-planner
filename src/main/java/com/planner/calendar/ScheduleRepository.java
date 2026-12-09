@@ -31,6 +31,9 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     // 이 번호의 일정이 이 회원의 것일 때만 찾아 준다. 남의 일정이면 비어 있다
     Optional<Schedule> findByIdAndUserId(Long id, Long userId);
 
+    // 이 회원이 이 요청 번호로 이미 만든 일정 (같은 "일정 추가"를 다시 보냈을 때)
+    Optional<Schedule> findByUserIdAndRequestId(Long userId, String requestId);
+
     // 이 회원의 그날 일정 수 (하루 50개 제한)
     long countByUserIdAndScheduleDate(Long userId, LocalDate scheduleDate);
 

@@ -8,7 +8,8 @@ import SettingsPage from './SettingsPage'
 type Props = {
   me: User
   onLogout: () => void
-  onMeChange: (user: User) => void // 설정에서 회원 정보가 바뀌면 App 에 알린다
+  // 설정에서 회원 정보가 바뀌면 App 에 알린다. 바뀐 칸만 보낸다 (id = 그 답의 회원 번호)
+  onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
 }
 
 // "단어 학습" 링크가 여는 주소. 화면을 빌드할 때 환경 변수 VITE_VOCA_URL 로 넣는다 (예: frontend/.env.local).

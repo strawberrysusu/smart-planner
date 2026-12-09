@@ -3,6 +3,7 @@ import {
   ACCOUNT_CHANGED,
   api,
   getCurrentUserId,
+  noteTyping,
   SESSION_ENDED,
   setAccountChangedHandler,
   setCurrentUserId,
@@ -11,6 +12,7 @@ import {
   type User,
 } from './api'
 import CalendarPage from './CalendarPage'
+import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts'
 import { canLeavePage } from './leaveGuard'
 import LoginForm from './LoginForm'
 import MenuPage from './MenuPage'
@@ -31,6 +33,13 @@ type RecheckReason = 'conflict' | 'broadcast' | 'visible'
 
 // 같은 브라우저의 탭끼리 "로그인했다 / 로그아웃했다"를 알리는 통로 이름
 const ACCOUNT_CHANNEL = 'smart-planner-account'
+
+// 이 계정이 저장하지 않고 둔 면접 답이 이 탭에 맡겨져 있으면 알려 줄 문장 (없으면 빈 글자).
+// 쓰는 도중에 로그인이 풀려 다시 로그인한 사람이 어디서 이어 쓰면 되는지 알게 한다 (Codex 3차 1번)
+function draftReminder(userId: number) {
+  const count = listDrafts(ANSWER_DRAFT, userId).length + listDrafts(ORPHAN_DRAFT, userId).length
+  return count > 0 ? '저장하지 않은 면접 답이 이 탭에 남아 있어요. 메뉴 > 면접 연습에서 이어서 쓸 수 있어요.' : ''
+}
 
 function App() {
   // 로그인한 사람. undefined = 아직 확인 중, null = 로그인 안 함, 그 밖 = 로그인한 회원
@@ -68,6 +77,7 @@ function App() {
       if (result.ok && result.data !== null) {
         setCurrentUserId(result.data.id)
         setMe(result.data)
+        setBanner(draftReminder(result.data.id))
       } else if (result.status === 401) {
         setCurrentUserId(null)
         setMe(null)
@@ -181,6 +191,22 @@ function App() {
     }
   }, [recheckAccount])
 
+  // 로그인한 동안: 입력 칸에 글자를 치는 것도 "쓰고 있다"로 서버에 알린다 (api.ts 의 noteTyping, 몇 분에 한 번만 보낸다).
+  // 면접 답처럼 긴 글을 30분 넘게 쓰는 동안 로그아웃되지 않게 한다 (Codex 3차 1번)
+  const loggedIn = me !== null && me !== undefined
+  useEffect(() => {
+    if (!loggedIn) {
+      return
+    }
+    function onInput() {
+      noteTyping()
+    }
+    document.addEventListener('input', onInput, true)
+    return () => {
+      document.removeEventListener('input', onInput, true)
+    }
+  }, [loggedIn])
+
   // 아래·왼쪽 메뉴로 다른 칸에 간다. 지금 화면에 저장하지 않은 글이 있으면(면접 연습의 답) 먼저 물어본다 (leaveGuard.ts)
   function goTo(next: Tab) {
     if (next !== tab && !canLeavePage()) {
@@ -194,10 +220,16 @@ function App() {
     channel.current?.postMessage('changed')
   }
 
-  // 설정 화면 등에서 회원 정보가 바뀌었을 때.
+  // 설문을 마쳤을 때 (회원 정보 전체를 받는다).
   // 늦게 온 답이 다른 계정(또는 로그아웃한 뒤)의 것이면 반영하지 않는다
   function changeMe(user: User) {
     setMe((prev) => (prev && prev.id === user.id ? user : prev))
+  }
+
+  // 설정 화면에서 닉네임·상황·쓰는 방식 중 하나가 바뀌었을 때. 그 요청이 바꾼 칸만 넣는다.
+  // 예전에는 답에 든 회원 정보 전체로 바꿔서, 늦게 온 닉네임 답이 그사이 바꾼 쓰는 방식(팀)을 예전 값(혼자)으로 되돌렸다 (Codex 3차 4번)
+  function patchMe(id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) {
+    setMe((prev) => (prev && prev.id === id ? { ...prev, ...fields } : prev))
   }
 
   // "로그아웃" 버튼 (메뉴 화면에 있다)
@@ -212,6 +244,8 @@ function App() {
       window.alert(result.message)
       return
     }
+    // 직접 로그아웃했으므로 이 탭에 맡겨 둔 저장하지 않은 글도 지운다 (같은 PC 를 다음에 쓰는 사람에게 남기지 않는다)
+    clearAllDrafts()
     setCurrentUserId(null)
     setMe(null)
     setScreen('login')
@@ -273,7 +307,7 @@ function App() {
         onLoggedIn={(user) => {
           setCurrentUserId(user.id)
           setNotice('')
-          setBanner('')
+          setBanner(draftReminder(user.id))
           setTab('calendar')
           setMe(user)
           tellOtherTabs()
@@ -357,7 +391,7 @@ function App() {
         {tab === 'calendar' && <CalendarPage />}
         {tab === 'team' && <TeamPage meId={me.id} />}
         {tab === 'recommend' && <RecommendPage />}
-        {tab === 'menu' && <MenuPage me={me} onLogout={logout} onMeChange={changeMe} />}
+        {tab === 'menu' && <MenuPage me={me} onLogout={logout} onMeChange={patchMe} />}
       </main>
     </div>
   )

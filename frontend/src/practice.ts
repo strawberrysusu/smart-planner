@@ -63,6 +63,84 @@ export function mergeList<T extends Progress & { id: number }>(previous: T[] | u
   })
 }
 
+// 탭에 맡겨 둔 면접 답 초안 (drafts.ts). text = 답 칸에 쓰던 글, revision = 그 글을 쓰기 시작할 때의 답 저장 번호,
+// question = 질문 글 (질문이 지워졌을 때 무엇에 쓰던 글인지 보여 주려고), unsaved = "저장하지 못한 내 글" 상자의 글
+export type AnswerDraft = { text: string; revision: number; question: string; unsaved: string | null }
+
+// 맡겨 둔 값이 위 모양인지 본다 (탭 저장소의 값은 손으로 바뀌었을 수도 있어서 그대로 믿지 않는다)
+export function readAnswerDraft(value: unknown): AnswerDraft | null {
+  if (typeof value !== 'object' || value === null) {
+    return null
+  }
+  const v = value as Record<string, unknown>
+  if (typeof v.text !== 'string' || typeof v.revision !== 'number' || typeof v.question !== 'string') {
+    return null
+  }
+  const unsaved = typeof v.unsaved === 'string' ? v.unsaved : null
+  return { text: v.text, revision: v.revision, question: v.question, unsaved }
+}
+
+// 질문 칸을 열 때 맡겨 둔 초안과 서버의 지금 답을 보고, 답 칸과 "저장하지 못한 내 글" 상자에 무엇을 넣을지 정한다.
+// - 초안이 서버의 답과 같은 판(revision)에서 시작했으면 쓰던 글을 답 칸에 그대로 넣는다 (restored = 'same')
+// - 그사이 다른 곳에서 답이 저장됐으면 최신 답을 답 칸에 넣고, 쓰던 글은 상자에 남긴다 (restored = 'changed').
+//   409 를 받았을 때와 같은 방법이다. 사람이 보고 고른다
+export function restoreAnswerDraft(
+  value: unknown,
+  server: { answer: string; answerRevision: number },
+): { text: string; unsaved: string | null; restored: 'none' | 'same' | 'changed' } {
+  const draft = readAnswerDraft(value)
+  if (draft === null) {
+    return { text: server.answer, unsaved: null, restored: 'none' }
+  }
+  if (draft.revision === server.answerRevision) {
+    const changed = draft.text !== server.answer || draft.unsaved !== null
+    return { text: draft.text, unsaved: draft.unsaved, restored: changed ? 'same' : 'none' }
+  }
+  // 상자에 넣을 글: 쓰던 글(답과 다를 때)과 예전에 상자에 있던 글. 둘 다 있으면 빈 줄로 이어서 하나도 버리지 않는다
+  const kept = [draft.unsaved, draft.text !== server.answer ? draft.text : null].filter(
+    (text): text is string => text !== null && text !== '',
+  )
+  if (kept.length === 0) {
+    return { text: server.answer, unsaved: null, restored: 'none' }
+  }
+  return { text: server.answer, unsaved: kept.join('\n\n'), restored: 'changed' }
+}
+
+// 탭에 맡겨 둔 답 초안 중, 지금 질문 목록에 없는 질문(다른 탭·기기에서 지움)의 것을 고른다 (Codex 3차 2번).
+// gone = 지울 초안의 질문 번호들, orphans = "지워진 질문에 쓰던 글"로 옮길 글들 (빈 글은 빼고, 같은 글은 한 번만)
+export function findOrphans(drafts: { itemId: string; value: unknown }[], questionIds: number[]) {
+  const alive = new Set(questionIds.map(String))
+  const gone: string[] = []
+  const orphans: { question: string; text: string }[] = []
+  for (const { itemId, value } of drafts) {
+    if (alive.has(itemId)) {
+      continue
+    }
+    gone.push(itemId)
+    const draft = readAnswerDraft(value)
+    if (draft === null) {
+      continue
+    }
+    for (const text of new Set([draft.unsaved, draft.text])) {
+      if (text !== null && text.trim() !== '') {
+        orphans.push({ question: draft.question, text })
+      }
+    }
+  }
+  return { gone, orphans }
+}
+
+// "지워진 질문에 쓰던 글" 하나 (탭에 맡긴 값의 모양). id 는 맡길 때 붙인 번호
+export type Orphan = { id: string; question: string; text: string }
+
+export function readOrphan(id: string, value: unknown): Orphan | null {
+  if (typeof value !== 'object' || value === null) {
+    return null
+  }
+  const v = value as Record<string, unknown>
+  return typeof v.question === 'string' && typeof v.text === 'string' ? { id, question: v.question, text: v.text } : null
+}
+
 export function mergeQuestion<T extends Progress>(current: T, incoming: T): T {
   const newerAnswer = incoming.answerRevision >= current.answerRevision
   const newerPractice = incoming.practiceCount >= current.practiceCount

@@ -98,17 +98,18 @@ class ScheduleLimitTests {
         long userId = userIdOf(TestAccounts.surveyed(mvc, "limit-race@example.com", "동시", "STUDENT", "SOLO"));
         LocalDate day = LocalDate.of(2030, 6, 6);
         for (int i = 0; i < Schedule.MAX_PER_DAY - 5; i++) {
-            calendarService.createSchedule(userId, new ScheduleInput(day, LocalTime.of(9, 0), null, "미리" + i, null, false));
+            calendarService.createSchedule(userId, new ScheduleInput(day, LocalTime.of(9, 0), null, "미리" + i, null, false),
+                    null);
         }
         List<Callable<Object>> jobs = new ArrayList<>();
         for (int i = 0; i < 10; i++) {
             String title = "동시" + i;
             jobs.add(() -> calendarService.createSchedule(userId,
-                    new ScheduleInput(day, LocalTime.of(9, 0), null, title, null, false)));
+                    new ScheduleInput(day, LocalTime.of(9, 0), null, title, null, false), null));
         }
         List<Object> results = Together.run(jobs);
 
-        assertThat(results.stream().filter(r -> r instanceof Schedule).count()).isEqualTo(5);
+        assertThat(results.stream().filter(r -> r instanceof CalendarService.Created).count()).isEqualTo(5);
         assertThat(results.stream().filter(r -> r instanceof CalendarRuleException).count()).isEqualTo(5);
         assertThat(scheduleRepository.countByUserIdAndScheduleDate(userId, day)).isEqualTo(Schedule.MAX_PER_DAY);
     }

@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, type User } from './api'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
+import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
 
+// 설정에서 바꾸는 회원 정보의 칸
+type UserFields = Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>
+
 type Props = {
-  onMeChange: (user: User) => void // 닉네임·상황·쓰는 방식이 바뀌면 App 이 가진 회원 정보도 바꾼다
+  // 닉네임·상황·쓰는 방식이 바뀌면 App 이 가진 회원 정보도 바꾼다. 그 요청이 바꾼 칸만 보낸다
+  onMeChange: (id: number, fields: UserFields) => void
   onBack: () => void // "메뉴로" 버튼
 }
 
@@ -33,21 +38,32 @@ function SettingsPage({ onMeChange, onBack }: Props) {
     }
   }, [])
 
-  // 회원 정보가 바뀌었을 때: 이 화면과 App 둘 다 바꾼다
-  function changeUser(user: User) {
-    setData((prev) => prev && { ...prev, user })
-    onMeChange(user)
+  // 라벨 목록을 주는 요청(목록 다시 받기, 라벨 만들기·고치기·지우기·순서 바꾸기)의 순서표 (latest.ts)
+  const labelOrder = useRef(createLatest())
+
+  // 회원 정보의 한 칸이 바뀌었을 때: 이 화면과 App 둘 다, 그 칸만 바꾼다.
+  // 예전에는 답에 든 회원 정보 전체로 바꿔서, 늦게 온 닉네임 답이 그사이 바꾼 쓰는 방식(팀)을 예전 값(혼자)으로 되돌렸다 (Codex 3차 4번)
+  function patchUser(id: number, fields: UserFields) {
+    setData((prev) => (prev && prev.user.id === id ? { ...prev, user: { ...prev.user, ...fields } } : prev))
+    onMeChange(id, fields)
   }
 
-  function changeLabels(labels: LabelSetting[]) {
-    setData((prev) => prev && { ...prev, labels })
+  // 라벨 목록 답을 받았을 때. 그 뒤에 보낸 요청의 답이 이미 들어왔으면 이 답은 늦게 온 옛 목록이라 버린다 (독립 리뷰 C12).
+  // 버린 답이 라벨을 바꾼 요청의 것이면, 먼저 들어온 목록에 그 바뀐 것이 빠졌을 수 있으므로 목록을 한 번 더 받아 온다
+  function takeLabels(seq: number, labels: LabelSetting[], fromChange: boolean) {
+    if (labelOrder.current.apply(seq)) {
+      setData((prev) => prev && { ...prev, labels })
+    } else if (fromChange) {
+      reloadLabels()
+    }
   }
 
-  // 상황을 바꾸면서 라벨이 늘었을 수 있으니 라벨 목록을 다시 받아 온다
+  // 라벨 목록을 다시 받아 온다 (상황을 바꾸며 기본 라벨이 늘었을 때, 다른 탭에서 라벨이 바뀐 것을 알았을 때)
   async function reloadLabels() {
+    const seq = labelOrder.current.next()
     const result = await api<SettingsData>('GET', '/api/settings')
     if (result.ok && result.data !== null) {
-      changeLabels(result.data.labels)
+      takeLabels(seq, result.data.labels, false)
     }
   }
 
@@ -71,16 +87,21 @@ function SettingsPage({ onMeChange, onBack }: Props) {
 
       {data !== null && (
         <div className="settings">
-          <NicknameForm user={data.user} onSaved={changeUser} />
+          <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm />
-          <SituationForm data={data} onSaved={changeUser} onLabelsAdded={reloadLabels} />
-          <UseTypeForm data={data} onSaved={changeUser} />
+          <SituationForm
+            data={data}
+            onSaved={(user) => patchUser(user.id, { situation: user.situation })}
+            onLabelsAdded={reloadLabels}
+          />
+          <UseTypeForm data={data} onSaved={(user) => patchUser(user.id, { useType: user.useType })} />
           <EmailForm data={data} onSaved={(on) => setData((prev) => prev && { ...prev, emailNotify: on })} />
           <LabelSettings
             labels={data.labels}
             limit={data.labelLimit}
             nameMax={data.labelNameMax}
-            onChange={changeLabels}
+            nextSeq={() => labelOrder.current.next()}
+            onChange={(seq, labels) => takeLabels(seq, labels, true)}
             onStale={reloadLabels}
           />
         </div>
@@ -114,13 +135,16 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
 
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
+    const sent = nickname
     setBusy(true)
     setError('')
     setStatus('')
-    const result = await api<User>('PUT', '/api/settings/nickname', { nickname })
+    const result = await api<User>('PUT', '/api/settings/nickname', { nickname: sent })
     setBusy(false)
     if (result.ok && result.data !== null) {
-      setNickname(result.data.nickname)
+      const saved = result.data.nickname
+      // 보낸 뒤에 칸에 더 쓴 글은 지우지 않는다. 보낸 글 그대로일 때만 서버가 저장한 모양(앞뒤 빈칸 뗌)으로 맞춘다 (Codex 3차 4번)
+      setNickname((now) => (now === sent ? saved : now))
       setStatus('닉네임을 바꿨어요.')
       onSaved(result.data)
     } else {

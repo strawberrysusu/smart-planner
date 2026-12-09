@@ -5,6 +5,8 @@ import {
   ACCOUNT_CHANGED,
   api,
   isStale,
+  noteTyping,
+  resetKeepAliveForTest,
   SCHEDULE_CHANGED,
   SESSION_ENDED,
   setAccountChangedHandler,
@@ -27,12 +29,166 @@ function fakeFetch(answer: () => Promise<Response> | Response) {
   return sent
 }
 
+const realNow = Date.now
+
 afterEach(() => {
   globalThis.fetch = realFetch
+  Date.now = realNow
   setCurrentUserId(null)
   setSessionExpiredHandler(null)
   setAccountChangedHandler(null)
   setRequestTimeoutMs(20_000)
+  resetKeepAliveForTest()
+})
+
+// 주소마다 다른 답을 주는 가짜 fetch. 보낸 요청(주소, 머리글)을 기록한다
+function routeFetch(route: (url: string) => Response | Promise<Response>) {
+  const sent: { url: string; headers: Record<string, string> }[] = []
+  globalThis.fetch = (async (url: string, init?: { headers?: Record<string, string> }) => {
+    sent.push({ url, headers: init?.headers ?? {} })
+    return route(url)
+  }) as typeof fetch
+  return sent
+}
+
+const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+test('독립 리뷰 C14: 401 을 받아도 "나 누구야"에 같은 계정이 답하면 로그아웃하지 않고 그 요청을 한 번 다시 보낸다', async () => {
+  setCurrentUserId(7)
+  let expired = 0
+  setSessionExpiredHandler(() => {
+    expired++
+  })
+  let calendarCalls = 0
+  const sent = routeFetch((url) => {
+    if (url === '/api/auth/me') {
+      return new Response(JSON.stringify({ id: 7 }), { status: 200 })
+    }
+    calendarCalls++
+    // 첫 요청은 옛 번호표로 간 것처럼 401, 다시 보낸 요청은 200
+    return calendarCalls === 1
+      ? new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), { status: 401 })
+      : new Response(JSON.stringify({ month: '2026-12' }), { status: 200 })
+  })
+  const result = await api<{ month: string }>('GET', '/api/calendar?month=2026-12')
+  assert.equal(result.ok, true)
+  assert.equal(result.data?.month, '2026-12')
+  assert.equal(expired, 0)
+  assert.deepEqual(
+    sent.map((s) => s.url),
+    ['/api/calendar?month=2026-12', '/api/auth/me', '/api/calendar?month=2026-12'],
+  )
+})
+
+test('401 뒤 "나 누구야"도 401 이면 그때 처음 401 의 까닭으로 로그아웃한다. 여러 401 이 겹쳐도 한 번만 묻는다', async () => {
+  setCurrentUserId(7)
+  const told: string[] = []
+  setSessionExpiredHandler((r) => {
+    told.push(r.message)
+  })
+  const text = '30분 동안 쓰지 않아서 로그아웃되었습니다. 다시 로그인해 주세요.'
+  const sent = routeFetch((url) =>
+    url === '/api/auth/me'
+      ? new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), { status: 401 })
+      : new Response(JSON.stringify({ message: text, code: SESSION_ENDED }), { status: 401 }),
+  )
+  await Promise.all([api('GET', '/api/calendar?month=2026-12'), api('GET', '/api/notifications', undefined, { background: true })])
+  assert.equal(sent.filter((s) => s.url === '/api/auth/me').length, 1)
+  assert.deepEqual(told, [text, text])
+})
+
+test('401 뒤 다른 계정이 로그인해 있으면 App 에 알리고(계정 바꾸기), 로그아웃시키지 않는다. 서버에 닿지 못하면 그대로 둔다', async () => {
+  setCurrentUserId(7)
+  let expired = 0
+  let changed = 0
+  setSessionExpiredHandler(() => {
+    expired++
+  })
+  setAccountChangedHandler(() => {
+    changed++
+  })
+  routeFetch((url) =>
+    url === '/api/auth/me'
+      ? new Response(JSON.stringify({ id: 8 }), { status: 200 })
+      : new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), { status: 401 }),
+  )
+  const other = await api('POST', '/api/schedules', { title: '치과' })
+  assert.equal(other.code, ACCOUNT_CHANGED)
+  assert.equal(changed, 1)
+  assert.equal(expired, 0)
+
+  routeFetch((url) => {
+    if (url === '/api/auth/me') {
+      throw new TypeError('Failed to fetch')
+    }
+    return new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), { status: 401 })
+  })
+  const unknown = await api('GET', '/api/goals')
+  assert.equal(unknown.status, 401)
+  assert.equal(expired, 0)
+})
+
+test('Codex 3차 1번: 글을 치면 "아직 쓰고 있어요"(사람이 한 요청)를 보내고, 서버가 알려 준 시간의 3분의 1 동안은 다시 보내지 않는다', async () => {
+  setCurrentUserId(7)
+  let now = 1_000_000
+  Date.now = () => now
+  const sent = routeFetch((url) =>
+    url === '/api/auth/alive'
+      ? new Response(JSON.stringify({ idleSeconds: 1800 }), { status: 200 })
+      : new Response('{}', { status: 200 }),
+  )
+  // 처음 칠 때 한 번 (서버의 시간을 모르므로 바로 묻는다)
+  noteTyping()
+  noteTyping()
+  await tick()
+  assert.deepEqual(
+    sent.map((s) => s.url),
+    ['/api/auth/alive'],
+  )
+  assert.equal(sent[0].headers['X-Planner-Background'], undefined)
+  // 30분의 3분의 1 = 10분, 많아야 5분. 4분 59초 뒤에는 보내지 않는다
+  now += 299_000
+  noteTyping()
+  await tick()
+  assert.equal(sent.length, 1)
+  // 5분이 지나면 다시 보낸다
+  now += 2_000
+  noteTyping()
+  await tick()
+  assert.equal(sent.length, 2)
+  // 사람이 한 다른 요청(예: 저장)이 있었으면 그때부터 다시 센다
+  now += 60_000
+  await api('GET', '/api/interview')
+  now += 299_000
+  noteTyping()
+  await tick()
+  assert.equal(sent.filter((s) => s.url === '/api/auth/alive').length, 2)
+  // 종 버튼의 1분 조회(background)는 사람이 한 요청이 아니므로 세지 않는다
+  now += 2_000
+  await api('GET', '/api/notifications', undefined, { background: true })
+  noteTyping()
+  await tick()
+  assert.equal(sent.filter((s) => s.url === '/api/auth/alive').length, 3)
+})
+
+test('서버의 시간이 짧으면(시험 서버 1분) 그 3분의 1(20초)마다 보낸다. 로그인하지 않은 화면에서는 보내지 않는다', async () => {
+  let now = 5_000_000
+  Date.now = () => now
+  const sent = routeFetch(() => new Response(JSON.stringify({ idleSeconds: 60 }), { status: 200 }))
+  noteTyping()
+  await tick()
+  assert.equal(sent.length, 0)
+  setCurrentUserId(7)
+  noteTyping()
+  await tick()
+  now += 19_000
+  noteTyping()
+  await tick()
+  assert.equal(sent.length, 1)
+  now += 2_000
+  noteTyping()
+  await tick()
+  assert.equal(sent.length, 2)
 })
 
 test('Codex 12번: 성공 번호(200)인데 JSON 이 아니면(예: 화면 파일 HTML) 실패로 본다', async () => {

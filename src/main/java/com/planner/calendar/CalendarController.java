@@ -92,21 +92,41 @@ public class CalendarController {
         return ResponseEntity.noContent().build();
     }
 
-    // 일정 만들기. "나만 보기"를 보내지 않으면 팀원에게 공유하는 일정이다
+    // 일정 만들기. "나만 보기"를 보내지 않으면 팀원에게 공유하는 일정이다.
+    // requestId(요청 번호)를 같이 보내면, 같은 번호로 먼저 만든 일정이 있을 때 새로 만들지 않고 그 일정을 200 으로 돌려준다.
+    // 새로 만들었으면 201 이다 (독립 리뷰 C3: 답을 못 받고 다시 누르면 같은 일정이 두 개 생겼다)
     @PostMapping("/api/schedules")
     public ResponseEntity<?> createSchedule(@RequestBody ScheduleRequest request, HttpServletRequest httpRequest) {
         String error = validate(request);
+        if (error == null && request.requestId() != null && !isRequestId(request.requestId())) {
+            error = "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.";
+        }
         if (error != null) {
             return badRequest(error);
         }
+        Long userId = LoginSession.getUserId(httpRequest);
         try {
-            Schedule schedule = calendarService.createSchedule(LoginSession.getUserId(httpRequest),
-                    inputOf(request, Boolean.TRUE.equals(request.privateToMe())));
-            return ResponseEntity.status(HttpStatus.CREATED).body(ScheduleResponse.from(schedule));
+            CalendarService.Created result = calendarService.createSchedule(userId,
+                    inputOf(request, Boolean.TRUE.equals(request.privateToMe())), request.requestId());
+            HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
+            return ResponseEntity.status(status).body(ScheduleResponse.from(result.schedule()));
         } catch (CalendarRuleException e) {
-            // 알릴 시각이 이미 지남(400)
+            // 알릴 시각이 이미 지남, 하루 50개 (400)
             return ruleBroken(e);
+        } catch (DataIntegrityViolationException e) {
+            // 같은 요청 번호가 거의 같은 순간에 두 번 와서 DB 의 "한 번호 한 줄" 약속에 걸린 경우 (회원 줄 잠금이 있어 거의 없다).
+            // 먼저 만든 일정을 찾아서 돌려준다. 요청 번호가 없는데 걸렸으면 다른 까닭이므로 그대로 던진다 (500, 로그에 남음)
+            Schedule earlier = request.requestId() == null ? null : calendarService.findByRequestId(userId, request.requestId());
+            if (earlier == null) {
+                throw e;
+            }
+            return ResponseEntity.ok(ScheduleResponse.from(earlier));
         }
+    }
+
+    // 요청 번호 모양: 영문·숫자·- 만, 1~64자 (화면은 crypto.randomUUID() 의 36자를 보낸다)
+    private static boolean isRequestId(String text) {
+        return text.length() <= Schedule.REQUEST_ID_MAX && text.matches("[A-Za-z0-9-]+");
     }
 
     // 일정 고치기. 화면이 받은 판 번호(revision)와 "나만 보기"를 꼭 같이 보내야 한다.

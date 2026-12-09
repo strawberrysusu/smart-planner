@@ -1,9 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
+import { ACCOUNT_CHANGED, api, getCurrentUserId, type ApiResult } from './api'
+import { ANSWER_DRAFT, listDrafts, ORPHAN_DRAFT, removeDraft, saveDraft } from './drafts'
 import InterviewPractice from './InterviewPractice'
 import { setLeaveGuard } from './leaveGuard'
-import { mergeList, mergeQuestion, practiceSummary } from './practice'
+import { findOrphans, mergeList, mergeQuestion, practiceSummary, readOrphan, type Orphan } from './practice'
+import { newRequestId } from './requestIds'
 import type { InterviewData, InterviewQuestion } from './types'
+
+// 탭에 맡겨 둔 "지워진 질문에 쓰던 글"들 (오래된 것부터)
+function storedOrphans(meId: number | null): Orphan[] {
+  if (meId === null) {
+    return []
+  }
+  return listDrafts(ORPHAN_DRAFT, meId)
+    .map(({ itemId, value }) => readOrphan(itemId, value))
+    .filter((orphan): orphan is Orphan => orphan !== null)
+}
 
 type Props = {
   onBack: () => void // "← 메뉴로"
@@ -28,6 +40,34 @@ function InterviewPage({ onBack }: Props) {
   // 펼친 질문에 저장하지 않은 글이 있는지, 시간을 재고 있는지 (다른 질문을 펼치거나 메뉴로 돌아갈 때 물어본다)
   const dirty = useRef(false)
   const practicing = useRef(false)
+  // 이 화면의 회원 번호와, 지워진 질문에 쓰던 글 (Codex 3차 2번: 질문이 다른 탭에서 지워지면 쓰던 글이 사라졌다)
+  const [meId] = useState(getCurrentUserId)
+  const [orphans, setOrphans] = useState<Orphan[]>(() => storedOrphans(meId))
+  const [orphanStatus, setOrphanStatus] = useState('')
+
+  // 질문 목록을 새로 받을 때마다 부른다: 탭에 맡겨 둔 답 초안 중 이제 목록에 없는 질문(다른 곳에서 지움)의 글을
+  // "지워진 질문에 쓰던 글" 상자로 옮긴다. 질문 칸이 닫혀도 쓰던 글은 사라지지 않고, 복사해서 다른 질문에 쓸 수 있다
+  const keepOrphans = useCallback(
+    (questions: InterviewQuestion[]) => {
+      if (meId === null) {
+        return
+      }
+      const { gone, orphans: moved } = findOrphans(
+        listDrafts(ANSWER_DRAFT, meId),
+        questions.map((q) => q.id),
+      )
+      for (const orphan of moved) {
+        saveDraft(ORPHAN_DRAFT, meId, newRequestId(), orphan)
+      }
+      for (const itemId of gone) {
+        removeDraft(ANSWER_DRAFT, meId, itemId)
+      }
+      if (gone.length > 0) {
+        setOrphans(storedOrphans(meId))
+      }
+    },
+    [meId],
+  )
 
   // 화면이 처음 뜰 때 내 질문을 받아 온다. 아직 기본 질문을 받기 전이면 받아 달라고 한다
   useEffect(() => {
@@ -44,6 +84,7 @@ function InterviewPage({ onBack }: Props) {
       }
       if (result.ok && result.data !== null) {
         setData(result.data)
+        keepOrphans(result.data.questions)
       } else {
         setLoadError(result.message)
       }
@@ -52,7 +93,7 @@ function InterviewPage({ onBack }: Props) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [keepOrphans])
 
   // 내 질문을 다시 받아 온다 (다른 탭에서 바뀐 것을 알았을 때). 받아 온 값을 돌려주고, 늦은 답이면 null.
   // 펼쳐 둔 질문이 없어졌으면(다른 탭에서 지움) 접는다. message 를 주면 목록 위에 보여 준다 (접히는 칸 안의 안내는 사라지므로)
@@ -70,8 +111,9 @@ function InterviewPage({ onBack }: Props) {
     // 목록 전부를 바꾸되, 그사이 받은 더 새 답·연습 기록은 남긴다 (practice.ts 의 mergeList)
     setData((prev) => ({ ...next, questions: mergeList(prev?.questions, next.questions) }))
     setOpenId((id) => (id !== null && next.questions.some((q) => q.id === id) ? id : null))
+    keepOrphans(next.questions)
     return next
-  }, [])
+  }, [keepOrphans])
 
   // 연습 칸이 서버에서 받은 질문 하나의 새 값을 목록에 넣는다 (더 새 값만 받아들인다. practice.ts 의 mergeQuestion)
   const updateQuestion = useCallback((updated: InterviewQuestion) => {
@@ -142,6 +184,7 @@ function InterviewPage({ onBack }: Props) {
     const next = result.data
     if (result.ok && next !== null) {
       setData((prev) => ({ ...next, questions: mergeList(prev?.questions, next.questions) }))
+      keepOrphans(next.questions)
       setStatus(done)
       return true
     }
@@ -172,6 +215,31 @@ function InterviewPage({ onBack }: Props) {
       setOpenId(null)
     }
   }
+
+  // "지워진 질문에 쓰던 글"을 복사한다. 복사가 막힌 브라우저(http 주소 등)에서는 글 칸을 골라 두고 직접 복사하게 한다
+  async function copyOrphan(orphan: Orphan, box: HTMLTextAreaElement | null) {
+    try {
+      await navigator.clipboard.writeText(orphan.text)
+      setOrphanStatus('복사했어요. 다른 질문의 답 칸에 붙여 넣을 수 있어요.')
+    } catch {
+      box?.select()
+      setOrphanStatus('복사하지 못했어요. 글 칸을 길게 눌러(PC 는 Ctrl+C) 직접 복사해 주세요.')
+    }
+  }
+
+  function dropOrphan(orphan: Orphan) {
+    if (!window.confirm('이 글을 버릴까요? 버리면 되돌릴 수 없어요.')) {
+      return
+    }
+    if (meId !== null) {
+      removeDraft(ORPHAN_DRAFT, meId, orphan.id)
+    }
+    setOrphans(storedOrphans(meId))
+    setOrphanStatus('')
+  }
+
+  // 저장하지 않은 글이 탭에 맡겨져 있는 질문들 (목록에 "저장하지 않은 글 있음"으로 보여 준다)
+  const draftIds = new Set(meId === null ? [] : listDrafts(ANSWER_DRAFT, meId).map((d) => d.itemId))
 
   return (
     <>
@@ -210,6 +278,19 @@ function InterviewPage({ onBack }: Props) {
             <p className="status" role="status">
               {status}
             </p>
+            {orphans.length > 0 && (
+              <div className="unsaved-box orphan-box">
+                <p className="small">
+                  저장하지 못한 내 글이에요. 쓰던 질문이 다른 곳에서 지워졌어요. 필요하면 복사해서 다른 질문에 붙여 넣어 주세요.
+                </p>
+                {orphans.map((orphan) => (
+                  <OrphanItem key={orphan.id} orphan={orphan} onCopy={copyOrphan} onDrop={dropOrphan} />
+                ))}
+                <p className="status" role="status">
+                  {orphanStatus}
+                </p>
+              </div>
+            )}
             <ul className="question-list">
               {data.questions.map((q, index) => (
                 <li key={q.id} className={q.id === openId ? 'open' : undefined}>
@@ -226,6 +307,7 @@ function InterviewPage({ onBack }: Props) {
                     <span className="sub small">
                       {practiceSummary(q.practiceCount, q.lastPracticedOn)}
                       {q.answer !== '' ? ' · 답 적어 둠' : ''}
+                      {q.id !== openId && draftIds.has(String(q.id)) ? ' · 저장하지 않은 글 있음' : ''}
                     </span>
                   </button>
                   {q.id === openId && (
@@ -272,6 +354,33 @@ function InterviewPage({ onBack }: Props) {
         </div>
       )}
     </>
+  )
+}
+
+// "지워진 질문에 쓰던 글" 하나: 어느 질문이었는지, 글(읽기만), 복사·버리기
+function OrphanItem({
+  orphan,
+  onCopy,
+  onDrop,
+}: {
+  orphan: Orphan
+  onCopy: (orphan: Orphan, box: HTMLTextAreaElement | null) => void
+  onDrop: (orphan: Orphan) => void
+}) {
+  const box = useRef<HTMLTextAreaElement>(null)
+  return (
+    <div className="orphan">
+      <p className="sub small">지워진 질문: {orphan.question}</p>
+      <textarea ref={box} value={orphan.text} rows={4} readOnly aria-label={`저장하지 못한 내 글 (${orphan.question})`} />
+      <div className="button-row">
+        <button type="button" className="btn-secondary" onClick={() => onCopy(orphan, box.current)}>
+          복사
+        </button>
+        <button type="button" className="text-button" onClick={() => onDrop(orphan)}>
+          버리기
+        </button>
+      </div>
+    </div>
   )
 }
 

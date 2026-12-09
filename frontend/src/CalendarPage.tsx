@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, isStale } from './api'
+import { clearedAfterAdd, readAddDraft, type AddDraft, type AddFormValues } from './addForm'
+import { api, getCurrentUserId, isStale } from './api'
 import DayLabelPicker from './DayLabelPicker'
 import { koreanDate, monthKey, sortByTime, todayKey } from './dates'
+import { loadDraft, saveDraft, SCHEDULE_DRAFT } from './drafts'
 import { colorOf } from './labelColors'
 import MonthGrid from './MonthGrid'
 import MonthNav from './MonthNav'
-import type { ScheduleEditValues, ScheduleValues } from './ScheduleFields'
+import { pendingRequest } from './requestIds'
+import type { ScheduleEditValues } from './ScheduleFields'
 import ScheduleForm from './ScheduleForm'
 import ScheduleList from './ScheduleList'
 import type { DayLabel, MonthData, Schedule } from './types'
@@ -31,17 +34,34 @@ function CalendarPage() {
   const [reloadKey, setReloadKey] = useState(0)
   // 지금 화면에 보이는 달 ("2026-12"). 늦게 온 답을 처리할 때 "요청을 보낸 때의 달"이 아니라 "지금 달"과 비교하려고 쓴다
   const viewing = useRef(monthKey(year, month))
+  // 한 달 치 받아 오기의 번호와 "받아 오는 중"인지. 바꾸는 요청(라벨 붙이기, 일정 넣기 등)을 보낼 때 번호를 올려서
+  // 그 전에 보낸 받아 오기의 답(바꾸기 전의 내용일 수 있다)이 방금 바꾼 화면을 덮지 않게 하고, 바꾸기가 끝난 뒤 다시 받아 온다
+  const loadSeq = useRef(0)
+  const loading = useRef(false)
 
-  // 보고 있는 달이 바뀔 때마다(또는 다시 받아 오기를 부탁받으면) 그 달을 서버에서 받아 온다
+  // "일정 추가" 칸. 이 화면이 쥐고 탭에 맡겨 두어서, 달력을 다시 받아 오거나 다른 메뉴에 다녀와도 쓰던 값이 남는다 (Codex 3차 3번).
+  // pending = 보냈는데 성공을 확인하지 못한 추가 (같은 내용으로 다시 누르면 같은 요청 번호를 보내서 두 개 생기지 않는다, 독립 리뷰 C3)
+  const [meId] = useState(getCurrentUserId)
+  const [addDraft, setAddDraft] = useState<AddDraft>(() =>
+    readAddDraft(meId === null ? null : loadDraft(SCHEDULE_DRAFT, meId, 'new')),
+  )
+  const [addError, setAddError] = useState('')
+
+  // 보고 있는 달이 바뀔 때마다(또는 다시 받아 오기를 부탁받으면) 그 달을 서버에서 받아 온다.
+  // 같은 달을 다시 받아 올 때는 받는 동안에도 지금 화면을 그대로 둔다 (칸이 깜빡이며 사라지지 않게)
   useEffect(() => {
     let cancelled = false
+    const key = monthKey(year, month)
+    const mine = ++loadSeq.current
+    loading.current = true
     async function load() {
-      setData(null)
+      setData((prev) => (prev !== null && prev.month === key ? prev : null))
       setLoadError('')
-      const result = await api<MonthData>('GET', `/api/calendar?month=${monthKey(year, month)}`)
-      if (cancelled) {
+      const result = await api<MonthData>('GET', `/api/calendar?month=${key}`)
+      if (cancelled || mine !== loadSeq.current) {
         return
       }
+      loading.current = false
       if (result.ok && result.data !== null) {
         setData(result.data)
       } else {
@@ -54,6 +74,28 @@ function CalendarPage() {
     }
   }, [year, month, reloadKey])
 
+  // 바꾸는 요청을 보내기 직전에 부른다. 받아 오는 중이던 답은 버리고(true 를 돌려준다), 바꾸기가 끝나면 finishChange 가 다시 받아 온다
+  function startChange() {
+    const interrupted = loading.current
+    loadSeq.current++
+    loading.current = false
+    return interrupted
+  }
+
+  function finishChange(interrupted: boolean) {
+    if (interrupted) {
+      setReloadKey((n) => n + 1)
+    }
+  }
+
+  // "일정 추가" 칸의 값을 바꾸고 탭에 맡겨 둔다
+  function changeAddDraft(next: AddDraft) {
+    setAddDraft(next)
+    if (meId !== null) {
+      saveDraft(SCHEDULE_DRAFT, meId, 'new', next)
+    }
+  }
+
   // 다른 달로 넘어가면 그 달의 1일을 고른다 (이번 달이면 오늘)
   function showMonth(nextYear: number, nextMonth: number) {
     const key = monthKey(nextYear, nextMonth)
@@ -62,6 +104,7 @@ function CalendarPage() {
     setMonth(nextMonth)
     setSelected(today.startsWith(key) ? today : `${key}-01`)
     setPanelError('')
+    setAddError('')
     setEditingId(null)
   }
 
@@ -91,6 +134,7 @@ function CalendarPage() {
     const current = dayLabelOf(date)
     setBusy(true)
     setPanelError('')
+    const interrupted = startChange()
 
     if (current !== undefined && current.labelId === labelId) {
       const result = await api<null>('DELETE', `/api/day-labels/${date}`)
@@ -115,19 +159,31 @@ function CalendarPage() {
       }
     }
     setBusy(false)
+    finishChange(interrupted)
   }
 
-  // 일정 넣기. 성공하면 true (추가 칸이 제목을 비운다)
-  async function addSchedule(values: ScheduleValues) {
+  // 일정 넣기. 고른 날짜에 "일정 추가" 칸의 값으로 넣는다.
+  // 요청 번호를 붙여 보낸다: 앞서 보냈는데 답을 받지 못한 것(20초 멈춤, 연결 끊김, 저장 중 다른 메뉴로 감)과 내용이 같으면
+  // 같은 번호라서 서버가 먼저 만든 일정을 돌려준다. 같은 일정이 두 개 생기지 않는다 (독립 리뷰 C3)
+  async function addSchedule() {
+    const values: AddFormValues = addDraft.values
+    const pending = pendingRequest(addDraft.pending, { ...values, date: selected })
+    changeAddDraft({ values, pending })
     setBusy(true)
+    setAddError('')
     setPanelError('')
-    const result = await api<Schedule>('POST', '/api/schedules', values)
+    const interrupted = startChange()
+    const result = await api<Schedule>('POST', '/api/schedules', { ...pending.sent, requestId: pending.requestId })
     setBusy(false)
+    finishChange(interrupted)
     const saved = result.data
     if (!result.ok || saved === null) {
-      setPanelError(result.message)
-      return false
+      // 실패하면 칸을 그대로 둔다 (다시 누르면 같은 요청 번호로 간다). 까닭은 칸 바로 아래에 보인다
+      setAddError(result.message)
+      return
     }
+    // 성공했을 때만 칸을 비운다. 이 화면이 이미 사라졌어도(다른 메뉴로 감) 맡겨 둔 칸을 비워서, 돌아왔을 때 같은 글이 남지 않게 한다
+    finishAdd(pending.requestId)
     setData((prev) =>
       prev && prev.month === saved.date.slice(0, 7)
         ? {
@@ -137,15 +193,29 @@ function CalendarPage() {
           }
         : prev,
     )
-    return true
+  }
+
+  // 이 요청 번호의 추가가 성공했다: 칸(과 탭에 맡긴 칸)이 아직 그 추가의 것이면 비운다
+  function finishAdd(requestId: string) {
+    if (meId !== null) {
+      const stored = readAddDraft(loadDraft(SCHEDULE_DRAFT, meId, 'new'))
+      if (stored.pending?.requestId === requestId) {
+        saveDraft(SCHEDULE_DRAFT, meId, 'new', { values: clearedAfterAdd(stored.values), pending: null })
+      }
+    }
+    setAddDraft((prev) =>
+      prev.pending?.requestId === requestId ? { values: clearedAfterAdd(prev.values), pending: null } : prev,
+    )
   }
 
   // 일정 고치기. values 에는 고치기 칸을 열 때 받은 판 번호(revision)가 들어 있다. 성공하면 true (고치는 칸을 닫는다)
   async function updateSchedule(id: number, values: ScheduleEditValues) {
     setBusy(true)
     setPanelError('')
+    const interrupted = startChange()
     const result = await api<Schedule>('PUT', `/api/schedules/${id}`, values)
     setBusy(false)
+    finishChange(interrupted)
     const saved = result.data
     if (!result.ok || saved === null) {
       // 404 = 다른 탭에서 이 일정을 지웠다. 409 = 다른 탭·다른 기기에서 이 일정을 고쳤다 (판 번호가 다름).
@@ -179,6 +249,7 @@ function CalendarPage() {
     }
     setBusy(true)
     setPanelError('')
+    const interrupted = startChange()
     const result = await api<null>('DELETE', `/api/schedules/${schedule.id}?revision=${schedule.revision}`)
     if (result.ok) {
       setData((prev) => prev && { ...prev, schedules: prev.schedules.filter((s) => s.id !== schedule.id) })
@@ -187,6 +258,7 @@ function CalendarPage() {
       showError(result, [404, 409])
     }
     setBusy(false)
+    finishChange(interrupted)
   }
 
   const daySchedules = data?.schedules.filter((s) => s.date === selected) ?? []
@@ -229,6 +301,7 @@ function CalendarPage() {
               onSelect={(key) => {
                 setSelected(key)
                 setPanelError('')
+                setAddError('')
                 setEditingId(null)
               }}
               describe={(key) => {
@@ -287,7 +360,17 @@ function CalendarPage() {
             />
 
             {/* 일정을 고치는 동안에는 추가 칸을 숨긴다 (비슷한 칸 두 개가 같이 보이면 헷갈린다). 숨겨도 입력한 값은 남는다 */}
-            <ScheduleForm date={selected} busy={busy} hidden={editingId !== null} onAdd={addSchedule} />
+            <ScheduleForm
+              values={addDraft.values}
+              onChange={(values) => {
+                changeAddDraft({ values, pending: addDraft.pending })
+                setAddError('')
+              }}
+              error={addError}
+              busy={busy}
+              hidden={editingId !== null}
+              onAdd={addSchedule}
+            />
           </section>
         </div>
       )}

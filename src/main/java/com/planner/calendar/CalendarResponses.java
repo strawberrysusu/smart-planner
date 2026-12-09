@@ -59,10 +59,11 @@ public final class CalendarResponses {
 
     // 일정을 만들거나 고칠 때 화면이 보내는 값. remindMinutes 는 없어도 된다(null = 알림 없음).
     // 만들 때는 privateToMe 가 없어도 된다(null = 팀원에게 공유). revision 은 쓰지 않는다.
+    // requestId 는 만들 때만 쓴다: "일정 추가" 한 번마다 화면이 만든 요청 번호 (없어도 된다, 아래 CalendarController 참고).
     // 고칠 때는 privateToMe 와 revision(화면이 받은 판 번호)이 꼭 있어야 한다. 빠지면 400 이다
     // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
     public record ScheduleRequest(String date, String startTime, String endTime, String title,
-            Integer remindMinutes, Boolean privateToMe, Long revision) {
+            Integer remindMinutes, Boolean privateToMe, Long revision, String requestId) {
     }
 
 }
