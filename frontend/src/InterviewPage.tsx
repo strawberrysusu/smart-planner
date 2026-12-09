@@ -3,6 +3,7 @@ import { ACCOUNT_CHANGED, api, getCurrentUserId, type ApiResult } from './api'
 import { ANSWER_DRAFT, listDrafts, ORPHAN_DRAFT, removeDraft, saveDraft } from './drafts'
 import InterviewPractice from './InterviewPractice'
 import { setLeaveGuard } from './leaveGuard'
+import { letterLimit } from './letters'
 import { findOrphans, mergeList, mergeQuestion, practiceSummary, readOrphan, type Orphan } from './practice'
 import { newRequestId } from './requestIds'
 import type { InterviewData, InterviewQuestion } from './types'
@@ -346,10 +347,9 @@ function InterviewPage({ onBack }: Props) {
                   <input
                     type="text"
                     value={newQuestion}
-                    maxLength={data.questionMax}
                     placeholder="예: 우리 회사를 어떻게 알게 되었나요?"
                     disabled={busy}
-                    onChange={(event) => setNewQuestion(event.target.value)}
+                    {...letterLimit(newQuestion, data.questionMax, setNewQuestion)}
                   />
                 </label>
                 <button type="submit" className="btn-primary" disabled={busy}>

@@ -185,14 +185,14 @@ sudo -n docker compose pull
 sudo -n docker compose up -d
 for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
 curl -fsS -o /dev/null http://127.0.0.1:8090/ || echo "NOT UP: sudo -n docker logs --tail 100 smart-planner 를 보세요"
-sudo -n docker logs smart-planner 2>&1 | grep -E 'profile is active|JVM 기본 시간대|Started|WARN|ERROR'
+sudo -n docker logs smart-planner 2>&1 | grep -E 'profile is active|JVM 기본 시간대|DB 모양 확인|Started|WARN|ERROR'
 sudo -n docker exec smart-planner getent hosts mysql
 sudo -n docker inspect smart-planner --format 'cpu={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}} oom={{.HostConfig.OomScoreAdj}} readonly={{.HostConfig.ReadonlyRootfs}}'
 sudo -n docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' smart-planner vocamaster-aws-app-1 vocamaster-aws-mysql-1
 free -m
 ```
 
-기대: `config-ok`, `UP`(CPU를 반 개만 쓰므로 30~60초쯤), 로그에 `"prod"`, `JVM 기본 시간대: Asia/Seoul`, `Started SmartPlannerApplication`, 상한 줄은 `cpu=500000000 mem=536870912 swap=536870912 oom=1000 readonly=true`. `NOT UP`이 나오면 멈추고 로그를 봅니다. `WARN`은 톰캣의 `Creation of SecureRandom instance ... took [...] milliseconds` 한 줄이 첫 로그인 때 나올 수 있고 괜찮습니다. 그 밖의 `WARN`·`ERROR`가 있으면 멈추고 봅니다. `getent hosts mysql`은 MySQL 컨테이너 주소 한 줄, 메모리는 300MB 안팎. 이어서 VocaMaster 확인.
+기대: `config-ok`, `UP`(CPU를 반 개만 쓰므로 30~60초쯤), 로그에 `"prod"`, `JVM 기본 시간대: Asia/Seoul`, `DB 모양 확인: ... 모두 있습니다.`(ERROR 로 "DB 에 없는 것"이 나오면 멈추고 그 이름을 봅니다. ddl-auto 가 표·열·색인을 만들지 못한 것입니다), `Started SmartPlannerApplication`, 상한 줄은 `cpu=500000000 mem=536870912 swap=536870912 oom=1000 readonly=true`. `NOT UP`이 나오면 멈추고 로그를 봅니다. `WARN`은 톰캣의 `Creation of SecureRandom instance ... took [...] milliseconds` 한 줄이 첫 로그인 때 나올 수 있고 괜찮습니다. 그 밖의 `WARN`·`ERROR`가 있으면 멈추고 봅니다. `getent hosts mysql`은 MySQL 컨테이너 주소 한 줄, 메모리는 300MB 안팎. 이어서 VocaMaster 확인.
 
 화면·API·머리글을 서버 안에서 봅니다.
 
@@ -326,7 +326,7 @@ sudo -n docker compose restart smart-planner
 sleep 5
 for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
 curl -fsS -o /dev/null http://127.0.0.1:8090/ || echo "NOT UP: 아래 되돌리기를 하세요"
-sudo -n docker logs --since 3m smart-planner 2>&1 | grep -E 'JVM 기본 시간대|Started|WARN|ERROR'
+sudo -n docker logs --since 3m smart-planner 2>&1 | grep -E 'JVM 기본 시간대|DB 모양 확인|Started|WARN|ERROR'
 ```
 
 `mv`는 파일 이름만 바꾸므로, 다시 켜기 전까지 돌고 있는 프로그램은 옛 파일을 그대로 씁니다. `UP`과 `Started`가 나오면 끝입니다. 이어서 VocaMaster 확인.

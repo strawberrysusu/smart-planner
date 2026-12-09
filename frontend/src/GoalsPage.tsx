@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api } from './api'
 import { dDayKind, dDayText, goalDateText, msUntilNextSeoulMidnight, sortGoals } from './goals'
 import { seoulTodayNow } from './koreaTime'
+import { letterLimit } from './letters'
 import type { Goal, GoalList } from './types'
 
 type Props = {
@@ -213,10 +214,9 @@ function GoalsPage({ onBack }: Props) {
                   <input
                     type="text"
                     value={title}
-                    maxLength={data.titleMax}
                     placeholder="예: 토익 900점, 매일 30분 걷기"
                     disabled={busy}
-                    onChange={(event) => setTitle(event.target.value)}
+                    {...letterLimit(title, data.titleMax, setTitle)}
                   />
                 </label>
                 <label>

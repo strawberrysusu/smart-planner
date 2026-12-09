@@ -217,7 +217,7 @@ function PasswordForm() {
         />
       </label>
       <label>
-        새 비밀번호 (8자 이상)
+        새 비밀번호 (8자 이상, 1234처럼 쉬운 것은 안 돼요)
         <input type="password" value={next} autoComplete="new-password" onChange={(event) => setNext(event.target.value)} />
       </label>
       <label>

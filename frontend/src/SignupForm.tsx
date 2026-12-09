@@ -54,7 +54,7 @@ function SignupForm({ onSignedUp, onGoLogin }: Props) {
           />
         </label>
         <label>
-          비밀번호 (8자 이상)
+          비밀번호 (8자 이상, 1234처럼 쉬운 것은 안 돼요)
           <input
             type="password"
             value={password}

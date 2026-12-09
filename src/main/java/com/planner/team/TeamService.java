@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
+import com.planner.calendar.CalendarService;
 import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.Schedule;
@@ -196,8 +197,13 @@ public class TeamService {
                 labels.get(label.getUserId()).add(LabelResponse.from(label));
             }
         }
+        // 일정은 지난달 마지막 날 밤에 시작해서 이달 1일 새벽까지 이어지는 것도 같이 보낸다 (독립 리뷰 E6).
+        // 개인 캘린더(CalendarService.month)와 같은 규칙이다. 화면은 그 일정을 1일에 "(전날부터) ~ 07:00"으로 보여 준다
         for (Schedule schedule : scheduleRepository
-                .findByUserIdInAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userIds, start, end)) {
+                .findByUserIdInAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userIds, start.minusDays(1), end)) {
+            if (schedule.getScheduleDate().isBefore(start) && !CalendarService.endsNextDay(schedule)) {
+                continue;
+            }
             schedules.get(schedule.getUserId()).add(TeamScheduleResponse.from(schedule, userId));
         }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { koreanDate, timeRange } from './dates'
+import { letterLimit } from './letters'
 import { nextHourRange, seoulToday } from './koreaTime'
 import { pendingRequest, type PendingRequest } from './requestIds'
 import { pickItem, spinFrames } from './roulette'
@@ -364,10 +365,9 @@ function RecommendPage() {
                   <input
                     type="text"
                     value={newTitle}
-                    maxLength={data.titleMax}
                     placeholder="예: 마라탕, 30분 산책"
                     disabled={locked}
-                    onChange={(event) => setNewTitle(event.target.value)}
+                    {...letterLimit(newTitle, data.titleMax, setNewTitle)}
                   />
                 </label>
                 <button type="submit" className="btn-primary" disabled={locked}>

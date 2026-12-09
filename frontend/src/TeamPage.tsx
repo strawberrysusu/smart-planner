@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
-import { koreanDate, monthKey, timeRange, todayKey } from './dates'
+import { continuedRange, koreanDate, monthKey, schedulesOn, showsOn, timeRange, todayKey } from './dates'
 import { colorOf } from './labelColors'
+import { letterLimit } from './letters'
 import MonthGrid from './MonthGrid'
 import MonthNav from './MonthNav'
 import type { Member, MemberMonth, Team, TeamMonth } from './types'
@@ -322,7 +323,7 @@ function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
           <h2>새 팀 만들기</h2>
           <label>
             팀 이름 (20자 이하)
-            <input type="text" value={name} maxLength={20} onChange={(event) => setName(event.target.value)} />
+            <input type="text" value={name} {...letterLimit(name, 20, setName)} />
           </label>
           <button type="submit" className="btn-primary" disabled={busy}>
             만들기
@@ -451,7 +452,9 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
       setYear(nextYear)
       setMonth(nextMonth)
     }
-    setSelected(today.startsWith(key) ? today : `${key}-01`)
+    // 누른 순간의 한국 날짜로 다시 계산한다. 화면을 켜 둔 채 자정을 넘기면 위의 today 는 어제 날짜일 수 있다 (Codex 3차)
+    const now = todayKey()
+    setSelected(now.startsWith(key) ? now : `${key}-01`)
   }
 
   // 보고 있는 달의 답만 그린다 (다른 달로 넘긴 직후에는 예전 달의 답이 남아 있다)
@@ -502,7 +505,8 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
                 const tags = shown.members
                   .map((member) => ({ member, label: labelOn(member, key) }))
                   .filter((item) => item.label !== undefined)
-                const hasSchedule = shown.members.some((member) => member.schedules.some((s) => s.date === key))
+                // 그날 시작하는 일정 + 전날 밤에 시작해 그날 새벽까지 이어지는 일정 (dates.ts 의 showsOn, 개인 달력과 같은 규칙)
+                const hasSchedule = shown.members.some((member) => member.schedules.some((s) => showsOn(s, key)))
                 return (
                   <>
                     {tags.slice(0, MAX_TAGS).map(({ member, label }) => {
@@ -534,7 +538,8 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
               {shown.members.map((member) => {
                 const label = labelOn(member, selected)
                 const color = label ? colorOf(label.color) : null
-                const schedules = member.schedules.filter((s) => s.date === selected)
+                // 고른 날짜에 보이는 일정. 전날 밤에 시작해 이날 새벽까지 이어지는 일정이 먼저 "(전날부터) ~ 07:00"으로 나온다 (독립 리뷰 E6)
+                const schedules = schedulesOn(member.schedules, selected)
                 return (
                   <li key={member.userId}>
                     <div className="team-day-head">
@@ -550,9 +555,9 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
                     {schedules.length > 0 && (
                       <ul className="schedule-list compact">
                         {/* 남의 "나만 보기" 일정은 번호(id)가 오지 않아서 순서로 구분한다 */}
-                        {schedules.map((s, i) => (
-                          <li key={s.id ?? `hidden-${i}`}>
-                            <span className="time">{timeRange(s)}</span>
+                        {schedules.map(({ schedule: s, continued }, i) => (
+                          <li key={`${continued ? 'c' : 'o'}-${s.id ?? `hidden-${i}`}`} className={continued ? 'continued' : undefined}>
+                            <span className="time">{continued ? continuedRange(s) : timeRange(s)}</span>
                             <span className={s.privateToMe && member.userId !== meId ? 'schedule-title hidden-title' : 'schedule-title'}>
                               {s.title}
                               {/* 내 "나만 보기" 일정: 나에게는 제목이 보이지만 팀원에게는 가려져 있다는 표시 */}
