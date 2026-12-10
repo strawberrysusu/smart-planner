@@ -1,11 +1,12 @@
 package com.planner.notification;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.slf4j.Logger;
@@ -36,6 +37,7 @@ import com.planner.user.UserRepository;
 public class ReminderService {
 
     private static final Logger log = LoggerFactory.getLogger(ReminderService.class);
+    private static final DateTimeFormatter SCHEDULE_TIME = DateTimeFormatter.ofPattern("M월 d일 HH:mm", Locale.ROOT);
 
     // 한 번에 읽어 오는 일정 수. 더 있으면 같은 차례 안에서 이어서 읽는다
     static final int BATCH_SIZE = 200;
@@ -126,7 +128,7 @@ public class ReminderService {
             if (current == null || !now.isBefore(current.getStartAt())) {
                 return null;
             }
-            String message = messageOf(current, now);
+            String message = messageOf(current);
             notificationRepository.save(new Notification(current.getUserId(), current.getId(), message, now));
             return new Created(current.getUserId(), message, current.getStartAt());
         });
@@ -157,28 +159,9 @@ public class ReminderService {
         }
     }
 
-    // 알림 문장. 예: "10분 뒤 일정: 12월 9일 14:00 치과"
-    // "몇 분 뒤"는 알림을 만드는 지금부터 일정 시작까지 남은 시간이다 (늦게 알릴 때도 맞는 말이 되게)
-    static String messageOf(Schedule schedule, LocalDateTime now) {
-        long seconds = Duration.between(now, schedule.getStartAt()).getSeconds();
-        long minutes = (seconds + 59) / 60;
-        return leftText(minutes) + " 일정: " + schedule.getScheduleDate().getMonthValue() + "월 "
-                + schedule.getScheduleDate().getDayOfMonth() + "일 "
-                + String.format("%02d:%02d", schedule.getStartTime().getHour(), schedule.getStartTime().getMinute())
-                + " " + schedule.getTitle();
-    }
-
-    // 남은 분을 말로. 10 -> "10분 뒤", 90 -> "1시간 30분 뒤", 1440 -> "하루 뒤"
-    static String leftText(long minutes) {
-        if (minutes < 60) {
-            return minutes + "분 뒤";
-        }
-        if (minutes >= 1440) {
-            return "하루 뒤";
-        }
-        long hours = minutes / 60;
-        long rest = minutes % 60;
-        return rest == 0 ? hours + "시간 뒤" : hours + "시간 " + rest + "분 뒤";
+    // 알림을 나중에 열어도 시작 시각을 바로 알 수 있게 날짜와 시각을 적는다.
+    private static String messageOf(Schedule schedule) {
+        return "일정 알림 · " + schedule.getStartAt().format(SCHEDULE_TIME) + " " + schedule.getTitle();
     }
 
 }

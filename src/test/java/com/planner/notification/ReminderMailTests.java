@@ -136,7 +136,7 @@ class ReminderMailTests {
         SimpleMailMessage mail = fakeMailSender.sent.get(0);
         assertThat(mail.getTo()).containsExactly("mail-on@example.com");
         assertThat(mail.getSubject()).isEqualTo("[스마트 플래너] 일정 알림");
-        assertThat(mail.getText()).startsWith("10분 뒤 일정: 1월 10일 09:00 아침 회의");
+        assertThat(mail.getText()).startsWith("일정 알림 · 1월 10일 09:00 아침 회의");
     }
 
     // Codex 18번: 알림 작업은 한 차례를 시작한 시각(now) 하나로 "늦었는지"를 판단했다. 앞의 메일들이 오래 걸려(한 통에 최대 5초)

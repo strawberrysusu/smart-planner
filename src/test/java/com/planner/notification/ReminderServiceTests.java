@@ -127,7 +127,7 @@ class ReminderServiceTests {
         reminderService.sendDueReminders(at(2031, 3, 10, 13, 50));
         List<Notification> list = notificationsOf(userId);
         assertThat(list).hasSize(1);
-        assertThat(list.get(0).getMessage()).isEqualTo("10분 뒤 일정: 3월 10일 14:00 치과");
+        assertThat(list.get(0).getMessage()).isEqualTo("일정 알림 · 3월 10일 14:00 치과");
         assertThat(list.get(0).getScheduleId()).isEqualTo(scheduleId);
         assertThat(list.get(0).getCreatedAt()).isEqualTo(at(2031, 3, 10, 13, 50));
         assertThat(list.get(0).getReadAt()).isNull();
@@ -158,7 +158,7 @@ class ReminderServiceTests {
         reminderService.sendDueReminders(at(2031, 5, 10, 13, 30));
         List<Notification> list = notificationsOf(userId);
         assertThat(list).hasSize(1);
-        assertThat(list.get(0).getMessage()).isEqualTo("30분 뒤 일정: 5월 10일 14:00 면접");
+        assertThat(list.get(0).getMessage()).isEqualTo("일정 알림 · 5월 10일 14:00 면접");
     }
 
     @Test
@@ -203,7 +203,7 @@ class ReminderServiceTests {
         reminderService.sendDueReminders(at(2031, 7, 10, 14, 50));
         List<Notification> list = notificationsOf(userId);
         assertThat(list).hasSize(2);
-        assertThat(list.get(0).getMessage()).isEqualTo("10분 뒤 일정: 7월 10일 15:00 팀 회의");
+        assertThat(list.get(0).getMessage()).isEqualTo("일정 알림 · 7월 10일 15:00 팀 회의");
     }
 
     @Test
@@ -288,7 +288,7 @@ class ReminderServiceTests {
 
         // 한 차례 만에 다른 사람의 알림이 제때 생긴다
         assertThat(notificationsOf(otherId)).extracting(Notification::getMessage)
-                .containsExactly("10분 뒤 일정: 3월 3일 14:00 면접");
+                .containsExactly("일정 알림 · 3월 3일 14:00 면접");
         // 시작 전인 210개는 늦게라도 알림이 생기고, 이미 시작한 250개는 알림 없이 처리됐다. 처리 안 된 것이 남지 않는다
         assertThat(notificationRepository.countByUserIdAndReadAtIsNull(pilerId)).isEqualTo(210);
         assertThat(scheduleRepository.findDueReminders(at(2033, 3, 3, 13, 50), PageRequest.of(0, 10))).isEmpty();
@@ -350,16 +350,8 @@ class ReminderServiceTests {
         reminderService.sendDueReminders(at(2031, 7, 11, 13, 53));
 
         List<Notification> list = notificationsOf(userId);
-        assertThat(list).hasSize(2);
-        assertThat(list.get(0).getMessage()).isEqualTo("27분 뒤 일정: 7월 11일 14:20 회의");
-    }
-
-    @Test
-    void wordingOfTimeLeft() {
-        assertThat(ReminderService.leftText(5)).isEqualTo("5분 뒤");
-        assertThat(ReminderService.leftText(60)).isEqualTo("1시간 뒤");
-        assertThat(ReminderService.leftText(90)).isEqualTo("1시간 30분 뒤");
-        assertThat(ReminderService.leftText(1440)).isEqualTo("하루 뒤");
+        assertThat(list).extracting(Notification::getMessage)
+                .containsExactly("일정 알림 · 7월 11일 14:20 회의", "일정 알림 · 7월 11일 14:00 회의");
     }
 
     @Test

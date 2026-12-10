@@ -10,7 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-// 회원에게 보여 줄 알림 하나 (notifications 표의 한 줄). 예: "10분 뒤 일정: 12월 9일 14:00 치과".
+// 회원에게 보여 줄 알림 하나 (notifications 표의 한 줄). 예: "일정 알림 · 12월 9일 14:00 치과".
 // 종 버튼을 누르면 내 알림이 최근 것부터 보인다. 회원 번호로 빨리 찾도록 색인을 걸었다.
 // idx_notifications_user_read 는 종 버튼이 1분마다 묻는 "안 읽은 알림 수"(회원 번호 + 읽은 시각이 빈 것)를 색인만 보고 세게 한다
 @Entity
