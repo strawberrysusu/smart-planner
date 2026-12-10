@@ -7,7 +7,7 @@
 #
 # 하는 일
 #   1. 스왑 2GB (메모리 1GB 서버. 앱 512MB + DB 384MB 상한이라 넘칠 때 받아 줄 곳)
-#   2. 업데이트 전부(커널 포함)와 도커·nginx·certbot 설치
+#   2. 업데이트 전부(커널 포함)와 도커·nginx·certbot 설치, nginx 버전 숨기기
 #   3. 이 서버에 필요 없는 상주 프로그램 끄기 (메모리를 50MB 남짓 돌려받는다)
 #   4. 보안 업데이트를 새벽에 깔고, 다시 켜야 하면 05:00(한국)에 스스로 다시 켜기
 #   5. ssh 조이기 (root 로그인 끔, ubuntu 만, X11 끔, 인증 시도 3번)
@@ -38,6 +38,9 @@ sudo -E apt-get -y -q -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--fo
 sudo -E apt-get -y -q -o Dpkg::Options::=--force-confold install docker.io docker-compose-v2 nginx certbot python3-certbot-nginx
 sudo -E apt-get -y -q autoremove --purge
 sudo systemctl enable --now docker nginx > /dev/null 2>&1
+# nginx 가 오류 화면과 머리글에 자기 버전을 내보이지 않게 한다
+sudo sed -i -E 's/^(\s*)# ?server_tokens off;/\1server_tokens off;/' /etc/nginx/nginx.conf
+sudo nginx -t > /dev/null 2>&1 && sudo systemctl reload nginx
 
 echo "[3/7] 필요 없는 상주 프로그램 끄기"
 # multipathd = 여러 경로 디스크용, ModemManager = 모뎀용, udisks2 = 꽂는 디스크용, fwupd-refresh = 펌웨어 확인용.

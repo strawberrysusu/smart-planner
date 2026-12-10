@@ -206,8 +206,11 @@ if [ "$(wc -c < "$TMP/new.jar")" -lt 10000000 ]; then
 fi
 
 # ---------- 3. DB 백업 (실패하면 바꾸지 않는다) ----------
-if ! bash ./backup-db.sh >> state/auto-deploy.log 2>&1; then
-  give_up_or_retry "DB 백업에 실패해서 새 버전을 올리지 않았습니다."
+# 처음 올릴 때(서버에 jar 가 아직 없을 때)는 DB 에 표가 없어서 백업이 실패하고, 지킬 데이터도 없으므로 건너뛴다
+if [ -f app/smart-planner.jar ]; then
+  if ! bash ./backup-db.sh >> state/auto-deploy.log 2>&1; then
+    give_up_or_retry "DB 백업에 실패해서 새 버전을 올리지 않았습니다."
+  fi
 fi
 
 # ---------- 4. jar 바꿔 끼우고 다시 켜기 ----------
