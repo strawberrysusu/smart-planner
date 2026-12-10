@@ -1,0 +1,18 @@
+# 컨테이너가 서버의 메타데이터 주소(169.254.169.254)에 닿지 못하게 막는다.
+# 막지 않으면 앱 안의 코드가 이 서버의 AWS 임시 열쇠를 받아 갈 수 있다. 서버 자신(호스트)은 그대로 닿는다.
+# 도커가 켜질 때마다 같이 켜져서 규칙을 다시 넣는다 (deploy/setup-server.sh 가 놓고 켠다)
+# 놓을 곳: /etc/systemd/system/planner-block-imds.service
+[Unit]
+Description=Block containers from the instance metadata service (169.254.169.254)
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'iptables -C DOCKER-USER -d 169.254.169.254/32 -j DROP 2>/dev/null || iptables -I DOCKER-USER -d 169.254.169.254/32 -j DROP'
+ExecStop=/bin/sh -c 'iptables -D DOCKER-USER -d 169.254.169.254/32 -j DROP 2>/dev/null || true'
+
+[Install]
+WantedBy=docker.service

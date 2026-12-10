@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 플래너 DB(smart_planner)를 이 폴더의 backups/ 에 백업한다. VocaMaster 의 DB 는 건드리지 않는다.
+# 플래너 DB(smart_planner)를 이 폴더의 backups/ 에 백업한다.
 #
 # 쓰는 법 (서버의 /home/ubuntu/smart-planner 에서):
 #   bash backup-db.sh
@@ -9,16 +9,17 @@
 #   그래서 실패한 백업이 "최근 10개"에 섞여서 좋은 백업을 밀어내지 않는다.
 # - 검사: 마지막 줄이 "Dump completed" 인지, users 표를 만드는 줄이 들어 있는지.
 # - 성공하면 "BACKUP-OK 파일 (크기)" 를, 실패하면 "BACKUP-FAILED: 까닭" 을 찍고 1 로 끝난다.
-# - 정식 이름의 백업은 최근 10개만 남긴다 (KEEP 로 바꿀 수 있다).
+# - 정식 이름의 백업은 최근 60개만 남긴다 (KEEP 로 바꿀 수 있다).
+#   매일 04:10 의 백업(planner-backup.timer)과 자동 배포 직전의 백업이 같은 곳에 쌓이므로 넉넉히 둔다.
 #
 # MySQL 관리자 비밀번호는 MySQL 컨테이너 안의 환경변수를 컨테이너 안에서만 쓴다 (화면에 나오지 않는다).
-# --single-transaction 이라 VocaMaster 의 표를 잠그지 않는다.
+# --single-transaction 이라 백업하는 동안에도 표를 잠그지 않는다 (앱을 멈추지 않아도 된다).
 set -euo pipefail
 
 # 내 PC 에서 연습할 때는 DOCKER=docker, MYSQL_CONTAINER=다른이름 처럼 바꿔서 실행할 수 있다
 DOCKER="${DOCKER:-sudo -n docker}"
-MYSQL_CONTAINER="${MYSQL_CONTAINER:-vocamaster-aws-mysql-1}"
-KEEP="${KEEP:-10}"
+MYSQL_CONTAINER="${MYSQL_CONTAINER:-smart-planner-mysql}"
+KEEP="${KEEP:-60}"
 
 cd "$(dirname "$0")"
 mkdir -p backups
@@ -56,5 +57,7 @@ fi
 mv "$PART" "$FINAL"
 echo "BACKUP-OK $FINAL ($(wc -c < "$FINAL") bytes)"
 
-# 정식 이름(검사를 통과한 것)만 세어서 최근 KEEP 개만 남긴다
-ls -1t backups/smart_planner-*.sql.gz | tail -n +"$((KEEP + 1))" | xargs -r rm --
+# 정식 이름(검사를 통과한 것)만 세어서 최근 KEEP 개만 남긴다 (KEEP=0 이면 지우지 않는다)
+if [ "$KEEP" -gt 0 ]; then
+  ls -1t backups/smart_planner-*.sql.gz | tail -n +"$((KEEP + 1))" | xargs -r rm --
+fi

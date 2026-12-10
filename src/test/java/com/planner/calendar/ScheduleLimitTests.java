@@ -38,7 +38,7 @@ import com.planner.support.TestAccounts;
 import com.planner.support.Together;
 
 // 독립 리뷰 F6: 일정을 끝없이 넣을 수 있었고, 회원 번호로 일정을 찾는 색인이 없어서 달력을 열 때마다 표 전체를 읽었다.
-// VocaMaster 와 같이 쓰는 MySQL 이 느려질 수 있다. 하루 50개·모두 5000개로 막고, 색인을 건다
+// MySQL 이 커지고 느려질 수 있다. 하루 50개·모두 5000개로 막고, 색인을 건다
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureTestDatabase

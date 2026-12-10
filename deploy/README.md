@@ -1,13 +1,25 @@
 # deploy 폴더
 
-운영 서버(VocaMaster와 같은 AWS Lightsail 서버)에 스마트 플래너를 올릴 때 쓰는 파일입니다. 순서와 명령은 [docs/deploy.md](../docs/deploy.md)에 있습니다.
+플래너 전용 운영 서버(AWS Lightsail 인스턴스 `planner-prod`, 내 PC 의 ssh 별칭 `planner-aws`)에 놓는 파일입니다. 순서와 명령은 [docs/deploy.md](../docs/deploy.md)에 있습니다. 2026-12-11 에 VocaMaster 서버에서 이 전용 서버로 옮겼고, 지금은 VocaMaster 와 아무것도 같이 쓰지 않습니다.
 
-| 파일 | 서버에 놓는 곳 | 하는 일 |
+서버에서는 모두 `/home/ubuntu/smart-planner` 에 둡니다(`nginx/`, `systemd/` 폴더 포함). 자동 배포는 jar 만 바꿉니다. 이 폴더의 파일이 바뀌면 서버 관리자가 손으로 올립니다(docs/deploy.md "deploy 파일을 고쳤을 때").
+
+| 파일 | 서버에서 쓰는 곳 | 하는 일 |
 |---|---|---|
-| `compose.yml` | `/home/ubuntu/smart-planner/compose.yml` | 플래너 컨테이너 하나 (자바 실행기 이미지 + 내 PC에서 만든 jar, 127.0.0.1:8090, 메모리 512MB) |
-| `planner.env.example` | `/home/ubuntu/smart-planner/planner.env` 로 복사해서 채움 (chmod 600) | DB 주소·계정·비밀번호, 운영 설정 켜기, 메일 설정 |
-| `create-db.sh` | `/home/ubuntu/smart-planner/create-db.sh` | VocaMaster의 MySQL 컨테이너 안에 `smart_planner` DB와 `planner` 계정 만들기 (처음 한 번) |
+| `setup-server.sh` | 처음 한 번 실행 (다시 해도 됨) | 스왑, 업데이트, 도커·nginx·certbot 설치, 필요 없는 상주 프로그램 끄기, 새벽 자동 업데이트·재시작, ssh 조이기, 컨테이너의 메타데이터 주소 막기 |
+| `compose.yml` | `docker compose` 가 읽음 | 컨테이너 둘: 앱 `smart-planner`(512MB, CPU 1.5, 127.0.0.1:8090) + 전용 MySQL `smart-planner-mysql`(384MB, CPU 1, 도커 볼륨 `mysql-data`) |
+| `planner.env.example` | `planner.env` 로 복사해서 채움 (chmod 600) | 앱의 DB 주소·계정·비밀번호, 운영 설정 켜기, 메일 설정 |
+| `mysql.env.example` | `mysql.env` 로 만듦 (chmod 600) | MySQL 관리자(root) 비밀번호 |
+| `create-db.sh` | 처음 한 번 | 전용 MySQL 안에 `smart_planner` DB 와 앱 계정 `planner` 만들기 |
+| `backup-db.sh` | 매일 04:10 KST, 자동 배포 직전, 손으로 | DB 를 `backups/` 에 백업 (끝까지 된 것만, 최근 60개) |
+| `restore-db.sh` | 손으로만 (사용자에게 묻고 나서) | 백업 파일로 DB 를 통째로 되돌리기 |
+| `auto-deploy.sh` | 1분마다 (`planner-autodeploy.timer`) | 깃허브 릴리스 `live` 에 새 빌드가 있으면 받아서 바꿔 끼우고, 안 켜지면 이전 버전으로 되돌리기 |
+| `systemd/planner-autodeploy.service`, `.timer` | `/etc/systemd/system/` | 자동 배포를 1분마다 부르기 |
+| `systemd/planner-backup.service`, `.timer` | `/etc/systemd/system/` | 매일 04:10 KST 백업 |
+| `systemd/planner-block-imds.service` | `/etc/systemd/system/` | 컨테이너가 메타데이터 주소(169.254.169.254)에 닿지 못하게 막기 |
+| `nginx/00-reject.http-only.conf` | `/etc/nginx/sites-available/00-reject` (인증서 받기 전에만) | 모르는 이름·IP 직접 접속 거절 (80번만) |
+| `nginx/00-reject.conf` | `/etc/nginx/sites-available/00-reject` (인증서 받은 뒤) | 모르는 이름·IP 직접 접속 거절 (80번 444, 443번 TLS 거절) |
 | `nginx/smart-planner.http-only.conf` | `/etc/nginx/sites-available/smart-planner` (인증서 받기 전에만) | 80번만 열어 인증서를 받게 하기 |
-| `nginx/smart-planner.conf` | `/etc/nginx/sites-available/smart-planner` (인증서 받은 뒤) | 80번은 https로 보내고, 443번은 127.0.0.1:8090으로 넘기기 |
+| `nginx/smart-planner.conf` | `/etc/nginx/sites-available/smart-planner` (인증서 받은 뒤) | 80번은 https 로 보내고, 443번은 127.0.0.1:8090 으로 넘기기. 가입·로그인 요청 수 제한, `/deploy-status.json` |
 
-여기 있는 값은 모두 견본입니다. 진짜 비밀번호는 서버의 `planner.env`에만 둡니다.
+여기 있는 값은 모두 견본입니다. 진짜 비밀번호는 서버의 `planner.env` 와 `mysql.env` 에만 둡니다.
