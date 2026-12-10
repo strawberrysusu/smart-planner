@@ -1,0 +1,12 @@
+# 1분마다 새 빌드가 있는지 본다 (매분 20초)
+# 놓을 곳: /etc/systemd/system/planner-autodeploy.timer
+# 켜기: sudo systemctl enable --now planner-autodeploy.timer     멈추기: sudo systemctl stop planner-autodeploy.timer
+[Unit]
+Description=smart-planner auto deploy, every minute
+
+[Timer]
+OnCalendar=*:*:20
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

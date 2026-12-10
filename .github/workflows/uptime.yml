@@ -1,0 +1,57 @@
+# 사이트가 살아 있는지 서버 바깥(깃허브)에서 30분마다 본다.
+# 실패하면 깃허브가 이 파일의 시간표(cron)를 마지막으로 고친 사람에게 메일을 보낸다 (깃허브 알림 설정 기본값).
+# 보는 것: 첫 화면 200, API 가 대답함(로그인 안 한 요청 401), DB 가 대답함(없는 계정 로그인 401),
+#          인증서가 14일 넘게 남음, 마지막 자동 배포 결과(참고만)
+# 고칠 곳은 docs/deploy.md "잘 안 될 때".
+name: 사이트 살아 있나 (30분마다)
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: 사이트·DB·인증서 확인
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      HOST: smart-planner.duckdns.org
+    steps:
+      - name: 확인
+        run: |
+          set -uo pipefail
+          url="https://$HOST"
+          fail=0
+          get() { curl -s -o /dev/null -m 20 --retry 2 --retry-delay 15 --retry-all-errors -w '%{http_code}' "$@"; }
+
+          code="$(get "$url/")"
+          echo "첫 화면: $code (기대 200)"; [ "$code" = 200 ] || fail=1
+
+          code="$(get "$url/api/auth/me")"
+          echo "API, 로그인 안 함: $code (기대 401)"; [ "$code" = 401 ] || fail=1
+
+          # 없는 계정으로 로그인해 본다. 앱이 DB 에서 찾아보고 401 을 내면 DB 도 살아 있는 것이다
+          code="$(get -X POST -H 'X-Requested-With: fetch' -H 'Content-Type: application/json' \
+            --data '{"email":"uptime-check@example.com","password":"not-a-real-password"}' "$url/api/auth/login")"
+          echo "DB, 없는 계정 로그인: $code (기대 401)"; [ "$code" = 401 ] || fail=1
+
+          end="$(echo | openssl s_client -connect "$HOST:443" -servername "$HOST" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)"
+          if [ -n "$end" ]; then
+            left=$(( ( $(date -d "$end" +%s) - $(date +%s) ) / 86400 ))
+            echo "인증서: ${left}일 남음 ($end, 기대 14일 이상)"; [ "$left" -ge 14 ] || fail=1
+          else
+            echo "인증서: 읽지 못함"; fail=1
+          fi
+
+          echo "마지막 자동 배포: $(curl -s -m 20 "$url/deploy-status.json" || echo '읽지 못함')"
+
+          if [ "$fail" != 0 ]; then
+            echo "### ❌ 사이트 확인 실패 — docs/deploy.md '잘 안 될 때'를 보세요" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::사이트 확인 실패"
+            exit 1
+          fi
+          echo "### ✅ 사이트·DB·인증서 정상" >> "$GITHUB_STEP_SUMMARY"
