@@ -11,6 +11,10 @@
 # - 서버에 들어가는 열쇠는 깃허브에 없다. 서버가 1분마다 릴리스 "live" 를 보고 스스로 받아 간다
 #   (deploy/auto-deploy.sh, docs/deploy.md "자동 배포").
 # - docs/, deploy/, .md 파일만 바뀐 커밋은 사이트가 달라지지 않으므로 돌지 않는다.
+# - DB 새로 만들기: 표의 구조를 바꾼 코드(있던 열을 바꾸거나 지움, 중복 금지를 풂)를 올린 뒤에는
+#   Actions → 이 워크플로 → Run workflow 에서 "DB 새로 만들기"를 체크하고 실행한다.
+#   가입한 계정과 일정이 모두 지워지고, 서버가 새 코드대로 표를 처음부터 만든다 (지우기 전에 백업한다).
+#   평소처럼 올린 것은 DB 를 지우지 않는다.
 name: 테스트·빌드·사이트 반영
 
 on:
@@ -26,6 +30,11 @@ on:
       - 'deploy/**'
       - '**/*.md'
   workflow_dispatch:
+    inputs:
+      reset_db:
+        description: 'DB 새로 만들기 — 가입한 계정·일정이 모두 지워집니다. 표의 구조를 바꾼 뒤에만 체크하세요'
+        type: boolean
+        default: false
 
 # 기본은 읽기만. 릴리스에 올리는 2번 일만 쓰기 권한을 받는다
 permissions:
@@ -111,14 +120,17 @@ jobs:
       - name: 릴리스 "live" 에 올리기
         env:
           GH_TOKEN: ${{ github.token }}
+          # Run workflow 에서 "DB 새로 만들기"를 체크했을 때만 true. 평소처럼 올린 것은 언제나 false
+          RESET_DB: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_db == true }}
         run: |
           set -euo pipefail
           short="${GITHUB_SHA::7}"
+          reset="false"; [ "$RESET_DB" = "true" ] && reset="true"
           jar="smart-planner-${short}.jar"
           cp build/libs/smart-planner.jar "$jar"
           sha="$(sha256sum "$jar" | cut -d' ' -f1)"
-          printf '{"commit":"%s","jar":"%s","sha256":"%s","run":%s,"builtAt":"%s","runUrl":"%s"}\n' \
-            "$GITHUB_SHA" "$jar" "$sha" "$GITHUB_RUN_NUMBER" "$(date '+%Y-%m-%d %H:%M:%S KST')" \
+          printf '{"commit":"%s","jar":"%s","sha256":"%s","run":%s,"resetDb":%s,"builtAt":"%s","runUrl":"%s"}\n' \
+            "$GITHUB_SHA" "$jar" "$sha" "$GITHUB_RUN_NUMBER" "$reset" "$(date '+%Y-%m-%d %H:%M:%S KST')" \
             "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > build-info.json
           cat build-info.json
 
@@ -153,17 +165,23 @@ jobs:
           short="${GITHUB_SHA::7}"
           echo "기다리는 빌드: $short"
           for i in $(seq 1 72); do
-            live="$(curl -fsS --max-time 10 "$SITE_URL/version.json" 2>/dev/null | jq -r '.commit // empty' 2>/dev/null || true)"
-            if [ "$live" = "$GITHUB_SHA" ]; then
+            # 커밋과 실행 번호가 둘 다 맞아야 "이번 빌드가 올라갔다"로 본다 (같은 커밋을 다시 돌린 것과 구분한다)
+            ver="$(curl -fsS --max-time 10 "$SITE_URL/version.json" 2>/dev/null || true)"
+            live="$(echo "$ver" | jq -r '.commit // empty' 2>/dev/null || true)"
+            live_run="$(echo "$ver" | jq -r '.run // empty' 2>/dev/null || true)"
+            status="$(curl -fsS --max-time 10 "$SITE_URL/deploy-status.json" 2>/dev/null || true)"
+            st_commit="$(echo "$status" | jq -r '.commit // empty' 2>/dev/null || true)"
+            st_run="$(echo "$status" | jq -r '.run // empty' 2>/dev/null || true)"
+            st_state="$(echo "$status" | jq -r '.state // empty' 2>/dev/null || true)"
+            msg="$(echo "$status" | jq -r '.message // empty' 2>/dev/null || true)"
+            if [ "$live" = "$GITHUB_SHA" ] && [ "$live_run" = "$GITHUB_RUN_NUMBER" ]; then
               echo "### ✅ 사이트에 올라갔습니다" >> "$GITHUB_STEP_SUMMARY"
-              echo "$SITE_URL 에서 새로 고침하면 보입니다. (빌드 $short)" >> "$GITHUB_STEP_SUMMARY"
-              echo "사이트에 올라갔습니다 (빌드 $short)"
+              echo "$SITE_URL 에서 새로 고침하면 보입니다. (빌드 $short, 실행 $GITHUB_RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+              if [ "$st_run" = "$GITHUB_RUN_NUMBER" ] && [ -n "$msg" ]; then echo "$msg" >> "$GITHUB_STEP_SUMMARY"; fi
+              echo "사이트에 올라갔습니다 (빌드 $short, 실행 $GITHUB_RUN_NUMBER) $msg"
               exit 0
             fi
-            status="$(curl -fsS --max-time 10 "$SITE_URL/deploy-status.json" 2>/dev/null || true)"
-            if [ -n "$status" ] && [ "$(echo "$status" | jq -r '.commit // empty' 2>/dev/null)" = "$GITHUB_SHA" ] \
-                && [ "$(echo "$status" | jq -r '.state // empty' 2>/dev/null)" != "ok" ]; then
-              msg="$(echo "$status" | jq -r '.message // empty' 2>/dev/null)"
+            if [ "$st_commit" = "$GITHUB_SHA" ] && [ "$st_run" = "$GITHUB_RUN_NUMBER" ] && [ -n "$st_state" ] && [ "$st_state" != "ok" ]; then
               echo "### ❌ 사이트에 올라가지 않았습니다" >> "$GITHUB_STEP_SUMMARY"
               echo "$msg" >> "$GITHUB_STEP_SUMMARY"
               echo "테스트는 통과했지만 서버에서 새 버전이 켜지지 않았습니다. 서버 관리자에게 이 화면 주소를 보내 주세요." >> "$GITHUB_STEP_SUMMARY"
