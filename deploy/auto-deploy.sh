@@ -93,7 +93,7 @@ recreate_app() {
 }
 
 # 새 jar 가 자기 빌드 번호(version.json)를 내놓고 API 도 대답하면 "켜졌다"로 본다.
-# 컨테이너가 두 번 넘게 죽었다 살아나면 기다리지 않고 실패로 본다
+# 컨테이너가 두 번 이상 다시 켜지면(켜지다 죽으면 도커가 다시 켠다) 기다리지 않고 실패로 본다
 wait_new_version() {
   local waited=0 body
   while [ "$waited" -lt "$WAIT_SECONDS" ]; do
@@ -206,8 +206,11 @@ if [ "$(wc -c < "$TMP/new.jar")" -lt 10000000 ]; then
 fi
 
 # ---------- 3. DB 백업 (실패하면 바꾸지 않는다) ----------
-if ! bash ./backup-db.sh >> state/auto-deploy.log 2>&1; then
-  give_up_or_retry "DB 백업에 실패해서 새 버전을 올리지 않았습니다."
+# 처음 올릴 때(서버에 jar 가 아직 없을 때)는 DB 에 표가 없어서 백업이 실패하고, 지킬 데이터도 없으므로 건너뛴다
+if [ -f app/smart-planner.jar ]; then
+  if ! bash ./backup-db.sh >> state/auto-deploy.log 2>&1; then
+    give_up_or_retry "DB 백업에 실패해서 새 버전을 올리지 않았습니다."
+  fi
 fi
 
 # ---------- 4. jar 바꿔 끼우고 다시 켜기 ----------

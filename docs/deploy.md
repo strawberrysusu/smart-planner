@@ -1,404 +1,440 @@
 # 배포 순서서 (smart-planner.duckdns.org)
 
-스마트 플래너를 VocaMaster가 돌고 있는 운영 서버(AWS Lightsail, 2GB) 한 대에 같이 올리는 순서입니다. 명령은 그대로 복사해서 씁니다. 왜 이렇게 했는지는 [팀원용 설명 07번](explain/07-deploy.md)에 있습니다.
+스마트 플래너는 **플래너 전용 서버** 한 대에서 돕니다(AWS Lightsail 인스턴스 `planner-prod`). 2026-12-11 에 VocaMaster 서버에서 옮겼고, 지금은 VocaMaster 와 아무것도 같이 쓰지 않습니다. 평소의 배포는 자동입니다. `main` 에 올리면 깃허브가 테스트하고 jar 를 만들고, 서버가 스스로 받아 갑니다(아래 "자동 배포").
+
+이 문서에는 자동 배포가 도는 방식, 서버를 처음부터 다시 세우는 순서, 문제가 생겼을 때 치는 명령을 모았습니다. 명령은 그대로 복사해서 씁니다. 왜 이렇게 했는지는 [팀원용 설명 07번](explain/07-deploy.md)에 있습니다.
 
 ## 한눈에
 
 ```
-브라우저 ──https──▶ nginx (서버에 직접 설치, 80·443)
-                     ├─ vocamaster-app.duckdns.org ──▶ 127.0.0.1:8080  VocaMaster 앱 컨테이너 (그대로)
-                     ├─ smart-planner.duckdns.org ───▶ 127.0.0.1:8090  smart-planner 컨테이너 (새로)
-                     └─ 그 밖의 이름·IP 직접 접속 ──▶ 거절 (VocaMaster 파일의 기본 블록, 그대로)
+누가 main 에 올림 ──▶ 깃허브 Actions: 테스트 → jar 빌드 → 릴리스 "live" 에 올림
+                                                        │ 서버가 1분마다 보고 받아 감
+브라우저 ──https──▶ nginx (서버에 직접 설치, 80·443)      ▼
+                     ├─ smart-planner.duckdns.org ──▶ 127.0.0.1:8090  smart-planner 상자 (jar)
+                     └─ 그 밖의 이름·IP 직접 접속 ──▶ 거절 (00-reject)
 
-smart-planner 컨테이너 ──도커 네트워크 vocamaster-aws_default──▶ vocamaster-aws-mysql-1 안의 smart_planner DB (새로)
+smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ smart-planner-mysql 상자 (데이터: 볼륨 smart-planner_mysql-data)
 ```
 
 | 무엇 | 어디 |
 |---|---|
-| 서버 접속 | 내 PC에서 `ssh vocamaster-aws` |
-| 플래너 폴더 | `/home/ubuntu/smart-planner` (`compose.yml`, `planner.env`, `create-db.sh`, `backup-db.sh`, `restore-db.sh`, `app/`, `backups/`, `nginx/`) |
-| DB 백업·되돌리기 | `bash backup-db.sh` (끝까지 된 것만 `backups/`에 최근 10개), `bash restore-db.sh <파일>` (사용자에게 묻고 나서만) |
-| 실행 중인 jar | `/home/ubuntu/smart-planner/app/smart-planner.jar` (바로 전 것은 `smart-planner.jar.prev`) |
-| 비밀값 | `/home/ubuntu/smart-planner/planner.env` (chmod 600, 서버에만) |
-| 컨테이너 | `smart-planner` (이미지 `eclipse-temurin:17-jre`, 메모리 상한 512MB, 127.0.0.1:8090) |
-| DB | VocaMaster MySQL 컨테이너 안의 `smart_planner` DB, 계정 `planner` |
-| nginx 파일 | `/etc/nginx/sites-available/smart-planner` (→ `sites-enabled`에 링크) |
-| 인증서 | `/etc/letsencrypt/live/smart-planner.duckdns.org/` (certbot, nginx 방식, 갱신 때 nginx reload) |
+| 서버 | Lightsail 인스턴스 `planner-prod` (서울 a, Ubuntu 24.04, 메모리 1GB, CPU 2, SSD 40GB, 월 7달러), 고정 IP `planner-ip` |
+| 서버 접속 | 내 PC 에서 `ssh planner-aws` (열쇠 `~/.ssh/planner_aws`, 내 PC 에만 있음). 내 PC 를 못 쓸 때는 Lightsail 콘솔의 "Connect using SSH"(브라우저) |
+| 서버 시계 | UTC (한국 시간보다 9시간 늦음). 앱 기록·백업 파일 이름·자동 배포 기록은 한국 시간 |
+| 플래너 폴더 | `/home/ubuntu/smart-planner` (`deploy/` 의 파일들 + `planner.env`, `mysql.env`, `app/`, `backups/`, `state/`) |
+| 실행 중인 jar | `app/smart-planner.jar` (바로 전 것은 `app/smart-planner.jar.prev`) |
+| 비밀값 | `planner.env`(앱의 DB 비밀번호 등), `mysql.env`(MySQL 관리자 비밀번호). 둘 다 chmod 600, 서버에만 |
+| 상자 | `smart-planner` (앱, 메모리 512MB, CPU 1.5, 127.0.0.1:8090), `smart-planner-mysql` (DB, 메모리 384MB, CPU 1) |
+| DB | `smart-planner-mysql` 안의 `smart_planner`, 앱 계정 `planner` |
+| nginx 파일 | `/etc/nginx/sites-available/00-reject`, `/etc/nginx/sites-available/smart-planner` (→ `sites-enabled` 에 링크) |
+| 인증서 | `/etc/letsencrypt/live/smart-planner.duckdns.org/` (certbot, nginx 방식, 자동 갱신, 이메일 없이 등록) |
+| 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://smart-planner.duckdns.org/deploy-status.json` |
+| 백업 | `planner-backup.timer`(매일 04:10 KST)와 자동 배포 직전. `backups/` 에 최근 60개 |
+| 바깥에서 확인 | 깃허브 Actions "사이트 살아 있나 (30분마다)"(`uptime.yml`). 실패하면 이 파일의 시간표(cron)를 마지막으로 고친 사람(지금은 저장소 주인)에게 메일 |
+| 업데이트 | 보안 업데이트를 04:00~04:20 KST 에 깔고, 다시 켜야 하면 05:00 KST 에 스스로 다시 켬 |
 
-## VocaMaster를 지키는 규칙
+## 규칙
 
-이 문서의 명령은 VocaMaster를 멈추지 않습니다. 아래를 지킵니다.
+1. **플래너 일로 `vocamaster-aws`(VocaMaster 서버)에 접속하지 않습니다.** 이 문서의 서버 명령은 모두 `ssh planner-aws` 안에서 칩니다. 예외는 아래 "옛 서버에 남은 것"의 정리 하나이고, 그때는 서버 주인의 허락을 받고 VocaMaster 의 규칙을 따릅니다.
+2. `docker compose` 는 `/home/ubuntu/smart-planner` 폴더에서만 실행하고, 하나만 다룰 때는 서비스 이름(`smart-planner` 또는 `mysql`)을 붙입니다. **`docker compose down -v` 는 쓰지 않습니다.** `-v` 는 DB 볼륨까지 지워서 데이터가 모두 사라집니다. `docker system prune --volumes`, `docker volume rm` 도 쓰지 않습니다.
+3. nginx 는 바꾸기 전에 백업하고, `sudo nginx -t` 가 통과할 때만 `sudo systemctl reload nginx` 를 합니다. **`nginx -t` 가 실패한 채로 서버를 떠나지 않습니다.** 그대로 두면 인증서 갱신과 다음 재시작이 실패합니다.
+4. certbot 은 언제나 `-d smart-planner.duckdns.org` 또는 `--cert-name smart-planner.duckdns.org` 를 붙여서 씁니다.
+5. `compose.yml` 의 포트는 언제나 `127.0.0.1:` 로 시작합니다. 빼면 도커가 그 문을 서버의 모든 주소에 엽니다.
+6. 비밀번호와 백업 내용은 화면·채팅·깃허브에 내지 않습니다. 아래 명령은 비밀값을 화면에 내지 않게 짜여 있습니다.
+7. 손으로 jar 나 DB 를 바꾸는 동안에는 자동 배포를 멈추고(`sudo systemctl stop planner-autodeploy.timer`), 끝나면 다시 켭니다(`sudo systemctl start planner-autodeploy.timer`).
+8. 무언가를 바꾼 뒤에는 "확인 명령"의 처음 세 줄로 사이트·API·DB 가 대답하는지 봅니다.
 
-1. `docker compose`는 `/home/ubuntu/smart-planner` 폴더 안에서만 실행합니다. 이 폴더의 compose는 이름이 `smart-planner`라서 VocaMaster 컨테이너를 건드리지 않습니다. `/home/ubuntu/vocamaster-aws`에서는 아무것도 실행하지 않습니다.
-2. VocaMaster 컨테이너(`vocamaster-aws-app-1`, `vocamaster-aws-mysql-1`, `vocamaster-aws-redis-1`)를 다시 켜거나 멈추지 않습니다. MySQL 컨테이너에는 `exec`로 SQL만 넣습니다.
-3. nginx는 바꾸기 전에 백업하고, `sudo nginx -t`가 경고 없이 통과할 때만 `sudo systemctl reload nginx`를 합니다. `restart`는 쓰지 않습니다. 사람이 VocaMaster 파일(`/etc/nginx/sites-enabled/vocamaster`)과 `/etc/nginx/nginx.conf`를 고치지 않습니다(certbot이 인증서를 받거나 갱신하는 동안 확인용 줄을 잠깐 넣었다가 스스로 되돌리는 것은 예외). **`nginx -t`가 실패한 채로 서버를 떠나지 않습니다.** 그 상태로 두면 VocaMaster 인증서 갱신과 다음 nginx 재시작이 실패합니다.
-4. certbot은 언제나 `-d smart-planner.duckdns.org` 또는 `--cert-name smart-planner.duckdns.org`를 붙여서 씁니다. 이름 없는 `certbot --nginx`는 VocaMaster 파일까지 고칠 수 있으므로 쓰지 않습니다.
-5. 무언가를 바꾼 뒤에는 VocaMaster 주소가 그대로 200인지 봅니다(아래 "VocaMaster 확인").
-6. 플래너 컨테이너에는 상한이 걸려 있습니다(`deploy/compose.yml`): CPU 코어 반 개, 메모리 512MB(스왑 없음), 서버 메모리가 모자라면 VocaMaster보다 먼저 꺼짐, 읽기 전용 파일. nginx는 가입·로그인 요청을 주소마다 1분에 60번(한꺼번에 30번 더)까지만 넘깁니다. 그래도 `free -m`의 available이 250MB 밑으로 떨어지면 플래너를 멈추고(`cd ~/smart-planner && sudo -n docker compose stop`) 상황을 알립니다.
-7. VocaMaster 백업이 도는 04:30 KST 앞뒤 10분과, 사용자의 면접 당일·직전에는 배포하지 않습니다.
-8. 비밀번호·IP·백업 내용은 채팅에 출력하지 않습니다. 아래 명령은 비밀값을 화면에 내지 않게 짜여 있습니다.
+## 자동 배포
 
-VocaMaster 확인 (서버 안에서, 바꾼 뒤마다):
+`main` 에 커밋이 올라오면(직접 올리기, 웹에서 파일 올리기, PR 합치기 모두) 이렇게 지나갑니다. `docs/`, `deploy/`, `.md` 파일만 바뀐 커밋은 사이트와 상관없어서 돌지 않습니다.
 
-```bash
-curl -sS -o /dev/null -w 'vocamaster %{http_code}\n' --resolve vocamaster-app.duckdns.org:443:127.0.0.1 https://vocamaster-app.duckdns.org/app/
-```
+1. 깃허브 Actions `테스트·빌드·사이트 반영`(`.github/workflows/deploy.yml`)의 **1. 테스트**: `./gradlew test` 와 `frontend` 의 `npm test`. 하나라도 실패하면 여기서 멈추고 사이트는 그대로입니다. PR 을 열면 이 단계만 돕니다.
+2. **2. 빌드**: 화면까지 든 jar 를 만들어 저장소의 릴리스 `live` 에 `smart-planner-<커밋 7자리>.jar` 와 `build-info.json`(커밋, jar 이름, 지문 sha256, 실행 번호)을 올립니다. jar 안에는 `version.json` 이 들어 있어서 사이트의 `/version.json` 으로 어느 커밋인지 보입니다.
+3. 서버의 `planner-autodeploy.timer` 가 1분마다 `auto-deploy.sh` 를 부릅니다. 새 `build-info.json` 이 보이면 jar 를 받아 지문을 맞춰 보고, DB 를 백업하고, jar 를 바꿔 끼운 뒤 앱 상자만 새로 만듭니다(DB 상자는 그대로). 새 버전이 `/version.json` 으로 자기 커밋을 대답하고 API 가 대답하면 끝입니다. 3분 안에 대답하지 않거나 상자가 두 번 이상 다시 켜지면(켜지다 죽으면 도커가 다시 켜므로) 이전 jar 로 되돌립니다. 결과를 `/deploy-status.json` 에 적습니다.
+4. **3. 사이트 확인**: 사이트의 `/version.json` 이 이번 커밋으로 바뀌면 ✅, 서버가 되돌렸다고 적었거나 12분이 지나면 ❌ 입니다.
 
-`vocamaster 200`이 나오면 됩니다. 서버 안에서 `https://127.0.0.1`로 직접 부르면 VocaMaster의 "모르는 이름 거절" 규칙 때문에 실패하는 것이 정상이라 `--resolve`를 씁니다.
+보통 `main` 에 올리고 5~8분 뒤 사이트가 바뀝니다. 바꾸는 동안 15~20초쯤 502 가 날 수 있습니다.
 
-## 처음 한 번
+지키는 것:
 
-### 0단계. 점검 (읽기만 함)
+- 깃허브에는 서버에 들어올 열쇠가 없습니다. 서버가 깃허브에서 받아 오기만 합니다. 저장소에 글을 쓸 수 있는 사람도 서버에는 들어올 수 없습니다.
+- 자동으로 바뀌는 것은 jar 하나뿐입니다. `deploy/` 의 파일(스크립트, `compose.yml`, nginx 설정)과 비밀값 파일은 서버 관리자가 손으로만 바꿉니다(아래 "deploy 파일을 고쳤을 때").
+- 받은 jar 는 `build-info.json` 의 지문과 같아야 쓰고, 바꾸기 전에 DB 를 백업합니다. 백업이 안 되면 바꾸지 않습니다.
+- 되돌릴 때 DB 는 되돌리지 않습니다. 그래서 새 열은 비워 둘 수 있게(NULL 허용) 만들고, 열 이름을 바꾸거나 지우지 않습니다(README "main 에 올리면 사이트에 반영됩니다").
+- 한 빌드를 끝까지 처리하면(올림·되돌림·포기) 그 빌드는 다시 시도하지 않습니다. 내려받기처럼 잠깐 생긴 문제면 1분 간격으로 다섯 번까지 다시 해 봅니다.
+- 실행 번호가 지금 올라가 있는 것보다 작은 빌드(예전 실행을 다시 돌린 것)는 올리지 않습니다.
 
-서버에서:
+자주 쓰는 것:
 
-```bash
-free -m
-df -h /
-sudo -n docker ps --format '{{.Names}}\t{{.Status}}'
-sudo -n docker network ls --format '{{.Name}}' | grep vocamaster
-sudo ss -ltnH '( sport = :8090 )'
-sudo -n docker exec vocamaster-aws-mysql-1 sh -c 'env | cut -d= -f1 | sort' | grep -i mysql
-getent ahosts smart-planner.duckdns.org
-ls -l /etc/nginx/sites-enabled/
-sudo grep -n -E 'listen|server_name|ssl_reject_handshake|include' /etc/nginx/sites-enabled/vocamaster
-grep -n -E 'sites-enabled|conf.d|server_tokens' /etc/nginx/nginx.conf
-ls -l /etc/letsencrypt/options-ssl-nginx.conf /etc/letsencrypt/ssl-dhparams.pem
-nginx -v
-```
-
-이렇게 나와야 다음으로 갑니다.
-
-| 확인 | 기대 |
+| 하고 싶은 것 | 방법 |
 |---|---|
-| `free -m` | available 700MB 이상 (플래너가 260MB쯤 씁니다) |
-| `df -h /` | 남은 공간 5GB 이상. VocaMaster의 매일 백업과 자동 배포는 남은 공간이 2GB 밑이면 멈추므로, 플래너(이미지 약 430MB, jar 여러 벌, 백업)를 더해도 2GB 위에 넉넉히 남아야 합니다 |
-| 도커 네트워크 | `vocamaster-aws_default` 가 있음 |
-| `ss ... :8090` | 아무것도 안 나옴 (8090이 비어 있음) |
-| MySQL 환경변수 이름 | `MYSQL_ROOT_PASSWORD` 가 있음 (값은 안 나옵니다). 이름이 다르면 `create-db.sh`의 그 이름을 바꿉니다 |
-| `getent ahosts` | 이 서버의 고정 IPv4만 나옴. IPv6 주소가 같이 나오면 `smart-planner.conf`의 `[::]` 줄을 VocaMaster 파일의 listen 줄 모양에 맞춰 풉니다 |
-| VocaMaster 파일의 listen | 443은 `listen 443 ssl http2 default_server;`와 `listen 443 ssl http2;`, 80은 `listen 80 default_server;`와 `listen 80;`. 443 줄 모양이 다르면 `smart-planner.conf`의 `listen 443 ssl http2;`를 그 모양(default_server 빼고)에 맞춥니다 |
-| `nginx.conf` | `include /etc/nginx/sites-enabled/*;` 가 있음 |
-| letsencrypt 파일 두 개 | 둘 다 있음 (VocaMaster 인증서 때 certbot이 만든 것) |
-| `nginx -v` | 1.24.x (1.25.1 이상이면 `listen ... http2` 대신 `http2 on;`을 쓰도록 바꿔야 합니다) |
+| 지금 올라간 빌드 보기 | 브라우저나 `curl -s https://smart-planner.duckdns.org/version.json` |
+| 마지막 자동 배포 결과 | `curl -s https://smart-planner.duckdns.org/deploy-status.json` (`state` 가 `ok`, `rolled-back`, `failed`) |
+| 서버의 자동 배포 기록 | 서버에서 `tail -n 30 ~/smart-planner/state/auto-deploy.log`. 켜지지 않은 버전의 마지막 로그는 `~/smart-planner/state/failed-start.log` |
+| 자동 배포 멈추기 / 다시 켜기 | `sudo systemctl stop planner-autodeploy.timer` / `sudo systemctl start planner-autodeploy.timer` |
+| 자동 배포가 돌고 있나 | `systemctl list-timers 'planner-*' --no-pager` |
+| 실패하거나 포기한 빌드를 한 번 더 시도시키기 | 서버에서 `rm ~/smart-planner/state/last-handled` (1분 안에 다시 봄) |
+| 지금 `live` 의 빌드를 다시 받아 올리기 (손으로 되돌린 뒤 등) | 서버에서 `rm ~/smart-planner/state/last-handled ~/smart-planner/state/deployed-commit` (1분 안에 백업하고 다시 올림) |
+| 같은 main 을 새로 빌드 | 깃허브 Actions → `테스트·빌드·사이트 반영` → Run workflow (branch: main). 커밋이 같으면 서버는 "이미 올라감"으로 보고 받지 않으므로, 다시 받게 하려면 바로 위 줄을 같이 합니다 |
 
-그리고 VocaMaster 확인을 한 번 해서 지금 200인지 봐 둡니다.
+## deploy 파일을 고쳤을 때
 
-### 1단계. 폴더
+자동 배포는 `deploy/` 를 서버로 옮기지 않습니다. 고친 파일만 내 PC 의 PowerShell 에서 올립니다(저장소 폴더 `C:\Dev\smart-planner`).
+
+```powershell
+scp deploy\compose.yml deploy\backup-db.sh deploy\restore-db.sh deploy\create-db.sh deploy\setup-server.sh planner-aws:smart-planner/
+```
+
+`auto-deploy.sh` 는 돌고 있는 중일 수 있으므로 다른 이름으로 올린 뒤 한 번에 바꿉니다(돌고 있는 bash 가 반쯤 바뀐 파일을 읽지 않게).
+
+```powershell
+scp deploy\auto-deploy.sh planner-aws:smart-planner/.auto-deploy.sh.new
+```
+
+```powershell
+ssh planner-aws "cd ~/smart-planner && chmod 755 .auto-deploy.sh.new && mv -f .auto-deploy.sh.new auto-deploy.sh"
+```
+
+올린 파일이 같은지 두 쪽의 지문을 비교합니다.
+
+```powershell
+Get-FileHash deploy\compose.yml, deploy\auto-deploy.sh -Algorithm SHA256 | ForEach-Object { $_.Hash.ToLower() }
+```
+
+```powershell
+ssh planner-aws "cd ~/smart-planner && sha256sum compose.yml auto-deploy.sh"
+```
+
+그 다음 서버에서, 바뀐 것에 따라:
+
+- `compose.yml`: `cd ~/smart-planner && sudo docker compose config --quiet && sudo docker compose up -d`. 설정이 바뀐 상자만 새로 만듭니다. DB 상자가 새로 만들어지면 앱이 10~30초 동안 DB 를 못 씁니다.
+- nginx 파일(`scp deploy\nginx\*.conf planner-aws:smart-planner/nginx/` 로 올린 뒤): 백업하고, 바꾸고, 시험이 통과할 때만 다시 읽힙니다.
+
+  ```bash
+  sudo cp -a /etc/nginx/sites-available/smart-planner ~/smart-planner/nginx/smart-planner.live.bak
+  sudo cp ~/smart-planner/nginx/smart-planner.conf /etc/nginx/sites-available/smart-planner
+  if sudo nginx -t; then sudo systemctl reload nginx; echo RELOADED; else sudo cp -a ~/smart-planner/nginx/smart-planner.live.bak /etc/nginx/sites-available/smart-planner; sudo nginx -t && echo "되돌림: 예전 파일로 돌아왔습니다"; fi
+  ```
+
+- `systemd/` 의 파일(`scp deploy\systemd\* planner-aws:smart-planner/systemd/` 로 올린 뒤): `sudo install -m 644 ~/smart-planner/systemd/<파일> /etc/systemd/system/ && sudo systemctl daemon-reload`.
+
+## 처음 한 번 (서버를 처음부터 세울 때)
+
+지금 서버는 2026-12-11 에 이 순서로 세웠습니다. 서버를 잃었거나 새로 옮길 때 그대로 따라 합니다.
+
+### 0단계. 서버 만들기 (Lightsail 콘솔, 서버 주인이 직접)
+
+1. Lightsail → Create instance: 위치 서울(Zone A), Linux operating system → Ubuntu 24.04 LTS, General purpose, Dual-stack, 크기 $7(1GB), 이름 `planner-prod`. 돈이 나가는 일이라 서버 주인이 누릅니다.
+2. 만든 서버의 Networking 탭: **Attach static IP**(이름 `planner-ip`). 고정 IP 는 서버에 붙어 있는 동안 요금이 없습니다. 이것을 하지 않으면 서버를 껐다 켤 때 주소가 바뀝니다.
+3. 같은 탭의 IPv4 Firewall: **Add rule** → Application HTTPS(443), Source 는 Any IPv4 address. 22(SSH)와 80(HTTP)은 처음부터 열려 있습니다.
+4. 내 PC 의 `~/.ssh/config` 에 이 서버를 적습니다. 처음에는 서울 리전 기본 열쇠(Lightsail 콘솔 → Account → SSH keys 에서 내려받는 `LightsailDefaultKey-ap-northeast-2.pem`)로 들어가고, 9단계에서 플래너 전용 열쇠로 바꿉니다.
+
+   ```
+   Host planner-aws
+       HostName <고정 IP>
+       User ubuntu
+       IdentityFile <기본 열쇠 경로, 9단계 뒤에는 ~/.ssh/planner_aws>
+       IdentitiesOnly yes
+       UserKnownHostsFile ~/.ssh/planner_aws_known_hosts
+       StrictHostKeyChecking yes
+   ```
+
+   처음 한 번만 `ssh -o StrictHostKeyChecking=accept-new planner-aws "echo ok"` 로 서버 지문을 기록합니다.
+
+### 1단계. 파일 올리기와 기본 세팅
+
+내 PC 의 PowerShell 에서(저장소 폴더 `C:\Dev\smart-planner`):
+
+```powershell
+ssh planner-aws "mkdir -p ~/smart-planner/app ~/smart-planner/backups ~/smart-planner/nginx ~/smart-planner/systemd && chmod 700 ~/smart-planner"
+```
+
+```powershell
+scp deploy\setup-server.sh deploy\auto-deploy.sh deploy\backup-db.sh deploy\restore-db.sh deploy\create-db.sh deploy\compose.yml deploy\planner.env.example deploy\mysql.env.example planner-aws:smart-planner/
+```
+
+```powershell
+scp deploy\nginx\00-reject.conf deploy\nginx\00-reject.http-only.conf deploy\nginx\smart-planner.conf deploy\nginx\smart-planner.http-only.conf planner-aws:smart-planner/nginx/
+```
+
+```powershell
+scp deploy\systemd\planner-autodeploy.service deploy\systemd\planner-autodeploy.timer deploy\systemd\planner-backup.service deploy\systemd\planner-backup.timer deploy\systemd\planner-block-imds.service planner-aws:smart-planner/systemd/
+```
 
 서버에서:
 
 ```bash
-mkdir -p ~/smart-planner/app ~/smart-planner/backups ~/smart-planner/nginx
-chmod 700 ~/smart-planner
+cd ~/smart-planner && chmod 755 *.sh && bash setup-server.sh
 ```
 
-### 2단계. 파일 올리기와 환경변수 파일
+몇 분 걸립니다. 끝에 `SETUP-DONE` 이 나오고, `다시 켜야 합니다` 가 나오면 `sudo reboot` 하고 1~2분 뒤 다시 들어옵니다. `setup-server.sh` 가 하는 일은 파일 머리에 적혀 있습니다(스왑 2GB, 업데이트와 도커·nginx·certbot 설치, nginx 버전 숨기기, 필요 없는 상주 프로그램 끄기, 새벽 자동 업데이트·재시작, ssh 조이기, 컨테이너의 메타데이터 주소 막기, 자동 배포·백업 단위 파일 놓기). 여러 번 실행해도 됩니다.
 
-내 PC의 PowerShell에서 (저장소 폴더 `C:\Dev\smart-planner`):
+### 2단계. 비밀값 파일 두 개
 
-```powershell
-scp deploy\compose.yml deploy\planner.env.example deploy\create-db.sh deploy\backup-db.sh deploy\restore-db.sh vocamaster-aws:smart-planner/
-```
-
-```powershell
-scp deploy\nginx\smart-planner.http-only.conf deploy\nginx\smart-planner.conf vocamaster-aws:smart-planner/nginx/
-```
-
-서버에서 환경변수 파일을 만들고, DB 비밀번호를 새로 만들어 바로 파일에 넣습니다. 비밀번호는 화면에 나오지 않습니다.
+서버에서. 비밀번호를 새로 만들어 화면에 띄우지 않고 바로 파일에 넣습니다. 이미 있는 파일은 덮어쓰지 않습니다(비밀번호가 바뀌면 DB 와 달라져서 켜지지 않습니다).
 
 ```bash
 cd ~/smart-planner
-if [ -e planner.env ]; then
-  echo "planner.env 가 이미 있습니다. 비밀번호를 바꾸지 않고 그대로 둡니다."
-else
-  cp planner.env.example planner.env
-  chmod 600 planner.env
-  sed -i "s/^SPRING_DATASOURCE_PASSWORD=.*/SPRING_DATASOURCE_PASSWORD=$(openssl rand -hex 24)/" planner.env
-fi
+umask 077
+[ -e planner.env ] || { cp planner.env.example planner.env; sed -i "s/^SPRING_DATASOURCE_PASSWORD=.*/SPRING_DATASOURCE_PASSWORD=$(openssl rand -hex 24)/" planner.env; }
+[ -e mysql.env ] || printf 'MYSQL_ROOT_PASSWORD=%s\n' "$(openssl rand -hex 24)" > mysql.env
+chmod 600 planner.env mysql.env
 grep -c '^SPRING_DATASOURCE_PASSWORD=[0-9a-f]\{48\}$' planner.env
-ls -l planner.env
+grep -c '^MYSQL_ROOT_PASSWORD=[0-9a-f]\{48\}$' mysql.env
+ls -l planner.env mysql.env
 ```
 
-`1`과 `-rw-------`가 나오면 됩니다. 이 단계를 다시 해도 이미 있는 `planner.env`는 덮어쓰지 않습니다(비밀번호가 바뀌면 DB 계정과 달라져서 앱이 켜지지 못합니다). 메일 알림을 켤 때만 `nano planner.env`로 아래쪽 메일 줄을 채웁니다(지금은 꺼 둔 채로 시작). `planner.env`를 고친 뒤에는 `cd ~/smart-planner && sudo -n docker compose up -d`로 컨테이너를 새로 만들어야 새 값이 들어갑니다(`restart`는 예전 값을 그대로 씁니다).
+`1`, `1`, 그리고 두 파일 모두 `-rw-------` 가 나오면 됩니다. 메일 알림을 켤 때만 `nano planner.env` 로 아래쪽 메일 줄을 채웁니다(처음에는 꺼 둔 채로 시작). `planner.env` 를 고친 뒤에는 `cd ~/smart-planner && sudo docker compose up -d --no-deps --force-recreate smart-planner` 로 앱 상자를 새로 만들어야 새 값이 들어갑니다(`restart` 는 예전 값을 그대로 씁니다).
 
 메일을 켜기 전에 알아 둘 것: 가입할 때 이메일이 정말 그 사람 것인지 확인하지 않습니다. 누가 남의 주소로 가입하고 설정에서 이메일 알림을 켜면, 그 주소로 일정 제목과 시간이 갑니다. 그래서 메일 보내기(`PLANNER_MAIL_ENABLED=true`)는 팀이 직접 관리하는 주소로 가입한 계정만 쓰는 동안(발표·시연)만 켜고, 처음 보는 사람이 가입할 수 있게 공개할 때는 끄거나 이메일 확인 기능을 먼저 만듭니다.
 
-### 3단계. DB와 전용 계정
+### 3단계. DB 켜고 계정 만들기
 
 서버에서:
 
 ```bash
 cd ~/smart-planner
+sudo docker compose config --quiet && echo config-ok
+sudo docker compose up -d mysql
+for i in $(seq 1 40); do [ "$(sudo docker inspect -f '{{.State.Health.Status}}' smart-planner-mysql)" = healthy ] && { echo MYSQL-UP; break; }; sleep 3; done
 bash create-db.sh
 ```
 
 기대하는 출력:
 
 ```
+config-ok
+MYSQL-UP
+result
 DB 있음: smart_planner / utf8mb4 / utf8mb4_0900_ai_ci
+Grants for planner@%
 GRANT USAGE ON *.* TO `planner`@`%`
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES, INDEX, ALTER ON `smart_planner`.* TO `planner`@`%`
 끝: smart_planner DB 와 planner 계정을 확인했습니다.
 ```
 
-MySQL 관리자 비밀번호는 MySQL 컨테이너 안의 환경변수를 컨테이너 안에서 바로 쓰고, planner 비밀번호는 `planner.env`에서 읽어 파이프로 넘깁니다. 다시 실행해도 표는 지우지 않고 계정 비밀번호만 `planner.env` 값으로 다시 맞춥니다. VocaMaster DB(`vocamaster`)는 건드리지 않습니다.
+처음 켤 때 MySQL 이 DB 파일을 만드느라 30초~1분 걸립니다. `create-db.sh` 를 다시 실행해도 표는 지우지 않고 계정 비밀번호만 `planner.env` 값으로 다시 맞춥니다.
 
-### 4단계. jar 만들어 올리기
-
-내 PC의 PowerShell에서. `npm run dev`가 켜져 있으면 먼저 끕니다(`npm ci`가 `node_modules`를 다시 깔 때 Windows가 파일을 잡고 있으면 실패합니다). 먼저 `git status --short`가 비어 있는지 봅니다. 커밋하지 않은 변경이 있으면 그것까지 jar에 들어갑니다.
-
-```powershell
-git status --short; git log --oneline -1
-```
-
-```powershell
-.\gradlew.bat test bootJar
-```
-
-메뉴의 "단어 학습" 링크를 보이게 하려면 이 명령 전에 `frontend/.env.production.local`에 `VITE_VOCA_URL=https://단어-사이트-주소` 한 줄을 적어 둡니다(깃허브에 올라가지 않는 파일). 없으면 링크 없이 빌드됩니다. 자세한 것은 `docs/explain/11-goals.md`.
-
-```powershell
-scp build\libs\smart-planner.jar vocamaster-aws:smart-planner/app/smart-planner.jar
-```
-
-`build\libs\smart-planner.jar` 하나에 화면까지 들어 있습니다(약 54MB). 올라간 파일이 깨지지 않았는지 두 쪽의 지문(sha256)을 비교합니다.
-
-```powershell
-(Get-FileHash build\libs\smart-planner.jar -Algorithm SHA256).Hash.ToLower()
-```
-
-```bash
-sha256sum ~/smart-planner/app/smart-planner.jar
-```
-
-두 값이 같아야 다음으로 갑니다. 어느 커밋을 올렸는지(`git log --oneline -1`의 앞 7자리)도 적어 둡니다.
-
-### 5단계. 컨테이너 켜기
+### 4단계. 자동 배포와 백업 켜기 (앱이 켜짐)
 
 서버에서:
 
 ```bash
-cd ~/smart-planner
-sudo -n docker compose config --quiet && echo config-ok
-sudo -n docker compose pull
-sudo -n docker compose up -d
-for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
-curl -fsS -o /dev/null http://127.0.0.1:8090/ || echo "NOT UP: sudo -n docker logs --tail 100 smart-planner 를 보세요"
-sudo -n docker logs smart-planner 2>&1 | grep -E 'profile is active|JVM 기본 시간대|DB 모양 확인|Started|WARN|ERROR'
-sudo -n docker exec smart-planner getent hosts mysql
-sudo -n docker inspect smart-planner --format 'cpu={{.HostConfig.NanoCpus}} mem={{.HostConfig.Memory}} swap={{.HostConfig.MemorySwap}} oom={{.HostConfig.OomScoreAdj}} readonly={{.HostConfig.ReadonlyRootfs}}'
-sudo -n docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' smart-planner vocamaster-aws-app-1 vocamaster-aws-mysql-1
-free -m
+sudo systemctl enable --now planner-autodeploy.timer planner-backup.timer
+for i in $(seq 1 40); do curl -fsS http://127.0.0.1:8090/version.json 2>/dev/null && break; sleep 5; done; echo
+tail -n 5 ~/smart-planner/state/auto-deploy.log
+sudo docker logs smart-planner 2>&1 | grep -E 'profile is active|JVM 기본 시간대|DB 모양 확인|Started|WARN|ERROR'
 ```
 
-기대: `config-ok`, `UP`(CPU를 반 개만 쓰므로 30~60초쯤), 로그에 `"prod"`, `JVM 기본 시간대: Asia/Seoul`, `DB 모양 확인: ... 모두 있습니다.`(ERROR 로 "DB 에 없는 것"이 나오면 멈추고 그 이름을 봅니다. ddl-auto 가 표·열·색인을 만들지 못한 것입니다), `Started SmartPlannerApplication`, 상한 줄은 `cpu=500000000 mem=536870912 swap=536870912 oom=1000 readonly=true`. `NOT UP`이 나오면 멈추고 로그를 봅니다. `WARN`은 톰캣의 `Creation of SecureRandom instance ... took [...] milliseconds` 한 줄이 첫 로그인 때 나올 수 있고 괜찮습니다. 그 밖의 `WARN`·`ERROR`가 있으면 멈추고 봅니다. `getent hosts mysql`은 MySQL 컨테이너 주소 한 줄, 메모리는 300MB 안팎. 이어서 VocaMaster 확인.
+1분 안에 릴리스 `live` 의 최신 jar 를 받아 앱을 켭니다. 처음에는 DB 가 비어 있어서 백업을 건너뜁니다. 기대: `{"commit":"…"}` 한 줄, 기록 끝에 `빌드 … 올라감`, 앱 기록에 `"prod"`, `JVM 기본 시간대: Asia/Seoul`, `DB 모양 확인: ... 모두 있습니다.`, `Started SmartPlannerApplication`. 앱이 켜지면서 표 15개를 만듭니다. `WARN` 은 톰캣의 `Creation of SecureRandom instance ...` 한 줄은 괜찮고, 그 밖의 `WARN`·`ERROR` 가 있으면 멈추고 봅니다.
 
-화면·API·머리글을 서버 안에서 봅니다.
+옛 데이터를 옮겨 올 때는 이 단계 뒤에 백업 파일(`smart_planner-….sql.gz`)을 서버의 `~/smart-planner/backups/` 에 올리고:
 
 ```bash
-curl -sS -D - -o /dev/null http://127.0.0.1:8090/ | grep -iE '^HTTP|x-frame|content-security|cache-control'
-curl -sS http://127.0.0.1:8090/api/auth/me; echo
+cd ~/smart-planner && sudo systemctl stop planner-autodeploy.timer && bash restore-db.sh backups/<옮겨 온 파일>.sql.gz; sudo systemctl start planner-autodeploy.timer
 ```
 
-`HTTP/1.1 200`, `X-Frame-Options: DENY`, `Content-Security-Policy: ...`, `Cache-Control: no-cache`, 그리고 `{"message":"로그인이 필요합니다."}`가 나오면 됩니다.
+### 5단계. 주소 돌리기와 nginx 80번
 
-### 6단계. nginx 80번 열기 (인증서 받기 전)
-
-서버에서. 먼저 지금 nginx 설정을 백업합니다.
-
-```bash
-sudo mkdir -p /home/ubuntu/nginx-backup
-STAMP=$(TZ=Asia/Seoul date +%Y%m%d-%H%M%S)
-sudo cp -pL /etc/nginx/sites-enabled/vocamaster /home/ubuntu/nginx-backup/vocamaster.$STAMP.before-smart-planner
-sudo sha256sum /etc/nginx/sites-enabled/vocamaster
-```
-
-해시를 적어 둡니다(끝까지 같아야 합니다). 그리고 80번만 있는 파일을 놓습니다.
+1. DuckDNS(duckdns.org, 서버 주인의 계정)에서 `smart-planner` 줄의 current ip 를 이 서버의 고정 IP 로 바꾸고 update ip. **`vocamaster-app` 줄은 건드리지 않습니다.**
+2. 내 PC 에서 바뀐 것을 봅니다: `nslookup smart-planner.duckdns.org 8.8.8.8` 에 새 고정 IP 가 나오면 됩니다. `nslookup -type=AAAA smart-planner.duckdns.org 8.8.8.8` 에는 주소가 없어야 합니다(nginx 파일이 IPv4 만 엽니다. IPv6 주소를 넣으려면 `smart-planner.conf` 와 `00-reject.conf` 의 listen 줄을 같이 고칩니다).
+3. 서버에서. 우분투 기본 사이트를 빼고, 모르는 이름을 거절하는 파일과 우리 파일을 80번만 있는 모양으로 놓습니다.
 
 ```bash
+sudo rm -f /etc/nginx/sites-enabled/default
+sudo cp ~/smart-planner/nginx/00-reject.http-only.conf /etc/nginx/sites-available/00-reject
 sudo cp ~/smart-planner/nginx/smart-planner.http-only.conf /etc/nginx/sites-available/smart-planner
-sudo ln -s /etc/nginx/sites-available/smart-planner /etc/nginx/sites-enabled/smart-planner
-sudo nginx -t
-```
-
-`syntax is ok`와 `test is successful`이 나오고 `[warn]`이 없을 때만:
-
-```bash
-sudo systemctl reload nginx
+sudo ln -sfn /etc/nginx/sites-available/00-reject /etc/nginx/sites-enabled/00-reject
+sudo ln -sfn /etc/nginx/sites-available/smart-planner /etc/nginx/sites-enabled/smart-planner
+sudo nginx -t && sudo systemctl reload nginx
 sleep 3
 curl -sS -D - -o /dev/null -H 'Host: smart-planner.duckdns.org' http://127.0.0.1/ | grep -E 'HTTP|Location'
 curl -sS -o /dev/null -H 'Host: other.example' http://127.0.0.1/; echo "unknown host curl exit $?"
 ```
 
-기대: `301`과 `Location: https://smart-planner.duckdns.org/`, 모르는 이름은 `curl exit 52`(VocaMaster 기본 블록의 444, 그대로). 이어서 VocaMaster 확인.
+기대: `301` 과 `Location: https://smart-planner.duckdns.org/`, 모르는 이름은 `curl exit 52`(대답 없이 끊김, 444).
 
-`nginx -t`가 실패하면 링크를 지우고(`sudo rm /etc/nginx/sites-enabled/smart-planner`) 다시 `sudo nginx -t`로 원래대로 돌아왔는지 봅니다. reload 전이라 VocaMaster는 영향이 없습니다.
+### 6단계. 인증서 받기
 
-### 7단계. 인증서 받기
-
-서버에서:
+서버에서. `--agree-tos` 는 Let's Encrypt 약관에 동의한다는 뜻이라 서버 주인이 정합니다.
 
 ```bash
-sudo certbot certonly --nginx -d smart-planner.duckdns.org --deploy-hook "systemctl reload nginx" --non-interactive
-sudo certbot certificates --cert-name smart-planner.duckdns.org
-sudo grep -E 'authenticator|installer|renew_hook' /etc/letsencrypt/renewal/smart-planner.duckdns.org.conf
+sudo certbot certonly --nginx -d smart-planner.duckdns.org --non-interactive --agree-tos --register-unsafely-without-email
 sudo certbot renew --cert-name smart-planner.duckdns.org --dry-run
 ```
 
-`certonly`는 인증서만 받고 nginx 파일을 고치지 않습니다. 받는 동안 certbot이 6단계의 80번 블록에 확인 주소를 잠깐 끼웠다가 뺍니다(그때 nginx reload가 두 번 일어납니다). 기대: `Successfully received certificate`, 만료일이 약 90일 뒤, 갱신 설정에 `authenticator = nginx`, `renew_hook = systemctl reload nginx`, dry-run이 `Congratulations, all simulated renewals succeeded`. 갱신 때 nginx를 reload해야 새 인증서가 쓰이므로 `--deploy-hook`을 꼭 붙입니다.
+기대: `Successfully received certificate`, 만료일이 약 90일 뒤, 두 번째 줄은 `Congratulations, all simulated renewals succeeded`. `certonly` 는 인증서만 받고 nginx 파일을 고치지 않습니다(받는 동안 80번 블록에 확인 주소를 잠깐 끼웠다가 뺍니다). 갱신은 `certbot.timer` 가 하루 두 번 보고 만료 30일 전부터 하며, 갱신한 뒤 nginx 를 다시 읽힙니다. 이메일 없이 등록해서 만료 알림 메일은 오지 않습니다. 대신 `uptime.yml` 이 남은 날이 14일 밑이면 실패로 알립니다.
 
-`--non-interactive`라서 certbot은 무엇을 묻지 않고, 할 수 없으면 실패로 끝납니다. 첫 줄의 certbot이 0이 아닌 값으로 끝나면(바로 뒤에 `echo $?`) 더 하지 말고 8단계로 가지 않습니다. 이메일·약관 때문에 실패했다면(이 서버의 certbot 계정이 없다는 뜻) 사용자에게 묻습니다. 약관 동의는 사용자가 정합니다.
+### 7단계. nginx 443번 켜기
 
-### 8단계. nginx 443번 켜기
-
-서버에서. 먼저 7단계의 인증서가 정말 있는지 봅니다. `cert-ok`가 나올 때만 다음으로 갑니다.
+서버에서. 인증서가 있을 때만 443 파일로 바꾸고, 시험이 실패하면 그 자리에서 80번만 있던 파일로 되돌립니다(규칙 3).
 
 ```bash
-sudo test -s /etc/letsencrypt/live/smart-planner.duckdns.org/fullchain.pem && echo cert-ok
+if sudo test -s /etc/letsencrypt/live/smart-planner.duckdns.org/fullchain.pem; then
+  sudo cp ~/smart-planner/nginx/00-reject.conf /etc/nginx/sites-available/00-reject
+  sudo cp ~/smart-planner/nginx/smart-planner.conf /etc/nginx/sites-available/smart-planner
+  if sudo nginx -t; then sudo systemctl reload nginx; echo RELOADED; else sudo cp ~/smart-planner/nginx/00-reject.http-only.conf /etc/nginx/sites-available/00-reject; sudo cp ~/smart-planner/nginx/smart-planner.http-only.conf /etc/nginx/sites-available/smart-planner; sudo nginx -t && echo "되돌림: 80번만 있는 파일로 돌아왔습니다"; fi
+else
+  echo "인증서가 없습니다. 6단계를 먼저 합니다"
+fi
 ```
 
-443 파일로 바꾸고 바로 시험합니다. 시험이 실패하면 그 자리에서 80번만 있던 파일로 되돌리고 다시 시험합니다(실패한 파일을 남겨 두지 않습니다, 규칙 3).
+`RELOADED` 가 나오면 서버 안에서 확인합니다.
 
 ```bash
-sudo cp ~/smart-planner/nginx/smart-planner.conf /etc/nginx/sites-available/smart-planner
-if sudo nginx -t; then echo TEST-OK; else sudo cp ~/smart-planner/nginx/smart-planner.http-only.conf /etc/nginx/sites-available/smart-planner; sudo nginx -t && echo "되돌림: 80번만 있는 파일로 돌아왔습니다"; fi
-```
-
-`TEST-OK`가 나오고 `[warn]`이 없으면:
-
-```bash
-sudo systemctl reload nginx
-sleep 3
 RES="--resolve smart-planner.duckdns.org:443:127.0.0.1"
 curl -sS $RES -D - -o /dev/null https://smart-planner.duckdns.org/ | grep -iE '^HTTP|strict-transport|x-frame|x-content|referrer|content-security|cache-control'
-curl -sS $RES https://smart-planner.duckdns.org/api/auth/me; echo
-curl -sS $RES -D - -o /dev/null https://smart-planner.duckdns.org/api/auth/me | cut -d: -f1 | sort | uniq -c | grep -iE 'strict|frame|content-type-options|referrer|security-policy'
-curl -sS -D - -o /dev/null -H 'Host: smart-planner.duckdns.org' http://127.0.0.1/abc?x=1 | grep -E 'HTTP|Location'
+curl -sS $RES -o /dev/null -w 'api %{http_code}\n' https://smart-planner.duckdns.org/api/auth/me
+curl -sS $RES --path-as-is -o /dev/null -w 'semicolon %{http_code}\n' 'https://smart-planner.duckdns.org/api/auth/signup;x=1'
+curl -sS $RES -o /dev/null -w 'error-page %{http_code}\n' https://smart-planner.duckdns.org/error
 curl -sk -o /dev/null https://127.0.0.1/; echo "ip direct curl exit $?"
-for i in $(seq 1 40); do curl -sS $RES -o /dev/null -w '%{http_code}\n' -X POST -H 'X-Requested-With: fetch' -H 'Content-Type: application/json' -d '{}' https://smart-planner.duckdns.org/api/auth/signup; done | sort | uniq -c
-sudo sha256sum /etc/nginx/sites-enabled/vocamaster
 ```
-
-기대:
 
 | 확인 | 기대 |
 |---|---|
-| `/` | `HTTP/2 200` (또는 1.1), `Strict-Transport-Security: max-age=31536000`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: default-src 'self'; ...`, `Cache-Control: no-cache` |
-| `/api/auth/me` | `{"message":"로그인이 필요합니다."}` |
-| 머리글 줄 수 | 다섯 가지 모두 `1` (두 줄이면 nginx 어딘가의 `add_header`가 겹친 것) |
-| 80번 | `301`, `Location: https://smart-planner.duckdns.org/abc?x=1` |
-| IP 직접 | `curl exit 35` (TLS 거절, 그대로) |
-| 가입 40번 연속 | `400`이 31번쯤, 나머지는 `429` (nginx의 요청 수 제한. 빈 내용이라 계정은 생기지 않고 비밀번호 계산도 없습니다) |
-| VocaMaster 파일 해시 | 6단계에서 적은 값과 같음 |
+| `/` | `HTTP/2 200` (HTTP/2 라서 머리글 이름이 소문자로 나옴), `strict-transport-security: max-age=31536000`, `x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`, `content-security-policy: default-src 'self'; ...`, `cache-control: no-cache` |
+| `api` | `401` |
+| `semicolon` | `400` (`;` 로 요청 수 제한을 건너뛰는 길이 막힘) |
+| `error-page` | `404` |
+| IP 직접 | `curl exit 35` (TLS 거절) |
 
-이어서 VocaMaster 확인. 마지막으로 내 PC 브라우저에서 `https://smart-planner.duckdns.org`를 열어 로그인 화면이 뜨는지 봅니다(이 PC는 보안 프로그램이 80번을 가로채므로 80번 확인은 서버 안에서 한 것을 믿습니다).
+### 8단계. 바깥에서 확인
 
-### 9단계. 첫 사용
+1. 브라우저에서 `https://smart-planner.duckdns.org` 를 열어 로그인 화면이 뜨는지 봅니다.
+2. 깃허브 Actions → `사이트 살아 있나 (30분마다)` → Run workflow. ✅ 가 나오면 첫 화면, API, DB, 인증서가 모두 대답한 것입니다.
 
-사용자가 브라우저에서 가입 → 설문 → 캘린더를 해 봅니다. 시험 계정을 만들었으면 끝나고 지웁니다(아래 "시험 계정 지우기").
+### 9단계. 내 PC 전용 열쇠로 바꾸기
+
+서버를 처음 만들 때의 기본 열쇠는 같은 리전의 다른 서버(VocaMaster)도 여는 열쇠입니다. 플래너 서버만 여는 열쇠를 만들어 바꾸고, 기본 열쇠는 이 서버에서 뺍니다. 내 PC 의 Git Bash 에서:
+
+```bash
+ssh-keygen -q -t ed25519 -N "" -C "planner-aws owner key" -f ~/.ssh/planner_aws
+ssh planner-aws 'cat >> ~/.ssh/authorized_keys' < ~/.ssh/planner_aws.pub
+```
+
+`~/.ssh/config` 의 `Host planner-aws` 블록에서 `IdentityFile` 을 `~/.ssh/planner_aws` 로 바꾸고, **새 창에서** `ssh planner-aws "echo NEW-KEY-OK"` 가 되는 것을 본 다음에만 기본 열쇠를 뺍니다.
+
+```bash
+ssh planner-aws 'cp ~/.ssh/authorized_keys ~/.ssh/authorized_keys.bak && sed -i "/LightsailDefaultKeyPair/d" ~/.ssh/authorized_keys && ssh-keygen -lf ~/.ssh/authorized_keys'
+```
+
+`planner-aws owner key` 한 줄만 남으면 됩니다. 이 PC 를 잃어도 Lightsail 콘솔의 브라우저 SSH 로 들어올 수 있습니다(인증서 방식이라 이 파일과 상관없음). 이 열쇠는 깃허브나 채팅에 올리지 않고, 팀원에게 서버 접속이 필요하면 그 사람의 공개 열쇠를 따로 받아 더합니다.
 
 ## 새 버전 올리기
 
-내 PC의 PowerShell에서:
+보통은 할 일이 없습니다. `main` 에 올리면 자동 배포가 합니다. Actions 의 ✅ 또는 사이트의 `/version.json` 으로 확인합니다.
+
+깃허브가 안 되는 날처럼 손으로 올려야 할 때만, 내 PC 의 PowerShell 에서:
 
 ```powershell
 .\gradlew.bat test bootJar
 ```
 
 ```powershell
-scp build\libs\smart-planner.jar vocamaster-aws:smart-planner/app/smart-planner.jar.new
+scp build\libs\smart-planner.jar planner-aws:smart-planner/app/smart-planner.jar.new
 ```
 
-올린 파일의 지문을 4단계처럼 비교합니다(PC `Get-FileHash`, 서버 `sha256sum ~/smart-planner/app/smart-planner.jar.new`). 같을 때만 다음으로 갑니다.
-
-서버에서 DB를 백업하고, 백업이 끝까지 됐는지 확인한 다음에만 jar를 바꾸고 컨테이너를 다시 켭니다. 다시 켜는 30~60초는 플래너만 502가 납니다(VocaMaster는 그대로).
+`npm run dev` 가 켜져 있으면 먼저 끕니다(`npm ci` 가 파일을 다시 깔 때 Windows 가 잡고 있으면 실패합니다). 메뉴의 "단어 학습" 링크를 넣으려면 그 전에 `frontend/.env.production.local` 에 `VITE_VOCA_URL=https://단어-사이트-주소` 를 적어 둡니다(자동 배포는 저장소 설정의 변수 `VITE_VOCA_URL` 을 씁니다). 올린 jar 의 지문을 두 쪽에서 비교합니다(`(Get-FileHash build\libs\smart-planner.jar -Algorithm SHA256).Hash.ToLower()` 와 서버의 `sha256sum ~/smart-planner/app/smart-planner.jar.new`). 같으면 서버에서:
 
 ```bash
-cd ~/smart-planner && bash backup-db.sh
-```
-
-`BACKUP-OK backups/smart_planner-….sql.gz`가 나와야 다음으로 갑니다(`BACKUP-FAILED`면 jar를 바꾸지 않습니다). `backup-db.sh`는 백업을 `.part` 이름으로 쓰고, 끝까지 됐는지(마지막 줄 `Dump completed`, users 표) 검사를 통과해야 정식 이름을 붙입니다. 실패한 백업은 남기지 않고, 정식 이름의 백업만 최근 10개를 남깁니다.
-
-```bash
-cd ~/smart-planner/app && cp -p smart-planner.jar smart-planner.jar.prev && mv smart-planner.jar.new smart-planner.jar && cd ..
-sudo -n docker compose restart smart-planner
-sleep 5
+cd ~/smart-planner
+sudo systemctl stop planner-autodeploy.timer
+bash backup-db.sh && test -s app/smart-planner.jar.new && cp -f app/smart-planner.jar app/smart-planner.jar.prev && mv -f app/smart-planner.jar.new app/smart-planner.jar && sudo docker compose up -d --no-deps --force-recreate smart-planner
 for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
-curl -fsS -o /dev/null http://127.0.0.1:8090/ || echo "NOT UP: 아래 되돌리기를 하세요"
-sudo -n docker logs --since 3m smart-planner 2>&1 | grep -E 'JVM 기본 시간대|DB 모양 확인|Started|WARN|ERROR'
+sudo systemctl start planner-autodeploy.timer
 ```
 
-`mv`는 파일 이름만 바꾸므로, 다시 켜기 전까지 돌고 있는 프로그램은 옛 파일을 그대로 씁니다. `UP`과 `Started`가 나오면 끝입니다. 이어서 VocaMaster 확인.
-
-`deploy/` 안의 스크립트(`backup-db.sh`, `restore-db.sh`, `create-db.sh`)나 `compose.yml`을 고친 버전이면 jar와 함께 서버로 다시 올립니다(2단계의 `scp` 줄). `compose.yml`이 바뀌었으면 `restart` 대신 `sudo -n docker compose up -d`로 컨테이너를 새로 만듭니다.
+`BACKUP-OK` 와 `UP` 이 나오면 끝입니다. 셋째 줄은 한 줄로 이어져 있어서, 백업이 실패하면(`BACKUP-FAILED`) jar 를 바꾸지 않습니다. 손으로 올린 jar 는 다음 `main` 빌드가 올라올 때 그것으로 바뀝니다.
 
 ## 되돌리기
 
-새 버전이 이상하면 바로 전 jar로 돌아갑니다.
+새 버전이 켜지지 않으면 자동 배포가 스스로 이전 jar 로 되돌립니다(Actions 에 ❌). 켜지기는 했는데 기능이 이상할 때는:
+
+1. **깃허브에서 되돌리기(권장)**: 문제의 커밋을 되돌리는 커밋을 `main` 에 올립니다(`git revert <커밋>` 후 push, 또는 깃허브 PR 화면의 Revert 버튼). 5~8분 뒤 사이트가 이전 동작으로 돌아가고, 기록도 남습니다.
+2. **급할 때 서버에서 바로**: 바로 전 jar 로 바꿉니다.
+
+   ```bash
+   cd ~/smart-planner
+   test -s app/smart-planner.jar.prev && cp app/smart-planner.jar.prev app/smart-planner.jar.new && mv -f app/smart-planner.jar.new app/smart-planner.jar && sudo docker compose up -d --no-deps --force-recreate smart-planner
+   for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
+   ```
+
+   `smart-planner.jar.prev` 가 없으면 아무것도 바꾸지 않습니다. 자동 배포는 이미 처리한 빌드를 다시 올리지 않으므로, 이렇게 되돌린 상태는 다음 `main` 빌드가 올라올 때까지 그대로입니다. 그사이 `main` 도 1번처럼 고쳐 둡니다. 다시 `live` 의 빌드로 돌아가려면 "자동 배포" 표의 "지금 `live` 의 빌드를 다시 받아 올리기"를 합니다.
+
+   여기서는 `cp` 에 `-p` 를 붙이지 않습니다. 붙이면 jar 시각이 옛날로 돌아가는데, 화면 파일의 "마지막 수정 시각"이 jar 시각을 따라가서 브라우저가 새 버전 화면을 계속 쓸 수 있습니다.
+
+DB 는 되돌리지 않습니다. 새 버전이 표나 열을 더했어도 옛 버전은 그것을 쓰지 않을 뿐 그대로 돕니다(새 열은 NULL 허용이라는 규칙 덕분. 비울 수 없는 열을 더한 버전에서 되돌리면 옛 버전의 저장이 실패하므로 그 규칙을 꼭 지킵니다).
+
+데이터까지 되돌려야 하면 **사용자에게 먼저 묻고**(백업 뒤에 들어온 데이터는 모두 사라집니다) `restore-db.sh` 로만 되돌립니다.
 
 ```bash
-cd ~/smart-planner/app
-mv smart-planner.jar smart-planner.jar.bad
-cp smart-planner.jar.prev smart-planner.jar
-cd ..
-sudo -n docker compose restart smart-planner
-sleep 5
-for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
-curl -fsS -o /dev/null http://127.0.0.1:8090/ || echo "NOT UP"
-```
-
-여기서는 `cp`에 `-p`를 붙이지 않습니다. 붙이면 jar 시각이 옛날로 돌아가는데, 화면 파일의 "마지막 수정 시각"이 jar 시각을 따라가서 브라우저가 새 버전 화면을 계속 쓸 수 있습니다.
-
-DB는 되돌리지 않습니다. 새 버전이 표나 열을 더했어도 옛 버전은 그것을 쓰지 않을 뿐 그대로 돕니다(새 열은 NULL 허용으로 만든다는 규칙 덕분. NOT NULL 열을 더한 버전에서 되돌리면 옛 버전의 저장이 실패하므로 그 규칙을 꼭 지킵니다).
-
-데이터까지 되돌려야 하면 **사용자에게 먼저 묻고**(백업 뒤에 들어온 데이터는 모두 사라집니다) `restore-db.sh`로만 되돌립니다.
-
-```bash
-cd ~/smart-planner && ls -1t backups/
+cd ~/smart-planner && ls -1t backups/ | head -20
 ```
 
 ```bash
-cd ~/smart-planner && bash restore-db.sh backups/<되돌릴 파일>.sql.gz
+cd ~/smart-planner && sudo systemctl stop planner-autodeploy.timer && bash restore-db.sh backups/<되돌릴 파일>.sql.gz; sudo systemctl start planner-autodeploy.timer
 ```
 
-`restore-db.sh`가 하는 일과 까닭:
+`restore-db.sh` 가 하는 일과 까닭:
 
-1. 백업 파일이 끝까지 된 것인지 봅니다. 아니면 아무것도 바꾸지 않고 멈춥니다.
-2. 플래너를 멈춥니다. 켜 둔 채로 되돌리면, 되돌리기 전에 만들어진 계정의 로그인이 남아서 같은 번호를 다시 받은 새 계정으로 쓰일 수 있습니다. 다시 켜면 메모리에 있던 로그인은 모두 풀립니다.
-3. 지금 DB를 먼저 백업합니다(되돌리기가 잘못이었을 때 돌아올 곳). 이 백업이 실패하면 아무것도 바꾸지 않고 플래너를 다시 켭니다.
-4. `smart_planner` DB를 지우고 빈 DB로 다시 만든 뒤 백업을 읽어 들입니다. 기존 DB 위에 그냥 읽으면 백업 뒤에 생긴 표(목표·면접 등)가 남아서, 예전 회원 번호를 다시 받은 새 회원에게 남의 데이터가 붙을 수 있기 때문입니다.
-5. users 표가 있는지 확인한 다음에만 플래너를 켭니다. 4·5단계에서 실패하면 플래너는 멈춘 채로 두고 까닭을 찍습니다. 그때는 3단계에서 만든 백업으로 같은 명령을 다시 실행합니다.
+1. 백업 파일이 끝까지 된 것인지, MySQL 에 접속되는지 봅니다. 아니면 아무것도 바꾸지 않고 멈춥니다.
+2. 앱을 멈춥니다(DB 상자는 켜 둠). 켜 둔 채로 되돌리면, 되돌리기 전에 만들어진 계정의 로그인이 남아서 같은 번호를 다시 받은 새 계정으로 쓰일 수 있습니다. 다시 켜면 메모리에 있던 로그인은 모두 풀립니다.
+3. 지금 DB 를 먼저 백업합니다(되돌리기가 잘못이었을 때 돌아올 곳). 이 백업은 오래된 백업을 지우지 않습니다(지우면 되돌리려던 파일이 지워질 수 있었습니다). 지금 DB 에 표가 없으면(새 서버) 지킬 것이 없어서 건너뜁니다. 백업이 실패하면 아무것도 바꾸지 않고 앱을 다시 켭니다. 되돌릴 파일이 그대로 있는지 한 번 더 봅니다.
+4. `smart_planner` DB 를 지우고 빈 DB 로 다시 만든 뒤 백업을 읽어 들입니다. 기존 DB 위에 그냥 읽으면 백업 뒤에 생긴 표가 남아서, 예전 회원 번호를 다시 받은 새 회원에게 남의 데이터가 붙을 수 있기 때문입니다.
+5. users 표가 있는지 확인한 다음에만 앱을 켭니다. 4·5단계에서 실패하면 앱은 멈춘 채로 두고 까닭을 찍습니다. 그때는 3단계에서 만든 백업으로 같은 명령을 다시 실행합니다.
 
-끝에 `RESTORE-OK`가 나오면 됩니다. 이어서 VocaMaster 확인. (내 PC의 MySQL 8.0.46 컨테이너에서 연습함: 백업 뒤 만든 표·회원이 사라짐, 잘린 파일·없는 파일은 거절, 30만 줄 백업도 통과, planner 계정 권한 그대로)
+끝에 `RESTORE-OK` 가 나오면 됩니다.
 
-nginx를 되돌릴 때는 링크만 지우면 VocaMaster만 있던 때와 같아집니다.
+## 백업
 
-```bash
-sudo rm /etc/nginx/sites-enabled/smart-planner
-sudo nginx -t && sudo systemctl reload nginx
+| 언제 | 무엇이 |
+|---|---|
+| 매일 04:10 KST | `planner-backup.timer` → `backup-db.sh` (서버가 꺼져 있어서 놓치면 켜진 뒤 바로) |
+| 새 버전을 올리기 직전 | `auto-deploy.sh` → `backup-db.sh` (실패하면 새 버전을 올리지 않음) |
+| 손으로 | 서버에서 `cd ~/smart-planner && bash backup-db.sh` |
+
+백업은 `~/smart-planner/backups/smart_planner-날짜-시각.sql.gz` 로 쌓이고 최근 60개만 남습니다. 끝까지 된 것(마지막 줄 `Dump completed`, users 표 있음)만 정식 이름을 받습니다. 확인은 `ls -lt ~/smart-planner/backups | head` 와 `journalctl -u planner-backup.service -n 5 --no-pager`.
+
+백업 파일은 DB 와 같은 서버 디스크에 있어서, 서버째 잃으면 같이 잃습니다. 가끔 내 PC 로 내려받아 둡니다(내 PC 의 PowerShell, 저장소 밖의 폴더에서). 회원 이메일과 비밀번호 해시가 들어 있으므로 깃허브나 채팅에 올리지 않습니다.
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\planner-backups" | Out-Null; scp "planner-aws:smart-planner/backups/*.sql.gz" "$HOME\planner-backups\"
 ```
 
-이렇게 링크만 지운 채로 오래 둘 거라면, 사용자에게 물은 뒤 인증서도 지웁니다(`sudo certbot delete --cert-name smart-planner.duckdns.org`). 남겨 두면 두 달마다 갱신할 때 certbot이 우리 블록을 못 찾아 VocaMaster 기본 블록을 잠깐 고쳐서 확인합니다.
+서버 디스크 전체를 하루 한 번 통째로 남기려면 Lightsail 콘솔 → `planner-prod` → Snapshots → Enable automatic snapshots 를 켭니다. 7개를 남기고, 쓰는 디스크 양만큼 요금이 붙습니다(GB 당 한 달 0.05달러, 지금 7GB 남짓). 돈이 나가는 설정이라 서버 주인이 정합니다(2026-12-11 기준 꺼 둠).
 
 ## 확인 명령
 
+서버에서:
+
 ```bash
-sudo -n docker ps --filter name=smart-planner --format '{{.Names}}\t{{.Status}}'
-sudo -n docker logs --tail 100 smart-planner
-sudo -n docker logs smart-planner 2>&1 | grep -E 'WARN|ERROR' | tail -20
-sudo -n docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}' smart-planner vocamaster-aws-app-1 vocamaster-aws-mysql-1 vocamaster-aws-redis-1
+curl -s -o /dev/null -w 'site %{http_code}\n' --resolve smart-planner.duckdns.org:443:127.0.0.1 https://smart-planner.duckdns.org/
+curl -s -o /dev/null -w 'api %{http_code}\n' http://127.0.0.1:8090/api/auth/me
+curl -s -o /dev/null -w 'db %{http_code}\n' -X POST -H 'X-Requested-With: fetch' -H 'Content-Type: application/json' --data '{"email":"server-check@example.com","password":"not-a-real-password"}' http://127.0.0.1:8090/api/auth/login
+curl -s http://127.0.0.1:8090/version.json; echo
+sudo docker ps --format '{{.Names}}\t{{.Status}}'
+sudo docker inspect -f '{{.Name}} restarts={{.RestartCount}} oom={{.State.OOMKilled}}' smart-planner smart-planner-mysql
+sudo docker stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}}'
 free -m
-sudo -n docker exec vocamaster-aws-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -e "SHOW TABLES FROM smart_planner; SELECT COUNT(*) FROM smart_planner.users;"'
+df -h /
+systemctl list-timers 'planner-*' --no-pager
+tail -n 10 ~/smart-planner/state/auto-deploy.log
+sudo docker logs smart-planner 2>&1 | grep -E 'WARN|ERROR' | tail -20
 sudo certbot certificates --cert-name smart-planner.duckdns.org
 ```
 
-컨테이너 상태에 `(healthy)`가 붙어 있으면 8080에서 연결을 받고 있다는 뜻입니다. 로그 시각은 한국 시간입니다.
+처음 세 줄은 `site 200`, `api 401`, `db 401` 이 정상입니다(세 번째는 없는 계정으로 로그인해 보는 것이라, 앱이 DB 를 찾아보고 401 을 내면 DB 도 살아 있다는 뜻입니다). 같은 이메일은 15분에 5번까지만 시도할 수 있어서, 15분 안에 여러 번 돌리면 `db 429` 가 나올 수 있습니다. 이것도 앱과 DB 가 대답한 것입니다. 상자 상태에 `(healthy)` 가 붙어 있으면 앱은 8080 에서 연결을 받고 있고, DB 는 접속에 대답하고 있다는 뜻입니다. 앱 기록의 시각은 한국 시간입니다.
 
-시험 계정 지우기 (이메일을 바꿔서):
+DB 를 읽기만 할 때:
 
 ```bash
-sudo -n docker exec -i vocamaster-aws-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot smart_planner' <<'SQL'
+sudo docker exec smart-planner-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -N -e "SHOW TABLES FROM smart_planner; SELECT COUNT(*) FROM smart_planner.users;"'
+```
+
+시험 계정 지우기 (이메일을 바꿔서, 사용자에게 묻고):
+
+```bash
+sudo docker exec -i smart-planner-mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot smart_planner' <<'SQL'
 START TRANSACTION;
 SET @uid := (SELECT id FROM users WHERE email = 'verify-xxx@example.com');
 SET @tid := (SELECT team_id FROM team_members WHERE user_id = @uid);
@@ -418,36 +454,63 @@ COMMIT;
 SQL
 ```
 
+### 다시 켠 뒤 확인
+
+보안 업데이트로 새벽 5시에 스스로 다시 켜졌거나 손으로 `sudo reboot` 한 뒤, 1~2분 기다렸다가 확인 명령의 처음 일곱 줄을 봅니다. 상자 둘이 `(healthy)` 이고 `site 200`, `api 401`, `db 401` 이면 됩니다. 앱이 DB 보다 먼저 켜지면 한두 번 다시 켜질 수 있어서 `restarts=` 가 1~3 이어도 괜찮습니다. 메타데이터 차단 규칙도 다시 들어갔는지 `sudo iptables -S DOCKER-USER | grep 169.254` 로 봅니다(한 줄 나오면 됨). 2026-12-11 에 새 커널로 다시 켜서 모두 스스로 올라오는 것을 확인했습니다.
+
 ## 잘 안 될 때
 
 | 보이는 것 | 볼 곳 |
 |---|---|
-| 브라우저에 502 | 컨테이너가 꺼졌거나 켜지는 중. `sudo -n docker ps`와 `sudo -n docker logs --tail 100 smart-planner` |
-| 로그에 `Communications link failure` | DB 주소. `sudo -n docker exec smart-planner getent hosts mysql`이 비면 컨테이너가 VocaMaster 네트워크에 없는 것 → `cd ~/smart-planner && sudo -n docker compose up -d --force-recreate` |
-| 로그에 `Access denied for user 'planner'` | `planner.env`의 비밀번호와 DB 계정이 다름 → `bash create-db.sh`를 다시 실행하고(DB 계정을 `planner.env` 값으로 맞춤) `cd ~/smart-planner && sudo -n docker compose up -d --force-recreate smart-planner`(컨테이너를 새로 만들어야 `planner.env`의 지금 값을 읽습니다. `restart`는 만들 때의 예전 값을 그대로 씁니다) |
-| 컨테이너가 계속 다시 켜짐, `OOMKilled` | `sudo -n docker inspect smart-planner --format '{{.State.OOMKilled}}'`. 메모리 상한(512m)에 걸린 것 → 사용자에게 알리고 상한을 정함. 다시 켜지기를 되풀이하면 먼저 `sudo -n docker compose stop`(CPU는 반 개로 묶여 있지만 계속 쓰므로) |
-| 로그인이 바로 풀림 | https가 아닌 주소로 열었는지 확인. 운영에서는 쿠키에 `Secure`가 있어서 http로는 로그인이 유지되지 않습니다 |
-| "로그인 시도가 너무 많습니다" | 앱: 같은 이메일로 5번 또는 같은 IP에서 100번 틀림(15분 안, `LoginAttemptLimiter`). nginx: 같은 IP에서 가입·로그인 요청이 1분에 60번(한꺼번에 30번 더)을 넘음(이때는 화면에 "요청을 처리하지 못했습니다"). 15분(nginx는 1분) 기다리거나, 앱의 기록은 급하면 `sudo -n docker compose restart smart-planner`로 지워집니다(메모리에만 있음). 학원처럼 한 IP를 여럿이 쓰는데 자주 걸리면 숫자를 바꾸기 전에 사용자에게 알립니다 |
+| 브라우저에 502 | 앱 상자가 꺼졌거나 켜지는 중. `sudo docker ps` 와 `sudo docker logs --tail 100 smart-planner`. 자동 배포 중이면 20초쯤 뒤 돌아옴 |
+| Actions 의 `3. 사이트 확인` ❌ "올라가지 않았습니다" | 새 버전이 켜지지 않아 서버가 되돌린 것. 서버의 `~/smart-planner/state/failed-start.log` 에 켜지지 않은 버전의 마지막 로그가 있음. 고친 커밋을 `main` 에 올림 |
+| Actions 의 `3. 사이트 확인` ❌ "12분을 기다렸지만" | 자동 배포가 멈췄을 수 있음. `systemctl list-timers 'planner-*' --no-pager`, `journalctl -u planner-autodeploy.service -n 30 --no-pager`, `tail -n 30 ~/smart-planner/state/auto-deploy.log` |
+| 앱 기록에 `Communications link failure` | DB 상자. `sudo docker ps` 에서 `smart-planner-mysql` 이 `(healthy)` 인지, 아니면 `sudo docker logs --tail 50 smart-planner-mysql` 을 보고 `cd ~/smart-planner && sudo docker compose up -d mysql` |
+| 앱 기록에 `Access denied for user 'planner'` | `planner.env` 의 비밀번호와 DB 계정이 다름 → `bash create-db.sh` 를 다시 실행하고 `cd ~/smart-planner && sudo docker compose up -d --no-deps --force-recreate smart-planner` |
+| 앱이 계속 다시 켜짐, `OOMKilled` | `sudo docker inspect -f '{{.State.OOMKilled}} {{.RestartCount}}' smart-planner`. 메모리 상한(512MB)에 걸린 것 → 사용자에게 알림. 상한만 올리면 DB 가 스왑으로 밀려나므로, 되풀이되면 서버를 2GB 로 키우는 것을 의논 |
+| 로그인이 바로 풀림 | https 가 아닌 주소로 열었는지 확인. 운영에서는 쿠키에 `Secure` 가 있어서 http 로는 로그인이 유지되지 않습니다 |
+| "로그인 시도가 너무 많습니다" | 앱: 같은 이메일로 5번 또는 같은 IP 에서 100번 틀림(15분 안, `LoginAttemptLimiter`). nginx: 같은 IP 에서 가입·로그인 요청이 1분에 60번(한꺼번에 30번 더)을 넘음(이때는 화면에 "요청을 처리하지 못했습니다"). 15분(nginx 는 1분) 기다리거나, 앱의 기록은 급하면 `cd ~/smart-planner && sudo docker compose restart smart-planner` 로 지워집니다(메모리에만 있음) |
+| 메일 "사이트 살아 있나" 실패 | 그 실행을 열어 어느 줄이 실패했는지 봄. 첫 화면·API → 위 502 줄, DB → `Communications link failure` 줄, 인증서 → `sudo certbot renew --cert-name smart-planner.duckdns.org --dry-run` 과 `journalctl -u certbot.service -n 30 --no-pager` |
+| 디스크가 참 | `df -h /`, `sudo du -sh /var/lib/docker ~/smart-planner/backups`. 쓰지 않는 이미지만 `sudo docker image prune` (볼륨은 건드리지 않음, 규칙 2) |
+| 서버에 ssh 가 안 됨 | Lightsail 콘솔의 "Connect using SSH"(브라우저)로 들어가서 `~/.ssh/authorized_keys` 를 봄 |
 
-VocaMaster 쪽에서 `docker compose down`을 해야 하는 날이 와도 플래너를 먼저 멈추지 않습니다. 플래너가 붙어 있는 동안에는 네트워크가 지워지지 않고 그대로 남아서, VocaMaster를 다시 올리면 같은 네트워크에 다시 붙습니다. 혹시 네트워크가 새로 만들어져서 플래너가 켜지지 않으면(`network ... not found`) `cd ~/smart-planner && sudo -n docker compose up -d --force-recreate`로 컨테이너를 새 네트워크에 다시 만듭니다.
+## 옛 서버(vocamaster-aws)에 남은 것
 
-## 완전히 내리기
+2026-12-11 03:34 KST 에 옮겼습니다. 옛 서버에는 일부러 남겨 둔 것이 있습니다. 옛 DB 는 그 시각 그대로 멈춰 있고, 그 뒤의 데이터는 새 서버에만 있습니다(같은 시각의 백업이 새 서버의 `backups/smart_planner-20261211-033414.sql.gz` 에도 있음).
 
-```bash
-cd ~/smart-planner && sudo -n docker compose down
-sudo rm /etc/nginx/sites-enabled/smart-planner
-sudo nginx -t && sudo systemctl reload nginx
-```
+| 남은 것 | 상태 |
+|---|---|
+| `smart-planner` 상자 | 멈춤(Exited). 손으로 멈춘 것이라 서버를 다시 켜도 켜지지 않습니다 |
+| `/home/ubuntu/smart-planner` 폴더 | 옛 `compose.yml`·스크립트·jar·옛 백업. 옛 `compose.yml` 은 VocaMaster 네트워크에 붙는 모양이라 **그 폴더에서 `docker compose` 를 하지 않습니다** |
+| nginx `smart-planner` 사이트 | 켜져 있음. 이름이 새 서버를 가리켜서 요청이 오지 않음(직접 와도 502) |
+| 인증서 `smart-planner.duckdns.org` | 2027-03-08 만료. 2027-02-06 쯤부터 갱신을 시도하다 실패하면서 VocaMaster 의 nginx 를 하루 두 번 다시 읽힘 |
+| VocaMaster MySQL 안의 `smart_planner` DB 와 `planner` 계정 | 그대로 |
 
-`compose down`은 플래너 컨테이너만 지우고, 빌려 쓴 네트워크(`external`)는 지우지 않습니다. DB와 인증서는 남습니다. 지우려면 사용자에게 묻고 `DROP DATABASE smart_planner; DROP USER 'planner'@'%';`와 `sudo certbot delete --cert-name smart-planner.duckdns.org`.
+정리는 **서버 주인의 허락을 받고**, VocaMaster 의 규칙대로 합니다(04:20~04:40 KST 피하기, nginx 는 백업 + `nginx -t` + reload 만, VocaMaster 상자는 다시 켜거나 멈추지 않기). 순서가 중요하고, 늦어도 2027-02-05 전에 합니다. 옛 서버에서:
 
-## 이 문서가 가정한 것
+1. 상자: `sudo docker rm smart-planner` (멈춘 것이라 `-f` 없이). `docker system prune`·`network prune` 은 쓰지 않습니다.
+2. nginx 사이트:
 
-이 문서는 처음에 서버에 접속하지 않고, 서버를 똑같이 흉내 낸 내 PC의 Docker(MySQL 8.0.46, 같은 이름의 네트워크와 컨테이너, nginx 1.24 + VocaMaster v3의 거절 규칙을 옮겨 적은 블록)에서 0·3·5·6·8단계와 새 버전·되돌리기·백업을 실제로 돌려 보고 썼습니다. 아래 가정은 2026-12-09 새벽 첫 배포의 0단계에서 서버에서 확인했습니다(모두 맞았음: MySQL 컨테이너 이름·`MYSQL_ROOT_PASSWORD`·별칭 `mysql`, listen 줄 모양, letsencrypt 파일 두 개와 certbot 계정·nginx 플러그인, IPv4만, ubuntu 사용자 번호 1000, nginx 1.24.0, `max_connections` 50).
+   ```bash
+   sudo mkdir -p /home/ubuntu/nginx-backup && sudo cp -a /etc/nginx/sites-available/smart-planner /home/ubuntu/nginx-backup/smart-planner.$(TZ=Asia/Seoul date +%Y%m%d)
+   sudo rm /etc/nginx/sites-enabled/smart-planner
+   sudo nginx -t && sudo systemctl reload nginx
+   curl -sS -o /dev/null -w 'vocamaster %{http_code}\n' --resolve vocamaster-app.duckdns.org:443:127.0.0.1 https://vocamaster-app.duckdns.org/app/
+   ```
 
-- MySQL 컨테이너 이름 `vocamaster-aws-mysql-1`, 관리자 비밀번호 환경변수 `MYSQL_ROOT_PASSWORD`, 네트워크 안 이름 `mysql` (저장소의 공개 compose 사본 기준)
-- VocaMaster nginx 파일의 listen 줄 모양 (11/9 기록 기준 `listen 443 ssl http2 default_server;`)
-- `options-ssl-nginx.conf`, `ssl-dhparams.pem`이 있음, certbot nginx 플러그인이 있음, certbot 계정이 이미 있음
-- `smart-planner.duckdns.org`가 서버 IPv4만 가리킴
-- 이미지 `eclipse-temurin:17-jre`를 받을 수 있음 (도커 허브), 서버의 ubuntu 사용자 번호가 1000
-- MySQL `max-connections=50` 안에서 플래너가 5개를 더 씀
+   `vocamaster 200` 이 나와야 합니다.
+3. 인증서(2번 뒤에만. 먼저 지우면 사이트 파일이 없는 인증서를 가리켜 `nginx -t` 가 실패합니다): `sudo certbot delete --cert-name smart-planner.duckdns.org`, 그 뒤 `sudo certbot certificates` 에 `vocamaster-app.duckdns.org` 만 남는지 봅니다.
+4. DB 와 계정(되돌릴 수 없음, 따로 허락을 받고 마지막에): 새 서버에 같은 시각의 백업이 있는지 먼저 보고, VocaMaster MySQL 에 `DROP DATABASE smart_planner; DROP USER 'planner'@'%';`.
+5. 폴더: 4번 뒤에 `rm -rf /home/ubuntu/smart-planner`.
+
+## 완전히 내리기 (플래너 서버를 없앨 때)
+
+1. 마지막 백업을 내 PC 로 내려받습니다(위 "백업").
+2. Lightsail 콘솔에서 인스턴스 `planner-prod` 를 지우고, **고정 IP `planner-ip` 도 Release** 합니다. 서버에 붙어 있지 않은 고정 IP 는 요금이 나갑니다.
+3. DuckDNS 의 `smart-planner` 이름을 지웁니다.
+4. 깃허브의 `.github/workflows/uptime.yml` 을 지웁니다(그대로 두면 30분마다 실패 메일이 갑니다). `deploy.yml` 의 3단계도 계속 ❌ 가 되므로 지우거나 고칩니다. 릴리스 `live` 도 지웁니다.
+
+## 기록
+
+- 2026-12-09: 처음 배포. VocaMaster 서버(Lightsail 2GB)에 같이 올리고, VocaMaster 의 MySQL 안에 `smart_planner` DB 를 만들어 썼습니다.
+- 2026-12-11: 플래너 전용 서버로 옮김. 옛 서버의 플래너를 멈추고 마지막 백업을 새 서버에 되돌려, 표 15개의 내용 지문(`CHECKSUM TABLE`)이 두 서버에서 모두 같은 것을 확인했습니다. 독립 점검 다섯 갈래(바깥에 열린 것, 서버 잠금, VocaMaster 와의 분리, 오래 굴릴 때, 문서)에서 나온 것을 고쳤습니다: `;` 로 요청 수 제한을 건너뛰던 것, 매일 백업이 없던 것, `restore-db.sh` 가 되돌릴 파일을 지울 수 있던 것, MySQL 상자의 제한, 밀린 커널 업데이트와 자동 재시작, VocaMaster 와 같은 ssh 열쇠, 컨테이너의 메타데이터 주소, 인증서 갱신 연습. 새 커널로 다시 켜서 상자 둘·nginx·차단 규칙이 스스로 올라오는 것, 망가진 jar 를 넣으면 22초 만에 이전 버전으로 돌아오는 것, 첫 자동 배포(`079303d`, 합친 뒤 약 6분)를 확인했습니다.
