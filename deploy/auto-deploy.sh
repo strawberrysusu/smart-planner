@@ -13,7 +13,16 @@
 # - 바꾸기 전에 DB 를 백업한다(backup-db.sh). 백업이 안 되면 바꾸지 않는다
 # - 새 버전이 켜지지 않으면 바로 이전 jar 로 되돌린다. DB 는 되돌리지 않는다
 #   (운영 설정은 없는 표·열만 더하므로 이전 jar 도 그대로 돈다. docs/deploy.md "되돌리기")
-# - 한 빌드를 끝까지 처리하면(올림·되돌림·포기) 그 빌드는 다시 시도하지 않는다. 새 커밋이 올라오면 그때 다시 본다
+# - 한 빌드를 끝까지 처리하면(올림·되돌림·포기) 그 빌드는 다시 시도하지 않는다. 새 빌드가 올라오면 그때 다시 본다
+# - 빌드는 깃허브의 실행 번호(run)로 구분한다. 같은 커밋이라도 Run workflow 로 다시 돌리면 번호가 커져서 새로 올린다
+#
+# DB 새로 만들기 (build-info.json 의 "resetDb": true)
+# - 깃허브에서 Run workflow 를 누를 때 "DB 새로 만들기"를 체크한 실행만 true 가 된다. 평소처럼 올린 것은 언제나 false 다
+# - 표의 구조를 바꾼 코드(있던 열의 이름·종류를 바꿈, 열을 지움, 중복 금지 약속을 풂)는 ddl-auto=update 로는 반영되지 않는다.
+#   그럴 때 DB 를 통째로 지우고 빈 DB 로 켜서, 새 코드대로 표를 처음부터 만들게 하는 길이다
+# - 먼저 백업하고(지킬 데이터가 있을 때), 앱을 멈추고, smart_planner DB 를 지웠다 다시 만든 뒤 새 버전을 켠다
+# - 새 버전이 켜지지 않으면 이전 jar 로 되돌리고, DB 도 방금 한 백업으로 되돌린다 (아무 일도 없던 것처럼)
+# - 같은 실행 번호로는 한 번만 지운다(state/last-reset-run). 상태 파일을 지워서 다시 시도시켜도 또 지우지 않는다
 #
 # 결과를 보는 곳
 # - 서버: state/auto-deploy.log (한 일만 한 줄씩), state/failed-start.log (켜지지 않은 버전의 마지막 로그)
@@ -36,6 +45,7 @@ WAIT_SECONDS="${WAIT_SECONDS:-180}"
 STATUS_DIR="${STATUS_DIR:-/var/www/planner-status}"
 # 내려받기 실패처럼 잠깐 생긴 문제로 실패한 빌드를 몇 번까지 다시 해 볼지
 MAX_TRIES="${MAX_TRIES:-5}"
+MYSQL_CONTAINER="${MYSQL_CONTAINER:-smart-planner-mysql}"
 
 cd "$(dirname "$0")"
 mkdir -p state app
@@ -87,6 +97,24 @@ http_code() { curl -s -o /dev/null --max-time 5 -w '%{http_code}' "$1" 2>/dev/nu
 
 restart_count() { $DOCKER inspect -f '{{.RestartCount}}' smart-planner 2>/dev/null || echo 0; }
 
+# MySQL 관리자로 SQL 을 넣는다. 비밀번호는 MySQL 컨테이너 안의 환경변수를 컨테이너 안에서만 쓴다 (화면에 나오지 않는다)
+root_sql() {
+  $DOCKER exec -i "$MYSQL_CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N'
+}
+
+# 지킬 데이터가 있는지: users 표가 있으면 1
+has_users_table() {
+  [ "$(echo "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'smart_planner' AND table_name = 'users';" | root_sql 2>/dev/null)" = "1" ]
+}
+
+# smart_planner DB 를 지우고 빈 DB 로 다시 만든다. planner 계정의 권한(smart_planner.*)은 DB 를 지워도 남는다
+empty_db() {
+  root_sql <<'SQL'
+DROP DATABASE IF EXISTS smart_planner;
+CREATE DATABASE smart_planner CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+SQL
+}
+
 recreate_app() {
   # --no-deps: DB 컨테이너는 그대로 두고 앱만 새로 만든다 (다시 살아난 횟수도 0 부터 센다)
   $DOCKER compose up -d --no-deps --force-recreate smart-planner >> state/auto-deploy.log 2>&1 || true
@@ -98,7 +126,8 @@ wait_new_version() {
   local waited=0 body
   while [ "$waited" -lt "$WAIT_SECONDS" ]; do
     body="$(curl -fsS --max-time 5 "$APP_URL/version.json" 2>/dev/null || true)"
-    if [[ "$body" == *"\"$COMMIT\""* ]] && [ "$(http_code "$APP_URL/api/auth/me")" = "401" ]; then
+    # 커밋과 실행 번호가 둘 다 맞아야 한다 (같은 커밋을 다시 빌드한 것과 구분한다)
+    if [[ "$body" == *"\"$COMMIT\""* ]] && [[ "$body" == *"\"run\":$RUN,"* ]] && [ "$(http_code "$APP_URL/api/auth/me")" = "401" ]; then
       return 0
     fi
     if [ "$(restart_count)" -ge 2 ]; then
@@ -151,27 +180,32 @@ ok = (
 )
 if not ok:
     sys.exit(1)
-print(commit, jar, sha, run)
+print(commit, jar, sha, run, "1" if d.get("resetDb") is True else "0")
 PY
 )"; then
   say "build-info.json 의 모양이 달라서 쓰지 않습니다"
   echo "$SEEN" > state/last-handled
   exit 0
 fi
-read -r COMMIT JAR SHA256 RUN <<< "$INFO"
+read -r COMMIT JAR SHA256 RUN RESET <<< "$INFO"
 SHORT="${COMMIT:0:7}"
 
 DEPLOYED="$(cat state/deployed-commit 2>/dev/null || true)"
 DEPLOYED_RUN="$(cat state/deployed-run 2>/dev/null || echo 0)"
-if [ "$COMMIT" = "$DEPLOYED" ]; then
+# 이미 올라가 있는 실행이거나 그보다 오래된 실행(예전 실행을 다시 돌린 것)은 올리지 않는다.
+# 같은 커밋이라도 실행 번호가 더 크면(Run workflow 로 다시 돌린 것) 새로 올린다
+if [ "$RUN" -le "$DEPLOYED_RUN" ]; then
+  if [ "$RUN" -lt "$DEPLOYED_RUN" ]; then
+    say "빌드 $SHORT(실행 $RUN)는 지금 것(실행 $DEPLOYED_RUN)보다 오래돼서 올리지 않습니다"
+  fi
   echo "$SEEN" > state/last-handled
   exit 0
 fi
-# 지금 올라가 있는 것보다 오래된 빌드(예전 실행을 다시 돌린 것)는 올리지 않는다
-if [ "$RUN" -lt "$DEPLOYED_RUN" ]; then
-  say "빌드 $SHORT(실행 $RUN)는 지금 것(실행 $DEPLOYED_RUN)보다 오래돼서 올리지 않습니다"
-  echo "$SEEN" > state/last-handled
-  exit 0
+
+# DB 새로 만들기는 실행 번호마다 한 번만 한다
+DO_RESET=0
+if [ "$RESET" = "1" ] && [ "$RUN" -gt "$(cat state/last-reset-run 2>/dev/null || echo 0)" ]; then
+  DO_RESET=1
 fi
 
 # 잠깐 생긴 문제로 실패하면 몇 번 더 해 보고, 그래도 안 되면 이 빌드는 포기한다
@@ -192,7 +226,7 @@ give_up_or_retry() {  # $1 = 까닭
   exit 0
 }
 
-say "새 빌드 $SHORT (실행 $RUN) 를 받습니다. 지금 올라가 있는 것: ${DEPLOYED:0:7}"
+say "새 빌드 $SHORT (실행 $RUN) 를 받습니다. 지금 올라가 있는 것: ${DEPLOYED:0:7} (실행 $DEPLOYED_RUN)$([ "$DO_RESET" = "1" ] && echo " · DB 새로 만들기 요청")"
 
 # ---------- 2. jar 받기와 지문 확인 ----------
 if ! curl -fsSL --proto "$CURL_PROTO" --proto-redir "$CURL_PROTO" --max-time 600 -o "$TMP/new.jar" "$BASE_URL/$JAR" 2>/dev/null; then
@@ -206,19 +240,50 @@ if [ "$(wc -c < "$TMP/new.jar")" -lt 10000000 ]; then
 fi
 
 # ---------- 3. DB 백업 (실패하면 바꾸지 않는다) ----------
-# 처음 올릴 때(서버에 jar 가 아직 없을 때)는 DB 에 표가 없어서 백업이 실패하고, 지킬 데이터도 없으므로 건너뛴다
-if [ -f app/smart-planner.jar ]; then
-  if ! bash ./backup-db.sh >> state/auto-deploy.log 2>&1; then
+# 지킬 데이터가 없으면(users 표가 없음: 새 서버이거나 빈 DB) 백업할 것이 없으므로 건너뛴다
+BACKUP_FILE=""
+if has_users_table; then
+  if BACKUP_OUT="$(bash ./backup-db.sh 2>&1)"; then
+    echo "$BACKUP_OUT" >> state/auto-deploy.log
+    BACKUP_FILE="$(echo "$BACKUP_OUT" | sed -n 's/^BACKUP-OK \(backups\/[^ ]*\) .*/\1/p' | head -n 1)"
+  else
+    echo "$BACKUP_OUT" >> state/auto-deploy.log
     give_up_or_retry "DB 백업에 실패해서 새 버전을 올리지 않았습니다."
   fi
 fi
+if [ "$DO_RESET" = "1" ] && has_users_table && [ ! -s "$BACKUP_FILE" ]; then
+  give_up_or_retry "DB 를 새로 만들기 전의 백업 파일을 찾지 못해서 아무것도 바꾸지 않았습니다."
+fi
 
-# ---------- 4. jar 바꿔 끼우고 다시 켜기 ----------
+# ---------- 4. jar 바꿔 끼우고 (요청이 있으면 DB 를 새로 만들고) 다시 켜기 ----------
 if [ -f app/smart-planner.jar ]; then
   cp -f app/smart-planner.jar app/smart-planner.jar.prev
 fi
 install -m 644 "$TMP/new.jar" app/smart-planner.jar.new
 mv -f app/smart-planner.jar.new app/smart-planner.jar
+
+DID_RESET=0
+if [ "$DO_RESET" = "1" ]; then
+  say "빌드 $SHORT: DB 를 새로 만듭니다 (지우기 전 백업: ${BACKUP_FILE:-없음, 빈 DB 였음})"
+  # 앱을 멈춘 뒤에 지운다 (켜 둔 채로 지우면 돌고 있는 앱이 없는 표를 찾다가 오류를 낸다)
+  $DOCKER compose stop smart-planner >> state/auto-deploy.log 2>&1 || true
+  echo "$RUN" > state/last-reset-run
+  if empty_db >> state/auto-deploy.log 2>&1; then
+    DID_RESET=1
+  else
+    say "빌드 $SHORT: DB 를 새로 만들지 못했습니다. 이전 버전을 그대로 다시 켭니다"
+    if [ -f app/smart-planner.jar.prev ]; then
+      cp -f app/smart-planner.jar.prev app/smart-planner.jar.new
+      mv -f app/smart-planner.jar.new app/smart-planner.jar
+    fi
+    recreate_app
+    echo "$SEEN" > state/last-handled
+    rm -f state/tries
+    wait_any_version || true
+    write_status failed "DB 를 새로 만들지 못했습니다. 사이트는 이전 버전과 이전 데이터 그대로입니다. 서버 관리자가 봐야 합니다."
+    exit 0
+  fi
+fi
 recreate_app
 
 # ---------- 5. 켜졌는지 확인, 안 켜지면 되돌리기 ----------
@@ -227,8 +292,13 @@ if wait_new_version; then
   echo "$RUN" > state/deployed-run
   echo "$SEEN" > state/last-handled
   rm -f state/tries
-  write_status ok "새 버전이 올라갔습니다."
-  say "빌드 $SHORT 올라감"
+  if [ "$DID_RESET" = "1" ]; then
+    write_status ok "새 버전이 올라갔고, DB 를 새로 만들었습니다. 가입부터 다시 하면 됩니다. 이전 데이터는 서버의 백업에 있습니다."
+    say "빌드 $SHORT 올라감 (DB 새로 만듦)"
+  else
+    write_status ok "새 버전이 올라갔습니다."
+    say "빌드 $SHORT 올라감"
+  fi
   exit 0
 fi
 
@@ -238,14 +308,28 @@ if [ -f app/smart-planner.jar.prev ]; then
   cp -f app/smart-planner.jar.prev app/smart-planner.jar.new
   mv -f app/smart-planner.jar.new app/smart-planner.jar
 fi
+DB_NOTE=""
+if [ "$DID_RESET" = "1" ]; then
+  # DB 도 지우기 전으로 되돌린다. 앱을 멈춘 채로, 빈 DB 에 백업을 읽어 들인다
+  $DOCKER compose stop smart-planner >> state/auto-deploy.log 2>&1 || true
+  if [ -s "$BACKUP_FILE" ] && empty_db >> state/auto-deploy.log 2>&1 && zcat "$BACKUP_FILE" | root_sql >> state/auto-deploy.log 2>&1; then
+    DB_NOTE=" DB 도 지우기 전으로 되돌렸습니다."
+    say "DB 를 지우기 전 백업($BACKUP_FILE)으로 되돌렸습니다"
+  elif [ -s "$BACKUP_FILE" ]; then
+    DB_NOTE=" DB 는 되돌리지 못했습니다. 지우기 전 백업은 서버의 $BACKUP_FILE 에 있습니다."
+    say "DB 를 백업으로 되돌리지 못했습니다. 손으로 되돌리세요: bash restore-db.sh $BACKUP_FILE"
+  else
+    DB_NOTE=" DB 는 원래 비어 있었습니다."
+  fi
+fi
 recreate_app
 echo "$SEEN" > state/last-handled
 rm -f state/tries
 if wait_any_version; then
-  write_status rolled-back "새 버전이 켜지지 않아서 이전 버전으로 되돌렸습니다. 사이트는 이전 버전으로 열립니다."
+  write_status rolled-back "새 버전이 켜지지 않아서 이전 버전으로 되돌렸습니다. 사이트는 이전 버전으로 열립니다.$DB_NOTE"
   say "되돌림 끝: 이전 버전이 켜졌습니다 (켜지지 않은 버전의 로그는 state/failed-start.log)"
 else
-  write_status failed "새 버전도, 되돌린 이전 버전도 켜지지 않았습니다. 서버 관리자가 봐야 합니다."
+  write_status failed "새 버전도, 되돌린 이전 버전도 켜지지 않았습니다. 서버 관리자가 봐야 합니다.$DB_NOTE"
   say "되돌린 버전도 켜지지 않았습니다. sudo docker logs --tail 100 smart-planner 를 보세요"
 fi
 exit 0
