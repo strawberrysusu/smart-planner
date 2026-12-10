@@ -35,7 +35,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 
 ## 규칙
 
-1. **플래너 일로 `vocamaster-aws`(VocaMaster 서버)에 접속하지 않습니다.** 이 문서의 서버 명령은 모두 `ssh planner-aws` 안에서 칩니다. 예외는 아래 "옛 서버에 남은 것"의 정리 하나이고, 그때는 서버 주인의 허락을 받고 VocaMaster 의 규칙을 따릅니다.
+1. **플래너 일로 `vocamaster-aws`(VocaMaster 서버)에 접속하지 않습니다.** 이 문서의 서버 명령은 모두 `ssh planner-aws` 안에서 칩니다. 옛 서버에 남아 있던 플래너의 것은 2026-12-11 에 모두 지웠습니다(아래 "옛 서버 정리").
 2. `docker compose` 는 `/home/ubuntu/smart-planner` 폴더에서만 실행하고, 하나만 다룰 때는 서비스 이름(`smart-planner` 또는 `mysql`)을 붙입니다. **`docker compose down -v` 는 쓰지 않습니다.** `-v` 는 DB 볼륨까지 지워서 데이터가 모두 사라집니다. `docker system prune --volumes`, `docker volume rm` 도 쓰지 않습니다.
 3. nginx 는 바꾸기 전에 백업하고, `sudo nginx -t` 가 통과할 때만 `sudo systemctl reload nginx` 를 합니다. **`nginx -t` 가 실패한 채로 서버를 떠나지 않습니다.** 그대로 두면 인증서 갱신과 다음 재시작이 실패합니다.
 4. certbot 은 언제나 `-d smart-planner.duckdns.org` 또는 `--cert-name smart-planner.duckdns.org` 를 붙여서 씁니다.
@@ -474,34 +474,19 @@ SQL
 | 디스크가 참 | `df -h /`, `sudo du -sh /var/lib/docker ~/smart-planner/backups`. 쓰지 않는 이미지만 `sudo docker image prune` (볼륨은 건드리지 않음, 규칙 2) |
 | 서버에 ssh 가 안 됨 | Lightsail 콘솔의 "Connect using SSH"(브라우저)로 들어가서 `~/.ssh/authorized_keys` 를 봄 |
 
-## 옛 서버(vocamaster-aws)에 남은 것
+## 옛 서버(vocamaster-aws) 정리 (2026-12-11 끝남)
 
-2026-12-11 03:34 KST 에 옮겼습니다. 옛 서버에는 일부러 남겨 둔 것이 있습니다. 옛 DB 는 그 시각 그대로 멈춰 있고, 그 뒤의 데이터는 새 서버에만 있습니다(같은 시각의 백업이 새 서버의 `backups/smart_planner-20261211-033414.sql.gz` 에도 있음).
+2026-12-11 03:34 KST 에 옮긴 뒤, 같은 날 04:41~04:42 KST 에 서버 주인의 허락을 받고 옛 서버에 남아 있던 플래너의 것을 모두 지웠습니다. VocaMaster 백업 시간(04:30) 앞뒤 10분을 피했고, VocaMaster 의 규칙(nginx 는 백업 + `nginx -t` + reload 만, VocaMaster 상자는 다시 켜거나 멈추지 않기)을 따랐습니다.
 
-| 남은 것 | 상태 |
+| 지운 것 | 어떻게 |
 |---|---|
-| `smart-planner` 상자 | 멈춤(Exited). 손으로 멈춘 것이라 서버를 다시 켜도 켜지지 않습니다 |
-| `/home/ubuntu/smart-planner` 폴더 | 옛 `compose.yml`·스크립트·jar·옛 백업. 옛 `compose.yml` 은 VocaMaster 네트워크에 붙는 모양이라 **그 폴더에서 `docker compose` 를 하지 않습니다** |
-| nginx `smart-planner` 사이트 | 켜져 있음. 이름이 새 서버를 가리켜서 요청이 오지 않음(직접 와도 502) |
-| 인증서 `smart-planner.duckdns.org` | 2027-03-08 만료. 2027-02-06 쯤부터 갱신을 시도하다 실패하면서 VocaMaster 의 nginx 를 하루 두 번 다시 읽힘 |
-| VocaMaster MySQL 안의 `smart_planner` DB 와 `planner` 계정 | 그대로 |
+| 멈춰 있던 `smart-planner` 상자 | `docker rm` (`-f` 없이). `prune` 은 쓰지 않음 |
+| nginx `smart-planner` 사이트 | `sites-enabled` 링크를 지우고 `nginx -t` 통과 뒤 reload, 그다음 `sites-available` 파일도 지움. 지우기 전 파일은 옛 서버의 `/home/ubuntu/nginx-backup/smart-planner.<시각>.removed` |
+| 인증서 `smart-planner.duckdns.org` | nginx 사이트를 지운 뒤에 `certbot delete` (먼저 지우면 사이트 파일이 없는 인증서를 가리켜 `nginx -t` 가 실패하므로 이 순서) |
+| VocaMaster MySQL 안의 `smart_planner` DB 와 `planner` 계정 | `DROP DATABASE`, `DROP USER`. 앞뒤로 `vocamaster` DB 의 표 수(18개)가 같은 것을 확인 |
+| `/home/ubuntu/smart-planner` 폴더 | 그 안의 백업 네 개(12/9 둘, 12/11 둘)는 먼저 새 서버의 `backups/` 로 옮기고 지문을 맞춰 봄 |
 
-정리는 **서버 주인의 허락을 받고**, VocaMaster 의 규칙대로 합니다(04:20~04:40 KST 피하기, nginx 는 백업 + `nginx -t` + reload 만, VocaMaster 상자는 다시 켜거나 멈추지 않기). 순서가 중요하고, 늦어도 2027-02-05 전에 합니다. 옛 서버에서:
-
-1. 상자: `sudo docker rm smart-planner` (멈춘 것이라 `-f` 없이). `docker system prune`·`network prune` 은 쓰지 않습니다.
-2. nginx 사이트:
-
-   ```bash
-   sudo mkdir -p /home/ubuntu/nginx-backup && sudo cp -a /etc/nginx/sites-available/smart-planner /home/ubuntu/nginx-backup/smart-planner.$(TZ=Asia/Seoul date +%Y%m%d)
-   sudo rm /etc/nginx/sites-enabled/smart-planner
-   sudo nginx -t && sudo systemctl reload nginx
-   curl -sS -o /dev/null -w 'vocamaster %{http_code}\n' --resolve vocamaster-app.duckdns.org:443:127.0.0.1 https://vocamaster-app.duckdns.org/app/
-   ```
-
-   `vocamaster 200` 이 나와야 합니다.
-3. 인증서(2번 뒤에만. 먼저 지우면 사이트 파일이 없는 인증서를 가리켜 `nginx -t` 가 실패합니다): `sudo certbot delete --cert-name smart-planner.duckdns.org`, 그 뒤 `sudo certbot certificates` 에 `vocamaster-app.duckdns.org` 만 남는지 봅니다.
-4. DB 와 계정(되돌릴 수 없음, 따로 허락을 받고 마지막에): 새 서버에 같은 시각의 백업이 있는지 먼저 보고, VocaMaster MySQL 에 `DROP DATABASE smart_planner; DROP USER 'planner'@'%';`.
-5. 폴더: 4번 뒤에 `rm -rf /home/ubuntu/smart-planner`.
+옛 DB 의 마지막 모습(03:34)은 새 서버의 `backups/smart_planner-20261211-033411.sql.gz` 입니다. 정리한 뒤 옛 서버에는 VocaMaster 상자 셋, nginx 사이트 `vocamaster` 하나(파일 지문 그대로), 인증서 `vocamaster-app.duckdns.org` 하나만 있고, nginx·cron·systemd 어디에도 플래너 이름이 남아 있지 않습니다. VocaMaster 주소는 단계마다 200 이었습니다. 옛 서버에 남긴 것은 nginx 백업 파일 하나와 이미지 `eclipse-temurin:17-jre`(쓰는 상자 없음, 지워도 됨) 뿐입니다.
 
 ## 완전히 내리기 (플래너 서버를 없앨 때)
 
@@ -513,4 +498,4 @@ SQL
 ## 기록
 
 - 2026-12-09: 처음 배포. VocaMaster 서버(Lightsail 2GB)에 같이 올리고, VocaMaster 의 MySQL 안에 `smart_planner` DB 를 만들어 썼습니다.
-- 2026-12-11: 플래너 전용 서버로 옮김. 옛 서버의 플래너를 멈추고 마지막 백업을 새 서버에 되돌려, 표 15개의 내용 지문(`CHECKSUM TABLE`)이 두 서버에서 모두 같은 것을 확인했습니다. 독립 점검 다섯 갈래(바깥에 열린 것, 서버 잠금, VocaMaster 와의 분리, 오래 굴릴 때, 문서)에서 나온 것을 고쳤습니다: `;` 로 요청 수 제한을 건너뛰던 것, 매일 백업이 없던 것, `restore-db.sh` 가 되돌릴 파일을 지울 수 있던 것, MySQL 상자의 제한, 밀린 커널 업데이트와 자동 재시작, VocaMaster 와 같은 ssh 열쇠, 컨테이너의 메타데이터 주소, 인증서 갱신 연습. 새 커널로 다시 켜서 상자 둘·nginx·차단 규칙이 스스로 올라오는 것, 망가진 jar 를 넣으면 22초 만에 이전 버전으로 돌아오는 것, 첫 자동 배포(`079303d`, 합친 뒤 약 6분)를 확인했습니다.
+- 2026-12-11: 플래너 전용 서버로 옮김. 옛 서버의 플래너를 멈추고 마지막 백업을 새 서버에 되돌려, 표 15개의 내용 지문(`CHECKSUM TABLE`)이 두 서버에서 모두 같은 것을 확인했습니다. 독립 점검 다섯 갈래(바깥에 열린 것, 서버 잠금, VocaMaster 와의 분리, 오래 굴릴 때, 문서)에서 나온 것을 고쳤습니다: `;` 로 요청 수 제한을 건너뛰던 것, 매일 백업이 없던 것, `restore-db.sh` 가 되돌릴 파일을 지울 수 있던 것, MySQL 상자의 제한, 밀린 커널 업데이트와 자동 재시작, VocaMaster 와 같은 ssh 열쇠, 컨테이너의 메타데이터 주소, 인증서 갱신 연습. 새 커널로 다시 켜서 상자 둘·nginx·차단 규칙이 스스로 올라오는 것, 망가진 jar 를 넣으면 22초 만에 이전 버전으로 돌아오는 것, 첫 자동 배포(`079303d`, 합친 뒤 약 6분)를 확인했습니다. 같은 날 04:41~04:42 에 옛 서버의 플래너 흔적(상자·nginx 사이트·인증서·DB 와 계정·폴더)을 모두 지웠습니다(위 "옛 서버 정리").
