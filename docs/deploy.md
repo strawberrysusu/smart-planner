@@ -30,7 +30,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 인증서 | `/etc/letsencrypt/live/smart-planner.duckdns.org/` (certbot, nginx 방식, 자동 갱신, 이메일 없이 등록) |
 | 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://smart-planner.duckdns.org/deploy-status.json` |
 | 백업 | `planner-backup.timer`(매일 04:10 KST)와 자동 배포 직전. `backups/` 에 최근 60개 |
-| 바깥에서 확인 | 깃허브 Actions "사이트 살아 있나 (30분마다)"(`uptime.yml`). 실패하면 저장소 주인에게 메일 |
+| 바깥에서 확인 | 깃허브 Actions "사이트 살아 있나 (30분마다)"(`uptime.yml`). 실패하면 이 파일의 시간표(cron)를 마지막으로 고친 사람(지금은 저장소 주인)에게 메일 |
 | 업데이트 | 보안 업데이트를 04:00~04:20 KST 에 깔고, 다시 켜야 하면 05:00 KST 에 스스로 다시 켬 |
 
 ## 규칙
@@ -46,11 +46,11 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 
 ## 자동 배포
 
-`main` 에 커밋이 올라오면(직접 올리기, 웹에서 파일 올리기, PR 합치기 모두) 이렇게 지나갑니다.
+`main` 에 커밋이 올라오면(직접 올리기, 웹에서 파일 올리기, PR 합치기 모두) 이렇게 지나갑니다. `docs/`, `deploy/`, `.md` 파일만 바뀐 커밋은 사이트와 상관없어서 돌지 않습니다.
 
 1. 깃허브 Actions `테스트·빌드·사이트 반영`(`.github/workflows/deploy.yml`)의 **1. 테스트**: `./gradlew test` 와 `frontend` 의 `npm test`. 하나라도 실패하면 여기서 멈추고 사이트는 그대로입니다. PR 을 열면 이 단계만 돕니다.
 2. **2. 빌드**: 화면까지 든 jar 를 만들어 저장소의 릴리스 `live` 에 `smart-planner-<커밋 7자리>.jar` 와 `build-info.json`(커밋, jar 이름, 지문 sha256, 실행 번호)을 올립니다. jar 안에는 `version.json` 이 들어 있어서 사이트의 `/version.json` 으로 어느 커밋인지 보입니다.
-3. 서버의 `planner-autodeploy.timer` 가 1분마다 `auto-deploy.sh` 를 부릅니다. 새 `build-info.json` 이 보이면 jar 를 받아 지문을 맞춰 보고, DB 를 백업하고, jar 를 바꿔 끼운 뒤 앱 상자만 새로 만듭니다(DB 상자는 그대로). 새 버전이 `/version.json` 으로 자기 커밋을 대답하고 API 가 대답하면 끝입니다. 3분 안에 대답하지 않거나 상자가 두 번 넘게 죽으면 이전 jar 로 되돌립니다. 결과를 `/deploy-status.json` 에 적습니다.
+3. 서버의 `planner-autodeploy.timer` 가 1분마다 `auto-deploy.sh` 를 부릅니다. 새 `build-info.json` 이 보이면 jar 를 받아 지문을 맞춰 보고, DB 를 백업하고, jar 를 바꿔 끼운 뒤 앱 상자만 새로 만듭니다(DB 상자는 그대로). 새 버전이 `/version.json` 으로 자기 커밋을 대답하고 API 가 대답하면 끝입니다. 3분 안에 대답하지 않거나 상자가 두 번 이상 다시 켜지면(켜지다 죽으면 도커가 다시 켜므로) 이전 jar 로 되돌립니다. 결과를 `/deploy-status.json` 에 적습니다.
 4. **3. 사이트 확인**: 사이트의 `/version.json` 이 이번 커밋으로 바뀌면 ✅, 서버가 되돌렸다고 적었거나 12분이 지나면 ❌ 입니다.
 
 보통 `main` 에 올리고 5~8분 뒤 사이트가 바뀝니다. 바꾸는 동안 15~20초쯤 502 가 날 수 있습니다.
@@ -73,8 +73,9 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 서버의 자동 배포 기록 | 서버에서 `tail -n 30 ~/smart-planner/state/auto-deploy.log`. 켜지지 않은 버전의 마지막 로그는 `~/smart-planner/state/failed-start.log` |
 | 자동 배포 멈추기 / 다시 켜기 | `sudo systemctl stop planner-autodeploy.timer` / `sudo systemctl start planner-autodeploy.timer` |
 | 자동 배포가 돌고 있나 | `systemctl list-timers 'planner-*' --no-pager` |
-| 같은 main 을 다시 빌드해서 올리기 | 깃허브 Actions → `테스트·빌드·사이트 반영` → Run workflow (branch: main) |
-| 포기한 빌드를 한 번 더 시도시키기 | 서버에서 `rm ~/smart-planner/state/last-handled` (1분 안에 다시 봄) |
+| 실패하거나 포기한 빌드를 한 번 더 시도시키기 | 서버에서 `rm ~/smart-planner/state/last-handled` (1분 안에 다시 봄) |
+| 지금 `live` 의 빌드를 다시 받아 올리기 (손으로 되돌린 뒤 등) | 서버에서 `rm ~/smart-planner/state/last-handled ~/smart-planner/state/deployed-commit` (1분 안에 백업하고 다시 올림) |
+| 같은 main 을 새로 빌드 | 깃허브 Actions → `테스트·빌드·사이트 반영` → Run workflow (branch: main). 커밋이 같으면 서버는 "이미 올라감"으로 보고 받지 않으므로, 다시 받게 하려면 바로 위 줄을 같이 합니다 |
 
 ## deploy 파일을 고쳤을 때
 
@@ -204,7 +205,9 @@ bash create-db.sh
 ```
 config-ok
 MYSQL-UP
+result
 DB 있음: smart_planner / utf8mb4 / utf8mb4_0900_ai_ci
+Grants for planner@%
 GRANT USAGE ON *.* TO `planner`@`%`
 GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES, INDEX, ALTER ON `smart_planner`.* TO `planner`@`%`
 끝: smart_planner DB 와 planner 계정을 확인했습니다.
@@ -234,7 +237,7 @@ cd ~/smart-planner && sudo systemctl stop planner-autodeploy.timer && bash resto
 ### 5단계. 주소 돌리기와 nginx 80번
 
 1. DuckDNS(duckdns.org, 서버 주인의 계정)에서 `smart-planner` 줄의 current ip 를 이 서버의 고정 IP 로 바꾸고 update ip. **`vocamaster-app` 줄은 건드리지 않습니다.**
-2. 내 PC 에서 바뀐 것을 봅니다: `nslookup smart-planner.duckdns.org 8.8.8.8` 에 새 고정 IP 가 나오면 됩니다.
+2. 내 PC 에서 바뀐 것을 봅니다: `nslookup smart-planner.duckdns.org 8.8.8.8` 에 새 고정 IP 가 나오면 됩니다. `nslookup -type=AAAA smart-planner.duckdns.org 8.8.8.8` 에는 주소가 없어야 합니다(nginx 파일이 IPv4 만 엽니다. IPv6 주소를 넣으려면 `smart-planner.conf` 와 `00-reject.conf` 의 listen 줄을 같이 고칩니다).
 3. 서버에서. 우분투 기본 사이트를 빼고, 모르는 이름을 거절하는 파일과 우리 파일을 80번만 있는 모양으로 놓습니다.
 
 ```bash
@@ -267,13 +270,16 @@ sudo certbot renew --cert-name smart-planner.duckdns.org --dry-run
 서버에서. 인증서가 있을 때만 443 파일로 바꾸고, 시험이 실패하면 그 자리에서 80번만 있던 파일로 되돌립니다(규칙 3).
 
 ```bash
-sudo test -s /etc/letsencrypt/live/smart-planner.duckdns.org/fullchain.pem && echo cert-ok
-sudo cp ~/smart-planner/nginx/00-reject.conf /etc/nginx/sites-available/00-reject
-sudo cp ~/smart-planner/nginx/smart-planner.conf /etc/nginx/sites-available/smart-planner
-if sudo nginx -t; then sudo systemctl reload nginx; echo RELOADED; else sudo cp ~/smart-planner/nginx/00-reject.http-only.conf /etc/nginx/sites-available/00-reject; sudo cp ~/smart-planner/nginx/smart-planner.http-only.conf /etc/nginx/sites-available/smart-planner; sudo nginx -t && echo "되돌림: 80번만 있는 파일로 돌아왔습니다"; fi
+if sudo test -s /etc/letsencrypt/live/smart-planner.duckdns.org/fullchain.pem; then
+  sudo cp ~/smart-planner/nginx/00-reject.conf /etc/nginx/sites-available/00-reject
+  sudo cp ~/smart-planner/nginx/smart-planner.conf /etc/nginx/sites-available/smart-planner
+  if sudo nginx -t; then sudo systemctl reload nginx; echo RELOADED; else sudo cp ~/smart-planner/nginx/00-reject.http-only.conf /etc/nginx/sites-available/00-reject; sudo cp ~/smart-planner/nginx/smart-planner.http-only.conf /etc/nginx/sites-available/smart-planner; sudo nginx -t && echo "되돌림: 80번만 있는 파일로 돌아왔습니다"; fi
+else
+  echo "인증서가 없습니다. 6단계를 먼저 합니다"
+fi
 ```
 
-`cert-ok` 와 `RELOADED` 가 나오면 서버 안에서 확인합니다.
+`RELOADED` 가 나오면 서버 안에서 확인합니다.
 
 ```bash
 RES="--resolve smart-planner.duckdns.org:443:127.0.0.1"
@@ -286,7 +292,7 @@ curl -sk -o /dev/null https://127.0.0.1/; echo "ip direct curl exit $?"
 
 | 확인 | 기대 |
 |---|---|
-| `/` | `HTTP/1.1 200`, `Strict-Transport-Security: max-age=31536000`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Content-Security-Policy: default-src 'self'; ...`, `Cache-Control: no-cache` |
+| `/` | `HTTP/2 200` (HTTP/2 라서 머리글 이름이 소문자로 나옴), `strict-transport-security: max-age=31536000`, `x-frame-options: DENY`, `x-content-type-options: nosniff`, `referrer-policy: strict-origin-when-cross-origin`, `content-security-policy: default-src 'self'; ...`, `cache-control: no-cache` |
 | `api` | `401` |
 | `semicolon` | `400` (`;` 로 요청 수 제한을 건너뛰는 길이 막힘) |
 | `error-page` | `404` |
@@ -333,14 +339,12 @@ scp build\libs\smart-planner.jar planner-aws:smart-planner/app/smart-planner.jar
 ```bash
 cd ~/smart-planner
 sudo systemctl stop planner-autodeploy.timer
-bash backup-db.sh
-cd app && test -s smart-planner.jar.new && cp -f smart-planner.jar smart-planner.jar.prev && mv -f smart-planner.jar.new smart-planner.jar && cd ..
-sudo docker compose up -d --no-deps --force-recreate smart-planner
+bash backup-db.sh && test -s app/smart-planner.jar.new && cp -f app/smart-planner.jar app/smart-planner.jar.prev && mv -f app/smart-planner.jar.new app/smart-planner.jar && sudo docker compose up -d --no-deps --force-recreate smart-planner
 for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
 sudo systemctl start planner-autodeploy.timer
 ```
 
-`BACKUP-OK` 와 `UP` 이 나오면 끝입니다. 손으로 올린 jar 는 다음 `main` 빌드가 올라올 때 그것으로 바뀝니다.
+`BACKUP-OK` 와 `UP` 이 나오면 끝입니다. 셋째 줄은 한 줄로 이어져 있어서, 백업이 실패하면(`BACKUP-FAILED`) jar 를 바꾸지 않습니다. 손으로 올린 jar 는 다음 `main` 빌드가 올라올 때 그것으로 바뀝니다.
 
 ## 되돌리기
 
@@ -350,12 +354,12 @@ sudo systemctl start planner-autodeploy.timer
 2. **급할 때 서버에서 바로**: 바로 전 jar 로 바꿉니다.
 
    ```bash
-   cd ~/smart-planner/app
-   test -s smart-planner.jar.prev && cp smart-planner.jar.prev smart-planner.jar.new && mv -f smart-planner.jar.new smart-planner.jar && cd .. && sudo docker compose up -d --no-deps --force-recreate smart-planner
+   cd ~/smart-planner
+   test -s app/smart-planner.jar.prev && cp app/smart-planner.jar.prev app/smart-planner.jar.new && mv -f app/smart-planner.jar.new app/smart-planner.jar && sudo docker compose up -d --no-deps --force-recreate smart-planner
    for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
    ```
 
-   `smart-planner.jar.prev` 가 없으면 아무것도 바꾸지 않습니다. 자동 배포는 이미 처리한 빌드를 다시 올리지 않으므로, 이렇게 되돌린 상태는 다음 `main` 빌드가 올라올 때까지 그대로입니다. 그사이 `main` 도 1번처럼 고쳐 둡니다.
+   `smart-planner.jar.prev` 가 없으면 아무것도 바꾸지 않습니다. 자동 배포는 이미 처리한 빌드를 다시 올리지 않으므로, 이렇게 되돌린 상태는 다음 `main` 빌드가 올라올 때까지 그대로입니다. 그사이 `main` 도 1번처럼 고쳐 둡니다. 다시 `live` 의 빌드로 돌아가려면 "자동 배포" 표의 "지금 `live` 의 빌드를 다시 받아 올리기"를 합니다.
 
    여기서는 `cp` 에 `-p` 를 붙이지 않습니다. 붙이면 jar 시각이 옛날로 돌아가는데, 화면 파일의 "마지막 수정 시각"이 jar 시각을 따라가서 브라우저가 새 버전 화면을 계속 쓸 수 있습니다.
 
@@ -397,7 +401,7 @@ cd ~/smart-planner && sudo systemctl stop planner-autodeploy.timer && bash resto
 New-Item -ItemType Directory -Force "$HOME\planner-backups" | Out-Null; scp "planner-aws:smart-planner/backups/*.sql.gz" "$HOME\planner-backups\"
 ```
 
-서버 디스크 전체를 하루 한 번 통째로 남기려면 Lightsail 콘솔 → `planner-prod` → Snapshots → Enable automatic snapshots 를 켭니다. 7개를 남기고, 쓰는 디스크 양만큼 요금이 붙습니다(GB 당 한 달 0.05달러, 지금 6GB 남짓). 돈이 나가는 설정이라 서버 주인이 정합니다(2026-12-11 기준 꺼 둠).
+서버 디스크 전체를 하루 한 번 통째로 남기려면 Lightsail 콘솔 → `planner-prod` → Snapshots → Enable automatic snapshots 를 켭니다. 7개를 남기고, 쓰는 디스크 양만큼 요금이 붙습니다(GB 당 한 달 0.05달러, 지금 7GB 남짓). 돈이 나가는 설정이라 서버 주인이 정합니다(2026-12-11 기준 꺼 둠).
 
 ## 확인 명령
 
@@ -419,7 +423,7 @@ sudo docker logs smart-planner 2>&1 | grep -E 'WARN|ERROR' | tail -20
 sudo certbot certificates --cert-name smart-planner.duckdns.org
 ```
 
-처음 세 줄은 `site 200`, `api 401`, `db 401` 이 정상입니다(세 번째는 없는 계정으로 로그인해 보는 것이라, 앱이 DB 를 찾아보고 401 을 내면 DB 도 살아 있다는 뜻입니다). 상자 상태에 `(healthy)` 가 붙어 있으면 앱은 8080 에서 연결을 받고 있고, DB 는 접속에 대답하고 있다는 뜻입니다. 앱 기록의 시각은 한국 시간입니다.
+처음 세 줄은 `site 200`, `api 401`, `db 401` 이 정상입니다(세 번째는 없는 계정으로 로그인해 보는 것이라, 앱이 DB 를 찾아보고 401 을 내면 DB 도 살아 있다는 뜻입니다). 같은 이메일은 15분에 5번까지만 시도할 수 있어서, 15분 안에 여러 번 돌리면 `db 429` 가 나올 수 있습니다. 이것도 앱과 DB 가 대답한 것입니다. 상자 상태에 `(healthy)` 가 붙어 있으면 앱은 8080 에서 연결을 받고 있고, DB 는 접속에 대답하고 있다는 뜻입니다. 앱 기록의 시각은 한국 시간입니다.
 
 DB 를 읽기만 할 때:
 
