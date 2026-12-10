@@ -48,7 +48,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 
 `main` 에 커밋이 올라오면(직접 올리기, 웹에서 파일 올리기, PR 합치기 모두) 이렇게 지나갑니다. `docs/`, `deploy/`, `.md` 파일만 바뀐 커밋은 사이트와 상관없어서 돌지 않습니다.
 
-1. 깃허브 Actions `테스트·빌드·사이트 반영`(`.github/workflows/deploy.yml`)의 **1. 테스트**: `./gradlew test` 와 `frontend` 의 `npm test`. 하나라도 실패하면 여기서 멈추고 사이트는 그대로입니다. PR 을 열면 이 단계만 돕니다.
+1. 깃허브 Actions `테스트·빌드·사이트 반영`(`.github/workflows/deploy.yml`)의 **1. 테스트**: `./gradlew test` 와 `frontend` 의 `npm test`, `npm run build`(화면 코드의 문법·타입 오류 확인). 하나라도 실패하면 여기서 멈추고 사이트는 그대로입니다. PR 을 열면 이 단계만 돕니다.
 2. **2. 빌드**: 화면까지 든 jar 를 만들어 저장소의 릴리스 `live` 에 `smart-planner-<커밋 7자리>.jar` 와 `build-info.json`(커밋, jar 이름, 지문 sha256, 실행 번호)을 올립니다. jar 안에는 `version.json` 이 들어 있어서 사이트의 `/version.json` 으로 어느 커밋인지 보입니다.
 3. 서버의 `planner-autodeploy.timer` 가 1분마다 `auto-deploy.sh` 를 부릅니다. 새 `build-info.json` 이 보이면 jar 를 받아 지문을 맞춰 보고, DB 를 백업하고, jar 를 바꿔 끼운 뒤 앱 상자만 새로 만듭니다(DB 상자는 그대로). 새 버전이 `/version.json` 으로 자기 커밋을 대답하고 API 가 대답하면 끝입니다. 3분 안에 대답하지 않거나 상자가 두 번 이상 다시 켜지면(켜지다 죽으면 도커가 다시 켜므로) 이전 jar 로 되돌립니다. 결과를 `/deploy-status.json` 에 적습니다.
 4. **3. 사이트 확인**: 사이트의 `/version.json` 이 이번 커밋으로 바뀌면 ✅, 서버가 되돌렸다고 적었거나 12분이 지나면 ❌ 입니다.

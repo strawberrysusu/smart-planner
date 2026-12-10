@@ -1,7 +1,7 @@
 # main 에 올리면 사이트(https://smart-planner.duckdns.org)에 반영되기까지
 #
 #   main 에 올림 (직접 올리기·웹에서 파일 올리기·PR 합치기 모두 같다)
-#     → 1. 테스트      : 서버 테스트(./gradlew test)와 화면 테스트(npm test)
+#     → 1. 테스트      : 서버 테스트(./gradlew test), 화면 테스트(npm test), 화면 빌드 확인(npm run build)
 #     → 2. 빌드        : 화면까지 든 jar 하나를 만들어 릴리스 "live" 에 올림
 #     → 3. 사이트 확인 : 서버가 그 jar 를 받아 켰는지 기다렸다가 확인 (보통 2~3분)
 #
@@ -66,6 +66,11 @@ jobs:
       - name: 화면 테스트
         working-directory: frontend
         run: npm test
+      # 화면 코드(.tsx)의 문법·타입 오류는 테스트가 보지 못한다. 여기서 한 번 빌드해 봐야
+      # PR 의 초록 체크가 "합친 뒤 2. 빌드도 통과한다"는 뜻이 된다 (2026-12-11 검토에서 찾음)
+      - name: 화면 빌드 확인
+        working-directory: frontend
+        run: npm run build
       - name: 화면 코드 검사 (막지 않고 알려만 준다)
         working-directory: frontend
         continue-on-error: true
