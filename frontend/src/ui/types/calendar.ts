@@ -25,6 +25,10 @@ export interface CalendarEvent {
   title: string;
   /** ISO date string YYYY-MM-DD */
   date: string;
+  /** Explicit calendar end; null/absent means a legacy single-day or overnight event. */
+  endDate?: string | null;
+  /** Preserve an unspecified end when editing instead of saving the display fallback. */
+  sourceEndTime?: string | null;
   /** Start time in HH:MM (24h), omitted when isAllDay is true */
   startTime: string;
   /** End time in HH:MM (24h), omitted when isAllDay is true */

@@ -1,3 +1,5 @@
+import { eventEndDate, eventSliceOnDay, minuteClock, originalEndTime, spoonsForSlice, type EventDaySlice } from './eventDay';
+export { eventsForDay, eventSliceOnDay } from './eventDay';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type ColorLabelKey, type DaySpoonSummary, type EnergyLayer, type MemberConfig, type MemberId, type TaskItem } from '../types/calendar';
 
@@ -312,25 +314,43 @@ export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLab
   }
 }
 
+/** Whole original interval for search results, details and tooltips. */
+export function formatEventSchedule(event: CalendarEvent): string {
+  const last = eventEndDate(event);
+  const fmt = last.slice(0, 4) !== event.date.slice(0, 4) ? formatFullDate : formatMonthDay;
+  const start = fmt(event.date);
+  const endTime = originalEndTime(event);
+  if (event.isAllDay) return (last === event.date ? start : start + ' ~ ' + fmt(last)) + ' · 종일';
+  if (!endTime) return start + ' · ' + formatTime12h(event.startTime) + ' (종료 미정)';
+  return start + ' · ' + formatTime12h(event.startTime) + ' ~ ' + (last === event.date ? '' : fmt(last) + ' · ') + formatTime12h(endTime);
+}
+
+export function formatSliceTime(slice: EventDaySlice): string {
+  if (slice.event.isAllDay) return '종일';
+  const start = minuteClock(slice.startMinute);
+  if (!originalEndTime(slice.event)) return start + ' (종료 미정)';
+  return start + ' ~ ' + minuteClock(slice.endMinute);
+}
+
 export function calculateDaySpoons(
   events: CalendarEvent[],
   dateIso: string,
   dailyCapacity: number,
   tasks: TaskItem[] = []
 ): DaySpoonSummary {
-  const dayEvents = events.filter((ev) => ev.date === dateIso && !ev.isAllDay);
   // 마감일이 이 날인 할 일도 같은 스푼으로 계산한다.
   // 이미 끝낸 일은 실제로 쓴 에너지가 아니라 "남은 부하"에서 빼 둔다.
   const dayTasks = tasks.filter((task) => task.dueDate === dateIso && !task.completed);
   let drain = 0;
   let recovery = 0;
 
-  for (const ev of dayEvents) {
-    if (ev.spoons > 0) {
-      drain += ev.spoons;
-    } else if (ev.spoons < 0) {
-      recovery += Math.abs(ev.spoons);
-    }
+  for (const ev of events) {
+    if (ev.isAllDay) continue;
+    const slice = eventSliceOnDay(ev, dateIso);
+    if (!slice) continue;
+    const amount = spoonsForSlice(slice);
+    if (amount > 0) drain += amount;
+    else recovery -= amount;
   }
 
   for (const task of dayTasks) {

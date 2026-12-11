@@ -5,7 +5,7 @@ import type { ScheduleEditValues } from './ScheduleFields'
 import type { Schedule } from './types'
 
 type Props = {
-  // 고른 날짜에 보이는 일정들 (dates.ts 의 schedulesOn). continued = 전날 밤에 시작해 이날 새벽까지 이어지는 일정
+  // 고른 날짜에 보이는 일정들 (dates.ts 의 schedulesOn). continued = 앞선 날짜에 시작해서 이어지는 일정
   entries: DayEntry<Schedule>[]
   editingId: number | null // 고치고 있는 일정 번호 (없으면 null)
   busy: boolean // 저장하는 동안 true. 버튼을 막는다
@@ -37,7 +37,7 @@ function ScheduleList({ entries, editingId, busy, onEdit, onCancelEdit, onSave, 
           </li>
         ) : (
           <li key={s.id} className={continued ? 'continued' : undefined}>
-            {continued ? (
+            {continued && !s.endDate ? (
               // "(전날부터) ~ 07:00" (dates.ts 의 continuedRange 와 같은 글). 좁은 칸에서는 "(전날부터)"와 "~ 07:00" 사이에서만 줄을 바꾼다
               <span className="time">
                 <span className="nowrap">{CONTINUED_FROM}</span> <span className="nowrap">~ {s.endTime}</span>
@@ -48,7 +48,7 @@ function ScheduleList({ entries, editingId, busy, onEdit, onCancelEdit, onSave, 
             <span className="schedule-title">
               {s.title}
               {/* 이어지는 일정은 언제 시작했는지 알려 준다. 알림은 시작하는 날의 것이라 여기서는 보이지 않는다 */}
-              {continued && (
+              {continued && !s.endDate && (
                 <span className="remind">
                   {koreanDate(s.date)} {s.startTime}에 시작
                 </span>

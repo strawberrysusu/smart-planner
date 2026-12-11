@@ -1,0 +1,67 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, beforeEach, test } from 'node:test'
+import { Window, type HTMLElement as TestElement } from 'happy-dom'
+import { act, createElement } from 'react'
+import { createServer } from 'vite'
+import type { CalendarEvent } from '../src/ui/types/calendar.ts'
+
+const win = new Window({ url: 'http://localhost/' })
+Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT:true })
+const {createRoot} = await import('react-dom/client')
+const server = await createServer({ configFile:false, server:{middlewareMode:true, hmr:false, watch:null} })
+const [month,week,mobile,inspector,search,utils] = await Promise.all(['components/MonthView.tsx','components/WeekTimeGrid.tsx','components/MobileDayView.tsx','components/InspectorDrawer.tsx','components/SearchModal.tsx','utils/calendarUtils.ts'].map(p=>server.ssrLoadModule('/src/ui/'+p)))
+const doc=win.document
+let root: ReturnType<typeof createRoot>
+beforeEach(()=>{doc.body.replaceChildren(); root=createRoot(doc.body.appendChild(doc.createElement('div')))})
+afterEach(async()=>{await act(async()=>root.unmount())})
+after(async()=>{await server.close(); await win.happyDOM.close()})
+const ev:CalendarEvent=Object.freeze({ id:'p7', title:'여행ABC', date:'2026-12-11', endDate:'2026-12-13', startTime:'22:00', endTime:'07:00', spoons:82.5, icon:'work', layer:'focus', colorLabel:'slate-blue', notes:'https://example.test' })
+const noop=()=>{}
+const props={selectedDate:'2026-12-12', events:[ev], tasks:[],selectedEventId:null,dailyCapacity:10,walkAdded:true,visibleLayers:{focus:true,collab:true,recovery:true},onCreateAtSlot:noop,onCreateOnDate:noop,onAcceptSuggestedWalk:noop,onSelectDate:noop}
+const render=async(component: Parameters<typeof createElement>[0], p:object)=>act(async()=>{root.render(createElement(component,p))})
+
+test('월간 휴가 칩 세 개: 중간 칩 클릭 시 화면 날짜와 변경되지 않은 원본을 전달',async()=>{
+  const holiday=Object.freeze({...ev,isAllDay:true});let selection: unknown[]=[]
+  await render(month.MonthView,{...props,events:[holiday],onSelectEvent:(...args: unknown[])=>{selection=args}})
+  const chips=[...doc.querySelectorAll('button')].filter(el=>el.textContent===ev.title)
+  assert.equal(chips.length,3);await act(async()=>chips[1].click());assert.equal(selection[0],holiday);assert.equal(selection[1],props.selectedDate)
+})
+
+test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음, 선택·스푼은 원본에 연결',async()=>{
+  const endAtMidnight=Object.freeze({...ev,endTime:'00:00',spoons:65});let selection:unknown[]=[]
+  const p={...props, events:[endAtMidnight],onSelectEvent:(...args:unknown[])=>{selection=args}}
+  await render(week.WeekTimeGrid,p)
+  const cards=[...doc.querySelectorAll<TestElement>('[role=button]')].filter(el=>el.title.startsWith(ev.title))
+  assert.equal(cards.length,2);assert.match(cards[1].textContent,/00:00 ~ 24:00/);assert.match(cards[1].title,/이날 \+60 스푼/)
+  await act(async()=>cards[1].click());assert.equal(selection[0],endAtMidnight);assert.equal(selection[1],props.selectedDate)
+  await render(mobile.MobileDayView,p)
+  const card=doc.querySelector<TestElement>('[role=button]')!;assert.equal(card.style.top,'0px');assert.equal(card.style.height,'1438px');assert.match(card.textContent,/00:00 ~ 24:00/)
+  await render(mobile.MobileDayView,{...p,selectedDate:'2026-12-13'});assert.equal(doc.querySelector<TestElement>('[role=button]'),null)
+  assert.equal(utils.calculateWeekSpoons([endAtMidnight],['2026-12-11','2026-12-12','2026-12-13'],10).totalDrain,65)
+})
+
+test('종료 미정은 자정·가짜 끝시간 없이 차트 끝에 맞추어 표시',async()=>{
+  const unknown={...ev,endDate:null,sourceEndTime:null,startTime:'23:59',endTime:'23:55'}
+  await render(mobile.MobileDayView,{...props,selectedDate:ev.date,events:[unknown],onSelectEvent:noop})
+  const card=doc.querySelector<TestElement>('[role=button]')!;assert.match(card.title,/종료 미정/);assert.doesNotMatch(card.title,/11:55/);assert.equal(card.style.top,'1439px');assert.equal(card.style.height,'1px')
+})
+
+test('상세 원본 기간/메모, 수정은 원본, 삭제는 ID 한 건',async()=>{
+  let edited:unknown,removed:unknown
+  await render(inspector.InspectorDrawer,{...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:(item:unknown)=>{edited=item},onDeleteEvent:(id:unknown)=>{removed=id},pinnedMemo:'',onSavePinnedMemo:noop})
+  assert.match(doc.body.textContent,/12월 11일.*오후 10:00.*12월 13일.*오전 7:00/);assert.match(doc.body.textContent,/https:\/\/example.test/)
+  await act(async()=>{doc.querySelector<TestElement>('button[aria-label="일정 수정"]')!.click();doc.querySelector<TestElement>('button[aria-label="일정 삭제"]')!.click()});assert.equal(edited,ev);assert.equal(removed,ev.id)
+})
+
+test('중간날로 검색해도 원본 한 건만 선택 가능',async()=>{
+  const other={...ev,id:'p8',title:'다른 일정',date:'2027-01-01',endDate:null};let chosen:unknown
+  await render(search.SearchModal,{activeSection:'calendar',isOpen:true,events:[ev,other],tasks:[],taskLists:[],onClose:noop,onSelectResult:(item:unknown)=>{chosen=item},onSelectTask:noop,onCreateFromQuery:noop,onCreateTaskFromQuery:noop})
+  const input=doc.querySelector('input')!;await act(async()=>{Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value')!.set!.call(input,'12월 12일');input.dispatchEvent(new win.Event('input',{bubbles:true}))})
+  const results=[...doc.querySelectorAll('button')].filter(el=>el.textContent.includes(ev.title));assert.equal(results.length,1);assert.doesNotMatch(doc.body.textContent,/다른 일정/);await act(async()=>results[0].click());assert.equal(chosen,ev)
+})
+
+test('팀 읽기 전용은 수정·삭제·휴식버퍼 없음, 종료 미정은 버퍼만 숨김',async()=>{
+  const p={...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:noop,onDeleteEvent:noop,pinnedMemo:'',onSavePinnedMemo:noop}
+  await render(inspector.InspectorDrawer,{...p,readOnly:true});assert.equal(doc.querySelector('button[aria-label="일정 수정"],button[aria-label="일정 삭제"]'),null);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
+  await render(inspector.InspectorDrawer,{...p,event:{...ev,sourceEndTime:null,endDate:null}});assert.ok(doc.querySelector('button[aria-label="일정 수정"]'));assert.match(doc.body.textContent,/종료 미정/);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
+})

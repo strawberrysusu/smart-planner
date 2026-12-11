@@ -72,58 +72,53 @@ export function buildMonthCells(year: number, month: number): Cell[] {
   return cells
 }
 
-// 일정의 시간 글자. "14:00 ~ 15:30", 끝이 없으면 "14:00".
-// 끝나는 시각이 시작보다 이르면 다음 날에 끝나는 일정이다 (예: "22:00 ~ 07:00 (다음 날)")
-export function timeRange(schedule: { startTime: string; endTime: string | null }) {
+type TimedSchedule = { date: string; endDate?: string | null; startTime: string; endTime: string | null }
+
+// 여러 날에 걸친 일정은 어느 날 읽더라도 시작일·종료일이 헷갈리지 않게 둘 다 표시한다.
+export function timeRange(schedule: Omit<TimedSchedule, 'date'> & { date?: string }) {
+  if (schedule.date && schedule.endDate && schedule.endDate > schedule.date) {
+    const endTime = schedule.endTime ? ' ' + schedule.endTime : ''
+    return `${schedule.date} ${schedule.startTime} ~ ${schedule.endDate}${endTime}`
+  }
   if (schedule.endTime === null) {
     return schedule.startTime
   }
-  const nextDay = schedule.endTime < schedule.startTime ? ' (다음 날)' : ''
+  const nextDay = !schedule.endDate && schedule.endTime < schedule.startTime ? ' (다음 날)' : ''
   return `${schedule.startTime} ~ ${schedule.endTime}${nextDay}`
 }
 
-// ---------- 밤을 넘기는 일정 (독립 리뷰 E6) ----------
-// 끝나는 시각이 시작보다 이르면 다음 날 새벽에 끝나는 일정이다 (나이트 근무 22:00 ~ 07:00).
-// 예전에는 시작한 날에만 보여서, 다음 날을 열면 새벽까지 일하는 중인데도 아무것도 없었다.
-// 이제 다음 날에도 "(전날부터) ~ 07:00"으로 보인다. 달이 바뀌는 날(11월 30일 밤 → 12월 1일)도 보이도록
-// 서버가 한 달 치에 "지난달 마지막 날 밤에 시작한 일정"을 같이 보낸다 (CalendarService.month)
-
-type TimedSchedule = { date: string; startTime: string; endTime: string | null }
-
-// 다음 날까지 이어지는 일정인지. 0시 정각에 끝나는 일정(23:00 ~ 00:00)은 다음 날로 넘어가지 않는다.
-// 서버의 CalendarService 에도 같은 규칙이 있다 (둘이 같아야 한다)
-export function endsNextDay(schedule: { startTime: string; endTime: string | null }) {
-  return schedule.endTime !== null && schedule.endTime !== '00:00' && schedule.endTime < schedule.startTime
+// 종료일을 지정하지 않은 기존 일정만 시각으로 야간 근무를 판정한다. 0시 정각에는 다음 날에 표시하지 않는다.
+export function endsNextDay(schedule: Omit<TimedSchedule, 'date'>) {
+  return !schedule.endDate && schedule.endTime !== null && schedule.endTime !== '00:00' && schedule.endTime < schedule.startTime
 }
 
-// 전날 시작해서 이날 새벽까지 이어지는 일정의 시간 글자. "(전날부터) ~ 07:00"
 export const CONTINUED_FROM = '(전날부터)'
 
 export function continuedRange(schedule: { endTime: string | null }) {
   return `${CONTINUED_FROM} ~ ${schedule.endTime}`
 }
 
-// 그날 보여 줄 일정 하나. continued = 전날 밤에 시작해서 이날 새벽까지 이어지는 일정
+// 시간 일정이 종료일 0시에 끝나면 그날 차지하는 시간이 없다. 종일 일정(00:00~23:59)은 종료일도 포함한다.
+function lastVisibleDay(schedule: TimedSchedule) {
+  if (schedule.endDate && schedule.endTime) {
+    return schedule.endTime === '00:00' && schedule.endDate > schedule.date
+      ? addDays(schedule.endDate, -1) : schedule.endDate
+  }
+  return endsNextDay(schedule) ? addDays(schedule.date, 1) : schedule.date
+}
+
+export function showsOn(schedule: TimedSchedule, day: string) {
+  return schedule.date <= day && day <= lastVisibleDay(schedule)
+}
+
 export type DayEntry<T> = { schedule: T; continued: boolean }
 
-// 그 날짜(day)에 보여 줄 일정: 전날 시작해 이날로 이어지는 일정(먼저, 이날 0시부터 이어지므로) + 이날 시작하는 일정 (각각 시작 시각 순서)
+// 날짜 순으로 정렬하면 앞선 날부터 이어지는 일정이 새 일정보다 먼저 온다. 편집에는 원본을 넘긴다.
 export function schedulesOn<T extends TimedSchedule>(list: T[], day: string): DayEntry<T>[] {
-  const yesterday = addDays(day, -1)
-  const continued = sortByTime(list.filter((s) => s.date === yesterday && endsNextDay(s)))
-  const own = sortByTime(list.filter((s) => s.date === day))
-  return [
-    ...continued.map((schedule) => ({ schedule, continued: true })),
-    ...own.map((schedule) => ({ schedule, continued: false })),
-  ]
+  return sortByTime(list.filter((s) => showsOn(s, day))).map((schedule) => ({ schedule, continued: schedule.date < day }))
 }
 
-// 이 일정이 그 날짜 칸에 보이는지 (그날 시작하거나, 전날 시작해 그날로 이어짐)
-export function showsOn(schedule: TimedSchedule, day: string) {
-  return schedule.date === day || (endsNextDay(schedule) && addDays(schedule.date, 1) === day)
-}
-
-// 이 일정이 그 달("2026-12") 화면에 보이는지: 그 달에 시작하거나, 지난달 마지막 날 밤에 시작해 1일로 이어진다.
-// 서버가 한 달 치로 보내는 일정과 같은 기준이다 (고친 일정을 받아 둔 달에 넣을지 뺄지 정할 때 쓴다)
+// 이달에 시작했거나, 이달 1일에 이미 진행 중인 일정 (시작일·종료일 모두 다른 달일 수 있다).
 export function inMonthView(schedule: TimedSchedule, month: string) {
   return schedule.date.startsWith(`${month}-`) || showsOn(schedule, `${month}-01`)
 }

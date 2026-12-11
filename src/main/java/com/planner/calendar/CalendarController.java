@@ -110,7 +110,8 @@ public class CalendarController {
     // 일정 만들기. "나만 보기"를 보내지 않으면 팀원에게 공유하는 일정이다.
     // requestId(요청 번호)를 같이 보내면, 같은 번호로 먼저 만든 일정이 있을 때 새로 만들지 않고 그 일정을 200 으로 돌려준다.
     // 새로 만들었으면 201 이다 (독립 리뷰 C3: 답을 못 받고 다시 누르면 같은 일정이 두 개 생겼다)
-    @PostMapping("/api/schedules")
+    // 새 화면은 /range를 써서 종료일을 모르는 구 서버에서 하루짜리 성공 응답을 받지 않게 한다.
+    @PostMapping({ "/api/schedules", "/api/schedules/range" })
     public ResponseEntity<?> createSchedule(@RequestBody ScheduleRequest request, HttpServletRequest httpRequest) {
         String error = validate(request);
         if (error == null && request.requestId() != null && !isRequestId(request.requestId())) {
@@ -146,7 +147,7 @@ public class CalendarController {
 
     // 일정 고치기. 화면이 받은 판 번호(revision)와 "나만 보기"를 꼭 같이 보내야 한다.
     // 내 일정이 아니면 없는 것처럼 404, 그사이 다른 화면에서 바뀌었으면 409 (code: SCHEDULE_CHANGED)
-    @PutMapping("/api/schedules/{id}")
+    @PutMapping({ "/api/schedules/{id}", "/api/schedules/range/{id}" })
     public ResponseEntity<?> updateSchedule(@PathVariable Long id, @RequestBody ScheduleRequest request,
             HttpServletRequest httpRequest) {
         String error = validate(request);
@@ -189,23 +190,19 @@ public class CalendarController {
         if (request == null || DateTexts.parseDate(request.date()) == null) {
             return "날짜가 올바르지 않습니다.";
         }
+        if (request.endDate() != null && DateTexts.parseDate(request.endDate()) == null) {
+            return "종료 날짜가 올바르지 않습니다.";
+        }
         if (request.startTime() == null || request.startTime().isBlank()) {
             return "시작 시각을 입력해 주세요.";
         }
-        LocalTime start = DateTexts.parseTime(request.startTime());
-        if (start == null) {
+        if (DateTexts.parseTime(request.startTime()) == null) {
             return "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
         }
         boolean hasEnd = request.endTime() != null && !request.endTime().isBlank();
-        if (hasEnd) {
-            LocalTime end = DateTexts.parseTime(request.endTime());
-            if (end == null) {
-                return "끝나는 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
-            }
-            // 끝나는 시각이 시작보다 이르면 다음 날로 본다 (예: 나이트 근무 22:00 ~ 07:00)
-            if (end.equals(start)) {
-                return "끝나는 시각은 시작 시각과 달라야 합니다.";
-            }
+        // 시각의 앞뒤는 서비스에서 실제 종료 날짜와 함께 검사한다. 구버전 PUT은 종료 날짜를 생략할 수 있다.
+        if (hasEnd && DateTexts.parseTime(request.endTime()) == null) {
+            return "끝나는 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
         }
         // 제목은 보이지 않는 글자를 빼고 앞뒤 빈칸을 뗀 뒤(Letters.clean) 검사하고 그대로 저장한다.
         // 빈칸·보이지 않는 글자로만 된 제목은 받지 않는다 (독립 리뷰 E5: 팀원에게 제목 없는 일정이 보였다)
@@ -225,7 +222,8 @@ public class CalendarController {
 
     // 검사를 통과한 글자 값을 날짜·시각 값으로 바꾼다
     private ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
-        return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
+        return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
+                DateTexts.parseTime(request.startTime()),
                 endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe);
     }
 

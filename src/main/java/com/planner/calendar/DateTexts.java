@@ -45,7 +45,7 @@ public final class DateTexts {
     }
 
     // 이 앱에서 쓰는 해: 1900년 ~ 2999년
-    private static boolean isUsableYear(int year) {
+    static boolean isUsableYear(int year) {
         return year >= 1900 && year <= 2999;
     }
 

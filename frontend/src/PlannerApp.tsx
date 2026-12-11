@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
 import { addDays, todayKey } from './dates'
 import { safeExternalUrl } from './links'
-import { newRequestId } from './requestIds'
+import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
 import { EventModal } from './ui/components/EventModal'
@@ -30,7 +30,8 @@ import type {
   TaskList,
   ViewMode,
 } from './ui/types/calendar'
-import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, formatTime12h, getWeekDates, minutesToTime, setCalendarConfig, timeToMinutes } from './ui/utils/calendarUtils'
+import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
+import { restAfter } from './ui/utils/restBuffer'
 import GoalsPage from './GoalsPage'
 import InterviewPage from './InterviewPage'
 import RecommendPage from './RecommendPage'
@@ -136,6 +137,8 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   const [busy, setBusy] = useState(false)
 
   const [eventModalOpen, setEventModalOpen] = useState(false)
+  const createAttempt = useRef<PendingRequest<unknown> | null>(null)
+  const editingRevision = useRef<number | null>(null)
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null)
   const [modalDefaultDate, setModalDefaultDate] = useState<string>(() => todayKey())
   const [modalDefaultHour, setModalDefaultHour] = useState(10)
@@ -317,6 +320,8 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       : [NO_LABEL_CATEGORY]
   }, [scope, personal, teamMonth, team])
 
+  const editableCategories = useMemo(() => categories.filter((c) => c.id !== 'none'), [categories])
+
   const members = useMemo<MemberConfig[]>(() => {
     if (scope === 'team' && team) {
       return team.members.map((member, index) => memberFromUser(member, index, member.id === me.id))
@@ -361,9 +366,9 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       if (!teamMonth) return []
       const list: CalendarEvent[] = []
       for (const member of teamMonth.members) {
-        for (const schedule of member.schedules) {
+        for (const [position, schedule] of member.schedules.entries()) {
           const label = labelOn(member.labels, member.dayLabels, schedule.date)
-          const key = schedule.id === null ? `${schedule.date}-${schedule.startTime}` : String(schedule.id)
+          const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
           list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
         }
       }
@@ -397,7 +402,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     [filteredEvents, selectedDate, dailyCapacity, tasks]
   )
   const selectedDayEvents = useMemo(
-    () => filteredEvents.filter((ev) => ev.date === selectedDate),
+    () => eventsForDay(filteredEvents, selectedDate),
     [filteredEvents, selectedDate]
   )
   const selectedEvent = useMemo(
@@ -405,9 +410,9 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     [filteredEvents, selectedEventId]
   )
   const focusCountBeforeThu = useMemo(() => {
-    const earlyWeekDates = new Set(weekDates.slice(0, 4))
+    const earlyWeekDates = weekDates.slice(0, 4)
     return filteredEvents.filter(
-      (ev) => !ev.isAllDay && ev.layer === 'focus' && earlyWeekDates.has(ev.date)
+      (ev) => !ev.isAllDay && ev.layer === 'focus' && earlyWeekDates.some((iso) => eventSliceOnDay(ev, iso) !== null)
     ).length
   }, [filteredEvents, weekDates])
 
@@ -483,6 +488,8 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       setScope('personal')
       setToastMessage('팀 달력에서는 읽기만 해요. 내 일정으로 추가할게요.')
     }
+    createAttempt.current = null
+    editingRevision.current = null
     setEditingEvent(null)
     setModalDefaultDate(dateIso)
     setModalDefaultHour(hour)
@@ -495,8 +502,12 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       setToastMessage('팀 달력에서는 일정을 고칠 수 없어요. 내 달력에서 고쳐 주세요.')
       return
     }
-    setEditingEvent(event)
-    setModalDefaultDate(event.date)
+    const canonical = events.find((ev) => ev.id === event.id)
+    const saved = personal?.schedules.find((s) => `s-${s.id}` === event.id)
+    if (!canonical || !saved) return
+    editingRevision.current = saved.revision
+    setEditingEvent(canonical)
+    setModalDefaultDate(canonical.date)
     setModalDefaultTitle('')
     setEventModalOpen(true)
   }
@@ -520,12 +531,12 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     setTaskModalOpen(true)
   }
 
-  const handleSelectEventAndFocus = (ev: CalendarEvent | null) => {
+  const handleSelectEventAndFocus = (ev: CalendarEvent | null, visibleDate?: string) => {
     if (!ev) {
       setSelectedEventId(null)
       return
     }
-    setSelectedDate(ev.date)
+    setSelectedDate(visibleDate ?? (eventSliceOnDay(ev, selectedDate) ? selectedDate : ev.date))
     setSelectedEventId(ev.id)
     setRightPanelOpen(true)
   }
@@ -580,51 +591,28 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     setBusy(false)
   }
 
-  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string) {
+  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string): Promise<boolean> {
     setBusy(true)
     setLoadError('')
-    let saved: Schedule | null = null
-    if (existingId) {
-      const id = Number(existingId.replace(/^s-/, ''))
-      const original = personal?.schedules.find((s) => s.id === id)
-      if (!original) {
-        setBusy(false)
-        setToastMessage('일정을 찾지 못했어요. 새로고침한 뒤 다시 해 주세요.')
-        return
-      }
-      const result = await api<Schedule>('PUT', `/api/schedules/${id}`, {
-        date: data.date,
-        startTime: data.startTime,
-        endTime: data.endTime,
-        title: data.title,
-        remindMinutes: data.remindMinutes ?? null,
-        privateToMe: Boolean(data.privateToMe),
-        revision: original.revision,
-      })
-      if (!result.ok || result.data === null) {
-        setBusy(false)
-        setToastMessage(result.message)
-        return
-      }
-      saved = result.data
-    } else {
-      const result = await api<Schedule>('POST', '/api/schedules', {
-        date: data.date,
-        startTime: data.startTime,
-        endTime: data.endTime,
-        title: data.title,
-        remindMinutes: data.remindMinutes ?? null,
-        privateToMe: Boolean(data.privateToMe),
-        requestId: newRequestId(),
-      })
-      if (!result.ok || result.data === null) {
-        setBusy(false)
-        setToastMessage(result.message)
-        return
-      }
-      saved = result.data
+    const payload = {
+      date: data.date, endDate: data.endDate ?? data.date,
+      startTime: data.startTime, endTime: data.endTime || null,
+      title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
     }
-
+    // A retry with the same payload must return the already-saved row if its response was lost.
+    if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, payload)
+    const result = existingId
+      ? await api<Schedule>('PUT', `/api/schedules/range/${Number(existingId.replace(/^s-/, ''))}`, { ...payload, revision: editingRevision.current })
+      : await api<Schedule>('POST', '/api/schedules/range', { ...payload, requestId: createAttempt.current!.requestId })
+    if (!result.ok || result.data === null) {
+      setBusy(false)
+      if (result.code === 'SCHEDULE_CHANGED') await reloadAfterChange()
+      setToastMessage(result.message)
+      return false
+    }
+    const saved = result.data
+    createAttempt.current = null
+    let labelWarning = ''
     // 고른 라벨을 그 날짜에 붙인다 (이미 같은 라벨이면 서버가 그대로 둔다)
     if (data.calendarId && data.calendarId !== 'none') {
       const current = personal?.dayLabels.find((d) => d.date === data.date)
@@ -635,7 +623,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
             labelId,
             previousLabelId: current?.labelId ?? 0,
           })
-          if (!labelResult.ok) setToastMessage(labelResult.message)
+          if (!labelResult.ok) labelWarning = `일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. ${labelResult.message}`
         }
       }
     }
@@ -651,11 +639,12 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     }
 
     setBusy(false)
-    setSelectedDate(data.date)
-    setSelectedEventId(saved ? `s-${saved.id}` : null)
+    setSelectedDate(existingId && eventSliceOnDay({ ...data, id: existingId }, selectedDate) ? selectedDate : data.date)
+    setSelectedEventId(`s-${saved.id}`)
     setRightPanelOpen(true)
-    setToastMessage(existingId ? '일정을 저장했어요.' : '일정을 추가했어요.')
+    setToastMessage(labelWarning || (existingId ? '일정을 저장했어요.' : '일정을 추가했어요.'))
     await reloadAfterChange()
+    return true
   }
 
   async function handleDeleteEvent(eventId: string) {
@@ -669,7 +658,8 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       setToastMessage('일정을 찾지 못했어요.')
       return
     }
-    if (!window.confirm(`'${original.title}' 일정을 지울까요? 지우면 되돌릴 수 없어요.`)) return
+    const period = original.endDate && original.endDate !== original.date ? ` (${original.date} ~ ${original.endDate}) 전체` : ''
+    if (!window.confirm(`'${original.title}'${period} 일정을 지울까요? 지우면 되돌릴 수 없어요.`)) return
     setBusy(true)
     const result = await api<null>('DELETE', `/api/schedules/${id}?revision=${original.revision}`)
     setBusy(false)
@@ -714,11 +704,13 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       setToastMessage('휴식 버퍼는 내 달력의 일정에만 붙일 수 있어요.')
       return
     }
-    const endMins = timeToMinutes(targetEvent.endTime)
-    const result = await api<Schedule>('POST', '/api/schedules', {
-      date: targetEvent.date,
-      startTime: minutesToTime(endMins),
-      endTime: minutesToTime(endMins + 15),
+    const rest = restAfter(targetEvent)
+    if (!rest) {
+      setToastMessage('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.')
+      return
+    }
+    const result = await api<Schedule>('POST', '/api/schedules/range', {
+      ...rest,
       title: '15분 휴식 버퍼',
       remindMinutes: null,
       privateToMe: false,
@@ -728,7 +720,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       setToastMessage(result.message)
       return
     }
-    setToastMessage(`${formatTime12h(minutesToTime(endMins))}에 15분 휴식 버퍼를 넣었어요.`)
+    setToastMessage(`${rest.date} ${formatTime12h(rest.startTime)}에 15분 휴식 버퍼를 넣었어요.`)
     await reloadAfterChange()
   }
 
@@ -1242,6 +1234,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
         {activeSection === 'calendar' && (
           <InspectorDrawer
+            readOnly={scope === 'team'}
             selectedDate={selectedDate}
             dayEvents={selectedDayEvents}
             daySummary={selectedDaySummary}
@@ -1349,7 +1342,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         defaultDate={modalDefaultDate}
         defaultStartHour={modalDefaultHour}
         defaultTitle={modalDefaultTitle}
-        categories={categories.filter((c) => c.id !== 'none')}
+        categories={editableCategories}
         defaultCalendarId={dayLabelId}
         onClose={() => setEventModalOpen(false)}
         onSave={handleSaveEvent}

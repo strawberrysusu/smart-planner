@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -52,14 +53,17 @@ public class CalendarService {
     }
 
     // 일정을 만들거나 고칠 때 쓰는 값 (컨트롤러가 검사하고 글자를 날짜·시각으로 바꾼 뒤)
-    public record ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
+    public record ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
             Integer remindMinutes, boolean privateToMe) {
+        public ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
+                Integer remindMinutes, boolean privateToMe) {
+            this(date, null, startTime, endTime, title, remindMinutes, privateToMe);
+        }
     }
 
     // 한 달 치 내 캘린더: 내 라벨 목록, 그 달의 날짜 라벨, 그 달의 일정.
-    // 일정에는 지난달 마지막 날 밤에 시작해서 이달 1일 새벽까지 이어지는 일정(아래 endsNextDay)도 같이 넣는다 (독립 리뷰 E6).
-    // 화면은 그 일정을 1일에 "(전날부터) ~ 07:00"으로 그린다. 예전에는 11월 30일 밤에 시작한 나이트 근무가 12월 달력에 오지 않아서
-    // 12월 1일 새벽에 일하는 중인데도 아무것도 보이지 않았다. 달 안의 다음 날(17일 밤 → 18일)은 화면이 같은 목록에서 찾아 그린다
+    // 일정은 시작한 달에 관계없이 이달과 겹치면 원본 한 건을 보낸다.
+    @Transactional(readOnly = true)
     public MonthResponse month(Long userId, YearMonth yearMonth) {
         LocalDate start = yearMonth.atDay(1);
         LocalDate end = yearMonth.atEndOfMonth();
@@ -72,14 +76,13 @@ public class CalendarService {
         for (DayLabel dayLabel : dayLabelRepository.findByUserIdAndLabelDateBetween(userId, start, end)) {
             dayLabels.add(DayLabelResponse.from(dayLabel));
         }
-        // 지난달 마지막 날부터 읽는다 (같은 색인으로 하루만 더 읽는다). 그날 것은 1일로 이어지는 일정만 남긴다
         List<ScheduleResponse> schedules = new ArrayList<>();
-        for (Schedule schedule : scheduleRepository
-                .findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userId, start.minusDays(1), end)) {
-            if (schedule.getScheduleDate().isBefore(start) && !endsNextDay(schedule)) {
-                continue;
-            }
+        List<Schedule> rows = scheduleRepository.findForMonth(List.of(userId), start, end);
+        for (Schedule schedule : rows) {
             schedules.add(ScheduleResponse.from(schedule));
+        }
+        for (DayLabel origin : scheduleRepository.originLabelsForMonth(rows, userId, start)) {
+            dayLabels.add(DayLabelResponse.from(origin));
         }
         return new MonthResponse(yearMonth.toString(), labels, dayLabels, schedules);
     }
@@ -160,6 +163,7 @@ public class CalendarService {
     // 회원 줄을 잠근 뒤에 찾으므로, 같은 번호의 요청 두 개가 동시에 와도 뒤의 것은 앞의 것이 끝난 뒤에 찾아서 그 일정을 받는다
     @Transactional
     public Created createSchedule(Long userId, ScheduleInput input, String requestId) {
+        checkPeriod(input, input.endDate());
         lockUser(userId);
         if (requestId != null) {
             Optional<Schedule> earlier = scheduleRepository.findByUserIdAndRequestId(userId, requestId);
@@ -173,8 +177,8 @@ public class CalendarService {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
                     "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
         }
-        Schedule saved = scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
-                input.title(), input.remindMinutes(), input.privateToMe(), requestId));
+        Schedule saved = scheduleRepository.save(new Schedule(userId, input.date(), input.endDate(), input.startTime(),
+                input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId));
         return new Created(saved, true);
     }
 
@@ -193,6 +197,13 @@ public class CalendarService {
         // 회원 줄 → 일정 줄 순서로 잠근다 (일정 넣기와 같은 순서. 다른 날짜로 옮길 때 그날의 개수를 차례로 세려고)
         lockUser(userId);
         Schedule schedule = lockMySchedule(userId, id, revision);
+        LocalDate endDate = input.endDate();
+        if (endDate == null && schedule.getEndDate() != null) {
+            // 종료 날짜를 모르는 구버전 화면: 시작일을 옮겨도 기존 일수를 유지한다.
+            long span = ChronoUnit.DAYS.between(schedule.getScheduleDate(), schedule.getEndDate());
+            endDate = input.date().plusDays(span);
+        }
+        checkPeriod(input, endDate);
         // 알림이 새로 걸리는 고치기(알릴 시각이나 시작 시각이 바뀜)만 "이미 지난 시각"인지 본다.
         // 지난 일정의 제목만 고치는 것처럼 알림이 그대로면 검사하지 않는다
         if (schedule.wouldRearm(input.date(), input.startTime(), input.remindMinutes())) {
@@ -202,10 +213,38 @@ public class CalendarService {
         if (!input.date().equals(schedule.getScheduleDate())) {
             checkRoomOn(userId, input.date());
         }
-        schedule.update(input.date(), input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
+        schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
         // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
         return schedule;
+    }
+
+    private static void checkPeriod(ScheduleInput input, LocalDate endDate) {
+        LocalTime end = input.endTime();
+        if (endDate == null) {
+            // 예전 방식: 시작보다 이른 시각은 다음 날, 같은 시각은 허용하지 않는다.
+            if (input.startTime().equals(end)) {
+                throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "끝나는 시각은 시작 시각과 달라야 합니다.");
+            }
+            return;
+        }
+        if (!DateTexts.isUsableYear(endDate.getYear())) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "종료 날짜가 올바르지 않습니다.");
+        }
+        long days = ChronoUnit.DAYS.between(input.date(), endDate);
+        if (days < 0) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "종료 날짜는 시작 날짜보다 빠를 수 없습니다.");
+        }
+        if (days >= Schedule.MAX_RANGE_DAYS) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    "일정 기간은 시작일과 종료일을 포함해 최대 " + Schedule.MAX_RANGE_DAYS + "일입니다.");
+        }
+        if (days == 0 && end != null && !end.isAfter(input.startTime())) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "같은 날에는 끝나는 시각이 시작 시각보다 늦어야 합니다.");
+        }
+        if (days > 0 && end == null) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "여러 날 일정은 끝나는 시각을 입력해 주세요.");
+        }
     }
 
     // 내 일정을 지운다. 고치기와 같은 순서로 확인한다 (없으면 404, 판 번호가 다르면 409)

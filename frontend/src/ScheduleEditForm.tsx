@@ -1,6 +1,7 @@
 import { useState } from 'react'
+import { addDays } from './dates'
 import { letterLimit } from './letters'
-import { PrivateCheck, RemindSelect, TITLE_MAX, type ScheduleEditValues } from './ScheduleFields'
+import { EndDateField, PrivateCheck, RemindSelect, TITLE_MAX, type ScheduleEditValues } from './ScheduleFields'
 import type { Schedule } from './types'
 
 type Props = {
@@ -13,6 +14,7 @@ type Props = {
 // 일정 고치기 칸. 일정 목록의 그 줄이 이 칸으로 바뀐다
 function ScheduleEditForm({ schedule, busy, onSave, onCancel }: Props) {
   const [date, setDate] = useState(schedule.date)
+  const [endDate, setEndDate] = useState(schedule.endDate ?? '')
   const [startTime, setStartTime] = useState(schedule.startTime)
   const [endTime, setEndTime] = useState(schedule.endTime ?? '')
   const [title, setTitle] = useState(schedule.title)
@@ -24,22 +26,27 @@ function ScheduleEditForm({ schedule, busy, onSave, onCancel }: Props) {
 
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
-    await onSave({ date, startTime, endTime, title, remindMinutes: remind, privateToMe, revision })
+    // 구형 클라이언트를 위해 서버는 null이면 원래 기간을 보존한다. 기간을 직접 비운 경우만
+    // 보통 일정의 종료일(당일 또는 다음 날)을 명시해 줄여 저장한다.
+    const defaultEnd = date && endTime && endTime < startTime ? addDays(date, 1) : date
+    const savedEndDate = endDate || (schedule.endDate ? defaultEnd : null)
+    await onSave({ date, endDate: savedEndDate, startTime, endTime, title, remindMinutes: remind, privateToMe, revision })
   }
 
   return (
     <form className="schedule-edit-form" onSubmit={submit} noValidate aria-label={`${schedule.title} 고치기`}>
       <label>
-        날짜
+        시작일
         <input type="date" value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} />
       </label>
+      <EndDateField startDate={date} value={endDate} disabled={busy} onChange={setEndDate} />
       <div className="time-row">
         <label>
           시작
           <input type="time" value={startTime} disabled={busy} onChange={(event) => setStartTime(event.target.value)} />
         </label>
         <label>
-          끝 (없어도 돼요)
+          끝 (여러 날 일정은 필수)
           <input type="time" value={endTime} disabled={busy} onChange={(event) => setEndTime(event.target.value)} />
         </label>
       </div>
