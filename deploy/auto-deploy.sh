@@ -29,7 +29,8 @@
 # - 새 버전이 켜지지 않으면 이전 jar 로 되돌리고, DB 도 방금 한 백업으로 되돌린다 (아무 일도 없던 것처럼)
 # - DB 를 되돌리지 못하면 앱을 켜지 않고 멈춰 둔다(state/hold). 반쯤 된 DB 로 사이트가 열리면 그 위에 새 데이터가 쌓여서 더 꼬인다.
 #   서버 주인이 restore-db.sh 로 되돌리면 앱이 켜지고 hold 가 풀린다
-# - DB 를 지우거나 되돌리는 동안에는 state/db-in-progress 를 남긴다. 그 도중에 서버가 꺼지면 다음 실행이 이 파일을 보고 멈춘다(hold)
+# - DB 를 지우거나 되돌리는 동안에는 state/db-in-progress 를 남긴다(백업 파일과 그 빌드의 번호). 그 도중에 서버가 꺼지면
+#   다음 실행이 이 파일을 보고 멈추고(hold), 그 빌드는 끝난 것으로 적는다. 복구한 뒤에 같은 빌드가 DB 를 또 지우지 않는다
 # - 같은 실행 번호로는 한 번만 지운다(state/last-reset-run, 끝까지 지운 뒤에 적는다). 상태 파일을 지워서 다시 시도시켜도 또 지우지 않는다
 #
 # 결과를 보는 곳
@@ -118,15 +119,22 @@ root_sql() {
   $DOCKER exec -i "$MYSQL_CONTAINER" sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N'
 }
 
-# 지킬 데이터가 있는지 묻는다: users 표가 있으면 1, 없으면 0 을 찍는다.
-# DB 에 물어보지 못하면(접속 실패 등) 아무것도 찍지 않고 실패로 끝난다. 부르는 쪽은 실패를 "없다"로 치면 안 된다
+# DB 에 묻는다: smart_planner 안의 표 수와, 그 가운데 users 표가 있는지(1/0)를 "표수 users" 로 찍는다.
+# 물어보지 못하면(접속 실패 등) 아무것도 찍지 않고 실패로 끝난다. 부르는 쪽은 실패를 "비었다"로 치면 안 된다
+db_tables() {
+  local out t u
+  out="$(echo "SELECT COUNT(*), COALESCE(SUM(table_name = 'users'), 0) FROM information_schema.tables WHERE table_schema = 'smart_planner';" | root_sql 2>/dev/null)" || return 1
+  read -r t u <<< "$out"
+  case "$t" in ''|*[!0-9]*) return 1 ;; esac
+  case "$u" in 0|1) ;; *) return 1 ;; esac
+  echo "$t $u"
+}
+
+# users 표가 있으면 1, 없으면 0 을 찍는다. 물어보지 못하면 실패로 끝난다
 users_table_count() {
-  local n
-  n="$(echo "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'smart_planner' AND table_name = 'users';" | root_sql 2>/dev/null)" || return 1
-  case "$n" in
-    0|1) echo "$n" ;;
-    *) return 1 ;;
-  esac
+  local s
+  s="$(db_tables)" || return 1
+  echo "${s#* }"
 }
 
 # smart_planner DB 를 지우고 빈 DB 로 다시 만든다. planner 계정의 권한(smart_planner.*)은 DB 를 지워도 남는다
@@ -224,9 +232,24 @@ fi
 # DB 를 지우거나 되돌리는 도중에 끊긴 흔적이 있으면(서버가 꺼졌거나 스크립트가 죽음) DB 가 반쯤 된 상태일 수 있다.
 # 그 위에 새 버전을 올리지 않고 멈춘다. 파일의 첫 줄 = 되돌릴 때 쓸 백업 파일
 if [ -e state/db-in-progress ]; then
-  BACKUP_FILE="$(head -n 1 state/db-in-progress)"
+  BACKUP_FILE="$(sed -n '1p' state/db-in-progress)"
   if [ -n "$BACKUP_FILE" ]; then
-    hold "지난 작업이 DB 를 바꾸는 도중에 끊겨서 사이트를 멈춰 두었습니다. 서버 관리자가 봐야 합니다. 그 전의 데이터는 서버의 백업에 있습니다."
+    # 끊긴 것이 어느 빌드였는지(실행 번호·커밋·build-info 지문)도 적혀 있으면 꺼낸다 (restore-db.sh 가 남긴 흔적에는 없다).
+    # 그 빌드는 "끝까지 처리한 것"으로 적는다. 그러지 않으면 서버 주인이 DB 를 복구한 바로 다음에
+    # 같은 빌드가 처음부터 다시 돌아서, 복구한 DB 를 또 지운다
+    M_RUN="$(sed -n '2p' state/db-in-progress)"
+    M_COMMIT="$(sed -n '3p' state/db-in-progress)"
+    M_SEEN="$(sed -n '4p' state/db-in-progress)"
+    if [[ "$M_RUN" =~ ^[0-9]{1,9}$ ]] && [[ "$M_COMMIT" =~ ^[0-9a-f]{40}$ ]] && [[ "$M_SEEN" =~ ^[0-9a-f]{64}$ ]]; then
+      RUN="$M_RUN"
+      COMMIT="$M_COMMIT"
+      SHORT="${COMMIT:0:7}"
+      SEEN="$M_SEEN"
+      if [ "$RUN" -gt "$(cat state/last-reset-run 2>/dev/null || echo 0)" ]; then
+        echo "$RUN" > state/last-reset-run
+      fi
+    fi
+    hold "지난 작업이 DB 를 바꾸는 도중에 끊겨서 사이트를 멈춰 두었습니다. 서버 관리자가 봐야 합니다. 그 전의 데이터는 서버의 백업에 있습니다. 복구가 끝난 뒤에 Run workflow 로 다시 실행해 주세요."
   fi
   # 첫 줄이 비어 있으면 지킬 데이터가 없던 것이다(원래 빈 DB). 그냥 이어서 한다
   rm -f state/db-in-progress
@@ -335,11 +358,18 @@ if [ "$DO_RESET" = "1" ]; then
 fi
 
 # ---------- 4. DB 백업 (실패하면 바꾸지 않는다) ----------
-# 먼저 지킬 데이터가 있는지(users 표) 묻는다. 물어보지 못했으면 "없다"로 치지 않고 그만둔다.
-# users 표가 없으면(새 서버이거나 빈 DB) 백업할 것이 없으므로 건너뛴다
-if ! HAS_USERS="$(users_table_count)"; then
+# 먼저 지킬 데이터가 있는지(표가 하나라도 있는지) 묻는다. 물어보지 못했으면 "없다"로 치지 않고 그만둔다.
+# 표가 하나도 없으면(새 서버이거나 빈 DB) 백업할 것이 없으므로 건너뛴다
+if ! DB_STATE="$(db_tables)"; then
   abort_unchanged "DB 에 물어보지 못해서 아무것도 바꾸지 않았습니다."
 fi
+read -r DB_TABLE_COUNT DB_HAS_USERS <<< "$DB_STATE"
+# 표가 하나라도 있으면 지킬 데이터가 있는 것이다. 표는 있는데 users 표만 없으면 반쯤 된 DB 다(되돌리다 만 상태 등).
+# 그런 DB 는 "비었다"로 치지 않는다. 지우지도, 새 버전을 올리지도 않고 사람이 보게 한다
+if [ "$DB_TABLE_COUNT" != "0" ] && [ "$DB_HAS_USERS" != "1" ]; then
+  abort_unchanged "DB 에 표는 있는데 users 표가 없습니다. 반쯤 된 상태로 보여서 아무것도 바꾸지 않았습니다. 서버 관리자가 봐야 합니다."
+fi
+HAS_USERS="$DB_HAS_USERS"
 if [ "$HAS_USERS" = "1" ]; then
   if BACKUP_OUT="$(bash ./backup-db.sh 2>&1)"; then
     echo "$BACKUP_OUT" >> state/auto-deploy.log
@@ -359,11 +389,11 @@ fi
 if [ -f app/smart-planner.jar ]; then
   CUR_SHA="$(sha256sum app/smart-planner.jar | cut -c1-64)"
   GOOD_SHA="$(cat state/deployed-sha 2>/dev/null || true)"
-  if [ ! -f app/smart-planner.jar.prev ] || [ -z "$GOOD_SHA" ] || [ "$CUR_SHA" = "$GOOD_SHA" ]; then
+  if [ ! -f app/smart-planner.jar.prev ] || [ "$CUR_SHA" = "$GOOD_SHA" ]; then
     cp -f app/smart-planner.jar app/smart-planner.jar.prev.new
     mv -f app/smart-planner.jar.prev.new app/smart-planner.jar.prev
   else
-    say "지금 jar 는 켜지는 것을 확인한 jar 가 아니어서(올리다 끊긴 것으로 보임) 이전 jar(.prev)는 그대로 둡니다"
+    say "지금 jar 는 켜지는 것을 확인한 jar 가 아니어서(올리다 끊겼거나 확인한 기록이 없음) 이전 jar(.prev)는 그대로 둡니다"
   fi
 fi
 install -m 644 "$TMP/new.jar" app/smart-planner.jar.new
@@ -374,7 +404,8 @@ DID_RESET=0
 if [ "$DO_RESET" = "1" ]; then
   say "빌드 $SHORT: DB 를 새로 만듭니다 (지우기 전 백업: ${BACKUP_FILE:-없음, 빈 DB 였음})"
   # 여기부터 DB 가 다시 멀쩡해질 때까지 흔적을 남긴다 (도중에 끊기면 다음 실행이 보고 멈춘다)
-  echo "$BACKUP_FILE" > state/db-in-progress
+  # 줄 차례: 되돌릴 백업 파일, 실행 번호, 커밋, build-info 지문 (끊겼을 때 다음 실행이 "어느 빌드였는지" 알 수 있게)
+  printf '%s\n%s\n%s\n%s\n' "$BACKUP_FILE" "$RUN" "$COMMIT" "$SEEN" > state/db-in-progress
   if empty_db >> state/auto-deploy.log 2>&1; then
     DID_RESET=1
     # 끝까지 지운 뒤에만 "이 실행은 지웠다"고 적는다

@@ -14,7 +14,9 @@
 #      같은 번호를 다시 받은 새 회원으로 쓰일 수 있다. 다시 켜면 메모리에 있던 로그인은 모두 풀린다)
 #   3. 지금 DB 를 먼저 백업한다 (되돌리기가 잘못이었을 때 돌아올 곳). 실패하면 플래너를 다시 켜고 멈춘다
 #      - 이 백업은 오래된 백업을 지우지 않는다 (KEEP=0). 지우면 되돌리려던 파일이 지워질 수 있었다
-#      - 지금 DB 에 users 표가 없으면(새 서버, 빈 DB) 지킬 것이 없으므로 이 백업을 건너뛴다
+#      - 지금 DB 에 표가 하나도 없으면(새 서버, 빈 DB) 지킬 것이 없으므로 이 백업을 건너뛴다.
+#        표는 있는데 users 표가 없으면(반쯤 된 DB) 남아 있는 것을 그대로 백업해 둔다
+#      - 시작할 때 이미 멈춰 있던 앱(자동 배포의 "멈춤" 상태 등)은 여기서 실패해도 다시 켜지 않는다
 #   4. smart_planner DB 를 지우고 빈 DB 로 다시 만든 뒤 백업을 읽어 들인다
 #      (기존 DB 위에 읽으면 백업 뒤에 생긴 표(목표·면접 등)가 남아서, 예전 회원 번호를 받은
 #       새 회원에게 남의 데이터가 붙을 수 있다. 그래서 언제나 빈 DB 에 읽는다)
@@ -90,6 +92,25 @@ start_app() {
   return 1
 }
 
+# 시작할 때의 상태를 기억한다. 원래 멈춰 있던 앱(자동 배포가 "멈춤"으로 세워 둔 것 등)은
+# 되돌리기가 DB 를 바꾸기 전에 실패하더라도 다시 켜지 않는다 (반쯤 된 DB 로 사이트가 열리면 안 된다)
+HELD=0
+if [ -e state/hold ] || [ -e state/db-in-progress ]; then
+  HELD=1
+fi
+WAS_RUNNING=0
+if [ "$SKIP_APP" != "1" ] && [ "$($DOCKER inspect -f '{{.State.Running}}' smart-planner 2>/dev/null || true)" = "true" ]; then
+  WAS_RUNNING=1
+fi
+restart_if_it_was_running() {
+  if [ "$WAS_RUNNING" = "1" ] && [ "$HELD" = "0" ]; then
+    echo "플래너를 다시 켭니다." >&2
+    start_app || true
+  elif [ "$SKIP_APP" != "1" ]; then
+    echo "플래너는 멈춘 채로 둡니다 (시작할 때 이미 멈춰 있었거나 '멈춤' 상태였습니다)." >&2
+  fi
+}
+
 echo "1/5 백업 파일 확인: $FILE"
 if ! echo "SELECT 1;" | root_sql > /dev/null; then
   echo "MySQL 에 접속하지 못했습니다 ($MYSQL_CONTAINER). 아무것도 바꾸지 않았습니다." >&2
@@ -109,22 +130,33 @@ if [ "$SKIP_APP" != "1" ]; then
 fi
 
 echo "3/5 지금 DB 를 먼저 백업합니다"
-if ! HAS_USERS_NOW="$(echo "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'smart_planner' AND table_name = 'users';" | root_sql)"; then
-  echo "DB 에 물어보지 못해서 되돌리지 않았습니다. 플래너를 다시 켭니다." >&2
-  start_app || true
+# 표가 하나도 없을 때만 "지킬 것이 없다"로 본다. 표는 있는데 users 표가 없으면(반쯤 된 DB) 남아 있는 것을 그대로 백업해 둔다
+if ! NOW_STATE="$(echo "SELECT COUNT(*), COALESCE(SUM(table_name = 'users'), 0) FROM information_schema.tables WHERE table_schema = 'smart_planner';" | root_sql)"; then
+  echo "DB 에 물어보지 못해서 되돌리지 않았습니다." >&2
+  restart_if_it_was_running
   exit 1
 fi
-if [ "$HAS_USERS_NOW" = "0" ]; then
-  echo "    지금 DB 에 users 표가 없습니다 (새 서버이거나 비어 있음). 지킬 데이터가 없어서 이 백업은 건너뜁니다."
-elif [ "$HAS_USERS_NOW" != "1" ] || ! KEEP=0 bash ./backup-db.sh; then
-  echo "지금 DB 를 백업하지 못해서 되돌리지 않았습니다. 플래너를 다시 켭니다." >&2
-  start_app || true
+read -r TABLES_NOW USERS_NOW <<< "$NOW_STATE"
+SAFETY_OK=1
+if [ "${TABLES_NOW:-x}" = "0" ]; then
+  echo "    지금 DB 에 표가 하나도 없습니다 (새 서버이거나 비어 있음). 지킬 데이터가 없어서 이 백업은 건너뜁니다."
+elif [ "${USERS_NOW:-x}" = "1" ]; then
+  KEEP=0 bash ./backup-db.sh || SAFETY_OK=0
+elif [ "${USERS_NOW:-x}" = "0" ]; then
+  echo "    지금 DB 에 표는 있는데 users 표가 없습니다 (반쯤 된 DB). 남아 있는 것을 그대로 백업해 둡니다."
+  KEEP=0 REQUIRE_USERS=0 bash ./backup-db.sh || SAFETY_OK=0
+else
+  SAFETY_OK=0
+fi
+if [ "$SAFETY_OK" != "1" ]; then
+  echo "지금 DB 를 백업하지 못해서 되돌리지 않았습니다." >&2
+  restart_if_it_was_running
   exit 1
 fi
 # 3단계 뒤에도 되돌릴 파일이 그대로 있는지 한 번 더 본다. 없으면 DB 를 지우지 않는다
 if [ ! -s "$FILE" ]; then
   echo "되돌릴 백업 파일이 보이지 않습니다. DB 는 지우지 않았습니다: $FILE" >&2
-  start_app || true
+  restart_if_it_was_running
   exit 1
 fi
 

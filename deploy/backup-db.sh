@@ -69,7 +69,8 @@ fi
 if ! last_line_ok "$PART"; then
   fail "백업이 끝까지 되지 않았습니다"
 fi
-if ! has_users_table "$PART"; then
+# restore-db.sh 가 반쯤 된 DB(표는 있는데 users 표가 없음)를 지우기 전에 남아 있는 것이라도 담아 둘 때만 REQUIRE_USERS=0 으로 부른다
+if [ "${REQUIRE_USERS:-1}" = "1" ] && ! has_users_table "$PART"; then
   fail "백업에 users 표가 없습니다"
 fi
 
@@ -77,6 +78,8 @@ mv "$PART" "$FINAL"
 echo "BACKUP-OK $FINAL ($(wc -c < "$FINAL") bytes)"
 
 # 정식 이름(검사를 통과한 것)만 세어서 최근 KEEP 개만 남긴다 (KEEP=0 이면 지우지 않는다)
-if [ "$KEEP" -gt 0 ]; then
+# 자동 배포가 "멈춤"(state/hold)이거나 DB 를 바꾸던 흔적(state/db-in-progress)이 있는 동안에는 지우지 않는다.
+# 복구에 써야 할 백업이 오래됐다는 까닭으로 지워지면 안 된다
+if [ "$KEEP" -gt 0 ] && [ ! -e state/hold ] && [ ! -e state/db-in-progress ]; then
   ls -1t backups/smart_planner-*.sql.gz | tail -n +"$((KEEP + 1))" | xargs -r rm --
 fi
