@@ -20,6 +20,15 @@ interface InspectorDrawerProps {
   categories?: CalendarCategoryConfig[];
   dayLabelId?: string | null;
   onPickLabel?: (categoryId: string) => void;
+  /** 팀 달력: 고른 날짜에 팀원마다 붙인 라벨 (읽기만) */
+  teamDayLabels?: {
+    userId: number;
+    name: string;
+    label: string | null;
+    swatchClass: string;
+    avatarText?: string;
+    badgeClass: string;
+  }[];
 }
 
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
@@ -40,6 +49,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   categories = [],
   dayLabelId = null,
   onPickLabel,
+  teamDayLabels = [],
 }) => {
   const [editingMemo, setEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState(pinnedMemo);
@@ -249,6 +259,44 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             같은 라벨을 다시 누르면 떨어져요.
           </p>
+        </div>
+      )}
+
+      {/* 팀 달력: 팀원마다 그날 붙인 라벨을 읽기만 한다 */}
+      {teamDayLabels.length > 0 && (
+        <div className="flex flex-col gap-1.5 shrink-0">
+          <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            팀 날짜 라벨
+          </span>
+          <div className="flex flex-col gap-1">
+            {teamDayLabels.map((row) => (
+              <div
+                key={row.userId}
+                className="flex items-center justify-between gap-2 px-2.5 py-1 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
+              >
+                <span className="flex items-center gap-1.5 min-w-0">
+                  <span
+                    className={`inline-flex items-center justify-center w-5 h-5 rounded-full font-label text-[10px] shrink-0 ${row.badgeClass}`}
+                  >
+                    {row.avatarText}
+                  </span>
+                  <span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                    {row.name}
+                  </span>
+                </span>
+                {row.label ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface dark:text-dark-on-surface shrink-0">
+                    <span className={`w-2 h-2 rounded-sm ${row.swatchClass}`} aria-hidden="true" />
+                    {row.label}
+                  </span>
+                ) : (
+                  <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                    라벨 없음
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

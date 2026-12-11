@@ -18,7 +18,8 @@ import { TopBar } from './ui/components/TopBar'
 import { WeekTimeGrid } from './ui/components/WeekTimeGrid'
 import { DEFAULT_PINNED_MEMO } from './ui/data/seedEvents'
 import { SEED_TASK_LISTS, SEED_TASKS } from './ui/data/seedTasks'
-import { categoryFromLabel, estimateSpoons, labelColorKey, labelIcon, labelLayer, memberFromUser } from './ui/data/calendarConfig'
+import { labelOn, makeEvent } from './ui/data/serverEvents'
+import { categoryFromLabel, memberFromUser, NO_LABEL_CATEGORY } from './ui/data/calendarConfig'
 import type {
   AppSection,
   CalendarCategoryConfig,
@@ -50,16 +51,6 @@ const VOCA_URL = safeExternalUrl(import.meta.env.VITE_VOCA_URL)
 
 type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
 type CalendarScope = 'personal' | 'team'
-
-const NO_LABEL_CATEGORY: CalendarCategoryConfig = {
-  id: 'none',
-  label: '라벨 없음',
-  layer: 'focus',
-  colorLabel: 'olive-label',
-  swatchClass: 'bg-light-surface-container-highest dark:bg-dark-surface-container-high',
-  checkClass: 'text-light-on-surface-variant dark:text-dark-on-surface-variant',
-  icon: 'label_off',
-}
 
 function readNotes(): Record<string, string> {
   try {
@@ -108,55 +99,6 @@ function readNumber(key: string, fallback: number, min: number, max: number): nu
     // ignore
   }
   return fallback
-}
-
-function labelOn(
-  labels: { id: number; name: string; color: string }[],
-  dayLabels: { date: string; labelId: number }[],
-  date: string
-) {
-  const dayLabel = dayLabels.find((d) => d.date === date)
-  return dayLabel ? labels.find((l) => l.id === dayLabel.labelId) : undefined
-}
-
-type EventSource = {
-  id?: number | null
-  date: string
-  startTime: string
-  endTime: string | null
-  title: string
-  privateToMe: boolean
-  remindMinutes?: number | null
-}
-
-function makeEvent(
-  schedule: EventSource,
-  label: { id: number; color: string } | undefined,
-  memberId: string,
-  notes: Record<string, string>,
-  eventId: string
-): CalendarEvent {
-  const isAllDay = schedule.startTime === '00:00' && schedule.endTime === '23:59'
-  const endTime = schedule.endTime ?? minutesToTime(timeToMinutes(schedule.startTime) + 60)
-  const color = label?.color ?? 'gray'
-  const themeLayer = labelLayer(color)
-  return {
-    id: eventId,
-    title: schedule.title,
-    date: schedule.date,
-    startTime: schedule.startTime,
-    endTime,
-    isAllDay,
-    layer: themeLayer,
-    calendarId: label ? String(label.id) : 'none',
-    colorLabel: labelColorKey(color),
-    members: [memberId],
-    spoons: estimateSpoons(themeLayer, schedule.startTime, endTime, isAllDay),
-    icon: label ? labelIcon(color) : 'event',
-    notes: schedule.id === null || schedule.id === undefined ? '' : (notes[`personal:${schedule.id}`] ?? ''),
-    privateToMe: schedule.privateToMe,
-    remindMinutes: schedule.remindMinutes ?? null,
-  }
 }
 
 type Props = {
@@ -422,7 +364,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         for (const schedule of member.schedules) {
           const label = labelOn(member.labels, member.dayLabels, schedule.date)
           const key = schedule.id === null ? `${schedule.date}-${schedule.startTime}` : String(schedule.id)
-          list.push(makeEvent(schedule, label, String(member.userId), notes, `t-${member.userId}-${key}`))
+          list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
         }
       }
       return list
@@ -474,6 +416,24 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     const found = personal.dayLabels.find((d) => d.date === selectedDate)
     return found ? String(found.labelId) : null
   }, [scope, personal, selectedDate])
+
+  // 팀 달력의 오른쪽 패널: 고른 날짜에 팀원마다 붙인 라벨 (읽기만)
+  const teamDayLabels = useMemo(() => {
+    if (scope !== 'team' || !teamMonth) return []
+    return teamMonth.members.map((member) => {
+      const label = labelOn(member.labels, member.dayLabels, selectedDate)
+      const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
+      const config = members.find((m) => m.id === String(member.userId))
+      return {
+        userId: member.userId,
+        name: member.nickname,
+        label: label?.name ?? null,
+        swatchClass: category?.swatchClass ?? '',
+        avatarText: config?.avatarText,
+        badgeClass: config?.badgeClass ?? '',
+      }
+    })
+  }, [scope, teamMonth, selectedDate, categories, members])
 
   const taskCompletedCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks])
 
@@ -1070,23 +1030,58 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
             </div>
           )}
           {scope === 'team' && team === null && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center p-6">
-              <div className="max-w-sm p-gutter-lg rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-center flex flex-col gap-3">
-                <span className="material-symbols-outlined text-[36px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
-                  groups
+            <div
+              className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh] sm:pt-[18vh] pb-6 overflow-y-auto bg-light-on-surface/40 dark:bg-black/60 backdrop-blur-sm animate-backdrop-enter"
+              onClick={() => setScope('personal')}
+            >
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="no-team-title"
+                onClick={(e) => e.stopPropagation()}
+                className="relative w-full max-w-md p-gutter-lg rounded-xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low shadow-2xl text-center flex flex-col items-center gap-4 animate-modal-enter"
+              >
+                <button
+                  type="button"
+                  onClick={() => setScope('personal')}
+                  aria-label="내 달력으로 돌아가기"
+                  title="내 달력으로 돌아가기"
+                  className="absolute right-3 top-3 inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    close
+                  </span>
+                </button>
+
+                <span className="w-14 h-14 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary flex items-center justify-center" aria-hidden="true">
+                  <span className="material-symbols-outlined material-symbols-filled text-[30px]">
+                    groups
+                  </span>
                 </span>
-                <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                  아직 팀이 없어요
-                </h2>
-                <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  팀을 만들거나 초대 코드로 들어가면 팀원의 라벨과 일정을 함께 볼 수 있어요.
-                </p>
+
+                <div className="flex flex-col gap-1.5">
+                  <h2 id="no-team-title" className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+                    아직 팀이 없어요
+                  </h2>
+                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    팀을 만들거나 초대 코드로 들어가면 팀원의 라벨과 일정을 함께 볼 수 있어요.
+                  </p>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setFeaturePanel('team')}
-                  className="px-4 py-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md"
+                  className="w-full px-4 py-2.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors"
                 >
                   팀 만들기 / 들어가기
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setScope('personal')}
+                  className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:underline"
+                >
+                  내 달력으로 돌아가기
                 </button>
               </div>
             </div>
@@ -1262,6 +1257,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
             categories={scope === 'personal' ? categories.filter((c) => c.id !== 'none') : []}
             dayLabelId={dayLabelId}
             onPickLabel={handlePickLabel}
+            teamDayLabels={teamDayLabels}
           />
         )}
       </div>
@@ -1383,7 +1379,12 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
       {/* 기존 기능 화면 (목표·면접·추천·설정·팀 관리) */}
       {featurePanel !== null && (
-        <div className="feature-shell" role="dialog" aria-modal="true" aria-label="더 보기">
+        <div
+          className={`feature-shell${featurePanel === 'team' ? ' feature-shell-wide' : ''}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="더 보기"
+        >
           <div className="feature-shell-inner">
             {featurePanel === 'team' && <TeamPage meId={me.id} />}
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}

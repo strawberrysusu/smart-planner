@@ -1,14 +1,23 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
-import { continuedRange, koreanDate, monthKey, schedulesOn, showsOn, timeRange, todayKey } from './dates'
-import { colorOf } from './labelColors'
+import { monthKey, todayKey } from './dates'
 import { letterLimit } from './letters'
-import MonthGrid from './MonthGrid'
-import MonthNav from './MonthNav'
 import type { Member, MemberMonth, Team, TeamMonth } from './types'
-
-// 한 칸에 보여 줄 팀원 라벨 수. 넘으면 "+2" 처럼 줄여 보여 준다
-const MAX_TAGS = 3
+import { MonthView } from './ui/components/MonthView'
+import { categoryFromLabel, memberFromUser, NO_LABEL_CATEGORY } from './ui/data/calendarConfig'
+import { labelOn, makeEvent } from './ui/data/serverEvents'
+import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
+import {
+  calculateDaySpoons,
+  formatMonthDay,
+  formatSignedSpoons,
+  formatSpoonCount,
+  formatTime12h,
+  getCalendarLabel,
+  getEventColorClasses,
+  getSpoonMeterTone,
+  setCalendarConfig,
+} from './ui/utils/calendarUtils'
 
 // 팀에 들어가기 전에, 그리고 팀 화면에서 보여 주는 공유 안내
 const SHARING_NOTICE =
@@ -230,23 +239,42 @@ function TeamPage({ meId }: { meId: number }) {
     )
   }
 
-  return (
-    <>
-      {noticeBox}
-      {/* key: 다른 팀이 되면 팀 캘린더를 새로 만든다 (예전 팀의 달력이 새 팀 이름 아래에 남지 않게) */}
-      <TeamCalendar key={team.id} team={team} meId={meId} onMembers={updateMembers} onTeamChanged={teamChanged} />
-
+  // 팀 정보(초대 코드·팀원·나가기)는 달력 오른쪽 패널 아래에 붙인다 (좁은 화면에서는 달력 아래)
+  const teamInfo = (
       <section className="panel team-info" aria-labelledby="team-info-title">
-        <h2 id="team-info-title">{team.name}</h2>
+        <div className="flex items-start justify-between gap-3 flex-wrap">
+          <h2 id="team-info-title" className="font-headline text-headline-md">
+            {team.name}
+          </h2>
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-error/40 text-light-error dark:text-dark-error font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors disabled:opacity-60"
+            disabled={busy}
+            onClick={() => leave(team.id)}
+          >
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+              logout
+            </span>
+            팀에서 나가기
+          </button>
+        </div>
         <p className="sub small">
           팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.
         </p>
         {/* key: 초대 코드가 바뀌면(다른 팀) 이 칸을 새로 만들어서, 예전 팀 코드를 복사했다는 "복사했어요"가 남지 않게 한다 (독립 리뷰 C7) */}
         <InviteCode key={team.inviteCode} code={team.inviteCode} />
-        <h3>팀원 {team.members.length}명</h3>
-        <ul className="member-list">
+        <h3 className="font-title text-title-sm">팀원 {team.members.length}명</h3>
+        <ul className="flex flex-wrap gap-1.5 m-0 p-0 list-none">
           {team.members.map((member) => (
-            <li key={member.id}>{member.nickname}</li>
+            <li
+              key={member.id}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
+            >
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[10px]">
+                {member.nickname.slice(0, 1)}
+              </span>
+              {member.nickname}
+            </li>
           ))}
         </ul>
         {error !== '' && (
@@ -254,10 +282,21 @@ function TeamPage({ meId }: { meId: number }) {
             {error}
           </p>
         )}
-        <button type="button" className="text-button danger" disabled={busy} onClick={() => leave(team.id)}>
-          팀에서 나가기
-        </button>
       </section>
+  )
+
+  return (
+    <>
+      {noticeBox}
+      {/* key: 다른 팀이 되면 팀 캘린더를 새로 만든다 (예전 팀의 달력이 새 팀 이름 아래에 남지 않게) */}
+      <TeamCalendar
+        key={team.id}
+        team={team}
+        meId={meId}
+        onMembers={updateMembers}
+        onTeamChanged={teamChanged}
+        infoSlot={teamInfo}
+      />
     </>
   )
 }
@@ -370,9 +409,11 @@ function InviteCode({ code }: { code: string }) {
 
   return (
     <>
-      <div className="invite">
+      <div className="flex items-center gap-2 flex-wrap">
         <span className="sub small">초대 코드</span>
-        <span className="invite-code">{code}</span>
+        <span className="font-mono text-title-lg tracking-[0.18em] text-light-on-surface dark:text-dark-on-surface">
+          {code}
+        </span>
         <button type="button" className="btn-secondary" onClick={copyCode}>
           {copy === 'copied' ? '복사했어요' : '복사'}
         </button>
@@ -386,15 +427,28 @@ function InviteCode({ code }: { code: string }) {
   )
 }
 
+// 팀 달력도 내 달력과 같은 스푼 기준(하루 목표)을 쓴다. 내 달력에서 정한 값을 그대로 읽는다
+const TEAM_CAPACITY_KEY = 'pentask_daily_capacity_v6'
+function readTeamCapacity() {
+  try {
+    const saved = Number(localStorage.getItem(TEAM_CAPACITY_KEY))
+    if (saved >= 6 && saved <= 16) return saved
+  } catch {
+    // ignore
+  }
+  return 10
+}
+
 // 팀 캘린더: 날짜 칸마다 팀원들의 라벨, 고른 날짜의 팀원별 라벨과 일정
 type TeamCalendarProps = {
   team: Team
   meId: number // 로그인한 회원 번호
   onMembers: (members: Member[]) => void // 받아 온 팀원 목록을 알려 준다
   onTeamChanged: (reason: string) => void // 서버가 다른 팀의 달력이나 404 를 줬을 때 (다른 화면에서 팀이 바뀜)
+  infoSlot: ReactNode // 오른쪽 패널 아래에 붙일 팀 정보 카드
 }
 
-function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProps) {
+function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot }: TeamCalendarProps) {
   const today = todayKey()
   const [year, setYear] = useState(() => Number(today.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
@@ -403,6 +457,9 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
   const [loadError, setLoadError] = useState('')
   // 같은 달을 다시 받아 오고 싶을 때 1 늘린다 ("다시 시도", 이 탭으로 돌아옴, 보고 있는 달에서 "오늘")
   const [reloadKey, setReloadKey] = useState(0)
+  // 오른쪽 패널에 펼쳐 볼 일정 (팀 달력은 읽기만 하므로 상세만 보여 준다)
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const dailyCapacity = readTeamCapacity()
   // 지금 보고 있는 달 ("2026-12")
   const viewMonth = monthKey(year, month)
 
@@ -455,128 +512,343 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
     // 누른 순간의 한국 날짜로 다시 계산한다. 화면을 켜 둔 채 자정을 넘기면 위의 today 는 어제 날짜일 수 있다 (Codex 3차)
     const now = todayKey()
     setSelected(now.startsWith(key) ? now : `${key}-01`)
+    setSelectedEventId(null)
   }
 
   // 보고 있는 달의 답만 그린다 (다른 달로 넘긴 직후에는 예전 달의 답이 남아 있다)
   const shown = data !== null && data.month === viewMonth ? data : null
 
   // 한 팀원의 그 날짜 라벨 (없으면 undefined)
-  function labelOn(member: MemberMonth, key: string) {
-    const dayLabel = member.dayLabels.find((d) => d.date === key)
-    return dayLabel ? member.labels.find((l) => l.id === dayLabel.labelId) : undefined
+  function labelOnMember(member: MemberMonth, key: string) {
+    return labelOn(member.labels, member.dayLabels, key)
   }
 
-  return (
-    <>
-      <MonthNav year={year} month={month} onChange={showMonth} title={team.name} />
+  // 팀 달력에 그릴 일정. 내 캘린더(PlannerApp)와 같은 도구로 색·아이콘·스푼을 고른다
+  const events = useMemo<CalendarEvent[]>(() => {
+    if (shown === null) return []
+    const list: CalendarEvent[] = []
+    for (const member of shown.members) {
+      for (const schedule of member.schedules) {
+        const label = labelOnMember(member, schedule.date)
+        const key = schedule.id === null ? `${schedule.date}-${schedule.startTime}` : String(schedule.id)
+        list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
+      }
+    }
+    return list
+  }, [shown])
 
-      {/* 받아 오지 못했으면 까닭과 "다시 시도". 같은 달을 다시 받다가 실패한 것이면 보던 달력은 아래에 그대로 둔다 (독립 리뷰 C9) */}
+  // 팀원들이 그달에 쓴 라벨을 모아 왼쪽 필터·오른쪽 패널과 같은 색으로 보여 준다
+  const categories = useMemo<CalendarCategoryConfig[]>(() => {
+    if (shown === null) return [NO_LABEL_CATEGORY]
+    const seen = new Set<number>()
+    const list: CalendarCategoryConfig[] = []
+    for (const member of shown.members) {
+      for (const label of member.labels) {
+        if (seen.has(label.id)) continue
+        seen.add(label.id)
+        list.push(categoryFromLabel(label))
+      }
+    }
+    return list.length > 0 ? [...list, NO_LABEL_CATEGORY] : [NO_LABEL_CATEGORY]
+  }, [shown])
+
+  const members = useMemo<MemberConfig[]>(() => {
+    if (shown === null) return []
+    return shown.members.map((member, index) =>
+      memberFromUser({ id: member.userId, nickname: member.nickname }, index, member.userId === meId)
+    )
+  }, [shown, meId])
+
+  // 캘린더 부품들(MonthView 등)이 이 팀의 라벨·팀원 색을 쓰게 한다
+  setCalendarConfig(categories, members)
+
+  const dayEvents = events.filter((ev) => ev.date === selected)
+  const daySummary = calculateDaySpoons(events, selected, dailyCapacity)
+  const dayTone = getSpoonMeterTone(daySummary, dailyCapacity)
+  const netStress = Math.round((daySummary.drain - daySummary.recovery) * 10) / 10
+  const spoonLabel =
+    netStress < 0
+      ? `-${formatSpoonCount(Math.abs(netStress))}`
+      : `${formatSpoonCount(daySummary.netLoad)}/${dailyCapacity}`
+  const selectedEvent = selectedEventId === null ? null : (events.find((ev) => ev.id === selectedEventId) ?? null)
+  const selectedEventMember = selectedEvent ? members.find((m) => selectedEvent.members?.includes(m.id)) : undefined
+
+  const moveMonth = (delta: number) => {
+    const total = year * 12 + month + delta
+    showMonth(Math.floor(total / 12), total % 12)
+  }
+
+  const goToday = () => {
+    const now = todayKey()
+    showMonth(Number(now.slice(0, 4)), Number(now.slice(5, 7)) - 1)
+  }
+
+  // 오른쪽(좁은 화면에서는 아래) 날짜 패널. 내 캘린더의 오른쪽 일정 패널과 같은 결로
+  const dayPanel = (
+    <div className="flex flex-col gap-gutter-md p-gutter-lg">
+      {selectedEvent !== null ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setSelectedEventId(null)}
+            className="inline-flex items-center gap-1 self-start px-2.5 py-1 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-sm transition-colors"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              arrow_back
+            </span>
+            <span>일정 목록으로</span>
+          </button>
+
+          <div className="flex flex-col gap-1">
+            <h3 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
+              {selectedEvent.title}
+            </h3>
+            <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              {selectedEvent.isAllDay
+                ? `${formatMonthDay(selectedEvent.date)} · 종일`
+                : `${formatMonthDay(selectedEvent.date)} · ${formatTime12h(selectedEvent.startTime)} – ${formatTime12h(selectedEvent.endTime)}`}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className={`inline-flex items-center gap-1 px-3 py-1 rounded-full font-label text-label-sm ${getEventColorClasses(selectedEvent).badge}`}>
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                {selectedEvent.icon}
+              </span>
+              <span>
+                {selectedEvent.isAllDay ? '종일' : `${formatSignedSpoons(selectedEvent.spoons)} 스푼`}
+              </span>
+            </span>
+            {selectedEventMember && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                {selectedEventMember.name}
+              </span>
+            )}
+            {selectedEvent.privateToMe && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  lock
+                </span>
+                {selectedEvent.members?.[0] === String(meId) ? '나만 보기' : '비공개 일정'}
+              </span>
+            )}
+          </div>
+
+          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            팀 달력은 읽기만 해요. 일정을 고치려면 내 달력에서 바꿔 주세요.
+          </p>
+        </>
+      ) : (
+        <>
+          <div>
+            <p className="font-label text-label-sm tracking-wider text-light-primary dark:text-dark-primary">
+              선택한 날짜
+            </p>
+            <h3 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              {formatMonthDay(selected)}
+            </h3>
+          </div>
+
+          <div className="px-3 py-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2">
+            <span className={`font-label text-label-sm ${dayTone.textClass}`}>{dayTone.label}</span>
+            <div className="flex items-center gap-2">
+              <div className="w-16 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-surface-enter ${dayTone.barGradientClass}`}
+                  style={{ width: `${daySummary.percent}%` }}
+                />
+              </div>
+              <span className={`font-mono text-mono-sm tabular-nums ${dayTone.textClass}`}>{spoonLabel}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              팀 날짜 라벨
+            </span>
+            <div className="flex flex-col gap-1">
+              {shown?.members.map((member) => {
+                const label = labelOnMember(member, selected)
+                const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
+                const memberConfig = members.find((m) => m.id === String(member.userId))
+                return (
+                  <div
+                    key={member.userId}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-label text-label-sm shrink-0 ${memberConfig?.badgeClass ?? ''}`}
+                      >
+                        {memberConfig?.avatarText}
+                      </span>
+                      <span className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                        {member.nickname}
+                      </span>
+                    </span>
+                    {label && category ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface dark:text-dark-on-surface shrink-0">
+                        <span className={`w-2 h-2 rounded-sm ${category.swatchClass}`} aria-hidden="true" />
+                        {label.name}
+                      </span>
+                    ) : (
+                      <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
+                        라벨 없음
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              일정
+            </span>
+            {dayEvents.length === 0 ? (
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {formatMonthDay(selected)}에는 예정된 일정이 없습니다.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2">
+                {dayEvents.map((ev) => {
+                  const colorClasses = getEventColorClasses(ev)
+                  const memberConfig = members.find((m) => ev.members?.includes(m.id))
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      onClick={() => setSelectedEventId(ev.id)}
+                      className="w-full text-left p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-ink/40 dark:hover:border-dark-ink/40 transition-colors flex items-start justify-between gap-2"
+                    >
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <span className={`inline-flex self-start px-2 py-0.5 rounded-full font-label text-label-sm ${colorClasses.badge}`}>
+                          {getCalendarLabel(ev)}
+                        </span>
+                        <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                          {ev.title}
+                        </p>
+                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          {ev.isAllDay ? '종일' : `${formatTime12h(ev.startTime)} · ${formatSignedSpoons(ev.spoons)} 스푼`}
+                        </span>
+                      </div>
+                      {memberConfig && (
+                        <span
+                          title={memberConfig.name}
+                          className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-label text-label-sm shrink-0 mt-0.5 ${memberConfig.badgeClass}`}
+                        >
+                          {memberConfig.avatarText}
+                        </span>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+
+  return (
+    <div className="flex flex-col gap-3 md:flex-1 md:min-h-0">
+      {/* 새 화면과 같은 머리: 달 이름과 팀 이름, 이전/오늘/다음 */}
+      <div className="flex items-center justify-between gap-3 flex-wrap pr-24">
+        <div className="flex items-center gap-2 min-w-0">
+          <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
+            {year}년 {month + 1}월
+          </h2>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface max-w-[180px]">
+            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+              groups
+            </span>
+            <span className="truncate">{team.name}</span>
+          </span>
+        </div>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => moveMonth(-1)}
+            aria-label="이전 달"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              chevron_left
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={goToday}
+            className="inline-flex items-center justify-center px-3 min-h-[34px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors"
+          >
+            오늘
+          </button>
+          <button
+            type="button"
+            onClick={() => moveMonth(1)}
+            aria-label="다음 달"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+          >
+            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+              chevron_right
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* 받아 오지 못했으면 까닭과 "다시 시도" */}
       {loadError !== '' && (
-        <div className="account-banner">
-          <p className="error" role="alert">
+        <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-md bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm">
+          <p className="m-0" role="alert">
             {loadError}
           </p>
-          <button type="button" className="text-button" onClick={() => setReloadKey((n) => n + 1)}>
+          <button type="button" className="underline" onClick={() => setReloadKey((n) => n + 1)}>
             다시 시도
           </button>
         </div>
       )}
-      {shown === null && loadError === '' && <p className="sub">불러오는 중...</p>}
+      {shown === null && loadError === '' && (
+        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">불러오는 중...</p>
+      )}
 
       {shown !== null && (
-        <div className="calendar-layout">
-          <section aria-label="팀 달력">
-            <MonthGrid
-              year={year}
-              month={month}
-              selected={selected}
-              today={today}
-              onSelect={setSelected}
-              describe={(key) => {
-                const names = shown.members
-                  .map((member) => {
-                    const label = labelOn(member, key)
-                    return label ? `${member.nickname} ${label.name}` : null
-                  })
-                  .filter((text) => text !== null)
-                return `${koreanDate(key)}${names.length > 0 ? `, ${names.join(', ')}` : ''}`
+        <div className="flex flex-col md:flex-row md:flex-1 md:min-h-0 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-hidden">
+          <div className="flex-1 min-w-0 flex flex-col min-h-[520px] md:min-h-0">
+            <MonthView
+              selectedDate={selected}
+              onSelectDate={(iso) => {
+                setSelected(iso)
+                setSelectedEventId(null)
               }}
-              renderCell={(key) => {
-                const tags = shown.members
-                  .map((member) => ({ member, label: labelOn(member, key) }))
-                  .filter((item) => item.label !== undefined)
-                // 그날 시작하는 일정 + 전날 밤에 시작해 그날 새벽까지 이어지는 일정 (dates.ts 의 showsOn, 개인 달력과 같은 규칙)
-                const hasSchedule = shown.members.some((member) => member.schedules.some((s) => showsOn(s, key)))
-                return (
-                  <>
-                    {tags.slice(0, MAX_TAGS).map(({ member, label }) => {
-                      const color = colorOf(label!.color)
-                      return (
-                        <span
-                          key={member.userId}
-                          className="tag small"
-                          style={{ background: color.bg, color: color.fg }}
-                          title={`${member.nickname}: ${label!.name}`}
-                        >
-                          {/* 넓은 화면에서만 닉네임 앞 두 글자를 같이 보여 준다 (좁은 휴대폰 칸에서는 라벨만) */}
-                          <span className="tag-who">{member.nickname.slice(0, 2)} </span>
-                          {label!.name}
-                        </span>
-                      )
-                    })}
-                    {tags.length > MAX_TAGS && <span className="more">+{tags.length - MAX_TAGS}</span>}
-                    {hasSchedule && <span className="dot" aria-hidden="true"></span>}
-                  </>
-                )
+              events={events}
+              dailyCapacity={dailyCapacity}
+              selectedEventId={selectedEventId}
+              onSelectEvent={(ev) => setSelectedEventId(ev.id)}
+              onCreateOnDate={() => {
+                // 팀 달력은 읽기만 한다. 새 일정은 내 달력에서 넣는다
               }}
+              onOpenScheduleForDate={setSelected}
+              flushBottom
             />
-          </section>
+          </div>
 
-          <section className="panel day-panel" aria-labelledby="team-day-title">
-            <h2 id="team-day-title">{koreanDate(selected)}</h2>
-            <ul className="team-day">
-              {shown.members.map((member) => {
-                const label = labelOn(member, selected)
-                const color = label ? colorOf(label.color) : null
-                // 고른 날짜에 보이는 일정. 전날 밤에 시작해 이날 새벽까지 이어지는 일정이 먼저 "(전날부터) ~ 07:00"으로 나온다 (독립 리뷰 E6)
-                const schedules = schedulesOn(member.schedules, selected)
-                return (
-                  <li key={member.userId}>
-                    <div className="team-day-head">
-                      <span className="member-name">{member.nickname}</span>
-                      {label && color ? (
-                        <span className="tag inline" style={{ background: color.bg, color: color.fg }}>
-                          {label.name}
-                        </span>
-                      ) : (
-                        <span className="sub small">라벨 없음</span>
-                      )}
-                    </div>
-                    {schedules.length > 0 && (
-                      <ul className="schedule-list compact">
-                        {/* 남의 "나만 보기" 일정은 번호(id)가 오지 않아서 순서로 구분한다 */}
-                        {schedules.map(({ schedule: s, continued }, i) => (
-                          <li key={`${continued ? 'c' : 'o'}-${s.id ?? `hidden-${i}`}`} className={continued ? 'continued' : undefined}>
-                            <span className="time">{continued ? continuedRange(s) : timeRange(s)}</span>
-                            <span className={s.privateToMe && member.userId !== meId ? 'schedule-title hidden-title' : 'schedule-title'}>
-                              {s.title}
-                              {/* 내 "나만 보기" 일정: 나에게는 제목이 보이지만 팀원에게는 가려져 있다는 표시 */}
-                              {s.privateToMe && member.userId === meId && (
-                                <span className="remind">나만 보기 (팀원에게는 비공개 일정)</span>
-                              )}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
+          <aside
+            aria-label="선택한 날짜 팀 일정"
+            className="hidden md:flex flex-col w-[280px] lg:w-[320px] shrink-0 border-l border-light-outline-variant dark:border-dark-outline-variant overflow-y-auto bg-light-surface-container-low dark:bg-dark-surface-container-low"
+          >
+            {dayPanel}
+            <div className="mt-auto border-t border-light-outline-variant dark:border-dark-outline-variant p-3">{infoSlot}</div>
+          </aside>
+
+          <div className="md:hidden border-t border-light-outline-variant dark:border-dark-outline-variant">
+            {dayPanel}
+            {infoSlot}
+          </div>
         </div>
       )}
-    </>
+    </div>
   )
 }
 

@@ -1583,9 +1583,9 @@ a.menu-item {
   z-index: 61;
   min-height: 40px;
   padding: 0 18px;
-  font-weight: 700;
+  font-weight: 600;
   color: #ffffff;
-  background: var(--accent);
+  background: #181a1a;
   border: none;
   border-radius: 999px;
   box-shadow: 0 4px 14px rgba(22, 24, 29, 0.2);
@@ -1748,4 +1748,25 @@ a.menu-item {
   background: #ffffff;
   border-color: #dadad9;
   border-radius: 9999px;
+}
+
+
+/* 팀 관리: 작은 카드가 아니라 내 달력처럼 화면을 꽉 채우는 레이아웃 */
+@media (min-width: 768px) {
+  .feature-shell.feature-shell-wide {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .feature-shell-wide .feature-shell-inner {
+    max-width: none;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    padding: 16px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
 }

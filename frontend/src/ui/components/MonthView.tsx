@@ -13,6 +13,8 @@ interface MonthViewProps {
   onSelectEvent: (event: CalendarEvent) => void;
   onCreateOnDate: (iso: string) => void;
   onOpenScheduleForDate?: (iso: string) => void;
+  /** true 면 아래쪽 여백(pb-24)을 두지 않는다. 팀 화면처럼 카드 안에 넣을 때 쓴다 */
+  flushBottom?: boolean;
 }
 
 export const MonthView: React.FC<MonthViewProps> = ({
@@ -25,12 +27,17 @@ export const MonthView: React.FC<MonthViewProps> = ({
   onSelectEvent,
   onCreateOnDate,
   onOpenScheduleForDate,
+  flushBottom = false,
 }) => {
   const anchor = parseIsoDate(selectedDate);
   const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth());
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest pb-24 overflow-y-auto">
+    <div
+      className={`flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-y-auto ${
+        flushBottom ? '' : 'pb-24'
+      }`}
+    >
       {/* Weekday Header */}
       <div className="grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
         {WEEKDAY_LABELS.map((day, idx) => (

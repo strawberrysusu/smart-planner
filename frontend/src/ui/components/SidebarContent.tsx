@@ -503,10 +503,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           </section>
 
           {/* My Calendars (6 Color Schemes) */}
-          <section aria-label="내 캘린더" className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">
+          <section
+            aria-label={calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
+            className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
+          >
             <div className="flex items-center justify-between px-1">
               <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                내 캘린더
+                {calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
               </span>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                 {activeCalendarCount}개 활성
@@ -547,10 +550,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           </section>
 
           {/* Member & Virtual Member Filter */}
-          <section aria-label="멤버 필터" className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">
+          <section
+            aria-label={calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
+            className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
+          >
             <div className="flex items-center justify-between px-1">
               <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                멤버 필터
+                {calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
               </span>
               <button
                 type="button"
@@ -596,9 +602,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 );
               })}
 
-              <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
-                가상 멤버
-              </span>
+              {virtualMembers.length > 0 && (
+                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
+                  가상 멤버
+                </span>
+              )}
 
               {virtualMembers.map((member) => {
                 const active = activeMembers[member.id];

@@ -97,6 +97,17 @@ export function labelTheme(color: string): LabelTheme {
   return LABEL_THEMES[color] ?? FALLBACK_THEME;
 }
 
+// 날짜에 라벨을 붙이지 않았을 때 쓰는 "라벨 없음" 칸. 내 캘린더와 팀 달력이 함께 쓴다
+export const NO_LABEL_CATEGORY: CalendarCategoryConfig = {
+  id: 'none',
+  label: '라벨 없음',
+  layer: 'focus',
+  colorLabel: 'olive-label',
+  swatchClass: 'bg-light-surface-container-highest dark:bg-dark-surface-container-high',
+  checkClass: 'text-light-on-surface-variant dark:text-dark-on-surface-variant',
+  icon: 'label_off',
+};
+
 export function labelColorKey(color: string): string {
   return labelTheme(color).colorLabel;
 }
