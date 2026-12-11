@@ -45,6 +45,7 @@ out/
 !/deploy/*.env.example
 # 배포 연습 때 생길 수 있는 DB 백업
 /deploy/backups/
+/deploy/state/
 *.sql.gz
 
 # 깃허브 Actions 가 빌드할 때 만드는 빌드 번호 파일 (사이트의 /version.json). 저장소에 올리지 않는다

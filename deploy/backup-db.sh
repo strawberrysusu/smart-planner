@@ -11,6 +11,9 @@
 # - 성공하면 "BACKUP-OK 파일 (크기)" 를, 실패하면 "BACKUP-FAILED: 까닭" 을 찍고 1 로 끝난다.
 # - 정식 이름의 백업은 최근 60개만 남긴다 (KEEP 로 바꿀 수 있다).
 #   매일 04:10 의 백업(planner-backup.timer)과 자동 배포 직전의 백업이 같은 곳에 쌓이므로 넉넉히 둔다.
+# - 자동 배포(auto-deploy.sh)·되돌리기(restore-db.sh)와 같은 잠금을 쓴다. 그 둘이 DB 를 바꾸는 도중에는 백업하지 않고 기다린다.
+#   그 둘이 이 스크립트를 부를 때는 이미 잠금을 잡고 있으므로(PLANNER_LOCK_HELD=1) 다시 잡지 않는다.
+# - 같은 초에 두 번 불려도 앞의 백업 파일을 덮어쓰지 않는다 (이름이 겹치면 1초 기다린다).
 #
 # MySQL 관리자 비밀번호는 MySQL 컨테이너 안의 환경변수를 컨테이너 안에서만 쓴다 (화면에 나오지 않는다).
 # --single-transaction 이라 백업하는 동안에도 표를 잠그지 않는다 (앱을 멈추지 않아도 된다).
@@ -20,11 +23,27 @@ set -euo pipefail
 DOCKER="${DOCKER:-sudo -n docker}"
 MYSQL_CONTAINER="${MYSQL_CONTAINER:-smart-planner-mysql}"
 KEEP="${KEEP:-60}"
+# 다른 작업이 끝나기를 기다리는 시간(초). planner-backup.service 의 제한 시간(300초)보다 짧게 둔다
+LOCK_WAIT="${LOCK_WAIT:-240}"
 
 cd "$(dirname "$0")"
-mkdir -p backups
+mkdir -p backups state
+
+# flock 이 없는 곳(내 PC 의 Git Bash 등)에서는 잠그지 않는다
+if [ "${PLANNER_LOCK_HELD:-0}" != "1" ] && command -v flock > /dev/null 2>&1; then
+  exec 9> state/auto-deploy.lock
+  if ! flock -w "$LOCK_WAIT" 9; then
+    echo "BACKUP-FAILED: 다른 작업(자동 배포·되돌리기)이 ${LOCK_WAIT}초 안에 끝나지 않아서 백업하지 못했습니다" >&2
+    exit 1
+  fi
+  export PLANNER_LOCK_HELD=1
+fi
 
 STAMP="$(TZ=Asia/Seoul date +%Y%m%d-%H%M%S)"
+while [ -e "backups/smart_planner-$STAMP.sql.gz" ] || [ -e "backups/smart_planner-$STAMP.sql.gz.part" ]; do
+  sleep 1
+  STAMP="$(TZ=Asia/Seoul date +%Y%m%d-%H%M%S)"
+done
 FINAL="backups/smart_planner-$STAMP.sql.gz"
 PART="$FINAL.part"
 

@@ -41,7 +41,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 4. certbot 은 언제나 `-d smart-planner.duckdns.org` 또는 `--cert-name smart-planner.duckdns.org` 를 붙여서 씁니다.
 5. `compose.yml` 의 포트는 언제나 `127.0.0.1:` 로 시작합니다. 빼면 도커가 그 문을 서버의 모든 주소에 엽니다.
 6. 비밀번호와 백업 내용은 화면·채팅·깃허브에 내지 않습니다. 아래 명령은 비밀값을 화면에 내지 않게 짜여 있습니다.
-7. 손으로 jar 나 DB 를 바꾸는 동안에는 자동 배포를 멈추고(`sudo systemctl stop planner-autodeploy.timer`), 끝나면 다시 켭니다(`sudo systemctl start planner-autodeploy.timer`).
+7. 손으로 jar 를 바꾸는 동안에는 자동 배포를 멈추고(`sudo systemctl stop planner-autodeploy.timer`), 끝나면 다시 켭니다(`sudo systemctl start planner-autodeploy.timer`). DB 되돌리기(`restore-db.sh`)와 백업(`backup-db.sh`)은 자동 배포와 같은 잠금을 써서 서로 겹치지 않으므로 따로 멈출 필요가 없습니다.
 8. 무언가를 바꾼 뒤에는 "확인 명령"의 처음 세 줄로 사이트·API·DB 가 대답하는지 봅니다.
 
 ## 자동 배포
@@ -50,8 +50,8 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 
 1. 깃허브 Actions `테스트·빌드·사이트 반영`(`.github/workflows/deploy.yml`)의 **1. 테스트**: `./gradlew test` 와 `frontend` 의 `npm test`, `npm run build`(화면 코드의 문법·타입 오류 확인). 하나라도 실패하면 여기서 멈추고 사이트는 그대로입니다. PR 을 열면 이 단계만 돕니다.
 2. **2. 빌드**: 화면까지 든 jar 를 만들어 저장소의 릴리스 `live` 에 `smart-planner-<커밋 7자리>.jar` 와 `build-info.json`(커밋, jar 이름, 지문 sha256, 실행 번호)을 올립니다. jar 안에는 `version.json` 이 들어 있어서 사이트의 `/version.json` 으로 어느 커밋인지 보입니다.
-3. 서버의 `planner-autodeploy.timer` 가 1분마다 `auto-deploy.sh` 를 부릅니다. 새 `build-info.json` 이 보이면 jar 를 받아 지문을 맞춰 보고, DB 를 백업하고, jar 를 바꿔 끼운 뒤 앱 상자만 새로 만듭니다(DB 상자는 그대로). 새 버전이 `/version.json` 으로 자기 커밋을 대답하고 API 가 대답하면 끝입니다. 3분 안에 대답하지 않거나 상자가 두 번 이상 다시 켜지면(켜지다 죽으면 도커가 다시 켜므로) 이전 jar 로 되돌립니다. 결과를 `/deploy-status.json` 에 적습니다.
-4. **3. 사이트 확인**: 사이트의 `/version.json` 이 이번 커밋으로 바뀌면 ✅, 서버가 되돌렸다고 적었거나 12분이 지나면 ❌ 입니다.
+3. 서버의 `planner-autodeploy.timer` 가 1분마다 `auto-deploy.sh` 를 부릅니다. 새 `build-info.json` 이 보이면 jar 를 받아 지문을 맞춰 보고, DB 를 백업하고, jar 를 바꿔 끼운 뒤 앱 상자만 새로 만듭니다(DB 상자는 그대로). DB 에 물어보지 못하거나 백업하지 못하면 아무것도 바꾸지 않고 1분 뒤에 다시 해 봅니다. 새 버전이 `/version.json` 으로 자기 커밋을 대답하고 API 가 대답하면 끝입니다. 3분 안에 대답하지 않거나 상자가 두 번 이상 다시 켜지면(켜지다 죽으면 도커가 다시 켜므로) 이전 jar 로 되돌립니다. 결과를 `/deploy-status.json` 에 적습니다.
+4. **3. 사이트 확인**: 사이트의 `/version.json` 이 이번 커밋으로 바뀌고, 서버가 `/deploy-status.json` 에 이번 빌드를 `ok` 로 적으면 ✅ 입니다. 서버가 되돌렸거나 올리지 못했다고 적었거나 12분이 지나면 ❌ 입니다. (`/version.json` 만 보면, 새 버전이 잠깐 켜졌다가 서버가 되돌린 경우에도 ✅ 가 되기 때문에 둘 다 봅니다.)
 
 보통 `main` 에 올리고 5~8분 뒤 사이트가 바뀝니다. 바꾸는 동안 15~20초쯤 502 가 날 수 있습니다.
 
@@ -63,7 +63,9 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 - 되돌릴 때 DB 는 되돌리지 않습니다. 그래서 새 열은 비워 둘 수 있게(NULL 허용) 만들고, 열 이름을 바꾸거나 지우지 않습니다(README "main 에 올리면 사이트에 반영됩니다").
 - 한 빌드를 끝까지 처리하면(올림·되돌림·포기) 그 빌드는 다시 시도하지 않습니다. 내려받기처럼 잠깐 생긴 문제면 1분 간격으로 다섯 번까지 다시 해 봅니다.
 - 빌드는 깃허브의 실행 번호로 구분합니다. 실행 번호가 지금 올라가 있는 것보다 작거나 같은 빌드(예전 실행을 다시 돌린 것)는 올리지 않고, 같은 커밋이라도 Run workflow 로 새로 돌려서 번호가 커지면 다시 올립니다.
-- **DB 새로 만들기**: Run workflow 에서 "DB 새로 만들기"를 체크한 실행만 `build-info.json` 에 `"resetDb": true` 가 들어갑니다. 서버는 먼저 백업하고, 앱을 멈추고, `smart_planner` DB 를 지웠다 다시 만든 뒤 새 버전을 켭니다(새 코드대로 표를 처음부터 만들고 기본 내용을 다시 넣음). 새 버전이 켜지지 않으면 이전 jar 로 되돌리고 DB 도 방금 한 백업으로 되돌립니다. 같은 실행 번호로는 한 번만 지웁니다(`state/last-reset-run`). 팀원이 쓰는 순서는 README "DB 새로 만들기"에 있습니다.
+- **DB 새로 만들기**: Run workflow 에서 "DB 새로 만들기"를 체크한 실행만 `build-info.json` 에 `"resetDb": true` 가 들어갑니다. 서버는 앱을 멈추고, 백업하고, `smart_planner` DB 를 지웠다 다시 만든 뒤 새 버전을 켭니다(새 코드대로 표를 처음부터 만들고 기본 내용을 다시 넣음). 앱을 멈추지 못하거나, DB 에 물어보지 못하거나, 백업하지 못하면 지우지 않습니다. 새 버전이 켜지지 않으면 이전 jar 로 되돌리고 DB 도 방금 한 백업으로 되돌립니다. 같은 실행 번호로는 한 번만 지웁니다(`state/last-reset-run`). 팀원이 쓰는 순서는 README "DB 새로 만들기"에 있습니다.
+- **멈춤(hold)**: DB 를 지우기 전으로 되돌리지 못했거나, DB 를 지우거나 되돌리는 도중에 서버가 꺼졌던 흔적(`state/db-in-progress`)이 있으면, 자동 배포는 앱을 켜지 않고 멈춰 둡니다(`state/hold`). 반쯤 된 DB 로 사이트가 열리면 그 위에 새 데이터가 쌓여서 더 꼬이기 때문입니다. 이때 사이트는 502 이고 Actions 는 ❌ 이며, `state/auto-deploy.log` 끝에 되돌릴 백업 파일이 적혀 있습니다. `bash restore-db.sh <그 파일>` 이 성공하면 앱이 켜지고 멈춤도 풀립니다.
+- 이전 jar(`app/smart-planner.jar.prev`)는 켜지는 것을 확인한 jar(`state/deployed-sha` 와 지문이 같은 것)만 됩니다. jar 를 바꿔 끼운 직후 서버가 꺼졌다가 다시 시도해도, 확인 안 된 새 jar 가 이전 jar 를 덮어쓰지 않습니다.
 
 자주 쓰는 것:
 
@@ -76,6 +78,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 자동 배포가 돌고 있나 | `systemctl list-timers 'planner-*' --no-pager` |
 | 실패하거나 포기한 빌드를 한 번 더 시도시키기 | 서버에서 `rm ~/smart-planner/state/last-handled` (1분 안에 다시 봄) |
 | 지금 `live` 의 빌드를 다시 받아 올리기 (손으로 되돌린 뒤 등) | 서버에서 `rm ~/smart-planner/state/last-handled ~/smart-planner/state/deployed-run` (1분 안에 백업하고 다시 올림. DB 새로 만들기는 다시 하지 않음) |
+| 멈춤(hold)인지 보기 / 풀기 | 서버에서 `cat ~/smart-planner/state/hold` (파일이 있으면 멈춤). 풀기: `cd ~/smart-planner && bash restore-db.sh <auto-deploy.log 끝에 적힌 백업 파일>`. DB 가 멀쩡한 것을 직접 확인했으면 `rm state/hold` 후 `sudo docker compose start smart-planner` |
 | 같은 main 을 새로 빌드해서 올리기 | 깃허브 Actions → `테스트·빌드·사이트 반영` → Run workflow (branch: main). 실행 번호가 커져서 서버가 새로 받아 올립니다 |
 | DB 새로 만들기 (표의 구조를 바꾼 뒤) | 같은 Run workflow 화면에서 "DB 새로 만들기"를 체크하고 실행. 팀원 누구나 할 수 있음 (README "DB 새로 만들기") |
 
@@ -233,7 +236,7 @@ sudo docker logs smart-planner 2>&1 | grep -E 'profile is active|JVM 기본 시�
 옛 데이터를 옮겨 올 때는 이 단계 뒤에 백업 파일(`smart_planner-….sql.gz`)을 서버의 `~/smart-planner/backups/` 에 올리고:
 
 ```bash
-cd ~/smart-planner && sudo systemctl stop planner-autodeploy.timer && bash restore-db.sh backups/<옮겨 온 파일>.sql.gz; sudo systemctl start planner-autodeploy.timer
+cd ~/smart-planner && bash restore-db.sh backups/<옮겨 온 파일>.sql.gz
 ```
 
 ### 5단계. 주소 돌리기와 nginx 80번
@@ -342,11 +345,11 @@ scp build\libs\smart-planner.jar planner-aws:smart-planner/app/smart-planner.jar
 cd ~/smart-planner
 sudo systemctl stop planner-autodeploy.timer
 bash backup-db.sh && test -s app/smart-planner.jar.new && cp -f app/smart-planner.jar app/smart-planner.jar.prev && mv -f app/smart-planner.jar.new app/smart-planner.jar && sudo docker compose up -d --no-deps --force-recreate smart-planner
-for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; break; }; sleep 2; done
+for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; sha256sum app/smart-planner.jar | cut -c1-64 > state/deployed-sha; break; }; sleep 2; done
 sudo systemctl start planner-autodeploy.timer
 ```
 
-`BACKUP-OK` 와 `UP` 이 나오면 끝입니다. 셋째 줄은 한 줄로 이어져 있어서, 백업이 실패하면(`BACKUP-FAILED`) jar 를 바꾸지 않습니다. 손으로 올린 jar 는 다음 `main` 빌드가 올라올 때 그것으로 바뀝니다.
+`BACKUP-OK` 와 `UP` 이 나오면 끝입니다. 셋째 줄은 한 줄로 이어져 있어서, 백업이 실패하면(`BACKUP-FAILED`) jar 를 바꾸지 않습니다. `UP` 일 때 `state/deployed-sha` 에 이 jar 의 지문을 적어 두는 것은, 다음 자동 배포가 이 jar 를 "켜지는 것을 확인한 jar"로 알고 이전 jar 로 남기게 하려는 것입니다. 손으로 올린 jar 는 다음 `main` 빌드가 올라올 때 그것으로 바뀝니다.
 
 ## 되돌리기
 
@@ -374,16 +377,18 @@ cd ~/smart-planner && ls -1t backups/ | head -20
 ```
 
 ```bash
-cd ~/smart-planner && sudo systemctl stop planner-autodeploy.timer && bash restore-db.sh backups/<되돌릴 파일>.sql.gz; sudo systemctl start planner-autodeploy.timer
+cd ~/smart-planner && bash restore-db.sh backups/<되돌릴 파일>.sql.gz
 ```
+
+자동 배포 타이머는 멈추지 않아도 됩니다. `restore-db.sh` 는 자동 배포와 같은 잠금을 써서, 자동 배포가 돌고 있으면 끝날 때까지 기다렸다가 시작하고, 되돌리는 동안에는 자동 배포가 끼어들지 못합니다.
 
 `restore-db.sh` 가 하는 일과 까닭:
 
-1. 백업 파일이 끝까지 된 것인지, MySQL 에 접속되는지 봅니다. 아니면 아무것도 바꾸지 않고 멈춥니다.
+1. 백업 파일이 끝까지 된 것인지, `smart_planner` DB 의 백업이 맞는지(``USE `smart_planner`;`` 줄), MySQL 에 접속되는지 봅니다. 아니면 아무것도 바꾸지 않고 멈춥니다.
 2. 앱을 멈춥니다(DB 상자는 켜 둠). 켜 둔 채로 되돌리면, 되돌리기 전에 만들어진 계정의 로그인이 남아서 같은 번호를 다시 받은 새 계정으로 쓰일 수 있습니다. 다시 켜면 메모리에 있던 로그인은 모두 풀립니다.
 3. 지금 DB 를 먼저 백업합니다(되돌리기가 잘못이었을 때 돌아올 곳). 이 백업은 오래된 백업을 지우지 않습니다(지우면 되돌리려던 파일이 지워질 수 있었습니다). 지금 DB 에 표가 없으면(새 서버) 지킬 것이 없어서 건너뜁니다. 백업이 실패하면 아무것도 바꾸지 않고 앱을 다시 켭니다. 되돌릴 파일이 그대로 있는지 한 번 더 봅니다.
 4. `smart_planner` DB 를 지우고 빈 DB 로 다시 만든 뒤 백업을 읽어 들입니다. 기존 DB 위에 그냥 읽으면 백업 뒤에 생긴 표가 남아서, 예전 회원 번호를 다시 받은 새 회원에게 남의 데이터가 붙을 수 있기 때문입니다.
-5. users 표가 있는지 확인한 다음에만 앱을 켭니다. 4·5단계에서 실패하면 앱은 멈춘 채로 두고 까닭을 찍습니다. 그때는 3단계에서 만든 백업으로 같은 명령을 다시 실행합니다.
+5. users 표가 있는지 확인한 다음에만 앱을 켭니다. 4·5단계에서 실패하면 앱은 멈춘 채로 두고 까닭을 찍습니다. 그때는 3단계에서 만든 백업으로 같은 명령을 다시 실행합니다. 4·5단계 동안에는 `state/db-in-progress` 를 남겨서, 그 도중에 끊기면 자동 배포가 새 버전을 올리지 않고 멈춥니다. 끝까지 성공하면 이 파일과 `state/hold` 를 지웁니다.
 
 끝에 `RESTORE-OK` 가 나오면 됩니다.
 
@@ -466,6 +471,8 @@ SQL
 |---|---|
 | 브라우저에 502 | 앱 상자가 꺼졌거나 켜지는 중. `sudo docker ps` 와 `sudo docker logs --tail 100 smart-planner`. 자동 배포 중이면 20초쯤 뒤 돌아옴 |
 | Actions 의 `3. 사이트 확인` ❌ "올라가지 않았습니다" | 새 버전이 켜지지 않아 서버가 되돌린 것. 서버의 `~/smart-planner/state/failed-start.log` 에 켜지지 않은 버전의 마지막 로그가 있음. 고친 커밋을 `main` 에 올림 |
+| Actions 의 `3. 사이트 확인` ❌ "사이트를 멈춰 두었습니다" | 멈춤(hold). DB 를 지우기 전으로 되돌리지 못했거나 DB 를 바꾸는 도중에 끊긴 것. `tail -n 20 ~/smart-planner/state/auto-deploy.log` 끝에 적힌 대로 `bash restore-db.sh <백업 파일>` |
+| Actions 의 `3. 사이트 확인` ❌ "서버가 적는 결과를 확인하지 못했습니다" | 사이트는 새 빌드인데 `/deploy-status.json` 이 이번 빌드의 `ok` 가 아님. `curl -s https://smart-planner.duckdns.org/deploy-status.json`, `ls -ld /var/www/planner-status`(ubuntu 가 쓸 수 있어야 함), `tail -n 30 ~/smart-planner/state/auto-deploy.log` |
 | Actions 의 `3. 사이트 확인` ❌ "12분을 기다렸지만" | 자동 배포가 멈췄을 수 있음. `systemctl list-timers 'planner-*' --no-pager`, `journalctl -u planner-autodeploy.service -n 30 --no-pager`, `tail -n 30 ~/smart-planner/state/auto-deploy.log` |
 | 앱 기록에 `Communications link failure` | DB 상자. `sudo docker ps` 에서 `smart-planner-mysql` 이 `(healthy)` 인지, 아니면 `sudo docker logs --tail 50 smart-planner-mysql` 을 보고 `cd ~/smart-planner && sudo docker compose up -d mysql` |
 | 앱 기록에 `Access denied for user 'planner'` | `planner.env` 의 비밀번호와 DB 계정이 다름 → `bash create-db.sh` 를 다시 실행하고 `cd ~/smart-planner && sudo docker compose up -d --no-deps --force-recreate smart-planner` |
