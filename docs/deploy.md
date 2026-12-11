@@ -63,8 +63,8 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 - 되돌릴 때 DB 는 되돌리지 않습니다. 그래서 새 열은 비워 둘 수 있게(NULL 허용) 만들고, 열 이름을 바꾸거나 지우지 않습니다(README "main 에 올리면 사이트에 반영됩니다").
 - 한 빌드를 끝까지 처리하면(올림·되돌림·포기) 그 빌드는 다시 시도하지 않습니다. 내려받기처럼 잠깐 생긴 문제면 1분 간격으로 다섯 번까지 다시 해 봅니다.
 - 빌드는 깃허브의 실행 번호로 구분합니다. 실행 번호가 지금 올라가 있는 것보다 작거나 같은 빌드(예전 실행을 다시 돌린 것)는 올리지 않고, 같은 커밋이라도 Run workflow 로 새로 돌려서 번호가 커지면 다시 올립니다.
-- **DB 새로 만들기**: Run workflow 에서 "DB 새로 만들기"를 체크한 실행만 `build-info.json` 에 `"resetDb": true` 가 들어갑니다. 서버는 앱을 멈추고, 백업하고, `smart_planner` DB 를 지웠다 다시 만든 뒤 새 버전을 켭니다(새 코드대로 표를 처음부터 만들고 기본 내용을 다시 넣음). 앱을 멈추지 못하거나, DB 에 물어보지 못하거나, 백업하지 못하면 지우지 않습니다. 새 버전이 켜지지 않으면 이전 jar 로 되돌리고 DB 도 방금 한 백업으로 되돌립니다. 같은 실행 번호로는 한 번만 지웁니다(`state/last-reset-run`). 팀원이 쓰는 순서는 README "DB 새로 만들기"에 있습니다.
-- **멈춤(hold)**: DB 를 지우기 전으로 되돌리지 못했거나, DB 를 지우거나 되돌리는 도중에 서버가 꺼졌던 흔적(`state/db-in-progress`)이 있으면, 자동 배포는 앱을 켜지 않고 멈춰 둡니다(`state/hold`). 반쯤 된 DB 로 사이트가 열리면 그 위에 새 데이터가 쌓여서 더 꼬이기 때문입니다. 이때 사이트는 502 이고 Actions 는 ❌ 이며, `state/auto-deploy.log` 끝에 되돌릴 백업 파일이 적혀 있습니다. `bash restore-db.sh <그 파일>` 이 성공하면 앱이 켜지고 멈춤도 풀립니다.
+- **DB 새로 만들기**: Run workflow 에서 "DB 새로 만들기"를 체크한 실행만 `build-info.json` 에 `"resetDb": true` 가 들어갑니다. 서버는 앱을 멈추고, 백업하고, `smart_planner` DB 를 지웠다 다시 만든 뒤 새 버전을 켭니다(새 코드대로 표를 처음부터 만들고 기본 내용을 다시 넣음). 앱을 멈추지 못하거나, DB 에 물어보지 못하거나, 백업하지 못하면 지우지 않습니다. DB 에 표는 있는데 users 표만 없을 때(되돌리다 만 것처럼 반쯤 된 DB)도 "비었다"로 치지 않고 지우지 않습니다. 새 버전이 켜지지 않으면 이전 jar 로 되돌리고 DB 도 방금 한 백업으로 되돌립니다. 같은 실행 번호로는 한 번만 지웁니다(`state/last-reset-run`). 팀원이 쓰는 순서는 README "DB 새로 만들기"에 있습니다.
+- **멈춤(hold)**: DB 를 지우기 전으로 되돌리지 못했거나, DB 를 지우거나 되돌리는 도중에 서버가 꺼졌던 흔적(`state/db-in-progress`)이 있으면, 자동 배포는 앱을 켜지 않고 멈춰 둡니다(`state/hold`). 반쯤 된 DB 로 사이트가 열리면 그 위에 새 데이터가 쌓여서 더 꼬이기 때문입니다. 이때 사이트는 502 이고 Actions 는 ❌ 이며, `state/auto-deploy.log` 끝에 되돌릴 백업 파일이 적혀 있습니다. `bash restore-db.sh <그 파일>` 이 성공하면 앱이 켜지고 멈춤도 풀립니다. 끊긴 빌드는 끝난 것으로 적어 두므로 복구한 뒤에 스스로 다시 돌지 않습니다(복구한 DB 를 또 지우지 않게). 다시 올리려면 Run workflow 로 새로 실행합니다. 멈춤인 동안에는 오래된 백업을 지우지 않고, `restore-db.sh` 가 도중에 실패해도 멈춰 있던 앱을 다시 켜지 않습니다.
 - 이전 jar(`app/smart-planner.jar.prev`)는 켜지는 것을 확인한 jar(`state/deployed-sha` 와 지문이 같은 것)만 됩니다. jar 를 바꿔 끼운 직후 서버가 꺼졌다가 다시 시도해도, 확인 안 된 새 jar 가 이전 jar 를 덮어쓰지 않습니다.
 
 자주 쓰는 것:
@@ -344,12 +344,12 @@ scp build\libs\smart-planner.jar planner-aws:smart-planner/app/smart-planner.jar
 ```bash
 cd ~/smart-planner
 sudo systemctl stop planner-autodeploy.timer
-bash backup-db.sh && test -s app/smart-planner.jar.new && cp -f app/smart-planner.jar app/smart-planner.jar.prev && mv -f app/smart-planner.jar.new app/smart-planner.jar && sudo docker compose up -d --no-deps --force-recreate smart-planner
-for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; sha256sum app/smart-planner.jar | cut -c1-64 > state/deployed-sha; break; }; sleep 2; done
+bash backup-db.sh && test -s app/smart-planner.jar.new && cp -f app/smart-planner.jar app/smart-planner.jar.prev && mv -f app/smart-planner.jar.new app/smart-planner.jar && sudo docker compose up -d --no-deps --force-recreate smart-planner \
+  && for i in $(seq 1 60); do curl -fsS -o /dev/null http://127.0.0.1:8090/ && { echo UP; sha256sum app/smart-planner.jar | cut -c1-64 > state/deployed-sha; break; }; sleep 2; done
 sudo systemctl start planner-autodeploy.timer
 ```
 
-`BACKUP-OK` 와 `UP` 이 나오면 끝입니다. 셋째 줄은 한 줄로 이어져 있어서, 백업이 실패하면(`BACKUP-FAILED`) jar 를 바꾸지 않습니다. `UP` 일 때 `state/deployed-sha` 에 이 jar 의 지문을 적어 두는 것은, 다음 자동 배포가 이 jar 를 "켜지는 것을 확인한 jar"로 알고 이전 jar 로 남기게 하려는 것입니다. 손으로 올린 jar 는 다음 `main` 빌드가 올라올 때 그것으로 바뀝니다.
+`BACKUP-OK` 와 `UP` 이 나오면 끝입니다. 셋째·넷째 줄은 하나로 이어져 있어서, 백업이 실패하면(`BACKUP-FAILED`) jar 를 바꾸지 않고, 상자를 새로 만들지 못하면 켜졌는지 보는 단계(와 지문 적기)를 하지 않습니다. `UP` 일 때 `state/deployed-sha` 에 이 jar 의 지문을 적어 두는 것은, 다음 자동 배포가 이 jar 를 "켜지는 것을 확인한 jar"로 알고 이전 jar 로 남기게 하려는 것입니다. 손으로 올린 jar 는 다음 `main` 빌드가 올라올 때 그것으로 바뀝니다.
 
 ## 되돌리기
 
