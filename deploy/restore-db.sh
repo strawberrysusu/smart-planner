@@ -24,6 +24,7 @@
 #
 # 4·5 를 하는 동안 state/db-in-progress 를 남긴다. 그 도중에 끊기면 자동 배포가 이 파일을 보고 새 버전을 올리지 않는다(멈춤).
 # 끝까지 성공하면 이 파일과 state/hold(자동 배포가 "사람이 봐야 함"으로 멈춘 표시)를 지운다.
+# 자동 배포가 DB 를 지우다 끊긴 뒤라면, 끊겼던 그 빌드를 끝난 것으로 적는다 (복구한 DB 를 같은 빌드가 또 지우지 않게).
 #
 # planner 계정의 권한(smart_planner.*)은 DB 를 지워도 남아 있어서 다시 줄 필요가 없다.
 set -euo pipefail
@@ -102,6 +103,22 @@ WAS_RUNNING=0
 if [ "$SKIP_APP" != "1" ] && [ "$($DOCKER inspect -f '{{.State.Running}}' smart-planner 2>/dev/null || true)" = "true" ]; then
   WAS_RUNNING=1
 fi
+# 자동 배포가 DB 를 지우다 끊긴 흔적(state/db-in-progress)이면 둘째 줄부터 그 빌드의 실행 번호·커밋·build-info 지문이 있다.
+# 되돌리기에 성공하면 그 빌드를 "끝난 것"으로 적는다. 그러지 않으면, 자동 배포가 이 흔적을 보기 전에 손으로 먼저 복구했을 때
+# 같은 빌드가 처음부터 다시 돌아서 복구한 DB 를 또 지운다
+PENDING_RUN=""
+PENDING_COMMIT=""
+PENDING_SEEN=""
+if [ -e state/db-in-progress ]; then
+  M_RUN="$(sed -n '2p' state/db-in-progress)"
+  M_COMMIT="$(sed -n '3p' state/db-in-progress)"
+  M_SEEN="$(sed -n '4p' state/db-in-progress)"
+  if [[ "$M_RUN" =~ ^[0-9]{1,9}$ ]] && [[ "$M_COMMIT" =~ ^[0-9a-f]{40}$ ]] && [[ "$M_SEEN" =~ ^[0-9a-f]{64}$ ]]; then
+    PENDING_RUN="$M_RUN"
+    PENDING_COMMIT="$M_COMMIT"
+    PENDING_SEEN="$M_SEEN"
+  fi
+fi
 restart_if_it_was_running() {
   if [ "$WAS_RUNNING" = "1" ] && [ "$HELD" = "0" ]; then
     echo "플래너를 다시 켭니다." >&2
@@ -162,7 +179,8 @@ fi
 
 echo "4/5 smart_planner DB 를 비우고 백업을 읽어 들입니다"
 # 여기부터 끝까지 성공할 때까지 흔적을 남긴다 (도중에 끊기면 자동 배포가 보고 멈춘다). 첫 줄 = 다시 되돌릴 때 쓸 파일
-echo "$FILE" > state/db-in-progress
+# 끊겼던 빌드의 정보가 있었으면 그대로 이어 적는다 (이 되돌리기마저 끊겨도 자동 배포가 그 빌드를 알아본다)
+printf '%s\n%s\n%s\n%s\n' "$FILE" "$PENDING_RUN" "$PENDING_COMMIT" "$PENDING_SEEN" > state/db-in-progress
 if ! root_sql <<'SQL'
 DROP DATABASE IF EXISTS smart_planner;
 CREATE DATABASE smart_planner CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
@@ -185,6 +203,14 @@ fi
 USERS="$(echo "SELECT COUNT(*) FROM smart_planner.users;" | root_sql)"
 echo "되돌린 DB: 표 ${TABLES}개, 회원 ${USERS}명"
 # DB 가 다시 멀쩡해졌다. 흔적과, 자동 배포가 남긴 "멈춤" 표시를 지운다
+if [ -n "$PENDING_RUN" ]; then
+  echo "$PENDING_SEEN" > state/last-handled
+  if [ "$PENDING_RUN" -gt "$(cat state/last-reset-run 2>/dev/null || echo 0)" ]; then
+    echo "$PENDING_RUN" > state/last-reset-run
+  fi
+  echo "$(TZ=Asia/Seoul date '+%F %T') restore-db.sh: DB 를 바꾸다 끊겼던 빌드 ${PENDING_COMMIT:0:7}(실행 $PENDING_RUN)를 끝난 것으로 적었습니다" >> state/auto-deploy.log
+  echo "    끊겼던 빌드(실행 $PENDING_RUN)는 끝난 것으로 적었습니다. 다시 올리려면 깃허브에서 Run workflow 로 새로 실행하세요."
+fi
 rm -f state/db-in-progress state/hold
 
 echo "5/5 플래너를 켭니다 (백업 뒤에 생긴 표나 열이 있으면 켜질 때 비어 있는 채로 다시 만들어집니다)"
