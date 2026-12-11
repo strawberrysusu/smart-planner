@@ -1,32 +1,30 @@
-# React + TypeScript + Vite
+# frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+브라우저에 보이는 화면의 코드가 들어 있는 폴더예요. React와 TypeScript로 쓰고, Vite라는 도구로 켜요.
 
-Currently, two official plugins are available:
+처음 켜는 순서는 저장소 첫 화면의 [README](../README.md)에 있어요. 여기에는 이 폴더에서 쓰는 명령만 모아 뒀어요.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## 이 폴더에서 쓰는 명령
 
-## React Compiler
+터미널에서 이 폴더(`frontend`)로 들어온 뒤에 적어요. Windows와 Mac이 같아요.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| 명령 | 하는 일 | 언제 |
+| --- | --- | --- |
+| `npm install` | 화면에 필요한 것을 내려받아요. | 처음 한 번, 그리고 `package.json`이 바뀐 뒤 |
+| `npm run dev` | 화면을 켜요. 주소는 `http://localhost:5173`이에요. | 화면을 볼 때마다 |
+| `npm test` | 화면 테스트를 돌려요. | 고친 뒤에 확인하고 싶을 때 |
+| `npm run lint` | 코드에 흔한 실수가 있는지 봐요. | 올리기 전에 |
+| `npm run build` | 사이트에 올릴 화면 파일을 만들어요. | 평소에는 깃허브가 대신 해요 |
 
-## Expanding the Oxlint configuration
+`npm run dev`는 화면만 켜요. 로그인과 저장은 서버가 맡으니까 서버(8080)도 켜져 있어야 해요. 서버가 꺼져 있으면 화면에 `서버에 연결할 수 없습니다`가 나와요.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## 폴더 안에 있는 것
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
-
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+| 이름 | 들어 있는 것 |
+| --- | --- |
+| `src` | 화면 코드. `App.tsx`가 시작점이고, 화면마다 파일이 하나씩 있어요. |
+| `tests` | 화면 테스트 |
+| `public` | 브라우저 탭의 작은 그림 같은 파일 |
+| `index.html` | 브라우저가 가장 먼저 여는 파일 |
+| `package.json` | 필요한 도구 목록과 위 명령들이 적힌 파일 |
+| `vite.config.ts` | 화면이 `/api`로 보낸 요청을 서버(8080)로 넘겨 주는 설정 |
