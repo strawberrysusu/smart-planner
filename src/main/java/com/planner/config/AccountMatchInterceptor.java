@@ -35,6 +35,10 @@ public class AccountMatchInterceptor implements HandlerInterceptor {
             return true;
         }
 
+        return accountChanged(response);
+    }
+
+    static boolean accountChanged(HttpServletResponse response) throws Exception {
         response.setStatus(HttpServletResponse.SC_CONFLICT);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");

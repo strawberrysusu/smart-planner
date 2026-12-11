@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, type User } from './api'
+import { login, type User } from './api'
 
 type Props = {
   notice: string // 폼 위에 보여 줄 안내 문장 (없으면 빈 글자)
@@ -10,6 +10,7 @@ type Props = {
 function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(true)
   const [error, setError] = useState('')
   // 서버 답을 기다리는 동안 true. 버튼을 두 번 누르지 못하게 한다
   const [sending, setSending] = useState(false)
@@ -20,7 +21,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
 
     setSending(true)
     setError('')
-    const result = await api<User>('POST', '/api/auth/login', { email, password })
+    const result = await login(email, password, rememberMe)
     setSending(false)
 
     if (result.ok && result.data !== null) {
@@ -53,6 +54,16 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="current-password"
           />
+        </label>
+
+        <label className="remember-login">
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(event) => setRememberMe(event.target.checked)}
+            disabled={sending}
+          />
+          이 기기에서 로그인 유지
         </label>
 
         {error !== '' && <p className="error" role="alert">{error}</p>}

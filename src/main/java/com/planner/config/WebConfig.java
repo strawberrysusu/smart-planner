@@ -11,6 +11,7 @@ import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import com.planner.user.UserRepository;
+import com.planner.auth.PersistentLoginService;
 
 // 문지기 세 명을 어느 주소 앞에, 어떤 순서로 세울지 정한다.
 //
@@ -23,14 +24,16 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final UserRepository userRepository;
     private final Clock clock;
+    private final PersistentLoginService devices;
     // 로그인 유지 시간 (application.properties 의 server.servlet.session.timeout = 30분).
     // 문지기 2는 "사람이 마지막으로 무언가를 한 뒤" 이 시간이 지나면 세션을 끝낸다
     private final Duration idleLimit;
 
     public WebConfig(UserRepository userRepository, Clock clock,
-            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit) {
+            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit, PersistentLoginService devices) {
         this.userRepository = userRepository;
         this.clock = clock;
+        this.devices = devices;
         this.idleLimit = idleLimit;
     }
 
@@ -43,7 +46,7 @@ public class WebConfig implements WebMvcConfigurer {
 
         // 2번: /api 로 시작하는 모든 요청. 로그인했는지 본다(30분 동안 아무것도 안 했거나, 다른 곳에서 비밀번호가 바뀌었으면
         // 세션을 끝낸다). 가입과 로그인만 빼 준다
-        registry.addInterceptor(new LoginCheckInterceptor(userRepository, clock, idleLimit))
+        registry.addInterceptor(new LoginCheckInterceptor(userRepository, devices, clock, idleLimit))
                 .addPathPatterns("/api/**")
                 .excludePathPatterns("/api/auth/signup", "/api/auth/login")
                 .order(2);
@@ -54,6 +57,11 @@ public class WebConfig implements WebMvcConfigurer {
                 .addPathPatterns("/api/**")
                 .excludePathPatterns("/api/auth/signup", "/api/auth/login", "/api/auth/me")
                 .order(3);
+
+        registry.addInterceptor(new LoginActivityInterceptor(devices, clock))
+                .addPathPatterns("/api/**")
+                .excludePathPatterns("/api/auth/signup", "/api/auth/login", "/api/auth/logout")
+                .order(4);
     }
 
     // 화면 파일을 브라우저가 얼마나 오래 저장해 두고 써도 되는지 (배포용 jar 에만 화면 파일이 들어 있다. build.gradle 참고)

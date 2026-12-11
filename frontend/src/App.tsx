@@ -3,7 +3,8 @@ import {
   ACCOUNT_CHANGED,
   api,
   getCurrentUserId,
-  noteTyping,
+  checkAccount,
+  noteUserActivity,
   SESSION_ENDED,
   setAccountChangedHandler,
   setCurrentUserId,
@@ -15,6 +16,7 @@ import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts
 import LoginForm from './LoginForm'
 import NotificationBell from './NotificationBell'
 import PlannerApp from './PlannerApp'
+import { watchUserActivity, whenFirstVisible } from './sessionActivity'
 import SignupForm from './SignupForm'
 import SurveyForm from './SurveyForm'
 import './App.css'
@@ -61,7 +63,7 @@ function App() {
   useEffect(() => {
     let cancelled = false
     async function checkMe() {
-      const result = await api<User>('GET', '/api/auth/me')
+      const result = await checkAccount('startup')
       if (cancelled) {
         return
       }
@@ -82,8 +84,9 @@ function App() {
       }
       ready.current = true
     }
-    checkMe()
+    const stopWaiting = whenFirstVisible(document, checkMe)
     return () => {
+      stopWaiting()
       cancelled = true
     }
   }, [attempt])
@@ -95,18 +98,20 @@ function App() {
       return
     }
     const state = recheck.current
-    state.reason = reason
     if (state.running) {
+      // 기다리는 복귀 확인을 뒤늦은 자동 알림으로 덮어쓰지 않는다.
+      if (!state.again || reason === 'visible') state.reason = reason
       state.again = true
       return
     }
+    state.reason = reason
     state.running = true
     do {
       state.again = false
       const why = state.reason
       // 다른 탭의 알림이나 서버의 409 때문에 묻는 것은 사람이 누른 요청이 아니므로 background 로 보낸다.
       // 이 탭으로 돌아와서(visible) 묻는 것은 사람이 한 일이다
-      const result = await api<User>('GET', '/api/auth/me', undefined, { background: why !== 'visible' })
+      const result = await checkAccount(why)
       if (result.ok && result.data !== null) {
         const user = result.data
         if (user.id !== getCurrentUserId()) {
@@ -181,20 +186,13 @@ function App() {
     }
   }, [recheckAccount])
 
-  // 로그인한 동안: 입력 칸에 글자를 치는 것도 "쓰고 있다"로 서버에 알린다 (api.ts 의 noteTyping, 몇 분에 한 번만 보낸다).
-  // 면접 답처럼 긴 글을 30분 넘게 쓰는 동안 로그아웃되지 않게 한다 (Codex 3차 1번)
+  // 보이는 탭의 실제 조작만 알린다. 탭 복귀는 위의 /me 확인 자체가 활동이므로 /alive 를 중복 호출하지 않는다.
   const loggedIn = me !== null && me !== undefined
   useEffect(() => {
     if (!loggedIn) {
       return
     }
-    function onInput() {
-      noteTyping()
-    }
-    document.addEventListener('input', onInput, true)
-    return () => {
-      document.removeEventListener('input', onInput, true)
-    }
+    return watchUserActivity(document, noteUserActivity)
   }, [loggedIn])
 
   // 다른 탭에 "이 브라우저의 로그인 상태가 바뀌었다"고 알린다

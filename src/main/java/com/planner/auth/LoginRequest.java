@@ -1,5 +1,5 @@
 package com.planner.auth;
 
-// 로그인할 때 화면이 보내는 값 두 개를 담는 상자
-public record LoginRequest(String email, String password) {
+// The new UI sends true by default. Old clients without a shared-device choice stay session-only.
+public record LoginRequest(String email, String password, Boolean rememberMe) {
 }
