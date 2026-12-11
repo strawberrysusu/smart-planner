@@ -1,3 +1,4 @@
+import { ScheduleDetails } from './ui/components/InspectorDrawer'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { monthKey, todayKey } from './dates'
@@ -610,6 +611,7 @@ function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, info
             <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
               {formatEventSchedule(selectedEvent)}
             </p>
+            <ScheduleDetails event={selectedEvent} readOnly />
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">

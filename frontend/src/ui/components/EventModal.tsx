@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calendar';
 import { estimateSpoons, labelTheme } from '../data/calendarConfig';
-import { minutesToTime, resolveEventCalendarId } from '../utils/calendarUtils';
+import { minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
 import { addDays } from '../../dates';
+import { COLOR_CHOICES } from '../../labelColors';
 import { REMIND_CHOICES } from '../../reminders';
 
 interface EventModalProps {
@@ -14,7 +15,7 @@ interface EventModalProps {
   categories: CalendarCategoryConfig[];
   defaultCalendarId?: string | null;
   onClose: () => void;
-  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string) => boolean | void | Promise<boolean | void>;
+  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean) => boolean | void | Promise<boolean | void>;
 }
 
 // 열 때 한 번만 원본을 읽는다. 부모의 새 categories 배열이나 저장 응답이 초안을 덮지 않는다.
@@ -22,7 +23,7 @@ export const EventModal: React.FC<EventModalProps> = (props) => props.isOpen
   ? <EventForm key={props.initialEvent?.id ?? 'new'} {...props} />
   : null;
 
-function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId, categories }: EventModalProps) {
+function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId }: EventModalProps) {
   const date = ev?.date ?? defaultDate;
   const rawEnd = ev?.sourceEndTime === undefined ? ev?.endTime : ev.sourceEndTime;
   const legacyNight = ev && !ev.isAllDay && rawEnd && rawEnd < ev.startTime;
@@ -33,10 +34,15 @@ function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, d
     isAllDay: Boolean(ev?.isAllDay),
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
     endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
-    calendarId: ev ? resolveEventCalendarId(ev) : defaultCalendarId ?? categories[0]?.id ?? 'personal',
+    calendarId: ev ? resolveEventCalendarId(ev) : defaultCalendarId ?? 'none',
     privateToMe: Boolean(ev?.privateToMe),
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
+    memoShared: Boolean(ev?.memoShared),
+    dayLabelPicked: false,
+    address: ev?.address ?? '',
+    meetingUrl: ev?.meetingUrl ?? '',
+    eventColor: ev?.eventColor ?? '',
   };
 }
 
@@ -80,7 +86,9 @@ function EventForm(props: EventModalProps) {
     const dirty = (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
     if (!dirty || window.confirm('저장하지 않은 변경 사항을 버릴까요?')) onClose();
   }
-  const error = rangeError(fields);
+  const error = rangeError(fields) || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
+    ? '회의 링크는 로그인 정보가 없는 올바른 https:// 주소를 입력해 주세요.' : '')
+    || (notes.length > 2000 ? '메모는 2000자 이하여야 해요.' : '');
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
   const selectedCategory = categories.find((c) => c.id === calendarId);
@@ -99,12 +107,14 @@ function EventForm(props: EventModalProps) {
         startTime: isAllDay ? '00:00' : startTime,
         endTime: isAllDay ? '23:59' : endTime,
         isAllDay, layer, calendarId,
-        colorLabel: selectedCategory?.colorLabel ?? labelTheme('gray').colorLabel,
+        colorLabel: fields.eventColor ? labelTheme(fields.eventColor).colorLabel : selectedCategory?.colorLabel ?? labelTheme('gray').colorLabel,
+        eventColor: fields.eventColor, address: fields.address.trim(), meetingUrl: fields.meetingUrl.trim(),
+        memoShared: !privateToMe && Boolean(notes.trim()) && fields.memoShared,
         members: initialEvent?.members,
         spoons: estimateSpoons(layer, startTime, endTime, isAllDay, date, endDate),
         icon: selectedCategory?.icon ?? 'event',
         notes: notes.trim(), privateToMe, remindMinutes,
-      }, initialEvent?.id);
+      }, initialEvent?.id, fields.dayLabelPicked);
       if (!active.current) return;
       if (ok !== false) { onClose(); return; }
     } catch {
@@ -180,7 +190,7 @@ function EventForm(props: EventModalProps) {
                     <button
                       key={cfg.id}
                       type="button"
-                      onClick={() => change({ calendarId: cfg.id })}
+                      onClick={() => change({ calendarId: cfg.id, dayLabelPicked: true })}
                       className={`px-2.5 py-2 rounded border text-left font-label text-label-sm flex items-center gap-2 transition-colors ${
                         active
                           ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high border-light-ink dark:border-dark-ink text-light-on-surface dark:text-dark-on-surface'
@@ -198,6 +208,14 @@ function EventForm(props: EventModalProps) {
               </p>
             </div>
 
+            <label className="flex flex-col gap-1.5 font-label text-label-md">
+              이 일정의 색상
+              <select value={fields.eventColor} onChange={e => change({ eventColor: e.target.value })}
+                className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
+                <option value="">날짜 라벨 색상 따르기</option>
+                {COLOR_CHOICES.map(c => <option key={c.name} value={c.name}>{c.text}</option>)}
+              </select>
+            </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">시작 날짜</span>
@@ -289,10 +307,10 @@ function EventForm(props: EventModalProps) {
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="event-notes" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                메모 (이 브라우저에만 저장)
+                일정 메모 (내 계정에 저장)
               </label>
               <textarea
-                id="event-notes"
+                id="event-notes" maxLength={2000}
                 rows={2}
                 value={notes}
                 onChange={(e) => change({ notes: e.target.value })}
@@ -301,11 +319,36 @@ function EventForm(props: EventModalProps) {
               />
             </div>
 
+            {initialEvent?.legacyLocalNote && (
+              <div className="rounded border p-3 text-sm">
+                <p>이 브라우저에만 저장된 이전 메모가 있어요. 직접 가져오기 전에는 계정이나 팀에 전송하지 않아요.</p>
+                <button type="button" disabled={Boolean(notes.trim())} className="mt-2 underline disabled:opacity-50"
+                  onClick={() => change({ notes: initialEvent.legacyLocalNote!, memoShared: false })}>
+                  이전 메모를 빈 계정 메모로 가져오기
+                </button>
+              </div>
+            )}
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={!privateToMe && fields.memoShared} disabled={privateToMe || !notes.trim()}
+                onChange={e => change({ memoShared: e.target.checked })} />
+              메모도 팀원에게 공개 (기본은 나만 보기)
+            </label>
+            <label className="flex flex-col gap-1.5 font-label text-label-md">
+              장소·주소
+              <input type="text" maxLength={300} value={fields.address} onChange={e => change({ address: e.target.value })}
+                className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low" />
+            </label>
+            <label className="flex flex-col gap-1.5 font-label text-label-md">
+              회의 링크 (HTTPS)
+              <input type="url" placeholder="https://" maxLength={2048} value={fields.meetingUrl} onChange={e => change({ meetingUrl: e.target.value })}
+                className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low" />
+            </label>
+            <p className="font-body text-body-sm">{privateToMe ? '주소와 회의 링크는 나만 볼 수 있어요.' : '공개 일정의 주소와 회의 링크는 팀원에게도 보여요.'}</p>
             <label className="flex items-center gap-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
               <input
                 type="checkbox"
                 checked={privateToMe}
-                onChange={(e) => change({ privateToMe: e.target.checked })}
+                onChange={(e) => change({ privateToMe: e.target.checked, memoShared: false })}
                 className="w-4 h-4 accent-[#181A1A]"
               />
               나만 보기 (팀원에게는 &ldquo;비공개 일정&rdquo;으로 보여요)

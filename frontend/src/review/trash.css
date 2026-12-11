@@ -1,0 +1,4 @@
+.planner-trash-undo{position:fixed;z-index:1000;left:50%;bottom:max(1.25rem,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:.7rem;width:max-content;max-width:calc(100vw - 2rem);padding:.75rem 1rem;border-radius:.75rem;background:#20342f;color:#fff;box-shadow:0 .25rem 1rem #10292040;font-size:.9rem}
+.planner-trash-undo button{color:#d2ffdb;text-decoration:underline;font-weight:600;white-space:nowrap;cursor:pointer}
+.planner-trash-undo button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.planner-trash-list{display:grid;gap:.5rem;margin:.75rem 0}.planner-trash-list li{display:flex;align-items:center;justify-content:space-between;gap:.7rem;border-bottom:1px solid #8885;padding:.5rem 0}.planner-trash-list small{display:block}.planner-trash-list button{flex-shrink:0}

@@ -53,15 +53,36 @@ test('상세 원본 기간/메모, 수정은 원본, 삭제는 ID 한 건',async
   await act(async()=>{doc.querySelector<TestElement>('button[aria-label="일정 수정"]')!.click();doc.querySelector<TestElement>('button[aria-label="일정 삭제"]')!.click()});assert.equal(edited,ev);assert.equal(removed,ev.id)
 })
 
-test('중간날로 검색해도 원본 한 건만 선택 가능',async()=>{
-  const other={...ev,id:'p8',title:'다른 일정',date:'2027-01-01',endDate:null};let chosen:unknown
-  await render(search.SearchModal,{activeSection:'calendar',isOpen:true,events:[ev,other],tasks:[],taskLists:[],onClose:noop,onSelectResult:(item:unknown)=>{chosen=item},onSelectTask:noop,onCreateFromQuery:noop,onCreateTaskFromQuery:noop})
+test('한국어 중간날 검색은 달력 연도 날짜를 서버에 보내고 원본 한 건의 중간날로 이동',async(t)=>{
+  let chosen:unknown; const requests:URL[]=[]
+  const hit={id:7,ownerId:1,title:ev.title,date:ev.date,matchDate:props.selectedDate,startTime:ev.startTime}
+  t.mock.method(globalThis,'fetch',async(path:string)=>{
+    const url=new URL(path,'http://localhost');requests.push(url)
+    return Response.json({items:url.searchParams.get('q')===props.selectedDate?[hit]:[],hasNext:false})
+  })
+  await render(search.SearchModal,{activeSection:'calendar',calendarScope:'personal',calendarYear:'2026',isOpen:true,tasks:[],taskLists:[],onClose:noop,onSelectResult:(item:unknown)=>{chosen=item},onSelectTask:noop,onCreateFromQuery:noop,onCreateTaskFromQuery:noop})
   const input=doc.querySelector('input')!;await act(async()=>{Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value')!.set!.call(input,'12월 12일');input.dispatchEvent(new win.Event('input',{bubbles:true}))})
-  const results=[...doc.querySelectorAll('button')].filter(el=>el.textContent.includes(ev.title));assert.equal(results.length,1);assert.doesNotMatch(doc.body.textContent,/다른 일정/);await act(async()=>results[0].click());assert.equal(chosen,ev)
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,260))})
+  assert.equal(requests.at(-1)?.pathname,'/api/calendar/search');assert.equal(requests.at(-1)?.searchParams.get('q'),props.selectedDate)
+  const results=[...doc.querySelectorAll('button')].filter(el=>el.textContent.includes(ev.title));assert.equal(results.length,1);await act(async()=>results[0].click());assert.deepEqual(chosen,hit)
 })
 
 test('팀 읽기 전용은 수정·삭제·휴식버퍼 없음, 종료 미정은 버퍼만 숨김',async()=>{
   const p={...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:noop,onDeleteEvent:noop,pinnedMemo:'',onSavePinnedMemo:noop}
   await render(inspector.InspectorDrawer,{...p,readOnly:true});assert.equal(doc.querySelector('button[aria-label="일정 수정"],button[aria-label="일정 삭제"]'),null);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
   await render(inspector.InspectorDrawer,{...p,event:{...ev,sourceEndTime:null,endDate:null}});assert.ok(doc.querySelector('button[aria-label="일정 수정"]'));assert.match(doc.body.textContent,/종료 미정/);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
+})
+
+test('현재 달 모드는 서버와 합치지 않고 날짜·메모·라벨·색으로 원본 한 건을 찾는다',async(t)=>{
+  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({items:[],hasNext:false})); let chosen:unknown[]=[]
+  await render(search.SearchModal,{activeSection:'calendar',calendarScope:'personal',calendarYear:'2026',isOpen:true,events:[ev],tasks:[],taskLists:[],onClose:noop,onSelectCurrent:(...args:unknown[])=>{chosen=args},onSelectResult:noop,onSelectTask:noop,onCreateFromQuery:noop,onCreateTaskFromQuery:noop})
+  const period=doc.querySelector('select[aria-label="검색 기간"]')! as import('happy-dom').HTMLSelectElement
+  await act(async()=>{period.value='month';period.dispatchEvent(new win.Event('change',{bubbles:true}))})
+  const input=doc.querySelector('input[type=search]')!
+  for(const term of [ev.title,ev.notes,utils.getCalendarLabel(ev),utils.getEventColorClasses(ev).labelName,'12월 12일']){
+    await act(async()=>{Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value')!.set!.call(input,term);input.dispatchEvent(new win.Event('input',{bubbles:true}))})
+    const rows=[...doc.querySelectorAll('button')].filter(el=>el.textContent.includes(ev.title));assert.equal(rows.length,1)
+    if(term==='12월 12일') await act(async()=>rows[0].click())
+  }
+  assert.equal(fetch.mock.callCount(),0);assert.deepEqual(chosen,[ev,props.selectedDate])
 })

@@ -45,7 +45,12 @@ export interface CalendarEvent {
   /** Positive for stress/energy load (e.g. +3), negative for stress relief (e.g. -1.5) */
   spoons: number;
   icon: string;
-  notes: string;
+  notes: string; // 계정에 저장된 메모 (공개 시에도 기본은 작성자만)
+  legacyLocalNote?: string; // 이 브라우저의 예전 개인 메모. 네트워크에 자동 전송하지 않는다.
+  memoShared?: boolean;
+  address?: string;
+  meetingUrl?: string;
+  eventColor?: string;
   isAllDay?: boolean;
   /** 스마트 플래너 서버에 함께 저장하는 "나만 보기" 여부 */
   privateToMe?: boolean;
