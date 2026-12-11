@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import GoogleAuth from './GoogleAuth'
+import { UnavailableGoogleLogin } from './GoogleLoginEntry'
 import { login, type User } from './api'
 
 type Props = {
@@ -85,7 +86,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
         </button>
       </form>
 
-      {!sending && <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={onLoggedIn} onBusyChange={setGoogleSending} />}
+      {sending ? <UnavailableGoogleLogin hint="이메일 로그인을 확인하고 있어요." /> : <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={onLoggedIn} onBusyChange={setGoogleSending} />}
 
       {/* 로그인 답을 기다리는 동안에는 막는다. 늦게 온 로그인 성공이 가입 화면을 갑자기 없애지 않게 */}
       <button type="button" className="link" disabled={busy} onClick={onGoSignup}>
