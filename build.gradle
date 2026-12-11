@@ -20,6 +20,8 @@ repositories {
 
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    // Verify GIS signatures locally with rotating keys from Google's fixed JWKS endpoint.
+    implementation 'com.nimbusds:nimbus-jose-jwt:10.11.1'
     // DB를 자바 객체로 다루게 해 주는 도구 (JPA)
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
     // 비밀번호를 되돌릴 수 없는 글자로 바꾸는 도구 (BCrypt). 로그인 창을 띄우는 보안 기능은 들어 있지 않다

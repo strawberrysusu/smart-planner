@@ -78,6 +78,7 @@ services:
     # 메모리가 모자라 OutOfMemoryError 가 나면 어정쩡하게 버티지 않고 바로 끝낸다 (그러면 도커가 다시 켠다)
     command: ["java", "-Xms64m", "-Xmx256m", "-XX:MaxMetaspaceSize=192m", "-XX:ReservedCodeCacheSize=64m", "-XX:+ExitOnOutOfMemoryError", "-XX:+UseSerialGC", "-Duser.timezone=Asia/Seoul", "-jar", "/app/smart-planner.jar"]
     # DB 주소·계정·비밀번호와 SPRING_PROFILES_ACTIVE=prod 는 이 파일에서 읽는다 (서버에만 있음, chmod 600)
+    # 선택 GOOGLE_CLIENT_ID도 여기서 앱으로 전달한다. environment:에 같은 이름을 넣으면 빈 값으로 덮어쓸 수 있다.
     env_file: ./planner.env
     environment:
       # 컨테이너 안의 시간대. 프로그램은 main 에서도 한국 시간으로 정한다 (SmartPlannerApplication)

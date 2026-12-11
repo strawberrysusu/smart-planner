@@ -167,7 +167,8 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 | `X-Content-Type-Options: nosniff` | 42 | 브라우저가 파일 종류를 짐작하지 않음. 글자 파일을 스크립트로 실행하는 일을 막습니다 |
 | `X-Frame-Options: DENY` | 44 | 다른 사이트가 우리 화면을 자기 화면 안에 투명하게 겹쳐 놓고 클릭을 가로채는 일을 막습니다 |
 | `Referrer-Policy: strict-origin-when-cross-origin` | 46 | 다른 사이트로 넘어갈 때 우리 주소 전체가 아니라 사이트 이름만 알려 줍니다 |
-| `Content-Security-Policy` | 23~33, 47 | 우리 서버의 파일만 불러오고 실행합니다. 누가 글자 칸에 스크립트를 심어도 다른 곳의 스크립트는 실행되지 않습니다 |
+| `Content-Security-Policy` | `contentPolicy` | 기본값은 우리 서버 중심입니다. Google 로그인을 켜면 [GIS에 필요한 경로만](../google-login.md) 추가합니다 |
+| `Cross-Origin-Opener-Policy` | `doFilterInternal` | Google 로그인 사용 시 `same-origin-allow-popups`로 설정해 로그인 팝업과의 통신을 허용합니다 |
 | `Strict-Transport-Security: max-age=31536000` | 36, 52~54 | https로 들어온 요청에만. 1년 동안 이 주소는 https로만 열라는 뜻입니다 |
 
 마지막 줄을 https에만 붙이는 이유는, 내 PC의 `http://localhost`에 붙이면 브라우저가 localhost를 https로만 열려고 해서 개발이 막히기 때문입니다.

@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -12,12 +13,16 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import com.planner.user.UserRepository;
 import com.planner.auth.PersistentLoginService;
+import com.planner.auth.GoogleLinkGuard;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 
 // 문지기 세 명을 어느 주소 앞에, 어떤 순서로 세울지 정한다.
 //
 // 규칙
 // - 새 API 는 반드시 /api 아래에 만든다. /api 밖에는 문지기가 없다
-// - 로그인 없이 쓸 수 있는 주소는 아래 두 개뿐이다. 함부로 늘리지 않는다
+// - 비인증 허용 목록에는 공개 설정, 가입, 로그인과 nonce만 둔다. link 목적 nonce는 본문 검사 후 보호 경로와 같은 검사를 거친다
 // - GET 요청에서는 데이터를 바꾸지 않는다. GET 은 헤더 검사를 하지 않고, 다른 사이트의 링크로 넘어와도 로그인 쿠키가 붙기 때문이다
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
@@ -37,6 +42,29 @@ public class WebConfig implements WebMvcConfigurer {
         this.idleLimit = idleLimit;
     }
 
+    private static final String[] PUBLIC_AUTH = { "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
+            "/api/auth/google/nonce", "/api/auth/google/login" };
+
+    // These identity-changing requests must carry a matching foreground account, even for non-browser clients.
+    private static AccountMatchInterceptor strictAccountMatch() {
+        return new AccountMatchInterceptor() {
+            @Override public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
+                    throws Exception {
+                if (request.getHeader(HEADER) == null) return accountChanged(response);
+                return super.preHandle(request, response, handler);
+            }
+        };
+    }
+
+    @Bean
+    GoogleLinkGuard googleLinkGuard() {
+        var login = new LoginCheckInterceptor(userRepository, devices, clock, idleLimit);
+        var account = strictAccountMatch();
+        var activity = new LoginActivityInterceptor(devices, clock);
+        return (request, response) -> login.preHandle(request, response, null)
+                && account.preHandle(request, response, null) && activity.preHandle(request, response, null);
+    }
+
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         // 1번: /api 로 시작하는 모든 요청. 바꾸는 요청에 헤더가 있는지 본다
@@ -48,19 +76,20 @@ public class WebConfig implements WebMvcConfigurer {
         // 세션을 끝낸다). 가입과 로그인만 빼 준다
         registry.addInterceptor(new LoginCheckInterceptor(userRepository, devices, clock, idleLimit))
                 .addPathPatterns("/api/**")
-                .excludePathPatterns("/api/auth/signup", "/api/auth/login")
+                .excludePathPatterns(PUBLIC_AUTH)
                 .order(2);
 
         // 3번: 화면이 믿는 회원 번호(X-Planner-User)가 세션의 회원 번호와 같은지 본다 (다른 탭에서 계정이 바뀐 경우).
         // "지금 누구인지" 묻는 /api/auth/me 는 빼 준다. 엇갈렸을 때 화면이 다시 맞추려고 부르는 주소이기 때문이다
+        registry.addInterceptor(strictAccountMatch()).addPathPatterns("/api/auth/google/link").order(3);
         registry.addInterceptor(new AccountMatchInterceptor())
                 .addPathPatterns("/api/**")
-                .excludePathPatterns("/api/auth/signup", "/api/auth/login", "/api/auth/me")
+                .excludePathPatterns(PUBLIC_AUTH).excludePathPatterns("/api/auth/me", "/api/auth/google/link")
                 .order(3);
 
         registry.addInterceptor(new LoginActivityInterceptor(devices, clock))
                 .addPathPatterns("/api/**")
-                .excludePathPatterns("/api/auth/signup", "/api/auth/login", "/api/auth/logout")
+                .excludePathPatterns(PUBLIC_AUTH).excludePathPatterns("/api/auth/logout")
                 .order(4);
     }
 

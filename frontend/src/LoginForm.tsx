@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import GoogleAuth from './GoogleAuth'
 import { login, type User } from './api'
 
 type Props = {
@@ -15,9 +16,13 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   // 서버 답을 기다리는 동안 true. 버튼을 두 번 누르지 못하게 한다
   const [sending, setSending] = useState(false)
 
+  const [googleSending, setGoogleSending] = useState(false)
+  const busy = sending || googleSending
+
   async function submit(event: { preventDefault: () => void }) {
     // 폼의 기본 동작(페이지를 새로 여는 것)을 막는다
     event.preventDefault()
+    if (busy) return
 
     setSending(true)
     setError('')
@@ -62,7 +67,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
               type="checkbox"
               checked={rememberMe}
               onChange={(event) => setRememberMe(event.target.checked)}
-              disabled={sending}
+              disabled={busy}
               aria-describedby="remember-login-help"
             />
             이 기기에서 로그인 유지
@@ -75,13 +80,15 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
 
         {error !== '' && <p className="error" role="alert">{error}</p>}
 
-        <button type="submit" disabled={sending}>
+        <button type="submit" disabled={busy}>
           {sending ? '확인 중...' : '로그인'}
         </button>
       </form>
 
+      {!sending && <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={onLoggedIn} onBusyChange={setGoogleSending} />}
+
       {/* 로그인 답을 기다리는 동안에는 막는다. 늦게 온 로그인 성공이 가입 화면을 갑자기 없애지 않게 */}
-      <button type="button" className="link" disabled={sending} onClick={onGoSignup}>
+      <button type="button" className="link" disabled={busy} onClick={onGoSignup}>
         처음이면 회원가입
       </button>
     </main>
