@@ -1,10 +1,12 @@
 import React, { useEffect, useRef } from 'react';
+import { getKoreanDay } from '../../krCalendarDays';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatHour12h, formatMonthDay, formatSignedSpoons, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface MobileDayViewProps {
   selectedDate: string;
+  showHolidays?: boolean;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
   tasks?: TaskItem[];
@@ -21,6 +23,7 @@ const HOUR_HEIGHT = 60;
 
 export const MobileDayView: React.FC<MobileDayViewProps> = ({
   selectedDate,
+  showHolidays = true,
   onSelectDate,
   events,
   tasks = [],
@@ -47,6 +50,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const dayEvents = visibleEvents.filter((ev) => ev.date === selectedDate && !ev.isAllDay);
   const showSuggestedWalk = !walkAdded && visibleLayers.recovery && selectedDate === SUGGESTED_WALK_EVENT.date;
   const isToday = selectedDate === TODAY_ISO;
+  const selectedHoliday = getKoreanDay(selectedDate, showHolidays).holiday;
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
@@ -55,6 +59,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
         <div className="grid grid-cols-7 gap-1 max-w-4xl mx-auto">
           {weekDates.map((iso) => {
             const d = parseIsoDate(iso);
+            const { isRed, holiday } = getKoreanDay(iso, showHolidays);
+            const dateLabel = `${formatFullDate(iso)}${holiday ? ` · ${holiday}` : ''}`;
             const isActive = iso === selectedDate;
             const isDayToday = iso === TODAY_ISO;
             const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
@@ -65,8 +71,10 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 key={iso}
                 type="button"
                 onClick={() => onSelectDate(iso)}
-                aria-current={isActive ? 'date' : undefined}
-                title={`${formatMonthDay(iso)} · ${tone.label}`}
+                aria-current={isDayToday ? 'date' : undefined}
+                aria-pressed={isActive}
+                aria-label={`${dateLabel} · ${tone.label}`}
+                title={`${dateLabel} · ${tone.label}`}
                 className={`py-1.5 px-1 rounded-md flex flex-col items-center gap-1 transition-colors ${
                   isActive
                     ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low'
@@ -74,14 +82,12 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 }`}
               >
                 <span
-                  className={`font-label text-label-sm ${
-                    isDayToday
-                      ? 'text-light-tertiary dark:text-dark-tertiary font-semibold'
-                      : d.getDay() === 0
-                        ? 'text-light-error dark:text-dark-error'
-                        : isActive
-                          ? 'text-light-on-surface dark:text-dark-on-surface'
-                          : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  className={`font-label text-label-sm ${isDayToday ? 'font-semibold' : ''} ${
+                    isRed ? 'kr-red-date' : isDayToday
+                      ? 'text-light-tertiary dark:text-dark-tertiary'
+                      : isActive
+                        ? 'text-light-on-surface dark:text-dark-on-surface'
+                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                   }`}
                 >
                   {WEEKDAY_LABELS[d.getDay()]}
@@ -92,10 +98,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                       ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
                       : isDayToday
                         ? 'ring-1 ring-light-tertiary dark:ring-dark-tertiary text-light-tertiary dark:text-dark-tertiary'
-                        : d.getDay() === 0
-                          ? 'text-light-error dark:text-dark-error'
-                          : 'text-light-on-surface dark:text-dark-on-surface'
-                  }`}
+                        : 'text-light-on-surface dark:text-dark-on-surface'
+                  } ${isRed ? (isActive ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
                 >
                   {d.getDate()}
                 </span>
@@ -109,6 +113,11 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             );
           })}
         </div>
+        {selectedHoliday && (
+          <p className="max-w-4xl mx-auto mt-1.5 px-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            선택한 공휴일: {selectedHoliday}
+          </p>
+        )}
       </div>
 
       {/* All-day strip if any all-day events exist */}

@@ -68,7 +68,7 @@ function useWhenBack(onBack: () => void, enabled: boolean) {
 
 // 팀 화면. 팀이 없으면 만들기·들어가기, 있으면 초대 코드와 팀 캘린더.
 // meId = 로그인한 회원 번호 (팀 캘린더에서 내 일정을 알아보려고 쓴다)
-function TeamPage({ meId }: { meId: number }) {
+function TeamPage({ meId, showHolidays = true }: { meId: number; showHolidays?: boolean }) {
   // 내 팀. undefined = 확인 중이거나 확인하지 못함, null = 팀 없음
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
   // 내 팀을 받아 오지 못했을 때의 까닭 (null = 실패 아님). 이때는 "다시 시도" 버튼을 같이 보여 준다 (독립 리뷰 C9)
@@ -293,6 +293,7 @@ function TeamPage({ meId }: { meId: number }) {
         key={team.id}
         team={team}
         meId={meId}
+        showHolidays={showHolidays}
         onMembers={updateMembers}
         onTeamChanged={teamChanged}
         infoSlot={teamInfo}
@@ -442,13 +443,14 @@ function readTeamCapacity() {
 // 팀 캘린더: 날짜 칸마다 팀원들의 라벨, 고른 날짜의 팀원별 라벨과 일정
 type TeamCalendarProps = {
   team: Team
+  showHolidays: boolean
   meId: number // 로그인한 회원 번호
   onMembers: (members: Member[]) => void // 받아 온 팀원 목록을 알려 준다
   onTeamChanged: (reason: string) => void // 서버가 다른 팀의 달력이나 404 를 줬을 때 (다른 화면에서 팀이 바뀜)
   infoSlot: ReactNode // 오른쪽 패널 아래에 붙일 팀 정보 카드
 }
 
-function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot }: TeamCalendarProps) {
+function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, infoSlot }: TeamCalendarProps) {
   const today = todayKey()
   const [year, setYear] = useState(() => Number(today.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
@@ -817,6 +819,7 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot }: TeamCa
         <div className="flex flex-col md:flex-row md:flex-1 md:min-h-0 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-hidden">
           <div className="flex-1 min-w-0 flex flex-col min-h-[520px] md:min-h-0">
             <MonthView
+              showHolidays={showHolidays}
               selectedDate={selected}
               onSelectDate={(iso) => {
                 setSelected(iso)

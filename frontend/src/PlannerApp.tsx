@@ -1110,6 +1110,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
               <div key={`mobile-${viewMode}`} className="flex-1 flex flex-col min-h-0 md:hidden animate-view-enter">
                 {viewMode === 'month' ? (
                   <MonthView
+                    showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={(iso) => {
                       setSelectedDate(iso)
@@ -1130,6 +1131,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                   />
                 ) : (
                   <MobileDayView
+                    showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={setSelectedDate}
                     events={filteredEvents}
@@ -1148,6 +1150,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
               <div key={`desktop-${viewMode}`} className="hidden md:flex flex-1 flex-col min-h-0 animate-view-enter">
                 {viewMode === 'week' && (
                   <WeekTimeGrid
+                    showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={(iso) => {
                       setSelectedDate(iso)
@@ -1166,6 +1169,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                 )}
                 {viewMode === 'day' && (
                   <MobileDayView
+                    showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={(iso) => {
                       setSelectedDate(iso)
@@ -1184,6 +1188,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                 )}
                 {viewMode === 'month' && (
                   <MonthView
+                    showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={(iso) => {
                       setSelectedDate(iso)
@@ -1386,7 +1391,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
           aria-label="더 보기"
         >
           <div className="feature-shell-inner">
-            {featurePanel === 'team' && <TeamPage meId={me.id} />}
+            {featurePanel === 'team' && <TeamPage meId={me.id} showHolidays={showHolidays} />}
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
             {featurePanel === 'recommend' && <RecommendPage />}

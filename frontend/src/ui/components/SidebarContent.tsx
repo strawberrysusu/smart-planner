@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { getKoreanDay } from '../../krCalendarDays';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS, TODAY_ISO } from '../data/seedEvents';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, WEEKDAY_SHORT_LABELS } from '../utils/calendarUtils';
@@ -424,8 +425,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 <span
                   key={`${d}-${dIdx}`}
                   className={`font-label text-label-sm py-0.5 ${
-                    dIdx === 0
-                      ? 'text-light-error dark:text-dark-error'
+                    dIdx === 0 || dIdx === 6
+                      ? 'kr-red-date'
                       : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                   }`}
                 >
@@ -438,6 +439,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 const isToday = cell.iso === TODAY_ISO;
                 const inActiveWeek = activeWeekSet.has(cell.iso);
                 const colIdx = idx % 7;
+                const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
+                const dateLabel = formatMonthDay(cell.iso) + (holiday ? `, ${holiday}` : '');
 
                 let weekBg = '';
                 if (inActiveWeek) {
@@ -454,19 +457,21 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         onSelectDate(cell.iso);
                         onCloseDrawer?.();
                       }}
-                      aria-label={formatMonthDay(cell.iso)}
+                      aria-label={dateLabel}
+                      title={holiday ? dateLabel : undefined}
                       aria-pressed={isSelected}
+                      aria-current={isToday ? 'date' : undefined}
                       className={`w-6 h-6 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
                         isSelected
                           ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-semibold'
                           : isToday
                             ? 'ring-1 ring-light-tertiary dark:ring-dark-tertiary text-light-tertiary dark:text-dark-tertiary font-semibold'
                             : cell.inMonth
-                              ? colIdx === 0
-                                ? 'text-light-error dark:text-dark-error hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                                : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                              ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
                               : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                      }`}
+                      } ${isRed ? (isSelected ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''} ${
+                        isToday && isSelected ? 'ring-1 ring-light-tertiary dark:ring-dark-tertiary' : ''
+                      } ${isRed && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
                     >
                       {cell.dayNum}
                     </button>
