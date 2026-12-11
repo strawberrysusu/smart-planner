@@ -2,8 +2,10 @@
 type PageEvents = EventTarget & { readonly visibilityState: 'visible' | 'hidden' }
 
 export function watchUserActivity(page: PageEvents, notify: () => void) {
-  const events = ['pointerdown', 'keydown', 'input', 'scroll'] as const
-  const options = { capture: true, passive: true } // 내부 스크롤 영역의 버블링하지 않는 scroll 도 받는다
+  // scroll은 scrollTop을 코드로 바꿔도 브라우저가 발생시킨다. 스크롤 자체가 아니라
+  // 터치·마우스 누름, 휠·트랙패드, 키 입력을 센다. 보조기기는 click만 보낼 수도 있다.
+  const events = ['pointerdown', 'wheel', 'keydown', 'input', 'click'] as const
+  const options = { capture: true, passive: true }
   function onActivity(event: Event) {
     if (page.visibilityState === 'visible' && event.isTrusted) notify()
   }

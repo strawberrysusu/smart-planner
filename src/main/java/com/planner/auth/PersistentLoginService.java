@@ -24,7 +24,9 @@ import jakarta.servlet.http.HttpServletResponse;
 @Service
 public class PersistentLoginService {
     private static final String COOKIE = "PLANNER_REMEMBER";
-    private static final Duration LIFETIME = Duration.ofDays(90);
+    // Use the same rolling deadline for the browser cookie and its server credential.
+    // Existing rows keep their issued deadline until a valid foreground renewal; expired rows stay invalid.
+    private static final Duration LIFETIME = Duration.ofDays(400);
     // Batch rolling writes: a busy page should not rewrite its device row/cookie for every API call.
     private static final Duration RENEW_INTERVAL = Duration.ofHours(1);
     private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{43}");
