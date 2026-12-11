@@ -35,15 +35,15 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     // 명시 범위의 1일 00:00 끝점은 이달에 포함하지 않는다. 23:59 끝점은 포함한다.
     @Query(value = """
             select s.* from schedules s
-             where s.user_id in (:userIds) and s.schedule_date between :first and :last
+             where s.deleted_at is null and s.user_id in (:userIds) and s.schedule_date between :first and :last
             union all
             select s.* from schedules s
-             where s.user_id in (:userIds) and s.schedule_date >= :earliest and s.schedule_date < :first
+             where s.deleted_at is null and s.user_id in (:userIds) and s.schedule_date >= :earliest and s.schedule_date < :first
                and s.end_date >= :first
                and (s.end_date > :first or s.end_time is null or s.end_time <> time '00:00:00')
             union all
             select s.* from schedules s
-             where s.user_id in (:userIds) and s.schedule_date = :previous and s.end_date is null
+             where s.deleted_at is null and s.user_id in (:userIds) and s.schedule_date = :previous and s.end_date is null
                and s.end_time < s.start_time and s.end_time <> time '00:00:00'
             order by schedule_date, start_time, id
             """, nativeQuery = true)
@@ -87,7 +87,18 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     Optional<Schedule> findByIdAndUserId(Long id, Long userId);
 
     // 이 회원이 이 요청 번호로 이미 만든 일정 (같은 "일정 추가"를 다시 보냈을 때)
-    Optional<Schedule> findByUserIdAndRequestId(Long userId, String requestId);
+    Optional<Schedule> findActiveByUserIdAndRequestId(Long userId, String requestId);
+
+    @Query(value = "select count(*) from schedules where user_id = :uid and request_id = :key and deleted_at is not null", nativeQuery = true)
+    long countTrashedRequest(@Param("uid") Long userId, @Param("key") String requestId);
+
+    default Optional<Schedule> findByUserIdAndRequestId(Long userId, String requestId) {
+        var active = findActiveByUserIdAndRequestId(userId, requestId);
+        if (active.isEmpty() && countTrashedRequest(userId, requestId) != 0) {
+            throw new CalendarRuleException(org.springframework.http.HttpStatus.CONFLICT, "이 요청으로 만든 일정은 휴지통에 있어요.");
+        }
+        return active;
+    }
 
     // 이 회원의 그날 일정 수 (하루 50개 제한)
     long countByUserIdAndScheduleDate(Long userId, LocalDate scheduleDate);
@@ -103,7 +114,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     Optional<Schedule> findByIdAndUserIdForUpdate(@Param("id") Long id, @Param("userId") Long userId);
 
     // 알릴 시각이 지났는데(now 이전) 아직 처리하지 않은 일정들. 알릴 시각이 이른 것부터
-    @Query("select s from Schedule s where s.remindedAt is null and s.remindAt <= :now order by s.remindAt asc, s.id asc")
+    @Query("select s from Schedule s where s.deletedAt is null and s.remindedAt is null and s.remindAt <= :now order by s.remindAt asc, s.id asc")
     List<Schedule> findDueReminders(@Param("now") LocalDateTime now, Pageable pageable);
 
     // 알릴 시각이 지났고 아직 처리하지 않았는데, 일정이 이미 시작한(시작 시각 <= now) 줄을 한 번에 "처리했다"로 표시한다.
@@ -112,7 +123,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     // 그사이 회원이 일정을 고치는 중이면(일정 줄 잠금) 그 일이 끝날 때까지 기다렸다가 바뀐 뒤의 값으로 다시 판단한다
     @Modifying
     @Transactional
-    @Query("update Schedule s set s.remindedAt = :now where s.remindedAt is null and s.remindAt <= :now"
+    @Query("update Schedule s set s.remindedAt = :now where s.deletedAt is null and s.remindedAt is null and s.remindAt <= :now"
             + " and (s.scheduleDate < :today or (s.scheduleDate = :today and s.startTime <= :time))")
     int markStartedAsReminded(@Param("now") LocalDateTime now, @Param("today") LocalDate today,
             @Param("time") LocalTime time);
@@ -124,7 +135,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     @Modifying
     @Transactional
     @Query("update Schedule s set s.remindedAt = :now"
-            + " where s.id = :id and s.remindedAt is null and s.remindAt = :remindAt")
+            + " where s.id = :id and s.deletedAt is null and s.remindedAt is null and s.remindAt = :remindAt")
     int markReminded(@Param("id") Long id, @Param("remindAt") LocalDateTime remindAt,
             @Param("now") LocalDateTime now);
 

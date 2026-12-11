@@ -54,7 +54,11 @@ public class CalendarService {
 
     // 일정을 만들거나 고칠 때 쓰는 값 (컨트롤러가 검사하고 글자를 날짜·시각으로 바꾼 뒤)
     public record ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes, boolean privateToMe) {
+            Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
+        public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
+                Integer remindMinutes, boolean privateToMe) {
+            this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, null);
+        }
         public ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
                 Integer remindMinutes, boolean privateToMe) {
             this(date, null, startTime, endTime, title, remindMinutes, privateToMe);
@@ -177,9 +181,10 @@ public class CalendarService {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
                     "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
         }
-        Schedule saved = scheduleRepository.save(new Schedule(userId, input.date(), input.endDate(), input.startTime(),
-                input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId));
-        return new Created(saved, true);
+        Schedule fresh = new Schedule(userId, input.date(), input.endDate(), input.startTime(),
+                input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId);
+        fresh.applyDetails(input.details());
+        return new Created(scheduleRepository.save(fresh), true);
     }
 
     // 같은 요청 번호로 먼저 만든 일정 (DB 의 "한 번호 한 줄" 약속에 걸린 뒤 다시 찾을 때). 없으면 null
@@ -213,6 +218,7 @@ public class CalendarService {
         if (!input.date().equals(schedule.getScheduleDate())) {
             checkRoomOn(userId, input.date());
         }
+        schedule.applyDetails(input.details());
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
         // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
@@ -250,7 +256,8 @@ public class CalendarService {
     // 내 일정을 지운다. 고치기와 같은 순서로 확인한다 (없으면 404, 판 번호가 다르면 409)
     @Transactional
     public void deleteSchedule(Long userId, Long id, long revision) {
-        scheduleRepository.delete(lockMySchedule(userId, id, revision));
+        lockUser(userId);
+        lockMySchedule(userId, id, revision).moveToTrash(LocalDateTime.now(clock));
     }
 
     // 알릴 시각이 이미 지났으면 400. 예전에는 받아 두고 1분 알림 작업이 처리하게 했는데, 지난 시각의 알림이

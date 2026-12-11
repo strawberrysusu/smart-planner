@@ -29,12 +29,14 @@ public final class CalendarResponses {
     // revision = 판 번호 (화면이 고치기·지우기 때 그대로 돌려보낸다)
     // endDate가 null이면 예전 단일/야간 일정, 아니면 입력한 종료 날짜다.
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
-            Integer remindMinutes, boolean privateToMe, long revision) {
+            Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
+            String address, String meetingUrl, String eventColor) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return new ScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(), endDateOf(schedule),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
-                    schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision());
+                    schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
+                    schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(), schedule.getEventColor());
         }
     }
 
@@ -42,16 +44,20 @@ public final class CalendarResponses {
     // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"이 들어가고 일정 번호(id)도 보내지 않는다(null). 시간은 보인다.
     // 번호가 그대로면, 공유일 때 본 일정이 나중에 "나만 보기"로 바뀌어도 같은 번호로 어디로 옮겼는지 알아볼 수 있었다 (독립 리뷰 D12)
     public record TeamScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
-            boolean privateToMe) {
+            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor) {
 
         public static final String HIDDEN_TITLE = "비공개 일정";
 
         // viewerId = 팀 캘린더를 보는 사람. 자기 일정은 "나만 보기"여도 제목과 번호가 그대로 보인다
         public static TeamScheduleResponse from(Schedule schedule, Long viewerId) {
-            boolean hidden = schedule.isPrivateToMe() && !schedule.getUserId().equals(viewerId);
+            boolean owner = schedule.getUserId().equals(viewerId);
+            boolean hidden = schedule.isPrivateToMe() && !owner;
             return new TeamScheduleResponse(hidden ? null : schedule.getId(), schedule.getScheduleDate().toString(), endDateOf(schedule),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
-                    hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe());
+                    hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe(),
+                    !hidden && (owner || schedule.isMemoShared()) ? schedule.getMemo() : null,
+                    !hidden && schedule.isMemoShared(), hidden ? null : schedule.getAddress(),
+                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor());
         }
     }
 
@@ -69,7 +75,11 @@ public final class CalendarResponses {
     // 고칠 때는 privateToMe 와 revision(화면이 받은 판 번호)이 꼭 있어야 한다. 빠지면 400 이다
     // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
-            Integer remindMinutes, Boolean privateToMe, Long revision, String requestId) {
+            Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
+            String address, String meetingUrl, String eventColor) {
+        public Schedule.Details details() {
+            return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor);
+        }
     }
 
 }

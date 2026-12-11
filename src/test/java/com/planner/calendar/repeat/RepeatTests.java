@@ -1,0 +1,136 @@
+package com.planner.calendar.repeat;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.Callable;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import com.planner.calendar.*;
+import com.planner.calendar.CalendarService.ScheduleInput;
+import com.planner.support.*;
+import com.planner.user.*;
+
+@SpringBootTest @AutoConfigureMockMvc @AutoConfigureTestDatabase
+class RepeatTests {
+    @Autowired RepeatService repeat;
+    @Autowired CalendarService calendar;
+    @Autowired ScheduleRepository schedules;
+    @Autowired UserRepository users;
+    @Autowired MockMvc mvc;
+    static String key() { return UUID.randomUUID().toString(); }
+    static LocalDate day(String d) { return LocalDate.parse(d); }
+    Long owner() { return users.save(new User(key()+"@example.test","not-a-login","test")).getId(); }
+    Schedule add(Long u,String date) {
+        LocalDate d=day(date);
+        return calendar.createSchedule(u,new ScheduleInput(d,d.plusDays(1),LocalTime.of(23,0),LocalTime.of(1,0),"원본",null,true),null).schedule();
+    }
+    RepeatService.Create rule(Long u,Long id,String end) {
+        return new RepeatService.Create(key(),repeat.view(u,id).version(),RepeatRule.Frequency.DAILY,end,List.of());
+    }
+    RepeatService.Change cmd(Long u,Long id,RepeatService.Scope scope,RepeatService.Action action,String title) {
+        return new RepeatService.Change(key(),repeat.view(u,id).version(),scope,action,title,null,null);
+    }
+    List<Schedule> rows(Long u) {
+        return schedules.findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(u,day("2032-01-01"),day("2032-12-31"));
+    }
+    @Test void finiteInclusiveRulesAndMonthlySkip() {
+        var jan=day("2032-01-31");
+        assertThat(RepeatRule.plan(jan,RepeatRule.Frequency.MONTHLY,"2032-05-31",null).dates()).containsExactly(jan,day("2032-03-31"),day("2032-05-31"));
+        assertThat(RepeatRule.plan(jan,RepeatRule.Frequency.WEEKLY,"2032-02-09",List.of(1,5)).dates()).containsExactly(jan,day("2032-02-02"),day("2032-02-06"),day("2032-02-09"));
+        assertThat(RepeatRule.plan(jan,RepeatRule.Frequency.DAILY,jan.plusDays(99).toString(),null).dates()).hasSize(100);
+        assertThatThrownBy(()->RepeatRule.plan(jan,RepeatRule.Frequency.DAILY,jan.plusDays(100).toString(),null)).hasMessageContaining("100");
+        assertThatThrownBy(()->RepeatRule.plan(jan,RepeatRule.Frequency.MONTHLY,jan.plusDays(366).toString(),null)).hasMessageContaining("366");
+        assertThatThrownBy(()->RepeatRule.plan(jan,RepeatRule.Frequency.WEEKLY,"2032-02-04",List.of(0))).isInstanceOf(CalendarRuleException.class);
+    }
+    @Test void copiesAreRealSchedulesAndLegacyChangesAreSingleOccurrence() {
+        Long u=owner(),id=add(u,"2032-01-31").getId();
+        var create=rule(u,id,"2032-02-03"); repeat.create(u,id,create); repeat.create(u,id,create);
+        var list=rows(u); assertThat(list).hasSize(4); assertThat(list.get(0).getId()).isEqualTo(id);
+        assertThat(list).allSatisfy(s->{assertThat(s.isPrivateToMe()).isTrue(); assertThat(s.getEndDate()).isEqualTo(s.getScheduleDate().plusDays(1));});
+        assertThat(calendar.month(u,YearMonth.of(2032,2)).schedules()).hasSize(4);
+        var pivot=list.get(1); var stale=cmd(u,pivot.getId(),RepeatService.Scope.ALL,RepeatService.Action.UPDATE,"덮기");
+        calendar.updateSchedule(u,pivot.getId(),pivot.getRevision(),new ScheduleInput(day("2032-02-06"),pivot.getStartTime(),pivot.getEndTime(),"예외",null,true));
+        assertThatThrownBy(()->repeat.change(u,pivot.getId(),stale)).isInstanceOf(CalendarRuleException.class);
+        assertThat(rows(u)).extracting(Schedule::getTitle).containsExactly("원본","원본","원본","예외");
+        // A moved exception still starts the original chain at Feb 1.
+        var following=cmd(u,pivot.getId(),RepeatService.Scope.FOLLOWING,RepeatService.Action.UPDATE,"수정");
+        assertThat(repeat.change(u,pivot.getId(),following).affected()).isEqualTo(3);
+        assertThat(repeat.change(u,pivot.getId(),following).affected()).isEqualTo(3);
+        assertThat(rows(u)).extracting(Schedule::getTitle).containsExactly("원본","수정","수정","수정");
+        var single=cmd(u,id,RepeatService.Scope.THIS,RepeatService.Action.DELETE,null);
+        repeat.change(u,id,single); repeat.change(u,id,single); assertThat(rows(u)).hasSize(3);
+        var all=cmd(u,pivot.getId(),RepeatService.Scope.ALL,RepeatService.Action.DELETE,null);
+        assertThat(repeat.change(u,pivot.getId(),all).affected()).isEqualTo(3);
+        assertThat(repeat.change(u,pivot.getId(),all).affected()).isEqualTo(3); assertThat(rows(u)).isEmpty();
+    }
+    @Test void allAndSingleUpdatesRetainDetailsAndDurationAndFollowingDeletionKeepsPrefix() {
+        Long u=owner(); LocalDate first=day("2032-04-01");
+        var details=new Schedule.Details("비공개 노트",false,"서울","https://example.test/place","teal");
+        var source=calendar.createSchedule(u,new ScheduleInput(first,first.plusDays(1),LocalTime.of(23,0),LocalTime.of(1,0),"원본",5,true,details),null).schedule();
+        Long id=source.getId(); repeat.create(u,id,rule(u,id,"2032-04-04"));
+        Long pivot=rows(u).get(1).getId();
+        repeat.change(u,id,new RepeatService.Change(key(),repeat.view(u,id).version(),RepeatService.Scope.ALL,
+                RepeatService.Action.UPDATE,null,"2032-04-03","10:15"));
+        assertThat(rows(u)).extracting(Schedule::getScheduleDate).containsExactly(first.plusDays(2),first.plusDays(3),first.plusDays(4),first.plusDays(5));
+        assertThat(rows(u)).allSatisfy(s->{
+            assertThat(s.getStartTime()).isEqualTo(LocalTime.of(10,15)); assertThat(s.getEndTime()).isEqualTo(LocalTime.of(12,15));
+            assertThat(s.getEndDate()).isEqualTo(s.getScheduleDate()); assertThat(s.getRemindMinutes()).isEqualTo(5);
+            assertThat(s.getMemo()).isEqualTo("비공개 노트"); assertThat(s.isMemoShared()).isFalse();
+            assertThat(s.getAddress()).isEqualTo("서울"); assertThat(s.getMeetingUrl()).isEqualTo("https://example.test/place");
+            assertThat(s.getEventColor()).isEqualTo("teal"); assertThat(s.isPrivateToMe()).isTrue();
+        });
+        repeat.change(u,pivot,cmd(u,pivot,RepeatService.Scope.THIS,RepeatService.Action.UPDATE,"하나"));
+        assertThat(rows(u)).extracting(Schedule::getTitle).containsExactly("원본","하나","원본","원본");
+        repeat.change(u,pivot,cmd(u,pivot,RepeatService.Scope.FOLLOWING,RepeatService.Action.DELETE,null));
+        assertThat(rows(u)).extracting(Schedule::getId).containsExactly(id);
+    }
+    @Test void parallelReplayAndDifferentOwner() throws Exception {
+        Long u=owner(),id=add(u,"2032-02-01").getId(); var create=rule(u,id,"2032-02-03");
+        List<Callable<Object>> jobs=List.of(()->repeat.create(u,id,create),()->repeat.create(u,id,create));
+        assertThat(Together.run(jobs)).allMatch(r->r instanceof RepeatService.Result); assertThat(rows(u)).hasSize(3);
+        assertThatThrownBy(()->repeat.create(owner(),id,create)).hasMessageContaining("찾을 수");
+        assertThatThrownBy(()->repeat.create(u,id,new RepeatService.Create(create.requestId(),create.version(),create.frequency(),"2032-02-04",List.of()))).isInstanceOf(CalendarRuleException.class);
+    }
+    @Test void failureOnLastDayRollsBackEarlierRowsAndMembership() {
+        Long u=owner(),id=add(u,"2032-01-01").getId();
+        for (int i=0;i<Schedule.MAX_PER_DAY;i++) add(u,"2032-01-03");
+        assertThatThrownBy(()->repeat.create(u,id,rule(u,id,"2032-01-03"))).isInstanceOf(CalendarRuleException.class);
+        assertThat(rows(u)).hasSize(51); assertThat(repeat.view(u,id).frequency()).isNull();
+    }
+    @Test void authenticatedApiMaterializesAndDeletesWithoutDuplicatingReplay() throws Exception {
+        var session=TestAccounts.surveyed(mvc,"repeat-action@example.test","회원","STUDENT","SOLO");
+        Long owner=users.findByEmail("repeat-action@example.test").orElseThrow().getId();
+        Long id=add(owner,"2032-03-01").getId();
+        String url="/api/calendar/repeat/"+id;
+        String expectedVersion=repeat.view(owner,id).version();
+        String body="""
+                {"frequency":"WEEKLY","until":"2032-03-18","weekdays":[1,4],"version":"%s","requestId":"%s"}
+                """.formatted(expectedVersion,key());
+        for(int i=0;i<2;i++) mvc.perform(post(url).session(session).header(TestAccounts.HEADER,"fetch")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        assertThat(rows(owner)).hasSize(6);
+        String delete="""
+                {"scope":"ALL","action":"DELETE","version":"%s","requestId":"%s"}
+                """.formatted(repeat.view(owner,id).version(),key());
+        for(int i=0;i<2;i++) mvc.perform(put(url).session(session).header(TestAccounts.HEADER,"fetch")
+                .contentType(MediaType.APPLICATION_JSON).content(delete)).andExpect(status().isOk());
+        mvc.perform(get(url).session(session)).andExpect(status().isNotFound());
+        assertThat(rows(owner)).isEmpty();
+    }
+    @Test void protectedApiUsesOnlyOwnedSchedule() throws Exception {
+        Long owner=owner(),id=add(owner,"2032-03-01").getId();
+        var session=TestAccounts.surveyed(mvc,"repeat-api@example.test","검증","STUDENT","SOLO");
+        mvc.perform(get("/api/calendar/repeat/"+id)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/calendar/repeat/"+id).session(session)).andExpect(status().isNotFound());
+        mvc.perform(post("/api/calendar/repeat/"+id).session(session).header(TestAccounts.HEADER,"fetch").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"requestId\":\""+key()+"\",\"version\":\"stale\",\"frequency\":\"DAILY\",\"until\":\"2032-03-04\"}")).andExpect(status().isNotFound());
+    }
+}

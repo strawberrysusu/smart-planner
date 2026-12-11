@@ -224,7 +224,7 @@ public class CalendarController {
     private ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
                 DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe);
+                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details());
     }
 
     // 끝나는 시각이 비어 있으면 null

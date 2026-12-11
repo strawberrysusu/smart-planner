@@ -1,0 +1,114 @@
+package com.planner.calendar.collab;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.*;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import com.planner.auth.LoginSession;
+import com.planner.calendar.*;
+import com.planner.team.*;
+import com.planner.support.TestAccounts;
+import com.jayway.jsonpath.JsonPath;
+
+@SpringBootTest @AutoConfigureMockMvc @AutoConfigureTestDatabase
+class CollabApiTests {
+    static final String ROOT="/api/calendar/collab", SECRET="개인 병원 예약 비밀";
+    static final LocalDate DAY=LocalDate.of(2026,12,12);
+    @Autowired MockMvc mvc; @Autowired TeamService teams; @Autowired ScheduleRepository schedules; @Autowired JdbcTemplate jdbc;
+    MockHttpSession host, guest, other, outsider; Team team; long h,g,o,x; Schedule meeting;
+    MockHttpSession account(String name) throws Exception {return TestAccounts.signUpAndLogin(mvc,UUID.randomUUID().toString().substring(0,8)+"@example.com",name);}
+    static long id(MockHttpSession s) {return (Long)s.getAttribute(LoginSession.USER_ID);}
+    @BeforeEach void start() throws Exception {
+        host=account("주최자"); guest=account("초대팀원"); other=account("다른팀원"); outsider=account("타팀사람");
+        h=id(host);g=id(guest);o=id(other);x=id(outsider);
+        team=teams.create(h,"회의팀"); teams.join(g,team.getInviteCode()); teams.join(o,team.getInviteCode()); teams.create(x,"다른팀");
+        meeting=schedules.save(new Schedule(h,DAY,LocalTime.NOON,LocalTime.of(12,30),"비공개 회의 제목",null,true));
+    }
+    String event(String suffix) {return "/schedules/"+meeting.getId()+suffix;}
+    String selection(long... ids) {return "{\"date\":\"2026-12-12\",\"memberIds\":"+Arrays.toString(ids)+"}";}
+    ResultActions request(MockHttpSession s,MockHttpServletRequestBuilder req,String body) throws Exception {
+        if(body!=null)req.header(TestAccounts.HEADER,"fetch").contentType(MediaType.APPLICATION_JSON).content(body);
+        return mvc.perform(req.session(s));
+    }
+    long invite() throws Exception {
+        request(host,post(ROOT+event("/invites")),selection(g)).andExpect(status().isOk());
+        var b=request(guest,get(ROOT+"/inbox"),null).andExpect(status().isOk()).andExpect(jsonPath("$[0].reply").value("PENDING"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(b).doesNotContain("비공개 회의 제목","title","email","reason"); return ((Number)JsonPath.read(b,"$[0].id")).longValue();
+    }
+    @Test void recipientOnlyScopedToCurrentMembershipAndNoPersonalWrites() throws Exception {
+        mvc.perform(get(ROOT+"/inbox")).andExpect(status().isUnauthorized());
+        var b=request(host,get(ROOT+"/members"),null).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(b).contains("초대팀원").doesNotContain("타팀사람","email","주최자");
+        request(other,post(ROOT+event("/invites")),selection(g)).andExpect(status().isNotFound());
+        request(host,post(ROOT+event("/invites")),selection(g,x)).andExpect(status().isNotFound());
+        request(guest,get(ROOT+"/inbox"),null).andExpect(jsonPath("$.length()").value(0));
+        var invitation=invite(); String path=ROOT+"/inbox/"+invitation;
+        for(var s:List.of(host,other,outsider))request(s,put(path),"{\"reply\":\"ACCEPTED\"}").andExpect(status().isNotFound());
+        request(guest,put(path),"{\"reply\":\"PENDING\"}").andExpect(status().isBadRequest());
+        for(String r:List.of("ACCEPTED","DECLINED","TENTATIVE")) {
+            request(guest,put(path),"{\"reply\":\""+r+"\"}").andExpect(status().isOk());
+            request(host,post(ROOT+event("/invites")),selection(g)).andExpect(status().isOk());
+            request(host,get(ROOT+event("")),null).andExpect(jsonPath("$.guests.length()").value(1)).andExpect(jsonPath("$.guests[0].reply").value(r));
+        }
+        assertThat(schedules.countByUserId(g)).isZero();
+        teams.leave(g,team.getId()); teams.join(g,team.getInviteCode()); // a new membership cannot resurrect an old invite
+        request(guest,get(ROOT+"/inbox"),null).andExpect(jsonPath("$.length()").value(0));
+        request(guest,put(path),"{\"reply\":\"ACCEPTED\"}").andExpect(status().isNotFound());
+    }
+    @Test void awayRangeIsAggregateOnlyAndConsentStaysUnchanged() throws Exception {
+        var vacation=schedules.save(new Schedule(g,DAY.minusDays(1),DAY.plusDays(1),LocalTime.MIDNIGHT,LocalTime.of(23,59),SECRET,null,false,null));
+        var away=ROOT+"/schedules/"+vacation.getId()+"/away";
+        request(host,put(away),"{\"enabled\":true}").andExpect(status().isNotFound());
+        request(guest,put(away),"{\"enabled\":true}").andExpect(status().isOk());
+        assertThat(schedules.findById(vacation.getId()).orElseThrow().isPrivateToMe()).isFalse();
+        var b=request(host,post(ROOT+event("/check")),selection(g)).andExpect(jsonPath("$.conflict").value(true)).andExpect(jsonPath("$.awayConflict").value(true))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(b).doesNotContain("title","memberId","reason",SECRET);
+        request(host,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(0));
+        request(host,post(ROOT+event("/check")),selection(o)).andExpect(jsonPath("$.conflict").value(false));
+        request(host,post(ROOT+"/slots"),selection(x)).andExpect(status().isNotFound());
+        request(outsider,post(ROOT+event("/check")),selection(g)).andExpect(status().isNotFound());
+        request(host,post(ROOT+"/slots"),selection(g,g)).andExpect(status().isBadRequest());
+        request(host,post(ROOT+"/slots"),selection(1,2,3,4,5,6,7,8,9,10,11,12,13)).andExpect(status().isBadRequest());
+        request(guest,put(away),"{\"enabled\":false}").andExpect(status().isOk());
+        request(host,post(ROOT+event("/check")),selection(g)).andExpect(jsonPath("$.awayConflict").value(false));
+    }
+    @Test void acceptedMeetingsAffectAvailabilityButTrashedAndDeclinedOnesDoNot() throws Exception {
+        var invitation=invite(); String path=ROOT+"/inbox/"+invitation;
+        request(guest,put(path),"{\"reply\":\"ACCEPTED\"}").andExpect(status().isOk());
+        // The invited guest's accepted meeting must never reveal the unselected host's away flag.
+        request(host,put(ROOT+event("/away")),"{\"enabled\":true}").andExpect(status().isOk());
+        var probe=schedules.save(new Schedule(o,DAY,LocalTime.NOON,LocalTime.of(12,30),"팀원 회의",null,false));
+        request(other,post(ROOT+"/schedules/"+probe.getId()+"/check"),selection(g))
+                .andExpect(jsonPath("$.conflict").value(true)).andExpect(jsonPath("$.awayConflict").value(false));
+        jdbc.update("update schedules set deleted_at=current_timestamp where id=?",probe.getId());
+        // Requester is another teammate, not the original organizer.
+        request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(17));
+        request(guest,put(path),"{\"reply\":\"DECLINED\"}").andExpect(status().isOk());
+        request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(18));
+        jdbc.update("update schedules set deleted_at=current_timestamp where id=?",meeting.getId());
+        request(guest,get(ROOT+"/inbox"),null).andExpect(jsonPath("$.length()").value(0));
+        request(guest,put(path),"{\"reply\":\"ACCEPTED\"}").andExpect(status().isNotFound());
+        request(host,get(ROOT+event("")),null).andExpect(status().isNotFound());
+        request(other,post(ROOT+"/slots"),selection(h)).andExpect(jsonPath("$.length()").value(18));
+    }
+    @Test void midnightOvernightAndHalfOpenTimeBoundaries() throws Exception {
+        schedules.save(new Schedule(g,DAY.minusDays(1),LocalTime.of(23,0),LocalTime.of(9,30),SECRET,null,true));
+        schedules.save(new Schedule(g,DAY.minusDays(2),DAY,LocalTime.NOON,LocalTime.MIDNIGHT,SECRET,null,true,null));
+        schedules.save(new Schedule(g,DAY,LocalTime.of(17,45),null,SECRET,null,true));
+        request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
+                .andExpect(jsonPath("$[0].start").value("2026-12-12T09:30:00"));
+    }
+}
