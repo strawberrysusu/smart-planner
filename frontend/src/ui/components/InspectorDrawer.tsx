@@ -389,11 +389,11 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
   return (
     <>
-      {/* Desktop Collapsible Inline Right Panel (xl+) — Mirrors Left Sidebar Rail */}
+      {/* Desktop Collapsible Inline Right Panel (md+) — Mirrors Left Sidebar Rail */}
       <aside
         aria-label="선택한 날짜 일정 및 상세"
-        className={`hidden xl:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-          rightPanelOpen ? 'w-[320px]' : 'w-[56px]'
+        className={`hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+          rightPanelOpen ? 'w-[56px] lg:w-[320px]' : 'w-[56px]'
         }`}
       >
         {/* Top Row directly below TopBar: Panel Collapse/Expand Icon (mirrors left panel) */}
@@ -418,7 +418,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           <div
             className={`absolute inset-x-0 top-0 bottom-0 flex flex-col items-center gap-2.5 py-2 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               rightPanelOpen
-                ? 'opacity-0 pointer-events-none translate-x-2'
+                ? 'opacity-100 lg:opacity-0 lg:pointer-events-none lg:translate-x-2'
                 : 'opacity-100 translate-x-0'
             }`}
           >
@@ -496,7 +496,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           {/* Full Expanded Panel Content */}
           <div
             key={event?.id ?? 'overview'}
-            className={`w-[320px] h-full px-gutter-lg pb-gutter-lg pt-2 flex flex-col min-h-0 overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+            className={`hidden lg:flex w-[320px] h-full px-gutter-lg pb-gutter-lg pt-2 flex-col min-h-0 overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               rightPanelOpen
                 ? 'opacity-100 translate-x-0 animate-view-enter'
                 : 'opacity-0 translate-x-4 pointer-events-none'
@@ -507,11 +507,11 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       </aside>
 
-      {/* Tablet Slide-Over Right Drawer (md to xl) */}
+      {/* Tablet Slide-Over Right Drawer (md to lg) */}
       <div
         onClick={handleCloseMobile}
         aria-hidden={!mobileSheetOpen}
-        className={`hidden md:flex xl:hidden fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 justify-end transition-opacity duration-200 ${
+        className={`hidden md:flex lg:hidden fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 justify-end transition-opacity duration-200 ${
           mobileSheetOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >

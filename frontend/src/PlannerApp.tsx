@@ -173,8 +173,9 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   const [scope, setScope] = useState<CalendarScope>('personal')
 
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
-  // 넓은 화면(xl)에서만 오른쪽 일정 패널을 처음부터 펼쳐 둔다.
-  // 그보다 좁은 화면에서는 이 패널이 달력 위를 덮는 시트라서, 일정을 고를 때만 연다.
+  // lg 이상에서는 오른쪽 일정 패널이 왼쪽 사이드바처럼 접고 펼 수 있는 레일로 붙어 있다.
+  // 처음부터 펼쳐 두면 좁은 노트북 화면에서 달력이 답답하므로 xl 이상에서만 펼친 채로 시작한다.
+  // lg 미만에서는 일정을 고를 때 시트로 덮는다.
   const [rightPanelOpen, setRightPanelOpen] = useState(() =>
     typeof window === 'undefined' ? false : window.innerWidth >= 1280
   )
@@ -446,12 +447,12 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate])
   const weeklyStats = useMemo(
-    () => calculateWeekSpoons(filteredEvents, weekDates, dailyCapacity),
-    [filteredEvents, weekDates, dailyCapacity]
+    () => calculateWeekSpoons(filteredEvents, weekDates, dailyCapacity, tasks),
+    [filteredEvents, weekDates, dailyCapacity, tasks]
   )
   const selectedDaySummary = useMemo(
-    () => calculateDaySpoons(filteredEvents, selectedDate, dailyCapacity),
-    [filteredEvents, selectedDate, dailyCapacity]
+    () => calculateDaySpoons(filteredEvents, selectedDate, dailyCapacity, tasks),
+    [filteredEvents, selectedDate, dailyCapacity, tasks]
   )
   const selectedDayEvents = useMemo(
     () => filteredEvents.filter((ev) => ev.date === selectedDate),
@@ -880,7 +881,6 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         onOpenProfile={() => setProfileOpen(true)}
         activeMembers={activeMembers}
         onToggleMember={handleToggleMember}
-        onOpenSchedulePanel={() => setRightPanelOpen(true)}
         members={members}
         profileInitial={profileInitial}
         notificationSlot={notificationSlot}
@@ -1122,6 +1122,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                       setRightPanelOpen(true)
                     }}
                     events={filteredEvents}
+                    tasks={tasks}
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
                     onSelectEvent={handleSelectEventAndFocus}
@@ -1137,6 +1138,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                     selectedDate={selectedDate}
                     onSelectDate={setSelectedDate}
                     events={filteredEvents}
+                    tasks={tasks}
                     visibleLayers={visibleLayers}
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
@@ -1157,6 +1159,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                       setSelectedEventId(null)
                     }}
                     events={filteredEvents}
+                    tasks={tasks}
                     visibleLayers={visibleLayers}
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
@@ -1174,6 +1177,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                       setSelectedEventId(null)
                     }}
                     events={filteredEvents}
+                    tasks={tasks}
                     visibleLayers={visibleLayers}
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
@@ -1191,6 +1195,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                       setSelectedEventId(null)
                     }}
                     events={filteredEvents}
+                    tasks={tasks}
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
                     onSelectEvent={handleSelectEventAndFocus}

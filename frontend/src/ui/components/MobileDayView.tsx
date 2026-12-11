@@ -1,12 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
-import { type CalendarEvent, type EnergyLayer } from '../types/calendar';
+import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatHour12h, formatMonthDay, formatSignedSpoons, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface MobileDayViewProps {
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
+  tasks?: TaskItem[];
   visibleLayers: Record<EnergyLayer, boolean>;
   dailyCapacity: number;
   selectedEventId: string | null;
@@ -22,6 +23,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   selectedDate,
   onSelectDate,
   events,
+  tasks = [],
   visibleLayers,
   dailyCapacity,
   selectedEventId,
@@ -55,7 +57,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             const d = parseIsoDate(iso);
             const isActive = iso === selectedDate;
             const isDayToday = iso === TODAY_ISO;
-            const summary = calculateDaySpoons(events, iso, dailyCapacity);
+            const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
             const tone = getSpoonMeterTone(summary, dailyCapacity);
 
             return (

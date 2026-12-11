@@ -120,7 +120,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
       <div
         className={`hidden md:flex fixed bottom-4 z-20 justify-center pointer-events-none transition-[left,right] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
           sidebarOpen ? 'left-[72px] lg:left-[272px]' : 'left-[72px]'
-        } ${rightPanelOpen ? 'right-4 xl:right-[336px]' : 'right-4 xl:right-[72px]'}`}
+        } ${rightPanelOpen ? 'right-4 md:right-[72px] lg:right-[336px]' : 'right-4 md:right-[72px] lg:right-[72px]'}`}
       >
         <article className="pointer-events-auto w-full max-w-3xl px-4 py-2 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg flex items-center justify-between gap-3">
           <div className="flex items-center gap-gutter-sm lg:gap-gutter-md flex-1 min-w-0">

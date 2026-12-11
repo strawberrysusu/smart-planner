@@ -1,12 +1,13 @@
 import React from 'react';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
-import { type CalendarEvent, type EnergyLayer } from '../types/calendar';
+import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface WeekTimeGridProps {
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
+  tasks?: TaskItem[];
   visibleLayers: Record<EnergyLayer, boolean>;
   dailyCapacity: number;
   selectedEventId: string | null;
@@ -24,6 +25,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   selectedDate,
   onSelectDate,
   events,
+  tasks = [],
   visibleLayers,
   dailyCapacity,
   selectedEventId,
@@ -54,7 +56,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           const dayLabel = WEEKDAY_LABELS[d.getDay()];
           const isToday = iso === TODAY_ISO;
           const isSelected = iso === selectedDate;
-          const summary = calculateDaySpoons(events, iso, dailyCapacity);
+          const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
           const tone = getSpoonMeterTone(summary, dailyCapacity);
 
           const netStress = Math.round((summary.drain - summary.recovery) * 10) / 10;

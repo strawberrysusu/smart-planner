@@ -1,5 +1,5 @@
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
-import { type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type ColorLabelKey, type DaySpoonSummary, type EnergyLayer, type MemberConfig, type MemberId } from '../types/calendar';
+import { type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type ColorLabelKey, type DaySpoonSummary, type EnergyLayer, type MemberConfig, type MemberId, type TaskItem } from '../types/calendar';
 
 // 서버에서 받은 라벨·팀원 목록을 화면 전체가 같이 쓴다.
 // PlannerApp 이 달력을 그리기 전에 setCalendarConfig 로 바꿔 둔다.
@@ -309,9 +309,13 @@ export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLab
 export function calculateDaySpoons(
   events: CalendarEvent[],
   dateIso: string,
-  dailyCapacity: number
+  dailyCapacity: number,
+  tasks: TaskItem[] = []
 ): DaySpoonSummary {
   const dayEvents = events.filter((ev) => ev.date === dateIso && !ev.isAllDay);
+  // 마감일이 이 날인 할 일도 같은 스푼으로 계산한다.
+  // 이미 끝낸 일은 실제로 쓴 에너지가 아니라 "남은 부하"에서 빼 둔다.
+  const dayTasks = tasks.filter((task) => task.dueDate === dateIso && !task.completed);
   let drain = 0;
   let recovery = 0;
 
@@ -320,6 +324,14 @@ export function calculateDaySpoons(
       drain += ev.spoons;
     } else if (ev.spoons < 0) {
       recovery += Math.abs(ev.spoons);
+    }
+  }
+
+  for (const task of dayTasks) {
+    if (task.spoons > 0) {
+      drain += task.spoons;
+    } else if (task.spoons < 0) {
+      recovery += Math.abs(task.spoons);
     }
   }
 
@@ -342,7 +354,8 @@ export function calculateDaySpoons(
 export function calculateWeekSpoons(
   events: CalendarEvent[],
   weekDates: string[],
-  dailyCapacity: number
+  dailyCapacity: number,
+  tasks: TaskItem[] = []
 ): {
   totalLoad: number;
   totalDrain: number;
@@ -357,7 +370,7 @@ export function calculateWeekSpoons(
   let totalDrain = 0;
   let totalRecovery = 0;
   for (const d of weekDates) {
-    const summary = calculateDaySpoons(events, d, dailyCapacity);
+    const summary = calculateDaySpoons(events, d, dailyCapacity, tasks);
     totalLoad += summary.netLoad;
     totalDrain += summary.drain;
     totalRecovery += summary.recovery;

@@ -1,12 +1,13 @@
 import React from 'react';
 import { TODAY_ISO } from '../data/seedEvents';
-import { type CalendarEvent } from '../types/calendar';
+import { type CalendarEvent, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatSpoonCount, formatTime12h, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface MonthViewProps {
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
+  tasks?: TaskItem[];
   dailyCapacity: number;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent) => void;
@@ -18,6 +19,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   selectedDate,
   onSelectDate,
   events,
+  tasks = [],
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
@@ -57,7 +59,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               if (Boolean(a.isAllDay) !== Boolean(b.isAllDay)) return a.isAllDay ? -1 : 1;
               return a.startTime.localeCompare(b.startTime);
             });
-          const summary = calculateDaySpoons(events, cell.iso, dailyCapacity);
+          const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
           const tone = getSpoonMeterTone(summary, dailyCapacity);
           const hasActivity = summary.drain > 0 || summary.recovery > 0;
 

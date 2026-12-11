@@ -31,7 +31,6 @@ interface TopBarProps {
   onOpenProfile: () => void;
   activeMembers: Record<MemberId, boolean>;
   onToggleMember: (memberId: MemberId) => void;
-  onOpenSchedulePanel: () => void;
   members?: MemberConfig[];
   profileInitial?: string;
   notificationSlot?: React.ReactNode;
@@ -70,7 +69,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenProfile,
   activeMembers,
   onToggleMember,
-  onOpenSchedulePanel,
   members = MEMBER_CONFIGS,
   profileInitial = '나',
   notificationSlot,
@@ -358,7 +356,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     수치 의미
                   </span>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
-                    업무·협업으로 쌓이는 스트레스(<strong className="font-mono text-light-on-surface dark:text-dark-on-surface">+</strong>)에서 산책·휴식으로 해소한 수치(<strong className="font-mono text-light-tertiary dark:text-dark-tertiary">-</strong>)를 뺀 일별 순 부하를 합산해, 주간 기준({dailyCapacity} 스푼 × 5일 = {weeklyCapacity})과 비교합니다.
+                    일정과 할 일로 쌓이는 스트레스(<strong className="font-mono text-light-on-surface dark:text-dark-on-surface">+</strong>)에서 산책·휴식으로 해소한 수치(<strong className="font-mono text-light-tertiary dark:text-dark-tertiary">-</strong>)를 뺀 일별 순 부하를 합산해, 주간 기준({dailyCapacity} 스푼 × 5일 = {weeklyCapacity})과 비교합니다.
                   </p>
                 </div>
 
@@ -540,21 +538,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="hidden md:inline">할 일</span>
           </button>
         </div>
-
-        {/* Tablet/Mobile Day Schedule Drawer Button (hidden on xl where inline right panel exists) */}
-        {activeSection === 'calendar' && (
-          <button
-            type="button"
-            onClick={onOpenSchedulePanel}
-            aria-label="일정 패널 열기"
-            title="오늘 일정"
-            className="xl:hidden inline-flex items-center justify-center w-8 h-8 md:w-9 md:h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
-          >
-            <span className="material-symbols-outlined text-[18px] md:text-[20px]" aria-hidden="true">
-              view_sidebar
-            </span>
-          </button>
-        )}
 
         {/* Search Button */}
         <button
