@@ -162,7 +162,8 @@ export function memberFromUser(
   index = 0,
   isMe = false
 ): MemberConfig {
-  const avatarText = user.nickname.trim().slice(0, 1) || '?';
+  // 내 일정은 '나'로 표시해 팀 달력에서 팀원 일정과 한눈에 구분한다
+  const avatarText = isMe ? '나' : user.nickname.trim().slice(0, 1) || '?';
   return {
     id: String(user.id),
     name: isMe ? `${user.nickname} (나)` : user.nickname,

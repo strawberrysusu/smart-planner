@@ -35,6 +35,13 @@ interface SidebarContentProps {
   onOpenPanel?: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'settings') => void;
   onLogout?: () => void;
   vocaUrl?: string;
+  /** 팀 달력: 내 일정 / 팀원 일정을 따로 켜고 끈다 */
+  showMyEvents?: boolean;
+  showTeamEvents?: boolean;
+  myEventCount?: number;
+  teamEventCount?: number;
+  onToggleMyEvents?: () => void;
+  onToggleTeamEvents?: () => void;
   onCloseDrawer?: () => void;
   isDrawer?: boolean;
 }
@@ -67,6 +74,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   onOpenPanel,
   onLogout,
   vocaUrl = '',
+  showMyEvents = true,
+  showTeamEvents = true,
+  myEventCount = 0,
+  teamEventCount = 0,
+  onToggleMyEvents,
+  onToggleTeamEvents,
   onCloseDrawer,
   isDrawer = false,
 }) => {
@@ -548,6 +561,74 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               })}
             </div>
           </section>
+
+          {/* 팀 달력: 내 일정 / 팀원 일정 켜고 끄기 */}
+          {calendarScope === 'team' && (onToggleMyEvents || onToggleTeamEvents) && (
+            <section aria-label="일정 구분" className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">
+              <div className="flex items-center justify-between px-1">
+                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  일정 구분
+                </span>
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {myEventCount + teamEventCount}개
+                </span>
+              </div>
+
+              <button
+                type="button"
+                aria-pressed={showMyEvents}
+                onClick={onToggleMyEvents}
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+                  showMyEvents
+                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                    : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[11px] shrink-0">
+                    나
+                  </span>
+                  <span className="font-body text-body-sm truncate">내 일정</span>
+                </span>
+                <span className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono text-mono-sm tabular-nums opacity-80">{myEventCount}</span>
+                  <span className={`material-symbols-outlined text-[16px] ${showMyEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'}`} aria-hidden="true">
+                    {showMyEvents ? 'check_box' : 'check_box_outline_blank'}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-pressed={showTeamEvents}
+                onClick={onToggleTeamEvents}
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+                  showTeamEvents
+                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                    : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
+                }`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft shrink-0">
+                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                      groups
+                    </span>
+                  </span>
+                  <span className="font-body text-body-sm truncate">팀원 일정</span>
+                </span>
+                <span className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono text-mono-sm tabular-nums opacity-80">{teamEventCount}</span>
+                  <span className={`material-symbols-outlined text-[16px] ${showTeamEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'}`} aria-hidden="true">
+                    {showTeamEvents ? 'check_box' : 'check_box_outline_blank'}
+                  </span>
+                </span>
+              </button>
+
+              <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 각자의 라벨 색으로 보여요.
+              </p>
+            </section>
+          )}
 
           {/* Member & Virtual Member Filter */}
           <section

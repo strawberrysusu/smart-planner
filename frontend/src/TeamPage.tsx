@@ -68,7 +68,7 @@ function useWhenBack(onBack: () => void, enabled: boolean) {
 
 // 팀 화면. 팀이 없으면 만들기·들어가기, 있으면 초대 코드와 팀 캘린더.
 // meId = 로그인한 회원 번호 (팀 캘린더에서 내 일정을 알아보려고 쓴다)
-function TeamPage({ meId }: { meId: number }) {
+function TeamPage({ meId, onAddEvent }: { meId: number; onAddEvent: (date: string) => void }) {
   // 내 팀. undefined = 확인 중이거나 확인하지 못함, null = 팀 없음
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
   // 내 팀을 받아 오지 못했을 때의 까닭 (null = 실패 아님). 이때는 "다시 시도" 버튼을 같이 보여 준다 (독립 리뷰 C9)
@@ -261,6 +261,9 @@ function TeamPage({ meId }: { meId: number }) {
         <p className="sub small">
           팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.
         </p>
+        <p className="sub small">
+          할 일은 이 브라우저에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.
+        </p>
         {/* key: 초대 코드가 바뀌면(다른 팀) 이 칸을 새로 만들어서, 예전 팀 코드를 복사했다는 "복사했어요"가 남지 않게 한다 (독립 리뷰 C7) */}
         <InviteCode key={team.inviteCode} code={team.inviteCode} />
         <h3 className="font-title text-title-sm">팀원 {team.members.length}명</h3>
@@ -296,6 +299,7 @@ function TeamPage({ meId }: { meId: number }) {
         onMembers={updateMembers}
         onTeamChanged={teamChanged}
         infoSlot={teamInfo}
+        onAddEvent={onAddEvent}
       />
     </>
   )
@@ -446,9 +450,10 @@ type TeamCalendarProps = {
   onMembers: (members: Member[]) => void // 받아 온 팀원 목록을 알려 준다
   onTeamChanged: (reason: string) => void // 서버가 다른 팀의 달력이나 404 를 줬을 때 (다른 화면에서 팀이 바뀜)
   infoSlot: ReactNode // 오른쪽 패널 아래에 붙일 팀 정보 카드
+  onAddEvent: (date: string) => void // 내 달력에 일정을 추가한다 (팀원에게 함께 보인다)
 }
 
-function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot }: TeamCalendarProps) {
+function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot, onAddEvent }: TeamCalendarProps) {
   const today = todayKey()
   const [year, setYear] = useState(() => Number(today.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
@@ -635,7 +640,7 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot }: TeamCa
           </div>
 
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            팀 달력은 읽기만 해요. 일정을 고치려면 내 달력에서 바꿔 주세요.
+            일정을 고치거나 지우려면 팀 달력으로 돌아가 내 일정을 열어 주세요.
           </p>
         </>
       ) : (
@@ -706,6 +711,9 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot }: TeamCa
             <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
               일정
             </span>
+            <p className="m-0 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              팀 달력은 팀원 각자의 일정을 모아 보여 줘요. 내 달력에 일정을 넣으면 팀원에게도 함께 보여요.
+            </p>
             {dayEvents.length === 0 ? (
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {formatMonthDay(selected)}에는 예정된 일정이 없습니다.
@@ -770,6 +778,16 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot }: TeamCa
         <div className="flex items-center gap-1">
           <button
             type="button"
+            onClick={() => onAddEvent(selected)}
+            className="inline-flex items-center gap-1 px-3 min-h-[34px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors mr-1"
+          >
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+              add
+            </span>
+            내 일정 추가
+          </button>
+          <button
+            type="button"
             onClick={() => moveMonth(-1)}
             aria-label="이전 달"
             className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
@@ -826,9 +844,7 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged, infoSlot }: TeamCa
               dailyCapacity={dailyCapacity}
               selectedEventId={selectedEventId}
               onSelectEvent={(ev) => setSelectedEventId(ev.id)}
-              onCreateOnDate={() => {
-                // 팀 달력은 읽기만 한다. 새 일정은 내 달력에서 넣는다
-              }}
+              onCreateOnDate={(iso) => onAddEvent(iso)}
               onOpenScheduleForDate={setSelected}
               flushBottom
             />

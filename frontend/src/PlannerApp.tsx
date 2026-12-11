@@ -160,6 +160,9 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   })
   const [activeCalendars, setActiveCalendars] = useState<Record<string, boolean>>({})
   const [activeMembers, setActiveMembers] = useState<Record<string, boolean>>({})
+  // 팀 달력에서 "내 일정"과 "팀원 일정"을 따로 켜고 끈다 (구분이 분명하도록)
+  const [showMyEvents, setShowMyEvents] = useState(true)
+  const [showTeamEvents, setShowTeamEvents] = useState(true)
   const [walkAdded, setWalkAdded] = useState<boolean>(() => {
     try {
       return localStorage.getItem(STORAGE_WALK_KEY) === 'true'
@@ -297,6 +300,12 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [searchOpen])
 
+  // 내 라벨. 팀 달력에서 일정을 만들 때도 이 라벨만 고를 수 있다 (남의 라벨 번호는 쓸 수 없다)
+  const personalCategories = useMemo<CalendarCategoryConfig[]>(
+    () => (personal?.labels ?? []).map(categoryFromLabel),
+    [personal]
+  )
+
   const categories = useMemo<CalendarCategoryConfig[]>(() => {
     if (scope === 'team') {
       if (!teamMonth) return team?.members.length ? [] : []
@@ -376,15 +385,33 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     })
   }, [scope, teamMonth, personal, notes, me.id])
 
+  // 팀 달력에서 내 일정/팀원 일정을 따로 보이거나 숨긴다. 내 달력에서는 그대로 전부 보인다
+  const scopedEvents = useMemo(() => {
+    if (scope !== 'team') return events
+    return events.filter((ev) => {
+      const isMine = ev.members?.includes(String(me.id)) ?? false
+      return isMine ? showMyEvents : showTeamEvents
+    })
+  }, [events, scope, showMyEvents, showTeamEvents, me.id])
+
+  const myEventCount = useMemo(
+    () => (scope === 'team' ? events.filter((ev) => ev.members?.includes(String(me.id))).length : 0),
+    [events, scope, me.id]
+  )
+  const teamEventCount = useMemo(
+    () => (scope === 'team' ? events.filter((ev) => !ev.members?.includes(String(me.id))).length : 0),
+    [events, scope, me.id]
+  )
+
   const filteredEvents = useMemo(
     () =>
-      filterCalendarEvents(events, {
+      filterCalendarEvents(scopedEvents, {
         visibleLayers,
         activeCalendars,
         activeMembers,
         showHolidays,
       }),
-    [events, visibleLayers, activeCalendars, activeMembers, showHolidays]
+    [scopedEvents, visibleLayers, activeCalendars, activeMembers, showHolidays]
   )
 
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate])
@@ -412,15 +439,17 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   }, [filteredEvents, weekDates])
 
   const dayLabelId = useMemo(() => {
-    if (scope !== 'personal' || !personal) return null
+    if (!personal) return null
     const found = personal.dayLabels.find((d) => d.date === selectedDate)
     return found ? String(found.labelId) : null
-  }, [scope, personal, selectedDate])
+  }, [personal, selectedDate])
 
   // 팀 달력의 오른쪽 패널: 고른 날짜에 팀원마다 붙인 라벨 (읽기만)
   const teamDayLabels = useMemo(() => {
     if (scope !== 'team' || !teamMonth) return []
-    return teamMonth.members.map((member) => {
+    return teamMonth.members
+      .filter((member) => (member.userId === me.id ? showMyEvents : showTeamEvents))
+      .map((member) => {
       const label = labelOn(member.labels, member.dayLabels, selectedDate)
       const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
       const config = members.find((m) => m.id === String(member.userId))
@@ -431,9 +460,9 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         swatchClass: category?.swatchClass ?? '',
         avatarText: config?.avatarText,
         badgeClass: config?.badgeClass ?? '',
-      }
-    })
-  }, [scope, teamMonth, selectedDate, categories, members])
+        }
+      })
+  }, [scope, teamMonth, selectedDate, categories, members, me.id, showMyEvents, showTeamEvents])
 
   const taskCompletedCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks])
 
@@ -478,12 +507,20 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     else setDrawerOpen((prev) => !prev)
   }
 
+  // 팀 달력의 일정 번호(t-내번호-일정번호)에서 내 일정 번호만 꺼낸다.
+  // 남의 일정이거나 번호가 없으면(비공개 일정) null → 고치거나 지울 수 없다
+  const myScheduleIdFromEvent = (eventId: string): number | null => {
+    const prefix = `t-${me.id}-`
+    if (!eventId.startsWith(prefix)) return null
+    const rest = eventId.slice(prefix.length)
+    return /^\d+$/.test(rest) ? Number(rest) : null
+  }
+
+  // 팀 달력에서도 내 일정은 바로 추가할 수 있다. 팀 달력은 팀원 각자의 일정을 모아 보여 주는 곳이라
+  // "팀 일정"을 따로 만들지 않고, 내 달력에 넣은 일정이 팀원에게 함께 보인다
   const openCreateModal = (dateIso = selectedDate, hour = 10, defaultTitle = '') => {
-    if (scope === 'team') {
-      setScope('personal')
-      setToastMessage('팀 달력에서는 읽기만 해요. 내 일정으로 추가할게요.')
-    }
     setEditingEvent(null)
+    setSelectedEventId(null)
     setModalDefaultDate(dateIso)
     setModalDefaultHour(hour)
     setModalDefaultTitle(defaultTitle)
@@ -492,7 +529,16 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
   const openEditModal = (event: CalendarEvent) => {
     if (scope === 'team') {
-      setToastMessage('팀 달력에서는 일정을 고칠 수 없어요. 내 달력에서 고쳐 주세요.')
+      const mine = myScheduleIdFromEvent(event.id)
+      if (mine === null) {
+        setToastMessage('팀원의 일정은 고칠 수 없어요. 내 일정만 고칠 수 있어요.')
+        return
+      }
+      // 내 일정은 내 달력의 일정 번호(s-번호)로 바꿔서 같은 저장 경로를 쓴다
+      setEditingEvent({ ...event, id: `s-${mine}` })
+      setModalDefaultDate(event.date)
+      setModalDefaultTitle('')
+      setEventModalOpen(true)
       return
     }
     setEditingEvent(event)
@@ -652,18 +698,35 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
     setBusy(false)
     setSelectedDate(data.date)
-    setSelectedEventId(saved ? `s-${saved.id}` : null)
+    setSelectedEventId(
+      saved ? (scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`) : null
+    )
     setRightPanelOpen(true)
-    setToastMessage(existingId ? '일정을 저장했어요.' : '일정을 추가했어요.')
+    if (scope === 'team') {
+      setToastMessage(
+        existingId ? '일정을 저장했어요. 팀 달력에도 반영돼요.' : '팀 달력에 함께 보이도록 내 일정으로 추가했어요.'
+      )
+    } else {
+      setToastMessage(existingId ? '일정을 저장했어요.' : '일정을 추가했어요.')
+    }
     await reloadAfterChange()
   }
 
   async function handleDeleteEvent(eventId: string) {
-    if (scope === 'team' || !eventId.startsWith('s-')) {
-      setToastMessage('팀 달력에서는 일정을 지울 수 없어요. 내 달력에서 지워 주세요.')
+    let id: number | null = null
+    if (eventId.startsWith('s-')) {
+      id = Number(eventId.replace(/^s-/, ''))
+    } else if (scope === 'team') {
+      id = myScheduleIdFromEvent(eventId)
+      if (id === null) {
+        setToastMessage('팀원의 일정은 지울 수 없어요. 내 일정만 지울 수 있어요.')
+        return
+      }
+    }
+    if (id === null || !Number.isFinite(id)) {
+      setToastMessage('일정을 찾지 못했어요.')
       return
     }
-    const id = Number(eventId.replace(/^s-/, ''))
     const original = personal?.schedules.find((s) => s.id === id)
     if (!original) {
       setToastMessage('일정을 찾지 못했어요.')
@@ -678,7 +741,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       return
     }
     setSelectedEventId(null)
-    setToastMessage('일정을 지웠어요.')
+    setToastMessage(scope === 'team' ? '일정을 지웠어요. 팀 달력에서도 사라져요.' : '일정을 지웠어요.')
     await reloadAfterChange()
   }
 
@@ -702,16 +765,13 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   }
 
   const handleSidebarRecovery = () => {
-    if (scope === 'team') {
-      setToastMessage('회복 일정은 내 달력에 추가해요.')
-      setScope('personal')
-    }
+    // 팀 달력에서도 회복 일정은 내 달력에 들어가고, 팀원에게 함께 보인다
     void quickAddRecovery()
   }
 
   async function handleAddRestBuffer(targetEvent: CalendarEvent) {
-    if (scope === 'team') {
-      setToastMessage('휴식 버퍼는 내 달력의 일정에만 붙일 수 있어요.')
+    if (scope === 'team' && myScheduleIdFromEvent(targetEvent.id) === null) {
+      setToastMessage('휴식 버퍼는 내 일정에만 붙일 수 있어요.')
       return
     }
     const endMins = timeToMinutes(targetEvent.endTime)
@@ -1014,10 +1074,20 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                 onChangeScope={(next) => {
                   setScope(next)
                   setSelectedEventId(null)
+                  if (next === 'team') {
+                    setShowMyEvents(true)
+                    setShowTeamEvents(true)
+                  }
                 }}
                 onOpenPanel={setFeaturePanel}
                 onLogout={onLogout}
                 vocaUrl={VOCA_URL}
+                showMyEvents={showMyEvents}
+                showTeamEvents={showTeamEvents}
+                myEventCount={myEventCount}
+                teamEventCount={teamEventCount}
+                onToggleMyEvents={() => setShowMyEvents((prev) => !prev)}
+                onToggleTeamEvents={() => setShowTeamEvents((prev) => !prev)}
               />
             </div>
           </div>
@@ -1082,6 +1152,48 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                   className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:underline"
                 >
                   내 달력으로 돌아가기
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 팀 달력: 내 일정과 팀원 일정을 따로 켜고 끈다 (구분을 분명히) */}
+          {scope === 'team' && activeSection === 'calendar' && team && (
+            <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface shrink-0">
+              <span className="flex items-center gap-1.5 min-w-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
+                  groups
+                </span>
+                <span className="truncate">팀 달력 · {team.name}</span>
+              </span>
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  aria-pressed={showMyEvents}
+                  onClick={() => setShowMyEvents((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
+                    showMyEvents
+                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
+                  내 일정
+                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{myEventCount}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={showTeamEvents}
+                  onClick={() => setShowTeamEvents((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
+                    showTeamEvents
+                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
+                  }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true" />
+                  팀원 일정
+                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{teamEventCount}</span>
                 </button>
               </div>
             </div>
@@ -1307,10 +1419,20 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
             onChangeScope={(next) => {
               setScope(next)
               setSelectedEventId(null)
+              if (next === 'team') {
+                setShowMyEvents(true)
+                setShowTeamEvents(true)
+              }
             }}
             onOpenPanel={setFeaturePanel}
             onLogout={onLogout}
             vocaUrl={VOCA_URL}
+            showMyEvents={showMyEvents}
+            showTeamEvents={showTeamEvents}
+            myEventCount={myEventCount}
+            teamEventCount={teamEventCount}
+            onToggleMyEvents={() => setShowMyEvents((prev) => !prev)}
+            onToggleTeamEvents={() => setShowTeamEvents((prev) => !prev)}
             onCloseDrawer={() => setDrawerOpen(false)}
             isDrawer
           />
@@ -1344,7 +1466,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         defaultDate={modalDefaultDate}
         defaultStartHour={modalDefaultHour}
         defaultTitle={modalDefaultTitle}
-        categories={categories.filter((c) => c.id !== 'none')}
+        categories={personalCategories}
         defaultCalendarId={dayLabelId}
         onClose={() => setEventModalOpen(false)}
         onSave={handleSaveEvent}
@@ -1386,7 +1508,20 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
           aria-label="더 보기"
         >
           <div className="feature-shell-inner">
-            {featurePanel === 'team' && <TeamPage meId={me.id} />}
+            {featurePanel === 'team' && (
+              <TeamPage
+                meId={me.id}
+                onAddEvent={(date) => {
+                  // 팀 관리에서 "내 일정 추가"를 누르면 팀 달력으로 돌아가 일정 만들기 창을 연다.
+                  // 팀 달력은 각자의 일정을 모아 보여 주므로, 내 달력에 넣은 일정이 팀원에게 함께 보인다
+                  closeFeaturePanel()
+                  setScope('team')
+                  setActiveSection('calendar')
+                  setSelectedDate(date)
+                  openCreateModal(date, 10)
+                }}
+              />
+            )}
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
             {featurePanel === 'recommend' && <RecommendPage />}
