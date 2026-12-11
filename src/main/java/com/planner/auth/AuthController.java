@@ -17,7 +17,6 @@ import com.planner.common.TooManyAttempts;
 import com.planner.user.User;
 
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.http.HttpServletResponse;
 
 // 가입, 로그인, 내 정보, 로그아웃 요청을 받는 곳. 주소는 전부 /api/auth 로 시작한다
@@ -111,19 +110,7 @@ public class AuthController {
         }
 
         loginAttemptLimiter.loginSucceeded(email, ip);
-        HttpSession previous = httpRequest.getSession(false);
-        String previousHash = null;
-        if (previous != null) {
-            synchronized (previous) {
-                try { previousHash = (String) previous.getAttribute(LoginSession.DEVICE_HASH); }
-                catch (IllegalStateException expired) { /* the presented cookie is still revoked below */ }
-            }
-        }
-        String presented = PersistentLoginService.presented(httpRequest);
-        String token = devices.replace(user, Boolean.TRUE.equals(request.rememberMe()), previousHash,
-                PersistentLoginService.hash(presented));
-        LoginSession.start(httpRequest, user.getId(), user.getSessionVersion(), PersistentLoginService.hash(token), clock.millis());
-        if (token != null || presented != null || previousHash != null) devices.writeCookie(httpRequest, response, token);
+        SessionIssuer.start(user, Boolean.TRUE.equals(request.rememberMe()), httpRequest, response, devices, clock);
         return ResponseEntity.ok(UserResponse.from(user));
     }
 

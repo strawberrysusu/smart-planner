@@ -7,6 +7,8 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+import com.planner.auth.GoogleLoginConfig;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -18,19 +20,26 @@ import jakarta.servlet.http.HttpServletResponse;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class SecurityHeadersFilter extends OncePerRequestFilter {
 
-    // 이 사이트의 화면이 불러와도 되는 것: 우리 서버의 파일만. 다른 사이트의 스크립트·글꼴·이미지는 막는다.
-    // frame-ancestors 'none' = 다른 사이트가 우리 화면을 자기 화면 안에(iframe) 넣지 못한다
-    public static final String CONTENT_SECURITY_POLICY = String.join("; ",
-            "default-src 'self'",
-            "script-src 'self'",
-            "style-src 'self'",
-            "img-src 'self' data:",
-            "font-src 'self'",
-            "connect-src 'self'",
-            "object-src 'none'",
-            "base-uri 'self'",
-            "form-action 'self'",
-            "frame-ancestors 'none'");
+    private final GoogleLoginConfig googleLogin;
+
+    public SecurityHeadersFilter(GoogleLoginConfig googleLogin) {
+        this.googleLogin = googleLogin;
+    }
+
+    // 기본값은 기존 self-only 정책. Google을 사용할 때에도 GIS에 필요한 경로만 허용한다.
+    public static final String CONTENT_SECURITY_POLICY = contentPolicy(false);
+    static final String GOOGLE_CONTENT_SECURITY_POLICY = contentPolicy(true);
+
+    private static String contentPolicy(boolean google) {
+        String gsi = " https://accounts.google.com/gsi/";
+        return String.join("; ", "default-src 'self'",
+                "script-src 'self'" + (google ? gsi + "client" : ""),
+                "style-src 'self'" + (google ? gsi + "style" : ""),
+                "img-src 'self' data:", "font-src 'self'",
+                "connect-src 'self'" + (google ? gsi : ""),
+                "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'")
+                + (google ? "; frame-src 'self'" + gsi : "");
+    }
 
     // https 로 들어온 요청에만 붙인다. "앞으로 1년 동안 이 주소는 https 로만 열어라" 라는 뜻이다
     public static final String STRICT_TRANSPORT_SECURITY = "max-age=31536000";
@@ -44,7 +53,9 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         response.setHeader("X-Frame-Options", "DENY");
         // 다른 사이트로 넘어갈 때 우리 주소 전체가 아니라 사이트 이름만 알려 준다
         response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-        response.setHeader("Content-Security-Policy", CONTENT_SECURITY_POLICY);
+        boolean google = googleLogin.enabled();
+        response.setHeader("Content-Security-Policy", google ? GOOGLE_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY);
+        if (google) response.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
 
         // API 의 답(내 일정, 이메일, 팀원 일정 같은 개인 정보)은 브라우저가 디스크에 저장해 두지 않게 한다.
         // 학원 PC 처럼 여럿이 쓰는 컴퓨터에서 로그아웃한 뒤에도 캐시 파일에 남는 일을 막는다 (독립 리뷰 A8·D14).

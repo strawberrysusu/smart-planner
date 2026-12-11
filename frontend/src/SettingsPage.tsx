@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type User } from './api'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
+import GoogleAuth from './GoogleAuth'
 import { letterLimit } from './letters'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
@@ -93,6 +94,7 @@ function SettingsPage({ onMeChange, onBack }: Props) {
         <div className="settings">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm />
+          <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} />
           <SituationForm
             data={data}
             onSaved={(user) => patchUser(user.id, { situation: user.situation })}

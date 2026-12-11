@@ -181,11 +181,33 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 
 // 로그인 상태와 상관없이 쓰는 주소. 이 주소들의 401 은 "로그인이 풀렸다"는 뜻이 아니다 (틀린 비밀번호, 이미 로그아웃함 등)
 function isAuthPath(path: string) {
-  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
+  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup' || path === '/api/auth/google/login'
 }
 
 export function login(email: string, password: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/login', { email, password, rememberMe })
+}
+
+export type GooglePurpose = 'login' | 'link'
+
+export function googleConfig() {
+  return api<{ enabled: boolean; clientId: string | null }>('GET', '/api/auth/google/config', undefined, { background: true })
+}
+
+export function googleStatus() {
+  return api<{ linked: boolean }>('GET', '/api/auth/google/status', undefined, { background: true })
+}
+
+export function googleNonce(purpose: GooglePurpose) {
+  return api<{ nonce: string }>('POST', '/api/auth/google/nonce', { purpose })
+}
+
+export function googleLogin(credential: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/google/login', { credential, rememberMe })
+}
+
+export function googleLink(credential: string) {
+  return api<null>('POST', '/api/auth/google/link', { credential })
 }
 
 // 시작·복귀는 사람의 요청이다. 자동 재확인은 유휴 세션이나 기기 쿠키를 연장하지 않는다.
@@ -301,7 +323,8 @@ async function send<T>(
     if (sentAs !== currentUserId) {
       return staleResult()
     }
-    if (check === 'same' && mayRetry) {
+    // Google 연결은 1회용 증명을 쓰므로 세션만 확인하고, 새 nonce로 사용자가 재시도한다.
+    if (check === 'same' && mayRetry && path !== '/api/auth/google/link') {
       return send<T>(method, path, body, options, false)
     }
     if (check === 'other') {

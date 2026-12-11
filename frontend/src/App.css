@@ -1797,3 +1797,17 @@ a.menu-item {
     gap: 12px;
   }
 }
+
+.card .google-auth {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e2e2;
+}
+.google-auth > p { margin: 8px 0; }
+.google-button-host:not(:empty) { display: flex; margin: 12px 0; }
+.card .google-button-host { justify-content: center; }
+.card .google-auth button.btn-secondary {
+  color: #181a1a;
+  background: #fff;
+  border: 1px solid #b9bdc4;
+}
