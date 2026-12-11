@@ -50,3 +50,6 @@ out/
 
 # 깃허브 Actions 가 빌드할 때 만드는 빌드 번호 파일 (사이트의 /version.json). 저장소에 올리지 않는다
 /frontend/public/version.json
+
+# Local-only preview: H2 data, synthetic demo identity, server logs.
+/.local-preview/
