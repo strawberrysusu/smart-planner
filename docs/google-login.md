@@ -62,9 +62,9 @@ curl -fsS --max-time 10 -D - -o /dev/null https://smart-planner.duckdns.org/ |
   grep -Ei '^(Content-Security-Policy|Cross-Origin-Opener-Policy|X-Frame-Options|Strict-Transport-Security):'
 ```
 
-- **꺼짐 확인:** 두 주소의 `/api/auth/google/config`가 `enabled:false`이고 ID가 비어 있어야 합니다. 새 브라우저 탭의 로그인 화면에 Google 버튼이 없고 Google 로그인 스크립트 요청도 없어야 합니다. `SET` 검사 대신 `jq -e '.enabled == false and ((.clientId // "") == "")'`로 공개 JSON을 판정합니다.
+- **꺼짐 확인:** 두 주소의 `/api/auth/google/config`가 `enabled:false`이고 ID가 비어 있어야 합니다. 이메일 로그인 아래의 **Google로 로그인** 버튼은 표시되지만 비활성이며, 이메일 로그인을 이용하라는 안내가 보입니다. Google 로그인 스크립트·인증 요청은 없어야 합니다. `SET` 검사 대신 `jq -e '.enabled == false and ((.clientId // "") == "")'`로 공개 JSON을 판정합니다.
 - **켜짐 확인:** 헤더의 CSP `script-src`에 `https://accounts.google.com/gsi/client`, `style-src`에 `https://accounts.google.com/gsi/style`, `frame-src`·`connect-src`에 `https://accounts.google.com/gsi/`가 있고, COOP는 `same-origin-allow-popups`여야 합니다. 이 헤더들은 **앱 `SecurityHeadersFilter`의 소관**입니다. Nginx에서 중복 추가하면 두 CSP가 동시에 적용되어 버튼이 막힐 수 있습니다. `unsafe-inline`, `unsafe-eval`, `*.google.com`, 전역 CORS 허용, `frame-ancestors`·`X-Frame-Options` 해제로 해결하지 않습니다. 꺼진 경우에는 기존 self 중심 CSP를 유지합니다.
-- **버튼 확인:** 새 브라우저 탭에서 HTTPS 사이트를 열고 이메일 방식도 보이는지, ‘Google 로그인 버튼 표시’를 누른 뒤 나타난 Google 공식 버튼에서 계정 선택 창이 열리는지 확인합니다. 여기까지는 로그인할 필요가 없습니다. 실제 계정 연결·가입·재로그인·로그인 유지 성공 여부는 별도로 허가된 테스트 환경·전용 계정에서 검증해야 합니다. ID 토큰, nonce, 쿠키를 로그·스크린샷에 남기지 않습니다.
+- **버튼 확인:** 새 브라우저 탭에서 HTTPS 사이트를 열고 이메일 방식도 보이는지, 이메일 로그인 아래 ‘Google로 로그인’을 누른 뒤 나타난 Google 공식 버튼에서 계정 선택 창이 열리는지 확인합니다. 여기까지는 로그인할 필요가 없습니다. 실제 계정 연결·가입·재로그인·로그인 유지 성공 여부는 별도로 허가된 테스트 환경·전용 계정에서 검증해야 합니다. ID 토큰, nonce, 쿠키를 로그·스크린샷에 남기지 않습니다.
 
 ## 실패 시와 되돌리기
 
