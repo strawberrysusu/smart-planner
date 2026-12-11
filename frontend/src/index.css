@@ -382,3 +382,10 @@ body {
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Date typography only: personal labels, event chips and time slots keep their own colors.
+   A selected/today marker can have an inverse background, so it needs a different red. */
+.kr-red-date { color: #ad2637; }
+.dark .kr-red-date { color: #ff9da4; }
+.kr-red-date-filled { color: #ffb3b8; }
+.dark .kr-red-date-filled { color: #982135; }

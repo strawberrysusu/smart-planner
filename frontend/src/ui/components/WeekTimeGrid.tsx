@@ -1,10 +1,12 @@
 import React from 'react';
+import { getKoreanDay } from '../../krCalendarDays';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface WeekTimeGridProps {
   selectedDate: string;
+  showHolidays?: boolean;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
   tasks?: TaskItem[];
@@ -23,6 +25,7 @@ const HOUR_HEIGHT = 60; // 1px per minute for true timebox proportions
 
 export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   selectedDate,
+  showHolidays = true,
   onSelectDate,
   events,
   tasks = [],
@@ -52,6 +55,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
 
         {weekDates.map((iso, idx) => {
           const d = parseIsoDate(iso);
+          const { isRed, holiday } = getKoreanDay(iso, showHolidays);
+          const dateLabel = `${formatFullDate(iso)}${holiday ? ` · ${holiday}` : ''}`;
           const dayNum = d.getDate();
           const dayLabel = WEEKDAY_LABELS[d.getDay()];
           const isToday = iso === TODAY_ISO;
@@ -65,12 +70,17 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               ? `-${formatSpoonCount(Math.abs(netStress))}`
               : formatSpoonCount(summary.netLoad);
 
+          const dateDescription = `${dateLabel} · ${tone.label} (${spoonText}/${dailyCapacity})`;
+
           return (
             <button
               key={iso}
               type="button"
               onClick={() => onSelectDate(iso)}
-              title={`${formatMonthDay(iso)} · ${tone.label} (${spoonText}/${dailyCapacity})`}
+              aria-label={dateDescription}
+              aria-current={isToday ? 'date' : undefined}
+              aria-pressed={isSelected}
+              title={dateDescription}
               className={`py-2 px-1.5 lg:px-2 flex flex-col items-center gap-1 transition-colors ${
                 idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
               } ${
@@ -81,12 +91,10 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
             >
               <div className="flex items-center gap-1 lg:gap-1.5">
                 <span
-                  className={`font-label text-label-sm ${
-                    isToday
-                      ? 'text-light-tertiary dark:text-dark-tertiary font-semibold'
-                      : d.getDay() === 0
-                        ? 'text-light-error dark:text-dark-error'
-                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  className={`font-label text-label-sm ${isToday ? 'font-semibold' : ''} ${
+                    isRed ? 'kr-red-date' : isToday
+                      ? 'text-light-tertiary dark:text-dark-tertiary'
+                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                   }`}
                 >
                   {dayLabel}
@@ -97,10 +105,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink px-2 py-0.5 rounded-full text-title-sm'
                       : isSelected
                         ? 'ring-1 ring-light-ink dark:ring-dark-ink text-light-on-surface dark:text-dark-on-surface px-2 py-0.5 rounded-full text-title-sm'
-                        : d.getDay() === 0
-                          ? 'text-light-error dark:text-dark-error'
-                          : 'text-light-on-surface dark:text-dark-on-surface'
-                  }`}
+                        : 'text-light-on-surface dark:text-dark-on-surface'
+                  } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
                 >
                   {dayNum}
                 </span>

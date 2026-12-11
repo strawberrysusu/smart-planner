@@ -435,9 +435,13 @@ button:disabled {
   background: var(--accent);
 }
 
-.cell.outside .cell-day {
+.cell.outside .cell-day:not(.kr-red-date) {
   color: #8a909c;
 }
+
+/* This older month grid uses light surfaces even inside the dark planner. */
+.month .kr-red-date { color: #ad2637; }
+.month .cell-day.today.kr-red-date { color: #ffb3b8; background: #571525; }
 
 /* 날짜 칸 안의 라벨 */
 .tag {

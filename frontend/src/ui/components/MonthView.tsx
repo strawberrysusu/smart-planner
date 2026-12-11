@@ -1,13 +1,15 @@
 import React from 'react';
+import { getKoreanDay } from '../../krCalendarDays';
 import { TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatSpoonCount, formatTime24h, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatTime24h, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface MonthViewProps {
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
   tasks?: TaskItem[];
+  showHolidays?: boolean;
   dailyCapacity: number;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent) => void;
@@ -22,6 +24,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   onSelectDate,
   events,
   tasks = [],
+  showHolidays = true,
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
@@ -44,8 +47,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
           <div
             key={day}
             className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${
-              idx === 0
-                ? 'text-light-error dark:text-dark-error'
+              idx === 0 || idx === 6
+                ? 'kr-red-date'
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
             }`}
           >
@@ -59,7 +62,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
         {cells.map((cell, idx) => {
           const isToday = cell.iso === TODAY_ISO;
           const isSelected = cell.iso === selectedDate;
-          const isSunday = idx % 7 === 0;
+          const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
+          const dateLabel = formatFullDate(cell.iso) + (holiday ? `, ${holiday}` : '');
           const dayEvents = [...events]
             .filter((ev) => ev.date === cell.iso)
             .sort((a, b) => {
@@ -88,19 +92,31 @@ export const MonthView: React.FC<MonthViewProps> = ({
               }`}
             >
               <div className="flex items-center justify-between gap-1">
-                <span
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSelectDate(cell.iso);
+                  }}
+                  aria-label={dateLabel}
+                  title={holiday ? dateLabel : undefined}
+                  aria-pressed={isSelected}
+                  aria-current={isToday ? 'date' : undefined}
                   className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                     isToday
                       ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
                       : isSelected
                         ? 'ring-1 ring-light-ink dark:ring-dark-ink text-light-on-surface dark:text-dark-on-surface'
-                        : isSunday
-                          ? 'text-light-error dark:text-dark-error'
-                          : 'text-light-on-surface dark:text-dark-on-surface'
-                  }`}
+                        : 'text-light-on-surface dark:text-dark-on-surface'
+                  } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
                 >
                   {cell.dayNum}
-                </span>
+                </button>
+                {holiday && (
+                  <span aria-hidden="true" title={holiday} className="kr-red-date min-w-0 flex-1 truncate font-label text-[10px]">
+                    {holiday}
+                  </span>
+                )}
 
                 {hasActivity && (
                   <div className="flex items-center gap-1 min-w-0">
