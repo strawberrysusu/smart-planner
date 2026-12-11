@@ -1,0 +1,298 @@
+/* The shell marks the primary calendar explicitly. Only secondary content
+   (including its loading and error states) receives these local tokens. */
+:is(main.card, main.survey, .bell, :where(.pentask-shell:not(.shell-calendar)) > .app-main) {
+  --sd-ink: #191c19;
+  --sd-muted: #575e5a;
+  --sd-paper: #fff;
+  --sd-wash: #f3f4f2;
+  --sd-line: #d6dad6;
+  --sd-field-line: #8b948e;
+  --sd-teal: #315b5b;
+  --sd-tint: #edf3f0;
+  --sd-danger: #873c38;
+  --text: var(--sd-ink);
+  --text-sub: var(--sd-muted);
+  --surface: var(--sd-paper);
+  --bg: var(--sd-wash);
+  --accent: var(--sd-teal);
+  color: var(--sd-ink);
+}
+
+/* Style the controls themselves, not every button in the shell. Keep the native
+   radio/checkbox, the hidden controls, the live regions and the timer animation. */
+:is(main.card, main.survey, :where(.pentask-shell:not(.shell-calendar)) > .app-main) {
+  & :is(input[type='text'], input[type='email'], input[type='password'], input[type='date'], input[type='time'], select, textarea) {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--sd-field-line);
+    border-radius: 9px;
+    background: var(--sd-paper);
+    color: var(--sd-ink);
+    font-size: 1rem;
+  }
+  & :is(input, textarea)::placeholder { color: #666e68; opacity: 1; }
+  & :is(input[type='radio'], input[type='checkbox']) { accent-color: var(--sd-teal); }
+  & :is(.btn-primary, .btn-secondary, .icon-button),
+  &:is(main.card) button:not(.link) {
+    box-sizing: border-box;
+    min-height: 44px;
+    border: 1px solid var(--sd-line);
+    border-radius: 999px;
+    background: var(--sd-paper);
+    color: var(--sd-ink);
+    font-size: .9rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+  & .btn-primary, &:is(main.card) button:not(.link) {
+    padding: 10px 20px;
+    border-color: var(--sd-ink);
+    background: var(--sd-ink);
+    color: white;
+  }
+  & .btn-secondary { padding: 10px 18px; }
+  & .icon-button { flex-shrink: 0; }
+  & .text-button, &:is(main.card) button.link {
+    min-height: 44px;
+    color: var(--sd-teal);
+    font-size: .875rem;
+    font-weight: 600;
+    text-underline-offset: 3px;
+  }
+  & .text-button.danger, & .error { color: var(--sd-danger); }
+  & .status { color: #335f4f; }
+  & :is(button, a, input, select, textarea):focus-visible {
+    outline: 2px solid var(--sd-teal);
+    outline-offset: 3px;
+  }
+  & .panel {
+    box-sizing: border-box;
+    min-width: 0;
+    padding: clamp(16px, 2vw, 24px);
+    gap: 14px;
+    border: 1px solid var(--sd-line);
+    border-radius: 13px;
+    background: var(--sd-paper);
+    box-shadow: none;
+  }
+  & h1, & .panel h2, & legend { letter-spacing: -.035em; overflow-wrap: anywhere; }
+  & .panel h2 { font-size: 1.0625rem; line-height: 1.4; }
+  & .panel h2 .small { font-weight: 500; font-variant-numeric: tabular-nums; }
+  & > .page-head { padding-inline-end: 0; }
+  & > .account-banner { margin-inline-end: 0; }
+  & .page-head h1 { font-size: clamp(1.45rem, 2.3vw, 1.875rem); line-height: 1.3; }
+  & :is(.notice, .notice-box) {
+    padding: 12px 14px;
+    border: 1px solid var(--sd-line);
+    border-radius: 9px;
+    background: var(--sd-wash);
+    color: var(--sd-ink);
+    line-height: 1.6;
+  }
+  & :is(.check, .choice, .segment, .color-choice) { min-width: 0; }
+  & :is(.error, .notice-box, .sub, .choice-name, .segment) { overflow-wrap: anywhere; }
+  & :is(.choice, .panel .choice) {
+    min-height: 48px;
+    box-sizing: border-box;
+    padding: 13px 14px;
+    border: 1px solid var(--sd-line);
+    border-radius: 11px;
+    background: var(--sd-paper);
+  }
+  & :is(.choice.on, .panel .choice.on) {
+    border-color: var(--sd-teal);
+    background: var(--sd-tint);
+  }
+  & .choice input { flex-shrink: 0; }
+  & .choice-body { min-width: 0; }
+  & .choice-name { font-size: .95rem; }
+  & :is(.mini-tag, .tag.inline) { border-radius: 999px; }
+  & .segmented {
+    box-sizing: border-box;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--sd-line);
+    border-radius: 22px;
+    background: var(--sd-wash);
+  }
+  & .segment {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 5px 9px;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    color: var(--sd-muted);
+    font-size: .875rem;
+    line-height: 1.3;
+  }
+  & .segment.on { border-color: var(--sd-ink); background: var(--sd-ink); color: white; }
+  & .segment.on input { accent-color: #658c80; }
+  & .color-choice { border-color: var(--sd-line); }
+  & .color-choice.on { background: var(--sd-tint); border-color: var(--sd-teal); box-shadow: none; }
+  & .color-choice:focus-within { outline: 2px solid var(--sd-teal); outline-offset: 3px; }
+  & :is(.pick-list, .goal-list, .question-list, .label-list, .team-day) > li { border-color: var(--sd-line); }
+  & :is(.pick-list, .goal-list, .question-list, .label-list, .team-day) > li:last-child { border-bottom: 0; }
+  @media (hover: hover) {
+    & .btn-primary:hover:not(:disabled), &:is(main.card) button:not(.link):hover:not(:disabled) { background: #333b36; }
+    & :is(.btn-secondary, .icon-button):hover:not(:disabled) { background: var(--sd-wash); border-color: var(--sd-field-line); }
+    & :is(.text-button, .link):hover:not(:disabled) { text-decoration-thickness: 2px; }
+  }
+}
+
+/* Sign-in, registration, startup and survey sit below the shared masthead. */
+:is(main.card, main.survey) {
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  margin: clamp(24px, 9vh, 96px) auto 32px;
+  padding: clamp(22px, 4vw, 36px);
+  background: var(--sd-paper);
+  border: 1px solid var(--sd-line);
+  border-radius: 16px;
+  text-align: start;
+}
+main.card { max-width: 420px; }
+main.card h1, main.survey h1 { font-size: clamp(1.55rem, 3vw, 1.875rem); line-height: 1.35; }
+main.card h1 { margin-bottom: 24px; }
+main.card form { gap: 16px; }
+main.card form button[type='submit'] { margin-top: 4px; }
+main.card button.link { margin: 8px 0 -8px; padding-inline: 0; }
+main.card > .error { margin-bottom: 16px; }
+main.survey { max-width: 704px; margin-block-start: clamp(20px, 5vh, 56px); }
+main.survey form { gap: 22px; }
+main.survey fieldset, .settings fieldset { min-inline-size: 0; }
+main.survey fieldset + fieldset { padding-top: 18px; border-top: 1px solid var(--sd-line); }
+main.survey .logout { align-self: center; }
+
+/* Components below occur only on these secondary routes. Do not change the
+   outer main width, sticky positioning, nav, or primary calendar styles. */
+.app-main :is(.recommend, .goals, .interview, .settings, .team-forms, .menu-list) {
+  box-sizing: border-box;
+  width: 100%;
+}
+.app-main :is(.recommend, .goals, .interview, .team-forms) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  align-items: start;
+  gap: 16px;
+  max-width: 1120px;
+}
+.app-main .settings, .app-main .menu-list, .app-main > .panel:has(> .info) { max-width: 780px; }
+.app-main .settings > form.panel > .btn-primary { align-self: flex-start; }
+.app-main .settings .label-list > li { padding-block: 8px; }
+.app-main .settings .label-new, .app-main .recommend .today-form {
+  padding-top: 16px;
+  border-top: 1px solid var(--sd-line);
+}
+.app-main .team-forms { align-items: stretch; }
+.app-main .team-forms .btn-primary { align-self: flex-start; margin-top: auto; }
+.app-main .team-info { align-items: flex-start; }
+.app-main .team-info .invite {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--sd-line);
+  border-radius: 12px;
+  background: var(--sd-wash);
+}
+.app-main .team-info .invite-code { font-size: 1.15rem; letter-spacing: .11em; }
+.app-main .team-info .member-list li {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  background: var(--sd-tint);
+  color: var(--sd-teal);
+}
+.app-main:has(> .team-info) {
+  & .calendar-layout > section { min-width: 0; }
+  & .month { border: 1px solid var(--sd-line); border-radius: 12px; }
+  & .cell:focus-visible { outline-offset: -3px; }
+  & .team-day-head { flex-wrap: wrap; }
+  & .member-name { overflow-wrap: anywhere; }
+}
+.app-main:has(> .menu-list) {
+  & .menu-list { padding: 6px; gap: 0; }
+  & .menu-item { padding: 12px 14px; border-radius: 9px; }
+  & .menu-item + .menu-item { border-top: 1px solid var(--sd-line); }
+  & .menu-item svg { flex-shrink: 0; color: var(--sd-teal); }
+  & .menu-item-name { font-size: .95rem; }
+  & .menu-item .small { display: block; margin-top: 2px; }
+  & .info { grid-template-columns: max-content minmax(0, 1fr); gap: 9px 24px; font-size: .9rem; }
+}
+.app-main .recommend .roulette-window {
+  min-height: 124px;
+  padding: 18px;
+  border: 1px solid var(--sd-line);
+  border-radius: 11px;
+  background: var(--sd-tint);
+  color: var(--sd-teal);
+}
+.app-main .recommend .roulette-button { min-height: 48px; }
+.app-main .recommend .time-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.app-main .interview {
+  & .question-button { padding: 12px 10px; gap: 4px; }
+  & .question-list > .open { border-bottom-color: var(--sd-teal); }
+  & .question-list > .open > .question-button { background: var(--sd-tint); color: var(--sd-teal); }
+  & .practice { padding: 14px 4px; }
+  & .practice-timer { padding-bottom: 14px; border-bottom: 1px solid var(--sd-line); }
+  & .clock {
+    padding: 8px 0;
+    border: 1px solid var(--sd-line);
+    border-radius: 11px;
+    background: var(--sd-wash);
+    font-size: clamp(2.25rem, 6vw, 3rem);
+    font-weight: 600;
+    letter-spacing: -.045em;
+  }
+  & .clock.soon, & .counter.over { color: var(--sd-danger); }
+  & .unsaved-box { border: 1px solid #d7c5a7; background: #f7f3e9; }
+  & .orphan textarea { margin-block: 8px; }
+}
+.app-main .goals {
+  & .dday { background: var(--sd-tint); color: var(--sd-teal); border-radius: 999px; }
+  & .dday.soon { background: #f3ecdc; color: #725018; }
+  & .dday.today { background: var(--sd-teal); color: white; }
+  & .dday.past { background: var(--sd-wash); color: var(--sd-muted); }
+  & .dday.done { background: #e8f0e9; color: #3b6249; }
+}
+
+/* Notification positioning belongs to the shell. The panel can be opened on
+   any route; the unread text for assistive technology remains untouched. */
+.bell .bell-button { border: 1px solid var(--sd-line); border-radius: 50%; color: var(--sd-ink); background: var(--sd-paper); }
+.bell .bell-button[aria-expanded='true'] { background: var(--sd-ink); color: white; }
+.bell .bell-button:focus-visible { outline: 2px solid var(--sd-teal); outline-offset: 3px; }
+.bell .bell-badge { background: var(--sd-teal); box-shadow: 0 0 0 2px var(--sd-paper); }
+.bell .bell-panel {
+  padding: 16px;
+  border: 1px solid var(--sd-line);
+  border-radius: 13px;
+  background: var(--sd-paper);
+  box-shadow: 0 6px 22px rgb(23 29 26 / 11%);
+  color: var(--sd-ink);
+  overscroll-behavior: contain;
+  text-align: start;
+}
+.bell .bell-panel h2 { font-size: 1rem; }
+.bell .bell-list { gap: 6px; }
+.bell .bell-list li { border: 1px solid var(--sd-line); background: var(--sd-paper); }
+.bell .bell-list li.unread { background: var(--sd-tint); border-color: #a6bbb3; }
+.bell .bell-message { font-size: .9rem; }
+.bell .bell-time { color: var(--sd-muted); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 599px) {
+  :is(main.card, main.survey) { width: calc(100% - 24px); margin-block-start: 20px; padding: 20px 16px; }
+  .app-main .settings > form.panel > .btn-primary, .app-main .team-forms .btn-primary { align-self: stretch; }
+  .app-main .settings .choices, main.survey .choices { grid-template-columns: minmax(0, 1fr); }
+  .app-main .interview .segmented.three .segment { flex-wrap: wrap; white-space: normal; padding: 5px 2px; }
+  .app-main .goals .goal-check { flex-basis: 100%; }
+  /* The profile control sits to the right of the bell. */
+  .bell .bell-panel { max-width: calc(100vw - 80px); }
+}
+@media (max-width: 380px) {
+  .app-main .recommend .time-row { grid-template-columns: minmax(0, 1fr); }
+  .app-main .settings .label-actions { flex-wrap: wrap; }
+}
+@media (forced-colors: active) {
+  :is(main.survey, .settings, .interview, .recommend) :is(.choice, .segment, .color-choice).on,
+  .app-main:has(> .team-info) .cell.selected { outline: 2px solid Highlight; outline-offset: -3px; }
+}

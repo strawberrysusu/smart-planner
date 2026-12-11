@@ -1,0 +1,203 @@
+/* Both calendar sizes share ink, a quiet Sunday red, and fine rules. Palette
+   colors follow the app's surfaces when it changes theme. */
+.pentask-month,
+.pentask-mini {
+  --cal-ink: var(--text, #191b18);
+  --cal-paper: var(--surface, #fff);
+  --cal-rule: color-mix(in srgb, var(--cal-ink) 12%, var(--cal-paper));
+  --cal-wash: color-mix(in srgb, var(--cal-ink) 3%, var(--cal-paper));
+  --cal-muted: color-mix(in srgb, var(--cal-ink) 67%, var(--cal-paper));
+  --cal-soft: color-mix(in srgb, var(--cal-ink) 47%, var(--cal-paper));
+  --cal-sunday: color-mix(in srgb, #ba514c 82%, var(--cal-ink));
+  --cal-focus: color-mix(in srgb, #426b80 88%, var(--cal-ink));
+  color: var(--cal-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.month.pentask-month {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border-radius: 0;
+  background: var(--cal-paper);
+  border-bottom: 1px solid var(--cal-rule);
+}
+
+.pentask-month .weekdays,
+.pentask-month .days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.pentask-month .weekdays {
+  padding: 0;
+  color: var(--cal-muted);
+  background: var(--cal-wash);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.pentask-month .weekdays > div {
+  display: grid;
+  place-items: center;
+  min-height: 31px;
+}
+
+.pentask-month .days { grid-auto-rows: 1fr; }
+
+.pentask-month .cell {
+  position: relative;
+  display: flex;
+  flex-flow: column nowrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  min-width: 0;
+  min-height: 5.25rem;
+  box-sizing: border-box;
+  gap: 3px;
+  margin: 0;
+  padding: 8px clamp(3px, .55vw, 9px);
+  border: 0;
+  border-top: 1px solid var(--cal-rule);
+  border-radius: 0;
+  color: var(--cal-ink);
+  background: var(--cal-paper);
+  font: inherit;
+  text-align: start;
+}
+
+.pentask-month .weekdays > :not(:nth-child(7n)),
+.pentask-month .cell:not(:nth-child(7n)) { border-right: 1px solid var(--cal-rule); }
+
+.pentask-month .cell-day {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: -2px;
+  border-radius: 50%;
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 650;
+}
+
+.pentask-month .weekdays > :first-child,
+.pentask-month .cell:nth-child(7n + 1) .cell-day,
+.pentask-mini .mini-weekdays > :first-child,
+.pentask-mini .mini-day:first-child { color: var(--cal-sunday); }
+
+.pentask-month .cell:nth-child(7n) .cell-day,
+.pentask-mini .mini-day:last-child { color: var(--cal-muted); }
+
+.pentask-month .cell.outside { background: var(--cal-wash); }
+.pentask-month .cell.outside .cell-day { color: var(--cal-soft); }
+
+.pentask-month .cell.selected {
+  box-shadow: inset 0 0 0 1px var(--cal-focus);
+  background: color-mix(in srgb, var(--cal-focus) 7%, var(--cal-paper));
+}
+
+.pentask-month .cell .cell-day.today,
+.pentask-mini .mini-day[aria-current='date'] > span {
+  box-shadow: inset 0 0 0 1px var(--cal-focus);
+  color: var(--cal-ink);
+  background: transparent;
+}
+
+.pentask-month .cell.selected .cell-day,
+.pentask-mini .mini-day[aria-pressed='true'] > span {
+  box-shadow: none;
+  background: var(--cal-ink);
+  color: var(--cal-paper);
+}
+
+.pentask-month .cell:focus-visible,
+.pentask-mini button:focus-visible { outline: 2px solid var(--cal-focus); outline-offset: -2px; }
+
+@media (hover: hover) {
+  .pentask-month button.cell:not(.selected):hover:enabled,
+  .pentask-mini .mini-step:hover:enabled,
+  .pentask-mini .mini-day:not([aria-pressed='true']):hover:enabled > span {
+    background: color-mix(in srgb, var(--cal-ink) 6%, var(--cal-paper));
+  }
+}
+
+/* Only the personal calendar opts in to viewport-sized weeks; the shared
+   team grid can remain as short (or as tall) as its member tags require. */
+@media (min-width: 900px) {
+  .planner-grid-stage .pentask-month {
+    min-height: var(--planner-grid-height, clamp(30rem, calc(100dvh - 10rem), 65rem));
+  }
+}
+
+.pentask-month .planner-event {
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  color: var(--planner-event-ink, white);
+  background: var(--planner-event-color, #385c6d);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pentask-month .planner-event-time { margin-right: .3em; opacity: .9; }
+.pentask-month .planner-event-more { font-size: 11px; color: var(--cal-muted); }
+
+.pentask-mini { min-width: 0; width: 100%; box-sizing: border-box; }
+.pentask-mini .mini-header { display: flex; align-items: center; gap: 2px; }
+.pentask-mini .mini-header h2 { flex: 1; margin: 0; font-size: 14px; font-weight: 700; }
+.pentask-mini button {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+}
+.pentask-mini .mini-step { width: 26px; height: 28px; border-radius: 6px; }
+.pentask-mini .mini-weekdays,
+.pentask-mini .mini-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: center;
+  text-align: center;
+  font-size: 11px;
+}
+.pentask-mini .mini-weekdays { height: 24px; color: var(--cal-muted); font-weight: 600; }
+.pentask-mini .mini-week { min-height: 26px; }
+.pentask-mini .mini-week.is-selected-week { background: var(--cal-rule); border-radius: 18px; }
+.pentask-mini .mini-day { width: 100%; min-width: 0; min-height: 26px; border-radius: 5px; }
+.pentask-mini .mini-day > span {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  max-width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.pentask-mini .mini-outside { color: var(--cal-soft); }
+
+@media (max-width: 600px) {
+  .pentask-month .weekdays > div { min-height: 26px; }
+  .pentask-month .cell { min-height: 4rem; padding: 4px 2px; gap: 2px; }
+  .pentask-month .cell-day { width: 21px; height: 21px; margin: 0; font-size: 12px; }
+  .pentask-month .planner-event { padding: 2px 3px; font-size: 10px; }
+  .pentask-month .planner-event-time { display: none; }
+  .pentask-month .planner-event-more { font-size: 10px; }
+}

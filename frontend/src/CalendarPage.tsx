@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { clearedAfterAdd, readAddDraft, type AddDraft, type AddFormValues } from './addForm'
 import { api, getCurrentUserId, isStale } from './api'
 import DayLabelPicker from './DayLabelPicker'
@@ -6,6 +7,7 @@ import { inMonthView, koreanDate, monthKey, schedulesOn, showsOn, sortByTime, to
 import { loadDraft, saveDraft, SCHEDULE_DRAFT } from './drafts'
 import { msUntilSeoulMidnight } from './koreaTime'
 import { colorOf } from './labelColors'
+import MiniCalendar from './MiniCalendar'
 import MonthGrid from './MonthGrid'
 import MonthNav from './MonthNav'
 import { pendingRequest } from './requestIds'
@@ -13,6 +15,25 @@ import type { ScheduleEditValues } from './ScheduleFields'
 import ScheduleForm from './ScheduleForm'
 import ScheduleList from './ScheduleList'
 import type { DayLabel, MonthData, Schedule } from './types'
+import './PlannerCalendar.css'
+
+const compactSidebar = '(max-width: 1099px)'
+const maxVisibleEvents = 3
+function watchWidth(notify: () => void) {
+  const media = window.matchMedia(compactSidebar)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
+
+function PlannerIcon({ name, size = 18 }: { name: 'left' | 'right' | 'plus' | 'calendar' | 'clock' | 'tag'; size?: number }) {
+  const paths = {
+    left: 'm14.5 5-7 7 7 7', right: 'm9.5 5 7 7-7 7', plus: 'M12 4v16M4 12h16',
+    calendar: 'M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2ZM4 10h16M8 3v4m8-4v4',
+    clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM12 7v5l3.5 2',
+    tag: 'M3.5 4h8l9 9-7.5 7.5-9.5-9.5ZM8 8h.01',
+  }
+  return <svg width={size} height={size} aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>
+}
 
 // 내 캘린더. 날짜를 고르고, 라벨을 붙이고, 시간이 있는 일정을 넣는다.
 // 이 파일은 한 달 치 데이터와 서버 요청(붙이기·넣기·고치기·지우기)을 맡고,
@@ -22,6 +43,25 @@ function CalendarPage() {
   const [year, setYear] = useState(() => Number(today.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
   const [selected, setSelected] = useState(today)
+  // 포털의 목적지는 같은 커밋에서 셸이 만든다. 독립 화면에서는 본문 위에 그대로 표시한다.
+  const [toolbarHost, setToolbarHost] = useState<HTMLElement | null>(null)
+  const connectToolbar = useCallback((node: HTMLDivElement | null) => {
+    if (node) setToolbarHost(node.ownerDocument.getElementById('calendar-toolbar'))
+  }, [])
+  const compact = useSyncExternalStore(watchWidth, () => window.matchMedia(compactSidebar).matches, () => false)
+  const [leftChoice, setLeftChoice] = useState<boolean | null>(null)
+  const leftOpen = leftChoice ?? !compact
+  const [rightOpen, setRightOpen] = useState(true)
+  const addBox = useRef<HTMLDetailsElement>(null)
+  const dayBox = useRef<HTMLElement>(null)
+  const [focusAdd, setFocusAdd] = useState(0)
+  useEffect(() => {
+    if (focusAdd === 0 || !addBox.current) return
+    addBox.current.open = true
+    const title = addBox.current.querySelector<HTMLInputElement>('input[type="text"]')
+    title?.focus({ preventScroll: true })
+    addBox.current.scrollIntoView({ block: 'nearest' })
+  }, [focusAdd])
   // 서버에서 받은 한 달 치. null = 아직 받는 중
   const [data, setData] = useState<MonthData | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -356,124 +396,141 @@ function CalendarPage() {
   const editingShown = editingId !== null && dayEntries.some((entry) => entry.schedule.id === editingId)
   const editingLost = editingId !== null && data !== null && !editingShown
 
-  // 그 날짜 칸에 보이는 일정 수 (전날부터 이어지는 일정도 센다)
-  function countOn(key: string) {
-    return data === null ? 0 : data.schedules.filter((s) => showsOn(s, key)).length
+  const monthNav = <MonthNav year={year} month={month} onChange={showMonth} onToday={goToday} disabled={busy} />
+  const dayTitle = koreanDate(selected)
+  const activeLabel = selectedLabel ? labelById(selectedLabel.labelId) : undefined
+  const labelCounts = new Map<number, number>()
+  data?.dayLabels.forEach(({ labelId }) => labelCounts.set(labelId, (labelCounts.get(labelId) ?? 0) + 1))
+  const ownSchedules = data?.schedules.filter((s) => s.date.startsWith(`${data.month}-`)) ?? []
+
+  function selectDay(key: string) {
+    if (busy) return
+    // 작은 달력에서 앞/뒤 달의 날짜를 골라도 화면과 받아 올 달을 맞춘다.
+    if (key.slice(0, 7) !== viewing.current) showMonth(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1)
+    setSelected(key)
+    setPanelError('')
+    setAddError('')
+    setEditingId(null)
+    setRightOpen(true)
+  }
+
+  function newEvent() {
+    if (busy || editingShown || !data) return
+    setRightOpen(true)
+    setFocusAdd((n) => n + 1)
+  }
+
+  function showDayDetails() {
+    setRightOpen(true)
+    requestAnimationFrame(() => {
+      dayBox.current?.scrollIntoView({ block: 'nearest' })
+      dayBox.current?.querySelector<HTMLElement>('#day-title')?.focus({ preventScroll: true })
+    })
   }
 
   return (
     <>
-      <MonthNav year={year} month={month} onChange={showMonth} onToday={goToday} disabled={busy} />
-
-      {loadError !== '' && (
-        <p className="error" role="alert">
-          {loadError}
-        </p>
-      )}
-      {data === null && loadError === '' && <p className="sub">불러오는 중...</p>}
-
-      {data !== null && (
-        <div className="calendar-layout">
-          <section aria-label="달력">
-            {/* 라벨마다 이번 달에 몇 번 붙였는지 */}
-            <div className="legend">
-              {data.labels.map((label) => {
-                const color = colorOf(label.color)
-                const count = data.dayLabels.filter((d) => d.labelId === label.id).length
-                return (
-                  <span key={label.id} className="legend-item">
-                    <span className="legend-dot" style={{ background: color.fg }} aria-hidden="true"></span>
-                    {label.name} {count}
-                  </span>
-                )
-              })}
+      {toolbarHost ? createPortal(monthNav, toolbarHost) : <div className="planner-nav-fallback" ref={connectToolbar}>{monthNav}</div>}
+      {loadError && <p className="planner-load-error error" role="alert">{loadError} <button type="button" disabled={busy} onClick={() => reloadMonth(false)}>다시 시도</button></p>}
+      {!data && !loadError && <p className="planner-loading sub" role="status">달력을 불러오는 중...</p>}
+      {data && (
+        <div className="planner-layout" data-left={leftOpen ? 'open' : 'closed'} data-right={rightOpen ? 'open' : 'closed'}>
+          <aside className="planner-sidebar" aria-label="캘린더 도구">
+            <div className="planner-pane-tools">
+              <button type="button" className="planner-pane-toggle" aria-label={`작은 달력과 라벨 ${leftOpen ? '접기' : '펼치기'}`} aria-controls="planner-left-content" aria-expanded={leftOpen} title={`작은 달력과 라벨 ${leftOpen ? '접기' : '펼치기'}`} onClick={() => setLeftChoice(!leftOpen)}>
+                <PlannerIcon name={leftOpen ? 'left' : 'right'} size={16} /><span>작은 달력 · 라벨</span>
+              </button>
             </div>
+            <div id="planner-left-content" className="planner-side-body" hidden={!leftOpen}>
+              <button type="button" className="planner-new-event" disabled={busy || editingShown} onClick={newEvent}><PlannerIcon name="plus" size={19} />새 일정</button>
+              <MiniCalendar year={year} month={month} selected={selected} today={today} disabled={busy} onSelect={selectDay} onMonthChange={showMonth} />
+              <section className="planner-index" aria-labelledby="planner-index-title">
+                <div className="planner-section-title"><h2 id="planner-index-title">내 라벨</h2><span>{data.labels.length}개</span></div>
+                {data.labels.length > 0 ? (
+                  <ul className="planner-label-index">
+                    {data.labels.map((label) => <li key={label.id}>
+                      <span className="planner-swatch" style={{ background: colorOf(label.color).fg }} aria-hidden="true" />
+                      <span className="planner-label-name">{label.name}</span><span className="planner-label-count" title="이달에 라벨을 붙인 날짜 수">{labelCounts.get(label.id) ?? 0}일</span>
+                    </li>)}
+                  </ul>
+                ) : <p className="planner-hint">설정에서 내 라벨을 추가할 수 있어요.</p>}
+              </section>
+              <section className="planner-overview" aria-labelledby="planner-overview-title">
+                <div className="planner-section-title"><h2 id="planner-overview-title">이달의 기록</h2></div>
+                <dl>
+                  <div><dt><PlannerIcon name="calendar" size={15} />등록한 일정</dt><dd>{ownSchedules.length}개</dd></div>
+                  <div><dt><PlannerIcon name="tag" size={15} />라벨을 붙인 날</dt><dd>{data.dayLabels.length}일</dd></div>
+                </dl>
+              </section>
+            </div>
+          </aside>
 
-            <MonthGrid
-              year={year}
-              month={month}
-              selected={selected}
-              today={today}
-              disabled={busy}
-              onSelect={(key) => {
-                setSelected(key)
-                setPanelError('')
-                setAddError('')
-                setEditingId(null)
-              }}
-              describe={(key) => {
-                const dayLabel = dayLabelOf(key)
-                const label = dayLabel ? labelById(dayLabel.labelId) : undefined
-                const count = countOn(key)
-                return `${koreanDate(key)}${label ? `, ${label.name}` : ''}${count > 0 ? `, 일정 ${count}개` : ''}`
-              }}
-              renderCell={(key) => {
-                const dayLabel = dayLabelOf(key)
-                const label = dayLabel ? labelById(dayLabel.labelId) : undefined
-                const hasSchedule = countOn(key) > 0
-                const color = label ? colorOf(label.color) : null
-                return (
-                  <>
-                    {label && color && (
-                      <span className="tag" style={{ background: color.bg, color: color.fg }}>
-                        {label.name}
+          <section className="planner-month-pane" aria-label="달력">
+            <div className="planner-grid-stage">
+              <MonthGrid year={year} month={month} selected={selected} today={today} disabled={busy} onSelect={selectDay}
+                describe={(key) => {
+                  const dayLabel = dayLabelOf(key)
+                  const label = dayLabel ? labelById(dayLabel.labelId) : undefined
+                  const count = data.schedules.filter((s) => showsOn(s, key)).length
+                  return `${koreanDate(key)}${label ? `, ${label.name}` : ''}${count > 0 ? `, 일정 ${count}개` : ''}`
+                }}
+                renderCell={(key) => {
+                  const dayLabel = dayLabelOf(key)
+                  const label = dayLabel ? labelById(dayLabel.labelId) : undefined
+                  const color = label ? colorOf(label.color) : null
+                  const entries = schedulesOn(data.schedules, key)
+                  return <>
+                    {label && color && <span className="planner-date-label" style={{ color: color.fg, background: color.bg }} title={label.name}>{label.name}</span>}
+                    {entries.slice(0, maxVisibleEvents).map(({ schedule, continued }) => {
+                      const time = continued ? `~${schedule.endTime}` : schedule.startTime
+                      return <span key={schedule.id} className="planner-event" style={{ '--planner-event-color': color?.fg ?? '#315d62' } as CSSProperties} title={`${continued ? '전날부터 ' : ''}${time} ${schedule.title}`}>
+                        <span className="planner-event-time">{time}</span> <span className="planner-event-title">{schedule.title}</span>
                       </span>
-                    )}
-                    {hasSchedule && <span className="dot" aria-hidden="true"></span>}
+                    })}
+                    {entries.length > maxVisibleEvents && <span className="planner-event-more">+{entries.length - maxVisibleEvents}개 더보기</span>}
                   </>
-                )
-              }}
-            />
+                }}
+              />
+            </div>
+            <footer className="planner-month-footer">
+              <div className="planner-day-summary">
+                <span className="planner-summary-icon"><PlannerIcon name="calendar" size={17} /></span>
+                <div className="planner-summary-copy"><strong>{selected === today ? '오늘' : '선택한 날'} · {dayTitle}</strong><span>일정 {dayEntries.length}개{activeLabel ? ` · ${activeLabel.name}` : ''}</span></div>
+                <button type="button" onClick={showDayDetails}>상세 보기<PlannerIcon name="right" size={12} /></button>
+              </div>
+            </footer>
           </section>
 
-          <section className="panel day-panel" aria-labelledby="day-title">
-            <h2 id="day-title">{koreanDate(selected)}</h2>
-
-            <DayLabelPicker
-              labels={data.labels}
-              selectedLabelId={selectedLabel ? selectedLabel.labelId : null}
-              busy={busy}
-              onPick={pickLabel}
-            />
-
-            {panelError !== '' && (
-              <p className="error" role="alert">
-                {panelError}
-              </p>
-            )}
-            {editingLost && (
-              <p className="error" role="alert">
-                고치던 일정이 다른 화면에서 지워졌거나 바뀌어서 이 날짜에 더는 없어요. 고치던 내용은 저장하지 않았어요.
-              </p>
-            )}
-
-            <h3>일정</h3>
-            <ScheduleList
-              entries={dayEntries}
-              editingId={editingId}
-              busy={busy}
-              onEdit={(id) => {
-                setEditingId(id)
-                setPanelError('')
-              }}
-              onCancelEdit={() => setEditingId(null)}
-              onSave={updateSchedule}
-              onDelete={deleteSchedule}
-            />
-
-            {/* 일정을 고치는 동안에는 추가 칸을 숨긴다 (비슷한 칸 두 개가 같이 보이면 헷갈린다). 숨겨도 입력한 값은 남는다 */}
-            <ScheduleForm
-              values={addDraft.values}
-              onChange={(values) => {
-                changeAddDraft({ values, pending: addDraft.pending })
-                setAddError('')
-              }}
-              error={addError}
-              busy={busy}
-              hidden={editingShown}
-              onAdd={addSchedule}
-            />
-          </section>
+          <aside className="planner-inspector" aria-label="선택한 날짜 상세" ref={dayBox}>
+            <div className="planner-pane-tools">
+              <button type="button" className="planner-pane-toggle" aria-label={`날짜 상세 ${rightOpen ? '접기' : '펼치기'}`} aria-controls="planner-day-content" aria-expanded={rightOpen} title={`날짜 상세 ${rightOpen ? '접기' : '펼치기'}`} onClick={() => setRightOpen(!rightOpen)}>
+                <PlannerIcon name={rightOpen ? 'right' : 'left'} size={16} /><span>선택한 날짜 상세</span>
+              </button>
+            </div>
+            <div id="planner-day-content" className="planner-day-content" hidden={!rightOpen}>
+              <div className="planner-day-head">
+                <div><p>선택한 날짜</p><h2 id="day-title" tabIndex={-1}>{dayTitle}</h2></div>
+                <button type="button" className="planner-day-add" aria-label="선택한 날짜에 새 일정" title="새 일정" disabled={busy || editingShown} onClick={newEvent}><PlannerIcon name="plus" size={18} /></button>
+              </div>
+              {panelError && <p className="error" role="alert">{panelError}</p>}
+              {editingLost && <p className="error" role="alert">고치던 일정이 다른 화면에서 지워졌거나 바뀌어서 이 날짜에 더는 없어요. 고치던 내용은 저장하지 않았어요.</p>}
+              <section className="planner-agenda" aria-labelledby="planner-agenda-title">
+                <div className="planner-agenda-bar"><h3 id="planner-agenda-title"><PlannerIcon name="clock" size={15} />하루 일정</h3><strong>{dayEntries.length}개</strong></div>
+                <ScheduleList entries={dayEntries} editingId={editingId} busy={busy}
+                  onEdit={(id) => { setEditingId(id); setPanelError('') }} onCancelEdit={() => setEditingId(null)}
+                  onSave={updateSchedule} onDelete={deleteSchedule} />
+              </section>
+              <details className="planner-detail-card planner-label-picker">
+                <summary><span><PlannerIcon name="tag" size={16} />날짜 라벨</span><small>{activeLabel?.name ?? '선택 안 함'}</small></summary>
+                {data.labels.length > 0 ? <DayLabelPicker labels={data.labels} selectedLabelId={selectedLabel?.labelId ?? null} busy={busy} onPick={pickLabel} /> : <p className="planner-hint">설정에서 먼저 라벨을 추가해 주세요.</p>}
+              </details>
+              {/* 편집 중에는 숨기기만 한다. 기존 추가 초안 및 요청 번호를 유지한다. */}
+              <details className="planner-detail-card planner-add-card" ref={addBox} hidden={editingShown} open>
+                <summary><span><PlannerIcon name="plus" size={17} />일정 추가</span></summary>
+                <ScheduleForm values={addDraft.values} onChange={(values) => { changeAddDraft({ values, pending: addDraft.pending }); setAddError('') }} error={addError} busy={busy} hidden={editingShown} onAdd={addSchedule} />
+              </details>
+            </div>
+          </aside>
         </div>
       )}
     </>
