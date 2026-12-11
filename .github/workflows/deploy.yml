@@ -174,22 +174,33 @@ jobs:
             st_run="$(echo "$status" | jq -r '.run // empty' 2>/dev/null || true)"
             st_state="$(echo "$status" | jq -r '.state // empty' 2>/dev/null || true)"
             msg="$(echo "$status" | jq -r '.message // empty' 2>/dev/null || true)"
-            if [ "$live" = "$GITHUB_SHA" ] && [ "$live_run" = "$GITHUB_RUN_NUMBER" ]; then
+            # 서버가 이번 빌드를 끝까지 처리하고 적은 결과(deploy-status.json)인지
+            mine=0
+            if [ "$st_commit" = "$GITHUB_SHA" ] && [ "$st_run" = "$GITHUB_RUN_NUMBER" ]; then mine=1; fi
+            # 사이트가 이번 빌드로 대답하고(version.json), 서버도 "올라갔다(ok)"고 적었을 때만 ✅ 로 본다.
+            # version.json 만 보면, 새 버전이 잠깐 켜졌다가 서버가 되돌린 경우에도 ✅ 가 된다
+            if [ "$live" = "$GITHUB_SHA" ] && [ "$live_run" = "$GITHUB_RUN_NUMBER" ] && [ "$mine" = 1 ] && [ "$st_state" = "ok" ]; then
               echo "### ✅ 사이트에 올라갔습니다" >> "$GITHUB_STEP_SUMMARY"
               echo "$SITE_URL 에서 새로 고침하면 보입니다. (빌드 $short, 실행 $GITHUB_RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
-              if [ "$st_run" = "$GITHUB_RUN_NUMBER" ] && [ -n "$msg" ]; then echo "$msg" >> "$GITHUB_STEP_SUMMARY"; fi
+              if [ -n "$msg" ]; then echo "$msg" >> "$GITHUB_STEP_SUMMARY"; fi
               echo "사이트에 올라갔습니다 (빌드 $short, 실행 $GITHUB_RUN_NUMBER) $msg"
               exit 0
             fi
-            if [ "$st_commit" = "$GITHUB_SHA" ] && [ "$st_run" = "$GITHUB_RUN_NUMBER" ] && [ -n "$st_state" ] && [ "$st_state" != "ok" ]; then
+            if [ "$mine" = 1 ] && [ -n "$st_state" ] && [ "$st_state" != "ok" ]; then
               echo "### ❌ 사이트에 올라가지 않았습니다" >> "$GITHUB_STEP_SUMMARY"
               echo "$msg" >> "$GITHUB_STEP_SUMMARY"
-              echo "테스트는 통과했지만 서버에서 새 버전이 켜지지 않았습니다. 서버 관리자에게 이 화면 주소를 보내 주세요." >> "$GITHUB_STEP_SUMMARY"
+              echo "테스트는 통과했지만 서버에서 새 버전을 올리지 못했습니다. 서버 관리자에게 이 화면 주소를 보내 주세요." >> "$GITHUB_STEP_SUMMARY"
               echo "::error::사이트에 올라가지 않았습니다: $msg"
               exit 1
             fi
             sleep 10
           done
+          if [ "$live" = "$GITHUB_SHA" ] && [ "$live_run" = "$GITHUB_RUN_NUMBER" ]; then
+            echo "### ❌ 사이트는 이번 빌드로 열리는데, 서버가 적는 결과를 확인하지 못했습니다" >> "$GITHUB_STEP_SUMMARY"
+            echo "서버가 아직 확인 중이거나 결과 파일(deploy-status.json)을 쓰지 못한 것입니다. 서버 관리자에게 이 화면 주소를 보내 주세요." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::12분 안에 서버의 결과를 확인하지 못했습니다"
+            exit 1
+          fi
           echo "### ❌ 12분을 기다렸지만 사이트가 바뀌지 않았습니다" >> "$GITHUB_STEP_SUMMARY"
           echo "사이트는 이전 버전 그대로입니다. 서버의 자동 배포가 멈춰 있을 수 있습니다. 서버 관리자에게 이 화면 주소를 보내 주세요." >> "$GITHUB_STEP_SUMMARY"
           echo "::error::12분 안에 사이트가 바뀌지 않았습니다"
