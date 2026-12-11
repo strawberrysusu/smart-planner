@@ -1,10 +1,15 @@
 package com.planner.calendar;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
+
+import com.planner.label.Label;
+import org.springframework.http.HttpStatus;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -23,7 +28,9 @@ import jakarta.persistence.UniqueConstraint;
 // - idx_schedules_user_end: 지난달 이전에 시작한 명시 기간의 종료일을 회원별로 찾는다
 // 같은 회원의 같은 요청 번호(request_id)는 한 줄만 있을 수 있다 (uk_schedules_user_request). 요청 번호가 빈 줄(NULL)은 몇 개여도 된다
 @Entity
+@org.hibernate.annotations.SQLRestriction("deleted_at is null")
 @Table(name = "schedules", indexes = {
+        @Index(name = "idx_schedules_trash_expiry", columnList = "deleted_at, id"),
         @Index(name = "idx_schedules_remind", columnList = "reminded_at, remind_at"),
         @Index(name = "idx_schedules_user_date", columnList = "user_id, schedule_date"),
         @Index(name = "idx_schedules_user_end", columnList = "user_id, end_date") },
@@ -79,6 +86,66 @@ public class Schedule {
     // 비어 있으면(null) 팀원에게 공유하는 일정이다 (이 열이 생기기 전의 일정도 그렇다)
     private Boolean privateToMe;
 
+    @Column(length = 2000)
+    private String memo;
+    private Boolean memoShared;
+    @Column(length = 300)
+    private String address;
+    @Column(length = 2048)
+    private String meetingUrl;
+    @Column(length = 10)
+    private String eventColor;
+
+    // null은 구버전/부분 수정의 '변경 없음', 빈 문자열은 명시적 삭제다.
+    public record Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor) {
+        public Details {
+            memo = bounded(memo, 2000, "메모");
+            address = bounded(address, 300, "주소");
+            meetingUrl = bounded(meetingUrl, 2048, "회의 URL");
+            if (meetingUrl != null && !meetingUrl.isEmpty() && !validMeetingUrl(meetingUrl)) {
+                throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "회의 URL은 로그인 정보가 없는 올바른 https:// 주소여야 해요.");
+            }
+            if (eventColor != null && !eventColor.isEmpty() && !Label.COLORS.contains(eventColor)) {
+                throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "일정 색상을 다시 골라 주세요.");
+            }
+        }
+        private static String bounded(String value, int max, String name) {
+            if (value == null) return null;
+            String clean = value.strip();
+            if (clean.length() > max) throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    name + "은(는) " + max + "자 이하여야 해요.");
+            return clean;
+        }
+        private static boolean validMeetingUrl(String value) {
+            try {
+                URI uri = new URI(value);
+                return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null
+                        && uri.getRawUserInfo() == null && uri.getPort() <= 65535
+                        && value.codePoints().noneMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c)
+                                || Character.isISOControl(c) || Character.getType(c) == Character.FORMAT);
+            } catch (URISyntaxException ex) {
+                return false;
+            }
+        }
+    }
+
+    public void applyDetails(Details patch) {
+        if (patch == null) return;
+        if (patch.memo() != null) memo = emptyToNull(patch.memo());
+        if (patch.memoShared() != null) memoShared = patch.memoShared();
+        if (patch.address() != null) address = emptyToNull(patch.address());
+        if (patch.meetingUrl() != null) meetingUrl = emptyToNull(patch.meetingUrl());
+        if (patch.eventColor() != null) eventColor = emptyToNull(patch.eventColor());
+        if (memo == null) memoShared = false;
+    }
+
+    private static String emptyToNull(String value) { return value.isEmpty() ? null : value; }
+    public String getMemo() { return memo; }
+    public boolean isMemoShared() { return Boolean.TRUE.equals(memoShared); }
+    public String getAddress() { return address; }
+    public String getMeetingUrl() { return meetingUrl; }
+    public String getEventColor() { return eventColor; }
+
     // 판 번호. 고칠 때마다 1씩 늘어난다. 화면은 받은 판 번호를 고치기·지우기 요청에 같이 보내고,
     // 서버는 지금 판 번호와 다르면(다른 탭·다른 기기에서 그사이 고침) 아무것도 바꾸지 않고 409 로 답한다.
     // 비어 있으면(null) 0 으로 본다 (이 열이 생기기 전에 만든 일정. 운영 DB 에 열이 NULL 로 덧붙여진다)
@@ -89,6 +156,14 @@ public class Schedule {
     // 먼저 만든 줄을 돌려준다 (독립 리뷰 C3: 다시 누르면 같은 일정이 두 개 생겼다). 이 열이 생기기 전의 일정은 비어 있다
     @Column(length = REQUEST_ID_MAX)
     private String requestId;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    public void moveToTrash(LocalDateTime now) {
+        deletedAt = now;
+        revision = getRevision() + 1;
+    }
 
     protected Schedule() {
     }

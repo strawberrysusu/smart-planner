@@ -1,0 +1,9 @@
+.calendar-tools { margin: auto; width: min(42rem,calc(100% - 1.5rem)); max-height: min(86dvh,52rem); overflow-y: auto; overscroll-behavior: contain; background:var(--color-light-surface-container-lowest,#fff); color:var(--color-light-on-surface,#252a34); border:1px solid #949ca766; border-radius:1rem; padding:clamp(1rem,3vw,1.75rem); box-shadow:0 1.2rem 4rem #171d3030; }
+.dark .calendar-tools { background:var(--color-dark-surface-container-low,#24262b); color:var(--color-dark-on-surface,#eee); color-scheme:dark; }
+.calendar-tools::backdrop { background:#131b2b70; }
+.calendar-tools > header { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
+.calendar-tools h2 { font-size:1.4rem; font-weight:700; } .tools-kicker,.tools-target small {font-size:.8rem;opacity:.78}
+.calendar-tools > nav {display:flex;gap:.35rem;flex-wrap:wrap;margin:1rem 0;}
+.calendar-tools :where(button,select,input:not([type=checkbox]):not([type=radio]),textarea){border:1px solid #9298a680;border-radius:.45rem;padding:.4rem .65rem;max-width:100%;}
+.calendar-tools button:not(:disabled){cursor:pointer}.calendar-tools button:disabled{opacity:.55}.calendar-tools button[aria-pressed=true]{background:#374263;color:white;}.calendar-tools :focus-visible{outline:2px solid #748cda;outline-offset:2px;}
+.tools-target {display:grid;gap:.35rem;margin:.75rem 0 1rem;font-weight:600;}.tools-target small {font-weight:400}.tools-body{border-top:1px solid #9298a650;padding-top:1rem;overflow-wrap:anywhere;}.tools-body :where(h3,h4){font-weight:650}.tools-body :where(button,select,input){font:inherit}.tools-body :where(button){margin:.14rem;}.tools-body :where(fieldset){margin:.5rem 0;min-width:0;}

@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, beforeEach, test } from 'node:test'
+import { act, createElement } from 'react'
+import { Window, type HTMLButtonElement, type HTMLInputElement } from 'happy-dom'
+import { createServer } from 'vite'
+
+const win = new Window({ url: 'http://localhost/' })
+const doc = win.document
+Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
+const { createRoot } = await import('react-dom/client')
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const { SearchModal } = await vite.ssrLoadModule('/src/ui/components/SearchModal.tsx')
+const originalFetch = globalThis.fetch
+const hit = { id: null, ownerId: 7, title: '비공개 일정', date: '2039-12-31', matchDate: '2040-01-01', startTime: '22:00' }
+const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status })
+let root: ReturnType<typeof createRoot>
+let requests: URL[]
+let respond: (url: URL) => Promise<Response> | Response
+let chosen: unknown[]
+let closed: number
+function render(isOpen = true, hasTeam = true) {
+  return act(async () => root.render(createElement(SearchModal, { isOpen, activeSection: 'calendar', calendarScope: 'personal', calendarYear: '2040', events: [], onSelectCurrent: () => {},
+    teamMembers: hasTeam ? [{ id: 7, nickname: '동료' }] : undefined, tasks: [], taskLists: [],
+    onClose: () => {closed++}, onSelectResult: (...args: unknown[]) => { chosen = args }, onSelectTask: () => {},
+    onCreateFromQuery: () => {}, onCreateTaskFromQuery: () => {},
+  })))
+}
+function waitForSearch() { return act(async () => { await new Promise(resolve => setTimeout(resolve, 260)) }) }
+function button(text: string) { return [...doc.querySelectorAll<HTMLButtonElement>('button')].find(n => n.textContent.trim() === text)! }
+function click(text: string) { return act(async () => button(text).click()) }
+function edit(type: string, index: number, value: string) {
+  return act(async () => {
+    const n = [...doc.querySelectorAll<HTMLInputElement>(`input[type="${type}"]`)][index]
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(n, value)
+    n.dispatchEvent(new win.Event('input', { bubbles: true }))
+    n.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+}
+beforeEach(() => {
+  requests = []; chosen = []; closed = 0
+  respond = () => json({ items: [hit], hasNext: true })
+  globalThis.fetch = async input => {
+    const url = new URL(String(input), 'http://localhost')
+    requests.push(url); return respond(url)
+  }
+  doc.body.replaceChildren(); root = createRoot(doc.body.appendChild(doc.createElement('div')))
+})
+afterEach(async () => { await act(async () => root.unmount()); globalThis.fetch = originalFetch })
+after(async () => { await vite.close(); await win.happyDOM.close() })
+
+test('월 없는 조회와 팀 전환, 날짜 범위 변경은 첫 페이지로, 선택은 겹친 날짜로 이동', async () => {
+  await render(); await waitForSearch()
+  assert.equal(requests[0].pathname, '/api/calendar/search')
+  assert.deepEqual(Object.fromEntries(requests[0].searchParams), {scope:'personal',q:'',page:'0',size:'20'})
+  await click('다음'); await waitForSearch(); assert.equal(requests.at(-1)!.searchParams.get('page'), '1')
+  await act(async () => { const sel = doc.querySelector<import('happy-dom').HTMLSelectElement>('[aria-label="검색할 캘린더"]')!; sel.value = 'team'; sel.dispatchEvent(new win.Event('change', {bubbles:true})) })
+  await edit('date', 0, '2040-01-01'); await edit('date', 1, '2040-02-01'); await waitForSearch()
+  assert.deepEqual(Object.fromEntries(requests.at(-1)!.searchParams), {scope:'team',q:'',page:'0',size:'20',from:'2040-01-01',to:'2040-02-01'})
+  const b = [...doc.querySelectorAll<HTMLButtonElement>('button')].find(n => n.textContent.includes('비공개 일정'))!
+  assert.match(b.textContent, /2040-01-01.*동료/)
+  await act(async () => b.click()); assert.deepEqual(chosen, [hit, 'team']); assert.equal(closed, 1)
+})
+
+test('낡은 검색 응답은 새 검색을 덮지 않고, 닫고 열면 초기화된다', { timeout: 5000 }, async () => {
+  let finish!: (r: Response) => void
+  let expired = false
+  respond = url => url.searchParams.get('q') === 'old' ? new Promise(resolve => {
+    // 테스트 앞 단계가 실패해도 모의 fetch를 무한 대기로 남기지 않는다.
+    const guard = setTimeout(() => { expired = true; resolve(json({}, 504)) }, 2500)
+    finish = response => { clearTimeout(guard); resolve(response) }
+  }) : json({items: [], hasNext: false})
+  await render(true, false); assert.equal(doc.querySelector('option[value=team]'), null)
+  await edit('search', 0, 'old'); await waitForSearch(); await edit('search', 0, 'new'); await waitForSearch()
+  await act(async () => finish(json({ items: [hit], hasNext: true })))
+  assert.equal(expired, false)
+  assert.doesNotMatch(doc.body.textContent, /비공개 일정/); assert.match(doc.body.textContent, /일치하는 항목이 없습니다/)
+  await render(false); await render(true); assert.equal(doc.querySelector<HTMLInputElement>('input[type=search]')!.value, '')
+})
+
+test('잘못된 날짜와 실패는 빈 결과로 오인하지 않고 재시도와 할 일 독립 검색을 제공', async () => {
+  respond = () => json({message:'잠시 후 검색하세요'}, 503)
+  await render(); await waitForSearch(); assert.match(doc.querySelector('[role=alert]')!.textContent, /잠시 후 검색/)
+  assert.doesNotMatch(doc.body.textContent, /일치하는 항목이 없습니다/)
+  respond = () => json({ items: [hit], hasNext: false }); await click('다시 시도'); await waitForSearch()
+  assert.match(doc.body.textContent, /비공개 일정/)
+  const count = requests.length
+  await edit('date', 0, '2030-02-02'); await edit('date', 1, '2030-01-01'); await waitForSearch()
+  assert.equal(requests.length, count); assert.match(doc.querySelector('[role=alert]')!.textContent, /종료일/)
+  await click('할 일'); await edit('search', 0, '할 일 검색'); await waitForSearch()
+  assert.equal(requests.length, count); assert.equal(doc.querySelector('[role=alert]'), null)
+})

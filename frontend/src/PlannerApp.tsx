@@ -4,6 +4,7 @@ import { addDays, todayKey } from './dates'
 import { safeExternalUrl } from './links'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
+import { CalendarTools } from './review/CalendarTools'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
 import { EventModal } from './ui/components/EventModal'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
@@ -132,7 +133,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   const [reloadKey, setReloadKey] = useState(0)
   const [teamReloadKey, setTeamReloadKey] = useState(0)
 
-  const [notes, setNotes] = useState<Record<string, string>>(readNotes)
+  const [notes] = useState<Record<string, string>>(readNotes)
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -146,6 +147,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
   const [searchOpen, setSearchOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const [featurePanel, setFeaturePanel] = useState<FeaturePanel>(null)
 
   const [taskLists, setTaskLists] = useState<TaskList[]>(readTaskLists)
@@ -264,11 +266,10 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       localStorage.setItem(STORAGE_CAPACITY_KEY, String(dailyCapacity))
       localStorage.setItem(STORAGE_HOLIDAYS_KEY, String(showHolidays))
       localStorage.setItem(STORAGE_MEMO_KEY, pinnedMemo)
-      localStorage.setItem(STORAGE_EVENT_NOTES_KEY, JSON.stringify(notes))
     } catch {
       // ignore
     }
-  }, [taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, notes])
+  }, [taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo])
 
   useEffect(() => {
     const root = document.documentElement
@@ -289,6 +290,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog.calendar-tools[open]')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setSearchOpen((prev) => !prev)
@@ -591,13 +593,15 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     setBusy(false)
   }
 
-  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string): Promise<boolean> {
+  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false): Promise<boolean> {
     setBusy(true)
     setLoadError('')
     const payload = {
       date: data.date, endDate: data.endDate ?? data.date,
       startTime: data.startTime, endTime: data.endTime || null,
       title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
+      memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
+      meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
     }
     // A retry with the same payload must return the already-saved row if its response was lost.
     if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, payload)
@@ -613,8 +617,8 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     const saved = result.data
     createAttempt.current = null
     let labelWarning = ''
-    // 고른 라벨을 그 날짜에 붙인다 (이미 같은 라벨이면 서버가 그대로 둔다)
-    if (data.calendarId && data.calendarId !== 'none') {
+    // 일정 색상/메모만 고치면 날짜 라벨에는 쓰지 않는다.
+    if (dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
       const current = personal?.dayLabels.find((d) => d.date === data.date)
       if (!current || String(current.labelId) !== data.calendarId) {
         const labelId = Number(data.calendarId)
@@ -626,16 +630,6 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
           if (!labelResult.ok) labelWarning = `일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. ${labelResult.message}`
         }
       }
-    }
-
-    if (saved && data.notes !== '') {
-      setNotes((prev) => ({ ...prev, [`personal:${saved!.id}`]: data.notes }))
-    } else if (saved && data.notes === '') {
-      setNotes((prev) => {
-        const next = { ...prev }
-        delete next[`personal:${saved!.id}`]
-        return next
-      })
     }
 
     setBusy(false)
@@ -659,16 +653,18 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       return
     }
     const period = original.endDate && original.endDate !== original.date ? ` (${original.date} ~ ${original.endDate}) 전체` : ''
-    if (!window.confirm(`'${original.title}'${period} 일정을 지울까요? 지우면 되돌릴 수 없어요.`)) return
+    if (!window.confirm(`'${original.title}'${period} 일정을 휴지통으로 옮길까요? 30일 동안 복원할 수 있어요.`)) return
+    const { offerTrashUndo } = await import('./review/trashUndo')
     setBusy(true)
     const result = await api<null>('DELETE', `/api/schedules/${id}?revision=${original.revision}`)
     setBusy(false)
     if (!result.ok) {
       setToastMessage(result.message)
+      if (result.status === 404 || result.code === 'SCHEDULE_CHANGED') await reloadAfterChange()
       return
     }
     setSelectedEventId(null)
-    setToastMessage('일정을 지웠어요.')
+    offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() })
     await reloadAfterChange()
   }
 
@@ -1016,6 +1012,8 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         </aside>
 
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
+          {activeSection === 'calendar' && <div className="flex justify-end items-center px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40"><button type="button" aria-haspopup="dialog" className="text-sm font-semibold px-3 py-1 rounded-full hover:underline" onClick={() => setToolsOpen(true)}>일정 도구</button></div>}
+          {toolsOpen && <CalendarTools initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personal.schedules : []} onChanged={reloadAfterChange} onClose={() => setToolsOpen(false)}/>}
           {loadError !== '' && (
             <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20 px-3 py-1.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm shadow-sm">
               {loadError}
@@ -1318,11 +1316,22 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       <SearchModal
         isOpen={searchOpen}
         activeSection={activeSection}
-        events={events}
+        calendarScope={scope}
+        calendarYear={selectedDate.slice(0, 4)}
+        events={(scope === 'personal' ? personal?.month === month : teamMonth?.month === month && teamMonth.teamId === team?.id) ? events : []}
+        onSelectCurrent={(ev, date) => { handleSelectSearchResult(ev); setSelectedDate(date) }}
+        teamMembers={team?.members}
         tasks={tasks}
         taskLists={taskLists}
         onClose={() => setSearchOpen(false)}
-        onSelectResult={handleSelectSearchResult}
+        onSelectResult={(hit, resultScope) => {
+          setActiveSection('calendar')
+          setScope(resultScope)
+          setSelectedDate(hit.matchDate)
+          setSelectedEventId(hit.id === null ? null : resultScope === 'team' ? `t-${hit.ownerId}-${hit.id}` : `s-${hit.id}`)
+          setRightPanelOpen(true)
+          setDrawerOpen(false)
+        }}
         onSelectTask={handleSelectTaskFromSearch}
         onCreateFromQuery={(q) => {
           setSearchOpen(false)
@@ -1343,7 +1352,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         defaultStartHour={modalDefaultHour}
         defaultTitle={modalDefaultTitle}
         categories={editableCategories}
-        defaultCalendarId={dayLabelId}
+        defaultCalendarId={personal?.dayLabels.find(d => d.date === modalDefaultDate)?.labelId.toString() ?? null}
         onClose={() => setEventModalOpen(false)}
         onSave={handleSaveEvent}
       />

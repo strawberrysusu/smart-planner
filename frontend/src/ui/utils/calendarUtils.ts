@@ -199,6 +199,19 @@ export function filterCalendarEvents(
   });
 }
 
+/** 브라우저의 느슨한 URL 보정(역슬래시, 공백, 생략된 //)을 허용하지 않는다. */
+export function safeMeetingUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const text = raw.trim();
+  if (text.length > 2048 || !/^https:\/\//i.test(text) || /[\s\\\p{Cc}\p{Cf}]/u.test(text)) return '';
+  const authority = text.slice(8).split(/[/?#]/, 1)[0];
+  if (!authority || authority.includes('@')) return '';
+  try {
+    const url = new URL(text);
+    return url.protocol === 'https:' && url.hostname && !url.username && !url.password ? text : '';
+  } catch { return ''; }
+}
+
 export function resolveEventColorLabel(ev: Pick<CalendarEvent, 'layer' | 'colorLabel' | 'calendarId' | 'isHoliday'>): ColorLabelKey {
   if (ev.colorLabel) return ev.colorLabel;
   const calId = resolveEventCalendarId(ev);

@@ -1,6 +1,10 @@
 package com.planner.notification;
 
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import jakarta.persistence.UniqueConstraint;
+import com.planner.calendar.Schedule;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -16,7 +20,9 @@ import jakarta.persistence.Table;
 @Entity
 @Table(name = "notifications", indexes = {
         @Index(name = "idx_notifications_user", columnList = "user_id, id"),
-        @Index(name = "idx_notifications_user_read", columnList = "user_id, read_at") })
+        @Index(name = "idx_notifications_user_read", columnList = "user_id, read_at") },
+        uniqueConstraints = @UniqueConstraint(name = "uk_notification_occurrence_lead",
+                columnNames = {"schedule_id", "occurrence_date", "occurrence_time", "lead_minutes"}))
 public class Notification {
 
     @Id
@@ -27,8 +33,21 @@ public class Notification {
     @Column(nullable = false)
     private Long userId;
 
-    // 어느 일정의 알림인지. 일정이 지워져도 알림은 남는다
+    // 어느 일정의 알림인지. 휴지통에서는 이력을 숨기고 복원 시 다시 보여 준다. 영구 삭제 시 함께 지운다.
     private Long scheduleId;
+
+    // Nullable for pre-upgrade inbox rows. Both delivery paths use the same durable receipt.
+    private LocalDate occurrenceDate;
+    private LocalTime occurrenceTime;
+    private Integer leadMinutes;
+
+    static Notification reminder(Schedule schedule, int lead, String text, LocalDateTime now) {
+        Notification item = new Notification(schedule.getUserId(), schedule.getId(), text, now);
+        item.occurrenceDate = schedule.getScheduleDate();
+        item.occurrenceTime = schedule.getStartTime();
+        item.leadMinutes = lead;
+        return item;
+    }
 
     // 화면과 메일에 보여 줄 문장
     @Column(nullable = false, length = 200)

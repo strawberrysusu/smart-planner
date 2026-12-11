@@ -1,7 +1,23 @@
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React, { useEffect, useMemo, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
-import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone } from '../utils/calendarUtils';
+import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
+
+export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEvent; readOnly?: boolean }) {
+  const url = safeMeetingUrl(event.meetingUrl);
+  if (readOnly && !event.notes && !event.address && !url) return null;
+  return <section aria-label="일정 상세 정보" className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm break-words">
+    {(event.notes || !readOnly) && <div>
+      <h3 className="font-title text-title-sm">일정 메모{!readOnly && (event.memoShared && !event.privateToMe ? ' · 팀 공개' : ' · 나만 보기')}</h3>
+      <p className="whitespace-pre-wrap font-body text-body-md">{event.notes || '등록한 계정 메모가 없어요.'}</p>
+    </div>}
+    {!readOnly && event.legacyLocalNote && <details><summary>이 브라우저의 이전 메모</summary>
+      <p className="whitespace-pre-wrap">{event.legacyLocalNote}</p></details>}
+    {event.address && <div><h3 className="font-title text-title-sm">장소·주소</h3><p>{event.address}</p></div>}
+    {url && <div><h3 className="font-title text-title-sm">회의 링크</h3>
+      <a className="underline break-all" href={url} target="_blank" rel="noopener noreferrer">{url}</a></div>}
+  </section>;
+}
 
 interface InspectorDrawerProps {
   selectedDate: string;
@@ -162,14 +178,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           )}
         </div>
 
-        <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-xs">
-          <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-            메모
-          </h3>
-          <p className="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-            {displayEvent.notes || '준비 사항이나 회복을 위한 메모를 남겨보세요.'}
-          </p>
-        </div>
+        <ScheduleDetails event={displayEvent} readOnly={readOnly} />
 
         {!readOnly && !displayEvent.isAllDay && originalEndTime(displayEvent) && (
           <div className="mt-auto pt-2 flex flex-col gap-gutter-sm">
