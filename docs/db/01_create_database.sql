@@ -12,7 +12,7 @@ CREATE DATABASE IF NOT EXISTS smart_planner
 
 -- 2) 이 프로젝트 전용 계정. 이 PC(localhost)에서만 접속할 수 있다.
 CREATE USER 'planner'@'localhost'
-  IDENTIFIED BY 'change-this-password';
+  IDENTIFIED BY 'your-password';
 
 -- 3) 전용 계정에게 smart_planner DB 안에서만 일할 권한을 준다.
 GRANT ALL

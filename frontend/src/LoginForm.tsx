@@ -32,7 +32,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
 
   return (
     <main className="card">
-      <h1>스마트 플래너</h1>
+      <h1>pentask</h1>
       {notice !== '' && <p className="notice" role="status">{notice}</p>}
 
       <form onSubmit={submit} noValidate>

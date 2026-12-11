@@ -11,20 +11,13 @@ import {
   type ApiResult,
   type User,
 } from './api'
-import CalendarPage from './CalendarPage'
 import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts'
-import { canLeavePage } from './leaveGuard'
 import LoginForm from './LoginForm'
-import MenuPage from './MenuPage'
 import NotificationBell from './NotificationBell'
-import RecommendPage from './RecommendPage'
+import PlannerApp from './PlannerApp'
 import SignupForm from './SignupForm'
 import SurveyForm from './SurveyForm'
-import TeamPage from './TeamPage'
 import './App.css'
-
-// 아래(휴대폰)·왼쪽(PC) 메뉴의 칸. 4칸을 넘기지 않는다. 면접 연습, 목표, 설정 같은 것은 "메뉴" 화면 안에 넣는다
-type Tab = 'calendar' | 'team' | 'recommend' | 'menu'
 
 // 계정을 다시 확인하게 된 까닭. 안내 문장을 고를 때 쓴다
 // conflict = 서버가 "다른 탭에서 계정이 바뀌었다"(409)고 알려 줌, broadcast = 다른 탭이 로그인·로그아웃을 알려 줌,
@@ -48,8 +41,6 @@ function App() {
   const [screen, setScreen] = useState<'login' | 'signup'>('login')
   // 로그인 화면 위에 보여 줄 안내 문장
   const [notice, setNotice] = useState('')
-  // 로그인한 뒤 보고 있는 메뉴
-  const [tab, setTab] = useState<Tab>('calendar')
   // 처음 확인이 실패했을 때 보여 줄 문장 (빈 글자 = 실패 아님)
   const [startError, setStartError] = useState('')
   // 다른 탭 때문에 계정이 바뀌었을 때 화면 위쪽에 보여 줄 안내
@@ -122,7 +113,6 @@ function App() {
           // 다른 계정이 로그인해 있다. 이 탭의 화면을 그 계정으로 새로 그린다 (예전 계정의 데이터는 모두 버린다)
           setCurrentUserId(user.id)
           setMe(user)
-          setTab('calendar')
           setNotice('')
           setBanner(`다른 탭에서 ${user.nickname} 계정으로 로그인해서, 이 탭도 ${user.nickname} 계정 화면으로 바꿨어요.`)
         } else {
@@ -207,14 +197,6 @@ function App() {
     }
   }, [loggedIn])
 
-  // 아래·왼쪽 메뉴로 다른 칸에 간다. 지금 화면에 저장하지 않은 글이 있으면(면접 연습의 답) 먼저 물어본다 (leaveGuard.ts)
-  function goTo(next: Tab) {
-    if (next !== tab && !canLeavePage()) {
-      return
-    }
-    setTab(next)
-  }
-
   // 다른 탭에 "이 브라우저의 로그인 상태가 바뀌었다"고 알린다
   function tellOtherTabs() {
     channel.current?.postMessage('changed')
@@ -249,7 +231,6 @@ function App() {
     setCurrentUserId(null)
     setMe(null)
     setScreen('login')
-    setTab('calendar')
     setBanner('')
     setNotice('로그아웃했습니다.')
     tellOtherTabs()
@@ -258,7 +239,7 @@ function App() {
   if (startError !== '') {
     return (
       <main className="card">
-        <h1>스마트 플래너</h1>
+        <h1>pentask</h1>
         <p className="error" role="alert">
           {startError}
         </p>
@@ -279,7 +260,7 @@ function App() {
   if (me === undefined) {
     return (
       <main className="card">
-        <h1>스마트 플래너</h1>
+        <h1>pentask</h1>
         <p className="sub">확인 중...</p>
       </main>
     )
@@ -308,7 +289,6 @@ function App() {
           setCurrentUserId(user.id)
           setNotice('')
           setBanner(draftReminder(user.id))
-          setTab('calendar')
           setMe(user)
           tellOtherTabs()
         }}
@@ -328,8 +308,6 @@ function App() {
         key={me.id}
         onDone={(user) => {
           changeMe(user)
-          // 팀으로 쓰겠다고 했으면 팀 화면부터 보여 준다
-          setTab(user.useType === 'TEAM' ? 'team' : 'calendar')
         }}
         onAlreadyDone={() => recheckAccount('visible')}
         onLogout={logout}
@@ -338,61 +316,23 @@ function App() {
   }
 
   return (
-    // key 가 회원 번호라서, 다른 탭 때문에 계정이 바뀌면 아래 화면(달력, 팀, 메뉴, 종)을 모두 새로 만든다.
+    // key 가 회원 번호라서, 다른 탭 때문에 계정이 바뀌면 달력 화면을 모두 새로 만든다.
     // 예전 계정의 달력·팀 데이터가 새 계정 화면에 남지 않는다
-    <div className="app" key={me.id}>
-      {/* 휴대폰에서는 아래 메뉴, PC에서는 왼쪽 메뉴 (모양은 App.css 가 정한다) */}
-      <nav className="nav" aria-label="메뉴">
-        <p className="nav-brand">스마트 플래너</p>
-        <button type="button" aria-current={tab === 'calendar' ? 'page' : undefined} onClick={() => goTo('calendar')}>
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="4" y="5" width="16" height="15" rx="2"></rect>
-            <path d="M4 10h16M9 3v4M15 3v4"></path>
-          </svg>
-          내 캘린더
-        </button>
-        <button type="button" aria-current={tab === 'team' ? 'page' : undefined} onClick={() => goTo('team')}>
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="9" cy="9" r="3"></circle>
-            <circle cx="17" cy="10" r="2.5"></circle>
-            <path d="M3.5 19a5.5 5.5 0 0 1 11 0M14 19a4 4 0 0 1 7 0"></path>
-          </svg>
-          팀
-        </button>
-        <button type="button" aria-current={tab === 'recommend' ? 'page' : undefined} onClick={() => goTo('recommend')}>
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <rect x="4" y="4" width="16" height="16" rx="3"></rect>
-            <circle cx="9" cy="9" r="1.2" fill="currentColor"></circle>
-            <circle cx="15" cy="9" r="1.2" fill="currentColor"></circle>
-            <circle cx="9" cy="15" r="1.2" fill="currentColor"></circle>
-            <circle cx="15" cy="15" r="1.2" fill="currentColor"></circle>
-          </svg>
-          추천
-        </button>
-        <button type="button" aria-current={tab === 'menu' ? 'page' : undefined} onClick={() => goTo('menu')}>
-          <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M5 7h14M5 12h14M5 17h14"></path>
-          </svg>
-          메뉴
-        </button>
-      </nav>
-
-      <main className="app-main">
-        {/* 오른쪽 위의 종 버튼. 메뉴를 옮겨 다녀도 그대로 남아서 1분마다 알림을 확인한다 */}
-        <NotificationBell />
-        {banner !== '' && (
-          <div className="account-banner" role="status">
-            <p>{banner}</p>
-            <button type="button" className="text-button" onClick={() => setBanner('')}>
-              닫기
-            </button>
-          </div>
-        )}
-        {tab === 'calendar' && <CalendarPage />}
-        {tab === 'team' && <TeamPage meId={me.id} />}
-        {tab === 'recommend' && <RecommendPage />}
-        {tab === 'menu' && <MenuPage me={me} onLogout={logout} onMeChange={patchMe} />}
-      </main>
+    <div className="planner-root" key={me.id}>
+      {banner !== '' && (
+        <div className="planner-banner" role="status">
+          <p>{banner}</p>
+          <button type="button" className="text-button" onClick={() => setBanner('')}>
+            닫기
+          </button>
+        </div>
+      )}
+      <PlannerApp
+        me={me}
+        onLogout={logout}
+        onMeChange={patchMe}
+        notificationSlot={<NotificationBell />}
+      />
     </div>
   )
 }

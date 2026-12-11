@@ -57,7 +57,9 @@
 
 /* ========== 공통: 입력칸, 버튼, 글자 ========== */
 
-label {
+/* 예전 화면(로그인·설문·기능 패널) 안에서만 라벨을 세로로 쌓는다.
+   pentask 화면은 Tailwind 로 배치하므로 이 규칙이 끼어들면 안 된다. */
+:where(.card, .survey, .feature-shell) label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1504,4 +1506,246 @@ a.menu-item {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ========== pentask(heart-calendar) 껍데기 위에 얹은 기존 기능 화면 ========== */
+
+.planner-root {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 다른 탭 때문에 계정이 바뀌었을 때 위쪽에 잠깐 뜨는 안내 */
+.planner-banner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  width: min(560px, calc(100vw - 32px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fdf0e6;
+  color: var(--text);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(22, 24, 29, 0.16);
+}
+
+.planner-banner p {
+  margin: 0;
+  flex: 1 1 220px;
+  font-size: 14px;
+}
+
+/* TopBar 안에 들어간 알림 종: 바깥 기준 위치를 그대로 쓰지 않고 그 자리에 놓는다 */
+.topbar-bell .bell {
+  position: static;
+}
+
+.topbar-bell .bell-panel {
+  top: 44px;
+  right: 0;
+  left: auto;
+  z-index: 50;
+}
+
+/* 목표·면접·추천·설정·팀 관리 같은 기존 화면을 덮는 판 */
+.feature-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.feature-shell-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.feature-close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 61;
+  min-height: 40px;
+  padding: 0 18px;
+  font-weight: 700;
+  color: #ffffff;
+  background: var(--accent);
+  border: none;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(22, 24, 29, 0.2);
+}
+
+/* 기능 패널 위쪽의 "닫기" 버튼 자리를 비워 둔다 */
+.feature-shell .page-head {
+  padding-right: 104px;
+}
+
+/* TopBar 안의 종은 다른 아이콘 버튼과 같은 크기·모양으로 */
+.topbar-bell .bell-button {
+  width: 36px;
+  height: 36px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 9999px;
+}
+
+.topbar-bell .bell-button:hover {
+  background: rgba(120, 120, 120, 0.12);
+}
+
+/* ========== 로그인·가입·설문도 pentask 화면과 같은 결로 ========== */
+
+.card,
+.survey {
+  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+}
+
+.card {
+  max-width: 420px;
+  margin: clamp(32px, 9vh, 96px) auto 48px;
+  padding: 32px 28px;
+  background: #ffffff;
+  border: 1px solid #e2e2e2;
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(22, 24, 29, 0.08);
+}
+
+.card h1,
+.survey h1 {
+  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: #181a1a;
+}
+
+.card h1 {
+  margin-bottom: 20px;
+  font-size: 30px;
+}
+
+.card form {
+  gap: 14px;
+}
+
+.card form button[type='submit'] {
+  min-height: 46px;
+  padding: 0 20px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #181a1a;
+  border-radius: 9999px;
+}
+
+.card form button[type='submit']:hover {
+  background: #2f3232;
+}
+
+.card button.link {
+  margin-top: 14px;
+  color: #555c69;
+}
+
+.card button.link:hover {
+  color: #181a1a;
+}
+
+.notice {
+  background: #f4f4f4;
+  border-radius: 12px;
+}
+
+.card input,
+.survey input {
+  background: #fbfbfb;
+  border-color: #dadad9;
+  border-radius: 12px;
+}
+
+.card input:focus,
+.survey input:focus {
+  outline: none;
+  border-color: #181a1a;
+  box-shadow: 0 0 0 3px rgba(24, 26, 26, 0.1);
+}
+
+.survey {
+  max-width: 680px;
+  padding: 40px 20px 72px;
+}
+
+.survey legend {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.survey .choices {
+  gap: 12px;
+}
+
+.survey .choice {
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e2e2;
+  border-radius: 16px;
+}
+
+.survey .choice.on {
+  background: #f4f4f4;
+  border-color: #181a1a;
+}
+
+.survey .choice input {
+  accent-color: #181a1a;
+}
+
+.survey .btn-primary {
+  min-height: 46px;
+  padding: 0 24px;
+  background: #181a1a;
+  border-radius: 9999px;
+}
+
+/* 기능 패널(목표·면접·추천·설정·팀)도 검정·회색 중심으로 */
+.feature-shell .page-head h1 {
+  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.feature-shell .panel {
+  background: #ffffff;
+  border: 1px solid #e6e6e6;
+}
+
+.feature-shell .btn-primary {
+  background: #181a1a;
+  border-radius: 9999px;
+}
+
+.feature-shell .btn-primary:hover {
+  background: #2f3232;
+}
+
+.feature-shell .btn-secondary,
+.feature-shell .icon-button {
+  background: #ffffff;
+  border-color: #dadad9;
+  border-radius: 9999px;
 }
