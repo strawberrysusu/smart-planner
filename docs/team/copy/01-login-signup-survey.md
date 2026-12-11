@@ -31,17 +31,17 @@
 | 4 | 로그인 버튼 `LoginForm.tsx:61` | `로그인` | | |
 | 5 | 로그인 버튼, 보내는 동안 `LoginForm.tsx:61` | `확인 중...` | `로그인하는 중...` | 가입("가입하는 중..."), 설문("저장하는 중...")과 모양을 맞춘다. |
 | 6 | 가입 화면으로 가는 링크 `LoginForm.tsx:67` | `처음이면 회원가입` | `계정이 없나요? 회원가입` | 말이 중간에 끊긴 느낌이다. |
-| 7 | 서버 오류: 빈칸 `AuthController.java:90` | `이메일과 비밀번호를 입력해 주세요.` | | |
-| 8 | 서버 오류: 너무 많이 시도 `AuthController.java:99` + `TooManyAttempts.java:25` · 테스트: `LoginLimitApiTests`, `ProdProfileServerTests`, `SettingsApiTests`, `TeamJoinLimitTests` | `로그인 시도가 너무 많습니다. {분}분 뒤에 다시 시도해 주세요.` | `로그인을 너무 많이 시도했어요. {분}분 뒤에 다시 해 주세요.` | 해요체로. |
-| 9 | 서버 오류: 틀림 `AuthController.java:106` · 테스트: `AuthApiTests`, `LoginLimitApiTests` | `이메일 또는 비밀번호가 올바르지 않습니다.` | `이메일이나 비밀번호가 맞지 않아요.` | 해요체로, 더 쉬운 말로. |
+| 7 | 서버 오류: 빈칸 `AuthController.java:198` | `이메일과 비밀번호를 입력해 주세요.` | | |
+| 8 | 서버 오류: 너무 많이 시도 `AuthController.java:210` + `TooManyAttempts.java:73` · 테스트: `LoginLimitApiTests`, `ProdProfileServerTests`, `SettingsApiTests`, `TeamJoinLimitTests` | `로그인 시도가 너무 많습니다. {분}분 뒤에 다시 시도해 주세요.` | `로그인을 너무 많이 시도했어요. {분}분 뒤에 다시 해 주세요.` | 해요체로. |
+| 9 | 서버 오류: 틀림 `AuthController.java:218` · 테스트: `AuthApiTests`, `LoginLimitApiTests` | `이메일 또는 비밀번호가 올바르지 않습니다.` | `이메일이나 비밀번호가 맞지 않아요.` | 해요체로, 더 쉬운 말로. |
 | 10 | 위쪽 안내: 가입 끝 `App.tsx:292` | `가입이 완료되었습니다. 로그인해 주세요.` | `가입했어요. 이제 로그인해 주세요.` | 해요체로, 짧게. |
 | 11 | 위쪽 안내: 로그아웃함 `App.tsx:254` | `로그아웃했습니다.` | `로그아웃했어요.` | 해요체로. |
 | 12 | 위쪽 안내: 다른 탭에서 로그아웃 `App.tsx:143` | `다른 탭에서 로그아웃했습니다. 다시 로그인해 주세요.` | `다른 탭에서 로그아웃했어요. 다시 로그인해 주세요.` | 해요체로. |
 | 13 | 위쪽 안내: 로그인이 풀림 `App.tsx:143` | `로그인이 풀렸습니다. 다시 로그인해 주세요.` | `로그인이 풀렸어요. 다시 로그인해 주세요.` | 해요체로. |
 | 14 | 위쪽 안내: 쓰다가 로그인이 풀림 `App.tsx:161` | `로그인이 만료되었습니다. 다시 로그인해 주세요.` | `로그인이 풀렸어요. 다시 로그인해 주세요.` | 13번과 같은 일을 "만료"라고 다르게 부른다. |
-| 15 | 위쪽 안내(서버): 30분 안 씀 `LoginCheckInterceptor.java:55` · 테스트: `SessionEndTests`, `SessionIdleServerTests` | `{분}분 동안 쓰지 않아서 로그아웃되었습니다. 다시 로그인해 주세요.` | `{분}분 동안 쓰지 않아서 로그아웃됐어요. 다시 로그인해 주세요.` | 해요체로. |
-| 16 | 위쪽 안내(서버): 회원이 없어짐 `LoginCheckInterceptor.java:63` | `로그인이 필요합니다.` | `로그인이 풀렸어요. 다시 로그인해 주세요.` | 이미 로그인 화면에 떠서 "필요합니다"가 무슨 뜻인지 알기 어렵다. |
-| 17 | 위쪽 안내(서버): 비밀번호 바뀜 `LoginCheckInterceptor.java:67` · 테스트: `SessionEndTests` | `다른 곳에서 비밀번호가 바뀌어서 로그아웃되었습니다. 새 비밀번호로 다시 로그인해 주세요.` | `다른 곳에서 비밀번호가 바뀌어서 로그아웃됐어요. 새 비밀번호로 다시 로그인해 주세요.` | 해요체로. |
+| 15 | 위쪽 안내(서버): 30분 안 씀 `LoginCheckInterceptor.java:195` · 테스트: `SessionEndTests`, `SessionIdleServerTests` | `{분}분 동안 쓰지 않아서 로그아웃되었습니다. 다시 로그인해 주세요.` | `{분}분 동안 쓰지 않아서 로그아웃됐어요. 다시 로그인해 주세요.` | 해요체로. |
+| 16 | 위쪽 안내(서버): 회원이 없어짐 `LoginCheckInterceptor.java:214` | `로그인이 필요합니다.` | `로그인이 풀렸어요. 다시 로그인해 주세요.` | 이미 로그인 화면에 떠서 "필요합니다"가 무슨 뜻인지 알기 어렵다. |
+| 17 | 위쪽 안내(서버): 비밀번호 바뀜 `LoginCheckInterceptor.java:228` · 테스트: `SessionEndTests` | `다른 곳에서 비밀번호가 바뀌어서 로그아웃되었습니다. 새 비밀번호로 다시 로그인해 주세요.` | `다른 곳에서 비밀번호가 바뀌어서 로그아웃됐어요. 새 비밀번호로 다시 로그인해 주세요.` | 해요체로. |
 | 18 | 로그인 뒤 위쪽 띠: 저장 안 한 면접 답 `App.tsx:41` | `저장하지 않은 면접 답이 이 탭에 남아 있어요. 메뉴 > 면접 연습에서 이어서 쓸 수 있어요.` | | |
 | 19 | 로그인 뒤 위쪽 띠: 다른 탭에서 다른 계정 로그인 `App.tsx:127` | `다른 탭에서 {닉네임} 계정으로 로그인해서, 이 탭도 {닉네임} 계정 화면으로 바꿨어요.` | | |
 | 20 | 위쪽 띠 닫기 버튼 `App.tsx:387` | `닫기` | | |
@@ -59,19 +59,19 @@
 | 7 | 가입 버튼 `SignupForm.tsx:83` | `가입하기` | | |
 | 8 | 가입 버튼, 보내는 동안 `SignupForm.tsx:83` | `가입하는 중...` | | |
 | 9 | 로그인 화면으로 가는 링크 `SignupForm.tsx:89` | `이미 가입했으면 로그인` | `이미 계정이 있나요? 로그인` | 말이 중간에 끊긴 느낌이다. 로그인 화면 링크와 짝을 맞춘다. |
-| 10 | 서버 오류: 빈칸 `SignupValidator.java:17` · 테스트: `AuthApiTests`, `SignupValidatorTests` | `입력값을 확인해 주세요.` | `이메일, 비밀번호, 닉네임을 모두 적어 주세요.` | 무엇을 고쳐야 하는지 알 수 없다. 이 문장은 빈칸이 있을 때만 나온다. |
-| 11 | 서버 오류: 이메일 너무 김 `SignupValidator.java:22` · 테스트: `SignupValidatorTests` | `이메일은 100자 이하여야 합니다.` | `이메일은 100자까지 쓸 수 있어요.` | 해요체로. |
-| 12 | 서버 오류: 이메일 모양 `SignupValidator.java:25` · 테스트: `SignupValidatorTests` | `이메일 형식이 올바르지 않습니다.` | `이메일 주소가 맞지 않아요. (예: name@example.com)` | 해요체로. 예를 보여 주면 바로 고칠 수 있다. |
-| 13 | 서버 오류: 비밀번호 빈칸 `SignupValidator.java:38` | `비밀번호를 입력해 주세요.` | | |
-| 14 | 서버 오류: 비밀번호 짧음 `SignupValidator.java:42` · 테스트: `AuthApiTests`, `SettingsApiTests`, `SignupValidatorTests`, `WeakPasswordTests` | `비밀번호는 8자 이상이어야 합니다.` | `비밀번호는 8자 이상으로 적어 주세요.` | 해요체로. |
-| 15 | 서버 오류: 비밀번호 너무 김 `SignupValidator.java:46` · 테스트: `SignupValidatorTests` | `비밀번호가 너무 깁니다. (영문 72자, 한글 24자 이하)` | `비밀번호가 너무 길어요. (영문 72자, 한글 24자까지)` | 해요체로. |
-| 16 | 서버 오류: 되풀이 비밀번호 `WeakPasswords.java:16` · 테스트: `WeakPasswordApiTests`, `WeakPasswordTests` | `비밀번호가 너무 쉽습니다. 같은 글자나 짧은 묶음을 되풀이한 비밀번호(예: aaaaaaaa, 12121212)는 쓸 수 없습니다.` | `비밀번호가 너무 쉬워요. 같은 글자나 짧은 묶음을 되풀이한 것(예: aaaaaaaa, 12121212)은 쓸 수 없어요.` | 해요체로. "비밀번호"가 두 번 나와서 줄인다. |
-| 17 | 서버 오류: 차례대로 비밀번호 `WeakPasswords.java:17` · 테스트: `WeakPasswordApiTests`, `WeakPasswordTests` | `비밀번호가 너무 쉽습니다. 차례대로 이어지는 글자(예: 12345678, abcdefgh, 87654321, qwertyui)는 쓸 수 없습니다.` | `비밀번호가 너무 쉬워요. 차례대로 이어지는 글자(예: 12345678, abcdefgh, 87654321, qwertyui)는 쓸 수 없어요.` | 해요체로. |
-| 18 | 서버 오류: 흔한 비밀번호 `WeakPasswords.java:18` · 테스트: `WeakPasswordApiTests`, `WeakPasswordTests` | `비밀번호가 너무 쉽습니다. 많이 쓰는 비밀번호(예: password, qwer1234, iloveyou)나 거기에 숫자·기호만 붙인 것은 쓸 수 없습니다.` | `비밀번호가 너무 쉬워요. 많이 쓰는 비밀번호(예: password, qwer1234, iloveyou)나 거기에 숫자·기호만 붙인 것은 쓸 수 없어요.` | 해요체로. |
-| 19 | 서버 오류: 닉네임 빈칸 `SignupValidator.java:55` · 테스트: `SettingsApiTests` | `닉네임을 입력해 주세요.` | | |
-| 20 | 서버 오류: 닉네임 너무 김 `SignupValidator.java:59` · 테스트: `SettingsApiTests`, `SignupValidatorTests` | `닉네임은 1~20자로 입력해 주세요.` | `닉네임은 20자까지 쓸 수 있어요.` | 이 문장은 20자를 넘을 때만 나와서 "1~"는 필요 없다. |
-| 21 | 서버 오류: 닉네임에 글자 없음 `SignupValidator.java:63` · 테스트: `SettingsApiTests`, `SignupValidatorTests` | `닉네임에는 글자나 숫자가 하나 이상 있어야 합니다.` | `닉네임에 글자나 숫자를 하나 이상 넣어 주세요.` | 해요체로, 할 일을 알려 준다. |
-| 22 | 서버 오류: 이미 있는 이메일 `AuthController.java:65`, `AuthController.java:76` · 테스트: `AuthApiTests` | `이미 가입된 이메일입니다.` | `이미 가입한 이메일이에요. 로그인해 주세요.` | 해요체로. 다음에 할 일을 알려 준다. |
+| 10 | 서버 오류: 빈칸 `SignupValidator.java:73` · 테스트: `AuthApiTests`, `SignupValidatorTests` | `입력값을 확인해 주세요.` | `이메일, 비밀번호, 닉네임을 모두 적어 주세요.` | 무엇을 고쳐야 하는지 알 수 없다. 이 문장은 빈칸이 있을 때만 나온다. |
+| 11 | 서버 오류: 이메일 너무 김 `SignupValidator.java:79` · 테스트: `SignupValidatorTests` | `이메일은 100자 이하여야 합니다.` | `이메일은 100자까지 쓸 수 있어요.` | 해요체로. |
+| 12 | 서버 오류: 이메일 모양 `SignupValidator.java:83` · 테스트: `SignupValidatorTests` | `이메일 형식이 올바르지 않습니다.` | `이메일 주소가 맞지 않아요. (예: name@example.com)` | 해요체로. 예를 보여 주면 바로 고칠 수 있다. |
+| 13 | 서버 오류: 비밀번호 빈칸 `SignupValidator.java:103` | `비밀번호를 입력해 주세요.` | | |
+| 14 | 서버 오류: 비밀번호 짧음 `SignupValidator.java:108` · 테스트: `AuthApiTests`, `SettingsApiTests`, `SignupValidatorTests`, `WeakPasswordTests` | `비밀번호는 8자 이상이어야 합니다.` | `비밀번호는 8자 이상으로 적어 주세요.` | 해요체로. |
+| 15 | 서버 오류: 비밀번호 너무 김 `SignupValidator.java:113` · 테스트: `SignupValidatorTests` | `비밀번호가 너무 깁니다. (영문 72자, 한글 24자 이하)` | `비밀번호가 너무 길어요. (영문 72자, 한글 24자까지)` | 해요체로. |
+| 16 | 서버 오류: 되풀이 비밀번호 `WeakPasswords.java:56` · 테스트: `WeakPasswordApiTests`, `WeakPasswordTests` | `비밀번호가 너무 쉽습니다. 같은 글자나 짧은 묶음을 되풀이한 비밀번호(예: aaaaaaaa, 12121212)는 쓸 수 없습니다.` | `비밀번호가 너무 쉬워요. 같은 글자나 짧은 묶음을 되풀이한 것(예: aaaaaaaa, 12121212)은 쓸 수 없어요.` | 해요체로. "비밀번호"가 두 번 나와서 줄인다. |
+| 17 | 서버 오류: 차례대로 비밀번호 `WeakPasswords.java:57` · 테스트: `WeakPasswordApiTests`, `WeakPasswordTests` | `비밀번호가 너무 쉽습니다. 차례대로 이어지는 글자(예: 12345678, abcdefgh, 87654321, qwertyui)는 쓸 수 없습니다.` | `비밀번호가 너무 쉬워요. 차례대로 이어지는 글자(예: 12345678, abcdefgh, 87654321, qwertyui)는 쓸 수 없어요.` | 해요체로. |
+| 18 | 서버 오류: 흔한 비밀번호 `WeakPasswords.java:58` · 테스트: `WeakPasswordApiTests`, `WeakPasswordTests` | `비밀번호가 너무 쉽습니다. 많이 쓰는 비밀번호(예: password, qwer1234, iloveyou)나 거기에 숫자·기호만 붙인 것은 쓸 수 없습니다.` | `비밀번호가 너무 쉬워요. 많이 쓰는 비밀번호(예: password, qwer1234, iloveyou)나 거기에 숫자·기호만 붙인 것은 쓸 수 없어요.` | 해요체로. |
+| 19 | 서버 오류: 닉네임 빈칸 `SignupValidator.java:128` · 테스트: `SettingsApiTests` | `닉네임을 입력해 주세요.` | | |
+| 20 | 서버 오류: 닉네임 너무 김 `SignupValidator.java:133` · 테스트: `SettingsApiTests`, `SignupValidatorTests` | `닉네임은 1~20자로 입력해 주세요.` | `닉네임은 20자까지 쓸 수 있어요.` | 이 문장은 20자를 넘을 때만 나와서 "1~"는 필요 없다. |
+| 21 | 서버 오류: 닉네임에 글자 없음 `SignupValidator.java:137` · 테스트: `SettingsApiTests`, `SignupValidatorTests` | `닉네임에는 글자나 숫자가 하나 이상 있어야 합니다.` | `닉네임에 글자나 숫자를 하나 이상 넣어 주세요.` | 해요체로, 할 일을 알려 준다. |
+| 22 | 서버 오류: 이미 있는 이메일 `AuthController.java:154`, `AuthController.java:170` · 테스트: `AuthApiTests` | `이미 가입된 이메일입니다.` | `이미 가입한 이메일이에요. 로그인해 주세요.` | 해요체로. 다음에 할 일을 알려 준다. |
 
 ## 설문
 
@@ -83,22 +83,22 @@
 | 2 | 제목 아래 안내 `SurveyForm.tsx:73` | `고른 상황에 맞춰 달력에 채울 라벨이 달라져요.` | `고른 상황에 맞춰 캘린더에 쓸 라벨이 달라져요.` | 아래 메뉴는 "내 캘린더"라고 부른다. "채울"도 어색하다. |
 | 3 | 첫 질문 `SurveyForm.tsx:78` | `지금 어떤 상황이에요?` | | |
 | 4 | 상황 목록 불러오는 동안 `SurveyForm.tsx:79` | `불러오는 중...` | | |
-| 5 | 상황 이름(서버) `Situation.java:8` · 테스트: `SurveyApiTests` | `교대 근무` | | |
-| 6 | 상황 이름(서버) `Situation.java:9` | `대학생` | | |
-| 7 | 상황 이름(서버) `Situation.java:10` | `직장인` | | |
-| 8 | 상황 이름(서버) `Situation.java:11` | `취업 준비 중` | | |
-| 9 | 교대 근무 기본 라벨(서버) `PresetLabelSeeder.java:29` ~ `:34` · 테스트: `SurveyApiTests` | `데이` `이브닝` `나이트` `오프` `휴가` `교육` | | |
-| 10 | 대학생 기본 라벨(서버) `PresetLabelSeeder.java:36` ~ `:40` · 테스트: `LabelApiTests`, `LabelStaleTests`, `SettingsApiTests`, `SurveyApiTests`, `TeamApiTests` | `수업` `과제` `시험` `알바` `휴일` | | |
-| 11 | 직장인 기본 라벨(서버) `PresetLabelSeeder.java:42` ~ `:46` · 테스트: `VisibleNameTests` | `출근` `재택` `회의` `출장` `휴가` | | |
-| 12 | 취업 준비 중 기본 라벨(서버) `PresetLabelSeeder.java:48` ~ `:52` · 테스트: `SettingsApiTests` | `면접` `서류` `스터디` `시험` `휴일` | | |
+| 5 | 상황 이름(서버) `Situation.java:47` · 테스트: `SurveyApiTests` | `교대 근무` | | |
+| 6 | 상황 이름(서버) `Situation.java:48` | `대학생` | | |
+| 7 | 상황 이름(서버) `Situation.java:49` | `직장인` | | |
+| 8 | 상황 이름(서버) `Situation.java:50` | `취업 준비 중` | | |
+| 9 | 교대 근무 기본 라벨(서버) `PresetLabelSeeder.java:104` ~ `:34` · 테스트: `SurveyApiTests` | `데이` `이브닝` `나이트` `오프` `휴가` `교육` | | |
+| 10 | 대학생 기본 라벨(서버) `PresetLabelSeeder.java:112` ~ `:40` · 테스트: `LabelApiTests`, `LabelStaleTests`, `SettingsApiTests`, `SurveyApiTests`, `TeamApiTests` | `수업` `과제` `시험` `알바` `휴일` | | |
+| 11 | 직장인 기본 라벨(서버) `PresetLabelSeeder.java:118` ~ `:46` · 테스트: `VisibleNameTests` | `출근` `재택` `회의` `출장` `휴가` | | |
+| 12 | 취업 준비 중 기본 라벨(서버) `PresetLabelSeeder.java:124` ~ `:52` · 테스트: `SettingsApiTests` | `면접` `서류` `스터디` `시험` `휴일` | | |
 | 13 | 둘째 질문 `SurveyForm.tsx:109` | `어떻게 쓸 거예요?` | | |
 | 14 | 고르기 이름 `SurveyForm.tsx:120` | `혼자 쓰기` | | |
 | 15 | 고르기 설명 `SurveyForm.tsx:121` | `내 달력만 써요.` | `내 캘린더만 써요.` | 아래 메뉴 이름 "내 캘린더"와 맞춘다. |
 | 16 | 고르기 이름 `SurveyForm.tsx:133` | `팀과 같이 쓰기` | | |
 | 17 | 고르기 설명 `SurveyForm.tsx:135` | `다음 화면에서 팀을 만들거나 초대 코드로 들어가요. 팀원끼리 라벨과 일정(제목·시간)을 같이 봐요.` | | |
 | 18 | 안 고르고 누름 `SurveyForm.tsx:50` | `상황과 쓰는 방식을 골라 주세요.` | | |
-| 19 | 서버 오류: 안 고름 `SurveyController.java:44` · 테스트: `SurveyApiTests` | `상황과 쓰는 방식을 골라 주세요.` | | |
-| 20 | 서버 오류: 다른 탭에서 이미 마침 `SurveyController.java:53` · 테스트: `SurveyApiTests` | `이미 설문을 마쳤어요. 상황과 쓰는 방식은 메뉴 > 설정에서 바꿀 수 있어요.` | | |
+| 19 | 서버 오류: 안 고름 `SurveyController.java:127` · 테스트: `SurveyApiTests` | `상황과 쓰는 방식을 골라 주세요.` | | |
+| 20 | 서버 오류: 다른 탭에서 이미 마침 `SurveyController.java:139` · 테스트: `SurveyApiTests` | `이미 설문을 마쳤어요. 상황과 쓰는 방식은 메뉴 > 설정에서 바꿀 수 있어요.` | | |
 | 21 | 상황 목록을 못 받았을 때 오류 뒤에 붙는 말 `SurveyForm.tsx:146` | `{오류 문장} 잠시 뒤 새로고침해 주세요.` | `상황 목록을 불러오지 못했어요. 잠시 뒤 새로고침해 주세요.` | 앞 오류가 "…잠시 뒤 다시 시도해 주세요."이면 같은 말이 두 번 나온다. 무엇을 못 받았는지도 알려 준다. |
 | 22 | 시작 버튼 `SurveyForm.tsx:151` | `시작하기` | | |
 | 23 | 시작 버튼, 보내는 동안 `SurveyForm.tsx:151` | `저장하는 중...` | | |
@@ -116,8 +116,8 @@
 | 3 | 그 밖의 실패 `api.ts:328` · 테스트: `api.test.ts` | `요청을 처리하지 못했습니다.` | `처리하지 못했어요. 잠시 뒤 다시 해 주세요.` | 해요체로. "요청"은 개발자 말에 가깝다. |
 | 4 | 답이 너무 늦음 `api.ts:84` · 테스트: `api.test.ts` | `응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요.` | `응답이 너무 늦어요. 저장하던 중이었다면 새로고침해서 저장됐는지 본 뒤 다시 해 주세요.` | "기다리기를 멈췄어요"가 어색하다. |
 | 5 | 그사이 계정이 바뀜 `api.ts:92` | `계정이 바뀌어서 예전 화면의 요청 결과는 쓰지 않았습니다.` | `계정이 바뀌어서 방금 한 일은 반영하지 않았어요.` | 해요체로. "요청 결과"는 개발자 말에 가깝다. |
-| 6 | 서버 오류: 보안 머리글 없음 `CsrfHeaderInterceptor.java:27` · 테스트: `AuthApiTests` | `잘못된 요청입니다.` | `처리하지 못했어요. 새로고침한 뒤 다시 해 주세요.` | 쓰는 사람이 무엇을 잘못했는지 알 수 없다. 할 일을 알려 준다. |
-| 7 | 서버 오류: 요청이 겹침 `LockConflictAdvice.java:27` · 테스트: `TeamJoinLimitTests` | `다른 요청과 겹쳐서 처리하지 못했습니다. 잠시 후 다시 해 주세요.` | `다른 요청과 겹쳐서 처리하지 못했어요. 잠시 뒤 다시 해 주세요.` | 해요체로. "잠시 후"와 "잠시 뒤"가 섞여 있어 "잠시 뒤"로 맞춘다. |
+| 6 | 서버 오류: 보안 머리글 없음 `CsrfHeaderInterceptor.java:105` · 테스트: `AuthApiTests` | `잘못된 요청입니다.` | `처리하지 못했어요. 새로고침한 뒤 다시 해 주세요.` | 쓰는 사람이 무엇을 잘못했는지 알 수 없다. 할 일을 알려 준다. |
+| 7 | 서버 오류: 요청이 겹침 `LockConflictAdvice.java:111` · 테스트: `TeamJoinLimitTests` | `다른 요청과 겹쳐서 처리하지 못했습니다. 잠시 후 다시 해 주세요.` | `다른 요청과 겹쳐서 처리하지 못했어요. 잠시 뒤 다시 해 주세요.` | 해요체로. "잠시 후"와 "잠시 뒤"가 섞여 있어 "잠시 뒤"로 맞춘다. |
 
 ## 공통으로 본 점
 

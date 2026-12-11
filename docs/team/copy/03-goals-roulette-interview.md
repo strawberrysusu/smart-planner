@@ -36,14 +36,14 @@
 | 23 | 목표 입력 칸 placeholder `GoalsPage.tsx:217` | `예: 토익 900점, 매일 30분 걷기` | | |
 | 24 | 날짜 입력 칸 이름 `GoalsPage.tsx:223` | `목표 날짜 (없어도 돼요)` | | |
 | 25 | 만들기 버튼 `GoalsPage.tsx:227` | `목표 만들기` | | |
-| 26 | 서버 오류: 다 했는지 값이 없음 `GoalController.java:70` · 테스트: `GoalApiTests` | `다 했는지 골라 주세요.` | | |
-| 27 | 서버 오류: 목표가 비었음 `GoalController.java:96` · 테스트: `GoalApiTests` | `목표를 입력해 주세요.` | | |
-| 28 | 서버 오류: 너무 김 `GoalController.java:101` · 테스트: `GoalApiTests` | `목표는 {최대}자 이하여야 합니다.` | `목표는 {최대}자까지 쓸 수 있어요.` | 합니다체라 화면 말투와 다르다. |
-| 29 | 서버 오류: 기호만 있음 `GoalController.java:104` · 테스트: `GoalApiTests` | `목표에는 글자나 숫자가 하나 이상 있어야 합니다.` | `목표에 글자나 숫자를 하나 이상 넣어 주세요.` | 딱딱하다. 할 일을 바로 말한다. |
-| 30 | 서버 오류: 날짜가 틀림 `GoalController.java:107` · 테스트: `GoalApiTests` | `날짜가 올바르지 않습니다.` | `날짜를 다시 확인해 주세요.` | 합니다체이고 딱딱하다. |
-| 31 | 서버 오류: 같은 이름 `GoalService.java:26` · 테스트: `GoalApiTests` | `이미 같은 목표가 있습니다.` | `이미 같은 목표가 있어요.` | 말투 맞춤. |
-| 32 | 서버 오류: 한도 `GoalService.java:53` · 테스트: `GoalApiTests` | `목표는 {한도}개까지 만들 수 있습니다.` | `목표는 {한도}개까지 만들 수 있어요.` | 21번 화면 문구와 같게. |
-| 33 | 서버 오류: 없는 목표 `GoalService.java:82` · 테스트: `GoalApiTests` | `목표를 찾을 수 없습니다.` | `이미 지워진 목표예요.` | 화면은 이때 목록을 새로 불러온다. 왜 없는지 알려 준다. |
+| 26 | 서버 오류: 다 했는지 값이 없음 `GoalController.java:172` · 테스트: `GoalApiTests` | `다 했는지 골라 주세요.` | | |
+| 27 | 서버 오류: 목표가 비었음 `GoalController.java:213` · 테스트: `GoalApiTests` | `목표를 입력해 주세요.` | | |
+| 28 | 서버 오류: 너무 김 `GoalController.java:218` · 테스트: `GoalApiTests` | `목표는 {최대}자 이하여야 합니다.` | `목표는 {최대}자까지 쓸 수 있어요.` | 합니다체라 화면 말투와 다르다. |
+| 29 | 서버 오류: 기호만 있음 `GoalController.java:222` · 테스트: `GoalApiTests` | `목표에는 글자나 숫자가 하나 이상 있어야 합니다.` | `목표에 글자나 숫자를 하나 이상 넣어 주세요.` | 딱딱하다. 할 일을 바로 말한다. |
+| 30 | 서버 오류: 날짜가 틀림 `GoalController.java:226` · 테스트: `GoalApiTests` | `날짜가 올바르지 않습니다.` | `날짜를 다시 확인해 주세요.` | 합니다체이고 딱딱하다. |
+| 31 | 서버 오류: 같은 이름 `GoalService.java:70` · 테스트: `GoalApiTests` | `이미 같은 목표가 있습니다.` | `이미 같은 목표가 있어요.` | 말투 맞춤. |
+| 32 | 서버 오류: 한도 `GoalService.java:126` · 테스트: `GoalApiTests` | `목표는 {한도}개까지 만들 수 있습니다.` | `목표는 {한도}개까지 만들 수 있어요.` | 21번 화면 문구와 같게. |
+| 33 | 서버 오류: 없는 목표 `GoalService.java:177` · 테스트: `GoalApiTests` | `목표를 찾을 수 없습니다.` | `이미 지워진 목표예요.` | 화면은 이때 목록을 새로 불러온다. 왜 없는지 알려 준다. |
 
 ## 룰렛 (메뉴 이름은 "추천")
 
@@ -80,14 +80,14 @@
 | 27 | 새 항목 입력 칸 이름 `RecommendPage.tsx:364` | `새 항목 ({최대}자 이하)` | | |
 | 28 | 새 항목 placeholder `RecommendPage.tsx:368` | `예: 마라탕, 30분 산책` | | |
 | 29 | 더하기 버튼 `RecommendPage.tsx:374` | `더하기` | | |
-| 30 | 서버 오류: 항목이 비었음 `RecommendController.java:90` · 테스트: `RecommendApiTests` | `추천 항목을 입력해 주세요.` | `항목을 입력해 주세요.` | 화면은 "항목"이라고만 부른다. |
-| 31 | 서버 오류: 너무 김 `RecommendController.java:95` · 테스트: `RecommendApiTests` | `추천 항목은 {최대}자 이하여야 합니다.` | `항목은 {최대}자까지 쓸 수 있어요.` | 합니다체이고, 화면과 부르는 이름이 다르다. |
-| 32 | 서버 오류: 기호만 있음 `RecommendController.java:98` · 테스트: `RecommendApiTests` | `추천 항목에는 글자나 숫자가 하나 이상 있어야 합니다.` | `항목에 글자나 숫자를 하나 이상 넣어 주세요.` | 딱딱하다. 할 일을 바로 말한다. |
-| 33 | 서버 오류: 같은 이름 `RecommendService.java:32` · 테스트: `RecommendApiTests` | `이미 같은 항목이 있습니다.` | `이미 같은 항목이 있어요.` | 말투 맞춤. |
-| 34 | 서버 오류: 설문 전 `RecommendService.java:76` · 테스트: `RecommendApiTests` | `설문을 먼저 마쳐 주세요.` | | |
-| 35 | 서버 오류: 없는 목록 `RecommendService.java:95` · 테스트: `RecommendApiTests` | `추천 목록을 찾을 수 없습니다.` | `이미 없어진 목록이에요.` | 합니다체. 화면은 이때 목록을 새로 불러온다. |
-| 36 | 서버 오류: 한도 `RecommendService.java:99` · 테스트: `RecommendApiTests` | `한 목록에는 항목을 {한도}개까지 넣을 수 있습니다.` | `한 목록에는 {한도}개까지 넣을 수 있어요.` | 26번 화면 문구와 같게. |
-| 37 | 서버 오류: 없는 항목 `RecommendService.java:115` · 테스트: `RecommendApiTests` | `추천 항목을 찾을 수 없습니다.` | `이미 지워진 항목이에요.` | 합니다체. 왜 없는지 알려 준다. |
+| 30 | 서버 오류: 항목이 비었음 `RecommendController.java:320` · 테스트: `RecommendApiTests` | `추천 항목을 입력해 주세요.` | `항목을 입력해 주세요.` | 화면은 "항목"이라고만 부른다. |
+| 31 | 서버 오류: 너무 김 `RecommendController.java:331` · 테스트: `RecommendApiTests` | `추천 항목은 {최대}자 이하여야 합니다.` | `항목은 {최대}자까지 쓸 수 있어요.` | 합니다체이고, 화면과 부르는 이름이 다르다. |
+| 32 | 서버 오류: 기호만 있음 `RecommendController.java:337` · 테스트: `RecommendApiTests` | `추천 항목에는 글자나 숫자가 하나 이상 있어야 합니다.` | `항목에 글자나 숫자를 하나 이상 넣어 주세요.` | 딱딱하다. 할 일을 바로 말한다. |
+| 33 | 서버 오류: 같은 이름 `RecommendService.java:84` · 테스트: `RecommendApiTests` | `이미 같은 항목이 있습니다.` | `이미 같은 항목이 있어요.` | 말투 맞춤. |
+| 34 | 서버 오류: 설문 전 `RecommendService.java:166` · 테스트: `RecommendApiTests` | `설문을 먼저 마쳐 주세요.` | | |
+| 35 | 서버 오류: 없는 목록 `RecommendService.java:200` · 테스트: `RecommendApiTests` | `추천 목록을 찾을 수 없습니다.` | `이미 없어진 목록이에요.` | 합니다체. 화면은 이때 목록을 새로 불러온다. |
+| 36 | 서버 오류: 한도 `RecommendService.java:205` · 테스트: `RecommendApiTests` | `한 목록에는 항목을 {한도}개까지 넣을 수 있습니다.` | `한 목록에는 {한도}개까지 넣을 수 있어요.` | 26번 화면 문구와 같게. |
+| 37 | 서버 오류: 없는 항목 `RecommendService.java:231` · 테스트: `RecommendApiTests` | `추천 항목을 찾을 수 없습니다.` | `이미 지워진 항목이에요.` | 합니다체. 왜 없는지 알려 준다. |
 
 ## 면접 연습
 
@@ -149,19 +149,19 @@
 | 54 | 답이 너무 김 `InterviewPractice.tsx:194` | `답은 {최대}자까지 쓸 수 있어요.` | | |
 | 55 | 빈 답을 저장했을 때 `InterviewPractice.tsx:232` | `답을 지웠어요.` | | |
 | 56 | 답 저장 성공 `InterviewPractice.tsx:232` | `답을 저장했어요.` | | |
-| 57 | 서버 오류: 옛 화면에서 지우기 `InterviewController.java:84` | `화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.` | `화면이 오래됐어요. 새로고침한 뒤 다시 해 주세요.` | 한 문장 안에서 말투가 섞였다. |
-| 58 | 서버 오류: 답 없음 `InterviewController.java:101` · 테스트: `InterviewApiTests` | `답을 보내 주세요.` | | |
-| 59 | 서버 오류: 옛 화면에서 저장 `InterviewController.java:104` · 테스트: `InterviewApiTests` | `화면을 새로고침한 뒤 다시 저장해 주세요.` | | |
-| 60 | 서버 오류: 답이 너무 김 `InterviewController.java:110` · 테스트: `InterviewApiTests` | `답은 {최대}자 이하여야 합니다.` | `답은 {최대}자까지 쓸 수 있어요.` | 54번 화면 문구와 같게. |
-| 61 | 서버 오류: 질문이 비었음 `InterviewController.java:136` · 테스트: `InterviewApiTests` | `질문을 입력해 주세요.` | | |
-| 62 | 서버 오류: 질문이 너무 김 `InterviewController.java:140` · 테스트: `InterviewApiTests` | `질문은 {최대}자 이하여야 합니다.` | `질문은 {최대}자까지 쓸 수 있어요.` | 합니다체라 화면 말투와 다르다. |
-| 63 | 서버 오류: 기호만 있음 `InterviewController.java:143` · 테스트: `InterviewApiTests` | `질문에는 글자나 숫자가 하나 이상 있어야 합니다.` | `질문에 글자나 숫자를 하나 이상 넣어 주세요.` | 딱딱하다. 할 일을 바로 말한다. |
-| 64 | 서버 오류: 같은 질문 `InterviewService.java:30` · 테스트: `InterviewApiTests` | `이미 같은 질문이 있습니다.` | `이미 같은 질문이 있어요.` | 말투 맞춤. |
-| 65 | 서버 오류: 지우려는데 답이 바뀜 `InterviewService.java:31` | `다른 곳에서 이 질문의 답이 바뀌었어요. 지우지 않았으니, 새 답을 확인한 뒤 다시 지워 주세요.` | `다른 곳에서 이 질문의 답이 바뀌어서 지우지 않았어요. 새 답을 확인한 뒤 다시 지워 주세요.` | "지우지 않았으니,"가 어색하다. |
-| 66 | 서버 오류: 설문 전 `InterviewService.java:66` · 테스트: `InterviewApiTests` | `설문을 먼저 마쳐 주세요.` | | |
-| 67 | 서버 오류: 한도 `InterviewService.java:92` · 테스트: `InterviewApiTests` | `질문은 {한도}개까지 만들 수 있습니다.` | `질문은 {한도}개까지 만들 수 있어요.` | 26번 화면 문구와 같게. |
-| 68 | 서버 오류: 답 저장이 겹침 `InterviewService.java:125` · 테스트: `InterviewApiTests` | `다른 곳에서 이 답을 먼저 고쳤습니다. 최신 답을 불러온 뒤 다시 저장해 주세요.` | `다른 곳에서 이 답을 먼저 고쳤어요. 최신 답을 불러왔으니 확인한 뒤 다시 저장해 주세요.` | 합니다체. 화면이 최신 답을 알아서 불러오므로 "불러온 뒤"는 맞지 않다. |
-| 69 | 서버 오류: 없는 질문 `InterviewService.java:144` · 테스트: `InterviewApiTests` | `질문을 찾을 수 없습니다.` | `이미 지워진 질문이에요.` | 합니다체. 왜 없는지 알려 준다. |
+| 57 | 서버 오류: 옛 화면에서 지우기 `InterviewController.java:193` | `화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.` | `화면이 오래됐어요. 새로고침한 뒤 다시 해 주세요.` | 한 문장 안에서 말투가 섞였다. |
+| 58 | 서버 오류: 답 없음 `InterviewController.java:222` · 테스트: `InterviewApiTests` | `답을 보내 주세요.` | | |
+| 59 | 서버 오류: 옛 화면에서 저장 `InterviewController.java:225` · 테스트: `InterviewApiTests` | `화면을 새로고침한 뒤 다시 저장해 주세요.` | | |
+| 60 | 서버 오류: 답이 너무 김 `InterviewController.java:232` · 테스트: `InterviewApiTests` | `답은 {최대}자 이하여야 합니다.` | `답은 {최대}자까지 쓸 수 있어요.` | 54번 화면 문구와 같게. |
+| 61 | 서버 오류: 질문이 비었음 `InterviewController.java:279` · 테스트: `InterviewApiTests` | `질문을 입력해 주세요.` | | |
+| 62 | 서버 오류: 질문이 너무 김 `InterviewController.java:284` · 테스트: `InterviewApiTests` | `질문은 {최대}자 이하여야 합니다.` | `질문은 {최대}자까지 쓸 수 있어요.` | 합니다체라 화면 말투와 다르다. |
+| 63 | 서버 오류: 기호만 있음 `InterviewController.java:288` · 테스트: `InterviewApiTests` | `질문에는 글자나 숫자가 하나 이상 있어야 합니다.` | `질문에 글자나 숫자를 하나 이상 넣어 주세요.` | 딱딱하다. 할 일을 바로 말한다. |
+| 64 | 서버 오류: 같은 질문 `InterviewService.java:74` · 테스트: `InterviewApiTests` | `이미 같은 질문이 있습니다.` | `이미 같은 질문이 있어요.` | 말투 맞춤. |
+| 65 | 서버 오류: 지우려는데 답이 바뀜 `InterviewService.java:76` | `다른 곳에서 이 질문의 답이 바뀌었어요. 지우지 않았으니, 새 답을 확인한 뒤 다시 지워 주세요.` | `다른 곳에서 이 질문의 답이 바뀌어서 지우지 않았어요. 새 답을 확인한 뒤 다시 지워 주세요.` | "지우지 않았으니,"가 어색하다. |
+| 66 | 서버 오류: 설문 전 `InterviewService.java:156` · 테스트: `InterviewApiTests` | `설문을 먼저 마쳐 주세요.` | | |
+| 67 | 서버 오류: 한도 `InterviewService.java:200` · 테스트: `InterviewApiTests` | `질문은 {한도}개까지 만들 수 있습니다.` | `질문은 {한도}개까지 만들 수 있어요.` | 26번 화면 문구와 같게. |
+| 68 | 서버 오류: 답 저장이 겹침 `InterviewService.java:261` · 테스트: `InterviewApiTests` | `다른 곳에서 이 답을 먼저 고쳤습니다. 최신 답을 불러온 뒤 다시 저장해 주세요.` | `다른 곳에서 이 답을 먼저 고쳤어요. 최신 답을 불러왔으니 확인한 뒤 다시 저장해 주세요.` | 합니다체. 화면이 최신 답을 알아서 불러오므로 "불러온 뒤"는 맞지 않다. |
+| 69 | 서버 오류: 없는 질문 `InterviewService.java:297` · 테스트: `InterviewApiTests` | `질문을 찾을 수 없습니다.` | `이미 지워진 질문이에요.` | 합니다체. 왜 없는지 알려 준다. |
 
 ## 공통으로 본 점
 

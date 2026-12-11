@@ -36,7 +36,7 @@
   |  3. /api 로 시작하니까 8080으로 넘긴다     frontend/vite.config.ts 10줄
   v
 스프링 서버 (8080)
-  |  4. /api/hello 담당 메서드가 실행된다      src/main/java/com/planner/HelloController.java 13~16줄
+  |  4. /api/hello 담당 메서드가 실행된다      src/main/java/com/planner/HelloController.java 102~110줄
   |  5. 답을 JSON 으로 돌려보낸다
   v
 왔던 길을 거꾸로 (스프링 서버 -> 화면 서버 -> 브라우저)
@@ -96,7 +96,7 @@ server: {
 
 ## 4. 컨트롤러가 요청을 받는다
 
-`src/main/java/com/planner/HelloController.java` 9~17줄 (설명 주석은 빼고 옮겼습니다)
+`src/main/java/com/planner/HelloController.java` 73~111줄 (설명 주석은 빼고 옮겼습니다)
 
 ```java
 @RestController
@@ -112,10 +112,10 @@ public class HelloController {
 
 스프링 서버에서 요청을 받는 창구 역할을 하는 클래스를 컨트롤러라고 부릅니다.
 
-- 9줄 `@RestController`는 "이 클래스는 요청을 받아서 데이터를 돌려주는 창구다"라고 스프링에게 알리는 표시입니다. `@`로 시작하는 표시를 어노테이션이라고 합니다. 스프링은 서버가 켜질 때 이 표시가 붙은 클래스를 찾아서 창구로 등록해 둡니다.
-- 13줄 `@GetMapping("/api/hello")`는 "주소가 `/api/hello`인 GET 요청이 오면 바로 아래 메서드를 실행해라"입니다. GET은 무언가를 달라고 하는 종류의 요청입니다. 2번의 `fetch`는 따로 정하지 않으면 GET으로 보냅니다.
-- 14줄 `public Map<String, String> hello()`에서 메서드 이름은 hello이고, 돌려주는 것은 Map입니다. Map은 이름표와 값을 짝지어 담는 상자입니다. `<String, String>`은 이름표도 글자, 값도 글자라는 뜻입니다.
-- 16줄 `return Map.of("message", "안녕하세요, ...")`는 이름표 `message`에 인사말을 짝지어 담아서 돌려줍니다.
+- 73줄 `@RestController`는 "이 클래스는 요청을 받아서 데이터를 돌려주는 창구다"라고 스프링에게 알리는 표시입니다. `@`로 시작하는 표시를 어노테이션이라고 합니다. 스프링은 서버가 켜질 때 이 표시가 붙은 클래스를 찾아서 창구로 등록해 둡니다.
+- 102줄 `@GetMapping("/api/hello")`는 "주소가 `/api/hello`인 GET 요청이 오면 바로 아래 메서드를 실행해라"입니다. GET은 무언가를 달라고 하는 종류의 요청입니다. 2번의 `fetch`는 따로 정하지 않으면 GET으로 보냅니다.
+- 103줄 `public Map<String, String> hello()`에서 메서드 이름은 hello이고, 돌려주는 것은 Map입니다. Map은 이름표와 값을 짝지어 담는 상자입니다. `<String, String>`은 이름표도 글자, 값도 글자라는 뜻입니다.
+- 110줄 `return Map.of("message", "안녕하세요, ...")`는 이름표 `message`에 인사말을 짝지어 담아서 돌려줍니다.
 
 ## 5. 답이 JSON으로 돌아간다
 
@@ -176,4 +176,4 @@ const [message, setMessage] = useState('아직 서버에 물어보지 않았습�
 
 ## 확인해 보기
 
-주소는 세 파일에 한 번씩 나옵니다. `App.tsx` 12줄의 `/api/hello`, `vite.config.ts` 10줄의 `/api`, `HelloController.java` 13줄의 `/api/hello`입니다. 화면 쪽 주소와 컨트롤러 쪽 주소의 글자가 한 자라도 다르면 연결이 끊깁니다. 새 기능을 만들 때도 이 두 군데를 맞추는 일이 반복되고, 프록시 설정은 주소가 `/api`로 시작하기만 하면 다시 손댈 일이 없습니다.
+주소는 세 파일에 한 번씩 나옵니다. `App.tsx` 12줄의 `/api/hello`, `vite.config.ts` 10줄의 `/api`, `HelloController.java` 102줄의 `/api/hello`입니다. 화면 쪽 주소와 컨트롤러 쪽 주소의 글자가 한 자라도 다르면 연결이 끊깁니다. 새 기능을 만들 때도 이 두 군데를 맞추는 일이 반복되고, 프록시 설정은 주소가 `/api`로 시작하기만 하면 다시 손댈 일이 없습니다.

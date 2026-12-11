@@ -71,17 +71,17 @@
 
 https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸지 못하게 암호로 싸는 방식입니다. 그러려면 "이 이름의 주인이 맞다"는 인증서가 필요하고, 무료로 주는 Let's Encrypt에서 받습니다. 받는 도구(certbot)가 90일마다 자동으로 새로 받고, 새로 받은 뒤 nginx 를 다시 읽게 합니다. 2026-12-11 에 새로 받는 연습(`certbot renew --dry-run`)을 해서 통과했습니다.
 
-암호를 푸는 일은 nginx가 합니다. 그래서 스마트 플래너 상자에는 암호가 풀린 http 요청이 들어옵니다. 앱은 nginx가 붙여 준 `X-Forwarded-Proto: https`를 보고 "원래는 https로 들어온 요청"이라고 알아챕니다. 이 머리글을 믿으라는 설정이 `application-prod.properties` 35줄입니다. 머리글은 nginx처럼 같은 서버 안(127.x, 172.16~31.x 같은 내부 주소)에서 온 요청일 때만 믿습니다.
+암호를 푸는 일은 nginx가 합니다. 그래서 스마트 플래너 상자에는 암호가 풀린 http 요청이 들어옵니다. 앱은 nginx가 붙여 준 `X-Forwarded-Proto: https`를 보고 "원래는 https로 들어온 요청"이라고 알아챕니다. 이 머리글을 믿으라는 설정이 `application-prod.properties` 62줄입니다. 머리글은 nginx처럼 같은 서버 안(127.x, 172.16~31.x 같은 내부 주소)에서 온 요청일 때만 믿습니다.
 
 ## jar 하나에 화면 넣기
 
 개발할 때는 화면 서버(Vite, 5173)가 화면 파일을 주고, `/api` 요청만 스프링 서버(8080)로 넘겼습니다. 운영 서버에서는 화면 서버를 따로 띄우지 않습니다. 화면을 미리 빌드해서 스프링 jar 파일 안에 넣고, 스프링이 화면 파일과 API를 둘 다 줍니다. 주소가 하나라서 로그인 쿠키도 그대로 쓰입니다.
 
-`build.gradle` 53~90줄입니다.
+`build.gradle` 122~170줄입니다.
 
-1. `./gradlew bootJar`를 하면 먼저 55~63줄의 `npmInstall`이 `frontend` 폴더에서 `npm ci`를 합니다. `package-lock.json`에 적힌 판 그대로 설치합니다.
-2. 65~76줄의 `npmBuild`가 `npm run build`를 합니다. TypeScript 검사를 하고 `frontend/dist`에 화면 파일(`index.html`, `assets/index-….js`, `assets/index-….css`)을 만듭니다.
-3. 78~85줄: `dist` 안의 파일을 jar 안의 `static` 폴더에 넣고, jar 이름을 `smart-planner.jar`로 정합니다.
+1. `./gradlew bootJar`를 하면 먼저 125~137줄의 `npmInstall`이 `frontend` 폴더에서 `npm ci`를 합니다. `package-lock.json`에 적힌 판 그대로 설치합니다.
+2. 140~153줄의 `npmBuild`가 `npm run build`를 합니다. TypeScript 검사를 하고 `frontend/dist`에 화면 파일(`index.html`, `assets/index-….js`, `assets/index-….css`)을 만듭니다.
+3. 157~165줄: `dist` 안의 파일을 jar 안의 `static` 폴더에 넣고, jar 이름을 `smart-planner.jar`로 정합니다.
 4. 스프링은 `static` 폴더의 파일을 그대로 보내 줍니다. 주소가 `/`이면 `static/index.html`을 줍니다.
 
 이 일은 `bootJar`에만 걸려 있습니다. `./gradlew test`나 IntelliJ에서 서버를 켤 때는 npm을 돌리지 않으므로 개발할 때는 지금처럼 `npm run dev`를 따로 켭니다. 입력 파일이 그대로면 Gradle이 1·2번을 건너뜁니다.
@@ -92,9 +92,9 @@ https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸�
 
 | 파일 | 머리글 | 어디서 |
 |---|---|---|
-| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | `WebConfig.java` 67~71줄 |
-| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | `application.properties` 24줄, 28줄 |
-| `/api/...`의 모든 답 | `no-store` (브라우저가 저장하지 않음) | `SecurityHeadersFilter.java` 52줄 |
+| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | `WebConfig.java` 228~241줄 |
+| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | `application.properties` 60줄, 64줄 |
+| `/api/...`의 모든 답 | `no-store` (브라우저가 저장하지 않음) | `SecurityHeadersFilter.java` 198줄 |
 
 `assets` 파일은 이름에 내용의 지문이 붙어서 내용이 바뀌면 이름도 바뀝니다. 새 버전을 올리면 새 `index.html`이 새 이름을 가리키므로 오래 저장해도 됩니다. 반대로 `index.html`을 오래 저장하면 새 버전을 올린 뒤에도 예전 화면이 뜨거나, 지워진 예전 파일을 찾다가 빈 화면이 될 수 있어서 매번 묻게 했습니다.
 
@@ -141,15 +141,15 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 학원처럼 여러 사람이 같은 IP로 나가면, 성공한 로그인은 IP 횟수에서 빠지지만 여러 사람의 틀린 시도(오타, 가입하기 전에 로그인해 보기)는 한데 쌓입니다. 처음에는 IP 기준이 20번이라 반 전체의 오타만으로도 그 IP의 모든 사람이 맞는 비밀번호로도 15분 동안 로그인하지 못했습니다(독립 리뷰 A3·D7). 그래서 100번으로 넉넉히 올렸습니다. 한 사람이 쏟아붓는 것은 nginx가 IP 하나당 1분에 60번으로 먼저 막습니다.
 
-가입은 영문·숫자로 된 이메일만 받으므로, 로그인할 때도 그 모양이 아닌 이메일은 DB를 찾아보지 않고 "이메일 또는 비밀번호가 올바르지 않습니다."로 답합니다(`AuthService.java` 61줄, 독립 리뷰 A2·D4·E2). 운영 MySQL은 이메일을 비교할 때 `kím@…`(악센트), `ｋim@…`(전각 글자), 보이지 않는 글자가 끼어든 이메일을 모두 `kim@…`과 같은 이메일로 찾아 줍니다. 시도 횟수는 보낸 글자 그대로 세므로, 예전에는 이렇게 바꿔 쓴 이메일마다 5번씩 새로 넣어 볼 수 있었습니다. 내 PC의 MySQL에서 다섯 번 틀려 막힌 계정에 세 가지 바꿔 쓴 이메일로 모두 로그인되는 것을 확인했고, 고친 뒤에는 셋 다 401입니다. 없는 이메일과 똑같이 가짜 값으로 비밀번호 비교를 한 번 해서 걸리는 시간도 같습니다.
+가입은 영문·숫자로 된 이메일만 받으므로, 로그인할 때도 그 모양이 아닌 이메일은 DB를 찾아보지 않고 "이메일 또는 비밀번호가 올바르지 않습니다."로 답합니다(`AuthService.java` 142줄, 독립 리뷰 A2·D4·E2). 운영 MySQL은 이메일을 비교할 때 `kím@…`(악센트), `ｋim@…`(전각 글자), 보이지 않는 글자가 끼어든 이메일을 모두 `kim@…`과 같은 이메일로 찾아 줍니다. 시도 횟수는 보낸 글자 그대로 세므로, 예전에는 이렇게 바꿔 쓴 이메일마다 5번씩 새로 넣어 볼 수 있었습니다. 내 PC의 MySQL에서 다섯 번 틀려 막힌 계정에 세 가지 바꿔 쓴 이메일로 모두 로그인되는 것을 확인했고, 고친 뒤에는 셋 다 401입니다. 없는 이메일과 똑같이 가짜 값으로 비밀번호 비교를 한 번 해서 걸리는 시간도 같습니다.
 
 로그인 버튼을 누르면 이렇게 지나갑니다.
 
 1. `LoginForm.tsx` 38줄의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `POST /api/auth/login`을 보냅니다.
-2. `AuthController.java` 78줄에서 접속한 곳의 주소를 꺼내고, 79줄에서 `LoginAttemptLimiter`에게 "이 이메일, 이 주소로 해 봐도 되나?"를 묻습니다.
-3. `LoginAttemptLimiter.java` 52줄 `checkAndCount`: 막혀 있으면 풀릴 때까지 남은 시간을 돌려주고(60줄), 아니면 이번 시도를 한 번 셉니다(63줄). 규칙의 숫자는 27~29줄에 있습니다.
-4. 막혀 있으면 `AuthController.java` 81줄에서 `TooManyAttempts.java` 19줄의 `answer`로 갑니다. 상태 코드 429(요청이 너무 많음)와 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요." 같은 문장, 몇 초 뒤에 다시 하면 되는지 적은 `Retry-After` 머리글을 돌려줍니다. 비밀번호 바꾸기와 초대 코드의 시도 제한도 같은 `answer`로 429를 만듭니다.
-5. 막혀 있지 않으면 85줄에서 지금까지처럼 비밀번호를 비교하고, 맞으면 91줄에서 기록을 정리한 뒤 로그인시킵니다.
+2. `AuthController.java` 173줄에서 접속한 곳의 주소를 꺼내고, 174줄에서 `LoginAttemptLimiter`에게 "이 이메일, 이 주소로 해 봐도 되나?"를 묻습니다.
+3. `LoginAttemptLimiter.java` 178줄 `checkAndCount`: 막혀 있으면 풀릴 때까지 남은 시간을 돌려주고(199줄), 아니면 이번 시도를 한 번 셉니다(203줄). 규칙의 숫자는 81~85줄에 있습니다.
+4. 막혀 있으면 `AuthController.java` 177줄에서 `TooManyAttempts.java` 61줄의 `answer`로 갑니다. 상태 코드 429(요청이 너무 많음)와 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요." 같은 문장, 몇 초 뒤에 다시 하면 되는지 적은 `Retry-After` 머리글을 돌려줍니다. 비밀번호 바꾸기와 초대 코드의 시도 제한도 같은 `answer`로 429를 만듭니다.
+5. 막혀 있지 않으면 192줄에서 지금까지처럼 비밀번호를 비교하고, 맞으면 199줄에서 기록을 정리한 뒤 로그인시킵니다.
 6. 화면은 `api.ts` 194줄의 `pickMessage`가 서버 문장을 꺼내고, `LoginForm.tsx` 29줄이 그 문장을 빨간 글씨로 보여 줍니다. 화면 코드는 고치지 않았습니다.
 
 운영 서버에서 "접속한 곳의 주소"는 nginx가 `X-Forwarded-For`에 적어 준 실제 주소입니다(위 "이름이 맞는 요청만 받기" 62줄). 내 PC의 Docker에서 nginx를 거쳐 가짜 주소를 매번 바꿔 넣어 보내 봤는데, nginx가 덮어써서 같은 주소로 세어졌고 그때 기준인 20번째에서 막혔습니다(지금 기준은 100번).
@@ -160,7 +160,7 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 ## 보안 머리글
 
-모든 답에 "브라우저야, 이렇게 조심해 줘" 하는 머리글을 붙입니다. 화면 파일이든 API든 오류 화면이든 같은 서버가 보내므로 `config/SecurityHeadersFilter.java` 한 곳에서 붙입니다. 18줄의 `@Order`로 다른 어떤 처리보다 먼저 돌고, 68줄 덕분에 오류 화면을 다시 만들 때도 붙습니다.
+모든 답에 "브라우저야, 이렇게 조심해 줘" 하는 머리글을 붙입니다. 화면 파일이든 API든 오류 화면이든 같은 서버가 보내므로 `config/SecurityHeadersFilter.java` 한 곳에서 붙입니다. 100줄의 `@Order`로 다른 어떤 처리보다 먼저 돌고, 230줄 덕분에 오류 화면을 다시 만들 때도 붙습니다.
 
 | 머리글 | 줄 | 뜻 |
 |---|---|---|
@@ -178,9 +178,9 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 운영 서버 컴퓨터의 시간대는 영국 기준(UTC)입니다. 그대로 두면 가입 시각 같은 값이 9시간 어긋나게 저장됩니다. 그래서 세 곳에서 한국 시간으로 정했습니다.
 
-1. `SmartPlannerApplication.java` 17줄: 프로그램이 켜지자마자 기본 시간대를 한국 시간으로 정합니다. 어떻게 켜든 이 줄이 돌기 때문에 이것만으로도 충분합니다.
+1. `SmartPlannerApplication.java` 412줄: 프로그램이 켜지자마자 기본 시간대를 한국 시간으로 정합니다. 어떻게 켜든 이 줄이 돌기 때문에 이것만으로도 충분합니다.
 2. `deploy/compose.yml` 79줄의 `-Duser.timezone=Asia/Seoul`과 84줄의 `TZ`: 상자 설정에도 같은 값을 적었습니다. DB 상자도 31줄에서 한국 시간입니다.
-3. 서버를 켤 때 `TimeConfig.java` 30줄이 "JVM 기본 시간대: Asia/Seoul"을 기록에 남깁니다. 운영 서버에서 이 줄을 보면 확인됩니다.
+3. 서버를 켤 때 `TimeConfig.java` 134줄이 "JVM 기본 시간대: Asia/Seoul"을 기록에 남깁니다. 운영 서버에서 이 줄을 보면 확인됩니다.
 
 확인할 때는 일부러 자바를 UTC로 켰는데도 기록에 `Asia/Seoul`이 찍혔고, 가입 시각과 알림 시각이 한국 시간으로 저장됐습니다.
 
