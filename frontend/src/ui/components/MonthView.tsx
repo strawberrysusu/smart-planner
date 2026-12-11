@@ -1,7 +1,7 @@
 import React from 'react';
 import { TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatSpoonCount, formatTime12h, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatSpoonCount, formatTime24h, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface MonthViewProps {
   selectedDate: string;
@@ -124,33 +124,34 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   const colorClasses = getEventColorClasses(ev);
                   const member = getPrimaryMemberConfig(ev);
                   const isFocused = ev.id === selectedEventId;
+                  // 시간은 칩 바로 위(칩 밖)에 24시 기준으로 따로 적고, 칩 안에는 제목을 자르지 않고 다 보여 준다
                   return (
-                    <button
-                      key={ev.id}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onSelectDate(cell.iso);
-                        onSelectEvent(ev);
-                      }}
-                      className={`w-full text-left px-1.5 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
-                        isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
-                      }`}
-                    >
-                      <span className="truncate">
-                        {!ev.isAllDay && (
-                          <span className="hidden xl:inline font-mono text-[10px] mr-1 opacity-80">
-                            {formatTime12h(ev.startTime)}
-                          </span>
-                        )}
-                        {ev.title}
-                      </span>
-                      {member?.avatarText && (
-                        <span className="hidden sm:inline font-mono text-[9px] opacity-80 shrink-0">
-                          {member.avatarText}
+                    <div key={ev.id} className="flex flex-col">
+                      {!ev.isAllDay && (
+                        <span className="self-end font-mono text-[10px] leading-none tabular-nums mb-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {formatTime24h(ev.startTime)}
                         </span>
                       )}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectDate(cell.iso);
+                          onSelectEvent(ev);
+                        }}
+                        title={ev.isAllDay ? ev.title : `${formatTime24h(ev.startTime)} ${ev.title}`}
+                        className={`w-full text-left px-1.5 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-start justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
+                          isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
+                        }`}
+                      >
+                        <span className="min-w-0 whitespace-normal break-words">{ev.title}</span>
+                        {member?.avatarText && (
+                          <span className="hidden sm:inline font-mono text-[9px] opacity-80 shrink-0">
+                            {member.avatarText}
+                          </span>
+                        )}
+                      </button>
+                    </div>
                   );
                 })}
                 {dayEvents.length > 3 && (

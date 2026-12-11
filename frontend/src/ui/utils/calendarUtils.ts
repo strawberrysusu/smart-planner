@@ -104,6 +104,12 @@ export function formatTime12h(hhmm: string): string {
   return `${period} ${hour12}:${String(m).padStart(2, '0')}`;
 }
 
+/** Formats "9:05" or "17:00" -> "09:05", "17:00" (24시 기준) */
+export function formatTime24h(hhmm: string): string {
+  const [hStr, mStr] = hhmm.split(':');
+  return `${String(Number(hStr)).padStart(2, '0')}:${String(Number(mStr)).padStart(2, '0')}`;
+}
+
 /** Formats hour integer (0..23) -> "오전 9시" */
 export function formatHour12h(hour: number): string {
   const period = hour >= 12 ? '오후' : '오전';
