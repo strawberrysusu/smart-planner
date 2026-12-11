@@ -176,14 +176,18 @@ export function estimateSpoons(
   layer: EnergyLayer,
   start: string,
   end: string,
-  isAllDay = false
+  isAllDay = false,
+  date?: string,
+  endDate?: string | null,
 ): number {
   if (isAllDay) return 0;
   const toMinutes = (text: string) => {
     const [h, m] = text.split(':').map(Number);
     return h * 60 + m;
   };
-  let minutes = toMinutes(end) - toMinutes(start);
+  const days = date && endDate ? (Date.parse(endDate + 'T00:00:00Z') - Date.parse(date + 'T00:00:00Z')) / 86400000 : 0;
+  let minutes = end ? toMinutes(end) - toMinutes(start) + days * 1440 : 60;
+  if (!Number.isFinite(minutes)) minutes = 60;
   if (minutes <= 0) minutes += 24 * 60;
   const hours = Math.max(0.25, minutes / 60);
   const rate = layer === 'recovery' ? -1.5 : layer === 'collab' ? 2 : 2.5;

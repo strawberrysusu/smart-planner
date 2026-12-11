@@ -21,6 +21,7 @@ export type DayLabel = {
 export type Schedule = {
   id: number
   date: string
+  endDate?: string | null
   startTime: string
   endTime: string | null
   title: string
@@ -34,14 +35,14 @@ export type Schedule = {
 export type TeamSchedule = {
   id: number | null
   date: string
+  endDate?: string | null
   startTime: string
   endTime: string | null
   title: string
   privateToMe: boolean
 }
 
-// 내 캘린더 한 달 치. schedules 에는 그 달에 시작하는 일정과, 지난달 마지막 날 밤에 시작해서 이달 1일 새벽까지
-// 이어지는 일정이 들어 있다 (그 일정의 date 는 지난달 날짜 그대로. dates.ts 의 schedulesOn 이 1일에 "(전날부터)"로 보여 준다)
+// 이 달과 겹치는 일정은 한 건씩 받는다. date와 endDate는 화면에 자르기 전 실제 기간이다.
 export type MonthData = {
   month: string
   labels: Label[]

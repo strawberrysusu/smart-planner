@@ -7,6 +7,7 @@ export const TITLE_MAX = 50
 // 일정을 만들거나 고칠 때 서버에 보내는 값 (일정 추가 칸과 고치기 칸이 같이 쓴다)
 export type ScheduleValues = {
   date: string
+  endDate?: string | null
   startTime: string
   endTime: string
   title: string
@@ -16,6 +17,17 @@ export type ScheduleValues = {
 
 // 고칠 때 보내는 값: 위의 값 + 고치기 칸을 열 때 받은 판 번호
 export type ScheduleEditValues = ScheduleValues & { revision: number }
+
+export function EndDateField({ startDate, value, disabled, onChange }: {
+  startDate: string; value: string; disabled: boolean; onChange: (value: string) => void
+}) {
+  return (
+    <label>
+      종료일 (여러 날 일정)
+      <input type="date" min={startDate} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  )
+}
 
 // 알림 고르기 (없음 / 5분 전 / ... / 하루 전)
 type RemindSelectProps = {

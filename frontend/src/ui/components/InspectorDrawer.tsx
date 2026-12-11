@@ -1,6 +1,7 @@
+import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React, { useEffect, useMemo, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
-import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatTime12h, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone } from '../utils/calendarUtils';
+import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone } from '../utils/calendarUtils';
 
 interface InspectorDrawerProps {
   selectedDate: string;
@@ -9,6 +10,7 @@ interface InspectorDrawerProps {
   dailyCapacity: number;
   event: CalendarEvent | null;
   rightPanelOpen: boolean;
+  readOnly?: boolean;
   onToggleRightPanel: (open: boolean) => void;
   onSelectEvent: (event: CalendarEvent | null) => void;
   onCreateOnDate: (dateIso: string) => void;
@@ -38,6 +40,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   dailyCapacity,
   event,
   rightPanelOpen,
+  readOnly = false,
   onToggleRightPanel,
   onSelectEvent,
   onCreateOnDate,
@@ -58,12 +61,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     setMemoDraft(pinnedMemo);
   }, [pinnedMemo]);
 
-  const sortedDayEvents = useMemo(() => {
-    return [...dayEvents].sort((a, b) => {
-      if (Boolean(a.isAllDay) !== Boolean(b.isAllDay)) return a.isAllDay ? -1 : 1;
-      return a.startTime.localeCompare(b.startTime);
-    });
-  }, [dayEvents]);
+  const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
 
   const tone = getSpoonMeterTone(daySummary, dailyCapacity);
   const mobileSheetOpen = rightPanelOpen || Boolean(event);
@@ -80,12 +78,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     const calLabel = getCalendarLabel(displayEvent);
     const primaryMember = getPrimaryMemberConfig(displayEvent);
 
-    const timeString = displayEvent.isAllDay
-      ? `${formatMonthDay(displayEvent.date)} · 종일`
-      : `${formatMonthDay(displayEvent.date)} · ${formatTime12h(displayEvent.startTime)} – ${formatTime12h(displayEvent.endTime)}`;
+    const timeString = formatEventSchedule(displayEvent);
 
     const spoonString =
-      displayEvent.spoons === 0
+      displayEvent.isAllDay
         ? `${calLabel} · 종일`
         : `${calLabel} · ${formatSignedSpoons(displayEvent.spoons)} 스푼`;
 
@@ -104,26 +100,28 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           </button>
 
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onEditEvent(displayEvent)}
-              aria-label="일정 수정"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                edit
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onDeleteEvent(displayEvent.id)}
-              aria-label="일정 삭제"
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-error dark:text-dark-error hover:bg-light-error-container dark:hover:bg-dark-error-container"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                delete
-              </span>
-            </button>
+            {!readOnly && (<>
+              <button
+                type="button"
+                onClick={() => onEditEvent(displayEvent)}
+                aria-label="일정 수정"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  edit
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDeleteEvent(displayEvent.id)}
+                aria-label="일정 삭제"
+                className="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-error dark:text-dark-error hover:bg-light-error-container dark:hover:bg-dark-error-container"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  delete
+                </span>
+              </button>
+            </>)}
             {!hideCollapseButton && (
               <button
                 type="button"
@@ -173,7 +171,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           </p>
         </div>
 
-        {!displayEvent.isAllDay && (
+        {!readOnly && !displayEvent.isAllDay && originalEndTime(displayEvent) && (
           <div className="mt-auto pt-2 flex flex-col gap-gutter-sm">
             <button
               type="button"
@@ -337,7 +335,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             </button>
           </div>
         ) : (
-          sortedDayEvents.map((ev) => {
+          sortedDayEvents.map((slice) => {
+            const ev = slice.event;
             const colorClasses = getEventColorClasses(ev);
             const calLabel = getCalendarLabel(ev);
             const primaryMember = getPrimaryMemberConfig(ev);
@@ -356,7 +355,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                     {ev.title}
                   </p>
                   <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                    {ev.isAllDay ? '종일' : `${formatTime12h(ev.startTime)} · ${formatSignedSpoons(ev.spoons)} 스푼`}
+                    {ev.isAllDay ? '종일' : `${formatSliceTime(slice)} · ${formatSignedSpoons(spoonsForSlice(slice))} 스푼`}
                   </span>
                 </div>
 
@@ -497,7 +496,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <div className="w-6 h-px bg-light-outline-variant/50 dark:bg-dark-outline-variant/50 my-0.5" />
 
             {/* Day Events Quick-Access Icons */}
-            {sortedDayEvents.slice(0, 6).map((ev) => {
+            {sortedDayEvents.slice(0, 6).map((slice) => {
+              const ev = slice.event;
               const colorClasses = getEventColorClasses(ev);
               const isSelected = ev.id === event?.id;
               return (
@@ -506,7 +506,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   type="button"
                   onClick={() => onSelectEvent(ev)}
                   aria-label={`${ev.title} 상세 보기`}
-                  title={`${ev.title} · ${ev.isAllDay ? '종일' : formatTime12h(ev.startTime)}`}
+                  title={`${ev.title} · ${formatSliceTime(slice)}`}
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change ${
                     isSelected
                       ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high ring-1 ring-light-ink dark:ring-dark-ink'

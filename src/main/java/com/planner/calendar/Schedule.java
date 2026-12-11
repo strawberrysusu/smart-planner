@@ -16,15 +16,17 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 // 시간이 있는 일정 하나 (schedules 표의 한 줄). 예: 12월 9일 14:00 치과.
-// 색인(index) 두 개로 빨리 찾는다
+// 색인(index)으로 빨리 찾는다
 // - idx_schedules_remind: 알림 작업이 "알릴 때가 됐는데 아직 처리하지 않은 일정"을 1분마다 찾는다
 // - idx_schedules_user_date: 내 캘린더·팀 캘린더가 "이 회원의 이 달 일정"을 찾는다. 이것이 없으면 표 전체를 다 읽어서,
 //   일정이 많아지면 MySQL 이 느려진다 (독립 리뷰 F6). 운영 DB 에는 ddl-auto 가 색인을 만들어 준다
+// - idx_schedules_user_end: 지난달 이전에 시작한 명시 기간의 종료일을 회원별로 찾는다
 // 같은 회원의 같은 요청 번호(request_id)는 한 줄만 있을 수 있다 (uk_schedules_user_request). 요청 번호가 빈 줄(NULL)은 몇 개여도 된다
 @Entity
 @Table(name = "schedules", indexes = {
         @Index(name = "idx_schedules_remind", columnList = "reminded_at, remind_at"),
-        @Index(name = "idx_schedules_user_date", columnList = "user_id, schedule_date") },
+        @Index(name = "idx_schedules_user_date", columnList = "user_id, schedule_date"),
+        @Index(name = "idx_schedules_user_end", columnList = "user_id, end_date") },
         uniqueConstraints = @UniqueConstraint(name = "uk_schedules_user_request", columnNames = { "user_id", "request_id" }))
 public class Schedule {
 
@@ -37,6 +39,7 @@ public class Schedule {
     // 한 회원이 하루에 넣을 수 있는 일정 수, 모두 합쳐 가질 수 있는 일정 수 (끝없이 넣어 DB 를 채우는 일을 막는다)
     public static final int MAX_PER_DAY = 50;
     public static final int MAX_PER_USER = 5000;
+    public static final int MAX_RANGE_DAYS = 366; // 시작일과 종료일을 모두 센다
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -48,6 +51,10 @@ public class Schedule {
 
     @Column(nullable = false)
     private LocalDate scheduleDate;
+
+    // 명시한 종료 날짜(종일 일정은 이 날까지 포함). null은 기존 단일/야간 시간 해석을 그대로 쓴다.
+    @Column(name = "end_date")
+    private LocalDate endDate;
 
     // 시작 시각. 반드시 있다
     @Column(nullable = false)
@@ -93,6 +100,12 @@ public class Schedule {
 
     public Schedule(Long userId, LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
             Integer remindMinutes, boolean privateToMe, String requestId) {
+        this(userId, scheduleDate, null, startTime, endTime, title, remindMinutes, privateToMe, requestId);
+    }
+
+    public Schedule(Long userId, LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
+            String title, Integer remindMinutes, boolean privateToMe, String requestId) {
+        this.endDate = endDate;
         this.userId = userId;
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;
@@ -127,6 +140,10 @@ public class Schedule {
 
     public LocalDate getScheduleDate() {
         return scheduleDate;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
     }
 
     public LocalTime getStartTime() {
@@ -173,9 +190,10 @@ public class Schedule {
     }
 
     // 날짜, 시간, 제목, 알림, 나만 보기를 고친다. 판 번호가 1 늘어난다
-    public void update(LocalDate scheduleDate, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes, boolean privateToMe) {
+    public void update(LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
+            String title, Integer remindMinutes, boolean privateToMe) {
         LocalDateTime oldStart = getStartAt();
+        this.endDate = endDate;
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;
         this.endTime = endTime;

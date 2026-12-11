@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
-import com.planner.calendar.CalendarService;
 import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.Schedule;
@@ -152,9 +151,11 @@ public class TeamService {
     // 팀 번호를 화면에서 받지 않고 세션의 회원 번호로 팀을 찾기 때문에, 남의 팀 캘린더는 볼 수 없다.
     // 팀원의 라벨과 일정(제목·시간)이 보인다. 팀에 들어오기 전에 넣은 일정도 보인다 (화면이 들어가기 전에 이렇게 안내한다).
     // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"과 시간만, 알림 설정은 아무에게도 보내지 않는다.
-    // 라벨은 그달 날짜에 실제로 붙인 것만 보낸다. 예전에는 팀원이 가진 라벨을 전부 보내서, 아직 아무 날짜에도 붙이지 않은
+    // 라벨은 그달 날짜 및 그달과 겹치는 공개 기간 일정의 시작 날짜에 붙인 것만 보낸다 (본인은 비공개 시작일도 포함).
+    // 예전에는 팀원이 가진 라벨을 전부 보내서, 아직 아무 날짜에도 붙이지 않은
     // 라벨(예: 다음 달을 위해 만들어 둔 "정신과")의 이름까지 팀원이 개발자 도구로 볼 수 있었다 (독립 리뷰 D12 b)
     // 팀이 없으면 null
+    @Transactional(readOnly = true)
     public TeamMonthResponse teamMonth(Long userId, YearMonth month) {
         Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
         Optional<Team> team = me.isEmpty() ? Optional.empty() : teamRepository.findById(me.get().getTeamId());
@@ -182,7 +183,11 @@ public class TeamService {
             usedLabelIds.put(id, new HashSet<>());
         }
         Set<Long> allUsed = new HashSet<>();
-        for (DayLabel dayLabel : dayLabelRepository.findByUserIdInAndLabelDateBetween(userIds, start, end)) {
+        List<Schedule> rows = scheduleRepository.findForMonth(userIds, start, end);
+        List<DayLabel> monthLabels = new ArrayList<>(
+                dayLabelRepository.findByUserIdInAndLabelDateBetween(userIds, start, end));
+        monthLabels.addAll(scheduleRepository.originLabelsForMonth(rows, userId, start));
+        for (DayLabel dayLabel : monthLabels) {
             dayLabels.get(dayLabel.getUserId()).add(DayLabelResponse.from(dayLabel));
             usedLabelIds.get(dayLabel.getUserId()).add(dayLabel.getLabelId());
             allUsed.add(dayLabel.getLabelId());
@@ -197,13 +202,8 @@ public class TeamService {
                 labels.get(label.getUserId()).add(LabelResponse.from(label));
             }
         }
-        // 일정은 지난달 마지막 날 밤에 시작해서 이달 1일 새벽까지 이어지는 것도 같이 보낸다 (독립 리뷰 E6).
-        // 개인 캘린더(CalendarService.month)와 같은 규칙이다. 화면은 그 일정을 1일에 "(전날부터) ~ 07:00"으로 보여 준다
-        for (Schedule schedule : scheduleRepository
-                .findByUserIdInAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userIds, start.minusDays(1), end)) {
-            if (schedule.getScheduleDate().isBefore(start) && !CalendarService.endsNextDay(schedule)) {
-                continue;
-            }
+        // 개인 달력과 같은 범위 조회를 팀원 전체에 한 번 실행한다. 비공개 여부는 보는 사람 기준으로 변환한다.
+        for (Schedule schedule : rows) {
             schedules.get(schedule.getUserId()).add(TeamScheduleResponse.from(schedule, userId));
         }
 

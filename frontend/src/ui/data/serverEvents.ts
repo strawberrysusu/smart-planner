@@ -9,6 +9,7 @@ import { minutesToTime, timeToMinutes } from '../utils/calendarUtils'
 export type EventSource = {
   id?: number | null
   date: string
+  endDate?: string | null
   startTime: string
   endTime: string | null
   title: string
@@ -43,6 +44,8 @@ export function makeEvent(
     id: eventId,
     title: schedule.title,
     date: schedule.date,
+    endDate: schedule.endDate ?? null,
+    sourceEndTime: schedule.endTime,
     startTime: schedule.startTime,
     endTime,
     isAllDay,
@@ -50,7 +53,7 @@ export function makeEvent(
     calendarId: label ? String(label.id) : 'none',
     colorLabel: labelColorKey(color),
     members: [memberId],
-    spoons: estimateSpoons(themeLayer, schedule.startTime, endTime, isAllDay),
+    spoons: estimateSpoons(themeLayer, schedule.startTime, schedule.endTime ?? '', isAllDay, schedule.date, schedule.endDate),
     icon: label ? labelIcon(color) : 'event',
     notes: schedule.id === null || schedule.id === undefined ? '' : (notes[`personal:${schedule.id}`] ?? ''),
     privateToMe: schedule.privateToMe,

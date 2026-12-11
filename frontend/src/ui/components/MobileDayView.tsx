@@ -1,8 +1,9 @@
+import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React, { useEffect, useRef } from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface MobileDayViewProps {
   selectedDate: string;
@@ -13,7 +14,7 @@ interface MobileDayViewProps {
   visibleLayers: Record<EnergyLayer, boolean>;
   dailyCapacity: number;
   selectedEventId: string | null;
-  onSelectEvent: (event: CalendarEvent) => void;
+  onSelectEvent: (event: CalendarEvent, iso: string) => void;
   onCreateAtSlot: (dateIso: string, hour: number) => void;
   walkAdded: boolean;
   onAcceptSuggestedWalk: () => void;
@@ -46,8 +47,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   }, []);
 
   const visibleEvents = events.filter((ev) => visibleLayers[ev.layer]);
-  const allDayEvents = visibleEvents.filter((ev) => ev.date === selectedDate && ev.isAllDay);
-  const dayEvents = visibleEvents.filter((ev) => ev.date === selectedDate && !ev.isAllDay);
+  const slices = slicesForDay(visibleEvents, selectedDate);
+  const allDayEvents = slices.filter(({ event }) => event.isAllDay);
+  const dayEvents = slices.filter(({ event }) => !event.isAllDay);
   const showSuggestedWalk = !walkAdded && visibleLayers.recovery && selectedDate === SUGGESTED_WALK_EVENT.date;
   const isToday = selectedDate === TODAY_ISO;
   const selectedHoliday = getKoreanDay(selectedDate, showHolidays).holiday;
@@ -127,13 +129,13 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             종일
           </span>
           <div className="flex flex-wrap gap-1.5 min-w-0">
-            {allDayEvents.map((ev) => {
+            {allDayEvents.map(({ event: ev }) => {
               const colorClasses = getEventColorClasses(ev);
               return (
                 <button
                   key={ev.id}
                   type="button"
-                  onClick={() => onSelectEvent(ev)}
+                  onClick={() => onSelectEvent(ev, selectedDate)}
                   className={`px-2 py-0.5 rounded-sm font-label text-label-sm truncate ${colorClasses.chip}`}
                 >
                   {ev.title}
@@ -189,21 +191,19 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             )}
 
             {/* Day Events */}
-            {dayEvents.map((ev) => {
-              const startMins = timeToMinutes(ev.startTime);
-              const endMins = timeToMinutes(ev.endTime);
+            {dayEvents.map((slice) => {
+              const { event: ev, startMinute: startMins, endMinute: endMins } = slice;
               const rawDurationMins = Math.max(15, endMins - startMins);
               const topPx = (startMins / 60) * HOUR_HEIGHT;
-              const heightPx = Math.max(22, (rawDurationMins / 60) * HOUR_HEIGHT - 2);
+              const heightPx = Math.min((1440 - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
               const isMicro = rawDurationMins <= 35;
               const isCompact = !isMicro && heightPx < 54;
               const isSelected = ev.id === selectedEventId;
 
               const colorClasses = getEventColorClasses(ev);
               const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
-              const tooltip = `${ev.title} · ${formatTime12h(ev.startTime)} – ${formatTime12h(
-                ev.endTime
-              )} · ${formatSignedSpoons(ev.spoons)} 스푼`;
+              const dailySpoons = spoonsForSlice(slice);
+              const tooltip = `${ev.title} · ${formatEventSchedule(ev)} · 이날 ${formatSignedSpoons(dailySpoons)} 스푼`;
 
               return (
                 <div
@@ -213,16 +213,16 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   title={tooltip}
                   onClick={(e) => {
                     e.stopPropagation();
-                    onSelectEvent(ev);
+                    onSelectEvent(ev, selectedDate);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      onSelectEvent(ev);
+                      onSelectEvent(ev, selectedDate);
                     }
                   }}
                   style={{ top: `${topPx}px`, height: `${heightPx}px` }}
-                  className={`event-card absolute left-2 right-2 transition-all duration-state-change flex justify-between gap-2 cursor-pointer overflow-hidden ${
+                  className={`event-card absolute left-2 right-2 transition-all duration-state-change flex justify-between gap-2 cursor-pointer overflow-clip ${
                     isMicro
                       ? `px-2.5 py-0 rounded-sm flex-row items-center ${colorClasses.compactCard}`
                       : isCompact
@@ -239,7 +239,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="font-title text-[12px] leading-[1.3] font-semibold truncate">{ev.title}</span>
                       </div>
                       <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 opacity-90 whitespace-nowrap">
-                        {formatTime12h(ev.startTime)} · {formatSignedSpoons(ev.spoons)}
+                        {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                       </span>
                     </>
                   ) : isCompact ? (
@@ -251,12 +251,12 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="font-title text-[13px] leading-[1.3] font-semibold truncate">{ev.title}</span>
                       </div>
                       <span className="font-mono text-mono-sm leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap">
-                        {formatTime12h(ev.startTime)} · {formatSignedSpoons(ev.spoons)}
+                        {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                       </span>
                     </>
                   ) : (
                     <>
-                      <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="sticky top-1 flex items-center justify-between gap-2 min-w-0">
                         <span className="font-title text-title-sm break-keep truncate">{ev.title}</span>
                         <span className="material-symbols-outlined text-[16px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
@@ -264,10 +264,10 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                       </div>
                       <div className="flex items-center justify-between gap-2 min-w-0">
                         <span className="font-mono text-mono-sm tabular-nums opacity-90 truncate">
-                          {formatTime12h(ev.startTime)} – {formatTime12h(ev.endTime)}
+                          {formatSliceTime(slice)}
                         </span>
                         <span className="font-mono text-mono-sm tabular-nums opacity-95 shrink-0 whitespace-nowrap">
-                          {formatSignedSpoons(ev.spoons)} 스푼
+                          {formatSignedSpoons(dailySpoons)} 스푼
                         </span>
                       </div>
                     </>

@@ -6,13 +6,15 @@ import type { Member, MemberMonth, Team, TeamMonth } from './types'
 import { MonthView } from './ui/components/MonthView'
 import { categoryFromLabel, memberFromUser, NO_LABEL_CATEGORY } from './ui/data/calendarConfig'
 import { labelOn, makeEvent } from './ui/data/serverEvents'
+import { slicesForDay } from './ui/utils/eventDay'
 import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
 import {
   calculateDaySpoons,
+  formatSliceTime,
+  formatEventSchedule,
   formatMonthDay,
   formatSignedSpoons,
   formatSpoonCount,
-  formatTime12h,
   getCalendarLabel,
   getEventColorClasses,
   getSpoonMeterTone,
@@ -530,9 +532,9 @@ function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, info
     if (shown === null) return []
     const list: CalendarEvent[] = []
     for (const member of shown.members) {
-      for (const schedule of member.schedules) {
+      for (const [position, schedule] of member.schedules.entries()) {
         const label = labelOnMember(member, schedule.date)
-        const key = schedule.id === null ? `${schedule.date}-${schedule.startTime}` : String(schedule.id)
+        const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
         list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
       }
     }
@@ -564,7 +566,7 @@ function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, info
   // 캘린더 부품들(MonthView 등)이 이 팀의 라벨·팀원 색을 쓰게 한다
   setCalendarConfig(categories, members)
 
-  const dayEvents = events.filter((ev) => ev.date === selected)
+  const dayEvents = slicesForDay(events, selected)
   const daySummary = calculateDaySpoons(events, selected, dailyCapacity)
   const dayTone = getSpoonMeterTone(daySummary, dailyCapacity)
   const netStress = Math.round((daySummary.drain - daySummary.recovery) * 10) / 10
@@ -606,9 +608,7 @@ function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, info
               {selectedEvent.title}
             </h3>
             <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {selectedEvent.isAllDay
-                ? `${formatMonthDay(selectedEvent.date)} · 종일`
-                : `${formatMonthDay(selectedEvent.date)} · ${formatTime12h(selectedEvent.startTime)} – ${formatTime12h(selectedEvent.endTime)}`}
+              {formatEventSchedule(selectedEvent)}
             </p>
           </div>
 
@@ -714,7 +714,8 @@ function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, info
               </p>
             ) : (
               <div className="flex flex-col gap-2">
-                {dayEvents.map((ev) => {
+                {dayEvents.map((slice) => {
+                  const ev = slice.event
                   const colorClasses = getEventColorClasses(ev)
                   const memberConfig = members.find((m) => ev.members?.includes(m.id))
                   return (
@@ -732,7 +733,7 @@ function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, info
                           {ev.title}
                         </p>
                         <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                          {ev.isAllDay ? '종일' : `${formatTime12h(ev.startTime)} · ${formatSignedSpoons(ev.spoons)} 스푼`}
+                          {formatSliceTime(slice)}
                         </span>
                       </div>
                       {memberConfig && (
@@ -828,7 +829,10 @@ function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, info
               events={events}
               dailyCapacity={dailyCapacity}
               selectedEventId={selectedEventId}
-              onSelectEvent={(ev) => setSelectedEventId(ev.id)}
+              onSelectEvent={(ev, visibleDate) => {
+                if (visibleDate) setSelected(visibleDate)
+                setSelectedEventId(ev.id)
+              }}
               onCreateOnDate={() => {
                 // 팀 달력은 읽기만 한다. 새 일정은 내 달력에서 넣는다
               }}

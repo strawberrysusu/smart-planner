@@ -257,7 +257,7 @@ function CalendarPage() {
     setAddError('')
     setPanelError('')
     const interrupted = startChange()
-    const result = await api<Schedule>('POST', '/api/schedules', { ...pending.sent, requestId: pending.requestId })
+    const result = await api<Schedule>('POST', '/api/schedules/range', { ...pending.sent, requestId: pending.requestId })
     setBusy(false)
     finishChange(interrupted)
     const saved = result.data
@@ -299,7 +299,7 @@ function CalendarPage() {
     setBusy(true)
     setPanelError('')
     const interrupted = startChange()
-    const result = await api<Schedule>('PUT', `/api/schedules/${id}`, values)
+    const result = await api<Schedule>('PUT', `/api/schedules/range/${id}`, values)
     setBusy(false)
     finishChange(interrupted)
     const saved = result.data
@@ -314,7 +314,7 @@ function CalendarPage() {
         return prev
       }
       const others = prev.schedules.filter((s) => s.id !== id)
-      // 이 달 화면에 계속 보이는 일정이면 넣고(이달에 시작하거나, 지난달 마지막 날 밤에 시작해 1일로 이어짐), 아니면 뺀다
+      // 이 달 화면에 계속 보이는 일정이면 넣고(이달에 시작하거나, 이전 달부터 이어짐), 아니면 뺀다
       const schedules = inMonthView(saved, prev.month) ? sortByTime([...others, saved]) : others
       return { ...prev, schedules }
     })
@@ -348,7 +348,7 @@ function CalendarPage() {
     finishChange(interrupted)
   }
 
-  // 고른 날짜에 보이는 일정: 전날 밤에 시작해 이날 새벽까지 이어지는 일정(먼저) + 이날 시작하는 일정 (독립 리뷰 E6)
+  // 고른 날짜에 보이는 일정: 이전 날짜에 시작해 이날까지 이어지는 일정(먼저) + 이날 시작하는 일정 (독립 리뷰 E6)
   const dayEntries = data === null ? [] : schedulesOn(data.schedules, selected)
   const selectedLabel = dayLabelOf(selected)
   // 고치기 칸을 연 일정이 고른 날짜에 아직 있는지. 이 탭으로 돌아와 다시 받은 달에서 그 일정이 없어졌으면
@@ -379,7 +379,8 @@ function CalendarPage() {
             <div className="legend">
               {data.labels.map((label) => {
                 const color = colorOf(label.color)
-                const count = data.dayLabels.filter((d) => d.labelId === label.id).length
+                // 이전 달에서 넘어온 일정의 시작일 라벨은 이달 사용 횟수에서 제외한다.
+                const count = data.dayLabels.filter((d) => d.labelId === label.id && d.date.startsWith(`${data.month}-`)).length
                 return (
                   <span key={label.id} className="legend-item">
                     <span className="legend-dot" style={{ background: color.fg }} aria-hidden="true"></span>
@@ -463,6 +464,7 @@ function CalendarPage() {
 
             {/* 일정을 고치는 동안에는 추가 칸을 숨긴다 (비슷한 칸 두 개가 같이 보이면 헷갈린다). 숨겨도 입력한 값은 남는다 */}
             <ScheduleForm
+              date={selected}
               values={addDraft.values}
               onChange={(values) => {
                 changeAddDraft({ values, pending: addDraft.pending })

@@ -1,8 +1,9 @@
+import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface WeekTimeGridProps {
   selectedDate: string;
@@ -13,14 +14,12 @@ interface WeekTimeGridProps {
   visibleLayers: Record<EnergyLayer, boolean>;
   dailyCapacity: number;
   selectedEventId: string | null;
-  onSelectEvent: (event: CalendarEvent) => void;
+  onSelectEvent: (event: CalendarEvent, iso: string) => void;
   onCreateAtSlot: (dateIso: string, hour: number) => void;
   walkAdded: boolean;
   onAcceptSuggestedWalk: () => void;
 }
 
-const START_HOUR = 6;
-const END_HOUR = 23;
 const HOUR_HEIGHT = 60; // 1px per minute for true timebox proportions
 
 export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
@@ -38,9 +37,18 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   onAcceptSuggestedWalk,
 }) => {
   const weekDates = getWeekDates(selectedDate);
-  const hours = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => START_HOUR + i);
 
   const visibleEvents = events.filter((ev) => visibleLayers[ev.layer]);
+  const days = new Map(weekDates.map(iso => [iso, slicesForDay(visibleEvents, iso)]));
+  // Keep the usual 06:00–23:30 view, extending it for early or late appointments this week.
+  let chartStart = 360, chartEnd = 1410;
+  for (const slices of days.values()) for (const slice of slices) {
+    if (slice.event.isAllDay) continue;
+    chartStart = Math.min(chartStart, Math.floor(slice.startMinute / 60) * 60);
+    if (slice.endMinute > 1410 || slice.startMinute >= 1410) chartEnd = 1440;
+  }
+  const startHour = chartStart / 60;
+  const hours = Array.from({ length: 24 - startHour }, (_, i) => startHour + i);
   const showSuggestedWalk = !walkAdded && visibleLayers.recovery && weekDates.includes(SUGGESTED_WALK_EVENT.date);
 
   return (
@@ -138,7 +146,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
 
         {weekDates.map((iso, idx) => {
           const isWeekend = idx === 0 || idx === 6;
-          const allDayEvents = visibleEvents.filter((ev) => ev.date === iso && ev.isAllDay);
+          const allDayEvents = days.get(iso)!.filter(({ event }) => event.isAllDay);
           return (
             <div
               key={iso}
@@ -146,14 +154,14 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
               } ${isWeekend ? 'bg-light-surface-bright dark:bg-dark-surface-bright' : ''}`}
             >
-              {allDayEvents.map((ev) => {
+              {allDayEvents.map(({ event: ev }) => {
                 const colorClasses = getEventColorClasses(ev);
                 return (
                   <button
                     key={ev.id}
                     type="button"
-                    onClick={() => onSelectEvent(ev)}
-                    title={ev.title}
+                    onClick={() => onSelectEvent(ev, iso)}
+                    title={`${ev.title} · ${formatEventSchedule(ev)}`}
                     className={`w-full text-left px-1.5 lg:px-2 py-0.5 rounded-sm font-label text-label-sm truncate hover:opacity-90 transition-opacity ${colorClasses.chip}`}
                   >
                     {ev.title}
@@ -174,7 +182,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               <div
                 key={hr}
                 className={`${
-                  i === hours.length - 1 ? 'h-[30px]' : 'h-[60px]'
+                  i === hours.length - 1 && chartEnd === 1410 ? 'h-[30px]' : 'h-[60px]'
                 } pr-2 lg:pr-gutter-sm ${i === 0 ? 'pt-1' : ''} flex items-start justify-end`}
               >
                 <span
@@ -192,7 +200,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           {weekDates.map((iso, idx) => {
             const isWeekend = idx === 0 || idx === 6;
             const isToday = iso === TODAY_ISO;
-            const dayEvents = visibleEvents.filter((ev) => ev.date === iso && !ev.isAllDay);
+            const dayEvents = days.get(iso)!.filter(({ event }) => !event.isAllDay);
 
             return (
               <div
@@ -209,7 +217,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                     aria-label={`${formatMonthDay(iso)} ${formatHour12h(hr)}에 일정 추가`}
                     onClick={() => onCreateAtSlot(iso, hr)}
                     className={`block w-full text-left ${
-                      i === hours.length - 1 ? 'h-[30px]' : 'h-[60px]'
+                      i === hours.length - 1 && chartEnd === 1410 ? 'h-[30px]' : 'h-[60px]'
                     } border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 hover:bg-light-surface-container-low/40 dark:hover:bg-dark-surface-container-low/40 transition-colors`}
                   />
                 ))}
@@ -217,7 +225,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 {/* Current Time Indicator (10:45 AM on Today) */}
                 {isToday && (
                   <div
-                    style={{ top: `${((10 * 60 + 45 - START_HOUR * 60) / 60) * HOUR_HEIGHT}px` }}
+                    style={{ top: `${((10 * 60 + 45 - startHour * 60) / 60) * HOUR_HEIGHT}px` }}
                     className="absolute left-0 right-0 z-10 flex items-center pointer-events-none"
                   >
                     <div className="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary -ml-1" />
@@ -226,12 +234,13 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 )}
 
                 {/* Scheduled Events — Duration-Specific Box Treatments with Clean Overflow */}
-                {dayEvents.map((ev) => {
-                  const startMins = Math.max(START_HOUR * 60, timeToMinutes(ev.startTime));
-                  const endMins = Math.min(23 * 60 + 30, timeToMinutes(ev.endTime));
+                {dayEvents.map((slice) => {
+                  const { event: ev } = slice;
+                  const startMins = Math.max(chartStart, slice.startMinute);
+                  const endMins = Math.min(chartEnd, slice.endMinute);
                   const rawDurationMins = Math.max(15, endMins - startMins);
-                  const topPx = ((startMins - START_HOUR * 60) / 60) * HOUR_HEIGHT;
-                  const heightPx = Math.max(22, (rawDurationMins / 60) * HOUR_HEIGHT - 2);
+                  const topPx = ((startMins - startHour * 60) / 60) * HOUR_HEIGHT;
+                  const heightPx = Math.min((chartEnd - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
 
                   // Distinct templates by duration:
                   // - micro (<= 35m, e.g. 15m buffer, 20m walk, 30m yoga): single-row left-accented compact strip
@@ -250,9 +259,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   const isSelected = ev.id === selectedEventId;
                   const colorClasses = getEventColorClasses(ev);
                   const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
-                  const tooltip = `${ev.title} · ${formatTime12h(ev.startTime)} – ${formatTime12h(
-                    ev.endTime
-                  )} · ${formatSignedSpoons(ev.spoons)} 스푼`;
+                  const dailySpoons = spoonsForSlice(slice);
+                  const tooltip = `${ev.title} · ${formatEventSchedule(ev)} · 이날 ${formatSignedSpoons(dailySpoons)} 스푼`;
                   const openUpward = startMins >= 20 * 60;
                   const alignRight = idx >= 5;
 
@@ -268,15 +276,15 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         title={tooltip}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onSelectEvent(ev);
+                          onSelectEvent(ev, iso);
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            onSelectEvent(ev);
+                            onSelectEvent(ev, iso);
                           }
                         }}
-                        className={`event-card w-full h-full transition-all duration-state-change cursor-pointer overflow-hidden text-left ${
+                        className={`event-card w-full h-full transition-all duration-state-change cursor-pointer overflow-clip text-left ${
                           tier === 'micro'
                             ? `rounded-sm px-1.5 py-0 flex items-center gap-1 ${colorClasses.compactCard}`
                             : tier === 'short'
@@ -292,7 +300,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               {ev.title}
                             </span>
                             <span className="font-mono text-[10px] leading-[1.2] tabular-nums opacity-80 shrink-0 hidden xl:inline">
-                              {formatSignedSpoons(ev.spoons)}
+                              {formatSignedSpoons(dailySpoons)}
                             </span>
                           </>
                         )}
@@ -311,7 +319,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10px] leading-[1.2] tabular-nums opacity-90 truncate">
-                              {formatTime12h(ev.startTime)} · {formatSignedSpoons(ev.spoons)}
+                              {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                             </span>
                           </>
                         )}
@@ -330,14 +338,14 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-90 truncate shrink-0">
-                              {formatTime12h(ev.startTime)} · {formatSignedSpoons(ev.spoons)} 스푼
+                              {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)} 스푼
                             </span>
                           </>
                         )}
 
                         {tier === 'tall' && (
                           <>
-                            <div className="flex flex-col gap-0.5 min-w-0">
+                            <div className="sticky top-1 flex flex-col gap-0.5 min-w-0">
                               <div className="flex items-start justify-between gap-1 min-w-0">
                                 <span className="font-title text-[12.5px] leading-[16px] font-semibold break-keep line-clamp-2 min-w-0">
                                   {ev.title}
@@ -350,11 +358,11 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                                 </span>
                               </div>
                               <span className="font-mono text-[10.5px] leading-[14px] tabular-nums opacity-90 truncate">
-                                {formatTime12h(ev.startTime)} – {formatTime12h(ev.endTime)}
+                                {formatSliceTime(slice)}
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-95 truncate shrink-0">
-                              {formatSignedSpoons(ev.spoons)} 스푼
+                              {formatSignedSpoons(dailySpoons)} 스푼
                             </span>
                           </>
                         )}
@@ -369,14 +377,14 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         >
                           <div className="flex items-center gap-1.5">
                             <span className={`px-1.5 py-0.5 rounded-sm font-mono text-[10px] leading-none shrink-0 ${colorClasses.badge}`}>
-                              {formatSignedSpoons(ev.spoons)}
+                              {formatSignedSpoons(dailySpoons)}
                             </span>
                             <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface break-keep">
                               {ev.title}
                             </span>
                           </div>
                           <span className="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                            {formatTime12h(ev.startTime)} – {formatTime12h(ev.endTime)}
+                            {formatSliceTime(slice)}
                           </span>
                         </div>
                       )}
@@ -388,7 +396,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 {showSuggestedWalk && iso === SUGGESTED_WALK_EVENT.date && (
                   <div
                     style={{
-                      top: `${((timeToMinutes(SUGGESTED_WALK_EVENT.startTime) - START_HOUR * 60) / 60) * HOUR_HEIGHT}px`,
+                      top: `${((timeToMinutes(SUGGESTED_WALK_EVENT.startTime) - startHour * 60) / 60) * HOUR_HEIGHT}px`,
                       height: `${Math.max(
                         22,
                         ((timeToMinutes(SUGGESTED_WALK_EVENT.endTime) -

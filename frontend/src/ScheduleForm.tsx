@@ -1,8 +1,9 @@
 import type { AddFormValues } from './addForm'
 import { letterLimit } from './letters'
-import { PrivateCheck, RemindSelect, TITLE_MAX } from './ScheduleFields'
+import { EndDateField, PrivateCheck, RemindSelect, TITLE_MAX } from './ScheduleFields'
 
 type Props = {
+  date: string
   values: AddFormValues // 쓰고 있는 값 (CalendarPage 가 쥐고 있다)
   onChange: (values: AddFormValues) => void
   error: string // 추가하다 실패한 까닭. 칸 바로 아래(버튼 위)에 보인다 (빈 글자 = 없음)
@@ -13,7 +14,7 @@ type Props = {
 
 // 고른 날짜에 일정 넣기 칸. 값은 CalendarPage 가 쥐고 있어서, 달력을 다시 받아 와도(다른 탭에서 라벨이 지워진 것을 알았을 때 등)
 // 쓰던 제목이 사라지지 않는다. 예전에는 이 칸이 값을 쥐고 있어서 달력을 다시 그릴 때 같이 지워졌다 (Codex 3차 3번)
-function ScheduleForm({ values, onChange, error, busy, hidden, onAdd }: Props) {
+function ScheduleForm({ date, values, onChange, error, busy, hidden, onAdd }: Props) {
   function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
     onAdd()
@@ -21,6 +22,8 @@ function ScheduleForm({ values, onChange, error, busy, hidden, onAdd }: Props) {
 
   return (
     <form className="schedule-form" onSubmit={submit} noValidate hidden={hidden}>
+      <EndDateField startDate={date} value={values.endDate ?? ''} disabled={busy}
+        onChange={(endDate) => onChange({ ...values, endDate: endDate || undefined })} />
       <div className="time-row">
         <label>
           시작
@@ -32,7 +35,7 @@ function ScheduleForm({ values, onChange, error, busy, hidden, onAdd }: Props) {
           />
         </label>
         <label>
-          끝 (없어도 돼요, 시작보다 이르면 다음 날)
+          끝 (여러 날 일정은 필수, 종료일 없이 시작보다 이르면 다음 날)
           <input
             type="time"
             value={values.endTime}

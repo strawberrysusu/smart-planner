@@ -1,6 +1,7 @@
+import { matchesOccupiedDate } from '../utils/eventDay';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { type AppSection, type CalendarEvent, type TaskItem, type TaskList } from '../types/calendar';
-import { formatMonthDay, formatSignedSpoons, formatTime12h, getCalendarLabel, getEventColorClasses } from '../utils/calendarUtils';
+import { formatMonthDay, formatSignedSpoons, formatEventSchedule, getCalendarLabel, getEventColorClasses } from '../utils/calendarUtils';
 
 interface SearchModalProps {
   isOpen: boolean;
@@ -66,7 +67,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
         return (
           ev.title.toLowerCase().includes(q) ||
           ev.notes.toLowerCase().includes(q) ||
-          ev.date.includes(q) ||
+          ev.date.includes(q) || matchesOccupiedDate(ev, q) ||
           dateLabel.includes(q) ||
           calLabel.includes(q) ||
           colorName.includes(q)
@@ -335,9 +336,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                       <div className="flex items-center gap-1.5 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                         <span className="font-body">일정</span>
                         <span aria-hidden="true">·</span>
-                        <span>{formatMonthDay(ev.date)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span>{ev.isAllDay ? '종일' : `${formatTime12h(ev.startTime)} – ${formatTime12h(ev.endTime)}`}</span>
+                        <span>{formatEventSchedule(ev)}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-body">{calLabel}</span>
                       </div>

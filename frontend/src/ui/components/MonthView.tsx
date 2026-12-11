@@ -1,8 +1,9 @@
+import { minuteClock, slicesForDay } from '../utils/eventDay';
 import React from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import { TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatTime24h, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
 interface MonthViewProps {
   selectedDate: string;
@@ -12,7 +13,7 @@ interface MonthViewProps {
   showHolidays?: boolean;
   dailyCapacity: number;
   selectedEventId: string | null;
-  onSelectEvent: (event: CalendarEvent) => void;
+  onSelectEvent: (event: CalendarEvent, iso: string) => void;
   onCreateOnDate: (iso: string) => void;
   onOpenScheduleForDate?: (iso: string) => void;
   /** true 면 아래쪽 여백(pb-24)을 두지 않는다. 팀 화면처럼 카드 안에 넣을 때 쓴다 */
@@ -64,12 +65,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
           const isSelected = cell.iso === selectedDate;
           const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
           const dateLabel = formatFullDate(cell.iso) + (holiday ? `, ${holiday}` : '');
-          const dayEvents = [...events]
-            .filter((ev) => ev.date === cell.iso)
-            .sort((a, b) => {
-              if (Boolean(a.isAllDay) !== Boolean(b.isAllDay)) return a.isAllDay ? -1 : 1;
-              return a.startTime.localeCompare(b.startTime);
-            });
+          const dayEvents = slicesForDay(events, cell.iso);
           const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
           const tone = getSpoonMeterTone(summary, dailyCapacity);
           const hasActivity = summary.drain > 0 || summary.recovery > 0;
@@ -136,7 +132,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               </div>
 
               <div className="flex flex-col gap-1 overflow-hidden">
-                {dayEvents.slice(0, 3).map((ev) => {
+                {dayEvents.slice(0, 3).map(({ event: ev, startMinute }) => {
                   const colorClasses = getEventColorClasses(ev);
                   const member = getPrimaryMemberConfig(ev);
                   const isFocused = ev.id === selectedEventId;
@@ -145,7 +141,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                     <div key={ev.id} className="flex flex-col">
                       {!ev.isAllDay && (
                         <span className="self-end font-mono text-[10px] leading-none tabular-nums mb-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          {formatTime24h(ev.startTime)}
+                          {minuteClock(startMinute)}
                         </span>
                       )}
                       <button
@@ -153,9 +149,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectDate(cell.iso);
-                          onSelectEvent(ev);
+                          onSelectEvent(ev, cell.iso);
                         }}
-                        title={ev.isAllDay ? ev.title : `${formatTime24h(ev.startTime)} ${ev.title}`}
+                        title={`${ev.title} · ${formatEventSchedule(ev)}`}
                         className={`w-full text-left px-1.5 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-start justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
                           isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                         }`}

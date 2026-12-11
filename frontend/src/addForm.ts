@@ -4,6 +4,7 @@ import type { PendingRequest } from './requestIds.ts'
 
 // 칸에 쓰고 있는 값 (날짜는 달력에서 고른 날짜를 쓴다)
 export type AddFormValues = {
+  endDate?: string // 종료일을 고르지 않은 초안은 예전과 같은 모양으로 보존
   startTime: string
   endTime: string
   title: string
@@ -51,6 +52,7 @@ function readValues(value: unknown): AddFormValues | null {
   if (
     typeof v.startTime !== 'string' ||
     typeof v.endTime !== 'string' ||
+    (v.endDate != null && typeof v.endDate !== 'string') ||
     typeof v.title !== 'string' ||
     typeof v.privateToMe !== 'boolean' ||
     (remind !== null && typeof remind !== 'number')
@@ -63,10 +65,12 @@ function readValues(value: unknown): AddFormValues | null {
     title: v.title,
     remindMinutes: remind as number | null,
     privateToMe: v.privateToMe,
+    ...(typeof v.endDate === 'string' && v.endDate ? { endDate: v.endDate } : {}),
   }
 }
 
-// 추가에 성공한 뒤의 칸: 제목과 끝나는 시각만 비우고(예전과 같다), 시작 시각·알림·나만 보기는 그대로 둔다
+// 다음 일정에 종료일이 뜻하지 않게 따라가지 않도록 제목·종료 시각과 함께 비운다.
 export function clearedAfterAdd(values: AddFormValues): AddFormValues {
-  return { ...values, title: '', endTime: '' }
+  const { endDate: _endDate, ...rest } = values
+  return { ...rest, title: '', endTime: '' }
 }
