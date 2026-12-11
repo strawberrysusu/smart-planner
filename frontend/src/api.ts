@@ -98,10 +98,8 @@ function staleResult<T>(): ApiResult<T> {
 // 서버는 이런 요청을 받을 때마다 30분 로그아웃 시계를 처음부터 다시 센다
 let lastUserRequestAt = 0
 
-// ---------- 글을 쓰는 동안 "아직 쓰고 있어요" 알리기 (Codex 3차 1번) ----------
-// 면접 답처럼 긴 글은 쓰는 동안 서버에 요청이 하나도 가지 않아서, 30분 로그아웃이 쓰는 도중에 와 버렸다.
-// 그래서 사람이 글자를 칠 때마다 noteTyping() 을 부르고(App 이 입력 칸 전체에 걸어 둔다), 사람이 한 요청이 한동안 없었으면
-// GET /api/auth/alive 를 한 번 보낸다. 이 요청은 사람이 한 요청이라 서버의 30분 시계를 다시 센다.
+// 서버 요청 없이 클릭·스크롤하거나 긴 글을 쓰는 중에도 세션이 풀리지 않게 한다.
+// 실제 조작 시 사람이 한 요청이 한동안 없었으면 GET /api/auth/alive 를 한 번 보낸다.
 // 서버가 알려 준 시간(30분)의 3분의 1, 많아야 5분에 한 번만 보낸다. 이미 로그인이 풀렸으면 이 요청이 401 을 받아 로그인 화면으로 간다
 const KEEP_ALIVE_MAX_MS = 5 * 60_000
 let keepAliveEveryMs = KEEP_ALIVE_MAX_MS
@@ -110,7 +108,7 @@ let keepAliveKnown = false
 let keepAliveTriedAt = 0
 let keepAliveSending = false
 
-export function noteTyping() {
+export function noteUserActivity() {
   if (currentUserId === null || keepAliveSending) {
     return
   }
@@ -184,6 +182,15 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 // 로그인 상태와 상관없이 쓰는 주소. 이 주소들의 401 은 "로그인이 풀렸다"는 뜻이 아니다 (틀린 비밀번호, 이미 로그아웃함 등)
 function isAuthPath(path: string) {
   return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
+}
+
+export function login(email: string, password: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/login', { email, password, rememberMe })
+}
+
+// 시작·복귀는 사람의 요청이다. 자동 재확인은 유휴 세션이나 기기 쿠키를 연장하지 않는다.
+export function checkAccount(reason: 'startup' | 'visible' | 'broadcast' | 'conflict') {
+  return api<User>('GET', '/api/auth/me', undefined, { background: reason === 'broadcast' || reason === 'conflict' })
 }
 
 export async function api<T>(

@@ -18,6 +18,7 @@ import com.planner.user.User;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletResponse;
 
 // 가입, 로그인, 내 정보, 로그아웃 요청을 받는 곳. 주소는 전부 /api/auth 로 시작한다
 @RestController
@@ -27,14 +28,16 @@ public class AuthController {
     private final AuthService authService;
     private final LoginAttemptLimiter loginAttemptLimiter;
     private final Clock clock;
+    private final PersistentLoginService devices;
     // 사람이 아무것도 하지 않아도 로그인이 남아 있는 시간 (server.servlet.session.timeout, 30분)
     private final Duration idleLimit;
 
     public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter, Clock clock,
-            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit) {
+            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit, PersistentLoginService devices) {
         this.authService = authService;
         this.loginAttemptLimiter = loginAttemptLimiter;
         this.clock = clock;
+        this.devices = devices;
         this.idleLimit = idleLimit;
     }
 
@@ -84,7 +87,8 @@ public class AuthController {
 
     // 로그인
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest,
+            HttpServletResponse response) {
         if (request == null || request.email() == null || request.email().isBlank()
                 || request.password() == null || request.password().isEmpty()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new MessageResponse("이메일과 비밀번호를 입력해 주세요."));
@@ -107,7 +111,19 @@ public class AuthController {
         }
 
         loginAttemptLimiter.loginSucceeded(email, ip);
-        startSession(httpRequest, user);
+        HttpSession previous = httpRequest.getSession(false);
+        String previousHash = null;
+        if (previous != null) {
+            synchronized (previous) {
+                try { previousHash = (String) previous.getAttribute(LoginSession.DEVICE_HASH); }
+                catch (IllegalStateException expired) { /* the presented cookie is still revoked below */ }
+            }
+        }
+        String presented = PersistentLoginService.presented(httpRequest);
+        String token = devices.replace(user, Boolean.TRUE.equals(request.rememberMe()), previousHash,
+                PersistentLoginService.hash(presented));
+        LoginSession.start(httpRequest, user.getId(), user.getSessionVersion(), PersistentLoginService.hash(token), clock.millis());
+        if (token != null || presented != null || previousHash != null) devices.writeCookie(httpRequest, response, token);
         return ResponseEntity.ok(UserResponse.from(user));
     }
 
@@ -122,7 +138,7 @@ public class AuthController {
 
         // 로그인하지 않았거나, 세션에 적힌 회원이 DB에서 사라졌으면 401
         if (user == null) {
-            endSession(httpRequest);
+            LoginSession.end(httpRequest.getSession(false));
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new MessageResponse("로그인이 필요합니다."));
         }
 
@@ -131,31 +147,14 @@ public class AuthController {
 
     // 로그아웃
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest httpRequest) {
-        endSession(httpRequest);
+    public ResponseEntity<Void> logout(HttpServletRequest httpRequest, HttpServletResponse response) {
+        // Revoke the credential that actually authenticated this request, after CSRF and account matching.
+        String hash = LoginSession.principal(httpRequest).deviceHash();
+        if (hash != null) {
+            devices.revoke(hash);
+            devices.writeCookie(httpRequest, response, null);
+        }
+        LoginSession.end(httpRequest.getSession(false));
         return ResponseEntity.noContent().build();
     }
-
-    // 로그인 성공 시 세션을 새로 만든다
-    private void startSession(HttpServletRequest httpRequest, User user) {
-        // 예전 세션이 있으면 버린다. 남이 미리 쥐여 준 번호표로 로그인되는 일을 막는다
-        endSession(httpRequest);
-
-        // 새 세션을 만들고, 이 세션의 주인이 몇 번 회원인지 적어 둔다.
-        // 이때 브라우저에는 새 번호표(JSESSIONID 쿠키)가 나간다.
-        // 로그인 판 번호와 "사람이 마지막으로 무언가를 한 시각"도 적는다 (LoginSession, LoginCheckInterceptor 참고)
-        HttpSession session = httpRequest.getSession(true);
-        session.setAttribute(LoginSession.USER_ID, user.getId());
-        session.setAttribute(LoginSession.SESSION_VERSION, user.getSessionVersion());
-        session.setAttribute(LoginSession.LAST_ACTIVE, clock.millis());
-    }
-
-    // 세션이 있으면 없앤다. 서버가 기억하던 "이 번호표는 몇 번 회원"이 지워진다
-    private void endSession(HttpServletRequest httpRequest) {
-        HttpSession session = httpRequest.getSession(false);
-        if (session != null) {
-            session.invalidate();
-        }
-    }
-
 }

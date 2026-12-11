@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api, type User } from './api'
+import { login, type User } from './api'
 
 type Props = {
   notice: string // 폼 위에 보여 줄 안내 문장 (없으면 빈 글자)
@@ -10,6 +10,7 @@ type Props = {
 function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [rememberMe, setRememberMe] = useState(true)
   const [error, setError] = useState('')
   // 서버 답을 기다리는 동안 true. 버튼을 두 번 누르지 못하게 한다
   const [sending, setSending] = useState(false)
@@ -20,7 +21,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
 
     setSending(true)
     setError('')
-    const result = await api<User>('POST', '/api/auth/login', { email, password })
+    const result = await login(email, password, rememberMe)
     setSending(false)
 
     if (result.ok && result.data !== null) {
@@ -54,6 +55,23 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
             autoComplete="current-password"
           />
         </label>
+
+        <div>
+          <label className="remember-login">
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(event) => setRememberMe(event.target.checked)}
+              disabled={sending}
+              aria-describedby="remember-login-help"
+            />
+            이 기기에서 로그인 유지
+          </label>
+          <p id="remember-login-help" className="remember-login-help">
+            개인 기기에서 체크하면 브라우저를 닫아도 로그인이 유지돼요.
+            공용 PC에서는 체크를 해제하고, 사용 후 꼭 로그아웃하세요.
+          </p>
+        </div>
 
         {error !== '' && <p className="error" role="alert">{error}</p>}
 

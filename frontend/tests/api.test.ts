@@ -4,8 +4,10 @@ import { afterEach, test } from 'node:test'
 import {
   ACCOUNT_CHANGED,
   api,
+  checkAccount,
   isStale,
-  noteTyping,
+  login,
+  noteUserActivity,
   resetKeepAliveForTest,
   SCHEDULE_CHANGED,
   SESSION_ENDED,
@@ -138,8 +140,8 @@ test('Codex 3차 1번: 글을 치면 "아직 쓰고 있어요"(사람이 한 요
       : new Response('{}', { status: 200 }),
   )
   // 처음 칠 때 한 번 (서버의 시간을 모르므로 바로 묻는다)
-  noteTyping()
-  noteTyping()
+  noteUserActivity()
+  noteUserActivity()
   await tick()
   assert.deepEqual(
     sent.map((s) => s.url),
@@ -148,25 +150,25 @@ test('Codex 3차 1번: 글을 치면 "아직 쓰고 있어요"(사람이 한 요
   assert.equal(sent[0].headers['X-Planner-Background'], undefined)
   // 30분의 3분의 1 = 10분, 많아야 5분. 4분 59초 뒤에는 보내지 않는다
   now += 299_000
-  noteTyping()
+  noteUserActivity()
   await tick()
   assert.equal(sent.length, 1)
   // 5분이 지나면 다시 보낸다
   now += 2_000
-  noteTyping()
+  noteUserActivity()
   await tick()
   assert.equal(sent.length, 2)
   // 사람이 한 다른 요청(예: 저장)이 있었으면 그때부터 다시 센다
   now += 60_000
   await api('GET', '/api/interview')
   now += 299_000
-  noteTyping()
+  noteUserActivity()
   await tick()
   assert.equal(sent.filter((s) => s.url === '/api/auth/alive').length, 2)
   // 종 버튼의 1분 조회(background)는 사람이 한 요청이 아니므로 세지 않는다
   now += 2_000
   await api('GET', '/api/notifications', undefined, { background: true })
-  noteTyping()
+  noteUserActivity()
   await tick()
   assert.equal(sent.filter((s) => s.url === '/api/auth/alive').length, 3)
 })
@@ -175,18 +177,18 @@ test('서버의 시간이 짧으면(시험 서버 1분) 그 3분의 1(20초)마�
   let now = 5_000_000
   Date.now = () => now
   const sent = routeFetch(() => new Response(JSON.stringify({ idleSeconds: 60 }), { status: 200 }))
-  noteTyping()
+  noteUserActivity()
   await tick()
   assert.equal(sent.length, 0)
   setCurrentUserId(7)
-  noteTyping()
+  noteUserActivity()
   await tick()
   now += 19_000
-  noteTyping()
+  noteUserActivity()
   await tick()
   assert.equal(sent.length, 1)
   now += 2_000
-  noteTyping()
+  noteUserActivity()
   await tick()
   assert.equal(sent.length, 2)
 })
@@ -341,4 +343,45 @@ test('스프링이 만든 오류(timestamp 가 있음)의 문장은 쓰지 않�
   fakeFetch(() => new Response(JSON.stringify({ timestamp: 'x', status: 500, message: 'NullPointerException' }), { status: 500 }))
   const result = await api('GET', '/api/settings')
   assert.equal(result.message, '요청을 처리하지 못했습니다.')
+})
+
+
+test('로그인 유지 선택을 서버에 true 또는 false 불리언으로 보낸다', async () => {
+  const bodies: unknown[] = []
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, '/api/auth/login')
+    assert.equal(init?.method, 'POST')
+    bodies.push(JSON.parse(String(init?.body)))
+    return Response.json({ id: 7 })
+  }
+  for (const rememberMe of [true, false]) {
+    const result = await login('example@example.com', 'example', rememberMe)
+    assert.equal(result.ok, true)
+    assert.deepEqual(bodies.at(-1), { email: 'example@example.com', password: 'example', rememberMe })
+  }
+})
+
+test('시작·복귀 /me는 기기 로그인을 복원하고, 다른 탭 알림·계정 충돌은 자동 확인으로 보낸다', async () => {
+  const sent = fakeFetch(() => Response.json({ id: 7 }))
+  for (const reason of ['startup', 'visible', 'broadcast', 'conflict'] as const) await checkAccount(reason)
+  assert.ok(sent.every(({ url }) => url === '/api/auth/me'))
+  assert.deepEqual(sent.map(({ headers }) => headers['X-Planner-Background']), [undefined, undefined, '1', '1'])
+})
+
+test('실패한 초기 활동 갱신은 30초간 재시도하지 않고, 자동 조회 자체는 갱신을 재시도하지 않는다', async () => {
+  setCurrentUserId(7)
+  let now = 1_000_000
+  Date.now = () => now
+  const sent = routeFetch((url) => url === '/api/auth/alive' ? new Response('', { status: 503 }) : Response.json({}))
+  noteUserActivity()
+  await tick()
+  now += 29_999
+  noteUserActivity()
+  assert.equal(sent.length, 1)
+  now += 30 * 60_000
+  await api('GET', '/api/notifications', undefined, { background: true })
+  assert.deepEqual(sent.map(({ url }) => url), ['/api/auth/alive', '/api/notifications'])
+  noteUserActivity()
+  await tick()
+  assert.equal(sent.at(-1)?.url, '/api/auth/alive')
 })
