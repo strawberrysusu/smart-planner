@@ -32,6 +32,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 인증서 | `/etc/letsencrypt/live/smart-planner.duckdns.org/` (certbot, nginx 방식, 자동 갱신, 이메일 없이 등록) |
 | 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://smart-planner.duckdns.org/deploy-status.json` |
 | 백업 | `planner-backup.timer`(매일 04:10 KST)와 자동 배포 직전. `backups/` 에 최근 60개 |
+| 서버 자체 점검 | 매시 00분과 30분에 `planner-uptime.timer`가 첫 화면·로그인 상태 조회·MySQL·인증서를 확인합니다. 실패하면 1분 뒤에 한 번 더 시도하고 결과를 서버에 남깁니다. |
 | 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (30분마다)](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml). 매시 13분·43분 예약. 실제 실행이 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달 |
 | 업데이트 | 보안 업데이트를 04:00~04:20 KST 에 깔고, 다시 켜야 하면 05:00 KST 에 스스로 다시 켬 |
 
@@ -434,7 +435,7 @@ sudo docker logs smart-planner 2>&1 | grep -E 'WARN|ERROR' | tail -20
 sudo certbot certificates --cert-name smart-planner.duckdns.org
 ```
 
-처음 세 줄은 `site 200`, `api 401`, `db 401` 이 정상입니다(세 번째는 없는 계정으로 로그인해 보는 것이라, 앱이 DB 를 찾아보고 401 을 내면 DB 도 살아 있다는 뜻입니다). 같은 이메일은 15분에 5번까지만 시도할 수 있어서, 15분 안에 여러 번 돌리면 `db 429` 가 나올 수 있습니다. 이것도 앱과 DB 가 대답한 것입니다. 상자 상태에 `(healthy)` 가 붙어 있으면 앱은 8080 에서 연결을 받고 있고, DB 는 접속에 대답하고 있다는 뜻입니다. 앱 기록의 시각은 한국 시간입니다.
+처음 세 줄은 `site 200`, `api 401`, `db 401` 이 정상입니다(세 번째는 없는 계정으로 로그인해 보는 것이라, 앱이 DB 를 찾아보고 401 을 내면 DB 도 살아 있다는 뜻입니다). 같은 이메일은 15분에 5번까지만 시도할 수 있어서, 15분 안에 여러 번 돌리면 `db 429` 가 나올 수 있습니다. 429는 요청 횟수 제한에 걸렸다는 뜻입니다. 이때는 회원 조회 전에 돌아올 수 있으므로 DB 정상 여부를 판단할 수 없습니다. 아래 서버 자체 점검에서 MySQL 결과를 확인하세요. 상자 상태에 `(healthy)` 가 붙어 있으면 앱은 8080 에서 연결을 받고 있고, DB 는 접속에 대답하고 있다는 뜻입니다. 앱 기록의 시각은 한국 시간입니다.
 
 DB 를 읽기만 할 때:
 
@@ -468,6 +469,54 @@ SQL
 ### 다시 켠 뒤 확인
 
 보안 업데이트로 새벽 5시에 스스로 다시 켜졌거나 손으로 `sudo reboot` 한 뒤, 1~2분 기다렸다가 확인 명령의 처음 일곱 줄을 봅니다. 상자 둘이 `(healthy)` 이고 `site 200`, `api 401`, `db 401` 이면 됩니다. 앱이 DB 보다 먼저 켜지면 한두 번 다시 켜질 수 있어서 `restarts=` 가 1~3 이어도 괜찮습니다. 메타데이터 차단 규칙도 다시 들어갔는지 `sudo iptables -S DOCKER-USER | grep 169.254` 로 봅니다(한 줄 나오면 됨). 2026-12-11 에 새 커널로 다시 켜서 모두 스스로 올라오는 것을 확인했습니다.
+
+## 30분마다 사이트 확인하기
+
+배포가 성공해도 한 시간 뒤의 상태는 달라질 수 있습니다. 서로 다른 곳에서 아래처럼 확인합니다.
+
+| 어디에서 | 어떻게 확인하나요? | 한계 |
+| --- | --- | --- |
+| 서버 자체 | 매시 00분과 30분에 [점검 스크립트](planner-uptime.sh)가 공개 주소에 접속하고 DB에 `SELECT 1`을 요청합니다. 인증서가 14일 넘게 남았는지도 확인합니다. | 결과는 서버의 작업 기록에 남습니다. 서버 전원이 꺼져 있는 동안에는 검사하거나 알릴 수 없습니다. |
+| GitHub | 매시 13분과 43분에 예약한 [Actions 실행 기록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml)에서 실제로 실행한 시각과 결과를 봅니다. | GitHub에서 실행이 생략되면 그 회차의 실패 알림도 없습니다. |
+| 운영자가 설정한 PC | 이 프로젝트의 기기 전용 Codex 예약이 30분 간격으로 공개 사이트의 첫 화면·로그인 전 응답·배포 결과·인증서를 확인합니다. | 해당 PC와 앱이 실행돼야 합니다. 서버를 다시 설치하거나 저장소를 내려받는 것만으로 이 예약이 생기지 않습니다. |
+
+서버 점검이 실패하면 60초 뒤에 한 번 더 실행합니다. 잠깐의 배포 중단이었는지, 계속 오류가 나는지 두 기록을 함께 확인하세요. 원격 PC 점검과 서버 점검은 별도로 실행됩니다. 24시간 외부에서 지켜보며 장애 메일을 보내는 서비스까지 설정된 상태는 아닙니다.
+
+### 이미 설치된 서버에서 확인하기
+
+`ssh planner-aws`로 접속한 뒤 다음 명령을 차례로 실행합니다. 첫 줄에서 `NEXT`는 다음 예약, `LAST`는 최근 예약 실행 시각입니다. 두 번째 줄에서는 실제 점검 결과를 한국 시각으로 읽습니다.
+
+```bash
+systemctl list-timers planner-uptime.timer --no-pager
+sudo env TZ=Asia/Seoul journalctl -u planner-uptime.service -n 30 --no-pager
+```
+
+정상일 때는 `OK GET / 200`, `OK GET /api/auth/me 401`, `OK MySQL`, `OK TLS > 14 days`가 보입니다. 401은 로그인하지 않은 요청을 거절했다는 뜻입니다. MySQL의 응답은 별도로 확인합니다. 간단한 숫자 조회가 성공해도 일정 저장과 모든 화면의 동작을 보장하지 않습니다. 실패하면 `FAIL` 뒤의 항목을 확인합니다.
+
+### 서버를 다시 만들 때만 설치하기
+
+기존 자동 배포는 실행 파일만 전달합니다. 아래 네 파일은 저장소에서 서버의 `/home/ubuntu/smart-planner`로 따로 복사합니다. 운영자 PC의 프로젝트 최상위 폴더에서 실행합니다.
+
+```bash
+scp deploy/planner-uptime.sh deploy/test-planner-uptime.sh deploy/systemd/planner-uptime.service deploy/systemd/planner-uptime.timer planner-aws:/home/ubuntu/smart-planner/
+```
+
+이제 서버에 접속해서 실행합니다. 첫 검사는 명령의 응답을 흉내 내는 8개 사례입니다. 그다음 한 번은 실제 사이트와 DB를 읽습니다. 두 검사가 성공하고 설정 검사에 오류가 없어야 예약을 켭니다.
+
+```bash
+cd /home/ubuntu/smart-planner
+bash test-planner-uptime.sh
+bash planner-uptime.sh
+sudo install -D -o root -g root -m 0755 planner-uptime.sh /usr/local/libexec/planner-uptime.sh
+sudo systemd-analyze verify ./planner-uptime.service ./planner-uptime.timer
+sudo install -o root -g root -m 0644 planner-uptime.service planner-uptime.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start planner-uptime.service
+sudo systemctl enable --now planner-uptime.timer
+systemctl list-timers planner-uptime.timer --no-pager
+```
+
+점검 예약만 멈추려면 `sudo systemctl disable --now planner-uptime.timer`를 사용합니다. 배포·백업 타이머는 그대로 둡니다.
 
 ## 잘 안 될 때
 
