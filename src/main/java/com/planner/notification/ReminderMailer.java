@@ -85,7 +85,7 @@ public class ReminderMailer {
     // 메일 한 통을 보낸다. 보낼 수 없는 상태면 아무것도 하지 않는다.
     // 메일 서버가 거절하거나 연결이 안 되면 MailException 이 난다 (부르는 쪽에서 잡는다)
     //
-    // [받는 것] to = 받는 사람 이메일 주소, text = 알림 문장 (예: "10분 뒤 일정: 12월 9일 14:00 치과")
+    // [받는 것] to = 받는 사람 이메일 주소, text = 알림 문장 (예: "일정 알림 · 12월 9일 14:00 치과")
     public void send(String to, String text) {
         // 1단계. 메일 보내는 도구를 상자에서 꺼내요. 없으면 null 이에요.
         JavaMailSender sender = mailSender.getIfAvailable();

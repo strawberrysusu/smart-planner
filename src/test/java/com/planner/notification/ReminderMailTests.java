@@ -419,7 +419,7 @@ class ReminderMailTests {
         // 본문은 화면 안 알림과 같은 문장으로 시작해야 해요. 이 문장은 ReminderService 의
         // messageOf 가 만들어요. 뒤에는 "이메일 알림을 켠 분께 보내는 메일" 안내가 붙기 때문에
         // 전체가 같은지(isEqualTo)가 아니라 이렇게 시작하는지(startsWith)를 봐요.
-        assertThat(mail.getText()).startsWith("10분 뒤 일정: 1월 10일 09:00 아침 회의");
+        assertThat(mail.getText()).startsWith("일정 알림 · 1월 10일 09:00 아침 회의");
     }
 
     // ------------------------------------------------------------------------------

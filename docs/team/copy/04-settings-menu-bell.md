@@ -11,13 +11,13 @@
 | Google 계정 연결 | `Google 계정 연결하기` | 설정에서 [GoogleAuth.tsx](../../../frontend/src/GoogleAuth.tsx)를 `purpose="link"`로 사용해요. 기능이 꺼진 경우에는 연결 칸을 숨겨요. |
 | 라벨 이름과 순서 | `위로`, `아래로` | [LabelSettings.tsx](../../../frontend/src/LabelSettings.tsx)가 각 라벨 이름도 단추 설명에 넣어요. 예를 들어 ‘수업 위로’처럼 들려요. |
 | 안 읽은 알림 수 | `안 읽은 알림`, `아직 알림이 없어요.` | [NotificationBell.tsx](../../../frontend/src/NotificationBell.tsx)에서 종 버튼의 이름과 목록이 비었을 때의 안내를 따로 확인해요. |
-| 일정 알림 본문 | `messageOf`, `leftText` | [ReminderService.java](../../../src/main/java/com/planner/notification/ReminderService.java)가 시각과 일정 제목을 붙여서 문장을 만들어요. |
+| 일정 알림 본문 | `messageOf`, `SCHEDULE_TIME` | [ReminderService.java](../../../src/main/java/com/planner/notification/ReminderService.java)가 시각과 일정 제목을 붙여서 문장을 만들어요. |
 
-### ‘10분 뒤’라는 글자는 어디에서 오나요?
+### 10분 전 알림에 왜 예약 시각이 적히나요?
 
-12월 9일 오후 2시에 ‘치과’ 일정이 있어요. 서버가 오후 1시 50분에 알림을 만들면 남은 시간이 10분이에요. `leftText`가 ‘10분 뒤’를 만들고 `messageOf`가 날짜·시각·제목을 붙여요. 종을 나중에 열어도 이미 저장한 문장이 보여요. 화면에서 시계를 보며 계속 줄어드는 값으로 읽으면 헷갈려요.
+12월 9일 오후 2시에 ‘치과’ 일정이 있어요. 10분 전으로 설정하면 오후 1시 50분에 알림을 만들어요. `messageOf`는 일정에서 시작 시각을 꺼내 ‘일정 알림 · 12월 9일 14:00 치과’라고 적어요. 오후 2시 5분에 읽어도 실제 예약 시각이 보여요. 하루 전 알림을 추가로 신청한 경우 그 알림에만 ‘(하루 전 알림)’이 붙어요.
 
-**혼자 확인하기**. [ReminderServiceTests.java](../../../src/test/java/com/planner/notification/ReminderServiceTests.java)에서 `분 뒤`를 찾아 실제 예시를 읽은 뒤, [NotificationBell.tsx](../../../frontend/src/NotificationBell.tsx)의 `item.message`와 연결해 봐요. 목록이 비었을 때의 안내를 고칠지, 서버가 만드는 알림 내용을 고칠지 구분할 수 있으면 돼요.
+**혼자 확인하기**. [ReminderServiceTests.java](../../../src/test/java/com/planner/notification/ReminderServiceTests.java)에서 `일정 알림 ·`을 찾아 실제 예시를 읽은 뒤, [NotificationBell.tsx](../../../frontend/src/NotificationBell.tsx)의 `item.message`와 연결해 봐요. 목록이 비었을 때의 안내를 고칠지, 서버가 만드는 알림 내용을 고칠지 구분할 수 있으면 돼요.
 
 [문구 검색과 테스트 확인 방법으로 돌아가기](README.md)
 

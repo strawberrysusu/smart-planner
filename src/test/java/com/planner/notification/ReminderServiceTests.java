@@ -21,7 +21,7 @@
 // - 알림 작업이 겹치거나 일정 고치기와 동시에 돌아도 알림은 한 번만 가요.
 // - 밀린 알림이 많아도 다른 사람의 알림이 늦지 않아요.
 // - 이미 지난 알릴 시각은 저장할 때 400(보낸 내용이 잘못됐다는 응답 번호)으로 막아요.
-// - 남은 시간 문장, 한국 시간 시계, 메일 기본값
+// - 안내할 일정의 시작 날짜와 시각, 한국 시간 시계, 메일 기본값
 //
 // [돌려 보는 법]
 // IntelliJ 에서 이 파일을 열고, 클래스 이름 왼쪽의 초록색 세모를 누르면 돼요.
@@ -243,7 +243,7 @@ class ReminderServiceTests {
         assertThat(list).hasSize(1);
         // 알림 문장, 어느 일정의 알림인지, 만든 시각, 아직 안 읽음(읽은 시각이 비어 있음)을 차례로 확인해요.
         // (문법) isEqualTo(값) 는 "이 값과 같다", isNull() 은 "비어 있다"는 확인이에요.
-        assertThat(list.get(0).getMessage()).isEqualTo("10분 뒤 일정: 3월 10일 14:00 치과");
+        assertThat(list.get(0).getMessage()).isEqualTo("일정 알림 · 3월 10일 14:00 치과");
         assertThat(list.get(0).getScheduleId()).isEqualTo(scheduleId);
         assertThat(list.get(0).getCreatedAt()).isEqualTo(at(2031, 3, 10, 13, 50));
         assertThat(list.get(0).getReadAt()).isNull();
@@ -278,10 +278,10 @@ class ReminderServiceTests {
     // 테스트: 늦었더라도 아직 시작 전이면 알린다
     // ------------------------------------------------------------------------------
     // [지키는 약속] 알릴 시각이 지난 뒤에 작업이 돌았어도, 일정이 아직 시작하지 않았으면 알림을 만들어요.
-    //   문장의 "몇 분 뒤"는 알림을 만든 지금부터 시작까지 남은 시간이에요.
+    //   늦게 만들어도 문장에 적는 시각은 일정의 시작 시각이에요.
     // [왜 이 테스트가 있나요] 서버가 꺼져 있던 동안의 알림이 통째로 사라지는 실수를 놓치지 않으려고요.
     // [따라가 보기] 1) 14:00 일정에 60분 전 알림(알릴 시각 13:00)을 걸어요. 2) 13:30 에 작업이 처음 돌아요.
-    //   3) 알림 하나가 생기고, 문장은 "30분 뒤"예요.
+    //   3) 알림 하나가 생기고, 시작 시각 14:00이 적혀요.
     @Test
     void lateButBeforeStartStillReminds() throws Exception {
         // 준비: 회원을 만들고 14:00 면접 일정(60분 전 알림)을 저장해요. 방법은 첫 테스트와 같아요.
@@ -293,7 +293,7 @@ class ReminderServiceTests {
         reminderService.sendDueReminders(at(2031, 5, 10, 13, 30));
         List<Notification> list = notificationsOf(userId);
         assertThat(list).hasSize(1);
-        assertThat(list.get(0).getMessage()).isEqualTo("30분 뒤 일정: 5월 10일 14:00 면접");
+        assertThat(list.get(0).getMessage()).isEqualTo("일정 알림 · 5월 10일 14:00 면접");
     }
 
     // ------------------------------------------------------------------------------
@@ -367,7 +367,7 @@ class ReminderServiceTests {
         // 가장 새 알림(0번째)의 문장에는 옮긴 시각 15:00 이 들어 있어야 해요.
         List<Notification> list = notificationsOf(userId);
         assertThat(list).hasSize(2);
-        assertThat(list.get(0).getMessage()).isEqualTo("10분 뒤 일정: 7월 10일 15:00 팀 회의");
+        assertThat(list.get(0).getMessage()).isEqualTo("일정 알림 · 7월 10일 15:00 팀 회의");
     }
 
     // ------------------------------------------------------------------------------
@@ -517,7 +517,7 @@ class ReminderServiceTests {
         // (문법) extracting(Notification::getMessage) 는 알림들에서 문장만 뽑아 목록으로 만들어요.
         // containsExactly(...) 는 "딱 이 내용만, 이 순서로 들어 있다"는 확인이에요.
         assertThat(notificationsOf(otherId)).extracting(Notification::getMessage)
-                .containsExactly("10분 뒤 일정: 3월 3일 14:00 면접");
+                .containsExactly("일정 알림 · 3월 3일 14:00 면접");
         // 시작 전인 210개는 늦게라도 알림이 생기고, 이미 시작한 250개는 알림 없이 처리됐다. 처리 안 된 것이 남지 않는다
         // 첫째 회원의 안 읽은 알림이 210개이고, 아직 처리 안 된 일정(알릴 때가 지난 것)이 없어야 해요.
         assertThat(notificationRepository.countByUserIdAndReadAtIsNull(pilerId)).isEqualTo(210);
@@ -610,7 +610,7 @@ class ReminderServiceTests {
     // [따라가 보기]
     //   1) 14:00 회의(10분 전)가 13:50 에 알림 하나를 만들어요.
     //   2) 일정을 14:20 시작, 30분 전으로 고쳐요. 알릴 시각은 여전히 13:50 이에요.
-    //   3) 13:53 에 작업이 돌면 두 번째 알림이 생기고, 문장은 남은 시간 "27분 뒤"로 써요.
+    //   3) 13:53 에 작업이 돌면 두 번째 알림이 생기고, 그 문장에는 바뀐 시작 시각 14:20이 들어가요.
     @Test
     void movingTheStartRemindsAgainEvenWhenTheReminderTimeStaysTheSame() throws Exception {
         // 준비: 회원과 14:00 회의(10분 전)를 만들고, 13:50 에 작업을 돌려 첫 알림을 받아요.
@@ -627,27 +627,20 @@ class ReminderServiceTests {
         // 13:53 에 돌리면 일정은 아직 시작 전(14:20)이라 늦게라도 알려요.
         reminderService.sendDueReminders(at(2031, 7, 11, 13, 53));
 
-        // 가장 새 알림(0번째)의 문장은 13:53 부터 14:20 까지 남은 27분을 말해요.
-        List<Notification> list = notificationsOf(userId);
-        assertThat(list).hasSize(2);
-        assertThat(list.get(0).getMessage()).isEqualTo("27분 뒤 일정: 7월 11일 14:20 회의");
+        // 최근 알림에는 바뀐 시각이, 그 전에 만든 알림에는 원래 시각이 있어야 해요.
+        assertThat(notificationsOf(userId)).extracting(Notification::getMessage)
+                .containsExactly("일정 알림 · 7월 11일 14:20 회의", "일정 알림 · 7월 11일 14:00 회의");
     }
 
-    // ------------------------------------------------------------------------------
-    // 테스트: 남은 시간을 말로 바꾸는 규칙
-    // ------------------------------------------------------------------------------
-    // [지키는 약속] 남은 분을 "5분 뒤", "1시간 뒤", "1시간 30분 뒤", "하루 뒤"처럼 사람이 읽는 말로
-    //   바꿔요 (ReminderService 의 leftText).
-    // [왜 이 테스트가 있나요] 알림 문장 맨 앞이 이상하게 바뀌는 것을 놓치지 않으려고요.
-    // [따라가 보기] 60분 미만은 분만, 60분 이상은 시간과 남는 분, 1440분(24시간) 이상은 "하루 뒤"예요.
-    //   서버도 가짜 요청도 쓰지 않고 메서드만 바로 불러서 확인해요.
+    // 연말에 내일 새벽 일정을 알릴 때는 알림을 만든 12월 31일과 실제 일정인 1월 1일이 달라요.
+    // 5분·1시간·하루 전 등 알림 설정에 관계없이 실제 시작 날짜와 시각으로 읽을 수 있어야 해요.
     @Test
-    void wordingOfTimeLeft() {
-        // 아래 네 줄은 "넣는 분 -> 나오는 말"을 하나씩 확인해요. 60분 미만, 딱 60분, 시간과 분, 하루 이상 순서예요.
-        assertThat(ReminderService.leftText(5)).isEqualTo("5분 뒤");
-        assertThat(ReminderService.leftText(60)).isEqualTo("1시간 뒤");
-        assertThat(ReminderService.leftText(90)).isEqualTo("1시간 30분 뒤");
-        assertThat(ReminderService.leftText(1440)).isEqualTo("하루 뒤");
+    void reminderUsesTheScheduledDayAcrossNewYear() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "rem-year@example.com", "새해", "STUDENT", "SOLO");
+        createSchedule(session, "2032-01-01", "00:05", "새해 인사", 60);
+        reminderService.sendDueReminders(at(2031, 12, 31, 23, 5));
+        assertThat(notificationsOf(userIdOf(session))).extracting(Notification::getMessage)
+                .containsExactly("일정 알림 · 1월 1일 00:05 새해 인사");
     }
 
     // ------------------------------------------------------------------------------

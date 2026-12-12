@@ -36,17 +36,18 @@ package com.planner.notification;
 
 // [가져오기(import)]
 // 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
-// - Clock: "지금 몇 시인가"를 알려 주는 시계예요. Duration: "10분" 같은 시간의 길이예요. (자바 기본 도구)
+// - Clock: "지금 몇 시인가"를 알려 주는 시계예요. DateTimeFormatter는 시각을 정해진 모양의 글자로 바꿔요. (자바 기본 도구)
 // - PageRequest: "한 번에 몇 개만 가져오기"를 정하는 도구예요.
 // - MailException: 메일을 보내다 문제가 났을 때 나오는 예외예요.
 // - TransactionTemplate: 코드 안에서 "전부 되거나 전부 안 되는 묶음"을 만드는 도구예요.
 // - Logger: 서버 기록(로그)을 남기는 도구예요.
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 import org.slf4j.Logger;
@@ -79,6 +80,9 @@ import com.planner.user.UserRepository;
 // 스프링이 켜질 때 이 클래스의 객체를 하나 만들어 두고, ReminderJob 이 달라고 하면 넣어 줘요.
 @Service
 public class ReminderService {
+
+    // M과 d는 월과 일, HH는 24시간제 시, mm은 분이에요. 1월 2일 오전 9시면 1월 2일 09:00이 돼요.
+    private static final DateTimeFormatter SCHEDULE_TIME = DateTimeFormatter.ofPattern("M월 d일 HH:mm", Locale.ROOT);
 
     // 서버 기록(로그)을 남기는 도구예요. 이 클래스 이름으로 남겨서 어디서 쓴 기록인지 알 수 있어요.
     // (문법) static final 은 객체마다 따로 만들지 않고 하나만 두며, 한 번 정하면 바꿀 수 없다는 뜻이에요.
@@ -140,7 +144,7 @@ public class ReminderService {
     //   14:00 치과 일정의 알릴 시각이 13:50 이고, 지금이 13:50 이라면
     //   1) 이미 시작한 일정의 밀린 알림부터 "처리했다"고 표시해서 치워요.
     //   2) 알릴 때가 된 일정으로 치과가 읽혀요.
-    //   3) 치과 일정에 표시를 남기고 알림("10분 뒤 일정: ...")을 저장해요.
+    //   3) 치과 일정에 표시를 남기고 알림("일정 알림 · 12월 9일 14:00 치과")을 저장해요.
     //   4) 추가 알림도 확인해요. 같은 회의의 '10분 전'이 기본과 겹쳐도 하나만 남아요.
     //   5) 메일을 켜 둔 회원이라면 발송 조건을 한 번 더 확인하고 메일도 보내요.
     public int sendDueReminders(LocalDateTime now) {
@@ -296,11 +300,10 @@ public class ReminderService {
                         current.getScheduleDate(), current.getStartTime(), minutes)) {
             return null;
         }
-        String message = messageOf(current, now);
-        // 서버가 늦게 켜져 '하루 전'과 '10분 전'이 동시에 밀려 있을 수 있어요.
-        // 추가 알림이 원래 시각보다 1분 이상 늦으면 '3분 뒤 일정 … (하루 전 알림)'처럼
-        // 실제로 남은 시간과 처음에 고른 시간을 함께 써요. 두 건이 왜 왔는지 구별할 수 있어요.
-        if (extra && !now.isBefore(current.getStartAt().minusMinutes(minutes).plusMinutes(1))) {
+        String message = messageOf(current);
+        // 같은 일정에 하루 전과 10분 전 알림을 둘 다 신청할 수 있어요.
+        // 추가 알림에는 처음 선택한 설정을 붙여요. 늦게 도착해도 원래 어떤 알림인지 알 수 있어요.
+        if (extra) {
             // 조건 ? A : B로 1440이면 하루, 아니면 60인지 한 번 더 확인해 1시간 또는 분으로 적어요.
             String lead = minutes == 1440 ? "하루" : minutes == 60 ? "1시간" : minutes + "분";
             message += " (" + lead + " 전 알림)";
@@ -357,47 +360,10 @@ public class ReminderService {
     }
 
     // ------------------------------------------------------------------------------
-    // messageOf: 알림 문장 만들기
-    // ------------------------------------------------------------------------------
-    // [하는 일] 알림 문장을 만들어요. 예: "10분 뒤 일정: 12월 9일 14:00 치과"
-    //   "몇 분 뒤"는 알림을 만드는 지금부터 일정 시작까지 남은 시간이에요 (늦게 알릴 때도 맞는 말이 되게).
-    // [언제 불리나요] record가 종에 알림을 저장하기 전에 불러요. 테스트에서도 바로 불러요.
-    // [받는 것] schedule = 알릴 일정, now = 지금으로 볼 시각
-    // [돌려주는 것] 알림 문장 (글자)
-    static String messageOf(Schedule schedule, LocalDateTime now) {
-        // 지금부터 일정 시작까지 남은 시간을 초로 재요.
-        long seconds = Duration.between(now, schedule.getStartAt()).getSeconds();
-        // 초를 분으로 바꾸되 올림해요. 59를 더하고 60으로 나누면 1초만 남아도 1분으로 세어요.
-        long minutes = (seconds + 59) / 60;
-        // "남은 시간 말" + " 일정: " + "월 일 시:분 제목" 순서로 글자를 이어 붙여요.
-        // %02d 는 숫자를 두 자리로 맞추는 서식이에요 (9 는 09).
-        return leftText(minutes) + " 일정: " + schedule.getScheduleDate().getMonthValue() + "월 "
-                + schedule.getScheduleDate().getDayOfMonth() + "일 "
-                + String.format("%02d:%02d", schedule.getStartTime().getHour(), schedule.getStartTime().getMinute())
-                + " " + schedule.getTitle();
-    }
-
-    // ------------------------------------------------------------------------------
-    // leftText: 남은 분을 말로 바꾸기
-    // ------------------------------------------------------------------------------
-    // [하는 일] 남은 분을 사람이 읽는 말로 바꿔요. 10 -> "10분 뒤", 90 -> "1시간 30분 뒤", 1440 -> "하루 뒤"
-    // [언제 불리나요] messageOf 가 알림 문장 맨 앞을 만들 때 불러요.
-    // [받는 것] minutes = 남은 분
-    static String leftText(long minutes) {
-        // 1시간이 안 되면 분만 말해요.
-        if (minutes < 60) {
-            return minutes + "분 뒤";
-        }
-        // 하루(1440분) 이상이면 "하루 뒤"로 뭉뚱그려요.
-        if (minutes >= 1440) {
-            return "하루 뒤";
-        }
-        // 시간과 남는 분으로 나눠요. 예: 90분이면 hours 는 1, rest 는 30이에요 (% 는 나눈 나머지).
-        long hours = minutes / 60;
-        long rest = minutes % 60;
-        // 남는 분이 0이면 "2시간 뒤", 아니면 "1시간 30분 뒤"처럼 말해요.
-        // (문법) 조건 ? 값A : 값B 는 "조건이 맞으면 A, 아니면 B"예요.
-        return rest == 0 ? hours + "시간 뒤" : hours + "시간 " + rest + "분 뒤";
+    // 알림에 담을 문장을 만들어요. 알림을 만든 시각과 일정을 시작할 시각은 다를 수 있어요.
+    // 예를 들어 13:50에 만든 알림을 14:05에 읽어도 치과 예약이 14:00이었다는 걸 알 수 있어요.
+    private static String messageOf(Schedule schedule) {
+        return "일정 알림 · " + schedule.getStartAt().format(SCHEDULE_TIME) + " " + schedule.getTitle();
     }
 
 }

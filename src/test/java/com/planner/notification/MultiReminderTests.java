@@ -120,8 +120,8 @@ class MultiReminderTests {
         // 목록의 0번은 방금 온 10분 전 알림이고 1번은 먼저 온 하루 전 알림이에요.
         dispatcher.sendDueReminders(start.minusMinutes(10)); dispatcher.sendDueReminders(start.minusMinutes(9));
         mvc.perform(get("/api/notifications").session(owner)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.unreadCount").value(2)).andExpect(jsonPath("$.items[1].message").value("하루 뒤 일정: 1월 2일 09:00 회의"))
-                .andExpect(jsonPath("$.items[0].message").value("10분 뒤 일정: 1월 2일 09:00 회의"));
+                .andExpect(jsonPath("$.unreadCount").value(2)).andExpect(jsonPath("$.items[1].message").value("일정 알림 · 1월 2일 09:00 회의 (하루 전 알림)"))
+                .andExpect(jsonPath("$.items[0].message").value("일정 알림 · 1월 2일 09:00 회의"));
     }
 
     // 서버가 늦게 켜진 상황이에요. 알릴 시각을 둘 다 놓쳤어도 아직 회의 전이면 두 건을 따라잡아요.
@@ -133,8 +133,8 @@ class MultiReminderTests {
         // 남은 시간은 둘 다 3분이지만 원래 골랐던 시간은 달라요. 순서는 묻지 않고
         // 두 문장이 정확히 한 개씩 들어 있는지 containsExactlyInAnyOrder로 확인해요.
         assertThat(db.queryForList("select message from notifications where schedule_id=?", String.class, id))
-                .containsExactlyInAnyOrder("3분 뒤 일정: 1월 2일 09:00 회의 (하루 전 알림)",
-                        "3분 뒤 일정: 1월 2일 09:00 회의 (10분 전 알림)");
+                .containsExactlyInAnyOrder("일정 알림 · 1월 2일 09:00 회의 (하루 전 알림)",
+                        "일정 알림 · 1월 2일 09:00 회의 (10분 전 알림)");
         // 같은 DB를 쓰는 새 담당자를 만들어요. 서버 전체를 재시작하지 않고도 DB의 기존
         // 알림 기록을 보고 중복을 피하는지 확인해요. 다음 1분에 또 돌려도 그대로 2건이어야 해요.
         var fresh = factory.createBean(ReminderService.class);
