@@ -11,7 +11,7 @@
 // 처음에는 return 아래에서 화면에 쓰인 '내 달력' 같은 글자를 찾고 가까운 onClick을 따라가 보세요.
 // onClick={() => ...} 안의 함수는 화면을 그릴 때 준비했다가 실제 버튼을 눌렀을 때 실행해요.
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS, TODAY_ISO } from '../data/seedEvents';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
@@ -53,6 +53,7 @@ interface SidebarContentProps {
   onLogout?: () => void;
   vocaUrl?: string;
   onCloseDrawer?: () => void;
+  drawerCloseButton?: React.Ref<HTMLButtonElement>;
   isDrawer?: boolean;
 }
 
@@ -87,10 +88,14 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   onLogout,
   vocaUrl = '',
   onCloseDrawer,
+  drawerCloseButton,
   isDrawer = false,
 }) => {
-  // useState는 다음에 이 화면을 그릴 때도 기억할 값과 그 값을 고치는 함수를 줘요. 먼저 선택일을 작은 달력의 기준으로 둬요.
-  const [miniMonthAnchor, setMiniMonthAnchor] = useState<string>(selectedDate);
+  // 화살표로 다른 달을 볼 때만 어느 선택일에서 출발했는지(from)와 보고 있는 달(anchor)을 기억해요.
+  // 큰 달력의 선택일이 바뀌면 미리 보기를 끝내요. 그 뒤 원래 날짜로 돌아와도 예전 달이 튀어나오지 않아요.
+  const [preview, setPreview] = useState<{ from: string; anchor: string } | null>(null);
+  if (preview && preview.from !== selectedDate) setPreview(null);
+  const miniMonthAnchor = preview?.anchor ?? selectedDate;
 
   // useMemo는 대괄호에 적은 값들이 같으면 직전 계산을 재사용할 수 있게 해요.
   // filter로 표시가 켜진 라벨만 남기고 length로 개수를 세요. 표에 옛 라벨 번호가 남아도 현재 라벨 목록만 확인해요.
@@ -121,16 +126,6 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
     return { total, completed, starred, remainingDrain, remainingCount: total - completed };
   }, [tasks]);
 
-  // 큰 달력의 선택일이 바뀐 뒤 작은 달력과 연월이 다르면 따라가요. 작은 달력의 화살표만 누를 때는
-  // selectedDate가 그대로라서 사용자가 옆 달을 보려는 순간 다시 원래 달로 돌아가지 않아요.
-  useEffect(() => {
-    const sel = parseIsoDate(selectedDate);
-    const cur = parseIsoDate(miniMonthAnchor);
-    if (sel.getFullYear() !== cur.getFullYear() || sel.getMonth() !== cur.getMonth()) {
-      setMiniMonthAnchor(selectedDate);
-    }
-  }, [selectedDate]);
-
   // getMonth는 1월을 0으로 세요. 칸을 만드는 규칙은 큰 달력과 같은 getMonthGridDates를 써요.
   // Set은 같은 값을 중복 없이 담아요. 아래에서 has로 이 날짜가 선택한 주의 일곱 날짜 안에 있는지 확인해요.
   const anchorDate = parseIsoDate(miniMonthAnchor);
@@ -145,7 +140,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
     const d = new Date(miniYear, miniMonth + delta, 1);
     const y = d.getFullYear();
     const m = String(d.getMonth() + 1).padStart(2, '0');
-    setMiniMonthAnchor(`${y}-${m}-01`);
+    setPreview({ from: selectedDate, anchor: `${y}-${m}-01` });
   };
 
   return (
@@ -164,6 +159,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           {onCloseDrawer && (
             <button
               type="button"
+              ref={drawerCloseButton}
               onClick={onCloseDrawer}
               aria-label="메뉴 닫기"
               className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"

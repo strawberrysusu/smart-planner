@@ -5,7 +5,7 @@
 // 현재 내 달력에 뜨는 일정은 PlannerApp.tsx에서 서버 응답을 받아 serverEvents.ts로 옮겨 와요.
 // 여기서 '스프린트 킥오프'를 고쳐도 내 계정의 실제 일정은 바뀌지 않아요.
 //
-// 반면 TODAY_ISO, 분류 설정, 기본 메모, 산책 제안 등은 지금도 화면 코드가 읽어요.
+// 반면 TODAY_ISO, 분류 설정, 산책 제안 등은 지금도 화면 코드가 읽어요.
 // 아래에서 export는 다른 파일에 공개한다는 뜻이에요. 대괄호 안에는 목록을,
 // 중괄호 안에는 한 항목의 이름과 값을 모아요. 예를 들어 목록의 첫 항목은 [0]으로 읽어요.
 
@@ -144,10 +144,6 @@ export const MEMBER_CONFIGS: MemberConfig[] = [
     badgeClass: 'bg-lavender-label text-on-lavender-label',
   },
 ];
-
-// 이 브라우저에서 고정 메모를 불러오지 못하거나 저장한 글이 비어 있으면 PlannerApp이 이 문구를 써요.
-export const DEFAULT_PINNED_MEMO =
-  '4분기 릴리즈 메모: QA 최종 사인오프, 고객사 온보딩 데크 확정, 12월 18일 배포 전 스모크 테스트 완료하기.';
 
 // 색을 나타내는 예시 목록이에요. 같은 색이라도 작은 일정 상자, 이름표, 점의 꾸밈을 각각 정해요.
 export const COLOR_LABEL_CONFIGS: ColorLabelConfig[] = [

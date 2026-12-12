@@ -14,6 +14,7 @@
 // [사이트에서 언제 실행되나요]
 // 가입 화면에서 가입을 요청하거나(POST /api/auth/signup), 로그인 화면에서 로그인할 때
 // (POST /api/auth/login), 그리고 내 정보를 물을 때(GET /api/auth/me) AuthController 가 불러요.
+// 기기에 저장한 글을 읽고 쓸 키를 요청할 때(GET /api/auth/local-key)도 여기서 회원을 확인해요.
 //
 // [앞뒤로 이어지는 파일]
 // AuthController → 이 파일 → UserRepository(user 폴더, DB 에서 꺼내고 저장) / SignupValidator
@@ -43,6 +44,7 @@ import java.util.Optional;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.planner.user.User;
 import com.planner.user.UserRepository;
@@ -179,6 +181,20 @@ public class AuthService {
     // (문법) orElse(null) 은 "상자가 비어 있으면 대신 null 을 달라"는 뜻이에요.
     public User findUser(Long id) {
         return userRepository.findById(id).orElse(null);
+    }
+
+    // 예를 들어 같은 사람이 탭 두 개에서 동시에 첫 요청을 보내도 키가 하나여야 해요.
+    // @Transactional은 조회부터 저장까지 한 작업으로 묶어요. findByIdForUpdate로 회원 한 줄을
+    // 잠그면 다음 요청은 앞의 작업이 끝날 때까지 기다렸다가 이미 저장된 키를 읽어요.
+    @Transactional
+    public String localKey(Long userId, int sessionVersion) {
+        User user = userRepository.findByIdForUpdate(userId).orElse(null);
+        // 로그인 확인 뒤 잠금을 기다리는 사이에 계정이 사라졌거나 비밀번호가 바뀌었다면 중단해요.
+        if (user == null || user.getSessionVersion() != sessionVersion) {
+            return null;
+        }
+        // 회원은 이 작업 안에서 JPA가 관리해요. 처음 만든 키는 작업이 끝날 때 DB에 반영돼요.
+        return user.ensureLocalKey();
     }
 
 }

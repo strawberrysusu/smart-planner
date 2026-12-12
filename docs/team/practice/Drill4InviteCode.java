@@ -46,7 +46,7 @@ public class Drill4InviteCode {
         Random random = new Random();
         String code = makeCode(random);
 
-        System.out.println(code);            // 예: K7Q2MX (실행할 때마다 달라진다)
+        System.out.println(code);            // K7Q2MX처럼 여섯 글자가 나와요. 우연히 같은 코드가 다시 나올 수도 있어요.
         System.out.println(code.length());   // 6
     }
 }

@@ -11,7 +11,7 @@
 // 실제로 저장·삭제 요청을 보내는 부분은 PlannerApp.tsx의 handleSaveEvent와 handleDeleteEvent예요.
 
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 
@@ -93,11 +93,6 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   // useState로 고정 메모를 편집 중인지, 임시로 어떤 글을 쓰고 있는지 기억해요. 저장한 값과 분리해 둬야 입력을 바로 바꾸지 않아도 돼요.
   const [editingMemo, setEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState(pinnedMemo);
-
-  // 부모가 넘긴 고정 메모가 바뀌면 임시 글도 맞춰요. 다른 값만 바뀌어 화면이 다시 그려질 때는 덮어쓰지 않아요.
-  useEffect(() => {
-    setMemoDraft(pinnedMemo);
-  }, [pinnedMemo]);
 
   // useMemo는 목록과 날짜가 그대로라면 지난 계산을 재사용해요. 하루 구간으로 잘라 종일 먼저, 나머지는 이른 시각부터 보여 줘요.
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
@@ -421,7 +416,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         )}
       </div>
 
-      {/* 아래의 '팀 공용'은 현재 화면 문구예요. PlannerApp의 onSavePinnedMemo는 같은 브라우저에 저장하며 팀 서버에는 보내지 않아요. */}
+      {/* 고정 메모는 이 계정과 브라우저에서만 열어요. 일정에 붙이는 메모의 공유 설정은 별개예요. */}
       <div className="flex flex-col gap-gutter-sm shrink-0 pt-1">
         {/* 수정 버튼으로 입력 칸을 열고 같은 자리에 생긴 저장 버튼을 눌러야 임시 글이 전달돼요. */}
         <div className="p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
@@ -434,16 +429,17 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             </span>
             <div className="flex items-center gap-2">
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                팀 공용
+                내 계정 · 이 기기
               </span>
               <button
                 type="button"
                 onClick={() => {
-                  // 앞뒤 공백을 지운 뒤 빈 글이면 || 오른쪽의 기존 메모를 유지해요.
+                  // 내용을 전부 지우고 저장하면 다음에 열어도 비어 있어요.
                   if (editingMemo) {
-                    onSavePinnedMemo(memoDraft.trim() || pinnedMemo);
+                    onSavePinnedMemo(memoDraft.trim());
                     setEditingMemo(false);
                   } else {
+                    setMemoDraft(pinnedMemo);
                     setEditingMemo(true);
                   }
                 }}
@@ -457,13 +453,14 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           {editingMemo ? (
             <textarea
               rows={2}
+              aria-label="고정 메모 내용"
               value={memoDraft}
               onChange={(e) => setMemoDraft(e.target.value)}
               className="w-full px-2 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-1 focus:ring-light-primary resize-none"
             />
           ) : (
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-              {pinnedMemo}
+              {pinnedMemo || '수정을 눌러 내 메모를 남겨 보세요.'}
             </p>
           )}
         </div>

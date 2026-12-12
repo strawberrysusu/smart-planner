@@ -38,6 +38,8 @@ public class Answer1TitleCheck {
         System.out.println(isValidTitle("치과 예약"));       // true
         System.out.println(isValidTitle(""));                // false
         System.out.println(isValidTitle("   "));             // false
+        // "가".repeat(3)이 "가가가"를 만들듯이, 아래에서는 먼저 '가'를 50개 이어요.
+        // 그렇게 만든 문자열을 isValidTitle이 title로 받아요. 따옴표나 repeat라는 글자는 길이에 들어가지 않아요.
         System.out.println(isValidTitle("가".repeat(50)));   // true
         System.out.println(isValidTitle("가".repeat(51)));   // false
     }

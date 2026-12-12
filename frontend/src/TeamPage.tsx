@@ -106,7 +106,7 @@ function useWhenBack(onBack: () => void, enabled: boolean) {
 // 팀 화면. 팀이 없으면 만들기·들어가기, 있으면 초대 코드와 팀 캘린더.
 // meId = 로그인한 회원 번호 (팀 캘린더에서 내 일정을 알아보려고 쓴다)
 // meId 는 지금 접속한 내 번호예요. showHolidays? 는 생략할 수 있고 생략하면 공휴일을 보여 줘요.
-function TeamPage({ meId, showHolidays = true }: { meId: number; showHolidays?: boolean }) {
+function TeamPage({ meId, showHolidays = true, dailyCapacity = 10 }: { meId: number; showHolidays?: boolean; dailyCapacity?: number }) {
   // 내 팀. undefined = 확인 중이거나 확인하지 못함, null = 팀 없음
   // 서버 확인 전부터 가입 양식을 띄우지 않으려면 "아직 모름"과 "정말 팀 없음"을 구분해야 해요.
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
@@ -356,6 +356,7 @@ function TeamPage({ meId, showHolidays = true }: { meId: number; showHolidays?: 
         team={team}
         meId={meId}
         showHolidays={showHolidays}
+        dailyCapacity={dailyCapacity}
         onMembers={updateMembers}
         onTeamChanged={teamChanged}
         infoSlot={teamInfo}
@@ -500,32 +501,20 @@ function InviteCode({ code }: { code: string }) {
   )
 }
 
-// 팀 달력도 내 달력과 같은 스푼 기준(하루 목표)을 쓴다. 내 달력에서 정한 값을 그대로 읽는다
-const TEAM_CAPACITY_KEY = 'pentask_daily_capacity_v6'
-// readTeamCapacity 는 브라우저의 localStorage 에 저장한 값을 읽어요. 숫자로 바꿔 6~16일 때만 쓰고
-// 저장소 접근이 막히거나 값이 없으면 기본값 10을 써요. 스푼은 이 앱이 하루 일정의 부담을 나타내는 단위예요.
-function readTeamCapacity() {
-  try {
-    const saved = Number(localStorage.getItem(TEAM_CAPACITY_KEY))
-    if (saved >= 6 && saved <= 16) return saved
-  } catch {
-    // ignore
-  }
-  return 10
-}
-
+// 팀 화면에서도 내가 설정한 하루 기준량을 써요. 부모 화면에서 로그인한 사람의 값을 넘겨줘요.
 // TeamCalendarProps 는 현재 팀 정보와 날짜 표시 설정, 변경을 알릴 함수, 팀 정보 화면을 받는 모양이에요.
 // 팀 캘린더: 날짜 칸마다 팀원들의 라벨, 고른 날짜의 팀원별 라벨과 일정
 type TeamCalendarProps = {
   team: Team
   showHolidays: boolean
+  dailyCapacity: number
   meId: number // 로그인한 회원 번호
   onMembers: (members: Member[]) => void // 받아 온 팀원 목록을 알려 준다
   onTeamChanged: (reason: string) => void // 서버가 다른 팀의 달력이나 404 를 줬을 때 (다른 화면에서 팀이 바뀜)
   infoSlot: ReactNode // 오른쪽 패널 아래에 붙일 팀 정보 카드
 }
 
-function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, infoSlot }: TeamCalendarProps) {
+function TeamCalendar({ team, meId, showHolidays, dailyCapacity, onMembers, onTeamChanged, infoSlot }: TeamCalendarProps) {
   // 한국 날짜의 연도와 월을 잘라 초기 화면을 준비해요. 예를 들어 2026-12-12에서 12를 꺼내 월 번호 11로 바꿔요.
   const today = todayKey()
   const [year, setYear] = useState(() => Number(today.slice(0, 4)))
@@ -538,7 +527,6 @@ function TeamCalendar({ team, meId, showHolidays, onMembers, onTeamChanged, info
   const [reloadKey, setReloadKey] = useState(0)
   // 오른쪽 패널에 펼쳐 볼 일정 (팀 달력은 읽기만 하므로 상세만 보여 준다)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
-  const dailyCapacity = readTeamCapacity()
   // 지금 보고 있는 달 ("2026-12")
   const viewMonth = monthKey(year, month)
 

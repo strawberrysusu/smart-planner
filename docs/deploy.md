@@ -32,7 +32,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 인증서 | `/etc/letsencrypt/live/smart-planner.duckdns.org/` (certbot, nginx 방식, 자동 갱신, 이메일 없이 등록) |
 | 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://smart-planner.duckdns.org/deploy-status.json` |
 | 백업 | `planner-backup.timer`(매일 04:10 KST)와 자동 배포 직전. `backups/` 에 최근 60개 |
-| 바깥에서 확인 | 깃허브 Actions "사이트 살아 있나 (30분마다)"(`uptime.yml`). 실패하면 이 파일의 시간표(cron)를 마지막으로 고친 사람(지금은 저장소 주인)에게 메일 |
+| 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (30분마다)](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml). 매시 13분·43분 예약. 실제 실행이 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달 |
 | 업데이트 | 보안 업데이트를 04:00~04:20 KST 에 깔고, 다시 켜야 하면 05:00 KST 에 스스로 다시 켬 |
 
 ## 규칙
@@ -308,7 +308,9 @@ curl -sk -o /dev/null https://127.0.0.1/; echo "ip direct curl exit $?"
 ### 8단계. 바깥에서 확인
 
 1. 브라우저에서 `https://smart-planner.duckdns.org` 를 열어 로그인 화면이 뜨는지 봅니다.
-2. 깃허브 Actions → `사이트 살아 있나 (30분마다)` → Run workflow. ✅ 가 나오면 첫 화면, API, DB, 인증서가 모두 대답한 것입니다.
+2. 깃허브 Actions → `사이트 살아 있나 (30분마다)` → Run workflow. ✅ 가 나오면 **수동으로 확인한 그 시점**에 첫 화면, API, DB, 인증서 검사가 통과한 것입니다.
+
+   [실행 목록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml?query=event%3Aschedule)에서 `schedule`로 시작한 최근 실행 시각과 간격도 확인하세요. [GitHub 예약 실행 안내](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따르면 예약이 늦어지거나 누락될 수 있습니다. 실행 자체가 없으면 해당 회차의 실패 알림도 없습니다. 지속적인 장애 알림이 필요하면 별도 외부 감시를 설정하고 실제 알림 수신까지 확인하세요.
 
 ### 9단계. 내 PC 전용 열쇠로 바꾸기
 
@@ -504,7 +506,7 @@ SQL
 1. 마지막 백업을 내 PC 로 내려받습니다(위 "백업").
 2. Lightsail 콘솔에서 인스턴스 `planner-prod` 를 지우고, **고정 IP `planner-ip` 도 Release** 합니다. 서버에 붙어 있지 않은 고정 IP 는 요금이 나갑니다.
 3. DuckDNS 의 `smart-planner` 이름을 지웁니다.
-4. 깃허브의 `.github/workflows/uptime.yml` 을 지웁니다(그대로 두면 30분마다 실패 메일이 갑니다). `deploy.yml` 의 3단계도 계속 ❌ 가 되므로 지우거나 고칩니다. 릴리스 `live` 도 지웁니다.
+4. 깃허브의 `.github/workflows/uptime.yml` 을 지웁니다(그대로 두면 예약 실행 때 실패 알림이 올 수 있습니다). `deploy.yml` 의 3단계도 계속 ❌ 가 되므로 지우거나 고칩니다. 릴리스 `live` 도 지웁니다.
 
 ## 기록
 

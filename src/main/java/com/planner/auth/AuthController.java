@@ -18,6 +18,7 @@
 // - 로그인 화면에서 로그인할 때: POST /api/auth/login (LoginForm.tsx, api.ts 의 login)
 //   로그인 화면의 "로그인 유지" 체크 값이 rememberMe 로 같이 와요.
 // - 화면이 열릴 때 "지금 누구로 로그인돼 있지?" 하고 물을 때: GET /api/auth/me (api.ts)
+// - 이 기기의 할 일과 고정 메모를 읽고 쓸 키를 받을 때: GET /api/auth/local-key
 // - 로그아웃할 때: POST /api/auth/logout (App.tsx)
 // - 글을 쓰는 동안 몇 분에 한 번: GET /api/auth/alive (api.ts 의 noteUserActivity)
 // Google 로 로그인하는 길은 GoogleAuthController.java 가 따로 맡아요.
@@ -59,6 +60,7 @@ import java.time.Duration;
 // 스프링이 만들어 둔 도구예요. 설정 값 넣기, DB 예외, 응답 번호와 응답 상자예요.
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 // 주소와 요청을 이어 주는 이름표들이에요.
@@ -274,6 +276,28 @@ public class AuthController {
 
         // 회원을 찾았으니 200 과 회원 정보를 돌려줘요.
         return ResponseEntity.ok(UserResponse.from(user));
+    }
+
+    // 같은 PC의 다른 탭에서 로그인한 사람이 바뀌면 WebConfig의 계정 검사에서 409로 막아요.
+    // 회원 번호는 서버가 확인한 로그인 정보(principal)에서만 꺼내요. 주소에 ?userId=...를
+    // 붙이거나 머리글에 남의 번호를 적어도 다른 사람의 키를 골라서 받을 수 없어요.
+    @GetMapping("/local-key")
+    public ResponseEntity<?> localKey(HttpServletRequest request) {
+        LoginSession.Principal principal = LoginSession.principal(request);
+        String key = principal == null ? null : authService.localKey(principal.userId(), principal.version());
+        if (key == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new MessageResponse("로그인이 필요합니다."));
+        }
+        // no-store는 HTTP 캐시에 이 응답을 저장하지 말라는 뜻이에요. 공용 PC에서는 로그아웃도 꼭 해야 해요.
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new LocalKeyResponse(principal.userId(), key));
+    }
+
+    // 가입·로그인·내 정보에 쓰는 UserResponse와 분리해요. 객체를 로그에 찍어도 키 본문은 빼요.
+    public record LocalKeyResponse(Long userId, String key) {
+        @Override
+        public String toString() {
+            return "LocalKeyResponse[userId=" + userId + "]";
+        }
     }
 
     // ------------------------------------------------------------------------------

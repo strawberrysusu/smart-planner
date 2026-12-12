@@ -145,7 +145,7 @@ export interface TaskSubtask {
 
 // 할 일 한 건이에요. listId로 아래 목록 하나에 연결하고 dueDate는 마감일이 있을 때만 넣어요.
 // 별표(starred)와 완료(completed)는 서로 별개예요. subtasks가 비면 작은 일이 하나도 없는 거예요.
-// 실제 저장 장소는 PlannerApp.tsx에서 STORAGE_TASKS_KEY를 검색해 확인해 보세요.
+// 실제 저장 장소는 plannerStorage.ts에서 openPlannerStore를 검색해 확인해 보세요.
 export interface TaskItem {
   id: string;
   listId: string;

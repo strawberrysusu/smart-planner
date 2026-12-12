@@ -1,6 +1,6 @@
 // 이 파일 한눈에 보기: seedTasks.ts
 // 할 일 탭을 처음 열었는데 이미 할 일이 보일 수 있는 이유가 여기 있어요.
-// PlannerApp.tsx의 readTasks와 readTaskLists는 브라우저 보관함(localStorage)을 먼저 읽어요.
+// plannerStorage.ts가 로그인한 계정의 브라우저 보관함(localStorage)을 먼저 읽어요.
 // 저장한 값을 불러오지 못하면 아래 예시를 써요. 저장된 할 일이 빈 배열 []이라면 그 빈 상태는 유지해요.
 // 현재 이 브라우저의 할 일은 서버에 보내는 달력 일정과 저장 장소가 달라요.
 //
@@ -8,7 +8,7 @@
 // 한 항목의 중괄호 안을 읽어 보세요. id는 구별할 이름, title은 화면에 보여 줄 제목이에요.
 // 형식은 ../types/calendar.ts에, 목록별로 거르는 코드는 ../components/TasksView.tsx에 있어요.
 
-import { type TaskItem, type TaskList } from '../types/calendar';
+import type { TaskItem, TaskList } from '../types/calendar.ts';
 
 // 예시 목록 세 개예요. 화면에는 '내 업무'라고 표시하면서 내부에서는 'list-focus'로 찾아요.
 export const SEED_TASK_LISTS: TaskList[] = [

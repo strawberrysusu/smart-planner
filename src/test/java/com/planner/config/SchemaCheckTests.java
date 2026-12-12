@@ -112,9 +112,9 @@ class SchemaCheckTests {
         assertThat(tables).containsKeys("users", "schedules", "notifications", "team_members", "teams", "labels",
                 "day_labels", "preset_copies", "preset_recommend_items", "recommend_categories", "recommend_items",
                 "preset_interview_questions", "interview_questions", "goals");
-        // 확인 2. 일정 표에 revision 열(동시에 고치는 일을 막는 번호)이, 회원 표에 session_version 열이 있어야 해요.
+        // 확인 2. 일정의 판 번호와 회원의 로그인 판 번호, 기기 저장용 키를 담는 열이 필요해요.
         assertThat(tables.get("schedules").columns()).contains("revision");
-        assertThat(tables.get("users").columns()).contains("session_version");
+        assertThat(tables.get("users").columns()).contains("session_version", "local_key");
         // 확인 3. 색인도 기대 목록에 있어야 해요.
         // (문법) anySatisfy 는 "목록 중 하나라도 이 조건을 만족하면 된다", index -> ... 는 람다예요.
         assertThat(tables.get("schedules").indexes())
@@ -151,7 +151,7 @@ class SchemaCheckTests {
         assertThat(output).contains("DB 모양 확인: 엔티티가 기대하는 표").doesNotContain("DB 에 없는 것");
     }
 
-    // 일부러 덜 만든 DB: users 에 session_version 과 email 중복 금지가 없고, schedules 에 revision 과 색인이 없고, 다른 표는 아예 없다.
+    // 일부러 덜 만든 DB: users 에 session_version, local_key와 email 중복 금지가 없고, schedules 에 revision 과 색인이 없어요.
     // team_members 는 이름이 다른 색인으로 같은 것을 갖추었다 (이름이 달라도 있는 것으로 본다)
     //
     // [지키는 약속] 빠진 것을 모두 찾아내고, 오류 기록 한 줄에 모아서 적는다.
@@ -180,7 +180,7 @@ class SchemaCheckTests {
         List<String> missing = schemaCheck.report(other);
 
         // 확인 1. 아래 빠진 것들이 목록에 모두 있어야 해요.
-        assertThat(missing).contains("열 users.session_version", "중복 금지 키 users(email)", "열 schedules.revision",
+        assertThat(missing).contains("열 users.session_version", "열 users.local_key", "중복 금지 키 users(email)", "열 schedules.revision",
                 "색인 schedules.idx_schedules_user_date(user_id, schedule_date)", "표 goals", "표 notifications",
                 "표 preset_copies", "표 interview_questions");
         // 확인 2. 갖춘 것은 빠졌다고 적히면 안 돼요. team_members 는 이름만 다른 색인이 있으니 있는 것으로 봐요.
