@@ -12,7 +12,7 @@
 //
 // [사이트에서 언제 실행되나요]
 // 가입할 때 새 카드가 만들어져 저장되고, 로그인, 설문 제출, 설정(닉네임, 비밀번호, 상황, 쓰는 방식,
-// 이메일 알림)을 바꿀 때 카드의 칸이 바뀌어요.
+// 이메일 알림)을 바꿀 때 카드의 칸이 바뀌어요. 기기에 저장하는 할 일·고정 메모의 키도 처음 한 번 적어요.
 //
 // [앞뒤로 이어지는 파일]
 // AuthService, SurveyService, SettingsService(주방) → UserRepository(창고 담당) → 이 파일
@@ -39,7 +39,11 @@ package com.planner.user;
 // - LocalDateTime: "2026년 12월 11일 14시 30분" 같은 날짜와 시각을 담는 자바 기본 도구
 // - Column, Entity, Id, Table: DB 표와 이어 주는 이름표들(@Column, @Entity, @Id, @Table)
 // - GeneratedValue, GenerationType: 번호를 DB가 알아서 붙이게 하는 이름표와 그 방식 목록
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.Base64;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -57,6 +61,9 @@ import jakarta.persistence.Table;
 @Table(name = "users")
 // (문법) 클래스는 설계도, 필드는 객체가 가진 칸이에요. private 은 "이 클래스 안에서만 쓸 수 있음"이에요.
 public class User {
+
+    // 난수를 만드는 도구만 함께 써요. 회원별 키는 아래 localKey에 각자 따로 보관해요.
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     // 회원 번호. DB가 1, 2, 3... 순서로 알아서 붙인다
     //
@@ -102,6 +109,12 @@ public class User {
     // 그래서 비밀번호를 바꾸면 다른 브라우저·기기에 남아 있던 로그인이 다음 요청에서 풀린다
     private Integer sessionVersion;
 
+    // 브라우저에 암호화해 둔 할 일과 고정 메모를 다시 읽을 때 쓸 키예요. 기존 회원은 처음에 null이에요.
+    // @JsonIgnore는 회원 객체를 JSON으로 바꿀 때 이 칸을 제외해요. 전용 요청만 키를 따로 돌려줘요.
+    @JsonIgnore
+    @Column(name = "local_key", length = 44)
+    private String localKey;
+
     // JPA가 DB에서 읽어 올 때 쓰는 빈 생성자. 우리가 직접 부르지는 않는다
     // (protected 는 같은 폴더와 물려받은 클래스에서만 부를 수 있다는 표시라서 바깥에서는 못 불러요.)
     protected User() {
@@ -118,8 +131,22 @@ public class User {
         this.createdAt = LocalDateTime.now();
     }
 
-    // 아래 getXxx 메서드들은 카드의 칸을 읽어 가는 창구예요. 칸이 private 이라서 밖에서는
-    // 이 메서드로만 읽을 수 있어요. 값을 바꾸는 일은 아래의 changeXxx 메서드들만 해요.
+    // AuthService가 이 회원의 DB 행을 잠근 뒤 호출해요. 재로그인하거나 비밀번호를 바꿔도
+    // 같은 키가 있어야 전에 저장한 글을 읽을 수 있어서 비어 있을 때만 만들어요.
+    public String ensureLocalKey() {
+        if (localKey == null) {
+            // SecureRandom이 예측하기 어렵게 32바이트(256비트)를 채워요.
+            // Base64는 이 값을 글자 44개로 옮겨 적는 방식이에요. 누구나 원래 바이트로 바꿀 수 있어
+            // 이 문자열도 비밀이에요. DB나 백업에 접근할 수 있는 사람에게는 키가 보일 수 있어요.
+            byte[] bytes = new byte[32];
+            RANDOM.nextBytes(bytes);
+            localKey = Base64.getEncoder().encodeToString(bytes);
+        }
+        return localKey;
+    }
+
+    // 아래 getXxx 메서드들은 카드의 칸을 읽어 가는 창구예요. 칸이 private 이라서
+    // 다른 클래스는 메서드를 통해 읽어요.
     public Long getId() {
         return id;
     }

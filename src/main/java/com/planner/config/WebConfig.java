@@ -119,9 +119,11 @@ public class WebConfig implements WebMvcConfigurer {
     private static final String[] PUBLIC_AUTH = { "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login" };
 
-    // These identity-changing requests must carry a matching foreground account, even for non-browser clients.
+    // 구글 계정 연결과 브라우저 저장용 키 요청에는 화면에서 보고 있는 회원 번호가 꼭 필요해요.
+    private static final String[] STRICT_ACCOUNT = { "/api/auth/google/link", "/api/auth/local-key" };
+
     // 문지기 3(AccountMatchInterceptor)의 "엄격한 판"을 만들어 돌려줘요.
-    // 계정을 바꾸는 요청(Google 계정 연결)은 화면이 "나는 몇 번 회원이에요"라는 머리글(X-Planner-User)을
+    // 위 두 주소는 화면이 "나는 몇 번 회원이에요"라는 머리글(X-Planner-User)을
     // 반드시 달고 있어야 하고, 그 번호가 지금 로그인한 회원과 같아야 해요.
     // 보통 문지기 3 은 머리글이 없으면 그냥 통과시키지만(자동 테스트나 curl 을 위해서),
     // 이 엄격한 판은 사이트 화면이 아닌 곳에서 보낸 요청이라도 머리글이 없으면 막아요.
@@ -200,13 +202,11 @@ public class WebConfig implements WebMvcConfigurer {
 
         // 3번: 화면이 믿는 회원 번호(X-Planner-User)가 세션의 회원 번호와 같은지 본다 (다른 탭에서 계정이 바뀐 경우).
         // "지금 누구인지" 묻는 /api/auth/me 는 빼 준다. 엇갈렸을 때 화면이 다시 맞추려고 부르는 주소이기 때문이다
-        // 아래 첫 줄은 Google 계정 연결 주소(/api/auth/google/link)에만 엄격한 판을 세워요.
-        // 두 번째 등록은 나머지 /api 주소에 보통 판을 세워요. 다만 연결 주소는 이미 엄격한 판이
-        // 맡았으니 빼 주고, 공개 주소와 /api/auth/me 도 빼 줘요.
-        registry.addInterceptor(strictAccountMatch()).addPathPatterns("/api/auth/google/link").order(3);
+        // 계정 연결·기기 저장용 키 요청은 엄격한 판을 거쳐요. 보통 판에서는 중복 검사를 피하려고 빼요.
+        registry.addInterceptor(strictAccountMatch()).addPathPatterns(STRICT_ACCOUNT).order(3);
         registry.addInterceptor(new AccountMatchInterceptor())
                 .addPathPatterns("/api/**")
-                .excludePathPatterns(PUBLIC_AUTH).excludePathPatterns("/api/auth/me", "/api/auth/google/link")
+                .excludePathPatterns(PUBLIC_AUTH).excludePathPatterns("/api/auth/me").excludePathPatterns(STRICT_ACCOUNT)
                 .order(3);
 
         // 4번은 사람이 직접 보낸 요청에서 마지막 활동 시각을 기록하고 갱신 조건에 맞으면 기기 쪽지의 기한도 늘려요.

@@ -6,7 +6,7 @@
 // ① '내 업무'에서 '면접 준비' 앞의 동그라미를 누르면 onToggleTask에 그 할 일의 번호가 넘어가요.
 // ② PlannerApp.tsx의 handleToggleTask가 맞는 번호의 completed만 뒤집어요.
 // ③ 바뀐 tasks가 이 화면으로 다시 들어오면 완료율이 바뀌고 그 항목은 '완료됨' 묶음으로 옮겨져요.
-// ④ 같은 브라우저에서 다시 읽을 수 있도록 부모가 localStorage에 글자로 보관해요. 이 기능은 서버에 저장하지 않아요.
+// ④ 같은 계정과 브라우저에서 다시 읽을 수 있도록 plannerStorage.ts가 암호화해서 보관해요. 이 기능은 서버에 저장하지 않아요.
 //
 // 처음에는 displayedLists(어떤 목록인가), scopedTasks(어떤 일인가), overallStats(몇 개를 끝냈나)를
 // 먼저 읽고 return 아래에서 실제 버튼을 찾아가세요. 빠른 추가와 자세한 입력 창은 서로 다른 함수를 불러요.

@@ -5,7 +5,7 @@
 // 이 함수는 PlannerApp.tsx의 handleSaveTask와 연결돼요. 현재 할 일은 이 사이트의 브라우저 저장소에 보관해요.
 // 서버 계정에 저장되는 달력 일정 창은 EventModal.tsx예요. 저장 방식이 궁금하면 두 파일의 onSave를 비교해 보세요.
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { LAYER_CONFIGS } from '../data/seedEvents';
 import { type EnergyLayer, type TaskItem, type TaskList, type TaskSubtask } from '../types/calendar';
 
@@ -23,9 +23,14 @@ interface TaskModalProps {
   onDelete?: (taskId: string) => void;
 }
 
-// 창을 구성할 함수예요. 전달받은 값들을 중괄호 안에서 꺼내고, 미리 채울 제목이 따로 없으면 빈 문자열로 시작해요.
-export const TaskModal: React.FC<TaskModalProps> = ({
-  isOpen,
+// 창을 닫으면 편집 폼도 사라져요. 다시 열거나 다른 할 일을 고르면 자기 내용으로 새 폼을 시작해요.
+// 같은 할 일을 편집하는 동안에는 부모가 다시 그려져도 입력한 글과 초점이 그대로 남아요.
+export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, ...props }) => {
+  if (!isOpen) return null;
+  return <TaskForm key={props.initialTask?.id} {...props} />;
+};
+
+const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   initialTask,
   taskLists,
   defaultListId,
@@ -36,51 +41,19 @@ export const TaskModal: React.FC<TaskModalProps> = ({
   onDelete,
 }) => {
   // useState는 지금 기억하는 값과 그 값을 바꿀 함수를 한 쌍으로 줘요. 제목에 글자를 입력할 때마다 setTitle로 다음 화면에 반영해요.
-  const [title, setTitle] = useState('');
-  const [listId, setListId] = useState(defaultListId);
-  const [notes, setNotes] = useState('');
-  // 날짜 칸의 값과 그 날짜를 마감일로 쓸지를 따로 보관해요. 설정을 잠시 껐다 켜도 입력하던 날짜를 기억할 수 있어요.
-  const [dueDate, setDueDate] = useState(defaultDate);
-  const [hasDueDate, setHasDueDate] = useState(true);
-  const [layer, setLayer] = useState<EnergyLayer>('focus');
-  const [spoons, setSpoons] = useState<number>(1.5);
-  const [starred, setStarred] = useState(false);
+  // ?.는 원래 할 일이 있을 때만 해당 칸을 읽어요. ?? 뒤에는 새 할 일에 쓸 기본값을 적어요.
+  const [title, setTitle] = useState(initialTask?.title ?? defaultTitle);
+  const [listId, setListId] = useState(initialTask?.listId ?? (defaultListId || taskLists[0]?.id || 'list-focus'));
+  const [notes, setNotes] = useState(initialTask?.notes ?? '');
+  // 날짜와 마감일 사용 여부를 따로 보관해요. 설정을 잠시 껐다 켜도 입력하던 날짜를 기억할 수 있어요.
+  const [dueDate, setDueDate] = useState(initialTask?.dueDate || defaultDate);
+  const [hasDueDate, setHasDueDate] = useState(initialTask ? Boolean(initialTask.dueDate) : true);
+  const [layer, setLayer] = useState<EnergyLayer>(initialTask?.layer ?? 'focus');
+  const [spoons, setSpoons] = useState(initialTask?.spoons ?? 1.5);
+  const [starred, setStarred] = useState(initialTask?.starred ?? false);
   // subtasks는 이미 추가한 작은 일 목록, newSubtaskTitle은 아직 그 아래 입력 중인 글자예요.
-  const [subtasks, setSubtasks] = useState<TaskSubtask[]>([]);
+  const [subtasks, setSubtasks] = useState<TaskSubtask[]>(initialTask?.subtasks ?? []);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
-
-  // useEffect는 화면을 그린 뒤 실행할 일을 등록해요. 창이 열리거나 아래 대괄호에 적은 값이 바뀌면 입력 칸을 다시 채워요.
-  useEffect(() => {
-    if (!isOpen) return;
-    // 수정할 때는 원래 제목, 목록, 별표, 세부 단계 등을 복사해 보여 줘요. Boolean으로 마감일이 있는지도 확인해요.
-    if (initialTask) {
-      setTitle(initialTask.title);
-      setListId(initialTask.listId);
-      setNotes(initialTask.notes);
-      setHasDueDate(Boolean(initialTask.dueDate));
-      setDueDate(initialTask.dueDate || defaultDate);
-      setLayer(initialTask.layer);
-      setSpoons(initialTask.spoons);
-      setStarred(initialTask.starred);
-      setSubtasks(initialTask.subtasks);
-      setNewSubtaskTitle('');
-    } else {
-      // 새로 만들 때는 이전 작업의 내용을 비워요. 미리 고른 목록이 없으면 첫 목록 번호를 쓰고 그것도 없으면 'list-focus'를 써요.
-      setTitle(defaultTitle);
-      setListId(defaultListId || taskLists[0]?.id || 'list-focus');
-      setNotes('');
-      setHasDueDate(true);
-      setDueDate(defaultDate);
-      setLayer('focus');
-      setSpoons(1.5);
-      setStarred(false);
-      setSubtasks([]);
-      setNewSubtaskTitle('');
-    }
-  }, [isOpen, initialTask, defaultListId, defaultDate, defaultTitle, taskLists]);
-
-  // 창이 닫혀 있으면 이 아래의 입력 요소를 그리지 않아요.
-  if (!isOpen) return null;
 
   // 세부 단계의 앞뒤 공백을 떼고 내용이 없으면 무시해요. ...prev는 기존 항목을 새 배열에 펼치고 마지막에 새 단계를 넣어요.
   // 시간과 임의 숫자로 임시 번호를 만들어 제목이 같은 두 단계도 구별해요. 추가한 뒤 단계 입력 칸을 비워요.

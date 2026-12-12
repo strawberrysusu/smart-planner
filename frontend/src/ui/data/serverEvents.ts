@@ -44,7 +44,7 @@ export function labelOn(
 }
 
 // 일정 하나를 화면 모양으로. endTime 이 없으면 시작 + 1시간으로 채운다.
-// 예전 브라우저 메모는 계정 메모와 분리해, 개인 보기에서만 명시적으로 가져올 수 있다.
+// 예전 메모를 넘기는 경우도 다루지만, 현재 화면은 작성자를 모르는 옛 자료를 읽지 않고 빈 표 {}를 넘겨요.
 // notes는 'personal:17' 같은 글자로 옛 메모를 찾는 표예요. Record<string, string>은 표의 열쇠와 값이 모두 글자라는 뜻이에요.
 // eventId는 달력에서 구별할 이름, memberId는 누구의 일정인지 필터에서 쓸 번호예요.
 export function makeEvent(

@@ -31,16 +31,26 @@ export function TrashPanel({ onChanged }: { scheduleId: number | null; onChanged
   const [notice, setNotice] = useState('')
   // useRef 는 다시 그리기를 기다리지 않고 바로 바꿀 수 있어요. 빠르게 두 번 누른 경우를 막는 데 써요.
   const restoring = useRef(false)
-  // 페이지나 새로고침 번호가 바뀌면 useEffect 가 다시 실행돼요. 이전 목록을 비운 뒤 GET 으로 새 장을 요청해요.
+  // 장을 옮기거나 새로고침을 누른 순간에 이전 목록을 비우고 버튼을 잠가요.
+  function loadPage(nextPage = page) {
+    setData(null); setLoading(true); setError('')
+    if (nextPage === page) setRefresh(n => n + 1)
+    else setPage(nextPage)
+  }
+
+  // 페이지나 새로고침 번호가 바뀌면 useEffect 가 GET 으로 그 장을 요청해요.
   useEffect(() => {
     let current = true
-    setData(null); setLoading(true); setError('')
     void api<Page>('GET', `/api/calendar/trash?page=${page}`).then(result => {
       // 먼저 보낸 요청이 뒤늦게 돌아와도 이미 다른 장을 읽는 중이면 건너뛰어요.
       if (!current) return
+      // 첫 장이 아닌 곳에 남은 일정이 없으면 불러오는 상태를 유지하며 바로 앞 장을 읽어요.
+      if (result.ok && result.data && page > 0 && !result.data.items.length) {
+        setPage(page - 1)
+        return
+      }
       setLoading(false)
-      // 성공했지만 첫 장이 아닌 곳에 남은 일정이 없으면 바로 앞 장을 다시 읽어요.
-      if (result.ok && result.data) { setData(result.data); if (page > 0 && !result.data.items.length) setPage(page - 1) }
+      if (result.ok && result.data) setData(result.data)
       else setError(result.message)
     })
     // 이전 작업을 정리할 때 current 를 끄면 그때 보낸 요청은 응답이 와도 현재 화면을 덮지 못해요.
@@ -55,21 +65,21 @@ export function TrashPanel({ onChanged }: { scheduleId: number | null; onChanged
     const result = await restoreSchedule(item.id, item.revision)
     restoring.current = false; setBusy(false)
     // 성공하면 바깥 달력에도 알려 주고 휴지통을 다시 읽어요. 실패하면 서버 설명을 표시해요.
-    if (result.ok) { setNotice('원래 일정으로 복원했어요.'); onChanged(); setRefresh(n => n + 1) }
+    if (result.ok) { setNotice('원래 일정으로 복원했어요.'); onChanged(); loadPage() }
     else setError(result.message)
   }
   // 아래 HTML 모양의 코드를 JSX 라고 해요. map 은 항목마다 한 줄씩 만들고 key 로 서로 구분해요.
   // 종료일이 시작일과 다르면 두 날을 보여 줘요. 만료 시각은 T 를 공백으로 바꾸고 분까지만 남겨요.
   // 처리 중에는 disabled 로 버튼을 잠그고, role="alert" 로 실패 문구를 화면 읽기 도구에도 알려요.
   return <div><h3>일정 휴지통</h3><p>삭제한 내 일정은 30일 동안 복원할 수 있어요.</p>
-    <button type="button" disabled={busy || loading} onClick={() => setRefresh(n => n + 1)}>새로고침</button>
+    <button type="button" disabled={busy || loading} onClick={() => loadPage()}>새로고침</button>
     <p role="status">{loading ? '휴지통을 불러오는 중…' : notice}</p>{error && <p role="alert">{error}</p>}
     {data && (data.items.length ? <ul className="planner-trash-list">{data.items.map(item => <li key={item.id}>
       <div><strong>{item.title}</strong><small>{item.date}{item.endDate && item.endDate !== item.date ? ` ~ ${item.endDate}` : ''}</small>
       <small>{item.expiresAt.replace('T', ' ').slice(0, 16)} 만료 (한국 시간)</small></div>
       <button type="button" disabled={busy} aria-label={`${item.title} 복원`} onClick={() => void restore(item)}>복원</button>
     </li>)}</ul> : <p>휴지통이 비었어요.</p>)}
-    {(page > 0 || data?.hasMore) && <nav aria-label="휴지통 목록 페이지"><button type="button" disabled={busy || loading || page === 0} onClick={() => setPage(page - 1)}>이전</button>
-      <button type="button" disabled={busy || loading || !data?.hasMore} onClick={() => setPage(page + 1)}>다음</button></nav>}
+    {(page > 0 || data?.hasMore) && <nav aria-label="휴지통 목록 페이지"><button type="button" disabled={busy || loading || page === 0} onClick={() => loadPage(page - 1)}>이전</button>
+      <button type="button" disabled={busy || loading || !data?.hasMore} onClick={() => loadPage(page + 1)}>다음</button></nav>}
   </div>
 }

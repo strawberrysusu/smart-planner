@@ -39,7 +39,7 @@ public class Answer4InviteCode {
         Random random = new Random();
         String code = makeCode(random);
 
-        System.out.println(code);            // 예: K7Q2MX (실행할 때마다 달라진다)
+        System.out.println(code);            // K7Q2MX는 한 가지 예예요. 아래 줄의 길이가 6인지 확인해요.
         System.out.println(code.length());   // 6
     }
 }

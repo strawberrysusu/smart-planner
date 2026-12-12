@@ -6,7 +6,7 @@ const cases = [
   ['빈 문자열', '', '""', '큰따옴표 사이가 비었어요. 글자가 하나도 없으므로 길이는 0이에요.'],
   ['공백 3칸', '   ', '"   "', '빈 문자열과 달리 길이는 3이에요. 그래도 isBlank()는 공백뿐인 글을 비었다고 판단해요.'],
   ['가 50개', '가'.repeat(50), '"가".repeat(50)', 'repeat(50)은 앞에 쓴 글자를 50번 이어요. 원래 조건에서는 50과 50이 같아서 길이 검사에 걸리지 않아요.'],
-  ['가 51개', '가'.repeat(51), '"가".repeat(51)', '글자가 하나 늘어나면 길이 검사에서 거절돼요. 조건을 바꿔 가며 결과를 비교해 보세요.'],
+  ['가 51개', '가'.repeat(51), '"가".repeat(51)', '51은 50보다 커서 두 조건에서 모두 거절돼요. ‘가 50개’를 고르면 두 조건의 차이가 보여요.'],
   ['😀 26개', '😀'.repeat(26), '"😀".repeat(26)', '추가 예시예요. 😀 하나는 자바 length()로 2칸이라 26개면 52칸이에요. 실제 서버는 이 제목을 코드 포인트 26개로 세므로 길이 검사를 통과해요.']
 ]
 const el = id => document.getElementById(id)
@@ -17,15 +17,23 @@ let selected = 2
 // 이 여섯 가지 입력에서 찾을 수 있는 빈 글자는 빈 문자열과 일반 공백뿐이에요.
 // 주어진 입력으로 실행할 줄의 순서를 만들어요. return을 만나면 뒤의 검사는 건너뛰어요.
 function prepare() {
-  const [, value, literal, tip] = cases[selected]
+  // expression은 화면에 적힌 자바 코드, value는 그 코드로 만든 실제 문자열이에요.
+  const [name, value, expression, tip] = cases[selected]
+  const repeats = expression.includes('.repeat(')
+  const readInput = repeats
+    ? '먼저 ' + expression + '을 실행해 글자를 반복해요. 완성된 문자열을 isValidTitle에 넘겨요.'
+    : '큰따옴표 안의 글을 그대로 isValidTitle에 넘겨요. 큰따옴표 자체는 들어가지 않아요.'
+  const received = repeats
+    ? 'title에는 ' + name + '를 이어 만든 문자열이 들어 있어요.'
+    : 'title로 받은 글을 큰따옴표로 감싸서 쓰면 ' + expression + '이에요.'
   const op = el('rule').value
   const blank = value.trim() === ''
   const tooLong = op === '>' ? value.length > 50 : value.length >= 50
   const allowed = !blank && !tooLong
   steps = [
     [10, 'main에서 출발해요', '위에 적힌 검사 방법은 아직 쓰지 않았어요. 실행의 시작점인 main 안으로 한 줄 내려가요.'],
-    [11, '먼저 안쪽 괄호를 읽어요', 'println은 답을 한 줄 적는 일이에요. 답을 알려면 먼저 isValidTitle에 ' + literal + '을 건네야 해요.'],
-    [1, '받은 값을 title이라고 불러요', 'String은 글을 담는 자료형이에요. 지금 title에는 ' + literal + '이 들어 있어요. boolean은 답이 true 또는 false라는 뜻이에요.'],
+    [11, '먼저 안쪽 괄호를 읽어요', readInput + ' 검사 결과가 나와야 println이 그 답을 출력할 수 있어요.'],
+    [1, '받은 값을 title이라고 불러요', received + ' String은 문자열을 담는 자료형이에요. boolean은 돌려줄 답이 true 또는 false라는 뜻이에요.'],
     [2, '비어 있거나 공백뿐인가요?', blank ? '네. isBlank()가 true예요. if의 괄호 안이 참이므로 바로 아래의 return을 실행해요.' : '아니요. isBlank()가 false예요. if 안에 있는 3번 줄은 건너뛰고 길이를 확인하러 가요.']
   ]
   if (blank) {
@@ -37,7 +45,7 @@ function prepare() {
       : [8, '두 검사를 모두 통과했어요', '앞에서 거절하는 두 조건이 모두 거짓이었어요. return true로 허용한다는 답을 11번 줄에 돌려줘요.'])
   }
   steps.push([11, '이제 결과 한 줄이 보여요', '안쪽 검사가 끝나서 System.out.println(' + allowed + ')을 실행해요. 이 입력은 ' + (allowed ? '허용해요.' : '거절해요.') + ' 다른 입력을 골라 지나가는 줄을 비교해 보세요.', String(allowed)])
-  el('literal').textContent = literal
+  el('literal').textContent = expression
   el('operator').textContent = op
   el('tip').textContent = tip
   document.querySelectorAll('.cases button').forEach((button, i) => button.setAttribute('aria-pressed', String(i === selected)))

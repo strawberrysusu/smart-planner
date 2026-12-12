@@ -23,7 +23,9 @@ interface TopBarProps {
   selectedDate: string;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
-  onOpenMobileDrawer: () => void;
+  mobileDrawerOpen: boolean;
+  mobileMenuButton: React.Ref<HTMLButtonElement>;
+  onToggleMobileDrawer: () => void;
   onOpenSearch: () => void;
   onToday: () => void;
   onPrev: () => void;
@@ -68,7 +70,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   selectedDate,
   viewMode,
   onViewModeChange,
-  onOpenMobileDrawer,
+  mobileDrawerOpen,
+  mobileMenuButton,
+  onToggleMobileDrawer,
   onOpenSearch,
   onToday,
   onPrev,
@@ -157,14 +161,17 @@ export const TopBar: React.FC<TopBarProps> = ({
   const nextLabel = viewMode === 'month' ? '다음 달' : viewMode === 'day' ? '다음 날' : '다음 주';
 
   return (
-    <header className="h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
+    <header inert={mobileDrawerOpen} className="h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
       {/* 왼쪽 영역은 어떤 탭인지에 따라 이동 버튼과 제목을 바꿔요. */}
       <div className="flex items-center gap-2 md:gap-gutter-md min-w-0">
         {/* 작은 화면에서 왼쪽 옆 메뉴를 여는 버튼이에요. 실제 내용은 SidebarContent.tsx에 있어요. */}
         <button
           type="button"
-          onClick={onOpenMobileDrawer}
-          aria-label="메뉴 열기"
+          ref={mobileMenuButton}
+          onClick={onToggleMobileDrawer}
+          aria-label={mobileDrawerOpen ? '메뉴 닫기' : '메뉴 열기'}
+          aria-expanded={mobileDrawerOpen}
+          aria-controls="planner-drawer"
           className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
         >
           <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
