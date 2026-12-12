@@ -1,3 +1,12 @@
+// 이 파일 한눈에 보기: Drill4InviteCode.java
+//
+// 한 글자씩 모아 초대 코드를 만들어요
+// 가능한 글자를 모은 문자열에서 자리 하나를 뽑고, 그 자리 글자를 결과 뒤에 붙여요.
+// 0번째가 A라면 0, 0, 1을 세 번 뽑았을 때 중간 결과가 A → AA → AAB로 변해요.
+// 반복한 횟수와 서로 다른 글자 수는 달라요. 같은 문자가 들어가도 괜찮아요.
+//
+// 처음이라면 answers/Answer4InviteCode.java를 먼저 실행해 보세요. 이 파일은 번호가 있는 칸을 채워 완성해요.
+
 // 연습 4. 초대 코드 만들기
 //
 // 사이트에서 하는 일: 팀을 만들면 팀원에게 보낼 초대 코드를 무작위로 만든다.
@@ -37,7 +46,7 @@ public class Drill4InviteCode {
         Random random = new Random();
         String code = makeCode(random);
 
-        System.out.println(code);            // 예: K7Q2MX (실행할 때마다 달라진다)
+        System.out.println(code);            // K7Q2MX처럼 여섯 글자가 나와요. 우연히 같은 코드가 다시 나올 수도 있어요.
         System.out.println(code.length());   // 6
     }
 }

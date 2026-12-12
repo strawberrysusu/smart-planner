@@ -1,5 +1,51 @@
 # 06. 설정 (메뉴 > 설정)과 일정 고치기
 
+## 화면에서 닉네임을 바꾸면 어디에 저장될까요?
+
+메뉴에서 **설정**을 열고 닉네임을 ‘라떼’에서 ‘모카’로 고쳐 봐요. 입력하는 순간에는 이 칸의 글만 달라져요.
+**닉네임 저장**을 누르고 성공 안내가 뜨면 설정을 닫았다가 다시 열어도 ‘모카’가 보여야 해요.
+이번에는 버튼을 누르기 전의 값, 요청으로 보낸 값, 서버가 저장한 값을 따라가 볼게요.
+
+### 입력 칸을 찾고 저장 버튼까지 따라가요
+
+[SettingsPage.tsx](../../frontend/src/SettingsPage.tsx)를 열고 `NicknameForm`을 검색해요.
+이름이 대문자로 시작하는 이 함수는 닉네임을 쓰는 칸과 버튼을 한 묶음으로 그려요. 이렇게 화면 한 부분을 맡은 함수를 **컴포넌트**라고 해요.
+
+| 찾아볼 글자 | 실제로 하는 일 |
+| --- | --- |
+| `useState(user.nickname)` | 서버에서 받은 이름으로 입력 칸을 시작해요. React가 화면에 기억해 두는 값을 ‘상태’라고 해요. |
+| `setNickname` | ‘모카’를 입력하면 그 상태를 바꿔요. 아직 서버 요청은 없어요. |
+| `onSubmit={submit}` | 저장 버튼을 누르거나 입력 폼을 제출하면 `submit` 함수를 불러요. |
+| `/api/settings/nickname` | 서버가 닉네임 저장 요청을 받는 주소예요. `PUT`은 지정한 대상을 새 값으로 고쳐 달라는 뜻이에요. |
+| `patchUser` | 성공하면 이 화면과 앱이 가진 회원 정보에서 닉네임 칸만 바꿔요. 다른 설정을 옛 값으로 되돌리지 않아요. |
+
+### 서버는 누구의 이름을 바꿀지 어떻게 알까요?
+
+1. [SettingsController.java](../../src/main/java/com/planner/settings/SettingsController.java)의 `nickname`을 찾아요. 컨트롤러는 브라우저가 보낸 요청을 받아서 결과를 돌려주는 입구예요.
+2. `request.nickname()`에는 입력한 이름이 들어와요. [SignupValidator](../../src/main/java/com/planner/auth/SignupValidator.java)의 `nicknameError`가 가입할 때와 같은 규칙으로 검사해요.
+3. 빈칸뿐이면 `400`과 이유를 보내고 여기서 끝내요. 새 이름이 올바르면 앞뒤 빈칸을 뗀 뒤 `LoginSession.getUserId`로 이번 요청에서 확인한 회원 번호를 꺼내요.
+4. [SettingsService.java](../../src/main/java/com/planner/settings/SettingsService.java)의 `changeNickname`이 해당 회원을 읽어 닉네임을 바꿔요. `lockUser`는 같은 회원을 동시에 바꿀 때 하나씩 처리하게 해요.
+5. `save`라는 줄이 안 보여도 저장돼요. 자바 객체와 DB 표를 연결하는 JPA가 작업 중에 읽은 객체의 변경을 확인하고 작업이 정상적으로 끝날 때 반영해요.
+6. 성공한 서버는 `200`과 바뀐 회원 정보를 보내요. 만약 그사이 입력 칸에 ‘코코’를 더 썼다면 `now === sent`가 거짓이라 새로 쓴 글은 그대로 둬요.
+
+### 다른 저장 버튼은 무엇이 다를까요?
+
+- **비밀번호**는 `PasswordForm`에서 새 값과 확인 값이 일치해야 보내요. 서버의 `password`는 지금 비밀번호를 확인해요. ‘이 기기에서 로그인 유지’를 썼다면 변경 성공 후 이 기기도 다시 로그인해야 해요.
+- **라벨**은 [LabelSettings.tsx](../../frontend/src/LabelSettings.tsx)의 `saveEdit`을 봐요. ‘운동’을 ‘헬스’로 고칠 때 처음 보았던 이름과 색도 보내요. 다른 탭이 먼저 고쳤다면 최신 값을 다시 보여 줘요.
+- **혼자 쓰기**를 골라도 이미 들어간 팀에서 탈퇴하지 않아요. 내가 속한 팀과 쓰는 방식은 별개의 값이에요.
+- **일정 고치기**는 달력에서 기존 일정을 열어 시작해요. [PlannerApp.tsx](../../frontend/src/PlannerApp.tsx)의 `openEditModal`이 현재 판 번호를 기억하고 `handleSaveEvent`가 고친 내용과 함께 보내요.
+- [CalendarService.java](../../src/main/java/com/planner/calendar/CalendarService.java)의 `updateSchedule`은 다른 곳에서 먼저 바꾼 일정이면 `409`로 멈춰요. 자세한 예시는 [두 탭으로 일정 고치기](08-concurrency.md)에 있어요.
+
+### 개인정보를 바꾸지 않고 실습해요
+
+1. [SettingsApiTests.java](../../src/test/java/com/planner/settings/SettingsApiTests.java)에서 `changeNicknameWithSignupRules`를 찾아 메서드 옆 ▶를 눌러요. 테스트용 회원만 사용해요.
+2. 요청에서 보낸 이름과 답에서 돌아온 이름을 비교해요. `isOk`는 성공, `isBadRequest`는 입력이 규칙에 맞지 않아 거절됐다는 뜻이에요. 거절해야 할 입력을 거절하면 시험은 통과예요.
+3. 다음으로 [LabelStaleTests.java](../../src/test/java/com/planner/label/LabelStaleTests.java)의 `anOldEditBoxCannotRevertARenameOrColor`를 읽어요. 먼저 저장한 이름과 색이 오래된 창의 요청 뒤에도 남는지 확인해요.
+
+<details><summary>처음 구현할 때의 기록 펼치기</summary>
+
+> 아래는 개발 당시의 기록이에요. 예전 화면과 줄 번호가 포함돼 있어요. 지금 코드를 찾을 때는 위의 파일과 함수 이름을 기준으로 보세요.
+
 메뉴 화면에 "설정"이 생겼습니다. 여기서 닉네임과 비밀번호를 바꾸고, 내 상황(교대 근무, 대학생 같은 것)과 쓰는 방식(혼자, 팀)을 바꾸고, 라벨의 이름과 색을 고치거나 새로 만들고 지우고 순서를 바꾸고, 이메일 알림을 켜고 끌 수 있습니다. 같이 내 캘린더에서 이미 넣은 일정을 고치는 화면도 만들었습니다.
 
 설정은 화면이 많아 보이지만 하는 일은 전부 같은 모양입니다. "화면에서 값 고르기 → `api()`로 PUT/POST/DELETE → 컨트롤러가 검사 → 서비스가 세션 회원의 줄만 바꿈 → 바뀐 결과를 돌려줌 → 화면이 그 결과로 다시 그림". 이 글은 그 모양을 한 번 따라가 보고, 나머지는 규칙만 정리합니다.
@@ -212,3 +258,5 @@ PC에 내 캘린더를 열어 둔 채 휴대폰에서 같은 일정의 "나만 �
 ## 아직 없는 것
 
 이메일 주소 바꾸기와 회원 탈퇴는 없습니다. 비밀번호를 잊었을 때 찾는 기능도 없습니다(메일을 실제로 보낼 수 있게 된 뒤에 생각할 일입니다).
+
+</details>

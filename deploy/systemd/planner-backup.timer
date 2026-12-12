@@ -1,0 +1,11 @@
+# 매일 19:10 UTC (= 04:10 KST) 에 DB 백업. 서버가 꺼져 있어서 놓쳤으면 켜진 뒤 바로 한다(Persistent)
+# 놓을 곳: /etc/systemd/system/planner-backup.timer
+[Unit]
+Description=smart-planner daily database backup at 04:10 KST
+
+[Timer]
+OnCalendar=*-*-* 19:10:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,207 @@
+# main 에 올리면 사이트(https://smart-planner.duckdns.org)에 반영되기까지
+#
+#   main 에 올림 (직접 올리기·웹에서 파일 올리기·PR 합치기 모두 같다)
+#     → 1. 테스트      : 서버 테스트(./gradlew test), 화면 테스트(npm test), 화면 빌드 확인(npm run build)
+#     → 2. 빌드        : 화면까지 든 jar 하나를 만들어 릴리스 "live" 에 올림
+#     → 3. 사이트 확인 : 서버가 그 jar 를 받아 켰는지 기다렸다가 확인 (보통 2~3분)
+#
+# - 초록 체크(✅) = 사이트에 올라갔다. 빨간 X(❌) = 올라가지 않았고 사이트는 이전 버전 그대로다.
+#   어디서 막혔는지는 그 실행을 눌러 보면 나온다 (맨 아래 요약에 한국어로 적힌다).
+# - PR 을 열면 1번(테스트)만 돈다. 합치기 전에 초록인지 볼 수 있다.
+# - 서버에 들어가는 열쇠는 깃허브에 없다. 서버가 1분마다 릴리스 "live" 를 보고 스스로 받아 간다
+#   (deploy/auto-deploy.sh, docs/deploy.md "자동 배포").
+# - docs/, deploy/, .md 파일만 바뀐 커밋은 사이트가 달라지지 않으므로 돌지 않는다.
+# - DB 새로 만들기: 표의 구조를 바꾼 코드(있던 열을 바꾸거나 지움, 중복 금지를 풂)를 올린 뒤에는
+#   Actions → 이 워크플로 → Run workflow 에서 "DB 새로 만들기"를 체크하고 실행한다.
+#   가입한 계정과 일정이 모두 지워지고, 서버가 새 코드대로 표를 처음부터 만든다 (지우기 전에 백업한다).
+#   평소처럼 올린 것은 DB 를 지우지 않는다.
+name: 테스트·빌드·사이트 반영
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'deploy/**'
+      - '**/*.md'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'deploy/**'
+      - '**/*.md'
+  workflow_dispatch:
+    inputs:
+      reset_db:
+        description: 'DB 새로 만들기 — 가입한 계정·일정이 모두 지워집니다. 표의 구조를 바꾼 뒤에만 체크하세요'
+        type: boolean
+        default: false
+
+# 기본은 읽기만. 릴리스에 올리는 2번 일만 쓰기 권한을 받는다
+permissions:
+  contents: read
+
+# 같은 가지에 새 커밋이 올라오면 앞의 실행은 그만둔다 (마지막 것만 사이트에 올라가면 된다)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 테스트와 빌드 시각을 한국 시간으로
+  TZ: Asia/Seoul
+  SITE_URL: https://smart-planner.duckdns.org
+
+jobs:
+  test:
+    name: 1. 테스트
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 서버 테스트
+        run: ./gradlew test --no-daemon
+      - name: 화면 설치
+        working-directory: frontend
+        run: npm ci
+      - name: 화면 테스트
+        working-directory: frontend
+        run: npm test
+      # 화면 코드(.tsx)의 문법·타입 오류는 테스트가 보지 못한다. 여기서 한 번 빌드해 봐야
+      # PR 의 초록 체크가 "합친 뒤 2. 빌드도 통과한다"는 뜻이 된다 (2026-12-11 검토에서 찾음)
+      - name: 화면 빌드 확인
+        working-directory: frontend
+        run: npm run build
+      - name: 화면 코드 검사 (막지 않고 알려만 준다)
+        working-directory: frontend
+        continue-on-error: true
+        run: npm run lint
+
+  build:
+    name: 2. 빌드
+    needs: test
+    # main 에 올라온 것만 사이트로 간다. PR 은 여기서 끝난다
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 빌드 번호 파일 만들기 (사이트의 /version.json 으로 보인다)
+        run: |
+          printf '{"commit":"%s","short":"%s","run":%s,"builtAt":"%s"}\n' \
+            "$GITHUB_SHA" "${GITHUB_SHA::7}" "$GITHUB_RUN_NUMBER" "$(date '+%Y-%m-%d %H:%M:%S KST')" \
+            > frontend/public/version.json
+          cat frontend/public/version.json
+      - name: jar 만들기 (화면 포함)
+        env:
+          # 메뉴의 "단어 학습" 링크 주소. 저장소 설정(Settings → Secrets and variables → Actions → Variables)에 있을 때만 링크가 생긴다
+          VITE_VOCA_URL: ${{ vars.VITE_VOCA_URL }}
+        run: ./gradlew bootJar --no-daemon
+      - name: 릴리스 "live" 에 올리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Run workflow 에서 "DB 새로 만들기"를 체크했을 때만 true. 평소처럼 올린 것은 언제나 false
+          RESET_DB: ${{ github.event_name == 'workflow_dispatch' && inputs.reset_db == true }}
+        run: |
+          set -euo pipefail
+          short="${GITHUB_SHA::7}"
+          reset="false"; [ "$RESET_DB" = "true" ] && reset="true"
+          jar="smart-planner-${short}.jar"
+          cp build/libs/smart-planner.jar "$jar"
+          sha="$(sha256sum "$jar" | cut -d' ' -f1)"
+          printf '{"commit":"%s","jar":"%s","sha256":"%s","run":%s,"resetDb":%s,"builtAt":"%s","runUrl":"%s"}\n' \
+            "$GITHUB_SHA" "$jar" "$sha" "$GITHUB_RUN_NUMBER" "$reset" "$(date '+%Y-%m-%d %H:%M:%S KST')" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > build-info.json
+          cat build-info.json
+
+          # 릴리스가 없으면 한 번 만든다. 있으면 꼬리표(tag)만 이번 커밋으로 옮긴다
+          if ! gh release view live --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create live --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false \
+              --title "live: 지금 사이트에 올라가는 빌드" \
+              --notes "main 에 올라온 최신 빌드입니다. 서버가 여기서 jar 를 받아 갑니다. 손으로 고치거나 지우지 마세요. 어느 커밋인지는 build-info.json 에 있습니다."
+          else
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/live" -f sha="$GITHUB_SHA" -F force=true > /dev/null || true
+          fi
+
+          # jar 를 먼저, build-info.json 을 맨 나중에 올린다 (서버는 build-info.json 을 보고 움직인다)
+          gh release upload live "$jar" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload live build-info.json --repo "$GITHUB_REPOSITORY" --clobber
+
+          # 예전 jar 는 최근 3개만 남긴다
+          gh release view live --repo "$GITHUB_REPOSITORY" --json assets \
+            --jq '.assets[] | select(.name | test("^smart-planner-[0-9a-f]{7}\\.jar$")) | [.createdAt, .name] | @tsv' \
+            | sort -r | tail -n +4 | cut -f2 \
+            | while read -r old; do gh release delete-asset live "$old" --repo "$GITHUB_REPOSITORY" --yes || true; done
+
+  confirm:
+    name: 3. 사이트 확인
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: 사이트가 이번 빌드로 바뀔 때까지 기다리기
+        run: |
+          set -uo pipefail
+          short="${GITHUB_SHA::7}"
+          echo "기다리는 빌드: $short"
+          for i in $(seq 1 72); do
+            # 커밋과 실행 번호가 둘 다 맞아야 "이번 빌드가 올라갔다"로 본다 (같은 커밋을 다시 돌린 것과 구분한다)
+            ver="$(curl -fsS --max-time 10 "$SITE_URL/version.json" 2>/dev/null || true)"
+            live="$(echo "$ver" | jq -r '.commit // empty' 2>/dev/null || true)"
+            live_run="$(echo "$ver" | jq -r '.run // empty' 2>/dev/null || true)"
+            status="$(curl -fsS --max-time 10 "$SITE_URL/deploy-status.json" 2>/dev/null || true)"
+            st_commit="$(echo "$status" | jq -r '.commit // empty' 2>/dev/null || true)"
+            st_run="$(echo "$status" | jq -r '.run // empty' 2>/dev/null || true)"
+            st_state="$(echo "$status" | jq -r '.state // empty' 2>/dev/null || true)"
+            msg="$(echo "$status" | jq -r '.message // empty' 2>/dev/null || true)"
+            # 서버가 이번 빌드를 끝까지 처리하고 적은 결과(deploy-status.json)인지
+            mine=0
+            if [ "$st_commit" = "$GITHUB_SHA" ] && [ "$st_run" = "$GITHUB_RUN_NUMBER" ]; then mine=1; fi
+            # 사이트가 이번 빌드로 대답하고(version.json), 서버도 "올라갔다(ok)"고 적었을 때만 ✅ 로 본다.
+            # version.json 만 보면, 새 버전이 잠깐 켜졌다가 서버가 되돌린 경우에도 ✅ 가 된다
+            if [ "$live" = "$GITHUB_SHA" ] && [ "$live_run" = "$GITHUB_RUN_NUMBER" ] && [ "$mine" = 1 ] && [ "$st_state" = "ok" ]; then
+              echo "### ✅ 사이트에 올라갔습니다" >> "$GITHUB_STEP_SUMMARY"
+              echo "$SITE_URL 에서 새로 고침하면 보입니다. (빌드 $short, 실행 $GITHUB_RUN_NUMBER)" >> "$GITHUB_STEP_SUMMARY"
+              if [ -n "$msg" ]; then echo "$msg" >> "$GITHUB_STEP_SUMMARY"; fi
+              echo "사이트에 올라갔습니다 (빌드 $short, 실행 $GITHUB_RUN_NUMBER) $msg"
+              exit 0
+            fi
+            if [ "$mine" = 1 ] && [ -n "$st_state" ] && [ "$st_state" != "ok" ]; then
+              echo "### ❌ 사이트에 올라가지 않았습니다" >> "$GITHUB_STEP_SUMMARY"
+              echo "$msg" >> "$GITHUB_STEP_SUMMARY"
+              echo "테스트는 통과했지만 서버에서 새 버전을 올리지 못했습니다. 서버 관리자에게 이 화면 주소를 보내 주세요." >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::사이트에 올라가지 않았습니다: $msg"
+              exit 1
+            fi
+            sleep 10
+          done
+          if [ "$live" = "$GITHUB_SHA" ] && [ "$live_run" = "$GITHUB_RUN_NUMBER" ]; then
+            echo "### ❌ 사이트는 이번 빌드로 열리는데, 서버가 적는 결과를 확인하지 못했습니다" >> "$GITHUB_STEP_SUMMARY"
+            echo "서버가 아직 확인 중이거나 결과 파일(deploy-status.json)을 쓰지 못한 것입니다. 서버 관리자에게 이 화면 주소를 보내 주세요." >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::12분 안에 서버의 결과를 확인하지 못했습니다"
+            exit 1
+          fi
+          echo "### ❌ 12분을 기다렸지만 사이트가 바뀌지 않았습니다" >> "$GITHUB_STEP_SUMMARY"
+          echo "사이트는 이전 버전 그대로입니다. 서버의 자동 배포가 멈춰 있을 수 있습니다. 서버 관리자에게 이 화면 주소를 보내 주세요." >> "$GITHUB_STEP_SUMMARY"
+          echo "::error::12분 안에 사이트가 바뀌지 않았습니다"
+          exit 1

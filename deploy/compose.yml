@@ -1,47 +1,103 @@
-# 스마트 플래너 운영 컨테이너 (서버의 /home/ubuntu/smart-planner/compose.yml 로 복사해서 쓴다)
+# 스마트 플래너 운영 묶음 (서버의 /home/ubuntu/smart-planner/compose.yml 로 복사해서 쓴다)
 #
-# VocaMaster 의 compose(/home/ubuntu/vocamaster-aws)와 섞이지 않는 별도 묶음이다.
-# - 묶음 이름(name)이 smart-planner 라서, 이 폴더에서 docker compose 를 해도 VocaMaster 컨테이너는 건드리지 않는다
-# - 서비스 이름도 VocaMaster 의 app·mysql·redis 와 겹치지 않게 smart-planner 로 했다
-#   (같은 네트워크에 들어가므로, 이름이 겹치면 VocaMaster 쪽에서 "app" 을 찾을 때 이 컨테이너가 섞여 나올 수 있다)
+# 2026-12-11 부터 플래너 전용 서버에서 돈다 (Lightsail 인스턴스 이름 planner-prod, 내 PC 의 ssh 별칭 planner-aws).
+# VocaMaster 서버와는 아무것도 같이 쓰지 않는다.
+# 이 묶음 하나에 컨테이너 둘이 들어 있다.
+# - mysql          : 플래너 전용 DB (바깥에 문을 열지 않는다. 같은 묶음의 앱만 mysql:3306 으로 들어온다)
+# - smart-planner  : 앱 (자바 실행기 이미지 + 깃허브에서 만든 jar)
 #
 # 이미지를 서버에서 만들지 않는다. 자바 실행기만 든 공식 이미지(eclipse-temurin 17 JRE)에
-# 내 PC 에서 만든 jar 파일(./app/smart-planner.jar)을 끼워서 실행한다.
+# jar 파일(./app/smart-planner.jar)을 끼워서 실행한다. jar 는 자동 배포(auto-deploy.sh)가 바꿔 끼운다.
 # 순서와 명령은 docs/deploy.md 에 있다.
+#
+# 주의: "docker compose down -v" 는 쓰지 않는다. -v 는 DB 볼륨(mysql-data)까지 지워서 데이터가 모두 사라진다.
+# 하나만 멈추거나 다시 켤 때는 언제나 서비스 이름을 붙인다 (예: docker compose restart smart-planner).
 name: smart-planner
 
 services:
+  mysql:
+    image: mysql:8.0.46
+    container_name: smart-planner-mysql
+    restart: unless-stopped
+    # 처음부터 mysql 사용자(999)로 켠다. 관리자(root)로 켜졌다가 넘어가는 단계가 없어서
+    # 리눅스 특별 권한(capability)을 하나도 주지 않아도 된다. DB 볼륨도 999 의 것이다
+    user: "999:999"
+    # 서버 메모리가 1GB 라서 MySQL 이 쓰는 메모리를 줄인다 (성능 통계 끔, 버퍼 96MB, 동시 접속 30)
+    # --skip-log-bin = 복제용 기록을 쓰지 않는다 (서버가 하나뿐이라 필요 없고 디스크만 쓴다)
+    command: ["--performance-schema=OFF", "--innodb-buffer-pool-size=96M", "--max-connections=30", "--table-open-cache=256", "--tmp-table-size=16M", "--max-heap-table-size=16M", "--skip-log-bin"]
+    # MYSQL_ROOT_PASSWORD 는 이 파일에서 읽는다 (서버에만 있음, chmod 600)
+    env_file: ./mysql.env
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      # DB 파일은 도커 볼륨에 둔다. 컨테이너를 지우고 다시 만들어도 남는다 (docker compose down -v 를 하면 지워진다)
+      - mysql-data:/var/lib/mysql
+    # 컨테이너 안의 파일은 읽기만 한다. 쓰는 곳은 DB 볼륨과 아래 두 임시 폴더(메모리 위)뿐
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m
+      - /var/run/mysqld:size=1m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    # CPU 는 코어 1개까지 (서버는 2코어. 앱이 무거운 쿼리를 쏟아부어도 nginx·ssh 몫이 남는다)
+    cpus: 1.0
+    mem_limit: 384m
+    # 서버 전체 메모리가 모자라도 리눅스가 DB 를 맨 나중에 끄게 한다
+    oom_score_adj: -500
+    # 끌 때 1분까지 기다린다 (기본 10초. 메모리에 있던 내용을 디스크에 다 쓰고 꺼지게)
+    stop_grace_period: 1m
+    healthcheck:
+      # -h 127.0.0.1 = 진짜 서버가 뜬 뒤에만 통과한다
+      # (처음 만들 때 잠깐 뜨는 준비용 서버는 네트워크를 닫고 있어서, 소켓으로 물으면 너무 일찍 "건강함"이 된다)
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    networks:
+      - planner
+
   smart-planner:
     image: eclipse-temurin:17-jre
     container_name: smart-planner
     restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
     # 관리자(root)가 아닌 사용자로 실행한다. 1000 = 서버의 ubuntu 사용자와 같은 번호 (jar 파일을 읽을 수만 있으면 된다)
     user: "1000:1000"
     working_dir: /app
     # 힙(자바가 쓰는 메모리) 상한 256MB, 클래스 정보(메타스페이스) 상한 192MB, 컴파일된 코드 보관 상한 64MB.
-    # 컨테이너 전체 상한(mem_limit)은 512MB.
+    # 컨테이너 전체 상한(mem_limit)은 512MB. 지금은 250MB 안팎을 쓴다
     # 메모리가 모자라 OutOfMemoryError 가 나면 어정쩡하게 버티지 않고 바로 끝낸다 (그러면 도커가 다시 켠다)
     command: ["java", "-Xms64m", "-Xmx256m", "-XX:MaxMetaspaceSize=192m", "-XX:ReservedCodeCacheSize=64m", "-XX:+ExitOnOutOfMemoryError", "-XX:+UseSerialGC", "-Duser.timezone=Asia/Seoul", "-jar", "/app/smart-planner.jar"]
     # DB 주소·계정·비밀번호와 SPRING_PROFILES_ACTIVE=prod 는 이 파일에서 읽는다 (서버에만 있음, chmod 600)
+    # 선택 GOOGLE_CLIENT_ID도 여기서 앱으로 전달한다. environment:에 같은 이름을 넣으면 빈 값으로 덮어쓸 수 있다.
     env_file: ./planner.env
     environment:
       # 컨테이너 안의 시간대. 프로그램은 main 에서도 한국 시간으로 정한다 (SmartPlannerApplication)
       TZ: Asia/Seoul
     volumes:
-      # 서버의 ./app 폴더를 컨테이너의 /app 으로 읽기 전용으로 보여 준다. 새 jar 를 넣고 컨테이너를 다시 켜면 새 버전이 뜬다
+      # 서버의 ./app 폴더를 컨테이너의 /app 으로 읽기 전용으로 보여 준다. 새 jar 를 넣고 컨테이너를 새로 만들면 새 버전이 뜬다
       - ./app:/app:ro
     ports:
-      # 이 서버 안(127.0.0.1)에서만 열린다. 바깥에서는 nginx(443)를 거쳐서만 들어온다. 8080 은 VocaMaster 가 쓰고 있다
+      # 이 서버 안(127.0.0.1)에서만 열린다. 바깥에서는 nginx(443)를 거쳐서만 들어온다.
+      # 앞의 127.0.0.1 을 빼면 도커가 이 문을 인터넷에 연다. 빼지 않는다
       - "127.0.0.1:8090:8080"
-    # 같은 서버의 VocaMaster 를 지키는 상한들 (docs/deploy.md "VocaMaster를 지키는 규칙")
-    # 메모리 512MB. 스왑까지 합친 상한도 512MB = 스왑을 쓰지 않는다.
-    # 상한에 닿으면 이 컨테이너만 멈췄다가 다시 켜진다 (VocaMaster 의 메모리를 스왑으로 밀어내지 않는다)
+    # 메모리 512MB. 스왑까지 합친 상한도 512MB = 이 컨테이너는 스왑을 쓰지 않는다.
+    # 상한에 닿으면 이 컨테이너만 멈췄다가 다시 켜진다
     mem_limit: 512m
     memswap_limit: 512m
-    # 서버 전체 메모리가 모자라면 리눅스가 VocaMaster 보다 이 컨테이너를 먼저 끈다
+    # 서버 전체 메모리가 모자라면 리눅스가 DB 보다 이 컨테이너를 먼저 끈다
     oom_score_adj: 1000
-    # CPU 는 코어 반 개까지만. 가입·로그인(BCrypt 계산)이 몰려도 VocaMaster 몫의 CPU 를 빼앗지 못한다
-    cpus: 0.5
+    # CPU 는 코어 1.5개까지 (서버는 2코어. nginx·DB·ssh 가 쓸 몫을 남긴다)
+    cpus: 1.5
     # 만들 수 있는 프로세스·스레드 수 상한
     pids_limit: 256
     # 컨테이너 안의 파일은 읽기만 한다. 쓸 수 있는 곳은 /tmp(메모리 위 임시 폴더, 64MB) 하나
@@ -54,7 +110,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      # 서버가 8080 에서 연결을 받는지만 본다 (VocaMaster 와 같은 방식)
+      # 서버가 8080 에서 연결을 받는지만 본다 (요청이 잘 처리되는지는 자동 배포와 깃허브의 확인이 본다)
       test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080"]
       interval: 30s
       timeout: 3s
@@ -64,11 +120,11 @@ services:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
     networks:
-      - vocamaster
+      - planner
 
 networks:
-  # VocaMaster 의 MySQL 컨테이너가 있는 네트워크에 손님으로 들어간다 (external = 이 묶음이 만들거나 지우지 않는다).
-  # 그래서 DB 주소를 mysql:3306 으로 쓸 수 있고, MySQL 의 문(3306)을 바깥에 열 필요가 없다
-  vocamaster:
-    name: vocamaster-aws_default
-    external: true
+  # 이 묶음만 쓰는 네트워크. 앱이 DB 를 mysql:3306 으로 찾는다
+  planner:
+
+volumes:
+  mysql-data:

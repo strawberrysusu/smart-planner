@@ -1,5 +1,52 @@
 # 04. 내 캘린더와 팀 캘린더
 
+## 달력에 3일짜리 일정 하나를 넣어 봐요
+
+12월 11일부터 13일까지 종일 ‘여행’을 등록했다고 생각해 봐요. 달력에는 세 날짜에 보이지만 일정 번호는 하나예요. 가운데 날인 12일을 눌러 제목을 고쳐도 세 칸이 함께 바뀌어요. 반복 일정은 각 회차가 따로 생겨서 수정 범위를 고를 수 있어요.
+
+### 먼저 날짜 칸과 일정 한 건을 나눠 봐요
+
+| 화면의 선택 | 어디에 저장하나요? | 결과를 예상해 보세요 |
+| --- | --- | --- |
+| 11일에 ‘휴가’ 라벨 붙이기 | [DayLabel](../../src/main/java/com/planner/calendar/DayLabel.java) | 회원과 날짜 한 쌍에 라벨 하나예요. 그날 다른 라벨을 고르면 바뀌어요. |
+| 11일에 ‘기차’와 ‘점심’ 넣기 | [Schedule](../../src/main/java/com/planner/calendar/Schedule.java) | 서로 다른 번호를 받아요. 두 일정 중 하나만 지울 수 있어요. |
+| ‘점심’의 일정 색상 바꾸기 | `eventColor` | ‘기차’나 날짜 라벨 색은 그대로예요. |
+| 11~13일 ‘여행’ 넣기 | `date`와 `endDate` | 기간이 한 건에 담겨요. 종료일을 12일로 바꾸면 13일 칸에서 사라져요. |
+
+[PlannerApp.tsx](../../frontend/src/PlannerApp.tsx)의 `handleSaveEvent`를 보면 일정 저장과 시작일 라벨 저장은 두 번의 요청으로 나뉘어요. ‘일정은 저장했지만…’이라는 안내가 떴다면 달력을 다시 읽고 라벨만 확인하세요. 똑같은 여행을 새로 추가하면 두 건이 될 수 있어요.
+
+### 13일 0시에 끝나는 여행은 어디까지 보이나요?
+
+1. [CalendarController.month](../../src/main/java/com/planner/calendar/CalendarController.java)는 `GET /api/calendar?month=2026-12`에서 원하는 달을 읽어요. [CalendarService.month](../../src/main/java/com/planner/calendar/CalendarService.java)는 지난달에 시작해서 이달까지 이어진 일정도 찾아요.
+2. [serverEvents.ts](../../frontend/src/ui/data/serverEvents.ts)는 서버가 보낸 일정에 화면에서 사용할 번호와 색 등을 연결해요. [eventDay.ts](../../frontend/src/ui/utils/eventDay.ts)는 그 일정 중 특정 날짜에 보여 줄 부분을 계산해요.
+3. 11일 밤 10시부터 13일 **0시 정각**까지라면 13일에 걸친 시간이 없어요. 11일과 12일 두 칸만 보여요. 끝을 13일 오전 7시로 바꾸면 13일에도 보여요. 종일 일정은 선택한 마지막 날까지 보여요.
+4. [MonthView](../../frontend/src/ui/components/MonthView.tsx), [WeekTimeGrid](../../frontend/src/ui/components/WeekTimeGrid.tsx), [MobileDayView](../../frontend/src/ui/components/MobileDayView.tsx)를 비교해요. 같은 일정이라도 한 달의 한 칸, 일주일의 시간 막대, 휴대폰의 하루 목록으로 표현될 수 있어요.
+
+### 기능 하나를 골라서 이어 가요
+
+[일정 도구](../../frontend/src/review/CalendarTools.tsx)에서 `panels`를 검색하면 어느 도구가 어느 파일과 연결되는지 보여요. 파일을 전부 읽기 전에 아래에서 한 줄만 골라 보세요.
+
+| 기능 | 화면에서 출발 | 자바로 이어지는 곳 | 관찰할 결과 |
+| --- | --- | --- | --- |
+| 반복 | [RepeatPanel](../../frontend/src/review/RepeatPanel.tsx) | [RepeatRule](../../src/main/java/com/planner/calendar/repeat/RepeatRule.java) | 매주 화요일을 고르고 종료일까지 화요일이 몇 번인지 세어 봐요. 최대 100회, 기간은 최대 366일이에요. |
+| 추가 알림 | [RemindersPanel](../../frontend/src/review/RemindersPanel.tsx) | [ExtraReminderSettings](../../src/main/java/com/planner/notification/ExtraReminderSettings.java) | 기본 10분 전과 추가 60분 전은 별도 선택이에요. |
+| 휴지통 | [TrashPanel](../../frontend/src/review/TrashPanel.tsx) | [TrashService](../../src/main/java/com/planner/calendar/trash/TrashService.java) | 삭제 직후 실행 취소와 30일 안에 휴지통에서 복원하는 길이 있어요. 기간 일정 하나를 복원하면 전체 기간이 돌아와요. |
+| 파일 | [IcsPanel](../../frontend/src/review/IcsPanel.tsx) | [IcalExchange](../../src/main/java/com/planner/calendar/ical/IcalExchange.java) | `.ics` 파일은 우선 내용을 미리 봐요. 가져온 뒤 원본을 고쳐도 자동 동기화되지 않아요. |
+| 팀 약속 | [TeamToolsPanel](../../frontend/src/review/TeamToolsPanel.tsx) | [CollabService](../../src/main/java/com/planner/calendar/collab/CollabService.java) | 부재중이 겹치는지 확인하는 요청과 실제 회의 초대를 보내는 요청이 따로 있어요. |
+| 검색 | [SearchModal](../../frontend/src/ui/components/SearchModal.tsx) | [CalendarSearchService](../../src/main/java/com/planner/calendar/search/CalendarSearchService.java) | 전체 기간은 서버에 제목이나 날짜를 물어봐요. 현재 불러온 달의 메모·라벨 검색과 범위가 달라요. |
+
+### 내 화면과 팀원의 화면을 비교해요
+
+실습 계정 A와 B를 각각 일반 창과 시크릿 창에 로그인해요. A가 팀을 만들고 B는 [TeamPage.tsx](../../frontend/src/TeamPage.tsx)에서 초대 코드로 들어가요. [TeamService.java](../../src/main/java/com/planner/team/TeamService.java)의 `join`은 이미 가입한 팀이 있는지 확인해요. `teamMonth`는 로그인한 회원으로 소속 팀을 찾아요.
+
+A가 ‘나만 보기’를 켜고 개인 일정을 넣으면 B의 팀 달력에는 시간과 ‘비공개 일정’이라는 표시만 남고, 원래 제목이나 메모는 보이지 않아야 해요. **바쁜 시간 자체는 보인다는 점**도 기억해요. 실습할 땐 가상의 내용만 적으세요.
+
+저장이 거절된다면 두 탭에서 같은 일정을 열어 둔 건지 확인하세요. 일정 번호가 같아도 수정한 순서를 나타내는 `revision`이 다르면 `409`가 올 수 있어요. [두 탭 실습](08-concurrency.md)과 [기간 일정 테스트](../../frontend/tests/eventDay.test.ts)를 이어서 보세요.
+
+<details><summary>처음 구현할 때의 기록 펼치기</summary>
+
+> 아래는 개발 당시의 기록이에요. 예전 화면과 줄 번호가 포함돼 있어요. 지금 코드를 찾을 때는 위의 파일과 함수 이름을 기준으로 보세요.
+
 우리 앱의 본 기능입니다. 내 캘린더에서는 날짜를 눌러 라벨(데이, 수업 같은 것)을 하나 붙이고, 시간이 있는 일정(14:00 치과 같은 것)을 넣습니다. 팀 화면에서는 팀을 만들어 초대 코드를 나눠 주고, 들어온 팀원들의 라벨과 일정을 한 달력에서 같이 봅니다.
 
 새로 나오는 개념은 많지 않습니다. 01~03번 글에서 본 "화면 → `api()` → 문지기 → 컨트롤러 → 저장소(Repository) → DB" 모양이 그대로 반복됩니다. 이 글은 그 모양이 캘린더와 팀에서 어떻게 쓰였는지, 그리고 "남의 것을 건드리지 못하게" 어떻게 막았는지를 설명합니다.
@@ -28,8 +75,8 @@
 | `GET /api/calendar?month=2026-12` | 내 캘린더 한 달 치 (내 라벨 목록, 날짜별 라벨, 일정) |
 | `PUT /api/day-labels/2026-12-09` | 그 날짜에 라벨 붙이기, 이미 있으면 바꾸기 |
 | `DELETE /api/day-labels/2026-12-09` | 그 날짜의 라벨 떼기 |
-| `POST /api/schedules` | 일정 만들기 |
-| `PUT /api/schedules/3` | 3번 일정 고치기 |
+| `POST /api/schedules/range` | 새 화면에서 일정 만들기 (기존 `POST /api/schedules`도 지원) |
+| `PUT /api/schedules/range/3` | 새 화면에서 3번 일정 고치기 (기존 `PUT /api/schedules/3`도 지원) |
 | `DELETE /api/schedules/3` | 3번 일정 지우기 |
 | `GET /api/teams/me` | 내 팀과 팀원 목록 (없으면 `{"team":null}`) |
 | `POST /api/teams` | 팀 만들기 |
@@ -52,12 +99,12 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
   "month": "2026-12",
   "labels": [{"id": 7, "name": "데이", "color": "blue"}, ...],
   "dayLabels": [{"date": "2026-12-09", "labelId": 8}],
-  "schedules": [{"id": 2, "date": "2026-12-09", "startTime": "09:00", "endTime": null, "title": "치과",
-                 "remindMinutes": null, "privateToMe": false}]
+  "schedules": [{"id": 2, "date": "2026-12-09", "endDate": null, "startTime": "09:00", "endTime": null, "title": "치과",
+                 "remindMinutes": null, "privateToMe": false, "revision": 0}]
 }
 ```
 
-`schedules`에는 그 달에 시작하는 일정에 더해, 지난달 마지막 날 밤에 시작해서 이달 1일 새벽까지 이어지는 일정도 들어 있습니다(`CalendarService.java`의 `month`와 `endsNextDay`). 예를 들어 12월 치에는 11월 30일 22:00 ~ 07:00 나이트 근무가 `"date": "2026-11-30"` 그대로 같이 옵니다. 화면이 12월 1일에 "(전날부터) ~ 07:00"을 그리려면 이 일정이 필요하기 때문입니다(아래 "일정 넣기와 지우기", 독립 리뷰 E6). 끝 시각이 없거나, 자정 전에 끝나거나, 0시 정각에 끝나는(23:00 ~ 00:00) 일정은 1일로 넘어가지 않으므로 오지 않습니다.
+`schedules`에는 그 달에 **하루라도 걸치는 일정**이 원본 단위로 들어갑니다. 예를 들어 11월 30일~1월 2일 종일 일정은 12월을 볼 때도 한 건이고, `date`는 원래 시작일인 `2026-11-30`입니다. 종료 날짜를 지정하지 않은 기존 11월 30일 22:00~07:00 야간 일정도 12월 1일에 걸칩니다. 반면 12월 1일 00:00에 끝나는 시간 일정은 12월에는 보이지 않습니다. [기간 일정 계약과 회귀 점검](../schedule-date-ranges.md)에서 종일·시간 일정의 경계와 팀 달력 점검 항목을 확인할 수 있습니다.
 
 4. 화면은 이것으로 달력을 그립니다. 달력 칸을 그리는 것은 `MonthGrid.tsx`입니다. 17줄의 `buildMonthCells`(`dates.ts` 62줄)가 "일요일부터 시작해서 한 주 7칸씩" 칸 목록을 만들고, 이번 달 날짜는 누를 수 있는 버튼, 앞뒤 달 날짜는 흐린 글자로 그립니다(28줄). 칸 안에 무엇을 넣을지는 `CalendarPage.tsx` 410줄의 `renderCell`이 정합니다. 그 날짜에 라벨이 있으면 색 이름표를, 일정이 있으면 작은 점을 그립니다.
 
@@ -94,9 +141,9 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 ## 일정 넣기와 지우기
 
-- 넣기: `ScheduleForm.tsx` 17줄의 `submit` → `CalendarPage.tsx` 252줄 `addSchedule` → 260줄 `POST /api/schedules` → `CalendarController.java` 114줄 → `CalendarService.java` 162줄. 저장하기 전에 컨트롤러 188줄의 `validate`가 날짜 모양, 시작 시각, 제목이 비었는지·50자를 넘는지를 검사합니다. 끝 시각은 비워도 되고, 시작보다 이르면 다음 날에 끝나는 일정으로 봅니다(나이트 근무 22:00 ~ 07:00 같은 경우). 화면에는 "(다음 날)"이 붙어서 보입니다(`dates.ts` 77줄의 `timeRange`). 시간은 00:00부터 23:59까지만 받습니다. `24:00`은 400입니다(예전에는 그날 00:00으로 저장됐습니다).
+- 넣기: `ScheduleForm.tsx` 17줄의 `submit` → `CalendarPage.tsx` 252줄 `addSchedule` → 260줄 `POST /api/schedules` → `CalendarController.java` 114줄 → `CalendarService.java` 162줄. 저장하기 전에 컨트롤러 188줄의 `validate`가 날짜 모양, 시작 시각, 제목이 비었는지·50자를 넘는지를 검사합니다. 종료 날짜를 따로 지정하지 않은 경우 끝 시각은 비워도 되고, 시작보다 이르면 다음 날에 끝나는 일정으로 봅니다(나이트 근무 22:00 ~ 07:00 같은 경우). 화면에는 "(다음 날)"이 붙어서 보입니다(`dates.ts` 77줄의 `timeRange`). 시간은 00:00부터 23:59까지만 받습니다. `24:00`은 400입니다(예전에는 그날 00:00으로 저장됐습니다).
 - 밤을 넘기는 일정은 다음 날에도 보입니다. 다음 날 목록 맨 위에 "(전날부터) ~ 07:00"으로, 그 아래 작게 "12월 17일 목요일 23:00에 시작"이 붙습니다(`dates.ts`의 `schedulesOn`, `ScheduleList.tsx`). 달력 칸의 점과 화면 읽기 프로그램이 읽는 "일정 N개"에도 셉니다. 예전에는 시작한 날에만 보여서, 다음 날을 열면 새벽 7시까지 일하는 중인데도 아무것도 없었습니다(독립 리뷰 E6). 달이 바뀌는 밤(11월 30일 → 12월 1일)과 해가 바뀌는 밤(12월 31일 → 1월 1일)도 서버가 한 달 치에 넣어 주므로 보입니다(위 "한 달 치 내 캘린더 읽기"). 0시 정각에 끝나는 일정(23:00 ~ 00:00)은 다음 날로 넘어가지 않습니다. 이어지는 줄도 같은 일정이라 거기서 고치거나 지울 수 있고(고치기 칸에는 시작한 날짜가 보입니다), 고친 뒤에도 여전히 이어지면 고른 날짜에 그대로 머뭅니다. 알림 표시는 시작하는 날의 줄에만 보입니다.
-- 지우기: `ScheduleList.tsx` 72줄 → `CalendarPage.tsx` 333줄 `deleteSchedule`. 334줄에서 먼저 "'치과' 일정을 지울까요? 지우면 되돌릴 수 없어요."라고 묻습니다. 휴대폰에서는 "고치기"와 "지우기" 버튼이 나란히 붙어 있어서 잘못 누르기 쉬운데, 예전에는 누르자마자 지워져서 일정과 알림이 그대로 사라졌습니다(독립 리뷰 C10). 라벨 지우기와 팀에서 나가기는 원래 먼저 물었습니다. "확인"을 누르면 340줄 `DELETE /api/schedules/3?revision=0` → `CalendarController.java` 174줄 → `CalendarService.java` 213줄. 237줄에서 "번호가 3이고 주인이 이 회원인 일정"을 잠가서 찾습니다. 남의 일정이면 찾지 못하고 404("일정을 찾을 수 없습니다.")로 답합니다. 남의 일정이 있는지조차 알려 주지 않는 것입니다.
+- 지우기: `ScheduleList.tsx` 72줄 → `CalendarPage.tsx` 333줄 `deleteSchedule`. 334줄에서 먼저 "'치과' 일정을 지울까요? 휴지통에서 30일 안에 복원할 수 있어요."라고 묻습니다. 휴대폰에서는 "고치기"와 "지우기" 버튼이 나란히 붙어 있어서 잘못 누르기 쉬운데, 예전에는 누르자마자 지워져서 일정과 알림이 그대로 사라졌습니다(독립 리뷰 C10). 라벨 지우기와 팀에서 나가기는 원래 먼저 물었습니다. "확인"을 누르면 340줄 `DELETE /api/schedules/3?revision=0` → `CalendarController.java` 174줄 → `CalendarService.java` 213줄. 237줄에서 "번호가 3이고 주인이 이 회원인 일정"을 잠가서 찾습니다. 남의 일정이면 찾지 못하고 404("일정을 찾을 수 없습니다.")로 답합니다. 남의 일정이 있는지조차 알려 주지 않는 것입니다.
 
 일정마다 판 번호(`revision`)가 있습니다. 처음 만들면 0이고, 고칠 때마다 1씩 늘어납니다(`Schedule.java` 185줄). 화면은 받은 판 번호를 고치기·지우기 요청에 그대로 실어 보내고, 서버는 일정 줄을 잠근 뒤 지금 판 번호와 같은지 봅니다(`CalendarService.java` 239줄). 다르면 다른 탭이나 다른 기기에서 그사이 고친 것이므로 아무것도 바꾸지 않고 409(`"code":"SCHEDULE_CHANGED"`)로 답합니다. 판 번호 없이 온 고치기·지우기는 400("화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.")입니다. 왜 이것이 필요한지는 06번 글의 "일정 고치기"와 08번 글에 있습니다.
 
@@ -116,7 +163,7 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 빈칸이나 보이지 않는 글자로만 된 제목은 받지 않습니다(`CalendarController.java` 212줄, "일정 제목을 입력해 주세요."). 전각 빈칸(　), 폭 없는 빈칸(U+200B), 한글 채움 문자(ㅤ)는 화면에 아무것도 보이지 않는데, 예전에는 이런 제목도 저장돼서 팀원의 달력에 제목 없는 일정이 떴습니다(독립 리뷰 E5). 검사하기 전에 `Letters.java` 40줄의 `clean`이 제목을 다듬습니다. 자모로 나뉘어 온 한글(맥의 파일 이름에서 복사한 글자 등)을 보통 한글로 합치고, 글자 사이에 숨은 보이지 않는 글자를 빼고, 앞뒤 빈칸을 뗍니다. 저장도 다듬은 제목으로 합니다. "보이는 글자가 하나라도 있나"는 29줄의 `hasVisible`이 봅니다. 닉네임 규칙과 같은 생각인데, 일정 제목과 라벨은 ☕ 같은 이모지 하나여도 되므로 기호와 이모지도 보이는 글자로 칩니다. 팀 이름(`TeamController.java` 62~64줄)과 라벨 이름(06번 글)도 같은 규칙입니다.
 
-일정은 한 사람이 하루에 50개, 모두 합쳐 5000개까지 넣을 수 있습니다(`Schedule.java` 38~39줄). 넘으면 400("하루에 일정은 50개까지 넣을 수 있어요.")입니다. 다른 날짜로 옮길 때도 그날의 개수를 봅니다(`CalendarService.java` 203줄). 예전에는 끝없이 넣을 수 있어서, 누가 일부러 쏟아부으면 VocaMaster와 같이 쓰는 MySQL이 커지고 느려질 수 있었습니다(독립 리뷰 F6). 개수를 세기 전에 회원 줄을 잠가서(163줄) 같은 순간에 여러 개를 넣어도 제한을 같이 넘지 못합니다. 달력을 읽을 때 "이 회원의 이 달 일정"을 표 전체를 넘기지 않고 바로 찾도록 색인(`user_id, schedule_date`, `Schedule.java` 27줄)도 걸었습니다. 내 PC의 MySQL에서 달력 질문의 실행 계획이 "표 전체 읽기(ALL)"에서 "색인으로 범위 읽기(range)"로 바뀐 것을 확인했습니다.
+일정은 한 사람이 시작 날짜마다 50개, 모두 합쳐 5000개까지 넣을 수 있습니다(`Schedule.java` 38~39줄). 넘으면 400("하루에 일정은 50개까지 넣을 수 있어요.")입니다. 다른 날짜로 옮길 때도 그날의 개수를 봅니다(`CalendarService.java` 203줄). 예전에는 끝없이 넣을 수 있어서, 누가 일부러 쏟아부으면 MySQL이 커지고 느려질 수 있었습니다(독립 리뷰 F6). 개수를 세기 전에 회원 줄을 잠가서(163줄) 같은 순간에 여러 개를 넣어도 제한을 같이 넘지 못합니다. 달력을 읽을 때 "이 회원의 이 달 일정"을 표 전체를 넘기지 않고 바로 찾도록 색인(`user_id, schedule_date`, `Schedule.java` 27줄)도 걸었습니다. 기존 시작일 조회에서는 이 색인으로 범위 읽기(range)를 확인했지만, 기간 겹침 조건을 추가한 조회는 같은 결과라고 단정할 수 없습니다.
 
 ## 남의 것을 건드리지 못하게
 
@@ -204,3 +251,5 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 ## 아직 없는 것
 
 알림은 05번 글에, 일정을 고치는 화면과 라벨 이름·색 바꾸기, 상황 바꾸기는 06번 글에 있습니다. 여러 요청이 동시에 오거나 답이 늦게 올 때 어떻게 막았는지는 08번 글에 있습니다.
+
+</details>

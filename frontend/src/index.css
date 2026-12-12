@@ -1,17 +1,401 @@
+/* 이 파일 한눈에 보기: index.css
+   main.tsx가 가져오는 공통 스타일이에요. CSS는 화면에서 어떤 요소를 어떻게 보이게 할지 적는 언어예요.
+   아래 @import는 Tailwind의 규칙을 불러와요. JSX의 className에서 쓰는 짧은 단어들을 빌드할 때 CSS로 만들어요.
+   예를 들어 dark:로 시작하는 규칙은 아래에서 지정한 .dark 요소 또는 그 안에서만 적용돼요.
+   로그인 카드처럼 이름을 직접 붙여 꾸민 부분은 App.css에도 있어요. */
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* 화면 글꼴과 아이콘은 우리 서버에서 직접 내려준다.
+   운영 서버의 CSP 는 default-src/style-src/font-src 'self' 라서 Google Fonts 같은 바깥 주소는 막힌다.
+   그래서 로컬(localhost)과 운영(https://smart-planner.duckdns.org)이 똑같이 보이도록 파일을 저장소에 둔다. */
+@font-face {
+  font-family: 'Alata';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/alata-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Alata';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/alata-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/instrument-sans-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Instrument Sans';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/fonts/instrument-sans-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Source Code Pro';
+  font-style: normal;
+  font-weight: 500 600;
+  font-display: swap;
+  src: url('/fonts/source-code-pro-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Material Symbols 아이콘 글꼴. 아이콘 이름(예: chevron_left)을 리가처로 그린다 */
+@font-face {
+  font-family: 'Material Symbols Outlined';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: block;
+  src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
+}
+
+/* 같은 색과 간격을 여러 부품이 나눠 쓰도록 이름을 정해요. --로 시작하면 재사용하는 값이에요.
+   한 칸의 색을 고쳤는데 다른 화면까지 달라진다면 같은 이름을 쓰고 있는지 함께 찾아보세요. */
+@theme {
+  /* Monochrome Black & White + Tonal Gray Foundation + TimeTree Color Label Markups */
+  --color-accent: #006C47;
+
+  /* Named Color Label Tokens from Design System (.md) */
+  --color-holiday-red: #7A2E32;
+  --color-on-holiday-red: #F8E5E6;
+  --color-amber-label: #6E5329;
+  --color-on-amber-label: #F5EAD8;
+  --color-lavender-label: #4C446E;
+  --color-on-lavender-label: #EAE6F7;
+  --color-plum-label: #663B57;
+  --color-on-plum-label: #F5E4EE;
+  --color-teal-label: #235C5E;
+  --color-on-teal-label: #E1F2F2;
+  --color-olive-label: #4A592F;
+  --color-on-olive-label: #ECF2E1;
+  --color-coral-label: #784436;
+  --color-on-coral-label: #F7E7E2;
+
+  /* Light Tokens (Pure White, Crisp Black, Neutral Gray, Muted Color Markups) */
+  --color-light-ink: #181A1A;
+  --color-light-on-ink: #FFFFFF;
+  --color-light-ink-hover: #2E3131;
+
+  --color-light-primary: #2B5B78;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #2B5B78;
+  --color-light-on-primary-container: #E2F0F8;
+  --color-light-primary-soft: #EEF4F8;
+  --color-light-on-primary-soft: #132C3C;
+
+  --color-light-secondary: #6E5329;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #6E5329;
+  --color-light-on-secondary-container: #F5EAD8;
+  --color-light-secondary-soft: #F7F2EA;
+  --color-light-on-secondary-soft: #3D2D14;
+
+  --color-light-tertiary: #006C47;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #2A6F58;
+  --color-light-on-tertiary-container: #E6F4EE;
+  --color-light-tertiary-soft: #E9F4EF;
+  --color-light-on-tertiary-soft: #0F2B21;
+
+  --color-light-error: #A6383B;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #F8E5E6;
+  --color-light-on-error-container: #7A2E32;
+
+  --color-light-background: #F9F9F9;
+  --color-light-on-background: #1A1C1C;
+  --color-light-surface: #F9F9F9;
+  --color-light-surface-dim: #DADAD9;
+  --color-light-surface-bright: #F4F4F4;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #F4F3F3;
+  --color-light-surface-container: #EEEEED;
+  --color-light-surface-container-high: #E8E8E7;
+  --color-light-surface-container-highest: #E2E2E2;
+  --color-light-on-surface: #1A1C1C;
+  --color-light-surface-variant: #E4E6E6;
+  --color-light-on-surface-variant: #555858;
+  --color-light-outline: #747777;
+  --color-light-outline-variant: #DCDCDC;
+  --color-light-inverse-surface: #181A1A;
+  --color-light-inverse-on-surface: #F9F9F9;
+  --color-light-inverse-primary: #6DB89C;
+
+  /* Dark Tokens (Obsidian Black, Neutral Charcoal Gray, Crisp White Ink, Muted Color Markups) */
+  --color-dark-ink: #F2F2F2;
+  --color-dark-on-ink: #121414;
+  --color-dark-ink-hover: #DCDCDC;
+
+  --color-dark-primary: #8AB8D4;
+  --color-dark-on-primary: #0E2533;
+  --color-dark-primary-container: #2B5B78;
+  --color-dark-on-primary-container: #E2F0F8;
+  --color-dark-primary-soft: #17232B;
+  --color-dark-on-primary-soft: #D6E8F3;
+
+  --color-dark-secondary: #D9B77E;
+  --color-dark-on-secondary: #2B1F0B;
+  --color-dark-secondary-container: #6E5329;
+  --color-dark-on-secondary-container: #F5EAD8;
+  --color-dark-secondary-soft: #241E14;
+  --color-dark-on-secondary-soft: #F0DFC4;
+
+  --color-dark-tertiary: #6DB89C;
+  --color-dark-on-tertiary: #0F2B21;
+  --color-dark-tertiary-container: #2A6F58;
+  --color-dark-on-tertiary-container: #E6F4EE;
+  --color-dark-tertiary-soft: #13251E;
+  --color-dark-on-tertiary-soft: #CFE9DE;
+
+  --color-dark-error: #D48B88;
+  --color-dark-on-error: #3A1517;
+  --color-dark-error-container: #7A2E32;
+  --color-dark-on-error-container: #F8E5E6;
+
+  --color-dark-background: #121414;
+  --color-dark-on-background: #E2E2E2;
+  --color-dark-surface: #121414;
+  --color-dark-surface-dim: #121414;
+  --color-dark-surface-bright: #161818;
+  --color-dark-surface-container-lowest: #0D0F0F;
+  --color-dark-surface-container-low: #1A1C1C;
+  --color-dark-surface-container: #1E2020;
+  --color-dark-surface-container-high: #282A2A;
+  --color-dark-surface-container-highest: #333535;
+  --color-dark-on-surface: #E2E2E2;
+  --color-dark-surface-variant: #2C2E2E;
+  --color-dark-on-surface-variant: #9FA3A3;
+  --color-dark-outline: #707474;
+  --color-dark-outline-variant: #2C2E2E;
+  --color-dark-inverse-surface: #E2E2E2;
+  --color-dark-inverse-on-surface: #121414;
+  --color-dark-inverse-primary: #2A6F58;
+
+  /* Typography (Alata + Instrument Sans + Noto Sans KR + Source Code Pro) */
+  --font-display: "Alata", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-headline: "Alata", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-title: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-body: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-label: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+  --font-mono: "Source Code Pro", "SFMono-Regular", Menlo, monospace;
+
+  /* Radius */
+  --radius-sm: 4px;
+  --radius-DEFAULT: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Spacing Gutters */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-section: 32px;
+  --spacing-page-margin: 24px;
+
+  /* Text Scale */
+  --text-display-lg: 2.25rem;
+  --text-display-lg--line-height: 2.75rem;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--font-weight: 400;
+
+  --text-headline-lg: 1.75rem;
+  --text-headline-lg--line-height: 2.25rem;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg--font-weight: 400;
+
+  --text-headline-md: 1.375rem;
+  --text-headline-md--line-height: 1.75rem;
+  --text-headline-md--letter-spacing: 0px;
+  --text-headline-md--font-weight: 400;
+
+  --text-title-lg: 1.0625rem;
+  --text-title-lg--line-height: 1.5rem;
+  --text-title-lg--font-weight: 600;
+
+  --text-title-md: 1rem;
+  --text-title-md--line-height: 1.375rem;
+  --text-title-md--font-weight: 600;
+
+  --text-title-sm: 0.875rem;
+  --text-title-sm--line-height: 1.25rem;
+  --text-title-sm--letter-spacing: 0px;
+  --text-title-sm--font-weight: 600;
+
+  --text-body-md: 0.875rem;
+  --text-body-md--line-height: 1.25rem;
+  --text-body-md--font-weight: 400;
+
+  --text-body-sm: 0.75rem;
+  --text-body-sm--line-height: 1rem;
+  --text-body-sm--letter-spacing: 0.1px;
+  --text-body-sm--font-weight: 400;
+
+  --text-label-lg: 0.875rem;
+  --text-label-lg--line-height: 1.25rem;
+  --text-label-lg--letter-spacing: 0.1px;
+  --text-label-lg--font-weight: 500;
+
+  --text-label-md: 0.75rem;
+  --text-label-md--line-height: 1rem;
+  --text-label-md--letter-spacing: 0.15px;
+  --text-label-md--font-weight: 600;
+
+  --text-label-sm: 0.6875rem;
+  --text-label-sm--line-height: 0.875rem;
+  --text-label-sm--letter-spacing: 0.4px;
+  --text-label-sm--font-weight: 600;
+
+  --text-mono-md: 0.8125rem;
+  --text-mono-md--line-height: 1.125rem;
+  --text-mono-md--font-weight: 500;
+
+  --text-mono-sm: 0.75rem;
+  --text-mono-sm--line-height: 1rem;
+  --text-mono-sm--font-weight: 500;
+
+  /* Transitions */
+  --transition-duration-state-change: 100ms;
+  --transition-duration-surface-enter: 220ms;
+  --transition-duration-surface-exit: 150ms;
+}
+
+.material-symbols-outlined {
+  font-family: 'Material Symbols Outlined';
+  font-weight: normal;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  word-wrap: normal;
+  -webkit-font-feature-settings: 'liga';
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+  font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+  user-select: none;
+}
+
+.material-symbols-filled {
+  font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 24;
+}
+
+/* Neutral Gray Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(116, 119, 119, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(116, 119, 119, 0.48);
+}
+
+/* @keyframes는 시간이 흐르는 동안의 중간 모양을 정해요. 이름을 animation에 연결해야 움직여요.
+   opacity는 얼마나 불투명한지 나타내요. 0은 안 보이고 1은 완전히 보여요. */
+@keyframes viewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes backdropEnter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-view-enter {
+  animation: viewEnter 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-backdrop-enter {
+  animation: backdropEnter 180ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+.animate-modal-enter {
+  animation: modalEnter 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* 기기에서 움직임 줄이기를 고른 사람에게 적용할 규칙이에요. 화면을 여는 기능은 그대로 유지해요. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-view-enter,
+  .animate-backdrop-enter,
+  .animate-modal-enter {
+    animation: none;
+  }
+}
+
+/* ===== smart-planner legacy palette (feature panels, auth forms) ===== */
 :root {
   --bg: #f4f5f7;
   --surface: #ffffff;
   --text: #16181d;
   --text-sub: #555c69;
-  --accent: #2457d6;
-
-  font-family: 'Noto Sans KR', system-ui, 'Malgun Gothic', sans-serif;
-  font-size: 16px;
-  line-height: 1.5;
-  color: var(--text);
-  background: var(--bg);
+  --accent: #2b5b78;
 }
 
 body {
   margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, 'Malgun Gothic', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
 }
+
+/* Date typography only: personal labels, event chips and time slots keep their own colors.
+   A selected/today marker can have an inverse background, so it needs a different red. */
+.kr-red-date { color: #ad2637; }
+.dark .kr-red-date { color: #ff9da4; }
+.kr-red-date-filled { color: #ffb3b8; }
+.dark .kr-red-date-filled { color: #982135; }

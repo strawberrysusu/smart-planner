@@ -1,3 +1,10 @@
+/* 이 파일 한눈에 보기: App.css
+   LoginForm.tsx의 className="card"를 찾고 아래 .card와 연결해 보세요. 점은 그 클래스가 붙은 요소를 고르라는 뜻이에요.
+   .card h1은 그 안의 큰 제목만 골라요. 중괄호 속에는 속성 이름과 값을 적어요. px은 화면 길이를 재는 단위예요.
+   margin은 테두리 바깥 간격이고 padding은 내용과 테두리 사이의 안쪽 여백이에요. var(--surface)는 정해 둔 색을 가져와요.
+   아래에도 같은 선택자가 있을 수 있어요. 적용 우선순위가 같으면 나중에 쓴 값이 이겨요. 맨 아래 .card 규칙도 같이 확인해요.
+   이전 달력과 메뉴의 규칙도 남아 있어요. 현재 월간 달력 모양은 ui/components/MonthView.tsx의 className도 살펴보세요. */
+
 /* ========== 로그인·가입 화면 (가운데 카드 하나) ========== */
 
 .card {
@@ -14,6 +21,7 @@
   font-size: 28px;
 }
 
+/* flex는 자식들을 순서대로 정렬하는 방법이에요. column은 세로로 쌓고, gap은 항목 사이 간격을 지정해요. */
 .card form {
   display: flex;
   flex-direction: column;
@@ -32,6 +40,7 @@
   cursor: pointer;
 }
 
+/* :disabled는 버튼을 누를 수 없는 동안에만 적용돼요. 실제 비활성 처리는 화면 코드의 disabled가 맡아요. */
 .card button:disabled {
   opacity: 0.6;
   cursor: default;
@@ -57,7 +66,9 @@
 
 /* ========== 공통: 입력칸, 버튼, 글자 ========== */
 
-label {
+/* 예전 화면(로그인·설문·기능 패널) 안에서만 라벨을 세로로 쌓는다.
+   pentask 화면은 Tailwind 로 배치하므로 이 규칙이 끼어들면 안 된다. */
+:where(.card, .survey, .feature-shell) label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -265,7 +276,8 @@ button:disabled {
   color: var(--accent);
 }
 
-/* PC: 왼쪽에 세로로 선 메뉴 */
+/* 아래 @media는 화면 폭 조건에 맞을 때만 안쪽 규칙을 적용해요. 창 너비를 바꿔 보면 차이를 볼 수 있어요.
+   예전 메뉴의 배치예요. 현재 로그인 뒤 사이드바는 ui/components/SidebarContent.tsx에 있어요. */
 @media (min-width: 768px) {
   .app {
     display: flex;
@@ -433,9 +445,13 @@ button:disabled {
   background: var(--accent);
 }
 
-.cell.outside .cell-day {
+.cell.outside .cell-day:not(.kr-red-date) {
   color: #8a909c;
 }
+
+/* This older month grid uses light surfaces even inside the dark planner. */
+.month .kr-red-date { color: #ad2637; }
+.month .cell-day.today.kr-red-date { color: #ffb3b8; background: #571525; }
 
 /* 날짜 칸 안의 라벨 */
 .tag {
@@ -1505,3 +1521,355 @@ a.menu-item {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* ========== pentask(heart-calendar) 껍데기 위에 얹은 기존 기능 화면 ========== */
+
+.planner-root {
+  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 다른 탭 때문에 계정이 바뀌었을 때 위쪽에 잠깐 뜨는 안내 */
+.planner-banner {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  width: min(560px, calc(100vw - 32px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #fdf0e6;
+  color: var(--text);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(22, 24, 29, 0.16);
+}
+
+.planner-banner p {
+  margin: 0;
+  flex: 1 1 220px;
+  font-size: 14px;
+}
+
+/* TopBar 안에 들어간 알림 종: 바깥 기준 위치를 그대로 쓰지 않고 그 자리에 놓는다 */
+.topbar-bell .bell {
+  position: static;
+}
+
+.topbar-bell .bell-panel {
+  top: 44px;
+  right: 0;
+  left: auto;
+  z-index: 50;
+}
+
+/* 목표·면접·추천·설정·팀 관리 같은 기존 화면을 덮는 판 */
+.feature-shell {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.feature-shell-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.feature-close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 61;
+  min-height: 40px;
+  padding: 0 18px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #181a1a;
+  border: none;
+  border-radius: 999px;
+  box-shadow: 0 4px 14px rgba(22, 24, 29, 0.2);
+}
+
+/* 기능 패널 위쪽의 "닫기" 버튼 자리를 비워 둔다 */
+.feature-shell .page-head {
+  padding-right: 104px;
+}
+
+/* TopBar 안의 종은 다른 아이콘 버튼과 같은 크기·모양으로 */
+.topbar-bell .bell-button {
+  width: 36px;
+  height: 36px;
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: 9999px;
+}
+
+.topbar-bell .bell-button:hover {
+  background: rgba(120, 120, 120, 0.12);
+}
+
+/* ========== 로그인·가입·설문도 pentask 화면과 같은 결로 ========== */
+
+.card,
+.survey {
+  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+}
+
+.card {
+  max-width: 420px;
+  margin: clamp(32px, 9vh, 96px) auto 48px;
+  padding: 32px 28px;
+  background: #ffffff;
+  border: 1px solid #e2e2e2;
+  border-radius: 20px;
+  box-shadow: 0 12px 32px rgba(22, 24, 29, 0.08);
+}
+
+.card h1,
+.survey h1 {
+  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+  color: #181a1a;
+}
+
+.card h1 {
+  margin-bottom: 20px;
+  font-size: 30px;
+}
+
+/* 로그인 버튼과 구분되도록 체험 링크는 옅은 바탕에 놓아요. Tab 키로 선택하면 윤곽선이 보여요. */
+.card .java-practice-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--color-light-primary-soft);
+  word-break: keep-all;
+}
+
+.dark .card .java-practice-link {
+  color: var(--color-dark-on-primary-soft);
+  background: var(--color-dark-primary-soft);
+}
+
+.java-practice-link .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.java-practice-link #java-practice-hint {
+  margin-left: auto;
+  font-size: 0.8125rem;
+}
+
+.java-practice-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.java-practice-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* flex는 자식들을 순서대로 정렬하는 방법이에요. column은 세로로 쌓고, gap은 항목 사이 간격을 지정해요. */
+.card form {
+  gap: 14px;
+}
+
+.card .remember-login {
+  min-height: 32px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.card .remember-login input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: #181a1a;
+}
+
+.card .remember-login input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.remember-login-help {
+  margin: 2px 0 0;
+  color: var(--text-sub);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.card form button[type='submit'] {
+  min-height: 46px;
+  padding: 0 20px;
+  font-weight: 600;
+  color: #ffffff;
+  background: #181a1a;
+  border-radius: 9999px;
+}
+
+.card form button[type='submit']:hover {
+  background: #2f3232;
+}
+
+.card button.link {
+  margin-top: 14px;
+  color: #555c69;
+}
+
+.card button.link:hover {
+  color: #181a1a;
+}
+
+.notice {
+  background: #f4f4f4;
+  border-radius: 12px;
+}
+
+.card input,
+.survey input {
+  background: #fbfbfb;
+  border-color: #dadad9;
+  border-radius: 12px;
+}
+
+.card input:focus,
+.survey input:focus {
+  outline: none;
+  border-color: #181a1a;
+  box-shadow: 0 0 0 3px rgba(24, 26, 26, 0.1);
+}
+
+.survey {
+  max-width: 680px;
+  padding: 40px 20px 72px;
+}
+
+.survey legend {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.survey .choices {
+  gap: 12px;
+}
+
+.survey .choice {
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #e2e2e2;
+  border-radius: 16px;
+}
+
+.survey .choice.on {
+  background: #f4f4f4;
+  border-color: #181a1a;
+}
+
+.survey .choice input {
+  accent-color: #181a1a;
+}
+
+.survey .btn-primary {
+  min-height: 46px;
+  padding: 0 24px;
+  background: #181a1a;
+  border-radius: 9999px;
+}
+
+/* 기능 패널(목표·면접·추천·설정·팀)도 검정·회색 중심으로 */
+.feature-shell .page-head h1 {
+  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.02em;
+}
+
+.feature-shell .panel {
+  background: #ffffff;
+  border: 1px solid #e6e6e6;
+}
+
+.feature-shell .btn-primary {
+  background: #181a1a;
+  border-radius: 9999px;
+}
+
+.feature-shell .btn-primary:hover {
+  background: #2f3232;
+}
+
+.feature-shell .btn-secondary,
+.feature-shell .icon-button {
+  background: #ffffff;
+  border-color: #dadad9;
+  border-radius: 9999px;
+}
+
+
+/* 팀 관리: 작은 카드가 아니라 내 달력처럼 화면을 꽉 채우는 레이아웃 */
+@media (min-width: 768px) {
+  .feature-shell.feature-shell-wide {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .feature-shell-wide .feature-shell-inner {
+    max-width: none;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+    padding: 16px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+/* 로그인 카드 안에서 Google 버튼이 차지할 자리예요. :empty는 자식이 없는 상태,
+   :not(:empty)는 외부 버튼이 실제로 들어온 뒤예요. :focus-visible은 키보드로 옮긴 초점을 알아보기 쉽게 해요. */
+.card .google-auth {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e2e2;
+}
+.google-auth > p { margin: 8px 0; }
+.google-button-host:not(:empty) { display: flex; margin: 12px 0; }
+.card .google-button-host { justify-content: center; }
+.card .google-auth button.btn-secondary {
+  color: #181a1a;
+  background: #fff;
+  border: 1px solid #b9bdc4;
+}
+.card .google-auth .google-login-entry {
+  width: 100%; min-height: 46px; margin: 0; padding: 0 16px;
+  border-radius: 9999px; font-weight: 600; letter-spacing: normal;
+}
+.card .google-auth .google-login-entry:not(:disabled):hover { background: #f5f6f7; }
+.card .google-auth .google-login-entry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card .google-auth .google-login-entry:disabled { opacity: 1; color: #646970; border-color: #c6c9cf; background: #f3f4f5; cursor: not-allowed; }

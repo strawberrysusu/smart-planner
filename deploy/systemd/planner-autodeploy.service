@@ -1,0 +1,16 @@
+# 자동 배포 한 번 (deploy/auto-deploy.sh). planner-autodeploy.timer 가 1분마다 부른다
+# 놓을 곳: /etc/systemd/system/planner-autodeploy.service
+[Unit]
+Description=smart-planner auto deploy (pull the latest build from GitHub)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/smart-planner
+ExecStart=/home/ubuntu/smart-planner/auto-deploy.sh
+# 내려받기 + 백업 + 켜지기 기다리기 + 되돌리기까지 넉넉히
+TimeoutStartSec=900
+Nice=10

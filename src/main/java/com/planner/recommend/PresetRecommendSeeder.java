@@ -1,37 +1,103 @@
+// ====================================================================================
+// 이 파일 한눈에 보기: PresetRecommendSeeder.java
+// ====================================================================================
+// [한마디로]
+// 서버가 켜질 때 "상황별 기본 추천 항목"을 DB 에 한 번 채워 넣는 파일이에요.
+// 식당으로 치면, 가게 문을 열기 전에 기본 메뉴판을 인쇄해서 진열대에 올려 두는 일이에요.
+//
+// [왜 필요한가요]
+// 새로 가입한 사람이 추천 화면을 처음 열었을 때 보여 줄 기본 목록의 원본이 필요해요.
+// 이 파일이 없으면 preset_recommend_items 표가 비어 있어서, 처음 연 사람에게 줄 것이 없어요.
+//
+// [사이트에서 언제 실행되나요]
+// 사용자가 누르는 것과는 상관없이, 서버가 켜질 때 한 번 실행돼요.
+// 이미 표에 줄이 있으면 아무것도 하지 않아요.
+//
+// [앞뒤로 이어지는 파일]
+// 서버 시작(스프링) → 이 파일의 run 메서드 → PresetRecommendItemRepository → DB 의 표
+// 만들어 넣는 것은 PresetRecommendItem 카드예요.
+//
+// [이 파일에 나오는 낯선 말]
+// - 시더(Seeder): "씨앗을 심는 사람"이라는 뜻이에요. 처음 쓸 데이터를 미리 넣어 두는 코드예요.
+// - ApplicationRunner: 서버가 다 켜진 직후에 run 메서드를 한 번 실행해 달라는 약속이에요.
+// - @Component: "이 클래스의 객체를 스프링이 하나 만들어서 보관해 달라"는 이름표예요.
+// - 생성자 주입: 필요한 객체를 우리가 new 로 만들지 않고, 스프링이 생성자에 넣어 주는 것이에요.
+// - List: 같은 종류를 줄 세워 담는 목록이에요.
+//
+// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
+// ====================================================================================
+
+// 이 파일은 com.planner.recommend 폴더(패키지)에 있어요.
+// 추천 화면에 필요한 파일을 모아 둔 곳이에요.
 package com.planner.recommend;
 
 import java.util.ArrayList;
 import java.util.List;
 
+// [가져오기(import)]
+// - ApplicationArguments: 서버를 켤 때 받은 옵션 묶음 (이 파일에서는 쓰지 않고 자리만 채워요)
+// - ApplicationRunner: 서버가 켜진 직후에 실행되는 코드라는 표시
+// - Component: 스프링이 객체를 만들어 보관해 달라는 이름표(@Component)
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-// 서버가 켜질 때 한 번 실행되어, preset_recommend_items 표가 비어 있으면 상황별 기본 추천 항목을 채워 넣는다.
-// 표에 이미 줄이 있으면 아무것도 하지 않는다 (PresetLabelSeeder 와 같은 방식).
-// 그래서 아래 목록을 고친 뒤 반영하려면 Workbench 에서 preset_recommend_items 표를 비우고 서버를 다시 켜야 한다.
-// 이미 추천 화면을 연 회원은 그때 복사한 자기 목록을 그대로 쓴다 (새 목록은 그 뒤에 처음 여는 회원부터 받는다)
+// 서버가 켜질 때 한 번 실행되어, preset_recommend_items 표가 비어 있으면
+// 상황별 기본 추천 항목을 채워 넣어요.
+// 표에 이미 줄이 있으면 아무것도 하지 않아요 (PresetLabelSeeder 와 같은 방식).
+//
+// 그래서 아래 목록을 고친 뒤 반영하려면
+// Workbench(DB 를 눈으로 보고 만지는 프로그램)에서 preset_recommend_items 표를 비우고
+// 서버를 다시 켜야 해요.
+// 이미 추천 화면을 연 회원은 그때 복사한 자기 목록을 그대로 써요.
+// (새 목록은 그 뒤에 처음 여는 회원부터 받아요.)
+//
+// @Component: 스프링이 이 표시를 보면 서버가 켜질 때 이 클래스의 객체를 하나 만들어 둬요.
+// implements ApplicationRunner 는 "서버가 다 켜지면 내 run 메서드를 불러 주세요"라는 약속이에요.
+// 이 두 가지가 있어서 우리 코드 어디에서도 run 을 직접 부르지 않아도 한 번 실행돼요.
 @Component
 public class PresetRecommendSeeder implements ApplicationRunner {
 
+    // DB 의 기본 추천 항목 표를 읽고 쓰는 창고 담당이에요.
+    // final 은 한 번 정하면 바꿀 수 없다는 표시예요.
     private final PresetRecommendItemRepository presetRecommendItemRepository;
 
+    // 생성자예요. 스프링이 서버를 켤 때 창고 담당 객체를 만들어서 여기에 넣어 줘요(주입).
+    // 받은 것을 위의 칸에 담아 두고, 아래 run 에서 써요.
     public PresetRecommendSeeder(PresetRecommendItemRepository presetRecommendItemRepository) {
         this.presetRecommendItemRepository = presetRecommendItemRepository;
     }
 
+    // ------------------------------------------------------------------------------
+    // run: 기본 추천 항목 채우기
+    // ------------------------------------------------------------------------------
+    // [하는 일] 표가 비어 있으면 네 가지 상황의 기본 목록 두 개씩을 만들어 저장해요.
+    // [언제 불리나요] 서버가 켜질 때 스프링이 한 번 불러 줘요.
+    // [받는 것] args = 서버를 켤 때 받은 옵션 묶음. 이 파일에서는 쓰지 않아요.
+    // [돌려주는 것] 없어요(void). 저장만 하고 끝나요.
+    //
+    // @Override: 위의 ApplicationRunner 가 정해 둔 run 을 우리 방식으로 채웠다는 표시예요.
     @Override
     public void run(ApplicationArguments args) {
+        // 1단계. 표에 이미 줄이 하나라도 있으면 아무것도 하지 않고 돌아가요.
+        // 서버를 켤 때마다 같은 항목이 또 들어가면 안 되기 때문이에요.
+        // (문법) count() 는 표의 줄 수예요. return 은 "여기서 메서드를 끝낸다"예요.
         if (presetRecommendItemRepository.count() > 0) {
             return;
         }
 
+        // 2단계. 저장할 카드들을 모아 둘 빈 목록을 만들어요.
+        // 아래 add 가 여기에 하나씩 쌓고, 맨 끝에서 한꺼번에 저장해요.
         List<PresetRecommendItem> rows = new ArrayList<>();
+
+        // 3단계. 상황마다 목록 두 개씩을 쌓아요.
+        // add(모음, 상황, 목록 이름, 항목들...) 모양이에요. 항목은 적은 순서대로 순서 번호가 매겨져요.
 
         // 교대 근무: 근무 앞뒤에 먹기 부담 없는 식사(나이트 근무 포함)와 쉬는 날 할 일
         add(rows, "SHIFT_WORKER", "근무 전후 식사",
                 "나이트 전 든든한 비빔밥", "퇴근 후 따뜻한 야채죽", "계란말이 김밥", "닭가슴살 샐러드", "고구마와 우유",
                 "바나나와 그릭요거트", "소고기 미역국 정식", "따뜻한 우동 한 그릇", "두부조림 도시락", "오트밀 한 그릇");
+        // 같은 상황의 둘째 목록이에요. 순서 번호는 첫 목록 다음부터 이어져요.
         add(rows, "SHIFT_WORKER", "쉬는 날 할 일",
                 "암막 커튼 치고 푹 자기", "낮에 30분 걸으며 햇볕 쬐기", "다음 근무표 확인하기", "일주일 치 장보기",
                 "밀린 빨래 돌리기", "20분 스트레칭", "친구와 점심 약속 잡기", "보고 싶던 영화 한 편 보기",
@@ -41,6 +107,7 @@ public class PresetRecommendSeeder implements ApplicationRunner {
         add(rows, "STUDENT", "오늘 뭐 먹지",
                 "학식 오늘의 메뉴", "김치찌개", "제육덮밥", "마라탕", "떡볶이와 순대", "돈가스", "쌀국수", "편의점 도시락",
                 "햄버거 세트", "비빔밥");
+        // 같은 상황의 둘째 목록이에요. 순서 번호는 첫 목록 다음부터 이어져요.
         add(rows, "STUDENT", "공강 시간 할 일",
                 "도서관에서 과제 30분", "오늘 들은 수업 복습하기", "시험 범위 정리하기", "팀플 단톡방 확인하기",
                 "장학금 공지 확인하기", "캠퍼스 한 바퀴 산책", "학교 헬스장 가기", "다음 학기 수강 계획 세우기",
@@ -50,6 +117,7 @@ public class PresetRecommendSeeder implements ApplicationRunner {
         add(rows, "OFFICE_WORKER", "점심 메뉴",
                 "김치찌개 백반", "순두부찌개", "칼국수", "돈가스", "쌀국수", "제육볶음", "초밥", "샐러드 도시락", "부대찌개",
                 "짬뽕");
+        // 같은 상황의 둘째 목록이에요. 순서 번호는 첫 목록 다음부터 이어져요.
         add(rows, "OFFICE_WORKER", "퇴근 후 할 일",
                 "헬스장에서 30분 운동", "동네 한 바퀴 산책", "읽던 책 20쪽 읽기", "내일 할 일 세 가지 적기",
                 "친구에게 안부 전화하기", "드라마 한 편 보기", "영어 공부 20분", "반신욕 하기", "내일 도시락 싸기",
@@ -59,23 +127,41 @@ public class PresetRecommendSeeder implements ApplicationRunner {
         add(rows, "JOB_SEEKER", "저녁 메뉴",
                 "김치볶음밥", "된장찌개", "닭가슴살 덮밥", "계란 넣은 라면", "참치마요 덮밥", "카레라이스", "순댓국",
                 "제육덮밥", "떡볶이", "편의점 김밥과 컵라면");
+        // 같은 상황의 둘째 목록이에요. 순서 번호는 첫 목록 다음부터 이어져요.
         add(rows, "JOB_SEEKER", "오늘 할 일",
                 "자기소개서 한 문단 고치기", "채용 공고 세 개 찾아보기", "지원한 회사 일정 정리하기",
                 "면접 예상 질문 하나 답해 보기", "영어 단어 30개 외우기", "자격증 문제 20개 풀기", "포트폴리오 한 장 다듬기",
                 "관심 회사 기사 찾아 읽기", "스터디 과제 하기", "30분 산책으로 머리 식히기");
 
+        // 4단계. 쌓아 둔 카드를 DB 에 한꺼번에 저장해요. saveAll 은 목록 전체를 저장해 줘요.
         presetRecommendItemRepository.saveAll(rows);
     }
 
-    // 한 상황의 한 목록에 항목들을 차례로 더한다.
-    // 순서 번호는 그 상황 안에서 이어서 매긴다 (첫 목록 1~10, 둘째 목록 11~20). 그래서 목록 순서도 적은 순서와 같다
+    // ------------------------------------------------------------------------------
+    // add: 한 목록에 항목들을 쌓기
+    // ------------------------------------------------------------------------------
+    // [하는 일] 한 상황의 한 목록에 항목들을 차례로 더해요.
+    // 순서 번호는 그 상황 안에서 이어서 매겨요. (첫 목록 1~10, 둘째 목록 11~20)
+    // 그래서 목록의 순서도 위에 적은 순서와 같아요.
+    // [언제 불리나요] 위의 run 이 목록마다 한 번씩 불러요.
+    // [받는 것] rows = 카드를 쌓아 두는 목록, situation = 상황, category = 목록 이름,
+    //   titles = 항목 이름들 (예: "김치찌개", "제육덮밥")
+    // [돌려주는 것] 없어요(void). rows 에 직접 더해 넣어요.
+    //
+    // (문법) String... titles 의 ... 는 "글자를 몇 개든 쉼표로 이어서 넘길 수 있다"는 뜻이에요.
+    // 안에서는 글자들의 묶음처럼 쓰여요. static 은 객체를 만들지 않고도 쓸 수 있다는 표시예요.
     private static void add(List<PresetRecommendItem> rows, String situation, String category, String... titles) {
+        // 1단계. 이 상황에 이미 쌓인 카드가 몇 장인지 세어서 order(순서 번호)의 출발점으로 삼아요.
+        // 같은 상황의 앞 목록이 10장이면 이 목록은 11번부터 시작해요.
+        // (문법) for (A row : rows) 는 rows 의 카드를 하나씩 꺼내 row 라고 부르며 반복해요.
+        // equals 는 두 글자가 같은지 비교해요.
         int order = 0;
         for (PresetRecommendItem row : rows) {
             if (row.getSituation().equals(situation)) {
                 order++;
             }
         }
+        // 2단계. 항목 이름을 하나씩 꺼내, 번호를 1 올리고 새 카드를 만들어 rows 에 쌓아요.
         for (String title : titles) {
             order++;
             rows.add(new PresetRecommendItem(situation, category, title, order));

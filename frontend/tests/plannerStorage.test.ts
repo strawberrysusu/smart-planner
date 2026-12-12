@@ -1,0 +1,77 @@
+// 같은 브라우저를 두 사람이 번갈아 쓰는 상황이에요. 실제 회원 대신 임의의 열쇠 두 개를 만들어요.
+// 암호화와 복호화에는 Node가 제공하는 Web Crypto를 실제로 사용해요.
+import assert from 'node:assert/strict'
+import test, { after, beforeEach } from 'node:test'
+import { Window } from 'happy-dom'
+import { initialPlanner, LocalChangeConflict, openPlannerStore } from '../src/plannerStorage.ts'
+
+const win = new Window({ url: 'http://localhost/' })
+const storage = win.localStorage
+beforeEach(() => storage.clear())
+after(() => win.happyDOM.close())
+
+const account = (userId: number) => ({
+  userId, key: btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))),
+})
+const first = account(1)
+const other = account(2)
+const data = {
+  ...initialPlanner(), pinnedMemo: '나만 볼 고정 메모 한글 🌙', dailyCapacity: 13,
+  tasks: [{ ...initialPlanner().tasks[0], title: '내 개인 할 일' }],
+  taskLists: [{ ...initialPlanner().taskLists[0], title: '내 개인 목록' }],
+  walkAdded: true, showHolidays: false, isDark: true,
+}
+
+test('로그인 계정만 내 자료를 다시 열고, 작성자 없는 예전 자료는 읽거나 지우지 않는다', async () => {
+  storage.setItem('pentask_pinned_memo_v6', '이전 글')
+  storage.setItem('pentask_tasks_v7', JSON.stringify([{ title: '예전 일정' }]))
+  storage.setItem('pentask_schedule_notes_v1', JSON.stringify({ 'personal:1': '예전 설명' }))
+  const a = await openPlannerStore(1, first, storage)
+  assert.deepEqual(a.initial, initialPlanner())
+  await a.save(a.initial)
+  assert.equal(storage.length, 3)
+  await a.save(data)
+  assert.equal(storage.length, 4)
+  const raw = storage.getItem(storage.key(3)!)!
+  for (const text of [first.key, data.pinnedMemo, data.tasks[0].title, data.taskLists[0].title]) {
+    assert.ok(!raw.includes(text))
+  }
+  const b = await openPlannerStore(2, other, storage)
+  assert.deepEqual(b.initial, initialPlanner())
+  await b.save({ ...b.initial, tasks: [], pinnedMemo: '다른 계정의 메모' })
+  assert.deepEqual((await openPlannerStore(1, first, storage)).initial, data)
+  assert.deepEqual((await openPlannerStore(2, other, storage)).initial.tasks, [])
+  assert.equal(storage.getItem('pentask_pinned_memo_v6'), '이전 글')
+  assert.equal(storage.getItem('pentask_tasks_v7'), JSON.stringify([{ title: '예전 일정' }]))
+  assert.equal(storage.getItem('pentask_schedule_notes_v1'), JSON.stringify({ 'personal:1': '예전 설명' }))
+})
+
+test('다른 탭의 늦은 응답을 거부하고, DB 재생성으로 번호가 같아져도 열쇠가 다르면 구분한다', async () => {
+  await assert.rejects(openPlannerStore(1, other, storage))
+  await assert.rejects(openPlannerStore(1, { userId: 1, key: '' }, storage))
+  await (await openPlannerStore(1, first, storage)).save(data)
+  assert.deepEqual((await openPlannerStore(1, account(1), storage)).initial, initialPlanner())
+})
+
+test('연속 저장은 마지막 입력을 남기고, 다른 탭의 오래된 변경으로 덮어쓰지 않는다', async () => {
+  const a = await openPlannerStore(1, first, storage)
+  const stale = await openPlannerStore(1, first, storage)
+  const cleared = { ...data, pinnedMemo: '', tasks: [] }
+  await Promise.all([a.save(data), a.save({ ...data, pinnedMemo: '가'.repeat(15000) }), a.save(cleared)])
+  await assert.rejects(stale.save(data), LocalChangeConflict)
+  assert.deepEqual((await openPlannerStore(1, first, storage)).initial, cleared)
+})
+
+test('손상된 자료를 덮지 않고, 읽기 금지나 저장 공간 부족을 성공으로 처리하지 않는다', async () => {
+  await (await openPlannerStore(1, first, storage)).save(data)
+  const key = storage.key(0)!
+  const raw = storage.getItem(key)!
+  const corrupted = (raw.startsWith('A') ? 'B' : 'A') + raw.slice(1)
+  storage.setItem(key, corrupted)
+  await assert.rejects(openPlannerStore(1, first, storage))
+  assert.equal(storage.getItem(key), corrupted)
+  const blocked = { getItem() { throw Error('읽기 금지') } } as unknown as Storage
+  await assert.rejects(openPlannerStore(1, first, blocked), /읽기 금지/)
+  const full = { getItem: () => null, setItem() { throw Error('용량 부족') } } as unknown as Storage
+  await assert.rejects((await openPlannerStore(1, first, full)).save(data), /용량 부족/)
+})
