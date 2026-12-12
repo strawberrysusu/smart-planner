@@ -9,9 +9,10 @@
 // 중괄호로 묶은 이름과 값의 모음을 객체라고 해요. schedule.title은 일정 객체 안의 제목을 읽어요.
 // import type은 값의 모양만 빌려오고, import로 가져온 함수는 아래에서 실제로 실행해요.
 
+import { OTHER_ID } from '../../dayLabelChoices'
 import { estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
 import type { CalendarEvent } from '../types/calendar'
-import type { ScheduleDetails } from '../../types'
+import type { DayLabel, Label, ScheduleDetails } from '../../types'
 import { minutesToTime, safeMeetingUrl, timeToMinutes } from '../utils/calendarUtils'
 
 // 서버가 준 일정·라벨을 heart-calendar 모양(CalendarEvent)으로 옮기는 도구.
@@ -31,16 +32,50 @@ export type EventSource = ScheduleDetails & {
   remindMinutes?: number | null
 }
 
-// 날짜 하나에 붙은 라벨 (없으면 undefined)
+const OTHER_LABEL: Label = { id: OTHER_ID, name: '기타', color: 'gray' }
+
+// '기타'(-1)는 목록에 없는 날에도 날짜 기록만으로 이름과 색을 정할 수 있어요.
+function customDayLabel(day: DayLabel, base?: Label) {
+  const name = day.customName?.trim()
+  const color = day.customColor?.trim()
+  if (!name && !color) return undefined
+  return {
+    id: day.labelId,
+    name: name || base?.name || OTHER_LABEL.name,
+    color: color || base?.color || OTHER_LABEL.color,
+    isCustom: true,
+  }
+}
+
 export function labelOn(
-  labels: { id: number; name: string; color: string }[],
-  dayLabels: { date: string; labelId: number }[],
-  date: string
-) {
-  // find는 조건에 맞는 첫 항목을 찾아요. d => d.date === date는 날짜가 정확히 같은지 묻는 짧은 함수예요.
-  // 날짜에 연결한 번호가 없거나 번호에 해당하는 라벨을 못 찾으면 undefined(찾은 값 없음)가 돼요.
-  const dayLabel = dayLabels.find((d) => d.date === date)
-  return dayLabel ? labels.find((l) => l.id === dayLabel.labelId) : undefined
+  labels: Label[],
+  dayLabels: DayLabel[],
+  date: string,
+  scope: 'personal' | 'team' = 'personal'
+): (Label & { isCustom?: boolean }) | undefined {
+  const day = dayLabels.find((d) => d.date === date)
+  if (!day) return undefined
+  const base = labels.find((l) => l.id === day.labelId) ?? (day.labelId === OTHER_ID ? OTHER_LABEL : undefined)
+  // 팀원 목록과 일정 상세 모두 개인용 이름·색을 사용하지 않아요.
+  if (scope === 'team') return day.labelId === OTHER_ID ? OTHER_LABEL : base
+  return base && (customDayLabel(day, base) ?? base)
+}
+
+// 날짜 목록을 받으면 일정이 없는 날에도 배지를 보여 줘요. 빈 배열은 필터로 모두 숨긴 경우예요.
+// 목록이 없을 때만 일정의 시작일로 보충해요. 여러 날에 걸쳐도 다음 날로 라벨을 복사하지 않아요.
+export function customLabelsByDate(events: CalendarEvent[], dayLabels?: DayLabel[]) {
+  const badges = new Map<string, Pick<Label, 'name' | 'color'>>()
+  if (dayLabels) {
+    for (const day of dayLabels) {
+      const custom = customDayLabel(day)
+      if (custom) badges.set(day.date, custom)
+    }
+  } else {
+    for (const ev of events) {
+      if (ev.customLabelName) badges.set(ev.date, { name: ev.customLabelName, color: ev.customLabelColor ?? 'gray' })
+    }
+  }
+  return badges
 }
 
 // 일정 하나를 화면 모양으로. endTime 이 없으면 시작 + 1시간으로 채운다.
@@ -49,7 +84,7 @@ export function labelOn(
 // eventId는 달력에서 구별할 이름, memberId는 누구의 일정인지 필터에서 쓸 번호예요.
 export function makeEvent(
   schedule: EventSource,
-  label: { id: number; color: string } | undefined,
+  label: { id: number; color: string; name?: string; isCustom?: boolean } | undefined,
   memberId: string,
   notes: Record<string, string>,
   eventId: string
@@ -62,10 +97,15 @@ export function makeEvent(
   // 팀에서 구체적인 정보가 가려진 일정은 원래 번호를 알 수 없어요. 제목에는 서버가 공개한 문구를 그대로 써요.
   // ?.는 라벨이 없을 때 color를 읽다가 멈추지 않게 해요. 빈 일정 색은 || 뒤의 undefined로 처리해요.
   const hidden = schedule.id === null || schedule.id === undefined
+  // 개인 라벨이 실수로 팀 카드에 넘어와도 이름, 색, 아이콘, 부담 계산에 남기지 않아요.
+  const personal = !hidden && eventId === 's-' + schedule.id
+  if (!personal && (label?.isCustom || label?.id === OTHER_ID)) {
+    label = label.id === OTHER_ID ? OTHER_LABEL : undefined
+  }
   const dayColor = label?.color ?? 'gray'
   const eventColor = hidden ? undefined : schedule.eventColor || undefined
   // 본인 달력의 's-17'처럼 원본 번호가 맞아야 예전 메모를 찾아요. 같은 숫자가 들어간 팀 카드에 붙지 않게 해요.
-  const local = !hidden && eventId === 's-' + schedule.id ? notes['personal:' + schedule.id] : undefined
+  const local = personal ? notes['personal:' + schedule.id] : undefined
   const themeLayer = labelLayer(dayColor)
   // 새 객체를 만들어 돌려줘요. 예를 들어 아래의 endTime, 한 단어는 endTime: endTime, 과 같은 뜻이에요.
   return {
@@ -81,6 +121,7 @@ export function makeEvent(
     // 부담 계산과 필터 분류에는 날짜 라벨을 쓰고, 카드 색은 개별 일정 색이 있으면 그쪽을 우선해요.
     layer: themeLayer,
     calendarId: label ? String(label.id) : 'none',
+    ...(label?.isCustom && { customLabelName: label.name, customLabelColor: dayColor }),
     colorLabel: labelColorKey(eventColor ?? dayColor),
     members: [memberId],
     spoons: estimateSpoons(themeLayer, schedule.startTime, schedule.endTime ?? '', isAllDay, schedule.date, schedule.endDate),

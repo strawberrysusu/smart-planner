@@ -34,13 +34,13 @@ type Props = {
   onStale: () => Promise<LabelSetting[] | null> // 라벨 목록을 다시 받아 온다 (받아 온 목록을 돌려준다. 못 받으면 null)
 }
 
-// 404(없는 라벨)·409(목록이 바뀜, 같은 이름, 20개, 화면이 본 것과 지금이 다름)는 다른 탭에서 라벨이 바뀌었을 수 있다는 뜻
+// 404(없는 라벨)·409(목록이 바뀜, 같은 이름, 화면이 본 것과 지금이 다름)는 다른 탭에서 라벨이 바뀌었을 수 있다는 뜻
 // 계정 자체가 바뀐 경우에는 App에서 다시 확인해요. 라벨 목록만 다시 받는 경우와 구분해요.
 function isStaleAnswer(result: ApiResult<unknown>) {
   return (result.status === 404 || result.status === 409) && result.code !== ACCOUNT_CHANGED
 }
 
-// 설정의 "라벨 관리": 이름·색 바꾸기, 새로 만들기, 지우기, 순서 바꾸기.
+// 설정의 "라벨 관리": 이름·색 바꾸기, 지우기, 순서 바꾸기.
 // 고치기·지우기·순서 바꾸기는 이 화면이 본 것(이름과 색, 붙은 날짜 수, 순서)을 같이 보낸다. 설정을 연 뒤 다른 화면에서 바뀌었으면
 // 서버가 아무것도 바꾸지 않고 409 로 답하고, 이 화면은 목록을 다시 받아 지금 값을 보여 준 뒤 사람이 다시 고르게 한다 (Codex 3차 9·10번)
 function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: Props) {
@@ -55,18 +55,15 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
   // 입력할 때 처음 본 값까지 바꾸면 두 값을 대조할 기준이 사라져요.
   const [editFrom, setEditFrom] = useState({ name: '', color: 'blue' })
   const [editNotice, setEditNotice] = useState('')
-  // 새 라벨 칸
-  const [newName, setNewName] = useState('')
-  const [newColor, setNewColor] = useState('blue')
   // 서버에 보내는 동안 true. 버튼을 여러 번 누르지 못하게 한다
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
   // 서버에 보내고, 성공하면 돌려받은 목록으로 바꾼다. 실패하면 까닭을 보여 준다. 서버의 답을 그대로 돌려준다
-  // 만들기(POST), 수정·정렬(PUT), 지우기(DELETE)가 같이 쓰는 요청 함수예요.
+  // 수정·정렬(PUT), 지우기(DELETE)가 같이 쓰는 요청 함수예요.
   // path는 주소, body는 보낼 내용, done은 성공했을 때 보여 줄 문장이에요.
-  async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown, done: string) {
+  async function send(method: 'PUT' | 'DELETE', path: string, body: unknown, done: string) {
     setBusy(true)
     setError('')
     setStatus('')
@@ -187,23 +184,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     }
   }
 
-  // 만들기를 누르면 입력한 이름과 선택한 색을 보내요. 성공할 때만 이름을 비우고,
-  // 다른 탭 때문에 목록이 낡았을 수 있으면 사용자가 쓴 이름은 둔 채 목록을 다시 받아요.
-  async function create(event: { preventDefault: () => void }) {
-    event.preventDefault()
-    const result = await send('POST', '/api/labels', { name: newName, color: newColor }, '새 라벨을 만들었어요.')
-    if (result.ok) {
-      setNewName('')
-    } else if (isStaleAnswer(result)) {
-      onStale()
-    }
-  }
-
-  const full = labels.length >= limit
-
   // 이 아래 JSX의 labels.map은 라벨마다 한 줄씩 만들어요. 번호가 editingId와 같을 때만
   // 그 줄을 입력 칸으로 바꿔요. 맨 위 줄에서 위로, 맨 아래 줄에서 아래로 가기는 disabled로 막아요.
-  // 개수 제한(full)에 도달하면 새 라벨 폼 대신 안내를 보여 줘요. 제한 숫자는 서버에서 받아요.
   return (
     <section className="panel" aria-labelledby="label-settings-title">
       <h2 id="label-settings-title">
@@ -212,9 +194,10 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
           {labels.length} / {limit}
         </span>
       </h2>
-      <p className="sub small">달력 날짜에 붙이는 라벨이에요. 순서는 캘린더의 라벨 고르기 순서와 같아요.</p>
+      <p className="sub small">여기서 정한 순서대로 캘린더에 라벨이 표시돼요.</p>
+      <p className="sub small">캘린더에서 ‘기타’를 선택하면 날짜별로 이름과 색상을 지정할 수 있어요.</p>
 
-      {labels.length === 0 && <p className="sub small">라벨이 없어요. 아래에서 새로 만들어 주세요.</p>}
+      {labels.length === 0 && <p className="sub small">저장된 라벨이 없어요.</p>}
       <ul className="label-list">
         {labels.map((label, index) => {
           const color = colorOf(label.color)
@@ -302,29 +285,6 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
       <p className="status" role="status">
         {status}
       </p>
-
-      <form className="label-new" onSubmit={create} noValidate>
-        <h3>새 라벨</h3>
-        {full ? (
-          <p className="sub small">라벨은 {limit}개까지 만들 수 있어요. 새로 만들려면 하나를 지워 주세요.</p>
-        ) : (
-          <>
-            <label>
-              이름 ({nameMax}자 이하)
-              <input
-                type="text"
-                value={newName}
-                placeholder="예: 야근, 운동"
-                {...letterLimit(newName, nameMax, setNewName)}
-              />
-            </label>
-            <ColorPicker name="new-label-color" value={newColor} onChange={setNewColor} />
-            <button type="submit" className="btn-primary" disabled={busy}>
-              만들기
-            </button>
-          </>
-        )}
-      </form>
     </section>
   )
 }
@@ -337,8 +297,7 @@ function colorText(name: string) {
 
 // 색 고르기: 7가지 색 중 하나 (동그라미 + 이름)
 function ColorPicker({ name, value, onChange }: { name: string; value: string; onChange: (color: string) => void }) {
-  // 만들기와 고치기가 같은 색 선택 화면을 함께 써요. 같은 name을 가진 radio 버튼 중 하나만
-  // 고를 수 있고, 선택하면 onChange로 색 이름을 돌려줘요. 색 자체와 글자를 함께 보여 줘요.
+  // 같은 name을 가진 radio 버튼 중 하나만 고를 수 있고, 선택하면 onChange로 색 이름을 돌려줘요.
   return (
     <fieldset className="color-picker">
       <legend>색</legend>

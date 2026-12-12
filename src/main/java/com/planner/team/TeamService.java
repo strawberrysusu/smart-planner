@@ -60,7 +60,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
 import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
@@ -71,6 +70,7 @@ import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
 import com.planner.team.TeamResponses.MemberMonth;
 import com.planner.team.TeamResponses.MemberResponse;
+import com.planner.team.TeamResponses.TeamDayLabelResponse;
 import com.planner.team.TeamResponses.TeamMonthResponse;
 import com.planner.team.TeamResponses.TeamResponse;
 import com.planner.user.User;
@@ -304,7 +304,7 @@ public class TeamService {
         // (문법) Map<Long, List<...>> 는 "회원 번호 → 그 사람의 목록"을 짝지어 담는 상자예요.
         // 한 사람씩 따로 읽으면 DB 에 가는 횟수가 팀원 수만큼 늘어나서, 한꺼번에 읽고 나눠 담아요.
         Map<Long, List<LabelResponse>> labels = new HashMap<>();
-        Map<Long, List<DayLabelResponse>> dayLabels = new HashMap<>();
+        Map<Long, List<TeamDayLabelResponse>> dayLabels = new HashMap<>();
         Map<Long, List<TeamScheduleResponse>> schedules = new HashMap<>();
         // 회원 번호마다 그 사람의 달력에 필요한 라벨 번호를 모을 칸이에요.
         Map<Long, Set<Long>> usedLabelIds = new HashMap<>();
@@ -332,9 +332,16 @@ public class TeamService {
         // 각 날짜 라벨을 화면에 보낼 모양으로 바꿔 주인 칸에 담고, 라벨 번호를 두 곳에 모아요.
         // 회원별 번호는 주인 확인에 쓰고 전체 번호는 다음 단계에서 한 번에 조회할 때 써요.
         for (DayLabel dayLabel : monthLabels) {
-            dayLabels.get(dayLabel.getUserId()).add(DayLabelResponse.from(dayLabel));
-            usedLabelIds.get(dayLabel.getUserId()).add(dayLabel.getLabelId());
-            allUsed.add(dayLabel.getLabelId());
+            Long owner = dayLabel.getUserId();
+            Long labelId = dayLabel.getLabelId();
+            dayLabels.get(owner).add(new TeamDayLabelResponse(dayLabel.getLabelDate().toString(), labelId));
+            if (usedLabelIds.get(owner).add(labelId)) {
+                if (labelId == DayLabel.CUSTOM_ID) {
+                    labels.get(owner).add(new LabelResponse(DayLabel.CUSTOM_ID, "기타", "gray"));
+                } else {
+                    allUsed.add(labelId);
+                }
+            }
         }
         // 4단계. 필요한 라벨만 읽고 관리 화면의 순서대로 정렬해요.
         // Label::getSortOrder는 각 라벨의 정렬 순서를 꺼내는 방법이에요.

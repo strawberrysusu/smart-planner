@@ -29,11 +29,10 @@ package com.planner.team;
 
 // [가져오기(import)]
 // - List: 여러 개를 순서대로 담는 목록 (자바 기본 도구)
-// - DayLabelResponse, TeamScheduleResponse, LabelResponse: 다른 폴더에서 만든 양식을 가져와 써요.
+// - TeamScheduleResponse, LabelResponse: 다른 폴더에서 만든 양식을 가져와 써요.
 
 import java.util.List;
 
-import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
 import com.planner.label.LabelResponse;
 
@@ -65,10 +64,14 @@ public final class TeamResponses {
     public record TeamMonthResponse(String month, Long teamId, String teamName, List<MemberMonth> members) {
     }
 
+    // 팀 달력은 나 자신을 포함해 날짜와 번호만 공유해요. 개인용 이름·색·버전은 넣지 않아요.
+    public record TeamDayLabelResponse(String date, Long labelId) {
+    }
+
     // 팀원 한 명의 한 달 치. 일정은 팀 캘린더용 모양이다 (알림 설정 없음, 남의 "나만 보기" 일정은 제목과 번호가 가려짐).
     // labels 는 그 사람이 가진 라벨 전부가 아니라 그달 dayLabels 에 쓰인 라벨만이다 (화면은 날짜 칸의 이름·색을 찾을 때만 쓴다)
     public record MemberMonth(Long userId, String nickname, List<LabelResponse> labels,
-            List<DayLabelResponse> dayLabels, List<TeamScheduleResponse> schedules) {
+            List<TeamDayLabelResponse> dayLabels, List<TeamScheduleResponse> schedules) {
     }
 
     // 팀을 만들 때 화면이 보내는 값 (주문서): 만들 팀의 이름

@@ -9,7 +9,7 @@
 // Label[]은 라벨 여러 개를 순서대로 담은 배열이에요. 빈 배열 []도 가능해요. |는 나열한 타입 중 하나를 허용해요.
 // type을 선언해도 서버가 데이터를 보내 주지는 않아요. PlannerApp에서 api<MonthData>를 찾아 사용하는 곳을 보세요.
 
-import type { User } from './api'
+import type { User } from './api.ts'
 
 // 서버와 주고받는 캘린더·팀 값의 모양. 서버의 CalendarResponses, TeamResponses 와 같은 모양이다
 
@@ -24,6 +24,10 @@ export type Label = {
 export type DayLabel = {
   date: string
   labelId: number
+  // 개인 달력에서만 쓰는 날짜별 '기타' 값이에요. 판 번호는 저장할 때만 써요.
+  customName?: string | null
+  customColor?: string | null
+  customRevision?: string | null
 }
 
 // 내 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다.

@@ -1,0 +1,79 @@
+// 실제 저장소 대신 가상 화면과 모의 응답으로 라벨 관리 동작을 확인해요.
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { act, createElement } from 'react'
+import { Window, type HTMLButtonElement, type HTMLInputElement } from 'happy-dom'
+import { createServer } from 'vite'
+import type { LabelSetting } from '../src/types.ts'
+
+const win = new Window({ url: 'http://localhost/' })
+const doc = win.document
+Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
+const { createRoot } = await import('react-dom/client')
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const { default: LabelSettings } = await vite.ssrLoadModule('/src/LabelSettings.tsx')
+const root = createRoot(doc.body.appendChild(doc.createElement('div')))
+after(async () => {
+  await act(async () => root.unmount())
+  await vite.close()
+  await win.happyDOM.close()
+})
+
+const custom = { id: 7, name: '야간 당직', color: 'purple', dayCount: 3 }
+const other = { id: 9, name: '기타', color: 'blue', dayCount: 1 }
+let sequence = 0
+function render(labels: LabelSetting[]) {
+  root.render(createElement(LabelSettings, {
+    labels, limit: 2, nameMax: 10,
+    nextSeq: () => ++sequence,
+    onChange: (_seq: number, updated: LabelSetting[]) => render(updated),
+    onStale: async () => null,
+  }))
+}
+const button = (name: string) => doc.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+
+test('빈 목록, 한도 미만, 한도 도달 모두 생성 폼 없이 날짜별 기타 안내를 보여 준다', async () => {
+  for (const labels of [[], [custom], [custom, other]]) {
+    await act(async () => render(labels))
+    assert.equal(doc.querySelector('form, input'), null)
+    assert.doesNotMatch(doc.body.textContent, /새 라벨|만들|추가|생성/)
+    assert.match(doc.body.textContent, /캘린더.*기타.*날짜별.*이름.*색상/)
+    assert.deepEqual([...doc.querySelectorAll('.tag')].map(tag => tag.textContent), labels.map(label => label.name))
+  }
+})
+
+test('기존 사용자 라벨의 이름·색을 바꾸고 순서를 옮긴 뒤 삭제해도 기존 기타 라벨은 남는다', async t => {
+  const edited = { ...custom, name: '당직', color: 'green' }
+  const replies = [[edited, other], [other, edited], [other]]
+  const requests: unknown[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    requests.push([init.method, url, init.body ? JSON.parse(String(init.body)) : null])
+    return Response.json({ labels: replies.shift(), limit: 2 })
+  })
+  await act(async () => render([custom, other]))
+  await act(async () => button('야간 당직 고치기').click())
+  const input = doc.querySelector<HTMLInputElement>('input[type=text]')!
+  assert.equal(input.value, custom.name)
+  assert.ok(doc.querySelector<HTMLInputElement>('input[value=purple]')!.checked)
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(input, edited.name)
+    input.dispatchEvent(new win.Event('input', { bubbles: true }))
+    doc.querySelector<HTMLInputElement>('input[value=green]')!.click()
+  })
+  await act(async () => doc.querySelector<HTMLButtonElement>('button[type=submit]')!.click())
+  assert.equal(doc.querySelector('form'), null)
+  await act(async () => button('당직 아래로').click())
+  assert.ok(button('당직 아래로').disabled)
+  assert.ok(button('기타 위로').disabled)
+  let prompt = ''
+  Object.assign(win, { confirm: (message: string) => { prompt = message; return true } })
+  await act(async () => button('당직 지우기').click())
+  assert.match(prompt, /당직.*\n.*날짜 3개/)
+  assert.deepEqual(requests, [
+    ['PUT', '/api/labels/7', { name: '당직', color: 'green', previousName: '야간 당직', previousColor: 'purple' }],
+    ['PUT', '/api/labels/order', { ids: [9, 7], previousIds: [7, 9] }],
+    ['DELETE', '/api/labels/7?dayCount=3', null],
+  ])
+  assert.equal(doc.querySelectorAll('li').length, 1)
+  assert.ok(button('기타 고치기'))
+})

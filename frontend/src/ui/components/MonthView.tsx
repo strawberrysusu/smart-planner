@@ -9,6 +9,9 @@
 import { minuteClock, slicesForDay } from '../utils/eventDay';
 import React from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
+import type { DayLabel } from '../../types';
+import { customLabelsByDate } from '../data/serverEvents';
+import { CustomDayBadge } from './CustomDayBadge';
 import { TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
@@ -19,6 +22,7 @@ interface MonthViewProps {
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
+  dayLabels?: DayLabel[];
   tasks?: TaskItem[];
   showHolidays?: boolean;
   dailyCapacity: number;
@@ -36,6 +40,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   selectedDate,
   onSelectDate,
   events,
+  dayLabels,
   tasks = [],
   showHolidays = true,
   dailyCapacity,
@@ -49,6 +54,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   // 1월부터 0으로 세는 getMonth()의 값을 그대로 넘겨요. 칸 수 계산은 ../utils/calendarUtils.ts에서 볼 수 있어요.
   const anchor = parseIsoDate(selectedDate);
   const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth());
+  const badges = customLabelsByDate(events, dayLabels);
 
   return (
     <div
@@ -73,13 +79,15 @@ export const MonthView: React.FC<MonthViewProps> = ({
       </div>
 
       {/* 날짜 한 칸을 그리는 과정을 cells의 개수만큼 반복해요. key로 날짜 전체를 써서 서로 다른 달의 1일을 구별해요. */}
-      <div className="flex-1 grid grid-cols-7 auto-rows-fr">
+      {/* 좁은 칸에서 배지가 두 줄 이상이면 그 주의 높이를 늘려 일정 제목을 가리지 않아요. */}
+      <div className={`grid grid-cols-7 ${badges.size ? 'grow shrink-0 auto-rows-auto' : 'flex-1 auto-rows-fr'}`}>
         {cells.map((cell, idx) => {
           // 실제 오늘인지와 사용자가 고른 날인지를 따로 판단해요. 주말과 공휴일의 글씨 색은 getKoreanDay가 정해요.
           const isToday = cell.iso === TODAY_ISO;
           const isSelected = cell.iso === selectedDate;
           const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
-          const dateLabel = formatFullDate(cell.iso) + (holiday ? `, ${holiday}` : '');
+          const badge = badges.get(cell.iso);
+          const dateLabel = [formatFullDate(cell.iso), holiday, badge?.name].filter(Boolean).join(', ');
           // slicesForDay가 시간 순서에 맞춰 종일 일정부터 모아 줘요. 그날 마감인 할 일은 아래 부담 계산에도 반영해요.
           const dayEvents = slicesForDay(events, cell.iso);
           const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
@@ -115,7 +123,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                     onSelectDate(cell.iso);
                   }}
                   aria-label={dateLabel}
-                  title={holiday ? dateLabel : undefined}
+                  title={holiday || badge ? dateLabel : undefined}
                   aria-pressed={isSelected}
                   aria-current={isToday ? 'date' : undefined}
                   className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
@@ -152,6 +160,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 )}
               </div>
 
+              {badge && <CustomDayBadge label={badge} />}
               <div className="flex flex-col gap-1 overflow-hidden">
                 {/* slice(0, 3)은 처음 세 항목만 꺼내요. { event: ev }는 각 구간에 연결된 원본을 이 안에서 ev라고 부르겠다는 뜻이에요. */}
                 {dayEvents.slice(0, 3).map(({ event: ev, startMinute }) => {

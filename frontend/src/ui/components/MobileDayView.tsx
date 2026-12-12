@@ -10,6 +10,9 @@
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React, { useEffect, useRef } from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
+import type { DayLabel } from '../../types';
+import { customLabelsByDate } from '../data/serverEvents';
+import { CustomDayBadge } from './CustomDayBadge';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
@@ -21,6 +24,7 @@ interface MobileDayViewProps {
   showHolidays?: boolean;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
+  dayLabels?: DayLabel[];
   tasks?: TaskItem[];
   visibleLayers: Record<EnergyLayer, boolean>;
   dailyCapacity: number;
@@ -40,6 +44,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   showHolidays = true,
   onSelectDate,
   events,
+  dayLabels,
   tasks = [],
   visibleLayers,
   dailyCapacity,
@@ -71,6 +76,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const showSuggestedWalk = !walkAdded && visibleLayers.recovery && selectedDate === SUGGESTED_WALK_EVENT.date;
   const isToday = selectedDate === TODAY_ISO;
   const selectedHoliday = getKoreanDay(selectedDate, showHolidays).holiday;
+  const badge = customLabelsByDate(visibleEvents, dayLabels).get(selectedDate);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
@@ -135,6 +141,11 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             );
           })}
         </div>
+        {badge && (
+          <div className="max-w-4xl mx-auto mt-1.5 px-1">
+            <CustomDayBadge label={badge} />
+          </div>
+        )}
         {/* 선택한 날짜에 표시할 공휴일 이름이 있으면 글자로 알려 줘요. 주말의 빨간색과 공휴일 이름은 별도로 결정해요. */}
         {selectedHoliday && (
           <p className="max-w-4xl mx-auto mt-1.5 px-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">

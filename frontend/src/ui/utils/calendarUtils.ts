@@ -185,11 +185,12 @@ export function resolveEventCalendarId(ev: Pick<CalendarEvent, 'calendarId' | 'c
 
 // 화면에 표시할 라벨 이름을 찾아요. find로 번호가 같은 항목을 찾지 못해도 ?.와 ??가 기본 이름을 돌려줘요.
 export function getCalendarLabel(
-  ev: Pick<CalendarEvent, 'calendarId' | 'colorLabel' | 'layer' | 'isHoliday'>,
+  ev: Pick<CalendarEvent, 'calendarId' | 'colorLabel' | 'layer' | 'isHoliday' | 'customLabelName'>,
   categories: { id: string; label: string }[] = defaultCategories
 ): string {
   const calId = resolveEventCalendarId(ev);
   if (calId === 'holiday') return '공휴일';
+  if (ev.customLabelName) return ev.customLabelName;
   return categories.find((c) => c.id === calId)?.label ?? '내 캘린더';
 }
 

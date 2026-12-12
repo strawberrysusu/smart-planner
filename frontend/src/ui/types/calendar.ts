@@ -55,6 +55,9 @@ export interface CalendarEvent {
   layer: EnergyLayer;
   // 어떤 날짜 라벨로 분류할지 나타내요. 라벨을 달지 않은 경우 'none'도 가능해요.
   calendarId?: CalendarCategory;
+  // 개인 일정의 시작 날짜에 붙은 이름표예요. 일정 제목과 개별 일정 색은 그대로 둬요.
+  customLabelName?: string;
+  customLabelColor?: string;
   // 그림에 칠할 색의 이름이에요. 일정 한 건의 색을 따로 고르면 같은 날짜라도 달라져요.
   colorLabel?: ColorLabelKey;
   // 이 일정을 볼 때 필터에서 확인할 팀원 번호 목록이에요. 'ALL'이면 모든 팀원에 해당해요.

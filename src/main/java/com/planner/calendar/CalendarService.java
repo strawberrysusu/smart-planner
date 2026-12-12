@@ -50,15 +50,18 @@ import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.planner.calendar.CalendarResponses.DayLabelRequest;
 import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.MonthResponse;
 import com.planner.calendar.CalendarResponses.ScheduleResponse;
+import com.planner.common.Letters;
 import com.planner.label.Label;
 import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
@@ -194,47 +197,53 @@ public class CalendarService {
     // ------------------------------------------------------------------------------
     // [하는 일] 어느 날짜에 라벨을 붙여요. 그 날짜에 이미 라벨이 있으면 새 라벨로 바꿔요.
     // [언제 불리나요] 날짜에 라벨을 붙이는 요청이 오면 CalendarController 가 불러요.
-    // [받는 것] userId = 회원 번호, date = 날짜, labelId = 붙일 라벨 번호,
-    //   previousLabelId = 화면이 그 날짜에 보던 라벨 번호 (없었으면 0)
-    // [돌려주는 것] 붙은 DayLabel 카드. 내 라벨이 아니거나 그사이 지워졌으면 null
-    // 다른 화면에서 그사이 바꿨으면 CalendarRuleException(409)을 던져요.
-    //
-    // 날짜에 라벨을 붙인다 (이미 있으면 바꾼다). 내 라벨이 아니거나 그사이 지워졌으면 null.
-    // previousLabelId = 화면이 그 날짜에 보던 라벨 번호 (없었으면 0). 지금 붙은 라벨이 그것과 다르면, 다른 화면에서 그사이
-    // 바꾼 것을 모르고 덮어쓰게 되므로 아무것도 바꾸지 않고 409 (Codex 3차 8번). 회원 줄을 잠근 뒤 비교한다.
-    // 이미 원하는 라벨이 붙어 있으면(다른 화면이 먼저 같은 일을 함) 그대로 성공이다.
-    // previousLabelId 가 null 이면 비교하지 않는다 (서버 안의 자동 테스트만 쓴다. 화면의 요청은 컨트롤러가 꼭 받게 한다)
-    //
-    // @Transactional: 이 메서드 안의 DB 작업을 한 묶음으로 만들어요. 중간에 예외가 나면 전부 없던 일이 돼요.
+    // 실제 기타 번호로 요청해도 날짜별 이름·색을 지정하면 -1로 저장해요.
+    // 기존 기타 번호만 보내는 예전 화면은 일반 라벨로 계속 쓸 수 있어요.
     @Transactional
-    public DayLabel setDayLabel(Long userId, LocalDate date, Long labelId, Long previousLabelId) {
-        // 1단계. 먼저 이 회원의 줄을 잠가요. 이 아래 확인과 저장이 끝날 때까지 다른 요청이 끼어들지 못해요.
+    public DayLabel setDayLabel(Long userId, LocalDate date, DayLabelRequest request) {
         lockUser(userId);
-        // 2단계. 내 라벨이 맞는지 확인한다. 남의 라벨 번호나 방금 지워진 라벨 번호면 여기서 막힌다
-        if (labelRepository.findByIdAndUserId(labelId, userId).isEmpty()) {
-            return null;
+        long labelId = request.labelId();
+        boolean custom = labelId == DayLabel.CUSTOM_ID || request.customName() != null || request.customColor() != null;
+        if (labelId != DayLabel.CUSTOM_ID) {
+            Label label = labelRepository.findByIdAndUserId(labelId, userId).orElse(null);
+            if (label == null || (custom && !"기타".equals(label.getName()))) {
+                return null;
+            }
         }
-        // 3단계. 그 날짜에 지금 붙어 있는 라벨을 찾아요. now 는 그 라벨 번호이고, 없으면 0 이에요.
-        // (문법) Optional 은 값이 있을 수도 없을 수도 있는 상자예요. orElse(0L) 는 "비었으면 0 을 써라"예요.
+        String name = null;
+        if (custom) {
+            name = request.customName() == null ? "" : Letters.clean(request.customName());
+            if (!Letters.hasVisible(name) || Letters.count(name) > Label.NAME_MAX) {
+                throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                        "기타 이름을 1~" + Label.NAME_MAX + "자로 입력해 주세요.");
+            }
+            if (request.customColor() == null || !Label.COLORS.contains(request.customColor())) {
+                throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "색을 다시 골라 주세요.");
+            }
+        }
+
         Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
         long now = found.map(DayLabel::getLabelId).orElse(0L);
-        // 이미 원하는 라벨이 붙어 있으면 할 일이 없으니 그것을 그대로 돌려줘요.
-        if (now == labelId) {
-            return found.get();
+        // 일반 라벨만 같은 번호면 그대로 성공해요. 기타는 같은 -1이어도 내용이 바뀔 수 있어요.
+        if (!custom && now == labelId) {
+            return found.orElseThrow();
         }
-        // 화면이 본 라벨(previousLabelId)과 지금 붙은 라벨(now)이 다르면 다른 화면이 먼저 바꾼 거예요.
-        // 그대로 덮어쓰지 않고 409 로 알려요.
-        if (previousLabelId != null && now != previousLabelId) {
+        if (request.previousLabelId() != null && now != request.previousLabelId()) {
             throw dayLabelChanged();
         }
-        // 4단계. 이미 줄이 있으면 라벨 번호만 바꿔요. 바뀐 값은 트랜잭션이 끝날 때 DB 에 저장돼요.
-        if (found.isPresent()) {
-            DayLabel dayLabel = found.get();
+        DayLabel dayLabel = found.orElseGet(() -> new DayLabel(userId, date, labelId));
+        checkCustomRevision(dayLabel, request.previousCustomRevision());
+        if (custom) {
+            dayLabel.changeCustomLabel(name, request.customColor());
+        } else {
             dayLabel.changeLabel(labelId);
-            return dayLabel;
         }
-        // 줄이 없으면 새 줄을 만들어 저장해요.
-        return dayLabelRepository.save(new DayLabel(userId, date, labelId));
+        return found.isPresent() ? dayLabel : dayLabelRepository.save(dayLabel);
+    }
+
+    @Transactional
+    public DayLabel setDayLabel(Long userId, LocalDate date, Long labelId, Long previousLabelId) {
+        return setDayLabel(userId, date, new DayLabelRequest(labelId, previousLabelId, null, null, null));
     }
 
     // 화면이 본 라벨을 비교하지 않고 붙인다 (서버 안의 자동 테스트만 쓴다).
@@ -256,7 +265,7 @@ public class CalendarService {
     // 날짜의 라벨을 뗀다. shownLabelId = 화면이 그 날짜에 보던 라벨 번호.
     // 이미 없으면 아무것도 하지 않는다. 지금 붙은 라벨이 화면이 본 것과 다르면(다른 화면에서 바꿈) 그 라벨을 떼지 않고 409
     @Transactional
-    public void clearDayLabel(Long userId, LocalDate date, long shownLabelId) {
+    public void clearDayLabel(Long userId, LocalDate date, long shownLabelId, String previousCustomRevision) {
         // 위 setDayLabel 과 같이 회원 줄을 먼저 잠그고, 그 날짜의 줄을 찾아요.
         lockUser(userId);
         Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
@@ -268,7 +277,14 @@ public class CalendarService {
         if (found.get().getLabelId() != shownLabelId) {
             throw dayLabelChanged();
         }
+        checkCustomRevision(found.get(), previousCustomRevision);
         dayLabelRepository.delete(found.get());
+    }
+
+    private static void checkCustomRevision(DayLabel current, String previousCustomRevision) {
+        if (!Objects.equals(current.getCustomRevision(), previousCustomRevision)) {
+            throw dayLabelChanged();
+        }
     }
 
     // "다른 화면에서 이 날짜의 라벨이 바뀌었다"는 409 예외를 만들어 돌려주는 도우미예요.
