@@ -1,3 +1,8 @@
+// 이 파일 한눈에 보기: krHolidayData.ts
+// 달력이 표시할 공휴일 이름을 모은 표예요. krCalendarDays.ts 에서 날짜를 확인한 뒤 koreanHolidayOn 을 불러요.
+// 예를 들어 2026-05-05 를 받으면 매년 같은 05-05 표와 이 날짜만의 표를 차례로 찾아요.
+// 아래 링크는 자료를 대조할 때 보는 기록이에요. 사용자가 달력을 열 때 외부 사이트에서 실시간으로 받아 오지 않아요.
+
 // 전국 관공서 기준. 기념일·지방공휴일·사전투표일·개인 휴무는 포함하지 않는다.
 // 2026-12-11 검토. 2024~2027년의 발표된 음력·대체·선거·임시공휴일을 번들한다.
 // 운영 QA: 각 월력요항의 '관공서의 공휴일' 표와 대조하고, 발간 이후 지정·개정도 반영한다.
@@ -8,6 +13,8 @@
 // 2027 관보 https://www.gwanbo.go.kr/ezpdfwebviewer/viewer.jsp?contentId=I0000000000000001782374733940000:I0000000000000001782199865342000:N:&reqSubType=dn&reqType=docData
 // 2026년 5월 법령 개정(노동절·제헌절) https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&efYd=20260511&lsiSeq=285779
 
+// fixed 는 해마다 같은 월·일로 찾는 표예요. Record<string, string> 은 글자로 글자를 찾고
+// Readonly 는 코드에서 이 표의 항목을 바꾸지 않도록 TypeScript 에 알려 줘요.
 const fixed: Readonly<Record<string, string>> = {
   '01-01': '신정',
   '03-01': '3·1절',
@@ -19,6 +26,7 @@ const fixed: Readonly<Record<string, string>> = {
   '12-25': '성탄절',
 }
 
+// byDate 는 연도까지 꼭 맞아야 해요. 음력 명절처럼 해마다 양력 날짜가 다른 경우에 사용해요.
 // 연도별 항목은 양력 고정일에 더해진다. 겹친 명칭도 덮어쓰지 않는다.
 const byDate: Readonly<Record<string, string>> = {
   '2024-02-09': '설날 연휴',
@@ -78,17 +86,23 @@ const byDate: Readonly<Record<string, string>> = {
   '2027-12-27': '대체공휴일(성탄절)',
 }
 
+// 표에 적힌 연도가 아니면 표시할 수 있는 범위가 줄어요. 이름이 없다는 결과만으로 실제 휴일 여부를 단정할 수 없어요.
 // 2013~2023년 및 2028년 이후: 양력 고정일만(미래는 현행법 기준, 변경 가능).
 // 2012년 이전: 이 고정일 묶음도 소급하지 않는다. 한글날의 재지정 등 연혁이 다르다.
 // https://theme.archives.go.kr/next/hangeulPolicy/holiday2013.do
 // 주말은 어떤 연도에도 계산한다. 새 연도/임시 지정은 예측하지 않고 공식 발표 후 추가한다.
+// export 는 다른 파일에서도 이 함수를 부를 수 있게 해요. 공휴일 이름을 찾지 못했을 때는 null 을 돌려줘요.
 export function koreanHolidayOn(iso: string): string | null {
+  // 맨 앞 네 글자를 숫자로 바꿔 연도를 구해요. 예를 들어 "2026-05-05"에서는 2026이에요.
   const year = Number(iso.slice(0, 4))
   if (year < 2013) return null
+  // 0부터 세어 다섯 번째 위치에서 자르면 월·일만 남아요. ?? null 은 찾은 값이 없으면 빈 값으로 둬요.
   const md = iso.slice(5)
   let regular = fixed[md] ?? null
+  // 이 두 이름은 코드에서 연도를 함께 확인해요. && 는 두 조건이 모두 맞아야 한다는 뜻이에요.
   if (year >= 2026 && md === '05-01') regular = '노동절'
   if (year >= 2026 && md === '07-17') regular = '제헌절'
+  // 연도까지 적힌 표도 찾아요. 두 표에 모두 이름이 있으면 가운데 점으로 잇고 하나만 있으면 그 이름을 써요.
   const extra = byDate[iso] ?? null
   return regular && extra ? `${regular} · ${extra}` : regular ?? extra
 }

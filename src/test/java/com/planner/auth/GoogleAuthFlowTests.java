@@ -1,5 +1,69 @@
+// ====================================================================================
+// 이 파일 한눈에 보기: GoogleAuthFlowTests.java
+// ====================================================================================
+// [한마디로]
+// "Google 로그인" 기능이 약속대로 움직이는지 자동으로 확인하는 테스트 모음이에요.
+// 식당으로 치면, 문을 열기 전에 가짜 손님을 보내서 "구글 신분증으로 입장하기" 창구가
+// 제대로 일하는지 미리 점검하는 것과 같아요.
+//
+// [왜 필요한가요]
+// 이 창구는 신분증을 잘못 받아 주면 남의 계정으로 들어가는 사고가 나요. 사람이 매번 눌러
+// 보기 어려운 위험한 경우(남의 신분증, 만료된 번호, 두 번 쓴 번호 등)를 이 테스트가 대신 확인해요.
+//
+// [테스트가 뭐예요]
+// 코드가 약속대로 움직이는지 자동으로 확인하는 코드예요. 식당으로 치면, 문을 열기 전에
+// 가짜 손님을 보내서 주문이 제대로 처리되는지 미리 점검하는 것과 같아요.
+//
+// [이 파일이 확인하는 것]
+// - 설정 주소는 로그인 상태를 만들지 않고, 로그인하지 않은 사람은 나머지 주소에서 막혀요.
+// - 바꾸는 요청 세 가지(nonce, login, link)는 확인 표시(머리글)가 없으면 403 으로 막혀요.
+// - 일회용 번호(nonce)는 만든 세션에서만, 한 번만, 5분 안에, 정해진 용도로만 통해요.
+// - 구글 신분증이 같은 이메일이어도 로그인만으로는 기존 가입 계정에 붙지 않고, 설정에서
+//   "연결"을 한 뒤에야 같은 회원으로 들어와요.
+// - 이미 로그인한 상태에서는 다른 구글 계정으로 바뀌지 않아요(409).
+// - 믿을 수 없는 서명의 신분증은 회원도, 로그인도, 기억 쪽지도 남기지 않아요.
+//
+// [사이트에서 언제 실행되나요]
+// 사이트에서는 실행되지 않고 테스트에서만 돌아요. 확인하는 서버 코드는 로그인 화면(LoginForm)과
+// 설정 화면(SettingsPage)의 "Google" 버튼이 부르는 /api/auth/google 아래 주소들이에요.
+//
+// [앞뒤로 이어지는 파일]
+// 이 파일 → GoogleAuthController(주소 받는 창구), GoogleNonceStore(일회용 번호 보관),
+// GoogleCredentialVerifier(신분증 검사), GoogleAccountService(회원 만들기와 연결),
+// TestAccounts(가입하고 로그인한 사람 만드는 도우미)
+//
+// [돌려 보는 법]
+// IntelliJ 에서 이 파일을 열고, 클래스 이름 왼쪽의 초록색 세모를 누르면 돼요.
+// 초록색 체크가 뜨면 통과, 빨간색이 뜨면 약속이 깨진 거예요.
+//
+// [테스트 하나를 읽는 법]
+// 준비(필요한 것을 만들어 둠) → 실행(가짜 요청을 보냄) → 확인(결과가 약속과 같은지 봄) 순서예요.
+//
+// [이 파일에 나오는 낯선 말]
+// - 구글 신분증(credential): 구글이 "이 사람은 이 이메일 주인이에요"라고 서명해서 준 긴 글자예요.
+// - nonce(일회용 번호): 서버가 로그인 한 번마다 새로 만들어 주는 한 번만 쓰는 번호예요.
+//   신분증 안에 이 번호가 들어 있어야 통과해요. 옛날 신분증을 다시 쓰는 것을 막아요.
+// - 서명과 키: 신분증이 진짜인지 확인하는 도장과 도장 확인용 열쇠예요.
+// - 연결(link): 이미 가입한 플래너 계정에 구글 계정을 붙이는 일이에요.
+// - 쿠키: 브라우저가 들고 다니는 작은 쪽지예요. 로그인 번호표의 번호가 여기에 적혀 있어요.
+//
+// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
+// ====================================================================================
+
+// 이 파일은 com.planner.auth 폴더(패키지)에 있어요. 로그인과 가입에 관한 코드를 모아 둔 곳이에요.
 package com.planner.auth;
 
+// [가져오기(import)]
+// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
+// - static 으로 시작하는 줄: 이름 앞부분 없이 get(...), post(...), status() 처럼 바로 쓰게 해 줘요.
+//   get 과 post 는 가짜 요청을 만들고, status 와 jsonPath 는 응답을 확인해요.
+// - assertThat, assertThatThrownBy: "결과가 이래야 한다", "이 일은 예외가 나야 한다"를 확인하는 도구
+// - Clock, Instant, Duration: 시각, 한 순간, 시간의 길이를 다루는 자바 기본 도구
+// - ParameterizedTest, ValueSource: 같은 테스트를 값만 바꿔 여러 번 돌리게 하는 도구
+// - MockHttpSession, MockMvc: 가짜 세션(번호표 보관함)과 가짜 요청 도구
+// - JsonPath: 응답 JSON 글자에서 값을 꺼내는 도구
+// - com.nimbusds 로 시작하는 것들: 테스트용 신분증을 직접 만들고 서명하는 도구
+// - TestAccounts, UserRepository: 가입한 사람 만들기 도우미와 회원 장부 담당(DB 에서 꺼내고 적는 곳)
 import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -50,257 +114,526 @@ import com.planner.user.UserRepository;
 
 import jakarta.servlet.http.Cookie;
 
-// 테스트는 H2, 합성 ID, 메모리 안에서 생성한 테스트 전용 키만 쓴다. Google 로그인·외부 키 조회가 필요하지 않다.
+// 이 클래스의 테스트는 임시 DB(H2), 지어낸 ID, 메모리 안에서 만든 테스트 전용 키만 써요.
+// 진짜 Google 로그인도, 바깥에서 키를 가져오는 일도 필요하지 않아요.
+//
+// @SpringBootTest: 테스트할 때 스프링을 통째로 켜 달라는 이름표예요.
+// properties 는 이 테스트에서만 덮어쓰는 설정이에요. server.servlet.session.cookie.secure=true 는
+// 세션 쪽지(쿠키)를 보안 연결에서만 쓰게 하라는 설정이에요. 실제 서버와 같은 조건으로 확인해요.
 @SpringBootTest(properties = "server.servlet.session.cookie.secure=true")
+// @AutoConfigureMockMvc: 가짜 요청 도구(MockMvc)를 준비해 달라는 이름표예요.
 @AutoConfigureMockMvc
+// @AutoConfigureTestDatabase: 진짜 DB 대신 임시 DB(H2)를 쓰라는 이름표예요.
 @AutoConfigureTestDatabase
+// Google 로그인 흐름 전체(번호 받기, 로그인, 연결)를 가짜 요청으로 점검하는 테스트 클래스예요.
 class GoogleAuthFlowTests {
+    // 아래 상수들은 테스트 전체에서 같은 글자를 되풀이해 쓰려고 이름을 붙여 둔 거예요.
+    // (문법) private static final 은 "이 클래스 안에서만 쓰고, 한 번 정하면 바꿀 수 없다"예요.
+    // CLIENT: 테스트용으로 지어낸 구글 앱 번호예요. 신분증이 "이 사이트용"인지 확인할 때 써요.
     private static final String CLIENT = "123456789-test.apps.googleusercontent.com";
+    // BASE: Google 로그인 주소들의 공통 앞부분이에요. 뒤에 config, nonce, login 같은 글자를 붙여요.
     private static final String BASE = "/api/auth/google/";
+    // ME: "지금 로그인한 사람이 누구예요?"를 묻는 주소예요. 로그인 여부를 확인할 때 써요.
     private static final String ME = "/api/auth/me";
+    // COOKIE: 서버가 "이 기기에서 로그인 유지"를 위해 브라우저에 건네는 쪽지의 이름이에요.
     private static final String COOKIE = "PLANNER_REMEMBER";
 
+    // 테스트 안에서만 쓰는 도구들을 스프링에 등록하는 클래스예요.
+    // @TestConfiguration: "테스트용 설정"이라는 이름표예요. proxyBeanMethods = false 는
+    // 설정 내부 호출을 가볍게 처리하라는 옵션이에요. 지금은 이렇게 적는다고만 알아 두면 돼요.
+    // 이 클래스가 시계, 열쇠, 신분증 검사기를 가짜로 바꿔치기해서 인터넷 없이 시험할 수 있어요.
     @TestConfiguration(proxyBeanMethods = false)
+    // static class TestTime: 다른 클래스 안에 들어 있는 작은 클래스예요.
     static class TestTime {
+        // now: 테스트 안의 "지금 시각"이에요. 2030년 1월 1일로 고정해 두고, 필요할 때만 앞으로 돌려요.
         private Instant now = Instant.parse("2030-01-01T00:00:00Z");
+        // trusted: 서버가 믿는 열쇠 한 쌍이에요. 이 열쇠로 서명한 신분증만 진짜로 받아들여요.
         private final RSAKey trusted;
+        // unrelated: 서버가 믿지 않는 다른 열쇠예요. 이름표(keyID)는 같지만 열쇠가 달라서 가짜 신분증을 만들 때 써요.
         private final RSAKey unrelated;
+        // 생성자예요. 스프링이 이 클래스를 만들 때 한 번 실행돼요.
+        // throws JOSEException 은 열쇠를 만들다 문제가 생기면 예외(문제 신호)를 밖으로 던진다는 뜻이에요.
         TestTime() throws JOSEException {
+            // 2048 은 열쇠의 크기예요. 두 열쇠 모두 메모리에서 새로 만들고 파일로 저장하지 않아요.
             trusted = new RSAKeyGenerator(2048).keyID("fixture-key").generate();
             unrelated = new RSAKeyGenerator(2048).keyID("fixture-key").generate();
         }
+        // @Bean: "이 메서드가 돌려주는 객체를 스프링이 만들어 보관해 달라"는 이름표예요.
+        // @Primary: 진짜 부품과 가짜 부품이 둘 다 있으면 이쪽을 먼저 쓰라는 이름표예요.
+        // 이 줄은 위의 CLIENT 를 구글 앱 번호로 쓰는 설정을 만들어요. 그래서 Google 로그인이 켜진 상태가 돼요.
         @Bean @Primary GoogleLoginConfig fixtureConfig() { return new GoogleLoginConfig(CLIENT); }
+        // 아래 메서드는 신분증 검사기를 인터넷에 접속하지 않는 것으로 바꿔치기해요.
         @Bean @Primary
         GoogleCredentialVerifier offlineVerifier(GoogleLoginConfig config, Clock clock) {
+            // 진짜 검사기는 구글 서버에서 열쇠를 받아 오지만, 여기서는 위에서 만든 trusted 열쇠의
+            // 공개 부분만 넣어 줘요. 그래서 trusted 로 서명한 신분증만 통과해요.
             return new GoogleCredentialVerifier(config, clock, new ImmutableJWKSet<>(new JWKSet(trusted.toPublicJWK())));
         }
+        // 서버가 쓰는 시계를 위의 now 를 알려 주는 가짜 시계로 바꿔요. 시간을 흘려보내는 시험을 하려는 거예요.
+        // withZone(TimeConfig.ZONE) 은 서버와 같은 한국 시간대를 쓰게 맞춰요.
         @Bean @Primary Clock flowClock() { return ((InstantSource) () -> now).withZone(TimeConfig.ZONE); }
+        // advance: 가짜 시계를 주어진 시간만큼 앞으로 돌려요. "5분이 지난 뒤"를 기다리지 않고 만들어요.
         void advance(Duration duration) { now = now.plus(duration); }
     }
 
+    // @Autowired: 필요한 것을 스프링이 이 칸에 넣어 달라는 이름표예요.
+    // mvc: 가짜 요청을 보내는 도구예요.
     @Autowired private MockMvc mvc;
+    // time: 위의 TestTime 이에요. 시계를 돌리고 열쇠를 꺼내 쓰려고 받아요.
     @Autowired private TestTime time;
+    // users: 회원 장부 담당이에요. 회원이 만들어졌는지 안 만들어졌는지 확인할 때 써요.
     @Autowired private UserRepository users;
+    // nonces: 일회용 번호를 보관하는 곳이에요. 번호표의 용도 검사를 직접 시험할 때 써요.
     @Autowired private GoogleNonceStore nonces;
 
+    // 아래는 테스트에서 되풀이해 쓰는 작은 도우미 메서드들이에요.
+    // write: Google 주소 아래로 가는 POST 요청을 만들어요. 확인 표시(머리글), JSON 양식, 내용을 붙여요.
+    // 확인 표시가 없으면 서버가 403 으로 막아서 실제 화면과 같은 표시를 붙여 둬요.
+    // secure(true) 는 보안 연결(https)로 온 요청인 척해요.
     private static MockHttpServletRequestBuilder write(String path, String json) {
         return post(BASE + path).secure(true).header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON).content(json);
     }
+    // submit: 구글 신분증과 "이 기기에서 로그인 유지" 선택 여부를 담은 로그인 요청을 만들어요.
     private static MockHttpServletRequestBuilder submit(String credential, boolean remember) {
         return write("login", "{\"credential\":\"" + credential + "\",\"rememberMe\":" + remember + "}");
     }
+    // link: 구글 신분증을 담은 "연결" 요청을 만들어요.
     private static MockHttpServletRequestBuilder link(String credential) {
         return write("link", "{\"credential\":\"" + credential + "\"}");
     }
+    // Challenge: 서버가 건네준 일회용 번호(nonce)와, 그 번호를 보관 중인 세션을 묶은 작은 상자예요.
+    // (문법) record 는 데이터를 담기만 하는 간단한 클래스예요.
     private record Challenge(MockHttpSession session, String nonce) {}
+    // issue: 서버에 일회용 번호를 달라고 요청하고, 받은 번호와 세션을 Challenge 로 돌려줘요.
+    // purpose 는 "login"(로그인용)이나 "link"(연결용)이고, existing 은 이미 로그인한 세션(없으면 null)이에요.
     private Challenge issue(String purpose, MockHttpSession existing) throws Exception {
+        // 번호 요청을 만들어요. 본문 {"purpose":"login"} 처럼 용도를 적어요.
         var request = write("nonce", "{\"purpose\":\"" + purpose + "\"}");
+        // 이미 있는 세션이 주어졌으면 그 세션을 요청에 붙여서 "그 사람이 보낸 것"으로 만들어요.
         if (existing != null) {
             request.session(existing);
+            // 연결용이면 현재 화면의 계정 번호도 머리글(X-Planner-User)에 붙여요. 서버가 화면과 세션의 계정이 같은지 맞춰 봐요.
             if ("link".equals(purpose)) request.header("X-Planner-User", existing.getAttribute(LoginSession.USER_ID));
         }
+        // 요청을 보내고 200(잘 됐어요)이 와야 해요. andReturn() 은 결과를 손에 받아 둬요.
         MvcResult result = mvc.perform(request).andExpect(status().isOk()).andReturn();
+        // 응답 JSON 에서 nonce 값을 꺼내요. JsonPath.read 의 "$.nonce" 는 "맨 위 nonce 칸"이라는 뜻이에요.
         String value = JsonPath.read(result.getResponse().getContentAsString(), "$.nonce");
+        // 받은 번호가 비어 있지 않은지 확인해요.
         assertThat(value).isNotBlank();
+        // 서버가 이 요청 때문에 만든 세션을 꺼내요. false 는 "없으면 새로 만들지 말라"는 뜻이에요.
         MockHttpSession session = (MockHttpSession) result.getRequest().getSession(false);
+        // 번호를 주면서 세션도 만들어졌어야 해요. 번호는 그 세션에 보관되기 때문이에요.
         assertThat(session).isNotNull();
         return new Challenge(session, value);
     }
+    // assertAnonymous: 이 세션이 로그인되지 않은 상태인지 확인해요. /api/auth/me 가 401(로그인이 필요해요)이어야 해요.
     private void assertAnonymous(MockHttpSession session) throws Exception {
+        // 지금 누구냐고 묻는 가짜 GET 요청을 만들어요.
         var request = get(ME);
+        // 세션이 있고 무효가 아니면 그 세션을 붙여서 물어봐요. null 이면 세션 없이 (쪽지도 없이) 물어봐요.
         if (session != null && !session.isInvalid()) request.session(session);
+        // 로그인한 사람이 아니라서 401 이 와야 해요.
         mvc.perform(request).andExpect(status().isUnauthorized());
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 공개 설정 주소는 테스트용 앱 번호만 켜 주고 세션을 만들지 않는다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] /api/auth/google/config 는 "Google 로그인이 켜졌는지"와 앱 번호만 알려 줘요.
+    //   이 요청 때문에 서버가 세션(번호표)을 새로 만들지는 않아요.
+    // [왜 이 테스트가 있나요] 아무 확인 없이 받는 주소가 세션을 만들면, 아무나 번호표를 끝없이 만들게 돼요.
+    // [따라가 보기] 1) config 를 GET 으로 불러요. 2) enabled=true 와 앱 번호가 같은지 봐요.
+    //   3) 세션이 만들어지지 않았는지 봐요.
     @Test
+    // 1단계. config 주소로 가짜 GET 요청을 보내서 200 이 오는지 확인해요.
+    // 이 줄은 아래 두 줄과 이어진 한 문장이에요. andExpect(...) 는 "결과가 이래야 한다"고 확인하는 줄이고,
+    // jsonPath("$.enabled") 는 응답 JSON 에서 enabled 칸 값을 보라는 뜻이에요.
     void publicConfigEnablesOnlyTheSyntheticClientWithoutStartingASession() throws Exception {
         MvcResult result = mvc.perform(get(BASE + "config")).andExpect(status().isOk())
+                // enabled 가 true 이고, 앱 번호(clientId)가 위의 CLIENT 와 같아야 해요.
                 .andExpect(jsonPath("$.enabled").value(true))
                 .andExpect(jsonPath("$.clientId").value(CLIENT)).andReturn();
+        // 2단계. 서버가 세션을 만들었다면 getSession(false)가 그것을 돌려줘요. 비어 있어야 해요(null).
         assertThat(result.getRequest().getSession(false)).isNull();
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 로그인하지 않은 사람은 상태 조회, 연결용 번호, 연결을 할 수 없다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 로그인하지 않은 사람이 status(연결 여부 조회), link 용 nonce 요청, link(연결)를 하면
+    //   모두 401 로 막혀요.
+    // [왜 이 테스트가 있나요] 이 셋이 열려 있으면 남의 계정에 구글 계정을 붙이는 길이 열려요.
+    // [따라가 보기] 1) status 를 GET 으로 불러요. 2) 연결용 nonce 를 요청해요. 3) 연결을 요청해요. 모두 401 이에요.
     @Test
     void anonymousCannotInspectStatusRequestLinkNonceOrLink() throws Exception {
+        // 1단계. 로그인 없이 연결 여부를 물으면 401 이에요.
         mvc.perform(get(BASE + "status")).andExpect(status().isUnauthorized());
+        // 2단계. 로그인 없이 연결용 일회용 번호를 달라고 하면 401 이에요.
         mvc.perform(write("nonce", "{\"purpose\":\"link\"}")).andExpect(status().isUnauthorized());
+        // 3단계. 로그인 없이 연결을 요청하면 401 이에요. "unverified" 는 아무 글자나 넣은 가짜 신분증이에요.
         mvc.perform(link("unverified")).andExpect(status().isUnauthorized());
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 바꾸는 요청 세 가지는 확인 표시가 없으면 여전히 403 이다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] nonce, login, link 세 주소는 확인 표시(X-Requested-With 머리글)가 없으면
+    //   403(허용되지 않는 요청이에요)과 "잘못된 요청입니다." 문장을 받아요.
+    // [왜 이 테스트가 있나요] 다른 사이트가 사용자 몰래 요청을 보내는 일을 막는 문지기가
+    //   새로 생긴 Google 주소에서도 빠지지 않았는지 확인해요.
+    // [따라가 보기] 1) 세 주소를 차례로 골라요. 2) 확인 표시 없이 POST 를 보내요. 3) 403 과 문장을 확인해요.
     @Test
     void csrfHeaderIsStillRequiredForAllThreeWrites() throws Exception {
+        // 세 주소를 하나씩 돌아가며 시험해요.
+        // (문법) for (String path : new String[]{...}) 는 목록의 글자를 하나씩 path 에 담아 아래를 되풀이해요.
         for (String path : new String[]{"nonce", "login", "link"}) {
+            // 머리글 없이 빈 JSON {} 만 담아 POST 를 보내요. write 도우미는 확인 표시를 자동으로 붙이므로, 표시 없는 요청을 만들려고 여기서는 쓰지 않았어요.
             mvc.perform(post(BASE + path).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                    // 403 이 오고 message 칸이 "잘못된 요청입니다." 와 같아야 해요.
                     .andExpect(status().isForbidden()).andExpect(jsonPath("$.message").value("잘못된 요청입니다."));
         }
     }
 
+    // signed: 테스트용 구글 신분증을 만들어서 글자로 돌려줘요.
+    // label 은 사람 구별용 이름, nonce 는 신분증에 넣을 일회용 번호, signingKey 는 서명에 쓸 열쇠예요.
+    // 열쇠를 trusted 로 주면 서버가 믿는 신분증, unrelated 로 주면 믿지 않는 가짜 신분증이 돼요.
     private String signed(String label, String nonce, RSAKey signingKey) throws JOSEException {
+        // 신분증 내용(claims)을 채워요. issuer 는 발급처(구글 주소), audience 는 이 신분증이 어느 사이트용인지(CLIENT),
+        // subject 는 구글 쪽 사람 번호예요. 모두 테스트용으로 지어낸 값이에요.
         JWTClaimsSet claims = new JWTClaimsSet.Builder().issuer("https://accounts.google.com").audience(CLIENT)
+                // 이메일과 "이메일 확인을 마쳤다(email_verified)" 표시를 넣어요.
                 .subject("fixture-subject-" + label).claim("email", email(label)).claim("email_verified", true)
+                // 발급 시각은 가짜 시계의 지금이고, 만료는 1시간(3600초) 뒤예요.
                 .issueTime(Date.from(time.now)).expirationTime(Date.from(time.now.plusSeconds(3600)))
+                // 일회용 번호를 넣고 build() 로 내용을 완성해요.
                 .claim("nonce", nonce).build();
+        // 서명 방식(RS256)과 열쇠 이름표를 머리에 적은 신분증 틀을 만들어요.
         SignedJWT token = new SignedJWT(new JWSHeader.Builder(JWSAlgorithm.RS256).keyID("fixture-key").build(), claims);
+        // 주어진 열쇠로 서명해요. 서명은 "이 열쇠를 가진 사람이 만들었다"는 도장이에요.
         token.sign(new RSASSASigner(signingKey));
+        // 서명을 마친 신분증을 한 줄 글자로 바꿔서 돌려줘요.
         return token.serialize();
     }
 
+    // verified: 서버가 믿는 열쇠(trusted)로 서명한 진짜 신분증을 만들어요.
     private String verified(String label, String nonce) throws JOSEException {
         return signed(label, nonce, time.trusted);
     }
 
+    // email: 사람 구별용 이름(label)으로 테스트용 이메일을 만들어요. 예: google-fixture-once@example.com
     private static String email(String label) { return "google-fixture-" + label + "@example.com"; }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 한 세션용으로 서명된 신분증은 다른 세션이 쓸 수 없다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 일회용 번호는 그것을 받은 세션에서만 통해요. 다른 세션이 같은 신분증을 내면
+    //   401 이고, 로그인도 회원 생성도 일어나지 않아요.
+    // [왜 이 테스트가 있나요] 남이 가로챈 신분증을 자기 세션에서 써서 로그인하는 길을 막는 약속이에요.
+    // [따라가 보기] 1) 세션 둘이 각자 번호를 받아요. 2) 첫 번째 번호가 든 신분증을 두 번째 세션이 내요.
+    //   3) 401 이고 회원도 없어요. 4) 첫 번째 세션이 내면 200 이에요.
     @Test
     void signedCredentialForOneSessionIsNotAcceptedByAnother() throws Exception {
+        // 1단계. 서로 다른 세션 두 개가 각자 로그인용 번호를 받아요. 번호가 달라야 해요.
         Challenge first = issue("login", null);
         Challenge second = issue("login", null);
         assertThat(second.nonce()).isNotEqualTo(first.nonce());
+        // 2단계. 첫 번째 번호가 든 진짜 신분증을 만들어요.
         String credential = verified("binding", first.nonce());
+        // 그 신분증을 두 번째 세션이 내면 번호가 맞지 않아서 401 이에요.
         mvc.perform(submit(credential, false).session(second.session())).andExpect(status().isUnauthorized());
+        // 두 번째 세션은 여전히 로그인되지 않은 상태예요.
         assertAnonymous(second.session());
+        // 이 이메일로 회원이 만들어지지 않았는지 확인해요(isFalse).
         assertThat(users.existsByEmail(email("binding"))).isFalse();
+        // 3단계. 번호를 받은 첫 번째 세션이 내면 200 으로 통과해요. 거절이 번호 때문이었다는 증거예요.
         mvc.perform(submit(credential, false).session(first.session())).andExpect(status().isOk());
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 이미 쓴 연결용 번호는 같은 세션에서도 두 번 통하지 않는다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 연결용 일회용 번호로 연결에 한 번 성공하면, 같은 신분증으로 다시 연결하는 요청은
+    //   401 이에요. 로그인 상태는 그대로 유지돼요.
+    // [왜 이 테스트가 있나요] 한 번 쓴 번호가 남아 있으면 같은 신분증을 다시 쓰는 공격을 막지 못해요.
+    // [따라가 보기] 1) 가입하고 로그인해요. 2) 연결용 번호를 받고 신분증을 만들어요.
+    //   3) 연결 요청이 204 로 성공해요. 4) 똑같이 한 번 더 보내면 401 이에요.
     @Test
     void previouslyConsumedLinkChallengeIsNotAcceptedTwiceInSameSession() throws Exception {
+        // 1단계. 테스트용 회원을 가입시키고 로그인된 세션을 받아요. 계정 번호(id)는 세션에서 꺼내 둬요.
         String label = "once";
         MockHttpSession session = TestAccounts.signUpAndLogin(mvc, email(label), "테스트");
         Object id = session.getAttribute(LoginSession.USER_ID);
+        // 2단계. 연결용 일회용 번호를 받고, 그 번호가 든 신분증을 만들어요.
         Challenge challenge = issue("link", session);
         String credential = verified(label, challenge.nonce());
+        // 3단계. 연결해요. X-Planner-User 머리글에 계정 번호를 붙여요. 204(잘 됐고 돌려줄 내용은 없어요)예요.
         mvc.perform(link(credential).session(session).header("X-Planner-User", id)).andExpect(status().isNoContent());
+        // 4단계. 똑같은 신분증으로 다시 연결하면, 번호는 처음 쓸 때 이미 지워졌으므로 401 이에요.
         mvc.perform(link(credential).session(session).header("X-Planner-User", id)).andExpect(status().isUnauthorized());
+        // 마지막으로 로그인 상태가 깨지지 않았는지 /me 로 확인해요. 같은 계정 번호가 돌아와야 해요.
         mvc.perform(get(ME).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 만료된 번호로는 로그인도, 기억 쪽지도 만들 수 없다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 번호를 받고 5분이 지나면(5분 1초 뒤) 로그인은 401 이에요. 로그인 세션도,
+    //   "이 기기에서 로그인 유지" 쪽지도, 회원도 생기지 않아요.
+    // [왜 이 테스트가 있나요] 번호가 영원히 살아 있으면, 오래전에 가로챈 신분증으로 나중에 들어올 수 있어요.
+    // [따라가 보기] 1) 번호와 신분증을 받아요. 2) 가짜 시계를 5분 1초 돌려요.
+    //   3) 기억 켜고 로그인하면 401 이에요. 4) 쪽지 없음, 로그인 안 됨, 회원 없음을 확인해요.
     @Test
     void expiredChallengeCannotCreateLoginOrPersistentCookie() throws Exception {
+        // 1단계. 로그인용 번호를 받고, 그 번호가 든 신분증을 만들어요.
         Challenge challenge = issue("login", null);
         String credential = verified("expired", challenge.nonce());
+        // 2단계. 시계를 5분 1초 앞으로 돌려요. 번호의 유효 시간(5분)이 막 지난 때예요.
         time.advance(Duration.ofMinutes(5).plusSeconds(1));
+        // 3단계. 로그인 유지를 켜고(true) 신분증을 내요. 401 이어야 해요.
         var denied = mvc.perform(submit(credential, true).session(challenge.session()))
                 .andExpect(status().isUnauthorized()).andReturn();
+        // 응답에 PLANNER_REMEMBER 쪽지가 없어야 해요(null). 쪽지가 있으면 거절했는데도 기기에 로그인이 남아요.
         assertThat(denied.getResponse().getCookie(COOKIE)).isNull();
+        // 세션도 로그인되지 않은 상태예요.
         assertAnonymous(challenge.session());
+        // 회원도 만들어지지 않았어요.
         assertThat(users.existsByEmail(email("expired"))).isFalse();
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 로그인용 번호와 연결용 번호는 같은 세션에서도 서로 바꿔 쓸 수 없다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 번호는 용도(로그인, 연결)가 정해져 있어요. 로그인용 번호를 연결에 쓰거나 그 반대로
+    //   쓰면 거절돼요.
+    // [왜 이 테스트가 있나요] 용도를 구분하지 않으면, 로그인용으로 받은 번호로 연결을 시도하는 식의
+    //   엇갈린 사용이 통과할 수 있어요.
+    // [따라가 보기] 1) 같은 세션에 두 용도의 번호를 만들어요. 2) 용도가 다른 번호를 꺼내면 401 이에요.
+    //   3) 각 번호는 자기 짝(같은 용도) 번호와만 맞아요.
     @Test
+    // 이 테스트는 가짜 요청이 아니라 GoogleNonceStore 를 직접 불러서 확인해요.
+    // throws 가 없는 이유는 내부에서 예외를 직접 받아 확인하기 때문이에요.
     void loginAndLinkNoncesAreNotInterchangeableInTheSameSession() {
-        // 실제 HTTP에서는 인증 전후 세션 ID도 달라진다. 같은 세션으로 고정하여 용도 자체의 검사를 분리한다.
+        // 실제 HTTP 에서는 로그인 전과 후에 세션 ID 도 달라져요. 여기서는 같은 세션으로 고정해서
+        // 번호의 "용도"를 검사하는 부분만 따로 떼어 확인해요.
+        // 가짜 세션을 하나 만들어요.
         var session = new MockHttpSession();
+        // 이 세션 주인의 계정 번호를 1 로 정해요. 1L 의 L 은 큰 정수(Long)라는 표시예요.
         Long owner = 1L;
+        // 세션에 "로그인한 사람은 1번"이라고 적어 둬요. 연결용 번호는 로그인한 사람에게만 줘요.
         session.setAttribute(LoginSession.USER_ID, owner);
+        // 로그인용 번호(login)를 받아요. 주인은 없어요(null).
         String login = nonces.issue(session, GoogleNonceStore.Purpose.LOGIN, null);
+        // 로그인용만 받은 상태에서 연결용을 꺼내려 하면 예외가 나요. 그 예외가 401 인지 확인해요.
+        // (문법) assertThatThrownBy(...) 는 "이 일을 하면 예외가 나야 한다"고 확인해요.
+        // ()-> ... 는 이름 없는 짧은 메서드(람다)로, 검사할 일을 그 안에 적어요.
         assertThatThrownBy(() -> nonces.take(session, GoogleNonceStore.Purpose.LINK, owner))
+                // 예외가 ResponseStatusException 이고 상태 코드가 401 이어야 해요.
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+        // 이제 연결용 번호(link)를 받아요. 주인은 1번이에요.
         String link = nonces.issue(session, GoogleNonceStore.Purpose.LINK, owner);
+        // 연결용 일회용 번호 상자(Challenge)와 로그인용 일회용 번호 상자(Challenge)를 각각 꺼내요. 꺼내면 보관함에서는 지워져요.
         var linkChallenge = nonces.take(session, GoogleNonceStore.Purpose.LINK, owner);
         var loginChallenge = nonces.take(session, GoogleNonceStore.Purpose.LOGIN, null);
+        // 연결용 상자에 로그인용 번호를 맞춰 보면 거절돼요. 반대도 마찬가지예요.
         assertThatThrownBy(() -> nonces.match(linkChallenge, login)).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(() -> nonces.match(loginChallenge, link)).isInstanceOf(ResponseStatusException.class);
+        // 자기 짝의 번호끼리는 맞춰 보면 예외 없이 통과해요. 거절이 번호 자체가 아니라 용도 때문이라는 증거예요.
         nonces.match(linkChallenge, link);
         nonces.match(loginChallenge, login);
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 화면의 계정이 없거나 세션과 다르면 연결용 번호도 연결도 거절된다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 연결용 nonce 요청과 연결 요청에 X-Planner-User 머리글이 없거나 세션의 계정과
+    //   다르면(-1) 409(이미 있는 것과 부딪혀요) 로 거절돼요.
+    // [왜 이 테스트가 있나요] 다른 탭에서 계정이 바뀐 뒤 옛 화면이 연결을 요청해서, 엉뚱한 계정에 구글이
+    //   붙는 사고를 막는 약속이에요.
+    // [따라가 보기] 1) 가입하고 로그인해요. 2) 머리글 없이, -1 로 연결용 번호를 요청하면 409 예요.
+    //   3) 올바르게 번호를 받은 뒤, 머리글 없이 또는 -1 로 연결하면 409 예요.
     @Test
     void missingOrMismatchedPageAccountCannotIssueLinkNonceOrSubmitLink() throws Exception {
+        // 1단계. 테스트용 회원을 가입시키고 로그인된 세션을 받아요.
         String label = "account";
         MockHttpSession session = TestAccounts.signUpAndLogin(mvc, email(label), "테스트");
+        // 2단계. 계정 번호 머리글 없이 연결용 번호를 요청하면 409 예요.
         mvc.perform(write("nonce", "{\"purpose\":\"link\"}").session(session)).andExpect(status().isConflict());
+        // 존재하지 않는 계정 번호(-1)를 붙이면 세션의 계정과 달라서 역시 409 예요.
         mvc.perform(write("nonce", "{\"purpose\":\"link\"}").session(session).header("X-Planner-User", -1))
                 .andExpect(status().isConflict());
+        // 3단계. issue 도우미가 올바른 머리글을 붙여 번호를 받고, 신분증을 만들어요.
         Challenge challenge = issue("link", session);
         String credential = verified(label, challenge.nonce());
+        // 이번에는 번호는 올바른데 연결 요청에 머리글이 빠졌어요. 409 예요.
         mvc.perform(link(credential).session(session)).andExpect(status().isConflict());
+        // 머리글이 -1 이면 세션의 계정과 달라서 409 예요.
         mvc.perform(link(credential).session(session).header("X-Planner-User", -1)).andExpect(status().isConflict());
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 연결된 구글 계정으로 새로 로그인하면 원래 회원으로 들어온다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 같은 이메일이 이미 가입돼 있어도 구글 로그인만으로는 그 계정에 붙지 않고(409,
+    //   GOOGLE_LINK_REQUIRED), 설정에서 연결한 뒤에는 구글 로그인이 처음의 그 회원(같은 id)으로 이어져요.
+    // [왜 이 테스트가 있나요] 이메일이 같다고 자동으로 붙여 주면, 남의 이메일로 구글 계정을 만들어
+    //   기존 회원 계정을 가로채는 길이 열려요.
+    // [따라가 보기] 1) 가입하고 연결 여부가 false 인지 봐요. 2) 연결 없이 구글 로그인하면 409 예요.
+    //   3) 연결하면 status 가 true 예요. 4) 세션을 버리고 구글로 새로 로그인하면 같은 id 예요.
     @Test
     void linkedIdentityReturnsTheOriginalLocalUserIdOnFreshGoogleLogin() throws Exception {
+        // 1단계. 테스트용 회원을 가입시키고, 계정 번호를 꺼내 둬요.
         String label = "linked";
         MockHttpSession session = TestAccounts.signUpAndLogin(mvc, email(label), "테스트");
         Object id = session.getAttribute(LoginSession.USER_ID);
+        // status 주소는 이 회원이 구글과 연결됐는지 알려 줘요. 아직 연결 전이라 linked 는 false 예요.
         mvc.perform(get(BASE + "status").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.linked").value(false));
-        // 같은 이메일이 있어도 로그인 요청만으로는 가입된 로컬 계정에 연결되지 않는다.
+        // 2단계. 같은 이메일이 있어도, 로그인 요청만으로는 가입된 계정에 연결되지 않아요.
+        // 로그인용 번호를 받아요. 로그인 유지(true)로 신분증을 내요.
         Challenge beforeLink = issue("login", null);
         mvc.perform(submit(verified(label, beforeLink.nonce()), true).session(beforeLink.session()))
+                // 409 와 오류 코드 GOOGLE_LINK_REQUIRED(먼저 연결이 필요해요)가 돌아와야 해요.
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GOOGLE_LINK_REQUIRED"));
+        // 거절된 세션은 로그인되지 않은 상태예요.
         assertAnonymous(beforeLink.session());
+        // 3단계. 가입한 계정으로 로그인한 세션에서 연결용 번호를 받고 연결해요. 204 예요.
         Challenge link = issue("link", session);
         mvc.perform(link(verified(label, link.nonce())).session(session).header("X-Planner-User", id))
                 .andExpect(status().isNoContent());
+        // 연결 뒤에는 status 의 linked 가 true 가 돼요.
         mvc.perform(get(BASE + "status").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.linked").value(true));
+        // 4단계. 세션을 끝내서(로그아웃한 것처럼) 로그인 상태를 지워요.
         session.invalidate();
+        // 새 로그인용 번호를 받고, 구글 신분증으로 로그인해요. 이번에는 200 이고 id 가 처음 회원의 id 와 같아요.
         Challenge login = issue("login", null);
         var result = mvc.perform(submit(verified(label, login.nonce()), false).session(login.session()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id)).andReturn();
+        // 새로 만들어진 세션으로 /me 를 물어도 같은 회원이에요.
         mvc.perform(get(ME).session((MockHttpSession) result.getRequest().getSession(false)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 구글 로그인은 세션을 새로 바꾸고 "로그인 유지" 선택을 따른다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 구글 로그인에 성공하면 로그인 전 세션은 버려지고 새 세션이 생겨요.
+    //   "이 기기에서 로그인 유지"를 켰을 때만 쪽지(PLANNER_REMEMBER)가 남고, 끄면 세션이 끝난 뒤
+    //   로그인이 유지되지 않아요.
+    // [왜 이 테스트가 있나요] 로그인 전 세션을 그대로 쓰면 남이 미리 알아 둔 번호표로 로그인 상태를
+    //   빼앗을 수 있어요. 선택을 무시하면 공용 기기에 로그인이 남을 수 있어요.
+    // [따라가 보기] 1) 번호를 받고 로그인해요. 2) 옛 세션이 무효가 되고 새 세션 번호가 달라요.
+    //   3) 세션을 끝내요. 4) 켰으면 쪽지로 로그인되고, 껐으면 로그인되지 않아요.
+    // @ParameterizedTest 와 @ValueSource: 아래 테스트를 true 와 false 두 번 돌려요. 값은 remember 에 들어가요.
     @ParameterizedTest
+    // 이 줄은 위 이름표에 이어서 쓰는 값 목록이에요. 테스트가 두 번 돌아요.
     @ValueSource(booleans = {true, false})
     void googleLoginRotatesSessionAndHonorsRememberMe(boolean remember) throws Exception {
+        // 1단계. 값에 따라 사람 이름(label)을 정해요. 두 번의 실행이 서로 다른 이메일을 쓰게 하려는 거예요.
         String label = remember ? "remember" : "session-only";
+        // 로그인용 번호를 받아요.
         Challenge login = issue("login", null);
+        // 로그인 유지 선택(remember)을 담아 구글 신분증으로 로그인해요. 200 이고 이메일이 맞아야 해요.
         var result = mvc.perform(submit(verified(label, login.nonce()), remember).session(login.session()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label))).andReturn();
+        // 2단계. 로그인 뒤의 세션을 꺼내요.
         var loggedIn = (MockHttpSession) result.getRequest().getSession(false);
+        // 새 세션이 있어야 해요.
         assertThat(loggedIn).isNotNull();
+        // 로그인 전 세션은 무효(isInvalid)가 되어 버려졌어야 해요.
         assertThat(login.session().isInvalid()).isTrue();
+        // 새 세션의 번호(ID)는 옛 세션과 달라야 해요.
         assertThat(loggedIn.getId()).isNotEqualTo(login.session().getId());
+        // 새 세션으로 /me 를 물으면 그 이메일의 회원이 나와요.
         mvc.perform(get(ME).session(loggedIn)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
+        // 3단계. 세션을 끝내요. 이제부터는 기기에 남은 쪽지만 남아요.
         loggedIn.invalidate();
+        // 응답에 실린 로그인 유지 쪽지를 꺼내요.
         Cookie cookie = result.getResponse().getCookie(COOKIE);
+        // 4단계. 켰을 때는 쪽지가 있어야 하고, 수명이 양수이며, 자바스크립트가 읽지 못하는 HttpOnly 여야 해요.
         if (remember) {
             assertThat(cookie).isNotNull();
             assertThat(cookie.getMaxAge()).isPositive();
             assertThat(cookie.isHttpOnly()).isTrue();
+            // 세션이 없어도 이 쪽지만 내면 /me 가 같은 회원을 알아봐요. 이게 "이 기기에서 로그인 유지"예요.
             mvc.perform(get(ME).cookie(cookie)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
+        // 껐을 때는 쪽지가 아예 없거나, 있더라도 수명이 0 으로 곧바로 지우라는 쪽지여야 해요.
         } else {
             if (cookie != null) assertThat(cookie.getMaxAge()).isZero();
+            // 그리고 세션도 쪽지도 없이 /me 를 물으면 로그인되지 않은 상태(401)예요.
             assertAnonymous(null);
         }
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 이미 로그인한 세션이나 기억된 계정은 구글 로그인으로 바뀌지 않는다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 이미 로그인한 세션이나 기억 쪽지가 있는 상태에서 로그인용 번호를 요청하거나
+    //   다른 구글 계정으로 로그인하면 409 와 코드 ACCOUNT_CHANGED 로 막혀요. 원래 계정은 그대로예요.
+    // [왜 이 테스트가 있나요] 다른 탭에서 로그인이 바뀌어 화면과 서버의 계정이 어긋나면, 엉뚱한 계정에
+    //   일정이 저장되는 사고가 나요.
+    // [따라가 보기] 1) 한 계정으로 로그인하고 쪽지를 받아요. 2) 그 상태에서 번호를 요청하면 409 예요.
+    //   3) 다른 구글 계정 신분증으로 로그인해도 409 예요. 4) 원래 계정은 그대로 로그인되어 있어요.
     @Test
     void googleLoginCannotReplaceAnExistingSessionOrRememberedAccount() throws Exception {
+        // 1단계. 익명 상태로 시작해서 구글 로그인으로 한 계정에 들어가고, 기억 쪽지(remembered)를 받아요.
         String label = "current-owner";
         Challenge initial = issue("login", null);
         var first = mvc.perform(submit(verified(label, initial.nonce()), true).session(initial.session()))
                 .andExpect(status().isOk()).andReturn();
+        // 응답에서 기억 쪽지를 꺼내요.
         Cookie remembered = first.getResponse().getCookie(COOKIE);
+        // 로그인된 새 세션도 꺼내 둬요. 뒤에서 이 세션으로 다시 요청해요.
         var existing = (MockHttpSession) first.getRequest().getSession(false);
+        // 쪽지가 실제로 발급됐는지 확인해요.
         assertThat(remembered).isNotNull();
+        // 2단계. 이미 로그인한 세션으로 새 로그인용 번호를 요청하면 409, ACCOUNT_CHANGED 예요.
         mvc.perform(write("nonce", "{\"purpose\":\"login\"}").session(existing))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+        // 세션 없이 쪽지만 들고 요청해도 서버는 쪽지로 로그인된 사람이라고 알아봐서 똑같이 409 예요.
         mvc.perform(write("nonce", "{\"purpose\":\"login\"}").cookie(remembered))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
-        // 다른 탭이 익명 상태에서 시작했더라도 제출 전에 이미 로그인되었다면 전환을 중단한다.
+        // 다른 탭이 익명 상태에서 시작했더라도, 제출하기 전에 이미 로그인되어 있다면 계정 전환을 멈춰요.
+        // 3단계. 익명 상태로 받은 번호(pending)에 다른 구글 계정(other-account)의 신분증을 만들어요.
         Challenge pending = issue("login", null);
         var other = verified("other-account", pending.nonce());
+        // 그 신분증을 이미 로그인한 세션으로 내면 409 예요.
         mvc.perform(submit(other, false).session(existing))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+        // 익명 세션이라도 이미 로그인된 쪽지를 같이 들고 내면 역시 409 예요.
         mvc.perform(submit(other, false).session(pending.session()).cookie(remembered))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+        // 4단계. 원래 세션과 원래 쪽지 모두 처음 계정으로 계속 로그인되어 있어요.
         mvc.perform(get(ME).session(existing)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
         mvc.perform(get(ME).cookie(remembered)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
+        // 다른 구글 계정의 회원은 만들어지지 않았어요.
         assertThat(users.existsByEmail(email("other-account"))).isFalse();
     }
 
+    // ------------------------------------------------------------------------------
+    // 테스트: 믿을 수 없는 서명은 회원도, 로그인도, 기억 쪽지도 남기지 않는다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 서버가 믿지 않는 열쇠로 서명한 신분증은 401 이고, 기억 쪽지도 로그인도 새 회원도 없어요.
+    // [왜 이 테스트가 있나요] 서명을 제대로 검사하지 않으면 누구나 신분증을 지어내서 아무 이메일로
+    //   로그인할 수 있어요.
+    // [따라가 보기] 1) 번호를 받고 회원 수를 세어 둬요. 2) 믿지 않는 열쇠로 서명한 신분증을 내요.
+    //   3) 401 이고, 쪽지 없음, 로그인 안 됨, 회원 수 그대로예요.
     @Test
     void untrustedSignatureLeavesNoUserLoginOrRememberCookie() throws Exception {
+        // 1단계. 로그인용 번호를 받아요.
         Challenge challenge = issue("login", null);
+        // 지금 회원 수를 세어 둬요. 나중에 늘지 않았는지 비교하려고요.
         long before = users.count();
+        // 2단계. 번호는 올바르지만 서버가 믿지 않는 열쇠(unrelated)로 서명한 신분증을 만들어요.
         String rejected = signed("rejected", challenge.nonce(), time.unrelated);
+        // 로그인 유지를 켜고 내요. 401 이어야 해요.
         var result = mvc.perform(submit(rejected, true).session(challenge.session())).andExpect(status().isUnauthorized()).andReturn();
+        // 쪽지가 없어야 해요.
         assertThat(result.getResponse().getCookie(COOKIE)).isNull();
+        // 3단계. 로그인되지 않은 상태인지 확인해요. 응답에서 세션을 꺼내고, 없으면 null 로 넘겨요.
         assertAnonymous((MockHttpSession) result.getRequest().getSession(false));
+        // 회원 수가 처음과 같아야 해요.
         assertThat(users.count()).isEqualTo(before);
     }
 }

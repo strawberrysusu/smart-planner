@@ -1,28 +1,46 @@
+// 이 파일 한눈에 보기: seedTasks.ts
+// 할 일 탭을 처음 열었는데 이미 할 일이 보일 수 있는 이유가 여기 있어요.
+// PlannerApp.tsx의 readTasks와 readTaskLists는 브라우저 보관함(localStorage)을 먼저 읽어요.
+// 저장한 값을 불러오지 못하면 아래 예시를 써요. 저장된 할 일이 빈 배열 []이라면 그 빈 상태는 유지해요.
+// 현재 이 브라우저의 할 일은 서버에 보내는 달력 일정과 저장 장소가 달라요.
+//
+// TaskList[]는 목록들을, TaskItem[]는 할 일들을 차례대로 담는다는 뜻이에요.
+// 한 항목의 중괄호 안을 읽어 보세요. id는 구별할 이름, title은 화면에 보여 줄 제목이에요.
+// 형식은 ../types/calendar.ts에, 목록별로 거르는 코드는 ../components/TasksView.tsx에 있어요.
+
 import { type TaskItem, type TaskList } from '../types/calendar';
 
+// 예시 목록 세 개예요. 화면에는 '내 업무'라고 표시하면서 내부에서는 'list-focus'로 찾아요.
 export const SEED_TASK_LISTS: TaskList[] = [
   { id: 'list-focus', title: '내 업무', color: 'primary' },
   { id: 'list-system', title: '프로덕트 팀', color: 'secondary' },
   { id: 'list-care', title: '워크스페이스 리프레시', color: 'tertiary' },
 ];
 
+// 첫 할 일의 listId에서 'list-focus'를 찾아 위의 첫 목록과 연결해 보세요.
+// 목록 제목이 바뀌어도 번호가 같으면 그 안에 들어 있는 할 일을 계속 찾을 수 있어요.
 export const SEED_TASKS: TaskItem[] = [
   {
     id: 'task-1',
     listId: 'list-focus',
     title: '온보딩 스푼 안내 문구 최종 정리',
     notes: '신규 팀원이 업무 페이스 조절 개념을 바로 이해할 수 있도록 소개 문구를 두 줄로 압축합니다.',
+    // dueDate는 마감일이에요. layer는 분류, spoons는 예상 에너지 소모량이에요.
+    // 완료한 할 일은 하루에 남은 부담을 계산할 때 제외해요.
     dueDate: '2026-12-09',
     layer: 'focus',
     spoons: 2,
     completed: true,
     starred: true,
+    // 작은 일 두 개가 모두 끝난 예시예요. 배열이므로 각 항목의 완료 여부를 따로 표시할 수 있어요.
     subtasks: [
       { id: 'st-1', title: '소개 문구 두 줄로 다듬기', completed: true },
       { id: 'st-2', title: '예시 스푼 수치 통일하기', completed: true },
     ],
+    // 만든 시점을 비교하는 숫자예요. 예시 값은 작성 순서대로 커져요. 마감일과는 다른 칸이에요.
     createdAt: 1700000001,
   },
+  // 두 번째 할 일은 별을 붙여 두었지만 아직 미완료예요. 작은 일 세 개 가운데 첫 번째만 끝났어요.
   {
     id: 'task-2',
     listId: 'list-focus',
@@ -50,6 +68,7 @@ export const SEED_TASKS: TaskItem[] = [
     spoons: 1,
     completed: false,
     starred: false,
+    // 작은 일이 없을 때도 빈 배열을 두면 화면이 같은 방식으로 개수를 셀 수 있어요.
     subtasks: [],
     createdAt: 1700000003,
   },
@@ -86,6 +105,7 @@ export const SEED_TASKS: TaskItem[] = [
     ],
     createdAt: 1700000005,
   },
+  // 회복 활동은 음수로 적어요. 미완료인 이 산책은 해당 마감일에 1.5만큼 회복할 계획으로 계산돼요.
   {
     id: 'task-6',
     listId: 'list-care',

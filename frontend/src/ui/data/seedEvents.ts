@@ -1,8 +1,22 @@
+// 이 파일 한눈에 보기: seedEvents.ts
+// 어디까지가 예시이고 어디부터 실제 화면에 쓰일까요?
+// seed는 프로그램이 시작할 때 쓸 값이나 화면을 시험할 예시라는 뜻으로 쓰여요.
+// 이 파일의 SEED_EVENTS는 일정 한 건이 어떻게 생겼는지 읽어 볼 수 있는 예시예요.
+// 현재 내 달력에 뜨는 일정은 PlannerApp.tsx에서 서버 응답을 받아 serverEvents.ts로 옮겨 와요.
+// 여기서 '스프린트 킥오프'를 고쳐도 내 계정의 실제 일정은 바뀌지 않아요.
+//
+// 반면 TODAY_ISO, 분류 설정, 기본 메모, 산책 제안 등은 지금도 화면 코드가 읽어요.
+// 아래에서 export는 다른 파일에 공개한다는 뜻이에요. 대괄호 안에는 목록을,
+// 중괄호 안에는 한 항목의 이름과 값을 모아요. 예를 들어 목록의 첫 항목은 [0]으로 읽어요.
+
 import type { CalendarCategoryConfig, CalendarEvent, ColorLabelConfig, LayerConfig, MemberConfig } from '../types/calendar';
 import { todayKey } from '../../dates';
 
+// '2026-12-12'처럼 적은 오늘 날짜예요. 파일을 처음 불러올 때 계산하므로 자정마다 스스로 바뀌지는 않아요.
 export const TODAY_ISO = todayKey();
 
+// TaskModal.tsx의 할 일 분류 선택지를 만들어요. 실제 달력 일정의 시간당 부담 계산은
+// calendarConfig.ts의 estimateSpoons를 봐요. 여기의 예시 수치와 다를 수 있어요.
 export const LAYER_CONFIGS: LayerConfig[] = [
   {
     id: 'focus',
@@ -27,6 +41,8 @@ export const LAYER_CONFIGS: LayerConfig[] = [
   },
 ];
 
+// 라벨 목록을 따로 받지 못했을 때 쓸 수 있는 기본 분류예요.
+// label은 사람이 읽을 이름이고 id는 프로그램이 이 분류를 계속 찾아낼 수 있는 이름이에요.
 export const CALENDAR_CATEGORIES: CalendarCategoryConfig[] = [
   {
     id: 'personal',
@@ -84,6 +100,8 @@ export const CALENDAR_CATEGORIES: CalendarCategoryConfig[] = [
   },
 ];
 
+// 첫 예시의 id 'R'과 아래 일정의 members에서 'R'을 찾아 연결해 보세요.
+// isVirtual이 true인 항목은 예시 속 회의실이나 기기예요. 실제 팀원은 서버 응답을 사용해요.
 export const MEMBER_CONFIGS: MemberConfig[] = [
   {
     id: 'R',
@@ -127,9 +145,11 @@ export const MEMBER_CONFIGS: MemberConfig[] = [
   },
 ];
 
+// 이 브라우저에서 고정 메모를 불러오지 못하거나 저장한 글이 비어 있으면 PlannerApp이 이 문구를 써요.
 export const DEFAULT_PINNED_MEMO =
   '4분기 릴리즈 메모: QA 최종 사인오프, 고객사 온보딩 데크 확정, 12월 18일 배포 전 스모크 테스트 완료하기.';
 
+// 색을 나타내는 예시 목록이에요. 같은 색이라도 작은 일정 상자, 이름표, 점의 꾸밈을 각각 정해요.
 export const COLOR_LABEL_CONFIGS: ColorLabelConfig[] = [
   {
     id: 'sage-emerald',
@@ -205,8 +225,11 @@ export const COLOR_LABEL_CONFIGS: ColorLabelConfig[] = [
   },
 ];
 
+// 첫 항목을 한글로 풀면 '12월 1일 10시부터 11시까지 K와 R이 함께하는 협업 일정'이에요.
+// 위의 MEMBER_CONFIGS에서 두 사람을 찾아보세요. 그다음 항목에는 R만 들어 있어요.
+// 예시가 반복되니 첫 항목 다음에는 isAllDay가 있는 종일 일정, 마지막에는 산책 제안을 읽어도 돼요.
 export const SEED_EVENTS: CalendarEvent[] = [
-  // Early December
+  // 12월 초의 시간 지정 일정들이에요.
   {
     id: 'dec-01-kickoff',
     title: '스프린트 킥오프',
@@ -250,7 +273,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
     notes: '다음 주 스프린트에 반영할 컴포넌트 개선안 정리.',
   },
 
-  // All-day events (Active Week + Holidays)
+  // 종일 일정 예시예요. 시각 칸도 채우지만 isAllDay가 켜져 있으면 달력에서 종일로 그려요.
   {
     id: 'allday-mon',
     title: '온보딩 개선 스프린트',
@@ -400,7 +423,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
     notes: '컬러 라벨 토큰과 타이포그래피 스케일을 프론트엔드와 정렬.',
   },
 
-  // Wed Dec 9 (TODAY)
+  // 예시 달력에서 기준으로 삼았던 12월 9일 수요일이에요. 실제 오늘은 위의 todayKey()로 정해요.
   {
     id: 'wed-1',
     title: '프로덕트 싱크',
@@ -663,6 +686,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
     icon: 'celebration',
     notes: '전사 하이라이트 공유 및 감사 메시지 나누기.',
   },
+  // 공휴일 일정 예시예요. 'ALL'은 모든 사람을 가리켜요. 실제 달력의 빨간 날짜는 krCalendarDays.ts에서 확인해요.
   {
     id: 'allday-holiday',
     title: '크리스마스',
@@ -741,6 +765,9 @@ export const SEED_EVENTS: CalendarEvent[] = [
   },
 ];
 
+// Omit은 CalendarEvent의 칸 중 id만 빼고 나머지 모양을 쓰도록 해요. 아직 저장하기 전의 제안이에요.
+// MobileDayView와 WeekTimeGrid는 아래 고정 날짜와 시각에 제안을 그려요. 실제 추가 요청의 날짜와 제목은
+// PlannerApp의 quickAddRecovery가 따로 결정해요.
 export const SUGGESTED_WALK_EVENT: Omit<CalendarEvent, 'id'> = {
   title: '오후 20분 리프레시 산책',
   date: '2026-12-09',

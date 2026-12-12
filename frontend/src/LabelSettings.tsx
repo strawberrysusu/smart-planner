@@ -1,3 +1,18 @@
+// 이 파일 한눈에 보기: LabelSettings.tsx
+// ==========================================================================
+// [설정에서 '운동' 라벨을 '헬스'로 고쳐 보기]
+// SettingsPage가 라벨 목록을 주면 이 화면이 한 줄씩 그려요. 고치기 → startEdit에서 '운동'을
+// 읽고, 입력 칸에 '헬스'를 적고 저장 → saveEdit에서 두 이름을 함께 보내요.
+// 서버의 LabelController와 LabelService가 그사이에 다른 탭에서 이름이나 색을 바꿨는지 봐요.
+// 성공하면 서버가 보내 준 목록을 SettingsPage에 알려요.
+//
+// [여기서 쓰는 두 종류의 번호]
+// 라벨 번호(id)는 '어떤 라벨인가'를 정하고, 요청 순서 번호(seq)는 '두 답 중 어느 쪽이 나중에
+// 보낸 요청인가'를 정해요. 라벨을 위아래로 옮겨도 id는 바뀌지 않아요.
+// ==========================================================================
+
+// React의 useState는 지금 입력한 글이나 선택한 색을 기억해요. 색 이름과 화면에 입힐 색은
+// labelColors.ts를, 한글 입력과 글자 수 제한은 letters.ts를 함께 봐요.
 import { useState } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { COLOR_CHOICES, colorOf } from './labelColors'
@@ -8,6 +23,8 @@ import type { LabelList, LabelSetting } from './types'
 const DAY_COUNT_CHANGED = 'LABEL_DAYS_CHANGED'
 const LABEL_CHANGED = 'LABEL_CHANGED'
 
+// Props는 부모인 SettingsPage에서 넘겨주는 값과 함수들이에요. []는 여러 항목을 담은 배열,
+// () => number는 부르면 숫자를 주는 함수, Promise는 기다려서 결과를 얻는 작업이에요.
 type Props = {
   labels: LabelSetting[]
   limit: number // 최대 라벨 수
@@ -18,6 +35,7 @@ type Props = {
 }
 
 // 404(없는 라벨)·409(목록이 바뀜, 같은 이름, 20개, 화면이 본 것과 지금이 다름)는 다른 탭에서 라벨이 바뀌었을 수 있다는 뜻
+// 계정 자체가 바뀐 경우에는 App에서 다시 확인해요. 라벨 목록만 다시 받는 경우와 구분해요.
 function isStaleAnswer(result: ApiResult<unknown>) {
   return (result.status === 404 || result.status === 409) && result.code !== ACCOUNT_CHANGED
 }
@@ -27,10 +45,14 @@ function isStaleAnswer(result: ApiResult<unknown>) {
 // 서버가 아무것도 바꾸지 않고 409 로 답하고, 이 화면은 목록을 다시 받아 지금 값을 보여 준 뒤 사람이 다시 고르게 한다 (Codex 3차 9·10번)
 function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: Props) {
   // 고치고 있는 라벨 번호 (없으면 null)와 고치는 칸의 값
+  // useState가 돌려준 첫 값은 현재 편집 중인 라벨 번호, 두 번째는 그 번호를 바꾸는 함수예요.
+  // number | null은 '번호가 있거나 아직 편집을 시작하지 않음'을 뜻해요.
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
   const [editColor, setEditColor] = useState('blue')
   // 고치기 칸을 열 때 본 이름과 색 (저장할 때 같이 보낸다). 다른 화면에서 바뀌었다는 답을 받으면 지금 값으로 바꾸고 알려 준다
+  // editFrom은 '처음 본 값', editName과 editColor는 '지금 쓰는 값'이에요.
+  // 입력할 때 처음 본 값까지 바꾸면 두 값을 대조할 기준이 사라져요.
   const [editFrom, setEditFrom] = useState({ name: '', color: 'blue' })
   const [editNotice, setEditNotice] = useState('')
   // 새 라벨 칸
@@ -42,14 +64,19 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
   const [status, setStatus] = useState('')
 
   // 서버에 보내고, 성공하면 돌려받은 목록으로 바꾼다. 실패하면 까닭을 보여 준다. 서버의 답을 그대로 돌려준다
+  // 만들기(POST), 수정·정렬(PUT), 지우기(DELETE)가 같이 쓰는 요청 함수예요.
+  // path는 주소, body는 보낼 내용, done은 성공했을 때 보여 줄 문장이에요.
   async function send(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown, done: string) {
     setBusy(true)
     setError('')
     setStatus('')
+    // 부모에게 순서 번호를 받아 두고 await로 답을 기다려요. 그동안 busy가 참이라 중복 클릭을 막아요.
     const seq = nextSeq()
     const result = await api<LabelList>(method, path, body)
     setBusy(false)
     if (result.ok && result.data !== null) {
+      // 성공하면 요청 직전에 받은 번호와 서버의 새 목록을 부모에게 전달해요.
+      // 적용할 수 있는 번호인지는 부모의 takeLabels가 정해요.
       onChange(seq, result.data.labels)
       setStatus(done)
     } else {
@@ -58,6 +85,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     return result
   }
 
+  // 고치기를 누른 줄의 번호와 값을 편집 칸에 복사해요. 아직 서버에서 바뀐 내용은 없어요.
   function startEdit(label: LabelSetting) {
     setEditingId(label.id)
     setEditName(label.name)
@@ -68,12 +96,15 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     setStatus('')
   }
 
+  // 편집 폼을 제출한 경우예요. preventDefault()로 페이지 이동을 막아요.
+  // 열려 있는 편집 칸이 없으면 보낼 라벨 번호도 없으니 return으로 끝내요.
   async function saveEdit(event: { preventDefault: () => void }) {
     event.preventDefault()
     const id = editingId
     if (id === null) {
       return
     }
+    // 예를 들어 3번이라면 PUT /api/labels/3에 새 이름·색과 편집을 시작할 때의 이름·색을 보내요.
     const result = await send(
       'PUT',
       `/api/labels/${id}`,
@@ -90,6 +121,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     // 다른 화면에서 바뀌었다. 목록을 다시 받아, 고치기 칸에 쓴 값은 그대로 두고 "지금 값"을 알려 준다.
     // 그래도 이렇게 바꾸려면 한 번 더 저장하면 된다 (이번에는 지금 값을 본 것으로 보낸다). 라벨이 지워졌으면 칸을 닫는다
     const fresh = await onStale()
+    // ?.는 목록을 못 받았으면 find를 건너뛰어요. 새 목록을 받았는데 해당 번호가 없다면
+    // 삭제된 걸로 보고 닫아요. 조회에 실패한 경우까지 삭제로 오해하지 않도록 fresh를 다시 확인해요.
     const now = fresh?.find((label) => label.id === id)
     if (now === undefined) {
       if (fresh !== null) {
@@ -98,22 +131,27 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
       return
     }
     if (result.code === LABEL_CHANGED) {
+      // 서버의 최신 값만 비교 기준으로 바꿔요. 사용자가 입력한 editName과 editColor는 유지해요.
       setEditFrom({ name: now.name, color: now.color })
       setEditNotice(`지금 값: '${now.name}', ${colorText(now.color)}. 그래도 위처럼 바꾸려면 다시 저장해 주세요.`)
     }
   }
 
   // 지우기. 확인 창에 "붙은 날짜 N개"를 보여 주고, 그 N 을 서버에 같이 보낸다.
-  // 그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었으면 서버가 지우지 않고 409 로 답한다.
+  // 그사이 다른 화면에서 이 라벨을 붙인 날짜 수가 바뀌었다면 서버가 지우지 않고 409로 답해요.
   // 그때는 목록을 다시 받아 새 숫자로 한 번 더 묻는다 (Codex 3차 9번)
   async function remove(label: LabelSetting) {
     let shown = label
+    // 최대 세 번 확인해요. 0부터 시작해 첫 확인이고, 1과 2에서는 숫자가 바뀌었다고도 알려요.
+    // 매번 사용자가 확인해야 지워요. 취소를 누르면 아래 요청까지 가지 않아요.
     for (let round = 0; round < 3; round++) {
       const again = round > 0 ? '그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었어요.\n' : ''
       const more = shown.dayCount > 0 ? `\n이 라벨을 붙인 날짜 ${shown.dayCount}개에서도 라벨이 빠져요.` : ''
       if (!window.confirm(`${again}'${shown.name}' 라벨을 지울까요?${more}`)) {
         return
       }
+      // 예를 들어 3번 라벨이 다섯 날짜에 붙었다면 /api/labels/3?dayCount=5예요.
+      // 여기서 맞춰 보는 값은 날짜의 개수예요. 같은 개수 안에서 어떤 날짜가 바뀌었는지까지 보내진 않아요.
       const result = await send(
         'DELETE',
         `/api/labels/${shown.id}?dayCount=${shown.dayCount}`,
@@ -123,6 +161,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
       if (result.ok || !isStaleAnswer(result)) {
         return
       }
+      // 다시 받은 목록에 같은 번호가 있고 응답 이유가 날짜 수 변경일 때만 새 정보로 다시 물어봐요.
       const fresh = await onStale()
       const now = fresh?.find((item) => item.id === shown.id)
       if (result.code !== DAY_COUNT_CHANGED || now === undefined) {
@@ -134,6 +173,9 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
 
   // index 번째 라벨을 delta(-1 = 위로, 1 = 아래로)만큼 옮긴다. 이 화면이 보던 순서를 같이 보낸다
   async function move(index: number, delta: number) {
+    // 예를 들어 [3, 7, 9]에서 7을 위로 보내면 index는 1, delta는 -1이에요.
+    // map으로 원래 번호 목록을 만들고 [...previousIds]로 복사해서 새 목록의 두 자리만 바꿔요.
+    // 서버에는 원래 순서와 [7, 3, 9]를 같이 보내요. 배열의 자리는 0부터 세요.
     const previousIds = labels.map((label) => label.id)
     const ids = [...previousIds]
     const moving = ids[index]
@@ -145,6 +187,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     }
   }
 
+  // 만들기를 누르면 입력한 이름과 선택한 색을 보내요. 성공할 때만 이름을 비우고,
+  // 다른 탭 때문에 목록이 낡았을 수 있으면 사용자가 쓴 이름은 둔 채 목록을 다시 받아요.
   async function create(event: { preventDefault: () => void }) {
     event.preventDefault()
     const result = await send('POST', '/api/labels', { name: newName, color: newColor }, '새 라벨을 만들었어요.')
@@ -157,6 +201,9 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
 
   const full = labels.length >= limit
 
+  // 이 아래 JSX의 labels.map은 라벨마다 한 줄씩 만들어요. 번호가 editingId와 같을 때만
+  // 그 줄을 입력 칸으로 바꿔요. 맨 위 줄에서 위로, 맨 아래 줄에서 아래로 가기는 disabled로 막아요.
+  // 개수 제한(full)에 도달하면 새 라벨 폼 대신 안내를 보여 줘요. 제한 숫자는 서버에서 받아요.
   return (
     <section className="panel" aria-labelledby="label-settings-title">
       <h2 id="label-settings-title">
@@ -284,11 +331,14 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
 
 // 색 이름(blue)을 화면 글자(파랑)로
 function colorText(name: string) {
+  // find로 코드가 맞는 색을 찾아요. ?.로 이름을 꺼내되 못 찾으면 ?? 뒤의 원래 코드를 보여 줘요.
   return COLOR_CHOICES.find((choice) => choice.name === name)?.text ?? name
 }
 
 // 색 고르기: 7가지 색 중 하나 (동그라미 + 이름)
 function ColorPicker({ name, value, onChange }: { name: string; value: string; onChange: (color: string) => void }) {
+  // 만들기와 고치기가 같은 색 선택 화면을 함께 써요. 같은 name을 가진 radio 버튼 중 하나만
+  // 고를 수 있고, 선택하면 onChange로 색 이름을 돌려줘요. 색 자체와 글자를 함께 보여 줘요.
   return (
     <fieldset className="color-picker">
       <legend>색</legend>

@@ -1,3 +1,10 @@
+/* 이 파일 한눈에 보기: App.css
+   LoginForm.tsx의 className="card"를 찾고 아래 .card와 연결해 보세요. 점은 그 클래스가 붙은 요소를 고르라는 뜻이에요.
+   .card h1은 그 안의 큰 제목만 골라요. 중괄호 속에는 속성 이름과 값을 적어요. px은 화면 길이를 재는 단위예요.
+   margin은 테두리 바깥 간격이고 padding은 내용과 테두리 사이의 안쪽 여백이에요. var(--surface)는 정해 둔 색을 가져와요.
+   아래에도 같은 선택자가 있을 수 있어요. 적용 우선순위가 같으면 나중에 쓴 값이 이겨요. 맨 아래 .card 규칙도 같이 확인해요.
+   이전 달력과 메뉴의 규칙도 남아 있어요. 현재 월간 달력 모양은 ui/components/MonthView.tsx의 className도 살펴보세요. */
+
 /* ========== 로그인·가입 화면 (가운데 카드 하나) ========== */
 
 .card {
@@ -14,6 +21,7 @@
   font-size: 28px;
 }
 
+/* flex는 자식들을 순서대로 정렬하는 방법이에요. column은 세로로 쌓고, gap은 항목 사이 간격을 지정해요. */
 .card form {
   display: flex;
   flex-direction: column;
@@ -32,6 +40,7 @@
   cursor: pointer;
 }
 
+/* :disabled는 버튼을 누를 수 없는 동안에만 적용돼요. 실제 비활성 처리는 화면 코드의 disabled가 맡아요. */
 .card button:disabled {
   opacity: 0.6;
   cursor: default;
@@ -267,7 +276,8 @@ button:disabled {
   color: var(--accent);
 }
 
-/* PC: 왼쪽에 세로로 선 메뉴 */
+/* 아래 @media는 화면 폭 조건에 맞을 때만 안쪽 규칙을 적용해요. 창 너비를 바꿔 보면 차이를 볼 수 있어요.
+   예전 메뉴의 배치예요. 현재 로그인 뒤 사이드바는 ui/components/SidebarContent.tsx에 있어요. */
 @media (min-width: 768px) {
   .app {
     display: flex;
@@ -1644,6 +1654,45 @@ a.menu-item {
   font-size: 30px;
 }
 
+/* 로그인 버튼과 구분되도록 체험 링크는 옅은 바탕에 놓아요. Tab 키로 선택하면 윤곽선이 보여요. */
+.card .java-practice-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--color-light-primary-soft);
+  word-break: keep-all;
+}
+
+.dark .card .java-practice-link {
+  color: var(--color-dark-on-primary-soft);
+  background: var(--color-dark-primary-soft);
+}
+
+.java-practice-link .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.java-practice-link #java-practice-hint {
+  margin-left: auto;
+  font-size: 0.8125rem;
+}
+
+.java-practice-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.java-practice-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* flex는 자식들을 순서대로 정렬하는 방법이에요. column은 세로로 쌓고, gap은 항목 사이 간격을 지정해요. */
 .card form {
   gap: 14px;
 }
@@ -1802,6 +1851,8 @@ a.menu-item {
   }
 }
 
+/* 로그인 카드 안에서 Google 버튼이 차지할 자리예요. :empty는 자식이 없는 상태,
+   :not(:empty)는 외부 버튼이 실제로 들어온 뒤예요. :focus-visible은 키보드로 옮긴 초점을 알아보기 쉽게 해요. */
 .card .google-auth {
   margin-top: 20px;
   padding-top: 16px;

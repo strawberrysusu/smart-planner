@@ -1,9 +1,22 @@
+// 이 파일 한눈에 보기: SearchModal.tsx
+// 상단 돋보기나 Ctrl+K(맥은 ⌘K)로 여는 검색 창이에요. '면접'을 정확히 어디서 찾는지 세 갈래로 나눠 보세요.
+// ① 일정·전체 기간은 서버의 /api/calendar/search에 제목이나 날짜를 물어봐요. 한 번에 최대 20건을 요청해요.
+// ② 일정·현재 달은 PlannerApp.tsx에서 이미 받은 일정으로 월 안의 메모·라벨·색 이름도 찾아요.
+// ③ 할 일은 이 브라우저의 자료에서 제목·메모·작은 일 등을 찾아요. 아래 filteredTasks를 보세요.
+//
+// 같은 글자라도 검색 기간에 따라 결과가 달라질 수 있어요. 예를 들어 메모에만 '면접'이 있으면
+// 전체 기간의 일정 제목 검색으로는 못 찾아요. 그 일정이 있는 달에서 '현재 달'로 바꿔 보세요.
+// 결과를 눌렀을 때 이동하는 위치는 PlannerApp에 있는 <SearchModal ... />의 onSelect... 함수가 결정해요.
+
 import { matchesOccupiedDate } from '../utils/eventDay';
 import { api } from '../../api';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { type AppSection, type CalendarEvent, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, getCalendarLabel, getEventColorClasses, formatEventSchedule } from '../utils/calendarUtils';
 
+// '개인'과 '팀' 중 한 곳을 골라요. SearchHit는 서버에서 찾은 일정 한 건의 모양이에요.
+// 예를 들어 11~13일 여행을 12일로 찾으면 date는 시작일 11일, matchDate는 검색에 걸린 12일이에요.
+// 가려진 팀 일정은 번호가 없을 수 있어요. hasNext는 다음 결과 묶음이 더 남았다는 표시예요.
 type CalendarScope = 'personal' | 'team';
 interface SearchHit {
   id: number | null;
@@ -15,6 +28,8 @@ interface SearchHit {
 }
 type SearchPage = { items: SearchHit[]; hasNext: boolean };
 
+// 현재 화면의 정보와 결과를 눌렀을 때 실행할 함수들을 부모에게서 받아요.
+// onSelectCurrent는 이미 가진 원본을, onSelectResult는 서버에서 찾은 요약과 달력 종류를 받아요.
 interface SearchModalProps {
   isOpen: boolean;
   activeSection: AppSection;
@@ -32,13 +47,16 @@ interface SearchModalProps {
   onCreateTaskFromQuery: (query: string) => void;
 }
 
+// 이 scope는 전체·일정·할 일 중 무엇을 찾을지예요. 개인·팀 선택과는 별개예요.
 type SearchScope = 'all' | 'events' | 'tasks';
 
+// 닫혀 있으면 null을 돌려줘요. 열려 있어도 달력 종류나 팀원 번호 목록으로 만든 key가 달라지면 새 창으로 시작해요.
 export function SearchModal(props: SearchModalProps) {
   // 닫으면 입력·페이지·응답을 함께 버린다. 팀이 바뀐 뒤 예전 팀 결과를 재사용하지 않는다.
   return props.isOpen ? <OpenSearch key={props.calendarScope + ':' + (props.teamMembers?.map(m => m.id).join(',') ?? '')} {...props} /> : null;
 }
 
+// 실제로 검색 입력을 기억할 컴포넌트예요. {...props}로 전달받은 값들을 이름별로 꺼내 써요.
 const OpenSearch: React.FC<SearchModalProps> = ({
   activeSection,
   calendarScope,
@@ -54,10 +72,13 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   onCreateFromQuery,
   onCreateTaskFromQuery,
 }) => {
+  // useState는 현재 값과 그 값을 바꾸는 함수를 한 쌍으로 줘요. 먼저 검색어, 검색 종류, 기간, 대상 달력을 기억해요.
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<SearchScope>('all');
   const [period, setPeriod] = useState<'global' | 'month'>('global');
   const [calendar, setCalendar] = useState<CalendarScope>(calendarScope === 'team' && teamMembers ? 'team' : 'personal');
+  // from과 to는 날짜 조건이에요. page는 0번이 첫 페이지예요. retry는 같은 검색을 다시 할 때 바꾸는 숫자예요.
+  // reply에는 어떤 요청의 답인지 확인할 주소와 결과 또는 오류를 함께 저장해요.
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
@@ -65,27 +86,37 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   const [reply, setReply] = useState<{ key: string; data: SearchPage | null; error: string } | null>(null);
   const invalidRange = Boolean(from && to && from > to);
   // 기존 '12월 12일' 입력은 보고 있던 연도를 기준으로 한 날짜다. 현재 월에 결과를 가두지는 않는다.
+  // trim으로 앞뒤 공백을 떼요. 아래 정규식은 '3월 9일'과 '2026년 3월 9일'에서 숫자 부분을 꺼내요.
+  // 연도를 생략하면 보고 있던 달력의 연도를 써요. padStart로 3을 03으로 바꾸고 -로 이어 '2026-03-09'를 만들어요.
   const term = query.trim();
   const koreanDay = /^(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일$/.exec(term);
   const eventTerm = koreanDay ? [koreanDay[1] ?? calendarYear, koreanDay[2].padStart(2, '0'), koreanDay[3].padStart(2, '0')].join('-') : term;
+  // URLSearchParams는 한글·공백·&가 섞여도 주소에 담을 수 있게 조건들을 변환해요. 입력한 시작일과 종료일만 포함해요.
   const params = new URLSearchParams({ scope: calendar, q: eventTerm, page: String(page), size: '20' });
   if (from) params.set('from', from);
   if (to) params.set('to', to);
   const endpoint = '/api/calendar/search?' + params.toString();
   const wantsEvents = scope !== 'tasks' && period === 'global';
+  // [현재 달] useMemo는 아래 대괄호 안의 입력이 같으면 지난 계산을 재사용할 수 있게 해요.
+  // 여기서는 새 요청 없이 events에서 골라요. 영문 대소문자를 무시하려고 검색어와 비교할 값을 모두 소문자로 만들어요.
   const monthly = useMemo(() => {
     if (period !== 'month' || scope === 'tasks') return [];
     const q = term.toLowerCase();
     return events.filter(ev => {
+      // 팀의 가려진 카드는 제공된 제목과 날짜만 검색해요. 개인 달력의 옛 메모는 사용자 브라우저의 값이므로 개인 보기에서만 찾아요.
       const masked = ev.id.includes('-hidden-');
       const fields = [ev.title, ev.date, formatMonthDay(ev.date)];
       if (!masked) {
         fields.push(ev.notes, getCalendarLabel(ev), getEventColorClasses(ev).labelName);
         if (calendarScope === 'personal' && 'legacyLocalNote' in ev && typeof ev.legacyLocalNote === 'string') fields.push(ev.legacyLocalNote);
       }
+      // some은 한 칸이라도 검색어를 포함하면 참이에요. 여러 날 일정의 중간 날짜도 matchesOccupiedDate로 검사해요.
+      // 결과는 시작 날짜, 종일 여부, 시각 순으로 정렬해요. 앞 조건이 같아 0이 되면 || 뒤의 다음 비교를 실행해요.
       return fields.some(v => v.toLowerCase().includes(q)) || matchesOccupiedDate(ev, eventTerm);
     }).sort((a,b) => a.date.localeCompare(b.date) || Number(Boolean(b.isAllDay)) - Number(Boolean(a.isAllDay)) || a.startTime.localeCompare(b.startTime));
   }, [events, period, scope, term, eventTerm, calendarScope]);
+  // [전체 기간] useEffect는 화면을 그린 뒤 서버에 보낼 일이 있을 때 실행해요. 잘못된 기간은 요청 전에 걸러요.
+  // 200밀리초를 기다려 빠르게 이어 치는 글자마다 요청하는 일을 줄여요. api.ts가 요청을 보내고 응답을 정리해요.
   useEffect(() => {
     if (!wantsEvents || invalidRange) return;
     let current = true;
@@ -93,12 +124,15 @@ const OpenSearch: React.FC<SearchModalProps> = ({
       const result = await api<SearchPage>('GET', endpoint);
       if (current) setReply({ key: endpoint, data: result.ok ? result.data : null, error: result.ok ? '' : (result.message || '일정 검색에 실패했습니다.') });
     }, 200);
+    // 조건이 바뀌면 이전 예약을 취소하고 current를 꺼요. 이미 보낸 요청은 늦게 도착해도 결과에 반영하지 않아요.
     return () => { current = false; window.clearTimeout(timer); };
   }, [wantsEvents, endpoint, invalidRange, retry]);
+  // 답의 주소가 지금 검색 조건과 같을 때만 써요. 답을 기다리는 중, 결과가 0건인 경우, 실패를 구별해요.
   const response = wantsEvents && !invalidRange && reply?.key === endpoint ? reply : null;
   const filteredEvents = response?.data?.items ?? [];
   const loading = wantsEvents && !invalidRange && !response;
   const problem = wantsEvents && (invalidRange ? '종료일은 시작일보다 빠를 수 없습니다.' : response?.error);
+  // useRef로 입력 칸을 가리켜요. 창이 열린 직후 자동으로 커서를 놓고 닫힐 때 남은 예약을 지워요.
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -108,12 +142,14 @@ const OpenSearch: React.FC<SearchModalProps> = ({
     return () => window.clearTimeout(timer);
   }, []);
 
+  // 목록 번호로 이름을 빨리 꺼낼 수 있게 Map을 만들어요. 같은 목록의 할 일이 많아도 매번 목록 전체를 훑을 필요가 없어요.
   const listMap = useMemo(() => {
     const map = new Map<string, TaskList>();
     taskLists.forEach((l) => map.set(l.id, l));
     return map;
   }, [taskLists]);
 
+  // [할 일] 일정만 볼 때는 건너뛰어요. 검색어가 비었으면 모두 포함해요. 빈 제목만 따로 찾는 기능은 아니에요.
   const filteredTasks = useMemo(() => {
     if (scope === 'events') return [];
     const q = query.trim().toLowerCase();
@@ -124,6 +160,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
         const dueLabel = task.dueDate ? formatMonthDay(task.dueDate).toLowerCase() : '';
         const layerLabel =
           task.layer === 'focus' ? '개인 집중' : task.layer === 'collab' ? '팀 협업' : '회복 웰니스';
+        // 작은 일의 제목도 비교해요. 예를 들어 큰 일은 '취업 준비'여도 그 안의 '면접 복장'으로 찾을 수 있어요.
         const subMatch = task.subtasks.some((st) => st.title.toLowerCase().includes(q));
         return (
           task.title.toLowerCase().includes(q) ||
@@ -135,14 +172,18 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           subMatch
         );
       })
+      // 완료 여부를 숫자로 바꾸면 미완료가 0, 완료가 1이에요. 미완료를 먼저 놓고 같으면 만든 시각으로 비교해요.
       .sort((a, b) => Number(a.completed) - Number(b.completed) || a.createdAt - b.createdAt);
   }, [tasks, listMap, query, scope]);
 
+  // 현재 보여 줄 개수예요. 서버의 다음 페이지까지 모두 더한 값은 아니에요.
   const totalResults = filteredEvents.length + filteredTasks.length + monthly.length;
 
 
+  // 일치하는 결과가 없을 때 새 할 일이나 새 일정을 만들 수 있어요. '전체'라면 어느 탭에서 검색을 열었는지도 봐요.
   const createAsTask = scope === 'tasks' || (scope === 'all' && activeSection === 'tasks');
 
+  // 바깥 배경은 닫기, 안쪽은 stopPropagation으로 클릭이 바깥까지 이어지지 않게 해요.
   return (
     <div
       onClick={onClose}
@@ -155,7 +196,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
         aria-label="캘린더, 일정 및 할 일 검색"
         className="w-full max-w-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[78vh] animate-modal-enter"
       >
-        {/* Search Input Header */}
+        {/* 입력할 때마다 검색어를 바꾸고 0페이지로 돌아가요. 이전 검색에서 3페이지를 보고 있었어도 새 검색은 처음부터 봐야 해요. */}
         <div className="px-4 py-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
           <span
             className="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary shrink-0"
@@ -195,7 +236,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           </button>
         </div>
 
-        {/* Scope Segmented Tabs */}
+        {/* 세 가지 검색 종류를 배열로 적고 map으로 버튼을 하나씩 만들어요. 선택된 버튼은 aria-pressed로 표시해요. */}
         <div className="px-4 py-2.5 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex items-center justify-between gap-2 overflow-x-auto bg-light-surface dark:bg-dark-surface">
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container shrink-0">
             {(
@@ -228,6 +269,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           </span>
         </div>
 
+        {/* 할 일만 고르면 기간을 고르는 줄이 사라져요. 서버에 요청하는 전체 기간 검색에서만 개인·팀과 날짜 범위를 선택해요. */}
         {scope !== 'tasks' && <div className="px-4 pt-2 flex flex-wrap items-center gap-3 text-body-sm">
           <label>검색 기간 <select aria-label="검색 기간" className="bg-light-surface dark:bg-dark-surface" value={period} onChange={e => { setPeriod(e.target.value as 'global' | 'month'); setPage(0); }}>
             <option value="global">전체 기간</option><option value="month">현재 달</option>
@@ -252,7 +294,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           </div>
         )}
 
-        {/* Results List */}
+        {/* 오류와 기다리는 중을 먼저 보여 줘요. 기간이 거꾸로면 날짜를 고쳐야 하고, 요청 실패라면 다시 시도할 수 있어요. */}
         <div className="flex-1 overflow-y-auto divide-y divide-light-outline-variant/30 dark:divide-dark-outline-variant/30">
           {loading && <p role="status" className="p-3">일정을 검색하고 있습니다.</p>}
           {problem && <p role="alert" className="p-3">{problem} {!invalidRange && <button type="button" className="underline" onClick={() => { setReply(null); setRetry(r => r + 1); }}>다시 시도</button>}</p>}
@@ -272,6 +314,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                   다른 검색어를 입력하거나 아래에서 새 항목을 바로 추가해 보세요.
                 </p>
               </div>
+              {/* 검색어를 초안 제목으로 넘겨요. 여기서 버튼을 눌러도 바로 저장되지 않고 입력 창이 열려요. */}
               {query.trim() && (
                 <button
                   type="button"
@@ -293,7 +336,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             </div>
           ) : (
             <>
-              {/* Tasks Results */}
+              {/* 할 일마다 목록 이름과 완료한 작은 일 수를 찾아요. 누르면 부모에게 선택을 알리고 이 창은 닫아요. */}
               {filteredTasks.map((task) => {
                 const listTitle = listMap.get(task.listId)?.title ?? '할 일';
                 const subDone = task.subtasks.filter((s) => s.completed).length;
@@ -366,7 +409,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                 );
               })}
 
-              {/* Calendar Event Results */}
+              {/* 현재 달 검색은 실제 걸치는 날짜면 그 날짜로, 아니면 시작일로 가요. 전체 기간 검색은 서버가 알려 준 matchDate로 이동해요. */}
               {monthly.map(ev => <button key={ev.id} type="button" className="block w-full px-4 py-3 text-left hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low"
                 onClick={() => { onSelectCurrent(ev, matchesOccupiedDate(ev, eventTerm) ? eventTerm : ev.date); onClose(); }}>
                 <span className="block font-title">{ev.title}</span><span className="block text-body-sm">{formatEventSchedule(ev)}{!ev.id.includes('-hidden-') && ' · ' + getCalendarLabel(ev)}</span>
@@ -388,6 +431,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             </>
           )}
         </div>
+        {/* 컴퓨터의 페이지 번호는 0부터라 화면에는 1을 더해요. 다음 페이지가 없으면 다음 버튼을 잠가요. */}
         {wantsEvents && (page > 0 || response?.data?.hasNext) && (
           <nav aria-label="일정 검색 페이지" className="flex items-center justify-center gap-4 px-3 py-2 border-t text-body-sm">
             <button type="button" className="disabled:opacity-40" disabled={!page} onClick={() => setPage(p => p - 1)}>이전</button>

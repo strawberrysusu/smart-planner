@@ -1,3 +1,14 @@
+// 이 파일 한눈에 보기: calendarUtils.ts
+// 달력을 그릴 때 되풀이되는 계산을 모았어요. 한 번에 다 읽기보다는 궁금한 화면에서 시작해 보세요.
+// • 다음 달 버튼을 눌렀을 때 1월 31일이 며칠로 바뀔까요? addMonths에서 날짜를 맞춰요.
+// • 월간 달력 맨 앞에 지난달 숫자가 왜 있을까요? getMonthGridDates가 일요일부터 칸을 채워요.
+// • 숨긴 팀원의 일정이 왜 사라질까요? filterCalendarEvents가 표시할 일정만 골라요.
+// • 일정 시간과 할 일이 어떻게 막대 길이가 될까요? calculateDaySpoons에서 하루치를 합쳐요.
+//
+// export로 내보낸 함수를 PlannerApp.tsx와 ../components의 여러 화면에서 이름으로 불러와요.
+// 괄호 안은 함수가 받을 값이고, 예를 들어 (iso: string): Date는 글자를 받아 Date 객체를 돌려준다는 뜻이에요.
+// 여기서는 날짜를 '2026-12-09'처럼 연도·월·일 순서로 쓰고, 시각은 '09:05'처럼 24시간제로 계산해요.
+
 import { eventEndDate, eventSliceOnDay, minuteClock, originalEndTime, spoonsForSlice, type EventDaySlice } from './eventDay';
 export { eventsForDay, eventSliceOnDay } from './eventDay';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
@@ -8,20 +19,25 @@ import { type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent,
 let defaultCategories: CalendarCategoryConfig[] = CALENDAR_CATEGORIES;
 let defaultMembers: MemberConfig[] = MEMBER_CONFIGS;
 
+// let은 나중에 다른 값으로 바꿀 수 있는 이름이에요. 설정을 넘겨받으면 이전 목록을 바꾸고, 빈 배열이면 예시 목록을 써요.
+// 한 번 바뀐 값은 같은 파일의 getCalendarLabel과 getPrimaryMemberConfig에서도 읽을 수 있어요.
 export function setCalendarConfig(categories: CalendarCategoryConfig[], members: MemberConfig[]) {
   defaultCategories = categories.length > 0 ? categories : CALENDAR_CATEGORIES;
   defaultMembers = members.length > 0 ? members : MEMBER_CONFIGS;
 }
 
+// 배열의 첫 칸은 0번이에요. Date의 getDay()도 일요일을 0으로 돌려줘서 그 숫자로 요일을 바로 찾을 수 있어요.
 export const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 export const WEEKDAY_SHORT_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 const WEEKDAY_TITLE_LABELS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 
+// 날짜 글자를 - 기준으로 나누고 map(Number)로 숫자 세 개를 만들어요. Date는 1월을 0으로 세므로 월에서 1을 빼요.
 export function parseIsoDate(iso: string): Date {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
 
+// 날짜를 다시 글자로 만들어요. getDate는 일, getDay는 요일이에요. padStart(2, '0')은 '9'를 '09'로 맞춰요.
 export function formatIsoDate(date: Date): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
@@ -29,28 +45,32 @@ export function formatIsoDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+// 며칠 이동할지 delta로 받아요. 예를 들어 12월 31일에 1을 더하면 Date가 다음 해 1월 1일로 넘겨 줘요.
 export function addDays(iso: string, delta: number): string {
   const d = parseIsoDate(iso);
   d.setDate(d.getDate() + delta);
   return formatIsoDate(d);
 }
 
+// 달을 바꾸기 전에 날짜를 1일로 두어요. 1월 31일에서 월만 2월로 바꾸면 없는 2월 31일을 지나 3월로 밀릴 수 있어요.
 export function addMonths(iso: string, delta: number): string {
   const d = parseIsoDate(iso);
   const day = d.getDate();
   d.setDate(1);
   d.setMonth(d.getMonth() + delta);
+  // 다음 달의 0일은 이번 달의 마지막 날이에요. Math.min으로 작은 쪽을 골라 2026년 1월 31일의 한 달 뒤는 2월 28일이 돼요.
   const maxDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
   d.setDate(Math.min(day, maxDay));
   return formatIsoDate(d);
 }
 
-/** Returns Sunday..Saturday ISO dates for the week containing `anchorIso` */
+// 선택일에서 요일 번호만큼 거슬러 가면 일요일이에요. 수요일이라면 3일 전에서 한 주를 시작해요.
 export function getWeekDates(anchorIso: string): string[] {
   const d = parseIsoDate(anchorIso);
   const dayOfWeek = d.getDay(); // 0 = Sun
   const sunday = new Date(d);
   sunday.setDate(d.getDate() - dayOfWeek);
+  // Array.from으로 일곱 칸을 만들어요. _는 쓰지 않는 값이고 i는 0부터 6까지예요. 매번 일요일을 복사해 i일을 더해요.
   return Array.from({ length: 7 }, (_, i) => {
     const cur = new Date(sunday);
     cur.setDate(sunday.getDate() + i);
@@ -58,13 +78,14 @@ export function getWeekDates(anchorIso: string): string[] {
   });
 }
 
-/** Returns 35 or 42 calendar cells for a month view / mini-calendar */
+// 큰 달력과 작은 달력 모두 한 줄에 일곱 칸을 써요. 앞쪽 빈 칸 수와 이달 날짜 수를 합쳐 다섯 줄 또는 여섯 줄을 골라요.
 export function getMonthGridDates(year: number, monthIndex0: number): { iso: string; inMonth: boolean; dayNum: number }[] {
   const firstDay = new Date(year, monthIndex0, 1);
   const startOffset = firstDay.getDay();
   const lastDay = new Date(year, monthIndex0 + 1, 0).getDate();
   const totalCells = startOffset + lastDay <= 35 ? 35 : 42;
 
+  // 1일이 화요일이면 앞의 두 칸에 지난달 일요일과 월요일을 넣어요. inMonth를 보고 이달 밖의 날짜를 흐리게 그릴 수 있어요.
   const gridStart = new Date(year, monthIndex0, 1 - startOffset);
   return Array.from({ length: totalCells }, (_, i) => {
     const cur = new Date(gridStart);
@@ -77,26 +98,26 @@ export function getMonthGridDates(year: number, monthIndex0: number): { iso: str
   });
 }
 
-/** e.g. "2026년 12월" */
+// 제목용 '2026년 12월'을 만들어요. 역따옴표 안의 ${...}에는 계산한 값이 들어가요.
 export function formatYearMonth(iso: string): string {
   const d = parseIsoDate(iso);
   return `${d.getFullYear()}년 ${d.getMonth() + 1}월`;
 }
 
-/** e.g. "12월 9일 (수)" */
+// '12월 9일 (수)'처럼 월·일과 요일을 합쳐요.
 export function formatMonthDay(iso: string): string {
   const d = parseIsoDate(iso);
   const dow = WEEKDAY_TITLE_LABELS[d.getDay()];
   return `${d.getMonth() + 1}월 ${d.getDate()}일 (${dow})`;
 }
 
-/** e.g. "2026년 12월 9일 (수)" */
+// 위에서 만든 값 앞에 연도를 붙여요. 같은 계산을 따로 두 번 쓰지 않아도 돼요.
 export function formatFullDate(iso: string): string {
   const d = parseIsoDate(iso);
   return `${d.getFullYear()}년 ${formatMonthDay(iso)}`;
 }
 
-/** Formats "17:00" -> "오후 5:00" */
+// '17:00'을 '오후 5:00'으로 읽게 해요. 12로 나눈 나머지가 0인 자정과 정오에는 12를 써요.
 export function formatTime12h(hhmm: string): string {
   const [hStr, mStr] = hhmm.split(':');
   const h = Number(hStr);
@@ -106,24 +127,26 @@ export function formatTime12h(hhmm: string): string {
   return `${period} ${hour12}:${String(m).padStart(2, '0')}`;
 }
 
-/** Formats "9:05" or "17:00" -> "09:05", "17:00" (24시 기준) */
+// 월간 일정에 시간을 짧게 표시해요. 예를 들어 '9:05'는 '09:05'가 돼요.
 export function formatTime24h(hhmm: string): string {
   const [hStr, mStr] = hhmm.split(':');
   return `${String(Number(hStr)).padStart(2, '0')}:${String(Number(mStr)).padStart(2, '0')}`;
 }
 
-/** Formats hour integer (0..23) -> "오전 9시" */
+// 시간표 왼쪽 눈금처럼 분이 필요 없을 때 숫자 9를 '오전 9시'로 바꿔요.
 export function formatHour12h(hour: number): string {
   const period = hour >= 12 ? '오후' : '오전';
   const hour12 = hour % 12 === 0 ? 12 : hour % 12;
   return `${period} ${hour12}시`;
 }
 
+// 09:30은 자정부터 570분이에요. 한 단위로 바꾸면 시간이 달라도 뺄셈으로 간격을 구할 수 있어요.
 export function timeToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(':').map(Number);
   return h * 60 + m;
 }
 
+// 입력 시각의 범위를 00:00~23:55로 제한한 뒤 60으로 나눈 몫과 나머지를 써요. 1,440을 넣어도 다음 날로 넘어가지는 않아요.
 export function minutesToTime(totalMinutes: number): string {
   const clamped = Math.max(0, Math.min(23 * 60 + 55, totalMinutes));
   const h = Math.floor(clamped / 60);
@@ -131,17 +154,21 @@ export function minutesToTime(totalMinutes: number): string {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 }
 
+// 예상 부담을 한 자리까지 반올림하고 정수일 때는 .0을 생략해요.
 export function formatSpoonCount(val: number): string {
   const rounded = Math.round(val * 10) / 10;
   return Number.isInteger(rounded) ? `${rounded}` : `${rounded.toFixed(1)}`;
 }
 
+// 부호를 보여 줄 때는 양수에만 +를 붙여요. 음수는 원래 글자에 -가 포함돼요.
 export function formatSignedSpoons(val: number): string {
   const rounded = Math.round(val * 10) / 10;
   if (rounded > 0) return `+${rounded}`;
   return `${rounded}`;
 }
 
+// Pick은 일정 전체에서 이 계산에 필요한 칸만 골라 쓰겠다는 선언이에요.
+// 라벨 번호가 있으면 그 번호가 우선이에요. 번호가 없는 예시 일정은 색과 분류에서 소속을 찾아요.
 export function resolveEventCalendarId(ev: Pick<CalendarEvent, 'calendarId' | 'colorLabel' | 'layer' | 'isHoliday'>): CalendarCategory {
   if (ev.calendarId) return ev.calendarId;
   if (ev.isHoliday || ev.colorLabel === 'holiday-red') return 'holiday';
@@ -156,6 +183,7 @@ export function resolveEventCalendarId(ev: Pick<CalendarEvent, 'calendarId' | 'c
   return 'personal';
 }
 
+// 화면에 표시할 라벨 이름을 찾아요. find로 번호가 같은 항목을 찾지 못해도 ?.와 ??가 기본 이름을 돌려줘요.
 export function getCalendarLabel(
   ev: Pick<CalendarEvent, 'calendarId' | 'colorLabel' | 'layer' | 'isHoliday'>,
   categories: { id: string; label: string }[] = defaultCategories
@@ -165,6 +193,7 @@ export function getCalendarLabel(
   return categories.find((c) => c.id === calId)?.label ?? '내 캘린더';
 }
 
+// members에서 'ALL'을 제외한 첫 팀원의 표시 정보를 구해요. 팀원을 특정하지 못하면 null이에요.
 export function getPrimaryMemberConfig(
   ev: Pick<CalendarEvent, 'members'>,
   members: MemberConfig[] = defaultMembers
@@ -175,6 +204,8 @@ export function getPrimaryMemberConfig(
   return members.find((m) => m.id === firstSpecific) ?? null;
 }
 
+// 달력에 표시할 일정을 추려요. Record는 항목 이름과 켜짐(true)·꺼짐(false)을 짝지어 놓은 표예요.
+// filter는 각 일정에 대해 아래 판단이 true인 것만 새 목록에 남겨요. 원래 일정은 지워지지 않아요.
 export function filterCalendarEvents(
   events: CalendarEvent[],
   options: {
@@ -187,11 +218,13 @@ export function filterCalendarEvents(
   return events.filter((ev) => {
     const calId = resolveEventCalendarId(ev);
     if (ev.isHoliday || calId === 'holiday') {
+      // 공휴일은 전용 스위치로 먼저 결정해요. 일반 일정은 에너지 분류와 라벨이 모두 켜져 있어야 해요.
       return options.showHolidays;
     }
     if (!options.visibleLayers[ev.layer]) return false;
     if (!options.activeCalendars[calId]) return false;
 
+    // 모두('ALL')에게 해당하면 통과해요. 다른 일정은 some으로 해당 팀원 중 한 명이라도 선택됐는지 봐요.
     const evMembers: readonly (MemberId | 'ALL')[] =
       ev.members && ev.members.length > 0 ? ev.members : ['R'];
     if (evMembers.includes('ALL')) return true;
@@ -200,10 +233,14 @@ export function filterCalendarEvents(
 }
 
 /** 브라우저의 느슨한 URL 보정(역슬래시, 공백, 생략된 //)을 허용하지 않는다. */
+// unknown은 어떤 종류의 값이든 올 수 있다는 표시예요. 앞뒤 공백을 지우기 전에 글자가 맞는지부터 확인해요.
+// https로 시작하는 주소만 받으며 중간 공백, 역슬래시, 제어 문자 등을 거절해요. 실패의 결과는 빈 문자열이에요.
 export function safeMeetingUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const text = raw.trim();
   if (text.length > 2048 || !/^https:\/\//i.test(text) || /[\s\\\p{Cc}\p{Cf}]/u.test(text)) return '';
+  // 주소 첫 부분에 아이디 등이 섞였는지 보고, URL 객체로 해석할 수 있는지도 다시 확인해요.
+  // 생성 중 오류가 나면 catch에서 처리해요. 통과해도 실제 회의가 열렸는지까지 뜻하지는 않아요.
   const authority = text.slice(8).split(/[/?#]/, 1)[0];
   if (!authority || authority.includes('@')) return '';
   try {
@@ -212,6 +249,7 @@ export function safeMeetingUrl(raw: unknown): string {
   } catch { return ''; }
 }
 
+// 직접 정한 색이 있으면 우선해요. 없으면 공휴일인지, 라벨에 어떤 색이 있는지, 어떤 분류인지 차례로 확인해요.
 export function resolveEventColorLabel(ev: Pick<CalendarEvent, 'layer' | 'colorLabel' | 'calendarId' | 'isHoliday'>): ColorLabelKey {
   if (ev.colorLabel) return ev.colorLabel;
   const calId = resolveEventCalendarId(ev);
@@ -223,6 +261,7 @@ export function resolveEventColorLabel(ev: Pick<CalendarEvent, 'layer' | 'colorL
   return 'teal-label';
 }
 
+// 같은 일정이 월간에서는 작은 상자, 주간에서는 큰 카드로 그려져요. 각각 맞는 배경과 글자색 이름을 묶어 줘요.
 export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLabel' | 'calendarId' | 'isHoliday'>): {
   card: string;
   compactCard: string;
@@ -231,6 +270,8 @@ export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLab
   accentText: string;
   labelName: string;
 } {
+  // switch는 key와 일치하는 case를 찾아요. return을 만나면 여기서 끝나요.
+  // 예를 들어 'amber-label'이면 웜 브론즈 묶음을 골라요. 어느 색과도 일치하지 않으면 default를 써요.
   const key = resolveEventColorLabel(ev);
   switch (key) {
     case 'holiday-red':
@@ -327,7 +368,7 @@ export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLab
   }
 }
 
-/** Whole original interval for search results, details and tooltips. */
+// 검색이나 상세에서 원본 기간 전체를 보여 줘요. 연도를 넘기면 양쪽에 연도를 붙이도록 사용할 함수(fmt)를 골라요.
 export function formatEventSchedule(event: CalendarEvent): string {
   const last = eventEndDate(event);
   const fmt = last.slice(0, 4) !== event.date.slice(0, 4) ? formatFullDate : formatMonthDay;
@@ -338,6 +379,7 @@ export function formatEventSchedule(event: CalendarEvent): string {
   return start + ' · ' + formatTime12h(event.startTime) + ' ~ ' + (last === event.date ? '' : fmt(last) + ' · ') + formatTime12h(endTime);
 }
 
+// 날짜 한 칸만 볼 때는 잘라 낸 구간을 표시해요. 종료 미정이면 임의로 계산한 끝 시각을 실제 약속처럼 적지 않아요.
 export function formatSliceTime(slice: EventDaySlice): string {
   if (slice.event.isAllDay) return '종일';
   const start = minuteClock(slice.startMinute);
@@ -345,6 +387,8 @@ export function formatSliceTime(slice: EventDaySlice): string {
   return start + ' ~ ' + minuteClock(slice.endMinute);
 }
 
+// 하루에 남은 부담을 계산해요. 예를 들어 일정 소모가 5, 마감할 일이 2, 회복이 3이면 남은 부담은 4예요.
+// dailyCapacity가 10이라면 막대가 40% 찹니다. tasks를 생략하면 빈 배열 []로 시작해요.
 export function calculateDaySpoons(
   events: CalendarEvent[],
   dateIso: string,
@@ -357,6 +401,8 @@ export function calculateDaySpoons(
   let drain = 0;
   let recovery = 0;
 
+  // for ... of는 일정을 하나씩 꺼내요. continue를 만나면 다음 건으로 넘어가요.
+  // 여러 날짜리는 eventDay.ts에서 오늘에 해당하는 분량만 가져와 중복해서 더하지 않아요.
   for (const ev of events) {
     if (ev.isAllDay) continue;
     const slice = eventSliceOnDay(ev, dateIso);
@@ -366,6 +412,7 @@ export function calculateDaySpoons(
     else recovery -= amount;
   }
 
+  // 회복을 뜻하는 음수는 Math.abs로 크기만 구해 회복 쪽에 더해요. 예를 들어 -2는 회복량 2예요.
   for (const task of dayTasks) {
     if (task.spoons > 0) {
       drain += task.spoons;
@@ -374,6 +421,8 @@ export function calculateDaySpoons(
     }
   }
 
+  // 부담은 0 아래로 내려가지 않아요. 회복이 더 많으면 막대는 그 차이의 크기를 써요.
+  // 계산할 때 분모가 0이 되지 않게 최소 1을 쓰고, 막대가 칸을 벗어나지 않게 최대 100%로 제한해요.
   const isRestOnly = drain === 0 && recovery > 0;
   const netStress = Math.round((drain - recovery) * 10) / 10;
   const netLoad = Math.max(0, netStress);
@@ -390,6 +439,7 @@ export function calculateDaySpoons(
   };
 }
 
+// 한 주의 합을 구해요. 매일의 남은 부담을 각각 더하므로 화요일의 초과 회복이 월요일의 부담을 없애지 않아요.
 export function calculateWeekSpoons(
   events: CalendarEvent[],
   weekDates: string[],
@@ -417,12 +467,15 @@ export function calculateWeekSpoons(
   totalLoad = Math.round(totalLoad * 10) / 10;
   totalDrain = Math.round(totalDrain * 10) / 10;
   totalRecovery = Math.round(totalRecovery * 10) / 10;
+  // 일곱 날을 합쳐도 이 화면에서 비교하는 주간 기준량은 하루치의 다섯 배예요.
+  // 예를 들어 하루 10이면 주간 기준은 50, 권장 구간은 그중 35~75%인 17.5~37.5예요.
   const weeklyCapacity = dailyCapacity * 5;
   const ratio = totalLoad / Math.max(1, weeklyCapacity);
   const percent = Math.min(100, Math.round(ratio * 100));
   const idealMin = Math.round(weeklyCapacity * 0.35 * 10) / 10;
   const idealMax = Math.round(weeklyCapacity * 0.75 * 10) / 10;
 
+  // 아래 문구는 권장 구간과 별도로 정해요. 위에서부터 처음 맞는 조건 하나만 적용해요. 정확히 90%는 '집중 부하 높음'이에요.
   let statusText = '균형 잡힌 한 주';
   if (ratio > 0.9) {
     statusText = '휴식 버퍼 필요';
@@ -444,6 +497,7 @@ export function calculateWeekSpoons(
   };
 }
 
+// 문구와 꾸밈을 따로 결정하면 서로 어긋날 수 있어요. 그래서 네 구간에 맞는 이름과 색을 묶어 놔요.
 export type SpoonZone = 'encouraging' | 'balanced' | 'caution' | 'overload';
 
 export interface SpoonMeterTone {
@@ -454,6 +508,7 @@ export interface SpoonMeterTone {
   badgeClass: string;
 }
 
+// 하루치의 남은 부담을 기준량으로 나눠 안내 문구를 골라요. 회복만 있거나 부담이 0인 날은 먼저 처리해요.
 export function getSpoonMeterTone(summary: DaySpoonSummary, dailyCapacity: number): SpoonMeterTone {
   if (summary.isRestOnly || summary.netLoad === 0) {
     return {
@@ -465,6 +520,8 @@ export function getSpoonMeterTone(summary: DaySpoonSummary, dailyCapacity: numbe
     };
   }
 
+  // 비율이 35% 미만이면 가벼움, 35~75%면 균형, 75% 초과 95% 미만이면 가득함, 95% 이상이면 휴식 필요예요.
+  // 예를 들어 10 중 8이면 0.8이므로 '일정 가득함'과 그에 맞는 색을 함께 돌려줘요.
   const ratio = summary.netLoad / Math.max(1, dailyCapacity);
 
   if (ratio < 0.35) {

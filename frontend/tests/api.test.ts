@@ -1,3 +1,11 @@
+// 이 파일 한눈에 보기: api.test.ts
+// 다른 탭에서 계정이 바뀌거나, 저장한 뒤 답이 늦게 도착하면 화면은 어떻게 해야 할까요?
+// 먼저 src/api.ts의 login → api → send에서 실제로 요청을 보내는 fetch를 찾아보세요.
+// 여기서는 fetch가 돌려줄 결과를 우리가 정해요. 예를 들어 첫 요청에 401을 줬다가 같은 회원임을 확인하면
+// 다음 시도에는 200을 줘요. 실패할 상황을 일부러 만들어 두면 정말로 서버가 느려질 때까지 기다릴 필요가 없어요.
+// test의 첫 부분은 확인할 약속이고, 뒤의 함수는 실제로 실행할 순서예요. assert.equal(실제 값, 기대한 값)이
+// 둘의 차이를 발견하면 해당 테스트가 실패해요. 검사가 끝났다고 운영 서버의 로그인까지 확인한 건 아니에요.
+
 // 서버와 주고받는 api()(src/api.ts)의 답 처리를 확인한다. 진짜 서버 대신 가짜 fetch 를 끼운다
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
@@ -19,9 +27,13 @@ import {
 } from '../src/api.ts'
 import { createLatest } from '../src/latest.ts'
 
+// globalThis는 이 실행 환경에서 공통으로 쓰는 값에 접근할 때 사용해요. 진짜 fetch를 미리 기억해 뒀다가 복구해요.
 const realFetch = globalThis.fetch
 
 // 보낸 요청을 기록하고, 정해 둔 답을 돌려주는 가짜 fetch
+// answer는 나중에 호출할 함수예요. 곧바로 답하거나 Promise로 잠시 뒤에 답할 수 있어요.
+// sent는 보낸 순서대로 쌓이는 목록이에요. fakeFetch가 이 목록을 돌려준 뒤에도 요청하면 같은 목록에 기록이 늘어요.
+// init?.headers ?? {}는 추가 정보나 머리글이 빠져 있으면 빈 객체를 쓰겠다는 뜻이에요.
 function fakeFetch(answer: () => Promise<Response> | Response) {
   const sent: { url: string; headers: Record<string, string> }[] = []
   globalThis.fetch = (async (url: string, init?: { headers?: Record<string, string> }) => {
@@ -33,6 +45,8 @@ function fakeFetch(answer: () => Promise<Response> | Response) {
 
 const realNow = Date.now
 
+// 테스트마다 바꾼 시계·계정·대기 시간·통신 함수를 원래 상태로 돌려요.
+// 가령 한 검사가 회원 7번으로 끝나도 다음 검사의 로그인 전 화면에 그 번호가 남지 않아야 해요.
 afterEach(() => {
   globalThis.fetch = realFetch
   Date.now = realNow
@@ -53,8 +67,12 @@ function routeFetch(route: (url: string) => Response | Promise<Response>) {
   return sent
 }
 
+// await tick()은 먼저 시작한 비동기 작업이 답을 처리할 틈을 줘요. 아래에서 몇 분이 지난 상황은
+// 테스트용 시계의 숫자를 바꿔서 만들어요. 10밀리초를 기다린다고 가짜 시계까지 저절로 움직이지 않아요.
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10))
 
+// 이 예시에서 세어 볼 건 달력 조회 두 번과 회원 확인 한 번이에요. 중간에 같은 회원임을 확인했는데
+// 바로 로그아웃해 버리면 작성하던 화면을 잃어요. 반대로 같은 요청을 무한히 반복해서도 안 돼요.
 test('독립 리뷰 C14: 401 을 받아도 "나 누구야"에 같은 계정이 답하면 로그아웃하지 않고 그 요청을 한 번 다시 보낸다', async () => {
   setCurrentUserId(7)
   let expired = 0
@@ -77,6 +95,7 @@ test('독립 리뷰 C14: 401 을 받아도 "나 누구야"에 같은 계정이 �
   assert.equal(result.data?.month, '2026-12')
   assert.equal(expired, 0)
   assert.deepEqual(
+    // map으로 각 기록에서 주소만 뽑아요. deepEqual은 배열 속의 값과 순서까지 비교해요.
     sent.map((s) => s.url),
     ['/api/calendar?month=2026-12', '/api/auth/me', '/api/calendar?month=2026-12'],
   )
@@ -94,6 +113,8 @@ test('401 뒤 "나 누구야"도 401 이면 그때 처음 401 의 까닭으로 �
       ? new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), { status: 401 })
       : new Response(JSON.stringify({ message: text, code: SESSION_ENDED }), { status: 401 }),
   )
+  // 두 요청을 모두 시작하고 둘 다 끝날 때까지 기다려요. 두 요청이 하나의 회원 확인 결과를 공유해도
+  // 각자 실패한 이유를 알려야 해요. 그래서 아래에서 /me를 보낸 횟수는 한 번, told에 담긴 문장은 두 개예요.
   await Promise.all([api('GET', '/api/calendar?month=2026-12'), api('GET', '/api/notifications', undefined, { background: true })])
   assert.equal(sent.filter((s) => s.url === '/api/auth/me').length, 1)
   assert.deepEqual(told, [text, text])
@@ -114,6 +135,7 @@ test('401 뒤 다른 계정이 로그인해 있으면 App 에 알리고(계정 �
       ? new Response(JSON.stringify({ id: 8 }), { status: 200 })
       : new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), { status: 401 }),
   )
+  // 7번 회원이 쓰던 일정 '치과'를 8번 회원의 계정에 저장하면 안 돼요. 같은 401이라도 재시도하면 안 되는 경우예요.
   const other = await api('POST', '/api/schedules', { title: '치과' })
   assert.equal(other.code, ACCOUNT_CHANGED)
   assert.equal(changed, 1)
@@ -130,6 +152,8 @@ test('401 뒤 다른 계정이 로그인해 있으면 App 에 알리고(계정 �
   assert.equal(expired, 0)
 })
 
+// 면접 답을 쓰다가 로그인이 풀리면 곤란해요. 그렇다고 글자마다 요청하면 너무 잦아요.
+// 이 예시는 서버가 알려 준 30분의 3분의 1인 10분에 상한 5분을 적용해요. 299_000은 299초를 밀리초로 쓴 값이에요.
 test('Codex 3차 1번: 글을 치면 "아직 쓰고 있어요"(사람이 한 요청)를 보내고, 서버가 알려 준 시간의 3분의 1 동안은 다시 보내지 않는다', async () => {
   setCurrentUserId(7)
   let now = 1_000_000
@@ -193,6 +217,8 @@ test('서버의 시간이 짧으면(시험 서버 1분) 그 3분의 1(20초)마�
   assert.equal(sent.length, 2)
 })
 
+// 200은 통신이 성공했다는 신호예요. 요청한 회원 정보 대신 웹 페이지 내용이 와도 성공으로 처리한다면
+// 빈 값에서 회원 정보를 꺼내려다가 실패해요. 아래 204는 애초에 내용을 주지 않기로 한 성공이에요.
 test('Codex 12번: 성공 번호(200)인데 JSON 이 아니면(예: 화면 파일 HTML) 실패로 본다', async () => {
   fakeFetch(() => new Response('<!doctype html><html></html>', { status: 200 }))
   const result = await api('POST', '/api/auth/signup', {})
@@ -236,6 +262,8 @@ test('Codex 20번: 기다리는 사이 이 탭의 계정이 바뀌면(로그아�
   setSessionExpiredHandler(() => {
     expired++
   })
+  // release는 기다리던 Promise를 끝내는 함수로 바뀌어요. 나중에 release()를 불러야 fetch가 응답할 수 있어요.
+  // 요청 시작 → 로그아웃 → 옛 회원의 응답 도착 순서를 매번 똑같이 만드는 방법이에요.
   let release: () => void = () => {}
   const waiting = new Promise<void>((resolve) => {
     release = resolve
@@ -294,6 +322,8 @@ test('세션이 끝났다는 401(SESSION_ENDED)이면 서버의 까닭 문장을
 
 test('독립 리뷰 C15: 답이 오지 않으면 정한 시간 뒤에 기다리기를 멈추고 실패로 끝낸다 (화면의 저장 중 잠금이 풀린다)', async () => {
   setCurrentUserId(7)
+  // 검사를 위해 제한 시간을 50밀리초로 줄여요. 기다리기를 중단하면 앱 안에서 상태 0으로 표시해요.
+  // 이 숫자로는 서버가 일정을 저장했는지 알 수 없어요. 재전송 시 중복 방지는 requestIds.test.ts를 보세요.
   setRequestTimeoutMs(50)
   // 연결이 멈춘 것처럼 답을 주지 않다가, 멈추라는 신호(abort)가 오면 그때 끝나는 가짜 fetch
   globalThis.fetch = ((_url: string, init?: { signal?: AbortSignal }) =>
@@ -346,6 +376,8 @@ test('스프링이 만든 오류(timestamp 가 있음)의 문장은 쓰지 않�
 })
 
 
+// 서버에 보낸 본문을 JSON.parse로 다시 읽어서, 참과 거짓이 문자열 'true'와 'false'로 바뀌지 않았는지 봐요.
+// bodies.at(-1)은 가장 최근에 저장한 요청 한 건을 꺼내요.
 test('로그인 유지 선택을 서버에 true 또는 false 불리언으로 보낸다', async () => {
   const bodies: unknown[] = []
   globalThis.fetch = async (url, init) => {
@@ -368,6 +400,8 @@ test('시작·복귀 /me는 기기 로그인을 복원하고, 다른 탭 알림�
   assert.deepEqual(sent.map(({ headers }) => headers['X-Planner-Background']), [undefined, undefined, '1', '1'])
 })
 
+// 서버가 잠시 응답하지 못할 때 키를 누를 때마다 재시도하지 않도록 해요.
+// 29,999밀리초는 30초에 1밀리초 모자라요. 시간이 충분히 지나도 자동 조회만으로는 실제 사용으로 치지 않아요.
 test('실패한 초기 활동 갱신은 30초간 재시도하지 않고, 자동 조회 자체는 갱신을 재시도하지 않는다', async () => {
   setCurrentUserId(7)
   let now = 1_000_000

@@ -1,3 +1,8 @@
+// 이 파일 한눈에 보기: eventDayViews.test.ts
+// 한 일정을 월간·주간·하루·상세·검색에서 각각 어떻게 표현하는지 연결해서 확인해요.
+// 11~13일 여행이 세 날짜에 보여도 12일에 편집하면 11일부터 시작한 원본 한 건을 고쳐야 해요.
+// 버튼·문구와 코드가 넣은 위치 값을 확인하는 가상 화면 검사예요. 실제 휴대폰에서 그림이 겹치지 않는지까지 재지는 않아요.
+
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { Window, type HTMLElement as TestElement } from 'happy-dom'
@@ -5,6 +10,7 @@ import { act, createElement } from 'react'
 import { createServer } from 'vite'
 import type { CalendarEvent } from '../src/ui/types/calendar.ts'
 
+// happy-dom으로 가상 문서를 만들고 Vite로 실제 화면을 불러와요. Promise.all은 여러 파일이 모두 준비될 때까지 기다려요.
 const win = new Window({ url: 'http://localhost/' })
 Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT:true })
 const {createRoot} = await import('react-dom/client')
@@ -12,9 +18,11 @@ const server = await createServer({ configFile:false, server:{middlewareMode:tru
 const [month,week,mobile,inspector,search,utils] = await Promise.all(['components/MonthView.tsx','components/WeekTimeGrid.tsx','components/MobileDayView.tsx','components/InspectorDrawer.tsx','components/SearchModal.tsx','utils/calendarUtils.ts'].map(p=>server.ssrLoadModule('/src/ui/'+p)))
 const doc=win.document
 let root: ReturnType<typeof createRoot>
+// 각 테스트 시작 전 문서를 비우고 끝나면 화면을 떼어 내요. 모든 검사가 끝나면 서버와 가상 창도 닫아요.
 beforeEach(()=>{doc.body.replaceChildren(); root=createRoot(doc.body.appendChild(doc.createElement('div')))})
 afterEach(async()=>{await act(async()=>root.unmount())})
 after(async()=>{await server.close(); await win.happyDOM.close()})
+// Object.freeze로 공통 일정이 뜻하지 않게 바뀌지 않도록 해요. noop은 이 검사에서 관심 없는 버튼 동작을 대신하는 빈 함수예요.
 const ev:CalendarEvent=Object.freeze({ id:'p7', title:'여행ABC', date:'2026-12-11', endDate:'2026-12-13', startTime:'22:00', endTime:'07:00', spoons:82.5, icon:'work', layer:'focus', colorLabel:'slate-blue', notes:'https://example.test' })
 const noop=()=>{}
 const props={selectedDate:'2026-12-12', events:[ev], tasks:[],selectedEventId:null,dailyCapacity:10,walkAdded:true,visibleLayers:{focus:true,collab:true,recovery:true},onCreateAtSlot:noop,onCreateOnDate:noop,onAcceptSuggestedWalk:noop,onSelectDate:noop}
@@ -22,12 +30,14 @@ const render=async(component: Parameters<typeof createElement>[0], p:object)=>ac
 
 test('월간 휴가 칩 세 개: 중간 칩 클릭 시 화면 날짜와 변경되지 않은 원본을 전달',async()=>{
   const holiday=Object.freeze({...ev,isAllDay:true});let selection: unknown[]=[]
+  // onSelectEvent가 어떤 값을 넘기는지 selection에 담아요. 버튼 수와 눌렀을 때 전달되는 원본·날짜를 따로 확인해요.
   await render(month.MonthView,{...props,events:[holiday],onSelectEvent:(...args: unknown[])=>{selection=args}})
   const chips=[...doc.querySelectorAll('button')].filter(el=>el.textContent===ev.title)
   assert.equal(chips.length,3);await act(async()=>chips[1].click());assert.equal(selection[0],holiday);assert.equal(selection[1],props.selectedDate)
 })
 
 test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음, 선택·스푼은 원본에 연결',async()=>{
+  // 마지막 날이 00:00에 끝나면 카드가 두 개뿐이어야 해요. 중간 날은 하루 1,440분에서 카드 간격 2픽셀을 뺀 높이까지 확인해요.
   const endAtMidnight=Object.freeze({...ev,endTime:'00:00',spoons:65});let selection:unknown[]=[]
   const p={...props, events:[endAtMidnight],onSelectEvent:(...args:unknown[])=>{selection=args}}
   await render(week.WeekTimeGrid,p)
@@ -40,6 +50,7 @@ test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음,
   assert.equal(utils.calculateWeekSpoons([endAtMidnight],['2026-12-11','2026-12-12','2026-12-13'],10).totalDrain,65)
 })
 
+// 끝 시각을 모르는 경우 23:55라는 임시 표시값이 실제 끝으로 잘못 안내되지 않는지 봐요. 23:59에는 자정까지 1분만 남아요.
 test('종료 미정은 자정·가짜 끝시간 없이 차트 끝에 맞추어 표시',async()=>{
   const unknown={...ev,endDate:null,sourceEndTime:null,startTime:'23:59',endTime:'23:55'}
   await render(mobile.MobileDayView,{...props,selectedDate:ev.date,events:[unknown],onSelectEvent:noop})
@@ -56,6 +67,7 @@ test('상세 원본 기간/메모, 수정은 원본, 삭제는 ID 한 건',async
 test('한국어 중간날 검색은 달력 연도 날짜를 서버에 보내고 원본 한 건의 중간날로 이동',async(t)=>{
   let chosen:unknown; const requests:URL[]=[]
   const hit={id:7,ownerId:1,title:ev.title,date:ev.date,matchDate:props.selectedDate,startTime:ev.startTime}
+  // t.mock.method가 이 검사 동안만 통신을 대신해요. '12월 12일'을 보낸 뒤 실제 검색 주소에 들어간 연도까지 확인해요.
   t.mock.method(globalThis,'fetch',async(path:string)=>{
     const url=new URL(path,'http://localhost');requests.push(url)
     return Response.json({items:url.searchParams.get('q')===props.selectedDate?[hit]:[],hasNext:false})
@@ -67,12 +79,14 @@ test('한국어 중간날 검색은 달력 연도 날짜를 서버에 보내고 
   const results=[...doc.querySelectorAll('button')].filter(el=>el.textContent.includes(ev.title));assert.equal(results.length,1);await act(async()=>results[0].click());assert.deepEqual(chosen,hit)
 })
 
+// 수정 버튼을 숨겨야 하는 팀 보기와, 수정은 가능해도 종료 미정이라 휴식을 붙일 수 없는 경우를 나눠 검사해요.
 test('팀 읽기 전용은 수정·삭제·휴식버퍼 없음, 종료 미정은 버퍼만 숨김',async()=>{
   const p={...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:noop,onDeleteEvent:noop,pinnedMemo:'',onSavePinnedMemo:noop}
   await render(inspector.InspectorDrawer,{...p,readOnly:true});assert.equal(doc.querySelector('button[aria-label="일정 수정"],button[aria-label="일정 삭제"]'),null);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
   await render(inspector.InspectorDrawer,{...p,event:{...ev,sourceEndTime:null,endDate:null}});assert.ok(doc.querySelector('button[aria-label="일정 수정"]'));assert.match(doc.body.textContent,/종료 미정/);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
 })
 
+// 현재 달 검색은 이미 받은 자료를 써요. callCount()가 0이어야 하므로 서버와 모의 통신이라도 발생하면 실패해요.
 test('현재 달 모드는 서버와 합치지 않고 날짜·메모·라벨·색으로 원본 한 건을 찾는다',async(t)=>{
   const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({items:[],hasNext:false})); let chosen:unknown[]=[]
   await render(search.SearchModal,{activeSection:'calendar',calendarScope:'personal',calendarYear:'2026',isOpen:true,events:[ev],tasks:[],taskLists:[],onClose:noop,onSelectCurrent:(...args:unknown[])=>{chosen=args},onSelectResult:noop,onSelectTask:noop,onCreateFromQuery:noop,onCreateTaskFromQuery:noop})

@@ -1,3 +1,17 @@
+// 이 파일 한눈에 보기: EventModal.tsx
+// 달력에서 새 일정을 누르거나 기존 일정을 수정할 때 열리는 입력 창이에요.
+// 모달(modal)은 작은 창에서 입력하는 동안 뒤에 있는 달력의 다른 작업을 잠시 막는 화면을 말해요.
+//
+// [혼자 따라가 보기]
+// ① 제목 칸에 공백만 넣어 보세요. 맨 아래 disabled 조건의 !title.trim()이 참이라 추가 버튼이 꺼져요.
+// ② '치과 예약'을 적고 날짜와 시각을 맞게 두면 버튼을 누를 수 있어요. onChange → change → fields가 변해요.
+// ③ 같은 날 22:00~07:00을 넣으면 rangeError가 이유를 알려 줘요. 종료 날짜를 다음 날로 고르면 그 오류는 사라져요.
+// ④ 제출하면 handleSubmit이 부모 화면 PlannerApp.tsx의 handleSaveEvent에 내용을 넘겨요.
+//    서버가 거절하면 입력한 내용을 고쳐 다시 보낼 수 있어요. 창을 닫고 다시 열면 새 초안이 만들어져요.
+//
+// JSX는 화면 모양을 태그로 적는 문법이에요. {title}은 지금 제목을 읽고 onClick={dismiss}는
+// 나중에 클릭할 때 부를 함수를 연결해요. 아래 선언에서 이름을 찾고 실제 태그와 번갈아 보세요.
+
 import React, { useEffect, useRef, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calendar';
 import { estimateSpoons, labelTheme } from '../data/calendarConfig';
@@ -6,6 +20,8 @@ import { addDays } from '../../dates';
 import { COLOR_CHOICES } from '../../labelColors';
 import { REMIND_CHOICES } from '../../reminders';
 
+// 부모 화면에서 받는 재료와 동작을 props라고 해요. initialEvent가 없으면 추가, 있으면 수정이에요.
+// ?가 있는 값은 생략할 수 있어요. CalendarEvent는 ../types/calendar.ts에서 정한 일정 한 건의 모양이에요.
 interface EventModalProps {
   isOpen: boolean;
   initialEvent: CalendarEvent | null;
@@ -15,16 +31,24 @@ interface EventModalProps {
   categories: CalendarCategoryConfig[];
   defaultCalendarId?: string | null;
   onClose: () => void;
+  // 새 일정은 아직 번호(id)가 없어서 Omit으로 그 칸을 뺐어요. 기존 번호와 날짜 라벨을 눌렀는지는 따로 넘겨요.
+  // 결과가 바로 올 수도, 서버가 답한 뒤 Promise로 돌아올 수도 있어요. false면 입력 창을 유지해요.
   onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean) => boolean | void | Promise<boolean | void>;
 }
 
 // 열 때 한 번만 원본을 읽는다. 부모의 새 categories 배열이나 저장 응답이 초안을 덮지 않는다.
+// 조건 ? A : B는 참일 때 A, 거짓일 때 B를 골라요. 닫혀 있으면 null이라 화면에 아무것도 그리지 않아요.
+// key가 달라지면 React가 새 입력 창으로 인식해요. {...props}는 받은 값들을 이름 그대로 넘겨요.
 export const EventModal: React.FC<EventModalProps> = (props) => props.isOpen
   ? <EventForm key={props.initialEvent?.id ?? 'new'} {...props} />
   : null;
 
+// 처음 보여 줄 입력값을 만들어요. initialEvent를 이 함수 안에서만 ev라고 짧게 불러요.
+// ev?.date는 일정이 있을 때에만 날짜를 꺼내고, ?? 뒤는 값이 없을 때 대신 쓸 기본값이에요.
 function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId }: EventModalProps) {
   const date = ev?.date ?? defaultDate;
+  // 종료 미정(null)과 원본 칸 자체가 없는 경우(undefined)를 구별해요. 화면을 그리려고 임시로 넣은 끝 시각이 저장되는 걸 막아요.
+  // 옛 자료에 종료 날짜가 없고 끝 시각이 시작보다 이르면 밤을 넘긴 것으로 보고 다음 날을 넣어요.
   const rawEnd = ev?.sourceEndTime === undefined ? ev?.endTime : ev.sourceEndTime;
   const legacyNight = ev && !ev.isAllDay && rawEnd && rawEnd < ev.startTime;
   return {
@@ -32,6 +56,7 @@ function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, d
     date,
     endDate: ev?.endDate ?? (legacyNight ? addDays(date, 1) : date),
     isAllDay: Boolean(ev?.isAllDay),
+    // 새 일정은 기본적으로 10:00~11:00이에요. 기존 일정의 종료가 미정이면 빈 칸을 유지해요.
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
     endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
     calendarId: ev ? resolveEventCalendarId(ev) : defaultCalendarId ?? 'none',
@@ -39,6 +64,7 @@ function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, d
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
     memoShared: Boolean(ev?.memoShared),
+    // 라벨이 이미 선택되어 있어도 사용자가 직접 눌렀는지는 별도로 기억해요. 메모만 고쳤는데 날짜 라벨까지 바뀌지 않게 해요.
     dayLabelPicked: false,
     address: ev?.address ?? '',
     meetingUrl: ev?.meetingUrl ?? '',
@@ -46,15 +72,19 @@ function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, d
   };
 }
 
+// initialFields가 돌려주는 값의 모양을 Fields라고 불러요. 칸이 늘어나도 같은 선언을 두 군데 적지 않아도 돼요.
 type Fields = ReturnType<typeof initialFields>;
 const minDate = '1900-01-01';
 const maxDate = '2999-12-31';
 
+// 문제가 있으면 처음 발견한 이유를 글자로 돌려줘요. 모두 통과하면 빈 글자 ''예요.
+// 날짜는 연도·월·일 순서로 자릿수가 고정돼서 앞뒤를 비교할 수 있어요. 오늘부터 365일 뒤까지는 오늘을 포함해 366일이에요.
 function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): string {
   if (!date || !endDate) return '시작 날짜와 종료 날짜를 모두 선택해 주세요.';
   if ([date, endDate].some(d => d < minDate || d > maxDate)) return '1900년부터 2999년까지의 날짜를 선택해 주세요.';
   if (endDate < date) return '종료 날짜는 시작 날짜와 같거나 그 이후여야 해요.';
   if (endDate > addDays(date, 365)) return '시작일과 종료일을 포함해 최대 366일까지 저장할 수 있어요.';
+  // 종일이면 시각 검사를 건너뛰어요. 하루 일정만 끝 시각을 비울 수 있어요. 자정을 넘기면 종료 날짜도 직접 바꿔야 해요.
   if (!isAllDay) {
     if (!startTime) return '시작 시각을 입력해 주세요.';
     if (date !== endDate && !endTime) return '여러 날짜에 걸친 일정은 종료 시각이 필요해요.';
@@ -63,13 +93,17 @@ function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): st
   return '';
 }
 
+// 실제로 입력을 기억하고 표시하는 화면이에요. useState는 다시 그릴 때도 기억할 값과 그 값을 바꾸는 함수를 돌려줘요.
 function EventForm(props: EventModalProps) {
   const { initialEvent, categories, onClose, onSave } = props;
+  // original은 처음 상태, fields는 지금 편집 중인 상태예요. 둘을 비교하면 작성 도중 닫을 때 버릴 내용이 있는지 알 수 있어요.
   const [original] = useState(() => initialFields(props));
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, calendarId, privateToMe, remindMinutes, notes } = fields;
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  // useRef의 .current는 화면을 다시 그리기 전에도 바로 바뀌어요. lock은 빠른 연속 클릭을 막고 active는 창이 아직 있는지 알려 줘요.
+  // 창이 사라지면 useEffect가 돌려준 정리 함수가 active를 꺼요. 늦은 응답이 엉뚱한 창을 닫지 않게 해요.
   const lock = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -77,31 +111,43 @@ function EventForm(props: EventModalProps) {
     return () => { active.current = false; };
   }, []);
 
+  // Partial은 일부 칸만 받아도 된다는 뜻이에요. change({ title: '치과 예약' })이라면 ...prev로 다른 칸을 복사한 뒤
+  // ...patch로 제목만 덮어써요. 다시 입력하기 시작하면 직전의 저장 실패 안내를 지워요.
   function change(patch: Partial<Fields>) {
     setFields(prev => ({ ...prev, ...patch }));
     setSaveError('');
   }
+  // 배경·닫기·취소·Escape가 함께 써요. 저장하는 동안은 닫히지 않아요. some은 한 칸이라도 달라지면 true가 돼요.
+  // 수정한 것이 없으면 즉시 닫고, 바뀐 값이 있을 때는 브라우저의 확인 창을 거쳐요.
   function dismiss() {
     if (lock.current) return;
     const dirty = (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
     if (!dirty || window.confirm('저장하지 않은 변경 사항을 버릴까요?')) onClose();
   }
+  // 날짜, 주소 형식, 메모 길이 순으로 처음 걸리는 경고를 골라요. 빈 글자는 || 오른쪽 검사로 넘어가요.
+  // 제목 길이 50자 제한 같은 추가 검사는 자바 CalendarController에서도 하므로 이 검사를 통과해도 서버가 거절할 수 있어요.
   const error = rangeError(fields) || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
     ? '회의 링크는 로그인 정보가 없는 올바른 https:// 주소를 입력해 주세요.' : '')
     || (notes.length > 2000 ? '메모는 2000자 이하여야 해요.' : '');
+  // 시작일에서 365일 뒤와 절대 마감일 중 더 빠른 날짜를 골라 종료일 입력의 상한으로 써요.
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
   const selectedCategory = categories.find((c) => c.id === calendarId);
   const layer = selectedCategory?.layer ?? 'focus';
 
+  // 아래 form을 제출할 때 여기로 와요. e는 제출 순간의 정보예요. preventDefault로 브라우저의 기본 페이지 이동을 막아요.
+  // 예를 들어 '  치과 예약  '은 trim()으로 앞뒤만 떼어 '치과 예약'이 돼요. 빈 칸·입력 오류·저장 중에는 바로 돌아가요.
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = title.trim();
     if (lock.current || !trimmed || error) return;
+    // 다음 클릭이 들어오기 전에 먼저 잠그고 버튼에 '저장 중…'을 표시해요.
     lock.current = true;
     setSaving(true);
     setSaveError('');
     try {
+      // await는 부모가 처리 결과를 줄 때까지 이 함수의 다음 줄을 기다려요. 서버로 보낼 값은 부모가 이 객체에서 골라요.
+      // 종일 일정에는 00:00과 23:59를 넣어요. 날짜 라벨과 별도로 고른 색이 있으면 그 색을 우선해요.
       const ok = await onSave({
         title: trimmed, date, endDate,
         startTime: isAllDay ? '00:00' : startTime,
@@ -109,16 +155,19 @@ function EventForm(props: EventModalProps) {
         isAllDay, layer, calendarId,
         colorLabel: fields.eventColor ? labelTheme(fields.eventColor).colorLabel : selectedCategory?.colorLabel ?? labelTheme('gray').colorLabel,
         eventColor: fields.eventColor, address: fields.address.trim(), meetingUrl: fields.meetingUrl.trim(),
+        // 공개 일정이고 실제 메모가 있고 메모 공유도 체크한 경우에만 참이에요. &&는 양쪽이 모두 참인지 살펴요.
         memoShared: !privateToMe && Boolean(notes.trim()) && fields.memoShared,
         members: initialEvent?.members,
         spoons: estimateSpoons(layer, startTime, endTime, isAllDay, date, endDate),
         icon: selectedCategory?.icon ?? 'event',
         notes: notes.trim(), privateToMe, remindMinutes,
       }, initialEvent?.id, fields.dayLabelPicked);
+      // 기다리던 창이 사라졌으면 더 처리하지 않아요. 실패(false)이면 아래로 내려가고 성공하면 닫아요.
       if (!active.current) return;
       if (ok !== false) { onClose(); return; }
     } catch {
       // 네트워크 오류도 false 응답처럼 처리해 현재 입력을 그대로 둔다.
+    // 마지막 정리는 성공·실패 모두에서, 심지어 return으로 도중에 나갈 때도 실행돼요. 실패해도 다시 시도할 수 있게 잠금을 풀어요.
     } finally {
       lock.current = false;
       if (active.current) setSaving(false);
@@ -126,6 +175,7 @@ function EventForm(props: EventModalProps) {
     if (active.current) setSaveError('일정을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.');
   }
 
+  // 바깥 배경 클릭은 dismiss로 가요. 안쪽에서 stopPropagation을 쓰면 입력 칸을 누른 클릭이 배경으로 번져 창이 닫히지 않아요.
   return (
     <div
       onClick={dismiss}
@@ -161,9 +211,12 @@ function EventForm(props: EventModalProps) {
           </button>
         </div>
 
+        {/* 제출 버튼과 Enter가 같은 handleSubmit으로 이어져요. fieldset을 잠그면 안에 있는 입력 칸을 한꺼번에 잠글 수 있어요. */}
         <form onSubmit={handleSubmit} aria-busy={saving}>
           <fieldset disabled={saving} className="flex min-w-0 flex-col gap-gutter-md">
             <div className="flex flex-col gap-1.5">
+              {/* htmlFor와 id가 같아 '일정 제목' 글자를 눌러도 입력 칸으로 가요. 입력한 새 글자는 e.target.value에서 얻어요.
+                  value로 현재 값을 보여 주고 onChange로 바뀐 값을 다시 넣는 과정을 한 글자마다 반복해요. */}
               <label htmlFor="event-title" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 일정 제목
               </label>
@@ -184,6 +237,7 @@ function EventForm(props: EventModalProps) {
                 날짜 라벨
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {/* map은 라벨 하나당 버튼을 하나씩 만들어요. key는 React가 버튼을 구별할 때 써요. 직접 누르면 dayLabelPicked도 켜져요. */}
                 {categories.map((cfg) => {
                   const active = calendarId === cfg.id;
                   return (
@@ -208,6 +262,7 @@ function EventForm(props: EventModalProps) {
               </p>
             </div>
 
+            {/* 이 선택은 일정 한 건의 색만 바꿔요. 빈 값은 시작 날짜 라벨의 색을 따라간다는 뜻이에요. */}
             <label className="flex flex-col gap-1.5 font-label text-label-md">
               이 일정의 색상
               <select value={fields.eventColor} onChange={e => change({ eventColor: e.target.value })}
@@ -217,6 +272,7 @@ function EventForm(props: EventModalProps) {
               </select>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              {/* 시작일과 종료일이 같았다면 시작일을 고칠 때 종료일도 함께 옮겨요. 여러 날 일정의 종료일은 따로 유지해요. */}
               <label className="flex flex-col gap-1.5">
                 <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">시작 날짜</span>
                 <input
@@ -258,6 +314,7 @@ function EventForm(props: EventModalProps) {
               </label>
             </div>
 
+            {/* !는 참과 거짓을 뒤집어요. 종일이 아닐 때에만 시각 입력을 보여 주고 여러 날 일정에서만 끝 시각을 필수로 해요. */}
             {!isAllDay && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                 <label className="flex flex-col gap-1.5">
@@ -281,12 +338,14 @@ function EventForm(props: EventModalProps) {
               </div>
             )}
 
+            {/* 입력 오류가 있으면 이유를, 없으면 실제로 저장하려는 날짜와 시간 요약을 보여 줘요. */}
             {error && <p role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{error}</p>}
             {!error && <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {isAllDay ? (date === endDate ? date : date + ' ~ ' + endDate) + ' · 종일'
                 : date + ' ' + startTime + (endTime ? ' ~ ' + (endDate === date ? '' : endDate + ' ') + endTime : '')}
             </p>}
 
+            {/* 선택 상자에서 읽은 값은 글자예요. 예를 들어 '10'은 숫자 10으로, 알림 없음은 null로 되돌려요. */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">알림</span>
               <select
@@ -319,6 +378,7 @@ function EventForm(props: EventModalProps) {
               />
             </div>
 
+            {/* 옛 메모는 직접 눌러야 초안에 들어와요. 이미 적은 메모는 덮지 않고 처음 가져올 때 공유를 꺼요. */}
             {initialEvent?.legacyLocalNote && (
               <div className="rounded border p-3 text-sm">
                 <p>이 브라우저에만 저장된 이전 메모가 있어요. 직접 가져오기 전에는 계정이나 팀에 전송하지 않아요.</p>
@@ -328,6 +388,7 @@ function EventForm(props: EventModalProps) {
                 </button>
               </div>
             )}
+            {/* 메모 공개 여부는 체크 상태(checked)로 읽어요. 나만 보기이거나 메모가 비어 있으면 켤 수 없어요. */}
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!privateToMe && fields.memoShared} disabled={privateToMe || !notes.trim()}
                 onChange={e => change({ memoShared: e.target.checked })} />
@@ -344,6 +405,7 @@ function EventForm(props: EventModalProps) {
                 className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low" />
             </label>
             <p className="font-body text-body-sm">{privateToMe ? '주소와 회의 링크는 나만 볼 수 있어요.' : '공개 일정의 주소와 회의 링크는 팀원에게도 보여요.'}</p>
+            {/* '나만 보기' 스위치를 바꿀 때마다 메모 공유는 일단 꺼요. 나중에 공개로 바꾸더라도 예전 메모가 자동으로 공유되지 않게 해요. */}
             <label className="flex items-center gap-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
               <input
                 type="checkbox"
@@ -363,6 +425,7 @@ function EventForm(props: EventModalProps) {
               >
                 취소
               </button>
+              {/* type="submit" 버튼은 위의 form을 제출해요. 아래 조건 중 하나라도 참이면 비활성화돼요. */}
               <button
                 type="submit"
                 disabled={saving || Boolean(error) || !title.trim()}

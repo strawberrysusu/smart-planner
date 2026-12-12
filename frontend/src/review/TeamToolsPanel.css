@@ -1,12 +1,25 @@
+/* 이 파일 한눈에 보기: TeamToolsPanel.css
+ * 일정 도구의 "팀 약속·부재중" 화면에만 필요한 모양이에요. TeamToolsPanel.tsx 의 className 과 여기 이름을 맞춰 봐요.
+ * 점으로 시작하면 해당 이름의 요소를 골라요. 중괄호 안의 gap 은 칸 사이 간격, padding 은 안쪽 여백이에요.
+ * 예를 들어 공통 빈 시간이 많이 나오면 다음 줄로 접어서 작은 화면에서도 읽을 수 있게 해요. */
+
+/* grid 는 여러 조각을 격자에 배치해요. min-width 를 0으로 둬 긴 내용이 있어도 칸이 줄어들 수 있어요. */
 .collab-tools {display:grid;gap:.85rem;min-width:0;color:inherit}
 .collab-tools h3,.collab-tools p,.collab-tools ul {margin:0}
 .collab-tools p {font-size:.84rem;line-height:1.5}
+/* fieldset 은 관련 입력 묶음, legend 는 그 묶음의 이름, article 은 여기서 받은 초대 한 건이에요. */
 .collab-tools fieldset,.collab-tools article {display:grid;gap:.55rem;min-width:0}
 .collab-tools fieldset {padding:.8rem;border:1px solid #bfcbd3;border-radius:10px}
 .collab-tools legend {font-weight:650;font-size:.9rem;padding:0 .25rem}
+
+/*  기호는 바로 뒤에 이어지는 항목을 골라요. 첫 초대에는 구분선이 없고 둘째부터 선이 생겨요. */
 .collab-tools article + article {border-top:1px solid #cdd5d9;padding-top:.65rem}
+/* inherit 은 바깥 글자색을 이어받아요. 버튼과 날짜 칸의 테두리와 여백을 맞춰요. */
 .collab-tools button,.collab-tools input[type=date] {border:1px solid #aabac5;border-radius:6px;padding:.28rem .55rem;background:transparent;color:inherit}
+/* disabled 속성이 붙은 버튼은 지금 누를 수 없어 흐리게 보여요. 클릭을 막는 처리는 화면 코드가 맡아요. */
 .collab-tools button:disabled {opacity:.58}
+/* flex-wrap 으로 시간과 단추들이 넘치면 줄을 바꿔요. tabular-nums 는 숫자의 폭을 맞춰 시각을 비교하기 편하게 해요. */
 .collab-actions,.collab-slots {display:flex;flex-wrap:wrap;gap:.4rem .65rem;align-items:center}
 .collab-slots {list-style:none;padding:.3rem 0;font-size:.8rem;font-variant-numeric:tabular-nums}
+/* 체크박스와 설명을 가로로 놓고 높이의 가운데를 맞춰요. */
 .collab-tools label {display:inline-flex;align-items:center;gap:.3rem}

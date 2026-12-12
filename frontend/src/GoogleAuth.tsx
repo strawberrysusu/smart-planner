@@ -1,8 +1,21 @@
+// 이 파일 한눈에 보기: GoogleAuth.tsx
+//
+// Google 버튼이 준비되는 과정이에요. 같은 부품을 두 화면에서 서로 다른 목적으로 사용해요.
+// LoginForm → purpose가 login이면 로그인하거나 새 계정을 만들어요. 이미 있는 이메일은 설정에서 연결해야 해요.
+// SettingsPage → purpose가 link이면 로그인한 회원의 계정에 Google을 연결해요. 새 로그인으로 바꾸지 않아요.
+//
+// 순서를 따라가 보세요. ① 설정을 확인해요. ② 사용자가 눌렀을 때만 Google 도구를 불러와요.
+// ③ 서버가 이번 시도에 발급한 표시(nonce)를 받아 버튼을 그려요. ④ 계정 선택 뒤 Google이 돌려주는
+// 확인 자료(credential)를 서버에 보내요. 진위와 회원 일치 여부는 auth/GoogleAuthController 쪽에서 검사해요.
+// 설정이 꺼져 있으면 안내만 보이고 ②로 가지 않아요. 이 경우 이메일 로그인을 사용할 수 있어요.
+
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { getCurrentUserId, googleConfig, googleLink, googleLogin, googleNonce, googleStatus, type User } from './api'
 import { loadGoogleIdentity, renderGooglePopup } from './googleIdentity'
 import { GoogleEntryButton, UnavailableGoogleLogin } from './GoogleLoginEntry'
 
+// |로 나눈 두 가지 입력 중 어느 것을 쓸지는 purpose로 구별해요. 로그인에는 체크 값과 결과를 받을 함수가 필요하고
+// 연결에는 어떤 회원의 설정 창인지 나타낼 번호가 필요해요. 타입은 실수로 두 가지를 섞어 쓰는 걸 줄여 줘요.
 type Props = { purpose: 'login'; rememberMe: boolean; onLoggedIn: (user: User) => void; onBusyChange: (busy: boolean) => void }
   | { purpose: 'link'; userId: number }
 type Stage = 'idle' | 'preparing' | 'ready' | 'sending' | 'error' | 'linked'
@@ -11,8 +24,12 @@ export default function GoogleAuth(props: Props) {
   const [clientId, setClientId] = useState<string | null>(null)
   const [configError, setConfigError] = useState('')
   const [reload, setReload] = useState(0)
+  // stage는 지금 어떤 내용을 보여 줄지 정해요. 준비 전 idle → 준비 중 preparing → 선택 가능 ready →
+  // 서버로 보내는 중 sending 순으로 바뀌어요. 연결이 끝나면 linked, 실패하면 error를 통해 재시도 버튼을 보여 줘요.
   const [stage, setStage] = useState<Stage>('idle')
   const [error, setError] = useState('')
+  // host.current는 아래 div의 실제 화면 요소를 가리켜요. 구글 도구가 버튼을 그릴 자리예요.
+  // generation은 발급한 시도 번호, latest는 가장 최근 화면에서 받은 값이에요. 화면을 다시 그려도 번호를 유지해요.
   const host = useRef<HTMLDivElement>(null)
   const generation = useRef(0)
   const latest = useRef(props)
@@ -23,6 +40,8 @@ export default function GoogleAuth(props: Props) {
 
   useEffect(() => {
     let active = true
+    // 설정 조회에 실패한 경우와 정상 조회했지만 꺼져 있는 경우를 구분해요. 전자는 다시 확인할 수 있게 해요.
+    // await 앞뒤로 계정이 달라질 수 있어요. 예전 계정의 연결 상태를 새 회원에게 보여 주지 않도록 번호도 비교해요.
     async function load() {
       const result = await googleConfig()
       if (!active || getCurrentUserId() !== expectedId) return
@@ -52,11 +71,14 @@ export default function GoogleAuth(props: Props) {
 
   async function start() {
     if (!clientId || !host.current || getCurrentUserId() !== expectedId) return
+    // 처음 누르면 1번, 새로 시도하면 2번이에요. 뒤늦게 1번 팝업에서 답이 와도 current()가 거짓이면 버려요.
+    // ++가 앞에 있어 번호를 먼저 1 늘린 뒤 변수에 담아요. current는 그때의 seq를 기억하는 작은 함수예요.
     const seq = ++generation.current
     const current = () => generation.current === seq && getCurrentUserId() === expectedId
     host.current.replaceChildren()
     setError('')
     setStage('preparing')
+    // 실패한 버튼과 번호를 정리해요. 안내를 보여 준 뒤 다시 누르면 새로운 시도로 시작할 수 있어요.
     function fail(message: string) {
       if (!current()) return
       generation.current++
@@ -64,6 +86,8 @@ export default function GoogleAuth(props: Props) {
       setError(message)
       setStage('error')
     }
+    // 아래에서 renderGooglePopup에 넘겨 두는 콜백이에요. 여기 정의했다고 바로 로그인되지는 않아요.
+    // 연결 성공(204)에는 응답 본문이 없어요. 로그인 성공(200)은 받은 회원 정보를 부모 화면에 전달해야 해요.
     async function accept(credential: string) {
       if (!current()) return
       if (!credential) return fail('Google 계정 확인을 마치지 못했어요. 다시 시도해 주세요.')
@@ -85,6 +109,8 @@ export default function GoogleAuth(props: Props) {
       }
     }
     try {
+      // SDK는 외부 서비스가 제공하는 도구 모음이에요. 준비한 버튼이 이 요청과 짝을 이루도록 nonce를 함께 넘겨요.
+      // 도구 다운로드에 실패하면 catch가 안내하고, 서버가 거절하면 result.ok를 확인한 뒤 fail을 호출해요.
       const sdk = await loadGoogleIdentity()
       if (!current()) return
       const result = await googleNonce(props.purpose)
@@ -97,6 +123,8 @@ export default function GoogleAuth(props: Props) {
     }
   }
 
+  // JSX의 {조건 && 화면}은 조건이 참일 때만 그려요. 아래에서 ready일 때는 우리가 만든 진입 버튼을 숨기고
+  // host 자리에 Google이 실제로 그린 버튼을 남겨요. reload를 올리면 같은 계정에서도 설정을 다시 확인해요.
   const link = props.purpose === 'link'
   if (configError) {
     const retry = <button type="button" className="btn-secondary" onClick={() => { setConfigError(''); setClientId(null); setReload(n => n + 1) }}>{link ? '연결 상태 다시 확인' : '로그인 옵션 다시 확인'}</button>

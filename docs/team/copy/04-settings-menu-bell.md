@@ -1,5 +1,31 @@
 # 화면 문구 — 설정, 메뉴, 알림 종
 
+## 메뉴에서 시작해서 설정과 종 버튼을 찾아요
+
+현재 화면은 [PlannerApp.tsx](../../../frontend/src/PlannerApp.tsx)가 여러 부품을 합쳐서 보여 줘요. 메뉴에서 기능을 여는 글자는 [SidebarContent.tsx](../../../frontend/src/ui/components/SidebarContent.tsx)의 `더 보기`에서 찾아요. 옛 표에 나온 `MenuPage.tsx`는 이전 메뉴 화면이에요.
+
+| 어디에서 보이나요? | 찾아볼 글자 | 지금 확인할 곳 |
+| --- | --- | --- |
+| 메뉴 | `팀 관리`, `설정`, `로그아웃` | [SidebarContent.tsx](../../../frontend/src/ui/components/SidebarContent.tsx)예요. `단어 학습`은 `vocaUrl`에 주소가 준비된 경우에만 보여요. |
+| 계정 설정 | `새 비밀번호와 확인이 서로 달라요.` | [SettingsPage.tsx](../../../frontend/src/SettingsPage.tsx)에서 새 비밀번호를 두 번 입력한 값이 같은지 확인해요. |
+| Google 계정 연결 | `Google 계정 연결하기` | 설정에서 [GoogleAuth.tsx](../../../frontend/src/GoogleAuth.tsx)를 `purpose="link"`로 사용해요. 기능이 꺼진 경우에는 연결 칸을 숨겨요. |
+| 라벨 이름과 순서 | `위로`, `아래로` | [LabelSettings.tsx](../../../frontend/src/LabelSettings.tsx)가 각 라벨 이름도 단추 설명에 넣어요. 예를 들어 ‘수업 위로’처럼 들려요. |
+| 안 읽은 알림 수 | `안 읽은 알림`, `아직 알림이 없어요.` | [NotificationBell.tsx](../../../frontend/src/NotificationBell.tsx)에서 종 버튼의 이름과 목록이 비었을 때의 안내를 따로 확인해요. |
+| 일정 알림 본문 | `messageOf`, `leftText` | [ReminderService.java](../../../src/main/java/com/planner/notification/ReminderService.java)가 시각과 일정 제목을 붙여서 문장을 만들어요. |
+
+### ‘10분 뒤’라는 글자는 어디에서 오나요?
+
+12월 9일 오후 2시에 ‘치과’ 일정이 있어요. 서버가 오후 1시 50분에 알림을 만들면 남은 시간이 10분이에요. `leftText`가 ‘10분 뒤’를 만들고 `messageOf`가 날짜·시각·제목을 붙여요. 종을 나중에 열어도 이미 저장한 문장이 보여요. 화면에서 시계를 보며 계속 줄어드는 값으로 읽으면 헷갈려요.
+
+**혼자 확인하기**. [ReminderServiceTests.java](../../../src/test/java/com/planner/notification/ReminderServiceTests.java)에서 `분 뒤`를 찾아 실제 예시를 읽은 뒤, [NotificationBell.tsx](../../../frontend/src/NotificationBell.tsx)의 `item.message`와 연결해 봐요. 목록이 비었을 때의 안내를 고칠지, 서버가 만드는 알림 내용을 고칠지 구분할 수 있으면 돼요.
+
+[문구 검색과 테스트 확인 방법으로 돌아가기](README.md)
+
+<details>
+<summary>처음 조사한 표와 팀 제안 펼치기</summary>
+
+> 아래는 당시의 화면과 줄 번호를 남긴 기록이에요. 표시된 문구와 테스트 이름은 현재 코드에서 다시 확인하세요.
+
 2026-12-09에 코드에서 모음
 
 - 앱 화면 글은 대부분 해요체다 (프론트에서 해요체 약 130곳, 합니다체 약 15곳). 그래서 바꿀 문구는 해요체로 맞췄다.
@@ -172,3 +198,5 @@
 - 서버 오류가 화면의 칸 이름을 다르게 부른다: "'기본 라벨도 더하기'"(S38)와 실제 체크 칸 글(S32).
 - 서버가 "새로고침한 뒤 다시"라고 하는데 화면은 이미 목록을 다시 받아 온다(L31). 사람이 하지 않아도 되는 일을 시키지 않게 맞추면 좋다.
 - 시작 실패 안내(M19~M22)에 "서버가 켜져 있는지", "/api 연결 설정"처럼 개발자에게만 맞는 말이 있다.
+
+</details>

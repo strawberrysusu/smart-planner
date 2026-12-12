@@ -1,3 +1,14 @@
+// 이 파일 한눈에 보기: types.ts
+//
+// 서버에서 받은 자료의 모양을 읽는 곳이에요. 컴포넌트가 함께 참조하도록 export해요.
+// 예를 들어 '데이'라는 라벨은 { id: 3, name: '데이', color: 'blue' }예요.
+// 어느 날에 그 라벨이 붙었는지는 { date: '2026-12-09', labelId: 3 }으로 표현해요.
+// 두 곳의 번호 3이 같으니 이름을 한 번 고쳐도 해당 날짜들을 새 이름으로 표시할 수 있어요.
+//
+// 콜론 왼쪽은 칸 이름, 오른쪽은 자료형이에요. string은 글자, number는 숫자, boolean은 참 또는 거짓이에요.
+// Label[]은 라벨 여러 개를 순서대로 담은 배열이에요. 빈 배열 []도 가능해요. |는 나열한 타입 중 하나를 허용해요.
+// type을 선언해도 서버가 데이터를 보내 주지는 않아요. PlannerApp에서 api<MonthData>를 찾아 사용하는 곳을 보세요.
+
 import type { User } from './api'
 
 // 서버와 주고받는 캘린더·팀 값의 모양. 서버의 CalendarResponses, TeamResponses 와 같은 모양이다
@@ -18,6 +29,8 @@ export type DayLabel = {
 // 내 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다.
 // remindMinutes = 시작 몇 분 전에 알릴지 (null = 알림 없음), privateToMe = "나만 보기" 일정인지,
 // revision = 판 번호. 고치기·지우기 때 그대로 돌려보낸다 (그사이 다른 화면에서 바뀌었으면 서버가 409 로 막는다)
+// memo?는 그 칸 자체가 빠져도 된다는 뜻이고, string | null은 칸이 있을 때 문자열 또는 null이 가능하다는 뜻이에요.
+// 비어 있는 메모와 다른 팀원에게 공개되지 않는 메모를 다룰 때 해당 값이 항상 있다고 가정하면 안 돼요.
 export type ScheduleDetails = {
   memo?: string | null
   memoShared?: boolean
@@ -25,6 +38,8 @@ export type ScheduleDetails = {
   meetingUrl?: string | null
   eventColor?: string | null
 }
+// &로 연결했으므로 위 상세 항목도 가질 수 있고 아래의 공통 일정 정보도 있어야 해요.
+// id는 어느 일정인지, revision은 어느 시점의 내용인지 가리켜요. 제목을 바꾸면 같은 id의 판 번호가 올라가요.
 export type Schedule = ScheduleDetails & {
   id: number
   date: string
@@ -50,6 +65,8 @@ export type TeamSchedule = ScheduleDetails & {
 }
 
 // 이 달과 겹치는 일정은 한 건씩 받는다. date와 endDate는 화면에 자르기 전 실제 기간이다.
+// 예를 들어 12월 30일~1월 2일 휴가도 한 달 응답 안에는 한 건이에요. 보이는 날짜에 맞게 나누는 일은
+// ui/data/serverEvents.ts에서 화면용으로 바꾼 뒤 ui/utils/eventDay.ts가 계산해요. 서버 DTO는 CalendarResponses에 있어요.
 export type MonthData = {
   month: string
   labels: Label[]
@@ -81,6 +98,8 @@ export type MemberMonth = {
 }
 
 // 팀 캘린더 한 달 치. teamId, teamName = 어느 팀의 달력인지 (서버가 지금 내 팀으로 찾은 팀)
+// 배열 안에 배열이 또 있어요. 팀 한 달 → members에서 한 사람 선택 → 그 사람의 schedules에서 일정 선택 순서예요.
+// 개인 일정의 id가 항상 있는 Schedule과 다르게 남의 비공개 일정은 TeamSchedule의 id가 null일 수 있어요.
 export type TeamMonth = {
   month: string
   teamId: number
@@ -97,6 +116,7 @@ export type NotificationItem = {
 }
 
 // 내 알림 목록 (최근 30개)과 안 읽은 수
+// 읽지 않은 알림의 총개수와 화면으로 보낸 목록 길이는 다를 수 있어요. 종에 표시할 숫자는 unreadCount를 써요.
 export type NotificationList = {
   unreadCount: number
   items: NotificationItem[]
@@ -137,6 +157,8 @@ export type RecommendCategory = {
 }
 
 // 추천 화면이 받는 값. ready = 내 상황의 기본 목록을 이미 받았는지 (false 면 POST /api/recommend/start 로 받는다)
+// ready를 보면 목록이 비어 있는 이유를 구별할 수 있어요. 이미 시작한 사용자가 항목을 지웠다면
+// 빈 배열만 보고 처음 방문한 줄 알고 기본 항목을 다시 만들어서는 안 돼요. 아래 면접 질문도 같은 구조예요.
 export type RecommendData = {
   ready: boolean
   categories: RecommendCategory[]
@@ -146,6 +168,7 @@ export type RecommendData = {
 
 // 면접 질문 하나. answer = 적어 둔 답 (없으면 빈 글자), answerRevision = 답을 저장한 횟수 (답을 저장할 때 다시 보낸다),
 // practiceCount = 연습한 횟수, lastPracticedOn = 마지막으로 연습한 날 "2026-12-09" (없으면 null)
+// 답 저장과 타이머 연습은 따로 기록해요. 답을 고친 횟수가 늘었다고 연습을 마친 횟수도 늘어난 건 아니에요.
 export type InterviewQuestion = {
   id: number
   question: string
@@ -180,6 +203,8 @@ export type GoalList = {
 }
 
 // 설정 화면을 열 때 한 번에 받는 값
+// emailNotify는 본인의 선택이고 mailAvailable은 서버에서 설정한 발송 가능 여부예요.
+// 예를 들어 받기를 원한다고 해도 서버의 발송 설정이 비어 있다면 메일을 전송할 수 없어요.
 export type SettingsData = {
   user: User
   emailNotify: boolean

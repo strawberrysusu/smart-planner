@@ -1,9 +1,24 @@
+// 이 파일 한눈에 보기: InspectorDrawer.tsx
+// 달력에서 오른쪽에 붙거나 아래에서 올라오는 일정 상세 화면이에요.
+// 예를 들어 월간 달력에서 12일을 누르면 renderScheduleOverview가 하루 목록을 보여 줘요.
+// 거기서 '치과 예약'을 누르면 PlannerApp.tsx가 선택한 일정을 찾아 다시 넘겨주고,
+// 이번에는 renderEventDetailView가 한 건의 기간과 메모를 자세히 보여 줘요.
+//
+// [헷갈리기 쉬운 두 쌍]
+// • 하루 목록의 시간은 오늘에 해당하는 부분이에요. 상세는 시작일부터 종료일까지 원본 전체예요.
+// • 일정 메모는 특정 일정과 함께 계정에 저장해요. 목록 아래의 고정 메모는 이 브라우저에만 남아요.
+// 버튼 이름 옆의 on...은 '이런 동작이 생기면 불러 주세요'라고 부모가 건네준 함수예요.
+// 실제로 저장·삭제 요청을 보내는 부분은 PlannerApp.tsx의 handleSaveEvent와 handleDeleteEvent예요.
+
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React, { useEffect, useMemo, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 
+// 일정 메모, 장소, 회의 링크 부분만 따로 뽑은 작은 컴포넌트예요. TeamPage.tsx도 이 부분을 재사용해요.
+// readOnly는 읽기 전용이라는 뜻이에요. 팀의 공개 범위는 먼저 서버가 판단해 보내고 이 화면은 받은 내용 안에서 표시해요.
 export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEvent; readOnly?: boolean }) {
+  // 주소가 형식에 맞지 않으면 빈 문자열이라 링크가 생기지 않아요. 읽기 전용에서 보여 줄 게 없으면 null로 끝내요.
   const url = safeMeetingUrl(event.meetingUrl);
   if (readOnly && !event.notes && !event.address && !url) return null;
   return <section aria-label="일정 상세 정보" className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm break-words">
@@ -11,14 +26,18 @@ export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEv
       <h3 className="font-title text-title-sm">일정 메모{!readOnly && (event.memoShared && !event.privateToMe ? ' · 팀 공개' : ' · 나만 보기')}</h3>
       <p className="whitespace-pre-wrap font-body text-body-md">{event.notes || '등록한 계정 메모가 없어요.'}</p>
     </div>}
+    {/* 이 브라우저의 옛 메모는 내 일정 상세에서만 별도로 펼칠 수 있어요. 계정 메모에 복사하는 작업은 EventModal에서 해요. */}
     {!readOnly && event.legacyLocalNote && <details><summary>이 브라우저의 이전 메모</summary>
       <p className="whitespace-pre-wrap">{event.legacyLocalNote}</p></details>}
     {event.address && <div><h3 className="font-title text-title-sm">장소·주소</h3><p>{event.address}</p></div>}
+    {/* 회의 주소는 새 탭으로 열어요. rel 설정으로 새 탭에서 원래 탭에 접근하지 못하게 하고 출발 페이지 정보 전송을 막아요. */}
     {url && <div><h3 className="font-title text-title-sm">회의 링크</h3>
       <a className="underline break-all" href={url} target="_blank" rel="noopener noreferrer">{url}</a></div>}
   </section>;
 }
 
+// Props는 이 화면이 받는 값들의 약속이에요. dayEvents는 목록, event는 그중 선택한 하나이고 없으면 null이에요.
+// 삭제에는 번호만 필요하고 수정에는 제목 등 기존 내용을 전부 채워야 해서 두 함수의 입력이 달라요.
 interface InspectorDrawerProps {
   selectedDate: string;
   dayEvents: CalendarEvent[];
@@ -49,6 +68,7 @@ interface InspectorDrawerProps {
   }[];
 }
 
+// React.FC는 React가 화면을 만들 때 부르는 함수의 모양이에요. 중괄호로 입력들을 꺼내며 생략할 수 있는 칸에는 기본값도 정해요.
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   selectedDate,
   dayEvents,
@@ -70,18 +90,23 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onPickLabel,
   teamDayLabels = [],
 }) => {
+  // useState로 고정 메모를 편집 중인지, 임시로 어떤 글을 쓰고 있는지 기억해요. 저장한 값과 분리해 둬야 입력을 바로 바꾸지 않아도 돼요.
   const [editingMemo, setEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState(pinnedMemo);
 
+  // 부모가 넘긴 고정 메모가 바뀌면 임시 글도 맞춰요. 다른 값만 바뀌어 화면이 다시 그려질 때는 덮어쓰지 않아요.
   useEffect(() => {
     setMemoDraft(pinnedMemo);
   }, [pinnedMemo]);
 
+  // useMemo는 목록과 날짜가 그대로라면 지난 계산을 재사용해요. 하루 구간으로 잘라 종일 먼저, 나머지는 이른 시각부터 보여 줘요.
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
 
+  // tone에는 하루 부담에 맞는 문구와 색이 있어요. 좁은 화면에서는 펼침 상태이거나 선택한 일정이 있으면 상세 창을 보여 줘요.
   const tone = getSpoonMeterTone(daySummary, dailyCapacity);
   const mobileSheetOpen = rightPanelOpen || Boolean(event);
 
+  // 선택한 일정과 펼침 상태를 둘 다 해제해야 모바일 창이 닫혀요. null을 보내 선택 해제를 표현해요.
   const handleCloseMobile = () => {
     if (event) {
       onSelectEvent(null);
@@ -89,11 +114,14 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     onToggleRightPanel(false);
   };
 
+  // 일정 한 건을 자세히 보여 주는 함수예요. 한 건의 카드 색, 날짜 라벨, 대표 팀원을 각각 찾아요.
+  // hideCollapseButton이 참이면 접기 버튼이 이미 바깥에 있으니 안쪽 버튼을 생략해요.
   const renderEventDetailView = (displayEvent: CalendarEvent, hideCollapseButton = false) => {
     const colorClasses = getEventColorClasses(displayEvent);
     const calLabel = getCalendarLabel(displayEvent);
     const primaryMember = getPrimaryMemberConfig(displayEvent);
 
+    // 목록의 하루치와 달리 여기서는 원래 기간과 전체 예상 부담을 보여 줘요. 종일은 부담 수치 대신 '종일'이라고 써요.
     const timeString = formatEventSchedule(displayEvent);
 
     const spoonString =
@@ -116,6 +144,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           </button>
 
           <div className="flex items-center gap-1">
+            {/* !readOnly가 참일 때에만 수정·삭제를 보여 줘요. 버튼이 없는 것과 별도로 서버도 누가 수정할 수 있는지 확인해야 해요. */}
             {!readOnly && (<>
               <button
                 type="button"
@@ -178,8 +207,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           )}
         </div>
 
+        {/* 이 파일 위쪽의 ScheduleDetails에 원본 일정과 읽기 전용 여부를 그대로 전달해요. */}
         <ScheduleDetails event={displayEvent} readOnly={readOnly} />
 
+        {/* 종료 시각이 확정된 내 시간 지정 일정에만 휴식 추가를 보여 줘요. 실제 시작 시각은 ../utils/restBuffer.ts에서 계산해요. */}
         {!readOnly && !displayEvent.isAllDay && originalEndTime(displayEvent) && (
           <div className="mt-auto pt-2 flex flex-col gap-gutter-sm">
             <button
@@ -195,9 +226,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     );
   };
 
+  // 한 건을 고르지 않았을 때 보여 줄 하루 전체예요. 날짜 → 라벨 → 부담 막대 → 일정 목록 → 고정 메모 순서로 읽어 보세요.
   const renderScheduleOverview = (hideCollapseButton = false) => (
     <div className="flex flex-col gap-gutter-md h-full min-h-0">
-      {/* Header: Selected Day + Add (+ Collapse on mobile/tablet sheets) */}
+      {/* 선택일에 +를 누르면 창을 여는 함수를 호출해요. 팀 달력이라면 부모가 내 달력으로 전환해요. */}
       <div className="flex items-start justify-between gap-2 shrink-0">
         <div>
           <p className="font-label text-label-sm tracking-wider text-light-primary dark:text-dark-primary">
@@ -243,6 +275,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             날짜 라벨
           </span>
           <div className="flex flex-wrap gap-1.5">
+            {/* map은 라벨 수만큼 버튼을 만들어요. dayLabelId가 같은 버튼은 눌림 상태로 보여요.
+                클릭한 번호를 부모에게 보내면 이미 붙어 있던 라벨인지 확인한 뒤 서버에 추가 또는 해제를 요청해요. */}
             {categories.map((category) => {
               const active = dayLabelId === category.id;
               return (
@@ -307,7 +341,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       )}
 
-      {/* Selected Day Compact Spoon Strip */}
+      {/* 하루 예상 소모와 회복을 비교해 막대 크기와 숫자를 보여 줘요. 회복이 더 크면 차이를 음수로 표시해요. */}
       <div className="px-3 py-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2 shrink-0">
         <span className={`font-label text-label-sm ${tone.textClass}`}>{tone.label}</span>
         <div className="flex items-center gap-2">
@@ -325,7 +359,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       </div>
 
-      {/* Scrollable Day Events List */}
+      {/* 보여 줄 일정이 없으면 안내와 추가 버튼이 나와요. 일정이 있으면 구간 하나당 버튼 하나를 만들어요. */}
       <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
         {sortedDayEvents.length === 0 ? (
           <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-start gap-2">
@@ -345,6 +379,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           </div>
         ) : (
           sortedDayEvents.map((slice) => {
+            // slice 안의 event가 원본이에요. 오늘 구간의 시간·부담을 짧게 보여 주되 선택할 때는 원본을 넘겨요.
             const ev = slice.event;
             const colorClasses = getEventColorClasses(ev);
             const calLabel = getCalendarLabel(ev);
@@ -386,9 +421,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         )}
       </div>
 
-      {/* Bottom Card: Pinned Memo */}
+      {/* 아래의 '팀 공용'은 현재 화면 문구예요. PlannerApp의 onSavePinnedMemo는 같은 브라우저에 저장하며 팀 서버에는 보내지 않아요. */}
       <div className="flex flex-col gap-gutter-sm shrink-0 pt-1">
-        {/* Pinned Memo Card */}
+        {/* 수정 버튼으로 입력 칸을 열고 같은 자리에 생긴 저장 버튼을 눌러야 임시 글이 전달돼요. */}
         <div className="p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
@@ -404,6 +439,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => {
+                  // 앞뒤 공백을 지운 뒤 빈 글이면 || 오른쪽의 기존 메모를 유지해요.
                   if (editingMemo) {
                     onSavePinnedMemo(memoDraft.trim() || pinnedMemo);
                     setEditingMemo(false);
@@ -435,6 +471,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     </div>
   );
 
+  // event가 있으면 상세를, 없으면 하루 목록을 골라요. 두 번째 인수로 작은 화면에만 내부 접기 버튼을 넣어요.
   const desktopPanelBody = event ? renderEventDetailView(event, true) : renderScheduleOverview(true);
   const sheetPanelBody = event ? renderEventDetailView(event, false) : renderScheduleOverview(false);
   const netStress = Math.round((daySummary.drain - daySummary.recovery) * 10) / 10;
@@ -445,14 +482,14 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
   return (
     <>
-      {/* Desktop Collapsible Inline Right Panel (md+) — Mirrors Left Sidebar Rail */}
+      {/* 오른쪽에 붙는 메뉴예요. 중간 폭에서는 아이콘만, 넓은 화면에서는 펼쳤을 때 상세 내용까지 보여 줘요. */}
       <aside
         aria-label="선택한 날짜 일정 및 상세"
         className={`hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
           rightPanelOpen ? 'w-[56px] lg:w-[320px]' : 'w-[56px]'
         }`}
       >
-        {/* Top Row directly below TopBar: Panel Collapse/Expand Icon (mirrors left panel) */}
+        {/* !로 현재 열림 여부를 반대로 바꿔 달라고 요청해요. aria-expanded는 현재 상태를 화면 읽기 도구에도 알려 줘요. */}
         <div className="px-3 pt-3 pb-1 flex items-center justify-end shrink-0">
           <button
             type="button"
@@ -468,9 +505,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           </button>
         </div>
 
-        {/* Rail vs Expanded Content Crossfade */}
+        {/* 접은 내용과 펼친 내용의 투명도 및 클릭 가능 여부를 맞바꿔요. */}
         <div className="relative flex-1 min-h-0 overflow-hidden">
-          {/* Compact Collapsed Rail Icons (mirrors left 56px rail) */}
+          {/* 접으면 추가·요약·일정·메모 바로가기만 좁은 세로 줄에 배치해요. */}
           <div
             className={`absolute inset-x-0 top-0 bottom-0 flex flex-col items-center gap-2.5 py-2 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               rightPanelOpen
@@ -504,7 +541,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
             <div className="w-6 h-px bg-light-outline-variant/50 dark:bg-dark-outline-variant/50 my-0.5" />
 
-            {/* Day Events Quick-Access Icons */}
+            {/* 첫 여섯 건만 바로가기로 표시해요. 누르면 같은 원본을 선택하므로 펼친 목록의 상세와 연결돼요. */}
             {sortedDayEvents.slice(0, 6).map((slice) => {
               const ev = slice.event;
               const colorClasses = getEventColorClasses(ev);
@@ -550,7 +587,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             </button>
           </div>
 
-          {/* Full Expanded Panel Content */}
+          {/* 충분히 넓을 때 위에서 만든 데스크톱용 본문을 넣는 자리예요. */}
           <div
             key={event?.id ?? 'overview'}
             className={`hidden lg:flex w-[320px] h-full px-gutter-lg pb-gutter-lg pt-2 flex-col min-h-0 overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
@@ -564,7 +601,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       </aside>
 
-      {/* Tablet Slide-Over Right Drawer (md to lg) */}
+      {/* 중간 폭에서는 오른쪽에서 밀려오는 창이에요. 안쪽 클릭은 stopPropagation으로 바깥의 닫기 동작까지 전달되지 않게 해요. */}
       <div
         onClick={handleCloseMobile}
         aria-hidden={!mobileSheetOpen}
@@ -583,7 +620,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </aside>
       </div>
 
-      {/* Mobile Bottom Sheet (< md) */}
+      {/* 작은 화면에서는 같은 본문을 아래에서 위로 올려요. 목록과 상세를 결정하는 코드는 위쪽의 한 곳을 공유해요. */}
       <div
         onClick={handleCloseMobile}
         aria-hidden={!mobileSheetOpen}

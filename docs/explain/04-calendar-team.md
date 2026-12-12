@@ -1,5 +1,52 @@
 # 04. 내 캘린더와 팀 캘린더
 
+## 달력에 3일짜리 일정 하나를 넣어 봐요
+
+12월 11일부터 13일까지 종일 ‘여행’을 등록했다고 생각해 봐요. 달력에는 세 날짜에 보이지만 일정 번호는 하나예요. 가운데 날인 12일을 눌러 제목을 고쳐도 세 칸이 함께 바뀌어요. 반복 일정은 각 회차가 따로 생겨서 수정 범위를 고를 수 있어요.
+
+### 먼저 날짜 칸과 일정 한 건을 나눠 봐요
+
+| 화면의 선택 | 어디에 저장하나요? | 결과를 예상해 보세요 |
+| --- | --- | --- |
+| 11일에 ‘휴가’ 라벨 붙이기 | [DayLabel](../../src/main/java/com/planner/calendar/DayLabel.java) | 회원과 날짜 한 쌍에 라벨 하나예요. 그날 다른 라벨을 고르면 바뀌어요. |
+| 11일에 ‘기차’와 ‘점심’ 넣기 | [Schedule](../../src/main/java/com/planner/calendar/Schedule.java) | 서로 다른 번호를 받아요. 두 일정 중 하나만 지울 수 있어요. |
+| ‘점심’의 일정 색상 바꾸기 | `eventColor` | ‘기차’나 날짜 라벨 색은 그대로예요. |
+| 11~13일 ‘여행’ 넣기 | `date`와 `endDate` | 기간이 한 건에 담겨요. 종료일을 12일로 바꾸면 13일 칸에서 사라져요. |
+
+[PlannerApp.tsx](../../frontend/src/PlannerApp.tsx)의 `handleSaveEvent`를 보면 일정 저장과 시작일 라벨 저장은 두 번의 요청으로 나뉘어요. ‘일정은 저장했지만…’이라는 안내가 떴다면 달력을 다시 읽고 라벨만 확인하세요. 똑같은 여행을 새로 추가하면 두 건이 될 수 있어요.
+
+### 13일 0시에 끝나는 여행은 어디까지 보이나요?
+
+1. [CalendarController.month](../../src/main/java/com/planner/calendar/CalendarController.java)는 `GET /api/calendar?month=2026-12`에서 원하는 달을 읽어요. [CalendarService.month](../../src/main/java/com/planner/calendar/CalendarService.java)는 지난달에 시작해서 이달까지 이어진 일정도 찾아요.
+2. [serverEvents.ts](../../frontend/src/ui/data/serverEvents.ts)는 서버가 보낸 일정에 화면에서 사용할 번호와 색 등을 연결해요. [eventDay.ts](../../frontend/src/ui/utils/eventDay.ts)는 그 일정 중 특정 날짜에 보여 줄 부분을 계산해요.
+3. 11일 밤 10시부터 13일 **0시 정각**까지라면 13일에 걸친 시간이 없어요. 11일과 12일 두 칸만 보여요. 끝을 13일 오전 7시로 바꾸면 13일에도 보여요. 종일 일정은 선택한 마지막 날까지 보여요.
+4. [MonthView](../../frontend/src/ui/components/MonthView.tsx), [WeekTimeGrid](../../frontend/src/ui/components/WeekTimeGrid.tsx), [MobileDayView](../../frontend/src/ui/components/MobileDayView.tsx)를 비교해요. 같은 일정이라도 한 달의 한 칸, 일주일의 시간 막대, 휴대폰의 하루 목록으로 표현될 수 있어요.
+
+### 기능 하나를 골라서 이어 가요
+
+[일정 도구](../../frontend/src/review/CalendarTools.tsx)에서 `panels`를 검색하면 어느 도구가 어느 파일과 연결되는지 보여요. 파일을 전부 읽기 전에 아래에서 한 줄만 골라 보세요.
+
+| 기능 | 화면에서 출발 | 자바로 이어지는 곳 | 관찰할 결과 |
+| --- | --- | --- | --- |
+| 반복 | [RepeatPanel](../../frontend/src/review/RepeatPanel.tsx) | [RepeatRule](../../src/main/java/com/planner/calendar/repeat/RepeatRule.java) | 매주 화요일을 고르고 종료일까지 화요일이 몇 번인지 세어 봐요. 최대 100회, 기간은 최대 366일이에요. |
+| 추가 알림 | [RemindersPanel](../../frontend/src/review/RemindersPanel.tsx) | [ExtraReminderSettings](../../src/main/java/com/planner/notification/ExtraReminderSettings.java) | 기본 10분 전과 추가 60분 전은 별도 선택이에요. |
+| 휴지통 | [TrashPanel](../../frontend/src/review/TrashPanel.tsx) | [TrashService](../../src/main/java/com/planner/calendar/trash/TrashService.java) | 삭제 직후 실행 취소와 30일 안에 휴지통에서 복원하는 길이 있어요. 기간 일정 하나를 복원하면 전체 기간이 돌아와요. |
+| 파일 | [IcsPanel](../../frontend/src/review/IcsPanel.tsx) | [IcalExchange](../../src/main/java/com/planner/calendar/ical/IcalExchange.java) | `.ics` 파일은 우선 내용을 미리 봐요. 가져온 뒤 원본을 고쳐도 자동 동기화되지 않아요. |
+| 팀 약속 | [TeamToolsPanel](../../frontend/src/review/TeamToolsPanel.tsx) | [CollabService](../../src/main/java/com/planner/calendar/collab/CollabService.java) | 부재중이 겹치는지 확인하는 요청과 실제 회의 초대를 보내는 요청이 따로 있어요. |
+| 검색 | [SearchModal](../../frontend/src/ui/components/SearchModal.tsx) | [CalendarSearchService](../../src/main/java/com/planner/calendar/search/CalendarSearchService.java) | 전체 기간은 서버에 제목이나 날짜를 물어봐요. 현재 불러온 달의 메모·라벨 검색과 범위가 달라요. |
+
+### 내 화면과 팀원의 화면을 비교해요
+
+실습 계정 A와 B를 각각 일반 창과 시크릿 창에 로그인해요. A가 팀을 만들고 B는 [TeamPage.tsx](../../frontend/src/TeamPage.tsx)에서 초대 코드로 들어가요. [TeamService.java](../../src/main/java/com/planner/team/TeamService.java)의 `join`은 이미 가입한 팀이 있는지 확인해요. `teamMonth`는 로그인한 회원으로 소속 팀을 찾아요.
+
+A가 ‘나만 보기’를 켜고 개인 일정을 넣으면 B의 팀 달력에는 시간과 ‘비공개 일정’이라는 표시만 남고, 원래 제목이나 메모는 보이지 않아야 해요. **바쁜 시간 자체는 보인다는 점**도 기억해요. 실습할 땐 가상의 내용만 적으세요.
+
+저장이 거절된다면 두 탭에서 같은 일정을 열어 둔 건지 확인하세요. 일정 번호가 같아도 수정한 순서를 나타내는 `revision`이 다르면 `409`가 올 수 있어요. [두 탭 실습](08-concurrency.md)과 [기간 일정 테스트](../../frontend/tests/eventDay.test.ts)를 이어서 보세요.
+
+<details><summary>처음 구현할 때의 기록 펼치기</summary>
+
+> 아래는 개발 당시의 기록이에요. 예전 화면과 줄 번호가 포함돼 있어요. 지금 코드를 찾을 때는 위의 파일과 함수 이름을 기준으로 보세요.
+
 우리 앱의 본 기능입니다. 내 캘린더에서는 날짜를 눌러 라벨(데이, 수업 같은 것)을 하나 붙이고, 시간이 있는 일정(14:00 치과 같은 것)을 넣습니다. 팀 화면에서는 팀을 만들어 초대 코드를 나눠 주고, 들어온 팀원들의 라벨과 일정을 한 달력에서 같이 봅니다.
 
 새로 나오는 개념은 많지 않습니다. 01~03번 글에서 본 "화면 → `api()` → 문지기 → 컨트롤러 → 저장소(Repository) → DB" 모양이 그대로 반복됩니다. 이 글은 그 모양이 캘린더와 팀에서 어떻게 쓰였는지, 그리고 "남의 것을 건드리지 못하게" 어떻게 막았는지를 설명합니다.
@@ -204,3 +251,5 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 ## 아직 없는 것
 
 알림은 05번 글에, 일정을 고치는 화면과 라벨 이름·색 바꾸기, 상황 바꾸기는 06번 글에 있습니다. 여러 요청이 동시에 오거나 답이 늦게 올 때 어떻게 막았는지는 08번 글에 있습니다.
+
+</details>

@@ -1,7 +1,44 @@
+// ====================================================================================
+// 이 파일 한눈에 보기: DayLabel.java
+// ====================================================================================
+// [한마디로]
+// "누가, 어느 날짜에, 어떤 색 라벨을 붙였는지"를 적은 장부 한 줄을 자바로 옮겨 적은 카드예요.
+// 엔티티(Entity)는 창고 장부의 한 줄을 자바로 옮겨 적은 카드 같은 거예요. 이 카드 한 장이
+// DB 의 day_labels 표 한 줄과 짝이에요.
+//
+// [왜 필요한가요]
+// 달력의 날짜마다 색 라벨을 붙이는 기능은 "어느 날에 무슨 라벨이 붙었는지"를 기억해야 해요.
+// 이 카드가 없으면 서버를 껐다 켰을 때 날짜별 라벨이 모두 사라져요.
+//
+// [사이트에서 언제 실행되나요]
+// 달력 화면에서 날짜에 라벨을 붙이거나 바꾸거나 떼면 CalendarService 가 이 카드를 만들고 고치고
+// 지워요. 달력을 열어서 한 달 치를 볼 때와 팀 달력을 볼 때도 이 카드들을 읽어 와요.
+//
+// [앞뒤로 이어지는 파일]
+// CalendarService, TeamService, LabelService → DayLabelRepository(창고 담당) → 이 카드
+//
+// [이 파일에 나오는 낯선 말]
+// - DB(데이터베이스): 데이터를 오래 보관하는 프로그램이에요. 서버를 껐다 켜도 내용이 남아요.
+// - 표(table): DB 안의 엑셀 시트 한 장 같은 거예요. day_labels 표에는 날짜별 라벨이 한 줄씩 들어 있어요.
+// - @Entity: "이 클래스는 DB 표와 이어진다"는 이름표예요. 객체 하나가 표의 한 줄이에요.
+// - @Id, @GeneratedValue: 기본 키라는 표시와, 번호를 DB 가 알아서 붙인다는 표시예요.
+// - @Column: 열의 조건을 적는 표시예요. nullable = false 는 "비워 둘 수 없음"이에요.
+// - 기본 키(id): 줄마다 하나씩 붙는, 서로 겹치지 않는 번호예요.
+//
+// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
+// ====================================================================================
+
+// 이 파일은 com.planner.calendar 폴더(패키지)에 있어요. 달력, 일정, 날짜별 라벨을 모아 둔 곳이에요.
 package com.planner.calendar;
 
+// [가져오기(import)]
+// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
+// - LocalDate: "2026년 12월 9일" 같은 날짜(시각 없이)를 담는 자바 기본 도구
+// - jakarta.persistence 아래의 것들: 이 클래스를 DB 표와 이어 주는 이름표(@Entity, @Table,
+//   @Id, @Column 등)와 그 설정에 쓰는 도구들
 import java.time.LocalDate;
 
+// 아래 줄들은 jakarta.persistence 안의 이름표와 설정 도구예요.
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -12,17 +49,27 @@ import jakarta.persistence.UniqueConstraint;
 
 // "누가, 어느 날짜에, 어떤 라벨" 을 적은 한 줄 (day_labels 표).
 // 한 사람의 한 날짜에는 라벨이 하나만 들어간다. 같은 (회원, 날짜) 줄이 두 개 생기지 않게 DB가 막는다
+//
+// @Entity: 스프링(JPA)이 이 표시를 보면 이 클래스를 DB 표의 한 줄로 다뤄요. 이 표시를 떼면
+// 저장하고 꺼내는 일이 모두 안 돼요.
+// @Table(name = "day_labels", ...): 이 카드가 짝인 표의 이름이 day_labels 라는 뜻이에요.
+// uniqueConstraints: "겹칠 수 없는 조합"이에요. user_id(회원 번호)와 label_date(날짜)를 묶은
+// 값이 같은 줄을 두 개 만들려고 하면 DB 가 거부해요. 같은 날짜에 라벨이 둘 붙는 일을 막아요.
 @Entity
 @Table(name = "day_labels", uniqueConstraints = @UniqueConstraint(columnNames = { "user_id", "label_date" }))
 public class DayLabel {
 
+    // 줄마다 붙는 번호예요. 직접 정하지 않고 DB 가 저장할 때 알아서 붙여요(IDENTITY).
+    // 그래서 새 카드를 만들 때는 비어 있다가, 저장한 뒤에 번호가 채워져요.
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // 몇 번 회원이 붙였는지예요. 비워 둘 수 없어요.
     @Column(nullable = false)
     private Long userId;
 
+    // 라벨이 붙은 날짜예요. 예: 2026-12-09. 비워 둘 수 없어요.
     @Column(nullable = false)
     private LocalDate labelDate;
 
@@ -30,32 +77,44 @@ public class DayLabel {
     @Column(nullable = false)
     private Long labelId;
 
+    // 기본 생성자예요. 스프링(JPA)이 DB 에서 줄을 꺼내 카드를 만들 때 쓰므로 꼭 있어야 해요.
+    // protected 라서 우리 코드는 부를 수 없고, 아래의 값이 있는 생성자로만 새 카드를 만들어요.
     protected DayLabel() {
     }
 
+    // 새 카드를 만드는 생성자예요. CalendarService 가 날짜에 라벨을 처음 붙일 때 불러요.
+    // 받은 값 세 개를 각각의 칸에 넣어요. id 는 저장할 때 DB 가 붙여요.
     public DayLabel(Long userId, LocalDate labelDate, Long labelId) {
         this.userId = userId;
         this.labelDate = labelDate;
         this.labelId = labelId;
     }
 
+    // 아래 getId, getUserId, getLabelDate, getLabelId 는 칸의 값을 읽어 가는 메서드예요.
+    // 칸이 private 라서 다른 파일은 이 메서드로만 값을 볼 수 있어요.
+    // 줄 번호
     public Long getId() {
         return id;
     }
 
+    // 회원 번호
     public Long getUserId() {
         return userId;
     }
 
+    // 라벨이 붙은 날짜
     public LocalDate getLabelDate() {
         return labelDate;
     }
 
+    // 붙은 라벨 번호
     public Long getLabelId() {
         return labelId;
     }
 
     // 이 날짜의 라벨을 다른 라벨로 바꾼다
+    // 날짜와 회원은 그대로 두고 라벨 번호만 새 값으로 바꿔요. 카드의 값이 바뀌면 스프링(JPA)이
+    // 저장할 때 DB 줄도 같이 고쳐 줘요.
     public void changeLabel(Long labelId) {
         this.labelId = labelId;
     }

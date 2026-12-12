@@ -1,5 +1,33 @@
 # 화면 문구 — 캘린더, 팀
 
+## 새 일정부터 휴지통까지 문구를 따라가요
+
+[App.tsx](../../../frontend/src/App.tsx)가 로그인과 설문을 확인한 뒤 [PlannerApp.tsx](../../../frontend/src/PlannerApp.tsx)를 열어요. 이 파일에서 `handleSaveEvent`를 찾으면 현재 달력에서 저장할 때 하는 일이 나와요. 아래 표의 `CalendarPage.tsx`와 `ScheduleForm.tsx`는 이전 달력 화면을 설명하던 자리예요.
+
+| 어디에서 보이나요? | 찾아볼 글자 | 지금 읽을 파일 |
+| --- | --- | --- |
+| 달력의 위쪽 | `오늘`, `이전 달`, `이전 주` | [TopBar.tsx](../../../frontend/src/ui/components/TopBar.tsx)에서 월·주·일에 따라 같은 화살표의 이름을 다르게 정해요. |
+| 새 일정 창 | `일정 제목`, `저장 중…`, `일정 추가` | [EventModal.tsx](../../../frontend/src/ui/components/EventModal.tsx)에서 제목 입력과 저장 단추를 그려요. 기존 일정을 고치는 중이면 단추가 ‘저장’이에요. |
+| 팀에 보여 줄 범위 | `메모도 팀원에게 공개`, `나만 보기` | [EventModal.tsx](../../../frontend/src/ui/components/EventModal.tsx)에서 메모 공개가 꺼지는 조건도 확인해요. 일정 공개와 메모 공개가 따로 있어요. |
+| 일정 삭제 확인 | `30일 동안 복원할 수 있어요.` | [PlannerApp.tsx](../../../frontend/src/PlannerApp.tsx)의 `handleDeleteEvent`에서 물어요. 옛 표의 ‘지우면 되돌릴 수 없어요’는 현재 일정 삭제에 맞지 않아요. |
+| 삭제 직후와 나중에 복원 | `실행취소`, `휴지통` | [trashUndo.ts](../../../frontend/src/review/trashUndo.ts)가 잠깐 띄우는 안내와 [TrashPanel.tsx](../../../frontend/src/review/TrashPanel.tsx)의 복원 목록은 다른 곳이에요. |
+| 팀에 가입하기 | `초대 코드 (6자리)` | [TeamPage.tsx](../../../frontend/src/TeamPage.tsx)에서 찾아요. ‘일정 도구’의 [팀 약속·부재중](../../../frontend/src/review/TeamToolsPanel.tsx)은 이미 같은 팀에 있는 사람과 일정을 조율할 때 써요. |
+
+### 안내가 나오지 않았을 때도 이유가 있어요
+
+1. 새 일정 창에서 다른 항목은 그대로 두고 제목에 공백만 입력해요. `!title.trim()`이 참이면 단추가 비활성화돼서 서버에 이 요청을 보내지 않아요.
+2. [CalendarController.java](../../../src/main/java/com/planner/calendar/CalendarController.java)에서 `일정 제목을 입력해 주세요.`를 찾아봐요. 서버도 빈 제목을 검사하기 때문에 다른 경로로 잘못된 요청이 들어와도 거절할 수 있어요.
+3. [CalendarApiTests.java](../../../src/test/java/com/planner/calendar/CalendarApiTests.java)에서 같은 문장을 찾아요. 화면 단추를 거치지 않고 서버로 보낸 요청이 어떤 안내를 받는지 읽어봐요.
+
+**두 작업의 결과가 다를 수도 있어요.** `일정은 저장했지만 시작일 라벨은 바꾸지 못했어요.`를 찾아보세요. 일정 자체를 저장하고 라벨 변경을 별도로 요청해요. 이때는 일정 전체를 다시 만들도록 안내하면 같은 일정이 두 건 생길 수 있어요.
+
+[문구 검색과 테스트 확인 방법으로 돌아가기](README.md)
+
+<details>
+<summary>처음 조사한 표와 팀 제안 펼치기</summary>
+
+> 아래는 당시의 화면과 줄 번호를 남긴 기록이에요. 표시된 문구와 테스트 이름은 현재 코드에서 다시 확인하세요.
+
 2026-12-09에 코드에서 모음
 
 - 2026-12-11에 자동 테스트와 맞춰 보았다. "어디" 칸에 `테스트: …`가 붙은 문구는 테스트가 그 문장(또는 그 일부)을 그대로 확인한다. 이런 문구를 바꿀 때는 적힌 테스트 파일 안의 같은 문장도 함께 바꿔야 PR 의 테스트가 통과한다. 방법은 이 폴더의 README 에 있다.
@@ -131,3 +159,5 @@
 - 같은 칸인데 추가 칸과 고치기 칸의 "끝" 안내가 다르다.
 - 다른 화면에서 바뀐 것을 알리는 글이 "바뀌었어요" 한 문장 뒤에 긴 설명이 붙는다. "새로 불러온 ○○을 보고 다시 해 주세요" 한 모양으로 줄이면 읽기 쉽다.
 - 라벨이 하나도 없을 때 라벨 고르기 자리와 범례는 아무 글 없이 비어 있다. 빈 화면 안내(예: "설정에서 라벨을 만들어 주세요.")가 있으면 좋다.
+
+</details>

@@ -1,6 +1,14 @@
+// 이 파일 한눈에 보기: ProfileModal.tsx
+// 윗줄의 프로필 버튼을 눌렀을 때 열리는 창이에요. 이름과 이메일, 라벨을 보고 화면 설정을 바꿀 수 있어요.
+// 예를 들어 하루 기준량 조절 막대를 10에서 12로 옮기면 onChangeDailyCapacity가 12를 부모에게 전달해요.
+// PlannerApp.tsx는 같은 일정을 새 기준량으로 다시 계산하고 설정을 이 브라우저에 보관해요.
+// 계정 정보나 실제 라벨을 고치려면 아래 목록의 '설정'을 통해 SettingsPage.tsx로 이어져요.
+
 import React from 'react';
 import { type CalendarCategoryConfig } from '../types/calendar';
 
+// Props에 부모로부터 받을 재료를 적어요. boolean은 켜짐/꺼짐 두 값, ?는 그 항목을 생략해도 된다는 뜻이에요.
+// on으로 시작하는 이름에는 버튼을 눌렀을 때 실행할 함수가 들어 있어요.
 interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -16,6 +24,8 @@ interface ProfileModalProps {
   onLogout?: () => void;
 }
 
+// 버튼마다 달라지는 정보만 배열에 모았어요. panel은 프로그램에서 구별하는 글자, label은 화면에 표시할 글자예요.
+// 아래의 map에서 이 목록으로 팀·목표·면접·추천·설정 다섯 버튼을 한꺼번에 만들어요.
 const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend' | 'settings'; label: string; icon: string; hint: string }[] = [
   { panel: 'team', label: '팀', icon: 'groups', hint: '팀 만들기·초대 코드·팀원 보기' },
   { panel: 'goals', label: '목표', icon: 'flag', hint: 'D-day 목표와 달성 체크' },
@@ -24,6 +34,7 @@ const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend' | 'set
   { panel: 'settings', label: '설정', icon: 'settings', hint: '닉네임·라벨·알림 바꾸기' },
 ];
 
+// 중괄호로 받은 값들을 꺼내고 필요하면 기본값을 써요. 예를 들어 categories를 생략하면 빈 배열 []이 돼요.
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
   onClose,
@@ -38,6 +49,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onOpenPanel,
   onLogout,
 }) => {
+  // 닫혀 있을 때는 null을 반환해 아무것도 그리지 않아요. 창 안쪽은 클릭이 배경까지 전달되지 않게 막아요.
   if (!isOpen) return null;
 
   return (
@@ -78,6 +90,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           </button>
         </div>
 
+        {/* 하루 스푼 목표는 계획한 부담을 비교하는 기준이에요. 현재 입력 범위는 6부터 16까지 한 칸씩이에요. */}
         {/* 하루 스푼 목표 */}
         <div className="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
           <div className="flex items-center justify-between">
@@ -88,6 +101,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               {dailyCapacity} 스푼 / 일
             </span>
           </div>
+          {/* 입력 칸의 e.target.value는 글자예요. Number로 '12'를 12로 바꾼 뒤 부모 함수로 전달해요. */}
           <input
             type="range"
             min={6}
@@ -113,6 +127,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant px-1">
               더 보기
             </span>
+            {/* 예를 들어 목표 버튼을 누르면 onOpenPanel('goals')로 목표 화면을 열고 onClose로 이 프로필 창을 닫아요. */}
             {PANEL_LABELS.map((item) => (
               <button
                 key={item.panel}
@@ -140,6 +155,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         )}
 
         {/* 라벨 팔레트 */}
+        {/* 받은 라벨이 하나라도 있으면 색과 이름을 보여 줘요. category.id로 같은 이름도 구별할 수 있어요. */}
         {categories.length > 0 && (
           <div className="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
             <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
@@ -162,6 +178,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
           <span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
             화면 테마
           </span>
+          {/* 버튼 글자는 현재 테마예요. 누르면 부모가 반대 테마로 바꾸고 새 값이 isDark로 다시 넘어와요. */}
           <button
             type="button"
             onClick={onToggleTheme}
@@ -175,6 +192,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-light-outline-variant/50 dark:border-dark-outline-variant/50">
+          {/* 로그아웃 함수를 넘겨받은 경우에만 버튼을 만들어요. 완료 버튼은 이 창만 닫아요. */}
           {onLogout ? (
             <button
               type="button"

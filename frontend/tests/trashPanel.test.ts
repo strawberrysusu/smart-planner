@@ -1,3 +1,8 @@
+// 이 파일 한눈에 보기: trashPanel.test.ts
+// 휴지통에서 고른 일정만 복원되는지, 방금 지운 일정의 실행 취소가 다른 계정에 이어지지 않는지 확인해요.
+// 예를 들어 바깥에서 선택한 번호는 999여도 휴지통에서 고른 9번을 되살려야 해요.
+// 브라우저 대신 happy-dom, 서버 대신 테스트용 fetch를 사용하므로 실제 일정이나 휴지통을 건드리지 않아요.
+
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, createElement } from 'react'
@@ -8,11 +13,13 @@ const win = new Window({ url: 'http://localhost/' })
 const doc = win.document
 Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
+// Vite에서 화면, 실행 취소 도구, 회원 번호를 기억하는 모듈을 함께 불러와요.
 const vite = await createServer({ configFile: false, server: {middlewareMode:true,hmr:false,watch:null} })
 const { offerTrashUndo } = await vite.ssrLoadModule('/src/review/trashUndo.ts')
 const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
 const { TrashPanel } = await vite.ssrLoadModule('/src/review/TrashPanel.tsx')
 const root = createRoot(doc.body.appendChild(doc.createElement('div')))
+// 원래 통신 함수를 기억해요. after에서 이 파일의 검사가 다 끝나면 함수·화면·Vite·가상 창을 정리해요.
 const realFetch = globalThis.fetch
 const row = {id:9,revision:3,title:'중간 점검',date:'2030-12-31',endDate:'2031-01-02',expiresAt:'2031-01-31T10:00'}
 after(async () => { globalThis.fetch = realFetch; await act(async () => root.unmount()); await vite.close(); await win.happyDOM.close() })
@@ -20,16 +27,19 @@ after(async () => { globalThis.fetch = realFetch; await act(async () => root.unm
 test('휴지통 패널: 기간·만료 표시, 실패 안내 후 원본 ID/삭제 판 번호로만 복원', async () => {
   const paths: string[] = []; let attempt = 0; let changed = 0
   setCurrentUserId(1)
+  // 요청 순서를 paths에 적어요. 첫 복원에는 충돌(409) 안내를, 두 번째에는 성공했지만 답 본문이 없는 204를 돌려줘요.
   globalThis.fetch = async (url, init) => {
     paths.push(`${init?.method} ${url}`)
     if (init?.method === 'GET') return new Response(JSON.stringify({ items: attempt === 2 ? [] : [row], hasMore:false }))
     return ++attempt === 1 ? new Response(JSON.stringify({message:'자리가 없어요.'}), {status:409}) : new Response(null, {status:204})
   }
+  // act로 실제 TrashPanel의 화면 갱신을 기다려요. assert.match는 표시한 기간·만료 문구에 필요한 내용이 있는지 봐요.
   await act(async () => root.render(createElement(TrashPanel, {scheduleId:999, onChanged:() => changed++})))
   assert.match(doc.body.textContent, /2030-12-31 ~ 2031-01-02/); assert.match(doc.body.textContent, /2031-01-31 10:00 만료/)
   const restore = doc.querySelector<HTMLButtonElement>('button[aria-label="중간 점검 복원"]')!
   await act(async () => restore.click()); assert.match(doc.querySelector('[role=alert]')!.textContent, /자리가 없어요/)
   assert.equal(changed, 0); await act(async () => restore.click()); assert.equal(changed, 1)
+  // deepEqual로 조회 → 복원 실패 → 재시도 → 다시 조회 순서까지 비교해요. revision=3은 삭제된 시점의 판 번호예요.
   assert.deepEqual(paths,['GET /api/calendar/trash?page=0','POST /api/calendar/trash/9/restore?revision=3','POST /api/calendar/trash/9/restore?revision=3','GET /api/calendar/trash?page=0'])
   assert.match(doc.body.textContent, /휴지통이 비었어요/)
 })
@@ -38,10 +48,12 @@ test('삭제 직후 실행취소는 가장 최근 삭제만 처리하고 바뀐 
   const paths: string[] = []; let changed = 0
   setCurrentUserId(1)
   globalThis.fetch = async url => { paths.push(String(url)); return new Response(null,{status:204}) }
+  // 8번, 9번을 차례로 지운 상황을 만들어요. 실행 취소 안내가 하나만 남고 눌렀을 때 9번만 요청해야 해요.
   offerTrashUndo(8,1,() => changed++); offerTrashUndo(9,3,() => changed++)
   assert.equal(doc.querySelectorAll('.planner-trash-undo').length,1)
   await act(async () => doc.querySelector<HTMLButtonElement>('.planner-trash-undo button')!.click())
   assert.equal(changed,1); assert.deepEqual(paths,['/api/calendar/trash/9/restore?revision=3'])
+  // 11번 삭제 후 계정이 바뀌면 눌러도 요청 수가 그대로이고 실행 취소 안내만 닫혀야 해요.
   offerTrashUndo(11,2,() => changed++); setCurrentUserId(2)
   await act(async () => doc.querySelector<HTMLButtonElement>('.planner-trash-undo button')!.click()); assert.equal(changed,1)
   assert.equal(paths.length,1); assert.equal(doc.querySelector('.planner-trash-undo'),null)

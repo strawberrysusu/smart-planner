@@ -1,5 +1,49 @@
 # 02. 가입하고 로그인하기
 
+## 가입했는데 왜 다시 로그인해야 할까요?
+
+**가입**은 회원 정보를 처음 기록하는 일이에요. **로그인**은 지금 접속한 사람이 그 회원임을 확인하고, 이후에도 누가 요청하는지 알아볼 수 있게 하는 일이에요. 여기서는 이메일 가입을 따라가요.
+
+### 이메일 가입을 한 번 따라가요
+
+1. [SignupForm.tsx](../../frontend/src/SignupForm.tsx)의 `submit`이 비밀번호와 확인 칸을 비교해요. 둘이 다르면 여기서 멈춰요. 같으면 이메일·비밀번호·닉네임 세 값만 `POST /api/auth/signup`으로 보내요.
+2. [AuthController.java](../../src/main/java/com/planner/auth/AuthController.java)를 열어 `@RequestMapping("/api/auth")`과 `@PostMapping("/signup")`을 찾아요. 두 부분을 이으면 방금 본 주소가 돼요. `@`로 시작하는 표시는 스프링이 어느 메서드를 부를지 정하는 데 쓰여요.
+3. [SignupValidator.java](../../src/main/java/com/planner/auth/SignupValidator.java)에서 이메일 모양, 비밀번호 길이와 쉬운 조합, 닉네임을 확인해요. 틀린 값은 `400`, 이미 가입한 주소는 `409`로 응답해요.
+4. [AuthService.java](../../src/main/java/com/planner/auth/AuthService.java)의 `createUser`는 비밀번호 원문 대신 BCrypt로 만든 해시를 저장해요. 같은 비밀번호를 새로 해시해도 값이 달라질 수 있어서 로그인할 때는 `matches`를 사용해요.
+5. 회원을 만들면 `201`이 돌아와요. [App.tsx](../../frontend/src/App.tsx)의 `onSignedUp`은 로그인 창을 열어요. 아직 내 일정을 읽을 수 있는 상태는 아니에요.
+
+### 다음 요청 때도 내가 누군지 어떻게 알까요?
+
+[LoginForm.tsx](../../frontend/src/LoginForm.tsx)의 `await login`에서 [api.ts](../../frontend/src/api.ts)의 `function login`을 따라가요. 서버의 `AuthController.login`이 입력을 확인하고 `AuthService.login`에 비교를 부탁해요.
+
+| 단계 | 예시와 코드에서 찾을 이름 |
+| --- | --- |
+| 회원 찾기 | `normalizeEmail`에서 앞뒤 공백을 지우고 소문자로 맞춰요. `findByEmail`이 회원을 찾지 못하면 `Optional`이 비어요. |
+| 비밀번호 확인 | 회원이 없거나 비밀번호가 맞지 않으면 같은 문장과 `401`로 답해요. 시도가 너무 잦다면 `429`가 올 수 있어요. |
+| 로그인 기록 만들기 | [SessionIssuer.start](../../src/main/java/com/planner/auth/SessionIssuer.java)가 새 세션을 준비해요. 세션은 서버가 기억하는 로그인 기록이에요. 브라우저는 쿠키에 담긴 번호로 그 기록을 다시 찾을 수 있어요. |
+| 새로고침 | `App.tsx`에서 `checkAccount('startup')`을 찾아요. `GET /api/auth/me`로 현재 회원을 확인해요. 설문을 마치지 않았으면 설문이 먼저 열려요. |
+| 끝내기 | `POST /api/auth/logout`은 현재 로그인과 해당 기기의 복원 정보를 정리해요. 정상 응답은 본문이 없는 `204`예요. |
+
+### 왜 탭 두 개에서 같은 회원이 보일까요?
+
+같은 브라우저 프로필의 일반 탭들은 이 사이트의 쿠키를 공유해요. 왼쪽 탭이 3번 회원을 보여 주는데 오른쪽에서 8번으로 로그인했다면, 왼쪽의 낡은 화면에서 8번의 일정을 고치면 안 돼요.
+
+[WebConfig.java](../../src/main/java/com/planner/config/WebConfig.java)의 `addInterceptors`에서 `.order(`를 검색해요. 값을 바꾸는 요청의 표시, 로그인 여부, 화면과 현재 회원 일치, 실제 사용 기록까지 네 단계가 있어요. **주소마다 적용되는 단계가 달라요.** 로그인 전에도 필요한 가입·이메일 로그인 등은 `PUBLIC_AUTH`에 있어요. 현재 회원을 알아보는 `/me`는 화면과 비교하는 단계를 건너뛰어요.
+
+- 공용 PC에서는 로그인 유지를 끄고, 끝나면 로그아웃해요. 유지하지 않을 때 30분간 사용하지 않으면 다시 로그인해야 해요. 글을 쓰는 동안에는 [sessionActivity.ts](../../frontend/src/sessionActivity.ts)가 키 입력 같은 조작을 감지해요.
+- 개인 기기에서 로그인을 유지하면 세션이 사라져도 기기 인증이 유효한 동안 다시 확인할 수 있어요. 서버의 [PersistentLoginService.java](../../src/main/java/com/planner/auth/PersistentLoginService.java)와 [LoginCheckInterceptor.java](../../src/main/java/com/planner/config/LoginCheckInterceptor.java)를 함께 봐요. 자동 조회 자체로 만료를 계속 미루지 않아요.
+- Google 로그인은 [선택 기능](../google-login.md)이에요. 서버가 기능을 꺼 둔 경우에는 안내만 보여요. 이메일이 일치해도 기존 회원은 먼저 로그인하고 설정에서 직접 연결해요.
+
+### 여기까지 이해했는지 확인해요
+
+[AuthApiTests.java](../../src/test/java/com/planner/auth/AuthApiTests.java)에서 `signupLoginMeLogoutFlow`를 실행해요. 가입 후, 로그인 후, 로그아웃 후 중 언제 `/me`가 회원 정보를 줄 수 있는지 설명해 보세요. **회원 기록은 로그아웃해도 DB에 남고, 지금 누구인지 확인하는 로그인 상태는 끝난다**는 차이가 핵심이에요.
+
+[다음 수업에서 설문과 기본 라벨 살펴보기](03-survey-labels.md)
+
+<details><summary>처음 구현할 때의 기록 펼치기</summary>
+
+> 아래는 개발 당시의 기록이에요. 예전 화면과 줄 번호가 포함돼 있어요. 지금 코드를 찾을 때는 위의 파일과 함수 이름을 기준으로 보세요.
+
 > **로그인 유지 업데이트:** 아래의 30분 만료 설명은 일반 세션 기준입니다. 새 로그인 화면에서 ‘이 기기에서 로그인 유지’를 켜면 일반 세션이 끝나더라도 같은 기기의 유효한 로그인 유지 쿠키로 복원합니다. 알림의 자동 조회만으로 장기 유효기간이 늘어나지는 않습니다. [현재 사용자 동작](../../README.md#로그인-유지)
 
 > **Google 로그인(선택):** 아래는 이메일 가입·로그인 경로를 설명합니다. Google을 켜면 브라우저가 Google 팝업에서 받은 ID 토큰을 우리 서버로 전달하고, 검증에 성공하면 같은 플래너 세션·로그인 유지 경로를 사용합니다. 기존 회원 연결과 운영 설정은 [Google 로그인 가이드](../google-login.md)를 참고하세요.
@@ -347,3 +391,5 @@ MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. 
 | 비밀번호를 여러 번 틀리면 잠시 막기 | `auth/LoginAttemptLimiter.java` (같은 이메일 15분에 5번, 같은 IP 15분에 100번) |
 | SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | 운영 설정에서 끔. `ddl-auto`는 `update`를 그대로 쓰고, 유일 키를 지웠다 만드는 일만 막음(`application.properties` 16줄) |
 | DB 비밀번호를 파일 대신 환경변수로 | 운영 서버의 `planner.env` 파일(서버에만 있음)에서 `SPRING_DATASOURCE_PASSWORD`로 받음 |
+
+</details>

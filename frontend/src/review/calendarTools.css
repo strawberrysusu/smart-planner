@@ -1,9 +1,22 @@
+/* 이 파일 한눈에 보기: calendarTools.css
+ * CalendarTools.tsx 가 여는 일정 도구 창의 크기, 색상, 입력 칸, 버튼 모양을 정해요.
+ * CSS 는 화면 요소를 골라 중괄호 안에 모양을 적는 문법이에요. .calendar-tools 는 해당 이름표가 달린 창을 가리켜요.
+ * 예를 들어 팀 약속 탭이 선택되면 aria-pressed 가 true 로 바뀌고 아래 규칙이 배경과 글자를 바꿔요. */
+
+/* min 은 두 크기 중 작은 쪽을 써요. 창이 휴대폰 화면보다 커지지 않게 하고 내용이 길면 창 안에서 세로로 넘겨요. */
 .calendar-tools { margin: auto; width: min(42rem,calc(100% - 1.5rem)); max-height: min(86dvh,52rem); overflow-y: auto; overscroll-behavior: contain; background:var(--color-light-surface-container-lowest,#fff); color:var(--color-light-on-surface,#252a34); border:1px solid #949ca766; border-radius:1rem; padding:clamp(1rem,3vw,1.75rem); box-shadow:0 1.2rem 4rem #171d3030; }
+/* .dark 안에서 쓰는 색이에요. var 는 다른 곳에서 정한 색을 꺼내고, 없으면 쉼표 뒤 색을 써요. */
 .dark .calendar-tools { background:var(--color-dark-surface-container-low,#24262b); color:var(--color-dark-on-surface,#eee); color-scheme:dark; }
+/* ::backdrop 은 열어 둔 창 뒤의 가림막이에요. 마지막 두 자리가 투명도를 정해요. */
 .calendar-tools::backdrop { background:#131b2b70; }
+/* > 는 바로 안쪽 자식만 찾아요. flex 로 제목과 닫기 버튼을 한 줄 양쪽에 놓아요. */
 .calendar-tools > header { display:flex; justify-content:space-between; align-items:center; gap:1rem; }
 .calendar-tools h2 { font-size:1.4rem; font-weight:700; } .tools-kicker,.tools-target small {font-size:.8rem;opacity:.78}
+/* wrap 은 다섯 버튼을 한 줄에 못 넣을 때 다음 줄로 넘겨요. */
 .calendar-tools > nav {display:flex;gap:.35rem;flex-wrap:wrap;margin:1rem 0;}
+/* :where 로 여러 입력 요소에 같은 규칙을 주고 :not 으로 체크박스와 라디오 버튼은 제외해요. */
 .calendar-tools :where(button,select,input:not([type=checkbox]):not([type=radio]),textarea){border:1px solid #9298a680;border-radius:.45rem;padding:.4rem .65rem;max-width:100%;}
+/* 누를 수 없는 버튼은 흐리게, 고른 버튼은 진하게, 키보드로 이동한 곳은 테두리로 표시해요. */
 .calendar-tools button:not(:disabled){cursor:pointer}.calendar-tools button:disabled{opacity:.55}.calendar-tools button[aria-pressed=true]{background:#374263;color:white;}.calendar-tools :focus-visible{outline:2px solid #748cda;outline-offset:2px;}
+/* 일정 선택 칸 아래에 도구 본문을 배치해요. 긴 제목도 창 밖으로 밀리지 않게 줄을 바꿀 수 있어요. */
 .tools-target {display:grid;gap:.35rem;margin:.75rem 0 1rem;font-weight:600;}.tools-target small {font-weight:400}.tools-body{border-top:1px solid #9298a650;padding-top:1rem;overflow-wrap:anywhere;}.tools-body :where(h3,h4){font-weight:650}.tools-body :where(button,select,input){font:inherit}.tools-body :where(button){margin:.14rem;}.tools-body :where(fieldset){margin:.5rem 0;min-width:0;}

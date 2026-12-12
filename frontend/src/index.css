@@ -1,3 +1,8 @@
+/* 이 파일 한눈에 보기: index.css
+   main.tsx가 가져오는 공통 스타일이에요. CSS는 화면에서 어떤 요소를 어떻게 보이게 할지 적는 언어예요.
+   아래 @import는 Tailwind의 규칙을 불러와요. JSX의 className에서 쓰는 짧은 단어들을 빌드할 때 CSS로 만들어요.
+   예를 들어 dark:로 시작하는 규칙은 아래에서 지정한 .dark 요소 또는 그 안에서만 적용돼요.
+   로그인 카드처럼 이름을 직접 붙여 꾸민 부분은 App.css에도 있어요. */
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -58,6 +63,8 @@
   src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
 }
 
+/* 같은 색과 간격을 여러 부품이 나눠 쓰도록 이름을 정해요. --로 시작하면 재사용하는 값이에요.
+   한 칸의 색을 고쳤는데 다른 화면까지 달라진다면 같은 이름을 쓰고 있는지 함께 찾아보세요. */
 @theme {
   /* Monochrome Black & White + Tonal Gray Foundation + TimeTree Color Label Markups */
   --color-accent: #006C47;
@@ -313,6 +320,8 @@
   background: rgba(116, 119, 119, 0.48);
 }
 
+/* @keyframes는 시간이 흐르는 동안의 중간 모양을 정해요. 이름을 animation에 연결해야 움직여요.
+   opacity는 얼마나 불투명한지 나타내요. 0은 안 보이고 1은 완전히 보여요. */
 @keyframes viewEnter {
   from {
     opacity: 0;
@@ -356,6 +365,7 @@
   animation: modalEnter 220ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
+/* 기기에서 움직임 줄이기를 고른 사람에게 적용할 규칙이에요. 화면을 여는 기능은 그대로 유지해요. */
 @media (prefers-reduced-motion: reduce) {
   .animate-view-enter,
   .animate-backdrop-enter,

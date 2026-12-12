@@ -1,5 +1,53 @@
 # 05. 일정 알림 (종 버튼과 이메일)
 
+## 회의 하나에 알림을 두 번 받고 싶어요
+
+내 달력에서 **내일 오전 9시 팀 회의**를 만들고 알림을 **10분 전**으로 골랐다고 해요.
+그다음 **일정 도구 → 추가 알림**을 열고 같은 회의에 **1시간 전**도 체크해요.
+그럼 내일 오전 8시와 8시 50분에 한 번씩, 같은 회의로 종에 두 건이 생겨야 해요.
+
+먼저 두 일을 구별해 봐요. 서버는 때가 된 알림을 기록하고, 브라우저는 그 기록을 읽어 숫자를 보여 줘요.
+두 쪽이 따로 움직이니까 기록을 만든 순간과 브라우저에서 숫자가 바뀌는 순간에 차이가 날 수 있어요.
+
+### 버튼에서 자바 코드까지 찾아가요
+
+링크로 파일을 열고 Windows는 `Ctrl+F`, Mac은 `⌘F`로 가운데 칸의 이름을 찾아보세요.
+
+| 궁금한 것 | 찾을 이름 | 코드를 읽는 방법 |
+| --- | --- | --- |
+| [일정 입력 창](../../frontend/src/ui/components/EventModal.tsx)에서 고른 기본 알림 | `remindMinutes` | 화면에서 고른 ‘10분 전’을 숫자 `10`으로 바꿔요. 알림 없음은 값이 비었다는 뜻의 `null`이에요. |
+| [추가 알림 화면](../../frontend/src/review/RemindersPanel.tsx)에서 누른 체크박스 | `toggle` | 1시간 전이면 주소 끝에 `60`이 붙어요. 켤 때는 `PUT`, 해제할 때는 `DELETE`를 보내요. |
+| [추가 알림 설정 담당](../../src/main/java/com/planner/notification/ExtraReminderSettings.java) | `set` | 로그인한 사람의 일정인지, 새로 고른 시각이 아직 남아 있는지 확인해요. |
+| [서버에서 자동으로 하는 일](../../src/main/java/com/planner/notification/ReminderJob.java) | `run` | 알림 작업이 켜져 있으면 매분 0초에 한국 시각을 읽어 알림 담당자에게 넘겨요. |
+| [알림을 만드는 곳](../../src/main/java/com/planner/notification/ReminderService.java) | `sendDueReminders` | 기본 알림을 먼저 처리하고 `collectExtraReminders`에서 추가 알림도 찾아요. |
+| [종 버튼](../../frontend/src/NotificationBell.tsx) | `toggle`, `showList` | 목록을 읽고 실제로 펼쳐 보인 새 알림의 번호만 모아 읽음으로 바꿔 달라고 해요. |
+
+### 오전 8시에 어떤 값이 바뀌나요?
+
+1. 9시에서 60분을 빼면 8시예요. 이때 10분 전 알림은 아직 기다려야 해요.
+2. `record`는 일정 번호, 시작 날짜, 시작 시각, 몇 분 전인지를 대조해요. 네 값이 같은 기록이 이미 있다면 한 장 더 만들지 않아요.
+3. 처음이면 [Notification](../../src/main/java/com/planner/notification/Notification.java) 한 건을 만들어요. 알림 내용과 만든 시각을 저장하고 읽은 시각은 비워 둬요.
+4. 브라우저는 종을 열거나 화면이 보이는 동안 주기적으로 `GET /api/notifications`로 목록을 받아요. `GET`은 있는 정보를 읽어 달라는 요청이에요.
+5. 종을 열었을 때 12번과 14번만 새 알림이었다면 읽음 요청에 그 두 번호만 담아요. [알림 창구](../../src/main/java/com/planner/notification/NotificationController.java)의 `read`는 로그인한 회원의 해당 기록만 바꾸고 남은 개수를 돌려줘요.
+6. 8시 50분에는 ‘몇 분 전’이 `10`이라 8시의 `60`과 달라요. 같은 일정이어도 두 번째 기록을 만들 수 있어요.
+
+### 알림이 예상과 다르면
+
+- 지금이 8시 20분인데 9시 회의에 1시간 전을 새로 추가하면 이미 시간이 지났어요. `400`은 이 선택으로는 저장할 수 없다는 답이에요. 30분 전이라면 8시 30분이라 아직 가능해요.
+- 종에는 왔는데 메일이 없다면 내 설정의 이메일 알림과 [메일 담당](../../src/main/java/com/planner/notification/ReminderMailer.java)의 `isAvailable`을 따로 봐요. 서버에 발송 설정이 필요해요. 메일 전송이 실패해도 종 기록은 남아요.
+- 휴지통의 일정은 종 목록과 안 읽은 개수에서 빠져요. 복원하면 남은 기록은 다시 보이지만 이미 알린 시간을 새로 보내지 않아요.
+
+### 하루를 기다리지 않고 확인해요
+
+1. IntelliJ에서 [MultiReminderTests](../../src/test/java/com/planner/notification/MultiReminderTests.java)를 열고 `primaryAndExtrasReachExistingBellOnceEvenAcrossConcurrentRuns`를 찾아요.
+2. 이 시험은 기본 10분 전과 추가 하루 전을 써요. 하루는 `1440`분이에요. `minusSeconds(1)`은 알릴 시각보다 딱 1초 앞선 때예요.
+3. 메서드 옆 ▶를 눌러요. 1초 전에는 0건, 정각에 자동 작업을 두 번 같이 실행해도 1건, 기본 알림 때까지 합쳐 2건인지 확인해요.
+4. [ReminderMailTests](../../src/test/java/com/planner/notification/ReminderMailTests.java)의 `failedMailKeepsTheNotificationAndIsNotRetried`는 메일 실패를 흉내 내요. 실제 받은편지함 도착 여부는 따로 확인해야 해요.
+
+<details><summary>처음 구현할 때의 기록 펼치기</summary>
+
+> 아래는 개발 당시의 기록이에요. 예전 화면과 줄 번호가 포함돼 있어요. 지금 코드를 찾을 때는 위의 파일과 함수 이름을 기준으로 보세요.
+
 > **로그인 유지 업데이트:** 아래의 30분 만료 설명은 일반 세션 기준입니다. 새 로그인 화면에서 ‘이 기기에서 로그인 유지’를 켜면 일반 세션이 끝나더라도 같은 기기의 유효한 로그인 유지 쿠키로 복원합니다. 알림의 자동 조회만으로 장기 유효기간이 늘어나지는 않습니다. [현재 사용자 동작](../../README.md#로그인-유지)
 
 일정을 넣을 때 "10분 전"처럼 알림을 고르면, 그 시각에 화면 오른쪽 위 종 버튼에 빨간 숫자가 뜹니다. 종을 누르면 "10분 뒤 일정: 12월 9일 14:00 치과" 같은 알림 목록이 열리고, 연 순간 읽은 것으로 바뀝니다. 서버에서 메일을 켜 두었고 회원이 이메일 알림을 켰다면 같은 문장이 메일로도 갑니다.
@@ -214,3 +262,5 @@ IntelliJ 콘솔에 1분마다 `select ... from schedules ...` SQL이 찍히는 �
 ## 아직 없는 것
 
 브라우저 자체의 알림(화면을 닫아 두어도 뜨는 것)은 없습니다. 지금은 화면을 열어 두었을 때의 종 버튼과 이메일 두 가지입니다. 오래된 알림을 지우는 기능도 아직 없어서 `notifications` 표의 줄은 계속 쌓입니다. 화면에는 30개까지(안 읽은 것 먼저) 보입니다.
+
+</details>
