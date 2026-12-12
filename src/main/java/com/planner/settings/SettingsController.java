@@ -9,8 +9,8 @@
 // [왜 필요한가요]
 // 이 파일이 없으면 설정 화면의 저장 버튼이 눌려도 받아 주는 주소가 없어요. 닉네임, 비밀번호, 상황,
 // 쓰는 방식, 이메일 알림을 바꾸는 요청이 모두 서버에 닿지 못해요.
-// 로그인한 사람만 들어오고(문지기가 먼저 확인해요), 바꿀 회원 번호는 언제나 세션(로그인 번호표)에서
-// 꺼내요. 그래서 요청에 남의 번호를 적어 보내도 남의 닉네임이나 비밀번호는 바꿀 수 없어요.
+// 문지기가 로그인을 확인하고 요청에 회원 번호를 적어 둬요. 이 번호로만 설정을 바꿔요.
+// 예를 들어 7번 회원이 닉네임을 저장할 때 요청 본문에 9번이라고 적어도 9번 회원의 정보는 바뀌지 않아요.
 //
 // [사이트에서 언제 실행되나요]
 // 메뉴 > 설정 화면(frontend/src/SettingsPage.tsx)에서 실행돼요.
@@ -23,6 +23,7 @@
 //   → SettingsService(주방, 실제로 DB 를 고쳐요)
 //   → LabelService, SurveyService, TeamService, ReminderMailer(화면에 보낼 값을 모을 때 물어봐요)
 //   → AttemptLimiter(비밀번호를 너무 여러 번 틀리는 것을 세는 메모장)
+//   → PersistentLoginService(로그인을 유지하던 기기에서 비밀번호를 바꾼 뒤 쿠키를 지워요)
 // 받는 요청과 돌려주는 응답의 모양은 같은 폴더의 SettingsResponses.java 에 있어요.
 //
 // [이 파일에 나오는 낯선 말]
@@ -49,7 +50,7 @@ package com.planner.settings;
 // - @GetMapping, @PutMapping, @RequestBody 등: 스프링의 이름표들 (아래 클래스와 메서드에서 풀어요)
 // - SettingsResponses.*: 요청과 응답의 양식(record)들. 같은 폴더의 SettingsResponses.java 에 있어요
 // - SettingsService.*: 주방이 일의 결과를 알려 줄 때 쓰는 결과 양식과 종류(enum)들이에요
-// - LoginSession, SignupValidator: 세션에서 회원 번호 꺼내기, 닉네임과 비밀번호 규칙 검사
+// - LoginSession, SignupValidator: 요청에서 회원 번호 꺼내기, 닉네임과 비밀번호 규칙 검사
 // - AttemptLimiter, TooManyAttempts: 시도 횟수 세기와, 너무 많을 때 돌려줄 429 응답 만들기
 import java.time.Clock;
 import java.time.Duration;
@@ -67,6 +68,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
+import com.planner.auth.PersistentLoginService;
 import com.planner.auth.MessageResponse;
 import com.planner.auth.SignupValidator;
 import com.planner.auth.UserResponse;
@@ -96,11 +98,8 @@ import com.planner.user.User;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletResponse;
 
-// 설정 화면의 요청을 받는 곳. 로그인한 사람만 들어온다 (문지기가 먼저 확인한다).
-// 회원 번호는 언제나 세션에서 꺼낸다. 그래서 남의 닉네임, 비밀번호, 상황은 바꿀 수 없다.
-// 라벨 관리는 label/LabelController 가 따로 받는다
-//
 // @RestController: "이 클래스는 요청을 받아서 JSON(데이터를 글자로 적는 양식) 으로 답하는 창구"라는
 // 이름표예요. 스프링이 켜질 때 이 클래스의 객체를 하나 만들어 창구로 등록해 둬요.
 // @RequestMapping("/api/settings"): 이 클래스의 모든 주소가 /api/settings 로 시작한다는 뜻이에요.
@@ -116,6 +115,8 @@ public class SettingsController {
     // 아래 필드들은 이 직원이 일하는 데 필요한 도구들이에요. 스프링이 생성자를 통해 넣어 줘요.
     // 주방: 닉네임, 비밀번호, 상황 같은 것을 실제로 고쳐요.
     private final SettingsService settingsService;
+    // 로그인 유지용 쿠키(브라우저에 저장한 작은 쪽지)를 지우는 답을 만들 때 써요.
+    private final PersistentLoginService devices;
     // 라벨 목록을 가져올 때 써요. (설정 화면에 내 라벨이 같이 보여요.)
     private final LabelService labelService;
     // 고를 수 있는 상황의 목록을 가져올 때 써요. (설문 화면과 같은 목록이에요.)
@@ -124,16 +125,17 @@ public class SettingsController {
     private final ReminderMailer reminderMailer;
     // 내가 들어가 있는 팀의 이름을 물어볼 때 써요.
     private final TeamService teamService;
-    // 지금 비밀번호를 몇 번 틀렸는지 세는 메모장이에요. 아래 생성자에서 직접 만들어요.
+    // 지금 비밀번호 확인을 몇 번 시도했는지 세는 메모장이에요. 아래 생성자에서 직접 만들어요.
     private final AttemptLimiter passwordChecks;
 
     // 생성자: 스프링이 서버를 켤 때 한 번 불러요. 필요한 도구를 받아서 위의 칸에 넣어 둬요.
     // 이것이 스프링의 "주입(생성자 주입)"이에요. 우리가 new 로 만들지 않아도 스프링이 넣어 줘요.
     // 시계(Clock)는 메모장이 "15분이 지났는지" 잴 때 쓰려고 받아요.
     public SettingsController(SettingsService settingsService, LabelService labelService, SurveyService surveyService,
-            ReminderMailer reminderMailer, TeamService teamService, Clock clock) {
+            ReminderMailer reminderMailer, TeamService teamService, Clock clock, PersistentLoginService devices) {
         // (문법) this.settingsService 는 "이 객체의 settingsService 칸", 오른쪽은 방금 받은 값이에요.
         this.settingsService = settingsService;
+        this.devices = devices;
         this.labelService = labelService;
         this.surveyService = surveyService;
         // 아래 두 줄도 같은 방식으로 받은 도구를 칸에 넣어 둬요.
@@ -148,14 +150,14 @@ public class SettingsController {
     // ------------------------------------------------------------------------------
     // [하는 일] 설정 화면을 그리는 데 필요한 값(내 정보, 알림 상태, 상황 목록, 라벨 등)을 모아서 줘요.
     // [언제 불리나요] 설정 화면이 열릴 때 GET /api/settings 요청이 오면 실행돼요.
-    // [받는 것] httpRequest = 지금 온 요청. 여기서 로그인 번호표(세션)를 꺼내요.
+    // [받는 것] httpRequest = 문지기가 로그인한 회원을 확인해 둔 요청이에요.
     // [돌려주는 것] 화면이 한 번에 쓸 값을 담은 SettingsResponse 하나 (200)
     //
     // 설정 화면에 필요한 것을 한 번에
     // @GetMapping: 주소 뒤에 아무것도 없는 GET 요청(/api/settings)을 이 메서드가 맡는다는 이름표예요.
     @GetMapping
     public SettingsResponse settings(HttpServletRequest httpRequest) {
-        // 세션에서 로그인한 회원 번호를 꺼내고, 그 회원의 줄(정보)을 DB 에서 읽어요.
+        // 요청에 붙은 로그인 정보에서 회원 번호를 꺼내고, 그 회원의 줄(정보)을 DB에서 읽어요.
         Long userId = LoginSession.getUserId(httpRequest);
         User user = settingsService.findUser(userId);
 
@@ -178,12 +180,14 @@ public class SettingsController {
     // ------------------------------------------------------------------------------
     // [하는 일] 새 닉네임이 규칙에 맞는지 보고, 맞으면 주방에 바꿔 달라고 해요.
     // [언제 불리나요] 설정 화면에서 닉네임 저장을 누르면 PUT /api/settings/nickname 요청이 와요.
-    // [받는 것] request = 새 닉네임이 든 주문서, httpRequest = 지금 온 요청(세션을 꺼내는 데 써요)
+    // [받는 것] request = 새 닉네임이 든 주문서, httpRequest = 로그인한 사람을 확인한 요청
     // [돌려주는 것] 잘 됐을 때 바뀐 회원 정보(200) / 규칙에 안 맞으면 400 과 이유 문장
     //
     // 닉네임 바꾸기. 규칙은 가입할 때와 같다
     // @PutMapping("/nickname"): 주소가 /api/settings/nickname 인 PUT("고쳐 주세요") 요청을 맡아요.
     // @RequestBody: 요청에 실려 온 JSON 을 NicknameRequest 라는 자바 객체로 바꿔서 넣어 달라는 표시예요.
+    // ResponseEntity<?>에서 ?는 답의 내용이 달라질 수 있다는 뜻이에요. 성공하면 회원 정보,
+    // 실패하면 안내 문장이 들어요. 예를 들어 "  나비  "는 앞뒤 빈칸을 뗀 "나비"로 저장돼요.
     @PutMapping("/nickname")
     public ResponseEntity<?> nickname(@RequestBody NicknameRequest request, HttpServletRequest httpRequest) {
         // 가입할 때 쓰는 규칙 검사기(SignupValidator)에게 닉네임이 괜찮은지 물어봐요.
@@ -207,6 +211,7 @@ public class SettingsController {
     //   확인은 한 회원당 15분에 5번까지만 해 줘요.
     // [언제 불리나요] 설정 화면에서 비밀번호 바꾸기를 누르면 PUT /api/settings/password 요청이 와요.
     // [받는 것] request = 지금 비밀번호와 새 비밀번호가 든 주문서, httpRequest = 지금 온 요청
+    //   response = 브라우저로 돌아갈 응답이에요. 필요한 경우 로그인 유지 쿠키를 지우라고 적어요.
     // [돌려주는 것]
     //   잘 됐을 때 204(돌려줄 내용 없음) / 빈칸이나 규칙 위반, 지금 비밀번호 틀림은 400
     //   그사이 다른 곳에서 바뀌었으면 409 / 너무 여러 번 틀렸으면 429
@@ -214,11 +219,11 @@ public class SettingsController {
     //   1) 1~5번째까지는 센 다음 비교하고 400 "맞지 않습니다"를 받아요.
     //   2) 6번째는 비밀번호를 비교하기도 전에 429 와 "N분 뒤에 다시 시도해 주세요"를 받아요.
     //
-    // 비밀번호 바꾸기. 지금 비밀번호를 한 번 더 확인한다 (자리를 비운 사이에 남이 바꾸지 못하게).
-    // 지금 비밀번호 확인은 한 회원당 15분에 5번까지다. 넘으면 비밀번호를 비교하지 않고 429 로 돌려보낸다
-    // (독립 리뷰 D11: 로그인해 둔 채 두고 간 PC 에서 남이 지금 비밀번호를 끝없이 넣어 볼 수 있었다)
+    // 지금 비밀번호를 한 번 더 확인해요. 자리를 비운 사이에 누군가 바꾸는 걸 막으려는 거예요.
+    // (독립 리뷰 D11에서는 로그인한 PC에서 지금 비밀번호를 끝없이 시도할 수 있었어요.)
     @PutMapping("/password")
-    public ResponseEntity<?> password(@RequestBody PasswordRequest request, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> password(@RequestBody PasswordRequest request, HttpServletRequest httpRequest,
+            HttpServletResponse response) {
         // 1단계. 지금 비밀번호 칸이 비어 있으면 바로 400 으로 돌려보내요.
         // (문법) || 는 "또는"이에요. 셋 중 하나라도 맞으면 전체가 맞아요. 앞에서부터 차례로 보다가
         // 맞는 것이 나오면 멈추기 때문에, request 가 null 이어도 뒤의 줄에서 고장 나지 않아요.
@@ -230,49 +235,65 @@ public class SettingsController {
         if (error != null) {
             return message(HttpStatus.BAD_REQUEST, error);
         }
-        // 3단계. 세션에서 회원 번호를 꺼내고, 메모장의 열쇠로 쓰려고 글자로 바꿔요.
+        // 3단계. 확인된 회원 번호를 문자열로 바꿔요. 같은 사람의 시도 횟수를 같이 세는 기준이에요.
         Long userId = LoginSession.getUserId(httpRequest);
         String key = String.valueOf(userId);
-        // BCrypt 를 하기 전에 센다. 그래서 같은 순간에 많이 보내도 5번을 넘겨 비교하지 못한다
+        // 시간이 걸리는 BCrypt 비교 전에 세요. 같은 순간에 들어온 요청들도 먼저 횟수 제한을 거쳐요.
         // checkAndCount 는 막혀 있으면 남은 시간을, 아니면 이번 시도를 세고 null 을 돌려줘요.
         Duration wait = passwordChecks.checkAndCount(key);
         if (wait != null) {
             // 막혀 있어요. 비밀번호는 비교하지 않고 429 와 기다릴 시간을 알려 주는 응답을 돌려줘요.
             return TooManyAttempts.answer(wait, "지금 비밀번호를 너무 여러 번 틀렸습니다.");
         }
-        // 4단계. 바꾸는 동안 이 로그인이 풀리지 않게 "곧 바뀔 번호"를 세션에 미리 적어 둬요.
-        // 비밀번호를 바꾸면 로그인 판 번호가 1 올라가서, 세션에 옛 번호가 적힌 로그인은 문지기 2가 끝낸다.
-        // 이 세션(지금 바꾸는 사람)은 남아야 하므로 바꾼 뒤 새 번호를 적는다. 그런데 DB 에 저장된 뒤 새 번호를 적기 전의
-        // 아주 짧은 틈에 같은 브라우저의 다른 탭 요청이 오면 끝나 버리므로, 바꾸는 동안에는 "곧 바뀔 번호"를 적어 둔다
-        // (getSession(false) 는 세션이 있으면 가져오고, 없어도 새로 만들지 않는다는 뜻이에요.)
+        // 4단계. 이 요청이 '이 기기에서 로그인 유지'를 켠 로그인인지 구분해요.
+        // getSession(false)는 세션이 없어도 새로 만들지 않아요. 기기 인증으로 들어오면 세션이 없을 수도 있어요.
+        // principal은 문지기가 확인한 로그인 정보예요. 기기 열쇠를 변환한 값(deviceHash)이 있으면
+        // remembered가 true예요. 비밀번호를 바꾸면 DB의 로그인 판 번호가 1 올라가서 예전 판 번호로는
+        // 다음 요청의 로그인 검사를 통과할 수 없어요. 지금 바꾸는 기기를 어떻게 할지는 아래에서 나뉘어요.
         HttpSession session = httpRequest.getSession(false);
-        session.setAttribute(LoginSession.PENDING_VERSION, LoginSession.getSessionVersion(session) + 1);
+        boolean remembered = LoginSession.principal(httpRequest).deviceHash() != null;
         PasswordResult result;
-        // 5단계. 주방에 비밀번호를 바꿔 달라고 해요. 결과는 result 에 담겨 돌아와요.
-        // (문법) try ~ finally 는 안의 일이 성공하든 실패하든 finally 안의 줄을 꼭 실행한다는 뜻이에요.
-        try {
+        if (remembered) {
+            // 5단계 A. 로그인을 유지하던 기기라면 성공할 때 이 기기에서도 다시 로그인하게 해요.
+            // 다른 탭에서 이미 로그아웃하거나 계정을 바꿨을 수 있어요. 옛 인증을 새 번호로 살려 두지 않아요.
+            // DB 저장 후에는 세션에 새 값을 적지 않아요. 그사이에 다른 요청이 세션을 끝냈을 수도 있어요.
             result = settingsService.tryChangePassword(userId, request.currentPassword(), request.newPassword());
-            // 바뀌었으면 세션에 새 로그인 판 번호를 적어서 이 로그인이 계속 유지되게 해요.
             if (result.outcome() == PasswordChange.CHANGED) {
-                session.setAttribute(LoginSession.SESSION_VERSION, result.sessionVersion());
+                // 세션이 있으면 끝내고 null을 건네 브라우저에도 기기 쿠키를 지우라고 알려요.
+                LoginSession.end(session);
+                devices.writeCookie(httpRequest, response, null);
             }
-        } finally {
-            // 미리 적어 둔 "곧 바뀔 번호"는 일이 끝나면 어떤 경우에도 지워요.
-            session.removeAttribute(LoginSession.PENDING_VERSION);
+        } else {
+            // 5단계 B. 일반 로그인이라면 지금 쓰는 세션은 유지해요. 예를 들어 현재 판이 3이면
+            // '곧 4로 바뀔 수 있다'고 먼저 적어요. DB가 4가 된 직후 세션이 아직 3일 때 다른 탭에서
+            // 요청해도 LoginCheckInterceptor가 이 임시 번호까지 확인하므로 로그인 상태가 이어져요.
+            session.setAttribute(LoginSession.PENDING_VERSION, LoginSession.getSessionVersion(session) + 1);
+            try {
+                result = settingsService.tryChangePassword(userId, request.currentPassword(), request.newPassword());
+                if (result.outcome() == PasswordChange.CHANGED) {
+                    // 실제로 성공했을 때만 DB가 돌려준 새 판 번호를 확정해요.
+                    session.setAttribute(LoginSession.SESSION_VERSION, result.sessionVersion());
+                }
+            } finally {
+                // finally 안의 코드는 성공·실패와 관계없이 실행돼요. 임시 번호를 남겨 두면
+                // 나중에 다른 기기에서 바꾼 비밀번호까지 여기서 바꾼 것처럼 보일 수 있어요.
+                session.removeAttribute(LoginSession.PENDING_VERSION);
+            }
         }
         // 6단계. 결과에 따라 답해요. 먼저 지금 비밀번호가 틀렸을 때예요.
         if (result.outcome() == PasswordChange.WRONG_PASSWORD) {
-            // 401 이 아니라 400 으로 답한다. 화면은 401 을 "로그인이 풀렸다"로 알아듣기 때문이다
+            // 화면은 401을 '로그인이 풀렸다'로 이해해요. 지금 비밀번호를 잘못 입력한 경우는 400이에요.
             return message(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
         }
-        // 지금 비밀번호는 맞았으므로 틀린 횟수는 지운다
+        // 지금 비밀번호가 맞았으므로 이 회원의 확인 횟수를 지워요.
         passwordChecks.forget(key);
         // 확인한 뒤 바꾸기 전에 다른 곳에서 먼저 바꿨으면 409(이미 있는 것과 부딪힘)로 알려요.
         if (result.outcome() == PasswordChange.CHANGED_ELSEWHERE) {
             return message(HttpStatus.CONFLICT, "그사이 다른 곳에서 비밀번호가 바뀌어서 바꾸지 않았습니다. 바뀐 비밀번호로 다시 해 주세요.");
         }
-        // 세션 번호표를 새것으로 바꾼다. 이 세션의 로그인은 그대로 유지된다
-        httpRequest.changeSessionId();
+        // 일반 로그인에서만 세션 번호표를 새것으로 바꿔요. 위의 로그인 판 번호는 계정 기준이고,
+        // 여기서 바꾸는 ID는 브라우저가 이 세션을 찾아올 때 쓰는 번호예요.
+        if (!remembered) httpRequest.changeSessionId();
         // 잘 됐어요. 돌려줄 내용이 없으니 204 로 끝내요.
         return ResponseEntity.noContent().build();
     }
@@ -284,7 +305,7 @@ public class SettingsController {
     // [언제 불리나요] 설정 화면에서 상황 저장을 누르면 PUT /api/settings/situation 요청이 와요.
     // [받는 것] request = 고른 상황과 "기본 라벨도 더할지" 여부가 든 주문서
     // [돌려주는 것] 바뀐 회원 정보와 더한 라벨 수 등(200) / 상황을 안 골랐으면 400 /
-    //   기본 라벨이 내 라벨과 같은 이름이면 409
+    //   DB가 기본 라벨을 추가할 때 이름 중복으로 거절하면 409예요.
     //
     // 상황 바꾸기
     @PutMapping("/situation")
@@ -301,8 +322,8 @@ public class SettingsController {
         try {
             change = settingsService.changeSituation(LoginSession.getUserId(httpRequest), situation, addPresets);
         } catch (DataIntegrityViolationException e) {
-            // 위의 검사를 지나서도 "같은 이름 금지" 약속에 걸린 경우 (DB 가 자바와 다르게 같은 이름으로 본 경우).
-            // 상황 바꾸기도 함께 취소되었다. 예전에는 500 이었다 (독립 리뷰 B6·E4)
+            // DB가 두 이름을 같다고 판단하면 상황 변경도 함께 취소돼요. 예전에는 서버 오류(500)로
+            // 보이던 경우예요(독립 리뷰 B6·E4). 이제 기본 라벨 추가를 끄고 다시 시도하는 방법을 알려 줘요.
             return message(HttpStatus.CONFLICT,
                     "기본 라벨 중에 이미 있는 라벨과 같은 이름이 있어서 바꾸지 못했습니다. '기본 라벨도 더하기'를 끄고 다시 해 주세요.");
         }
@@ -339,7 +360,8 @@ public class SettingsController {
     // [받는 것] request = 켜기(true) 또는 끄기(false)가 든 주문서
     // [돌려주는 것] 바뀐 알림 상태와 "서버가 지금 메일을 보낼 수 있는지"(200) / 값이 없으면 400
     //
-    // 이메일 알림 켜기 / 끄기. 서버가 메일을 보낼 수 없는 상태여도 켜 둘 수는 있다 (서버가 켜지면 그때부터 간다)
+    // 이메일을 받고 싶은지와 서버가 보낼 수 있는지는 달라요. 서버에 메일 설정이 없어도
+    // 회원이 켜 둔 값은 저장돼요. 나중에 메일 설정이 갖춰지면 새 알림부터 보낼 수 있어요.
     @PutMapping("/email-notify")
     public ResponseEntity<?> emailNotify(@RequestBody EmailNotifyRequest request, HttpServletRequest httpRequest) {
         // 켜기도 끄기도 아닌 빈 값이 오면 400 으로 돌려보내요.

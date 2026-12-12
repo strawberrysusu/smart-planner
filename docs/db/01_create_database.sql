@@ -20,7 +20,7 @@
 -- [어디에 붙여 넣어 실행하나요] (README 3번 "DB 만들기"와 같아요)
 -- 1) MySQL Workbench 를 켜고 Local instance 를 눌러 root 비밀번호로 접속해요.
 -- 2) File > Open SQL Script 로 이 파일을 열어요. (따로 붙여 넣지 않고 파일을 그대로 열어요)
--- 3) change-this-password 를 내가 쓸 비밀번호로 바꿔요.
+-- 3) CREATE USER 아래 IDENTIFIED BY 줄의 작은따옴표 안에 있는 your-password 만 바꿔요. 이 설명 줄은 실행되지 않아요.
 -- 4) 번개 모양 단추를 눌러 실행해요. Output 에 초록색 체크가 나오면 돼요.
 -- 5) 닫을 때 저장하겠냐고 물으면 Don't Save 를 눌러요.
 -- 그다음 config/secret.properties 에 같은 비밀번호를 적어요. (README 4번)
@@ -35,7 +35,7 @@
 -- 스마트 플래너: DB와 전용 계정 만들기
 --
 -- MySQL Workbench 에서 root 로 접속한 뒤 한 번만 실행한다.
--- 실행하기 전에 아래 'change-this-password' 를 진짜 비밀번호로 바꾼다.
+-- 실행하기 전에 아래 'your-password' 를 진짜 비밀번호로 바꾼다.
 -- 바꾼 채로 이 파일을 저장하지 않는다. 비밀번호가 깃허브에 올라가면 안 된다.
 -- 같은 비밀번호를 config/secret.properties 에도 적는다. (견본: config/secret.properties.example)
 -- 두 번 실행하면 아래 계정 만들기 줄에서 "이미 있다"는 오류가 나요. 처음 한 번만 실행해요.
@@ -51,9 +51,9 @@ CREATE DATABASE IF NOT EXISTS smart_planner
 -- 2) 이 프로젝트 전용 계정. 이 PC(localhost)에서만 접속할 수 있다.
 -- planner 가 계정 이름이고 application.properties 의 username 과 같아야 해요.
 -- @'localhost' 는 "이 컴퓨터 안에서 오는 접속만 허용"이라는 뜻이라 밖에서는 이 계정으로 못 들어와요.
--- 아래 글자 'change-this-password' 가 비밀번호예요. 따옴표는 지우지 말고 안의 글자만 바꿔요.
+-- 아래 글자 'your-password' 가 비밀번호예요. 따옴표는 지우지 말고 안의 글자만 바꿔요.
 CREATE USER 'planner'@'localhost'
-  IDENTIFIED BY 'change-this-password';
+  IDENTIFIED BY 'your-password';
 
 -- 3) 전용 계정에게 smart_planner DB 안에서만 일할 권한을 준다.
 -- GRANT 는 권한을 준다는 말이에요. ALL 은 그 DB 안의 모든 일(표 만들기, 넣기, 지우기)이에요.

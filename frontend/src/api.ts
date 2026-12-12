@@ -1,4 +1,15 @@
-// 서버와 주고받는 일을 한 곳에 모은 파일. 화면의 모든 서버 요청은 api() 를 거친다
+// 이 파일 한눈에 보기: api.ts
+//
+// 화면과 서버가 주고받는 요청과 응답을 한곳에서 다뤄요. API는 서로 어떤 주소로 어떤 값을 주고받을지 정한 약속이에요.
+// 처음에는 'function login('을 검색해 보세요. LoginForm이 email, password, rememberMe를 건네면
+// login → api<User> → send → fetch 순서로 들어가요. 서버 쪽은 auth/AuthController.java의 login으로 이어져요.
+// 돌아오는 길에는 서버가 보낸 글자(JSON)를 읽고, 성공 여부·상태 번호·결과·안내 문장·오류 종류를 한 묶음으로 돌려줘요.
+//
+// 예를 들어 401은 응답을 받았지만 인증이 안 된 경우예요. 0은 서버에서 보낸 HTTP 번호가 아니에요.
+// 네트워크가 끊기는 등 응답을 제대로 받지 못한 경우를 화면 안에서 구별하는 값이에요. 응답을 못 받아도
+// 서버 작업은 완료됐을 수 있어요. 일정 저장을 다시 시도할 때 requestIds.ts에서 같은 요청 번호를 쓰는 이유예요.
+
+// 서버와 주고받는 일을 한 곳에 모은 파일. 보통 api()에서 시작해요. 아래 확인용 checkLoginAgain은 fetch를 직접 불러요.
 
 // 서버가 돌려주는 회원 정보.
 // situation 과 useType 이 null 이면 아직 설문을 하지 않은 회원이다
@@ -11,6 +22,8 @@ export type User = {
 }
 
 // api() 가 돌려주는 결과
+// T는 요청마다 달라질 자료형을 채울 자리예요. ApiResult<User>라면 data에 User나 null이 올 수 있어요.
+// 204 응답은 성공해도 비어 있어요. ok를 먼저 보고, 회원 정보가 필요한 곳에서만 data도 확인해요.
 export type ApiResult<T> = {
   ok: boolean // 성공했는지
   status: number // 상태 코드 (200, 401 ...). 서버에 닿지 못했으면 0
@@ -37,6 +50,8 @@ export function isStale(result: { status: number; code: string }, staleStatuses:
 let currentUserId: number | null = null
 
 // App 이 로그인·로그아웃·계정 바꾸기 때 부른다
+// 이 숫자는 화면이 어떤 회원이라고 생각하는지 표시해요. 서버가 로그인 정보를 직접 확인한 뒤 서로 비교해요.
+// 다른 탭에서 계정을 바꾼 경우 예전 회원의 입력이 새 회원의 일정으로 들어가지 않게 하는 장치예요.
 export function setCurrentUserId(id: number | null) {
   currentUserId = id
 }
@@ -58,7 +73,7 @@ export function setSessionExpiredHandler(handler: ((result: { message: string; c
 
 // api() 의 덧붙임 설정. background = 사람이 누르지 않은 요청 (종 버튼의 1분 조회 등).
 // 이런 요청에는 X-Planner-Background 머리글을 붙인다. 서버는 이 요청으로 "마지막으로 쓴 시각"을 늘리지 않아서,
-// 창을 띄워 두기만 하고 30분 동안 아무것도 하지 않으면 로그인이 풀린다
+// 기기 로그인 유지를 끄면 30분간 조작이 없을 때 다시 로그인이 필요해요. 유지 중이면 기기 인증으로 복원될 수 있어요.
 export type ApiOptions = {
   background?: boolean
 }
@@ -98,10 +113,8 @@ function staleResult<T>(): ApiResult<T> {
 // 서버는 이런 요청을 받을 때마다 30분 로그아웃 시계를 처음부터 다시 센다
 let lastUserRequestAt = 0
 
-// ---------- 글을 쓰는 동안 "아직 쓰고 있어요" 알리기 (Codex 3차 1번) ----------
-// 면접 답처럼 긴 글은 쓰는 동안 서버에 요청이 하나도 가지 않아서, 30분 로그아웃이 쓰는 도중에 와 버렸다.
-// 그래서 사람이 글자를 칠 때마다 noteTyping() 을 부르고(App 이 입력 칸 전체에 걸어 둔다), 사람이 한 요청이 한동안 없었으면
-// GET /api/auth/alive 를 한 번 보낸다. 이 요청은 사람이 한 요청이라 서버의 30분 시계를 다시 센다.
+// 서버 요청 없이 클릭·스크롤하거나 긴 글을 쓰는 중에도 세션이 풀리지 않게 한다.
+// 실제 조작 시 사람이 한 요청이 한동안 없었으면 GET /api/auth/alive 를 한 번 보낸다.
 // 서버가 알려 준 시간(30분)의 3분의 1, 많아야 5분에 한 번만 보낸다. 이미 로그인이 풀렸으면 이 요청이 401 을 받아 로그인 화면으로 간다
 const KEEP_ALIVE_MAX_MS = 5 * 60_000
 let keepAliveEveryMs = KEEP_ALIVE_MAX_MS
@@ -110,7 +123,9 @@ let keepAliveKnown = false
 let keepAliveTriedAt = 0
 let keepAliveSending = false
 
-export function noteTyping() {
+// 키를 열 번 눌렀다고 열 번 통신하지 않아요. 지금 시각에서 지난번 요청 시각을 빼서 간격을 확인해요.
+// Date.now()는 밀리초 단위예요. 서버가 초 단위로 준 값에 1000을 곱하면 단위가 같아져요.
+export function noteUserActivity() {
   if (currentUserId === null || keepAliveSending) {
     return
   }
@@ -153,6 +168,8 @@ export function resetKeepAliveForTest() {
 type LoginCheck = 'same' | 'other' | 'none' | 'unknown'
 let checkingLogin: Promise<LoginCheck> | null = null
 
+// 여러 요청이 거의 동시에 401을 받아도 checkingLogin에 담아 둔 같은 확인 결과를 기다려요.
+// 이 확인은 send 경로를 다시 타지 않고 직접 fetch해요. 결과를 알 수 없는 unknown을 로그아웃으로 단정하지 않아요.
 function checkLoginAgain(background: boolean): Promise<LoginCheck> {
   if (checkingLogin === null) {
     const askedFor = currentUserId
@@ -183,9 +200,47 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 
 // 로그인 상태와 상관없이 쓰는 주소. 이 주소들의 401 은 "로그인이 풀렸다"는 뜻이 아니다 (틀린 비밀번호, 이미 로그아웃함 등)
 function isAuthPath(path: string) {
-  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
+  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup' || path === '/api/auth/google/login'
 }
 
+// 세 값을 { email, password, rememberMe }라는 객체로 묶어요. 아래 send에서 JSON.stringify가 전송할 문자열로 바꿔요.
+// 실제 비밀번호와 쿠키는 개발자 도구에서 복사해 채팅이나 깃허브에 올리지 마세요.
+export function login(email: string, password: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/login', { email, password, rememberMe })
+}
+
+// config는 기능 사용 가능 여부, status는 지금 회원의 연결 여부예요. nonce는 이번 로그인 또는 연결에만 쓰는 확인 값이에요.
+// login은 회원 정보를 받아 화면을 전환하고, link는 이미 로그인한 계정에 연결한 뒤 빈 응답을 받아요.
+export type GooglePurpose = 'login' | 'link'
+
+export function googleConfig() {
+  return api<{ enabled: boolean; clientId: string | null }>('GET', '/api/auth/google/config', undefined, { background: true })
+}
+
+export function googleStatus() {
+  return api<{ linked: boolean }>('GET', '/api/auth/google/status', undefined, { background: true })
+}
+
+export function googleNonce(purpose: GooglePurpose) {
+  return api<{ nonce: string }>('POST', '/api/auth/google/nonce', { purpose })
+}
+
+export function googleLogin(credential: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/google/login', { credential, rememberMe })
+}
+
+export function googleLink(credential: string) {
+  return api<null>('POST', '/api/auth/google/link', { credential })
+}
+
+// 시작·복귀는 사람의 요청이다. 자동 재확인은 유휴 세션이나 기기 쿠키를 연장하지 않는다.
+// startup은 첫 화면, visible은 탭 복귀예요. 다른 탭의 통지(broadcast)와 충돌 확인(conflict)은 자동 요청으로 구별해요.
+export function checkAccount(reason: 'startup' | 'visible' | 'broadcast' | 'conflict') {
+  return api<User>('GET', '/api/auth/me', undefined, { background: reason === 'broadcast' || reason === 'conflict' })
+}
+
+// async 함수는 나중에 받을 결과를 Promise로 돌려줘요. path는 요청할 주소, body는 보낼 내용이에요.
+// 물음표가 붙은 인자는 생략 가능해요. 예를 들어 GET으로 목록만 읽을 때는 보통 본문을 보내지 않아요.
 export async function api<T>(
   method: 'GET' | 'POST' | 'PUT' | 'DELETE',
   path: string,
@@ -204,6 +259,8 @@ async function send<T>(
   mayRetry: boolean,
 ): Promise<ApiResult<T>> {
   // 보내는 순간 이 화면이 누구의 화면인지 적어 둔다
+// 여기서 복사한 번호는 요청할 때의 회원이에요. 기다리는 사이 currentUserId가 달라지면 옛 응답의 반영을 막아요.
+// headers는 본문 바깥의 추가 설명이에요. X-Planner-User는 화면의 회원 번호, Background는 자동 조회 여부예요.
   const sentAs = currentUserId
   if (options.background !== true) {
     lastUserRequestAt = Date.now()
@@ -224,6 +281,8 @@ async function send<T>(
   let response: Response
   let text: string
   // 정한 시간이 지나도 답(내용까지)을 다 받지 못하면 요청을 멈춘다
+  // fetch가 응답을 받거나 본문을 다 읽지 못한 채 오래 기다리면 타이머가 중단 신호를 보내요.
+  // 여기서 대기를 멈춰도 이미 처리 중인 서버의 DB 저장이 취소된다는 보장은 없어요. finally는 성공과 실패 양쪽에서 실행돼요.
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs)
   try {
@@ -253,6 +312,8 @@ async function send<T>(
   }
 
   // 답의 내용을 읽는다. 내용이 없으면 null 로 둔다
+  // 모든 답을 JSON으로 바꿀 수는 없어요. 내용이 비었다면 null을 유지해요. 내용이 있는데 읽지 못한 경우와 구별해요.
+  // as T는 개발자가 예상한 타입을 알려 주는 표시예요. 서버가 정말 그 모양으로 보냈는지 자동 검사하지는 않아요.
   let data: unknown = null
   let readable = true
   if (text !== '') {
@@ -278,6 +339,8 @@ async function send<T>(
     return { ok: true, status: response.status, data: data as T, message: '', code: '' }
   }
 
+  // 상태 숫자가 같아도 이유가 다를 수 있어요. 409 중 ACCOUNT_CHANGED는 계정 재확인, SCHEDULE_CHANGED는 일정 재조회가 필요해요.
+  // 어떤 이유인지 code로 구별하고 사람이 읽을 안내는 message로 따로 전달해요.
   const code = pickCode(data)
 
   // 다른 탭에서 계정이 바뀌었다. App 이 "지금 누구인지" 다시 물어보고 화면을 새로 그린다
@@ -294,7 +357,8 @@ async function send<T>(
     if (sentAs !== currentUserId) {
       return staleResult()
     }
-    if (check === 'same' && mayRetry) {
+    // Google 연결은 1회용 증명을 쓰므로 세션만 확인하고, 새 nonce로 사용자가 재시도한다.
+    if (check === 'same' && mayRetry && path !== '/api/auth/google/link') {
       return send<T>(method, path, body, options, false)
     }
     if (check === 'other') {

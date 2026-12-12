@@ -3,7 +3,7 @@
 // ====================================================================================
 // [한마디로]
 // 문지기 3이에요. 화면이 "나는 몇 번 회원의 화면이다"라고 적어 보낸 번호(X-Planner-User 머리글)가
-// 지금 세션(번호표)의 회원 번호와 같은지 봐요. 다르면 아무것도 하지 않고 돌려보내요.
+// 서버가 방금 로그인을 확인한 회원 번호와 같은지 봐요. 다르면 요청을 멈춰요.
 // 식당으로 치면, 주문서에 적힌 손님 이름과 번호표의 주인이 같은 사람인지 입구에서 맞춰 보는
 // 직원이에요. 다르면 주문서를 주방(서비스)에 넘기지 않아요.
 //
@@ -14,20 +14,19 @@
 // 그래서 번호가 다르면 아무것도 하지 않고 409(이미 있는 것과 부딪혀요)로 돌려보내요.
 // 화면은 이 409 를 받으면 "지금 누구인지"(/api/auth/me)를 다시 물어보고 화면을 새로 그려요.
 //
-// 머리글이 없는 요청(자동 테스트, curl 이라는 명령 도구로 보낸 요청)은 그대로 통과해요.
-// 이것은 남을 막는 보안 장치가 아니에요. 우리 화면이 엇갈린 계정에 쓰지 않게 하는 장치예요.
-// (남의 것을 막는 일은 문지기 2와 세션 회원 번호가 해요)
+// 보통 요청은 이 머리글을 생략할 수 있어요. 누가 로그인했는지는 서버가 따로 확인해요.
+// 단, Google 계정을 연결할 때는 화면에서 어떤 회원에게 연결하려 했는지 꼭 알아야 해요.
+// 그래서 WebConfig의 strictAccountMatch는 이 번호를 빠뜨려도 409를 돌려줘요.
 //
 // [사이트에서 언제 실행되나요]
-// 화면(frontend/src/api.ts)은 로그인한 뒤의 모든 요청에 X-Planner-User 머리글을 붙여요.
-// 그래서 로그인한 사람이 달력, 팀, 목표 같은 화면에서 무엇을 누르든 이 코드가 먼저 돌아요.
-// 다만 가입(/api/auth/signup), 로그인(/api/auth/login), "지금 누구인지"(/api/auth/me)
-// 세 주소는 WebConfig 에서 빼 두어서 이 문지기를 거치지 않아요.
+// 로그인한 뒤 달력이나 팀 화면에서 요청을 보내면 frontend/src/api.ts가 회원 번호를 붙여요.
+// 가입·로그인 등 PUBLIC_AUTH에 모아 둔 공개 주소와 현재 회원을 묻는 /api/auth/me는
+// 일반 검사를 건너뛰어요. /api/auth/google/link는 위에서 설명한 엄격한 검사를 받아요.
 //
 // [앞뒤로 이어지는 파일]
 // WebConfig(문지기를 세우는 곳) → 문지기 1 CsrfHeaderInterceptor → 문지기 2 LoginCheckInterceptor
-// → 이 파일(문지기 3) → 통과하면 각 컨트롤러.
-// 이 파일은 LoginSession 의 getUserId 를 불러서 세션의 회원 번호를 꺼내요.
+// → 이 파일(문지기 3) → 활동을 기록하는 LoginActivityInterceptor(해당 주소만) → 컨트롤러.
+// LoginSession.getUserId는 앞에서 로그인 확인을 마친 요청에서 회원 번호를 가져와요.
 // 화면 쪽 짝은 frontend/src/api.ts(머리글을 붙이고 409 를 받는 곳)와 App.tsx(화면을 새로 그리는 곳)예요.
 //
 // [이 파일에 나오는 낯선 말]
@@ -52,7 +51,7 @@ package com.planner.config;
 // [가져오기(import)]
 // 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - HandlerInterceptor: 스프링이 정해 둔 "문지기라면 이런 메서드가 있어야 한다"는 약속 목록
-// - LoginSession: 세션에서 회원 번호를 꺼내는 일을 모아 둔 우리 클래스 (auth 폴더)
+// - LoginSession: 이번 요청에 붙은 로그인 정보를 꺼내는 도구가 있는 클래스(auth 폴더)
 // - HttpServletRequest: 들어온 요청 하나를 담은 객체. 주소, 머리글, 세션을 여기서 꺼내요
 // - HttpServletResponse: 돌려줄 응답 하나를 담은 객체. 상태 코드와 내용을 여기에 적어요
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -76,11 +75,11 @@ public class AccountMatchInterceptor implements HandlerInterceptor {
     public static final String HEADER = "X-Planner-User";
 
     // ------------------------------------------------------------------------------
-    // preHandle: 컨트롤러에 넘기기 전에 "화면의 회원"과 "세션의 회원"이 같은지 확인
+    // preHandle: 컨트롤러에 넘기기 전에 화면의 회원과 로그인한 회원이 같은지 확인
     // ------------------------------------------------------------------------------
-    // [하는 일] 머리글의 회원 번호와 세션의 회원 번호를 비교해요. 같으면 통과, 다르면 409 로 막아요.
-    // [언제 불리나요] /api 로 시작하는 요청이 올 때마다 스프링이 불러요. 문지기 1, 2 를 통과한 뒤예요.
-    //   (가입, 로그인, /api/auth/me 는 WebConfig 에서 빼 두어서 불리지 않아요)
+    // [하는 일] 머리글의 회원 번호와 문지기 2가 확인한 회원 번호를 비교해요. 다르면 409로 막아요.
+    // [언제 불리나요] WebConfig가 이 문지기를 세운 주소에서 앞선 검사를 통과하면 불러요.
+    //   Google 계정 연결 요청은 엄격한 문지기가 먼저 머리글이 있는지 보고 이 메서드를 불러요.
     // [받는 것] request = 들어온 요청 / response = 돌려줄 응답 /
     //   handler = 이 요청을 맡을 컨트롤러 메서드 정보 (여기서는 쓰지 않아요)
     // [돌려주는 것] true 면 통과(다음 단계로 넘어가요) / false 면 여기서 끝(컨트롤러는 실행되지 않아요)
@@ -98,14 +97,14 @@ public class AccountMatchInterceptor implements HandlerInterceptor {
         // 1단계. 요청에서 X-Planner-User 머리글의 값을 꺼내요. 화면이 "나는 이 회원의 화면"이라고
         // 주장한(claimed) 번호예요. 글자로 와요. (예: "7") 머리글이 없으면 null 이 들어와요.
         String claimed = request.getHeader(HEADER);
-        // 2단계. 머리글이 없으면 검사하지 않고 통과시켜요. 자동 테스트나 curl 로 보낸 요청이 여기에
-        // 해당해요. 이 문지기는 보안 장치가 아니라 우리 화면의 엇갈림만 잡는 장치이기 때문이에요.
+        // 2단계. 일반 요청이라면 번호가 없을 때 통과해요. 자동 테스트처럼 이 머리글을
+        // 붙이지 않는 경우도 있어요. 여기서 통과해도 일정 주인을 판단할 때는 로그인 정보를 써요.
         // (문법) == null 은 "비어 있는가"를 묻는 거예요.
         if (claimed == null) {
             return true;
         }
-        // 3단계. 세션에서 지금 로그인한 회원 번호를 꺼내요.
-        // 문지기 2가 먼저 로그인을 확인했으므로 여기서는 회원 번호가 있어요.
+        // 3단계. 문지기 2가 세션이나 로그인 유지 기기 정보를 확인하고 요청에 적어 둔
+        // 회원 번호를 꺼내요. 그래서 세션이 없어도 로그인 유지로 확인된 사람을 알아볼 수 있어요.
         Long userId = LoginSession.getUserId(request);
         // 4단계. 두 번호가 같으면 통과시켜요.
         // String.valueOf(userId) 는 숫자 7 을 글자 "7"로 바꿔요. 머리글이 글자라서 글자끼리 비교해요.
@@ -116,7 +115,15 @@ public class AccountMatchInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        // 5단계. 여기까지 왔다면 번호가 달라요. 요청을 처리하지 않고, 까닭을 적은 응답을 직접 만들어요.
+        // 5단계. 두 번호를 맞출 수 없으면 아래 메서드가 보낸 답과 함께 처리를 멈춰요.
+        return accountChanged(response);
+    }
+
+    // 계정이 바뀌었다는 답을 한 곳에서 만들어요. 이 메서드가 응답에 내용을 쓰고 false를
+    // 돌려주면 문지기가 일을 멈춰요. 같은 409라도 일정 수정이 겹쳤을 때와 다른 안내가 필요해요.
+    // (문법) static 덕분에 LoginCheckInterceptor에서도 새 객체를 만들지 않고
+    // AccountMatchInterceptor.accountChanged(response)로 같은 답을 보낼 수 있어요.
+    static boolean accountChanged(HttpServletResponse response) throws Exception {
         // SC_CONFLICT 는 409(이미 있는 것과 부딪혀요)에 붙여 둔 이름이에요.
         response.setStatus(HttpServletResponse.SC_CONFLICT);
         // 내용이 JSON 양식이고 한글이 깨지지 않는 글자 방식(UTF-8)이라고 브라우저에 알려요.

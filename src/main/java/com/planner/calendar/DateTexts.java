@@ -12,10 +12,11 @@
 //
 // [사이트에서 언제 실행되나요]
 // 달력을 불러오거나, 날짜에 라벨을 붙이거나, 일정을 저장할 때 CalendarController 가 이 도구를 써요.
-// 목표(GoalController)와 팀 캘린더(TeamController)도 같은 도구를 써요.
+// 그 밖에 목표(GoalController), 팀 캘린더(TeamController), 일정 검색(CalendarSearchController),
+// 반복 일정(repeat 폴더), 일정 파일 가져오기·내보내기(ical 폴더)도 같은 도구를 써요.
 //
 // [앞뒤로 이어지는 파일]
-// CalendarController, GoalController, TeamController, CalendarResponses → 이 파일
+// 위의 컨트롤러와 서비스들, CalendarResponses → 이 파일
 // 이 파일은 다른 우리 파일을 부르지 않고 자바 기본 도구만 써요.
 //
 // [이 파일에 나오는 낯선 말]
@@ -45,7 +46,8 @@ import java.time.format.ResolverStyle;
 
 // 화면과 주고받는 날짜·시간 글자를 자바 값으로 바꾸고, 다시 글자로 바꾸는 곳.
 // 글자 모양: 날짜 "2026-12-09", 달 "2026-12", 시간 "09:30"
-// 모양이 틀리면 null 을 돌려준다. 그러면 컨트롤러가 400(보낸 내용이 잘못됐다는 응답 번호)으로 답한다
+// 모양이 틀리면 null 을 돌려준다. 그러면 컨트롤러가 400 으로 답한다
+// (400 은 보낸 내용이 잘못됐다는 응답 번호예요)
 //
 // (문법) public final class 의 final 은 "이 클래스를 물려받아 확장할 수 없다"는 뜻이에요.
 // 이 클래스는 도구 모음이라 객체를 만들 일이 없고, 아래 생성자도 private 로 막아 두었어요.
@@ -66,7 +68,8 @@ public final class DateTexts {
     // parseDate: 날짜 글자를 날짜 값으로
     // ------------------------------------------------------------------------------
     // [하는 일] "2026-12-09" 같은 글자를 LocalDate(날짜 상자)로 바꿔요.
-    // [언제 불리나요] 컨트롤러가 요청에 실려 온 날짜 글자를 검사하고 바꿀 때요.
+    // [언제 불리나요] 컨트롤러가 요청에 실려 온 날짜 글자를 검사하고 바꿀 때요. 일정의 시작·종료 날짜도
+    //   이 메서드로 읽어요.
     // [받는 것] text = 날짜 글자 (예: "2026-12-09"). 비어 있을 수도 있어요.
     // [돌려주는 것] 잘 읽었으면 날짜 값, 비었거나 모양이 틀렸거나 쓸 수 없는 해면 null
     public static LocalDate parseDate(String text) {
@@ -107,8 +110,9 @@ public final class DateTexts {
     }
 
     // 이 앱에서 쓰는 해: 1900년 ~ 2999년
-    // (문법) && 는 "그리고"예요. 양쪽이 모두 맞아야 전체가 맞아요.
-    private static boolean isUsableYear(int year) {
+    // 위 두 메서드와, 같은 폴더의 CalendarService(일정의 종료 날짜를 검사할 때)가 불러요. 앞에 private 이
+    // 없어서 같은 폴더의 다른 파일에서도 쓸 수 있어요. (문법) && 는 "그리고"예요. 양쪽이 모두 맞아야 해요.
+    static boolean isUsableYear(int year) {
         return year >= 1900 && year <= 2999;
     }
 

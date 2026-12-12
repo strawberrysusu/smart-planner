@@ -12,7 +12,7 @@
 // 없어서 캘린더 화면이 아무것도 못 해요. 또 잘못된 값이 주방까지 들어가는 것도 여기서 막아요.
 //
 // [사이트에서 언제 실행되나요]
-// 캘린더 화면(frontend/src/CalendarPage.tsx)에서 달을 열거나, 날짜의 라벨을 바꾸거나 지우거나,
+// 현재 첫 달력은 frontend/src/PlannerApp.tsx예요. 달을 열거나 날짜의 라벨을 바꾸거나 지우거나,
 // 일정을 저장하거나 지울 때 실행돼요. 추천 화면(RecommendPage.tsx)에서 추천 일정을 캘린더에
 // 넣을 때도 일정 만들기 주소를 불러요. 모두 /api 로 시작하는 주소라서 문지기가 먼저 로그인을
 // 확인해요. 로그인하지 않았으면 이 파일까지 오지 못해요.
@@ -21,6 +21,7 @@
 // 브라우저 → 문지기들 → 이 파일 → CalendarService(실제 일 처리, DB 바꾸기) → DB
 // 이 파일은 DateTexts(날짜·시각 글자 바꾸기), Letters(글자 수 세기), LoginSession(로그인한 회원
 // 번호 꺼내기), CalendarResponses(주문서·영수증 양식), CalendarRuleException(규칙 위반 신호)도 써요.
+// 휴지통, 검색, 반복, 일정 파일 교환은 각각 trash, search, repeat, ical 폴더의 컨트롤러가 받아요.
 //
 // [이 파일에 나오는 낯선 말]
 // - 요청(request) / 응답(response): 브라우저가 서버에 보내는 "이거 해 주세요" / 서버가 돌려주는 답이에요.
@@ -111,6 +112,8 @@ public class CalendarController {
     // month: 한 달 치 내 캘린더 보기
     // ------------------------------------------------------------------------------
     // [하는 일] 내 라벨 목록, 날짜별 라벨, 그 달의 일정을 한 번에 돌려줘요.
+    //   여러 날에 걸친 일정(기간 일정)은 그 달과 겹치기만 하면 한 번만 담고,
+    //   원래 시작일과 종료일을 같이 보내요 (CalendarResponses 의 MonthResponse 설명).
     // [언제 불리나요] 캘린더 화면이 달을 열 때. 예: GET /api/calendar?month=2026-12
     // [받는 것] month = "2026-12" 같은 글자 (주소 뒤의 ?month=...), httpRequest = 들어온 요청
     // [돌려주는 것] 잘 됐으면 200 과 MonthResponse. 달 모양이 틀렸으면 400 과 안내 문장.
@@ -157,7 +160,7 @@ public class CalendarController {
         if (request == null || request.labelId() == null) {
             return badRequest("라벨을 다시 골라 주세요.");
         }
-        // 이전 라벨 번호가 없으면 판 번호 같은 비교 값을 아직 보내지 않던 옛 화면이에요.
+        // 이전 라벨 번호가 없으면 비교 값을 아직 보내지 않던 옛 화면이에요.
         if (request.previousLabelId() == null) {
             return badRequest(OLD_SCREEN);
         }
@@ -219,7 +222,13 @@ public class CalendarController {
     // createSchedule: 일정 만들기
     // ------------------------------------------------------------------------------
     // [하는 일] 일정을 새로 만들어요. "나만 보기"를 보내지 않으면 팀원에게 공유하는 일정이에요.
-    // [언제 불리나요] 캘린더 화면(과 추천 화면)에서 일정을 저장할 때. POST /api/schedules
+    //   종료 날짜(endDate)를 보내면 여러 날에 걸친 기간 일정이 돼요.
+    //   메모, 주소, 회의 주소, 색 같은 부가 내용도 같이 받아요 (아래 inputOf 참고).
+    // [언제 불리나요] 캘린더 화면(과 추천 화면)에서 일정을 저장할 때.
+    //   POST /api/schedules 또는 POST /api/schedules/range (둘 다 이 메서드가 맡아요)
+    //   주소가 둘인 까닭: 새 화면은 /range 를 불러요. 종료 날짜를 모르는 구 서버가 새 화면의
+    //   요청을 받으면 종료 날짜를 빼고 하루짜리 일정을 만든 뒤 성공으로 답할 수 있어요.
+    //   새 화면이 /range 를 부르면 그런 구 서버에서는 성공 응답을 받지 않아요.
     // [받는 것] request = 날짜, 시각, 제목, 알림, "나만 보기", 요청 번호가 든 주문서
     //   requestId(요청 번호)를 같이 보내면, 같은 번호로 먼저 만든 일정이 있을 때
     //   새로 만들지 않고 그 일정을 200 으로 돌려줘요.
@@ -231,7 +240,14 @@ public class CalendarController {
     //   1) 두 번 다 같은 요청 번호가 실려 와요.
     //   2) 주방은 그 번호로 먼저 만든 일정이 있는 것을 보고 새로 만들지 않아요.
     //   3) 그 일정이 200 으로 돌아가서, 같은 일정이 두 개 생기지 않아요.
-    @PostMapping("/api/schedules")
+    //
+    // (문법) @PostMapping({ "A", "B" }) 처럼 주소를 중괄호로 여러 개 적으면, 그중 어느 주소로
+    // 온 POST 요청이든 이 메서드가 맡아요.
+    // [직접 따라가기] ui/components/EventModal.tsx에서 '치과 예약' 입력 → handleSubmit이 onSave를 불러요.
+    // PlannerApp.tsx에서 '/api/schedules/range'를 검색해 POST를 찾으세요. api.ts가 요청을 보낸 뒤
+    // 아래 메서드가 받아요. 화면에서 그린 입력 칸과 서버의 request는 다른 물건이에요.
+    // 둘 사이에 오가는 것은 날짜·제목 등의 값이에요. 저장할 주인의 번호는 서버에서 로그인 정보로 찾아요.
+    @PostMapping({ "/api/schedules", "/api/schedules/range" })
     public ResponseEntity<?> createSchedule(@RequestBody ScheduleRequest request, HttpServletRequest httpRequest) {
         // 1단계. 입력 검사. 아래 validate 가 문제 문장을 돌려주면 error 에 담아 둬요.
         String error = validate(request);
@@ -253,6 +269,8 @@ public class CalendarController {
             return ResponseEntity.status(status).body(ScheduleResponse.from(result.schedule()));
         } catch (CalendarRuleException e) {
             // 알릴 시각이 이미 지남, 하루 50개 (400)
+            // 기간이 맞지 않는 경우(종료 날짜가 시작보다 빠름 등)와 메모·주소 같은 부가 내용이
+            // 너무 길거나 모양이 틀린 경우도 400 으로 여기에 와요.
             return ruleBroken(e);
         } catch (DataIntegrityViolationException e) {
             // 같은 요청 번호가 거의 같은 순간에 두 번 와서 DB 의 "한 번호 한 줄" 약속에 걸린 경우예요
@@ -278,11 +296,13 @@ public class CalendarController {
     // updateSchedule: 일정 고치기
     // ------------------------------------------------------------------------------
     // [하는 일] 내 일정을 고쳐요. 화면이 받은 판 번호(revision)와 "나만 보기"를 꼭 같이 보내야 해요.
-    // [언제 불리나요] 캘린더 화면에서 일정을 고쳐서 저장할 때. 예: PUT /api/schedules/12
+    // [언제 불리나요] 캘린더 화면에서 일정을 고쳐서 저장할 때.
+    //   예: PUT /api/schedules/12 또는 PUT /api/schedules/range/12 (둘 다 이 메서드가 맡아요.
+    //   /range 가 따로 있는 까닭은 위 createSchedule 설명과 같아요)
     // [받는 것] id = 주소 안의 일정 번호, request = 고친 값이 든 주문서
     // [돌려주는 것] 잘 됐으면 200 과 고친 일정. 내 일정이 아니면 없는 것처럼 404,
     //   그사이 다른 화면에서 바뀌었으면 409 (code: SCHEDULE_CHANGED).
-    @PutMapping("/api/schedules/{id}")
+    @PutMapping({ "/api/schedules/{id}", "/api/schedules/range/{id}" })
     public ResponseEntity<?> updateSchedule(@PathVariable Long id, @RequestBody ScheduleRequest request,
             HttpServletRequest httpRequest) {
         // 1단계. 입력 검사. 일정 만들 때와 같은 검사에 더해, 고칠 때만 꼭 필요한 두 칸을 봐요.
@@ -312,6 +332,7 @@ public class CalendarController {
     // deleteSchedule: 일정 지우기
     // ------------------------------------------------------------------------------
     // [하는 일] 내 일정을 지워요. 화면이 받은 판 번호를 같이 보내요.
+    //   일정은 완전히 사라지지 않고 휴지통으로 옮겨져요 (CalendarService 의 deleteSchedule 메서드).
     // [언제 불리나요] 캘린더 화면에서 일정을 지울 때. 예: DELETE /api/schedules/12?revision=3
     // [받는 것] id = 주소 안의 일정 번호, revision = 화면이 받은 판 번호 (주소 뒤의 ?revision=...)
     // [돌려주는 것] 잘 됐으면 204. 내 일정이 아니면 없는 것처럼 404,
@@ -339,33 +360,37 @@ public class CalendarController {
         if (request == null || DateTexts.parseDate(request.date()) == null) {
             return "날짜가 올바르지 않습니다.";
         }
+        // 종료 날짜는 비워 둬도 되지만(하루짜리 일정), 적었다면 읽을 수 있는 날짜여야 해요.
+        if (request.endDate() != null && DateTexts.parseDate(request.endDate()) == null) {
+            return "종료 날짜가 올바르지 않습니다.";
+        }
         // 2단계. 시작 시각. 비어 있어도, 모양이 틀려도 안 돼요. (isBlank() 는 빈칸만 있어도 true 예요.)
         if (request.startTime() == null || request.startTime().isBlank()) {
             return "시작 시각을 입력해 주세요.";
         }
-        LocalTime start = DateTexts.parseTime(request.startTime());
-        if (start == null) {
+        if (DateTexts.parseTime(request.startTime()) == null) {
             return "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
         }
-        // 3단계. 끝나는 시각. 비워 둬도 되지만, 적었다면 모양이 맞아야 하고 시작과 같으면 안 돼요.
+        // 3단계. 끝나는 시각. 비워 둬도 되지만, 적었다면 모양이 맞아야 해요.
         boolean hasEnd = request.endTime() != null && !request.endTime().isBlank();
-        if (hasEnd) {
-            LocalTime end = DateTexts.parseTime(request.endTime());
-            if (end == null) {
-                return "끝나는 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
-            }
-            // 끝나는 시각이 시작보다 이르면 다음 날로 봐요 (예: 나이트 근무 22:00 ~ 07:00).
-            // 그래서 "끝이 더 이르다"는 막지 않고, 시작과 똑같은 경우만 막아요.
-            if (end.equals(start)) {
-                return "끝나는 시각은 시작 시각과 달라야 합니다.";
-            }
+        // 여기서는 시각의 모양만 봐요. 시작과 끝 중 어느 쪽이 앞서는지는 서비스에서 실제 종료 날짜와
+        // 함께 검사해요. 같은 날 일정은 끝이 더 늦어야 하고, 종료 날짜 없는 예전 방식은 밤샘 일정
+        // (22:00 ~ 07:00)도 가능해서, 종료 날짜를 모르는 여기서는 판단할 수 없어요.
+        // 구버전 화면이 보내는 PUT 은 종료 날짜를 생략할 수 있어서 더 그래요.
+        if (hasEnd && DateTexts.parseTime(request.endTime()) == null) {
+            return "끝나는 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
         }
         // 4단계. 제목. 보이지 않는 글자를 빼고 앞뒤 빈칸을 뗀 뒤(Letters.clean) 검사하고 그대로 저장해요.
         // 빈칸·보이지 않는 글자로만 된 제목은 받지 않아요 (독립 리뷰 E5: 팀원에게 제목 없는 일정이 보였어요).
+        // == null은 '전달된 제목 값이 없나?', ||는 '둘 중 하나라도 참인가?', !는 참과 거짓을 뒤집어요.
+        // 왼쪽부터 확인해서 이미 참이면 오른쪽을 실행하지 않아요. 그래서 없는 값에 clean을 호출하지 않아요.
+        // "   "는 null과 달라요. 문자열이 있으므로 오른쪽도 검사해요. 정리하면 빈 글자라서 아래에서 거절돼요.
         if (request.title() == null || !Letters.hasVisible(Letters.clean(request.title()))) {
             return "일정 제목을 입력해 주세요.";
         }
-        // 글자 수는 사람이 보는 글자로 세요 (Letters 참고). 50자를 넘으면 안 돼요.
+        // Letters.count는 정리한 글자의 유니코드 코드 포인트 수를 세요. '가' 50개는 통과하고 51개는 거절돼요.
+        // 자바 실습의 length()와 차이도 보세요. 😀 하나는 length()로 2, 여기서는 1이에요.
+        // 여러 기호를 이어 만든 가족 이모지처럼 화면에 하나로 보여도 여러 개로 세는 경우가 있어요.
         if (Letters.count(Letters.clean(request.title())) > 50) {
             return "일정 제목은 50자 이하여야 합니다.";
         }
@@ -379,10 +404,15 @@ public class CalendarController {
     }
 
     // 검사를 통과한 글자 값을 날짜·시각 값으로 바꿔서, 주방에 넘길 상자(ScheduleInput)에 담아요.
-    // validate 를 통과했으므로 여기서 읽는 값은 모양이 맞아요. 제목은 Letters.clean 으로 정리한 것을 담아요.
+    // validate 를 통과했으므로 날짜·시각은 모양이 맞아요. 제목은 Letters.clean 으로 정리한 것을 담아요.
+    // 종료 날짜가 비어 있으면 parseDate 가 null 을 돌려줘서 그대로 "종료 날짜 없음"이 돼요.
+    // 마지막 칸 request.details() 는 메모·메모 공유 여부·주소·회의 주소·색을 묶은 부가 내용이에요
+    // (CalendarResponses 의 ScheduleRequest 안). 길이나 회의 주소 모양이 틀리면 이 묶음을
+    // 만들 때 CalendarRuleException 이 나요. 그래서 이 메서드는 호출한 쪽의 try 안에서 불려요.
     private ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
-        return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe);
+        return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
+                DateTexts.parseTime(request.startTime()),
+                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details());
     }
 
     // 끝나는 시각 글자를 시각 값으로 바꿔요. 비어 있으면 null 이에요.

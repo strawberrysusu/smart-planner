@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>일정 제목을 검사하는 자바 코드 · 스마트 플래너</title>
+  <link rel="stylesheet" href="./java-practice.css">
+  <!-- defer는 아래 버튼과 설명 칸을 모두 읽은 다음 스크립트를 실행하도록 해요. -->
+  <script src="./java-practice.js" defer></script>
+</head>
+<body>
+<main>
+  <header><a class="brand" href="/" aria-label="스마트 플래너 홈으로"><span class="mark" aria-hidden="true">✓</span>스마트 플래너</a><span>자바 연습 01</span></header>
+  <h1>빈 제목이면 어느 줄에서 멈출까요?</h1>
+  <p class="intro">입력을 하나 고르고 <strong>다음 줄</strong>을 눌러 보세요. 노란색 줄을 읽고 다음에 실행할 줄을 짚어 봐요.</p>
+  <div class="cases" role="group" aria-label="입력 예시"></div>
+  <div class="workspace">
+    <section class="source" aria-label="검사 메서드와 main 안에서 선택한 한 줄">
+      <div class="row">Answer1TitleCheck.java <span>핵심 코드만 보기</span></div>
+      <div class="line" data-n="1"><code>static boolean isValidTitle(String title) {</code></div>
+      <div class="line" data-n="2"><code>    if (title.isBlank()) {</code></div>
+      <div class="line" data-n="3"><code>        return false;</code></div>
+      <div class="line" data-n="4"><code>    }</code></div>
+      <div class="line" data-n="5"><code>    if (title.length() <span id="operator">&gt;</span> 50) {</code></div>
+      <div class="line" data-n="6"><code>        return false;</code></div>
+      <div class="line" data-n="7"><code>    }</code></div>
+      <div class="line" data-n="8"><code>    return true;</code></div>
+      <div class="line" data-n="9"><code>}</code></div>
+      <div class="call">
+        <div class="line" data-n="10"><code>public static void main(String[] args) {</code></div>
+        <div class="line" data-n="11"><code>    System.out.println(isValidTitle(<span id="literal"></span>));</code></div>
+        <div class="line" data-n="12"><code>}</code></div>
+      </div>
+    </section>
+    <section class="walk" aria-label="실행 순서">
+      <div class="meter" aria-hidden="true"></div>
+      <div aria-live="polite" aria-atomic="true">
+        <div class="kicker" id="pos"></div>
+        <h2 id="what"></h2>
+        <p id="why"></p>
+        <dl class="trace" aria-label="지금까지의 계산">
+          <dt><code>title.isBlank()</code></dt><dd id="blank">검사 전</dd>
+          <dt><code>title.length()</code></dt><dd id="length">검사 전</dd>
+          <dt><code>return</code>으로 돌려준 값</dt><dd id="returned">아직 없음</dd>
+        </dl>
+        <div class="answer">실행 창의 출력 <output id="answer">아직 없음</output></div>
+      </div>
+      <div class="controls">
+        <button id="back">이전</button>
+        <button id="next" class="primary">다음 줄 →</button>
+        <button id="last">끝까지</button>
+      </div>
+    </section>
+  </div>
+  <div class="tools">
+    <label>5번 줄 조건
+      <select id="rule" aria-label="5번 줄 조건 바꾸기">
+        <option value=">">&gt; 50</option>
+        <option value=">=">&gt;= 50</option>
+      </select>
+    </label>
+    <p>‘가 50개’를 골라 <strong>&gt;</strong>를 <strong>&gt;=</strong>로 바꾸고 다시 실행해 보세요. 50보다 큰 경우와 50도 포함하는 경우의 차이를 볼 수 있어요.</p>
+  </div>
+  <p class="note" id="tip"></p>
+  <details>
+    <summary>실제 플래너의 일정 추가도 이렇게 동작하나요?</summary>
+    <p><strong>공백</strong>만 넣으면 새 일정 창에서 추가 버튼이 꺼져요. 화면이 먼저 막아서 서버에 저장 요청이 가지 않아요.</p>
+    <p><strong>가 51개</strong>를 보내면 서버의 CalendarController가 제목을 검사하고 400으로 거절해요. 같은 조건에서 50개로 줄여 새 일정을 만들면 201과 일정 번호가 돌아와요.</p>
+    <p>여기서 <code>true</code>는 연습용 메서드의 허용 판정이에요. 실제 저장은 플래너의 별도 동작이에요. 서버는 앞뒤 빈칸과 보이지 않는 글자도 처리하고, 글자 수는 Letters.count로 세요.</p>
+  </details>
+  <footer>
+    <p>브라우저에서 선택한 예시의 실행 순서를 따라가는 모의 실습이에요. 줄 번호는 이 화면 기준이에요. 실제 일정은 저장되지 않아요.</p>
+    <nav aria-label="이어서 공부하기">
+      <a href="https://github.com/strawberrysusu/smart-planner/blob/main/docs/java-first.md" target="_blank" rel="noopener noreferrer">자바 첫 수업 읽기 ↗</a>
+      <a href="https://github.com/strawberrysusu/smart-planner/tree/main/docs/team/practice" target="_blank" rel="noopener noreferrer">자바 문제와 정답 8개 ↗</a>
+      <a href="/">플래너로 돌아가기</a>
+    </nav>
+  </footer>
+  <noscript>이 연습 화면은 브라우저에서 자바스크립트를 허용해야 움직여요. 위 ‘자바 첫 수업 읽기’에서도 예시와 결과를 볼 수 있어요.</noscript>
+</main>
+</body>
+</html>

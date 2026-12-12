@@ -102,8 +102,8 @@ public final class SignupValidator {
         if (isBlank(password)) {
             return "비밀번호를 입력해 주세요.";
         }
-        // 글자 수는 사람이 보는 글자로 세요 (이모지 4개는 8자가 아니라 4자).
-        // 자바의 length() 는 이모지를 2로 세서 사람이 보는 글자 수와 달라요.
+        // 유니코드 코드 포인트로 세요. 예를 들어 😀를 네 번 입력했다면 4예요.
+        // 자바의 length()는 UTF-16 단위를 세어 같은 입력에 8을 돌려줘요. common/Letters.count를 따라가 보세요.
         if (Letters.count(password) < 8) {
             return "비밀번호는 8자 이상이어야 합니다.";
         }

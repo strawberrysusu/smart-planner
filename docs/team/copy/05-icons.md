@@ -1,5 +1,32 @@
 # 아이콘 고르기
 
+## 그림과 버튼 이름을 따로 확인해요
+
+현재 달력은 글꼴로 표시하는 그림과 선을 직접 그리는 SVG를 함께 써요. 아래에 접어 둔 Lucide 표는 화면을 바꾸기 전에 팀이 고른 후보예요. 현재 코드의 이름과 다른 경우가 있으니 먼저 실제 버튼부터 찾아보세요.
+
+| 찾는 그림 | 파일과 검색어 | 읽는 방법 |
+| --- | --- | --- |
+| 위쪽 왼쪽·오른쪽 화살표 | [TopBar.tsx](../../../frontend/src/ui/components/TopBar.tsx)에서 `chevron_left`, `chevron_right` | `prevLabel`, `nextLabel`이 현재 보기 방식에 맞게 ‘이전 달’, ‘이전 주’, ‘이전 날’ 등으로 이름을 바꿔요. |
+| 검색 돋보기 | [TopBar.tsx](../../../frontend/src/ui/components/TopBar.tsx)에서 `일정 및 할 일 검색` | `button`이 누르는 자리이고 안쪽의 `search`가 그림 이름이에요. |
+| 메뉴의 팀 관리와 목표 | [SidebarContent.tsx](../../../frontend/src/ui/components/SidebarContent.tsx)에서 `group_add`, `flag` | 각 줄의 두 번째 값이 화면 문구, 세 번째 값이 그림 이름이에요. |
+| 알림 종 | [NotificationBell.tsx](../../../frontend/src/NotificationBell.tsx)에서 `<svg` | 선과 도형으로 그린 아이콘이에요. 읽지 않은 알림이 있으면 개수도 단추 이름에 붙여요. |
+| 라벨 순서 조절 | [LabelSettings.tsx](../../../frontend/src/LabelSettings.tsx)에서 `위로`, `아래로` | 각 버튼의 `aria-label`에는 어느 라벨을 옮길지도 들어 있어요. |
+
+### 작은 돋보기 한 개를 읽는 순서
+
+1. `aria-label`은 화면을 음성으로 읽을 때 들려줄 이름이에요. 클릭했을 때 할 일을 알려 줘요.
+2. 버튼 안의 그림 옆에 `aria-hidden="true"`가 있으면 화면 읽기 도구가 그림 이름을 따로 반복하지 않아요. 실제 버튼의 이름이 남아 있는지 함께 확인해요.
+3. `material-symbols-outlined`라는 글자가 보이면 [index.css](../../../frontend/src/index.css)에서 같은 이름과 `@font-face`를 찾아요. 이 글꼴이 `search` 같은 영어 이름을 그림으로 보여 줘요. 화면에 영어 단어가 그대로 보이면 글꼴 파일을 불러왔는지 확인해요.
+
+**혼자 확인하기**. 키보드의 Tab으로 돋보기까지 이동해 봐요. 어느 단추에 도착했는지 보이는지, Enter를 눌렀을 때 검색 창이 열리는지 확인해요. 그림을 바꾼 뒤에도 문구와 실제 동작이 서로 맞아야 해요.
+
+[문구 검색과 테스트 확인 방법으로 돌아가기](README.md)
+
+<details>
+<summary>처음 조사한 표와 팀 제안 펼치기</summary>
+
+> 아래는 당시의 화면과 줄 번호를 남긴 기록이에요. 표시된 문구와 테스트 이름은 현재 코드에서 다시 확인하세요.
+
 지금 아이콘은 손으로 그린 24x24 선 SVG이고, 모양이 Lucide(https://lucide.dev, MIT)와 같다. 그래서 Lucide에서 이름으로 골라 두면 모양이 바뀌지 않고, 팀원이 같은 아이콘을 쉽게 찾는다.
 크기와 선 굵기는 지금 코드를 따른다: 아래·왼쪽 메뉴 24px·선 1.8, 알림 종 22px·선 1.8, 달 넘기기·메뉴 항목 20px·선 2, 라벨 순서 18px·선 2. 모두 `stroke="currentColor"`, 끝은 둥글게(round), `aria-hidden="true"`.
 
@@ -32,3 +59,5 @@
 - 같은 뜻엔 같은 아이콘: 들어가기·다음은 `chevron-right`, 메뉴로 돌아가기는 `arrow-left`, 알림은 `bell`.
 - 크기와 선 굵기는 위 규칙(24/22/20/18px, 선 1.8 또는 2)만 쓰고, 색은 `currentColor`로 글자 색을 따른다.
 - 표에 없는 아이콘을 더할 때는 이 파일에 먼저 한 줄 적고 쓴다. 꾸미기만 하는 아이콘은 넣지 않는다.
+
+</details>

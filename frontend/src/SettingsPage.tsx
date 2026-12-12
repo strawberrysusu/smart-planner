@@ -1,14 +1,34 @@
+// 이 파일 한눈에 보기: SettingsPage.tsx
+// ==========================================================================
+// [메뉴의 설정 화면을 따라가는 방법]
+// PlannerApp에서 설정을 열면 이 화면이 GET /api/settings로 회원 정보와 선택지를 받아요.
+// 아래쪽에서 NicknameForm, PasswordForm처럼 작은 화면들로 나눠 보여 줘요.
+// 예를 들어 닉네임을 '라떼'로 바꾸면 NicknameForm의 submit이 저장을 부탁해요.
+// 성공한 뒤에만 onSaved → patchUser → onMeChange 순서로 달력 쪽 회원 정보까지 바꿔요.
+//
+// [어디에서 답을 찾나요?]
+// 닉네임·비밀번호·상황·쓰는 방식·이메일을 받는 서버 코드는 settings/SettingsController.java예요.
+// 라벨 관리의 자세한 동작은 LabelSettings.tsx, Google 계정 연결은 GoogleAuth.tsx에 있어요.
+// 각 영역은 자기 저장 버튼과 결과를 따로 관리해요. 닉네임 오류를 메일 설정 아래에서 찾을 필요가 없어요.
+// ==========================================================================
+
+// 컴포넌트는 화면 일부를 그리는 함수예요. import로 다른 화면과 도구를 가져오고,
+// type이 붙은 이름은 어떤 칸에 어떤 값을 넣을 수 있는지 검사하는 데 써요.
 import { useEffect, useRef, useState } from 'react'
 import { api, type User } from './api'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
+import GoogleAuth from './GoogleAuth'
 import { letterLimit } from './letters'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
 
 // 설정에서 바꾸는 회원 정보의 칸
+// Pick은 User에서 세 칸을 고르고 Partial은 그중 일부만 채워도 된다는 뜻이에요.
+// 그래서 { nickname: '라떼' }만 넘길 수 있어요. 이메일이나 비밀번호는 이 통로로 바꾸지 않아요.
 type UserFields = Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>
 
+// 이 화면을 여는 곳에서 받을 재료예요. () => void는 호출할 때 인자도 돌려받을 값도 없는 함수예요.
 type Props = {
   // 닉네임·상황·쓰는 방식이 바뀌면 App 이 가진 회원 정보도 바꾼다. 그 요청이 바꾼 칸만 보낸다
   onMeChange: (id: number, fields: UserFields) => void
@@ -17,12 +37,18 @@ type Props = {
 
 // 설정 화면 (메뉴 > 설정). 처음에 GET /api/settings 로 필요한 것을 한 번에 받는다
 function SettingsPage({ onMeChange, onBack }: Props) {
+  // useState는 지금 값과 바꾸는 함수를 한 쌍으로 줘요. 처음의 null은 아직 답을 못 받은 상태예요.
+  // setData가 새 값을 넣어 주면 React가 이 함수를 다시 불러 실제 입력 칸을 그려요.
   const [data, setData] = useState<SettingsData | null>(null)
   const [loadError, setLoadError] = useState('')
 
+  // useEffect는 화면을 그린 다음 할 일을 등록해요. 끝의 []가 비어 있어 글자를 입력할 때마다
+  // 설정을 다시 받지 않아요. 비동기 작업은 안쪽의 async 함수에 맡겨요.
   useEffect(() => {
     let cancelled = false
     async function load() {
+      // api<SettingsData>는 어떤 모양의 답을 기대하는지 적은 거예요. await로 응답을 기다려요.
+      // 서버가 실패를 알려 주면 설정을 비어 있는 값으로 만들지 않고 이유를 loadError에 보여 줘요.
       const result = await api<SettingsData>('GET', '/api/settings')
       if (cancelled) {
         return
@@ -34,17 +60,21 @@ function SettingsPage({ onMeChange, onBack }: Props) {
       }
     }
     load()
+    // 화면을 닫을 때 이 함수를 실행해요. 이미 보낸 요청이 나중에 돌아와도 위에서 멈추게 해요.
     return () => {
       cancelled = true
     }
   }, [])
 
   // 라벨 목록을 주는 요청(목록 다시 받기, 라벨 만들기·고치기·지우기·순서 바꾸기)의 순서표 (latest.ts)
+  // useRef는 이 화면을 다시 그릴 때도 같은 순서표를 유지해요. .current로 꺼내 써요.
   const labelOrder = useRef(createLatest())
 
   // 회원 정보의 한 칸이 바뀌었을 때: 이 화면과 App 둘 다, 그 칸만 바꾼다.
   // 예전에는 답에 든 회원 정보 전체로 바꿔서, 늦게 온 닉네임 답이 그사이 바꾼 쓰는 방식(팀)을 예전 값(혼자)으로 되돌렸다 (Codex 3차 4번)
   function patchUser(id: number, fields: UserFields) {
+    // prev는 가장 최근의 설정이에요. ...prev로 모든 칸을 복사하고 user만 새로 만들어요.
+    // ...prev.user 뒤에 ...fields를 덧붙여 겹친 칸만 바꿔요. 다른 회원의 답이면 그대로 둬요.
     setData((prev) => (prev && prev.user.id === id ? { ...prev, user: { ...prev.user, ...fields } } : prev))
     onMeChange(id, fields)
   }
@@ -52,6 +82,8 @@ function SettingsPage({ onMeChange, onBack }: Props) {
   // 라벨 목록 답을 받았을 때. 그 뒤에 보낸 요청의 답이 이미 들어왔으면 이 답은 늦게 온 옛 목록이라 버린다 (독립 리뷰 C12).
   // 버린 답이 라벨을 바꾼 요청의 것이면, 먼저 들어온 목록에 그 바뀐 것이 빠졌을 수 있으므로 목록을 한 번 더 받아 온다
   function takeLabels(seq: number, labels: LabelSetting[], fromChange: boolean) {
+    // seq가 이미 반영한 번호보다 클 때만 받아들여요. 오래된 변경 결과를 건너뛰었다면
+    // 단순 조회로 최신 목록을 한 번 더 물어봐요. 단순 조회가 늦었다고 또 요청하지는 않아요.
     if (labelOrder.current.apply(seq)) {
       setData((prev) => prev && { ...prev, labels })
     } else if (fromChange) {
@@ -61,6 +93,8 @@ function SettingsPage({ onMeChange, onBack }: Props) {
 
   // 라벨 목록을 다시 받아 온다 (상황을 바꾸며 기본 라벨이 늘었을 때, 다른 탭에서 라벨이 바뀐 것을 알았을 때).
   // 받아 온 목록을 돌려준다 (라벨 관리가 "지금 값"으로 다시 묻거나 알려 줄 때 쓴다). 못 받으면 null
+  // Promise는 기다리면 결과가 나오는 작업이에요. 여기서는 결과가 라벨 목록이거나 null이에요.
+  // 설정 전체를 받아도 이곳에서는 라벨만 갱신해요. 다른 저장 작업으로 바뀐 정보는 그대로 남겨요.
   async function reloadLabels(): Promise<LabelSetting[] | null> {
     const seq = labelOrder.current.next()
     const result = await api<SettingsData>('GET', '/api/settings')
@@ -71,6 +105,9 @@ function SettingsPage({ onMeChange, onBack }: Props) {
     return null
   }
 
+  // 아래는 JSX예요. {조건 && (...)}는 조건이 맞을 때만 그 안을 그려요. 데이터가 온 뒤에만
+  // 자식 화면들을 열어요. 각 자식의 onSaved는 저장에 성공한 자식이 부모에게 알리는 함수예요.
+  // GoogleAuth의 purpose="link"는 지금 로그인한 플래너 회원에게 Google 계정을 연결하는 모드예요.
   return (
     <>
       <div className="page-head">
@@ -93,6 +130,7 @@ function SettingsPage({ onMeChange, onBack }: Props) {
         <div className="settings">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm />
+          <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} />
           <SituationForm
             data={data}
             onSaved={(user) => patchUser(user.id, { situation: user.situation })}
@@ -115,6 +153,8 @@ function SettingsPage({ onMeChange, onBack }: Props) {
 }
 
 // 저장 결과를 보여 주는 두 줄 (오류는 빨간 글씨, 안내는 보통 글씨)
+// 여러 폼에서 함께 쓰는 작은 컴포넌트예요. 화면 읽기 프로그램에도 실패는 alert로,
+// 저장 성공 같은 일상 안내는 status로 전달해요.
 function Result({ error, status }: { error: string; status: string }) {
   return (
     <>
@@ -132,11 +172,14 @@ function Result({ error, status }: { error: string; status: string }) {
 
 // 닉네임 바꾸기
 function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => void }) {
+  // 서버에 저장된 이름으로 입력을 시작해요. 이후 입력 중인 글은 여기서 따로 보관해요.
   const [nickname, setNickname] = useState(user.nickname)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
+  // form의 onSubmit이 불러요. preventDefault()로 브라우저의 기본 페이지 이동을 막고
+  // sent에 버튼을 누른 순간의 닉네임을 적어 둬요. busy가 참이면 저장 버튼을 잠가요.
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
     const sent = nickname
@@ -148,6 +191,8 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
     if (result.ok && result.data !== null) {
       const saved = result.data.nickname
       // 보낸 뒤에 칸에 더 쓴 글은 지우지 않는다. 보낸 글 그대로일 때만 서버가 저장한 모양(앞뒤 빈칸 뗌)으로 맞춘다 (Codex 3차 4번)
+      // 예를 들어 ' 라떼 '를 보내고 '라떼'가 돌아왔어요. 그사이에 이미 '모카'로 고쳐 썼다면
+      // 입력 칸의 '모카'를 남겨요. 실제로 저장된 '라떼'는 onSaved로 다른 화면에 알려요.
       setNickname((now) => (now === sent ? saved : now))
       setStatus('닉네임을 바꿨어요.')
       onSaved(result.data)
@@ -156,6 +201,8 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
     }
   }
 
+  // value는 보여 줄 현재 글자, {...letterLimit(...)}은 입력과 한글 조합을 처리하는 함수들이에요.
+  // 버튼을 누르거나 Enter로 제출하면 form의 onSubmit이 위 submit 함수를 불러요.
   return (
     <form className="panel" onSubmit={submit} noValidate>
       <h2>닉네임</h2>
@@ -175,6 +222,7 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
 
 // 비밀번호 바꾸기. 지금 비밀번호를 한 번 더 넣어야 한다
 function PasswordForm() {
+  // 지금 암호, 새 암호, 확인용 새 암호를 각각 따로 기억해요. 마지막 두 값을 화면에서 비교해요.
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -182,6 +230,7 @@ function PasswordForm() {
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
+  // '비밀번호 바꾸기'를 누르면 이전 안내를 지우고, 두 새 값이 같을 때만 서버에 확인을 요청해요.
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
     setError('')
@@ -192,8 +241,11 @@ function PasswordForm() {
       return
     }
     setBusy(true)
+    // 서버에 필요한 두 값만 보내요. 확인용 입력은 보내지 않아요. 성공하면 204로 본문이 없어서
+    // api<null>을 써요. '로그인 유지' 기기의 인증을 끝내는 처리는 서버의 password 메서드에서 해요.
     const result = await api<null>('PUT', '/api/settings/password', { currentPassword: current, newPassword: next })
     setBusy(false)
+    // 성공한 경우에만 세 칸을 비워요. 실패한 경우에는 서버가 돌려준 이유를 보여 줘요.
     if (result.ok) {
       setCurrent('')
       setNext('')
@@ -204,6 +256,8 @@ function PasswordForm() {
     }
   }
 
+  // type="password"는 화면에서 글자를 가려요. autoComplete로 브라우저에 현재 암호 칸과
+  // 새 암호 칸을 구분해 줘요. onChange에서 event.target.value가 방금 입력된 값이에요.
   return (
     <form className="panel" onSubmit={submit} noValidate>
       <h2>비밀번호</h2>
@@ -238,6 +292,7 @@ function PasswordForm() {
 }
 
 // 내 상황 바꾸기 (+ 새 상황의 기본 라벨 더하기)
+// 상황 저장으로 회원 정보와 라벨 목록이 함께 달라질 수 있어요. 바뀐 부분을 알려 줄 함수를 둘로 나눠요.
 type SituationFormProps = {
   data: SettingsData
   onSaved: (user: User) => void
@@ -245,6 +300,7 @@ type SituationFormProps = {
 }
 
 function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
+  // ??는 왼쪽 값이 없으면 오른쪽을 써요. 상황이 정해지지 않았다면 아직 고르지 않은 빈 글자예요.
   const [situation, setSituation] = useState(data.user.situation ?? '')
   const [addPresets, setAddPresets] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -256,6 +312,8 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
     setBusy(true)
     setError('')
     setStatus('')
+    // 상황 코드와 '기본 라벨도 더하기' 체크 여부를 보내요. 추가된 개수와 한도 때문에
+    // 추가하지 못한 개수를 따로 받으므로 상황을 저장한 뒤 일부만 추가된 경우도 안내할 수 있어요.
     const result = await api<{ user: User; addedLabels: number; skippedForLimit: number }>(
       'PUT',
       '/api/settings/situation',
@@ -266,6 +324,8 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
       setError(result.message)
       return
     }
+    // 중괄호 안의 이름 세 개로 결과를 나눠 꺼내요. 예를 들어 addedLabels가 2, skippedForLimit이 1이면
+    // 두 개를 더했고 하나는 못 더했다고 알려요. 실제로 늘어난 경우에만 라벨 목록을 다시 받아요.
     const { user, addedLabels, skippedForLimit } = result.data
     onSaved(user)
     let text = '상황을 바꿨어요.'
@@ -281,6 +341,8 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
     setStatus(text)
   }
 
+  // situations.map이 상황마다 하나씩 선택 버튼을 그려요. 같은 name인 radio 중 하나만 골라요.
+  // option.code는 서버에 보낼 값이고, 옆 라벨 예시는 실제로 저장하기 전에 미리 보여 줄 목록이에요.
   return (
     <form className="panel" onSubmit={submit} noValidate>
       <fieldset className="plain-fieldset">
@@ -330,6 +392,8 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
+  // 혼자/팀 중 하나를 누르면 별도 저장 버튼 없이 바로 요청해요. 성공하면 onSaved로 반영해요.
+  // 쓰는 방식을 '혼자'로 바꿔도 팀원 기록은 남아요. 팀 공유 여부를 아래에서 teamName으로 따로 판단해요.
   async function choose(useType: string) {
     setBusy(true)
     setError('')
@@ -381,6 +445,8 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
+  // 체크박스의 checked 값은 true 또는 false예요. 회원이 메일을 받고 싶은지(emailNotify)와
+  // 서버가 지금 보낼 수 있는지(mailAvailable)는 달라요. 여기에서는 답의 회원 선택만 부모에게 알려요.
   async function toggle(on: boolean) {
     setBusy(true)
     setError('')
@@ -397,6 +463,8 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
     }
   }
 
+  // checked는 저장된 값을 보여 줘요. 요청이 실패하면 onSaved를 부르지 않으므로 기존 상태가 남아요.
+  // 메일 발송이 꺼진 서버에서도 종 알림은 따로 작동해요.
   return (
     <section className="panel" aria-labelledby="email-title">
       <h2 id="email-title">이메일 알림</h2>

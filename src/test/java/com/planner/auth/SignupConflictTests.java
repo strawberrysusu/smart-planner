@@ -120,10 +120,12 @@ class SignupConflictTests {
                 throw new DataIntegrityViolationException("이메일과 상관없는 DB 약속");
             }
         };
-        // 가짜 AuthService 를 넣은 창구를 직접 만들어요. 로그인 횟수 세는 곳(null)은 가입에 안 쓰여서
-        // 비워 두고, 시계와 30분(세션 유지 시간)은 이 테스트와 상관없는 값을 아무거나 넣어요.
+        // 가짜 AuthService 를 넣은 창구를 직접 만들어요. AuthController 생성자가 받는 다섯 칸 중
+        // 가입에 안 쓰이는 두 곳은 null(비어 있음)로 두어요. 두 번째 칸은 로그인 횟수 세는 곳이고,
+        // 다섯 번째 칸은 "이 기기에서 로그인 유지"를 맡는 PersistentLoginService 예요.
+        // 세 번째 칸 시계와 네 번째 칸 30분(세션 유지 시간)은 이 테스트와 상관없는 값을 아무거나 넣어요.
         AuthController controller = new AuthController(failing, null, java.time.Clock.systemUTC(),
-                java.time.Duration.ofMinutes(30));
+                java.time.Duration.ofMinutes(30), null);
 
         // 실행과 확인. (문법) assertThatThrownBy(() -> ...) 는 안의 코드를 실행했을 때 예외가
         // 나와야 통과한다는 확인이에요. isInstanceOf 는 그 예외의 종류가 DB 약속 예외인지 봐요.

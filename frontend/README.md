@@ -4,6 +4,71 @@
 
 처음 켜는 순서는 저장소 첫 화면의 [README](../README.md)에 있어요. 여기에는 이 폴더에서 쓰는 명령만 모아 뒀어요.
 
+## 자바 체험 학습을 열려면
+
+로그인 화면 또는 달력 메뉴의 **자바 체험 학습**을 누르세요. [실습 주소](https://smart-planner.duckdns.org/java-practice.html)로 바로 가도 돼요. 개발 중에는 `npm run dev`가 알려 준 주소 뒤에 `/java-practice.html`을 붙여요.
+
+이 페이지는 브라우저 안에서만 동작해요. [HTML](public/java-practice.html)에서 줄 번호를, [CSS](public/java-practice.css)에서 현재 줄의 색을, [자바스크립트](public/java-practice.js)에서 `prepare`와 `show`를 찾아보세요. `prepare`는 선택한 값이 지나갈 줄을 정하고 `show`는 그중 한 단계만 보여 줘요. [실제 자바 완성본](../docs/team/practice/answers/Answer1TitleCheck.java)도 함께 비교해 보세요.
+
+## 처음 화면이 뜨는 순서
+
+1. [index.html](index.html)의 `<div id="root">`는 처음엔 비어 있어요. [main.tsx](src/main.tsx)의 `createRoot`가 바로 그 자리를 찾아요.
+2. [App.tsx](src/App.tsx)는 `GET /api/auth/me`를 요청해요. 기다릴 때는 확인 중, 로그인 전에는 로그인 창, 첫 로그인 후에는 설문, 설문까지 마친 회원에게는 달력을 보여 줘요. 이때 `401`은 아직 로그인하지 않은 방문자에게도 올 수 있어요.
+3. [PlannerApp.tsx](src/PlannerApp.tsx)가 이번 달 일정을 읽고 날짜를 클릭하거나 창을 열었을 때 필요한 부품을 골라요. 이런 화면 조각을 React **컴포넌트**라고 해요.
+
+### 첫날은 로그인 화면 한 줄부터
+
+내 컴퓨터에서 서버와 화면을 켜고 `npm run dev`를 실행한 터미널의 `Local` 주소를 열어요. 달력이 바로 보이면 시크릿 창에서 같은 주소를 열거나 로그아웃해요. 로그인 창이 보이면 [LoginForm.tsx](src/LoginForm.tsx)의 `<h1>pentask</h1>`를 검색해요. 연습용 복사본에서 가운데 글자만 바꾸고 저장하면 Vite를 켜 둔 브라우저에서 로그인 화면의 제목이 달라져요. 브라우저 탭의 글자는 `index.html`에 있어서 같이 바뀌지 않아요. 결과를 확인한 뒤 방금 바꾼 글자만 되돌려요.
+
+```tsx
+const [email, setEmail] = useState('')
+```
+
+`email`은 현재 입력값, `setEmail`은 값을 바꿔 달라고 요청하는 함수예요. `''`는 시작할 때 빈칸이라는 뜻이에요. 아래 `onChange`에서 `setEmail`을 찾아보세요. 입력할 때마다 새 값으로 다시 그려요. **상태(state)**는 다음에 그릴 때도 기억할 값이에요. 로그인 버튼을 눌러 제출하는 동작은 `submit`에 따로 있어요.
+
+| 자주 보이는 모양 | 여기서는 이렇게 읽어요 |
+| --- | --- |
+| `import … from './api'` | 같은 폴더의 [api.ts](src/api.ts)에서 필요한 도구를 가져와요. `export`는 다른 파일에서 가져갈 수 있게 해요. |
+| `<LoginForm onLoggedIn={…} />` | 부모가 자식에게 로그인 성공 후 실행할 함수를 건네요. 이렇게 넘기는 입력을 props라고 해요. |
+| `useEffect(…)` | 화면을 반영한 뒤 외부와 연결할 때 써요. 예를 들어 서버 조회나 탭 활동 감시예요. 돌려주는 정리 함수는 이전 감시 등을 해제해요. |
+| `useRef(…)`, `.current` | 화면을 다시 그려도 남겨 둘 값을 보관해요. 변경해도 그 자체로는 다시 그리지 않아요. |
+| `async`, `await` | 결과를 나중에 받는 함수와 그 안에서 결과를 기다리는 표시예요. 다른 탭에서 계정이 바뀌는 등 기다리는 동안에도 일이 생겨요. |
+| `type`, `?`, `null` | [types.ts](src/types.ts)에서 자료 모양을 설명해요. `memo?`는 메모 칸 자체가 빠져도 된다는 뜻이에요. `null`은 그 칸의 값이 비었다는 뜻이에요. |
+| `className` | 꾸미는 규칙을 찾을 이름이에요. [index.css](src/index.css)는 공통 글꼴·색과 Tailwind 설정, [App.css](src/App.css)는 로그인과 여러 기능 패널 모양을 정해요. |
+
+## 화면별로 파일 찾기
+
+한 행을 골라 왼쪽부터 차례로 열어 보세요. Ctrl+F(맥은 ⌘F)로 함수 이름이나 주소를 찾으면 주석이 늘어나도 같은 자리를 찾을 수 있어요.
+
+| 화면에서 해 볼 일 | 처음 열 파일 | 다음으로 찾아볼 곳 |
+| --- | --- | --- |
+| 가입과 로그인 | [SignupForm](src/SignupForm.tsx) · [LoginForm](src/LoginForm.tsx) | [api.ts](src/api.ts)에서 `function login` → [로그인 수업](../docs/explain/02-auth.md) |
+| Google 사용 가능 여부 | [GoogleAuth](src/GoogleAuth.tsx) | [버튼과 안내](src/GoogleLoginEntry.tsx) · [Google 도구 로드](src/googleIdentity.ts). 서버가 꺼 둔 경우와 조회 실패를 비교해요. |
+| 처음 상황 선택 | [SurveyForm](src/SurveyForm.tsx) | [설문 수업](../docs/explain/03-survey-labels.md)에서 `STUDENT`가 어디에 쓰이는지 봐요. |
+| 날짜 이동, 메뉴와 보기 전환 | [TopBar](src/ui/components/TopBar.tsx) · [SidebarContent](src/ui/components/SidebarContent.tsx) | [PlannerApp](src/PlannerApp.tsx)의 `selectedDate`와 `viewMode`를 찾아요. |
+| 한 일정을 다른 형태로 보기 | [월간](src/ui/components/MonthView.tsx) · [주간](src/ui/components/WeekTimeGrid.tsx) · [모바일 하루](src/ui/components/MobileDayView.tsx) | [eventDay.ts](src/ui/utils/eventDay.ts)에서 자정에 끝나는 날을 확인해요. |
+| 새 일정 저장과 상세 보기 | [EventModal](src/ui/components/EventModal.tsx) · [InspectorDrawer](src/ui/components/InspectorDrawer.tsx) | [버튼에서 자바까지](../docs/explain/01-request-flow.md)에서 `handleSaveEvent`를 따라가요. |
+| 검색, 반복, 휴지통, 팀 약속, 파일 | [SearchModal](src/ui/components/SearchModal.tsx) · [CalendarTools](src/review/CalendarTools.tsx) | [기능별 요청 경로](../docs/explain/04-calendar-team.md)에서 궁금한 도구를 골라요. |
+| 팀에 가입하고 공유 범위 확인 | [TeamPage](src/TeamPage.tsx) | [/api/teams를 받는 코드](../src/main/java/com/planner/team/TeamController.java)와 [팀 약속 패널](src/review/TeamToolsPanel.tsx)을 비교해요. |
+| 할 일 추가와 완료 체크 | [TaskModal](src/ui/components/TaskModal.tsx) · [TasksView](src/ui/components/TasksView.tsx) | `handleSaveTask`가 바꾼 값을 어디에 보관하는지 `STORAGE_TASKS_KEY`로 검색해요. |
+| 프로필과 하루 기준량 | [ProfileModal](src/ui/components/ProfileModal.tsx) · [하단 표시](src/ui/components/BottomCapacityDock.tsx) | [calendarUtils](src/ui/utils/calendarUtils.ts)의 계산과 화면에 표시한 결과를 비교해요. |
+| 알림과 읽음 표시 | [NotificationBell](src/NotificationBell.tsx) · [추가 알림](src/review/RemindersPanel.tsx) | [알림 수업](../docs/explain/05-notifications.md)에서 1시간 전과 10분 전을 비교해요. |
+| 설정, 비밀번호, 라벨 | [SettingsPage](src/SettingsPage.tsx) · [LabelSettings](src/LabelSettings.tsx) | [설정 수업](../docs/explain/06-settings.md)에서 닉네임 변경을 따라가요. |
+| 추천 룰렛 | [RecommendPage](src/RecommendPage.tsx) · [roulette.ts](src/roulette.ts) | [추천 수업](../docs/explain/09-recommend.md)에서 추첨과 달력 저장을 구분해요. |
+| 면접 답과 연습 시간 | [InterviewPage](src/InterviewPage.tsx) · [InterviewPractice](src/InterviewPractice.tsx) | [면접 수업](../docs/explain/10-interview.md)에서 초안과 저장본을 비교해요. |
+| 목표와 단어 학습 | [GoalsPage](src/GoalsPage.tsx) · [links.ts](src/links.ts) | [목표 수업](../docs/explain/11-goals.md)에서 오늘과 목표일 차이를 봐요. |
+
+### 새로고침해도 남아 있다면 모두 서버에 저장된 걸까요?
+
+- **일정과 일정에 저장한 메모**는 서버가 관리해요. `/api/schedules/range`로 저장한 뒤 `/api/calendar`로 다시 받아요.
+- **할 일과 고정 메모**는 `PlannerApp.tsx`에서 브라우저의 `localStorage`에 저장해요. 같은 브라우저에선 새로고침해도 남지만 다른 기기에 자동으로 전송되지 않아요. 계정별로 나뉘지 않는 키도 있어요. 고정 메모에 ‘팀 공용’이 보여도 그것만으로 서버 공유를 뜻하지 않아요.
+- **면접 답 초안**은 [drafts.ts](src/drafts.ts)에서 탭과 회원별로 구분해요. 저장 완료와 로그아웃 시 처리도 함께 보세요.
+- **시안의 예시 데이터**는 [seedEvents](src/ui/data/seedEvents.ts)와 [seedTasks](src/ui/data/seedTasks.ts)에서 볼 수 있어요. 실제로 저장한 일정을 찾을 땐 [serverEvents](src/ui/data/serverEvents.ts)와 조회 응답을 먼저 확인해요.
+
+### 같은 기능처럼 보이는 파일이 두 개 있을 때
+
+[CalendarPage](src/CalendarPage.tsx), [ScheduleForm](src/ScheduleForm.tsx), [MenuPage](src/MenuPage.tsx)는 예전 화면을 공부할 때 참고해요. 지금 첫 달력에서 새 일정을 눌렀다면 `App → PlannerApp → EventModal` 순서로 찾아야 맞아요. 공통 부품은 다른 화면에서 계속 쓸 수 있으니 파일 이름만 보고 지우지 마세요.
+
 ## 이 폴더에서 쓰는 명령
 
 터미널에서 이 폴더(`frontend`)로 들어온 뒤에 적어요. Windows와 Mac이 같아요.
@@ -11,7 +76,7 @@
 | 명령 | 하는 일 | 언제 |
 | --- | --- | --- |
 | `npm install` | 화면에 필요한 것을 내려받아요. | 처음 한 번, 그리고 `package.json`이 바뀐 뒤 |
-| `npm run dev` | 화면을 켜요. 주소는 `http://localhost:5173`이에요. | 화면을 볼 때마다 |
+| `npm run dev` | 화면을 켜요. `Local` 옆 주소를 열어요. 보통 `http://localhost:5173`이고 이미 쓰이는 번호라면 5174 등으로 바뀌어요. | 화면을 볼 때마다 |
 | `npm test` | 화면 테스트를 돌려요. | 고친 뒤에 확인하고 싶을 때 |
 | `npm run lint` | 코드에 흔한 실수가 있는지 봐요. | 올리기 전에 |
 | `npm run build` | 사이트에 올릴 화면 파일을 만들어요. | 평소에는 깃허브가 대신 해요 |
@@ -22,7 +87,7 @@
 
 | 이름 | 들어 있는 것 |
 | --- | --- |
-| `src` | 화면 코드. `App.tsx`가 시작점이고, 화면마다 파일이 하나씩 있어요. |
+| `src` | 화면 코드. `main.tsx`부터 시작해서 여러 부품이 화면 하나를 구성해요. |
 | `tests` | 화면 테스트 |
 | `public` | 브라우저 탭의 작은 그림 같은 파일 |
 | `index.html` | 브라우저가 가장 먼저 여는 파일 |

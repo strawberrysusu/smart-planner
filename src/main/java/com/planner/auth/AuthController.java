@@ -9,27 +9,32 @@
 // [왜 필요한가요]
 // 이 파일이 없으면 사이트에 가입도 로그인도 할 수 없어요. 로그인하면 서버가 "이 번호표를 든
 // 사람은 몇 번 회원"이라고 기억해 두는데(세션), 그 번호표를 내주고 거두는 곳이 여기예요.
+// "이 기기에서 로그인 유지"를 고르면 브라우저를 닫아도 로그인이 남게 하는 쪽지(쿠키)도 여기서
+// 내주고 거둬요.
 //
 // [사이트에서 언제 실행되나요]
-// 주소는 전부 /api/auth 로 시작해요.
-// - 가입 화면에서 가입을 요청할 때: POST /api/auth/signup (frontend/src/SignupForm.tsx)
-// - 로그인 화면에서 로그인할 때: POST /api/auth/login (frontend/src/LoginForm.tsx)
-// - 화면이 열릴 때 "지금 누구로 로그인돼 있지?" 하고 물을 때: GET /api/auth/me (App.tsx)
-// - 로그아웃할 때: POST /api/auth/logout
-// - 글을 쓰는 동안 몇 분에 한 번: GET /api/auth/alive (frontend/src/api.ts)
+// 주소는 전부 /api/auth 로 시작해요. 화면 코드(frontend/src)에서 확인했어요.
+// - 가입 화면에서 가입을 요청할 때: POST /api/auth/signup (SignupForm.tsx)
+// - 로그인 화면에서 로그인할 때: POST /api/auth/login (LoginForm.tsx, api.ts 의 login)
+//   로그인 화면의 "로그인 유지" 체크 값이 rememberMe 로 같이 와요.
+// - 화면이 열릴 때 "지금 누구로 로그인돼 있지?" 하고 물을 때: GET /api/auth/me (api.ts)
+// - 로그아웃할 때: POST /api/auth/logout (App.tsx)
+// - 글을 쓰는 동안 몇 분에 한 번: GET /api/auth/alive (api.ts 의 noteUserActivity)
+// Google 로 로그인하는 길은 GoogleAuthController.java 가 따로 맡아요.
 //
 // [앞뒤로 이어지는 파일]
 // 브라우저 → 문지기들(config 폴더) → 이 파일 → AuthService(실제 일) / SignupValidator(가입 값 검사)
-// / LoginAttemptLimiter(로그인 시도 횟수 세기) / LoginSession(번호표에 적는 칸 이름)
+// / LoginAttemptLimiter(로그인 시도 횟수 세기) / SessionIssuer(로그인 번호표 내주기)
+// / PersistentLoginService(로그인 유지 쪽지) / LoginSession(번호표에 적는 칸 이름)
 //
 // [이 파일에 나오는 낯선 말]
-// - 요청(request): 브라우저가 서버에 보내는 "이거 해 주세요"예요.
-// - 응답(response): 서버가 브라우저에 돌려주는 답이에요.
 // - 상태 코드: 응답 맨 앞에 붙는 세 자리 번호예요. 200 잘 됐어요 / 201 새로 만들었어요 /
 //   204 잘 됐고 돌려줄 내용은 없어요 / 400 보낸 내용이 잘못됐어요 / 401 로그인이 필요해요 /
 //   409 이미 있는 것과 부딪혀요 / 429 너무 자주 시도했어요 / 500 서버 안에서 고장이 났어요
 // - 세션(HttpSession): 서버가 "이 번호표를 든 사람은 누구"라고 기억해 두는 보관함이에요.
-// - 쿠키: 브라우저가 들고 다니는 작은 쪽지예요. 로그인 번호표의 번호(JSESSIONID)가 여기에 적혀 있어요.
+// - 쿠키: 브라우저가 들고 다니는 작은 쪽지예요. 로그인 번호표의 번호가 여기에 적혀 있어요.
+// - 로그인 유지(기기 쪽지): 브라우저를 닫거나 30분이 지나도 로그인이 남게 하려고, 기기에 따로
+//   남겨 두는 쪽지예요. 서버는 쪽지 내용을 해시로 바꿔 장부(DB)에 적어 두고 비교해요.
 // - 해시(hash): 원래 값으로 되돌릴 수 없게 바꾼 값이에요. 비밀번호를 이렇게 바꿔서 저장해요.
 //
 // 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
@@ -44,28 +49,32 @@ package com.planner.auth;
 // - Value: 설정 파일의 값을 이 자리에 넣어 달라는 이름표(@Value)
 // - DataIntegrityViolationException: DB 의 "겹칠 수 없음" 같은 약속에 걸렸을 때 나는 예외
 // - HttpStatus, ResponseEntity: 200, 400 같은 번호에 이름을 붙인 목록 / 상태 코드와 내용을 함께 담는 응답 상자
-// - RestController, RequestMapping, GetMapping, PostMapping, RequestBody: 주소와 요청을 연결하는 이름표들
 // - TooManyAttempts: 429(너무 자주 시도함) 답을 만들어 주는 도구 (common 폴더)
 // - User: 회원 한 명(장부의 한 줄)
-// - HttpServletRequest, HttpSession: 요청 하나, 그리고 그 요청에 딸린 세션(번호표 보관함)
+// - HttpServletRequest, HttpServletResponse: 요청 하나, 그리고 그 요청에 돌려줄 답
+// 자바에 들어 있는 기본 도구예요.
 import java.time.Clock;
 import java.time.Duration;
 
+// 스프링이 만들어 둔 도구예요. 설정 값 넣기, DB 예외, 응답 번호와 응답 상자예요.
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+// 주소와 요청을 이어 주는 이름표들이에요.
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+// 아래부터는 우리 프로젝트 안의 파일이에요.
 import com.planner.common.TooManyAttempts;
 import com.planner.user.User;
 
+// 요청과 응답을 다루는 서블릿 도구예요.
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletResponse;
 
 // 가입, 로그인, 내 정보, 로그아웃 요청을 받는 곳이에요. 주소는 전부 /api/auth 로 시작해요.
 //
@@ -83,18 +92,22 @@ public class AuthController {
     private final LoginAttemptLimiter loginAttemptLimiter;
     // 지금 시각을 알려 주는 시계예요.
     private final Clock clock;
-    // 사람이 아무것도 하지 않아도 로그인이 남아 있는 시간 (server.servlet.session.timeout, 30분)
+    // "이 기기에서 로그인 유지" 쪽지를 만들고, 확인하고, 거두는 곳이에요.
+    private final PersistentLoginService devices;
+    // 사람이 아무것도 하지 않아도 로그인이 남아 있는 시간이에요. (server.servlet.session.timeout 설정, 30분)
     private final Duration idleLimit;
 
     // 생성자예요. 스프링이 서버를 켤 때 필요한 것들을 찾아서 넣어 줘요(생성자 주입).
     // (문법) @Value("${server.servlet.session.timeout:30m}") 은 "설정 파일의 이 이름 값을 넣어 줘요.
     // 설정에 없으면 30m(30분)을 써요"라는 뜻이에요.
     public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter, Clock clock,
-            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit) {
+            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit, PersistentLoginService devices) {
+        // 받은 것들을 위의 칸에 하나씩 넣어 둬요. (문법) this.x 는 "이 객체의 x 칸"이에요.
         this.authService = authService;
         this.loginAttemptLimiter = loginAttemptLimiter;
-        // 시계와 30분이라는 값도 나중에 쓰려고 칸에 넣어 둬요.
+        // 시계, 로그인 유지 도구, 30분이라는 값도 나중에 쓰려고 칸에 넣어 둬요.
         this.clock = clock;
+        this.devices = devices;
         this.idleLimit = idleLimit;
     }
 
@@ -103,15 +116,15 @@ public class AuthController {
     // ------------------------------------------------------------------------------
     // [하는 일] 하는 일은 없고, 30분이 몇 초인지만 알려 줘요.
     // [언제 불리나요] 화면은 사람이 글을 쓰는 동안 몇 분에 한 번 GET /api/auth/alive 를 불러요
-    //   (frontend/src/api.ts 의 noteTyping).
+    //   (frontend/src/api.ts 의 noteUserActivity).
     //   면접 답처럼 긴 글은 쓰는 동안 서버에 요청이 하나도 가지 않아서, 30분 로그아웃이
     //   쓰는 도중에 와 버렸어요 (Codex 3차 1번).
     // [받는 것] 없어요.
     // [돌려주는 것] 30분을 초로 바꾼 값. 화면은 이 값의 3분의 1(최대 5분)마다 한 번만 불러요.
     //
     // 이 메서드가 하는 일은 없어요. 문지기 2가 다른 요청과 똑같이 로그인과 30분을 검사하고,
-    // 사람이 한 요청이라 "마지막으로 한 시각"을 지금으로 바꿔요. 그래서 이 요청만 보내도
-    // 30분 시계가 다시 처음부터 세어져요.
+    // 사람이 한 요청이라 "마지막으로 한 시각"을 지금으로 바꿔요(문지기 4, LoginActivityInterceptor).
+    // 그래서 이 요청만 보내도 30분 시계가 다시 처음부터 세어져요.
     //
     // @GetMapping("/alive"): GET 요청(보여 주세요) 중 주소가 /api/auth/alive 인 것을 맡는다는 이름표예요.
     @GetMapping("/alive")
@@ -181,8 +194,11 @@ public class AuthController {
     // login: 로그인
     // ------------------------------------------------------------------------------
     // [하는 일] 이메일과 비밀번호가 맞으면 로그인 번호표(세션)를 내줘요.
+    //   "로그인 유지"를 골랐으면 기기에 남는 쪽지(쿠키)도 같이 내줘요.
     // [언제 불리나요] 주소가 /api/auth/login 인 POST 요청이 오면 실행돼요.
-    // [받는 것] request = 이메일과 비밀번호(LoginRequest), httpRequest = 요청 자체(세션과 접속 주소를 알아내는 데 써요)
+    // [받는 것] request = 이메일, 비밀번호, 로그인 유지 체크 값(LoginRequest)
+    //   httpRequest = 요청 자체(세션과 접속 주소를 알아내는 데 써요)
+    //   response = 돌려줄 답 자체(쪽지를 실어 보낼 때 써요)
     // [돌려주는 것] 잘 됐을 때 200 과 회원 정보. 안 됐을 때 400, 401(로그인이 필요해요), 429 와 안내 문장.
     // [예로 따라가 보기]
     //   이메일 "a@example.com", 비밀번호를 틀리게 넣었다면
@@ -190,7 +206,8 @@ public class AuthController {
     //   3) AuthService 의 login 이 null 을 돌려줘요.
     //   4) 그래서 401 과 "이메일 또는 비밀번호가 올바르지 않습니다." 문장이 돌아가요.
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest httpRequest,
+            HttpServletResponse response) {
         // 이메일이나 비밀번호가 비어 있으면 400 으로 돌려보내요.
         // (문법) || 는 "또는"이에요. 하나라도 비어 있으면 전체가 맞아요. isBlank() 는 공백뿐인 글자도 빈 것으로 봐요.
         if (request == null || request.email() == null || request.email().isBlank()
@@ -213,80 +230,74 @@ public class AuthController {
         // 없는 이메일이든 틀린 비밀번호든 똑같은 문장으로 답해요. 어느 쪽이 틀렸는지 알려 주지 않아요.
         // 알려 주면 남이 "이 이메일은 가입돼 있구나" 하고 알아낼 수 있어서예요.
         User user = authService.login(request.email(), request.password());
+        // 이메일이 없거나 비밀번호가 틀려서 null 이 돌아왔으면 401 이에요.
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new MessageResponse("이메일 또는 비밀번호가 올바르지 않습니다."));
         }
 
-        // 로그인에 성공했어요. 이 이메일의 실패 횟수를 지우고, 세션(번호표)을 새로 만들어요.
+        // 로그인에 성공했어요. 이 이메일의 실패 횟수를 지우고, 번호표(세션)를 새로 내줘요.
         loginAttemptLimiter.loginSucceeded(email, ip);
-        startSession(httpRequest, user);
+        // SessionIssuer 가 예전 세션을 버리고 새 세션을 만들어요. 남이 미리 쥐여 준 번호표로 로그인되는 일을 막아요.
+        // 로그인 유지를 골랐으면(Boolean.TRUE.equals 는 값이 비어 있어도 안전하게 true/false 로 읽어요)
+        // 기기 쪽지를 새로 만들고, 예전에 쓰던 쪽지는 거둬요. Google 로그인도 같은 SessionIssuer 를 써요.
+        SessionIssuer.start(user, Boolean.TRUE.equals(request.rememberMe()), httpRequest, response, devices, clock);
         return ResponseEntity.ok(UserResponse.from(user));
     }
 
     // ------------------------------------------------------------------------------
     // me: 지금 로그인한 사람이 누구인지
     // ------------------------------------------------------------------------------
-    // [하는 일] 번호표(세션)에 적힌 회원 번호로 회원을 찾아서 돌려줘요.
+    // [하는 일] 지금 요청이 누구 것인지 알아내서, 그 회원을 장부(DB)에서 찾아 돌려줘요.
     // [언제 불리나요] 주소가 /api/auth/me 인 GET 요청이 오면 실행돼요. 화면이 열릴 때 로그인 상태를 알려고 불러요.
-    // [받는 것] httpRequest = 요청 자체 (여기에 번호표가 딸려 와요)
+    //   다른 탭에서 계정이 바뀌었다는 409 를 받았을 때도 화면이 다시 맞추려고 불러요.
+    // [받는 것] httpRequest = 요청 자체 (로그인 확인 문지기가 알아낸 회원 번호가 여기에 딸려 있어요)
     // [돌려주는 것] 로그인했으면 200 과 회원 정보, 아니면 401 과 "로그인이 필요합니다."
     @GetMapping("/me")
     public ResponseEntity<?> me(HttpServletRequest httpRequest) {
-        // 번호표에 적힌 회원 번호를 꺼내요. 번호표가 없으면 null 이에요.
+        // 문지기(로그인 확인)가 요청에 적어 둔 회원 번호를 꺼내요. 로그인 전이면 null 이에요.
         Long userId = LoginSession.getUserId(httpRequest);
+        // 번호를 찾지 못했을 때를 대비해 user 는 먼저 비워 둬요. (문법) null 은 "비어 있음"이에요.
         User user = null;
         if (userId != null) {
             // 번호가 있으면 장부(DB)에서 그 회원을 찾아요. 없으면 null 이 돌아와요.
             user = authService.findUser(userId);
         }
 
-        // 로그인하지 않았거나, 세션에 적힌 회원이 DB 에서 사라졌으면 401 이에요.
-        // 번호표가 남아 있을 수 있으니 같이 지워요.
+        // 로그인하지 않았거나, 로그인 정보에 적힌 회원이 DB 에서 사라졌으면 401 이에요.
+        // 남아 있는 번호표가 있으면 같이 지워요.
         if (user == null) {
-            endSession(httpRequest);
+            // getSession(false) 는 "세션이 없으면 새로 만들지 말고 null 을 달라"는 뜻이에요. end 가 null 도 알아서 넘겨요.
+            LoginSession.end(httpRequest.getSession(false));
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new MessageResponse("로그인이 필요합니다."));
         }
 
+        // 회원을 찾았으니 200 과 회원 정보를 돌려줘요.
         return ResponseEntity.ok(UserResponse.from(user));
     }
 
     // ------------------------------------------------------------------------------
     // logout: 로그아웃
     // ------------------------------------------------------------------------------
-    // [하는 일] 세션(번호표)을 없애요.
-    // [언제 불리나요] 주소가 /api/auth/logout 인 POST 요청이 오면 실행돼요.
+    // [하는 일] 세션(번호표)을 없애고, 이 기기의 "로그인 유지" 쪽지가 있으면 그것도 거둬요.
+    // [언제 불리나요] 주소가 /api/auth/logout 인 POST 요청이 오면 실행돼요. 화면 App.tsx 의 로그아웃에서 불러요.
+    // [받는 것] httpRequest = 요청 자체, response = 돌려줄 답 자체(쪽지를 지우라고 알릴 때 써요)
     // [돌려주는 것] 204(잘 됐고 돌려줄 내용은 없어요). 그래서 ResponseEntity<Void> 예요.
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(HttpServletRequest httpRequest) {
-        endSession(httpRequest);
+    public ResponseEntity<Void> logout(HttpServletRequest httpRequest, HttpServletResponse response) {
+        // 이 요청의 로그인을 확인해 준 쪽지(기기)가 무엇인지 알아내요. 로그인 확인 문지기가 요청에 적어 둔 것이에요.
+        // 쪽지로 로그인한 요청이 아니라 번호표만 쓴 경우에는 hash 가 null 이에요.
+        // 이 쪽지는 CSRF 확인과 계정 일치 확인을 마친 뒤의 요청에서만 꺼내서 써요.
+        String hash = LoginSession.principal(httpRequest).deviceHash();
+        // 쪽지가 있으면 장부에서 그 쪽지를 못 쓰게 하고(revoke), 브라우저에는 쪽지를 지우라고 알려요.
+        if (hash != null) {
+            devices.revoke(hash);
+            // 값을 null 로 주면 쪽지를 지우라는 답이 나가요. (문법) null 은 "비어 있음"이에요.
+            devices.writeCookie(httpRequest, response, null);
+        }
+        // 세션이 있으면 없애요. 서버가 기억하던 "이 번호표는 몇 번 회원"이 지워져요.
+        LoginSession.end(httpRequest.getSession(false));
+        // 204 로 답해요. 돌려줄 내용은 없어요.
         return ResponseEntity.noContent().build();
     }
-
-    // 로그인에 성공했을 때 세션을 새로 만들어요. 이 파일 안에서만 쓰는 도우미라서 private 이에요.
-    // (문법) private 은 "이 클래스 안에서만 쓸 수 있음"이에요.
-    private void startSession(HttpServletRequest httpRequest, User user) {
-        // 예전 세션이 있으면 버려요. 남이 미리 쥐여 준 번호표로 로그인되는 일을 막아요.
-        endSession(httpRequest);
-
-        // 새 세션을 만들고, 이 세션의 주인이 몇 번 회원인지 적어 둬요.
-        // 이때 브라우저에는 새 번호표(JSESSIONID 쿠키)가 나가요.
-        // 로그인 판 번호와 "사람이 마지막으로 무언가를 한 시각"도 적어요 (LoginSession, LoginCheckInterceptor 참고).
-        // getSession(true) 는 "세션이 없으면 새로 만들어 달라"는 뜻이에요.
-        HttpSession session = httpRequest.getSession(true);
-        session.setAttribute(LoginSession.USER_ID, user.getId());
-        session.setAttribute(LoginSession.SESSION_VERSION, user.getSessionVersion());
-        session.setAttribute(LoginSession.LAST_ACTIVE, clock.millis());
-    }
-
-    // 세션이 있으면 없애요. 서버가 기억하던 "이 번호표는 몇 번 회원"이 지워져요.
-    private void endSession(HttpServletRequest httpRequest) {
-        // false 는 "세션이 없으면 새로 만들지 말고 null 을 달라"는 뜻이에요. 지우려고 새로 만들 필요는 없으니까요.
-        HttpSession session = httpRequest.getSession(false);
-        if (session != null) {
-            // invalidate 는 세션을 없애요. 이 번호표로는 더 이상 로그인 상태가 아니에요.
-            session.invalidate();
-        }
-    }
-
 }

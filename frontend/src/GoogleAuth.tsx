@@ -1,0 +1,155 @@
+// 이 파일 한눈에 보기: GoogleAuth.tsx
+//
+// Google 버튼이 준비되는 과정이에요. 같은 부품을 두 화면에서 서로 다른 목적으로 사용해요.
+// LoginForm → purpose가 login이면 로그인하거나 새 계정을 만들어요. 이미 있는 이메일은 설정에서 연결해야 해요.
+// SettingsPage → purpose가 link이면 로그인한 회원의 계정에 Google을 연결해요. 새 로그인으로 바꾸지 않아요.
+//
+// 순서를 따라가 보세요. ① 설정을 확인해요. ② 사용자가 눌렀을 때만 Google 도구를 불러와요.
+// ③ 서버가 이번 시도에 발급한 표시(nonce)를 받아 버튼을 그려요. ④ 계정 선택 뒤 Google이 돌려주는
+// 확인 자료(credential)를 서버에 보내요. 진위와 회원 일치 여부는 auth/GoogleAuthController 쪽에서 검사해요.
+// 설정이 꺼져 있으면 안내만 보이고 ②로 가지 않아요. 이 경우 이메일 로그인을 사용할 수 있어요.
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { getCurrentUserId, googleConfig, googleLink, googleLogin, googleNonce, googleStatus, type User } from './api'
+import { loadGoogleIdentity, renderGooglePopup } from './googleIdentity'
+import { GoogleEntryButton, UnavailableGoogleLogin } from './GoogleLoginEntry'
+
+// |로 나눈 두 가지 입력 중 어느 것을 쓸지는 purpose로 구별해요. 로그인에는 체크 값과 결과를 받을 함수가 필요하고
+// 연결에는 어떤 회원의 설정 창인지 나타낼 번호가 필요해요. 타입은 실수로 두 가지를 섞어 쓰는 걸 줄여 줘요.
+type Props = { purpose: 'login'; rememberMe: boolean; onLoggedIn: (user: User) => void; onBusyChange: (busy: boolean) => void }
+  | { purpose: 'link'; userId: number }
+type Stage = 'idle' | 'preparing' | 'ready' | 'sending' | 'error' | 'linked'
+
+export default function GoogleAuth(props: Props) {
+  const [clientId, setClientId] = useState<string | null>(null)
+  const [configError, setConfigError] = useState('')
+  const [reload, setReload] = useState(0)
+  // stage는 지금 어떤 내용을 보여 줄지 정해요. 준비 전 idle → 준비 중 preparing → 선택 가능 ready →
+  // 서버로 보내는 중 sending 순으로 바뀌어요. 연결이 끝나면 linked, 실패하면 error를 통해 재시도 버튼을 보여 줘요.
+  const [stage, setStage] = useState<Stage>('idle')
+  const [error, setError] = useState('')
+  // host.current는 아래 div의 실제 화면 요소를 가리켜요. 구글 도구가 버튼을 그릴 자리예요.
+  // generation은 발급한 시도 번호, latest는 가장 최근 화면에서 받은 값이에요. 화면을 다시 그려도 번호를 유지해요.
+  const host = useRef<HTMLDivElement>(null)
+  const generation = useRef(0)
+  const latest = useRef(props)
+  const expectedId = props.purpose === 'link' ? props.userId : null
+  // 팝업을 연 후 변경한 로그인 유지 값도 반영한다. 이전 화면·버튼의 콜백은 무효다.
+  useLayoutEffect(() => { latest.current = props })
+  useLayoutEffect(() => () => { generation.current++ }, [expectedId])
+
+  useEffect(() => {
+    let active = true
+    // 설정 조회에 실패한 경우와 정상 조회했지만 꺼져 있는 경우를 구분해요. 전자는 다시 확인할 수 있게 해요.
+    // await 앞뒤로 계정이 달라질 수 있어요. 예전 계정의 연결 상태를 새 회원에게 보여 주지 않도록 번호도 비교해요.
+    async function load() {
+      const result = await googleConfig()
+      if (!active || getCurrentUserId() !== expectedId) return
+      if (!result.ok || typeof result.data?.enabled !== 'boolean') {
+        setConfigError(result.message || '로그인 옵션을 확인하지 못했어요.')
+        return
+      }
+      const id = result.data.enabled && typeof result.data.clientId === 'string' ? result.data.clientId.trim() : ''
+      if (result.data.enabled && !id) {
+        setConfigError('Google 로그인 설정을 확인하지 못했어요.')
+        return
+      }
+      if (id && expectedId !== null) {
+        const status = await googleStatus()
+        if (!active || getCurrentUserId() !== expectedId) return
+        if (!status.ok || typeof status.data?.linked !== 'boolean') {
+          setConfigError(status.message || 'Google 연결 상태를 확인하지 못했어요.')
+          return
+        }
+        if (status.data.linked) setStage('linked')
+      }
+      setClientId(id)
+    }
+    void load()
+    return () => { active = false }
+  }, [expectedId, reload])
+
+  async function start() {
+    if (!clientId || !host.current || getCurrentUserId() !== expectedId) return
+    // 처음 누르면 1번, 새로 시도하면 2번이에요. 뒤늦게 1번 팝업에서 답이 와도 current()가 거짓이면 버려요.
+    // ++가 앞에 있어 번호를 먼저 1 늘린 뒤 변수에 담아요. current는 그때의 seq를 기억하는 작은 함수예요.
+    const seq = ++generation.current
+    const current = () => generation.current === seq && getCurrentUserId() === expectedId
+    host.current.replaceChildren()
+    setError('')
+    setStage('preparing')
+    // 실패한 버튼과 번호를 정리해요. 안내를 보여 준 뒤 다시 누르면 새로운 시도로 시작할 수 있어요.
+    function fail(message: string) {
+      if (!current()) return
+      generation.current++
+      host.current?.replaceChildren()
+      setError(message)
+      setStage('error')
+    }
+    // 아래에서 renderGooglePopup에 넘겨 두는 콜백이에요. 여기 정의했다고 바로 로그인되지는 않아요.
+    // 연결 성공(204)에는 응답 본문이 없어요. 로그인 성공(200)은 받은 회원 정보를 부모 화면에 전달해야 해요.
+    async function accept(credential: string) {
+      if (!current()) return
+      if (!credential) return fail('Google 계정 확인을 마치지 못했어요. 다시 시도해 주세요.')
+      setStage('sending')
+      host.current?.replaceChildren()
+      const context = latest.current
+      if (context.purpose === 'login') {
+        context.onBusyChange(true)
+        const result = await googleLogin(credential, context.rememberMe)
+        if (!current()) return
+        context.onBusyChange(false)
+        if (result.ok && result.data !== null) context.onLoggedIn(result.data)
+        else fail(result.message || 'Google 로그인에 실패했어요.')
+      } else {
+        const result = await googleLink(credential)
+        if (!current()) return
+        if (result.ok && result.status === 204) setStage('linked')
+        else fail(result.message || 'Google 계정을 연결하지 못했어요.')
+      }
+    }
+    try {
+      // SDK는 외부 서비스가 제공하는 도구 모음이에요. 준비한 버튼이 이 요청과 짝을 이루도록 nonce를 함께 넘겨요.
+      // 도구 다운로드에 실패하면 catch가 안내하고, 서버가 거절하면 result.ok를 확인한 뒤 fail을 호출해요.
+      const sdk = await loadGoogleIdentity()
+      if (!current()) return
+      const result = await googleNonce(props.purpose)
+      if (!current() || !host.current) return
+      if (!result.ok || !result.data?.nonce) return fail(result.message || '인증을 준비하지 못했어요. 다시 시도해 주세요.')
+      setStage('ready')
+      renderGooglePopup(sdk, host.current, clientId, result.data.nonce, accept)
+    } catch (err) {
+      fail(err instanceof Error ? err.message : 'Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.')
+    }
+  }
+
+  // JSX의 {조건 && 화면}은 조건이 참일 때만 그려요. 아래에서 ready일 때는 우리가 만든 진입 버튼을 숨기고
+  // host 자리에 Google이 실제로 그린 버튼을 남겨요. reload를 올리면 같은 계정에서도 설정을 다시 확인해요.
+  const link = props.purpose === 'link'
+  if (configError) {
+    const retry = <button type="button" className="btn-secondary" onClick={() => { setConfigError(''); setClientId(null); setReload(n => n + 1) }}>{link ? '연결 상태 다시 확인' : '로그인 옵션 다시 확인'}</button>
+    return link ? <div className="google-auth"><p className="error" role="alert">{configError}</p>{retry}</div>
+      : <UnavailableGoogleLogin hint={configError} error retry={retry} />
+  }
+  if (!clientId) return link ? null : <UnavailableGoogleLogin hint={clientId === null ? 'Google 로그인 사용 여부를 확인하고 있어요.' : '지금은 Google 로그인을 사용할 수 없어요. 이메일로 로그인해 주세요.'} />
+  return (
+    <section className={link ? 'panel google-auth' : 'google-auth'} aria-label={link ? 'Google 계정 연결' : 'Google 로그인'}>
+      {link && <h2>Google 계정 연결</h2>}
+      {!link && stage !== 'ready' && <GoogleEntryButton onClick={start} disabled={stage !== 'idle'} />}
+      <div className="google-button-host" ref={host} />
+      {stage !== 'linked' && <p className="sub small">{link ? '현재 회원과 이메일이 같은 본인 Google 계정을 선택하세요. 연결해도 기존 비밀번호는 바뀌지 않아요.'
+        : '처음이면 Google 계정으로 가입돼요. 기존 이메일 회원은 먼저 비밀번호로 로그인한 뒤 설정에서 연결하세요.'}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {stage === 'linked' ? <p role="status">Google 계정이 연결되어 있어요.</p> : <>
+        {stage === 'preparing' && <p role="status">Google 버튼을 준비하고 있어요.</p>}
+        {stage === 'sending' && <p role="status">Google 계정을 확인하고 있어요.</p>}
+        {stage === 'ready' && <p className="sub small">위 버튼에서 계정을 선택하세요. 팝업을 닫았거나 버튼이 보이지 않으면 새로 불러올 수 있어요.</p>}
+        {((link && stage === 'idle') || stage === 'ready' || stage === 'error') && (
+          <button type="button" className="btn-secondary" onClick={start}>
+            {stage === 'error' ? '다시 시도' : stage === 'ready' ? '버튼 새로 불러오기' : 'Google 계정 연결하기'}
+          </button>
+        )}
+      </>}
+    </section>
+  )
+}

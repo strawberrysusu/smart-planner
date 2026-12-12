@@ -56,6 +56,13 @@ import com.planner.user.UserRepository;
 public class AuthService {
 
     // 회원 장부(DB)에서 꺼내고 적어 넣는 창고 담당이에요.
+    // [이 한 줄을 왼쪽부터 읽어 보세요]
+    // private   이 클래스 안의 코드가 직접 쓰는 칸이에요. 다른 클래스에서는 서비스의 메서드로 일을 부탁해요.
+    // final     생성자에서 한 번 정한 뒤 이 칸에 다른 저장소를 다시 대입할 수 없어요. DB 내용은 바꿀 수 있어요.
+    // UserRepository   칸에 어떤 종류의 값이 들어올 수 있는지 정한 타입이에요. 선언은 user 폴더에 있어요.
+    // userRepository   이 칸에 붙인 이름이에요. 첫 글자가 소문자인 건 자바에서 흔히 쓰는 이름 짓기 관례예요.
+    // ;         여기서 선언 한 문장이 끝나요. 줄바꿈을 해도 세미콜론이 나올 때까지 이어 쓸 수 있어요.
+    // 이 줄만으로 회원을 찾지는 않아요. 아래 생성자가 칸을 채우고 login 안의 findByEmail에서 실제로 조회해요.
     private final UserRepository userRepository;
     // 비밀번호를 해시로 바꾸고 비교하는 도구예요.
     private final PasswordEncoder passwordEncoder;
@@ -67,6 +74,8 @@ public class AuthService {
 
     // 생성자예요. 스프링이 서버를 켤 때 창고 담당과 비밀번호 도구를 찾아서 넣어 줘요(생성자 주입).
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+        // 오른쪽은 생성자가 방금 전달받은 값, 왼쪽 this.는 '지금 만드는 AuthService 자신의 칸'이에요.
+        // 스프링이 필요한 저장소를 준비해서 건네는 과정을 의존성 주입이라고 해요. 회원 데이터 복사는 일어나지 않아요.
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         // 아무 비밀번호나 하나 해시로 바꿔 둬요. 로그인 때 가짜 비교용으로 쓰려고 미리 만들어 두는 거예요.
@@ -146,6 +155,9 @@ public class AuthService {
         }
 
         // 3단계. 장부에서 이 이메일의 회원을 찾아요. 없을 수 있어서 Optional 로 돌아와요.
+        // 예를 들어 "  A@Example.com "을 입력하면 normalized에는 "a@example.com"이 들어 있어요.
+        // 결과가 0명이어도 정상적인 조회예요. Optional<User>는 '회원 하나가 있거나 비어 있음'을 표현해요.
+        // 아래 isEmpty()에서 비어 있을 때 먼저 끝내므로 그 다음 found.get()은 꺼낼 회원이 있을 때만 실행돼요.
         Optional<User> found = userRepository.findByEmail(normalized);
         if (found.isEmpty()) {
             // 위와 같은 이유로 가짜 비교를 하고 null 을 돌려줘요.

@@ -22,7 +22,8 @@
 //
 // [앞뒤로 이어지는 파일]
 // WebConfig(문지기를 세우는 곳) → 이 파일(문지기 1) → 문지기 2 LoginCheckInterceptor
-// → 문지기 3 AccountMatchInterceptor → 통과하면 각 컨트롤러.
+// → 문지기 3 AccountMatchInterceptor → 문지기 4 LoginActivityInterceptor → 담당 컨트롤러.
+// 주소별로 생략되는 단계도 있어요. 예를 들어 이메일 로그인은 이 파일의 검사만 거쳐요(WebConfig 참고).
 // 이 파일이 부르는 우리 파일은 없어요. 화면 쪽 짝은 frontend/src/api.ts 예요.
 //
 // [이 파일에 나오는 낯선 말]

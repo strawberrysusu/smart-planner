@@ -1,8 +1,20 @@
+// 이 파일 한눈에 보기: main.tsx
+//
+// 처음 사이트를 열 때 브라우저가 실행할 화면 코드의 출발점이에요. index.html의 script에서 이 파일로 와요.
+// 브라우저가 화면을 표시하는 첫 단계를 자바의 main처럼 찾아보세요. 서버는 별개로 SmartPlannerApplication에서 켜요.
+// .tsx는 데이터의 종류를 적는 TypeScript에 화면 모양을 표현하는 JSX(<App /> 등)를 함께 쓰는 파일이에요.
+// import는 이미 작성된 도구를 가져와요. './'는 이 파일이 있는 폴더에서 찾는다는 뜻이에요.
+// 이름을 붙이지 않고 index.css만 가져오면 공통 색상·글꼴 같은 규칙이 적용돼요.
+
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 
+// index.html 안의 id="root"인 빈 div를 찾아 React가 관리할 자리로 정해요. render는 그 자리에 화면을 그려요.
+// getElementById는 못 찾으면 null을 줘요. 여기 붙은 !는 개발자가 해당 칸이 있다고 타입 검사기에 알려 주는 표시예요.
+// 실제로 칸을 만들어 주지는 않아요. id를 바꿨다면 양쪽이 같은지 봐야 해요.
+// StrictMode는 개발 중 놓치기 쉬운 문제를 찾도록 추가 검사를 해요. 다음 파일 App.tsx의 useEffect 정리도 이때 중요해요.
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />

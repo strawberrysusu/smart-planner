@@ -7,17 +7,19 @@
 // 주문 받는 직원(CalendarController)이 넘겨준 주문서를 보고, 규칙대로 장부(DB)를 읽고 적어요.
 //
 // [왜 필요한가요]
-// 규칙(하루 50개 제한, 지난 시각 알림 거절, 다른 화면과 부딪힘 막기)을 한 곳에 모아 두려고요.
-// 이 파일이 없으면 컨트롤러마다 규칙이 흩어지고, 같은 규칙을 다르게 지키는 실수가 생겨요.
+// 규칙(하루 50개 제한, 지난 시각 알림 거절, 일정 기간 검사, 다른 화면과 부딪힘 막기)을 한 곳에
+// 모아 두려고요. 이 파일이 없으면 규칙이 여기저기 흩어지고, 같은 규칙을 다르게 지키는 실수가 생겨요.
 //
 // [사이트에서 언제 실행되나요]
 // 달력 화면이 요청을 보내면 CalendarController 가 받아서 이 파일의 메서드를 불러요.
 // 어떤 버튼이 어떤 메서드를 부르는지는 CalendarController 에서 확인할 수 있어요.
+// 일정 파일 가져오기(IcalExchange)와 반복 일정 만들기(RepeatService)도 일정을 만들 때
+// 이 파일의 createSchedule 을 불러요.
 //
 // [앞뒤로 이어지는 파일]
-// CalendarController → 이 파일 → UserRepository, LabelRepository, DayLabelRepository,
-// ScheduleRepository (모두 DB 창고 담당). 틀렸을 때는 CalendarRuleException 으로 알려요.
-// 라벨 지우기를 맡은 LabelService 도 이 파일과 같은 회원 줄을 잠가요.
+// CalendarController, IcalExchange, RepeatService → 이 파일 → UserRepository, LabelRepository,
+// DayLabelRepository, ScheduleRepository (모두 DB 창고 담당). 틀렸을 때는 CalendarRuleException 으로
+// 알려요. 라벨 지우기를 맡은 LabelService 도 이 파일과 같은 회원 줄을 잠가요.
 //
 // [이 파일에 나오는 낯선 말]
 // - 서비스(@Service): 실제 규칙을 처리하는 곳이라는 이름표예요.
@@ -35,7 +37,7 @@ package com.planner.calendar;
 
 // [가져오기(import)]
 // 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
-// - Clock: 지금이 몇 시인지 알려 주는 시계 (자바 기본 도구)
+// - Clock: 지금이 몇 시인지 알려 주는 시계. ChronoUnit: 날짜 사이의 일수를 세는 도구 (자바 기본 도구)
 // - LocalDate / LocalTime / LocalDateTime / YearMonth: 날짜 / 시각 / 날짜와 시각 / 연도와 달을 담는 상자
 // - HttpStatus: 200, 400 같은 응답 번호에 이름을 붙여 둔 목록 (스프링)
 // - CalendarResponses.***: 화면에 돌려줄 답의 양식들 (같은 폴더의 CalendarResponses 안에 있어요)
@@ -45,6 +47,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -105,9 +108,21 @@ public class CalendarService {
 
     // 일정을 만들거나 고칠 때 쓰는 값 (컨트롤러가 검사하고 글자를 날짜·시각으로 바꾼 뒤)
     // (문법) record 는 데이터를 담기만 하는 간단한 클래스예요. 칸 이름만 적으면 나머지는 자바가 만들어 줘요.
-    // 칸: 날짜, 시작 시각, 끝 시각(없을 수 있음), 제목, 알림(몇 분 전, 없을 수 있음), 나만 보기 여부
-    public record ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes, boolean privateToMe) {
+    // 칸: 시작 날짜, 종료 날짜(없을 수 있음 = 하루짜리나 예전 방식), 시작 시각, 끝 시각(없을 수 있음), 제목,
+    // 알림(몇 분 전, 없을 수 있음), 나만 보기 여부, 부가 내용 Schedule.Details(메모·주소·회의 주소·색, 없을 수 있음)
+    public record ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
+            Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
+        // 아래 두 개는 칸이 적은 모양으로도 만들 수 있게 해 주는 생성자예요. 빠진 칸은 null(비어 있음)로 채워서
+        // 맨 위의 전체 칸 생성자를 불러요. 첫째는 부가 내용이 없는 모양이에요.
+        public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
+                Integer remindMinutes, boolean privateToMe) {
+            this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, null);
+        }
+        // 둘째는 종료 날짜까지 없는 예전 모양이에요.
+        public ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
+                Integer remindMinutes, boolean privateToMe) {
+            this(date, null, startTime, endTime, title, remindMinutes, privateToMe);
+        }
     }
 
     // ------------------------------------------------------------------------------
@@ -119,9 +134,10 @@ public class CalendarService {
     // [돌려주는 것] 달, 라벨들, 날짜 라벨들, 일정들을 담은 MonthResponse(답 양식)
     //
     // 한 달 치 내 캘린더: 내 라벨 목록, 그 달의 날짜 라벨, 그 달의 일정.
-    // 일정에는 지난달 마지막 날 밤에 시작해서 이달 1일 새벽까지 이어지는 일정(아래 endsNextDay)도 같이 넣는다 (독립 리뷰 E6).
-    // 화면은 그 일정을 1일에 "(전날부터) ~ 07:00"으로 그린다. 예전에는 11월 30일 밤에 시작한 나이트 근무가 12월 달력에 오지 않아서
-    // 12월 1일 새벽에 일하는 중인데도 아무것도 보이지 않았다. 달 안의 다음 날(17일 밤 → 18일)은 화면이 같은 목록에서 찾아 그린다
+    // 일정은 시작한 달에 관계없이 이달과 겹치면 원본 한 건을 보낸다.
+    //
+    // @Transactional(readOnly = true): 읽기만 하는 묶음이라는 표시예요. 이 안에서는 DB 를 고치지 않아요.
+    @Transactional(readOnly = true)
     public MonthResponse month(Long userId, YearMonth yearMonth) {
         // 그 달의 첫날(예: 12월 1일)과 마지막 날(12월 31일)이에요. 읽을 범위를 정하는 데 써요.
         LocalDate start = yearMonth.atDay(1);
@@ -138,19 +154,20 @@ public class CalendarService {
         for (DayLabel dayLabel : dayLabelRepository.findByUserIdAndLabelDateBetween(userId, start, end)) {
             dayLabels.add(DayLabelResponse.from(dayLabel));
         }
-        // 3단계. 일정을 읽어요. 지난달 마지막 날부터 읽는다 (같은 색인으로 하루만 더 읽는다). 그날 것은 1일로 이어지는 일정만 남긴다
-        // (색인은 DB 가 찾기를 빠르게 하려고 미리 만들어 두는 목차예요)
+        // 3단계. 이 달과 겹치는 일정을 읽어요. 이달에 시작한 것뿐 아니라, 지난달에 시작해서 이달로 이어지는
+        // 여러 날 일정과 지난달 마지막 날 밤에 시작해 새벽까지 가는 일정도 한 건씩 들어와요(ScheduleRepository 의
+        // findForMonth). 내 회원 번호 하나만 List.of(userId) 로 넘겨요.
         List<ScheduleResponse> schedules = new ArrayList<>();
-        for (Schedule schedule : scheduleRepository
-                .findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(userId, start.minusDays(1), end)) {
-            // 이 일정이 지난달 날짜인데, 다음 날 새벽까지 이어지지도 않으면 이 달과 상관이 없으니 건너뛰어요.
-            // (문법) continue 는 "이번 차례는 여기서 끝내고 다음 차례로 간다"예요. ! 는 "아니다"예요.
-            if (schedule.getScheduleDate().isBefore(start) && !endsNextDay(schedule)) {
-                continue;
-            }
+        List<Schedule> rows = scheduleRepository.findForMonth(List.of(userId), start, end);
+        for (Schedule schedule : rows) {
             schedules.add(ScheduleResponse.from(schedule));
         }
-        // 4단계. 달 글자("2026-12")와 모은 것들을 답 양식 하나에 담아서 돌려줘요.
+        // 4단계. 지난달에 시작한 여러 날 일정은 시작한 날이 이달 밖이라 위 2단계에 그 날짜의 라벨이 없어요.
+        // 그 시작 날짜의 라벨(originLabelsForMonth)을 더해서, 이달 화면에서도 일정에 라벨 색이 이어지게 해요.
+        for (DayLabel origin : scheduleRepository.originLabelsForMonth(rows, userId, start)) {
+            dayLabels.add(DayLabelResponse.from(origin));
+        }
+        // 5단계. 달 글자("2026-12")와 모은 것들을 답 양식 하나에 담아서 돌려줘요.
         return new MonthResponse(yearMonth.toString(), labels, dayLabels, schedules);
     }
 
@@ -158,7 +175,7 @@ public class CalendarService {
     // endsNextDay: 다음 날 새벽까지 이어지는 일정인가
     // ------------------------------------------------------------------------------
     // [하는 일] 일정이 밤을 넘겨 다음 날까지 이어지는지 알려 줘요. 맞으면 true, 아니면 false 예요.
-    // [언제 불리나요] 위의 month 가 지난달 마지막 날의 일정을 남길지 버릴지 정할 때 불러요.
+    // [언제 불리나요] 이 파일에서는 부르지 않아요. 팀 캘린더 쪽에서도 같은 규칙을 쓸 수 있게 열어 둔 메서드예요.
     // [예] 22:00 ~ 07:00 은 true, 23:00 ~ 00:00 은 false, 끝나는 시각이 없으면 false
     //
     // 다음 날 새벽까지 이어지는 일정인지: 끝나는 시각이 시작보다 이르다 (나이트 근무 22:00 ~ 07:00).
@@ -270,8 +287,9 @@ public class CalendarService {
     // ------------------------------------------------------------------------------
     // createSchedule: 일정 만들기
     // ------------------------------------------------------------------------------
-    // [하는 일] 새 일정을 저장해요. 제한(하루 50개, 모두 5000개)과 알림 시각을 먼저 확인해요.
+    // [하는 일] 새 일정을 저장해요. 기간, 제한(하루 50개, 모두 5000개), 알림 시각을 먼저 확인해요.
     // [언제 불리나요] 일정을 새로 추가하는 요청이 오면 CalendarController 가 불러요.
+    //   일정 파일 가져오기(IcalExchange)와 반복 일정 만들기(RepeatService)도 같은 메서드로 일정을 만들어요.
     // [받는 것] userId = 회원 번호, input = 일정 내용, requestId = 화면이 붙인 요청 번호 (없을 수 있음)
     // [돌려주는 것] Created (만든 일정과, 이번에 새로 만들었는지 여부)
     //
@@ -283,9 +301,12 @@ public class CalendarService {
     // 회원 줄을 잠근 뒤에 찾으므로, 같은 번호의 요청 두 개가 동시에 와도 뒤의 것은 앞의 것이 끝난 뒤에 찾아서 그 일정을 받는다
     @Transactional
     public Created createSchedule(Long userId, ScheduleInput input, String requestId) {
+        // 0단계. 일정 기간(시작·종료 날짜와 시각)이 말이 되는지 먼저 봐요. 회원 줄을 잠그기 전이라 가볍게 거절할 수 있어요.
+        checkPeriod(input, input.endDate());
         // 1단계. 회원 줄을 잠가요. 이 뒤에 개수를 세므로, 동시에 온 요청도 한 줄로 서서 차례로 세어요.
         lockUser(userId);
         // 2단계. 같은 요청 번호로 이미 만든 일정이 있으면 새로 만들지 않고 그것을 돌려줘요(created = false).
+        // (그 번호로 만든 일정이 지금 휴지통에 있으면, ScheduleRepository 의 findByUserIdAndRequestId 가 409 로 알려요)
         if (requestId != null) {
             Optional<Schedule> earlier = scheduleRepository.findByUserIdAndRequestId(userId, requestId);
             if (earlier.isPresent()) {
@@ -300,10 +321,13 @@ public class CalendarService {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
                     "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
         }
-        // 4단계. 통과했으니 일정 카드를 만들어 DB 에 저장하고, 새로 만들었다(true)고 알려요.
-        Schedule saved = scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
-                input.title(), input.remindMinutes(), input.privateToMe(), requestId));
-        return new Created(saved, true);
+        // 4단계. 통과했으니 일정 카드를 만들어요. 종료 날짜(endDate)가 있으면 여러 날 일정이 돼요.
+        Schedule fresh = new Schedule(userId, input.date(), input.endDate(), input.startTime(),
+                input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId);
+        // 부가 내용(메모·주소·회의 주소·색)을 카드에 옮겨 담아요. input.details() 가 null 이면 아무것도 바꾸지 않아요.
+        fresh.applyDetails(input.details());
+        // 5단계. DB 에 저장하고, 새로 만들었다(true)고 알려요.
+        return new Created(scheduleRepository.save(fresh), true);
     }
 
     // 같은 요청 번호로 먼저 만든 일정 (DB 의 "한 번호 한 줄" 약속에 걸린 뒤 다시 찾을 때). 없으면 null
@@ -330,6 +354,15 @@ public class CalendarService {
         lockUser(userId);
         // 일정 줄을 잠그고 읽어요. 없거나 판 번호가 다르면 이 줄에서 예외가 나서 아래는 실행되지 않아요.
         Schedule schedule = lockMySchedule(userId, id, revision);
+        LocalDate endDate = input.endDate();
+        if (endDate == null && schedule.getEndDate() != null) {
+            // 종료 날짜를 모르는 구버전 화면: 시작일을 옮겨도 기존 일수를 유지한다.
+            // 예: 12일~14일(이틀 차이) 일정을 구버전 화면에서 20일로 옮기면 20일~22일이 돼요.
+            long span = ChronoUnit.DAYS.between(schedule.getScheduleDate(), schedule.getEndDate());
+            endDate = input.date().plusDays(span);
+        }
+        // 기간 검사는 이렇게 정해진 종료 날짜로 해요.
+        checkPeriod(input, endDate);
         // 알림이 새로 걸리는 고치기(알릴 시각이나 시작 시각이 바뀜)만 "이미 지난 시각"인지 본다.
         // 지난 일정의 제목만 고치는 것처럼 알림이 그대로면 검사하지 않는다
         if (schedule.wouldRearm(input.date(), input.startTime(), input.remindMinutes())) {
@@ -339,24 +372,65 @@ public class CalendarService {
         if (!input.date().equals(schedule.getScheduleDate())) {
             checkRoomOn(userId, input.date());
         }
+        // 부가 내용을 먼저 옮겨 담아요. 비어 있는(null) 칸은 "바꾸지 않음"이라 원래 값이 남아요(Schedule 의 applyDetails).
+        schedule.applyDetails(input.details());
         // 확인이 모두 끝났으니 새 내용으로 바꿔요. 이때 판 번호도 1 올라가요(Schedule 의 update 메서드).
-        schedule.update(input.date(), input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
+        schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
         // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
         return schedule;
     }
 
+    // 일정 기간이 말이 되는지 검사해요. 틀리면 400 예외를 던지고, 괜찮으면 아무 일도 없이 지나가요.
+    // endDate = 종료 날짜. 비어 있으면(null) 종료 날짜 없는 예전 방식이에요.
+    private static void checkPeriod(ScheduleInput input, LocalDate endDate) {
+        LocalTime end = input.endTime();
+        if (endDate == null) {
+            // 예전 방식: 시작보다 이른 시각은 다음 날, 같은 시각은 허용하지 않는다.
+            // (예: 22:00 ~ 07:00 은 다음 날 아침까지라서 괜찮고, 09:00 ~ 09:00 은 400 이에요)
+            if (input.startTime().equals(end)) {
+                throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "끝나는 시각은 시작 시각과 달라야 합니다.");
+            }
+            return;
+        }
+        // 여기부터는 종료 날짜가 있는 경우예요. 종료 날짜의 연도가 이 앱에서 쓰는 범위 안인지 봐요(DateTexts).
+        if (!DateTexts.isUsableYear(endDate.getYear())) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "종료 날짜가 올바르지 않습니다.");
+        }
+        // days = 시작 날짜와 종료 날짜 사이의 일수예요. 같은 날이면 0, 하루 뒤면 1이에요.
+        long days = ChronoUnit.DAYS.between(input.date(), endDate);
+        if (days < 0) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "종료 날짜는 시작 날짜보다 빠를 수 없습니다.");
+        }
+        // 시작일과 종료일을 둘 다 세는 최대 일수(Schedule 의 MAX_RANGE_DAYS)를 넘으면 안 돼요.
+        if (days >= Schedule.MAX_RANGE_DAYS) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    "일정 기간은 시작일과 종료일을 포함해 최대 " + Schedule.MAX_RANGE_DAYS + "일입니다.");
+        }
+        // 같은 날 안에서 끝나는 일정은 끝나는 시각이 시작 시각보다 늦어야 해요.
+        if (days == 0 && end != null && !end.isAfter(input.startTime())) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "같은 날에는 끝나는 시각이 시작 시각보다 늦어야 합니다.");
+        }
+        // 여러 날 일정은 끝나는 시각이 꼭 있어야 해요.
+        if (days > 0 && end == null) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "여러 날 일정은 끝나는 시각을 입력해 주세요.");
+        }
+    }
+
     // ------------------------------------------------------------------------------
     // deleteSchedule: 일정 지우기
     // ------------------------------------------------------------------------------
-    // [하는 일] 내 일정 하나를 지워요. [언제 불리나요] 일정을 지우는 요청이 오면 CalendarController 가 불러요.
+    // [하는 일] 내 일정 하나를 지워요. 완전히 없애지 않고 휴지통으로 옮겨요(Schedule 의 moveToTrash).
+    // [언제 불리나요] 일정을 지우는 요청이 오면 CalendarController 가 불러요.
     // [받는 것] 회원 번호, 일정 번호, 화면이 받은 판 번호  [돌려주는 것] 없어요(void)
     //
     // 내 일정을 지운다. 고치기와 같은 순서로 확인한다 (없으면 404, 판 번호가 다르면 409)
     @Transactional
     public void deleteSchedule(Long userId, Long id, long revision) {
-        // 일정 줄을 잠그고 확인(lockMySchedule)한 뒤, 통과한 그 일정을 지워요.
-        scheduleRepository.delete(lockMySchedule(userId, id, revision));
+        // 회원 줄을 먼저 잠그고, 일정 줄을 잠그고 확인(lockMySchedule)한 뒤, 통과한 그 일정을 휴지통으로 옮겨요.
+        // 지운 시각은 시계(clock)가 알려 주는 지금 시각으로 적어요. 이 일정은 이제 달력에 나오지 않아요.
+        lockUser(userId);
+        lockMySchedule(userId, id, revision).moveToTrash(LocalDateTime.now(clock));
     }
 
     // 알릴 시각이 이미 지났으면 400. 예전에는 받아 두고 1분 알림 작업이 처리하게 했는데, 지난 시각의 알림이

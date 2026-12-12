@@ -8,6 +8,7 @@
 //
 // [왜 필요한가요]
 // 이 창구가 없으면 알림을 장부에서 꺼내 종 버튼에 보여 줄 수 없고, 읽음 표시도 남길 수 없어요.
+// 알림을 만들기 전에도 여기에 물어봐요. 이미 같은 알림을 만들었다면 종에 다시 넣지 않아요.
 //
 // [사이트에서 언제 실행되나요]
 // 종 버튼 목록이 열릴 때와, 화면이 1분마다 "안 읽은 알림이 몇 개인지" 물을 때 실행돼요.
@@ -50,42 +51,53 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-// notifications 표에서 읽고 쓰는 창구. 모든 메서드가 회원 번호를 받아서 그 회원의 알림만 다룬다
+// 종에 표시할 때는 로그인한 회원 번호로 범위를 좁혀요. 서버가 자동으로 중복을 확인할 때는
+// 일정 번호, 시작 날짜와 시각, 몇 분 전 알림인지를 한꺼번에 대조해요.
 //
 // (문법) JpaRepository<Notification, Long> 은 "다루는 카드는 Notification 이고, 기본 키(번호)의
 // 종류는 Long(큰 정수)"이라는 뜻이에요. 이렇게 적기만 해도 저장(save)과 번호로 찾기(findById)
 // 같은 기본 일이 자동으로 생겨요. 그래서 이 파일에는 메서드 이름만 있고 몸통({ })이 없어요.
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
-    // 한 회원의 알림 최근 30개 (새것부터). 자동 테스트가 알림을 확인할 때 쓴다
+    // ReminderService가 "이 알림을 전에 만들었나요?" 하고 물어요. existsBy는 있으면
+    // true를 돌려주고, And로 이은 조건은 하나도 빠짐없이 맞아야 해요.
+    // 예를 들어 7번 일정의 1월 2일 09시 회의에 10분 전 알림이 있으면 같은 요청은 true예요.
+    // 같은 회의라도 하루 전(1440분)은 따로 확인해요. 읽었는지는 보지 않아요.
+    boolean existsByScheduleIdAndOccurrenceDateAndOccurrenceTimeAndLeadMinutes(Long scheduleId,
+            java.time.LocalDate date, java.time.LocalTime time, int leadMinutes);
+
+    // 한 회원의 최근 알림 30개를 확인하는 테스트용 조회예요. 휴지통에 숨긴 이력도 포함할 수 있어요.
     //
     // 이름이 곧 질의예요. 스프링이 이름을 읽어서 SQL 을 만들어요.
     // Top30 = 위에서 30개, ByUserId = 회원 번호가 같은 것, OrderByIdDesc = 번호가 큰 것(새것)부터.
     List<Notification> findTop30ByUserIdOrderByIdDesc(Long userId);
 
-    // 종 버튼 목록에 보여 줄 알림: 안 읽은 것을 먼저(새것부터), 그다음 읽은 것(새것부터). 개수는 pageable 이 정한다.
-    // 안 읽은 알림이 30개를 넘어도, 목록을 열 때마다 아직 못 본 것부터 보인다
-    //
-    // @Query 안의 글은 SQL 과 비슷한 질의예요. 읽는 법은 이래요.
-    // - n 은 알림 카드 하나를 가리키는 이름이에요.
-    // - where n.userId = :userId : 내 회원 번호의 알림만 골라요. :userId 자리에는 아래 @Param 으로
-    //   받은 값이 들어가요.
-    // - order by case when n.readAt is null then 0 else 1 end : 안 읽은 것(읽은 시각이 비어 있음)에
-    //   0, 읽은 것에 1 을 붙여서 0 이 먼저 오게 정렬해요.
-    // - n.id desc : 같은 0 끼리, 1 끼리는 번호가 큰(새) 것부터 정렬해요.
-    // (문법) 큰따옴표 두 덩어리를 + 로 이은 것은 긴 글을 두 줄로 나눠 적은 것뿐이에요.
-    @Query("select n from Notification n where n.userId = :userId"
-            + " order by case when n.readAt is null then 0 else 1 end, n.id desc")
+    // 목록과 안 읽은 개수에 똑같이 붙일 SQL 조건이에요. 이 둘이 다르면 종 옆에는 1개라고
+    // 뜨는데 눌러 보면 목록이 비어 있을 수 있어요.
+    // 알림 n과 연결된 일정 s 중 지운 시각(deleted_at)이 적힌 줄이 하나라도 있으면 숨겨요.
+    // not exists는 "이 조건에 맞는 줄이 없을 때만 통과"예요. select 1은 그런 줄이 있는지만 봐요.
+    // DB에서 알림을 지우지 않아서 일정을 복원하면 같은 알림을 다시 볼 수 있어요.
+    String NOT_TRASHED = " not exists (select 1 from schedules s where s.id = n.schedule_id and s.deleted_at is not null) ";
+
+    // 종을 열면 안 읽은 것을 먼저, 그 안에서는 새것부터 보여요. pageable이 가져올 수를 정해요.
+    // 예를 들어 안 읽은 알림이 31개라면 첫 30개를 읽은 뒤 다시 열었을 때 남은 1개가 맨 앞에 와요.
+    // nativeQuery = true는 실제 DB 표와 칸 이름으로 쓴 SQL이라는 뜻이에요.
+    // - n.*는 notifications 표의 한 줄에서 모든 칸을 가져와요.
+    // - n.user_id = :userId는 내 회원 번호의 알림만 골라요. :userId에 @Param으로 받은 값이 들어가요.
+    // - case when n.read_at is null then 0 else 1 end는 안 읽은 것에 0, 읽은 것에 1을 붙여
+    //   0이 먼저 오게 해요. n.id desc는 같은 그룹 안에서 큰 번호부터 보라는 뜻이에요.
+    // - +는 글자 여러 덩어리를 이어서 SQL 문장 하나로 만들어요.
+    @Query(value = "select n.* from notifications n where n.user_id = :userId and" + NOT_TRASHED
+            + "order by case when n.read_at is null then 0 else 1 end, n.id desc", nativeQuery = true)
     List<Notification> findForBell(@Param("userId") Long userId, Pageable pageable);
 
-    // 한 회원의 안 읽은 알림 수
-    //
-    // 이름 읽기: countBy = 개수를 세요 / UserId = 회원 번호가 같고 / ReadAtIsNull = 읽은 시각이 비어 있는 것.
-    // 이 질의가 위 Notification.java 의 idx_notifications_user_read 색인을 써서 빨리 세요.
-    long countByUserIdAndReadAtIsNull(Long userId);
+    // 종 옆 숫자를 구해요. count(*)는 조건에 맞는 줄 수를 세요. 화면에 보이는 30개를 넘어도
+    // 내 알림 중 읽은 시각이 비었고 휴지통에 숨기지 않은 것을 모두 세요. long은 큰 정수예요.
+    @Query(value = "select count(*) from notifications n where n.user_id = :userId and n.read_at is null and" + NOT_TRASHED, nativeQuery = true)
+    long countByUserIdAndReadAtIsNull(@Param("userId") Long userId);
 
-    // 화면이 실제로 받아서 보여 준 알림(ids)만 읽음으로 바꾼다. 남의 알림 번호가 섞여 있어도 내 것만 바뀐다.
-    // 목록에 들지 못해 보지 못한 알림이나, 목록을 받아 간 뒤에 새로 생긴 알림은 그대로 "안 읽음"으로 남는다
+    // 화면에서 읽었다고 보낸 알림 번호들(ids)만 읽음으로 바꿔요. 그사이에 도착한 새 알림은
+    // 목록에 없으므로 그대로 남아요. 여기서는 자바 카드 이름과 칸 이름으로 질의를 적어요.
     //
     // @Modifying: 이 질의는 꺼내기가 아니라 장부의 내용을 고친다는 표시예요. 이게 없으면 스프링이
     // 고치는 질의를 받아들이지 않아요.

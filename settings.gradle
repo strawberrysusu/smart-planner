@@ -1,1 +1,4 @@
+// 이 파일 한눈에 보기: settings.gradle
+// Gradle이 어떤 프로젝트를 열었는지 알아볼 때 쓰는 이름이에요. IntelliJ에서 Gradle을 가져오면 이 이름이 보여요.
+// 화면의 제목은 frontend/index.html, 서버를 조립할 때 필요한 라이브러리 목록은 옆의 build.gradle을 보세요.
 rootProject.name = 'smart-planner'

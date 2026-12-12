@@ -7,13 +7,14 @@
 // 돌리는 직원이에요. 알림 문장을 어떻게 쓰는지도 여기서 정해요.
 //
 // [왜 필요한가요]
-// 이 파일이 없으면 일정을 저장해도 아무도 알려 주지 않아요. 일정은 한 번만 알려야 하고,
-// 서버가 꺼졌다 켜져도 옛날 알림이 한꺼번에 쏟아지면 안 돼서 규칙이 꽤 많아요.
-// 그 규칙은 아래 클래스 위쪽에 따로 적어 두었어요.
+// 9시 회의에 '하루 전'과 '10분 전'을 고르면 종에는 두 건이 생겨야 해요. 하지만 자동 작업이
+// 두 번 겹친다고 해서 같은 10분 전 알림이 두 개 오면 안 돼요. 그래서 언제 누구에게 어떤
+// 알림을 만들었는지 DB에 남기고, 알림을 만들기 직전에 일정이 바뀌지 않았는지도 확인해요.
 //
 // [사이트에서 언제 실행되나요]
 // 사용자가 무엇을 눌러서 도는 코드가 아니에요. 서버가 켜져 있는 동안 ReminderJob 이
-// 1분마다 sendDueReminders 를 불러요. (알릴 시각 정하기는 CalendarService 가 일정을 저장할 때 해요.)
+// 1분마다 sendDueReminders를 불러요. 기본 알림은 일정 자체에 저장해 둔 시각을 보고,
+// 추가 알림은 ExtraReminderRepository에서 '시작 몇 분 전' 설정에 맞는 일정을 찾아요.
 //
 // [앞뒤로 이어지는 파일]
 // ReminderJob(1분마다 부름) → 이 파일 → ScheduleRepository(알릴 일정 찾기, 처리 표시),
@@ -63,14 +64,12 @@ import com.planner.user.UserRepository;
 // 알릴 때가 된 일정을 찾아 알림을 만드는 곳이에요. ReminderJob 이 1분마다 sendDueReminders 를 불러요.
 //
 // 이 클래스가 지키는 규칙
-// - 일정 하나는 한 번만 알려요. 알림을 만들 때 일정 줄에 "처리했다"는 표시(reminded_at)를 같이 남겨요.
-//   표시가 없을 때만 남길 수 있게 해서, 작업이 두 번 겹치거나 서버를 다시 켜도 두 번 알리지 않아요.
-// - 서버가 꺼져 있다가 늦게 켜졌을 때: 일정이 아직 시작 전이면 늦게라도 알려요.
-//   이미 시작 시각이 지났으면 알리지 않고 "처리했다"는 표시만 남겨요. 지난 일정 알림이 한꺼번에
-//   쏟아지지 않게 하려는 거예요. 이미 시작한 것은 한 문장으로 한꺼번에 표시하고,
-//   알릴 때가 된 것은 한 차례 안에서 모두 처리해요. 밀린 줄 때문에 다른 알림이 늦지 않게 하려는 거예요.
-// - 알릴 시각이 이미 지난 알림은 저장할 때 받지 않아요 (CalendarService). 그래서 평소에는
-//   그 분에 할 알림만 쌓여요.
+// - 기본 알림은 일정에 '처리했다'는 표시(reminded_at)를 남겨요. 예전 방식으로 이미 처리한
+//   일정에도 이 표시가 남아 있어요. 추가 알림은 한 일정에 여러 건이라 이 칸을 쓰지 않아요.
+// - 두 경로 모두 일정 번호, 시작 날짜, 시작 시각, 몇 분 전인지를 알림에 기록해요.
+//   이미 이 네 값이 같은 기록이 있으면 건너뛰어요. 제목만 바뀌어도 중복해서 울리지 않아요.
+// - 서버가 늦게 켜지면 아직 시작 전인 일정에는 늦게라도 알려요. 이미 시작한 일정의
+//   기본 알림은 처리 표시만 하고, 추가 알림은 처음부터 조회 대상에서 빼요.
 // - 메일은 이번 차례의 알림을 DB 에 모두 저장한 다음에 보내요. 메일이 실패해도 화면 안 알림은
 //   남고, 메일을 다시 보내지는 않아요.
 // - 메일 한 통은 메일 서버가 느리면 몇 초씩 걸릴 수 있어요. 그래서 메일마다 보내기 직전에 시계를
@@ -88,10 +87,10 @@ public class ReminderService {
     // 한 번에 읽어 오는 일정 수예요. 더 있으면 같은 차례 안에서 이어서 읽어요.
     // 한꺼번에 다 읽으면 서버가 무거워지니 200개씩 끊어 읽어요.
     static final int BATCH_SIZE = 200;
-    // 한 차례에 읽는 최대 횟수예요 (200 x 50 = 1만 개). 끝없이 도는 일을 막는 안전장치예요.
+    // 기본 알림을 최대 50번, 추가 알림은 분 수별로 각각 최대 50번 읽어요. 한 묶음이 200건이니
+    // 각각 최대 1만 건을 살펴봐요. 한 번 실행한 작업이 끝없이 반복되지 않도록 한도를 둬요.
     private static final int MAX_ROUNDS = 50;
 
-    // 아래 여섯 칸은 이 클래스가 일하려고 빌려 쓰는 도구들이에요.
     // 일정 표(schedules)를 읽고 고치는 창고 담당이에요.
     private final ScheduleRepository scheduleRepository;
     // 알림 표(notifications)에 알림을 적어 넣는 창고 담당이에요.
@@ -100,6 +99,8 @@ public class ReminderService {
     private final UserRepository userRepository;
     // 메일을 실제로 보내는 도구예요.
     private final ReminderMailer mailer;
+    // 일정마다 여러 개를 고를 수 있는 추가 알림 설정을 읽어요.
+    private final ExtraReminderRepository extras;
     // "이 안의 일은 전부 되거나 전부 안 된다"를 코드 안에서 직접 정할 때 쓰는 도구예요 (@Transactional 과 같은 일).
     private final TransactionTemplate transaction;
     // 메일을 보내기 직전에 "지금"을 다시 잴 때 쓰는 시계예요 (한국 시간).
@@ -107,10 +108,11 @@ public class ReminderService {
 
     // 생성자예요. 스프링이 이 클래스의 객체를 만들 때 한 번 불러요.
     // 필요한 도구들을 스프링이 찾아서 넣어 주고(주입), 아래에서 각 칸에 하나씩 넣어 둬요.
-    // 우리 코드에는 new ReminderService(...) 라는 줄이 없어요.
     public ReminderService(ScheduleRepository scheduleRepository, NotificationRepository notificationRepository,
-            UserRepository userRepository, ReminderMailer mailer, TransactionTemplate transaction, Clock clock) {
+            UserRepository userRepository, ReminderMailer mailer, TransactionTemplate transaction, Clock clock,
+            ExtraReminderRepository extras) {
         // (문법) this.칸 = 받은 값; 은 "받은 값을 이 객체의 칸에 넣는다"예요.
+        this.extras = extras;
         this.scheduleRepository = scheduleRepository;
         this.notificationRepository = notificationRepository;
         this.userRepository = userRepository;
@@ -122,7 +124,8 @@ public class ReminderService {
 
     // 알림 하나를 만든 결과예요. 메일을 보낼 때 쓰려고 필요한 것만 묶어 둔 작은 클래스(record)예요.
     // userId = 알림 받을 회원 번호, message = 알림 문장, startAt = 일정이 시작하는 시각이에요.
-    private record Created(Long userId, String message, LocalDateTime startAt) {
+    // scheduleId와 lead는 메일 보내기 전 '그 일정에 그 분 수의 알림이 아직 유효한가'를 다시 볼 때 써요.
+    private record Created(Long userId, Long scheduleId, int lead, String message, LocalDateTime startAt) {
     }
 
     // ------------------------------------------------------------------------------
@@ -138,7 +141,8 @@ public class ReminderService {
     //   1) 이미 시작한 일정의 밀린 알림부터 "처리했다"고 표시해서 치워요.
     //   2) 알릴 때가 된 일정으로 치과가 읽혀요.
     //   3) 치과 일정에 표시를 남기고 알림("10분 뒤 일정: ...")을 저장해요.
-    //   4) 메일을 켜 둔 회원이면 메일도 보내요.
+    //   4) 추가 알림도 확인해요. 같은 회의의 '10분 전'이 기본과 겹쳐도 하나만 남아요.
+    //   5) 메일을 켜 둔 회원이라면 발송 조건을 한 번 더 확인하고 메일도 보내요.
     public int sendDueReminders(LocalDateTime now) {
         // 0단계. 이미 시작한 일정의 밀린 알림은 알리지 않고 한 문장으로 "처리했다"고 표시해요.
         // 예전에는 한 차례에 200개만, 알릴 시각이 이른 것부터 처리했어요. 그래서 지난 알림이
@@ -151,8 +155,7 @@ public class ReminderService {
             log.info("이미 시작한 일정의 알림 {}개는 알리지 않고 처리했습니다.", skipped);
         }
 
-        // 1단계. 알릴 때가 된 일정을 이번 차례에 모두 처리해요 (200개씩 여러 번 읽어요).
-        // 화면 안 알림부터 전부 만들어요. 메일은 그다음이에요.
+        // 1단계. 기본 알림을 200개씩 여러 번 읽어요. 이번에 보낼 화면 안 알림을 먼저 만들어요.
         // created 는 이번 차례에 만든 알림들을 모으는 목록이고, seen 은 이미 본 일정 번호를 적어 두는 메모예요.
         // (문법) List<Created> 의 < > 는 "Created 들의 목록"이라는 뜻이에요. Set 은 같은 값이 두 번 못 들어가는 모음이에요.
         List<Created> created = new ArrayList<>();
@@ -188,6 +191,9 @@ public class ReminderService {
                 break;
             }
         }
+        // 같은 목록에 추가 알림도 모아요. 여기서 created를 넘기면 아래 메서드에서 추가한 결과가
+        // 바로 이 목록에 남아요. 아직 메일을 보내기 전이라 메일 서버가 느려도 종에는 알림이 들어가요.
+        collectExtraReminders(now, created);
         // 알림을 하나라도 만들었으면 몇 개인지 기록해요.
         if (!created.isEmpty()) {
             log.info("알림 {}개를 만들었습니다.", created.size());
@@ -212,28 +218,96 @@ public class ReminderService {
         // 아래 묶음 안의 일은 전부 되거나 전부 안 돼요. 중간에 문제가 나면 표시도 알림도 없던 일이 돼요.
         // (문법) status -> { ... } 는 람다예요. 묶음 안에서 할 일을 적고, return 한 값이 execute 의 결과로 나와요.
         return transaction.execute(status -> {
+            // 먼저 일정 한 줄을 잠근 채 다시 읽어요. 수정, 휴지통 이동, 설정 변경, 기본·추가 알림이
+            // 같은 줄을 잠가서 앞 작업이 끝난 뒤의 상태를 봐요. 처음 후보를 읽고 회원이 제목만
+            // 고쳤다면 여기서 최신 제목으로 바꿔 읽게 돼요. 일정이 없어졌다면 orElse(null)이 null을 줘요.
+            Schedule current = scheduleRepository.findByIdAndUserIdForUpdate(schedule.getId(), schedule.getUserId())
+                    .orElse(null);
+            // 없거나, 이미 처리했거나, 기본을 껐거나, 알릴 시각을 바꿨다면 이 후보는 건너뛰어요.
+            // ||는 '또는'이에요. 첫 조건이 참이면 나머지를 안 보므로 null에서 값을 꺼내지 않아요.
+            if (current == null || current.getRemindedAt() != null || current.getRemindMinutes() == null
+                    || !schedule.getRemindAt().equals(current.getRemindAt())) {
+                return null;
+            }
             // 표시를 남기는 데 성공한 쪽(1)만 다음으로 가요.
             // 0이면 다른 쪽이 이미 처리했거나 일정 시각이 바뀐 것이에요.
-            // 회원이 이 일정을 고치는 중이면(일정 줄 잠금) 그 일이 끝날 때까지 기다렸다가,
-            // 바뀐 뒤의 값으로 판단해요.
             if (scheduleRepository.markReminded(schedule.getId(), schedule.getRemindAt(), now) == 0) {
                 return null;
             }
-            // 표시를 남긴 뒤 일정을 다시 읽어요.
-            // 처음 목록을 읽은 뒤 회원이 제목을 고쳤어도 지금 제목으로 알리려는 거예요.
-            Schedule current = scheduleRepository.findById(schedule.getId()).orElse(null);
-            // 이미 시작했으면 너무 늦은 거예요. 알림은 만들지 않고 표시만 남겨요.
-            // (문법) !now.isBefore(시작) 은 "지금이 시작보다 앞이 아니다", 곧 이미 시작했거나 같다는 뜻이에요.
-            if (current == null || !now.isBefore(current.getStartAt())) {
-                return null;
-            }
-            // 알림 문장을 만들어요 (예: "10분 뒤 일정: 12월 9일 14:00 치과").
-            String message = messageOf(current, now);
-            // 알림 한 건을 DB 에 저장해요. 회원 번호, 일정 번호, 알림 문장, 만든 시각이 들어가요.
-            notificationRepository.save(new Notification(current.getUserId(), current.getId(), message, now));
-            // 메일을 보낼 때 쓸 내용을 돌려줘요.
-            return new Created(current.getUserId(), message, current.getStartAt());
+            // 기본 알림이므로 마지막에 false를 넘겨요. 실제 종에 넣는 일은 추가 알림과 공유해요.
+            return record(current, current.getRemindMinutes(), now, false);
         });
+    }
+
+    // 추가 알림은 '몇 분 전'별로 차례를 나눠요. 예를 들어 08시 50분에 10분 전을 확인할 때는
+    // 이미 시작한 일정은 빼고 09시 00분까지 시작할 일정이 대상이에요. 08시 59분 회의도 포함해요.
+    // 잠깐 서버가 꺼져 있어 08시 49분에 알리지 못했을 수 있으니까요.
+    private void collectExtraReminders(LocalDateTime now, List<Created> created) {
+        for (int minutes : Schedule.REMIND_CHOICES) {
+            LocalDateTime until = now.plusMinutes(minutes);
+            // after는 마지막으로 읽은 추가 설정 번호예요. 분 수가 바뀔 때마다 0부터 시작해요.
+            long after = 0;
+            for (int round = 0; round < MAX_ROUNDS; round++) {
+                // var는 오른쪽 결과를 보고 자바가 값의 종류를 알아내게 해요. 여기서는 후보 목록이에요.
+                // 처리한 건은 다음 조회에서 사라져요. '두 번째 200건'을 달라고 하면 중간 200건이 빠질 수 있어요.
+                // 그래서 after보다 큰 번호 중 첫 묶음(PageRequest.of의 0)을 달라고 해요.
+                var batch = extras.candidates(minutes, after, now.toLocalDate(), now.toLocalTime(),
+                        until.toLocalDate(), until.toLocalTime(), PageRequest.of(0, BATCH_SIZE));
+                for (var item : batch) {
+                    // 성공 여부와 상관없이 읽은 번호를 기억해요. 한 건에 문제가 있어도 뒤로 갈 수 있어요.
+                    after = item.getId();
+                    try {
+                        Created one = transaction.execute(status -> {
+                            // 한 건마다 따로 DB 작업을 묶어요. 기본 알림을 만들 때와 같은 일정 줄을 잠가요.
+                            Schedule current = scheduleRepository.findByIdAndUserIdForUpdate(
+                                    item.getScheduleId(), item.getUserId()).orElse(null);
+                            // 후보를 읽은 뒤 삭제됐거나 기본 알림과 겹치거나 알릴 때가 뒤로 밀렸다면 멈춰요.
+                            // 마지막 조건은 그 설정이 아직 있고 복원 때 건너뛰지 않기로 한 경우만 통과시켜요.
+                            // map은 값이 있을 때만 괄호 안을 계산하고, 없으면 orElse(false)가 false를 줘요.
+                            // 그 앞의 !가 결과를 뒤집어, 통과하지 못한 경우 아래 return null로 가게 해요.
+                            if (current == null || Integer.valueOf(minutes).equals(current.getRemindMinutes())
+                                    || current.getStartAt().minusMinutes(minutes).isAfter(now)
+                                    || !extras.findByScheduleIdAndMinutes(current.getId(), minutes)
+                                            .map(rule -> !rule.skipped(current)).orElse(false)) {
+                                return null;
+                            }
+                            // 마지막 true는 '이번 것은 추가 알림'이라는 표시예요.
+                            return record(current, minutes, now, true);
+                        });
+                        if (one != null) created.add(one);
+                    } catch (RuntimeException e) {
+                        // 이 한 건의 실패만 기록해요. 처리 기록이 없다면 다음 실행 때 다시 후보가 될 수 있어요.
+                        log.warn("일정 {}번의 추가 알림을 처리하지 못했습니다.", item.getScheduleId(), e);
+                    }
+                }
+                // 한 묶음을 다 채우지 못했다면 이 분 수에서 더 읽을 것이 없으니 다음 분 수로 넘어가요.
+                if (batch.size() < BATCH_SIZE) break;
+            }
+        }
+    }
+
+    // 기본과 추가가 함께 쓰는 저장 단계예요. 위의 record Created는 자료를 묶는 자바 문법이고
+    // 여기의 record(...)는 '기록한다'는 뜻으로 지은 메서드 이름이에요. 만든 결과 또는 null을 돌려줘요.
+    private Created record(Schedule current, int minutes, LocalDateTime now, boolean extra) {
+        // 이미 시작했거나 같은 일정·시작일·시각·분 수로 알렸다면 새로 만들지 않아요.
+        // 예를 들어 이미 하루 전 추가 알림을 받은 뒤 기본값을 하루 전으로 고쳐도 한 건만 남아요.
+        if (!now.isBefore(current.getStartAt()) || notificationRepository
+                .existsByScheduleIdAndOccurrenceDateAndOccurrenceTimeAndLeadMinutes(current.getId(),
+                        current.getScheduleDate(), current.getStartTime(), minutes)) {
+            return null;
+        }
+        String message = messageOf(current, now);
+        // 서버가 늦게 켜져 '하루 전'과 '10분 전'이 동시에 밀려 있을 수 있어요.
+        // 추가 알림이 원래 시각보다 1분 이상 늦으면 '3분 뒤 일정 … (하루 전 알림)'처럼
+        // 실제로 남은 시간과 처음에 고른 시간을 함께 써요. 두 건이 왜 왔는지 구별할 수 있어요.
+        if (extra && !now.isBefore(current.getStartAt().minusMinutes(minutes).plusMinutes(1))) {
+            // 조건 ? A : B로 1440이면 하루, 아니면 60인지 한 번 더 확인해 1시간 또는 분으로 적어요.
+            String lead = minutes == 1440 ? "하루" : minutes == 60 ? "1시간" : minutes + "분";
+            message += " (" + lead + " 전 알림)";
+        }
+        // DB에 저장할 카드와 이따가 메일을 보낼 때 쓸 묶음을 각각 만들어요.
+        notificationRepository.save(Notification.reminder(current, minutes, message, now));
+        return new Created(current.getUserId(), current.getId(), minutes, message, current.getStartAt());
     }
 
     // ------------------------------------------------------------------------------
@@ -264,6 +338,15 @@ public class ReminderService {
         if (user == null || !user.isEmailNotify()) {
             return;
         }
+        // 앞선 메일이 늦어지는 동안 일정을 지웠거나 시작 시각을 바꿨다면 여기서 멈춰요.
+        // 기본과 추가 중 한쪽에라도 이 분 수가 남아 있어야 해요. 예를 들어 10분 전이
+        // 기본에도 없고 추가에서도 해제됐다면 이미 모아 둔 메일도 보내지 않아요.
+        Schedule current = scheduleRepository.findByIdAndUserId(one.scheduleId(), one.userId()).orElse(null);
+        if (current == null || !current.getStartAt().equals(one.startAt())
+                || (!Integer.valueOf(one.lead()).equals(current.getRemindMinutes())
+                    && !extras.existsByScheduleIdAndMinutes(current.getId(), one.lead()))) {
+            return;
+        }
         // 메일 보내기를 시도해요. 메일 서버가 거절하거나 연결이 안 되면 MailException 이 나는데,
         // 여기서 받아서 기록만 남겨요. 메일이 실패해도 화면 안 알림은 남고, 메일을 다시 보내지는 않아요.
         try {
@@ -278,7 +361,7 @@ public class ReminderService {
     // ------------------------------------------------------------------------------
     // [하는 일] 알림 문장을 만들어요. 예: "10분 뒤 일정: 12월 9일 14:00 치과"
     //   "몇 분 뒤"는 알림을 만드는 지금부터 일정 시작까지 남은 시간이에요 (늦게 알릴 때도 맞는 말이 되게).
-    // [언제 불리나요] remindOne 이 알림을 저장하기 전에 불러요. 테스트에서도 바로 불러요.
+    // [언제 불리나요] record가 종에 알림을 저장하기 전에 불러요. 테스트에서도 바로 불러요.
     // [받는 것] schedule = 알릴 일정, now = 지금으로 볼 시각
     // [돌려주는 것] 알림 문장 (글자)
     static String messageOf(Schedule schedule, LocalDateTime now) {

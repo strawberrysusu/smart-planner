@@ -1,5 +1,56 @@
 # 11. 목표와 단어 학습 연결
 
+## 목표를 체크했더니 D-3이 사라졌어요
+
+한국 날짜로 2026년 12월 12일이라고 가정해요. 사이드바의 **목표**를 열고 **새 목표**에 ‘자바 책 1장 읽기’를 써요.
+목표 날짜는 12월 15일로 고르고 **목표 만들기**를 눌러요. 오늘부터 13일, 14일, 15일까지 세 번 날짜가 바뀌면 그날이에요.
+그래서 처음에는 **D-3**이 보여요. 오늘 미리 읽고 체크하면 **다 했어요**로 바뀌어요. 체크를 풀면 다시 **D-3**이에요.
+
+### 버튼을 누르면 자바에서 무엇을 저장할까요?
+
+파일을 열고 Windows에서는 `Ctrl+F`, Mac에서는 `⌘F`로 가운데 칸을 찾아보세요. 7번은 예시로 받은 목표 번호예요.
+
+| 어디를 열까요? | 찾을 이름 | 어떤 값이 오갈까요? |
+| --- | --- | --- |
+| [목표 화면](../../frontend/src/GoalsPage.tsx) | `function create` | `title`에 ‘자바 책 1장 읽기’, `targetDate`에 `2026-12-15`를 담아요. `change`를 거쳐 `POST /api/goals`로 새 목표를 만들어 달라고 해요. |
+| [자바에서 요청을 받는 곳](../../src/main/java/com/planner/goal/GoalController.java) | `validate` | 이름이 비었는지, 30자가 넘는지, 글자나 숫자가 있는지 확인해요. 날짜는 비워도 돼요. |
+| [목표 규칙](../../src/main/java/com/planner/goal/GoalService.java) | `create` | `lockUser`로 같은 회원의 저장을 순서대로 처리해요. 내 목표가 20개 미만이고 같은 이름이 없어야 만들어요. |
+| [목표 화면](../../frontend/src/GoalsPage.tsx) | `function change` | 성공하면 서버가 돌려준 내 목록 전체를 화면에 놓아요. 새 목표 입력 칸은 `create`가 성공을 확인하고 비워요. |
+| [목표 화면](../../frontend/src/GoalsPage.tsx) | `function toggle` | `!goal.done`의 `!`는 참과 거짓을 뒤집어요. 미완료인 `false`가 `true`로 바뀌어 `PUT /api/goals/7/done`으로 가요. |
+| [목표 한 건](../../src/main/java/com/planner/goal/Goal.java) | `changeDone`, `isDone` | 처음 체크하면 완료 시각을 `doneAt`에 넣어요. 풀면 ‘값이 없음’을 뜻하는 `null`로 돌려요. 목표 날짜는 그대로 둬요. |
+
+### 12월 12일을 기준으로 날짜를 바꿔 봐요
+
+[날짜와 순서 계산](../../frontend/src/goals.ts)의 `dDayText`는 [날짜 계산 코드](../../frontend/src/koreaTime.ts)의 `daysBetween`으로 두 날짜의 차이를 구해요.
+계산 결과를 담는 이름이 `diff`예요. 미완료 목표라면 화면이 이렇게 달라져요.
+
+| 목표 날짜 | `diff` | 화면에 나오는 글 |
+| --- | --- | --- |
+| 12월 15일 | 3 | `D-3` |
+| 12월 12일 | 0 | `D-day` |
+| 12월 9일 | -3 | `3일 지남` |
+| 비워 둠 | 계산을 건너뜀 | `날짜 없음` |
+
+- `sortGoals`는 미완료를 위에, 완료를 아래에 놓아요. 각 묶음에서는 이른 날짜부터 보이고 날짜 없는 목표가 맨 뒤예요. 체크한 목표가 안 보이면 아래쪽을 살펴봐요.
+- 목표 화면의 `msUntilNextSeoulMidnight`는 다음 한국 자정까지 남은 시간을 구해요. 자정 1초 뒤에 오늘 날짜를 다시 읽도록 예약하고, 다른 탭에서 돌아올 때도 확인해요.
+
+### 목표를 만들 수 없거나 단어 학습이 안 보인다면
+
+- 이름이 `!!!`뿐이면 글자나 숫자가 없어 `400`으로 거절돼요. 이미 같은 이름이 있거나 20개를 채운 상태에서 생성 요청을 보내면 `409`가 와요. 완료한 목표도 개수에 들어가요.
+- 다른 탭에서 지운 목표를 체크하면 `404`가 와요. 바꿀 대상을 찾을 수 없다는 뜻이에요. 화면이 목록을 다시 읽어 이미 지운 항목을 정리해요.
+- **단어 학습**은 [사이드바](../../frontend/src/ui/components/SidebarContent.tsx)에서 다른 사이트를 새 탭으로 여는 링크예요. [앱](../../frontend/src/PlannerApp.tsx)이 배포용 화면을 만드는 과정인 빌드 때 `VITE_VOCA_URL`에서 주소를 읽어요.
+- [주소 확인](../../frontend/src/links.ts)의 `safeExternalUrl`은 웹 주소로 해석할 수 있고 `http`나 `https`를 쓰는지 확인해요. 주소가 없거나 검사에 실패하면 `vocaUrl`이 빈 글이라 메뉴를 숨겨요. 상대 사이트가 실제로 열리는지는 별도로 확인해야 해요.
+
+### 오늘 바로 확인해요
+
+1. 내 연습용 목표를 두 개 만들어요. 하나는 내일로 잡고 하나는 날짜를 비워요. 내일 목표를 체크했다 풀면서 `D-1`과 **다 했어요**, 두 목표의 순서가 함께 바뀌는지 봐요.
+2. IntelliJ에서 [GoalApiTests](../../src/test/java/com/planner/goal/GoalApiTests.java)의 `createMarkDoneAndDeleteGoals` 옆 ▶를 눌러요. 같은 이름을 두 번 보낼 때는 `sameTitleTwiceIsRejected`, 20개 제한은 `atMostTwentyGoals`가 검사해요.
+3. `frontend` 폴더에서 `node --test tests/goals.test.ts tests/links.test.ts`를 실행해요. [날짜 시험](../../frontend/tests/goals.test.ts)에서는 한국 자정 전후의 값을, [링크 시험](../../frontend/tests/links.test.ts)에서는 어떤 주소를 거르는지 비교해요.
+
+<details><summary>처음 구현할 때의 기록 펼치기</summary>
+
+> 아래는 개발 당시의 기록이에요. 예전 화면과 줄 번호가 포함돼 있어요. 지금 코드를 찾을 때는 위의 파일과 함수 이름을 기준으로 보세요.
+
 메뉴 화면에 "목표"와 "단어 학습"이 생겼습니다. 이제 메뉴 항목은 목표, 면접 연습, 단어 학습, 설정 순서입니다.
 
 목표는 이루고 싶은 것(예: "토익 900점")을 적고, 날짜를 정해 두면 며칠 남았는지 보여 주는 화면입니다. 날짜까지 12일 남았으면 "D-12", 그날이면 "D-day", 사흘 지났으면 "3일 지남"이 보입니다. 다 하면 체크하고, 필요 없으면 지웁니다. 날짜는 없어도 됩니다. 목표는 한 사람 20개까지입니다.
@@ -38,8 +89,8 @@
 | 열 | 뜻 |
 |---|---|
 | `title` | 목표 이름 (30자까지) |
-| `target_date` | 목표 날짜. 없으면 비어 있음 (`Goal.java` 95줄) |
-| `done_at` | 다 한 시각. 아직 안 했으면 비어 있음 (98줄) |
+| `target_date` | 목표 날짜. 없으면 비어 있음 (`Goal.java` 40줄) |
+| `done_at` | 다 한 시각. 아직 안 했으면 비어 있음 (43줄) |
 | `created_at` | 만든 시각 |
 
 "다 했는지"를 참·거짓 칸으로 따로 두지 않고 "다 한 시각"이 있는지로 봅니다. 칸 하나로 두 가지(다 했는지, 언제 했는지)를 알 수 있고, 두 칸이 서로 어긋날 일이 없습니다.
@@ -59,17 +110,17 @@
 
 1. 메뉴의 "목표"(`MenuPage.tsx` 75줄)를 누르면 50줄에서 목표 화면을 그립니다.
 2. 이름과 날짜를 넣고 "목표 만들기"를 누르면 `GoalsPage.tsx` 105줄의 `create`가 82줄의 `change`를 거쳐 `POST /api/goals`를 보냅니다.
-3. 서버의 `GoalController.java` 127줄이 받고, 209줄의 `validate`가 검사합니다.
-4. `GoalService.java` 118줄의 `create`가 120줄에서 회원 줄을 잠근 뒤, 20개가 넘는지(125줄), 같은 이름이 있는지(133줄) 보고 저장합니다.
+3. 서버의 `GoalController.java` 47줄이 받고, 94줄의 `validate`가 검사합니다.
+4. `GoalService.java` 49줄의 `create`가 50줄에서 회원 줄을 잠근 뒤, 20개가 넘는지(52줄), 같은 이름이 있는지(57줄) 보고 저장합니다.
 5. 화면은 돌려받은 목록을 정렬해서(`GoalsPage.tsx` 132줄) 그립니다.
 
 | 규칙 | 어디서 |
 |---|---|
-| 이름 1~30자 (사람이 보는 글자로 셈), 글자나 숫자가 하나 이상 | `GoalController.java` 217줄, 221줄. 숫자는 `Goal.java` 73줄 |
-| 날짜는 비워도 됨. 적었으면 올바른 날짜여야 함 (2026-13-01, 2027-02-30, "다음 주" 등은 400) | `GoalController.java` 225줄, 날짜 읽기는 `calendar/DateTexts.java` |
-| 한 사람 20개까지 | `GoalService.java` 125줄, 숫자는 `Goal.java` 70줄 |
-| 같은 이름 금지 (대소문자 무시, 다 한 목표와도) | `GoalService.java` 133줄, DB 약속은 `Goal.java` 64줄 |
-| 남의 목표 번호는 없는 것처럼 404 | `GoalService.java` 175줄 `findMine` |
+| 이름 1~30자 (사람이 보는 글자로 셈), 글자나 숫자가 하나 이상 | `GoalController.java` 100줄, 103줄. 숫자는 `Goal.java` 25줄 |
+| 날짜는 비워도 됨. 적었으면 올바른 날짜여야 함 (2026-13-01, 2027-02-30, "다음 주" 등은 400) | `GoalController.java` 106줄, 날짜 읽기는 `calendar/DateTexts.java` |
+| 한 사람 20개까지 | `GoalService.java` 52줄, 숫자는 `Goal.java` 22줄 |
+| 같은 이름 금지 (대소문자 무시, 다 한 목표와도) | `GoalService.java` 57줄, DB 약속은 `Goal.java` 18줄 |
+| 남의 목표 번호는 없는 것처럼 404 | `GoalService.java` 80줄 `findMine` |
 
 지난 날짜도 받습니다. 지난 일을 목표로 적어 두고 "3일 지남"을 보며 서두를 수도 있으니까요.
 
@@ -105,7 +156,7 @@ D-day 칸의 색은 `goals.ts` 37줄의 `dDayKind`가 고릅니다. 7일 안이�
 
 ## 다 했음과 지우기
 
-체크 상자를 누르면 `GoalsPage.tsx` 115줄의 `toggle`이 `PUT /api/goals/3/done`을 보냅니다. 서버(`GoalService.java` 151줄)는 회원 줄을 잠그고 다 한 시각을 적거나 지웁니다(`Goal.java` 163줄). 이미 다 한 목표에 또 "다 했음"을 보내도 처음 시각을 그대로 두어서, 탭 두 개에서 같이 눌러도 결과가 같습니다.
+체크 상자를 누르면 `GoalsPage.tsx` 115줄의 `toggle`이 `PUT /api/goals/3/done`을 보냅니다. 서버(`GoalService.java` 67줄)는 회원 줄을 잠그고 다 한 시각을 적거나 지웁니다(`Goal.java` 89줄). 이미 다 한 목표에 또 "다 했음"을 보내도 처음 시각을 그대로 두어서, 탭 두 개에서 같이 눌러도 결과가 같습니다.
 
 지우기(125줄)는 확인 창으로 한 번 묻습니다.
 
@@ -129,7 +180,7 @@ D-day 칸의 색은 `goals.ts` 37줄의 `dDayKind`가 고릅니다. 7일 안이�
 VITE_VOCA_URL=https://단어-사이트-주소
 ```
 
-운영 서버에 올릴 jar 를 만들 때: `.\gradlew.bat bootJar` 전에 같은 줄을 `frontend/.env.production.local`에 적거나, 같은 이름의 환경 변수를 정해 둡니다. 주소를 바꾸면 Gradle 이 화면을 다시 빌드하도록 `build.gradle` 156~157줄에 알려 두었습니다(그렇지 않으면 "바뀐 파일이 없다"며 예전 화면을 그대로 씁니다).
+운영 서버에 올릴 jar 를 만들 때: `.\gradlew.bat bootJar` 전에 같은 줄을 `frontend/.env.production.local`에 적거나, 같은 이름의 환경 변수를 정해 둡니다. 주소를 바꾸면 Gradle 이 화면을 다시 빌드하도록 `build.gradle` 77~78줄에 알려 두었습니다(그렇지 않으면 "바뀐 파일이 없다"며 예전 화면을 그대로 씁니다).
 
 ## 휴대폰과 PC
 
@@ -153,3 +204,5 @@ VITE_VOCA_URL=https://단어-사이트-주소
 ## 아직 없는 것
 
 목표 이름·날짜 고치기(지금은 지우고 다시 만듭니다), 목표마다 진행률, 목표를 캘린더에 보여 주기, 목표 날짜 알림은 없습니다. 단어 학습은 링크만 있고, 이 앱과 단어 사이트가 계정이나 기록을 주고받지는 않습니다.
+
+</details>
