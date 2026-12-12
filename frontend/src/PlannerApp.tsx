@@ -26,6 +26,7 @@ import { addDays, todayKey } from './dates'
 import { safeExternalUrl } from './links'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
+import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
 // 아래 이름과 파일 이름을 나란히 보세요. MonthView는 월간, WeekTimeGrid는 주간, EventModal은 일정 입력 창이에요.
 import { CalendarTools } from './review/CalendarTools'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
@@ -342,6 +343,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   // useMemo는 아래 [ ] 안의 입력들이 그대로면 지난 계산 결과를 다시 쓸 수 있게 해요.
   // 개인 보기에서는 내 라벨만, 팀 보기에서는 여러 사람의 라벨을 모아 표시용 선택지로 바꿔요.
+  const choices = useMemo(() => calendarLabels(personal), [personal])
   const categories = useMemo<CalendarCategoryConfig[]>(() => {
     if (scope === 'team') {
       if (!teamMonth) return []
@@ -358,11 +360,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       // ...list는 목록의 항목을 새 배열에 펼쳐 넣어요. 라벨이 없는 날도 표시를 켜고 끌 수 있게 별도 항목을 붙여요.
       return list.length > 0 ? [...list, NO_LABEL_CATEGORY] : [NO_LABEL_CATEGORY]
     }
-    const labels = personal?.labels ?? []
-    return labels.length > 0
-      ? [...labels.map(categoryFromLabel), NO_LABEL_CATEGORY]
-      : [NO_LABEL_CATEGORY]
-  }, [scope, personal, teamMonth])
+    return [...choices.labels.map(categoryFromLabel), NO_LABEL_CATEGORY]
+  }, [scope, choices, teamMonth])
 
   // '라벨 없음'은 필터에 쓸 표시예요. 실제로 저장할 수 있는 라벨 선택지에서는 빼요.
   const editableCategories = useMemo(() => categories.filter((c) => c.id !== 'none'), [categories])
@@ -380,6 +379,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const activeCalendars = useMemo(() => Object.fromEntries(
     categories.map(({ id }) => [id, calendarChoices[id] ?? true]),
   ), [categories, calendarChoices])
+  const visibleDayLabels = useMemo(() => scope === 'personal'
+    ? choices.dayLabels.filter(d => activeCalendars[String(d.labelId)]) : [], [scope, choices, activeCalendars])
   const activeMembers = useMemo(() => Object.fromEntries(
     members.map(({ id }) => [id, memberChoices[id] ?? true]),
   ), [members, memberChoices])
@@ -396,7 +397,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         // 팀원 한 명의 일정을 순번과 함께 꺼내요. 가려진 일정은 번호가 없어서 날짜·시각·순번으로 화면용 이름을 만들어요.
         // 팀 카드 이름은 t-로 시작해요. 옛 개인 메모를 넘기지 않도록 메모 인수에 빈 객체 {}를 줘요.
         for (const [position, schedule] of member.schedules.entries()) {
-          const label = labelOn(member.labels, member.dayLabels, schedule.date)
+          const label = labelOn(member.labels, member.dayLabels, schedule.date, 'team')
           const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
           list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
         }
@@ -406,10 +407,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     // 개인 일정은 시작 날짜에 달린 라벨을 찾아 함께 넘겨요. 예를 들어 서버 번호 17은 여기서 's-17'이라는 화면용 이름을 얻어요.
     if (!personal) return []
     return personal.schedules.map((schedule) => {
-      const label = labelOn(personal.labels, personal.dayLabels, schedule.date)
+      const label = labelOn(choices.labels, choices.dayLabels, schedule.date)
       return makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`)
     })
-  }, [scope, teamMonth, personal, me.id])
+  }, [scope, teamMonth, personal, choices, me.id])
 
   // events는 받은 일정 전체, filteredEvents는 지금 화면에서 보이도록 선택한 부분이에요. 체크를 꺼도 서버에서는 삭제되지 않아요.
   const filteredEvents = useMemo(
@@ -454,16 +455,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 내가 고른 날에 이미 붙은 라벨 번호예요. 팀 보기이거나 아직 붙이지 않았으면 null을 줘요.
   const dayLabelId = useMemo(() => {
     if (scope !== 'personal' || !personal) return null
-    const found = personal.dayLabels.find((d) => d.date === selectedDate)
+    const found = choices.dayLabels.find((d) => d.date === selectedDate)
     return found ? String(found.labelId) : null
-  }, [scope, personal, selectedDate])
+  }, [scope, personal, choices, selectedDate])
 
   // 팀 달력의 오른쪽 패널: 고른 날짜에 팀원마다 붙인 라벨 (읽기만)
   const teamDayLabels = useMemo(() => {
     if (scope !== 'team' || !teamMonth) return []
     // 팀원별로 날짜 라벨과 이름표를 찾아 하나로 묶어요. ?.는 앞 값이 없을 때 멈추고 ??는 빈 결과에 기본값을 줘요.
     return teamMonth.members.map((member) => {
-      const label = labelOn(member.labels, member.dayLabels, selectedDate)
+      const label = labelOn(member.labels, member.dayLabels, selectedDate, 'team')
       const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
       const config = members.find((m) => m.id === String(member.userId))
       return {
@@ -613,43 +614,33 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setReloadKey((n) => n + 1)
   }
 
-  // 일정 하나의 색과 날짜 전체의 라벨은 따로예요. 같은 라벨을 두 번 누르면 DELETE로 떼고 다른 라벨은 PUT으로 바꿔요.
-  async function setDayLabel(labelId: number) {
-    if (!personal) return
-    const current = personal.dayLabels.find((d) => d.date === selectedDate)
-    if (current && current.labelId === labelId) {
-      const result = await api<null>('DELETE', `/api/day-labels/${selectedDate}?labelId=${current.labelId}`)
-      if (!result.ok) setToastMessage(result.message)
-    } else {
-      // 이 화면이 알던 예전 번호도 보내요. '라벨 없음'은 0이에요.
-      // 서버에 다른 값이 저장됐다면 충돌을 알릴 수 있어요. 성공과 실패 모두 최신 상태를 다시 읽어요.
-      const result = await api<unknown>('PUT', `/api/day-labels/${selectedDate}`, {
-        labelId,
-        previousLabelId: current?.labelId ?? 0,
-      })
-      if (!result.ok) setToastMessage(result.message)
-    }
-    await reloadAfterChange()
+  // 편집 화면의 기타는 -1이지만 옛 데이터의 비교·삭제에는 실제 서버 번호를 씁니다.
+  async function writeDayLabel(date: string, id: number | null, other?: DayCustomization) {
+    const current = personal?.dayLabels.find(d => d.date === date)
+    const change = dayLabelChange(date, current, id, other)
+    return api<unknown>(change.method, change.path, change.body)
   }
 
-  // 날짜 라벨을 클릭할 때 들어와요. 팀 보기이거나 실제 라벨 번호로 바꿀 수 없으면 저장까지 가지 않아요.
-  async function handlePickLabel(categoryId: string) {
-    if (scope !== 'personal') {
-      setToastMessage('팀 달력의 라벨은 팀원이 자기 달력에서 바꿀 수 있어요.')
-      return
-    }
-    if (categoryId === 'none') return
+  async function handlePickLabel(categoryId: string, other?: DayCustomization) {
+    if (scope !== 'personal' || !personal || busy || categoryId === 'none') return
     const id = Number(categoryId)
-    if (!Number.isFinite(id)) return
+    const remove = !other && dayLabelId === categoryId
+    if (!Number.isFinite(id) || (id === OTHER_ID && !other && !remove)) return
     setBusy(true)
-    await setDayLabel(id)
-    setBusy(false)
+    try {
+      const result = await writeDayLabel(selectedDate, remove ? null : id, other)
+      if (!result.ok) setToastMessage(result.message)
+      else if (other) setToastMessage('이 날짜에 기타 라벨을 적용했어요.')
+      await reloadAfterChange()
+    } finally {
+      setBusy(false)
+    }
   }
 
   // [중요] EventModal.tsx가 입력한 일정과 수정할 번호(있을 때만)를 넘겨요.
   // Omit은 입력에 id 칸을 요구하지 않는다는 표시예요. Promise<boolean>은 작업이 끝나면 참/거짓을 알려 준다는 약속이에요.
   // true를 받으면 창을 닫을 수 있고 false면 입력을 다시 확인할 수 있어요.
-  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false): Promise<boolean> {
+  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false, other?: DayCustomization): Promise<boolean> {
     setBusy(true)
     setLoadError('')
     // payload는 서버에 보낼 내용을 묶은 객체예요. 화면용 색·아이콘은 보내지 않고 메모는 notes에서 memo로 이름을 맞춰요.
@@ -683,16 +674,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     // 사용자가 시작일 라벨을 직접 골랐고 현재와 다르면 두 번째 요청을 보내요. 일정이 먼저 저장됐으므로
     // 이 작업만 실패했다면 '일정은 저장했지만…'이라고 안내해요. 앞선 일정 추가를 다시 보내면 중복될 수 있어요.
     if (dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
-      const current = personal?.dayLabels.find((d) => d.date === data.date)
-      if (!current || String(current.labelId) !== data.calendarId) {
-        const labelId = Number(data.calendarId)
-        if (Number.isFinite(labelId)) {
-          const labelResult = await api<unknown>('PUT', `/api/day-labels/${data.date}`, {
-            labelId,
-            previousLabelId: current?.labelId ?? 0,
-          })
-          if (!labelResult.ok) labelWarning = `일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. ${labelResult.message}`
-        }
+      const current = choices.dayLabels.find(d => d.date === data.date)
+      const id = Number(data.calendarId)
+      const changed = other
+        ? current?.customName !== other.customName || current?.customColor !== other.customColor
+        : id !== OTHER_ID && current?.labelId !== id
+      if (changed && Number.isFinite(id)) {
+        const labelResult = await writeDayLabel(data.date, id, other)
+        if (!labelResult.ok) labelWarning = `일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. ${labelResult.message}`
       }
     }
 
@@ -1213,6 +1202,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               <div key={`mobile-${viewMode}`} className="flex-1 flex flex-col min-h-0 md:hidden animate-view-enter">
                 {viewMode === 'month' ? (
                   <MonthView
+                    dayLabels={visibleDayLabels}
                     showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={(iso) => {
@@ -1234,6 +1224,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   />
                 ) : (
                   <MobileDayView
+                    dayLabels={visibleDayLabels}
                     showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={setSelectedDate}
@@ -1254,6 +1245,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               <div key={`desktop-${viewMode}`} className="hidden md:flex flex-1 flex-col min-h-0 animate-view-enter">
                 {viewMode === 'week' && (
                   <WeekTimeGrid
+                    dayLabels={visibleDayLabels}
                     showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={(iso) => {
@@ -1273,6 +1265,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 )}
                 {viewMode === 'day' && (
                   <MobileDayView
+                    dayLabels={visibleDayLabels}
                     showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={(iso) => {
@@ -1292,6 +1285,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 )}
                 {viewMode === 'month' && (
                   <MonthView
+                    dayLabels={visibleDayLabels}
                     showHolidays={showHolidays}
                     selectedDate={selectedDate}
                     onSelectDate={(iso) => {
@@ -1368,6 +1362,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               setToastMessage(memo ? '고정 메모를 수정했어요.' : '고정 메모를 지웠어요.')
             }}
             categories={scope === 'personal' ? categories.filter((c) => c.id !== 'none') : []}
+            dayLabels={scope === 'personal' ? choices.dayLabels : []}
             dayLabelId={dayLabelId}
             onPickLabel={handlePickLabel}
             teamDayLabels={teamDayLabels}
@@ -1478,7 +1473,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         defaultStartHour={modalDefaultHour}
         defaultTitle={modalDefaultTitle}
         categories={editableCategories}
-        defaultCalendarId={personal?.dayLabels.find(d => d.date === modalDefaultDate)?.labelId.toString() ?? null}
+        dayLabels={choices.dayLabels}
+        defaultCalendarId={choices.dayLabels.find(d => d.date === modalDefaultDate)?.labelId.toString() ?? null}
         onClose={() => setEventModalOpen(false)}
         onSave={handleSaveEvent}
       />

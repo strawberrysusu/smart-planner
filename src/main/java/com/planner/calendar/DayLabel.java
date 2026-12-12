@@ -37,6 +37,7 @@ package com.planner.calendar;
 // - jakarta.persistence 아래의 것들: 이 클래스를 DB 표와 이어 주는 이름표(@Entity, @Table,
 //   @Id, @Column 등)와 그 설정에 쓰는 도구들
 import java.time.LocalDate;
+import java.util.UUID;
 
 // 아래 줄들은 jakarta.persistence 안의 이름표와 설정 도구예요.
 import jakarta.persistence.Column;
@@ -59,6 +60,9 @@ import jakarta.persistence.UniqueConstraint;
 @Table(name = "day_labels", uniqueConstraints = @UniqueConstraint(columnNames = { "user_id", "label_date" }))
 public class DayLabel {
 
+    // 날짜별 기타는 labels 표의 실제 번호와 분리해요. 설정에서 라벨을 지워도 다른 날짜에 영향이 없어요.
+    public static final long CUSTOM_ID = -1L;
+
     // 줄마다 붙는 번호예요. 직접 정하지 않고 DB 가 저장할 때 알아서 붙여요(IDENTITY).
     // 그래서 새 카드를 만들 때는 비어 있다가, 저장한 뒤에 번호가 채워져요.
     @Id
@@ -73,9 +77,19 @@ public class DayLabel {
     @Column(nullable = false)
     private LocalDate labelDate;
 
-    // labels 표의 몇 번 라벨인지
+    // labels 표의 라벨 번호 또는 날짜별 기타(CUSTOM_ID)
     @Column(nullable = false)
     private Long labelId;
+
+    // 기존 날짜 라벨은 세 칸 모두 null이에요. 10개 코드 포인트가 UTF-16에서는 최대 20칸이에요.
+    @Column(length = 20)
+    private String customName;
+
+    @Column(length = 20)
+    private String customColor;
+
+    @Column(length = 36)
+    private String customRevision;
 
     // 기본 생성자예요. 스프링(JPA)이 DB 에서 줄을 꺼내 카드를 만들 때 쓰므로 꼭 있어야 해요.
     // protected 라서 우리 코드는 부를 수 없고, 아래의 값이 있는 생성자로만 새 카드를 만들어요.
@@ -112,11 +126,32 @@ public class DayLabel {
         return labelId;
     }
 
-    // 이 날짜의 라벨을 다른 라벨로 바꾼다
-    // 날짜와 회원은 그대로 두고 라벨 번호만 새 값으로 바꿔요. 카드의 값이 바뀌면 스프링(JPA)이
-    // 저장할 때 DB 줄도 같이 고쳐 줘요.
-    public void changeLabel(Long labelId) {
+    public String getCustomName() {
+        return customName;
+    }
+
+    public String getCustomColor() {
+        return customColor;
+    }
+
+    public String getCustomRevision() {
+        return customRevision;
+    }
+
+    // 일반 라벨로 교체할 때는 이전 개인 정보도 같이 비워요.
+    void changeLabel(Long labelId) {
         this.labelId = labelId;
+        customName = null;
+        customColor = null;
+        customRevision = null;
+    }
+
+    void changeCustomLabel(String name, String color) {
+        labelId = CUSTOM_ID;
+        customName = name;
+        customColor = color;
+        // 삭제 후 같은 내용으로 다시 붙여도 이전 화면의 버전과 겹치지 않아요.
+        customRevision = UUID.randomUUID().toString();
     }
 
 }

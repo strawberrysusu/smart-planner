@@ -19,6 +19,9 @@ import { minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/
 import { addDays } from '../../dates';
 import { COLOR_CHOICES } from '../../labelColors';
 import { REMIND_CHOICES } from '../../reminders';
+import type { DayLabel } from '../../types';
+import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
+import { OtherLabelEditor } from './OtherLabelEditor';
 
 // 부모 화면에서 받는 재료와 동작을 props라고 해요. initialEvent가 없으면 추가, 있으면 수정이에요.
 // ?가 있는 값은 생략할 수 있어요. CalendarEvent는 ../types/calendar.ts에서 정한 일정 한 건의 모양이에요.
@@ -29,11 +32,12 @@ interface EventModalProps {
   defaultStartHour?: number;
   defaultTitle?: string;
   categories: CalendarCategoryConfig[];
+  dayLabels?: DayLabel[];
   defaultCalendarId?: string | null;
   onClose: () => void;
   // 새 일정은 아직 번호(id)가 없어서 Omit으로 그 칸을 뺐어요. 기존 번호와 날짜 라벨을 눌렀는지는 따로 넘겨요.
   // 결과가 바로 올 수도, 서버가 답한 뒤 Promise로 돌아올 수도 있어요. false면 입력 창을 유지해요.
-  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean) => boolean | void | Promise<boolean | void>;
+  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel) => boolean | void | Promise<boolean | void>;
 }
 
 // 열 때 한 번만 원본을 읽는다. 부모의 새 categories 배열이나 저장 응답이 초안을 덮지 않는다.
@@ -45,7 +49,7 @@ export const EventModal: React.FC<EventModalProps> = (props) => props.isOpen
 
 // 처음 보여 줄 입력값을 만들어요. initialEvent를 이 함수 안에서만 ev라고 짧게 불러요.
 // ev?.date는 일정이 있을 때에만 날짜를 꺼내고, ?? 뒤는 값이 없을 때 대신 쓸 기본값이에요.
-function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId }: EventModalProps) {
+function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId, dayLabels }: EventModalProps) {
   const date = ev?.date ?? defaultDate;
   // 종료 미정(null)과 원본 칸 자체가 없는 경우(undefined)를 구별해요. 화면을 그리려고 임시로 넣은 끝 시각이 저장되는 걸 막아요.
   // 옛 자료에 종료 날짜가 없고 끝 시각이 시작보다 이르면 밤을 넘긴 것으로 보고 다음 날을 넣어요.
@@ -59,7 +63,9 @@ function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, d
     // 새 일정은 기본적으로 10:00~11:00이에요. 기존 일정의 종료가 미정이면 빈 칸을 유지해요.
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
     endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
-    calendarId: ev ? resolveEventCalendarId(ev) : defaultCalendarId ?? 'none',
+    calendarId: dayLabels?.find(day => day.date === date)?.labelId.toString()
+      ?? (ev ? resolveEventCalendarId(ev) : defaultCalendarId ?? 'none'),
+    other: null as OtherLabel | null,
     privateToMe: Boolean(ev?.privateToMe),
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
@@ -95,11 +101,15 @@ function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): st
 
 // 실제로 입력을 기억하고 표시하는 화면이에요. useState는 다시 그릴 때도 기억할 값과 그 값을 바꾸는 함수를 돌려줘요.
 function EventForm(props: EventModalProps) {
-  const { initialEvent, categories, onClose, onSave } = props;
+  const { initialEvent, categories, dayLabels, onClose, onSave } = props;
   // original은 처음 상태, fields는 지금 편집 중인 상태예요. 둘을 비교하면 작성 도중 닫을 때 버릴 내용이 있는지 알 수 있어요.
   const [original] = useState(() => initialFields(props));
   const [fields, setFields] = useState(original);
-  const { title, date, endDate, startTime, endTime, isAllDay, calendarId, privateToMe, remindMinutes, notes } = fields;
+  const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
+  const day = dayLabels?.find(d => d.date === date);
+  // 기타를 직접 열었을 때만 이름이 필요해요. 편집을 취소하면 직전 선택이 그대로 남아요.
+  const calendarId = other ? '-1' : fields.calendarId;
+  const invalidOther = other && !OtherLabelEditor.isValid(other);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   // useRef의 .current는 화면을 다시 그리기 전에도 바로 바뀌어요. lock은 빠른 연속 클릭을 막고 active는 창이 아직 있는지 알려 줘요.
@@ -117,6 +127,19 @@ function EventForm(props: EventModalProps) {
     setFields(prev => ({ ...prev, ...patch }));
     setSaveError('');
   }
+  function changeStartDate(next: string) {
+    if (next === date) return;
+    const nextDay = dayLabels?.find(d => d.date === next);
+    const saved = OtherLabelEditor.draft(day);
+    // 날짜에 저장된 이름은 다른 날에 복사하지 않아요. 직접 쓴 새 초안은 시작일을 고쳐도 유지해요.
+    const edited = other && (other.customName !== saved.customName || other.customColor !== saved.customColor);
+    const nextOther = other && nextDay?.customName ? OtherLabelEditor.draft(nextDay) : edited ? other : null;
+    change({
+      date: next, ...(endDate === date ? { endDate: next } : {}),
+      calendarId: next === original.date ? original.calendarId : nextDay?.labelId.toString() ?? 'none',
+      dayLabelPicked: false, other: nextOther,
+    });
+  }
   // 배경·닫기·취소·Escape가 함께 써요. 저장하는 동안은 닫히지 않아요. some은 한 칸이라도 달라지면 true가 돼요.
   // 수정한 것이 없으면 즉시 닫고, 바뀐 값이 있을 때는 브라우저의 확인 창을 거쳐요.
   function dismiss() {
@@ -132,15 +155,17 @@ function EventForm(props: EventModalProps) {
   // 시작일에서 365일 뒤와 절대 마감일 중 더 빠른 날짜를 골라 종료일 입력의 상한으로 써요.
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
-  const selectedCategory = categories.find((c) => c.id === calendarId);
-  const layer = selectedCategory?.layer ?? 'focus';
+  const selectedCategory = categories.find(c => c.id === calendarId);
+  const dayColor = other?.customColor ?? (calendarId === '-1' ? day?.customColor : null);
+  const dayTheme = dayColor ? labelTheme(dayColor) : selectedCategory ?? labelTheme('gray');
+  const layer = dayTheme.layer;
 
   // 아래 form을 제출할 때 여기로 와요. e는 제출 순간의 정보예요. preventDefault로 브라우저의 기본 페이지 이동을 막아요.
   // 예를 들어 '  치과 예약  '은 trim()으로 앞뒤만 떼어 '치과 예약'이 돼요. 빈 칸·입력 오류·저장 중에는 바로 돌아가요.
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = title.trim();
-    if (lock.current || !trimmed || error) return;
+    if (lock.current || !trimmed || error || invalidOther) return;
     // 다음 클릭이 들어오기 전에 먼저 잠그고 버튼에 '저장 중…'을 표시해요.
     lock.current = true;
     setSaving(true);
@@ -153,15 +178,16 @@ function EventForm(props: EventModalProps) {
         startTime: isAllDay ? '00:00' : startTime,
         endTime: isAllDay ? '23:59' : endTime,
         isAllDay, layer, calendarId,
-        colorLabel: fields.eventColor ? labelTheme(fields.eventColor).colorLabel : selectedCategory?.colorLabel ?? labelTheme('gray').colorLabel,
+        colorLabel: fields.eventColor ? labelTheme(fields.eventColor).colorLabel : dayTheme.colorLabel,
         eventColor: fields.eventColor, address: fields.address.trim(), meetingUrl: fields.meetingUrl.trim(),
         // 공개 일정이고 실제 메모가 있고 메모 공유도 체크한 경우에만 참이에요. &&는 양쪽이 모두 참인지 살펴요.
         memoShared: !privateToMe && Boolean(notes.trim()) && fields.memoShared,
         members: initialEvent?.members,
         spoons: estimateSpoons(layer, startTime, endTime, isAllDay, date, endDate),
-        icon: selectedCategory?.icon ?? 'event',
+        icon: dayColor || selectedCategory ? dayTheme.icon : 'event',
         notes: notes.trim(), privateToMe, remindMinutes,
-      }, initialEvent?.id, fields.dayLabelPicked);
+      }, initialEvent?.id, fields.dayLabelPicked || Boolean(other),
+      other ? { ...other, customName: other.customName.trim() } : undefined);
       // 기다리던 창이 사라졌으면 더 처리하지 않아요. 실패(false)이면 아래로 내려가고 성공하면 닫아요.
       if (!active.current) return;
       if (ok !== false) { onClose(); return; }
@@ -239,37 +265,45 @@ function EventForm(props: EventModalProps) {
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {/* map은 라벨 하나당 버튼을 하나씩 만들어요. key는 React가 버튼을 구별할 때 써요. 직접 누르면 dayLabelPicked도 켜져요. */}
                 {categories.map((cfg) => {
-                  const active = calendarId === cfg.id;
+                  const isOther = OtherLabelEditor.matches(cfg);
+                  const active = calendarId === cfg.id || (isOther && calendarId === '-1');
                   return (
                     <button
                       key={cfg.id}
                       type="button"
-                      onClick={() => change({ calendarId: cfg.id, dayLabelPicked: true })}
-                      className={`px-2.5 py-2 rounded border text-left font-label text-label-sm flex items-center gap-2 transition-colors ${
+                      aria-pressed={active}
+                      aria-expanded={isOther ? Boolean(other) : undefined}
+                      onClick={() => change(isOther
+                        ? { other: other ?? OtherLabelEditor.draft(day) }
+                        : { calendarId: cfg.id, dayLabelPicked: true, other: null })}
+                      className={`min-h-11 px-2.5 py-2 rounded border text-left font-label text-label-sm flex items-center gap-2 transition-colors ${
                         active
                           ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high border-light-ink dark:border-dark-ink text-light-on-surface dark:text-dark-on-surface'
                           : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
                       }`}
                     >
-                      <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${cfg.swatchClass}`} aria-hidden="true" />
-                      <span className="truncate">{cfg.label}</span>
+                      <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${active && dayColor ? labelTheme(dayColor).swatchClass : cfg.swatchClass}`} aria-hidden="true" />
+                      <span className="truncate">{cfg.label}{isOther && active && !other && day?.customName && ` · ${day.customName}`}</span>
                     </button>
                   );
                 })}
               </div>
+              {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
+                onCancel={() => change({ other: null })} />}
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                라벨은 시작 날짜에만 적용돼요. 같은 날 시작하는 일정들은 라벨을 함께 써요.
+                같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.
               </p>
             </div>
 
             {/* 이 선택은 일정 한 건의 색만 바꿔요. 빈 값은 시작 날짜 라벨의 색을 따라간다는 뜻이에요. */}
             <label className="flex flex-col gap-1.5 font-label text-label-md">
               이 일정의 색상
-              <select value={fields.eventColor} onChange={e => change({ eventColor: e.target.value })}
+              <select aria-describedby="event-color-hint" value={fields.eventColor} onChange={e => change({ eventColor: e.target.value })}
                 className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
                 <option value="">날짜 라벨 색상 따르기</option>
                 {COLOR_CHOICES.map(c => <option key={c.name} value={c.name}>{c.text}</option>)}
               </select>
+              <span id="event-color-hint" aria-hidden="true" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">색을 따로 고르면 이 일정은 날짜 라벨 대신 선택한 색으로 보여요.</span>
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
               {/* 시작일과 종료일이 같았다면 시작일을 고칠 때 종료일도 함께 옮겨요. 여러 날 일정의 종료일은 따로 유지해요. */}
@@ -279,7 +313,7 @@ function EventForm(props: EventModalProps) {
                   type="date"
                   required min={minDate} max={maxDate}
                   value={date}
-                  onChange={(e) => change({ date: e.target.value, ...(endDate === date ? { endDate: e.target.value } : {}) })}
+                  onChange={e => changeStartDate(e.target.value)}
                   className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
                 />
               </label>
@@ -428,7 +462,7 @@ function EventForm(props: EventModalProps) {
               {/* type="submit" 버튼은 위의 form을 제출해요. 아래 조건 중 하나라도 참이면 비활성화돼요. */}
               <button
                 type="submit"
-                disabled={saving || Boolean(error) || !title.trim()}
+                disabled={saving || Boolean(error) || !title.trim() || Boolean(invalidOther)}
                 className="disabled:opacity-50 px-5 py-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover"
               >
                 {saving ? '저장 중…' : initialEvent ? '저장' : '일정 추가'}

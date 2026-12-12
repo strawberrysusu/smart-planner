@@ -998,20 +998,12 @@ a.menu-item {
   }
 }
 
-.label-edit form,
-.label-new {
+.label-edit form {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.label-new {
-  padding-top: 8px;
-}
-
-.label-new h3 {
-  margin: 0;
-}
 
 /* 색 고르기 */
 .color-picker {

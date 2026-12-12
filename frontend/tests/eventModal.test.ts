@@ -167,3 +167,52 @@ test('내용을 바꾸지 않았으면 바로 닫고, 바꾼 내용은 폐기에
     allow = true; await close(); assert.equal(closed, 2); assert.equal(prompts, 2)
   } finally { Reflect.deleteProperty(win, 'confirm') }
 })
+
+const pickLabel = (text: string) => act(async () => {
+  const option = [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent.trim() === text)
+  assert.ok(option, text)
+  option.click()
+})
+
+async function renderOther() {
+  const calls: unknown[][] = []
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, initialEvent: null, defaultDate: '2028-01-01', defaultTitle: '도서관',
+    categories: [{ id: '-1', label: '기타', layer: 'focus', colorLabel: 'olive-label', swatchClass: '', checkClass: '', icon: 'label' }],
+    dayLabels: [{ date: '2028-01-02', labelId: -1, customName: '면접', customColor: 'purple' }],
+    onClose() {}, onSave: (...args: unknown[]) => { calls.push(args); return true },
+  })))
+  return calls
+}
+
+test('기타 입력은 빈 이름으로 저장 불가, 날짜 라벨 색과 일정 색을 분리하고 저장 시에만 반영', async () => {
+  const calls = await renderOther()
+  await pickLabel('기타')
+  assert.equal(inputs('radio').length, 7)
+  await edit('text', 1, '   ')
+  await act(async () => send())
+  assert.equal(calls.length, 0)
+  await edit('text', 1, ' 독서 모임 ')
+  await act(async () => inputs('radio').find(n => n.value === 'teal')!.click())
+  await act(async () => send())
+  assert.equal(calls.length, 1)
+  const [event, , picked, other] = calls[0]
+  assert.equal((event as CalendarEvent).calendarId, '-1')
+  assert.equal((event as CalendarEvent).eventColor, '')
+  assert.equal(picked, true)
+  assert.deepEqual(other, { customName: '독서 모임', customColor: 'teal' })
+})
+
+test('기타 편집 취소는 별도의 라벨 저장을 유발하지 않고 날짜를 바꾸면 저장된 이름·색을 복원', async () => {
+  const calls = await renderOther()
+  await edit('date', 0, '2028-01-02')
+  await pickLabel('기타 · 면접')
+  assert.equal(inputs('text')[1].value, '면접')
+  assert.equal(inputs('radio').find(r => r.checked)?.value, 'purple')
+  await edit('text', 1, '수정 중')
+  await pickLabel('편집 취소')
+  assert.equal(inputs('radio').length, 0)
+  await act(async () => send())
+  assert.equal(calls[0][2], false)
+  assert.equal(calls[0][3], undefined)
+})

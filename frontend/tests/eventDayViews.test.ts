@@ -100,3 +100,76 @@ test('현재 달 모드는 서버와 합치지 않고 날짜·메모·라벨·�
   }
   assert.equal(fetch.mock.callCount(),0);assert.deepEqual(chosen,[ev,props.selectedDate])
 })
+
+const { labelOn, makeEvent } = await server.ssrLoadModule('/src/ui/data/serverEvents.ts')
+const other = { date: ev.date, labelId: -1, customName: '자격증 시험', customColor: 'green', customRevision: 'r1' }
+const source = { id: 7, date: ev.date, startTime: '09:00', endTime: '10:00', title: '오전 일정', privateToMe: false }
+
+test('날짜별 이름과 색이 기본값보다 우선하고 기타 목록이 없어도 카드 색과 필터가 유지된다', () => {
+  const base = { id: -1, name: '기타', color: 'gray' }
+  const label = labelOn([], [other], ev.date)
+  assert.equal(label.name, other.customName)
+  assert.equal(label.color, other.customColor)
+  assert.deepEqual(labelOn([base], [other], ev.date), label)
+  assert.equal(labelOn([base], [other], props.selectedDate), undefined)
+  assert.equal(labelOn([base], [{ ...other, customName: null, customColor: null }], ev.date), base)
+  const event = makeEvent(source, label, '1', {}, 's-7')
+  assert.equal(event.title, source.title)
+  assert.equal(event.calendarId, '-1')
+  assert.equal(utils.getCalendarLabel(event, [{ id: '-1', label: '기타' }]), other.customName)
+  assert.equal(event.colorLabel, 'sage-emerald')
+  assert.equal(event.eventColor, undefined)
+  assert.equal(event.layer, 'recovery')
+  assert.equal('customRevision' in event, false)
+  const overridden = makeEvent({ ...source, eventColor: 'purple' }, label, '1', {}, 's-7')
+  assert.equal(overridden.colorLabel, 'lavender-label')
+  assert.equal(overridden.customLabelColor, 'green')
+  assert.equal(overridden.spoons, event.spoons)
+  const filtered = (active: boolean) => utils.filterCalendarEvents([overridden], {
+    visibleLayers: props.visibleLayers, activeMembers: { '1': true }, activeCalendars: { '-1': active }, showHolidays: true,
+  })
+  assert.deepEqual(filtered(true), [overridden])
+  assert.deepEqual(filtered(false), [])
+})
+
+test('팀과 가려진 일정은 기타 분류만 남기고 개인 이름, 색, 분류별 부담을 노출하지 않는다', () => {
+  const team = labelOn([{ id: -1, name: other.customName, color: other.customColor }], [other], ev.date, 'team')
+  assert.deepEqual(team, { id: -1, name: '기타', color: 'gray' })
+  const personal = labelOn([], [other], ev.date)
+  for (const id of [7, null]) {
+    const event = makeEvent({ ...source, id }, personal, '1', {}, `t-1-${id}`)
+    assert.equal(event.calendarId, '-1')
+    assert.equal(event.colorLabel, 'olive-label')
+    assert.equal(event.layer, 'focus')
+    assert.equal(event.customLabelName, undefined)
+    assert.equal(event.customLabelColor, undefined)
+    assert.equal(utils.getCalendarLabel(event, [{ id: '-1', label: '기타' }]), '기타')
+  }
+})
+
+test('월·주·일은 일정이 없는 날짜에도 배지를 표시하고 숨긴 날짜 목록에서는 제거한다', async () => {
+  const p = { ...props, events: [], selectedDate: ev.date, onSelectEvent: noop }
+  for (const view of [month.MonthView, week.WeekTimeGrid, mobile.MobileDayView]) {
+    await render(view, { ...p, dayLabels: [other] })
+    const badges = doc.querySelectorAll<TestElement>(`span[title="${other.customName}"]`)
+    assert.equal(badges.length, 1)
+    assert.equal(badges[0].textContent, other.customName)
+    assert.equal(badges[0].style.backgroundColor, '#E1F3EA')
+    await render(view, { ...p, dayLabels: [] })
+    assert.ok(!doc.body.textContent.includes(other.customName))
+  }
+})
+
+test('날짜 목록 생략 시 일정에서 배지를 한 번만 보충하고 다음 날과 제목에는 복사하지 않는다', async () => {
+  const label = labelOn([], [other], ev.date)
+  const event = makeEvent({ ...source, endDate: props.selectedDate, eventColor: 'purple' }, label, '1', {}, 's-7')
+  const second = makeEvent({ ...source, id: 8 }, label, '1', {}, 's-8')
+  const p = { ...props, events: [event, second], onSelectEvent: noop }
+  await render(month.MonthView, p)
+  assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 1)
+  const cards = [...doc.querySelectorAll('button')].filter(button => button.textContent === source.title)
+  assert.equal(cards.length, 3)
+  assert.ok(cards.some(button => button.classList.contains('bg-lavender-label')))
+  await render(month.MonthView, { ...p, dayLabels: [] })
+  assert.ok(!doc.body.textContent.includes(other.customName))
+})

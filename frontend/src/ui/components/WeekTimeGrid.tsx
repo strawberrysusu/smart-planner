@@ -12,6 +12,9 @@
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
+import type { DayLabel } from '../../types';
+import { customLabelsByDate } from '../data/serverEvents';
+import { CustomDayBadge } from './CustomDayBadge';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
@@ -23,6 +26,7 @@ interface WeekTimeGridProps {
   showHolidays?: boolean;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
+  dayLabels?: DayLabel[];
   tasks?: TaskItem[];
   visibleLayers: Record<EnergyLayer, boolean>;
   dailyCapacity: number;
@@ -42,6 +46,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   showHolidays = true,
   onSelectDate,
   events,
+  dayLabels,
   tasks = [],
   visibleLayers,
   dailyCapacity,
@@ -55,6 +60,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
 
   // filter로 켜 둔 분류만 남겨요. Map은 이름으로 값을 찾는 표예요. 날짜 글자를 열쇠로 그날의 구간 목록을 꺼낼 수 있어요.
   const visibleEvents = events.filter((ev) => visibleLayers[ev.layer]);
+  const badges = customLabelsByDate(visibleEvents, dayLabels);
   const days = new Map(weekDates.map(iso => [iso, slicesForDay(visibleEvents, iso)]));
   // 기본 눈금은 06:00~23:30이에요. 일찍 시작하거나 늦게 끝나는 일정이 있으면 그 주의 눈금을 늘려요.
   let chartStart = 360, chartEnd = 1410;
@@ -86,7 +92,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           // 실제 오늘과 선택일을 구분하고 각 날짜의 공휴일·주말·예상 부담을 계산해요.
           const d = parseIsoDate(iso);
           const { isRed, holiday } = getKoreanDay(iso, showHolidays);
-          const dateLabel = `${formatFullDate(iso)}${holiday ? ` · ${holiday}` : ''}`;
+          const badge = badges.get(iso);
+          const dateLabel = [formatFullDate(iso), holiday, badge?.name].filter(Boolean).join(' · ');
           const dayNum = d.getDate();
           const dayLabel = WEEKDAY_LABELS[d.getDay()];
           const isToday = iso === TODAY_ISO;
@@ -155,6 +162,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   {spoonText}
                 </span>
               </div>
+              {badge && <CustomDayBadge label={badge} />}
             </button>
           );
         })}

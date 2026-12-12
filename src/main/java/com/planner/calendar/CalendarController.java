@@ -170,7 +170,7 @@ public class CalendarController {
         // (문법) try { ... } catch (...) { ... } 는 "일단 해 보고, 문제 신호가 오면 아래에서 받는다"예요.
         DayLabel dayLabel;
         try {
-            dayLabel = calendarService.setDayLabel(userId, labelDate, request.labelId(), request.previousLabelId());
+            dayLabel = calendarService.setDayLabel(userId, labelDate, request);
         } catch (CalendarRuleException e) {
             // 그사이 다른 화면에서 라벨이 바뀐 경우(409) 등 규칙에 걸렸을 때예요. 맨 아래 ruleBroken 이 답을 만들어요.
             return ruleBroken(e);
@@ -198,7 +198,7 @@ public class CalendarController {
     //   보내지 않은 예전 화면은 400.
     @DeleteMapping("/api/day-labels/{date}")
     public ResponseEntity<?> clearDayLabel(@PathVariable String date, @RequestParam(required = false) Long labelId,
-            HttpServletRequest httpRequest) {
+            @RequestParam(required = false) String previousCustomRevision, HttpServletRequest httpRequest) {
         // 날짜 글자와 라벨 번호가 제대로 왔는지 먼저 봐요. 위의 setDayLabel 과 같은 방식이에요.
         LocalDate labelDate = DateTexts.parseDate(date);
         if (labelDate == null) {
@@ -210,7 +210,8 @@ public class CalendarController {
         // 주방에 떼 달라고 해요. 회원 번호를 꺼내는 줄을 호출 안에 바로 넣었어요.
         // 화면이 보던 라벨과 지금 라벨이 다르면 주방이 예외를 던지고, 아래에서 받아 답으로 바꿔요.
         try {
-            calendarService.clearDayLabel(LoginSession.getUserId(httpRequest), labelDate, labelId);
+            calendarService.clearDayLabel(LoginSession.getUserId(httpRequest), labelDate, labelId,
+                    previousCustomRevision);
         } catch (CalendarRuleException e) {
             return ruleBroken(e);
         }

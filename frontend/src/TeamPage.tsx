@@ -594,7 +594,7 @@ function TeamCalendar({ team, meId, showHolidays, dailyCapacity, onMembers, onTe
   // 한 팀원의 그 날짜 라벨 (없으면 undefined)
   // labelOnMember 는 한 회원이 가진 라벨의 종류와 날짜별 라벨 기록을 맞춰 실제 라벨 이름과 색을 찾아요.
   function labelOnMember(member: MemberMonth, key: string) {
-    return labelOn(member.labels, member.dayLabels, key)
+    return labelOn(member.labels, member.dayLabels, key, 'team')
   }
 
   // 팀 달력에 그릴 일정. 내 캘린더(PlannerApp)와 같은 도구로 색·아이콘·스푼을 고른다

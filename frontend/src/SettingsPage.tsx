@@ -66,7 +66,7 @@ function SettingsPage({ onMeChange, onBack }: Props) {
     }
   }, [])
 
-  // 라벨 목록을 주는 요청(목록 다시 받기, 라벨 만들기·고치기·지우기·순서 바꾸기)의 순서표 (latest.ts)
+  // 라벨 목록을 주는 요청(목록 다시 받기, 라벨 고치기·지우기·순서 바꾸기)의 순서표 (latest.ts)
   // useRef는 이 화면을 다시 그릴 때도 같은 순서표를 유지해요. .current로 꺼내 써요.
   const labelOrder = useRef(createLatest())
 

@@ -12,6 +12,10 @@
 
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React, { useMemo, useState } from 'react';
+import type { DayLabel } from '../../types';
+import { labelTheme } from '../data/calendarConfig';
+import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
+import { OtherLabelEditor } from './OtherLabelEditor';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 
@@ -56,7 +60,8 @@ interface InspectorDrawerProps {
   onSavePinnedMemo: (memo: string) => void;
   categories?: CalendarCategoryConfig[];
   dayLabelId?: string | null;
-  onPickLabel?: (categoryId: string) => void;
+  dayLabels?: DayLabel[];
+  onPickLabel?: (categoryId: string, other?: OtherLabel) => void;
   /** 팀 달력: 고른 날짜에 팀원마다 붙인 라벨 (읽기만) */
   teamDayLabels?: {
     userId: number;
@@ -66,6 +71,59 @@ interface InspectorDrawerProps {
     avatarText?: string;
     badgeClass: string;
   }[];
+}
+
+// 날짜를 key로 사용해 다른 날로 이동하면 저장하지 않은 초안만 지워요.
+function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
+  categories: CalendarCategoryConfig[];
+  day?: DayLabel;
+  dayLabelId: string | null;
+  onPickLabel: NonNullable<InspectorDrawerProps['onPickLabel']>;
+}) {
+  const [draft, setDraft] = useState<OtherLabel | null>(null);
+  const savedOther = dayLabelId === '-1' || categories.some(c => c.id === dayLabelId && OtherLabelEditor.matches(c));
+  return (
+    <div className="flex flex-col gap-1.5 shrink-0">
+      <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+        날짜 라벨
+      </span>
+      <div className="flex flex-wrap gap-1.5">
+        {categories.map((category) => {
+          const isOther = OtherLabelEditor.matches(category);
+          const active = dayLabelId === category.id || (isOther && dayLabelId === '-1');
+          return (
+            <button
+              key={category.id}
+              type="button"
+              onClick={() => {
+                if (isOther) setDraft(draft ?? OtherLabelEditor.draft(day));
+                else { setDraft(null); onPickLabel(category.id); }
+              }}
+              aria-expanded={isOther ? Boolean(draft) : undefined}
+              aria-pressed={active}
+              className={`inline-flex min-h-10 max-w-full items-center gap-1 px-2.5 py-1 rounded-full border font-label text-label-sm transition-colors ${
+                active
+                  ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+                  : 'bg-light-surface-container-lowest dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+              }`}
+            >
+              <span className={`w-2 h-2 shrink-0 rounded-sm ${isOther && active && day?.customColor ? labelTheme(day.customColor).swatchClass : category.swatchClass}`} aria-hidden="true" />
+              <span className="truncate">{category.label}{isOther && active && day?.customName && ` · ${day.customName}`}</span>
+            </button>
+          );
+        })}
+      </div>
+      {draft ? (
+        <OtherLabelEditor value={draft} onChange={setDraft} onCancel={() => setDraft(null)}
+          onApply={value => { onPickLabel('-1', value); setDraft(null); }}
+          onRemove={savedOther && dayLabelId ? () => { onPickLabel(dayLabelId); setDraft(null); } : undefined} />
+      ) : (
+        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.
+        </p>
+      )}
+    </div>
+  );
 }
 
 // React.FC는 React가 화면을 만들 때 부르는 함수의 모양이에요. 중괄호로 입력들을 꺼내며 생략할 수 있는 칸에는 기본값도 정해요.
@@ -87,10 +145,12 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onSavePinnedMemo,
   categories = [],
   dayLabelId = null,
+  dayLabels,
   onPickLabel,
   teamDayLabels = [],
 }) => {
   // useState로 고정 메모를 편집 중인지, 임시로 어떤 글을 쓰고 있는지 기억해요. 저장한 값과 분리해 둬야 입력을 바로 바꾸지 않아도 돼요.
+  const day = dayLabels?.find(d => d.date === selectedDate);
   const [editingMemo, setEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState(pinnedMemo);
 
@@ -223,7 +283,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
   // 한 건을 고르지 않았을 때 보여 줄 하루 전체예요. 날짜 → 라벨 → 부담 막대 → 일정 목록 → 고정 메모 순서로 읽어 보세요.
   const renderScheduleOverview = (hideCollapseButton = false) => (
-    <div className="flex flex-col gap-gutter-md h-full min-h-0">
+    <div className="flex flex-col gap-gutter-md h-full min-h-0 overflow-y-auto">
       {/* 선택일에 +를 누르면 창을 여는 함수를 호출해요. 팀 달력이라면 부모가 내 달력으로 전환해요. */}
       <div className="flex items-start justify-between gap-2 shrink-0">
         <div>
@@ -263,39 +323,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       </div>
 
-      {/* 날짜 라벨 고르기 (서버 저장) */}
-      {onPickLabel && categories.length > 0 && (
-        <div className="flex flex-col gap-1.5 shrink-0">
-          <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            날짜 라벨
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {/* map은 라벨 수만큼 버튼을 만들어요. dayLabelId가 같은 버튼은 눌림 상태로 보여요.
-                클릭한 번호를 부모에게 보내면 이미 붙어 있던 라벨인지 확인한 뒤 서버에 추가 또는 해제를 요청해요. */}
-            {categories.map((category) => {
-              const active = dayLabelId === category.id;
-              return (
-                <button
-                  key={category.id}
-                  type="button"
-                  onClick={() => onPickLabel(category.id)}
-                  aria-pressed={active}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-label text-label-sm transition-colors ${
-                    active
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
-                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-sm ${category.swatchClass}`} aria-hidden="true" />
-                  {category.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            같은 라벨을 다시 누르면 떨어져요.
-          </p>
-        </div>
+      {!readOnly && onPickLabel && categories.length > 0 && (
+        <DateLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel}
+          day={day} dayLabelId={dayLabelId ?? day?.labelId.toString() ?? null} />
       )}
 
       {/* 팀 달력: 팀원마다 그날 붙인 라벨을 읽기만 한다 */}
@@ -355,7 +385,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       </div>
 
       {/* 보여 줄 일정이 없으면 안내와 추가 버튼이 나와요. 일정이 있으면 구간 하나당 버튼 하나를 만들어요. */}
-      <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-2 pr-0.5">
+      <div className="flex-1 min-h-24 overflow-y-auto flex flex-col gap-2 pr-0.5">
         {sortedDayEvents.length === 0 ? (
           <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-start gap-2">
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
