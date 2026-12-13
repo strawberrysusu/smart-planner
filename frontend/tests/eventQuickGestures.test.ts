@@ -70,15 +70,26 @@ test('월·주·하루의 종일 및 시간 카드: 우클릭은 중간 날짜�
   assert.equal(selections.length, 6)
 })
 
-test('Shift+F10과 메뉴 키는 중복 없이 한 번씩, Enter와 공백은 원래 선택 유지', async () => {
+test('월·주·일 일정에서 Shift+F10은 메뉴나 선택을 실행하지 않고 일반 F10은 가로채지 않는다', async () => {
+  for (const view of views) {
+    for (const item of [event, { ...event, isAllDay: true }]) {
+      const el = await card(view, item)
+      assert.equal(el.getAttribute('aria-keyshortcuts'), 'ContextMenu')
+      assert.equal(el.dispatchEvent(key('F10')), false)
+      assert.equal(el.dispatchEvent(new win.KeyboardEvent('keydown', { ...coords, key: 'F10' })), true)
+    }
+  }
+  assert.equal(menus.length, 0)
+  assert.equal(selections.length, 0)
+})
+
+test('메뉴 키는 중복 없이 한 번만 열고 Enter와 공백은 원래 선택 유지', async () => {
   const el = await card()
   el.getBoundingClientRect = () => new win.DOMRect(27, 80, 45, 60)
-  for (const name of ['F10', 'ContextMenu']) {
-    assert.equal(el.dispatchEvent(key(name)), false)
-    assert.equal(el.dispatchEvent(context()), false)
-    assert.deepEqual(menus.at(-1)?.slice(1, 3), [27, 140])
-  }
-  assert.equal(menus.length, 2)
+  assert.equal(el.dispatchEvent(key('ContextMenu')), false)
+  assert.equal(el.dispatchEvent(context()), false)
+  assert.deepEqual(menus.at(-1)?.slice(1, 3), [27, 140])
+  assert.equal(menus.length, 1)
   assert.equal(selections.length, 0)
   el.dispatchEvent(key('Enter'))
   el.dispatchEvent(key(' '))
@@ -137,6 +148,7 @@ test('팀·공휴일·콜백 없는 일정은 기본 동작 유지, 누르는 �
     assert.equal(el.hasAttribute('aria-haspopup'), false)
     assert.equal(el.dispatchEvent(context()), true)
     assert.equal(el.dispatchEvent(key('ContextMenu')), true)
+    assert.equal(el.dispatchEvent(key('F10')), true)
     el.dispatchEvent(touch('touchstart'))
     t.mock.timers.tick(600)
     el.click()

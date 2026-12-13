@@ -98,6 +98,8 @@ test('선택일 점프와 처음 이동은 포커스만 바꾸고 날짜·상세
   assert.equal(doc.activeElement, buttons[2])
   assert.deepEqual(actions, [])
   buttons[2].dispatchEvent(new win.KeyboardEvent('keydown', { bubbles: true, key: 'F10', shiftKey: true }))
+  assert.equal(actions.length, 0)
+  buttons[2].dispatchEvent(new win.KeyboardEvent('keydown', { bubbles: true, key: 'ContextMenu' }))
   assert.equal(actions[0][0], trip)
   assert.equal(actions[0][3], buttons[2])
   buttons[2].click()

@@ -72,7 +72,7 @@ export function useEventQuickMenu(onOpen?: OpenEventMenu): (event: CalendarEvent
 
     return {
       'aria-haspopup': 'menu',
-      'aria-keyshortcuts': 'Shift+F10 ContextMenu',
+      'aria-keyshortcuts': 'ContextMenu',
       style: { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' },
       onPointerDown(e) {
         if (e.pointerType !== 'touch') followUp.current = null;
@@ -90,7 +90,8 @@ export function useEventQuickMenu(onOpen?: OpenEventMenu): (event: CalendarEvent
       },
       // 기존 Enter·스페이스 선택과 onClick을 덮어쓰지 않도록 캡처 단계에서 처리해요.
       onKeyDownCapture(e) {
-        if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) {
+        if (e.key !== 'ContextMenu') {
+          if (e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) e.preventDefault();
           followUp.current = null;
           return;
         }
