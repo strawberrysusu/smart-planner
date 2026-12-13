@@ -16,6 +16,7 @@ import type { DayLabel } from '../../types';
 import { labelTheme } from '../data/calendarConfig';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor } from './OtherLabelEditor';
+import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 
@@ -52,6 +53,7 @@ interface InspectorDrawerProps {
   readOnly?: boolean;
   onToggleRightPanel: (open: boolean) => void;
   onSelectEvent: (event: CalendarEvent | null) => void;
+  onOpenEventMenu?: OpenEventMenu;
   onCreateOnDate: (dateIso: string) => void;
   onAddRestBuffer: (event: CalendarEvent) => void;
   onEditEvent: (event: CalendarEvent) => void;
@@ -137,6 +139,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   readOnly = false,
   onToggleRightPanel,
   onSelectEvent,
+  onOpenEventMenu,
   onCreateOnDate,
   onAddRestBuffer,
   onEditEvent,
@@ -153,6 +156,34 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   const day = dayLabels?.find(d => d.date === selectedDate);
   const [editingMemo, setEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState(pinnedMemo);
+  const quickMenu = useEventQuickMenu(onOpenEventMenu);
+
+  const canEditEvent = (ev: CalendarEvent) =>
+    !readOnly && !ev.id.startsWith('t-') && !ev.isHoliday && ev.calendarId !== 'holiday' && ev.colorLabel !== 'holiday-red';
+
+  // 제스처와 더보기 버튼은 같은 원본 일정에만 열어요. 버튼은 일정 선택 버튼과 나란히 둬요.
+  const eventMenu = (ev: CalendarEvent) => {
+    if (!onOpenEventMenu || !ev.id.startsWith('s-') || !canEditEvent(ev)) return null;
+    const gestures = quickMenu(ev);
+    return {
+      gestures,
+      button: (
+        <button
+          {...gestures}
+          type="button"
+          aria-label={`${ev.title} 일정 더보기`}
+          onClick={(e) => {
+            const trigger = e.currentTarget;
+            const { left, bottom } = trigger.getBoundingClientRect();
+            onOpenEventMenu(ev, left, bottom, trigger);
+          }}
+          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+        >
+          <span aria-hidden="true" className="text-[22px] leading-none">⋯</span>
+        </button>
+      ),
+    };
+  };
 
   // useMemo는 목록과 날짜가 그대로라면 지난 계산을 재사용해요. 하루 구간으로 잘라 종일 먼저, 나머지는 이른 시각부터 보여 줘요.
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
@@ -175,6 +206,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     const colorClasses = getEventColorClasses(displayEvent);
     const calLabel = getCalendarLabel(displayEvent);
     const primaryMember = getPrimaryMemberConfig(displayEvent);
+    const editable = canEditEvent(displayEvent);
+    const menu = eventMenu(displayEvent);
 
     // 목록의 하루치와 달리 여기서는 원래 기간과 전체 예상 부담을 보여 줘요. 종일은 부담 수치 대신 '종일'이라고 써요.
     const timeString = formatEventSchedule(displayEvent);
@@ -185,8 +218,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         : `${calLabel} · ${formatSignedSpoons(displayEvent.spoons)} 스푼`;
 
     return (
-      <div className="flex flex-col gap-gutter-md h-full">
-        <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-col gap-gutter-md h-full min-h-0 overflow-y-auto">
+        <div className="flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => onSelectEvent(null)}
@@ -199,8 +232,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           </button>
 
           <div className="flex items-center gap-1">
-            {/* !readOnly가 참일 때에만 수정·삭제를 보여 줘요. 버튼이 없는 것과 별도로 서버도 누가 수정할 수 있는지 확인해야 해요. */}
-            {!readOnly && (<>
+            {/* 팀 일정과 공휴일에는 수정·삭제를 보여 주지 않아요. */}
+            {editable && (<>
               <button
                 type="button"
                 onClick={() => onEditEvent(displayEvent)}
@@ -237,13 +270,21 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-col gap-gutter-xs">
-          <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
-            {displayEvent.title}
-          </h2>
-          <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-            {timeString}
-          </p>
+        {/* 제목과 기간에만 제스처를 연결해 메모 선택과 회의 링크 사용을 방해하지 않아요. */}
+        <div className="flex items-start gap-2 shrink-0">
+          <div
+            {...menu?.gestures}
+            tabIndex={menu ? -1 : undefined}
+            className="flex min-w-0 flex-1 flex-col gap-gutter-xs [overflow-wrap:anywhere]"
+          >
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
+              {displayEvent.title}
+            </h2>
+            <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+              {timeString}
+            </p>
+          </div>
+          {menu?.button}
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -266,7 +307,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         <ScheduleDetails event={displayEvent} readOnly={readOnly} />
 
         {/* 종료 시각이 확정된 내 시간 지정 일정에만 휴식 추가를 보여 줘요. 실제 시작 시각은 ../utils/restBuffer.ts에서 계산해요. */}
-        {!readOnly && !displayEvent.isAllDay && originalEndTime(displayEvent) && (
+        {editable && !displayEvent.isAllDay && originalEndTime(displayEvent) && (
           <div className="mt-auto pt-2 flex flex-col gap-gutter-sm">
             <button
               type="button"
@@ -384,7 +425,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       </div>
 
-      {/* 보여 줄 일정이 없으면 안내와 추가 버튼이 나와요. 일정이 있으면 구간 하나당 버튼 하나를 만들어요. */}
+      {/* 일정 선택과 더보기를 별도 버튼으로 두고, 좁은 화면에서도 한 카드에 함께 표시해요. */}
       <div className="flex-1 min-h-24 overflow-y-auto flex flex-col gap-2 pr-0.5">
         {sortedDayEvents.length === 0 ? (
           <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-start gap-2">
@@ -409,38 +450,45 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             const colorClasses = getEventColorClasses(ev);
             const calLabel = getCalendarLabel(ev);
             const primaryMember = getPrimaryMemberConfig(ev);
+            const menu = eventMenu(ev);
             return (
-              <button
+              <div
                 key={ev.id}
-                type="button"
-                onClick={() => onSelectEvent(ev)}
-                className="w-full text-left p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-ink/40 dark:hover:border-dark-ink/40 transition-colors flex items-start justify-between gap-2"
+                className="flex w-full shrink-0 items-center rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-ink/40 dark:hover:border-dark-ink/40 transition-colors"
               >
-                <div className="flex flex-col gap-1 min-w-0">
-                  <span className={`inline-flex self-start px-2 py-0.5 rounded-full font-label text-label-sm ${colorClasses.badge}`}>
-                    {calLabel}
+                <button
+                  type="button"
+                  {...menu?.gestures}
+                  onClick={() => onSelectEvent(ev)}
+                  className={`flex min-w-0 flex-1 items-start justify-between gap-2 p-3 rounded-md text-left ${menu ? 'pr-1' : ''}`}
+                >
+                  <span className="flex flex-col gap-1 min-w-0">
+                    <span className={`max-w-full truncate self-start px-2 py-0.5 rounded-full font-label text-label-sm ${colorClasses.badge}`}>
+                      {calLabel}
+                    </span>
+                    <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
+                      {ev.title}
+                    </span>
+                    <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      {ev.isAllDay ? '종일' : `${formatSliceTime(slice)} · ${formatSignedSpoons(spoonsForSlice(slice))} 스푼`}
+                    </span>
                   </span>
-                  <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                    {ev.title}
-                  </p>
-                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                    {ev.isAllDay ? '종일' : `${formatSliceTime(slice)} · ${formatSignedSpoons(spoonsForSlice(slice))} 스푼`}
-                  </span>
-                </div>
 
-                {primaryMember && (
-                  <span
-                    title={primaryMember.name}
-                    className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-label text-label-sm shrink-0 mt-0.5 ${primaryMember.badgeClass}`}
-                  >
-                    {primaryMember.avatarText ?? (
-                      <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
-                        {primaryMember.icon}
-                      </span>
-                    )}
-                  </span>
-                )}
-              </button>
+                  {primaryMember && (
+                    <span
+                      title={primaryMember.name}
+                      className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-label text-label-sm shrink-0 mt-0.5 ${primaryMember.badgeClass}`}
+                    >
+                      {primaryMember.avatarText ?? (
+                        <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
+                          {primaryMember.icon}
+                        </span>
+                      )}
+                    </span>
+                  )}
+                </button>
+                {menu?.button}
+              </div>
             );
           })
         )}

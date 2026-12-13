@@ -31,6 +31,10 @@ import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from 
 import { CalendarTools } from './review/CalendarTools'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
 import { EventModal } from './ui/components/EventModal'
+import { EventQuickMenu, type QuickAction } from './ui/components/EventQuickMenu'
+import { EventShareDialog } from './ui/components/EventShareDialog'
+import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
+import { copyEventText, eventText } from './ui/utils/eventShare'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
 import { MobileDayView } from './ui/components/MobileDayView'
 import { MonthView } from './ui/components/MonthView'
@@ -69,6 +73,11 @@ const VOCA_URL = safeExternalUrl(import.meta.env.VITE_VOCA_URL)
 // |는 후보 중 하나를 고른다는 뜻이에요. 예를 들어 featurePanel이 null이면 추가 기능 창을 띄우지 않아요.
 type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
 type CalendarScope = 'personal' | 'team'
+type EventPopup = {
+  id: string
+  revision: number
+  trigger: HTMLElement
+} & ({ mode: 'menu'; x: number; y: number } | { mode: 'share' | 'copyText' | 'copying' })
 
 // Props는 App.tsx에서 넘겨받는 값의 약속이에요. () => void는 '입력 없이 부르고 결과값을 쓰지 않는 함수'예요.
 // Pick은 회원 정보 중 지정한 칸만 고르고 Partial은 그중 일부만 넘길 수 있게 해요. 닉네임만 고칠 때 유용해요.
@@ -162,6 +171,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const createAttempt = useRef<PendingRequest<unknown> | null>(null)
   const editingRevision = useRef<number | null>(null)
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null)
+  const [duplicateFrom, setDuplicateFrom] = useState<CalendarEvent | null>(null)
+  const [eventPopup, setEventPopup] = useState<EventPopup | null>(null)
   const [modalDefaultDate, setModalDefaultDate] = useState<string>(() => todayKey())
   const [modalDefaultHour, setModalDefaultHour] = useState(10)
   const [modalDefaultTitle, setModalDefaultTitle] = useState('')
@@ -326,7 +337,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 일정 도구가 열렸을 때는 그 창에 입력을 맡겨요. 이 화면이 사라질 때 키 감시도 해제해요.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (document.querySelector('dialog.calendar-tools[open]')) return
+      if (eventPopup || eventModalOpen || document.querySelector('dialog.calendar-tools[open]')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setDrawerOpen(false)
@@ -339,7 +350,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [searchOpen, drawerOpen])
+  }, [searchOpen, drawerOpen, eventPopup, eventModalOpen])
 
   // useMemo는 아래 [ ] 안의 입력들이 그대로면 지난 계산 결과를 다시 쓸 수 있게 해요.
   // 개인 보기에서는 내 라벨만, 팀 보기에서는 여러 사람의 라벨을 모아 표시용 선택지로 바꿔요.
@@ -524,7 +535,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   // 새 일정 창을 준비해요. 값을 생략하면 선택한 날 오전 10시, 빈 제목이에요. 팀 달력에서 눌러도 내 달력에 추가해요.
-  const openCreateModal = (dateIso = selectedDate, hour = 10, defaultTitle = '') => {
+  const openCreateModal = (dateIso = selectedDate, hour = 10, defaultTitle = '', copy?: CalendarEvent) => {
     if (scope === 'team') {
       setScope('personal')
       setToastMessage('팀 달력에서는 읽기만 해요. 내 일정으로 추가할게요.')
@@ -533,6 +544,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     createAttempt.current = null
     editingRevision.current = null
     setEditingEvent(null)
+    setDuplicateFrom(copy ?? null)
     setModalDefaultDate(dateIso)
     setModalDefaultHour(hour)
     setModalDefaultTitle(defaultTitle)
@@ -551,10 +563,56 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const saved = personal?.schedules.find((s) => `s-${s.id}` === event.id)
     if (!canonical || !saved) return
     editingRevision.current = saved.revision
+    setDuplicateFrom(null)
     setEditingEvent(canonical)
     setModalDefaultDate(canonical.date)
     setModalDefaultTitle('')
     setEventModalOpen(true)
+  }
+
+  // 월간·주간에 잘려 보인 구간이 아니라 서버에서 받은 개인 일정 한 건을 사용해요.
+  // 다른 계정이나 팀 화면, 다시 읽으면서 바뀐 일정에 작업하지 않도록 번호와 판을 다시 확인해요.
+  const canOpenMenu = scope === 'personal' && activeSection === 'calendar' && !busy && !eventModalOpen
+    && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !drawerOpen
+  const openEventMenu: OpenEventMenu = (item, x, y, trigger) => {
+    if (!canOpenMenu || item.isHoliday || !item.id.startsWith('s-')) return
+    const source = personal?.schedules.find(s => 's-' + s.id === item.id)
+    if (!source) return
+    setEventPopup({ id: item.id, revision: source.revision, mode: 'menu', x, y, trigger })
+  }
+  const popupEvent = eventPopup && canOpenMenu && personal?.schedules.some(s =>
+    's-' + s.id === eventPopup.id && s.revision === eventPopup.revision)
+    ? filteredEvents.find(item => item.id === eventPopup.id) : undefined
+  // 필터나 원본이 바뀐 뒤 다시 돌아와도 예전 메뉴를 되살리지 않아요.
+  if (eventPopup && !popupEvent) setEventPopup(null)
+
+  function closeEventPopup() {
+    setEventPopup(null)
+    if (eventPopup?.trigger.isConnected) eventPopup.trigger.focus({ preventScroll: true })
+  }
+
+  async function runQuickAction(action: QuickAction) {
+    if (!popupEvent || eventPopup?.mode !== 'menu') return
+    if (action === 'share') {
+      setEventPopup({ ...eventPopup, mode: 'share' })
+      return
+    }
+    if (action === 'copyText') {
+      // 브라우저가 클립보드를 막으면 복사됐다고 표시하지 않고 직접 선택할 수 있게 해요.
+      const pending: EventPopup = { ...eventPopup, mode: 'copying' }
+      setEventPopup(pending)
+      const copied = await copyEventText(eventText(popupEvent))
+      setEventPopup(active => active !== pending ? active : copied ? null : { ...pending, mode: 'copyText' })
+      if (copied) {
+        setToastMessage('일정 제목과 시간을 복사했어요.')
+        if (eventPopup.trigger.isConnected) eventPopup.trigger.focus({ preventScroll: true })
+      }
+      return
+    }
+    closeEventPopup()
+    if (action === 'delete') await handleDeleteEvent(popupEvent.id)
+    else if (action === 'edit') openEditModal(popupEvent)
+    else if (action === 'duplicate') openCreateModal(popupEvent.date, 10, '', popupEvent)
   }
 
   // 할 일을 어디에 담을지 정해요. 지정된 목록 → 현재 보고 있는 실제 목록 → 첫 목록 순으로 고르고 '전체'와 '중요'는 건너뛰어요.
@@ -690,7 +748,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setSelectedDate(existingId && eventSliceOnDay({ ...data, id: existingId }, selectedDate) ? selectedDate : data.date)
     setSelectedEventId(`s-${saved.id}`)
     setRightPanelOpen(true)
-    setToastMessage(labelWarning || (existingId ? '일정을 저장했어요.' : '일정을 추가했어요.'))
+    setToastMessage(labelWarning || (existingId ? '일정을 저장했어요.' : duplicateFrom ? '일정 복사본을 저장했어요.' : '일정을 추가했어요.'))
     await reloadAfterChange()
     return true
   }
@@ -1215,6 +1273,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
                     onSelectEvent={handleSelectEventAndFocus}
+                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
                     onCreateOnDate={(iso) => openCreateModal(iso, 10)}
                     onOpenScheduleForDate={(iso) => {
                       setSelectedDate(iso)
@@ -1234,6 +1293,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
                     onSelectEvent={handleSelectEventAndFocus}
+                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
                     onCreateAtSlot={(iso, hr) => openCreateModal(iso, hr)}
                     walkAdded={walkAdded}
                     onAcceptSuggestedWalk={quickAddRecovery}
@@ -1258,6 +1318,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
                     onSelectEvent={handleSelectEventAndFocus}
+                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
                     onCreateAtSlot={(iso, hr) => openCreateModal(iso, hr)}
                     walkAdded={walkAdded}
                     onAcceptSuggestedWalk={quickAddRecovery}
@@ -1278,6 +1339,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
                     onSelectEvent={handleSelectEventAndFocus}
+                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
                     onCreateAtSlot={(iso, hr) => openCreateModal(iso, hr)}
                     walkAdded={walkAdded}
                     onAcceptSuggestedWalk={quickAddRecovery}
@@ -1297,6 +1359,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                     dailyCapacity={dailyCapacity}
                     selectedEventId={selectedEventId}
                     onSelectEvent={handleSelectEventAndFocus}
+                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
                     onCreateOnDate={(iso) => openCreateModal(iso, 10)}
                     onOpenScheduleForDate={(iso) => {
                       setSelectedDate(iso)
@@ -1352,6 +1415,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             rightPanelOpen={rightPanelOpen}
             onToggleRightPanel={setRightPanelOpen}
             onSelectEvent={handleSelectEventAndFocus}
+            onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
             onCreateOnDate={(iso) => openCreateModal(iso, 10)}
             onAddRestBuffer={handleAddRestBuffer}
             onEditEvent={openEditModal}
@@ -1465,17 +1529,26 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         }}
       />
 
+      {popupEvent && eventPopup?.mode === 'menu' && (
+        <EventQuickMenu title={popupEvent.title} x={eventPopup.x} y={eventPopup.y}
+          onAction={runQuickAction} onClose={closeEventPopup} />
+      )}
+      {popupEvent && (eventPopup?.mode === 'share' || eventPopup?.mode === 'copyText') && (
+        <EventShareDialog event={popupEvent} mode={eventPopup.mode} onClose={closeEventPopup} onNotice={setToastMessage} />
+      )}
+
       {/* 일정 저장의 연결점이에요. 창에서 onSave를 호출하면 이 파일의 handleSaveEvent가 실행돼요. */}
       <EventModal
         isOpen={eventModalOpen}
         initialEvent={editingEvent}
+        duplicateFrom={duplicateFrom}
         defaultDate={modalDefaultDate}
         defaultStartHour={modalDefaultHour}
         defaultTitle={modalDefaultTitle}
         categories={editableCategories}
         dayLabels={choices.dayLabels}
         defaultCalendarId={choices.dayLabels.find(d => d.date === modalDefaultDate)?.labelId.toString() ?? null}
-        onClose={() => setEventModalOpen(false)}
+        onClose={() => { setEventModalOpen(false); setDuplicateFrom(null) }}
         onSave={handleSaveEvent}
       />
 
