@@ -12,6 +12,8 @@ import { getKoreanDay } from '../../krCalendarDays';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
+import { CalendarBands } from './CalendarBands';
+import { calendarBands } from '../utils/calendarBands';
 import { CustomDayBadge } from './CustomDayBadge';
 import { useSeoulToday } from './useSeoulClock';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
@@ -83,145 +85,160 @@ export const MonthView: React.FC<MonthViewProps> = ({
         ))}
       </div>
 
-      {/* 날짜 한 칸을 그리는 과정을 cells의 개수만큼 반복해요. key로 날짜 전체를 써서 서로 다른 달의 1일을 구별해요. */}
-      {/* 좁은 칸에서 배지가 두 줄 이상이면 그 주의 높이를 늘려 일정 제목을 가리지 않아요. */}
-      <div className={`grid grid-cols-7 ${badges.size ? 'grow shrink-0 auto-rows-auto' : 'flex-1 auto-rows-fr'}`}>
-        {cells.map((cell, idx) => {
-          // 실제 오늘인지와 사용자가 고른 날인지를 따로 판단해요. 주말과 공휴일의 글씨 색은 getKoreanDay가 정해요.
-          const isToday = cell.iso === today;
-          const isSelected = cell.iso === selectedDate;
-          const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
-          const badge = badges.get(cell.iso);
-          const dateLabel = [formatFullDate(cell.iso), holiday, badge?.name].filter(Boolean).join(', ');
-          // slicesForDay가 시간 순서에 맞춰 종일 일정부터 모아 줘요. 그날 마감인 할 일은 아래 부담 계산에도 반영해요.
-          const dayEvents = slicesForDay(events, cell.iso);
-          const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
-          const tone = getSpoonMeterTone(summary, dailyCapacity);
-          const hasActivity = summary.drain > 0 || summary.recovery > 0;
+      {/* 주의 날짜 머리글과 하루 일정을 별도 줄에 맞춰, 중간의 기간 막대를 한 번만 그려요. */}
+      <div className="grid grow shrink-0 auto-rows-auto">
+        {Array.from({ length: cells.length / 7 }, (_, row) => {
+          const week = cells.slice(row * 7, row * 7 + 7);
+          const dates = week.map(cell => cell.iso);
+          const ranges = calendarBands(events, dates, 'month');
+          return <div className="month-week" key={dates[0]}>
+            {week.map((cell, idx) => {
+              // 실제 오늘인지와 사용자가 고른 날인지를 따로 판단해요. 주말과 공휴일의 글씨 색은 getKoreanDay가 정해요.
+              const isToday = cell.iso === today;
+              const isSelected = cell.iso === selectedDate;
+              const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
+              const badge = badges.get(cell.iso);
+              const dateLabel = [formatFullDate(cell.iso), holiday, badge?.name].filter(Boolean).join(', ');
+              // slicesForDay가 시간 순서에 맞춰 종일 일정부터 모아 줘요. 그날 마감인 할 일은 아래 부담 계산에도 반영해요.
+              const dayEvents = slicesForDay(events, cell.iso);
+              const singles = dayEvents.filter(({ event }) => !ranges.ids.has(event.id)).slice(0, 3 - ranges.visible[idx]);
+              const hidden = dayEvents.length - ranges.visible[idx] - singles.length;
+              const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
+              const tone = getSpoonMeterTone(summary, dailyCapacity);
+              const hasActivity = summary.drain > 0 || summary.recovery > 0;
 
-          // 빈 곳을 한 번 누르면 날짜 선택, 두 번 누르면 해당 날짜에 새 일정 추가를 요청해요.
-          // inMonth가 거짓이면 이달 밖의 칸이라 흐리게, 선택한 칸은 테두리로 구별해요.
-          return (
-            <div
-              key={cell.iso}
-              onClick={() => onSelectDate(cell.iso)}
-              onDoubleClick={() => onCreateOnDate(cell.iso)}
-              className={`min-h-[96px] lg:min-h-[116px] p-1.5 max-sm:px-0.5 lg:p-2 border-b border-r border-light-outline-variant/70 dark:border-dark-outline-variant/70 flex flex-col gap-1 cursor-pointer transition-colors ${
-                (idx + 1) % 7 === 0 ? 'border-r-0' : ''
-              } ${
-                !cell.inMonth
-                  ? 'bg-light-surface-bright/80 dark:bg-dark-surface-bright/70 opacity-65'
-                  : isToday
-                    ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low'
-                    : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-low/60'
-              } ${
-                isSelected ? 'ring-1 ring-inset ring-light-primary dark:ring-dark-primary' : ''
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-1 max-sm:gap-0.5">
-                {/* 날짜 버튼 클릭을 바깥 칸으로 전달하지 않도록 stopPropagation을 써요. 같은 클릭으로 날짜 선택이 두 번 불리지 않게 해요.
-                    aria-current는 실제 오늘, aria-pressed는 선택 상태를 화면 읽기 도구에 알려 줘요. */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onSelectDate(cell.iso);
-                  }}
-                  aria-label={dateLabel}
-                  title={holiday || badge ? dateLabel : undefined}
-                  aria-pressed={isSelected}
-                  aria-current={isToday ? 'date' : undefined}
-                  className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                    isToday
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                      : isSelected
-                        ? 'ring-1 ring-light-ink dark:ring-dark-ink text-light-on-surface dark:text-dark-on-surface'
-                        : 'text-light-on-surface dark:text-dark-on-surface'
-                  } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
+              // 빈 곳을 한 번 누르면 날짜 선택, 두 번 누르면 해당 날짜에 새 일정 추가를 요청해요.
+              // inMonth가 거짓이면 이달 밖의 칸이라 흐리게, 선택한 칸은 테두리로 구별해요.
+              return (
+                <div
+                  key={cell.iso}
+                  onClick={() => onSelectDate(cell.iso)}
+                  onDoubleClick={() => onCreateOnDate(cell.iso)}
+                  style={{ gridColumn: idx + 1 }}
+                  className={`month-cell border-b border-r border-light-outline-variant/70 dark:border-dark-outline-variant/70 cursor-pointer transition-colors ${
+                    (idx + 1) % 7 === 0 ? 'border-r-0' : ''
+                  } ${
+                    !cell.inMonth
+                      ? 'bg-light-surface-bright/80 dark:bg-dark-surface-bright/70 opacity-65'
+                      : isToday
+                        ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low'
+                        : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-low/60'
+                  } ${
+                    isSelected ? 'ring-1 ring-inset ring-light-primary dark:ring-dark-primary' : ''
+                  }`}
                 >
-                  {cell.dayNum}
-                </button>
-                {holiday && (
-                  <span aria-hidden="true" title={holiday} className="kr-red-date min-w-0 flex-1 truncate font-label text-[10px]">
-                    {holiday}
-                  </span>
-                )}
-
-                {/* 소모나 회복 계획이 있을 때만 막대를 그려요. 회복량이 더 크면 -를 붙이고 나머지는 부담량/기준량으로 보여 줘요. */}
-                {hasActivity && (
-                  <div className="flex items-center gap-1 min-w-0 max-sm:w-full max-sm:justify-center">
-                    <div className="hidden sm:block w-8 lg:w-10 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${tone.barGradientClass}`}
-                        style={{ width: `${summary.percent}%` }}
-                      />
-                    </div>
-                    <span className={`font-mono text-[10px] max-sm:text-[9px] lg:text-mono-sm tabular-nums truncate ${tone.textClass}`}>
-                      {summary.drain - summary.recovery < 0
-                        ? `-${formatSpoonCount(Math.abs(Math.round((summary.drain - summary.recovery) * 10) / 10))}`
-                        : `${formatSpoonCount(summary.netLoad)}/${dailyCapacity}`}
-                    </span>
-                  </div>
-                )}
-              </div>
-
-              {badge && <CustomDayBadge label={badge} />}
-              <div className="flex flex-col gap-1 overflow-hidden">
-                {/* slice(0, 3)은 처음 세 항목만 꺼내요. { event: ev }는 각 구간에 연결된 원본을 이 안에서 ev라고 부르겠다는 뜻이에요. */}
-                {dayEvents.slice(0, 3).map(({ event: ev, startMinute }) => {
-                  const colorClasses = getEventColorClasses(ev);
-                  const member = getPrimaryMemberConfig(ev);
-                  const isFocused = ev.id === selectedEventId;
-                  // 시간은 칩 바로 위(칩 밖)에 24시 기준으로 따로 적고, 칩 안에는 제목을 자르지 않고 다 보여 준다
-                  return (
-                    <div key={ev.id} className="flex flex-col">
-                      {/* 밤을 넘긴 일정의 둘째 날에는 그날 시작 분인 00:00이 보여요. title에 담긴 설명에는 원래의 전체 기간을 써요. */}
-                      {!ev.isAllDay && (
-                        <span className="self-end font-mono text-[10px] leading-none tabular-nums mb-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                          {minuteClock(startMinute)}
-                        </span>
-                      )}
-                      {/* 부모에게 어느 날과 어느 일정을 선택했는지 차례로 알려요. ev.id가 같으면 여러 날에 걸친 같은 일정이에요. */}
+                  <div className="min-w-0 flex flex-col gap-1 p-1.5 max-sm:px-0.5 lg:p-2">
+                    <div className="flex flex-wrap items-center justify-between gap-1 max-sm:gap-0.5">
+                      {/* 날짜 버튼 클릭을 바깥 칸으로 전달하지 않도록 stopPropagation을 써요. 같은 클릭으로 날짜 선택이 두 번 불리지 않게 해요.
+                          aria-current는 실제 오늘, aria-pressed는 선택 상태를 화면 읽기 도구에 알려 줘요. */}
                       <button
                         type="button"
-                        {...quickMenu(ev)}
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectDate(cell.iso);
-                          onSelectEvent(ev, cell.iso);
                         }}
-                        title={`${ev.title} · ${formatEventSchedule(ev)}`}
-                        className={`w-full text-left px-1.5 max-sm:px-0.5 max-sm:min-h-7 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-start justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
-                          isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
-                        }`}
+                        aria-label={dateLabel}
+                        title={holiday || badge ? dateLabel : undefined}
+                        aria-pressed={isSelected}
+                        aria-current={isToday ? 'date' : undefined}
+                        className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                          isToday
+                            ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                            : isSelected
+                              ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface'
+                              : 'text-light-on-surface dark:text-dark-on-surface'
+                        } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
                       >
-                        <span className="min-w-0 whitespace-normal break-words max-sm:line-clamp-2 max-sm:break-all">{ev.title}</span>
-                        {member?.avatarText && (
-                          <span className="hidden sm:inline font-mono text-[9px] opacity-80 shrink-0">
-                            {member.avatarText}
-                          </span>
-                        )}
+                        {cell.dayNum}
                       </button>
+                      {holiday && (
+                        <span aria-hidden="true" title={holiday} className="kr-red-date min-w-0 flex-1 truncate font-label text-[10px]">
+                          {holiday}
+                        </span>
+                      )}
+
+                      {/* 소모나 회복 계획이 있을 때만 막대를 그려요. 회복량이 더 크면 -를 붙이고 나머지는 부담량/기준량으로 보여 줘요. */}
+                      {hasActivity && (
+                        <div className="flex items-center gap-1 min-w-0 max-sm:w-full max-sm:justify-center">
+                          <div className="hidden sm:block w-8 lg:w-10 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${tone.barGradientClass}`}
+                              style={{ width: `${summary.percent}%` }}
+                            />
+                          </div>
+                          <span className={`font-mono text-[10px] max-sm:text-[9px] lg:text-mono-sm tabular-nums truncate ${tone.textClass}`}>
+                            {summary.drain - summary.recovery < 0
+                              ? `-${formatSpoonCount(Math.abs(Math.round((summary.drain - summary.recovery) * 10) / 10))}`
+                              : `${formatSpoonCount(summary.netLoad)}/${dailyCapacity}`}
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  );
-                })}
-                {/* 5건이면 3건을 보여 주고 +2개 더보기를 붙여요. ?.()는 날짜 상세를 여는 함수를 부모가 넘겨준 경우에만 불러요. */}
-                {dayEvents.length > 3 && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onSelectDate(cell.iso);
-                      onOpenScheduleForDate?.(cell.iso);
-                    }}
-                    className="text-left font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary px-1"
-                  >
-                    +{dayEvents.length - 3}개 더보기
-                  </button>
-                )}
-              </div>
-            </div>
-          );
+
+                    {badge && <CustomDayBadge label={badge} />}
+                  </div>
+                  <div className="row-start-3 min-w-0 flex flex-col gap-1 px-1.5 max-sm:px-0.5 lg:px-2 pb-1.5 pt-1">
+                    {singles.map(({ event: ev, startMinute }) => {
+                      const colorClasses = getEventColorClasses(ev);
+                      const member = getPrimaryMemberConfig(ev);
+                      const isFocused = ev.id === selectedEventId;
+                      // 시간은 칩 바로 위(칩 밖)에 24시 기준으로 따로 적고, 칩 안에는 제목을 자르지 않고 다 보여 준다
+                      return (
+                        <div key={ev.id} className="flex flex-col">
+                          {/* 밤을 넘긴 일정의 둘째 날에는 그날 시작 분인 00:00이 보여요. title에 담긴 설명에는 원래의 전체 기간을 써요. */}
+                          {!ev.isAllDay && (
+                            <span className="self-end font-mono text-[10px] leading-none tabular-nums mb-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                              {minuteClock(startMinute)}
+                            </span>
+                          )}
+                          {/* 부모에게 어느 날과 어느 일정을 선택했는지 차례로 알려요. ev.id가 같으면 여러 날에 걸친 같은 일정이에요. */}
+                          <button
+                            type="button"
+                            {...quickMenu(ev)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectDate(cell.iso);
+                              onSelectEvent(ev, cell.iso);
+                            }}
+                            title={`${ev.title} · ${formatEventSchedule(ev)}`}
+                            className={`w-full text-left px-1.5 max-sm:px-0.5 max-sm:min-h-7 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-start justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
+                              isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
+                            }`}
+                          >
+                            <span className="min-w-0 whitespace-normal break-words max-sm:line-clamp-2 max-sm:break-all">{ev.title}</span>
+                            {member?.avatarText && (
+                              <span className="hidden sm:inline font-mono text-[9px] opacity-80 shrink-0">
+                                {member.avatarText}
+                              </span>
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
+                    {/* 5건이면 3건을 보여 주고 +2개 더보기를 붙여요. ?.()는 날짜 상세를 여는 함수를 부모가 넘겨준 경우에만 불러요. */}
+                    {hidden > 0 && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSelectDate(cell.iso);
+                          onOpenScheduleForDate?.(cell.iso);
+                        }}
+                        className="text-left font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary px-1"
+                      >
+                        +{hidden}개 더보기
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            <CalendarBands dates={dates} bands={ranges.bands} selectedEventId={selectedEventId}
+              quickMenu={quickMenu} onSelectEvent={(event, iso) => {
+                onSelectDate(iso);
+                onSelectEvent(event, iso);
+              }} />
+          </div>;
         })}
       </div>
     </div>

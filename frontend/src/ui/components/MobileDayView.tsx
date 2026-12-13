@@ -133,12 +133,12 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 </span>
                 <span
                   className={`font-title text-title-sm tabular-nums w-7 h-7 rounded-full flex items-center justify-center ${
-                    isActive
+                    isDayToday
                       ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                      : isDayToday
-                        ? 'ring-1 ring-light-tertiary dark:ring-dark-tertiary text-light-tertiary dark:text-dark-tertiary'
-                        : 'text-light-on-surface dark:text-dark-on-surface'
-                  } ${isRed ? (isActive ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
+                      : 'text-light-on-surface dark:text-dark-on-surface'
+                  } ${isRed ? (isDayToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''} ${
+                    isActive && !isDayToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
+                  }`}
                 >
                   {d.getDate()}
                 </span>

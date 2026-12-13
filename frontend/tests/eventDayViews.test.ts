@@ -28,12 +28,47 @@ const noop=()=>{}
 const props={selectedDate:'2026-12-12', events:[ev], tasks:[],selectedEventId:null,dailyCapacity:10,walkAdded:true,visibleLayers:{focus:true,collab:true,recovery:true},onCreateAtSlot:noop,onCreateOnDate:noop,onAcceptSuggestedWalk:noop,onSelectDate:noop}
 const render=async(component: Parameters<typeof createElement>[0], p:object)=>act(async()=>{root.render(createElement(component,p))})
 
-test('월간 휴가 칩 세 개: 중간 칩 클릭 시 화면 날짜와 변경되지 않은 원본을 전달',async()=>{
+test('월간 주 경계에서만 두 막대로 나누고, 중간 날짜 클릭 시 원본을 전달',async()=>{
   const holiday=Object.freeze({...ev,isAllDay:true});let selection: unknown[]=[]
   // onSelectEvent가 어떤 값을 넘기는지 selection에 담아요. 버튼 수와 눌렀을 때 전달되는 원본·날짜를 따로 확인해요.
   await render(month.MonthView,{...props,events:[holiday],onSelectEvent:(...args: unknown[])=>{selection=args}})
-  const chips=[...doc.querySelectorAll('button')].filter(el=>el.textContent===ev.title)
+  assert.equal(doc.querySelectorAll('.calendar-band-name').length, 2)
+  assert.equal(doc.querySelectorAll('.calendar-band.into-next').length, 1)
+  assert.equal(doc.querySelectorAll('.calendar-band.from-previous').length, 1)
+  const chips=[...doc.querySelectorAll<TestElement>('.calendar-band-day')]
   assert.equal(chips.length,3);await act(async()=>chips[1].click());assert.equal(selection[0],holiday);assert.equal(selection[1],props.selectedDate)
+})
+
+test('한 주 안의 3일 휴가는 월간과 주간에서 막대와 제목이 하나이고, 클릭한 날짜만 바뀐다', async () => {
+  const holiday = Object.freeze({ ...ev, isAllDay: true, date: '2026-12-09', endDate: '2026-12-11' })
+  for (const view of [month.MonthView, week.WeekTimeGrid]) {
+    const selected: string[] = []
+    const onSelectEvent = (source: CalendarEvent, iso: string) => {
+      assert.equal(source, holiday)
+      selected.push(iso)
+    }
+    await render(view, { ...props, events: [holiday], onSelectEvent })
+    assert.equal(doc.querySelectorAll('.calendar-band').length, 1)
+    assert.equal(doc.querySelectorAll('.calendar-band-name').length, 1)
+    for (const target of doc.querySelectorAll<TestElement>('.calendar-band-day')) {
+      assert.ok(target.getAttribute('aria-label')?.includes(holiday.title))
+      await act(async () => target.click())
+    }
+    assert.deepEqual(selected, ['2026-12-09', '2026-12-10', '2026-12-11'])
+  }
+})
+
+test('월간 기간 4건과 단일 1건이 겹치면 숨긴 두 건은 해당 날짜의 더보기에서 연다', async () => {
+  const events = Array.from({length: 4}, (_, i) => ({...ev, id: String(i), isAllDay: true, endDate: props.selectedDate}))
+  const single = {...ev, id: 'single', date: props.selectedDate, endDate: props.selectedDate}
+  let opened = ''
+  await render(month.MonthView, {...props, events: [...events, single], onSelectEvent: noop,
+    onOpenScheduleForDate: (iso: string) => { opened = iso }})
+  assert.equal(doc.querySelectorAll('.calendar-band').length, 3)
+  const more = [...doc.querySelectorAll('button')].find(el => el.textContent === '+2개 더보기')
+  assert.ok(more)
+  await act(async () => more.click())
+  assert.equal(opened, props.selectedDate)
 })
 
 test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음, 선택·스푼은 원본에 연결',async()=>{

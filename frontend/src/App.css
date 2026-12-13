@@ -1426,24 +1426,27 @@ a.menu-item {
 
 .bell-button {
   position: relative;
+  overflow: visible;
 }
 
-/* 안 읽은 수 */
+/* 종 오른쪽 위에 살짝 겹치되 숫자가 길어지면 버튼도 함께 넓어진다. */
 .bell-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
+  flex: none;
+  align-self: flex-start;
+  margin: -5px -10px 0 -8px;
   min-width: 20px;
-  height: 20px;
   box-sizing: border-box;
-  padding: 0 5px;
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 20px;
+  padding: 0 4px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
   text-align: center;
-  color: #ffffff;
-  background: #b3261e;
+  white-space: nowrap;
+  color: #c11227;
+  background: #fff;
 }
 
 /* 종을 누르면 열리는 목록 */
@@ -1460,8 +1463,23 @@ a.menu-item {
   flex-direction: column;
   gap: 10px;
   background: var(--surface);
+  color: var(--text);
   border-radius: 16px;
   box-shadow: 0 8px 28px rgba(22, 24, 29, 0.18);
+}
+
+.dark .bell-panel {
+  --surface: var(--color-dark-surface-container-low, #1a1c1c);
+  --text: var(--color-dark-on-surface, #e2e2e2);
+  --text-sub: var(--color-dark-on-surface-variant, #9fa3a3);
+}
+
+.dark .bell-panel .error {
+  color: var(--color-dark-error, #d48b88);
+}
+
+.dark .bell-list li.unread {
+  background: var(--color-dark-primary-soft, #17232b);
 }
 
 .bell-panel h2 {
@@ -1604,7 +1622,9 @@ a.menu-item {
 
 /* TopBar 안의 종은 다른 아이콘 버튼과 같은 크기·모양으로 */
 .topbar-bell .bell-button {
-  width: 36px;
+  min-width: 36px;
+  width: max-content;
+  padding: 0 7px;
   height: 36px;
   color: inherit;
   background: transparent;
@@ -1614,6 +1634,38 @@ a.menu-item {
 
 .topbar-bell .bell-button:hover {
   background: rgba(120, 120, 120, 0.12);
+}
+
+/* 좁은 화면은 종 옆 프로필 너비만큼 목록 왼쪽이 잘리지 않도록 상단 바에 맞춘다. */
+@media (max-width: 568px) {
+  .topbar-bell {
+    position: static;
+  }
+
+  .topbar-bell .bell-panel {
+    top: calc(100% + 4px);
+    right: 12px;
+    width: calc(100vw - 24px);
+    max-height: min(480px, calc(100dvh - 100% - 16px));
+  }
+
+  .bell-badge {
+    font-size: 11px;
+    padding-inline: 3px;
+    margin-right: -8px;
+  }
+
+  /* 긴 숫자는 종 위의 공간을 써서 옆 프로필을 화면 밖으로 밀지 않는다. */
+  .topbar-bell .bell-button[data-long-count] {
+    margin-top: 12px;
+  }
+
+  .bell-button[data-long-count] .bell-badge {
+    position: absolute;
+    top: -16px;
+    right: -3px;
+    margin: 0;
+  }
 }
 
 /* ========== 로그인·가입·설문도 pentask 화면과 같은 결로 ========== */
