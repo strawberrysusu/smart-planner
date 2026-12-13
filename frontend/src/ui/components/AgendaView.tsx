@@ -1,14 +1,11 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { koreanDate } from '../../dates'
 import { getKoreanDay } from '../../krCalendarDays'
-import type { DayLabel } from '../../types'
-import { customLabelsByDate } from '../data/serverEvents'
 import type { CalendarEvent, MemberConfig } from '../types/calendar'
 import { agendaInProgress, monthAgenda, nextAgendaSlice } from '../utils/agenda'
 import { lastCalendarDay } from '../utils/calendarBands'
 import { formatEventSchedule, formatSliceTime, formatYearMonth, getEventColorClasses, getPrimaryMemberConfig } from '../utils/calendarUtils'
 import { minuteClock, type EventDaySlice } from '../utils/eventDay'
-import { CustomDayBadge } from './CustomDayBadge'
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu'
 import { useSeoulClock } from './useSeoulClock'
 import './AgendaView.css'
@@ -22,7 +19,6 @@ interface AgendaViewProps {
   onOpenEventMenu?: OpenEventMenu
   onCreateOnDate?: (iso: string) => void
   members?: MemberConfig[]
-  dayLabels?: DayLabel[]
   showHolidays?: boolean
   readOnly?: boolean
   flushBottom?: boolean
@@ -43,7 +39,7 @@ function agendaPeriod({ event, date }: EventDaySlice) {
 
 export function AgendaView({
   selectedDate, onSelectDate, events, selectedEventId, onSelectEvent, onOpenEventMenu, onCreateOnDate,
-  members, dayLabels, showHolidays = true, readOnly = false, flushBottom = false, today: todayOverride,
+  members, showHolidays = true, readOnly = false, flushBottom = false, today: todayOverride,
 }: AgendaViewProps) {
   const clock = useSeoulClock()
   const today = todayOverride ?? clock.date
@@ -53,7 +49,6 @@ export function AgendaView({
   const nextTime = next && (next.date > next.event.date ? '이어짐' : next.event.isAllDay ? '종일' : minuteClock(next.startMinute))
   const quickMenu = useEventQuickMenu(readOnly ? undefined : onOpenEventMenu)
   const create = readOnly ? undefined : onCreateOnDate
-  const badges = useMemo(() => readOnly ? null : customLabelsByDate(events, dayLabels), [events, dayLabels, readOnly])
   const list = useRef<HTMLDivElement>(null)
   const anchor = useRef<HTMLElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
@@ -117,7 +112,6 @@ export function AgendaView({
         <div className="mx-auto max-w-4xl px-3 @lg:px-6">
           {days.map(({ iso, slices }, index) => {
             const { holiday, isRed } = getKoreanDay(iso, showHolidays)
-            const badge = badges?.get(iso)
             const date = koreanDate(iso)
             const isToday = iso === today
             const selected = iso === selectedDate
@@ -139,7 +133,6 @@ export function AgendaView({
                       {isToday && <span>오늘</span>}
                     </button>
                     {holiday && <span className="kr-red-date text-xs">{holiday}</span>}
-                    {badge && <CustomDayBadge label={badge} />}
                   </h3>
                   {create && (
                     <button type="button" aria-label={`${date} 일정 추가`} title={`${date} 일정 추가`} onClick={() => create(iso)}

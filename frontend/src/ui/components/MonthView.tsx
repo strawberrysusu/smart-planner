@@ -14,7 +14,6 @@ import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CalendarBands } from './CalendarBands';
 import { calendarBands } from '../utils/calendarBands';
-import { CustomDayBadge } from './CustomDayBadge';
 import { useSeoulToday } from './useSeoulClock';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
@@ -138,7 +137,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           onSelectDate(cell.iso);
                         }}
                         aria-label={dateLabel}
-                        title={holiday || badge ? dateLabel : undefined}
+                        title={holiday ? dateLabel : undefined}
                         aria-pressed={isSelected}
                         aria-current={isToday ? 'date' : undefined}
                         className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
@@ -175,7 +174,6 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       )}
                     </div>
 
-                    {badge && <CustomDayBadge label={badge} />}
                   </div>
                   <div className="row-start-3 min-w-0 flex flex-col gap-1 px-1.5 max-sm:px-0.5 lg:px-2 pb-1.5 pt-1">
                     {singles.map(({ event: ev, startMinute }) => {
