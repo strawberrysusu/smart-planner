@@ -21,8 +21,10 @@ export function monthAgenda(events: readonly CalendarEvent[], month: string) {
 export function nextAgendaSlice(days: ReturnType<typeof monthAgenda>['days'], selected: string, today: string, minute: number) {
   for (const { iso, slices } of days) {
     if (iso < selected) continue
-    if (iso !== today || selected !== today) return slices[0]
-    const next = slices.find(slice => !slice.event.isAllDay && slice.startMinute > minute)
+    if (selected !== today) return slices[0]
+    // 이미 시작한 기간 일정을 내일 0시에 새로 시작하는 약속으로 다시 추천하지 않아요.
+    const next = slices.find(slice => slice.event.date === iso &&
+      (iso > today || (!slice.event.isAllDay && slice.startMinute > minute)))
     if (next) return next
   }
 }

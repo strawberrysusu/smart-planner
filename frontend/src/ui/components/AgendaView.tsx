@@ -86,6 +86,7 @@ export function AgendaView({
           <button type="button" className={`${action} ${muted}`} onClick={() => jump(firstButton.current)}>월 처음</button>
           {next && (
             <button type="button" className={`${action} bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary`}
+              aria-label={`${selectedDate === today ? '다음 일정' : '선택일부터 첫 일정'}: ${next.event.title}, ${koreanDate(next.date)} ${next.event.isAllDay ? '종일' : minuteClock(next.startMinute)}`}
               title={selectedDate === today ? '다음 일정으로 이동' : `${koreanDate(selectedDate)}부터 첫 일정으로 이동`}
               onClick={() => jump(nextButton.current)}>
               {selectedDate === today && '다음 ·'}

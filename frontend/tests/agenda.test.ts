@@ -46,6 +46,15 @@ test('오늘은 현재 분 이후의 다음 약속, 다른 선택일은 그날�
   assert.equal(agendaInProgress(timed, base.date, 720), false)
 })
 
+test('이미 진행 중인 종일·야간 일정의 다음 날 구간 대신 실제 다음 시작 일정을 추천한다', () => {
+  const ongoing = { ...base, isAllDay:true, endDate:'2028-02-03' }
+  const shift = { ...base, id:'s-6', startTime:'22:00', endTime:'07:00', endDate:'2028-02-02' }
+  const next = { ...base, id:'s-7', date:'2028-02-02' }
+  const find = (events: CalendarEvent[]) => nextAgendaSlice(monthAgenda(events, '2028-02').days, base.date, base.date, 1390)
+  assert.equal(find([ongoing, shift]), undefined)
+  assert.equal(find([ongoing, shift, next])?.event, next)
+})
+
 const win = new Window({ url: 'http://localhost/' })
 const doc = win.document
 Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
