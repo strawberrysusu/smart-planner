@@ -121,13 +121,12 @@ test('팀은 등록·편집 메뉴와 개인 라벨이 없으며 서버가 가�
   assert.deepEqual(details, [masked, base.date])
 })
 
-test('종료 미정과 개인 날짜 라벨, 필터가 숨긴 라벨, 빈 달의 선택일 등록과 읽기전용', async () => {
+test('종료 미정, 목록에 그리지 않는 날짜 라벨, 빈 달의 선택일 등록과 읽기전용', async () => {
   const item = { ...base, sourceEndTime: null, customLabelName: '출근' }
   await render({ events: [item] })
-  assert.match(doc.body.textContent, /출근.*11:00 \(종료 미정\)/)
-  assert.doesNotMatch(doc.body.innerHTML, /12:00|개인 메모/)
-  await render({ events: [item], dayLabels: [] })
+  assert.match(doc.body.textContent, /11:00 \(종료 미정\)/)
   assert.doesNotMatch(doc.body.textContent, /출근/)
+  assert.doesNotMatch(doc.body.innerHTML, /12:00|개인 메모/)
   let created = ''
   const empty = { events: [night], selectedDate: '2028-03-13', onCreateOnDate: (iso: string) => { created = iso } }
   await render(empty)

@@ -182,30 +182,37 @@ test('팀과 가려진 일정은 기타 분류만 남기고 개인 이름, 색, 
   }
 })
 
-test('월·주·일은 일정이 없는 날짜에도 배지를 표시하고 숨긴 날짜 목록에서는 제거한다', async () => {
+test('월간·주간 칸에는 날짜 라벨 배지를 그리지 않고 하루 상세에서만 보여 준다', async () => {
   const p = { ...props, events: [], selectedDate: ev.date, onSelectEvent: noop }
-  for (const view of [month.MonthView, week.WeekTimeGrid, mobile.MobileDayView]) {
+  for (const view of [month.MonthView, week.WeekTimeGrid]) {
     await render(view, { ...p, dayLabels: [other] })
-    const badges = doc.querySelectorAll<TestElement>(`span[title="${other.customName}"]`)
-    assert.equal(badges.length, 1)
-    assert.equal(badges[0].textContent, other.customName)
-    assert.equal(badges[0].style.backgroundColor, '#E1F3EA')
-    await render(view, { ...p, dayLabels: [] })
+    assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 0)
     assert.ok(!doc.body.textContent.includes(other.customName))
   }
+  await render(mobile.MobileDayView, { ...p, dayLabels: [other] })
+  const badges = doc.querySelectorAll<TestElement>(`span[title="${other.customName}"]`)
+  assert.equal(badges.length, 1)
+  assert.equal(badges[0].textContent, other.customName)
+  assert.equal(badges[0].style.backgroundColor, '#E1F3EA')
+  await render(mobile.MobileDayView, { ...p, dayLabels: [] })
+  assert.ok(!doc.body.textContent.includes(other.customName))
 })
 
-test('날짜 목록 생략 시 일정에서 배지를 한 번만 보충하고 다음 날과 제목에는 복사하지 않는다', async () => {
+test('날짜 목록 생략 시 하루 상세에서만 일정의 배지를 한 번 보충하고 다음 날과 제목에는 복사하지 않는다', async () => {
   const label = labelOn([], [other], ev.date)
   const event = makeEvent({ ...source, endDate: props.selectedDate, eventColor: 'purple' }, label, '1', {}, 's-7')
   const second = makeEvent({ ...source, id: 8 }, label, '1', {}, 's-8')
   const p = { ...props, events: [event, second], onSelectEvent: noop }
   await render(month.MonthView, p)
-  assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 1)
+  assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 0)
   const cards = [...doc.querySelectorAll('button')].filter(button => button.textContent === source.title)
   assert.equal(cards.length, 3)
   assert.ok(cards.some(button => button.classList.contains('bg-lavender-label')))
-  await render(month.MonthView, { ...p, dayLabels: [] })
+  await render(mobile.MobileDayView, { ...p, selectedDate: ev.date })
+  assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 1)
+  await render(mobile.MobileDayView, { ...p, selectedDate: props.selectedDate })
+  assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 0)
+  await render(mobile.MobileDayView, { ...p, selectedDate: ev.date, dayLabels: [] })
   assert.ok(!doc.body.textContent.includes(other.customName))
 })
 
