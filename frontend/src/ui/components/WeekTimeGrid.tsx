@@ -18,7 +18,6 @@ import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CalendarBands } from './CalendarBands';
 import { calendarBands } from '../utils/calendarBands';
-import { CustomDayBadge } from './CustomDayBadge';
 import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
 import { useSeoulClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
@@ -207,7 +206,6 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       {spoonText}
                     </span>
                   </div>
-                  {badge && <CustomDayBadge label={badge} />}
                 </button>
               );
             })}
