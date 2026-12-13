@@ -204,7 +204,7 @@ test('날짜 목록 생략 시 일정에서 배지를 한 번만 보충하고 �
   assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 1)
   const cards = [...doc.querySelectorAll('button')].filter(button => button.textContent === source.title)
   assert.equal(cards.length, 3)
-  assert.ok(cards.some(button => button.classList.contains('bg-lavender-label')))
+  assert.ok(cards.some(button => button.classList.contains('bg-[#8145cd]')))
   await render(month.MonthView, { ...p, dayLabels: [] })
   assert.ok(!doc.body.textContent.includes(other.customName))
 })

@@ -34,3 +34,8 @@ export const COLOR_CHOICES: { name: string; text: string }[] = [
   { name: 'yellow', text: '노랑' },
   { name: 'gray', text: '회색' },
 ]
+
+export const swatches: Record<string, string> = {
+  blue: '#2563eb', purple: '#8145cd', green: '#16834e', orange: '#e96c23',
+  teal: '#008184', yellow: '#f4c235', gray: '#697386',
+}

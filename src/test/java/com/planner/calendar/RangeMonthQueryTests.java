@@ -206,6 +206,7 @@ class RangeMonthQueryTests {
         // 11/23(공개 일정이 시작하는 날)에 첫째 라벨을, 11/24(나만 보기 일정이 시작하는 날)와
         // 11/25 에 둘째 라벨을 붙여요. 11/25 는 원래 주석에 "겹치는 일정이 없는 날짜"라고 적혀 있어요.
         labelDay(owner, "2026-11-23", publicLabel);
+        labelDay(owner, "2026-12-31", publicLabel);
         labelDay(owner, "2026-11-24", privateLabel);
         labelDay(owner, "2026-11-25", privateLabel); // 겹치는 일정이 없는 날짜
 
@@ -223,7 +224,7 @@ class RangeMonthQueryTests {
         // 확인 4. 1월 달력의 날짜 라벨은 11/23 과 11/24 만이에요. 11/25 라벨은 나오지 않아요.
         // containsExactlyInAnyOrder 는 "이것들만, 순서는 상관없이"예요.
         assertThat(JsonPath.<List<String>>read(personal, "$.dayLabels[*].date"))
-                .containsExactlyInAnyOrder("2026-11-23", "2026-11-24");
+                .containsExactlyInAnyOrder("2026-11-23", "2026-11-24", "2026-12-31");
         // 확인 5. 2월 달력은 일정이 없어요. 나만 보기 일정이 2월 1일 0시에 끝나기 때문이에요.
         assertThat(JsonPath.<List<?>>read(readMonth(owner, "/api/calendar", "2027-02"), "$.schedules")).isEmpty();
         // 확인 6. 11월 달력에는 11월에 걸친 두 일정만 나와요. 12월 달력에는 네 개 모두 나와요.
@@ -242,9 +243,8 @@ class RangeMonthQueryTests {
         assertThat(others.get(1)).containsEntry("date", "2026-11-24").containsEntry("endDate", "2027-02-01");
         // 확인 9. 응답 글자 전체에 "개인 상담"이라는 제목이 들어 있지 않아요.
         assertThat(team).doesNotContain("개인 상담");
-        // 확인 10. 팀원에게 보이는 날짜 라벨은 공개 일정이 시작하는 11/23 하나뿐이고, 라벨 목록에도
-        // 그 라벨 하나만 있어요. 나만 보기 일정의 시작일에 붙인 라벨은 숨겨져요.
-        assertThat(JsonPath.<List<String>>read(team, "$.members[0].dayLabels[*].date")).containsExactly("2026-11-23");
+        assertThat(JsonPath.<List<String>>read(team, "$.members[0].dayLabels[*].date"))
+                .containsExactlyInAnyOrder("2026-11-23", "2026-12-31");
         assertThat(JsonPath.<List<Integer>>read(team, "$.members[0].labels[*].id")).containsExactly(publicLabel);
         // 확인 11. members[1] 은 동료 본인이에요. 동료의 일정 번호가 맞아요.
         assertThat(id(JsonPath.read(team, "$.members[1].schedules[0]"))).isEqualTo(peerId);

@@ -11,6 +11,7 @@ import { minuteClock, type EventDaySlice } from '../utils/eventDay'
 import { CustomDayBadge } from './CustomDayBadge'
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu'
 import { useSeoulClock } from './useSeoulClock'
+import { swatches } from '../../labelColors'
 import './AgendaView.css'
 
 interface AgendaViewProps {
@@ -158,6 +159,7 @@ export function AgendaView({
                     const schedule = formatEventSchedule(event)
                     const period = agendaPeriod(slice)
                     const continued = iso > event.date
+                    const accent = continued && swatches[event.eventColor || event.customLabelColor || '']
                     // 전달부터 이어진 일정은 이번 달 첫날에도 전체 기간을 한 번 보여 줘요.
                     const showRange = period && (!continued || index === 0)
                     const endTime = period?.part === 'end' && !event.isAllDay && !showRange && `${minuteClock(slice.endMinute)} 종료`
@@ -168,6 +170,7 @@ export function AgendaView({
                         <button type="button" ref={slice === next ? nextButton : null} {...quickMenu(event)}
                           title={`${event.title} · ${schedule}`} aria-current={active ? 'true' : undefined}
                           data-agenda-part={period?.part} data-join-next={joinNext || undefined}
+                          style={accent ? { '--agenda-accent': accent, color: 'inherit' } as React.CSSProperties : undefined}
                           onClick={() => { onSelectDate(iso); onSelectEvent?.(event, iso) }}
                           className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${getEventColorClasses(event).compactCard} ${active ? 'ring-2 ring-light-ink dark:ring-dark-ink' : ''}`}>
                           <span className="sr-only">{date} {period && `${formatSliceTime(slice)} `}</span>

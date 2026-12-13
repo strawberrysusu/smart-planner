@@ -1,0 +1,64 @@
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { Window } from 'happy-dom'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { createServer } from 'vite'
+import { COLOR_CHOICES, swatches } from '../src/labelColors.ts'
+import type { CalendarEvent } from '../src/ui/types/calendar.ts'
+
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null, ws: false } })
+const { makeEvent, labelOn } = await vite.ssrLoadModule('/src/ui/data/serverEvents.ts')
+const { getEventColorClasses } = await vite.ssrLoadModule('/src/ui/utils/calendarUtils.ts')
+const { MonthView } = await vite.ssrLoadModule('/src/ui/components/MonthView.tsx')
+const { WeekTimeGrid } = await vite.ssrLoadModule('/src/ui/components/WeekTimeGrid.tsx')
+const win = new Window()
+after(async () => { await vite.close(); await win.happyDOM.close() })
+
+const date = '2026-12-09'
+const day = { date, labelId: -1, customColor: 'green', customName: '휴식' }
+const label = labelOn([], [day], date)
+const source = { id: 1, date, title: '일정', startTime: '09:00', endTime: '10:00', privateToMe: false }
+const event = (eventColor?: string | null, patch = {}): CalendarEvent =>
+  makeEvent({ ...source, eventColor, ...patch }, label, '2', {}, 's-1')
+
+function checkColor(classes: string, name: string) {
+  const tokens = classes.split(/\s+/)
+  assert.deepEqual(tokens.filter(c => /^(dark:)?bg-/.test(c)), [`bg-[${swatches[name]}]`])
+  assert.ok(tokens.includes(['orange', 'yellow'].includes(name) ? 'text-[#171717]' : 'text-white'))
+  assert.ok(!tokens.some(c => c.startsWith('dark:text-')))
+}
+
+test('서버 허용 일곱 색만 선택하고 일정 색을 지우면 기타 날짜의 견본색을 복원한다', () => {
+  assert.deepEqual(COLOR_CHOICES.map(c => c.name), ['blue', 'purple', 'green', 'orange', 'teal', 'yellow', 'gray'])
+  for (const value of [undefined, null, '']) checkColor(getEventColorClasses(event(value)).chip, 'green')
+  const hidden = makeEvent({ ...source, id: null, eventColor: 'yellow' }, label, '2', {}, 't-2-hidden')
+  assert.equal(hidden.eventColor, undefined)
+  assert.equal(hidden.customLabelColor, undefined)
+  assert.equal(getEventColorClasses(hidden).chip, 'bg-olive-label text-on-olive-label')
+  const holiday = { ...event('yellow'), isHoliday: true, colorLabel: 'holiday-red' }
+  assert.equal(getEventColorClasses(holiday).chip, 'bg-holiday-red text-on-holiday-red')
+})
+
+for (const { name, text } of COLOR_CHOICES) {
+  test(`${text}: 날짜 분류를 유지하고 라이트·다크에서 단일 카드와 종일 막대를 같은 견본색으로 표시한다`, () => {
+    const one = event(name)
+    const allDay = event(name, { startTime: '00:00', endTime: '23:59', endDate: '2026-12-10' })
+    assert.equal(allDay.isAllDay, true)
+    assert.equal(one.eventColor, name)
+    assert.deepEqual([one.calendarId, one.layer, one.spoons, one.customLabelColor], ['-1', 'recovery', event().spoons, 'green'])
+    const classes = getEventColorClasses(one)
+    assert.equal(classes.labelName, text)
+    for (const style of [classes.card, classes.compactCard, classes.chip, classes.badge]) checkColor(style, name)
+    const props = { selectedDate: date, selectedEventId: null, tasks: [], dailyCapacity: 10, visibleLayers: { focus: true, collab: true, recovery: true } }
+    for (const View of [MonthView, WeekTimeGrid]) {
+      const events = [one, { ...allDay, id: 's-2', title: '종일' }]
+      win.document.body.innerHTML = renderToStaticMarkup(createElement(View, { ...props, events }))
+      const card = win.document.querySelector('[title^="일정 ·"]')
+      const band = win.document.querySelector('.calendar-band')
+      assert.ok(card && band)
+      checkColor(card.className, name)
+      checkColor(band.className, name)
+    }
+  })
+}

@@ -268,7 +268,8 @@ public class CalendarController {
         try {
             // Boolean.TRUE.equals(...) 는 "나만 보기"가 켜져 있을 때만 true 예요. 비었으면(null) false, 즉 공유예요.
             CalendarService.Created result = calendarService.createSchedule(userId,
-                    inputOf(request, Boolean.TRUE.equals(request.privateToMe())), request.requestId());
+                    inputOf(request, Boolean.TRUE.equals(request.privateToMe())), request.requestId(),
+                    Boolean.TRUE.equals(request.preventDuplicate()));
             // 새로 만들었으면 201, 먼저 만든 것을 찾아 돌려주는 것이면 200 이에요.
             HttpStatus status = result.created() ? HttpStatus.CREATED : HttpStatus.OK;
             return ResponseEntity.status(status).body(ScheduleResponse.from(result.schedule()));

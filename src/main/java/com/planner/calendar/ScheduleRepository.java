@@ -71,6 +71,8 @@ import jakarta.persistence.LockModeType;
 // @SQLRestriction). 그래서 아래 질문들은 따로 말하지 않으면 휴지통에 간 일정을 찾지 않아요.
 public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
 
+    List<Schedule> findByUserIdAndScheduleDateAndStartTime(Long userId, LocalDate date, LocalTime startTime);
+
     // 한 회원의 기간 안 일정을 날짜, 시작 시각 순서로
     // 메서드 이름이 곧 질문이에요. findBy 는 "찾아라", UserId 와 ScheduleDateBetween 은 "회원 번호가
     // 같고 시작 날짜가 start 와 end 사이", OrderBy...Asc 는 "날짜, 시작 시각이 이른 순서로"라는 뜻이에요.
@@ -155,11 +157,8 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
         // origins 는 이미 담은 (회원, 날짜) 쌍, ids 는 라벨을 가져올 일정 번호들이에요.
         var origins = new HashSet<Origin>();
         List<Long> ids = new ArrayList<>();
-        // 일정을 하나씩 보면서, 아래 네 조건이 모두 맞는 것만 번호를 모아요.
-        // 1) 종료 날짜가 있는 기간 일정  2) 시작 날짜가 이달 첫날보다 앞  3) 내 일정이거나 나만 보기가 아님
-        // 4) 같은 회원의 같은 시작 날짜를 처음 보는 것 (HashSet 의 add 는 새로 넣었을 때만 true 예요)
         for (Schedule s : schedules) {
-            if (s.getEndDate() != null && s.getScheduleDate().isBefore(first)
+            if (s.getScheduleDate().isBefore(first)
                     && (!s.isPrivateToMe() || s.getUserId().equals(viewer))
                     && origins.add(new Origin(s.getUserId(), s.getScheduleDate()))) {
                 ids.add(s.getId());

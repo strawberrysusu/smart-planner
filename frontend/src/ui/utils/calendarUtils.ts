@@ -11,6 +11,7 @@
 
 import { eventEndDate, eventSliceOnDay, minuteClock, originalEndTime, spoonsForSlice, type EventDaySlice } from './eventDay';
 export { eventsForDay, eventSliceOnDay } from './eventDay';
+import { COLOR_CHOICES } from '../../labelColors';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type ColorLabelKey, type DaySpoonSummary, type EnergyLayer, type MemberConfig, type MemberId, type TaskItem } from '../types/calendar';
 
@@ -262,8 +263,18 @@ export function resolveEventColorLabel(ev: Pick<CalendarEvent, 'layer' | 'colorL
   return 'teal-label';
 }
 
+const scheduleBackgrounds: Record<string, string> = {
+  blue: 'bg-[#2563eb]',
+  purple: 'bg-[#8145cd]',
+  green: 'bg-[#16834e]',
+  orange: 'bg-[#e96c23]',
+  teal: 'bg-[#008184]',
+  yellow: 'bg-[#f4c235]',
+  gray: 'bg-[#697386]',
+};
+
 // 같은 일정이 월간에서는 작은 상자, 주간에서는 큰 카드로 그려져요. 각각 맞는 배경과 글자색 이름을 묶어 줘요.
-export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLabel' | 'calendarId' | 'isHoliday'>): {
+export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLabel' | 'calendarId' | 'isHoliday' | 'eventColor' | 'customLabelColor'>): {
   card: string;
   compactCard: string;
   chip: string;
@@ -274,6 +285,20 @@ export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLab
   // switch는 key와 일치하는 case를 찾아요. return을 만나면 여기서 끝나요.
   // 예를 들어 'amber-label'이면 웜 브론즈 묶음을 골라요. 어느 색과도 일치하지 않으면 default를 써요.
   const key = resolveEventColorLabel(ev);
+  const chosen = ev.eventColor || ev.customLabelColor;
+  const choice = chosen && COLOR_CHOICES.find(c => c.name === chosen);
+  if (choice && !ev.isHoliday && key !== 'holiday-red') {
+    const accentText = choice.name === 'yellow' || choice.name === 'orange' ? 'text-[#171717]' : 'text-white';
+    const chip = scheduleBackgrounds[choice.name] + ' ' + accentText;
+    return {
+      card: chip + ' hover:opacity-95',
+      compactCard: chip + ' border border-current/20 border-l-[3px] border-l-current/60 hover:brightness-95 dark:hover:brightness-110',
+      chip,
+      badge: chip,
+      accentText,
+      labelName: choice.text,
+    };
+  }
   switch (key) {
     case 'holiday-red':
       return {

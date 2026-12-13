@@ -317,6 +317,11 @@ public class CalendarService {
     // 회원 줄을 잠근 뒤에 찾으므로, 같은 번호의 요청 두 개가 동시에 와도 뒤의 것은 앞의 것이 끝난 뒤에 찾아서 그 일정을 받는다
     @Transactional
     public Created createSchedule(Long userId, ScheduleInput input, String requestId) {
+        return createSchedule(userId, input, requestId, false);
+    }
+
+    @Transactional
+    public Created createSchedule(Long userId, ScheduleInput input, String requestId, boolean preventDuplicate) {
         // 0단계. 일정 기간(시작·종료 날짜와 시각)이 말이 되는지 먼저 봐요. 회원 줄을 잠그기 전이라 가볍게 거절할 수 있어요.
         checkPeriod(input, input.endDate());
         // 1단계. 회원 줄을 잠가요. 이 뒤에 개수를 세므로, 동시에 온 요청도 한 줄로 서서 차례로 세어요.
@@ -328,6 +333,11 @@ public class CalendarService {
             if (earlier.isPresent()) {
                 return new Created(earlier.get(), false);
             }
+        }
+        if (preventDuplicate && alreadyScheduled(userId, input)) {
+            throw new CalendarRuleException(HttpStatus.CONFLICT,
+                    "같은 날짜와 시간에 같은 제목의 일정이 이미 있어요. 색상은 기존 일정의 편집에서 바꿔 주세요.",
+                    "DUPLICATE_SCHEDULE");
         }
         // 3단계. 알림 시각이 이미 지났는지, 그날과 전체 개수가 가득 차지 않았는지 확인해요.
         // remindAtOf 는 날짜·시작 시각·"몇 분 전"으로 알릴 시각을 계산해요(Schedule 의 메서드).
@@ -461,6 +471,19 @@ public class CalendarService {
                     + remindAt.getDayOfMonth() + "일 " + String.format("%02d:%02d", remindAt.getHour(), remindAt.getMinute())
                     + ")이 이미 지났어요. 알림을 더 짧게 고르거나 '알림 없음'으로 해 주세요.");
         }
+    }
+
+    private boolean alreadyScheduled(Long userId, ScheduleInput input) {
+        LocalDate end = effectiveEnd(input.date(), input.endDate(), input.startTime(), input.endTime());
+        return scheduleRepository.findByUserIdAndScheduleDateAndStartTime(userId, input.date(), input.startTime())
+                .stream().anyMatch(row -> row.getTitle().equals(input.title())
+                        && Objects.equals(row.getEndTime(), input.endTime())
+                        && end.equals(effectiveEnd(row.getScheduleDate(), row.getEndDate(), row.getStartTime(), row.getEndTime())));
+    }
+
+    private static LocalDate effectiveEnd(LocalDate date, LocalDate endDate, LocalTime start, LocalTime end) {
+        if (endDate != null) return endDate;
+        return end != null && end.isBefore(start) ? date.plusDays(1) : date;
     }
 
     // 그날 일정이 이미 50개면 400

@@ -572,4 +572,60 @@ class RangeWriteApiTests {
         assertThat(row(id).getRemindedAt()).isEqualTo(midRange);
         assertThat(notifications.findTop30ByUserIdOrderByIdDesc(owner(session))).isEmpty();
     }
+
+    @Test
+    void guardedCreatePreservesFirstColorAndAllowsRetryCopyAndRecreation() throws Exception {
+        var user = account("duplicate");
+        var body = range(FIRST, FIRST, "10:00", "11:00");
+        body.put("preventDuplicate", true);
+        body.put("eventColor", "yellow");
+        body.put("requestId", "first");
+        long id = create(user, body);
+        save(post(RANGE), user, body).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        body.put("requestId", "reopened");
+        body.put("eventColor", "gray");
+        body.put("title", "  여행  ");
+        save(post(RANGE), user, body).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_SCHEDULE"));
+        assertThat(schedules.countByUserId(owner(user))).isOne();
+        assertThat(row(id).getEventColor()).isEqualTo("yellow");
+        assertThat(create(account("different-owner"), body)).isNotEqualTo(id);
+        remove(user, id, 0).andExpect(status().is2xxSuccessful());
+        assertThat(create(user, body)).isNotEqualTo(id);
+        body.put("requestId", "copy");
+        body.put("preventDuplicate", false);
+        create(user, body);
+        assertThat(schedules.countByUserId(owner(user))).isEqualTo(2);
+    }
+
+    @Test
+    void guardDistinguishesPeriodsAndKeepsValidOverlaps() throws Exception {
+        var user = account("guard-range");
+        var body = trip();
+        body.put("preventDuplicate", true);
+        create(user, body);
+        save(post(RANGE), user, body).andExpect(status().isConflict());
+        body.put("title", "두 번째 일정");
+        create(user, body);
+        body.put("endDate", FIRST);
+        create(user, body);
+        body.put("startTime", "01:00");
+        create(user, body);
+        body.put("endTime", null);
+        create(user, body);
+        save(post(RANGE), user, body).andExpect(status().isConflict());
+        assertThat(schedules.countByUserId(owner(user))).isEqualTo(5);
+    }
+
+    @Test
+    void guardMatchesLegacyOvernightWithExplicitEndDate() throws Exception {
+        var user = account("guard-night");
+        var body = range(FIRST, null, "22:00", "07:00");
+        create(user, body);
+        body.put("preventDuplicate", true);
+        body.put("endDate", "2026-12-12");
+        save(post(RANGE), user, body).andExpect(status().isConflict());
+        body.put("endDate", LAST);
+        create(user, body);
+    }
 }

@@ -149,7 +149,7 @@ public final class CalendarResponses {
     // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
-            String address, String meetingUrl, String eventColor) {
+            String address, String meetingUrl, String eventColor, Boolean preventDuplicate) {
         // 덧붙이는 다섯 칸(메모, 공유 여부, 주소, 회의 주소, 색)을 묶음(Schedule.Details)으로 만들어요.
         // 묶을 때 글자 수와 회의 주소 모양을 검사하고, 어긋나면 400 으로 거절해요(Schedule 의 Details).
         public Schedule.Details details() {
