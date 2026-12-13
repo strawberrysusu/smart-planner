@@ -216,3 +216,69 @@ test('기타 편집 취소는 별도의 라벨 저장을 유발하지 않고 날
   assert.equal(calls[0][2], false)
   assert.equal(calls[0][3], undefined)
 })
+
+// 원본의 날짜 라벨과 현재 날짜 라벨을 다르게 줘서, 원본 라벨을 복사하거나 다시 쓰지 않는지 살펴봐요.
+async function renderCopy(duplicateFrom: CalendarEvent) {
+  const calls: [Omit<CalendarEvent, 'id'>, string | undefined, boolean, unknown][] = []
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, initialEvent: null, duplicateFrom, defaultDate: duplicateFrom.date, defaultCalendarId: '3',
+    categories: [{ id: '3', label: '근무', layer: 'focus', colorLabel: 'teal-label', icon: 'work' }],
+    onClose: () => { closed++ },
+    onSave: (...args: typeof calls[number]) => { calls.push(args); return reply() },
+  })))
+  return calls
+}
+
+test('복사본은 저장할 때만 한 번 생성하고, 계정 메모와 기본 알림은 유지하되 공유·초대·원본 번호는 넘기지 않는다', async () => {
+  const source = Object.freeze({ ...initial, endDate: '2027-01-03', sourceEndTime: '06:30',
+    privateToMe: false, memoShared: true, legacyLocalNote: '기기 메모', revision: 8, invitees: ['two'],
+    remindMinutes: 30, eventColor: 'purple', address: '회의실', meetingUrl: 'https://example.org/meet' })
+  await render()
+  const calls = await renderCopy(source)
+  assert.equal(doc.querySelector('[role=dialog]')!.getAttribute('aria-label'), '일정 복사')
+  assert.match(doc.body.textContent, /기본적으로 나만 보기.*메모 공유는 꺼져/)
+  assert.doesNotMatch(doc.body.textContent, /이전 메모|기기 메모/)
+  assert.equal(inputs('text')[0].value, source.title)
+  assert.deepEqual(dates(), [source.date, source.endDate]); assert.deepEqual(times(), ['22:00', '06:30'])
+  assert.equal(doc.querySelector('textarea')!.value, source.notes)
+  assert.deepEqual([...doc.querySelectorAll('select')].map(s => s.value), ['purple', '30'])
+  assert.deepEqual(inputs('checkbox').map(n => n.checked), [false, true])
+  assert.equal(inputs('checkbox')[0].disabled, true)
+  await edit('text', 0, '새 회의')
+  assert.equal(calls.length, 0)
+  let finish!: (ok: boolean) => void
+  reply = () => new Promise(resolve => { finish = resolve })
+  await pickLabel('복사본 저장'); await act(async () => send())
+  assert.equal(calls.length, 1); assert.equal(closed, 0)
+  await act(async () => finish(true)); assert.equal(closed, 1)
+  const [data, id, picked, other] = calls[0]
+  assert.deepEqual([id, picked, other, data.calendarId], [undefined, false, undefined, '3'])
+  for (const key of ['id', 'revision', 'legacyLocalNote', 'members', 'invitees']) assert.equal(key in data, false, key)
+  assert.deepEqual([data.title, data.notes, data.address, data.meetingUrl, data.eventColor, data.remindMinutes, data.privateToMe, data.memoShared],
+    ['새 회의', source.notes, source.address, source.meetingUrl, 'purple', 30, true, false])
+  assert.equal(source.title, initial.title)
+})
+
+test('복사할 때 종료 미정은 표시용 시각 대신 빈칸으로 두고, 다른 원본으로 바꾸면 종일 기간을 새로 채운다', async () => {
+  const calls = await renderCopy({ ...initial, sourceEndTime: null, notes: '', legacyLocalNote: '가져오지 않음' })
+  assert.deepEqual(times(), ['22:00', '']); assert.equal(doc.querySelector('textarea')!.value, '')
+  await edit('date', 0, '2027-01-02'); await pickLabel('복사본 저장')
+  const [data, , picked] = calls[0]
+  assert.deepEqual([data.date, data.endDate, data.endTime, data.calendarId, picked], ['2027-01-02', '2027-01-02', '', 'none', false])
+  const allDay = await renderCopy({ ...initial, id: 's-8', isAllDay: true, endDate: '2027-01-05', startTime: '00:00', endTime: '23:59' })
+  assert.deepEqual(times(), []); assert.deepEqual(dates(), [initial.date, '2027-01-05'])
+  await pickLabel('복사본 저장')
+  const [full] = allDay[0]
+  assert.deepEqual([full.isAllDay, full.startTime, full.endTime, full.endDate], [true, '00:00', '23:59', '2027-01-05'])
+})
+
+test('복사 초안을 수정하고 취소해도 원본이나 다음 새 일정에 반영되지 않는다', async () => {
+  const source = structuredClone(initial)
+  const calls = await renderCopy(source)
+  await edit('text', 0, '버릴 제목')
+  Object.assign(win, { confirm: () => true })
+  try { await pickLabel('취소') } finally { Reflect.deleteProperty(win, 'confirm') }
+  assert.equal(closed, 1); assert.equal(calls.length, 0); assert.deepEqual(source, initial)
+  await render(); assert.equal(inputs('text')[0].value, '시험')
+  assert.equal(doc.querySelector('button[type=submit]')!.textContent, '일정 추가')
+})

@@ -13,13 +13,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type MemberConfig, type MemberId, type ViewMode } from '../types/calendar';
 import { formatSpoonCount, formatYearMonth } from '../utils/calendarUtils';
-import { PentaskLogo } from './PentaskLogo';
+import { PentaskHomeButton } from './PentaskLogo';
 
 // 부모와 주고받는 항목의 모양이에요. on...은 동작을 맡길 함수예요. () => void는 값을 넘기지 않고 호출해요.
 // (section: AppSection) => void에는 달력 또는 할 일 중 고른 값을 함께 넘겨야 해요.
 interface TopBarProps {
   activeSection: AppSection;
   onChangeSection: (section: AppSection) => void;
+  onHome: () => void;
   selectedDate: string;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
@@ -67,6 +68,7 @@ const VIEW_LABELS: Record<ViewMode, { label: string; shortcut: string }> = {
 export const TopBar: React.FC<TopBarProps> = ({
   activeSection,
   onChangeSection,
+  onHome,
   selectedDate,
   viewMode,
   onViewModeChange,
@@ -161,7 +163,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   const nextLabel = viewMode === 'month' ? '다음 달' : viewMode === 'day' ? '다음 날' : '다음 주';
 
   return (
-    <header inert={mobileDrawerOpen} className="h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
+    // 좁은 화면은 날짜와 로고 아래에 조작 버튼을 두어 마크를 가리지 않게 해요.
+    <header inert={mobileDrawerOpen} className="max-[520px]:flex-col max-[520px]:h-auto max-[520px]:items-stretch max-[520px]:gap-1 max-[520px]:px-2 max-[520px]:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
       {/* 왼쪽 영역은 어떤 탭인지에 따라 이동 버튼과 제목을 바꿔요. */}
       <div className="flex items-center gap-2 md:gap-gutter-md min-w-0">
         {/* 작은 화면에서 왼쪽 옆 메뉴를 여는 버튼이에요. 실제 내용은 SidebarContent.tsx에 있어요. */}
@@ -181,12 +184,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* 같은 로고를 두 곳에서 쓰도록 PentaskLogo.tsx에 따로 그려 두었어요. */}
         <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm shrink-0">
-          <div className="w-7 h-7 md:w-8 md:h-8 lg:w-9 lg:h-9 rounded-md bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink flex items-center justify-center shadow-xs">
-            <PentaskLogo className="w-4 h-4 md:w-[18px] md:h-[18px] lg:w-5 lg:h-5" />
-          </div>
-          <span className="hidden lg:inline font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tracking-tight whitespace-nowrap">
-            pentask
-          </span>
+          <PentaskHomeButton activeSection={activeSection} onClick={onHome} />
           <h1 className="lg:hidden font-headline text-title-md md:text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
             {activeSection === 'tasks' ? '할 일' : monthLabel}
           </h1>
@@ -243,13 +241,13 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* 오른쪽에는 여러 화면에서 공통으로 쓸 버튼과 설명 창을 놓아요. */}
-      <div className="flex items-center gap-1.5 md:gap-2 lg:gap-gutter-sm shrink-0">
+      <div className="flex items-center gap-1.5 md:gap-2 lg:gap-gutter-sm shrink-0 max-[520px]:justify-between max-[520px]:gap-0.5">
         {/* 좁은 화면일 때 따로 배치한 오늘 버튼도 같은 onToday를 사용해요. */}
         {activeSection === 'calendar' && (
           <button
             type="button"
             onClick={onToday}
-            className="md:hidden inline-flex items-center justify-center px-2.5 min-h-[34px] rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-surface-container-low transition-colors whitespace-nowrap shrink-0"
+            className="md:hidden inline-flex items-center justify-center px-2.5 max-[360px]:px-1.5 min-h-[34px] rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-surface-container-low transition-colors whitespace-nowrap shrink-0"
           >
             오늘
           </button>
@@ -465,7 +463,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-haspopup="menu"
             aria-expanded={viewMenuOpen}
             aria-label="캘린더 보기 방식"
-            className={`inline-flex items-center gap-1 px-2.5 md:px-3.5 min-h-[34px] md:min-h-[36px] rounded-full border font-label text-label-sm md:text-label-md transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 max-[360px]:px-1.5 md:px-3.5 min-h-[34px] md:min-h-[36px] rounded-full border font-label text-label-sm md:text-label-md transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
               activeSection === 'calendar'
                 ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
                 : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container-low/60 text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:text-light-on-surface dark:hover:text-dark-on-surface'
@@ -486,7 +484,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             role="menu"
             aria-label="캘린더 보기 선택"
             aria-hidden={!viewMenuOpen}
-            className={`absolute right-0 mt-1.5 w-36 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+            className={`absolute right-0 max-[520px]:right-auto max-[520px]:left-0 mt-1.5 w-36 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               viewMenuOpen
                 ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
                 : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'

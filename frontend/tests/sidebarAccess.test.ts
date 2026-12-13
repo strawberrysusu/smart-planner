@@ -134,3 +134,81 @@ test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려
   assert.equal(blocked(link), true)
   assert.ok(doc.activeElement === find('#event-title'))
 })
+
+test('일반 캘린더 탭은 다시 누르거나 할 일에서 돌아올 때도 새로고침하지 않는다', async (t) => {
+  const reload = t.mock.method(win.location, 'reload', () => {})
+  await render(1280)
+  const calendar = 'header button[aria-label="캘린더"]'
+  await click(find(calendar))
+  assert.equal(reload.mock.callCount(), 0)
+  await click(find('header button[aria-label="할 일"]'))
+  assert.equal(find(calendar).getAttribute('aria-pressed'), 'false')
+  await click(find(calendar))
+  assert.equal(find(calendar).getAttribute('aria-pressed'), 'true')
+  assert.equal(reload.mock.callCount(), 0)
+})
+
+for (const [width, location] of [[1280, '상단'], [390, '모바일 메뉴']] as const) {
+  const logoArea = width === 390 ? '#planner-drawer' : 'header'
+
+  test(`${location} 로고를 캘린더에서 누르면 홈으로 한 번만 새로고침한다`, async (t) => {
+    const reload = t.mock.method(win.location, 'reload', () => {})
+    await render(width)
+    assert.equal(find('header button[aria-label="캘린더"]').getAttribute('aria-pressed'), 'true')
+    if (width === 390) await click(find('header button[aria-label="메뉴 열기"]'))
+    const logo = find(`${logoArea} button[aria-label="펜타스크 홈으로 새로고침"]`)
+    assert.equal(blocked(logo), false)
+    assert.equal(reload.mock.callCount(), 0)
+    await click(logo)
+    assert.equal(reload.mock.callCount(), 1)
+  })
+
+  test(`${location} 로고로 할 일에서 캘린더로 돌아오면 새로고침 없이 선택한 날짜를 유지한다`, async (t) => {
+    const reload = t.mock.method(win.location, 'reload', () => {})
+    await render(width)
+    const opener = width === 390 ? find('header button[aria-label="메뉴 열기"]') : null
+    const selectedDay = 'main button[aria-pressed="true"][aria-label*="년 "]'
+    const today = find(selectedDay).getAttribute('aria-label')
+
+    // 오늘로 초기화하는 오류도 잡도록 미니 캘린더에서 다른 날을 먼저 골라요.
+    if (opener) await click(opener)
+    await click(find(`${opener ? '#planner-drawer' : sidebar} section[aria-label$="미니 캘린더"] button[aria-pressed="false"]`))
+    const date = find(selectedDay).getAttribute('aria-label')
+    assert.notEqual(date, today)
+    await click(find('header button[aria-label="할 일"]'))
+    assert.equal(find('header button[aria-label="할 일"]').getAttribute('aria-pressed'), 'true')
+    assert.equal(doc.querySelector(selectedDay), null)
+
+    if (opener) await click(opener)
+    const logo = find(`${logoArea} button[aria-label="펜타스크 캘린더로 돌아가기"]`)
+    assert.equal(blocked(logo), false)
+    await click(logo)
+    assert.equal(reload.mock.callCount(), 0)
+    assert.equal(find('header button[aria-label="캘린더"]').getAttribute('aria-pressed'), 'true')
+    assert.equal(find(selectedDay).getAttribute('aria-label'), date)
+    if (opener) {
+      assert.equal(blocked(find('#planner-drawer')), true)
+      assert.equal(blocked(find('main')), false)
+      assert.equal(opener.getAttribute('aria-expanded'), 'false')
+      assert.ok(doc.activeElement === opener)
+    }
+  })
+}
+
+test('기기에 저장하지 못한 변경이 있으면 홈 새로고침을 취소할 수 있다', async (t) => {
+  // 이 테스트의 가상 서버는 저장 키를 주지 않으므로 테마 변경도 이 창에만 남아요.
+  const reload = t.mock.method(win.location, 'reload', () => {})
+  const confirm = t.mock.fn(() => false)
+  Object.defineProperty(win, 'confirm', { configurable: true, value: confirm })
+  t.after(() => { Reflect.deleteProperty(win, 'confirm') })
+  await render(1280)
+  await click(find('header button[aria-label="다크 모드로 전환"]'))
+  const home = find('header button[aria-label="펜타스크 홈으로 새로고침"]')
+  await click(home)
+  assert.equal(confirm.mock.callCount(), 1)
+  assert.equal(reload.mock.callCount(), 0)
+  assert.ok(find('header button[aria-label="라이트 모드로 전환"]'))
+  confirm.mock.mockImplementation(() => true)
+  await click(home)
+  assert.equal(reload.mock.callCount(), 1)
+})

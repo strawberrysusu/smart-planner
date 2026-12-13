@@ -28,6 +28,8 @@ import { OtherLabelEditor } from './OtherLabelEditor';
 interface EventModalProps {
   isOpen: boolean;
   initialEvent: CalendarEvent | null;
+  // 복사 원본은 초안을 채울 때만 써요. 원본 번호로 수정 요청을 보내지 않아요.
+  duplicateFrom?: CalendarEvent | null;
   defaultDate: string;
   defaultStartHour?: number;
   defaultTitle?: string;
@@ -44,12 +46,14 @@ interface EventModalProps {
 // 조건 ? A : B는 참일 때 A, 거짓일 때 B를 골라요. 닫혀 있으면 null이라 화면에 아무것도 그리지 않아요.
 // key가 달라지면 React가 새 입력 창으로 인식해요. {...props}는 받은 값들을 이름 그대로 넘겨요.
 export const EventModal: React.FC<EventModalProps> = (props) => props.isOpen
-  ? <EventForm key={props.initialEvent?.id ?? 'new'} {...props} />
+  ? <EventForm key={props.duplicateFrom ? `copy:${props.duplicateFrom.id}` : props.initialEvent?.id ?? 'new'}
+      {...props} initialEvent={props.duplicateFrom ? null : props.initialEvent} />
   : null;
 
-// 처음 보여 줄 입력값을 만들어요. initialEvent를 이 함수 안에서만 ev라고 짧게 불러요.
+// 수정·복사할 때 공통으로 채울 값만 ev에서 읽어요. 날짜 라벨과 공유 설정은 복사하지 않아요.
 // ev?.date는 일정이 있을 때에만 날짜를 꺼내고, ?? 뒤는 값이 없을 때 대신 쓸 기본값이에요.
-function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId, dayLabels }: EventModalProps) {
+function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId, dayLabels }: EventModalProps) {
+  const ev = duplicateFrom ?? initialEvent;
   const date = ev?.date ?? defaultDate;
   // 종료 미정(null)과 원본 칸 자체가 없는 경우(undefined)를 구별해요. 화면을 그리려고 임시로 넣은 끝 시각이 저장되는 걸 막아요.
   // 옛 자료에 종료 날짜가 없고 끝 시각이 시작보다 이르면 밤을 넘긴 것으로 보고 다음 날을 넣어요.
@@ -64,12 +68,12 @@ function initialFields({ initialEvent: ev, defaultDate, defaultStartHour = 10, d
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
     endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
     calendarId: dayLabels?.find(day => day.date === date)?.labelId.toString()
-      ?? (ev ? resolveEventCalendarId(ev) : defaultCalendarId ?? 'none'),
+      ?? (initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none'),
     other: null as OtherLabel | null,
-    privateToMe: Boolean(ev?.privateToMe),
+    privateToMe: Boolean(duplicateFrom || initialEvent?.privateToMe),
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
-    memoShared: Boolean(ev?.memoShared),
+    memoShared: Boolean(initialEvent?.memoShared),
     // 라벨이 이미 선택되어 있어도 사용자가 직접 눌렀는지는 별도로 기억해요. 메모만 고쳤는데 날짜 라벨까지 바뀌지 않게 해요.
     dayLabelPicked: false,
     address: ev?.address ?? '',
@@ -101,7 +105,8 @@ function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): st
 
 // 실제로 입력을 기억하고 표시하는 화면이에요. useState는 다시 그릴 때도 기억할 값과 그 값을 바꾸는 함수를 돌려줘요.
 function EventForm(props: EventModalProps) {
-  const { initialEvent, categories, dayLabels, onClose, onSave } = props;
+  const { initialEvent, duplicateFrom, categories, dayLabels, onClose, onSave } = props;
+  const heading = duplicateFrom ? '일정 복사' : initialEvent ? '일정 수정' : '새 일정';
   // original은 처음 상태, fields는 지금 편집 중인 상태예요. 둘을 비교하면 작성 도중 닫을 때 버릴 내용이 있는지 알 수 있어요.
   const [original] = useState(() => initialFields(props));
   const [fields, setFields] = useState(original);
@@ -182,7 +187,7 @@ function EventForm(props: EventModalProps) {
         eventColor: fields.eventColor, address: fields.address.trim(), meetingUrl: fields.meetingUrl.trim(),
         // 공개 일정이고 실제 메모가 있고 메모 공유도 체크한 경우에만 참이에요. &&는 양쪽이 모두 참인지 살펴요.
         memoShared: !privateToMe && Boolean(notes.trim()) && fields.memoShared,
-        members: initialEvent?.members,
+        ...(initialEvent && { members: initialEvent.members }),
         spoons: estimateSpoons(layer, startTime, endTime, isAllDay, date, endDate),
         icon: dayColor || selectedCategory ? dayTheme.icon : 'event',
         notes: notes.trim(), privateToMe, remindMinutes,
@@ -212,16 +217,18 @@ function EventForm(props: EventModalProps) {
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label={initialEvent ? '일정 수정' : '새 일정'}
+        aria-label={heading}
         className="w-full max-w-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto animate-modal-enter"
       >
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-              {initialEvent ? '일정 수정' : '새 일정'}
+              {heading}
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              시작 날짜와 종료 날짜를 고르고, 필요한 경우 시간도 입력하세요.
+              {duplicateFrom
+                ? '복사본은 기본적으로 나만 보기이며 메모 공유는 꺼져 있어요. 초대 정보는 복사되지 않아요.'
+                : '시작 날짜와 종료 날짜를 고르고, 필요한 경우 시간도 입력하세요.'}
             </p>
           </div>
           <button
@@ -465,7 +472,7 @@ function EventForm(props: EventModalProps) {
                 disabled={saving || Boolean(error) || !title.trim() || Boolean(invalidOther)}
                 className="disabled:opacity-50 px-5 py-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover"
               >
-                {saving ? '저장 중…' : initialEvent ? '저장' : '일정 추가'}
+                {saving ? '저장 중…' : duplicateFrom ? '복사본 저장' : initialEvent ? '저장' : '일정 추가'}
               </button>
             </div>
           </fieldset>

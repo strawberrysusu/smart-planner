@@ -11,6 +11,7 @@ import React from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
+import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
 import { TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
@@ -28,6 +29,7 @@ interface MonthViewProps {
   dailyCapacity: number;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
+  onOpenEventMenu?: OpenEventMenu;
   onCreateOnDate: (iso: string) => void;
   onOpenScheduleForDate?: (iso: string) => void;
   /** true 면 아래쪽 여백(pb-24)을 두지 않는다. 팀 화면처럼 카드 안에 넣을 때 쓴다 */
@@ -46,10 +48,12 @@ export const MonthView: React.FC<MonthViewProps> = ({
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
+  onOpenEventMenu,
   onCreateOnDate,
   onOpenScheduleForDate,
   flushBottom = false,
 }) => {
+  const quickMenu = useEventQuickMenu(onOpenEventMenu);
   // getMonthGridDates는 첫 행을 일요일부터 시작하고 마지막 행을 토요일까지 채워요. 그래서 앞뒤 달의 날짜가 함께 보여요.
   // 1월부터 0으로 세는 getMonth()의 값을 그대로 넘겨요. 칸 수 계산은 ../utils/calendarUtils.ts에서 볼 수 있어요.
   const anchor = parseIsoDate(selectedDate);
@@ -179,6 +183,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       {/* 부모에게 어느 날과 어느 일정을 선택했는지 차례로 알려요. ev.id가 같으면 여러 날에 걸친 같은 일정이에요. */}
                       <button
                         type="button"
+                        {...quickMenu(ev)}
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectDate(cell.iso);

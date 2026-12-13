@@ -149,3 +149,53 @@ test('실제 개인 달력의 생성 → 카드/상세 → 편집 → 재조회�
       ['제목 수정', 0, '비공개 메모', '서울 회의실', 'https://meet.example.org/room', 'purple'])
   } finally { globalThis.fetch = originalFetch; win.localStorage.clear() }
 })
+
+test('월간 일정의 빠른 메뉴는 편집과 복사를 구별하고 복사본만 비공개로 추가한다', async () => {
+  const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
+  const { todayKey } = await vite.ssrLoadModule('/src/dates.ts')
+  const day = todayKey()
+  const rows = [{ ...source, date: day, revision: 4, memo: '초안', memoShared: true, title: '발표 연습' }]
+  const writes: Array<{ path: string; method: string; body: Record<string, unknown> }> = []
+  const originalFetch = globalThis.fetch
+  Object.assign(globalThis, { localStorage: win.localStorage, React: await import('react') })
+  globalThis.fetch = async (input, init) => {
+    const path = String(input), method = init?.method ?? 'GET'
+    if (path === '/api/teams/me') return Response.json({ team: null })
+    if (path.startsWith('/api/calendar?')) return Response.json({ month: day.slice(0, 7), labels: [], dayLabels: [], schedules: rows })
+    if (method !== 'GET') {
+      const body = JSON.parse(String(init?.body ?? '{}'))
+      writes.push({ path, method, body })
+      if (path === '/api/schedules/range') {
+        rows.push({ ...body, id: 8, revision: 0 })
+        return Response.json(rows[1], { status: 201 })
+      }
+    }
+    return Response.json({}, { status: 404 })
+  }
+  const openMenu = () => act(async () => {
+    const chip = doc.querySelector<HTMLButtonElement>('button[title^="발표 연습 ·"]')!
+    assert.ok(chip)
+    chip.dispatchEvent(new win.MouseEvent('contextmenu', { button: 2, clientX: 60, clientY: 80, bubbles: true, cancelable: true }))
+  })
+  const pick = (label: string) => act(async () => {
+    const item = doc.querySelector<HTMLButtonElement>(`[role=menuitem][aria-label="${label}"]`)!
+    assert.ok(item, label); item.click()
+  })
+  try {
+    await act(async () => root.render(createElement(PlannerApp, { me: { id: 2, nickname: '회원', email: 'test@example.org', situation: 'STUDENT', useType: 'SOLO' }, onLogout() {}, onMeChange() {} })))
+    await openMenu()
+    await pick('편집')
+    assert.match(doc.querySelector('form')!.textContent, /일정 수정|저장/)
+    await act(async () => doc.querySelector<HTMLButtonElement>('form button[type=button][aria-label*="닫기"]')?.click())
+    if (doc.querySelector('form')) await act(async () => [...doc.querySelectorAll('button')].find(b => b.textContent.trim() === '취소')!.click())
+    await openMenu(); await pick('복사')
+    assert.equal(writes.length, 0)
+    assert.equal(doc.querySelector<HTMLButtonElement>('form button[type=submit]')!.textContent.trim(), '복사본 저장')
+    await submit()
+    assert.deepEqual(writes.map(w => [w.method, w.path]), [['POST', '/api/schedules/range']])
+    const copy = writes[0].body
+    assert.ok(copy.requestId); assert.equal(copy.id, undefined); assert.equal(copy.revision, undefined)
+    assert.equal(copy.title, rows[0].title); assert.equal(copy.privateToMe, true); assert.equal(copy.memoShared, false)
+    assert.equal(rows[0].revision, 4); assert.equal(rows[0].memoShared, true)
+  } finally { globalThis.fetch = originalFetch; win.localStorage.clear() }
+})

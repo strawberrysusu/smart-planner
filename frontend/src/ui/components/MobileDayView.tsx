@@ -12,6 +12,7 @@ import React, { useEffect, useRef } from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
+import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
@@ -30,6 +31,7 @@ interface MobileDayViewProps {
   dailyCapacity: number;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
+  onOpenEventMenu?: OpenEventMenu;
   onCreateAtSlot: (dateIso: string, hour: number) => void;
   walkAdded: boolean;
   onAcceptSuggestedWalk: () => void;
@@ -50,10 +52,12 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
+  onOpenEventMenu,
   onCreateAtSlot,
   walkAdded,
   onAcceptSuggestedWalk,
 }) => {
+  const quickMenu = useEventQuickMenu(onOpenEventMenu);
   // useRef는 실제 화면에 만들어진 요소를 가리킬 수 있어요. 아래 ref={scrollRef}인 시간표를 찾으면 연결점이 보여요.
   // 한 주의 날짜는 위쪽 버튼에 쓰고 0~23의 숫자 목록은 24시간 눈금에 써요.
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -167,6 +171,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 <button
                   key={ev.id}
                   type="button"
+                  {...quickMenu(ev)}
                   onClick={() => onSelectEvent(ev, selectedDate)}
                   className={`px-2 py-0.5 rounded-sm font-label text-label-sm truncate ${colorClasses.chip}`}
                 >
@@ -234,6 +239,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               const isMicro = rawDurationMins <= 35;
               const isCompact = !isMicro && heightPx < 54;
               const isSelected = ev.id === selectedEventId;
+              const menu = quickMenu(ev);
 
               // 테두리는 선택 여부를, 색은 라벨을 나타내요. 도움말은 원본 일정 전체의 기간과 오늘에 해당하는 부담을 함께 보여 줘요.
               const colorClasses = getEventColorClasses(ev);
@@ -246,6 +252,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               return (
                 <div
                   key={ev.id}
+                  {...menu}
                   role="button"
                   tabIndex={0}
                   title={tooltip}
@@ -259,7 +266,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                       onSelectEvent(ev, selectedDate);
                     }
                   }}
-                  style={{ top: `${topPx}px`, height: `${heightPx}px` }}
+                  style={{ ...menu.style, top: `${topPx}px`, height: `${heightPx}px` }}
                   className={`event-card absolute left-2 right-2 transition-all duration-state-change flex justify-between gap-2 cursor-pointer overflow-clip ${
                     isMicro
                       ? `px-2.5 py-0 rounded-sm flex-row items-center ${colorClasses.compactCard}`

@@ -14,6 +14,7 @@ import React from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
+import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
@@ -32,6 +33,7 @@ interface WeekTimeGridProps {
   dailyCapacity: number;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
+  onOpenEventMenu?: OpenEventMenu;
   onCreateAtSlot: (dateIso: string, hour: number) => void;
   walkAdded: boolean;
   onAcceptSuggestedWalk: () => void;
@@ -52,10 +54,12 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
+  onOpenEventMenu,
   onCreateAtSlot,
   walkAdded,
   onAcceptSuggestedWalk,
 }) => {
+  const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const weekDates = getWeekDates(selectedDate);
 
   // filter로 켜 둔 분류만 남겨요. Map은 이름으로 값을 찾는 표예요. 날짜 글자를 열쇠로 그날의 구간 목록을 꺼낼 수 있어요.
@@ -194,6 +198,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   <button
                     key={ev.id}
                     type="button"
+                    {...quickMenu(ev)}
                     onClick={() => onSelectEvent(ev, iso)}
                     title={`${ev.title} · ${formatEventSchedule(ev)}`}
                     className={`w-full text-left px-1.5 lg:px-2 py-0.5 rounded-sm font-label text-label-sm truncate hover:opacity-90 transition-opacity ${colorClasses.chip}`}
@@ -311,6 +316,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       {/* div를 버튼으로 쓰므로 role로 역할을 알리고, tabIndex로 키보드로도 갈 수 있게 해요.
                           클릭, Enter, 스페이스바가 모두 같은 원본과 같은 날짜를 부모에게 보내요. */}
                       <div
+                        {...quickMenu(ev)}
                         role="button"
                         tabIndex={0}
                         title={tooltip}
