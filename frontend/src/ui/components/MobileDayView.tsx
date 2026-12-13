@@ -184,7 +184,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
       )}
 
       {/* 스크롤할 수 있는 시간표 영역이에요. 위의 scrollRef가 이 div를 가리켜요. */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto pb-28">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto pb-2">
         <div className="grid grid-cols-[64px_1fr] md:grid-cols-[72px_1fr] relative min-h-[1440px]">
           {/* 왼쪽 시각 눈금이에요. 숫자 13을 formatHour12h로 '오후 1시'처럼 표시해요. */}
           <div className="border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">

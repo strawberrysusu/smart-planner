@@ -106,18 +106,46 @@ test('공유하기를 클릭한 때에만 미리보기 그대로 공유하고, �
   assert.equal(closed, 1)
 })
 
-test('공유 미지원 시 직접 선택을 안내하며 내용 복사 버튼은 같은 미리보기를 쓴다', async () => {
-  mockBrowser({ share: undefined })
-  await render()
-  assert.equal(button('공유하기'), undefined)
-  assert.match(doc.body.textContent, /직접 선택/)
-  await act(async () => address().click())
-  assert.equal(copied.length, 0)
-  await click('내용 복사')
-  assert.deepEqual(copied, [withPlace])
-  assert.equal(notices.length, 1)
-  assert.equal(closed, 1)
-})
+for (const supported of [true, false]) {
+  const environment = supported ? 'Web Share 지원' : 'Web Share 미지원'
+  const overrides = supported ? {} : { share: undefined }
+
+  for (const includePlace of [false, true]) {
+    test(`${environment}: ${includePlace ? '장소 동의 후' : '기본 상태에서'} 공유 없이 미리보기만 복사한다`, async () => {
+      mockBrowser(overrides)
+      await render()
+      assert.equal(Boolean(button('공유하기')), supported)
+      if (!supported) assert.match(doc.body.textContent, /직접 선택/)
+      assert.equal(button('내용 복사')!.disabled, false)
+      assert.equal(address().checked, false)
+      if (includePlace) await act(async () => address().click())
+      const preview = box().value
+      assert.equal(preview, includePlace ? withPlace : basic)
+      assert.equal(copied.length, 0)
+      await click('내용 복사')
+      assert.deepEqual(copied, [preview])
+      assert.equal(shared.length, 0)
+      assert.equal(notices.length, 1)
+      assert.equal(closed, 1)
+    })
+  }
+
+  test(`${environment}: 복사 거부 시 직접 선택으로 전환하고 장소 동의 해제도 반영한다`, async () => {
+    mockBrowser({ ...overrides, clipboard: { writeText: async () => { throw new Error('denied') } } })
+    await render()
+    await act(async () => address().click())
+    await click('내용 복사')
+    assert.equal(box().value, withPlace)
+    checkSelected()
+    assert.match(doc.body.textContent, /자동 복사가 안 돼요/)
+    assert.equal(Boolean(button('공유하기')), supported)
+    await act(async () => address().click())
+    await click('전체 선택')
+    assert.equal(box().value, basic)
+    checkSelected()
+    assert.equal(shared.length + notices.length + closed, 0)
+  })
+}
 
 test('공유 취소는 조용히 처리하고, 실패해도 자동 복사하지 않으며 복사 거부 시 직접 선택한다', async () => {
   mockBrowser({ share: async () => { throw new DOMException('취소', 'AbortError') } })

@@ -96,6 +96,11 @@ export function EventQuickMenu({ title, x, y, onAction, onClose }: Props) {
       className="event-quick-layer"
       onContextMenu={event => { event.preventDefault(); event.stopPropagation() }}
       onPointerDown={event => { event.stopPropagation(); pressed.current = pressTarget(event.target) }}
+      onTouchStart={event => {
+        // 포인터 이벤트가 없는 터치 환경에서도 메뉴 안에서 새로 누른 경우만 받아요.
+        pressed.current = event.touches.length === 1 ? pressTarget(event.target) : null
+      }}
+      onTouchCancel={() => { pressed.current = null }}
       onMouseDown={event => {
         if (!(event.target as Element).closest('button')) event.preventDefault()
       }}

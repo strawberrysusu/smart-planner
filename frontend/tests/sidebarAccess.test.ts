@@ -212,3 +212,32 @@ test('기기에 저장하지 못한 변경이 있으면 홈 새로고침을 취�
   await click(home)
   assert.equal(reload.mock.callCount(), 1)
 })
+
+for (const width of [390, 768, 1440]) {
+  test(`${width}px: 하나의 월간, 7일 주간, 일간 보기를 전환하고 주 단위로 이동한다`, async () => {
+    await render(width)
+    const selected = 'main button[aria-current="date"][aria-pressed="true"]'
+    assert.equal(doc.querySelectorAll(selected).length, 1)
+    const view = find('header button[aria-label="캘린더 보기 방식"]')
+    const pick = async (name: string) => {
+      await click(view)
+      const option = [...doc.querySelectorAll<HTMLElement>('header [role="menuitemradio"]')].find(el => el.textContent.includes(name))
+      assert.ok(option)
+      await click(option)
+    }
+    await pick('주간')
+    const week = 'main [aria-label="주간 시간표"]'
+    const first = find(`${week} button[aria-pressed="true"]`).getAttribute('aria-label')
+    assert.equal(doc.querySelectorAll(`${week} button[aria-pressed]`).length, 7)
+    const area = width < 768 ? 'main' : 'header'
+    await click(find(`${area} button[aria-label="다음 주"]`))
+    assert.notEqual(find(`${week} button[aria-pressed="true"]`).getAttribute('aria-label'), first)
+    await click(find(`${area} button[aria-label="이전 주"]`))
+    assert.equal(find(`${week} button[aria-pressed="true"]`).getAttribute('aria-label'), first)
+    await pick('일간')
+    assert.equal(doc.querySelector(week), null)
+    assert.equal(doc.querySelectorAll(selected).length, 1)
+    await pick('월간')
+    assert.equal(doc.querySelectorAll(selected).length, 1)
+  })
+}

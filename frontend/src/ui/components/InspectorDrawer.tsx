@@ -54,6 +54,7 @@ interface InspectorDrawerProps {
   onToggleRightPanel: (open: boolean) => void;
   onSelectEvent: (event: CalendarEvent | null) => void;
   onOpenEventMenu?: OpenEventMenu;
+  overlayOpen?: boolean;
   onCreateOnDate: (dateIso: string) => void;
   onAddRestBuffer: (event: CalendarEvent) => void;
   onEditEvent: (event: CalendarEvent) => void;
@@ -152,6 +153,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onToggleRightPanel,
   onSelectEvent,
   onOpenEventMenu,
+  overlayOpen = false,
   onCreateOnDate,
   onAddRestBuffer,
   onEditEvent,
@@ -638,6 +640,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 <button
                   key={ev.id}
                   type="button"
+                  {...eventMenu(ev)?.gestures}
                   onClick={() => onSelectEvent(ev)}
                   aria-label={`${ev.title} 상세 보기`}
                   title={`${ev.title} · ${formatSliceTime(slice)}`}
@@ -719,7 +722,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         <div
           onClick={(e) => e.stopPropagation()}
           role="dialog"
-          aria-modal="true"
+          aria-modal={mobileSheetOpen && !overlayOpen}
           aria-label="선택한 날짜 일정 및 상세"
           className={`w-full max-h-[85vh] rounded-t-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border-t border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md overflow-y-auto transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             mobileSheetOpen ? 'translate-y-0' : 'translate-y-full'
