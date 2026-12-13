@@ -59,6 +59,7 @@ interface InspectorDrawerProps {
   onAddRestBuffer: (event: CalendarEvent) => void;
   onEditEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
+  onManageRepeat?: () => void;
   pinnedMemo: string;
   onSavePinnedMemo: (memo: string) => void;
   categories?: CalendarCategoryConfig[];
@@ -158,6 +159,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onAddRestBuffer,
   onEditEvent,
   onDeleteEvent,
+  onManageRepeat,
   pinnedMemo,
   onSavePinnedMemo,
   categories = [],
@@ -317,6 +319,14 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             </span>
           )}
         </div>
+
+        {editable && onManageRepeat && (
+          <button type="button" onClick={onManageRepeat} aria-haspopup="dialog"
+            className="flex items-center gap-2 self-start rounded-full border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 text-body-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">repeat</span>
+            반복 설정 · 범위별 수정 및 삭제
+          </button>
+        )}
 
         {/* 이 파일 위쪽의 ScheduleDetails에 원본 일정과 읽기 전용 여부를 그대로 전달해요. */}
         <ScheduleDetails event={displayEvent} readOnly={readOnly} />

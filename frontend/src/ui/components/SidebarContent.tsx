@@ -13,7 +13,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
-import { CALENDAR_CATEGORIES, MEMBER_CONFIGS, TODAY_ISO } from '../data/seedEvents';
+import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
+import { useSeoulToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, WEEKDAY_SHORT_LABELS } from '../utils/calendarUtils';
 import { PentaskHomeButton } from './PentaskLogo';
@@ -93,6 +94,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   drawerCloseButton,
   isDrawer = false,
 }) => {
+  const today = useSeoulToday();
   // 화살표로 다른 달을 볼 때만 어느 선택일에서 출발했는지(from)와 보고 있는 달(anchor)을 기억해요.
   // 큰 달력의 선택일이 바뀌면 미리 보기를 끝내요. 그 뒤 원래 날짜로 돌아와도 예전 달이 튀어나오지 않아요.
   const [preview, setPreview] = useState<{ from: string; anchor: string } | null>(null);
@@ -479,7 +481,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               {monthCells.map((cell, idx) => {
                 // 선택일·오늘·선택한 주·휴일을 각각 판별해요. 예를 들어 오늘이 일요일이면서 선택일인 경우도 있어요.
                 const isSelected = cell.iso === selectedDate;
-                const isToday = cell.iso === TODAY_ISO;
+                const isToday = cell.iso === today;
                 const inActiveWeek = activeWeekSet.has(cell.iso);
                 const colIdx = idx % 7;
                 const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
@@ -722,16 +724,18 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             <footer className="pt-gutter-xs">
               <button
                 type="button"
+                disabled={walkAdded}
+                title={`${formatMonthDay(selectedDate)} 오후 3:30 ~ 3:50 산책`}
                 onClick={() => {
                   onAddRecoveryTime();
                   onCloseDrawer?.();
                 }}
-                className="w-full inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary transition-colors duration-state-change font-label text-label-md whitespace-nowrap"
+                className="w-full disabled:opacity-60 disabled:cursor-default inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary transition-colors duration-state-change font-label text-label-md whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   spa
                 </span>
-                <span>{walkAdded ? '회복 시간 추가' : '산책 일정 추가'}</span>
+                <span>{walkAdded ? '산책 추가됨' : '산책 일정 추가'}</span>
               </button>
             </footer>
           </article>

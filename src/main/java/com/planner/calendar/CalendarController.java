@@ -80,6 +80,7 @@ import com.planner.calendar.CalendarResponses.ScheduleRequest;
 import com.planner.calendar.CalendarResponses.ScheduleResponse;
 import com.planner.calendar.CalendarService.ScheduleInput;
 import com.planner.common.Letters;
+import com.planner.calendar.repeat.RepeatService;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -104,8 +105,11 @@ public class CalendarController {
 
     // 스프링이 이 컨트롤러를 만들 때 CalendarService 를 찾아서 여기에 넣어 줘요(생성자 주입).
     // 그래서 우리 코드에는 new CalendarService() 라는 줄이 없어요.
-    public CalendarController(CalendarService calendarService) {
+    private final RepeatService repeatService;
+
+    public CalendarController(CalendarService calendarService, RepeatService repeatService) {
         this.calendarService = calendarService;
+        this.repeatService = repeatService;
     }
 
     // ------------------------------------------------------------------------------
@@ -289,6 +293,25 @@ public class CalendarController {
     // 요청 번호 모양을 검사해요. 영문·숫자·- 만, 1~64자예요 (화면은 crypto.randomUUID() 의 36자를 보내요).
     // text.length() <= REQUEST_ID_MAX 는 길이 제한을, matches(...) 는 "영문 대소문자, 숫자, -"만
     // 한 글자 이상 있는지를 봐요. 둘 다 맞아야 true 예요.
+    public record NewSeries(ScheduleRequest schedule, RepeatService.Registration repeat) {}
+
+    // 구 서버가 반복 조건을 무시하고 한 건만 저장하지 않도록 기존 등록과 경로를 나눠요.
+    @PostMapping("/api/schedules/series")
+    public ResponseEntity<?> createSeries(@RequestBody NewSeries body, HttpServletRequest httpRequest) {
+        ScheduleRequest request = body.schedule();
+        String error = validate(request);
+        if (error != null) return badRequest(error);
+        if (request.privateToMe() == null || request.endDate() == null) return badRequest(OLD_SCREEN);
+        try {
+            var result = repeatService.register(LoginSession.getUserId(httpRequest),
+                    inputOf(request, request.privateToMe()), request.requestId(), body.repeat());
+            return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
+                    .body(ScheduleResponse.from(result.schedule()));
+        } catch (CalendarRuleException e) {
+            return ruleBroken(e);
+        }
+    }
+
     private static boolean isRequestId(String text) {
         return text.length() <= Schedule.REQUEST_ID_MAX && text.matches("[A-Za-z0-9-]+");
     }

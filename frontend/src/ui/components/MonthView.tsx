@@ -13,7 +13,7 @@ import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
-import { TODAY_ISO } from '../data/seedEvents';
+import { useSeoulToday } from './useSeoulClock';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
@@ -53,6 +53,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   onOpenScheduleForDate,
   flushBottom = false,
 }) => {
+  const today = useSeoulToday();
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   // getMonthGridDates는 첫 행을 일요일부터 시작하고 마지막 행을 토요일까지 채워요. 그래서 앞뒤 달의 날짜가 함께 보여요.
   // 1월부터 0으로 세는 getMonth()의 값을 그대로 넘겨요. 칸 수 계산은 ../utils/calendarUtils.ts에서 볼 수 있어요.
@@ -87,7 +88,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
       <div className={`grid grid-cols-7 ${badges.size ? 'grow shrink-0 auto-rows-auto' : 'flex-1 auto-rows-fr'}`}>
         {cells.map((cell, idx) => {
           // 실제 오늘인지와 사용자가 고른 날인지를 따로 판단해요. 주말과 공휴일의 글씨 색은 getKoreanDay가 정해요.
-          const isToday = cell.iso === TODAY_ISO;
+          const isToday = cell.iso === today;
           const isSelected = cell.iso === selectedDate;
           const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
           const badge = badges.get(cell.iso);

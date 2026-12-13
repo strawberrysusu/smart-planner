@@ -78,6 +78,45 @@ class RepeatTests {
     }
 
     // 첫 점검은 DB 없이 날짜만 계산해요. containsExactly 는 순서와 개수까지 모두 같아야 통과예요.
+    @Test void registerOvernightSeriesOnceAndRejectChangedReplay() throws Exception {
+        String email = key()+"@example.test";
+        var session = TestAccounts.surveyed(mvc,email,"회원","STUDENT","SOLO");
+        Long u = users.findByEmail(email).orElseThrow().getId();
+        String url = "/api/schedules/series";
+        String body = """
+                {"schedule":{"date":"2032-03-01","endDate":"2032-03-02","startTime":"22:00","endTime":"07:00",
+                "title":"야간","privateToMe":true,"remindMinutes":60,"memo":"기록","address":"1층","requestId":"%s"},
+                "repeat":{"frequency":"WEEKLY","weekdays":[1],"until":"2032-03-15"}}
+                """.formatted(key());
+        mvc.perform(post(url).header(TestAccounts.HEADER,"fetch").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isUnauthorized());
+        for (int i=0; i<2; i++) mvc.perform(post(url).session(session).header(TestAccounts.HEADER,"fetch")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(i == 0 ? status().isCreated() : status().isOk());
+        mvc.perform(post(url).session(session).header(TestAccounts.HEADER,"fetch")
+                .contentType(MediaType.APPLICATION_JSON).content(body.replace("03-15","03-22"))).andExpect(status().isConflict());
+        var list = rows(u);
+        assertThat(list).hasSize(3).allSatisfy(s -> {
+            assertThat(s.isPrivateToMe()).isTrue();
+            assertThat(s.getEndDate()).isEqualTo(s.getScheduleDate().plusDays(1));
+            assertThat(s.getRemindMinutes()).isEqualTo(60);
+            assertThat(s.getMemo()).isEqualTo("기록");
+            assertThat(s.getAddress()).isEqualTo("1층");
+        });
+        assertThat(repeat.view(u,list.get(1).getId()).following()).isEqualTo(2);
+    }
+
+    @Test void seriesRollsBackOriginalAndCopiesOnLateFailure() {
+        Long u = owner();
+        var input = new ScheduleInput(day("2999-12-29"), day("2999-12-30"), LocalTime.of(22,0), LocalTime.of(7,0),
+                "경계", null, true, new Schedule.Details(null,false,null,null,null));
+        String request = key();
+        assertThatThrownBy(() -> repeat.register(u,input,request,new RepeatService.Registration("DAILY","2999-12-31",List.of())))
+                .isInstanceOf(CalendarRuleException.class);
+        assertThat(schedules.countByUserId(u)).isZero();
+        assertThat(repeat.register(u,input,request,new RepeatService.Registration("DAILY","2999-12-30",List.of())).created()).isTrue();
+        assertThat(schedules.countByUserId(u)).isEqualTo(2);
+    }
+
     @Test void finiteInclusiveRulesAndMonthlySkip() {
         var jan=day("2032-01-31");
         // 1월 31일에서 시작하면 31일이 없는 2월과 4월은 건너뛰고, 종료일인 5월 31일은 포함해요.

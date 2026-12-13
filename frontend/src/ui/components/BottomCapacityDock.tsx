@@ -5,9 +5,10 @@
 // 이 파일은 그 숫자에 어울리는 색·문구·버튼을 골라요. 별도의 일정 저장 요청은 부모에게 맡겨요.
 
 import React from 'react';
-import { TODAY_ISO } from '../data/seedEvents';
+import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
+import { useSeoulClock } from './useSeoulClock';
 import { type DaySpoonSummary } from '../types/calendar';
-import { formatMonthDay, formatSpoonCount, getSpoonMeterTone } from '../utils/calendarUtils';
+import { formatMonthDay, formatSpoonCount, getSpoonMeterTone, timeToMinutes } from '../utils/calendarUtils';
 
 // props는 부모가 넘기는 값과 함수예요. summary에 계산 결과, dailyCapacity에 하루 기준량이 들어와요.
 // 버튼에 연결할 () => void는 누를 때 입력 없이 실행할 함수예요.
@@ -29,25 +30,26 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
   onAcceptSuggestedWalk,
   onQuickAddRecovery,
 }) => {
-  // 선택일과 화면을 불러올 때 계산한 오늘 날짜를 비교해요. 조건 ? A : B는 조건이 참이면 A, 거짓이면 B를 써요.
-  const isToday = selectedDate === TODAY_ISO;
+  const { date: today, minuteOfDay } = useSeoulClock();
+  const isToday = selectedDate === today;
+  const suggestWalk = isToday && !walkAdded && minuteOfDay < timeToMinutes(SUGGESTED_WALK_EVENT.startTime);
+  const walkTitle = `${formatMonthDay(selectedDate)} 오후 3:30 ~ 3:50 산책`;
   const dateTitle = isToday ? `오늘 · ${formatMonthDay(selectedDate)}` : formatMonthDay(selectedDate);
   const mobileDateTitle = formatMonthDay(selectedDate);
   const tone = getSpoonMeterTone(summary, dailyCapacity);
 
-  // if와 else if 중 처음 맞는 경우의 문구를 써요. 오늘이면 산책 추가 여부를 가장 먼저 봐요.
-  // 두 문구의 '수요일'은 예시로 적힌 고정 글자예요. 실제 요일 또는 남은 양을 검사해 고르는 문구는 아니에요.
+  // 지난 시간을 앞으로 할 산책처럼 추천하지 않아요. 날짜와 요일은 위의 선택일 제목에 표시해요.
   let message = '회복을 위한 여유 시간이 충분한 날입니다.';
-  if (isToday && !walkAdded) {
-    message = '수요일 일정이 꽤 찼어요 — 오후 3시 30분에 20분 산책을 추가해 볼까요?';
-  } else if (isToday && walkAdded) {
-    message = '오후 3시 30분 20분 산책이 추가되어 수요일 페이스가 한결 균형 잡혔습니다.';
+  if (suggestWalk) {
+    message = '오후 3시 30분에 20분 산책을 추가해 볼까요?';
+  } else if (walkAdded) {
+    message = '오후 3시 30분에 20분 산책을 추가했어요.';
   } else if (tone.zone === 'overload') {
-    message = '오늘 하루 스푼 여유분이 거의 찼습니다. 짧은 휴식 버퍼를 두세요.';
+    message = '하루 스푼 여유분이 거의 찼습니다. 짧은 휴식 버퍼를 두세요.';
   } else if (tone.zone === 'caution') {
     message = '집중 및 협업 일정이 많은 날입니다. 오후에 숨 고를 틈을 남겨두세요.';
   } else if (tone.zone === 'balanced') {
-    message = '오늘 집중과 회복의 균형이 알맞게 잡혀 있습니다.';
+    message = '집중과 회복의 균형이 알맞게 잡혀 있습니다.';
   } else if (summary.isRestOnly) {
     message = '휴식과 재충전 중심으로 구성된 차분한 날입니다.';
   }
@@ -90,16 +92,17 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
                 </span>
               </div>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                {isToday && !walkAdded ? '오후 3:30 산책을 추가할까요?' : `${tone.label} · ${message}`}
+                {suggestWalk ? '오후 3:30 산책을 추가할까요?' : `${tone.label} · ${message}`}
               </p>
             </div>
           </div>
 
-          {/* 오늘은 산책을 이미 추가했으면 버튼을 잠가요. 다른 날은 회복 추가 버튼을 보여 줘요. walkAdded는 현재 브라우저에 저장한 표시예요. */}
-          {isToday ? (
+          {/* 선택한 날에 산책이 이미 있으면 다시 추가할 수 없게 해요. */}
+          {isToday || walkAdded ? (
             <button
               type="button"
               disabled={walkAdded}
+              title={walkTitle}
               onClick={onAcceptSuggestedWalk}
               className={`shrink-0 inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[32px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm whitespace-nowrap transition-colors ${
                 walkAdded
@@ -115,6 +118,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
           ) : (
             <button
               type="button"
+              title={walkTitle}
               onClick={onQuickAddRecovery}
               className="shrink-0 inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[32px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary font-label text-label-sm whitespace-nowrap transition-colors"
             >
@@ -166,10 +170,11 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
           <div className="flex items-center gap-gutter-sm shrink-0">
             {/* 두 종류의 버튼 모두 현재 PlannerApp에서는 quickAddRecovery로 이어져요. 선택한 날 15:30~15:50 일정을 만들어요.
                 버튼에 적힌 -1.5는 고정 안내예요. 등록 후 계산되는 부담은 실제 날짜 라벨과 시간의 영향을 받아요. */}
-            {isToday ? (
+            {isToday || walkAdded ? (
               <button
                 type="button"
                 disabled={walkAdded}
+                title={walkTitle}
                 onClick={onAcceptSuggestedWalk}
                 className={`inline-flex items-center justify-center gap-1.5 lg:gap-gutter-xs px-4 lg:px-gutter-md py-1.5 lg:py-gutter-xs min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
                   walkAdded
@@ -185,6 +190,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
             ) : (
               <button
                 type="button"
+                title={walkTitle}
                 onClick={onQuickAddRecovery}
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary font-label text-label-md whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] cursor-pointer"
               >

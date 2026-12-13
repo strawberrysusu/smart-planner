@@ -5,14 +5,15 @@
 // 화살표는 같은 자리라도 일간·주간에서는 이동하는 날짜 수가 달라져요.
 //
 // [먼저 구별할 것]
-// activeSection은 달력과 할 일 중 어디인지, viewMode는 달력 안의 일간·주간·월간 중 무엇인지 나타내요.
+// activeSection은 달력과 할 일 중 어디인지, viewMode는 달력 안의 일간·주간·월간·목록 중 무엇인지 나타내요.
 // 부모가 이 값들을 기억해요. 보기 메뉴와 에너지 설명이 펼쳐져 있는지는 여기서 따로 기억해요.
 // 함수 안 return 아래에서 보고 싶은 버튼 글자를 찾은 뒤 가까운 onClick을 따라가면 좋아요.
 
 import React, { useEffect, useRef, useState } from 'react';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type MemberConfig, type MemberId, type ViewMode } from '../types/calendar';
-import { formatSpoonCount, formatYearMonth } from '../utils/calendarUtils';
+import { formatSpoonCount } from '../utils/calendarUtils';
+import { DateJump } from './DateJump';
 import { PentaskHomeButton } from './PentaskLogo';
 
 // 부모와 주고받는 항목의 모양이에요. on...은 동작을 맡길 함수예요. () => void는 값을 넘기지 않고 호출해요.
@@ -29,6 +30,7 @@ interface TopBarProps {
   onToggleMobileDrawer: () => void;
   onOpenSearch: () => void;
   onToday: () => void;
+  onJumpDate: (iso: string) => void;
   onPrev: () => void;
   onNext: () => void;
   // 이름이 weekly로 시작하는 숫자는 한 주에 대한 값이에요. ../utils/calendarUtils.ts의 calculateWeekSpoons에서
@@ -57,11 +59,12 @@ interface TopBarProps {
 }
 
 // Record는 '찾을 이름 → 꺼낼 내용'의 표예요. 예를 들어 VIEW_LABELS.week.label은 '주간'이에요.
-// shortcut의 D·W·M은 여기서 메뉴에 붙이는 글자예요. 아래의 키 감시 함수는 Escape만 처리해요.
-const VIEW_LABELS: Record<ViewMode, { label: string; shortcut: string }> = {
-  day: { label: '일간', shortcut: 'D' },
-  week: { label: '주간', shortcut: 'W' },
-  month: { label: '월간', shortcut: 'M' },
+// shortcut의 D·W·M·A는 여기서 메뉴에 붙이는 글자예요. 아래의 키 감시 함수는 Escape만 처리해요.
+const VIEW_LABELS: Record<ViewMode, { label: string; shortcut: string; icon: string }> = {
+  day: { label: '일간', shortcut: 'D', icon: 'view_day' },
+  week: { label: '주간', shortcut: 'W', icon: 'calendar_view_week' },
+  month: { label: '월간', shortcut: 'M', icon: 'calendar_view_month' },
+  agenda: { label: '목록', shortcut: 'A', icon: 'format_list_bulleted' },
 };
 
 // 상단 한 줄을 그리는 함수예요. {} 안에서 필요한 값들을 이름별로 꺼내고, 생략할 수 있는 값에는 기본값도 둬요.
@@ -77,6 +80,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleMobileDrawer,
   onOpenSearch,
   onToday,
+  onJumpDate,
   onPrev,
   onNext,
   weeklyTotalLoad,
@@ -134,8 +138,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [viewMenuOpen, spoonMenuOpen]);
 
-  // 날짜는 '2026년 12월'처럼, 스푼 숫자는 소수 첫째 자리까지 표현해요. 이름 그림은 가상 항목을 뺀 사람만 나열해요.
-  const monthLabel = formatYearMonth(selectedDate);
+  // 스푼 숫자는 소수 첫째 자리까지 표현해요. 이름 그림은 가상 항목을 뺀 사람만 나열해요.
   const formattedLoad = formatSpoonCount(weeklyTotalLoad);
   const formattedDrain = formatSpoonCount(weeklyTotalDrain);
   const formattedRecovery = formatSpoonCount(weeklyTotalRecovery);
@@ -158,15 +161,16 @@ export const TopBar: React.FC<TopBarProps> = ({
       '여유로운 페이스입니다. 중요 업무를 더 배정하거나 현재처럼 회복 중심으로 보낼 수 있습니다.';
   }
 
-  // 같은 화살표라도 월간이면 '이전 달', 일간이면 '이전 날', 그 외에는 '이전 주'라고 읽히게 해요.
-  const prevLabel = viewMode === 'month' ? '이전 달' : viewMode === 'day' ? '이전 날' : '이전 주';
-  const nextLabel = viewMode === 'month' ? '다음 달' : viewMode === 'day' ? '다음 날' : '다음 주';
+  // 월간과 목록은 한 달씩 이동해요.
+  const period = viewMode === 'day' ? '날' : viewMode === 'week' ? '주' : '달';
+  const prevLabel = `이전 ${period}`;
+  const nextLabel = `다음 ${period}`;
 
   return (
     // 좁은 화면은 날짜와 로고 아래에 조작 버튼을 두어 마크를 가리지 않게 해요.
-    <header inert={mobileDrawerOpen} className="max-[520px]:flex-col max-[520px]:h-auto max-[520px]:items-stretch max-[520px]:gap-1 max-[520px]:px-2 max-[520px]:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
+    <header inert={mobileDrawerOpen} className="max-[568px]:flex-col max-[568px]:h-auto max-[568px]:items-stretch max-[568px]:gap-1 max-[568px]:px-2 max-[568px]:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
       {/* 왼쪽 영역은 어떤 탭인지에 따라 이동 버튼과 제목을 바꿔요. */}
-      <div className="flex items-center gap-2 md:gap-gutter-md min-w-0">
+      <div className="flex items-center gap-2 lg:gap-gutter-md min-w-0">
         {/* 작은 화면에서 왼쪽 옆 메뉴를 여는 버튼이에요. 실제 내용은 SidebarContent.tsx에 있어요. */}
         <button
           type="button"
@@ -185,23 +189,21 @@ export const TopBar: React.FC<TopBarProps> = ({
         {/* 같은 로고를 두 곳에서 쓰도록 PentaskLogo.tsx에 따로 그려 두었어요. */}
         <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm shrink-0">
           <PentaskHomeButton activeSection={activeSection} onClick={onHome} />
-          <h1 className="lg:hidden font-headline text-title-md md:text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
-            {activeSection === 'tasks' ? '할 일' : monthLabel}
-          </h1>
+          {activeSection === 'tasks' && <h1 className="lg:hidden font-headline text-title-md md:text-headline-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">할 일</h1>}
         </div>
 
         {/* 달력에서는 오늘·이전·다음을, 할 일에서는 전체 중 완료 개수를 보여 줘요. 이동 요청은 위에서 받은 함수에 맡겨요. */}
         {activeSection === 'calendar' ? (
-          <div className="hidden md:flex items-center gap-1 lg:gap-gutter-sm shrink-0">
+          <div className="flex items-center gap-1 lg:gap-gutter-sm shrink-0">
             <button
               type="button"
               onClick={onToday}
-              className="inline-flex items-center justify-center px-3 lg:px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0"
+              className="hidden md:inline-flex items-center justify-center px-3 lg:px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0"
             >
               오늘
             </button>
 
-            <div className="flex items-center gap-0.5 lg:gap-gutter-xs">
+            <div className="hidden md:flex items-center gap-0.5 lg:gap-gutter-xs">
               <button
                 type="button"
                 onClick={onPrev}
@@ -224,9 +226,10 @@ export const TopBar: React.FC<TopBarProps> = ({
               </button>
             </div>
 
-            <h1 className="hidden lg:block font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface pl-gutter-xs tabular-nums whitespace-nowrap">
-              {monthLabel}
-            </h1>
+            <DateJump selectedDate={selectedDate} onJumpDate={onJumpDate} onOpen={() => {
+              setViewMenuOpen(false);
+              setSpoonMenuOpen(false);
+            }} />
           </div>
         ) : (
           <div className="hidden lg:flex items-center gap-2 pl-gutter-xs">
@@ -241,7 +244,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* 오른쪽에는 여러 화면에서 공통으로 쓸 버튼과 설명 창을 놓아요. */}
-      <div className="flex items-center gap-1 lg:gap-gutter-sm shrink-0 max-[520px]:justify-between max-[520px]:gap-0.5">
+      <div className="flex items-center gap-1 lg:gap-gutter-sm shrink-0 max-[568px]:justify-between max-[568px]:gap-0.5">
         {/* 좁은 화면일 때 따로 배치한 오늘 버튼도 같은 onToday를 사용해요. */}
         {activeSection === 'calendar' && (
           <button
@@ -463,7 +466,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-haspopup="menu"
             aria-expanded={viewMenuOpen}
             aria-label="캘린더 보기 방식"
-            className={`inline-flex items-center gap-1 px-2.5 max-[360px]:px-1.5 md:px-3.5 min-h-[34px] md:min-h-[36px] rounded-full border font-label text-label-sm md:text-label-md transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2.5 max-[360px]:px-1.5 lg:px-3.5 min-h-[34px] md:min-h-[36px] rounded-full border font-label text-label-sm md:text-label-md transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
               activeSection === 'calendar'
                 ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
                 : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container-low/60 text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:text-light-on-surface dark:hover:text-dark-on-surface'
@@ -484,14 +487,14 @@ export const TopBar: React.FC<TopBarProps> = ({
             role="menu"
             aria-label="캘린더 보기 선택"
             aria-hidden={!viewMenuOpen}
-            className={`absolute right-0 max-[520px]:right-auto max-[520px]:left-0 mt-1.5 w-36 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+            className={`absolute right-0 max-[568px]:right-auto max-[568px]:left-0 mt-1.5 w-36 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               viewMenuOpen
                 ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
                 : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
             }`}
           >
-            {/* 세 이름을 map으로 돌며 버튼을 만들어요. '주간'을 누르면 보기 방식을 week로 바꾸고 달력 탭으로 이동한 뒤 메뉴를 닫아요. */}
-            {(['day', 'week', 'month'] as ViewMode[]).map((mode) => {
+            {/* 보기 이름을 map으로 돌며 버튼을 만들어요. '주간'을 누르면 보기 방식을 week로 바꾸고 달력 탭으로 이동한 뒤 메뉴를 닫아요. */}
+            {(Object.keys(VIEW_LABELS) as ViewMode[]).map((mode) => {
               const selected = viewMode === mode && activeSection === 'calendar';
               return (
                 <button
@@ -513,7 +516,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 >
                   <span className="flex items-center gap-2">
                     <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                      {selected ? 'check' : mode === 'day' ? 'view_day' : mode === 'week' ? 'calendar_view_week' : 'calendar_view_month'}
+                      {selected ? 'check' : VIEW_LABELS[mode].icon}
                     </span>
                     <span>{VIEW_LABELS[mode].label}</span>
                   </span>
@@ -545,7 +548,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-pressed={activeSection === 'calendar'}
             aria-label="캘린더"
             title="캘린더"
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 md:px-3 min-h-[30px] md:min-h-[32px] rounded-full font-label text-label-sm md:text-label-md transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 md:max-lg:px-2 lg:px-3 min-h-[30px] md:min-h-[32px] rounded-full font-label text-label-sm md:text-label-md transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
               activeSection === 'calendar'
                 ? 'text-light-on-ink dark:text-dark-on-ink'
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
@@ -563,7 +566,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-pressed={activeSection === 'tasks'}
             aria-label="할 일"
             title="할 일"
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 md:px-3 min-h-[30px] md:min-h-[32px] rounded-full font-label text-label-sm md:text-label-md transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
+            className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 md:max-lg:px-2 lg:px-3 min-h-[30px] md:min-h-[32px] rounded-full font-label text-label-sm md:text-label-md transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
               activeSection === 'tasks'
                 ? 'text-light-on-ink dark:text-dark-on-ink'
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
