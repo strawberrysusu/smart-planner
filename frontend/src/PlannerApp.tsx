@@ -123,6 +123,7 @@ function LoadPlanner(props: Props) {
 function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Props & { store: PlannerStore | null }) {
   const initial = store?.initial ?? initialPlanner()
   const [saveError, setSaveError] = useState('')
+  const localSavePending = useRef(false)
   // useState는 이 화면이 다시 그려져도 기억할 값과 그 값을 바꾸는 함수를 한 쌍으로 줘요.
   // 예를 들어 setSelectedDate('2026-12-12')를 부르면 다음에 화면을 그릴 때 selectedDate가 그 날짜가 돼요.
   // () => todayKey()는 처음 이 화면을 만들 때 오늘 날짜를 계산하라고 함수를 넘기는 문법이에요.
@@ -285,6 +286,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   useEffect(() => {
     if (!store) return
     let cancelled = false
+    localSavePending.current = true
     store.save({ tasks, taskLists, pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark })
       .then(() => { if (!cancelled) setSaveError('') })
       .catch((error) => {
@@ -293,6 +295,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           ? '다른 탭에서 자료가 바뀌어 이 탭의 변경을 저장하지 못했어요. 필요한 내용을 복사한 뒤 새로고침해 주세요.'
           : '이 기기에 할 일·고정 메모·보기 설정을 저장하지 못했어요. 창을 닫기 전에 필요한 내용을 복사해 주세요.')
       })
+      .finally(() => { if (!cancelled) localSavePending.current = false })
     return () => { cancelled = true }
   }, [store, taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark])
 
@@ -495,6 +498,24 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const handleChangeSection = (section: AppSection) => {
     setActiveSection(section)
     if (section === 'tasks') setSelectedEventId(null)
+  }
+
+  // 할 일에서는 보던 달력으로만 전환해요. 달력에서는 앱을 다시 열어 한국 시간 오늘의 개인 월간 보기로 돌아가요.
+  const handleHome = () => {
+    if (activeSection === 'tasks') {
+      handleChangeSection('calendar')
+      setDrawerOpen(false)
+      return
+    }
+    if (busy || localSavePending.current) {
+      setToastMessage('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.')
+      return
+    }
+    const onlyInMemory = !store && (tasks !== initial.tasks || taskLists !== initial.taskLists ||
+      pinnedMemo !== initial.pinnedMemo || walkAdded !== initial.walkAdded || dailyCapacity !== initial.dailyCapacity ||
+      showHolidays !== initial.showHolidays || isDark !== initial.isDark)
+    if ((saveError || onlyInMemory) && !window.confirm('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?')) return
+    window.location.reload()
   }
 
   // 예를 들어 id가 '7'이면 [id]는 표의 '7' 칸이에요. 다른 칸은 복사하고 그 값만 !로 뒤집어요.
@@ -942,6 +963,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       <TopBar
         activeSection={activeSection}
         onChangeSection={handleChangeSection}
+        onHome={handleHome}
         selectedDate={selectedDate}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
@@ -1124,7 +1146,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             >
               <SidebarContent
                 activeSection={activeSection}
-                onChangeSection={handleChangeSection}
+                onHome={handleHome}
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
                 events={events}
@@ -1456,7 +1478,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         >
           <SidebarContent
             activeSection={activeSection}
-            onChangeSection={handleChangeSection}
+            onHome={handleHome}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
             events={events}

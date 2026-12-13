@@ -20,6 +20,7 @@ import { PentaskHomeButton } from './PentaskLogo';
 interface TopBarProps {
   activeSection: AppSection;
   onChangeSection: (section: AppSection) => void;
+  onHome: () => void;
   selectedDate: string;
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
@@ -67,6 +68,7 @@ const VIEW_LABELS: Record<ViewMode, { label: string; shortcut: string }> = {
 export const TopBar: React.FC<TopBarProps> = ({
   activeSection,
   onChangeSection,
+  onHome,
   selectedDate,
   viewMode,
   onViewModeChange,
@@ -182,7 +184,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {/* 같은 로고를 두 곳에서 쓰도록 PentaskLogo.tsx에 따로 그려 두었어요. */}
         <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm shrink-0">
-          <PentaskHomeButton onClick={() => onChangeSection('calendar')} />
+          <PentaskHomeButton activeSection={activeSection} onClick={onHome} />
           <h1 className="lg:hidden font-headline text-title-md md:text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
             {activeSection === 'tasks' ? '할 일' : monthLabel}
           </h1>

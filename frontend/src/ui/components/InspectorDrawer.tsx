@@ -11,7 +11,7 @@
 // 실제로 저장·삭제 요청을 보내는 부분은 PlannerApp.tsx의 handleSaveEvent와 handleDeleteEvent예요.
 
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import type { DayLabel } from '../../types';
 import { labelTheme } from '../data/calendarConfig';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
@@ -75,6 +75,16 @@ interface InspectorDrawerProps {
   }[];
 }
 
+// 홈 로고로 새로고침할 때 편집창을 열기만 한 경우에는 묻지 않아요.
+function useDraftWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+}
+
 // 날짜를 key로 사용해 다른 날로 이동하면 저장하지 않은 초안만 지워요.
 function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
   categories: CalendarCategoryConfig[];
@@ -83,6 +93,8 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
   onPickLabel: NonNullable<InspectorDrawerProps['onPickLabel']>;
 }) {
   const [draft, setDraft] = useState<OtherLabel | null>(null);
+  const original = OtherLabelEditor.draft(day);
+  useDraftWarning(draft !== null && (draft.customName !== original.customName || draft.customColor !== original.customColor));
   const savedOther = dayLabelId === '-1' || categories.some(c => c.id === dayLabelId && OtherLabelEditor.matches(c));
   return (
     <div className="flex flex-col gap-1.5 shrink-0">
@@ -98,7 +110,7 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
               key={category.id}
               type="button"
               onClick={() => {
-                if (isOther) setDraft(draft ?? OtherLabelEditor.draft(day));
+                if (isOther) setDraft(draft ?? original);
                 else { setDraft(null); onPickLabel(category.id); }
               }}
               aria-expanded={isOther ? Boolean(draft) : undefined}
@@ -156,6 +168,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   const day = dayLabels?.find(d => d.date === selectedDate);
   const [editingMemo, setEditingMemo] = useState(false);
   const [memoDraft, setMemoDraft] = useState(pinnedMemo);
+  useDraftWarning(editingMemo && memoDraft.trim() !== pinnedMemo);
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
 
   const canEditEvent = (ev: CalendarEvent) =>

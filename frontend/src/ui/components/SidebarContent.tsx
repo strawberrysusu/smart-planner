@@ -22,7 +22,7 @@ import { PentaskHomeButton } from './PentaskLogo';
 // Record는 번호를 열쇠로 값을 찾는 표예요. 예를 들어 activeMembers['3']이 true면 3번 팀원을 표시해요.
 interface SidebarContentProps {
   activeSection: AppSection;
-  onChangeSection: (section: AppSection) => void;
+  onHome: () => void;
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
@@ -62,7 +62,7 @@ interface SidebarContentProps {
 // 현재 PlannerApp은 서버에서 읽어 가공한 목록을 전달해요. 빈 배열을 전달하면 예시로 자동 교체되지 않아요.
 export const SidebarContent: React.FC<SidebarContentProps> = ({
   activeSection,
-  onChangeSection,
+  onHome,
   selectedDate,
   onSelectDate,
   activeCalendars,
@@ -150,13 +150,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
       {/* 좁은 화면을 덮어 펼친 메뉴(isDrawer)에서만 로고와 닫기 단추를 넣어요. */}
       {isDrawer && (
         <div className="flex items-center justify-between">
-          <PentaskHomeButton
-            inDrawer
-            onClick={() => {
-              onChangeSection('calendar');
-              onCloseDrawer?.();
-            }}
-          />
+          <PentaskHomeButton inDrawer activeSection={activeSection} onClick={onHome} />
           {onCloseDrawer && (
             <button
               type="button"
