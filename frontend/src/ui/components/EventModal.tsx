@@ -17,7 +17,7 @@ import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calend
 import { estimateSpoons, labelTheme } from '../data/calendarConfig';
 import { minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
 import { addDays } from '../../dates';
-import { COLOR_CHOICES } from '../../labelColors';
+import { COLOR_CHOICES, swatches } from '../../labelColors';
 import { previewRepeat, weekdayOf, type Frequency, type RepeatDraft } from '../utils/repeatDraft';
 import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel } from '../../types';
@@ -40,7 +40,7 @@ interface EventModalProps {
   onClose: () => void;
   // 새 일정은 아직 번호(id)가 없어서 Omit으로 그 칸을 뺐어요. 기존 번호와 날짜 라벨을 눌렀는지는 따로 넘겨요.
   // 결과가 바로 올 수도, 서버가 답한 뒤 Promise로 돌아올 수도 있어요. false면 입력 창을 유지해요.
-  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | void>;
+  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | string | void>;
 }
 
 // 열 때 한 번만 원본을 읽는다. 부모의 새 categories 배열이나 저장 응답이 초안을 덮지 않는다.
@@ -125,6 +125,10 @@ function EventForm(props: EventModalProps) {
   const [saveError, setSaveError] = useState('');
   // useRef의 .current는 화면을 다시 그리기 전에도 바로 바뀌어요. lock은 빠른 연속 클릭을 막고 active는 창이 아직 있는지 알려 줘요.
   // 창이 사라지면 useEffect가 돌려준 정리 함수가 active를 꺼요. 늦은 응답이 엉뚱한 창을 닫지 않게 해요.
+  const feedback = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (saveError) feedback.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [saveError]);
   const lock = useRef(false);
   const active = useRef(true);
   useEffect(() => {
@@ -201,6 +205,7 @@ function EventForm(props: EventModalProps) {
       other ? { ...other, customName: other.customName.trim() } : undefined, repeat);
       // 기다리던 창이 사라졌으면 더 처리하지 않아요. 실패(false)이면 아래로 내려가고 성공하면 닫아요.
       if (!active.current) return;
+      if (typeof ok === 'string') { setSaveError(ok); return; }
       if (ok !== false) { onClose(); return; }
     } catch {
       // 네트워크 오류도 false 응답처럼 처리해 현재 입력을 그대로 둔다.
@@ -310,7 +315,11 @@ function EventForm(props: EventModalProps) {
 
             {/* 이 선택은 일정 한 건의 색만 바꿔요. 빈 값은 시작 날짜 라벨의 색을 따라간다는 뜻이에요. */}
             <label className="flex flex-col gap-1.5 font-label text-label-md">
-              이 일정의 색상
+              <span className="inline-flex items-center gap-2">
+                이 일정의 색상
+                {(fields.eventColor || dayColor) && <span aria-hidden="true" className="size-4 rounded-full border border-current/20"
+                  style={{ backgroundColor: swatches[fields.eventColor || dayColor || ''] }} />}
+              </span>
               <select aria-describedby="event-color-hint" value={fields.eventColor} onChange={e => change({ eventColor: e.target.value })}
                 className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
                 <option value="">날짜 라벨 색상 따르기</option>
@@ -496,7 +505,7 @@ function EventForm(props: EventModalProps) {
               나만 보기 (팀원에게는 &ldquo;비공개 일정&rdquo;으로 보여요)
             </label>
 
-            {saveError && <p role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{saveError}</p>}
+            {saveError && <p ref={feedback} role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{saveError}</p>}
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"

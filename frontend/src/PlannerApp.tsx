@@ -758,9 +758,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   // [중요] EventModal.tsx가 입력한 일정과 수정할 번호(있을 때만)를 넘겨요.
-  // Omit은 입력에 id 칸을 요구하지 않는다는 표시예요. Promise<boolean>은 작업이 끝나면 참/거짓을 알려 준다는 약속이에요.
-  // true를 받으면 창을 닫을 수 있고 false면 입력을 다시 확인할 수 있어요.
-  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false, other?: DayCustomization, repeat?: RepeatDraft): Promise<boolean> {
+  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false, other?: DayCustomization, repeat?: RepeatDraft): Promise<boolean | string> {
     setBusy(true)
     setLoadError('')
     // payload는 서버에 보낼 내용을 묶은 객체예요. 화면용 색·아이콘은 보내지 않고 메모는 notes에서 memo로 이름을 맞춰요.
@@ -781,10 +779,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       : repeat ? await api<Schedule>('POST', '/api/schedules/series', {
           schedule: { ...payload, requestId: createAttempt.current!.requestId }, repeat,
         })
-      : await api<Schedule>('POST', '/api/schedules/range', { ...payload, requestId: createAttempt.current!.requestId })
+      : await api<Schedule>('POST', '/api/schedules/range', {
+          ...payload, requestId: createAttempt.current!.requestId, preventDuplicate: !duplicateFrom,
+        })
     // 실패하면 저장 중 표시를 내리고 서버가 알려 준 이유를 보여 줘요. 다른 곳에서 먼저 고친 경우에는 달력도 다시 읽어요.
     if (!result.ok || result.data === null) {
       setBusy(false)
+      if (result.code === 'DUPLICATE_SCHEDULE') {
+        await reloadAfterChange()
+        return result.message
+      }
       if (result.code === 'SCHEDULE_CHANGED') await reloadAfterChange()
       setToastMessage(result.message)
       return false

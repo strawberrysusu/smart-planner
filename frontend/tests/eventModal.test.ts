@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, afterEach, after, test } from 'node:test'
 import { act, createElement } from 'react'
-import { Window, type HTMLInputElement, type HTMLButtonElement, type HTMLElement } from 'happy-dom'
+import { Window, type HTMLSelectElement, type HTMLInputElement, type HTMLButtonElement, type HTMLElement } from 'happy-dom'
 import { createServer } from 'vite'
 import type { CalendarEvent } from '../src/ui/types/calendar.ts'
 
@@ -21,7 +21,7 @@ const { EventModal } = await vite.ssrLoadModule('/src/ui/components/EventModal.t
 let root: ReturnType<typeof createRoot>
 let closed: number
 let saved: { data: Omit<CalendarEvent, 'id'>; id?: string }[]
-let reply: () => boolean | void | Promise<boolean | void>
+let reply: () => boolean | void | Promise<boolean | string | void>
 const initial: CalendarEvent = { id: 's-7', date: '2026-12-31', startTime: '22:00', endTime: '06:30', title: '야간',
   calendarId: 'work', layer: 'focus', spoons: 1, icon: 'event', notes: '원본 메모', members: ['one'], privateToMe: true, remindMinutes: 15 }
 // null을 넘기면 추가 창, 기존 일정을 넘기면 수정 창이에요. act는 클릭과 그리기 뒤에 React의 상태 변화가 반영되게 해요.
@@ -117,6 +117,21 @@ test('연말 야간 일정은 다음 날로 열리고, 명시적 종료 날짜�
   const { data, id } = saved[1]
   assert.deepEqual([id, data.title, data.date, data.endDate, data.startTime, data.endTime, data.notes, data.privateToMe, data.remindMinutes, data.members],
     ['s-7', '새 제목', '2026-12-31', '2027-01-03', '22:00', '06:30', '원본 메모', true, 15, ['one']])
+})
+
+test('같은 일정 재등록 안내는 창을 닫지 않고 제목·기간·선택한 색상을 보존한다', async () => {
+  const message = '같은 날짜와 시간에 같은 제목의 일정이 이미 있어요.'
+  reply = async () => message
+  await render(); await edit('text', 0, '회의'); await edit('date', 1, '2028-01-04')
+  const color = doc.querySelector<HTMLSelectElement>('select[aria-describedby="event-color-hint"]')!
+  await act(async () => { color.value = 'yellow'; color.dispatchEvent(new win.Event('change', { bubbles: true })) })
+  await act(async () => send())
+  assert.equal(doc.querySelector('[role=alert]')!.textContent, message)
+  assert.equal(closed, 0); assert.equal(saved.length, 1)
+  assert.equal(inputs('text')[0].value, '회의'); assert.equal(color.value, 'yellow')
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-04'])
+  await edit('text', 0, '다른 회의')
+  assert.equal(doc.querySelector('[role=alert]'), null)
 })
 
 test('저장 중에는 닫기와 중복 요청을 막고 false/예외 후에도 입력과 재시도를 보존한다', async () => {

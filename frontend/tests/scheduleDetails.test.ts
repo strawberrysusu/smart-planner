@@ -137,9 +137,10 @@ test('실제 개인 달력의 생성 → 카드/상세 → 편집 → 재조회�
     await act(async () => { const select = doc.querySelector<HTMLSelectElement>('form select')!; select.value = 'purple'; select.dispatchEvent(new win.Event('change', { bubbles: true })) })
     await submit()
     assert.equal(writes[0].path, '/api/schedules/range'); assert.ok(writes[0].body.requestId)
+    assert.equal(writes[0].body.preventDuplicate, true)
     assert.equal(writes[0].body.memoShared, false); assert.equal(writes[0].body.eventColor, 'purple'); assert.equal(writes[0].body.memo, '비공개 메모')
     assert.match(doc.querySelector('[aria-label="일정 상세 정보"]')!.textContent, /서울 회의실/)
-    assert.ok([...doc.querySelectorAll('button')].some(b => b.textContent.includes('실제 일정') && b.className.includes('bg-lavender-label')))
+    assert.ok([...doc.querySelectorAll('button')].some(b => b.textContent.includes('실제 일정') && b.classList.contains('bg-[#8145cd]')))
     await act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label="일정 수정"]')!.click()); await changeText('#event-title', '제목 수정'); await submit()
     // 추가와 수정, 두 주소만 남아야 해요. 날짜 라벨까지 따로 고쳤다면 세 번째 요청이 잡혀요.
     // 마지막 비교에서는 바꾼 제목뿐만 아니라 그대로 남아야 할 메모·장소·링크·색과 수정 전에 받은 판 번호까지 확인해요.
@@ -194,6 +195,7 @@ test('월간 일정의 빠른 메뉴는 편집과 복사를 구별하고 복사�
     await submit()
     assert.deepEqual(writes.map(w => [w.method, w.path]), [['POST', '/api/schedules/range']])
     const copy = writes[0].body
+    assert.equal(copy.preventDuplicate, false)
     assert.ok(copy.requestId); assert.equal(copy.id, undefined); assert.equal(copy.revision, undefined)
     assert.equal(copy.title, rows[0].title); assert.equal(copy.privateToMe, true); assert.equal(copy.memoShared, false)
     assert.equal(rows[0].revision, 4); assert.equal(rows[0].memoShared, true)

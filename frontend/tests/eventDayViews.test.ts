@@ -207,7 +207,7 @@ test('날짜 목록 생략 시 하루 상세에서만 일정의 배지를 한 �
   assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 0)
   const cards = [...doc.querySelectorAll('button')].filter(button => button.textContent === source.title)
   assert.equal(cards.length, 3)
-  assert.ok(cards.some(button => button.classList.contains('bg-lavender-label')))
+  assert.ok(cards.some(button => button.classList.contains('bg-[#8145cd]')))
   await render(mobile.MobileDayView, { ...p, selectedDate: ev.date })
   assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 1)
   await render(mobile.MobileDayView, { ...p, selectedDate: props.selectedDate })

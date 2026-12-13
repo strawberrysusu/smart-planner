@@ -20,7 +20,7 @@ button[data-agenda-part]::after {
   position: absolute;
   left: 0.875rem;
   transform: translateX(-50%);
-  background: currentColor;
+  background: var(--agenda-accent, currentColor);
   pointer-events: none;
 }
 

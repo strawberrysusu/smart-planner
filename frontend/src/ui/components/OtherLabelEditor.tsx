@@ -1,5 +1,5 @@
 import React from 'react';
-import { COLOR_CHOICES, colorOf } from '../../labelColors';
+import { COLOR_CHOICES, colorOf, swatches } from '../../labelColors';
 import { countLetters, letterLimit } from '../../letters';
 import type { DayLabel } from '../../types';
 import type { CalendarCategoryConfig } from '../types/calendar';
@@ -21,12 +21,6 @@ const nameLimit = 10;
 OtherLabelEditor.isValid = function (value: OtherLabel) {
   return Boolean(value.customName.trim()) && countLetters(value.customName) <= nameLimit
     && COLOR_CHOICES.some(c => c.name === value.customColor);
-};
-
-// 연한 라벨 배경과 구분되도록 작은 원에는 채도가 높은 색을 써요.
-const swatches: Record<string, string> = {
-  blue: '#2563eb', purple: '#8145cd', green: '#16834e', orange: '#e96c23',
-  teal: '#008184', yellow: '#f4c235', gray: '#697386',
 };
 
 interface OtherLabelEditorProps {
