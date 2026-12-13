@@ -5,11 +5,13 @@ import type { DayLabel } from '../../types'
 import { customLabelsByDate } from '../data/serverEvents'
 import type { CalendarEvent, MemberConfig } from '../types/calendar'
 import { agendaInProgress, monthAgenda, nextAgendaSlice } from '../utils/agenda'
+import { lastCalendarDay } from '../utils/calendarBands'
 import { formatEventSchedule, formatSliceTime, formatYearMonth, getEventColorClasses, getPrimaryMemberConfig } from '../utils/calendarUtils'
-import { minuteClock } from '../utils/eventDay'
+import { minuteClock, type EventDaySlice } from '../utils/eventDay'
 import { CustomDayBadge } from './CustomDayBadge'
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu'
 import { useSeoulClock } from './useSeoulClock'
+import './AgendaView.css'
 
 interface AgendaViewProps {
   selectedDate: string
@@ -30,6 +32,15 @@ interface AgendaViewProps {
 const muted = 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
 const action = 'inline-flex min-h-10 items-center justify-center gap-1 rounded-full px-2 @sm:px-3 text-xs font-semibold hover:bg-light-surface-container dark:hover:bg-dark-surface-container'
 
+// 월을 넘어가도 원본 시작일부터 세고, 자정 종료는 마지막으로 실제 점유한 날에 마쳐요.
+function agendaPeriod({ event, date }: EventDaySlice) {
+  const last = lastCalendarDay(event)
+  if (last <= event.date) return null
+  const day = (Date.parse(date) - Date.parse(event.date)) / 86400000 + 1
+  const part = date === event.date ? 'start' : date === last ? 'end' : 'middle'
+  return { part, label: `${day}일차${part === 'end' ? ' · 마지막 날' : ''}` }
+}
+
 export function AgendaView({
   selectedDate, onSelectDate, events, selectedEventId, onSelectEvent, onOpenEventMenu, onCreateOnDate,
   members, dayLabels, showHolidays = true, readOnly = false, flushBottom = false, today: todayOverride,
@@ -39,6 +50,7 @@ export function AgendaView({
   const month = selectedDate.slice(0, 7)
   const { days, count } = useMemo(() => monthAgenda(events, month), [events, month])
   const next = nextAgendaSlice(days, selectedDate, today, clock.minuteOfDay)
+  const nextTime = next && (next.date > next.event.date ? '이어짐' : next.event.isAllDay ? '종일' : minuteClock(next.startMinute))
   const quickMenu = useEventQuickMenu(readOnly ? undefined : onOpenEventMenu)
   const create = readOnly ? undefined : onCreateOnDate
   const badges = useMemo(() => readOnly ? null : customLabelsByDate(events, dayLabels), [events, dayLabels, readOnly])
@@ -86,11 +98,11 @@ export function AgendaView({
           <button type="button" className={`${action} ${muted}`} onClick={() => jump(firstButton.current)}>월 처음</button>
           {next && (
             <button type="button" className={`${action} bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary`}
-              aria-label={`${selectedDate === today ? '다음 일정' : '선택일부터 첫 일정'}: ${next.event.title}, ${koreanDate(next.date)} ${next.event.isAllDay ? '종일' : minuteClock(next.startMinute)}`}
+              aria-label={`${selectedDate === today ? '다음 일정' : '선택일부터 첫 일정'}: ${next.event.title}, ${koreanDate(next.date)} ${nextTime}`}
               title={selectedDate === today ? '다음 일정으로 이동' : `${koreanDate(selectedDate)}부터 첫 일정으로 이동`}
               onClick={() => jump(nextButton.current)}>
               {selectedDate === today && '다음 ·'}
-              <span className="tabular-nums">{Number(next.date.slice(8))}일 {next.event.isAllDay ? '종일' : minuteClock(next.startMinute)}</span>
+              <span className="tabular-nums">{Number(next.date.slice(8))}일 {nextTime}</span>
               <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_forward</span>
             </button>
           )}
@@ -119,7 +131,8 @@ export function AgendaView({
                       className={`flex min-h-11 items-center gap-2 rounded-full pr-1 text-xs font-semibold ${isRed ? 'kr-red-date' : muted}`}>
                       <span className={`grid size-9 place-items-center rounded-full text-lg tabular-nums ${isToday
                         ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${isRed ? 'kr-red-date-filled' : ''}`
-                        : selected ? 'ring-1 ring-inset ring-current' : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
+                        : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${isRed ? 'kr-red-date' : 'text-light-on-surface dark:text-dark-on-surface'}`
+                          : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
                         {Number(iso.slice(8))}
                       </span>
                       {date.split(' ').at(-1)}
@@ -142,20 +155,30 @@ export function AgendaView({
                     const active = selected && selectedEventId === event.id
                     const running = agendaInProgress(slice, today, clock.minuteOfDay)
                     const status = running ? '진행 중' : slice === next && selectedDate === today ? '다음' : null
-                    const meta = [status, slice.date > event.date && '전날부터', member?.name].filter(Boolean).join(' · ')
+                    const schedule = formatEventSchedule(event)
+                    const period = agendaPeriod(slice)
+                    const continued = iso > event.date
+                    // 전달부터 이어진 일정은 이번 달 첫날에도 전체 기간을 한 번 보여 줘요.
+                    const showRange = period && (!continued || index === 0)
+                    const endTime = period?.part === 'end' && !event.isAllDay && !showRange && `${minuteClock(slice.endMinute)} 종료`
+                    const meta = [endTime, status, member?.name].filter(Boolean).join(' · ')
+                    const joinNext = period && slice === slices.at(-1) && days[index + 1]?.slices[0].event.id === event.id
                     return (
-                      <li key={event.id}>
+                      <li key={event.id} className={joinNext ? '@2xl:flex @2xl:flex-1' : undefined}>
                         <button type="button" ref={slice === next ? nextButton : null} {...quickMenu(event)}
-                          title={`${event.title} · ${formatEventSchedule(event)}`} aria-current={active ? 'true' : undefined}
+                          title={`${event.title} · ${schedule}`} aria-current={active ? 'true' : undefined}
+                          data-agenda-part={period?.part} data-join-next={joinNext || undefined}
                           onClick={() => { onSelectDate(iso); onSelectEvent?.(event, iso) }}
                           className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${getEventColorClasses(event).compactCard} ${active ? 'ring-2 ring-light-ink dark:ring-dark-ink' : ''}`}>
-                          <span className="sr-only">{date} </span>
-                          <span className="shrink-0 w-[6.7rem] text-xs font-semibold tabular-nums">{formatSliceTime(slice)}</span>
+                          <span className="sr-only">{date} {period && `${formatSliceTime(slice)} `}</span>
+                          <span className="shrink-0 w-[6.7rem] text-xs font-semibold tabular-nums break-keep">{period?.label ?? formatSliceTime(slice)}</span>
                           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                            <span className="block text-sm font-semibold">{event.title}</span>
+                            <span className={`block text-sm ${continued ? 'font-medium' : 'font-semibold'}`}>{event.title}</span>
+                            {continued && <span className="sr-only">전날부터 이어지는 일정</span>}
+                            {showRange && <span className="block text-xs mt-0.5 text-pretty break-keep">{schedule}</span>}
                             {meta && <span className="block text-xs mt-0.5">{meta}</span>}
                           </span>
-                          {onSelectEvent && <span aria-hidden="true" className="hidden @sm:block material-symbols-outlined text-lg shrink-0">chevron_right</span>}
+                          {onSelectEvent && !continued && <span aria-hidden="true" className="hidden @sm:block material-symbols-outlined text-lg shrink-0">chevron_right</span>}
                         </button>
                       </li>
                     )

@@ -508,15 +508,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       aria-pressed={isSelected}
                       aria-current={isToday ? 'date' : undefined}
                       className={`w-6 h-6 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
-                        isSelected
+                        isToday
                           ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-semibold'
-                          : isToday
-                            ? 'ring-1 ring-light-tertiary dark:ring-dark-tertiary text-light-tertiary dark:text-dark-tertiary font-semibold'
-                            : cell.inMonth
-                              ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                              : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                      } ${isRed ? (isSelected ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''} ${
-                        isToday && isSelected ? 'ring-1 ring-light-tertiary dark:ring-dark-tertiary' : ''
+                          : cell.inMonth
+                            ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                            : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                      } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''} ${
+                        isSelected && !isToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
                       } ${isRed && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
                     >
                       {cell.dayNum}

@@ -16,6 +16,8 @@ import { getKoreanDay } from '../../krCalendarDays';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
+import { CalendarBands } from './CalendarBands';
+import { calendarBands } from '../utils/calendarBands';
 import { CustomDayBadge } from './CustomDayBadge';
 import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
 import { useSeoulClock } from './useSeoulClock';
@@ -115,7 +117,10 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
     !days.get(selectedDate)!.some(s => !s.event.isAllDay && s.startMinute < walkEnd && s.endMinute > walkStart);
 
   return (
-    <div ref={scroller} role="region" aria-label="주간 시간표" className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-contain bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+    <div ref={scroller} role="region" aria-label="주간 시간표"
+      // 종일 영역은 별도로 세로 스크롤되어, 그 안의 sticky 제목에 바깥 가로 이동량을 전달해요.
+      onScroll={({ currentTarget }) => currentTarget.style.setProperty('--week-scroll-x', `${currentTarget.scrollLeft}px`)}
+      className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-contain bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
       <div className="min-w-[680px] pb-2">
         <div className="sticky top-0 z-40">
           {/* 한 주의 날짜를 가로로 나열해요. 날짜를 누르면 부모에게 그 날짜 글자(iso)를 보내요. */}
@@ -183,7 +188,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         isToday
                           ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink px-2 py-0.5 rounded-full text-title-sm'
                           : isSelected
-                            ? 'ring-1 ring-light-ink dark:ring-dark-ink text-light-on-surface dark:text-dark-on-surface px-2 py-0.5 rounded-full text-title-sm'
+                            ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface px-2 py-0.5 rounded-full text-title-sm'
                             : 'text-light-on-surface dark:text-dark-on-surface'
                       } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
                     >
@@ -216,36 +221,10 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               </span>
             </div>
 
-            {weekDates.map((iso, idx) => {
-              const isWeekend = idx === 0 || idx === 6;
-              // 위에서 일곱 날짜를 하나씩 표에 넣었으니 이 날짜의 목록이 있다고 !로 타입 검사기에 알려요.
-              // 비어 있어도 []는 존재해요. filter는 그 안에서 isAllDay가 참인 항목만 모아요.
-              const allDayEvents = days.get(iso)!.filter(({ event }) => event.isAllDay);
-              return (
-                <div
-                  key={iso}
-                  className={`py-1 px-1 min-h-[28px] max-h-[18dvh] overflow-y-auto flex flex-col gap-1 ${
-                    idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
-                  } ${isWeekend ? 'bg-light-surface-bright dark:bg-dark-surface-bright' : ''}`}
-                >
-                  {allDayEvents.map(({ event: ev }) => {
-                    const colorClasses = getEventColorClasses(ev);
-                    return (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        {...quickMenu(ev)}
-                        onClick={() => onSelectEvent(ev, iso)}
-                        title={`${ev.title} · ${formatEventSchedule(ev)}`}
-                        className={`w-full min-h-7 shrink-0 text-left px-1.5 lg:px-2 py-0.5 rounded-sm font-label text-label-sm truncate hover:opacity-90 transition-opacity ${colorClasses.chip}`}
-                      >
-                        {ev.title}
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
+            <div className="week-bands">
+              <CalendarBands dates={weekDates} bands={calendarBands(visibleEvents, weekDates, 'allDay').bands}
+                selectedEventId={selectedEventId} quickMenu={quickMenu} onSelectEvent={onSelectEvent} />
+            </div>
           </div>
         </div>
 

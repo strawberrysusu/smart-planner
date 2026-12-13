@@ -116,7 +116,10 @@ function NotificationBell() {
       // GET은 목록을 읽는 요청이에요. 본문이 없어 undefined를 넣고, 그다음에 자동 조회임을 표시해요.
       const result = await api<NotificationList>('GET', '/api/notifications', undefined, { background: true })
       // 서버에 닿지 못했으면 조용히 넘어가고 1분 뒤에 다시 묻는다. 더 나중에 보낸 요청의 답이 이미 반영됐으면 이 답은 버린다
-      if (cancelled || !result.ok || result.data === null || !unreadOrder.current.apply(seq)) {
+      if (cancelled || document.visibilityState !== 'visible') {
+        return
+      }
+      if (!result.ok || result.data === null || !unreadOrder.current.apply(seq)) {
         return
       }
       const changed = result.data.unreadCount !== unreadNow.current
@@ -200,6 +203,12 @@ function NotificationBell() {
     if (openCount.current !== mine) {
       return
     }
+    // 열기를 누른 뒤 탭을 떠났다면 보지 못한 목록을 읽음으로 바꾸지 않아요.
+    // 돌아올 때 자동 조회가 이 열기의 첫 목록을 다시 받아요.
+    if (document.visibilityState !== 'visible') {
+      listFailedFor.current = mine
+      return
+    }
     if (!result.ok || result.data === null) {
       setError(result.message)
       // 실패한 열기 번호를 기억하므로 다음 자동 조회가 성공할 때 다시 열지 않아도 복구할 수 있어요.
@@ -216,7 +225,7 @@ function NotificationBell() {
   }
 
   // 아래 JSX에서 onClick={toggle}은 버튼을 누를 때 이 함수를 실행하라는 뜻이에요.
-  // 숫자가 100 이상이면 겉에는 '99+'가 보이지만 화면 읽기 프로그램에는 aria-label로 실제 개수를 줘요.
+  // 0이면 배지를 숨겨요. 배지와 화면 읽기 프로그램 모두 서버가 센 전체 개수를 알려 줘요.
   // {open && (...)} 안은 열렸을 때만 나타나요. items.map은 알림마다 줄을 하나씩 만들어요.
   // item.message는 서버가 만든 문장이고, shortDateTime은 알림을 만든 시각을 읽기 쉽게 바꿔요.
   return (
@@ -225,6 +234,7 @@ function NotificationBell() {
         ref={buttonRef}
         type="button"
         className="icon-button bell-button"
+        data-long-count={unread >= 1000 || undefined}
         aria-label={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'}
         aria-expanded={open}
         aria-controls="notification-panel"
@@ -236,7 +246,7 @@ function NotificationBell() {
         </svg>
         {unread > 0 && (
           <span className="bell-badge" aria-hidden="true">
-            {unread > 99 ? '99+' : unread}
+            {unread}
           </span>
         )}
       </button>
