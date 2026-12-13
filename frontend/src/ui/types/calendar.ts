@@ -36,7 +36,7 @@ export type ColorLabelKey =
   | (string & {});
 
 // 현재 보기 방식 하나예요. PlannerApp에서 화면을 고를 때 이 값을 확인해요.
-export type ViewMode = 'day' | 'week' | 'month';
+export type ViewMode = 'day' | 'week' | 'month' | 'agenda';
 
 // 일정 한 건이에요. 제목이 같은 두 약속도 id로 구별해요. 예를 들어 개인 일정 번호 17은 화면에서 's-17'이에요.
 export interface CalendarEvent {

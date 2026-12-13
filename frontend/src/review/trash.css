@@ -4,8 +4,8 @@
  * 언제 사라질지는 trashUndo.ts 안의 타이머가 결정해요. 여기서는 위치와 모양을 정해요. */
 
 /* fixed 는 화면을 내려도 안내를 같은 자리에 둬요. 왼쪽을 화면의 절반까지 옮긴 뒤 안내 너비의 반만큼 되돌려 가운데에 맞춰요.
- * 휴대폰 아래 조작 영역의 높이와 기본 여백 중 더 큰 값을 써요. */
-.planner-trash-undo{position:fixed;z-index:1000;left:50%;bottom:max(1.25rem,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:.7rem;width:max-content;max-width:calc(100vw - 2rem);padding:.75rem 1rem;border-radius:.75rem;background:#20342f;color:#fff;box-shadow:0 .25rem 1rem #10292040;font-size:.9rem}
+ * 휴대폰 아래 조작 영역의 높이와 기본 여백 중 더 큰 값을 써요. 편집창(z-index:50)의 저장 버튼보다 아래에 둬요. */
+.planner-trash-undo{position:fixed;z-index:45;left:50%;bottom:max(1.25rem,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:.7rem;width:max-content;max-width:calc(100vw - 2rem);padding:.75rem 1rem;border-radius:.75rem;background:#20342f;color:#fff;box-shadow:0 .25rem 1rem #10292040;font-size:.9rem}
 /* 안내 속 단추에 밑줄을 긋고 실행취소 글자 중간에서 줄이 바뀌지 않게 해요. */
 .planner-trash-undo button{color:#d2ffdb;text-decoration:underline;font-weight:600;white-space:nowrap;cursor:pointer}
 /* 키보드로 버튼에 도착하면 현재 글자색으로 윤곽선을 그어 어떤 버튼인지 알려 줘요. */

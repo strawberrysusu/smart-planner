@@ -51,7 +51,8 @@ import com.planner.user.UserRepository;
 
 // @Service 는 이 주방을 스프링이 준비해 다른 곳에서 부를 수 있게 해 달라는 표시예요.
 @Service
-class RepeatService {
+public class RepeatService {
+    public record Registration(String frequency, String until, List<Integer> weekdays) {}
     // enum 은 선택지를 정해 두는 문법이에요. 범위는 이번만, 이번부터, 전체 중 하나예요.
     enum Scope { THIS, FOLLOWING, ALL }
     // 어떤 작업인지도 수정, 삭제 두 가지로 정해 둬요.
@@ -175,7 +176,36 @@ class RepeatService {
         // 4단계. 원본과 원하는 조건을 주면 plan 이 원본 날짜를 포함한 전체 날짜 목록을 만들어요.
         Schedule source=state.selected();
         var plan=RepeatRule.plan(source.getScheduleDate(),req.frequency(),req.until(),req.weekdays());
-        // 5단계. 날짜를 하나씩 꺼내요. 첫날은 원래 있던 일정을 쓰고 다른 날만 새로 만들어요.
+        savePlan(owner, source, req.frequency(), plan);
+        return finish(user,req.requestId(),fingerprint,plan.dates().size());
+    }
+
+    // 원본과 회차 전체를 한 트랜잭션에 넣어요. 한 건이라도 실패하면 원본도 남지 않아요.
+    @Transactional
+    public CalendarService.Created register(Long owner, ScheduleInput input, String key, Registration rule) {
+        if (rule == null || rule.frequency() == null) throw RepeatRule.bad("반복 주기를 선택해 주세요.");
+        RepeatRule.Frequency frequency;
+        try { frequency = RepeatRule.Frequency.valueOf(rule.frequency()); }
+        catch (IllegalArgumentException e) { throw RepeatRule.bad("반복 주기를 확인해 주세요."); }
+        var plan = RepeatRule.plan(input.date(), frequency, rule.until(), rule.weekdays());
+        User user = lock(owner, key);
+        var details = input.details();
+        String fingerprint = digest("register", input.date(), input.endDate(), input.startTime(), input.endTime(),
+                input.title(), input.remindMinutes(), input.privateToMe(), details.memo(), details.memoShared(),
+                details.address(), details.meetingUrl(), details.eventColor(), frequency, plan.until(), plan.weekdayText());
+        var previous = earlier(owner, key, fingerprint);
+        var result = calendar.createSchedule(owner, input, key);
+        // 같은 키의 다른 요청이나 만료된 영수증으로 기존 원본에 회차를 다시 붙이지 않아요.
+        if (result.created() != (previous == null)) throw conflict();
+        if (result.created()) {
+            savePlan(owner, result.schedule(), frequency, plan);
+            finish(user, key, fingerprint, plan.dates().size());
+        }
+        return result;
+    }
+
+    private void savePlan(Long owner, Schedule source, RepeatRule.Frequency frequency, RepeatRule.Plan plan) {
+        // 첫날은 원래 있던 일정을 쓰고 다른 날만 새로 만들어요.
         for(LocalDate date:plan.dates()) {
             Schedule row=source;
             if(!date.equals(source.getScheduleDate())) {
@@ -185,10 +215,8 @@ class RepeatService {
                 row.applyDetails(new Schedule.Details(source.getMemo(),source.isMemoShared(),source.getAddress(),source.getMeetingUrl(),source.getEventColor()));
             }
             // 원본에도 회차 표를 붙여요. 모든 회차의 묶음 번호는 원본의 id 로 같아요.
-            slots.save(new RepeatSlot(row,id,date,req.frequency(),plan));
+            slots.save(new RepeatSlot(row,source.getId(),date,frequency,plan));
         }
-        // 원본에 이틀을 덧붙인 경우 새 일정은 두 건이고, 반복을 적용한 결과는 세 건이에요.
-        return finish(user,req.requestId(),fingerprint,plan.dates().size());
     }
 
     // change 는 선택한 회차를 기준으로 한 건, 이번부터 또는 전체를 수정하거나 삭제해요.

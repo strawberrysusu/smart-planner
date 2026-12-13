@@ -18,6 +18,7 @@ import { estimateSpoons, labelTheme } from '../data/calendarConfig';
 import { minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
 import { addDays } from '../../dates';
 import { COLOR_CHOICES } from '../../labelColors';
+import { previewRepeat, weekdayOf, type Frequency, type RepeatDraft } from '../utils/repeatDraft';
 import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel } from '../../types';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
@@ -39,7 +40,7 @@ interface EventModalProps {
   onClose: () => void;
   // 새 일정은 아직 번호(id)가 없어서 Omit으로 그 칸을 뺐어요. 기존 번호와 날짜 라벨을 눌렀는지는 따로 넘겨요.
   // 결과가 바로 올 수도, 서버가 답한 뒤 Promise로 돌아올 수도 있어요. false면 입력 창을 유지해요.
-  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel) => boolean | void | Promise<boolean | void>;
+  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | void>;
 }
 
 // 열 때 한 번만 원본을 읽는다. 부모의 새 categories 배열이나 저장 응답이 초안을 덮지 않는다.
@@ -115,6 +116,11 @@ function EventForm(props: EventModalProps) {
   // 기타를 직접 열었을 때만 이름이 필요해요. 편집을 취소하면 직전 선택이 그대로 남아요.
   const calendarId = other ? '-1' : fields.calendarId;
   const invalidOther = other && !OtherLabelEditor.isValid(other);
+  const [frequency, setFrequency] = useState<Frequency | ''>('');
+  const [until, setUntil] = useState('');
+  const weekday = weekdayOf(date);
+  const repeat: RepeatDraft | undefined = frequency ? { frequency, until, weekdays: frequency === 'WEEKLY' ? [weekday] : [] } : undefined;
+  const preview = previewRepeat(date, endDate, repeat);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   // useRef의 .current는 화면을 다시 그리기 전에도 바로 바뀌어요. lock은 빠른 연속 클릭을 막고 active는 창이 아직 있는지 알려 줘요.
@@ -149,12 +155,12 @@ function EventForm(props: EventModalProps) {
   // 수정한 것이 없으면 즉시 닫고, 바뀐 값이 있을 때는 브라우저의 확인 창을 거쳐요.
   function dismiss() {
     if (lock.current) return;
-    const dirty = (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
+    const dirty = Boolean(frequency) || (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
     if (!dirty || window.confirm('저장하지 않은 변경 사항을 버릴까요?')) onClose();
   }
   // 날짜, 주소 형식, 메모 길이 순으로 처음 걸리는 경고를 골라요. 빈 글자는 || 오른쪽 검사로 넘어가요.
   // 제목 길이 50자 제한 같은 추가 검사는 자바 CalendarController에서도 하므로 이 검사를 통과해도 서버가 거절할 수 있어요.
-  const error = rangeError(fields) || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
+  const error = rangeError(fields) || preview.error || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
     ? '회의 링크는 로그인 정보가 없는 올바른 https:// 주소를 입력해 주세요.' : '')
     || (notes.length > 2000 ? '메모는 2000자 이하여야 해요.' : '');
   // 시작일에서 365일 뒤와 절대 마감일 중 더 빠른 날짜를 골라 종료일 입력의 상한으로 써요.
@@ -192,7 +198,7 @@ function EventForm(props: EventModalProps) {
         icon: dayColor || selectedCategory ? dayTheme.icon : 'event',
         notes: notes.trim(), privateToMe, remindMinutes,
       }, initialEvent?.id, fields.dayLabelPicked || Boolean(other),
-      other ? { ...other, customName: other.customName.trim() } : undefined);
+      other ? { ...other, customName: other.customName.trim() } : undefined, repeat);
       // 기다리던 창이 사라졌으면 더 처리하지 않아요. 실패(false)이면 아래로 내려가고 성공하면 닫아요.
       if (!active.current) return;
       if (ok !== false) { onClose(); return; }
@@ -386,6 +392,39 @@ function EventForm(props: EventModalProps) {
                 : date + ' ' + startTime + (endTime ? ' ~ ' + (endDate === date ? '' : endDate + ' ') + endTime : '')}
             </p>}
 
+            {!initialEvent && !duplicateFrom && (
+              <div className="flex flex-col gap-1.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className={`flex min-w-0 flex-col gap-1.5 font-label text-label-md ${!frequency ? 'col-span-2' : ''}`}>
+                    반복
+                    <select aria-label="반복" value={frequency} onChange={e => {
+                      setFrequency(e.target.value as Frequency | '');
+                      setSaveError('');
+                    }} className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md">
+                      <option value="">반복 없음</option>
+                      <option value="DAILY">매일</option>
+                      <option value="WEEKLY">매주{date && ' ' + '월화수목금토일'[weekday - 1] + '요일'}</option>
+                      <option value="MONTHLY">매월{date && ' ' + Number(date.slice(-2)) + '일'}</option>
+                    </select>
+                  </label>
+                  {frequency && <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
+                    반복 종료일
+                    <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={until}
+                      onChange={e => { setUntil(e.target.value); setSaveError(''); }}
+                      className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
+                  </label>}
+                </div>
+                {frequency && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {preview.count > 1 ? `첫 일정 포함 총 ${preview.count}회 · ` : '최대 100회 · '}
+                  {frequency === 'MONTHLY' && '해당 날짜가 없는 달은 건너뜁니다. '}
+                  각 일정에 같은 알림과 공개 범위가 적용돼요.
+                </p>}
+              </div>
+            )}
+            {initialEvent && <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              여기서는 이 일정만 수정해요. 여러 회차는 일정 상세의 ‘반복 설정’에서 변경하세요.
+            </p>}
+
             {/* 선택 상자에서 읽은 값은 글자예요. 예를 들어 '10'은 숫자 10으로, 알림 없음은 null로 되돌려요. */}
             <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">알림</span>
@@ -472,7 +511,7 @@ function EventForm(props: EventModalProps) {
                 disabled={saving || Boolean(error) || !title.trim() || Boolean(invalidOther)}
                 className="disabled:opacity-50 px-5 py-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover"
               >
-                {saving ? '저장 중…' : duplicateFrom ? '복사본 저장' : initialEvent ? '저장' : '일정 추가'}
+                {saving ? '저장 중…' : duplicateFrom ? '복사본 저장' : initialEvent ? '저장' : frequency ? '반복 일정 추가' : '일정 추가'}
               </button>
             </div>
           </fieldset>

@@ -8,13 +8,15 @@
 // 종일은 시간표 위로, 빈 시각을 누른 동작은 새 일정 창으로 각각 연결돼요.
 
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
+import { laneInsets, timeLanes } from '../utils/timeLanes';
 import React, { useEffect, useRef } from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
-import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
+import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
+import { useSeoulClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
@@ -58,6 +60,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   onAcceptSuggestedWalk,
 }) => {
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
+  const { date: today, minuteOfDay } = useSeoulClock();
   // useRef는 실제 화면에 만들어진 요소를 가리킬 수 있어요. 아래 ref={scrollRef}인 시간표를 찾으면 연결점이 보여요.
   // 한 주의 날짜는 위쪽 버튼에 쓰고 0~23의 숫자 목록은 24시간 눈금에 써요.
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -75,10 +78,14 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const visibleEvents = events.filter((ev) => visibleLayers[ev.layer]);
   const slices = slicesForDay(visibleEvents, selectedDate);
   const allDayEvents = slices.filter(({ event }) => event.isAllDay);
-  const dayEvents = slices.filter(({ event }) => !event.isAllDay);
-  // 조건 세 가지가 전부 맞아야 산책 제안이 보여요. 고정 제안 날짜는 ../data/seedEvents.ts에서 정해요.
-  const showSuggestedWalk = !walkAdded && visibleLayers.recovery && selectedDate === SUGGESTED_WALK_EVENT.date;
-  const isToday = selectedDate === TODAY_ISO;
+  const dayEvents = timeLanes(slices);
+  // 부모가 선택일에 저장하므로 추천도 그 날짜에만 표시하고 지난 시간과 기존 일정은 가리지 않아요.
+  const walkStart = timeToMinutes(SUGGESTED_WALK_EVENT.startTime);
+  const walkEnd = timeToMinutes(SUGGESTED_WALK_EVENT.endTime);
+  const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
+    (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
+    !dayEvents.some(({ slice }) => slice.startMinute < walkEnd && slice.endMinute > walkStart);
+  const isToday = selectedDate === today;
   const selectedHoliday = getKoreanDay(selectedDate, showHolidays).holiday;
   const badge = customLabelsByDate(visibleEvents, dayLabels).get(selectedDate);
 
@@ -93,7 +100,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             const dateLabel = `${formatFullDate(iso)}${holiday ? ` · ${holiday}` : ''}`;
             // 선택일은 눌림 상태(aria-pressed), 오늘은 현재 날짜(aria-current)로 표시해요. 오늘과 선택일은 다를 수 있어요.
             const isActive = iso === selectedDate;
-            const isDayToday = iso === TODAY_ISO;
+            const isDayToday = iso === today;
             // 하루 부담을 숫자로 구한 뒤 문구와 색을 골라요. 예를 들어 percent가 40이면 막대는 칸 너비의 40%예요.
             const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
             const tone = getSpoonMeterTone(summary, dailyCapacity);
@@ -216,11 +223,13 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               />
             ))}
 
-            {/* 오늘에만 그리는 고정 예시 선이에요. 10시 45분을 직접 적었기 때문에 실제 현재 시각에 따라 움직이지는 않아요. */}
+            {/* 오늘에만 자정부터 지난 분만큼 아래에 선의 중심을 맞춰요. */}
             {isToday && (
               <div
-                style={{ top: `${((10 * 60 + 45) / 60) * HOUR_HEIGHT}px` }}
-                className="absolute left-0 right-0 z-10 flex items-center pointer-events-none"
+                role="img"
+                aria-label={`서울 현재 시각 ${minuteClock(minuteOfDay)}`}
+                style={{ top: `${minuteOfDay * HOUR_HEIGHT / 60}px` }}
+                className="absolute left-0 right-0 z-10 -translate-y-1/2 flex items-center pointer-events-none"
               >
                 <div className="w-2.5 h-2.5 rounded-full bg-light-tertiary dark:bg-dark-tertiary -ml-1.5" />
                 <div className="flex-1 h-0.5 bg-light-tertiary dark:bg-dark-tertiary" />
@@ -228,13 +237,13 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             )}
 
             {/* 카드 하나당 이 계산을 한 번씩 해요. 원본은 ev로, 당일 시작과 끝은 분 단위로 꺼내요. */}
-            {dayEvents.map((slice) => {
+            {dayEvents.map(({ slice, column, columns, limit }) => {
               const { event: ev, startMinute: startMins, endMinute: endMins } = slice;
               // 09:30이라면 시작은 570분이라 위에서 570픽셀 내려가요. 한 시간짜리는 간격 2픽셀을 빼서 58픽셀이에요.
               // 짧은 일정은 누르기 쉽게 높이를 확보하되 자정 아래로는 넘치지 않게 Math.min으로 제한해요.
               const rawDurationMins = Math.max(15, endMins - startMins);
               const topPx = (startMins / 60) * HOUR_HEIGHT;
-              const heightPx = Math.min((1440 - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
+              const heightPx = Math.min((limit - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
               // 35분 이하, 그보다 길지만 높이가 54픽셀 미만, 나머지로 나눠 카드에 들어갈 내용을 조절해요.
               const isMicro = rawDurationMins <= 35;
               const isCompact = !isMicro && heightPx < 54;
@@ -266,17 +275,24 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                       onSelectEvent(ev, selectedDate);
                     }
                   }}
-                  style={{ ...menu.style, top: `${topPx}px`, height: `${heightPx}px` }}
+                  style={{ ...menu.style, ...laneInsets(column, columns), top: `${topPx}px`, height: `${heightPx}px` }}
                   className={`event-card absolute left-2 right-2 transition-all duration-state-change flex justify-between gap-2 cursor-pointer overflow-clip ${
-                    isMicro
-                      ? `px-2.5 py-0 rounded-sm flex-row items-center ${colorClasses.compactCard}`
-                      : isCompact
-                        ? `px-3 py-0.5 rounded flex-row items-center ${colorClasses.card}`
-                        : `px-3 py-1.5 rounded flex-col ${colorClasses.card}`
+                    columns > 1
+                      ? `px-1 py-0.5 rounded-sm flex-col ${colorClasses.compactCard}`
+                      : isMicro
+                        ? `px-2.5 py-0 rounded-sm flex-row items-center ${colorClasses.compactCard}`
+                        : isCompact
+                          ? `px-3 py-0.5 rounded flex-row items-center ${colorClasses.card}`
+                          : `px-3 py-1.5 rounded flex-col ${colorClasses.card}`
                   } ${ringClass}`}
                 >
                   {/* 작은 카드는 시작 시각과 부담량을 한 줄에 넣어요. 공간이 큰 카드는 formatSliceTime으로 오늘 구간의 시간 범위까지 보여 줘요. */}
-                  {isMicro ? (
+                  {columns > 1 ? (
+                    <>
+                      <span className="sticky top-0 text-[12px] font-semibold leading-tight truncate">{ev.title}</span>
+                      {heightPx >= 50 && <span className="font-mono text-[11px] truncate">{formatSliceTime(slice)}</span>}
+                    </>
+                  ) : isMicro ? (
                     <>
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="material-symbols-outlined text-[14px] shrink-0 opacity-85" aria-hidden="true">
@@ -326,21 +342,14 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {showSuggestedWalk && (
               <button
                 type="button"
-                title="추천: 20분 산책 · 오후 3:30 – 오후 3:50 (-1.5 스푼)"
+                title={`추천: 20분 산책 · ${formatMonthDay(selectedDate)} 오후 3:30 – 오후 3:50 (-1.5 스푼)`}
                 onClick={(e) => {
                   e.stopPropagation();
                   onAcceptSuggestedWalk();
                 }}
                 style={{
-                  top: `${(timeToMinutes(SUGGESTED_WALK_EVENT.startTime) / 60) * HOUR_HEIGHT}px`,
-                  height: `${Math.max(
-                    22,
-                    ((timeToMinutes(SUGGESTED_WALK_EVENT.endTime) -
-                      timeToMinutes(SUGGESTED_WALK_EVENT.startTime)) /
-                      60) *
-                      HOUR_HEIGHT -
-                      2
-                  )}px`,
+                  top: `${walkStart * HOUR_HEIGHT / 60}px`,
+                  height: `${Math.max(22, (walkEnd - walkStart) * HOUR_HEIGHT / 60 - 2)}px`,
                 }}
                 className="absolute left-2 right-2 pr-2.5 py-0 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-dashed border-light-tertiary dark:border-dark-tertiary hover:bg-light-tertiary-soft dark:hover:bg-dark-tertiary-soft transition-colors flex items-center justify-between gap-2 text-left overflow-hidden"
               >

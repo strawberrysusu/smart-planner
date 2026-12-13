@@ -12,7 +12,7 @@
 // 먼저 읽고 return 아래에서 실제 버튼을 찾아가세요. 빠른 추가와 자세한 입력 창은 서로 다른 함수를 불러요.
 
 import React, { useMemo, useState } from 'react';
-import { TODAY_ISO } from '../data/seedEvents';
+import { useSeoulToday } from './useSeoulClock';
 import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
 
@@ -50,6 +50,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onCreateList,
   onDeleteList,
 }) => {
+  const today = useSeoulToday();
   // useState는 값을 기억했다가 바뀌면 화면을 다시 그려요. Record<string, string>은 목록 번호로 입력 글자를 찾는 표예요.
   // 예를 들어 두 목록에 작성 중인 초안이 서로 덮이지 않도록 quickInputs[목록 번호]로 나눠 보관해요.
   const [quickInputs, setQuickInputs] = useState<Record<string, string>>({});
@@ -417,7 +418,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     const subPercent = subTotal === 0 ? 0 : Math.round((subDone / subTotal) * 100);
                     // ??는 왼쪽에 값이 없을 때만 오른쪽을 써요. 처음에 단계가 있으면 펼치고, 직접 접어 false를 저장했다면 접힌 채예요.
                     const isSubOpen = expandedSubtasks[task.id] ?? subTotal > 0;
-                    const isTodayDue = task.dueDate === TODAY_ISO;
+                    const isTodayDue = task.dueDate === today;
 
                     return (
                       <div
