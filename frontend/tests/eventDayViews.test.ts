@@ -173,3 +173,15 @@ test('날짜 목록 생략 시 일정에서 배지를 한 번만 보충하고 �
   await render(month.MonthView, { ...p, dayLabels: [] })
   assert.ok(!doc.body.textContent.includes(other.customName))
 })
+
+test('캘린더 필터는 라벨 없음 뒤에 기타를 모으고 팀원별 라벨 번호와 기존 순서를 지킨다', async () => {
+  const { calendarFilters, categoryFromLabel } = await server.ssrLoadModule('/src/ui/data/calendarConfig.ts')
+  const labels = [
+    { id: 42, name: '기타', color: 'blue' }, { id: 8, name: '출근', color: 'green' },
+    { id: -1, name: '기타', color: 'gray' }, { id: 3, name: '출장', color: 'teal' },
+  ].map(label => categoryFromLabel(label))
+  const ids = (list: { id: string }[]) => list.map(c => c.id)
+  assert.deepEqual(ids(calendarFilters(labels)), ['8', '3', 'none', '42', '-1'])
+  assert.deepEqual(ids(labels), ['42', '8', '-1', '3'])
+  assert.deepEqual(ids(calendarFilters([])), ['none'])
+})

@@ -10,7 +10,8 @@ export function calendarLabels(month: Pick<MonthData, 'labels' | 'dayLabels'> | 
   const old = labels.find(l => l.name === '기타')
   const other: Label = { id: OTHER_ID, name: '기타', color: old?.color ?? 'gray' }
   return {
-    labels: old ? labels.map(l => l.id === old.id ? other : l) : [...labels, other],
+    // 일반 라벨은 설정 순서를 유지하고, 기존 기타도 마지막 한 칸으로 모아요.
+    labels: [...labels.filter(l => l.name !== '기타'), other],
     dayLabels: (month?.dayLabels ?? []).map(d => old && d.labelId === old.id ? { ...d, labelId: OTHER_ID } : d),
   }
 }

@@ -8,6 +8,7 @@
 // class는 여기서는 크기·배경·글자 등을 꾸미는 스타일 이름이에요. dark:가 붙은 꾸밈은 어두운 테마에 적용해요.
 
 import type { CalendarCategoryConfig, ColorLabelConfig, EnergyLayer, MemberConfig } from '../types/calendar';
+import { OTHER_ID } from '../../dayLabelChoices';
 
 // 스마트 플래너의 라벨 색(blue, purple, ...)을 heart-calendar 의 색 이름과 Tailwind class 로 옮긴다.
 // 서버 라벨은 이름·색이 자유롭게 바뀌므로, 화면에 보이는 이름은 라벨 이름을 그대로 쓰고
@@ -121,6 +122,17 @@ export const NO_LABEL_CATEGORY: CalendarCategoryConfig = {
   checkClass: 'text-light-on-surface-variant dark:text-dark-on-surface-variant',
   icon: 'label_off',
 };
+
+// '라벨 없음'은 필터에서만 써요. 팀원의 같은 이름 라벨도 번호를 합치지 않고 맨 뒤에 둬요.
+export function calendarFilters(categories: CalendarCategoryConfig[]) {
+  const regular: CalendarCategoryConfig[] = [];
+  const other: CalendarCategoryConfig[] = [];
+  for (const category of categories) {
+    if (category.id === String(OTHER_ID) || category.label === '기타') other.push(category);
+    else regular.push(category);
+  }
+  return [...regular, NO_LABEL_CATEGORY, ...other];
+}
 
 // 필요한 칸만 골라 주는 세 함수예요. blue를 넣으면 첫 함수는 화면용 색 이름 'slate-blue'를 줘요.
 export function labelColorKey(color: string): string {

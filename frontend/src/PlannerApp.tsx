@@ -48,7 +48,7 @@ import { WeekTimeGrid } from './ui/components/WeekTimeGrid'
 import { openPlannerStore, initialPlanner, LocalChangeConflict, type KeyResponse, type PlannerStore } from './plannerStorage'
 import { SEED_TASK_LISTS } from './ui/data/seedTasks'
 import { labelOn, makeEvent } from './ui/data/serverEvents'
-import { categoryFromLabel, memberFromUser, NO_LABEL_CATEGORY } from './ui/data/calendarConfig'
+import { calendarFilters, categoryFromLabel, memberFromUser } from './ui/data/calendarConfig'
 import type {
   AppSection,
   CalendarCategoryConfig,
@@ -368,10 +368,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           list.push(categoryFromLabel(label))
         }
       }
-      // ...list는 목록의 항목을 새 배열에 펼쳐 넣어요. 라벨이 없는 날도 표시를 켜고 끌 수 있게 별도 항목을 붙여요.
-      return list.length > 0 ? [...list, NO_LABEL_CATEGORY] : [NO_LABEL_CATEGORY]
+      return calendarFilters(list)
     }
-    return [...choices.labels.map(categoryFromLabel), NO_LABEL_CATEGORY]
+    return calendarFilters(choices.labels.map(categoryFromLabel))
   }, [scope, choices, teamMonth])
 
   // '라벨 없음'은 필터에 쓸 표시예요. 실제로 저장할 수 있는 라벨 선택지에서는 빼요.
