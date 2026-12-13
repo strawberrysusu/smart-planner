@@ -53,6 +53,8 @@ test('첫날에만 전체 기간, 이후에는 일차와 마지막 시각을 표
   next.click()
   assert.equal(doc.activeElement, rows[1])
   rows[1].dispatchEvent(new win.KeyboardEvent('keydown', { bubbles: true, key: 'F10', shiftKey: true }))
+  assert.equal(actions.length, 0)
+  rows[1].dispatchEvent(new win.KeyboardEvent('keydown', { bubbles: true, key: 'ContextMenu' }))
   assert.equal(actions[0][0], trip)
   assert.equal(actions[0][3], rows[1])
   rows[1].click()
