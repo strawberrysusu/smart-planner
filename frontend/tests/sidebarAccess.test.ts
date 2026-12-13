@@ -134,3 +134,34 @@ test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려
   assert.equal(blocked(link), true)
   assert.ok(doc.activeElement === find('#event-title'))
 })
+
+for (const [width, location] of [[1280, '상단'], [390, '모바일 메뉴']] as const) {
+  test(`${location} 로고로 할 일에서 캘린더로 돌아오면 선택한 날짜를 유지한다`, async () => {
+    await render(width)
+    const opener = width === 390 ? find('header button[aria-label="메뉴 열기"]') : null
+    const selectedDay = 'main button[aria-pressed="true"][aria-label*="년 "]'
+    const today = find(selectedDay).getAttribute('aria-label')
+
+    // 오늘로 초기화하는 오류도 잡도록 미니 캘린더에서 다른 날을 먼저 골라요.
+    if (opener) await click(opener)
+    await click(find(`${opener ? '#planner-drawer' : sidebar} section[aria-label$="미니 캘린더"] button[aria-pressed="false"]`))
+    const date = find(selectedDay).getAttribute('aria-label')
+    assert.notEqual(date, today)
+    await click(find('header button[aria-label="할 일"]'))
+    assert.equal(find('header button[aria-label="할 일"]').getAttribute('aria-pressed'), 'true')
+    assert.equal(doc.querySelector(selectedDay), null)
+
+    if (opener) await click(opener)
+    const logo = find(`${opener ? '#planner-drawer' : 'header'} button[aria-label="펜타스크 캘린더로 돌아가기"]`)
+    assert.equal(blocked(logo), false)
+    await click(logo)
+    assert.equal(find('header button[aria-label="캘린더"]').getAttribute('aria-pressed'), 'true')
+    assert.equal(find(selectedDay).getAttribute('aria-label'), date)
+    if (opener) {
+      assert.equal(blocked(find('#planner-drawer')), true)
+      assert.equal(blocked(find('main')), false)
+      assert.equal(opener.getAttribute('aria-expanded'), 'false')
+      assert.ok(doc.activeElement === opener)
+    }
+  })
+}

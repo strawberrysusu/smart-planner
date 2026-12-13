@@ -16,12 +16,13 @@ import { getKoreanDay } from '../../krCalendarDays';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS, TODAY_ISO } from '../data/seedEvents';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, WEEKDAY_SHORT_LABELS } from '../utils/calendarUtils';
-import { PentaskLogo } from './PentaskLogo';
+import { PentaskHomeButton } from './PentaskLogo';
 
 // 이 화면에 부모가 건네는 값과 함수를 props라고 해요. 앞부분은 날짜·라벨·팀원, 중간은 할 일, 뒷부분은 메뉴와 연결하는 동작이에요.
 // Record는 번호를 열쇠로 값을 찾는 표예요. 예를 들어 activeMembers['3']이 true면 3번 팀원을 표시해요.
 interface SidebarContentProps {
   activeSection: AppSection;
+  onChangeSection: (section: AppSection) => void;
   selectedDate: string;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
@@ -61,6 +62,7 @@ interface SidebarContentProps {
 // 현재 PlannerApp은 서버에서 읽어 가공한 목록을 전달해요. 빈 배열을 전달하면 예시로 자동 교체되지 않아요.
 export const SidebarContent: React.FC<SidebarContentProps> = ({
   activeSection,
+  onChangeSection,
   selectedDate,
   onSelectDate,
   activeCalendars,
@@ -148,14 +150,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
       {/* 좁은 화면을 덮어 펼친 메뉴(isDrawer)에서만 로고와 닫기 단추를 넣어요. */}
       {isDrawer && (
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink flex items-center justify-center">
-              <PentaskLogo className="w-4 h-4" />
-            </div>
-            <span className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tracking-tight">
-              pentask
-            </span>
-          </div>
+          <PentaskHomeButton
+            inDrawer
+            onClick={() => {
+              onChangeSection('calendar');
+              onCloseDrawer?.();
+            }}
+          />
           {onCloseDrawer && (
             <button
               type="button"

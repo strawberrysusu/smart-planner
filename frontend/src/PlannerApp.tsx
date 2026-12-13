@@ -1125,6 +1125,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             >
               <SidebarContent
                 activeSection={activeSection}
+                onChangeSection={handleChangeSection}
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
                 events={events}
@@ -1456,6 +1457,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         >
           <SidebarContent
             activeSection={activeSection}
+            onChangeSection={handleChangeSection}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
             events={events}
