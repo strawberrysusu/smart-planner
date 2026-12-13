@@ -142,3 +142,19 @@ test('확대한 모바일 화면을 움직이면 현재 보이는 영역에 맞�
     Reflect.deleteProperty(win, 'visualViewport')
   }
 })
+
+test('포인터 이벤트 없이 터치만 보낼 때도 새로 누른 항목과 바깥 탭만 동작한다', async () => {
+  const { buttons, layer } = await open()
+  const tapStart = (target: TestElement) => target.dispatchEvent(new win.TouchEvent('touchstart', {
+    bubbles: true, touches: [new win.Touch({ target, identifier: 1, clientX: 12, clientY: 40 })],
+  }))
+  const click = (target: TestElement) => target.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }))
+  tapStart(buttons[0])
+  buttons[0].dispatchEvent(new win.TouchEvent('touchcancel', { bubbles: true }))
+  click(buttons[0])
+  assert.deepEqual(actions, [])
+  tapStart(buttons[1]); click(buttons[1])
+  assert.deepEqual(actions, ['edit'])
+  tapStart(layer); click(layer)
+  assert.equal(closes, 1)
+})

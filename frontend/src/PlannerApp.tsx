@@ -59,7 +59,7 @@ import type {
   TaskList,
   ViewMode,
 } from './ui/types/calendar'
-import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
+import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatMonthDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
 import { restAfter } from './ui/utils/restBuffer'
 import GoalsPage from './GoalsPage'
 import InterviewPage from './InterviewPage'
@@ -951,6 +951,27 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (wasTeam) setTeamReloadKey((n) => n + 1)
   }
 
+  // 같은 보기와 일정 동작을 모든 화면에서 쓰고, 좁은 화면에서는 날짜 패널을 별도로 열어요.
+  const selectCalendarDate = (iso: string) => {
+    setSelectedDate(iso)
+    setSelectedEventId(null)
+  }
+  const openDayPanel = (iso: string) => {
+    selectCalendarDate(iso)
+    setRightPanelOpen(true)
+  }
+  const calendarProps = {
+    dayLabels: visibleDayLabels, showHolidays, selectedDate, events: filteredEvents, tasks, dailyCapacity,
+    selectedEventId, onSelectEvent: handleSelectEventAndFocus,
+    onOpenEventMenu: canOpenMenu ? openEventMenu : undefined,
+  }
+  const timeGridProps = {
+    ...calendarProps, onSelectDate: selectCalendarDate, visibleLayers,
+    onCreateAtSlot: (iso: string, hour: number) => openCreateModal(iso, hour),
+    walkAdded, onAcceptSuggestedWalk: quickAddRecovery,
+  }
+  const period = viewMode === 'month' ? '달' : viewMode === 'week' ? '주' : '날'
+
   // 작은 프로필 그림에는 닉네임의 맨 앞을 쓰고 꺼낼 글자가 없으면 '나'라고 써요.
   const profileInitial = me.nickname.slice(0, 1) || '나'
 
@@ -958,7 +979,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // onPrev={handlePrev}는 지금 실행하지 않고, 버튼을 누르면 실행할 함수를 건네는 문법이에요.
   // 원하는 기능을 찾을 때는 화면 태그의 on... 이름을 보고 중괄호 안 함수 이름을 위로 찾아가 보세요.
   return (
-    <div className="min-h-screen h-screen flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface overflow-hidden font-body antialiased">
+    <div className="h-screen supports-[height:100dvh]:h-dvh flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface overflow-hidden font-body antialiased">
       {/* 상단 바에 현재 날짜와 할 일 개수, 주간 합계 등을 보내요. 오늘·이전·다음 버튼은 위에서 만든 함수를 받아요. */}
       <TopBar
         activeSection={activeSection}
@@ -1186,7 +1207,25 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
           {/* 일정 도구에서 반복·휴지통 등을 처리해요. 개인 일정의 s- 접두사를 떼어 번호만 넘기고, 바뀐 뒤에는 다시 읽어요. */}
-          {activeSection === 'calendar' && <div className="flex justify-end items-center px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40"><button type="button" aria-haspopup="dialog" className="text-sm font-semibold px-3 py-1 rounded-full hover:underline" onClick={() => setToolsOpen(true)}>일정 도구</button></div>}
+          {activeSection === 'calendar' && (
+            <div className="flex items-center justify-between lg:justify-end gap-1 px-2 sm:px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
+              {/* PC 상단에 있는 이전·다음 버튼을 휴대폰에서도 같은 단위로 움직여요. */}
+              <div className="lg:hidden flex items-center gap-1 min-w-0 text-sm">
+                <button type="button" aria-label={`이전 ${period}`} onClick={handlePrev} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+                  <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                </button>
+                <button type="button" onClick={() => openDayPanel(selectedDate)} aria-label={`${formatMonthDay(selectedDate)} 일정 및 날짜 라벨 열기`}
+                  className="inline-flex min-h-9 items-center gap-1 px-1 font-semibold whitespace-nowrap rounded-full hover:underline">
+                  {formatMonthDay(selectedDate)}
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
+                </button>
+                <button type="button" aria-label={`다음 ${period}`} onClick={handleNext} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+                  <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                </button>
+              </div>
+              <button type="button" aria-haspopup="dialog" className="shrink-0 text-sm font-semibold px-2 py-1 max-lg:min-h-9 rounded-full hover:underline" onClick={() => setToolsOpen(true)}>일정 도구</button>
+            </div>
+          )}
           {toolsOpen && <CalendarTools initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personal.schedules : []} onChanged={reloadAfterChange} onClose={() => setToolsOpen(false)}/>}
           {(!store || saveError) && (
             <p role="alert" className="px-3 py-1.5 bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm">
@@ -1277,157 +1316,51 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               />
             </div>
           ) : (
-            <div key="main-calendar" className="flex-1 flex flex-col min-w-0 min-h-0 animate-view-enter">
-              {/* 작은 화면에서는 월간 달력 또는 하루 시간표를 써요. 날짜를 고르면 그날 상세를 열고 빈 칸에서 추가하면 입력 날짜를 미리 채워요. */}
-              <div key={`mobile-${viewMode}`} className="flex-1 flex flex-col min-h-0 md:hidden animate-view-enter">
-                {viewMode === 'month' ? (
-                  <MonthView
-                    dayLabels={visibleDayLabels}
-                    showHolidays={showHolidays}
-                    selectedDate={selectedDate}
-                    onSelectDate={(iso) => {
-                      setSelectedDate(iso)
-                      setSelectedEventId(null)
-                      setRightPanelOpen(true)
-                    }}
-                    events={filteredEvents}
-                    tasks={tasks}
-                    dailyCapacity={dailyCapacity}
-                    selectedEventId={selectedEventId}
-                    onSelectEvent={handleSelectEventAndFocus}
-                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
-                    onCreateOnDate={(iso) => openCreateModal(iso, 10)}
-                    onOpenScheduleForDate={(iso) => {
-                      setSelectedDate(iso)
-                      setSelectedEventId(null)
-                      setRightPanelOpen(true)
-                    }}
-                  />
-                ) : (
-                  <MobileDayView
-                    dayLabels={visibleDayLabels}
-                    showHolidays={showHolidays}
-                    selectedDate={selectedDate}
-                    onSelectDate={setSelectedDate}
-                    events={filteredEvents}
-                    tasks={tasks}
-                    visibleLayers={visibleLayers}
-                    dailyCapacity={dailyCapacity}
-                    selectedEventId={selectedEventId}
-                    onSelectEvent={handleSelectEventAndFocus}
-                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
-                    onCreateAtSlot={(iso, hr) => openCreateModal(iso, hr)}
-                    walkAdded={walkAdded}
-                    onAcceptSuggestedWalk={quickAddRecovery}
-                  />
-                )}
-              </div>
-
-              {/* 더 넓은 화면에는 주간 시간표도 있어요. 세 보기가 같은 filteredEvents를 받아도 시간을 그리는 방식은 달라요. */}
-              <div key={`desktop-${viewMode}`} className="hidden md:flex flex-1 flex-col min-h-0 animate-view-enter">
-                {viewMode === 'week' && (
-                  <WeekTimeGrid
-                    dayLabels={visibleDayLabels}
-                    showHolidays={showHolidays}
-                    selectedDate={selectedDate}
-                    onSelectDate={(iso) => {
-                      setSelectedDate(iso)
-                      setSelectedEventId(null)
-                    }}
-                    events={filteredEvents}
-                    tasks={tasks}
-                    visibleLayers={visibleLayers}
-                    dailyCapacity={dailyCapacity}
-                    selectedEventId={selectedEventId}
-                    onSelectEvent={handleSelectEventAndFocus}
-                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
-                    onCreateAtSlot={(iso, hr) => openCreateModal(iso, hr)}
-                    walkAdded={walkAdded}
-                    onAcceptSuggestedWalk={quickAddRecovery}
-                  />
-                )}
-                {viewMode === 'day' && (
-                  <MobileDayView
-                    dayLabels={visibleDayLabels}
-                    showHolidays={showHolidays}
-                    selectedDate={selectedDate}
-                    onSelectDate={(iso) => {
-                      setSelectedDate(iso)
-                      setSelectedEventId(null)
-                    }}
-                    events={filteredEvents}
-                    tasks={tasks}
-                    visibleLayers={visibleLayers}
-                    dailyCapacity={dailyCapacity}
-                    selectedEventId={selectedEventId}
-                    onSelectEvent={handleSelectEventAndFocus}
-                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
-                    onCreateAtSlot={(iso, hr) => openCreateModal(iso, hr)}
-                    walkAdded={walkAdded}
-                    onAcceptSuggestedWalk={quickAddRecovery}
-                  />
-                )}
-                {viewMode === 'month' && (
-                  <MonthView
-                    dayLabels={visibleDayLabels}
-                    showHolidays={showHolidays}
-                    selectedDate={selectedDate}
-                    onSelectDate={(iso) => {
-                      setSelectedDate(iso)
-                      setSelectedEventId(null)
-                    }}
-                    events={filteredEvents}
-                    tasks={tasks}
-                    dailyCapacity={dailyCapacity}
-                    selectedEventId={selectedEventId}
-                    onSelectEvent={handleSelectEventAndFocus}
-                    onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
-                    onCreateOnDate={(iso) => openCreateModal(iso, 10)}
-                    onOpenScheduleForDate={(iso) => {
-                      setSelectedDate(iso)
-                      setSelectedEventId(null)
-                      setRightPanelOpen(true)
-                    }}
-                  />
-                )}
-              </div>
+            <div key={viewMode} className="flex-1 flex flex-col min-w-0 min-h-0 animate-view-enter">
+              {viewMode === 'month' && (
+                <MonthView
+                  {...calendarProps}
+                  onSelectDate={isDesktop ? selectCalendarDate : openDayPanel}
+                  onCreateOnDate={(iso) => openCreateModal(iso, 10)}
+                  onOpenScheduleForDate={openDayPanel}
+                />
+              )}
+              {viewMode === 'week' && <WeekTimeGrid {...timeGridProps} />}
+              {viewMode === 'day' && <MobileDayView {...timeGridProps} />}
             </div>
           )}
 
-          {/* 선택한 날의 에너지 막대예요. 할 일 탭에서는 이 영역을 그리지 않아요. */}
-          {activeSection === 'calendar' && (
-            <BottomCapacityDock
-              selectedDate={selectedDate}
-              summary={selectedDaySummary}
-              dailyCapacity={dailyCapacity}
-              sidebarOpen={desktopSidebarOpen}
-              rightPanelOpen={rightPanelOpen}
-              walkAdded={walkAdded}
-              onAcceptSuggestedWalk={quickAddRecovery}
-              onQuickAddRecovery={quickAddRecovery}
-            />
-          )}
-
-          {/* 작은 화면에서 오른쪽 아래에 떠 있는 추가 버튼이에요. 탭에 따라 열리는 창과 위치가 바뀌어요. */}
-          <button
-            type="button"
-            onClick={() =>
-              activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)
-            }
-            aria-label={activeSection === 'tasks' ? '새 할 일' : '새 일정'}
-            className={`md:hidden fixed right-4 z-20 w-12 h-12 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-lg hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover hover:scale-105 active:scale-95 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] flex items-center justify-center ${
-              activeSection === 'tasks' ? 'bottom-5' : 'bottom-20'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-              {activeSection === 'tasks' ? 'add_task' : 'add'}
-            </span>
-          </button>
+          {/* 달력에서 하단 버튼을 별도 줄에 두어 작은 화면에서도 일정 위를 가리지 않아요. */}
+          <div className={activeSection === 'calendar' ? 'shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-3' : ''}>
+            {activeSection === 'calendar' && (
+              <BottomCapacityDock
+                selectedDate={selectedDate}
+                summary={selectedDaySummary}
+                dailyCapacity={dailyCapacity}
+                walkAdded={walkAdded}
+                onAcceptSuggestedWalk={quickAddRecovery}
+                onQuickAddRecovery={quickAddRecovery}
+              />
+            )}
+            <button
+              type="button"
+              onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}
+              aria-label={activeSection === 'tasks' ? '새 할 일' : '새 일정'}
+              className={`md:hidden shrink-0 w-12 h-12 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-lg hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover active:scale-95 transition-transform flex items-center justify-center ${
+                activeSection === 'tasks' ? 'fixed right-4 bottom-5 z-20' : ''
+              }`}
+            >
+              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+                {activeSection === 'tasks' ? 'add_task' : 'add'}
+              </span>
+            </button>
+          </div>
         </main>
 
         {/* 선택한 날과 일정 상세를 보여 줘요. 팀 보기면 readOnly를 켜고, 개인 보기의 라벨 선택·수정·삭제는 위의 함수들과 연결해요. */}
         {activeSection === 'calendar' && (
           <InspectorDrawer
+            overlayOpen={Boolean(eventPopup || eventModalOpen)}
             readOnly={scope === 'team'}
             selectedDate={selectedDate}
             dayEvents={selectedDayEvents}

@@ -241,7 +241,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* 오른쪽에는 여러 화면에서 공통으로 쓸 버튼과 설명 창을 놓아요. */}
-      <div className="flex items-center gap-1.5 md:gap-2 lg:gap-gutter-sm shrink-0 max-[520px]:justify-between max-[520px]:gap-0.5">
+      <div className="flex items-center gap-1 lg:gap-gutter-sm shrink-0 max-[520px]:justify-between max-[520px]:gap-0.5">
         {/* 좁은 화면일 때 따로 배치한 오늘 버튼도 같은 onToday를 사용해요. */}
         {activeSection === 'calendar' && (
           <button

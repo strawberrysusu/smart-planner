@@ -1,5 +1,5 @@
 // 이 파일 한눈에 보기: WeekTimeGrid.tsx
-// 넓은 화면의 '주' 보기에서 일주일 일정을 시간표로 그려요. PlannerApp.tsx에서 선택일과 표시할 일정을 받아요.
+// 모든 화면의 '주' 보기에서 일주일 일정을 시간표로 그려요. PlannerApp.tsx에서 선택일과 표시할 일정을 받아요.
 // 아침 6시부터 보이는 주에 09:30~10:30 회의가 있다면 어떻게 그릴까요?
 // ① getWeekDates로 이번 주 일요일부터 토요일까지 7개의 날짜를 만들어요.
 // ② slicesForDay로 날짜마다 실제로 걸치는 구간을 골라요. 종일 일정은 별도의 맨 위 줄에 놓아요.
@@ -10,7 +10,7 @@
 // 태그 속 {값}은 자바스크립트의 계산 결과를 써요. 조건 && <태그>는 조건이 참일 때만 그려요.
 
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
-import React from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
 import { getKoreanDay } from '../../krCalendarDays';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
@@ -61,6 +61,29 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
 }) => {
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const weekDates = getWeekDates(selectedDate);
+  const scroller = useRef<HTMLDivElement>(null);
+  const selectedHeader = useRef<HTMLButtonElement>(null);
+
+  // 작은 화면도 7일을 유지하고 선택한 열이 시간 눈금에 가려질 때만 가로로 이동해요.
+  useLayoutEffect(() => {
+    const viewport = scroller.current;
+    const day = selectedHeader.current;
+    if (!viewport || !day) return;
+    const reveal = () => {
+      const bounds = viewport.getBoundingClientRect();
+      const cell = day.getBoundingClientRect();
+      const timeWidth = day.parentElement?.firstElementChild?.clientWidth ?? 0;
+      const left = bounds.left + timeWidth;
+      if (cell.left < left || cell.right > bounds.right) {
+        viewport.scrollLeft += (cell.left + cell.right - left - bounds.right) / 2;
+      }
+    };
+    reveal();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [selectedDate]);
 
   // filter로 켜 둔 분류만 남겨요. Map은 이름으로 값을 찾는 표예요. 날짜 글자를 열쇠로 그날의 구간 목록을 꺼낼 수 있어요.
   const visibleEvents = events.filter((ev) => visibleLayers[ev.layer]);
@@ -82,141 +105,144 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   const showSuggestedWalk = !walkAdded && visibleLayers.recovery && weekDates.includes(SUGGESTED_WALK_EVENT.date);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
-      {/* 한 주의 날짜를 가로로 나열해요. 날짜를 누르면 부모에게 그 날짜 글자(iso)를 보내요. */}
-      <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface sticky top-14 md:top-16 z-20">
-        <div className="py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
-          <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            시간
-          </span>
-        </div>
+    <div ref={scroller} role="region" aria-label="주간 시간표" className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-contain bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div className="min-w-[680px] pb-2">
+        <div className="sticky top-0 z-40">
+          {/* 한 주의 날짜를 가로로 나열해요. 날짜를 누르면 부모에게 그 날짜 글자(iso)를 보내요. */}
+          <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">
+            <div className="sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
+              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                시간
+              </span>
+            </div>
 
-        {weekDates.map((iso, idx) => {
-          // getDate()는 며칠인지, getDay()는 무슨 요일인지 알려 줘요. 요일은 일요일 0부터 시작해요.
-          // 실제 오늘과 선택일을 구분하고 각 날짜의 공휴일·주말·예상 부담을 계산해요.
-          const d = parseIsoDate(iso);
-          const { isRed, holiday } = getKoreanDay(iso, showHolidays);
-          const badge = badges.get(iso);
-          const dateLabel = [formatFullDate(iso), holiday, badge?.name].filter(Boolean).join(' · ');
-          const dayNum = d.getDate();
-          const dayLabel = WEEKDAY_LABELS[d.getDay()];
-          const isToday = iso === TODAY_ISO;
-          const isSelected = iso === selectedDate;
-          const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
-          const tone = getSpoonMeterTone(summary, dailyCapacity);
+            {weekDates.map((iso, idx) => {
+              // getDate()는 며칠인지, getDay()는 무슨 요일인지 알려 줘요. 요일은 일요일 0부터 시작해요.
+              // 실제 오늘과 선택일을 구분하고 각 날짜의 공휴일·주말·예상 부담을 계산해요.
+              const d = parseIsoDate(iso);
+              const { isRed, holiday } = getKoreanDay(iso, showHolidays);
+              const badge = badges.get(iso);
+              const dateLabel = [formatFullDate(iso), holiday, badge?.name].filter(Boolean).join(' · ');
+              const dayNum = d.getDate();
+              const dayLabel = WEEKDAY_LABELS[d.getDay()];
+              const isToday = iso === TODAY_ISO;
+              const isSelected = iso === selectedDate;
+              const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
+              const tone = getSpoonMeterTone(summary, dailyCapacity);
 
-          // 소모보다 회복 계획이 많으면 음수로 보여 줘요. 예를 들어 2 소모와 3 회복은 -1이에요.
-          // 날짜와 숫자를 문장으로 합쳐 title과 화면 읽기 도구용 aria-label에 같이 써요.
-          const netStress = Math.round((summary.drain - summary.recovery) * 10) / 10;
-          const spoonText =
-            netStress < 0
-              ? `-${formatSpoonCount(Math.abs(netStress))}`
-              : formatSpoonCount(summary.netLoad);
+              // 소모보다 회복 계획이 많으면 음수로 보여 줘요. 예를 들어 2 소모와 3 회복은 -1이에요.
+              // 날짜와 숫자를 문장으로 합쳐 title과 화면 읽기 도구용 aria-label에 같이 써요.
+              const netStress = Math.round((summary.drain - summary.recovery) * 10) / 10;
+              const spoonText =
+                netStress < 0
+                  ? `-${formatSpoonCount(Math.abs(netStress))}`
+                  : formatSpoonCount(summary.netLoad);
 
-          const dateDescription = `${dateLabel} · ${tone.label} (${spoonText}/${dailyCapacity})`;
+              const dateDescription = `${dateLabel} · ${tone.label} (${spoonText}/${dailyCapacity})`;
 
-          return (
-            <button
-              key={iso}
-              type="button"
-              onClick={() => onSelectDate(iso)}
-              aria-label={dateDescription}
-              aria-current={isToday ? 'date' : undefined}
-              aria-pressed={isSelected}
-              title={dateDescription}
-              className={`py-2 px-1.5 lg:px-2 flex flex-col items-center gap-1 transition-colors ${
-                idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
-              } ${
-                isToday || isSelected
-                  ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low'
-                  : 'hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-low/60'
-              }`}
-            >
-              <div className="flex items-center gap-1 lg:gap-1.5">
-                <span
-                  className={`font-label text-label-sm ${isToday ? 'font-semibold' : ''} ${
-                    isRed ? 'kr-red-date' : isToday
-                      ? 'text-light-tertiary dark:text-dark-tertiary'
-                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+              return (
+                <button
+                  key={iso}
+                  ref={isSelected ? selectedHeader : undefined}
+                  type="button"
+                  onClick={() => onSelectDate(iso)}
+                  aria-label={dateDescription}
+                  aria-current={isToday ? 'date' : undefined}
+                  aria-pressed={isSelected}
+                  title={dateDescription}
+                  className={`py-2 px-1.5 lg:px-2 flex flex-col items-center gap-1 transition-colors ${
+                    idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
+                  } ${
+                    isToday || isSelected
+                      ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low'
+                      : 'hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-low/60'
                   }`}
                 >
-                  {dayLabel}
-                </span>
-                <span
-                  className={`font-title text-title-sm lg:text-title-md tabular-nums ${
-                    isToday
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink px-2 py-0.5 rounded-full text-title-sm'
-                      : isSelected
-                        ? 'ring-1 ring-light-ink dark:ring-dark-ink text-light-on-surface dark:text-dark-on-surface px-2 py-0.5 rounded-full text-title-sm'
-                        : 'text-light-on-surface dark:text-dark-on-surface'
-                  } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
+                  <div className="flex items-center gap-1 lg:gap-1.5">
+                    <span
+                      className={`font-label text-label-sm ${isToday ? 'font-semibold' : ''} ${
+                        isRed ? 'kr-red-date' : isToday
+                          ? 'text-light-tertiary dark:text-dark-tertiary'
+                          : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                      }`}
+                    >
+                      {dayLabel}
+                    </span>
+                    <span
+                      className={`font-title text-title-sm lg:text-title-md tabular-nums ${
+                        isToday
+                          ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink px-2 py-0.5 rounded-full text-title-sm'
+                          : isSelected
+                            ? 'ring-1 ring-light-ink dark:ring-dark-ink text-light-on-surface dark:text-dark-on-surface px-2 py-0.5 rounded-full text-title-sm'
+                            : 'text-light-on-surface dark:text-dark-on-surface'
+                      } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
+                    >
+                      {dayNum}
+                    </span>
+                  </div>
+
+                  <div className="w-full max-w-[68px] lg:max-w-[84px] flex items-center gap-1 lg:gap-1.5">
+                    <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
+                        style={{ width: `${summary.percent}%` }}
+                      />
+                    </div>
+                    <span className={`font-mono text-mono-sm tabular-nums ${tone.textClass}`}>
+                      {spoonText}
+                    </span>
+                  </div>
+                  {badge && <CustomDayBadge label={badge} />}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 맨 위 한 줄에는 종일 일정만 모아요. 날짜 아래 여러 건을 놓을 수 있어요. */}
+          <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">
+            <div className="sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-1.5 pr-2 lg:pr-gutter-sm flex items-center justify-end border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
+              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                종일
+              </span>
+            </div>
+
+            {weekDates.map((iso, idx) => {
+              const isWeekend = idx === 0 || idx === 6;
+              // 위에서 일곱 날짜를 하나씩 표에 넣었으니 이 날짜의 목록이 있다고 !로 타입 검사기에 알려요.
+              // 비어 있어도 []는 존재해요. filter는 그 안에서 isAllDay가 참인 항목만 모아요.
+              const allDayEvents = days.get(iso)!.filter(({ event }) => event.isAllDay);
+              return (
+                <div
+                  key={iso}
+                  className={`py-1 px-1 min-h-[28px] max-h-[18dvh] overflow-y-auto flex flex-col gap-1 ${
+                    idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
+                  } ${isWeekend ? 'bg-light-surface-bright dark:bg-dark-surface-bright' : ''}`}
                 >
-                  {dayNum}
-                </span>
-              </div>
-
-              <div className="w-full max-w-[68px] lg:max-w-[84px] flex items-center gap-1 lg:gap-1.5">
-                <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
-                    style={{ width: `${summary.percent}%` }}
-                  />
+                  {allDayEvents.map(({ event: ev }) => {
+                    const colorClasses = getEventColorClasses(ev);
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        {...quickMenu(ev)}
+                        onClick={() => onSelectEvent(ev, iso)}
+                        title={`${ev.title} · ${formatEventSchedule(ev)}`}
+                        className={`w-full min-h-7 shrink-0 text-left px-1.5 lg:px-2 py-0.5 rounded-sm font-label text-label-sm truncate hover:opacity-90 transition-opacity ${colorClasses.chip}`}
+                      >
+                        {ev.title}
+                      </button>
+                    );
+                  })}
                 </div>
-                <span className={`font-mono text-mono-sm tabular-nums ${tone.textClass}`}>
-                  {spoonText}
-                </span>
-              </div>
-              {badge && <CustomDayBadge label={badge} />}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 맨 위 한 줄에는 종일 일정만 모아요. 날짜 아래 여러 건을 놓을 수 있어요. */}
-      <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">
-        <div className="py-1.5 pr-2 lg:pr-gutter-sm flex items-center justify-end border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
-          <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-            종일
-          </span>
+              );
+            })}
+          </div>
         </div>
 
-        {weekDates.map((iso, idx) => {
-          const isWeekend = idx === 0 || idx === 6;
-          // 위에서 일곱 날짜를 하나씩 표에 넣었으니 이 날짜의 목록이 있다고 !로 타입 검사기에 알려요.
-          // 비어 있어도 []는 존재해요. filter는 그 안에서 isAllDay가 참인 항목만 모아요.
-          const allDayEvents = days.get(iso)!.filter(({ event }) => event.isAllDay);
-          return (
-            <div
-              key={iso}
-              className={`py-1 px-1 min-h-[28px] flex flex-col gap-1 justify-center ${
-                idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
-              } ${isWeekend ? 'bg-light-surface-bright dark:bg-dark-surface-bright' : ''}`}
-            >
-              {allDayEvents.map(({ event: ev }) => {
-                const colorClasses = getEventColorClasses(ev);
-                return (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    {...quickMenu(ev)}
-                    onClick={() => onSelectEvent(ev, iso)}
-                    title={`${ev.title} · ${formatEventSchedule(ev)}`}
-                    className={`w-full text-left px-1.5 lg:px-2 py-0.5 rounded-sm font-label text-label-sm truncate hover:opacity-90 transition-opacity ${colorClasses.chip}`}
-                  >
-                    {ev.title}
-                  </button>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* 실제 시간표예요. 마지막 눈금이 23:30까지라면 23시 칸만 30픽셀로 줄여요. */}
-      <div className="flex-1 overflow-y-auto pb-28">
+        {/* 실제 시간표예요. 마지막 눈금이 23:30까지라면 23시 칸만 30픽셀로 줄여요. */}
         <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] relative min-h-[1050px]">
           {/* 왼쪽 시각 눈금이에요. formatHour12h로 숫자 13을 '오후 1시'로 표시해요. */}
-          <div className="border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">
+          <div className="sticky left-0 z-30 border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">
             {hours.map((hr, i) => (
               <div
                 key={hr}

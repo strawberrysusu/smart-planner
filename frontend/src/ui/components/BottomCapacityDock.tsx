@@ -15,8 +15,6 @@ interface BottomCapacityDockProps {
   selectedDate: string;
   summary: DaySpoonSummary;
   dailyCapacity: number;
-  sidebarOpen: boolean;
-  rightPanelOpen: boolean;
   walkAdded: boolean;
   onAcceptSuggestedWalk: () => void;
   onQuickAddRecovery: () => void;
@@ -27,8 +25,6 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
   selectedDate,
   summary,
   dailyCapacity,
-  sidebarOpen,
-  rightPanelOpen,
   walkAdded,
   onAcceptSuggestedWalk,
   onQuickAddRecovery,
@@ -76,21 +72,21 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
   return (
     <>
       {/* 좁은 화면에는 날짜와 수치, 버튼을 한 줄에 맞춰요. 아래 넓은 화면에서도 같은 tone과 ratioLabel을 사용해요. */}
-      <div className="md:hidden fixed bottom-3 left-3 right-3 z-20 pointer-events-none">
-        <article className="pointer-events-auto px-3.5 py-2 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${tone.badgeClass}`}>
+      <div className="md:hidden min-w-0 flex-1">
+        <article className="px-2 sm:px-3.5 py-2 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <div className={`hidden min-[430px]:flex w-8 h-8 rounded-full items-center justify-center shrink-0 ${tone.badgeClass}`}>
               <span className="material-symbols-outlined material-symbols-filled text-[16px]" aria-hidden="true">
                 {batteryIcon}
               </span>
             </div>
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-title text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
+                <span className="font-title text-label-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap max-[410px]:hidden">
                   {mobileDateTitle}
                 </span>
                 <span className={`font-mono text-mono-sm tabular-nums whitespace-nowrap ${tone.textClass}`}>
-                  {ratioLabel}
+                  {ratioLabel}<span className="min-[410px]:hidden"> 스푼</span>
                 </span>
               </div>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
@@ -131,13 +127,9 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
         </article>
       </div>
 
-      {/* 큰 화면에서는 양옆 메뉴의 열림 여부에 맞춰 위치를 조절해요. summary.percent에 %를 붙인 값이 막대의 너비예요. */}
-      <div
-        className={`hidden md:flex fixed bottom-4 z-20 justify-center pointer-events-none transition-[left,right] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-          sidebarOpen ? 'left-[72px] lg:left-[272px]' : 'left-[72px]'
-        } ${rightPanelOpen ? 'right-4 md:right-[72px] lg:right-[336px]' : 'right-4 md:right-[72px] lg:right-[72px]'}`}
-      >
-        <article className="pointer-events-auto w-full max-w-3xl px-4 py-2 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg flex items-center justify-between gap-3">
+      {/* 달력과 같은 너비를 쓰면 양옆 메뉴를 접거나 펼칠 때 함께 맞춰져요. */}
+      <div className="hidden md:flex w-full justify-center">
+        <article className="w-full max-w-3xl px-4 py-2 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg flex items-center justify-between gap-3">
           <div className="flex items-center gap-gutter-sm lg:gap-gutter-md flex-1 min-w-0">
             <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-colors ${tone.badgeClass}`}>
               <span className="material-symbols-outlined material-symbols-filled text-[18px]" aria-hidden="true">
@@ -145,11 +137,11 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
               </span>
             </div>
             <div className="flex flex-col flex-1 min-w-0">
-              <div className="flex items-center gap-2 lg:gap-gutter-sm min-w-0">
+              <div className="flex items-center gap-2 lg:gap-gutter-sm min-w-0 overflow-hidden">
                 <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap shrink-0">
                   {dateTitle}
                 </span>
-                <div className="w-14 lg:w-16 h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden shrink-0">
+                <div className="hidden xl:block w-14 lg:w-16 h-2 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden shrink-0">
                   <div
                     className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
                     style={{ width: `${summary.percent}%` }}
@@ -158,7 +150,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
                 <span className={`font-mono text-mono-md tabular-nums whitespace-nowrap shrink-0 ${tone.textClass}`}>
                   {ratioLabel} 스푼
                 </span>
-                <span className={`hidden lg:inline font-label text-label-sm whitespace-nowrap shrink-0 ${tone.textClass}`}>
+                <span className={`hidden xl:inline font-label text-label-sm whitespace-nowrap shrink-0 ${tone.textClass}`}>
                   · {tone.label}
                 </span>
               </div>

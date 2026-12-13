@@ -63,7 +63,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   return (
     <div
       className={`flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-y-auto ${
-        flushBottom ? '' : 'pb-24'
+        flushBottom ? '' : 'pb-2'
       }`}
     >
       {/* 요일 목록을 map으로 하나씩 꺼내 제목을 만들어요. idx는 0부터 시작하니 0과 6이 일요일과 토요일이에요. */}
@@ -105,7 +105,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               key={cell.iso}
               onClick={() => onSelectDate(cell.iso)}
               onDoubleClick={() => onCreateOnDate(cell.iso)}
-              className={`min-h-[96px] lg:min-h-[116px] p-1.5 lg:p-2 border-b border-r border-light-outline-variant/70 dark:border-dark-outline-variant/70 flex flex-col gap-1 cursor-pointer transition-colors ${
+              className={`min-h-[96px] lg:min-h-[116px] p-1.5 max-sm:px-0.5 lg:p-2 border-b border-r border-light-outline-variant/70 dark:border-dark-outline-variant/70 flex flex-col gap-1 cursor-pointer transition-colors ${
                 (idx + 1) % 7 === 0 ? 'border-r-0' : ''
               } ${
                 !cell.inMonth
@@ -117,7 +117,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 isSelected ? 'ring-1 ring-inset ring-light-primary dark:ring-dark-primary' : ''
               }`}
             >
-              <div className="flex items-center justify-between gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-1 max-sm:gap-0.5">
                 {/* 날짜 버튼 클릭을 바깥 칸으로 전달하지 않도록 stopPropagation을 써요. 같은 클릭으로 날짜 선택이 두 번 불리지 않게 해요.
                     aria-current는 실제 오늘, aria-pressed는 선택 상태를 화면 읽기 도구에 알려 줘요. */}
                 <button
@@ -148,14 +148,14 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
                 {/* 소모나 회복 계획이 있을 때만 막대를 그려요. 회복량이 더 크면 -를 붙이고 나머지는 부담량/기준량으로 보여 줘요. */}
                 {hasActivity && (
-                  <div className="flex items-center gap-1 min-w-0">
+                  <div className="flex items-center gap-1 min-w-0 max-sm:w-full max-sm:justify-center">
                     <div className="hidden sm:block w-8 lg:w-10 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
                       <div
                         className={`h-full rounded-full ${tone.barGradientClass}`}
                         style={{ width: `${summary.percent}%` }}
                       />
                     </div>
-                    <span className={`font-mono text-[10px] lg:text-mono-sm tabular-nums ${tone.textClass}`}>
+                    <span className={`font-mono text-[10px] max-sm:text-[9px] lg:text-mono-sm tabular-nums truncate ${tone.textClass}`}>
                       {summary.drain - summary.recovery < 0
                         ? `-${formatSpoonCount(Math.abs(Math.round((summary.drain - summary.recovery) * 10) / 10))}`
                         : `${formatSpoonCount(summary.netLoad)}/${dailyCapacity}`}
@@ -190,11 +190,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           onSelectEvent(ev, cell.iso);
                         }}
                         title={`${ev.title} · ${formatEventSchedule(ev)}`}
-                        className={`w-full text-left px-1.5 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-start justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
+                        className={`w-full text-left px-1.5 max-sm:px-0.5 max-sm:min-h-7 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-start justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
                           isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                         }`}
                       >
-                        <span className="min-w-0 whitespace-normal break-words">{ev.title}</span>
+                        <span className="min-w-0 whitespace-normal break-words max-sm:line-clamp-2 max-sm:break-all">{ev.title}</span>
                         {member?.avatarText && (
                           <span className="hidden sm:inline font-mono text-[9px] opacity-80 shrink-0">
                             {member.avatarText}

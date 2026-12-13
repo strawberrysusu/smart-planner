@@ -117,3 +117,15 @@ for (const detail of [false, true]) {
     assert.equal(open.mock.callCount(), 0)
   })
 }
+
+test('접힌 사이드바도 원본 일정의 빠른 메뉴를 열고, 모바일 시트는 위에 열린 메뉴를 가두지 않는다', async t => {
+  const open = t.mock.fn()
+  await render({ rightPanelOpen: false, onOpenEventMenu: open })
+  const icon = doc.querySelector<TestElement>('button[aria-label="출장 상세 보기"]')!
+  assert.equal(contextClick(icon), false)
+  assert.equal(open.mock.calls[0].arguments[0], ev)
+  for (const overlayOpen of [false, true, false]) {
+    await render({ overlayOpen, onOpenEventMenu: open })
+    assert.equal(doc.querySelector('[role="dialog"]')!.getAttribute('aria-modal'), String(!overlayOpen))
+  }
+})
