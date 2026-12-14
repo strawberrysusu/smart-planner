@@ -7,8 +7,8 @@ test('빈 목록과 잘못된 개수에는 당첨자가 없고, 하나라면 반
   assert.equal(pickIndex(1), 0)
 })
 
-test('1~30칸에서 256개 입력을 전수 검사하면 모든 칸의 유효 입력 수가 같다', () => {
-  for (let count = 1; count <= 30; count++) {
+test('1~60칸에서 256개 입력을 전수 검사하면 모든 칸의 유효 입력 수가 같다', () => {
+  for (let count = 1; count <= 60; count++) {
     const hits = Array(count).fill(0)
     for (let byte = 0; byte < 256; byte++) {
       let draws = 0
@@ -52,9 +52,9 @@ test('landingAngle: 네 칸 중 3시 방향의 1번은 시계 방향으로 1710�
   assert.equal(landingAngle(-90, 4, 1), 1710)
 })
 
-test('landingAngle: 1~30개 모든 칸에서 연속 회전해도 네 바퀴 반 이상 다섯 바퀴 반 미만으로 당첨 칸 중심이 12시에 온다', () => {
+test('landingAngle: 1~60개 모든 칸에서 연속 회전해도 네 바퀴 반 이상 다섯 바퀴 반 미만으로 당첨 칸 중심이 12시에 온다', () => {
   let current = 0
-  for (let count = 1; count <= 30; count++) {
+  for (let count = 1; count <= 60; count++) {
     for (let winner = 0; winner < count; winner++) {
       const next = landingAngle(current, count, winner)
       const delta = next - current
@@ -69,7 +69,7 @@ test('landingAngle: 1~30개 모든 칸에서 연속 회전해도 네 바퀴 반 
 })
 
 test('landingAngle: 모든 출발 칸에서 네 바퀴 반 이상 도는 가장 가까운 시계 방향 목표에 멈춘다', () => {
-  for (let count = 1; count <= 30; count++) {
+  for (let count = 1; count <= 60; count++) {
     for (let from = 0; from < count; from++) {
       const current = landingAngle(0, count, from)
       for (let to = 0; to < count; to++) {
