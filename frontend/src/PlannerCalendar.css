@@ -182,3 +182,8 @@
   .planner-day-content :is(button, summary) { touch-action: manipulation; }
   .planner-agenda .schedule-list .text-button { min-height: 30px; padding-inline: 6px; }
 }
+
+@container planner-dates (max-width: 590px) {
+  .pentask-month .planner-event-time:not(.planner-all-day) { display: none; }
+  .pentask-month .planner-event { padding-inline: 2px; }
+}

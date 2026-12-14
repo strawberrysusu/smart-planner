@@ -6,6 +6,8 @@ import java.time.LocalTime;
 import java.util.List;
 import java.util.Objects;
 
+import org.hibernate.annotations.SQLRestriction;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -15,13 +17,14 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-// 시간이 있는 일정 하나 (schedules 표의 한 줄). 예: 12월 9일 14:00 치과.
+// 일정 하나 (schedules 표의 한 줄). 예: 12월 9일 14:00 치과.
 // 색인(index) 두 개로 빨리 찾는다
 // - idx_schedules_remind: 알림 작업이 "알릴 때가 됐는데 아직 처리하지 않은 일정"을 1분마다 찾는다
 // - idx_schedules_user_date: 내 캘린더·팀 캘린더가 "이 회원의 이 달 일정"을 찾는다. 이것이 없으면 표 전체를 다 읽어서,
 //   일정이 많아지면 MySQL 이 느려진다 (독립 리뷰 F6). 운영 DB 에는 ddl-auto 가 색인을 만들어 준다
 // 같은 회원의 같은 요청 번호(request_id)는 한 줄만 있을 수 있다 (uk_schedules_user_request). 요청 번호가 빈 줄(NULL)은 몇 개여도 된다
 @Entity
+@SQLRestriction("deleted_at is null")
 @Table(name = "schedules", indexes = {
         @Index(name = "idx_schedules_remind", columnList = "reminded_at, remind_at"),
         @Index(name = "idx_schedules_user_date", columnList = "user_id, schedule_date") },
@@ -37,6 +40,19 @@ public class Schedule {
     // 한 회원이 하루에 넣을 수 있는 일정 수, 모두 합쳐 가질 수 있는 일정 수 (끝없이 넣어 DB 를 채우는 일을 막는다)
     public static final int MAX_PER_DAY = 50;
     public static final int MAX_PER_USER = 5000;
+
+    public static final int MEMO_MAX = 500;
+    public static final int LOCATION_MAX = 100;
+
+    private Boolean allDay;
+
+    @Column(length = MEMO_MAX)
+    private String memo;
+
+    @Column(length = LOCATION_MAX)
+    private String location;
+
+    private LocalDateTime deletedAt;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -139,6 +155,29 @@ public class Schedule {
 
     public String getTitle() {
         return title;
+    }
+
+    public boolean isAllDay() {
+        return Boolean.TRUE.equals(allDay);
+    }
+
+    public String getMemo() {
+        return memo == null ? "" : memo;
+    }
+
+    public String getLocation() {
+        return location == null ? "" : location;
+    }
+
+    void setDetails(boolean allDay, String memo, String location) {
+        this.allDay = allDay;
+        this.memo = memo;
+        this.location = location;
+    }
+
+    void markDeleted(LocalDateTime now) {
+        deletedAt = now;
+        revision = getRevision() + 1;
     }
 
     public Integer getRemindMinutes() {

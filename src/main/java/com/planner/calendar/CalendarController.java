@@ -21,6 +21,7 @@ import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.CalendarResponses.DayLabelRequest;
 import com.planner.calendar.CalendarResponses.DayLabelResponse;
+import com.planner.calendar.CalendarResponses.RestoreRequest;
 import com.planner.calendar.CalendarResponses.ScheduleRequest;
 import com.planner.calendar.CalendarResponses.ScheduleResponse;
 import com.planner.calendar.CalendarService.ScheduleInput;
@@ -184,11 +185,60 @@ public class CalendarController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping("/api/schedules/search")
+    public ResponseEntity<?> search(@RequestParam(required = false) String q, HttpServletRequest httpRequest) {
+        String query = cleanOptional(q);
+        if (query == null || !Letters.hasVisible(query) || Letters.count(query) > Schedule.MEMO_MAX) {
+            return badRequest("검색어를 1~500자로 입력해 주세요.");
+        }
+        return ResponseEntity.ok(calendarService.search(LoginSession.getUserId(httpRequest), query));
+    }
+
+    @PostMapping("/api/schedules/restore")
+    public ResponseEntity<?> restore(@RequestBody RestoreRequest request, HttpServletRequest httpRequest) {
+        LocalDate date = DateTexts.parseDate(request.date());
+        if (date == null) {
+            return badRequest("날짜가 올바르지 않습니다.");
+        }
+        try {
+            Schedule restored = calendarService.restoreSchedule(LoginSession.getUserId(httpRequest), date);
+            return ResponseEntity.ok(ScheduleResponse.from(restored));
+        } catch (CalendarRuleException e) {
+            return ruleBroken(e);
+        }
+    }
+
+    private static String cleanOptional(String value) {
+        return value == null ? null : Letters.clean(value);
+    }
+
     // 일정 입력값 검사. 문제가 있으면 안내 문장을, 없으면 null 을 돌려준다
     private String validate(ScheduleRequest request) {
         if (request == null || DateTexts.parseDate(request.date()) == null) {
             return "날짜가 올바르지 않습니다.";
         }
+        if (request.memo() != null && Letters.count(Letters.clean(request.memo())) > Schedule.MEMO_MAX) {
+            return "메모는 500자 이하여야 합니다.";
+        }
+        if (request.location() != null && Letters.count(Letters.clean(request.location())) > Schedule.LOCATION_MAX) {
+            return "장소는 100자 이하여야 합니다.";
+        }
+        if (!request.allDay()) {
+            String error = validateTimes(request);
+            if (error != null) {
+                return error;
+            }
+        }
+        if (request.title() == null || !Letters.hasVisible(Letters.clean(request.title()))) {
+            return "일정 제목을 입력해 주세요.";
+        }
+        if (Letters.count(Letters.clean(request.title())) > 50) {
+            return "일정 제목은 50자 이하여야 합니다.";
+        }
+        return null;
+    }
+
+    private String validateTimes(ScheduleRequest request) {
         if (request.startTime() == null || request.startTime().isBlank()) {
             return "시작 시각을 입력해 주세요.";
         }
@@ -207,15 +257,6 @@ public class CalendarController {
                 return "끝나는 시각은 시작 시각과 달라야 합니다.";
             }
         }
-        // 제목은 보이지 않는 글자를 빼고 앞뒤 빈칸을 뗀 뒤(Letters.clean) 검사하고 그대로 저장한다.
-        // 빈칸·보이지 않는 글자로만 된 제목은 받지 않는다 (독립 리뷰 E5: 팀원에게 제목 없는 일정이 보였다)
-        if (request.title() == null || !Letters.hasVisible(Letters.clean(request.title()))) {
-            return "일정 제목을 입력해 주세요.";
-        }
-        // 글자 수는 사람이 보는 글자로 센다 (Letters 참고)
-        if (Letters.count(Letters.clean(request.title())) > 50) {
-            return "일정 제목은 50자 이하여야 합니다.";
-        }
         // 알림은 비워 두거나(알림 없음) 정해 둔 값 중 하나여야 한다
         if (request.remindMinutes() != null && !Schedule.REMIND_CHOICES.contains(request.remindMinutes())) {
             return "알림 시각을 다시 골라 주세요.";
@@ -226,7 +267,8 @@ public class CalendarController {
     // 검사를 통과한 글자 값을 날짜·시각 값으로 바꾼다
     private ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe);
+                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe,
+                request.allDay(), cleanOptional(request.memo()), cleanOptional(request.location()));
     }
 
     // 끝나는 시각이 비어 있으면 null

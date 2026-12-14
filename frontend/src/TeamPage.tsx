@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
-import { continuedRange, koreanDate, monthKey, schedulesOn, showsOn, timeRange, todayKey } from './dates'
+import { addDays, continuedRange, endsNextDay, koreanDate, monthKey, schedulesOn, timeRange, todayKey } from './dates'
 import { colorOf } from './labelColors'
 import { letterLimit } from './letters'
 import MonthGrid from './MonthGrid'
 import MonthNav from './MonthNav'
+import './TeamGrid.css'
 import type { Member, MemberMonth, Team, TeamMonth } from './types'
 
 // 한 칸에 보여 줄 팀원 라벨 수. 넘으면 "+2" 처럼 줄여 보여 준다
 const MAX_TAGS = 3
+const MAX_SUMMARIES = 2
 
 // 팀에 들어가기 전에, 그리고 팀 화면에서 보여 주는 공유 안내
 const SHARING_NOTICE =
@@ -460,6 +462,38 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
   // 보고 있는 달의 답만 그린다 (다른 달로 넘긴 직후에는 예전 달의 답이 남아 있다)
   const shown = data !== null && data.month === viewMonth ? data : null
 
+  const detail = useRef<HTMLElement>(null)
+  const summaries = useMemo(() => {
+    const days = new Map<string, { member: MemberMonth; count: number }[]>()
+    for (const member of shown?.members ?? []) {
+      const counts = new Map<string, number>()
+      function countDay(day: string) {
+        counts.set(day, (counts.get(day) ?? 0) + 1)
+      }
+      for (const schedule of member.schedules) {
+        countDay(schedule.date)
+        if (endsNextDay(schedule)) countDay(addDays(schedule.date, 1))
+      }
+      for (const [day, count] of counts) {
+        const rows = days.get(day) ?? []
+        rows.push({ member, count })
+        days.set(day, rows)
+      }
+    }
+    return days
+  }, [shown])
+
+  function selectDay(key: string) {
+    setSelected(key)
+    requestAnimationFrame(() => {
+      const panel = detail.current
+      if (!panel) return
+      panel.scrollTop = 0
+      panel.focus({ preventScroll: true })
+      panel.scrollIntoView({ block: window.matchMedia('(min-width: 1024px)').matches ? 'nearest' : 'start' })
+    })
+  }
+
   // 한 팀원의 그 날짜 라벨 (없으면 undefined)
   function labelOn(member: MemberMonth, key: string) {
     const dayLabel = member.dayLabels.find((d) => d.date === key)
@@ -484,14 +518,14 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
       {shown === null && loadError === '' && <p className="sub">불러오는 중...</p>}
 
       {shown !== null && (
-        <div className="calendar-layout">
+        <div className="calendar-layout team-grid">
           <section aria-label="팀 달력">
             <MonthGrid
               year={year}
               month={month}
               selected={selected}
               today={today}
-              onSelect={setSelected}
+              onSelect={selectDay}
               describe={(key) => {
                 const names = shown.members
                   .map((member) => {
@@ -499,16 +533,22 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
                     return label ? `${member.nickname} ${label.name}` : null
                   })
                   .filter((text) => text !== null)
-                return `${koreanDate(key)}${names.length > 0 ? `, ${names.join(', ')}` : ''}`
+                const counts = summaries.get(key)?.map(({ member, count }) => `${member.nickname}: ${count}개 일정`) ?? []
+                return [koreanDate(key), ...names, ...counts].join(', ')
               }}
               renderCell={(key) => {
                 const tags = shown.members
                   .map((member) => ({ member, label: labelOn(member, key) }))
                   .filter((item) => item.label !== undefined)
-                // 그날 시작하는 일정 + 전날 밤에 시작해 그날 새벽까지 이어지는 일정 (dates.ts 의 showsOn, 개인 달력과 같은 규칙)
-                const hasSchedule = shown.members.some((member) => member.schedules.some((s) => showsOn(s, key)))
+                const rows = summaries.get(key) ?? []
                 return (
                   <>
+                    {rows.slice(0, MAX_SUMMARIES).map(({ member, count }) => (
+                      <span key={member.userId} className="team-count" title={`${member.nickname}: ${count}개 일정`}>
+                        <span className="team-count-name">{member.nickname}</span>: {count}<span className="team-count-unit">개 일정</span>
+                      </span>
+                    ))}
+                    {rows.length > MAX_SUMMARIES && <span className="more">+{rows.length - MAX_SUMMARIES}명</span>}
                     {tags.slice(0, MAX_TAGS).map(({ member, label }) => {
                       const color = colorOf(label!.color)
                       return (
@@ -525,14 +565,13 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
                       )
                     })}
                     {tags.length > MAX_TAGS && <span className="more">+{tags.length - MAX_TAGS}</span>}
-                    {hasSchedule && <span className="dot" aria-hidden="true"></span>}
                   </>
                 )
               }}
             />
           </section>
 
-          <section className="panel day-panel" aria-labelledby="team-day-title">
+          <section ref={detail} tabIndex={-1} className="panel day-panel" aria-labelledby="team-day-title">
             <h2 id="team-day-title">{koreanDate(selected)}</h2>
             <ul className="team-day">
               {shown.members.map((member) => {
@@ -557,7 +596,7 @@ function TeamCalendar({ team, meId, onMembers, onTeamChanged }: TeamCalendarProp
                         {/* 남의 "나만 보기" 일정은 번호(id)가 오지 않아서 순서로 구분한다 */}
                         {schedules.map(({ schedule: s, continued }, i) => (
                           <li key={`${continued ? 'c' : 'o'}-${s.id ?? `hidden-${i}`}`} className={continued ? 'continued' : undefined}>
-                            <span className="time">{continued ? continuedRange(s) : timeRange(s)}</span>
+                            <span className="time">{s.allDay ? '종일' : continued ? continuedRange(s) : timeRange(s)}</span>
                             <span className={s.privateToMe && member.userId !== meId ? 'schedule-title hidden-title' : 'schedule-title'}>
                               {s.title}
                               {/* 내 "나만 보기" 일정: 나에게는 제목이 보이지만 팀원에게는 가려져 있다는 표시 */}

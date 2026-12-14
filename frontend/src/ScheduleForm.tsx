@@ -1,6 +1,5 @@
 import type { AddFormValues } from './addForm'
-import { letterLimit } from './letters'
-import { PrivateCheck, RemindSelect, TITLE_MAX } from './ScheduleFields'
+import { ScheduleFields } from './ScheduleFields'
 
 type Props = {
   values: AddFormValues // 쓰고 있는 값 (CalendarPage 가 쥐고 있다)
@@ -9,11 +8,12 @@ type Props = {
   busy: boolean // 저장하는 동안 true. 입력과 버튼을 막는다
   hidden: boolean // 일정을 고치는 동안 true (칸을 숨기지만 입력한 값은 그대로 둔다)
   onAdd: () => void
+  submitLabel?: string
 }
 
 // 고른 날짜에 일정 넣기 칸. 값은 CalendarPage 가 쥐고 있어서, 달력을 다시 받아 와도(다른 탭에서 라벨이 지워진 것을 알았을 때 등)
 // 쓰던 제목이 사라지지 않는다. 예전에는 이 칸이 값을 쥐고 있어서 달력을 다시 그릴 때 같이 지워졌다 (Codex 3차 3번)
-function ScheduleForm({ values, onChange, error, busy, hidden, onAdd }: Props) {
+function ScheduleForm({ values, onChange, error, busy, hidden, onAdd, submitLabel = '일정 추가' }: Props) {
   function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
     onAdd()
@@ -21,43 +21,7 @@ function ScheduleForm({ values, onChange, error, busy, hidden, onAdd }: Props) {
 
   return (
     <form className="schedule-form" onSubmit={submit} noValidate hidden={hidden}>
-      <div className="time-row">
-        <label>
-          시작
-          <input
-            type="time"
-            value={values.startTime}
-            disabled={busy}
-            onChange={(event) => onChange({ ...values, startTime: event.target.value })}
-          />
-        </label>
-        <label>
-          끝 (없어도 돼요, 시작보다 이르면 다음 날)
-          <input
-            type="time"
-            value={values.endTime}
-            disabled={busy}
-            onChange={(event) => onChange({ ...values, endTime: event.target.value })}
-          />
-        </label>
-      </div>
-      <label>
-        제목
-        {/* 50자까지 (서버와 같은 셈: 이모지·𠮷 도 한 글자, letters.ts 의 letterLimit) */}
-        <input
-          type="text"
-          value={values.title}
-          placeholder="예: 치과, 팀 회의"
-          disabled={busy}
-          {...letterLimit(values.title, TITLE_MAX, (title) => onChange({ ...values, title }))}
-        />
-      </label>
-      <RemindSelect
-        value={values.remindMinutes}
-        onChange={(remindMinutes) => onChange({ ...values, remindMinutes })}
-        disabled={busy}
-      />
-      <PrivateCheck value={values.privateToMe} onChange={(privateToMe) => onChange({ ...values, privateToMe })} disabled={busy} />
+      <ScheduleFields values={values} onChange={onChange} busy={busy} />
       {/* 추가하다 실패한 까닭은 이 칸 바로 아래에 보인다. 예전에는 일정 목록 위에 떠서, 휴대폰에서는 화면 밖이라 보이지 않았다 (독립 리뷰 C11) */}
       {error !== '' && (
         <p className="error" role="alert">
@@ -65,7 +29,7 @@ function ScheduleForm({ values, onChange, error, busy, hidden, onAdd }: Props) {
         </p>
       )}
       <button type="submit" className="btn-primary" disabled={busy}>
-        일정 추가
+        {submitLabel}
       </button>
     </form>
   )

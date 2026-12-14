@@ -1,0 +1,21 @@
+.planner-toolbar-row { display: flex; align-items: center; gap: 12px; width: 100%; }
+.planner-batch-status { color: #21664c; font-size: 13px; margin: 6px 0; }
+.planner-inspector { scroll-margin-top: var(--shell-header-height); }
+@container planner-dates (max-width: 885px) {
+  .planner-more-full { display: none; }
+}
+@media (max-width: 1090px) {
+  .planner-toolbar-row, #calendar-toolbar .planner-toolbar-row .page-head { gap: 6px; }
+}
+@media (max-width: 900px) {
+  .planner-toolbar-row { justify-content: space-between; }
+}
+@media (max-width: 374px) {
+  #calendar-toolbar .planner-toolbar-row h1 { font-size: 18px; }
+  #calendar-toolbar .planner-toolbar-row .month-nav { gap: 0; }
+}
+@media (min-width: 901px) and (max-width: 960px) {
+  #calendar-toolbar .planner-toolbar-row .month-nav { gap: 0; }
+  #calendar-toolbar .planner-toolbar-row .month-nav .icon-button { width: 28px; }
+  #calendar-toolbar .planner-toolbar-row h1 { font-size: 20px; }
+}

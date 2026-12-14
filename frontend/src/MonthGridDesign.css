@@ -46,7 +46,7 @@
   min-height: 31px;
 }
 
-.pentask-month .days { grid-auto-rows: 1fr; }
+.pentask-month .days { grid-auto-rows: minmax(var(--week-height, 120px), 1fr); }
 
 .pentask-month .cell {
   position: relative;
@@ -55,11 +55,13 @@
   align-items: flex-start;
   justify-content: flex-start;
   min-width: 0;
-  min-height: 5.25rem;
+  min-height: 0;
+  contain: size;
+  overflow: hidden;
   box-sizing: border-box;
-  gap: 3px;
+  gap: 2px;
   margin: 0;
-  padding: 8px clamp(3px, .55vw, 9px);
+  padding: 6px clamp(3px, .55vw, 9px);
   border: 0;
   border-top: 1px solid var(--cal-rule);
   border-radius: 0;
@@ -126,14 +128,6 @@
   }
 }
 
-/* Only the personal calendar opts in to viewport-sized weeks; the shared
-   team grid can remain as short (or as tall) as its member tags require. */
-@media (min-width: 900px) {
-  .planner-grid-stage .pentask-month {
-    min-height: var(--planner-grid-height, clamp(30rem, calc(100dvh - 10rem), 65rem));
-  }
-}
-
 .pentask-month .planner-event {
   display: block;
   flex: none;
@@ -148,14 +142,22 @@
   background: var(--planner-event-color, #385c6d);
   font-size: 11px;
   font-weight: 500;
-  line-height: 1.4;
+  line-height: 14px;
   text-align: left;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .pentask-month .planner-event-time { margin-right: .3em; opacity: .9; }
-.pentask-month .planner-event-more { font-size: 11px; color: var(--cal-muted); }
+.pentask-month .planner-event-more {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--cal-muted);
+}
 
 .pentask-mini { min-width: 0; width: 100%; box-sizing: border-box; }
 .pentask-mini .mini-header { display: flex; align-items: center; gap: 2px; }
@@ -193,11 +195,12 @@
 }
 .pentask-mini .mini-outside { color: var(--cal-soft); }
 
-@media (max-width: 600px) {
+@media (max-width: 700px) {
+  .pentask-month { --week-height: 72px; }
   .pentask-month .weekdays > div { min-height: 26px; }
-  .pentask-month .cell { min-height: 4rem; padding: 4px 2px; gap: 2px; }
+  .pentask-month .cell { padding: 4px 2px; }
   .pentask-month .cell-day { width: 21px; height: 21px; margin: 0; font-size: 12px; }
   .pentask-month .planner-event { padding: 2px 3px; font-size: 10px; }
-  .pentask-month .planner-event-time { display: none; }
+  .pentask-month .planner-event-time:not(.planner-all-day) { display: none; }
   .pentask-month .planner-event-more { font-size: 10px; }
 }

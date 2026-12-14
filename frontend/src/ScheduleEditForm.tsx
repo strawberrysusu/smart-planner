@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { letterLimit } from './letters'
-import { PrivateCheck, RemindSelect, TITLE_MAX, type ScheduleEditValues } from './ScheduleFields'
+import type { AddFormValues } from './addForm'
+import { ScheduleFields, type ScheduleEditValues } from './ScheduleFields'
 import type { Schedule } from './types'
 
 type Props = {
@@ -13,18 +13,23 @@ type Props = {
 // 일정 고치기 칸. 일정 목록의 그 줄이 이 칸으로 바뀐다
 function ScheduleEditForm({ schedule, busy, onSave, onCancel }: Props) {
   const [date, setDate] = useState(schedule.date)
-  const [startTime, setStartTime] = useState(schedule.startTime)
-  const [endTime, setEndTime] = useState(schedule.endTime ?? '')
-  const [title, setTitle] = useState(schedule.title)
-  const [remind, setRemind] = useState(schedule.remindMinutes)
-  const [privateToMe, setPrivateToMe] = useState(schedule.privateToMe)
+  const [values, setValues] = useState<AddFormValues>(() => ({
+    startTime: schedule.startTime,
+    endTime: schedule.endTime ?? '',
+    title: schedule.title,
+    remindMinutes: schedule.allDay ? null : schedule.remindMinutes,
+    privateToMe: schedule.privateToMe,
+    allDay: schedule.allDay,
+    location: schedule.location ?? '',
+    memo: schedule.memo ?? '',
+  }))
   // 이 칸을 열 때의 판 번호. 칸의 값이 이 판에서 시작했다는 표시로 같이 보낸다.
   // 그사이 다른 탭·다른 기기에서 이 일정을 고쳤으면 서버의 판 번호가 달라서 저장되지 않는다(409)
   const [revision] = useState(schedule.revision)
 
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
-    await onSave({ date, startTime, endTime, title, remindMinutes: remind, privateToMe, revision })
+    await onSave({ ...values, date, revision })
   }
 
   return (
@@ -33,22 +38,7 @@ function ScheduleEditForm({ schedule, busy, onSave, onCancel }: Props) {
         날짜
         <input type="date" value={date} disabled={busy} onChange={(event) => setDate(event.target.value)} />
       </label>
-      <div className="time-row">
-        <label>
-          시작
-          <input type="time" value={startTime} disabled={busy} onChange={(event) => setStartTime(event.target.value)} />
-        </label>
-        <label>
-          끝 (없어도 돼요)
-          <input type="time" value={endTime} disabled={busy} onChange={(event) => setEndTime(event.target.value)} />
-        </label>
-      </div>
-      <label>
-        제목
-        <input type="text" value={title} disabled={busy} {...letterLimit(title, TITLE_MAX, setTitle)} />
-      </label>
-      <RemindSelect value={remind} onChange={setRemind} disabled={busy} />
-      <PrivateCheck value={privateToMe} onChange={setPrivateToMe} disabled={busy} />
+      <ScheduleFields values={values} onChange={setValues} busy={busy} />
       <div className="button-row">
         <button type="submit" className="btn-primary" disabled={busy}>
           저장

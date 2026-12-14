@@ -20,6 +20,38 @@ import jakarta.persistence.LockModeType;
 // schedules 표에서 읽고 쓰는 창구
 public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
 
+    @Query("""
+            select s from Schedule s where s.userId = :userId and (
+                locate(lower(:q), lower(s.title)) > 0 or locate(lower(:q), lower(s.memo)) > 0
+                or locate(lower(:q), lower(s.location)) > 0)
+            order by s.scheduleDate, s.startTime, s.id
+            """)
+    List<Schedule> search(@Param("userId") Long userId, @Param("q") String q);
+
+    // 일반 조회는 @SQLRestriction으로 삭제분을 제외한다. 복원과 만료 정리만 직접 조회한다.
+    @Query(value = """
+            select id from schedules where user_id = :userId and schedule_date = :day and deleted_at >= :since
+            order by deleted_at desc, id desc limit 1 for update
+            """, nativeQuery = true)
+    Optional<Long> latestDeleted(@Param("userId") Long userId, @Param("day") LocalDate day,
+            @Param("since") LocalDateTime since);
+
+    @Modifying
+    @Query(value = """
+            update schedules set deleted_at = null,
+                reminded_at = case when reminded_at is null and remind_at < :now then :now else reminded_at end
+            where user_id = :userId and id = :id and deleted_at is not null
+            """, nativeQuery = true)
+    int restore(@Param("userId") Long userId, @Param("id") Long id, @Param("now") LocalDateTime now);
+
+    @Modifying
+    @Query(value = "delete from schedules where user_id = :userId and deleted_at < :since", nativeQuery = true)
+    void purgeExpired(@Param("userId") Long userId, @Param("since") LocalDateTime since);
+
+    @Query(value = "select count(*) from schedules where user_id = :userId and request_id = :requestId"
+            + " and deleted_at is not null", nativeQuery = true)
+    long countDeletedRequest(@Param("userId") Long userId, @Param("requestId") String requestId);
+
     // 한 회원의 기간 안 일정을 날짜, 시작 시각 순서로
     List<Schedule> findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(
             Long userId, LocalDate start, LocalDate end);

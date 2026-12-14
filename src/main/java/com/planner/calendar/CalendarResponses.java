@@ -29,12 +29,13 @@ public final class CalendarResponses {
     // remindMinutes = 시작 몇 분 전에 알릴지 (없으면 null), privateToMe = "나만 보기" 일정인지,
     // revision = 판 번호 (화면이 고치기·지우기 때 그대로 돌려보낸다)
     public record ScheduleResponse(Long id, String date, String startTime, String endTime, String title,
-            Integer remindMinutes, boolean privateToMe, long revision) {
+            Integer remindMinutes, boolean privateToMe, long revision, boolean allDay, String memo, String location) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return new ScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
-                    schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision());
+                    schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
+                    schedule.isAllDay(), schedule.getMemo(), schedule.getLocation());
         }
     }
 
@@ -42,7 +43,7 @@ public final class CalendarResponses {
     // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"이 들어가고 일정 번호(id)도 보내지 않는다(null). 시간은 보인다.
     // 번호가 그대로면, 공유일 때 본 일정이 나중에 "나만 보기"로 바뀌어도 같은 번호로 어디로 옮겼는지 알아볼 수 있었다 (독립 리뷰 D12)
     public record TeamScheduleResponse(Long id, String date, String startTime, String endTime, String title,
-            boolean privateToMe) {
+            boolean privateToMe, boolean allDay) {
 
         public static final String HIDDEN_TITLE = "비공개 일정";
 
@@ -51,7 +52,7 @@ public final class CalendarResponses {
             boolean hidden = schedule.isPrivateToMe() && !schedule.getUserId().equals(viewerId);
             return new TeamScheduleResponse(hidden ? null : schedule.getId(), schedule.getScheduleDate().toString(),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
-                    hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe());
+                    hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe(), schedule.isAllDay());
         }
     }
 
@@ -65,7 +66,14 @@ public final class CalendarResponses {
     // 고칠 때는 privateToMe 와 revision(화면이 받은 판 번호)이 꼭 있어야 한다. 빠지면 400 이다
     // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
     public record ScheduleRequest(String date, String startTime, String endTime, String title,
-            Integer remindMinutes, Boolean privateToMe, Long revision, String requestId) {
+            Integer remindMinutes, Boolean privateToMe, Long revision, String requestId,
+            Boolean allDay, String memo, String location) {
+        public ScheduleRequest {
+            allDay = Boolean.TRUE.equals(allDay);
+        }
+    }
+
+    public record RestoreRequest(String date) {
     }
 
 }

@@ -9,6 +9,9 @@ export type AddFormValues = {
   title: string
   remindMinutes: number | null
   privateToMe: boolean
+  allDay: boolean
+  memo: string
+  location: string
 }
 
 // 서버에 보내는 값: 위의 값 + 날짜
@@ -17,7 +20,26 @@ export type AddSent = AddFormValues & { date: string }
 // 탭에 맡겨 두는 칸 (drafts.ts 의 SCHEDULE_DRAFT). pending = 보냈는데 성공을 확인하지 못한 추가 (같은 내용으로 다시 보내면 같은 요청 번호)
 export type AddDraft = { values: AddFormValues; pending: PendingRequest<AddSent> | null }
 
-export const EMPTY_ADD_FORM: AddFormValues = { startTime: '09:00', endTime: '', title: '', remindMinutes: null, privateToMe: false }
+export const EMPTY_ADD_FORM: AddFormValues = {
+  startTime: '09:00',
+  endTime: '',
+  title: '',
+  remindMinutes: null,
+  privateToMe: false,
+  allDay: false,
+  memo: '',
+  location: '',
+}
+
+export function setAllDay(values: AddFormValues, allDay: boolean): AddFormValues {
+  return {
+    ...values,
+    allDay,
+    startTime: allDay ? '00:00' : EMPTY_ADD_FORM.startTime,
+    endTime: '',
+    remindMinutes: null,
+  }
+}
 
 // 맡겨 둔 값이 위 모양인지 보고, 아니면 빈 칸 (탭 저장소의 값은 그대로 믿지 않는다)
 export function readAddDraft(value: unknown): AddDraft {
@@ -48,25 +70,38 @@ function readValues(value: unknown): AddFormValues | null {
   }
   const v = value as Record<string, unknown>
   const remind = v.remindMinutes
+  const { allDay = false, memo = '', location = '' } = v
   if (
     typeof v.startTime !== 'string' ||
     typeof v.endTime !== 'string' ||
     typeof v.title !== 'string' ||
     typeof v.privateToMe !== 'boolean' ||
+    typeof allDay !== 'boolean' ||
+    typeof memo !== 'string' ||
+    typeof location !== 'string' ||
     (remind !== null && typeof remind !== 'number')
   ) {
     return null
   }
-  return {
+  const values = {
     startTime: v.startTime,
     endTime: v.endTime,
     title: v.title,
     remindMinutes: remind as number | null,
     privateToMe: v.privateToMe,
+    allDay,
+    memo,
+    location,
   }
+  return allDay ? setAllDay(values, true) : values
 }
 
-// 추가에 성공한 뒤의 칸: 제목과 끝나는 시각만 비우고(예전과 같다), 시작 시각·알림·나만 보기는 그대로 둔다
+// 시간 지정 일정의 시작 시각·알림과 나만 보기 설정은 다음 추가에도 유지한다.
 export function clearedAfterAdd(values: AddFormValues): AddFormValues {
-  return { ...values, title: '', endTime: '' }
+  return {
+    ...EMPTY_ADD_FORM,
+    startTime: values.allDay ? EMPTY_ADD_FORM.startTime : values.startTime,
+    remindMinutes: values.allDay ? null : values.remindMinutes,
+    privateToMe: values.privateToMe,
+  }
 }

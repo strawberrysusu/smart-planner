@@ -1,4 +1,4 @@
-import type { User } from './api'
+import type { User } from './api.ts'
 
 // 서버와 주고받는 캘린더·팀 값의 모양. 서버의 CalendarResponses, TeamResponses 와 같은 모양이다
 
@@ -23,7 +23,10 @@ export type Schedule = {
   date: string
   startTime: string
   endTime: string | null
+  allDay: boolean
   title: string
+  memo: string
+  location: string
   remindMinutes: number | null
   privateToMe: boolean
   revision: number
@@ -36,6 +39,7 @@ export type TeamSchedule = {
   date: string
   startTime: string
   endTime: string | null
+  allDay: boolean
   title: string
   privateToMe: boolean
 }

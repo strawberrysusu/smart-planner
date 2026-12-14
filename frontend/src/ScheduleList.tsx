@@ -43,17 +43,19 @@ function ScheduleList({ entries, editingId, busy, onEdit, onCancelEdit, onSave, 
                 <span className="nowrap">{CONTINUED_FROM}</span> <span className="nowrap">~ {s.endTime}</span>
               </span>
             ) : (
-              <span className="time">{timeRange(s)}</span>
+              <span className="time">{s.allDay ? '종일' : timeRange(s)}</span>
             )}
             <span className="schedule-title">
               {s.title}
+              {s.location && <span className="schedule-detail">장소: {s.location}</span>}
+              {s.memo && <span className="schedule-detail">메모: {s.memo}</span>}
               {/* 이어지는 일정은 언제 시작했는지 알려 준다. 알림은 시작하는 날의 것이라 여기서는 보이지 않는다 */}
               {continued && (
                 <span className="remind">
                   {koreanDate(s.date)} {s.startTime}에 시작
                 </span>
               )}
-              {!continued && s.remindMinutes !== null && <span className="remind">알림 {remindText(s.remindMinutes)}</span>}
+              {!continued && !s.allDay && s.remindMinutes !== null && <span className="remind">알림 {remindText(s.remindMinutes)}</span>}
               {s.privateToMe && <span className="remind">나만 보기 (팀원에게는 비공개 일정)</span>}
             </span>
             <button

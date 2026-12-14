@@ -15,10 +15,20 @@ import type { ScheduleEditValues } from './ScheduleFields'
 import ScheduleForm from './ScheduleForm'
 import ScheduleList from './ScheduleList'
 import type { DayLabel, MonthData, Schedule } from './types'
+import BatchDates from './BatchDates'
+import { registerBatch, type BatchSelection } from './batchRegistration'
+import CalendarTools from './CalendarTools'
 import './PlannerCalendar.css'
+import './CalendarActions.css'
 
 const compactSidebar = '(max-width: 1099px)'
-const maxVisibleEvents = 3
+const emptyBatch: BatchSelection = { dates: [], labelId: null }
+const smallScreen = '(max-width: 700px)'
+function watchSmallScreen(notify: () => void) {
+  const media = window.matchMedia(smallScreen)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
+}
 function watchWidth(notify: () => void) {
   const media = window.matchMedia(compactSidebar)
   media.addEventListener('change', notify)
@@ -40,6 +50,12 @@ function PlannerIcon({ name, size = 18 }: { name: 'left' | 'right' | 'plus' | 'c
 // 화면 조각은 DayLabelPicker(라벨 고르기), ScheduleList(일정 목록·고치기 칸), ScheduleForm(일정 추가 칸)이 그린다
 function CalendarPage() {
   const today = todayKey()
+  const small = useSyncExternalStore(watchSmallScreen, () => window.matchMedia(smallScreen).matches, () => false)
+  const maxVisibleEvents = small ? 1 : 3
+  const [context, setContext] = useState<{ date: string; x: number; y: number } | null>(null)
+  const [batch, setBatch] = useState<BatchSelection>(emptyBatch)
+  const [batchNotice, setBatchNotice] = useState('')
+  const closeContext = useCallback(() => setContext(null), [])
   const [year, setYear] = useState(() => Number(today.slice(0, 4)))
   const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
   const [selected, setSelected] = useState(today)
@@ -291,6 +307,28 @@ function CalendarPage() {
   // 같은 번호라서 서버가 먼저 만든 일정을 돌려준다. 같은 일정이 두 개 생기지 않는다 (독립 리뷰 C3)
   async function addSchedule() {
     const values: AddFormValues = addDraft.values
+    setBatchNotice('')
+    if (batch.dates.length) {
+      setBusy(true)
+      setAddError('')
+      setPanelError('')
+      startChange()
+      try {
+        const result = await registerBatch(batch, values, (message) => window.confirm(message))
+        if (result.failed.length) {
+          setBatch({ ...batch, dates: result.failed })
+          setAddError(result.message)
+        } else {
+          setBatch(emptyBatch)
+          if (batch.labelId === null) changeAddDraft({ values: clearedAfterAdd(values), pending: null })
+          setBatchNotice(result.message || '선택한 ' + batch.dates.length + '일에 등록했어요.')
+        }
+      } finally {
+        setBusy(false)
+        finishChange(true)
+      }
+      return
+    }
     const pending = pendingRequest(addDraft.pending, { ...values, date: selected })
     changeAddDraft({ values, pending })
     setBusy(true)
@@ -368,10 +406,10 @@ function CalendarPage() {
     return true
   }
 
-  // 일정 지우기. 먼저 한 번 묻는다 (휴대폰에서 바로 옆의 "고치기"를 누르려다 잘못 누르는 일이 있다. 되돌리기는 없다 — 독립 리뷰 C10).
+  // 일정 지우기. 먼저 한 번 묻는다 (휴대폰에서 바로 옆의 "고치기"를 누르려다 잘못 누르는 일이 있다. 삭제한 날짜에서 복원할 수 있다 — 독립 리뷰 C10).
   // 화면이 받은 판 번호를 같이 보낸다
   async function deleteSchedule(schedule: Schedule) {
-    if (!window.confirm(`'${schedule.title}' 일정을 지울까요? 지우면 되돌릴 수 없어요.`)) {
+    if (!window.confirm(`'${schedule.title}' 일정을 지울까요? 시작 날짜에서 30일 이내에 복원할 수 있어요.`)) {
       return
     }
     setBusy(true)
@@ -396,7 +434,23 @@ function CalendarPage() {
   const editingShown = editingId !== null && dayEntries.some((entry) => entry.schedule.id === editingId)
   const editingLost = editingId !== null && data !== null && !editingShown
 
-  const monthNav = <MonthNav year={year} month={month} onChange={showMonth} onToday={goToday} disabled={busy} />
+  const [pendingDetail, setPendingDetail] = useState('')
+  useEffect(() => {
+    if (!pendingDetail || !data || !pendingDetail.startsWith(data.month)) return
+    const frame = requestAnimationFrame(() => {
+      if (selected === pendingDetail) dayBox.current?.scrollIntoView({ block: 'start' })
+      setPendingDetail('')
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [pendingDetail, data, selected])
+  const monthNav = <div className="planner-toolbar-row">
+    <MonthNav year={year} month={month} onChange={showMonth} onToday={goToday} disabled={busy} />
+    <CalendarTools selected={selected} busy={busy} context={context} onClose={closeContext} onJump={(date) => {
+      selectDay(date)
+      if (date.startsWith(monthKey(year, month))) reloadMonth(false)
+      if (small) setPendingDetail(date)
+    }} />
+  </div>
   const dayTitle = koreanDate(selected)
   const activeLabel = selectedLabel ? labelById(selectedLabel.labelId) : undefined
   const labelCounts = new Map<number, number>()
@@ -466,8 +520,17 @@ function CalendarPage() {
           </aside>
 
           <section className="planner-month-pane" aria-label="달력">
-            <div className="planner-grid-stage">
-              <MonthGrid year={year} month={month} selected={selected} today={today} disabled={busy} onSelect={selectDay}
+            <div className="planner-grid-stage" onContextMenu={(event) => {
+              const date = (event.target as HTMLElement).closest<HTMLElement>('[data-date]')?.dataset.date
+              if (!date || busy) return
+              event.preventDefault()
+              setContext({ date, x: event.clientX, y: event.clientY })
+            }}>
+              <MonthGrid year={year} month={month} selected={selected} today={today} disabled={busy} onSelect={(key) => {
+                  selectDay(key)
+                  if (small && data.schedules.some((s) => showsOn(s, key))) setPendingDetail(key)
+                  else if (!small) dayBox.current?.querySelector('.planner-day-content')?.scrollTo(0, 0)
+                }}
                 describe={(key) => {
                   const dayLabel = dayLabelOf(key)
                   const label = dayLabel ? labelById(dayLabel.labelId) : undefined
@@ -482,12 +545,14 @@ function CalendarPage() {
                   return <>
                     {label && color && <span className="planner-date-label" style={{ color: color.fg, background: color.bg }} title={label.name}>{label.name}</span>}
                     {entries.slice(0, maxVisibleEvents).map(({ schedule, continued }) => {
-                      const time = continued ? `~${schedule.endTime}` : schedule.startTime
+                      const time = schedule.allDay ? '종일' : continued ? `~${schedule.endTime}` : schedule.startTime
                       return <span key={schedule.id} className="planner-event" style={{ '--planner-event-color': color?.fg ?? '#315d62' } as CSSProperties} title={`${continued ? '전날부터 ' : ''}${time} ${schedule.title}`}>
-                        <span className="planner-event-time">{time}</span> <span className="planner-event-title">{schedule.title}</span>
+                        <span className={schedule.allDay ? 'planner-event-time planner-all-day' : 'planner-event-time'}>{time}</span> <span className="planner-event-title">{schedule.title}</span>
                       </span>
                     })}
-                    {entries.length > maxVisibleEvents && <span className="planner-event-more">+{entries.length - maxVisibleEvents}개 더보기</span>}
+                    {entries.length > maxVisibleEvents && <span className="planner-event-more">
+                      +{entries.length - maxVisibleEvents}개<span className="planner-more-full">의 일정이 있습니다</span>
+                    </span>}
                   </>
                 }}
               />
@@ -527,7 +592,15 @@ function CalendarPage() {
               {/* 편집 중에는 숨기기만 한다. 기존 추가 초안 및 요청 번호를 유지한다. */}
               <details className="planner-detail-card planner-add-card" ref={addBox} hidden={editingShown} open>
                 <summary><span><PlannerIcon name="plus" size={17} />일정 추가</span></summary>
-                <ScheduleForm values={addDraft.values} onChange={(values) => { changeAddDraft({ values, pending: addDraft.pending }); setAddError('') }} error={addError} busy={busy} hidden={editingShown} onAdd={addSchedule} />
+                <BatchDates selected={selected} labels={data.labels} busy={busy} value={batch}
+                  onChange={(next) => { setBatch(next); setBatchNotice(''); setAddError('') }} />
+                {batchNotice && <p className="planner-batch-status" role="status">{batchNotice}</p>}
+                {batch.labelId !== null ? <div className="schedule-form">
+                  {addError && <p className="error" role="alert">{addError}</p>}
+                  <button className="btn-primary" type="button" disabled={busy} onClick={addSchedule}>
+                    선택한 {batch.dates.length}일에 라벨 붙이기
+                  </button>
+                </div> : <ScheduleForm submitLabel={batch.dates.length ? '선택한 ' + batch.dates.length + '일에 일정 등록' : undefined} values={addDraft.values} onChange={(values) => { changeAddDraft({ values, pending: addDraft.pending }); setAddError('') }} error={addError} busy={busy} hidden={editingShown} onAdd={addSchedule} />}
               </details>
             </div>
           </aside>

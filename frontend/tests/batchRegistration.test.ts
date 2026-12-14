@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict'
+import { afterEach, test } from 'node:test'
+import { EMPTY_ADD_FORM } from '../src/addForm.ts'
+import { setCurrentUserId } from '../src/api.ts'
+import { registerBatch } from '../src/batchRegistration.ts'
+
+const originalFetch = globalThis.fetch
+const form = { ...EMPTY_ADD_FORM, title: '야간', memo: '인수인계', location: '본사', allDay: true, startTime: '00:00' }
+const [a, b, c] = ['2026-12-30', '2026-12-31', '2027-01-01']
+const selection = { dates: [c, b, a, b], labelId: null }
+const conflict = () => Response.json({ message: '변경됨' }, { status: 409 })
+
+afterEach(() => {
+  globalThis.fetch = originalFetch
+  setCurrentUserId(null)
+})
+
+test('중복 날짜 제거, 폼 전체 전달, 원래 목록 재시도도 미완료 날짜에만 같은 번호 사용', async () => {
+  setCurrentUserId(1)
+  const sent: { date: string; requestId: string }[] = []
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, '/api/schedules')
+    assert.equal(init?.method, 'POST')
+    const body = JSON.parse(String(init?.body))
+    sent.push(body)
+    return sent.length === 2 ? conflict() : Response.json(body)
+  }
+  const first = await registerBatch(selection, form)
+  assert.deepEqual(first.failed, [b])
+  assert.match(first.message, /변경됨/)
+  assert.equal(new Set(sent.map(item => item.requestId)).size, 3)
+  assert.deepEqual(sent[0], { ...form, date: a, requestId: sent[0].requestId })
+  assert.deepEqual((await registerBatch(selection, form)).failed, [])
+  assert.deepEqual(sent.map(item => item.date), [a, b, c, b])
+  assert.equal(sent[1].requestId, sent[3].requestId)
+  await registerBatch({ ...selection, dates: [b] }, form)
+  assert.notEqual(sent[4].requestId, sent[1].requestId)
+})
+
+test('연결 끊김 뒤 미전송 날짜도 반환하고 재시도 시 요청번호 보존, 내용 변경 시 새 번호', async () => {
+  setCurrentUserId(2)
+  const ids: string[] = []
+  globalThis.fetch = async (_, init) => {
+    const body = JSON.parse(String(init?.body))
+    ids.push(body.requestId)
+    if (ids.length === 2 || ids.length === 3) throw new Error('offline')
+    return Response.json(body)
+  }
+  const { failed } = await registerBatch(selection, form)
+  assert.deepEqual(failed, [b, c])
+  await registerBatch({ dates: failed, labelId: null }, form)
+  assert.equal(ids[1], ids[2])
+  await registerBatch({ dates: failed, labelId: null }, { ...form, memo: '변경' })
+  assert.notEqual(ids[2], ids[3])
+})
+
+test('월별 조회 후 교체 취소 시 쓰기 없음, 승인 시 동일 라벨 건너뛰고 충돌 날짜만 반환', async () => {
+  setCurrentUserId(3)
+  const puts: unknown[] = []
+  const reads: string[] = []
+  const prompts: string[] = []
+  const confirmReplace = (message: string) => prompts.push(message) > 1
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'GET') {
+      const month = String(url).split('=')[1]
+      reads.push(month)
+      return Response.json({ month, labels: [{ id: 5 }], dayLabels: month === '2026-12'
+        ? [{ date: a, labelId: 5 }, { date: b, labelId: 2 }] : [] })
+    }
+    puts.push([init?.method, url, JSON.parse(String(init?.body))])
+    return String(url).endsWith(b) ? conflict() : Response.json({ date: c, labelId: 5 })
+  }
+  const value = { ...selection, labelId: 5 }
+  assert.deepEqual((await registerBatch(value, form, confirmReplace)).failed, [a, b, c])
+  assert.deepEqual(reads, ['2026-12', '2027-01'])
+  assert.deepEqual(puts, [])
+  assert.ok(prompts[0].includes(b) && !prompts[0].includes(a))
+  assert.deepEqual((await registerBatch(value, form, confirmReplace)).failed, [b])
+  assert.deepEqual(puts, [
+    ['PUT', `/api/day-labels/${b}`, { labelId: 5, previousLabelId: 2 }],
+    ['PUT', `/api/day-labels/${c}`, { labelId: 5, previousLabelId: 0 }],
+  ])
+})
+
+test('겹친 제출과 처리 중 계정 변경은 추가 쓰기를 막는다', async () => {
+  setCurrentUserId(4)
+  let calls = 0
+  globalThis.fetch = async () => {
+    calls++
+    await Promise.resolve()
+    setCurrentUserId(5)
+    return Response.json({ date: a })
+  }
+  const first = registerBatch(selection, form)
+  const second = registerBatch(selection, form)
+  assert.match((await second).message, /등록 중/)
+  assert.deepEqual((await first).failed, [a, b, c])
+  assert.equal(calls, 1)
+})

@@ -38,6 +38,7 @@ export default function MonthGrid({ year, month, selected, today, onSelect, rend
               key={cell.key}
               type="button"
               className={isSelected ? 'cell selected' : 'cell'}
+              data-date={cell.key}
               aria-label={describe(cell.key)}
               aria-pressed={isSelected}
               aria-current={isToday ? 'date' : undefined}

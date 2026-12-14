@@ -35,6 +35,8 @@ import com.planner.user.UserRepository;
 @Service
 public class CalendarService {
 
+    private static final int RESTORE_DAYS = 30;
+
     private final UserRepository userRepository;
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
@@ -53,7 +55,19 @@ public class CalendarService {
 
     // 일정을 만들거나 고칠 때 쓰는 값 (컨트롤러가 검사하고 글자를 날짜·시각으로 바꾼 뒤)
     public record ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes, boolean privateToMe) {
+            Integer remindMinutes, boolean privateToMe, boolean allDay, String memo, String location) {
+        public ScheduleInput(LocalDate date, LocalTime startTime, LocalTime endTime, String title,
+                Integer remindMinutes, boolean privateToMe) {
+            this(date, startTime, endTime, title, remindMinutes, privateToMe, false, null, null);
+        }
+
+        public ScheduleInput {
+            if (allDay) {
+                startTime = LocalTime.MIDNIGHT;
+                endTime = null;
+                remindMinutes = null;
+            }
+        }
     }
 
     // 한 달 치 내 캘린더: 내 라벨 목록, 그 달의 날짜 라벨, 그 달의 일정.
@@ -166,16 +180,16 @@ public class CalendarService {
             if (earlier.isPresent()) {
                 return new Created(earlier.get(), false);
             }
+            if (scheduleRepository.countDeletedRequest(userId, requestId) > 0) {
+                throw new CalendarRuleException(HttpStatus.CONFLICT, "이미 삭제한 일정입니다. 복원해 주세요.");
+            }
         }
         checkReminderNotPast(Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes()));
-        checkRoomOn(userId, input.date());
-        if (scheduleRepository.countByUserId(userId) >= Schedule.MAX_PER_USER) {
-            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
-                    "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
-        }
-        Schedule saved = scheduleRepository.save(new Schedule(userId, input.date(), input.startTime(), input.endTime(),
-                input.title(), input.remindMinutes(), input.privateToMe(), requestId));
-        return new Created(saved, true);
+        checkCapacity(userId, input.date());
+        Schedule schedule = new Schedule(userId, input.date(), input.startTime(), input.endTime(),
+                input.title(), input.remindMinutes(), input.privateToMe(), requestId);
+        schedule.setDetails(input.allDay(), input.memo(), input.location());
+        return new Created(scheduleRepository.save(schedule), true);
     }
 
     // 같은 요청 번호로 먼저 만든 일정 (DB 의 "한 번호 한 줄" 약속에 걸린 뒤 다시 찾을 때). 없으면 null
@@ -204,6 +218,7 @@ public class CalendarService {
         }
         schedule.update(input.date(), input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
+        schedule.setDetails(input.allDay(), input.memo(), input.location());
         // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
         return schedule;
     }
@@ -211,7 +226,37 @@ public class CalendarService {
     // 내 일정을 지운다. 고치기와 같은 순서로 확인한다 (없으면 404, 판 번호가 다르면 409)
     @Transactional
     public void deleteSchedule(Long userId, Long id, long revision) {
-        scheduleRepository.delete(lockMySchedule(userId, id, revision));
+        lockUser(userId);
+        Schedule schedule = lockMySchedule(userId, id, revision);
+        LocalDateTime now = LocalDateTime.now(clock);
+        scheduleRepository.purgeExpired(userId, now.minusDays(RESTORE_DAYS));
+        schedule.markDeleted(now);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ScheduleResponse> search(Long userId, String query) {
+        return scheduleRepository.search(userId, query).stream().map(ScheduleResponse::from).toList();
+    }
+
+    @Transactional
+    public Schedule restoreSchedule(Long userId, LocalDate date) {
+        lockUser(userId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        Long id = scheduleRepository.latestDeleted(userId, date, now.minusDays(RESTORE_DAYS))
+                .orElseThrow(() -> new CalendarRuleException(HttpStatus.NOT_FOUND, "이 날짜에 복원할 일정이 없습니다."));
+        checkCapacity(userId, date);
+        if (scheduleRepository.restore(userId, id, now) != 1) {
+            throw new CalendarRuleException(HttpStatus.CONFLICT, "이미 복원한 일정입니다.");
+        }
+        return scheduleRepository.findByIdAndUserId(id, userId).orElseThrow();
+    }
+
+    private void checkCapacity(Long userId, LocalDate date) {
+        checkRoomOn(userId, date);
+        if (scheduleRepository.countByUserId(userId) >= Schedule.MAX_PER_USER) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
+        }
     }
 
     // 알릴 시각이 이미 지났으면 400. 예전에는 받아 두고 1분 알림 작업이 처리하게 했는데, 지난 시각의 알림이
