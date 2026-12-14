@@ -51,9 +51,7 @@ interface SidebarContentProps {
   calendarScope?: 'personal' | 'team';
   teamName?: string | null;
   onChangeScope?: (scope: 'personal' | 'team') => void;
-  onOpenPanel?: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'settings') => void;
-  onLogout?: () => void;
-  vocaUrl?: string;
+  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'settings') => void;
   onCloseDrawer?: () => void;
   drawerCloseButton?: React.Ref<HTMLButtonElement>;
   isDrawer?: boolean;
@@ -88,8 +86,6 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   teamName = null,
   onChangeScope,
   onOpenPanel,
-  onLogout,
-  vocaUrl = '',
   onCloseDrawer,
   drawerCloseButton,
   isDrawer = false,
@@ -148,7 +144,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   };
 
   return (
-    <div className="flex flex-col gap-gutter-md h-full">
+    <div className="planner-sidebar-content flex flex-col gap-gutter-md h-full min-h-0">
       {/* 좁은 화면을 덮어 펼친 메뉴(isDrawer)에서만 로고와 닫기 단추를 넣어요. */}
       {isDrawer && (
         <div className="flex items-center justify-between">
@@ -170,7 +166,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
       )}
 
       {/* 어느 탭인지 보고 할 일 또는 일정 추가 창을 열어요. onCloseDrawer?.()는 닫기 함수가 있을 때에만 실행해요. */}
-      <div className="flex flex-col gap-gutter-sm shrink-0">
+      <div className="planner-sidebar-create flex flex-col gap-gutter-sm shrink-0">
         <button
           type="button"
           onClick={() => {
@@ -192,6 +188,99 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           <span>{activeSection === 'tasks' ? '새 할 일' : '새 일정'}</span>
         </button>
       </div>
+
+      {activeSection === 'calendar' && (
+        <section aria-label={`${formatYearMonth(miniMonthAnchor)} 미니 캘린더`} className="flex flex-col gap-gutter-xs shrink-0">
+          <div className="flex items-center justify-between px-gutter-xs">
+            <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+              {formatYearMonth(miniMonthAnchor)}
+            </h2>
+            <div className="flex items-center gap-gutter-xs">
+              <button
+                type="button"
+                onClick={() => shiftMiniMonth(-1)}
+                aria-label="이전 달"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  chevron_left
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => shiftMiniMonth(1)}
+                aria-label="다음 달"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-y-0.5 text-center">
+            {/* 일요일이 0, 토요일이 6이에요. 요일 이름을 차례로 그리면서 주말은 다른 색을 써요. */}
+            {WEEKDAY_SHORT_LABELS.map((d, dIdx) => (
+              <span
+                key={`${d}-${dIdx}`}
+                className={`font-label text-label-sm py-0.5 ${
+                  dIdx === 0 || dIdx === 6
+                    ? 'kr-red-date'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                }`}
+              >
+                {d}
+              </span>
+            ))}
+
+            {monthCells.map((cell, idx) => {
+              // 선택일·오늘·선택한 주·휴일을 각각 판별해요. 예를 들어 오늘이 일요일이면서 선택일인 경우도 있어요.
+              const isSelected = cell.iso === selectedDate;
+              const isToday = cell.iso === today;
+              const inActiveWeek = activeWeekSet.has(cell.iso);
+              const colIdx = idx % 7;
+              const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
+              const dateLabel = formatMonthDay(cell.iso) + (holiday ? `, ${holiday}` : '');
+
+              // idx를 7로 나눈 나머지로 그 주의 몇 번째 칸인지 찾아요. 선택한 주의 맨 왼쪽과 오른쪽 끝만 둥글게 해요.
+              let weekBg = '';
+              if (inActiveWeek) {
+                weekBg = 'bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80';
+                if (colIdx === 0) weekBg += ' rounded-l-full';
+                if (colIdx === 6) weekBg += ' rounded-r-full';
+              }
+
+              return (
+                <div key={cell.iso} className={`flex items-center justify-center ${weekBg}`}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSelectDate(cell.iso);
+                      onCloseDrawer?.();
+                    }}
+                    aria-label={dateLabel}
+                    title={holiday ? dateLabel : undefined}
+                    aria-pressed={isSelected}
+                    aria-current={isToday ? 'date' : undefined}
+                    className={`w-7 h-7 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
+                      isToday
+                        ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-semibold'
+                        : cell.inMonth
+                          ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                          : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                    } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''} ${
+                      isSelected && !isToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
+                    } ${isRed && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
+                  >
+                    {cell.dayNum}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 개인 / 팀 달력 전환 */}
       <div className="flex flex-col gap-1 shrink-0">
@@ -225,7 +314,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
               groups
             </span>
-            {teamName ? '팀 달력' : '팀'}
+            팀 달력
           </button>
         </div>
         {calendarScope === 'team' && teamName && (
@@ -235,297 +324,164 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
         )}
       </div>
 
-      {/* 팀 관리부터 설정까지는 화면 안에서 열고, 학습 링크는 새 탭으로 열어요. */}
-      {onOpenPanel && (
-        <nav aria-label="더 보기" className="flex flex-col gap-0.5 shrink-0">
-          {/* 한 줄에 기능 이름, 표시 글자, 아이콘 이름을 담았어요. map으로 줄마다 버튼을 만들고 첫 값을 부모에게 넘겨요.
-              예를 들어 '면접 연습'을 누르면 onOpenPanel('interview')를 통해 InterviewPage로 이어져요. */}
-          {(
-            [
-              ['team', '팀 관리', 'group_add'],
-              ['goals', '목표', 'flag'],
-              ['interview', '면접 연습', 'record_voice_over'],
-              ['recommend', '추천', 'casino'],
-              ['settings', '설정', 'settings'],
-            ] as const
-          ).map(([panel, label, icon]) => (
-            <button
-              key={panel}
-              type="button"
-              onClick={() => {
-                onOpenPanel(panel);
-                onCloseDrawer?.();
-              }}
-              className="w-full px-2.5 py-1.5 rounded-md flex items-center gap-2 text-left font-body text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
-            >
-              <span className="material-symbols-outlined text-[17px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
-                {icon}
-              </span>
-              {label}
-            </button>
-          ))}
-          {/* 자바 체험은 이 사이트 안에 있어요. 아래 단어 학습 주소의 설정 여부와 관계없이 보여요. */}
-          <a
-            href="/java-practice.html"
-            target="_blank"
-            rel="noopener noreferrer"
-            title="새 탭에서 열기"
-            className="w-full px-2.5 py-1.5 rounded-md flex items-center gap-2 font-body text-body-sm text-light-primary dark:text-dark-primary hover:bg-light-primary-soft dark:hover:bg-dark-primary-soft focus-visible:outline-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary transition-colors"
-          >
-            <span className="material-symbols-outlined text-[17px]" aria-hidden="true">code</span>
-            자바 체험 학습
-            <span className="material-symbols-outlined text-[15px] ml-auto" aria-hidden="true">open_in_new</span>
-          </a>
-          {/* 빌드할 때 단어 학습 주소가 들어온 경우에만 새 탭으로 가는 링크를 만들어요. */}
-          {vocaUrl !== '' && (
-            <a
-              href={vocaUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="w-full px-2.5 py-1.5 rounded-md flex items-center gap-2 text-left font-body text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
-            >
-              <span className="material-symbols-outlined text-[17px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
-                menu_book
-              </span>
-              단어 학습
-            </a>
-          )}
-          {onLogout && (
-            <button
-              type="button"
-              onClick={onLogout}
-              className="w-full px-2.5 py-1.5 rounded-md flex items-center gap-2 text-left font-body text-body-sm text-light-error dark:text-dark-error hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors"
-            >
-              <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                logout
-              </span>
-              로그아웃
-            </button>
-          )}
-        </nav>
-      )}
-
-      {/* 위쪽 공통 메뉴 뒤에서 두 화면이 갈라져요. 할 일은 아래의 전체·중요·목록 선택을, 달력은 미니 달력과 필터를 써요. */}
-      {activeSection === 'tasks' ? (
-        <div key="sidebar-tasks" className="flex-1 flex flex-col gap-gutter-md min-h-0 animate-view-enter">
-          {/* '전체 할 일'은 all, '중요'는 starred를 부모에게 알려요. 이 값은 TasksView가 표시할 일을 거르는 데도 쓰여요. */}
-          <section aria-label="할 일 보기" className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => {
-                onChangeListFilter('all');
-                onCloseDrawer?.();
-              }}
-              className={`w-full px-3 py-2 rounded-full flex items-center justify-between text-left transition-colors ${
-                activeListFilter === 'all'
-                  ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                  : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 font-label text-label-md">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  checklist
-                </span>
-                <span>전체 할 일</span>
-              </span>
-              <span className="font-mono text-mono-sm tabular-nums opacity-85">
-                {taskSummary.completed}/{taskSummary.total}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                onChangeListFilter('starred');
-                onCloseDrawer?.();
-              }}
-              className={`w-full px-3 py-2 rounded-full flex items-center justify-between text-left transition-colors ${
-                activeListFilter === 'starred'
-                  ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                  : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-              }`}
-            >
-              <span className="flex items-center gap-2.5 font-label text-label-md">
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  star
-                </span>
-                <span>중요</span>
-              </span>
-              <span className="font-mono text-mono-sm tabular-nums opacity-85">
-                {taskSummary.starred}
-              </span>
-            </button>
-          </section>
-
-          {/* 목록마다 한 줄씩 만들어요. 할 일의 listId가 목록의 id와 같은 항목만 해당 목록에 들어가요. */}
-          <section aria-label="할 일 목록" className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2 min-h-0 overflow-y-auto">
-            <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface px-1">
-              목록 ({taskLists.length})
-            </h2>
-            <div className="flex flex-col gap-1.5">
-              {taskLists.map((list) => {
-                const listTasks = tasks.filter((t) => t.listId === list.id);
-                const done = listTasks.filter((t) => t.completed).length;
-                const total = listTasks.length;
-                // 3개 중 2개 완료라면 2 ÷ 3 × 100을 반올림해 67%예요. 0개라면 나눗셈을 시도하지 않고 0%로 둬요.
-                const pct = total === 0 ? 0 : Math.round((done / total) * 100);
-                const active = activeListFilter === list.id;
-                const barTint =
-                  list.color === 'tertiary'
-                    ? 'bg-light-tertiary dark:bg-dark-tertiary'
-                    : list.color === 'secondary'
-                      ? 'bg-light-secondary dark:bg-dark-secondary'
-                      : 'bg-light-primary dark:bg-dark-primary';
-
-                return (
-                  <button
-                    key={list.id}
-                    type="button"
-                    onClick={() => {
-                      onChangeListFilter(list.id);
-                      onCloseDrawer?.();
-                    }}
-                    className={`w-full px-2.5 py-2 rounded-md text-left flex flex-col gap-1.5 transition-colors border ${
-                      active
-                        ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high border-light-ink dark:border-dark-ink text-light-on-surface dark:text-dark-on-surface'
-                        : 'bg-light-surface-container-lowest/70 dark:bg-dark-surface-container/60 border-transparent text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-lowest dark:hover:bg-dark-surface-container-high'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-body text-body-md font-medium truncate">
-                        {list.title}
-                      </span>
-                      <span className="font-mono text-mono-sm tabular-nums opacity-85 shrink-0">
-                        {done}/{total}
-                      </span>
-                    </div>
-                    <div className="w-full h-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${barTint}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 위에서 구한 전체 통계를 재사용해요. 끝낸 것과 남은 것을 나누고 남은 일의 양수 스푼만 더했어요. */}
-          <article className="mt-auto p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
-            <header className="flex items-center gap-gutter-sm">
-              <span
-                className="material-symbols-outlined material-symbols-filled text-[20px] text-light-tertiary dark:text-dark-tertiary"
-                aria-hidden="true"
+      <div key={activeSection} className="planner-sidebar-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-gutter-md pr-0.5">
+        {onOpenPanel && (
+          <nav aria-label="더 보기" className="grid grid-cols-2 gap-1 shrink-0">
+            {(
+              [
+                ['team', '팀 관리', 'group_add'],
+                ['goals', '목표', 'flag'],
+                ['recommend', '추천', 'casino'],
+                ['settings', '설정', 'settings'],
+              ] as const
+            ).map(([panel, label, icon]) => (
+              <button
+                key={panel}
+                type="button"
+                onClick={() => {
+                  onOpenPanel(panel);
+                  onCloseDrawer?.();
+                }}
+                className="w-full px-2.5 min-h-10 rounded-md flex items-center gap-2 bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
               >
-                bolt
-              </span>
-              <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                남은 할 일 에너지
-              </h3>
-            </header>
-            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-              {taskSummary.remainingCount === 0
-                ? '모든 할 일을 완료했습니다. 잠시 편히 쉬며 재충전하세요.'
-                : `남은 할 일 ${taskSummary.remainingCount}개에 약 +${formatSpoonCount(taskSummary.remainingDrain)} 스푼의 부하가 예상됩니다.`}
-            </p>
-          </article>
-        </div>
-      ) : (
-        <div key="sidebar-calendar" className="flex-1 flex flex-col gap-gutter-md min-h-0 overflow-y-auto pr-0.5 animate-view-enter">
-          {/* 작은 달력의 화살표는 shiftMiniMonth만 호출해요. 날짜 칸을 눌러야 아래 onSelectDate가 실행돼요. */}
-          <section aria-label={`${formatYearMonth(miniMonthAnchor)} 미니 캘린더`} className="flex flex-col gap-gutter-xs shrink-0">
-            <div className="flex items-center justify-between px-gutter-xs">
-              <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                {formatYearMonth(miniMonthAnchor)}
-              </h2>
-              <div className="flex items-center gap-gutter-xs">
-                <button
-                  type="button"
-                  onClick={() => shiftMiniMonth(-1)}
-                  aria-label="이전 달"
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    chevron_left
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => shiftMiniMonth(1)}
-                  aria-label="다음 달"
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    chevron_right
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-7 gap-y-0.5 text-center">
-              {/* 일요일이 0, 토요일이 6이에요. 요일 이름을 차례로 그리면서 주말은 다른 색을 써요. */}
-              {WEEKDAY_SHORT_LABELS.map((d, dIdx) => (
-                <span
-                  key={`${d}-${dIdx}`}
-                  className={`font-label text-label-sm py-0.5 ${
-                    dIdx === 0 || dIdx === 6
-                      ? 'kr-red-date'
-                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                  }`}
-                >
-                  {d}
+                <span className="material-symbols-outlined text-[17px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                  {icon}
                 </span>
-              ))}
+                {label}
+              </button>
+            ))}
+          </nav>
+        )}
 
-              {monthCells.map((cell, idx) => {
-                // 선택일·오늘·선택한 주·휴일을 각각 판별해요. 예를 들어 오늘이 일요일이면서 선택일인 경우도 있어요.
-                const isSelected = cell.iso === selectedDate;
-                const isToday = cell.iso === today;
-                const inActiveWeek = activeWeekSet.has(cell.iso);
-                const colIdx = idx % 7;
-                const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
-                const dateLabel = formatMonthDay(cell.iso) + (holiday ? `, ${holiday}` : '');
+        {activeSection === 'tasks' ? (
+          <div key="sidebar-tasks" className="flex flex-col gap-gutter-md shrink-0 animate-view-enter">
+            {/* '전체 할 일'은 all, '중요'는 starred를 부모에게 알려요. 이 값은 TasksView가 표시할 일을 거르는 데도 쓰여요. */}
+            <section aria-label="할 일 보기" className="flex flex-col gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeListFilter('all');
+                  onCloseDrawer?.();
+                }}
+                className={`w-full px-3 py-2 rounded-full flex items-center justify-between text-left transition-colors ${
+                  activeListFilter === 'all'
+                    ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                    : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 font-label text-label-md">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    checklist
+                  </span>
+                  <span>전체 할 일</span>
+                </span>
+                <span className="font-mono text-mono-sm tabular-nums opacity-85">
+                  {taskSummary.completed}/{taskSummary.total}
+                </span>
+              </button>
 
-                // idx를 7로 나눈 나머지로 그 주의 몇 번째 칸인지 찾아요. 선택한 주의 맨 왼쪽과 오른쪽 끝만 둥글게 해요.
-                let weekBg = '';
-                if (inActiveWeek) {
-                  weekBg = 'bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80';
-                  if (colIdx === 0) weekBg += ' rounded-l-full';
-                  if (colIdx === 6) weekBg += ' rounded-r-full';
-                }
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeListFilter('starred');
+                  onCloseDrawer?.();
+                }}
+                className={`w-full px-3 py-2 rounded-full flex items-center justify-between text-left transition-colors ${
+                  activeListFilter === 'starred'
+                    ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                    : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                }`}
+              >
+                <span className="flex items-center gap-2.5 font-label text-label-md">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    star
+                  </span>
+                  <span>중요</span>
+                </span>
+                <span className="font-mono text-mono-sm tabular-nums opacity-85">
+                  {taskSummary.starred}
+                </span>
+              </button>
+            </section>
 
-                return (
-                  <div key={cell.iso} className={`flex items-center justify-center ${weekBg}`}>
+            {/* 목록마다 한 줄씩 만들어요. 할 일의 listId가 목록의 id와 같은 항목만 해당 목록에 들어가요. */}
+            <section aria-label="할 일 목록" className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+              <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface px-1">
+                목록 ({taskLists.length})
+              </h2>
+              <div className="flex flex-col gap-1.5">
+                {taskLists.map((list) => {
+                  const listTasks = tasks.filter((t) => t.listId === list.id);
+                  const done = listTasks.filter((t) => t.completed).length;
+                  const total = listTasks.length;
+                  // 3개 중 2개 완료라면 2 ÷ 3 × 100을 반올림해 67%예요. 0개라면 나눗셈을 시도하지 않고 0%로 둬요.
+                  const pct = total === 0 ? 0 : Math.round((done / total) * 100);
+                  const active = activeListFilter === list.id;
+                  const barTint =
+                    list.color === 'tertiary'
+                      ? 'bg-light-tertiary dark:bg-dark-tertiary'
+                      : list.color === 'secondary'
+                        ? 'bg-light-secondary dark:bg-dark-secondary'
+                        : 'bg-light-primary dark:bg-dark-primary';
+
+                  return (
                     <button
+                      key={list.id}
                       type="button"
                       onClick={() => {
-                        onSelectDate(cell.iso);
+                        onChangeListFilter(list.id);
                         onCloseDrawer?.();
                       }}
-                      aria-label={dateLabel}
-                      title={holiday ? dateLabel : undefined}
-                      aria-pressed={isSelected}
-                      aria-current={isToday ? 'date' : undefined}
-                      className={`w-6 h-6 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
-                        isToday
-                          ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-semibold'
-                          : cell.inMonth
-                            ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                            : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                      } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''} ${
-                        isSelected && !isToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
-                      } ${isRed && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
+                      className={`w-full px-2.5 py-2 rounded-md text-left flex flex-col gap-1.5 transition-colors border ${
+                        active
+                          ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high border-light-ink dark:border-dark-ink text-light-on-surface dark:text-dark-on-surface'
+                          : 'bg-light-surface-container-lowest/70 dark:bg-dark-surface-container/60 border-transparent text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-lowest dark:hover:bg-dark-surface-container-high'
+                      }`}
                     >
-                      {cell.dayNum}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-body text-body-md font-medium truncate">
+                          {list.title}
+                        </span>
+                        <span className="font-mono text-mono-sm tabular-nums opacity-85 shrink-0">
+                          {done}/{total}
+                        </span>
+                      </div>
+                      <div className="w-full h-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${barTint}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </button>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            </section>
 
+            {/* 위에서 구한 전체 통계를 재사용해요. 끝낸 것과 남은 것을 나누고 남은 일의 양수 스푼만 더했어요. */}
+            <article className="mt-auto p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
+              <header className="flex items-center gap-gutter-sm">
+                <span
+                  className="material-symbols-outlined material-symbols-filled text-[20px] text-light-tertiary dark:text-dark-tertiary"
+                  aria-hidden="true"
+                >
+                  bolt
+                </span>
+                <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                  남은 할 일 에너지
+                </h3>
+              </header>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                {taskSummary.remainingCount === 0
+                  ? '모든 할 일을 완료했습니다. 잠시 편히 쉬며 재충전하세요.'
+                  : `남은 할 일 ${taskSummary.remainingCount}개에 약 +${formatSpoonCount(taskSummary.remainingDrain)} 스푼의 부하가 예상됩니다.`}
+              </p>
+            </article>
+          </div>
+        ) : (
+          <div key="sidebar-calendar" className="flex flex-col gap-gutter-md shrink-0 animate-view-enter">
             {/* 공휴일 이름과 표시를 켜고 꺼요. 주말 자체는 꺼도 빨간색이에요. 날짜 판단은 krCalendarDays.ts에서 해요. */}
-            <div className="mt-1.5 pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2 px-1">
+            <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2 px-1">
               <span className="flex items-center gap-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
                 <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" aria-hidden="true" />
                 <span>공휴일 표시</span>
@@ -549,196 +505,196 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 />
               </button>
             </div>
-          </section>
 
-          {/* 개인·팀 보기에서 현재 받은 라벨 목록을 그려요. 버튼은 라벨의 표시 여부를 바꿔요. 저장된 라벨을 지우지는 않아요. */}
-          <section
-            aria-label={calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
-            className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
-          >
-            <div className="flex items-center justify-between px-1">
-              <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
-              </span>
-              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                {activeCalendarCount}개 활성
-              </span>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              {categories.map((cal) => {
-                const active = activeCalendars[cal.id];
-                return (
-                  <button
-                    key={cal.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onToggleCalendar(cal.id)}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
-                      active
-                        ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                        : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span className={`w-3 h-3 rounded-sm shrink-0 ${cal.swatchClass}`} aria-hidden="true" />
-                      <span className="font-body text-body-sm truncate">{cal.label}</span>
-                    </span>
-                    <span
-                      className={`material-symbols-outlined text-[16px] shrink-0 ${
-                        active ? cal.checkClass : 'text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {active ? 'check_circle' : 'radio_button_unchecked'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 팀원별로 표시 여부를 고를 수 있어요. '전체 보기'와 이름 하나를 누르는 동작은 서로 다른 함수로 연결돼요. */}
-          <section
-            aria-label={calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
-            className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
-          >
-            <div className="flex items-center justify-between px-1">
-              <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
-              </span>
-              <button
-                type="button"
-                onClick={onResetMembers}
-                className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
-              >
-                전체 보기
-              </button>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              {humanMembers.map((member) => {
-                const active = activeMembers[member.id];
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onToggleMember(member.id)}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
-                      active
-                        ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                        : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-50 hover:opacity-80'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full font-label text-label-sm shrink-0 ${member.badgeClass}`}
-                      >
-                        {member.avatarText}
-                      </span>
-                      <span className="font-body text-body-sm truncate">{member.name}</span>
-                    </span>
-                    <span
-                      className={`material-symbols-outlined text-[16px] shrink-0 ${
-                        active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {active ? 'check_box' : 'check_box_outline_blank'}
-                    </span>
-                  </button>
-                );
-              })}
-
-              {/* 가상 항목이 한 건 이상 있을 때만 소제목도 붙여요. 실제 팀원 목록에 없으면 이 부분은 비어 있어요. */}
-              {virtualMembers.length > 0 && (
-                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
-                  가상 멤버
+            {/* 개인·팀 보기에서 현재 받은 라벨 목록을 그려요. 버튼은 라벨의 표시 여부를 바꿔요. 저장된 라벨을 지우지는 않아요. */}
+            <section
+              aria-label={calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
+              className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
+            >
+              <div className="flex items-center justify-between px-1">
+                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
                 </span>
-              )}
+                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {activeCalendarCount}개 활성
+                </span>
+              </div>
 
-              {virtualMembers.map((member) => {
-                const active = activeMembers[member.id];
-                return (
-                  <button
-                    key={member.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => onToggleMember(member.id)}
-                    className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
-                      active
-                        ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                        : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-50 hover:opacity-80'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2 min-w-0">
+              <div className="flex flex-col gap-1">
+                {categories.map((cal) => {
+                  const active = activeCalendars[cal.id];
+                  return (
+                    <button
+                      key={cal.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onToggleCalendar(cal.id)}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+                        active
+                          ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                          : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span className={`w-3 h-3 rounded-sm shrink-0 ${cal.swatchClass}`} aria-hidden="true" />
+                        <span className="font-body text-body-sm truncate">{cal.label}</span>
+                      </span>
                       <span
-                        className={`inline-flex items-center justify-center w-6 h-6 rounded-full shrink-0 ${member.badgeClass}`}
+                        className={`material-symbols-outlined text-[16px] shrink-0 ${
+                          active ? cal.checkClass : 'text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60'
+                        }`}
+                        aria-hidden="true"
                       >
-                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                          {member.icon}
+                        {active ? 'check_circle' : 'radio_button_unchecked'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 팀원별로 표시 여부를 고를 수 있어요. '전체 보기'와 이름 하나를 누르는 동작은 서로 다른 함수로 연결돼요. */}
+            <section
+              aria-label={calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
+              className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
+            >
+              <div className="flex items-center justify-between px-1">
+                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
+                </span>
+                <button
+                  type="button"
+                  onClick={onResetMembers}
+                  className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
+                >
+                  전체 보기
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                {humanMembers.map((member) => {
+                  const active = activeMembers[member.id];
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onToggleMember(member.id)}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+                        active
+                          ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                          : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-50 hover:opacity-80'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`inline-flex items-center justify-center w-7 h-7 rounded-full font-label text-label-sm shrink-0 ${member.badgeClass}`}
+                        >
+                          {member.avatarText}
                         </span>
+                        <span className="font-body text-body-sm truncate">{member.name}</span>
                       </span>
-                      <span className="font-body text-body-sm truncate">{member.name}</span>
-                    </span>
-                    <span
-                      className={`material-symbols-outlined text-[16px] shrink-0 ${
-                        active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
+                      <span
+                        className={`material-symbols-outlined text-[16px] shrink-0 ${
+                          active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {active ? 'check_box' : 'check_box_outline_blank'}
+                      </span>
+                    </button>
+                  );
+                })}
+
+                {/* 가상 항목이 한 건 이상 있을 때만 소제목도 붙여요. 실제 팀원 목록에 없으면 이 부분은 비어 있어요. */}
+                {virtualMembers.length > 0 && (
+                  <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
+                    가상 멤버
+                  </span>
+                )}
+
+                {virtualMembers.map((member) => {
+                  const active = activeMembers[member.id];
+                  return (
+                    <button
+                      key={member.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onToggleMember(member.id)}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+                        active
+                          ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                          : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-50 hover:opacity-80'
                       }`}
-                      aria-hidden="true"
                     >
-                      {active ? 'check_box' : 'check_box_outline_blank'}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                      <span className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0 ${member.badgeClass}`}
+                        >
+                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                            {member.icon}
+                          </span>
+                        </span>
+                        <span className="font-body text-body-sm truncate">{member.name}</span>
+                      </span>
+                      <span
+                        className={`material-symbols-outlined text-[16px] shrink-0 ${
+                          active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
+                        }`}
+                        aria-hidden="true"
+                      >
+                        {active ? 'check_box' : 'check_box_outline_blank'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
 
-            <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {members.length}명 중 {activeMemberCount}명의 일정 표시 중
-            </p>
-          </section>
+              <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                {members.length}명 중 {activeMemberCount}명의 일정 표시 중
+              </p>
+            </section>
 
-          {/* PlannerApp이 일요일부터 수요일까지 걸친 집중 일정 수를 보내요. 3건 이상이면 쉬는 시간을 권하는 문구를 보여 줘요.
-              버튼은 부모에게 선택한 날의 산책 추가를 요청해요. 성공 여부와 저장 뒤 목록 갱신도 부모가 처리해요. */}
-          <article className="mt-auto p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm shrink-0">
-            <header className="flex items-center gap-gutter-sm">
-              <span
-                className="material-symbols-outlined material-symbols-filled text-[20px] text-light-tertiary dark:text-dark-tertiary"
-                aria-hidden="true"
-              >
-                self_improvement
-              </span>
-              <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                부드러운 페이스
-              </h3>
-            </header>
-            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-              {focusCountBeforeThu >= 3
-                ? `목요일 전까지 개인 집중 블록이 ${focusCountBeforeThu}개 있습니다. 조용히 숨 고를 시간을 남겨두세요.`
-                : '이번 주 집중과 협업 리듬이 균형 잡혀 있습니다. 일정 사이 짧은 휴식을 챙겨보세요.'}
-            </p>
-            <footer className="pt-gutter-xs">
-              <button
-                type="button"
-                disabled={walkAdded}
-                title={`${formatMonthDay(selectedDate)} 오후 3:30 ~ 3:50 산책`}
-                onClick={() => {
-                  onAddRecoveryTime();
-                  onCloseDrawer?.();
-                }}
-                className="w-full disabled:opacity-60 disabled:cursor-default inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary transition-colors duration-state-change font-label text-label-md whitespace-nowrap"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  spa
+            {/* PlannerApp이 일요일부터 수요일까지 걸친 집중 일정 수를 보내요. 3건 이상이면 쉬는 시간을 권하는 문구를 보여 줘요.
+                버튼은 부모에게 선택한 날의 산책 추가를 요청해요. 성공 여부와 저장 뒤 목록 갱신도 부모가 처리해요. */}
+            <article className="mt-auto p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm shrink-0">
+              <header className="flex items-center gap-gutter-sm">
+                <span
+                  className="material-symbols-outlined material-symbols-filled text-[20px] text-light-tertiary dark:text-dark-tertiary"
+                  aria-hidden="true"
+                >
+                  self_improvement
                 </span>
-                <span>{walkAdded ? '산책 추가됨' : '산책 일정 추가'}</span>
-              </button>
-            </footer>
-          </article>
-        </div>
-      )}
+                <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                  부드러운 페이스
+                </h3>
+              </header>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
+                {focusCountBeforeThu >= 3
+                  ? `목요일 전까지 개인 집중 블록이 ${focusCountBeforeThu}개 있습니다. 조용히 숨 고를 시간을 남겨두세요.`
+                  : '이번 주 집중과 협업 리듬이 균형 잡혀 있습니다. 일정 사이 짧은 휴식을 챙겨보세요.'}
+              </p>
+              <footer className="pt-gutter-xs">
+                <button
+                  type="button"
+                  disabled={walkAdded}
+                  title={`${formatMonthDay(selectedDate)} 오후 3:30 ~ 3:50 산책`}
+                  onClick={() => {
+                    onAddRecoveryTime();
+                    onCloseDrawer?.();
+                  }}
+                  className="w-full disabled:opacity-60 disabled:cursor-default inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary transition-colors duration-state-change font-label text-label-md whitespace-nowrap"
+                >
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    spa
+                  </span>
+                  <span>{walkAdded ? '산책 추가됨' : '산책 일정 추가'}</span>
+                </button>
+              </footer>
+            </article>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
