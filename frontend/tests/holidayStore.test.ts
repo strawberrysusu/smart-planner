@@ -1,0 +1,126 @@
+// 이 파일 한눈에 보기: holidayStore.test.ts
+// 서버가 알려 준 나라 공휴일이 달력 계산에 반영되는지, 서버가 잠시 실패하면 예전 한국 표로
+// 버티는지, 해를 넘기면 새 범위를 이어 받는지 확인해요.
+import assert from 'node:assert/strict'
+import { afterEach, test } from 'node:test'
+import {
+  ensureHolidayYear,
+  getCalendarDay,
+  getHolidayInfo,
+  resetHolidayStoreForTest,
+} from '../src/holidayStore.ts'
+
+const realFetch = globalThis.fetch
+
+afterEach(() => {
+  globalThis.fetch = realFetch
+  resetHolidayStoreForTest()
+})
+
+function answer(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+function calendar(country: string, countryName: string, fromYear: number, toYear: number,
+  holidays: Record<string, string>) {
+  return { ip: '203.0.113.7', country, countryName, detected: true, fromYear, toYear, holidays }
+}
+
+function fakeFetch(route: (url: string) => Response) {
+  const sent: string[] = []
+  globalThis.fetch = (async (url: string) => {
+    sent.push(String(url))
+    return route(String(url))
+  }) as typeof fetch
+  return sent
+}
+
+test('서버가 알려 준 미국 공휴일을 그 나라 달력에 적용한다', async () => {
+  const sent = fakeFetch(() => answer(calendar('US', 'United States', 2025, 2027, {
+    '2026-07-03': 'Independence Day (observed)',
+    '2026-07-04': 'Independence Day',
+  })))
+
+  await ensureHolidayYear(2026)
+
+  assert.equal(sent.length, 1)
+  assert.match(sent[0], /fromYear=2025/)
+  assert.match(sent[0], /toYear=2027/)
+  assert.deepEqual(getCalendarDay('2026-07-03'), {
+    isWeekend: false,
+    holiday: 'Independence Day (observed)',
+    isRed: true,
+  })
+  // 2026-07-04 는 토요일이라 주말이면서 공휴일이에요.
+  assert.deepEqual(getCalendarDay('2026-07-04'), {
+    isWeekend: true,
+    holiday: 'Independence Day',
+    isRed: true,
+  })
+  assert.deepEqual(getHolidayInfo(), {
+    ip: '203.0.113.7', country: 'US', countryName: 'United States', detected: true,
+  })
+})
+
+test('이미 받은 해는 다시 묻지 않고, 다른 해로 넘기면 앞뒤 해를 이어 받는다', async () => {
+  const sent = fakeFetch(url => {
+    const fromYear = Number(new URL(url, 'http://localhost').searchParams.get('fromYear'))
+    return answer(calendar('US', 'United States', fromYear, fromYear + 2,
+      fromYear === 2025
+        ? { '2026-07-03': 'Independence Day (observed)' }
+        : { '2029-07-04': 'Independence Day' }))
+  })
+
+  await ensureHolidayYear(2026)
+  await ensureHolidayYear(2026)
+  assert.equal(sent.length, 1)
+
+  await ensureHolidayYear(2029)
+  assert.equal(sent.length, 2)
+  // 새 범위를 받아도 예전에 받은 2026년 표가 남아 있어요.
+  assert.equal(getCalendarDay('2026-07-03').holiday, 'Independence Day (observed)')
+  assert.equal(getCalendarDay('2029-07-04').holiday, 'Independence Day')
+})
+
+test('서버가 한 번도 답하지 못하면 예전 한국 공휴일 표로 버틴다', async () => {
+  fakeFetch(() => answer({ message: '서버에 연결할 수 없습니다.' }, 500))
+
+  await ensureHolidayYear(2026)
+
+  assert.equal(getCalendarDay('2026-05-05').holiday, '어린이날')
+  assert.equal(getHolidayInfo(), null)
+})
+
+test('서버가 답한 뒤에는 그 나라 표만 쓰고, 나라가 바뀌면 예전 나라 날짜를 지운다', async () => {
+  let country = 'KR'
+  fakeFetch(() => answer(calendar(country, country === 'KR' ? '대한민국' : '日本', 2025, 2027,
+    country === 'KR'
+      ? { '2026-03-01': '3·1절', '2026-05-05': '어린이날' }
+      : { '2026-05-05': 'こどもの日' })))
+
+  await ensureHolidayYear(2026)
+  assert.equal(getCalendarDay('2026-03-01').holiday, '3·1절')
+
+  country = 'JP'
+  await ensureHolidayYear(2026, true)
+
+  assert.equal(getCalendarDay('2026-05-05').holiday, 'こどもの日')
+  // 한국에만 있던 날짜는 일본 표로 바뀐 뒤 사라져야 해요.
+  assert.equal(getCalendarDay('2026-03-01').holiday, null)
+})
+
+test('공휴일 표시를 끄면 이름은 지우고 주말 색은 남긴다', () => {
+  assert.deepEqual(getCalendarDay('2026-12-13', false), {
+    isWeekend: true,
+    holiday: null,
+    isRed: true,
+  })
+  assert.deepEqual(getCalendarDay('2026-02-30'), {
+    isWeekend: false,
+    holiday: null,
+    isRed: false,
+  })
+})

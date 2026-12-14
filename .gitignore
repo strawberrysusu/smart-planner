@@ -36,6 +36,9 @@ out/
 ### VS Code ###
 .vscode/
 
+### macOS ###
+.DS_Store
+
 ### Local secrets (never commit) ###
 /config/secret.properties
 /config/*.local.sql

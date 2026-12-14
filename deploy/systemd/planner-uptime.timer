@@ -1,0 +1,11 @@
+[Unit]
+Description=Check Smart Planner every 30 minutes
+
+[Timer]
+# GitHub 예약과 겹치지 않게 매시 00분과 30분에 확인해요. 꺼져 있던 동안 놓쳤으면 켤 때 한 번 확인해요.
+OnCalendar=*-*-* *:00,30:00 UTC
+AccuracySec=10s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -8,7 +8,7 @@ export type { BatchSelection } from './batchRegistration'
 
 type Props = {
   selected: string
-  labels: Label[]
+  labels: Pick<Label, 'id' | 'name'>[]
   busy: boolean
   value: BatchSelection
   onChange: (value: BatchSelection) => void
@@ -62,9 +62,9 @@ function Picker({ labels, value, onChange }: Pick<Props, 'labels' | 'value' | 'o
         </select>
       )}
       <div className="batch-month">
-        <button type="button" aria-label="일괄 등록 이전 달" onClick={() => setMonthIndex(monthIndex - 1)}>‹</button>
+        <button type="button" disabled={year === 1900 && month === 0} aria-label="일괄 등록 이전 달" onClick={() => setMonthIndex(monthIndex - 1)}>‹</button>
         <strong aria-live="polite">{year}년 {month + 1}월</strong>
-        <button type="button" aria-label="일괄 등록 다음 달" onClick={() => setMonthIndex(monthIndex + 1)}>›</button>
+        <button type="button" disabled={year === 2999 && month === 11} aria-label="일괄 등록 다음 달" onClick={() => setMonthIndex(monthIndex + 1)}>›</button>
       </div>
       <div className="batch-grid">
         {WEEKDAYS.map(day => <span key={day} aria-hidden="true">{day}</span>)}

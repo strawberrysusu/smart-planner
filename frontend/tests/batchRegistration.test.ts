@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
-import { EMPTY_ADD_FORM } from '../src/addForm.ts'
 import { setCurrentUserId } from '../src/api.ts'
 import { registerBatch } from '../src/batchRegistration.ts'
 
 const originalFetch = globalThis.fetch
-const form = { ...EMPTY_ADD_FORM, title: '야간', memo: '인수인계', location: '본사', allDay: true, startTime: '00:00' }
+const form = { title: '야간', memo: '인수인계', address: '본사', startTime: '00:00', endTime: '23:59',
+  privateToMe: true, remindMinutes: 10, memoShared: false, meetingUrl: 'https://example.org', eventColor: 'purple' }
 const [a, b, c] = ['2026-12-30', '2026-12-31', '2027-01-01']
 const selection = { dates: [c, b, a, b], labelId: null }
 const conflict = () => Response.json({ message: '변경됨' }, { status: 409 })
@@ -19,7 +19,7 @@ test('중복 날짜 제거, 폼 전체 전달, 원래 목록 재시도도 미완
   setCurrentUserId(1)
   const sent: { date: string; requestId: string }[] = []
   globalThis.fetch = async (url, init) => {
-    assert.equal(url, '/api/schedules')
+    assert.equal(url, '/api/schedules/range')
     assert.equal(init?.method, 'POST')
     const body = JSON.parse(String(init?.body))
     sent.push(body)
@@ -29,7 +29,7 @@ test('중복 날짜 제거, 폼 전체 전달, 원래 목록 재시도도 미완
   assert.deepEqual(first.failed, [b])
   assert.match(first.message, /변경됨/)
   assert.equal(new Set(sent.map(item => item.requestId)).size, 3)
-  assert.deepEqual(sent[0], { ...form, date: a, requestId: sent[0].requestId })
+  assert.deepEqual(sent[0], { ...form, date: a, endDate: a, preventDuplicate: true, requestId: sent[0].requestId })
   assert.deepEqual((await registerBatch(selection, form)).failed, [])
   assert.deepEqual(sent.map(item => item.date), [a, b, c, b])
   assert.equal(sent[1].requestId, sent[3].requestId)
@@ -96,4 +96,16 @@ test('겹친 제출과 처리 중 계정 변경은 추가 쓰기를 막는다', 
   assert.match((await second).message, /등록 중/)
   assert.deepEqual((await first).failed, [a, b, c])
   assert.equal(calls, 1)
+})
+
+test('범위 밖이거나 존재하지 않는 날짜가 섞이면 첫 요청 전 전체 차단', async () => {
+  setCurrentUserId(6)
+  let calls = 0
+  globalThis.fetch = async () => { calls++; return conflict() }
+  for (const invalid of ['1899-12-31', '3000-01-01', '2026-02-29', '2026-1-1']) {
+    const result = await registerBatch({ dates: [a, invalid], labelId: null }, form)
+    assert.equal(result.failed.length, 2)
+    assert.match(result.message, /올바른 날짜/)
+  }
+  assert.equal(calls, 0)
 })

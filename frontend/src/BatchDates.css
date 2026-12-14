@@ -46,3 +46,11 @@
 }
 .batch-list { display: flex; flex-wrap: wrap; gap: 4px; max-height: 96px; overflow: auto; padding: 3px; }
 .batch-list button { padding: 0 7px; min-height: 28px; font-size: 11px; border-radius: 14px; color: #28473b; background: #edf4ef; }
+.batch-picker select { width: 100%; padding: 6px; border: 1px solid #769886; border-radius: 6px; }
+.batch-picker button:disabled:not([aria-pressed='true']) { opacity: .5; }
+.dark .batch-dates { color: #eee; color-scheme: dark; }
+.dark .batch-mode, .dark .batch-picker select { background: #293331; }
+.dark .batch-picker button:enabled:hover:not([aria-pressed='true']) { color: #203a31; }
+.dark .batch-grid span { color: #ccc; }
+.dark .batch-grid > :nth-child(7n+1):not([aria-pressed='true']):not(:hover) { color: #ffa49e; }
+.dark .batch-grid > :nth-child(7n):not([aria-pressed='true']):not(:hover) { color: #94c7ff; }

@@ -1,117 +1,101 @@
-// 추천 룰렛의 계산(src/roulette.ts)을 확인한다. Math.random 대신 정해 둔 수를 넣어서 결과를 미리 안다
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pickIndex, pickItem, spinFrames } from '../src/roulette.ts'
+import { landingAngle, pickIndex, shuffleItems } from '../src/roulette.ts'
 
-// 넣어 둔 수를 차례로 돌려주는 가짜 random
-function fixed(...values: number[]) {
-  let i = 0
-  return () => values[i++ % values.length]
-}
-
-test('고를 것이 없으면 -1, 하나면 언제나 0', () => {
-  assert.equal(pickIndex(0, fixed(0.5)), -1)
-  assert.equal(pickIndex(1, fixed(0.99)), 0)
-  assert.equal(pickIndex(1, fixed(0.5), 0), 0)
+test('빈 목록과 잘못된 개수에는 당첨자가 없고, 하나라면 반드시 당첨된다', () => {
+  for (const n of [-1, 0, 1.5, NaN, 257]) assert.equal(pickIndex(n), -1)
+  assert.equal(pickIndex(1), 0)
 })
 
-test('random 이 주는 수에 따라 0 ~ count-1 중 하나', () => {
-  assert.equal(pickIndex(4, fixed(0)), 0)
-  assert.equal(pickIndex(4, fixed(0.25)), 1)
-  assert.equal(pickIndex(4, fixed(0.999)), 3)
-  // 1을 넘는 값이 와도 범위를 벗어나지 않는다
-  assert.equal(pickIndex(4, fixed(1)), 3)
-})
-
-test('방금 나온 번호(avoid)는 다시 고르지 않는다', () => {
-  // avoid = 1 이면 남은 0, 2, 3 중에서 고른다
-  assert.equal(pickIndex(4, fixed(0), 1), 0)
-  assert.equal(pickIndex(4, fixed(0.34), 1), 2)
-  assert.equal(pickIndex(4, fixed(0.999), 1), 3)
-  for (let i = 0; i < 200; i++) {
-    assert.notEqual(pickIndex(5, Math.random, 2), 2)
-  }
-  // 두 개뿐이면 다른 하나가 나온다
-  assert.equal(pickIndex(2, fixed(0.7), 1), 0)
-  assert.equal(pickIndex(2, fixed(0.1), 0), 1)
-})
-
-test('여러 번 고르면 모든 번호가 고르게 나온다 (avoid 를 써도)', () => {
-  const counts = [0, 0, 0, 0]
-  let previous: number | null = null
-  for (let i = 0; i < 4000; i++) {
-    const index = pickIndex(4, Math.random, previous)
-    counts[index]++
-    previous = index
-  }
-  for (const count of counts) {
-    assert.ok(count > 800 && count < 1200, `한쪽으로 쏠림: ${counts.join(', ')}`)
+test('1~30칸에서 256개 입력을 전수 검사하면 모든 칸의 유효 입력 수가 같다', () => {
+  for (let count = 1; count <= 30; count++) {
+    const hits = Array(count).fill(0)
+    for (let byte = 0; byte < 256; byte++) {
+      let draws = 0
+      const index = pickIndex(count, () => draws++ === 0 ? byte : 0)
+      if (draws <= 1) hits[index]++
+      else assert.equal(index, 0)
+    }
+    assert.deepEqual(hits, Array(count).fill(Math.floor(256 / count)))
   }
 })
 
-// 추천 목록 10개 (id 는 101 ~ 110)
-function tenItems() {
-  return Array.from({ length: 10 }, (_, i) => ({ id: 101 + i, title: `항목${i}` }))
-}
-
-test('예전 방식 재현: "방금 나온 것"을 자리로 기억하면, 앞 항목을 지운 뒤 같은 항목이 또 나올 수 있다', () => {
-  // 브라우저에서 본 순서 그대로: 0.35 로 돌리면 3번째(마라탕)가 나오고, 맨 앞을 지운 뒤 다시 0.35 로 돌리면 자리 3 을 빼고 고른다
-  const items = tenItems()
-  const first = pickIndex(items.length, fixed(0.35), null)
-  const picked = items[first]
-  const after = items.slice(1)
-  const second = pickIndex(after.length, fixed(0.35), first)
-  // 자리 3 은 이제 다른 항목이고, 방금 나온 항목은 자리 2 로 당겨져서 또 나온다 (고치기 전의 버그)
-  assert.equal(after[second].id, picked.id)
+test('남는 난숫값은 여러 번 연속되어도 버리고 직전 당첨 칸도 다시 고른다', () => {
+  const bytes = [9, 255, 250, 249, 10]
+  const draw = () => bytes.shift()!
+  assert.equal(pickIndex(10, draw), 9)
+  assert.equal(pickIndex(10, draw), 9)
+  assert.equal(pickIndex(11, draw), 10)
 })
 
-test('pickItem: 앞·뒤 항목을 지우거나 더해도 방금 나온 항목(id)은 연달아 나오지 않는다', () => {
-  const randoms = Array.from({ length: 50 }, (_, i) => i / 50)
-  for (let p = 0; p < 10; p++) {
-    const items = tenItems()
-    const lastId = items[p].id
-    // 다른 항목 하나를 지운 목록들 (앞쪽, 뒤쪽 모두) + 항목을 하나 더한 목록 + 순서가 바뀐 목록
-    const variants = items
-      .map((_, d) => items.filter((__, i) => i !== d))
-      .filter((list) => list.some((item) => item.id === lastId))
-    variants.push([...items, { id: 999, title: '새 항목' }])
-    variants.push([...items].reverse())
-    for (const list of variants) {
-      for (const r of randoms) {
-        const index = pickItem(list, () => r, lastId)
-        assert.ok(index >= 0 && index < list.length)
-        assert.notEqual(list[index].id, lastId, `p=${p} r=${r} 목록=${list.map((item) => item.id).join(',')}`)
+test('landingAngle: 빈 목록이나 잘못된 당첨 번호는 회전하지 않는다', () => {
+  const invalid = [
+    [0, -1], [0, 0], [-1, 0], [2.5, 1], [Infinity, 0],
+    [3, -1], [3, 3], [3, 1.5], [3, NaN],
+  ]
+  for (const [count, winner] of invalid) {
+    assert.equal(landingAngle(725, count, winner), 725)
+  }
+  assert.equal(landingAngle(NaN, 3, 1), 0)
+  assert.equal(landingAngle(Infinity, 3, 1), 0)
+})
+
+test('landingAngle: 한 항목은 다섯 바퀴 돌고 12시에 다시 멈춘다', () => {
+  assert.equal(landingAngle(0, 1, 0), 1800)
+  assert.equal(landingAngle(360, 1, 0), 2160)
+  assert.equal(landingAngle(90, 1, 0), 1800)
+})
+
+test('landingAngle: 네 칸 중 3시 방향의 1번은 시계 방향으로 1710도 돌린다', () => {
+  assert.equal(landingAngle(0, 4, 1), 1710)
+  assert.equal(landingAngle(1710, 4, 3), 3330)
+  assert.equal(landingAngle(-90, 4, 1), 1710)
+})
+
+test('landingAngle: 1~30개 모든 칸에서 연속 회전해도 네 바퀴 반 이상 다섯 바퀴 반 미만으로 당첨 칸 중심이 12시에 온다', () => {
+  let current = 0
+  for (let count = 1; count <= 30; count++) {
+    for (let winner = 0; winner < count; winner++) {
+      const next = landingAngle(current, count, winner)
+      const delta = next - current
+      const label = `count=${count} winner=${winner} current=${current}`
+      assert.ok(delta >= 1620 - 1e-8 && delta < 1980 - 1e-8, label)
+      const turns = next / 360 + winner / count
+      assert.ok(Math.abs(turns - Math.round(turns)) < 1e-9, label)
+      assert.ok(Math.abs(landingAngle(next, count, winner) - next - 1800) < 1e-9, label)
+      current = next
+    }
+  }
+})
+
+test('landingAngle: 모든 출발 칸에서 네 바퀴 반 이상 도는 가장 가까운 시계 방향 목표에 멈춘다', () => {
+  for (let count = 1; count <= 30; count++) {
+    for (let from = 0; from < count; from++) {
+      const current = landingAngle(0, count, from)
+      for (let to = 0; to < count; to++) {
+        const remaining = (from - to + count) % count
+        const expected = (remaining * 2 < count ? 1800 : 1440) + remaining * 360 / count
+        const actual = landingAngle(current, count, to) - current
+        assert.ok(Math.abs(actual - expected) < 1e-9, `count=${count} from=${from} to=${to}`)
       }
     }
   }
 })
 
-test('pickItem: 방금 나온 항목이 지워졌거나 처음이면 아무거나 고르고, 하나뿐이면 그 하나, 비면 -1', () => {
-  const items = tenItems()
-  // 방금 나온 항목(105)이 지워진 목록: 빼고 고를 것이 없으니 random 그대로
-  const without = items.filter((item) => item.id !== 105)
-  assert.equal(pickItem(without, fixed(0), 105), 0)
-  assert.equal(pickItem(without, fixed(0.999), 105), 8)
-  // 처음 돌릴 때
-  assert.equal(pickItem(items, fixed(0.35), null), 3)
-  // 하나뿐이면 방금 나온 것이라도 그 하나 (안 고르면 룰렛이 멈출 곳이 없다)
-  assert.equal(pickItem([{ id: 7 }], fixed(0.5), 7), 0)
-  assert.equal(pickItem([], fixed(0.5), 7), -1)
-  // 둘이면 번갈아 나온다
-  assert.equal(pickItem([{ id: 1 }, { id: 2 }], fixed(0.1), 1), 1)
-  assert.equal(pickItem([{ id: 1 }, { id: 2 }], fixed(0.9), 2), 0)
-})
-
-test('돌아가는 동안 보여 줄 번호: 길이가 맞고, 마지막은 멈출 곳, 같은 번호가 연달아 나오지 않는다', () => {
-  for (let round = 0; round < 50; round++) {
-    const frames = spinFrames(5, 3, Math.random, 12)
-    assert.equal(frames.length, 12)
-    assert.equal(frames[11], 3)
-    for (let i = 1; i < 11; i++) {
-      assert.notEqual(frames[i], frames[i - 1])
-      assert.ok(frames[i] >= 0 && frames[i] < 5)
+test('판 섞기는 원본을 유지하고 네 칸의 24가지 배치를 각각 한 번씩 만든다', () => {
+  const source = Object.freeze([1, 2, 3, 4])
+  const orders = new Set<string>()
+  for (let a = 0; a < 4; a++) {
+    for (let b = 0; b < 3; b++) {
+      for (let c = 0; c < 2; c++) {
+        const bytes = [a, b, c]
+        const next = shuffleItems(source, () => bytes.shift()!)
+        orders.add(next.join(','))
+        assert.deepEqual(next.toSorted(), source)
+      }
     }
   }
-  // 하나뿐이면 계속 그 하나
-  assert.deepEqual(spinFrames(1, 0, Math.random, 4), [0, 0, 0, 0])
+  assert.equal(orders.size, 24)
+  assert.deepEqual(shuffleItems([]), [])
+  assert.deepEqual(shuffleItems([1]), [1])
 })

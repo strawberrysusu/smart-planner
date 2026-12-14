@@ -1,3 +1,13 @@
+// 이 파일 한눈에 보기: Answer8ScheduleStore.java
+//
+// 한 번 저장한 일정을 어떻게 다시 찾을까요?
+// 변수 a와 목록의 첫 번째 칸은 같은 일정 객체를 가리켜요. rename이 찾은 일정의 title을 고치면 a.title로도 바뀐 값이 보여요.
+// remove(2)를 두 번 호출할 때 첫 번째에는 삭제할 대상이 있고, 두 번째에는 없어요. 번호를 새로 매기지 않아요.
+// throw는 현재 흐름을 중단해요. 아래 try에서 문제가 나면 catch가 예외를 받아 안내를 출력해요.
+// 실제 앱은 ScheduleRepository를 통해 DB를 사용하고 삭제한 일정도 한동안 휴지통에서 복원할 수 있어요.
+//
+// 결과를 확인한 다음 Drill8ScheduleStore.java에서 같은 동작을 직접 만들어 보세요.
+
 // 연습 8 정답. 일정 저장소 만들기
 //
 // ① new IllegalArgumentException("제목을 적어 주세요")

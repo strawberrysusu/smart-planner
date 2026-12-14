@@ -1,0 +1,262 @@
+// 이 파일 한눈에 보기: eventDayViews.test.ts
+// 한 일정을 월간·주간·하루·상세·검색에서 각각 어떻게 표현하는지 연결해서 확인해요.
+// 11~13일 여행이 세 날짜에 보여도 12일에 편집하면 11일부터 시작한 원본 한 건을 고쳐야 해요.
+// 버튼·문구와 코드가 넣은 위치 값을 확인하는 가상 화면 검사예요. 실제 휴대폰에서 그림이 겹치지 않는지까지 재지는 않아요.
+
+import assert from 'node:assert/strict'
+import { after, afterEach, beforeEach, test } from 'node:test'
+import { Window, type HTMLElement as TestElement } from 'happy-dom'
+import { act, createElement } from 'react'
+import { createServer } from 'vite'
+import type { CalendarEvent } from '../src/ui/types/calendar.ts'
+
+// happy-dom으로 가상 문서를 만들고 Vite로 실제 화면을 불러와요. Promise.all은 여러 파일이 모두 준비될 때까지 기다려요.
+const win = new Window({ url: 'http://localhost/' })
+Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT:true })
+const {createRoot} = await import('react-dom/client')
+const server = await createServer({ configFile:false, server:{middlewareMode:true, hmr:false, watch:null} })
+const [month,week,mobile,inspector,search,utils] = await Promise.all(['components/MonthView.tsx','components/WeekTimeGrid.tsx','components/MobileDayView.tsx','components/InspectorDrawer.tsx','components/SearchModal.tsx','utils/calendarUtils.ts'].map(p=>server.ssrLoadModule('/src/ui/'+p)))
+const doc=win.document
+let root: ReturnType<typeof createRoot>
+// 각 테스트 시작 전 문서를 비우고 끝나면 화면을 떼어 내요. 모든 검사가 끝나면 서버와 가상 창도 닫아요.
+beforeEach(()=>{doc.body.replaceChildren(); root=createRoot(doc.body.appendChild(doc.createElement('div')))})
+afterEach(async()=>{await act(async()=>root.unmount())})
+after(async()=>{await server.close(); await win.happyDOM.close()})
+// Object.freeze로 공통 일정이 뜻하지 않게 바뀌지 않도록 해요. noop은 이 검사에서 관심 없는 버튼 동작을 대신하는 빈 함수예요.
+const ev:CalendarEvent=Object.freeze({ id:'p7', title:'여행ABC', date:'2026-12-11', endDate:'2026-12-13', startTime:'22:00', endTime:'07:00', spoons:82.5, icon:'work', layer:'focus', colorLabel:'slate-blue', notes:'https://example.test' })
+const noop=()=>{}
+const props={selectedDate:'2026-12-12', events:[ev], tasks:[],selectedEventId:null,dailyCapacity:10,walkAdded:true,visibleLayers:{focus:true,collab:true,recovery:true},onCreateAtSlot:noop,onCreateOnDate:noop,onAcceptSuggestedWalk:noop,onSelectDate:noop}
+const render=async(component: Parameters<typeof createElement>[0], p:object)=>act(async()=>{root.render(createElement(component,p))})
+
+test('월간 주 경계에서만 두 막대로 나누고, 중간 날짜 클릭 시 원본을 전달',async()=>{
+  const holiday=Object.freeze({...ev,isAllDay:true});let selection: unknown[]=[]
+  // onSelectEvent가 어떤 값을 넘기는지 selection에 담아요. 버튼 수와 눌렀을 때 전달되는 원본·날짜를 따로 확인해요.
+  await render(month.MonthView,{...props,events:[holiday],onSelectEvent:(...args: unknown[])=>{selection=args}})
+  assert.equal(doc.querySelectorAll('.calendar-band-name').length, 2)
+  assert.equal(doc.querySelectorAll('.calendar-band.into-next').length, 1)
+  assert.equal(doc.querySelectorAll('.calendar-band.from-previous').length, 1)
+  const chips=[...doc.querySelectorAll<TestElement>('.calendar-band-day')]
+  assert.equal(chips.length,3);await act(async()=>chips[1].click());assert.equal(selection[0],holiday);assert.equal(selection[1],props.selectedDate)
+})
+
+test('한 주 안의 3일 휴가는 월간과 주간에서 막대와 제목이 하나이고, 클릭한 날짜만 바뀐다', async () => {
+  const holiday = Object.freeze({ ...ev, isAllDay: true, date: '2026-12-09', endDate: '2026-12-11' })
+  for (const view of [month.MonthView, week.WeekTimeGrid]) {
+    const selected: string[] = []
+    const onSelectEvent = (source: CalendarEvent, iso: string) => {
+      assert.equal(source, holiday)
+      selected.push(iso)
+    }
+    await render(view, { ...props, events: [holiday], onSelectEvent })
+    assert.equal(doc.querySelectorAll('.calendar-band').length, 1)
+    assert.equal(doc.querySelectorAll('.calendar-band-name').length, 1)
+    for (const target of doc.querySelectorAll<TestElement>('.calendar-band-day')) {
+      assert.ok(target.getAttribute('aria-label')?.includes(holiday.title))
+      await act(async () => target.click())
+    }
+    assert.deepEqual(selected, ['2026-12-09', '2026-12-10', '2026-12-11'])
+  }
+})
+
+test('월간 기간 4건과 단일 1건이 겹치면 숨긴 두 건은 해당 날짜의 더보기에서 연다', async () => {
+  const events = Array.from({length: 4}, (_, i) => ({...ev, id: String(i), isAllDay: true, endDate: props.selectedDate}))
+  const single = {...ev, id: 'single', date: props.selectedDate, endDate: props.selectedDate}
+  let opened = ''
+  await render(month.MonthView, {...props, events: [...events, single], onSelectEvent: noop,
+    onOpenScheduleForDate: (iso: string) => { opened = iso }})
+  assert.equal(doc.querySelectorAll('.calendar-band').length, 3)
+  const more = [...doc.querySelectorAll('button')].find(el => el.textContent === '+2개의 일정이 있습니다')
+  assert.ok(more)
+  await act(async () => more.click())
+  assert.equal(opened, props.selectedDate)
+})
+
+test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음, 선택·스푼은 원본에 연결',async()=>{
+  // 마지막 날이 00:00에 끝나면 카드가 두 개뿐이어야 해요. 중간 날은 하루 1,440분에서 카드 간격 2픽셀을 뺀 높이까지 확인해요.
+  const endAtMidnight=Object.freeze({...ev,endTime:'00:00',spoons:65});let selection:unknown[]=[]
+  const p={...props, events:[endAtMidnight],onSelectEvent:(...args:unknown[])=>{selection=args}}
+  await render(week.WeekTimeGrid,p)
+  const cards=[...doc.querySelectorAll<TestElement>('[role=button]')].filter(el=>el.title.startsWith(ev.title))
+  assert.equal(cards.length,2);assert.match(cards[1].textContent,/00:00 ~ 24:00/);assert.match(cards[1].title,/이날 \+60 스푼/)
+  await act(async()=>cards[1].click());assert.equal(selection[0],endAtMidnight);assert.equal(selection[1],props.selectedDate)
+  await render(mobile.MobileDayView,p)
+  const card=doc.querySelector<TestElement>('[role=button]')!;assert.equal(card.style.top,'0px');assert.equal(card.style.height,'1438px');assert.match(card.textContent,/00:00 ~ 24:00/)
+  await render(mobile.MobileDayView,{...p,selectedDate:'2026-12-13'});assert.equal(doc.querySelector<TestElement>('[role=button]'),null)
+  assert.equal(utils.calculateWeekSpoons([endAtMidnight],['2026-12-11','2026-12-12','2026-12-13'],10).totalDrain,65)
+})
+
+// 끝 시각을 모르는 경우 23:55라는 임시 표시값이 실제 끝으로 잘못 안내되지 않는지 봐요. 23:59에는 자정까지 1분만 남아요.
+test('종료 미정은 자정·가짜 끝시간 없이 차트 끝에 맞추어 표시',async()=>{
+  const unknown={...ev,endDate:null,sourceEndTime:null,startTime:'23:59',endTime:'23:55'}
+  await render(mobile.MobileDayView,{...props,selectedDate:ev.date,events:[unknown],onSelectEvent:noop})
+  const card=doc.querySelector<TestElement>('[role=button]')!;assert.match(card.title,/종료 미정/);assert.doesNotMatch(card.title,/11:55/);assert.equal(card.style.top,'1439px');assert.equal(card.style.height,'1px')
+})
+
+test('상세 원본 기간/메모, 수정은 원본, 삭제는 ID 한 건',async()=>{
+  let edited:unknown,removed:unknown
+  await render(inspector.InspectorDrawer,{...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:(item:unknown)=>{edited=item},onDeleteEvent:(id:unknown)=>{removed=id},pinnedMemo:'',onSavePinnedMemo:noop})
+  assert.match(doc.body.textContent,/12월 11일.*오후 10:00.*12월 13일.*오전 7:00/);assert.match(doc.body.textContent,/https:\/\/example.test/)
+  await act(async()=>{doc.querySelector<TestElement>('button[aria-label="일정 수정"]')!.click();doc.querySelector<TestElement>('button[aria-label="일정 삭제"]')!.click()});assert.equal(edited,ev);assert.equal(removed,ev.id)
+})
+
+test('한국어 중간날 검색은 달력 연도 날짜를 서버에 보내고 원본 한 건의 중간날로 이동',async(t)=>{
+  let chosen:unknown; const requests:URL[]=[]
+  const hit={id:7,ownerId:1,title:ev.title,date:ev.date,matchDate:props.selectedDate,startTime:ev.startTime}
+  // t.mock.method가 이 검사 동안만 통신을 대신해요. '12월 12일'을 보낸 뒤 실제 검색 주소에 들어간 연도까지 확인해요.
+  t.mock.method(globalThis,'fetch',async(path:string)=>{
+    const url=new URL(path,'http://localhost');requests.push(url)
+    return Response.json({items:url.searchParams.get('q')===props.selectedDate?[hit]:[],hasNext:false})
+  })
+  await render(search.SearchModal,{activeSection:'calendar',calendarScope:'personal',calendarYear:'2026',isOpen:true,tasks:[],taskLists:[],onClose:noop,onSelectResult:(item:unknown)=>{chosen=item},onSelectTask:noop,onCreateFromQuery:noop,onCreateTaskFromQuery:noop})
+  const input=doc.querySelector('input')!;await act(async()=>{Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value')!.set!.call(input,'12월 12일');input.dispatchEvent(new win.Event('input',{bubbles:true}))})
+  await act(async()=>{await new Promise(resolve=>setTimeout(resolve,260))})
+  assert.equal(requests.at(-1)?.pathname,'/api/calendar/search');assert.equal(requests.at(-1)?.searchParams.get('q'),props.selectedDate)
+  const results=[...doc.querySelectorAll('button')].filter(el=>el.textContent.includes(ev.title));assert.equal(results.length,1);await act(async()=>results[0].click());assert.deepEqual(chosen,hit)
+})
+
+// 수정 버튼을 숨겨야 하는 팀 보기와, 수정은 가능해도 종료 미정이라 휴식을 붙일 수 없는 경우를 나눠 검사해요.
+test('팀 읽기 전용은 수정·삭제·휴식버퍼 없음, 종료 미정은 버퍼만 숨김',async()=>{
+  const p={...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:noop,onDeleteEvent:noop,pinnedMemo:'',onSavePinnedMemo:noop}
+  await render(inspector.InspectorDrawer,{...p,readOnly:true});assert.equal(doc.querySelector('button[aria-label="일정 수정"],button[aria-label="일정 삭제"]'),null);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
+  await render(inspector.InspectorDrawer,{...p,event:{...ev,sourceEndTime:null,endDate:null}});assert.ok(doc.querySelector('button[aria-label="일정 수정"]'));assert.match(doc.body.textContent,/종료 미정/);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
+})
+
+// 현재 달 검색은 이미 받은 자료를 써요. callCount()가 0이어야 하므로 서버와 모의 통신이라도 발생하면 실패해요.
+test('현재 달 모드는 서버와 합치지 않고 날짜·메모·라벨·색으로 원본 한 건을 찾는다',async(t)=>{
+  const fetch=t.mock.method(globalThis,'fetch',async()=>Response.json({items:[],hasNext:false})); let chosen:unknown[]=[]
+  await render(search.SearchModal,{activeSection:'calendar',calendarScope:'personal',calendarYear:'2026',isOpen:true,events:[ev],tasks:[],taskLists:[],onClose:noop,onSelectCurrent:(...args:unknown[])=>{chosen=args},onSelectResult:noop,onSelectTask:noop,onCreateFromQuery:noop,onCreateTaskFromQuery:noop})
+  const period=doc.querySelector('select[aria-label="검색 기간"]')! as import('happy-dom').HTMLSelectElement
+  await act(async()=>{period.value='month';period.dispatchEvent(new win.Event('change',{bubbles:true}))})
+  const input=doc.querySelector('input[type=search]')!
+  for(const term of [ev.title,ev.notes,utils.getCalendarLabel(ev),utils.getEventColorClasses(ev).labelName,'12월 12일']){
+    await act(async()=>{Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value')!.set!.call(input,term);input.dispatchEvent(new win.Event('input',{bubbles:true}))})
+    const rows=[...doc.querySelectorAll('button')].filter(el=>el.textContent.includes(ev.title));assert.equal(rows.length,1)
+    if(term==='12월 12일') await act(async()=>rows[0].click())
+  }
+  assert.equal(fetch.mock.callCount(),0);assert.deepEqual(chosen,[ev,props.selectedDate])
+})
+
+const { labelOn, makeEvent } = await server.ssrLoadModule('/src/ui/data/serverEvents.ts')
+const other = { date: ev.date, labelId: -1, customName: '자격증 시험', customColor: 'green', customRevision: 'r1' }
+const source = { id: 7, date: ev.date, startTime: '09:00', endTime: '10:00', title: '오전 일정', privateToMe: false }
+
+test('날짜별 이름과 색이 기본값보다 우선하고 기타 목록이 없어도 카드 색과 필터가 유지된다', () => {
+  const base = { id: -1, name: '기타', color: 'gray' }
+  const label = labelOn([], [other], ev.date)
+  assert.equal(label.name, other.customName)
+  assert.equal(label.color, other.customColor)
+  assert.deepEqual(labelOn([base], [other], ev.date), label)
+  assert.equal(labelOn([base], [other], props.selectedDate), undefined)
+  assert.equal(labelOn([base], [{ ...other, customName: null, customColor: null }], ev.date), base)
+  const event = makeEvent(source, label, '1', {}, 's-7')
+  assert.equal(event.title, source.title)
+  assert.equal(event.calendarId, '-1')
+  assert.equal(utils.getCalendarLabel(event, [{ id: '-1', label: '기타' }]), other.customName)
+  assert.equal(event.colorLabel, 'sage-emerald')
+  assert.equal(event.eventColor, undefined)
+  assert.equal(event.layer, 'recovery')
+  assert.equal('customRevision' in event, false)
+  const overridden = makeEvent({ ...source, eventColor: 'purple' }, label, '1', {}, 's-7')
+  assert.equal(overridden.colorLabel, 'lavender-label')
+  assert.equal(overridden.customLabelColor, 'green')
+  assert.equal(overridden.spoons, event.spoons)
+  const filtered = (active: boolean) => utils.filterCalendarEvents([overridden], {
+    visibleLayers: props.visibleLayers, activeMembers: { '1': true }, activeCalendars: { '-1': active }, showHolidays: true,
+  })
+  assert.deepEqual(filtered(true), [overridden])
+  assert.deepEqual(filtered(false), [])
+})
+
+test('팀과 가려진 일정은 기타 분류만 남기고 개인 이름, 색, 분류별 부담을 노출하지 않는다', () => {
+  const team = labelOn([{ id: -1, name: other.customName, color: other.customColor }], [other], ev.date, 'team')
+  assert.deepEqual(team, { id: -1, name: '기타', color: 'gray' })
+  const personal = labelOn([], [other], ev.date)
+  for (const id of [7, null]) {
+    const event = makeEvent({ ...source, id }, personal, '1', {}, `t-1-${id}`)
+    assert.equal(event.calendarId, '-1')
+    assert.equal(event.colorLabel, 'olive-label')
+    assert.equal(event.layer, 'focus')
+    assert.equal(event.customLabelName, undefined)
+    assert.equal(event.customLabelColor, undefined)
+    assert.equal(utils.getCalendarLabel(event, [{ id: '-1', label: '기타' }]), '기타')
+  }
+})
+
+test('월간·주간 칸에는 날짜 라벨 배지를 그리지 않고 하루 상세에서만 보여 준다', async () => {
+  const p = { ...props, events: [], selectedDate: ev.date, onSelectEvent: noop }
+  for (const view of [month.MonthView, week.WeekTimeGrid]) {
+    await render(view, { ...p, dayLabels: [other] })
+    assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 0)
+    assert.ok(!doc.body.textContent.includes(other.customName))
+  }
+  await render(mobile.MobileDayView, { ...p, dayLabels: [other] })
+  const badges = doc.querySelectorAll<TestElement>(`span[title="${other.customName}"]`)
+  assert.equal(badges.length, 1)
+  assert.equal(badges[0].textContent, other.customName)
+  assert.equal(badges[0].style.backgroundColor, '#E1F3EA')
+  await render(mobile.MobileDayView, { ...p, dayLabels: [] })
+  assert.ok(!doc.body.textContent.includes(other.customName))
+})
+
+test('날짜 목록 생략 시 하루 상세에서만 일정의 배지를 한 번 보충하고 다음 날과 제목에는 복사하지 않는다', async () => {
+  const label = labelOn([], [other], ev.date)
+  const event = makeEvent({ ...source, endDate: props.selectedDate, eventColor: 'purple' }, label, '1', {}, 's-7')
+  const second = makeEvent({ ...source, id: 8 }, label, '1', {}, 's-8')
+  const p = { ...props, events: [event, second], onSelectEvent: noop }
+  await render(month.MonthView, p)
+  assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 0)
+  const cards = [...doc.querySelectorAll('button')].filter(button => button.textContent === source.title)
+  assert.equal(cards.length, 3)
+  assert.ok(cards.some(button => button.classList.contains('bg-[#8145cd]')))
+  await render(mobile.MobileDayView, { ...p, selectedDate: ev.date })
+  assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 1)
+  await render(mobile.MobileDayView, { ...p, selectedDate: props.selectedDate })
+  assert.equal(doc.querySelectorAll(`span[title="${other.customName}"]`).length, 0)
+  await render(mobile.MobileDayView, { ...p, selectedDate: ev.date, dayLabels: [] })
+  assert.ok(!doc.body.textContent.includes(other.customName))
+})
+
+test('캘린더 필터는 라벨 없음 뒤에 기타를 모으고 팀원별 라벨 번호와 기존 순서를 지킨다', async () => {
+  const { calendarFilters, categoryFromLabel } = await server.ssrLoadModule('/src/ui/data/calendarConfig.ts')
+  const labels = [
+    { id: 42, name: '기타', color: 'blue' }, { id: 8, name: '출근', color: 'green' },
+    { id: -1, name: '기타', color: 'gray' }, { id: 3, name: '출장', color: 'teal' },
+  ].map(label => categoryFromLabel(label))
+  const ids = (list: { id: string }[]) => list.map(c => c.id)
+  assert.deepEqual(ids(calendarFilters(labels)), ['8', '3', 'none', '42', '-1'])
+  assert.deepEqual(ids(labels), ['42', '8', '-1', '3'])
+  assert.deepEqual(ids(calendarFilters([])), ['none'])
+})
+
+test('개인 월간 8건: PC 3건과 +5, 모바일 1건과 +7, 복원 날짜와 종일 표기 유지', async () => {
+  const events = Array.from({ length: 8 }, (_, i) => ({ ...ev, id: String(i), date: props.selectedDate, endDate: props.selectedDate, isAllDay: true }))
+  await render(month.MonthView, { ...props, events, onSelectEvent: noop })
+  const cell = doc.querySelector(`[data-restore-date="${props.selectedDate}"]`)!
+  assert.equal(cell.querySelectorAll('.month-single').length, 3)
+  assert.ok(cell.textContent.includes('종일'))
+  assert.equal(cell.querySelector('.month-more')?.textContent, '+5개의 일정이 있습니다')
+  const width = win.innerWidth
+  try {
+    await act(async () => win.happyDOM.setInnerWidth(390))
+    assert.equal(cell.querySelectorAll('.month-single').length, 1)
+    assert.equal(cell.querySelector('.month-more')?.textContent, '+7개')
+  } finally {
+    await act(async () => win.happyDOM.setInnerWidth(width))
+  }
+})
+
+test('팀 월간은 기간 일정도 팀원별로 세고 선택한 팀원만 상세로 연결한다', async () => {
+  const teamMembers = ['민이', '지수'].map((name, i) => ({ id: String(i), name, shortLabel: name, badgeClass: '' }))
+  const events = Array.from({ length: 5 }, (_, i) => ({ ...ev, id: String(i), title: '일정' + i, members: [i < 4 ? '0' : '1'] }))
+  let selected: unknown[] = []
+  await render(month.MonthView, { ...props, events, teamMembers, onSelectEvent: (...args: unknown[]) => { selected = args } })
+  assert.equal(doc.querySelector('[data-restore-date], .calendar-band'), null)
+  const summary = doc.querySelectorAll<TestElement>('[aria-label="민이: 4개 일정"]')
+  assert.equal(summary.length, 3)
+  await act(async () => summary[1].click())
+  const dialog = doc.querySelector('dialog[open]')!
+  assert.ok(dialog.textContent.includes('일정0'))
+  assert.ok(!dialog.textContent.includes('일정4'))
+  await act(async () => dialog.querySelectorAll<TestElement>('button')[1].click())
+  assert.deepEqual(selected, [events[0], props.selectedDate])
+})
