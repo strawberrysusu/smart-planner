@@ -49,6 +49,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Objects;
+import java.util.ArrayList;
 
 import org.springframework.stereotype.Component;
 
@@ -102,6 +103,49 @@ final class GoogleNonceStore {
     // [받는 것] session = 번호표 보관함, purpose = LOGIN 인지 LINK 인지, owner = 회원 번호(로그인 전은 null)
     // [돌려주는 것] 만든 일회용 문자열. 구글에 "이 문자열을 넣어서 증명서를 만들어 주세요"라고 넘겨요.
     // [돌려주는 것(실패)] LINK 인데 번호표 주인이 owner 와 다르면 401 응답(예외)으로 끝나요.
+    private static final String PREPARED = PREFIX + "prepared";
+    private static final int MAX_PREPARED = 8;
+
+    private record Prepared(ArrayList<Challenge> entries) implements Serializable {
+        @Override public String toString() { return "Prepared [redacted]"; }
+    }
+
+    // 로그인 화면을 미리 연 다른 탭의 버튼이나 가입 확인을 취소하지 않는다.
+    String prepareLogin(HttpSession session) {
+        synchronized (session) {
+            try {
+                if (session.getAttribute(LoginSession.USER_ID) != null) throw GoogleCredentialVerifier.invalid();
+                var saved = (Prepared) session.getAttribute(PREPARED);
+                var entries = saved == null ? new ArrayList<Challenge>() : new ArrayList<>(saved.entries());
+                long now = clock.millis();
+                entries.removeIf(c -> c.expiresAt() <= now);
+                if (entries.size() >= MAX_PREPARED) entries.remove(0);
+                var challenge = new Challenge(randomValue(), null, now + TTL);
+                entries.add(challenge);
+                session.setAttribute(PREPARED, new Prepared(entries));
+                return challenge.nonce();
+            } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
+        }
+    }
+
+    Challenge takePrepared(HttpSession session, String nonce) {
+        if (session == null || nonce == null || nonce.length() != 43) throw GoogleCredentialVerifier.invalid();
+        synchronized (session) {
+            try {
+                var saved = (Prepared) session.getAttribute(PREPARED);
+                if (saved == null || session.getAttribute(LoginSession.USER_ID) != null) throw GoogleCredentialVerifier.invalid();
+                var entries = new ArrayList<>(saved.entries());
+                var challenge = entries.stream().filter(c -> c.nonce().equals(nonce)).findFirst()
+                        .orElseThrow(GoogleCredentialVerifier::invalid);
+                entries.remove(challenge);
+                if (entries.isEmpty()) session.removeAttribute(PREPARED);
+                else session.setAttribute(PREPARED, new Prepared(entries));
+                if (challenge.expiresAt() <= clock.millis()) throw GoogleCredentialVerifier.invalid();
+                return challenge;
+            } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
+        }
+    }
+
     String issue(HttpSession session, Purpose purpose, Long owner) {
         String nonce = randomValue();
         // (문법) synchronized (session) { ... } 는 "한 번에 한 요청만 이 안에 들어올 수 있다"예요.

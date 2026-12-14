@@ -33,6 +33,8 @@ import SignupForm from './SignupForm'
 import SurveyForm from './SurveyForm'
 import { ScheduleAccountHelp } from './ui/components/ScheduleAccountHelp'
 import './App.css'
+import LoginPreview from './LoginPreview'
+import './LoginLayout.css'
 
 // 계정을 다시 확인하게 된 까닭. 안내 문장을 고를 때 쓴다
 // conflict = 서버가 "다른 탭에서 계정이 바뀌었다"(409)고 알려 줌, broadcast = 다른 탭이 로그인·로그아웃을 알려 줌,
@@ -314,21 +316,24 @@ function App() {
 
   if (me === null) {
     return (
-      <LoginForm
-        notice={notice}
-        onLoggedIn={(user, method) => {
-          setShowGoogleHelp(method === 'google')
-          setCurrentUserId(user.id)
-          setNotice('')
-          setBanner(draftReminder(user.id))
-          setMe(user)
-          tellOtherTabs()
-        }}
-        onGoSignup={() => {
-          setNotice('')
-          setScreen('signup')
-        }}
-      />
+      <div className="login-layout">
+        <LoginForm
+          notice={notice}
+          onLoggedIn={(user, method) => {
+            setShowGoogleHelp(method === 'google')
+            setCurrentUserId(user.id)
+            setNotice('')
+            setBanner(draftReminder(user.id))
+            setMe(user)
+            tellOtherTabs()
+          }}
+          onGoSignup={() => {
+            setNotice('')
+            setScreen('signup')
+          }}
+        />
+        <LoginPreview />
+      </div>
     )
   }
 
