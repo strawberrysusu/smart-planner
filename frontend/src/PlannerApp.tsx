@@ -23,7 +23,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
 import { addDays, todayKey } from './dates'
-import { safeExternalUrl } from './links'
+import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
 import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
@@ -69,9 +69,6 @@ import InterviewPage from './InterviewPage'
 import RecommendPage from './RecommendPage'
 import SettingsPage from './SettingsPage'
 import TeamPage from './TeamPage'
-
-// 메뉴의 "단어 학습" 링크 (빌드할 때 VITE_VOCA_URL 로 넣는다. 값이 없으면 메뉴에 보이지 않는다)
-const VOCA_URL = safeExternalUrl(import.meta.env.VITE_VOCA_URL)
 
 // |는 후보 중 하나를 고른다는 뜻이에요. 예를 들어 featurePanel이 null이면 추가 기능 창을 띄우지 않아요.
 type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
@@ -1640,7 +1637,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
             {featurePanel === 'recommend' && <RecommendPage />}
-            {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={VOCA_URL} />}
+            {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
             {(featurePanel === 'team' || featurePanel === 'recommend') && (
               <button type="button" className="feature-close" onClick={closeFeaturePanel}>
                 닫기
