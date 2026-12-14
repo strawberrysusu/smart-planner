@@ -23,6 +23,7 @@ interface SearchHit {
   date: string;
   matchDate: string;
   startTime: string;
+  allDay?: boolean;
 }
 type SearchPage = { items: SearchHit[]; hasNext: boolean };
 
@@ -421,7 +422,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                   <span className="flex-1 min-w-0">
                     <span className="block truncate font-title text-title-md text-light-on-surface dark:text-dark-on-surface">{ev.title}</span>
                     <span className="block text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {ev.matchDate} · {calendar === 'team' ? (teamMembers?.find(m => m.id === ev.ownerId)?.nickname ?? '팀원') : '개인 일정'} · {ev.date === ev.matchDate ? ev.startTime + ' 시작' : ev.date + '부터 진행 중'}
+                      {ev.matchDate} · {calendar === 'team' ? (teamMembers?.find(m => m.id === ev.ownerId)?.nickname ?? '팀원') : '개인 일정'} · {ev.date !== ev.matchDate ? ev.date + '부터 진행 중' : ev.allDay ? '종일' : ev.startTime + ' 시작'}
                     </span>
                   </span>
                 </button>

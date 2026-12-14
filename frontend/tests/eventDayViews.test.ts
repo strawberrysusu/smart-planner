@@ -239,7 +239,7 @@ test('개인 월간 8건: PC 3건과 +5, 모바일 1건과 +7, 복원 날짜와 
   try {
     await act(async () => win.happyDOM.setInnerWidth(390))
     assert.equal(cell.querySelectorAll('.month-single').length, 1)
-    assert.equal(cell.querySelector('.month-more')?.textContent, '+7')
+    assert.equal(cell.querySelector('.month-more')?.textContent, '+7개')
   } finally {
     await act(async () => win.happyDOM.setInnerWidth(width))
   }

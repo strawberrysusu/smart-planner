@@ -106,3 +106,15 @@ test('잘못된 날짜와 실패는 빈 결과로 오인하지 않고 재시도�
   await click('할 일'); await edit('search', 0, '할 일 검색'); await waitForSearch()
   assert.equal(requests.length, count); assert.equal(doc.querySelector('[role=alert]'), null)
 })
+
+test('전체 검색에서 종일과 자정에 시작한 시간 일정을 구분한다', async () => {
+  const item = { ...hit, date: hit.matchDate, startTime: '00:00' }
+  respond = () => json({ items: [
+    { ...item, id: 1, title: '연차', allDay: true },
+    { ...item, id: 2, title: '야간 근무' },
+  ], hasNext: false })
+  await render(); await waitForSearch()
+  const rows = [...doc.querySelectorAll('button')].map(b => b.textContent)
+  assert.ok(rows.some(text => text.includes('연차') && text.includes('종일')))
+  assert.ok(rows.some(text => text.includes('야간 근무') && text.includes('00:00 시작')))
+})
