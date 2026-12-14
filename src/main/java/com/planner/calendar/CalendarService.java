@@ -417,9 +417,8 @@ public class CalendarService {
             if (input.startTime().equals(end)) {
                 throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "끝나는 시각은 시작 시각과 달라야 합니다.");
             }
-            return;
+            endDate = effectiveEnd(input.date(), null, input.startTime(), end);
         }
-        // 여기부터는 종료 날짜가 있는 경우예요. 종료 날짜의 연도가 이 앱에서 쓰는 범위 안인지 봐요(DateTexts).
         if (!DateTexts.isUsableYear(endDate.getYear())) {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "종료 날짜가 올바르지 않습니다.");
         }

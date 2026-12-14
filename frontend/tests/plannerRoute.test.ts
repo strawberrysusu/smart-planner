@@ -21,7 +21,7 @@ test('월·주·일·목록 보기와 선택 날짜를 주소에서 읽고 다�
   assert.deepEqual(parsePlannerRoute('/calendar?month=2026-11', today), {
     section: 'calendar', view: 'month', date: '2026-11-14', search: null,
   })
-  assert.equal(plannerUrl(parsePlannerRoute('/calendar?month=2026-11', today), today), '/calendar?month=2026-11')
+  assert.equal(plannerUrl(parsePlannerRoute('/calendar?month=2026-11', today), today), '/calendar?month=2026-11&selected=2026-11-14')
 
   for (const mode of ['week', 'day'] as const) {
     const route = parsePlannerRoute(`/calendar?${mode}=2026-11-03`, today)
@@ -34,7 +34,7 @@ test('월·주·일·목록 보기와 선택 날짜를 주소에서 읽고 다�
   assert.equal(plannerUrl(agenda, today), '/calendar?agenda=2027-01')
 })
 
-test('이번 달 월간 보기는 ?month= 없이 /calendar 로 줄인다', () => {
+test('오늘 월간 보기는 ?month= 없이 /calendar 로 줄인다', () => {
   const thisMonth = parsePlannerRoute('/calendar?month=2026-12', today)
   assert.equal(thisMonth.date, today)
   assert.equal(plannerUrl(thisMonth, today), '/calendar')
@@ -75,5 +75,25 @@ test('사이드 메뉴에서 쓰는 값을 주소에 넣지 않는다', () => {
   // 팀·목록·설정 같은 값은 route에 없어요. 주소에는 달력/할 일 보기와 검색만 남아요.
   const route = parsePlannerRoute('/calendar?month=2026-11&scope=team&settings=1', today)
   assert.deepEqual(route, { section: 'calendar', view: 'month', date: '2026-11-14', search: null })
-  assert.equal(plannerUrl(route, today), '/calendar?month=2026-11')
+  assert.equal(plannerUrl(route, today), '/calendar?month=2026-11&selected=2026-11-14')
+})
+
+test('월간 검색 결과와 이번 달 선택일은 다음 날 새로고침해도 유지된다', () => {
+  for (const date of ['2027-01-01', '2026-12-01', '2028-02-29']) {
+    const route = { ...defaultPlannerRoute(today), date }
+    const url = plannerUrl(route, today)
+    assert.equal(url, `/calendar?month=${date.slice(0, 7)}&selected=${date}`)
+    assert.deepEqual(parsePlannerRoute(url, '2026-12-15'), route)
+    const search = { ...route, search: '면접' }
+    assert.deepEqual(parsePlannerRoute(plannerUrl(search, today), today), search)
+    assert.equal(plannerUrl({ ...route, date: today }, today), '/calendar')
+  }
+})
+
+test('다른 달 또는 잘못된 선택일은 무시하고 월간 외 보기에는 적용하지 않는다', () => {
+  for (const selected of ['2027-01-01', '2027-02-29', 'bad']) {
+    assert.equal(parsePlannerRoute(`/calendar?month=2027-02&selected=${selected}`, today).date, '2027-02-14')
+  }
+  assert.equal(parsePlannerRoute('/calendar?week=2027-01-02&selected=2027-01-01', today).date, '2027-01-02')
+  assert.equal(parsePlannerRoute('/calendar?month=2027-01-01', today).date, '2027-01-01')
 })

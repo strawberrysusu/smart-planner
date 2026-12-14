@@ -37,15 +37,13 @@ after(async () => {
   await win.happyDOM.close()
 })
 
-test('선택일과 다른 날짜의 자식 우클릭: 다음 페이지에서 기간 끝날을 포함한 최신 1건만 복원', async () => {
+test('선택일과 다른 날짜의 자식 우클릭: 날짜별 단일 조회로 기간 끝날을 포함한 최신 1건만 복원', async () => {
   globalThis.fetch = async (url, init) => {
     paths.push(`${init?.method} ${url}`)
     if (init?.method === 'POST') return new Response(null, { status: 204 })
-    if (String(url).endsWith('page=0')) return Response.json({ items: [row], hasMore: true })
     return Response.json({ items: [
       { ...row, date: '2030-12-29', endDate: day.dataset.restoreDate },
-      { ...row, id: 8, date: day.dataset.restoreDate },
-    ], hasMore: true })
+    ], hasMore: false })
   }
   const event = context()
   await act(async () => { child.dispatchEvent(event) })
@@ -53,7 +51,7 @@ test('선택일과 다른 날짜의 자식 우클릭: 다음 페이지에서 기
   assert.match(action()!.textContent, /삭제한 일정 복원/)
   assert.equal(paths.length, 0)
   await act(async () => { const button = action()!; button.click(); button.click() })
-  assert.deepEqual(paths, ['GET /api/calendar/trash?page=0', 'GET /api/calendar/trash?page=1', 'POST /api/calendar/trash/9/restore?revision=3'])
+  assert.deepEqual(paths, ['GET /api/calendar/trash/latest?date=2030-12-31', 'POST /api/calendar/trash/9/restore?revision=3'])
   assert.deepEqual(restored, [day.dataset.restoreDate])
   assert.equal(action(), null)
 })
@@ -75,11 +73,11 @@ test('기존 일정 메뉴와 일반 영역 유지, Escape·외부 누르기로 
 test('더보기는 선택일만 대상으로 하고 일치 항목이 없으면 POST하지 않음', async () => {
   globalThis.fetch = async url => {
     paths.push(String(url))
-    return Response.json({ items: [{ ...row, date: day.dataset.restoreDate }], hasMore: false })
+    return Response.json({ items: [], hasMore: false })
   }
   await act(async () => more().click())
   await act(async () => action()!.click())
-  assert.deepEqual(paths, ['/api/calendar/trash?page=0'])
+  assert.deepEqual(paths, ['/api/calendar/trash/latest?date=2031-01-01'])
   assert.match(doc.querySelector('[role=status]')!.textContent, /2031-01-01.*30일.*없어요/)
   assert.deepEqual(restored, [])
 })
@@ -108,6 +106,32 @@ test('조회 도중 계정 변경 시 복원 요청 중단', async () => {
   }
   await act(async () => more().click())
   await act(async () => action()!.click())
-  assert.deepEqual(paths, ['/api/calendar/trash?page=0'])
+  assert.deepEqual(paths, ['/api/calendar/trash/latest?date=2031-01-01'])
   assert.deepEqual(restored, [])
+})
+test('같은 일정은 차이를 확인한 뒤 취소하면 그대로 두고, 동의한 경우에만 두 건 유지', async () => {
+  const prompts: string[] = []
+  Object.defineProperty(win, 'confirm', { configurable: true, value: (message: string) => {
+    prompts.push(message)
+    return prompts.length === 2
+  } })
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'GET') return Response.json({ items: [row], hasMore: false })
+    paths.push(String(url))
+    if (String(url).endsWith('&keepBoth=true')) return new Response(null, { status: 204 })
+    return Response.json({ code: 'DUPLICATE_SCHEDULE', message: '기존 #12 · 다른 항목: 메모' }, { status: 409 })
+  }
+  try {
+    await act(async () => more().click())
+    await act(async () => action()!.click())
+    const path = '/api/calendar/trash/9/restore?revision=3'
+    assert.deepEqual(paths, [path])
+    assert.deepEqual(restored, [])
+    assert.match(prompts[0], /기존 #12 · 다른 항목: 메모[\s\S]*모두 유지/)
+    assert.match(doc.querySelector('[role=status]')!.textContent, /취소/)
+    await act(async () => more().click())
+    await act(async () => action()!.click())
+    assert.deepEqual(paths, [path, path, path + '&keepBoth=true'])
+    assert.deepEqual(restored, [selectedDate])
+  } finally { Reflect.deleteProperty(win, 'confirm') }
 })

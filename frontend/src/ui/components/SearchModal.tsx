@@ -6,9 +6,9 @@
 //
 // 결과를 눌렀을 때 이동하는 위치는 PlannerApp에 있는 <SearchModal ... />의 onSelect... 함수가 결정해요.
 
-import { matchesOccupiedDate } from '../utils/eventDay';
+import { isMonthQuery, matchesOccupiedDate, occupiedMonthDate } from '../utils/eventDay';
 import { api } from '../../api';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type AppSection, type CalendarEvent, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, getCalendarLabel, getEventColorClasses, formatEventSchedule } from '../utils/calendarUtils';
 
@@ -95,6 +95,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   const term = query.trim();
   const koreanDay = /^(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일$/.exec(term);
   const eventTerm = koreanDay ? [koreanDay[1] ?? calendarYear, koreanDay[2].padStart(2, '0'), koreanDay[3].padStart(2, '0')].join('-') : term;
+  const monthQuery = isMonthQuery(eventTerm);
   // URLSearchParams는 한글·공백·&가 섞여도 주소에 담을 수 있게 조건들을 변환해요. 입력한 시작일과 종료일만 포함해요.
   const params = new URLSearchParams({ scope: calendar, q: eventTerm, page: String(page), size: '20' });
   if (from) params.set('from', from);
@@ -107,6 +108,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
     if (period !== 'month' || scope === 'tasks') return [];
     const q = term.toLowerCase();
     return events.filter(ev => {
+      if (monthQuery) return occupiedMonthDate(ev, eventTerm) !== null;
       // 팀의 가려진 카드는 제공된 제목과 날짜만 검색해요. 개인 달력의 옛 메모는 사용자 브라우저의 값이므로 개인 보기에서만 찾아요.
       const masked = ev.id.includes('-hidden-');
       const fields = [ev.title, ev.date, formatMonthDay(ev.date)];
@@ -118,7 +120,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
       // 결과는 시작 날짜, 종일 여부, 시각 순으로 정렬해요. 앞 조건이 같아 0이 되면 || 뒤의 다음 비교를 실행해요.
       return fields.some(v => v.toLowerCase().includes(q)) || matchesOccupiedDate(ev, eventTerm);
     }).sort((a,b) => a.date.localeCompare(b.date) || Number(Boolean(b.isAllDay)) - Number(Boolean(a.isAllDay)) || a.startTime.localeCompare(b.startTime));
-  }, [events, period, scope, term, eventTerm, calendarScope]);
+  }, [events, period, scope, term, eventTerm, calendarScope, monthQuery]);
   // [전체 기간] useEffect는 화면을 그린 뒤 서버에 보낼 일이 있을 때 실행해요. 잘못된 기간은 요청 전에 걸러요.
   // 200밀리초를 기다려 빠르게 이어 치는 글자마다 요청하는 일을 줄여요. api.ts가 요청을 보내고 응답을 정리해요.
   useEffect(() => {
@@ -136,14 +138,9 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   const filteredEvents = response?.data?.items ?? [];
   const loading = wantsEvents && !invalidRange && !response;
   const problem = wantsEvents && (invalidRange ? '종료일은 시작일보다 빠를 수 없습니다.' : response?.error);
-  // useRef로 입력 칸을 가리켜요. 창이 열린 직후 자동으로 커서를 놓고 닫힐 때 남은 예약을 지워요.
   const inputRef = useRef<HTMLInputElement | null>(null);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 30);
-    return () => window.clearTimeout(timer);
+  useLayoutEffect(() => {
+    inputRef.current?.focus();
   }, []);
 
   // 목록 번호로 이름을 빨리 꺼낼 수 있게 Map을 만들어요. 같은 목록의 할 일이 많아도 매번 목록 전체를 훑을 필요가 없어요.
@@ -415,7 +412,11 @@ const OpenSearch: React.FC<SearchModalProps> = ({
 
               {/* 현재 달 검색은 실제 걸치는 날짜면 그 날짜로, 아니면 시작일로 가요. 전체 기간 검색은 서버가 알려 준 matchDate로 이동해요. */}
               {monthly.map(ev => <button key={ev.id} type="button" className="block w-full px-4 py-3 text-left hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low"
-                onClick={() => { onSelectCurrent(ev, matchesOccupiedDate(ev, eventTerm) ? eventTerm : ev.date); onClose(); }}>
+                onClick={() => {
+                  const date = monthQuery ? occupiedMonthDate(ev, eventTerm) : matchesOccupiedDate(ev, eventTerm) ? eventTerm : null;
+                  onSelectCurrent(ev, date ?? ev.date);
+                  onClose();
+                }}>
                 <span className="block font-title">{ev.title}</span><span className="block text-body-sm">{formatEventSchedule(ev)}{!ev.id.includes('-hidden-') && ' · ' + getCalendarLabel(ev)}</span>
                 {!ev.id.includes('-hidden-') && ev.notes && <span className="block truncate text-body-sm">{ev.notes}</span>}
               </button>)}

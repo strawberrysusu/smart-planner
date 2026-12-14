@@ -31,6 +31,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static com.planner.support.TestAccounts.HEADER;
 
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.concurrent.Callable;
 import com.planner.support.Together;
@@ -175,5 +177,62 @@ class TrashApiTests {
         // count(*) 로 원본 표를 세어요. 해당 일정과 관련 알림이 실제로 0줄이어야 해요.
         assertThat(db.queryForObject("select count(*) from schedules where id = ?", Long.class, id)).isZero();
         assertThat(db.queryForObject("select count(*) from notifications where schedule_id = ?", Long.class, id)).isZero();
+    }
+
+    @Test void duplicateAllDayRestoreRequiresExplicitChoiceAndNeverMerges() throws Exception {
+        var owner = user("restore-choice");
+        long uid = schedules.findById(id(owner)).orElseThrow().getUserId();
+        var date = LocalDate.of(2037, 1, 1);
+        var archived = new Schedule(uid, date, LocalTime.MIDNIGHT, LocalTime.of(23, 59), "새해", null, false);
+        archived.applyDetails(new Schedule.Details("원본 메모", false, null, null, null));
+        long original = schedules.save(archived).getId();
+        remove(owner, original, 0).andExpect(status().isNoContent());
+        long candidate = schedules.save(new Schedule(uid, date, date, LocalTime.MIDNIGHT, LocalTime.of(23, 59),
+                "새해", null, false, null)).getId();
+        restore(owner, original, 1).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_SCHEDULE"))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("#" + candidate)))
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("다른 항목: 메모")));
+        assertThat(schedules.findById(original)).isEmpty();
+        mvc.perform(post("/api/calendar/trash/{id}/restore", original).session(owner).header(HEADER, "fetch")
+                .param("revision", "1").param("keepBoth", "true")).andExpect(status().isNoContent());
+        assertThat(schedules.findById(original).orElseThrow().getMemo()).isEqualTo("원본 메모");
+        assertThat(schedules.findById(candidate).orElseThrow().getMemo()).isNull();
+        assertThat(schedules.countByUserIdAndScheduleDate(uid, date)).isEqualTo(2);
+    }
+
+    @Test void latestOnFiltersBeforeLimitingAndExcludesMidnightEnd() throws Exception {
+        var owner = user("latest-date");
+        var other = user("latest-other");
+        long uid = schedules.findById(id(owner)).orElseThrow().getUserId();
+        long otherUid = schedules.findById(id(other)).orElseThrow().getUserId();
+        var date = LocalDate.of(2037, 1, 1);
+        var now = LocalDateTime.now(clock).withNano(0);
+        var period = new Schedule(uid, date.minusDays(2), date, LocalTime.NOON, LocalTime.of(1, 0), "기간", null, false, null);
+        period.moveToTrash(now.minusHours(1));
+        long periodId = schedules.save(period).getId();
+        var overnight = new Schedule(uid, date.minusDays(1), LocalTime.NOON, LocalTime.of(2, 0), "야간", null, false);
+        overnight.moveToTrash(now.minusHours(1));
+        long overnightId = schedules.save(overnight).getId();
+        var midnight = new Schedule(uid, date.minusDays(2), date, LocalTime.NOON, LocalTime.MIDNIGHT, "자정", null, false, null);
+        midnight.moveToTrash(now);
+        schedules.save(midnight);
+        var foreign = new Schedule(otherUid, date, LocalTime.NOON, null, "다른 회원", null, false);
+        foreign.moveToTrash(now);
+        schedules.save(foreign);
+        var expired = new Schedule(uid, date.plusDays(1), LocalTime.NOON, null, "만료", null, false);
+        expired.moveToTrash(now.minusDays(31));
+        schedules.save(expired);
+        schedules.saveAll(java.util.stream.IntStream.range(0, 41).mapToObj(n -> {
+            var unrelated = new Schedule(uid, date.plusDays(2), LocalTime.NOON, null, "다른 날짜" + n, null, false);
+            unrelated.moveToTrash(now);
+            return unrelated;
+        }).toList());
+        mvc.perform(get("/api/calendar/trash/latest").session(owner).param("date", date.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(overnightId)).andExpect(jsonPath("$.hasMore").value(false));
+        restore(owner, overnightId, 1).andExpect(status().isNoContent());
+        assertThat(trash.latestOn(uid, date).items()).extracting(TrashService.Item::id).containsExactly(periodId);
+        assertThat(trash.latestOn(uid, date.plusDays(1)).items()).isEmpty();
     }
 }

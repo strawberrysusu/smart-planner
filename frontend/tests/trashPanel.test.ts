@@ -58,3 +58,44 @@ test('삭제 직후 실행취소는 가장 최근 삭제만 처리하고 바뀐 
   await act(async () => doc.querySelector<HTMLButtonElement>('.planner-trash-undo button')!.click()); assert.equal(changed,1)
   assert.equal(paths.length,1); assert.equal(doc.querySelector('.planner-trash-undo'),null)
 })
+
+
+test('삭제 알림은 요약과 분리된 전용 행에서 날짜와 제목을 텍스트로 알린다', () => {
+  const slot = doc.createElement('div')
+  slot.id = 'planner-undo-slot'
+  doc.body.append(slot)
+  offerTrashUndo(12, 2, () => {}, { date: '2027-01-01', title: '<새해>' })
+  assert.equal(slot.querySelector('[role=status]')?.textContent, '2027-01-01 · <새해> 삭제')
+  slot.querySelector<HTMLButtonElement>('button:last-child')!.click()
+  assert.equal(slot.childElementCount, 0)
+  slot.remove()
+})
+
+test('휴지통에서 중복 복원을 취소하고 실행취소로 동의하면 해당 판 번호만 재전송한다', async () => {
+  setCurrentUserId(1)
+  const paths: string[] = []
+  let changed = 0
+  let confirmations = 0
+  Object.defineProperty(win, 'confirm', { configurable: true, value: () => ++confirmations === 2 })
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'GET') return Response.json({ items: [row], hasMore: false })
+    paths.push(String(url))
+    if (String(url).endsWith('&keepBoth=true')) return new Response(null, { status: 204 })
+    return Response.json({ code: 'DUPLICATE_SCHEDULE', message: '기존 #33 · 같은 일정' }, { status: 409 })
+  }
+  try {
+    await act(async () => root.render(createElement(TrashPanel, {key:'duplicate', scheduleId:null, onChanged:() => changed++})))
+    await act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label="중간 점검 복원"]')!.click())
+    assert.equal(changed, 0)
+    assert.match(doc.querySelector('[role=alert]')!.textContent, /취소/)
+    offerTrashUndo(row.id, row.revision, () => changed++)
+    await act(async () => doc.querySelector<HTMLButtonElement>('.planner-trash-undo button')!.click())
+    const path = '/api/calendar/trash/9/restore?revision=3'
+    assert.deepEqual(paths, [path, path, path + '&keepBoth=true'])
+    assert.equal(changed, 1)
+    assert.equal(confirmations, 2)
+  } finally {
+    Reflect.deleteProperty(win, 'confirm')
+    doc.querySelector<HTMLButtonElement>('.planner-trash-undo button:last-child')?.click()
+  }
+})

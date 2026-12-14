@@ -157,7 +157,12 @@ class ScheduleToolsTests {
                 .andExpect(jsonPath("$.memo").value("Map_100%")).andExpect(jsonPath("$.memoShared").value(true))
                 .andExpect(jsonPath("$.address").value("서울역")).andExpect(jsonPath("$.startTime").value("00:00"))
                 .andExpect(jsonPath("$.endTime").value("23:59"));
-        Callable<Object> job = () -> restore(user, second, 1).andReturn().getResponse().getStatus();
+        restore(user, second, 1).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_SCHEDULE"));
+        trash(user).andExpect(jsonPath("$.items.length()").value(1));
+        Callable<Object> job = () -> mvc.perform(post("/api/calendar/trash/{id}/restore", second)
+                .session(user).header(HEADER, "fetch").param("revision", "1").param("keepBoth", "true"))
+                .andReturn().getResponse().getStatus();
         assertThat(Together.run(List.of(job, job))).containsExactlyInAnyOrder(204, 404);
         trash(user).andExpect(jsonPath("$.items").isEmpty());
         search(user, "서울역").andExpect(jsonPath("$.items.length()").value(2));

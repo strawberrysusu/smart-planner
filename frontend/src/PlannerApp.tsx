@@ -25,13 +25,14 @@ import { api, type User } from './api'
 import { addDays, todayKey } from './dates'
 import { ensureHolidayYear, useHolidayRevision } from './holidayStore'
 import { readPlannerRoute } from './plannerLocation'
-import { plannerUrl, type PlannerRoute } from './plannerRoute'
+import { CALENDAR_PATH, plannerUrl, type PlannerRoute } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
 import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
 // 아래 이름과 파일 이름을 나란히 보세요. MonthView는 월간, WeekTimeGrid는 주간, EventModal은 일정 입력 창이에요.
 import { CalendarTools } from './review/CalendarTools'
+import { offerTrashUndo } from './review/trashUndo'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
 import { EventModal } from './ui/components/EventModal'
 import { EventQuickMenu, type QuickAction } from './ui/components/EventQuickMenu'
@@ -160,16 +161,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   // 주소와 화면 상태를 한 번에 바꿔요. 같은 주소면 기록을 쌓지 않아요.
-  // url=false 는 달력 칸을 눌러 선택 날짜만 바꾸는 경우처럼, 주소에는 남기지 않고 화면만 움직일 때 써요.
+  // 월간 내부 선택은 뒤로 가기 기록을 늘리지 않고 현재 주소에 날짜만 반영해요.
   const navigate = (patch: Partial<PlannerRoute>, mode: 'push' | 'replace' = 'push', url = true) => {
     const next = { ...routeRef.current, ...patch }
     routeRef.current = next
     setRoute(next)
-    if (!url || typeof window === 'undefined') return
+    if (typeof window === 'undefined') return
+    if (!url && (next.section !== 'calendar' || next.view !== 'month')) return
     const nextUrl = plannerUrl(next)
     const currentUrl = window.location.pathname + window.location.search
     if (nextUrl === currentUrl) return
-    if (mode === 'push') {
+    if (url && mode === 'push') {
       // 검색을 열 때만 이 기록에 표시를 남겨요. 닫을 때 뒤로 가기로 조용히 돌아가기 위해서예요.
       window.history.pushState(next.search === null ? null : { plannerSearch: true }, '', nextUrl)
     } else {
@@ -178,8 +180,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }
 
-  const openSearch = () => {
+  const searchOpener = useRef<HTMLElement | null>(null)
+  const searchToInspector = useRef(false)
+  const desktopHeading = useRef<HTMLHeadingElement>(null)
+  const openSearch = (e?: React.MouseEvent<HTMLElement>) => {
     if (routeRef.current.search !== null) return
+    searchOpener.current = e?.currentTarget ?? document.activeElement as HTMLElement | null
+    searchToInspector.current = false
     navigate({ search: '' })
   }
 
@@ -245,7 +252,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const drawerCloseButton = useRef<HTMLButtonElement>(null)
   const wasDrawerOpen = useRef(false)
   const settingsOpener = useRef<HTMLElement | null>(null)
-  const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
+  const [{ id: selectedEventId, fromSearch }, setEventSelection] = useState<{ id: string | null; fromSearch: boolean }>({ id: null, fromSearch: false })
+  const setSelectedEventId = (id: string | null, fromSearch = false) => setEventSelection({ id, fromSearch })
 
   // 아직 응답을 못 받은 달력은 null이에요. team의 undefined는 확인 전, null은 팀이 없거나 조회에 실패한 상태예요.
   // reloadKey는 같은 달이라도 다시 읽도록 바꾸는 숫자예요. 서버의 일정 번호와는 별개예요.
@@ -705,26 +713,31 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     })
   }, [events, scope, showMyEvents, showTeamEvents, me.id])
 
-  const myEventCount = useMemo(
-    () => (scope === 'team' ? events.filter((ev) => ev.members?.includes(String(me.id))).length : 0),
-    [events, scope, me.id]
-  )
-  const teamEventCount = useMemo(
-    () => (scope === 'team' ? events.filter((ev) => !ev.members?.includes(String(me.id))).length : 0),
-    [events, scope, me.id]
-  )
+  const { myEventCount, teamEventCount } = useMemo(() => {
+    const counts = { myEventCount: 0, teamEventCount: 0 }
+    if (scope !== 'team' || sharedMonth?.month !== month || sharedMonth.teamId !== team?.id) return counts
+    for (const member of sharedMonth.members) {
+      const ids = new Set<number>()
+      for (const { id } of member.schedules) {
+        if (id !== null && ids.has(id)) continue
+        if (id !== null) ids.add(id)
+        if (member.userId === me.id) counts.myEventCount++
+        else counts.teamEventCount++
+      }
+    }
+    return counts
+  }, [scope, sharedMonth, month, team?.id, me.id])
 
-  // events는 받은 일정 전체, filteredEvents는 지금 화면에서 보이도록 선택한 부분이에요. 체크를 꺼도 서버에서는 삭제되지 않아요.
-  const filteredEvents = useMemo(
-    () =>
-      filterCalendarEvents(scopedEvents, {
-        visibleLayers,
-        activeCalendars,
-        activeMembers,
-        showHolidays,
-      }),
-    [scopedEvents, visibleLayers, activeCalendars, activeMembers, showHolidays]
-  )
+  const filteredEvents = useMemo(() => {
+    const visible = filterCalendarEvents(scopedEvents, {
+      visibleLayers, activeCalendars, activeMembers, showHolidays,
+    })
+    if (!rightPanelOpen || !fromSearch || !selectedEventId) return visible
+    const match = events.find(ev => (ev.id === selectedEventId ||
+      (selectedEventId.endsWith('-') && ev.id.startsWith(selectedEventId))) && eventSliceOnDay(ev, selectedDate))
+    return match && !visible.includes(match) ? [...visible, match] : visible
+  }, [scopedEvents, visibleLayers, activeCalendars, activeMembers, showHolidays,
+    rightPanelOpen, fromSearch, selectedEventId, events, selectedDate])
 
   // 일요일부터 토요일까지 날짜를 구하고 보이는 일정과 마감할 일을 합쳐 주간·하루 부담을 계산해요.
   // 예상 부담의 단위는 스푼이에요. 자세한 산식은 ui/utils/calendarUtils.ts의 calculateDaySpoons에 있어요.
@@ -745,6 +758,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     () => filteredEvents.find((ev) => ev.id === selectedEventId) ?? null,
     [filteredEvents, selectedEventId]
   )
+  const inspectorModal = activeSection === 'calendar' && !isDesktop && (rightPanelOpen || Boolean(selectedEvent))
+  useLayoutEffect(() => {
+    if (searchOpen) return
+    const opener = searchOpener.current
+    searchOpener.current = null
+    if (searchToInspector.current) {
+      if (isDesktop && rightPanelOpen) desktopHeading.current?.focus({ preventScroll: true })
+      searchToInspector.current = isDesktop && rightPanelOpen && !!selectedEventId && !selectedEvent
+    } else if (!eventModalOpen && !taskModalOpen && opener?.isConnected && !opener.closest('[inert]')) {
+      opener.focus({ preventScroll: true })
+    }
+  }, [searchOpen, isDesktop, rightPanelOpen, selectedEventId, selectedEvent, eventModalOpen, taskModalOpen])
+
   // 한 주의 처음 네 날(일~수) 중 한 날이라도 걸친 집중 일정을 세요. some은 한 번이라도 조건에 맞으면 true여서 여러 날짜리도 한 건이에요.
   const focusCountBeforeThu = useMemo(() => {
     const earlyWeekDates = weekDates.slice(0, 4)
@@ -806,6 +832,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       showHolidays !== initial.showHolidays || isDark !== initial.isDark ||
       hideDDay !== Boolean(initial.hideDDay))
     if ((saveError || onlyInMemory) && !window.confirm('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?')) return
+    window.history.replaceState(null, '', CALENDAR_PATH)
     window.location.reload()
   }
 
@@ -982,7 +1009,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setSelectedEventId(null)
       return
     }
-    // 달력 안에서 일정을 고르는 일은 위쪽 주 메뉴가 아니라서 주소를 바꾸지 않아요.
     navigate({ date: visibleDate ?? (eventSliceOnDay(ev, selectedDate) ? selectedDate : ev.date) }, 'replace', false)
     setSelectedEventId(ev.id)
     setRightPanelOpen(true)
@@ -994,17 +1020,20 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     navigate(syncUrl
       ? { section: 'calendar', date: visibleDate, search: null }
       : { date: visibleDate }, 'push', syncUrl)
-    if (!visibleLayers[event.layer]) setVisibleLayers((prev) => ({ ...prev, [event.layer]: true }))
-    if (event.calendarId && !activeCalendars[event.calendarId]) {
-      setActiveCalendars((prev) => ({ ...prev, [event.calendarId!]: true }))
+    if (!syncUrl || scope !== 'team') {
+      if (!visibleLayers[event.layer]) setVisibleLayers((prev) => ({ ...prev, [event.layer]: true }))
+      if (event.calendarId && !activeCalendars[event.calendarId]) {
+        setActiveCalendars((prev) => ({ ...prev, [event.calendarId!]: true }))
+      }
     }
-    setSelectedEventId(event.id)
+    setSelectedEventId(event.id, syncUrl)
     setRightPanelOpen(true)
   }
 
   // 검색한 일정이 보이도록 달력으로 돌아와 날짜를 선택해요. 검색은 위쪽 주 메뉴라서 결과 날짜를 주소에도 남겨요.
   // 뒤로 가기로 찾기 전 화면에 돌아갈 수 있어요.
   const handleSelectSearchResult = (event: CalendarEvent, visibleDate = event.date) => {
+    searchToInspector.current = true
     focusCalendarEvent(event, visibleDate, true)
   }
 
@@ -1142,10 +1171,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return
     }
     // 여러 날에 걸치면 전 기간이 영향을 받는다고 알려요. 취소하면 여기서 끝나요.
-    // 확인한 경우에만 import()로 실행 취소 기능을 불러와요. 삭제도 판 번호를 보내 오래된 화면에서 지우는 실수를 막아요.
+    // 삭제도 판 번호를 보내 오래된 화면에서 지우는 실수를 막아요.
     const period = original.endDate && original.endDate !== original.date ? ` (${original.date} ~ ${original.endDate}) 전체` : ''
     if (!window.confirm(`'${original.title}'${period} 일정을 휴지통으로 옮길까요? 30일 동안 복원할 수 있어요.`)) return
-    const { offerTrashUndo } = await import('./review/trashUndo')
     setBusy(true)
     const result = await api<null>('DELETE', `/api/schedules/${id}?revision=${original.revision}`)
     setBusy(false)
@@ -1157,8 +1185,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     setSelectedEventId(null)
     // 휴지통에 들어가며 판 번호도 하나 올라가요. 되돌리기에 성공하면 이때 넘긴 함수가 다시 읽기 신호를 보내요.
-    offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() })
-    setToastMessage(scope === 'team' ? '일정을 지웠어요. 팀 달력에서도 사라져요.' : '일정을 지웠어요.')
+    offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() }, original)
     await reloadAfterChange()
   }
 
@@ -1388,7 +1415,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (wasTeam) setTeamReloadKey((n) => n + 1)
   }
 
-  // 달력 칸이나 오른쪽 날짜 패널에서 고른 날짜예요. 위쪽 주 메뉴가 아니라서 주소는 그대로 둬요.
+  // 달력 칸이나 오른쪽 날짜 패널에서 고른 날짜예요.
   const selectCalendarDate = (iso: string) => {
     navigate({ date: iso }, 'push', false)
     setSelectedEventId(null)
@@ -1429,7 +1456,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         viewMode={viewMode}
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
         mobileDrawerOpen={drawerOpen}
-        featurePanelOpen={featurePanel !== null}
+        featurePanelOpen={featurePanel !== null || inspectorModal || searchOpen}
         menuButton={menuButton}
         onToggleMenu={handleToggleSidebar}
         menuLabel={menuLabel}
@@ -1462,9 +1489,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       {/* inert가 켜지면 보이지 않는 메뉴나 덮인 달력 안의 버튼까지 Tab 키로 이동하지 않아요. */}
-      <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null}>
+      <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen}>
         {/* 왼쪽 고정 메뉴예요. 접혔을 때는 아이콘만 남겨요. aria-label은 화면을 읽어 주는 도구에 버튼의 뜻을 알려 줘요. */}
         <aside
+          inert={inspectorModal}
           aria-label="캘린더 및 할 일 사이드바"
           className={`relative hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             sidebarPinned ? 'w-[232px] lg:w-[256px]' : 'w-[56px]'
@@ -1644,7 +1672,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           </div>
         </aside>
 
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
+        <main inert={inspectorModal} className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
           {/* 일정 도구에서 반복·휴지통 등을 처리해요. 개인 일정의 s- 접두사를 떼어 번호만 넘기고, 바뀐 뒤에는 다시 읽어요. */}
           {activeSection === 'calendar' && (
             <div className="flex items-center justify-between lg:justify-end gap-1 px-2 sm:px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
@@ -1824,6 +1852,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             </div>
           )}
 
+          <div id="planner-undo-slot" className="shrink-0" />
           {/* 달력에서 하단 버튼을 별도 줄에 두어 작은 화면에서도 일정 위를 가리지 않아요. */}
           <div className={activeSection === 'calendar' ? 'shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-3' : ''}>
             {activeSection === 'calendar' && (
@@ -1854,7 +1883,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         {/* 선택한 날과 일정 상세를 보여 줘요. 팀 보기면 readOnly를 켜고, 개인 보기의 라벨 선택·수정·삭제는 위의 함수들과 연결해요. */}
         {activeSection === 'calendar' && (
           <InspectorDrawer
-            overlayOpen={Boolean(eventPopup || eventModalOpen)}
+            isDesktop={isDesktop}
+            desktopHeading={desktopHeading}
+            overlayOpen={Boolean(eventPopup || eventModalOpen || searchOpen || toolsOpen || featurePanel)}
             readOnly={scope === 'team'}
             selectedDate={selectedDate}
             dayEvents={selectedDayEvents}
@@ -1862,7 +1893,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             dailyCapacity={dailyCapacity}
             event={selectedEvent}
             rightPanelOpen={rightPanelOpen}
-            onToggleRightPanel={setRightPanelOpen}
+            onToggleRightPanel={(open) => {
+              if (!open && fromSearch) setSelectedEventId(null)
+              setRightPanelOpen(open)
+            }}
             onSelectEvent={handleSelectEventAndFocus}
             onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
             onCreateOnDate={(iso) => openCreateModal(iso, 10)}
@@ -1971,9 +2005,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         taskLists={taskLists}
         onClose={closeSearch}
         onSelectResult={(hit, resultScope) => {
+          searchToInspector.current = true
           navigate({ section: 'calendar', date: hit.matchDate, search: null })
           setScope(resultScope)
-          setSelectedEventId(hit.id === null ? null : resultScope === 'team' ? `t-${hit.ownerId}-${hit.id}` : `s-${hit.id}`)
+          const id = hit.id === null ? `t-${hit.ownerId}-hidden-${hit.date}-${hit.startTime}-`
+            : resultScope === 'team' ? `t-${hit.ownerId}-${hit.id}` : `s-${hit.id}`
+          setSelectedEventId(id, true)
           setRightPanelOpen(true)
           setDrawerOpen(false)
         }}

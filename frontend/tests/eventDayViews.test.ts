@@ -3,6 +3,7 @@
 // 11~13일 여행이 세 날짜에 보여도 12일에 편집하면 11일부터 시작한 원본 한 건을 고쳐야 해요.
 // 버튼·문구와 코드가 넣은 위치 값을 확인하는 가상 화면 검사예요. 실제 휴대폰에서 그림이 겹치지 않는지까지 재지는 않아요.
 
+import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { Window, type HTMLElement as TestElement } from 'happy-dom'
@@ -16,6 +17,7 @@ Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_EN
 const {createRoot} = await import('react-dom/client')
 const server = await createServer({ configFile:false, server:{middlewareMode:true, hmr:false, watch:null} })
 const [month,week,mobile,inspector,search,utils] = await Promise.all(['components/MonthView.tsx','components/WeekTimeGrid.tsx','components/MobileDayView.tsx','components/InspectorDrawer.tsx','components/SearchModal.tsx','utils/calendarUtils.ts'].map(p=>server.ssrLoadModule('/src/ui/'+p)))
+const { labelOn, makeEvent } = await server.ssrLoadModule('/src/ui/data/serverEvents.ts')
 const doc=win.document
 let root: ReturnType<typeof createRoot>
 // 각 테스트 시작 전 문서를 비우고 끝나면 화면을 떼어 내요. 모든 검사가 끝나면 서버와 가상 창도 닫아요.
@@ -136,7 +138,6 @@ test('현재 달 모드는 서버와 합치지 않고 날짜·메모·라벨·�
   assert.equal(fetch.mock.callCount(),0);assert.deepEqual(chosen,[ev,props.selectedDate])
 })
 
-const { labelOn, makeEvent } = await server.ssrLoadModule('/src/ui/data/serverEvents.ts')
 const other = { date: ev.date, labelId: -1, customName: '자격증 시험', customColor: 'green', customRevision: 'r1' }
 const source = { id: 7, date: ev.date, startTime: '09:00', endTime: '10:00', title: '오전 일정', privateToMe: false }
 
@@ -260,3 +261,78 @@ test('팀 월간은 기간 일정도 팀원별로 세고 선택한 팀원만 상
   await act(async () => dialog.querySelectorAll<TestElement>('button')[1].click())
   assert.deepEqual(selected, [events[0], props.selectedDate])
 })
+
+const monthStyle = doc.createElement('style')
+monthStyle.textContent = readFileSync(new URL('../src/ui/components/CalendarBands.css', import.meta.url), 'utf8')
+const singleDay = (date: string, id: string) => ({ ...ev, date, endDate: date, id, isAllDay: true })
+const cssValue = (element: TestElement, property: string) => win.getComputedStyle(element).getPropertyValue(property)
+
+async function withMonthStyle(run: () => Promise<void>) {
+  const width = win.innerWidth
+  doc.head.append(monthStyle)
+  try {
+    await act(async () => win.happyDOM.setInnerWidth(390))
+    await run()
+  } finally {
+    monthStyle.remove()
+    await act(async () => win.happyDOM.setInnerWidth(width))
+  }
+}
+
+test('월간 모바일: 연말 기간 막대의 2행과 +2개 목록의 3행을 분리한다', () => withMonthStyle(async () => {
+  const selectedDate = '2027-01-01'
+  const events = [{ ...singleDay('2026-12-31', 'range'), endDate: '2027-01-02' }, singleDay(selectedDate, 'A'), singleDay(selectedDate, 'B')]
+  let opened = ''
+  await render(month.MonthView, { ...props, selectedDate, events, onSelectEvent: assert.fail, onOpenScheduleForDate: (iso: string) => { opened = iso } })
+  const cell = doc.querySelector<TestElement>(`[data-restore-date="${selectedDate}"]`)!
+  const week = cell.parentElement as TestElement
+  const more = cell.querySelector<TestElement>('.month-more')!
+  assert.equal(more.textContent, '+2개')
+  assert.equal(cssValue(cell, 'grid-template-rows'), cssValue(week, 'grid-template-rows'))
+  assert.equal(cssValue(cell, 'grid-template-rows'), '48px calc(1 * 28px) minmax(0, 1fr)')
+  assert.equal(cssValue(week.querySelector<TestElement>('.calendar-bands')!, 'grid-area'), '2 / 1 / 3 / -1')
+  assert.equal(cssValue(more, 'grid-row'), '3')
+  await act(async () => more.click())
+  assert.equal(opened, selectedDate)
+}))
+
+test('월간 모바일·PC: 9건인 날과 1건인 날의 첫 일정은 같은 행의 첫 슬롯에 놓인다', () => withMonthStyle(async () => {
+  const events = Array.from({ length: 9 }, (_, i) => singleDay('2026-12-14', String(i))).concat(singleDay('2026-12-15', 'B'))
+  await render(month.MonthView, { ...props, events, onSelectEvent: noop })
+  for (const width of [390, 1280]) {
+    await act(async () => win.happyDOM.setInnerWidth(width))
+    monthStyle.remove()
+    doc.head.append(monthStyle)
+    for (const date of ['2026-12-14', '2026-12-15']) {
+      const cell = doc.querySelector<TestElement>(`[data-restore-date="${date}"]`)!
+      assert.match(cssValue(cell, 'grid-template-rows'), width === 390 ? /^48px / : /^32px /)
+      assert.equal(cssValue(cell.querySelector<TestElement>('.month-entries')!, 'grid-row'), '2')
+      assert.equal(cssValue(cell.querySelector<TestElement>('.month-single')!, 'grid-row'), '1')
+    }
+  }
+}))
+
+test('월간 모바일: 종일을 제목 옆에서 제거하고 50자 원문은 접근성 이름과 상세에 유지한다', () => withMonthStyle(async () => {
+  const item = { ...singleDay(props.selectedDate, 'A'), title: '긴제목확인'.repeat(10) }
+  let selected: unknown
+  await render(month.MonthView, { ...props, events: [item], onSelectEvent: (value: unknown) => { selected = value } })
+  const button = doc.querySelector<TestElement>('.month-single button')!
+  assert.equal(cssValue(doc.querySelector<TestElement>('.month-day-tag')!, 'display'), 'none')
+  assert.equal(cssValue(button, 'flex-direction'), 'column')
+  assert.equal(cssValue(button, 'font-size'), '11px')
+  assert.equal(button.getAttribute('aria-label'), `${item.title} · 종일`)
+  await act(async () => button.click())
+  assert.equal(selected, item)
+}))
+
+test('월간 모바일: 접두어와 건수가 같은 팀원도 구별하고 이름과 결합 문자를 보존한다', () => withMonthStyle(async () => {
+  const teamMembers = ['달력점검', '달력개발', '달력점검', '가👩‍💻나'].map((name, i) => ({ id: String(i), name, shortLabel: name, badgeClass: '' }))
+  const events = teamMembers.map(member => ({ ...singleDay(`2026-12-1${member.id}`, member.id), members: [member.id] }))
+  await render(month.MonthView, { ...props, events, teamMembers, onSelectEvent: noop })
+  const buttons = [...doc.querySelectorAll<TestElement>('.month-member')]
+  assert.equal(new Set(buttons.map(b => b.textContent)).size, 4)
+  assert.equal(buttons[3].textContent, '가👩‍💻:1')
+  assert.equal(buttons[1].getAttribute('aria-label'), '달력개발: 1개 일정')
+  await act(async () => buttons[1].click())
+  assert.ok(doc.querySelector('dialog[open] h3')?.textContent.includes('달력개발'))
+}))

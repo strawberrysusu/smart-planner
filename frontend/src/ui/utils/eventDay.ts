@@ -109,8 +109,19 @@ export function minuteClock(value: number) {
   return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`
 }
 
+export function isMonthQuery(query: string): boolean {
+  return /^\d{4}-(0[1-9]|1[0-2])$/.test(query)
+}
+
+export function occupiedMonthDate(event: CalendarEvent, month: string): string | null {
+  const first = month + '-01'
+  const candidate = event.date > first ? event.date : first
+  return candidate.startsWith(month + '-') && eventSliceOnDay(event, candidate) ? candidate : null
+}
+
 // 날짜로 검색할 때 시작일뿐 아니라 실제로 걸치는 날도 찾도록 해요. 긴 기간 전체를 배열로 펼칠 필요가 없어요.
 export function matchesOccupiedDate(event: CalendarEvent, query: string): boolean {
+  if (isMonthQuery(query)) return occupiedMonthDate(event, query) !== null
   // 정규식은 글자의 모양을 검사하는 규칙이에요. 첫 갈래는 연도 네 자리와 월·일 두 자리 형식이에요.
   // '2026-02-30'처럼 모양만 맞는 날짜는 다시 날짜 글자로 바꿨을 때 원래와 달라서 통과하지 못해요.
   if (/^\d{4}-\d{2}-\d{2}$/.test(query)) {

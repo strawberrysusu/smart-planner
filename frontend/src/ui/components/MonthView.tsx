@@ -13,6 +13,7 @@ import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CalendarBands } from './CalendarBands';
+import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
 import { useSeoulToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
@@ -63,6 +64,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
     media?.addEventListener('change', update);
     return () => media?.removeEventListener('change', update);
   }, [media]);
+  const memberLabels = React.useMemo(() => compact && teamMembers ? monthMemberLabels(teamMembers) : null, [compact, teamMembers]);
   const slots = compact ? [0] : [0, 1, 2];
   const [detail, setDetail] = React.useState<{ iso: string; memberId?: string } | null>(null);
   const dialog = React.useRef<HTMLDialogElement>(null);
@@ -129,7 +131,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   if (!member) continue;
                   const group = groups.get(member.id);
                   if (group) group.count++;
-                  else groups.set(member.id, { name: member.shortLabel, color: member.badgeClass, count: 1 });
+                  else groups.set(member.id, { name: member.name, color: member.badgeClass, count: 1 });
                 }
               }
               const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length;
@@ -218,7 +220,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           e.stopPropagation();
                           setDetail({ iso: cell.iso, memberId: id });
                         }}>
-                        {compact ? group.name.slice(0, 2) + ':' + group.count : label}
+                        {compact ? memberLabels?.get(id) + ':' + group.count : label}
                       </button>;
                     })}
                     {singles.map(({ event: ev, startMinute }, index) => {
@@ -228,7 +230,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       return (
                         <div key={ev.id} className="month-single" style={{ gridRow: free[index] + 1 }}>
                           {/* 밤을 넘긴 일정의 둘째 날에는 그날 시작 분인 00:00이 보여요. title에 담긴 설명에는 원래의 전체 기간을 써요. */}
-                          {ev.isAllDay ? <span className="text-[10px] shrink-0">종일</span> : (
+                          {ev.isAllDay ? <span aria-hidden="true" className="month-day-tag text-[10px] shrink-0">종일</span> : (
                             <span className="month-time font-mono text-[10px] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
                               {minuteClock(startMinute)}
                             </span>
@@ -243,7 +245,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
                               onSelectEvent(ev, cell.iso);
                             }}
                             title={`${ev.title} · ${formatEventSchedule(ev)}`}
-                            className={`min-w-0 h-full flex-1 text-left px-1 max-sm:px-0.5 rounded-sm font-label text-[11px] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
+                            aria-label={ev.isAllDay ? `${ev.title} · 종일` : undefined}
+                            className={`${ev.isAllDay ? 'month-all-day' : ''} min-w-0 h-full flex-1 text-left px-1 max-sm:px-0.5 rounded-sm font-label text-[11px] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
                               isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                             }`}
                           >

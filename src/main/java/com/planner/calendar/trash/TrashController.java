@@ -24,6 +24,8 @@
 package com.planner.calendar.trash;
 
 // import 는 필요한 도구를 가져와요. 로그인 번호표를 보는 LoginSession, 응답을 담는 ResponseEntity 등이에요.
+import java.time.LocalDate;
+import com.planner.auth.CodeMessageResponse;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.CalendarRuleException;
@@ -46,19 +48,28 @@ public class TrashController {
         return trash.list(LoginSession.getUserId(request), page);
     }
 
+    @GetMapping("/latest")
+    public TrashService.Page latest(@RequestParam LocalDate date, HttpServletRequest request) {
+        return trash.latestOn(LoginSession.getUserId(request), date);
+    }
+
     // restore 는 POST(처리 요청)를 받아요. 예를 들어 /api/calendar/trash/42/restore?revision=1 이라면
     // @PathVariable 로 일정 번호 42를, @RequestParam 으로 화면에서 본 변경 번호 1을 읽어요.
     @PostMapping("/{id}/restore")
-    public ResponseEntity<Void> restore(@PathVariable long id, @RequestParam long revision, HttpServletRequest request) {
+    public ResponseEntity<Void> restore(@PathVariable long id, @RequestParam long revision,
+            @RequestParam(defaultValue = "false") boolean keepBoth, HttpServletRequest request) {
         // 이 세 값을 보고 서비스에서 복원해요. 서비스가 문제를 알리면 아래 성공 응답까지 진행하지 않아요.
-        trash.restore(LoginSession.getUserId(request), id, revision);
+        trash.restore(LoginSession.getUserId(request), id, revision, keepBoth);
         // 204는 성공했으며 본문이 비어 있다는 뜻이에요. <Void> 도 보낼 내용이 없다는 표시예요.
         return ResponseEntity.noContent().build();
     }
 
     // error 는 달력 규칙 위반 예외를 받아요. 예외는 일을 멈추고 문제를 알리는 신호예요.
     @ExceptionHandler(CalendarRuleException.class)
-    public ResponseEntity<MessageResponse> error(CalendarRuleException e) {
+    public ResponseEntity<?> error(CalendarRuleException e) {
+        if (e.getCode() != null) {
+            return ResponseEntity.status(e.getStatus()).body(new CodeMessageResponse(e.getMessage(), e.getCode()));
+        }
         // 예를 들어 복원하려는 날이 가득 차면 409와 먼저 자리를 비워 달라는 문장을 돌려줘요.
         return ResponseEntity.status(e.getStatus()).body(new MessageResponse(e.getMessage()));
     }
