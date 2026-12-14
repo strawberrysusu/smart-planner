@@ -19,7 +19,7 @@ import type {
 
 // 설정 화면에서 함께 쓰는 문장 묶음이에요. 화면 부품은 settingsText(언어)로 한 묶음을 받아요.
 export type SettingsText = {
-  menuLabel: string
+  backLabel: string
   eyebrow: string
   title: string
   lead: string
@@ -73,7 +73,7 @@ export type SettingsText = {
 
 const TEXT: Record<SettingsLanguage, SettingsText> = {
   ko: {
-    menuLabel: '메뉴',
+    backLabel: '돌아가기',
     eyebrow: '환경 설정',
     title: '설정',
     lead: '달력과 화면을 내게 맞게 조정해요.',
@@ -125,7 +125,7 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     saturdayBlueHint: '토요일 날짜를 파란색으로 표시해요.',
   },
   en: {
-    menuLabel: 'Menu',
+    backLabel: 'Back',
     eyebrow: 'Preferences',
     title: 'Settings',
     lead: 'Adjust your calendar and display.',
@@ -177,7 +177,7 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     saturdayBlueHint: 'Show Saturday dates in blue.',
   },
   ja: {
-    menuLabel: 'メニュー',
+    backLabel: '戻る',
     eyebrow: '環境設定',
     title: '設定',
     lead: 'カレンダーと画面を自分に合わせます。',

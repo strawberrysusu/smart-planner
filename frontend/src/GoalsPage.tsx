@@ -183,7 +183,7 @@ function GoalsPage({ onBack }: Props) {
       <div className="page-head">
         <div className="page-head-stack">
           <button type="button" className="back-link" onClick={onBack}>
-            메뉴
+            돌아가기
           </button>
           <h1>목표</h1>
         </div>

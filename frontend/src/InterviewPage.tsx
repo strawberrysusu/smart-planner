@@ -44,7 +44,7 @@ type Props = {
 // 면접 연습 (메뉴 > 면접 연습). AI 없이 혼자 연습하는 쉬운 판이다.
 // 질문 목록에서 하나를 누르면 그 자리에 연습 칸(InterviewPractice)이 펼쳐진다: 시간을 재며 말해 보고, 답을 적어 둔다.
 // 처음 쓰는 사람에게는 서버가 내 상황(취업 준비 중, 대학생 ...)의 기본 질문을 한 번 복사해 준다. 질문은 더하고 지울 수 있다
-function InterviewPage({ onBack, backLabel = '메뉴' }: Props) {
+function InterviewPage({ onBack, backLabel = '돌아가기' }: Props) {
   // React의 useState는 현재 값과 바꾸는 함수를 돌려줘요. data가 null이면 목록을 아직 모르는
   // 상태예요. 목록은 받았지만 비어 있을 때는 질문을 추가하라는 안내가 떠요.
   const [data, setData] = useState<InterviewData | null>(null)

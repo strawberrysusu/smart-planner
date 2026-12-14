@@ -55,7 +55,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuPro
   const t = settingsText(preferences.language)
 
   if (view === 'account') return <AccountSettings onMeChange={onMeChange} onBack={backToSettings} />
-  if (view === 'interview') return <InterviewPage onBack={backToSettings} backLabel={t.title} />
+  if (view === 'interview') return <InterviewPage onBack={backToSettings} backLabel={t.backLabel} />
 
   return (
     <section className="settings-menu" aria-labelledby="settings-title">
@@ -64,7 +64,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuPro
           <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M19 12H5M11 18l-6-6 6-6"></path>
           </svg>
-          {t.menuLabel}
+          {t.backLabel}
         </button>
         <p className="settings-eyebrow">{t.eyebrow}</p>
         <h1 id="settings-title">{t.title}</h1>
@@ -199,7 +199,7 @@ function AccountSettings({ onMeChange, onBack }: Props) {
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M19 12H5M11 18l-6-6 6-6"></path>
             </svg>
-            {t.title}
+            {t.backLabel}
           </button>
           <h1>{t.accountTitle}</h1>
         </div>

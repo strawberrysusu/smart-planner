@@ -1733,7 +1733,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   onClick={() => setScope('personal')}
                   className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:underline"
                 >
-                  내 달력으로 돌아가기
+                  돌아가기
                 </button>
               </div>
             </div>
@@ -2075,7 +2075,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
             {featurePanel === 'team' && (
               <button type="button" className="feature-close" onClick={closeFeaturePanel}>
-                닫기
+                돌아가기
               </button>
             )}
           </div>

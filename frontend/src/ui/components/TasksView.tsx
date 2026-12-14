@@ -195,8 +195,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeListFilter('all')}
-                aria-label="전체 할 일로 돌아가기"
-                title="전체 할 일"
+                aria-label="돌아가기"
+                title="돌아가기" aria-description="전체 할 일"
                 className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors shrink-0"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">

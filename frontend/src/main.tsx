@@ -26,7 +26,7 @@ if (isVocaReturn()) {
     <main className="card">
       <h1>단어장에 연결하지 못했어요</h1>
       <p>캘린더에 로그인된 계정을 확인하고 설정에서 다시 열어 주세요.</p>
-      <a href="/">캘린더로 돌아가기</a>
+      <a href="/">돌아가기</a>
     </main>,
   ))
 } else {
