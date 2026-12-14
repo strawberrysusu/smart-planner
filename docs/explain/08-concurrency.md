@@ -247,7 +247,6 @@ Codex 검산 뒤에 한 번 더 받은 독립 리뷰에서, 낡은 화면이 "�
 | `POST /api/interview/questions/{id}/practice` | interview_questions.practice_count | 회원 줄 잠금 | `InterviewApiTests` (동시 5번 → 5번 다 셈) |
 | `POST /api/goals`, `PUT /api/goals/{id}/done`, `DELETE /api/goals/{id}` | goals | 회원 줄 잠금 + 유일 제약(회원, 이름) | `GoalApiTests` (20개 앞에서 동시 4개, 다 했음+지우기 동시 10번) |
 | 서버를 켤 때 기본 추천 항목·면접 질문 채우기 | preset_recommend_items, preset_interview_questions | 서버가 켜질 때 한 번, 표가 비어 있을 때만 | `RecommendApiTests`, `InterviewApiTests` |
-| "오늘 일정에 넣기" (추천 화면) | schedules (새 줄) | 위의 `POST /api/schedules`와 같은 주소 (요청 번호도 같이 보냄) | `CalendarApiTests` |
 | `GET /api/auth/alive` (글을 쓰는 동안 "아직 쓰고 있어요") | 세션의 "마지막으로 한 시각" | 문지기 셋을 그대로 지남. 데이터는 바꾸지 않음 | `KeepAliveTests` |
 
 화면 쪽에서 지키는 것도 두 가지 늘었습니다. 하나, 401을 받으면 바로 로그아웃시키지 않고 "나 누구야"(`/api/auth/me`)를 한 번 더 묻습니다(`api.ts` 의 `checkLoginAgain`). 같은 계정이 로그인해 있으면 그 요청을 한 번만 다시 보냅니다. 비밀번호를 바꾸는 순간 서버가 번호표를 바꾸는데, 그때 같은 브라우저의 다른 탭이 옛 번호표로 보낸 요청이 401을 받아 그 탭이 로그아웃되던 일을 막습니다(독립 리뷰 C14). 401은 문지기가 컨트롤러 전에 돌려보낸 답이라 다시 보내도 두 번 저장되지 않습니다. 둘, 내 캘린더는 같은 달을 다시 받아 오는 동안에도 화면을 그대로 두는데, 그사이 무언가를 바꾸면(라벨 붙이기 등) 그 전에 보낸 받아 오기의 답은 버리고 바꾸기가 끝난 뒤 다시 받아 옵니다(`CalendarPage.tsx` 의 `startChange`·`finishChange`). 바꾸기 전에 읽힌 옛 달이 방금 바꾼 화면을 덮지 않게 하려는 것입니다.

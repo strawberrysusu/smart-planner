@@ -76,7 +76,7 @@ public class PresetRecommendItem {
     @Column(nullable = false, length = 40)
     private String category;
 
-    // 항목 이름. 룰렛을 돌리면 이 글자가 나오고, "오늘 일정에 넣기"를 하면 일정 제목이 돼요.
+    // 항목 이름. 룰렛을 돌리면 이 글자가 나와요.
     @Column(nullable = false, length = 60)
     private String title;
 

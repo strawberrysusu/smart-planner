@@ -31,7 +31,7 @@ const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend' | 'set
   { panel: 'team', label: '팀', icon: 'groups', hint: '팀 만들기·초대 코드·팀원 보기' },
   { panel: 'goals', label: '목표', icon: 'flag', hint: 'D-day 목표와 달성 체크' },
   { panel: 'interview', label: '면접 연습', icon: 'record_voice_over', hint: '질문에 답하고 시간 재기' },
-  { panel: 'recommend', label: '추천', icon: 'casino', hint: '룰렛으로 오늘 할 일 고르기' },
+  { panel: 'recommend', label: '추천', icon: 'casino', hint: '룰렛으로 메뉴와 할 일 고르기' },
   { panel: 'settings', label: '설정', icon: 'settings', hint: '닉네임·라벨·알림 바꾸기' },
 ];
 
