@@ -199,4 +199,15 @@ class OvernightMonthTests {
         assertThat(monthOf(other, "2026-10")).isEmpty();
     }
 
+    @Test
+    void implicitOvernightEndMustStayWithinSupportedYears() throws Exception {
+        var session = TestAccounts.surveyed(mvc, "night-limit@example.com", "연말", "SHIFT_WORKER", "SOLO");
+        add(session, "2999-12-30", "22:00", "07:00", "마지막 야간");
+        add(session, "2999-12-31", "22:00", "23:00", "당일 종료");
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"date":"2999-12-31","startTime":"22:00","endTime":"07:00","title":"연도 초과"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
 }

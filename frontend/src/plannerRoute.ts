@@ -6,7 +6,7 @@
 //
 // [주소 모양]
 // 기본:        /calendar
-// 월간 이동:   /calendar?month=2027-01
+// 월간 이동:   /calendar?month=2027-01&selected=2027-01-01
 // 주간:        /calendar?week=2026-12-14
 // 일간:        /calendar?day=2026-12-14
 // 목록:        /calendar?agenda=2026-12
@@ -104,7 +104,8 @@ export function parsePlannerRoute(input: string, today = todayKey()): PlannerRou
     const resolved = mode === 'month' || mode === 'agenda'
       ? dayFromMonth(raw, fallback.date)
       : validDay(raw)
-    if (resolved) date = resolved
+    const selected = mode === 'month' ? validDay(params.get('selected')) : null
+    if (resolved) date = selected && selected.slice(0, 7) === raw ? selected : resolved
     break
   }
 
@@ -112,19 +113,20 @@ export function parsePlannerRoute(input: string, today = todayKey()): PlannerRou
   return { section, view, date, search }
 }
 
-// 화면 상태를 주소로 바꿔요. 기본 달력(이번 달 월간, 검색 닫힘)은 /calendar 만 써서 가장 짧게 둬요.
+// 화면 상태를 주소로 바꿔요. 기본 달력(오늘 월간, 검색 닫힘)은 /calendar 만 써서 가장 짧게 둬요.
 // 할 일 화면은 /task/ 만 써요. 사이드 메뉴에서 고른 목록·팀 같은 값은 주소에 넣지 않아요.
 export function plannerUrl(route: PlannerRoute, today = todayKey()): string {
   const base = route.section === 'tasks' ? TASKS_PATH : CALENDAR_PATH
   const params = new URLSearchParams()
 
   if (route.section === 'calendar') {
-    const defaultMonth = route.view === 'month' && route.date.slice(0, 7) === today.slice(0, 7)
+    const defaultMonth = route.view === 'month' && route.date === today
     if (!defaultMonth) {
       const value = route.view === 'month' || route.view === 'agenda'
         ? route.date.slice(0, 7)
         : route.date
       params.set(VIEW_PARAM[route.view], value)
+      if (route.view === 'month') params.set('selected', route.date)
     }
   }
 

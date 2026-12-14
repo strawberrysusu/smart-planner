@@ -11,7 +11,7 @@
 // 실제로 저장·삭제 요청을 보내는 부분은 PlannerApp.tsx의 handleSaveEvent와 handleDeleteEvent예요.
 
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DayLabel } from '../../types';
 import { labelTheme } from '../data/calendarConfig';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
@@ -50,6 +50,8 @@ interface InspectorDrawerProps {
   dailyCapacity: number;
   event: CalendarEvent | null;
   rightPanelOpen: boolean;
+  isDesktop?: boolean;
+  desktopHeading?: React.Ref<HTMLHeadingElement>;
   readOnly?: boolean;
   onToggleRightPanel: (open: boolean) => void;
   onSelectEvent: (event: CalendarEvent | null) => void;
@@ -150,6 +152,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   dailyCapacity,
   event,
   rightPanelOpen,
+  isDesktop = typeof window !== 'undefined' && window.matchMedia('(min-width: 64rem)').matches,
+  desktopHeading,
   readOnly = false,
   onToggleRightPanel,
   onSelectEvent,
@@ -215,6 +219,46 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       onSelectEvent(null);
     }
     onToggleRightPanel(false);
+  };
+
+  const sheetOpen = !isDesktop && mobileSheetOpen;
+  const phone = useRef<HTMLDivElement>(null);
+  const tablet = useRef<HTMLElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!sheetOpen) {
+      const target = opener.current;
+      opener.current = null;
+      if (!overlayOpen && target?.isConnected) target.focus({ preventScroll: true });
+      return;
+    }
+    if (overlayOpen) return;
+    const medium = window.matchMedia('(min-width: 48rem)');
+    const focusSheet = () => {
+      const panel = medium.matches ? tablet.current : phone.current;
+      if (!panel || panel.contains(document.activeElement)) return;
+      opener.current ??= document.activeElement as HTMLElement | null;
+      panel.querySelector('h2')?.focus({ preventScroll: true });
+    };
+    focusSheet();
+    medium.addEventListener('change', focusSheet);
+    return () => medium.removeEventListener('change', focusSheet);
+  }, [sheetOpen, overlayOpen, event?.id]);
+
+  const onSheetKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (!sheetOpen || overlayOpen || e.defaultPrevented || e.nativeEvent.isComposing) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      handleCloseMobile();
+    } else if (e.key === 'Tab') {
+      const controls = [...e.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, textarea, select, [tabindex]')]
+        .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && !el.closest('[inert], [hidden]'));
+      const index = controls.indexOf(document.activeElement as HTMLElement);
+      if (index < 0 || (e.shiftKey ? index === 0 : index === controls.length - 1)) {
+        e.preventDefault();
+        (e.shiftKey ? controls.at(-1) : controls[0])?.focus();
+      }
+    }
   };
 
   // 일정 한 건을 자세히 보여 주는 함수예요. 한 건의 카드 색, 날짜 라벨, 대표 팀원을 각각 찾아요.
@@ -294,7 +338,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             tabIndex={menu ? -1 : undefined}
             className="flex min-w-0 flex-1 flex-col gap-gutter-xs [overflow-wrap:anywhere]"
           >
-            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
+            <h2 tabIndex={-1} ref={hideCollapseButton ? desktopHeading : undefined} className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
               {displayEvent.title}
             </h2>
             <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
@@ -356,7 +400,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           <p className="font-label text-label-sm tracking-wider text-light-primary dark:text-dark-primary">
             선택한 날짜
           </p>
-          <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
+          <h2 tabIndex={-1} ref={hideCollapseButton ? desktopHeading : undefined} className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
             {formatMonthDay(selectedDate)}
           </h2>
         </div>
@@ -584,6 +628,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     <>
       {/* 오른쪽에 붙는 메뉴예요. 중간 폭에서는 아이콘만, 넓은 화면에서는 펼쳤을 때 상세 내용까지 보여 줘요. */}
       <aside
+        inert={sheetOpen}
         aria-label="선택한 날짜 일정 및 상세"
         className={`hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
           rightPanelOpen ? 'w-[56px] lg:w-[320px]' : 'w-[56px]'
@@ -609,6 +654,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         <div className="relative flex-1 min-h-0 overflow-hidden">
           {/* 접으면 추가·요약·일정·메모 바로가기만 좁은 세로 줄에 배치해요. */}
           <div
+            inert={isDesktop && rightPanelOpen}
             className={`absolute inset-x-0 top-0 bottom-0 flex flex-col items-center gap-2.5 py-2 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               rightPanelOpen
                 ? 'opacity-100 lg:opacity-0 lg:pointer-events-none lg:translate-x-2'
@@ -690,6 +736,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
           {/* 충분히 넓을 때 위에서 만든 데스크톱용 본문을 넣는 자리예요. */}
           <div
+            inert={!rightPanelOpen}
             key={event?.id ?? 'overview'}
             className={`hidden lg:flex w-[320px] h-full px-gutter-lg pb-gutter-lg pt-2 flex-col min-h-0 overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               rightPanelOpen
@@ -705,12 +752,17 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       {/* 중간 폭에서는 오른쪽에서 밀려오는 창이에요. 안쪽 클릭은 stopPropagation으로 바깥의 닫기 동작까지 전달되지 않게 해요. */}
       <div
         onClick={handleCloseMobile}
+        inert={!mobileSheetOpen || overlayOpen}
         aria-hidden={!mobileSheetOpen}
         className={`hidden md:flex lg:hidden fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 justify-end transition-opacity duration-200 ${
           mobileSheetOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
         <aside
+          ref={tablet}
+          role={sheetOpen && window.matchMedia('(min-width: 48rem)').matches ? 'dialog' : undefined}
+          aria-modal={sheetOpen && !overlayOpen}
+          onKeyDown={onSheetKeyDown}
           onClick={(e) => e.stopPropagation()}
           aria-label="선택한 날짜 일정 및 상세"
           className={`w-[340px] h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col overflow-y-auto transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
@@ -724,6 +776,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       {/* 작은 화면에서는 같은 본문을 아래에서 위로 올려요. 목록과 상세를 결정하는 코드는 위쪽의 한 곳을 공유해요. */}
       <div
         onClick={handleCloseMobile}
+        inert={!mobileSheetOpen || overlayOpen}
         aria-hidden={!mobileSheetOpen}
         className={`md:hidden fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-end transition-opacity duration-200 ${
           mobileSheetOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
@@ -731,6 +784,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       >
         <div
           onClick={(e) => e.stopPropagation()}
+          ref={phone}
+          onKeyDown={onSheetKeyDown}
           role="dialog"
           aria-modal={mobileSheetOpen && !overlayOpen}
           aria-label="선택한 날짜 일정 및 상세"

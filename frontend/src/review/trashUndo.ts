@@ -12,16 +12,22 @@ import { api, getCurrentUserId } from '../api'
 import './trash.css'
 
 // 이 함수는 휴지통 화면에서도 불러요. id 가 42, revision 이 1이면 /42/restore?revision=1 로 요청해요.
-export function restoreSchedule(id: number, revision: number) {
-  // <null> 은 성공했을 때 별도로 읽을 내용이 없다는 뜻이에요. 성공 여부는 응답 상태로 확인해요.
-  return api<null>('POST', `/api/calendar/trash/${id}/restore?revision=${revision}`)
+export async function restoreSchedule(id: number, revision: number) {
+  const owner = getCurrentUserId()
+  const path = `/api/calendar/trash/${id}/restore?revision=${revision}`
+  const result = await api<null>('POST', path)
+  if (result.status !== 409 || result.code !== 'DUPLICATE_SCHEDULE' || owner === null || owner !== getCurrentUserId()) return result
+  if (!window.confirm(`${result.message}\n\n복원해서 두 일정을 모두 유지할까요? 취소하면 휴지통에 남아요.`) || owner !== getCurrentUserId()) {
+    return { ...result, status: 0, code: 'RESTORE_CANCELLED', message: '복원을 취소했어요.' }
+  }
+  return api<null>('POST', path + '&keepBoth=true')
 }
 
 // 직전 안내를 닫을 함수를 파일 안에 기억해요. undefined 는 아직 닫을 안내가 없다는 뜻이에요.
 // The latest shortcut stays available without opening the tools dialog. Older deletes remain in Trash.
 let dismissPrevious: (() => void) | undefined
 // offerTrashUndo 는 방금 지운 일정 번호, 삭제 뒤 변경 번호, 복원 후 부를 동작을 받아요.
-export function offerTrashUndo(id: number, revision: number, onChanged: () => void) {
+export function offerTrashUndo(id: number, revision: number, onChanged: () => void, deleted?: { date: string; title: string }) {
   // ?.() 는 이전 닫기 함수가 있을 때만 실행해요. 안내를 만들 때의 회원도 기억해 둬요.
   dismissPrevious?.()
   const owner = getCurrentUserId()
@@ -39,8 +45,9 @@ export function offerTrashUndo(id: number, revision: number, onChanged: () => vo
   close.type = 'button'; close.textContent = '닫기'
   // append 는 만들었던 요소들을 실제 화면에 붙여요. textContent 는 글자를 그대로 표시해요.
   bar.append(message, undo, close)
-  document.body.append(bar)
-  message.textContent = '일정을 휴지통으로 옮겼어요.'
+  const slot = document.getElementById('planner-undo-slot') ?? document.body
+  slot.append(bar)
+  message.textContent = deleted ? `${deleted.date} · ${deleted.title} 삭제` : '일정을 휴지통으로 옮겼어요.'
   let timer: number | undefined
 
   // dismiss 는 예약한 자동 닫기를 취소한 뒤 안내를 떼요. 새 안내가 생겼다면 그 안내의 닫기 함수는 건드리지 않아요.

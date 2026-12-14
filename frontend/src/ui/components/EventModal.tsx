@@ -17,6 +17,7 @@ import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calend
 import { estimateSpoons, labelTheme } from '../data/calendarConfig';
 import { minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
 import BatchDates, { type BatchSelection } from '../../BatchDates';
+import { newRequestId } from '../../requestIds';
 import { registerBatch } from '../../batchRegistration';
 import { addDays } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
@@ -123,6 +124,7 @@ function EventForm(props: EventModalProps) {
   const weekday = weekdayOf(date);
   const repeat: RepeatDraft | undefined = frequency ? { frequency, until, weekdays: frequency === 'WEEKLY' ? [weekday] : [] } : undefined;
   const preview = previewRepeat(date, endDate, repeat);
+  const [batchSession] = useState(newRequestId);
   const [batch, setBatch] = useState<BatchSelection>({ dates: [], labelId: null });
   const canBatch = !initialEvent && !duplicateFrom && !frequency && date === endDate && date >= minDate && date <= maxDate;
   const batching = batch.dates.length > 0;
@@ -213,10 +215,10 @@ function EventForm(props: EventModalProps) {
       if (batching) {
         const result = await registerBatch(batch, {
           ...details, endTime: details.endTime || null, memo: notes.trim(),
-        }, message => window.confirm(message));
+        }, message => window.confirm(message), batchSession);
         if (!active.current) return;
         if (result.failed.length) {
-          if (result.failed.length < batch.dates.length) props.onBatchChanged?.('');
+          if (result.conflict || result.failed.length < batch.dates.length) props.onBatchChanged?.('');
           setBatch({ ...batch, dates: result.failed });
           setSaveError(result.message);
         } else {

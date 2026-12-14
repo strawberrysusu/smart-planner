@@ -19,11 +19,15 @@ test('중복 날짜 제거, 폼 전체 전달, 원래 목록 재시도도 미완
   setCurrentUserId(1)
   const sent: { date: string; requestId: string }[] = []
   globalThis.fetch = async (url, init) => {
+    if (init?.method === 'GET') {
+      const month = String(url).split('=')[1]
+      return Response.json({ month, schedules: month === '2026-12' ? [{ date: a, id: 1, revision: 0 }] : [{ date: c, id: 3, revision: 0 }] })
+    }
     assert.equal(url, '/api/schedules/range')
     assert.equal(init?.method, 'POST')
     const body = JSON.parse(String(init?.body))
     sent.push(body)
-    return sent.length === 2 ? conflict() : Response.json(body)
+    return sent.length === 2 ? conflict() : Response.json({ ...body, id: body.date === a ? 1 : 3, revision: 0 })
   }
   const first = await registerBatch(selection, form)
   assert.deepEqual(first.failed, [b])
@@ -44,7 +48,7 @@ test('연결 끊김 뒤 미전송 날짜도 반환하고 재시도 시 요청번
     const body = JSON.parse(String(init?.body))
     ids.push(body.requestId)
     if (ids.length === 2 || ids.length === 3) throw new Error('offline')
-    return Response.json(body)
+    return Response.json({ ...body, id: body.date === a ? 1 : 3, revision: 0 })
   }
   const { failed } = await registerBatch(selection, form)
   assert.deepEqual(failed, [b, c])
@@ -108,4 +112,25 @@ test('범위 밖이거나 존재하지 않는 날짜가 섞이면 첫 요청 전
     assert.match(result.message, /올바른 날짜/)
   }
   assert.equal(calls, 0)
+})
+
+test('같은 창 재시도에서 삭제되거나 판 번호가 달라진 일정은 새 요청으로만 다시 저장', async () => {
+  setCurrentUserId(7)
+  const sent: { date: string; requestId: string }[] = []
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'GET') {
+      const month = String(url).split('=')[1]
+      return Response.json({ month, schedules: month === '2026-12' ? [] : [{ date: c, id: 3, revision: 1 }] })
+    }
+    const body = JSON.parse(String(init?.body)); sent.push(body)
+    return sent.length === 2 || sent.length === 6 ? conflict() : Response.json({ ...body, id: sent.length, revision: 0 })
+  }
+  assert.deepEqual((await registerBatch(selection, form)).failed, [b])
+  const retry = await registerBatch(selection, form)
+  assert.deepEqual(retry.failed, [c])
+  assert.deepEqual(sent.map(item => item.date), [a, b, c, a, b, c])
+  assert.notEqual(sent[0].requestId, sent[3].requestId)
+  assert.equal(sent[1].requestId, sent[4].requestId)
+  assert.notEqual(sent[2].requestId, sent[5].requestId)
+  assert.doesNotMatch(retry.message, /등록을 완료/)
 })
