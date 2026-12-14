@@ -155,6 +155,21 @@ button:disabled {
   border-radius: 12px;
 }
 
+/* 설정의 라벨 줄처럼 글자 대신 아이콘만 두는 동작 버튼 */
+.icon-button.danger {
+  color: var(--color-light-error);
+}
+
+.dark .settings .icon-button {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings .icon-button.danger {
+  color: var(--color-dark-error);
+}
+
 .text-button {
   min-height: 44px;
   padding: 0 8px;
@@ -851,51 +866,103 @@ a.menu-item {
 }
 
 /* ========== 설정 ========== */
+/* TimeTree design system의 표면 단계와 차분한 포인트 색을 써요.
+   밝은 화면은 surface-container-lowest 카드, 어두운 화면은 surface-container 카드로
+   한 단계씩만 띄워서 긴 목록도 편하게 읽히게 해요. */
 
-.feature-shell:has(.settings-menu) {
+.feature-shell:has(.settings-menu),
+.feature-shell:has(.settings) {
   background: var(--color-light-surface-container-low);
   color: var(--color-light-on-surface);
 }
 
 .settings-menu {
-  width: min(100%, 520px);
+  width: min(100%, 760px);
   margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
-.settings-menu small,
-.settings-menu h2 {
-  color: var(--color-light-on-surface-variant);
-  font-size: 14px;
+.settings-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding-bottom: 8px;
+}
+
+.settings-hero .back-link {
+  margin-bottom: 18px;
+  gap: 6px;
+}
+
+.settings-eyebrow {
+  margin: 0;
+  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-light-primary);
 }
 
 .settings-menu h1 {
-  margin: 12px 0 20px;
-  font-size: 26px;
-  font-weight: 600;
+  margin: 2px 0 0;
+  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-size: clamp(28px, 4vw, 32px);
+  font-weight: 400;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--color-light-on-surface);
 }
 
-.settings-menu h2 {
-  margin: 24px 0 8px 4px;
+.settings-lead {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--color-light-on-surface-variant);
 }
 
-.settings-menu small {
-  display: block;
-  margin-top: 4px;
-  font-size: 13px;
+.settings-group-title {
+  margin: 12px 4px 0;
+  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-light-on-surface-variant);
+}
+
+/* 설정 구역 제목(일반·달력·알림·접근성)은 아이콘 없이 굵은 글자로만 나눠요. */
+.settings-preferences h2 {
+  font-weight: 700;
 }
 
 .settings-row {
   width: 100%;
+  min-height: 56px;
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px;
+  padding: 14px 16px;
   background: var(--color-light-surface-container-lowest);
-  border-radius: 14px;
-  font-size: 16px;
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
   text-align: left;
   color: inherit;
   text-decoration: none;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+
+.settings-row:hover {
+  background: var(--color-light-surface-container-high);
+  border-color: color-mix(in srgb, var(--color-light-outline) 36%, transparent);
 }
 
 .settings-row .material-symbols-outlined {
@@ -907,32 +974,213 @@ a.menu-item {
   opacity: .65;
 }
 
-.settings-menu nav {
-  display: grid;
-  gap: 2px;
+.settings-row-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 
-.settings-menu nav .settings-row:not(:first-child) { border-top-left-radius: 4px; border-top-right-radius: 4px; }
-.settings-menu nav .settings-row:not(:last-child) { border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+.settings-row-body small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 17px;
+  color: var(--color-light-on-surface-variant);
+}
 
-.settings-row:hover { background: var(--color-light-surface-container-high); }
-.settings-logout { margin-top: 24px; color: var(--color-light-error); }
+/* 국기 그림은 흰 바탕 나라도 가장자리가 보이게 얇은 테두리를 둘러요. */
+.settings-flag {
+  flex-shrink: 0;
+  width: 27px;
+  height: 18px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(22, 24, 29, 0.18);
+}
 
-.dark .feature-shell:has(.settings-menu) {
-  background: var(--color-dark-surface-container-low);
+.dark .settings-flag {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+
+/* 드롭다운: 브라우저 기본 모양을 지우고 차분한 포인트 색의 둥근 알약으로 그려요.
+   App.css의 공통 select 규칙보다 확실히 이기도록 여기서 직접 지정해요. */
+.settings-preferences .settings-select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 0 40px 0 16px;
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--color-light-on-surface);
+  background-color: var(--color-light-surface-container);
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 9999px;
+  color-scheme: light;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+
+.settings-preferences .settings-select:hover {
+  background-color: var(--color-light-surface-container-high);
+  border-color: color-mix(in srgb, var(--color-light-outline) 36%, transparent);
+}
+
+.settings-preferences .settings-select:focus-visible {
+  outline: 2px solid var(--color-light-primary);
+  outline-offset: 2px;
+}
+
+.dark .settings-preferences .settings-select {
+  color: var(--color-dark-on-surface);
+  background-color: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+  color-scheme: dark;
+}
+
+.dark .settings-preferences .settings-select:hover {
+  background-color: var(--color-dark-surface-container-highest);
+  border-color: color-mix(in srgb, var(--color-dark-outline) 42%, transparent);
+}
+
+.dark .settings-preferences .settings-select:focus-visible {
+  outline-color: var(--color-dark-primary);
+}
+
+.settings-link-list {
+  display: grid;
+  gap: 8px;
+}
+
+.settings-logout {
+  margin-top: 4px;
+  color: var(--color-light-error);
+  background: transparent;
+  border-color: transparent;
+}
+
+.settings-logout:hover {
+  color: var(--color-light-error);
+  background: var(--color-light-error-container);
+  border-color: transparent;
+}
+
+.dark .feature-shell:has(.settings-menu),
+.dark .feature-shell:has(.settings) {
+  background: var(--color-dark-surface);
   color: var(--color-dark-on-surface);
 }
 
-.dark .settings-menu :is(small, h2) { color: var(--color-dark-on-surface-variant); }
-.dark .settings-row { background: var(--color-dark-surface-container-high); }
-.dark .settings-row:hover { background: var(--color-dark-surface-container-highest); }
-.dark .settings-logout { color: var(--color-dark-error); }
+.dark .settings-eyebrow {
+  color: var(--color-dark-primary);
+}
 
+.dark .settings-menu h1 {
+  color: var(--color-dark-on-surface);
+}
+
+.dark .settings-lead,
+.dark .settings-group-title,
+.dark .settings-row-body small {
+  color: var(--color-dark-on-surface-variant);
+}
+
+.dark .settings-row {
+  background: var(--color-dark-surface-container);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings-row:hover {
+  background: var(--color-dark-surface-container-high);
+  border-color: color-mix(in srgb, var(--color-dark-outline) 42%, transparent);
+}
+
+.dark .settings-logout {
+  color: var(--color-dark-error);
+  background: transparent;
+  border-color: transparent;
+}
+
+.dark .settings-logout:hover {
+  background: var(--color-dark-error-container);
+  border-color: transparent;
+}
+
+/* 계정 및 달력 설정 화면의 폼 카드도 같은 표면 단계로 맞춰요. */
 .settings {
-  max-width: 720px;
+  max-width: 760px;
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.settings .panel {
+  gap: 14px;
+  border: 1px solid var(--color-light-outline-variant);
+}
+
+.settings .panel h2 {
+  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.dark .settings .panel {
+  background: var(--color-dark-surface-container);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings label,
+.dark .settings .sub,
+.dark .settings .plain-fieldset legend,
+.dark .settings .check {
+  color: var(--color-dark-on-surface-variant);
+}
+
+.dark .settings .plain-fieldset legend,
+.dark .settings .check {
+  color: var(--color-dark-on-surface);
+}
+
+.dark .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea) {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings .notice-box {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+}
+
+.dark .settings .segmented .segment {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings .segmented .segment.on {
+  background: var(--color-dark-primary-soft);
+  border-color: var(--color-dark-primary);
+}
+
+.dark .settings .choice {
+  background: var(--color-dark-surface-container-high);
+}
+
+.dark .settings .choice.on {
+  background: var(--color-dark-primary-soft);
+}
+
+.dark .settings .status {
+  color: var(--color-dark-tertiary);
+}
+
+.dark .settings .tag.inline {
+  color: var(--color-dark-on-surface);
 }
 
 .page-head-stack {
@@ -949,6 +1197,7 @@ a.menu-item {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   min-width: 76px;
   min-height: 36px;
   padding: 0 18px;
@@ -959,6 +1208,7 @@ a.menu-item {
   font-size: 14px;
   font-weight: 600;
   line-height: 1.25;
+  white-space: nowrap;
   transition: background-color 150ms, border-color 150ms;
 }
 

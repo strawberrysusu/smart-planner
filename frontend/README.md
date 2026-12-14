@@ -53,7 +53,7 @@ const [email, setEmail] = useState('')
 | 할 일 추가와 완료 체크 | [TaskModal](src/ui/components/TaskModal.tsx) · [TasksView](src/ui/components/TasksView.tsx) | `handleSaveTask`가 바꾼 값을 [plannerStorage.ts](src/plannerStorage.ts)의 `save`까지 따라가요. |
 | 프로필과 하루 기준량 | [ProfileModal](src/ui/components/ProfileModal.tsx) · [하단 표시](src/ui/components/BottomCapacityDock.tsx) | [calendarUtils](src/ui/utils/calendarUtils.ts)의 계산과 화면에 표시한 결과를 비교해요. |
 | 알림과 읽음 표시 | [NotificationBell](src/NotificationBell.tsx) · [추가 알림](src/review/RemindersPanel.tsx) | [알림 수업](../docs/explain/05-notifications.md)에서 1시간 전과 10분 전을 비교해요. |
-| 설정, 비밀번호, 라벨 | [SettingsPage](src/SettingsPage.tsx) · [LabelSettings](src/LabelSettings.tsx) | [설정 수업](../docs/explain/06-settings.md)에서 닉네임 변경을 따라가요. |
+| 설정, 언어, 비밀번호, 라벨 | [SettingsPage](src/SettingsPage.tsx) · [CalendarPreferences](src/CalendarPreferences.tsx) · [settingsI18n](src/settingsI18n.ts) · [LabelSettings](src/LabelSettings.tsx) | [설정 수업](../docs/explain/06-settings.md)에서 닉네임 변경을 따라가고, 언어·달력·알림 선택은 [settingsPreferences.ts](src/settingsPreferences.ts)에서 봐요. |
 | 추천 룰렛 | [RecommendPage](src/RecommendPage.tsx) · [roulette.ts](src/roulette.ts) | [추천 수업](../docs/explain/09-recommend.md)에서 추첨과 달력 저장을 구분해요. |
 | 면접 답과 연습 시간 | [InterviewPage](src/InterviewPage.tsx) · [InterviewPractice](src/InterviewPractice.tsx) | [면접 수업](../docs/explain/10-interview.md)에서 초안과 저장본을 비교해요. |
 | 목표와 단어 학습 | [GoalsPage](src/GoalsPage.tsx) · [links.ts](src/links.ts) | [목표 수업](../docs/explain/11-goals.md)에서 오늘과 목표일 차이를 봐요. |
@@ -63,6 +63,7 @@ const [email, setEmail] = useState('')
 - **일정과 일정에 저장한 메모**는 서버가 관리해요. `/api/schedules/range`로 저장한 뒤 `/api/calendar`로 다시 받아요.
 - **할 일과 고정 메모**는 계정별로 암호화해서 현재 브라우저의 `localStorage`에 보관해요. 팀에 가입해도 팀 달력에 올라가지 않아요.
 - **면접 답 초안**은 [drafts.ts](src/drafts.ts)에서 탭과 회원별로 구분해요. 저장 완료와 로그아웃 시 처리도 함께 보세요.
+- **언어·달력·알림·접근성 선택**은 [settingsPreferences.ts](src/settingsPreferences.ts)가 이 브라우저에 보관해요. 고른 언어의 단어와 국기는 [settingsI18n.ts](src/settingsI18n.ts)가 골라요.
 - **시안의 예시 데이터**는 [seedEvents](src/ui/data/seedEvents.ts)와 [seedTasks](src/ui/data/seedTasks.ts)에서 볼 수 있어요. 실제로 저장한 일정을 찾을 땐 [serverEvents](src/ui/data/serverEvents.ts)와 조회 응답을 먼저 확인해요.
 
 ### 이 기기의 개인 자료
