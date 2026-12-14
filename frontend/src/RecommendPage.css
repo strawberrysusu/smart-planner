@@ -93,7 +93,7 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 .rw-pie { width: 100%; height: 100%; fill: #e6f4ee; display: block; }
 .rw-frame { position: absolute; inset: 1.8%; box-shadow: 0 0 0 1px var(--stroke); overflow: hidden; border-radius: 50%; background: var(--wash); }
 .rw-disc { position: absolute; inset: 0; }
-.rw-spinning .rw-disc { transition: transform 2.8s cubic-bezier(.24,.48,.34,1); }
+.rw-spinning .rw-disc { transition: transform 3s cubic-bezier(.32,.44,.64,1); }
 .rw-winning-slice { stroke: var(--accent); stroke-width: 4px; }
 .rw-caption, .rw-ray { position: absolute; color: var(--ink); text-align: center; font-weight: 650; font-size: 3.98cqw; letter-spacing: -.035em; line-height: 1.2; transition: opacity 150ms ease-out; }
 .rw-spinning :is(.rw-caption,.rw-ray) { visibility: hidden; opacity: 0; transition: none; }

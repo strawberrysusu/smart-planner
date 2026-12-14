@@ -91,7 +91,7 @@ function RecommendPage() {
 
   useEffect(() => {
     if (!spinning) return
-    const fallback = window.setTimeout(() => setSpinning(false), 3100)
+    const fallback = window.setTimeout(() => setSpinning(false), 3300)
     return () => window.clearTimeout(fallback)
   }, [spinning])
 

@@ -43,23 +43,23 @@ test('landingAngle: 빈 목록이나 잘못된 당첨 번호는 회전하지 않
 test('landingAngle: 한 항목은 한 바퀴 돌고 12시에 다시 멈춘다', () => {
   assert.equal(landingAngle(0, 1, 0), 360)
   assert.equal(landingAngle(360, 1, 0), 720)
-  assert.equal(landingAngle(90, 1, 0), 720)
+  assert.equal(landingAngle(90, 1, 0), 360)
 })
 
 test('landingAngle: 네 칸 중 3시 방향의 1번은 시계 방향으로 270도 더 돌린다', () => {
-  assert.equal(landingAngle(0, 4, 1), 630)
-  assert.equal(landingAngle(630, 4, 3), 1170)
+  assert.equal(landingAngle(0, 4, 1), 270)
+  assert.equal(landingAngle(270, 4, 3), 450)
   assert.equal(landingAngle(-90, 4, 1), 270)
 })
 
-test('landingAngle: 1~30개 모든 칸에서 연속 회전해도 1바퀴 이상 2바퀴 미만으로 당첨 칸 중심이 12시에 온다', () => {
+test('landingAngle: 1~30개 모든 칸에서 연속 회전해도 반 바퀴 이상 한 바퀴 반 미만으로 당첨 칸 중심이 12시에 온다', () => {
   let current = 0
   for (let count = 1; count <= 30; count++) {
     for (let winner = 0; winner < count; winner++) {
       const next = landingAngle(current, count, winner)
       const delta = next - current
       const label = `count=${count} winner=${winner} current=${current}`
-      assert.ok(delta >= 360 && delta < 720, label)
+      assert.ok(delta >= 180 - 1e-8 && delta < 540 - 1e-8, label)
       const turns = next / 360 + winner / count
       assert.ok(Math.abs(turns - Math.round(turns)) < 1e-9, label)
       assert.ok(Math.abs(landingAngle(next, count, winner) - next - 360) < 1e-9, label)
@@ -68,13 +68,13 @@ test('landingAngle: 1~30개 모든 칸에서 연속 회전해도 1바퀴 이상 
   }
 })
 
-test('landingAngle: 모든 출발 칸에서 한 바퀴와 목표까지 남은 시계 방향 각도만 더한다', () => {
+test('landingAngle: 모든 출발 칸에서 반 바퀴 이상 도는 가장 가까운 시계 방향 목표에 멈춘다', () => {
   for (let count = 1; count <= 30; count++) {
     for (let from = 0; from < count; from++) {
       const current = landingAngle(0, count, from)
       for (let to = 0; to < count; to++) {
         const remaining = (from - to + count) % count
-        const expected = 360 + remaining * 360 / count
+        const expected = (remaining * 2 < count ? 360 : 0) + remaining * 360 / count
         const actual = landingAngle(current, count, to) - current
         assert.ok(Math.abs(actual - expected) < 1e-9, `count=${count} from=${from} to=${to}`)
       }
