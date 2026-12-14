@@ -82,13 +82,13 @@ test('처음에만 기본 목록을 요청하고 서버 순서와 관계없이 �
   assert.ok(remove('우동'))
 })
 
-test('동작 줄이기에서는 즉시 당첨되고 연속으로 같은 메뉴를 뽑지 않는다. 일정 UI와 추가 요청은 없다', async t => {
+test('동작 줄이기에서는 즉시 당첨되고 같은 메뉴도 연속으로 뽑힌다. 일정 UI와 추가 요청은 없다', async t => {
   const calls = await mount(t, list([udon, curry]))
-  t.mock.method(Math, 'random', () => 0)
+  t.mock.method(crypto, 'getRandomValues', (bytes: Uint8Array) => bytes.fill(0))
   await click(spin())
   assert.match(result(), /우동/)
   await click(spin())
-  assert.match(result(), /카레/)
+  assert.match(result(), /우동/)
   assert.doesNotMatch(doc.body.textContent, /일정/)
   assert.equal(doc.querySelector('input[type=time]'), null)
   assert.deepEqual(calls, [['GET /api/recommend']])
@@ -160,4 +160,14 @@ test('중복 오류로 목록을 다시 받아도 입력한 제목과 오류 안
   assert.equal(input().value, '카레')
   assert.equal(input().disabled, false)
   assert.match(doc.querySelector('[role=alert]')!.textContent, /이미 같은 항목이 있습니다/)
+})
+
+test('기본 음식과 직접 입력한 항목 모두 그림이나 번호 없이 이름만 표시한다', async t => {
+  const titles = ['김치찌개', '바질 크림 파스타']
+  await mount(t, list(titles.map((title, id) => ({ id: id + 1, title }))))
+  for (const selector of ['.rw-caption', '.rw-items li']) {
+    const rows = [...doc.querySelectorAll(selector)]
+    assert.deepEqual(rows.map(row => row.textContent.trim()), titles)
+    for (const row of rows) assert.equal(row.querySelector('img, .rw-thumb, .rw-food'), null)
+  }
 })

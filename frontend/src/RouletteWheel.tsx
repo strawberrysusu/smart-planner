@@ -1,5 +1,4 @@
 import type { RecommendItem } from './types'
-import FoodArt from './FoodArt'
 
 const colors = ['#ffe4a4', '#a7e4ff', '#c5edcc', '#ffc8b4', '#d5ccff', '#ffda93', '#afe9e5', '#ffc7d7', '#bed8ff', '#d7efad']
 
@@ -52,7 +51,6 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
             }
             return (
               <div key={item.id} className={dense ? 'rw-ray' : `rw-caption${count > 10 ? ' rw-compact' : ''}`} style={style}>
-                {!dense && <span className="rw-food"><FoodArt title={item.title} /></span>}
                 <span className="rw-label" dir="auto">{item.title}</span>
               </div>
             )

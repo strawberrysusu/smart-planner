@@ -21,7 +21,7 @@
 | 할 일 | 어디를 보나요? | 무엇이 바뀌나요? |
 | --- | --- | --- |
 | 내 목록 불러오기 | [RecommendPage](../../frontend/src/RecommendPage.tsx)의 `function load` | `GET /api/recommend`로 내 목록을 읽고, 처음이면 `POST /api/recommend/start`로 기본 목록을 준비해요. |
-| 메뉴 하나 고르기 | 같은 파일의 `startSpin`과 [roulette.ts](../../frontend/src/roulette.ts)의 `pickItem` | 후보 중 몇 번째 항목을 보여 줄지 정해요. 서버에 일정을 보내지 않아요. |
+| 메뉴 하나 고르기 | 같은 파일의 `startSpin`과 [roulette.ts](../../frontend/src/roulette.ts)의 `pickIndex` | 후보 중 몇 번째 항목을 보여 줄지 정해요. 서버에 일정을 보내지 않아요. |
 | 회전하고 멈추기 | [RouletteWheel](../../frontend/src/RouletteWheel.tsx)과 `landingAngle` | 원판이 다섯 바퀴 이상 돌고, 선택한 칸이 12시 방향에서 멈춰요. |
 
 `GET`은 정보를 읽고 싶을 때, `POST`는 서버에 새 작업을 요청할 때 사용해요.
@@ -36,9 +36,9 @@
 | 예시 항목 번호 `id` | 15 | 21 | 38 |
 
 1. 순서가 있는 목록에서 칸을 찾는 숫자를 **인덱스**라고 불러요. 첫 칸이 0이라서 세 번째 칸이 2예요.
-2. 직전 결과가 없을 때 `pickIndex`를 읽어 봐요. 이번 무작위 값이 0.6이면 `0.6 × 3 = 1.8`이에요. `Math.floor`는 이 값보다 크지 않은 정수 중 가장 큰 1을 줘요. 1번 칸의 우동이 뽑혀요.
+2. 3칸이면 0부터 254까지의 난수를 3으로 나눈 나머지로 칸을 정해요. 255는 다시 뽑아 각 칸에 85개씩 배정해요. 예를 들어 4를 3으로 나눈 나머지는 1이므로 우동이 뽑혀요.
 3. `landingAngle`은 우동을 가리킬 회전 각도를 구해요. 세 칸이면 한 칸이 120도예요. 첫 회전에 0도에서 출발해 시계 방향으로 5바퀴와 240도를 더 돌면, 120도에 있던 우동이 위로 와요. 기기에서 동작 줄이기를 켰다면 바로 결과를 보여 줘요.
-4. 다음에 김밥을 지우면 우동은 0번 칸으로 옮겨도 고유 번호는 여전히 21이에요. `pickItem`은 직전 번호 21이 지금 어디 있는지 찾아요. 후보가 둘 이상이면 그 칸을 제외해 이번에는 카레가 나와요.
+4. 다음 회차에도 우동은 1/3 확률로 뽑혀요. 김밥을 지우면 우동과 카레의 확률은 각각 1/2이에요.
 
 ### 결과가 이상해 보인다면
 
@@ -48,7 +48,7 @@
 ### 서버를 켜지 않고도 직접 시험해요
 
 1. [자바 연습 3](../team/practice/answers/Answer3Roulette.java)을 실행해요. 목록 크기와 자리의 관계를 연습하는 버전이라 같은 메뉴가 연달아 나올 수도 있어요.
-2. `frontend` 폴더의 터미널에서 `node --test tests/roulette.test.ts`를 실행해요. [시험 파일](../../frontend/tests/roulette.test.ts)에서 `fixed(0.25)`를 찾으세요. 4칸일 때 0.25를 주면 결과가 1로 정해져요. 같은 상황을 다시 검사하려고 무작위 값 대신 정해 둔 수를 줘요.
+2. `frontend` 폴더의 터미널에서 `node --test tests/roulette.test.ts`를 실행해요. [시험 파일](../../frontend/tests/roulette.test.ts)에서 1~30칸의 난숫값 전수 검사를 확인하세요.
 3. IntelliJ에서는 [RecommendApiTests](../../src/test/java/com/planner/recommend/RecommendApiTests.java)의 `firstUseCopiesTheListsOfMySituationOnce` 옆 ▶를 눌러요. 기본 목록을 두 번 요청해도 중복되지 않는지 확인해요.
 
 <details><summary>처음 구현할 때의 기록 펼치기</summary>

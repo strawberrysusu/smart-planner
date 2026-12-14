@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, isStale } from './api'
 import { letterLimit } from './letters'
-import { landingAngle, pickItem } from './roulette'
+import { landingAngle, pickIndex } from './roulette'
 import type { RecommendCategory, RecommendData, RecommendItem } from './types'
 import RouletteWheel from './RouletteWheel'
-import FoodArt from './FoodArt'
 import './RecommendPage.css'
 
 function keepCategory(previous: number | null, categories: RecommendCategory[]) {
@@ -23,7 +22,6 @@ function RecommendPage() {
   const [angle, setAngle] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [picked, setPicked] = useState<RecommendItem | null>(null)
-  const lastPickedId = useRef<number | null>(null)
   const latest = useRef(0)
   const list = useRef<HTMLUListElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -71,7 +69,6 @@ function RecommendPage() {
     setCategoryId(id)
     setPicked(null)
     setAngle(0)
-    lastPickedId.current = null
     setNewTitle('')
     setListError('')
     setListStatus('')
@@ -80,8 +77,7 @@ function RecommendPage() {
   function startSpin() {
     if (!category?.items.length || locked) return
     const { items } = category
-    const final = pickItem(items, Math.random, lastPickedId.current)
-    lastPickedId.current = items[final].id
+    const final = pickIndex(items.length)
     setPicked(items[final])
     setAngle(landingAngle(angle, items.length, final))
     setSpinning(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
@@ -166,9 +162,8 @@ function RecommendPage() {
               ))}
             </div>
             <ul className="rw-items" key={category.id} ref={list} aria-label={category.name}>
-              {category.items.map((item, i) => (
+              {category.items.map(item => (
                 <li key={item.id} className={winner?.id === item.id ? 'rw-selected' : ''}>
-                  <span className="rw-thumb" aria-hidden="true"><FoodArt title={item.title} /><span>{i + 1}</span></span>
                   <span className="rw-name" dir="auto">{item.title}</span>
                   <button type="button" className="rw-remove" aria-label={`${item.title} 지우기`} disabled={locked}
                     onClick={() => change('DELETE', `/api/recommend/items/${item.id}`, undefined, `${item.title} 삭제 완료`)}>

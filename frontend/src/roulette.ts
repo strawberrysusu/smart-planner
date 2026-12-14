@@ -1,20 +1,15 @@
-export function pickIndex(count: number, random: () => number, avoid: number | null = null): number {
-  if (count <= 0) {
-    return -1
-  }
-  if (count === 1) {
-    return 0
-  }
-  if (avoid === null || avoid < 0 || avoid >= count) {
-    return Math.min(count - 1, Math.floor(random() * count))
-  }
-  const index = Math.min(count - 2, Math.floor(random() * (count - 1)))
-  return index >= avoid ? index + 1 : index
+function randomByte() {
+  return crypto.getRandomValues(new Uint8Array(1))[0]
 }
 
-export function pickItem(items: { id: number }[], random: () => number, lastId: number | null): number {
-  const avoid = lastId === null ? -1 : items.findIndex((item) => item.id === lastId)
-  return pickIndex(items.length, random, avoid >= 0 ? avoid : null)
+export function pickIndex(count: number, draw = randomByte): number {
+  if (!Number.isInteger(count) || count < 1 || count > 256) return -1
+  if (count === 1) return 0
+  // 10칸이면 0~249만 사용하고 250~255는 다시 뽑아 각 칸에 25개씩 배정한다.
+  const limit = 256 - (256 % count)
+  let value = draw()
+  while (value >= limit) value = draw()
+  return value % count
 }
 
 export function landingAngle(current: number, count: number, winner: number): number {
