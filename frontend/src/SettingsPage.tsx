@@ -20,7 +20,7 @@ import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
 import GoogleAuth from './GoogleAuth'
 import InterviewPage from './InterviewPage'
-import { letterLimit } from './letters'
+import { useNicknameInput } from './useNicknameInput'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
 
@@ -222,7 +222,7 @@ function Result({ error, status }: { error: string; status: string }) {
 // 닉네임 바꾸기
 function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => void }) {
   // 서버에 저장된 이름으로 입력을 시작해요. 이후 입력 중인 글은 여기서 따로 보관해요.
-  const [nickname, setNickname] = useState(user.nickname)
+  const nickname = useNicknameInput(user.nickname)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -231,18 +231,15 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
   // sent에 버튼을 누른 순간의 닉네임을 적어 둬요. busy가 참이면 저장 버튼을 잠가요.
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
-    const sent = nickname
+    const sent = nickname.read()
+    if (sent === null || busy) return
     setBusy(true)
     setError('')
     setStatus('')
     const result = await api<User>('PUT', '/api/settings/nickname', { nickname: sent })
     setBusy(false)
     if (result.ok && result.data !== null) {
-      const saved = result.data.nickname
-      // 보낸 뒤에 칸에 더 쓴 글은 지우지 않는다. 보낸 글 그대로일 때만 서버가 저장한 모양(앞뒤 빈칸 뗌)으로 맞춘다 (Codex 3차 4번)
-      // 예를 들어 ' 라떼 '를 보내고 '라떼'가 돌아왔어요. 그사이에 이미 '모카'로 고쳐 썼다면
-      // 입력 칸의 '모카'를 남겨요. 실제로 저장된 '라떼'는 onSaved로 다른 화면에 알려요.
-      setNickname((now) => (now === sent ? saved : now))
+      nickname.acceptSaved(sent, result.data.nickname)
       setStatus('닉네임을 바꿨어요.')
       onSaved(result.data)
     } else {
@@ -250,7 +247,6 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
     }
   }
 
-  // value는 보여 줄 현재 글자, {...letterLimit(...)}은 입력과 한글 조합을 처리하는 함수들이에요.
   // 버튼을 누르거나 Enter로 제출하면 form의 onSubmit이 위 submit 함수를 불러요.
   return (
     <form className="panel" onSubmit={submit} noValidate>
@@ -258,8 +254,7 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
       <p className="sub small">팀원들에게 보이는 이름이에요. 이메일({user.email})은 바꿀 수 없어요.</p>
       <label>
         닉네임 (1~20자)
-        {/* 서버(SignupValidator)와 같은 셈으로 20자까지 (이모지도 한 글자, letters.ts 의 letterLimit) */}
-        <input type="text" value={nickname} {...letterLimit(nickname, 20, setNickname)} />
+        <input type="text" {...nickname.props} />
       </label>
       <Result error={error} status={status} />
       <button type="submit" className="btn-primary" disabled={busy}>

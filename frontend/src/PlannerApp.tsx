@@ -402,6 +402,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 일정 도구가 열렸을 때는 그 창에 입력을 맡겨요. 이 화면이 사라질 때 키 감시도 해제해요.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return
       if (featurePanel || eventPopup || eventModalOpen || document.querySelector('dialog[open]')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
