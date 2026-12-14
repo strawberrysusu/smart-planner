@@ -19,6 +19,7 @@ import { api, type User } from './api'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
 import GoogleAuth from './GoogleAuth'
+import InterviewPage from './InterviewPage'
 import { useNicknameInput } from './useNicknameInput'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
@@ -32,11 +33,59 @@ type UserFields = Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>
 type Props = {
   // 닉네임·상황·쓰는 방식이 바뀌면 App 이 가진 회원 정보도 바꾼다. 그 요청이 바꾼 칸만 보낸다
   onMeChange: (id: number, fields: UserFields) => void
-  onBack: () => void // "메뉴로" 버튼
+  onBack: () => void
 }
 
-// 설정 화면 (메뉴 > 설정). 처음에 GET /api/settings 로 필요한 것을 한 번에 받는다
-function SettingsPage({ onMeChange, onBack }: Props) {
+type SettingsMenuProps = Props & {
+  onLogout: () => void
+  vocaUrl: string
+}
+
+function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuProps) {
+  const [view, setView] = useState<'menu' | 'account' | 'interview'>('menu')
+  const backToSettings = () => setView('menu')
+
+  if (view === 'account') return <AccountSettings onMeChange={onMeChange} onBack={backToSettings} />
+  if (view === 'interview') return <InterviewPage onBack={backToSettings} backLabel="설정" />
+
+  return (
+    <section className="settings-menu" aria-labelledby="settings-title">
+      <button type="button" autoFocus className="back-link" onClick={onBack}>메뉴</button>
+      <h1 id="settings-title">설정</h1>
+      <button type="button" className="settings-row" onClick={() => setView('account')}>
+        <span className="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
+        <span>계정 및 달력 설정<small>프로필, 비밀번호, 알림, 라벨 관리</small></span>
+        <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      </button>
+      <h2 id="learning-title">학습</h2>
+      <nav aria-labelledby="learning-title">
+        <button type="button" className="settings-row" onClick={() => setView('interview')}>
+          <span className="material-symbols-outlined" aria-hidden="true">record_voice_over</span>
+          면접 연습
+          <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        </button>
+        {vocaUrl && (
+          <a className="settings-row" href={vocaUrl} target="_blank" rel="noopener noreferrer" title="새 탭에서 열기">
+            <span className="material-symbols-outlined" aria-hidden="true">menu_book</span>
+            일본어 단어 학습
+            <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+          </a>
+        )}
+        <a className="settings-row" href="/java-practice.html" target="_blank" rel="noopener noreferrer" title="새 탭에서 열기">
+          <span className="material-symbols-outlined" aria-hidden="true">code</span>
+          자바 체험 학습
+          <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+        </a>
+      </nav>
+      <button type="button" className="settings-row settings-logout" onClick={onLogout}>
+        <span className="material-symbols-outlined" aria-hidden="true">logout</span>
+        로그아웃
+      </button>
+    </section>
+  )
+}
+
+function AccountSettings({ onMeChange, onBack }: Props) {
   // useState는 지금 값과 바꾸는 함수를 한 쌍으로 줘요. 처음의 null은 아직 답을 못 받은 상태예요.
   // setData가 새 값을 넣어 주면 React가 이 함수를 다시 불러 실제 입력 칸을 그려요.
   const [data, setData] = useState<SettingsData | null>(null)
@@ -112,10 +161,10 @@ function SettingsPage({ onMeChange, onBack }: Props) {
     <>
       <div className="page-head">
         <div className="page-head-stack">
-          <button type="button" className="text-button back-link" onClick={onBack}>
-            ← 메뉴로
+          <button type="button" autoFocus className="back-link" onClick={onBack}>
+            설정
           </button>
-          <h1>설정</h1>
+          <h1>계정 및 달력 설정</h1>
         </div>
       </div>
 

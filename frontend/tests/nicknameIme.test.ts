@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, test, type TestContext } from 'node:test'
-import { Window, type HTMLInputElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLInputElement } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
 
@@ -73,8 +73,12 @@ async function mount(t: TestContext, screen: Screen, firstSave?: Promise<Respons
     for (const field of host.querySelectorAll<HTMLInputElement>('input[type=password]')) await input(field, password)
   } else {
     await act(async () => root.render(createElement(SettingsPage, {
-      onMeChange: (id: number, fields: unknown) => changes.push([id, fields]), onBack() {},
+      onMeChange: (id: number, fields: unknown) => changes.push([id, fields]), onBack() {}, onLogout() {}, vocaUrl: '',
     })))
+    const account = [...host.querySelectorAll<HTMLButtonElement>('.settings-menu button')]
+      .find(button => button.textContent.includes('계정 및 달력 설정'))
+    assert.ok(account)
+    await act(async () => { account.click() })
   }
   const label = [...host.querySelectorAll('label')].find(el => el.textContent.includes('닉네임'))
   const box = label?.querySelector<HTMLInputElement>('input[type=text]')

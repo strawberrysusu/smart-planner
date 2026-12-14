@@ -22,7 +22,7 @@ const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
 let root: ReturnType<typeof createRoot>
 
 // 실제 회원 정보와 일정은 읽지 않아요. 팀이 없고 일정도 비어 있는 달력으로 시작해요.
-async function render(width: number) {
+async function render(width: number, onLogout = () => {}) {
   win.happyDOM.setInnerWidth(width)
   globalThis.fetch = async (input) => {
     const url = new URL(String(input), win.location.href)
@@ -35,7 +35,7 @@ async function render(width: number) {
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
   await act(async () => root.render(createElement(PlannerApp, {
     me: { id: 2, nickname: '사용자', email: 'test@example.org', situation: 'STUDENT', useType: 'TEAM' },
-    onLogout() {}, onMeChange() {},
+    onLogout, onMeChange() {},
   })))
 }
 
@@ -58,71 +58,85 @@ const blocked = (element: HTMLElement) => element.closest('[inert]') !== null
 const click = (element: HTMLElement) => act(async () => { element.click() })
 const resize = (width: number) => act(async () => { win.happyDOM.setInnerWidth(width) })
 const sidebar = 'aside[aria-label="캘린더 및 할 일 사이드바"]'
-const practice = 'a[href="/java-practice.html"]'
+const settingsButton = 'nav[aria-label="더 보기"] button:last-child'
 
-test('고정 메뉴를 접을 때만 아이콘 버튼이 활성화되고 숨은 자바 체험 링크는 건너뛴다', async () => {
-  await render(1280)
-  const toggle = find(`${sidebar} button[aria-label="사이드바 접기"]`)
-  const icon = find(`${sidebar} button[aria-label="새 일정"]`)
-  const link = find(`${sidebar} ${practice}`)
-  assert.equal(toggle.getAttribute('aria-expanded'), 'true')
-  assert.equal(blocked(icon), true)
-  assert.equal(blocked(link), false)
-  assert.equal(blocked(find(`#planner-drawer ${practice}`)), true)
-  await click(toggle)
-  assert.equal(toggle.getAttribute('aria-label'), '사이드바 펼치기')
-  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
-  assert.equal(blocked(icon), false)
-  assert.equal(blocked(link), true)
-  await click(toggle)
-  assert.equal(blocked(icon), true)
-  assert.equal(blocked(link), false)
+for (const width of [916, 1280]) {
+  test(`${width}px: 고정 메뉴를 접을 때만 아이콘 버튼이 활성화되고 숨은 설정 버튼은 건너뛴다`, async () => {
+    await render(width)
+    const toggle = find(`${sidebar} button[aria-label="사이드바 접기"]`)
+    const icon = find(`${sidebar} button[aria-label="새 일정"]`)
+    const settings = find(`${sidebar} ${settingsButton}`)
+    assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+    assert.equal(toggle.getAttribute('aria-controls'), 'planner-sidebar')
+    assert.equal(blocked(find('#planner-sidebar section[aria-label$="미니 캘린더"]')), false)
+    assert.equal(blocked(icon), true)
+    assert.equal(blocked(settings), false)
+    assert.equal(blocked(find(`#planner-drawer ${settingsButton}`)), true)
+    await click(toggle)
+    assert.equal(toggle.getAttribute('aria-label'), '사이드바 펼치기')
+    assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+    assert.equal(blocked(icon), false)
+    assert.equal(blocked(settings), true)
+    await click(toggle)
+    assert.equal(blocked(icon), true)
+    assert.equal(blocked(settings), false)
+  })
+}
+
+test('큰 화면에서 916px로 줄이면 왼쪽 달력은 남고 오른쪽 상세는 날짜를 눌러야 열린다', async () => {
+  await render(1440)
+  const panel = find('button[aria-label="일정 패널 접기"]')
+  await resize(1280)
+  assert.equal(panel.getAttribute('aria-expanded'), 'true')
+  await resize(916)
+  assert.equal(panel.getAttribute('aria-expanded'), 'false')
+  assert.equal(blocked(find('#planner-sidebar')), false)
+  await click(find('main button[aria-pressed="false"][aria-label*="년 "]'))
+  assert.equal(panel.getAttribute('aria-expanded'), 'true')
 })
 
-test('768~1023px 화살표는 덮어 여는 메뉴를 제어한다. Escape로 닫으면 화살표에 초점이 돌아온다', async () => {
+test('768~895px 화살표는 덮어 여는 메뉴를 제어한다. Escape로 닫으면 화살표에 초점이 돌아온다', async () => {
   await render(768)
   const toggle = find(`${sidebar} button[aria-label="사이드바 열기"]`)
-  const link = find(`#planner-drawer ${practice}`)
+  const settings = find(`#planner-drawer ${settingsButton}`)
   assert.equal(toggle.getAttribute('aria-expanded'), 'false')
   assert.equal(toggle.getAttribute('aria-controls'), 'planner-drawer')
   assert.equal(blocked(find(`${sidebar} button[aria-label="새 일정"]`)), false)
-  await resize(1023)
+  await resize(895)
   await click(toggle)
   assert.equal(toggle.getAttribute('aria-label'), '사이드바 닫기')
   assert.equal(toggle.getAttribute('aria-expanded'), 'true')
-  assert.equal(blocked(link), false)
+  assert.equal(blocked(settings), false)
   assert.ok(doc.activeElement === find('#planner-drawer button[aria-label="메뉴 닫기"]'))
   await act(async () => { win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' })) })
   assert.ok(doc.activeElement === toggle)
-  assert.equal(blocked(link), true)
+  assert.equal(blocked(settings), true)
   assert.equal(toggle.getAttribute('aria-expanded'), 'false')
 
   // 메뉴를 펼친 상태에서 창을 키웠다가 줄여도 예전 메뉴가 화면을 가리면 안 돼요.
   await click(toggle)
-  await resize(1024)
+  await resize(896)
   assert.equal(toggle.getAttribute('aria-label'), '사이드바 접기')
-  assert.equal(blocked(link), true)
-  assert.equal(blocked(find(`${sidebar} ${practice}`)), false)
+  assert.equal(blocked(settings), true)
+  assert.equal(blocked(find(`${sidebar} ${settingsButton}`)), false)
   await resize(768)
   assert.equal(toggle.getAttribute('aria-label'), '사이드바 열기')
-  assert.equal(blocked(link), true)
+  assert.equal(blocked(settings), true)
 })
 
 test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려주고, 새 일정을 열면 제목 입력에 둔다', async () => {
   await render(390)
   const opener = find('header button[aria-label="메뉴 열기"]')
-  const link = find(`#planner-drawer ${practice}`)
-  assert.equal(blocked(link), true)
+  const settings = find(`#planner-drawer ${settingsButton}`)
+  assert.equal(blocked(settings), true)
   for (const target of ['#planner-drawer button[aria-label="메뉴 닫기"]', '#planner-drawer']) {
     await click(opener)
     assert.equal(opener.getAttribute('aria-expanded'), 'true')
     assert.equal(blocked(opener), true)
     assert.equal(blocked(find('main')), true)
-    assert.equal(blocked(link), false)
-    assert.equal(link.getAttribute('target'), '_blank')
-    assert.equal(link.getAttribute('rel'), 'noopener noreferrer')
+    assert.equal(blocked(settings), false)
     await click(find(target))
-    assert.equal(blocked(link), true)
+    assert.equal(blocked(settings), true)
     assert.equal(blocked(opener), false)
     assert.equal(opener.getAttribute('aria-expanded'), 'false')
     assert.ok(doc.activeElement === opener)
@@ -131,9 +145,54 @@ test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려
   const create = [...doc.querySelectorAll<HTMLElement>('#planner-drawer button')].find(b => b.textContent.includes('새 일정'))
   assert.ok(create)
   await click(create)
-  assert.equal(blocked(link), true)
+  assert.equal(blocked(settings), true)
   assert.ok(doc.activeElement === find('#event-title'))
 })
+
+for (const width of [1280, 916, 390]) {
+  test(`${width}px: 새 일정 다음에 월 달력을 놓고 학습과 로그아웃은 설정으로 옮긴다`, async (t) => {
+    const logout = t.mock.fn()
+    await render(width, logout)
+    if (width === 390) await click(find('header button[aria-label="메뉴 열기"]'))
+    const menu = find(width === 390 ? '#planner-drawer' : '#planner-sidebar')
+    const label = (el: HTMLElement) => el.textContent.replace(/\s+/g, ' ').trim()
+    const items = [...menu.querySelectorAll<HTMLElement>('button, a, section[aria-label$="미니 캘린더"]')]
+      .filter(el => !el.parentElement?.closest('section[aria-label$="미니 캘린더"]'))
+    const start = items.findIndex(el => label(el).endsWith('새 일정'))
+    assert.ok(start >= 0)
+    assert.match(items[start + 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
+    const expected = ['내 달력', '팀 달력', '팀 관리', '목표', '추천', '설정']
+    expected.forEach((name, i) => assert.ok(label(items[start + 2 + i]).endsWith(name), name))
+    assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
+    const opener = menu.querySelector<HTMLElement>(settingsButton)
+    assert.ok(opener)
+    opener.focus()
+    await click(opener)
+    const back = find('.settings-menu .back-link')
+    assert.ok(doc.activeElement === back)
+    assert.equal(label(back), '메뉴')
+    assert.equal(back.classList.contains('text-button'), false)
+    assert.equal(blocked(find('header')), true)
+    assert.equal(blocked(find('main')), true)
+    await click(back)
+    assert.ok(doc.activeElement === (width === 390 ? find('header button[aria-label="메뉴 열기"]') : opener))
+    if (width === 390) await click(find('header button[aria-label="메뉴 열기"]'))
+    await click(opener)
+    if (width === 390) assert.equal(blocked(menu), true)
+    const practice = find('.settings-menu a[href="/java-practice.html"]')
+    assert.equal(practice.getAttribute('target'), '_blank')
+    assert.equal(practice.getAttribute('rel'), 'noopener noreferrer')
+    await click(find('.settings-menu nav button'))
+    assert.equal(label(find('.feature-shell h1')), '면접 연습')
+    assert.equal(label(find('.feature-shell .back-link')), '설정')
+    await click(find('.feature-shell .back-link'))
+    const last = find('.settings-menu > button:last-child')
+    assert.ok(label(last).endsWith('로그아웃'))
+    assert.equal(logout.mock.callCount(), 0)
+    await click(last)
+    assert.equal(logout.mock.callCount(), 1)
+  })
+}
 
 test('일반 캘린더 탭은 다시 누르거나 할 일에서 돌아올 때도 새로고침하지 않는다', async (t) => {
   const reload = t.mock.method(win.location, 'reload', () => {})
@@ -212,6 +271,22 @@ test('기기에 저장하지 못한 변경이 있으면 홈 새로고침을 취�
   await click(home)
   assert.equal(reload.mock.callCount(), 1)
 })
+
+for (const width of [390, 916, 1440]) {
+  test(`${width}px: 다음 달에서 Today를 누르면 오늘 날짜가 다시 선택된다`, async () => {
+    await render(width)
+    const today = 'main button[aria-current="date"][aria-pressed="true"]'
+    const start = find(today).getAttribute('aria-label')
+    const area = width < 768 ? 'main' : 'header'
+    await click(find(`${area} button[aria-label="다음 달"]`))
+    assert.equal(doc.querySelector(today), null)
+    const buttons = [...doc.querySelectorAll<HTMLElement>('header button')].filter(b => b.textContent.trim() === 'Today')
+    const button = buttons.find(b => b.classList.contains(width < 768 ? 'md:hidden' : 'md:inline-flex'))
+    assert.ok(button)
+    await click(button)
+    assert.equal(find(today).getAttribute('aria-label'), start)
+  })
+}
 
 for (const width of [390, 768, 1440]) {
   test(`${width}px: 하나의 월간, 7일 주간, 일간 보기를 전환하고 주 단위로 이동한다`, async () => {

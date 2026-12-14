@@ -1,5 +1,5 @@
 // 이 파일 한눈에 보기: TopBar.tsx
-// 화면 위쪽의 '오늘', 앞뒤 화살표, 보기 방식, 검색, 알림, 프로필 등을 모아 놓은 곳이에요.
+// 화면 위쪽의 'Today', 앞뒤 화살표, 보기 방식, 검색, 알림, 프로필 등을 모아 놓은 곳이에요.
 // 예를 들어 월간 달력에서 오른쪽 화살표를 누르면 이 파일의 onNext를 거쳐 PlannerApp.tsx의 handleNext가 실행돼요.
 // 부모가 선택일을 한 달 옮기면 바뀐 selectedDate가 다시 이곳에 전달되고 위에 표시할 연월도 바뀌어요.
 // 화살표는 같은 자리라도 일간·주간에서는 이동하는 날짜 수가 달라져요.
@@ -26,6 +26,7 @@ interface TopBarProps {
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
   mobileDrawerOpen: boolean;
+  featurePanelOpen?: boolean;
   mobileMenuButton: React.Ref<HTMLButtonElement>;
   onToggleMobileDrawer: () => void;
   onOpenSearch: () => void;
@@ -76,6 +77,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   viewMode,
   onViewModeChange,
   mobileDrawerOpen,
+  featurePanelOpen = false,
   mobileMenuButton,
   onToggleMobileDrawer,
   onOpenSearch,
@@ -168,7 +170,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     // 좁은 화면은 날짜와 로고 아래에 조작 버튼을 두어 마크를 가리지 않게 해요.
-    <header inert={mobileDrawerOpen} className="max-[568px]:flex-col max-[568px]:h-auto max-[568px]:items-stretch max-[568px]:gap-1 max-[568px]:px-2 max-[568px]:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
+    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-[568px]:flex-col max-[568px]:h-auto max-[568px]:items-stretch max-[568px]:gap-1 max-[568px]:px-2 max-[568px]:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
       {/* 왼쪽 영역은 어떤 탭인지에 따라 이동 버튼과 제목을 바꿔요. */}
       <div className="flex items-center gap-2 lg:gap-gutter-md min-w-0">
         {/* 작은 화면에서 왼쪽 옆 메뉴를 여는 버튼이에요. 실제 내용은 SidebarContent.tsx에 있어요. */}
@@ -200,7 +202,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={onToday}
               className="hidden md:inline-flex items-center justify-center px-3 lg:px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0"
             >
-              오늘
+              Today
             </button>
 
             <div className="hidden md:flex items-center gap-0.5 lg:gap-gutter-xs">
@@ -252,7 +254,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onToday}
             className="md:hidden inline-flex items-center justify-center px-2.5 max-[360px]:px-1.5 min-h-[34px] rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-surface-container-low transition-colors whitespace-nowrap shrink-0"
           >
-            오늘
+            Today
           </button>
         )}
 

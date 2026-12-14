@@ -76,6 +76,9 @@ const VOCA_URL = safeExternalUrl(import.meta.env.VITE_VOCA_URL)
 // |는 후보 중 하나를 고른다는 뜻이에요. 예를 들어 featurePanel이 null이면 추가 기능 창을 띄우지 않아요.
 type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
 type CalendarScope = 'personal' | 'team'
+
+const sidebarQuery = '(min-width: 56rem)'
+const desktopQuery = '(min-width: 64rem)'
 type EventPopup = {
   id: string
   revision: number
@@ -144,16 +147,18 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     typeof window === 'undefined' ? false : window.innerWidth >= 1280
   )
   const [drawerOpen, setDrawerOpen] = useState(false)
-  // Tailwind의 lg(기본 1,024px)부터 고정 메뉴를 써요. 태블릿의 화살표는 작은 화면의 메뉴를 열어요.
-  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia('(min-width: 64rem)').matches)
-  const sidebarExpanded = isDesktop ? desktopSidebarOpen : drawerOpen
-  const sidebarLabel = isDesktop
+  const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(desktopQuery).matches)
+  const [canPinSidebar, setCanPinSidebar] = useState(() => typeof window !== 'undefined' && window.matchMedia(sidebarQuery).matches)
+  const sidebarPinned = canPinSidebar && desktopSidebarOpen
+  const sidebarExpanded = canPinSidebar ? desktopSidebarOpen : drawerOpen
+  const sidebarLabel = canPinSidebar
     ? (desktopSidebarOpen ? '사이드바 접기' : '사이드바 펼치기')
     : (drawerOpen ? '사이드바 닫기' : '사이드바 열기')
   const sidebarButton = useRef<HTMLButtonElement>(null)
   const mobileMenuButton = useRef<HTMLButtonElement>(null)
   const drawerCloseButton = useRef<HTMLButtonElement>(null)
   const wasDrawerOpen = useRef(false)
+  const settingsOpener = useRef<HTMLElement | null>(null)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
 
   // 아직 응답을 못 받은 달력은 null이에요. team의 undefined는 확인 전, null은 팀이 없거나 조회에 실패한 상태예요.
@@ -352,14 +357,24 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   // 창을 넓혀 고정 메뉴로 바뀌면 덮어 놓은 메뉴도 닫아요. 다시 좁혔을 때 저절로 열리지 않아요.
   useEffect(() => {
-    const desktop = window.matchMedia('(min-width: 64rem)')
+    const sidebar = window.matchMedia(sidebarQuery)
+    const desktop = window.matchMedia(desktopQuery)
     const syncSidebar = () => {
-      setIsDesktop(desktop.matches)
-      if (desktop.matches) setDrawerOpen(false)
+      setCanPinSidebar(sidebar.matches)
+      if (sidebar.matches) setDrawerOpen(false)
     }
-    desktop.addEventListener('change', syncSidebar)
+    const syncDesktop = () => {
+      setIsDesktop(desktop.matches)
+      if (!desktop.matches) setRightPanelOpen(false)
+    }
+    sidebar.addEventListener('change', syncSidebar)
+    desktop.addEventListener('change', syncDesktop)
     syncSidebar()
-    return () => desktop.removeEventListener('change', syncSidebar)
+    syncDesktop()
+    return () => {
+      sidebar.removeEventListener('change', syncSidebar)
+      desktop.removeEventListener('change', syncDesktop)
+    }
   }, [])
 
   // 화면을 그리기 직전에 초점을 옮겨요. 첫 화면에서는 옮기지 않고, 다른 창을 열었다면 그 창에 맡겨요.
@@ -374,12 +389,21 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     wasDrawerOpen.current = drawerOpen
   }, [drawerOpen, eventModalOpen, taskModalOpen, searchOpen, featurePanel])
 
+  useLayoutEffect(() => {
+    if (featurePanel || !settingsOpener.current) return
+    const opener = settingsOpener.current
+    settingsOpener.current = null
+    if (opener.isConnected && !opener.closest('[inert]')) opener.focus()
+    else if (window.matchMedia('(min-width: 48rem)').matches) sidebarButton.current?.focus()
+    else mobileMenuButton.current?.focus()
+  }, [featurePanel])
+
   // 키보드 입력을 듣고 Ctrl+K나 ⌘K로 검색을 열고 닫아요. preventDefault는 브라우저 기본 동작을 막아요.
   // 일정 도구가 열렸을 때는 그 창에 입력을 맡겨요. 이 화면이 사라질 때 키 감시도 해제해요.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229 || featurePanel === 'settings') return
-      if (eventPopup || eventModalOpen || document.querySelector('dialog[open]')) return
+      if (e.isComposing || e.keyCode === 229) return
+      if (featurePanel || eventPopup || eventModalOpen || document.querySelector('dialog[open]')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setDrawerOpen(false)
@@ -593,7 +617,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   // 버튼 이름과 동작이 같은 기준을 써야 태블릿에서 닫힌 메뉴를 '접기'로 잘못 읽지 않아요.
   const handleToggleSidebar = () => {
-    if (isDesktop) setDesktopSidebarOpen((prev) => !prev)
+    if (canPinSidebar) setDesktopSidebarOpen((prev) => !prev)
     else setDrawerOpen((prev) => !prev)
   }
 
@@ -997,6 +1021,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setToastMessage('목록을 지웠어요.')
   }
 
+  const openFeaturePanel = (panel: NonNullable<FeaturePanel>) => {
+    if (panel === 'settings') settingsOpener.current = document.activeElement as HTMLElement | null
+    setFeaturePanel(panel)
+  }
+
   // 팀 관리 창을 닫으면 그사이 가입·탈퇴했을 수 있어 소속을 다시 확인해요.
   const closeFeaturePanel = () => {
     const wasTeam = featurePanel === 'team'
@@ -1045,6 +1074,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         mobileDrawerOpen={drawerOpen}
+        featurePanelOpen={featurePanel !== null}
         mobileMenuButton={mobileMenuButton}
         onToggleMobileDrawer={() => setDrawerOpen((prev) => !prev)}
         onOpenSearch={() => setSearchOpen(true)}
@@ -1074,15 +1104,15 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       {/* inert가 켜지면 보이지 않는 메뉴나 덮인 달력 안의 버튼까지 Tab 키로 이동하지 않아요. */}
-      <div className="flex-1 flex min-h-0 relative" inert={drawerOpen}>
+      <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null}>
         {/* 왼쪽 고정 메뉴예요. 접혔을 때는 아이콘만 남겨요. aria-label은 화면을 읽어 주는 도구에 버튼의 뜻을 알려 줘요. */}
         <aside
           aria-label="캘린더 및 할 일 사이드바"
-          className={`hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-            desktopSidebarOpen ? 'w-[56px] lg:w-[256px]' : 'w-[56px]'
+          className={`relative hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+            sidebarPinned ? 'w-[232px] lg:w-[256px]' : 'w-[56px]'
           }`}
         >
-          <div className="px-3 pt-3 pb-1 flex items-center justify-between shrink-0">
+          <div className={`px-3 pt-3 pb-1 flex items-center justify-between shrink-0 ${sidebarPinned ? 'planner-sidebar-toggle' : ''}`}>
             <button
               type="button"
               ref={sidebarButton}
@@ -1090,7 +1120,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               aria-label={sidebarLabel}
               title={sidebarLabel}
               aria-expanded={sidebarExpanded}
-              aria-controls={isDesktop ? 'planner-sidebar' : 'planner-drawer'}
+              aria-controls={canPinSidebar ? 'planner-sidebar' : 'planner-drawer'}
               className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high/70 dark:bg-dark-surface-container-high/70 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -1101,10 +1131,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
           <div className="relative flex-1 min-h-0 overflow-hidden">
             <div
-              inert={isDesktop && desktopSidebarOpen}
+              inert={sidebarPinned}
               className={`absolute inset-x-0 top-0 bottom-0 flex flex-col items-center gap-2.5 py-2 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                desktopSidebarOpen
-                  ? 'opacity-100 lg:opacity-0 lg:pointer-events-none lg:-translate-x-2'
+                sidebarPinned
+                  ? 'opacity-0 pointer-events-none -translate-x-2'
                   : 'opacity-100 translate-x-0'
               }`}
             >
@@ -1217,9 +1247,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {/* 펼친 메뉴에는 SidebarContent를 넣어요. 달력을 바꿀 때 이전 달력의 상세 선택은 해제해요. */}
             <div
               id="planner-sidebar"
-              inert={!isDesktop || !desktopSidebarOpen}
-              className={`hidden lg:flex w-[256px] h-full px-gutter-md pb-gutter-md pt-2 flex-col overflow-y-auto transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                desktopSidebarOpen ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4 pointer-events-none'
+              inert={!sidebarPinned}
+              className={`hidden min-[56rem]:flex w-[232px] lg:w-[256px] h-full px-gutter-md pb-gutter-md pt-3 flex-col overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+                sidebarPinned ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4 pointer-events-none'
               }`}
             >
               <SidebarContent
@@ -1254,9 +1284,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   setScope(next)
                   setSelectedEventId(null)
                 }}
-                onOpenPanel={setFeaturePanel}
-                onLogout={onLogout}
-                vocaUrl={VOCA_URL}
+                onOpenPanel={openFeaturePanel}
               />
             </div>
           </div>
@@ -1461,14 +1489,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         role="dialog"
         aria-modal="true"
         aria-label="사이드바 메뉴"
-        className={`lg:hidden fixed inset-0 z-40 bg-light-on-surface/40 dark:bg-black/60 flex transition-opacity duration-200 ${
+        className={`min-[56rem]:hidden fixed inset-0 z-40 bg-light-on-surface/40 dark:bg-black/60 flex transition-opacity duration-200 ${
           drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
         <aside
           onClick={(e) => e.stopPropagation()}
           aria-label="사이드바 메뉴"
-          className={`w-[290px] md:w-[272px] h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md overflow-y-auto transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+          className={`w-[290px] md:w-[272px] h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             drawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -1504,9 +1532,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               setScope(next)
               setSelectedEventId(null)
             }}
-            onOpenPanel={setFeaturePanel}
-            onLogout={onLogout}
-            vocaUrl={VOCA_URL}
+            onOpenPanel={openFeaturePanel}
             onCloseDrawer={() => setDrawerOpen(false)}
             drawerCloseButton={drawerCloseButton}
             isDrawer
@@ -1596,7 +1622,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         email={me.email}
         teamName={team?.name ?? null}
         categories={categories.filter((c) => c.id !== 'none')}
-        onOpenPanel={setFeaturePanel}
+        onOpenPanel={openFeaturePanel}
         onLogout={onLogout}
       />
 
@@ -1614,7 +1640,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
             {featurePanel === 'recommend' && <RecommendPage />}
-            {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} />}
+            {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={VOCA_URL} />}
             {(featurePanel === 'team' || featurePanel === 'recommend') && (
               <button type="button" className="feature-close" onClick={closeFeaturePanel}>
                 닫기
