@@ -18,7 +18,7 @@
 
 .card h1 {
   margin: 0 0 24px;
-  font-size: 28px;
+  font-size: 1.75rem;
 }
 
 /* flex는 자식들을 순서대로 정렬하는 방법이에요. column은 세로로 쌓고, gap은 항목 사이 간격을 지정해요. */
@@ -72,7 +72,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--text-sub);
 }
 
@@ -189,7 +189,7 @@ button:disabled {
 }
 
 .small {
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .error {
@@ -208,12 +208,12 @@ button:disabled {
 
 .panel h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 1.0625rem;
 }
 
 .panel h3 {
   margin: 4px 0 0;
-  font-size: 15px;
+  font-size: 0.9375rem;
 }
 
 /* ========== 로그인한 뒤의 틀: 메뉴 + 본문 ========== */
@@ -278,7 +278,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--text-sub);
   background: none;
@@ -316,7 +316,7 @@ button:disabled {
   .nav-brand {
     display: block;
     margin: 0 12px 16px;
-    font-size: 18px;
+    font-size: 1.125rem;
     font-weight: 700;
     color: var(--text);
   }
@@ -326,7 +326,7 @@ button:disabled {
     justify-content: flex-start;
     gap: 10px;
     padding: 0 12px;
-    font-size: 15px;
+    font-size: 0.9375rem;
   }
 
   .nav button[aria-current='page'] {
@@ -354,12 +354,12 @@ button:disabled {
 
 .page-head h1 {
   margin: 0;
-  font-size: 24px;
+  font-size: 1.5rem;
 }
 
 .page-head-title {
   display: block;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
   color: var(--text-sub);
 }
@@ -389,7 +389,7 @@ button:disabled {
   flex-wrap: wrap;
   gap: 6px 12px;
   margin-bottom: 10px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-sub);
 }
 
@@ -419,7 +419,7 @@ button:disabled {
 
 .weekdays {
   padding: 8px 0 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-sub);
   text-align: center;
 }
@@ -451,7 +451,7 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 
 .cell-day.today {
@@ -467,6 +467,8 @@ button:disabled {
 /* This older month grid uses light surfaces even inside the dark planner. */
 .month .kr-red-date { color: #ad2637; }
 .month .cell-day.today.kr-red-date { color: #ffb3b8; background: #571525; }
+.month .kr-blue-date { color: #1d4ed8; }
+.month .cell-day.today.kr-blue-date { color: #bfdbfe; background: #1e3a8a; }
 
 /* 날짜 칸 안의 라벨 */
 .tag {
@@ -474,7 +476,7 @@ button:disabled {
   box-sizing: border-box;
   padding: 2px 1px;
   border-radius: 5px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.3;
   text-align: center;
@@ -484,7 +486,7 @@ button:disabled {
 }
 
 .tag.small {
-  font-size: 11px;
+  font-size: 0.6875rem;
   padding: 1px;
 }
 
@@ -501,7 +503,7 @@ button:disabled {
 }
 
 .more {
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--text-sub);
 }
 
@@ -532,7 +534,7 @@ button:disabled {
   padding: 0 14px;
   border: 2px solid transparent;
   border-radius: 20px;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
 }
 
@@ -557,12 +559,12 @@ button:disabled {
   min-height: 0;
   padding: 2px 0;
   border-bottom: none;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .time {
   flex-shrink: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -594,7 +596,7 @@ button:disabled {
 /* 일정 제목 아래의 "알림 10분 전" */
 .remind {
   display: block;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-sub);
 }
 
@@ -642,7 +644,7 @@ button:disabled {
 
 .survey h1 {
   margin: 0;
-  font-size: 26px;
+  font-size: 1.625rem;
 }
 
 .survey form {
@@ -673,7 +675,7 @@ button:disabled {
 
 .survey legend {
   margin-bottom: 12px;
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 700;
 }
 
@@ -718,7 +720,7 @@ button:disabled {
 }
 
 .choice-name {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -731,7 +733,7 @@ button:disabled {
 .mini-tag {
   padding: 2px 8px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 500;
 }
 
@@ -756,7 +758,7 @@ button:disabled {
 }
 
 .invite-code {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
   letter-spacing: 3px;
   font-variant-numeric: tabular-nums;
@@ -775,7 +777,7 @@ button:disabled {
   padding: 4px 10px;
   background: var(--bg);
   border-radius: 14px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 .team-info {
@@ -857,7 +859,7 @@ a.menu-item {
 
 .menu-item-name {
   display: block;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
 }
 
@@ -900,9 +902,9 @@ a.menu-item {
 .settings-eyebrow {
   margin: 0;
   font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
-  font-size: 11px;
+  font-size: 0.6875rem;
   font-weight: 600;
-  line-height: 14px;
+  line-height: 0.875rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-light-primary);
@@ -920,17 +922,17 @@ a.menu-item {
 
 .settings-lead {
   margin: 4px 0 0;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
   color: var(--color-light-on-surface-variant);
 }
 
 .settings-group-title {
   margin: 12px 4px 0;
   font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 1rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-light-on-surface-variant);
@@ -951,9 +953,9 @@ a.menu-item {
   background: var(--color-light-surface-container-lowest);
   border: 1px solid var(--color-light-outline-variant);
   border-radius: 12px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.25rem;
   text-align: left;
   color: inherit;
   text-decoration: none;
@@ -966,7 +968,7 @@ a.menu-item {
 }
 
 .settings-row .material-symbols-outlined {
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 
 .settings-row .material-symbols-outlined:not(:first-child) {
@@ -983,9 +985,9 @@ a.menu-item {
 .settings-row-body small {
   display: block;
   margin-top: 2px;
-  font-size: 12.5px;
+  font-size: 0.7813rem;
   font-weight: 400;
-  line-height: 17px;
+  line-height: 1.0625rem;
   color: var(--color-light-on-surface-variant);
 }
 
@@ -1011,9 +1013,9 @@ a.menu-item {
   appearance: none;
   -webkit-appearance: none;
   font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 500;
-  line-height: 20px;
+  line-height: 1.25rem;
   color: var(--color-light-on-surface);
   background-color: var(--color-light-surface-container);
   border: 1px solid var(--color-light-outline-variant);
@@ -1205,7 +1207,7 @@ a.menu-item {
   border-radius: 9999px;
   background: color-mix(in srgb, currentColor 4%, transparent);
   color: inherit;
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
@@ -1231,7 +1233,7 @@ a.menu-item {
 .notice-box {
   margin: 0;
   padding: 10px 12px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--text);
   background: var(--bg);
   border-radius: 8px;
@@ -1249,7 +1251,7 @@ a.menu-item {
   align-items: center;
   gap: 10px;
   min-height: 44px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--text);
   cursor: pointer;
 }
@@ -1272,7 +1274,7 @@ a.menu-item {
 .plain-fieldset legend {
   margin-bottom: 12px;
   padding: 0;
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 700;
 }
 
@@ -1295,7 +1297,7 @@ a.menu-item {
   gap: 8px;
   min-height: 48px;
   padding: 0 10px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--text);
   border: 1px solid #c9ced6;
   border-radius: 10px;
@@ -1378,7 +1380,7 @@ a.menu-item {
 .color-picker legend {
   margin-bottom: 6px;
   padding: 0;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--text-sub);
 }
 
@@ -1396,7 +1398,7 @@ a.menu-item {
   min-height: 44px;
   box-sizing: border-box;
   padding: 0 12px 0 8px;
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--text);
   border: 1px solid #e3e6eb;
   border-radius: 22px;
@@ -1515,7 +1517,7 @@ a.menu-item {
 /* 남은 시간. 숫자 폭이 같은 글꼴 모양을 써서 숫자가 바뀔 때 흔들리지 않게 한다 */
 .clock {
   margin: 0;
-  font-size: 44px;
+  font-size: 2.75rem;
   font-weight: 700;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -1529,7 +1531,7 @@ a.menu-item {
 /* 답 글자 수 */
 .counter {
   margin: 0;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--text-sub);
   text-align: right;
 }
@@ -1605,7 +1607,7 @@ a.menu-item {
 .dday {
   padding: 2px 8px;
   border-radius: 10px;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1671,10 +1673,10 @@ a.menu-item {
   padding: 0 4px;
   border: 1.5px solid currentColor;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  line-height: 18px;
+  line-height: 1.125rem;
   text-align: center;
   white-space: nowrap;
   color: #c11227;
@@ -1716,7 +1718,7 @@ a.menu-item {
 
 .bell-panel h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 1.0625rem;
 }
 
 .bell-list {
@@ -1750,7 +1752,7 @@ a.menu-item {
 }
 
 .bell-time {
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--text-sub);
 }
 
@@ -1798,7 +1800,7 @@ a.menu-item {
 .planner-banner p {
   margin: 0;
   flex: 1 1 220px;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 /* TopBar 안에 들어간 알림 종: 바깥 기준 위치를 그대로 쓰지 않고 그 자리에 놓는다 */
@@ -1882,7 +1884,7 @@ a.menu-item {
   }
 
   .bell-badge {
-    font-size: 11px;
+    font-size: 0.6875rem;
     padding-inline: 3px;
     margin-right: -8px;
   }
@@ -1927,7 +1929,7 @@ a.menu-item {
 
 .card h1 {
   margin-bottom: 20px;
-  font-size: 30px;
+  font-size: 1.875rem;
 }
 
 /* 로그인 버튼과 구분되도록 체험 링크는 옅은 바탕에 놓아요. Tab 키로 선택하면 윤곽선이 보여요. */
@@ -1950,7 +1952,7 @@ a.menu-item {
 }
 
 .java-practice-link .material-symbols-outlined {
-  font-size: 18px;
+  font-size: 1.125rem;
 }
 
 .java-practice-link #java-practice-hint {
@@ -2047,7 +2049,7 @@ a.menu-item {
 }
 
 .survey legend {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -2150,3 +2152,129 @@ a.menu-item {
 .card .google-auth .google-login-entry:not(:disabled):hover { background: #f5f6f7; }
 .card .google-auth .google-login-entry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .card .google-auth .google-login-entry:disabled { opacity: 1; color: #646970; border-color: #c6c9cf; background: #f3f4f5; cursor: not-allowed; }
+
+/* ========== 화면 모드: 어두운 모드에서 예전 공통 부품 색도 맞춰요 ========== */
+.dark body {
+  background: var(--color-dark-background);
+  color: var(--color-dark-on-surface);
+}
+
+.dark .card,
+.dark .survey {
+  background: var(--color-dark-surface-container);
+  border-color: var(--color-dark-outline-variant);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.dark .card h1,
+.dark .survey h1 {
+  color: var(--color-dark-on-surface);
+}
+
+.dark .card .sub,
+.dark .card label,
+.dark .survey label,
+.dark .feature-shell label {
+  color: var(--color-dark-on-surface-variant);
+}
+
+.dark .card input,
+.dark .survey input,
+.dark input[type='text'],
+.dark input[type='email'],
+.dark input[type='password'],
+.dark input[type='time'],
+.dark input[type='date'],
+.dark select,
+.dark textarea {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .card form button[type='submit'],
+.dark .survey .btn-primary,
+.dark .feature-shell .btn-primary {
+  color: var(--color-dark-on-ink);
+  background: var(--color-dark-ink);
+}
+
+.dark .card form button[type='submit']:hover,
+.dark .feature-shell .btn-primary:hover {
+  background: var(--color-dark-ink-hover);
+}
+
+.dark .card button.link {
+  color: var(--color-dark-on-surface-variant);
+}
+
+.dark .card button.link:hover {
+  color: var(--color-dark-on-surface);
+}
+
+.dark .btn-secondary,
+.dark .icon-button,
+.dark .feature-shell .btn-secondary,
+.dark .feature-shell .icon-button {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .notice,
+.dark .notice-box {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+}
+
+.dark .notice-box.on-page {
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .feature-shell {
+  background: var(--color-dark-background);
+  color: var(--color-dark-on-surface);
+}
+
+.dark .feature-shell .panel {
+  background: var(--color-dark-surface-container);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .survey .choice {
+  background: var(--color-dark-surface-container);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .survey .choice.on {
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-primary);
+}
+
+.dark .survey .choice input,
+.dark .card .remember-login input {
+  accent-color: var(--color-dark-primary);
+}
+
+.dark .settings .panel .choice,
+.dark .panel .choice {
+  background: var(--color-dark-surface-container-high);
+}
+
+.dark .settings .plain-fieldset legend,
+.dark .feature-shell .plain-fieldset legend {
+  color: var(--color-dark-on-surface);
+}
+
+.dark .feature-shell .check,
+.dark .feature-shell .segmented .segment,
+.dark .feature-shell .status,
+.dark .feature-shell p,
+.dark .feature-shell .sub {
+  color: var(--color-dark-on-surface);
+}
+
+.dark .feature-shell .sub,
+.dark .feature-shell label {
+  color: var(--color-dark-on-surface-variant);
+}

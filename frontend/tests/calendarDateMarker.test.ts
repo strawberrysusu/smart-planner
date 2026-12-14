@@ -16,6 +16,7 @@ const vite = await createServer({
 })
 const { SidebarContent } = await vite.ssrLoadModule('/src/ui/components/SidebarContent.tsx')
 const { MobileDayView } = await vite.ssrLoadModule('/src/ui/components/MobileDayView.tsx')
+const { resetSettingsPreferencesForTest, updatePreference } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 let root: ReturnType<typeof createRoot>
 beforeEach(() => {
   mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-12-12T23:59:59.999+09:00') })
@@ -24,6 +25,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   mock.timers.reset()
+  resetSettingsPreferencesForTest()
   doc.body.replaceChildren()
 })
 after(async () => { await vite.close(); await win.happyDOM.close() })
@@ -83,6 +85,41 @@ test('서울 12일에서 13일 자정: 선택한 토요일은 테두리만, 새 
   checkMarkers(13, 14)
   await render(13)
   checkMarkers(13, 13)
+})
+
+test('토요일 파란색 설정을 켜면 토요일 날짜만 파란색으로 바뀐다', async () => {
+  await act(async () => updatePreference('saturdayBlue', true))
+  await render(12)
+
+  const saturdays = new Set([5, 12, 19, 26])
+  const sundays = new Set([6, 13, 20, 27])
+  for (const view of ['aside', 'section']) {
+    const buttons = [...doc.querySelectorAll(`main > ${view} button[aria-pressed][aria-label*="월 "]`)]
+    for (const button of buttons) {
+      const label = button.getAttribute('aria-label')!
+      const day = Number(label.match(/12월 (\d+)일/)?.[1])
+      if (!Number.isFinite(day)) continue
+      const marker = view === 'aside' ? button : button.querySelector('span.tabular-nums')!
+      const weekdayLabel = button.querySelector('span.font-label')
+      if (saturdays.has(day)) {
+        assert.ok(marker.classList.contains('kr-blue-date'), label)
+        assert.ok(!marker.classList.contains('kr-red-date'), label)
+        if (view === 'section') assert.ok(weekdayLabel?.classList.contains('kr-blue-date'), label)
+      } else if (day === 25) {
+        assert.ok(marker.classList.contains('kr-red-date'), label)
+        assert.ok(!marker.classList.contains('kr-blue-date'), label)
+      } else if (sundays.has(day)) {
+        assert.ok(marker.classList.contains('kr-red-date'), label)
+        assert.ok(!marker.classList.contains('kr-blue-date'), label)
+        if (view === 'section') assert.ok(weekdayLabel?.classList.contains('kr-red-date'), label)
+      }
+    }
+  }
+
+  const headers = [...doc.querySelectorAll('main > aside .grid.grid-cols-7 > span')]
+  assert.equal(headers.length, 7)
+  assert.ok(headers[6]?.classList.contains('kr-blue-date'))
+  assert.ok(headers[0]?.classList.contains('kr-red-date'))
 })
 
 test('재접속과 같은 주의 자정에도 오늘만 이동하고 선택한 일요일은 빨간색으로 남는다', async () => {

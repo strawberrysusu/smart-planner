@@ -27,7 +27,7 @@ export function CalendarBands({ dates, bands, selectedEventId, quickMenu, onSele
           {fromPrevious && <span className="calendar-band-edge">‹</span>}
           <span className="calendar-band-name">{event.title}</span>
           {!event.isAllDay && length > 1 && <span className="calendar-band-time">{event.startTime} ~ {event.endTime}</span>}
-          {avatar && <span className="calendar-band-member hidden sm:inline ml-auto font-mono text-[9px] opacity-80 shrink-0">{avatar}</span>}
+          {avatar && <span className="calendar-band-member hidden sm:inline ml-auto font-mono text-[0.5625rem] opacity-80 shrink-0">{avatar}</span>}
           {intoNext && <span className="calendar-band-edge ml-auto">›</span>}
         </div>
         <div className="calendar-band-targets" style={{ gridTemplateColumns: `repeat(${length},minmax(0,1fr))` }}>

@@ -362,7 +362,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     style={{ width: `${weeklyPercent}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                <div className="flex items-center justify-between font-mono text-[0.6563rem] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                   <span>0</span>
                   <span className="text-light-tertiary dark:text-dark-tertiary font-medium">
                     권장 구간 {formattedIdealMin}~{formattedIdealMax}
@@ -375,7 +375,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   하루 부담은 최소 0이므로 월요일의 초과 회복으로 화요일의 부담을 줄이지 않아요. */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="p-2 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-0.5">
-                  <span className="font-label text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span className="font-label text-[0.6563rem] text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     누적 부하 (+)
                   </span>
                   <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums font-semibold">
@@ -383,7 +383,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </span>
                 </div>
                 <div className="p-2 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-0.5">
-                  <span className="font-label text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span className="font-label text-[0.6563rem] text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     회복 감산 (-)
                   </span>
                   <span className="font-mono text-mono-md text-light-tertiary dark:text-dark-tertiary tabular-nums font-semibold">
@@ -391,7 +391,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </span>
                 </div>
                 <div className="p-2 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-0.5">
-                  <span className="font-label text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span className="font-label text-[0.6563rem] text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     순 주간 부하
                   </span>
                   <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums font-semibold">
@@ -423,7 +423,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
               {/* 설명 창을 닫고 목표를 바꿀 수 있는 ProfileModal을 열어 달라고 요청해요. */}
               <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                <span className="font-mono text-[0.6875rem] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                   일일 목표: {dailyCapacity} 스푼 / 일
                 </span>
                 <button

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { koreanDate } from '../../dates'
-import { getCalendarDay } from '../../holidayStore'
+import { getCalendarDay, calendarDateTone } from '../../holidayStore'
+import { useSettingsPreferences } from '../../settingsPreferences'
 import type { CalendarEvent, MemberConfig } from '../types/calendar'
 import { agendaInProgress, monthAgenda, nextAgendaSlice } from '../utils/agenda'
 import { lastCalendarDay } from '../utils/calendarBands'
@@ -42,6 +43,8 @@ export function AgendaView({
   selectedDate, onSelectDate, events, selectedEventId, onSelectEvent, onOpenEventMenu, onCreateOnDate,
   members, showHolidays = true, readOnly = false, flushBottom = false, today: todayOverride,
 }: AgendaViewProps) {
+  const { preferences } = useSettingsPreferences()
+  const saturdayBlue = preferences.saturdayBlue
   const clock = useSeoulClock()
   const today = todayOverride ?? clock.date
   const month = selectedDate.slice(0, 7)
@@ -112,7 +115,11 @@ export function AgendaView({
       <div ref={list} className={`relative min-h-0 flex-1 overflow-y-auto ${flushBottom ? '' : 'pb-6'}`}>
         <div className="mx-auto max-w-4xl px-3 @lg:px-6">
           {days.map(({ iso, slices }, index) => {
-            const { holiday, isRed } = getCalendarDay(iso, showHolidays)
+            const day = getCalendarDay(iso, showHolidays)
+            const { holiday } = day
+            const { isRed, isBlue } = calendarDateTone(day, saturdayBlue)
+            const toneClass = isRed ? 'kr-red-date' : isBlue ? 'kr-blue-date' : ''
+            const filledToneClass = isRed ? 'kr-red-date-filled' : isBlue ? 'kr-blue-date-filled' : ''
             const date = koreanDate(iso)
             const isToday = iso === today
             const selected = iso === selectedDate
@@ -123,10 +130,10 @@ export function AgendaView({
                   <h3 className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 pb-1">
                     <button type="button" ref={index === 0 ? firstButton : null} aria-label={date}
                       aria-pressed={selected} aria-current={isToday ? 'date' : undefined} onClick={() => onSelectDate(iso)}
-                      className={`flex min-h-11 items-center gap-2 rounded-full pr-1 text-xs font-semibold ${isRed ? 'kr-red-date' : muted}`}>
+                      className={`flex min-h-11 items-center gap-2 rounded-full pr-1 text-xs font-semibold ${toneClass || muted}`}>
                       <span className={`grid size-9 place-items-center rounded-full text-lg tabular-nums ${isToday
-                        ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${isRed ? 'kr-red-date-filled' : ''}`
-                        : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${isRed ? 'kr-red-date' : 'text-light-on-surface dark:text-dark-on-surface'}`
+                        ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${filledToneClass}`
+                        : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${toneClass || 'text-light-on-surface dark:text-dark-on-surface'}`
                           : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
                         {Number(iso.slice(8))}
                       </span>

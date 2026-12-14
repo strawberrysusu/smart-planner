@@ -25,7 +25,7 @@
   min-width: 0;
   margin-inline: 3px;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.2;
   container-type: inline-size;
@@ -36,8 +36,8 @@
 .calendar-band-caption, .calendar-band-targets { position: absolute; inset: 0; }
 .calendar-band-caption { pointer-events: none; display: flex; align-items: center; gap: 5px; padding-inline: 7px; }
 .calendar-band-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.calendar-band-time { font-size: 10px; font-variant-numeric: tabular-nums; opacity: .86; white-space: nowrap; }
-.calendar-band-edge { font-size: 17px; font-weight: bold; line-height: 1; }
+.calendar-band-time { font-size: 0.625rem; font-variant-numeric: tabular-nums; opacity: .86; white-space: nowrap; }
+.calendar-band-edge { font-size: 1.0625rem; font-weight: bold; line-height: 1; }
 .calendar-band-targets { display: grid; }
 .calendar-band-day { cursor: pointer; background: transparent; border-radius: 4px; min-width: 0; }
 .calendar-band-day:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
@@ -46,7 +46,7 @@
 .week-bands .calendar-band-name { position: sticky; left: calc(var(--week-scroll-x, 0px) + 8px); }
 .week-bands .calendar-band-member { display: none; }
 @container (width < 170px) { .calendar-band-time, .calendar-band-member { display: none; } }
-@container (width < 88px) { .calendar-band-caption { padding-inline: 2px; gap: 1px; font-size: 11px; } }
+@container (width < 88px) { .calendar-band-caption { padding-inline: 2px; gap: 1px; font-size: 0.6875rem; } }
 .month-week {
   --month-lanes: 3;
   --month-slot: 23px;
@@ -65,18 +65,18 @@
   margin-inline: 3px;
 }
 .month-single { display: flex; align-items: center; gap: 3px; }
-.month-member, .month-more { padding-inline: 3px; font-size: 11px; min-width: 0; }
-.month-more { grid-row: 3; line-height: 13px; overflow-wrap: anywhere; min-height: 26px; }
+.month-member, .month-more { padding-inline: 3px; font-size: 0.6875rem; min-width: 0; }
+.month-more { grid-row: 3; line-height: 0.8125rem; overflow-wrap: anywhere; min-height: 26px; }
 .month-member:hover, .month-more:hover { text-decoration: underline; }
 @container (width < 105px) { .month-time { display: none; } }
-@container (width < 80px) { .month-more { font-size: 10px; padding-inline: 1px; } }
+@container (width < 80px) { .month-more { font-size: 0.625rem; padding-inline: 1px; } }
 @media (max-width: 767px) {
   .month-week { --month-lanes: 1; --month-slot: 28px; --month-heading: 48px; min-height: 106px; }
-  .month-more { text-align: center; font-size: 11px; }
+  .month-more { text-align: center; font-size: 0.6875rem; }
   .month-member { padding-inline: 1px; }
 }
 .month-week .calendar-band:has(.calendar-band-day[title$=" · 종일"]) .calendar-band-caption::before {
   content: '종일';
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: 0.625rem;
 }

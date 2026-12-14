@@ -8,7 +8,8 @@
 
 import { minuteClock, slicesForDay } from '../utils/eventDay';
 import React from 'react';
-import { getCalendarDay } from '../../holidayStore';
+import { getCalendarDay, dateToneClass } from '../../holidayStore';
+import { useSettingsPreferences } from '../../settingsPreferences';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
@@ -56,6 +57,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
   teamMembers,
   flushBottom = false,
 }) => {
+  const { preferences } = useSettingsPreferences();
+  const saturdayBlue = preferences.saturdayBlue;
   const media = React.useMemo(() => typeof window === 'undefined' ? null : window.matchMedia('(max-width: 767px)'), []);
   const [compact, setCompact] = React.useState(media?.matches ?? false);
   React.useEffect(() => {
@@ -92,9 +95,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
           <div
             key={day}
             className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${
-              idx === 0 || idx === 6
+              idx === 0
                 ? 'kr-red-date'
-                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                : idx === 6
+                  ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
+                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
             }`}
           >
             {day}
@@ -113,7 +118,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
               // 실제 오늘인지와 사용자가 고른 날인지를 따로 판단해요. 주말과 공휴일의 글씨 색은 getCalendarDay가 정해요.
               const isToday = cell.iso === today;
               const isSelected = cell.iso === selectedDate;
-              const { holiday, isRed } = getCalendarDay(cell.iso, showHolidays);
+              const day = getCalendarDay(cell.iso, showHolidays);
+              const { holiday } = day;
               const badge = badges.get(cell.iso);
               const dateLabel = [formatFullDate(cell.iso), holiday, badge?.name].filter(Boolean).join(', ');
               // slicesForDay가 시간 순서에 맞춰 종일 일정부터 모아 줘요. 그날 마감인 할 일은 아래 부담 계산에도 반영해요.
@@ -179,12 +185,12 @@ export const MonthView: React.FC<MonthViewProps> = ({
                             : isSelected
                               ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface'
                               : 'text-light-on-surface dark:text-dark-on-surface'
-                        } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
+                        } ${dateToneClass(day, saturdayBlue, isToday)}`}
                       >
                         {cell.dayNum}
                       </button>
                       {holiday && (
-                        <span aria-hidden="true" title={holiday} className="kr-red-date min-w-0 flex-1 truncate font-label text-[10px]">
+                        <span aria-hidden="true" title={holiday} className="kr-red-date min-w-0 flex-1 truncate font-label text-[0.625rem]">
                           {holiday}
                         </span>
                       )}
@@ -198,7 +204,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                               style={{ width: `${summary.percent}%` }}
                             />
                           </div>
-                          <span className={`font-mono text-[10px] max-sm:text-[9px] lg:text-mono-sm tabular-nums truncate ${tone.textClass}`}>
+                          <span className={`font-mono text-[0.625rem] max-sm:text-[0.5625rem] lg:text-mono-sm tabular-nums truncate ${tone.textClass}`}>
                             {summary.drain - summary.recovery < 0
                               ? `-${formatSpoonCount(Math.abs(Math.round((summary.drain - summary.recovery) * 10) / 10))}`
                               : `${formatSpoonCount(summary.netLoad)}/${dailyCapacity}`}
@@ -228,8 +234,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       return (
                         <div key={ev.id} className="month-single" style={{ gridRow: free[index] + 1 }}>
                           {/* 밤을 넘긴 일정의 둘째 날에는 그날 시작 분인 00:00이 보여요. title에 담긴 설명에는 원래의 전체 기간을 써요. */}
-                          {ev.isAllDay ? <span className="text-[10px] shrink-0">종일</span> : (
-                            <span className="month-time font-mono text-[10px] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {ev.isAllDay ? <span className="text-[0.625rem] shrink-0">종일</span> : (
+                            <span className="month-time font-mono text-[0.625rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
                               {minuteClock(startMinute)}
                             </span>
                           )}
@@ -243,13 +249,13 @@ export const MonthView: React.FC<MonthViewProps> = ({
                               onSelectEvent(ev, cell.iso);
                             }}
                             title={`${ev.title} · ${formatEventSchedule(ev)}`}
-                            className={`min-w-0 h-full flex-1 text-left px-1 max-sm:px-0.5 rounded-sm font-label text-[11px] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
+                            className={`min-w-0 h-full flex-1 text-left px-1 max-sm:px-0.5 rounded-sm font-label text-[0.6875rem] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
                               isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                             }`}
                           >
                             <span className="min-w-0 truncate">{ev.title}</span>
                             {member?.avatarText && (
-                              <span className="hidden sm:inline font-mono text-[9px] opacity-80 shrink-0">
+                              <span className="hidden sm:inline font-mono text-[0.5625rem] opacity-80 shrink-0">
                                 {member.avatarText}
                               </span>
                             )}
@@ -270,7 +276,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         }
                       }}
                       title={more} aria-label={more} onDoubleClick={e => e.stopPropagation()}
-                      className="month-more text-left font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary px-1"
+                      className="month-more text-left font-label text-[0.6875rem] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary px-1"
                     >
                       {compact ? `+${hidden}${teamMembers ? '명' : '개'}` : more}
                     </button>

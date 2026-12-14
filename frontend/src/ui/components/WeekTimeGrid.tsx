@@ -12,7 +12,8 @@
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { laneInsets, timeLanes } from '../utils/timeLanes';
 import React, { useLayoutEffect, useRef } from 'react';
-import { getCalendarDay } from '../../holidayStore';
+import { getCalendarDay, dateToneClass } from '../../holidayStore';
+import { useSettingsPreferences } from '../../settingsPreferences';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
@@ -62,6 +63,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   walkAdded,
   onAcceptSuggestedWalk,
 }) => {
+  const { preferences } = useSettingsPreferences();
+  const saturdayBlue = preferences.saturdayBlue;
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay } = useSeoulClock();
   const weekDates = getWeekDates(selectedDate);
@@ -134,7 +137,9 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               // getDate()는 며칠인지, getDay()는 무슨 요일인지 알려 줘요. 요일은 일요일 0부터 시작해요.
               // 실제 오늘과 선택일을 구분하고 각 날짜의 공휴일·주말·예상 부담을 계산해요.
               const d = parseIsoDate(iso);
-              const { isRed, holiday } = getCalendarDay(iso, showHolidays);
+              const day = getCalendarDay(iso, showHolidays);
+              const { holiday } = day;
+              const toneClass = dateToneClass(day, saturdayBlue);
               const badge = badges.get(iso);
               const dateLabel = [formatFullDate(iso), holiday, badge?.name].filter(Boolean).join(' · ');
               const dayNum = d.getDate();
@@ -175,9 +180,9 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   <div className="flex items-center gap-1 lg:gap-1.5">
                     <span
                       className={`font-label text-label-sm ${isToday ? 'font-semibold' : ''} ${
-                        isRed ? 'kr-red-date' : isToday
+                        toneClass || (isToday
                           ? 'text-light-tertiary dark:text-dark-tertiary'
-                          : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                          : 'text-light-on-surface-variant dark:text-dark-on-surface-variant')
                       }`}
                     >
                       {dayLabel}
@@ -189,7 +194,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           : isSelected
                             ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface px-2 py-0.5 rounded-full text-title-sm'
                             : 'text-light-on-surface dark:text-dark-on-surface'
-                      } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
+                      } ${dateToneClass(day, saturdayBlue, isToday)}`}
                     >
                       {dayNum}
                     </span>
@@ -360,15 +365,15 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         {/* tier 값에 맞는 한 가지만 그려요. <>와 </>는 별도 상자를 만들지 않고 여러 요소를 묶는 문법이에요. */}
                         {columns > 1 ? (
                           <>
-                            <span className="sticky top-0 text-[11px] font-semibold leading-tight break-all line-clamp-2">{ev.title}</span>
-                            {heightPx >= 50 && <span className="font-mono text-[10px] truncate">{formatSliceTime(slice)}</span>}
+                            <span className="sticky top-0 text-[0.6875rem] font-semibold leading-tight break-all line-clamp-2">{ev.title}</span>
+                            {heightPx >= 50 && <span className="font-mono text-[0.625rem] truncate">{formatSliceTime(slice)}</span>}
                           </>
                         ) : tier === 'micro' && (
                           <>
-                            <span className="font-title text-[11px] leading-[1.3] font-semibold truncate flex-1 min-w-0">
+                            <span className="font-title text-[0.6875rem] leading-[1.3] font-semibold truncate flex-1 min-w-0">
                               {ev.title}
                             </span>
-                            <span className="font-mono text-[10px] leading-[1.2] tabular-nums opacity-80 shrink-0 hidden xl:inline">
+                            <span className="font-mono text-[0.625rem] leading-[1.2] tabular-nums opacity-80 shrink-0 hidden xl:inline">
                               {formatSignedSpoons(dailySpoons)}
                             </span>
                           </>
@@ -377,7 +382,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         {columns === 1 && tier === 'short' && (
                           <>
                             <div className="flex items-center justify-between gap-1 min-w-0">
-                              <span className="font-title text-[11.5px] leading-[1.25] font-semibold truncate min-w-0">
+                              <span className="font-title text-[0.7188rem] leading-[1.25] font-semibold truncate min-w-0">
                                 {ev.title}
                               </span>
                               <span
@@ -387,7 +392,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                                 {ev.icon}
                               </span>
                             </div>
-                            <span className="font-mono text-[10px] leading-[1.2] tabular-nums opacity-90 truncate">
+                            <span className="font-mono text-[0.625rem] leading-[1.2] tabular-nums opacity-90 truncate">
                               {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                             </span>
                           </>
@@ -396,7 +401,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         {columns === 1 && tier === 'standard' && (
                           <>
                             <div className="flex items-start justify-between gap-1 min-w-0">
-                              <span className="font-title text-[12px] leading-[15px] font-semibold break-keep line-clamp-2 min-w-0">
+                              <span className="font-title text-[0.75rem] leading-[0.9375rem] font-semibold break-keep line-clamp-2 min-w-0">
                                 {ev.title}
                               </span>
                               <span
@@ -406,7 +411,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                                 {ev.icon}
                               </span>
                             </div>
-                            <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-90 truncate shrink-0">
+                            <span className="font-mono text-[0.6563rem] leading-[0.8125rem] tabular-nums opacity-90 truncate shrink-0">
                               {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)} 스푼
                             </span>
                           </>
@@ -416,7 +421,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           <>
                             <div className="sticky top-1 flex flex-col gap-0.5 min-w-0">
                               <div className="flex items-start justify-between gap-1 min-w-0">
-                                <span className="font-title text-[12.5px] leading-[16px] font-semibold break-keep line-clamp-2 min-w-0">
+                                <span className="font-title text-[0.7813rem] leading-[1rem] font-semibold break-keep line-clamp-2 min-w-0">
                                   {ev.title}
                                 </span>
                                 <span
@@ -426,11 +431,11 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                                   {ev.icon}
                                 </span>
                               </div>
-                              <span className="font-mono text-[10.5px] leading-[14px] tabular-nums opacity-90 truncate">
+                              <span className="font-mono text-[0.6563rem] leading-[0.875rem] tabular-nums opacity-90 truncate">
                                 {formatSliceTime(slice)}
                               </span>
                             </div>
-                            <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-95 truncate shrink-0">
+                            <span className="font-mono text-[0.6563rem] leading-[0.8125rem] tabular-nums opacity-95 truncate shrink-0">
                               {formatSignedSpoons(dailySpoons)} 스푼
                             </span>
                           </>
@@ -445,14 +450,14 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           } ${alignRight ? 'right-0' : 'left-0'}`}
                         >
                           <div className="flex items-center gap-1.5">
-                            <span className={`px-1.5 py-0.5 rounded-sm font-mono text-[10px] leading-none shrink-0 ${colorClasses.badge}`}>
+                            <span className={`px-1.5 py-0.5 rounded-sm font-mono text-[0.625rem] leading-none shrink-0 ${colorClasses.badge}`}>
                               {formatSignedSpoons(dailySpoons)}
                             </span>
-                            <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface break-keep">
+                            <span className="font-title text-[0.75rem] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface break-keep">
                               {ev.title}
                             </span>
                           </div>
-                          <span className="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                          <span className="font-mono text-[0.6563rem] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                             {formatSliceTime(slice)}
                           </span>
                         </div>
@@ -480,24 +485,24 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       className="w-full h-full pr-1.5 py-0 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-dashed border-light-tertiary dark:border-dark-tertiary hover:bg-light-tertiary-soft dark:hover:bg-dark-tertiary-soft transition-colors duration-state-change flex items-center gap-1.5 text-left overflow-hidden"
                     >
                       <span className="w-[3px] self-stretch bg-light-tertiary dark:bg-dark-tertiary shrink-0" aria-hidden="true" />
-                      <span className="font-title text-[11px] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate flex-1 min-w-0">
+                      <span className="font-title text-[0.6875rem] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate flex-1 min-w-0">
                         + 20분 산책 추천
                       </span>
-                      <span className="font-mono text-[10px] leading-[1.2] text-light-tertiary dark:text-dark-tertiary tabular-nums shrink-0 hidden xl:inline">
+                      <span className="font-mono text-[0.625rem] leading-[1.2] text-light-tertiary dark:text-dark-tertiary tabular-nums shrink-0 hidden xl:inline">
                         -1.5
                       </span>
                     </button>
 
                     <div className="hidden group-hover/ev:flex group-focus-within/ev:flex flex-col gap-0.5 absolute left-0 top-full mt-1 z-40 w-max min-w-[172px] max-w-[230px] p-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg pointer-events-none">
                       <div className="flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.5 rounded-sm font-mono text-[10px] leading-none bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary shrink-0">
+                        <span className="px-1.5 py-0.5 rounded-sm font-mono text-[0.625rem] leading-none bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary shrink-0">
                           -1.5
                         </span>
-                        <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface">
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface">
                           오후 20분 리프레시 산책
                         </span>
                       </div>
-                      <span className="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                      <span className="font-mono text-[0.6563rem] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                         오후 3:30 – 오후 3:50 · 클릭하여 추가
                       </span>
                     </div>

@@ -81,6 +81,7 @@ import type {
 } from './ui/types/calendar'
 import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatMonthDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
 import { restAfter } from './ui/utils/restBuffer'
+import { updatePreference, useResolvedAppearance } from './settingsPreferences'
 import GoalsPage from './GoalsPage'
 import InterviewPage from './InterviewPage'
 import RecommendPage from './RecommendPage'
@@ -315,7 +316,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 같은 브라우저에서도 계정별로 할 일, 고정 메모, 보기 설정을 따로 불러와요.
   const walkAdded = initial.walkAdded // 이전 저장 형식 호환용. 달력에는 날짜별 실제 일정만 사용해요.
   const [dailyCapacity, setDailyCapacity] = useState(initial.dailyCapacity)
-  const [isDark, setIsDark] = useState(initial.isDark)
+  // 설정 화면의 화면 모드(기기 설정·라이트·다크)를 달력의 테마와 같은 값으로 써요.
+  const isDark = useResolvedAppearance() === 'dark'
+  const toggleTheme = () => {
+    updatePreference('appearance', isDark ? 'light' : 'dark')
+  }
   const [showHolidays, setShowHolidays] = useState(initial.showHolidays)
   // 접속 IP 의 나라 공휴일을 서버에서 받아 와요. 서버 답이 도착하면 이 고리가 화면을 다시 그려요.
   // 보이는 해가 바뀌면 그 해의 앞뒤 1년까지 이어서 받아요. 로그인 직후에는 IP 가 바뀌었을 수 있어 새로 확인해요.
@@ -548,12 +553,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         })
     }
   }, [tasksReady, tasksFromServer, tasks, todayIso])
-
-  // 문서 맨 바깥에 dark를 붙이거나 떼면 아래의 모든 dark: 스타일이 같이 바뀌어요.
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark)
-    return () => { document.documentElement.classList.remove('dark') }
-  }, [isDark])
 
   // 안내가 있는 동안 2,800밀리초 후 지울 예약을 해요. 새 안내로 바뀌면 이전 예약을 취소해 새 글이 일찍 사라지지 않게 해요.
   useEffect(() => {
@@ -1452,7 +1451,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         taskCompletedCount={taskCompletedCount}
         taskTotalCount={tasks.length}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
+        onToggleTheme={toggleTheme}
         onOpenProfile={() => setProfileOpen(true)}
         activeMembers={activeMembers}
         onToggleMember={handleToggleMember}
@@ -1761,7 +1760,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 >
                   <span className="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
                   내 일정
-                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{myEventCount}</span>
+                  <span className="font-mono text-[0.6875rem] opacity-80 tabular-nums">{myEventCount}</span>
                 </button>
                 <button
                   type="button"
@@ -1775,7 +1774,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 >
                   <span className="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true" />
                   팀원 일정
-                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{teamEventCount}</span>
+                  <span className="font-mono text-[0.6875rem] opacity-80 tabular-nums">{teamEventCount}</span>
                 </button>
               </div>
             </div>
@@ -2036,7 +2035,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         dailyCapacity={dailyCapacity}
         onChangeDailyCapacity={setDailyCapacity}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
+        onToggleTheme={toggleTheme}
         nickname={me.nickname}
         email={me.email}
         teamName={team?.name ?? null}

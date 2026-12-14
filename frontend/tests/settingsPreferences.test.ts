@@ -181,3 +181,60 @@ test('설정: 언어 목록을 화살표와 Enter로 고르고 Escape로 닫는�
   const saved = JSON.parse(win.localStorage.getItem('smart-planner:settings:v1') ?? '{}')
   assert.equal(saved.language, 'ja')
 })
+
+test('설정: 글자 크기와 화면 모드를 바꾸면 문서 전체에 바로 적용된다', async t => {
+  win.localStorage.clear()
+  const { resetSettingsPreferencesForTest } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+  resetSettingsPreferencesForTest()
+
+  const host = doc.createElement('div')
+  doc.body.appendChild(host)
+  const root = createRoot(host)
+  t.after(async () => {
+    await act(async () => root.unmount())
+    host.remove()
+    resetSettingsPreferencesForTest()
+  })
+  await act(async () => root.render(createElement(SettingsPage, {
+    onMeChange() {}, onBack() {}, onLogout() {}, vocaUrl: '',
+  })))
+
+  const rootElement = doc.documentElement
+  assert.equal(rootElement.dataset.textSize, 'small')
+  assert.equal(rootElement.style.fontSize, '100%')
+  assert.equal(rootElement.classList.contains('dark'), false)
+
+  const textSize = host.querySelector<HTMLSelectElement>('select[aria-label="글자 크기"]')
+  assert.ok(textSize)
+  await act(async () => {
+    textSize.value = 'xlarge'
+    textSize.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.equal(rootElement.dataset.textSize, 'xlarge')
+  assert.equal(rootElement.style.fontSize, '150%')
+
+  const appearance = host.querySelector<HTMLSelectElement>('select[aria-label="화면 모드"]')
+  assert.ok(appearance)
+  await act(async () => {
+    appearance.value = 'dark'
+    appearance.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.equal(rootElement.classList.contains('dark'), true)
+  assert.equal(rootElement.dataset.appearance, 'dark')
+  assert.equal(rootElement.style.colorScheme, 'dark')
+
+  await act(async () => {
+    appearance.value = 'light'
+    appearance.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.equal(rootElement.classList.contains('dark'), false)
+  assert.equal(rootElement.dataset.appearance, 'light')
+  assert.equal(rootElement.style.colorScheme, 'light')
+
+  // 기기 설정 모드에서는 기기의 다크/라이트 값을 따르는 함수로 계산해요.
+  const { resolveAppearance } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+  assert.equal(resolveAppearance('system', true), 'dark')
+  assert.equal(resolveAppearance('system', false), 'light')
+  assert.equal(resolveAppearance('light', true), 'light')
+  assert.equal(resolveAppearance('dark', false), 'dark')
+})

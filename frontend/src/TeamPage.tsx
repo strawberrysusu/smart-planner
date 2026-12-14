@@ -344,7 +344,7 @@ function TeamPage({
               key={member.id}
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
             >
-              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[10px]">
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[0.625rem]">
                 {member.nickname.slice(0, 1)}
               </span>
               {member.nickname}

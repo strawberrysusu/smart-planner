@@ -13,7 +13,8 @@
 
 import React, { useMemo, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
-import { getCalendarDay } from '../../holidayStore';
+import { getCalendarDay, dateToneClass } from '../../holidayStore';
+import { useSettingsPreferences } from '../../settingsPreferences';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { useSeoulToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
@@ -108,6 +109,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   drawerCloseButton,
   isDrawer = false,
 }) => {
+  const { preferences } = useSettingsPreferences();
+  const saturdayBlue = preferences.saturdayBlue;
   const today = useSeoulToday();
   // 화살표로 다른 달을 볼 때만 어느 선택일에서 출발했는지(from)와 보고 있는 달(anchor)을 기억해요.
   // 큰 달력의 선택일이 바뀌면 미리 보기를 끝내요. 그 뒤 원래 날짜로 돌아와도 예전 달이 튀어나오지 않아요.
@@ -245,9 +248,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               <span
                 key={`${d}-${dIdx}`}
                 className={`font-label text-label-sm py-0.5 ${
-                  dIdx === 0 || dIdx === 6
+                  dIdx === 0
                     ? 'kr-red-date'
-                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                    : dIdx === 6
+                      ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
+                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
                 }`}
               >
                 {d}
@@ -260,8 +265,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               const isToday = cell.iso === today;
               const inActiveWeek = activeWeekSet.has(cell.iso);
               const colIdx = idx % 7;
-              const { holiday, isRed } = getCalendarDay(cell.iso, showHolidays);
+              const day = getCalendarDay(cell.iso, showHolidays);
+              const { holiday } = day;
               const dateLabel = formatMonthDay(cell.iso) + (holiday ? `, ${holiday}` : '');
+              const toneClass = dateToneClass(day, saturdayBlue, isToday);
+              const hasTone = dateToneClass(day, saturdayBlue) !== '';
 
               // idx를 7로 나눈 나머지로 그 주의 몇 번째 칸인지 찾아요. 선택한 주의 맨 왼쪽과 오른쪽 끝만 둥글게 해요.
               let weekBg = '';
@@ -289,9 +297,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         : cell.inMonth
                           ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
                           : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                    } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''} ${
+                    } ${toneClass} ${
                       isSelected && !isToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
-                    } ${isRed && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
+                    } ${hasTone && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
                   >
                     {cell.dayNum}
                   </button>
@@ -487,7 +495,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         return (
                           <div className="flex items-center gap-1 min-w-0 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                             <span
-                              className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${ddayBadgeClass(
+                              className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[0.6875rem] font-semibold shrink-0 ${ddayBadgeClass(
                                 dday.tone
                               )}`}
                               title={dday.caption}
@@ -622,7 +630,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[11px] shrink-0">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[0.6875rem] shrink-0">
                       나
                     </span>
                     <span className="font-body text-body-sm truncate">내 일정</span>

@@ -381,6 +381,18 @@
   --text: #16181d;
   --text-sub: #555c69;
   --accent: #2b5b78;
+  color-scheme: light;
+}
+
+/* 설정에서 다크 모드(또는 기기 설정이 다크)를 고르면 html에 dark 클래스가 붙어요.
+   달력의 Tailwind dark: 색뿐 아니라 로그인·기능 패널이 쓰는 예전 색 변수도 함께 바꿔요. */
+:root.dark {
+  --bg: var(--color-dark-background);
+  --surface: var(--color-dark-surface-container);
+  --text: var(--color-dark-on-surface);
+  --text-sub: var(--color-dark-on-surface-variant);
+  --accent: var(--color-dark-primary);
+  color-scheme: dark;
 }
 
 body {
@@ -399,6 +411,12 @@ body {
 .dark .kr-red-date { color: #ff9da4; }
 .kr-red-date-filled { color: #ffb3b8; }
 .dark .kr-red-date-filled { color: #982135; }
+
+/* "토요일 파란색" 설정을 켰을 때 쓰는 파란 날짜 색이에요. 일요일·공휴일은 계속 빨간색을 써요. */
+.kr-blue-date { color: #1d4ed8; }
+.dark .kr-blue-date { color: #93c5fd; }
+.kr-blue-date-filled { color: #bfdbfe; }
+.dark .kr-blue-date-filled { color: #1e3a8a; }
 
 @media (max-height: 32rem) {
   .planner-sidebar-content {

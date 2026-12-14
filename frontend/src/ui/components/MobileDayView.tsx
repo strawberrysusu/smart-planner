@@ -10,7 +10,8 @@
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { laneInsets, timeLanes } from '../utils/timeLanes';
 import React, { useEffect, useRef } from 'react';
-import { getCalendarDay } from '../../holidayStore';
+import { getCalendarDay, dateToneClass } from '../../holidayStore';
+import { useSettingsPreferences } from '../../settingsPreferences';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
@@ -59,6 +60,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   walkAdded,
   onAcceptSuggestedWalk,
 }) => {
+  const { preferences } = useSettingsPreferences();
+  const saturdayBlue = preferences.saturdayBlue;
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay } = useSeoulClock();
   // useRef는 실제 화면에 만들어진 요소를 가리킬 수 있어요. 아래 ref={scrollRef}인 시간표를 찾으면 연결점이 보여요.
@@ -96,7 +99,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
         <div className="grid grid-cols-7 gap-1 max-w-4xl mx-auto">
           {weekDates.map((iso) => {
             const d = parseIsoDate(iso);
-            const { isRed, holiday } = getCalendarDay(iso, showHolidays);
+            const day = getCalendarDay(iso, showHolidays);
+            const { holiday } = day;
+            const toneClass = dateToneClass(day, saturdayBlue);
             const dateLabel = `${formatFullDate(iso)}${holiday ? ` · ${holiday}` : ''}`;
             // 선택일은 눌림 상태(aria-pressed), 오늘은 현재 날짜(aria-current)로 표시해요. 오늘과 선택일은 다를 수 있어요.
             const isActive = iso === selectedDate;
@@ -122,11 +127,11 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               >
                 <span
                   className={`font-label text-label-sm ${isDayToday ? 'font-semibold' : ''} ${
-                    isRed ? 'kr-red-date' : isDayToday
+                    toneClass || (isDayToday
                       ? 'text-light-tertiary dark:text-dark-tertiary'
                       : isActive
                         ? 'text-light-on-surface dark:text-dark-on-surface'
-                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant')
                   }`}
                 >
                   {WEEKDAY_LABELS[d.getDay()]}
@@ -136,7 +141,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                     isDayToday
                       ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
                       : 'text-light-on-surface dark:text-dark-on-surface'
-                  } ${isRed ? (isDayToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''} ${
+                  } ${dateToneClass(day, saturdayBlue, isDayToday)} ${
                     isActive && !isDayToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
                   }`}
                 >
@@ -289,8 +294,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   {/* 작은 카드는 시작 시각과 부담량을 한 줄에 넣어요. 공간이 큰 카드는 formatSliceTime으로 오늘 구간의 시간 범위까지 보여 줘요. */}
                   {columns > 1 ? (
                     <>
-                      <span className="sticky top-0 text-[12px] font-semibold leading-tight truncate">{ev.title}</span>
-                      {heightPx >= 50 && <span className="font-mono text-[11px] truncate">{formatSliceTime(slice)}</span>}
+                      <span className="sticky top-0 text-[0.75rem] font-semibold leading-tight truncate">{ev.title}</span>
+                      {heightPx >= 50 && <span className="font-mono text-[0.6875rem] truncate">{formatSliceTime(slice)}</span>}
                     </>
                   ) : isMicro ? (
                     <>
@@ -298,9 +303,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="material-symbols-outlined text-[14px] shrink-0 opacity-85" aria-hidden="true">
                           {ev.icon}
                         </span>
-                        <span className="font-title text-[12px] leading-[1.3] font-semibold truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-semibold truncate">{ev.title}</span>
                       </div>
-                      <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 opacity-90 whitespace-nowrap">
+                      <span className="font-mono text-[0.6875rem] leading-[1.2] tabular-nums shrink-0 opacity-90 whitespace-nowrap">
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                       </span>
                     </>
@@ -310,7 +315,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="material-symbols-outlined text-[15px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>
-                        <span className="font-title text-[13px] leading-[1.3] font-semibold truncate">{ev.title}</span>
+                        <span className="font-title text-[0.8125rem] leading-[1.3] font-semibold truncate">{ev.title}</span>
                       </div>
                       <span className="font-mono text-mono-sm leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap">
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
@@ -358,11 +363,11 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   <span className="material-symbols-outlined text-[14px] text-light-tertiary dark:text-dark-tertiary shrink-0" aria-hidden="true">
                     add_circle
                   </span>
-                  <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate">
+                  <span className="font-title text-[0.75rem] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate">
                     추천: 오후 20분 리프레시 산책
                   </span>
                 </div>
-                <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
+                <span className="font-mono text-[0.6875rem] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
                   오후 3:30 · -1.5 스푼
                 </span>
               </button>
