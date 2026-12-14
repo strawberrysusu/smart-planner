@@ -150,6 +150,45 @@ test('이메일 로그인 중 Google 버튼을 제거하고 늦은 팝업 응답
   assert.deepEqual(loggedIn, [user])
 })
 
+for (const [language, locale] of [['ko-KR', 'ko'], ['en-US', 'en']]) {
+  test(`${language} 기본 버튼은 문서 스타일 nonce와 공식 large 규격을 사용한다`, async () => {
+    const entry = Object.assign(doc.createElement('script'), { nonce: 'test-document-style' })
+    entry.type = 'module'
+    entry.setAttribute('nonce', entry.nonce)
+    doc.head.appendChild(entry)
+    const descriptor = Object.getOwnPropertyDescriptor(win.navigator, 'language')
+    Object.defineProperty(win.navigator, 'language', { configurable: true, value: language })
+    const append = doc.head.appendChild
+    let loaded = false
+    let options: unknown
+    doc.head.appendChild = node => {
+      assert.ok(node instanceof win.HTMLScriptElement)
+      assert.equal(Reflect.get(node, 'nonce'), entry.nonce)
+      assert.equal(node.src, 'https://accounts.google.com/gsi/client?hl=' + locale)
+      loaded = true
+      Object.assign(win, { google: { accounts: { id: { ...sdk.accounts.id,
+        renderButton(host: TestElement, value: unknown) {
+          options = value
+          host.appendChild(doc.createElement('div'))
+        },
+      } } } })
+      queueMicrotask(() => node.dispatchEvent(new win.Event('load')))
+      return node
+    }
+    try {
+      await loginForm()
+      assert.equal(loaded, true)
+      assert.deepEqual({ ...(options as object) }, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale })
+      assert.notEqual(configs[0].nonce, entry.nonce)
+    } finally {
+      doc.head.appendChild = append
+      entry.remove()
+      if (descriptor) Object.defineProperty(win.navigator, 'language', descriptor)
+      else Reflect.deleteProperty(win.navigator, 'language')
+    }
+  })
+}
+
 test('활성 설정이면 클릭 없이 SDK를 로드하고 실패 시 수동 재시도한다', async () => {
   Object.assign(win, { google: { accounts: { id: {} } } })
   let src = ''
@@ -163,7 +202,7 @@ test('활성 설정이면 클릭 없이 SDK를 로드하고 실패 시 수동 �
     return node
   }
   try { await loginForm() } finally { head.appendChild = append }
-  assert.equal(src, 'https://accounts.google.com/gsi/client')
+  assert.equal(src, 'https://accounts.google.com/gsi/client?hl=' + (/^en/i.test(win.navigator.language) ? 'en' : 'ko'))
   assert.deepEqual(requests.map(r => r.path), [configPath], 'SDK가 준비되기 전에 nonce를 요청하면 안 된다')
   assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /불러오지 못했어요/)
   Object.assign(win, { google: sdk })
