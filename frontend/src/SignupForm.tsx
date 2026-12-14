@@ -7,7 +7,7 @@
 
 import { useState } from 'react'
 import { api, type User } from './api'
-import { letterLimit } from './letters'
+import { useNicknameInput } from './useNicknameInput'
 
 type Props = {
   onSignedUp: () => void // 가입에 성공하면 부른다
@@ -20,7 +20,7 @@ function SignupForm({ onSignedUp, onGoLogin }: Props) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
-  const [nickname, setNickname] = useState('')
+  const nicknameInput = useNicknameInput()
   const [error, setError] = useState('')
   // 서버 답을 기다리는 동안 true. 버튼을 두 번 누르지 못하게 한다
   const [sending, setSending] = useState(false)
@@ -28,6 +28,8 @@ function SignupForm({ onSignedUp, onGoLogin }: Props) {
   async function submit(event: { preventDefault: () => void }) {
     // 폼의 기본 동작(페이지를 새로 여는 것)을 막는다
     event.preventDefault()
+    const nickname = nicknameInput.read()
+    if (nickname === null || sending) return
 
     // 두 번 적은 비밀번호가 같은지는 화면에서만 볼 수 있다. 나머지 규칙은 서버가 검사해서 알려 준다
     // !==는 두 값이 다른지 봐요. 이 안의 return은 submit 전체를 여기서 끝내므로 아래 api를 실행하지 않아요.
@@ -86,8 +88,7 @@ function SignupForm({ onSignedUp, onGoLogin }: Props) {
         </label>
         <label>
           닉네임 (20자 이하)
-          {/* 서버(SignupValidator)와 같은 셈으로 20자까지 (이모지도 한 글자, letters.ts 의 letterLimit) */}
-          <input type="text" value={nickname} autoComplete="nickname" {...letterLimit(nickname, 20, setNickname)} />
+          <input type="text" {...nicknameInput.props} />
         </label>
 
         {error !== '' && <p className="error" role="alert">{error}</p>}

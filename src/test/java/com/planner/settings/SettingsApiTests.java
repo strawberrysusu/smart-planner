@@ -210,6 +210,29 @@ class SettingsApiTests {
                 .andExpect(jsonPath("$.nickname").value("다른사람"));
     }
 
+    @Test
+    void signupAndRenamePreserveComposedNicknamesAtTwentyCharacters() throws Exception {
+        String email = "set-nick-ime@example.com";
+        String japanese = "東京さくら".repeat(4);
+        mvc.perform(post("/api/auth/signup").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + TestAccounts.PASSWORD
+                                + "\",\"nickname\":\"" + japanese + "花\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("닉네임은 1~20자로 입력해 주세요."));
+
+        MockHttpSession me = TestAccounts.signUpAndLogin(mvc, email, japanese);
+        assertThat(userRepository.findByEmail(email).orElseThrow().getNickname()).isEqualTo(japanese);
+
+        String mixed = "한글東京駅".repeat(4);
+        putJson(me, "/api/settings/nickname", "{\"nickname\":\"" + mixed + "\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value(mixed));
+        putJson(me, "/api/settings/nickname", "{\"nickname\":\"" + mixed + "봄\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("닉네임은 1~20자로 입력해 주세요."));
+        assertThat(userRepository.findByEmail(email).orElseThrow().getNickname()).isEqualTo(mixed);
+    }
+
     // ------------------------------------------------------------------------------
     // 테스트: 비밀번호를 바꾸려면 지금 비밀번호가 맞아야 한다
     // ------------------------------------------------------------------------------
