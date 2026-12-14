@@ -41,6 +41,7 @@ import { MobileDayView } from './ui/components/MobileDayView'
 import { AgendaView } from './ui/components/AgendaView'
 import { weekEdge, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
 import type { RepeatDraft } from './ui/utils/repeatDraft'
+import DateRestore from './ui/components/DateRestore'
 import { MonthView } from './ui/components/MonthView'
 import { ProfileModal } from './ui/components/ProfileModal'
 import { SearchModal } from './ui/components/SearchModal'
@@ -1572,6 +1573,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                 </button>
               </div>
+              {scope === 'personal' && <DateRestore selectedDate={selectedDate} onRestored={(date) => {
+                openDayPanel(date)
+                void reloadAfterChange()
+              }} />}
               <button type="button" aria-haspopup="dialog" className="shrink-0 text-sm font-semibold px-2 py-1 max-lg:min-h-9 rounded-full hover:underline" onClick={() => setToolsOpen(true)}>일정 도구</button>
             </div>
           )}
@@ -1713,6 +1718,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             <div key={viewMode} className="flex-1 flex flex-col min-w-0 min-h-0 animate-view-enter">
               {viewMode === 'month' && (
                 <MonthView
+                  teamMembers={scope === 'team' ? members : undefined}
                   {...calendarProps}
                   onSelectDate={isDesktop ? selectCalendarDate : openDayPanel}
                   onCreateOnDate={(iso) => openCreateModal(iso, 10)}
@@ -1914,6 +1920,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         dayLabels={choices.dayLabels}
         defaultCalendarId={choices.dayLabels.find(d => d.date === modalDefaultDate)?.labelId.toString() ?? null}
         onClose={() => { setEventModalOpen(false); setDuplicateFrom(null) }}
+        onBatchChanged={(message) => {
+          if (message) setToastMessage(message)
+          void reloadAfterChange()
+        }}
         onSave={handleSaveEvent}
       />
 

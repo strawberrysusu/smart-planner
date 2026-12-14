@@ -1,11 +1,9 @@
 // 이 파일 한눈에 보기: SearchModal.tsx
 // 상단 돋보기나 Ctrl+K(맥은 ⌘K)로 여는 검색 창이에요. '면접'을 정확히 어디서 찾는지 세 갈래로 나눠 보세요.
-// ① 일정·전체 기간은 서버의 /api/calendar/search에 제목이나 날짜를 물어봐요. 한 번에 최대 20건을 요청해요.
+// ① 일정·전체 기간은 서버의 /api/calendar/search에 제목·메모·장소나 날짜를 물어봐요. 한 번에 최대 20건을 요청해요.
 // ② 일정·현재 달은 PlannerApp.tsx에서 이미 받은 일정으로 월 안의 메모·라벨·색 이름도 찾아요.
 // ③ 할 일은 서버에서 받아 둔 자료에서 제목·메모·작은 일 등을 찾아요. 아래 filteredTasks를 보세요.
 //
-// 같은 글자라도 검색 기간에 따라 결과가 달라질 수 있어요. 예를 들어 메모에만 '면접'이 있으면
-// 전체 기간의 일정 제목 검색으로는 못 찾아요. 그 일정이 있는 달에서 '현재 달'로 바꿔 보세요.
 // 결과를 눌렀을 때 이동하는 위치는 PlannerApp에 있는 <SearchModal ... />의 onSelect... 함수가 결정해요.
 
 import { matchesOccupiedDate } from '../utils/eventDay';
@@ -107,7 +105,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
       const masked = ev.id.includes('-hidden-');
       const fields = [ev.title, ev.date, formatMonthDay(ev.date)];
       if (!masked) {
-        fields.push(ev.notes, getCalendarLabel(ev), getEventColorClasses(ev).labelName);
+        fields.push(ev.notes, ev.address ?? '', getCalendarLabel(ev), getEventColorClasses(ev).labelName);
         if (calendarScope === 'personal' && 'legacyLocalNote' in ev && typeof ev.legacyLocalNote === 'string') fields.push(ev.legacyLocalNote);
       }
       // some은 한 칸이라도 검색어를 포함하면 참이에요. 여러 날 일정의 중간 날짜도 matchesOccupiedDate로 검사해요.
@@ -211,7 +209,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             maxLength={100}
             aria-label="검색어"
             onChange={(e) => { setQuery(e.target.value); setPage(0); }}
-            placeholder="제목 또는 날짜 (예: 2027-03-15)"
+            placeholder="제목·메모·장소 또는 날짜 (예: 2027-03-15)"
             className="flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"
           />
           {query && (
@@ -274,7 +272,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           <label>검색 기간 <select aria-label="검색 기간" className="bg-light-surface dark:bg-dark-surface" value={period} onChange={e => { setPeriod(e.target.value as 'global' | 'month'); setPage(0); }}>
             <option value="global">전체 기간</option><option value="month">현재 달</option>
           </select></label>
-          {period === 'month' && <span>{calendarScope === 'team' ? '팀' : '개인'} 화면 · 제목·날짜·메모·라벨·색</span>}
+          {period === 'month' && <span>{calendarScope === 'team' ? '팀' : '개인'} 화면 · 제목·날짜·메모·장소·라벨·색</span>}
         </div>}
         {wantsEvents && (
           <div className="px-4 py-3 space-y-2 border-b border-light-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
@@ -283,7 +281,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                 <option value="personal">개인</option>
                 {teamMembers && <option value="team">팀</option>}
               </select></label>
-              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">일정 제목·날짜 검색 (메모·장소 제외)</span>
+              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">일정 제목·메모·장소·날짜 검색</span>
             </div>
             {koreanDay && <p className="text-body-sm">검색 날짜: {eventTerm}</p>}
             <div className="flex flex-wrap items-center gap-2 font-body text-body-sm">
