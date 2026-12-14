@@ -56,6 +56,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -231,12 +232,12 @@ class RecommendApiTests {
         // 처음 쓰기를 하면 복사가 되고, 받은 JSON 의 칸마다 예상한 값과 같은지 봐요.
         String first = start(me);
         assertThat((Boolean) JsonPath.read(first, "$.ready")).isTrue();
-        assertThat((Integer) JsonPath.read(first, "$.categories.length()")).isEqualTo(2);
-        assertThat((String) JsonPath.read(first, "$.categories[0].name")).isEqualTo("근무 전후 식사");
-        // items[0] 은 첫 목록의 첫 항목이에요. 견본의 첫 줄과 같은지 봐요.
-        assertThat((String) JsonPath.read(first, "$.categories[0].items[0].title")).isEqualTo("나이트 전 든든한 비빔밥");
-        assertThat((Integer) JsonPath.read(first, "$.categories[0].items.length()")).isEqualTo(10);
-        assertThat((String) JsonPath.read(first, "$.categories[1].name")).isEqualTo("쉬는 날 할 일");
+        assertThat((Integer) JsonPath.read(first, "$.categories.length()")).isEqualTo(3);
+        assertPopularMenu(first);
+        assertThat((String) JsonPath.read(first, "$.categories[1].name")).isEqualTo("근무 전후 식사");
+        assertThat((String) JsonPath.read(first, "$.categories[1].items[0].title")).isEqualTo("나이트 전 든든한 비빔밥");
+        assertThat((Integer) JsonPath.read(first, "$.categories[1].items.length()")).isEqualTo(10);
+        assertThat((String) JsonPath.read(first, "$.categories[2].name")).isEqualTo("쉬는 날 할 일");
 
         // 한 번 더 불러도 그대로 (두 번 복사되지 않는다)
         // 두 번째 start 의 응답과, 그냥 GET 으로 본 목록이 첫 응답과 글자까지 같아야 해요.
@@ -248,8 +249,59 @@ class RecommendApiTests {
         // 취업 준비생(JOB_SEEKER)은 "저녁 메뉴"와 "오늘 할 일" 목록을 받아요.
         MockHttpSession seeker = TestAccounts.surveyed(mvc, "rec-first2@example.com", "취준", "JOB_SEEKER", "SOLO");
         String other = start(seeker);
-        assertThat((String) JsonPath.read(other, "$.categories[0].name")).isEqualTo("저녁 메뉴");
-        assertThat((String) JsonPath.read(other, "$.categories[1].name")).isEqualTo("오늘 할 일");
+        assertPopularMenu(other);
+        assertThat((String) JsonPath.read(other, "$.categories[1].name")).isEqualTo("저녁 메뉴");
+        assertThat((String) JsonPath.read(other, "$.categories[2].name")).isEqualTo("오늘 할 일");
+    }
+
+    private void assertPopularMenu(String body) {
+        assertThat((String) JsonPath.read(body, "$.categories[0].name")).isEqualTo("인기 메뉴");
+        List<String> titles = JsonPath.read(body, "$.categories[0].items[*].title");
+        assertThat(titles).containsExactly("김치찌개", "돈가스", "비빔밥", "짜장면", "떡볶이",
+                "제육볶음", "햄버거", "짬뽕", "김밥", "불고기");
+    }
+
+    @Test
+    void existingMemberGetsOnlyPopularMenuWithoutChangingEditedOrEmptiedLists() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "rec-existing@example.com", "기존", "STUDENT", "SOLO");
+        long userId = userIdOf(me);
+        presetCopyRepository.save(new PresetCopy(userId, PresetCopy.RECOMMEND, LocalDateTime.now()));
+        RecommendCategory food = categoryRepository.save(new RecommendCategory(userId, "오늘 뭐 먹지", 1));
+        itemRepository.save(new RecommendItem(userId, food.getId(), "김치찌개"));
+        itemRepository.save(new RecommendItem(userId, food.getId(), "내가 추가한 야식"));
+        categoryRepository.save(new RecommendCategory(userId, "공강 시간 할 일", 2));
+
+        String before = mvc.perform(get("/api/recommend").session(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ready").value(false))
+                .andExpect(jsonPath("$.categories.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR)).isZero();
+        assertThat(categoryRepository.findByUserIdOrderBySortOrderAsc(userId)).hasSize(2);
+
+        String after = start(me);
+        assertThat((Boolean) JsonPath.read(after, "$.ready")).isTrue();
+        assertPopularMenu(after);
+        List<Object> original = JsonPath.read(before, "$.categories");
+        List<Object> updated = JsonPath.read(after, "$.categories");
+        assertThat(updated).hasSize(3);
+        assertThat(updated.subList(1, 3)).isEqualTo(original);
+        assertThat(start(me)).isEqualTo(after);
+    }
+
+    @Test
+    void missingCopyMarksDoNotRefillAnExistingEmptyPopularMenu() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "rec-unmarked@example.com", "기록", "STUDENT", "SOLO");
+        long userId = userIdOf(me);
+        RecommendCategory popular = categoryRepository.save(new RecommendCategory(userId, "인기 메뉴", 0));
+        categoryRepository.save(new RecommendCategory(userId, "내 목록", 1));
+
+        String body = start(me);
+        assertThat((Boolean) JsonPath.read(body, "$.ready")).isTrue();
+        assertThat((Integer) JsonPath.read(body, "$.categories.length()")).isEqualTo(2);
+        assertThat(idAt(body, "$.categories[0].id")).isEqualTo(popular.getId());
+        assertThat((Integer) JsonPath.read(body, "$.categories[0].items.length()")).isZero();
+        assertThat(start(me)).isEqualTo(body);
     }
 
     // ------------------------------------------------------------------------------
@@ -282,14 +334,16 @@ class RecommendApiTests {
             assertThat((Integer) JsonPath.read(empty, "$.categories.length()")).isZero();
             // 복사할 것이 없었으니 "받았다" 표시도 남지 않아야 해요.
             assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.RECOMMEND)).isZero();
+            assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR)).isZero();
         } finally {
             presetRepository.saveAll(copies);
         }
         // 견본이 돌아온 뒤에 다시 열면 이번에는 복사가 돼요.
         String later = start(me);
         assertThat((Boolean) JsonPath.read(later, "$.ready")).isTrue();
-        assertThat((String) JsonPath.read(later, "$.categories[0].name")).isEqualTo("점심 메뉴");
-        assertThat((Integer) JsonPath.read(later, "$.categories[0].items.length()")).isEqualTo(10);
+        assertPopularMenu(later);
+        assertThat((String) JsonPath.read(later, "$.categories[1].name")).isEqualTo("점심 메뉴");
+        assertThat((Integer) JsonPath.read(later, "$.categories[1].items.length()")).isEqualTo(10);
     }
 
     // ------------------------------------------------------------------------------
@@ -349,9 +403,10 @@ class RecommendApiTests {
         }
         // start 를 다시 불러도 이미 "받았다" 표시가 있어서 복사가 일어나지 않아요.
         start(me);
-        // 목록 2개는 남아 있고, 첫 목록은 0개, 둘째 목록은 그대로 10개예요.
         mvc.perform(get("/api/recommend").session(me))
-                .andExpect(jsonPath("$.categories.length()").value(2))
+                .andExpect(jsonPath("$.ready").value(true))
+                .andExpect(jsonPath("$.categories.length()").value(3))
+                .andExpect(jsonPath("$.categories[0].name").value("인기 메뉴"))
                 .andExpect(jsonPath("$.categories[0].items.length()").value(0))
                 .andExpect(jsonPath("$.categories[1].items.length()").value(10));
         // 비워진 목록에도 새 항목을 더할 수 있어요.
@@ -402,9 +457,8 @@ class RecommendApiTests {
     void sameTitleTwiceInOneListIsRejected() throws Exception {
         MockHttpSession me = TestAccounts.surveyed(mvc, "rec-same@example.com", "같은", "OFFICE_WORKER", "SOLO");
         String body = start(me);
-        // 첫 목록(점심)과 둘째 목록(퇴근 후)의 번호를 꺼내 둬요.
-        long lunch = idAt(body, "$.categories[0].id");
-        long evening = idAt(body, "$.categories[1].id");
+        long lunch = idAt(body, "$.categories[1].id");
+        long evening = idAt(body, "$.categories[2].id");
 
         addItem(me, lunch, "Pho").andExpect(status().isCreated());
         // 대소문자, 앞뒤 빈칸만 다른 이름도 같은 것으로 본다
@@ -497,10 +551,11 @@ class RecommendApiTests {
         }
         // Together.run 은 상자 4개를 같은 순간에 시작시키고, 결과를 모아 줘요. 모두 "ok" 여야 해요.
         assertThat(Together.run(starts)).containsOnly("ok");
-        // 목록 2개, 항목 20개, "받았다" 표시 1개가 남아야 해요. 4번 복사됐다면 숫자가 더 커져요.
-        assertThat(categoryRepository.findByUserIdOrderBySortOrderAsc(userId)).hasSize(2);
-        assertThat(itemRepository.findByUserIdOrderByIdAsc(userId)).hasSize(20);
+        assertThat(categoryRepository.findByUserIdOrderBySortOrderAsc(userId))
+                .extracting(RecommendCategory::getName).containsExactly("인기 메뉴", "오늘 뭐 먹지", "공강 시간 할 일");
+        assertThat(itemRepository.findByUserIdOrderByIdAsc(userId)).hasSize(30);
         assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.RECOMMEND)).isEqualTo(1);
+        assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR)).isEqualTo(1);
 
         // 28개인 목록에 서로 다른 항목 4개를 같은 순간에 -> 30개에서 멈춘다
         // 기본 10개에 18개를 하나씩 더해 28개를 만들어요.

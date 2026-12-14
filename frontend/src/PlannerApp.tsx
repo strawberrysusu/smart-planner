@@ -1019,7 +1019,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   const openFeaturePanel = (panel: NonNullable<FeaturePanel>) => {
-    if (panel === 'settings') settingsOpener.current = document.activeElement as HTMLElement | null
+    if (panel === 'settings' || panel === 'recommend') settingsOpener.current = document.activeElement as HTMLElement | null
     setFeaturePanel(panel)
   }
 
@@ -1627,10 +1627,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       {/* 메뉴에서 선택한 이름과 같은 기능만 그려요. 예를 들어 'goals'면 GoalsPage를 열고 뒤로 가기로 닫을 수 있어요. */}
       {featurePanel !== null && (
         <div
-          className={`feature-shell${featurePanel === 'team' ? ' feature-shell-wide' : ''}`}
+          className={featurePanel === 'recommend' ? 'feature-shell rw-shell' : featurePanel === 'team' ? 'feature-shell feature-shell-wide' : 'feature-shell'}
+          onKeyDown={event => {
+            if (featurePanel === 'recommend' && event.key === 'Escape' && !event.nativeEvent.isComposing) closeFeaturePanel()
+          }}
           role="dialog"
           aria-modal="true"
-          aria-label="더 보기"
+          aria-label={featurePanel === 'recommend' ? '추천 룰렛' : '더 보기'}
         >
           <div className="feature-shell-inner">
             {featurePanel === 'team' && <TeamPage meId={me.id} showHolidays={showHolidays} dailyCapacity={dailyCapacity} />}
@@ -1639,7 +1642,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {featurePanel === 'recommend' && <RecommendPage />}
             {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
             {(featurePanel === 'team' || featurePanel === 'recommend') && (
-              <button type="button" className="feature-close" onClick={closeFeaturePanel}>
+              <button type="button" className="feature-close" autoFocus={featurePanel === 'recommend'} onClick={closeFeaturePanel}>
                 닫기
               </button>
             )}
