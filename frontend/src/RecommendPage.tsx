@@ -14,7 +14,37 @@ function keepCategory(previous: number | null, categories: RecommendCategory[]) 
   return categories.find(c => c.id === previous)?.id ?? categories.find(c => c.name === '인기 메뉴')?.id ?? categories[0]?.id ?? null
 }
 
+function Snowflake() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+      {[0, 60, 120].map(angle => <path key={angle} transform={`rotate(${angle} 12 12)`} d="M12 1v22M9 3l3 3 3-3M9 21l3-3 3 3" />)}
+    </svg>
+  )
+}
+
+const snowflakes = Array.from({ length: 32 }, (_, i) => (
+  <i key={i} style={{ left: (i * 37 % 97 + 1) + '%', animationDuration: (10 + i * 7 % 9) + 's',
+    animationDelay: -(i * 0.618 % 1) * (10 + i * 7 % 9) + 's' }}>
+    {i % 4 === 0 && <Snowflake />}
+  </i>
+))
+
+function initialSnow() {
+  const winter = [11, 0, 1].includes(new Date().getMonth())
+  try {
+    const saved = localStorage.getItem('roulette.snow')
+    return saved === null ? winter : saved === 'on'
+  } catch { return winter }
+}
+
 function RecommendPage() {
+  const [snow, setSnow] = useState(initialSnow)
+
+  function toggleSnow() {
+    setSnow(!snow)
+    try { localStorage.setItem('roulette.snow', snow ? 'off' : 'on') } catch { return }
+  }
+
   const [data, setData] = useState<RecommendData | null>(null)
   const [loadError, setLoadError] = useState('')
   const [categoryId, setCategoryId] = useState<number | null>(null)
@@ -159,6 +189,10 @@ function RecommendPage() {
           <path d="M13 3Q18 -1 23 3L18 11Z" fill="currentColor" stroke="var(--paper)" strokeWidth="1.4" />
         </svg>
         <h1>추천 룰렛</h1>
+        <button type="button" className="rw-snow-toggle" aria-label="눈 효과" aria-pressed={snow}
+          title={snow ? '눈 효과 끄기' : '눈 효과 켜기'} onClick={toggleSnow}>
+          <Snowflake />
+        </button>
         {category && (
           <button type="button" className="rw-shuffle" disabled={locked || items.length < 2}
             onClick={shuffleBoard} title="목록은 그대로 두고 룰렛판의 위치만 섞기">
@@ -175,6 +209,7 @@ function RecommendPage() {
       {data && category && (
         <div className="rw-layout">
           <section className="rw-stage" aria-label="추천 룰렛판">
+            {snow && <div className="rw-snow" aria-hidden="true" data-paused={spinning}>{snowflakes}</div>}
             <div className="rw-headline">
               <p className={resultClass} role="status" aria-atomic="true">
                 {spinning ? '고르는 중...' : winner ? <><span className="rw-badge">당첨</span> {winner.title}</> : !category.items.length ? '항목을 추가해 주세요' : food ? '오늘 뭐 먹지?' : '오늘 뭐 하지?'}
