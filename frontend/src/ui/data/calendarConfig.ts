@@ -9,6 +9,7 @@
 
 import type { CalendarCategoryConfig, ColorLabelConfig, EnergyLayer, MemberConfig } from '../types/calendar';
 import { OTHER_ID } from '../../dayLabelChoices';
+import { tr, trPreset } from '../../i18n.ts';
 
 // 스마트 플래너의 라벨 색(blue, purple, ...)을 heart-calendar 의 색 이름과 Tailwind class 로 옮긴다.
 // 서버 라벨은 이름·색이 자유롭게 바뀌므로, 화면에 보이는 이름은 라벨 이름을 그대로 쓰고
@@ -113,25 +114,28 @@ export function labelTheme(color: string): LabelTheme {
 }
 
 // 날짜에 라벨을 붙이지 않았을 때 쓰는 "라벨 없음" 칸. 내 캘린더와 팀 달력이 함께 쓴다
-export const NO_LABEL_CATEGORY: CalendarCategoryConfig = {
-  id: 'none',
-  label: '라벨 없음',
-  layer: 'focus',
-  colorLabel: 'olive-label',
-  swatchClass: 'bg-light-surface-container-highest dark:bg-dark-surface-container-high',
-  checkClass: 'text-light-on-surface-variant dark:text-dark-on-surface-variant',
-  icon: 'label_off',
-};
+// 부를 때마다 만들어서 이름이 지금 고른 언어로 나와요.
+export function noLabelCategory(): CalendarCategoryConfig {
+  return {
+    id: 'none',
+    label: tr('라벨 없음'),
+    layer: 'focus',
+    colorLabel: 'olive-label',
+    swatchClass: 'bg-light-surface-container-highest dark:bg-dark-surface-container-high',
+    checkClass: 'text-light-on-surface-variant dark:text-dark-on-surface-variant',
+    icon: 'label_off',
+  };
+}
 
 // '라벨 없음'은 필터에서만 써요. 팀원의 같은 이름 라벨도 번호를 합치지 않고 맨 뒤에 둬요.
 export function calendarFilters(categories: CalendarCategoryConfig[]) {
   const regular: CalendarCategoryConfig[] = [];
   const other: CalendarCategoryConfig[] = [];
   for (const category of categories) {
-    if (category.id === String(OTHER_ID) || category.label === '기타') other.push(category);
+    if (category.id === String(OTHER_ID) || category.isOther) other.push(category);
     else regular.push(category);
   }
-  return [...regular, NO_LABEL_CATEGORY, ...other];
+  return [...regular, noLabelCategory(), ...other];
 }
 
 // 필요한 칸만 골라 주는 세 함수예요. blue를 넣으면 첫 함수는 화면용 색 이름 'slate-blue'를 줘요.
@@ -150,12 +154,13 @@ export function labelIcon(color: string): string {
 }
 
 // 라벨 한 개로 선택지 하나를 만들어요. id가 숫자 7이면 String으로 '7'을 만들어 화면의 선택 값과 맞춰요.
-// 이름은 사용자가 정한 것을 유지하므로 두 라벨의 색이 같아도 서로 다른 선택지예요.
+// 기본 라벨의 이름은 고른 언어로 바꾸고, 사용자가 정한 이름은 그대로 둬요. 그래서 두 라벨의 색이 같아도 서로 다른 선택지예요.
 export function categoryFromLabel(label: { id: number; name: string; color: string }): CalendarCategoryConfig {
   const theme = labelTheme(label.color);
   return {
     id: String(label.id),
-    label: label.name,
+    label: trPreset(label.name),
+    ...(label.name === '기타' && { isOther: true }),
     layer: theme.layer,
     colorLabel: theme.colorLabel,
     swatchClass: theme.swatchClass,
@@ -170,8 +175,8 @@ export function colorLabelConfigs(labels: { id: number; name: string; color: str
     const theme = labelTheme(label.color);
     return {
       id: theme.colorLabel,
-      name: label.name,
-      category: label.name,
+      name: trPreset(label.name),
+      category: trPreset(label.name),
       chipClass: theme.chipClass,
       badgeClass: theme.badgeClass,
       dotClass: theme.dotClass,
@@ -199,10 +204,10 @@ export function memberFromUser(
 ): MemberConfig {
   // 내 일정은 '나'로 표시해 팀 달력에서 팀원 일정과 한눈에 구분한다
   // 앞뒤 공백을 지우고 첫 부분을 꺼내요. 결과가 비면 ?로 표시해요.
-  const avatarText = isMe ? '나' : user.nickname.trim().slice(0, 1) || '?';
+  const avatarText = isMe ? tr('나') : user.nickname.trim().slice(0, 1) || '?';
   return {
     id: String(user.id),
-    name: isMe ? `${user.nickname} (나)` : user.nickname,
+    name: isMe ? tr('{0} (나)', user.nickname) : user.nickname,
     shortLabel: user.nickname,
     avatarText,
     // %는 나머지를 구해요. 색이 7개면 8번째 사람의 순번 7은 7 % 7 = 0이므로 첫 색을 다시 써요.

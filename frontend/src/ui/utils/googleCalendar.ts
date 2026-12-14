@@ -1,6 +1,7 @@
 import { countLetters } from '../../letters.ts'
 import type { CalendarEvent } from '../types/calendar.ts'
 import { eventEndDate, originalEndTime } from './eventDay.ts'
+import { tr } from '../../i18n.ts'
 
 const zone = 'Asia/Seoul'
 const dayMs = 86_400_000
@@ -49,13 +50,13 @@ type CalendarDraft = { url: string; defaultEnd: string | null } | { error: strin
 export function googleCalendarDraft(event: CalendarEvent, includeAddress = false): CalendarDraft | null {
   if (typeof event?.id !== 'string' || !/^s-[1-9]\d*$/.test(event.id) || event.isHoliday
     || (event.privateToMe !== undefined && event.privateToMe !== false)) return null
-  if (!validText(event.title, 50)) return { error: '일정 제목을 확인해 주세요.' }
+  if (!validText(event.title, 50)) return { error: tr('일정 제목을 확인해 주세요.') }
   const address = includeAddress === true ? event.address : undefined
   if (address !== undefined && (typeof address !== 'string' || (address.trim() && !validText(address, 300)))) {
-    return { error: '장소를 확인하거나 장소 포함을 해제해 주세요.' }
+    return { error: tr('장소를 확인하거나 장소 포함을 해제해 주세요.') }
   }
 
-  const invalid = { error: '일정의 날짜와 시각을 확인해 주세요.' }
+  const invalid = { error: tr('일정의 날짜와 시각을 확인해 주세요.') }
   const { date, endDate, startTime, isAllDay } = event
   if (!validDate(date) || (isAllDay !== undefined && typeof isAllDay !== 'boolean')) return invalid
   if (endDate != null && (!validDate(endDate) || endDate < date || Date.parse(endDate) - Date.parse(date) >= 366 * dayMs)) return invalid

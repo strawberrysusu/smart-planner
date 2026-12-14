@@ -16,6 +16,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { Schedule } from '../types'
 import './calendarTools.css'
+import { tr } from '../i18n'
 
 // lazy 는 해당 탭을 처음 그릴 때 코드를 불러와요. 예를 들어 휴지통을 열기 전에는 TrashPanel 을 미리 받을 필요가 없어요.
 // .then 안에서 받은 모듈의 화면 조각을 React 가 찾는 default 라는 이름에 맞춰 줘요.
@@ -50,9 +51,9 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged }: {
   // 도구나 일정 번호가 달라지면 section 의 key 도 달라져 이전 입력이 새 대상에 남지 않아요.
   // Suspense 는 화면 조각을 받는 동안 "불러오는 중…"을 대신 보여 줘요.
   return <dialog ref={dialog} aria-labelledby="calendar-tools-title" className="calendar-tools" onCancel={onClose}>
-    <header><div><p className="tools-kicker">스마트 플래너</p><h2 id="calendar-tools-title">일정 도구</h2></div><button type="button" onClick={onClose} aria-label="일정 도구 닫기">닫기</button></header>
-    <nav aria-label="일정 도구 선택">{(Object.keys(labels) as Tool[]).map(key => <button key={key} type="button" aria-pressed={tool === key} onClick={() => setTool(key)}>{labels[key]}</button>)}</nav>
-    {(tool === 'repeat' || tool === 'reminders' || tool === 'team' || tool === 'files') && <label className="tools-target">대상 일정<select value={scheduleId ?? ''} onChange={e => setPicked(e.target.value ? Number(e.target.value) : null)}><option value="">내 일정 선택</option>{schedules.map(s => <option key={s.id} value={s.id}>{s.date} · {s.title}</option>)}</select><small>내 달력에서 보고 있는 달의 저장된 일정을 선택하세요. 받은 초대는 일정 선택 없이 확인할 수 있어요.</small></label>}
-    <section key={`${tool}:${scheduleId ?? '-'}`} className="tools-body" aria-label={labels[tool]}><Suspense fallback={<p role="status">불러오는 중…</p>}><Panel scheduleId={scheduleId} onChanged={onChanged}/></Suspense></section>
+    <header><div><p className="tools-kicker">{tr('스마트 플래너')}</p><h2 id="calendar-tools-title">{tr('일정 도구')}</h2></div><button type="button" onClick={onClose} aria-label={tr('일정 도구 닫기')}>{tr('닫기')}</button></header>
+    <nav aria-label={tr('일정 도구 선택')}>{(Object.keys(labels) as Tool[]).map(key => <button key={key} type="button" aria-pressed={tool === key} onClick={() => setTool(key)}>{tr(labels[key])}</button>)}</nav>
+    {(tool === 'repeat' || tool === 'reminders' || tool === 'team' || tool === 'files') && <label className="tools-target">{tr('대상 일정')}<select value={scheduleId ?? ''} onChange={e => setPicked(e.target.value ? Number(e.target.value) : null)}><option value="">{tr('내 일정 선택')}</option>{schedules.map(s => <option key={s.id} value={s.id}>{s.date} · {s.title}</option>)}</select><small>{tr('내 달력에서 보고 있는 달의 저장된 일정을 선택하세요. 받은 초대는 일정 선택 없이 확인할 수 있어요.')}</small></label>}
+    <section key={`${tool}:${scheduleId ?? '-'}`} className="tools-body" aria-label={tr(labels[tool])}><Suspense fallback={<p role="status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged}/></Suspense></section>
   </dialog>
 }

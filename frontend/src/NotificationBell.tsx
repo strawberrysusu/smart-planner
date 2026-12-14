@@ -27,6 +27,7 @@ import {
 } from './ui/data/taskDeadlines'
 import { readLegacyBoard } from './ui/data/serverTasks'
 import type { NotificationItem, NotificationList } from './types'
+import { tr, trServer } from './i18n'
 
 // 안 읽은 알림 수를 다시 받아 오는 간격 (60초)
 // 60_000은 읽기 편하게 구분한 60000밀리초예요. 1000밀리초가 1초예요.
@@ -305,7 +306,7 @@ function NotificationBell() {
         type="button"
         className="icon-button bell-button"
         data-long-count={totalUnread >= 1000 || undefined}
-        aria-label={totalUnread > 0 ? `알림, 안 읽은 알림 ${totalUnread}개` : '알림'}
+        aria-label={totalUnread > 0 ? tr('알림, 안 읽은 알림 {0}개', totalUnread) : tr('알림')}
         aria-expanded={open}
         aria-controls="notification-panel"
         onClick={toggle}
@@ -322,13 +323,13 @@ function NotificationBell() {
       </button>
 
       {open && (
-        <section id="notification-panel" className="bell-panel" aria-label="알림 목록">
-          <h2>알림</h2>
+        <section id="notification-panel" className="bell-panel" aria-label={tr('알림 목록')}>
+          <h2>{tr('알림')}</h2>
           {/* 서버 알림을 받지 못할 때만, 기기에 남아 있는 할 일로 마감을 대신 보여 줘요 */}
           {serverFailed && deadlines.length > 0 && (
             <div className="flex flex-col gap-1">
               <h3 className="m-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                할 일 마감
+                {tr('할 일 마감')}
               </h3>
               <ul className="bell-list">
                 {deadlines.map((deadline) => (
@@ -354,23 +355,23 @@ function NotificationBell() {
               {error}
             </p>
           )}
-          {items === null && error === '' && <p className="sub small">불러오는 중...</p>}
+          {items === null && error === '' && <p className="sub small">{tr('불러오는 중...')}</p>}
           {items !== null && items.length === 0 && deadlines.length === 0 && (
             <p className="sub small">
-              아직 알림이 없어요. 일정을 넣을 때 알림을 고르면 그 시각에, 마감이 가까운 할 일이 있으면 여기에 떠요.
+              {tr('아직 알림이 없어요. 일정을 넣을 때 알림을 고르면 그 시각에, 마감이 가까운 할 일이 있으면 여기에 떠요.')}
             </p>
           )}
           {/* 목록에 다 들지 못한 안 읽은 알림이 남아 있으면 알려 준다 (닫았다 다시 열면 맨 위에 보인다) */}
           {items !== null && left > 0 && (
-            <p className="sub small">아직 못 본 알림이 {left}개 더 있어요. 닫았다가 다시 열면 보여요.</p>
+            <p className="sub small">{tr('아직 못 본 알림이 {0}개 더 있어요. 닫았다가 다시 열면 보여요.', left)}</p>
           )}
           {items !== null && items.length > 0 && (
             <ul className="bell-list">
               {items.map((item) => (
                 <li key={item.id} className={item.read ? undefined : 'unread'}>
                   <span className="bell-message">
-                    {!item.read && <span className="visually-hidden">새 알림: </span>}
-                    {item.message}
+                    {!item.read && <span className="visually-hidden">{tr('새 알림: ')}</span>}
+                    {trServer(item.message)}
                   </span>
                   <span className="bell-time">{shortDateTime(item.createdAt)}</span>
                 </li>

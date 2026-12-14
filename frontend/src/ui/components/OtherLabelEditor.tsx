@@ -4,9 +4,10 @@ import { countLetters, letterLimit } from '../../letters';
 import type { DayLabel } from '../../types';
 import type { CalendarCategoryConfig } from '../types/calendar';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
+import { tr } from '../../i18n';
 
 OtherLabelEditor.matches = function (category: CalendarCategoryConfig) {
-  return category.id === '-1' || category.label === '기타';
+  return category.id === '-1' || Boolean(category.isOther);
 };
 
 // 저장된 값과 입력 중인 초안을 분리해 취소할 때 원본을 그대로 유지해요.
@@ -40,21 +41,21 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove 
   const preview = colorOf(customColor);
   const colorText = COLOR_CHOICES.find(c => c.name === customColor)?.text;
   return (
-    <section aria-label="기타 라벨 편집" className="flex min-w-0 flex-col gap-2 rounded-md border border-light-outline-variant bg-light-surface-container-low p-3 text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface">
+    <section aria-label={tr('기타 라벨 편집')} className="flex min-w-0 flex-col gap-2 rounded-md border border-light-outline-variant bg-light-surface-container-low p-3 text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface">
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="text-label-md">기타 라벨 이름 <span className="text-body-sm">(필수)</span></label>
-        <span id={`${id}-count`} className="text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">{countLetters(customName)} / {nameLimit}자</span>
+        <label htmlFor={id} className="text-label-md">{tr('기타 라벨 이름 ')}<span className="text-body-sm">{tr('(필수)')}</span></label>
+        <span id={`${id}-count`} className="text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('{0} / {1}자', countLetters(customName), nameLimit)}</span>
       </div>
-      <input id={id} type="text" required autoComplete="off" placeholder="예: 자격증 시험" value={customName}
+      <input id={id} type="text" required autoComplete="off" placeholder={tr('예: 자격증 시험')} value={customName}
         {...letterLimit(customName, nameLimit, text => onChange({ ...value, customName: text }))}
         aria-invalid={!valid && Boolean(customName)} aria-describedby={`${id}-count ${id}-hint`}
         className="w-full min-w-0 bg-light-surface-container-lowest! text-light-on-surface! dark:bg-dark-surface! dark:text-dark-on-surface! dark:border-dark-outline! focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary" />
       <p id={`${id}-hint`} className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        {customName && !name && <span role="alert" className="block text-light-error dark:text-dark-error">공백만으로는 저장할 수 없어요.</span>}
-        이 날짜의 라벨 이름은 팀원에게 보이지 않아요.
+        {customName && !name && <span role="alert" className="block text-light-error dark:text-dark-error">{tr('공백만으로는 저장할 수 없어요.')}</span>}
+        {tr('이 날짜의 라벨 이름은 팀원에게 보이지 않아요.')}
       </p>
       <fieldset className="min-w-0">
-        <legend className="text-label-md">라벨 색상 · {colorText}</legend>
+        <legend className="text-label-md">{tr('라벨 색상 · {0}', colorText && tr(colorText))}</legend>
         <div className="grid grid-cols-7">
           {COLOR_CHOICES.map(({ name: color, text }) => {
             const checked = color === customColor;
@@ -72,18 +73,18 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove 
         </div>
       </fieldset>
       <div className="flex items-center justify-between gap-2 text-body-sm">
-        <span className="shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant">미리보기</span>
+        <span className="shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('미리보기')}</span>
         <span className="flex min-w-0 items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold" style={{ backgroundColor: preview.bg, color: preview.fg }}>
           <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: swatches[customColor] }} />
-          <span className="truncate">{name || '기타'}</span>
+          <span className="truncate">{name || tr('기타')}</span>
         </span>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-light-outline-variant pt-1 text-label-md dark:border-dark-outline-variant">
-        {onRemove && <button type="button" onClick={onRemove} className="mr-auto min-h-11 text-light-error dark:text-dark-error">기타 해제</button>}
-        {!onApply && <span className="mr-auto text-body-sm">일정 저장 시 적용돼요.</span>}
-        <button type="button" onClick={onCancel} className="min-h-11 rounded-full px-3 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">{onApply ? '취소' : '편집 취소'}</button>
+        {onRemove && <button type="button" onClick={onRemove} className="mr-auto min-h-11 text-light-error dark:text-dark-error">{tr('기타 해제')}</button>}
+        {!onApply && <span className="mr-auto text-body-sm">{tr('일정 저장 시 적용돼요.')}</span>}
+        <button type="button" onClick={onCancel} className="min-h-11 rounded-full px-3 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">{onApply ? tr('취소') : tr('편집 취소')}</button>
         {onApply && <button type="button" disabled={!valid} onClick={() => onApply({ customName: name, customColor })}
-          className="min-h-11 rounded-full bg-light-ink px-4 text-light-on-ink disabled:opacity-50 dark:bg-dark-ink dark:text-dark-on-ink">적용</button>}
+          className="min-h-11 rounded-full bg-light-ink px-4 text-light-on-ink disabled:opacity-50 dark:bg-dark-ink dark:text-dark-on-ink">{tr('적용')}</button>}
       </div>
     </section>
   );

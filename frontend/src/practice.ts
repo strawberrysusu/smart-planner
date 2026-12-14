@@ -17,6 +17,8 @@
 // types.ts 를 직접 가져오지 않는 까닭: 테스트를 돌리는 Node 는 확장자 없는 import(./api)를 읽지 못한다
 // type은 값의 모양을 적어요. 답은 글자(string), 횟수는 숫자(number)예요. 한 번도 연습하지 않아
 // 마지막 날짜가 없는 경우까지 나타내기 위해 string | null을 써요.
+import { tr } from './i18n.ts'
+
 type Progress = {
   answer: string
   answerRevision: number
@@ -34,9 +36,9 @@ export function durationText(seconds: number) {
   const minutes = Math.floor(seconds / 60)
   const rest = seconds % 60
   if (minutes === 0) {
-    return `${rest}초`
+    return tr('{0}초', rest)
   }
-  return rest === 0 ? `${minutes}분` : `${minutes}분 ${rest}초`
+  return rest === 0 ? tr('{0}분', minutes) : tr('{0}분 {1}초', minutes, rest)
 }
 
 // 남은 초. startedAt = 시작한 때, now = 지금 (둘 다 Date.now() 의 밀리초), total = 정한 시간(초).
@@ -61,11 +63,11 @@ export function clockText(seconds: number) {
 // 질문 목록에 보여 줄 연습 기록. (0, null) -> "아직 연습 안 함", (3, "2026-12-09") -> "연습 3번 · 마지막 12월 9일"
 export function practiceSummary(count: number, lastDate: string | null) {
   if (count === 0 || lastDate === null) {
-    return '아직 연습 안 함'
+    return tr('아직 연습 안 함')
   }
   // '2026-12-09'를 '-'로 나누고 숫자로 바꾼 뒤, 첫 칸을 비워 연도를 건너뛰고 월과 일만 꺼내요.
   const [, m, d] = lastDate.split('-').map(Number)
-  return `연습 ${count}번 · 마지막 ${m}월 ${d}일`
+  return tr('연습 {0}번 · 마지막 {1}월 {2}일', count, m, d)
 }
 
 // 질문 하나에 서버가 준 새 값(답 저장, 연습 기록의 답)을 합친다.

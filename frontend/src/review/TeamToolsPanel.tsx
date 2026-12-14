@@ -17,6 +17,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, getCurrentUserId } from '../api'
 import { seoulTodayNow } from '../koreaTime'
 import './TeamToolsPanel.css'
+import { tr } from '../i18n'
 
 // TypeScript 의 type 은 값의 모양을 적어요. 일정 번호는 아직 고르지 않으면 null 이에요.
 type Props = { scheduleId: number | null; onChanged: () => void }
@@ -118,7 +119,7 @@ function Tools({ scheduleId, onChanged }: Props) {
     if (!live.current) return
     if (!r.ok) { setMessage(r.message); return }
     // map 으로 해당 초대 한 건의 답만 바꿔요. 참석 여부에 따라 가능한 시간도 달라지므로 기존 계산 결과를 비워요.
-    setInbox(inbox.map(i => i.id === invite.id ? {...i,reply} : i)); setSlots(null); setCheck(null); setMessage(`‘${labels[reply]}’로 답장했어요.`); onChanged()
+    setInbox(inbox.map(i => i.id === invite.id ? {...i,reply} : i)); setSlots(null); setCheck(null); setMessage(tr('‘{0}’로 답장했어요.', tr(labels[reply]))); onChanged()
   }
 
   // markAway 는 내 일정의 부재중 표시를 반대로 바꿔요. ! 는 참과 거짓을 뒤집어요.
@@ -128,7 +129,7 @@ function Tools({ scheduleId, onChanged }: Props) {
     if (!live.current) return
     // 서버에서 실패하면 화면 상태를 먼저 바꾸지 않고 안내만 보여 줘요. 성공하면 새 상태를 반영해요.
     if (!r.ok) { setMessage(r.message); return }
-    setOwner({...owner,away:!owner.away}); setMessage(owner.away ? '부재중 표시를 해제했어요.' : '부재중으로 표시했어요.'); onChanged()
+    setOwner({...owner,away:!owner.away}); setMessage(owner.away ? tr('부재중 표시를 해제했어요.') : tr('부재중으로 표시했어요.')); onChanged()
   }
 
   // findSlots 는 고른 날짜와 팀원 목록을 보내 가능한 구간을 받아요. 내 번호는 서버가 붙여요.
@@ -162,38 +163,38 @@ function Tools({ scheduleId, onChanged }: Props) {
     const o = await api<Owner>('GET',ownPath)
     if (!live.current) return
     if (o.ok) setOwner(o.data)
-    setSelected([]); setCheck(null); setSlots(null); setMessage(o.ok ? '선택한 팀원에게 초대를 보냈어요.' : `초대를 보냈어요. ${o.message}`); onChanged()
+    setSelected([]); setCheck(null); setSlots(null); setMessage(o.ok ? tr('선택한 팀원에게 초대를 보냈어요.') : tr('초대를 보냈어요. {0}', o.message)); onChanged()
   }
   // 아래 꺾쇠로 된 JSX 가 실제 화면이에요. map 으로 초대마다 답장 버튼을 만들고 이미 고른 답은 잠가요.
   // owner 가 있으면 내 일정의 부재중과 보낸 초대를 보여요. 동료를 12명 고르면 아직 안 고른 칸만 잠가요.
   // 날짜가 바뀌면 빈 시간 목록부터 지워요. 충돌 확인은 고른 날짜와 별개로 이미 저장한 일정 시각을 써요.
-  return <section className="collab-tools" aria-label="팀 일정 도구">
-    <h3>팀 일정 도구</h3>
-    {loading && <p role="status">팀 정보를 불러오는 중…</p>}
+  return <section className="collab-tools" aria-label={tr('팀 일정 도구')}>
+    <h3>{tr('팀 일정 도구')}</h3>
+    {loading && <p role="status">{tr('팀 정보를 불러오는 중…')}</p>}
     {!loading && <fieldset disabled={busy}>
-      <legend>받은 초대</legend>
-      {inbox.length === 0 && <p>받은 일정 초대가 없어요.</p>}
-      {inbox.map(i => <article key={i.id}><strong>{i.host}님의 일정 초대</strong>
-        <p>{i.date} {i.start.slice(0,5)} ~ {i.endDate ?? (i.end && i.end < i.start ? '다음 날' : '')} {i.end?.slice(0,5) ?? '종료 미정'}</p>
-        <p>내 응답: {labels[i.reply]}</p><div className="collab-actions">{replies.map(s => <button key={s} type="button" aria-pressed={s === i.reply} disabled={s === i.reply} onClick={() => run(() => respond(i,s))}>{labels[s]}</button>)}</div>
+      <legend>{tr('받은 초대')}</legend>
+      {inbox.length === 0 && <p>{tr('받은 일정 초대가 없어요.')}</p>}
+      {inbox.map(i => <article key={i.id}><strong>{tr('{0}님의 일정 초대', i.host)}</strong>
+        <p>{i.date} {i.start.slice(0,5)} ~ {i.endDate ?? (i.end && i.end < i.start ? tr('다음 날') : '')} {i.end?.slice(0,5) ?? tr('종료 미정')}</p>
+        <p>{tr('내 응답: {0}', tr(labels[i.reply]))}</p><div className="collab-actions">{replies.map(s => <button key={s} type="button" aria-pressed={s === i.reply} disabled={s === i.reply} onClick={() => run(() => respond(i,s))}>{tr(labels[s])}</button>)}</div>
       </article>)}
-      {moreInbox && <button type="button" onClick={() => run(() => more('inbox'))}>이전 초대 더 보기</button>}
+      {moreInbox && <button type="button" onClick={() => run(() => more('inbox'))}>{tr('이전 초대 더 보기')}</button>}
     </fieldset>}
-    {owner && <fieldset disabled={busy}><legend>내 일정의 부재중 표시</legend>
-      <label><input type="checkbox" checked={owner.away} onChange={() => run(markAway)} /> 부재중</label>
-      <p>충돌 경고에는 제목이나 사유가 나오지 않아요. 기존 팀 캘린더의 공개 설정은 바뀌지 않아요.</p>
-      {owner.guests.length > 0 && <><strong>보낸 초대</strong><ul>{owner.guests.map(g => <li key={g.userId}>{g.nickname}: {labels[g.reply]}</li>)}</ul></>}
+    {owner && <fieldset disabled={busy}><legend>{tr('내 일정의 부재중 표시')}</legend>
+      <label><input type="checkbox" checked={owner.away} onChange={() => run(markAway)} />{tr(' 부재중')}</label>
+      <p>{tr('충돌 경고에는 제목이나 사유가 나오지 않아요. 기존 팀 캘린더의 공개 설정은 바뀌지 않아요.')}</p>
+      {owner.guests.length > 0 && <><strong>{tr('보낸 초대')}</strong><ul>{owner.guests.map(g => <li key={g.userId}>{g.nickname}: {tr(labels[g.reply])}</li>)}</ul></>}
     </fieldset>}
-    {!loading && <fieldset disabled={busy}><legend>팀원과 시간 맞추기</legend>
-      {!members.length && <p>선택할 다른 팀원이 없어요. 팀에 등록된 팀원만 선택할 수 있어요.</p>}
-      {!!members.length && <><p>나와 함께할 팀원을 최대 12명 선택하세요.</p><div className="collab-actions">{members.map(m => <label key={m.id}><input type="checkbox" checked={selected.includes(m.id)} disabled={!selected.includes(m.id) && selected.length>=12} onChange={() => toggle(m.id)} /> {m.nickname}</label>)}</div></>}
-      {moreMembers && <button type="button" onClick={() => run(() => more('members'))}>팀원 더 보기</button>}
-      {!!members.length && <><label>찾을 날짜 <input type="date" value={date} onChange={e => {setDate(e.target.value);setSlots(null)}} /></label>
-        <button type="button" disabled={!selected.length || !date} onClick={() => run(findSlots)}>공통 30분 빈 시간 찾기</button>
-        <p>한국 시간 09:00~18:00 기준. 종료 미정 일정은 그날 남은 시간까지 제외해요.</p>
-        {slots && <div aria-live="polite">{slots.length ? <><strong>{date} 가능한 시간</strong><ul className="collab-slots">{slots.map(s => <li key={s.start}>{s.start.slice(11,16)}~{s.end.slice(11,16)}</li>)}</ul></> : '모두 비어 있는 30분이 없어요.'}</div>}
-        {owner ? <><div className="collab-actions"><button type="button" disabled={!selected.length} onClick={() => run(async()=>{await inspect()})}>이 일정 충돌 확인</button><button type="button" disabled={!selected.length} onClick={() => run(invite)}>{check?.conflict ? '충돌을 확인하고 초대 보내기' : '선택한 팀원 초대'}</button></div>
-          {check && <p role="status">{check.awayConflict ? '선택한 시간에 부재중 일정이 겹쳐요.' : check.conflict ? '다른 일정과 시간이 겹쳐요.' : '겹치는 일정이 없어요.'}</p>}</> : <p>내 일정을 선택하면 팀원을 초대할 수 있어요.</p>}
+    {!loading && <fieldset disabled={busy}><legend>{tr('팀원과 시간 맞추기')}</legend>
+      {!members.length && <p>{tr('선택할 다른 팀원이 없어요. 팀에 등록된 팀원만 선택할 수 있어요.')}</p>}
+      {!!members.length && <><p>{tr('나와 함께할 팀원을 최대 12명 선택하세요.')}</p><div className="collab-actions">{members.map(m => <label key={m.id}><input type="checkbox" checked={selected.includes(m.id)} disabled={!selected.includes(m.id) && selected.length>=12} onChange={() => toggle(m.id)} /> {m.nickname}</label>)}</div></>}
+      {moreMembers && <button type="button" onClick={() => run(() => more('members'))}>{tr('팀원 더 보기')}</button>}
+      {!!members.length && <><label>{tr('찾을 날짜 ')}<input type="date" value={date} onChange={e => {setDate(e.target.value);setSlots(null)}} /></label>
+        <button type="button" disabled={!selected.length || !date} onClick={() => run(findSlots)}>{tr('공통 30분 빈 시간 찾기')}</button>
+        <p>{tr('한국 시간 09:00~18:00 기준. 종료 미정 일정은 그날 남은 시간까지 제외해요.')}</p>
+        {slots && <div aria-live="polite">{slots.length ? <><strong>{tr('{0} 가능한 시간', date)}</strong><ul className="collab-slots">{slots.map(s => <li key={s.start}>{s.start.slice(11,16)}~{s.end.slice(11,16)}</li>)}</ul></> : tr('모두 비어 있는 30분이 없어요.')}</div>}
+        {owner ? <><div className="collab-actions"><button type="button" disabled={!selected.length} onClick={() => run(async()=>{await inspect()})}>{tr('이 일정 충돌 확인')}</button><button type="button" disabled={!selected.length} onClick={() => run(invite)}>{check?.conflict ? tr('충돌을 확인하고 초대 보내기') : tr('선택한 팀원 초대')}</button></div>
+          {check && <p role="status">{check.awayConflict ? tr('선택한 시간에 부재중 일정이 겹쳐요.') : check.conflict ? tr('다른 일정과 시간이 겹쳐요.') : tr('겹치는 일정이 없어요.')}</p>}</> : <p>{tr('내 일정을 선택하면 팀원을 초대할 수 있어요.')}</p>}
       </>}
     </fieldset>}
     {message && <p role="status">{message}</p>}

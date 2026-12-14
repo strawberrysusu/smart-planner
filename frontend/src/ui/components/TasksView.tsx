@@ -17,6 +17,7 @@ import { ddayBadgeClass, ddayBarClass, getDDay } from '../../dday';
 import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
 import { activeTasks as activeOnly, archivedTasks, countedForProgress, isArchived } from '../utils/taskArchive';
+import { tr } from '../../i18n';
 
 // 부모에게서 받을 값과 함수를 정해요. TaskItem[]은 할 일 여러 개를 담는 배열이에요.
 // 전체·중요·목록 번호 중 하나가 activeListFilter에 들어와요. on...은 클릭을 처리할 동작이에요.
@@ -195,8 +196,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeListFilter('all')}
-                aria-label="돌아가기"
-                title="돌아가기" aria-description="전체 할 일"
+                aria-label={tr('돌아가기')}
+                title={tr('돌아가기')} aria-description={tr('전체 할 일')}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors shrink-0"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -206,13 +207,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
             )}
             <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap truncate">
               {activeListFilter === 'all'
-                ? '전체 할 일'
+                ? tr('전체 할 일')
                 : activeListFilter === 'starred'
-                  ? '중요'
-                  : taskLists.find((l) => l.id === activeListFilter)?.title ?? '할 일 목록'}
+                  ? tr('중요')
+                  : taskLists.find((l) => l.id === activeListFilter)?.title ?? tr('할 일 목록')}
             </h2>
             <span className="font-mono text-mono-md text-light-tertiary dark:text-dark-tertiary tabular-nums whitespace-nowrap">
-              {overallStats.done} / {overallStats.total} 완료 ({overallStats.percent}%)
+              {tr('{0} / {1} 완료 ({2}%)', overallStats.done, overallStats.total, overallStats.percent)}
             </span>
           </div>
 
@@ -222,7 +223,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               type="button"
               onClick={onToggleHideDDay}
               aria-pressed={hideDDay}
-              title={hideDDay ? 'D-DAY 표시' : 'D-DAY 숨기기'}
+              title={hideDDay ? tr('D-DAY 표시') : tr('D-DAY 숨기기')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap transition-colors shrink-0 ${
                 hideDDay
                   ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface'
@@ -232,7 +233,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 {hideDDay ? 'visibility_off' : 'calendar_month'}
               </span>
-              <span>{hideDDay ? 'D-DAY 숨김' : 'D-DAY 숨기기'}</span>
+              <span>{hideDDay ? tr('D-DAY 숨김') : tr('D-DAY 숨기기')}</span>
             </button>
 
             {/* 보관함: 다 한 일과 마감이 지난 일이 모여 있어요. 지운 것이 아니라 복원할 수 있어요. */}
@@ -249,7 +250,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 inventory_2
               </span>
-              <span>보관함</span>
+              <span>{tr('보관함')}</span>
               <span className="font-mono tabular-nums opacity-80">{scopedArchived.length}</span>
             </button>
 
@@ -262,7 +263,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 {hideCompleted ? 'visibility' : 'visibility_off'}
               </span>
-              <span>{hideCompleted ? '완료 항목 표시' : '완료 항목 숨기기'}</span>
+              <span>{hideCompleted ? tr('완료 항목 표시') : tr('완료 항목 숨기기')}</span>
             </button>
 
             <button
@@ -273,7 +274,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 playlist_add
               </span>
-              <span>새 목록</span>
+              <span>{tr('새 목록')}</span>
             </button>
           </div>
         </div>
@@ -285,7 +286,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             aria-valuenow={overallStats.percent}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label="전체 할 일 달성률"
+            aria-label={tr('전체 할 일 달성률')}
             className="flex-1 h-2.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden"
           >
             <div
@@ -294,20 +295,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
             />
           </div>
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap shrink-0">
-            남은 부하 +{formatSpoonCount(overallStats.remainingDrain)} 스푼
+            {tr('남은 부하 +{0} 스푼', formatSpoonCount(overallStats.remainingDrain))}
           </span>
         </div>
 
         {/* 마감 D-day 요약: 지난 마감, 오늘 마감, 3일 안 마감을 한눈에 보여 줘요.
             D-DAY를 숨긴 동안에는 이 요약도 숨겨서 압박을 줄여요. */}
         {!hideDDay && (deadlineSummary.overdue > 0 || deadlineSummary.today > 0 || deadlineSummary.soon > 0) && (
-          <div className="flex flex-wrap items-center gap-1.5" aria-label="마감 임박 요약">
+          <div className="flex flex-wrap items-center gap-1.5" aria-label={tr('마감 임박 요약')}>
             {deadlineSummary.overdue > 0 && (
               <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label text-label-sm ${ddayBadgeClass('overdue')}`}>
                 <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                   notification_important
                 </span>
-                마감 지남
+                {tr('마감 지남')}
                 <span className="font-mono tabular-nums">{deadlineSummary.overdue}</span>
               </span>
             )}
@@ -316,7 +317,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                   today
                 </span>
-                오늘 마감 (D-DAY)
+                {tr('오늘 마감 (D-DAY)')}
                 <span className="font-mono tabular-nums">{deadlineSummary.today}</span>
               </span>
             )}
@@ -325,7 +326,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                   upcoming
                 </span>
-                3일 안 마감
+                {tr('3일 안 마감')}
                 <span className="font-mono tabular-nums">{deadlineSummary.soon}</span>
               </span>
             )}
@@ -336,20 +337,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
       {/* 보관함: 다 한 일과 마감이 지난 일을 모아 둬요. 지운 것이 아니라 '복원'으로 되돌릴 수 있어요. */}
       {archiveOpen && (
         <section
-          aria-label="할 일 보관함"
+          aria-label={tr('할 일 보관함')}
           className="mx-4 md:mx-6 mt-4 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low p-3 flex flex-col gap-2 shrink-0 max-h-64 overflow-y-auto"
         >
           <div className="flex items-center justify-between gap-2">
             <h3 className="m-0 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              보관함 {scopedArchived.length}개
+              {tr('보관함 {0}개', scopedArchived.length)}
             </h3>
             <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              다 한 일과 마감이 지난 일이 여기에 모여요.
+              {tr('다 한 일과 마감이 지난 일이 여기에 모여요.')}
             </span>
           </div>
           {scopedArchived.length === 0 ? (
             <p className="m-0 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              아직 보관한 할 일이 없어요. 할 일을 마치면 이리로 옮겨져요.
+              {tr('아직 보관한 할 일이 없어요. 할 일을 마치면 이리로 옮겨져요.')}
             </p>
           ) : (
             <ul className="m-0 p-0 list-none flex flex-col gap-1">
@@ -371,7 +372,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
                           {archivedAsDone ? 'check' : 'event_busy'}
                         </span>
-                        {archivedAsDone ? '완료' : '마감 지남'}
+                        {archivedAsDone ? tr('완료') : tr('마감 지남')}
                       </span>
                       <span
                         className={`font-body text-body-sm truncate ${
@@ -398,13 +399,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                           restore
                         </span>
-                        복원
+                        {tr('복원')}
                       </button>
                       <button
                         type="button"
                         onClick={() => onDeleteTask(task.id)}
-                        aria-label={`${task.title} 보관함에서 지우기`}
-                        title="보관함에서 지우기"
+                        aria-label={tr('{0} 보관함에서 지우기', task.title)}
+                        title={tr('보관함에서 지우기')}
                         className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-error-container dark:hover:bg-dark-error-container hover:text-light-error dark:hover:text-dark-error transition-colors"
                       >
                         <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -432,10 +433,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
             </span>
             <div className="flex flex-col gap-1">
               <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                중요 표시된 할 일이 아직 없습니다
+                {tr('중요 표시된 할 일이 아직 없습니다')}
               </p>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                할 일 옆의 별표 아이콘을 누르면 우선순위를 모아볼 수 있습니다.
+                {tr('할 일 옆의 별표 아이콘을 누르면 우선순위를 모아볼 수 있습니다.')}
               </p>
             </div>
             <button
@@ -443,7 +444,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               onClick={() => onChangeListFilter('all')}
               className="mt-1 px-4 py-2 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft font-label text-label-md hover:bg-light-primary dark:hover:bg-dark-primary hover:text-light-on-primary dark:hover:text-dark-on-primary transition-colors whitespace-nowrap shrink-0"
             >
-              전체 보기
+              {tr('전체 보기')}
             </button>
           </div>
         ) : (
@@ -488,8 +489,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onDeleteList(list.id)}
-                          aria-label={`${list.title} 목록 삭제`}
-                          title="목록 삭제"
+                          aria-label={tr('{0} 목록 삭제', list.title)}
+                          title={tr('목록 삭제')}
                           className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant/70 hover:text-light-error dark:hover:text-dark-error hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
                         >
                           <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -506,7 +507,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     aria-valuenow={listPercent}
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    aria-label={`${list.title} 진행률`}
+                    aria-label={tr('{0} 진행률', list.title)}
                     className="w-full h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden"
                   >
                     <div
@@ -539,7 +540,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             setQuickAddOpen((prev) => ({ ...prev, [list.id]: false }));
                           }
                         }}
-                        placeholder="할 일을 입력하고 Enter를 누르세요..."
+                        placeholder={tr('할 일을 입력하고 Enter를 누르세요...')}
                         className="w-full bg-transparent text-light-on-surface dark:text-dark-on-surface font-body text-body-md placeholder:text-light-on-surface-variant/70 focus:outline-none"
                       />
                       <div className="flex items-center justify-between">
@@ -552,7 +553,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           }}
                           className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline whitespace-nowrap shrink-0"
                         >
-                          자세히
+                          {tr('자세히')}
                         </button>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -560,14 +561,14 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             onClick={() => setQuickAddOpen((prev) => ({ ...prev, [list.id]: false }))}
                             className="px-2.5 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
                           >
-                            취소
+                            {tr('취소')}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleQuickSubmit(list.id)}
                             className="px-3 py-1 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm whitespace-nowrap shrink-0"
                           >
-                            추가
+                            {tr('추가')}
                           </button>
                         </div>
                       </div>
@@ -582,13 +583,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                           add_task
                         </span>
-                        <span>할 일 추가</span>
+                        <span>{tr('할 일 추가')}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => onOpenCreateTask(list.id)}
-                        aria-label="상세 정보와 함께 할 일 추가"
-                        title="상세 추가"
+                        aria-label={tr('상세 정보와 함께 할 일 추가')}
+                        title={tr('상세 추가')}
                         className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
                       >
                         <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -611,8 +612,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       </span>
                       <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                         {archivedTasks(listTasks).length > 0
-                          ? '모든 할 일을 보관함에 옮겼습니다. 보관함에서 복원할 수 있어요.'
-                          : '이 목록에 등록된 할 일이 없습니다.'}
+                          ? tr('모든 할 일을 보관함에 옮겼습니다. 보관함에서 복원할 수 있어요.')
+                          : tr('이 목록에 등록된 할 일이 없습니다.')}
                       </p>
                     </div>
                   )}
@@ -620,7 +621,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   {activeTasks.length === 0 && completedTasks.length > 0 && (
                     <div className="py-5 px-4 text-center">
                       <p className="font-body text-body-sm text-light-tertiary dark:text-dark-tertiary">
-                        모든 할 일을 완료했습니다!
+                        {tr('모든 할 일을 완료했습니다!')}
                       </p>
                     </div>
                   )}
@@ -654,7 +655,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCompleteClick(task)}
-                          aria-label={`${task.title} 완료 표시`}
+                          aria-label={tr('{0} 완료 표시', task.title)}
                           className="mt-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors shrink-0"
                         >
                           <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
@@ -676,7 +677,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => onToggleStar(task.id)}
-                                aria-label={task.starred ? '중요 표시 해제' : '중요 표시'}
+                                aria-label={task.starred ? tr('중요 표시 해제') : tr('중요 표시')}
                                 className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
                                   task.starred
                                     ? 'text-light-secondary dark:text-dark-secondary'
@@ -727,7 +728,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                   : ''
                               }
                             >
-                              {formatSignedSpoons(task.spoons)} 스푼
+                              {tr('{0} 스푼', formatSignedSpoons(task.spoons))}
                             </span>
                             {subTotal > 0 && (
                               <>
@@ -743,7 +744,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                   className="inline-flex items-center gap-0.5 hover:text-light-on-surface dark:hover:text-dark-on-surface"
                                 >
                                   <span>
-                                    단계 {subDone}/{subTotal}
+                                    {tr('단계 {0}/{1}', subDone, subTotal)}
                                   </span>
                                   <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                                     {isSubOpen ? 'expand_less' : 'expand_more'}
@@ -808,7 +809,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       }
                       className="w-full px-4 py-2.5 flex items-center justify-between font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface"
                     >
-                      <span>완료됨 ({completedTasks.length})</span>
+                      <span>{tr('완료됨 ({0})', completedTasks.length)}</span>
                       <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                         {showCompleted ? 'expand_less' : 'expand_more'}
                       </span>
@@ -840,7 +841,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onDeleteTask(task.id)}
-                              aria-label={`${task.title} 삭제`}
+                              aria-label={tr('{0} 삭제', task.title)}
                               className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant hover:text-light-error dark:hover:text-dark-error transition-opacity shrink-0"
                             >
                               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
@@ -866,7 +867,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   className="p-4 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-3"
                 >
                   <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                    목록 만들기
+                    {tr('목록 만들기')}
                   </h3>
                   <input
                     type="text"
@@ -875,16 +876,16 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     maxLength={50}
                     value={newListTitle}
                     onChange={(e) => setNewListTitle(e.target.value)}
-                    placeholder="목록 이름 (예: 디자인 팀)"
+                    placeholder={tr('목록 이름 (예: 디자인 팀)')}
                     className="w-full px-3 py-1.5 rounded bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary"
                   />
                   <div className="flex items-center gap-2">
                     {/* 목록 색 옵션 세 개를 배열로 준비해 버튼 세 개를 만들어요. 부모는 이 색을 빠른 추가의 기본 에너지 분류에도 써요. */}
                     {(
                       [
-                        { id: 'primary', label: '내 업무' },
-                        { id: 'secondary', label: '프로덕트' },
-                        { id: 'tertiary', label: '리프레시' },
+                        { id: 'primary', label: tr('내 업무') },
+                        { id: 'secondary', label: tr('프로덕트') },
+                        { id: 'tertiary', label: tr('리프레시') },
                       ] as { id: TaskList['color']; label: string }[]
                     ).map((c) => (
                       <button
@@ -907,13 +908,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       onClick={() => setNewListOpen(false)}
                       className="px-3 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
                     >
-                      취소
+                      {tr('취소')}
                     </button>
                     <button
                       type="submit"
                       className="px-3.5 py-1 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm whitespace-nowrap shrink-0"
                     >
-                      목록 추가
+                      {tr('목록 추가')}
                     </button>
                   </div>
                 </form>
@@ -926,7 +927,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     add
                   </span>
-                  <span>새 목록</span>
+                  <span>{tr('새 목록')}</span>
                 </button>
               )}
             </div>

@@ -101,6 +101,8 @@ export interface CalendarCategoryConfig {
   swatchClass: string;
   checkClass: string;
   icon: string;
+  /** 날짜마다 이름을 새로 적는 '기타' 라벨이면 true. label은 고른 언어로 바뀌어서 글자로 구별하지 않아요 */
+  isOther?: boolean;
 }
 
 // 팀원 목록 한 줄에 쓸 정보예요. 작은 화면에는 줄인 이름을, 원형 그림에는 한 글자 등을 써요.

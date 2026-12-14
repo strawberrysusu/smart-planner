@@ -13,6 +13,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { api } from './api.ts'
+import { trPreset } from './i18n.ts'
 import { koreanHolidayOn } from './krHolidayData.ts'
 
 // 서버가 돌려주는 답의 모양이에요. HolidayResponses.java 의 HolidayCalendar 와 이름이 같아야 해요.
@@ -147,10 +148,11 @@ export function getCalendarDay(iso: string, showHolidays = true): CalendarDay {
 
 function holidayOn(iso: string): string | null {
   const name = names[iso]
-  if (name) return name
+  if (name) return trPreset(name)
   // 서버 답을 아직 한 번도 못 받았을 때만 예전 한국 표를 써요.
   // 서버가 답한 뒤에는 그 나라 표에 없는 날을 한국 공휴일로 채우지 않아요.
-  return calendar === null ? koreanHolidayOn(iso) : null
+  const korean = calendar === null ? koreanHolidayOn(iso) : null
+  return korean === null ? null : trPreset(korean)
 }
 
 // 화면에서 "지금 어느 나라 표를 쓰고 있는지" 확인하고 싶을 때 써요. (지금 화면은 쓰지 않아요.)

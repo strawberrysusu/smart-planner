@@ -33,8 +33,6 @@ export type SettingsText = {
   logout: string
   openInNewTab: string
   note: string
-  translationNotice: string
-  accountLanguageNotice: string
   generalGroup: string
   generalDesc: string
   calendarGroup: string
@@ -87,8 +85,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     logout: '로그아웃',
     openInNewTab: '새 탭에서 열기',
     note: '고른 설정은 이 브라우저에 저장돼요.',
-    translationNotice: '',
-    accountLanguageNotice: '',
     generalGroup: '일반',
     generalDesc: '앱에서 쓰는 언어를 골라요.',
     calendarGroup: '달력',
@@ -139,8 +135,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     logout: 'Log out',
     openInNewTab: 'Open in a new tab',
     note: 'Your choices are saved in this browser.',
-    translationNotice: 'Full app translation is still in progress. For now, setting names and country/language names follow your language.',
-    accountLanguageNotice: 'The account forms are still shown in Korean.',
     generalGroup: 'General',
     generalDesc: 'Choose the language used in the app.',
     calendarGroup: 'Calendar',
@@ -191,8 +185,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     logout: 'ログアウト',
     openInNewTab: '新しいタブで開く',
     note: '選んだ設定はこのブラウザに保存されます。',
-    translationNotice: '画面全体の翻訳は準備中です。今は設定名と国・言語名だけが選択した言語で表示されます。',
-    accountLanguageNotice: 'アカウント入力画面はまだ韓国語で表示されます。',
     generalGroup: '一般',
     generalDesc: 'アプリで使う言語を選びます。',
     calendarGroup: 'カレンダー',

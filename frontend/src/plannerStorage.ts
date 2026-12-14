@@ -6,6 +6,7 @@
 
 import type { TaskItem, TaskList } from './ui/types/calendar.ts'
 import { SEED_TASK_LISTS, SEED_TASKS } from './ui/data/seedTasks.ts'
+import { tr } from './i18n.ts'
 
 export type LocalPlanner = {
   tasks: TaskItem[]
@@ -46,9 +47,9 @@ export class LocalChangeConflict extends Error {}
 // 새로 로그인한 계정과 다른 탭의 늦은 응답이 섞이지 않게 번호를 먼저 확인해요.
 // DB를 새로 만들어 똑같은 회원 번호가 생겨도, 열쇠에서 계산한 지문이 다르면 별도 공간을 써요.
 export async function openPlannerStore(userId: number, response: KeyResponse, storage: Storage): Promise<PlannerStore> {
-  if (userId !== response.userId) throw new Error('계정이 바뀌었어요.')
+  if (userId !== response.userId) throw new Error(tr('계정이 바뀌었어요.'))
   const bytes = fromBase64(response.key)
-  if (bytes.length !== 32) throw new Error('저장 키의 길이를 확인해 주세요.')
+  if (bytes.length !== 32) throw new Error(tr('저장 키의 길이를 확인해 주세요.'))
   const fingerprint = await crypto.subtle.digest('SHA-256', bytes)
   const name = 'pentask_private_v1_' + userId + '_' + toBase64(new Uint8Array(fingerprint))
   const key = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt'])
