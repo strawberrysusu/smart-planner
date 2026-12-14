@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, isStale } from './api'
 import { letterLimit } from './letters'
-import { landingAngle, pickIndex } from './roulette'
+import { landingAngle, pickIndex, shuffleItems } from './roulette'
 import type { RecommendCategory, RecommendData, RecommendItem } from './types'
 import RouletteWheel from './RouletteWheel'
 import './RecommendPage.css'
@@ -23,6 +23,7 @@ function RecommendPage() {
   const [listError, setListError] = useState('')
   const [listStatus, setListStatus] = useState('')
   const [busy, setBusy] = useState(false)
+  const [shuffled, setShuffled] = useState<RecommendItem[] | null>(null)
   const [angle, setAngle] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [picked, setPicked] = useState<RecommendItem | null>(null)
@@ -34,6 +35,7 @@ function RecommendPage() {
   function update(next: RecommendData) {
     setData(next)
     setCategoryId(previous => keepCategory(previous, next.categories))
+    setShuffled(null)
     setAngle(0)
     setPicked(null)
     setLoadError('')
@@ -64,6 +66,7 @@ function RecommendPage() {
   }, [spinning])
 
   const category = data?.categories.find(c => c.id === categoryId)
+  const items = shuffled ?? category?.items ?? []
   const locked = busy || spinning || !!loadError
   const winner = spinning ? null : picked
   const food = category && /메뉴|먹지|음식|식사/.test(category.name)
@@ -82,15 +85,28 @@ function RecommendPage() {
     if (locked || id === categoryId) return
     setCategoryId(id)
     setPicked(null)
+    setShuffled(null)
     setAngle(0)
     setNewTitle('')
     setListError('')
     setListStatus('')
   }
 
+  function shuffleBoard() {
+    if (locked || items.length < 2) return
+    const offset = Math.round(angle * items.length / 360) % items.length
+    let next = shuffleItems(items)
+    while (items.every((item, i) => item.id === next[(i + offset) % items.length].id)) {
+      next = shuffleItems(items)
+    }
+    setShuffled(next)
+    setPicked(null)
+    setAngle(0)
+    setListStatus('룰렛판의 위치를 섞었어요.')
+  }
+
   function startSpin() {
-    if (!category?.items.length || locked) return
-    const { items } = category
+    if (!items.length || locked) return
     const final = pickIndex(items.length)
     setPicked(items[final])
     setAngle(landingAngle(angle, items.length, final))
@@ -143,6 +159,15 @@ function RecommendPage() {
           <path d="M13 3Q18 -1 23 3L18 11Z" fill="currentColor" stroke="var(--paper)" strokeWidth="1.4" />
         </svg>
         <h1>추천 룰렛</h1>
+        {category && (
+          <button type="button" className="rw-shuffle" disabled={locked || items.length < 2}
+            onClick={shuffleBoard} title="목록은 그대로 두고 룰렛판의 위치만 섞기">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3c2 0 3-1 4-3m4-6c1-2 2-3 4-3h3m-3-3 3 3-3 3" />
+            </svg>
+            판 섞기
+          </button>
+        )}
       </header>
       {loadError && <div className="rw-notice" role="alert">{loadError} <button type="button" onClick={() => setReloadKey(n => n + 1)}>다시 시도</button></div>}
       {!data && !loadError && <p className="rw-notice">룰렛을 준비하고 있어요.</p>}
@@ -156,7 +181,7 @@ function RecommendPage() {
               </p>
             </div>
             <div className="rw-orbit">
-              <RouletteWheel items={category.items} angle={angle} winner={winner?.id ?? null}
+              <RouletteWheel items={items} angle={angle} winner={winner?.id ?? null}
                 spinning={spinning} locked={locked} onSpin={startSpin} onStop={() => setSpinning(false)} />
             </div>
           </section>

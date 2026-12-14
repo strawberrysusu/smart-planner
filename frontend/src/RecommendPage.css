@@ -181,3 +181,16 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 @media (prefers-reduced-motion: reduce) {
   .rw-shell[open], .rw-shell * { transition: none; animation: none; }
 }
+.rw-shuffle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin-left: auto; min-height: 36px; padding: 0 12px; border-radius: 12px;
+  border: 1px solid var(--stroke); background: var(--tile); color: var(--accent);
+  font-size: 14px; font-weight: 650; white-space: nowrap;
+}
+.rw-shuffle svg { width: 17px; height: 17px; }
+.rw-shuffle:not(:disabled):hover { background: var(--wash); }
+.rw-shuffle:disabled { opacity: .5; cursor: default; }
+@media (max-width: 360px) {
+  .rw-header { gap: 6px; padding-right: 54px; }
+  .rw-shuffle { font-size: 13px; padding-inline: 8px; }
+}

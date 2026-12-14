@@ -24,3 +24,14 @@ export function landingAngle(current: number, count: number, winner: number): nu
   const turns = Math.ceil((current + center) / 360) + 1
   return turns * 360 - center
 }
+
+export function shuffleItems<T>(items: readonly T[], draw = randomByte): T[] {
+  const next = [...items]
+  for (let i = next.length - 1; i > 0; i--) {
+    const j = pickIndex(i + 1, draw)
+    const tmp = next[i]
+    next[i] = next[j]
+    next[j] = tmp
+  }
+  return next
+}

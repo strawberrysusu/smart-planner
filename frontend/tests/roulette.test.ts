@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { landingAngle, pickIndex } from '../src/roulette.ts'
+import { landingAngle, pickIndex, shuffleItems } from '../src/roulette.ts'
 
 test('빈 목록과 잘못된 개수에는 당첨자가 없고, 하나라면 반드시 당첨된다', () => {
   for (const n of [-1, 0, 1.5, NaN, 257]) assert.equal(pickIndex(n), -1)
@@ -80,4 +80,22 @@ test('landingAngle: 모든 출발 칸에서 한 바퀴와 목표까지 남은 �
       }
     }
   }
+})
+
+test('판 섞기는 원본을 유지하고 네 칸의 24가지 배치를 각각 한 번씩 만든다', () => {
+  const source = Object.freeze([1, 2, 3, 4])
+  const orders = new Set<string>()
+  for (let a = 0; a < 4; a++) {
+    for (let b = 0; b < 3; b++) {
+      for (let c = 0; c < 2; c++) {
+        const bytes = [a, b, c]
+        const next = shuffleItems(source, () => bytes.shift()!)
+        orders.add(next.join(','))
+        assert.deepEqual(next.toSorted(), source)
+      }
+    }
+  }
+  assert.equal(orders.size, 24)
+  assert.deepEqual(shuffleItems([]), [])
+  assert.deepEqual(shuffleItems([1]), [1])
 })
