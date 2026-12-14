@@ -21,6 +21,7 @@ import LabelSettings from './LabelSettings'
 import GoogleAuth from './GoogleAuth'
 import InterviewPage from './InterviewPage'
 import { useNicknameInput } from './useNicknameInput'
+import { prepareVocaLogin } from './vocaLogin'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
 
@@ -65,7 +66,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuPro
           <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
         </button>
         {vocaUrl && (
-          <a className="settings-row" href={vocaUrl} target="_blank" rel="noopener noreferrer" title="새 탭에서 열기">
+          <a className="settings-row" href={vocaUrl} onClick={prepareVocaLogin} onAuxClick={prepareVocaLogin} target="_blank" rel="noopener noreferrer" title="새 탭에서 열기">
             <span className="material-symbols-outlined" aria-hidden="true">menu_book</span>
             일본어 단어 학습
             <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>

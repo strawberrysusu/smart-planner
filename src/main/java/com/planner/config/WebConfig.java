@@ -76,7 +76,7 @@ import jakarta.servlet.http.HttpServletResponse;
 //
 // 규칙
 // - 새 API 는 반드시 /api 아래에 만든다. /api 밖에는 문지기가 없다
-// - 비인증 허용 목록에는 공개 설정, 가입, 로그인과 nonce만 둔다. link 목적 nonce는 본문 검사 후 보호 경로와 같은 검사를 거친다
+// - 세션 검사 예외는 공개 설정, 가입, 로그인, nonce와 별도 서버 인증을 하는 단어 학습 코드 교환이다. link 목적 nonce는 본문 검사 후 보호 경로와 같은 검사를 거친다
 //   (쉬운 풀이: 로그인 없이 쓸 수 있는 주소는 Google 설정 확인, 가입, 로그인, 일회용 확인 글자
 //   받기뿐이에요. 그중 "Google 계정 연결용" 확인 글자는 요청 내용을 읽어 용도가 연결이라는 것을
 //   안 뒤에, 다른 보호된 주소와 같은 검사를 거쳐요)
@@ -112,17 +112,16 @@ public class WebConfig implements WebMvcConfigurer {
         this.idleLimit = idleLimit;
     }
 
-    // 로그인 없이 부를 수 있는 주소 목록이에요. 가입, 로그인, Google 쪽 공개 주소가 들어 있어요.
+    // 세션 없이 부를 수 있는 주소 목록이에요. 단어 학습 코드 교환은 서버 인증을 따로 검사해요.
     // 이 주소들은 아래에서 문지기 2, 3, 4 의 검사 대상에서 빠져요.
-    // 로그인하기 전에 불러야 하는 주소라서, 여기에도 로그인 확인을 하면 아무도 들어올 수 없어요.
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
     private static final String[] PUBLIC_AUTH = { "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
-            "/api/auth/google/choose", "/api/auth/google/connect" };
+            "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 
     // 구글 계정 연결과 브라우저 저장용 키 요청에는 화면에서 보고 있는 회원 번호가 꼭 필요해요.
     private static final String[] STRICT_ACCOUNT = { "/api/auth/google/link", "/api/auth/google/link/confirm",
-            "/api/auth/local-key",
+            "/api/auth/local-key", "/api/auth/voca/authorize",
             "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair" };
 
     // 문지기 3(AccountMatchInterceptor)의 "엄격한 판"을 만들어 돌려줘요.

@@ -115,6 +115,7 @@ jobs:
       - name: jar 만들기 (화면 포함)
         env:
           # 메뉴의 "단어 학습" 링크 주소. 저장소 설정(Settings → Secrets and variables → Actions → Variables)에 있을 때만 링크가 생긴다
+          VITE_VOCA_SSO: ${{ vars.VITE_VOCA_SSO }}
           VITE_VOCA_URL: ${{ vars.VITE_VOCA_URL }}
         run: ./gradlew bootJar --no-daemon
       - name: 릴리스 "live" 에 올리기
