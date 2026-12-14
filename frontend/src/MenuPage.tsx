@@ -70,7 +70,7 @@ function MenuPage({ me, onLogout, onMeChange }: Props) {
   // 다른 화면을 열었으면 그 화면이 먼저 return돼요. onBack에는 나중에 실행할 함수를 넘겨요.
   // 예를 들어 목표에서 뒤로 가기를 눌러야 setScreen('home')이 실행돼요.
   if (screen === 'settings') {
-    return <SettingsPage onMeChange={onMeChange} onBack={() => setScreen('home')} />
+    return <SettingsPage onLogout={onLogout} vocaUrl={VOCA_URL} onMeChange={onMeChange} onBack={() => setScreen('home')} />
   }
   if (screen === 'interview') {
     return <InterviewPage onBack={() => setScreen('home')} />

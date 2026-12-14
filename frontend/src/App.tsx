@@ -45,7 +45,7 @@ const ACCOUNT_CHANNEL = 'smart-planner-account'
 // 쓰는 도중에 로그인이 풀려 다시 로그인한 사람이 어디서 이어 쓰면 되는지 알게 한다 (Codex 3차 1번)
 function draftReminder(userId: number) {
   const count = listDrafts(ANSWER_DRAFT, userId).length + listDrafts(ORPHAN_DRAFT, userId).length
-  return count > 0 ? '저장하지 않은 면접 답이 이 탭에 남아 있어요. 메뉴 > 면접 연습에서 이어서 쓸 수 있어요.' : ''
+  return count > 0 ? '저장하지 않은 면접 답이 이 탭에 남아 있어요. 설정 > 면접 연습에서 이어서 쓸 수 있어요.' : ''
 }
 
 function App() {

@@ -37,13 +37,14 @@ function storedOrphans(meId: number | null): Orphan[] {
 
 // 부모인 PlannerApp이 이 창을 닫을 수 있도록 넘겨주는 함수가 onBack이에요.
 type Props = {
-  onBack: () => void // "← 메뉴로"
+  onBack: () => void
+  backLabel?: string
 }
 
 // 면접 연습 (메뉴 > 면접 연습). AI 없이 혼자 연습하는 쉬운 판이다.
 // 질문 목록에서 하나를 누르면 그 자리에 연습 칸(InterviewPractice)이 펼쳐진다: 시간을 재며 말해 보고, 답을 적어 둔다.
 // 처음 쓰는 사람에게는 서버가 내 상황(취업 준비 중, 대학생 ...)의 기본 질문을 한 번 복사해 준다. 질문은 더하고 지울 수 있다
-function InterviewPage({ onBack }: Props) {
+function InterviewPage({ onBack, backLabel = '메뉴' }: Props) {
   // React의 useState는 현재 값과 바꾸는 함수를 돌려줘요. data가 null이면 목록을 아직 모르는
   // 상태예요. 목록은 받았지만 비어 있을 때는 질문을 추가하라는 안내가 떠요.
   const [data, setData] = useState<InterviewData | null>(null)
@@ -188,7 +189,7 @@ function InterviewPage({ onBack }: Props) {
     return true
   }, [])
 
-  // leaveGuard에 확인 함수를 등록해요. 현재 질문 전환과 화면 안의 '메뉴로'는 위 canLeave를 직접 불러요.
+  // leaveGuard에 확인 함수를 등록해요. 현재 질문 전환과 화면 안의 돌아가기 버튼은 위 canLeave를 직접 불러요.
   // App과 PlannerApp은 canLeavePage를 호출하지 않아요. 탭 닫기·새로고침은 별도로 아래에서 처리해요.
   useEffect(() => {
     setLeaveGuard(canLeave)
@@ -311,8 +312,8 @@ function InterviewPage({ onBack }: Props) {
     <>
       <div className="page-head">
         <div className="page-head-stack">
-          <button type="button" className="text-button back-link" onClick={() => canLeave() && onBack()}>
-            ← 메뉴로
+          <button type="button" autoFocus className="back-link" onClick={() => canLeave() && onBack()}>
+            {backLabel}
           </button>
           <h1>면접 연습</h1>
         </div>
