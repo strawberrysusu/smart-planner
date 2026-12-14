@@ -22,8 +22,8 @@
 //
 // [이 파일이 확인하는 것]
 // - 설정을 묻는 주소(/api/auth/google/config)는 로그인 없이 열려 있고, "꺼짐"과 빈 ID 를 알려 줘요.
-// - 일회용 값을 받는 주소(nonce)와 로그인 주소(login)는 503(지금은 서비스를 못 해요)으로 거절해요.
-// - 이 세 요청 어디에서도 번호표(세션)가 새로 만들어지지 않고, 로그인 유지 쪽지도 주지 않아요.
+// - nonce, login, confirm은 503(지금은 서비스를 못 해요)으로 거절해요.
+// - 번호표(세션)가 새로 만들어지지 않고, 로그인 유지 쪽지도 주지 않아요.
 // - 신분증 검사기(GoogleCredentialVerifier)는 한 번도 불리지 않아요.
 //
 // [돌려 보는 법]
@@ -59,6 +59,7 @@ package com.planner.auth;
 // - TestConfiguration, Bean, Primary: 테스트 안에서만 쓰는 부품을 하나 더 만들고 우선하게 하는 이름표
 // - MockitoBean: 진짜 부품을 가짜로 바꿔 끼우는 이름표
 import static com.planner.support.TestAccounts.HEADER;
+import static com.planner.support.TestAccounts.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -106,7 +107,7 @@ class GoogleAuthDisabledTests {
     // 테스트: Google 로그인이 꺼져 있으면 설정은 공개, 인증은 시작되지 않는다
     // ------------------------------------------------------------------------------
     // [지키는 약속] 클라이언트 ID 가 없으면 설정 조회는 로그인 없이 200 으로 "꺼짐"을 알려 주고,
-    //   일회용 값 받기와 로그인은 503 으로 거절해요. 어느 쪽에서도 번호표나 로그인 유지 쪽지를 만들지
+    //   일회용 값 받기, 로그인, 연결 확인은 503 으로 거절해요. 번호표나 로그인 유지 쪽지를 만들지
     //   않고, 신분증 검사기를 부르지 않아요.
     // [왜 이 테스트가 있나요] 꺼진 상태에서 요청이 일을 시작해 버리면, 설정이 안 된 서버에서
     //   엉뚱한 번호표가 쌓이거나 검사기가 이상한 입력을 받는 일이 생겨요.
@@ -114,7 +115,7 @@ class GoogleAuthDisabledTests {
     //   1) 설정 주소에 GET 을 보내 200, enabled=false, clientId="" 인지 보고, 번호표가 없는지 봐요.
     //   2) nonce 주소에 POST 를 보내 503 인지, 번호표가 없는지 봐요.
     //   3) login 주소에 POST 를 보내 503 인지, 번호표와 PLANNER_REMEMBER 쿠키가 없는지 봐요.
-    //   4) 마지막으로 가짜 검사기가 한 번도 불리지 않았는지 봐요.
+    //   4) confirm도 503으로 거절하고 가짜 검사기가 한 번도 불리지 않았는지 봐요.
     @Test
     void disabledConfigIsPublicAndNoGoogleAuthenticationCanStart() throws Exception {
         // 1단계. 설정을 물어요. (문법) mvc.perform(...) 은 가짜 요청을 서버에 보내는 줄이에요.
@@ -141,7 +142,14 @@ class GoogleAuthDisabledTests {
         // 번호표가 안 만들어졌는지, 그리고 로그인 유지 쪽지(PLANNER_REMEMBER 쿠키)가 응답에 없는지 봐요.
         assertThat(login.getRequest().getSession(false)).isNull();
         assertThat(login.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
-        // 4단계. 가짜 검사기가 한 번이라도 불렸으면 실패해요. 꺼진 서버는 신분증을 열어 보지도 않아야 해요.
+
+        var confirm = mvc.perform(post("/api/auth/google/confirm").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"linkTicket":"test-only","password":"%s","rememberMe":true}
+                                """.formatted(PASSWORD)))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(confirm.getRequest().getSession(false)).isNull();
+        assertThat(confirm.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
         verifyNoInteractions(verifier);
     }
 }

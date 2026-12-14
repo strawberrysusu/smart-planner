@@ -21,6 +21,8 @@ export type User = {
   useType: string | null
 }
 
+export type GoogleLinkChallenge = { linkTicket: string; email: string }
+
 // api() 가 돌려주는 결과
 // T는 요청마다 달라질 자료형을 채울 자리예요. ApiResult<User>라면 data에 User나 null이 올 수 있어요.
 // 204 응답은 성공해도 비어 있어요. ok를 먼저 보고, 회원 정보가 필요한 곳에서만 data도 확인해요.
@@ -28,6 +30,7 @@ export type ApiResult<T> = {
   ok: boolean // 성공했는지
   status: number // 상태 코드 (200, 401 ...). 서버에 닿지 못했으면 0
   data: T | null // 성공했을 때 서버가 준 값
+  challenge?: GoogleLinkChallenge // Google 로그인 중 기존 계정 확인이 필요한 경우에만 사용
   message: string // 실패했을 때 화면에 보여 줄 문장
   code: string // 실패한 까닭을 나타내는 짧은 이름 (예: ACCOUNT_CHANGED). 없으면 빈 글자
 }
@@ -200,7 +203,8 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 
 // 로그인 상태와 상관없이 쓰는 주소. 이 주소들의 401 은 "로그인이 풀렸다"는 뜻이 아니다 (틀린 비밀번호, 이미 로그아웃함 등)
 function isAuthPath(path: string) {
-  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup' || path === '/api/auth/google/login'
+  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
+    || path === '/api/auth/google/login' || path === '/api/auth/google/confirm'
 }
 
 // 세 값을 { email, password, rememberMe }라는 객체로 묶어요. 아래 send에서 JSON.stringify가 전송할 문자열로 바꿔요.
@@ -227,6 +231,10 @@ export function googleNonce(purpose: GooglePurpose) {
 
 export function googleLogin(credential: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/google/login', { credential, rememberMe })
+}
+
+export function googleConfirm(linkTicket: string, password: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/google/confirm', { linkTicket, password, rememberMe })
 }
 
 export function googleLink(credential: string) {
@@ -349,6 +357,14 @@ async function send<T>(
   }
 
   const message = pickMessage(response.status, data)
+
+  if (path === '/api/auth/google/login' && response.status === 409 && code === 'GOOGLE_LINK_REQUIRED'
+    && typeof data === 'object' && data !== null
+    && 'linkTicket' in data && typeof data.linkTicket === 'string' && data.linkTicket.trim()
+    && 'email' in data && typeof data.email === 'string' && /^[^@\s]+@[^@\s]+$/.test(data.email)) {
+    const challenge = { linkTicket: data.linkTicket, email: data.email }
+    return { ok: false, status: response.status, data: null, message, code, challenge }
+  }
 
   // 로그인·가입·로그아웃·"나 누구야"를 뺀 요청에서 401 이 오면, 쓰는 도중에 로그인이 풀렸을 수 있다.
   // 바로 로그아웃시키지 않고 정말 풀렸는지 한 번 더 묻는다 (위의 checkLoginAgain)

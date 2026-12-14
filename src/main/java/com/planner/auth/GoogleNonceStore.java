@@ -76,6 +76,7 @@ final class GoogleNonceStore {
     // 세션에 적는 칸 이름의 앞부분이에요. 이 클래스의 전체 이름(com.planner.auth.GoogleNonceStore)에
     // 점을 붙여서, 다른 코드가 쓰는 세션 칸 이름과 겹치지 않게 해요.
     private static final String PREFIX = GoogleNonceStore.class.getName() + ".";
+    private static final String PENDING = PREFIX + "pendingLink";
     // 무작위 값을 만드는 기계예요. 일반 난수(Random)와 달리 다음 값을 짐작할 수 없게 만들어져서,
     // 남이 문자열을 알아맞히지 못해요. 서버가 켜질 때 한 번 만들어서 계속 써요.
     private final SecureRandom random = new SecureRandom();
@@ -102,13 +103,7 @@ final class GoogleNonceStore {
     // [돌려주는 것] 만든 일회용 문자열. 구글에 "이 문자열을 넣어서 증명서를 만들어 주세요"라고 넘겨요.
     // [돌려주는 것(실패)] LINK 인데 번호표 주인이 owner 와 다르면 401 응답(예외)으로 끝나요.
     String issue(HttpSession session, Purpose purpose, Long owner) {
-        // 1단계. 32바이트(숫자 32개)짜리 무작위 값을 만들어요.
-        byte[] buf = new byte[32];
-        random.nextBytes(buf);
-        // 2단계. 그 값을 URL 에 넣어도 되는 글자(영문, 숫자, - _)로 바꿔요.
-        // withoutPadding 은 끝에 붙는 = 기호를 빼 달라는 뜻이에요.
-        String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
-        // 3단계. 세션에 적는 동안에는 같은 세션을 다른 요청이 동시에 건드리지 못하게 잠가요.
+        String nonce = randomValue();
         // (문법) synchronized (session) { ... } 는 "한 번에 한 요청만 이 안에 들어올 수 있다"예요.
         synchronized (session) {
             // 세션이 이미 끝난 상태(로그아웃, 시간 만료)에서 세션을 만지면 IllegalStateException 이
@@ -121,6 +116,7 @@ final class GoogleNonceStore {
                     throw GoogleCredentialVerifier.invalid();
                 // 문자열, 주인, 만료 시각(지금 + 5분)을 묶어 세션에 적어요. 칸 이름은 앞부분(PREFIX)에
                 // 용도(LOGIN 이나 LINK)를 붙여서 용도마다 한 건씩만 있게 해요. 새로 받으면 옛것을 덮어써요.
+                if (purpose == Purpose.LOGIN) session.removeAttribute(PENDING);
                 session.setAttribute(PREFIX + purpose, new Challenge(nonce, owner, clock.millis() + TTL));
             // 세션이 끝나 있었던 경우예요. 어떤 이유인지 알려 주지 않고 같은 인증 실패로 답해요.
             } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
@@ -154,6 +150,39 @@ final class GoogleNonceStore {
                 return challenge;
             } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
         }
+    }
+
+    private String randomValue() {
+        byte[] buf = new byte[32];
+        random.nextBytes(buf);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
+    }
+
+    record PendingLink(String ticket, long userId, String subject, String email, long expiresAt) implements Serializable {
+        @Override public String toString() { return "PendingLink [redacted]"; }
+    }
+
+    PendingLink beginLink(HttpSession session, long userId, VerifiedGoogleIdentity identity) {
+        PendingLink link = new PendingLink(randomValue(), userId, identity.subject(),
+                AuthService.normalizeEmail(identity.verifiedEmail()), clock.millis() + TTL);
+        session.setAttribute(PENDING, link);
+        return link;
+    }
+
+    PendingLink pendingLink(HttpSession session, String ticket) {
+        PendingLink link = (PendingLink) session.getAttribute(PENDING);
+        if (link == null) return null;
+        if (link.expiresAt() <= clock.millis()) {
+            session.removeAttribute(PENDING);
+            return null;
+        }
+        if (ticket == null || ticket.length() != link.ticket().length() || !MessageDigest.isEqual(
+                link.ticket().getBytes(StandardCharsets.US_ASCII), ticket.getBytes(StandardCharsets.UTF_8))) return null;
+        return link;
+    }
+
+    void finishLink(HttpSession session) {
+        session.removeAttribute(PENDING);
     }
 
     // ------------------------------------------------------------------------------

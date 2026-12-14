@@ -12,14 +12,16 @@ Google Auth Platform의 **웹 애플리케이션** 유형 OAuth 클라이언트 
 
 ## 회원에게 달라지는 점
 
-- **기존 이메일 회원:** 기존 방식으로 플래너 로그인 → 설정에서 Google 연결 → 동일한 검증된 이메일의 Google 계정 선택. 이미 가입한 이메일로 Google 로그인부터 해도 자동 연결하거나 계정을 합치지 않습니다. 연결이 끝나면 같은 일정·팀·회원 정보로 로그인합니다. 다른 회원의 Google 식별자를 옮기지 않습니다.
+- **기존 이메일 회원:** 미연결 Google 계정의 검증된 이메일이 기존 회원과 같으면 `POST /api/auth/google/login`이 `409 GOOGLE_LINK_REQUIRED`와 `linkTicket`을 반환합니다. 기존 **플래너 비밀번호**를 한 번 확인하면 즉시 연결하고 해당 회원으로 로그인합니다.
+- **확인 요청:** `POST /api/auth/google/confirm`에 JSON 본문 `{linkTicket, password, rememberMe}`와 `X-Requested-With: fetch` 헤더를 보냅니다. 확인권은 발급받은 익명 세션에서만 5분간 유효하며 성공 후 재사용할 수 없습니다.
+- **수동 연결:** 기존 방식으로 로그인한 뒤 설정에서 같은 이메일의 Google 계정을 연결할 수도 있습니다. 기존 연결은 유지하며, 서로 다른 이메일로 따로 가입한 회원을 자동 통합하거나 연결을 옮기지 않습니다.
 - **새 회원:** 미연결 Google 계정이고 플래너에 없는 이메일이면 새 회원을 만듭니다. 이후에는 변경될 수 있는 이메일 주소가 아니라 검증된 Google 사용자 식별자(`sub`)로 같은 회원을 찾습니다.
 - **로그인 유지:** Google ID 토큰을 장기간 보관하는 대신 로그인 후에는 다른 회원과 똑같은 플래너 세션과 [로그인 유지 옵션](../README.md#로그인-유지)을 씁니다. 공용 PC에서는 옵션을 끄고 사용 후 플래너에서 로그아웃합니다.
 
 ## 순서: 기존 서버에서 안전하게 켜기
 
 1. **꺼진 상태로 앱부터 배포합니다.** 자동 배포의 DB 백업이 성공했는지, `/version.json`과 `/deploy-status.json`의 `commit`·`run`이 의도한 빌드와 같고 후자의 `state`가 `ok`인지 확인합니다. 계정 연결 데이터를 추가하는 일반 업데이트이지 **DB 새로 만들기**가 아닙니다. 아래의 공개 설정 조회가 `enabled:false`이고 이메일 화면이 열려야 합니다. 404나 HTML이면 이전 jar 또는 잘못된 프록시일 수 있습니다.
-2. **운영 Nginx 규칙을 반영합니다.** 자동 배포는 jar만 바꾸고 Nginx 파일을 복사하지 않습니다. [배포 순서서의 백업·교체 절차](deploy.md#deploy-파일을-고쳤을-때)에 따라 `deploy/nginx/smart-planner.conf`를 현재 HTTPS 사이트에 반영하고 `sudo nginx -t && sudo systemctl reload nginx`가 성공해야 다음 단계로 갑니다. HTTPS로 전환한 기존 서버에 `*.http-only.conf`를 덮어쓰지 않습니다. 새 규칙은 Google의 `nonce`·`login`·`link`만 기존 인증 IP 제한에 추가합니다. 설정 조회는 제한 대상이 아닙니다.
+2. **운영 Nginx 규칙을 반영합니다.** 자동 배포는 jar만 바꾸고 Nginx 파일을 복사하지 않습니다. [배포 순서서의 백업·교체 절차](deploy.md#deploy-파일을-고쳤을-때)에 따라 `deploy/nginx/smart-planner.conf`를 현재 HTTPS 사이트에 반영하고 `sudo nginx -t && sudo systemctl reload nginx`가 성공해야 다음 단계로 갑니다. HTTPS로 전환한 기존 서버에 `*.http-only.conf`를 덮어쓰지 않습니다. Google의 `nonce`·`login`·`confirm`·`link` 모두 기존 인증 IP 제한에 포함되는지 확인합니다. 설정 조회는 제한 대상이 아닙니다.
 3. **앱 서비스에만 공개 ID를 전달합니다.** 운영 위치는 `/home/ubuntu/smart-planner`입니다. 이곳의 실제 `compose.yml`에서 `smart-planner` 서비스의 `env_file: ./planner.env` 사용을 확인합니다. 이 구성이라면 Compose 파일 교체 없이 `planner.env`에 `GOOGLE_CLIENT_ID=본인의_공개_웹_클라이언트_ID` 한 줄만 추가·수정하면 됩니다(파일 권한 600 유지). 기존 `planner.env`를 예제로 덮어쓰거나 MySQL 설정·GitHub Secrets·프런트 빌드 변수를 변경하지 않습니다. `environment:`에 같은 키를 빈 값으로 중복 지정하거나 `.env`에만 넣으면 의도한 값이 전달되지 않을 수 있습니다.
 4. **앱만 재생성합니다.** 배포·백업·복원이 진행 중이거나 `state/hold`가 있으면 먼저 운영 순서서에 따라 해결합니다. 충돌을 막으려면 서버의 배포 디렉터리에서 기존 작업과 같은 잠금을 사용합니다. 잠금을 얻지 못하면 중단하고 나중에 다시 시도합니다.
 
@@ -64,7 +66,9 @@ curl -fsS --max-time 10 -D - -o /dev/null https://smart-planner.duckdns.org/ |
 
 - **꺼짐 확인:** 두 주소의 `/api/auth/google/config`가 `enabled:false`이고 ID가 비어 있어야 합니다. 이메일 로그인 아래의 **Google로 로그인** 버튼은 표시되지만 비활성이며, 이메일 로그인을 이용하라는 안내가 보입니다. Google 로그인 스크립트·인증 요청은 없어야 합니다. `SET` 검사 대신 `jq -e '.enabled == false and ((.clientId // "") == "")'`로 공개 JSON을 판정합니다.
 - **켜짐 확인:** 헤더의 CSP `script-src`에 `https://accounts.google.com/gsi/client`, `style-src`에 `https://accounts.google.com/gsi/style`, `frame-src`·`connect-src`에 `https://accounts.google.com/gsi/`가 있고, COOP는 `same-origin-allow-popups`여야 합니다. 이 헤더들은 **앱 `SecurityHeadersFilter`의 소관**입니다. Nginx에서 중복 추가하면 두 CSP가 동시에 적용되어 버튼이 막힐 수 있습니다. `unsafe-inline`, `unsafe-eval`, `*.google.com`, 전역 CORS 허용, `frame-ancestors`·`X-Frame-Options` 해제로 해결하지 않습니다. 꺼진 경우에는 기존 self 중심 CSP를 유지합니다.
-- **버튼 확인:** 새 브라우저 탭에서 HTTPS 사이트를 열고 이메일 방식도 보이는지, 이메일 로그인 아래 ‘Google로 로그인’을 누른 뒤 나타난 Google 공식 버튼에서 계정 선택 창이 열리는지 확인합니다. 여기까지는 로그인할 필요가 없습니다. 실제 계정 연결·가입·재로그인·로그인 유지 성공 여부는 별도로 허가된 테스트 환경·전용 계정에서 검증해야 합니다. ID 토큰, nonce, 쿠키를 로그·스크린샷에 남기지 않습니다.
+- **운영:** 이메일 로그인과 Google 버튼이 보이고 계정 선택 창이 열리는지만 확인합니다. 계정은 선택하지 않습니다.
+- **허가된 테스트 환경·전용 계정:** 가입·연결·재로그인·로그인 유지, 오입력 제한, 만료·다른 세션·재사용 거부를 검증합니다.
+- **공통:** 비밀번호, `linkTicket`, ID 토큰, nonce, 쿠키를 URL·로그·스크린샷에 남기지 않습니다.
 
 ## 실패 시와 되돌리기
 
@@ -73,6 +77,6 @@ curl -fsS --max-time 10 -D - -o /dev/null https://smart-planner.duckdns.org/ |
 | 컨테이너는 `SET`인데 서버 설정이 꺼져 있거나 달라요 | `/version.json`의 빌드, 실제 서비스의 `env_file`, 공개 ID 일치 여부를 확인합니다. 서버 설정만 바꾸고 앱을 재생성하지 않았는지도 확인합니다. |
 | 설정은 켜졌는데 버튼이나 팝업이 안 열려요 | JavaScript 원본의 스킴·도메인·포트, 브라우저의 팝업·콘텐츠 차단, CSP·COOP 중복을 확인합니다. Google 장애·스크립트 차단 때도 이메일 로그인은 남겨 둡니다. |
 | 팝업 이후 인증이 실패해요 | 프런트와 백엔드의 클라이언트 ID 불일치, Google 공개 서명 키를 받을 수 있는 서버의 HTTPS 송신·DNS, 서버 시각을 확인합니다. 서명·발급자·대상·만료·nonce 검증을 끄지 않습니다. 여러 사람이 같은 IP에서 동시에 시도해 429가 나면 잠시 기다립니다. |
-| 기존 회원인데 연결이 필요하다고 해요 | 오류로 간주해 DB를 고치지 않습니다. 기존 플래너 계정에 먼저 로그인하고 동일 이메일로 연결합니다. |
+| 연결 확인에 실패해요 | Google 비밀번호가 아닌 기존 플래너 비밀번호로 다시 시도합니다. 오입력 제한(429)이 걸리면 안내 시간만큼 기다리고, 확인권이 만료되거나 세션이 바뀌면 Google 로그인부터 다시 시작합니다. |
 
 **기능만 끄기:** `planner.env`의 `GOOGLE_CLIENT_ID`만 비우거나 지우고 위의 앱 재생성과 꺼짐 확인을 반복합니다. 기존 이메일 방식과 데이터는 삭제되지 않습니다. 단, Google로만 가입해 사용할 비밀번호가 없는 회원은 Google을 끄면 새로 로그인할 수 없으므로 장애 안내·복구 계획을 먼저 준비합니다. jar나 Nginx 자체의 문제라면 [기존 되돌리기 절차](deploy.md#되돌리기)와 보관한 Nginx 설정본을 사용합니다. 연결 정보를 지우거나 DB를 초기화하는 방식으로 되돌리지 않습니다.

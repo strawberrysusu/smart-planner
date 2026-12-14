@@ -1,7 +1,7 @@
 // 이 파일 한눈에 보기: GoogleAuth.tsx
 //
 // Google 버튼이 준비되는 과정이에요. 같은 부품을 두 화면에서 서로 다른 목적으로 사용해요.
-// LoginForm → purpose가 login이면 로그인하거나 새 계정을 만들어요. 이미 있는 이메일은 설정에서 연결해야 해요.
+// LoginForm → purpose가 login이면 로그인하거나 새 계정을 만들어요. 이미 있는 이메일은 기존 비밀번호를 확인한 뒤 연결해요.
 // SettingsPage → purpose가 link이면 로그인한 회원의 계정에 Google을 연결해요. 새 로그인으로 바꾸지 않아요.
 //
 // 순서를 따라가 보세요. ① 설정을 확인해요. ② 사용자가 눌렀을 때만 Google 도구를 불러와요.
@@ -9,16 +9,24 @@
 // 확인 자료(credential)를 서버에 보내요. 진위와 회원 일치 여부는 auth/GoogleAuthController 쪽에서 검사해요.
 // 설정이 꺼져 있으면 안내만 보이고 ②로 가지 않아요. 이 경우 이메일 로그인을 사용할 수 있어요.
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { getCurrentUserId, googleConfig, googleLink, googleLogin, googleNonce, googleStatus, type User } from './api'
+import { useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react'
+import { getCurrentUserId, googleConfig, googleConfirm, googleLink, googleLogin, googleNonce, googleStatus,
+  type ApiResult, type GoogleLinkChallenge, type User } from './api'
 import { loadGoogleIdentity, renderGooglePopup } from './googleIdentity'
 import { GoogleEntryButton, UnavailableGoogleLogin } from './GoogleLoginEntry'
 
 // |로 나눈 두 가지 입력 중 어느 것을 쓸지는 purpose로 구별해요. 로그인에는 체크 값과 결과를 받을 함수가 필요하고
 // 연결에는 어떤 회원의 설정 창인지 나타낼 번호가 필요해요. 타입은 실수로 두 가지를 섞어 쓰는 걸 줄여 줘요.
-type Props = { purpose: 'login'; rememberMe: boolean; onLoggedIn: (user: User) => void; onBusyChange: (busy: boolean) => void }
+export type GoogleLoginState = 'idle' | 'sending' | 'confirm' | 'confirming'
+type Props = { purpose: 'login'; rememberMe: boolean; onLoggedIn: (user: User) => void; onLoginState: (state: GoogleLoginState) => boolean }
   | { purpose: 'link'; userId: number }
-type Stage = 'idle' | 'preparing' | 'ready' | 'sending' | 'error' | 'linked'
+type Stage = GoogleLoginState | 'preparing' | 'ready' | 'error' | 'linked'
+
+function loggedInUser(result: ApiResult<User>) {
+  const user = result.data
+  return result.ok && result.status === 200 && user && Number.isSafeInteger(user.id)
+    && typeof user.email === 'string' && typeof user.nickname === 'string' ? user : null
+}
 
 export default function GoogleAuth(props: Props) {
   const [clientId, setClientId] = useState<string | null>(null)
@@ -28,6 +36,10 @@ export default function GoogleAuth(props: Props) {
   // 서버로 보내는 중 sending 순으로 바뀌어요. 연결이 끝나면 linked, 실패하면 error를 통해 재시도 버튼을 보여 줘요.
   const [stage, setStage] = useState<Stage>('idle')
   const [error, setError] = useState('')
+  const [challenge, setChallenge] = useState<GoogleLinkChallenge | null>(null)
+  const password = useRef<HTMLInputElement>(null)
+  const submitting = useRef(false)
+  const section = useRef<HTMLElement>(null)
   // host.current는 아래 div의 실제 화면 요소를 가리켜요. 구글 도구가 버튼을 그릴 자리예요.
   // generation은 발급한 시도 번호, latest는 가장 최근 화면에서 받은 값이에요. 화면을 다시 그려도 번호를 유지해요.
   const host = useRef<HTMLDivElement>(null)
@@ -37,6 +49,9 @@ export default function GoogleAuth(props: Props) {
   // 팝업을 연 후 변경한 로그인 유지 값도 반영한다. 이전 화면·버튼의 콜백은 무효다.
   useLayoutEffect(() => { latest.current = props })
   useLayoutEffect(() => () => { generation.current++ }, [expectedId])
+  useLayoutEffect(() => {
+    if (stage === 'confirm') password.current?.focus()
+  }, [stage])
 
   useEffect(() => {
     let active = true
@@ -70,7 +85,7 @@ export default function GoogleAuth(props: Props) {
   }, [expectedId, reload])
 
   async function start() {
-    if (!clientId || !host.current || getCurrentUserId() !== expectedId) return
+    if (!clientId || !host.current || submitting.current || getCurrentUserId() !== expectedId) return
     // 처음 누르면 1번, 새로 시도하면 2번이에요. 뒤늦게 1번 팝업에서 답이 와도 current()가 거짓이면 버려요.
     // ++가 앞에 있어 번호를 먼저 1 늘린 뒤 변수에 담아요. current는 그때의 seq를 기억하는 작은 함수예요.
     const seq = ++generation.current
@@ -89,21 +104,32 @@ export default function GoogleAuth(props: Props) {
     // 아래에서 renderGooglePopup에 넘겨 두는 콜백이에요. 여기 정의했다고 바로 로그인되지는 않아요.
     // 연결 성공(204)에는 응답 본문이 없어요. 로그인 성공(200)은 받은 회원 정보를 부모 화면에 전달해야 해요.
     async function accept(credential: string) {
-      if (!current()) return
+      if (!current() || submitting.current) return
       if (!credential) return fail('Google 계정 확인을 마치지 못했어요. 다시 시도해 주세요.')
+      const context = latest.current
+      if (context.purpose === 'login' && !context.onLoginState('sending')) return
+      submitting.current = true
       setStage('sending')
       host.current?.replaceChildren()
-      const context = latest.current
       if (context.purpose === 'login') {
-        context.onBusyChange(true)
         const result = await googleLogin(credential, context.rememberMe)
         if (!current()) return
-        context.onBusyChange(false)
-        if (result.ok && result.data !== null) context.onLoggedIn(result.data)
-        else fail(result.message || 'Google 로그인에 실패했어요.')
+        submitting.current = false
+        if (result.challenge) {
+          generation.current++
+          setChallenge(result.challenge)
+          setStage('confirm')
+          context.onLoginState('confirm')
+          return
+        }
+        context.onLoginState('idle')
+        const user = loggedInUser(result)
+        if (user) context.onLoggedIn(user)
+        else fail(result.code === 'GOOGLE_LINK_REQUIRED' ? 'Google 인증을 다시 시작해 주세요.' : result.message || 'Google 로그인에 실패했어요.')
       } else {
         const result = await googleLink(credential)
         if (!current()) return
+        submitting.current = false
         if (result.ok && result.status === 204) setStage('linked')
         else fail(result.message || 'Google 계정을 연결하지 못했어요.')
       }
@@ -123,6 +149,51 @@ export default function GoogleAuth(props: Props) {
     }
   }
 
+  function endConfirmation(message = '') {
+    if (props.purpose !== 'login' || submitting.current) return
+    generation.current++
+    if (password.current) password.current.value = ''
+    setChallenge(null)
+    setError(message)
+    setStage(message ? 'error' : 'idle')
+    props.onLoginState('idle')
+    section.current?.focus()
+  }
+
+  async function confirm(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const input = password.current
+    if (props.purpose !== 'login' || !challenge || !input || submitting.current || getCurrentUserId() !== null) return
+    if (!input.value) {
+      setError('기존 비밀번호를 입력해 주세요.')
+      input.focus()
+      return
+    }
+    submitting.current = true
+    const seq = ++generation.current
+    setError('')
+    setStage('confirming')
+    props.onLoginState('confirming')
+    const request = googleConfirm(challenge.linkTicket, input.value, props.rememberMe)
+    input.value = ''
+    const result = await request
+    if (seq !== generation.current || getCurrentUserId() !== null) return
+    submitting.current = false
+    const user = loggedInUser(result)
+    if (user) {
+      endConfirmation()
+      props.onLoggedIn(user)
+    } else if (result.status === 401 && result.code === 'GOOGLE_PASSWORD_INVALID') {
+      setError('비밀번호가 올바르지 않아요. 기존 펜타스크 비밀번호를 다시 입력해 주세요.')
+      setStage('confirm')
+      props.onLoginState('confirm')
+    } else {
+      const reason = result.code === 'GOOGLE_LINK_EXPIRED' ? '연결 확인 시간이 지났어요.'
+        : result.status === 429 ? '시도가 너무 많아요. 잠시 후에' : '연결을 완료하지 못했어요.'
+      endConfirmation(`${reason} Google 인증을 다시 시작해 주세요.`)
+    }
+  }
+
   // JSX의 {조건 && 화면}은 조건이 참일 때만 그려요. 아래에서 ready일 때는 우리가 만든 진입 버튼을 숨기고
   // host 자리에 Google이 실제로 그린 버튼을 남겨요. reload를 올리면 같은 계정에서도 설정을 다시 확인해요.
   const link = props.purpose === 'link'
@@ -132,13 +203,36 @@ export default function GoogleAuth(props: Props) {
       : <UnavailableGoogleLogin hint={configError} error retry={retry} />
   }
   if (!clientId) return link ? null : <UnavailableGoogleLogin hint={clientId === null ? 'Google 로그인 사용 여부를 확인하고 있어요.' : '지금은 Google 로그인을 사용할 수 없어요. 이메일로 로그인해 주세요.'} />
+  if (challenge && !link) {
+    const sending = stage === 'confirming'
+    return (
+      <section ref={section} tabIndex={-1} className="google-auth" aria-label="Google 로그인">
+        <p id="google-confirm-help">
+          <strong style={{ overflowWrap: 'anywhere' }}><bdi>{challenge.email}</bdi></strong><br />
+          Google에서 확인한 이메일로 가입된 펜타스크 계정이 있어요. Google 비밀번호가 아닌 기존 펜타스크 비밀번호를 입력해 주세요.
+        </p>
+        <form onSubmit={confirm} noValidate>
+          <label>
+            기존 비밀번호
+            <input type="password" ref={password} autoComplete="current-password" required disabled={sending}
+              style={{ minWidth: 0, fontSize: '1rem' }} aria-invalid={!!error}
+              aria-describedby={error ? 'google-confirm-help google-confirm-error' : 'google-confirm-help'} />
+          </label>
+          {error && <p id="google-confirm-error" className="error" role="alert">{error}</p>}
+          {sending && <p role="status">비밀번호를 확인하고 있어요.</p>}
+          <button type="submit" disabled={sending}>연결하고 로그인</button>
+          <button type="button" className="btn-secondary" disabled={sending} onClick={() => endConfirmation()}>취소</button>
+        </form>
+      </section>
+    )
+  }
   return (
-    <section className={link ? 'panel google-auth' : 'google-auth'} aria-label={link ? 'Google 계정 연결' : 'Google 로그인'}>
+    <section ref={section} tabIndex={-1} className={link ? 'panel google-auth' : 'google-auth'} aria-label={link ? 'Google 계정 연결' : 'Google 로그인'}>
       {link && <h2>Google 계정 연결</h2>}
       {!link && stage !== 'ready' && <GoogleEntryButton onClick={start} disabled={stage !== 'idle'} />}
       <div className="google-button-host" ref={host} />
       {stage !== 'linked' && <p className="sub small">{link ? '현재 회원과 이메일이 같은 본인 Google 계정을 선택하세요. 연결해도 기존 비밀번호는 바뀌지 않아요.'
-        : '처음이면 Google 계정으로 가입돼요. 기존 이메일 회원은 먼저 비밀번호로 로그인한 뒤 설정에서 연결하세요.'}</p>}
+        : '처음이면 Google 계정으로 가입돼요. 같은 이메일로 가입했다면 기존 펜타스크 비밀번호를 확인한 뒤 연결할 수 있어요.'}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {stage === 'linked' ? <p role="status">Google 계정이 연결되어 있어요.</p> : <>
         {stage === 'preparing' && <p role="status">Google 버튼을 준비하고 있어요.</p>}

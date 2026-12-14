@@ -112,12 +112,12 @@ public class WebConfig implements WebMvcConfigurer {
         this.idleLimit = idleLimit;
     }
 
-    // 로그인 없이 부를 수 있는 주소 목록이에요. 가입, 로그인, Google 쪽 네 주소가 들어 있어요.
+    // 로그인 없이 부를 수 있는 주소 목록이에요. 가입, 로그인, Google 쪽 공개 주소가 들어 있어요.
     // 이 주소들은 아래에서 문지기 2, 3, 4 의 검사 대상에서 빠져요.
     // 로그인하기 전에 불러야 하는 주소라서, 여기에도 로그인 확인을 하면 아무도 들어올 수 없어요.
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
     private static final String[] PUBLIC_AUTH = { "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
-            "/api/auth/google/nonce", "/api/auth/google/login" };
+            "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm" };
 
     // 구글 계정 연결과 브라우저 저장용 키 요청에는 화면에서 보고 있는 회원 번호가 꼭 필요해요.
     private static final String[] STRICT_ACCOUNT = { "/api/auth/google/link", "/api/auth/local-key" };
