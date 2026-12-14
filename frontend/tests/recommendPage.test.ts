@@ -161,3 +161,13 @@ test('중복 오류로 목록을 다시 받아도 입력한 제목과 오류 안
   assert.equal(input().disabled, false)
   assert.match(doc.querySelector('[role=alert]')!.textContent, /이미 같은 항목이 있습니다/)
 })
+
+test('기본 음식과 직접 입력한 항목 모두 그림이나 번호 없이 이름만 표시한다', async t => {
+  const titles = ['김치찌개', '바질 크림 파스타']
+  await mount(t, list(titles.map((title, id) => ({ id: id + 1, title }))))
+  for (const selector of ['.rw-caption', '.rw-items li']) {
+    const rows = [...doc.querySelectorAll(selector)]
+    assert.deepEqual(rows.map(row => row.textContent.trim()), titles)
+    for (const row of rows) assert.equal(row.querySelector('img, .rw-thumb, .rw-food'), null)
+  }
+})

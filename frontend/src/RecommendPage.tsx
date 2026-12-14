@@ -4,7 +4,6 @@ import { letterLimit } from './letters'
 import { landingAngle, pickIndex } from './roulette'
 import type { RecommendCategory, RecommendData, RecommendItem } from './types'
 import RouletteWheel from './RouletteWheel'
-import FoodArt from './FoodArt'
 import './RecommendPage.css'
 
 function keepCategory(previous: number | null, categories: RecommendCategory[]) {
@@ -163,9 +162,8 @@ function RecommendPage() {
               ))}
             </div>
             <ul className="rw-items" key={category.id} ref={list} aria-label={category.name}>
-              {category.items.map((item, i) => (
+              {category.items.map(item => (
                 <li key={item.id} className={winner?.id === item.id ? 'rw-selected' : ''}>
-                  <span className="rw-thumb" aria-hidden="true"><FoodArt title={item.title} /><span>{i + 1}</span></span>
                   <span className="rw-name" dir="auto">{item.title}</span>
                   <button type="button" className="rw-remove" aria-label={`${item.title} 지우기`} disabled={locked}
                     onClick={() => change('DELETE', `/api/recommend/items/${item.id}`, undefined, `${item.title} 삭제 완료`)}>
