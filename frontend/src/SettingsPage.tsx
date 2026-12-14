@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, type User } from './api'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
+import LanguageSettings from './LanguageSettings'
 import GoogleAuth from './GoogleAuth'
 import InterviewPage from './InterviewPage'
 import { useNicknameInput } from './useNicknameInput'
@@ -55,7 +56,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuPro
       <h1 id="settings-title">설정</h1>
       <button type="button" className="settings-row" onClick={() => setView('account')}>
         <span className="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
-        <span>계정 및 달력 설정<small>프로필, 비밀번호, 알림, 라벨 관리</small></span>
+        <span>계정 및 달력 설정<small>언어, 프로필, 비밀번호, 알림, 라벨 관리</small></span>
         <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
       </button>
       <h2 id="learning-title">학습</h2>
@@ -178,6 +179,7 @@ function AccountSettings({ onMeChange, onBack }: Props) {
 
       {data !== null && (
         <div className="settings">
+          <LanguageSettings />
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm />
           <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />
