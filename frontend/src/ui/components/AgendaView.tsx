@@ -1,0 +1,190 @@
+import { useLayoutEffect, useMemo, useRef } from 'react'
+import { koreanDate } from '../../dates'
+import { getKoreanDay } from '../../krCalendarDays'
+import type { CalendarEvent, MemberConfig } from '../types/calendar'
+import { agendaInProgress, monthAgenda, nextAgendaSlice } from '../utils/agenda'
+import { lastCalendarDay } from '../utils/calendarBands'
+import { formatEventSchedule, formatSliceTime, formatYearMonth, getEventColorClasses, getPrimaryMemberConfig } from '../utils/calendarUtils'
+import { minuteClock, type EventDaySlice } from '../utils/eventDay'
+import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu'
+import { useSeoulClock } from './useSeoulClock'
+import { swatches } from '../../labelColors'
+import './AgendaView.css'
+
+interface AgendaViewProps {
+  selectedDate: string
+  onSelectDate: (iso: string) => void
+  events: CalendarEvent[]
+  selectedEventId?: string | null
+  onSelectEvent?: (event: CalendarEvent, iso: string) => void
+  onOpenEventMenu?: OpenEventMenu
+  onCreateOnDate?: (iso: string) => void
+  members?: MemberConfig[]
+  showHolidays?: boolean
+  readOnly?: boolean
+  flushBottom?: boolean
+  today?: string
+}
+
+const muted = 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+const action = 'inline-flex min-h-10 items-center justify-center gap-1 rounded-full px-2 @sm:px-3 text-xs font-semibold hover:bg-light-surface-container dark:hover:bg-dark-surface-container'
+
+// 월을 넘어가도 원본 시작일부터 세고, 자정 종료는 마지막으로 실제 점유한 날에 마쳐요.
+function agendaPeriod({ event, date }: EventDaySlice) {
+  const last = lastCalendarDay(event)
+  if (last <= event.date) return null
+  const day = (Date.parse(date) - Date.parse(event.date)) / 86400000 + 1
+  const part = date === event.date ? 'start' : date === last ? 'end' : 'middle'
+  return { part, label: `${day}일차${part === 'end' ? ' · 마지막 날' : ''}` }
+}
+
+export function AgendaView({
+  selectedDate, onSelectDate, events, selectedEventId, onSelectEvent, onOpenEventMenu, onCreateOnDate,
+  members, showHolidays = true, readOnly = false, flushBottom = false, today: todayOverride,
+}: AgendaViewProps) {
+  const clock = useSeoulClock()
+  const today = todayOverride ?? clock.date
+  const month = selectedDate.slice(0, 7)
+  const { days, count } = useMemo(() => monthAgenda(events, month), [events, month])
+  const next = nextAgendaSlice(days, selectedDate, today, clock.minuteOfDay)
+  const nextTime = next && (next.date > next.event.date ? '이어짐' : next.event.isAllDay ? '종일' : minuteClock(next.startMinute))
+  const quickMenu = useEventQuickMenu(readOnly ? undefined : onOpenEventMenu)
+  const create = readOnly ? undefined : onCreateOnDate
+  const list = useRef<HTMLDivElement>(null)
+  const anchor = useRef<HTMLElement>(null)
+  const nextButton = useRef<HTMLButtonElement>(null)
+  const firstButton = useRef<HTMLButtonElement>(null)
+  const anchorDate = days.find(day => day.iso >= selectedDate)?.iso
+
+  // 선택일에 일정이 없으면 그 뒤 첫 날짜를 보여 줘요. 바깥 페이지나 상세 패널은 스크롤하지 않아요.
+  useLayoutEffect(() => {
+    if (list.current) list.current.scrollTop = anchor.current?.offsetTop ?? 0
+  }, [anchorDate, selectedDate])
+
+  function jump(button: HTMLButtonElement | null) {
+    if (!list.current || !button) return
+    button.focus({ preventScroll: true })
+    list.current.scrollTop = button === firstButton.current ? 0 : Math.max(0, button.offsetTop - 56)
+  }
+
+  const monthName = formatYearMonth(selectedDate)
+  const addLabel = `${koreanDate(selectedDate)} 일정 추가`
+  if (!count) {
+    return (
+      <section aria-label={`${monthName} 일정 목록`} className="flex-1 min-h-0 overflow-y-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface">
+        <div className="flex min-h-full flex-col items-center justify-center gap-3 py-10 px-4 text-center">
+          <span aria-hidden="true" className={`material-symbols-outlined text-4xl ${muted}`}>event_note</span>
+          <h2 className="text-sm font-semibold">{Number(month.slice(5))}월에 표시할 일정이 없어요</h2>
+          {create && (
+            <button type="button" aria-label={addLabel} onClick={() => create(selectedDate)}
+              className="mt-1 min-h-11 rounded-full px-5 text-sm font-semibold bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink">
+              {Number(selectedDate.slice(8))}일에 일정 추가
+            </button>
+          )}
+        </div>
+      </section>
+    )
+  }
+
+  return (
+    <section aria-label={`${monthName} 일정 목록`} className="@container flex min-h-0 min-w-0 flex-1 flex-col bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface">
+      <header className="border-b border-light-outline-variant/70 dark:border-dark-outline-variant">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-1 px-3 py-1.5 @lg:px-6">
+          <h2 className="mr-auto text-sm font-semibold tabular-nums">일정 {count}건</h2>
+          <button type="button" className={`${action} ${muted}`} onClick={() => jump(firstButton.current)}>월 처음</button>
+          {next && (
+            <button type="button" className={`${action} bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary`}
+              aria-label={`${selectedDate === today ? '다음 일정' : '선택일부터 첫 일정'}: ${next.event.title}, ${koreanDate(next.date)} ${nextTime}`}
+              title={selectedDate === today ? '다음 일정으로 이동' : `${koreanDate(selectedDate)}부터 첫 일정으로 이동`}
+              onClick={() => jump(nextButton.current)}>
+              {selectedDate === today && '다음 ·'}
+              <span className="tabular-nums">{Number(next.date.slice(8))}일 {nextTime}</span>
+              <span aria-hidden="true" className="material-symbols-outlined text-base">arrow_forward</span>
+            </button>
+          )}
+          {create && !days.some(day => day.iso === selectedDate) && (
+            <button type="button" aria-label={addLabel} title={addLabel} className={`${action} ${muted}`} onClick={() => create(selectedDate)}>
+              <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>
+            </button>
+          )}
+        </div>
+      </header>
+      <div ref={list} className={`relative min-h-0 flex-1 overflow-y-auto ${flushBottom ? '' : 'pb-6'}`}>
+        <div className="mx-auto max-w-4xl px-3 @lg:px-6">
+          {days.map(({ iso, slices }, index) => {
+            const { holiday, isRed } = getKoreanDay(iso, showHolidays)
+            const date = koreanDate(iso)
+            const isToday = iso === today
+            const selected = iso === selectedDate
+            return (
+              <section key={iso} ref={iso === anchorDate ? anchor : null} aria-label={date}
+                className="border-b border-light-outline-variant/70 dark:border-dark-outline-variant last:border-0 pb-3 pt-2 @2xl:grid @2xl:grid-cols-[11rem_minmax(0,1fr)] @2xl:gap-4 @2xl:py-4">
+                <div className="flex items-start justify-between gap-1">
+                  <h3 className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 pb-1">
+                    <button type="button" ref={index === 0 ? firstButton : null} aria-label={date}
+                      aria-pressed={selected} aria-current={isToday ? 'date' : undefined} onClick={() => onSelectDate(iso)}
+                      className={`flex min-h-11 items-center gap-2 rounded-full pr-1 text-xs font-semibold ${isRed ? 'kr-red-date' : muted}`}>
+                      <span className={`grid size-9 place-items-center rounded-full text-lg tabular-nums ${isToday
+                        ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${isRed ? 'kr-red-date-filled' : ''}`
+                        : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${isRed ? 'kr-red-date' : 'text-light-on-surface dark:text-dark-on-surface'}`
+                          : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
+                        {Number(iso.slice(8))}
+                      </span>
+                      {date.split(' ').at(-1)}
+                      {isToday && <span>오늘</span>}
+                    </button>
+                    {holiday && <span className="kr-red-date text-xs">{holiday}</span>}
+                  </h3>
+                  {create && (
+                    <button type="button" aria-label={`${date} 일정 추가`} title={`${date} 일정 추가`} onClick={() => create(iso)}
+                      className={`${action} size-11 shrink-0 ${muted}`}>
+                      <span aria-hidden="true" className="material-symbols-outlined text-lg">add</span>
+                    </button>
+                  )}
+                </div>
+                <ul className="flex min-w-0 flex-col gap-1.5">
+                  {slices.map(slice => {
+                    const { event } = slice
+                    const member = readOnly && members ? getPrimaryMemberConfig(event, members) : null
+                    const active = selected && selectedEventId === event.id
+                    const running = agendaInProgress(slice, today, clock.minuteOfDay)
+                    const status = running ? '진행 중' : slice === next && selectedDate === today ? '다음' : null
+                    const schedule = formatEventSchedule(event)
+                    const period = agendaPeriod(slice)
+                    const continued = iso > event.date
+                    const accent = continued && swatches[event.eventColor || event.customLabelColor || '']
+                    // 전달부터 이어진 일정은 이번 달 첫날에도 전체 기간을 한 번 보여 줘요.
+                    const showRange = period && (!continued || index === 0)
+                    const endTime = period?.part === 'end' && !event.isAllDay && !showRange && `${minuteClock(slice.endMinute)} 종료`
+                    const meta = [endTime, status, member?.name].filter(Boolean).join(' · ')
+                    const joinNext = period && slice === slices.at(-1) && days[index + 1]?.slices[0].event.id === event.id
+                    return (
+                      <li key={event.id} className={joinNext ? '@2xl:flex @2xl:flex-1' : undefined}>
+                        <button type="button" ref={slice === next ? nextButton : null} {...quickMenu(event)}
+                          title={`${event.title} · ${schedule}`} aria-current={active ? 'true' : undefined}
+                          data-agenda-part={period?.part} data-join-next={joinNext || undefined}
+                          style={accent ? { '--agenda-accent': accent, color: 'inherit' } as React.CSSProperties : undefined}
+                          onClick={() => { onSelectDate(iso); onSelectEvent?.(event, iso) }}
+                          className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${getEventColorClasses(event).compactCard} ${active ? 'ring-2 ring-light-ink dark:ring-dark-ink' : ''}`}>
+                          <span className="sr-only">{date} {period && `${formatSliceTime(slice)} `}</span>
+                          <span className="shrink-0 w-[6.7rem] text-xs font-semibold tabular-nums break-keep">{period?.label ?? formatSliceTime(slice)}</span>
+                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                            <span className={`block text-sm ${continued ? 'font-medium' : 'font-semibold'}`}>{event.title}</span>
+                            {continued && <span className="sr-only">전날부터 이어지는 일정</span>}
+                            {showRange && <span className="block text-xs mt-0.5 text-pretty break-keep">{schedule}</span>}
+                            {meta && <span className="block text-xs mt-0.5">{meta}</span>}
+                          </span>
+                          {onSelectEvent && !continued && <span aria-hidden="true" className="hidden @sm:block material-symbols-outlined text-lg shrink-0">chevron_right</span>}
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )
+          })}
+        </div>
+      </div>
+    </section>
+  )
+}

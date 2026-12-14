@@ -1,5 +1,31 @@
 # 화면 문구 — 목표, 룰렛(추천), 면접 연습
 
+## 목표, 추천, 면접 연습은 어디에서 열까요?
+
+[SidebarContent.tsx](../../../frontend/src/ui/components/SidebarContent.tsx)에서 `더 보기`를 찾아요. `['interview', '면접 연습', 'record_voice_over']`처럼 기능을 구분할 이름, 화면에 보여 줄 말, 그림 이름이 차례로 들어 있어요. [PlannerApp.tsx](../../../frontend/src/PlannerApp.tsx)의 `featurePanel`이 선택한 이름에 맞춰 내용을 열어요. 메뉴에 적힌 이름과 열린 창의 제목을 각각 확인하세요.
+
+| 확인할 장면 | 찾아볼 글자 | 문장이 만들어지는 곳 |
+| --- | --- | --- |
+| 목표를 추가한 직후 | `목표를 만들었어요.` | [GoalsPage.tsx](../../../frontend/src/GoalsPage.tsx)가 방금 입력한 제목을 문장 앞에 붙여요. |
+| 목표 날짜까지 남은 날 | `dDayText` | [goals.ts](../../../frontend/src/goals.ts)에서 한국 날짜를 기준으로 `D-1`, `D-day`, `1일 지남`을 구분해요. 날짜가 없을 때의 `날짜 없음`은 목표 화면에 있어요. |
+| 추천을 뽑은 뒤 | `오늘 일정에 넣기` | [RecommendPage.tsx](../../../frontend/src/RecommendPage.tsx)에 입력 구역 제목과 실제 단추 두 곳이 있어요. 두 곳이 같은 동작을 가리키는지 읽어 보세요. |
+| 면접 질문 목록 | `저장하지 않은 글 있음` | [InterviewPage.tsx](../../../frontend/src/InterviewPage.tsx)에서 열지 않은 질문에 남은 초안을 알려줘요. |
+| 면접 연습 중 | `다 말했어요`, `그만두기`, `답 저장` | [InterviewPractice.tsx](../../../frontend/src/InterviewPractice.tsx)에서 타이머로 횟수를 남기는 일과 입력한 답을 저장하는 일을 따로 처리해요. |
+
+### 문장 속 숫자는 어떻게 바뀔까요?
+
+- 목표일을 12월 10일로 정했다면 9일은 `D-1`, 당일은 `D-day`, 11일은 `1일 지남`이에요. [goals.test.ts](../../../frontend/tests/goals.test.ts)의 `dDayText`를 보면 컴퓨터 날짜를 바꾸지 않고도 세 가지를 비교할 수 있어요.
+- 면접 연습 시간 90초를 찾으려면 [practice.ts](../../../frontend/src/practice.ts)의 `durationText`를 열어 봐요. 숫자 90을 ‘1분 30초’로 바꾸는 곳이에요. ‘연습 시작’ 문구와 계산한 시간이 합쳐져 버튼에 나타나요.
+
+**혼자 확인하기**. [InterviewPractice.tsx](../../../frontend/src/InterviewPractice.tsx)에서 `이번 연습은 세지 않아요`와 `답을 저장했어요`가 나오는 조건을 비교해 봐요. 타이머를 멈추는 동작이 글까지 저장했다고 오해하게 만들지 않는지 확인해요.
+
+[문구 검색과 테스트 확인 방법으로 돌아가기](README.md)
+
+<details>
+<summary>처음 조사한 표와 팀 제안 펼치기</summary>
+
+> 아래는 당시의 화면과 줄 번호를 남긴 기록이에요. 표시된 문구와 테스트 이름은 현재 코드에서 다시 확인하세요.
+
 2026-12-09에 코드에서 모음
 
 - 화면 코드는 `frontend/src/`, 서버 코드는 `src/main/java/com/planner/` 아래에 있다.
@@ -171,3 +197,5 @@
 - 룰렛 화면의 메뉴·제목은 "추천"이고 서버 오류는 "추천 항목", 화면 칸은 "항목"이라 부르는 이름이 섞여 있다.
 - 지우기를 누르면 목표·면접 질문은 확인 창이 뜨지만, 룰렛 항목은 바로 지워진다. (문구가 아니라 동작 차이라 참고로만 적는다.)
 - 알림 안의 이름은 대부분 작은따옴표('...')로 감싸는데, 일정 넣기 알림만 큰따옴표("...")를 쓴다.
+
+</details>

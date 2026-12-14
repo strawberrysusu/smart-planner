@@ -1,0 +1,52 @@
+/* 날짜별 라벨 높이가 달라도 같은 주의 기간 막대는 한 줄에 놓아요. */
+.month-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-rows: auto auto 1fr;
+  min-height: 96px;
+}
+.month-cell {
+  min-width: 0;
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  align-items: start;
+}
+.month-week > .calendar-bands { grid-area: 2 / 1 / 3 / -1; z-index: 1; }
+.calendar-bands {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  grid-auto-rows: 28px;
+  row-gap: 3px;
+  pointer-events: none;
+}
+.calendar-band {
+  position: relative;
+  pointer-events: auto;
+  min-width: 0;
+  margin-inline: 3px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  container-type: inline-size;
+}
+.calendar-band.from-previous { margin-left: 0; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.calendar-band.into-next { margin-right: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.calendar-band.is-focused { outline: 1px solid currentColor; outline-offset: -1px; }
+.calendar-band-caption, .calendar-band-targets { position: absolute; inset: 0; }
+.calendar-band-caption { pointer-events: none; display: flex; align-items: center; gap: 5px; padding-inline: 7px; }
+.calendar-band-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calendar-band-time { font-size: 10px; font-variant-numeric: tabular-nums; opacity: .86; white-space: nowrap; }
+.calendar-band-edge { font-size: 17px; font-weight: bold; line-height: 1; }
+.calendar-band-targets { display: grid; }
+.calendar-band-day { cursor: pointer; background: transparent; border-radius: 4px; min-width: 0; }
+.calendar-band-day:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+.calendar-band-day:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.week-bands { grid-column: 2 / -1; min-width: 0; max-height: 18dvh; overflow-y: auto; padding-block: 4px; }
+.week-bands .calendar-band-name { position: sticky; left: calc(var(--week-scroll-x, 0px) + 8px); }
+.week-bands .calendar-band-member { display: none; }
+@container (width < 170px) { .calendar-band-time, .calendar-band-member { display: none; } }
+@container (width < 88px) { .calendar-band-caption { padding-inline: 2px; gap: 1px; font-size: 11px; } }
+@media (min-width: 64rem) { .month-week { min-height: 116px; } }

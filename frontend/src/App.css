@@ -1,3 +1,10 @@
+/* 이 파일 한눈에 보기: App.css
+   LoginForm.tsx의 className="card"를 찾고 아래 .card와 연결해 보세요. 점은 그 클래스가 붙은 요소를 고르라는 뜻이에요.
+   .card h1은 그 안의 큰 제목만 골라요. 중괄호 속에는 속성 이름과 값을 적어요. px은 화면 길이를 재는 단위예요.
+   margin은 테두리 바깥 간격이고 padding은 내용과 테두리 사이의 안쪽 여백이에요. var(--surface)는 정해 둔 색을 가져와요.
+   아래에도 같은 선택자가 있을 수 있어요. 적용 우선순위가 같으면 나중에 쓴 값이 이겨요. 맨 아래 .card 규칙도 같이 확인해요.
+   이전 달력과 메뉴의 규칙도 남아 있어요. 현재 월간 달력 모양은 ui/components/MonthView.tsx의 className도 살펴보세요. */
+
 /* ========== 로그인·가입 화면 (가운데 카드 하나) ========== */
 
 .card {
@@ -14,6 +21,7 @@
   font-size: 28px;
 }
 
+/* flex는 자식들을 순서대로 정렬하는 방법이에요. column은 세로로 쌓고, gap은 항목 사이 간격을 지정해요. */
 .card form {
   display: flex;
   flex-direction: column;
@@ -32,6 +40,7 @@
   cursor: pointer;
 }
 
+/* :disabled는 버튼을 누를 수 없는 동안에만 적용돼요. 실제 비활성 처리는 화면 코드의 disabled가 맡아요. */
 .card button:disabled {
   opacity: 0.6;
   cursor: default;
@@ -267,7 +276,8 @@ button:disabled {
   color: var(--accent);
 }
 
-/* PC: 왼쪽에 세로로 선 메뉴 */
+/* 아래 @media는 화면 폭 조건에 맞을 때만 안쪽 규칙을 적용해요. 창 너비를 바꿔 보면 차이를 볼 수 있어요.
+   예전 메뉴의 배치예요. 현재 로그인 뒤 사이드바는 ui/components/SidebarContent.tsx에 있어요. */
 @media (min-width: 768px) {
   .app {
     display: flex;
@@ -435,9 +445,13 @@ button:disabled {
   background: var(--accent);
 }
 
-.cell.outside .cell-day {
+.cell.outside .cell-day:not(.kr-red-date) {
   color: #8a909c;
 }
+
+/* This older month grid uses light surfaces even inside the dark planner. */
+.month .kr-red-date { color: #ad2637; }
+.month .cell-day.today.kr-red-date { color: #ffb3b8; background: #571525; }
 
 /* 날짜 칸 안의 라벨 */
 .tag {
@@ -825,6 +839,82 @@ a.menu-item {
 
 /* ========== 설정 ========== */
 
+.feature-shell:has(.settings-menu) {
+  background: var(--color-light-surface-container-low);
+  color: var(--color-light-on-surface);
+}
+
+.settings-menu {
+  width: min(100%, 520px);
+  margin: 0 auto;
+}
+
+.settings-menu small,
+.settings-menu h2 {
+  color: var(--color-light-on-surface-variant);
+  font-size: 14px;
+}
+
+.settings-menu h1 {
+  margin: 12px 0 20px;
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.settings-menu h2 {
+  margin: 24px 0 8px 4px;
+}
+
+.settings-menu small {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+}
+
+.settings-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: var(--color-light-surface-container-lowest);
+  border-radius: 14px;
+  font-size: 16px;
+  text-align: left;
+  color: inherit;
+  text-decoration: none;
+}
+
+.settings-row .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.settings-row .material-symbols-outlined:not(:first-child) {
+  margin-left: auto;
+  opacity: .65;
+}
+
+.settings-menu nav {
+  display: grid;
+  gap: 2px;
+}
+
+.settings-menu nav .settings-row:not(:first-child) { border-top-left-radius: 4px; border-top-right-radius: 4px; }
+.settings-menu nav .settings-row:not(:last-child) { border-bottom-left-radius: 4px; border-bottom-right-radius: 4px; }
+
+.settings-row:hover { background: var(--color-light-surface-container-high); }
+.settings-logout { margin-top: 24px; color: var(--color-light-error); }
+
+.dark .feature-shell:has(.settings-menu) {
+  background: var(--color-dark-surface-container-low);
+  color: var(--color-dark-on-surface);
+}
+
+.dark .settings-menu :is(small, h2) { color: var(--color-dark-on-surface-variant); }
+.dark .settings-row { background: var(--color-dark-surface-container-high); }
+.dark .settings-row:hover { background: var(--color-dark-surface-container-highest); }
+.dark .settings-logout { color: var(--color-dark-error); }
+
 .settings {
   max-width: 720px;
   display: flex;
@@ -832,16 +922,40 @@ a.menu-item {
   gap: 16px;
 }
 
-/* 제목 위의 "← 메뉴로" */
 .page-head-stack {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
 }
 
+.page-head-stack .back-link {
+  margin-bottom: 12px;
+}
+
 .back-link {
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  min-height: 36px;
+  padding: 0 18px;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 9999px;
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  color: inherit;
   font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  transition: background-color 150ms, border-color 150ms;
+}
+
+.back-link:hover {
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+@media (pointer: coarse) {
+  .back-link { min-height: 44px; }
 }
 
 /* 저장했다는 안내 (초록 글씨) */
@@ -984,20 +1098,12 @@ a.menu-item {
   }
 }
 
-.label-edit form,
-.label-new {
+.label-edit form {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.label-new {
-  padding-top: 8px;
-}
-
-.label-new h3 {
-  margin: 0;
-}
 
 /* 색 고르기 */
 .color-picker {
@@ -1420,24 +1526,27 @@ a.menu-item {
 
 .bell-button {
   position: relative;
+  overflow: visible;
 }
 
-/* 안 읽은 수 */
+/* 종 오른쪽 위에 살짝 겹치되 숫자가 길어지면 버튼도 함께 넓어진다. */
 .bell-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
+  flex: none;
+  align-self: flex-start;
+  margin: -5px -10px 0 -8px;
   min-width: 20px;
-  height: 20px;
   box-sizing: border-box;
-  padding: 0 5px;
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 20px;
+  padding: 0 4px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
   text-align: center;
-  color: #ffffff;
-  background: #b3261e;
+  white-space: nowrap;
+  color: #c11227;
+  background: #fff;
 }
 
 /* 종을 누르면 열리는 목록 */
@@ -1454,8 +1563,23 @@ a.menu-item {
   flex-direction: column;
   gap: 10px;
   background: var(--surface);
+  color: var(--text);
   border-radius: 16px;
   box-shadow: 0 8px 28px rgba(22, 24, 29, 0.18);
+}
+
+.dark .bell-panel {
+  --surface: var(--color-dark-surface-container-low, #1a1c1c);
+  --text: var(--color-dark-on-surface, #e2e2e2);
+  --text-sub: var(--color-dark-on-surface-variant, #9fa3a3);
+}
+
+.dark .bell-panel .error {
+  color: var(--color-dark-error, #d48b88);
+}
+
+.dark .bell-list li.unread {
+  background: var(--color-dark-primary-soft, #17232b);
 }
 
 .bell-panel h2 {
@@ -1598,7 +1722,9 @@ a.menu-item {
 
 /* TopBar 안의 종은 다른 아이콘 버튼과 같은 크기·모양으로 */
 .topbar-bell .bell-button {
-  width: 36px;
+  min-width: 36px;
+  width: max-content;
+  padding: 0 7px;
   height: 36px;
   color: inherit;
   background: transparent;
@@ -1608,6 +1734,38 @@ a.menu-item {
 
 .topbar-bell .bell-button:hover {
   background: rgba(120, 120, 120, 0.12);
+}
+
+/* 좁은 화면은 종 옆 프로필 너비만큼 목록 왼쪽이 잘리지 않도록 상단 바에 맞춘다. */
+@media (max-width: 568px) {
+  .topbar-bell {
+    position: static;
+  }
+
+  .topbar-bell .bell-panel {
+    top: calc(100% + 4px);
+    right: 12px;
+    width: calc(100vw - 24px);
+    max-height: min(480px, calc(100dvh - 100% - 16px));
+  }
+
+  .bell-badge {
+    font-size: 11px;
+    padding-inline: 3px;
+    margin-right: -8px;
+  }
+
+  /* 긴 숫자는 종 위의 공간을 써서 옆 프로필을 화면 밖으로 밀지 않는다. */
+  .topbar-bell .bell-button[data-long-count] {
+    margin-top: 12px;
+  }
+
+  .bell-button[data-long-count] .bell-badge {
+    position: absolute;
+    top: -16px;
+    right: -3px;
+    margin: 0;
+  }
 }
 
 /* ========== 로그인·가입·설문도 pentask 화면과 같은 결로 ========== */
@@ -1640,6 +1798,45 @@ a.menu-item {
   font-size: 30px;
 }
 
+/* 로그인 버튼과 구분되도록 체험 링크는 옅은 바탕에 놓아요. Tab 키로 선택하면 윤곽선이 보여요. */
+.card .java-practice-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-bottom: 20px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--color-light-primary-soft);
+  word-break: keep-all;
+}
+
+.dark .card .java-practice-link {
+  color: var(--color-dark-on-primary-soft);
+  background: var(--color-dark-primary-soft);
+}
+
+.java-practice-link .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.java-practice-link #java-practice-hint {
+  margin-left: auto;
+  font-size: 0.8125rem;
+}
+
+.java-practice-link:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.java-practice-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* flex는 자식들을 순서대로 정렬하는 방법이에요. column은 세로로 쌓고, gap은 항목 사이 간격을 지정해요. */
 .card form {
   gap: 14px;
 }
@@ -1797,3 +1994,26 @@ a.menu-item {
     gap: 12px;
   }
 }
+
+/* 로그인 카드 안에서 Google 버튼이 차지할 자리예요. :empty는 자식이 없는 상태,
+   :not(:empty)는 외부 버튼이 실제로 들어온 뒤예요. :focus-visible은 키보드로 옮긴 초점을 알아보기 쉽게 해요. */
+.card .google-auth {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e2e2;
+}
+.google-auth > p { margin: 8px 0; }
+.google-button-host:not(:empty) { display: flex; margin: 12px 0; }
+.card .google-button-host { justify-content: center; }
+.card .google-auth button.btn-secondary {
+  color: #181a1a;
+  background: #fff;
+  border: 1px solid #b9bdc4;
+}
+.card .google-auth .google-login-entry {
+  width: 100%; min-height: 46px; margin: 0; padding: 0 16px;
+  border-radius: 9999px; font-weight: 600; letter-spacing: normal;
+}
+.card .google-auth .google-login-entry:not(:disabled):hover { background: #f5f6f7; }
+.card .google-auth .google-login-entry:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.card .google-auth .google-login-entry:disabled { opacity: 1; color: #646970; border-color: #c6c9cf; background: #f3f4f5; cursor: not-allowed; }

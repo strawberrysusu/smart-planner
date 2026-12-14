@@ -1,174 +1,240 @@
-import React from 'react';
-import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
-import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+// 이 파일 한눈에 보기: WeekTimeGrid.tsx
+// 모든 화면의 '주' 보기에서 일주일 일정을 시간표로 그려요. PlannerApp.tsx에서 선택일과 표시할 일정을 받아요.
+// 아침 6시부터 보이는 주에 09:30~10:30 회의가 있다면 어떻게 그릴까요?
+// ① getWeekDates로 이번 주 일요일부터 토요일까지 7개의 날짜를 만들어요.
+// ② slicesForDay로 날짜마다 실제로 걸치는 구간을 골라요. 종일 일정은 별도의 맨 위 줄에 놓아요.
+// ③ 세로 한 시간은 60픽셀이므로 06:00에서 210분 뒤인 09:30은 위에서 210픽셀 아래에 놓여요.
+// ④ 빈 칸을 누르면 onCreateAtSlot이 날짜와 시를, 일정을 누르면 onSelectEvent가 원본과 날짜를 부모에게 알려요.
+//
+// 함수 본문 앞쪽은 날짜와 눈금을 계산하고 return 아래는 화면을 그려요.
+// 태그 속 {값}은 자바스크립트의 계산 결과를 써요. 조건 && <태그>는 조건이 참일 때만 그려요.
 
+import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
+import { laneInsets, timeLanes } from '../utils/timeLanes';
+import React, { useLayoutEffect, useRef } from 'react';
+import { getKoreanDay } from '../../krCalendarDays';
+import type { DayLabel } from '../../types';
+import { customLabelsByDate } from '../data/serverEvents';
+import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
+import { CalendarBands } from './CalendarBands';
+import { calendarBands } from '../utils/calendarBands';
+import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
+import { useSeoulClock } from './useSeoulClock';
+import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+
+// 부모에게서 받는 입력의 모양이에요. props 이름이 on으로 시작하면 보통 클릭 등 특정 순간에 실행할 함수예요.
+// events는 받은 일정 목록, visibleLayers는 집중·협업·회복을 보일지 정한 표예요.
 interface WeekTimeGridProps {
   selectedDate: string;
+  showHolidays?: boolean;
   onSelectDate: (iso: string) => void;
   events: CalendarEvent[];
+  dayLabels?: DayLabel[];
   tasks?: TaskItem[];
   visibleLayers: Record<EnergyLayer, boolean>;
   dailyCapacity: number;
   selectedEventId: string | null;
-  onSelectEvent: (event: CalendarEvent) => void;
+  onSelectEvent: (event: CalendarEvent, iso: string) => void;
+  onOpenEventMenu?: OpenEventMenu;
   onCreateAtSlot: (dateIso: string, hour: number) => void;
   walkAdded: boolean;
   onAcceptSuggestedWalk: () => void;
 }
 
-const START_HOUR = 6;
-const END_HOUR = 23;
+// 한 시간의 세로 길이를 정하는 수치예요. 아래 눈금과 빈 버튼의 높이도 이 수치에 맞아야 일정 위치와 눈금이 일치해요.
 const HOUR_HEIGHT = 60; // 1px per minute for true timebox proportions
 
+// React 컴포넌트는 전달받은 값들로 화면을 만드는 함수예요. 할 일을 따로 받지 않으면 빈 배열을 써요.
 export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   selectedDate,
+  showHolidays = true,
   onSelectDate,
   events,
+  dayLabels,
   tasks = [],
   visibleLayers,
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
+  onOpenEventMenu,
   onCreateAtSlot,
   walkAdded,
   onAcceptSuggestedWalk,
 }) => {
+  const quickMenu = useEventQuickMenu(onOpenEventMenu);
+  const { date: today, minuteOfDay } = useSeoulClock();
   const weekDates = getWeekDates(selectedDate);
-  const hours = Array.from({ length: END_HOUR - START_HOUR + 1 }, (_, i) => START_HOUR + i);
+  const scroller = useRef<HTMLDivElement>(null);
+  const selectedHeader = useRef<HTMLButtonElement>(null);
 
+  // 작은 화면도 7일을 유지하고 선택한 열이 시간 눈금에 가려질 때만 가로로 이동해요.
+  useLayoutEffect(() => {
+    const viewport = scroller.current;
+    const day = selectedHeader.current;
+    if (!viewport || !day) return;
+    const reveal = () => {
+      const bounds = viewport.getBoundingClientRect();
+      const cell = day.getBoundingClientRect();
+      const timeWidth = day.parentElement?.firstElementChild?.clientWidth ?? 0;
+      const left = bounds.left + timeWidth;
+      if (cell.left < left || cell.right > bounds.right) {
+        viewport.scrollLeft += (cell.left + cell.right - left - bounds.right) / 2;
+      }
+    };
+    reveal();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [selectedDate]);
+
+  // filter로 켜 둔 분류만 남겨요. Map은 이름으로 값을 찾는 표예요. 날짜 글자를 열쇠로 그날의 구간 목록을 꺼낼 수 있어요.
   const visibleEvents = events.filter((ev) => visibleLayers[ev.layer]);
-  const showSuggestedWalk = !walkAdded && visibleLayers.recovery && weekDates.includes(SUGGESTED_WALK_EVENT.date);
+  const badges = customLabelsByDate(visibleEvents, dayLabels);
+  const days = new Map(weekDates.map(iso => [iso, slicesForDay(visibleEvents, iso)]));
+  // 기본 눈금은 06:00~23:30이에요. 일찍 시작하거나 늦게 끝나는 일정이 있으면 그 주의 눈금을 늘려요.
+  // 오늘이 포함된 주는 새벽이나 밤 11시 반 이후에도 현재 시각선이 눈금 밖으로 나가지 않게 해요.
+  const includesToday = weekDates.includes(today);
+  let chartStart = includesToday && minuteOfDay < 360 ? 0 : 360;
+  let chartEnd = includesToday && minuteOfDay >= 1410 ? 1440 : 1410;
+  // 첫 반복문은 날짜별 목록을, 두 번째는 그 안의 구간 하나씩을 읽어요. 종일은 눈금을 늘릴 필요가 없어서 건너뛰어요.
+  // 예를 들어 04:40이면 280분을 60으로 나눠 내림한 뒤 다시 60을 곱해 04:00부터 표시해요.
+  for (const slices of days.values()) for (const slice of slices) {
+    if (slice.event.isAllDay) continue;
+    chartStart = Math.min(chartStart, Math.floor(slice.startMinute / 60) * 60);
+    if (slice.endMinute > 1410 || slice.startMinute >= 1410) chartEnd = 1440;
+  }
+  // 첫 시각부터 23시까지 눈금을 만들어요. 예를 들어 6시부터면 24 - 6 = 18개예요.
+  const startHour = chartStart / 60;
+  const hours = Array.from({ length: 24 - startHour }, (_, i) => startHour + i);
+  // 부모가 선택일에 저장하므로 추천도 그 날짜에만 표시하고 지난 시간과 기존 일정은 가리지 않아요.
+  const walkStart = timeToMinutes(SUGGESTED_WALK_EVENT.startTime);
+  const walkEnd = timeToMinutes(SUGGESTED_WALK_EVENT.endTime);
+  const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
+    (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
+    !days.get(selectedDate)!.some(s => !s.event.isAllDay && s.startMinute < walkEnd && s.endMinute > walkStart);
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
-      {/* Day Column Headers */}
-      <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface sticky top-14 md:top-16 z-20">
-        <div className="py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
-          <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            시간
-          </span>
-        </div>
-
-        {weekDates.map((iso, idx) => {
-          const d = parseIsoDate(iso);
-          const dayNum = d.getDate();
-          const dayLabel = WEEKDAY_LABELS[d.getDay()];
-          const isToday = iso === TODAY_ISO;
-          const isSelected = iso === selectedDate;
-          const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
-          const tone = getSpoonMeterTone(summary, dailyCapacity);
-
-          const netStress = Math.round((summary.drain - summary.recovery) * 10) / 10;
-          const spoonText =
-            netStress < 0
-              ? `-${formatSpoonCount(Math.abs(netStress))}`
-              : formatSpoonCount(summary.netLoad);
-
-          return (
-            <button
-              key={iso}
-              type="button"
-              onClick={() => onSelectDate(iso)}
-              title={`${formatMonthDay(iso)} · ${tone.label} (${spoonText}/${dailyCapacity})`}
-              className={`py-2 px-1.5 lg:px-2 flex flex-col items-center gap-1 transition-colors ${
-                idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
-              } ${
-                isToday || isSelected
-                  ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low'
-                  : 'hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-low/60'
-              }`}
-            >
-              <div className="flex items-center gap-1 lg:gap-1.5">
-                <span
-                  className={`font-label text-label-sm ${
-                    isToday
-                      ? 'text-light-tertiary dark:text-dark-tertiary font-semibold'
-                      : d.getDay() === 0
-                        ? 'text-light-error dark:text-dark-error'
-                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                  }`}
-                >
-                  {dayLabel}
-                </span>
-                <span
-                  className={`font-title text-title-sm lg:text-title-md tabular-nums ${
-                    isToday
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink px-2 py-0.5 rounded-full text-title-sm'
-                      : isSelected
-                        ? 'ring-1 ring-light-ink dark:ring-dark-ink text-light-on-surface dark:text-dark-on-surface px-2 py-0.5 rounded-full text-title-sm'
-                        : d.getDay() === 0
-                          ? 'text-light-error dark:text-dark-error'
-                          : 'text-light-on-surface dark:text-dark-on-surface'
-                  }`}
-                >
-                  {dayNum}
-                </span>
-              </div>
-
-              <div className="w-full max-w-[68px] lg:max-w-[84px] flex items-center gap-1 lg:gap-1.5">
-                <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
-                    style={{ width: `${summary.percent}%` }}
-                  />
-                </div>
-                <span className={`font-mono text-mono-sm tabular-nums ${tone.textClass}`}>
-                  {spoonText}
-                </span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* All-Day Row */}
-      <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">
-        <div className="py-1.5 pr-2 lg:pr-gutter-sm flex items-center justify-end border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
-          <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-            종일
-          </span>
-        </div>
-
-        {weekDates.map((iso, idx) => {
-          const isWeekend = idx === 0 || idx === 6;
-          const allDayEvents = visibleEvents.filter((ev) => ev.date === iso && ev.isAllDay);
-          return (
-            <div
-              key={iso}
-              className={`py-1 px-1 min-h-[28px] flex flex-col gap-1 justify-center ${
-                idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
-              } ${isWeekend ? 'bg-light-surface-bright dark:bg-dark-surface-bright' : ''}`}
-            >
-              {allDayEvents.map((ev) => {
-                const colorClasses = getEventColorClasses(ev);
-                return (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    onClick={() => onSelectEvent(ev)}
-                    title={ev.title}
-                    className={`w-full text-left px-1.5 lg:px-2 py-0.5 rounded-sm font-label text-label-sm truncate hover:opacity-90 transition-opacity ${colorClasses.chip}`}
-                  >
-                    {ev.title}
-                  </button>
-                );
-              })}
+    <div ref={scroller} role="region" aria-label="주간 시간표"
+      // 종일 영역은 별도로 세로 스크롤되어, 그 안의 sticky 제목에 바깥 가로 이동량을 전달해요.
+      onScroll={({ currentTarget }) => currentTarget.style.setProperty('--week-scroll-x', `${currentTarget.scrollLeft}px`)}
+      className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-contain bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
+      <div className="min-w-[680px] pb-2">
+        <div className="sticky top-0 z-40">
+          {/* 한 주의 날짜를 가로로 나열해요. 날짜를 누르면 부모에게 그 날짜 글자(iso)를 보내요. */}
+          <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">
+            <div className="sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
+              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                시간
+              </span>
             </div>
-          );
-        })}
-      </div>
 
-      {/* Time Grid (6:00 AM – 11:00 PM) */}
-      <div className="flex-1 overflow-y-auto pb-28">
+            {weekDates.map((iso, idx) => {
+              // getDate()는 며칠인지, getDay()는 무슨 요일인지 알려 줘요. 요일은 일요일 0부터 시작해요.
+              // 실제 오늘과 선택일을 구분하고 각 날짜의 공휴일·주말·예상 부담을 계산해요.
+              const d = parseIsoDate(iso);
+              const { isRed, holiday } = getKoreanDay(iso, showHolidays);
+              const badge = badges.get(iso);
+              const dateLabel = [formatFullDate(iso), holiday, badge?.name].filter(Boolean).join(' · ');
+              const dayNum = d.getDate();
+              const dayLabel = WEEKDAY_LABELS[d.getDay()];
+              const isToday = iso === today;
+              const isSelected = iso === selectedDate;
+              const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
+              const tone = getSpoonMeterTone(summary, dailyCapacity);
+
+              // 소모보다 회복 계획이 많으면 음수로 보여 줘요. 예를 들어 2 소모와 3 회복은 -1이에요.
+              // 날짜와 숫자를 문장으로 합쳐 title과 화면 읽기 도구용 aria-label에 같이 써요.
+              const netStress = Math.round((summary.drain - summary.recovery) * 10) / 10;
+              const spoonText =
+                netStress < 0
+                  ? `-${formatSpoonCount(Math.abs(netStress))}`
+                  : formatSpoonCount(summary.netLoad);
+
+              const dateDescription = `${dateLabel} · ${tone.label} (${spoonText}/${dailyCapacity})`;
+
+              return (
+                <button
+                  key={iso}
+                  ref={isSelected ? selectedHeader : undefined}
+                  type="button"
+                  onClick={() => onSelectDate(iso)}
+                  aria-label={dateDescription}
+                  aria-current={isToday ? 'date' : undefined}
+                  aria-pressed={isSelected}
+                  title={dateDescription}
+                  className={`py-2 px-1.5 lg:px-2 flex flex-col items-center gap-1 transition-colors ${
+                    idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
+                  } ${
+                    isToday || isSelected
+                      ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low'
+                      : 'hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-low/60'
+                  }`}
+                >
+                  <div className="flex items-center gap-1 lg:gap-1.5">
+                    <span
+                      className={`font-label text-label-sm ${isToday ? 'font-semibold' : ''} ${
+                        isRed ? 'kr-red-date' : isToday
+                          ? 'text-light-tertiary dark:text-dark-tertiary'
+                          : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                      }`}
+                    >
+                      {dayLabel}
+                    </span>
+                    <span
+                      className={`font-title text-title-sm lg:text-title-md tabular-nums ${
+                        isToday
+                          ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink px-2 py-0.5 rounded-full text-title-sm'
+                          : isSelected
+                            ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface px-2 py-0.5 rounded-full text-title-sm'
+                            : 'text-light-on-surface dark:text-dark-on-surface'
+                      } ${isRed ? (isToday ? 'kr-red-date kr-red-date-filled' : 'kr-red-date') : ''}`}
+                    >
+                      {dayNum}
+                    </span>
+                  </div>
+
+                  <div className="w-full max-w-[68px] lg:max-w-[84px] flex items-center gap-1 lg:gap-1.5">
+                    <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
+                        style={{ width: `${summary.percent}%` }}
+                      />
+                    </div>
+                    <span className={`font-mono text-mono-sm tabular-nums ${tone.textClass}`}>
+                      {spoonText}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 맨 위 한 줄에는 종일 일정만 모아요. 날짜 아래 여러 건을 놓을 수 있어요. */}
+          <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">
+            <div className="sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-1.5 pr-2 lg:pr-gutter-sm flex items-center justify-end border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
+              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                종일
+              </span>
+            </div>
+
+            <div className="week-bands">
+              <CalendarBands dates={weekDates} bands={calendarBands(visibleEvents, weekDates, 'allDay').bands}
+                selectedEventId={selectedEventId} quickMenu={quickMenu} onSelectEvent={onSelectEvent} />
+            </div>
+          </div>
+        </div>
+
+        {/* 실제 시간표예요. 마지막 눈금이 23:30까지라면 23시 칸만 30픽셀로 줄여요. */}
         <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] relative min-h-[1050px]">
-          {/* Time Gutter */}
-          <div className="border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">
+          {/* 왼쪽 시각 눈금이에요. formatHour12h로 숫자 13을 '오후 1시'로 표시해요. */}
+          <div className="sticky left-0 z-30 border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">
             {hours.map((hr, i) => (
               <div
                 key={hr}
                 className={`${
-                  i === hours.length - 1 ? 'h-[30px]' : 'h-[60px]'
+                  i === hours.length - 1 && chartEnd === 1410 ? 'h-[30px]' : 'h-[60px]'
                 } pr-2 lg:pr-gutter-sm ${i === 0 ? 'pt-1' : ''} flex items-start justify-end`}
               >
                 <span
@@ -182,11 +248,11 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
             ))}
           </div>
 
-          {/* 7 Day Columns */}
+          {/* 날짜별 세로 칸 일곱 개를 만들어요. 종일은 위에서 그렸으니 시간 지정 일정만 골라요. */}
           {weekDates.map((iso, idx) => {
             const isWeekend = idx === 0 || idx === 6;
-            const isToday = iso === TODAY_ISO;
-            const dayEvents = visibleEvents.filter((ev) => ev.date === iso && !ev.isAllDay);
+            const isToday = iso === today;
+            const dayEvents = timeLanes(days.get(iso)!);
 
             return (
               <div
@@ -195,7 +261,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
                 } ${isWeekend ? 'bg-light-surface-bright dark:bg-dark-surface-bright' : ''}`}
               >
-                {/* Clickable Hour Slots */}
+                {/* 빈 시간도 버튼이에요. 예를 들어 화요일 14시 줄을 누르면 화요일 날짜와 숫자 14로 일정 창을 열어 달라고 해요. */}
                 {hours.map((hr, i) => (
                   <button
                     key={hr}
@@ -203,35 +269,40 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                     aria-label={`${formatMonthDay(iso)} ${formatHour12h(hr)}에 일정 추가`}
                     onClick={() => onCreateAtSlot(iso, hr)}
                     className={`block w-full text-left ${
-                      i === hours.length - 1 ? 'h-[30px]' : 'h-[60px]'
+                      i === hours.length - 1 && chartEnd === 1410 ? 'h-[30px]' : 'h-[60px]'
                     } border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 hover:bg-light-surface-container-low/40 dark:hover:bg-dark-surface-container-low/40 transition-colors`}
                   />
                 ))}
 
-                {/* Current Time Indicator (10:45 AM on Today) */}
+                {/* 오늘 열에서만 첫 눈금부터 지난 분만큼 아래에 선의 중심을 맞춰요. */}
                 {isToday && (
                   <div
-                    style={{ top: `${((10 * 60 + 45 - START_HOUR * 60) / 60) * HOUR_HEIGHT}px` }}
-                    className="absolute left-0 right-0 z-10 flex items-center pointer-events-none"
+                    role="img"
+                    aria-label={`서울 현재 시각 ${minuteClock(minuteOfDay)}`}
+                    style={{ top: `${(minuteOfDay - chartStart) * HOUR_HEIGHT / 60}px` }}
+                    className="absolute left-0 right-0 z-10 -translate-y-1/2 flex items-center pointer-events-none"
                   >
                     <div className="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary -ml-1" />
                     <div className="flex-1 h-0.5 bg-light-tertiary dark:bg-dark-tertiary" />
                   </div>
                 )}
 
-                {/* Scheduled Events — Duration-Specific Box Treatments with Clean Overflow */}
-                {dayEvents.map((ev) => {
-                  const startMins = Math.max(START_HOUR * 60, timeToMinutes(ev.startTime));
-                  const endMins = Math.min(23 * 60 + 30, timeToMinutes(ev.endTime));
+                {/* 하루치 구간마다 세로 위치와 높이를 계산해 카드를 올려요. 카드에는 짧은 일정도 선택할 수 있게 최소 높이를 둬요. */}
+                {dayEvents.map(({ slice, column, columns, limit }) => {
+                  const { event: ev } = slice;
+                  // 표시 범위를 넘는 부분을 잘라요. 실제 시작 분에서 첫 눈금의 분을 빼고 한 시간 높이로 환산한 게 topPx예요.
+                  // 카드 사이에 2픽셀을 남기고 보통 최소 22픽셀을 보장해요. 맨 끝에서는 남은 높이를 넘지 않게 다시 제한해요.
+                  const startMins = Math.max(chartStart, slice.startMinute);
+                  const endMins = Math.min(chartEnd, slice.endMinute);
                   const rawDurationMins = Math.max(15, endMins - startMins);
-                  const topPx = ((startMins - START_HOUR * 60) / 60) * HOUR_HEIGHT;
-                  const heightPx = Math.max(22, (rawDurationMins / 60) * HOUR_HEIGHT - 2);
+                  const topPx = ((startMins - startHour * 60) / 60) * HOUR_HEIGHT;
+                  const heightPx = Math.min((Math.min(limit, chartEnd) - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
 
-                  // Distinct templates by duration:
-                  // - micro (<= 35m, e.g. 15m buffer, 20m walk, 30m yoga): single-row left-accented compact strip
-                  // - short (36–52m, e.g. 45m stretching): two-row compact block with tight safe padding
-                  // - standard (53–83m, e.g. 60m): two-line title + footer metadata
-                  // - tall (>= 84m, e.g. 90m+): full block with title, full time range & spoons
+                  // 카드에 넣을 정보량을 고르는 네 가지 모양이에요. 첫 조건만 분 단위이고 나머지는 실제 높이를 봐요.
+                  // micro는 35분까지예요. 제목과 숫자를 한 줄로 줄여요.
+                  // short는 위 조건에서 빠진 카드 중 54픽셀 미만이에요. 시작 시각도 넣어요.
+                  // standard는 54픽셀 이상 84픽셀 미만이에요. 스푼 단위까지 표시해요.
+                  // tall은 84픽셀 이상이라 해당 날짜 구간의 시간 범위도 표시해요.
                   const tier: 'micro' | 'short' | 'standard' | 'tall' =
                     rawDurationMins <= 35
                       ? 'micro'
@@ -241,57 +312,69 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           ? 'standard'
                           : 'tall';
 
+                  // 선택한 원본의 번호와 같으면 테두리를 둘러요. 여러 날짜리라도 부담은 오늘 해당하는 분량만 계산해요.
+                  // 늦은 시각이나 오른쪽 열에서는 작은 설명 상자가 공간이 더 넓은 방향으로 열리도록 해요.
                   const isSelected = ev.id === selectedEventId;
                   const colorClasses = getEventColorClasses(ev);
                   const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
-                  const tooltip = `${ev.title} · ${formatTime12h(ev.startTime)} – ${formatTime12h(
-                    ev.endTime
-                  )} · ${formatSignedSpoons(ev.spoons)} 스푼`;
+                  const dailySpoons = spoonsForSlice(slice);
+                  const tooltip = `${ev.title} · ${formatEventSchedule(ev)} · 이날 ${formatSignedSpoons(dailySpoons)} 스푼`;
                   const openUpward = startMins >= 20 * 60;
                   const alignRight = idx >= 5;
 
                   return (
                     <div
                       key={ev.id}
-                      style={{ top: `${topPx}px`, height: `${heightPx}px` }}
+                      style={{ ...laneInsets(column, columns), top: `${topPx}px`, height: `${heightPx}px` }}
                       className="absolute left-1 right-1 group/ev hover:z-30 focus-within:z-30"
                     >
+                      {/* div를 버튼으로 쓰므로 role로 역할을 알리고, tabIndex로 키보드로도 갈 수 있게 해요.
+                          클릭, Enter, 스페이스바가 모두 같은 원본과 같은 날짜를 부모에게 보내요. */}
                       <div
+                        {...quickMenu(ev)}
                         role="button"
                         tabIndex={0}
                         title={tooltip}
                         onClick={(e) => {
                           e.stopPropagation();
-                          onSelectEvent(ev);
+                          onSelectEvent(ev, iso);
                         }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            onSelectEvent(ev);
+                            onSelectEvent(ev, iso);
                           }
                         }}
-                        className={`event-card w-full h-full transition-all duration-state-change cursor-pointer overflow-hidden text-left ${
-                          tier === 'micro'
-                            ? `rounded-sm px-1.5 py-0 flex items-center gap-1 ${colorClasses.compactCard}`
-                            : tier === 'short'
-                              ? `rounded px-2 py-0.5 flex flex-col justify-center gap-0.5 ${colorClasses.card}`
-                              : tier === 'standard'
-                                ? `rounded px-2 lg:px-2.5 py-1 flex flex-col justify-between gap-0.5 ${colorClasses.card}`
-                                : `rounded px-2 lg:px-2.5 py-1.5 flex flex-col justify-between gap-0.5 ${colorClasses.card}`
+                        className={`event-card w-full h-full transition-all duration-state-change cursor-pointer overflow-clip text-left ${
+                          columns > 1
+                            ? `rounded-sm px-1 py-0.5 flex flex-col ${colorClasses.compactCard}`
+                            : tier === 'micro'
+                              ? `rounded-sm px-1.5 py-0 flex items-center gap-1 ${colorClasses.compactCard}`
+                              : tier === 'short'
+                                ? `rounded px-2 py-0.5 flex flex-col justify-center gap-0.5 ${colorClasses.card}`
+                                : tier === 'standard'
+                                  ? `rounded px-2 lg:px-2.5 py-1 flex flex-col justify-between gap-0.5 ${colorClasses.card}`
+                                  : `rounded px-2 lg:px-2.5 py-1.5 flex flex-col justify-between gap-0.5 ${colorClasses.card}`
                         } ${ringClass}`}
                       >
-                        {tier === 'micro' && (
+                        {/* tier 값에 맞는 한 가지만 그려요. <>와 </>는 별도 상자를 만들지 않고 여러 요소를 묶는 문법이에요. */}
+                        {columns > 1 ? (
+                          <>
+                            <span className="sticky top-0 text-[11px] font-semibold leading-tight break-all line-clamp-2">{ev.title}</span>
+                            {heightPx >= 50 && <span className="font-mono text-[10px] truncate">{formatSliceTime(slice)}</span>}
+                          </>
+                        ) : tier === 'micro' && (
                           <>
                             <span className="font-title text-[11px] leading-[1.3] font-semibold truncate flex-1 min-w-0">
                               {ev.title}
                             </span>
                             <span className="font-mono text-[10px] leading-[1.2] tabular-nums opacity-80 shrink-0 hidden xl:inline">
-                              {formatSignedSpoons(ev.spoons)}
+                              {formatSignedSpoons(dailySpoons)}
                             </span>
                           </>
                         )}
 
-                        {tier === 'short' && (
+                        {columns === 1 && tier === 'short' && (
                           <>
                             <div className="flex items-center justify-between gap-1 min-w-0">
                               <span className="font-title text-[11.5px] leading-[1.25] font-semibold truncate min-w-0">
@@ -305,12 +388,12 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10px] leading-[1.2] tabular-nums opacity-90 truncate">
-                              {formatTime12h(ev.startTime)} · {formatSignedSpoons(ev.spoons)}
+                              {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                             </span>
                           </>
                         )}
 
-                        {tier === 'standard' && (
+                        {columns === 1 && tier === 'standard' && (
                           <>
                             <div className="flex items-start justify-between gap-1 min-w-0">
                               <span className="font-title text-[12px] leading-[15px] font-semibold break-keep line-clamp-2 min-w-0">
@@ -324,14 +407,14 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-90 truncate shrink-0">
-                              {formatTime12h(ev.startTime)} · {formatSignedSpoons(ev.spoons)} 스푼
+                              {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)} 스푼
                             </span>
                           </>
                         )}
 
-                        {tier === 'tall' && (
+                        {columns === 1 && tier === 'tall' && (
                           <>
-                            <div className="flex flex-col gap-0.5 min-w-0">
+                            <div className="sticky top-1 flex flex-col gap-0.5 min-w-0">
                               <div className="flex items-start justify-between gap-1 min-w-0">
                                 <span className="font-title text-[12.5px] leading-[16px] font-semibold break-keep line-clamp-2 min-w-0">
                                   {ev.title}
@@ -344,17 +427,17 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                                 </span>
                               </div>
                               <span className="font-mono text-[10.5px] leading-[14px] tabular-nums opacity-90 truncate">
-                                {formatTime12h(ev.startTime)} – {formatTime12h(ev.endTime)}
+                                {formatSliceTime(slice)}
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-95 truncate shrink-0">
-                              {formatSignedSpoons(ev.spoons)} 스푼
+                              {formatSignedSpoons(dailySpoons)} 스푼
                             </span>
                           </>
                         )}
                       </div>
 
-                      {/* Clean Hover/Focus Floating Detail Card for Micro & Short Boxes */}
+                      {/* 글자를 다 넣기 힘든 작은 카드에는 마우스를 올리거나 키보드로 선택하면 나타나는 보충 설명을 붙여요. */}
                       {(tier === 'micro' || tier === 'short') && (
                         <div
                           className={`hidden group-hover/ev:flex group-focus-within/ev:flex flex-col gap-0.5 absolute z-40 w-max min-w-[168px] max-w-[230px] p-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg pointer-events-none ${
@@ -363,14 +446,14 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         >
                           <div className="flex items-center gap-1.5">
                             <span className={`px-1.5 py-0.5 rounded-sm font-mono text-[10px] leading-none shrink-0 ${colorClasses.badge}`}>
-                              {formatSignedSpoons(ev.spoons)}
+                              {formatSignedSpoons(dailySpoons)}
                             </span>
                             <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface break-keep">
                               {ev.title}
                             </span>
                           </div>
                           <span className="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                            {formatTime12h(ev.startTime)} – {formatTime12h(ev.endTime)}
+                            {formatSliceTime(slice)}
                           </span>
                         </div>
                       )}
@@ -378,25 +461,18 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   );
                 })}
 
-                {/* Suggested Recovery Ghost Card on Wed Dec 9 (Compact 20-min Strip Treatment) */}
-                {showSuggestedWalk && iso === SUGGESTED_WALK_EVENT.date && (
+                {/* 산책 제안은 아직 저장된 일정이 아니에요. 버튼이 날짜 인수 없이 부모의 quickAddRecovery를 불러서 실제 저장은 현재 선택일을 사용해요. */}
+                {showSuggestedWalk && iso === selectedDate && (
                   <div
                     style={{
-                      top: `${((timeToMinutes(SUGGESTED_WALK_EVENT.startTime) - START_HOUR * 60) / 60) * HOUR_HEIGHT}px`,
-                      height: `${Math.max(
-                        22,
-                        ((timeToMinutes(SUGGESTED_WALK_EVENT.endTime) -
-                          timeToMinutes(SUGGESTED_WALK_EVENT.startTime)) /
-                          60) *
-                          HOUR_HEIGHT -
-                          2
-                      )}px`,
+                      top: `${(walkStart - chartStart) * HOUR_HEIGHT / 60}px`,
+                      height: `${Math.max(22, (walkEnd - walkStart) * HOUR_HEIGHT / 60 - 2)}px`,
                     }}
                     className="absolute left-1 right-1 group/ev hover:z-30 focus-within:z-30"
                   >
                     <button
                       type="button"
-                      title="추천: 20분 산책 · 오후 3:30 – 오후 3:50 (-1.5 스푼)"
+                      title={`추천: 20분 산책 · ${formatMonthDay(selectedDate)} 오후 3:30 – 오후 3:50 (-1.5 스푼)`}
                       onClick={(e) => {
                         e.stopPropagation();
                         onAcceptSuggestedWalk();

@@ -1,0 +1,97 @@
+.event-quick-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgb(18 20 20 / 8%);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.event-quick-menu {
+  --quick-muted: var(--color-light-on-surface-variant);
+  --quick-line: var(--color-light-outline-variant);
+  --quick-accent: var(--color-light-primary);
+  --quick-hover: var(--color-light-primary-soft);
+  --quick-danger: var(--color-light-error);
+  position: absolute;
+  box-sizing: border-box;
+  width: 14rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 6px;
+  border: 1px solid var(--quick-line);
+  border-radius: 20px;
+  background: var(--color-light-surface-container-lowest);
+  color: var(--color-light-on-surface);
+  box-shadow: 0 12px 36px rgb(18 20 20 / 16%), 0 2px 6px rgb(18 20 20 / 7%);
+  font-family: var(--font-body);
+}
+
+.dark .event-quick-menu {
+  --quick-muted: var(--color-dark-on-surface-variant);
+  --quick-line: var(--color-dark-surface-container-highest);
+  --quick-accent: var(--color-dark-primary);
+  --quick-hover: var(--color-dark-surface-container-highest);
+  --quick-danger: var(--color-dark-error);
+  background: var(--color-dark-surface-container);
+  color: var(--color-dark-on-surface);
+  box-shadow: 0 12px 36px rgb(0 0 0 / 36%), 0 2px 6px rgb(0 0 0 / 18%);
+}
+
+.event-quick-title {
+  margin: 0 10px 4px;
+  padding: 6px 0 9px;
+  border-bottom: 1px solid var(--quick-line);
+  color: var(--quick-muted);
+  font-size: .8125rem;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-quick-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 10px;
+  border-radius: 13px;
+  color: inherit;
+  font-size: .9375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.event-quick-item .material-symbols-outlined {
+  flex: none;
+  font-size: 20px;
+  color: var(--quick-accent);
+}
+
+.event-quick-delete,
+.event-quick-delete .material-symbols-outlined { color: var(--quick-danger); }
+
+.event-quick-item small {
+  display: block;
+  margin-top: 2px;
+  color: var(--quick-muted);
+  font-size: .75rem;
+  font-weight: 400;
+}
+
+.event-quick-item:focus-visible {
+  outline: 2px solid var(--quick-accent);
+  outline-offset: -2px;
+}
+
+.event-quick-item:active { background: var(--quick-hover); }
+@media (hover: hover) {
+  .event-quick-item:hover { background: var(--quick-hover); }
+}

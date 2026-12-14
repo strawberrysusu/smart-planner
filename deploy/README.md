@@ -8,7 +8,7 @@
 |---|---|---|
 | `setup-server.sh` | 처음 한 번 실행 (다시 해도 됨) | 스왑, 업데이트, 도커·nginx·certbot 설치, 필요 없는 상주 프로그램 끄기, 새벽 자동 업데이트·재시작, ssh 조이기, 컨테이너의 메타데이터 주소 막기 |
 | `compose.yml` | `docker compose` 가 읽음 | 컨테이너 둘: 앱 `smart-planner`(512MB, CPU 1.5, 127.0.0.1:8090) + 전용 MySQL `smart-planner-mysql`(384MB, CPU 1, 도커 볼륨 `mysql-data`) |
-| `planner.env.example` | `planner.env` 로 복사해서 채움 (chmod 600) | 앱의 DB 주소·계정·비밀번호, 운영 설정 켜기, 메일 설정 |
+| `planner.env.example` | `planner.env` 로 복사해서 채움 (chmod 600) | 앱의 DB 주소·계정·비밀번호, 운영 설정, 메일, 선택 `GOOGLE_CLIENT_ID`([적용 확인](../docs/google-login.md)) |
 | `mysql.env.example` | `mysql.env` 로 만듦 (chmod 600) | MySQL 관리자(root) 비밀번호 |
 | `create-db.sh` | 처음 한 번 | 전용 MySQL 안에 `smart_planner` DB 와 앱 계정 `planner` 만들기 |
 | `backup-db.sh` | 매일 04:10 KST, 자동 배포 직전, 손으로 | DB 를 `backups/` 에 백업 (끝까지 된 것만, 최근 60개) |

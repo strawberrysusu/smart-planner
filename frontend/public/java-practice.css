@@ -1,0 +1,73 @@
+/* 자바 체험 학습 전용 스타일이에요. 다른 화면의 로그인 상태나 글꼴 다운로드에 의존하지 않아요. */
+* { box-sizing:border-box }
+:root { --ink:#162f32; --quiet:#496466; --teal:#08695c; --line:#cbdcd6; --mint:#e1f4e9; --paper:#fff }
+body { margin:0; color:var(--ink); background:#f5f7f1; font:16px/1.65 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; word-break:keep-all; overflow-wrap:anywhere }
+main { max-width:1092px; padding:30px 30px 48px; margin:auto }
+header, .row, .tools, .cases, .controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
+header { justify-content:space-between; color:var(--teal); font-weight:800; border-bottom:1px solid var(--line); padding-bottom:14px; font-size:14px }
+.brand { display:flex; gap:10px; align-items:center }
+.mark { display:grid; place-items:center; background:var(--teal); border-radius:9px; width:28px; height:28px; color:white }
+h1,h2,p { margin:0 }
+h1 { font-size:clamp(25px,3.5vw,38px); line-height:1.3; margin:27px 0 9px; letter-spacing:-.05em }
+h2 { font-size:20px; letter-spacing:-.03em; line-height:1.45 }
+.intro,footer,summary,.note,.small { color:var(--quiet) }
+.cases { margin:22px 0 14px; gap:7px }
+button,select { appearance:auto; font:inherit; font-size:15px; color:var(--ink); background:white; border:1px solid var(--line); border-radius:10px; padding:8px 15px; font-weight:700; cursor:pointer; min-height:44px }
+button:hover:not(:disabled),select:hover { border-color:var(--teal) }
+button[aria-pressed=true],.primary { color:#fff; background:var(--teal); border-color:var(--teal) }
+button:disabled { color:#748382; background:#f5f7f5; cursor:default }
+a:focus-visible,button:focus-visible,select:focus-visible,summary:focus-visible { outline:3px solid #bc6903; outline-offset:3px }
+.workspace { display:grid; grid-template-columns:1.2fr 1fr; gap:16px; align-items:stretch }
+.source, .walk { border-radius:18px; min-width:0 }
+.source { background:#102e34; color:#eff6f2; padding:19px 0 18px; align-self:stretch }
+.row,.tools { justify-content:space-between }
+.source .row { margin:0 20px 13px; font:14px/1.6 Consolas,monospace; color:#a7eacd }
+.source .row span { font:13px/1.6 "Malgun Gothic",sans-serif }
+code, .line, .token, output { font-family:Consolas,"SFMono-Regular",monospace }
+.line { display:grid; grid-template-columns:2.3em 1fr; font-size:clamp(13px,1.4vw,16px); line-height:1.7; padding:3px 14px 3px 10px; border-left:4px solid transparent }
+.line::before { content:attr(data-n); text-align:right; margin-right:1em; color:#92acad }
+.line > code { white-space:pre-wrap }
+.line.on { background:#264b4c; border-color:#ffca72; color:#ffe2a5 }
+.line.on::before { color:#ffca72; font-weight:bold }
+.call { margin-top:12px; padding-top:8px; border-top:1px solid #416065 }
+.call .line { margin-top:5px }
+.walk { display:flex; flex-direction:column; padding:21px 23px; border:1px solid var(--line); background:var(--paper) }
+.meter { display:flex; align-items:center; gap:5px; margin:0 0 17px }
+.meter span { height:5px; flex:1; border-radius:3px; background:#dfe7e4 }
+.meter span.done { background:var(--teal) }
+.kicker { color:var(--teal); font-size:14px; font-weight:800; margin-bottom:4px }
+#why { margin-top:10px; min-height:5em; white-space:pre-wrap }
+.trace { display:grid; grid-template-columns:1fr auto; margin:17px 0 0; padding:10px 0; border-block:1px solid var(--line); color:var(--quiet); font-size:14px; line-height:1.9 }
+.trace dd { margin:0; font-weight:700; color:var(--ink); text-align:right }
+.answer { background:var(--mint); padding:10px 14px; border-radius:10px; font-size:15px; margin:15px 0 20px }
+output { font-size:17px; font-weight:700; margin-left:8px }
+.controls { margin-top:auto; gap:7px }
+.controls button { padding:8px 13px }
+.controls .primary { flex:1 }
+.tools { margin:14px 0 9px; border-radius:14px; padding:14px 18px; background:#e7ede6; gap:12px 18px }
+.tools label { display:flex; align-items:center; gap:10px; font-weight:700 }
+.tools p { flex:1 1 265px; font-size:15px }
+.note { font-size:14px; line-height:1.7 }
+details { margin:17px 0 0; border-block:1px solid var(--line); padding:12px 0; font-size:15px }
+details p { max-width:53em; margin:9px 0 }
+summary { font-weight:700; cursor:pointer; color:var(--teal) }
+footer { font-size:13px; padding-top:16px }
+a { color:var(--teal); text-underline-offset:4px }
+.brand { text-decoration:none }
+.brand:hover { text-decoration:underline }
+footer nav { display:flex; flex-wrap:wrap; gap:2px 22px; margin-top:9px; font-size:15px; font-weight:700 }
+footer a { padding:8px 0 }
+@media(max-width:860px) {
+  main { max-width:650px; padding:18px 16px 30px }
+  .workspace { grid-template-columns:1fr; gap:10px }
+  .line { font-size:clamp(11px,2.9vw,15px); padding:1px 9px 1px 4px }
+  .source { padding:12px 0 }
+  .source .row { margin:0 14px 8px; font-size:12px }
+  .cases { margin:14px 0 12px; gap:6px }
+  .cases button { flex:1 0 29%; padding:6px; font-size:14px }
+  .walk { padding:15px }
+  #why { min-height:auto }
+  .trace { margin:9px 0 0; padding:5px 0; line-height:1.7; font-size:13px }
+  .tools { padding:12px 14px }
+  .call { margin-top:6px; padding-top:3px }
+}

@@ -1,0 +1,29 @@
+.date-jump {
+  width: min(23rem, 100% - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: normal;
+}
+
+.date-jump label { min-width: 0; }
+
+.date-jump input[type='text'],
+.date-jump select {
+  display: block;
+  margin-top: 4px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  background: inherit;
+  border: 1px solid currentColor;
+  border-radius: 8px;
+}
+
+.date-jump :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}

@@ -1,0 +1,101 @@
+// 이 파일 한눈에 보기: IcsPanel.tsx
+// [화면에서 찾아보기]
+// 현재 달력의 "일정 도구 → 일정 파일"에서 내 일정을 파일로 받거나 .ics 파일을 가져오는 화면이에요.
+// .ics 는 달력 앱끼리 일정을 주고받을 때 사용하는 파일이에요. 한 번 복사하고 나면 자동으로 동기화하지 않아요.
+//
+// [예로 따라가기]
+// 일정 다섯 건이 있는 파일을 고르면 브라우저에서 파일을 읽고 앞 세 건만 미리 보여 줘요.
+// "내 캘린더로 가져오기"를 눌러야 다섯 건을 서버로 보내요. IcalController 가 받고 IcalExchange 가 검사·저장해요.
+// 이미 있던 일정은 UID(파일 속 고유 이름)로 알아보고 새로 만들지 않아요.
+
+// React 의 기억 도구와 서버 요청 도구, 같은 폴더의 파일 변환기(ics.ts)를 가져와요.
+import { useRef, useState } from 'react'
+import { api, getCurrentUserId } from '../api'
+import { MAX_ICS_BYTES, MAX_ICS_EVENTS, parseIcsBytes, writeIcs } from './ics'
+import type { IcsRow } from './ics'
+
+// Props 는 바깥에서 건네준 값, Preview 는 확인할 일정 목록·선택한 회원 번호·파일 이름을 담는 상자예요.
+type Props = { scheduleId: number | null; onChanged: () => void }
+type Preview = { rows: IcsRow[]; owner: number; name: string }
+// CalendarTools 에서 일정 번호와 변경 뒤 달력을 갱신할 동작을 건네줘요.
+export function IcsPanel({ scheduleId, onChanged }: Props) {
+  // useState 는 화면에 보일 값과 바꿀 함수를 줘요. 파일을 고르기 전에는 미리보기가 없어서 null 이에요.
+  const [preview, setPreview] = useState<Preview | null>(null)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+  // useRef 는 바로 기록할 수 있는 칸이에요. 버튼이 비활성화되기 전에 빠르게 두 번 누르는 일도 막아요.
+  const lock = useRef(false)
+  // run 은 파일 선택·저장·다운로드를 시작하는 공통 입구예요. action 은 나중에 끝날 일을 담은 함수예요.
+  async function run(action: () => Promise<void>) {
+    if (lock.current) return
+    lock.current = true; setBusy(true); setMessage('')
+    // try 에서 일이 끝날 때까지 기다려요. 실패하면 catch 로 안내하고, finally 에서 성공 여부와 관계없이 잠금을 풀어요.
+    try { await action() }
+    catch (e) { setMessage(e instanceof Error ? e.message : '파일을 처리하지 못했습니다.') }
+    finally { lock.current = false; setBusy(false) }
+  }
+
+  // selectFile 은 파일을 고른 순간 불러요. file? 은 선택을 취소해 파일이 없을 수도 있다는 뜻이에요.
+  async function selectFile(file?: File) {
+    setPreview(null)
+    if (!file) return
+    // 큰 파일을 끝까지 읽기 전에 용량과 로그인 여부를 확인해요.
+    const owner = getCurrentUserId()
+    if (owner === null) throw new Error('로그인한 내 캘린더에서만 사용할 수 있습니다.')
+    if (file.size > MAX_ICS_BYTES) throw new Error('파일은 256 KiB 이하여야 합니다.')
+    // 파일을 바이트(작은 수) 배열로 읽고 ics.ts 가 날짜와 제목 등을 뽑아요. 읽던 중 계정이 바뀌면 보여 주지 않아요.
+    const rows = parseIcsBytes(new Uint8Array(await file.arrayBuffer()))
+    if (getCurrentUserId() !== owner) throw new Error('계정이 바뀌었습니다. 파일을 다시 선택해 주세요.')
+    setPreview({ rows, name: file.name, owner })
+  }
+
+  // save 는 미리보기와 지금 계정이 같을 때만 서버에 목록을 보내요.
+  async function save() {
+    if (!preview || getCurrentUserId() !== preview.owner) { setPreview(null); throw new Error('파일을 다시 선택해 주세요.') }
+    // POST 의 응답에서 created 는 새로 생긴 수, skipped 는 이미 있어 건너뛴 수예요. await 는 그 답을 기다려요.
+    const result = await api<{ created: number; skipped: number }>('POST', '/api/calendar/ical', preview.rows)
+    if (!result.ok || !result.data) throw new Error(result.message || '저장 결과를 확인하지 못했습니다. 같은 파일로 다시 시도할 수 있습니다.')
+    setMessage(`새 일정 ${result.data.created}건 저장, 기존 UID ${result.data.skipped}건 건너뜀. 기존 내용은 바꾸지 않았습니다.`)
+    // 성공한 뒤 미리보기를 닫고 새 일정이 하나라도 생겼으면 바깥 달력에 갱신을 요청해요.
+    setPreview(null); if (result.data.created) onChanged()
+  }
+
+  // download 는 일정 번호가 있으면 한 건, null 이면 내 일정 전체를 GET 으로 읽어 와요.
+  async function download(id: number | null) {
+    const result = await api<IcsRow[]>('GET', '/api/calendar/ical' + (id === null ? '' : `?scheduleId=${id}`))
+    if (!result.ok || !result.data) throw new Error(result.message || '내 일정을 읽지 못했습니다.')
+    if (!result.data.length) throw new Error('내보낼 내 일정이 없습니다.')
+    // writeIcs 가 목록을 .ics 글로 바꾸고 Blob 이 브라우저 안에서 저장할 수 있는 파일 내용으로 감싸요.
+    const blob = new Blob([writeIcs(result.data)], { type: 'text/calendar;charset=utf-8' })
+    // 임시 주소를 하나 만들고 내려받기를 실행할 링크를 준비해요. 외부에 올리는 주소가 아니에요.
+    const url = URL.createObjectURL(blob), link = document.createElement('a')
+    try {
+      // 파일 이름을 전체와 한 건으로 구분하고 링크를 대신 눌러요. 끝나면 링크와 임시 주소를 정리해요.
+      link.href = url; link.download = id === null ? 'my-calendar.ics' : 'my-event.ics'
+      document.body.appendChild(link); link.click()
+    } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
+    // 내보내기는 가져오기 한도를 넘을 수 있어요. 파일이 크면 나중에 나눠서 가져오도록 알려요.
+    setMessage(`${result.data.length}건의 .ics 다운로드를 요청했습니다.` + (result.data.length > MAX_ICS_EVENTS || blob.size > MAX_ICS_BYTES ? ' 이 파일은 한 번에 가져올 수 있는 한도를 초과합니다. 다시 가져올 때 파일을 나누세요.' : ''))
+  }
+  // 아래 JSX 에서 onClick 은 클릭할 때 부를 동작이에요. onChange 는 파일을 선택하면 선택값을 비워
+  // 같은 파일도 다시 고를 수 있게 해요. slice(0, 3) 은 미리보기만 세 건으로 줄여요.
+  // 파일에는 비공개 제목도 담기므로 내려받은 뒤에는 공유할 사람을 잘 확인해야 해요.
+  return <section aria-label="캘린더 파일 교환">
+    <h3>캘린더 파일 교환</h3>
+    <p>외부 계정 연결 없이 내 일정의 제목과 날짜·시간만 교환합니다. 메모·주소·링크·색·라벨·알림·공유 상태는 내보내지 않습니다. 앱의 반복 일정은 생성된 개별 날짜만 내보내며 반복 규칙은 포함하지 않습니다. 다운로드한 파일에는 비공개 일정의 제목도 있으니 보관과 전달에 주의하세요.</p>
+    <fieldset disabled={busy}><legend>내 일정 내보내기</legend>
+      <button type="button" onClick={() => void run(() => download(null))}>내 일정 전체 .ics</button>{' '}
+      <button type="button" disabled={scheduleId === null} onClick={() => void run(() => download(scheduleId))}>선택한 내 일정 .ics</button>
+    </fieldset>
+    <fieldset disabled={busy}><legend>로컬 .ics 가져오기</legend>
+      <p>UTF-8 파일 256 KiB·100건까지, 분당 가져오기 5회·내보내기 10회. 종일 날짜 및 서울·UTC의 분 단위 시간을 지원합니다. 반복, 사용자 정의 시간대, 시간대 없는 시각, 설명·참석자·알림 등 지원하지 않는 속성이 있으면 파일 전체를 거절합니다.</p>
+      <label>검사할 파일 <input type="file" accept=".ics,text/calendar" onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; void run(() => selectFile(file)) }} /></label>
+      {preview && preview.owner === getCurrentUserId() && <div><p>{preview.name}: {preview.rows.length}건. 같은 UID는 수정하지 않고 건너뜁니다. 새 일정은 모두 ‘나만 보기’로 저장합니다.</p>
+        <ul>{preview.rows.slice(0, 3).map((r, i) => <li key={i}>{r.date} · {r.title}</li>)}</ul>
+        <button type="button" onClick={() => void run(save)}>내 캘린더로 가져오기</button>{' '}
+        <button type="button" onClick={() => setPreview(null)}>취소</button></div>}
+    </fieldset>
+    <p role="status">{busy ? '처리 중…' : message}</p>
+    <h4>인터넷 캘린더 구독</h4><p>파일 교환은 한 번 복사하는 기능입니다. URL 구독, 자동 동기화, 공개 피드 발행은 지원하지 않습니다. 서버가 외부 주소를 열지 않습니다. 변경된 동일 UID는 자동 반영되지 않습니다. 외부에서 가져온 일정은 원래 UID 대신 지문으로 내보내므로 원본 앱에서는 새 일정으로 보일 수 있습니다.</p>
+  </section>
+}

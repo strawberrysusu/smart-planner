@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, test } from 'node:test'
+import { Window } from 'happy-dom'
+import { act, createElement } from 'react'
+import { createServer } from 'vite'
+import type { NotificationList } from '../src/types.ts'
+
+const win = new Window({ url: 'http://localhost/' })
+const doc = win.document
+Object.assign(globalThis, { window: win, document: doc, React: await import('react'), IS_REACT_ACT_ENVIRONMENT: true })
+const { createRoot } = await import('react-dom/client')
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const { default: NotificationBell } = await vite.ssrLoadModule('/src/NotificationBell.tsx')
+const originalFetch = globalThis.fetch
+const startInterval = win.setInterval.bind(win)
+let root: ReturnType<typeof createRoot>
+let tick: () => Promise<void>
+const calls: { path: string; background: boolean; body?: unknown }[] = []
+
+function delayedList() {
+  let resolve!: (data: NotificationList) => void
+  const promise = new Promise<NotificationList>(done => { resolve = done })
+  return { promise, resolve }
+}
+
+function list(unreadCount: number, ids: number[] = []): NotificationList {
+  return {
+    unreadCount,
+    items: ids.map(id => ({ id, read: false, message: `알림 ${id}`, createdAt: '2026-12-13 12:00' })),
+  }
+}
+
+// 실제 api()의 요청 경로, 백그라운드 헤더, 전송한 번호를 검사하되 네트워크는 사용하지 않아요.
+async function render(...responses: (NotificationList | Promise<NotificationList> | null)[]) {
+  globalThis.fetch = async (url, options) => {
+    calls.push({
+      path: `${options?.method} ${url}`,
+      background: new Headers(options?.headers).get('X-Planner-Background') === '1',
+      body: options?.body ? JSON.parse(String(options.body)) : undefined,
+    })
+    const data = await responses.shift()
+    return data ? Response.json(data) : new Response(null, { status: 503 })
+  }
+  win.setInterval = (callback, ms) => {
+    assert.equal(ms, 60_000)
+    tick = async () => { await callback() }
+    return startInterval(callback, ms)
+  }
+  root = createRoot(doc.body.appendChild(doc.createElement('div')))
+  await act(async () => root.render(createElement(NotificationBell)))
+}
+
+afterEach(async () => {
+  await act(async () => root.unmount())
+  doc.body.replaceChildren()
+  globalThis.fetch = originalFetch
+  calls.length = 0
+  Object.defineProperty(doc, 'visibilityState', { configurable: true, value: 'visible' })
+})
+after(async () => { await vite.close(); await win.happyDOM.close() })
+
+const button = () => doc.querySelector('button')!
+const toggle = () => act(async () => { button().click() })
+const visibility = (value: 'hidden' | 'visible') => act(async () => {
+  Object.defineProperty(doc, 'visibilityState', { configurable: true, value })
+  doc.dispatchEvent(new win.Event('visibilitychange'))
+})
+function expectBadge(n: number) {
+  const badge = button().querySelector('.bell-badge')
+  assert.equal(badge?.textContent, n ? String(n) : undefined)
+  assert.equal(button().getAttribute('aria-label'), n ? `알림, 안 읽은 알림 ${n}개` : '알림')
+  assert.equal(button().hasAttribute('data-long-count'), n >= 1000)
+  if (n) assert.equal(badge?.getAttribute('aria-hidden'), 'true')
+}
+
+test('0은 숨기고 1분마다 목록 길이가 아닌 실제 총수를 표시한다. 숨긴 탭은 복귀 즉시 갱신한다', async () => {
+  await render(list(0), list(1), list(100), list(1234567), list(0))
+  expectBadge(0)
+  for (const count of [1, 100, 1234567]) {
+    await act(tick)
+    expectBadge(count)
+  }
+  await visibility('hidden')
+  await act(tick)
+  assert.equal(calls.length, 4)
+  await visibility('visible')
+  expectBadge(0)
+  assert.equal(calls.length, 5)
+  assert.ok(calls.every(call => call.path === 'GET /api/notifications' && call.background))
+})
+
+test('연 목록에서 안 읽은 번호만 보내고 서버가 돌려준 남은 수를 유지한다', async () => {
+  const shown = list(33, Array.from({ length: 30 }, (_, i) => 33 - i))
+  await render(shown, shown, list(3), list(3, [3, 2, 1]))
+  await toggle()
+  expectBadge(3)
+  assert.match(doc.querySelector('.bell-panel')!.textContent, /3개 더/)
+  assert.equal(calls[1].background, false)
+  assert.deepEqual(calls[2], {
+    path: 'POST /api/notifications/read', background: false, body: { ids: shown.items.map(item => item.id) },
+  })
+  await act(tick)
+  assert.equal(calls.length, 4)
+  expectBadge(3)
+})
+
+test('열어 둔 목록의 새 알림은 자동 조회와 읽음 모두 세션을 연장하지 않는다', async () => {
+  const incoming = list(1, [9, 8])
+  incoming.items[1].read = true
+  await render(list(0), list(0), incoming, list(0))
+  await toggle()
+  await act(tick)
+  assert.match(doc.querySelector('.bell-list')!.textContent, /알림 9/)
+  assert.equal(calls[2].background, true)
+  assert.deepEqual(calls[3], { path: 'POST /api/notifications/read', background: true, body: { ids: [9] } })
+  expectBadge(0)
+})
+
+test('종을 열고 응답 전에 탭을 숨기면 읽지 않는다. 복귀 후 새로 받은 목록만 읽는다', async () => {
+  const pending = delayedList()
+  await render(list(1), pending.promise, list(1, [8]), list(0))
+  await toggle()
+  await visibility('hidden')
+  await act(async () => pending.resolve(list(1, [7])))
+  assert.equal(calls.length, 2)
+  expectBadge(1)
+  await visibility('visible')
+  assert.deepEqual(calls[3], { path: 'POST /api/notifications/read', background: true, body: { ids: [8] } })
+  expectBadge(0)
+})
+
+test('자동 조회 중 탭을 숨기거나 목록을 닫아도 보지 않은 알림은 읽지 않는다', async () => {
+  const pending = delayedList()
+  await render(list(0), list(0), pending.promise, list(1, [9]))
+  await toggle()
+  await act(async () => { void tick() })
+  await visibility('hidden')
+  await act(async () => pending.resolve(list(1, [9])))
+  assert.equal(calls.length, 3)
+  await toggle()
+  await visibility('visible')
+  assert.equal(calls.length, 4)
+  expectBadge(1)
+})
+
+test('읽음 실패 시 수를 임의로 줄이지 않고, 성공 뒤 늦은 이전 조회가 덮어쓰지 않는다', async () => {
+  const pending = delayedList()
+  const one = list(1, [9])
+  await render(one, one, null, pending.promise, one, list(0))
+  await toggle()
+  expectBadge(1)
+  await toggle()
+  await act(async () => { void tick() })
+  await toggle()
+  expectBadge(0)
+  await act(async () => pending.resolve(one))
+  expectBadge(0)
+})
