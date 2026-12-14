@@ -6,7 +6,7 @@
 // 이 기기에는 서버에 닿지 못할 때를 대비한 대비본만 남겨요.
 // 서버 계정에 저장되는 달력 일정 창은 EventModal.tsx예요. 저장 방식이 궁금하면 두 파일의 onSave를 비교해 보세요.
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
 import { LAYER_CONFIGS } from '../data/seedEvents';
 import { type EnergyLayer, type TaskItem, type TaskList, type TaskSubtask } from '../types/calendar';
@@ -59,6 +59,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   // subtasks는 이미 추가한 작은 일 목록, newSubtaskTitle은 아직 그 아래 입력 중인 글자예요.
   const [subtasks, setSubtasks] = useState<TaskSubtask[]>(initialTask?.subtasks ?? []);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
+  const composing = useRef(false);
+  const pendingEnter = useRef(false);
 
   // 세부 단계의 앞뒤 공백을 떼고 내용이 없으면 무시해요. ...prev는 기존 항목을 새 배열에 펼치고 마지막에 새 단계를 넣어요.
   // 시간과 임의 숫자로 임시 번호를 만들어 제목이 같은 두 단계도 구별해요. 추가한 뒤 단계 입력 칸을 비워요.
@@ -347,11 +349,25 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 maxLength={120}
                 value={newSubtaskTitle}
                 onChange={(e) => setNewSubtaskTitle(e.target.value)}
+                onCompositionStart={() => { composing.current = true; }}
+                onCompositionEnd={() => { composing.current = false; }}
+                onBlur={() => {
+                  composing.current = false;
+                  pendingEnter.current = false;
+                }}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddSubtask();
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  if (composing.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) {
+                    pendingEnter.current = true;
+                    return;
                   }
+                  if (!e.repeat && !pendingEnter.current) handleAddSubtask();
+                }}
+                onKeyUp={(e) => {
+                  if (e.key !== 'Enter' || !pendingEnter.current) return;
+                  pendingEnter.current = false;
+                  if (!composing.current && !e.nativeEvent.isComposing) handleAddSubtask();
                 }}
                 placeholder="세부 단계를 입력하고 Enter를 누르세요..."
                 className="flex-1 px-3 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
