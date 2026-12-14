@@ -643,6 +643,19 @@ button:disabled {
   border: none;
 }
 
+.google-survey-link {
+  display: grid;
+  gap: 10px;
+  margin-block: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f0f4fa;
+  color: #20324a;
+  line-height: 1.5;
+  font-size: .9rem;
+  word-break: keep-all;
+}
+
 .survey legend {
   margin-bottom: 12px;
   font-size: 17px;
@@ -2002,7 +2015,8 @@ a.menu-item {
   padding-top: 16px;
   border-top: 1px solid #e2e2e2;
 }
-.google-auth > p { margin: 8px 0; }
+.google-auth > p { margin: 8px 0; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.google-auth #google-confirm-help > span, .google-auth #google-signup-help > span { margin-bottom: 8px; }
 .google-button-host:not(:empty) { display: flex; margin: 12px 0; }
 .card .google-button-host { justify-content: center; }
 .card .google-auth button.btn-secondary {

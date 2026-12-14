@@ -31,6 +31,7 @@ import PlannerApp from './PlannerApp'
 import { watchUserActivity, whenFirstVisible } from './sessionActivity'
 import SignupForm from './SignupForm'
 import SurveyForm from './SurveyForm'
+import { ScheduleAccountHelp } from './ui/components/ScheduleAccountHelp'
 import './App.css'
 
 // 계정을 다시 확인하게 된 까닭. 안내 문장을 고를 때 쓴다
@@ -61,6 +62,7 @@ function App() {
   const [startError, setStartError] = useState('')
   // 다른 탭 때문에 계정이 바뀌었을 때 화면 위쪽에 보여 줄 안내
   const [banner, setBanner] = useState('')
+  const [showGoogleHelp, setShowGoogleHelp] = useState(false)
 
   // 처음 확인을 몇 번째 하는지. "다시 시도"를 누르면 1 늘어나서 아래 확인이 다시 돈다
   const [attempt, setAttempt] = useState(0)
@@ -140,6 +142,7 @@ function App() {
           // 다른 계정이 로그인해 있다. 이 탭의 화면을 그 계정으로 새로 그린다 (예전 계정의 데이터는 모두 버린다)
           setCurrentUserId(user.id)
           setMe(user)
+          setShowGoogleHelp(false)
           setNotice('')
           setBanner(`다른 탭에서 ${user.nickname} 계정으로 로그인해서, 이 탭도 ${user.nickname} 계정 화면으로 바꿨어요.`)
         } else {
@@ -313,7 +316,8 @@ function App() {
     return (
       <LoginForm
         notice={notice}
-        onLoggedIn={(user) => {
+        onLoggedIn={(user, method) => {
+          setShowGoogleHelp(method === 'google')
           setCurrentUserId(user.id)
           setNotice('')
           setBanner(draftReminder(user.id))
@@ -334,6 +338,8 @@ function App() {
     return (
       <SurveyForm
         key={me.id}
+        email={me.email}
+        googleLogin={showGoogleHelp}
         onDone={(user) => {
           changeMe(user)
         }}
@@ -352,6 +358,15 @@ function App() {
           <p>{banner}</p>
           <button type="button" className="text-button" onClick={() => setBanner('')}>
             닫기
+          </button>
+        </div>
+      )}
+      {showGoogleHelp && (
+        <div className="flex shrink-0 items-center justify-center gap-2 bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft">
+          <ScheduleAccountHelp email={me.email} onLogout={logout} />
+          <button type="button" aria-label="일정 도움말 닫기" onClick={() => setShowGoogleHelp(false)}
+            className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10">
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </div>
       )}

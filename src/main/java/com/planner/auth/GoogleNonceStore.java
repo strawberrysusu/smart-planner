@@ -68,7 +68,7 @@ final class GoogleNonceStore {
     // - LOGIN: 구글로 로그인할 때
     // - LINK: 이미 로그인한 사람이 자기 계정에 구글을 연결할 때
     // 둘을 나눠 두면 "로그인용으로 받은 문자열"을 "연결용"으로 돌려쓰지 못해요.
-    enum Purpose { LOGIN, LINK }
+    enum Purpose { LOGIN, LINK, PAIR }
     // 문자열의 유효 시간이에요. 5분을 밀리초(1000분의 1초) 숫자로 바꿔 둔 거예요.
     // (문법) static final 은 "객체마다 따로 갖지 않고 하나만 있으며, 한 번 정하면 못 바꾼다"예요.
     // 5분이 지나면 아래 take 가 "시간이 지났다"고 보고 거절해요.
@@ -76,6 +76,7 @@ final class GoogleNonceStore {
     // 세션에 적는 칸 이름의 앞부분이에요. 이 클래스의 전체 이름(com.planner.auth.GoogleNonceStore)에
     // 점을 붙여서, 다른 코드가 쓰는 세션 칸 이름과 겹치지 않게 해요.
     private static final String PREFIX = GoogleNonceStore.class.getName() + ".";
+    private static final String PENDING = PREFIX + "pendingLogin";
     // 무작위 값을 만드는 기계예요. 일반 난수(Random)와 달리 다음 값을 짐작할 수 없게 만들어져서,
     // 남이 문자열을 알아맞히지 못해요. 서버가 켜질 때 한 번 만들어서 계속 써요.
     private final SecureRandom random = new SecureRandom();
@@ -102,13 +103,7 @@ final class GoogleNonceStore {
     // [돌려주는 것] 만든 일회용 문자열. 구글에 "이 문자열을 넣어서 증명서를 만들어 주세요"라고 넘겨요.
     // [돌려주는 것(실패)] LINK 인데 번호표 주인이 owner 와 다르면 401 응답(예외)으로 끝나요.
     String issue(HttpSession session, Purpose purpose, Long owner) {
-        // 1단계. 32바이트(숫자 32개)짜리 무작위 값을 만들어요.
-        byte[] buf = new byte[32];
-        random.nextBytes(buf);
-        // 2단계. 그 값을 URL 에 넣어도 되는 글자(영문, 숫자, - _)로 바꿔요.
-        // withoutPadding 은 끝에 붙는 = 기호를 빼 달라는 뜻이에요.
-        String nonce = Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
-        // 3단계. 세션에 적는 동안에는 같은 세션을 다른 요청이 동시에 건드리지 못하게 잠가요.
+        String nonce = randomValue();
         // (문법) synchronized (session) { ... } 는 "한 번에 한 요청만 이 안에 들어올 수 있다"예요.
         synchronized (session) {
             // 세션이 이미 끝난 상태(로그아웃, 시간 만료)에서 세션을 만지면 IllegalStateException 이
@@ -117,10 +112,11 @@ final class GoogleNonceStore {
                 // 연결(LINK)은 로그인한 사람만 할 수 있어요. owner 가 비었거나, 이 번호표의 회원
                 // 번호(LoginSession.USER_ID 칸)와 다르면 남의 계정에 연결하려는 것이라 막아요.
                 // (문법) && 는 "그리고", || 는 "또는", ! 는 "아니다"예요.
-                if (purpose == Purpose.LINK && (owner == null || !owner.equals(session.getAttribute(LoginSession.USER_ID))))
+                if (purpose != Purpose.LOGIN && (owner == null || !owner.equals(session.getAttribute(LoginSession.USER_ID))))
                     throw GoogleCredentialVerifier.invalid();
                 // 문자열, 주인, 만료 시각(지금 + 5분)을 묶어 세션에 적어요. 칸 이름은 앞부분(PREFIX)에
                 // 용도(LOGIN 이나 LINK)를 붙여서 용도마다 한 건씩만 있게 해요. 새로 받으면 옛것을 덮어써요.
+                if (purpose == Purpose.LOGIN || purpose == Purpose.LINK) session.removeAttribute(PENDING);
                 session.setAttribute(PREFIX + purpose, new Challenge(nonce, owner, clock.millis() + TTL));
             // 세션이 끝나 있었던 경우예요. 어떤 이유인지 알려 주지 않고 같은 인증 실패로 답해요.
             } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
@@ -154,6 +150,69 @@ final class GoogleNonceStore {
                 return challenge;
             } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
         }
+    }
+
+    void consumePair(HttpSession session, Long owner, String nonce) {
+        if (session == null || owner == null) throw GoogleCredentialVerifier.invalid();
+        synchronized (session) {
+            try {
+                String key = PREFIX + Purpose.PAIR;
+                Challenge current = (Challenge) session.getAttribute(key);
+                if (current == null || !owner.equals(current.owner()) || !owner.equals(session.getAttribute(LoginSession.USER_ID)))
+                    throw GoogleCredentialVerifier.invalid();
+                match(current, nonce);
+                session.removeAttribute(key);
+            } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
+        }
+    }
+
+    private String randomValue() {
+        byte[] buf = new byte[32];
+        random.nextBytes(buf);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
+    }
+
+    record PendingLogin(String ticket, Purpose purpose, Long userId, Long pairId, String subject, String email, long expiresAt) implements Serializable {
+        @Override public String toString() { return "PendingLogin [redacted]"; }
+    }
+
+    PendingLogin begin(HttpSession session, Long userId, VerifiedGoogleIdentity identity) {
+        return begin(session, userId, null, identity);
+    }
+
+    PendingLogin begin(HttpSession session, Long userId, Long pairId, VerifiedGoogleIdentity identity) {
+        return begin(session, Purpose.LOGIN, userId, pairId, identity);
+    }
+
+    PendingLogin beginLink(HttpSession session, Long userId, VerifiedGoogleIdentity identity) {
+        return begin(session, Purpose.LINK, userId, null, identity);
+    }
+
+    private PendingLogin begin(HttpSession session, Purpose purpose, Long userId, Long pairId, VerifiedGoogleIdentity identity) {
+        PendingLogin pending = new PendingLogin(randomValue(), purpose, userId, pairId, identity.subject(),
+                AuthService.normalizeEmail(identity.verifiedEmail()), clock.millis() + TTL);
+        session.setAttribute(PENDING, pending);
+        return pending;
+    }
+
+    PendingLogin pending(HttpSession session, String ticket) {
+        return pending(session, ticket, Purpose.LOGIN);
+    }
+
+    PendingLogin pending(HttpSession session, String ticket, Purpose purpose) {
+        PendingLogin pending = (PendingLogin) session.getAttribute(PENDING);
+        if (pending == null || pending.purpose() != purpose) return null;
+        if (pending.expiresAt() <= clock.millis()) {
+            session.removeAttribute(PENDING);
+            return null;
+        }
+        if (ticket == null || ticket.length() != pending.ticket().length() || !MessageDigest.isEqual(
+                pending.ticket().getBytes(StandardCharsets.US_ASCII), ticket.getBytes(StandardCharsets.UTF_8))) return null;
+        return pending;
+    }
+
+    void finish(HttpSession session) {
+        session.removeAttribute(PENDING);
     }
 
     // ------------------------------------------------------------------------------

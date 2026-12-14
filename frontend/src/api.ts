@@ -21,6 +21,11 @@ export type User = {
   useType: string | null
 }
 
+export type GoogleLinkChallenge = { linkTicket: string; email: string }
+export type GoogleSignupChallenge = { signupTicket: string; email: string }
+export type GoogleChoiceChallenge = { choiceTicket: string; email: string; alternateEmail: string }
+export type GoogleAccountChoice = 'primary' | 'alternate'
+
 // api() 가 돌려주는 결과
 // T는 요청마다 달라질 자료형을 채울 자리예요. ApiResult<User>라면 data에 User나 null이 올 수 있어요.
 // 204 응답은 성공해도 비어 있어요. ok를 먼저 보고, 회원 정보가 필요한 곳에서만 data도 확인해요.
@@ -28,6 +33,7 @@ export type ApiResult<T> = {
   ok: boolean // 성공했는지
   status: number // 상태 코드 (200, 401 ...). 서버에 닿지 못했으면 0
   data: T | null // 성공했을 때 서버가 준 값
+  challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
   message: string // 실패했을 때 화면에 보여 줄 문장
   code: string // 실패한 까닭을 나타내는 짧은 이름 (예: ACCOUNT_CHANGED). 없으면 빈 글자
 }
@@ -200,7 +206,9 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 
 // 로그인 상태와 상관없이 쓰는 주소. 이 주소들의 401 은 "로그인이 풀렸다"는 뜻이 아니다 (틀린 비밀번호, 이미 로그아웃함 등)
 function isAuthPath(path: string) {
-  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup' || path === '/api/auth/google/login'
+  return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
+    || path === '/api/auth/google/login' || path === '/api/auth/google/confirm' || path === '/api/auth/google/signup'
+    || path === '/api/auth/google/choose' || path === '/api/auth/google/connect'
 }
 
 // 세 값을 { email, password, rememberMe }라는 객체로 묶어요. 아래 send에서 JSON.stringify가 전송할 문자열로 바꿔요.
@@ -211,7 +219,7 @@ export function login(email: string, password: string, rememberMe: boolean) {
 
 // config는 기능 사용 가능 여부, status는 지금 회원의 연결 여부예요. nonce는 이번 로그인 또는 연결에만 쓰는 확인 값이에요.
 // login은 회원 정보를 받아 화면을 전환하고, link는 이미 로그인한 계정에 연결한 뒤 빈 응답을 받아요.
-export type GooglePurpose = 'login' | 'link'
+export type GooglePurpose = 'login' | 'link' | 'pair'
 
 export function googleConfig() {
   return api<{ enabled: boolean; clientId: string | null }>('GET', '/api/auth/google/config', undefined, { background: true })
@@ -229,8 +237,42 @@ export function googleLogin(credential: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/google/login', { credential, rememberMe })
 }
 
+export function googleChoose(choiceTicket: string, account: GoogleAccountChoice, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/google/choose', { choiceTicket, account, rememberMe })
+}
+
+export function googleConfirm(linkTicket: string, password: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/google/confirm', { linkTicket, password, rememberMe })
+}
+
+export function googleSignup(signupTicket: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/google/signup', { signupTicket, rememberMe })
+}
+
+export async function googleConnect(signupTicket: string, email: string, password: string, rememberMe: boolean) {
+  const result = await api<User>('POST', '/api/auth/google/connect', { signupTicket, email, password, rememberMe })
+  const user = result.data
+  if (result.ok && (result.status !== 200 || !user || !Number.isSafeInteger(user.id)
+    || typeof user.email !== 'string' || typeof user.nickname !== 'string')) {
+    return invalidResponse<User>(result.status)
+  }
+  return result
+}
+
 export function googleLink(credential: string) {
   return api<null>('POST', '/api/auth/google/link', { credential })
+}
+
+export async function googleLinkConfirm(linkTicket: string, password: string): Promise<ApiResult<null>> {
+  if (currentUserId === null) {
+    return { ok: false, status: 401, data: null, message: '로그인이 필요합니다.', code: '' }
+  }
+  const result = await api<null>('POST', '/api/auth/google/link/confirm', { linkTicket, password })
+  return result.ok && result.status !== 204 ? invalidResponse<null>(result.status) : result
+}
+
+function invalidResponse<T>(status: number): ApiResult<T> {
+  return { ok: false, status, data: null, message: '서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', code: '' }
 }
 
 // 시작·복귀는 사람의 요청이다. 자동 재확인은 유휴 세션이나 기기 쿠키를 연장하지 않는다.
@@ -328,13 +370,7 @@ async function send<T>(
     // 성공 번호(200 등)인데 내용이 JSON 이 아니면 우리 서버의 답이 아니다 (예: 주소 설정이 틀려서 화면 파일이 온 경우).
     // 성공으로 보면 "가입이 완료되었습니다" 같은 거짓 안내가 뜨므로 실패로 본다. 내용이 없는 답(204)은 성공이다
     if (!readable) {
-      return {
-        ok: false,
-        status: response.status,
-        data: null,
-        message: '서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
-        code: '',
-      }
+      return invalidResponse<T>(response.status)
     }
     return { ok: true, status: response.status, data: data as T, message: '', code: '' }
   }
@@ -350,6 +386,25 @@ async function send<T>(
 
   const message = pickMessage(response.status, data)
 
+  const differentEmail = path === '/api/auth/google/link' && code === 'GOOGLE_DIFFERENT_EMAIL'
+  if (method === 'POST' && response.status === 409 && (path === '/api/auth/google/login' || differentEmail)
+    && typeof data === 'object' && data !== null && 'email' in data && isGoogleEmail(data.email)) {
+    if (code === 'GOOGLE_ACCOUNT_CHOICE' && 'choiceTicket' in data && typeof data.choiceTicket === 'string' && data.choiceTicket.trim()
+      && 'alternateEmail' in data && isGoogleEmail(data.alternateEmail) && data.email.toLowerCase() !== data.alternateEmail.toLowerCase()) {
+      const challenge = { choiceTicket: data.choiceTicket, email: data.email, alternateEmail: data.alternateEmail }
+      return { ok: false, status: response.status, data: null, message, code, challenge }
+    }
+    if ((code === 'GOOGLE_LINK_REQUIRED' || (differentEmail && 'message' in data && typeof data.message === 'string' && data.message.trim()))
+      && 'linkTicket' in data && typeof data.linkTicket === 'string' && data.linkTicket.trim()) {
+      const challenge = { linkTicket: data.linkTicket, email: data.email }
+      return { ok: false, status: response.status, data: null, message, code, challenge }
+    }
+    if (code === 'GOOGLE_SIGNUP_REQUIRED' && 'signupTicket' in data && typeof data.signupTicket === 'string' && data.signupTicket.trim()) {
+      const challenge = { signupTicket: data.signupTicket, email: data.email }
+      return { ok: false, status: response.status, data: null, message, code, challenge }
+    }
+  }
+
   // 로그인·가입·로그아웃·"나 누구야"를 뺀 요청에서 401 이 오면, 쓰는 도중에 로그인이 풀렸을 수 있다.
   // 바로 로그아웃시키지 않고 정말 풀렸는지 한 번 더 묻는다 (위의 checkLoginAgain)
   if (response.status === 401 && !isAuthPath(path) && sentAs !== null) {
@@ -357,8 +412,10 @@ async function send<T>(
     if (sentAs !== currentUserId) {
       return staleResult()
     }
-    // Google 연결은 1회용 증명을 쓰므로 세션만 확인하고, 새 nonce로 사용자가 재시도한다.
-    if (check === 'same' && mayRetry && path !== '/api/auth/google/link') {
+    // Google 계정 연결·해제는 세션만 확인하고 사용자가 직접 재시도한다.
+    const googleMutation = method === 'POST' && (path === '/api/auth/google/link' || path === '/api/auth/google/link/confirm'
+      || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair')
+    if (check === 'same' && mayRetry && !googleMutation) {
       return send<T>(method, path, body, options, false)
     }
     if (check === 'other') {
@@ -371,6 +428,10 @@ async function send<T>(
   }
 
   return { ok: false, status: response.status, data: null, message, code }
+}
+
+function isGoogleEmail(value: unknown): value is string {
+  return typeof value === 'string' && /^[^@\s]+@[^@\s]+$/.test(value)
 }
 
 // 실패했을 때 화면에 보여 줄 문장을 고른다

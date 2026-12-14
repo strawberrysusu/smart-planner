@@ -73,7 +73,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
     public static final String SESSION_ENDED = "SESSION_ENDED";
     // 화면에 보여 줄 안내 문장들이에요. (문법) static final 은 "하나만 두고, 바꿀 수 없다"는 뜻이에요.
     private static final String LOGIN_REQUIRED = "로그인이 필요합니다.";
-    private static final String PASSWORD_CHANGED = "다른 곳에서 비밀번호가 바뀌어서 로그아웃되었습니다. 새 비밀번호로 다시 로그인해 주세요.";
+    private static final String LOGIN_ACCESS_CHANGED = "비밀번호가 변경되었거나 아이디 연동이 해제되어 로그아웃되었습니다. 다시 로그인해 주세요.";
 
     // 회원 장부 담당. 세션에 적힌 회원의 "로그인 판 번호"를 장부에서 읽어 올 때 써요.
     private final UserRepository users;
@@ -168,13 +168,13 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
                     } else {
                         // 쪽지 없이 세션만으로 로그인한 경우예요. 장부에서 회원의 최신 로그인 판 번호를 읽어
                         // 세션의 번호와 맞춰 봐요. orElse(null) 은 회원이 사라졌으면 null 로 두라는 뜻이에요.
-                        // 회원이 사라졌으면 "로그인이 필요합니다", 번호가 다르면 "다른 곳에서 비밀번호가 바뀌었다"예요.
+                        // 회원이 사라졌으면 "로그인이 필요합니다", 번호가 다르면 이전 로그인 권한이 만료된 거예요.
                         // 단, 바로 이 세션에서 비밀번호를 바꾸는 중이라 "곧 바뀔 번호"(PENDING_VERSION)를
                         // 적어 둔 경우는 통과시켜요.
                         Integer current = users.findSessionVersion(id).orElse(null);
                         if (current == null || (version != current && !current.equals(session.getAttribute(LoginSession.PENDING_VERSION)))) {
                             LoginSession.end(session);
-                            return refuse(response, current == null ? LOGIN_REQUIRED : PASSWORD_CHANGED, true);
+                            return refuse(response, current == null ? LOGIN_REQUIRED : LOGIN_ACCESS_CHANGED, true);
                         }
                     }
                     // 6단계. 쉬는 시간이 넘었지만 기기 쪽지가 맞는 경우예요. 낡은 세션은 끝내요.

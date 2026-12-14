@@ -1,10 +1,11 @@
 // 이 파일 한눈에 보기: ProfileModal.tsx
-// 윗줄의 프로필 버튼을 눌렀을 때 열리는 창이에요. 이름과 이메일, 라벨을 보고 화면 설정을 바꿀 수 있어요.
+// 윗줄의 프로필 버튼을 눌렀을 때 열리는 창이에요. 이름과 라벨을 보고 화면 설정을 바꿀 수 있어요.
 // 예를 들어 하루 기준량 조절 막대를 10에서 12로 옮기면 onChangeDailyCapacity가 12를 부모에게 전달해요.
 // PlannerApp.tsx는 같은 일정을 새 기준량으로 다시 계산하고 설정을 이 브라우저에 보관해요.
 // 계정 정보나 실제 라벨을 고치려면 아래 목록의 '설정'을 통해 SettingsPage.tsx로 이어져요.
 
 import React from 'react';
+import { ScheduleAccountHelp } from './ScheduleAccountHelp';
 import { type CalendarCategoryConfig } from '../types/calendar';
 
 // Props에 부모로부터 받을 재료를 적어요. boolean은 켜짐/꺼짐 두 값, ?는 그 항목을 생략해도 된다는 뜻이에요.
@@ -74,7 +75,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 {nickname}
               </h2>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                {email || (teamName ? `${teamName} 팀` : '혼자 쓰는 달력')}
+                {teamName ? `${teamName} 팀` : '혼자 쓰는 달력'}
               </p>
             </div>
           </div>
@@ -89,6 +90,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             </span>
           </button>
         </div>
+
+        {onLogout && email && <ScheduleAccountHelp email={email} onLogout={onLogout} />}
 
         {/* 하루 스푼 목표는 계획한 부담을 비교하는 기준이에요. 현재 입력 범위는 6부터 16까지 한 칸씩이에요. */}
         {/* 하루 스푼 목표 */}

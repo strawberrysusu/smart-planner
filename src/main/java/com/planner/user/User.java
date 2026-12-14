@@ -207,6 +207,10 @@ public class User {
     public void changePasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
         // 지금 판 번호(비어 있으면 0)에 1 을 더해서 새 판 번호로 적어요.
+        invalidateSessions();
+    }
+
+    public void invalidateSessions() {
         this.sessionVersion = getSessionVersion() + 1;
     }
 

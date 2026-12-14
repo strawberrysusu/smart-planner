@@ -21,7 +21,7 @@
 // 가짜 손님을 보내서 주문이 제대로 처리되는지 미리 점검하는 것과 같아요.
 //
 // [이 파일이 확인하는 것]
-// - Google 로 처음 온 사람은 새 회원이 되고, 이메일은 소문자로 저장돼요. 아직 상황과 용도를
+// - Google 로 처음 온 사람은 가입을 확인해야 새 회원이 되고, 이메일은 소문자로 저장돼요. 아직 상황과 용도를
 //   고르지 않았고(처음 설문 전), 이메일 알림은 꺼져 있어요. 그 회원은 로그인 비밀번호가 없어서
 //   비밀번호로는 못 들어와요.
 // - 이미 플래너에 가입한 이메일이면, 그 주인이 직접 로그인해서 연결하기 전에는 Google 로
@@ -102,11 +102,12 @@ import org.springframework.transaction.annotation.Transactional;
 // 저장한 내용은 같은 임시 DB 에 남아요. 그래서 아래 테스트들은 서로 겹치지 않게 이메일과 sub 를
 // 테스트마다 다르게 써요.
 @DataJpaTest
-@Import({GoogleAccountService.class, AuthService.class, SettingsService.class, PasswordConfig.class})
+@Import({GoogleAccountService.class, GooglePairService.class, AuthService.class, SettingsService.class, PasswordConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class GoogleAccountServiceDbTests {
     // 점검 대상인 Google 계정 주방이에요. 스프링이 만들어 둔 것을 넣어 줘요(@Autowired).
     @Autowired GoogleAccountService google;
+    @Autowired GooglePairService pairing;
     // Google 연결 장부(sub 번호와 회원의 짝)를 읽고 쓰는 창고 담당이에요.
     @Autowired GoogleIdentityRepository identities;
     // 회원 장부를 읽고 쓰는 창고 담당이에요. 회원 수를 셀 때 써요.
@@ -119,7 +120,7 @@ class GoogleAccountServiceDbTests {
     // ------------------------------------------------------------------------------
     // 테스트: 처음 온 Google 사용자는 새 회원이 되고, 비밀번호로는 들어올 수 없다
     // ------------------------------------------------------------------------------
-    // [지키는 약속] 처음 온 Google 사용자로 login 하면 소문자 이메일의 새 회원이 만들어져요.
+    // [지키는 약속] 처음 온 Google 사용자가 가입을 확인하면 소문자 이메일의 새 회원이 만들어져요.
     //   그 회원은 닉네임 규칙을 지키고, 상황과 용도는 아직 비어 있고(첫 설문 전), 이메일 알림은 꺼져 있어요.
     //   저장된 비밀번호 칸은 해시 모양이지만, 그 비밀번호를 아는 사람이 없어서 비밀번호 로그인과
     //   비밀번호 바꾸기는 모두 안 돼요.
@@ -130,8 +131,11 @@ class GoogleAccountServiceDbTests {
     //   3) 비밀번호 칸이 BCrypt 해시("$2" 로 시작)인지 봐요.
     //   4) sub 를 비밀번호로 한 로그인과 비밀번호 바꾸기가 둘 다 실패하는지 봐요.
     @Test void newGoogleUserStartsOnboardingWithoutALocalPassword() {
-        // 준비와 실행. sub "new-sub", 이메일 "New@Example.com" 의 Google 사용자로 로그인해 새 회원을 받아요.
-        User user = google.login("new-sub", "New@Example.com");
+        // 준비와 실행. sub "new-sub", 이메일 "New@Example.com" 의 Google 사용자로 로그인과 가입을 구별해요.
+        long before = users.count();
+        error(409, "GOOGLE_SIGNUP_REQUIRED", () -> google.login("new-sub", "New@Example.com"));
+        assertThat(users.count()).isEqualTo(before);
+        User user = google.signup("new-sub", "New@Example.com");
         // (문법) assertThat(값).isEqualTo(기대값) 은 "값이 기대값과 같아야 한다"는 확인이에요. 다르면 실패해요.
         // 이메일은 소문자로 바뀌어 저장돼요.
         assertThat(user.getEmail()).isEqualTo("new@example.com");
@@ -203,7 +207,7 @@ class GoogleAccountServiceDbTests {
     //   4) 이메일이 null 이면 login 도 link 도 400 이에요. sub 가 공백이면 다른 400 이에요.
     @Test void changedEmailCannotRetargetTheSameSubjectAndAbsentEmailCannotCreateAnAccount() {
         // 준비. Google 로 가입한 회원 first 와, 일반 가입한 회원 second 를 만들어요.
-        User first = google.login("stable-sub", "first@example.com");
+        User first = google.signup("stable-sub", "first@example.com");
         User second = local.createUser("next@example.com", "private-test-pass", "두번째");
         // 실행. 같은 sub 인데 Google 이 알려 준 이메일이 second 의 것으로 바뀌었다고 해 봐요.
         User result = google.login("stable-sub", second.getEmail());
@@ -271,8 +275,8 @@ class GoogleAccountServiceDbTests {
     //   3) 이미 연결된 회원(first)에게 새 sub 를 장부에 직접 넣어도 DB 가 거절해요.
     @Test void databaseRejectsDuplicateSubjectAndDuplicateUserIndependently() {
         // 준비. 글자 크기만 다른 두 sub 로 각각 Google 가입을 하고, 연결 없는 일반 회원도 하나 만들어요.
-        User first = google.login("caseSensitive", "mixed1@example.com");
-        User second = google.login("CaseSensitive", "mixed2@example.com");
+        User first = google.signup("caseSensitive", "mixed1@example.com");
+        User second = google.signup("CaseSensitive", "mixed2@example.com");
         User third = local.createUser("mixed3@example.com", "private-test-pass", "세번째");
         // 두 sub 는 다른 번호로 취급돼서 회원도 따로 생겨요.
         assertThat(second.getId()).isNotEqualTo(first.getId());
@@ -288,57 +292,25 @@ class GoogleAccountServiceDbTests {
     }
 
     // ------------------------------------------------------------------------------
-    // 테스트: 같은 sub 로 동시에 로그인해도 회원은 한 명만 생긴다
-    // ------------------------------------------------------------------------------
-    // [지키는 약속] 처음 온 같은 sub 로 세 요청이 동시에 login 하면 세 요청 모두 같은 회원 번호를 받고,
-    //   회원은 딱 한 명만 늘어요. 진 요청이 만들려던 회원은 남지 않아요.
-    // [왜 이 테스트가 있나요] "처음 오는 사람인가?"를 확인하고 만드는 사이에 같은 사람의 요청이 또
-    //   오면, 한 사람이 회원이 둘 되는 일이 생겨요. 진 쪽이 되돌려지고 다시 확인하는 길이 막히지 않았는지 점검해요.
-    // [따라가 보기]
-    //   1) 시작 전 회원 수를 적어 둬요. 2) 같은 sub 에 이메일은 섞어 세 요청을 동시에 출발시켜요.
-    //   3) 받은 회원 번호가 모두 같은지, 회원 수가 하나만 늘었는지 봐요.
-    @Test void concurrentLoginsShareOneUserAndRollBackEveryLosingInsert() throws Exception {
-        // 준비. 지금 회원이 몇 명인지 적어 둬요.
+    @Test void concurrentSignupsCreateOneUserAndRejectStaleConfirmations() throws Exception {
         long before = users.count();
-        // 실행. Together.run 은 일을 모두 출발선에 세워 두었다가 같은 순간에 시작시키고, 결과를 모아 줘요.
-        // 일이 던진 예외는 결과 목록에 그대로 담겨요. 여기서는 각 일이 받은 회원 번호(getId)를 돌려줘요.
-        // List<Object> 는 어떤 종류의 값이든 담는 목록이에요.
         List<Object> results = Together.run(List.of(
-                () -> google.login("signup-race", "race1@example.com").getId(),
-                () -> google.login("signup-race", "race2@example.com").getId(),
-                () -> google.login("signup-race", "race1@example.com").getId()));
-        // 확인. 세 결과가 모두 "지금 이 sub 의 주인 번호"뿐이어야 해요(containsOnly: 이것들만 들어 있다).
-        // 주인 번호는 이메일 없이(null) 다시 login 해서 알아내요.
-        assertThat(results).containsOnly(google.login("signup-race", null).getId());
-        // 회원 수는 정확히 하나만 늘었어야 해요.
+                () -> google.signup("signup-race", "race1@example.com").getId(),
+                () -> google.signup("signup-race", "race2@example.com").getId(),
+                () -> google.signup("signup-race", "race1@example.com").getId()));
+        assertThat(results.stream().filter(Long.class::isInstance)).containsExactly(google.login("signup-race", null).getId());
+        assertThat(results.stream().filter(AccountException.class::isInstance).map(AccountException.class::cast)
+                .map(AccountException::getCode)).containsExactly("GOOGLE_SIGNUP_CONFLICT", "GOOGLE_SIGNUP_CONFLICT");
         assertThat(users.count()).isEqualTo(before + 1);
     }
 
-    // ------------------------------------------------------------------------------
-    // 테스트: 다른 sub 두 개가 같은 이메일로 동시에 오면 한쪽만 회원이 되고 한쪽은 연결을 요구받는다
-    // ------------------------------------------------------------------------------
-    // [지키는 약속] 이메일이 같고 sub 가 다른 두 요청이 동시에 오면, 하나는 회원이 되어 번호를 받고
-    //   다른 하나는 409 GOOGLE_LINK_REQUIRED 를 받아요. 한 회원을 둘이 나눠 쓰지 않아요.
-    // [왜 이 테스트가 있나요] 이메일 한 개에 회원 한 명이라는 규칙이 동시에 부딪혀도 지켜지는지 점검해요.
-    //   둘 다 회원이 되면 같은 이메일의 회원이 둘 생겨요.
-    // [따라가 보기]
-    //   1) 이메일 "shared@example.com" 으로 sub 가 다른 두 로그인을 동시에 출발시켜요.
-    //   2) 결과 중 숫자(회원 번호)는 정확히 하나여야 해요.
-    //   3) 결과 중 오류는 코드가 정확히 GOOGLE_LINK_REQUIRED 하나여야 해요.
     @Test void twoSubjectsWithTheSameEmailDoNotShareAUser() throws Exception {
-        // 실행. 서로 다른 sub 두 개가 같은 이메일로 동시에 login 해요.
         List<Object> results = Together.run(List.of(
-                () -> google.login("race-sub-a", "shared@example.com").getId(),
-                () -> google.login("race-sub-b", "shared@example.com").getId()));
-        // 확인 1. 결과 중 Long(숫자인 회원 번호)인 것의 개수가 정확히 1 이에요.
-        // (문법) .stream() 은 목록을 하나씩 흘려보내고, .filter(...) 는 조건에 맞는 것만 남겨요.
-        // Long.class::isInstance 는 "이 값이 Long 종류인가"를 묻는 짧은 쓰임이에요.
+                () -> google.signup("race-sub-a", "shared@example.com").getId(),
+                () -> google.signup("race-sub-b", "shared@example.com").getId()));
         assertThat(results.stream().filter(Long.class::isInstance).count()).isEqualTo(1);
-        // 확인 2. 결과 중 AccountException 인 것을 골라 오류 코드(getCode)만 모으면 정확히
-        // ["GOOGLE_LINK_REQUIRED"] 하나예요. (containsExactly: 이 순서로 이것들만 들어 있다)
-        // .map(...) 은 흘러가는 값을 다른 것으로 바꿔요. AccountException.class::cast 는 그 종류로 취급해요.
         assertThat(results.stream().filter(AccountException.class::isInstance).map(AccountException.class::cast)
-                .map(AccountException::getCode)).containsExactly("GOOGLE_LINK_REQUIRED");
+                .map(AccountException::getCode)).containsExactly("GOOGLE_SIGNUP_CONFLICT");
     }
 
     // ------------------------------------------------------------------------------
@@ -384,6 +356,73 @@ class GoogleAccountServiceDbTests {
 
     // 테스트가 아니에요. "이 회원이 이 sub 를 자기 이메일로 연결하고, 성공하면 회원 번호를 돌려주는 일"을
     // 하나 만들어 주는 도우미예요. Together.run 에 넘길 일감(Callable)이에요.
+    private GoogleNonceStore.PendingLogin differentEmail(String subject) {
+        return new GoogleNonceStore.PendingLogin("test", GoogleNonceStore.Purpose.LOGIN, null, null,
+                subject, subject + "@example.com", Long.MAX_VALUE);
+    }
+
+    @Test void twoGoogleAccountsCannotBothClaimOnePasswordMember() throws Exception {
+        var original = local.createUser("direct-race@naver.com", "private-test-pass", "회원");
+        long before = users.count();
+        List<Object> results = Together.run(List.of(
+                () -> google.connect(differentEmail("direct-race-a"), original.getEmail(), "private-test-pass", null).getId(),
+                () -> google.connect(differentEmail("direct-race-b"), original.getEmail(), "private-test-pass", null).getId()));
+        checkLinkRace(results, original.getId());
+        assertThat(List.of("direct-race-a", "direct-race-b").stream().filter(s -> identities.findOwner(key(s)).isPresent()))
+                .hasSize(1);
+        assertThat(users.count()).isEqualTo(before);
+    }
+
+    @Test void simultaneousSignupAndConnectingToExistingMemberHaveOneWinner() throws Exception {
+        var existing = local.createUser("original-race@naver.com", "private-test-pass", "회원");
+        var pending = differentEmail("direct-signup-race");
+        long before = users.count();
+        List<Object> results = Together.run(List.of(
+                () -> google.connect(pending, existing.getEmail(), "private-test-pass", null).getId(),
+                () -> google.signup(pending.subject(), pending.email()).getId()));
+        Long winner = google.login(pending.subject(), pending.email()).getId();
+        assertThat(results.stream().filter(Long.class::isInstance)).containsExactly(winner);
+        assertThat(results.stream().filter(AccountException.class::isInstance).map(AccountException.class::cast)
+                .map(AccountException::getCode)).containsExactly(winner.equals(existing.getId())
+                        ? "GOOGLE_SIGNUP_CONFLICT" : "GOOGLE_LINK_CONFLICT");
+        assertThat(users.count()).isEqualTo(winner.equals(existing.getId()) ? before : before + 1);
+        assertThat(local.login(existing.getEmail(), "private-test-pass").getId()).isEqualTo(existing.getId());
+    }
+
+    @Test void concurrentPairingCannotReuseAnAccountInEitherRole() throws Exception {
+        User first = local.createUser("pair-a@example.com", "private-test-pass", "회원A");
+        User second = local.createUser("pair-b@example.com", "private-test-pass", "회원B");
+        User third = local.createUser("pair-c@example.com", "private-test-pass", "회원C");
+        google.link(first.getId(), "pair-a", first.getEmail());
+        google.link(second.getId(), "pair-b", second.getEmail());
+        var actor = new LoginSession.Principal(second.getId(), 0, null, null, false);
+        List<Object> results = Together.run(List.of(
+                () -> pairing.pair(actor, "pair-a", second.getEmail(), "private-test-pass").getId(),
+                () -> pairing.pair(actor, "pair-b", third.getEmail(), "private-test-pass").getId()));
+        assertThat(results.stream().filter(Long.class::isInstance)).hasSize(1);
+        assertThat(results.stream().filter(AccountException.class::isInstance).map(AccountException.class::cast)
+                .map(AccountException::getCode)).containsExactly("GOOGLE_PAIR_CONFLICT");
+        assertThat(pairing.status(second.getId()).linked()).isTrue();
+        assertThat(pairing.status(first.getId()).linked()).isNotEqualTo(pairing.status(third.getId()).linked());
+    }
+
+    @Test void rePairDoesNotReviveOldChoicesOrAllowStaleUnpair() {
+        User primary = google.signup("pair-again", "pair-again@example.com");
+        User alternate = local.createUser("original-pair@example.com", "private-test-pass", "기존회원");
+        var actor = new LoginSession.Principal(primary.getId(), 0, null, null, false);
+        pairing.pair(actor, "pair-again", alternate.getEmail(), "private-test-pass");
+        Long firstId = pairing.status(primary.getId()).pairId();
+        var old = new GoogleNonceStore.PendingLogin("test", GoogleNonceStore.Purpose.LOGIN, primary.getId(), firstId, "pair-again", primary.getEmail(), 0);
+        assertThat(google.isLinked(alternate.getId())).isTrue();
+        pairing.unpair(actor, firstId);
+        assertThat(google.isLinked(alternate.getId())).isFalse();
+        pairing.pair(actor, "pair-again", alternate.getEmail(), "private-test-pass");
+        error(409, "GOOGLE_CHOICE_EXPIRED", () -> pairing.choose(old, "alternate"));
+        error(409, "GOOGLE_PAIR_CONFLICT", () -> pairing.unpair(actor, firstId));
+        assertThat(pairing.status(primary.getId()).pairId()).isNotNull().isNotEqualTo(firstId);
+        assertThat(local.login(alternate.getEmail(), "private-test-pass").getId()).isEqualTo(alternate.getId());
+    }
+
     private Callable<Object> linkJob(User user, String sub) {
         return () -> { google.link(user.getId(), sub, user.getEmail()); return user.getId(); };
     }
