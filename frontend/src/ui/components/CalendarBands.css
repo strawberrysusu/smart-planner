@@ -1,14 +1,12 @@
-/* 날짜별 라벨 높이가 달라도 같은 주의 기간 막대는 한 줄에 놓아요. */
 .month-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  grid-template-rows: auto auto 1fr;
-  min-height: 96px;
 }
 .month-cell {
   min-width: 0;
   display: grid;
   grid-row: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: subgrid;
   align-items: start;
 }
@@ -49,4 +47,36 @@
 .week-bands .calendar-band-member { display: none; }
 @container (width < 170px) { .calendar-band-time, .calendar-band-member { display: none; } }
 @container (width < 88px) { .calendar-band-caption { padding-inline: 2px; gap: 1px; font-size: 11px; } }
-@media (min-width: 64rem) { .month-week { min-height: 116px; } }
+.month-week {
+  --month-lanes: 3;
+  --month-slot: 23px;
+  grid-template-rows: var(--month-heading, 32px) calc(var(--month-lanes) * var(--month-slot)) minmax(30px, 1fr);
+  min-height: 131px;
+}
+.month-cell { container-type: inline-size; }
+.month-week > .calendar-bands, .month-entries {
+  grid-auto-rows: calc(var(--month-slot) - 2px);
+  row-gap: 2px;
+}
+.month-entries {
+  grid-row: 2;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline: 3px;
+}
+.month-single { display: flex; align-items: center; gap: 3px; }
+.month-member, .month-more { padding-inline: 3px; font-size: 11px; min-width: 0; }
+.month-more { grid-row: 3; line-height: 13px; overflow-wrap: anywhere; min-height: 26px; }
+.month-member:hover, .month-more:hover { text-decoration: underline; }
+@container (width < 105px) { .month-time { display: none; } }
+@container (width < 80px) { .month-more { font-size: 10px; padding-inline: 1px; } }
+@media (max-width: 767px) {
+  .month-week { --month-lanes: 1; --month-slot: 28px; --month-heading: 48px; min-height: 106px; }
+  .month-more { text-align: center; font-size: 11px; }
+  .month-member { padding-inline: 1px; }
+}
+.month-week .calendar-band:has(.calendar-band-day[title$=" · 종일"]) .calendar-band-caption::before {
+  content: '종일';
+  flex-shrink: 0;
+  font-size: 10px;
+}

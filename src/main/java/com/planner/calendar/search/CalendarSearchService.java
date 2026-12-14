@@ -6,7 +6,7 @@
 // 날짜·시각 순으로 한 페이지씩 내줘요. 비공개인 동료 일정은 제목으로도 알아낼 수 없도록 해요.
 //
 // [사이트에서 언제 실행되나요]
-// 검색창에서 개인·팀 캘린더를 고르고 제목이나 날짜를 찾을 때 CalendarSearchController 가 search 를 불러요.
+// 검색창에서 개인·팀 캘린더를 고르고 제목·메모·장소나 날짜를 찾을 때 CalendarSearchController 가 search 를 불러요.
 // 예를 들어 12월 31일 밤 10시부터 1월 1일 새벽 6시까지의 일정은 1월 1일을 검색해도 나와야 해요.
 //
 // [앞뒤로 이어지는 파일]
@@ -54,7 +54,7 @@ public class CalendarSearchService {
     // Row 는 DB 에서 갓 꺼낸 한 줄이에요. 아직 클릭할 날짜를 계산하기 전이고 시각도 글자로 바꾸기 전이에요.
     record Row(Long id, Long ownerId, String title, LocalDate date, LocalTime startTime) {}
 
-    // search 의 viewer 는 로그인한 회원 번호, team 은 팀 검색 여부, term 은 제목에서 찾을 글자예요.
+    // search 의 viewer 는 로그인한 회원 번호, team 은 팀 검색 여부, term 은 제목·메모·장소에서 찾을 글자예요.
     // first 와 last 는 검색의 첫날과 마지막 날이에요. readOnly=true 는 장부를 읽기만 할 거라는 표시예요.
     @Transactional(readOnly = true)
     public Results search(Long viewer, boolean team, String term, LocalDate first, LocalDate last, int page, int size) {
@@ -75,7 +75,12 @@ public class CalendarSearchService {
         hql.append(team ? "s.userId in (select m.userId from TeamMember m where m.teamId in (select me.teamId from TeamMember me where me.userId = :viewer))" : "s.userId = :viewer");
         // 검색어가 있으면 양쪽을 소문자로 바꾼 뒤 글자가 들어 있는지 봐요. locate 는 찾으면 1 이상의 위치를 돌려줘요.
         // 제목 자체를 가린 뒤 비교하므로 원래 제목이 "병원"이어도 동료가 "병원"을 검색해서 찾아낼 수 없어요.
-        if (!term.isEmpty()) hql.append(" and locate(lower(:term), lower(" + title + ")) > 0");
+        if (!term.isEmpty()) {
+            hql.append(" and (locate(lower(:term), lower(").append(title).append(")) > 0")
+                    .append(" or ((s.userId = :viewer or s.privateToMe = false) and (")
+                    .append("locate(lower(:term), lower(s.address)) > 0")
+                    .append(" or ((s.userId = :viewer or s.memoShared = true) and locate(lower(:term), lower(s.memo)) > 0))))");
+        }
         // 4단계. 마지막 날 뒤에 시작하는 일정은 빼요.
         if (last != null) hql.append(" and s.scheduleDate <= :last");
         // 첫날보다 먼저 시작했어도 그날까지 이어지면 포함해요. 아래 큰따옴표 세 개 사이가 한 문장이에요.

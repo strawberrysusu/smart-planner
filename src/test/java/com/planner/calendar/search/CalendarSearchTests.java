@@ -129,6 +129,28 @@ class CalendarSearchTests {
         assertThat(titles(read(me, "scope", "team"))).containsExactly("내 비밀");
     }
 
+    @Test void searchesOnlyVisibleMemosAndAddressesAcrossYears() throws Exception {
+        var me = login("reader"); var peer = login("author");
+        var team = teams.saveAndFlush(new Team("공유 팀", "MEMO123"));
+        members.saveAndFlush(new TeamMember(team.getId(), id(me)));
+        members.saveAndFlush(new TeamMember(team.getId(), id(peer)));
+        add(me, "1999-05-01", null, null, "옛 일정", true)
+                .applyDetails(new Schedule.Details("Cafe%_", false, "서울역", null, null));
+        add(peer, "2040-05-01", null, null, "공개", false)
+                .applyDetails(new Schedule.Details("혼자만", false, "Busan역", null, null));
+        add(peer, "2041-05-01", null, null, "공유", false)
+                .applyDetails(new Schedule.Details("Cafe%_", true, null, null, null));
+        add(peer, "2042-05-01", null, null, "숨김", true)
+                .applyDetails(new Schedule.Details("Cafe%_", true, "Busan역", null, null));
+        schedules.flush();
+        assertThat(titles(read(me, "q", "cAFE%_"))).containsExactly("옛 일정");
+        assertThat(titles(read(me, "q", "서울"))).containsExactly("옛 일정");
+        assertThat(titles(read(me, "scope", "team", "q", "Cafe"))).containsExactly("옛 일정", "공유");
+        assertThat(titles(read(me, "scope", "team", "q", "busan"))).containsExactly("공개");
+        assertThat(titles(read(me, "scope", "team", "q", "혼자만"))).isEmpty();
+        assertThat(titles(read(peer, "scope", "team", "q", "혼자만"))).containsExactly("공개");
+    }
+
     // 두 번째 검사는 연말과 새해 사이예요. 오래 이어진 일정, 야간 일정, 자정에 딱 끝난 일정을 만들어요.
     @Test void inclusiveRangeAndDateTermIntersectAndNavigateToActuallyOccupiedDay() throws Exception {
         var me = login("dates");
