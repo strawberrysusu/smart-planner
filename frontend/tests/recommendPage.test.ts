@@ -82,13 +82,13 @@ test('처음에만 기본 목록을 요청하고 서버 순서와 관계없이 �
   assert.ok(remove('우동'))
 })
 
-test('동작 줄이기에서는 즉시 당첨되고 연속으로 같은 메뉴를 뽑지 않는다. 일정 UI와 추가 요청은 없다', async t => {
+test('동작 줄이기에서는 즉시 당첨되고 같은 메뉴도 연속으로 뽑힌다. 일정 UI와 추가 요청은 없다', async t => {
   const calls = await mount(t, list([udon, curry]))
-  t.mock.method(Math, 'random', () => 0)
+  t.mock.method(crypto, 'getRandomValues', (bytes: Uint8Array) => bytes.fill(0))
   await click(spin())
   assert.match(result(), /우동/)
   await click(spin())
-  assert.match(result(), /카레/)
+  assert.match(result(), /우동/)
   assert.doesNotMatch(doc.body.textContent, /일정/)
   assert.equal(doc.querySelector('input[type=time]'), null)
   assert.deepEqual(calls, [['GET /api/recommend']])
