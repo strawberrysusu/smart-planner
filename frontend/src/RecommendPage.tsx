@@ -6,6 +6,10 @@ import type { RecommendCategory, RecommendData, RecommendItem } from './types'
 import RouletteWheel from './RouletteWheel'
 import './RecommendPage.css'
 
+function categoryLabel(name: string) {
+  return ['근무 전후 식사', '오늘 뭐 먹지', '점심 메뉴', '저녁 메뉴'].includes(name) ? '메뉴' : name
+}
+
 function keepCategory(previous: number | null, categories: RecommendCategory[]) {
   return categories.find(c => c.id === previous)?.id ?? categories.find(c => c.name === '인기 메뉴')?.id ?? categories[0]?.id ?? null
 }
@@ -166,11 +170,11 @@ function RecommendPage() {
                 <label key={c.id}>
                   <input type="radio" name="recommend-category" value={c.id} checked={c.id === category.id}
                     disabled={locked} onChange={() => chooseCategory(c.id)} />
-                  <span>{c.name}</span>
+                  <span>{categoryLabel(c.name)}</span>
                 </label>
               ))}
             </div>
-            <ul className="rw-items" key={category.id} ref={list} aria-label={category.name}>
+            <ul className="rw-items" key={category.id} ref={list} aria-label={categoryLabel(category.name)}>
               {category.items.map(item => (
                 <li key={item.id} className={winner?.id === item.id ? 'rw-selected' : ''}>
                   <span className="rw-name" dir="auto">{item.title}</span>
