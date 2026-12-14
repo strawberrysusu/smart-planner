@@ -44,6 +44,8 @@ afterEach(async () => {
   globalThis.fetch = originalFetch
   doc.body.replaceChildren()
   win.localStorage.clear()
+  // 주소에 남은 보기·날짜가 다음 검사의 처음 화면을 바꾸지 않게 기본 주소로 되돌려요.
+  win.history.replaceState(null, '', '/')
 })
 after(async () => { await vite.close(); await win.happyDOM.close() })
 

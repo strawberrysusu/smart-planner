@@ -24,6 +24,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { api, type User } from './api'
 import { addDays, todayKey } from './dates'
 import { ensureHolidayYear, useHolidayRevision } from './holidayStore'
+import { readPlannerRoute } from './plannerLocation'
+import { plannerUrl, type PlannerRoute } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
@@ -75,7 +77,6 @@ import type {
   MemberConfig,
   TaskItem,
   TaskList,
-  ViewMode,
 } from './ui/types/calendar'
 import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatMonthDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
 import { restAfter } from './ui/utils/restBuffer'
@@ -142,12 +143,84 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const initial = store?.initial ?? initialPlanner()
   const [saveError, setSaveError] = useState('')
   const localSavePending = useRef(false)
-  // useState는 이 화면이 다시 그려져도 기억할 값과 그 값을 바꾸는 함수를 한 쌍으로 줘요.
-  // 예를 들어 setSelectedDate('2026-12-12')를 부르면 다음에 화면을 그릴 때 selectedDate가 그 날짜가 돼요.
-  // () => todayKey()는 처음 이 화면을 만들 때 오늘 날짜를 계산하라고 함수를 넘기는 문법이에요.
-  const [selectedDate, setSelectedDate] = useState<string>(() => todayKey())
-  const [viewMode, setViewMode] = useState<ViewMode>('month')
-  const [activeSection, setActiveSection] = useState<AppSection>('calendar')
+  // 주소창의 /calendar·/task/ 와 ?month=·?week=·?day=·?agenda=·?search= 를 화면 상태의 기준으로 삼아요.
+  // 보기 방식·선택 날짜·검색 창은 이 값에서 꺼내 쓰고, 바뀔 때는 navigate가 주소와 함께 맞춰요.
+  // 사이드 메뉴(팀·설정·목표 등)는 주소에 넣지 않고 이 화면 안에서만 열어요.
+  const [route, setRoute] = useState<PlannerRoute>(() => readPlannerRoute())
+  const routeRef = useRef(route)
+  routeRef.current = route
+  const { section: activeSection, view: viewMode, date: selectedDate } = route
+  const searchOpen = route.search !== null
+
+  // 검색 창을 주소의 ?search= 로 열고 닫을 때, 방금 만든 기록인지 알아보는 표시예요.
+  const isSearchHistoryEntry = () => {
+    const state = window.history.state
+    return Boolean(state && typeof state === 'object' && state.plannerSearch === true)
+  }
+
+  // 주소와 화면 상태를 한 번에 바꿔요. 같은 주소면 기록을 쌓지 않아요.
+  // url=false 는 달력 칸을 눌러 선택 날짜만 바꾸는 경우처럼, 주소에는 남기지 않고 화면만 움직일 때 써요.
+  const navigate = (patch: Partial<PlannerRoute>, mode: 'push' | 'replace' = 'push', url = true) => {
+    const next = { ...routeRef.current, ...patch }
+    routeRef.current = next
+    setRoute(next)
+    if (!url || typeof window === 'undefined') return
+    const nextUrl = plannerUrl(next)
+    const currentUrl = window.location.pathname + window.location.search
+    if (nextUrl === currentUrl) return
+    if (mode === 'push') {
+      // 검색을 열 때만 이 기록에 표시를 남겨요. 닫을 때 뒤로 가기로 조용히 돌아가기 위해서예요.
+      window.history.pushState(next.search === null ? null : { plannerSearch: true }, '', nextUrl)
+    } else {
+      const state = next.search === null ? null : window.history.state
+      window.history.replaceState(state, '', nextUrl)
+    }
+  }
+
+  const openSearch = () => {
+    if (routeRef.current.search !== null) return
+    navigate({ search: '' })
+  }
+
+  // 검색을 열면서 쌓은 기록이면 뒤로 가기로 닫아요. 주소를 직접 열어 검색한 경우에는 그 자리에서 지워요.
+  const closeSearch = () => {
+    if (routeRef.current.search === null) return
+    if (typeof window !== 'undefined' && isSearchHistoryEntry()) {
+      window.history.back()
+      return
+    }
+    navigate({ search: null }, 'replace')
+  }
+
+  const toggleSearch = () => {
+    if (routeRef.current.search === null) openSearch()
+    else closeSearch()
+  }
+
+  // 검색어를 칠 때마다 주소를 기록으로 쌓지 않고 현재 기록만 바꿔요.
+  const updateSearchQuery = (query: string) => {
+    if (routeRef.current.search === null) return
+    const next = { ...routeRef.current, search: query }
+    routeRef.current = next
+    setRoute(next)
+    if (typeof window === 'undefined') return
+    const nextUrl = plannerUrl(next)
+    if (nextUrl !== window.location.pathname + window.location.search) {
+      window.history.replaceState(window.history.state, '', nextUrl)
+    }
+  }
+
+  // 뒤로 가기·앞으로 가기로 주소가 바뀌면 화면 상태도 그 주소에 맞춰요.
+  useEffect(() => {
+    const syncFromUrl = () => {
+      const next = readPlannerRoute()
+      routeRef.current = next
+      setRoute(next)
+    }
+    window.addEventListener('popstate', syncFromUrl)
+    return () => window.removeEventListener('popstate', syncFromUrl)
+  }, [])
+
   const [scope, setScope] = useState<CalendarScope>('personal')
 
   // 왼쪽 메뉴, 오른쪽 상세, 작은 화면에서 덮어 펼치는 메뉴의 열림 여부를 따로 관리해요.
@@ -198,8 +271,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [modalDefaultHour, setModalDefaultHour] = useState(10)
   const [modalDefaultTitle, setModalDefaultTitle] = useState('')
 
-  // 검색 창과 프로필, 일정 도구, 부가 기능 창이 열렸는지 구분해요.
-  const [searchOpen, setSearchOpen] = useState(false)
+  // 프로필, 일정 도구, 부가 기능 창이 열렸는지 구분해요.
+  // 검색 창은 위의 route.search로 열림/닫힘을 정해요.
   const [profileOpen, setProfileOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [featurePanel, setFeaturePanel] = useState<FeaturePanel>(null)
@@ -538,11 +611,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setDrawerOpen(false)
-        setSearchOpen((prev) => !prev)
+        toggleSearch()
       } else if (e.key === 'Escape' && drawerOpen) {
         setDrawerOpen(false)
       } else if (e.key === 'Escape' && searchOpen) {
-        setSearchOpen(false)
+        closeSearch()
       }
     }
     window.addEventListener('keydown', onKeyDown)
@@ -710,9 +783,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 완료한 할 일만 남기고 길이(length)를 재서 상단에 표시할 개수를 구해요.
   const taskCompletedCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks])
 
-  // 달력에서 할 일로 바꾸면 이전에 보던 일정 선택을 풀어요.
+  // 달력에서 할 일로 바꾸면 이전에 보던 일정 선택을 풀어요. 위쪽 주 메뉴라서 주소도 /task/ 로 바꿔요.
   const handleChangeSection = (section: AppSection) => {
-    setActiveSection(section)
+    navigate({ section })
     if (section === 'tasks') setSelectedEventId(null)
   }
 
@@ -755,7 +828,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setToastMessage('1900년부터 2999년까지 이동할 수 있어요.')
       return
     }
-    selectCalendarDate(iso)
+    // 위쪽 주 메뉴(오늘·이전·다음·날짜 이동)라서 주소에도 선택 날짜를 남겨요.
+    navigate({ date: iso })
+    setSelectedEventId(null)
     if (!isDesktop) setRightPanelOpen(false)
   }
   const handleToday = () => jumpDate(todayKey())
@@ -906,15 +981,18 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setSelectedEventId(null)
       return
     }
-    setSelectedDate(visibleDate ?? (eventSliceOnDay(ev, selectedDate) ? selectedDate : ev.date))
+    // 달력 안에서 일정을 고르는 일은 위쪽 주 메뉴가 아니라서 주소를 바꾸지 않아요.
+    navigate({ date: visibleDate ?? (eventSliceOnDay(ev, selectedDate) ? selectedDate : ev.date) }, 'replace', false)
     setSelectedEventId(ev.id)
     setRightPanelOpen(true)
   }
 
-  // 검색한 일정이 보이도록 달력으로 돌아와 날짜를 선택하고 꺼 둔 분류와 라벨을 켜요. 마지막에 상세 영역도 열어요.
-  const handleSelectSearchResult = (event: CalendarEvent) => {
-    setActiveSection('calendar')
-    setSelectedDate(event.date)
+  // 일정을 골랐을 때 분류·라벨을 켜고 상세를 열어요. syncUrl은 검색 결과처럼 위쪽 주 메뉴에서 왔을 때만 참이에요.
+  const focusCalendarEvent = (event: CalendarEvent, visibleDate: string, syncUrl: boolean) => {
+    // 검색 결과는 할 일 화면에서 열렸을 수도 있으므로 달력 화면으로 돌아오고 검색도 함께 닫아요.
+    navigate(syncUrl
+      ? { section: 'calendar', date: visibleDate, search: null }
+      : { date: visibleDate }, 'push', syncUrl)
     if (!visibleLayers[event.layer]) setVisibleLayers((prev) => ({ ...prev, [event.layer]: true }))
     if (event.calendarId && !activeCalendars[event.calendarId]) {
       setActiveCalendars((prev) => ({ ...prev, [event.calendarId!]: true }))
@@ -923,9 +1001,20 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setRightPanelOpen(true)
   }
 
+  // 검색한 일정이 보이도록 달력으로 돌아와 날짜를 선택해요. 검색은 위쪽 주 메뉴라서 결과 날짜를 주소에도 남겨요.
+  // 뒤로 가기로 찾기 전 화면에 돌아갈 수 있어요.
+  const handleSelectSearchResult = (event: CalendarEvent, visibleDate = event.date) => {
+    focusCalendarEvent(event, visibleDate, true)
+  }
+
+  // 사이드 메뉴에서 일정을 골랐을 때는 날짜만 화면에서 바꾸고 주소는 그대로 둬요.
+  const handleSelectSidebarEvent = (event: CalendarEvent) => {
+    focusCalendarEvent(event, event.date, false)
+  }
+
   // 할 일을 검색했다면 해당 목록으로 옮겨 수정 창을 열어요.
   const handleSelectTaskFromSearch = (task: TaskItem) => {
-    setActiveSection('tasks')
+    navigate({ section: 'tasks', search: null })
     setActiveListFilter(task.listId)
     openEditTaskModal(task)
   }
@@ -1015,7 +1104,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
     // 수정 뒤에도 선택일이 일정에 포함되면 그대로 두고, 벗어나면 시작일로 옮겨요. 서버가 준 진짜 번호로 상세를 열어요.
     setBusy(false)
-    setSelectedDate(existingId && eventSliceOnDay({ ...data, id: existingId }, selectedDate) ? selectedDate : data.date)
+    navigate({ date: existingId && eventSliceOnDay({ ...data, id: existingId }, selectedDate) ? selectedDate : data.date }, 'replace')
     setSelectedEventId(scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`)
     setRightPanelOpen(true)
     if (scope === 'team') {
@@ -1298,9 +1387,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (wasTeam) setTeamReloadKey((n) => n + 1)
   }
 
-  // 같은 보기와 일정 동작을 모든 화면에서 쓰고, 좁은 화면에서는 날짜 패널을 별도로 열어요.
+  // 달력 칸이나 오른쪽 날짜 패널에서 고른 날짜예요. 위쪽 주 메뉴가 아니라서 주소는 그대로 둬요.
   const selectCalendarDate = (iso: string) => {
-    setSelectedDate(iso)
+    navigate({ date: iso }, 'push', false)
     setSelectedEventId(null)
   }
   const openDayPanel = (iso: string) => {
@@ -1337,7 +1426,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onHome={handleHome}
         selectedDate={selectedDate}
         viewMode={viewMode}
-        onViewModeChange={setViewMode}
+        onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
         mobileDrawerOpen={drawerOpen}
         featurePanelOpen={featurePanel !== null}
         menuButton={menuButton}
@@ -1345,7 +1434,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         menuLabel={menuLabel}
         menuExpanded={sidebarExpanded}
         menuControls={canPinSidebar ? 'planner-sidebar' : 'planner-drawer'}
-        onOpenSearch={() => setSearchOpen(true)}
+        onOpenSearch={openSearch}
         onToday={handleToday}
         onJumpDate={jumpDate}
         onPrev={handlePrev}
@@ -1406,7 +1495,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
               <button
                 type="button"
-                onClick={() => setSearchOpen(true)}
+                onClick={openSearch}
                 aria-label="캘린더, 일정 및 할 일 검색"
                 title="검색 (⌘K)"
                 className="w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface flex items-center justify-center transition-colors duration-state-change"
@@ -1509,9 +1598,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 activeSection={activeSection}
                 onHome={handleHome}
                 selectedDate={selectedDate}
-                onSelectDate={setSelectedDate}
+                onSelectDate={(date) => navigate({ date }, 'push', false)}
                 events={events}
-                onSelectEvent={handleSelectSearchResult}
+                onSelectEvent={handleSelectSidebarEvent}
                 activeCalendars={activeCalendars}
                 onToggleCalendar={handleToggleCalendar}
                 activeMembers={activeMembers}
@@ -1813,9 +1902,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             activeSection={activeSection}
             onHome={handleHome}
             selectedDate={selectedDate}
-            onSelectDate={setSelectedDate}
+            onSelectDate={(date) => navigate({ date }, 'push', false)}
             events={events}
-            onSelectEvent={handleSelectSearchResult}
+            onSelectEvent={handleSelectSidebarEvent}
             activeCalendars={activeCalendars}
             onToggleCalendar={handleToggleCalendar}
             activeMembers={activeMembers}
@@ -1868,28 +1957,27 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         calendarScope={scope}
         calendarYear={selectedDate.slice(0, 4)}
         events={edge ? events.filter(ev => ev.date.startsWith(month) || eventSliceOnDay(ev, month + '-01')) : events}
-        onSelectCurrent={(ev, date) => { handleSelectSearchResult(ev); setSelectedDate(date) }}
+        initialQuery={route.search ?? ''}
+        onQueryChange={updateSearchQuery}
+        onSelectCurrent={(ev, date) => handleSelectSearchResult(ev, date)}
         teamMembers={team?.members}
         tasks={tasks}
         taskLists={taskLists}
-        onClose={() => setSearchOpen(false)}
+        onClose={closeSearch}
         onSelectResult={(hit, resultScope) => {
-          setActiveSection('calendar')
+          navigate({ section: 'calendar', date: hit.matchDate, search: null })
           setScope(resultScope)
-          setSelectedDate(hit.matchDate)
           setSelectedEventId(hit.id === null ? null : resultScope === 'team' ? `t-${hit.ownerId}-${hit.id}` : `s-${hit.id}`)
           setRightPanelOpen(true)
           setDrawerOpen(false)
         }}
         onSelectTask={handleSelectTaskFromSearch}
         onCreateFromQuery={(q) => {
-          setSearchOpen(false)
-          setActiveSection('calendar')
+          navigate({ section: 'calendar', search: null })
           openCreateModal(selectedDate, 10, q)
         }}
         onCreateTaskFromQuery={(q) => {
-          setSearchOpen(false)
-          setActiveSection('tasks')
+          navigate({ section: 'tasks', search: null })
           openCreateTaskModal(undefined, q)
         }}
       />
@@ -1970,8 +2058,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   // 팀 달력은 각자의 일정을 모아 보여 주므로, 내 달력에 넣은 일정이 팀원에게 함께 보인다
                   closeFeaturePanel()
                   setScope('team')
-                  setActiveSection('calendar')
-                  setSelectedDate(date)
+                  navigate({ section: 'calendar', date }, 'push', false)
                   openCreateModal(date, 10)
                 }}
               />
