@@ -123,15 +123,29 @@ class TaskReminderServiceTests {
         // 알림 작업이 남긴 표시를 다시 읽은 뒤에 고친다
         task = taskRepository.findById(task.getId()).orElseThrow();
         // 제목만 바꾸면 다시 알리지 않는다
-        task.update("list-rem", "제안서 정리", "", LocalDate.of(2026, 12, 15), "focus", 1, false, false, "[]");
+        task.update("list-rem", "제안서 정리", "", LocalDate.of(2026, 12, 15), "focus", 1, false, false, "[]", null, null);
         taskRepository.save(task);
         assertThat(taskReminderService.sendDueTaskReminders(LocalDateTime.of(2026, 12, 12, 11, 0))).isZero();
         // 마감일을 오늘로 바꾸면 새 단계라 다시 알린다
-        task.update("list-rem", "제안서 정리", "", LocalDate.of(2026, 12, 12), "focus", 1, false, false, "[]");
+        task.update("list-rem", "제안서 정리", "", LocalDate.of(2026, 12, 12), "focus", 1, false, false, "[]", null, null);
         taskRepository.save(task);
         assertThat(taskReminderService.sendDueTaskReminders(LocalDateTime.of(2026, 12, 12, 12, 0))).isEqualTo(1);
         assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(userId).get(0).getMessage())
                 .isEqualTo("오늘 마감: 12월 12일 제안서 정리");
+    }
+
+    @Test
+    void archivedTasksAreNotReminded() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-rem-f@example.com", "보관");
+        long userId = userIdOf(session);
+        Task task = saveTask(userId, "task-1", LocalDate.of(2026, 12, 10));
+        // 마감이 지나 보관함으로 옮긴 할 일은 알리지 않는다
+        task.update("list-rem", "제안서 정리", "", LocalDate.of(2026, 12, 10), "focus", 1, false, false, "[]",
+                1700000001L, "overdue");
+        taskRepository.save(task);
+
+        assertThat(taskReminderService.sendDueTaskReminders(LocalDateTime.of(2026, 12, 12, 10, 0))).isZero();
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(userId)).isEmpty();
     }
 
     @Test

@@ -42,16 +42,31 @@ export function getDDay(dueIso: string, todayIso: string = todayKey()): DDayInfo
   return { days, label: `D+${-days}`, tone: 'overdue', caption: `${-days}일 지남` }
 }
 
-// 화면에서 쓰는 D-day 배지 색. 지난 마감은 붉게, 오늘은 진하게, 3일 안은 노란빛, 그 밖은 차분하게
+// 화면에서 쓰는 D-day 배지 색과 두께. 마감이 가까울수록 색이 진한 그라데이션으로 바뀌어 중요도를 한눈에 보여 줘요.
+// 지난 마감은 붉게, 오늘은 진하게, 3일 안은 노란빛, 그 밖은 차분하게
 export function ddayBadgeClass(tone: DDayTone): string {
   if (tone === 'overdue') {
-    return 'bg-light-error-container text-light-on-error-container dark:bg-dark-error-container dark:text-dark-on-error-container'
+    return 'bg-gradient-to-r from-[#8E1D18] via-[#B3261E] to-[#E4574F] text-white'
   }
   if (tone === 'today') {
-    return 'bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink'
+    return 'bg-gradient-to-r from-[#181A1A] via-[#21455C] to-[#2B5B78] text-white'
   }
   if (tone === 'soon') {
-    return 'bg-light-secondary-soft text-light-on-secondary-soft dark:bg-dark-secondary-soft dark:text-dark-on-secondary-soft'
+    return 'bg-gradient-to-r from-[#E8A33D] via-[#F2C14E] to-[#F6D77A] text-[#3A2A00]'
   }
-  return 'bg-light-surface-container text-light-on-surface-variant dark:bg-dark-surface-container dark:text-dark-on-surface-variant'
+  return 'bg-gradient-to-r from-light-surface-container to-light-surface-container-high text-light-on-surface-variant dark:from-dark-surface-container dark:to-dark-surface-container-high dark:text-dark-on-surface-variant'
+}
+
+// 할 일 카드 왼쪽에 세우는 얇은 세로 막대의 그라데이션. 배지와 같은 단계 색을 써요.
+export function ddayBarClass(tone: DDayTone): string {
+  if (tone === 'overdue') {
+    return 'bg-gradient-to-b from-[#B3261E] to-[#E4574F]'
+  }
+  if (tone === 'today') {
+    return 'bg-gradient-to-b from-[#181A1A] to-[#2B5B78]'
+  }
+  if (tone === 'soon') {
+    return 'bg-gradient-to-b from-[#E8A33D] to-[#F6D77A]'
+  }
+  return 'bg-gradient-to-b from-light-outline-variant to-light-surface-container-high dark:from-dark-outline-variant dark:to-dark-surface-container-high'
 }

@@ -18,8 +18,11 @@ public final class TaskResponses {
     }
 
     // 할 일 하나. dueDate = "2026-12-15" (없으면 null)
+    // archivedAt = 보관함으로 옮긴 시각(1970년부터 센 밀리초, 보관하지 않았으면 null)
+    // archiveReason = completed(다 해서) 또는 overdue(마감이 지나서), 보관하지 않았으면 null
     public record TaskItemResponse(String id, String listId, String title, String notes, String dueDate, String layer,
-            double spoons, boolean completed, boolean starred, List<Subtask> subtasks, long createdAt) {
+            double spoons, boolean completed, boolean starred, List<Subtask> subtasks, long createdAt,
+            Long archivedAt, String archiveReason) {
     }
 
     // 할 일 화면을 열 때 한 번에 받는 값
@@ -33,7 +36,8 @@ public final class TaskResponses {
 
     // 할 일 만들기·고치기 요청. 없는 값은 기본값으로 채운다
     public record TaskRequest(String id, String listId, String title, String notes, String dueDate, String layer,
-            Double spoons, Boolean completed, Boolean starred, List<Subtask> subtasks, Long createdAt) {
+            Double spoons, Boolean completed, Boolean starred, List<Subtask> subtasks, Long createdAt,
+            Long archivedAt, String archiveReason) {
     }
 
 }

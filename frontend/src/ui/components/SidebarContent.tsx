@@ -18,6 +18,7 @@ import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { useSeoulToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, WEEKDAY_SHORT_LABELS } from '../utils/calendarUtils';
+import { isArchived } from '../utils/taskArchive';
 import { PentaskHomeButton } from './PentaskLogo';
 
 // 이 화면에 부모가 건네는 값과 함수를 props라고 해요. 앞부분은 날짜·라벨·팀원, 중간은 할 일, 뒷부분은 메뉴와 연결하는 동작이에요.
@@ -46,6 +47,8 @@ interface SidebarContentProps {
   onSelectTask: (task: TaskItem) => void;
   showHolidays: boolean;
   onToggleHolidays: () => void;
+  /** D-DAY 배지와 마감 임박 요약을 숨길지 (마감일 날짜 글자는 남겨요) */
+  hideDDay?: boolean;
   // 이름 뒤 ?가 있으면 생략해도 돼요. 예를 들어 고정된 메뉴에는 덮어 쓴 메뉴를 닫을 onCloseDrawer가 필요 없어요.
   categories?: CalendarCategoryConfig[];
   members?: MemberConfig[];
@@ -88,6 +91,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   onCreateTask,
   showHolidays,
   onToggleHolidays,
+  hideDDay = false,
   categories = CALENDAR_CATEGORIES,
   members = MEMBER_CONFIGS,
   calendarScope = 'personal',
@@ -130,11 +134,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 
   // 왼쪽의 할 일 통계는 전체 할 일을 대상으로 해요. 별표 개수는 별이 있으면서 아직 끝내지 않은 일만 세요.
   // 예를 들어 미완료 할 일의 스푼이 2, 3, -1이면 양수끼리 더해 남은 소모는 5예요. reduce는 0부터 하나씩 더하는 함수예요.
+  // 할 일 통계는 보관함으로 옮긴 '지난 마감'을 빼고 셉니다. 다 한 일은 보관했어도 완료 수에 넣어요.
   const taskSummary = useMemo(() => {
-    const total = tasks.length;
-    const completed = tasks.filter((t) => t.completed).length;
-    const starred = tasks.filter((t) => t.starred && !t.completed).length;
-    const remainingDrain = tasks
+    const counted = tasks.filter((t) => !(typeof t.archivedAt === 'number' && t.archivedAt > 0) || t.completed);
+    const total = counted.length;
+    const completed = counted.filter((t) => t.completed).length;
+    const starred = counted.filter((t) => t.starred && !t.completed).length;
+    const remainingDrain = counted
       .filter((t) => !t.completed && t.spoons > 0)
       .reduce((acc, t) => acc + t.spoons, 0);
     return { total, completed, starred, remainingDrain, remainingCount: total - completed };
@@ -426,18 +432,20 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               <div className="flex flex-col gap-1.5">
                 {taskLists.map((list) => {
                   const listTasks = tasks.filter((t) => t.listId === list.id);
-                  const done = listTasks.filter((t) => t.completed).length;
-                  const total = listTasks.length;
+                  // 진행률에는 보관한 '지난 마감'을 빼고, 다 한 일은 보관했어도 넣어요.
+                  const countedTasks = listTasks.filter((t) => !isArchived(t) || t.completed);
+                  const done = countedTasks.filter((t) => t.completed).length;
+                  const total = countedTasks.length;
                   // 3개 중 2개 완료라면 2 ÷ 3 × 100을 반올림해 67%예요. 0개라면 나눗셈을 시도하지 않고 0%로 둬요.
                   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
                   const active = activeListFilter === list.id;
-                  // 이 목록에서 가장 가까운 마감일과 그 할 일. 마감이 없는 목록은 nextDue가 undefined예요.
+                  // 이 목록에서 가장 가까운 마감일과 그 할 일. 보관한 일은 빼고, 마감이 없으면 undefined예요.
                   const nextDue = listTasks
-                    .filter((t) => !t.completed && t.dueDate)
+                    .filter((t) => !t.completed && t.dueDate && !isArchived(t))
                     .map((t) => t.dueDate as string)
                     .sort((a, b) => a.localeCompare(b))[0];
                   const nextTask = nextDue
-                    ? listTasks.find((t) => !t.completed && t.dueDate === nextDue)
+                    ? listTasks.find((t) => !t.completed && t.dueDate === nextDue && !isArchived(t))
                     : undefined;
                   const barTint =
                     list.color === 'tertiary'
@@ -474,7 +482,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      {nextDue && nextTask && (() => {
+                      {nextDue && nextTask && !hideDDay && (() => {
                         const dday = getDDay(nextDue);
                         return (
                           <div className="flex items-center gap-1 min-w-0 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">

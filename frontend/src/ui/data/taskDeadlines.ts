@@ -37,13 +37,14 @@ export function taskDeadlineKey(task: TaskItem, tone: DDayTone): string {
 }
 
 // 곧 마감인(또는 이미 지난) 할 일을 마감이 가까운 순서로 돌려준다.
-// 끝난 할 일은 알리지 않는다. 마감일이 없으면 D-day를 셀 수 없으므로 넣지 않는다.
+// 끝난 할 일과 보관함으로 옮긴 할 일은 알리지 않는다. 마감일이 없으면 D-day를 셀 수 없으므로 넣지 않는다.
 export function upcomingTaskDeadlines(
   tasks: TaskItem[],
   todayIso: string = todayKey(),
 ): TaskDeadline[] {
   return tasks
-    .filter((task) => !task.completed && typeof task.dueDate === 'string' && task.dueDate !== '')
+    .filter((task) => !task.completed && !(typeof task.archivedAt === 'number' && task.archivedAt > 0))
+    .filter((task) => typeof task.dueDate === 'string' && task.dueDate !== '')
     .map((task) => {
       const info = getDDay(task.dueDate as string, todayIso)
       return {

@@ -27,8 +27,9 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     // 아직 알리지 않은 단계의 마감 후보들. 오늘 기준 -7일(지남)부터 +3일(곧 마감)까지.
     // reminded_tone 과 지금 단계가 다를 때만 골라서, 같은 단계에서는 다시 알리지 않는다.
+    // 보관함에 넣은 할 일은 알리지 않는다 (다 한 일, 마감이 지나 보관한 일).
     // 알릴 날짜가 가까운 것부터 읽는다
-    @Query("select t from Task t where t.completed = false and t.dueDate is not null"
+    @Query("select t from Task t where t.completed = false and t.dueDate is not null and t.archivedAt is null"
             + " and t.dueDate between :from and :to"
             + " and (t.remindedTone is null or t.remindedTone <> "
             + "case when t.dueDate < :today then 'overdue' when t.dueDate = :today then 'today' else 'soon' end)"
@@ -41,7 +42,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     @Modifying
     @Transactional
     @Query("update Task t set t.remindedTone = :tone where t.id = :id and t.completed = false"
-            + " and t.dueDate is not null and (t.remindedTone is null or t.remindedTone <> :tone)")
+            + " and t.archivedAt is null and t.dueDate is not null"
+            + " and (t.remindedTone is null or t.remindedTone <> :tone)")
     int markReminded(@Param("id") Long id, @Param("tone") String tone);
 
 }

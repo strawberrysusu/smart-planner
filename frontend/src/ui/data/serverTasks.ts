@@ -9,7 +9,8 @@ export type ServerTaskList = {
   color: string
 }
 
-// 서버가 돌려주는 할 일 하나. dueDate 는 없으면 null 이다
+// 서버가 돌려주는 할 일 하나. dueDate 는 없으면 null 이다.
+// archivedAt/archiveReason 은 보관함으로 옮겼을 때만 값이 있다
 export type ServerTask = {
   id: string
   listId: string
@@ -22,6 +23,8 @@ export type ServerTask = {
   starred: boolean
   subtasks: { id: string; title: string; completed: boolean }[]
   createdAt: number
+  archivedAt?: number | null
+  archiveReason?: string | null
 }
 
 // 할 일 화면을 열 때 한 번에 받는 값
@@ -72,6 +75,10 @@ export function toTaskItem(task: ServerTask): TaskItem {
         }))
       : [],
     createdAt: task.createdAt,
+    ...(task.archivedAt ? { archivedAt: task.archivedAt } : {}),
+    ...(task.archiveReason === 'completed' || task.archiveReason === 'overdue'
+      ? { archiveReason: task.archiveReason }
+      : {}),
   }
 }
 
@@ -89,6 +96,10 @@ export function toTaskPayload(task: TaskItem) {
     starred: task.starred,
     subtasks: task.subtasks,
     createdAt: task.createdAt,
+    // 보관하지 않은 할 일은 두 칸을 보내지 않아요. 서버는 빠진 값을 null(보관 안 함)로 봐요.
+    ...(typeof task.archivedAt === 'number' && task.archivedAt > 0
+      ? { archivedAt: task.archivedAt, archiveReason: task.archiveReason ?? null }
+      : {}),
   }
 }
 

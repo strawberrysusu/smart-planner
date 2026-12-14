@@ -64,6 +64,7 @@ import {
   type ServerTaskBoard,
 } from './ui/data/serverTasks'
 import { TASKS_CHANGED_EVENT } from './ui/data/taskDeadlines'
+import { overdueForArchive } from './ui/utils/taskArchive'
 import { calendarFilters, categoryFromLabel, memberFromUser } from './ui/data/calendarConfig'
 import type {
   AppSection,
@@ -211,6 +212,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [tasks, setTasks] = useState<TaskItem[]>([])
   // 서버에서 할 일을 다 읽었는지. 다 읽기 전에는 기기에 빈 값을 덮어쓰지 않아요
   const [tasksReady, setTasksReady] = useState(false)
+  // 서버에서 실제로 받아 온 할 일인지. 서버에 닿지 못해 대비본을 보여 주는 동안에는
+  // 마감이 지난 할 일을 자동으로 보관하지 않아요 (서버에 저장할 수 없는데 화면만 바뀌면 안 되니까요)
+  const [tasksFromServer, setTasksFromServer] = useState(false)
+  // 한국 날짜가 바뀌면 마감이 지난 할 일을 다시 살펴보려고 1분마다 오늘 날짜를 확인해요.
+  // 같은 날짜면 React가 다시 그리지 않아요.
+  const [todayIso, setTodayIso] = useState<string>(() => todayKey())
+  useEffect(() => {
+    const timer = window.setInterval(() => setTodayIso(todayKey()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [activeListFilter, setActiveListFilter] = useState<'all' | 'starred' | string>('all')
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null)
@@ -234,6 +245,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [dailyCapacity, setDailyCapacity] = useState(initial.dailyCapacity)
   const [isDark, setIsDark] = useState(initial.isDark)
   const [showHolidays, setShowHolidays] = useState(initial.showHolidays)
+  // D-DAY 배지와 마감 임박 요약을 숨길지. 예전에 저장한 값에 이 설정이 없으면 보이는 쪽(false)이에요
+  const [hideDDay, setHideDDay] = useState<boolean>(() => Boolean(initial.hideDDay))
   const [pinnedMemo, setPinnedMemo] = useState(initial.pinnedMemo)
 
   // '2026-12-12' 중 앞 일곱 글자인 '2026-12'를 뽑아요. 같은 달 안에서 날짜만 바꿀 때는 월 값이 같아요.
@@ -304,11 +317,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const post = (path: string, body: unknown) => api<unknown>('POST', path, body)
     const getBoard = () => api<ServerTaskBoard>('GET', '/api/tasks')
     async function load() {
+      setTasksFromServer(false)
       const result = await getBoard()
       if (cancelled) return
       if (!result.ok || result.data === null) {
         setTaskLists(initial.taskLists)
         setTasks(initial.tasks)
+        setTasksFromServer(false)
         setTasksReady(true)
         return
       }
@@ -325,6 +340,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       rememberLegacyOwner(me.id)
       setTaskLists(board.lists.map(toTaskList))
       setTasks(board.tasks.map(toTaskItem))
+      setTasksFromServer(true)
       setTasksReady(true)
     }
     load()
@@ -391,7 +407,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     store.save({
       tasks: tasksReady ? tasks : initial.tasks,
       taskLists: tasksReady ? taskLists : initial.taskLists,
-      pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark,
+      pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
     })
       .then(() => { if (!cancelled) setSaveError('') })
       .catch((error) => {
@@ -402,7 +418,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       })
       .finally(() => { if (!cancelled) localSavePending.current = false })
     return () => { cancelled = true }
-  }, [store, tasksReady, taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark])
+  }, [store, tasksReady, taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay])
 
   // 서버에 닿지 못할 때를 대비해, 마지막으로 읽은 할 일을 예전 키에도 남겨요.
   // 종 버튼(NotificationBell)은 서버 알림을 받지 못하는 동안 이 값을 읽어 마감을 대신 보여 줘요.
@@ -421,6 +437,34 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   useEffect(() => {
     window.dispatchEvent(new window.Event(TASKS_CHANGED_EVENT))
   }, [tasks])
+
+  // 마감이 지난 할 일은 지우지 않고 하루에 한 번 보관함으로 옮겨요.
+  // 서버에 저장하지 못하면 화면에서도 원래대로 되돌려서, 보관한 것처럼 보이지 않게 해요.
+  const overdueArchiveDay = useRef('')
+  useEffect(() => {
+    if (!tasksReady || !tasksFromServer) return
+    if (overdueArchiveDay.current === todayIso) return
+    overdueArchiveDay.current = todayIso
+    const overdue = overdueForArchive(tasks, todayIso)
+    if (overdue.length === 0) return
+    const archivedAt = Date.now()
+    const ids = new Set(overdue.map((task) => task.id))
+    setTasks((prev) =>
+      prev.map((task) => (ids.has(task.id) ? { ...task, archivedAt, archiveReason: 'overdue' } : task))
+    )
+    for (const task of overdue) {
+      void api('PUT', `/api/tasks/${encodeURIComponent(task.id)}`, toTaskPayload({ ...task, archivedAt, archiveReason: 'overdue' }))
+        .then((result) => {
+          if (!result.ok) {
+            setTasks((prev) =>
+              prev.map((t) =>
+                t.id === task.id ? { ...t, archivedAt: undefined, archiveReason: undefined } : t
+              )
+            )
+          }
+        })
+    }
+  }, [tasksReady, tasksFromServer, tasks, todayIso])
 
   // 문서 맨 바깥에 dark를 붙이거나 떼면 아래의 모든 dark: 스타일이 같이 바뀌어요.
   useEffect(() => {
@@ -677,7 +721,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     const onlyInMemory = !store && (pinnedMemo !== initial.pinnedMemo ||
       walkAdded !== initial.walkAdded || dailyCapacity !== initial.dailyCapacity ||
-      showHolidays !== initial.showHolidays || isDark !== initial.isDark)
+      showHolidays !== initial.showHolidays || isDark !== initial.isDark ||
+      hideDDay !== Boolean(initial.hideDDay))
     if ((saveError || onlyInMemory) && !window.confirm('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?')) return
     window.location.reload()
   }
@@ -1110,10 +1155,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     })
   }
 
-  // 완료 여부만 반대로 바꿔 서버에 저장해요.
+  // 완료 여부를 뒤집어 서버에 저장해요. 이제 다 한 일은 보관함으로 옮겨서 할 일 목록에서 사라져요.
+  // 다시 열면(completed -> false) 보관도 함께 풀려 목록으로 돌아와요.
   const handleToggleTask = (taskId: string) => {
     const task = tasks.find((t) => t.id === taskId)
-    if (task) persistTask({ ...task, completed: !task.completed })
+    if (!task) return
+    if (!task.completed) {
+      persistTask({ ...task, completed: true, archivedAt: Date.now(), archiveReason: 'completed' })
+    } else {
+      persistTask({ ...task, completed: false, archivedAt: undefined, archiveReason: undefined })
+    }
   }
 
   // 완료 여부는 그대로 두고 중요 표시만 반대로 바꿔요.
@@ -1184,6 +1235,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       }
     })
     setToastMessage('할 일을 지웠어요.')
+  }
+
+  // 보관함에서 꺼내요. 다 해서 보관한 일은 다시 할 일로 되돌리고, 마감이 지나 보관한 일은 그대로 둬요.
+  // 마감일은 보관할 때 지우지 않았으므로 복원하면 원래 날짜가 다시 보여요.
+  const handleRestoreTask = (task: TaskItem) => {
+    const completed = task.archiveReason === 'completed' ? false : task.completed
+    persistTask({ ...task, completed, archivedAt: undefined, archiveReason: undefined })
+    setToastMessage('보관함에서 복원했어요.')
   }
 
   // 새 목록을 만들어요. TaskList['color']는 이미 정해 둔 목록 색의 허용 범위를 가져와요.
@@ -1474,6 +1533,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onSelectTask={handleSelectTaskFromSearch}
                 showHolidays={showHolidays}
                 onToggleHolidays={() => setShowHolidays((prev) => !prev)}
+                hideDDay={hideDDay}
                 categories={categories}
                 members={members}
                 calendarScope={scope}
@@ -1646,8 +1706,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onOpenCreateTask={(listId) => openCreateTaskModal(listId)}
                 onEditTask={openEditTaskModal}
                 onDeleteTask={handleDeleteTask}
+                onRestoreTask={handleRestoreTask}
                 onCreateList={handleCreateList}
                 onDeleteList={handleDeleteList}
+                hideDDay={hideDDay}
+                onToggleHideDDay={() => setHideDDay((prev) => !prev)}
               />
             </div>
           ) : (
@@ -1774,6 +1837,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onSelectTask={handleSelectTaskFromSearch}
             showHolidays={showHolidays}
             onToggleHolidays={() => setShowHolidays((prev) => !prev)}
+            hideDDay={hideDDay}
             categories={categories}
             members={members}
             calendarScope={scope}
@@ -1868,6 +1932,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onClose={() => setTaskModalOpen(false)}
         onSave={handleSaveTask}
         onDelete={handleDeleteTask}
+        hideDDay={hideDDay}
       />
 
       {/* 프로필 창에는 로그인 정보와 화면 설정을 넘겨요. 하루 기준량·테마가 바뀌면 이 화면의 상태도 바뀌어요. */}

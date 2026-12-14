@@ -161,6 +161,10 @@ export interface TaskItem {
   starred: boolean;
   subtasks: TaskSubtask[];
   createdAt: number;
+  /** 보관함으로 옮긴 시각(1970년부터 센 밀리초). 없으면 아직 할 일 목록에 있어요 */
+  archivedAt?: number;
+  /** 보관한 까닭: completed(다 해서), overdue(마감이 지나서) */
+  archiveReason?: 'completed' | 'overdue';
 }
 
 // 여러 할 일을 묶는 목록이에요. 색은 다음 세 문자열 중에서 고를 수 있어요.

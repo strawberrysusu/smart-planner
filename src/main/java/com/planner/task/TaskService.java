@@ -32,6 +32,8 @@ public class TaskService {
     private static final Set<String> LAYERS = Set.of("focus", "collab", "recovery");
     // 화면이 고를 수 있는 목록 색
     private static final Set<String> COLORS = Set.of("primary", "secondary", "tertiary");
+    // 보관함으로 옮긴 까닭
+    private static final Set<String> ARCHIVE_REASONS = Set.of("completed", "overdue");
     // 번호에 쓸 수 있는 글자 (화면은 task-1733..., list-focus, crypto.randomUUID() 의 36자를 보낸다)
     private static final String KEY_PATTERN = "[A-Za-z0-9._:-]+";
 
@@ -120,7 +122,7 @@ public class TaskService {
                 : request.createdAt();
         Task saved = taskRepository.save(new Task(userId, clientKey, fields.listKey(), fields.title(),
                 fields.notes(), fields.dueDate(), fields.layer(), fields.spoons(), fields.completed(),
-                fields.starred(), createdAt, fields.subtasksJson()));
+                fields.starred(), createdAt, fields.subtasksJson(), fields.archivedAt(), fields.archiveReason()));
         return new CreatedTask(itemOf(saved), true);
     }
 
@@ -132,7 +134,8 @@ public class TaskService {
                 .orElseThrow(() -> new TaskRuleException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다."));
         Fields fields = fieldsOf(userId, request);
         task.update(fields.listKey(), fields.title(), fields.notes(), fields.dueDate(), fields.layer(),
-                fields.spoons(), fields.completed(), fields.starred(), fields.subtasksJson());
+                fields.spoons(), fields.completed(), fields.starred(), fields.subtasksJson(),
+                fields.archivedAt(), fields.archiveReason());
         return itemOf(task);
     }
 
@@ -183,9 +186,18 @@ public class TaskService {
         if (!Double.isFinite(spoons) || spoons < -10 || spoons > 20) {
             throw new TaskRuleException(HttpStatus.BAD_REQUEST, "스푼 수를 다시 적어 주세요.");
         }
+        // 보관함 값은 둘을 함께 보낼 때만 받는다. archivedAt 이 없으면 "보관 안 함"이고,
+        // 까닭이 completed/overdue 가 아니면 화면이 보낸 값을 그대로 저장하지 않는다
+        Long archivedAt = request.archivedAt() == null || request.archivedAt() <= 0 ? null : request.archivedAt();
+        String archiveReason = request.archiveReason() == null ? null : request.archiveReason().strip();
+        if (archivedAt == null) {
+            archiveReason = null;
+        } else if (!ARCHIVE_REASONS.contains(archiveReason)) {
+            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "보관 까닭을 다시 골라 주세요.");
+        }
         return new Fields(listKey, title, notes, dueDate, layer, spoons,
                 Boolean.TRUE.equals(request.completed()), Boolean.TRUE.equals(request.starred()),
-                subtasksJson(request.subtasks()));
+                subtasksJson(request.subtasks()), archivedAt, archiveReason);
     }
 
     private LocalDate dueDateOf(String text) {
@@ -269,12 +281,13 @@ public class TaskService {
     private TaskItemResponse itemOf(Task task) {
         return new TaskItemResponse(task.getClientKey(), task.getListKey(), task.getTitle(), task.getNotes(),
                 task.getDueDate() == null ? null : task.getDueDate().toString(), task.getLayer(), task.getSpoons(),
-                task.isCompleted(), task.isStarred(), readSubtasks(task.getSubtasks()), task.getCreatedAt());
+                task.isCompleted(), task.isStarred(), readSubtasks(task.getSubtasks()), task.getCreatedAt(),
+                task.getArchivedAt(), task.getArchiveReason());
     }
 
     // 검사를 통과한 할 일 값
     private record Fields(String listKey, String title, String notes, LocalDate dueDate, String layer, double spoons,
-            boolean completed, boolean starred, String subtasksJson) {
+            boolean completed, boolean starred, String subtasksJson, Long archivedAt, String archiveReason) {
     }
 
 }

@@ -95,6 +95,16 @@ public class Task {
     @Column(name = "reminded_tone", length = 20)
     private String remindedTone;
 
+    // 보관함으로 옮긴 시각 (1970년부터 센 밀리초). 비어 있으면 아직 보관하지 않은 할 일이다.
+    // 다 한 할 일(completed)과 마감이 지난 할 일(overdue)을 화면의 할 일 목록에서 빼서 보관함에 모아 둔다.
+    // 지우는 것이 아니어서 언제든 복원할 수 있고, 마감일도 그대로 남는다
+    @Column(name = "archived_at")
+    private Long archivedAt;
+
+    // 보관한 까닭: completed(다 해서) 또는 overdue(마감이 지나서). archivedAt 이 비어 있으면 null
+    @Column(name = "archive_reason", length = 20)
+    private String archiveReason;
+
     protected Task() {
     }
 
@@ -112,6 +122,15 @@ public class Task {
         this.starred = starred;
         this.createdAt = createdAt;
         this.subtasks = subtasks;
+    }
+
+    // 보관 상태까지 한 번에 넣어 만들 때 쓴다 (화면이 보관함에서 복원한 내용을 그대로 보낼 수 있다)
+    public Task(Long userId, String clientKey, String listKey, String title, String notes, LocalDate dueDate,
+            String layer, double spoons, boolean completed, boolean starred, long createdAt, String subtasks,
+            Long archivedAt, String archiveReason) {
+        this(userId, clientKey, listKey, title, notes, dueDate, layer, spoons, completed, starred, createdAt, subtasks);
+        this.archivedAt = archivedAt;
+        this.archiveReason = archiveReason;
     }
 
     // 이 마감일이 오늘(today) 기준으로 어느 알림 단계인지. 알릴 범위 밖이면 null
@@ -135,7 +154,7 @@ public class Task {
     // 마감일, 목록, 내용을 고친다. 마감일이 바뀌면 "알린 단계"를 지워 새 날짜에 다시 알린다.
     // 다 했던 할 일을 다시 열어도(completed true -> false) 같은 단계에 다시 알리지는 않는다
     public void update(String listKey, String title, String notes, LocalDate dueDate, String layer, double spoons,
-            boolean completed, boolean starred, String subtasks) {
+            boolean completed, boolean starred, String subtasks, Long archivedAt, String archiveReason) {
         if (!Objects.equals(this.dueDate, dueDate)) {
             this.remindedTone = null;
         }
@@ -148,6 +167,8 @@ public class Task {
         this.completed = completed;
         this.starred = starred;
         this.subtasks = subtasks;
+        this.archivedAt = archivedAt;
+        this.archiveReason = archiveReason;
     }
 
     public Long getId() {
@@ -204,6 +225,14 @@ public class Task {
 
     public String getRemindedTone() {
         return remindedTone;
+    }
+
+    public Long getArchivedAt() {
+        return archivedAt;
+    }
+
+    public String getArchiveReason() {
+        return archiveReason;
     }
 
 }

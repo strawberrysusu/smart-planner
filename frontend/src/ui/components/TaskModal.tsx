@@ -23,6 +23,8 @@ interface TaskModalProps {
   onClose: () => void;
   onSave: (taskData: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => void;
   onDelete?: (taskId: string) => void;
+  /** D-DAY 미리보기를 숨길지 (마감일 날짜 입력은 그대로 둬요) */
+  hideDDay?: boolean;
 }
 
 // 창을 닫으면 편집 폼도 사라져요. 다시 열거나 다른 할 일을 고르면 자기 내용으로 새 폼을 시작해요.
@@ -41,6 +43,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   onClose,
   onSave,
   onDelete,
+  hideDDay = false,
 }) => {
   // useState는 지금 기억하는 값과 그 값을 바꿀 함수를 한 쌍으로 줘요. 제목에 글자를 입력할 때마다 setTitle로 다음 화면에 반영해요.
   // ?.는 원래 할 일이 있을 때만 해당 칸을 읽어요. ?? 뒤에는 새 할 일에 쓸 기본값을 적어요.
@@ -229,7 +232,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 onChange={(e) => setDueDate(e.target.value)}
                 className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md disabled:opacity-50"
               />
-              {hasDueDate && dueDate && (() => {
+              {!hideDDay && hasDueDate && dueDate && (() => {
                 const dday = getDDay(dueDate);
                 return (
                   <p className="m-0 flex items-center gap-1.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">

@@ -174,6 +174,53 @@ class TaskApiTests {
                 .andExpect(status().isBadRequest());
     }
 
+    @Test
+    void archivedTasksStayInTheBoardAndCanBeRestored() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-g@example.com", "보관함");
+        createList(session, "list-focus");
+        String taskJson = """
+                {"id":"task-1","listId":"list-focus","title":"보고서","notes":"","dueDate":"2026-12-10",
+                 "layer":"focus","spoons":1,"completed":false,"starred":false,"createdAt":1700000001,
+                 "subtasks":[],"archivedAt":1700000002,"archiveReason":"overdue"}
+                """;
+        mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(taskJson))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.archivedAt").value(1700000002))
+                .andExpect(jsonPath("$.archiveReason").value("overdue"));
+
+        // 보관한 일도 목록에서 사라지지 않고 그대로 돌려준다 (화면이 보관함에 보여 줄 수 있게)
+        mvc.perform(get("/api/tasks").session(session).header(HEADER, "fetch"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tasks[0].archiveReason").value("overdue"));
+
+        // archivedAt 을 빼면 보관이 풀린다 (복원)
+        mvc.perform(put("/api/tasks/task-1").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"id":"task-1","listId":"list-focus","title":"보고서","notes":"","dueDate":"2026-12-10",
+                                 "layer":"focus","spoons":1,"completed":false,"starred":false,"createdAt":1700000001,
+                                 "subtasks":[]}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.archivedAt").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.archiveReason").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void anUnknownArchiveReasonIsRejected() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-h@example.com", "이상보관");
+        createList(session, "list-focus");
+        mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"id":"task-1","listId":"list-focus","title":"보고서","notes":"","dueDate":"2026-12-10",
+                                 "layer":"focus","spoons":1,"completed":false,"starred":false,"createdAt":1,
+                                 "subtasks":[],"archivedAt":2,"archiveReason":"somewhere"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
     private void createList(MockHttpSession session, String id) throws Exception {
         mvc.perform(post("/api/tasks/lists").session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -15,12 +15,14 @@ export type LocalPlanner = {
   dailyCapacity: number
   showHolidays: boolean
   isDark: boolean
+  /** D-DAY 배지와 마감 임박 요약을 숨길지 (마감일 날짜 글자는 남겨요) */
+  hideDDay: boolean
 }
 
 export function initialPlanner(): LocalPlanner {
   return {
     tasks: SEED_TASKS, taskLists: SEED_TASK_LISTS, pinnedMemo: '',
-    walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false,
+    walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false,
   }
 }
 

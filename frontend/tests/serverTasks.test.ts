@@ -205,3 +205,31 @@ test('예전 할 일을 서버로 옮길 때 목록을 먼저 넣고, 실패하�
   assert.equal(failed, null)
   assert.deepEqual(stopped, ['/api/tasks/lists'])
 })
+
+test('보관함 값은 있을 때만 주고받고, 복원할 때는 아예 빼서 보낸다', () => {
+  const archived: ServerTask = {
+    id: 'task-1',
+    listId: 'list-focus',
+    title: '지난 보고서',
+    notes: '',
+    dueDate: '2026-12-10',
+    layer: 'focus',
+    spoons: 1,
+    completed: false,
+    starred: false,
+    subtasks: [],
+    createdAt: 1700000000,
+    archivedAt: 1700000002,
+    archiveReason: 'overdue',
+  }
+  const item = toTaskItem(archived)
+  assert.equal(item.archivedAt, 1700000002)
+  assert.equal(item.archiveReason, 'overdue')
+
+  // 서버가 낯선 까닭을 보내면 화면에는 까닭을 붙이지 않는다
+  assert.equal(toTaskItem({ ...archived, archiveReason: 'somewhere' }).archiveReason, undefined)
+
+  const restored = toTaskPayload({ ...item, archivedAt: undefined, archiveReason: undefined })
+  assert.equal('archivedAt' in restored, false)
+  assert.equal('archiveReason' in restored, false)
+})
