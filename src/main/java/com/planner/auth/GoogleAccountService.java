@@ -95,44 +95,24 @@ public class GoogleAccountService {
     // ------------------------------------------------------------------------------
     // login: 구글로 로그인
     // ------------------------------------------------------------------------------
-    // [하는 일] 구글 번호(subject)로 플래너 회원을 찾아요. 없으면 새 회원을 만들고 구글 번호를 묶어요.
-    // [언제 불리나요] 로그인 화면에서 구글 로그인에 성공했을 때, GoogleAuthController 의 login 이 불러요.
-    // [받는 것] subject = 구글 고유 번호, verifiedEmail = 구글이 확인해 준 이메일
-    // [돌려주는 것] 그 사람의 회원(User). 안 되면 AccountException(예외)을 던져요.
-    // [예로 따라가 보기]
-    //   처음 오는 구글 계정이고, 같은 이메일로 가입한 회원도 없다면
-    //   1) 구글 연결 장부에서 이 번호를 찾아 봐요. 없어요.
-    //   2) 이메일이 이미 가입돼 있는지 봐요. 없어요.
-    //   3) 아무도 모르는 무작위 비밀번호로 새 회원을 만들고, 구글 번호를 그 회원에 묶어요.
-    //   4) 그 회원을 돌려줘요. 이름은 "플래너 회원"으로 시작해요.
-    //   이미 가입한 이메일이면 기존 비밀번호를 확인하기 전까지 로그인하지 않아요.
-    //
-    // (문법) public User login(...) 은 "어디서나 부를 수 있고, 회원(User)을 돌려주는 메서드"예요.
     public User login(String subject, String verifiedEmail) {
-        // 1단계. 구글 번호를 DB 에 맞는 모양(바이트 덩어리)으로 바꿔요. 모양이 이상하면 여기서 멈춰요.
         byte[] key = subjectKey(subject);
-        // 2단계. 아래 일을 withConstraintRetry 안에서 돌려요. 사연은 그 메서드 위에 있어요.
-        // (문법) () -> { ... } 는 람다예요. "이 일을 해 줘"라는 내용을 통째로 넘겨요.
-        return withConstraintRetry(() -> {
-            // 이 번호의 주인이 장부에 있는지 찾아요. 없으면 null(비어 있음)이에요.
-            User owner = identities.findOwner(key).orElse(null);
-            // 있으면 그 회원을 그대로 돌려줘요.
-            // 구글 메일 주소가 나중에 바뀌어도 플래너 쪽 이메일이나 회원은 바꾸지 않아요.
-            if (owner != null) return owner;
+        User owner = identities.findOwner(key).orElse(null);
+        if (owner != null) return owner;
+        String email = requireEmail(verifiedEmail);
+        User existing = users.findByEmail(email).orElse(null);
+        if (existing != null) throw new LinkRequired(existing.getId());
+        throw new SignupRequired();
+    }
 
-            // 3단계. 처음 오는 번호예요. 이메일이 쓸 수 있는 모양인지 확인해요.
-            String email = requireEmail(verifiedEmail);
-            // 같은 이메일로 이미 가입한 회원이 있는지 봐요.
-            User existing = users.findByEmail(email).orElse(null);
-            if (existing != null) {
-                // 위 조회와 이 조회 사이에, 같은 번호의 가입이 다른 요청에서 끝났을 수 있어요.
-                // (DB 가 READ COMMITTED 라는 방식이면 다른 요청이 확정한 것이 바로 보여요.)
-                // 그래서 한 번 더 찾아보고, 정말 없으면 409 로 연결부터 하라고 알려요.
-                return identities.findOwner(key).orElseThrow(() -> new LinkRequired(existing.getId()));
+    User signup(String subject, String verifiedEmail) {
+        byte[] key = subjectKey(subject);
+        String email = requireEmail(verifiedEmail);
+        return withConstraintRetry(() -> {
+            if (identities.findOwner(key).isPresent() || users.existsByEmail(email)) {
+                throw new AccountException(HttpStatus.CONFLICT, "GOOGLE_SIGNUP_CONFLICT",
+                        "이미 가입되었거나 연결 상태가 바뀌었습니다. Google로 다시 로그인해 주세요.");
             }
-            // 4단계. 새 회원을 만들어요. 구글로 가입한 사람은 비밀번호가 없어요.
-            // 그래도 회원 표의 비밀번호 칸은 비울 수 없어서, 아무도 모르는 무작위 값을 넣어요.
-            // 32바이트 무작위 값을 읽을 수 있는 글자로 바꾸고, 해시로 바꿔서 저장해요.
             byte[] secret = new byte[32];
             random.nextBytes(secret);
             String hash = passwords.encode(Base64.getUrlEncoder().withoutPadding().encodeToString(secret));
@@ -166,7 +146,7 @@ public class GoogleAccountService {
         linkVerified(userId, subject, verifiedEmail, null);
     }
 
-    User confirmLogin(GoogleNonceStore.PendingLink link, String password) {
+    User confirmLogin(GoogleNonceStore.PendingLogin link, String password) {
         if (password == null || password.isEmpty() || password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw wrongPassword();
         }
@@ -239,6 +219,12 @@ public class GoogleAccountService {
 
     private static AccountException wrongPassword() {
         return new AccountException(HttpStatus.UNAUTHORIZED, "GOOGLE_PASSWORD_INVALID", "기존 펜타스크 비밀번호가 올바르지 않습니다.");
+    }
+
+    static final class SignupRequired extends AccountException {
+        SignupRequired() {
+            super(HttpStatus.CONFLICT, "GOOGLE_SIGNUP_REQUIRED", "이 이메일로 가입된 계정이 없습니다. 새 계정을 만들지 확인해 주세요.");
+        }
     }
 
     static final class LinkRequired extends AccountException {

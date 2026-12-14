@@ -76,7 +76,7 @@ final class GoogleNonceStore {
     // 세션에 적는 칸 이름의 앞부분이에요. 이 클래스의 전체 이름(com.planner.auth.GoogleNonceStore)에
     // 점을 붙여서, 다른 코드가 쓰는 세션 칸 이름과 겹치지 않게 해요.
     private static final String PREFIX = GoogleNonceStore.class.getName() + ".";
-    private static final String PENDING = PREFIX + "pendingLink";
+    private static final String PENDING = PREFIX + "pendingLogin";
     // 무작위 값을 만드는 기계예요. 일반 난수(Random)와 달리 다음 값을 짐작할 수 없게 만들어져서,
     // 남이 문자열을 알아맞히지 못해요. 서버가 켜질 때 한 번 만들어서 계속 써요.
     private final SecureRandom random = new SecureRandom();
@@ -158,30 +158,30 @@ final class GoogleNonceStore {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
     }
 
-    record PendingLink(String ticket, long userId, String subject, String email, long expiresAt) implements Serializable {
-        @Override public String toString() { return "PendingLink [redacted]"; }
+    record PendingLogin(String ticket, Long userId, String subject, String email, long expiresAt) implements Serializable {
+        @Override public String toString() { return "PendingLogin [redacted]"; }
     }
 
-    PendingLink beginLink(HttpSession session, long userId, VerifiedGoogleIdentity identity) {
-        PendingLink link = new PendingLink(randomValue(), userId, identity.subject(),
+    PendingLogin begin(HttpSession session, Long userId, VerifiedGoogleIdentity identity) {
+        PendingLogin pending = new PendingLogin(randomValue(), userId, identity.subject(),
                 AuthService.normalizeEmail(identity.verifiedEmail()), clock.millis() + TTL);
-        session.setAttribute(PENDING, link);
-        return link;
+        session.setAttribute(PENDING, pending);
+        return pending;
     }
 
-    PendingLink pendingLink(HttpSession session, String ticket) {
-        PendingLink link = (PendingLink) session.getAttribute(PENDING);
-        if (link == null) return null;
-        if (link.expiresAt() <= clock.millis()) {
+    PendingLogin pending(HttpSession session, String ticket) {
+        PendingLogin pending = (PendingLogin) session.getAttribute(PENDING);
+        if (pending == null) return null;
+        if (pending.expiresAt() <= clock.millis()) {
             session.removeAttribute(PENDING);
             return null;
         }
-        if (ticket == null || ticket.length() != link.ticket().length() || !MessageDigest.isEqual(
-                link.ticket().getBytes(StandardCharsets.US_ASCII), ticket.getBytes(StandardCharsets.UTF_8))) return null;
-        return link;
+        if (ticket == null || ticket.length() != pending.ticket().length() || !MessageDigest.isEqual(
+                pending.ticket().getBytes(StandardCharsets.US_ASCII), ticket.getBytes(StandardCharsets.UTF_8))) return null;
+        return pending;
     }
 
-    void finishLink(HttpSession session) {
+    void finish(HttpSession session) {
         session.removeAttribute(PENDING);
     }
 

@@ -219,6 +219,13 @@ const confirmPath = '/api/auth/google/confirm'
 const loginPaths = [configPath, '/api/auth/google/nonce', googleLoginPath]
 const linkRequired = { code: 'GOOGLE_LINK_REQUIRED', message: '기존 계정의 비밀번호를 확인해 주세요.', linkTicket: 'mock-ticket', email: user.email }
 const confirmName = '연결하고 로그인'
+const signupPath = '/api/auth/google/signup'
+const signupRequired = { code: 'GOOGLE_SIGNUP_REQUIRED', message: '새 계정을 만들까요?', signupTicket: 'mock-signup-ticket', email: 'new@example.test' }
+const newUser = { ...user, id: 8, email: signupRequired.email, nickname: '신규 회원' }
+const emailName = '기존 이메일로 로그인'
+const switchName = '다른 Google 계정 선택'
+const signupName = '새 계정 만들기'
+const hasButton = (name: string) => buttons().some(b => buttonName(b) === name)
 const googleArea = () => {
   const area = doc.querySelector('[aria-label="Google 로그인"]')
   assert.ok(area instanceof win.HTMLElement)
@@ -238,6 +245,7 @@ async function startConfirmation(confirm: () => Response | Promise<Response>) {
   assert.equal(doc.querySelector('input[type=email], iframe'), null)
   assert.equal(doc.querySelectorAll('input[type=password]').length, 1)
   assert.equal(button('취소').disabled, false)
+  assert.equal(hasButton(signupName), false)
 }
 
 test('Google 로그인 409가 연결 요청이 아니거나 티켓이 비어 있으면 비밀번호를 묻지 않는다', async () => {
@@ -332,6 +340,134 @@ for (const [status, code] of [[409, 'GOOGLE_LINK_EXPIRED'], [401, 'GOOGLE_AUTH_F
     assert.deepEqual(loggedIn, [user])
   })
 }
+
+async function startSignupChoice(signup: () => Response | Promise<Response> = () => json(newUser)) {
+  Object.assign(win, { google: sdk })
+  const normal = reply
+  reply = path => path === googleLoginPath ? json(signupRequired, 409) : path === signupPath ? signup() : normal(path)
+  await loginForm(); await click(googleName); await credential(0)
+  assert.deepEqual(requests.map(r => r.path), loginPaths)
+  assert.deepEqual(loggedIn, [])
+  assert.ok(googleArea().textContent.includes(signupRequired.email))
+  assert.match(googleArea().textContent, /기존 일정.*팀/)
+  assert.ok(!doc.body.textContent.includes(signupRequired.signupTicket))
+  assert.equal(hasButton(confirmName), false)
+  assert.equal(doc.querySelector('input[type=email], input[type=password], iframe'), null)
+  for (const name of [emailName, switchName, signupName]) {
+    assert.equal(button(name).type, 'button')
+    assert.equal(button(name).disabled, false)
+  }
+}
+
+test('신규 가입을 취소하고 기존 이메일로 로그인하면 일반 폼만 제출하고 이전 Google 콜백을 무시한다', async () => {
+  await startSignupChoice()
+  await click(emailName); await credential(0)
+  assert.equal(hasButton(signupName), false)
+  assert.equal(doc.activeElement?.getAttribute('type'), 'email')
+  assert.equal(button('로그인').disabled, false)
+  assert.deepEqual(requests.map(r => r.path), loginPaths)
+  assert.deepEqual(loggedIn, [])
+  await changeInput('email', user.email); await changeInput('password', 'test-only')
+  await click('로그인')
+  const submitted = requests.slice(loginPaths.length).filter(r => r.path !== configPath)
+  assert.deepEqual(submitted.map(r => r.path), ['/api/auth/login'])
+  assert.deepEqual(submitted[0].body, { email: user.email, password: 'test-only', rememberMe: true })
+  assert.deepEqual(loggedIn, [user])
+})
+
+test('다른 Google 계정 선택은 가입 없이 새 nonce를 발급하고 새 버튼에서 선택한 회원만 로그인한다', async () => {
+  const normal = reply
+  await startSignupChoice()
+  reply = normal
+  await click(switchName); await credential(0)
+  assert.equal(hasButton(signupName), false)
+  assert.ok(doc.querySelector('iframe'))
+  assert.notEqual(configs[1].nonce, configs[0].nonce)
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, '/api/auth/google/nonce'])
+  assert.deepEqual(requests[3].body, { purpose: 'login' })
+  assert.deepEqual(loggedIn, [])
+  await credential(1)
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, '/api/auth/google/nonce', googleLoginPath])
+  assert.deepEqual(loggedIn, [user])
+})
+
+test('새 계정 만들기를 직접 눌러야 최신 로그인 유지 값으로 한 번만 가입하고 200 회원 응답으로 로그인한다', async () => {
+  const pending = pendingReply()
+  await startSignupChoice(() => pending.promise)
+  const remember = doc.querySelector('input[type=checkbox]')
+  assert.ok(remember instanceof win.HTMLInputElement)
+  await act(async () => { remember.click() })
+  await credential(0)
+  assert.deepEqual(requests.map(r => r.path), loginPaths)
+  const submit = button(signupName)
+  try {
+    await act(async () => { submit.click(); submit.click() })
+    for (const name of [signupName, emailName, switchName]) assert.equal(button(name).disabled, true)
+    assert.deepEqual(loggedIn, [])
+  } finally {
+    await act(async () => { pending.resolve(json(newUser)) })
+  }
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, signupPath])
+  const request = requests[3]
+  assert.equal(request.method, 'POST')
+  assert.deepEqual(request.body, { signupTicket: signupRequired.signupTicket, rememberMe: false })
+  assert.equal(request.headers['X-Requested-With'], 'fetch')
+  assert.equal(request.headers['X-Planner-User'], undefined)
+  assert.deepEqual(loggedIn, [newUser])
+})
+
+for (const [reason, status, data] of [
+  ['다른 상태', 400, signupRequired],
+  ['다른 코드', 409, { ...signupRequired, code: 'GOOGLE_LINK_REQUIRED' }],
+  ['연결 티켓만 포함', 409, { ...linkRequired, code: 'GOOGLE_SIGNUP_REQUIRED' }],
+  ['빈 가입 티켓', 409, { ...signupRequired, signupTicket: '  ' }],
+  ['잘못된 이메일', 409, { ...signupRequired, email: 'invalid' }],
+] as const) {
+  test(`Google 로그인 응답이 잘못되면 가입이나 연결을 제안하지 않는다: ${reason}`, async () => {
+    Object.assign(win, { google: sdk })
+    const normal = reply
+    reply = path => path === googleLoginPath ? json(data, status) : normal(path)
+    await loginForm(); await click(googleName); await credential(0)
+    assert.ok(googleArea().querySelector('[role=alert]'))
+    assert.equal(hasButton(signupName), false)
+    assert.equal(hasButton(confirmName), false)
+    assert.deepEqual(requests.map(r => r.path), loginPaths)
+    assert.deepEqual(loggedIn, [])
+  })
+}
+
+for (const [reason, status, data] of [
+  ['티켓 만료', 409, { code: 'GOOGLE_SIGNUP_EXPIRED', message: 'Google 인증을 다시 시작해 주세요.' }],
+  ['다른 요청에서 먼저 가입', 409, { code: 'GOOGLE_SIGNUP_CONFLICT', message: 'Google 로그인을 다시 시도해 주세요.' }],
+  ['잘못된 회원 정보', 200, { ...newUser, id: '8' }],
+  ['200이 아닌 성공 응답', 201, newUser],
+] as const) {
+  test(`Google 가입 실패 시 티켓을 재사용하지 않고 새 인증부터 시작한다: ${reason}`, async () => {
+    const normal = reply
+    await startSignupChoice(() => json(data, status))
+    await click(signupName); await credential(0)
+    assert.ok(googleArea().querySelector('[role=alert]'))
+    assert.equal(hasButton(signupName), false)
+    assert.deepEqual(requests.map(r => r.path), [...loginPaths, signupPath])
+    assert.deepEqual(requests[3].body, { signupTicket: signupRequired.signupTicket, rememberMe: true })
+    assert.deepEqual(loggedIn, [])
+    reply = normal
+    await click('다시 시도'); await credential(1)
+    assert.notEqual(configs[1].nonce, configs[0].nonce)
+    assert.deepEqual(requests.map(r => r.path), [...loginPaths, signupPath, '/api/auth/google/nonce', googleLoginPath])
+    assert.deepEqual(loggedIn, [user])
+  })
+}
+
+test('가입을 요청한 화면이 닫히면 뒤늦은 성공 응답으로 로그인하지 않는다', async () => {
+  const pending = pendingReply()
+  await startSignupChoice(() => pending.promise)
+  await click(signupName)
+  await act(async () => { root.render(null) })
+  await act(async () => { pending.resolve(json(newUser)) })
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, signupPath])
+  assert.deepEqual(loggedIn, [])
+})
 
 // 이미 로그인한 7번 회원에게 연결하는 경우예요. 첫 시도의 이메일 불일치(409)와 두 번째 성공을 나눠요.
 // 처음 실패했을 때 받은 nonce를 두 번째 시도에 다시 쓰지 않았는지 notEqual로 확인해요.

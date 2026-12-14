@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react'
 import { api, isStale, type User } from './api'
 import { colorOf } from './labelColors'
+import { ScheduleAccountHelp } from './ui/components/ScheduleAccountHelp'
 
 // 서버가 주는 상황 하나와 그 상황의 기본 라벨
 type SituationOption = {
@@ -17,6 +18,7 @@ type SituationOption = {
 }
 
 type Props = {
+  email: string
   onDone: (user: User) => void // 설문을 저장하면 부른다
   onAlreadyDone: () => void // 다른 탭에서 이미 설문을 마쳤을 때(409) 부른다. App 이 회원 정보를 다시 받아 설문 화면을 닫는다
   onLogout: () => void // "로그아웃" 버튼
@@ -24,7 +26,7 @@ type Props = {
 
 // 처음 로그인했을 때 한 번 보이는 설문. 상황과 쓰는 방식을 고른다.
 // 설문을 마치기 전에도 로그아웃할 수 있다 (여럿이 쓰는 PC 에서 잘못 로그인했을 때. 독립 리뷰 A7)
-function SurveyForm({ onDone, onAlreadyDone, onLogout }: Props) {
+function SurveyForm({ email, onDone, onAlreadyDone, onLogout }: Props) {
   // SituationOption[]은 여러 선택지를 순서대로 담은 배열이에요. null은 아직 목록을 받지 못한 상태예요.
   // 배열을 받으면 JSX의 map이 각 원소를 선택지 하나씩으로 바꿔요. checked는 지금 고른 코드와 일치하는지 봐요.
   const [options, setOptions] = useState<SituationOption[] | null>(null)
@@ -84,6 +86,8 @@ function SurveyForm({ onDone, onAlreadyDone, onLogout }: Props) {
     <main className="survey">
       <h1>처음 한 번만 물어볼게요</h1>
       <p className="sub">고른 상황에 맞춰 달력에 채울 라벨이 달라져요.</p>
+
+      <ScheduleAccountHelp email={email} onLogout={onLogout} disabled={sending} />
 
       <form onSubmit={submit} noValidate>
         {/* 보내는 동안에는 고르기를 잠근다. 예전에는 "혼자"를 보낸 뒤 "팀"을 누를 수 있어서, 저장은 혼자인데 화면은 팀으로 보였다 (Codex 3차 5번) */}

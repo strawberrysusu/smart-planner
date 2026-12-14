@@ -613,4 +613,35 @@ class CalendarApiTests {
                 .andExpect(status().isUnauthorized());
     }
 
+
+    @Test
+    void accountSummaryOnlyCountsMyActiveSchedulesAcrossMonths() throws Exception {
+        String url = "/api/calendar/account-summary";
+        String header = "X-Planner-User";
+        MockHttpSession me = TestAccounts.surveyed(mvc, "summary-own@example.com", "본인", "STUDENT", "SOLO");
+        MockHttpSession other = TestAccounts.surveyed(mvc, "summary-other@example.com", "타인", "STUDENT", "SOLO");
+        Object id = me.getAttribute(com.planner.auth.LoginSession.USER_ID);
+        Object otherId = other.getAttribute(com.planner.auth.LoginSession.USER_ID);
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).session(me)).andExpect(status().isConflict());
+        mvc.perform(get(url).session(me).header(header, otherId)).andExpect(status().isConflict());
+        for (String date : List.of("2026-12-09", "2027-01-06", "2027-01-20")) {
+            var response = mvc.perform(post("/api/schedules").session(me).header(HEADER, "fetch")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("""
+                            {"date":"%s","startTime":"11:00","title":"개인 일정","privateToMe":true}
+                            """.formatted(date))).andExpect(status().isCreated()).andReturn();
+            if (date.equals("2027-01-20")) {
+                Object scheduleId = JsonPath.read(response.getResponse().getContentAsString(), "$.id");
+                mvc.perform(delete("/api/schedules/" + scheduleId).param("revision", "0").session(me).header(HEADER, "fetch"))
+                        .andExpect(status().isNoContent());
+            }
+        }
+        mvc.perform(get(url).session(other).header(header, otherId).param("userId", id.toString()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.activeCount").value(0));
+        mvc.perform(get(url).session(me).header(header, id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.activeCount").value(2)).andExpect(jsonPath("$.googleLinked").value(false))
+                .andExpect(jsonPath("$.*", Matchers.hasSize(2)))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("Cache-Control", "no-store"));
+    }
 }

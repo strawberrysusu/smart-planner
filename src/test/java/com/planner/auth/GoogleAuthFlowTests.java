@@ -16,7 +16,8 @@
 //
 // [이 파일이 확인하는 것]
 // - 설정 주소는 로그인 상태를 만들지 않고, 로그인하지 않은 사람은 나머지 주소에서 막혀요.
-// - 바꾸는 요청(nonce, login, confirm, link)은 확인 표시(머리글)가 없으면 403 으로 막혀요.
+// - 바꾸는 요청(nonce, login, signup, confirm, link)은 확인 표시(머리글)가 없으면 403 으로 막혀요.
+// - 새 Google 계정은 같은 세션에서 가입을 선택한 뒤에만 회원이 돼요.
 // - 일회용 번호(nonce)는 만든 세션에서만, 한 번만, 5분 안에, 정해진 용도로만 통해요.
 // - 같은 이메일의 기존 회원은 비밀번호를 확인하거나 로그인 후 설정에서 연결할 수 있어요.
 //   연결 전의 회원 번호와 개인 일정, 팀이 새 Google 로그인에서도 유지돼요.
@@ -286,13 +287,13 @@ class GoogleAuthFlowTests {
     // ------------------------------------------------------------------------------
     // 테스트: Google 인증 요청은 확인 표시가 없으면 403 이다
     // ------------------------------------------------------------------------------
-    // [지키는 약속] nonce, login, confirm, link는 확인 표시(X-Requested-With 머리글)가 없으면
+    // [지키는 약속] nonce, login, signup, confirm, link는 확인 표시(X-Requested-With 머리글)가 없으면
     //   403(허용되지 않는 요청이에요)과 "잘못된 요청입니다." 문장을 받아요.
     // [왜 이 테스트가 있나요] 다른 사이트가 사용자 몰래 요청을 보내는 일을 막는 문지기가
     //   새로 생긴 Google 주소에서도 빠지지 않았는지 확인해요.
     @Test
     void csrfHeaderIsRequiredForAllGoogleWrites() throws Exception {
-        for (String path : new String[]{"nonce", "login", "confirm", "link"}) {
+        for (String path : new String[]{"nonce", "login", "signup", "confirm", "link"}) {
             // 머리글 없이 빈 JSON {} 만 담아 POST 를 보내요. write 도우미는 확인 표시를 자동으로 붙이므로, 표시 없는 요청을 만들려고 여기서는 쓰지 않았어요.
             mvc.perform(post(BASE + path).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     // 403 이 오고 message 칸이 "잘못된 요청입니다." 와 같아야 해요.
@@ -304,11 +305,15 @@ class GoogleAuthFlowTests {
     // label 은 사람 구별용 이름, nonce 는 신분증에 넣을 일회용 번호, signingKey 는 서명에 쓸 열쇠예요.
     // 열쇠를 trusted 로 주면 서버가 믿는 신분증, unrelated 로 주면 믿지 않는 가짜 신분증이 돼요.
     private String signed(String label, String nonce, RSAKey signingKey) throws JOSEException {
+        return signed(label, email(label), nonce, signingKey);
+    }
+
+    private String signed(String label, String verifiedEmail, String nonce, RSAKey signingKey) throws JOSEException {
         // 신분증 내용(claims)을 채워요. issuer 는 발급처(구글 주소), audience 는 이 신분증이 어느 사이트용인지(CLIENT),
         // subject 는 구글 쪽 사람 번호예요. 모두 테스트용으로 지어낸 값이에요.
         JWTClaimsSet claims = new JWTClaimsSet.Builder().issuer("https://accounts.google.com").audience(CLIENT)
                 // 이메일과 "이메일 확인을 마쳤다(email_verified)" 표시를 넣어요.
-                .subject("fixture-subject-" + label).claim("email", email(label)).claim("email_verified", true)
+                .subject("fixture-subject-" + label).claim("email", verifiedEmail).claim("email_verified", true)
                 // 발급 시각은 가짜 시계의 지금이고, 만료는 1시간(3600초) 뒤예요.
                 .issueTime(Date.from(time.now)).expirationTime(Date.from(time.now.plusSeconds(3600)))
                 // 일회용 번호를 넣고 build() 로 내용을 완성해요.
@@ -336,7 +341,7 @@ class GoogleAuthFlowTests {
     //   401 이고, 로그인도 회원 생성도 일어나지 않아요.
     // [왜 이 테스트가 있나요] 남이 가로챈 신분증을 자기 세션에서 써서 로그인하는 길을 막는 약속이에요.
     // [따라가 보기] 1) 세션 둘이 각자 번호를 받아요. 2) 첫 번째 번호가 든 신분증을 두 번째 세션이 내요.
-    //   3) 401 이고 회원도 없어요. 4) 첫 번째 세션이 내면 200 이에요.
+    //   3) 401 이고 회원도 없어요. 4) 첫 번째 세션이 내면 가입 여부를 물어요.
     @Test
     void signedCredentialForOneSessionIsNotAcceptedByAnother() throws Exception {
         // 1단계. 서로 다른 세션 두 개가 각자 로그인용 번호를 받아요. 번호가 달라야 해요.
@@ -351,8 +356,9 @@ class GoogleAuthFlowTests {
         assertAnonymous(second.session());
         // 이 이메일로 회원이 만들어지지 않았는지 확인해요(isFalse).
         assertThat(users.existsByEmail(email("binding"))).isFalse();
-        // 3단계. 번호를 받은 첫 번째 세션이 내면 200 으로 통과해요. 거절이 번호 때문이었다는 증거예요.
-        mvc.perform(submit(credential, false).session(first.session())).andExpect(status().isOk());
+        // 3단계. 첫 번째 세션은 같은 신분증으로 가입 티켓을 받을 수 있어요.
+        var pending = requestSignup("binding", first.session(), credential, false);
+        completeSignup(pending, false);
     }
 
     // ------------------------------------------------------------------------------
@@ -481,6 +487,57 @@ class GoogleAuthFlowTests {
                 .andExpect(jsonPath("$.linked").value(false));
     }
 
+    private record PendingSignup(MockHttpSession session, String ticket, String label) {}
+
+    private PendingSignup requestSignup(String label) throws Exception {
+        Challenge login = issue("login", null);
+        return requestSignup(label, login.session(), verified(label, login.nonce()), true);
+    }
+
+    private PendingSignup requestSignup(String label, MockHttpSession session, String credential, boolean remember) throws Exception {
+        long before = users.count();
+        var result = mvc.perform(submit(credential, remember).session(session))
+                .andExpect(status().isConflict())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.code").value("GOOGLE_SIGNUP_REQUIRED"))
+                .andExpect(jsonPath("$.message").isString()).andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.email").value(email(label)))
+                .andExpect(jsonPath("$.linkTicket").doesNotExist())
+                .andExpect(jsonPath("$.signupTicket").isString()).andReturn();
+        String ticket = JsonPath.read(result.getResponse().getContentAsString(), "$.signupTicket");
+        assertThat(ticket).isNotBlank();
+        assertThat(result.getResponse().getCookie(COOKIE)).isNull();
+        assertAnonymous(session);
+        assertThat(users.count()).isEqualTo(before);
+        assertThat(users.existsByEmail(email(label))).isFalse();
+        return new PendingSignup(session, ticket, label);
+    }
+
+    private static MockHttpServletRequestBuilder signup(String ticket, boolean remember) {
+        return write("signup", """
+                {"signupTicket":"%s","rememberMe":%s}
+                """.formatted(ticket, remember));
+    }
+
+    private MvcResult completeSignup(PendingSignup pending, boolean remember) throws Exception {
+        long before = users.count();
+        String expectedEmail = email(pending.label());
+        var result = mvc.perform(signup(pending.ticket(), remember).session(pending.session()))
+                .andExpect(status().isOk()).andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.email").value(expectedEmail)).andReturn();
+        assertThat(users.count()).isEqualTo(before + 1);
+        Long id = users.findByEmail(expectedEmail).orElseThrow().getId();
+        Number responseId = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        assertThat(responseId.longValue()).isEqualTo(id);
+        var loggedIn = (MockHttpSession) result.getRequest().getSession(false);
+        assertThat(loggedIn).isNotNull();
+        mvc.perform(get(ME).session(loggedIn)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        mvc.perform(get(BASE + "status").session(loggedIn)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.linked").value(true));
+        return result;
+    }
+
     private record PendingLink(MockHttpSession session, String ticket) {}
 
     private PendingLink requestLink(String label) throws Exception {
@@ -491,6 +548,7 @@ class GoogleAuthFlowTests {
                 .andExpect(jsonPath("$.code").value("GOOGLE_LINK_REQUIRED"))
                 .andExpect(jsonPath("$.email").value(email(label)))
                 .andExpect(jsonPath("$.message").isString()).andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.signupTicket").doesNotExist())
                 .andExpect(jsonPath("$.linkTicket").isString()).andReturn();
         String ticket = JsonPath.read(result.getResponse().getContentAsString(), "$.linkTicket");
         assertThat(ticket).isNotBlank();
@@ -511,6 +569,90 @@ class GoogleAuthFlowTests {
                 .andExpect(jsonPath("$.code").value("GOOGLE_LINK_EXPIRED")).andReturn();
         assertThat(result.getResponse().getCookie(COOKIE)).isNull();
         assertAnonymous(session);
+    }
+
+    private void expectSignupDenied(MockHttpSession session, String ticket, String code) throws Exception {
+        long before = users.count();
+        var request = signup(ticket, true);
+        if (session != null) request.session(session);
+        var denied = mvc.perform(request).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(code)).andReturn();
+        assertThat(denied.getResponse().getCookie(COOKIE)).isNull();
+        assertAnonymous((MockHttpSession) denied.getRequest().getSession(false));
+        assertThat(users.count()).isEqualTo(before);
+    }
+
+    @Test
+    void signupRequiresTheIssuingSessionAndTheExactTicket() throws Exception {
+        var pending = requestSignup("signup-binding");
+        String ticket = pending.ticket();
+        expectSignupDenied(null, ticket, "GOOGLE_SIGNUP_EXPIRED");
+        expectSignupDenied(new MockHttpSession(), ticket, "GOOGLE_SIGNUP_EXPIRED");
+        String altered = (ticket.startsWith("a") ? "b" : "a") + ticket.substring(1);
+        expectSignupDenied(pending.session(), altered, "GOOGLE_SIGNUP_EXPIRED");
+        assertThat(users.existsByEmail(email(pending.label()))).isFalse();
+    }
+
+    @Test
+    void signupTicketExpiresAtFiveMinutes() throws Exception {
+        var pending = requestSignup("signup-expiry");
+        time.advance(Duration.ofMinutes(5));
+        expectSignupDenied(pending.session(), pending.ticket(), "GOOGLE_SIGNUP_EXPIRED");
+    }
+
+    @Test
+    void signupAndLinkTicketsAreNotInterchangeable() throws Exception {
+        String localLabel = "signup-link";
+        var local = TestAccounts.signUpAndLogin(mvc, email(localLabel), "테스트");
+        var link = requestLink(localLabel);
+        expectSignupDenied(link.session(), link.ticket(), "GOOGLE_SIGNUP_EXPIRED");
+        assertUnlinked(local);
+
+        var pending = requestSignup("signup-confirm");
+        expectExpiredTicket(pending.session(), pending.ticket());
+        assertThat(users.existsByEmail(email(pending.label()))).isFalse();
+    }
+
+    @Test
+    void reissuingLoginInTheSameSessionReplacesTheSignupTicket() throws Exception {
+        var old = requestSignup("signup-old");
+        Challenge next = issue("login", old.session());
+        expectSignupDenied(old.session(), old.ticket(), "GOOGLE_SIGNUP_EXPIRED");
+        String label = "signup-new";
+        var replacement = requestSignup(label, next.session(), verified(label, next.nonce()), false);
+        assertThat(replacement.ticket()).isNotEqualTo(old.ticket());
+        expectSignupDenied(old.session(), old.ticket(), "GOOGLE_SIGNUP_EXPIRED");
+        completeSignup(replacement, false);
+        assertThat(users.existsByEmail(email(old.label()))).isFalse();
+        expectSignupDenied(new MockHttpSession(), replacement.ticket(), "GOOGLE_SIGNUP_EXPIRED");
+    }
+
+    @Test
+    void signupCannotClaimAnEmailRegisteredAfterThePrompt() throws Exception {
+        var pending = requestSignup("signup-email-race");
+        var local = TestAccounts.signUpAndLogin(mvc, email(pending.label()), "테스트");
+        expectSignupDenied(pending.session(), pending.ticket(), "GOOGLE_SIGNUP_CONFLICT");
+        assertUnlinked(local);
+        requestLink(pending.label());
+    }
+
+    @Test
+    void signupCannotClaimASubjectLinkedAfterThePromptEvenWhenTheEmailIsFree() throws Exception {
+        var pending = requestSignup("signup-subject-race");
+        String ownerEmail = email("signup-subject-owner");
+        var local = TestAccounts.signUpAndLogin(mvc, ownerEmail, "테스트");
+        Object ownerId = local.getAttribute(LoginSession.USER_ID);
+        Challenge challenge = issue("link", local);
+        String credential = signed(pending.label(), ownerEmail, challenge.nonce(), time.trusted);
+        mvc.perform(link(credential).session(local).header("X-Planner-User", ownerId))
+                .andExpect(status().isNoContent());
+
+        expectSignupDenied(pending.session(), pending.ticket(), "GOOGLE_SIGNUP_CONFLICT");
+        assertThat(users.existsByEmail(email(pending.label()))).isFalse();
+        Challenge login = issue("login", null);
+        mvc.perform(submit(verified(pending.label(), login.nonce()), false).session(login.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(ownerId))
+                .andExpect(jsonPath("$.email").value(ownerEmail));
     }
 
     @Test
@@ -632,9 +774,7 @@ class GoogleAuthFlowTests {
         String label = "ticket-owner";
         var local = TestAccounts.signUpAndLogin(mvc, email(label), "테스트");
         PendingLink pending = requestLink(label);
-        Challenge other = issue("login", null);
-        var login = mvc.perform(submit(verified("other-owner", other.nonce()), true).session(other.session()))
-                .andExpect(status().isOk()).andReturn();
+        var login = completeSignup(requestSignup("other-owner"), true);
         var existing = (MockHttpSession) login.getRequest().getSession(false);
         Cookie remembered = login.getResponse().getCookie(COOKIE);
         assertThat(remembered).isNotNull();
@@ -725,19 +865,31 @@ class GoogleAuthFlowTests {
     void googleLoginRotatesSessionAndHonorsRememberMe(boolean remember) throws Exception {
         // 1단계. 값에 따라 사람 이름(label)을 정해요. 두 번의 실행이 서로 다른 이메일을 쓰게 하려는 거예요.
         String label = remember ? "remember" : "session-only";
-        // 로그인용 번호를 받아요.
+        Challenge initial = issue("login", null);
+        var pending = requestSignup(label, initial.session(), verified(label, initial.nonce()), !remember);
+        time.advance(Duration.ofMinutes(5).minusSeconds(1));
+        var signup = completeSignup(pending, remember);
+        assertSessionAndRememberMe(initial.session(), signup, label, remember);
+
+        long count = users.count();
+        Long id = users.findByEmail(email(label)).orElseThrow().getId();
         Challenge login = issue("login", null);
-        // 로그인 유지 선택(remember)을 담아 구글 신분증으로 로그인해요. 200 이고 이메일이 맞아야 해요.
         var result = mvc.perform(submit(verified(label, login.nonce()), remember).session(login.session()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label))).andReturn();
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.email").value(email(label))).andReturn();
+        assertSessionAndRememberMe(login.session(), result, label, remember);
+        assertThat(users.count()).isEqualTo(count);
+    }
+
+    private void assertSessionAndRememberMe(MockHttpSession previous, MvcResult result, String label, boolean remember) throws Exception {
         // 2단계. 로그인 뒤의 세션을 꺼내요.
         var loggedIn = (MockHttpSession) result.getRequest().getSession(false);
         // 새 세션이 있어야 해요.
         assertThat(loggedIn).isNotNull();
         // 로그인 전 세션은 무효(isInvalid)가 되어 버려졌어야 해요.
-        assertThat(login.session().isInvalid()).isTrue();
+        assertThat(previous.isInvalid()).isTrue();
         // 새 세션의 번호(ID)는 옛 세션과 달라야 해요.
-        assertThat(loggedIn.getId()).isNotEqualTo(login.session().getId());
+        assertThat(loggedIn.getId()).isNotEqualTo(previous.getId());
         // 새 세션으로 /me 를 물으면 그 이메일의 회원이 나와요.
         mvc.perform(get(ME).session(loggedIn)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
         // 3단계. 세션을 끝내요. 이제부터는 기기에 남은 쪽지만 남아요.
@@ -772,9 +924,7 @@ class GoogleAuthFlowTests {
     void googleLoginCannotReplaceAnExistingSessionOrRememberedAccount() throws Exception {
         // 1단계. 익명 상태로 시작해서 구글 로그인으로 한 계정에 들어가고, 기억 쪽지(remembered)를 받아요.
         String label = "current-owner";
-        Challenge initial = issue("login", null);
-        var first = mvc.perform(submit(verified(label, initial.nonce()), true).session(initial.session()))
-                .andExpect(status().isOk()).andReturn();
+        var first = completeSignup(requestSignup(label), true);
         // 응답에서 기억 쪽지를 꺼내요.
         Cookie remembered = first.getResponse().getCookie(COOKIE);
         // 로그인된 새 세션도 꺼내 둬요. 뒤에서 이 세션으로 다시 요청해요.
@@ -797,6 +947,12 @@ class GoogleAuthFlowTests {
         // 익명 세션이라도 이미 로그인된 쪽지를 같이 들고 내면 역시 409 예요.
         mvc.perform(submit(other, false).session(pending.session()).cookie(remembered))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+        var otherSignup = requestSignup("signup-other-account");
+        mvc.perform(signup(otherSignup.ticket(), false).session(existing))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+        mvc.perform(signup(otherSignup.ticket(), false).session(otherSignup.session()).cookie(remembered))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+        assertThat(users.existsByEmail(email(otherSignup.label()))).isFalse();
         // 4단계. 원래 세션과 원래 쪽지 모두 처음 계정으로 계속 로그인되어 있어요.
         mvc.perform(get(ME).session(existing)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
         mvc.perform(get(ME).cookie(remembered)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
@@ -821,7 +977,8 @@ class GoogleAuthFlowTests {
         // 2단계. 번호는 올바르지만 서버가 믿지 않는 열쇠(unrelated)로 서명한 신분증을 만들어요.
         String rejected = signed("rejected", challenge.nonce(), time.unrelated);
         // 로그인 유지를 켜고 내요. 401 이어야 해요.
-        var result = mvc.perform(submit(rejected, true).session(challenge.session())).andExpect(status().isUnauthorized()).andReturn();
+        var result = mvc.perform(submit(rejected, true).session(challenge.session()))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.signupTicket").doesNotExist()).andReturn();
         // 쪽지가 없어야 해요.
         assertThat(result.getResponse().getCookie(COOKIE)).isNull();
         // 3단계. 로그인되지 않은 상태인지 확인해요. 응답에서 세션을 꺼내고, 없으면 null 로 넘겨요.

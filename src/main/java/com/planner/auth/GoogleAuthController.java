@@ -136,6 +136,12 @@ public class GoogleAuthController {
     // (문법) record 는 데이터를 담기만 하는 간단한 클래스예요. 칸 이름만 적으면 나머지는 자바가 만들어 줘요.
     //
     // config 의 답 양식: enabled = Google 로그인을 쓸 수 있는지, clientId = 우리 앱의 공개 번호
+    record SignupConfirmation(String signupTicket, Boolean rememberMe) {
+        @Override public String toString() { return "Google signup [redacted]"; }
+    }
+    record SignupPrompt(String code, String message, String signupTicket, String email) {
+        @Override public String toString() { return "Google signup prompt [redacted]"; }
+    }
     record Confirmation(String linkTicket, String password, Boolean rememberMe) {
         @Override public String toString() { return "Google confirmation [redacted]"; }
     }
@@ -234,7 +240,7 @@ public class GoogleAuthController {
     // login: Google 로 로그인
     // ------------------------------------------------------------------------------
     // [하는 일] Google 신분증이 진짜이고 아까 준 nonce 가 들어 있으면, 그 Google 계정의 회원으로 로그인시켜요.
-    //   처음 오는 Google 계정이면 새 회원이 만들어져요. 이미 그 이메일로 가입한 회원이 있으면 409 예요.
+    //   미연결 계정은 409로 기존 비밀번호 확인 또는 새 계정 만들기를 안내해요.
     // [언제 불리나요] Google 팝업에서 계정을 고른 뒤 POST /api/auth/google/login 으로 불려요.
     // [받는 것] body = 신분증과 로그인 유지 체크 값(Submission)
     // [돌려주는 것] 잘 됐을 때 200 과 회원 정보(비밀번호 없이). 안 됐을 때 401, 409, 429, 503 과 안내 문장.
@@ -242,7 +248,7 @@ public class GoogleAuthController {
     //   처음 오는 Google 계정으로 로그인하려고 한다면
     //   1) 설정과 횟수와 "아직 로그인 전인지"를 차례로 확인해요.
     //   2) 아까 세션에 맡긴 nonce 를 꺼내 신분증과 맞춰 봐요.
-    //   3) 회원이 없으니 새로 만들고, 로그인 번호표를 내줘요. 그러면 200 과 회원 정보가 돌아가요.
+    //   3) 회원이 없으면 가입을 확인하기 전까지 계정을 만들지 않아요.
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody Submission body, HttpServletRequest req, HttpServletResponse res) {
         // 설정이 없으면 503, 같은 IP 에서 너무 자주 보냈으면 429 예요. 위의 nonce 와 같은 방식이에요.
@@ -264,14 +270,17 @@ public class GoogleAuthController {
             ensureSession(session, null);
             // 확인하는 사이에 다른 탭에서 로그인이 끝났다면 409 로 돌려보내요.
             if (!anonymous(req)) return accountChanged();
-            // Google 계정 번호(subject)로 회원을 찾아요. 없으면 새 회원을 만들고, 같은 이메일의 회원이 있으면 409 예요.
             User user;
             try {
                 user = accounts.login(identity.subject(), identity.verifiedEmail());
             } catch (GoogleAccountService.LinkRequired required) {
-                var link = nonces.beginLink(session, required.userId, identity);
+                var link = nonces.begin(session, required.userId, identity);
                 return ResponseEntity.status(HttpStatus.CONFLICT).cacheControl(CacheControl.noStore())
                         .body(new LinkPrompt(required.getCode(), required.getMessage(), link.ticket(), link.email()));
+            } catch (GoogleAccountService.SignupRequired required) {
+                var signup = nonces.begin(session, null, identity);
+                return ResponseEntity.status(HttpStatus.CONFLICT).cacheControl(CacheControl.noStore())
+                        .body(new SignupPrompt(required.getCode(), required.getMessage(), signup.ticket(), signup.email()));
             }
             // 로그인 번호표를 내줘요. rememberMe 가 true 일 때만 "이 기기에서 로그인 유지" 쪽지(쿠키)도 만들어요.
             // Boolean.TRUE.equals(...) 는 값이 비어 있거나 false 면 false 로 쳐서 안전해요.
@@ -282,6 +291,28 @@ public class GoogleAuthController {
         }
     }
 
+    @PostMapping("/signup")
+    public ResponseEntity<?> signup(@RequestBody SignupConfirmation body, HttpServletRequest req, HttpServletResponse res) {
+        requireEnabled();
+        if (!anonymous(req)) return accountChanged();
+        HttpSession session = req.getSession(false);
+        if (session == null || body == null) return signupExpired();
+        synchronized (session) {
+            if (!anonymous(req)) return accountChanged();
+            var signup = nonces.pending(session, body.signupTicket());
+            if (signup == null || signup.userId() != null) return signupExpired();
+            nonces.finish(session);
+            User user = accounts.signup(signup.subject(), signup.email());
+            SessionIssuer.start(user, Boolean.TRUE.equals(body.rememberMe()), req, res, devices, clock);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(UserResponse.from(user));
+        }
+    }
+
+    private static ResponseEntity<CodeMessageResponse> signupExpired() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new CodeMessageResponse(
+                "가입 확인이 만료되었습니다. Google 로그인을 다시 시작해 주세요.", "GOOGLE_SIGNUP_EXPIRED"));
+    }
+
     @PostMapping("/confirm")
     public ResponseEntity<?> confirm(@RequestBody Confirmation body, HttpServletRequest req, HttpServletResponse res) {
         requireEnabled();
@@ -290,13 +321,13 @@ public class GoogleAuthController {
         if (session == null || body == null) return linkExpired();
         synchronized (session) {
             if (!anonymous(req)) return accountChanged();
-            var link = nonces.pendingLink(session, body.linkTicket());
-            if (link == null) return linkExpired();
+            var link = nonces.pending(session, body.linkTicket());
+            if (link == null || link.userId() == null) return linkExpired();
             String ip = req.getRemoteAddr();
             Duration wait = loginAttempts.checkAndCount(link.email(), ip);
             if (wait != null) return TooManyAttempts.answer(wait, "로그인 시도가 너무 많습니다.");
             User user = accounts.confirmLogin(link, body.password());
-            nonces.finishLink(session);
+            nonces.finish(session);
             loginAttempts.loginSucceeded(link.email(), ip);
             SessionIssuer.start(user, Boolean.TRUE.equals(body.rememberMe()), req, res, devices, clock);
             return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(UserResponse.from(user));

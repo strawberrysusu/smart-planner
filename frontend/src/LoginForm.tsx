@@ -11,11 +11,11 @@ import GoogleAuth, { type GoogleLoginState } from './GoogleAuth'
 import { UnavailableGoogleLogin } from './GoogleLoginEntry'
 import { getCurrentUserId, login, type User } from './api'
 
-// (user: User) => void는 '회원 정보 하나를 받아 일을 하고 결과값은 돌려주지 않는 함수'라는 약속이에요.
+// onLoggedIn은 회원 정보와 로그인 방식을 전달해요. 회원 정보만 받는 함수도 그대로 쓸 수 있어요.
 // onGoSignup은 괄호가 비어 있어서 넘겨줄 값도 없어요. 여기서는 타입만 적고 실제 동작은 App이 정해요.
 type Props = {
   notice: string // 폼 위에 보여 줄 안내 문장 (없으면 빈 글자)
-  onLoggedIn: (user: User) => void // 로그인에 성공하면 부른다
+  onLoggedIn: (user: User, method?: 'google' | 'email') => void // 로그인에 성공하면 부른다
   onGoSignup: () => void // "회원가입" 을 누르면 부른다
 }
 
@@ -30,13 +30,15 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const [sending, setSending] = useState(false)
 
   const [googleState, setGoogleState] = useState<GoogleLoginState>('idle')
+  const [focusEmail, setFocusEmail] = useState(false)
   const loginLock = useRef(false)
   const confirming = googleState === 'confirm' || googleState === 'confirming'
   const busy = sending || googleState !== 'idle'
 
-  function onLoginState(state: GoogleLoginState) {
+  function onLoginState(state: GoogleLoginState, focus?: 'email') {
     if (state === 'sending' && loginLock.current) return false
     loginLock.current = state !== 'idle'
+    setFocusEmail(focus === 'email')
     if (state === 'confirm') {
       setPassword('')
       setError('')
@@ -56,14 +58,13 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
     // 서버 답이 돌아올 때까지 이 함수의 다음 줄을 기다려요. 다른 화면 동작은 계속돼요.
     // 결과 예시 ① 성공하면 result.data에 회원 정보가 있어요. ② 비밀번호가 틀리면 401과 함께 온 문장을 보여 줘요.
     const result = await login(email, password, rememberMe)
+    if (result.ok && result.data !== null) {
+      onLoggedIn(result.data, 'email')
+      return
+    }
     loginLock.current = false
     setSending(false)
-
-    if (result.ok && result.data !== null) {
-      onLoggedIn(result.data)
-    } else {
-      setError(result.message)
-    }
+    setError(result.message)
   }
 
 // 여기부터는 화면 모양이에요. form의 onSubmit은 버튼을 클릭하거나 입력 중 Enter를 눌러 제출할 때 실행돼요.
@@ -93,6 +94,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
             이메일
             <input
               type="email"
+              autoFocus={focusEmail}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               autoComplete="username"
@@ -135,7 +137,9 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
         </button>
       </form>
 
-      {sending ? <UnavailableGoogleLogin hint="이메일 로그인을 확인하고 있어요." /> : <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={onLoggedIn} onLoginState={onLoginState} />}
+      {sending ? <UnavailableGoogleLogin hint="이메일 로그인을 확인하고 있어요." /> : (
+        <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')} onLoginState={onLoginState} />
+      )}
 
       {/* 로그인 답을 기다리는 동안에는 막는다. 늦게 온 로그인 성공이 가입 화면을 갑자기 없애지 않게 */}
       <button type="button" className="link" disabled={busy} hidden={confirming} onClick={onGoSignup}>
