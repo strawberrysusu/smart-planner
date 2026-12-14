@@ -157,7 +157,7 @@ class SessionEndTests {
         mvc.perform(get("/api/notifications").session(classroom).header(BACKGROUND, "1"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("SESSION_ENDED"))
-                .andExpect(jsonPath("$.message").value("다른 곳에서 비밀번호가 바뀌어서 로그아웃되었습니다. 새 비밀번호로 다시 로그인해 주세요."));
+                .andExpect(jsonPath("$.message").value("비밀번호가 변경되었거나 아이디 연동이 해제되어 로그아웃되었습니다. 다시 로그인해 주세요."));
         // 확인. 학원 세션이 서버에서 실제로 무효(번호표가 폐기됨)가 되었어요.
         assertThat(classroom.isInvalid()).isTrue();
         // 새 비밀번호로 다시 로그인하면 된다

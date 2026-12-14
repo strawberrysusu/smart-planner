@@ -1,0 +1,120 @@
+.google-pair-trigger {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.schedule-account {
+  --account-ink: var(--color-light-ink);
+  --account-paper: var(--color-light-on-ink);
+  --account-soft: var(--color-light-primary-soft);
+  --account-muted: var(--color-light-on-surface-variant);
+  --account-danger: var(--color-light-error);
+  width: min(27rem, 100% - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  font-size: .875rem;
+  line-height: 1.55;
+  text-align: start;
+  word-break: keep-all;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.dark .schedule-account {
+  --account-ink: var(--color-dark-ink);
+  --account-paper: var(--color-dark-on-ink);
+  --account-soft: var(--color-dark-primary-soft);
+  --account-muted: var(--color-dark-on-surface-variant);
+  --account-danger: var(--color-dark-error);
+  color-scheme: dark;
+}
+
+.schedule-account .account-stack {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  margin: 0;
+}
+
+.schedule-account .account-stack > *,
+.schedule-account h2 {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.schedule-account .account-note {
+  padding: .75rem;
+  border-radius: .75rem;
+  background: var(--account-soft);
+}
+
+.schedule-account .account-hint { color: var(--account-muted); }
+.schedule-account .account-error { color: var(--account-danger); }
+.schedule-account .account-google:not(:empty) { overflow-x: auto; padding: 3px; }
+.schedule-account .account-google > * { margin-inline: auto; }
+
+.schedule-account label {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  color: inherit;
+  font-weight: 500;
+}
+
+.schedule-account input:is([type=email], [type=password]) {
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--account-muted);
+  font-size: 1rem;
+  border-radius: .65rem;
+}
+
+.schedule-account .account-remember {
+  min-height: 2.75rem;
+  flex-direction: row;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+}
+
+.schedule-account input[type=checkbox] {
+  width: 1.125rem;
+  height: 1.125rem;
+  accent-color: var(--account-ink);
+}
+
+.schedule-account .account-action {
+  min-height: 2.75rem;
+  padding: .55rem .85rem;
+  font-weight: 600;
+  color: var(--account-paper);
+  background: var(--account-ink);
+  border-radius: 1.5rem;
+}
+
+.schedule-account .account-secondary {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--account-muted);
+}
+
+.schedule-account .account-danger { background: var(--account-danger); }
+.schedule-account .account-back { min-height: 2.75rem; border-radius: 1.5rem; }
+.schedule-account .account-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+}
+
+.schedule-account :is(.account-close, .account-back, .account-secondary):enabled:hover { background: var(--account-soft); }
+.schedule-account .account-action:enabled:hover { text-decoration: underline; text-underline-offset: .2em; }
+.schedule-account :is(input, button):focus-visible { outline: 2px solid var(--account-ink); outline-offset: 2px; }

@@ -71,6 +71,8 @@ public class GoogleAccountService {
     private final UserRepository users;
     // 구글 연결 장부(google_identities 표)를 맡는 창고 담당이에요. "이 구글 번호는 누구 것"이 적혀 있어요.
     private final GoogleIdentityRepository identities;
+    private final GoogleAccountPairRepository pairs;
+    private final AuthService auth;
     // 비밀번호를 해시로 바꿔 주는 도구예요. 아래 login 에서 쓰는 이유가 거기 적혀 있어요.
     private final PasswordEncoder passwords;
     // DB 작업을 한 묶음으로 열고 닫는 도구예요. 생성자에서 설정해요.
@@ -78,10 +80,12 @@ public class GoogleAccountService {
     // 예측할 수 없는 무작위 값을 만드는 도구예요.
     private final SecureRandom random = new SecureRandom();
 
-    // 스프링이 이 클래스의 객체를 만들 때 부르는 생성자예요. 필요한 도구 네 개를 스프링이 넣어 줘요.
+    // 스프링이 이 클래스의 객체를 만들 때 부르는 생성자예요. 필요한 도구를 스프링이 넣어 줘요.
     // (생성자 주입)
     public GoogleAccountService(UserRepository users, GoogleIdentityRepository identities, PasswordEncoder passwords,
-            PlatformTransactionManager transactionManager) {
+            GoogleAccountPairRepository pairs, AuthService auth, PlatformTransactionManager transactionManager) {
+        this.auth = auth;
+        this.pairs = pairs;
         this.users = users;
         this.identities = identities;
         this.passwords = passwords;
@@ -95,45 +99,24 @@ public class GoogleAccountService {
     // ------------------------------------------------------------------------------
     // login: 구글로 로그인
     // ------------------------------------------------------------------------------
-    // [하는 일] 구글 번호(subject)로 플래너 회원을 찾아요. 없으면 새 회원을 만들고 구글 번호를 묶어요.
-    // [언제 불리나요] 로그인 화면에서 구글 로그인에 성공했을 때, GoogleAuthController 의 login 이 불러요.
-    // [받는 것] subject = 구글 고유 번호, verifiedEmail = 구글이 확인해 준 이메일
-    // [돌려주는 것] 그 사람의 회원(User). 안 되면 AccountException(예외)을 던져요.
-    // [예로 따라가 보기]
-    //   처음 오는 구글 계정이고, 같은 이메일로 가입한 회원도 없다면
-    //   1) 구글 연결 장부에서 이 번호를 찾아 봐요. 없어요.
-    //   2) 이메일이 이미 가입돼 있는지 봐요. 없어요.
-    //   3) 아무도 모르는 무작위 비밀번호로 새 회원을 만들고, 구글 번호를 그 회원에 묶어요.
-    //   4) 그 회원을 돌려줘요. 이름은 "플래너 회원"으로 시작해요.
-    //   이미 가입한 이메일이면 5)로 409 와 "기존 플래너 계정으로 로그인한 뒤 설정에서 연결"
-    //   안내가 가요. 이메일이 같다고 남의 계정을 바로 열어 주면 안 되기 때문이에요.
-    //
-    // (문법) public User login(...) 은 "어디서나 부를 수 있고, 회원(User)을 돌려주는 메서드"예요.
     public User login(String subject, String verifiedEmail) {
-        // 1단계. 구글 번호를 DB 에 맞는 모양(바이트 덩어리)으로 바꿔요. 모양이 이상하면 여기서 멈춰요.
         byte[] key = subjectKey(subject);
-        // 2단계. 아래 일을 withConstraintRetry 안에서 돌려요. 사연은 그 메서드 위에 있어요.
-        // (문법) () -> { ... } 는 람다예요. "이 일을 해 줘"라는 내용을 통째로 넘겨요.
-        return withConstraintRetry(() -> {
-            // 이 번호의 주인이 장부에 있는지 찾아요. 없으면 null(비어 있음)이에요.
-            User owner = identities.findOwner(key).orElse(null);
-            // 있으면 그 회원을 그대로 돌려줘요.
-            // 구글 메일 주소가 나중에 바뀌어도 플래너 쪽 이메일이나 회원은 바꾸지 않아요.
-            if (owner != null) return owner;
+        User owner = identities.findOwner(key).orElse(null);
+        if (owner != null) return owner;
+        String email = requireEmail(verifiedEmail);
+        User existing = users.findByEmail(email).orElse(null);
+        if (existing != null) throw new LinkRequired(existing.getId());
+        throw new SignupRequired();
+    }
 
-            // 3단계. 처음 오는 번호예요. 이메일이 쓸 수 있는 모양인지 확인해요.
-            String email = requireEmail(verifiedEmail);
-            // 같은 이메일로 이미 가입한 회원이 있는지 봐요.
-            if (users.existsByEmail(email)) {
-                // 위 조회와 이 조회 사이에, 같은 번호의 가입이 다른 요청에서 끝났을 수 있어요.
-                // (DB 가 READ COMMITTED 라는 방식이면 다른 요청이 확정한 것이 바로 보여요.)
-                // 그래서 한 번 더 찾아보고, 정말 없으면 409 로 연결부터 하라고 알려요.
-                return identities.findOwner(key).orElseThrow(() -> new AccountException(HttpStatus.CONFLICT,
-                        "GOOGLE_LINK_REQUIRED", "이미 가입된 이메일입니다. 기존 플래너 계정으로 로그인한 뒤 설정에서 Google 계정을 연결해 주세요."));
+    User signup(String subject, String verifiedEmail) {
+        byte[] key = subjectKey(subject);
+        String email = requireEmail(verifiedEmail);
+        return withConstraintRetry(() -> {
+            if (identities.findOwner(key).isPresent() || users.existsByEmail(email)) {
+                throw new AccountException(HttpStatus.CONFLICT, "GOOGLE_SIGNUP_CONFLICT",
+                        "이미 가입되었거나 연결 상태가 바뀌었습니다. Google로 다시 로그인해 주세요.");
             }
-            // 4단계. 새 회원을 만들어요. 구글로 가입한 사람은 비밀번호가 없어요.
-            // 그래도 회원 표의 비밀번호 칸은 비울 수 없어서, 아무도 모르는 무작위 값을 넣어요.
-            // 32바이트 무작위 값을 읽을 수 있는 글자로 바꾸고, 해시로 바꿔서 저장해요.
             byte[] secret = new byte[32];
             random.nextBytes(secret);
             String hash = passwords.encode(Base64.getUrlEncoder().withoutPadding().encodeToString(secret));
@@ -150,7 +133,7 @@ public class GoogleAccountService {
     // 구글 번호 같은 식별 정보는 밖으로 내보내지 않아요.
     // (existsByUser_Id 는 "이 회원 번호로 된 연결이 장부에 있나요?"를 묻는 메서드예요.)
     public boolean isLinked(long userId) {
-        return identities.existsByUser_Id(userId);
+        return identities.existsByUser_Id(userId) || pairs.existsByAlternateUser_Id(userId);
     }
 
     // ------------------------------------------------------------------------------
@@ -164,10 +147,58 @@ public class GoogleAccountService {
     //   회원의 이메일과 구글 이메일이 같고, 아직 아무 연결도 없다면 1) 장부에 연결을 저장해요.
     //   이메일이 다르면 409 와 "이메일이 일치해야 연결할 수 있습니다"를 받아요.
     public void link(long userId, String subject, String verifiedEmail) {
-        // 구글 번호와 이메일이 쓸 수 있는 모양인지 먼저 봐요. 아니면 400 으로 멈춰요.
+        linkVerified(userId, subject, verifiedEmail, null);
+    }
+
+    boolean linkOrRequestPassword(long userId, VerifiedGoogleIdentity identity) {
+        String email = requireEmail(identity.verifiedEmail());
+        if (email.equals(accountEmail(userId))) {
+            link(userId, identity.subject(), email);
+            return true;
+        }
+        requireAvailable(userId, subjectKey(identity.subject()), email);
+        return false;
+    }
+
+    String accountEmail(long userId) {
+        User user = users.findById(userId).orElseThrow(GoogleCredentialVerifier::invalid);
+        return AuthService.normalizeEmail(user.getEmail());
+    }
+
+    User connect(GoogleNonceStore.PendingLogin pending, String email, String password, LoginSession.Principal actor) {
+        User verified = password == null || password.isEmpty() ? null : auth.login(email, password);
+        if (verified == null) throw new AccountException(HttpStatus.UNAUTHORIZED, "GOOGLE_PASSWORD_INVALID",
+                "기존 펜타스크 이메일과 비밀번호를 확인해 주세요.");
+        byte[] key = subjectKey(pending.subject());
+        String googleEmail = requireEmail(pending.email());
+        return withConstraintRetry(() -> {
+            User user = users.findByIdForUpdate(verified.getId()).orElseThrow(GoogleCredentialVerifier::invalid);
+            if (!user.getPasswordHash().equals(verified.getPasswordHash())) throw wrongPassword();
+            if (actor != null && (!user.getId().equals(actor.userId()) || actor.version() != user.getSessionVersion()))
+                throw GoogleCredentialVerifier.invalid();
+            requireAvailable(user.getId(), key, googleEmail);
+            identities.saveAndFlush(new GoogleIdentity(key, user));
+            return user;
+        });
+    }
+
+    private void requireAvailable(long userId, byte[] subject, String googleEmail) {
+        if (identities.findOwner(subject).isPresent() || users.existsByEmail(googleEmail))
+            throw conflict("이미 사용 중인 Google 계정입니다. 따로 가입한 경우 프로필에서 다른 아이디와 연동하기를 이용해 주세요.");
+        if (isLinked(userId)) throw conflict("이미 Google 로그인이 연결된 회원입니다. 기존 연결을 확인해 주세요.");
+    }
+
+    User confirmLogin(GoogleNonceStore.PendingLogin link, String password) {
+        if (password == null || password.isEmpty() || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw wrongPassword();
+        }
+        return linkVerified(link.userId(), link.subject(), link.email(), password);
+    }
+
+    private User linkVerified(long userId, String subject, String verifiedEmail, String password) {
         byte[] key = subjectKey(subject);
         String email = requireEmail(verifiedEmail);
-        withConstraintRetry(() -> {
+        return withConstraintRetry(() -> {
             // 회원 줄을 잠그고(ForUpdate) 읽어요. 같은 회원에 대한 연결 요청이 동시에 둘 오면
             // 하나씩 차례로 처리하려는 거예요. 회원이 없으면 401 이에요.
             User user = users.findByIdForUpdate(userId).orElseThrow(() -> new AccountException(
@@ -176,19 +207,19 @@ public class GoogleAccountService {
             if (!email.equals(AuthService.normalizeEmail(user.getEmail()))) {
                 throw conflict("플래너 계정과 Google 계정의 이메일이 일치해야 연결할 수 있습니다.");
             }
+            if (password != null && !passwords.matches(password, user.getPasswordHash())) throw wrongPassword();
             // 이 구글 번호가 이미 누군가에게 묶여 있는지 봐요.
             User owner = identities.findOwner(key).orElse(null);
             if (owner != null) {
                 // 같은 회원이 같은 구글 번호로 다시 보낸 것(재시도)은 이미 된 일이라 그냥 넘어가요.
-                if (owner.getId() == userId) return null;
+                if (owner.getId() == userId) return user;
                 throw conflict("이미 다른 플래너 계정에 연결된 Google 계정입니다.");
             }
             // 이 회원이 이미 다른 구글 계정을 연결해 뒀다면 막아요.
             if (identities.existsByUser_Id(userId)) throw conflict("이미 다른 Google 계정이 연결되어 있습니다.");
             // 모두 통과했어요. 연결을 장부에 저장해요.
             identities.saveAndFlush(new GoogleIdentity(key, user));
-            // withConstraintRetry 가 값을 돌려받는 모양이라 null 을 돌려줘요. 쓰이지 않는 값이에요.
-            return null;
+            return user;
         });
     }
 
@@ -211,7 +242,7 @@ public class GoogleAccountService {
     // 느낌표(!)부터 물결(~)까지의 보이는 영어 글자와 숫자와 기호로 1~255자일 때만 받아요.
     // 아니면 400 과 "식별 정보를 확인할 수 없습니다" 문장으로 멈춰요.
     // (문법) static 은 객체를 만들지 않고도 쓸 수 있다는 표시예요.
-    private static byte[] subjectKey(String subject) {
+    static byte[] subjectKey(String subject) {
         if (subject == null || !subject.matches("[!-~]{1,255}")) {
             throw new AccountException(HttpStatus.BAD_REQUEST, "GOOGLE_IDENTITY_INVALID", "Google 계정 식별 정보를 확인할 수 없습니다.");
         }
@@ -228,6 +259,25 @@ public class GoogleAccountService {
         return AuthService.normalizeEmail(raw);
     }
 
+    private static AccountException wrongPassword() {
+        return new AccountException(HttpStatus.UNAUTHORIZED, "GOOGLE_PASSWORD_INVALID", "기존 펜타스크 비밀번호가 올바르지 않습니다.");
+    }
+
+    static final class SignupRequired extends AccountException {
+        SignupRequired() {
+            super(HttpStatus.CONFLICT, "GOOGLE_SIGNUP_REQUIRED", "이 이메일로 가입된 계정이 없습니다. 새 계정을 만들지 확인해 주세요.");
+        }
+    }
+
+    static final class LinkRequired extends AccountException {
+        final long userId;
+
+        LinkRequired(long userId) {
+            super(HttpStatus.CONFLICT, "GOOGLE_LINK_REQUIRED", "기존 펜타스크 비밀번호를 확인하면 Google 계정이 연결됩니다.");
+            this.userId = userId;
+        }
+    }
+
     // 409(부딪혀요) 응답용 예외를 짧게 만들어 주는 도우미예요. 코드 이름은 늘 GOOGLE_LINK_CONFLICT 예요.
     private static AccountException conflict(String message) {
         return new AccountException(HttpStatus.CONFLICT, "GOOGLE_LINK_CONFLICT", message);
@@ -237,12 +287,12 @@ public class GoogleAccountService {
     // 영어 이름표 code 를 하나 더 실어요. 예: GOOGLE_LINK_REQUIRED.
     // 화면은 이 code 를 보고 어떤 안내를 보일지 가려요.
     // GoogleAuthController 의 conflict 가 받아서 번호, 문장, code 를 응답에 담아 줘요.
-    public static final class AccountException extends RuleException {
+    public static class AccountException extends RuleException {
         // 실패 이유를 나타내는 영어 이름표예요.
         private final String code;
 
         // 이 파일 안에서만 만들 수 있어요(private).
-        private AccountException(HttpStatus status, String code, String message) {
+        AccountException(HttpStatus status, String code, String message) {
             super(status, message);
             this.code = code;
         }
