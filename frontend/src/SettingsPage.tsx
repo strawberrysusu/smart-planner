@@ -179,7 +179,7 @@ function AccountSettings({ onMeChange, onBack }: Props) {
         <div className="settings">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm />
-          <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} />
+          <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />
           <SituationForm
             data={data}
             onSaved={(user) => patchUser(user.id, { situation: user.situation })}

@@ -22,8 +22,8 @@
 //
 // [이 파일이 확인하는 것]
 // - 설정을 묻는 주소(/api/auth/google/config)는 로그인 없이 열려 있고, "꺼짐"과 빈 ID 를 알려 줘요.
-// - 일회용 값을 받는 주소(nonce)와 로그인 주소(login)는 503(지금은 서비스를 못 해요)으로 거절해요.
-// - 이 세 요청 어디에서도 번호표(세션)가 새로 만들어지지 않고, 로그인 유지 쪽지도 주지 않아요.
+// - nonce, login, signup, confirm은 503(지금은 서비스를 못 해요)으로 거절해요.
+// - 번호표(세션)가 새로 만들어지지 않고, 로그인 유지 쪽지도 주지 않아요.
 // - 신분증 검사기(GoogleCredentialVerifier)는 한 번도 불리지 않아요.
 //
 // [돌려 보는 법]
@@ -59,6 +59,7 @@ package com.planner.auth;
 // - TestConfiguration, Bean, Primary: 테스트 안에서만 쓰는 부품을 하나 더 만들고 우선하게 하는 이름표
 // - MockitoBean: 진짜 부품을 가짜로 바꿔 끼우는 이름표
 import static com.planner.support.TestAccounts.HEADER;
+import static com.planner.support.TestAccounts.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -77,6 +78,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+
+import com.planner.support.TestAccounts;
 
 // @SpringBootTest: 테스트할 때 스프링을 통째로 켜 달라는 이름표예요. 진짜 서버와 같은 부품이 다 떠요.
 // @AutoConfigureMockMvc: 가짜 요청을 보내 보는 도구(MockMvc)를 준비해 달라는 이름표예요.
@@ -106,7 +109,7 @@ class GoogleAuthDisabledTests {
     // 테스트: Google 로그인이 꺼져 있으면 설정은 공개, 인증은 시작되지 않는다
     // ------------------------------------------------------------------------------
     // [지키는 약속] 클라이언트 ID 가 없으면 설정 조회는 로그인 없이 200 으로 "꺼짐"을 알려 주고,
-    //   일회용 값 받기와 로그인은 503 으로 거절해요. 어느 쪽에서도 번호표나 로그인 유지 쪽지를 만들지
+    //   일회용 값 받기, 로그인, 가입, 연결 확인은 503 으로 거절해요. 번호표나 로그인 유지 쪽지를 만들지
     //   않고, 신분증 검사기를 부르지 않아요.
     // [왜 이 테스트가 있나요] 꺼진 상태에서 요청이 일을 시작해 버리면, 설정이 안 된 서버에서
     //   엉뚱한 번호표가 쌓이거나 검사기가 이상한 입력을 받는 일이 생겨요.
@@ -114,7 +117,7 @@ class GoogleAuthDisabledTests {
     //   1) 설정 주소에 GET 을 보내 200, enabled=false, clientId="" 인지 보고, 번호표가 없는지 봐요.
     //   2) nonce 주소에 POST 를 보내 503 인지, 번호표가 없는지 봐요.
     //   3) login 주소에 POST 를 보내 503 인지, 번호표와 PLANNER_REMEMBER 쿠키가 없는지 봐요.
-    //   4) 마지막으로 가짜 검사기가 한 번도 불리지 않았는지 봐요.
+    //   4) signup과 confirm도 503으로 거절하고 가짜 검사기가 한 번도 불리지 않았는지 봐요.
     @Test
     void disabledConfigIsPublicAndNoGoogleAuthenticationCanStart() throws Exception {
         // 1단계. 설정을 물어요. (문법) mvc.perform(...) 은 가짜 요청을 서버에 보내는 줄이에요.
@@ -141,7 +144,62 @@ class GoogleAuthDisabledTests {
         // 번호표가 안 만들어졌는지, 그리고 로그인 유지 쪽지(PLANNER_REMEMBER 쿠키)가 응답에 없는지 봐요.
         assertThat(login.getRequest().getSession(false)).isNull();
         assertThat(login.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
-        // 4단계. 가짜 검사기가 한 번이라도 불렸으면 실패해요. 꺼진 서버는 신분증을 열어 보지도 않아야 해요.
+
+        var signup = mvc.perform(post("/api/auth/google/signup").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"signupTicket":"test-only","rememberMe":true}
+                                """))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(signup.getRequest().getSession(false)).isNull();
+        assertThat(signup.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+
+        var confirm = mvc.perform(post("/api/auth/google/confirm").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"linkTicket":"test-only","password":"%s","rememberMe":true}
+                                """.formatted(PASSWORD)))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(confirm.getRequest().getSession(false)).isNull();
+        assertThat(confirm.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+
+        var connect = mvc.perform(post("/api/auth/google/connect").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"signupTicket":"test-only","email":"disabled@naver.com","password":"%s","rememberMe":true}
+                                """.formatted(PASSWORD)))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(connect.getRequest().getSession(false)).isNull();
+        assertThat(connect.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+
+        var choose = mvc.perform(post("/api/auth/google/choose").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"choiceTicket":"test-only","account":"alternate","rememberMe":true}
+                                """))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(choose.getRequest().getSession(false)).isNull();
+        assertThat(choose.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+        verifyNoInteractions(verifier);
+    }
+
+    @Test
+    void disabledGoogleCannotStartPairingOrReplaceTheLocalSession() throws Exception {
+        String email = "disabled-pair@example.com";
+        var local = TestAccounts.signUpAndLogin(mvc, email, "테스트");
+        Object id = local.getAttribute(LoginSession.USER_ID);
+        mvc.perform(post("/api/auth/google/nonce").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"pair\"}"))
+                .andExpect(status().isServiceUnavailable());
+        var link = mvc.perform(post("/api/auth/google/link/confirm").session(local).header(HEADER, "fetch")
+                        .header("X-Planner-User", id).contentType(MediaType.APPLICATION_JSON).content("""
+                                {"linkTicket":"test-only","password":"%s"}
+                                """.formatted(PASSWORD)))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(link.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+        var pair = mvc.perform(post("/api/auth/google/pair").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"credential":"test-only","email":"%s","password":"%s","rememberMe":true}
+                                """.formatted(email, PASSWORD)))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(pair.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+        mvc.perform(get("/api/auth/me").session(local)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
         verifyNoInteractions(verifier);
     }
 }
