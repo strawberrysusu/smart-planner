@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, isStale } from './api'
 import { letterLimit } from './letters'
 import { landingAngle, pickIndex } from './roulette'
@@ -23,6 +23,7 @@ function RecommendPage() {
   const [spinning, setSpinning] = useState(false)
   const [picked, setPicked] = useState<RecommendItem | null>(null)
   const latest = useRef(0)
+  const page = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const input = useRef<HTMLInputElement>(null)
 
@@ -54,7 +55,7 @@ function RecommendPage() {
 
   useEffect(() => {
     if (!spinning) return
-    const fallback = window.setTimeout(() => setSpinning(false), 4100)
+    const fallback = window.setTimeout(() => setSpinning(false), 3100)
     return () => window.clearTimeout(fallback)
   }, [spinning])
 
@@ -63,6 +64,15 @@ function RecommendPage() {
   const winner = spinning ? null : picked
   const food = category && /메뉴|먹지|음식|식사/.test(category.name)
   const resultClass = !winner ? 'rw-result' : winner.title.length > 10 ? 'rw-result rw-picked rw-long' : 'rw-result rw-picked'
+
+  useLayoutEffect(() => {
+    const panel = page.current
+    if (!panel?.closest('dialog[open]')) return
+    const active = document.activeElement
+    if (active === document.body || (panel.contains(active) && active?.matches(':disabled'))) {
+      panel.focus({ preventScroll: true })
+    }
+  }, [locked, data])
 
   function chooseCategory(id: number) {
     if (locked || id === categoryId) return
@@ -120,13 +130,13 @@ function RecommendPage() {
   }
 
   return (
-    <div className="rw-page">
+    <div className="rw-page" ref={page} tabIndex={-1}>
       <header className="rw-header">
         <svg aria-hidden="true" viewBox="0 0 36 36" fill="none">
-          <circle cx="18" cy="19" r="15" fill="#537bef" />
-          <circle cx="18" cy="19" r="10.5" stroke="white" strokeWidth="3" strokeDasharray="7 4" />
-          <circle cx="18" cy="19" r="3.4" fill="white" />
-          <path d="M13 3Q18 -1 23 3L18 11Z" fill="#ff724e" stroke="white" strokeWidth="1.4" />
+          <circle cx="18" cy="19" r="15" fill="currentColor" />
+          <circle cx="18" cy="19" r="10.5" stroke="var(--paper)" strokeWidth="3" strokeDasharray="7 4" />
+          <circle cx="18" cy="19" r="3.4" fill="var(--paper)" />
+          <path d="M13 3Q18 -1 23 3L18 11Z" fill="currentColor" stroke="var(--paper)" strokeWidth="1.4" />
         </svg>
         <h1>추천 룰렛</h1>
       </header>
@@ -138,11 +148,10 @@ function RecommendPage() {
           <section className="rw-stage" aria-label="추천 룰렛판">
             <div className="rw-headline">
               <p className={resultClass} role="status" aria-atomic="true">
-                {spinning ? '두근두근...' : winner ? <><span className="rw-badge">당첨</span> {winner.title}</> : !category.items.length ? '항목을 추가해 주세요' : food ? '오늘 뭐 먹지?' : '오늘 뭐 하지?'}
+                {spinning ? '고르는 중...' : winner ? <><span className="rw-badge">당첨</span> {winner.title}</> : !category.items.length ? '항목을 추가해 주세요' : food ? '오늘 뭐 먹지?' : '오늘 뭐 하지?'}
               </p>
             </div>
             <div className="rw-orbit">
-              <i className="rw-star" /><i className="rw-star" /><i className="rw-star" /><i className="rw-star" />
               <RouletteWheel items={category.items} angle={angle} winner={winner?.id ?? null}
                 spinning={spinning} locked={locked} onSpin={startSpin} onStop={() => setSpinning(false)} />
             </div>

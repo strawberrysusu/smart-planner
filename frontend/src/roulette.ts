@@ -21,6 +21,6 @@ export function landingAngle(current: number, count: number, winner: number): nu
   }
 
   const center = (winner * 360) / count
-  const turns = Math.ceil((current + center) / 360) + 5
+  const turns = Math.ceil((current + center) / 360) + 1
   return turns * 360 - center
 }
