@@ -6,15 +6,17 @@
 // ① '내 업무'에서 '면접 준비' 앞의 동그라미를 누르면 onToggleTask에 그 할 일의 번호가 넘어가요.
 // ② PlannerApp.tsx의 handleToggleTask가 맞는 번호의 completed만 뒤집어요.
 // ③ 바뀐 tasks가 이 화면으로 다시 들어오면 완료율이 바뀌고 그 항목은 '완료됨' 묶음으로 옮겨져요.
-// ④ 같은 계정과 브라우저에서 다시 읽을 수 있도록 plannerStorage.ts가 암호화해서 보관해요. 이 기능은 서버에 저장하지 않아요.
+// ④ PlannerApp.tsx가 /api/tasks 로 서버에 저장하고, 이 기기에는 서버에 닿지 못할 때를 대비한 대비본만 남겨요.
 //
 // 처음에는 displayedLists(어떤 목록인가), scopedTasks(어떤 일인가), overallStats(몇 개를 끝냈나)를
 // 먼저 읽고 return 아래에서 실제 버튼을 찾아가세요. 빠른 추가와 자세한 입력 창은 서로 다른 함수를 불러요.
 
 import React, { useMemo, useState } from 'react';
 import { useSeoulToday } from './useSeoulClock';
+import { ddayBadgeClass, ddayBarClass, getDDay } from '../../dday';
 import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
+import { activeTasks as activeOnly, archivedTasks, countedForProgress, isArchived } from '../utils/taskArchive';
 
 // 부모에게서 받을 값과 함수를 정해요. TaskItem[]은 할 일 여러 개를 담는 배열이에요.
 // 전체·중요·목록 번호 중 하나가 activeListFilter에 들어와요. on...은 클릭을 처리할 동작이에요.
@@ -30,8 +32,12 @@ interface TasksViewProps {
   onOpenCreateTask: (listId: string) => void;
   onEditTask: (task: TaskItem) => void;
   onDeleteTask: (taskId: string) => void;
+  onRestoreTask: (task: TaskItem) => void;
   onCreateList: (title: string, color: TaskList['color']) => void;
   onDeleteList: (listId: string) => void;
+  /** D-DAY 배지와 마감 임박 요약을 숨길지 (마감일 날짜 글자는 남겨요) */
+  hideDDay: boolean;
+  onToggleHideDDay: () => void;
 }
 
 // React가 이 함수를 호출할 때 중괄호로 필요한 값들을 각각 꺼내요. 번호만 전달하는 삭제와 원본을 전달하는 수정을 비교해 보세요.
@@ -47,8 +53,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onOpenCreateTask,
   onEditTask,
   onDeleteTask,
+  onRestoreTask,
   onCreateList,
   onDeleteList,
+  hideDDay,
+  onToggleHideDDay,
 }) => {
   const today = useSeoulToday();
   // useState는 값을 기억했다가 바뀌면 화면을 다시 그려요. Record<string, string>은 목록 번호로 입력 글자를 찾는 표예요.
@@ -59,6 +68,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [expandedSubtasks, setExpandedSubtasks] = useState<Record<string, boolean>>({});
   const [completedOpen, setCompletedOpen] = useState<Record<string, boolean>>({});
   const [hideCompleted, setHideCompleted] = useState<boolean>(false);
+  // 보관함을 펼쳤는지, 그리고 방금 완료해서 화면에서 빠져나가는 중인 할 일(짧은 애니메이션)
+  const [archiveOpen, setArchiveOpen] = useState<boolean>(false);
+  const [leavingIds, setLeavingIds] = useState<Record<string, boolean>>({});
 
   // 새 목록 입력 창에만 쓰는 열림 상태, 제목, 색이에요. TaskList['color']는 허용된 색의 종류를 다시 가져오는 표기예요.
   const [newListOpen, setNewListOpen] = useState<boolean>(false);
@@ -72,7 +84,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
     }
     // 중요 보기는 별이 달린 일이 하나라도 있는 목록을 남겨요. filter는 조건에 맞는 것만 추리고 some은 한 건이라도 맞는지 확인해요.
     if (activeListFilter === 'starred') {
-      return taskLists.filter((l) => tasks.some((t) => t.listId === l.id && t.starred));
+      return taskLists.filter((l) => tasks.some((t) => t.listId === l.id && t.starred && !isArchived(t)));
     }
     return taskLists.filter((l) => l.id === activeListFilter);
   }, [taskLists, tasks, activeListFilter]);
@@ -86,17 +98,56 @@ export const TasksView: React.FC<TasksViewProps> = ({
     });
   }, [tasks, activeListFilter]);
 
+  // 보관함으로 옮긴 할 일과 아직 목록에 보여 줄 할 일을 나눠요.
+  const scopedActive = useMemo(() => activeOnly(scopedTasks), [scopedTasks]);
+  const scopedArchived = useMemo(() => archivedTasks(scopedTasks), [scopedTasks]);
+  // 진행률에는 보관한 '지난 마감'을 빼고, 다 한 일은 보관했어도 넣어요.
+  const scopedForStats = useMemo(() => countedForProgress(scopedTasks), [scopedTasks]);
+
   // 현재 범위의 상단 통계예요. 4건 중 1건을 마치면 반올림한 진행률은 25%예요. 0건이면 0으로 나누지 않도록 0%로 표시해요.
   const overallStats = useMemo(() => {
-    const total = scopedTasks.length;
-    const done = scopedTasks.filter((t) => t.completed).length;
+    const total = scopedForStats.length;
+    const done = scopedForStats.filter((t) => t.completed).length;
     const percent = total === 0 ? 0 : Math.round((done / total) * 100);
     // 완료하지 않은 일 중 양수인 스푼만 남기고 reduce로 0부터 더해요. 남은 소모를 표시하므로 회복량은 여기서 빼지 않아요.
-    const remainingDrain = scopedTasks
+    const remainingDrain = scopedActive
       .filter((t) => !t.completed && t.spoons > 0)
       .reduce((acc, t) => acc + t.spoons, 0);
     return { total, done, percent, remainingDrain };
-  }, [scopedTasks]);
+  }, [scopedForStats, scopedActive]);
+
+  // 마감이 지났거나 오늘/3일 안에 끝내야 하는 할 일 수. 할 일 화면 위쪽에 요약해 보여 줘요.
+  const deadlineSummary = useMemo(() => {
+    let overdue = 0;
+    let dueToday = 0;
+    let soon = 0;
+    for (const task of scopedActive) {
+      if (task.completed || !task.dueDate) continue;
+      const { tone } = getDDay(task.dueDate, today);
+      if (tone === 'overdue') overdue += 1;
+      else if (tone === 'today') dueToday += 1;
+      else if (tone === 'soon') soon += 1;
+    }
+    return { overdue, today: dueToday, soon };
+  }, [scopedActive, today]);
+
+  // 다 한 할 일은 잠깐 빠져나가는 애니메이션을 보여 준 뒤 부모에게 알려요.
+  // 부모는 그때 completed와 보관함 값을 함께 저장해서, 목록에서 사라지고 보관함으로 들어가요.
+  const handleCompleteClick = (task: TaskItem) => {
+    if (task.completed) {
+      onToggleTask(task.id);
+      return;
+    }
+    setLeavingIds((prev) => ({ ...prev, [task.id]: true }));
+    window.setTimeout(() => {
+      onToggleTask(task.id);
+      setLeavingIds((prev) => {
+        const next = { ...prev };
+        delete next[task.id];
+        return next;
+      });
+    }, 220);
+  };
 
   // Enter와 빠른 추가 버튼이 함께 쓰는 동작이에요. 공백뿐이면 멈추고 제목이 있으면 부모에게 목록 번호와 제목을 넘겨요.
   // ...prev로 다른 목록의 값을 살리고 [listId]에 해당하는 입력만 비우고 닫아요.
@@ -166,6 +217,42 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {/* D-DAY 배지와 요약이 부담스러울 때 숨기는 버튼이에요. 마감일 날짜 글자는 그대로 남겨요. */}
+            <button
+              type="button"
+              onClick={onToggleHideDDay}
+              aria-pressed={hideDDay}
+              title={hideDDay ? 'D-DAY 표시' : 'D-DAY 숨기기'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap transition-colors shrink-0 ${
+                hideDDay
+                  ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface'
+                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                {hideDDay ? 'visibility_off' : 'calendar_month'}
+              </span>
+              <span>{hideDDay ? 'D-DAY 숨김' : 'D-DAY 숨기기'}</span>
+            </button>
+
+            {/* 보관함: 다 한 일과 마감이 지난 일이 모여 있어요. 지운 것이 아니라 복원할 수 있어요. */}
+            <button
+              type="button"
+              onClick={() => setArchiveOpen((prev) => !prev)}
+              aria-pressed={archiveOpen}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap transition-colors shrink-0 ${
+                archiveOpen
+                  ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface'
+                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                inventory_2
+              </span>
+              <span>보관함</span>
+              <span className="font-mono tabular-nums opacity-80">{scopedArchived.length}</span>
+            </button>
+
             {/* 완료 항목을 감추는 버튼이에요. 화면에서만 숨기므로 완료율 계산과 저장한 내용은 바뀌지 않아요. */}
             <button
               type="button"
@@ -210,7 +297,128 @@ export const TasksView: React.FC<TasksViewProps> = ({
             남은 부하 +{formatSpoonCount(overallStats.remainingDrain)} 스푼
           </span>
         </div>
+
+        {/* 마감 D-day 요약: 지난 마감, 오늘 마감, 3일 안 마감을 한눈에 보여 줘요.
+            D-DAY를 숨긴 동안에는 이 요약도 숨겨서 압박을 줄여요. */}
+        {!hideDDay && (deadlineSummary.overdue > 0 || deadlineSummary.today > 0 || deadlineSummary.soon > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="마감 임박 요약">
+            {deadlineSummary.overdue > 0 && (
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label text-label-sm ${ddayBadgeClass('overdue')}`}>
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  notification_important
+                </span>
+                마감 지남
+                <span className="font-mono tabular-nums">{deadlineSummary.overdue}</span>
+              </span>
+            )}
+            {deadlineSummary.today > 0 && (
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label text-label-sm ${ddayBadgeClass('today')}`}>
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  today
+                </span>
+                오늘 마감 (D-DAY)
+                <span className="font-mono tabular-nums">{deadlineSummary.today}</span>
+              </span>
+            )}
+            {deadlineSummary.soon > 0 && (
+              <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-label text-label-sm ${ddayBadgeClass('soon')}`}>
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  upcoming
+                </span>
+                3일 안 마감
+                <span className="font-mono tabular-nums">{deadlineSummary.soon}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* 보관함: 다 한 일과 마감이 지난 일을 모아 둬요. 지운 것이 아니라 '복원'으로 되돌릴 수 있어요. */}
+      {archiveOpen && (
+        <section
+          aria-label="할 일 보관함"
+          className="mx-4 md:mx-6 mt-4 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low p-3 flex flex-col gap-2 shrink-0 max-h-64 overflow-y-auto"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="m-0 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+              보관함 {scopedArchived.length}개
+            </h3>
+            <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              다 한 일과 마감이 지난 일이 여기에 모여요.
+            </span>
+          </div>
+          {scopedArchived.length === 0 ? (
+            <p className="m-0 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              아직 보관한 할 일이 없어요. 할 일을 마치면 이리로 옮겨져요.
+            </p>
+          ) : (
+            <ul className="m-0 p-0 list-none flex flex-col gap-1">
+              {scopedArchived.map((task) => {
+                const archivedAsDone = task.archiveReason === 'completed' || task.completed;
+                return (
+                  <li
+                    key={task.id}
+                    className="flex items-center justify-between gap-2 px-2 py-1.5 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-label text-[11px] shrink-0 ${
+                          archivedAsDone
+                            ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                            : ddayBadgeClass('overdue')
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
+                          {archivedAsDone ? 'check' : 'event_busy'}
+                        </span>
+                        {archivedAsDone ? '완료' : '마감 지남'}
+                      </span>
+                      <span
+                        className={`font-body text-body-sm truncate ${
+                          archivedAsDone
+                            ? 'line-through text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                            : 'text-light-on-surface dark:text-dark-on-surface'
+                        }`}
+                        title={task.title}
+                      >
+                        {task.title}
+                      </span>
+                      {task.dueDate && (
+                        <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
+                          {formatMonthDay(task.dueDate)}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onRestoreTask(task)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-full font-label text-label-sm text-light-primary dark:text-dark-primary hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                          restore
+                        </span>
+                        복원
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteTask(task.id)}
+                        aria-label={`${task.title} 보관함에서 지우기`}
+                        title="보관함에서 지우기"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-error-container dark:hover:bg-dark-error-container hover:text-light-error dark:hover:text-dark-error transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                          delete
+                        </span>
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      )}
 
       {/* 보여 줄 목록이 없으면 안내와 전체 보기 버튼을, 그 외에는 목록별 카드를 만들어요. */}
       <div className="flex-1 overflow-x-auto overflow-y-auto p-4 md:p-6 pb-20">
@@ -242,15 +450,18 @@ export const TasksView: React.FC<TasksViewProps> = ({
         <div className="flex flex-col md:flex-row items-stretch md:items-start gap-4 min-h-full">
           {displayedLists.map((list) => {
             // 목록 번호가 맞는 할 일을 찾아요. 중요 보기면 별표 여부도 검사하고 만든 시각의 차이를 비교해 이른 것부터 정렬해요.
-            const listTasks = tasks
-              .filter((t) => t.listId === list.id && (activeListFilter !== 'starred' || t.starred))
-              .sort((a, b) => a.createdAt - b.createdAt);
+            const listTasks = tasks.filter(
+              (t) => t.listId === list.id && (activeListFilter !== 'starred' || t.starred)
+            );
+            // 목록에 보여 줄 일(보관하지 않은 것)과 진행률에 넣을 일을 나눠요.
+            const visibleListTasks = activeOnly(listTasks).sort((a, b) => a.createdAt - b.createdAt);
+            const statTasks = countedForProgress(listTasks);
 
             // 완료와 미완료를 두 묶음으로 나눠요. 이 카드 안의 달성률이라서 다른 목록의 일은 이 계산에 들어가지 않아요.
-            const activeTasks = listTasks.filter((t) => !t.completed);
-            const completedTasks = listTasks.filter((t) => t.completed);
-            const totalCount = listTasks.length;
-            const doneCount = completedTasks.length;
+            const activeTasks = visibleListTasks.filter((t) => !t.completed);
+            const completedTasks = visibleListTasks.filter((t) => t.completed);
+            const totalCount = statTasks.length;
+            const doneCount = statTasks.filter((t) => t.completed).length;
             const listPercent = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
             // 목록별 열림 여부를 읽어요. 아직 표에 정보가 없다면 Boolean(undefined)가 false가 되어 닫혀 있어요.
             const isQuickAdding = Boolean(quickAddOpen[list.id]);
@@ -315,6 +526,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <input
                         type="text"
                         autoFocus
+                        maxLength={200}
                         value={quickInputs[list.id] || ''}
                         onChange={(e) =>
                           setQuickInputs((prev) => ({ ...prev, [list.id]: e.target.value }))
@@ -398,7 +610,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         task_alt
                       </span>
                       <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                        이 목록에 등록된 할 일이 없습니다.
+                        {archivedTasks(listTasks).length > 0
+                          ? '모든 할 일을 보관함에 옮겼습니다. 보관함에서 복원할 수 있어요.'
+                          : '이 목록에 등록된 할 일이 없습니다.'}
                       </p>
                     </div>
                   )}
@@ -418,17 +632,28 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     const subPercent = subTotal === 0 ? 0 : Math.round((subDone / subTotal) * 100);
                     // ??는 왼쪽에 값이 없을 때만 오른쪽을 써요. 처음에 단계가 있으면 펼치고, 직접 접어 false를 저장했다면 접힌 채예요.
                     const isSubOpen = expandedSubtasks[task.id] ?? subTotal > 0;
-                    const isTodayDue = task.dueDate === today;
+                    // 방금 완료해서 화면에서 빠져나가는 중인지, 마감 단계는 무엇인지
+                    const leaving = Boolean(leavingIds[task.id]);
+                    const dday = task.dueDate ? getDDay(task.dueDate, today) : null;
 
                     return (
                       <div
                         key={task.id}
-                        className="group px-2 py-2.5 rounded-md hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-high/40 transition-colors flex items-start gap-2.5"
+                        className={`group px-2 py-2.5 rounded-md hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-high/40 transition-all duration-200 ease-out flex items-start gap-2.5 ${
+                          leaving ? 'opacity-0 -translate-x-3 scale-[0.98]' : 'opacity-100 translate-x-0 scale-100'
+                        }`}
                       >
+                        {/* 마감 단계가 가까울수록 왼쪽 세로 막대의 그라데이션이 진해져 중요도를 보여 줘요. */}
+                        {dday && !hideDDay && (
+                          <span
+                            className={`w-1 self-stretch rounded-full shrink-0 ${ddayBarClass(dday.tone)}`}
+                            aria-hidden="true"
+                          />
+                        )}
                         {/* 체크는 완료 상태, 제목은 수정 창, 별은 중요 표시와 연결돼요. 세 버튼 모두 같은 할 일을 대상으로 삼아요. */}
                         <button
                           type="button"
-                          onClick={() => onToggleTask(task.id)}
+                          onClick={() => handleCompleteClick(task)}
                           aria-label={`${task.title} 완료 표시`}
                           className="mt-0.5 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary transition-colors shrink-0"
                         >
@@ -476,20 +701,25 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             </p>
                           )}
 
-                          {/* 마감일이 오늘이면 날짜 대신 '오늘'이라고 써요. 회복은 음수, 소모는 양수로 기록한 스푼을 옆에 붙여요. */}
+                          {/* 마감일은 D-day 배지와 날짜를 함께 보여 줘요. D-DAY를 숨기면 배지만 빼고 날짜는 남겨요.
+                              회복은 음수, 소모는 양수로 기록한 스푼을 옆에 붙여요. */}
                           <div className="flex items-center flex-wrap gap-1.5 font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                            {task.dueDate && (
-                              <span
-                                className={
-                                  isTodayDue
-                                    ? 'text-light-primary dark:text-dark-primary font-semibold'
-                                    : ''
-                                }
-                              >
-                                {isTodayDue ? '오늘' : formatMonthDay(task.dueDate)}
-                              </span>
+                            {task.dueDate && dday && (
+                              <>
+                                {!hideDDay && (
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${ddayBadgeClass(
+                                      dday.tone
+                                    )}`}
+                                    title={dday.caption}
+                                  >
+                                    {dday.label}
+                                  </span>
+                                )}
+                                <span>{formatMonthDay(task.dueDate)}</span>
+                                <span aria-hidden="true">·</span>
+                              </>
                             )}
-                            {task.dueDate && <span aria-hidden="true">·</span>}
                             <span
                               className={
                                 task.spoons < 0
@@ -642,6 +872,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     type="text"
                     required
                     autoFocus
+                    maxLength={50}
                     value={newListTitle}
                     onChange={(e) => setNewListTitle(e.target.value)}
                     placeholder="목록 이름 (예: 디자인 팀)"

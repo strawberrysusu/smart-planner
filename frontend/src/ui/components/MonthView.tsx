@@ -8,7 +8,7 @@
 
 import { minuteClock, slicesForDay } from '../utils/eventDay';
 import React from 'react';
-import { getKoreanDay } from '../../krCalendarDays';
+import { getCalendarDay } from '../../holidayStore';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
@@ -92,10 +92,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
           const ranges = calendarBands(events, dates, 'month');
           return <div className="month-week" key={dates[0]}>
             {week.map((cell, idx) => {
-              // 실제 오늘인지와 사용자가 고른 날인지를 따로 판단해요. 주말과 공휴일의 글씨 색은 getKoreanDay가 정해요.
+              // 실제 오늘인지와 사용자가 고른 날인지를 따로 판단해요. 주말과 공휴일의 글씨 색은 getCalendarDay가 정해요.
               const isToday = cell.iso === today;
               const isSelected = cell.iso === selectedDate;
-              const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
+              const { holiday, isRed } = getCalendarDay(cell.iso, showHolidays);
               const badge = badges.get(cell.iso);
               const dateLabel = [formatFullDate(cell.iso), holiday, badge?.name].filter(Boolean).join(', ');
               // slicesForDay가 시간 순서에 맞춰 종일 일정부터 모아 줘요. 그날 마감인 할 일은 아래 부담 계산에도 반영해요.

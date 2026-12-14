@@ -23,6 +23,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
 import { addDays, todayKey } from './dates'
+import { ensureHolidayYear, useHolidayRevision } from './holidayStore'
 import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
@@ -51,6 +52,20 @@ import { WeekTimeGrid } from './ui/components/WeekTimeGrid'
 import { openPlannerStore, initialPlanner, LocalChangeConflict, type KeyResponse, type PlannerStore } from './plannerStorage'
 import { SEED_TASK_LISTS } from './ui/data/seedTasks'
 import { labelOn, makeEvent } from './ui/data/serverEvents'
+import {
+  LEGACY_LISTS_KEY,
+  LEGACY_TASK_OWNER_KEY,
+  LEGACY_TASKS_KEY,
+  rememberLegacyOwner,
+  toTaskItem,
+  toTaskList,
+  toTaskPayload,
+  uploadLegacyBoard,
+  type ServerTask,
+  type ServerTaskBoard,
+} from './ui/data/serverTasks'
+import { TASKS_CHANGED_EVENT } from './ui/data/taskDeadlines'
+import { overdueForArchive } from './ui/utils/taskArchive'
 import { calendarFilters, categoryFromLabel, memberFromUser } from './ui/data/calendarConfig'
 import type {
   AppSection,
@@ -148,11 +163,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [canPinSidebar, setCanPinSidebar] = useState(() => typeof window !== 'undefined' && window.matchMedia(sidebarQuery).matches)
   const sidebarPinned = canPinSidebar && desktopSidebarOpen
   const sidebarExpanded = canPinSidebar ? desktopSidebarOpen : drawerOpen
-  const sidebarLabel = canPinSidebar
+  // 세 줄 메뉴 버튼의 이름이에요. 넓은 화면은 레일을 접고 펴며, 좁은 화면은 덮는 메뉴를 열어요.
+  const menuLabel = canPinSidebar
     ? (desktopSidebarOpen ? '사이드바 접기' : '사이드바 펼치기')
-    : (drawerOpen ? '사이드바 닫기' : '사이드바 열기')
-  const sidebarButton = useRef<HTMLButtonElement>(null)
-  const mobileMenuButton = useRef<HTMLButtonElement>(null)
+    : (drawerOpen ? '메뉴 닫기' : '메뉴 열기')
+  const menuButton = useRef<HTMLButtonElement>(null)
   const drawerCloseButton = useRef<HTMLButtonElement>(null)
   const wasDrawerOpen = useRef(false)
   const settingsOpener = useRef<HTMLElement | null>(null)
@@ -190,8 +205,21 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [featurePanel, setFeaturePanel] = useState<FeaturePanel>(null)
 
   // tasks에는 할 일을, taskLists에는 할 일을 묶을 목록을 담아요. activeListFilter는 지금 볼 목록이나 전체·중요 선택이에요.
-  const [taskLists, setTaskLists] = useState<TaskList[]>(initial.taskLists)
-  const [tasks, setTasks] = useState<TaskItem[]>(initial.tasks)
+  // 할 일은 서버(/api/tasks)에 저장해요. 다 읽기 전에는 빈 목록으로 두고, 예전 기기 자료는 처음 한 번만 서버로 옮겨요.
+  const [taskLists, setTaskLists] = useState<TaskList[]>([])
+  const [tasks, setTasks] = useState<TaskItem[]>([])
+  // 서버에서 할 일을 다 읽었는지. 다 읽기 전에는 기기에 빈 값을 덮어쓰지 않아요
+  const [tasksReady, setTasksReady] = useState(false)
+  // 서버에서 실제로 받아 온 할 일인지. 서버에 닿지 못해 대비본을 보여 주는 동안에는
+  // 마감이 지난 할 일을 자동으로 보관하지 않아요 (서버에 저장할 수 없는데 화면만 바뀌면 안 되니까요)
+  const [tasksFromServer, setTasksFromServer] = useState(false)
+  // 한국 날짜가 바뀌면 마감이 지난 할 일을 다시 살펴보려고 1분마다 오늘 날짜를 확인해요.
+  // 같은 날짜면 React가 다시 그리지 않아요.
+  const [todayIso, setTodayIso] = useState<string>(() => todayKey())
+  useEffect(() => {
+    const timer = window.setInterval(() => setTodayIso(todayKey()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
   const [activeListFilter, setActiveListFilter] = useState<'all' | 'starred' | string>('all')
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null)
@@ -215,6 +243,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [dailyCapacity, setDailyCapacity] = useState(initial.dailyCapacity)
   const [isDark, setIsDark] = useState(initial.isDark)
   const [showHolidays, setShowHolidays] = useState(initial.showHolidays)
+  // 접속 IP 의 나라 공휴일을 서버에서 받아 와요. 서버 답이 도착하면 이 고리가 화면을 다시 그려요.
+  // 보이는 해가 바뀌면 그 해의 앞뒤 1년까지 이어서 받아요. 로그인 직후에는 IP 가 바뀌었을 수 있어 새로 확인해요.
+  useHolidayRevision()
+  const holidayYear = Number(selectedDate.slice(0, 4))
+  const holidayLoadedOnce = useRef(false)
+  useEffect(() => {
+    if (!showHolidays) return
+    const force = !holidayLoadedOnce.current
+    holidayLoadedOnce.current = true
+    void ensureHolidayYear(holidayYear, force)
+  }, [holidayYear, showHolidays])
+  // D-DAY 배지와 마감 임박 요약을 숨길지. 예전에 저장한 값에 이 설정이 없으면 보이는 쪽(false)이에요
+  const [hideDDay, setHideDDay] = useState<boolean>(() => Boolean(initial.hideDDay))
   const [pinnedMemo, setPinnedMemo] = useState(initial.pinnedMemo)
 
   // '2026-12-12' 중 앞 일곱 글자인 '2026-12'를 뽑아요. 같은 달 안에서 날짜만 바꿀 때는 월 값이 같아요.
@@ -278,6 +319,47 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [teamReloadKey])
 
+  // 할 일은 서버(/api/tasks)에 저장해요. 화면을 열 때 한 번 읽고, 이 기기에 남아 있던 예전 할 일은
+  // 서버가 비어 있을 때만 처음 한 번 옮겨요. 서버에 닿지 못하면 기기에 남아 있던 값으로 화면만이라도 보여 줘요.
+  useEffect(() => {
+    let cancelled = false
+    const post = (path: string, body: unknown) => api<unknown>('POST', path, body)
+    const getBoard = () => api<ServerTaskBoard>('GET', '/api/tasks')
+    async function load() {
+      setTasksFromServer(false)
+      const result = await getBoard()
+      if (cancelled) return
+      if (!result.ok || result.data === null) {
+        setTaskLists(initial.taskLists)
+        setTasks(initial.tasks)
+        setTasksFromServer(false)
+        setTasksReady(true)
+        return
+      }
+      let board = result.data
+      const serverEmpty = board.lists.length === 0 && board.tasks.length === 0
+      const localHasData = initial.taskLists.length > 0 || initial.tasks.length > 0
+      // 이 기기에 남아 있던 할 일을 서버로 옮겨요. 같은 번호는 서버가 새로 만들지 않으므로
+      // 중간에 실패하고 다시 해도 두 개가 생기지 않아요.
+      if (serverEmpty && localHasData) {
+        const migrated = await uploadLegacyBoard(initial.taskLists, initial.tasks, post, getBoard)
+        if (cancelled) return
+        if (migrated !== null) board = migrated
+      }
+      rememberLegacyOwner(me.id)
+      setTaskLists(board.lists.map(toTaskList))
+      setTasks(board.tasks.map(toTaskItem))
+      setTasksFromServer(true)
+      setTasksReady(true)
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+    // initial은 이 화면을 만들 때 연 기기 저장소의 값이라 계정이 바뀔 때만 다시 읽어요.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me.id])
+
   // 개인 달력 한 달 치
   useEffect(() => {
     // 개인 보기가 아닐 때는 여기서 끝내요. 예를 들어 선택일이 12월이면 /api/calendar?month=2026-12로 조회해요.
@@ -330,7 +412,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (!store) return
     let cancelled = false
     localSavePending.current = true
-    store.save({ tasks, taskLists, pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark })
+    // 서버에서 할 일을 다 읽기 전에는 기존 대비본을 그대로 두어, 빈 목록으로 덮어쓰지 않아요.
+    store.save({
+      tasks: tasksReady ? tasks : initial.tasks,
+      taskLists: tasksReady ? taskLists : initial.taskLists,
+      pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
+    })
       .then(() => { if (!cancelled) setSaveError('') })
       .catch((error) => {
         if (cancelled) return
@@ -340,7 +427,53 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       })
       .finally(() => { if (!cancelled) localSavePending.current = false })
     return () => { cancelled = true }
-  }, [store, taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark])
+  }, [store, tasksReady, taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay])
+
+  // 서버에 닿지 못할 때를 대비해, 마지막으로 읽은 할 일을 예전 키에도 남겨요.
+  // 종 버튼(NotificationBell)은 서버 알림을 받지 못하는 동안 이 값을 읽어 마감을 대신 보여 줘요.
+  useEffect(() => {
+    if (!tasksReady) return
+    try {
+      localStorage.setItem(LEGACY_LISTS_KEY, JSON.stringify(taskLists))
+      localStorage.setItem(LEGACY_TASKS_KEY, JSON.stringify(tasks))
+      localStorage.setItem(LEGACY_TASK_OWNER_KEY, String(me.id))
+    } catch {
+      // 저장 공간이 막혀 있으면 대비본만 못 남겨요
+    }
+  }, [me.id, tasksReady, taskLists, tasks])
+
+  // 할 일이 바뀌면 오른쪽 위 종(NotificationBell)이 마감 알림을 바로 다시 세도록 알려요.
+  useEffect(() => {
+    window.dispatchEvent(new window.Event(TASKS_CHANGED_EVENT))
+  }, [tasks])
+
+  // 마감이 지난 할 일은 지우지 않고 하루에 한 번 보관함으로 옮겨요.
+  // 서버에 저장하지 못하면 화면에서도 원래대로 되돌려서, 보관한 것처럼 보이지 않게 해요.
+  const overdueArchiveDay = useRef('')
+  useEffect(() => {
+    if (!tasksReady || !tasksFromServer) return
+    if (overdueArchiveDay.current === todayIso) return
+    overdueArchiveDay.current = todayIso
+    const overdue = overdueForArchive(tasks, todayIso)
+    if (overdue.length === 0) return
+    const archivedAt = Date.now()
+    const ids = new Set(overdue.map((task) => task.id))
+    setTasks((prev) =>
+      prev.map((task) => (ids.has(task.id) ? { ...task, archivedAt, archiveReason: 'overdue' } : task))
+    )
+    for (const task of overdue) {
+      void api('PUT', `/api/tasks/${encodeURIComponent(task.id)}`, toTaskPayload({ ...task, archivedAt, archiveReason: 'overdue' }))
+        .then((result) => {
+          if (!result.ok) {
+            setTasks((prev) =>
+              prev.map((t) =>
+                t.id === task.id ? { ...t, archivedAt: undefined, archiveReason: undefined } : t
+              )
+            )
+          }
+        })
+    }
+  }, [tasksReady, tasksFromServer, tasks, todayIso])
 
   // 문서 맨 바깥에 dark를 붙이거나 떼면 아래의 모든 dark: 스타일이 같이 바뀌어요.
   useEffect(() => {
@@ -383,8 +516,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       drawerCloseButton.current?.focus()
     } else if (!drawerOpen && wasDrawerOpen.current && !eventModalOpen && !taskModalOpen && !searchOpen && !featurePanel) {
       // 메뉴를 연 뒤 기기를 돌렸을 수도 있어요. 지금 보이는 버튼으로 돌아가요.
-      const opener = window.matchMedia('(min-width: 48rem)').matches ? sidebarButton : mobileMenuButton
-      opener.current?.focus()
+      menuButton.current?.focus()
     }
     wasDrawerOpen.current = drawerOpen
   }, [drawerOpen, eventModalOpen, taskModalOpen, searchOpen, featurePanel])
@@ -394,8 +526,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const opener = settingsOpener.current
     settingsOpener.current = null
     if (opener.isConnected && !opener.closest('[inert]')) opener.focus()
-    else if (window.matchMedia('(min-width: 48rem)').matches) sidebarButton.current?.focus()
-    else mobileMenuButton.current?.focus()
+    else menuButton.current?.focus()
   }, [featurePanel])
 
   // 키보드 입력을 듣고 Ctrl+K나 ⌘K로 검색을 열고 닫아요. preventDefault는 브라우저 기본 동작을 막아요.
@@ -596,9 +727,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setToastMessage('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.')
       return
     }
-    const onlyInMemory = !store && (tasks !== initial.tasks || taskLists !== initial.taskLists ||
-      pinnedMemo !== initial.pinnedMemo || walkAdded !== initial.walkAdded || dailyCapacity !== initial.dailyCapacity ||
-      showHolidays !== initial.showHolidays || isDark !== initial.isDark)
+    const onlyInMemory = !store && (pinnedMemo !== initial.pinnedMemo ||
+      walkAdded !== initial.walkAdded || dailyCapacity !== initial.dailyCapacity ||
+      showHolidays !== initial.showHolidays || isDark !== initial.isDark ||
+      hideDDay !== Boolean(initial.hideDDay))
     if ((saveError || onlyInMemory) && !window.confirm('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?')) return
     window.location.reload()
   }
@@ -996,28 +1128,67 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     await reloadAfterChange()
   }
 
-  // [할 일 관리] 할 일은 아래처럼 화면 상태를 바꾸면 위의 useEffect가 브라우저에 보관해요.
-  // map으로 모든 항목을 읽되 번호가 맞는 것만 새 객체로 복사해 completed를 뒤집어요. 다른 항목은 그대로 써요.
+  // [할 일 관리] 할 일은 서버(/api/tasks)에 저장해요.
+  // 화면을 먼저 바꿔 보여 주고, 서버가 받으면 돌려준 값으로 다시 맞춰요. 서버가 받지 않으면
+  // 보여 주던 것을 저장 전 값으로 되돌려서, 저장된 것처럼 보이지 않게 해요.
+  const persistTask = (next: TaskItem) => {
+    const before = tasks.find((t) => t.id === next.id)
+    setTasks((prev) => prev.map((t) => (t.id === next.id ? next : t)))
+    void api<ServerTask>('PUT', `/api/tasks/${encodeURIComponent(next.id)}`, toTaskPayload(next)).then((result) => {
+      if (!result.ok) {
+        if (before) setTasks((prev) => prev.map((t) => (t.id === before.id ? before : t)))
+        setToastMessage(result.message)
+        return
+      }
+      if (result.data !== null) {
+        const saved = toTaskItem(result.data)
+        setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))
+      }
+    })
+  }
+
+  // 새 할 일을 서버에 넣어요. 실패하면 화면에서도 지워서 저장된 것처럼 보이지 않게 해요.
+  const createTask = (task: TaskItem) => {
+    setTasks((prev) => [...prev, task])
+    void api<ServerTask>('POST', '/api/tasks', toTaskPayload(task)).then((result) => {
+      if (!result.ok) {
+        setTasks((prev) => prev.filter((t) => t.id !== task.id))
+        setToastMessage(result.message)
+        return
+      }
+      if (result.data !== null) {
+        const saved = toTaskItem(result.data)
+        setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))
+      }
+    })
+  }
+
+  // 완료 여부를 뒤집어 서버에 저장해요. 이제 다 한 일은 보관함으로 옮겨서 할 일 목록에서 사라져요.
+  // 다시 열면(completed -> false) 보관도 함께 풀려 목록으로 돌아와요.
   const handleToggleTask = (taskId: string) => {
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)))
+    const task = tasks.find((t) => t.id === taskId)
+    if (!task) return
+    if (!task.completed) {
+      persistTask({ ...task, completed: true, archivedAt: Date.now(), archiveReason: 'completed' })
+    } else {
+      persistTask({ ...task, completed: false, archivedAt: undefined, archiveReason: undefined })
+    }
   }
 
   // 완료 여부는 그대로 두고 중요 표시만 반대로 바꿔요.
   const handleToggleStar = (taskId: string) => {
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, starred: !t.starred } : t)))
+    const task = tasks.find((t) => t.id === taskId)
+    if (task) persistTask({ ...task, starred: !task.starred })
   }
 
-  // 큰 할 일 안에 작은 할 일 배열이 있어요. 먼저 바깥 번호를 찾고 그 안에서 작은 일 하나의 완료만 바꿔요.
+  // 큰 할 일 안에 작은 할 일 배열이 있어요. 먼저 바깥 할 일을 찾고 그 안에서 작은 일 하나의 완료만 바꿔요.
   const handleToggleSubtask = (taskId: string, subtaskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id !== taskId) return t
-        return {
-          ...t,
-          subtasks: t.subtasks.map((st) => (st.id === subtaskId ? { ...st, completed: !st.completed } : st)),
-        }
-      })
-    )
+    const task = tasks.find((t) => t.id === taskId)
+    if (!task) return
+    persistTask({
+      ...task,
+      subtasks: task.subtasks.map((st) => (st.id === subtaskId ? { ...st, completed: !st.completed } : st)),
+    })
   }
 
   // 제목만 적어 빠르게 추가할 때 목록의 색으로 기본 분류와 부담을 정해요. 마감일은 현재 선택일로 채워요.
@@ -1026,9 +1197,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const layer: EnergyLayer =
       list?.color === 'tertiary' ? 'recovery' : list?.color === 'secondary' ? 'collab' : 'focus'
     const spoons = layer === 'recovery' ? -1 : 1.5
-    // Date.now()는 현재 시각을 밀리초 단위 숫자로 줘요. 여기서는 할 일 이름표의 일부로 써요. '중요'에서 만들면 별도 붙어요.
+    // newRequestId()는 겹치지 않는 요청 번호를 만들어요. 여기서는 할 일 이름표의 일부로 써요.
     const newTask: TaskItem = {
-      id: `task-${Date.now()}`,
+      id: `task-${newRequestId()}`,
       listId,
       title,
       notes: '',
@@ -1040,42 +1211,78 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       subtasks: [],
       createdAt: Date.now(),
     }
-    setTasks((prev) => [...prev, newTask])
+    createTask(newTask)
     setToastMessage('새 할 일을 추가했어요.')
   }
 
   // 자세한 입력 창에서 온 값이에요. 기존 번호가 있으면 새 입력만 덮어써서 만든 시각과 번호를 유지해요.
-  // 새 할 일이면 두 값을 만들어 [...prev, newTask]로 맨 뒤에 붙여요.
+  // 새 할 일이면 번호를 만들어 서버에 넣어요.
   const handleSaveTask = (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => {
     if (existingId) {
-      setTasks((prev) => prev.map((t) => (t.id === existingId ? { ...t, ...data } : t)))
+      const current = tasks.find((t) => t.id === existingId)
+      if (!current) return
+      persistTask({ ...current, ...data })
       setToastMessage('할 일을 수정했어요.')
     } else {
-      const newTask: TaskItem = { ...data, id: `task-${Date.now()}`, createdAt: Date.now() }
-      setTasks((prev) => [...prev, newTask])
+      const newTask: TaskItem = { ...data, id: `task-${newRequestId()}`, createdAt: Date.now() }
+      createTask(newTask)
       setToastMessage('새 할 일을 추가했어요.')
     }
   }
 
   // 번호가 다른 할 일만 남기면 고른 하나가 사라져요. 서버 일정의 휴지통에는 들어가지 않아요.
+  // 서버가 지우지 못하면(이미 지워진 404는 빼고) 목록에 되돌려요.
   const handleDeleteTask = (taskId: string) => {
+    const task = tasks.find((t) => t.id === taskId)
+    if (!task) return
     setTasks((prev) => prev.filter((t) => t.id !== taskId))
+    void api('DELETE', `/api/tasks/${encodeURIComponent(taskId)}`).then((result) => {
+      if (!result.ok && result.status !== 404) {
+        setTasks((prev) => [...prev, task])
+        setToastMessage(result.message)
+      }
+    })
     setToastMessage('할 일을 지웠어요.')
   }
 
+  // 보관함에서 꺼내요. 다 해서 보관한 일은 다시 할 일로 되돌리고, 마감이 지나 보관한 일은 그대로 둬요.
+  // 마감일은 보관할 때 지우지 않았으므로 복원하면 원래 날짜가 다시 보여요.
+  const handleRestoreTask = (task: TaskItem) => {
+    const completed = task.archiveReason === 'completed' ? false : task.completed
+    persistTask({ ...task, completed, archivedAt: undefined, archiveReason: undefined })
+    setToastMessage('보관함에서 복원했어요.')
+  }
+
   // 새 목록을 만들어요. TaskList['color']는 이미 정해 둔 목록 색의 허용 범위를 가져와요.
+  // 서버가 받지 못하면 화면에서도 지워요.
   const handleCreateList = (title: string, color: TaskList['color']) => {
-    const newList: TaskList = { id: `list-${Date.now()}`, title, color }
+    const newList: TaskList = { id: `list-${newRequestId()}`, title, color }
     setTaskLists((prev) => [...prev, newList])
+    void api('POST', '/api/tasks/lists', newList).then((result) => {
+      if (!result.ok) {
+        setTaskLists((prev) => prev.filter((l) => l.id !== newList.id))
+        setToastMessage(result.message)
+      }
+    })
     setToastMessage(`"${title}" 목록을 만들었어요.`)
   }
 
   // 마지막 목록 하나는 남겨요. 목록을 지우면 그 목록 안의 할 일도 같이 제거하고, 보던 목록이 사라지면 전체로 돌아가요.
+  // 서버가 지우지 못하면 목록과 할 일을 함께 되돌려요.
   const handleDeleteList = (listId: string) => {
     if (taskLists.length <= 1) return
+    const removedList = taskLists.find((l) => l.id === listId)
+    const removedTasks = tasks.filter((t) => t.listId === listId)
     setTaskLists((prev) => prev.filter((l) => l.id !== listId))
     setTasks((prev) => prev.filter((t) => t.listId !== listId))
     if (activeListFilter === listId) setActiveListFilter('all')
+    void api('DELETE', `/api/tasks/lists/${encodeURIComponent(listId)}`).then((result) => {
+      if (!result.ok && result.status !== 404 && removedList) {
+        setTaskLists((prev) => [...prev, removedList])
+        setTasks((prev) => [...prev, ...removedTasks])
+        setToastMessage(result.message)
+      }
+    })
     setToastMessage('목록을 지웠어요.')
   }
 
@@ -1133,8 +1340,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onViewModeChange={setViewMode}
         mobileDrawerOpen={drawerOpen}
         featurePanelOpen={featurePanel !== null}
-        mobileMenuButton={mobileMenuButton}
-        onToggleMobileDrawer={() => setDrawerOpen((prev) => !prev)}
+        menuButton={menuButton}
+        onToggleMenu={handleToggleSidebar}
+        menuLabel={menuLabel}
+        menuExpanded={sidebarExpanded}
+        menuControls={canPinSidebar ? 'planner-sidebar' : 'planner-drawer'}
         onOpenSearch={() => setSearchOpen(true)}
         onToday={handleToday}
         onJumpDate={jumpDate}
@@ -1170,30 +1380,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             sidebarPinned ? 'w-[232px] lg:w-[256px]' : 'w-[56px]'
           }`}
         >
-          <div className={`px-3 pt-3 pb-1 flex items-center justify-between shrink-0 ${sidebarPinned ? 'planner-sidebar-toggle' : ''}`}>
-            <button
-              type="button"
-              ref={sidebarButton}
-              onClick={handleToggleSidebar}
-              aria-label={sidebarLabel}
-              title={sidebarLabel}
-              aria-expanded={sidebarExpanded}
-              aria-controls={canPinSidebar ? 'planner-sidebar' : 'planner-drawer'}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high/70 dark:bg-dark-surface-container-high/70 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {sidebarExpanded ? 'chevron_left' : 'chevron_right'}
-              </span>
-            </button>
-          </div>
-
           <div className="relative flex-1 min-h-0 overflow-hidden">
             <div
               inert={sidebarPinned}
-              className={`absolute inset-x-0 top-0 bottom-0 flex flex-col items-center gap-2.5 py-2 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+              className={`absolute inset-x-0 top-0 bottom-0 flex flex-col items-center gap-2.5 pt-3 pb-2 transition-all ease-[cubic-bezier(0.2,0,0,1)] ${
                 sidebarPinned
-                  ? 'opacity-0 pointer-events-none -translate-x-2'
-                  : 'opacity-100 translate-x-0'
+                  ? 'opacity-0 pointer-events-none -translate-x-2 duration-100'
+                  : 'opacity-100 translate-x-0 duration-150 delay-100'
               }`}
             >
               {/* 같은 + 버튼이라도 현재 탭에 따라 할 일 창이나 일정 창을 열어요. */}
@@ -1306,8 +1499,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             <div
               id="planner-sidebar"
               inert={!sidebarPinned}
-              className={`hidden min-[56rem]:flex w-[232px] lg:w-[256px] h-full px-gutter-md pb-gutter-md pt-3 flex-col overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                sidebarPinned ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4 pointer-events-none'
+              className={`hidden min-[56rem]:flex w-[232px] lg:w-[256px] h-full px-gutter-md pb-gutter-md pt-3 flex-col overflow-hidden transition-all ease-[cubic-bezier(0.2,0,0,1)] ${
+                sidebarPinned
+                  ? 'opacity-100 translate-x-0 duration-150 delay-100'
+                  : 'opacity-0 -translate-x-4 pointer-events-none duration-100'
               }`}
             >
               <SidebarContent
@@ -1334,6 +1529,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onSelectTask={handleSelectTaskFromSearch}
                 showHolidays={showHolidays}
                 onToggleHolidays={() => setShowHolidays((prev) => !prev)}
+                hideDDay={hideDDay}
                 categories={categories}
                 members={members}
                 calendarScope={scope}
@@ -1506,8 +1702,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onOpenCreateTask={(listId) => openCreateTaskModal(listId)}
                 onEditTask={openEditTaskModal}
                 onDeleteTask={handleDeleteTask}
+                onRestoreTask={handleRestoreTask}
                 onCreateList={handleCreateList}
                 onDeleteList={handleDeleteList}
+                hideDDay={hideDDay}
+                onToggleHideDDay={() => setHideDDay((prev) => !prev)}
               />
             </div>
           ) : (
@@ -1634,6 +1833,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onSelectTask={handleSelectTaskFromSearch}
             showHolidays={showHolidays}
             onToggleHolidays={() => setShowHolidays((prev) => !prev)}
+            hideDDay={hideDDay}
             categories={categories}
             members={members}
             calendarScope={scope}
@@ -1728,6 +1928,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onClose={() => setTaskModalOpen(false)}
         onSave={handleSaveTask}
         onDelete={handleDeleteTask}
+        hideDDay={hideDDay}
       />
 
       {/* 프로필 창에는 로그인 정보와 화면 설정을 넘겨요. 하루 기준량·테마가 바뀌면 이 화면의 상태도 바뀌어요. */}

@@ -14,9 +14,18 @@
 // import로 React 도구를 가져와요. NotificationItem은 알림 한 건, NotificationList는
 // items라는 목록과 unreadCount라는 안 읽은 개수를 담은 서버 응답의 모양이에요.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from './api'
+import { api, getCurrentUserId } from './api'
+import { ddayBadgeClass } from './dday'
 import { shortDateTime } from './dates'
 import { createLatest } from './latest'
+import {
+  countUnseenTaskDeadlines,
+  markTaskDeadlinesSeen,
+  TASKS_CHANGED_EVENT,
+  upcomingTaskDeadlines,
+  type TaskDeadline,
+} from './ui/data/taskDeadlines'
+import { readLegacyBoard } from './ui/data/serverTasks'
 import type { NotificationItem, NotificationList } from './types'
 
 // 안 읽은 알림 수를 다시 받아 오는 간격 (60초)
@@ -30,6 +39,11 @@ function NotificationBell() {
   // 다음에 그리는 화면에서 unread는 3이에요. open은 종의 목록이 열렸는지 기억해요.
   const [unread, setUnread] = useState(0)
   const [open, setOpen] = useState(false)
+  // 이 브라우저에만 있는 할 일 마감 알림. 서버 알림을 받지 못할 때만 대신 보여 줘요
+  const [deadlines, setDeadlines] = useState<TaskDeadline[]>([])
+  const [taskUnread, setTaskUnread] = useState(0)
+  // 서버 알림을 받지 못했는지. 그동안은 기기에 남아 있는 할 일로 마감을 대신 세요
+  const [serverFailed, setServerFailed] = useState(false)
   // 목록을 열 때 받아 온 알림들. null = 받는 중
   // null이면 아직 받기 전, []이면 성공했지만 보여 줄 알림이 0개예요.
   const [items, setItems] = useState<NotificationItem[] | null>(null)
@@ -96,6 +110,48 @@ function NotificationBell() {
     [showUnread],
   )
 
+  // 할 일 마감을 다시 계산해요. 서버 알림이 살아 있으면 서버가 보내 주므로 여기서는 세지 않아요.
+  // 서버에 닿지 못할 때만 기기에 남아 있는 할 일로 마감을 대신 보여 줘요.
+  // 서버에 닿지 못했는지와 종이 열렸는지는 ref로도 기억해, 60초 조회가 이 함수를 바로 부를 수 있게 해요.
+  const openRef = useRef(false)
+  openRef.current = open
+  const serverFailedRef = useRef(false)
+  const markServerFailed = useCallback((failed: boolean) => {
+    serverFailedRef.current = failed
+    setServerFailed(failed)
+  }, [])
+  const syncTaskDeadlines = useCallback(() => {
+    if (!serverFailedRef.current) {
+      setDeadlines([])
+      setTaskUnread(0)
+      return
+    }
+    const userId = getCurrentUserId()
+    const localTasks = userId === null ? [] : readLegacyBoard(userId).tasks
+    const next = upcomingTaskDeadlines(localTasks)
+    setDeadlines(next)
+    if (openRef.current) {
+      markTaskDeadlinesSeen(next)
+      setTaskUnread(0)
+    } else {
+      setTaskUnread(countUnseenTaskDeadlines(next))
+    }
+  }, [])
+
+  // 처음 한 번과 할 일이 바뀔 때(같은 탭·다른 탭), 탭으로 돌아올 때 마감을 다시 세요.
+  // 날짜가 바뀌면 D-day도 달라지므로 60초 조회(refresh)가 끝날 때도 함께 다시 계산해요.
+  useEffect(() => {
+    syncTaskDeadlines()
+    window.addEventListener(TASKS_CHANGED_EVENT, syncTaskDeadlines)
+    window.addEventListener('storage', syncTaskDeadlines)
+    document.addEventListener('visibilitychange', syncTaskDeadlines)
+    return () => {
+      window.removeEventListener(TASKS_CHANGED_EVENT, syncTaskDeadlines)
+      window.removeEventListener('storage', syncTaskDeadlines)
+      document.removeEventListener('visibilitychange', syncTaskDeadlines)
+    }
+  }, [syncTaskDeadlines])
+
   // 안 읽은 수를 처음 한 번, 그리고 60초마다 받아 온다.
   // 자동 조회는 background로 보내요. '로그인 유지'를 끈 경우 화면을 켜 두기만 해도 사용자 활동으로 기록되는 일을 막아요.
   // 목록이 열려 있는데 안 읽은 수가 바뀌었으면(새 알림이 왔거나 다른 탭에서 읽음) 열린 목록도 이 답으로 바꾼다.
@@ -115,11 +171,19 @@ function NotificationBell() {
       const openedAs = openCount.current
       // GET은 목록을 읽는 요청이에요. 본문이 없어 undefined를 넣고, 그다음에 자동 조회임을 표시해요.
       const result = await api<NotificationList>('GET', '/api/notifications', undefined, { background: true })
-      // 서버에 닿지 못했으면 조용히 넘어가고 1분 뒤에 다시 묻는다. 더 나중에 보낸 요청의 답이 이미 반영됐으면 이 답은 버린다
+      // 서버에 닿지 못했으면 기기에 남아 있는 할 일로 마감을 대신 보여 주고, 1분 뒤에 다시 물어요.
+      // 더 나중에 보낸 요청의 답이 이미 반영됐으면 이 답은 버려요
       if (cancelled || document.visibilityState !== 'visible') {
         return
       }
-      if (!result.ok || result.data === null || !unreadOrder.current.apply(seq)) {
+      if (!result.ok || result.data === null) {
+        markServerFailed(true)
+        syncTaskDeadlines()
+        return
+      }
+      markServerFailed(false)
+      syncTaskDeadlines()
+      if (!unreadOrder.current.apply(seq)) {
         return
       }
       const changed = result.data.unreadCount !== unreadNow.current
@@ -144,7 +208,7 @@ function NotificationBell() {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [showList, showUnread])
+  }, [showList, showUnread, markServerFailed, syncTaskDeadlines])
 
   // 목록이 열려 있는 동안: 바깥을 누르거나 Esc 를 누르면 닫는다
   useEffect(() => {
@@ -213,8 +277,12 @@ function NotificationBell() {
       setError(result.message)
       // 실패한 열기 번호를 기억하므로 다음 자동 조회가 성공할 때 다시 열지 않아도 복구할 수 있어요.
       listFailedFor.current = mine
+      markServerFailed(true)
+      syncTaskDeadlines()
       return
     }
+    markServerFailed(false)
+    syncTaskDeadlines()
     // 목록은 받아 온 그대로(안 읽은 것은 진하게, 맨 위에) 보여 준다.
     // 목록을 받는 동안에는 1분 조회가 목록을 건드리지 않으므로, 이 답이 이번 열기의 첫 목록이다
     listOrder.current.apply(listSeq)
@@ -226,6 +294,8 @@ function NotificationBell() {
 
   // 아래 JSX에서 onClick={toggle}은 버튼을 누를 때 이 함수를 실행하라는 뜻이에요.
   // 0이면 배지를 숨겨요. 배지와 화면 읽기 프로그램 모두 서버가 센 전체 개수를 알려 줘요.
+  // 서버에 닿지 못할 때는 기기의 할 일 마감 수를 더해요.
+  const totalUnread = serverFailed ? unread + taskUnread : unread
   // {open && (...)} 안은 열렸을 때만 나타나요. items.map은 알림마다 줄을 하나씩 만들어요.
   // item.message는 서버가 만든 문장이고, shortDateTime은 알림을 만든 시각을 읽기 쉽게 바꿔요.
   return (
@@ -234,8 +304,8 @@ function NotificationBell() {
         ref={buttonRef}
         type="button"
         className="icon-button bell-button"
-        data-long-count={unread >= 1000 || undefined}
-        aria-label={unread > 0 ? `알림, 안 읽은 알림 ${unread}개` : '알림'}
+        data-long-count={totalUnread >= 1000 || undefined}
+        aria-label={totalUnread > 0 ? `알림, 안 읽은 알림 ${totalUnread}개` : '알림'}
         aria-expanded={open}
         aria-controls="notification-panel"
         onClick={toggle}
@@ -244,9 +314,9 @@ function NotificationBell() {
           <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"></path>
           <path d="M10 20.5a2 2 0 0 0 4 0"></path>
         </svg>
-        {unread > 0 && (
+        {totalUnread > 0 && (
           <span className="bell-badge" aria-hidden="true">
-            {unread}
+            {totalUnread}
           </span>
         )}
       </button>
@@ -254,14 +324,41 @@ function NotificationBell() {
       {open && (
         <section id="notification-panel" className="bell-panel" aria-label="알림 목록">
           <h2>알림</h2>
+          {/* 서버 알림을 받지 못할 때만, 기기에 남아 있는 할 일로 마감을 대신 보여 줘요 */}
+          {serverFailed && deadlines.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <h3 className="m-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                할 일 마감
+              </h3>
+              <ul className="bell-list">
+                {deadlines.map((deadline) => (
+                  <li key={deadline.key}>
+                    <span className="bell-message">
+                      <span
+                        className={`inline-flex items-center rounded-full px-1.5 py-0.5 mr-1.5 font-mono text-[11px] font-semibold align-middle ${ddayBadgeClass(
+                          deadline.tone,
+                        )}`}
+                      >
+                        {deadline.label}
+                      </span>
+                      {deadline.task.title}
+                    </span>
+                    <span className="bell-time">{deadline.caption}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {error !== '' && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
           {items === null && error === '' && <p className="sub small">불러오는 중...</p>}
-          {items !== null && items.length === 0 && (
-            <p className="sub small">아직 알림이 없어요. 일정을 넣을 때 알림을 고르면 그 시각에 여기에 떠요.</p>
+          {items !== null && items.length === 0 && deadlines.length === 0 && (
+            <p className="sub small">
+              아직 알림이 없어요. 일정을 넣을 때 알림을 고르면 그 시각에, 마감이 가까운 할 일이 있으면 여기에 떠요.
+            </p>
           )}
           {/* 목록에 다 들지 못한 안 읽은 알림이 남아 있으면 알려 준다 (닫았다 다시 열면 맨 위에 보인다) */}
           {items !== null && left > 0 && (

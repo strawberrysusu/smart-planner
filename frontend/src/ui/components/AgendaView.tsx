@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { koreanDate } from '../../dates'
-import { getKoreanDay } from '../../krCalendarDays'
+import { getCalendarDay } from '../../holidayStore'
 import type { CalendarEvent, MemberConfig } from '../types/calendar'
 import { agendaInProgress, monthAgenda, nextAgendaSlice } from '../utils/agenda'
 import { lastCalendarDay } from '../utils/calendarBands'
@@ -112,7 +112,7 @@ export function AgendaView({
       <div ref={list} className={`relative min-h-0 flex-1 overflow-y-auto ${flushBottom ? '' : 'pb-6'}`}>
         <div className="mx-auto max-w-4xl px-3 @lg:px-6">
           {days.map(({ iso, slices }, index) => {
-            const { holiday, isRed } = getKoreanDay(iso, showHolidays)
+            const { holiday, isRed } = getCalendarDay(iso, showHolidays)
             const date = koreanDate(iso)
             const isToday = iso === today
             const selected = iso === selectedDate

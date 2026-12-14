@@ -27,8 +27,13 @@ interface TopBarProps {
   onViewModeChange: (mode: ViewMode) => void;
   mobileDrawerOpen: boolean;
   featurePanelOpen?: boolean;
-  mobileMenuButton: React.Ref<HTMLButtonElement>;
-  onToggleMobileDrawer: () => void;
+  // 위쪽 왼쪽의 세 줄 메뉴 버튼이에요. 넓은 화면에서는 왼쪽 메뉴를 접고 펼치며,
+  // 좁은 화면에서는 달력을 덮는 메뉴를 엽니다. 두 경우 모두 같은 버튼을 써요.
+  menuButton: React.Ref<HTMLButtonElement>;
+  onToggleMenu: () => void;
+  menuLabel: string;
+  menuExpanded: boolean;
+  menuControls: string;
   onOpenSearch: () => void;
   onToday: () => void;
   onJumpDate: (iso: string) => void;
@@ -78,8 +83,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   onViewModeChange,
   mobileDrawerOpen,
   featurePanelOpen = false,
-  mobileMenuButton,
-  onToggleMobileDrawer,
+  menuButton,
+  onToggleMenu,
+  menuLabel,
+  menuExpanded,
+  menuControls,
   onOpenSearch,
   onToday,
   onJumpDate,
@@ -173,15 +181,17 @@ export const TopBar: React.FC<TopBarProps> = ({
     <header inert={mobileDrawerOpen || featurePanelOpen} className="max-[568px]:flex-col max-[568px]:h-auto max-[568px]:items-stretch max-[568px]:gap-1 max-[568px]:px-2 max-[568px]:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
       {/* 왼쪽 영역은 어떤 탭인지에 따라 이동 버튼과 제목을 바꿔요. */}
       <div className="flex items-center gap-2 lg:gap-gutter-md min-w-0">
-        {/* 작은 화면에서 왼쪽 옆 메뉴를 여는 버튼이에요. 실제 내용은 SidebarContent.tsx에 있어요. */}
+        {/* 왼쪽 메뉴를 여닫는 세 줄 버튼이에요. 로고 왼쪽에서 넓은 화면은 레일을 접고,
+            좁은 화면은 덮어 여는 메뉴를 엽니다. 실제 내용은 SidebarContent.tsx에 있어요. */}
         <button
           type="button"
-          ref={mobileMenuButton}
-          onClick={onToggleMobileDrawer}
-          aria-label={mobileDrawerOpen ? '메뉴 닫기' : '메뉴 열기'}
-          aria-expanded={mobileDrawerOpen}
-          aria-controls="planner-drawer"
-          className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
+          ref={menuButton}
+          onClick={onToggleMenu}
+          aria-label={menuLabel}
+          title={menuLabel}
+          aria-expanded={menuExpanded}
+          aria-controls={menuControls}
+          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
         >
           <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
             menu

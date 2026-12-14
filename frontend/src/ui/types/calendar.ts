@@ -62,7 +62,7 @@ export interface CalendarEvent {
   colorLabel?: ColorLabelKey;
   // 이 일정을 볼 때 필터에서 확인할 팀원 번호 목록이에요. 'ALL'이면 모든 팀원에 해당해요.
   members?: (MemberId | 'ALL')[];
-  // 공휴일 일정 표시용이에요. 날짜 자체의 빨간 글씨는 krCalendarDays.ts도 살펴보세요.
+  // 공휴일 일정 표시용이에요. 날짜 자체의 빨간 글씨는 holidayStore.ts도 살펴보세요.
   isHoliday?: boolean;
   // 예상 부담을 스푼이라는 숫자로 표현해요. 양수는 소모량, 음수는 회복량이에요.
   spoons: number;
@@ -161,6 +161,10 @@ export interface TaskItem {
   starred: boolean;
   subtasks: TaskSubtask[];
   createdAt: number;
+  /** 보관함으로 옮긴 시각(1970년부터 센 밀리초). 없으면 아직 할 일 목록에 있어요 */
+  archivedAt?: number;
+  /** 보관한 까닭: completed(다 해서), overdue(마감이 지나서) */
+  archiveReason?: 'completed' | 'overdue';
 }
 
 // 여러 할 일을 묶는 목록이에요. 색은 다음 세 문자열 중에서 고를 수 있어요.

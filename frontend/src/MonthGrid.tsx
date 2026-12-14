@@ -1,6 +1,6 @@
 // 이 파일 한눈에 보기: MonthGrid.tsx
 // 기존 CalendarPage 의 한 달 달력에서 날짜 칸을 그려요. 현재 PlannerApp 의 월 보기는 ui/components/MonthView.tsx 를 써요.
-// 대신 주말·공휴일을 판단하는 getKoreanDay 는 여러 달력에서 함께 사용해요.
+// 대신 주말·공휴일을 판단하는 getCalendarDay 는 여러 달력에서 함께 사용해요.
 //
 // 예를 들어 1일이 화요일이면 먼저 지난달 일·월 두 칸이 흐리게 보여요. 이번 달 날짜 버튼을 누르면
 // 이 파일이 onSelect 로 날짜를 보내고, CalendarPage 가 선택한 날의 일정 목록을 바꿔요.
@@ -8,7 +8,7 @@
 // ReactNode 는 글자·버튼 등 React 가 화면에 그릴 수 있는 내용이에요.
 import type { ReactNode } from 'react'
 import { buildMonthCells, WEEKDAYS } from './dates'
-import { getKoreanDay } from './krCalendarDays'
+import { getCalendarDay } from './holidayStore'
 
 // Props 는 달력 바깥에서 받아 온 값과 함수들의 모양이에요. ? 가 붙은 칸은 생략해도 돼요.
 type Props = {
@@ -41,7 +41,7 @@ function MonthGrid({ year, month, selected, today, onSelect, renderCell, describ
       <div className="days">
         {cells.map((cell) => {
           // 한 날짜의 공휴일 이름과 빨간색 여부를 가져와요. 오늘인지와 사용자가 선택했는지는 따로 판단해요.
-          const { holiday, isRed } = getKoreanDay(cell.key, showHolidays)
+          const { holiday, isRed } = getCalendarDay(cell.key, showHolidays)
           const isToday = cell.inMonth && cell.key === today
           // 조건 ? A : B 로 적용할 모양의 이름을 골라 한 글에 이어 붙여요. 오늘인 동시에 주말일 수 있어요.
           const numberClass = `cell-day${isToday ? ' today' : ''}${isRed ? ' kr-red-date' : ''}${isRed && isToday ? ' kr-red-date-filled' : ''}`

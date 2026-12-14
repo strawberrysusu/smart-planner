@@ -12,7 +12,7 @@
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { laneInsets, timeLanes } from '../utils/timeLanes';
 import React, { useLayoutEffect, useRef } from 'react';
-import { getKoreanDay } from '../../krCalendarDays';
+import { getCalendarDay } from '../../holidayStore';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
@@ -134,7 +134,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               // getDate()는 며칠인지, getDay()는 무슨 요일인지 알려 줘요. 요일은 일요일 0부터 시작해요.
               // 실제 오늘과 선택일을 구분하고 각 날짜의 공휴일·주말·예상 부담을 계산해요.
               const d = parseIsoDate(iso);
-              const { isRed, holiday } = getKoreanDay(iso, showHolidays);
+              const { isRed, holiday } = getCalendarDay(iso, showHolidays);
               const badge = badges.get(iso);
               const dateLabel = [formatFullDate(iso), holiday, badge?.name].filter(Boolean).join(' · ');
               const dayNum = d.getDate();

@@ -63,7 +63,7 @@ const settingsButton = 'nav[aria-label="더 보기"] button:last-child'
 for (const width of [916, 1280]) {
   test(`${width}px: 고정 메뉴를 접을 때만 아이콘 버튼이 활성화되고 숨은 설정 버튼은 건너뛴다`, async () => {
     await render(width)
-    const toggle = find(`${sidebar} button[aria-label="사이드바 접기"]`)
+    const toggle = find('header button[aria-label="사이드바 접기"]')
     const icon = find(`${sidebar} button[aria-label="새 일정"]`)
     const settings = find(`${sidebar} ${settingsButton}`)
     assert.equal(toggle.getAttribute('aria-expanded'), 'true')
@@ -95,16 +95,16 @@ test('큰 화면에서 916px로 줄이면 왼쪽 달력은 남고 오른쪽 상�
   assert.equal(panel.getAttribute('aria-expanded'), 'true')
 })
 
-test('768~895px 화살표는 덮어 여는 메뉴를 제어한다. Escape로 닫으면 화살표에 초점이 돌아온다', async () => {
+test('768~895px 세 줄 메뉴 버튼은 덮어 여는 메뉴를 제어한다. Escape로 닫으면 그 버튼에 초점이 돌아온다', async () => {
   await render(768)
-  const toggle = find(`${sidebar} button[aria-label="사이드바 열기"]`)
+  const toggle = find('header button[aria-label="메뉴 열기"]')
   const settings = find(`#planner-drawer ${settingsButton}`)
   assert.equal(toggle.getAttribute('aria-expanded'), 'false')
   assert.equal(toggle.getAttribute('aria-controls'), 'planner-drawer')
   assert.equal(blocked(find(`${sidebar} button[aria-label="새 일정"]`)), false)
   await resize(895)
   await click(toggle)
-  assert.equal(toggle.getAttribute('aria-label'), '사이드바 닫기')
+  assert.equal(toggle.getAttribute('aria-label'), '메뉴 닫기')
   assert.equal(toggle.getAttribute('aria-expanded'), 'true')
   assert.equal(blocked(settings), false)
   assert.ok(doc.activeElement === find('#planner-drawer button[aria-label="메뉴 닫기"]'))
@@ -120,7 +120,7 @@ test('768~895px 화살표는 덮어 여는 메뉴를 제어한다. Escape로 닫
   assert.equal(blocked(settings), true)
   assert.equal(blocked(find(`${sidebar} ${settingsButton}`)), false)
   await resize(768)
-  assert.equal(toggle.getAttribute('aria-label'), '사이드바 열기')
+  assert.equal(toggle.getAttribute('aria-label'), '메뉴 열기')
   assert.equal(blocked(settings), true)
 })
 
@@ -161,7 +161,7 @@ for (const width of [1280, 916, 390]) {
     const start = items.findIndex(el => label(el).endsWith('새 일정'))
     assert.ok(start >= 0)
     assert.match(items[start + 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
-    const expected = ['내 달력', '팀 달력', '팀 관리', '목표', '추천', '설정']
+    const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + 2 + i]).endsWith(name), name))
     assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     const opener = menu.querySelector<HTMLElement>(settingsButton)
