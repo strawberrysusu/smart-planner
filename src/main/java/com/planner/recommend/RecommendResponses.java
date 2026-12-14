@@ -53,7 +53,7 @@ public final class RecommendResponses {
     }
 
     // 추천 화면이 받는 값 전부예요.
-    // - ready: 내 상황의 기본 목록을 이미 받았는지. false 면 화면이
+    // - ready: 상황별 목록과 인기 메뉴를 모두 받았는지. false 면 화면이
     //   POST /api/recommend/start 로 받아 달라고 해요.
     // - categories: 내 목록들
     // - itemLimit: 한 목록의 최대 항목 수

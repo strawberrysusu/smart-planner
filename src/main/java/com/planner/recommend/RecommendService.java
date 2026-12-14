@@ -83,6 +83,10 @@ public class RecommendService {
     // 패키지 안(같은 폴더)의 다른 코드, 예를 들어 컨트롤러가 이 문장을 같이 쓸 수 있게 열어 뒀어요.
     static final String SAME_TITLE = "이미 같은 항목이 있습니다.";
 
+    private static final String POPULAR_CATEGORY = "인기 메뉴";
+    private static final List<String> POPULAR_ITEMS = List.of(
+            "김치찌개", "돈가스", "비빔밥", "짜장면", "떡볶이", "제육볶음", "햄버거", "짬뽕", "김밥", "불고기");
+
     // 아래 여섯 칸은 이 서비스가 일할 때 쓰는 도구들이에요. 스프링이 생성자를 통해 넣어 줘요.
     // 추천 목록(예: "점심 메뉴")을 DB 에서 꺼내고 넣는 창고 담당이에요.
     private final RecommendCategoryRepository categoryRepository;
@@ -121,9 +125,11 @@ public class RecommendService {
     // [받는 것] userId = 로그인한 회원의 번호
     // [돌려주는 것] 기본 목록을 받았는지, 목록들, 한 목록의 최대 항목 수, 항목 이름 최대 길이
     // [참고] 내 추천 목록 전부: 목록마다 그 안의 항목들. 읽기만 하고 아무것도 바꾸지 않는다 (GET 에서 부른다)
+    @Transactional(readOnly = true)
     public RecommendResponse list(Long userId) {
-        // 1단계. "기본 목록을 이미 받았나"를 표시 카드로 확인해요. 화면이 시작 버튼을 보여 줄지 정해요.
-        boolean ready = presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND);
+        // 기존 회원도 인기 메뉴를 받기 전에는 화면에서 POST /start 를 호출해요.
+        boolean ready = presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND)
+                && presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR);
 
         // 항목을 한 번에 읽어서 목록 번호별로 나눠 담는다
         // (문법) Map<Long, List<ItemResponse>> 는 "번호(Long)마다 항목 목록 하나"를 짝지어 두는 표예요.
@@ -150,8 +156,8 @@ public class RecommendService {
     // ------------------------------------------------------------------------------
     // start: 기본 목록 복사해 오기
     // ------------------------------------------------------------------------------
-    // [하는 일] 설문에서 고른 내 상황(예: 학생, 직장인)에 맞는 기본 목록을 내 것으로 복사해요.
-    // [언제 불리나요] 추천 화면에서 처음 시작할 때예요. 컨트롤러의 start 가 불러요.
+    // [하는 일] 상황별 기본 목록과 공통 인기 메뉴를 각각 한 번만 복사해요.
+    // [언제 불리나요] 추천 화면에서 아직 받지 않은 목록이 있을 때예요.
     // [받는 것] userId = 로그인한 회원의 번호
     // [돌려주는 것] 없어요(void). 규칙에 어긋나면 예외를 던져요.
     // @Transactional: 복사 도중 하나라도 실패하면 지금까지 한 일을 전부 없던 일로 돌려요.
@@ -165,21 +171,29 @@ public class RecommendService {
         if (user.getSituation() == null) {
             throw new RuleException(HttpStatus.BAD_REQUEST, "설문을 먼저 마쳐 주세요.");
         }
-        // 3단계. 이미 받았다는 표시가 있으면 할 일이 없어요. 조용히 끝내서 몇 번을 불러도 결과가 같아요.
-        if (presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND)) {
+        if (!presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND)) {
+            // 기존 목록은 보존하고, 첫 방문에 견본이 비어 있으면 다음 방문에 다시 시도해요.
+            if (!categoryRepository.existsByUserId(userId) && !copyPresets(userId, user.getSituation())) {
+                return;
+            }
+            presetCopyRepository.save(new PresetCopy(userId, PresetCopy.RECOMMEND, LocalDateTime.now(clock)));
+        }
+        if (!presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR)) {
+            copyPopularMenu(userId);
+            presetCopyRepository.save(new PresetCopy(userId, PresetCopy.RECOMMEND_POPULAR, LocalDateTime.now(clock)));
+        }
+    }
+
+    private void copyPopularMenu(Long userId) {
+        List<RecommendCategory> categories = categoryRepository.findByUserIdOrderBySortOrderAsc(userId);
+        if (categories.stream().anyMatch(category -> POPULAR_CATEGORY.equals(category.getName()))) {
             return;
         }
-        // 4단계. 복사하기. 표시는 없는데 목록이 있는 경우(예전 데이터를 손으로 고친 경우 등)는
-        // 복사하지 않고 표시만 남긴다.
-        // 견본 표가 비어 있어서 복사할 것이 없으면 표시를 남기지 않는다.
-        // 견본을 다시 채우는 동안(표를 비우고 서버를 다시 켜는 사이)
-        // 처음 연 사람도 다음에 열 때 받을 수 있게 하려는 것이다
-        // (문법) && 는 "그리고"예요. 목록이 없고, 복사도 못 했을 때만 표시 없이 끝내요.
-        if (!categoryRepository.existsByUserId(userId) && !copyPresets(userId, user.getSituation())) {
-            return;
+        int order = categories.isEmpty() ? 0 : Math.min(0, categories.get(0).getSortOrder() - 1);
+        RecommendCategory popular = categoryRepository.save(new RecommendCategory(userId, POPULAR_CATEGORY, order));
+        for (String title : POPULAR_ITEMS) {
+            itemRepository.save(new RecommendItem(userId, popular.getId(), title));
         }
-        // 5단계. "이 회원은 기본 목록을 받았다"는 표시 카드를 지금 시각과 함께 저장해요.
-        presetCopyRepository.save(new PresetCopy(userId, PresetCopy.RECOMMEND, LocalDateTime.now(clock)));
     }
 
     // ------------------------------------------------------------------------------

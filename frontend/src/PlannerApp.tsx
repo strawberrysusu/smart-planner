@@ -23,7 +23,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
 import { addDays, todayKey } from './dates'
-import { safeExternalUrl } from './links'
+import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
 import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
@@ -69,9 +69,6 @@ import InterviewPage from './InterviewPage'
 import RecommendPage from './RecommendPage'
 import SettingsPage from './SettingsPage'
 import TeamPage from './TeamPage'
-
-// 메뉴의 "단어 학습" 링크 (빌드할 때 VITE_VOCA_URL 로 넣는다. 값이 없으면 메뉴에 보이지 않는다)
-const VOCA_URL = safeExternalUrl(import.meta.env.VITE_VOCA_URL)
 
 // |는 후보 중 하나를 고른다는 뜻이에요. 예를 들어 featurePanel이 null이면 추가 기능 창을 띄우지 않아요.
 type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
@@ -405,6 +402,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 일정 도구가 열렸을 때는 그 창에 입력을 맡겨요. 이 화면이 사라질 때 키 감시도 해제해요.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229) return
       if (featurePanel || eventPopup || eventModalOpen || document.querySelector('dialog[open]')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -1082,7 +1080,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   const openFeaturePanel = (panel: NonNullable<FeaturePanel>) => {
-    if (panel === 'settings') settingsOpener.current = document.activeElement as HTMLElement | null
+    if (panel === 'settings' || panel === 'recommend') settingsOpener.current = document.activeElement as HTMLElement | null
     setFeaturePanel(panel)
   }
 
@@ -1752,10 +1750,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       {/* 메뉴에서 선택한 이름과 같은 기능만 그려요. 예를 들어 'goals'면 GoalsPage를 열고 뒤로 가기로 닫을 수 있어요. */}
       {featurePanel !== null && (
         <div
-          className={`feature-shell${featurePanel === 'team' ? ' feature-shell-wide' : ''}`}
+          className={featurePanel === 'recommend' ? 'feature-shell rw-shell' : featurePanel === 'team' ? 'feature-shell feature-shell-wide' : 'feature-shell'}
+          onKeyDown={event => {
+            if (featurePanel === 'recommend' && event.key === 'Escape' && !event.nativeEvent.isComposing) closeFeaturePanel()
+          }}
           role="dialog"
           aria-modal="true"
-          aria-label="더 보기"
+          aria-label={featurePanel === 'recommend' ? '추천 룰렛' : '더 보기'}
         >
           <div className="feature-shell-inner">
             {featurePanel === 'team' && (
@@ -1777,9 +1778,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
             {featurePanel === 'recommend' && <RecommendPage />}
-            {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={VOCA_URL} />}
+            {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
             {(featurePanel === 'team' || featurePanel === 'recommend') && (
-              <button type="button" className="feature-close" onClick={closeFeaturePanel}>
+              <button type="button" className="feature-close" autoFocus={featurePanel === 'recommend'} onClick={closeFeaturePanel}>
                 닫기
               </button>
             )}

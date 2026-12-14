@@ -56,6 +56,7 @@ public class PresetCopy {
     // 종류: 추천 목록
     // (문법) static final 은 "객체 없이 쓸 수 있고 값을 바꿀 수 없는 상수"예요. PresetCopy.RECOMMEND 로 써요.
     public static final String RECOMMEND = "RECOMMEND";
+    public static final String RECOMMEND_POPULAR = "RECOMMEND_POPULAR";
 
     // 종류: 면접 질문
     public static final String INTERVIEW = "INTERVIEW";
@@ -69,7 +70,7 @@ public class PresetCopy {
     @Column(nullable = false)
     private Long userId;
 
-    // 무엇을 받았는지 (RECOMMEND 또는 INTERVIEW)
+    // 무엇을 받았는지 (상황별 추천, 인기 메뉴, 면접 질문)
     @Column(nullable = false, length = 20)
     private String kind;
 
@@ -100,7 +101,7 @@ public class PresetCopy {
         return userId;
     }
 
-    // 어떤 종류(RECOMMEND 또는 INTERVIEW)인지 돌려줘요.
+    // 어떤 종류인지 돌려줘요.
     public String getKind() {
         return kind;
     }
