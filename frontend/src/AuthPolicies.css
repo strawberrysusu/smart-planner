@@ -1,0 +1,29 @@
+.auth-policies {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.auth-policies a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  color: var(--text-sub);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  word-break: keep-all;
+}
+
+.auth-policies a:hover,
+.auth-policies a:focus-visible {
+  color: var(--accent);
+}
+
+.auth-policies a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 4px;
+}

@@ -14,7 +14,7 @@
 // [사이트에서 언제 실행되나요]
 // 주소는 전부 /api/auth/google 로 시작해요. 화면 코드(frontend/src/GoogleAuth.tsx, api.ts)에서 확인했어요.
 // - 로그인 화면이 열릴 때: GET /config 로 Google 로그인을 쓸 수 있는지 물어요.
-// - Google 버튼을 누르면: POST /nonce 로 일회용 확인 글자를 받고, Google 팝업에서 계정을 고르면
+// - Google 버튼을 준비할 때: POST /nonce 로 일회용 확인 글자를 받고, Google 팝업에서 계정을 고르면
 //   POST /login 으로 신분증을 보내요. (로그인 화면의 로그인 유지 체크 값도 같이 가요.)
 // - 설정 화면에서 Google 계정 연결하기를 누르면: GET /status 로 이미 연결됐는지 보고,
 //   POST /nonce 와 POST /link 가 차례로 불려요.
@@ -167,12 +167,13 @@ public class GoogleAuthController {
     // status 의 답 양식: linked = 지금 로그인한 회원에게 Google 계정이 이미 연결돼 있는지
     record LinkStatus(boolean linked) {}
     // nonce 요청 양식: purpose 는 "login"(로그인), "link"(같은 이메일 연결), "pair"(두 아이디 연동)예요.
-    record NonceRequest(String purpose) {}
+    record NonceRequest(String purpose, Boolean prepare) {}
     // nonce 의 답 양식: 서버가 만든 일회용 확인 글자 하나예요.
     record NonceResponse(String nonce) {}
     // login 과 link 가 받는 양식: credential = Google 신분증, rememberMe = "이 기기에서 로그인 유지" 체크 값
     // (체크 안 한 채 값이 비어 올 수도 있어서 true/false 가 아닌 Boolean 이에요)
-    record Submission(String credential, Boolean rememberMe) {
+    record Submission(String credential, Boolean rememberMe, String preparedNonce) {
+        Submission(String credential, Boolean rememberMe) { this(credential, rememberMe, null); }
         // 이 양식을 로그에 찍어도 신분증이 글자로 새지 않도록, 늘 같은 문장으로 바꿔 둬요.
         @Override public String toString() { return "Google submission [redacted]"; }
     }
@@ -211,7 +212,7 @@ public class GoogleAuthController {
     // [하는 일] 일회용 확인 글자(nonce)를 만들어서 이 세션에 맡겨 두고, 그 글자를 화면에 알려 줘요.
     //   화면은 이 글자를 Google 팝업에 넘기고, Google 은 그 글자를 신분증 안에 넣어서 돌려줘요.
     //   그래서 login 이나 link 가 올 때 "내가 방금 준 글자가 신분증 안에 들어 있나"를 볼 수 있어요.
-    // [언제 불리나요] Google 버튼을 눌렀을 때 POST /api/auth/google/nonce 로 불려요.
+    // [언제 불리나요] Google 버튼을 준비할 때 POST /api/auth/google/nonce 로 불려요.
     //   로그인하지 않은 사람도 부를 수 있어요. 단, 연결용("link", "pair")은 로그인한 사람만 받을 수 있어요.
     // [받는 것] body = 용도(purpose). "login", "link" 또는 "pair"
     // [돌려주는 것] 잘 됐을 때 200 과 nonce. 너무 자주 불렀으면 429, 로그인 상태가 용도와 안 맞으면 409,
@@ -233,7 +234,8 @@ public class GoogleAuthController {
             // 이미 로그인한 사람이 로그인용 글자를 달라고 하면 409 로 돌려보내요. 다른 탭에서 계정이 바뀐 경우예요.
             if (!anonymous(req)) return accountChanged();
             // 로그인용 nonce 를 만들어 세션에 맡기고 답해요. getSession() 은 세션이 없으면 새로 만들어요.
-            return ResponseEntity.ok(new NonceResponse(nonces.issue(req.getSession(), Purpose.LOGIN, null)));
+            return ResponseEntity.ok(new NonceResponse(Boolean.TRUE.equals(body.prepare())
+                    ? nonces.prepareLogin(req.getSession()) : nonces.issue(req.getSession(), Purpose.LOGIN, null)));
         }
         // 4단계. 로그인용도 연결용도 아니면 400 으로 돌려보내요. (문법) ! 는 "아니다"예요.
         boolean pair = body != null && "pair".equals(body.purpose());
@@ -529,7 +531,12 @@ public class GoogleAuthController {
     // [돌려주는 것] 확인을 마친 Google 신원(번호와 확인된 이메일). 하나라도 어긋나면 401 예외가 나요.
     private VerifiedGoogleIdentity verify(Submission body, HttpSession session, Purpose purpose, Long owner) {
         // 오래된 연동 탭이 최신 탭의 인증까지 지우지 않도록 연동은 서명과 nonce가 일치할 때만 소모해요.
-        Challenge expected = purpose == Purpose.PAIR ? null : nonces.take(session, purpose, owner);
+        Challenge expected = null;
+        if (purpose == Purpose.LOGIN && body != null && body.preparedNonce() != null) {
+            expected = nonces.takePrepared(session, body.preparedNonce());
+        } else if (purpose != Purpose.PAIR) {
+            expected = nonces.take(session, purpose, owner);
+        }
         // 2단계. 신분증이 없거나 비었거나 너무 길면(GoogleCredentialVerifier.MAX_LENGTH) 401 이에요.
         // (문법) || 는 "또는"이에요. 하나라도 맞으면 전체가 맞아요.
         if (body == null || body.credential() == null || body.credential().isBlank()

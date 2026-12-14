@@ -230,11 +230,11 @@ export function googleStatus() {
 }
 
 export function googleNonce(purpose: GooglePurpose) {
-  return api<{ nonce: string }>('POST', '/api/auth/google/nonce', { purpose })
+  return api<{ nonce: string }>('POST', '/api/auth/google/nonce', purpose === 'login' ? { purpose, prepare: true } : { purpose })
 }
 
-export function googleLogin(credential: string, rememberMe: boolean) {
-  return api<User>('POST', '/api/auth/google/login', { credential, rememberMe })
+export function googleLogin(credential: string, rememberMe: boolean, preparedNonce?: string) {
+  return api<User>('POST', '/api/auth/google/login', { credential, rememberMe, preparedNonce })
 }
 
 export function googleChoose(choiceTicket: string, account: GoogleAccountChoice, rememberMe: boolean) {

@@ -115,7 +115,9 @@ public class WebConfig implements WebMvcConfigurer {
     // 세션 없이 부를 수 있는 주소 목록이에요. 단어 학습 코드 교환은 서버 인증을 따로 검사해요.
     // 이 주소들은 아래에서 문지기 2, 3, 4 의 검사 대상에서 빠져요.
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
-    private static final String[] PUBLIC_AUTH = { "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
+    private static final String[] PUBLIC_AUTH = { "/api/auth/password-reset/config",
+            "/api/auth/password-reset/request", "/api/auth/password-reset/confirm",
+            "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
             "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 
