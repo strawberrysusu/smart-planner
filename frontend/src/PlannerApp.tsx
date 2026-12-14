@@ -1988,7 +1988,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
             {featurePanel === 'team' && (
               <button type="button" className="feature-close" onClick={closeFeaturePanel}>
-                닫기
+                돌아가기
               </button>
             )}
           </div>

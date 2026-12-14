@@ -48,11 +48,11 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuPro
   const backToSettings = () => setView('menu')
 
   if (view === 'account') return <AccountSettings onMeChange={onMeChange} onBack={backToSettings} />
-  if (view === 'interview') return <InterviewPage onBack={backToSettings} backLabel="설정" />
+  if (view === 'interview') return <InterviewPage onBack={backToSettings} />
 
   return (
     <section className="settings-menu" aria-labelledby="settings-title">
-      <button type="button" autoFocus className="back-link" onClick={onBack}>메뉴</button>
+      <button type="button" autoFocus className="back-link" onClick={onBack}>돌아가기</button>
       <h1 id="settings-title">설정</h1>
       <button type="button" className="settings-row" onClick={() => setView('account')}>
         <span className="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
@@ -164,7 +164,7 @@ function AccountSettings({ onMeChange, onBack }: Props) {
       <div className="page-head">
         <div className="page-head-stack">
           <button type="button" autoFocus className="back-link" onClick={onBack}>
-            설정
+            돌아가기
           </button>
           <h1>계정 및 달력 설정</h1>
         </div>

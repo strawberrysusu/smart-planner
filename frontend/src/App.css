@@ -1597,7 +1597,7 @@ a.menu-item {
   box-shadow: 0 4px 14px rgba(22, 24, 29, 0.2);
 }
 
-/* 기능 패널 위쪽의 "닫기" 버튼 자리를 비워 둔다 */
+/* 기능 패널 위쪽의 "돌아가기" 버튼 자리를 비워 둔다 */
 .feature-shell .page-head {
   padding-right: 104px;
 }
