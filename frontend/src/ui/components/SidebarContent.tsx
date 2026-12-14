@@ -12,6 +12,7 @@
 // onClick={() => ...} 안의 함수는 화면을 그릴 때 준비했다가 실제 버튼을 눌렀을 때 실행해요.
 
 import React, { useMemo, useState } from 'react';
+import { ddayBadgeClass, getDDay } from '../../dday';
 import { getKoreanDay } from '../../krCalendarDays';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { useSeoulToday } from './useSeoulClock';
@@ -430,6 +431,14 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   // 3개 중 2개 완료라면 2 ÷ 3 × 100을 반올림해 67%예요. 0개라면 나눗셈을 시도하지 않고 0%로 둬요.
                   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
                   const active = activeListFilter === list.id;
+                  // 이 목록에서 가장 가까운 마감일과 그 할 일. 마감이 없는 목록은 nextDue가 undefined예요.
+                  const nextDue = listTasks
+                    .filter((t) => !t.completed && t.dueDate)
+                    .map((t) => t.dueDate as string)
+                    .sort((a, b) => a.localeCompare(b))[0];
+                  const nextTask = nextDue
+                    ? listTasks.find((t) => !t.completed && t.dueDate === nextDue)
+                    : undefined;
                   const barTint =
                     list.color === 'tertiary'
                       ? 'bg-light-tertiary dark:bg-dark-tertiary'
@@ -465,6 +474,22 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                           style={{ width: `${pct}%` }}
                         />
                       </div>
+                      {nextDue && nextTask && (() => {
+                        const dday = getDDay(nextDue);
+                        return (
+                          <div className="flex items-center gap-1 min-w-0 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            <span
+                              className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${ddayBadgeClass(
+                                dday.tone
+                              )}`}
+                              title={dday.caption}
+                            >
+                              {dday.label}
+                            </span>
+                            <span className="truncate">{nextTask.title}</span>
+                          </div>
+                        );
+                      })()}
                     </button>
                   );
                 })}

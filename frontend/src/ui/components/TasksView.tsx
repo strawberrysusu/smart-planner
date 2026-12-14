@@ -6,13 +6,14 @@
 // ① '내 업무'에서 '면접 준비' 앞의 동그라미를 누르면 onToggleTask에 그 할 일의 번호가 넘어가요.
 // ② PlannerApp.tsx의 handleToggleTask가 맞는 번호의 completed만 뒤집어요.
 // ③ 바뀐 tasks가 이 화면으로 다시 들어오면 완료율이 바뀌고 그 항목은 '완료됨' 묶음으로 옮겨져요.
-// ④ 같은 계정과 브라우저에서 다시 읽을 수 있도록 plannerStorage.ts가 암호화해서 보관해요. 이 기능은 서버에 저장하지 않아요.
+// ④ PlannerApp.tsx가 /api/tasks 로 서버에 저장하고, 이 기기에는 서버에 닿지 못할 때를 대비한 대비본만 남겨요.
 //
 // 처음에는 displayedLists(어떤 목록인가), scopedTasks(어떤 일인가), overallStats(몇 개를 끝냈나)를
 // 먼저 읽고 return 아래에서 실제 버튼을 찾아가세요. 빠른 추가와 자세한 입력 창은 서로 다른 함수를 불러요.
 
 import React, { useMemo, useState } from 'react';
 import { useSeoulToday } from './useSeoulClock';
+import { ddayBadgeClass, getDDay } from '../../dday';
 import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
 
@@ -97,6 +98,21 @@ export const TasksView: React.FC<TasksViewProps> = ({
       .reduce((acc, t) => acc + t.spoons, 0);
     return { total, done, percent, remainingDrain };
   }, [scopedTasks]);
+
+  // 마감이 지났거나 오늘/3일 안에 끝내야 하는 할 일 수. 할 일 화면 위쪽에 요약해 보여 줘요.
+  const deadlineSummary = useMemo(() => {
+    let overdue = 0;
+    let dueToday = 0;
+    let soon = 0;
+    for (const task of scopedTasks) {
+      if (task.completed || !task.dueDate) continue;
+      const { tone } = getDDay(task.dueDate, today);
+      if (tone === 'overdue') overdue += 1;
+      else if (tone === 'today') dueToday += 1;
+      else if (tone === 'soon') soon += 1;
+    }
+    return { overdue, today: dueToday, soon };
+  }, [scopedTasks, today]);
 
   // Enter와 빠른 추가 버튼이 함께 쓰는 동작이에요. 공백뿐이면 멈추고 제목이 있으면 부모에게 목록 번호와 제목을 넘겨요.
   // ...prev로 다른 목록의 값을 살리고 [listId]에 해당하는 입력만 비우고 닫아요.
@@ -210,6 +226,39 @@ export const TasksView: React.FC<TasksViewProps> = ({
             남은 부하 +{formatSpoonCount(overallStats.remainingDrain)} 스푼
           </span>
         </div>
+
+        {/* 마감 D-day 요약: 지난 마감, 오늘 마감, 3일 안 마감을 한눈에 보여 줘요 */}
+        {(deadlineSummary.overdue > 0 || deadlineSummary.today > 0 || deadlineSummary.soon > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="마감 임박 요약">
+            {deadlineSummary.overdue > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  notification_important
+                </span>
+                마감 지남
+                <span className="font-mono tabular-nums">{deadlineSummary.overdue}</span>
+              </span>
+            )}
+            {deadlineSummary.today > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  today
+                </span>
+                오늘 마감 (D-DAY)
+                <span className="font-mono tabular-nums">{deadlineSummary.today}</span>
+              </span>
+            )}
+            {deadlineSummary.soon > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-secondary-soft dark:bg-dark-secondary-soft text-light-on-secondary-soft dark:text-dark-on-secondary-soft font-label text-label-sm">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  upcoming
+                </span>
+                3일 안 마감
+                <span className="font-mono tabular-nums">{deadlineSummary.soon}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* 보여 줄 목록이 없으면 안내와 전체 보기 버튼을, 그 외에는 목록별 카드를 만들어요. */}
@@ -315,6 +364,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <input
                         type="text"
                         autoFocus
+                        maxLength={200}
                         value={quickInputs[list.id] || ''}
                         onChange={(e) =>
                           setQuickInputs((prev) => ({ ...prev, [list.id]: e.target.value }))
@@ -418,7 +468,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     const subPercent = subTotal === 0 ? 0 : Math.round((subDone / subTotal) * 100);
                     // ??는 왼쪽에 값이 없을 때만 오른쪽을 써요. 처음에 단계가 있으면 펼치고, 직접 접어 false를 저장했다면 접힌 채예요.
                     const isSubOpen = expandedSubtasks[task.id] ?? subTotal > 0;
-                    const isTodayDue = task.dueDate === today;
 
                     return (
                       <div
@@ -476,20 +525,25 @@ export const TasksView: React.FC<TasksViewProps> = ({
                             </p>
                           )}
 
-                          {/* 마감일이 오늘이면 날짜 대신 '오늘'이라고 써요. 회복은 음수, 소모는 양수로 기록한 스푼을 옆에 붙여요. */}
+                          {/* 마감일은 D-day 배지와 날짜를 함께 보여 줘요. 회복은 음수, 소모는 양수로 기록한 스푼을 옆에 붙여요. */}
                           <div className="flex items-center flex-wrap gap-1.5 font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                            {task.dueDate && (
-                              <span
-                                className={
-                                  isTodayDue
-                                    ? 'text-light-primary dark:text-dark-primary font-semibold'
-                                    : ''
-                                }
-                              >
-                                {isTodayDue ? '오늘' : formatMonthDay(task.dueDate)}
-                              </span>
-                            )}
-                            {task.dueDate && <span aria-hidden="true">·</span>}
+                            {task.dueDate && (() => {
+                              const dday = getDDay(task.dueDate, today);
+                              return (
+                                <>
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${ddayBadgeClass(
+                                      dday.tone
+                                    )}`}
+                                    title={dday.caption}
+                                  >
+                                    {dday.label}
+                                  </span>
+                                  <span>{formatMonthDay(task.dueDate)}</span>
+                                  <span aria-hidden="true">·</span>
+                                </>
+                              );
+                            })()}
                             <span
                               className={
                                 task.spoons < 0
@@ -642,6 +696,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     type="text"
                     required
                     autoFocus
+                    maxLength={50}
                     value={newListTitle}
                     onChange={(e) => setNewListTitle(e.target.value)}
                     placeholder="목록 이름 (예: 디자인 팀)"

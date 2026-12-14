@@ -37,6 +37,8 @@ package com.planner.notification;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -54,15 +56,20 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "planner.reminders.enabled", havingValue = "true", matchIfMissing = true)
 public class ReminderJob {
 
+    private static final Logger log = LoggerFactory.getLogger(ReminderJob.class);
+
     // 실제 일을 하는 주방(서비스)이에요. 이 시계는 주방을 깨우기만 해요.
     private final ReminderService reminderService;
+    // 마감이 가까운 할 일의 알림을 만드는 곳이에요. 일정 알림과 따로 불러요.
+    private final TaskReminderService taskReminderService;
     // 지금이 몇 시인지 알려 주는 시계예요. 직접 시스템 시간을 읽지 않고 이 시계를 받아 쓰면
     // 테스트에서 가짜 시각을 끼울 수 있어요.
     private final Clock clock;
 
-    // 스프링이 두 객체를 찾아서 넣어 줘요(생성자 주입). 받은 것을 위의 칸에 보관해요.
-    public ReminderJob(ReminderService reminderService, Clock clock) {
+    // 스프링이 세 객체를 찾아서 넣어 줘요(생성자 주입). 받은 것을 위의 칸에 보관해요.
+    public ReminderJob(ReminderService reminderService, TaskReminderService taskReminderService, Clock clock) {
         this.reminderService = reminderService;
+        this.taskReminderService = taskReminderService;
         this.clock = clock;
     }
 
@@ -74,8 +81,20 @@ public class ReminderJob {
     // zone = "Asia/Seoul" 은 한국 시간 기준으로 재라는 뜻이에요.
     @Scheduled(cron = "0 * * * * *", zone = "Asia/Seoul")
     public void run() {
-        // 지금 시각(한국 시간)을 재서 ReminderService 에 넘기고, 알릴 때가 된 일정 처리를 맡겨요.
-        reminderService.sendDueReminders(LocalDateTime.now(clock));
+        // 지금 시각(한국 시간)을 한 번만 재서 두 서비스에 넘겨요.
+        LocalDateTime now = LocalDateTime.now(clock);
+        // 한쪽이 크게 실패해도 다른 쪽 알림은 이번 분에 그대로 나가게 따로 불러요.
+        // (한 할 일·일정에서 생긴 문제는 각 서비스가 스스로 건너뛰고, 여기까지 오는 것은 DB 같은 큰 문제예요)
+        try {
+            reminderService.sendDueReminders(now);
+        } catch (RuntimeException e) {
+            log.warn("일정 알림을 처리하지 못했습니다.", e);
+        }
+        try {
+            taskReminderService.sendDueTaskReminders(now);
+        } catch (RuntimeException e) {
+            log.warn("할 일 마감 알림을 처리하지 못했습니다.", e);
+        }
     }
 
 }

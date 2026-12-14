@@ -2,10 +2,12 @@
 // 할 일 탭에서 '새 할 일'이나 기존 할 일 제목을 눌렀을 때 열리는 창이에요.
 // 예를 들어 '면접 준비'를 쓰고 세부 단계에 '기업 조사'를 추가한 뒤 저장해 보세요.
 // 첫 입력은 title에, 단계 목록은 subtasks에 들어가요. handleSubmit이 둘을 묶어서 onSave에 넘겨요.
-// 이 함수는 PlannerApp.tsx의 handleSaveTask와 연결돼요. 현재 할 일은 이 사이트의 브라우저 저장소에 보관해요.
+// 이 함수는 PlannerApp.tsx의 handleSaveTask와 연결돼요. 할 일은 서버 /api/tasks 에 저장되고,
+// 이 기기에는 서버에 닿지 못할 때를 대비한 대비본만 남겨요.
 // 서버 계정에 저장되는 달력 일정 창은 EventModal.tsx예요. 저장 방식이 궁금하면 두 파일의 onSave를 비교해 보세요.
 
 import React, { useState } from 'react';
+import { ddayBadgeClass, getDDay } from '../../dday';
 import { LAYER_CONFIGS } from '../data/seedEvents';
 import { type EnergyLayer, type TaskItem, type TaskList, type TaskSubtask } from '../types/calendar';
 
@@ -158,6 +160,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 type="text"
                 required
                 autoFocus
+                maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="예: 주간 스프린트 회의록 정리"
@@ -226,6 +229,21 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 onChange={(e) => setDueDate(e.target.value)}
                 className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md disabled:opacity-50"
               />
+              {hasDueDate && dueDate && (() => {
+                const dday = getDDay(dueDate);
+                return (
+                  <p className="m-0 flex items-center gap-1.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span
+                      className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${ddayBadgeClass(
+                        dday.tone
+                      )}`}
+                    >
+                      {dday.label}
+                    </span>
+                    <span>{dday.caption}</span>
+                  </p>
+                );
+              })()}
             </div>
           </div>
 
@@ -323,6 +341,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
               {/* 여기서 Enter는 큰 할 일 전체를 제출하지 않게 막고 세부 단계 한 개만 추가해요. 아직 최종 저장 전이에요. */}
               <input
                 type="text"
+                maxLength={120}
                 value={newSubtaskTitle}
                 onChange={(e) => setNewSubtaskTitle(e.target.value)}
                 onKeyDown={(e) => {

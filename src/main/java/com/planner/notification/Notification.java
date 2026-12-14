@@ -126,12 +126,22 @@ public class Notification {
     protected Notification() {
     }
 
+    // 어느 할 일의 마감 알림인지 번호로 적어 둬요. 일정 알림이면 비어 있어요(null).
+    // 일정 알림은 scheduleId로, 할 일 마감 알림은 taskId로 어떤 대상의 알림인지 구분해요.
+    private Long taskId;
+
     // 위 reminder 메서드와 자동 테스트가 쓰는 생성자예요. this.userId는 카드의 칸이고,
     // 오른쪽 userId는 호출한 곳에서 넘긴 값이에요. 같은 이름을 구분할 때 this를 써요.
     // 받은 네 값을 위의 칸에 넣어요. id 는 DB 가 붙이고, readAt 은 비워 둬서 "안 읽음"으로 시작해요.
     public Notification(Long userId, Long scheduleId, String message, LocalDateTime createdAt) {
+        this(userId, scheduleId, null, message, createdAt);
+    }
+
+    // 할 일 마감 알림처럼 일정이 아닌 대상의 알림을 만들 때 써요. taskId에 그 할 일 번호를 넣어요.
+    public Notification(Long userId, Long scheduleId, Long taskId, String message, LocalDateTime createdAt) {
         this.userId = userId;
         this.scheduleId = scheduleId;
+        this.taskId = taskId;
         this.message = message;
         this.createdAt = createdAt;
     }
@@ -151,6 +161,11 @@ public class Notification {
     // 일정 번호를 읽어요. 알림 자체의 번호인 getId()와 구분해요.
     public Long getScheduleId() {
         return scheduleId;
+    }
+
+    // 할 일 번호를 읽어요. 일정 알림이면 null 이에요.
+    public Long getTaskId() {
+        return taskId;
     }
 
     // 알림 문장을 읽어요.
