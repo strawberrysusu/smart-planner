@@ -11,8 +11,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { getCurrentUserId, googleConfig, googleConfirm, googleLink, googleLogin, googleNonce, googleSignup, googleStatus,
-  type ApiResult, type GoogleLinkChallenge, type GoogleSignupChallenge, type User } from './api'
+import { getCurrentUserId, googleChoose, googleConfig, googleConfirm, googleLink, googleLogin, googleNonce, googleSignup, googleStatus,
+  type ApiResult, type GoogleAccountChoice, type User } from './api'
 import { loadGoogleIdentity, renderGooglePopup } from './googleIdentity'
 import { GoogleEntryButton, UnavailableGoogleLogin } from './GoogleLoginEntry'
 
@@ -22,7 +22,7 @@ export type GoogleLoginState = 'idle' | 'sending' | 'confirm' | 'confirming'
 type Props = { purpose: 'login'; rememberMe: boolean; onLoggedIn: (user: User) => void; onLoginState: (state: GoogleLoginState, focus?: 'email') => boolean }
   | { purpose: 'link'; userId: number }
 type Stage = GoogleLoginState | 'preparing' | 'ready' | 'error' | 'linked'
-type Challenge = (GoogleLinkChallenge | GoogleSignupChallenge) & { seq: number }
+type Challenge = NonNullable<ApiResult<User>['challenge']> & { seq: number }
 
 function loggedInUser(result: ApiResult<User>) {
   const user = result.data
@@ -126,7 +126,7 @@ export default function GoogleAuth(props: Props) {
         context.onLoginState('idle')
         const user = loggedInUser(result)
         if (user) context.onLoggedIn(user)
-        else fail(result.code === 'GOOGLE_LINK_REQUIRED' || result.code === 'GOOGLE_SIGNUP_REQUIRED'
+        else fail(result.code === 'GOOGLE_LINK_REQUIRED' || result.code === 'GOOGLE_SIGNUP_REQUIRED' || result.code === 'GOOGLE_ACCOUNT_CHOICE'
           ? 'Google 인증을 다시 시작해 주세요.' : result.message || 'Google 로그인에 실패했어요.')
       } else {
         const result = await googleLink(credential)
@@ -182,6 +182,11 @@ export default function GoogleAuth(props: Props) {
     input.value = ''
   }
 
+  function chooseAccount(account: GoogleAccountChoice) {
+    if (props.purpose !== 'login' || !challenge || !('choiceTicket' in challenge)) return
+    void submitChallenge(() => googleChoose(challenge.choiceTicket, account, props.rememberMe))
+  }
+
   function signup() {
     if (props.purpose !== 'login' || !challenge || !('signupTicket' in challenge)) return
     void submitChallenge(() => googleSignup(challenge.signupTicket, props.rememberMe))
@@ -200,6 +205,8 @@ export default function GoogleAuth(props: Props) {
     if (user) {
       endConfirmation()
       props.onLoggedIn(user)
+    } else if ('choiceTicket' in challenge) {
+      endConfirmation('선택한 계정으로 로그인하지 못했어요. Google 인증을 다시 시작해 주세요.')
     } else if ('signupTicket' in challenge) {
       const reason = result.code === 'GOOGLE_SIGNUP_EXPIRED' ? '가입 확인 시간이 지났어요.'
         : result.code === 'GOOGLE_SIGNUP_CONFLICT' ? '이미 가입된 계정이 있어요.'
@@ -227,6 +234,25 @@ export default function GoogleAuth(props: Props) {
   if (!clientId) return link ? null : <UnavailableGoogleLogin hint={clientId === null ? 'Google 로그인 사용 여부를 확인하고 있어요.' : '지금은 Google 로그인을 사용할 수 없어요. 이메일로 로그인해 주세요.'} />
   if (challenge && !link) {
     const sending = stage === 'confirming'
+    if ('choiceTicket' in challenge) {
+      return (
+        <section ref={section} tabIndex={-1} className="google-auth" aria-label="Google 로그인" aria-describedby="google-choice-help">
+          <p id="google-choice-help">연동된 두 계정 중 로그인할 계정을 선택해 주세요. 일정과 팀은 계정마다 달라요.</p>
+          <div style={{ display: 'grid', gap: 16 }}>
+            <div style={{ display: 'grid', gap: 6 }}>
+              <strong id="google-alternate-email" style={{ overflowWrap: 'anywhere' }}><bdi>{challenge.alternateEmail}</bdi></strong>
+              <button type="button" aria-describedby="google-alternate-email" disabled={sending} onClick={() => chooseAccount('alternate')}>기존 아이디로 로그인</button>
+            </div>
+            <div style={{ display: 'grid', gap: 6 }}>
+              <strong id="google-primary-email" style={{ overflowWrap: 'anywhere' }}><bdi>{challenge.email}</bdi></strong>
+              <button type="button" className="btn-secondary" aria-describedby="google-primary-email" disabled={sending} onClick={() => chooseAccount('primary')}>Google 가입 계정으로 로그인</button>
+            </div>
+            <button type="button" className="btn-secondary" disabled={sending} onClick={() => endConfirmation()}>취소</button>
+          </div>
+          {sending && <p role="status">선택한 계정으로 로그인하고 있어요.</p>}
+        </section>
+      )
+    }
     if ('signupTicket' in challenge) {
       return (
         <section ref={section} tabIndex={-1} className="google-auth" aria-label="Google 로그인" aria-describedby="google-signup-help">
@@ -271,6 +297,7 @@ export default function GoogleAuth(props: Props) {
       <div className="google-button-host" ref={host} />
       {stage !== 'linked' && <p className="sub small">{link ? '현재 회원과 이메일이 같은 본인 Google 계정을 선택하세요. 연결해도 기존 비밀번호는 바뀌지 않아요.'
         : '기존 일정과 팀을 보려면 가입할 때 쓴 이메일을 선택하세요. 같은 이메일은 펜타스크 비밀번호로 확인한 뒤 연결할 수 있어요. 새 계정은 직접 선택해야 만들어져요.'}</p>}
+      {(link || stage === 'idle') && <p className="sub small">별도 계정은 프로필 → 기존 일정이 안 보이나요? → 다른 아이디와 연동하기를 선택하세요.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {stage === 'linked' ? <p role="status">Google 계정이 연결되어 있어요.</p> : <>
         {stage === 'preparing' && <p role="status">Google 버튼을 준비하고 있어요.</p>}

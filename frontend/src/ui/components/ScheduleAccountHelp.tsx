@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../../api'
+import { GoogleAccountPair } from './GoogleAccountPair'
+import './ScheduleAccountHelp.css'
 
 type Props = {
   email: string
@@ -8,28 +10,36 @@ type Props = {
 }
 
 type Summary = { activeCount: number; googleLinked: boolean }
-const title = '기존 일정이 안 보이나요?'
+const titles = {
+  help: '기존 일정이 안 보이나요?',
+  pair: '다른 아이디와 연동하기',
+  logout: '로그아웃할까요?',
+}
 
 export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
-  const [open, setOpen] = useState(false)
+  const [view, setView] = useState<keyof typeof titles | null>(null)
   const [summary, setSummary] = useState<Summary | null>()
-  const [leaving, setLeaving] = useState(false)
+  const [busy, setBusy] = useState(false)
   const request = useRef(0)
   const trigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const open = view !== null
 
   useLayoutEffect(() => {
     if (!open) return
     const el = dialog.current!
     el.showModal()
-    el.querySelector('h2')?.focus()
     return () => el.close()
   }, [open])
 
+  useLayoutEffect(() => {
+    dialog.current?.querySelector('h2')?.focus()
+  }, [view])
+
   async function showHelp() {
     const current = ++request.current
-    setOpen(true)
+    setView('help')
     setSummary(undefined)
     const { ok, data } = await api<Summary>('GET', '/api/calendar/account-summary', undefined, { background: true })
     if (request.current !== current) return
@@ -38,19 +48,20 @@ export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
   }
 
   function dismiss() {
-    if (leaving) return
+    if (busy) return
+    request.current++
     dialog.current?.close()
-    setOpen(false)
+    setView(null)
     trigger.current?.focus({ preventScroll: true })
   }
 
   async function switchAccount() {
-    if (leaving) return
-    setLeaving(true)
+    if (busy) return
+    setBusy(true)
     try {
       await onLogout()
     } finally {
-      setLeaving(false)
+      setBusy(false)
     }
   }
 
@@ -59,41 +70,49 @@ export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} disabled={disabled}
         className="min-h-10 self-start text-light-primary dark:text-dark-primary underline underline-offset-4"
         onClick={showHelp}>
-        <span className="text-sm font-medium">{title}</span>
+        <span className="text-sm font-medium">{titles.help}</span>
       </button>
-      {open && (
+      {view && (
         <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}
-          className="m-auto w-[min(26rem,100%-1.5rem)] max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface shadow-xl backdrop:bg-black/45"
+          className="schedule-account m-auto rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface shadow-xl backdrop:bg-black/45"
           onCancel={e => { e.preventDefault(); dismiss() }}
           onKeyDown={e => {
             e.stopPropagation()
             if (e.key === 'Escape') { e.preventDefault(); dismiss() }
           }}
           onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
-          <div className="flex flex-col gap-3 p-5 text-sm leading-relaxed break-keep [overflow-wrap:anywhere]">
-            <h2 id={titleId} tabIndex={-1} className="text-lg font-semibold outline-none">{title}</h2>
-            <div className="rounded-xl bg-light-primary-soft dark:bg-dark-primary-soft p-3">
-              <p>현재 로그인 이메일</p>
-              <bdi className="block font-semibold">{email}</bdi>
-              <p role="status" className="mt-1">
-                {summary === undefined ? '일정 수와 Google 연결 상태를 확인하고 있어요.'
-                  : summary === null ? '일정 수와 Google 연결 상태를 확인하지 못했어요.'
-                  : `이 계정의 전체 개인 일정 ${summary.activeCount}건 · Google ${summary.googleLinked ? '연결됨' : '미연결'}`}
-              </p>
-            </div>
-            {summary?.activeCount === 0 && (
-              <p>기존 계정이 맞다면 <strong>일정 도구 &gt; 휴지통</strong>도 확인해 주세요.</p>
-            )}
-            <p><strong>내 달력</strong>에서 일정이 있는 월을 열고 해당 라벨이 켜져 있는지 확인해 주세요.</p>
-            <p>위 이메일이 처음 가입한 주소와 같은지 확인해 주세요. 일정과 팀은 회원별로 저장되며, 별도 계정은 자동으로 합쳐지지 않아요.</p>
-            <p className="text-light-error dark:text-dark-error">먼저 작업을 저장해 주세요. 로그아웃하면 이 탭의 저장하지 않은 초안이 삭제되고 다른 탭도 로그아웃돼요.</p>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button type="button" className="min-h-11 rounded-full px-4 hover:underline" disabled={leaving} onClick={dismiss}>취소</button>
-              <button type="button" className="min-h-11 rounded-full px-4 py-2 bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink"
-                disabled={leaving} onClick={switchAccount}>
-                {leaving ? '로그아웃 중...' : '로그아웃 후 기존 계정으로 로그인'}
+          <div className="account-stack p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 id={titleId} tabIndex={-1} className="text-lg font-semibold outline-none">{titles[view]}</h2>
+              <button type="button" className="account-close" aria-label="도움말 닫기" disabled={busy} onClick={dismiss}>
+                <span className="material-symbols-outlined" aria-hidden="true">close</span>
               </button>
             </div>
+            {view === 'help' && <>
+              <div className="account-note">
+                <p>현재 로그인 이메일</p>
+                <bdi className="block font-semibold">{email}</bdi>
+                <p role="status" className="mt-1">
+                  {summary === undefined ? '일정 수와 Google 연결 상태를 확인하고 있어요.'
+                    : summary === null ? '일정 수와 Google 연결 상태를 확인하지 못했어요.'
+                    : `이 계정의 전체 개인 일정 ${summary.activeCount}건 · Google ${summary.googleLinked ? '연결됨' : '미연결'}`}
+                </p>
+              </div>
+              <p>Google로 새로 가입했다면 기존 펜타스크 계정을 연동해 일정을 열 수 있어요.</p>
+              <button type="button" className="account-action" onClick={() => setView('pair')}>{titles.pair}</button>
+              <button type="button" className="account-action account-secondary" onClick={() => setView('logout')}>
+                로그아웃 후 기존 계정으로 로그인
+              </button>
+              <p className="account-hint">기존 계정이 맞다면 <strong>내 달력</strong>의 월과 라벨을 확인해 주세요.{summary?.activeCount === 0 && <> <strong>일정 도구 &gt; 휴지통</strong>도 확인할 수 있어요.</>}</p>
+            </>}
+            {view === 'pair' && <GoogleAccountPair key={email} email={email} onBusy={setBusy} onBack={() => setView('help')} />}
+            {view === 'logout' && <>
+              <p>먼저 작업을 저장해 주세요. 로그아웃하면 이 탭의 저장하지 않은 초안이 삭제되고 다른 탭도 로그아웃돼요.</p>
+              <button type="button" className="account-action" disabled={busy} onClick={switchAccount}>
+                {busy ? '로그아웃 중...' : '로그아웃'}
+              </button>
+              <button type="button" className="account-back" disabled={busy} onClick={() => setView('help')}>취소</button>
+            </>}
           </div>
         </dialog>
       )}

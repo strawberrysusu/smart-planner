@@ -21,7 +21,7 @@ Google Auth Platform의 **웹 애플리케이션** 유형 OAuth 클라이언트 
 ## 순서: 기존 서버에서 안전하게 켜기
 
 1. **꺼진 상태로 앱부터 배포합니다.** 자동 배포의 DB 백업이 성공했는지, `/version.json`과 `/deploy-status.json`의 `commit`·`run`이 의도한 빌드와 같고 후자의 `state`가 `ok`인지 확인합니다. 계정 연결 데이터를 추가하는 일반 업데이트이지 **DB 새로 만들기**가 아닙니다. 아래의 공개 설정 조회가 `enabled:false`이고 이메일 화면이 열려야 합니다. 404나 HTML이면 이전 jar 또는 잘못된 프록시일 수 있습니다.
-2. **운영 Nginx 규칙을 반영합니다.** 자동 배포는 jar만 바꾸고 Nginx 파일을 복사하지 않습니다. [배포 순서서의 백업·교체 절차](deploy.md#deploy-파일을-고쳤을-때)에 따라 `deploy/nginx/smart-planner.conf`를 현재 HTTPS 사이트에 반영하고 `sudo nginx -t && sudo systemctl reload nginx`가 성공해야 다음 단계로 갑니다. HTTPS로 전환한 기존 서버에 `*.http-only.conf`를 덮어쓰지 않습니다. Google의 `nonce`·`login`·`confirm`·`signup`·`link` 모두 기존 인증 IP 제한에 포함되는지 확인합니다. 설정 조회는 제한 대상이 아닙니다.
+2. **운영 Nginx 규칙을 반영합니다.** 자동 배포는 jar만 바꾸고 Nginx 파일을 복사하지 않습니다. [배포 순서서의 백업·교체 절차](deploy.md#deploy-파일을-고쳤을-때)에 따라 `deploy/nginx/smart-planner.conf`를 현재 HTTPS 사이트에 반영하고 `sudo nginx -t && sudo systemctl reload nginx`가 성공해야 다음 단계로 갑니다. HTTPS로 전환한 기존 서버에 `*.http-only.conf`를 덮어쓰지 않습니다. Google의 `nonce`·`login`·`confirm`·`signup`·`link`·`pair`·`unpair`·`choose` 모두 기존 인증 IP 제한에 포함되는지 확인합니다. 설정 조회는 제한 대상이 아닙니다.
 3. **앱 서비스에만 공개 ID를 전달합니다.** 운영 위치는 `/home/ubuntu/smart-planner`입니다. 이곳의 실제 `compose.yml`에서 `smart-planner` 서비스의 `env_file: ./planner.env` 사용을 확인합니다. 이 구성이라면 Compose 파일 교체 없이 `planner.env`에 `GOOGLE_CLIENT_ID=본인의_공개_웹_클라이언트_ID` 한 줄만 추가·수정하면 됩니다(파일 권한 600 유지). 기존 `planner.env`를 예제로 덮어쓰거나 MySQL 설정·GitHub Secrets·프런트 빌드 변수를 변경하지 않습니다. `environment:`에 같은 키를 빈 값으로 중복 지정하거나 `.env`에만 넣으면 의도한 값이 전달되지 않을 수 있습니다.
 4. **앱만 재생성합니다.** 배포·백업·복원이 진행 중이거나 `state/hold`가 있으면 먼저 운영 순서서에 따라 해결합니다. 충돌을 막으려면 서버의 배포 디렉터리에서 기존 작업과 같은 잠금을 사용합니다. 잠금을 얻지 못하면 중단하고 나중에 다시 시도합니다.
 
@@ -68,12 +68,22 @@ curl -fsS --max-time 10 -D - -o /dev/null https://smart-planner.duckdns.org/ |
 - **켜짐 확인:** 헤더의 CSP `script-src`에 `https://accounts.google.com/gsi/client`, `style-src`에 `https://accounts.google.com/gsi/style`, `frame-src`·`connect-src`에 `https://accounts.google.com/gsi/`가 있고, COOP는 `same-origin-allow-popups`여야 합니다. 이 헤더들은 **앱 `SecurityHeadersFilter`의 소관**입니다. Nginx에서 중복 추가하면 두 CSP가 동시에 적용되어 버튼이 막힐 수 있습니다. `unsafe-inline`, `unsafe-eval`, `*.google.com`, 전역 CORS 허용, `frame-ancestors`·`X-Frame-Options` 해제로 해결하지 않습니다. 꺼진 경우에는 기존 self 중심 CSP를 유지합니다.
 - **운영:** 이메일 로그인과 Google 버튼이 보이고 계정 선택 창이 열리는지만 확인합니다. 계정은 선택하지 않습니다.
 - **허가된 테스트 환경·전용 계정:** 가입·연결·재로그인·로그인 유지, 오입력 제한, 만료·다른 세션·재사용 거부를 검증합니다.
-- **공통:** 비밀번호, `linkTicket`, `signupTicket`, ID 토큰, nonce, 쿠키를 URL·로그·스크린샷에 남기지 않습니다.
+- **공통:** 비밀번호, `linkTicket`, `signupTicket`, `choiceTicket`, ID 토큰, nonce, 쿠키를 URL·로그·스크린샷에 남기지 않습니다.
 
 ## 일정이 보이지 않는 경우
 
 - Google 로그인 직후 달력 상단, 첫 설문 또는 프로필에서 **기존 일정이 안 보이나요?**를 엽니다. 도움말을 열었을 때만 `GET /api/calendar/account-summary`로 로그인 회원의 휴지통 제외 개인 일정 수와 Google 연결 여부를 조회합니다. 다른 회원의 이메일·일정·팀을 검색하지 않습니다.
-- 전체 일정 수는 특정 월의 표시 건수가 아닙니다. 주소가 일치하면 내 달력의 월·라벨·휴지통을 확인합니다. 주소가 다르면 미저장 내용을 보관하고 직접 로그아웃한 뒤 기존 이메일로 로그인합니다. 별도 계정의 일정을 복사하거나 회원·Google 식별자를 이전하지 않습니다.
+- 전체 일정 수는 특정 월의 표시 건수가 아닙니다. 주소가 일치하면 내 달력의 월·라벨·휴지통을 확인합니다. 이미 다른 주소로 가입했다면 아래 방법으로 연동하거나, 연동을 원치 않으면 미저장 내용을 보관한 뒤 기존 이메일로 다시 로그인합니다. 별도 계정의 일정을 복사하거나 회원·Google 식별자를 이전하지 않습니다.
+
+## 이미 생성된 두 아이디 연동
+
+1. 두 계정 중 한쪽에서 모든 탭의 작업을 저장하고 **기존 일정이 안 보이나요? → 다른 아이디와 연동하기**를 엽니다. 가입해 둔 본인의 Google 계정을 다시 선택하고 기존 펜타스크 이메일·비밀번호로 확인합니다. **연동하고 기존 일정 열기**를 누르면 기존 이메일 회원으로 전환됩니다. Google 비밀번호는 받지 않습니다.
+2. Google 로그인에 성공하면 **기존 아이디로 로그인**과 **Google 가입 계정으로 로그인** 중 하나를 선택합니다. 각각 원래의 회원 번호, 일정과 팀을 사용합니다. 하나의 연동에 참여한 회원은 다른 연동에 중복 참여할 수 없습니다.
+3. 같은 메뉴에서 상대 주소를 확인하고 **연동 해제 → 연동 해제 확인**을 선택하면 추가 로그인 권한만 사라집니다. 기존 이메일 회원의 모든 세션과 로그인 유지가 무효화되며, 원래 비밀번호와 기존 Google 연결은 그대로입니다. Google 로그인을 꺼도 기존 이메일로 로그인해 해제할 수 있습니다.
+
+- 기존 테이블을 초기화하지 않습니다. 배포 전 백업을 확인하고 기존 스키마 업데이트 과정에서 `google_account_pairs` 테이블, 두 회원 외래 키 및 열별 고유 제약이 생성되는지 확인합니다. 양쪽 회원을 회원 번호 순서로 잠그고 역할이 다른 중복도 검사합니다. 일정을 옮기거나 `google_identities` 소유자를 바꾸지 않습니다.
+- `GET /api/auth/google/pair`는 로그인한 당사자의 연동만 보여 줍니다. 새 연동에는 로그인 회원에 묶인 `pair` 전용 nonce로 발급된 Google 인증과 기존 로그인 비밀번호 확인이 모두 필요합니다. `POST /api/auth/google/pair` 및 `/unpair`, 상태 조회는 화면의 회원 번호가 세션과 일치해야 합니다. 해제 시 현재 연동 번호도 일치해야 합니다.
+- 연동된 Google 원소유자의 로그인은 `409 GOOGLE_ACCOUNT_CHOICE`로 두 이메일과 선택권을 돌려줍니다. 같은 익명 세션에서 5분 안에 `POST /api/auth/google/choose`로 `{choiceTicket, account, rememberMe}`를 보냅니다. `account`는 `primary` 또는 `alternate`만 받습니다. 연동을 해제한 뒤 다시 만들어도 이전 선택권은 사용할 수 없습니다.
 
 ## 실패 시와 되돌리기
 

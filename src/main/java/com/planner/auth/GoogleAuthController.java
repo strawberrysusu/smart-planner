@@ -99,6 +99,7 @@ public class GoogleAuthController {
     private final GoogleNonceStore nonces;
     // Google 계정으로 회원을 찾고, 없으면 만들고, 이미 있는 회원과 이어 붙이는 일을 하는 주방이에요.
     private final GoogleAccountService accounts;
+    private final GooglePairService pairs;
     // 연결용 nonce 를 줄 때, 로그인한 사람만 통과시키는 문지기 묶음이에요. WebConfig 가 만들어 줘요.
     private final GoogleLinkGuard linkGuard;
     // 로그인 유지(이 기기에서 로그인 유지) 쪽지를 만들고 확인하는 곳이에요. 쪽지는 쿠키에 적혀요.
@@ -116,7 +117,8 @@ public class GoogleAuthController {
     // (문법) new AttemptLimiter(시계, 60, 1분) 은 "1분 안에 60번까지"라는 뜻의 메모장을 새로 만들어요.
     public GoogleAuthController(GoogleLoginConfig config, GoogleCredentialVerifier verifier, GoogleNonceStore nonces,
             GoogleAccountService accounts, GoogleLinkGuard linkGuard, PersistentLoginService devices, Clock clock,
-            LoginAttemptLimiter loginAttempts) {
+            LoginAttemptLimiter loginAttempts, GooglePairService pairs) {
+        this.pairs = pairs;
         // 받은 것들을 위의 칸에 하나씩 넣어 둬요. (문법) this.config 는 "이 객체의 config 칸"이에요.
         this.config = config;
         this.verifier = verifier;
@@ -136,6 +138,16 @@ public class GoogleAuthController {
     // (문법) record 는 데이터를 담기만 하는 간단한 클래스예요. 칸 이름만 적으면 나머지는 자바가 만들어 줘요.
     //
     // config 의 답 양식: enabled = Google 로그인을 쓸 수 있는지, clientId = 우리 앱의 공개 번호
+    record PairRequest(String credential, String email, String password, Boolean rememberMe) {
+        @Override public String toString() { return "Google pair [redacted]"; }
+    }
+    record UnpairRequest(Long pairId) {}
+    record ChoiceRequest(String choiceTicket, String account, Boolean rememberMe) {
+        @Override public String toString() { return "Google choice [redacted]"; }
+    }
+    record ChoicePrompt(String code, String message, String choiceTicket, String email, String alternateEmail) {
+        @Override public String toString() { return "Google choice prompt [redacted]"; }
+    }
     record SignupConfirmation(String signupTicket, Boolean rememberMe) {
         @Override public String toString() { return "Google signup [redacted]"; }
     }
@@ -151,7 +163,7 @@ public class GoogleAuthController {
     record Config(boolean enabled, String clientId) {}
     // status 의 답 양식: linked = 지금 로그인한 회원에게 Google 계정이 이미 연결돼 있는지
     record LinkStatus(boolean linked) {}
-    // nonce 요청 양식: purpose 는 "login"(로그인하려고) 또는 "link"(계정 연결하려고)예요.
+    // nonce 요청 양식: purpose 는 "login"(로그인), "link"(같은 이메일 연결), "pair"(두 아이디 연동)예요.
     record NonceRequest(String purpose) {}
     // nonce 의 답 양식: 서버가 만든 일회용 확인 글자 하나예요.
     record NonceResponse(String nonce) {}
@@ -197,8 +209,8 @@ public class GoogleAuthController {
     //   화면은 이 글자를 Google 팝업에 넘기고, Google 은 그 글자를 신분증 안에 넣어서 돌려줘요.
     //   그래서 login 이나 link 가 올 때 "내가 방금 준 글자가 신분증 안에 들어 있나"를 볼 수 있어요.
     // [언제 불리나요] Google 버튼을 눌렀을 때 POST /api/auth/google/nonce 로 불려요.
-    //   로그인하지 않은 사람도 부를 수 있어요. 단, 연결용("link")은 로그인한 사람만 받을 수 있어요.
-    // [받는 것] body = 용도(purpose). "login" 또는 "link"
+    //   로그인하지 않은 사람도 부를 수 있어요. 단, 연결용("link", "pair")은 로그인한 사람만 받을 수 있어요.
+    // [받는 것] body = 용도(purpose). "login", "link" 또는 "pair"
     // [돌려주는 것] 잘 됐을 때 200 과 nonce. 너무 자주 불렀으면 429, 로그인 상태가 용도와 안 맞으면 409,
     //   용도가 이상하면 400, 설정이 없으면 503 이에요.
     //
@@ -221,7 +233,8 @@ public class GoogleAuthController {
             return ResponseEntity.ok(new NonceResponse(nonces.issue(req.getSession(), Purpose.LOGIN, null)));
         }
         // 4단계. 로그인용도 연결용도 아니면 400 으로 돌려보내요. (문법) ! 는 "아니다"예요.
-        if (body == null || !"link".equals(body.purpose()))
+        boolean pair = body != null && "pair".equals(body.purpose());
+        if (!pair && (body == null || !"link".equals(body.purpose())))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Google 인증 용도가 올바르지 않습니다.");
         // 5단계. 여기부터는 연결용이에요. 연결은 로그인한 사람만 할 수 있어서, 보통 API 와 같은 문지기 셋
         // (로그인 확인, 회원 번호 일치, 활동 시각 갱신)을 직접 지나가게 해요. 이 주소는 로그인 전에도
@@ -233,7 +246,7 @@ public class GoogleAuthController {
         HttpSession session = req.getSession(false);
         if (session == null || owner == null) throw GoogleCredentialVerifier.invalid();
         // 연결용 nonce 를 만들어 이 회원의 세션에 맡기고 답해요.
-        return ResponseEntity.ok(new NonceResponse(nonces.issue(session, Purpose.LINK, owner)));
+        return ResponseEntity.ok(new NonceResponse(nonces.issue(session, pair ? Purpose.PAIR : Purpose.LINK, owner)));
     }
 
     // ------------------------------------------------------------------------------
@@ -273,6 +286,13 @@ public class GoogleAuthController {
             User user;
             try {
                 user = accounts.login(identity.subject(), identity.verifiedEmail());
+                var pair = pairs.choice(user.getId());
+                if (pair != null) {
+                    var pending = nonces.begin(session, user.getId(), pair.id(), identity);
+                    return ResponseEntity.status(HttpStatus.CONFLICT).cacheControl(CacheControl.noStore())
+                            .body(new ChoicePrompt("GOOGLE_ACCOUNT_CHOICE", "사용할 아이디를 선택해 주세요.",
+                                    pending.ticket(), user.getEmail(), pair.alternate().getEmail()));
+                }
             } catch (GoogleAccountService.LinkRequired required) {
                 var link = nonces.begin(session, required.userId, identity);
                 return ResponseEntity.status(HttpStatus.CONFLICT).cacheControl(CacheControl.noStore())
@@ -291,6 +311,65 @@ public class GoogleAuthController {
         }
     }
 
+    @PostMapping("/choose")
+    public ResponseEntity<?> choose(@RequestBody ChoiceRequest body, HttpServletRequest req, HttpServletResponse res) {
+        requireEnabled();
+        if (!anonymous(req)) return accountChanged();
+        HttpSession session = req.getSession(false);
+        if (session == null || body == null) throw GooglePairService.expired();
+        synchronized (session) {
+            ensureSession(session, null);
+            if (!anonymous(req)) return accountChanged();
+            var pending = nonces.pending(session, body.choiceTicket());
+            if (pending == null || pending.pairId() == null || pending.userId() == null) throw GooglePairService.expired();
+            nonces.finish(session);
+            User user = pairs.choose(pending, body.account());
+            SessionIssuer.start(user, Boolean.TRUE.equals(body.rememberMe()), req, res, devices, clock);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(UserResponse.from(user));
+        }
+    }
+
+    @GetMapping("/pair")
+    public ResponseEntity<?> pairStatus(HttpServletRequest req) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(pairs.status(LoginSession.getUserId(req)));
+    }
+
+    @PostMapping("/pair")
+    public ResponseEntity<?> pair(@RequestBody PairRequest body, HttpServletRequest req, HttpServletResponse res) {
+        requireEnabled();
+        String ip = req.getRemoteAddr();
+        Duration wait = submitLimit.checkAndCount(ip);
+        if (wait != null) return limited(wait);
+        var actor = LoginSession.principal(req);
+        HttpSession session = req.getSession(false);
+        var identity = verify(new Submission(body.credential(), body.rememberMe()), session, Purpose.PAIR, actor.userId());
+        String email = AuthService.normalizeEmail(body.email() == null ? "" : body.email());
+        synchronized (session) {
+            ensureSession(session, actor.userId());
+            wait = loginAttempts.checkAndCount(email, ip);
+            if (wait != null) return TooManyAttempts.answer(wait, "로그인 시도가 너무 많습니다.");
+            User user = pairs.pair(actor, identity.subject(), email, body.password());
+            loginAttempts.loginSucceeded(email, ip);
+            SessionIssuer.start(user, Boolean.TRUE.equals(body.rememberMe()), req, res, devices, clock);
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(UserResponse.from(user));
+        }
+    }
+
+    @PostMapping("/unpair")
+    public ResponseEntity<?> unpair(@RequestBody UnpairRequest body, HttpServletRequest req, HttpServletResponse res) {
+        var actor = LoginSession.principal(req);
+        HttpSession session = req.getSession(false);
+        if (session == null) throw GoogleCredentialVerifier.invalid();
+        synchronized (session) {
+            ensureSession(session, actor.userId());
+            if (pairs.unpair(actor, body.pairId())) {
+                LoginSession.end(session);
+                devices.writeCookie(req, res, null);
+            }
+            return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        }
+    }
+
     @PostMapping("/signup")
     public ResponseEntity<?> signup(@RequestBody SignupConfirmation body, HttpServletRequest req, HttpServletResponse res) {
         requireEnabled();
@@ -300,7 +379,7 @@ public class GoogleAuthController {
         synchronized (session) {
             if (!anonymous(req)) return accountChanged();
             var signup = nonces.pending(session, body.signupTicket());
-            if (signup == null || signup.userId() != null) return signupExpired();
+            if (signup == null || signup.userId() != null || signup.pairId() != null) return signupExpired();
             nonces.finish(session);
             User user = accounts.signup(signup.subject(), signup.email());
             SessionIssuer.start(user, Boolean.TRUE.equals(body.rememberMe()), req, res, devices, clock);
@@ -322,7 +401,7 @@ public class GoogleAuthController {
         synchronized (session) {
             if (!anonymous(req)) return accountChanged();
             var link = nonces.pending(session, body.linkTicket());
-            if (link == null || link.userId() == null) return linkExpired();
+            if (link == null || link.userId() == null || link.pairId() != null) return linkExpired();
             String ip = req.getRemoteAddr();
             Duration wait = loginAttempts.checkAndCount(link.email(), ip);
             if (wait != null) return TooManyAttempts.answer(wait, "로그인 시도가 너무 많습니다.");

@@ -23,6 +23,8 @@ export type User = {
 
 export type GoogleLinkChallenge = { linkTicket: string; email: string }
 export type GoogleSignupChallenge = { signupTicket: string; email: string }
+export type GoogleChoiceChallenge = { choiceTicket: string; email: string; alternateEmail: string }
+export type GoogleAccountChoice = 'primary' | 'alternate'
 
 // api() 가 돌려주는 결과
 // T는 요청마다 달라질 자료형을 채울 자리예요. ApiResult<User>라면 data에 User나 null이 올 수 있어요.
@@ -31,7 +33,7 @@ export type ApiResult<T> = {
   ok: boolean // 성공했는지
   status: number // 상태 코드 (200, 401 ...). 서버에 닿지 못했으면 0
   data: T | null // 성공했을 때 서버가 준 값
-  challenge?: GoogleLinkChallenge | GoogleSignupChallenge // 기존 계정 연결 또는 새 계정 가입 확인
+  challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
   message: string // 실패했을 때 화면에 보여 줄 문장
   code: string // 실패한 까닭을 나타내는 짧은 이름 (예: ACCOUNT_CHANGED). 없으면 빈 글자
 }
@@ -206,6 +208,7 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 function isAuthPath(path: string) {
   return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
     || path === '/api/auth/google/login' || path === '/api/auth/google/confirm' || path === '/api/auth/google/signup'
+    || path === '/api/auth/google/choose'
 }
 
 // 세 값을 { email, password, rememberMe }라는 객체로 묶어요. 아래 send에서 JSON.stringify가 전송할 문자열로 바꿔요.
@@ -216,7 +219,7 @@ export function login(email: string, password: string, rememberMe: boolean) {
 
 // config는 기능 사용 가능 여부, status는 지금 회원의 연결 여부예요. nonce는 이번 로그인 또는 연결에만 쓰는 확인 값이에요.
 // login은 회원 정보를 받아 화면을 전환하고, link는 이미 로그인한 계정에 연결한 뒤 빈 응답을 받아요.
-export type GooglePurpose = 'login' | 'link'
+export type GooglePurpose = 'login' | 'link' | 'pair'
 
 export function googleConfig() {
   return api<{ enabled: boolean; clientId: string | null }>('GET', '/api/auth/google/config', undefined, { background: true })
@@ -232,6 +235,10 @@ export function googleNonce(purpose: GooglePurpose) {
 
 export function googleLogin(credential: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/google/login', { credential, rememberMe })
+}
+
+export function googleChoose(choiceTicket: string, account: GoogleAccountChoice, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/google/choose', { choiceTicket, account, rememberMe })
 }
 
 export function googleConfirm(linkTicket: string, password: string, rememberMe: boolean) {
@@ -363,9 +370,13 @@ async function send<T>(
 
   const message = pickMessage(response.status, data)
 
-  if (path === '/api/auth/google/login' && response.status === 409
-    && typeof data === 'object' && data !== null
-    && 'email' in data && typeof data.email === 'string' && /^[^@\s]+@[^@\s]+$/.test(data.email)) {
+  if (method === 'POST' && path === '/api/auth/google/login' && response.status === 409
+    && typeof data === 'object' && data !== null && 'email' in data && isGoogleEmail(data.email)) {
+    if (code === 'GOOGLE_ACCOUNT_CHOICE' && 'choiceTicket' in data && typeof data.choiceTicket === 'string' && data.choiceTicket.trim()
+      && 'alternateEmail' in data && isGoogleEmail(data.alternateEmail) && data.email.toLowerCase() !== data.alternateEmail.toLowerCase()) {
+      const challenge = { choiceTicket: data.choiceTicket, email: data.email, alternateEmail: data.alternateEmail }
+      return { ok: false, status: response.status, data: null, message, code, challenge }
+    }
     if (code === 'GOOGLE_LINK_REQUIRED' && 'linkTicket' in data && typeof data.linkTicket === 'string' && data.linkTicket.trim()) {
       const challenge = { linkTicket: data.linkTicket, email: data.email }
       return { ok: false, status: response.status, data: null, message, code, challenge }
@@ -383,8 +394,10 @@ async function send<T>(
     if (sentAs !== currentUserId) {
       return staleResult()
     }
-    // Google 연결은 1회용 증명을 쓰므로 세션만 확인하고, 새 nonce로 사용자가 재시도한다.
-    if (check === 'same' && mayRetry && path !== '/api/auth/google/link') {
+    // Google 계정 연결·해제는 세션만 확인하고 사용자가 직접 재시도한다.
+    const googleMutation = method === 'POST' && (path === '/api/auth/google/link'
+      || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair')
+    if (check === 'same' && mayRetry && !googleMutation) {
       return send<T>(method, path, body, options, false)
     }
     if (check === 'other') {
@@ -397,6 +410,10 @@ async function send<T>(
   }
 
   return { ok: false, status: response.status, data: null, message, code }
+}
+
+function isGoogleEmail(value: unknown): value is string {
+  return typeof value === 'string' && /^[^@\s]+@[^@\s]+$/.test(value)
 }
 
 // 실패했을 때 화면에 보여 줄 문장을 고른다

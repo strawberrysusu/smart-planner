@@ -16,7 +16,7 @@
 //
 // [이 파일이 확인하는 것]
 // - 설정 주소는 로그인 상태를 만들지 않고, 로그인하지 않은 사람은 나머지 주소에서 막혀요.
-// - 바꾸는 요청(nonce, login, signup, confirm, link)은 확인 표시(머리글)가 없으면 403 으로 막혀요.
+// - 바꾸는 요청(nonce, login, signup, confirm, link, pair, unpair, choose)은 확인 표시(머리글)가 없으면 403 으로 막혀요.
 // - 새 Google 계정은 같은 세션에서 가입을 선택한 뒤에만 회원이 돼요.
 // - 일회용 번호(nonce)는 만든 세션에서만, 한 번만, 5분 안에, 정해진 용도로만 통해요.
 // - 같은 이메일의 기존 회원은 비밀번호를 확인하거나 로그인 후 설정에서 연결할 수 있어요.
@@ -141,6 +141,7 @@ class GoogleAuthFlowTests {
     private static final String ME = "/api/auth/me";
     // COOKIE: 서버가 "이 기기에서 로그인 유지"를 위해 브라우저에 건네는 쪽지의 이름이에요.
     private static final String COOKIE = "PLANNER_REMEMBER";
+    private static final String PAGE_USER = "X-Planner-User";
 
     // 테스트 안에서만 쓰는 도구들을 스프링에 등록하는 클래스예요.
     // @TestConfiguration: "테스트용 설정"이라는 이름표예요. proxyBeanMethods = false 는
@@ -222,7 +223,9 @@ class GoogleAuthFlowTests {
         if (existing != null) {
             request.session(existing);
             // 연결용이면 현재 화면의 계정 번호도 머리글(X-Planner-User)에 붙여요. 서버가 화면과 세션의 계정이 같은지 맞춰 봐요.
-            if ("link".equals(purpose)) request.header("X-Planner-User", existing.getAttribute(LoginSession.USER_ID));
+            if ("link".equals(purpose) || "pair".equals(purpose)) {
+                request.header(PAGE_USER, existing.getAttribute(LoginSession.USER_ID));
+            }
         }
         // 요청을 보내고 200(잘 됐어요)이 와야 해요. andReturn() 은 결과를 손에 받아 둬요.
         MvcResult result = mvc.perform(request).andExpect(status().isOk()).andReturn();
@@ -287,13 +290,13 @@ class GoogleAuthFlowTests {
     // ------------------------------------------------------------------------------
     // 테스트: Google 인증 요청은 확인 표시가 없으면 403 이다
     // ------------------------------------------------------------------------------
-    // [지키는 약속] nonce, login, signup, confirm, link는 확인 표시(X-Requested-With 머리글)가 없으면
+    // [지키는 약속] Google 인증의 모든 POST 요청은 확인 표시(X-Requested-With 머리글)가 없으면
     //   403(허용되지 않는 요청이에요)과 "잘못된 요청입니다." 문장을 받아요.
     // [왜 이 테스트가 있나요] 다른 사이트가 사용자 몰래 요청을 보내는 일을 막는 문지기가
     //   새로 생긴 Google 주소에서도 빠지지 않았는지 확인해요.
     @Test
     void csrfHeaderIsRequiredForAllGoogleWrites() throws Exception {
-        for (String path : new String[]{"nonce", "login", "signup", "confirm", "link"}) {
+        for (String path : new String[]{"nonce", "login", "signup", "confirm", "link", "pair", "unpair", "choose"}) {
             // 머리글 없이 빈 JSON {} 만 담아 POST 를 보내요. write 도우미는 확인 표시를 자동으로 붙이므로, 표시 없는 요청을 만들려고 여기서는 쓰지 않았어요.
             mvc.perform(post(BASE + path).contentType(MediaType.APPLICATION_JSON).content("{}"))
                     // 403 이 오고 message 칸이 "잘못된 요청입니다." 와 같아야 해요.
@@ -985,5 +988,240 @@ class GoogleAuthFlowTests {
         assertAnonymous((MockHttpSession) result.getRequest().getSession(false));
         // 회원 수가 처음과 같아야 해요.
         assertThat(users.count()).isEqualTo(before);
+    }
+
+    private record PairUsers(String label, MockHttpSession google, MockHttpSession local) {
+        String alternateEmail() { return email(label + "-local"); }
+    }
+
+    private PairUsers existingUsers(String label) throws Exception {
+        var google = completeSignup(requestSignup(label), false);
+        var local = TestAccounts.signUpAndLogin(mvc, email(label + "-local"), "기존회원");
+        return new PairUsers(label, (MockHttpSession) google.getRequest().getSession(false), local);
+    }
+
+    private static MockHttpServletRequestBuilder as(MockHttpSession session, MockHttpServletRequestBuilder request) {
+        return request.session(session).header(PAGE_USER, session.getAttribute(LoginSession.USER_ID));
+    }
+
+    private static MockHttpServletRequestBuilder pair(String credential, String email, String password) {
+        return write("pair", """
+                {"credential":"%s","email":"%s","password":"%s","rememberMe":true}
+                """.formatted(credential, email, password));
+    }
+
+    private String pairCredential(MockHttpSession session, String label) throws Exception {
+        return verified(label, issue("pair", session).nonce());
+    }
+
+    private MockHttpSession createPair(PairUsers accounts, MockHttpSession current) throws Exception {
+        Object id = accounts.local().getAttribute(LoginSession.USER_ID);
+        var request = pair(pairCredential(current, accounts.label()), accounts.alternateEmail(), PASSWORD);
+        var result = mvc.perform(as(current, request)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id)).andExpect(jsonPath("$.email").value(accounts.alternateEmail())).andReturn();
+        var next = (MockHttpSession) result.getRequest().getSession(false);
+        assertThat(current.isInvalid()).isTrue();
+        assertThat(next.getId()).isNotEqualTo(current.getId());
+        mvc.perform(get(ME).session(next)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        return next;
+    }
+
+    private long assertPair(MockHttpSession session, String role, String otherEmail) throws Exception {
+        var result = mvc.perform(as(session, get(BASE + "pair"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.linked").value(true)).andExpect(jsonPath("$.role").value(role))
+                .andExpect(jsonPath("$.otherEmail").value(otherEmail)).andExpect(jsonPath("$.pairId").isNumber()).andReturn();
+        Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.pairId");
+        return id.longValue();
+    }
+
+    private static MockHttpServletRequestBuilder unpair(long id) {
+        return write("unpair", "{\"pairId\":" + id + "}");
+    }
+
+    private record PendingChoice(MockHttpSession session, String ticket) {}
+
+    private PendingChoice requestChoice(PairUsers accounts) throws Exception {
+        var login = issue("login", null);
+        var result = mvc.perform(submit(verified(accounts.label(), login.nonce()), true).session(login.session()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GOOGLE_ACCOUNT_CHOICE"))
+                .andExpect(jsonPath("$.email").value(email(accounts.label())))
+                .andExpect(jsonPath("$.alternateEmail").value(accounts.alternateEmail()))
+                .andExpect(jsonPath("$.choiceTicket").isNotEmpty()).andReturn();
+        assertThat(result.getResponse().getCookie(COOKIE)).isNull();
+        assertAnonymous(login.session());
+        return new PendingChoice(login.session(), JsonPath.read(result.getResponse().getContentAsString(), "$.choiceTicket"));
+    }
+
+    private static MockHttpServletRequestBuilder choose(String ticket, String account, boolean remember) {
+        return write("choose", """
+                {"choiceTicket":"%s","account":"%s","rememberMe":%s}
+                """.formatted(ticket, account, remember));
+    }
+
+    private void assertChoiceDenied(MockHttpSession session, String ticket) throws Exception {
+        var result = mvc.perform(choose(ticket, "alternate", true).session(session)).andExpect(status().isConflict()).andReturn();
+        assertThat(result.getResponse().getCookie(COOKIE)).isNull();
+        assertAnonymous(session);
+    }
+
+    private MvcResult chooseAccount(PairUsers accounts, String role, Object id, boolean remember) throws Exception {
+        var pending = requestChoice(accounts);
+        var result = mvc.perform(choose(pending.ticket(), role, remember).session(pending.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id)).andReturn();
+        assertThat(pending.session().isInvalid()).isTrue();
+        var session = (MockHttpSession) result.getRequest().getSession(false);
+        mvc.perform(get(ME).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        assertChoiceDenied(new MockHttpSession(), pending.ticket());
+        return result;
+    }
+
+    @Test
+    void pairingKeepsBothUserIdsAndPrivateCalendarsSeparateAndUnpairRevokesAlternateAccess() throws Exception {
+        var accounts = existingUsers("pair-calendars");
+        var stranger = TestAccounts.signUpAndLogin(mvc, email("pair-unrelated"), "다른회원");
+        Object googleId = accounts.google().getAttribute(LoginSession.USER_ID);
+        Object localId = accounts.local().getAttribute(LoginSession.USER_ID);
+        assertThat(googleId).isNotEqualTo(localId);
+        long count = users.count();
+        mvc.perform(post("/api/schedules").session(accounts.local()).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"date":"2030-01-15","startTime":"09:00","title":"나만 보는 일정","privateToMe":true}
+                                """))
+                .andExpect(status().isCreated());
+
+        var switched = createPair(accounts, accounts.google());
+        long pairId = assertPair(switched, "alternate", email(accounts.label()));
+        var primary = chooseAccount(accounts, "primary", googleId, false);
+        assertThat(primary.getResponse().getCookie(COOKIE)).isNull();
+        var google = (MockHttpSession) primary.getRequest().getSession(false);
+        assertThat(assertPair(google, "primary", accounts.alternateEmail())).isEqualTo(pairId);
+        mvc.perform(get("/api/calendar").session(google).param("month", "2030-01"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.schedules.length()").value(0));
+        var alternate = chooseAccount(accounts, "alternate", localId, true);
+        var local = (MockHttpSession) alternate.getRequest().getSession(false);
+        var cookie = alternate.getResponse().getCookie(COOKIE);
+        assertThat(cookie).isNotNull();
+        mvc.perform(get(ME).cookie(cookie)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(localId));
+        mvc.perform(get("/api/calendar").session(local).param("month", "2030-01"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.schedules.length()").value(1))
+                .andExpect(jsonPath("$.schedules[0].title").value("나만 보는 일정"));
+
+        mvc.perform(as(stranger, unpair(pairId))).andExpect(status().isConflict());
+        assertThat(assertPair(google, "primary", accounts.alternateEmail())).isEqualTo(pairId);
+        var stale = requestChoice(accounts);
+        mvc.perform(as(google, unpair(pairId + 1))).andExpect(status().isConflict());
+        mvc.perform(as(google, unpair(pairId))).andExpect(status().isNoContent());
+        mvc.perform(as(google, get(BASE + "pair"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.linked").value(false)).andExpect(jsonPath("$.otherEmail").doesNotExist());
+        assertChoiceDenied(stale.session(), stale.ticket());
+        assertAnonymous(accounts.local());
+        assertAnonymous(switched);
+        assertAnonymous(local);
+        mvc.perform(get(ME).cookie(cookie)).andExpect(status().isUnauthorized());
+        var login = issue("login", null);
+        mvc.perform(submit(verified(accounts.label(), login.nonce()), false).session(login.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(googleId));
+        assertThat(users.count()).isEqualTo(count);
+    }
+
+    @Test
+    void pairingRequiresLoginAndMatchingPageAccountForEveryOperation() throws Exception {
+        var local = TestAccounts.signUpAndLogin(mvc, email("pair-headers"), "기존회원");
+        for (var request : new MockHttpServletRequestBuilder[]{write("nonce", "{\"purpose\":\"pair\"}"),
+                get(BASE + "pair"), pair("unverified", email("pair-headers"), PASSWORD), unpair(1)}) {
+            mvc.perform(request).andExpect(status().isUnauthorized());
+            mvc.perform(request.session(local)).andExpect(status().isConflict());
+            mvc.perform(request.header(PAGE_USER, -1)).andExpect(status().isConflict());
+        }
+    }
+
+    @Test
+    void localMemberCanPairButCannotReuseOrTransferTheChoice() throws Exception {
+        var accounts = existingUsers("pair-choice");
+        var local = createPair(accounts, accounts.local());
+        var duplicate = pair(pairCredential(local, accounts.label()), accounts.alternateEmail(), PASSWORD);
+        mvc.perform(as(local, duplicate)).andExpect(status().isConflict());
+        var pending = requestChoice(accounts);
+        assertChoiceDenied(new MockHttpSession(), pending.ticket());
+        String ticket = pending.ticket();
+        assertChoiceDenied(pending.session(), (ticket.startsWith("a") ? "b" : "a") + ticket.substring(1));
+        var expired = requestChoice(accounts);
+        time.advance(Duration.ofMinutes(5));
+        assertChoiceDenied(expired.session(), expired.ticket());
+        var wrongPurpose = requestChoice(accounts);
+        expectExpiredTicket(wrongPurpose.session(), wrongPurpose.ticket());
+        var invalid = requestChoice(accounts);
+        mvc.perform(choose(invalid.ticket(), "unknown", true).session(invalid.session())).andExpect(status().isConflict());
+        assertAnonymous(invalid.session());
+        long pairId = assertPair(local, "alternate", email(accounts.label()));
+        mvc.perform(as(local, unpair(pairId))).andExpect(status().isNoContent());
+        assertAnonymous(local);
+    }
+
+    @Test
+    void pairRequiresTwoExistingDistinctMembersAndOneOfTheirSessions() throws Exception {
+        var accounts = existingUsers("pair-members");
+        var third = TestAccounts.signUpAndLogin(mvc, email("pair-third"), "제삼자");
+        var google = accounts.google();
+        var local = accounts.local();
+        long count = users.count();
+        mvc.perform(as(google, pair(pairCredential(google, accounts.label()), email("pair-missing"), PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(as(local, pair(pairCredential(local, "pair-unregistered"), accounts.alternateEmail(), PASSWORD)))
+                .andExpect(status().isConflict());
+        mvc.perform(as(third, pair(pairCredential(third, accounts.label()), accounts.alternateEmail(), PASSWORD)))
+                .andExpect(status().isConflict());
+        var linkChallenge = issue("link", third);
+        mvc.perform(as(third, link(verified("pair-third", linkChallenge.nonce())))).andExpect(status().isNoContent());
+        mvc.perform(as(third, pair(pairCredential(third, "pair-third"), email("pair-third"), PASSWORD)))
+                .andExpect(status().isConflict());
+        for (var session : new MockHttpSession[]{google, local, third}) {
+            mvc.perform(as(session, get(BASE + "pair"))).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false));
+        }
+        assertThat(users.count()).isEqualTo(count);
+    }
+
+    @Test
+    void passwordAttemptsAreSharedByPairingAndEmailLogin() throws Exception {
+        var accounts = existingUsers("pair-limit");
+        var google = accounts.google();
+        for (int i = 0; i < LoginAttemptLimiter.EMAIL_LIMIT; i++) {
+            mvc.perform(as(google, pair(pairCredential(google, accounts.label()), accounts.alternateEmail(), "wrong-password")))
+                    .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("GOOGLE_PASSWORD_INVALID"));
+        }
+        mvc.perform(as(google, pair(pairCredential(google, accounts.label()), accounts.alternateEmail(), PASSWORD)))
+                .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
+        mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(accounts.alternateEmail(), PASSWORD)))
+                .andExpect(status().isTooManyRequests());
+        mvc.perform(as(google, get(BASE + "pair"))).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false));
+    }
+
+    @Test
+    void pairProofMustBeTrustedSingleUseAndBoundToItsPurposeAndSession() throws Exception {
+        var accounts = existingUsers("pair-proof");
+        var google = accounts.google();
+        String label = accounts.label();
+        String target = accounts.alternateEmail();
+        String wrongKey = signed(label, issue("pair", google).nonce(), time.unrelated);
+        mvc.perform(as(google, pair(wrongKey, target, PASSWORD))).andExpect(status().isUnauthorized());
+        String credential = pairCredential(google, label);
+        var denied = mvc.perform(as(google, pair(credential, target, "wrong-password")))
+                .andExpect(status().isUnauthorized()).andReturn();
+        assertThat(denied.getResponse().getCookie(COOKIE)).isNull();
+        mvc.perform(as(google, pair(credential, target, PASSWORD))).andExpect(status().isUnauthorized());
+        String otherSession = pairCredential(accounts.local(), label);
+        issue("pair", google);
+        mvc.perform(as(google, pair(otherSession, target, PASSWORD))).andExpect(status().isUnauthorized());
+        var forLink = verified(label, issue("link", google).nonce());
+        mvc.perform(as(google, pair(forLink, target, PASSWORD))).andExpect(status().isUnauthorized());
+        mvc.perform(as(google, link(pairCredential(google, label)))).andExpect(status().isUnauthorized());
+        String expired = pairCredential(google, label);
+        time.advance(Duration.ofMinutes(5));
+        mvc.perform(as(google, pair(expired, target, PASSWORD))).andExpect(status().isUnauthorized());
+        mvc.perform(as(google, get(BASE + "pair"))).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false));
+        mvc.perform(get(ME).session(google)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
     }
 }

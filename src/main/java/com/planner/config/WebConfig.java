@@ -117,11 +117,12 @@ public class WebConfig implements WebMvcConfigurer {
     // 로그인하기 전에 불러야 하는 주소라서, 여기에도 로그인 확인을 하면 아무도 들어올 수 없어요.
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
     private static final String[] PUBLIC_AUTH = { "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
-            "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup" };
+            "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
+            "/api/auth/google/choose" };
 
     // 구글 계정 연결과 브라우저 저장용 키 요청에는 화면에서 보고 있는 회원 번호가 꼭 필요해요.
     private static final String[] STRICT_ACCOUNT = { "/api/auth/google/link", "/api/auth/local-key",
-            "/api/calendar/account-summary" };
+            "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair" };
 
     // 문지기 3(AccountMatchInterceptor)의 "엄격한 판"을 만들어 돌려줘요.
     // 위 주소는 화면이 "나는 몇 번 회원이에요"라는 머리글(X-Planner-User)을

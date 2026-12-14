@@ -68,7 +68,7 @@ final class GoogleNonceStore {
     // - LOGIN: 구글로 로그인할 때
     // - LINK: 이미 로그인한 사람이 자기 계정에 구글을 연결할 때
     // 둘을 나눠 두면 "로그인용으로 받은 문자열"을 "연결용"으로 돌려쓰지 못해요.
-    enum Purpose { LOGIN, LINK }
+    enum Purpose { LOGIN, LINK, PAIR }
     // 문자열의 유효 시간이에요. 5분을 밀리초(1000분의 1초) 숫자로 바꿔 둔 거예요.
     // (문법) static final 은 "객체마다 따로 갖지 않고 하나만 있으며, 한 번 정하면 못 바꾼다"예요.
     // 5분이 지나면 아래 take 가 "시간이 지났다"고 보고 거절해요.
@@ -112,7 +112,7 @@ final class GoogleNonceStore {
                 // 연결(LINK)은 로그인한 사람만 할 수 있어요. owner 가 비었거나, 이 번호표의 회원
                 // 번호(LoginSession.USER_ID 칸)와 다르면 남의 계정에 연결하려는 것이라 막아요.
                 // (문법) && 는 "그리고", || 는 "또는", ! 는 "아니다"예요.
-                if (purpose == Purpose.LINK && (owner == null || !owner.equals(session.getAttribute(LoginSession.USER_ID))))
+                if (purpose != Purpose.LOGIN && (owner == null || !owner.equals(session.getAttribute(LoginSession.USER_ID))))
                     throw GoogleCredentialVerifier.invalid();
                 // 문자열, 주인, 만료 시각(지금 + 5분)을 묶어 세션에 적어요. 칸 이름은 앞부분(PREFIX)에
                 // 용도(LOGIN 이나 LINK)를 붙여서 용도마다 한 건씩만 있게 해요. 새로 받으면 옛것을 덮어써요.
@@ -158,12 +158,16 @@ final class GoogleNonceStore {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
     }
 
-    record PendingLogin(String ticket, Long userId, String subject, String email, long expiresAt) implements Serializable {
+    record PendingLogin(String ticket, Long userId, Long pairId, String subject, String email, long expiresAt) implements Serializable {
         @Override public String toString() { return "PendingLogin [redacted]"; }
     }
 
     PendingLogin begin(HttpSession session, Long userId, VerifiedGoogleIdentity identity) {
-        PendingLogin pending = new PendingLogin(randomValue(), userId, identity.subject(),
+        return begin(session, userId, null, identity);
+    }
+
+    PendingLogin begin(HttpSession session, Long userId, Long pairId, VerifiedGoogleIdentity identity) {
+        PendingLogin pending = new PendingLogin(randomValue(), userId, pairId, identity.subject(),
                 AuthService.normalizeEmail(identity.verifiedEmail()), clock.millis() + TTL);
         session.setAttribute(PENDING, pending);
         return pending;

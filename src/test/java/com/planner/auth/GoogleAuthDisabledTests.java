@@ -79,6 +79,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.planner.support.TestAccounts;
+
 // @SpringBootTest: 테스트할 때 스프링을 통째로 켜 달라는 이름표예요. 진짜 서버와 같은 부품이 다 떠요.
 // @AutoConfigureMockMvc: 가짜 요청을 보내 보는 도구(MockMvc)를 준비해 달라는 이름표예요.
 // @AutoConfigureTestDatabase: 진짜 DB 대신 테스트가 끝나면 사라지는 임시 DB(H2)를 쓰라는 이름표예요.
@@ -158,6 +160,32 @@ class GoogleAuthDisabledTests {
                 .andExpect(status().isServiceUnavailable()).andReturn();
         assertThat(confirm.getRequest().getSession(false)).isNull();
         assertThat(confirm.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+
+        var choose = mvc.perform(post("/api/auth/google/choose").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"choiceTicket":"test-only","account":"alternate","rememberMe":true}
+                                """))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(choose.getRequest().getSession(false)).isNull();
+        assertThat(choose.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+        verifyNoInteractions(verifier);
+    }
+
+    @Test
+    void disabledGoogleCannotStartPairingOrReplaceTheLocalSession() throws Exception {
+        String email = "disabled-pair@example.com";
+        var local = TestAccounts.signUpAndLogin(mvc, email, "테스트");
+        Object id = local.getAttribute(LoginSession.USER_ID);
+        mvc.perform(post("/api/auth/google/nonce").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"pair\"}"))
+                .andExpect(status().isServiceUnavailable());
+        var pair = mvc.perform(post("/api/auth/google/pair").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"credential":"test-only","email":"%s","password":"%s","rememberMe":true}
+                                """.formatted(email, PASSWORD)))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(pair.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+        mvc.perform(get("/api/auth/me").session(local)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
         verifyNoInteractions(verifier);
     }
 }

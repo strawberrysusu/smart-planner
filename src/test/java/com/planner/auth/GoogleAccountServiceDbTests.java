@@ -102,11 +102,12 @@ import org.springframework.transaction.annotation.Transactional;
 // 저장한 내용은 같은 임시 DB 에 남아요. 그래서 아래 테스트들은 서로 겹치지 않게 이메일과 sub 를
 // 테스트마다 다르게 써요.
 @DataJpaTest
-@Import({GoogleAccountService.class, AuthService.class, SettingsService.class, PasswordConfig.class})
+@Import({GoogleAccountService.class, GooglePairService.class, AuthService.class, SettingsService.class, PasswordConfig.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 class GoogleAccountServiceDbTests {
     // 점검 대상인 Google 계정 주방이에요. 스프링이 만들어 둔 것을 넣어 줘요(@Autowired).
     @Autowired GoogleAccountService google;
+    @Autowired GooglePairService pairing;
     // Google 연결 장부(sub 번호와 회원의 짝)를 읽고 쓰는 창고 담당이에요.
     @Autowired GoogleIdentityRepository identities;
     // 회원 장부를 읽고 쓰는 창고 담당이에요. 회원 수를 셀 때 써요.
@@ -355,6 +356,40 @@ class GoogleAccountServiceDbTests {
 
     // 테스트가 아니에요. "이 회원이 이 sub 를 자기 이메일로 연결하고, 성공하면 회원 번호를 돌려주는 일"을
     // 하나 만들어 주는 도우미예요. Together.run 에 넘길 일감(Callable)이에요.
+    @Test void concurrentPairingCannotReuseAnAccountInEitherRole() throws Exception {
+        User first = local.createUser("pair-a@example.com", "private-test-pass", "회원A");
+        User second = local.createUser("pair-b@example.com", "private-test-pass", "회원B");
+        User third = local.createUser("pair-c@example.com", "private-test-pass", "회원C");
+        google.link(first.getId(), "pair-a", first.getEmail());
+        google.link(second.getId(), "pair-b", second.getEmail());
+        var actor = new LoginSession.Principal(second.getId(), 0, null, null, false);
+        List<Object> results = Together.run(List.of(
+                () -> pairing.pair(actor, "pair-a", second.getEmail(), "private-test-pass").getId(),
+                () -> pairing.pair(actor, "pair-b", third.getEmail(), "private-test-pass").getId()));
+        assertThat(results.stream().filter(Long.class::isInstance)).hasSize(1);
+        assertThat(results.stream().filter(AccountException.class::isInstance).map(AccountException.class::cast)
+                .map(AccountException::getCode)).containsExactly("GOOGLE_PAIR_CONFLICT");
+        assertThat(pairing.status(second.getId()).linked()).isTrue();
+        assertThat(pairing.status(first.getId()).linked()).isNotEqualTo(pairing.status(third.getId()).linked());
+    }
+
+    @Test void rePairDoesNotReviveOldChoicesOrAllowStaleUnpair() {
+        User primary = google.signup("pair-again", "pair-again@example.com");
+        User alternate = local.createUser("original-pair@example.com", "private-test-pass", "기존회원");
+        var actor = new LoginSession.Principal(primary.getId(), 0, null, null, false);
+        pairing.pair(actor, "pair-again", alternate.getEmail(), "private-test-pass");
+        Long firstId = pairing.status(primary.getId()).pairId();
+        var old = new GoogleNonceStore.PendingLogin("test", primary.getId(), firstId, "pair-again", primary.getEmail(), 0);
+        assertThat(google.isLinked(alternate.getId())).isTrue();
+        pairing.unpair(actor, firstId);
+        assertThat(google.isLinked(alternate.getId())).isFalse();
+        pairing.pair(actor, "pair-again", alternate.getEmail(), "private-test-pass");
+        error(409, "GOOGLE_CHOICE_EXPIRED", () -> pairing.choose(old, "alternate"));
+        error(409, "GOOGLE_PAIR_CONFLICT", () -> pairing.unpair(actor, firstId));
+        assertThat(pairing.status(primary.getId()).pairId()).isNotNull().isNotEqualTo(firstId);
+        assertThat(local.login(alternate.getEmail(), "private-test-pass").getId()).isEqualTo(alternate.getId());
+    }
+
     private Callable<Object> linkJob(User user, String sub) {
         return () -> { google.link(user.getId(), sub, user.getEmail()); return user.getId(); };
     }

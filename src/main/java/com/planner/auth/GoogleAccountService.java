@@ -71,6 +71,7 @@ public class GoogleAccountService {
     private final UserRepository users;
     // 구글 연결 장부(google_identities 표)를 맡는 창고 담당이에요. "이 구글 번호는 누구 것"이 적혀 있어요.
     private final GoogleIdentityRepository identities;
+    private final GoogleAccountPairRepository pairs;
     // 비밀번호를 해시로 바꿔 주는 도구예요. 아래 login 에서 쓰는 이유가 거기 적혀 있어요.
     private final PasswordEncoder passwords;
     // DB 작업을 한 묶음으로 열고 닫는 도구예요. 생성자에서 설정해요.
@@ -78,10 +79,11 @@ public class GoogleAccountService {
     // 예측할 수 없는 무작위 값을 만드는 도구예요.
     private final SecureRandom random = new SecureRandom();
 
-    // 스프링이 이 클래스의 객체를 만들 때 부르는 생성자예요. 필요한 도구 네 개를 스프링이 넣어 줘요.
+    // 스프링이 이 클래스의 객체를 만들 때 부르는 생성자예요. 필요한 도구를 스프링이 넣어 줘요.
     // (생성자 주입)
     public GoogleAccountService(UserRepository users, GoogleIdentityRepository identities, PasswordEncoder passwords,
-            PlatformTransactionManager transactionManager) {
+            GoogleAccountPairRepository pairs, PlatformTransactionManager transactionManager) {
+        this.pairs = pairs;
         this.users = users;
         this.identities = identities;
         this.passwords = passwords;
@@ -129,7 +131,7 @@ public class GoogleAccountService {
     // 구글 번호 같은 식별 정보는 밖으로 내보내지 않아요.
     // (existsByUser_Id 는 "이 회원 번호로 된 연결이 장부에 있나요?"를 묻는 메서드예요.)
     public boolean isLinked(long userId) {
-        return identities.existsByUser_Id(userId);
+        return identities.existsByUser_Id(userId) || pairs.existsByAlternateUser_Id(userId);
     }
 
     // ------------------------------------------------------------------------------
@@ -200,7 +202,7 @@ public class GoogleAccountService {
     // 느낌표(!)부터 물결(~)까지의 보이는 영어 글자와 숫자와 기호로 1~255자일 때만 받아요.
     // 아니면 400 과 "식별 정보를 확인할 수 없습니다" 문장으로 멈춰요.
     // (문법) static 은 객체를 만들지 않고도 쓸 수 있다는 표시예요.
-    private static byte[] subjectKey(String subject) {
+    static byte[] subjectKey(String subject) {
         if (subject == null || !subject.matches("[!-~]{1,255}")) {
             throw new AccountException(HttpStatus.BAD_REQUEST, "GOOGLE_IDENTITY_INVALID", "Google 계정 식별 정보를 확인할 수 없습니다.");
         }
@@ -250,7 +252,7 @@ public class GoogleAccountService {
         private final String code;
 
         // 이 파일 안에서만 만들 수 있어요(private).
-        private AccountException(HttpStatus status, String code, String message) {
+        AccountException(HttpStatus status, String code, String message) {
             super(status, message);
             this.code = code;
         }
