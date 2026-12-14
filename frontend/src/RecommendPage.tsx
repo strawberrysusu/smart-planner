@@ -209,7 +209,7 @@ function RecommendPage() {
       {data && category && (
         <div className="rw-layout">
           <section className="rw-stage" aria-label="추천 룰렛판">
-            {snow && <div className="rw-snow" aria-hidden="true" data-paused={spinning}>{snowflakes}</div>}
+            {snow && <div className="rw-snow" aria-hidden="true">{snowflakes}</div>}
             <div className="rw-headline">
               <p className={resultClass} role="status" aria-atomic="true">
                 {spinning ? '고르는 중...' : winner ? <><span className="rw-badge">당첨</span> {winner.title}</> : !category.items.length ? '항목을 추가해 주세요' : food ? '오늘 뭐 먹지?' : '오늘 뭐 하지?'}

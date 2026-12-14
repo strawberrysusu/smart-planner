@@ -237,7 +237,6 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 .rw-snow i:nth-child(3n) { width: 6px; height: 6px; opacity: .36; }
 .rw-snow i:nth-child(4n+1) { width: 14px; height: 14px; background: none; opacity: .78; }
 .rw-snow svg { display: block; width: 100%; }
-.rw-snow[data-paused=true] i { animation-play-state: paused; }
 .rw-headline .rw-result { width: fit-content; max-width: 100%; margin: auto; background: var(--paper); }
 @keyframes rw-snowfall {
   0% { transform: translate(0, 0); }
