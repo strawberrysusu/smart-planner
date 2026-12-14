@@ -73,7 +73,8 @@ class GoogleBrowserPolicyTests {
         // 마지막에는 모든 곳을 허용하는 *나 실행 범위를 넓히는 두 표현이 섞이지 않았는지도 봐요.
         assertThat(response.getHeader("Content-Security-Policy")).contains(
                 "script-src 'self' https://accounts.google.com/gsi/client;",
-                "style-src 'self' https://accounts.google.com/gsi/style;",
+                "style-src 'self' 'nonce-", "' https://accounts.google.com/gsi/style;",
+                "style-src-attr 'unsafe-hashes' 'sha256-qhuPdMIyitsie5l+rVqi1rLMM5kKX8GH2i6ece7IvkY='",
                 "connect-src 'self' https://accounts.google.com/gsi/;",
                 "frame-src 'self' https://accounts.google.com/gsi/",
                 "form-action 'self'", "frame-ancestors 'none'")
