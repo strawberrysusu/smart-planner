@@ -98,7 +98,8 @@ export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
                     : `이 계정의 전체 개인 일정 ${summary.activeCount}건 · Google ${summary.googleLinked ? '연결됨' : '미연결'}`}
                 </p>
               </div>
-              <p>Google로 새로 가입했다면 기존 펜타스크 계정을 연동해 일정을 열 수 있어요.</p>
+              <p>Google로 따로 가입했다면 아래에서 기존 아이디를 연동해 일정을 열 수 있어요.</p>
+              {summary?.googleLinked === false && <p>Google로 아직 가입하지 않았다면 <strong>설정 &gt; Google 계정 연결하기</strong>에서 가입 이메일과 다른 Google 계정도 연결할 수 있어요.</p>}
               <button type="button" className="account-action" onClick={() => setView('pair')}>{titles.pair}</button>
               <button type="button" className="account-action account-secondary" onClick={() => setView('logout')}>
                 로그아웃 후 기존 계정으로 로그인

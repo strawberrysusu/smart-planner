@@ -1902,7 +1902,8 @@ a.menu-item {
   padding-top: 16px;
   border-top: 1px solid #e2e2e2;
 }
-.google-auth > p { margin: 8px 0; }
+.google-auth > p { margin: 8px 0; word-break: keep-all; overflow-wrap: anywhere; text-wrap: pretty; }
+.google-auth #google-confirm-help > span, .google-auth #google-signup-help > span { margin-bottom: 8px; }
 .google-button-host:not(:empty) { display: flex; margin: 12px 0; }
 .card .google-button-host { justify-content: center; }
 .card .google-auth button.btn-secondary {

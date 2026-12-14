@@ -198,6 +198,7 @@ test('popup/nonce와 최신 로그인 유지 선택을 쓰며 중복 콜백은 �
   await loginForm()
   assert.equal(entry().disabled, false)
   assert.ok(googleArea().textContent.includes(pairGuide))
+  assert.match(googleArea().textContent, /이메일과 달라도.*기존 아이디에 연결/)
   assert.equal(configs.length, 0)
   assert.deepEqual(requests.map(r => r.path), [configPath])
   await click(googleName)
@@ -226,6 +227,17 @@ const newUser = { ...user, id: 8, email: signupRequired.email, nickname: '신규
 const emailName = '기존 이메일로 로그인'
 const switchName = '다른 Google 계정 선택'
 const signupName = '새 계정 만들기'
+const connectName = '기존 아이디에 Google 연결'
+const connectPath = '/api/auth/google/connect'
+const signupActions = [connectName, emailName, switchName, signupName]
+const naverUser = { ...user, email: 'pentask.mock@naver.com' }
+const linkPath = '/api/auth/google/link'
+const linkConfirmPath = '/api/auth/google/link/confirm'
+const linkPaths = [configPath, '/api/auth/google/status', '/api/auth/google/nonce', linkPath]
+const linkName = 'Google 계정 연결하기'
+const linkConfirmName = 'Google 연결 완료'
+const differentEmail = { code: 'GOOGLE_DIFFERENT_EMAIL', message: '기존 계정의 비밀번호를 확인해 주세요.',
+  linkTicket: 'mock-settings-link-ticket', email: signupRequired.email }
 const choosePath = '/api/auth/google/choose'
 const choiceRequired = { code: 'GOOGLE_ACCOUNT_CHOICE', message: '로그인할 계정을 선택하세요.', choiceTicket: 'mock-choice-ticket',
   email: newUser.email, alternateEmail: user.email }
@@ -360,11 +372,69 @@ async function startSignupChoice(signup: () => Response | Promise<Response> = ()
   assert.ok(!doc.body.textContent.includes(signupRequired.signupTicket))
   assert.equal(hasButton(confirmName), false)
   assert.equal(doc.querySelector('input[type=email], input[type=password], iframe'), null)
-  for (const name of [emailName, switchName, signupName]) {
+  for (const name of signupActions) {
     assert.equal(button(name).type, 'button')
     assert.equal(button(name).disabled, false)
   }
 }
+
+function existingInput(type: 'email' | 'password') {
+  const inputs = doc.querySelectorAll(`input[type=${type}]`)
+  assert.equal(inputs.length, 1)
+  const input = inputs[0]
+  assert.ok(input instanceof win.HTMLInputElement)
+  const name = type === 'email' ? '기존 펜타스크 이메일' : '기존 펜타스크 비밀번호'
+  assert.ok([...doc.querySelectorAll('label')].some(label => label.control === input && label.textContent.includes(name)), name)
+  assert.equal(input.disabled, false)
+  return input
+}
+
+async function startConnect(respond: () => Response | Promise<Response>) {
+  await startSignupChoice()
+  const normal = reply
+  reply = path => path === connectPath ? respond() : normal(path)
+  await click(connectName)
+  assert.ok(googleArea().textContent.includes(signupRequired.email))
+  assert.match(googleArea().textContent, /네이버나 Google 비밀번호가 아닌 기존 펜타스크 비밀번호/)
+  assert.equal(existingInput('email').value, '')
+  assert.equal(existingInput('password').value, '')
+  assert.equal(hasButton(signupName), false)
+  assert.equal(button(confirmName).type, 'submit')
+  assert.deepEqual(requests.map(r => r.path), loginPaths)
+}
+
+test('다른 Google 주소를 기존 네이버 아이디에 연결하면 새 가입 없이 기존 회원으로 한 번만 로그인한다', async () => {
+  const pending = pendingReply()
+  await startConnect(() => pending.promise)
+  await changeInput('password', ' test-only '); await click(confirmName)
+  assert.deepEqual(requests.map(r => r.path), loginPaths, '이메일이 비어 있으면 연결하지 않는다')
+  await changeInput('email', 'invalid'); await click(confirmName)
+  assert.deepEqual(requests.map(r => r.path), loginPaths, '이메일 형식이 잘못되면 연결하지 않는다')
+  await changeInput('email', naverUser.email); await changeInput('password', ''); await click(confirmName)
+  assert.deepEqual(requests.map(r => r.path), loginPaths, '비밀번호가 비어 있으면 연결하지 않는다')
+  const remember = doc.querySelector('input[type=checkbox]')
+  assert.ok(remember instanceof win.HTMLInputElement)
+  await act(async () => { remember.click() })
+  await changeInput('password', ' test-only ')
+  const submit = button(confirmName)
+  try {
+    await act(async () => { submit.click(); submit.click() })
+    await credential(0)
+    assert.equal(submit.disabled, true)
+    assert.equal(button('취소').disabled, true)
+    assert.equal(remember.disabled, true)
+    assert.deepEqual(loggedIn, [])
+  } finally {
+    await act(async () => { pending.resolve(json(naverUser)) })
+  }
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, connectPath])
+  const request = requests[3]
+  assert.equal(request.method, 'POST')
+  assert.equal(request.headers['X-Planner-User'], undefined)
+  assert.equal(request.headers['X-Requested-With'], 'fetch')
+  assert.deepEqual(request.body, { signupTicket: signupRequired.signupTicket, email: naverUser.email, password: ' test-only ', rememberMe: false })
+  assert.deepEqual(loggedIn, [naverUser])
+})
 
 test('신규 가입을 취소하고 기존 이메일로 로그인하면 일반 폼만 제출하고 이전 Google 콜백을 무시한다', async () => {
   await startSignupChoice()
@@ -409,7 +479,7 @@ test('새 계정 만들기를 직접 눌러야 최신 로그인 유지 값으로
   const submit = button(signupName)
   try {
     await act(async () => { submit.click(); submit.click() })
-    for (const name of [signupName, emailName, switchName]) assert.equal(button(name).disabled, true)
+    for (const name of signupActions) assert.equal(button(name).disabled, true)
     assert.deepEqual(loggedIn, [])
   } finally {
     await act(async () => { pending.resolve(json(newUser)) })
@@ -437,6 +507,7 @@ for (const [reason, status, data] of [
     await loginForm(); await click(googleName); await credential(0)
     assert.ok(googleArea().querySelector('[role=alert]'))
     assert.equal(hasButton(signupName), false)
+    assert.equal(hasButton(connectName), false)
     assert.equal(hasButton(confirmName), false)
     assert.deepEqual(requests.map(r => r.path), loginPaths)
     assert.deepEqual(loggedIn, [])
@@ -607,16 +678,152 @@ test('pair GET 401은 같은 세션이 확인되면 한 번 다시 조회한다'
   assert.deepEqual(requests.map(r => r.path), [path, '/api/auth/me', path])
 })
 
-// 이미 로그인한 7번 회원에게 연결하는 경우예요. 첫 시도의 이메일 불일치(409)와 두 번째 성공을 나눠요.
-// 처음 실패했을 때 받은 nonce를 두 번째 시도에 다시 쓰지 않았는지 notEqual로 확인해요.
-test('인증 후 설정에서만 link 요청을 보내며 실패 재시도는 다른 nonce를 사용한다', async () => {
+async function startDifferentEmail(respond: () => Response | Promise<Response>) {
+  setCurrentUserId(naverUser.id); Object.assign(win, { google: sdk })
+  const normal = reply
+  reply = path => path === linkPath ? json(differentEmail, 409) : path === linkConfirmPath ? respond()
+    : path === '/api/auth/me' ? json(naverUser) : normal(path)
+  await linkPanel()
+  assert.match(doc.body.textContent, /이메일이 다르면 기존 펜타스크 비밀번호로 확인/)
+  await click(linkName); await credential(0)
+  assert.deepEqual(requests.map(r => r.path), linkPaths)
+  assert.ok(doc.body.textContent.includes(differentEmail.email))
+  assert.ok(!doc.body.innerHTML.includes(differentEmail.linkTicket))
+  assert.equal(doc.querySelector('input[type=email], iframe'), null)
+  assert.equal(existingInput('password').value, '')
+  assert.equal(button(linkConfirmName).type, 'submit')
+  assert.equal(hasButton(signupName), false)
+}
+
+test('설정에서는 선택한 다른 Google 주소를 확인하고 기존 네이버 회원의 비밀번호로 한 번만 연결한다', async () => {
+  const pending = pendingReply()
+  await startDifferentEmail(() => pending.promise)
+  await click(linkConfirmName)
+  assert.deepEqual(requests.map(r => r.path), linkPaths, '빈 비밀번호는 전송하지 않는다')
+  await changeInput('password', ' test-only ')
+  const submit = button(linkConfirmName)
+  try {
+    await act(async () => { submit.click(); submit.click() })
+    await credential(0)
+    assert.equal(submit.disabled, true)
+    assert.equal(button('취소').disabled, true)
+    assert.doesNotMatch(doc.body.textContent, /Google 계정이 연결되어 있어요/)
+  } finally {
+    await act(async () => { pending.resolve(new Response(null, { status: 204 })) })
+  }
+  assert.deepEqual(requests.map(r => r.path), [...linkPaths, linkConfirmPath])
+  assert.deepEqual(requests.map(r => r.method), ['GET', 'GET', 'POST', 'POST', 'POST'])
+  assert.deepEqual(requests.map(r => r.body), [null, null, { purpose: 'link' }, { credential: 'mock-only' },
+    { linkTicket: differentEmail.linkTicket, password: ' test-only ' }])
+  assert.ok(requests.every(r => r.headers['X-Planner-User'] === String(naverUser.id) && r.headers['X-Requested-With'] === 'fetch'))
+  assert.match(doc.body.textContent, /Google 계정이 연결되어 있어요/)
+  assert.equal(doc.querySelector('input, button, iframe'), null)
+})
+
+for (const [reason, status, data] of [
+  ['다른 상태', 400, differentEmail],
+  ['로그인용 코드', 409, { ...differentEmail, code: 'GOOGLE_LINK_REQUIRED' }],
+  ['빈 티켓', 409, { ...differentEmail, linkTicket: '  ' }],
+  ['누락된 메시지', 409, { ...differentEmail, message: undefined }],
+  ['잘못된 주소', 409, { ...differentEmail, email: 'invalid' }],
+] as const) {
+  test(`설정에서 잘못된 Google 연결 응답은 비밀번호를 묻지 않는다: ${reason}`, async () => {
+    setCurrentUserId(7); Object.assign(win, { google: sdk })
+    const normal = reply
+    reply = path => path === linkPath ? json(data, status) : normal(path)
+    await linkPanel(); await click(linkName); await credential(0)
+    assert.ok(doc.querySelector('[role=alert]'))
+    assert.equal(doc.querySelector('input[type=password]'), null)
+    assert.equal(hasButton(linkConfirmName), false)
+    assert.ok(!doc.body.innerHTML.includes(differentEmail.linkTicket))
+    assert.deepEqual(requests.map(r => r.path), linkPaths)
+  })
+}
+
+for (const settings of [false, true]) {
+  const flow = settings ? '설정에서 다른 주소 연결' : '로그인에서 네이버 아이디 연결'
+  const initial = settings ? linkPaths : loginPaths
+  const path = settings ? linkConfirmPath : connectPath
+  const submit = settings ? linkConfirmName : confirmName
+  const success = () => settings ? new Response(null, { status: 204 }) : json(naverUser)
+  const body = (password: string) => settings ? { linkTicket: differentEmail.linkTicket, password }
+    : { signupTicket: signupRequired.signupTicket, email: naverUser.email, password, rememberMe: true }
+  async function begin(respond: () => Response | Promise<Response>) {
+    if (settings) return startDifferentEmail(respond)
+    await startConnect(respond)
+    await changeInput('email', naverUser.email)
+  }
+
+  test(`${flow}: 401 GOOGLE_PASSWORD_INVALID는 비밀번호만 지우고 동일 티켓으로 수동 재시도한다`, async () => {
+    let attempts = 0
+    await begin(() => attempts++ === 0 ? json({ code: 'GOOGLE_PASSWORD_INVALID', message: '비밀번호를 다시 확인해 주세요.' }, 401) : success())
+    await changeInput('password', 'wrong'); await click(submit)
+    assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /비밀번호/)
+    assert.equal(existingInput('password').value, '')
+    if (!settings) assert.equal(existingInput('email').value, naverUser.email)
+    assert.equal(attempts, 1)
+    assert.deepEqual(loggedIn, [])
+    await changeInput('password', 'correct'); await click(submit)
+    const sessionCheck = settings ? ['/api/auth/me'] : []
+    assert.deepEqual(requests.map(r => r.path), [...initial, path, ...sessionCheck, path])
+    assert.deepEqual(requests.filter(r => r.path === path).map(r => r.body), [body('wrong'), body('correct')])
+    if (settings) assert.match(doc.body.textContent, /Google 계정이 연결되어 있어요/)
+    else assert.deepEqual(loggedIn, [naverUser])
+  })
+
+  test(`${flow}: 취소하면 인증 정보를 버리고 이전 콜백 없이 새 인증부터 시작한다`, async () => {
+    await begin(success)
+    await changeInput('password', 'discard'); await click('취소'); await credential(0)
+    assert.equal(hasButton(submit), false)
+    assert.ok(!doc.body.textContent.includes(differentEmail.email))
+    assert.deepEqual(requests.map(r => r.path), initial)
+    assert.deepEqual(loggedIn, [])
+    await click(settings ? linkName : googleName); await credential(1)
+    assert.notEqual(configs[1].nonce, configs[0].nonce)
+    if (!settings) await click(connectName)
+    assert.equal(existingInput('password').value, '')
+    assert.deepEqual(requests.map(r => r.path), [...initial, '/api/auth/google/nonce', settings ? linkPath : googleLoginPath])
+  })
+
+  test(`${flow}: 확인 도중 로그인 계정이 바뀌면 이전 티켓과 비밀번호를 전송하지 않는다`, async () => {
+    await begin(success)
+    await changeInput('password', 'discard')
+    setCurrentUserId(newUser.id)
+    await click(submit)
+    assert.deepEqual(requests.map(r => r.path), initial)
+    assert.deepEqual(loggedIn, [])
+  })
+
+  for (const [status, code] of [
+    [409, 'GOOGLE_LINK_EXPIRED'], [409, 'GOOGLE_LINK_CONFLICT'], [429, 'TOO_MANY_ATTEMPTS'],
+    [401, 'GOOGLE_AUTH_FAILED'], [503, 'SERVER_ERROR'], [settings ? 200 : 201, 'UNEXPECTED_SUCCESS'],
+  ] as const) {
+    test(`${flow}: ${status} ${code}이면 티켓 재사용이나 가입 없이 새 Google 인증만 허용한다`, async () => {
+      await begin(() => json(status < 300 ? naverUser : { code, message: '다시 인증해 주세요.' }, status))
+      await changeInput('password', 'test-only'); await click(submit); await credential(0)
+      assert.ok(doc.querySelector('[role=alert]'))
+      assert.equal(hasButton(submit), false)
+      assert.equal(hasButton(signupName), false)
+      assert.deepEqual(loggedIn, [])
+      await click('다시 시도')
+      assert.notEqual(configs[1].nonce, configs[0].nonce)
+      const sessionCheck = settings && status === 401 ? ['/api/auth/me'] : []
+      assert.deepEqual(requests.map(r => r.path), [...initial, path, ...sessionCheck, '/api/auth/google/nonce'])
+    })
+  }
+}
+
+test('설정에서 다른 회원에게 이미 연결된 Google 계정은 거부하고 새 nonce로 같은 이메일을 선택하면 204로 완료한다', async () => {
   setCurrentUserId(7); Object.assign(win, { google: sdk })
   const normal = reply
   let attempts = 0
-  reply = path => path.endsWith('/link') && attempts++ === 0 ? json({ message: '이메일이 일치하지 않아요.', code: 'GOOGLE_LINK_CONFLICT' }, 409) : normal(path)
-  await linkPanel(); await click('Google 계정 연결하기'); await credential(0)
-  assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /이메일이 일치하지 않아요/)
+  reply = path => path === linkPath && attempts++ === 0 ? json({ message: '다른 회원에게 이미 연결된 계정이에요.', code: 'GOOGLE_LINK_CONFLICT' }, 409) : normal(path)
+  await linkPanel(); await click(linkName); await credential(0)
+  assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /이미 연결/)
+  assert.equal(doc.querySelector('input[type=password]'), null)
   await click('다시 시도'); await credential(1)
+  assert.deepEqual(requests.map(r => r.path), [...linkPaths, '/api/auth/google/nonce', linkPath])
+  assert.equal(doc.querySelector('input[type=password]'), null)
   assert.deepEqual(requests.map(r => r.body), [null, null, {purpose: 'link'}, {credential: 'mock-only'}, {purpose: 'link'}, {credential: 'mock-only'}])
   assert.ok(requests.every(r => r.headers['X-Planner-User'] === '7' && r.headers['X-Requested-With'] === 'fetch'))
   assert.notEqual(configs[0].nonce, configs[1].nonce)

@@ -116,7 +116,7 @@ final class GoogleNonceStore {
                     throw GoogleCredentialVerifier.invalid();
                 // 문자열, 주인, 만료 시각(지금 + 5분)을 묶어 세션에 적어요. 칸 이름은 앞부분(PREFIX)에
                 // 용도(LOGIN 이나 LINK)를 붙여서 용도마다 한 건씩만 있게 해요. 새로 받으면 옛것을 덮어써요.
-                if (purpose == Purpose.LOGIN) session.removeAttribute(PENDING);
+                if (purpose == Purpose.LOGIN || purpose == Purpose.LINK) session.removeAttribute(PENDING);
                 session.setAttribute(PREFIX + purpose, new Challenge(nonce, owner, clock.millis() + TTL));
             // 세션이 끝나 있었던 경우예요. 어떤 이유인지 알려 주지 않고 같은 인증 실패로 답해요.
             } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
@@ -158,7 +158,7 @@ final class GoogleNonceStore {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(buf);
     }
 
-    record PendingLogin(String ticket, Long userId, Long pairId, String subject, String email, long expiresAt) implements Serializable {
+    record PendingLogin(String ticket, Purpose purpose, Long userId, Long pairId, String subject, String email, long expiresAt) implements Serializable {
         @Override public String toString() { return "PendingLogin [redacted]"; }
     }
 
@@ -167,15 +167,27 @@ final class GoogleNonceStore {
     }
 
     PendingLogin begin(HttpSession session, Long userId, Long pairId, VerifiedGoogleIdentity identity) {
-        PendingLogin pending = new PendingLogin(randomValue(), userId, pairId, identity.subject(),
+        return begin(session, Purpose.LOGIN, userId, pairId, identity);
+    }
+
+    PendingLogin beginLink(HttpSession session, Long userId, VerifiedGoogleIdentity identity) {
+        return begin(session, Purpose.LINK, userId, null, identity);
+    }
+
+    private PendingLogin begin(HttpSession session, Purpose purpose, Long userId, Long pairId, VerifiedGoogleIdentity identity) {
+        PendingLogin pending = new PendingLogin(randomValue(), purpose, userId, pairId, identity.subject(),
                 AuthService.normalizeEmail(identity.verifiedEmail()), clock.millis() + TTL);
         session.setAttribute(PENDING, pending);
         return pending;
     }
 
     PendingLogin pending(HttpSession session, String ticket) {
+        return pending(session, ticket, Purpose.LOGIN);
+    }
+
+    PendingLogin pending(HttpSession session, String ticket, Purpose purpose) {
         PendingLogin pending = (PendingLogin) session.getAttribute(PENDING);
-        if (pending == null) return null;
+        if (pending == null || pending.purpose() != purpose) return null;
         if (pending.expiresAt() <= clock.millis()) {
             session.removeAttribute(PENDING);
             return null;

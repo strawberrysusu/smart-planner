@@ -118,10 +118,11 @@ public class WebConfig implements WebMvcConfigurer {
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
     private static final String[] PUBLIC_AUTH = { "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
-            "/api/auth/google/choose" };
+            "/api/auth/google/choose", "/api/auth/google/connect" };
 
     // 구글 계정 연결과 브라우저 저장용 키 요청에는 화면에서 보고 있는 회원 번호가 꼭 필요해요.
-    private static final String[] STRICT_ACCOUNT = { "/api/auth/google/link", "/api/auth/local-key",
+    private static final String[] STRICT_ACCOUNT = { "/api/auth/google/link", "/api/auth/google/link/confirm",
+            "/api/auth/local-key",
             "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair" };
 
     // 문지기 3(AccountMatchInterceptor)의 "엄격한 판"을 만들어 돌려줘요.

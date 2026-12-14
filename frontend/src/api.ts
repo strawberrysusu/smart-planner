@@ -208,7 +208,7 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 function isAuthPath(path: string) {
   return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
     || path === '/api/auth/google/login' || path === '/api/auth/google/confirm' || path === '/api/auth/google/signup'
-    || path === '/api/auth/google/choose'
+    || path === '/api/auth/google/choose' || path === '/api/auth/google/connect'
 }
 
 // 세 값을 { email, password, rememberMe }라는 객체로 묶어요. 아래 send에서 JSON.stringify가 전송할 문자열로 바꿔요.
@@ -249,8 +249,30 @@ export function googleSignup(signupTicket: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/google/signup', { signupTicket, rememberMe })
 }
 
+export async function googleConnect(signupTicket: string, email: string, password: string, rememberMe: boolean) {
+  const result = await api<User>('POST', '/api/auth/google/connect', { signupTicket, email, password, rememberMe })
+  const user = result.data
+  if (result.ok && (result.status !== 200 || !user || !Number.isSafeInteger(user.id)
+    || typeof user.email !== 'string' || typeof user.nickname !== 'string')) {
+    return invalidResponse<User>(result.status)
+  }
+  return result
+}
+
 export function googleLink(credential: string) {
   return api<null>('POST', '/api/auth/google/link', { credential })
+}
+
+export async function googleLinkConfirm(linkTicket: string, password: string): Promise<ApiResult<null>> {
+  if (currentUserId === null) {
+    return { ok: false, status: 401, data: null, message: '로그인이 필요합니다.', code: '' }
+  }
+  const result = await api<null>('POST', '/api/auth/google/link/confirm', { linkTicket, password })
+  return result.ok && result.status !== 204 ? invalidResponse<null>(result.status) : result
+}
+
+function invalidResponse<T>(status: number): ApiResult<T> {
+  return { ok: false, status, data: null, message: '서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', code: '' }
 }
 
 // 시작·복귀는 사람의 요청이다. 자동 재확인은 유휴 세션이나 기기 쿠키를 연장하지 않는다.
@@ -348,13 +370,7 @@ async function send<T>(
     // 성공 번호(200 등)인데 내용이 JSON 이 아니면 우리 서버의 답이 아니다 (예: 주소 설정이 틀려서 화면 파일이 온 경우).
     // 성공으로 보면 "가입이 완료되었습니다" 같은 거짓 안내가 뜨므로 실패로 본다. 내용이 없는 답(204)은 성공이다
     if (!readable) {
-      return {
-        ok: false,
-        status: response.status,
-        data: null,
-        message: '서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.',
-        code: '',
-      }
+      return invalidResponse<T>(response.status)
     }
     return { ok: true, status: response.status, data: data as T, message: '', code: '' }
   }
@@ -370,14 +386,16 @@ async function send<T>(
 
   const message = pickMessage(response.status, data)
 
-  if (method === 'POST' && path === '/api/auth/google/login' && response.status === 409
+  const differentEmail = path === '/api/auth/google/link' && code === 'GOOGLE_DIFFERENT_EMAIL'
+  if (method === 'POST' && response.status === 409 && (path === '/api/auth/google/login' || differentEmail)
     && typeof data === 'object' && data !== null && 'email' in data && isGoogleEmail(data.email)) {
     if (code === 'GOOGLE_ACCOUNT_CHOICE' && 'choiceTicket' in data && typeof data.choiceTicket === 'string' && data.choiceTicket.trim()
       && 'alternateEmail' in data && isGoogleEmail(data.alternateEmail) && data.email.toLowerCase() !== data.alternateEmail.toLowerCase()) {
       const challenge = { choiceTicket: data.choiceTicket, email: data.email, alternateEmail: data.alternateEmail }
       return { ok: false, status: response.status, data: null, message, code, challenge }
     }
-    if (code === 'GOOGLE_LINK_REQUIRED' && 'linkTicket' in data && typeof data.linkTicket === 'string' && data.linkTicket.trim()) {
+    if ((code === 'GOOGLE_LINK_REQUIRED' || (differentEmail && 'message' in data && typeof data.message === 'string' && data.message.trim()))
+      && 'linkTicket' in data && typeof data.linkTicket === 'string' && data.linkTicket.trim()) {
       const challenge = { linkTicket: data.linkTicket, email: data.email }
       return { ok: false, status: response.status, data: null, message, code, challenge }
     }
@@ -395,7 +413,7 @@ async function send<T>(
       return staleResult()
     }
     // Google 계정 연결·해제는 세션만 확인하고 사용자가 직접 재시도한다.
-    const googleMutation = method === 'POST' && (path === '/api/auth/google/link'
+    const googleMutation = method === 'POST' && (path === '/api/auth/google/link' || path === '/api/auth/google/link/confirm'
       || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair')
     if (check === 'same' && mayRetry && !googleMutation) {
       return send<T>(method, path, body, options, false)

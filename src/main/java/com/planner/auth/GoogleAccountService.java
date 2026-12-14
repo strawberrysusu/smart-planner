@@ -72,6 +72,7 @@ public class GoogleAccountService {
     // 구글 연결 장부(google_identities 표)를 맡는 창고 담당이에요. "이 구글 번호는 누구 것"이 적혀 있어요.
     private final GoogleIdentityRepository identities;
     private final GoogleAccountPairRepository pairs;
+    private final AuthService auth;
     // 비밀번호를 해시로 바꿔 주는 도구예요. 아래 login 에서 쓰는 이유가 거기 적혀 있어요.
     private final PasswordEncoder passwords;
     // DB 작업을 한 묶음으로 열고 닫는 도구예요. 생성자에서 설정해요.
@@ -82,7 +83,8 @@ public class GoogleAccountService {
     // 스프링이 이 클래스의 객체를 만들 때 부르는 생성자예요. 필요한 도구를 스프링이 넣어 줘요.
     // (생성자 주입)
     public GoogleAccountService(UserRepository users, GoogleIdentityRepository identities, PasswordEncoder passwords,
-            GoogleAccountPairRepository pairs, PlatformTransactionManager transactionManager) {
+            GoogleAccountPairRepository pairs, AuthService auth, PlatformTransactionManager transactionManager) {
+        this.auth = auth;
         this.pairs = pairs;
         this.users = users;
         this.identities = identities;
@@ -146,6 +148,44 @@ public class GoogleAccountService {
     //   이메일이 다르면 409 와 "이메일이 일치해야 연결할 수 있습니다"를 받아요.
     public void link(long userId, String subject, String verifiedEmail) {
         linkVerified(userId, subject, verifiedEmail, null);
+    }
+
+    boolean linkOrRequestPassword(long userId, VerifiedGoogleIdentity identity) {
+        String email = requireEmail(identity.verifiedEmail());
+        if (email.equals(accountEmail(userId))) {
+            link(userId, identity.subject(), email);
+            return true;
+        }
+        requireAvailable(userId, subjectKey(identity.subject()), email);
+        return false;
+    }
+
+    String accountEmail(long userId) {
+        User user = users.findById(userId).orElseThrow(GoogleCredentialVerifier::invalid);
+        return AuthService.normalizeEmail(user.getEmail());
+    }
+
+    User connect(GoogleNonceStore.PendingLogin pending, String email, String password, LoginSession.Principal actor) {
+        User verified = password == null || password.isEmpty() ? null : auth.login(email, password);
+        if (verified == null) throw new AccountException(HttpStatus.UNAUTHORIZED, "GOOGLE_PASSWORD_INVALID",
+                "기존 펜타스크 이메일과 비밀번호를 확인해 주세요.");
+        byte[] key = subjectKey(pending.subject());
+        String googleEmail = requireEmail(pending.email());
+        return withConstraintRetry(() -> {
+            User user = users.findByIdForUpdate(verified.getId()).orElseThrow(GoogleCredentialVerifier::invalid);
+            if (!user.getPasswordHash().equals(verified.getPasswordHash())) throw wrongPassword();
+            if (actor != null && (!user.getId().equals(actor.userId()) || actor.version() != user.getSessionVersion()))
+                throw GoogleCredentialVerifier.invalid();
+            requireAvailable(user.getId(), key, googleEmail);
+            identities.saveAndFlush(new GoogleIdentity(key, user));
+            return user;
+        });
+    }
+
+    private void requireAvailable(long userId, byte[] subject, String googleEmail) {
+        if (identities.findOwner(subject).isPresent() || users.existsByEmail(googleEmail))
+            throw conflict("이미 사용 중인 Google 계정입니다. 따로 가입한 경우 프로필에서 다른 아이디와 연동하기를 이용해 주세요.");
+        if (isLinked(userId)) throw conflict("이미 Google 로그인이 연결된 회원입니다. 기존 연결을 확인해 주세요.");
     }
 
     User confirmLogin(GoogleNonceStore.PendingLogin link, String password) {

@@ -356,6 +356,39 @@ class GoogleAccountServiceDbTests {
 
     // 테스트가 아니에요. "이 회원이 이 sub 를 자기 이메일로 연결하고, 성공하면 회원 번호를 돌려주는 일"을
     // 하나 만들어 주는 도우미예요. Together.run 에 넘길 일감(Callable)이에요.
+    private GoogleNonceStore.PendingLogin differentEmail(String subject) {
+        return new GoogleNonceStore.PendingLogin("test", GoogleNonceStore.Purpose.LOGIN, null, null,
+                subject, subject + "@example.com", Long.MAX_VALUE);
+    }
+
+    @Test void twoGoogleAccountsCannotBothClaimOnePasswordMember() throws Exception {
+        var original = local.createUser("direct-race@naver.com", "private-test-pass", "회원");
+        long before = users.count();
+        List<Object> results = Together.run(List.of(
+                () -> google.connect(differentEmail("direct-race-a"), original.getEmail(), "private-test-pass", null).getId(),
+                () -> google.connect(differentEmail("direct-race-b"), original.getEmail(), "private-test-pass", null).getId()));
+        checkLinkRace(results, original.getId());
+        assertThat(List.of("direct-race-a", "direct-race-b").stream().filter(s -> identities.findOwner(key(s)).isPresent()))
+                .hasSize(1);
+        assertThat(users.count()).isEqualTo(before);
+    }
+
+    @Test void simultaneousSignupAndConnectingToExistingMemberHaveOneWinner() throws Exception {
+        var existing = local.createUser("original-race@naver.com", "private-test-pass", "회원");
+        var pending = differentEmail("direct-signup-race");
+        long before = users.count();
+        List<Object> results = Together.run(List.of(
+                () -> google.connect(pending, existing.getEmail(), "private-test-pass", null).getId(),
+                () -> google.signup(pending.subject(), pending.email()).getId()));
+        Long winner = google.login(pending.subject(), pending.email()).getId();
+        assertThat(results.stream().filter(Long.class::isInstance)).containsExactly(winner);
+        assertThat(results.stream().filter(AccountException.class::isInstance).map(AccountException.class::cast)
+                .map(AccountException::getCode)).containsExactly(winner.equals(existing.getId())
+                        ? "GOOGLE_SIGNUP_CONFLICT" : "GOOGLE_LINK_CONFLICT");
+        assertThat(users.count()).isEqualTo(winner.equals(existing.getId()) ? before : before + 1);
+        assertThat(local.login(existing.getEmail(), "private-test-pass").getId()).isEqualTo(existing.getId());
+    }
+
     @Test void concurrentPairingCannotReuseAnAccountInEitherRole() throws Exception {
         User first = local.createUser("pair-a@example.com", "private-test-pass", "회원A");
         User second = local.createUser("pair-b@example.com", "private-test-pass", "회원B");
@@ -379,7 +412,7 @@ class GoogleAccountServiceDbTests {
         var actor = new LoginSession.Principal(primary.getId(), 0, null, null, false);
         pairing.pair(actor, "pair-again", alternate.getEmail(), "private-test-pass");
         Long firstId = pairing.status(primary.getId()).pairId();
-        var old = new GoogleNonceStore.PendingLogin("test", primary.getId(), firstId, "pair-again", primary.getEmail(), 0);
+        var old = new GoogleNonceStore.PendingLogin("test", GoogleNonceStore.Purpose.LOGIN, primary.getId(), firstId, "pair-again", primary.getEmail(), 0);
         assertThat(google.isLinked(alternate.getId())).isTrue();
         pairing.unpair(actor, firstId);
         assertThat(google.isLinked(alternate.getId())).isFalse();

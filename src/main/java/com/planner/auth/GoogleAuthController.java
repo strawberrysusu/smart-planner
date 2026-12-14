@@ -148,6 +148,9 @@ public class GoogleAuthController {
     record ChoicePrompt(String code, String message, String choiceTicket, String email, String alternateEmail) {
         @Override public String toString() { return "Google choice prompt [redacted]"; }
     }
+    record ConnectRequest(String signupTicket, String email, String password, Boolean rememberMe) {
+        @Override public String toString() { return "Google connect [redacted]"; }
+    }
     record SignupConfirmation(String signupTicket, Boolean rememberMe) {
         @Override public String toString() { return "Google signup [redacted]"; }
     }
@@ -370,6 +373,49 @@ public class GoogleAuthController {
         }
     }
 
+    @PostMapping("/connect")
+    public ResponseEntity<?> connect(@RequestBody ConnectRequest body, HttpServletRequest req, HttpServletResponse res) {
+        requireEnabled();
+        if (!anonymous(req)) return accountChanged();
+        HttpSession session = req.getSession(false);
+        if (session == null || body == null) return linkExpired();
+        synchronized (session) {
+            ensureSession(session, null);
+            if (!anonymous(req)) return accountChanged();
+            var pending = nonces.pending(session, body.signupTicket());
+            if (pending == null || pending.userId() != null || pending.pairId() != null) return linkExpired();
+            String email = AuthService.normalizeEmail(body.email() == null ? "" : body.email());
+            return connectVerified(pending, email, body.password(), Boolean.TRUE.equals(body.rememberMe()), null, req, res);
+        }
+    }
+
+    @PostMapping("/link/confirm")
+    public ResponseEntity<?> confirmSettingsLink(@RequestBody Confirmation body, HttpServletRequest req, HttpServletResponse res) {
+        requireEnabled();
+        HttpSession session = req.getSession(false);
+        if (session == null || body == null) return linkExpired();
+        var actor = LoginSession.principal(req);
+        synchronized (session) {
+            ensureSession(session, actor.userId());
+            var pending = nonces.pending(session, body.linkTicket(), Purpose.LINK);
+            if (pending == null || !actor.userId().equals(pending.userId())) return linkExpired();
+            return connectVerified(pending, accounts.accountEmail(actor.userId()), body.password(), false, actor, req, res);
+        }
+    }
+
+    private ResponseEntity<?> connectVerified(GoogleNonceStore.PendingLogin pending, String email, String password,
+            boolean remember, LoginSession.Principal actor, HttpServletRequest req, HttpServletResponse res) {
+        String ip = req.getRemoteAddr();
+        Duration wait = loginAttempts.checkAndCount(email, ip);
+        if (wait != null) return TooManyAttempts.answer(wait, "로그인 시도가 너무 많습니다.");
+        User user = accounts.connect(pending, email, password, actor);
+        nonces.finish(req.getSession(false));
+        loginAttempts.loginSucceeded(email, ip);
+        if (actor != null) return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        SessionIssuer.start(user, remember, req, res, devices, clock);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(UserResponse.from(user));
+    }
+
     @PostMapping("/signup")
     public ResponseEntity<?> signup(@RequestBody SignupConfirmation body, HttpServletRequest req, HttpServletResponse res) {
         requireEnabled();
@@ -449,7 +495,12 @@ public class GoogleAuthController {
             // 확인하는 사이에 로그아웃하거나 계정이 바뀌었다면 여기서 401 로 끝나고 연결하지 않아요.
             ensureSession(session, owner); // a concurrent logout/account switch while Google keys were being fetched loses
             // 장부에 "이 회원과 이 Google 계정은 이어져 있다"고 적어요. 이메일이 다르거나 이미 다른 곳에 연결돼 있으면 409 예요.
-            accounts.link(owner, identity.subject(), identity.verifiedEmail());
+            if (!accounts.linkOrRequestPassword(owner, identity)) {
+                var pending = nonces.beginLink(session, owner, identity);
+                return ResponseEntity.status(HttpStatus.CONFLICT).cacheControl(CacheControl.noStore())
+                        .body(new LinkPrompt("GOOGLE_DIFFERENT_EMAIL", "현재 펜타스크 비밀번호로 연결을 확인해 주세요.",
+                                pending.ticket(), pending.email()));
+            }
         }
         // 204 로 답해요. 돌려줄 내용은 없어요.
         return ResponseEntity.noContent().build();

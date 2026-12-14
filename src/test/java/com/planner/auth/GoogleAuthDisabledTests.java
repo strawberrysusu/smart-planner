@@ -161,6 +161,14 @@ class GoogleAuthDisabledTests {
         assertThat(confirm.getRequest().getSession(false)).isNull();
         assertThat(confirm.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
 
+        var connect = mvc.perform(post("/api/auth/google/connect").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"signupTicket":"test-only","email":"disabled@naver.com","password":"%s","rememberMe":true}
+                                """.formatted(PASSWORD)))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(connect.getRequest().getSession(false)).isNull();
+        assertThat(connect.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+
         var choose = mvc.perform(post("/api/auth/google/choose").header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"choiceTicket":"test-only","account":"alternate","rememberMe":true}
@@ -179,6 +187,12 @@ class GoogleAuthDisabledTests {
         mvc.perform(post("/api/auth/google/nonce").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"pair\"}"))
                 .andExpect(status().isServiceUnavailable());
+        var link = mvc.perform(post("/api/auth/google/link/confirm").session(local).header(HEADER, "fetch")
+                        .header("X-Planner-User", id).contentType(MediaType.APPLICATION_JSON).content("""
+                                {"linkTicket":"test-only","password":"%s"}
+                                """.formatted(PASSWORD)))
+                .andExpect(status().isServiceUnavailable()).andReturn();
+        assertThat(link.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
         var pair = mvc.perform(post("/api/auth/google/pair").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"credential":"test-only","email":"%s","password":"%s","rememberMe":true}
