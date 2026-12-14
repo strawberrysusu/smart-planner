@@ -29,9 +29,6 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
   const path = sector(step)
   return (
     <div className={`rw-wheel${spinning ? ' rw-spinning' : ''}`}>
-      <svg className="rw-lights" viewBox="0 0 400 400" aria-hidden="true">
-        {Array.from({ length: 40 }, (_, i) => <circle key={i} transform={`rotate(${i * 9} 200 200)`} cx="200" cy="10" r="2.5" />)}
-      </svg>
       <div className="rw-frame" aria-hidden="true">
         <div className="rw-disc" style={{ transform: `rotate(${angle}deg)` }}
           onTransitionEnd={event => {

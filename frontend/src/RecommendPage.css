@@ -8,7 +8,8 @@ dialog.rw-shell.feature-shell {
   --tile: #fff;
   --wash: #eeeeed;
   --stroke: #bbcabf80;
-  --rim: #2a6f58;
+  --rim: #b8c8c0;
+  --rim-shadow: #19372b12;
   --divider: #fff;
   --slice-0: #d7e6da;
   --slice-1: #e2f0f8;
@@ -45,7 +46,8 @@ dialog.rw-shell.feature-shell {
   --tile: #1e2020;
   --wash: #1a1c1c;
   --stroke: #86948a50;
-  --rim: #3c4a41;
+  --rim: #586961;
+  --rim-shadow: #0003;
   --divider: #282a2a;
   --slice-0: #2a6f58;
   --slice-1: #2b5b78;
@@ -84,10 +86,12 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 .rw-picked.rw-long { font-size: 18px; line-height: 24px; }
 .rw-badge { display: inline-block; vertical-align: middle; margin: 0 4px 4px 0; padding: 4px 10px; background: #2a6f58; color: #e6f4ee; font-size: 13px; line-height: 18px; letter-spacing: 0; border-radius: 999px; }
 .rw-orbit { width: min(100%, 386px, max(300px, 54dvh)); }
-.rw-wheel { width: 100%; aspect-ratio: 1; position: relative; container-type: inline-size; background: var(--rim); border-radius: 50%; user-select: none; }
-.rw-lights, .rw-pie { width: 100%; height: 100%; fill: #e6f4ee; display: block; }
-.rw-lights { opacity: .56; }
-.rw-frame { position: absolute; inset: 4.6%; overflow: hidden; border-radius: 50%; background: var(--wash); }
+.rw-wheel { width: 100%; aspect-ratio: 1; position: relative; container-type: inline-size; border-radius: 50%; user-select: none;
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px var(--rim), 0 5px 16px var(--rim-shadow);
+ }
+.rw-pie { width: 100%; height: 100%; fill: #e6f4ee; display: block; }
+.rw-frame { position: absolute; inset: 1.8%; box-shadow: 0 0 0 1px var(--stroke); overflow: hidden; border-radius: 50%; background: var(--wash); }
 .rw-disc { position: absolute; inset: 0; }
 .rw-spinning .rw-disc { transition: transform 2.8s cubic-bezier(.24,.48,.34,1); }
 .rw-winning-slice { stroke: var(--accent); stroke-width: 4px; }
@@ -98,7 +102,7 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 .rw-label { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .rw-caption .rw-label { display: -webkit-box; white-space: normal; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rw-ray { top: 50%; left: 50%; width: 45%; transform-origin: left center; margin-top: -1.75cqw; padding-left: 14cqw; font-size: 2.95cqw; line-height: 3.5cqw; }
-.rw-pin { position: absolute; width: 10%; left: 45%; top: -4.6%; }
+.rw-pin { position: absolute; width: 8%; left: 46%; top: -3.6%; }
 .rw-spin { position: absolute; inset: 38%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .65cqw; color: #fff; font-size: 4.2cqw; font-weight: 700; line-height: 1.1; border: 1cqw solid var(--divider); border-radius: 50%; background: #006c47; }
 .dark .rw-spin { color: #0f2b21; background: #6db89c; }
 .rw-spin:hover:not(:disabled) { filter: brightness(1.08); }
