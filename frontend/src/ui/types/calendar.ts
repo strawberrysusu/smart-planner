@@ -62,7 +62,7 @@ export interface CalendarEvent {
   colorLabel?: ColorLabelKey;
   // 이 일정을 볼 때 필터에서 확인할 팀원 번호 목록이에요. 'ALL'이면 모든 팀원에 해당해요.
   members?: (MemberId | 'ALL')[];
-  // 공휴일 일정 표시용이에요. 날짜 자체의 빨간 글씨는 krCalendarDays.ts도 살펴보세요.
+  // 공휴일 일정 표시용이에요. 날짜 자체의 빨간 글씨는 holidayStore.ts도 살펴보세요.
   isHoliday?: boolean;
   // 예상 부담을 스푼이라는 숫자로 표현해요. 양수는 소모량, 음수는 회복량이에요.
   spoons: number;

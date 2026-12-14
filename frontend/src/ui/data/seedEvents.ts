@@ -682,7 +682,7 @@ export const SEED_EVENTS: CalendarEvent[] = [
     icon: 'celebration',
     notes: '전사 하이라이트 공유 및 감사 메시지 나누기.',
   },
-  // 공휴일 일정 예시예요. 'ALL'은 모든 사람을 가리켜요. 실제 달력의 빨간 날짜는 krCalendarDays.ts에서 확인해요.
+  // 공휴일 일정 예시예요. 'ALL'은 모든 사람을 가리켜요. 실제 달력의 빨간 날짜는 holidayStore.ts에서 확인해요.
   {
     id: 'allday-holiday',
     title: '크리스마스',

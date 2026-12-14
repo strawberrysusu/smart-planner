@@ -400,19 +400,6 @@ body {
 .kr-red-date-filled { color: #ffb3b8; }
 .dark .kr-red-date-filled { color: #982135; }
 
-@media (height > 32rem) {
-  .planner-sidebar-toggle {
-    position: absolute;
-    top: 15px;
-    right: 12px;
-    padding: 0;
-    z-index: 10;
-  }
-  #planner-sidebar .planner-sidebar-create {
-    padding-right: 40px;
-  }
-}
-
 @media (max-height: 32rem) {
   .planner-sidebar-content {
     overflow-y: auto;

@@ -10,7 +10,7 @@
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { laneInsets, timeLanes } from '../utils/timeLanes';
 import React, { useEffect, useRef } from 'react';
-import { getKoreanDay } from '../../krCalendarDays';
+import { getCalendarDay } from '../../holidayStore';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
@@ -86,7 +86,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
     (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
     !dayEvents.some(({ slice }) => slice.startMinute < walkEnd && slice.endMinute > walkStart);
   const isToday = selectedDate === today;
-  const selectedHoliday = getKoreanDay(selectedDate, showHolidays).holiday;
+  const selectedHoliday = getCalendarDay(selectedDate, showHolidays).holiday;
   const badge = customLabelsByDate(visibleEvents, dayLabels).get(selectedDate);
 
   return (
@@ -96,7 +96,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
         <div className="grid grid-cols-7 gap-1 max-w-4xl mx-auto">
           {weekDates.map((iso) => {
             const d = parseIsoDate(iso);
-            const { isRed, holiday } = getKoreanDay(iso, showHolidays);
+            const { isRed, holiday } = getCalendarDay(iso, showHolidays);
             const dateLabel = `${formatFullDate(iso)}${holiday ? ` · ${holiday}` : ''}`;
             // 선택일은 눌림 상태(aria-pressed), 오늘은 현재 날짜(aria-current)로 표시해요. 오늘과 선택일은 다를 수 있어요.
             const isActive = iso === selectedDate;

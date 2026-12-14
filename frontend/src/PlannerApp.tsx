@@ -23,6 +23,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
 import { addDays, todayKey } from './dates'
+import { ensureHolidayYear, useHolidayRevision } from './holidayStore'
 import { safeExternalUrl } from './links'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
@@ -165,11 +166,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [canPinSidebar, setCanPinSidebar] = useState(() => typeof window !== 'undefined' && window.matchMedia(sidebarQuery).matches)
   const sidebarPinned = canPinSidebar && desktopSidebarOpen
   const sidebarExpanded = canPinSidebar ? desktopSidebarOpen : drawerOpen
-  const sidebarLabel = canPinSidebar
+  // 세 줄 메뉴 버튼의 이름이에요. 넓은 화면은 레일을 접고 펴며, 좁은 화면은 덮는 메뉴를 열어요.
+  const menuLabel = canPinSidebar
     ? (desktopSidebarOpen ? '사이드바 접기' : '사이드바 펼치기')
-    : (drawerOpen ? '사이드바 닫기' : '사이드바 열기')
-  const sidebarButton = useRef<HTMLButtonElement>(null)
-  const mobileMenuButton = useRef<HTMLButtonElement>(null)
+    : (drawerOpen ? '메뉴 닫기' : '메뉴 열기')
+  const menuButton = useRef<HTMLButtonElement>(null)
   const drawerCloseButton = useRef<HTMLButtonElement>(null)
   const wasDrawerOpen = useRef(false)
   const settingsOpener = useRef<HTMLElement | null>(null)
@@ -245,6 +246,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [dailyCapacity, setDailyCapacity] = useState(initial.dailyCapacity)
   const [isDark, setIsDark] = useState(initial.isDark)
   const [showHolidays, setShowHolidays] = useState(initial.showHolidays)
+  // 접속 IP 의 나라 공휴일을 서버에서 받아 와요. 서버 답이 도착하면 이 고리가 화면을 다시 그려요.
+  // 보이는 해가 바뀌면 그 해의 앞뒤 1년까지 이어서 받아요. 로그인 직후에는 IP 가 바뀌었을 수 있어 새로 확인해요.
+  useHolidayRevision()
+  const holidayYear = Number(selectedDate.slice(0, 4))
+  const holidayLoadedOnce = useRef(false)
+  useEffect(() => {
+    if (!showHolidays) return
+    const force = !holidayLoadedOnce.current
+    holidayLoadedOnce.current = true
+    void ensureHolidayYear(holidayYear, force)
+  }, [holidayYear, showHolidays])
   // D-DAY 배지와 마감 임박 요약을 숨길지. 예전에 저장한 값에 이 설정이 없으면 보이는 쪽(false)이에요
   const [hideDDay, setHideDDay] = useState<boolean>(() => Boolean(initial.hideDDay))
   const [pinnedMemo, setPinnedMemo] = useState(initial.pinnedMemo)
@@ -507,8 +519,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       drawerCloseButton.current?.focus()
     } else if (!drawerOpen && wasDrawerOpen.current && !eventModalOpen && !taskModalOpen && !searchOpen && !featurePanel) {
       // 메뉴를 연 뒤 기기를 돌렸을 수도 있어요. 지금 보이는 버튼으로 돌아가요.
-      const opener = window.matchMedia('(min-width: 48rem)').matches ? sidebarButton : mobileMenuButton
-      opener.current?.focus()
+      menuButton.current?.focus()
     }
     wasDrawerOpen.current = drawerOpen
   }, [drawerOpen, eventModalOpen, taskModalOpen, searchOpen, featurePanel])
@@ -518,8 +529,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const opener = settingsOpener.current
     settingsOpener.current = null
     if (opener.isConnected && !opener.closest('[inert]')) opener.focus()
-    else if (window.matchMedia('(min-width: 48rem)').matches) sidebarButton.current?.focus()
-    else mobileMenuButton.current?.focus()
+    else menuButton.current?.focus()
   }, [featurePanel])
 
   // 키보드 입력을 듣고 Ctrl+K나 ⌘K로 검색을 열고 닫아요. preventDefault는 브라우저 기본 동작을 막아요.
@@ -1332,8 +1342,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onViewModeChange={setViewMode}
         mobileDrawerOpen={drawerOpen}
         featurePanelOpen={featurePanel !== null}
-        mobileMenuButton={mobileMenuButton}
-        onToggleMobileDrawer={() => setDrawerOpen((prev) => !prev)}
+        menuButton={menuButton}
+        onToggleMenu={handleToggleSidebar}
+        menuLabel={menuLabel}
+        menuExpanded={sidebarExpanded}
+        menuControls={canPinSidebar ? 'planner-sidebar' : 'planner-drawer'}
         onOpenSearch={() => setSearchOpen(true)}
         onToday={handleToday}
         onJumpDate={jumpDate}
@@ -1369,30 +1382,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             sidebarPinned ? 'w-[232px] lg:w-[256px]' : 'w-[56px]'
           }`}
         >
-          <div className={`px-3 pt-3 pb-1 flex items-center justify-between shrink-0 ${sidebarPinned ? 'planner-sidebar-toggle' : ''}`}>
-            <button
-              type="button"
-              ref={sidebarButton}
-              onClick={handleToggleSidebar}
-              aria-label={sidebarLabel}
-              title={sidebarLabel}
-              aria-expanded={sidebarExpanded}
-              aria-controls={canPinSidebar ? 'planner-sidebar' : 'planner-drawer'}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high/70 dark:bg-dark-surface-container-high/70 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {sidebarExpanded ? 'chevron_left' : 'chevron_right'}
-              </span>
-            </button>
-          </div>
-
           <div className="relative flex-1 min-h-0 overflow-hidden">
             <div
               inert={sidebarPinned}
-              className={`absolute inset-x-0 top-0 bottom-0 flex flex-col items-center gap-2.5 py-2 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+              className={`absolute inset-x-0 top-0 bottom-0 flex flex-col items-center gap-2.5 pt-3 pb-2 transition-all ease-[cubic-bezier(0.2,0,0,1)] ${
                 sidebarPinned
-                  ? 'opacity-0 pointer-events-none -translate-x-2'
-                  : 'opacity-100 translate-x-0'
+                  ? 'opacity-0 pointer-events-none -translate-x-2 duration-100'
+                  : 'opacity-100 translate-x-0 duration-150 delay-100'
               }`}
             >
               {/* 같은 + 버튼이라도 현재 탭에 따라 할 일 창이나 일정 창을 열어요. */}
@@ -1505,8 +1501,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             <div
               id="planner-sidebar"
               inert={!sidebarPinned}
-              className={`hidden min-[56rem]:flex w-[232px] lg:w-[256px] h-full px-gutter-md pb-gutter-md pt-3 flex-col overflow-hidden transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                sidebarPinned ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-4 pointer-events-none'
+              className={`hidden min-[56rem]:flex w-[232px] lg:w-[256px] h-full px-gutter-md pb-gutter-md pt-3 flex-col overflow-hidden transition-all ease-[cubic-bezier(0.2,0,0,1)] ${
+                sidebarPinned
+                  ? 'opacity-100 translate-x-0 duration-150 delay-100'
+                  : 'opacity-0 -translate-x-4 pointer-events-none duration-100'
               }`}
             >
               <SidebarContent

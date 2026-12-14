@@ -13,7 +13,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
-import { getKoreanDay } from '../../krCalendarDays';
+import { getCalendarDay } from '../../holidayStore';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { useSeoulToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
@@ -260,7 +260,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               const isToday = cell.iso === today;
               const inActiveWeek = activeWeekSet.has(cell.iso);
               const colIdx = idx % 7;
-              const { holiday, isRed } = getKoreanDay(cell.iso, showHolidays);
+              const { holiday, isRed } = getCalendarDay(cell.iso, showHolidays);
               const dateLabel = formatMonthDay(cell.iso) + (holiday ? `, ${holiday}` : '');
 
               // idx를 7로 나눈 나머지로 그 주의 몇 번째 칸인지 찾아요. 선택한 주의 맨 왼쪽과 오른쪽 끝만 둥글게 해요.
@@ -349,8 +349,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           <nav aria-label="더 보기" className="grid grid-cols-2 gap-1 shrink-0">
             {(
               [
-                ['team', '팀 관리', 'group_add'],
                 ['goals', '목표', 'flag'],
+                ['team', '팀 관리', 'group_add'],
                 ['recommend', '추천', 'casino'],
                 ['settings', '설정', 'settings'],
               ] as const
@@ -526,7 +526,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           </div>
         ) : (
           <div key="sidebar-calendar" className="flex flex-col gap-gutter-md shrink-0 animate-view-enter">
-            {/* 공휴일 이름과 표시를 켜고 꺼요. 주말 자체는 꺼도 빨간색이에요. 날짜 판단은 krCalendarDays.ts에서 해요. */}
+            {/* 공휴일 이름과 표시를 켜고 꺼요. 주말 자체는 꺼도 빨간색이에요. 날짜 판단은 holidayStore.ts에서 해요. */}
             <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2 px-1">
               <span className="flex items-center gap-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
                 <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" aria-hidden="true" />
