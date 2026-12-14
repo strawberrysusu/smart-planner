@@ -48,6 +48,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -83,7 +85,10 @@ public class RecommendService {
     // 패키지 안(같은 폴더)의 다른 코드, 예를 들어 컨트롤러가 이 문장을 같이 쓸 수 있게 열어 뒀어요.
     static final String SAME_TITLE = "이미 같은 항목이 있습니다.";
 
+    private static final String MENU = "메뉴";
     private static final String POPULAR_CATEGORY = "인기 메뉴";
+    private static final Set<String> MENU_NAMES = Set.of(MENU, POPULAR_CATEGORY,
+            "근무 전후 식사", "오늘 뭐 먹지", "점심 메뉴", "저녁 메뉴");
     private static final List<String> POPULAR_ITEMS = List.of(
             "김치찌개", "돈가스", "비빔밥", "짜장면", "떡볶이", "제육볶음", "햄버거", "짬뽕", "김밥", "불고기");
 
@@ -142,13 +147,22 @@ public class RecommendService {
             itemsByCategory.computeIfAbsent(item.getCategoryId(), id -> new ArrayList<>())
                     .add(new ItemResponse(item.getId(), item.getTitle()));
         }
-        // 3단계. 내 목록들을 정해진 순서(sortOrder)대로 읽고, 위에서 모은 항목을 붙여서 응답 양식을 만들어요.
-        // 항목이 하나도 없는 목록은 getOrDefault 가 빈 목록(List.of())을 줘요.
         List<CategoryResponse> categories = new ArrayList<>();
+        List<ItemResponse> menu = new ArrayList<>();
+        Set<String> titles = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        Long menuId = null;
         for (RecommendCategory category : categoryRepository.findByUserIdOrderBySortOrderAsc(userId)) {
-            categories.add(new CategoryResponse(category.getId(), category.getName(),
-                    itemsByCategory.getOrDefault(category.getId(), List.of())));
+            List<ItemResponse> items = itemsByCategory.getOrDefault(category.getId(), List.of());
+            if (!MENU_NAMES.contains(category.getName())) {
+                categories.add(new CategoryResponse(category.getId(), category.getName(), items));
+                continue;
+            }
+            if (menuId == null) menuId = category.getId();
+            for (ItemResponse item : items) {
+                if (titles.add(item.title())) menu.add(item);
+            }
         }
+        if (menuId != null) categories.add(0, new CategoryResponse(menuId, MENU, menu));
         // 4단계. 상한값(30개, 30자)도 같이 보내요. 화면이 같은 숫자로 미리 안내할 수 있어요.
         return new RecommendResponse(ready, categories, RecommendItem.MAX_PER_CATEGORY, RecommendItem.TITLE_MAX);
     }
@@ -186,11 +200,11 @@ public class RecommendService {
 
     private void copyPopularMenu(Long userId) {
         List<RecommendCategory> categories = categoryRepository.findByUserIdOrderBySortOrderAsc(userId);
-        if (categories.stream().anyMatch(category -> POPULAR_CATEGORY.equals(category.getName()))) {
+        if (categories.stream().anyMatch(category -> MENU.equals(category.getName()) || POPULAR_CATEGORY.equals(category.getName()))) {
             return;
         }
         int order = categories.isEmpty() ? 0 : Math.min(0, categories.get(0).getSortOrder() - 1);
-        RecommendCategory popular = categoryRepository.save(new RecommendCategory(userId, POPULAR_CATEGORY, order));
+        RecommendCategory popular = categoryRepository.save(new RecommendCategory(userId, MENU, order));
         for (String title : POPULAR_ITEMS) {
             itemRepository.save(new RecommendItem(userId, popular.getId(), title));
         }
@@ -210,20 +224,18 @@ public class RecommendService {
         lockUser(userId);
         // 2단계. 이 목록이 정말 내 것인지 확인해요. "번호 + 내 번호"로 찾기 때문에 남의 목록은
         // 없는 것처럼 나와요. 남의 목록이 있다는 사실조차 알려 주지 않으려고 403 이 아니라 404 를 써요.
-        categoryRepository.findByIdAndUserId(categoryId, userId)
+        RecommendCategory category = categoryRepository.findByIdAndUserId(categoryId, userId)
                 .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "추천 목록을 찾을 수 없습니다."));
-        // 3단계. 그 목록의 현재 항목들을 읽고, 이미 30개 이상이면 409 로 막아요.
-        List<RecommendItem> items = itemRepository.findByCategoryIdOrderByIdAsc(categoryId);
-        if (items.size() >= RecommendItem.MAX_PER_CATEGORY) {
+        List<RecommendItem> items = MENU_NAMES.contains(category.getName())
+                ? menuItems(userId) : itemRepository.findByCategoryIdOrderByIdAsc(categoryId);
+        Set<String> titles = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (RecommendItem item : items) titles.add(item.getTitle());
+        if (titles.size() >= RecommendItem.MAX_PER_CATEGORY) {
             throw new RuleException(HttpStatus.CONFLICT,
                     "한 목록에는 항목을 " + RecommendItem.MAX_PER_CATEGORY + "개까지 넣을 수 있습니다.");
         }
-        // 4단계. 항목을 하나씩 훑으면서 같은 이름이 있는지 봐요.
-        for (RecommendItem item : items) {
-            // 대소문자만 다른 이름도 같은 것으로 본다 (MySQL 의 비교 방법과 맞춘다)
-            if (item.getTitle().equalsIgnoreCase(title)) {
-                throw new RuleException(HttpStatus.CONFLICT, SAME_TITLE);
-            }
+        if (titles.contains(title)) {
+            throw new RuleException(HttpStatus.CONFLICT, SAME_TITLE);
         }
         // 5단계. 모든 검사를 통과했으니 새 항목 카드를 만들어 저장해요.
         itemRepository.save(new RecommendItem(userId, categoryId, title));
@@ -243,8 +255,21 @@ public class RecommendService {
         lockUser(userId);
         RecommendItem item = itemRepository.findByIdAndUserId(itemId, userId)
                 .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "추천 항목을 찾을 수 없습니다."));
-        // 찾은 항목 카드를 DB 에서 지워요.
-        itemRepository.delete(item);
+        List<RecommendItem> menu = menuItems(userId);
+        if (menu.stream().anyMatch(entry -> entry.getId().equals(itemId))) {
+            itemRepository.deleteAll(menu.stream()
+                    .filter(entry -> entry.getTitle().equalsIgnoreCase(item.getTitle())).toList());
+        } else {
+            itemRepository.delete(item);
+        }
+    }
+
+    private List<RecommendItem> menuItems(Long userId) {
+        List<Long> ids = categoryRepository.findByUserIdOrderBySortOrderAsc(userId).stream()
+                .filter(category -> MENU_NAMES.contains(category.getName()))
+                .map(RecommendCategory::getId).toList();
+        return itemRepository.findByUserIdOrderByIdAsc(userId).stream()
+                .filter(item -> ids.contains(item.getCategoryId())).toList();
     }
 
     // ------------------------------------------------------------------------------
@@ -254,23 +279,26 @@ public class RecommendService {
     // [참고] 상황의 기본 항목을 읽어 목록과 항목으로 복사한다. 목록은 처음 나온 순서대로 1, 2, ... 번이 된다.
     // 하나라도 복사했으면 true, 견본이 없어서 복사한 것이 없으면 false
     private boolean copyPresets(Long userId, String situation) {
-        // 이미 만든 목록을 이름으로 찾아 두는 표예요. 같은 이름의 목록을 두 번 만들지 않으려는 거예요.
+        List<PresetRecommendItem> presets = presetRepository.findBySituationOrderBySortOrderAsc(situation);
+        if (presets.isEmpty()) return false;
         Map<String, RecommendCategory> categories = new HashMap<>();
-        // 견본 항목을 정해진 순서대로 하나씩 읽어요. 견본마다 "어느 목록 이름에 속하는지"가 적혀 있어요.
-        for (PresetRecommendItem preset : presetRepository.findBySituationOrderBySortOrderAsc(situation)) {
-            RecommendCategory category = categories.get(preset.getCategory());
-            // 이 이름의 목록이 아직 없으면(처음 나온 이름이면) 새로 만들어 저장하고 표에 적어 둬요.
-            // 번호표(categories.size() + 1)는 지금까지 만든 목록 수에 1을 더한 값이라 1, 2, 3 순서가 돼요.
-            if (category == null) {
-                category = categoryRepository.save(
-                        new RecommendCategory(userId, preset.getCategory(), categories.size() + 1));
-                categories.put(preset.getCategory(), category);
+        Set<String> titles = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        if (!presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR)) {
+            RecommendCategory menu = categoryRepository.save(new RecommendCategory(userId, MENU, 0));
+            categories.put(MENU, menu);
+            for (String title : POPULAR_ITEMS) {
+                itemRepository.save(new RecommendItem(userId, menu.getId(), title));
+                titles.add(title);
             }
-            // 견본 항목 하나를 내 항목으로 복사해서 방금 찾거나 만든 목록 아래에 저장해요.
+        }
+        for (PresetRecommendItem preset : presets) {
+            String name = MENU_NAMES.contains(preset.getCategory()) ? MENU : preset.getCategory();
+            if (MENU.equals(name) && !titles.add(preset.getTitle())) continue;
+            RecommendCategory category = categories.computeIfAbsent(name, key -> categoryRepository.save(
+                    new RecommendCategory(userId, key, categories.size() + 1)));
             itemRepository.save(new RecommendItem(userId, category.getId(), preset.getTitle()));
         }
-        // (문법) ! 는 "아니다"예요. 목록이 하나라도 만들어졌으면 true 를 돌려줘요.
-        return !categories.isEmpty();
+        return true;
     }
 
     // ------------------------------------------------------------------------------

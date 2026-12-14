@@ -6,12 +6,8 @@ import type { RecommendCategory, RecommendData, RecommendItem } from './types'
 import RouletteWheel from './RouletteWheel'
 import './RecommendPage.css'
 
-function categoryLabel(name: string) {
-  return ['근무 전후 식사', '오늘 뭐 먹지', '점심 메뉴', '저녁 메뉴'].includes(name) ? '메뉴' : name
-}
-
 function keepCategory(previous: number | null, categories: RecommendCategory[]) {
-  return categories.find(c => c.id === previous)?.id ?? categories.find(c => c.name === '인기 메뉴')?.id ?? categories[0]?.id ?? null
+  return categories.find(c => c.id === previous)?.id ?? categories.find(c => c.name === '메뉴')?.id ?? categories[0]?.id ?? null
 }
 
 function Snowflake() {
@@ -99,7 +95,9 @@ function RecommendPage() {
   const items = shuffled ?? category?.items ?? []
   const locked = busy || spinning || !!loadError
   const winner = spinning ? null : picked
-  const food = category && /메뉴|먹지|음식|식사/.test(category.name)
+  const food = category?.name === '메뉴'
+  const count = category?.items.length ?? 0
+  const canAdd = data && count < data.itemLimit
   const resultClass = !winner ? 'rw-result' : winner.title.length > 10 ? 'rw-result rw-picked rw-long' : 'rw-result rw-picked'
 
   useLayoutEffect(() => {
@@ -175,7 +173,7 @@ function RecommendPage() {
   function addItem(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const title = newTitle.trim()
-    if (!category || !title || locked) return
+    if (!category || !canAdd || !title || locked) return
     change('POST', `/api/recommend/categories/${category.id}/items`, { title }, `${title} 추가 완료`)
   }
 
@@ -223,18 +221,18 @@ function RecommendPage() {
           <section className="rw-editor" aria-labelledby="rw-list-heading">
             <div className="rw-list-heading">
               <h2 id="rw-list-heading">룰렛 목록</h2>
-              <span><b>{category.items.length}</b> / {data.itemLimit}</span>
+              <span><b>{count}</b>{count > data.itemLimit ? '개' : ` / ${data.itemLimit}`}</span>
             </div>
             <div className="rw-tabs" role="radiogroup" aria-label="추천 목록">
               {data.categories.map(c => (
                 <label key={c.id}>
                   <input type="radio" name="recommend-category" value={c.id} checked={c.id === category.id}
                     disabled={locked} onChange={() => chooseCategory(c.id)} />
-                  <span>{categoryLabel(c.name)}</span>
+                  <span>{c.name}</span>
                 </label>
               ))}
             </div>
-            <ul className="rw-items" key={category.id} ref={list} aria-label={categoryLabel(category.name)}>
+            <ul className="rw-items" key={category.id} ref={list} aria-label={category.name}>
               {category.items.map(item => (
                 <li key={item.id} className={winner?.id === item.id ? 'rw-selected' : ''}>
                   <span className="rw-name" dir="auto">{item.title}</span>
@@ -245,7 +243,9 @@ function RecommendPage() {
                 </li>
               ))}
             </ul>
-            {category.items.length >= data.itemLimit ? <p className="rw-limit">최대 {data.itemLimit}개까지 넣을 수 있어요. 하나를 지우면 더 넣을 수 있어요.</p> : (
+            {!canAdd ? (
+              <p className="rw-limit">항목이 {data.itemLimit}개 미만일 때만 추가할 수 있어요. {count - data.itemLimit + 1}개를 지우면 하나 더 넣을 수 있어요.</p>
+            ) : (
               <form className="rw-add" onSubmit={addItem}>
                 <input ref={input} type="text" aria-label="새 항목" value={newTitle} autoComplete="off" disabled={locked}
                   placeholder={food ? '먹고 싶은 메뉴를 입력하세요' : '새 항목을 입력하세요'}

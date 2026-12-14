@@ -8,6 +8,7 @@
 //
 // [어디에서 답을 찾나요?]
 // 닉네임·비밀번호·상황·쓰는 방식·이메일을 받는 서버 코드는 settings/SettingsController.java예요.
+// 위쪽의 CalendarPreferences는 언어·달력·알림·접근성 선택을 settingsPreferences.ts에 저장해요.
 // 라벨 관리의 자세한 동작은 LabelSettings.tsx, Google 계정 연결은 GoogleAuth.tsx에 있어요.
 // 각 영역은 자기 저장 버튼과 결과를 따로 관리해요. 닉네임 오류를 메일 설정 아래에서 찾을 필요가 없어요.
 // ==========================================================================
@@ -16,11 +17,13 @@
 // type이 붙은 이름은 어떤 칸에 어떤 값을 넣을 수 있는지 검사하는 데 써요.
 import { useEffect, useRef, useState } from 'react'
 import { api, type User } from './api'
+import CalendarPreferences from './CalendarPreferences'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
-import LanguageSettings from './LanguageSettings'
 import GoogleAuth from './GoogleAuth'
 import InterviewPage from './InterviewPage'
+import { settingsText } from './settingsI18n'
+import { useSettingsPreferences } from './settingsPreferences'
 import { useNicknameInput } from './useNicknameInput'
 import { prepareVocaLogin } from './vocaLogin'
 import { createLatest } from './latest'
@@ -46,48 +49,77 @@ type SettingsMenuProps = Props & {
 function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuProps) {
   const [view, setView] = useState<'menu' | 'account' | 'interview'>('menu')
   const backToSettings = () => setView('menu')
+  // 언어 선택은 이 화면 위쪽의 CalendarPreferences가 바꿔요. 같은 값을 여기서도 읽어
+  // 제목·계정·학습 같은 바깥 문장을 그 언어로 그려요.
+  const { preferences } = useSettingsPreferences()
+  const t = settingsText(preferences.language)
 
   if (view === 'account') return <AccountSettings onMeChange={onMeChange} onBack={backToSettings} />
-  if (view === 'interview') return <InterviewPage onBack={backToSettings} />
+  if (view === 'interview') return <InterviewPage onBack={backToSettings} backLabel={t.backLabel} />
 
   return (
     <section className="settings-menu" aria-labelledby="settings-title">
-      <button type="button" autoFocus className="back-link" onClick={onBack}>돌아가기</button>
-      <h1 id="settings-title">설정</h1>
+      <header className="settings-hero">
+        <button type="button" autoFocus className="back-link" onClick={onBack}>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M19 12H5M11 18l-6-6 6-6"></path>
+          </svg>
+          {t.backLabel}
+        </button>
+        <p className="settings-eyebrow">{t.eyebrow}</p>
+        <h1 id="settings-title">{t.title}</h1>
+        <p className="settings-lead">{t.lead}</p>
+      </header>
+
+      {/* 언어·달력·알림·접근성은 한 칸씩 고르면 이 브라우저에 바로 저장돼요. */}
+      <CalendarPreferences />
+
+      <h2 id="account-title" className="settings-group-title">
+        {t.accountGroup}
+      </h2>
       <button type="button" className="settings-row" onClick={() => setView('account')}>
         <span className="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
-        <span>계정 및 달력 설정<small>언어, 프로필, 비밀번호, 알림, 라벨 관리</small></span>
+        <span className="settings-row-body">
+          {t.accountTitle}<small>{t.accountHint}</small>
+        </span>
         <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
       </button>
-      <h2 id="learning-title">학습</h2>
-      <nav aria-labelledby="learning-title">
+
+      <h2 id="learning-title" className="settings-group-title">
+        {t.learningGroup}
+      </h2>
+      <nav aria-labelledby="learning-title" className="settings-link-list">
         <button type="button" className="settings-row" onClick={() => setView('interview')}>
           <span className="material-symbols-outlined" aria-hidden="true">record_voice_over</span>
-          면접 연습
+          <span className="settings-row-body">{t.interview}</span>
           <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
         </button>
         {vocaUrl && (
-          <a className="settings-row" href={vocaUrl} onClick={prepareVocaLogin} onAuxClick={prepareVocaLogin} target="_blank" rel="noopener noreferrer" title="새 탭에서 열기">
+          <a className="settings-row" href={vocaUrl} onClick={prepareVocaLogin} onAuxClick={prepareVocaLogin} target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
             <span className="material-symbols-outlined" aria-hidden="true">menu_book</span>
-            일본어 단어 학습
+            <span className="settings-row-body">{t.vocabulary}</span>
             <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
           </a>
         )}
-        <a className="settings-row" href="/java-practice.html" target="_blank" rel="noopener noreferrer" title="새 탭에서 열기">
+        <a className="settings-row" href="/java-practice.html" target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
           <span className="material-symbols-outlined" aria-hidden="true">code</span>
-          자바 체험 학습
+          <span className="settings-row-body">{t.java}</span>
           <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
         </a>
       </nav>
+
       <button type="button" className="settings-row settings-logout" onClick={onLogout}>
         <span className="material-symbols-outlined" aria-hidden="true">logout</span>
-        로그아웃
+        <span className="settings-row-body">{t.logout}</span>
       </button>
     </section>
   )
 }
 
 function AccountSettings({ onMeChange, onBack }: Props) {
+  // 계정 입력 화면은 아직 한국어 폼을 써요. 고른 언어가 한국어가 아니면 그 사실을 위에서 알려 줘요.
+  const { preferences } = useSettingsPreferences()
+  const t = settingsText(preferences.language)
   // useState는 지금 값과 바꾸는 함수를 한 쌍으로 줘요. 처음의 null은 아직 답을 못 받은 상태예요.
   // setData가 새 값을 넣어 주면 React가 이 함수를 다시 불러 실제 입력 칸을 그려요.
   const [data, setData] = useState<SettingsData | null>(null)
@@ -164,11 +196,16 @@ function AccountSettings({ onMeChange, onBack }: Props) {
       <div className="page-head">
         <div className="page-head-stack">
           <button type="button" autoFocus className="back-link" onClick={onBack}>
-            돌아가기
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M19 12H5M11 18l-6-6 6-6"></path>
+            </svg>
+            {t.backLabel}
           </button>
-          <h1>계정 및 달력 설정</h1>
+          <h1>{t.accountTitle}</h1>
         </div>
       </div>
+
+      {t.accountLanguageNotice !== '' && <p className="notice-box on-page">{t.accountLanguageNotice}</p>}
 
       {loadError !== '' && (
         <p className="error" role="alert">
@@ -179,7 +216,6 @@ function AccountSettings({ onMeChange, onBack }: Props) {
 
       {data !== null && (
         <div className="settings">
-          <LanguageSettings />
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm />
           <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />

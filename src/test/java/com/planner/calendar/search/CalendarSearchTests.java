@@ -92,6 +92,17 @@ class CalendarSearchTests {
     // titles 는 응답 전체($)에서 결과 목록(items)의 모든 항목([*])을 돌며 제목만 꺼내요.
     List<String> titles(String body) { return JsonPath.read(body, "$.items[*].title"); }
 
+    @Test void distinguishesAllDayFromMidnightStart() throws Exception {
+        var me = login("midnight");
+        var day = LocalDate.of(2031, 7, 10);
+        schedules.saveAndFlush(new Schedule(id(me), day, day, LocalTime.MIDNIGHT, LocalTime.of(23, 59), "연차", null, false, null));
+        schedules.saveAndFlush(new Schedule(id(me), day, day, LocalTime.MIDNIGHT, LocalTime.of(7, 0), "야간", null, false, null));
+        Map<String, Object> allDay = JsonPath.read(read(me, "q", "연차"), "$.items[0]");
+        Map<String, Object> timed = JsonPath.read(read(me, "q", "야간"), "$.items[0]");
+        assertThat(allDay).containsEntry("allDay", true);
+        assertThat(timed).containsEntry("startTime", "00:00").doesNotContainKey("allDay");
+    }
+
     // 첫 번째 검사예요. 나와 동료만 한 팀으로 묶고 외부인도 준비해요.
     @Test void personalAndTeamUseOnlyAuthorizedTitlesAndNeverReturnTrashedRows() throws Exception {
         var me = login("mine"); var peer = login("peer"); var outsider = login("outside");

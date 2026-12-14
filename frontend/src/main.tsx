@@ -10,12 +10,15 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { normalizePlannerEntry } from './plannerLocation'
 import { continueVocaLogin, isVocaReturn } from './vocaLogin'
 
 // index.html 안의 id="root"인 빈 div를 찾아 React가 관리할 자리로 정해요. render는 그 자리에 화면을 그려요.
 // getElementById는 못 찾으면 null을 줘요. 여기 붙은 !는 개발자가 해당 칸이 있다고 타입 검사기에 알려 주는 표시예요.
 // 실제로 칸을 만들어 주지는 않아요. id를 바꿨다면 양쪽이 같은지 봐야 해요.
 // StrictMode는 개발 중 놓치기 쉬운 문제를 찾도록 추가 검사를 해요. 다음 파일 App.tsx의 useEffect 정리도 이때 중요해요.
+// 처음 들어온 주소가 '/' 여도 주소창을 /calendar 로 맞춰요. 해시(#voca-start)는 그대로 둬요.
+normalizePlannerEntry()
 const root = createRoot(document.getElementById('root')!)
 if (isVocaReturn()) {
   root.render(<main className="card" role="status">단어장으로 이동하고 있어요.</main>)
@@ -23,7 +26,7 @@ if (isVocaReturn()) {
     <main className="card">
       <h1>단어장에 연결하지 못했어요</h1>
       <p>캘린더에 로그인된 계정을 확인하고 설정에서 다시 열어 주세요.</p>
-      <a href="/">캘린더로 돌아가기</a>
+      <a href="/">돌아가기</a>
     </main>,
   ))
 } else {

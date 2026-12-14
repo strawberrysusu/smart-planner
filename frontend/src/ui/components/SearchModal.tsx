@@ -23,6 +23,7 @@ interface SearchHit {
   date: string;
   matchDate: string;
   startTime: string;
+  allDay?: boolean;
 }
 type SearchPage = { items: SearchHit[]; hasNext: boolean };
 
@@ -38,6 +39,9 @@ interface SearchModalProps {
   teamMembers?: { id: number; nickname: string }[];
   tasks: TaskItem[];
   taskLists: TaskList[];
+  // 주소의 ?search= 값으로 처음 검색어를 채우고, 입력할 때마다 부모가 주소를 맞춰요.
+  initialQuery?: string;
+  onQueryChange?: (query: string) => void;
   onClose: () => void;
   onSelectResult: (event: SearchHit, calendar: CalendarScope) => void;
   onSelectTask: (task: TaskItem) => void;
@@ -64,6 +68,8 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   teamMembers,
   tasks,
   taskLists,
+  initialQuery,
+  onQueryChange,
   onClose,
   onSelectResult,
   onSelectTask,
@@ -71,7 +77,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   onCreateTaskFromQuery,
 }) => {
   // useState는 현재 값과 그 값을 바꾸는 함수를 한 쌍으로 줘요. 먼저 검색어, 검색 종류, 기간, 대상 달력을 기억해요.
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery ?? '');
   const [scope, setScope] = useState<SearchScope>('all');
   const [period, setPeriod] = useState<'global' | 'month'>('global');
   const [calendar, setCalendar] = useState<CalendarScope>(calendarScope === 'team' && teamMembers ? 'team' : 'personal');
@@ -208,14 +214,14 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             value={query}
             maxLength={100}
             aria-label="검색어"
-            onChange={(e) => { setQuery(e.target.value); setPage(0); }}
+            onChange={(e) => { setQuery(e.target.value); setPage(0); onQueryChange?.(e.target.value); }}
             placeholder="제목·메모·장소 또는 날짜 (예: 2027-03-15)"
             className="flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"
           />
           {query && (
             <button
               type="button"
-              onClick={() => { setQuery(''); setPage(0); }}
+              onClick={() => { setQuery(''); setPage(0); onQueryChange?.(''); }}
               aria-label="검색어 지우기"
               className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
             >
@@ -421,7 +427,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                   <span className="flex-1 min-w-0">
                     <span className="block truncate font-title text-title-md text-light-on-surface dark:text-dark-on-surface">{ev.title}</span>
                     <span className="block text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {ev.matchDate} · {calendar === 'team' ? (teamMembers?.find(m => m.id === ev.ownerId)?.nickname ?? '팀원') : '개인 일정'} · {ev.date === ev.matchDate ? ev.startTime + ' 시작' : ev.date + '부터 진행 중'}
+                      {ev.matchDate} · {calendar === 'team' ? (teamMembers?.find(m => m.id === ev.ownerId)?.nickname ?? '팀원') : '개인 일정'} · {ev.date !== ev.matchDate ? ev.date + '부터 진행 중' : ev.allDay ? '종일' : ev.startTime + ' 시작'}
                     </span>
                   </span>
                 </button>

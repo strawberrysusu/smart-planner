@@ -272,7 +272,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       title={more} aria-label={more} onDoubleClick={e => e.stopPropagation()}
                       className="month-more text-left font-label text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary px-1"
                     >
-                      {compact ? `+${hidden}` : more}
+                      {compact ? `+${hidden}${teamMembers ? '명' : '개'}` : more}
                     </button>
                   )}
                 </div>

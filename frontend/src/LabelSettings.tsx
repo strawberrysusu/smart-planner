@@ -255,21 +255,27 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
                 </button>
                 <button
                   type="button"
-                  className="text-button"
+                  className="icon-button"
                   aria-label={`${label.name} 고치기`}
+                  title="고치기"
                   disabled={busy}
                   onClick={() => startEdit(label)}
                 >
-                  고치기
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    edit
+                  </span>
                 </button>
                 <button
                   type="button"
-                  className="text-button danger"
+                  className="icon-button danger"
                   aria-label={`${label.name} 지우기`}
+                  title="지우기"
                   disabled={busy}
                   onClick={() => remove(label)}
                 >
-                  지우기
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    delete
+                  </span>
                 </button>
               </span>
             </li>

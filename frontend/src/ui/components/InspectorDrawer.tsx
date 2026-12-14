@@ -245,7 +245,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               arrow_back
             </span>
-            <span>일정 목록으로</span>
+            <span>돌아가기</span>
           </button>
 
           <div className="flex items-center gap-1">

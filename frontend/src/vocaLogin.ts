@@ -44,7 +44,7 @@ function take(storage: Storage, key: string) {
 
 export async function continueVocaLogin() {
   const hash = location.hash
-  history.replaceState(null, '', '/')
+  history.replaceState(null, '', '/calendar')
   if (!origin) throw new Error()
   if (hash === start) {
     const launch = take(localStorage, pendingKey)
