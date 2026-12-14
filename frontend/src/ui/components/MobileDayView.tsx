@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
+import { eventSourceMeta } from '../data/eventSource';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatHour12h, formatMonthDay, formatSignedSpoons, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
@@ -120,14 +121,19 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
           <div className="flex flex-wrap gap-1.5 min-w-0">
             {allDayEvents.map((ev) => {
               const colorClasses = getEventColorClasses(ev);
+              const sourceMeta = eventSourceMeta(ev);
               return (
                 <button
                   key={ev.id}
                   type="button"
+                  title={`${sourceMeta.label} · ${ev.title}`}
                   onClick={() => onSelectEvent(ev)}
-                  className={`px-2 py-0.5 rounded-sm font-label text-label-sm truncate ${colorClasses.chip}`}
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-sm font-label text-label-sm truncate ${colorClasses.chip} ${sourceMeta.chipBorderClass}`}
                 >
-                  {ev.title}
+                  <span className="material-symbols-outlined text-[11px] leading-none shrink-0 opacity-80" aria-hidden="true">
+                    {sourceMeta.icon}
+                  </span>
+                  <span className="truncate">{ev.title}</span>
                 </button>
               );
             })}
@@ -191,8 +197,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               const isSelected = ev.id === selectedEventId;
 
               const colorClasses = getEventColorClasses(ev);
+              const sourceMeta = eventSourceMeta(ev);
               const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
-              const tooltip = `${ev.title} · ${formatTime12h(ev.startTime)} – ${formatTime12h(
+              const tooltip = `${sourceMeta.label} · ${ev.title} · ${formatTime12h(ev.startTime)} – ${formatTime12h(
                 ev.endTime
               )} · ${formatSignedSpoons(ev.spoons)} 스푼`;
 
@@ -221,6 +228,10 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         : `px-3 py-1.5 rounded flex-col ${colorClasses.card}`
                   } ${ringClass}`}
                 >
+                  <span
+                    className={`absolute left-0 top-0 bottom-0 w-[3px] ${sourceMeta.dotClass}`}
+                    aria-hidden="true"
+                  />
                   {isMicro ? (
                     <>
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -236,6 +247,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   ) : isCompact ? (
                     <>
                       <div className="flex items-center gap-2 min-w-0">
+                        <span className="material-symbols-outlined text-[12px] shrink-0 opacity-80" aria-hidden="true">
+                          {sourceMeta.icon}
+                        </span>
                         <span className="material-symbols-outlined text-[15px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>
@@ -248,7 +262,12 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   ) : (
                     <>
                       <div className="flex items-center justify-between gap-2 min-w-0">
-                        <span className="font-title text-title-sm break-keep truncate">{ev.title}</span>
+                        <span className="flex items-center gap-1.5 min-w-0">
+                          <span className="material-symbols-outlined text-[13px] shrink-0 opacity-80" aria-hidden="true">
+                            {sourceMeta.icon}
+                          </span>
+                          <span className="font-title text-title-sm break-keep truncate">{ev.title}</span>
+                        </span>
                         <span className="material-symbols-outlined text-[16px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>

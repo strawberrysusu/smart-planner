@@ -1,5 +1,6 @@
 import React from 'react';
 import { TODAY_ISO } from '../data/seedEvents';
+import { eventSourceMeta } from '../data/eventSource';
 import { type CalendarEvent, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatSpoonCount, formatTime24h, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
@@ -123,6 +124,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 {dayEvents.slice(0, 3).map((ev) => {
                   const colorClasses = getEventColorClasses(ev);
                   const member = getPrimaryMemberConfig(ev);
+                  const sourceMeta = eventSourceMeta(ev);
                   const isFocused = ev.id === selectedEventId;
                   // 시간은 칩 바로 위(칩 밖)에 24시 기준으로 따로 적고, 칩 안에는 제목을 자르지 않고 다 보여 준다
                   return (
@@ -139,14 +141,25 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           onSelectDate(cell.iso);
                           onSelectEvent(ev);
                         }}
-                        title={ev.isAllDay ? ev.title : `${formatTime24h(ev.startTime)} ${ev.title}`}
-                        className={`w-full text-left px-1.5 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-start justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
+                        title={`${sourceMeta.label} · ${ev.isAllDay ? ev.title : `${formatTime24h(ev.startTime)} ${ev.title}`}`}
+                        className={`w-full text-left px-1.5 py-0.5 rounded-sm font-label text-[11px] leading-tight flex items-start justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${sourceMeta.chipBorderClass} ${
                           isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                         }`}
                       >
-                        <span className="min-w-0 whitespace-normal break-words">{ev.title}</span>
-                        {member?.avatarText && (
-                          <span className="hidden sm:inline font-mono text-[9px] opacity-80 shrink-0">
+                        <span className="flex items-start gap-1 min-w-0">
+                          <span
+                            className="material-symbols-outlined text-[10px] leading-tight shrink-0 opacity-80"
+                            aria-hidden="true"
+                          >
+                            {sourceMeta.icon}
+                          </span>
+                          <span className="min-w-0 whitespace-normal break-words">{ev.title}</span>
+                        </span>
+                        {sourceMeta.source === 'team' && member?.avatarText && (
+                          <span
+                            title={member.name}
+                            className={`hidden sm:inline-flex items-center justify-center w-3.5 h-3.5 rounded-full font-label text-[8px] leading-none shrink-0 ${member.badgeClass}`}
+                          >
                             {member.avatarText}
                           </span>
                         )}

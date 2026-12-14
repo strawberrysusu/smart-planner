@@ -1,5 +1,6 @@
 import React from 'react';
 import { SUGGESTED_WALK_EVENT, TODAY_ISO } from '../data/seedEvents';
+import { eventSourceMeta } from '../data/eventSource';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
 
@@ -243,8 +244,9 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
 
                   const isSelected = ev.id === selectedEventId;
                   const colorClasses = getEventColorClasses(ev);
+                  const sourceMeta = eventSourceMeta(ev);
                   const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
-                  const tooltip = `${ev.title} · ${formatTime12h(ev.startTime)} – ${formatTime12h(
+                  const tooltip = `${sourceMeta.label} · ${ev.title} · ${formatTime12h(ev.startTime)} – ${formatTime12h(
                     ev.endTime
                   )} · ${formatSignedSpoons(ev.spoons)} 스푼`;
                   const openUpward = startMins >= 20 * 60;
@@ -282,8 +284,16 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       >
                         {tier === 'micro' && (
                           <>
-                            <span className="font-title text-[11px] leading-[1.3] font-semibold truncate flex-1 min-w-0">
-                              {ev.title}
+                            <span className="flex items-center gap-1 flex-1 min-w-0">
+                              <span
+                                className="material-symbols-outlined text-[11px] leading-none shrink-0 opacity-80"
+                                aria-hidden="true"
+                              >
+                                {sourceMeta.icon}
+                              </span>
+                              <span className="font-title text-[11px] leading-[1.3] font-semibold truncate min-w-0">
+                                {ev.title}
+                              </span>
                             </span>
                             <span className="font-mono text-[10px] leading-[1.2] tabular-nums opacity-80 shrink-0 hidden xl:inline">
                               {formatSignedSpoons(ev.spoons)}
@@ -294,8 +304,16 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         {tier === 'short' && (
                           <>
                             <div className="flex items-center justify-between gap-1 min-w-0">
-                              <span className="font-title text-[11.5px] leading-[1.25] font-semibold truncate min-w-0">
-                                {ev.title}
+                              <span className="flex items-center gap-1 min-w-0">
+                                <span
+                                  className="material-symbols-outlined text-[11px] leading-none shrink-0 opacity-80"
+                                  aria-hidden="true"
+                                >
+                                  {sourceMeta.icon}
+                                </span>
+                                <span className="font-title text-[11.5px] leading-[1.25] font-semibold truncate min-w-0">
+                                  {ev.title}
+                                </span>
                               </span>
                               <span
                                 className="material-symbols-outlined text-[12px] shrink-0 hidden lg:inline-block opacity-85"
@@ -313,8 +331,16 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         {tier === 'standard' && (
                           <>
                             <div className="flex items-start justify-between gap-1 min-w-0">
-                              <span className="font-title text-[12px] leading-[15px] font-semibold break-keep line-clamp-2 min-w-0">
-                                {ev.title}
+                              <span className="flex items-start gap-1 min-w-0">
+                                <span
+                                  className="material-symbols-outlined text-[12px] leading-[15px] shrink-0 opacity-80"
+                                  aria-hidden="true"
+                                >
+                                  {sourceMeta.icon}
+                                </span>
+                                <span className="font-title text-[12px] leading-[15px] font-semibold break-keep line-clamp-2 min-w-0">
+                                  {ev.title}
+                                </span>
                               </span>
                               <span
                                 className="material-symbols-outlined text-[13px] shrink-0 hidden lg:inline-block opacity-85 mt-0.5"
@@ -333,8 +359,16 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           <>
                             <div className="flex flex-col gap-0.5 min-w-0">
                               <div className="flex items-start justify-between gap-1 min-w-0">
-                                <span className="font-title text-[12.5px] leading-[16px] font-semibold break-keep line-clamp-2 min-w-0">
-                                  {ev.title}
+                                <span className="flex items-start gap-1 min-w-0">
+                                  <span
+                                    className="material-symbols-outlined text-[12px] leading-[16px] shrink-0 opacity-80"
+                                    aria-hidden="true"
+                                  >
+                                    {sourceMeta.icon}
+                                  </span>
+                                  <span className="font-title text-[12.5px] leading-[16px] font-semibold break-keep line-clamp-2 min-w-0">
+                                    {ev.title}
+                                  </span>
                                 </span>
                                 <span
                                   className="material-symbols-outlined text-[13px] shrink-0 hidden lg:inline-block opacity-85 mt-0.5"

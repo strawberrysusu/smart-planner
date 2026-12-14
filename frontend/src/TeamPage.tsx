@@ -262,7 +262,7 @@ function TeamPage({ meId, onAddEvent }: { meId: number; onAddEvent: (date: strin
           팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.
         </p>
         <p className="sub small">
-          할 일은 이 브라우저에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.
+          할 일은 내 계정에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.
         </p>
         {/* key: 초대 코드가 바뀌면(다른 팀) 이 칸을 새로 만들어서, 예전 팀 코드를 복사했다는 "복사했어요"가 남지 않게 한다 (독립 리뷰 C7) */}
         <InviteCode key={team.inviteCode} code={team.inviteCode} />

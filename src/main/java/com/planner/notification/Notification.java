@@ -30,6 +30,9 @@ public class Notification {
     // 어느 일정의 알림인지. 일정이 지워져도 알림은 남는다
     private Long scheduleId;
 
+    // 어느 할 일의 마감 알림인지. 일정 알림이면 비어 있다(null). 할 일이 지워져도 알림은 남는다
+    private Long taskId;
+
     // 화면과 메일에 보여 줄 문장
     @Column(nullable = false, length = 200)
     private String message;
@@ -45,8 +48,13 @@ public class Notification {
     }
 
     public Notification(Long userId, Long scheduleId, String message, LocalDateTime createdAt) {
+        this(userId, scheduleId, null, message, createdAt);
+    }
+
+    public Notification(Long userId, Long scheduleId, Long taskId, String message, LocalDateTime createdAt) {
         this.userId = userId;
         this.scheduleId = scheduleId;
+        this.taskId = taskId;
         this.message = message;
         this.createdAt = createdAt;
     }
@@ -61,6 +69,10 @@ public class Notification {
 
     public Long getScheduleId() {
         return scheduleId;
+    }
+
+    public Long getTaskId() {
+        return taskId;
     }
 
     public String getMessage() {

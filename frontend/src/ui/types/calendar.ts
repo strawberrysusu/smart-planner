@@ -43,6 +43,8 @@ export interface CalendarEvent {
   icon: string;
   notes: string;
   isAllDay?: boolean;
+  /** 이 일정이 어느 달력에서 왔는지. personal = 내 달력, team = 팀 달력 */
+  source?: 'personal' | 'team';
   /** 스마트 플래너 서버에 함께 저장하는 "나만 보기" 여부 */
   privateToMe?: boolean;
   /** 시작 몇 분 전에 알릴지 (null = 알림 없음) */

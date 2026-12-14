@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { TODAY_ISO } from '../data/seedEvents';
+import { ddayBadgeClass, getDDay } from '../../dday';
 import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
 
@@ -71,6 +71,21 @@ export const TasksView: React.FC<TasksViewProps> = ({
       .filter((t) => !t.completed && t.spoons > 0)
       .reduce((acc, t) => acc + t.spoons, 0);
     return { total, done, percent, remainingDrain };
+  }, [scopedTasks]);
+
+  // 마감이 지났거나 오늘/3일 안에 끝내야 하는 할 일 수. 할 일 화면 위쪽에 요약해 보여 준다
+  const deadlineSummary = useMemo(() => {
+    let overdue = 0;
+    let today = 0;
+    let soon = 0;
+    for (const task of scopedTasks) {
+      if (task.completed || !task.dueDate) continue;
+      const { tone } = getDDay(task.dueDate);
+      if (tone === 'overdue') overdue += 1;
+      else if (tone === 'today') today += 1;
+      else if (tone === 'soon') soon += 1;
+    }
+    return { overdue, today, soon };
   }, [scopedTasks]);
 
   const handleQuickSubmit = (listId: string) => {
@@ -179,6 +194,39 @@ export const TasksView: React.FC<TasksViewProps> = ({
             남은 부하 +{formatSpoonCount(overallStats.remainingDrain)} 스푼
           </span>
         </div>
+
+        {/* 마감 D-day 요약: 지난 마감, 오늘 마감, 3일 안 마감을 한눈에 */}
+        {(deadlineSummary.overdue > 0 || deadlineSummary.today > 0 || deadlineSummary.soon > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5" aria-label="마감 임박 요약">
+            {deadlineSummary.overdue > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container font-label text-label-sm">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  notification_important
+                </span>
+                마감 지남
+                <span className="font-mono tabular-nums">{deadlineSummary.overdue}</span>
+              </span>
+            )}
+            {deadlineSummary.today > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  today
+                </span>
+                오늘 마감 (D-DAY)
+                <span className="font-mono tabular-nums">{deadlineSummary.today}</span>
+              </span>
+            )}
+            {deadlineSummary.soon > 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-secondary-soft dark:bg-dark-secondary-soft text-light-on-secondary-soft dark:text-dark-on-secondary-soft font-label text-label-sm">
+                <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                  upcoming
+                </span>
+                3일 안 마감
+                <span className="font-mono tabular-nums">{deadlineSummary.soon}</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Multi-Column Task Lists Board */}
@@ -280,6 +328,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <input
                         type="text"
                         autoFocus
+                        maxLength={200}
                         value={quickInputs[list.id] || ''}
                         onChange={(e) =>
                           setQuickInputs((prev) => ({ ...prev, [list.id]: e.target.value }))
@@ -380,7 +429,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     const subDone = task.subtasks.filter((s) => s.completed).length;
                     const subPercent = subTotal === 0 ? 0 : Math.round((subDone / subTotal) * 100);
                     const isSubOpen = expandedSubtasks[task.id] ?? subTotal > 0;
-                    const isTodayDue = task.dueDate === TODAY_ISO;
 
                     return (
                       <div
@@ -439,18 +487,23 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                           {/* Clean unboxed metadata row */}
                           <div className="flex items-center flex-wrap gap-1.5 font-mono text-mono-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                            {task.dueDate && (
-                              <span
-                                className={
-                                  isTodayDue
-                                    ? 'text-light-primary dark:text-dark-primary font-semibold'
-                                    : ''
-                                }
-                              >
-                                {isTodayDue ? '오늘' : formatMonthDay(task.dueDate)}
-                              </span>
-                            )}
-                            {task.dueDate && <span aria-hidden="true">·</span>}
+                            {task.dueDate && (() => {
+                              const dday = getDDay(task.dueDate);
+                              return (
+                                <>
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${ddayBadgeClass(
+                                      dday.tone
+                                    )}`}
+                                    title={dday.caption}
+                                  >
+                                    {dday.label}
+                                  </span>
+                                  <span>{formatMonthDay(task.dueDate)}</span>
+                                  <span aria-hidden="true">·</span>
+                                </>
+                              );
+                            })()}
                             <span
                               className={
                                 task.spoons < 0
@@ -602,6 +655,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     type="text"
                     required
                     autoFocus
+                    maxLength={50}
                     value={newListTitle}
                     onChange={(e) => setNewListTitle(e.target.value)}
                     placeholder="목록 이름 (예: 디자인 팀)"

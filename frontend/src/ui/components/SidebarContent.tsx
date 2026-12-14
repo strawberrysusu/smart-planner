@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS, TODAY_ISO } from '../data/seedEvents';
+import { eventSourceMetaFor } from '../data/eventSource';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
+import { ddayBadgeClass, getDDay } from '../../dday';
 import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, WEEKDAY_SHORT_LABELS } from '../utils/calendarUtils';
 import { PentaskLogo } from './PentaskLogo';
 
@@ -29,19 +31,19 @@ interface SidebarContentProps {
   onToggleHolidays: () => void;
   categories?: CalendarCategoryConfig[];
   members?: MemberConfig[];
-  calendarScope?: 'personal' | 'team';
   teamName?: string | null;
-  onChangeScope?: (scope: 'personal' | 'team') => void;
+  /** 팀이 있어 팀 달력을 켤 수 있는지 */
+  teamAvailable?: boolean;
+  /** 내 달력 / 팀 달력을 각각 켜고 끈다 */
+  personalCalendarOn?: boolean;
+  teamCalendarOn?: boolean;
+  personalEventCount?: number;
+  teamEventCount?: number;
+  onTogglePersonalCalendar?: () => void;
+  onToggleTeamCalendar?: () => void;
   onOpenPanel?: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'settings') => void;
   onLogout?: () => void;
   vocaUrl?: string;
-  /** 팀 달력: 내 일정 / 팀원 일정을 따로 켜고 끈다 */
-  showMyEvents?: boolean;
-  showTeamEvents?: boolean;
-  myEventCount?: number;
-  teamEventCount?: number;
-  onToggleMyEvents?: () => void;
-  onToggleTeamEvents?: () => void;
   onCloseDrawer?: () => void;
   isDrawer?: boolean;
 }
@@ -68,18 +70,17 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   onToggleHolidays,
   categories = CALENDAR_CATEGORIES,
   members = MEMBER_CONFIGS,
-  calendarScope = 'personal',
   teamName = null,
-  onChangeScope,
+  teamAvailable = false,
+  personalCalendarOn = true,
+  teamCalendarOn = false,
+  personalEventCount = 0,
+  teamEventCount = 0,
+  onTogglePersonalCalendar,
+  onToggleTeamCalendar,
   onOpenPanel,
   onLogout,
   vocaUrl = '',
-  showMyEvents = true,
-  showTeamEvents = true,
-  myEventCount = 0,
-  teamEventCount = 0,
-  onToggleMyEvents,
-  onToggleTeamEvents,
   onCloseDrawer,
   isDrawer = false,
 }) => {
@@ -180,46 +181,114 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
         </button>
       </div>
 
-      {/* 개인 / 팀 달력 전환 */}
-      <div className="flex flex-col gap-1 shrink-0">
-        <div className="grid grid-cols-2 p-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-          <button
-            type="button"
-            onClick={() => onChangeScope?.('personal')}
-            aria-pressed={calendarScope === 'personal'}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
-              calendarScope === 'personal'
-                ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-              person
-            </span>
-            내 달력
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeScope?.('team')}
-            aria-pressed={calendarScope === 'team'}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
-              calendarScope === 'team'
-                ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-              groups
-            </span>
-            {teamName ? '팀 달력' : '팀'}
-          </button>
-        </div>
-        {calendarScope === 'team' && teamName && (
-          <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-            {teamName}
-          </p>
-        )}
-      </div>
+      {/* 내 달력 / 팀 달력: 둘을 따로 켜고 끈다. 끈 달력은 흐리게 보이고 일정도 숨긴다 */}
+      {(() => {
+        const personalMeta = eventSourceMetaFor('personal')
+        const teamMeta = eventSourceMetaFor('team')
+        const rowBase =
+          'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-md border transition-colors duration-state-change'
+        const rowOn =
+          'bg-light-surface-container dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+        const rowOff =
+          'bg-light-surface-container/40 dark:bg-dark-surface-container/30 border-light-outline-variant/70 dark:border-dark-outline-variant/60 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-60 hover:opacity-85'
+        const switchTrack = (on: boolean, meta: typeof personalMeta) =>
+          `relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
+            on
+              ? meta.switchOnClass
+              : 'bg-light-surface-container-highest dark:bg-dark-surface-container-highest'
+          }`
+        const switchKnob = (on: boolean) =>
+          `inline-block h-4 w-4 rounded-full bg-white dark:bg-dark-surface shadow-sm transform transition-transform duration-200 ${
+            on ? 'translate-x-[18px]' : 'translate-x-0.5'
+          }`
+        return (
+          <section aria-label="캘린더 선택" className="flex flex-col gap-1.5 shrink-0">
+            <div className="flex items-center justify-between px-1">
+              <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                캘린더
+              </span>
+              <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                {personalCalendarOn || teamCalendarOn ? '보는 중' : '모두 꺼짐'}
+              </span>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={personalCalendarOn}
+                onClick={onTogglePersonalCalendar}
+                className={`${rowBase} ${personalCalendarOn ? rowOn : rowOff}`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0 ${personalMeta.iconClass}`}>
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      {personalMeta.icon}
+                    </span>
+                  </span>
+                  <span className="flex flex-col min-w-0 text-left">
+                    <span className="font-title text-title-sm truncate">{personalMeta.label}</span>
+                    <span className="font-body text-[11px] opacity-75 truncate">
+                      내 일정 · 실선
+                    </span>
+                  </span>
+                </span>
+                <span className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono text-mono-sm tabular-nums opacity-80">{personalEventCount}</span>
+                  <span className={switchTrack(personalCalendarOn, personalMeta)} aria-hidden="true">
+                    <span className={switchKnob(personalCalendarOn)} />
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={teamCalendarOn && teamAvailable}
+                aria-disabled={!teamAvailable}
+                onClick={onToggleTeamCalendar}
+                className={`${rowBase} ${teamCalendarOn && teamAvailable ? rowOn : rowOff}`}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0 ${teamMeta.iconClass}`}>
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      {teamMeta.icon}
+                    </span>
+                  </span>
+                  <span className="flex flex-col min-w-0 text-left">
+                    <span className="font-title text-title-sm truncate">
+                      {teamMeta.label}
+                      {teamAvailable && teamName ? ` · ${teamName}` : ''}
+                    </span>
+                    <span className="font-body text-[11px] opacity-75 truncate">
+                      {teamAvailable ? '팀원 일정 · 점선' : '팀을 만들면 켤 수 있어요'}
+                    </span>
+                  </span>
+                </span>
+                <span className="flex items-center gap-2 shrink-0">
+                  {teamAvailable ? (
+                    <span className="font-mono text-mono-sm tabular-nums opacity-80">{teamEventCount}</span>
+                  ) : (
+                    <span className="material-symbols-outlined text-[16px] opacity-70" aria-hidden="true">
+                      chevron_right
+                    </span>
+                  )}
+                  <span
+                    className={switchTrack(teamCalendarOn && teamAvailable, teamMeta)}
+                    aria-hidden="true"
+                  >
+                    <span className={switchKnob(teamCalendarOn && teamAvailable)} />
+                  </span>
+                </span>
+              </button>
+            </div>
+
+            <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              실선은 내 달력, 점선은 팀 달력 일정이에요.
+            </p>
+          </section>
+        )
+      })()}
 
       {/* 메뉴: 팀 관리, 목표, 면접 연습, 추천, 설정, 로그아웃 */}
       {onOpenPanel && (
@@ -339,6 +408,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 const total = listTasks.length;
                 const pct = total === 0 ? 0 : Math.round((done / total) * 100);
                 const active = activeListFilter === list.id;
+                const nextDue = listTasks
+                  .filter((t) => !t.completed && t.dueDate)
+                  .map((t) => t.dueDate as string)
+                  .sort((a, b) => a.localeCompare(b))[0];
+                const nextTask = nextDue
+                  ? listTasks.find((t) => !t.completed && t.dueDate === nextDue)
+                  : undefined;
                 const barTint =
                   list.color === 'tertiary'
                     ? 'bg-light-tertiary dark:bg-dark-tertiary'
@@ -374,6 +450,22 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         style={{ width: `${pct}%` }}
                       />
                     </div>
+                    {nextDue && nextTask && (() => {
+                      const dday = getDDay(nextDue);
+                      return (
+                        <div className="flex items-center gap-1 min-w-0 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          <span
+                            className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold shrink-0 ${ddayBadgeClass(
+                              dday.tone
+                            )}`}
+                            title={dday.caption}
+                          >
+                            {dday.label}
+                          </span>
+                          <span className="truncate">{nextTask.title}</span>
+                        </div>
+                      );
+                    })()}
                   </button>
                 );
               })}
@@ -517,12 +609,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 
           {/* My Calendars (6 Color Schemes) */}
           <section
-            aria-label={calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
+            aria-label={teamCalendarOn ? '라벨 · 팀원' : '내 캘린더'}
             className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
           >
             <div className="flex items-center justify-between px-1">
               <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
+                {teamCalendarOn ? '라벨 · 팀원' : '내 캘린더'}
               </span>
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                 {activeCalendarCount}개 활성
@@ -562,82 +654,14 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             </div>
           </section>
 
-          {/* 팀 달력: 내 일정 / 팀원 일정 켜고 끄기 */}
-          {calendarScope === 'team' && (onToggleMyEvents || onToggleTeamEvents) && (
-            <section aria-label="일정 구분" className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">
-              <div className="flex items-center justify-between px-1">
-                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  일정 구분
-                </span>
-                <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  {myEventCount + teamEventCount}개
-                </span>
-              </div>
-
-              <button
-                type="button"
-                aria-pressed={showMyEvents}
-                onClick={onToggleMyEvents}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
-                  showMyEvents
-                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                    : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
-                }`}
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[11px] shrink-0">
-                    나
-                  </span>
-                  <span className="font-body text-body-sm truncate">내 일정</span>
-                </span>
-                <span className="flex items-center gap-2 shrink-0">
-                  <span className="font-mono text-mono-sm tabular-nums opacity-80">{myEventCount}</span>
-                  <span className={`material-symbols-outlined text-[16px] ${showMyEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'}`} aria-hidden="true">
-                    {showMyEvents ? 'check_box' : 'check_box_outline_blank'}
-                  </span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                aria-pressed={showTeamEvents}
-                onClick={onToggleTeamEvents}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
-                  showTeamEvents
-                    ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                    : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
-                }`}
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft shrink-0">
-                    <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                      groups
-                    </span>
-                  </span>
-                  <span className="font-body text-body-sm truncate">팀원 일정</span>
-                </span>
-                <span className="flex items-center gap-2 shrink-0">
-                  <span className="font-mono text-mono-sm tabular-nums opacity-80">{teamEventCount}</span>
-                  <span className={`material-symbols-outlined text-[16px] ${showTeamEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'}`} aria-hidden="true">
-                    {showTeamEvents ? 'check_box' : 'check_box_outline_blank'}
-                  </span>
-                </span>
-              </button>
-
-              <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 각자의 라벨 색으로 보여요.
-              </p>
-            </section>
-          )}
-
           {/* Member & Virtual Member Filter */}
           <section
-            aria-label={calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
+            aria-label={teamCalendarOn ? '팀원 필터' : '멤버 필터'}
             className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
           >
             <div className="flex items-center justify-between px-1">
               <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
+                {teamCalendarOn ? '팀원 필터' : '멤버 필터'}
               </span>
               <button
                 type="button"

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { eventSourceMeta } from '../data/eventSource';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatTime12h, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone } from '../utils/calendarUtils';
 
@@ -77,6 +78,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
   const renderEventDetailView = (displayEvent: CalendarEvent, hideCollapseButton = false) => {
     const colorClasses = getEventColorClasses(displayEvent);
+    const sourceMeta = eventSourceMeta(displayEvent);
     const calLabel = getCalendarLabel(displayEvent);
     const primaryMember = getPrimaryMemberConfig(displayEvent);
 
@@ -149,6 +151,14 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-label text-label-sm ${sourceMeta.badgeClass}`}
+          >
+            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+              {sourceMeta.icon}
+            </span>
+            <span>{sourceMeta.label}</span>
+          </span>
           <span
             className={`inline-flex items-center gap-gutter-xs px-3 py-1 rounded-full font-label text-label-sm ${colorClasses.badge}`}
           >
@@ -339,6 +349,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         ) : (
           sortedDayEvents.map((ev) => {
             const colorClasses = getEventColorClasses(ev);
+            const sourceMeta = eventSourceMeta(ev);
             const calLabel = getCalendarLabel(ev);
             const primaryMember = getPrimaryMemberConfig(ev);
             return (
@@ -346,10 +357,13 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 key={ev.id}
                 type="button"
                 onClick={() => onSelectEvent(ev)}
-                className="w-full text-left p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant hover:border-light-ink/40 dark:hover:border-dark-ink/40 transition-colors flex items-start justify-between gap-2"
+                className={`w-full text-left p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant border-l-[3px] ${sourceMeta.accentClass} hover:border-light-ink/40 dark:hover:border-dark-ink/40 transition-colors flex items-start justify-between gap-2`}
               >
                 <div className="flex flex-col gap-1 min-w-0">
-                  <span className={`inline-flex self-start px-2 py-0.5 rounded-full font-label text-label-sm ${colorClasses.badge}`}>
+                  <span className={`inline-flex self-start items-center gap-1 px-2 py-0.5 rounded-full font-label text-label-sm ${colorClasses.badge}`}>
+                    <span className="material-symbols-outlined text-[12px]" aria-hidden="true">
+                      {sourceMeta.icon}
+                    </span>
                     {calLabel}
                   </span>
                   <p className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">

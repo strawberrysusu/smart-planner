@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { eventSourceMeta } from '../data/eventSource';
 import { type AppSection, type CalendarEvent, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatTime12h, getCalendarLabel, getEventColorClasses } from '../utils/calendarUtils';
 
@@ -306,6 +307,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
               {/* Calendar Event Results */}
               {filteredEvents.map((ev) => {
                 const colorClasses = getEventColorClasses(ev);
+                const sourceMeta = eventSourceMeta(ev);
                 const calLabel = getCalendarLabel(ev);
 
                 return (
@@ -325,8 +327,13 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                     </div>
                     <div className="flex-1 min-w-0 flex flex-col gap-0.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
-                          {ev.title}
+                        <span className="flex items-center gap-1 min-w-0">
+                          <span className="material-symbols-outlined text-[14px] shrink-0 text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                            {sourceMeta.icon}
+                          </span>
+                          <span className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
+                            {ev.title}
+                          </span>
                         </span>
                         <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap shrink-0">
                           {ev.isAllDay ? '종일' : `${formatSignedSpoons(ev.spoons)} 스푼`}
@@ -339,7 +346,9 @@ export const SearchModal: React.FC<SearchModalProps> = ({
                         <span aria-hidden="true">·</span>
                         <span>{ev.isAllDay ? '종일' : `${formatTime12h(ev.startTime)} – ${formatTime12h(ev.endTime)}`}</span>
                         <span aria-hidden="true">·</span>
-                        <span className="font-body">{calLabel}</span>
+                        <span className="font-body">
+                          {sourceMeta.label} · {calLabel}
+                        </span>
                       </div>
                       {ev.notes && (
                         <p className="font-body text-body-sm text-light-on-surface-variant/85 dark:text-dark-on-surface-variant/85 truncate mt-0.5">

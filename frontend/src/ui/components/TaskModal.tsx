@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ddayBadgeClass, getDDay } from '../../dday';
 import { LAYER_CONFIGS } from '../data/seedEvents';
 import { type EnergyLayer, type TaskItem, type TaskList, type TaskSubtask } from '../types/calendar';
 
@@ -159,6 +160,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 type="text"
                 required
                 autoFocus
+                maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="예: 주간 스프린트 회의록 정리"
@@ -227,6 +229,21 @@ export const TaskModal: React.FC<TaskModalProps> = ({
                 onChange={(e) => setDueDate(e.target.value)}
                 className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md disabled:opacity-50"
               />
+              {hasDueDate && dueDate && (() => {
+                const dday = getDDay(dueDate);
+                return (
+                  <p className="m-0 flex items-center gap-1.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    <span
+                      className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${ddayBadgeClass(
+                        dday.tone
+                      )}`}
+                    >
+                      {dday.label}
+                    </span>
+                    <span>{dday.caption}</span>
+                  </p>
+                );
+              })()}
             </div>
           </div>
 
@@ -321,6 +338,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({
             <div className="flex items-center gap-2">
               <input
                 type="text"
+                maxLength={120}
                 value={newSubtaskTitle}
                 onChange={(e) => setNewSubtaskTitle(e.target.value)}
                 onKeyDown={(e) => {

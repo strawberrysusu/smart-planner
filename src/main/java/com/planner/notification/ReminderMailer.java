@@ -37,6 +37,11 @@ public class ReminderMailer {
     // 메일 한 통을 보낸다. 보낼 수 없는 상태면 아무것도 하지 않는다.
     // 메일 서버가 거절하거나 연결이 안 되면 MailException 이 난다 (부르는 쪽에서 잡는다)
     public void send(String to, String text) {
+        send(to, "[스마트 플래너] 일정 알림", text);
+    }
+
+    // 제목을 골라 메일 한 통을 보낸다 (할 일 마감 알림은 다른 제목을 쓴다)
+    public void send(String to, String subject, String text) {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (!enabled || sender == null) {
             return;
@@ -46,7 +51,7 @@ public class ReminderMailer {
             message.setFrom(from);
         }
         message.setTo(to);
-        message.setSubject("[스마트 플래너] 일정 알림");
+        message.setSubject(subject);
         message.setText(text + "\n\n스마트 플래너에서 이메일 알림을 켠 분께 보내는 메일입니다."
                 + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.");
         sender.send(message);

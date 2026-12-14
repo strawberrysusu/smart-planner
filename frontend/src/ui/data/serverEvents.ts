@@ -33,7 +33,8 @@ export function makeEvent(
   label: { id: number; color: string } | undefined,
   memberId: string,
   notes: Record<string, string>,
-  eventId: string
+  eventId: string,
+  source: 'personal' | 'team' = eventId.startsWith('t-') ? 'team' : 'personal'
 ): CalendarEvent {
   const isAllDay = schedule.startTime === '00:00' && schedule.endTime === '23:59'
   const endTime = schedule.endTime ?? minutesToTime(timeToMinutes(schedule.startTime) + 60)
@@ -49,6 +50,7 @@ export function makeEvent(
     layer: themeLayer,
     calendarId: label ? String(label.id) : 'none',
     colorLabel: labelColorKey(color),
+    source,
     members: [memberId],
     spoons: estimateSpoons(themeLayer, schedule.startTime, endTime, isAllDay),
     icon: label ? labelIcon(color) : 'event',

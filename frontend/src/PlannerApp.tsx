@@ -16,9 +16,26 @@ import { TaskModal } from './ui/components/TaskModal'
 import { TasksView } from './ui/components/TasksView'
 import { TopBar } from './ui/components/TopBar'
 import { WeekTimeGrid } from './ui/components/WeekTimeGrid'
+import { eventSourceOf } from './ui/data/eventSource'
 import { DEFAULT_PINNED_MEMO } from './ui/data/seedEvents'
 import { SEED_TASK_LISTS, SEED_TASKS } from './ui/data/seedTasks'
 import { labelOn, makeEvent } from './ui/data/serverEvents'
+import {
+  LEGACY_LISTS_KEY,
+  LEGACY_TASK_OWNER_KEY,
+  LEGACY_TASKS_KEY,
+  readLegacyBoard,
+  readLegacyOwner,
+  rememberLegacyOwner,
+  toTaskItem,
+  toTaskList,
+  toTaskPayload,
+  uploadLegacyBoard,
+  type ServerTask,
+  type ServerTaskBoard,
+  type ServerTaskList,
+} from './ui/data/serverTasks'
+import { TASKS_CHANGED_EVENT } from './ui/data/taskDeadlines'
 import { categoryFromLabel, memberFromUser, NO_LABEL_CATEGORY } from './ui/data/calendarConfig'
 import type {
   AppSection,
@@ -43,14 +60,27 @@ const STORAGE_CAPACITY_KEY = 'pentask_daily_capacity_v6'
 const STORAGE_THEME_KEY = 'pentask_theme_v6'
 const STORAGE_HOLIDAYS_KEY = 'pentask_holidays_v6'
 const STORAGE_MEMO_KEY = 'pentask_pinned_memo_v6'
-const STORAGE_TASK_LISTS_KEY = 'pentask_task_lists_v6'
-const STORAGE_TASKS_KEY = 'pentask_tasks_v7'
+const STORAGE_CALENDAR_SOURCES_KEY = 'pentask_calendar_sources_v1'
 
 // 메뉴의 "단어 학습" 링크 (빌드할 때 VITE_VOCA_URL 로 넣는다. 값이 없으면 메뉴에 보이지 않는다)
 const VOCA_URL = safeExternalUrl(import.meta.env.VITE_VOCA_URL)
 
 type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
-type CalendarScope = 'personal' | 'team'
+type CalendarSourcePrefs = { personal: boolean; team: boolean }
+
+// 내 달력·팀 달력을 각각 켜 둔 상태를 브라우저에 기억한다. 예전에 저장한 값이 없으면 둘 다 켠다.
+function readCalendarSources(): CalendarSourcePrefs {
+  try {
+    const raw = localStorage.getItem(STORAGE_CALENDAR_SOURCES_KEY)
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<CalendarSourcePrefs>
+      return { personal: parsed.personal !== false, team: parsed.team !== false }
+    }
+  } catch {
+    // ignore
+  }
+  return { personal: true, team: true }
+}
 
 function readNotes(): Record<string, string> {
   try {
@@ -63,32 +93,6 @@ function readNotes(): Record<string, string> {
     // ignore
   }
   return {}
-}
-
-function readTasks(): TaskItem[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_TASKS_KEY)
-    if (saved) {
-      const parsed = JSON.parse(saved)
-      if (Array.isArray(parsed)) return parsed
-    }
-  } catch {
-    // ignore
-  }
-  return SEED_TASKS
-}
-
-function readTaskLists(): TaskList[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_TASK_LISTS_KEY)
-    if (saved) {
-      const parsed = JSON.parse(saved)
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed
-    }
-  } catch {
-    // ignore
-  }
-  return SEED_TASK_LISTS
 }
 
 function readNumber(key: string, fallback: number, min: number, max: number): number {
@@ -112,7 +116,9 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   const [selectedDate, setSelectedDate] = useState<string>(() => todayKey())
   const [viewMode, setViewMode] = useState<ViewMode>('month')
   const [activeSection, setActiveSection] = useState<AppSection>('calendar')
-  const [scope, setScope] = useState<CalendarScope>('personal')
+  // 내 달력과 팀 달력을 각각 켜고 끈다. 둘 다 켜면 한 달력에서 함께 보인다
+  const [sourcePrefs, setSourcePrefs] = useState<CalendarSourcePrefs>(readCalendarSources)
+  const [noTeamPromptOpen, setNoTeamPromptOpen] = useState(false)
 
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
   // lg 이상에서는 오른쪽 일정 패널이 왼쪽 사이드바처럼 접고 펼 수 있는 레일로 붙어 있다.
@@ -145,8 +151,10 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   const [profileOpen, setProfileOpen] = useState(false)
   const [featurePanel, setFeaturePanel] = useState<FeaturePanel>(null)
 
-  const [taskLists, setTaskLists] = useState<TaskList[]>(readTaskLists)
-  const [tasks, setTasks] = useState<TaskItem[]>(readTasks)
+  const [taskLists, setTaskLists] = useState<TaskList[]>([])
+  const [tasks, setTasks] = useState<TaskItem[]>([])
+  // 서버에서 할 일을 다 읽었는지. 다 읽기 전에는 브라우저 저장소에 빈 값을 덮어쓰지 않는다 (예전 할 일이 지워지지 않게)
+  const [tasksReady, setTasksReady] = useState(false)
   const [activeListFilter, setActiveListFilter] = useState<'all' | 'starred' | string>('all')
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null)
@@ -160,9 +168,6 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   })
   const [activeCalendars, setActiveCalendars] = useState<Record<string, boolean>>({})
   const [activeMembers, setActiveMembers] = useState<Record<string, boolean>>({})
-  // 팀 달력에서 "내 일정"과 "팀원 일정"을 따로 켜고 끈다 (구분이 분명하도록)
-  const [showMyEvents, setShowMyEvents] = useState(true)
-  const [showTeamEvents, setShowTeamEvents] = useState(true)
   const [walkAdded, setWalkAdded] = useState<boolean>(() => {
     try {
       return localStorage.getItem(STORAGE_WALK_KEY) === 'true'
@@ -196,6 +201,11 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
   const month = selectedDate.slice(0, 7)
 
+  // 팀이 없으면 팀 달력은 켤 수 없다. 저장된 값이 true 여도 팀이 생기기 전에는 꺼진 것으로 본다
+  const personalSourceOn = sourcePrefs.personal
+  const teamSourceOn = sourcePrefs.team && Boolean(team)
+  const bothSourcesOff = !personalSourceOn && !teamSourceOn
+
   // 내 팀 확인
   useEffect(() => {
     let cancelled = false
@@ -214,9 +224,64 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     }
   }, [teamReloadKey])
 
-  // 개인 달력 한 달 치
+  // 할 일은 서버(/api/tasks)에 저장한다. 화면을 열 때 한 번 읽고, 브라우저에 남아 있던 예전 할 일은 처음 한 번만 옮긴다.
+  // 서버에 닿지 못하면 브라우저에 남아 있던 값으로 화면만이라도 보여 준다 (알림은 서버가 다시 살아날 때 채워진다)
   useEffect(() => {
-    if (scope !== 'personal') return
+    let cancelled = false
+    const post = (path: string, body: unknown) => api<unknown>('POST', path, body)
+    const getBoard = () => api<ServerTaskBoard>('GET', '/api/tasks')
+    async function load() {
+      const result = await getBoard()
+      if (cancelled) return
+      if (!result.ok || result.data === null) {
+        const legacy = readLegacyBoard(me.id)
+        setTaskLists(legacy.lists)
+        setTasks(legacy.tasks)
+        setTasksReady(true)
+        return
+      }
+      let board = result.data
+      const legacy = readLegacyBoard(me.id)
+      const owner = readLegacyOwner()
+      const firstTime = owner === null
+      const serverEmpty = board.lists.length === 0 && board.tasks.length === 0
+      // 예전 할 일을 서버로 옮긴다. 같은 번호는 서버가 새로 만들지 않으므로 일부만 옮겨졌다가 다시 해도 안전하다
+      if (legacy.hasData && (firstTime || (owner === me.id && serverEmpty))) {
+        const migrated = await uploadLegacyBoard(legacy.lists, legacy.tasks, post, getBoard)
+        if (cancelled) return
+        if (migrated === null) {
+          // 서버에 저장하지 못했으면 이번에는 브라우저 값으로 보여 준다 (다음에 다시 옮긴다)
+          setTaskLists(legacy.lists)
+          setTasks(legacy.tasks)
+          setTasksReady(true)
+          return
+        }
+        board = migrated
+      } else if (serverEmpty) {
+        // 처음 쓰는 회원에게는 예전처럼 예시 목록과 할 일을 넣어 준다
+        const seeded = await uploadLegacyBoard(SEED_TASK_LISTS, SEED_TASKS, post, getBoard)
+        if (cancelled) return
+        if (seeded === null) {
+          setTaskLists(SEED_TASK_LISTS)
+          setTasks(SEED_TASKS)
+          setTasksReady(true)
+          return
+        }
+        board = seeded
+      }
+      rememberLegacyOwner(me.id)
+      setTaskLists(board.lists.map(toTaskList))
+      setTasks(board.tasks.map(toTaskItem))
+      setTasksReady(true)
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [me.id])
+
+  // 개인 달력 한 달 치. 화면에서 꺼 두어도 개수와 다시 켤 때를 위해 미리 받아 둔다
+  useEffect(() => {
     let cancelled = false
     async function load() {
       setLoadError('')
@@ -232,11 +297,11 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     return () => {
       cancelled = true
     }
-  }, [scope, month, reloadKey])
+  }, [month, reloadKey])
 
-  // 팀 달력 한 달 치
+  // 팀 달력 한 달 치. 팀이 있을 때만 받는다
   useEffect(() => {
-    if (scope !== 'team' || !team) return
+    if (!team) return
     let cancelled = false
     async function load() {
       setLoadError('')
@@ -253,22 +318,32 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     return () => {
       cancelled = true
     }
-  }, [scope, month, reloadKey, team])
+  }, [month, reloadKey, team])
 
-  // 화면 설정 저장
+  // 화면 설정 저장. 할 일은 서버에서 다 읽은 뒤에만 브라우저에도 남긴다
+  // (서버에 닿지 못할 때 보여 줄 대비본이고, 예전 할 일을 처음 서버로 옮길 때의 재료이기도 하다)
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_TASK_LISTS_KEY, JSON.stringify(taskLists))
-      localStorage.setItem(STORAGE_TASKS_KEY, JSON.stringify(tasks))
+      if (tasksReady) {
+        localStorage.setItem(LEGACY_LISTS_KEY, JSON.stringify(taskLists))
+        localStorage.setItem(LEGACY_TASKS_KEY, JSON.stringify(tasks))
+        localStorage.setItem(LEGACY_TASK_OWNER_KEY, String(me.id))
+      }
       localStorage.setItem(STORAGE_WALK_KEY, String(walkAdded))
       localStorage.setItem(STORAGE_CAPACITY_KEY, String(dailyCapacity))
       localStorage.setItem(STORAGE_HOLIDAYS_KEY, String(showHolidays))
       localStorage.setItem(STORAGE_MEMO_KEY, pinnedMemo)
       localStorage.setItem(STORAGE_EVENT_NOTES_KEY, JSON.stringify(notes))
+      localStorage.setItem(STORAGE_CALENDAR_SOURCES_KEY, JSON.stringify(sourcePrefs))
     } catch {
       // ignore
     }
-  }, [taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, notes])
+  }, [me.id, tasksReady, taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, notes, sourcePrefs])
+
+  // 할 일이 바뀌면 오른쪽 위 종(NotificationBell)이 마감 알림을 바로 다시 세도록 알린다
+  useEffect(() => {
+    window.dispatchEvent(new Event(TASKS_CHANGED_EVENT))
+  }, [tasks])
 
   useEffect(() => {
     const root = document.documentElement
@@ -300,38 +375,63 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [searchOpen])
 
-  // 내 라벨. 팀 달력에서 일정을 만들 때도 이 라벨만 고를 수 있다 (남의 라벨 번호는 쓸 수 없다)
+  // 내 라벨. 일정을 만들 때 고를 수 있는 라벨은 내 라벨뿐이다 (남의 라벨 번호는 쓸 수 없다)
   const personalCategories = useMemo<CalendarCategoryConfig[]>(
     () => (personal?.labels ?? []).map(categoryFromLabel),
     [personal]
   )
 
-  const categories = useMemo<CalendarCategoryConfig[]>(() => {
-    if (scope === 'team') {
-      if (!teamMonth) return team?.members.length ? [] : []
-      const seen = new Set<number>()
-      const list: CalendarCategoryConfig[] = []
-      for (const member of teamMonth.members) {
-        for (const label of member.labels) {
-          if (seen.has(label.id)) continue
-          seen.add(label.id)
-          list.push(categoryFromLabel(label))
-        }
+  // 팀 달력에 보이는 팀원들의 라벨 (내 라벨 포함). 필터와 팀 일정 색에 함께 쓴다
+  const teamCategories = useMemo<CalendarCategoryConfig[]>(() => {
+    if (!teamMonth) return []
+    const seen = new Set<string>()
+    const list: CalendarCategoryConfig[] = []
+    for (const member of teamMonth.members) {
+      for (const label of member.labels) {
+        const id = String(label.id)
+        if (seen.has(id)) continue
+        seen.add(id)
+        list.push(categoryFromLabel(label))
       }
-      return list.length > 0 ? [...list, NO_LABEL_CATEGORY] : [NO_LABEL_CATEGORY]
     }
-    const labels = personal?.labels ?? []
-    return labels.length > 0
-      ? [...labels.map(categoryFromLabel), NO_LABEL_CATEGORY]
-      : [NO_LABEL_CATEGORY]
-  }, [scope, personal, teamMonth, team])
+    return list
+  }, [teamMonth])
+
+  // 켜져 있는 달력의 라벨만 필터에 보여 준다. 둘 다 켜면 같은 라벨은 한 번만
+  const categories = useMemo<CalendarCategoryConfig[]>(() => {
+    const seen = new Set<string>()
+    const list: CalendarCategoryConfig[] = []
+    const push = (items: CalendarCategoryConfig[]) => {
+      for (const item of items) {
+        if (seen.has(item.id)) continue
+        seen.add(item.id)
+        list.push(item)
+      }
+    }
+    if (personalSourceOn) push(personalCategories)
+    if (teamSourceOn) push(teamCategories)
+    return [...list, NO_LABEL_CATEGORY]
+  }, [personalSourceOn, teamSourceOn, personalCategories, teamCategories])
 
   const members = useMemo<MemberConfig[]>(() => {
-    if (scope === 'team' && team) {
-      return team.members.map((member, index) => memberFromUser(member, index, member.id === me.id))
+    const list: MemberConfig[] = []
+    const seen = new Set<string>()
+    if (personalSourceOn) {
+      const mine = memberFromUser(me, 0, true)
+      list.push(mine)
+      seen.add(mine.id)
     }
-    return [memberFromUser(me, 0, true)]
-  }, [scope, team, me])
+    if (teamSourceOn && team) {
+      team.members.forEach((member, index) => {
+        const id = String(member.id)
+        if (seen.has(id)) return
+        seen.add(id)
+        list.push(memberFromUser(member, index, member.id === me.id))
+      })
+    }
+    if (list.length === 0) list.push(memberFromUser(me, 0, true))
+    return list
+  }, [personalSourceOn, teamSourceOn, team, me])
 
   // 새 라벨·팀원이 생기면 필터를 켜 둔 상태로 시작한다
   useEffect(() => {
@@ -365,53 +465,52 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   // 캘린더 부품들이 현재 라벨·팀원 설정을 쓰게 한다
   setCalendarConfig(categories, members)
 
-  const events = useMemo<CalendarEvent[]>(() => {
-    if (scope === 'team') {
-      if (!teamMonth) return []
-      const list: CalendarEvent[] = []
-      for (const member of teamMonth.members) {
-        for (const schedule of member.schedules) {
-          const label = labelOn(member.labels, member.dayLabels, schedule.date)
-          const key = schedule.id === null ? `${schedule.date}-${schedule.startTime}` : String(schedule.id)
-          list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
-        }
-      }
-      return list
-    }
+  const personalEvents = useMemo<CalendarEvent[]>(() => {
     if (!personal) return []
     return personal.schedules.map((schedule) => {
       const label = labelOn(personal.labels, personal.dayLabels, schedule.date)
-      return makeEvent(schedule, label, String(me.id), notes, `s-${schedule.id}`)
+      return makeEvent(schedule, label, String(me.id), notes, `s-${schedule.id}`, 'personal')
     })
-  }, [scope, teamMonth, personal, notes, me.id])
+  }, [personal, notes, me.id])
 
-  // 팀 달력에서 내 일정/팀원 일정을 따로 보이거나 숨긴다. 내 달력에서는 그대로 전부 보인다
-  const scopedEvents = useMemo(() => {
-    if (scope !== 'team') return events
-    return events.filter((ev) => {
-      const isMine = ev.members?.includes(String(me.id)) ?? false
-      return isMine ? showMyEvents : showTeamEvents
-    })
-  }, [events, scope, showMyEvents, showTeamEvents, me.id])
+  // 팀 달력에서 오는 일정은 "나"를 뺀 팀원의 일정만 담는다.
+  // 내 일정은 내 달력 쪽에서 한 번만 보여 주므로, 둘 다 켜도 같은 일정이 두 번 보이지 않는다
+  const teamEvents = useMemo<CalendarEvent[]>(() => {
+    if (!teamMonth) return []
+    const list: CalendarEvent[] = []
+    for (const member of teamMonth.members) {
+      if (member.userId === me.id) continue
+      for (const schedule of member.schedules) {
+        const label = labelOn(member.labels, member.dayLabels, schedule.date)
+        const key = schedule.id === null ? `${schedule.date}-${schedule.startTime}` : String(schedule.id)
+        list.push(
+          makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`, 'team')
+        )
+      }
+    }
+    return list
+  }, [teamMonth, me.id])
 
-  const myEventCount = useMemo(
-    () => (scope === 'team' ? events.filter((ev) => ev.members?.includes(String(me.id))).length : 0),
-    [events, scope, me.id]
-  )
-  const teamEventCount = useMemo(
-    () => (scope === 'team' ? events.filter((ev) => !ev.members?.includes(String(me.id))).length : 0),
-    [events, scope, me.id]
-  )
+  // 켜져 있는 달력만 합친다. 둘 다 끄면 빈 달력이 된다
+  const events = useMemo<CalendarEvent[]>(() => {
+    const list: CalendarEvent[] = []
+    if (personalSourceOn) list.push(...personalEvents)
+    if (teamSourceOn) list.push(...teamEvents)
+    return list
+  }, [personalSourceOn, teamSourceOn, personalEvents, teamEvents])
+
+  const personalEventCount = personalEvents.length
+  const teamEventCount = teamEvents.length
 
   const filteredEvents = useMemo(
     () =>
-      filterCalendarEvents(scopedEvents, {
+      filterCalendarEvents(events, {
         visibleLayers,
         activeCalendars,
         activeMembers,
         showHolidays,
       }),
-    [scopedEvents, visibleLayers, activeCalendars, activeMembers, showHolidays]
+    [events, visibleLayers, activeCalendars, activeMembers, showHolidays]
   )
 
   const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate])
@@ -446,9 +545,9 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
   // 팀 달력의 오른쪽 패널: 고른 날짜에 팀원마다 붙인 라벨 (읽기만)
   const teamDayLabels = useMemo(() => {
-    if (scope !== 'team' || !teamMonth) return []
+    if (!teamSourceOn || !teamMonth) return []
     return teamMonth.members
-      .filter((member) => (member.userId === me.id ? showMyEvents : showTeamEvents))
+      .filter((member) => member.userId !== me.id)
       .map((member) => {
       const label = labelOn(member.labels, member.dayLabels, selectedDate)
       const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
@@ -462,7 +561,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         badgeClass: config?.badgeClass ?? '',
         }
       })
-  }, [scope, teamMonth, selectedDate, categories, members, me.id, showMyEvents, showTeamEvents])
+  }, [teamSourceOn, teamMonth, selectedDate, categories, members, me.id])
 
   const taskCompletedCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks])
 
@@ -486,6 +585,22 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
         return acc
       }, {})
     )
+  }
+
+  const togglePersonalCalendar = () => {
+    setSelectedEventId(null)
+    setSourcePrefs((prev) => ({ ...prev, personal: !prev.personal }))
+  }
+
+  const toggleTeamCalendar = () => {
+    if (team === null) {
+      // 팀이 없으면 켜는 대신 팀을 만들거나 들어가는 안내를 띄운다
+      setNoTeamPromptOpen(true)
+      return
+    }
+    if (team === undefined) return
+    setSelectedEventId(null)
+    setSourcePrefs((prev) => ({ ...prev, team: !prev.team }))
   }
 
   const handleToday = () => setSelectedDate(todayKey())
@@ -528,20 +643,16 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   }
 
   const openEditModal = (event: CalendarEvent) => {
-    if (scope === 'team') {
-      const mine = myScheduleIdFromEvent(event.id)
-      if (mine === null) {
-        setToastMessage('팀원의 일정은 고칠 수 없어요. 내 일정만 고칠 수 있어요.')
-        return
-      }
-      // 내 일정은 내 달력의 일정 번호(s-번호)로 바꿔서 같은 저장 경로를 쓴다
+    // 팀 일정(t-팀원번호-...)은 읽기만 한다. 내 일정은 내 달력의 번호(s-번호)로 바꿔 같은 저장 경로를 쓴다
+    const mine = myScheduleIdFromEvent(event.id)
+    if (mine !== null) {
       setEditingEvent({ ...event, id: `s-${mine}` })
-      setModalDefaultDate(event.date)
-      setModalDefaultTitle('')
-      setEventModalOpen(true)
+    } else if (event.id.startsWith('s-')) {
+      setEditingEvent(event)
+    } else {
+      setToastMessage('팀원의 일정은 고칠 수 없어요. 내 일정만 고칠 수 있어요.')
       return
     }
-    setEditingEvent(event)
     setModalDefaultDate(event.date)
     setModalDefaultTitle('')
     setEventModalOpen(true)
@@ -583,6 +694,12 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     if (event.calendarId && !activeCalendars[event.calendarId]) {
       setActiveCalendars((prev) => ({ ...prev, [event.calendarId!]: true }))
     }
+    // 숨겨 둔 달력의 일정을 검색에서 고르면 그 달력을 다시 켠다
+    const source = eventSourceOf(event)
+    setSourcePrefs((prev) => {
+      if (source === 'team') return prev.team ? prev : { ...prev, team: true }
+      return prev.personal ? prev : { ...prev, personal: true }
+    })
     setSelectedEventId(event.id)
     setRightPanelOpen(true)
   }
@@ -614,8 +731,8 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   }
 
   async function handlePickLabel(categoryId: string) {
-    if (scope !== 'personal') {
-      setToastMessage('팀 달력의 라벨은 팀원이 자기 달력에서 바꿀 수 있어요.')
+    if (!personalSourceOn) {
+      setToastMessage('내 달력을 켜야 날짜 라벨을 바꿀 수 있어요.')
       return
     }
     if (categoryId === 'none') return
@@ -697,14 +814,14 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     }
 
     setBusy(false)
+    // 새 일정은 내 달력에 저장된다. 내 달력이 꺼져 있으면 저장한 일정이 보이도록 다시 켠다
+    if (!personalSourceOn) setSourcePrefs((prev) => ({ ...prev, personal: true }))
     setSelectedDate(data.date)
-    setSelectedEventId(
-      saved ? (scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`) : null
-    )
+    setSelectedEventId(saved ? `s-${saved.id}` : null)
     setRightPanelOpen(true)
-    if (scope === 'team') {
+    if (teamSourceOn) {
       setToastMessage(
-        existingId ? '일정을 저장했어요. 팀 달력에도 반영돼요.' : '팀 달력에 함께 보이도록 내 일정으로 추가했어요.'
+        existingId ? '일정을 저장했어요. 팀 달력에도 함께 보여요.' : '일정을 추가했어요. 팀 달력에도 함께 보여요.'
       )
     } else {
       setToastMessage(existingId ? '일정을 저장했어요.' : '일정을 추가했어요.')
@@ -713,10 +830,11 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   }
 
   async function handleDeleteEvent(eventId: string) {
+    // 팀 일정(t-팀원번호-...)은 읽기만 한다. 내 일정은 내 달력의 번호(s-번호)로 지운다
     let id: number | null = null
     if (eventId.startsWith('s-')) {
       id = Number(eventId.replace(/^s-/, ''))
-    } else if (scope === 'team') {
+    } else {
       id = myScheduleIdFromEvent(eventId)
       if (id === null) {
         setToastMessage('팀원의 일정은 지울 수 없어요. 내 일정만 지울 수 있어요.')
@@ -741,7 +859,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       return
     }
     setSelectedEventId(null)
-    setToastMessage(scope === 'team' ? '일정을 지웠어요. 팀 달력에서도 사라져요.' : '일정을 지웠어요.')
+    setToastMessage(teamSourceOn ? '일정을 지웠어요. 팀 달력에서도 사라져요.' : '일정을 지웠어요.')
     await reloadAfterChange()
   }
 
@@ -770,10 +888,12 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
   }
 
   async function handleAddRestBuffer(targetEvent: CalendarEvent) {
-    if (scope === 'team' && myScheduleIdFromEvent(targetEvent.id) === null) {
+    // 팀원의 일정(t-다른사람-...)에는 붙일 수 없다. 내 일정(s-번호)이나 내 팀 일정(t-내번호-번호)에만
+    if (!targetEvent.id.startsWith('s-') && myScheduleIdFromEvent(targetEvent.id) === null) {
       setToastMessage('휴식 버퍼는 내 일정에만 붙일 수 있어요.')
       return
     }
+    if (!personalSourceOn) setSourcePrefs((prev) => ({ ...prev, personal: true }))
     const endMins = timeToMinutes(targetEvent.endTime)
     const result = await api<Schedule>('POST', '/api/schedules', {
       date: targetEvent.date,
@@ -792,24 +912,57 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
     await reloadAfterChange()
   }
 
+  // 할 일 하나를 서버에 저장한다. 화면은 먼저 바꿔 보여 주고, 서버가 돌려준 값으로 다시 맞춘다.
+  // 서버가 받지 않으면 보여 주던 것을 저장 전 값으로 되돌려서, 저장된 것처럼 보이지 않게 한다
+  const persistTask = (next: TaskItem) => {
+    const before = tasks.find((t) => t.id === next.id)
+    setTasks((prev) => prev.map((t) => (t.id === next.id ? next : t)))
+    void api<ServerTask>('PUT', `/api/tasks/${encodeURIComponent(next.id)}`, toTaskPayload(next)).then((result) => {
+      if (!result.ok) {
+        if (before) setTasks((prev) => prev.map((t) => (t.id === before.id ? before : t)))
+        setToastMessage(result.message)
+        return
+      }
+      if (result.data !== null) {
+        const saved = toTaskItem(result.data)
+        setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))
+      }
+    })
+  }
+
+  // 새 할 일을 서버에 넣는다. 실패하면 화면에서도 지워서 저장된 것처럼 보이지 않게 한다
+  const createTask = (task: TaskItem) => {
+    setTasks((prev) => [...prev, task])
+    void api<ServerTask>('POST', '/api/tasks', toTaskPayload(task)).then((result) => {
+      if (!result.ok) {
+        setTasks((prev) => prev.filter((t) => t.id !== task.id))
+        setToastMessage(result.message)
+        return
+      }
+      if (result.data !== null) {
+        const saved = toTaskItem(result.data)
+        setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))
+      }
+    })
+  }
+
   const handleToggleTask = (taskId: string) => {
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t)))
+    const task = tasks.find((t) => t.id === taskId)
+    if (task) persistTask({ ...task, completed: !task.completed })
   }
 
   const handleToggleStar = (taskId: string) => {
-    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, starred: !t.starred } : t)))
+    const task = tasks.find((t) => t.id === taskId)
+    if (task) persistTask({ ...task, starred: !task.starred })
   }
 
   const handleToggleSubtask = (taskId: string, subtaskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => {
-        if (t.id !== taskId) return t
-        return {
-          ...t,
-          subtasks: t.subtasks.map((st) => (st.id === subtaskId ? { ...st, completed: !st.completed } : st)),
-        }
-      })
-    )
+    const task = tasks.find((t) => t.id === taskId)
+    if (!task) return
+    persistTask({
+      ...task,
+      subtasks: task.subtasks.map((st) => (st.id === subtaskId ? { ...st, completed: !st.completed } : st)),
+    })
   }
 
   const handleQuickAddTask = (listId: string, title: string) => {
@@ -818,7 +971,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       list?.color === 'tertiary' ? 'recovery' : list?.color === 'secondary' ? 'collab' : 'focus'
     const spoons = layer === 'recovery' ? -1 : 1.5
     const newTask: TaskItem = {
-      id: `task-${Date.now()}`,
+      id: `task-${newRequestId()}`,
       listId,
       title,
       notes: '',
@@ -830,37 +983,63 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       subtasks: [],
       createdAt: Date.now(),
     }
-    setTasks((prev) => [...prev, newTask])
+    createTask(newTask)
     setToastMessage('새 할 일을 추가했어요.')
   }
 
   const handleSaveTask = (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => {
     if (existingId) {
-      setTasks((prev) => prev.map((t) => (t.id === existingId ? { ...t, ...data } : t)))
+      const current = tasks.find((t) => t.id === existingId)
+      if (!current) return
+      persistTask({ ...current, ...data })
       setToastMessage('할 일을 저장했어요.')
     } else {
-      const newTask: TaskItem = { ...data, id: `task-${Date.now()}`, createdAt: Date.now() }
-      setTasks((prev) => [...prev, newTask])
+      const newTask: TaskItem = { ...data, id: `task-${newRequestId()}`, createdAt: Date.now() }
+      createTask(newTask)
       setToastMessage('새 할 일을 추가했어요.')
     }
   }
 
   const handleDeleteTask = (taskId: string) => {
+    const task = tasks.find((t) => t.id === taskId)
+    if (!task) return
     setTasks((prev) => prev.filter((t) => t.id !== taskId))
+    void api('DELETE', `/api/tasks/${encodeURIComponent(taskId)}`).then((result) => {
+      // 이미 지워진 할 일(404)은 그대로 두고, 다른 실패만 되돌린다
+      if (!result.ok && result.status !== 404) {
+        setTasks((prev) => [...prev, task])
+        setToastMessage(result.message)
+      }
+    })
     setToastMessage('할 일을 지웠어요.')
   }
 
   const handleCreateList = (title: string, color: TaskList['color']) => {
-    const newList: TaskList = { id: `list-${Date.now()}`, title, color }
+    const newList: TaskList = { id: `list-${newRequestId()}`, title, color }
     setTaskLists((prev) => [...prev, newList])
+    void api<ServerTaskList>('POST', '/api/tasks/lists', newList).then((result) => {
+      if (!result.ok) {
+        setTaskLists((prev) => prev.filter((l) => l.id !== newList.id))
+        setToastMessage(result.message)
+      }
+    })
     setToastMessage(`"${title}" 목록을 만들었어요.`)
   }
 
   const handleDeleteList = (listId: string) => {
     if (taskLists.length <= 1) return
+    const removedList = taskLists.find((l) => l.id === listId)
+    const removedTasks = tasks.filter((t) => t.listId === listId)
     setTaskLists((prev) => prev.filter((l) => l.id !== listId))
     setTasks((prev) => prev.filter((t) => t.listId !== listId))
     if (activeListFilter === listId) setActiveListFilter('all')
+    void api('DELETE', `/api/tasks/lists/${encodeURIComponent(listId)}`).then((result) => {
+      if (!result.ok && result.status !== 404 && removedList) {
+        setTaskLists((prev) => [...prev, removedList])
+        setTasks((prev) => [...prev, ...removedTasks])
+        setToastMessage(result.message)
+      }
+    })
     setToastMessage('목록을 지웠어요.')
   }
 
@@ -1048,7 +1227,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                 activeSection={activeSection}
                 selectedDate={selectedDate}
                 onSelectDate={setSelectedDate}
-                events={events}
+                events={filteredEvents}
                 onSelectEvent={handleSelectSearchResult}
                 activeCalendars={activeCalendars}
                 onToggleCalendar={handleToggleCalendar}
@@ -1069,25 +1248,17 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                 onToggleHolidays={() => setShowHolidays((prev) => !prev)}
                 categories={categories}
                 members={members}
-                calendarScope={scope}
                 teamName={team?.name ?? null}
-                onChangeScope={(next) => {
-                  setScope(next)
-                  setSelectedEventId(null)
-                  if (next === 'team') {
-                    setShowMyEvents(true)
-                    setShowTeamEvents(true)
-                  }
-                }}
+                teamAvailable={Boolean(team)}
+                personalCalendarOn={personalSourceOn}
+                teamCalendarOn={teamSourceOn}
+                personalEventCount={personalEventCount}
+                teamEventCount={teamEventCount}
+                onTogglePersonalCalendar={togglePersonalCalendar}
+                onToggleTeamCalendar={toggleTeamCalendar}
                 onOpenPanel={setFeaturePanel}
                 onLogout={onLogout}
                 vocaUrl={VOCA_URL}
-                showMyEvents={showMyEvents}
-                showTeamEvents={showTeamEvents}
-                myEventCount={myEventCount}
-                teamEventCount={teamEventCount}
-                onToggleMyEvents={() => setShowMyEvents((prev) => !prev)}
-                onToggleTeamEvents={() => setShowTeamEvents((prev) => !prev)}
               />
             </div>
           </div>
@@ -1099,10 +1270,10 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
               {loadError}
             </div>
           )}
-          {scope === 'team' && team === null && (
+          {noTeamPromptOpen && team === null && (
             <div
               className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh] sm:pt-[18vh] pb-6 overflow-y-auto bg-light-on-surface/40 dark:bg-black/60 backdrop-blur-sm animate-backdrop-enter"
-              onClick={() => setScope('personal')}
+              onClick={() => setNoTeamPromptOpen(false)}
             >
               <div
                 role="dialog"
@@ -1113,9 +1284,9 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
               >
                 <button
                   type="button"
-                  onClick={() => setScope('personal')}
-                  aria-label="내 달력으로 돌아가기"
-                  title="내 달력으로 돌아가기"
+                  onClick={() => setNoTeamPromptOpen(false)}
+                  aria-label="닫기"
+                  title="닫기"
                   className="absolute right-3 top-3 inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -1134,13 +1305,16 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
                     아직 팀이 없어요
                   </h2>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    팀을 만들거나 초대 코드로 들어가면 팀원의 라벨과 일정을 함께 볼 수 있어요.
+                    팀을 만들거나 초대 코드로 들어가면 팀 달력을 켜고 팀원의 라벨과 일정을 함께 볼 수 있어요.
                   </p>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setFeaturePanel('team')}
+                  onClick={() => {
+                    setNoTeamPromptOpen(false)
+                    setFeaturePanel('team')
+                  }}
                   className="w-full px-4 py-2.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors"
                 >
                   팀 만들기 / 들어가기
@@ -1148,54 +1322,80 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
 
                 <button
                   type="button"
-                  onClick={() => setScope('personal')}
+                  onClick={() => setNoTeamPromptOpen(false)}
                   className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:underline"
                 >
-                  내 달력으로 돌아가기
+                  닫기
                 </button>
               </div>
             </div>
           )}
 
-          {/* 팀 달력: 내 일정과 팀원 일정을 따로 켜고 끈다 (구분을 분명히) */}
-          {scope === 'team' && activeSection === 'calendar' && team && (
+          {/* 내 달력 / 팀 달력 레이어: 사이드바를 접어도 바로 켜고 끌 수 있게 위에 둔다 */}
+          {activeSection === 'calendar' && (
             <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface shrink-0">
               <span className="flex items-center gap-1.5 min-w-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
-                  groups
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  layers
                 </span>
-                <span className="truncate">팀 달력 · {team.name}</span>
+                <span className="truncate">캘린더 레이어</span>
+                <span className="hidden md:inline text-[11px] opacity-75 truncate">
+                  실선 = 내 달력 · 점선 = 팀 달력
+                </span>
               </span>
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
-                  aria-pressed={showMyEvents}
-                  onClick={() => setShowMyEvents((prev) => !prev)}
+                  aria-pressed={personalSourceOn}
+                  onClick={togglePersonalCalendar}
+                  title="내 달력 켜기 / 끄기"
                   className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
-                    showMyEvents
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
-                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
+                    personalSourceOn
+                      ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary border-light-primary/30 dark:border-dark-primary/30'
+                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant opacity-65'
                   }`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
-                  내 일정
-                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{myEventCount}</span>
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                    person
+                  </span>
+                  내 달력
+                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{personalEventCount}</span>
                 </button>
                 <button
                   type="button"
-                  aria-pressed={showTeamEvents}
-                  onClick={() => setShowTeamEvents((prev) => !prev)}
+                  aria-pressed={teamSourceOn}
+                  onClick={toggleTeamCalendar}
+                  title={team === null ? '팀을 만들면 팀 달력을 켤 수 있어요' : '팀 달력 켜기 / 끄기'}
                   className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
-                    showTeamEvents
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
-                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
+                    teamSourceOn
+                      ? 'bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary border-light-tertiary/30 dark:border-dark-tertiary/30'
+                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant opacity-65'
                   }`}
                 >
-                  <span className="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true" />
-                  팀원 일정
-                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{teamEventCount}</span>
+                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                    groups
+                  </span>
+                  팀 달력
+                  <span className="font-mono text-[11px] opacity-80 tabular-nums">
+                    {team === null ? '없음' : teamEventCount}
+                  </span>
                 </button>
               </div>
+            </div>
+          )}
+
+          {activeSection === 'calendar' && bothSourcesOff && (
+            <div className="flex items-center justify-between gap-2 px-3 py-2 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container dark:bg-dark-surface-container shrink-0">
+              <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                표시할 달력이 없어요. 내 달력이나 팀 달력을 켜 주세요.
+              </span>
+              <button
+                type="button"
+                onClick={() => setSourcePrefs({ personal: true, team: team !== null })}
+                className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline shrink-0"
+              >
+                달력 켜기
+              </button>
             </div>
           )}
 
@@ -1366,8 +1566,8 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
               setPinnedMemo(memo)
               setToastMessage('고정 메모를 저장했어요.')
             }}
-            categories={scope === 'personal' ? categories.filter((c) => c.id !== 'none') : []}
-            dayLabelId={dayLabelId}
+            categories={personalSourceOn ? personalCategories : []}
+            dayLabelId={personalSourceOn ? dayLabelId : null}
             onPickLabel={handlePickLabel}
             teamDayLabels={teamDayLabels}
           />
@@ -1393,7 +1593,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
             activeSection={activeSection}
             selectedDate={selectedDate}
             onSelectDate={setSelectedDate}
-            events={events}
+            events={filteredEvents}
             onSelectEvent={handleSelectSearchResult}
             activeCalendars={activeCalendars}
             onToggleCalendar={handleToggleCalendar}
@@ -1414,25 +1614,17 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
             onToggleHolidays={() => setShowHolidays((prev) => !prev)}
             categories={categories}
             members={members}
-            calendarScope={scope}
             teamName={team?.name ?? null}
-            onChangeScope={(next) => {
-              setScope(next)
-              setSelectedEventId(null)
-              if (next === 'team') {
-                setShowMyEvents(true)
-                setShowTeamEvents(true)
-              }
-            }}
+            teamAvailable={Boolean(team)}
+            personalCalendarOn={personalSourceOn}
+            teamCalendarOn={teamSourceOn}
+            personalEventCount={personalEventCount}
+            teamEventCount={teamEventCount}
+            onTogglePersonalCalendar={togglePersonalCalendar}
+            onToggleTeamCalendar={toggleTeamCalendar}
             onOpenPanel={setFeaturePanel}
             onLogout={onLogout}
             vocaUrl={VOCA_URL}
-            showMyEvents={showMyEvents}
-            showTeamEvents={showTeamEvents}
-            myEventCount={myEventCount}
-            teamEventCount={teamEventCount}
-            onToggleMyEvents={() => setShowMyEvents((prev) => !prev)}
-            onToggleTeamEvents={() => setShowTeamEvents((prev) => !prev)}
             onCloseDrawer={() => setDrawerOpen(false)}
             isDrawer
           />
@@ -1442,7 +1634,7 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
       <SearchModal
         isOpen={searchOpen}
         activeSection={activeSection}
-        events={events}
+        events={filteredEvents}
         tasks={tasks}
         taskLists={taskLists}
         onClose={() => setSearchOpen(false)}
@@ -1512,10 +1704,10 @@ function PlannerApp({ me, onLogout, onMeChange, notificationSlot }: Props) {
               <TeamPage
                 meId={me.id}
                 onAddEvent={(date) => {
-                  // 팀 관리에서 "내 일정 추가"를 누르면 팀 달력으로 돌아가 일정 만들기 창을 연다.
-                  // 팀 달력은 각자의 일정을 모아 보여 주므로, 내 달력에 넣은 일정이 팀원에게 함께 보인다
+                  // 팀 관리에서 "내 일정 추가"를 누르면 달력으로 돌아가 일정 만들기 창을 연다.
+                  // 새 일정은 내 달력에 저장되고, 팀 달력을 켜 두면 팀원에게도 함께 보인다
                   closeFeaturePanel()
-                  setScope('team')
+                  setSourcePrefs({ personal: true, team: true })
                   setActiveSection('calendar')
                   setSelectedDate(date)
                   openCreateModal(date, 10)

@@ -103,7 +103,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <span>16 (넉넉)</span>
           </div>
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            스푼은 이 브라우저에만 저장되는 화면 설정이에요. 일정은 서버에 저장됩니다.
+            스푼은 이 브라우저에만 저장되는 화면 설정이에요. 일정과 할 일은 서버에 저장됩니다.
           </p>
         </div>
 
