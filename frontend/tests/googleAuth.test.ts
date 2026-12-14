@@ -72,7 +72,8 @@ const changeInput = (type: 'email' | 'password', value: string) => act(async () 
 const credential = (index: number) => act(async () => { configs[index].callback({ credential: 'mock-only' }) })
 let loggedIn: unknown[]
 const loginForm = () => act(async () => { root.render(createElement(LoginForm, { notice: '', onLoggedIn: (u: unknown) => loggedIn.push(u), onGoSignup() {} })) })
-const linkPanel = () => act(async () => { root.render(createElement(GoogleAuth, { purpose: 'link', userId: 7 })) })
+const settingsEmail = 'pentask.mock@gmail.com'
+const linkPanel = (userEmail = settingsEmail) => act(async () => { root.render(createElement(GoogleAuth, { purpose: 'link', userId: 7, userEmail })) })
 // SDK는 Google이 제공하는 도구 모음이에요. 여기서는 준비 값을 기억하고 단추가 생길 자리에 iframe을 넣는 역할만 흉내 내요.
 // 위의 credential(0)을 호출하면 첫 번째로 등록했던 함수에 가짜 인증 결과를 전달해요. 실제 계정은 사용하지 않아요.
 const sdk = { accounts: { id: {
@@ -198,6 +199,7 @@ test('popup/nonce와 최신 로그인 유지 선택을 쓰며 중복 콜백은 �
   await loginForm()
   assert.equal(entry().disabled, false)
   assert.ok(googleArea().textContent.includes(pairGuide))
+  assert.equal(hasButton(pairName), false)
   assert.match(googleArea().textContent, /이메일과 달라도.*기존 아이디에 연결/)
   assert.equal(configs.length, 0)
   assert.deepEqual(requests.map(r => r.path), [configPath])
@@ -244,6 +246,9 @@ const choiceRequired = { code: 'GOOGLE_ACCOUNT_CHOICE', message: '로그인할 �
 const alternateName = '기존 아이디로 로그인'
 const primaryName = 'Google 가입 계정으로 로그인'
 const pairGuide = '프로필 → 기존 일정이 안 보이나요? → 다른 아이디와 연동하기'
+const pairName = '다른 아이디와 연동하기'
+const pairPath = '/api/auth/google/pair'
+const linkConflict = { message: '다른 회원에게 이미 연결된 계정이에요.', code: 'GOOGLE_LINK_CONFLICT' }
 const hasButton = (name: string) => buttons().some(b => buttonName(b) === name)
 const googleArea = () => {
   const area = doc.querySelector('[aria-label="Google 로그인"]')
@@ -683,7 +688,7 @@ async function startDifferentEmail(respond: () => Response | Promise<Response>) 
   const normal = reply
   reply = path => path === linkPath ? json(differentEmail, 409) : path === linkConfirmPath ? respond()
     : path === '/api/auth/me' ? json(naverUser) : normal(path)
-  await linkPanel()
+  await linkPanel(naverUser.email)
   assert.match(doc.body.textContent, /이메일이 다르면 기존 펜타스크 비밀번호로 확인/)
   await click(linkName); await credential(0)
   assert.deepEqual(requests.map(r => r.path), linkPaths)
@@ -717,7 +722,8 @@ test('설정에서는 선택한 다른 Google 주소를 확인하고 기존 네�
     { linkTicket: differentEmail.linkTicket, password: ' test-only ' }])
   assert.ok(requests.every(r => r.headers['X-Planner-User'] === String(naverUser.id) && r.headers['X-Requested-With'] === 'fetch'))
   assert.match(doc.body.textContent, /Google 계정이 연결되어 있어요/)
-  assert.equal(doc.querySelector('input, button, iframe'), null)
+  assert.equal(doc.querySelector('input, iframe'), null)
+  assert.deepEqual(buttons().map(buttonName), [pairName])
 })
 
 for (const [reason, status, data] of [
@@ -735,6 +741,7 @@ for (const [reason, status, data] of [
     assert.ok(doc.querySelector('[role=alert]'))
     assert.equal(doc.querySelector('input[type=password]'), null)
     assert.equal(hasButton(linkConfirmName), false)
+    assert.equal(hasButton(pairName), false)
     assert.ok(!doc.body.innerHTML.includes(differentEmail.linkTicket))
     assert.deepEqual(requests.map(r => r.path), linkPaths)
   })
@@ -775,6 +782,7 @@ for (const settings of [false, true]) {
     await begin(success)
     await changeInput('password', 'discard'); await click('취소'); await credential(0)
     assert.equal(hasButton(submit), false)
+    assert.equal(hasButton(pairName), false)
     assert.ok(!doc.body.textContent.includes(differentEmail.email))
     assert.deepEqual(requests.map(r => r.path), initial)
     assert.deepEqual(loggedIn, [])
@@ -798,12 +806,13 @@ for (const settings of [false, true]) {
     [409, 'GOOGLE_LINK_EXPIRED'], [409, 'GOOGLE_LINK_CONFLICT'], [429, 'TOO_MANY_ATTEMPTS'],
     [401, 'GOOGLE_AUTH_FAILED'], [503, 'SERVER_ERROR'], [settings ? 200 : 201, 'UNEXPECTED_SUCCESS'],
   ] as const) {
-    test(`${flow}: ${status} ${code}이면 티켓 재사용이나 가입 없이 새 Google 인증만 허용한다`, async () => {
+    test(`${flow}: ${status} ${code}이면 티켓 재사용이나 가입 없이 새 Google 인증으로 재시도한다`, async () => {
       await begin(() => json(status < 300 ? naverUser : { code, message: '다시 인증해 주세요.' }, status))
       await changeInput('password', 'test-only'); await click(submit); await credential(0)
       assert.ok(doc.querySelector('[role=alert]'))
       assert.equal(hasButton(submit), false)
       assert.equal(hasButton(signupName), false)
+      assert.equal(hasButton(pairName), settings && code === 'GOOGLE_LINK_CONFLICT')
       assert.deepEqual(loggedIn, [])
       await click('다시 시도')
       assert.notEqual(configs[1].nonce, configs[0].nonce)
@@ -813,15 +822,45 @@ for (const settings of [false, true]) {
   }
 }
 
+test('설정에서 미연결이면 Google 연결만 제안하고 충돌 후 연동을 직접 열었다가 취소할 수 있다', async () => {
+  setCurrentUserId(7)
+  const normal = reply
+  reply = path => path === linkPath ? json(linkConflict, 409)
+    : path === pairPath ? json({ linked: false, role: null, otherEmail: null, pairId: null }) : normal(path)
+  await linkPanel()
+  assert.deepEqual(buttons().map(buttonName), [linkName])
+  assert.ok(!doc.body.textContent.includes(pairGuide))
+  assert.equal(doc.querySelector('script, iframe'), null)
+  assert.deepEqual(requests.map(r => r.path), [configPath, '/api/auth/google/status'])
+
+  Object.assign(win, { google: sdk })
+  await click(linkName); await credential(0)
+  assert.deepEqual(requests.map(r => r.path), linkPaths)
+  assert.ok(!doc.body.textContent.includes(pairGuide))
+  await click(pairName)
+  assert.ok(doc.querySelector('dialog[open] iframe'))
+  assert.deepEqual(requests.filter(r => r.path === pairPath).map(r => r.method), ['GET'])
+  assert.deepEqual(requests.filter(r => r.path.endsWith('/nonce')).map(r => r.body), [{ purpose: 'link' }, { purpose: 'pair' }])
+  const beforeCancel = requests.length
+  await click('취소'); await credential(1)
+  assert.equal(doc.querySelector('dialog[open], input, iframe'), null)
+  assert.equal(requests.length, beforeCancel)
+  assert.equal(button('다시 시도').disabled, false)
+})
+
 test('설정에서 다른 회원에게 이미 연결된 Google 계정은 거부하고 새 nonce로 같은 이메일을 선택하면 204로 완료한다', async () => {
   setCurrentUserId(7); Object.assign(win, { google: sdk })
   const normal = reply
   let attempts = 0
-  reply = path => path === linkPath && attempts++ === 0 ? json({ message: '다른 회원에게 이미 연결된 계정이에요.', code: 'GOOGLE_LINK_CONFLICT' }, 409) : normal(path)
+  reply = path => path === linkPath && attempts++ === 0 ? json(linkConflict, 409) : normal(path)
   await linkPanel(); await click(linkName); await credential(0)
   assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /이미 연결/)
   assert.equal(doc.querySelector('input[type=password]'), null)
-  await click('다시 시도'); await credential(1)
+  assert.equal(button(pairName).disabled, false)
+  await click('다시 시도')
+  assert.equal(hasButton(pairName), false)
+  await credential(1)
+  assert.equal(button(pairName).disabled, false)
   assert.deepEqual(requests.map(r => r.path), [...linkPaths, '/api/auth/google/nonce', linkPath])
   assert.equal(doc.querySelector('input[type=password]'), null)
   assert.deepEqual(requests.map(r => r.body), [null, null, {purpose: 'link'}, {credential: 'mock-only'}, {purpose: 'link'}, {credential: 'mock-only'}])
@@ -853,17 +892,28 @@ test('link 인증 오류는 기존 세션을 확인하되 일회용 credential�
   assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /다시 인증/)
 })
 
-test('설정 재방문 시 연결 여부를 회원 헤더·background로 확인하고 이미 연결됐으면 버튼을 만들지 않는다', async () => {
+test('설정 재방문 시 Google 연결 상태만 확인하고 연동 버튼을 누른 뒤에만 두 아이디를 조회한다', async () => {
   setCurrentUserId(7)
   const normal = reply
-  reply = path => path.endsWith('/status') ? json({ linked: true }) : normal(path)
+  reply = path => path.endsWith('/status') ? json({ linked: true })
+    : path === pairPath ? json({ linked: true, role: 'primary', otherEmail: naverUser.email, pairId: 82 }) : normal(path)
   await linkPanel()
   assert.deepEqual(requests.map(r => r.path.split('/').pop()), ['config', 'status'])
   assert.equal(requests[1].headers['X-Planner-Background'], '1')
   assert.equal(requests[1].headers['X-Planner-User'], '7')
-  assert.ok(doc.body.textContent.includes(pairGuide))
+  assert.ok(!doc.body.textContent.includes(pairGuide))
   assert.match(doc.body.textContent, /Google 계정이 연결되어 있어요/)
-  assert.equal(doc.querySelector('button, script, iframe'), null)
+  assert.deepEqual(buttons().map(buttonName), [pairName])
+  assert.equal(doc.querySelector('dialog[open], script, iframe'), null)
+  assert.equal(configs.length, 0)
+  await click(pairName)
+  const dialog = doc.querySelector('dialog[open]')
+  assert.ok(dialog)
+  assert.ok(dialog.textContent.includes(settingsEmail))
+  assert.ok(dialog.textContent.includes(naverUser.email))
+  await click('확인')
+  assert.equal(doc.querySelector('dialog[open], script, iframe'), null)
+  assert.deepEqual(requests.map(r => [r.method, r.path]), [['GET', configPath], ['GET', '/api/auth/google/status'], ['GET', pairPath]])
 })
 
 test('인증된 설정에서도 기능 미설정이면 상태 확인이나 SDK 요청 없이 숨긴다', async () => {

@@ -174,7 +174,7 @@ export function GoogleAccountPair({ email, onBusy, onBack }: Props) {
     {error && <p ref={feedback} tabIndex={-1} className="account-error" role="alert">{error}</p>}
     {(stage === 'preparing' || stage === 'google' || stage === 'credentials') && <>
       <p className="account-note">연동하면 Google 로그인 시 두 계정 중 하나를 선택할 수 있어요. 일정과 팀은 합치지 않고 각각 그대로 보관해요.</p>
-      {stage !== 'credentials' && <p><strong>1 / 2 · Google 계정 확인</strong><br />이미 펜타스크에 가입한 본인 Google 계정을 선택해 주세요.</p>}
+      {stage !== 'credentials' && <p><strong>1 / 2 · Google 계정 확인</strong><br />펜타스크에 로그인할 때 사용한 Google 계정을 다시 선택해 주세요.</p>}
     </>}
     {stage === 'preparing' && <p role="status">Google 버튼을 준비하고 있어요.</p>}
     <div ref={host} className="account-google" hidden={stage !== 'preparing' && stage !== 'google'} />
@@ -189,7 +189,7 @@ export function GoogleAccountPair({ email, onBusy, onBack }: Props) {
       <label>기존 펜타스크 비밀번호
         <input type="password" ref={password} autoComplete="current-password" aria-describedby={hintId} required disabled={sending} />
       </label>
-      <p id={hintId} className="account-hint">Google 비밀번호가 아닌 펜타스크 비밀번호를 입력해 주세요.</p>
+      <p id={hintId} className="account-hint">네이버나 Google 비밀번호가 아닌 기존 펜타스크 비밀번호를 입력해 주세요.</p>
       <label className="account-remember"><input type="checkbox" ref={remember} disabled={sending} />이 기기에서 로그인 유지</label>
       <p>연동하면 기존 계정으로 이동해요. 먼저 모든 탭에서 작성 중인 초안을 저장해 주세요.</p>
       <button type="submit" className="account-action" disabled={sending}>{sending ? '연동 중...' : '연동하고 기존 일정 열기'}</button>

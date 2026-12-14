@@ -1,3 +1,11 @@
+.google-pair-trigger {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 .schedule-account {
   --account-ink: var(--color-light-ink);
   --account-paper: var(--color-light-on-ink);
@@ -30,6 +38,12 @@
   flex-direction: column;
   gap: .75rem;
   margin: 0;
+}
+
+.schedule-account .account-stack > *,
+.schedule-account h2 {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .schedule-account .account-note {

@@ -643,6 +643,19 @@ button:disabled {
   border: none;
 }
 
+.google-survey-link {
+  display: grid;
+  gap: 10px;
+  margin-block: 12px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #f0f4fa;
+  color: #20324a;
+  line-height: 1.5;
+  font-size: .9rem;
+  word-break: keep-all;
+}
+
 .survey legend {
   margin-bottom: 12px;
   font-size: 17px;

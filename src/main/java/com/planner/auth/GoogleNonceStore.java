@@ -152,6 +152,20 @@ final class GoogleNonceStore {
         }
     }
 
+    void consumePair(HttpSession session, Long owner, String nonce) {
+        if (session == null || owner == null) throw GoogleCredentialVerifier.invalid();
+        synchronized (session) {
+            try {
+                String key = PREFIX + Purpose.PAIR;
+                Challenge current = (Challenge) session.getAttribute(key);
+                if (current == null || !owner.equals(current.owner()) || !owner.equals(session.getAttribute(LoginSession.USER_ID)))
+                    throw GoogleCredentialVerifier.invalid();
+                match(current, nonce);
+                session.removeAttribute(key);
+            } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
+        }
+    }
+
     private String randomValue() {
         byte[] buf = new byte[32];
         random.nextBytes(buf);

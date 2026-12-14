@@ -514,9 +514,8 @@ public class GoogleAuthController {
     //   owner = 연결용일 때 로그인한 회원 번호(로그인용은 null)
     // [돌려주는 것] 확인을 마친 Google 신원(번호와 확인된 이메일). 하나라도 어긋나면 401 예외가 나요.
     private VerifiedGoogleIdentity verify(Submission body, HttpSession session, Purpose purpose, Long owner) {
-        // 1단계. 맡겨 둔 nonce 를 꺼내면서 세션에서 지워요. 한 번 꺼낸 nonce 는 다시 쓸 수 없어요.
-        // 신분증이 가짜여도 이미 지웠기 때문에, 같은 nonce 로 여러 번 시도하거나 동시에 겨루는 일을 막아요.
-        Challenge expected = nonces.take(session, purpose, owner);
+        // 오래된 연동 탭이 최신 탭의 인증까지 지우지 않도록 연동은 서명과 nonce가 일치할 때만 소모해요.
+        Challenge expected = purpose == Purpose.PAIR ? null : nonces.take(session, purpose, owner);
         // 2단계. 신분증이 없거나 비었거나 너무 길면(GoogleCredentialVerifier.MAX_LENGTH) 401 이에요.
         // (문법) || 는 "또는"이에요. 하나라도 맞으면 전체가 맞아요.
         if (body == null || body.credential() == null || body.credential().isBlank()
@@ -524,7 +523,8 @@ public class GoogleAuthController {
         // 3단계. 신분증의 서명과 내용(발급자, 우리 앱 번호, 만료 시각, 이메일 확인 여부 등)을 확인해요.
         VerifiedGoogleIdentity identity = verifier.verify(body.credential());
         // 4단계. 신분증 안의 nonce 가 아까 준 것과 같은지 맞춰 봐요. 다르면 401 이에요.
-        nonces.match(expected, identity.nonce());
+        if (purpose == Purpose.PAIR) nonces.consumePair(session, owner, identity.nonce());
+        else nonces.match(expected, identity.nonce());
         return identity;
     }
 

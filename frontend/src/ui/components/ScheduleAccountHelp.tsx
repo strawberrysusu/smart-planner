@@ -1,13 +1,12 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { api } from '../../api'
 import { GoogleAccountPair } from './GoogleAccountPair'
 import './ScheduleAccountHelp.css'
 
-type Props = {
-  email: string
-  onLogout: () => void | Promise<void>
-  disabled?: boolean
-}
+type PairProps = { email: string; disabled?: boolean }
+type Props = PairProps & { onLogout: () => void | Promise<void> }
+type DialogProps = (Props & { entry: 'help' }) | (PairProps & { entry: 'pair'; onLogout?: never })
 
 type Summary = { activeCount: number; googleLinked: boolean }
 const titles = {
@@ -16,7 +15,15 @@ const titles = {
   logout: '로그아웃할까요?',
 }
 
-export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
+export function ScheduleAccountHelp(props: Props) {
+  return <AccountDialog {...props} entry="help" />
+}
+
+export function GooglePairButton({ email, disabled }: PairProps) {
+  return <AccountDialog entry="pair" email={email} disabled={disabled} />
+}
+
+function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
   const [view, setView] = useState<keyof typeof titles | null>(null)
   const [summary, setSummary] = useState<Summary | null>()
   const [busy, setBusy] = useState(false)
@@ -56,7 +63,7 @@ export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
   }
 
   async function switchAccount() {
-    if (busy) return
+    if (busy || !onLogout) return
     setBusy(true)
     try {
       await onLogout()
@@ -68,11 +75,12 @@ export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
   return (
     <>
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} disabled={disabled}
-        className="min-h-10 self-start text-light-primary dark:text-dark-primary underline underline-offset-4"
-        onClick={showHelp}>
-        <span className="text-sm font-medium">{titles.help}</span>
+        className={entry === 'pair' ? 'btn-secondary google-pair-trigger'
+          : 'min-h-10 self-start text-light-primary dark:text-dark-primary underline underline-offset-4'}
+        onClick={entry === 'pair' ? () => setView('pair') : showHelp}>
+        <span className="text-sm font-medium">{titles[entry]}</span>
       </button>
-      {view && (
+      {view && createPortal(
         <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}
           className="schedule-account m-auto rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface shadow-xl backdrop:bg-black/45"
           onCancel={e => { e.preventDefault(); dismiss() }}
@@ -84,7 +92,7 @@ export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
           <div className="account-stack p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
               <h2 id={titleId} tabIndex={-1} className="text-lg font-semibold outline-none">{titles[view]}</h2>
-              <button type="button" className="account-close" aria-label="도움말 닫기" disabled={busy} onClick={dismiss}>
+              <button type="button" className="account-close" aria-label={entry === 'pair' ? '연동 창 닫기' : '도움말 닫기'} disabled={busy} onClick={dismiss}>
                 <span className="material-symbols-outlined" aria-hidden="true">close</span>
               </button>
             </div>
@@ -106,7 +114,8 @@ export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
               </button>
               <p className="account-hint">기존 계정이 맞다면 <strong>내 달력</strong>의 월과 라벨을 확인해 주세요.{summary?.activeCount === 0 && <> <strong>일정 도구 &gt; 휴지통</strong>도 확인할 수 있어요.</>}</p>
             </>}
-            {view === 'pair' && <GoogleAccountPair key={email} email={email} onBusy={setBusy} onBack={() => setView('help')} />}
+            {view === 'pair' && <GoogleAccountPair key={email} email={email} onBusy={setBusy}
+              onBack={entry === 'pair' ? dismiss : () => setView('help')} />}
             {view === 'logout' && <>
               <p>먼저 작업을 저장해 주세요. 로그아웃하면 이 탭의 저장하지 않은 초안이 삭제되고 다른 탭도 로그아웃돼요.</p>
               <button type="button" className="account-action" disabled={busy} onClick={switchAccount}>
@@ -115,7 +124,8 @@ export function ScheduleAccountHelp({ email, onLogout, disabled }: Props) {
               <button type="button" className="account-back" disabled={busy} onClick={() => setView('help')}>취소</button>
             </>}
           </div>
-        </dialog>
+        </dialog>,
+        document.body,
       )}
     </>
   )

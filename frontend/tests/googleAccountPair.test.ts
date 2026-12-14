@@ -9,7 +9,7 @@ const doc = win.document
 Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
-const { ScheduleAccountHelp } = await vite.ssrLoadModule('/src/ui/components/ScheduleAccountHelp.tsx')
+const { ScheduleAccountHelp, GooglePairButton } = await vite.ssrLoadModule('/src/ui/components/ScheduleAccountHelp.tsx')
 const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
 const realFetch = globalThis.fetch
 const current = { id: 7, email: 'google@example.test', nickname: '현재', situation: null, useType: null }
@@ -136,6 +136,79 @@ async function startGoogle() {
 }
 
 const accept = () => act(async () => { configs[0].callback({ credential: 'test-only' }) })
+
+async function renderSettingsPair(disabled?: boolean) {
+  userForRequest = current
+  setCurrentUserId(current.id)
+  await act(async () => root.render(createElement(GooglePairButton, { email: current.email, disabled })))
+  assert.ok(!doc.querySelector('dialog[open]'))
+  assert.deepEqual(requests, [])
+  return button(pairTitle)
+}
+
+async function openSettingsPair() {
+  const trigger = await renderSettingsPair()
+  await act(async () => trigger.click())
+  const dialog = doc.querySelector('dialog[open]')
+  assert.ok(dialog)
+  assert.equal(dialog.querySelector('h2')?.textContent, pairTitle)
+  assert.ok(!dialog.textContent.includes(helpTitle))
+  assert.equal(requests.filter(r => r.method === 'GET' && r.path === pairPath).length, 1)
+  return dialog
+}
+
+function assertSettingsClosed() {
+  assert.ok(!doc.querySelector('dialog[open]'))
+  assert.ok(doc.activeElement === button(pairTitle))
+  assert.ok(!requests.some(r => r.path === '/api/calendar/account-summary'))
+  assert.deepEqual(posts(pairPath), [])
+  assert.deepEqual(posts(unpairPath), [])
+}
+
+test('설정에서 연동 버튼이 비활성화되어 있으면 창을 열거나 상태를 조회하지 않는다', async () => {
+  const trigger = await renderSettingsPair(true)
+  assert.equal(trigger.disabled, true)
+  await act(async () => trigger.click())
+  assert.ok(!doc.querySelector('dialog[open]'))
+  assert.deepEqual(requests, [])
+})
+
+test('설정에서 미연동 계정은 요약 없이 Google 확인을 열고 취소하면 버튼으로 초점이 돌아온다', async () => {
+  const dialog = await openSettingsPair()
+  assert.ok(doc.activeElement === dialog.querySelector('h2'))
+  assert.ok(dialog.querySelector('iframe'))
+  assert.ok(!dialog.querySelector('input[type=password]'))
+  assert.deepEqual(posts(noncePath), [{ purpose: 'pair' }])
+  await click('취소')
+  assertSettingsClosed()
+  await accept()
+  assertSettingsClosed()
+})
+
+test('설정에서 연동된 두 이메일을 바로 표시하고 해제 취소 시 도움말로 가지 않고 닫는다', async () => {
+  status = () => Response.json({ linked: true, role: 'primary', otherEmail: alternate.email, pairId: 82 })
+  const dialog = await openSettingsPair()
+  assert.ok(dialog.textContent.includes(current.email))
+  assert.ok(dialog.textContent.includes(alternate.email))
+  assert.ok(!dialog.querySelector('iframe, input'))
+  await click('연동 해제')
+  assert.equal(button('연동 해제 확인').disabled, false)
+  await click('취소')
+  assertSettingsClosed()
+  assert.deepEqual(posts(noncePath), [])
+})
+
+test('설정에서 연동 상태 조회 실패 시 오류에 초점을 두고 인증 없이 확인으로 닫는다', async () => {
+  status = () => new Response(null, { status: 503 })
+  const dialog = await openSettingsPair()
+  const alert = dialog.querySelector('[role=alert]')
+  assert.ok(alert && doc.activeElement === alert)
+  assert.match(alert.textContent, /연동 상태/)
+  assert.ok(!dialog.querySelector('iframe, input'))
+  assert.deepEqual(posts(noncePath), [])
+  await click('확인')
+  assertSettingsClosed()
+})
 
 async function fillForm() {
   const dialog = await startGoogle()

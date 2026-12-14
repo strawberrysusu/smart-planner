@@ -1427,6 +1427,21 @@ class GoogleAuthFlowTests {
     }
 
     @Test
+    void stalePairTabDoesNotInvalidateTheLatestGoogleConfirmation() throws Exception {
+        var accounts = existingUsers("pair-two-tabs");
+        var current = accounts.google();
+        String stale = pairCredential(current, accounts.label());
+        String latest = pairCredential(current, accounts.label());
+        mvc.perform(as(current, pair(stale, accounts.alternateEmail(), PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(as(current, get(BASE + "pair"))).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false));
+        var result = mvc.perform(as(current, pair(latest, accounts.alternateEmail(), PASSWORD)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(accounts.local().getAttribute(LoginSession.USER_ID)))
+                .andReturn();
+        assertPair((MockHttpSession) result.getRequest().getSession(false), "alternate", email(accounts.label()));
+    }
+
+    @Test
     void pairProofMustBeTrustedSingleUseAndBoundToItsPurposeAndSession() throws Exception {
         var accounts = existingUsers("pair-proof");
         var google = accounts.google();

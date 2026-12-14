@@ -339,6 +339,7 @@ function App() {
       <SurveyForm
         key={me.id}
         email={me.email}
+        googleLogin={showGoogleHelp}
         onDone={(user) => {
           changeMe(user)
         }}
