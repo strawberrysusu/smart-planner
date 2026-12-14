@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { landingAngle, pickIndex } from '../src/roulette.ts'
+import { landingAngle, pickIndex, shuffleItems } from '../src/roulette.ts'
 
 test('빈 목록과 잘못된 개수에는 당첨자가 없고, 하나라면 반드시 당첨된다', () => {
   for (const n of [-1, 0, 1.5, NaN, 257]) assert.equal(pickIndex(n), -1)
@@ -42,28 +42,60 @@ test('landingAngle: 빈 목록이나 잘못된 당첨 번호는 회전하지 않
 
 test('landingAngle: 한 항목은 다섯 바퀴 돌고 12시에 다시 멈춘다', () => {
   assert.equal(landingAngle(0, 1, 0), 1800)
-  assert.equal(landingAngle(1800, 1, 0), 3600)
-  assert.equal(landingAngle(90, 1, 0), 2160)
+  assert.equal(landingAngle(360, 1, 0), 2160)
+  assert.equal(landingAngle(90, 1, 0), 1800)
 })
 
-test('landingAngle: 네 칸 중 3시 방향의 1번은 시계 방향으로 270도 더 돌린다', () => {
-  assert.equal(landingAngle(0, 4, 1), 2070)
-  assert.equal(landingAngle(2070, 4, 3), 4050)
+test('landingAngle: 네 칸 중 3시 방향의 1번은 시계 방향으로 1710도 돌린다', () => {
+  assert.equal(landingAngle(0, 4, 1), 1710)
+  assert.equal(landingAngle(1710, 4, 3), 3330)
   assert.equal(landingAngle(-90, 4, 1), 1710)
 })
 
-test('landingAngle: 1~30개 모든 칸에서 연속 회전해도 5바퀴 이상 6바퀴 미만으로 당첨 칸 중심이 12시에 온다', () => {
+test('landingAngle: 1~30개 모든 칸에서 연속 회전해도 네 바퀴 반 이상 다섯 바퀴 반 미만으로 당첨 칸 중심이 12시에 온다', () => {
   let current = 0
   for (let count = 1; count <= 30; count++) {
     for (let winner = 0; winner < count; winner++) {
       const next = landingAngle(current, count, winner)
       const delta = next - current
       const label = `count=${count} winner=${winner} current=${current}`
-      assert.ok(delta >= 1800 && delta < 2160, label)
+      assert.ok(delta >= 1620 - 1e-8 && delta < 1980 - 1e-8, label)
       const turns = next / 360 + winner / count
       assert.ok(Math.abs(turns - Math.round(turns)) < 1e-9, label)
       assert.ok(Math.abs(landingAngle(next, count, winner) - next - 1800) < 1e-9, label)
       current = next
     }
   }
+})
+
+test('landingAngle: 모든 출발 칸에서 네 바퀴 반 이상 도는 가장 가까운 시계 방향 목표에 멈춘다', () => {
+  for (let count = 1; count <= 30; count++) {
+    for (let from = 0; from < count; from++) {
+      const current = landingAngle(0, count, from)
+      for (let to = 0; to < count; to++) {
+        const remaining = (from - to + count) % count
+        const expected = (remaining * 2 < count ? 1800 : 1440) + remaining * 360 / count
+        const actual = landingAngle(current, count, to) - current
+        assert.ok(Math.abs(actual - expected) < 1e-9, `count=${count} from=${from} to=${to}`)
+      }
+    }
+  }
+})
+
+test('판 섞기는 원본을 유지하고 네 칸의 24가지 배치를 각각 한 번씩 만든다', () => {
+  const source = Object.freeze([1, 2, 3, 4])
+  const orders = new Set<string>()
+  for (let a = 0; a < 4; a++) {
+    for (let b = 0; b < 3; b++) {
+      for (let c = 0; c < 2; c++) {
+        const bytes = [a, b, c]
+        const next = shuffleItems(source, () => bytes.shift()!)
+        orders.add(next.join(','))
+        assert.deepEqual(next.toSorted(), source)
+      }
+    }
+  }
+  assert.equal(orders.size, 24)
+  assert.deepEqual(shuffleItems([]), [])
+  assert.deepEqual(shuffleItems([1]), [1])
 })

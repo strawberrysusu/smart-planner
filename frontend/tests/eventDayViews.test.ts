@@ -65,7 +65,7 @@ test('월간 기간 4건과 단일 1건이 겹치면 숨긴 두 건은 해당 �
   await render(month.MonthView, {...props, events: [...events, single], onSelectEvent: noop,
     onOpenScheduleForDate: (iso: string) => { opened = iso }})
   assert.equal(doc.querySelectorAll('.calendar-band').length, 3)
-  const more = [...doc.querySelectorAll('button')].find(el => el.textContent === '+2개 더보기')
+  const more = [...doc.querySelectorAll('button')].find(el => el.textContent === '+2개의 일정이 있습니다')
   assert.ok(more)
   await act(async () => more.click())
   assert.equal(opened, props.selectedDate)
@@ -226,4 +226,37 @@ test('캘린더 필터는 라벨 없음 뒤에 기타를 모으고 팀원별 라
   assert.deepEqual(ids(calendarFilters(labels)), ['8', '3', 'none', '42', '-1'])
   assert.deepEqual(ids(labels), ['42', '8', '-1', '3'])
   assert.deepEqual(ids(calendarFilters([])), ['none'])
+})
+
+test('개인 월간 8건: PC 3건과 +5, 모바일 1건과 +7, 복원 날짜와 종일 표기 유지', async () => {
+  const events = Array.from({ length: 8 }, (_, i) => ({ ...ev, id: String(i), date: props.selectedDate, endDate: props.selectedDate, isAllDay: true }))
+  await render(month.MonthView, { ...props, events, onSelectEvent: noop })
+  const cell = doc.querySelector(`[data-restore-date="${props.selectedDate}"]`)!
+  assert.equal(cell.querySelectorAll('.month-single').length, 3)
+  assert.ok(cell.textContent.includes('종일'))
+  assert.equal(cell.querySelector('.month-more')?.textContent, '+5개의 일정이 있습니다')
+  const width = win.innerWidth
+  try {
+    await act(async () => win.happyDOM.setInnerWidth(390))
+    assert.equal(cell.querySelectorAll('.month-single').length, 1)
+    assert.equal(cell.querySelector('.month-more')?.textContent, '+7개')
+  } finally {
+    await act(async () => win.happyDOM.setInnerWidth(width))
+  }
+})
+
+test('팀 월간은 기간 일정도 팀원별로 세고 선택한 팀원만 상세로 연결한다', async () => {
+  const teamMembers = ['민이', '지수'].map((name, i) => ({ id: String(i), name, shortLabel: name, badgeClass: '' }))
+  const events = Array.from({ length: 5 }, (_, i) => ({ ...ev, id: String(i), title: '일정' + i, members: [i < 4 ? '0' : '1'] }))
+  let selected: unknown[] = []
+  await render(month.MonthView, { ...props, events, teamMembers, onSelectEvent: (...args: unknown[]) => { selected = args } })
+  assert.equal(doc.querySelector('[data-restore-date], .calendar-band'), null)
+  const summary = doc.querySelectorAll<TestElement>('[aria-label="민이: 4개 일정"]')
+  assert.equal(summary.length, 3)
+  await act(async () => summary[1].click())
+  const dialog = doc.querySelector('dialog[open]')!
+  assert.ok(dialog.textContent.includes('일정0'))
+  assert.ok(!dialog.textContent.includes('일정4'))
+  await act(async () => dialog.querySelectorAll<TestElement>('button')[1].click())
+  assert.deepEqual(selected, [events[0], props.selectedDate])
 })

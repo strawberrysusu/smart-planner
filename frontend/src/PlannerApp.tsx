@@ -43,6 +43,7 @@ import { MobileDayView } from './ui/components/MobileDayView'
 import { AgendaView } from './ui/components/AgendaView'
 import { weekEdge, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
 import type { RepeatDraft } from './ui/utils/repeatDraft'
+import DateRestore from './ui/components/DateRestore'
 import { MonthView } from './ui/components/MonthView'
 import { ProfileModal } from './ui/components/ProfileModal'
 import { SearchModal } from './ui/components/SearchModal'
@@ -1661,6 +1662,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                 </button>
               </div>
+              {scope === 'personal' && <DateRestore selectedDate={selectedDate} onRestored={(date) => {
+                openDayPanel(date)
+                void reloadAfterChange()
+              }} />}
               <button type="button" aria-haspopup="dialog" className="shrink-0 text-sm font-semibold px-2 py-1 max-lg:min-h-9 rounded-full hover:underline" onClick={() => setToolsOpen(true)}>일정 도구</button>
             </div>
           )}
@@ -1802,6 +1807,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             <div key={viewMode} className="flex-1 flex flex-col min-w-0 min-h-0 animate-view-enter">
               {viewMode === 'month' && (
                 <MonthView
+                  teamMembers={scope === 'team' ? members : undefined}
                   {...calendarProps}
                   onSelectDate={isDesktop ? selectCalendarDate : openDayPanel}
                   onCreateOnDate={(iso) => openCreateModal(iso, 10)}
@@ -2002,6 +2008,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         dayLabels={choices.dayLabels}
         defaultCalendarId={choices.dayLabels.find(d => d.date === modalDefaultDate)?.labelId.toString() ?? null}
         onClose={() => { setEventModalOpen(false); setDuplicateFrom(null) }}
+        onBatchChanged={(message) => {
+          if (message) setToastMessage(message)
+          void reloadAfterChange()
+        }}
         onSave={handleSaveEvent}
       />
 
@@ -2037,15 +2047,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
       {/* 기존 기능 화면 (목표·면접·추천·설정·팀 관리) */}
       {/* 메뉴에서 선택한 이름과 같은 기능만 그려요. 예를 들어 'goals'면 GoalsPage를 열고 뒤로 가기로 닫을 수 있어요. */}
-      {featurePanel !== null && (
+      {featurePanel === 'recommend' ? <RouletteDialog onClose={closeFeaturePanel} /> : featurePanel !== null && (
         <div
-          className={featurePanel === 'recommend' ? 'feature-shell rw-shell' : featurePanel === 'team' ? 'feature-shell feature-shell-wide' : 'feature-shell'}
-          onKeyDown={event => {
-            if (featurePanel === 'recommend' && event.key === 'Escape' && !event.nativeEvent.isComposing) closeFeaturePanel()
-          }}
+          className={featurePanel === 'team' ? 'feature-shell feature-shell-wide' : 'feature-shell'}
           role="dialog"
           aria-modal="true"
-          aria-label={featurePanel === 'recommend' ? '추천 룰렛' : '더 보기'}
+          aria-label="더 보기"
         >
           <div className="feature-shell-inner">
             {featurePanel === 'team' && (
@@ -2065,10 +2072,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             )}
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
-            {featurePanel === 'recommend' && <RecommendPage />}
             {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
-            {(featurePanel === 'team' || featurePanel === 'recommend') && (
-              <button type="button" className="feature-close" autoFocus={featurePanel === 'recommend'} onClick={closeFeaturePanel}>
+            {featurePanel === 'team' && (
+              <button type="button" className="feature-close" onClick={closeFeaturePanel}>
                 닫기
               </button>
             )}
@@ -2098,3 +2104,48 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
 // App.tsx가 이 파일에서 기본으로 가져가는 화면이에요.
 export default PlannerApp
+
+function RouletteDialog({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    closeButton.current?.focus({ preventScroll: true })
+    return () => el.close()
+  }, [])
+
+  return (
+    <dialog
+      ref={dialog}
+      className="feature-shell rw-shell"
+      aria-label="추천 룰렛"
+      aria-modal="true"
+      onCancel={event => {
+        event.preventDefault()
+        onClose()
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        event.preventDefault()
+        if (!event.nativeEvent.isComposing) onClose()
+      }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        const { clientX: x, clientY: y } = event
+        if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) onClose()
+      }}
+    >
+      <div className="feature-shell-inner">
+        <RecommendPage />
+        <button ref={closeButton} type="button" className="feature-close" aria-label="닫기" onClick={onClose}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+    </dialog>
+  )
+}

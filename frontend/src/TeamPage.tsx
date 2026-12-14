@@ -945,6 +945,7 @@ function TeamCalendar({
         <div className="flex flex-col md:flex-row md:flex-1 md:min-h-0 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-hidden">
           <div className="flex-1 min-w-0 flex flex-col min-h-[520px] md:min-h-0">
             <MonthView
+              teamMembers={members}
               showHolidays={showHolidays}
               selectedDate={selected}
               onSelectDate={(iso) => {

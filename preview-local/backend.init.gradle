@@ -1,0 +1,18 @@
+// Applied only by the local launcher. H2 is taken from the project's test configuration;
+// no test classes/resources, DevTools, MySQL connector or frontend build is used.
+gradle.projectsEvaluated {
+    def p = gradle.rootProject
+    p.tasks.register('writePreviewBackendClasspath') {
+        dependsOn p.tasks.named('classes')
+        doLast {
+            def h2 = p.configurations.testRuntimeClasspath.resolvedConfiguration.resolvedArtifacts.findAll {
+                it.moduleVersion.id.group == 'com.h2database' && it.name == 'h2'
+            }*.file
+            if (h2.size() != 1) throw new GradleException("Expected exactly one H2 jar")
+            def libs = p.configurations.productionRuntimeClasspath.files.findAll {
+                !it.name.startsWith('spring-boot-devtools-') && !it.name.startsWith('mysql-connector-j-')
+            }
+            new File(p.providers.gradleProperty('previewCpFile').get()).text = p.files(p.sourceSets.main.output, libs, h2).asPath
+        }
+    }
+}
