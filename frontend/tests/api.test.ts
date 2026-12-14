@@ -13,6 +13,9 @@ import {
   ACCOUNT_CHANGED,
   api,
   checkAccount,
+  googleConnect,
+  googleLink,
+  googleLinkConfirm,
   isStale,
   login,
   noteUserActivity,
@@ -57,11 +60,11 @@ afterEach(() => {
   resetKeepAliveForTest()
 })
 
-// 주소마다 다른 답을 주는 가짜 fetch. 보낸 요청(주소, 머리글)을 기록한다
+// 주소마다 다른 답을 주는 가짜 fetch. 보낸 요청의 주소·방식·머리글·본문을 기록한다
 function routeFetch(route: (url: string) => Response | Promise<Response>) {
-  const sent: { url: string; headers: Record<string, string> }[] = []
-  globalThis.fetch = (async (url: string, init?: { headers?: Record<string, string> }) => {
-    sent.push({ url, headers: init?.headers ?? {} })
+  const sent: { url: string; method: string; headers: Record<string, string>; body: unknown }[] = []
+  globalThis.fetch = (async (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => {
+    sent.push({ url, method: init?.method ?? 'GET', headers: init?.headers ?? {}, body: init?.body && JSON.parse(init.body) })
     return route(url)
   }) as typeof fetch
   return sent
@@ -390,6 +393,112 @@ test('로그인 유지 선택을 서버에 true 또는 false 불리언으로 보
     const result = await login('example@example.com', 'example', rememberMe)
     assert.equal(result.ok, true)
     assert.deepEqual(bodies.at(-1), { email: 'example@example.com', password: 'example', rememberMe })
+  }
+})
+
+const connectPath = '/api/auth/google/connect'
+const linkPath = '/api/auth/google/link'
+const linkConfirmPath = '/api/auth/google/link/confirm'
+const differentEmail = {
+  code: 'GOOGLE_DIFFERENT_EMAIL', message: '현재 계정의 비밀번호를 확인해 주세요.',
+  linkTicket: 'mock-link', email: 'other@example.test',
+}
+
+test('Google connect는 기존 이메일 계정과 가입 티켓, 로그인 유지 여부를 보내고 회원 정보를 받는다', async () => {
+  const user = { id: 7, email: 'planner@naver.com', nickname: '플래너', situation: null, useType: null }
+  const sent = routeFetch(() => Response.json(user))
+  for (const rememberMe of [true, false]) {
+    const result = await googleConnect('mock-signup', user.email, 'example', rememberMe)
+    assert.equal(result.ok, true)
+    assert.equal(result.status, 200)
+    assert.deepEqual(result.data, user)
+    const request = sent.at(-1)!
+    assert.equal(request.url, connectPath)
+    assert.equal(request.method, 'POST')
+    assert.equal(request.headers['X-Requested-With'], 'fetch')
+    assert.equal(request.headers['X-Planner-User'], undefined)
+    assert.deepEqual(request.body, { signupTicket: 'mock-signup', email: user.email, password: 'example', rememberMe })
+  }
+  assert.equal(sent.length, 2)
+})
+
+test('Google connect는 회원 정보가 빠진 응답을 성공으로 보지 않는다', async () => {
+  for (const response of [new Response(null), Response.json({ id: 7 }), new Response(null, { status: 204 })]) {
+    fakeFetch(() => response)
+    const result = await googleConnect('mock-signup', 'planner@naver.com', 'example', false)
+    assert.equal(result.ok, false)
+    assert.equal(result.data, null)
+  }
+})
+
+test('공개 인증 경로 connect의 401은 기존 세션 확인·로그아웃·재전송을 하지 않는다', async () => {
+  setCurrentUserId(7)
+  let expired = false
+  setSessionExpiredHandler(() => { expired = true })
+  const sent = fakeFetch(() => Response.json({ code: 'GOOGLE_PASSWORD_INVALID' }, { status: 401 }))
+  const result = await googleConnect('mock-signup', 'planner@naver.com', 'example', false)
+  assert.equal(result.status, 401)
+  assert.equal(result.code, 'GOOGLE_PASSWORD_INVALID')
+  assert.deepEqual(sent.map(s => s.url), [connectPath])
+  assert.equal(expired, false)
+})
+
+test('설정에서 다른 이메일의 Google 연결은 티켓을 받고 현재 회원의 비밀번호로 확인한다', async () => {
+  setCurrentUserId(7)
+  const sent = routeFetch(url => url === linkPath
+    ? Response.json(differentEmail, { status: 409 }) : new Response(null, { status: 204 }))
+  const { code, message, linkTicket, email } = differentEmail
+  const result = await googleLink('mock-credential')
+  assert.deepEqual(result, { ok: false, status: 409, data: null, code, message, challenge: { linkTicket, email } })
+  const confirmed = await googleLinkConfirm(linkTicket, 'example')
+  assert.deepEqual(confirmed, { ok: true, status: 204, data: null, message: '', code: '' })
+  assert.deepEqual(sent.map(s => [s.method, s.url, s.body]), [
+    ['POST', linkPath, { credential: 'mock-credential' }],
+    ['POST', linkConfirmPath, { linkTicket, password: 'example' }],
+  ])
+  assert.ok(sent.every(s => s.headers['X-Planner-User'] === '7' && s.headers['X-Requested-With'] === 'fetch'))
+})
+
+test('다른 이메일의 연결 요청은 POST link 409와 온전한 응답에서만 인정한다', async () => {
+  setCurrentUserId(7)
+  for (const data of [
+    { ...differentEmail, linkTicket: undefined }, { ...differentEmail, linkTicket: ' ' },
+    { ...differentEmail, email: undefined }, { ...differentEmail, email: 'invalid' },
+    { ...differentEmail, message: undefined }, { ...differentEmail, code: 'GOOGLE_LINK_REQUIRED' },
+  ]) {
+    fakeFetch(() => Response.json(data, { status: 409 }))
+    assert.equal((await googleLink('mock-credential')).challenge, undefined)
+  }
+  fakeFetch(() => Response.json(differentEmail, { status: 400 }))
+  assert.equal((await googleLink('mock-credential')).challenge, undefined)
+  fakeFetch(() => Response.json(differentEmail, { status: 409 }))
+  assert.equal((await api('GET', linkPath)).challenge, undefined)
+  for (const path of ['/api/auth/google/login', connectPath, linkConfirmPath, '/api/settings']) {
+    assert.equal((await api('POST', path, {})).challenge, undefined)
+  }
+})
+
+test('link/confirm은 회원 번호 없이 전송하지 않고 204가 아닌 응답은 성공으로 보지 않는다', async () => {
+  const sent = fakeFetch(() => new Response(null, { status: 200 }))
+  assert.equal((await googleLinkConfirm('mock-link', 'example')).ok, false)
+  assert.equal(sent.length, 0)
+  setCurrentUserId(7)
+  assert.equal((await googleLinkConfirm('mock-link', 'example')).ok, false)
+  assert.equal(sent.length, 1)
+})
+
+test('link/confirm의 401은 세션을 확인하되 같은 회원이어도 티켓과 비밀번호를 다시 보내지 않는다', async () => {
+  setCurrentUserId(7)
+  const expired: string[] = []
+  setSessionExpiredHandler(result => expired.push(result.code))
+  for (const active of [true, false]) {
+    const sent = routeFetch(url => url === '/api/auth/me' && active
+      ? Response.json({ id: 7 }) : Response.json({ code: SESSION_ENDED }, { status: 401 }))
+    const result = await googleLinkConfirm('mock-link', 'example')
+    assert.equal(result.status, 401)
+    assert.deepEqual(sent.map(s => s.url), [linkConfirmPath, '/api/auth/me'])
+    assert.equal(sent[1].body, undefined)
+    assert.deepEqual(expired, active ? [] : [SESSION_ENDED])
   }
 })
 
