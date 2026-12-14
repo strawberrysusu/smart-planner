@@ -18,14 +18,14 @@ after(async () => {
 
 const udon = { id: 101, title: '우동' }
 const curry = { id: 102, title: '카레' }
-const gimbap = { id: 203, title: '김밥' }
+const walk = { id: 203, title: '산책' }
 
-function list(popular: RecommendItem[], snacks: RecommendItem[] = []): RecommendData {
+function list(menu: RecommendItem[], tasks: RecommendItem[] = []): RecommendData {
   return {
     ready: true, itemLimit: 30, titleMax: 30,
     categories: [
-      { id: 7, name: '분식', items: snacks },
-      { id: 12, name: '인기 메뉴', items: popular },
+      { id: 7, name: '할 일', items: tasks },
+      { id: 12, name: '메뉴', items: menu },
     ],
   }
 }
@@ -52,7 +52,7 @@ async function mount(t: TestContext, ...responses: (RecommendData | Response)[])
 
 function category(name: string) {
   const radio = [...doc.querySelectorAll<HTMLInputElement>('input[type=radio]')]
-    .find(input => input.closest('label')?.textContent.includes(name))
+    .find(input => input.closest('label')?.textContent === name)
   assert.ok(radio, name)
   return radio
 }
@@ -75,10 +75,14 @@ async function add(title: string) {
   await click(button)
 }
 
-test('처음에만 기본 목록을 요청하고 서버 순서와 관계없이 인기 메뉴를 선택한다', async t => {
+test('처음에만 기본 목록을 요청하고 서버 순서와 관계없이 메뉴를 선택한다', async t => {
   const calls = await mount(t, { ...list([]), ready: false, categories: [] }, list([udon]))
   assert.deepEqual(calls, [['GET /api/recommend'], ['POST /api/recommend/start']])
-  assert.equal(category('인기 메뉴').checked, true)
+  assert.equal(category('메뉴').checked, true)
+  assert.deepEqual([...doc.querySelectorAll('.rw-tabs label')].map(label => label.textContent), ['할 일', '메뉴'])
+  assert.equal(doc.querySelector('.rw-items')?.getAttribute('aria-label'), '메뉴')
+  assert.equal(result(), '오늘 뭐 먹지?')
+  assert.equal(input().placeholder, '먹고 싶은 메뉴를 입력하세요')
   assert.ok(remove('우동'))
 })
 
@@ -102,7 +106,7 @@ test('일반 모드는 회전 중에 추첨과 편집을 잠그고 회전판이 
   await click(spin())
   assert.doesNotMatch(result(), /우동|카레/)
   assert.equal(spin().disabled, true)
-  assert.equal(category('분식').disabled, true)
+  assert.equal(category('할 일').disabled, true)
   assert.equal(input().disabled, true)
   assert.equal(remove('우동')?.disabled, true)
   await act(async () => {
@@ -116,33 +120,35 @@ test('일반 모드는 회전 중에 추첨과 편집을 잠그고 회전판이 
 })
 
 test('빈 목록은 다시 초기화하지 않고, 항목 하나인 목록을 고르면 해당 항목만 뽑힌다', async t => {
-  const calls = await mount(t, list([], [gimbap]))
+  const calls = await mount(t, list([], [walk]))
   assert.equal(spin().disabled, true)
-  await click(category('분식'))
+  await click(category('할 일'))
+  assert.equal(result(), '오늘 뭐 하지?')
+  assert.equal(input().placeholder, '새 항목을 입력하세요')
   assert.equal(spin().disabled, false)
   await click(spin())
-  assert.match(result(), /김밥/)
-  await click(category('인기 메뉴'))
-  assert.doesNotMatch(result(), /김밥/)
+  assert.match(result(), /산책/)
+  await click(category('메뉴'))
+  assert.doesNotMatch(result(), /산책/)
   assert.equal(spin().disabled, true)
   assert.deepEqual(calls, [['GET /api/recommend']])
 })
 
 test('선택한 목록에 항목을 추가하고 지우면 서버 응답에 맞춰 입력과 추첨 가능 여부가 바뀐다', async t => {
-  const calls = await mount(t, list([udon]), list([udon], [gimbap]), list([udon]))
-  await click(category('분식'))
-  await add('김밥')
+  const calls = await mount(t, list([udon]), list([udon], [walk]), list([udon]))
+  await click(category('할 일'))
+  await add('산책')
   assert.equal(input().value, '')
-  assert.equal(category('분식').checked, true)
+  assert.equal(category('할 일').checked, true)
   assert.equal(spin().disabled, false)
-  const button = remove('김밥')
+  const button = remove('산책')
   assert.ok(button)
   await click(button)
-  assert.equal(remove('김밥'), null)
+  assert.equal(remove('산책'), null)
   assert.equal(spin().disabled, true)
   assert.deepEqual(calls, [
     ['GET /api/recommend'],
-    ['POST /api/recommend/categories/7/items', { title: '김밥' }],
+    ['POST /api/recommend/categories/7/items', { title: '산책' }],
     ['DELETE /api/recommend/items/203'],
   ])
 })
@@ -170,4 +176,35 @@ test('기본 음식과 직접 입력한 항목 모두 그림이나 번호 없이
     assert.deepEqual(rows.map(row => row.textContent.trim()), titles)
     for (const row of rows) assert.equal(row.querySelector('img, .rw-thumb, .rw-food'), null)
   }
+})
+
+test('보존한 메뉴 31개를 모두 표시하고 29개로 줄인 뒤에만 다시 추가할 수 있다', async t => {
+  const items = Array.from({ length: 31 }, (_, i) => ({ id: i + 1, title: `내 메뉴 ${i + 1}` }))
+  const full = list(items.slice(0, 30))
+  const calls = await mount(t, list(items), full, list(items.slice(0, 29)), full)
+  const count = () => doc.querySelector('.rw-list-heading > span')?.textContent
+  const notice = () => doc.querySelector('.rw-limit')?.textContent
+  for (const selector of ['.rw-label', '.rw-items .rw-name']) {
+    assert.deepEqual([...doc.querySelectorAll(selector)].map(el => el.textContent), items.map(item => item.title))
+  }
+  assert.equal(count(), '31개')
+  assert.match(notice()!, /30개 미만.*2개를 지우면/)
+  assert.equal(input(), null)
+  assert.equal(spin().disabled, false)
+  await click(remove('내 메뉴 31')!)
+  assert.equal(count(), '30 / 30')
+  assert.match(notice()!, /1개를 지우면/)
+  assert.equal(input(), null)
+  await click(remove('내 메뉴 30')!)
+  assert.equal(count(), '29 / 30')
+  assert.equal(notice(), undefined)
+  await add('내 메뉴 30')
+  assert.equal(count(), '30 / 30')
+  assert.equal(input(), null)
+  assert.deepEqual(calls, [
+    ['GET /api/recommend'],
+    ['DELETE /api/recommend/items/31'],
+    ['DELETE /api/recommend/items/30'],
+    ['POST /api/recommend/categories/12/items', { title: '내 메뉴 30' }],
+  ])
 })

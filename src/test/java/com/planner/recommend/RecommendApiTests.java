@@ -232,12 +232,10 @@ class RecommendApiTests {
         // 처음 쓰기를 하면 복사가 되고, 받은 JSON 의 칸마다 예상한 값과 같은지 봐요.
         String first = start(me);
         assertThat((Boolean) JsonPath.read(first, "$.ready")).isTrue();
-        assertThat((Integer) JsonPath.read(first, "$.categories.length()")).isEqualTo(3);
-        assertPopularMenu(first);
-        assertThat((String) JsonPath.read(first, "$.categories[1].name")).isEqualTo("근무 전후 식사");
-        assertThat((String) JsonPath.read(first, "$.categories[1].items[0].title")).isEqualTo("나이트 전 든든한 비빔밥");
+        assertMenu(first, "쉬는 날 할 일", "나이트 전 든든한 비빔밥", "퇴근 후 따뜻한 야채죽", "계란말이 김밥",
+                "닭가슴살 샐러드", "고구마와 우유", "바나나와 그릭요거트", "소고기 미역국 정식", "따뜻한 우동 한 그릇",
+                "두부조림 도시락", "오트밀 한 그릇");
         assertThat((Integer) JsonPath.read(first, "$.categories[1].items.length()")).isEqualTo(10);
-        assertThat((String) JsonPath.read(first, "$.categories[2].name")).isEqualTo("쉬는 날 할 일");
 
         // 한 번 더 불러도 그대로 (두 번 복사되지 않는다)
         // 두 번째 start 의 응답과, 그냥 GET 으로 본 목록이 첫 응답과 글자까지 같아야 해요.
@@ -246,23 +244,26 @@ class RecommendApiTests {
                 .isEqualTo(first);
 
         // 상황이 다르면 목록도 다르다
-        // 취업 준비생(JOB_SEEKER)은 "저녁 메뉴"와 "오늘 할 일" 목록을 받아요.
+        // 취업 준비생(JOB_SEEKER)은 저녁 음식과 "오늘 할 일" 목록을 받아요.
         MockHttpSession seeker = TestAccounts.surveyed(mvc, "rec-first2@example.com", "취준", "JOB_SEEKER", "SOLO");
         String other = start(seeker);
-        assertPopularMenu(other);
-        assertThat((String) JsonPath.read(other, "$.categories[1].name")).isEqualTo("저녁 메뉴");
-        assertThat((String) JsonPath.read(other, "$.categories[2].name")).isEqualTo("오늘 할 일");
+        assertMenu(other, "오늘 할 일", "김치볶음밥", "된장찌개", "닭가슴살 덮밥", "계란 넣은 라면", "참치마요 덮밥",
+                "카레라이스", "순댓국", "제육덮밥", "편의점 김밥과 컵라면");
     }
 
-    private void assertPopularMenu(String body) {
-        assertThat((String) JsonPath.read(body, "$.categories[0].name")).isEqualTo("인기 메뉴");
+    private void assertMenu(String body, String todoName, String... additionalTitles) {
+        assertThat((Integer) JsonPath.read(body, "$.categories.length()")).isEqualTo(2);
+        assertThat((String) JsonPath.read(body, "$.categories[0].name")).isEqualTo("메뉴");
+        assertThat((String) JsonPath.read(body, "$.categories[1].name")).isEqualTo(todoName);
+        List<String> expected = new ArrayList<>(List.of("김치찌개", "돈가스", "비빔밥", "짜장면", "떡볶이",
+                "제육볶음", "햄버거", "짬뽕", "김밥", "불고기"));
+        expected.addAll(List.of(additionalTitles));
         List<String> titles = JsonPath.read(body, "$.categories[0].items[*].title");
-        assertThat(titles).containsExactly("김치찌개", "돈가스", "비빔밥", "짜장면", "떡볶이",
-                "제육볶음", "햄버거", "짬뽕", "김밥", "불고기");
+        assertThat(titles).containsExactlyElementsOf(expected);
     }
 
     @Test
-    void existingMemberGetsOnlyPopularMenuWithoutChangingEditedOrEmptiedLists() throws Exception {
+    void existingMemberGetsPopularItemsWithoutChangingEditedOrEmptiedLists() throws Exception {
         MockHttpSession me = TestAccounts.surveyed(mvc, "rec-existing@example.com", "기존", "STUDENT", "SOLO");
         long userId = userIdOf(me);
         presetCopyRepository.save(new PresetCopy(userId, PresetCopy.RECOMMEND, LocalDateTime.now()));
@@ -273,6 +274,7 @@ class RecommendApiTests {
 
         String before = mvc.perform(get("/api/recommend").session(me))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].name").value("메뉴"))
                 .andExpect(jsonPath("$.ready").value(false))
                 .andExpect(jsonPath("$.categories.length()").value(2))
                 .andReturn().getResponse().getContentAsString();
@@ -281,12 +283,97 @@ class RecommendApiTests {
 
         String after = start(me);
         assertThat((Boolean) JsonPath.read(after, "$.ready")).isTrue();
-        assertPopularMenu(after);
-        List<Object> original = JsonPath.read(before, "$.categories");
-        List<Object> updated = JsonPath.read(after, "$.categories");
-        assertThat(updated).hasSize(3);
-        assertThat(updated.subList(1, 3)).isEqualTo(original);
+        assertMenu(after, "공강 시간 할 일", "내가 추가한 야식");
+        assertThat(idAt(after, "$.categories[0].items[10].id"))
+                .isEqualTo(idAt(before, "$.categories[0].items[1].id"));
+        assertThat(idAt(after, "$.categories[1].id")).isEqualTo(idAt(before, "$.categories[1].id"));
+        assertThat((Integer) JsonPath.read(after, "$.categories[1].items.length()")).isZero();
+        assertThat(itemRepository.findByCategoryIdOrderByIdAsc(food.getId())).extracting(RecommendItem::getId)
+                .containsExactly(idAt(before, "$.categories[0].items[0].id"), idAt(before, "$.categories[0].items[1].id"));
         assertThat(start(me)).isEqualTo(after);
+    }
+
+    @Test
+    void legacyMenuKeepsOriginalRowsUntilDeletingDuplicatesAndPersonalItems() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "rec-legacy@example.com", "보존", "STUDENT", "SOLO");
+        long userId = userIdOf(me);
+        presetCopyRepository.save(new PresetCopy(userId, PresetCopy.RECOMMEND, LocalDateTime.now()));
+        presetCopyRepository.save(new PresetCopy(userId, PresetCopy.RECOMMEND_POPULAR, LocalDateTime.now()));
+        RecommendCategory food = categoryRepository.save(new RecommendCategory(userId, "오늘 뭐 먹지", 1));
+        RecommendCategory todo = categoryRepository.save(new RecommendCategory(userId, "공강 시간 할 일", 2));
+        RecommendCategory popular = categoryRepository.save(new RecommendCategory(userId, "인기 메뉴", 0));
+        RecommendItem hidden = itemRepository.save(new RecommendItem(userId, food.getId(), "pho"));
+        RecommendItem personal = itemRepository.save(new RecommendItem(userId, food.getId(), "My Pasta"));
+        RecommendItem shown = itemRepository.save(new RecommendItem(userId, popular.getId(), "Pho"));
+        RecommendItem task = itemRepository.save(new RecommendItem(userId, todo.getId(), "PHO"));
+
+        String body = mvc.perform(get("/api/recommend").session(me))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ready").value(true))
+                .andExpect(jsonPath("$.categories.length()").value(2))
+                .andExpect(jsonPath("$.categories[0].name").value("메뉴"))
+                .andExpect(jsonPath("$.categories[0].items.length()").value(2))
+                .andExpect(jsonPath("$.categories[0].items[0].title").value("Pho"))
+                .andExpect(jsonPath("$.categories[0].items[1].title").value("My Pasta"))
+                .andExpect(jsonPath("$.categories[1].name").value("공강 시간 할 일"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(idAt(body, "$.categories[0].id")).isEqualTo(popular.getId());
+        assertThat(idAt(body, "$.categories[0].items[0].id")).isEqualTo(shown.getId());
+        assertThat(idAt(body, "$.categories[0].items[1].id")).isEqualTo(personal.getId());
+        assertThat(start(me)).isEqualTo(body);
+        assertThat(categoryRepository.findByUserIdOrderBySortOrderAsc(userId)).extracting(RecommendCategory::getName)
+                .containsExactly("인기 메뉴", "오늘 뭐 먹지", "공강 시간 할 일");
+        assertThat(itemRepository.findByCategoryIdOrderByIdAsc(food.getId())).extracting(RecommendItem::getId)
+                .containsExactly(hidden.getId(), personal.getId());
+        assertThat(itemRepository.findByCategoryIdOrderByIdAsc(popular.getId())).extracting(RecommendItem::getId)
+                .containsExactly(shown.getId());
+        addItem(me, popular.getId(), " my pasta ").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("이미 같은 항목이 있습니다."));
+
+        deleteItem(me, shown.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].items.length()").value(1))
+                .andExpect(jsonPath("$.categories[0].items[0].title").value("My Pasta"))
+                .andExpect(jsonPath("$.categories[1].items[0].title").value("PHO"));
+        assertThat(itemRepository.existsById(shown.getId())).isFalse();
+        assertThat(itemRepository.existsById(hidden.getId())).isFalse();
+        deleteItem(me, personal.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].items.length()").value(0));
+        assertThat((Integer) JsonPath.read(start(me), "$.categories[0].items.length()")).isZero();
+        assertThat(itemRepository.findByUserIdOrderByIdAsc(userId)).extracting(RecommendItem::getId)
+                .containsExactly(task.getId());
+        assertThat(categoryRepository.findByUserIdOrderBySortOrderAsc(userId)).extracting(RecommendCategory::getId)
+                .containsExactly(popular.getId(), food.getId(), todo.getId());
+    }
+
+    @Test
+    void legacyFoodListsShareOneLimitOfThirtyDistinctTitles() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "rec-shared-limit@example.com", "합산", "OFFICE_WORKER", "SOLO");
+        long userId = userIdOf(me);
+        RecommendCategory popular = categoryRepository.save(new RecommendCategory(userId, "인기 메뉴", 0));
+        RecommendCategory food = categoryRepository.save(new RecommendCategory(userId, "점심 메뉴", 1));
+        categoryRepository.save(new RecommendCategory(userId, "퇴근 후 할 일", 2));
+        itemRepository.save(new RecommendItem(userId, popular.getId(), "Pho"));
+        itemRepository.save(new RecommendItem(userId, food.getId(), "PHO"));
+        for (int i = 1; i <= 28; i++) {
+            long categoryId = i <= 14 ? popular.getId() : food.getId();
+            itemRepository.save(new RecommendItem(userId, categoryId, "메뉴" + i));
+        }
+        assertThat((Integer) JsonPath.read(start(me), "$.categories[0].items.length()")).isEqualTo(29);
+        addItem(me, food.getId(), "메뉴1").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("이미 같은 항목이 있습니다."));
+        addItem(me, popular.getId(), "서른번째").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categories[0].items.length()").value(30));
+        for (long categoryId : List.of(popular.getId(), food.getId())) {
+            addItem(me, categoryId, "서른한번째").andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("한 목록에는 항목을 30개까지 넣을 수 있습니다."));
+        }
+
+        RecommendItem extra = itemRepository.save(new RecommendItem(userId, food.getId(), "기존 개인 메뉴"));
+        List<String> preserved = JsonPath.read(start(me), "$.categories[0].items[*].title");
+        assertThat(preserved).hasSize(31).contains("기존 개인 메뉴", "서른번째");
+        addItem(me, food.getId(), "새 메뉴").andExpect(status().isConflict());
+        deleteItem(me, extra.getId()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].items.length()").value(30));
     }
 
     @Test
@@ -341,8 +428,7 @@ class RecommendApiTests {
         // 견본이 돌아온 뒤에 다시 열면 이번에는 복사가 돼요.
         String later = start(me);
         assertThat((Boolean) JsonPath.read(later, "$.ready")).isTrue();
-        assertPopularMenu(later);
-        assertThat((String) JsonPath.read(later, "$.categories[1].name")).isEqualTo("점심 메뉴");
+        assertMenu(later, "퇴근 후 할 일", "김치찌개 백반", "순두부찌개", "칼국수", "쌀국수", "초밥", "샐러드 도시락", "부대찌개");
         assertThat((Integer) JsonPath.read(later, "$.categories[1].items.length()")).isEqualTo(10);
     }
 
@@ -377,19 +463,19 @@ class RecommendApiTests {
         long categoryId = idAt(start(me), "$.categories[0].id");
 
         // 앞뒤 빈칸(전각 빈칸 포함)은 떼고 맨 뒤에 들어간다
-        // 기본 10개 뒤에 들어가니 11개가 되고, 새 항목은 10번 칸(0부터 세요)에 있어요.
+        // 기본 17개 뒤에 들어가니 18개가 되고, 새 항목은 17번 칸(0부터 세요)에 있어요.
         String added = addItem(me, categoryId, "　 야식 라면  ")
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.categories[0].items.length()").value(11))
+                .andExpect(jsonPath("$.categories[0].items.length()").value(18))
                 // 새 항목의 이름은 앞뒤 빈칸이 떼어진 "야식 라면" 이에요.
-                .andExpect(jsonPath("$.categories[0].items[10].title").value("야식 라면"))
+                .andExpect(jsonPath("$.categories[0].items[17].title").value("야식 라면"))
                 .andReturn().getResponse().getContentAsString();
-        long itemId = idAt(added, "$.categories[0].items[10].id");
+        long itemId = idAt(added, "$.categories[0].items[17].id");
 
-        // 방금 더한 항목을 지우면 다시 10개예요.
+        // 방금 더한 항목을 지우면 다시 17개예요.
         deleteItem(me, itemId)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.categories[0].items.length()").value(10));
+                .andExpect(jsonPath("$.categories[0].items.length()").value(17));
         // 이미 지운 항목을 또 지우면 (다른 탭에서 지운 경우) 404
         deleteItem(me, itemId)
                 .andExpect(status().isNotFound())
@@ -405,8 +491,8 @@ class RecommendApiTests {
         start(me);
         mvc.perform(get("/api/recommend").session(me))
                 .andExpect(jsonPath("$.ready").value(true))
-                .andExpect(jsonPath("$.categories.length()").value(3))
-                .andExpect(jsonPath("$.categories[0].name").value("인기 메뉴"))
+                .andExpect(jsonPath("$.categories.length()").value(2))
+                .andExpect(jsonPath("$.categories[0].name").value("메뉴"))
                 .andExpect(jsonPath("$.categories[0].items.length()").value(0))
                 .andExpect(jsonPath("$.categories[1].items.length()").value(10));
         // 비워진 목록에도 새 항목을 더할 수 있어요.
@@ -457,24 +543,24 @@ class RecommendApiTests {
     void sameTitleTwiceInOneListIsRejected() throws Exception {
         MockHttpSession me = TestAccounts.surveyed(mvc, "rec-same@example.com", "같은", "OFFICE_WORKER", "SOLO");
         String body = start(me);
-        long lunch = idAt(body, "$.categories[1].id");
-        long evening = idAt(body, "$.categories[2].id");
+        long menu = idAt(body, "$.categories[0].id");
+        long todo = idAt(body, "$.categories[1].id");
 
-        addItem(me, lunch, "Pho").andExpect(status().isCreated());
+        addItem(me, menu, "Pho").andExpect(status().isCreated());
         // 대소문자, 앞뒤 빈칸만 다른 이름도 같은 것으로 본다
-        addItem(me, lunch, " pho ")
+        addItem(me, menu, " pho ")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("이미 같은 항목이 있습니다."));
         // 기본 항목과 같은 이름
-        addItem(me, lunch, "칼국수").andExpect(status().isConflict());
+        addItem(me, menu, "칼국수").andExpect(status().isConflict());
         // 다른 목록에는 같은 이름을 넣을 수 있다
-        addItem(me, evening, "Pho").andExpect(status().isCreated());
+        addItem(me, todo, "Pho").andExpect(status().isCreated());
     }
 
     // ------------------------------------------------------------------------------
     // 테스트: 한 목록에는 항목을 30개까지만 넣을 수 있다
     // ------------------------------------------------------------------------------
-    // [지키는 약속] 기본 10개에 20개를 더해 30개가 되면, 31번째는 409 와
+    // [지키는 약속] 기본 19개에 11개를 더해 30개가 되면, 31번째는 409 와
     //   "한 목록에는 항목을 30개까지 넣을 수 있습니다." 로 거절해요.
     // [왜 이 테스트가 있나요] 제한이 없으면 목록이 끝없이 길어져서 화면과 서버가 느려져요.
     //   경계(30번째는 되고 31번째는 안 됨)가 정확한지 확인해요.
@@ -482,9 +568,9 @@ class RecommendApiTests {
     void atMostThirtyItemsPerList() throws Exception {
         MockHttpSession me = TestAccounts.surveyed(mvc, "rec-max@example.com", "최대", "JOB_SEEKER", "SOLO");
         long categoryId = idAt(start(me), "$.categories[0].id");
-        // 기본 10개 + 20개 = 30개
-        // 서로 다른 이름("메뉴1" ~ "메뉴20")을 20번 더해요. 모두 201 이어야 해요.
-        for (int i = 1; i <= 20; i++) {
+        // 기본 19개 + 11개 = 30개
+        // 서로 다른 이름("메뉴1" ~ "메뉴11")을 11번 더해요. 모두 201 이어야 해요.
+        for (int i = 1; i <= 11; i++) {
             addItem(me, categoryId, "메뉴" + i).andExpect(status().isCreated());
         }
         // 31번째 항목은 거절돼요. 서버가 항목 수가 30개 이상인지 먼저 보기 때문이에요.
@@ -552,15 +638,18 @@ class RecommendApiTests {
         // Together.run 은 상자 4개를 같은 순간에 시작시키고, 결과를 모아 줘요. 모두 "ok" 여야 해요.
         assertThat(Together.run(starts)).containsOnly("ok");
         assertThat(categoryRepository.findByUserIdOrderBySortOrderAsc(userId))
-                .extracting(RecommendCategory::getName).containsExactly("인기 메뉴", "오늘 뭐 먹지", "공강 시간 할 일");
-        assertThat(itemRepository.findByUserIdOrderByIdAsc(userId)).hasSize(30);
+                .extracting(RecommendCategory::getName).containsExactly("메뉴", "공강 시간 할 일");
+        assertThat(itemRepository.findByUserIdOrderByIdAsc(userId)).hasSize(27);
         assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.RECOMMEND)).isEqualTo(1);
         assertThat(presetCopyRepository.countByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR)).isEqualTo(1);
 
         // 28개인 목록에 서로 다른 항목 4개를 같은 순간에 -> 30개에서 멈춘다
-        // 기본 10개에 18개를 하나씩 더해 28개를 만들어요.
+        // 기본 17개에 11개를 하나씩 더해 28개를 만들어요.
         long categoryId = categoryRepository.findByUserIdOrderBySortOrderAsc(userId).get(0).getId();
-        for (int i = 1; i <= 18; i++) {
+        assertThat(itemRepository.findByCategoryIdOrderByIdAsc(categoryId)).extracting(RecommendItem::getTitle)
+                .containsExactly("김치찌개", "돈가스", "비빔밥", "짜장면", "떡볶이", "제육볶음", "햄버거", "짬뽕", "김밥", "불고기",
+                        "학식 오늘의 메뉴", "제육덮밥", "마라탕", "떡볶이와 순대", "쌀국수", "편의점 도시락", "햄버거 세트");
+        for (int i = 1; i <= 11; i++) {
             recommendService.addItem(userId, categoryId, "메뉴" + i);
         }
         // "가", "나", "다", "라"를 같은 순간에 더해요. 실패한 일은 던져진 예외가 결과로 돌아와요.
