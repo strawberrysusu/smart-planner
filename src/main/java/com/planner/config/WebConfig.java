@@ -79,10 +79,8 @@ import jakarta.servlet.http.HttpServletResponse;
 //
 // 규칙
 // - 새 API 는 반드시 /api 아래에 만든다. /api 밖에는 문지기가 없다
-// - 세션 검사 예외는 공개 설정, 가입, 로그인, nonce와 별도 서버 인증을 하는 단어 학습 코드 교환이다. link 목적 nonce는 본문 검사 후 보호 경로와 같은 검사를 거친다
-//   (쉬운 풀이: 로그인 없이 쓸 수 있는 주소는 Google 설정 확인, 가입, 로그인, 일회용 확인 글자
-//   받기뿐이에요. 그중 "Google 계정 연결용" 확인 글자는 요청 내용을 읽어 용도가 연결이라는 것을
-//   안 뒤에, 다른 보호된 주소와 같은 검사를 거쳐요)
+// - 로그인 예외는 공개 설정, 가입, 로그인, nonce, 별도 서버 인증을 하는 단어 학습 코드 교환과 시연용 API다.
+//   Google 계정 연결용 nonce는 본문을 확인한 뒤 보호 경로와 같은 검사를 거친다.
 // - GET 요청에서는 데이터를 바꾸지 않는다. GET 은 헤더 검사를 하지 않고, 다른 사이트의 링크로 넘어와도 로그인 쿠키가 붙기 때문이다
 //
 // @Configuration: "이 클래스에는 설정이 들어 있다"는 이름표예요.
@@ -117,10 +115,11 @@ public class WebConfig implements WebMvcConfigurer {
         this.idleLimit = idleLimit;
     }
 
-    // 세션 없이 부를 수 있는 주소 목록이에요. 단어 학습 코드 교환은 서버 인증을 따로 검사해요.
+    // 로그인 없이 부를 수 있는 주소 목록이에요. 단어 학습 코드 교환은 서버 인증을 따로 검사해요.
+    // 시연 요청은 실회원 자료를 읽지 않으며, 별도의 시연 키와 쓰기 헤더 검사는 그대로 적용해요.
     // 이 주소들은 아래에서 문지기 2, 3, 4 의 검사 대상에서 빠져요.
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
-    private static final String[] PUBLIC_AUTH = { "/api/auth/password-reset/config",
+    private static final String[] PUBLIC_AUTH = { "/api/demo", "/api/demo/schedules", "/api/auth/password-reset/config",
             "/api/auth/password-reset/request", "/api/auth/password-reset/confirm",
             "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",

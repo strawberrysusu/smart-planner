@@ -11,6 +11,7 @@ import { ddayBadgeClass, getDDay } from '../../dday';
 import { LAYER_CONFIGS } from '../data/seedEvents';
 import { type EnergyLayer, type TaskItem, type TaskList, type TaskSubtask } from '../types/calendar';
 import { tr } from '../../i18n';
+import { useEditorGuard } from '../../useEditorGuard';
 
 // props는 부모가 창에 넘기는 재료예요. initialTask가 null이면 새 할 일이고 기존 내용이 있으면 수정이에요.
 // onSave의 Omit은 id와 처음 만든 시각을 뺀 나머지 칸을 요구해요. 두 칸은 부모가 만들거나 기존 값을 유지해요.
@@ -63,6 +64,13 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   const composing = useRef(false);
   const pendingEnter = useRef(false);
 
+  // 열린 시점의 값과 비교해요. 단계 체크를 되돌리면 묻지 않고, 추가하기 전 입력한 단계도 보호해요.
+  const draft = JSON.stringify({
+    title, listId, notes, dueDate: hasDueDate ? dueDate : null, layer, spoons, starred, subtasks, newSubtaskTitle,
+  });
+  const [original] = useState(draft);
+  const dismiss = useEditorGuard(draft !== original, onClose);
+
   // 세부 단계의 앞뒤 공백을 떼고 내용이 없으면 무시해요. ...prev는 기존 항목을 새 배열에 펼치고 마지막에 새 단계를 넣어요.
   // 시간과 임의 숫자로 임시 번호를 만들어 제목이 같은 두 단계도 구별해요. 추가한 뒤 단계 입력 칸을 비워요.
   const handleAddSubtask = () => {
@@ -107,10 +115,16 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
     onClose();
   };
 
-  // 배경이나 취소 버튼을 누르면 그냥 닫혀요. 입력 창 안의 클릭은 stopPropagation으로 배경까지 전달되지 않게 해요.
+  // 입력 창 안의 클릭은 stopPropagation으로 배경까지 전달되지 않게 해요.
   return (
     <div
-      onClick={onClose}
+      onClick={dismiss}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.stopPropagation();
+          dismiss();
+        }
+      }}
       className="fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-center justify-center p-4 animate-backdrop-enter"
     >
       <div
@@ -143,7 +157,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             )}
             <button
               type="button"
-              onClick={onClose}
+              onClick={dismiss}
               aria-label={tr('닫기')}
               className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
             >
@@ -401,7 +415,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={dismiss}
               className="px-4 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-all duration-200 active:scale-[0.97] whitespace-nowrap shrink-0"
             >
               {tr('취소')}

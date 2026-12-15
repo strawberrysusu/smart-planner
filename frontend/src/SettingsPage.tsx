@@ -52,6 +52,8 @@ type SettingsMenuProps = Props & {
   /** 'modal'이면 달력 위에 뜨는 가운데 창으로 그려요. */
   variant?: 'page' | 'modal'
   /** 처음 보여 줄 화면이에요. 사용자 아이콘에서 열면 계정 설정부터 보여 줘요. */
+  section?: 'menu' | 'account' | 'interview'
+  onSectionChange?: (section: 'menu' | 'account' | 'interview') => void
   initialView?: 'menu' | 'account'
 }
 
@@ -130,16 +132,20 @@ function SettingsModalShell({
   )
 }
 
-function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu' }: SettingsMenuProps) {
+function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
   const direct = initialView === 'account'
-  const [view, setView] = useState<'menu' | 'account' | 'interview' | 'verify' | 'expired'>(() =>
-    direct && !hasSettingsProof() ? 'verify' : initialView)
+  const [localSection, setLocalSection] = useState<'menu' | 'account' | 'interview'>(initialView)
+  const [proof, setProof] = useState<'verify' | 'expired' | 'verified'>(() => hasSettingsProof() ? 'verified' : 'verify')
+  const requested = section ?? localSection
+  // 앞으로 가기·새로고침으로 계정 화면을 복원해도 인증 여부는 매번 따로 확인해요.
+  const view = requested === 'account' && !hasSettingsProof() ? (proof === 'expired' ? 'expired' : 'verify') : requested
+  const changeSection = onSectionChange ?? setLocalSection
   const [passwordChanged, setPasswordChanged] = useState(false)
   const accountButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     function expire() {
-      setView(current => current === 'account' ? 'expired' : current)
+      setProof('expired')
     }
     window.addEventListener('settings-proof-expired', expire)
     return () => window.removeEventListener('settings-proof-expired', expire)
@@ -147,15 +153,17 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
 
   function openAccount() {
     setPasswordChanged(false)
-    setView(hasSettingsProof() ? 'account' : 'verify')
+    setProof(hasSettingsProof() ? 'verified' : 'verify')
+    changeSection('account')
   }
 
   function passwordSaved() {
     clearSettingsProof()
+    setProof('verify')
     setPasswordChanged(true)
-    setView('menu')
+    changeSection('menu')
   }
-  const backToSettings = () => setView('menu')
+  const backToSettings = () => changeSection('menu')
   // 언어 선택은 이 화면 위쪽의 CalendarPreferences가 바꿔요. 같은 값을 여기서도 읽어
   // 제목·계정·학습 같은 바깥 문장을 그 언어로 그려요.
   const { preferences } = useSettingsPreferences()
@@ -168,7 +176,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
   const verification = (view === 'verify' || view === 'expired') && (
     <SettingsReauth
       expired={view === 'expired'}
-      onSuccess={() => setView('account')}
+      onSuccess={() => setProof('verified')}
       onCancel={() => {
         if (direct) return onBack()
         backToSettings()
@@ -239,7 +247,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
         {t.learningGroup}
       </h2>
       <nav aria-labelledby="learning-title" className="flex flex-col gap-2">
-        <button type="button" className={SETTINGS_ROW} onClick={() => setView('interview')}>
+        <button type="button" className={SETTINGS_ROW} onClick={() => changeSection('interview')}>
           <span className={SETTINGS_ROW_ICON} aria-hidden="true">record_voice_over</span>
           <span className="min-w-0 font-body text-body-md font-medium">{t.interview}</span>
           <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
@@ -255,6 +263,11 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
           <span className={SETTINGS_ROW_ICON} aria-hidden="true">code</span>
           <span className="min-w-0 font-body text-body-md font-medium">{t.java}</span>
           <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">open_in_new</span>
+        </a>
+        <a className={SETTINGS_ROW} href="/demo">
+          <span className={SETTINGS_ROW_ICON} aria-hidden="true">account_tree</span>
+          <span className="min-w-0 font-body text-body-md font-medium">{t.demo}</span>
+          <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
         </a>
       </nav>
 

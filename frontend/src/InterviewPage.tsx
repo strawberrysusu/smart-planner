@@ -194,7 +194,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
   }, [])
 
   // leaveGuard에 확인 함수를 등록해요. 현재 질문 전환과 화면 안의 돌아가기 버튼은 위 canLeave를 직접 불러요.
-  // App과 PlannerApp은 canLeavePage를 호출하지 않아요. 탭 닫기·새로고침은 별도로 아래에서 처리해요.
+  // 브라우저의 뒤로·앞으로 가기에서는 usePlannerNavigation이 canLeavePage를 호출해요. 탭 닫기·새로고침은 별도로 아래에서 처리해요.
   useEffect(() => {
     setLeaveGuard(canLeave)
     // beforeunload는 새로고침이나 탭 닫기 직전에 브라우저가 알리는 이벤트예요.
