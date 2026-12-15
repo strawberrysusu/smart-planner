@@ -1,0 +1,115 @@
+package com.planner.auth;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.planner.user.UserRepository;
+import jakarta.servlet.http.HttpServletRequest;
+
+@RestController
+@RequestMapping("/api/reauth")
+public class SettingsReauthController {
+    private final UserRepository users;
+    private final PasswordEncoder passwords;
+    private final SettingsEmailCode email;
+    private final SettingsProof proof;
+    private final Clock clock;
+    private static final long WINDOW = Duration.ofMinutes(10).toMillis();
+    private final ConcurrentHashMap<Long, Failure> failures = new ConcurrentHashMap<>();
+    private final Object[] locks = new Object[128];
+
+    public SettingsReauthController(UserRepository users, PasswordEncoder passwords, SettingsEmailCode email,
+            SettingsProof proof, Clock clock) {
+        this.users = users;
+        this.passwords = passwords;
+        this.email = email;
+        this.proof = proof;
+        this.clock = clock;
+        java.util.Arrays.setAll(locks, i -> new Object());
+    }
+
+    private record Failure(int count, long until) {}
+    record Methods(boolean emailAllowed, boolean mailAvailable) {}
+    record Check(String password, String code) {
+        @Override public String toString() { return "Check [redacted]"; }
+    }
+
+    private LoginSession.Principal actor(HttpServletRequest request) {
+        var actor = LoginSession.principal(request);
+        if (actor.session() != null) return actor;
+        return new LoginSession.Principal(actor.userId(), actor.version(), actor.deviceHash(), request.getSession(false), false);
+    }
+
+    @GetMapping
+    public Methods methods(HttpServletRequest request) {
+        return new Methods(email.allowed(LoginSession.getUserId(request)), email.available());
+    }
+
+    @PostMapping("/email")
+    public ResponseEntity<?> send(HttpServletRequest request) {
+        var actor = actor(request);
+        Failure failure = failures.get(actor.userId());
+        if (blocked(failure)) return limited(failure);
+        String error = email.send(actor);
+        if (error == null) return ResponseEntity.noContent().build();
+        if (error.equals("REAUTH_SEND_LIMIT")) return error(429, error, "1분 후에 다시 요청해 주세요.");
+        return error(403, "REAUTH_MAIL", "인증번호를 보낼 수 없습니다.");
+    }
+
+    @PostMapping
+    public ResponseEntity<?> check(@RequestBody Check body, HttpServletRequest request) {
+        var actor = actor(request);
+        long id = actor.userId();
+        synchronized (locks[Math.floorMod(id, locks.length)]) {
+            Failure failure = failures.get(id);
+            if (blocked(failure)) return limited(failure);
+            boolean byCode = body.code() != null;
+            boolean verified = byCode ? body.password() == null && email.consume(actor, body.code())
+                    : matches(actor, body.password());
+            if (!verified) {
+                long now = clock.millis();
+                if (failures.size() >= 10000) failures.values().removeIf(f -> f.until() <= now);
+                int count = failure != null && failure.until() > now ? failure.count() + 1 : 1;
+                Failure next = new Failure(count, now + WINDOW);
+                failures.put(id, next);
+                if (blocked(next)) return limited(next);
+                return byCode ? error(403, "REAUTH_CODE", "인증번호가 맞지 않거나 만료되었습니다.")
+                        : error(403, "REAUTH_PASSWORD", "현재 비밀번호가 맞지 않습니다.");
+            }
+            failures.remove(id);
+            email.clear(actor);
+            var grant = proof.issue(actor);
+            return grant == null ? error(403, "REAUTH_REQUIRED", "다시 본인 확인을 해 주세요.") : ResponseEntity.ok(grant);
+        }
+    }
+
+    private boolean matches(LoginSession.Principal actor, String password) {
+        if (password == null || password.isEmpty() || password.getBytes(StandardCharsets.UTF_8).length > 72) return false;
+        var user = users.findById(actor.userId()).orElse(null);
+        return user != null && actor.version() == user.getSessionVersion() && passwords.matches(password, user.getPasswordHash());
+    }
+
+    private boolean blocked(Failure failure) {
+        return failure != null && failure.count() >= 5 && failure.until() > clock.millis();
+    }
+
+    private ResponseEntity<?> limited(Failure failure) {
+        long seconds = Math.max(1, (failure.until() - clock.millis() + 999) / 1000);
+        return ResponseEntity.status(429).header("Retry-After", Long.toString(seconds))
+                .body(new CodeMessageResponse("본인 확인을 5회 실패했습니다. 잠시 후 다시 시도해 주세요.", "REAUTH_LIMIT"));
+    }
+
+    private ResponseEntity<?> error(int status, String code, String message) {
+        return ResponseEntity.status(status).body(new CodeMessageResponse(message, code));
+    }
+}

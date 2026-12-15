@@ -9,6 +9,7 @@ const doc = win.document
 Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const proof = await vite.ssrLoadModule('/src/settingsProof.ts')
 const { ScheduleAccountHelp, GooglePairButton } = await vite.ssrLoadModule('/src/ui/components/ScheduleAccountHelp.tsx')
 const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
 const realFetch = globalThis.fetch
@@ -64,6 +65,7 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  proof.clearSettingsProof()
   globalThis.fetch = realFetch
   assert.deepEqual(unexpected, [])
   assert.equal(logoutCount, 0)
@@ -89,6 +91,7 @@ const input = (type: 'email' | 'password', value: string) => act(async () => {
 async function openHelp(user = current) {
   userForRequest = user
   setCurrentUserId(user.id)
+  proof.saveSettingsProof('verified', 600000)
   await act(async () => root.render(createElement(ScheduleAccountHelp, {
     email: user.email,
     onLogout: () => { logoutCount++ },
@@ -140,6 +143,7 @@ const accept = () => act(async () => { configs[0].callback({ credential: 'test-o
 async function renderSettingsPair(disabled?: boolean) {
   userForRequest = current
   setCurrentUserId(current.id)
+  proof.saveSettingsProof('verified', 600000)
   await act(async () => root.render(createElement(GooglePairButton, { email: current.email, disabled })))
   assert.ok(!doc.querySelector('dialog[open]'))
   assert.deepEqual(requests, [])

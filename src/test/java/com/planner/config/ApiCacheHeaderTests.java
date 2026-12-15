@@ -72,6 +72,7 @@ package com.planner.config;
 // - get, post: "GET 요청", "POST 요청"을 만드는 도구
 // - header: 응답에 붙은 머리글을 확인하는 도구 (위의 HEADER 와 이름은 비슷하지만 다른 것)
 // - status: 응답의 상태 코드를 확인하는 도구
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -157,7 +158,7 @@ class ApiCacheHeaderTests {
         mvc.perform(get("/api/auth/me").session(session))
                 .andExpect(header().string("Cache-Control", "no-store"));
         // 실행과 확인 3. 설정을 보여 달라는 요청의 답에도 붙는지 봐요.
-        mvc.perform(get("/api/settings").session(session))
+        mvc.perform(get("/api/settings").session(session).headers(settingsHeaders(mvc, session)))
                 .andExpect(header().string("Cache-Control", "no-store"));
         // 실행과 확인 4. 팀 달력을 요청해요. 이 회원은 팀이 없어요.
         mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(session))

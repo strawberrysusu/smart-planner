@@ -49,6 +49,7 @@ package com.planner.settings;
 // - get / post / put: 가짜 요청을 만드는 도구. jsonPath / status: 응답을 확인하는 도구
 // - Together: 일을 동시에 시작시키는 테스트용 도구 (support 폴더)
 // - TestAccounts: 가입과 로그인을 대신 해 주는 테스트용 도구 (support 폴더)
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -116,7 +117,12 @@ class SettingsApiTests {
     // 아래 needsLoginAndHeader 테스트에서 확인해요.
     private org.springframework.test.web.servlet.ResultActions putJson(MockHttpSession session, String path,
             String body) throws Exception {
-        return mvc.perform(put(path).session(session).header(HEADER, "fetch")
+        return putJson(session, path, body, settingsHeaders(mvc, session));
+    }
+
+    private org.springframework.test.web.servlet.ResultActions putJson(MockHttpSession session, String path,
+            String body, org.springframework.http.HttpHeaders headers) throws Exception {
+        return mvc.perform(put(path).session(session).headers(headers).header(HEADER, "fetch")
                 .contentType(MediaType.APPLICATION_JSON).content(body));
     }
 
@@ -136,7 +142,7 @@ class SettingsApiTests {
         // 실행. 번호표를 들고 GET /api/settings 를 보내요. perform 은 가짜 요청을 서버에 보내는 줄이에요.
         // 확인. andExpect 는 "결과가 이래야 한다"는 줄이고, 다르면 테스트가 실패해요.
         // status().isOk() 는 응답 번호가 200(잘 됐어요)인지, jsonPath 는 JSON 속 값이 맞는지 봐요.
-        mvc.perform(get("/api/settings").session(session))
+        mvc.perform(get("/api/settings").session(session).headers(settingsHeaders(mvc, session)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.user.nickname").value("설정"))
                 .andExpect(jsonPath("$.user.situation").value("STUDENT"))
@@ -163,7 +169,7 @@ class SettingsApiTests {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"설정 팀\"}"))
                 .andExpect(status().isCreated());
         // 팀에 들어간 뒤 설정을 다시 받으면 팀 이름이 들어 있어요.
-        mvc.perform(get("/api/settings").session(session))
+        mvc.perform(get("/api/settings").session(session).headers(settingsHeaders(mvc, session)))
                 .andExpect(jsonPath("$.teamName").value("설정 팀"));
     }
 
@@ -302,7 +308,7 @@ class SettingsApiTests {
                 .andExpect(jsonPath("$.skippedForLimit").value(0));
         // 설정을 다시 받아 보면 라벨이 8개이고, 새 라벨이 기존 5개 뒤에 차례로 붙어 있어요.
         // (labels[5] 는 목록에서 여섯 번째예요. 자바와 JSON 은 0번부터 세요.)
-        mvc.perform(get("/api/settings").session(me))
+        mvc.perform(get("/api/settings").session(me).headers(settingsHeaders(mvc, me)))
                 .andExpect(jsonPath("$.labels.length()").value(8))
                 .andExpect(jsonPath("$.labels[5].name").value("면접"))
                 .andExpect(jsonPath("$.labels[7].name").value("스터디"));
@@ -316,7 +322,7 @@ class SettingsApiTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.addedLabels").value(0));
         // 상황은 바뀌었지만 라벨은 8개 그대로예요.
-        mvc.perform(get("/api/settings").session(me))
+        mvc.perform(get("/api/settings").session(me).headers(settingsHeaders(mvc, me)))
                 .andExpect(jsonPath("$.user.situation").value("OFFICE_WORKER"))
                 .andExpect(jsonPath("$.labels.length()").value(8));
 
@@ -339,7 +345,7 @@ class SettingsApiTests {
         // 5개 + 14개 = 19개
         for (int i = 1; i <= 14; i++) {
             // 라벨을 직접 만드는 요청이에요. 이름은 "내 라벨 1", "내 라벨 2" ... 로 겹치지 않게 해요.
-            mvc.perform(post("/api/labels").session(me).header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
+            mvc.perform(post("/api/labels").session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
                             .content("{\"name\":\"내 라벨 " + i + "\",\"color\":\"gray\"}"))
                     .andExpect(status().isCreated());
         }
@@ -375,7 +381,7 @@ class SettingsApiTests {
                 .andExpect(jsonPath("$.emailNotify").value(true))
                 .andExpect(jsonPath("$.mailAvailable").value(false));
         // 설정을 다시 받아 보면 켜진 채로 남아 있어요.
-        mvc.perform(get("/api/settings").session(me))
+        mvc.perform(get("/api/settings").session(me).headers(settingsHeaders(mvc, me)))
                 .andExpect(jsonPath("$.emailNotify").value(true));
         putJson(me, "/api/settings/email-notify", "{\"on\":false}")
                 .andExpect(jsonPath("$.emailNotify").value(false));
@@ -503,13 +509,14 @@ class SettingsApiTests {
         // 맞는 비밀번호로 바꾸면 틀린 횟수가 지워져요.
         putJson(other, "/api/settings/password", "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isNoContent());
+        var renewed = settingsHeaders(mvc, other, java.util.Map.of("password", "new-password-1"));
         // 새로 5번 틀리고, 지금 비밀번호는 이제 new-password-1 이에요.
         for (int i = 0; i < SettingsController.PASSWORD_CHECK_LIMIT; i++) {
-            putJson(other, "/api/settings/password", "{\"currentPassword\":\"again" + i + "\",\"newPassword\":\"new-password-2\"}")
+            putJson(other, "/api/settings/password", "{\"currentPassword\":\"again" + i + "\",\"newPassword\":\"new-password-2\"}", renewed)
                     .andExpect(status().isBadRequest());
         }
         // 5번을 다시 채웠으니 이번에는 맞게 보내도 429 예요.
-        putJson(other, "/api/settings/password", "{\"currentPassword\":\"new-password-1\",\"newPassword\":\"new-password-2\"}")
+        putJson(other, "/api/settings/password", "{\"currentPassword\":\"new-password-1\",\"newPassword\":\"new-password-2\"}", renewed)
                 .andExpect(status().isTooManyRequests());
     }
 
@@ -527,7 +534,8 @@ class SettingsApiTests {
 
         MockHttpSession me = TestAccounts.surveyed(mvc, "set-guard@example.com", "문지기", "STUDENT", "SOLO");
         // putJson 도우미를 쓰지 않고 직접 보내요. 도우미는 머리글(HEADER)을 늘 붙이기 때문이에요.
-        mvc.perform(put("/api/settings/nickname").session(me).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/api/settings/nickname").session(me).headers(settingsHeaders(mvc, me))
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nickname\":\"몰래\"}"))
                 .andExpect(status().isForbidden());
     }

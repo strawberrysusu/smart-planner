@@ -4,6 +4,7 @@
 // 브라우저에 암호화한 내용이 저장되는지는 화면 쪽 테스트에서 따로 확인해요.
 package com.planner.auth;
 
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static com.planner.support.TestAccounts.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -148,7 +149,7 @@ class LocalKeyApiTests {
         MockHttpSession old = login(email);
         String key = readKey(current);
         // 비밀번호를 바꿔도 이 기기의 기존 글을 읽을 수 있어야 해요. 다른 기기의 옛 로그인은 막아요.
-        mvc.perform(put("/api/settings/password").session(current).header(HEADER, "fetch")
+        mvc.perform(put("/api/settings/password").session(current).headers(settingsHeaders(mvc, current)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"new-password-1\"}"))
                 .andExpect(status().isNoContent());

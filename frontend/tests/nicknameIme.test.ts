@@ -9,6 +9,7 @@ const doc = win.document
 Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const proof = await vite.ssrLoadModule('/src/settingsProof.ts')
 const { default: SignupForm } = await vite.ssrLoadModule('/src/SignupForm.tsx')
 const { default: SettingsPage } = await vite.ssrLoadModule('/src/SettingsPage.tsx')
 after(async () => {
@@ -53,6 +54,11 @@ async function mount(t: TestContext, screen: Screen, firstSave?: Promise<Respons
   const writes: unknown[] = []
   const changes: unknown[] = []
   t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
+    if (path === '/api/reauth') {
+      if (init.method === 'GET') return Response.json({ emailAllowed: false, mailAvailable: false })
+      assert.deepEqual(JSON.parse(String(init.body)), { password })
+      return Response.json({ token: 'verified', ttlMs: 600000 })
+    }
     if (init.method === 'GET' && path === '/api/settings') return Response.json(settings)
     if (init.method === 'GET' && path === '/api/auth/google/config') return Response.json({ enabled: false })
     const body = JSON.parse(String(init.body))
@@ -65,6 +71,7 @@ async function mount(t: TestContext, screen: Screen, firstSave?: Promise<Respons
   const root = createRoot(host)
   t.after(async () => {
     await act(async () => root.unmount())
+    proof.clearSettingsProof()
     host.remove()
   })
   if (screen === '회원가입') {
@@ -79,6 +86,9 @@ async function mount(t: TestContext, screen: Screen, firstSave?: Promise<Respons
       .find(button => button.textContent.includes('계정 및 달력 설정'))
     assert.ok(account)
     await act(async () => { account.click() })
+    const current = doc.querySelector<HTMLInputElement>('dialog input[type=password]')!
+    await input(current, password)
+    await submit(current)
   }
   const label = [...host.querySelectorAll('label')].find(el => el.textContent.includes('닉네임'))
   const box = label?.querySelector<HTMLInputElement>('input[type=text]')

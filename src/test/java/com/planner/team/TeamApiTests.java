@@ -58,6 +58,7 @@ package com.planner.team;
 // - JsonPath: 글자로 된 JSON 에서 값 하나를 꺼내는 도구예요.
 // - TestAccounts: 가입, 로그인, 설문까지 마친 가짜 손님을 만들어 주는 우리 도구예요.
 // - Together: 여러 일을 정말로 동시에 출발시켜 주는 우리 도구예요.
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -562,7 +563,7 @@ class TeamApiTests {
                 .andExpect(status().isOk());
 
         // 멤버가 새 라벨 "정신과"를 만들고 아무 날짜에도 붙이지 않는다.
-        mvc.perform(post("/api/labels").session(member).header(HEADER, "fetch")
+        mvc.perform(post("/api/labels").session(member).headers(settingsHeaders(mvc, member)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"정신과\",\"color\":\"blue\"}"))
                 .andExpect(status().isCreated());
         // 멤버의 기본 라벨 두 개: 첫째는 11월에만, 둘째는 12월에만 붙인다.

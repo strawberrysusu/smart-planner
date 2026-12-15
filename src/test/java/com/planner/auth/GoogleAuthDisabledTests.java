@@ -58,6 +58,7 @@ package com.planner.auth;
 // - get, post, jsonPath, status: 가짜 요청을 만들고, 돌아온 답의 상태 코드와 JSON 칸을 확인하는 도구
 // - TestConfiguration, Bean, Primary: 테스트 안에서만 쓰는 부품을 하나 더 만들고 우선하게 하는 이름표
 // - MockitoBean: 진짜 부품을 가짜로 바꿔 끼우는 이름표
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static com.planner.support.TestAccounts.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -188,12 +189,13 @@ class GoogleAuthDisabledTests {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"pair\"}"))
                 .andExpect(status().isServiceUnavailable());
         var link = mvc.perform(post("/api/auth/google/link/confirm").session(local).header(HEADER, "fetch")
-                        .header("X-Planner-User", id).contentType(MediaType.APPLICATION_JSON).content("""
+                        .headers(settingsHeaders(mvc, local)).contentType(MediaType.APPLICATION_JSON).content("""
                                 {"linkTicket":"test-only","password":"%s"}
                                 """.formatted(PASSWORD)))
                 .andExpect(status().isServiceUnavailable()).andReturn();
         assertThat(link.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
-        var pair = mvc.perform(post("/api/auth/google/pair").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
+        var pair = mvc.perform(post("/api/auth/google/pair").session(local).header(HEADER, "fetch")
+                        .headers(settingsHeaders(mvc, local))
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"credential":"test-only","email":"%s","password":"%s","rememberMe":true}
                                 """.formatted(email, PASSWORD)))

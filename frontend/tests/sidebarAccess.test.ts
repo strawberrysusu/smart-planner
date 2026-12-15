@@ -19,13 +19,19 @@ Object.assign(globalThis, {
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
+const proof = await vite.ssrLoadModule('/src/settingsProof.ts')
 let root: ReturnType<typeof createRoot>
 
 // 실제 회원 정보와 일정은 읽지 않아요. 팀이 없고 일정도 비어 있는 달력으로 시작해요.
 async function render(width: number, onLogout = () => {}) {
   win.happyDOM.setInnerWidth(width)
-  globalThis.fetch = async (input) => {
+  globalThis.fetch = async (input, init) => {
     const url = new URL(String(input), win.location.href)
+    if (url.pathname === '/api/reauth') {
+      if (init?.method === 'GET') return Response.json({ emailAllowed: false, mailAvailable: false })
+      assert.deepEqual(JSON.parse(String(init?.body)), { password: 'sample' })
+      return Response.json({ token: 'verified', ttlMs: 600000 })
+    }
     if (url.pathname === '/api/teams/me') return Response.json({ team: null })
     if (url.pathname === '/api/calendar') {
       return Response.json({ month: url.searchParams.get('month'), labels: [], dayLabels: [], schedules: [] })
@@ -41,6 +47,7 @@ async function render(width: number, onLogout = () => {}) {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  proof.clearSettingsProof()
   globalThis.fetch = originalFetch
   doc.body.replaceChildren()
   win.localStorage.clear()
@@ -191,6 +198,14 @@ for (const width of [1280, 916, 390]) {
     assert.equal(practice.getAttribute('target'), '_blank')
     assert.equal(practice.getAttribute('rel'), 'noopener noreferrer')
     await click(find('.settings-menu > .settings-row'))
+    assert.equal(label(find('.feature-shell h1')), '설정')
+    const password = find('.settings-reauth input[type=password]')
+    assert.ok(doc.activeElement === password)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(password, 'sample')
+      password.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
+    })
+    await click(find('.settings-reauth button[type=submit]'))
     assert.equal(label(find('.feature-shell h1')), '계정 및 달력 설정')
     assert.equal(label(find('.feature-shell .back-link')), '돌아가기')
     await click(find('.feature-shell .back-link'))

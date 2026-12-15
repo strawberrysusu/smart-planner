@@ -1,5 +1,6 @@
 package com.planner.calendar;
 
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -96,7 +97,7 @@ class CustomDayLabelTests {
     @Test
     void realOtherMustBelongToMeAndItsRenameAndDeletionCannotEraseCustomDays() throws Exception {
         MockHttpSession me = account("actual");
-        String labels = mvc.perform(post("/api/labels").session(me).header(HEADER, "fetch")
+        String labels = mvc.perform(post("/api/labels").session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"기타\",\"color\":\"green\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         long id = JsonPath.<Number>read(labels, "$.labels[5].id").longValue();
@@ -109,13 +110,13 @@ class CustomDayLabelTests {
         // 예전 화면이 실제 기타만 선택한 날은 일반 라벨로 남아요.
         set(me, 14, "{\"labelId\":" + id + ",\"previousLabelId\":0}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.labelId").value(id)).andExpect(jsonPath("$.customName").doesNotHaveJsonPath());
-        mvc.perform(put("/api/labels/" + id).session(me).header(HEADER, "fetch")
+        mvc.perform(put("/api/labels/" + id).session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("""
                         {"name":"여행","color":"green","previousName":"기타","previousColor":"green"}
                         """))
                 .andExpect(status().isOk());
         set(me, 15, custom).andExpect(status().isBadRequest());
-        mvc.perform(delete("/api/labels/" + id).session(me).header(HEADER, "fetch").param("dayCount", "1"))
+        mvc.perform(delete("/api/labels/" + id).session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch").param("dayCount", "1"))
                 .andExpect(status().isOk());
         month(me).andExpect(jsonPath("$.dayLabels.length()").value(2))
                 .andExpect(jsonPath("$.dayLabels[?(@.date=='2026-12-12')].customRevision").value(org.hamcrest.Matchers.contains(revision)))
