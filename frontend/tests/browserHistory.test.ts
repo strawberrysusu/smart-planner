@@ -1,5 +1,3 @@
-// 모의 API로 로그인한 PlannerApp을 띄우고, 브라우저의 실제 history.back / forward를 호출해요.
-// 같은 주소에서 열린 메뉴와 작성 창도 한 번에 한 단계씩 돌아와야 해요.
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, test, type TestContext } from 'node:test'
 import { Window, type HTMLElement, type HTMLInputElement } from 'happy-dom'
@@ -24,7 +22,6 @@ const calendar = '/calendar?month=2025-03&selected=2025-03-17'
 const requests: string[] = []
 
 beforeEach(async () => {
-  // 앱에 들어오기 전의 기록을 하나 둬서, 창만 닫혀야 할 때 이전 주소로 빠지는 문제도 잡아요.
   win.history.replaceState(null, '', '/calendar?agenda=2024-05')
   win.history.pushState(null, '', calendar)
   win.happyDOM.setInnerWidth(1280)
@@ -68,6 +65,17 @@ async function render() {
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
   await act(async () => root.render(createElement(PlannerApp, { me, onLogout() {}, onMeChange() {} })))
   await settle()
+}
+
+async function remount(width = win.innerWidth) {
+  await act(async () => root.unmount())
+  doc.body.replaceChildren()
+  win.happyDOM.setInnerWidth(width)
+  await render()
+}
+
+async function resize(width: number) {
+  await act(async () => { win.happyDOM.setInnerWidth(width) })
 }
 
 afterEach(async () => {
@@ -119,6 +127,7 @@ async function travel(direction: 'back' | 'forward') {
 function checkCalendar() {
   assert.equal(win.location.pathname + win.location.search, calendar)
   assert.ok(!doc.querySelector('.feature-shell'))
+  assert.ok(!find('header').closest('[inert]'))
   assert.ok(!find('main').closest('[inert]'))
   const day = find('main button[aria-pressed="true"][aria-label*="년 "]')
   assert.match(day.getAttribute('aria-label')!, /2025년 3월 17일/)
@@ -277,6 +286,12 @@ test('할 일을 수정하고 저장한 뒤 앞으로 가도 예전 내용의 �
   await travel('forward')
   assert.ok(!doc.querySelector('#task-title'))
   find('main button[aria-label="초안 검토 완료 표시"]')
+
+  await click(sidebar('설정'))
+  await travel('back')
+  assert.equal(win.location.pathname, '/task/')
+  await travel('back')
+  checkCalendar()
 })
 
 test('추가 전 세부 단계도 보호하고 닫기를 승인하면 한 번만 묻고 입력 창을 닫는다', async t => {
@@ -302,7 +317,60 @@ test('추가 전 세부 단계도 보호하고 닫기를 승인하면 한 번만
   checkCalendar()
 })
 
-for (const [name, heading] of [['목표', '목표'], ['추천', '추천 룰렛'], ['팀 관리', '팀']]) {
+const selectedDate = 'main button[aria-pressed="true"][aria-label*="년 "]'
+const profile = '[role="dialog"][aria-label="프로필과 설정"]'
+const detail = '[role="dialog"][aria-modal="true"][aria-label="선택한 날짜 일정 및 상세"]'
+const drawer = '#planner-drawer:not([inert])'
+
+for (const [name, opener, dialog, wide] of [
+  ['모바일 메뉴', 'header button[aria-label="메뉴 열기"]', drawer, 896],
+  ['날짜 상세', selectedDate, detail, 1024],
+] as const) {
+  test(name + '를 연 상태에서 화면 폭을 바꿔도 방문 기록이 이동하거나 창이 다시 열리지 않는다', async t => {
+    await remount(390)
+    await click(find(opener))
+    find(dialog)
+    const moved = t.mock.fn()
+    win.addEventListener('popstate', moved)
+    t.after(() => { win.removeEventListener('popstate', moved) })
+    await resize(wide)
+    checkCalendar()
+    await resize(390)
+    assert.ok(!doc.querySelector(dialog))
+    checkCalendar()
+    assert.equal(moved.mock.callCount(), 0)
+  })
+
+  test(name + '를 닫고 넓은 화면에서 앞으로 가도 숨은 창이 달력을 막지 않는다', async () => {
+    await remount(390)
+    await click(find(opener))
+    find(dialog)
+    await travel('back')
+    await resize(wide)
+    await travel('forward')
+    checkCalendar()
+    await resize(390)
+    assert.ok(!doc.querySelector(dialog))
+    checkCalendar()
+  })
+}
+
+for (const [name, opener, dialog] of [
+  ['모바일 메뉴', 'header button[aria-label="메뉴 열기"]', drawer],
+  ['날짜 상세', selectedDate, detail],
+  ['프로필', 'header button[aria-label="설정 및 프로필"]', profile],
+]) {
+  test(name + ' 화면에서 앱을 다시 열면 원래 날짜로 돌아오고 임시 창은 닫힌다', async () => {
+    await remount(390)
+    await click(find(opener))
+    find(dialog)
+    await remount()
+    assert.ok(!doc.querySelector(dialog))
+    checkCalendar()
+  })
+}
+
+for (const [name, heading] of [['설정', '설정'], ['목표', '목표'], ['추천', '추천 룰렛'], ['팀 관리', '팀']]) {
   test(name + ' 화면은 뒤로·앞으로 이동하고 같은 기록에서 앱을 다시 열어도 복원된다', async () => {
     await click(sidebar(name))
     assert.equal(find('.feature-shell h1').textContent.trim(), heading)
@@ -310,10 +378,7 @@ for (const [name, heading] of [['목표', '목표'], ['추천', '추천 룰렛']
     checkCalendar()
     await travel('forward')
     assert.equal(find('.feature-shell h1').textContent.trim(), heading)
-    // 새로고침처럼 현재 주소와 기록은 그대로 두고 React 화면만 다시 만들어요.
-    await act(async () => root.unmount())
-    doc.body.replaceChildren()
-    await render()
+    await remount()
     assert.equal(find('.feature-shell h1').textContent.trim(), heading)
     await travel('back')
     checkCalendar()

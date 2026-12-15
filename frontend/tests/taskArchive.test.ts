@@ -27,7 +27,6 @@ test('보관함 값이 있으면 보관한 할 일로 보고, 목록과 보관�
   assert.equal(isArchived(active), false)
   assert.equal(isArchived(done), true)
   assert.deepEqual(activeTasks([active, done, overdue]).map((t) => t.id), ['a'])
-  // 최근에 보관한 것부터 보여 준다
   assert.deepEqual(archivedTasks([active, done, overdue]).map((t) => t.id), ['c', 'b'])
 })
 
@@ -61,6 +60,5 @@ test('완료율에는 보관한 지난 마감을 빼고, 다 한 일은 보관�
 
   const counted = countedForProgress([active, archivedDone, archivedOverdue])
   assert.deepEqual(counted.map((t) => t.id), ['a', 'b'])
-  // 2개 중 1개 완료 → 다 한 일을 보관해도 50%가 유지된다
   assert.equal(Math.round((counted.filter((t) => t.completed).length / counted.length) * 100), 50)
 })

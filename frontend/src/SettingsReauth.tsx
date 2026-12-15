@@ -37,7 +37,6 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
 
   useEffect(() => {
     function hide() {
-      // 문서를 떠나는 도중 history.back()을 다시 호출하지 않아요.
       dialog.current?.close()
       setBusy(null)
       setValue('')

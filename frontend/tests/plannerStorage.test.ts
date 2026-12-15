@@ -1,5 +1,3 @@
-// 같은 브라우저를 두 사람이 번갈아 쓰는 상황이에요. 실제 회원 대신 임의의 열쇠 두 개를 만들어요.
-// 암호화와 복호화에는 Node가 제공하는 Web Crypto를 실제로 사용해요.
 import assert from 'node:assert/strict'
 import test, { after, beforeEach } from 'node:test'
 import { Window } from 'happy-dom'

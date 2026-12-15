@@ -1,6 +1,3 @@
-// 자바 체험 학습의 버튼과 실행 순서를 담당해요. 서버로 입력을 보내지 않고 브라우저 안에서만 계산해요.
-// 실제 자바 코드는 docs/team/practice/answers/Answer1TitleCheck.java에 있어요.
-// 앞의 다섯 개는 자바 완성본과 같은 순서예요. 마지막 예시는 서버의 글자 계산과 비교할 때 써요.
 const cases = [
   ['치과 예약', '치과 예약', '"치과 예약"', '글자 사이의 띄어쓰기 한 칸도 길이에 들어가요. "치과 예약"의 길이는 5예요.'],
   ['빈 문자열', '', '""', '큰따옴표 사이가 비었어요. 글자가 하나도 없으므로 길이는 0이에요.'],
@@ -14,10 +11,7 @@ let steps = []
 let index = 0
 let selected = 2
 
-// 이 여섯 가지 입력에서 찾을 수 있는 빈 글자는 빈 문자열과 일반 공백뿐이에요.
-// 주어진 입력으로 실행할 줄의 순서를 만들어요. return을 만나면 뒤의 검사는 건너뛰어요.
 function prepare() {
-  // expression은 화면에 적힌 자바 코드, value는 그 코드로 만든 실제 문자열이에요.
   const [name, value, expression, tip] = cases[selected]
   const repeats = expression.includes('.repeat(')
   const readInput = repeats
@@ -52,7 +46,6 @@ function prepare() {
   show(0)
 }
 
-// 지금 읽는 한 줄만 표시하고, 그 줄에 맞춰 설명과 출력 칸을 바꿔요.
 function show(i) {
   index = i
   const [line, heading, why, printed] = steps[i]
@@ -66,7 +59,6 @@ function show(i) {
   el('pos').textContent = (i + 1) + ' / ' + steps.length + ' 단계  ·  ' + line + '번 줄'
   el('what').textContent = heading
   el('why').textContent = why
-  // '비어 있나요?'의 답과 '허용하나요?'의 답이 어떻게 다른지 나란히 보여 줘요.
   const value = cases[selected][1]
   const visited = steps.slice(0, i + 1).map(step => step[0])
   el('blank').textContent = visited.includes(2) ? String(value.trim() === '') : '검사 전'

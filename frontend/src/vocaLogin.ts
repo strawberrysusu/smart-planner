@@ -24,7 +24,6 @@ export function prepareVocaLogin() {
   try {
     localStorage.setItem(pendingKey, JSON.stringify({ id: getCurrentUserId(), at: Date.now() }))
   } catch {
-    // 저장소가 차단되면 새 탭에서 일반 단어장 링크를 안내한다.
   }
 }
 

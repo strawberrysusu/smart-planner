@@ -1,9 +1,3 @@
-// 이 파일 한눈에 보기: plannerStorage.ts
-// 같은 브라우저에서는 다른 계정으로 로그인해도 localStorage에 적힌 글자가 남아요.
-// 그래서 할 일과 고정 메모는 계정마다 다른 이름으로 저장하고, 내용도 암호화해요.
-// 서버에서는 로그인한 사람의 열쇠만 받아요. 열쇠는 메모리에만 두고 할 일 원문은 서버로 보내지 않아요.
-// 예전 pentask_tasks_v7 등의 내용은 작성자 정보가 없어서 자동으로 읽거나 삭제하지 않아요.
-
 import type { TaskItem, TaskList } from './ui/types/calendar.ts'
 import { SEED_TASK_LISTS, SEED_TASKS } from './ui/data/seedTasks.ts'
 import { tr } from './i18n.ts'
@@ -16,7 +10,6 @@ export type LocalPlanner = {
   dailyCapacity: number
   showHolidays: boolean
   isDark: boolean
-  /** D-DAY 배지와 마감 임박 요약을 숨길지 (마감일 날짜 글자는 남겨요) */
   hideDDay: boolean
 }
 
@@ -27,10 +20,8 @@ export function initialPlanner(): LocalPlanner {
   }
 }
 
-// Base64는 바이너리(숫자 바이트들)를 글자로 옮기는 표기법이에요. 암호화는 아래 AES-GCM이 맡아요.
 function toBase64(bytes: Uint8Array) {
   let text = ''
-  // 긴 메모를 한 번에 함수 인수로 펼치면 브라우저의 개수 제한에 걸릴 수 있어요.
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
   return btoa(text)
 }
@@ -44,7 +35,6 @@ export type PlannerStore = { initial: LocalPlanner; save: (data: LocalPlanner) =
 
 export class LocalChangeConflict extends Error {}
 
-// 새로 로그인한 계정과 다른 탭의 늦은 응답이 섞이지 않게 번호를 먼저 확인해요.
 // DB를 새로 만들어 똑같은 회원 번호가 생겨도, 열쇠에서 계산한 지문이 다르면 별도 공간을 써요.
 export async function openPlannerStore(userId: number, response: KeyResponse, storage: Storage): Promise<PlannerStore> {
   if (userId !== response.userId) throw new Error(tr('계정이 바뀌었어요.'))
@@ -67,7 +57,6 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
     initial = JSON.parse(new TextDecoder().decode(plain))
   }
 
-  // 화면을 여는 것만으로는 다시 저장하지 않아요. 빈 할 일 목록이나 지운 메모도 그대로 둬요.
   let last = JSON.stringify(initial)
   let pending = Promise.resolve()
   function save(data: LocalPlanner) {
@@ -91,7 +80,6 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
       if (globalThis.navigator?.locks) await navigator.locks.request(name, async () => write())
       else write()
     })
-    // 한 번 실패해도 그다음에 저장할 수 있도록 해요. 호출자는 next로 이번 실패를 확인해요.
     pending = next.catch(() => {})
     return next
   }

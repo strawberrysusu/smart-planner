@@ -1,6 +1,3 @@
-// 설정 화면의 언어·공휴일 선택이 국기와 함께 보이고, 고른 언어에 따라 단어와 나라 이름이
-// 바뀌며, 값이 이 브라우저에 저장되는지 확인해요.
-// 서버 요청은 필요 없어요. 메뉴 첫 화면은 GET /api/settings를 부르지 않기 때문이에요.
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { Window, type HTMLButtonElement, type HTMLElement, type HTMLSelectElement } from 'happy-dom'
@@ -26,7 +23,6 @@ const flagCountries = (option: HTMLElement) =>
   Array.from(option.querySelectorAll('svg.settings-flag'), (flag) => flag.getAttribute('data-country'))
 
 test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이 그 언어로 바뀐다', async t => {
-  // 앞선 검사가 남긴 값을 지워 기본값(주 번호 꺼짐, 글자 크기 작게)부터 확인해요.
   win.localStorage.clear()
   const { resetSettingsPreferencesForTest } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
   resetSettingsPreferencesForTest()
@@ -43,7 +39,6 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
     onMeChange() {}, onBack() {}, onLogout() {}, vocaUrl: '',
   })))
 
-  // [role=combobox]는 언어와 공휴일 두 개예요. 처음은 한국어/대한민국이에요.
   const comboboxes = () => [...host.querySelectorAll<HTMLButtonElement>('[role=combobox]')]
   const [language, holidays] = comboboxes()
   assert.ok(language)
@@ -69,7 +64,6 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
     await act(async () => option.click())
   }
 
-  // 한국어 화면의 언어 목록: 한국어·일본어·영어, 각각 태극기·일본 국기·미국 국기.
   await act(async () => language.click())
   assert.equal(listOf(language).hidden, false)
   const koreanLanguageOptions = optionsOf(language)
@@ -83,7 +77,6 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
   assert.ok(weekNumbers)
   assert.equal(weekNumbers.getAttribute('aria-checked'), 'false')
 
-  // 영어를 고르면 화면 단어도 영어로 바뀌고, 공휴일 이름도 South Korea / Japan / United States가 돼요.
   const { selectedLanguage } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
   assert.equal(selectedLanguage(), undefined)
   await choose(language, '한국어')
@@ -108,7 +101,6 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
   assert.deepEqual(englishHolidayOptions.map(flagCountries), [['KR'], ['JP'], ['US']])
   await choose(holidaysEn, 'Japan')
 
-  // 일본어를 고르면 단어가 일본어로 바뀌고, 日本語 옆에 にほんご가 함께 보여요.
   await choose(comboboxes()[0], 'Japanese')
   const [languageJa, holidaysJa] = comboboxes()
   assert.match(languageJa.textContent ?? '', /日本語/)
@@ -127,7 +119,6 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
   assert.match(japaneseHolidayOptions[1].textContent ?? '', /にほん/)
   assert.deepEqual(japaneseHolidayOptions.map(flagCountries), [['KR'], ['JP'], ['US']])
 
-  // 스위치는 언어와 상관없이 같은 자리에서 켜고 끌 수 있어요.
   const weekNumbersJa = host.querySelector<HTMLElement>('[role="switch"]')
   assert.ok(weekNumbersJa)
   await act(async () => weekNumbersJa.click())
@@ -139,7 +130,6 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
   assert.equal(saved.weekNumbers, true)
   assert.equal(saved.textSize, 'small')
 
-  // 메뉴의 계정·학습 항목은 고른 언어로 바뀌어도 남아 있어요.
   assert.ok([...host.querySelectorAll('button')].some(button => button.textContent.includes('アカウントとカレンダー設定')))
   assert.ok(host.querySelector('a[href="/java-practice.html"]'))
 })
@@ -239,7 +229,6 @@ test('설정: 글자 크기와 화면 모드를 바꾸면 문서 전체에 바�
   assert.equal(rootElement.dataset.appearance, 'light')
   assert.equal(rootElement.style.colorScheme, 'light')
 
-  // 기기 설정 모드에서는 기기의 다크/라이트 값을 따르는 함수로 계산해요.
   const { resolveAppearance } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
   assert.equal(resolveAppearance('system', true), 'dark')
   assert.equal(resolveAppearance('system', false), 'light')

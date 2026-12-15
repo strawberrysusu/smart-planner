@@ -19,7 +19,6 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.planner.support.TestAccounts;
 
-// 할 일 저장 API 를 확인한다. 할 일은 회원마다 따로 저장되고, 목록을 지우면 그 안의 할 일도 함께 지워져야 한다
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureTestDatabase
@@ -116,7 +115,6 @@ class TaskApiTests {
                 .andExpect(status().isCreated());
 
         MockHttpSession other = TestAccounts.signUpAndLogin(mvc, "task-api-d@example.com", "남");
-        // 남의 목록에는 할 일을 넣을 수 없다
         mvc.perform(post("/api/tasks").session(other).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -125,7 +123,6 @@ class TaskApiTests {
                                  "createdAt":1,"subtasks":[]}
                                 """))
                 .andExpect(status().isBadRequest());
-        // 남의 할 일은 고칠 수 없다 (없는 것처럼 404)
         mvc.perform(put("/api/tasks/task-owner").session(other).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -134,7 +131,6 @@ class TaskApiTests {
                                  "createdAt":1,"subtasks":[]}
                                 """))
                 .andExpect(status().isNotFound());
-        // 남의 목록·할 일은 목록에 보이지 않는다
         mvc.perform(get("/api/tasks").session(other).header(HEADER, "fetch"))
                 .andExpect(jsonPath("$.lists.length()").value(0))
                 .andExpect(jsonPath("$.tasks.length()").value(0));
@@ -189,12 +185,10 @@ class TaskApiTests {
                 .andExpect(jsonPath("$.archivedAt").value(1700000002))
                 .andExpect(jsonPath("$.archiveReason").value("overdue"));
 
-        // 보관한 일도 목록에서 사라지지 않고 그대로 돌려준다 (화면이 보관함에 보여 줄 수 있게)
         mvc.perform(get("/api/tasks").session(session).header(HEADER, "fetch"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tasks[0].archiveReason").value("overdue"));
 
-        // archivedAt 을 빼면 보관이 풀린다 (복원)
         mvc.perform(put("/api/tasks/task-1").session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""

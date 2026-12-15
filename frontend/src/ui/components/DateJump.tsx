@@ -48,7 +48,6 @@ function DateJumpDialog({ selectedDate, onJumpDate, onClose }: Omit<DateJumpProp
   const [month, setMonth] = useState(Number(initialMonth));
   const [preferredDay, setPreferredDay] = useState(Number(initialDay));
   const validYear = /^\d{4}$/.test(year) && Number(year) >= minYear && Number(year) <= maxYear;
-  // 다음 달의 0일은 이번 달의 마지막 날이에요. 31일에서 2월을 거쳐 3월로 바꾸면 다시 31일을 보여 줘요.
   const lastDay = validYear ? new Date(Date.UTC(Number(year), month, 0)).getUTCDate() : 31;
   const day = Math.min(preferredDay, lastDay);
   const iso = `${year}-${twoDigits(month)}-${twoDigits(day)}`;
@@ -57,7 +56,7 @@ function DateJumpDialog({ selectedDate, onJumpDate, onClose }: Omit<DateJumpProp
 
   useLayoutEffect(() => {
     const el = dialog.current!;
-    el.showModal(); // 브라우저가 배경 조작과 대화상자 밖으로 나가는 Tab 이동을 막아요.
+    el.showModal();
     yearInput.current?.focus();
     yearInput.current?.select();
     return () => el.close();

@@ -1,10 +1,7 @@
-// 중첩 화면(목표·팀·면접 연습 등)에서 이전 화면으로 돌아가는 버튼이에요.
-// 화면 제목의 첫 글자 위(왼쪽)에 놓아서, 어디서든 같은 자리에서 뒤로 갈 수 있게 해요.
 type Props = {
   onClick: () => void
   label?: string
   autoFocus?: boolean
-  /** 바깥 레이아웃에 맞춰 여백만 더할 때 써요. */
   className?: string
 }
 
