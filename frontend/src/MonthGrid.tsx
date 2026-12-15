@@ -10,6 +10,7 @@ import type { ReactNode } from 'react'
 import { buildMonthCells, WEEKDAYS } from './dates'
 import { getCalendarDay, dateToneClass } from './holidayStore'
 import { useSettingsPreferences } from './settingsPreferences'
+import { weekColumnWeekday, weekdayOrder } from './weekStart'
 
 // Props 는 달력 바깥에서 받아 온 값과 함수들의 모양이에요. ? 가 붙은 칸은 생략해도 돼요.
 type Props = {
@@ -30,16 +31,20 @@ type Props = {
 function MonthGrid({ year, month, selected, today, onSelect, renderCell, describe, disabled = false, showHolidays = true }: Props) {
   const { preferences } = useSettingsPreferences()
   const saturdayBlue = preferences.saturdayBlue
-  // dates.ts 가 이번 달과 양옆의 빈칸까지 일주일 단위로 계산해 줘요.
-  const cells = buildMonthCells(year, month)
+  const weekStartsOn = preferences.weekStartsOn
+  // dates.ts 가 이번 달과 양옆의 빈칸까지 설정한 시작 요일 기준 일주일 단위로 계산해 줘요.
+  const cells = buildMonthCells(year, month, weekStartsOn)
 
   // 아래 HTML 모양의 코드가 JSX 예요. map 은 요일 이름을 반복해서 그린 뒤 날짜도 한 칸씩 그려요.
   return (
     <div className="month">
       <div className="weekdays" aria-hidden="true">
-        {WEEKDAYS.map((w, i) => (
-          <div key={w} className={i === 0 ? 'kr-red-date' : i === 6 ? (saturdayBlue ? 'kr-blue-date' : 'kr-red-date') : undefined}>{w}</div>
-        ))}
+        {weekdayOrder(WEEKDAYS, weekStartsOn).map((w, i) => {
+          const weekday = weekColumnWeekday(i, weekStartsOn)
+          return (
+            <div key={w} className={weekday === 0 ? 'kr-red-date' : weekday === 6 ? (saturdayBlue ? 'kr-blue-date' : 'kr-red-date') : undefined}>{w}</div>
+          )
+        })}
       </div>
       <div className="days">
         {cells.map((cell) => {

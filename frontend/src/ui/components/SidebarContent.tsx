@@ -18,7 +18,8 @@ import { useSettingsPreferences } from '../../settingsPreferences';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { useSeoulToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
-import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, WEEKDAY_SHORT_LABELS } from '../utils/calendarUtils';
+import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, getWeekdayLabels } from '../utils/calendarUtils';
+import { weekColumnWeekday } from '../../weekStart';
 import { isArchived } from '../utils/taskArchive';
 import { PentaskHomeButton } from './PentaskLogo';
 
@@ -151,11 +152,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 
   // getMonth는 1월을 0으로 세요. 칸을 만드는 규칙은 큰 달력과 같은 getMonthGridDates를 써요.
   // Set은 같은 값을 중복 없이 담아요. 아래에서 has로 이 날짜가 선택한 주의 일곱 날짜 안에 있는지 확인해요.
+  const weekStartsOn = preferences.weekStartsOn;
   const anchorDate = parseIsoDate(miniMonthAnchor);
   const miniYear = anchorDate.getFullYear();
   const miniMonth = anchorDate.getMonth();
-  const monthCells = getMonthGridDates(miniYear, miniMonth);
-  const activeWeekSet = new Set(getWeekDates(selectedDate));
+  const monthCells = getMonthGridDates(miniYear, miniMonth, weekStartsOn);
+  const activeWeekSet = new Set(getWeekDates(selectedDate, weekStartsOn));
 
   // delta에 -1 또는 1을 넣어 앞뒤 한 달을 움직여요. 옮길 달의 1일을 만들면 31일이 없는 달도 안전하게 갈 수 있어요.
   // 12월 다음 달이면 Date가 연도까지 바꿔요. padStart로 '1'을 '01'로 맞춘 다음 '2027-01-01' 같은 글자로 만들어요.
@@ -243,21 +245,24 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           </div>
 
           <div className="grid grid-cols-7 gap-y-0.5 text-center">
-            {/* 일요일이 0, 토요일이 6이에요. 요일 이름을 차례로 그리면서 주말은 다른 색을 써요. */}
-            {WEEKDAY_SHORT_LABELS.map((d, dIdx) => (
-              <span
-                key={`${d}-${dIdx}`}
-                className={`font-label text-label-sm py-0.5 ${
-                  dIdx === 0
-                    ? 'kr-red-date'
-                    : dIdx === 6
-                      ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
-                      : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                }`}
-              >
-                {d}
-              </span>
-            ))}
+            {/* 고른 시작 요일부터 요일 이름을 차례로 그리면서 실제 요일 번호로 주말 색을 정해요. */}
+            {getWeekdayLabels(weekStartsOn).map((d, dIdx) => {
+              const weekday = weekColumnWeekday(dIdx, weekStartsOn);
+              return (
+                <span
+                  key={`${d}-${dIdx}`}
+                  className={`font-label text-label-sm py-0.5 ${
+                    weekday === 0
+                      ? 'kr-red-date'
+                      : weekday === 6
+                        ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
+                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                  }`}
+                >
+                  {d}
+                </span>
+              );
+            })}
 
             {monthCells.map((cell, idx) => {
               // 선택일·오늘·선택한 주·휴일을 각각 판별해요. 예를 들어 오늘이 일요일이면서 선택일인 경우도 있어요.

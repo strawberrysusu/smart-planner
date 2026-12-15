@@ -17,7 +17,8 @@ import { CalendarBands } from './CalendarBands';
 import { calendarBands } from '../utils/calendarBands';
 import { useSeoulToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, getWeekdayLabels } from '../utils/calendarUtils';
+import { weekColumnWeekday } from '../../weekStart';
 
 // Props는 달력을 이곳에 그려 달라고 부탁한 화면이 넘겨주는 값이에요. []는 여러 항목을 담은 배열, ?는 생략 가능을 뜻해요.
 // (iso: string) => void는 날짜 글자를 받아 실행하는 함수예요. 예를 들어 '2026-12-12'를 넘길 수 있어요.
@@ -77,10 +78,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
     .filter(({ event }) => !detail.memberId || event.members?.includes(detail.memberId)) : [];
   const today = useSeoulToday();
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
-  // getMonthGridDates는 첫 행을 일요일부터 시작하고 마지막 행을 토요일까지 채워요. 그래서 앞뒤 달의 날짜가 함께 보여요.
+  // getMonthGridDates는 설정에서 고른 시작 요일부터 한 행을 채워요. 그래서 앞뒤 달의 날짜가 함께 보여요.
   // 1월부터 0으로 세는 getMonth()의 값을 그대로 넘겨요. 칸 수 계산은 ../utils/calendarUtils.ts에서 볼 수 있어요.
+  const weekStartsOn = preferences.weekStartsOn;
   const anchor = parseIsoDate(selectedDate);
-  const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth());
+  const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn);
   const badges = customLabelsByDate(events, dayLabels);
 
   return (
@@ -89,22 +91,25 @@ export const MonthView: React.FC<MonthViewProps> = ({
         flushBottom ? '' : 'pb-2'
       }`}
     >
-      {/* 요일 목록을 map으로 하나씩 꺼내 제목을 만들어요. idx는 0부터 시작하니 0과 6이 일요일과 토요일이에요. */}
+      {/* 요일 목록을 고른 시작 요일에 맞춰 그려요. 각 칸의 실제 요일 번호로 일요일·토요일 색을 정해요. */}
       <div className="grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
-        {WEEKDAY_LABELS.map((day, idx) => (
-          <div
-            key={day}
-            className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${
-              idx === 0
-                ? 'kr-red-date'
-                : idx === 6
-                  ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
-                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-            }`}
-          >
-            {day}
-          </div>
-        ))}
+        {getWeekdayLabels(weekStartsOn).map((day, idx) => {
+          const weekday = weekColumnWeekday(idx, weekStartsOn);
+          return (
+            <div
+              key={day}
+              className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${
+                weekday === 0
+                  ? 'kr-red-date'
+                  : weekday === 6
+                    ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
+                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+              }`}
+            >
+              {day}
+            </div>
+          );
+        })}
       </div>
 
       {/* 주의 날짜 머리글과 하루 일정을 별도 줄에 맞춰, 중간의 기간 막대를 한 번만 그려요. */}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { BatchSelection } from './batchRegistration'
 import { buildMonthCells, koreanDate, todayKey, WEEKDAYS } from './dates'
+import { useSettingsPreferences } from './settingsPreferences'
+import { weekdayOrder } from './weekStart'
 import type { Label } from './types'
 import './BatchDates.css'
 
@@ -30,6 +32,8 @@ export default function BatchDates({ selected, labels, busy, value, onChange }: 
 }
 
 function Picker({ labels, value, onChange }: Pick<Props, 'labels' | 'value' | 'onChange'>) {
+  const { preferences } = useSettingsPreferences()
+  const weekStartsOn = preferences.weekStartsOn
   const { dates, labelId } = value
   const [monthIndex, setMonthIndex] = useState(() => {
     const [year, month] = dates[0].split('-').map(Number)
@@ -67,8 +71,8 @@ function Picker({ labels, value, onChange }: Pick<Props, 'labels' | 'value' | 'o
         <button type="button" disabled={year === 2999 && month === 11} aria-label="일괄 등록 다음 달" onClick={() => setMonthIndex(monthIndex + 1)}>›</button>
       </div>
       <div className="batch-grid">
-        {WEEKDAYS.map(day => <span key={day} aria-hidden="true">{day}</span>)}
-        {buildMonthCells(year, month).map(cell => cell.inMonth ? (
+        {weekdayOrder(WEEKDAYS, weekStartsOn).map(day => <span key={day} aria-hidden="true">{day}</span>)}
+        {buildMonthCells(year, month, weekStartsOn).map(cell => cell.inMonth ? (
           <button type="button" key={cell.key} aria-label={`${year}년 ${koreanDate(cell.key)}`}
             aria-current={cell.key === today ? 'date' : undefined} aria-pressed={chosen.has(cell.key)}
             disabled={chosen.size === 1 && chosen.has(cell.key)} onClick={() => toggle(cell.key)}>

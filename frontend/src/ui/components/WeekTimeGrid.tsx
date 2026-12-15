@@ -1,7 +1,7 @@
 // 이 파일 한눈에 보기: WeekTimeGrid.tsx
 // 모든 화면의 '주' 보기에서 일주일 일정을 시간표로 그려요. PlannerApp.tsx에서 선택일과 표시할 일정을 받아요.
 // 아침 6시부터 보이는 주에 09:30~10:30 회의가 있다면 어떻게 그릴까요?
-// ① getWeekDates로 이번 주 일요일부터 토요일까지 7개의 날짜를 만들어요.
+// ① getWeekDates로 설정한 시작 요일부터 7개의 날짜를 만들어요(기본은 일요일).
 // ② slicesForDay로 날짜마다 실제로 걸치는 구간을 골라요. 종일 일정은 별도의 맨 위 줄에 놓아요.
 // ③ 세로 한 시간은 60픽셀이므로 06:00에서 210분 뒤인 09:30은 위에서 210픽셀 아래에 놓여요.
 // ④ 빈 칸을 누르면 onCreateAtSlot이 날짜와 시를, 일정을 누르면 onSelectEvent가 원본과 날짜를 부모에게 알려요.
@@ -67,7 +67,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   const saturdayBlue = preferences.saturdayBlue;
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay } = useSeoulClock();
-  const weekDates = getWeekDates(selectedDate);
+  const weekDates = getWeekDates(selectedDate, preferences.weekStartsOn);
   const scroller = useRef<HTMLDivElement>(null);
   const selectedHeader = useRef<HTMLButtonElement>(null);
 

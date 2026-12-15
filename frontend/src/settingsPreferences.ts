@@ -9,11 +9,12 @@
 // 나중에 새 설정을 더해도 예전에 저장한 값은 그대로 두고, 빠진 칸만 기본값으로 채워요.
 
 import { useCallback, useSyncExternalStore } from 'react'
+import type { WeekStartDay } from './weekStart'
+export type { WeekStartDay } from './weekStart'
 
 // 고를 수 있는 값의 이름표들이에요. 화면에서 잘못된 글자가 들어오지 않게 type으로 좁혀 둬요.
 export type SettingsLanguage = 'ko' | 'en' | 'ja'
 export type PublicHolidayCountry = 'KR' | 'JP' | 'US'
-export type WeekStartDay = 'sunday' | 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday'
 export type TimeZoneId =
   | 'Asia/Seoul'
   | 'Asia/Tokyo'

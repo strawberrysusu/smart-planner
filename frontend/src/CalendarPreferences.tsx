@@ -26,21 +26,12 @@ import {
   type MapApp,
   type TextSize,
   type TimeZoneId,
-  type WeekStartDay,
 } from './settingsPreferences'
+import { WEEK_START_ORDER } from './weekStart'
 
 type Option<T extends string> = { value: T; label: string }
 
 // 드롭다운의 차례는 언어와 상관없이 같게 둬요. 이름만 고른 언어로 바뀌어요.
-const WEEK_START_ORDER: WeekStartDay[] = [
-  'sunday',
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-]
 const TIME_ZONE_ORDER: TimeZoneId[] = [
   'Asia/Seoul',
   'Asia/Tokyo',

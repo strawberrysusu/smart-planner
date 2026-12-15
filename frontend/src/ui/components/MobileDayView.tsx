@@ -67,7 +67,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   // useRef는 실제 화면에 만들어진 요소를 가리킬 수 있어요. 아래 ref={scrollRef}인 시간표를 찾으면 연결점이 보여요.
   // 한 주의 날짜는 위쪽 버튼에 쓰고 0~23의 숫자 목록은 24시간 눈금에 써요.
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const weekDates = getWeekDates(selectedDate);
+  const weekDates = getWeekDates(selectedDate, preferences.weekStartsOn);
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
   // 처음 화면에 붙은 뒤 위에서 420픽셀(7시간) 아래로 스크롤해요. 끝의 빈 배열 [] 덕분에 날짜를 고를 때마다 위치를 되돌리지 않아요.

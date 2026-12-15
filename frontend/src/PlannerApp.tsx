@@ -81,7 +81,7 @@ import type {
 } from './ui/types/calendar'
 import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatMonthDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
 import { restAfter } from './ui/utils/restBuffer'
-import { updatePreference, useResolvedAppearance } from './settingsPreferences'
+import { updatePreference, useResolvedAppearance, useSettingsPreferences } from './settingsPreferences'
 import GoalsPage from './GoalsPage'
 import InterviewPage from './InterviewPage'
 import RecommendPage from './RecommendPage'
@@ -318,6 +318,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [dailyCapacity, setDailyCapacity] = useState(initial.dailyCapacity)
   // 설정 화면의 화면 모드(기기 설정·라이트·다크)를 달력의 테마와 같은 값으로 써요.
   const isDark = useResolvedAppearance() === 'dark'
+  // 한 주가 시작하는 요일도 설정 화면의 값을 그대로 따라요.
+  const { preferences } = useSettingsPreferences()
+  const weekStartsOn = preferences.weekStartsOn
   const toggleTheme = () => {
     updatePreference('appearance', isDark ? 'light' : 'dark')
   }
@@ -339,7 +342,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   // '2026-12-12' 중 앞 일곱 글자인 '2026-12'를 뽑아요. 같은 달 안에서 날짜만 바꿀 때는 월 값이 같아요.
   const month = selectedDate.slice(0, 7)
-  const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate])
+  const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
   const edge = useMemo(() => viewMode === 'week' ? weekEdge(weekDates, month) : null, [weekDates, month, viewMode])
   const adjacentMonth = edge?.month
   const [neighbor, setNeighbor] = useState<{ key: string; mine?: MonthData; shared?: TeamMonth }>()
