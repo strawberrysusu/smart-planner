@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react'
 import { api } from './api'
 import Kokedama from './Kokedama'
 import { ACCESSORY_NAMES, COLOR_NAMES, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
+import BackLink from './ui/components/BackLink'
+import { tr } from './i18n'
 import type { KokedamaColor, KokedamaView, ShelvedKokedama } from './types'
 
 type Props = {
@@ -13,9 +15,9 @@ type Props = {
 
 // 다음 모습까지 몇 번 남았는지 알려 주는 글
 function growthText({ stage, waterUsed }: KokedamaView) {
-  if (stage === 'EARLY') return `물을 ${3 - waterUsed}번 더 주면 새싹이 나요.`
-  if (stage === 'MIDDLE') return `물을 ${6 - waterUsed}번 더 주면 꽃이 펴요.`
-  return '다 자랐어요. 물을 더 줘도 모습은 그대로예요.'
+  if (stage === 'EARLY') return tr('물을 {0}번 더 주면 새싹이 나요.', 3 - waterUsed)
+  if (stage === 'MIDDLE') return tr('물을 {0}번 더 주면 꽃이 펴요.', 6 - waterUsed)
+  return tr('다 자랐어요. 물을 더 줘도 모습은 그대로예요.')
 }
 
 function KokedamaPage({ onBack, onOpenShop }: Props) {
@@ -59,11 +61,11 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
   function water(current: KokedamaView) {
     // 지금까지 준 횟수를 함께 보내요. 답을 못 받아 다시 눌러도 서버가 같은 요청인 것을 알아봐요.
     void change('POST', 'water', { waterUsed: current.waterUsed }, (next) =>
-      next.stage !== current.stage ? '물을 줬어요. 이끼풀이 자랐어요!' : '물을 줬어요.')
+      next.stage !== current.stage ? tr('물을 줬어요. 이끼풀이 자랐어요!') : tr('물을 줬어요.'))
   }
 
   function pickColor(color: KokedamaColor) {
-    void change('PUT', 'color', { color }, () => `${COLOR_NAMES[color]} 색으로 바꿨어요.`)
+    void change('PUT', 'color', { color }, () => tr('{0} 색으로 바꿨어요.', tr(COLOR_NAMES[color])))
   }
 
   const attached = view?.accessories.filter((each) => each.attached).map((each) => each.item) ?? []
@@ -71,13 +73,11 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
     <>
       <div className="page-head">
         <div className="page-head-stack">
-          <button type="button" className="back-link" onClick={onBack}>
-            돌아가기
-          </button>
-          <h1>이끼풀</h1>
+          <BackLink onClick={onBack} label={tr('돌아가기')} />
+          <h1>{tr('이끼풀')}</h1>
         </div>
         <button type="button" className="btn-secondary" onClick={onOpenShop}>
-          상점 가기
+          {tr('상점 가기')}
         </button>
       </div>
 
@@ -86,12 +86,12 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
           {error}
         </p>
       )}
-      {view === null && error === '' && <p className="sub">불러오는 중...</p>}
+      {view === null && error === '' && <p className="sub">{tr('불러오는 중...')}</p>}
 
       {view !== null && (
         <div className="kokedama-layout">
           <section className="panel kokedama-view" aria-labelledby="kokedama-title">
-            <h2 id="kokedama-title">{Number(view.month.slice(5))}월의 이끼풀</h2>
+            <h2 id="kokedama-title">{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</h2>
             <Kokedama
               stage={view.stage}
               color={view.color}
@@ -99,13 +99,13 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
               label={describe(view.stage, view.color, attached)}
             />
             <p>
-              <strong>{STAGE_NAMES[view.stage]}</strong> · 물 {view.waterUsed}번
+              <strong>{tr(STAGE_NAMES[view.stage])}</strong> · {tr('물 {0}번', view.waterUsed)}
             </p>
             <p className="sub small">{growthText(view)}</p>
             <button type="button" className="btn-primary" disabled={busy || view.waterLeft === 0} onClick={() => water(view)}>
-              물 주기 ({view.waterLeft}개 남음)
+              {tr('물 주기 ({0}개 남음)', view.waterLeft)}
             </button>
-            {view.waterLeft === 0 && <p className="sub small">물은 상점에서 살 수 있어요.</p>}
+            {view.waterLeft === 0 && <p className="sub small">{tr('물은 상점에서 살 수 있어요.')}</p>}
             <p className="status" role="status">
               {status}
             </p>
@@ -113,9 +113,9 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
 
           <div className="kokedama-side">
             <section className="panel" aria-labelledby="kokedama-color-title">
-              <h2 id="kokedama-color-title">색</h2>
+              <h2 id="kokedama-color-title">{tr('색')}</h2>
               <p className="sub small">
-                새 색은 영양제 1개로 얻어요. 얻은 색은 이번 달 동안 자유롭게 바꿀 수 있어요. 영양제 {view.nutrientLeft}개 남음
+                {tr('새 색은 영양제 1개로 얻어요. 얻은 색은 이번 달 동안 자유롭게 바꿀 수 있어요. 영양제 {0}개 남음', view.nutrientLeft)}
               </p>
               <div className="kokedama-choices">
                 {(Object.keys(COLOR_NAMES) as KokedamaColor[]).map((color) => {
@@ -125,34 +125,34 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                       key={color}
                       type="button"
                       aria-pressed={view.color === color}
-                      aria-label={`${COLOR_NAMES[color]}${owned ? '' : ', 영양제 필요'}`}
+                      aria-label={owned ? tr(COLOR_NAMES[color]) : tr('{0}, 영양제 필요', tr(COLOR_NAMES[color]))}
                       disabled={busy || view.color === color || (!owned && view.nutrientLeft === 0)}
                       // 새 색은 영양제를 하나 쓰고 되돌릴 수 없으니 물어봐요. 이미 얻은 색은 바로 바꿔요.
                       onClick={() => owned ? pickColor(color) : setAsking(color)}
                     >
                       <span className="kokedama-swatch" style={{ backgroundColor: MOSS[color].main }} aria-hidden="true" />
-                      {COLOR_NAMES[color]}
-                      <span className="sub small">{view.color === color ? '사용 중' : owned ? '얻음' : '영양제 1개'}</span>
+                      {tr(COLOR_NAMES[color])}
+                      <span className="sub small">{view.color === color ? tr('사용 중') : owned ? tr('얻음') : tr('영양제 1개')}</span>
                     </button>
                   )
                 })}
               </div>
               {asking !== null && (
-                <div className="ask" role="group" aria-label="새 색 얻기">
-                  <span>영양제 1개를 써서 {COLOR_NAMES[asking]} 색을 얻을까요?</span>
-                  <button key={asking} type="button" className="btn-primary" autoFocus disabled={busy} onClick={() => pickColor(asking)}>얻기</button>
-                  <button type="button" className="btn-secondary" onClick={() => setAsking(null)}>취소</button>
+                <div className="ask" role="group" aria-label={tr('새 색 얻기')}>
+                  <span>{tr('영양제 1개를 써서 {0} 색을 얻을까요?', tr(COLOR_NAMES[asking]))}</span>
+                  <button key={asking} type="button" className="btn-primary" autoFocus disabled={busy} onClick={() => pickColor(asking)}>{tr('얻기')}</button>
+                  <button type="button" className="btn-secondary" onClick={() => setAsking(null)}>{tr('취소')}</button>
                 </div>
               )}
             </section>
 
             <section className="panel" aria-labelledby="kokedama-accessory-title">
-              <h2 id="kokedama-accessory-title">액세서리</h2>
+              <h2 id="kokedama-accessory-title">{tr('액세서리')}</h2>
               {view.accessories.length === 0 ? (
-                <p className="sub small">아직 산 액세서리가 없어요.</p>
+                <p className="sub small">{tr('아직 산 액세서리가 없어요.')}</p>
               ) : (
                 <>
-                  <p className="sub small">누르면 달고, 다시 누르면 떼요. 여러 개를 함께 달 수 있어요.</p>
+                  <p className="sub small">{tr('누르면 달고, 다시 누르면 떼요. 여러 개를 함께 달 수 있어요.')}</p>
                   <div className="kokedama-choices">
                     {view.accessories.map(({ item, attached: on }) => (
                       <button
@@ -161,11 +161,11 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                         aria-pressed={on}
                         disabled={busy}
                         onClick={() => void change('PUT', 'accessory', { item, attached: !on }, () =>
-                          `${ACCESSORY_NAMES[item]}: ${on ? '떼어서 보관함에 넣었어요.' : '달았어요.'}`)}
+                          on ? tr('{0}: 떼어서 보관함에 넣었어요.', tr(ACCESSORY_NAMES[item])) : tr('{0}: 달았어요.', tr(ACCESSORY_NAMES[item])))}
                       >
                         <Kokedama small accessories={[item]} />
-                        {ACCESSORY_NAMES[item]}
-                        <span className="sub small">{on ? '달았음' : '보관 중'}</span>
+                        {tr(ACCESSORY_NAMES[item])}
+                        <span className="sub small">{on ? tr('달았음') : tr('보관 중')}</span>
                       </button>
                     ))}
                   </div>
@@ -178,11 +178,11 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
 
       {view !== null && shelf !== null && (
         <section className="panel" aria-labelledby="kokedama-shelf-title">
-          <h2 id="kokedama-shelf-title">선반</h2>
+          <h2 id="kokedama-shelf-title">{tr('선반')}</h2>
           <p className="sub small">
             {shelf.length === 0
-              ? '이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.'
-              : '지난달까지 키운 이끼풀이에요. 그때 모습 그대로 볼 수 있어요.'}
+              ? tr('이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.')
+              : tr('지난달까지 키운 이끼풀이에요. 그때 모습 그대로 볼 수 있어요.')}
           </p>
           {shelf.length > 0 && (
             <ul className="kokedama-shelf">
@@ -190,7 +190,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                 <li key={month}>
                   <Kokedama stage={stage} color={color} accessories={accessories} label={describe(stage, color, accessories)} />
                   <span>
-                    {month.slice(0, 4)}년 {Number(month.slice(5))}월
+                    {tr('{0}년 {1}월', month.slice(0, 4), Number(month.slice(5)))}
                   </span>
                 </li>
               ))}

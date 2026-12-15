@@ -50,7 +50,7 @@ for (const [year, dates] of Object.entries(holidayDates)) {
       else assert.equal(actual.holiday, null, iso)
       assert.equal(actual.isRed, weekend || named, iso)
       assert.deepEqual(getKoreanDay(iso, true), actual, iso)
-      assert.deepEqual(getKoreanDay(iso, false), { isWeekend: weekend, holiday: null, isRed: weekend }, iso)
+      assert.deepEqual(getKoreanDay(iso, false), { isWeekend: weekend, isSaturday: day.getUTCDay() === 6, holiday: null, isRed: weekend }, iso)
     }
   })
 }
@@ -68,7 +68,7 @@ test('2025년의 일회성 임시공휴일·선거와 2026년부터 바뀐 노�
   expectHoliday('2025-06-03', /대통령.*선거|대선/)
   expectHoliday('2026-06-03', /지방선거/)
   for (const iso of ['2025-05-01', '2025-07-17', '2026-05-29', '2027-06-03']) {
-    assert.deepEqual(getKoreanDay(iso), { isWeekend: false, holiday: null, isRed: false }, iso)
+    assert.deepEqual(getKoreanDay(iso), { isWeekend: false, isSaturday: false, holiday: null, isRed: false }, iso)
   }
   for (const year of [2026, 2027]) {
     expectHoliday(`${year}-05-01`, /노동절/)

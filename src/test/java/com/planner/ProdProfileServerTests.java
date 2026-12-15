@@ -241,14 +241,14 @@ class ProdProfileServerTests {
     }
 
     // ------------------------------------------------------------------------------
-    // 테스트: /calendar 와 /task/ 로 새로고침해도 화면 파일이 온다
+    // 테스트: /calendar, /task/, /demo 로 새로고침해도 화면 파일이 온다
     // ------------------------------------------------------------------------------
     // [지키는 약속] 주소창에 /calendar, /calendar/, /task, /task/ 를 직접 적어도 index.html 이 200 으로 온다.
     // [왜 이 테스트가 있나요] React 화면은 한 파일 안에서 주소를 보고 달력·할 일 화면을 고르므로,
     //   서버가 이 주소들에도 같은 index.html 을 주지 않으면 새로고침·링크 공유 때 404 가 나요.
     @Test
     void plannerPathsServeTheSameIndexHtml() throws Exception {
-        for (String path : new String[] { "/calendar", "/calendar/", "/task", "/task/" }) {
+        for (String path : new String[] { "/calendar", "/calendar/", "/task", "/task/", "/demo", "/demo/" }) {
             HttpResponse<String> page = send("GET", path, null);
             assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.body()).contains("테스트용 index.html");

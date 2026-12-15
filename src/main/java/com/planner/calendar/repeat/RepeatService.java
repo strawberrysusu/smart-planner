@@ -52,7 +52,12 @@ import com.planner.user.UserRepository;
 // @Service 는 이 주방을 스프링이 준비해 다른 곳에서 부를 수 있게 해 달라는 표시예요.
 @Service
 public class RepeatService {
-    public record Registration(String frequency, String until, List<Integer> weekdays) {}
+    public record Registration(String frequency, String until, List<Integer> weekdays,
+                               Schedule.OccurrenceLabel occurrenceLabel) {
+        public Registration(String frequency, String until, List<Integer> weekdays) {
+            this(frequency, until, weekdays, null);
+        }
+    }
     // enum 은 선택지를 정해 두는 문법이에요. 범위는 이번만, 이번부터, 전체 중 하나예요.
     enum Scope { THIS, FOLLOWING, ALL }
     // 어떤 작업인지도 수정, 삭제 두 가지로 정해 둬요.
@@ -69,7 +74,7 @@ public class RepeatService {
     record View(ScheduleResponse schedule, String version, RepeatRule.Frequency frequency, LocalDate until, String weekdays,
                 int count, int following, LocalDate originalDate) {}
     // State 는 주방 안에서만 쓰는 상자예요. 선택한 일정, 묶음의 회차들, 화면용 설명을 함께 들고 다녀요.
-    private record State(Schedule selected, List<RepeatSlot> slots, View view) {}
+    record State(Schedule selected, List<RepeatSlot> slots, View view) {}
 
     // calendar 는 일정 규칙을 처리해요. 나머지는 순서대로 일정·회원·회차·처리 기록을 찾는 창고 담당이에요.
     // private 은 여기서만 쓰고 final 은 한 번 받은 도구를 다른 것으로 바꾸지 않겠다는 뜻이에요.
@@ -84,9 +89,9 @@ public class RepeatService {
     }
 
     // missing 은 내 일정 중에 해당 번호가 없을 때 쓰는 404 신호예요. 다른 사람 소유여도 같은 답을 줘요.
-    private static CalendarRuleException missing() { return new CalendarRuleException(HttpStatus.NOT_FOUND,"일정을 찾을 수 없습니다."); }
+    static CalendarRuleException missing() { return new CalendarRuleException(HttpStatus.NOT_FOUND,"일정을 찾을 수 없습니다."); }
     // conflict 는 409(현재 상태와 맞지 않아요) 신호예요. 화면이 다시 읽고 변경 범위를 확인해야 해요.
-    private static CalendarRuleException conflict() { return new CalendarRuleException(HttpStatus.CONFLICT,"일정이 바뀌었어요. 다시 불러온 뒤 범위를 확인해 주세요."); }
+    static CalendarRuleException conflict() { return new CalendarRuleException(HttpStatus.CONFLICT,"일정이 바뀌었어요. 다시 불러온 뒤 범위를 확인해 주세요."); }
 
     // hash 는 긴 글을 일정한 길이의 값으로 바꿔요. 같은 글을 넣으면 같은 값이 나와서 비교하기 편해요.
     private static String hash(String text) {
@@ -100,7 +105,7 @@ public class RepeatService {
     // Object... 는 값을 여러 개 받을 수 있다는 문법이에요. 글자 사이에 기호 하나만 두면 제목에도
     // 그 기호가 들어갈 수 있어요. 그래서 "공부"는 "2:공부"처럼 몇 칸인지 길이를 먼저 적어요.
     // Length-prefix each component (titles can contain delimiters). Never hash record.toString().
-    private static String digest(Object... values) {
+    static String digest(Object... values) {
         // var 는 오른쪽을 보고 자바가 자료형을 정해요. StringBuilder 는 글자를 이어 붙이는 도구예요.
         var b=new StringBuilder();
         // for 로 값을 하나씩 꺼내요. 값이 없으면(null) 길이 -1, 빈 글자라면 길이 0으로 구분해요.
@@ -110,7 +115,7 @@ public class RepeatService {
 
     // load 는 화면을 열 때와 실제로 고칠 때 모두 현재 상태를 읽는 곳이에요.
     // owner 는 로그인 회원 번호, id 는 선택한 일정 번호, write 는 변경을 앞두고 있는지예요.
-    private State load(Long owner, Long id, boolean write) {
+    State load(Long owner, Long id, boolean write) {
         // 조건 ? A : B 는 조건이 맞으면 A, 아니면 B 예요. 바꿀 때만 해당 일정 줄을 잠가요.
         // orElseThrow 는 찾는 값이 없으면 missing 이 만드는 예외를 던져서 여기서 멈추라는 뜻이에요.
         Schedule s=(write ? schedules.findByIdAndUserIdForUpdate(id,owner) : schedules.findByIdAndUserId(id,owner)).orElseThrow(RepeatService::missing);
@@ -126,7 +131,7 @@ public class RepeatService {
         var b=new StringBuilder("series:").append(key.get()).append(':').append(id);
         for (var x:members) b.append('/').append(x.schedule.getId()).append(':').append(x.schedule.getRevision());
         // indexOf 는 0부터 세요. 5개 중 세 번째를 골랐다면 5 - 2 = 3이 이번부터 끝까지의 수예요.
-        return new State(s,members,new View(ScheduleResponse.from(s),hash(b.toString()),pivot.frequency,pivot.untilDate,pivot.weekdays,
+        return new State(s,members,new View(ScheduleResponse.from(s, true),hash(b.toString()),pivot.frequency,pivot.untilDate,pivot.weekdays,
                 members.size(),members.size()-members.indexOf(pivot),pivot.slotDate));
     }
 
@@ -134,7 +139,7 @@ public class RepeatService {
     @Transactional(readOnly=true) public View view(Long owner,Long id) { return load(owner,id,false).view(); }
 
     // lock 은 생성과 변경의 첫 관문이에요. 요청 번호를 검사하고 같은 회원의 작업은 줄을 세워요.
-    private User lock(Long owner,String key) {
+    User lock(Long owner,String key) {
         // matches 는 글자가 주어진 모양과 맞는지 봐요. [a-f0-9]{8}은 a~f 또는 숫자가 여덟 칸이라는 뜻이에요.
         // 번호가 없거나 8-4-4-4-12칸 형태가 다르면 400으로 거절해요.
         if (key==null || !key.matches("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")) throw RepeatRule.bad("올바른 요청 번호가 필요합니다.");
@@ -143,7 +148,7 @@ public class RepeatService {
     }
 
     // earlier 는 이 회원의 같은 요청 번호로 남긴 처리 기록이 있는지 확인해요.
-    private Result earlier(Long owner,String key,String digest) {
+    Result earlier(Long owner,String key,String digest) {
         var old=receipts.findByOwnerIdAndRequestKey(owner,key);
         // 처음이면 null 을 돌려줘요. 호출한 쪽은 다음 단계로 넘어가요.
         if (old.isEmpty()) return null;
@@ -153,7 +158,7 @@ public class RepeatService {
     }
 
     // finish 는 모든 회차 처리가 끝나면 기록을 남겨요. n 은 이번에 처리한 수예요.
-    private Result finish(User owner,String key,String digest,int n) {
+    Result finish(User owner,String key,String digest,int n) {
         // 이미 100건이면 제일 오래된 기록을 찾아 지워요. ifPresent 는 값이 있을 때만 뒤의 일을 실행해요.
         if (receipts.countByOwnerId(owner.getId())>=100) receipts.findFirstByOwnerIdOrderByIdAsc(owner.getId()).ifPresent(receipts::delete);
         // 같은 번호로 다시 들어올 때 비교할 요약값과 건수를 저장하고 이번 결과도 돌려줘요.
@@ -176,7 +181,9 @@ public class RepeatService {
         // 4단계. 원본과 원하는 조건을 주면 plan 이 원본 날짜를 포함한 전체 날짜 목록을 만들어요.
         Schedule source=state.selected();
         var plan=RepeatRule.plan(source.getScheduleDate(),req.frequency(),req.until(),req.weekdays());
-        savePlan(owner, source, req.frequency(), plan);
+        var label = source.getOccurrenceLabel();
+        if (label == null) label = calendar.occurrenceLabelForDate(owner, source.getScheduleDate());
+        savePlan(owner, source, req.frequency(), plan, label);
         return finish(user,req.requestId(),fingerprint,plan.dates().size());
     }
 
@@ -189,33 +196,38 @@ public class RepeatService {
         catch (IllegalArgumentException e) { throw RepeatRule.bad("반복 주기를 확인해 주세요."); }
         var plan = RepeatRule.plan(input.date(), frequency, rule.until(), rule.weekdays());
         User user = lock(owner, key);
-        var details = input.details();
+        var details = input.details() == null ? new Schedule.Details(null, null, null, null, null) : input.details();
         String fingerprint = digest("register", input.date(), input.endDate(), input.startTime(), input.endTime(),
                 input.title(), input.remindMinutes(), input.privateToMe(), details.memo(), details.memoShared(),
-                details.address(), details.meetingUrl(), details.eventColor(), frequency, plan.until(), plan.weekdayText(), input.labelIds(),
-                details.customLabelName(), details.customLabelColor());
+                details.address(), details.meetingUrl(), details.eventColor(), frequency, plan.until(), plan.weekdayText());
+        var requested = rule.occurrenceLabel();
+        if (requested != null) {
+            fingerprint = digest(fingerprint, requested.labelId(), requested.customName(), requested.customColor());
+        }
         var previous = earlier(owner, key, fingerprint);
         var result = calendar.createSchedule(owner, input, key);
         // 같은 키의 다른 요청이나 만료된 영수증으로 기존 원본에 회차를 다시 붙이지 않아요.
         if (result.created() != (previous == null)) throw conflict();
         if (result.created()) {
-            savePlan(owner, result.schedule(), frequency, plan);
+            var label = requested == null ? calendar.occurrenceLabelForDate(owner, input.date())
+                    : calendar.resolveOccurrenceLabel(owner, requested);
+            savePlan(owner, result.schedule(), frequency, plan, label);
             finish(user, key, fingerprint, plan.dates().size());
         }
         return result;
     }
 
-    private void savePlan(Long owner, Schedule source, RepeatRule.Frequency frequency, RepeatRule.Plan plan) {
+    private void savePlan(Long owner, Schedule source, RepeatRule.Frequency frequency, RepeatRule.Plan plan,
+                          Schedule.OccurrenceLabel label) {
         // 첫날은 원래 있던 일정을 쓰고 다른 날만 새로 만들어요.
         for(LocalDate date:plan.dates()) {
             Schedule row=source;
             if(!date.equals(source.getScheduleDate())) {
                 // shift 로 시작일을 바꿔 일반 일정 추가 규칙을 적용해요. 하루 한도에 걸리면 앞선 작업도 취소돼요.
-                row=calendar.createSchedule(owner,shift(source,date,null,null).withLabels(source.getLabelIds()),null).schedule();
-                // 메모와 공개 여부, 주소, 회의 링크, 색도 옮겨요. 추가 알림과 초대는 여기서 복사하지 않아요.
-                row.applyDetails(new Schedule.Details(source.getMemo(),source.isMemoShared(),source.getAddress(),source.getMeetingUrl(),source.getEventColor(),
-                        source.getCustomLabelName(),source.getCustomLabelColor()));
+                row=calendar.createSchedule(owner,shift(source,date,null,null),null).schedule();
             }
+            row.setOccurrenceLabel(label);
+            calendar.fixReward(owner, row);
             // 원본에도 회차 표를 붙여요. 모든 회차의 묶음 번호는 원본의 id 로 같아요.
             slots.save(new RepeatSlot(row,source.getId(),date,frequency,plan));
         }
@@ -291,6 +303,8 @@ public class RepeatService {
             if(endDay!=null) endDay=moved.toLocalDate();
         }
         // 제목을 안 보냈으면 기존 제목을 쓰고 기본 알림과 나만 보기 설정도 그대로 담아요.
-        return new ScheduleInput(day,endDay,start,end,title==null?s.getTitle():title,s.getRemindMinutes(),s.isPrivateToMe());
+        var details = new Schedule.Details(s.getMemo(), s.isMemoShared(), s.getAddress(), s.getMeetingUrl(), s.getEventColor());
+        return new ScheduleInput(day, endDay, start, end, title == null ? s.getTitle() : title,
+                s.getRemindMinutes(), s.isPrivateToMe(), details);
     }
 }

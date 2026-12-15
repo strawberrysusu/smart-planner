@@ -5,8 +5,11 @@ import { api } from './api'
 import Kokedama from './Kokedama'
 import { ACCESSORY_NAMES } from './kokedamaNames'
 import { pendingRequest, type PendingRequest } from './requestIds'
+import BackLink from './ui/components/BackLink'
+import { tr } from './i18n'
 import type { AccessoryItem, Shop, ShopItem, SpoonStatus } from './types'
 
+// 아래 글자도 쓰는 자리에서 tr(NAMES[item])처럼 감싸요.
 const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', ...ACCESSORY_NAMES }
 const ABOUT: Record<ShopItem, string> = {
   WATER: '이끼풀에 주는 물 1회분이에요.',
@@ -46,7 +49,7 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
   }, [])
 
   async function buy(item: ShopItem) {
-    const name = NAMES[item]
+    const name = tr(NAMES[item])
     if (busy) return
     setAsking(null)
     attempt.current = pendingRequest(attempt.current, item)
@@ -62,7 +65,7 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
     attempt.current = null
     setShop(result.data)
     onSpoonsChange(result.data.spoons)
-    setStatus(`${name} 1개를 보관함에 넣었어요.`)
+    setStatus(tr('{0} 1개를 보관함에 넣었어요.', name))
   }
 
   const owned = shop?.products.filter((product) => product.owned > 0) ?? []
@@ -70,23 +73,21 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
     <>
       <div className="page-head">
         <div className="page-head-stack">
-          <button type="button" className="back-link" onClick={onBack}>
-            돌아가기
-          </button>
-          <h1>상점</h1>
+          <BackLink onClick={onBack} label={tr('돌아가기')} />
+          <h1>{tr('상점')}</h1>
         </div>
         <button type="button" className="btn-secondary" onClick={onOpenKokedama}>
-          이끼풀 보기
+          {tr('이끼풀 보기')}
         </button>
       </div>
-      <p className="sub">일정을 완료하고 모은 보상 스푼으로 이끼풀에 쓸 물건을 사요.</p>
+      <p className="sub">{tr('일정을 완료하고 모은 보상 스푼으로 이끼풀에 쓸 물건을 사요.')}</p>
 
       {error !== '' && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {shop === null && error === '' && <p className="sub">불러오는 중...</p>}
+      {shop === null && error === '' && <p className="sub">{tr('불러오는 중...')}</p>}
 
       {shop !== null && (
         <div className="goals">
@@ -95,7 +96,7 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
           </p>
           <section className="panel" aria-labelledby="shop-list-title">
             <h2 id="shop-list-title">
-              보상 스푼 <span className="shop-balance">{shop.spoons.balance}개</span>
+              {tr('보상 스푼')} <span className="shop-balance">{tr('{0}개##개수', shop.spoons.balance)}</span>
             </h2>
             <ul className="goal-list">
               {shop.products.map(({ item, price, complete }) => {
@@ -104,25 +105,25 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
                   <li key={item}>
                     {isAccessory(item) && <span className="shop-picture"><Kokedama small accessories={[item]} /></span>}
                     <div className="shop-item">
-                      <strong>{NAMES[item]}</strong>
-                      <p className="sub small">{ABOUT[item]}</p>
-                      {!complete && short > 0 && <p className="sub small">스푼이 {short}개 모자라요.</p>}
+                      <strong>{tr(NAMES[item])}</strong>
+                      <p className="sub small">{tr(ABOUT[item])}</p>
+                      {!complete && short > 0 && <p className="sub small">{tr('스푼이 {0}개 모자라요.', short)}</p>}
                     </div>
                     {/* 산 물건은 환불되지 않으니 한 번 더 물어봐요. 브라우저 확인 창은 막힌 곳이 있어 화면 안에서 물어요. */}
                     {asking === item ? (
-                      <div className="ask" role="group" aria-label={`${NAMES[item]} 1개를 ${price}스푼에 살까요?`}>
-                        <span>{price}스푼에 살까요?</span>
-                        <button type="button" className="btn-primary" autoFocus onClick={() => void buy(item)}>사기</button>
-                        <button type="button" className="btn-secondary" onClick={() => setAsking(null)}>취소</button>
+                      <div className="ask" role="group" aria-label={tr('{0} 1개를 {1}스푼에 살까요?', tr(NAMES[item]), price)}>
+                        <span>{tr('{0}스푼에 살까요?', price)}</span>
+                        <button type="button" className="btn-primary" autoFocus onClick={() => void buy(item)}>{tr('사기')}</button>
+                        <button type="button" className="btn-secondary" onClick={() => setAsking(null)}>{tr('취소')}</button>
                       </div>
                     ) : <button
                       type="button"
                       className="btn-secondary"
-                      aria-label={complete ? `${NAMES[item]} 이미 샀어요` : `${NAMES[item]} ${price}스푼에 사기`}
+                      aria-label={complete ? tr('{0} 이미 샀어요', tr(NAMES[item])) : tr('{0} {1}스푼에 사기', tr(NAMES[item]), price)}
                       disabled={busy || complete || short > 0}
                       onClick={() => setAsking(item)}
                     >
-                      {complete ? '샀어요' : `${price}스푼`}
+                      {complete ? tr('샀어요') : tr('{0}스푼', price)}
                     </button>}
                   </li>
                 )
@@ -131,20 +132,20 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
           </section>
 
           <section className="panel" aria-labelledby="shop-owned-title">
-            <h2 id="shop-owned-title">보관함</h2>
+            <h2 id="shop-owned-title">{tr('보관함##상점')}</h2>
             {owned.length === 0 ? (
-              <p className="sub small">쓰지 않은 물건이 없어요.</p>
+              <p className="sub small">{tr('쓰지 않은 물건이 없어요.')}</p>
             ) : (
               <ul className="goal-list">
                 {owned.map(({ item, owned: count }) => (
                   <li key={item}>
-                    <span className="goal-check">{NAMES[item]}</span>
-                    <span>{count}개</span>
+                    <span className="goal-check">{tr(NAMES[item])}</span>
+                    <span>{tr('{0}개##개수', count)}</span>
                   </li>
                 ))}
               </ul>
             )}
-            <p className="sub small">남은 스푼과 쓰지 않은 물건은 매월 1일에 사라져요.</p>
+            <p className="sub small">{tr('남은 스푼과 쓰지 않은 물건은 매월 1일에 사라져요.')}</p>
           </section>
         </div>
       )}

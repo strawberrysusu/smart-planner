@@ -18,6 +18,7 @@ import { ANSWER_DRAFT, loadDraft, removeDraft, saveDraft } from './drafts'
 import { countLetters, letterLimit } from './letters'
 import { clockText, durationText, PRACTICE_SECONDS, restoreAnswerDraft, secondsLeft } from './practice'
 import type { InterviewData, InterviewQuestion } from './types'
+import { tr } from './i18n'
 
 // 부모인 InterviewPage가 질문 정보와 함께 넘겨주는 함수들이에요. on으로 시작하는 이름은
 // 여기서 일어난 일을 부모에게 알리는 데 써요. 예를 들어 onUpdated(질문)는 목록의 같은 줄을 갱신해요.
@@ -76,9 +77,9 @@ function InterviewPractice({
   // 판이 바뀌어 따로 보여 줄 글이 있으면 'changed', 알릴 일이 없으면 빈 안내를 보여 줘요.
   const [answerStatus, setAnswerStatus] = useState(
     restored.restored === 'same'
-      ? '저장하지 않고 두었던 글을 다시 불러왔어요. 확인한 뒤 "답 저장"을 눌러 주세요.'
+      ? tr('저장하지 않고 두었던 글을 다시 불러왔어요. 확인한 뒤 "답 저장"을 눌러 주세요.')
       : restored.restored === 'changed'
-        ? '쓰다 둔 글을 다시 불러왔어요. 그사이 다른 곳에서 답이 저장되어서 아래 상자에 넣어 두었어요.'
+        ? tr('쓰다 둔 글을 다시 불러왔어요. 그사이 다른 곳에서 답이 저장되어서 아래 상자에 넣어 두었어요.')
         : '',
   )
   // 이 칸이 아직 화면에 있는지. 저장 답이 늦게 와서 그사이 칸이 닫혔으면(다른 질문을 펼침),
@@ -103,7 +104,7 @@ function InterviewPractice({
       const saved = result.data
       if (result.ok && saved !== null) {
         onUpdated(saved)
-        setPracticeStatus(`${prefix}연습을 적어 두었어요. 이 질문은 지금까지 ${saved.practiceCount}번 연습했어요.`)
+        setPracticeStatus(tr('{0}연습을 적어 두었어요. 이 질문은 지금까지 {1}번 연습했어요.', prefix, saved.practiceCount))
         return
       }
       setPracticeError(result.message)
@@ -132,7 +133,7 @@ function InterviewPractice({
         window.clearInterval(id)
         setStartedAt(null)
         onPracticingChange(false)
-        record('시간이 다 됐어요. ')
+        record(tr('시간이 다 됐어요. '))
       }
     }, 250)
     return () => {
@@ -195,8 +196,8 @@ function InterviewPractice({
       setUnsaved(kept)
       setAnswerStatus(
         typed
-          ? '다른 곳에서 저장한 최신 답을 불러왔어요. 쓰던 글은 아래 상자에 남겨 두었어요.'
-          : '다른 곳에서 저장한 최신 답을 불러왔어요.',
+          ? tr('다른 곳에서 저장한 최신 답을 불러왔어요. 쓰던 글은 아래 상자에 남겨 두었어요.')
+          : tr('다른 곳에서 저장한 최신 답을 불러왔어요.'),
       )
     }
   }
@@ -223,7 +224,7 @@ function InterviewPractice({
   function cancel() {
     setStartedAt(null)
     onPracticingChange(false)
-    setPracticeStatus('연습을 멈췄어요. 이번 연습은 세지 않아요.')
+    setPracticeStatus(tr('연습을 멈췄어요. 이번 연습은 세지 않아요.'))
   }
 
   // 글을 고칠 때마다 입력 상태를 바꾸고 이전에 띄운 '저장했어요'를 지워요. 지금 글은 새 글이니까요.
@@ -237,7 +238,7 @@ function InterviewPractice({
   async function saveAnswer(event: { preventDefault: () => void }) {
     event.preventDefault()
     if (countLetters(draft) > answerMax) {
-      setAnswerError(`답은 ${answerMax}자까지 쓸 수 있어요.`)
+      setAnswerError(tr('답은 {0}자까지 쓸 수 있어요.', answerMax))
       return
     }
     // sent는 제출한 순간의 글이에요. 답을 기다리기 시작하면 saving으로 입력과 중복 저장 버튼을 잠가요.
@@ -280,7 +281,7 @@ function InterviewPractice({
       // 탭에 맡겨 둔 글은 위의 useEffect 가 지운다
       setBase({ answer: saved.answer, revision: saved.answerRevision })
       setDraft(saved.answer)
-      setAnswerStatus(saved.answer === '' ? '답을 지웠어요.' : '답을 저장했어요.')
+      setAnswerStatus(saved.answer === '' ? tr('답을 지웠어요.') : tr('답을 저장했어요.'))
     } else if (!alive.current) {
       // 칸이 이미 닫혔다 (넘어갈 때 "저장하지 않고 넘어갈까요?"에 그렇다고 했거나, 로그인이 풀려 로그인 화면으로 갔다).
       // 쓰던 글은 탭에 맡겨 둔 그대로 남는다. 같은 계정으로 이 질문을 다시 열면 되살아난다
@@ -338,9 +339,9 @@ function InterviewPractice({
   // 시계의 숫자 표시는 clockText에서 만들고, 답의 글자 수와 저장 버튼 상태는 위 계산을 사용해요.
   return (
     <div className="practice">
-      <section className="practice-timer" aria-label="시간 재며 연습하기">
-        <p className="sub small">시간을 정하고 소리 내어 답해 보세요. 다 말했거나 시간이 끝나면 연습 한 번으로 적어 둬요.</p>
-        <div className="segmented three" role="radiogroup" aria-label="연습 시간">
+      <section className="practice-timer" aria-label={tr('시간 재며 연습하기')}>
+        <p className="sub small">{tr('시간을 정하고 소리 내어 답해 보세요. 다 말했거나 시간이 끝나면 연습 한 번으로 적어 둬요.')}</p>
+        <div className="segmented three" role="radiogroup" aria-label={tr('연습 시간')}>
           {PRACTICE_SECONDS.map((choice) => (
             <label key={choice} className={choice === seconds ? 'segment on' : 'segment'}>
               <input
@@ -363,15 +364,15 @@ function InterviewPractice({
           {running ? (
             <>
               <button type="button" className="btn-primary" onClick={finish}>
-                다 말했어요
+                {tr('다 말했어요')}
               </button>
               <button type="button" className="btn-secondary" onClick={cancel}>
-                그만두기
+                {tr('그만두기')}
               </button>
             </>
           ) : (
             <button type="button" className="btn-primary" disabled={busy} onClick={start}>
-              연습 시작 ({durationText(seconds)})
+              {tr('연습 시작 ({0})', durationText(seconds))}
             </button>
           )}
         </div>
@@ -388,27 +389,26 @@ function InterviewPractice({
       {/* 연습하는 동안에는 적어 둔 답을 가린다 (보고 읽지 않고 말해 보게). 가리기만 하므로 쓰던 글은 그대로 남는다 */}
       <form className="answer-form" onSubmit={saveAnswer} noValidate hidden={running}>
         <label>
-          내 답 (적어 두면 다음에 다시 볼 수 있어요)
+          {tr('내 답 (적어 두면 다음에 다시 볼 수 있어요)')}
           <textarea value={draft} rows={8} disabled={saving} {...letterLimit(draft, answerMax, changeDraft)} />
         </label>
         <p className={tooLong ? 'counter over' : 'counter'}>
-          {letters} / {answerMax}자
+          {tr('{0} / {1}자', letters, answerMax)}
         </p>
-        {draft !== base.answer && !saving && <p className="sub small">아직 저장하지 않은 글이 있어요.</p>}
+        {draft !== base.answer && !saving && <p className="sub small">{tr('아직 저장하지 않은 글이 있어요.')}</p>}
 
         {unsaved !== null && (
           <div className="unsaved-box">
             <p className="small">
-              저장하지 못한 내 글이에요. 다른 곳에서 저장한 최신 답을 위 칸에 불러왔어요. 내 글이 맞다면 "답 칸에 다시 넣기"를 누른
-              뒤 저장해 주세요.
+              {tr('저장하지 못한 내 글이에요. 다른 곳에서 저장한 최신 답을 위 칸에 불러왔어요. 내 글이 맞다면 "답 칸에 다시 넣기"를 누른 뒤 저장해 주세요.')}
             </p>
-            <textarea value={unsaved} rows={4} readOnly aria-label="저장하지 못한 내 글" />
+            <textarea value={unsaved} rows={4} readOnly aria-label={tr('저장하지 못한 내 글')} />
             <div className="button-row">
               <button type="button" className="btn-secondary" disabled={saving} onClick={restoreUnsaved}>
-                답 칸에 다시 넣기
+                {tr('답 칸에 다시 넣기')}
               </button>
               <button type="button" className="text-button" disabled={saving} onClick={dropUnsaved}>
-                버리기
+                {tr('버리기')}
               </button>
             </div>
           </div>
@@ -424,10 +424,10 @@ function InterviewPractice({
         </p>
         <div className="button-row">
           <button type="submit" className="btn-primary" disabled={busy || draft === base.answer || tooLong}>
-            답 저장
+            {tr('답 저장')}
           </button>
           <button type="button" className="text-button danger" disabled={busy} onClick={onDelete}>
-            이 질문 지우기
+            {tr('이 질문 지우기')}
           </button>
         </div>
       </form>

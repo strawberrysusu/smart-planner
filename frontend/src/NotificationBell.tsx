@@ -13,7 +13,8 @@
 
 // import로 React 도구를 가져와요. NotificationItem은 알림 한 건, NotificationList는
 // items라는 목록과 unreadCount라는 안 읽은 개수를 담은 서버 응답의 모양이에요.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useSettingsPreferences } from './settingsPreferences'
 import { api, getCurrentUserId } from './api'
 import { ddayBadgeClass } from './dday'
 import { shortDateTime } from './dates'
@@ -27,6 +28,7 @@ import {
 } from './ui/data/taskDeadlines'
 import { readLegacyBoard } from './ui/data/serverTasks'
 import type { NotificationItem, NotificationList } from './types'
+import { tr, trServer } from './i18n'
 
 // 안 읽은 알림 수를 다시 받아 오는 간격 (60초)
 // 60_000은 읽기 편하게 구분한 60000밀리초예요. 1000밀리초가 1초예요.
@@ -35,6 +37,11 @@ const REFRESH_MS = 60_000
 // 화면 오른쪽 위의 종 버튼. 안 읽은 알림 수를 보여 주고, 누르면 알림 목록(안 읽은 것 먼저, 최대 30개)이 열린다.
 // 로그인한 동안 60초마다 서버에 다시 묻는다. 다른 탭을 보고 있거나 창을 내려 두었을 때는 묻지 않는다
 function NotificationBell() {
+  const { preferences } = useSettingsPreferences()
+  return preferences.appNotifications ? <ActiveNotificationBell /> : null
+}
+
+function ActiveNotificationBell() {
   // useState는 React가 기억하는 값과 바꾸는 함수를 줘요. setUnread(3)을 부르면
   // 다음에 그리는 화면에서 unread는 3이에요. open은 종의 목록이 열렸는지 기억해요.
   const [unread, setUnread] = useState(0)
@@ -56,6 +63,7 @@ function NotificationBell() {
   const buttonRef = useRef<HTMLButtonElement>(null)
   // 목록을 열고 닫을 때마다 1씩 늘어나는 번호. 닫았다가 다시 열었을 때 앞서 보낸 요청의 답이 늦게 와도 무시하려고 쓴다
   const openCount = useRef(0)
+  useLayoutEffect(() => () => { openCount.current += 1 }, [])
   // 안 읽은 수를 바꾸는 요청(1분 조회, 목록 받기, 읽음 처리)의 순서표. 먼저 보낸 요청의 답이 늦게 와서 더 새 숫자를 덮지 않게 한다
   const unreadOrder = useRef(createLatest())
   // 열린 목록의 내용을 바꾸는 답(열 때 받은 목록, 열려 있는 동안 1분 조회가 받은 목록)의 순서표. 늦게 온 예전 목록이 새 목록을 덮지 않게 한다
@@ -114,7 +122,7 @@ function NotificationBell() {
   // 서버에 닿지 못할 때만 기기에 남아 있는 할 일로 마감을 대신 보여 줘요.
   // 서버에 닿지 못했는지와 종이 열렸는지는 ref로도 기억해, 60초 조회가 이 함수를 바로 부를 수 있게 해요.
   const openRef = useRef(false)
-  openRef.current = open
+  useLayoutEffect(() => { openRef.current = open }, [open])
   const serverFailedRef = useRef(false)
   const markServerFailed = useCallback((failed: boolean) => {
     serverFailedRef.current = failed
@@ -130,7 +138,7 @@ function NotificationBell() {
     const localTasks = userId === null ? [] : readLegacyBoard(userId).tasks
     const next = upcomingTaskDeadlines(localTasks)
     setDeadlines(next)
-    if (openRef.current) {
+    if (openRef.current && document.visibilityState === 'visible') {
       markTaskDeadlinesSeen(next)
       setTaskUnread(0)
     } else {
@@ -305,7 +313,7 @@ function NotificationBell() {
         type="button"
         className="icon-button bell-button"
         data-long-count={totalUnread >= 1000 || undefined}
-        aria-label={totalUnread > 0 ? `알림, 안 읽은 알림 ${totalUnread}개` : '알림'}
+        aria-label={totalUnread > 0 ? tr('알림, 안 읽은 알림 {0}개', totalUnread) : tr('알림')}
         aria-expanded={open}
         aria-controls="notification-panel"
         onClick={toggle}
@@ -322,20 +330,20 @@ function NotificationBell() {
       </button>
 
       {open && (
-        <section id="notification-panel" className="bell-panel" aria-label="알림 목록">
-          <h2>알림</h2>
+        <section id="notification-panel" className="bell-panel" aria-label={tr('알림 목록')}>
+          <h2>{tr('알림')}</h2>
           {/* 서버 알림을 받지 못할 때만, 기기에 남아 있는 할 일로 마감을 대신 보여 줘요 */}
           {serverFailed && deadlines.length > 0 && (
             <div className="flex flex-col gap-1">
               <h3 className="m-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                할 일 마감
+                {tr('할 일 마감')}
               </h3>
               <ul className="bell-list">
                 {deadlines.map((deadline) => (
                   <li key={deadline.key}>
                     <span className="bell-message">
                       <span
-                        className={`inline-flex items-center rounded-full px-1.5 py-0.5 mr-1.5 font-mono text-[11px] font-semibold align-middle ${ddayBadgeClass(
+                        className={`inline-flex items-center rounded-full px-1.5 py-0.5 mr-1.5 font-mono text-[0.6875rem] font-semibold align-middle ${ddayBadgeClass(
                           deadline.tone,
                         )}`}
                       >
@@ -354,23 +362,23 @@ function NotificationBell() {
               {error}
             </p>
           )}
-          {items === null && error === '' && <p className="sub small">불러오는 중...</p>}
+          {items === null && error === '' && <p className="sub small">{tr('불러오는 중...')}</p>}
           {items !== null && items.length === 0 && deadlines.length === 0 && (
             <p className="sub small">
-              아직 알림이 없어요. 일정을 넣을 때 알림을 고르면 그 시각에, 마감이 가까운 할 일이 있으면 여기에 떠요.
+              {tr('아직 알림이 없어요. 일정을 넣을 때 알림을 고르면 그 시각에, 마감이 가까운 할 일이 있으면 여기에 떠요.')}
             </p>
           )}
           {/* 목록에 다 들지 못한 안 읽은 알림이 남아 있으면 알려 준다 (닫았다 다시 열면 맨 위에 보인다) */}
           {items !== null && left > 0 && (
-            <p className="sub small">아직 못 본 알림이 {left}개 더 있어요. 닫았다가 다시 열면 보여요.</p>
+            <p className="sub small">{tr('아직 못 본 알림이 {0}개 더 있어요. 닫았다가 다시 열면 보여요.', left)}</p>
           )}
           {items !== null && items.length > 0 && (
             <ul className="bell-list">
               {items.map((item) => (
                 <li key={item.id} className={item.read ? undefined : 'unread'}>
                   <span className="bell-message">
-                    {!item.read && <span className="visually-hidden">새 알림: </span>}
-                    {item.message}
+                    {!item.read && <span className="visually-hidden">{tr('새 알림: ')}</span>}
+                    {trServer(item.message)}
                   </span>
                   <span className="bell-time">{shortDateTime(item.createdAt)}</span>
                 </li>

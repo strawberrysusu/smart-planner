@@ -167,3 +167,20 @@ test('재요청은 60초 이후, 재발급 시 번호 초기화, 10분 경과 �
   assert.ok(button('비밀번호 변경').disabled)
   assert.equal(calls.length, 3)
 })
+
+test('이메일 변경 후 같은 유효 요청만 다시 열고 비밀 입력과 추가 발송은 남기지 않는다', async () => {
+  let now = originalNow()
+  Date.now = () => now
+  const resume = '인증번호 입력으로 돌아가기'
+  await mount(enabled(), sent())
+  await click('인증번호 받기'); await fill(); await click('이메일 변경')
+  await type('email','another@example.test')
+  assert.ok(!dialog().textContent.includes(resume))
+  await type('email',email)
+  await click(resume)
+  assert.ok(doc.activeElement === input('code'))
+  for (const name of ['code','newPassword','repeat']) assert.equal(input(name).value,'')
+  await click('이메일 변경'); now += 601000
+  await click(resume)
+  assert.ok(input('email')); assert.ok(!input('code')); assert.equal(calls.length,2)
+})

@@ -10,9 +10,10 @@
 // import type은 값의 모양만 빌려오고, import로 가져온 함수는 아래에서 실제로 실행해요.
 
 import { OTHER_ID } from '../../dayLabelChoices'
+import { trPreset } from '../../i18n'
 import { estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
 import type { CalendarEvent } from '../types/calendar'
-import type { DayLabel, Label, ScheduleDetails } from '../../types'
+import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails, TeamSchedule } from '../../types'
 import { minutesToTime, safeMeetingUrl, timeToMinutes } from '../utils/calendarUtils'
 
 // 서버가 준 일정·라벨을 heart-calendar 모양(CalendarEvent)으로 옮기는 도구.
@@ -22,6 +23,8 @@ import { minutesToTime, safeMeetingUrl, timeToMinutes } from '../utils/calendarU
 // &는 양쪽의 조건을 모두 만족한다는 뜻이에요. ScheduleDetails의 메모·장소 등도 가져올 수 있어요.
 // 예를 들어 id?는 이 칸을 빼도 된다는 뜻이고 number | null은 숫자 또는 값 없음이에요.
 export type EventSource = ScheduleDetails & {
+  occurrenceLabel?: OccurrenceLabel | null
+  recurring?: boolean
   id?: number | null
   date: string
   endDate?: string | null
@@ -30,10 +33,6 @@ export type EventSource = ScheduleDetails & {
   title: string
   privateToMe: boolean
   remindMinutes?: number | null
-  labelIds?: number[]
-  customLabelName?: string | null
-  customLabelColor?: string | null
-  labelId?: number | null // 팀 달력에서 오는 일정의 라벨 번호
   completed?: boolean
   spoonReward?: number
 }
@@ -47,7 +46,8 @@ function customDayLabel(day: DayLabel, base?: Label) {
   if (!name && !color) return undefined
   return {
     id: day.labelId,
-    name: name || base?.name || OTHER_LABEL.name,
+    // 직접 적은 이름은 그대로, 이름 없이 색만 바꿨다면 원래 라벨 이름을 고른 언어로 보여 줘요.
+    name: name || trPreset(base?.name || OTHER_LABEL.name),
     color: color || base?.color || OTHER_LABEL.color,
     isCustom: true,
   }
@@ -67,21 +67,10 @@ export function labelOn(
   return base && (customDayLabel(day, base) ?? base)
 }
 
-// 일정 하나의 라벨. 일정에 따로 정한 라벨이 먼저이고, 없거나 지워졌으면 시작 날짜의 라벨을 따라가요.
-export function labelForSchedule(
-  labels: Label[],
-  dayLabels: DayLabel[],
-  schedule: EventSource,
-  scope: 'personal' | 'team' = 'personal'
-): (Label & { isCustom?: boolean }) | undefined {
-  if (scope === 'team') {
-    if (schedule.labelId === OTHER_ID) return OTHER_LABEL
-    return labels.find((l) => l.id === schedule.labelId) ?? labelOn(labels, dayLabels, schedule.date, scope)
-  }
-  if (schedule.customLabelName) {
-    return { id: OTHER_ID, name: schedule.customLabelName, color: schedule.customLabelColor ?? 'gray', isCustom: true }
-  }
-  return labels.find((l) => schedule.labelIds?.includes(l.id)) ?? labelOn(labels, dayLabels, schedule.date)
+// 팀 달력의 일정 라벨. 일정에 따로 정한 라벨이 먼저이고, 없거나 지워졌으면 시작 날짜의 라벨을 따라가요.
+export function labelForTeam(member: Pick<MemberMonth, 'labels' | 'dayLabels'>, schedule: Pick<TeamSchedule, 'date' | 'labelId'>) {
+  if (schedule.labelId === OTHER_ID) return OTHER_LABEL
+  return member.labels.find((l) => l.id === schedule.labelId) ?? labelOn(member.labels, member.dayLabels, schedule.date, 'team')
 }
 
 // 날짜 목록을 받으면 일정이 없는 날에도 배지를 보여 줘요. 빈 배열은 필터로 모두 숨긴 경우예요.
@@ -95,7 +84,7 @@ export function customLabelsByDate(events: CalendarEvent[], dayLabels?: DayLabel
     }
   } else {
     for (const ev of events) {
-      if (ev.customLabelName) badges.set(ev.date, { name: ev.customLabelName, color: ev.customLabelColor ?? 'gray' })
+      if (!ev.occurrenceLabel && ev.customLabelName) badges.set(ev.date, { name: ev.customLabelName, color: ev.customLabelColor ?? 'gray' })
     }
   }
   return badges
@@ -110,7 +99,9 @@ export function makeEvent(
   label: { id: number; color: string; name?: string; isCustom?: boolean } | undefined,
   memberId: string,
   notes: Record<string, string>,
-  eventId: string
+  eventId: string,
+  normalizeLabelId?: (id: number) => number,
+  labels?: Label[]
 ): CalendarEvent {
   // 두 시각이 모두 맞을 때에만 종일이에요. &&는 양쪽 조건을 모두 만족해야 해요.
   const isAllDay = schedule.startTime === '00:00' && schedule.endTime === '23:59'
@@ -122,6 +113,21 @@ export function makeEvent(
   const hidden = schedule.id === null || schedule.id === undefined
   // 개인 라벨이 실수로 팀 카드에 넘어와도 이름, 색, 아이콘, 부담 계산에 남기지 않아요.
   const personal = !hidden && eventId === 's-' + schedule.id
+  const sourceLabel = personal ? schedule.occurrenceLabel : undefined
+  let occurrenceLabel = sourceLabel && normalizeLabelId
+    ? { ...sourceLabel, labelId: normalizeLabelId(sourceLabel.labelId) }
+    : sourceLabel
+  // 반복하지 않는 일정은 내 라벨 목록의 지금 이름과 색을 써요. 라벨을 지웠다면 다시 시작 날짜의 라벨을 따라가요.
+  // 반복 회차는 저장할 때의 이름과 색을 그대로 써요.
+  if (occurrenceLabel && labels && !schedule.recurring && occurrenceLabel.labelId !== OTHER_ID) {
+    const id = occurrenceLabel.labelId
+    const live = labels.find((l) => l.id === id)
+    occurrenceLabel = live ? { labelId: id, customName: trPreset(live.name), customColor: live.color } : null
+    if (live) label = live
+  } else if (occurrenceLabel) {
+    const { labelId, customName, customColor } = occurrenceLabel
+    label = { id: labelId, name: customName, color: customColor, isCustom: true }
+  }
   if (!personal && (label?.isCustom || label?.id === OTHER_ID)) {
     label = label.id === OTHER_ID ? OTHER_LABEL : undefined
   }
@@ -133,7 +139,9 @@ export function makeEvent(
   // 새 객체를 만들어 돌려줘요. 예를 들어 아래의 endTime, 한 단어는 endTime: endTime, 과 같은 뜻이에요.
   return {
     id: eventId,
-    title: schedule.title,
+    ...(occurrenceLabel !== undefined && { occurrenceLabel }),
+    // 팀원의 비공개 일정은 서버가 제목 대신 '비공개 일정'을 보내요.
+    title: hidden ? trPreset(schedule.title) : schedule.title,
     date: schedule.date,
     endDate: schedule.endDate ?? null,
     // 원래 종료 미정이던 일정을 수정할 때 임의로 1시간짜리로 저장하지 않도록 원본도 따로 보관해요.
@@ -159,9 +167,6 @@ export function makeEvent(
     eventColor,
     privateToMe: schedule.privateToMe,
     remindMinutes: schedule.remindMinutes ?? null,
-    // 따로 정한 라벨이 있으면 수정할 때 그날의 날짜 라벨로 덮지 않아요.
-    ownLabel: personal && Boolean(schedule.customLabelName || (label && schedule.labelIds?.includes(label.id))),
-    // 일정 라벨과 완료, 보상 스푼은 내 달력에만 있어요. 팀 달력의 응답에는 들어오지 않아요.
-    ...(personal && { labelIds: schedule.labelIds, completed: schedule.completed, spoonReward: schedule.spoonReward }),
+    ...(personal && { completed: schedule.completed, spoonReward: schedule.spoonReward }),
   }
 }

@@ -7,6 +7,13 @@ export function weekEdge(week: string[], month: string) {
   return dates.length ? { month: dates[0].slice(0, 7), first: dates[0], last: dates[dates.length - 1] } : null
 }
 
+export function displayEdge(week: string[] | null, month: string, westOfSeoul: boolean) {
+  if (!westOfSeoul) return week ? weekEdge(week, month) : null
+  if (week) return weekEdge([...week, addDays(week[week.length - 1], 1)], month)
+  const next = addDays(month + '-01', 31).slice(0, 7) + '-01'
+  return weekEdge([next], month)
+}
+
 type Edge = NonNullable<ReturnType<typeof weekEdge>>
 function lastOccupied(s: TeamSchedule) {
   if (s.endDate && s.endDate > s.date) return s.endTime === '00:00' ? addDays(s.endDate, -1) : s.endDate

@@ -52,13 +52,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 // 목록과 비교 도구
-import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
-import java.util.stream.Collectors;
 
 // 일정 색 목록(Label.COLORS)과 응답 번호 이름표
-import com.planner.common.Letters;
 import com.planner.label.Label;
 import org.springframework.http.HttpStatus;
 
@@ -101,9 +98,6 @@ import jakarta.persistence.UniqueConstraint;
 public class Schedule {
 
     public static final int REQUEST_ID_MAX = 64;
-
-    // 라벨 번호(최대 19자리)를 한 회원의 최대 라벨 수만큼 쉼표로 이어도 들어가는 길이
-    public static final int LABEL_IDS_MAX = Label.MAX_PER_USER * 20;
 
     public static final List<Integer> REMIND_CHOICES = List.of(5, 10, 30, 60, 1440);
 
@@ -177,40 +171,28 @@ public class Schedule {
     @Column(length = 10)
     private String eventColor;
 
-    // 이 일정에 붙인 라벨 번호들 (예: "3,7"). 날짜에 붙이는 라벨(day_labels)과는 따로다.
-    // 라벨이 지워지면 번호만 남고 화면에는 보이지 않는다. 보상은 아래에 따로 적어 두어 바뀌지 않는다
-    @Column(length = LABEL_IDS_MAX)
-    private String labelIds;
-
-    // 완료하면 줄 스푼. 만들 때(라벨을 바꿨으면 그때) 정한 값이라 나중에 라벨의 보상을 바꿔도 그대로다
+    // 완료하면 줄 스푼과, 그 스푼을 정한 라벨의 번호. 만들 때(라벨을 바꿨으면 그때) 정한 값이라
+    // 나중에 라벨의 보상을 바꿔도 그대로다
     private Integer spoonReward;
+    private Long spoonLabelId;
 
     // 완료한 시각. 비어 있으면(null) 아직 완료하지 않은 일정이다
     private LocalDateTime completedAt;
 
-    // 이 일정에만 붙인 '기타' 라벨의 이름과 색. 없으면 둘 다 비워 둔다 (완료 보상은 없다)
-    @Column(length = 20)
-    private String customLabelName;
-    @Column(length = 10)
-    private String customLabelColor;
-
-    public List<Long> getLabelIds() {
-        if (labelIds == null || labelIds.isEmpty()) {
-            return List.of();
-        }
-        return Arrays.stream(labelIds.split(",")).map(Long::valueOf).toList();
-    }
-
     public int getSpoonReward() {
         return spoonReward == null ? 0 : spoonReward;
+    }
+
+    public Long getSpoonLabelId() {
+        return spoonLabelId;
     }
 
     public boolean isCompleted() {
         return completedAt != null;
     }
 
-    public void changeLabels(List<Long> ids, int spoonReward) {
-        this.labelIds = ids.isEmpty() ? null : ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+    public void changeReward(Long labelId, int spoonReward) {
+        this.spoonLabelId = labelId;
         this.spoonReward = spoonReward;
     }
 
@@ -220,12 +202,27 @@ public class Schedule {
         this.revision = getRevision() + 1;
     }
 
-    public record Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor,
-            String customLabelName, String customLabelColor) {
-        // 일정 전용 '기타' 라벨을 말하지 않은 모양이에요. null 은 "건드리지 않음"이라는 뜻이에요.
-        public Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor) {
-            this(memo, memoShared, address, meetingUrl, eventColor, null, null);
-        }
+    @Column(name = "occurrence_label_id")
+    private Long occurrenceLabelId;
+    @Column(name = "occurrence_label_name", length = 20)
+    private String occurrenceLabelName;
+    @Column(name = "occurrence_label_color", length = 20)
+    private String occurrenceLabelColor;
+
+    public record OccurrenceLabel(Long labelId, String customName, String customColor) {}
+
+    public OccurrenceLabel getOccurrenceLabel() {
+        return occurrenceLabelId == null ? null
+                : new OccurrenceLabel(occurrenceLabelId, occurrenceLabelName, occurrenceLabelColor);
+    }
+
+    public void setOccurrenceLabel(OccurrenceLabel label) {
+        occurrenceLabelId = label == null ? null : label.labelId();
+        occurrenceLabelName = label == null ? null : label.customName();
+        occurrenceLabelColor = label == null ? null : label.customColor();
+    }
+
+    public record Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor) {
         // (문법) record 안에서 이름만 쓰고 괄호가 없는 이 블록(압축 생성자)은, 값을 칸에 넣기 전에 한 번 검사하는 자리예요.
         // 한 칸이라도 규칙을 어기면 CalendarRuleException 으로 400(보낸 내용이 잘못됐다는 응답 번호)을 보내요.
         // 1단계. 글자 수를 검사하고 앞뒤 빈칸을 잘라 내요 (bounded 메서드).
@@ -240,16 +237,6 @@ public class Schedule {
             // 3단계. 색이 있으면 Label.COLORS 에 있는 색이어야 해요. 목록에 없는 이름이면 거부해요.
             if (eventColor != null && !eventColor.isEmpty() && !Label.COLORS.contains(eventColor)) {
                 throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "일정 색상을 다시 골라 주세요.");
-            }
-            if (customLabelName != null && !customLabelName.isEmpty()) {
-                customLabelName = Letters.clean(customLabelName);
-                if (!Letters.hasVisible(customLabelName) || Letters.count(customLabelName) > Label.NAME_MAX) {
-                    throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
-                            "기타 이름을 1~" + Label.NAME_MAX + "자로 입력해 주세요.");
-                }
-                if (customLabelColor == null || !Label.COLORS.contains(customLabelColor)) {
-                    throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "색을 다시 골라 주세요.");
-                }
             }
         }
         // 글자 수를 검사하는 도우미예요. null 이면 그대로 null 을 돌려줘서 "건드리지 않음"을 지켜요.
@@ -304,11 +291,6 @@ public class Schedule {
         if (patch.address() != null) address = emptyToNull(patch.address());
         if (patch.meetingUrl() != null) meetingUrl = emptyToNull(patch.meetingUrl());
         if (patch.eventColor() != null) eventColor = emptyToNull(patch.eventColor());
-        // 이름과 색은 늘 함께 바뀌어요. 이름이 비어 있으면 '기타' 라벨을 떼요.
-        if (patch.customLabelName() != null) {
-            customLabelName = emptyToNull(patch.customLabelName());
-            customLabelColor = customLabelName == null ? null : patch.customLabelColor();
-        }
         // 메모가 없으면 팀원에게 공유할 메모도 없으니 공유 표시를 끈다.
         if (memo == null) memoShared = false;
     }
@@ -323,8 +305,6 @@ public class Schedule {
     public String getAddress() { return address; }
     public String getMeetingUrl() { return meetingUrl; }
     public String getEventColor() { return eventColor; }
-    public String getCustomLabelName() { return customLabelName; }
-    public String getCustomLabelColor() { return customLabelColor; }
 
     // 판 번호. 고칠 때마다 1씩 늘어난다. 화면은 받은 판 번호를 고치기·지우기 요청에 같이 보내고,
     // 서버는 지금 판 번호와 다르면(다른 탭·다른 기기에서 그사이 고침) 아무것도 바꾸지 않고 409 로 답한다.

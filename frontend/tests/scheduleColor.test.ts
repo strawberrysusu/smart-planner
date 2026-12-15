@@ -62,3 +62,43 @@ for (const { name, text } of COLOR_CHOICES) {
     }
   })
 }
+
+test('일정에 정한 라벨이 먼저이고, 지운 라벨이면 날짜 라벨을 따라간다', async () => {
+  const { labelForTeam } = await vite.ssrLoadModule('/src/ui/data/serverEvents.ts')
+  const labels = [{ id: 3, name: '과제', color: 'purple' }, { id: 5, name: '새 이름', color: 'blue' }]
+  const show = (labelId: number, extra = {}) => makeEvent(
+    { ...source, id: 1, occurrenceLabel: { labelId, customName: '옛 이름', customColor: 'teal' }, ...extra },
+    labels[0], '1', {}, 's-1', undefined, labels)
+  assert.deepEqual([show(5).calendarId, show(5).occurrenceLabel.customName, show(5).customLabelName], ['5', '새 이름', undefined])
+  assert.deepEqual([show(99).calendarId, show(99).occurrenceLabel], ['3', null])
+  assert.deepEqual([show(-1).calendarId, show(-1).customLabelName], ['-1', '옛 이름'])
+  assert.equal(show(5, { recurring: true }).customLabelName, '옛 이름')
+  const member = { labels, dayLabels: [{ date, labelId: 3 }] }
+  const name = (labelId: number | null) => labelForTeam(member, { date, labelId })?.name
+  assert.deepEqual([name(5), name(-1), name(99), name(null)], ['새 이름', '기타', '과제', '과제'])
+})
+
+for (const labelId of [-1, 7]) {
+  test(`개인 회차 라벨 ${labelId}은 날짜 라벨보다 우선하고 팀 카드와 날짜 배지에 노출되지 않는다`, async () => {
+    const { customLabelsByDate } = await vite.ssrLoadModule('/src/ui/data/serverEvents.ts')
+    const occurrenceLabel = { labelId, customName: '회차 전용', customColor: 'purple' }
+    const one = event(null, { occurrenceLabel })
+    assert.deepEqual(one.occurrenceLabel, occurrenceLabel)
+    assert.equal(one.calendarId, String(labelId))
+    assert.equal(one.customLabelName, '회차 전용')
+    assert.equal(one.customLabelColor, 'purple')
+    assert.equal(customLabelsByDate([one]).size, 0)
+    checkColor(getEventColorClasses(one).chip, 'purple')
+    const overridden = event('orange', { occurrenceLabel })
+    checkColor(getEventColorClasses(overridden).chip, 'orange')
+    assert.equal(overridden.layer, one.layer)
+    assert.equal(event(null, { occurrenceLabel: null }).customLabelName, '휴식')
+    for (const id of [1, null]) {
+      const team = makeEvent({ ...source, id, occurrenceLabel }, { id: 2, name: '업무', color: 'blue' }, '2', {}, `t-2-${id}`)
+      assert.equal(team.occurrenceLabel, undefined)
+      assert.equal(team.customLabelName, undefined)
+      assert.equal(team.customLabelColor, undefined)
+      assert.equal(team.calendarId, '2')
+    }
+  })
+}

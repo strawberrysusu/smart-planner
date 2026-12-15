@@ -18,6 +18,8 @@
 // 달력 계산(칸, 요일, 하루 더하기)도 컴퓨터의 시간대를 쓰지 않으려고 UTC 로 센다 (서머타임이 있는 곳에서도 하루가 23·25시간이 되지 않는다)
 // 다른 파일을 가져올 때 .ts 까지 적는다 (Node 로 테스트를 돌린다)
 import { seoulToday } from './koreaTime.ts'
+import { weekStartOffset, type WeekStartDay } from './weekStart.ts'
+import { tr, weekdayLabel } from './i18n.ts'
 
 // 요일도 번호로 찾아요. 일요일은 0번, 토요일은 6번이에요.
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
@@ -62,8 +64,8 @@ export function addDays(key: string, days: number) {
 // "2026-12-09" -> "12월 9일 수요일"
 export function koreanDate(key: string) {
   const [y, m, d] = key.split('-').map(Number)
-  // getUTCDay 는 요일 번호예요. WEEKDAYS 에서 그 위치에 있는 한글 한 글자를 가져와요.
-  return `${m}월 ${d}일 ${WEEKDAYS[utcDate(y, m - 1, d).getUTCDay()]}요일`
+  // getUTCDay 는 요일 번호예요. weekdayLabel 이 고른 언어의 요일 글자를 찾아 줘요.
+  return tr('{0}월 {1}일 {2}요일', m, d, weekdayLabel(utcDate(y, m - 1, d).getUTCDay()))
 }
 
 // "2026-12-09 13:50" -> "12월 9일 13:50"
@@ -71,20 +73,20 @@ export function shortDateTime(text: string) {
   // 공백으로 날짜와 시각을 나눠요. 아래 [, m, d] 는 연도는 건너뛰고 월과 일만 받는 문법이에요.
   const [date, time] = text.split(' ')
   const [, m, d] = date.split('-').map(Number)
-  return `${m}월 ${d}일 ${time}`
+  return tr('{0}월 {1}일 {2}', m, d, time)
 }
 
 // Cell 은 날짜 칸 하나의 모양이에요. key 는 전체 날짜, day 는 표시할 숫자, inMonth 는 이번 달에 속하는지예요.
-// 달력에 그릴 칸 목록. 일요일부터 시작하고, 앞뒤 달의 날짜로 빈 곳을 채워 한 주(7칸) 단위로 맞춘다
+// 달력에 그릴 칸 목록. 설정한 시작 요일(기본 일요일)부터 시작하고, 앞뒤 달의 날짜로 빈 곳을 채워 한 주(7칸) 단위로 맞춘다
 export type Cell = {
   key: string
   day: number
   inMonth: boolean
 }
 
-// 기존 월 달력의 칸을 만들어요. 1일이 화요일이라면 앞에 일·월 두 칸이 더 필요해요.
-export function buildMonthCells(year: number, month: number): Cell[] {
-  const startOffset = utcDate(year, month, 1).getUTCDay()
+// 기존 월 달력의 칸을 만들어요. 1일이 화요일이고 일요일 시작이라면 앞에 일·월 두 칸이 더 필요해요.
+export function buildMonthCells(year: number, month: number, weekStartsOn: WeekStartDay = 'sunday'): Cell[] {
+  const startOffset = (utcDate(year, month, 1).getUTCDay() - weekStartOffset(weekStartsOn) + 7) % 7
   // 다음 달의 0일로 이번 달 길이를 구해요. Math.ceil 은 소수점이 남으면 올려서 7칸짜리 마지막 주도 채워요.
   const daysInMonth = utcDate(year, month + 1, 0).getUTCDate()
   const total = Math.ceil((startOffset + daysInMonth) / 7) * 7
@@ -113,7 +115,7 @@ export function timeRange(schedule: Omit<TimedSchedule, 'date'> & { date?: strin
     return schedule.startTime
   }
   // 끝 날짜를 따로 지정하지 않은 상태에서 22:00 다음에 02:00이 오면 "다음 날"이라고 붙여요.
-  const nextDay = !schedule.endDate && schedule.endTime < schedule.startTime ? ' (다음 날)' : ''
+  const nextDay = !schedule.endDate && schedule.endTime < schedule.startTime ? tr(' (다음 날)') : ''
   return `${schedule.startTime} ~ ${schedule.endTime}${nextDay}`
 }
 
@@ -127,7 +129,7 @@ export function endsNextDay(schedule: Omit<TimedSchedule, 'date'>) {
 export const CONTINUED_FROM = '(전날부터)'
 
 export function continuedRange(schedule: { endTime: string | null }) {
-  return `${CONTINUED_FROM} ~ ${schedule.endTime}`
+  return `${tr(CONTINUED_FROM)} ~ ${schedule.endTime}`
 }
 
 // 끝 날짜와 시각이 둘 다 있으면 종료일 00시만 전날까지 표시해요. 그날의 첫 순간에 딱 끝나기 때문이에요.

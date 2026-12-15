@@ -1,6 +1,9 @@
 // 코케다마의 색·성장 단계·액세서리를 화면에 적을 이름과, 색마다 쓰는 이끼 색이에요.
-import type { AccessoryItem, KokedamaColor, KokedamaStage } from './types'
+import { tr } from './i18n.ts'
+import type { AccessoryItem, KokedamaColor, KokedamaStage } from './types.ts'
 
+// 한국어 화면에서는 코케다마를 '이끼풀', 일본어 화면에서는 'こけだま'라고 적어요. (translations/texts.ts)
+// 아래 이름은 쓰는 자리에서 tr(COLOR_NAMES[color])처럼 감싸야 고른 언어로 바뀌어요.
 export const COLOR_NAMES: Record<KokedamaColor, string> = {
   GREEN: '초록', LIME: '연두', TEAL: '청록', PINK: '분홍', PURPLE: '보라', YELLOW: '노랑',
 }
@@ -11,8 +14,8 @@ export const ACCESSORY_NAMES: Record<AccessoryItem, string> = {
 
 // 그림을 볼 수 없는 사람에게 읽어 줄 설명
 export function describe(stage: KokedamaStage, color: KokedamaColor, accessories: AccessoryItem[]) {
-  const worn = accessories.length > 0 ? `, ${accessories.map((item) => ACCESSORY_NAMES[item]).join(', ')} 장식` : ''
-  return `${STAGE_NAMES[stage]} 단계, ${COLOR_NAMES[color]} 색 이끼풀${worn}`
+  const worn = accessories.length > 0 ? tr(', {0} 장식', accessories.map((item) => tr(ACCESSORY_NAMES[item])).join(', ')) : ''
+  return tr('{0} 단계, {1} 색 이끼풀', tr(STAGE_NAMES[stage]), tr(COLOR_NAMES[color])) + worn
 }
 
 // 이끼의 어두운 색, 중간 색, 밝은 색

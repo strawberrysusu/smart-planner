@@ -1,5 +1,6 @@
 package com.planner.auth;
 
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static com.planner.support.TestAccounts.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -177,7 +178,7 @@ class VocaAuthApiTests {
         var session = account("password");
         String first = subject(issue(session));
         String pending = issue(session);
-        mvc.perform(put("/api/settings/password").session(session).header(HEADER, "fetch")
+        mvc.perform(put("/api/settings/password").session(session).headers(settingsHeaders(mvc, session)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"new-password-1\"}"))
                 .andExpect(status().isNoContent());

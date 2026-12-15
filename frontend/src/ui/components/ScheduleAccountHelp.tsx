@@ -1,8 +1,12 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { hasSettingsProof } from '../../settingsProof'
 import { api } from '../../api'
 import { GoogleAccountPair } from './GoogleAccountPair'
 import './ScheduleAccountHelp.css'
+import { tr, trRich } from '../../i18n'
+
+const SettingsReauth = lazy(() => import('../../SettingsReauth'))
 
 type PairProps = { email: string; disabled?: boolean }
 type Props = PairProps & { onLogout: () => void | Promise<void> }
@@ -25,8 +29,23 @@ export function GooglePairButton({ email, disabled }: PairProps) {
 
 function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
   const [view, setView] = useState<keyof typeof titles | null>(null)
-  const [summary, setSummary] = useState<Summary | null>()
   const [busy, setBusy] = useState(false)
+  const [verify, setVerify] = useState(false)
+  function openPair() {
+    if (hasSettingsProof()) setView('pair')
+    else setVerify(true)
+  }
+  useEffect(() => {
+    if (view !== 'pair') return
+    function expire() {
+      setBusy(false)
+      setView(entry === 'help' ? 'help' : null)
+      setVerify(true)
+    }
+    window.addEventListener('settings-proof-expired', expire)
+    return () => window.removeEventListener('settings-proof-expired', expire)
+  }, [view, entry])
+  const [summary, setSummary] = useState<Summary | null>()
   const request = useRef(0)
   const trigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -77,9 +96,13 @@ function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} disabled={disabled}
         className={entry === 'pair' ? 'btn-secondary google-pair-trigger'
           : 'min-h-10 self-start text-light-primary dark:text-dark-primary underline underline-offset-4'}
-        onClick={entry === 'pair' ? () => setView('pair') : showHelp}>
-        <span className="text-sm font-medium">{titles[entry]}</span>
+        onClick={entry === 'pair' ? openPair : showHelp}>
+        <span className="text-sm font-medium">{tr(titles[entry])}</span>
       </button>
+      {verify && createPortal(<Suspense fallback={null}><SettingsReauth onCancel={() => setVerify(false)} onSuccess={() => {
+        setVerify(false)
+        setView('pair')
+      }} /></Suspense>, document.body)}
       {view && createPortal(
         <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}
           className="schedule-account m-auto rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface shadow-xl backdrop:bg-black/45"
@@ -91,37 +114,37 @@ function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
           onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
           <div className="account-stack p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 id={titleId} tabIndex={-1} className="text-lg font-semibold outline-none">{titles[view]}</h2>
-              <button type="button" className="account-close" aria-label={entry === 'pair' ? '연동 창 닫기' : '도움말 닫기'} disabled={busy} onClick={dismiss}>
+              <h2 id={titleId} tabIndex={-1} className="text-lg font-semibold outline-none">{tr(titles[view])}</h2>
+              <button type="button" className="account-close" aria-label={entry === 'pair' ? tr('연동 창 닫기') : tr('도움말 닫기')} disabled={busy} onClick={dismiss}>
                 <span className="material-symbols-outlined" aria-hidden="true">close</span>
               </button>
             </div>
             {view === 'help' && <>
               <div className="account-note">
-                <p>현재 로그인 이메일</p>
+                <p>{tr('현재 로그인 이메일')}</p>
                 <bdi className="block font-semibold">{email}</bdi>
                 <p role="status" className="mt-1">
-                  {summary === undefined ? '일정 수와 Google 연결 상태를 확인하고 있어요.'
-                    : summary === null ? '일정 수와 Google 연결 상태를 확인하지 못했어요.'
-                    : `이 계정의 전체 개인 일정 ${summary.activeCount}건 · Google ${summary.googleLinked ? '연결됨' : '미연결'}`}
+                  {summary === undefined ? tr('일정 수와 Google 연결 상태를 확인하고 있어요.')
+                    : summary === null ? tr('일정 수와 Google 연결 상태를 확인하지 못했어요.')
+                    : tr('이 계정의 전체 개인 일정 {0}건 · Google {1}', summary.activeCount, summary.googleLinked ? tr('연결됨') : tr('미연결'))}
                 </p>
               </div>
-              <p>Google로 따로 가입했다면 아래에서 기존 아이디를 연동해 일정을 열 수 있어요.</p>
-              {summary?.googleLinked === false && <p>Google로 아직 가입하지 않았다면 <strong>설정 &gt; Google 계정 연결하기</strong>에서 가입 이메일과 다른 Google 계정도 연결할 수 있어요.</p>}
-              <button type="button" className="account-action" onClick={() => setView('pair')}>{titles.pair}</button>
+              <p>{tr('Google로 따로 가입했다면 아래에서 기존 아이디를 연동해 일정을 열 수 있어요.')}</p>
+              {summary?.googleLinked === false && <p>{trRich('Google로 아직 가입하지 않았다면 {0}에서 가입 이메일과 다른 Google 계정도 연결할 수 있어요.', <strong>{tr('설정 > Google 계정 연결하기')}</strong>)}</p>}
+              <button type="button" className="account-action" onClick={openPair}>{tr(titles.pair)}</button>
               <button type="button" className="account-action account-secondary" onClick={() => setView('logout')}>
-                로그아웃 후 기존 계정으로 로그인
+                {tr('로그아웃 후 기존 계정으로 로그인')}
               </button>
-              <p className="account-hint">기존 계정이 맞다면 <strong>내 달력</strong>의 월과 라벨을 확인해 주세요.{summary?.activeCount === 0 && <> <strong>일정 도구 &gt; 휴지통</strong>도 확인할 수 있어요.</>}</p>
+              <p className="account-hint">{trRich('기존 계정이 맞다면 {0}의 월과 라벨을 확인해 주세요.', <strong>{tr('내 달력')}</strong>)}{summary?.activeCount === 0 && <> {trRich('{0}도 확인할 수 있어요.', <strong>{tr('일정 도구 > 휴지통')}</strong>)}</>}</p>
             </>}
             {view === 'pair' && <GoogleAccountPair key={email} email={email} onBusy={setBusy}
               onBack={entry === 'pair' ? dismiss : () => setView('help')} />}
             {view === 'logout' && <>
-              <p>먼저 작업을 저장해 주세요. 로그아웃하면 이 탭의 저장하지 않은 초안이 삭제되고 다른 탭도 로그아웃돼요.</p>
+              <p>{tr('먼저 작업을 저장해 주세요. 로그아웃하면 이 탭의 저장하지 않은 초안이 삭제되고 다른 탭도 로그아웃돼요.')}</p>
               <button type="button" className="account-action" disabled={busy} onClick={switchAccount}>
-                {busy ? '로그아웃 중...' : '로그아웃'}
+                {busy ? tr('로그아웃 중...') : tr('로그아웃')}
               </button>
-              <button type="button" className="account-back" disabled={busy} onClick={() => setView('help')}>취소</button>
+              <button type="button" className="account-back" disabled={busy} onClick={() => setView('help')}>{tr('취소')}</button>
             </>}
           </div>
         </dialog>,

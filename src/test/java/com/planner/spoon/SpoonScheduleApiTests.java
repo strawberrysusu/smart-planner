@@ -1,6 +1,7 @@
 package com.planner.spoon;
 
 import static com.planner.support.TestAccounts.HEADER;
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,9 +52,18 @@ class SpoonScheduleApiTests {
     }
 
     private int label(String name) throws Exception {
-        String body = send(post("/api/labels"), "{\"name\":\"" + name + "\",\"color\":\"blue\"}", 201);
+        String body = send(post("/api/labels").headers(settingsHeaders(mvc, session)), "{\"name\":\"" + name + "\",\"color\":\"blue\"}", 201);
         List<Integer> ids = JsonPath.read(body, "$.labels[?(@.name=='" + name + "')].id");
         return ids.get(0);
+    }
+
+    private String changeReward(int label, String reward, int expected) throws Exception {
+        return send(put("/api/labels/" + label + "/spoon").headers(settingsHeaders(mvc, session)),
+                "{\"reward\":" + reward + "}", expected);
+    }
+
+    private static String with(int label) {
+        return ",\"occurrenceLabel\":{\"labelId\":" + label + "}";
     }
 
     private static String schedule(String title, String extra) {
@@ -81,12 +91,9 @@ class SpoonScheduleApiTests {
     }
 
     @Test
-    void completingPaysTheHighestLabelOnceAndCancelingKeepsIt() throws Exception {
-        int study = label("공부");
-        int homework = label("과제");
-        String made = create("두 라벨", ",\"labelIds\":[" + study + "," + homework + "]");
+    void completingPaysOnceAndCancelingKeepsIt() throws Exception {
+        String made = create("과제 일정", with(label("과제")));
         assertThat(number(made, "$.spoonReward")).isEqualTo(4);
-        assertThat((List<?>) JsonPath.read(made, "$.labelIds")).hasSize(2);
 
         String done = complete(made, true);
         assertThat(number(done, "$.grantedSpoons")).isEqualTo(4);
@@ -104,72 +111,45 @@ class SpoonScheduleApiTests {
     @Test
     void rewardIsFixedWhenTheScheduleIsMade() throws Exception {
         int study = label("공부");
-        String made = create("먼저 만든 일정", ",\"labelIds\":[" + study + "]");
-        String changed = send(put("/api/labels/" + study + "/spoon"), "{\"reward\":5}", 200);
+        String made = create("먼저 만든 일정", with(study));
+        String changed = changeReward(study, "5", 200);
         assertThat((List<Integer>) JsonPath.read(changed, "$.labels[?(@.id==" + study + ")].spoonReward"))
                 .containsExactly(5);
 
         // 제목만 고치면 (라벨은 그대로 보내도) 처음 보상을 지킨다
         int id = number(made, "$.id");
         String edited = send(put("/api/schedules/range/" + id),
-                schedule("제목 수정", ",\"revision\":0,\"labelIds\":[" + study + "]"), 200);
+                schedule("제목 수정", ",\"revision\":0" + with(study)), 200);
         assertThat(number(edited, "$.spoonReward")).isEqualTo(3);
-        // 라벨을 보내지 않는 예전 화면이 고쳐도 라벨이 사라지지 않는다
+        // 라벨을 말하지 않고 고쳐도 보상은 그대로다
         String old = send(put("/api/schedules/range/" + id), schedule("또 수정", ",\"revision\":1"), 200);
-        assertThat((List<?>) JsonPath.read(old, "$.labelIds")).hasSize(1);
+        assertThat(number(old, "$.spoonReward")).isEqualTo(3);
         // 라벨을 지워도 이미 정한 보상은 남는다
-        send(delete("/api/labels/" + study + "?dayCount=0"), null, 200);
+        send(delete("/api/labels/" + study + "?dayCount=0").headers(settingsHeaders(mvc, session)), null, 200);
         String afterDelete = send(put("/api/schedules/range/" + id),
-                schedule("라벨 지운 뒤", ",\"revision\":2,\"labelIds\":[]"), 200);
+                schedule("라벨 지운 뒤", ",\"revision\":2"), 200);
         assertThat(number(afterDelete, "$.spoonReward")).isEqualTo(3);
 
         int other = label("수업");
-        assertThat(number(create("새 일정", ",\"labelIds\":[" + other + "]"), "$.spoonReward")).isEqualTo(2);
+        assertThat(number(create("새 일정", with(other)), "$.spoonReward")).isEqualTo(2);
     }
 
     @Test
-    void schedulesOnTheSameDayKeepTheirOwnLabels() throws Exception {
+    void rewardFollowsTheLabelShownOnTheSchedule() throws Exception {
         int homework = label("과제");
         int study = label("공부");
-        String first = create("일정1", ",\"labelIds\":[" + homework + "]");
-        String second = create("일정2", ",\"labelIds\":[" + study + "]");
-        assertThat(number(second, "$.spoonReward")).isEqualTo(3);
+        send(put("/api/day-labels/2026-12-20"), "{\"labelId\":" + homework + ",\"previousLabelId\":0}", 200);
 
-        // 일정2만 '기타'로 바꾸면 보상이 없어지고, 일정1은 그대로다
-        String other = ",\"revision\":0,\"labelIds\":[],\"customLabelName\":\"독서\",\"customLabelColor\":\"teal\"";
-        String path = "/api/schedules/range/" + number(second, "$.id");
-        assertThat(number(send(put(path), schedule("일정2", other), 200), "$.spoonReward")).isZero();
-        String month = send(get("/api/calendar?month=2026-12"), null, 200);
-        assertThat((List<String>) JsonPath.read(month, "$.schedules[?(@.title=='일정2')].customLabelName")).containsExactly("독서");
-        assertThat((List<Integer>) JsonPath.read(month, "$.schedules[?(@.title=='일정1')].labelIds[0]")).containsExactly(homework);
-        assertThat((List<?>) JsonPath.read(month, "$.dayLabels")).isEmpty();
+        // 따로 정하지 않으면 시작 날짜의 라벨, 정했으면 그 라벨의 보상이다
+        assertThat(number(create("날짜 라벨", ""), "$.spoonReward")).isEqualTo(4);
+        String own = create("따로 정함", with(study));
+        assertThat(number(own, "$.spoonReward")).isEqualTo(3);
 
-        // 말하지 않으면 그대로, 빈 이름이면 뗀다. 이름이 길거나 색이 없으면 거절한다
-        assertThat((String) JsonPath.read(send(put(path), schedule("일정2", ",\"revision\":1"), 200), "$.customLabelColor")).isEqualTo("teal");
-        send(put(path), schedule("일정2", ",\"revision\":2,\"customLabelName\":\"열한글자가넘는긴이름이에요\",\"customLabelColor\":\"teal\""), 400);
-        send(put(path), schedule("일정2", ",\"revision\":2,\"customLabelName\":\"독서\""), 400);
-        String cleared = send(put(path), schedule("일정2", ",\"revision\":2,\"customLabelName\":\"\""), 200);
-        assertThat((String) JsonPath.read(cleared, "$.customLabelName")).isNull();
-    }
-
-    @Test
-    void teamSeesTheScheduleLabelButNotTheOtherName() throws Exception {
-        int study = label("공부");
-        create("보이는 일정", ",\"labelIds\":[" + study + "]");
-        create("기타 일정", ",\"customLabelName\":\"비밀이름\",\"customLabelColor\":\"teal\"");
-        send(post("/api/schedules/range"), schedule("숨긴 일정", ",\"labelIds\":[" + study + "]")
-                .replace("\"privateToMe\":false", "\"privateToMe\":true"), 201);
-        String team = send(post("/api/teams"), "{\"name\":\"스푼 팀\"}", 201);
-        String code = ((List<String>) JsonPath.read(team, "$..inviteCode")).get(0);
-
-        session = TestAccounts.signUpAndLogin(mvc, "mate-" + UUID.randomUUID() + "@example.com", "동료");
-        send(post("/api/teams/join"), "{\"inviteCode\":\"" + code + "\"}", 200);
-        String month = send(get("/api/teams/calendar?month=2026-12"), null, 200);
-        assertThat(month).doesNotContain("비밀이름");
-        assertThat((List<Integer>) JsonPath.read(month, "$..schedules[?(@.title=='보이는 일정')].labelId")).containsExactly(study);
-        assertThat((List<Integer>) JsonPath.read(month, "$..schedules[?(@.title=='기타 일정')].labelId")).containsExactly(-1);
-        assertThat((List<?>) JsonPath.read(month, "$..schedules[?(@.privateToMe==true)].labelId")).containsOnlyNulls();
-        assertThat((List<String>) JsonPath.read(month, "$..labels[*].name")).containsExactlyInAnyOrder("기타", "공부");
+        // '기타'로 바꾸면 보상이 없고, 떼면 다시 날짜 라벨을 따라간다
+        String path = "/api/schedules/range/" + number(own, "$.id");
+        String other = ",\"occurrenceLabel\":{\"labelId\":-1,\"customName\":\"독서\",\"customColor\":\"teal\"}";
+        assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":0" + other), 200), "$.spoonReward")).isZero();
+        assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":1" + with(0)), 200), "$.spoonReward")).isEqualTo(4);
     }
 
     @Test
@@ -182,10 +162,10 @@ class SpoonScheduleApiTests {
     @Test
     void weeklyLimitPaysTheRestButKeepsTheCompletion() throws Exception {
         int interview = label("면접");
-        send(put("/api/labels/" + interview + "/spoon"), "{\"reward\":12}", 200);
+        changeReward(interview, "12", 200);
         int[] expected = { 12, 12, 12, 12, 2, 0 };
         for (int i = 0; i < expected.length; i++) {
-            String done = complete(create("면접 " + i, ",\"labelIds\":[" + interview + "]"), true);
+            String done = complete(create("면접 " + i, with(interview)), true);
             assertThat(number(done, "$.grantedSpoons")).isEqualTo(expected[i]);
             assertThat((Boolean) JsonPath.read(done, "$.schedule.completed")).isTrue();
         }
@@ -194,25 +174,25 @@ class SpoonScheduleApiTests {
     @Test
     void refusesOldRevisionsBadRewardsAndOtherPeoplesThings() throws Exception {
         int study = label("공부");
-        send(put("/api/labels/" + study + "/spoon"), "{\"reward\":6}", 400);
-        send(put("/api/labels/" + study + "/spoon"), "{}", 400);
-        String made = create("내 일정", ",\"labelIds\":[" + study + "]");
+        changeReward(study, "6", 400);
+        changeReward(study, "null", 400);
+        String made = create("내 일정", with(study));
         String path = "/api/schedules/" + number(made, "$.id") + "/completion";
         send(put(path), "{\"completed\":true}", 400);
         send(put(path), "{\"completed\":true,\"revision\":9}", 409);
 
         session = TestAccounts.signUpAndLogin(mvc, "spoon-" + UUID.randomUUID() + "@example.com", "남");
         send(put(path), "{\"completed\":true,\"revision\":0}", 404);
-        send(put("/api/labels/" + study + "/spoon"), "{\"reward\":5}", 404);
-        // 남의 라벨 번호를 붙이면 빠진다
-        assertThat(number(create("남의 라벨", ",\"labelIds\":[" + study + "]"), "$.spoonReward")).isZero();
+        changeReward(study, "5", 404);
+        // 남의 라벨은 붙일 수 없다
+        send(post("/api/schedules/range"), schedule("남의 라벨", with(study)), 400);
     }
 
     @Test
     void repeatedSchedulesCarryTheLabelsAndAreRewardedSeparately() throws Exception {
         int study = label("공부");
-        String body = "{\"schedule\":" + schedule("매일 공부", ",\"requestId\":\"" + UUID.randomUUID()
-                + "\",\"labelIds\":[" + study + "]") + ",\"repeat\":{\"frequency\":\"DAILY\",\"until\":\"2026-12-22\",\"weekdays\":[]}}";
+        String body = "{\"schedule\":" + schedule("매일 공부", ",\"requestId\":\"" + UUID.randomUUID() + "\"")
+                + ",\"repeat\":{\"frequency\":\"DAILY\",\"until\":\"2026-12-22\",\"weekdays\":[]" + with(study) + "}}";
         send(post("/api/schedules/series"), body, 201);
         String month = send(get("/api/calendar?month=2026-12"), null, 200);
         List<Integer> rewards = JsonPath.read(month, "$.schedules[*].spoonReward");

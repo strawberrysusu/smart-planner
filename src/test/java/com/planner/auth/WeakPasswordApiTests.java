@@ -54,6 +54,7 @@ package com.planner.auth;
 // - @SpringBootTest 등: 테스트할 때 스프링을 켜고, 가짜 요청 도구와 임시 DB 를 준비하라는 이름표
 // - MockHttpSession: 로그인한 사람이 들고 있는 번호표(세션)를 흉내 낸 것
 // - TestAccounts: "가입하고 로그인한 사람"을 빨리 만들어 주는 테스트용 도우미
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -150,7 +151,7 @@ class WeakPasswordApiTests {
             // 실행. PUT 요청(고쳐 주세요)을 /api/settings/password 로 보내요.
             // .session(me) 는 로그인한 사람의 번호표를 들고 간다는 뜻이에요.
             // 내용에는 지금 비밀번호(맞는 값)와 새 비밀번호(쉬운 값)를 담아요.
-            mvc.perform(put("/api/settings/password").session(me).header(HEADER, "fetch")
+            mvc.perform(put("/api/settings/password").session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"currentPassword\":\"" + TestAccounts.PASSWORD + "\",\"newPassword\":\"" + password + "\"}"))
                     // 확인. 매번 400 이고, 문장이 "비밀번호가 너무 쉽습니다."로 시작해야 해요.
@@ -162,7 +163,7 @@ class WeakPasswordApiTests {
         // 쉬운 새 비밀번호는 지금 비밀번호를 비교하기 전에 막히므로 "틀린 시도"로 세지 않는다. 7번째인 괜찮은 바꾸기가 그대로 된다 (429 아님)
         // 같은 요청을 이번에는 괜찮은 새 비밀번호로 보내요. is2xxSuccessful() 은 상태 코드가
         // 200번대(잘 됐어요 계열)인지 보는 거예요. 실제로는 204(돌려줄 내용 없음)가 돌아와요.
-        mvc.perform(put("/api/settings/password").session(me).header(HEADER, "fetch")
+        mvc.perform(put("/api/settings/password").session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + TestAccounts.PASSWORD + "\",\"newPassword\":\"plan-test-99\"}"))
                 .andExpect(status().is2xxSuccessful());

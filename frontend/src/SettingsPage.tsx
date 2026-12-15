@@ -1,7 +1,7 @@
 // 이 파일 한눈에 보기: SettingsPage.tsx
 // ==========================================================================
 // [메뉴의 설정 화면을 따라가는 방법]
-// PlannerApp에서 설정을 열면 이 화면이 GET /api/settings로 회원 정보와 선택지를 받아요.
+// 계정 설정에서 본인 확인을 마치면 이 화면이 GET /api/settings로 회원 정보와 선택지를 받아요.
 // 아래쪽에서 NicknameForm, PasswordForm처럼 작은 화면들로 나눠 보여 줘요.
 // 예를 들어 닉네임을 '라떼'로 바꾸면 NicknameForm의 submit이 저장을 부탁해요.
 // 성공한 뒤에만 onSaved → patchUser → onMeChange 순서로 달력 쪽 회원 정보까지 바꿔요.
@@ -15,19 +15,24 @@
 
 // 컴포넌트는 화면 일부를 그리는 함수예요. import로 다른 화면과 도구를 가져오고,
 // type이 붙은 이름은 어떤 칸에 어떤 값을 넣을 수 있는지 검사하는 데 써요.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
+import SettingsReauth from './SettingsReauth'
+import { clearSettingsProof, hasSettingsProof } from './settingsProof'
 import CalendarPreferences from './CalendarPreferences'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
 import GoogleAuth from './GoogleAuth'
 import InterviewPage from './InterviewPage'
+import { canLeavePage } from './leaveGuard'
 import { settingsText } from './settingsI18n'
 import { useSettingsPreferences } from './settingsPreferences'
 import { useNicknameInput } from './useNicknameInput'
 import { prepareVocaLogin } from './vocaLogin'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
+import BackLink from './ui/components/BackLink'
+import { tr, trPreset } from './i18n'
 
 // 설정에서 바꾸는 회원 정보의 칸
 // Pick은 User에서 세 칸을 고르고 Partial은 그중 일부만 채워도 된다는 뜻이에요.
@@ -44,79 +49,241 @@ type Props = {
 type SettingsMenuProps = Props & {
   onLogout: () => void
   vocaUrl: string
+  /** 'modal'이면 달력 위에 뜨는 가운데 창으로 그려요. */
+  variant?: 'page' | 'modal'
+  /** 처음 보여 줄 화면이에요. 사용자 아이콘에서 열면 계정 설정부터 보여 줘요. */
+  section?: 'menu' | 'account' | 'interview'
+  onSectionChange?: (section: 'menu' | 'account' | 'interview') => void
+  initialView?: 'menu' | 'account'
 }
 
-function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuProps) {
-  const [view, setView] = useState<'menu' | 'account' | 'interview'>('menu')
-  const backToSettings = () => setView('menu')
+// 설정 목록의 한 줄은 달력의 다른 카드와 같은 표면 단계와 둥근 테두리를 써요.
+const SETTINGS_ROW_BASE = 'settings-row flex w-full min-h-14 items-center gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-4 py-3 text-left transition-colors hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:hover:bg-dark-surface-container-high'
+const SETTINGS_ROW = `${SETTINGS_ROW_BASE} text-light-on-surface dark:text-dark-on-surface`
+const SETTINGS_LOGOUT_ROW = `${SETTINGS_ROW_BASE} text-light-error hover:bg-light-error/5 dark:text-dark-error dark:hover:bg-dark-error/10`
+const SETTINGS_GROUP_TITLE = 'px-1 font-label text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant'
+const SETTINGS_ROW_ICON = 'material-symbols-outlined shrink-0 text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant'
+
+// 사용자 아이콘을 눌러 연 설정 창이에요. 다른 모달과 같은 가운데 정렬·둥근 모서리·
+// 닫기 버튼을 두고, 긴 설정 목록은 창 안에서만 스크롤해요.
+function SettingsModalShell({
+  title,
+  subtitle,
+  onBack,
+  onClose,
+  children,
+}: {
+  title: string
+  subtitle?: string
+  onBack?: () => void
+  onClose: () => void
+  children: ReactNode
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const onCloseRef = useRef(onClose)
+  const onBackRef = useRef(onBack)
+  useEffect(() => {
+    onCloseRef.current = onClose
+    onBackRef.current = onBack
+  }, [onClose, onBack])
+  useEffect(() => {
+    closeRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        // 하위 화면이면 Escape는 한 단계만 뒤로 가요. 설정 첫 화면이면 창을 닫아요.
+        ;(onBackRef.current ?? onCloseRef.current)()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const iconButton = 'inline-flex size-8 shrink-0 items-center justify-center rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-high'
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-center justify-center p-4 animate-backdrop-enter"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-2xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col max-h-[90vh] animate-modal-enter"
+      >
+        <header className="flex items-start gap-3 border-b border-light-outline-variant dark:border-dark-outline-variant px-5 py-4 shrink-0">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+            {/* 뒤로 가기는 제목 첫 글자 위(왼쪽)에 놓아 다른 중첩 화면과 같은 자리를 써요. */}
+            {onBack && <BackLink onClick={onBack} label="뒤로" />}
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">{title}</h2>
+            {subtitle && (
+              <p className="mt-0.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{subtitle}</p>
+            )}
+          </div>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="닫기" className={`mt-0.5 ${iconButton}`}>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
+  const direct = initialView === 'account'
+  const [localSection, setLocalSection] = useState<'menu' | 'account' | 'interview'>(initialView)
+  const [proof, setProof] = useState<'verify' | 'expired' | 'verified'>(() => hasSettingsProof() ? 'verified' : 'verify')
+  const requested = section ?? localSection
+  // 앞으로 가기·새로고침으로 계정 화면을 복원해도 인증 여부는 매번 따로 확인해요.
+  const view = requested === 'account' && !hasSettingsProof() ? (proof === 'expired' ? 'expired' : 'verify') : requested
+  const changeSection = onSectionChange ?? setLocalSection
+  const [passwordChanged, setPasswordChanged] = useState(false)
+  const accountButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    function expire() {
+      setProof('expired')
+    }
+    window.addEventListener('settings-proof-expired', expire)
+    return () => window.removeEventListener('settings-proof-expired', expire)
+  }, [])
+
+  function openAccount() {
+    setPasswordChanged(false)
+    setProof(hasSettingsProof() ? 'verified' : 'verify')
+    changeSection('account')
+  }
+
+  function passwordSaved() {
+    clearSettingsProof()
+    setProof('verify')
+    setPasswordChanged(true)
+    changeSection('menu')
+  }
+  const backToSettings = () => changeSection('menu')
   // 언어 선택은 이 화면 위쪽의 CalendarPreferences가 바꿔요. 같은 값을 여기서도 읽어
   // 제목·계정·학습 같은 바깥 문장을 그 언어로 그려요.
   const { preferences } = useSettingsPreferences()
   const t = settingsText(preferences.language)
+  const inModal = variant === 'modal'
 
-  if (view === 'account') return <AccountSettings onMeChange={onMeChange} onBack={backToSettings} />
-  if (view === 'interview') return <InterviewPage onBack={backToSettings} backLabel={t.backLabel} />
+  const notice = passwordChanged && (
+    <p className="notice-box" role="status">{tr('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.')}</p>
+  )
+  const verification = (view === 'verify' || view === 'expired') && (
+    <SettingsReauth
+      expired={view === 'expired'}
+      onSuccess={() => setProof('verified')}
+      onCancel={() => {
+        if (direct) return onBack()
+        backToSettings()
+        accountButton.current?.focus()
+      }}
+    />
+  )
+  if (direct && verification) return verification
+  if (direct && passwordChanged) {
+    return <SettingsModalShell title={t.accountTitle} onClose={onBack}>{notice}</SettingsModalShell>
+  }
+  if (view === 'account') {
+    const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal} onPasswordSaved={passwordSaved} />
+    // 설정 목록에서 들어온 경우에만 목록으로 돌아가는 뒤로 가기를 보여 줘요.
+    // 사용자 아이콘에서 바로 연 계정 설정 창은 닫기(X)만 있어요.
+    const canGoBackToMenu = initialView === 'menu'
+    return inModal
+      ? <SettingsModalShell title={t.accountTitle} onBack={canGoBackToMenu ? backToSettings : undefined} onClose={onBack}>{account}</SettingsModalShell>
+      : account
+  }
+  if (view === 'interview') {
+    // 답을 쓰거나 시간을 재는 중이면 창을 닫거나 뒤로 가기 전에 InterviewPage의 확인을 거쳐요.
+    const leaveInterview = () => canLeavePage() && backToSettings()
+    const closeSettings = () => {
+      if (canLeavePage()) onBack()
+    }
+    const interview = <InterviewPage onBack={backToSettings} backLabel={t.backLabel} embedded={inModal} />
+    return inModal
+      ? <SettingsModalShell title={t.interview} onBack={leaveInterview} onClose={closeSettings}>{interview}</SettingsModalShell>
+      : interview
+  }
 
-  return (
-    <section className="settings-menu" aria-labelledby="settings-title">
-      <header className="settings-hero">
-        <button type="button" autoFocus className="back-link" onClick={onBack}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 12H5M11 18l-6-6 6-6"></path>
-          </svg>
-          {t.backLabel}
-        </button>
-        <p className="settings-eyebrow">{t.eyebrow}</p>
-        <h1 id="settings-title">{t.title}</h1>
-        <p className="settings-lead">{t.lead}</p>
-      </header>
+  const menu = (
+    <section
+      className="settings-menu flex w-full flex-col gap-3"
+      aria-labelledby={inModal ? undefined : 'settings-title'}
+      aria-label={inModal ? t.title : undefined}
+    >
+      {!inModal && (
+        <header className="settings-hero">
+          <BackLink onClick={onBack} label={t.backLabel} autoFocus={!passwordChanged} />
+          <p className="settings-eyebrow">{t.eyebrow}</p>
+          <h1 id="settings-title">{t.title}</h1>
+          <p className="settings-lead">{t.lead}</p>
+        </header>
+      )}
 
       {/* 언어·달력·알림·접근성은 한 칸씩 고르면 이 브라우저에 바로 저장돼요. */}
       <CalendarPreferences />
 
-      <h2 id="account-title" className="settings-group-title">
+      <h2 id="account-title" className={SETTINGS_GROUP_TITLE}>
         {t.accountGroup}
       </h2>
-      <button type="button" className="settings-row" onClick={() => setView('account')}>
-        <span className="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
-        <span className="settings-row-body">
-          {t.accountTitle}<small>{t.accountHint}</small>
+      {notice}
+      <button ref={accountButton} type="button" className={SETTINGS_ROW} autoFocus={passwordChanged} onClick={openAccount}>
+        <span className={SETTINGS_ROW_ICON} aria-hidden="true">manage_accounts</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="font-body text-body-md font-medium">{t.accountTitle}</span>
+          <small className="mt-0.5 font-body text-body-sm font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {t.accountHint}
+          </small>
         </span>
-        <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
       </button>
 
-      <h2 id="learning-title" className="settings-group-title">
+      {verification}
+      <h2 id="learning-title" className={SETTINGS_GROUP_TITLE}>
         {t.learningGroup}
       </h2>
-      <nav aria-labelledby="learning-title" className="settings-link-list">
-        <button type="button" className="settings-row" onClick={() => setView('interview')}>
-          <span className="material-symbols-outlined" aria-hidden="true">record_voice_over</span>
-          <span className="settings-row-body">{t.interview}</span>
-          <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      <nav aria-labelledby="learning-title" className="flex flex-col gap-2">
+        <button type="button" className={SETTINGS_ROW} onClick={() => changeSection('interview')}>
+          <span className={SETTINGS_ROW_ICON} aria-hidden="true">record_voice_over</span>
+          <span className="min-w-0 font-body text-body-md font-medium">{t.interview}</span>
+          <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
         </button>
         {vocaUrl && (
-          <a className="settings-row" href={vocaUrl} onClick={prepareVocaLogin} onAuxClick={prepareVocaLogin} target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
-            <span className="material-symbols-outlined" aria-hidden="true">menu_book</span>
-            <span className="settings-row-body">{t.vocabulary}</span>
-            <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+          <a className={SETTINGS_ROW} href={vocaUrl} onClick={prepareVocaLogin} onAuxClick={prepareVocaLogin} target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
+            <span className={SETTINGS_ROW_ICON} aria-hidden="true">menu_book</span>
+            <span className="min-w-0 font-body text-body-md font-medium">{t.vocabulary}</span>
+            <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">open_in_new</span>
           </a>
         )}
-        <a className="settings-row" href="/java-practice.html" target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
-          <span className="material-symbols-outlined" aria-hidden="true">code</span>
-          <span className="settings-row-body">{t.java}</span>
-          <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+        <a className={SETTINGS_ROW} href="/java-practice.html" target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
+          <span className={SETTINGS_ROW_ICON} aria-hidden="true">code</span>
+          <span className="min-w-0 font-body text-body-md font-medium">{t.java}</span>
+          <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">open_in_new</span>
+        </a>
+        <a className={SETTINGS_ROW} href="/demo">
+          <span className={SETTINGS_ROW_ICON} aria-hidden="true">account_tree</span>
+          <span className="min-w-0 font-body text-body-md font-medium">{t.demo}</span>
+          <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
         </a>
       </nav>
 
-      <button type="button" className="settings-row settings-logout" onClick={onLogout}>
-        <span className="material-symbols-outlined" aria-hidden="true">logout</span>
-        <span className="settings-row-body">{t.logout}</span>
+      <button type="button" className={SETTINGS_LOGOUT_ROW} onClick={onLogout}>
+        <span className="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">logout</span>
+        <span className="min-w-0 font-body text-body-md font-medium">{t.logout}</span>
       </button>
     </section>
   )
+
+  return inModal
+    ? <SettingsModalShell title={t.title} subtitle={t.lead} onClose={onBack}>{menu}</SettingsModalShell>
+    : menu
 }
 
-function AccountSettings({ onMeChange, onBack }: Props) {
+function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false }: Props & { embedded?: boolean; onPasswordSaved: () => void }) {
   // 계정 입력 화면은 아직 한국어 폼을 써요. 고른 언어가 한국어가 아니면 그 사실을 위에서 알려 줘요.
   const { preferences } = useSettingsPreferences()
   const t = settingsText(preferences.language)
@@ -193,31 +360,27 @@ function AccountSettings({ onMeChange, onBack }: Props) {
   // GoogleAuth의 purpose="link"는 지금 로그인한 플래너 회원에게 Google 계정을 연결하는 모드예요.
   return (
     <>
-      <div className="page-head">
-        <div className="page-head-stack">
-          <button type="button" autoFocus className="back-link" onClick={onBack}>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 12H5M11 18l-6-6 6-6"></path>
-            </svg>
-            {t.backLabel}
-          </button>
-          <h1>{t.accountTitle}</h1>
+      {!embedded && (
+        <div className="page-head">
+          <div className="page-head-stack">
+            <BackLink onClick={onBack} label={t.backLabel} autoFocus />
+            <h1>{t.accountTitle}</h1>
+          </div>
         </div>
-      </div>
+      )}
 
-      {t.accountLanguageNotice !== '' && <p className="notice-box on-page">{t.accountLanguageNotice}</p>}
 
       {loadError !== '' && (
         <p className="error" role="alert">
           {loadError}
         </p>
       )}
-      {data === null && loadError === '' && <p className="sub">불러오는 중...</p>}
+      {data === null && loadError === '' && <p className="sub">{tr('불러오는 중...')}</p>}
 
       {data !== null && (
         <div className="settings">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
-          <PasswordForm />
+          <PasswordForm onSaved={onPasswordSaved} />
           <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />
           <SituationForm
             data={data}
@@ -279,7 +442,7 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
     setBusy(false)
     if (result.ok && result.data !== null) {
       nickname.acceptSaved(sent, result.data.nickname)
-      setStatus('닉네임을 바꿨어요.')
+      setStatus(tr('닉네임을 바꿨어요.'))
       onSaved(result.data)
     } else {
       setError(result.message)
@@ -289,38 +452,36 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
   // 버튼을 누르거나 Enter로 제출하면 form의 onSubmit이 위 submit 함수를 불러요.
   return (
     <form className="panel" onSubmit={submit} noValidate>
-      <h2>닉네임</h2>
-      <p className="sub small">팀원들에게 보이는 이름이에요. 이메일({user.email})은 바꿀 수 없어요.</p>
+      <h2>{tr('닉네임')}</h2>
+      <p className="sub small">{tr('팀원들에게 보이는 이름이에요. 이메일({0})은 바꿀 수 없어요.', user.email)}</p>
       <label>
-        닉네임 (1~20자)
+        {tr('닉네임 (1~20자)')}
         <input type="text" {...nickname.props} />
       </label>
       <Result error={error} status={status} />
       <button type="submit" className="btn-primary" disabled={busy}>
-        닉네임 저장
+        {tr('닉네임 저장')}
       </button>
     </form>
   )
 }
 
 // 비밀번호 바꾸기. 지금 비밀번호를 한 번 더 넣어야 한다
-function PasswordForm() {
+function PasswordForm({ onSaved }: { onSaved: () => void }) {
   // 지금 암호, 새 암호, 확인용 새 암호를 각각 따로 기억해요. 마지막 두 값을 화면에서 비교해요.
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
 
   // '비밀번호 바꾸기'를 누르면 이전 안내를 지우고, 두 새 값이 같을 때만 서버에 확인을 요청해요.
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
     setError('')
-    setStatus('')
     // 새 비밀번호 두 칸이 다르면 서버에 보내지 않는다
     if (next !== confirm) {
-      setError('새 비밀번호와 확인이 서로 달라요.')
+      setError(tr('새 비밀번호와 확인이 서로 달라요.'))
       return
     }
     setBusy(true)
@@ -333,7 +494,7 @@ function PasswordForm() {
       setCurrent('')
       setNext('')
       setConfirm('')
-      setStatus('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.')
+      onSaved()
     } else {
       setError(result.message)
     }
@@ -343,9 +504,9 @@ function PasswordForm() {
   // 새 암호 칸을 구분해 줘요. onChange에서 event.target.value가 방금 입력된 값이에요.
   return (
     <form className="panel" onSubmit={submit} noValidate>
-      <h2>비밀번호</h2>
+      <h2>{tr('비밀번호')}</h2>
       <label>
-        지금 비밀번호
+        {tr('지금 비밀번호')}
         <input
           type="password"
           value={current}
@@ -354,11 +515,11 @@ function PasswordForm() {
         />
       </label>
       <label>
-        새 비밀번호 (8자 이상, 1234처럼 쉬운 것은 안 돼요)
+        {tr('새 비밀번호 (8자 이상, 1234처럼 쉬운 것은 안 돼요)')}
         <input type="password" value={next} autoComplete="new-password" onChange={(event) => setNext(event.target.value)} />
       </label>
       <label>
-        새 비밀번호 확인
+        {tr('새 비밀번호 확인')}
         <input
           type="password"
           value={confirm}
@@ -366,9 +527,9 @@ function PasswordForm() {
           onChange={(event) => setConfirm(event.target.value)}
         />
       </label>
-      <Result error={error} status={status} />
+      {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" className="btn-primary" disabled={busy}>
-        비밀번호 바꾸기
+        {tr('비밀번호 바꾸기')}
       </button>
     </form>
   )
@@ -411,11 +572,11 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
     // 두 개를 더했고 하나는 못 더했다고 알려요. 실제로 늘어난 경우에만 라벨 목록을 다시 받아요.
     const { user, addedLabels, skippedForLimit } = result.data
     onSaved(user)
-    let text = '상황을 바꿨어요.'
+    let text = tr('상황을 바꿨어요.')
     if (addPresets) {
-      text += addedLabels > 0 ? ` 기본 라벨 ${addedLabels}개를 더했어요.` : ' 더할 새 라벨은 없었어요.'
+      text += addedLabels > 0 ? tr(' 기본 라벨 {0}개를 더했어요.', addedLabels) : tr(' 더할 새 라벨은 없었어요.')
       if (skippedForLimit > 0) {
-        text += ` 라벨이 ${data.labelLimit}개라서 ${skippedForLimit}개는 못 더했어요.`
+        text += tr(' 라벨이 {0}개라서 {1}개는 못 더했어요.', data.labelLimit, skippedForLimit)
       }
       if (addedLabels > 0) {
         onLabelsAdded()
@@ -429,7 +590,7 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
   return (
     <form className="panel" onSubmit={submit} noValidate>
       <fieldset className="plain-fieldset">
-        <legend>내 상황</legend>
+        <legend>{tr('내 상황')}</legend>
         <div className="choices">
           {data.situations.map((option) => (
             <label key={option.code} className={situation === option.code ? 'choice on' : 'choice'}>
@@ -441,13 +602,13 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
                 onChange={() => setSituation(option.code)}
               />
               <span className="choice-body">
-                <span className="choice-name">{option.name}</span>
+                <span className="choice-name">{trPreset(option.name)}</span>
                 <span className="choice-labels">
                   {option.labels.map((label) => {
                     const color = colorOf(label.color)
                     return (
                       <span key={label.name} className="mini-tag" style={{ background: color.bg, color: color.fg }}>
-                        {label.name}
+                        {trPreset(label.name)}
                       </span>
                     )
                   })}
@@ -459,11 +620,11 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
       </fieldset>
       <label className="check">
         <input type="checkbox" checked={addPresets} onChange={(event) => setAddPresets(event.target.checked)} />
-        고른 상황의 기본 라벨도 내 라벨에 더하기 (이미 있는 이름은 건너뛰어요)
+        {tr('고른 상황의 기본 라벨도 내 라벨에 더하기 (이미 있는 이름은 건너뛰어요)')}
       </label>
       <Result error={error} status={status} />
       <button type="submit" className="btn-primary" disabled={busy}>
-        상황 저장
+        {tr('상황 저장')}
       </button>
     </form>
   )
@@ -485,7 +646,7 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
     setBusy(false)
     if (result.ok && result.data !== null) {
       onSaved(result.data)
-      setStatus('쓰는 방식을 바꿨어요.')
+      setStatus(tr('쓰는 방식을 바꿨어요.'))
     } else {
       setError(result.message)
     }
@@ -493,14 +654,13 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
 
   return (
     <section className="panel" aria-labelledby="use-type-title">
-      <h2 id="use-type-title">쓰는 방식</h2>
-      <p className="sub small">팀에 들어가고 나가는 것은 팀 화면에서 해요. 여기서는 어떻게 쓸지만 적어 둬요.</p>
+      <h2 id="use-type-title">{tr('쓰는 방식')}</h2>
+      <p className="sub small">{tr('팀에 들어가고 나가는 것은 팀 화면에서 해요. 여기서는 어떻게 쓸지만 적어 둬요.')}</p>
       {/* 지금 내 달력이 팀원에게 보이는지. "혼자 쓰기"를 골라도 팀에서 나가지지는 않으므로 분명히 알려 준다 */}
       <p className="notice-box">
         {data.teamName !== null
-          ? `지금 '${data.teamName}' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. ` +
-            '"혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.'
-          : '지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요.'}
+          ? tr('지금 \'{0}\' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. "혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.', data.teamName)
+          : tr('지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요.')}
       </p>
       <div className="segmented" role="radiogroup" aria-labelledby="use-type-title">
         {data.useTypes.map((option) => (
@@ -513,7 +673,7 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
               disabled={busy}
               onChange={() => choose(option.code)}
             />
-            {option.name}
+            {trPreset(option.name)}
           </label>
         ))}
       </div>
@@ -540,7 +700,7 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
     setBusy(false)
     if (result.ok && result.data !== null) {
       onSaved(result.data.emailNotify)
-      setStatus(result.data.emailNotify ? '이메일 알림을 켰어요.' : '이메일 알림을 껐어요.')
+      setStatus(result.data.emailNotify ? tr('이메일 알림을 켰어요.') : tr('이메일 알림을 껐어요.'))
     } else {
       setError(result.message)
     }
@@ -550,7 +710,7 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
   // 메일 발송이 꺼진 서버에서도 종 알림은 따로 작동해요.
   return (
     <section className="panel" aria-labelledby="email-title">
-      <h2 id="email-title">이메일 알림</h2>
+      <h2 id="email-title">{tr('이메일 알림')}</h2>
       <label className="check">
         <input
           type="checkbox"
@@ -558,15 +718,14 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
           disabled={busy}
           onChange={(event) => toggle(event.target.checked)}
         />
-        일정 알림을 이메일({data.user.email})로도 받기
+        {tr('일정 알림을 이메일({0})로도 받기', data.user.email)}
       </label>
       <p className="sub small">
-        켜면 가입한 이메일로 일정 제목과 시간이 가요. 이메일 주소가 정말 내 것인지는 확인하지 않으니, 주소가 맞는지 먼저 확인해 주세요.
+        {tr('켜면 가입한 이메일로 일정 제목과 시간이 가요. 이메일 주소가 정말 내 것인지는 확인하지 않으니, 주소가 맞는지 먼저 확인해 주세요.')}
       </p>
       {!data.mailAvailable && (
         <p className="notice-box">
-          지금은 서버에서 메일을 보내지 않아요. 켜 두면 서버에서 메일 보내기를 시작한 뒤부터 받아요. 화면 오른쪽 위 종
-          버튼 알림은 그대로 와요.
+          {tr('지금은 서버에서 메일을 보내지 않아요. 켜 두면 서버에서 메일 보내기를 시작한 뒤부터 받아요. 화면 오른쪽 위 종 버튼 알림은 그대로 와요.')}
         </p>
       )}
       <Result error={error} status={status} />

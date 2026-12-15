@@ -1,3 +1,4 @@
+import { tr } from './i18n.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { Field } from './AuthField'
 
@@ -5,12 +6,12 @@ type AuthErrors = Partial<Record<Field, string>>
 
 export function emailError(value: string) {
   const email = value.trim()
-  if (!email) return '이메일을 입력해 주세요.'
-  if (email.length > 100) return '이메일은 100자 이하여야 합니다.'
+  if (!email) return tr('이메일을 입력해 주세요.')
+  if (email.length > 100) return tr('이메일은 100자 이하여야 합니다.')
   const [local, domain, ...extra] = email.split('@')
   if (!domain || extra.length || local.length > 64 || !/^[A-Za-z0-9_%+-]+(?:\.[A-Za-z0-9_%+-]+)*$/.test(local)
     || !/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/.test(domain)) {
-    return '이메일 형식이 올바르지 않습니다.'
+    return tr('이메일 형식이 올바르지 않습니다.')
   }
 }
 

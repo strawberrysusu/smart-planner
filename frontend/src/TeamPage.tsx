@@ -28,10 +28,11 @@ import { letterLimit } from './letters'
 import type { Member, MemberMonth, Team, TeamMonth } from './types'
 import { MonthView } from './ui/components/MonthView'
 // 서버 일정과 라벨을 화면 모양으로 바꾸는 도구예요. slicesForDay 는 여러 날 일정에서 고른 날에 걸친 부분을 찾아요.
-import { categoryFromLabel, memberFromUser, NO_LABEL_CATEGORY } from './ui/data/calendarConfig'
-import { labelForSchedule, labelOn, makeEvent } from './ui/data/serverEvents'
+import { categoryFromLabel, memberFromUser, noLabelCategory } from './ui/data/calendarConfig'
+import { labelForTeam, labelOn, makeEvent } from './ui/data/serverEvents'
 import { slicesForDay } from './ui/utils/eventDay'
 import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
+import BackLink from './ui/components/BackLink'
 // 같은 파일에서 도구를 여러 개 꺼낼 때 중괄호 안에 필요한 이름을 나열해요. 아래는 날짜·색·하루 부담 표시용이에요.
 import {
   calculateDaySpoons,
@@ -45,6 +46,7 @@ import {
   getSpoonMeterTone,
   setCalendarConfig,
 } from './ui/utils/calendarUtils'
+import { tr, trPreset } from './i18n'
 
 // 안내 문구 자체예요. 작은따옴표로 감싼 두 문장을 + 로 붙여 하나로 만들어요. 실제 공개 범위는 서버가 결정해요.
 // 팀에 들어가기 전에, 그리고 팀 화면에서 보여 주는 공유 안내
@@ -111,11 +113,14 @@ function TeamPage({
   showHolidays = true,
   dailyCapacity = 10,
   onAddEvent,
+  onBack,
 }: {
   meId: number
   showHolidays?: boolean
   dailyCapacity?: number
   onAddEvent: (date: string) => void
+  /** 기능 창을 닫는 동작이에요. 넘기면 팀 제목 위에 뒤로 가기 버튼을 그려요. */
+  onBack?: () => void
 }) {
   // 내 팀. undefined = 확인 중이거나 확인하지 못함, null = 팀 없음
   // 서버 확인 전부터 가입 양식을 띄우지 않으려면 "아직 모름"과 "정말 팀 없음"을 구분해야 해요.
@@ -128,6 +133,8 @@ function TeamPage({
   // error 는 나가기 실패, busy 는 처리 중이라 잠시 누르지 못하는 상태예요. 첫 조회 실패와 별개로 다뤄요.
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // 팀 정보 카드를 펼쳤는지. 처음엔 접어 두어 "팀에서 나가기"를 실수로 누르지 않게 해요.
+  const [infoOpen, setInfoOpen] = useState(false)
   // 팀을 바꾸는 일(받아 오기, 만들기, 들어가기, 나가기)을 할 때마다 1 늘리는 번호.
   // 받아 오기의 답이 늦게 와도, 그사이 일어난 나가기·들어가기의 결과를 예전 답으로 덮지 않는다 (독립 리뷰 C6)
   // 예를 들어 조회 1번 뒤 가입 2번이 먼저 완료되면, 늦게 도착한 1번의 "팀 없음"은 버려야 해요.
@@ -153,9 +160,9 @@ function TeamPage({
       setFailure(null)
       if (why === 'changed') {
         // 안내는 다시 받아 온 결과를 보고 만든다 (받기 전에 "다시 불러왔어요"라고 미리 말하지 않는다)
-        setNotice(`${reason} ${next === null ? '지금은 들어가 있는 팀이 없어요.' : `지금 들어가 있는 팀(${next.name})을 다시 불러왔어요.`}`)
+        setNotice(`${reason} ${next === null ? tr('지금은 들어가 있는 팀이 없어요.') : tr('지금 들어가 있는 팀({0})을 다시 불러왔어요.', next.name)}`)
       } else if (why === 'focus' && next !== null) {
-        setNotice(`다른 화면에서 팀에 들어가 있어서 그 팀(${next.name})을 불러왔어요.`)
+        setNotice(tr('다른 화면에서 팀에 들어가 있어서 그 팀({0})을 불러왔어요.', next.name))
       }
     // 사용자가 직접 시도한 일이라면 실패 이유와 재시도에 필요한 정보를 함께 보관해요.
     } else if (why !== 'focus') {
@@ -242,7 +249,7 @@ function TeamPage({
 
   // leave 는 나갈 팀을 입력받아요. 확인 창에서 취소하면 바로 끝내고 서버로 보내지 않아요.
   async function leave(teamId: number) {
-    if (!window.confirm('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.')) {
+    if (!window.confirm(tr('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.'))) {
       return
     }
     setBusy(true)
@@ -255,7 +262,7 @@ function TeamPage({
       applyTeam(null)
     } else if (result.status === 409 && result.code !== ACCOUNT_CHANGED) {
       // 다른 화면에서 이미 팀을 나갔거나 다른 팀에 들어갔다
-      teamChanged('팀 정보가 바뀌었어요.')
+      teamChanged(tr('팀 정보가 바뀌었어요.'))
     } else {
       setError(result.message)
     }
@@ -269,7 +276,7 @@ function TeamPage({
       <div className="account-banner" role="status">
         <p>{notice}</p>
         <button type="button" className="text-button" onClick={() => setNotice('')}>
-          닫기
+          {tr('닫기')}
         </button>
       </div>
     )
@@ -280,17 +287,20 @@ function TeamPage({
     return (
       <>
         <div className="page-head">
-          <h1>팀</h1>
+          <div className="page-head-stack">
+            {onBack && <BackLink onClick={onBack} label={tr('돌아가기')} />}
+            <h1>{tr('팀')}</h1>
+          </div>
         </div>
         {failure === null ? (
-          <p className="sub">불러오는 중...</p>
+          <p className="sub">{tr('불러오는 중...')}</p>
         ) : (
           <div className="account-banner">
             <p className="error" role="alert">
-              {failure.why === 'changed' ? `팀 정보를 다시 받아 오지 못했어요. ${failure.message}` : failure.message}
+              {failure.why === 'changed' ? tr('팀 정보를 다시 받아 오지 못했어요. {0}', failure.message) : failure.message}
             </p>
             <button type="button" className="text-button" onClick={() => reloadTeam(failure.why, failure.reason)}>
-              다시 시도
+              {tr('다시 시도')}
             </button>
           </div>
         )}
@@ -303,7 +313,7 @@ function TeamPage({
     return (
       <>
         {noticeBox}
-        <NoTeam onJoined={applyTeam} onTeamChanged={teamChanged} />
+        <NoTeam onJoined={applyTeam} onTeamChanged={teamChanged} onBack={onBack} />
       </>
     )
   }
@@ -311,12 +321,55 @@ function TeamPage({
   // 화면 갈림길 3. 팀이 있을 때예요. 팀 이름과 초대 코드, 나가기 버튼, 팀원 목록을 teamInfo 에 먼저 담아 둬요.
   // members.map 은 각 팀원에 대해 한 번씩 실행돼요. 회원 번호를 key 로 써서 이름이 같아도 구분해요.
   // 팀 정보(초대 코드·팀원·나가기)는 달력 오른쪽 패널 아래에 붙인다 (좁은 화면에서는 달력 아래)
+  // 처음엔 팀 이름 줄만 보이고, 오른쪽 ▼ 를 눌러야 안내·초대 코드·팀원·나가기 버튼이 펼쳐져요.
+  // 나가기 버튼은 펼친 칸의 맨 아래에 두어 손이 잘 가지 않게 해요.
   const teamInfo = (
       <section className="panel team-info" aria-labelledby="team-info-title">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <h2 id="team-info-title" className="font-headline text-headline-md">
+        <button
+          type="button"
+          className="w-full flex items-center justify-between gap-3 text-left bg-transparent border-0 p-0 cursor-pointer text-light-on-surface dark:text-dark-on-surface"
+          aria-expanded={infoOpen}
+          data-team-info-toggle
+          onClick={() => setInfoOpen(open => !open)}
+        >
+          <h2 id="team-info-title" className="font-headline text-headline-md m-0">
             {team.name}
           </h2>
+          <span className="inline-flex items-center gap-1 shrink-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {infoOpen ? tr('접기##팀 설정') : tr('팀 설정')}
+            <span
+              className={`material-symbols-outlined text-[22px] transition-transform ${infoOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            >
+              expand_more
+            </span>
+          </span>
+        </button>
+        {infoOpen && (
+        <div className="team-info-body flex flex-col gap-3 w-full">
+        <p className="sub small">
+          {tr('팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.')}
+        </p>
+        <p className="sub small">
+          {tr('할 일은 내 계정에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.')}
+        </p>
+        {/* key: 초대 코드가 바뀌면(다른 팀) 이 칸을 새로 만들어서, 예전 팀 코드를 복사했다는 "복사했어요"가 남지 않게 한다 (독립 리뷰 C7) */}
+        <InviteCode key={team.inviteCode} code={team.inviteCode} />
+        <h3 className="font-title text-title-sm">{tr('팀원 {0}명', team.members.length)}</h3>
+        <ul className="flex flex-wrap gap-1.5 m-0 p-0 list-none">
+          {team.members.map((member) => (
+            <li
+              key={member.id}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
+            >
+              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[0.625rem]">
+                {member.nickname.slice(0, 1)}
+              </span>
+              {member.nickname}
+            </li>
+          ))}
+        </ul>
+        <div className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
           <button
             type="button"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-error/40 text-light-error dark:text-dark-error font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors disabled:opacity-60"
@@ -326,31 +379,11 @@ function TeamPage({
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
               logout
             </span>
-            팀에서 나가기
+            {tr('팀에서 나가기')}
           </button>
         </div>
-        <p className="sub small">
-          팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.
-        </p>
-        <p className="sub small">
-          할 일은 내 계정에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.
-        </p>
-        {/* key: 초대 코드가 바뀌면(다른 팀) 이 칸을 새로 만들어서, 예전 팀 코드를 복사했다는 "복사했어요"가 남지 않게 한다 (독립 리뷰 C7) */}
-        <InviteCode key={team.inviteCode} code={team.inviteCode} />
-        <h3 className="font-title text-title-sm">팀원 {team.members.length}명</h3>
-        <ul className="flex flex-wrap gap-1.5 m-0 p-0 list-none">
-          {team.members.map((member) => (
-            <li
-              key={member.id}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
-            >
-              <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[10px]">
-                {member.nickname.slice(0, 1)}
-              </span>
-              {member.nickname}
-            </li>
-          ))}
-        </ul>
+        </div>
+        )}
         {error !== '' && (
           <p className="error" role="alert">
             {error}
@@ -363,6 +396,13 @@ function TeamPage({
   return (
     <>
       {noticeBox}
+      {/* 팀이 있을 때도 제목 위쪽 같은 자리에서 뒤로 갈 수 있게 해요. */}
+      <div className="page-head">
+        <div className="page-head-stack">
+          {onBack && <BackLink onClick={onBack} label={tr('돌아가기')} />}
+          <h1>{tr('팀')}</h1>
+        </div>
+      </div>
       {/* key: 다른 팀이 되면 팀 캘린더를 새로 만든다 (예전 팀의 달력이 새 팀 이름 아래에 남지 않게) */}
       <TeamCalendar
         key={team.id}
@@ -384,10 +424,12 @@ function TeamPage({
 type NoTeamProps = {
   onJoined: (team: Team) => void
   onTeamChanged: (reason: string) => void // 다른 화면에서 이미 팀에 들어간 것을 알았을 때
+  /** 팀 화면을 닫는 동작이에요. 넘기면 제목 위에 뒤로 가기 버튼을 그려요. */
+  onBack?: () => void
 }
 
 // 팀 이름과 초대 코드는 서로 다른 입력이에요. 처리 중 표시와 실패 설명은 함께 써요.
-function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
+function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -430,11 +472,14 @@ function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
   return (
     <>
       <div className="page-head">
-        <h1>팀</h1>
+        <div className="page-head-stack">
+          {onBack && <BackLink onClick={onBack} label={tr('돌아가기')} />}
+          <h1>{tr('팀')}</h1>
+        </div>
       </div>
-      <p className="sub">팀을 만들면 초대 코드가 생겨요. 코드를 받은 친구가 들어오면 서로의 달력을 같이 볼 수 있어요.</p>
+      <p className="sub">{tr('팀을 만들면 초대 코드가 생겨요. 코드를 받은 친구가 들어오면 서로의 달력을 같이 볼 수 있어요.')}</p>
       {/* 들어가기 전에 무엇이 보이는지 분명히 알려 준다 (지난 일정도 보인다) */}
-      <p className="notice-box on-page">{SHARING_NOTICE}</p>
+      <p className="notice-box on-page">{tr(SHARING_NOTICE)}</p>
 
       {error !== '' && (
         <p className="error" role="alert">
@@ -444,20 +489,20 @@ function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
 
       <div className="team-forms">
         <form className="panel" onSubmit={create} noValidate>
-          <h2>새 팀 만들기</h2>
+          <h2>{tr('새 팀 만들기')}</h2>
           <label>
-            팀 이름 (20자 이하)
+            {tr('팀 이름 (20자 이하)')}
             <input type="text" value={name} {...letterLimit(name, 20, setName)} />
           </label>
           <button type="submit" className="btn-primary" disabled={busy}>
-            만들기
+            {tr('만들기')}
           </button>
         </form>
 
         <form className="panel" onSubmit={join} noValidate>
-          <h2>초대 코드로 들어가기</h2>
+          <h2>{tr('초대 코드로 들어가기')}</h2>
           <label>
-            초대 코드 (6자리)
+            {tr('초대 코드 (6자리)')}
             <input
               type="text"
               value={code}
@@ -468,7 +513,7 @@ function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
             />
           </label>
           <button type="submit" className="btn-primary" disabled={busy}>
-            들어가기
+            {tr('들어가기')}
           </button>
         </form>
       </div>
@@ -498,17 +543,17 @@ function InviteCode({ code }: { code: string }) {
   return (
     <>
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="sub small">초대 코드</span>
+        <span className="sub small">{tr('초대 코드')}</span>
         <span className="font-mono text-title-lg tracking-[0.18em] text-light-on-surface dark:text-dark-on-surface">
           {code}
         </span>
         <button type="button" className="btn-secondary" onClick={copyCode}>
-          {copy === 'copied' ? '복사했어요' : '복사'}
+          {copy === 'copied' ? tr('복사했어요') : tr('복사')}
         </button>
       </div>
       {copy === 'failed' && (
         <p className="error small" role="alert">
-          복사하지 못했어요. 코드를 직접 적어 주세요.
+          {tr('복사하지 못했어요. 코드를 직접 적어 주세요.')}
         </p>
       )}
     </>
@@ -539,11 +584,9 @@ function TeamCalendar({
   infoSlot,
   onAddEvent,
 }: TeamCalendarProps) {
-  // 한국 날짜의 연도와 월을 잘라 초기 화면을 준비해요. 예를 들어 2026-12-12에서 12를 꺼내 월 번호 11로 바꿔요.
-  const today = todayKey()
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)))
-  const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
-  const [selected, setSelected] = useState(today)
+  const [selected, setSelected] = useState(() => todayKey())
+  const year = Number(selected.slice(0, 4))
+  const month = Number(selected.slice(5, 7)) - 1
   // 전체 팀 정보와 이번 달의 일정 자료를 따로 기억해요. 월을 넘겨도 팀 이름과 초대 코드를 계속 쓸 수 있어요.
   const [data, setData] = useState<TeamMonth | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -552,7 +595,7 @@ function TeamCalendar({
   // 오른쪽 패널에 펼쳐 볼 일정 (팀 달력은 읽기만 하므로 상세만 보여 준다)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   // 지금 보고 있는 달 ("2026-12")
-  const viewMonth = monthKey(year, month)
+  const viewMonth = selected.slice(0, 7)
 
   // 보고 있는 달이 바뀌거나 다시 받아 오기를 부탁받으면 팀 캘린더를 받아 온다.
   // 같은 달을 다시 받는 동안에는 보던 달력을 그대로 두고(깜빡이지 않게), 답이 오면 바꾼다
@@ -570,7 +613,11 @@ function TeamCalendar({
         // 서버는 지금 내 팀의 달력을 준다. 그 팀이 이 화면이 보여 주던 팀과 다르면 (다른 화면에서 팀을 바꿈)
         // 다른 팀의 달력을 이 팀 이름 아래에 그리지 않고, 내 팀을 다시 받아 온다
         if (result.data.teamId !== team.id) {
-          onTeamChanged('팀 정보가 바뀌었어요.')
+          onTeamChanged(tr('팀 정보가 바뀌었어요.'))
+          return
+        }
+        if (result.data.month !== viewMonth) {
+          setLoadError(tr('서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
           return
         }
         // 달력과 함께 온 팀원 정보에서 번호와 별명만 골라 위 TeamPage 의 목록도 새로 맞춰요.
@@ -578,7 +625,7 @@ function TeamCalendar({
         onMembers(result.data.members.map((m) => ({ id: m.userId, nickname: m.nickname })))
       } else if (result.status === 404) {
         // 404 = 지금은 팀이 없다 (다른 화면에서 팀을 나갔거나, 마지막 사람이 나가 팀이 지워짐)
-        onTeamChanged('팀 정보가 바뀌었어요.')
+        onTeamChanged(tr('팀 정보가 바뀌었어요.'))
       } else {
         setLoadError(result.message)
       }
@@ -601,11 +648,8 @@ function TeamCalendar({
     if (key === viewMonth) {
       // 이미 보고 있는 달에서 "오늘"을 누르면 그 달을 다시 받아 온다 (달이 그대로면 위의 불러오기가 저절로 다시 돌지 않는다)
       setReloadKey((n) => n + 1)
-    } else {
-      setYear(nextYear)
-      setMonth(nextMonth)
     }
-    // 누른 순간의 한국 날짜로 다시 계산한다. 화면을 켜 둔 채 자정을 넘기면 위의 today 는 어제 날짜일 수 있다 (Codex 3차)
+    // 누른 순간의 한국 날짜로 다시 계산한다. 화면을 켜 둔 채 자정을 넘기면 이전 선택일은 어제 날짜일 수 있다 (Codex 3차)
     const now = todayKey()
     setSelected(now.startsWith(key) ? now : `${key}-01`)
     setSelectedEventId(null)
@@ -629,7 +673,7 @@ function TeamCalendar({
     // 팀원 한 명씩, 그 안에서 일정 한 건씩 꺼내요. 기간 일정도 시작일 라벨을 기준으로 화면 표시를 만들어요.
     for (const member of shown.members) {
       for (const [position, schedule] of member.schedules.entries()) {
-        const label = labelForSchedule(member.labels, member.dayLabels, schedule, 'team')
+        const label = labelForTeam(member, schedule)
         // 비공개 일정에는 서버에서 번호가 오지 않을 수 있어요. 표시용 이름을 날짜·시각·순서로 만들어 화면에서만 구별해요.
         const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
         list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
@@ -640,7 +684,7 @@ function TeamCalendar({
 
   // 팀원들이 그달에 쓴 라벨을 모아 왼쪽 필터·오른쪽 패널과 같은 색으로 보여 준다
   const categories = useMemo<CalendarCategoryConfig[]>(() => {
-    if (shown === null) return [NO_LABEL_CATEGORY]
+    if (shown === null) return [noLabelCategory()]
     // Set 은 같은 값을 한 번만 담아요. 이미 담은 라벨 번호는 continue 로 건너뛰어요.
     const seen = new Set<number>()
     const list: CalendarCategoryConfig[] = []
@@ -652,7 +696,7 @@ function TeamCalendar({
       }
     }
     // 라벨을 안 붙인 일정도 그릴 수 있게 "라벨 없음" 항목을 함께 둬요.
-    return list.length > 0 ? [...list, NO_LABEL_CATEGORY] : [NO_LABEL_CATEGORY]
+    return list.length > 0 ? [...list, noLabelCategory()] : [noLabelCategory()]
   }, [shown])
 
   // 화면에 표시할 회원 정보를 만들 때 로그인 번호와 같은지 비교해서 나와 동료를 구분해요.
@@ -707,7 +751,7 @@ function TeamCalendar({
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               arrow_back
             </span>
-            <span>돌아가기</span>
+            <span>{tr('돌아가기')}</span>
           </button>
 
           <div className="flex flex-col gap-1">
@@ -726,7 +770,7 @@ function TeamCalendar({
                 {selectedEvent.icon}
               </span>
               <span>
-                {selectedEvent.isAllDay ? '종일' : `${formatSignedSpoons(selectedEvent.spoons)} 스푼`}
+                {selectedEvent.isAllDay ? tr('종일') : tr('{0} 스푼', formatSignedSpoons(selectedEvent.spoons))}
               </span>
             </span>
             {selectedEventMember && (
@@ -739,20 +783,20 @@ function TeamCalendar({
                 <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                   lock
                 </span>
-                {selectedEvent.members?.[0] === String(meId) ? '나만 보기' : '비공개 일정'}
+                {selectedEvent.members?.[0] === String(meId) ? tr('나만 보기') : tr('비공개 일정')}
               </span>
             )}
           </div>
 
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            일정을 고치거나 지우려면 팀 달력으로 돌아가 내 일정을 열어 주세요.
+            {tr('일정을 고치거나 지우려면 팀 달력으로 돌아가 내 일정을 열어 주세요.')}
           </p>
         </>
       ) : (
         <>
           <div>
             <p className="font-label text-label-sm tracking-wider text-light-primary dark:text-dark-primary">
-              선택한 날짜
+              {tr('선택한 날짜')}
             </p>
             <h3 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
               {formatMonthDay(selected)}
@@ -774,7 +818,7 @@ function TeamCalendar({
 
           <div className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              팀 날짜 라벨
+              {tr('팀 날짜 라벨')}
             </span>
             <div className="flex flex-col gap-1">
               {shown?.members.map((member) => {
@@ -800,11 +844,11 @@ function TeamCalendar({
                     {label && category ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface dark:text-dark-on-surface shrink-0">
                         <span className={`w-2 h-2 rounded-sm ${category.swatchClass}`} aria-hidden="true" />
-                        {label.name}
+                        {trPreset(label.name)}
                       </span>
                     ) : (
                       <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
-                        라벨 없음
+                        {tr('라벨 없음')}
                       </span>
                     )}
                   </div>
@@ -815,14 +859,14 @@ function TeamCalendar({
 
           <div className="flex flex-col gap-1.5">
             <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              일정
+              {tr('일정')}
             </span>
             <p className="m-0 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              팀 달력은 팀원 각자의 일정을 모아 보여 줘요. 내 달력에 일정을 넣으면 팀원에게도 함께 보여요.
+              {tr('팀 달력은 팀원 각자의 일정을 모아 보여 줘요. 내 달력에 일정을 넣으면 팀원에게도 함께 보여요.')}
             </p>
             {dayEvents.length === 0 ? (
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {formatMonthDay(selected)}에는 예정된 일정이 없습니다.
+                {tr('{0}에는 예정된 일정이 없습니다.', formatMonthDay(selected))}
               </p>
             ) : (
               <div className="flex flex-col gap-2">
@@ -873,19 +917,19 @@ function TeamCalendar({
   return (
     <div className="flex flex-col gap-3 md:flex-1 md:min-h-0">
       {/* 새 화면과 같은 머리: 달 이름과 팀 이름, 이전/오늘/다음 */}
-      <div className="flex items-center justify-between gap-3 flex-wrap pr-24">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:flex-wrap md:pr-24">
+        <div className="flex items-center gap-2 min-w-0 pr-24 md:pr-0">
           <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
-            {year}년 {month + 1}월
+            {tr('{0}년 {1}월', year, month + 1)}
           </h2>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface max-w-[180px]">
+          <span className="inline-flex min-w-0 items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface max-w-[180px]">
             <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
               groups
             </span>
             <span className="truncate">{team.name}</span>
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 whitespace-nowrap">
           <button
             type="button"
             onClick={() => onAddEvent(selected)}
@@ -894,12 +938,12 @@ function TeamCalendar({
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               add
             </span>
-            내 일정 추가
+            {tr('내 일정 추가')}
           </button>
           <button
             type="button"
             onClick={() => moveMonth(-1)}
-            aria-label="이전 달"
+            aria-label={tr('이전 달')}
             className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
           >
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
@@ -911,12 +955,12 @@ function TeamCalendar({
             onClick={goToday}
             className="inline-flex items-center justify-center px-3 min-h-[34px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors"
           >
-            오늘
+            {tr('오늘')}
           </button>
           <button
             type="button"
             onClick={() => moveMonth(1)}
-            aria-label="다음 달"
+            aria-label={tr('다음 달')}
             className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
           >
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
@@ -933,12 +977,12 @@ function TeamCalendar({
             {loadError}
           </p>
           <button type="button" className="underline" onClick={() => setReloadKey((n) => n + 1)}>
-            다시 시도
+            {tr('다시 시도')}
           </button>
         </div>
       )}
       {shown === null && loadError === '' && (
-        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">불러오는 중...</p>
+        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('불러오는 중...')}</p>
       )}
 
       {shown !== null && (
@@ -968,7 +1012,7 @@ function TeamCalendar({
           </div>
 
           <aside
-            aria-label="선택한 날짜 팀 일정"
+            aria-label={tr('선택한 날짜 팀 일정')}
             className="hidden md:flex flex-col w-[280px] lg:w-[320px] shrink-0 border-l border-light-outline-variant dark:border-dark-outline-variant overflow-y-auto bg-light-surface-container-low dark:bg-dark-surface-container-low"
           >
             {dayPanel}

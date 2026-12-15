@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { weekEdge, withPersonalEdge, withTeamEdge } from '../src/ui/utils/weekEdge.ts'
+import { displayEdge, weekEdge, withPersonalEdge, withTeamEdge } from '../src/ui/utils/weekEdge.ts'
 const row = { id: 1, title: '야간', date: '2032-03-31', endDate: '2032-04-01', startTime: '22:00', endTime: '07:00', privateToMe: false, remindMinutes: null, revision: 0 }
 const base = { month: '2032-04', schedules: [row], dayLabels: [], labels: [] }
 const days = ['2032-03-30','2032-03-31','2032-04-01']
@@ -24,4 +24,14 @@ test('팀과 회원이 일치해야 하며 같은 시각의 비공개 두 건을
   assert.equal(withTeamEdge(team,adjacent,edge).members[0].schedules.length,2)
   assert.equal(withTeamEdge(team,{...adjacent,teamId:7},edge),team)
   assert.equal(withTeamEdge(team,{...adjacent,members:[{...member,userId:4}]},edge).members[0].schedules.length,0)
+})
+
+test('서쪽 시간대는 다음 달 첫날 서울 새벽 일정을 누락하지 않고 주 경계를 하루 연장한다', () => {
+  const first = '2027-01-01'
+  const next = { month: '2027-01', first, last: first }
+  assert.equal(displayEdge(null, '2026-12', false), null)
+  assert.deepEqual(displayEdge(null, '2026-12', true), next)
+  assert.deepEqual(displayEdge(['2026-12-31'], '2026-12', true), next)
+  assert.deepEqual(displayEdge(['2026-12-31', first], '2026-12', true), { ...next, last: '2027-01-02' })
+  assert.equal(displayEdge(null, '2999-12', true), null)
 })

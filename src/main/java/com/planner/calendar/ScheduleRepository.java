@@ -70,6 +70,9 @@ import jakarta.persistence.LockModeType;
 // 참고: Schedule 카드에는 "지운 시각이 비어 있는 줄만 꺼낸다"는 조건이 붙어 있어요(Schedule.java 의
 // @SQLRestriction). 그래서 아래 질문들은 따로 말하지 않으면 휴지통에 간 일정을 찾지 않아요.
 public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
+    @Query(value = "select schedule_id from repeat_slots where schedule_id in (:ids)", nativeQuery = true)
+    List<Long> findRecurringScheduleIds(@Param("ids") List<Long> ids);
+
 
     List<Schedule> findByUserIdAndScheduleDateAndStartTime(Long userId, LocalDate date, LocalTime startTime);
 

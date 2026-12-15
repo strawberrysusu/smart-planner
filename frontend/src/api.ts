@@ -13,6 +13,9 @@
 
 // 서버가 돌려주는 회원 정보.
 // situation 과 useType 이 null 이면 아직 설문을 하지 않은 회원이다
+import { clearSettingsProof, expireSettingsProof, settingsHeader } from './settingsProof.ts'
+import { tr, trServer } from './i18n.ts'
+
 export type User = {
   id: number
   email: string
@@ -34,7 +37,8 @@ export type ApiResult<T> = {
   status: number // 상태 코드 (200, 401 ...). 서버에 닿지 못했으면 0
   data: T | null // 성공했을 때 서버가 준 값
   challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
-  message: string // 실패했을 때 화면에 보여 줄 문장
+  message: string // 실패했을 때 화면에 보여 줄 문장 (고른 언어로 바뀐 글자)
+  serverText?: string // 서버가 보낸 한국어 원문. "이메일 때문인지"처럼 문장을 보고 판단할 때는 언어가 바뀌어도 같은 이 값을 본다
   code: string // 실패한 까닭을 나타내는 짧은 이름 (예: ACCOUNT_CHANGED). 없으면 빈 글자
 }
 
@@ -59,6 +63,7 @@ let currentUserId: number | null = null
 // 이 숫자는 화면이 어떤 회원이라고 생각하는지 표시해요. 서버가 로그인 정보를 직접 확인한 뒤 서로 비교해요.
 // 다른 탭에서 계정을 바꾼 경우 예전 회원의 입력이 새 회원의 일정으로 들어가지 않게 하는 장치예요.
 export function setCurrentUserId(id: number | null) {
+  if (id === null || id !== currentUserId) clearSettingsProof()
   currentUserId = id
 }
 
@@ -110,7 +115,7 @@ function staleResult<T>(): ApiResult<T> {
     ok: false,
     status: 409,
     data: null,
-    message: '계정이 바뀌어서 예전 화면의 요청 결과는 쓰지 않았습니다.',
+    message: tr('계정이 바뀌어서 예전 화면의 요청 결과는 쓰지 않았습니다.'),
     code: ACCOUNT_CHANGED,
   }
 }
@@ -265,14 +270,14 @@ export function googleLink(credential: string) {
 
 export async function googleLinkConfirm(linkTicket: string, password: string): Promise<ApiResult<null>> {
   if (currentUserId === null) {
-    return { ok: false, status: 401, data: null, message: '로그인이 필요합니다.', code: '' }
+    return { ok: false, status: 401, data: null, message: tr('로그인이 필요합니다.'), code: '' }
   }
   const result = await api<null>('POST', '/api/auth/google/link/confirm', { linkTicket, password })
   return result.ok && result.status !== 204 ? invalidResponse<null>(result.status) : result
 }
 
 function invalidResponse<T>(status: number): ApiResult<T> {
-  return { ok: false, status, data: null, message: '서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.', code: '' }
+  return { ok: false, status, data: null, message: tr('서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'), code: '' }
 }
 
 // 시작·복귀는 사람의 요청이다. 자동 재확인은 유휴 세션이나 기기 쿠키를 연장하지 않는다.
@@ -303,6 +308,7 @@ async function send<T>(
   // 보내는 순간 이 화면이 누구의 화면인지 적어 둔다
 // 여기서 복사한 번호는 요청할 때의 회원이에요. 기다리는 사이 currentUserId가 달라지면 옛 응답의 반영을 막아요.
 // headers는 본문 바깥의 추가 설명이에요. X-Planner-User는 화면의 회원 번호, Background는 자동 조회 여부예요.
+  if (path === '/api/auth/logout') clearSettingsProof()
   const sentAs = currentUserId
   if (options.background !== true) {
     lastUserRequestAt = Date.now()
@@ -313,6 +319,8 @@ async function send<T>(
     // 우리 화면이 보낸 요청이라는 표시. 서버의 문지기는 이 헤더가 없는 POST 를 돌려보낸다
     'X-Requested-With': 'fetch',
   }
+  const proof = settingsHeader(path, method)
+  if (proof) headers['X-Settings-Proof'] = proof
   if (sentAs !== null) {
     headers['X-Planner-User'] = String(sentAs)
   }
@@ -341,9 +349,9 @@ async function send<T>(
       return staleResult()
     }
     if (controller.signal.aborted) {
-      return { ok: false, status: 0, data: null, message: TIMED_OUT_MESSAGE, code: TIMED_OUT }
+      return { ok: false, status: 0, data: null, message: tr(TIMED_OUT_MESSAGE), code: TIMED_OUT }
     }
-    return { ok: false, status: 0, data: null, message: '서버에 연결할 수 없습니다.', code: '' }
+    return { ok: false, status: 0, data: null, message: tr('서버에 연결할 수 없습니다.'), code: '' }
   } finally {
     clearTimeout(timer)
   }
@@ -378,6 +386,7 @@ async function send<T>(
   // 상태 숫자가 같아도 이유가 다를 수 있어요. 409 중 ACCOUNT_CHANGED는 계정 재확인, SCHEDULE_CHANGED는 일정 재조회가 필요해요.
   // 어떤 이유인지 code로 구별하고 사람이 읽을 안내는 message로 따로 전달해요.
   const code = pickCode(data)
+  if (code === 'REAUTH_REQUIRED' && proof && proof === settingsHeader(path, method)) expireSettingsProof()
 
   // 다른 탭에서 계정이 바뀌었다. App 이 "지금 누구인지" 다시 물어보고 화면을 새로 그린다
   if (response.status === 409 && code === ACCOUNT_CHANGED && onAccountChanged !== null) {
@@ -427,7 +436,8 @@ async function send<T>(
     }
   }
 
-  return { ok: false, status: response.status, data: null, message, code }
+  const serverText = typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string' ? data.message : undefined
+  return { ok: false, status: response.status, data: null, message, code, ...(serverText && { serverText }) }
 }
 
 function isGoogleEmail(value: unknown): value is string {
@@ -438,19 +448,19 @@ function isGoogleEmail(value: unknown): value is string {
 function pickMessage(status: number, data: unknown): string {
   // 502 는 화면 서버(또는 nginx)가 스프링 서버에 전달하지 못했다는 뜻이다
   if (status === 502) {
-    return '서버에 연결할 수 없습니다.'
+    return tr('서버에 연결할 수 없습니다.')
   }
 
-  // 우리 서버가 보낸 안내는 {"message":"..."} 모양이다. 그 문장을 그대로 쓴다.
+  // 우리 서버가 보낸 안내는 {"message":"..."} 모양이다. 서버는 늘 한국어로 답해서, 고른 언어로 바꿔 쓴다.
   // timestamp 가 같이 들어 있으면 스프링이 자동으로 만든 오류라서 쓰지 않는다
   if (typeof data === 'object' && data !== null && 'message' in data && !('timestamp' in data)) {
     const message = data.message
     if (typeof message === 'string' && message !== '') {
-      return message
+      return trServer(message)
     }
   }
 
-  return '요청을 처리하지 못했습니다.'
+  return tr('요청을 처리하지 못했습니다.')
 }
 
 // 서버가 보낸 {"code":"..."} 를 꺼낸다. 없으면 빈 글자

@@ -14,6 +14,9 @@ const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { default: SettingsPage } = await vite.ssrLoadModule('/src/SettingsPage.tsx')
 
+const { loadLanguage } = await vite.ssrLoadModule('/src/languagePacks.ts')
+await Promise.all([loadLanguage('en'), loadLanguage('ja')])
+
 after(async () => {
   await vite.close()
   await win.happyDOM.close()
@@ -81,6 +84,11 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
   assert.equal(weekNumbers.getAttribute('aria-checked'), 'false')
 
   // 영어를 고르면 화면 단어도 영어로 바뀌고, 공휴일 이름도 South Korea / Japan / United States가 돼요.
+  const { selectedLanguage } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+  assert.equal(selectedLanguage(), undefined)
+  await choose(language, '한국어')
+  assert.equal(selectedLanguage(), 'ko')
+  assert.equal(JSON.parse(win.localStorage.getItem('smart-planner:settings:v1')!).language, 'ko')
   await choose(comboboxes()[0], '영어')
   const [languageEn, holidaysEn] = comboboxes()
   assert.match(languageEn.textContent ?? '', /English/)
@@ -180,4 +188,61 @@ test('설정: 언어 목록을 화살표와 Enter로 고르고 Escape로 닫는�
   assert.match(trigger.textContent ?? '', /日本語/)
   const saved = JSON.parse(win.localStorage.getItem('smart-planner:settings:v1') ?? '{}')
   assert.equal(saved.language, 'ja')
+})
+
+test('설정: 글자 크기와 화면 모드를 바꾸면 문서 전체에 바로 적용된다', async t => {
+  win.localStorage.clear()
+  const { resetSettingsPreferencesForTest } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+  resetSettingsPreferencesForTest()
+
+  const host = doc.createElement('div')
+  doc.body.appendChild(host)
+  const root = createRoot(host)
+  t.after(async () => {
+    await act(async () => root.unmount())
+    host.remove()
+    resetSettingsPreferencesForTest()
+  })
+  await act(async () => root.render(createElement(SettingsPage, {
+    onMeChange() {}, onBack() {}, onLogout() {}, vocaUrl: '',
+  })))
+
+  const rootElement = doc.documentElement
+  assert.equal(rootElement.dataset.textSize, 'small')
+  assert.equal(rootElement.style.fontSize, '100%')
+  assert.equal(rootElement.classList.contains('dark'), false)
+
+  const textSize = host.querySelector<HTMLSelectElement>('select[aria-label="글자 크기"]')
+  assert.ok(textSize)
+  await act(async () => {
+    textSize.value = 'xlarge'
+    textSize.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.equal(rootElement.dataset.textSize, 'xlarge')
+  assert.equal(rootElement.style.fontSize, '150%')
+
+  const appearance = host.querySelector<HTMLSelectElement>('select[aria-label="화면 모드"]')
+  assert.ok(appearance)
+  await act(async () => {
+    appearance.value = 'dark'
+    appearance.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.equal(rootElement.classList.contains('dark'), true)
+  assert.equal(rootElement.dataset.appearance, 'dark')
+  assert.equal(rootElement.style.colorScheme, 'dark')
+
+  await act(async () => {
+    appearance.value = 'light'
+    appearance.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.equal(rootElement.classList.contains('dark'), false)
+  assert.equal(rootElement.dataset.appearance, 'light')
+  assert.equal(rootElement.style.colorScheme, 'light')
+
+  // 기기 설정 모드에서는 기기의 다크/라이트 값을 따르는 함수로 계산해요.
+  const { resolveAppearance } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+  assert.equal(resolveAppearance('system', true), 'dark')
+  assert.equal(resolveAppearance('system', false), 'light')
+  assert.equal(resolveAppearance('light', true), 'light')
+  assert.equal(resolveAppearance('dark', false), 'dark')
 })

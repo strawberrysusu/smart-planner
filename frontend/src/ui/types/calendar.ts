@@ -13,6 +13,8 @@
 // export로 공개하면 다른 파일에서 import type으로 가져와 코드가 맞는지 검사할 수 있어요.
 // 이 선언만으로 데이터가 만들어지거나 서버가 보낸 값이 실행 중에 검증되지는 않아요.
 
+import type { OccurrenceLabel } from '../../types.ts';
+
 // 집중, 협업, 회복 중 하나예요. 이 분류에 따라 예상 에너지 계산법이 달라져요.
 export type EnergyLayer = 'focus' | 'collab' | 'recovery';
 
@@ -55,15 +57,12 @@ export interface CalendarEvent {
   layer: EnergyLayer;
   // 어떤 날짜 라벨로 분류할지 나타내요. 라벨을 달지 않은 경우 'none'도 가능해요.
   calendarId?: CalendarCategory;
-  // calendarId가 날짜 라벨이 아니라 이 일정에 따로 정한 라벨인지 알려 줘요.
-  ownLabel?: boolean;
-  // 개인 일정이나 시작 날짜에 붙은 '기타' 이름표예요. 일정 제목과 개별 일정 색은 그대로 둬요.
+  occurrenceLabel?: OccurrenceLabel | null;
   customLabelName?: string;
   customLabelColor?: string;
   // 그림에 칠할 색의 이름이에요. 일정 한 건의 색을 따로 고르면 같은 날짜라도 달라져요.
   colorLabel?: ColorLabelKey;
-  // 일정에 직접 붙인 라벨 번호들과 완료 여부, 완료하면 받을 보상 스푼이에요. 아래 spoons(예상 부담)와는 달라요.
-  labelIds?: number[];
+  // 완료 여부와, 완료하면 받을 보상 스푼이에요. 아래 spoons(예상 부담)와는 달라요.
   completed?: boolean;
   spoonReward?: number;
   // 이 일정을 볼 때 필터에서 확인할 팀원 번호 목록이에요. 'ALL'이면 모든 팀원에 해당해요.
@@ -107,6 +106,8 @@ export interface CalendarCategoryConfig {
   swatchClass: string;
   checkClass: string;
   icon: string;
+  /** 날짜마다 이름을 새로 적는 '기타' 라벨이면 true. label은 고른 언어로 바뀌어서 글자로 구별하지 않아요 */
+  isOther?: boolean;
 }
 
 // 팀원 목록 한 줄에 쓸 정보예요. 작은 화면에는 줄인 이름을, 원형 그림에는 한 글자 등을 써요.

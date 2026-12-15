@@ -53,7 +53,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -68,7 +67,6 @@ import com.planner.common.Letters;
 import com.planner.label.Label;
 import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
-import com.planner.spoon.SpoonPolicy;
 import com.planner.spoon.SpoonService;
 import com.planner.user.UserRepository;
 
@@ -99,8 +97,9 @@ public class CalendarService {
     private final DayLabelRepository dayLabelRepository;
     // 일정 장부 담당
     private final ScheduleRepository scheduleRepository;
-    // 알릴 시각이 이미 지났는지 볼 때 쓰는 시계 (한국 시간)
+    // 일정을 완료했을 때 스푼을 주는 담당
     private final SpoonService spoonService;
+    // 알릴 시각이 이미 지났는지 볼 때 쓰는 시계 (한국 시간)
     private final Clock clock;
 
     // 생성자예요. 스프링이 이 클래스의 객체를 만들 때 위 다섯 가지를 찾아서 넣어 줘요(생성자 주입).
@@ -122,15 +121,13 @@ public class CalendarService {
     // 칸: 시작 날짜, 종료 날짜(없을 수 있음 = 하루짜리나 예전 방식), 시작 시각, 끝 시각(없을 수 있음), 제목,
     // 알림(몇 분 전, 없을 수 있음), 나만 보기 여부, 부가 내용 Schedule.Details(메모·주소·회의 주소·색, 없을 수 있음)
     public record ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes, boolean privateToMe, Schedule.Details details, List<Long> labelIds) {
+            Integer remindMinutes, boolean privateToMe, Schedule.Details details, Schedule.OccurrenceLabel occurrenceLabel) {
         // 라벨을 말하지 않은 모양이에요. null 은 "라벨은 건드리지 않음"이라는 뜻이에요.
         public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
                 Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
             this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, details, null);
         }
-        public ScheduleInput withLabels(List<Long> labelIds) {
-            return new ScheduleInput(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, details, labelIds);
-        }
+
         // 아래 두 개는 칸이 적은 모양으로도 만들 수 있게 해 주는 생성자예요. 빠진 칸은 null(비어 있음)로 채워서
         // 맨 위의 전체 칸 생성자를 불러요. 첫째는 부가 내용이 없는 모양이에요.
         public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
@@ -178,8 +175,10 @@ public class CalendarService {
         // findForMonth). 내 회원 번호 하나만 List.of(userId) 로 넘겨요.
         List<ScheduleResponse> schedules = new ArrayList<>();
         List<Schedule> rows = scheduleRepository.findForMonth(List.of(userId), start, end);
+        Set<Long> recurringIds = rows.isEmpty() ? Set.of() : Set.copyOf(
+                scheduleRepository.findRecurringScheduleIds(rows.stream().map(Schedule::getId).toList()));
         for (Schedule schedule : rows) {
-            schedules.add(ScheduleResponse.from(schedule));
+            schedules.add(ScheduleResponse.from(schedule, recurringIds.contains(schedule.getId())));
         }
         // 4단계. 지난달에 시작한 여러 날 일정은 시작한 날이 이달 밖이라 위 2단계에 그 날짜의 라벨이 없어요.
         // 그 시작 날짜의 라벨(originLabelsForMonth)을 더해서, 이달 화면에서도 일정에 라벨 색이 이어지게 해요.
@@ -208,6 +207,98 @@ public class CalendarService {
         return endTime != null && !endTime.equals(LocalTime.MIDNIGHT) && endTime.isBefore(schedule.getStartTime());
     }
 
+    // 일정 하나에만 라벨을 붙인다. 화면이 말하지 않았으면(null) 그대로 두고, 번호 0은 라벨을 떼라는 뜻이다
+    private void applyLabel(Long owner, Schedule schedule, Schedule.OccurrenceLabel wanted) {
+        if (wanted != null) schedule.setOccurrenceLabel(resolveOccurrenceLabel(owner, wanted));
+    }
+
+    // 이 일정에 보이는 라벨(따로 정한 라벨, 없으면 시작 날짜의 라벨)의 지금 보상으로 스푼을 정해 적어 둔다.
+    // 라벨이 그대로면 적어 둔 보상도 그대로 둔다. 라벨을 지워도 이미 정한 보상은 남는다. '기타'는 보상이 없다
+    public void fixReward(Long owner, Schedule schedule) {
+        Label label = shownLabel(owner, schedule);
+        Long before = schedule.getSpoonLabelId();
+        if (Objects.equals(before, label == null ? null : label.getId())
+                || (label == null && before != null && labelRepository.findByIdAndUserId(before, owner).isEmpty())) {
+            return;
+        }
+        schedule.changeReward(label == null ? null : label.getId(), label == null ? 0 : label.getSpoonReward());
+    }
+
+    private Label shownLabel(Long owner, Schedule schedule) {
+        var own = schedule.getOccurrenceLabel();
+        Label label = null;
+        if (own != null) {
+            if (own.labelId() == DayLabel.CUSTOM_ID) {
+                return null;
+            }
+            label = labelRepository.findByIdAndUserId(own.labelId(), owner).orElse(null);
+        }
+        if (label == null) {
+            label = dayLabelRepository.findByUserIdAndLabelDate(owner, schedule.getScheduleDate())
+                    .flatMap(day -> labelRepository.findByIdAndUserId(day.getLabelId(), owner)).orElse(null);
+        }
+        return label == null || "기타".equals(label.getName()) ? null : label;
+    }
+
+    // 일정을 완료하거나 완료를 취소한다. 처음 완료할 때만 스푼을 준다.
+    // 취소해도 준 스푼은 그대로 두고, 다시 완료해도 또 주지 않는다 (기록의 이름이 일정 번호라서 한 번만 적힌다)
+    @Transactional
+    public CompletionResponse completeSchedule(Long userId, Long id, long revision, boolean completed) {
+        lockUser(userId);
+        Schedule schedule = lockMySchedule(userId, id, revision);
+        int granted = 0;
+        boolean alreadyRewarded = false;
+        if (schedule.isCompleted() != completed) {
+            schedule.changeCompleted(completed ? LocalDateTime.now(clock) : null);
+            if (completed && schedule.getSpoonReward() > 0) {
+                String sourceKey = "schedule:" + id;
+                alreadyRewarded = spoonService.hasEntry(userId, sourceKey);
+                if (!alreadyRewarded) {
+                    granted = spoonService.earn(userId, schedule.getSpoonReward(), sourceKey).getAmount();
+                }
+            }
+        }
+        return new CompletionResponse(ScheduleResponse.from(schedule), granted, alreadyRewarded,
+                spoonService.status(userId));
+    }
+
+    @Transactional(readOnly = true)
+    public Schedule.OccurrenceLabel resolveOccurrenceLabel(Long owner, Schedule.OccurrenceLabel label) {
+        if (label == null) return null;
+        Long id = label.labelId();
+        if (id == null || id < DayLabel.CUSTOM_ID) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "라벨을 다시 골라 주세요.");
+        }
+        if (id == 0L) return null;
+        if (id == DayLabel.CUSTOM_ID) {
+            String name = validatedCustomName(label.customName(), label.customColor());
+            return new Schedule.OccurrenceLabel(id, name, label.customColor());
+        }
+        Label owned = labelRepository.findByIdAndUserId(id, owner)
+                .orElseThrow(() -> new CalendarRuleException(HttpStatus.BAD_REQUEST, "라벨을 다시 골라 주세요."));
+        return new Schedule.OccurrenceLabel(id, owned.getName(), owned.getColor());
+    }
+
+    @Transactional(readOnly = true)
+    public Schedule.OccurrenceLabel occurrenceLabelForDate(Long owner, LocalDate date) {
+        return dayLabelRepository.findByUserIdAndLabelDate(owner, date)
+                .map(day -> resolveOccurrenceLabel(owner, new Schedule.OccurrenceLabel(
+                        day.getLabelId(), day.getCustomName(), day.getCustomColor())))
+                .orElse(null);
+    }
+
+    private static String validatedCustomName(String rawName, String color) {
+        String name = rawName == null ? "" : Letters.clean(rawName);
+        if (!Letters.hasVisible(name) || Letters.count(name) > Label.NAME_MAX) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    "기타 이름을 1~" + Label.NAME_MAX + "자로 입력해 주세요.");
+        }
+        if (color == null || !Label.COLORS.contains(color)) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "색을 다시 골라 주세요.");
+        }
+        return name;
+    }
+
     // ------------------------------------------------------------------------------
     // setDayLabel: 날짜에 라벨 붙이기
     // ------------------------------------------------------------------------------
@@ -226,17 +317,7 @@ public class CalendarService {
                 return null;
             }
         }
-        String name = null;
-        if (custom) {
-            name = request.customName() == null ? "" : Letters.clean(request.customName());
-            if (!Letters.hasVisible(name) || Letters.count(name) > Label.NAME_MAX) {
-                throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
-                        "기타 이름을 1~" + Label.NAME_MAX + "자로 입력해 주세요.");
-            }
-            if (request.customColor() == null || !Label.COLORS.contains(request.customColor())) {
-                throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "색을 다시 골라 주세요.");
-            }
-        }
+        String name = custom ? validatedCustomName(request.customName(), request.customColor()) : null;
 
         Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
         long now = found.map(DayLabel::getLabelId).orElse(0L);
@@ -368,7 +449,8 @@ public class CalendarService {
                 input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId);
         // 부가 내용(메모·주소·회의 주소·색)을 카드에 옮겨 담아요. input.details() 가 null 이면 아무것도 바꾸지 않아요.
         fresh.applyDetails(input.details());
-        applyLabels(userId, fresh, input.labelIds());
+        applyLabel(userId, fresh, input.occurrenceLabel());
+        fixReward(userId, fresh);
         // 5단계. DB 에 저장하고, 새로 만들었다(true)고 알려요.
         return new Created(scheduleRepository.save(fresh), true);
     }
@@ -417,10 +499,11 @@ public class CalendarService {
         }
         // 부가 내용을 먼저 옮겨 담아요. 비어 있는(null) 칸은 "바꾸지 않음"이라 원래 값이 남아요(Schedule 의 applyDetails).
         schedule.applyDetails(input.details());
-        applyLabels(userId, schedule, input.labelIds());
+        applyLabel(userId, schedule, input.occurrenceLabel());
         // 확인이 모두 끝났으니 새 내용으로 바꿔요. 이때 판 번호도 1 올라가요(Schedule 의 update 메서드).
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
+        fixReward(userId, schedule);
         // 바뀐 값은 이 메서드가 끝날 때(트랜잭션이 끝날 때) DB 에 저장된다
         return schedule;
     }
@@ -528,47 +611,6 @@ public class CalendarService {
     }
 
     // 이 회원 줄을 잠근다. 이 트랜잭션이 끝날 때까지 같은 회원 줄을 잠그려는 다른 요청(라벨 지우기 등)은 기다린다
-    // 일정에 라벨을 붙이고, 그 라벨들의 지금 보상으로 스푼을 정해 적어 둔다.
-    // 라벨이 그대로면 적어 둔 보상도 그대로 둔다. 내 라벨이 아니거나 이미 지워진 번호는 뺀다
-    private void applyLabels(Long userId, Schedule schedule, List<Long> wanted) {
-        if (wanted == null) {
-            return;
-        }
-        List<Label> all = labelRepository.findByUserIdOrderBySortOrderAsc(userId);
-        List<Label> labels = all.stream()
-                .filter(label -> wanted.contains(label.getId())).toList();
-        List<Long> ids = labels.stream().map(Label::getId).toList();
-        // 지워진 라벨의 번호는 화면이 다시 보내지 않으므로, 남아 있는 라벨끼리만 비교한다
-        Set<Long> mine = all.stream().map(Label::getId).collect(Collectors.toSet());
-        Set<Long> before = schedule.getLabelIds().stream().filter(mine::contains).collect(Collectors.toSet());
-        if (before.equals(Set.copyOf(ids))) {
-            return;
-        }
-        schedule.changeLabels(ids, SpoonPolicy.combine(labels.stream().map(Label::getSpoonReward).toList()));
-    }
-
-    // 일정을 완료하거나 완료를 취소한다. 처음 완료할 때만 스푼을 준다.
-    // 취소해도 준 스푼은 그대로 두고, 다시 완료해도 또 주지 않는다 (기록의 이름이 일정 번호라서 한 번만 적힌다)
-    @Transactional
-    public CompletionResponse completeSchedule(Long userId, Long id, long revision, boolean completed) {
-        lockUser(userId);
-        Schedule schedule = lockMySchedule(userId, id, revision);
-        int granted = 0;
-        boolean alreadyRewarded = false;
-        if (schedule.isCompleted() != completed) {
-            schedule.changeCompleted(completed ? LocalDateTime.now(clock) : null);
-            if (completed && schedule.getSpoonReward() > 0) {
-                String sourceKey = "schedule:" + id;
-                alreadyRewarded = spoonService.hasEntry(userId, sourceKey);
-                if (!alreadyRewarded) {
-                    granted = spoonService.earn(userId, schedule.getSpoonReward(), sourceKey).getAmount();
-                }
-            }
-        }
-        return new CompletionResponse(ScheduleResponse.from(schedule), granted, alreadyRewarded,
-                spoonService.status(userId));
-    }
-
     private void lockUser(Long userId) {
         // findByIdForUpdate 는 줄을 잠그면서 읽어요. 결과는 쓰지 않고 잠그는 것이 목적이에요.
         // orElseThrow() 는 회원이 없으면 예외를 던져요. 로그인한 회원이라 보통은 일어나지 않아요.

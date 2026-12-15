@@ -65,6 +65,7 @@ package com.planner.auth;
 // - JdbcTemplate: DB 에 SQL 을 직접 보내 보는 도구 (테스트에서 표를 들여다볼 때 써요)
 // - JsonPath: JSON 글자에서 원하는 칸의 값을 꺼내는 도구
 // - Cookie: 쿠키 한 장을 나타내는 클래스
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static com.planner.support.TestAccounts.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -530,7 +531,7 @@ class RememberedLoginTests {
         MockHttpSession homeSession = session(home);
         // 비밀번호 바꾸기 요청(PUT /api/settings/password)이에요. 현재 비밀번호와 새 비밀번호를 JSON 에 담아요.
         // 잘 되면 204(잘 됐고 돌려줄 내용은 없어요)가 와요.
-        mvc.perform(put("/api/settings/password").session(homeSession).cookie(homeCookie).header(HEADER, "fetch")
+        mvc.perform(put("/api/settings/password").session(homeSession).cookie(homeCookie).headers(settingsHeaders(mvc, homeSession)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"plan-test-88\"}"))
                 .andExpect(status().isNoContent());

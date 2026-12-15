@@ -71,7 +71,7 @@
 
 .event-quick-item .material-symbols-outlined {
   flex: none;
-  font-size: 20px;
+  font-size: 1.25rem;
   color: var(--quick-accent);
 }
 

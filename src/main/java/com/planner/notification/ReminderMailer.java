@@ -104,13 +104,22 @@ public class ReminderMailer {
                 + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.");
     }
 
-    private void deliver(String to, String subject, String text) {
+    public void sendSettingsReauth(String to, String code) {
+        if (!deliver(to, "[펜타스크] 설정 변경 본인 확인 인증번호",
+                "인증번호: " + code + "\n설정 변경을 요청한 화면에서 5분 안에 입력해 주세요."
+                + "\n비밀번호 재설정에는 사용할 수 없습니다. 누구에게도 인증번호를 알려 주지 마세요."
+                + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.")) {
+            throw new IllegalStateException("Mail unavailable");
+        }
+    }
+
+    private boolean deliver(String to, String subject, String text) {
         // 1단계. 메일 보내는 도구를 상자에서 꺼내요. 없으면 null 이에요.
         JavaMailSender sender = mailSender.getIfAvailable();
         // 2단계. 메일을 꺼 두었거나 도구가 없으면 여기서 끝내요. (문법) return; 은 "아무것도 돌려주지
         // 않고 메서드를 끝낸다"예요. || 는 "또는"이에요.
         if (!enabled || sender == null) {
-            return;
+            return false;
         }
         // 3단계. 빈 메일 한 통을 만들어요.
         SimpleMailMessage message = new SimpleMailMessage();
@@ -126,6 +135,7 @@ public class ReminderMailer {
         message.setText(text);
         // 4단계. 메일을 실제로 보내요. 메일 서버가 거절하면 여기서 MailException 이 나요.
         sender.send(message);
+        return true;
     }
 
 }

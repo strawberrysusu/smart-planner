@@ -4,7 +4,6 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.temporal.TemporalAdjusters;
-import java.util.Collection;
 import java.util.Map;
 
 // 스푼 규칙의 숫자와 계산. DB 를 쓰지 않으므로 규칙만 따로 확인할 수 있다
@@ -42,11 +41,6 @@ public final class SpoonPolicy {
             return new RewardRule(basic, 1, 5);
         }
         return basic <= 6 ? new RewardRule(basic, 2, 8) : new RewardRule(basic, 4, 12);
-    }
-
-    // 일정 하나의 보상. 라벨이 여러 개면 가장 높은 것 하나만 주고, 라벨이 없으면 주지 않는다.
-    public static int combine(Collection<Integer> labelRewards) {
-        return labelRewards.stream().mapToInt(Integer::intValue).max().orElse(0);
     }
 
     // 그 날짜가 속한 주의 월요일. 주간 한도는 월요일에 새로 시작한다

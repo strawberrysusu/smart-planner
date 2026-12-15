@@ -30,6 +30,8 @@ export type DayLabel = {
   customRevision?: string | null
 }
 
+export type OccurrenceLabel = { labelId: number; customName: string; customColor: string }
+
 // 내 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다.
 // remindMinutes = 시작 몇 분 전에 알릴지 (null = 알림 없음), privateToMe = "나만 보기" 일정인지,
 // revision = 판 번호. 고치기·지우기 때 그대로 돌려보낸다 (그사이 다른 화면에서 바뀌었으면 서버가 409 로 막는다)
@@ -45,6 +47,8 @@ export type ScheduleDetails = {
 // &로 연결했으므로 위 상세 항목도 가질 수 있고 아래의 공통 일정 정보도 있어야 해요.
 // id는 어느 일정인지, revision은 어느 시점의 내용인지 가리켜요. 제목을 바꾸면 같은 id의 판 번호가 올라가요.
 export type Schedule = ScheduleDetails & {
+  recurring?: boolean
+  occurrenceLabel?: OccurrenceLabel | null
   id: number
   date: string
   endDate?: string | null
@@ -54,9 +58,6 @@ export type Schedule = ScheduleDetails & {
   remindMinutes: number | null
   privateToMe: boolean
   revision: number
-  labelIds?: number[] // 이 일정의 라벨 번호 (없으면 그날의 날짜 라벨을 따라가요). 완료 보상도 이 라벨로 정해요
-  customLabelName?: string | null // 이 일정에만 붙인 '기타' 라벨의 이름과 색
-  customLabelColor?: string | null
   completed?: boolean // 완료했는지
   spoonReward?: number // 완료하면 받을 보상 스푼
 }
@@ -114,8 +115,8 @@ export type CompletionResult = {
 // 팀 캘린더에 보이는 일정 하나. 알림 설정은 오지 않는다.
 // 남의 "나만 보기" 일정은 title 이 "비공개 일정"으로, id 는 null 로 온다 (privateToMe = true)
 export type TeamSchedule = ScheduleDetails & {
-  id: number | null
   labelId?: number | null // 일정에 따로 정한 라벨 번호. 기타는 이름 없이 -1만 와요
+  id: number | null
   date: string
   endDate?: string | null
   startTime: string

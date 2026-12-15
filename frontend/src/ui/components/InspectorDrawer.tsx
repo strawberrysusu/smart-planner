@@ -1,3 +1,4 @@
+import { eventZone, storageZone } from '../utils/calendarTimeZone';
 // 이 파일 한눈에 보기: InspectorDrawer.tsx
 // 달력에서 오른쪽에 붙거나 아래에서 올라오는 일정 상세 화면이에요.
 // 예를 들어 월간 달력에서 12일을 누르면 renderScheduleOverview가 하루 목록을 보여 줘요.
@@ -20,6 +21,7 @@ import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import SpoonStatusBar from '../../SpoonStatusBar';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
+import { tr } from '../../i18n';
 
 // 일정 메모, 장소, 회의 링크 부분만 따로 뽑은 작은 컴포넌트예요. TeamPage.tsx도 이 부분을 재사용해요.
 // readOnly는 읽기 전용이라는 뜻이에요. 팀의 공개 범위는 먼저 서버가 판단해 보내고 이 화면은 받은 내용 안에서 표시해요.
@@ -27,17 +29,17 @@ export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEv
   // 주소가 형식에 맞지 않으면 빈 문자열이라 링크가 생기지 않아요. 읽기 전용에서 보여 줄 게 없으면 null로 끝내요.
   const url = safeMeetingUrl(event.meetingUrl);
   if (readOnly && !event.notes && !event.address && !url) return null;
-  return <section aria-label="일정 상세 정보" className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm break-words">
+  return <section aria-label={tr('일정 상세 정보')} className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm break-words">
     {(event.notes || !readOnly) && <div>
-      <h3 className="font-title text-title-sm">일정 메모{!readOnly && (event.memoShared && !event.privateToMe ? ' · 팀 공개' : ' · 나만 보기')}</h3>
-      <p className="whitespace-pre-wrap font-body text-body-md">{event.notes || '등록한 계정 메모가 없어요.'}</p>
+      <h3 className="font-title text-title-sm">{tr('일정 메모{0}', !readOnly && (event.memoShared && !event.privateToMe ? tr(' · 팀 공개') : tr(' · 나만 보기')))}</h3>
+      <p className="whitespace-pre-wrap font-body text-body-md">{event.notes || tr('등록한 계정 메모가 없어요.')}</p>
     </div>}
     {/* 이 브라우저의 옛 메모는 내 일정 상세에서만 별도로 펼칠 수 있어요. 계정 메모에 복사하는 작업은 EventModal에서 해요. */}
-    {!readOnly && event.legacyLocalNote && <details><summary>이 브라우저의 이전 메모</summary>
+    {!readOnly && event.legacyLocalNote && <details><summary>{tr('이 브라우저의 이전 메모')}</summary>
       <p className="whitespace-pre-wrap">{event.legacyLocalNote}</p></details>}
-    {event.address && <div><h3 className="font-title text-title-sm">장소·주소</h3><p>{event.address}</p></div>}
+    {event.address && <div><h3 className="font-title text-title-sm">{tr('장소·주소')}</h3><p>{event.address}</p></div>}
     {/* 회의 주소는 새 탭으로 열어요. rel 설정으로 새 탭에서 원래 탭에 접근하지 못하게 하고 출발 페이지 정보 전송을 막아요. */}
-    {url && <div><h3 className="font-title text-title-sm">회의 링크</h3>
+    {url && <div><h3 className="font-title text-title-sm">{tr('회의 링크')}</h3>
       <a className="underline break-all" href={url} target="_blank" rel="noopener noreferrer">{url}</a></div>}
   </section>;
 }
@@ -110,7 +112,7 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel, onCreateLab
   return (
     <div className="flex flex-col gap-1.5 shrink-0">
       <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        날짜 라벨
+        {tr('날짜 라벨')}
       </span>
       <div className="flex flex-wrap gap-1.5">
         {categories.map((category) => {
@@ -149,7 +151,7 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel, onCreateLab
           onRemove={savedOther && dayLabelId ? () => { onPickLabel(dayLabelId); setDraft(null); } : undefined} />
       ) : (
         <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          이 날짜의 기본 라벨이에요. 라벨을 따로 정한 일정은 바뀌지 않아요. 기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.
+          {tr('이 날짜의 기본 라벨이에요. 라벨을 따로 정한 일정은 바뀌지 않아요. 기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.')}
         </p>
       )}
     </div>
@@ -208,7 +210,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         <button
           {...gestures}
           type="button"
-          aria-label={`${ev.title} 일정 더보기`}
+          aria-label={tr('{0} 일정 더보기', ev.title)}
           onClick={(e) => {
             const trigger = e.currentTarget;
             const { left, bottom } = trigger.getBoundingClientRect();
@@ -216,7 +218,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           }}
           className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
         >
-          <span aria-hidden="true" className="text-[22px] leading-none">⋯</span>
+          <span aria-hidden="true" className="text-[1.375rem] leading-none">⋯</span>
         </button>
       ),
     };
@@ -291,8 +293,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
     const spoonString =
       displayEvent.isAllDay
-        ? `${calLabel} · 종일`
-        : `${calLabel} · ${formatSignedSpoons(displayEvent.spoons)} 스푼`;
+        ? tr('{0} · 종일', calLabel)
+        : tr('{0} · {1} 스푼', calLabel, formatSignedSpoons(displayEvent.spoons));
 
     return (
       <div className="flex flex-col gap-gutter-md h-full min-h-0 overflow-y-auto">
@@ -305,7 +307,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               arrow_back
             </span>
-            <span>돌아가기</span>
+            <span>{tr('돌아가기')}</span>
           </button>
 
           <div className="flex items-center gap-1">
@@ -314,7 +316,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => onEditEvent(displayEvent)}
-                aria-label="일정 수정"
+                aria-label={tr('일정 수정')}
                 className="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -324,7 +326,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => onDeleteEvent(displayEvent.id)}
-                aria-label="일정 삭제"
+                aria-label={tr('일정 삭제')}
                 className="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-error dark:text-dark-error hover:bg-light-error-container dark:hover:bg-dark-error-container"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -336,7 +338,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               <button
                 type="button"
                 onClick={handleCloseMobile}
-                aria-label="일정 패널 접기"
+                aria-label={tr('일정 패널 접기')}
                 className="inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -358,7 +360,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               {displayEvent.title}
             </h2>
             <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {timeString}
+              {timeString}{eventZone(displayEvent) !== storageZone && ` · ${eventZone(displayEvent)}`}
             </p>
           </div>
           {menu?.button}
@@ -396,12 +398,12 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 {displayEvent.completed ? 'undo' : 'check_circle'}
               </span>
-              {displayEvent.completed ? '완료 취소' : '완료하기'}
+              {displayEvent.completed ? tr('완료 취소') : tr('완료하기')}
             </button>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {displayEvent.completed ? '완료한 일정이에요. 취소해도 받은 스푼은 그대로예요.'
-                : displayEvent.spoonReward ? `처음 완료하면 보상 스푼 ${displayEvent.spoonReward}개를 받아요. (주간·월간 한도까지)`
-                : '일정 수정에서 날짜 라벨을 고르면 완료할 때 보상 스푼을 받을 수 있어요.'}
+              {displayEvent.completed ? tr('완료한 일정이에요. 취소해도 받은 스푼은 그대로예요.')
+                : displayEvent.spoonReward ? tr('처음 완료하면 보상 스푼 {0}개를 받아요. (주간·월간 한도까지)', displayEvent.spoonReward)
+                : tr('일정 수정에서 라벨을 고르면 완료할 때 보상 스푼을 받을 수 있어요.')}
             </p>
           </div>
         )}
@@ -410,7 +412,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           <button type="button" onClick={onManageRepeat} aria-haspopup="dialog"
             className="flex items-center gap-2 self-start rounded-full border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 text-body-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">repeat</span>
-            반복 설정 · 범위별 수정 및 삭제
+            {tr('반복 설정 · 범위별 수정 및 삭제')}
           </button>
         )}
 
@@ -425,7 +427,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               onClick={() => onAddRestBuffer(displayEvent)}
               className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm min-h-[40px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors duration-state-change whitespace-nowrap"
             >
-              15분 휴식 버퍼 추가
+              {tr('15분 휴식 버퍼 추가')}
             </button>
           </div>
         )}
@@ -440,7 +442,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       <div className="flex items-start justify-between gap-2 shrink-0">
         <div>
           <p className="font-label text-label-sm tracking-wider text-light-primary dark:text-dark-primary">
-            선택한 날짜
+            {tr('선택한 날짜')}
           </p>
           <h2 tabIndex={-1} ref={hideCollapseButton ? desktopHeading : undefined} className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
             {formatMonthDay(selectedDate)}
@@ -451,8 +453,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           <button
             type="button"
             onClick={() => onCreateOnDate(selectedDate)}
-            aria-label="선택한 날짜에 일정 추가"
-            title="일정 추가"
+            aria-label={tr('선택한 날짜에 일정 추가')}
+            title={tr('일정 추가')}
             className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -463,8 +465,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <button
               type="button"
               onClick={handleCloseMobile}
-              aria-label="일정 패널 접기"
-              title="패널 접기"
+              aria-label={tr('일정 패널 접기')}
+              title={tr('패널 접기')}
               className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -486,7 +488,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       {teamDayLabels.length > 0 && (
         <div className="flex flex-col gap-1.5 shrink-0">
           <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            팀 날짜 라벨
+            {tr('팀 날짜 라벨')}
           </span>
           <div className="flex flex-col gap-1">
             {teamDayLabels.map((row) => (
@@ -496,7 +498,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               >
                 <span className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className={`inline-flex items-center justify-center w-5 h-5 rounded-full font-label text-[10px] shrink-0 ${row.badgeClass}`}
+                    className={`inline-flex items-center justify-center w-5 h-5 rounded-full font-label text-[0.625rem] shrink-0 ${row.badgeClass}`}
                   >
                     {row.avatarText}
                   </span>
@@ -511,7 +513,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   </span>
                 ) : (
                   <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
-                    라벨 없음
+                    {tr('라벨 없음')}
                   </span>
                 )}
               </div>
@@ -543,7 +545,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         {sortedDayEvents.length === 0 ? (
           <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-start gap-2">
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {formatMonthDay(selectedDate)}에는 예정된 일정이 없습니다.
+              {tr('{0}에는 예정된 일정이 없습니다.', formatMonthDay(selectedDate))}
             </p>
             <button
               type="button"
@@ -553,7 +555,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 add
               </span>
-              <span>일정 추가</span>
+              <span>{tr('일정 추가')}</span>
             </button>
           </div>
         ) : (
@@ -583,7 +585,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                       {ev.completed && '✓ '}{ev.title}
                     </span>
                     <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                      {ev.isAllDay ? '종일' : `${formatSliceTime(slice)} · ${formatSignedSpoons(spoonsForSlice(slice))} 스푼`}
+                      {ev.isAllDay ? tr('종일') : tr('{0} · {1} 스푼', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}
                     </span>
                   </span>
 
@@ -616,11 +618,11 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
                 description
               </span>
-              <span>고정 메모</span>
+              <span>{tr('고정 메모')}</span>
             </span>
             <div className="flex items-center gap-2">
               <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                내 계정 · 이 기기
+                {tr('내 계정 · 이 기기')}
               </span>
               <button
                 type="button"
@@ -636,7 +638,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 }}
                 className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
               >
-                {editingMemo ? '저장' : '수정'}
+                {editingMemo ? tr('저장') : tr('수정')}
               </button>
             </div>
           </div>
@@ -644,14 +646,14 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           {editingMemo ? (
             <textarea
               rows={2}
-              aria-label="고정 메모 내용"
+              aria-label={tr('고정 메모 내용')}
               value={memoDraft}
               onChange={(e) => setMemoDraft(e.target.value)}
               className="w-full px-2 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-1 focus:ring-light-primary resize-none"
             />
           ) : (
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-              {pinnedMemo || '수정을 눌러 내 메모를 남겨 보세요.'}
+              {pinnedMemo || tr('수정을 눌러 내 메모를 남겨 보세요.')}
             </p>
           )}
         </div>
@@ -673,7 +675,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       {/* 오른쪽에 붙는 메뉴예요. 중간 폭에서는 아이콘만, 넓은 화면에서는 펼쳤을 때 상세 내용까지 보여 줘요. */}
       <aside
         inert={sheetOpen}
-        aria-label="선택한 날짜 일정 및 상세"
+        aria-label={tr('선택한 날짜 일정 및 상세')}
         className={`hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
           rightPanelOpen ? 'w-[56px] lg:w-[320px]' : 'w-[56px]'
         }`}
@@ -684,8 +686,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             type="button"
             onClick={() => onToggleRightPanel(!rightPanelOpen)}
             aria-expanded={rightPanelOpen}
-            aria-label={rightPanelOpen ? '일정 패널 접기' : '일정 패널 펼치기'}
-            title={rightPanelOpen ? '일정 패널 접기' : '일정 패널 펼치기'}
+            aria-label={rightPanelOpen ? tr('일정 패널 접기') : tr('일정 패널 펼치기')}
+            title={rightPanelOpen ? tr('일정 패널 접기') : tr('일정 패널 펼치기')}
             className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high/70 dark:bg-dark-surface-container-high/70 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
           >
             <span className="material-symbols-outlined text-[18px] transition-transform duration-200" aria-hidden="true">
@@ -708,8 +710,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <button
               type="button"
               onClick={() => onCreateOnDate(selectedDate)}
-              aria-label="선택한 날짜에 일정 추가"
-              title="새 일정"
+              aria-label={tr('선택한 날짜에 일정 추가')}
+              title={tr('새 일정')}
               className="w-10 h-10 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-xs hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover hover:scale-105 active:scale-95 flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
@@ -720,11 +722,11 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <button
               type="button"
               onClick={() => onToggleRightPanel(true)}
-              aria-label={`${formatMonthDay(selectedDate)} 요약 보기`}
+              aria-label={tr('{0} 요약 보기', formatMonthDay(selectedDate))}
               title={`${formatMonthDay(selectedDate)} · ${tone.label} (${compactSpoonLabel})`}
               className="w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface flex flex-col items-center justify-center transition-colors duration-state-change"
             >
-              <span className={`font-mono text-[11px] leading-none font-semibold tabular-nums ${tone.textClass}`}>
+              <span className={`font-mono text-[0.6875rem] leading-none font-semibold tabular-nums ${tone.textClass}`}>
                 {compactSpoonLabel}
               </span>
             </button>
@@ -742,7 +744,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   type="button"
                   {...eventMenu(ev)?.gestures}
                   onClick={() => onSelectEvent(ev)}
-                  aria-label={`${ev.title} 상세 보기`}
+                  aria-label={tr('{0} 상세 보기', ev.title)}
                   title={`${ev.title} · ${formatSliceTime(slice)}`}
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change ${
                     isSelected
@@ -768,8 +770,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 onSelectEvent(null);
                 onToggleRightPanel(true);
               }}
-              aria-label="고정 메모 보기"
-              title="고정 메모"
+              aria-label={tr('고정 메모 보기')}
+              title={tr('고정 메모')}
               className="mt-auto mb-2 w-10 h-10 rounded-full bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80 text-light-primary dark:text-dark-primary border border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high flex items-center justify-center transition-colors duration-state-change"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -808,7 +810,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           aria-modal={sheetOpen && !overlayOpen}
           onKeyDown={onSheetKeyDown}
           onClick={(e) => e.stopPropagation()}
-          aria-label="선택한 날짜 일정 및 상세"
+          aria-label={tr('선택한 날짜 일정 및 상세')}
           className={`w-[340px] h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col overflow-y-auto transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             mobileSheetOpen ? 'translate-x-0' : 'translate-x-full'
           }`}
@@ -832,7 +834,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           onKeyDown={onSheetKeyDown}
           role="dialog"
           aria-modal={mobileSheetOpen && !overlayOpen}
-          aria-label="선택한 날짜 일정 및 상세"
+          aria-label={tr('선택한 날짜 일정 및 상세')}
           className={`w-full max-h-[85vh] rounded-t-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border-t border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md overflow-y-auto transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             mobileSheetOpen ? 'translate-y-0' : 'translate-y-full'
           }`}

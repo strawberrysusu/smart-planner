@@ -20,42 +20,39 @@
 // TypeScript까지 같이 써요. 화면을 조립하고 값이 바뀔 때 다시 그리는 일은 React가 맡아요.
 
 // import는 다른 파일의 기능에 이름을 붙여 쓰는 문법이에요. './'는 현재 폴더, type은 값의 모양에 대한 정보예요.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
 import { addDays, todayKey } from './dates'
 import { ensureHolidayYear, useHolidayRevision } from './holidayStore'
-import { readPlannerRoute } from './plannerLocation'
-import { CALENDAR_PATH, plannerUrl, type PlannerRoute } from './plannerRoute'
+import { usePlannerNavigation } from './usePlannerNavigation'
+import { CALENDAR_PATH } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { CompletionResult, LabelList, MonthData, Schedule, SpoonStatus, Team, TeamMonth } from './types'
+import { clearSettingsProof, hasSettingsProof } from './settingsProof'
 import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
 // 아래 이름과 파일 이름을 나란히 보세요. MonthView는 월간, WeekTimeGrid는 주간, EventModal은 일정 입력 창이에요.
+import { ScopeDialog } from './review/OccurrenceScope'
+import { memoNotice, readSeries, selectedLabel, type ScopePrompt, type SeriesView, type OccurrenceScope } from './review/seriesActions'
 import { CalendarTools } from './review/CalendarTools'
 import { offerTrashUndo } from './review/trashUndo'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
-import { EventModal } from './ui/components/EventModal'
 import { EventQuickMenu, type QuickAction } from './ui/components/EventQuickMenu'
 import { EventShareDialog } from './ui/components/EventShareDialog'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
-import { MobileDayView } from './ui/components/MobileDayView'
-import { AgendaView } from './ui/components/AgendaView'
-import { weekEdge, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
+import { displayEventInZone, storedEvent, zonedClock, storageDateForWalk, wallInstant } from './ui/utils/calendarTimeZone'
+import { displayEdge, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
 import type { RepeatDraft } from './ui/utils/repeatDraft'
 import DateRestore from './ui/components/DateRestore'
 import { MonthView } from './ui/components/MonthView'
-import { ProfileModal } from './ui/components/ProfileModal'
 import { SearchModal } from './ui/components/SearchModal'
 import { SidebarContent } from './ui/components/SidebarContent'
-import { TaskModal } from './ui/components/TaskModal'
-import { TasksView } from './ui/components/TasksView'
 import { TopBar } from './ui/components/TopBar'
-import { WeekTimeGrid } from './ui/components/WeekTimeGrid'
 import { openPlannerStore, initialPlanner, LocalChangeConflict, type KeyResponse, type PlannerStore } from './plannerStorage'
-import { SEED_TASK_LISTS } from './ui/data/seedTasks'
-import { labelForSchedule, labelOn, makeEvent } from './ui/data/serverEvents'
+import { SEED_TASK_LISTS, showTask, showTaskList } from './ui/data/seedTasks'
+import { labelForTeam, labelOn, makeEvent } from './ui/data/serverEvents'
 import {
   LEGACY_LISTS_KEY,
   LEGACY_TASK_OWNER_KEY,
@@ -82,13 +79,28 @@ import type {
 } from './ui/types/calendar'
 import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatMonthDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
 import { restAfter } from './ui/utils/restBuffer'
-import GoalsPage from './GoalsPage'
-import InterviewPage from './InterviewPage'
-import RecommendPage from './RecommendPage'
-import SettingsPage from './SettingsPage'
-import ShopPage from './ShopPage'
-import KokedamaPage from './KokedamaPage'
-import TeamPage from './TeamPage'
+import { updatePreference, useResolvedAppearance, useSettingsPreferences } from './settingsPreferences'
+import { inAllLanguages, tr, trPreset } from './i18n'
+
+function LoadingScreen() {
+  return <p data-loading-screen role="status">{tr('확인 중...')}</p>
+}
+
+const EventModal = lazy(() => import('./ui/components/EventModal').then(m => ({ default: m.EventModal })))
+const TaskModal = lazy(() => import('./ui/components/TaskModal').then(m => ({ default: m.TaskModal })))
+const ProfileModal = lazy(() => import('./ui/components/ProfileModal').then(m => ({ default: m.ProfileModal })))
+const TasksView = lazy(() => import('./ui/components/TasksView').then(m => ({ default: m.TasksView })))
+const MobileDayView = lazy(() => import('./ui/components/MobileDayView').then(m => ({ default: m.MobileDayView })))
+const WeekTimeGrid = lazy(() => import('./ui/components/WeekTimeGrid').then(m => ({ default: m.WeekTimeGrid })))
+const AgendaView = lazy(() => import('./ui/components/AgendaView').then(m => ({ default: m.AgendaView })))
+const GoalsPage = lazy(() => import('./GoalsPage'))
+const InterviewPage = lazy(() => import('./InterviewPage'))
+const RecommendPage = lazy(() => import('./RecommendPage'))
+const SettingsPage = lazy(() => import('./SettingsPage'))
+const TeamPage = lazy(() => import('./TeamPage'))
+const ShopPage = lazy(() => import('./ShopPage'))
+const KokedamaPage = lazy(() => import('./KokedamaPage'))
+const SettingsReauth = lazy(() => import('./SettingsReauth'))
 
 // |는 후보 중 하나를 고른다는 뜻이에요. 예를 들어 featurePanel이 null이면 추가 기능 창을 띄우지 않아요.
 type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'settings' | null
@@ -127,7 +139,7 @@ function LoadPlanner(props: Props) {
       try {
         const result = await api<KeyResponse>('GET', '/api/auth/local-key')
         if (cancelled) return
-        if (!result.ok || !result.data) throw new Error('저장 키를 받지 못했어요.')
+        if (!result.ok || !result.data) throw new Error(tr('저장 키를 받지 못했어요.'))
         const opened = await openPlannerStore(userId, result.data, localStorage)
         if (!cancelled) setStore(opened)
       } catch {
@@ -139,7 +151,7 @@ function LoadPlanner(props: Props) {
     return () => { cancelled = true }
   }, [userId])
 
-  if (store === undefined) return <p role="status">이 기기의 내 할 일과 메모를 여는 중이에요.</p>
+  if (store === undefined) return <p role="status">{tr('이 기기의 내 할 일과 메모를 여는 중이에요.')}</p>
   return <PlannerScreen {...props} store={store} />
 }
 
@@ -147,115 +159,79 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const initial = store?.initial ?? initialPlanner()
   const [saveError, setSaveError] = useState('')
   const localSavePending = useRef(false)
-  // 주소창의 /calendar·/task/ 와 ?month=·?week=·?day=·?agenda=·?search= 를 화면 상태의 기준으로 삼아요.
-  // 보기 방식·선택 날짜·검색 창은 이 값에서 꺼내 쓰고, 바뀔 때는 navigate가 주소와 함께 맞춰요.
-  // 사이드 메뉴(팀·설정·목표 등)는 주소에 넣지 않고 이 화면 안에서만 열어요.
-  const [route, setRoute] = useState<PlannerRoute>(() => readPlannerRoute())
-  const routeRef = useRef(route)
-  routeRef.current = route
+  const [{ id: selectedEventId, fromSearch }, setEventSelection] = useState<{ id: string | null; fromSearch: boolean }>({ id: null, fromSearch: false })
+  const setSelectedEventId = (id: string | null, fromSearch = false) => setEventSelection({ id, fromSearch })
+  const [teamReloadKey, setTeamReloadKey] = useState(0)
+  const opening = useRef(0)
+  const [eventPopup, setEventPopup] = useState<EventPopup | null>(null)
+  const {
+    route, scope, panel, navigate, openPanel, closePanel, closeSearch,
+    openOverlay, closeOverlay, showSavedEvent, dismissTeam,
+  } = usePlannerNavigation(me.id, (prev, next) => {
+    opening.current++
+    if (prev.panel === 'team') setTeamReloadKey(n => n + 1)
+    if (prev.scope !== next.scope || prev.route.date !== next.route.date || prev.route.section !== next.route.section) {
+      setSelectedEventId(null)
+    }
+    setEventPopup(null)
+  })
   const { section: activeSection, view: viewMode, date: selectedDate } = route
   const searchOpen = route.search !== null
-
-  // 검색 창을 주소의 ?search= 로 열고 닫을 때, 방금 만든 기록인지 알아보는 표시예요.
-  const isSearchHistoryEntry = () => {
-    const state = window.history.state
-    return Boolean(state && typeof state === 'object' && state.plannerSearch === true)
-  }
-
-  // 주소와 화면 상태를 한 번에 바꿔요. 같은 주소면 기록을 쌓지 않아요.
-  // 월간 내부 선택은 뒤로 가기 기록을 늘리지 않고 현재 주소에 날짜만 반영해요.
-  const navigate = (patch: Partial<PlannerRoute>, mode: 'push' | 'replace' = 'push', url = true) => {
-    const next = { ...routeRef.current, ...patch }
-    routeRef.current = next
-    setRoute(next)
-    if (typeof window === 'undefined') return
-    if (!url && (next.section !== 'calendar' || next.view !== 'month')) return
-    const nextUrl = plannerUrl(next)
-    const currentUrl = window.location.pathname + window.location.search
-    if (nextUrl === currentUrl) return
-    if (url && mode === 'push') {
-      // 검색을 열 때만 이 기록에 표시를 남겨요. 닫을 때 뒤로 가기로 조용히 돌아가기 위해서예요.
-      window.history.pushState(next.search === null ? null : { plannerSearch: true }, '', nextUrl)
-    } else {
-      const state = next.search === null ? null : window.history.state
-      window.history.replaceState(state, '', nextUrl)
-    }
-  }
+  const drawerOpen = panel === 'drawer'
+  const eventModalOpen = panel === 'event'
+  const taskModalOpen = panel === 'task'
+  const profileOpen = panel === 'profile'
+  const settingsOpen = panel === 'account'
+  const toolsOpen = panel === 'tools'
+  const featurePanel: FeaturePanel = panel === 'settings-account' || panel === 'settings-interview' ? 'settings'
+    : panel === 'settings' || panel === 'goals' || panel === 'team' || panel === 'interview' || panel === 'recommend'
+      || panel === 'kokedama' || panel === 'shop' ? panel : null
 
   const searchOpener = useRef<HTMLElement | null>(null)
   const searchToInspector = useRef(false)
   const desktopHeading = useRef<HTMLHeadingElement>(null)
   const openSearch = (e?: React.MouseEvent<HTMLElement>) => {
-    if (routeRef.current.search !== null) return
+    if (searchOpen) return
     searchOpener.current = e?.currentTarget ?? document.activeElement as HTMLElement | null
     searchToInspector.current = false
     navigate({ search: '' })
   }
 
-  // 검색을 열면서 쌓은 기록이면 뒤로 가기로 닫아요. 주소를 직접 열어 검색한 경우에는 그 자리에서 지워요.
-  const closeSearch = () => {
-    if (routeRef.current.search === null) return
-    if (typeof window !== 'undefined' && isSearchHistoryEntry()) {
-      window.history.back()
-      return
-    }
-    navigate({ search: null }, 'replace')
-  }
-
   const toggleSearch = () => {
-    if (routeRef.current.search === null) openSearch()
-    else closeSearch()
+    if (searchOpen) closeSearch()
+    else openSearch()
   }
 
   // 검색어를 칠 때마다 주소를 기록으로 쌓지 않고 현재 기록만 바꿔요.
   const updateSearchQuery = (query: string) => {
-    if (routeRef.current.search === null) return
-    const next = { ...routeRef.current, search: query }
-    routeRef.current = next
-    setRoute(next)
-    if (typeof window === 'undefined') return
-    const nextUrl = plannerUrl(next)
-    if (nextUrl !== window.location.pathname + window.location.search) {
-      window.history.replaceState(window.history.state, '', nextUrl)
-    }
+    if (searchOpen) navigate({ search: query }, 'replace')
   }
-
-  // 뒤로 가기·앞으로 가기로 주소가 바뀌면 화면 상태도 그 주소에 맞춰요.
-  useEffect(() => {
-    const syncFromUrl = () => {
-      const next = readPlannerRoute()
-      routeRef.current = next
-      setRoute(next)
-    }
-    window.addEventListener('popstate', syncFromUrl)
-    return () => window.removeEventListener('popstate', syncFromUrl)
-  }, [])
-
-  const [scope, setScope] = useState<CalendarScope>('personal')
 
   // 왼쪽 메뉴, 오른쪽 상세, 작은 화면에서 덮어 펼치는 메뉴의 열림 여부를 따로 관리해요.
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
   // lg 이상에서는 오른쪽 일정 패널이 왼쪽 사이드바처럼 접고 펼 수 있는 레일로 붙어 있다.
   // 처음부터 펼쳐 두면 좁은 노트북 화면에서 달력이 답답하므로 xl 이상에서만 펼친 채로 시작한다.
   // lg 미만에서는 일정을 고를 때 시트로 덮는다.
-  const [rightPanelOpen, setRightPanelOpen] = useState(() =>
+  const [desktopPanelOpen, setDesktopPanelOpen] = useState(() =>
     typeof window === 'undefined' ? false : window.innerWidth >= 1280
   )
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(desktopQuery).matches)
   const [canPinSidebar, setCanPinSidebar] = useState(() => typeof window !== 'undefined' && window.matchMedia(sidebarQuery).matches)
   const sidebarPinned = canPinSidebar && desktopSidebarOpen
   const sidebarExpanded = canPinSidebar ? desktopSidebarOpen : drawerOpen
   // 세 줄 메뉴 버튼의 이름이에요. 넓은 화면은 레일을 접고 펴며, 좁은 화면은 덮는 메뉴를 열어요.
   const menuLabel = canPinSidebar
-    ? (desktopSidebarOpen ? '사이드바 접기' : '사이드바 펼치기')
-    : (drawerOpen ? '메뉴 닫기' : '메뉴 열기')
+    ? (desktopSidebarOpen ? tr('사이드바 접기') : tr('사이드바 펼치기'))
+    : (drawerOpen ? tr('메뉴 닫기') : tr('메뉴 열기'))
   const menuButton = useRef<HTMLButtonElement>(null)
   const drawerCloseButton = useRef<HTMLButtonElement>(null)
   const wasDrawerOpen = useRef(false)
-  const settingsOpener = useRef<HTMLElement | null>(null)
-  const [{ id: selectedEventId, fromSearch }, setEventSelection] = useState<{ id: string | null; fromSearch: boolean }>({ id: null, fromSearch: false })
-  const setSelectedEventId = (id: string | null, fromSearch = false) => setEventSelection({ id, fromSearch })
+  const rightPanelOpen = isDesktop ? desktopPanelOpen : panel === 'inspector'
+  const openInspector = () => {
+    if (isDesktop) setDesktopPanelOpen(true)
+    else openPanel('inspector')
+  }
+  const panelOpener = useRef<HTMLElement | null>(null)
 
   // 아직 응답을 못 받은 달력은 null이에요. team의 undefined는 확인 전, null은 팀이 없거나 조회에 실패한 상태예요.
   // reloadKey는 같은 달이라도 다시 읽도록 바꾸는 숫자예요. 서버의 일정 번호와는 별개예요.
@@ -264,7 +240,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [teamReloadKey, setTeamReloadKey] = useState(0)
 
   // toastMessage는 잠깐 떴다가 사라지는 안내 글이고 busy는 저장 중 표시를 켜요.
   const [toastMessage, setToastMessage] = useState<string | null>(null)
@@ -272,21 +247,29 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   // useRef는 .current에 값을 보관해요. useState와 달리 여기에 적는 것만으로 화면을 다시 그리지는 않아요.
   // 추가 시도 번호와 수정 전 판 번호처럼 다음 요청 때 쓸 정보에 알맞아요. editingEvent가 null이면 새 일정이에요.
-  const [eventModalOpen, setEventModalOpen] = useState(false)
   const createAttempt = useRef<PendingRequest<unknown> | null>(null)
+  const [editingSeries, setEditingSeries] = useState<SeriesView | null>(null)
+  const [scopePrompt, setScopePrompt] = useState<ScopePrompt | null>(null)
+  const seriesAttempt = useRef<PendingRequest<unknown> | null>(null)
+  function askScope(view: SeriesView, deleting: boolean, notice?: string) {
+    return new Promise<OccurrenceScope | null>(resolve => {
+      const finish = (choice: OccurrenceScope | null) => {
+        setScopePrompt(null)
+        resolve(choice)
+      }
+      openOverlay(() => finish(null))
+      setScopePrompt({ view, deleting, memoNotice: notice, resolve: finish })
+    })
+  }
   const editingRevision = useRef<number | null>(null)
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null)
   const [duplicateFrom, setDuplicateFrom] = useState<CalendarEvent | null>(null)
-  const [eventPopup, setEventPopup] = useState<EventPopup | null>(null)
   const [modalDefaultDate, setModalDefaultDate] = useState<string>(() => todayKey())
   const [modalDefaultHour, setModalDefaultHour] = useState(10)
   const [modalDefaultTitle, setModalDefaultTitle] = useState('')
 
   // 프로필, 일정 도구, 부가 기능 창이 열렸는지 구분해요.
   // 검색 창은 위의 route.search로 열림/닫힘을 정해요.
-  const [profileOpen, setProfileOpen] = useState(false)
-  const [toolsOpen, setToolsOpen] = useState(false)
-  const [featurePanel, setFeaturePanel] = useState<FeaturePanel>(null)
 
   // tasks에는 할 일을, taskLists에는 할 일을 묶을 목록을 담아요. activeListFilter는 지금 볼 목록이나 전체·중요 선택이에요.
   // 할 일은 서버(/api/tasks)에 저장해요. 다 읽기 전에는 빈 목록으로 두고, 예전 기기 자료는 처음 한 번만 서버로 옮겨요.
@@ -304,7 +287,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const timer = window.setInterval(() => setTodayIso(todayKey()), 60_000)
     return () => window.clearInterval(timer)
   }, [])
-
   // 보상 스푼 현황이에요. 날짜가 바뀌면 주간·월간 한도가 새로 시작할 수 있어 다시 읽어요. 못 읽으면 칸을 숨겨요.
   const [spoonStatus, setSpoonStatus] = useState<SpoonStatus | null>(null)
   useEffect(() => {
@@ -314,8 +296,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     })
     return () => { cancelled = true }
   }, [me.id, todayIso])
+  // 라벨을 추가하기 전에 본인 확인 창을 띄우고, 확인했는지를 이 함수로 돌려줘요. null이면 창이 없어요.
+  const [reauth, setReauth] = useState<((verified: boolean) => void) | null>(null)
   const [activeListFilter, setActiveListFilter] = useState<'all' | 'starred' | string>('all')
-  const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null)
   const [modalDefaultListId, setModalDefaultListId] = useState<string>(SEED_TASK_LISTS[0].id)
   const [modalDefaultTaskTitle, setModalDefaultTaskTitle] = useState('')
@@ -335,7 +318,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 같은 브라우저에서도 계정별로 할 일, 고정 메모, 보기 설정을 따로 불러와요.
   const walkAdded = initial.walkAdded // 이전 저장 형식 호환용. 달력에는 날짜별 실제 일정만 사용해요.
   const [dailyCapacity, setDailyCapacity] = useState(initial.dailyCapacity)
-  const [isDark, setIsDark] = useState(initial.isDark)
+  // 설정 화면의 화면 모드(기기 설정·라이트·다크)를 달력의 테마와 같은 값으로 써요.
+  const isDark = useResolvedAppearance() === 'dark'
+  // 한 주가 시작하는 요일도 설정 화면의 값을 그대로 따라요.
+  const { preferences } = useSettingsPreferences()
+  const weekStartsOn = preferences.weekStartsOn
+  const toggleTheme = () => {
+    updatePreference('appearance', isDark ? 'light' : 'dark')
+  }
   const [showHolidays, setShowHolidays] = useState(initial.showHolidays)
   // 접속 IP 의 나라 공휴일을 서버에서 받아 와요. 서버 답이 도착하면 이 고리가 화면을 다시 그려요.
   // 보이는 해가 바뀌면 그 해의 앞뒤 1년까지 이어서 받아요. 로그인 직후에는 IP 가 바뀌었을 수 있어 새로 확인해요.
@@ -354,8 +344,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   // '2026-12-12' 중 앞 일곱 글자인 '2026-12'를 뽑아요. 같은 달 안에서 날짜만 바꿀 때는 월 값이 같아요.
   const month = selectedDate.slice(0, 7)
-  const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate])
-  const edge = useMemo(() => viewMode === 'week' ? weekEdge(weekDates, month) : null, [weekDates, month, viewMode])
+  const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
+  const { language, timeZone } = useSettingsPreferences().preferences
+  const edge = useMemo(() => displayEdge(viewMode === 'week' ? weekDates : null, month,
+    timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [weekDates, month, viewMode, timeZone])
   const adjacentMonth = edge?.month
   const [neighbor, setNeighbor] = useState<{ key: string; mine?: MonthData; shared?: TeamMonth }>()
   const edgeKey = [scope, team?.id, month, adjacentMonth, reloadKey, teamReloadKey].join(':')
@@ -380,7 +372,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       if (!active) return
       if (!result.ok || !result.data) {
         setNeighbor(undefined)
-        setToastMessage('인접한 달의 일정을 불러오지 못했어요. ' + result.message)
+        setToastMessage(tr('인접한 달의 일정을 불러오지 못했어요. {0}', result.message))
         return
       }
       const data = result.data
@@ -516,8 +508,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       .catch((error) => {
         if (cancelled) return
         setSaveError(error instanceof LocalChangeConflict
-          ? '다른 탭에서 자료가 바뀌어 이 탭의 변경을 저장하지 못했어요. 필요한 내용을 복사한 뒤 새로고침해 주세요.'
-          : '이 기기에 할 일·고정 메모·보기 설정을 저장하지 못했어요. 창을 닫기 전에 필요한 내용을 복사해 주세요.')
+          ? tr('다른 탭에서 자료가 바뀌어 이 탭의 변경을 저장하지 못했어요. 필요한 내용을 복사한 뒤 새로고침해 주세요.')
+          : tr('이 기기에 할 일·고정 메모·보기 설정을 저장하지 못했어요. 창을 닫기 전에 필요한 내용을 복사해 주세요.'))
       })
       .finally(() => { if (!cancelled) localSavePending.current = false })
     return () => { cancelled = true }
@@ -569,12 +561,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [tasksReady, tasksFromServer, tasks, todayIso])
 
-  // 문서 맨 바깥에 dark를 붙이거나 떼면 아래의 모든 dark: 스타일이 같이 바뀌어요.
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark)
-    return () => { document.documentElement.classList.remove('dark') }
-  }, [isDark])
-
   // 안내가 있는 동안 2,800밀리초 후 지울 예약을 해요. 새 안내로 바뀌면 이전 예약을 취소해 새 글이 일찍 사라지지 않게 해요.
   useEffect(() => {
     if (!toastMessage) return
@@ -582,17 +568,18 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     return () => window.clearTimeout(timer)
   }, [toastMessage])
 
+  const closeMobileMenu = useEffectEvent(() => closePanel('drawer'))
   // 창을 넓혀 고정 메뉴로 바뀌면 덮어 놓은 메뉴도 닫아요. 다시 좁혔을 때 저절로 열리지 않아요.
   useEffect(() => {
     const sidebar = window.matchMedia(sidebarQuery)
     const desktop = window.matchMedia(desktopQuery)
     const syncSidebar = () => {
       setCanPinSidebar(sidebar.matches)
-      if (sidebar.matches) setDrawerOpen(false)
+      if (sidebar.matches) closeMobileMenu()
     }
     const syncDesktop = () => {
       setIsDesktop(desktop.matches)
-      if (!desktop.matches) setRightPanelOpen(false)
+      if (!desktop.matches) setDesktopPanelOpen(false)
     }
     sidebar.addEventListener('change', syncSidebar)
     desktop.addEventListener('change', syncDesktop)
@@ -616,43 +603,44 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }, [drawerOpen, eventModalOpen, taskModalOpen, searchOpen, featurePanel])
 
   useLayoutEffect(() => {
-    if (featurePanel || !settingsOpener.current) return
-    const opener = settingsOpener.current
-    settingsOpener.current = null
+    if (featurePanel || !panelOpener.current) return
+    const opener = panelOpener.current
+    panelOpener.current = null
     if (opener.isConnected && !opener.closest('[inert]')) opener.focus()
     else menuButton.current?.focus()
   }, [featurePanel])
 
   // 키보드 입력을 듣고 Ctrl+K나 ⌘K로 검색을 열고 닫아요. preventDefault는 브라우저 기본 동작을 막아요.
   // 일정 도구가 열렸을 때는 그 창에 입력을 맡겨요. 이 화면이 사라질 때 키 감시도 해제해요.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.isComposing || e.keyCode === 229) return
-      if (featurePanel || eventPopup || eventModalOpen || document.querySelector('dialog[open]')) return
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setDrawerOpen(false)
-        toggleSearch()
-      } else if (e.key === 'Escape' && drawerOpen) {
-        setDrawerOpen(false)
-      } else if (e.key === 'Escape' && searchOpen) {
-        closeSearch()
-      }
+  const handleShortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (e.isComposing || e.keyCode === 229) return
+    if (featurePanel || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault()
+      toggleSearch()
+    } else if (e.key === 'Escape' && drawerOpen) {
+      closePanel('drawer')
+    } else if (e.key === 'Escape' && searchOpen) {
+      closeSearch()
     }
+  })
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => handleShortcut(event)
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [searchOpen, drawerOpen, eventPopup, eventModalOpen, featurePanel])
+  }, [])
 
   // 내 라벨. 팀 달력에서 일정을 만들 때도 이 라벨만 고를 수 있다 (남의 라벨 번호는 쓸 수 없다)
-  // 날짜 패널과 같은 목록(choices)을 써서 일정 창에도 '기타'가 나오고, 날짜 라벨의 번호와도 맞아요.
-  const choices = useMemo(() => calendarLabels(personal), [personal])
+  // 라벨 이름과 '비공개 일정' 같은 글자가 아래 계산 결과에 들어가요. 언어가 바뀌면 다시 계산하도록 대괄호 안에 함께 적어요.
   const personalCategories = useMemo<CalendarCategoryConfig[]>(
-    () => choices.labels.map(categoryFromLabel),
-    [choices]
+    () => calendarLabels(personal).labels.map(categoryFromLabel),
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+    [personal, language]
   )
 
   // useMemo는 아래 [ ] 안의 입력들이 그대로면 지난 계산 결과를 다시 쓸 수 있게 해요.
   // 개인 보기에서는 내 라벨만, 팀 보기에서는 여러 사람의 라벨을 모아 표시용 선택지로 바꿔요.
+  const choices = useMemo(() => calendarLabels(personal), [personal])
   const categories = useMemo<CalendarCategoryConfig[]>(() => {
     if (scope === 'team') {
       if (!teamMonth) return []
@@ -669,7 +657,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return calendarFilters(list)
     }
     return calendarFilters(choices.labels.map(categoryFromLabel))
-  }, [scope, choices, teamMonth])
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, choices, teamMonth, language])
 
   // 개인 달력에는 나만, 팀 달력에는 팀원을 넣어요. map은 회원 한 명마다 화면용 이름표를 하나씩 만들어요.
   const members = useMemo<MemberConfig[]>(() => {
@@ -677,7 +666,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return team.members.map((member, index) => memberFromUser(member, index, member.id === me.id))
     }
     return [memberFromUser(me, 0, true)]
-  }, [scope, team, me])
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, team, me, language])
 
   // 처음 본 라벨과 팀원은 바로 표시해요. ??는 선택 기록이 없을 때만 오른쪽 값을 써요.
   // 사용자가 직접 끈 false도 기억하므로 다음 달로 이동해도 다시 켜지지 않아요.
@@ -694,7 +684,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   setCalendarConfig(categories, members)
 
   // 서버 자료를 여러 달력에서 공통으로 쓸 CalendarEvent 목록으로 바꾸는 곳이에요. 변환 과정은 ui/data/serverEvents.ts에 있어요.
-  const events = useMemo<CalendarEvent[]>(() => {
+  const storedEvents = useMemo<CalendarEvent[]>(() => {
     if (scope === 'team') {
       if (!teamMonth) return []
       const list: CalendarEvent[] = []
@@ -702,22 +692,25 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         // 팀원 한 명의 일정을 순번과 함께 꺼내요. 가려진 일정은 번호가 없어서 날짜·시각·순번으로 화면용 이름을 만들어요.
         // 팀 카드 이름은 t-로 시작해요. 옛 개인 메모를 넘기지 않도록 메모 인수에 빈 객체 {}를 줘요.
         for (const [position, schedule] of member.schedules.entries()) {
-          const label = labelForSchedule(member.labels, member.dayLabels, schedule, 'team')
+          const label = labelForTeam(member, schedule)
           const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
           list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
         }
       }
       return list
     }
-    // 개인 일정은 따로 정한 라벨, 없으면 시작 날짜에 달린 라벨을 찾아 함께 넘겨요. 예를 들어 서버 번호 17은 여기서 's-17'이라는 화면용 이름을 얻어요.
+    // 개인 일정은 시작 날짜에 달린 라벨을 찾아 함께 넘겨요. 예를 들어 서버 번호 17은 여기서 's-17'이라는 화면용 이름을 얻어요.
     if (!personal) return []
     return personal.schedules.map((schedule) => {
-      const label = labelForSchedule(choices.labels, choices.dayLabels, schedule)
-      return makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`)
+      const label = labelOn(choices.labels, choices.dayLabels, schedule.date)
+      return makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`, choices.normalizeLabelId, choices.labels)
     })
-  }, [scope, teamMonth, personal, choices, me.id])
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [scope, teamMonth, personal, choices, me.id, language])
 
   // 팀 달력에서 내 일정/팀원 일정을 따로 보이거나 숨긴다. 내 달력에서는 그대로 전부 보인다
+  const events = useMemo(() => storedEvents.map(ev => displayEventInZone(ev, timeZone)), [storedEvents, timeZone])
+
   const scopedEvents = useMemo(() => {
     if (scope !== 'team') return events
     return events.filter((ev) => {
@@ -771,7 +764,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     () => filteredEvents.find((ev) => ev.id === selectedEventId) ?? null,
     [filteredEvents, selectedEventId]
   )
-  const inspectorModal = activeSection === 'calendar' && !isDesktop && (rightPanelOpen || Boolean(selectedEvent))
+  const inspectorModal = activeSection === 'calendar' && !isDesktop && rightPanelOpen
   useLayoutEffect(() => {
     if (searchOpen) return
     const opener = searchOpener.current
@@ -812,13 +805,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return {
         userId: member.userId,
         name: member.nickname,
-        label: label?.name ?? null,
+        label: label ? trPreset(label.name) : null,
         swatchClass: category?.swatchClass ?? '',
         avatarText: config?.avatarText,
         badgeClass: config?.badgeClass ?? '',
         }
       })
   }, [scope, teamMonth, selectedDate, categories, members, me.id, showMyEvents, showTeamEvents])
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const shownTasks = useMemo(() => tasks.map(showTask), [tasks, language])
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  const shownTaskLists = useMemo(() => taskLists.map(showTaskList), [taskLists, language])
 
   // 완료한 할 일만 남기고 길이(length)를 재서 상단에 표시할 개수를 구해요.
   const taskCompletedCount = useMemo(() => tasks.filter((t) => t.completed).length, [tasks])
@@ -829,22 +826,31 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (section === 'tasks') setSelectedEventId(null)
   }
 
+  const handleChangeScope = (next: CalendarScope) => {
+    navigate({ section: 'calendar' }, 'push', true, next)
+    setSelectedEventId(null)
+    if (next === 'team') {
+      setShowMyEvents(true)
+      setShowTeamEvents(true)
+    }
+  }
+
   // 할 일에서는 보던 달력으로만 전환해요. 달력에서는 앱을 다시 열어 한국 시간 오늘의 개인 월간 보기로 돌아가요.
   const handleHome = () => {
     if (activeSection === 'tasks') {
       handleChangeSection('calendar')
-      setDrawerOpen(false)
+      closePanel('drawer')
       return
     }
     if (busy || localSavePending.current) {
-      setToastMessage('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.')
+      setToastMessage(tr('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.'))
       return
     }
     const onlyInMemory = !store && (pinnedMemo !== initial.pinnedMemo ||
       walkAdded !== initial.walkAdded || dailyCapacity !== initial.dailyCapacity ||
       showHolidays !== initial.showHolidays || isDark !== initial.isDark ||
       hideDDay !== Boolean(initial.hideDDay))
-    if ((saveError || onlyInMemory) && !window.confirm('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?')) return
+    if ((saveError || onlyInMemory) && !window.confirm(tr('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?'))) return
     window.history.replaceState(null, '', CALENDAR_PATH)
     window.location.reload()
   }
@@ -866,15 +872,15 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const monthlyNavigation = viewMode === 'month' || viewMode === 'agenda'
   function jumpDate(iso: string) {
     if (iso < '1900-01-01' || iso > '2999-12-31') {
-      setToastMessage('1900년부터 2999년까지 이동할 수 있어요.')
+      setToastMessage(tr('1900년부터 2999년까지 이동할 수 있어요.'))
       return
     }
     // 위쪽 주 메뉴(오늘·이전·다음·날짜 이동)라서 주소에도 선택 날짜를 남겨요.
     navigate({ date: iso })
     setSelectedEventId(null)
-    if (!isDesktop) setRightPanelOpen(false)
+    if (!isDesktop) closePanel('inspector')
   }
-  const handleToday = () => jumpDate(todayKey())
+  const handleToday = () => jumpDate(zonedClock(Date.now(), timeZone).slice(0, 10))
 
   // 이전 버튼은 월간은 한 달, 일간은 하루, 주간은 일주일을 빼요. d에는 바꾸기 직전의 선택일이 들어와요.
   const handlePrev = () => {
@@ -889,7 +895,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 버튼 이름과 동작이 같은 기준을 써야 태블릿에서 닫힌 메뉴를 '접기'로 잘못 읽지 않아요.
   const handleToggleSidebar = () => {
     if (canPinSidebar) setDesktopSidebarOpen((prev) => !prev)
-    else setDrawerOpen((prev) => !prev)
+    else if (drawerOpen) closePanel('drawer')
+    else openPanel('drawer')
   }
 
   // 팀 달력의 일정 번호(t-내번호-일정번호)에서 내 일정 번호만 꺼낸다.
@@ -906,6 +913,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     // 팀 달력에서도 "팀 일정"을 따로 만들지 않고, 내 달력에 넣은 일정이 팀원에게 함께 보인다
     // 전에 저장하려던 내용과 판 번호를 비워 새 작성으로 시작해요. 검색어로 추가했다면 그 글자가 기본 제목이 돼요.
     createAttempt.current = null
+    opening.current++
+    setEditingSeries(null)
     editingRevision.current = null
     setEditingEvent(null)
     setSelectedEventId(null)
@@ -913,63 +922,60 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setModalDefaultDate(dateIso)
     setModalDefaultHour(hour)
     setModalDefaultTitle(defaultTitle)
-    setEventModalOpen(true)
+    openPanel('event')
   }
 
   // 수정은 내 달력에서만 해요. 여러 날 중 가운데 날을 눌러도 원본 ID로 기간 전체를 찾아야 해요.
-  const openEditModal = (event: CalendarEvent) => {
-    if (scope === 'team') {
-      // 팀 달력에서는 내 일정만 고칠 수 있다. 팀 카드 번호(t-내번호-일정번호)를 개인 번호(s-번호)로 바꾼다
-      const mine = myScheduleIdFromEvent(event.id)
-      if (mine === null) {
-        setToastMessage('팀원의 일정은 고칠 수 없어요. 내 일정만 고칠 수 있어요.')
-        return
-      }
-      const canonical = events.find((ev) => ev.id === event.id)
-      const saved = personal?.schedules.find((s) => s.id === mine)
-      if (!canonical || !saved) return
-      editingRevision.current = saved.revision
-      setDuplicateFrom(null)
-      // 팀 카드에는 '기타' 이름 같은 개인 정보가 없어서 내 일정 원본으로 편집 내용을 채워요.
-      setEditingEvent(makeEvent(saved, labelForSchedule(choices.labels, choices.dayLabels, saved), String(me.id), {}, `s-${mine}`))
-      setModalDefaultDate(canonical.date)
-      setModalDefaultTitle('')
-      setEventModalOpen(true)
+  const openEditModal = async (event: CalendarEvent) => {
+    const id = scope === 'team' ? myScheduleIdFromEvent(event.id) : Number(event.id.replace(/^s-/, ''))
+    if (id === null) {
+      setToastMessage(tr('팀원의 일정은 고칠 수 없어요. 내 일정만 고칠 수 있어요.'))
       return
     }
-    // 색·메모가 붙은 화면용 원본과 서버에서 받은 원본을 각각 찾아요. 둘 중 하나라도 없으면 수정 창을 열지 않아요.
-    // 수정 시작 당시의 revision(판 번호)을 따로 적어 두면 다른 탭이 먼저 바꾼 내용을 그대로 덮어쓰지 않도록 서버가 비교할 수 있어요.
-    const canonical = events.find((ev) => ev.id === event.id)
-    const saved = personal?.schedules.find((s) => `s-${s.id}` === event.id)
-    if (!canonical || !saved) return
+    const saved = personal?.schedules.find(s => s.id === id)
+    if (!saved || !events.some(ev => ev.id === event.id)) return
+    const token = ++opening.current
+    const result = saved.recurring ? await readSeries(saved) : null
+    if (token !== opening.current) return
+    if (result && !result.view) {
+      setToastMessage(result.error)
+      await reloadAfterChange()
+      return
+    }
+    setEditingSeries(result?.view ?? null)
+    seriesAttempt.current = null
     editingRevision.current = saved.revision
     setDuplicateFrom(null)
-    setEditingEvent(canonical)
-    setModalDefaultDate(canonical.date)
+    const label = labelOn(choices.labels, choices.dayLabels, saved.date)
+    setEditingEvent(makeEvent(saved, label, String(me.id), {}, 's-' + id, choices.normalizeLabelId, choices.labels))
+    setModalDefaultDate(saved.date)
     setModalDefaultTitle('')
-    setEventModalOpen(true)
+    openPanel('event')
   }
 
   // 월간·주간에 잘려 보인 구간이 아니라 서버에서 받은 개인 일정 한 건을 사용해요.
   // 다른 계정이나 팀 화면, 다시 읽으면서 바뀐 일정에 작업하지 않도록 번호와 판을 다시 확인해요.
   const canOpenMenu = scope === 'personal' && activeSection === 'calendar' && !busy && !eventModalOpen
-    && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !drawerOpen
+    && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !settingsOpen && !drawerOpen
   const openEventMenu: OpenEventMenu = (item, x, y, trigger) => {
     if (!canOpenMenu || item.isHoliday || !item.id.startsWith('s-')) return
     const source = personal?.schedules.find(s => 's-' + s.id === item.id)
     if (!source) return
+    openOverlay(() => {
+      setEventPopup(null)
+      if (trigger.isConnected) trigger.focus({ preventScroll: true })
+    })
     setEventPopup({ id: item.id, revision: source.revision, mode: 'menu', x, y, trigger })
   }
   const popupEvent = eventPopup && canOpenMenu && personal?.schedules.some(s =>
     's-' + s.id === eventPopup.id && s.revision === eventPopup.revision)
     ? filteredEvents.find(item => item.id === eventPopup.id) : undefined
   // 필터나 원본이 바뀐 뒤 다시 돌아와도 예전 메뉴를 되살리지 않아요.
-  if (eventPopup && !popupEvent) setEventPopup(null)
-
-  function closeEventPopup() {
-    setEventPopup(null)
-    if (eventPopup?.trigger.isConnected) eventPopup.trigger.focus({ preventScroll: true })
-  }
+  const closeEventPopup = () => closeOverlay()
+  const dismissStalePopup = useEffectEvent(closeEventPopup)
+  useLayoutEffect(() => {
+    if (eventPopup && !popupEvent) dismissStalePopup()
+  }, [eventPopup, popupEvent])
 
   async function runQuickAction(action: QuickAction) {
     if (!popupEvent || eventPopup?.mode !== 'menu') return
@@ -982,17 +988,20 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       const pending: EventPopup = { ...eventPopup, mode: 'copying' }
       setEventPopup(pending)
       const copied = await copyEventText(eventText(popupEvent))
-      setEventPopup(active => active !== pending ? active : copied ? null : { ...pending, mode: 'copyText' })
+      if (!copied) setEventPopup(active => active === pending ? { ...pending, mode: 'copyText' } : active)
       if (copied) {
-        setToastMessage('일정 제목과 시간을 복사했어요.')
+        closeEventPopup()
+        setToastMessage(tr('일정 제목과 시간을 복사했어요.'))
         if (eventPopup.trigger.isConnected) eventPopup.trigger.focus({ preventScroll: true })
       }
       return
     }
-    closeEventPopup()
-    if (action === 'delete') await handleDeleteEvent(popupEvent.id)
-    else if (action === 'edit') openEditModal(popupEvent)
-    else if (action === 'duplicate') openCreateModal(popupEvent.date, 10, '', popupEvent)
+    closeOverlay(() => {
+      setEventPopup(null)
+      if (action === 'delete') void handleDeleteEvent(popupEvent.id)
+      else if (action === 'edit') void openEditModal(popupEvent)
+      else if (action === 'duplicate') openCreateModal(storedEvent(popupEvent).date, 10, '', storedEvent(popupEvent))
+    })
   }
 
   // 할 일을 어디에 담을지 정해요. 지정된 목록 → 현재 보고 있는 실제 목록 → 첫 목록 순으로 고르고 '전체'와 '중요'는 건너뛰어요.
@@ -1005,7 +1014,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setEditingTask(null)
     setModalDefaultListId(resolved)
     setModalDefaultTaskTitle(defaultTitle)
-    setTaskModalOpen(true)
+    openPanel('task')
   }
 
   // 이미 있는 할 일과 그 목록을 넘기면 같은 TaskModal이 수정 창으로 열려요.
@@ -1013,7 +1022,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setEditingTask(task)
     setModalDefaultListId(task.listId)
     setModalDefaultTaskTitle('')
-    setTaskModalOpen(true)
+    openPanel('task')
   }
 
   // 일정이 없으면 선택만 해제해요. 있으면 누른 날을 우선하고, 그 정보가 없다면 현재 날짜에 걸쳐 있는지 확인해요.
@@ -1025,7 +1034,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     navigate({ date: visibleDate ?? (eventSliceOnDay(ev, selectedDate) ? selectedDate : ev.date) }, 'replace', false)
     setSelectedEventId(ev.id)
-    setRightPanelOpen(true)
+    openInspector()
   }
 
   // 일정을 골랐을 때 분류·라벨을 켜고 상세를 열어요. syncUrl은 검색 결과처럼 위쪽 주 메뉴에서 왔을 때만 참이에요.
@@ -1041,7 +1050,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       }
     }
     setSelectedEventId(event.id, syncUrl)
-    setRightPanelOpen(true)
+    openInspector()
   }
 
   // 검색한 일정이 보이도록 달력으로 돌아와 날짜를 선택해요. 검색은 위쪽 주 메뉴라서 결과 날짜를 주소에도 남겨요.
@@ -1077,15 +1086,21 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   // '기타' 칸에 적은 이름과 색으로 내 라벨을 새로 만들어요. 답에 든 새 목록을 바로 반영해 창을 닫지 않고도 고를 수 있어요.
   async function handleCreateLabel(value: DayCustomization): Promise<number | string> {
+    // 라벨 목록을 바꾸려면 설정과 똑같이 본인 확인이 필요해요. 여기서 확인한 표시는 라벨을 만든 뒤 바로 지워요.
+    const verified = hasSettingsProof()
+    if (!verified && !await new Promise<boolean>((resolve) => setReauth(() => resolve))) {
+      return tr('본인 확인을 해야 라벨을 추가할 수 있어요.')
+    }
     const before = new Set(personal?.labels.map((label) => label.id))
     const result = await api<LabelList>('POST', '/api/labels', { name: value.customName, color: value.customColor })
+    if (!verified) clearSettingsProof()
     if (!result.ok || result.data === null) return result.message
     const labels = result.data.labels
     // 번호는 늘 커지므로, 처음 보는 라벨 가운데 번호가 가장 큰 것이 방금 만든 라벨이에요.
     const created = labels.filter((label) => !before.has(label.id)).sort((a, b) => b.id - a.id)[0]
-    if (!created) return '라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.'
+    if (!created) return tr('라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.')
     setPersonal((prev) => prev && { ...prev, labels: labels.map(({ id, name, color }) => ({ id, name, color })) })
-    setToastMessage(`'${created.name}' 라벨을 추가했어요. 완료 보상은 ${created.spoonReward}스푼이에요.`)
+    setToastMessage(tr('\'{0}\' 라벨을 추가했어요. 완료 보상은 {1}스푼이에요.', trPreset(created.name), created.spoonReward))
     return created.id
   }
 
@@ -1098,7 +1113,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     try {
       const result = await writeDayLabel(selectedDate, remove ? null : id, other)
       if (!result.ok) setToastMessage(result.message)
-      else if (other) setToastMessage('이 날짜에 기타 라벨을 적용했어요.')
+      else if (other) setToastMessage(tr('이 날짜에 기타 라벨을 적용했어요.'))
       await reloadAfterChange()
     } finally {
       setBusy(false)
@@ -1106,7 +1121,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   // [중요] EventModal.tsx가 입력한 일정과 수정할 번호(있을 때만)를 넘겨요.
-  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, repeat?: RepeatDraft): Promise<boolean | string> {
+  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false, other?: DayCustomization, repeat?: RepeatDraft): Promise<boolean | string | null> {
+    const series = existingId ? editingSeries : null
+    const range = series ? await askScope(series, false, memoNotice(series.schedule, data.notes ?? '', Boolean(data.memoShared))) : null
+    if (series && !range) return null
+    // 고른 라벨은 이 일정에만 저장하고 날짜 라벨은 바꾸지 않아요. null은 따로 정한 라벨을 뗐다는 뜻이라 번호 0을 보내요.
+    const occurrenceLabel = data.occurrenceLabel === null ? { labelId: 0 } : selectedLabel(dayLabelPicked, data.calendarId, other)
+    const rule = repeat && { ...repeat, occurrenceLabel }
     setBusy(true)
     setLoadError('')
     // payload는 서버에 보낼 내용을 묶은 객체예요. 화면용 색·아이콘은 보내지 않고 메모는 notes에서 memo로 이름을 맞춰요.
@@ -1116,17 +1137,21 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       startTime: data.startTime, endTime: data.endTime || null,
       title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
       memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
-      meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '', labelIds: data.labelIds ?? [],
-      customLabelName: data.customLabelName ?? '', customLabelColor: data.customLabelColor ?? '',
+      meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
+      ...(!series && !repeat && { occurrenceLabel }),
     }
     // 추가 요청의 답을 받지 못해 똑같은 내용을 다시 보낼 때는 requestIds.ts가 같은 요청 번호를 돌려줘요. 중복 저장을 막기 위한 번호예요.
-    if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat })
+    if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat: rule })
     // 수정이라면 's-17'에서 17을 꺼내 PUT과 판 번호를 보내요. 새 일정은 POST와 요청 번호를 보내요.
     // 예를 들어 '치과 예약' 추가는 자바의 CalendarController.createSchedule로 이어져요. 주소 /api/schedules/range를 검색해 보세요.
-    const result = existingId
+    const edit = series && { scope: range, version: series.version, occurrenceLabel, schedule: { ...payload, revision: editingRevision.current } }
+    if (edit) seriesAttempt.current = pendingRequest(seriesAttempt.current, edit)
+    const result = edit && series
+      ? await api<Schedule>('PUT', `/api/calendar/repeat/${series.schedule.id}/edit`, { ...edit, requestId: seriesAttempt.current!.requestId })
+      : existingId
       ? await api<Schedule>('PUT', `/api/schedules/range/${Number(existingId.replace(/^s-/, ''))}`, { ...payload, revision: editingRevision.current })
       : repeat ? await api<Schedule>('POST', '/api/schedules/series', {
-          schedule: { ...payload, requestId: createAttempt.current!.requestId }, repeat,
+          schedule: { ...payload, requestId: createAttempt.current!.requestId }, repeat: rule,
         })
       : await api<Schedule>('POST', '/api/schedules/range', {
           ...payload, requestId: createAttempt.current!.requestId, preventDuplicate: !duplicateFrom,
@@ -1138,7 +1163,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         await reloadAfterChange()
         return result.message
       }
-      if (result.code === 'SCHEDULE_CHANGED') await reloadAfterChange()
+      if (result.code === 'SCHEDULE_CHANGED' || result.status === 409) await reloadAfterChange()
+      if (series) return result.message || tr('요청을 완료하지 못했습니다.')
       setToastMessage(result.message)
       return false
     }
@@ -1147,15 +1173,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     createAttempt.current = null
     // 수정 뒤에도 선택일이 일정에 포함되면 그대로 두고, 벗어나면 시작일로 옮겨요. 서버가 준 진짜 번호로 상세를 열어요.
     setBusy(false)
-    navigate({ date: existingId && eventSliceOnDay({ ...data, id: existingId }, selectedDate) ? selectedDate : data.date }, 'replace')
+    const displayed = displayEventInZone({ ...data, id: existingId ?? String(saved.id) }, timeZone)
+    const savedDate = existingId && eventSliceOnDay(displayed, selectedDate) ? selectedDate : displayed.date
+    showSavedEvent(savedDate, !isDesktop)
     setSelectedEventId(scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`)
-    setRightPanelOpen(true)
-    if (scope === 'team') {
+    if (isDesktop) setDesktopPanelOpen(true)
+    if (series) {
+      setToastMessage(tr('{0}회 변경했습니다.', range === 'ALL' ? series.count : range === 'FOLLOWING' ? series.following : 1))
+    } else if (scope === 'team') {
       setToastMessage(
-        existingId ? '일정을 저장했어요. 팀 달력에도 반영돼요.' : '팀 달력에 함께 보이도록 내 일정으로 추가했어요.'
+        existingId ? tr('일정을 저장했어요. 팀 달력에도 반영돼요.') : tr('팀 달력에 함께 보이도록 내 일정으로 추가했어요.')
       )
     } else {
-      setToastMessage(repeat ? '반복 일정을 추가했어요.' : existingId ? '일정을 저장했어요.' : duplicateFrom ? '일정 복사본을 저장했어요.' : '일정을 추가했어요.')
+      setToastMessage(repeat ? tr('반복 일정을 추가했어요.') : existingId ? tr('일정을 저장했어요.') : duplicateFrom ? tr('일정 복사본을 저장했어요.') : tr('일정을 추가했어요.'))
     }
     await reloadAfterChange()
     return true
@@ -1177,11 +1207,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const { schedule, grantedSpoons, alreadyRewarded, spoons } = result.data
     setSpoonStatus(spoons)
     setToastMessage(
-      !completed ? '완료를 취소했어요. 받은 스푼은 그대로예요.'
-        : alreadyRewarded ? '일정을 완료했어요. 이 일정의 보상은 전에 이미 처리했어요.'
-        : grantedSpoons > 0 ? `일정을 완료하고 보상 스푼 ${grantedSpoons}개를 받았어요.`
-        : schedule.spoonReward ? '일정을 완료했어요. 스푼 한도에 도달해 이번에는 받지 못했어요.'
-        : '일정을 완료했어요.'
+      !completed ? tr('완료를 취소했어요. 받은 스푼은 그대로예요.')
+        : alreadyRewarded ? tr('일정을 완료했어요. 이 일정의 보상은 전에 이미 처리했어요.')
+        : grantedSpoons > 0 ? tr('일정을 완료하고 보상 스푼 {0}개를 받았어요.', grantedSpoons)
+        : schedule.spoonReward ? tr('일정을 완료했어요. 스푼 한도에 도달해 이번에는 받지 못했어요.')
+        : tr('일정을 완료했어요.')
     )
     await reloadAfterChange()
   }
@@ -1194,23 +1224,50 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     } else if (scope === 'team') {
       id = myScheduleIdFromEvent(eventId)
       if (id === null) {
-        setToastMessage('팀원의 일정은 지울 수 없어요. 내 일정만 지울 수 있어요.')
+        setToastMessage(tr('팀원의 일정은 지울 수 없어요. 내 일정만 지울 수 있어요.'))
         return
       }
     }
     if (id === null || !Number.isFinite(id)) {
-      setToastMessage('일정을 찾지 못했어요.')
+      setToastMessage(tr('일정을 찾지 못했어요.'))
       return
     }
     const original = personal?.schedules.find((s) => s.id === id)
     if (!original) {
-      setToastMessage('일정을 찾지 못했어요.')
+      setToastMessage(tr('일정을 찾지 못했어요.'))
+      return
+    }
+    if (original.recurring) {
+      const token = ++opening.current
+      const info = await readSeries(original)
+      if (token !== opening.current) return
+      if (!info.view) {
+        setToastMessage(info.error)
+        await reloadAfterChange()
+        return
+      }
+      const choice = await askScope(info.view, true)
+      if (!choice) return
+      setBusy(true)
+      const result = await api<{ affected: number }>('PUT', '/api/calendar/repeat/' + id, {
+        requestId: newRequestId(), version: info.view.version, scope: choice, action: 'DELETE',
+      })
+      setBusy(false)
+      if (!result.ok || !result.data) {
+        setToastMessage(result.message)
+      } else {
+        setSelectedEventId(null)
+        if (!isDesktop) closePanel('inspector')
+        if (result.data.affected === 1) offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() }, original)
+        else setToastMessage(tr('{0}건을 휴지통으로 옮겼어요. 30일 동안 하나씩 복원할 수 있어요.', result.data.affected))
+      }
+      await reloadAfterChange()
       return
     }
     // 여러 날에 걸치면 전 기간이 영향을 받는다고 알려요. 취소하면 여기서 끝나요.
     // 삭제도 판 번호를 보내 오래된 화면에서 지우는 실수를 막아요.
-    const period = original.endDate && original.endDate !== original.date ? ` (${original.date} ~ ${original.endDate}) 전체` : ''
-    if (!window.confirm(`'${original.title}'${period} 일정을 휴지통으로 옮길까요? 30일 동안 복원할 수 있어요.`)) return
+    const period = original.endDate && original.endDate !== original.date ? tr(' ({0} ~ {1}) 전체', original.date, original.endDate) : ''
+    if (!window.confirm(tr('\'{0}\'{1} 일정을 휴지통으로 옮길까요? 30일 동안 복원할 수 있어요.', original.title, period))) return
     setBusy(true)
     const result = await api<null>('DELETE', `/api/schedules/${id}?revision=${original.revision}`)
     setBusy(false)
@@ -1221,6 +1278,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return
     }
     setSelectedEventId(null)
+    if (!isDesktop) closePanel('inspector')
     // 휴지통에 들어가며 판 번호도 하나 올라가요. 되돌리기에 성공하면 이때 넘긴 함수가 다시 읽기 신호를 보내요.
     offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() }, original)
     await reloadAfterChange()
@@ -1232,10 +1290,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (addingWalk.current || hasWalk) return
     addingWalk.current = true
     const result = await api<Schedule>('POST', '/api/schedules', {
-      date: selectedDate,
+      date: walkDate,
       startTime: '15:30',
       endTime: '15:50',
-      title: '20분 리프레시 산책',
+      title: tr('20분 리프레시 산책'),
       remindMinutes: null,
       privateToMe: false,
       requestId: newRequestId(),
@@ -1245,7 +1303,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setToastMessage(result.message)
       return
     }
-    setToastMessage('오후 3:30에 20분 리프레시 산책을 넣었어요.')
+    setToastMessage(timeZone === 'Asia/Seoul' ? tr('오후 3:30에 20분 리프레시 산책을 넣었어요.') : tr('일정을 추가했어요.'))
     await reloadAfterChange()
   }
 
@@ -1258,18 +1316,18 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 원본이 끝나는 시점에 15분짜리 휴식 일정을 별도로 추가해요. 예를 들어 23:55에 끝나면 다음 날 00:10까지예요.
   async function handleAddRestBuffer(targetEvent: CalendarEvent) {
     if (scope === 'team' && myScheduleIdFromEvent(targetEvent.id) === null) {
-      setToastMessage('휴식 버퍼는 내 일정에만 붙일 수 있어요.')
+      setToastMessage(tr('휴식 버퍼는 내 일정에만 붙일 수 있어요.'))
       return
     }
     // ui/utils/restBuffer.ts가 종료 미정이나 종일 등으로 시각을 정할 수 없으면 null을 줘요. 이때는 요청을 보내지 않아요.
-    const rest = restAfter(targetEvent)
+    const rest = restAfter(storedEvent(targetEvent))
     if (!rest) {
-      setToastMessage('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.')
+      setToastMessage(tr('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.'))
       return
     }
     const result = await api<Schedule>('POST', '/api/schedules/range', {
       ...rest,
-      title: '15분 휴식 버퍼',
+      title: tr('15분 휴식 버퍼'),
       remindMinutes: null,
       privateToMe: false,
       requestId: newRequestId(),
@@ -1278,7 +1336,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setToastMessage(result.message)
       return
     }
-    setToastMessage(`${rest.date} ${formatTime12h(rest.startTime)}에 15분 휴식 버퍼를 넣었어요.`)
+    setToastMessage(tr('{0} {1}에 15분 휴식 버퍼를 넣었어요.', rest.date, formatTime12h(rest.startTime)))
     await reloadAfterChange()
   }
 
@@ -1301,20 +1359,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     })
   }
 
-  // 새 할 일을 서버에 넣어요. 실패하면 화면에서도 지워서 저장된 것처럼 보이지 않게 해요.
-  const createTask = (task: TaskItem) => {
-    setTasks((prev) => [...prev, task])
-    void api<ServerTask>('POST', '/api/tasks', toTaskPayload(task)).then((result) => {
-      if (!result.ok) {
-        setTasks((prev) => prev.filter((t) => t.id !== task.id))
-        setToastMessage(result.message)
-        return
-      }
-      if (result.data !== null) {
-        const saved = toTaskItem(result.data)
-        setTasks((prev) => prev.map((t) => (t.id === saved.id ? saved : t)))
-      }
-    })
+  const createTask = async (task: TaskItem) => {
+    const result = await api<ServerTask>('POST', '/api/tasks', toTaskPayload(task))
+    if (!result.ok || !result.data) {
+      setToastMessage(result.message || tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'))
+      return false
+    }
+    const saved = toTaskItem(result.data)
+    setTasks((prev) => [...prev, saved])
+    setToastMessage(tr('새 할 일을 추가했어요.'))
+    return true
   }
 
   // 완료 여부를 뒤집어 서버에 저장해요. 이제 다 한 일은 보관함으로 옮겨서 할 일 목록에서 사라져요.
@@ -1365,8 +1419,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       subtasks: [],
       createdAt: Date.now(),
     }
-    createTask(newTask)
-    setToastMessage('새 할 일을 추가했어요.')
+    return createTask(newTask)
   }
 
   // 자세한 입력 창에서 온 값이에요. 기존 번호가 있으면 새 입력만 덮어써서 만든 시각과 번호를 유지해요.
@@ -1376,11 +1429,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       const current = tasks.find((t) => t.id === existingId)
       if (!current) return
       persistTask({ ...current, ...data })
-      setToastMessage('할 일을 수정했어요.')
+      setToastMessage(tr('할 일을 수정했어요.'))
     } else {
       const newTask: TaskItem = { ...data, id: `task-${newRequestId()}`, createdAt: Date.now() }
-      createTask(newTask)
-      setToastMessage('새 할 일을 추가했어요.')
+      void createTask(newTask)
     }
   }
 
@@ -1396,15 +1448,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         setToastMessage(result.message)
       }
     })
-    setToastMessage('할 일을 지웠어요.')
+    setToastMessage(tr('할 일을 지웠어요.'))
   }
 
   // 보관함에서 꺼내요. 다 해서 보관한 일은 다시 할 일로 되돌리고, 마감이 지나 보관한 일은 그대로 둬요.
   // 마감일은 보관할 때 지우지 않았으므로 복원하면 원래 날짜가 다시 보여요.
-  const handleRestoreTask = (task: TaskItem) => {
+  const handleRestoreTask = (shown: TaskItem) => {
+    // 화면의 할 일은 예시 글자가 번역돼 있을 수 있어요. 저장에는 원래 내용을 써요.
+    const task = tasks.find((t) => t.id === shown.id) ?? shown
     const completed = task.archiveReason === 'completed' ? false : task.completed
     persistTask({ ...task, completed, archivedAt: undefined, archiveReason: undefined })
-    setToastMessage('보관함에서 복원했어요.')
+    setToastMessage(tr('보관함에서 복원했어요.'))
   }
 
   // 새 목록을 만들어요. TaskList['color']는 이미 정해 둔 목록 색의 허용 범위를 가져와요.
@@ -1418,7 +1472,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         setToastMessage(result.message)
       }
     })
-    setToastMessage(`"${title}" 목록을 만들었어요.`)
+    setToastMessage(tr('"{0}" 목록을 만들었어요.', title))
   }
 
   // 마지막 목록 하나는 남겨요. 목록을 지우면 그 목록 안의 할 일도 같이 제거하고, 보던 목록이 사라지면 전체로 돌아가요.
@@ -1437,19 +1491,32 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         setToastMessage(result.message)
       }
     })
-    setToastMessage('목록을 지웠어요.')
+    setToastMessage(tr('목록을 지웠어요.'))
   }
 
   const openFeaturePanel = (panel: NonNullable<FeaturePanel>) => {
-    if (panel === 'settings' || panel === 'recommend') settingsOpener.current = document.activeElement as HTMLElement | null
-    setFeaturePanel(panel)
+    if (panel === 'settings' || panel === 'recommend' || panel === 'goals') {
+      panelOpener.current = panel === 'goals' && (drawerOpen || document.activeElement === document.body)
+        ? menuButton.current : document.activeElement as HTMLElement | null
+    }
+    openPanel(panel)
+  }
+
+  // 사용자 아이콘에서 여는 계정 설정은 달력 위의 가운데 창으로 띄워요.
+  // 닫으면 초점을 다시 사용자 아이콘으로 돌려놓아 키보드로도 이어서 쓸 수 있게 해요.
+  const openSettings = () => {
+    openPanel('account')
+  }
+  const closeSettings = () => {
+    closePanel('account')
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>('header button[aria-label="설정 및 프로필"]')?.focus()
+    }, 0)
   }
 
   // 팀 관리 창을 닫으면 그사이 가입·탈퇴했을 수 있어 소속을 다시 확인해요.
   const closeFeaturePanel = () => {
-    const wasTeam = featurePanel === 'team'
-    setFeaturePanel(null)
-    if (wasTeam) setTeamReloadKey((n) => n + 1)
+    closePanel(panel)
   }
 
   // 달력 칸이나 오른쪽 날짜 패널에서 고른 날짜예요.
@@ -1459,25 +1526,32 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   const openDayPanel = (iso: string) => {
     selectCalendarDate(iso)
-    setRightPanelOpen(true)
+    openInspector()
   }
   const calendarProps = {
-    dayLabels: visibleDayLabels, showHolidays, selectedDate, events: filteredEvents, tasks, dailyCapacity,
+    dayLabels: visibleDayLabels, showHolidays, selectedDate, events: filteredEvents, tasks: shownTasks, dailyCapacity,
     selectedEventId, onSelectEvent: handleSelectEventAndFocus,
     onOpenEventMenu: canOpenMenu ? openEventMenu : undefined,
   }
   // 예전 기기 설정의 단일 플래그 대신 해당 날짜에 실제 저장된 산책이 있는지 확인해요.
-  const hasWalk = scope === 'personal' && events.some(event => event.date === selectedDate &&
-    event.title === '20분 리프레시 산책' && event.startTime === '15:30' && event.endTime === '15:50')
+  const walkDate = storageDateForWalk(selectedDate, timeZone)
+  const hasWalk = scope === 'personal' && storedEvents.some(event => event.date === walkDate &&
+    inAllLanguages('20분 리프레시 산책').includes(event.title) && event.startTime === '15:30' && event.endTime === '15:50')
   const timeGridProps = {
     ...calendarProps, onSelectDate: selectCalendarDate, visibleLayers,
-    onCreateAtSlot: (iso: string, hour: number) => openCreateModal(iso, hour),
+    onCreateAtSlot: (iso: string, hour: number) => {
+      if (timeZone === 'Asia/Seoul') return openCreateModal(iso, hour)
+      const instant = wallInstant(iso, String(hour).padStart(2, '0') + ':00', timeZone)
+      if (instant === null) return setToastMessage(tr('시간대 전환으로 이 시각을 정할 수 없어요. 서울 기준으로 직접 입력해 주세요.'))
+      const local = zonedClock(instant, 'Asia/Seoul')
+      openCreateModal(local.slice(0, 10), Number(local.slice(11, 13)))
+    },
     walkAdded: hasWalk, onAcceptSuggestedWalk: quickAddRecovery,
   }
-  const period = monthlyNavigation ? '달' : viewMode === 'week' ? '주' : '날'
+  const period = monthlyNavigation ? tr('달') : viewMode === 'week' ? tr('주') : tr('날')
 
   // 작은 프로필 그림에는 닉네임의 맨 앞을 쓰고 꺼낼 글자가 없으면 '나'라고 써요.
-  const profileInitial = me.nickname.slice(0, 1) || '나'
+  const profileInitial = me.nickname.slice(0, 1) || tr('나')
 
   // [화면 조립] 아래 <TopBar ... /> 같은 대문자 태그는 다른 파일에서 가져온 컴포넌트예요.
   // onPrev={handlePrev}는 지금 실행하지 않고, 버튼을 누르면 실행할 함수를 건네는 문법이에요.
@@ -1493,7 +1567,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         viewMode={viewMode}
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
         mobileDrawerOpen={drawerOpen}
-        featurePanelOpen={featurePanel !== null || inspectorModal || searchOpen}
+        featurePanelOpen={featurePanel !== null || settingsOpen || inspectorModal || searchOpen}
         menuButton={menuButton}
         onToggleMenu={handleToggleSidebar}
         menuLabel={menuLabel}
@@ -1516,8 +1590,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         taskCompletedCount={taskCompletedCount}
         taskTotalCount={tasks.length}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
-        onOpenProfile={() => setProfileOpen(true)}
+        onToggleTheme={toggleTheme}
+        onOpenProfile={() => openPanel('profile')}
         activeMembers={activeMembers}
         onToggleMember={handleToggleMember}
         members={members}
@@ -1526,11 +1600,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       {/* inert가 켜지면 보이지 않는 메뉴나 덮인 달력 안의 버튼까지 Tab 키로 이동하지 않아요. */}
-      <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen}>
+      <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen || settingsOpen}>
         {/* 왼쪽 고정 메뉴예요. 접혔을 때는 아이콘만 남겨요. aria-label은 화면을 읽어 주는 도구에 버튼의 뜻을 알려 줘요. */}
         <aside
           inert={inspectorModal}
-          aria-label="캘린더 및 할 일 사이드바"
+          aria-label={tr('캘린더 및 할 일 사이드바')}
           className={`relative hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             sidebarPinned ? 'w-[232px] lg:w-[256px]' : 'w-[56px]'
           }`}
@@ -1550,8 +1624,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onClick={() =>
                   activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)
                 }
-                aria-label={activeSection === 'tasks' ? '새 할 일' : '새 일정'}
-                title={activeSection === 'tasks' ? '새 할 일' : '새 일정'}
+                aria-label={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
+                title={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
                 className="w-10 h-10 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-xs hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover hover:scale-105 active:scale-95 flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
@@ -1562,8 +1636,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               <button
                 type="button"
                 onClick={openSearch}
-                aria-label="캘린더, 일정 및 할 일 검색"
-                title="검색 (⌘K)"
+                aria-label={tr('캘린더, 일정 및 할 일 검색')}
+                title={tr('검색 (⌘K)')}
                 className="w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface flex items-center justify-center transition-colors duration-state-change"
               >
                 <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
@@ -1579,9 +1653,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   <button
                     type="button"
                     onClick={() => setActiveListFilter('all')}
-                    aria-label="전체 할 일"
+                    aria-label={tr('전체 할 일')}
                     aria-pressed={activeListFilter === 'all'}
-                    title="전체 할 일"
+                    title={tr('전체 할 일')}
                     className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
                       activeListFilter === 'all'
                         ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
@@ -1595,9 +1669,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   <button
                     type="button"
                     onClick={() => setActiveListFilter('starred')}
-                    aria-label="중요"
+                    aria-label={tr('중요')}
                     aria-pressed={activeListFilter === 'starred'}
-                    title="중요"
+                    title={tr('중요')}
                     className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors ${
                       activeListFilter === 'starred'
                         ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
@@ -1618,7 +1692,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                         key={cal.id}
                         type="button"
                         onClick={() => handleToggleCalendar(cal.id)}
-                        aria-label={`${cal.label} 라벨 ${active ? '숨기기' : '표시'}`}
+                        aria-label={tr('{0} 라벨 {1}', cal.label, active ? tr('숨기기') : tr('표시'))}
                         aria-pressed={active}
                         title={cal.label}
                         className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change ${
@@ -1638,8 +1712,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   <button
                     type="button"
                     onClick={handleSidebarRecovery}
-                    aria-label="회복 시간 추가"
-                    title="회복 시간 추가"
+                    aria-label={tr('회복 시간 추가')}
+                    title={tr('회복 시간 추가')}
                     className="mt-auto mb-2 w-10 h-10 rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary border border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary flex items-center justify-center transition-colors duration-state-change"
                   >
                     <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -1676,8 +1750,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onAddRecoveryTime={handleSidebarRecovery}
                 focusCountBeforeThu={focusCountBeforeThu}
                 walkAdded={hasWalk}
-                tasks={tasks}
-                taskLists={taskLists}
+                tasks={shownTasks}
+                taskLists={shownTaskLists}
                 activeListFilter={activeListFilter}
                 onChangeListFilter={setActiveListFilter}
                 onCreateTask={() => openCreateTaskModal()}
@@ -1689,14 +1763,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 members={members}
                 calendarScope={scope}
                 teamName={team?.name ?? null}
-                onChangeScope={(next) => {
-                  setScope(next)
-                  setSelectedEventId(null)
-                  if (next === 'team') {
-                    setShowMyEvents(true)
-                    setShowTeamEvents(true)
-                  }
-                }}
+                onChangeScope={handleChangeScope}
                 onOpenPanel={openFeaturePanel}
                 showMyEvents={showMyEvents}
                 showTeamEvents={showTeamEvents}
@@ -1715,15 +1782,15 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             <div className="flex items-center justify-between lg:justify-end gap-1 px-2 sm:px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
               {/* PC 상단에 있는 이전·다음 버튼을 휴대폰에서도 같은 단위로 움직여요. */}
               <div className="lg:hidden flex items-center gap-1 min-w-0 text-sm">
-                <button type="button" aria-label={`이전 ${period}`} onClick={handlePrev} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+                <button type="button" aria-label={tr('이전 {0}', period)} onClick={handlePrev} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
                   <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
                 </button>
-                <button type="button" onClick={() => openDayPanel(selectedDate)} aria-label={`${formatMonthDay(selectedDate)} 일정 및 날짜 라벨 열기`}
+                <button type="button" onClick={() => openDayPanel(selectedDate)} aria-label={tr('{0} 일정 및 날짜 라벨 열기', formatMonthDay(selectedDate))}
                   className="inline-flex min-h-9 items-center gap-1 px-1 font-semibold whitespace-nowrap rounded-full hover:underline">
                   {formatMonthDay(selectedDate)}
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
                 </button>
-                <button type="button" aria-label={`다음 ${period}`} onClick={handleNext} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+                <button type="button" aria-label={tr('다음 {0}', period)} onClick={handleNext} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
                   <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                 </button>
               </div>
@@ -1731,13 +1798,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 openDayPanel(date)
                 void reloadAfterChange()
               }} />}
-              <button type="button" aria-haspopup="dialog" className="shrink-0 text-sm font-semibold px-2 py-1 max-lg:min-h-9 rounded-full hover:underline" onClick={() => setToolsOpen(true)}>일정 도구</button>
+              <button type="button" aria-haspopup="dialog" className="shrink-0 text-sm font-semibold px-2 py-1 max-lg:min-h-9 rounded-full hover:underline" onClick={() => openPanel('tools')}>{tr('일정 도구')}</button>
             </div>
           )}
-          {toolsOpen && <CalendarTools initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => setToolsOpen(false)}/>}
+          {toolsOpen && <CalendarTools initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')}/>}
           {(!store || saveError) && (
             <p role="alert" className="px-3 py-1.5 bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm">
-              {saveError || '이 기기의 개인 자료를 열 수 없어요. 할 일·고정 메모·보기 설정은 이 창에서만 유지돼요. 기존 기록은 그대로 두었어요.'}
+              {saveError || tr('이 기기의 개인 자료를 열 수 없어요. 할 일·고정 메모·보기 설정은 이 창에서만 유지돼요. 기존 기록은 그대로 두었어요.')}
             </p>
           )}
           {loadError !== '' && (
@@ -1749,7 +1816,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           {scope === 'team' && team === null && (
             <div
               className="fixed inset-0 z-50 flex items-start justify-center px-4 pt-[14vh] sm:pt-[18vh] pb-6 overflow-y-auto bg-light-on-surface/40 dark:bg-black/60 backdrop-blur-sm animate-backdrop-enter"
-              onClick={() => setScope('personal')}
+              onClick={dismissTeam}
             >
               <div
                 role="dialog"
@@ -1760,9 +1827,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               >
                 <button
                   type="button"
-                  onClick={() => setScope('personal')}
-                  aria-label="내 달력으로 돌아가기"
-                  title="내 달력으로 돌아가기"
+                  onClick={dismissTeam}
+                  aria-label={tr('내 달력으로 돌아가기')}
+                  title={tr('내 달력으로 돌아가기')}
                   className="absolute right-3 top-3 inline-flex items-center justify-center w-8 h-8 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -1778,27 +1845,27 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
                 <div className="flex flex-col gap-1.5">
                   <h2 id="no-team-title" className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                    아직 팀이 없어요
+                    {tr('아직 팀이 없어요')}
                   </h2>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    팀을 만들거나 초대 코드로 들어가면 팀원의 라벨과 일정을 함께 볼 수 있어요.
+                    {tr('팀을 만들거나 초대 코드로 들어가면 팀원의 라벨과 일정을 함께 볼 수 있어요.')}
                   </p>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setFeaturePanel('team')}
+                  onClick={() => openPanel('team')}
                   className="w-full px-4 py-2.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors"
                 >
-                  팀 만들기 / 들어가기
+                  {tr('팀 만들기 / 들어가기')}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => setScope('personal')}
+                  onClick={dismissTeam}
                   className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface hover:underline"
                 >
-                  돌아가기
+                  {tr('돌아가기')}
                 </button>
               </div>
             </div>
@@ -1811,7 +1878,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
                   groups
                 </span>
-                <span className="truncate">팀 달력 · {team.name}</span>
+                <span className="truncate">{tr('팀 달력 · {0}', team.name)}</span>
               </span>
               <div className="flex items-center gap-1 shrink-0">
                 <button
@@ -1825,7 +1892,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
-                  내 일정
+                  {tr('내 일정')}
                   <span className="font-mono text-[11px] opacity-80 tabular-nums">{myEventCount}</span>
                 </button>
                 <button
@@ -1839,7 +1906,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true" />
-                  팀원 일정
+                  {tr('팀원 일정')}
                   <span className="font-mono text-[11px] opacity-80 tabular-nums">{teamEventCount}</span>
                 </button>
               </div>
@@ -1849,9 +1916,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           {/* 가운데 화면의 큰 갈림길이에요. 할 일 탭은 TasksView에 그릴 자료와 저장·삭제 동작을 넘겨요. 나머지는 달력이에요. */}
           {activeSection === 'tasks' ? (
             <div key="main-tasks" className="flex-1 flex flex-col min-w-0 min-h-0 animate-view-enter">
+              <Suspense fallback={<LoadingScreen />}>
               <TasksView
-                taskLists={taskLists}
-                tasks={tasks}
+                taskLists={shownTaskLists}
+                tasks={shownTasks}
                 activeListFilter={activeListFilter}
                 onChangeListFilter={setActiveListFilter}
                 onToggleTask={handleToggleTask}
@@ -1867,6 +1935,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 hideDDay={hideDDay}
                 onToggleHideDDay={() => setHideDDay((prev) => !prev)}
               />
+              </Suspense>
             </div>
           ) : (
             <div key={viewMode} className="flex-1 flex flex-col min-w-0 min-h-0 animate-view-enter">
@@ -1879,6 +1948,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   onOpenScheduleForDate={openDayPanel}
                 />
               )}
+              <Suspense fallback={<LoadingScreen />}>
               {viewMode === 'agenda' && (
                 <AgendaView {...calendarProps} members={members} readOnly={scope === 'team'}
                   onSelectDate={selectCalendarDate}
@@ -1886,6 +1956,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               )}
               {viewMode === 'week' && <WeekTimeGrid {...timeGridProps} />}
               {viewMode === 'day' && <MobileDayView {...timeGridProps} />}
+              </Suspense>
             </div>
           )}
 
@@ -1905,7 +1976,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             <button
               type="button"
               onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}
-              aria-label={activeSection === 'tasks' ? '새 할 일' : '새 일정'}
+              aria-label={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
               className={`md:hidden shrink-0 w-12 h-12 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-lg hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover active:scale-95 transition-transform flex items-center justify-center ${
                 activeSection === 'tasks' ? 'fixed right-4 bottom-5 z-20' : ''
               }`}
@@ -1922,17 +1993,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           <InspectorDrawer
             isDesktop={isDesktop}
             desktopHeading={desktopHeading}
-            overlayOpen={Boolean(eventPopup || eventModalOpen || searchOpen || toolsOpen || featurePanel)}
+            overlayOpen={Boolean(eventPopup || eventModalOpen || scopePrompt || searchOpen || toolsOpen || featurePanel)}
             readOnly={scope === 'team'}
             selectedDate={selectedDate}
             dayEvents={selectedDayEvents}
             daySummary={selectedDaySummary}
             dailyCapacity={dailyCapacity}
-            event={selectedEvent}
+            event={isDesktop || rightPanelOpen ? selectedEvent : null}
             rightPanelOpen={rightPanelOpen}
             onToggleRightPanel={(open) => {
               if (!open && fromSearch) setSelectedEventId(null)
-              setRightPanelOpen(open)
+              if (isDesktop) setDesktopPanelOpen(open)
+              else if (open) openPanel('inspector')
+              else closePanel('inspector')
             }}
             onSelectEvent={handleSelectEventAndFocus}
             onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
@@ -1940,14 +2013,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onAddRestBuffer={handleAddRestBuffer}
             onEditEvent={openEditModal}
             onDeleteEvent={handleDeleteEvent}
-            onManageRepeat={scope === 'personal' ? () => setToolsOpen(true) : undefined}
+            onManageRepeat={scope === 'personal' ? () => openPanel('tools') : undefined}
             onToggleComplete={scope === 'personal' ? handleToggleComplete : undefined}
             completing={busy}
             spoonStatus={spoonStatus}
             pinnedMemo={pinnedMemo}
             onSavePinnedMemo={(memo) => {
               setPinnedMemo(memo)
-              setToastMessage(memo ? '고정 메모를 수정했어요.' : '고정 메모를 지웠어요.')
+              setToastMessage(memo ? tr('고정 메모를 수정했어요.') : tr('고정 메모를 지웠어요.'))
             }}
             categories={scope === 'personal' ? categories.filter((c) => c.id !== 'none') : []}
             dayLabels={scope === 'personal' ? choices.dayLabels : []}
@@ -1962,19 +2035,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       {/* Mobile drawer */}
       {/* 작은 화면 메뉴에도 같은 SidebarContent를 사용해요. 메뉴 바깥을 클릭하면 닫고 안쪽 클릭은 전파를 멈춰요. */}
       <div
-        onClick={() => setDrawerOpen(false)}
+        onClick={() => closePanel('drawer')}
         inert={!drawerOpen}
         id="planner-drawer"
         role="dialog"
         aria-modal="true"
-        aria-label="사이드바 메뉴"
+        aria-label={tr('사이드바 메뉴')}
         className={`min-[56rem]:hidden fixed inset-0 z-40 bg-light-on-surface/40 dark:bg-black/60 flex transition-opacity duration-200 ${
           drawerOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
         <aside
           onClick={(e) => e.stopPropagation()}
-          aria-label="사이드바 메뉴"
+          aria-label={tr('사이드바 메뉴')}
           className={`w-[290px] md:w-[272px] h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             drawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
@@ -1995,8 +2068,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onAddRecoveryTime={handleSidebarRecovery}
             focusCountBeforeThu={focusCountBeforeThu}
             walkAdded={hasWalk}
-            tasks={tasks}
-            taskLists={taskLists}
+            tasks={shownTasks}
+            taskLists={shownTaskLists}
             activeListFilter={activeListFilter}
             onChangeListFilter={setActiveListFilter}
             onCreateTask={() => openCreateTaskModal()}
@@ -2008,14 +2081,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             members={members}
             calendarScope={scope}
             teamName={team?.name ?? null}
-            onChangeScope={(next) => {
-              setScope(next)
-              setSelectedEventId(null)
-              if (next === 'team') {
-                setShowMyEvents(true)
-                setShowTeamEvents(true)
-              }
-            }}
+            onChangeScope={handleChangeScope}
             onOpenPanel={openFeaturePanel}
             showMyEvents={showMyEvents}
             showTeamEvents={showTeamEvents}
@@ -2023,7 +2089,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             teamEventCount={teamEventCount}
             onToggleMyEvents={() => setShowMyEvents((prev) => !prev)}
             onToggleTeamEvents={() => setShowTeamEvents((prev) => !prev)}
-            onCloseDrawer={() => setDrawerOpen(false)}
+            onCloseDrawer={() => closePanel('drawer')}
             drawerCloseButton={drawerCloseButton}
             isDrawer
           />
@@ -2042,18 +2108,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onQueryChange={updateSearchQuery}
         onSelectCurrent={(ev, date) => handleSelectSearchResult(ev, date)}
         teamMembers={team?.members}
-        tasks={tasks}
-        taskLists={taskLists}
+        tasks={shownTasks}
+        taskLists={shownTaskLists}
         onClose={closeSearch}
         onSelectResult={(hit, resultScope) => {
           searchToInspector.current = true
-          navigate({ section: 'calendar', date: hit.matchDate, search: null })
-          setScope(resultScope)
+          navigate({ section: 'calendar', date: hit.matchDate, search: null }, 'push', true, resultScope)
           const id = hit.id === null ? `t-${hit.ownerId}-hidden-${hit.date}-${hit.startTime}-`
             : resultScope === 'team' ? `t-${hit.ownerId}-${hit.id}` : `s-${hit.id}`
           setSelectedEventId(id, true)
-          setRightPanelOpen(true)
-          setDrawerOpen(false)
+          openInspector()
+          closePanel('drawer')
         }}
         onSelectTask={handleSelectTaskFromSearch}
         onCreateFromQuery={(q) => {
@@ -2075,7 +2140,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       )}
 
       {/* 일정 저장의 연결점이에요. 창에서 onSave를 호출하면 이 파일의 handleSaveEvent가 실행돼요. */}
+      {scopePrompt && <ScopeDialog prompt={scopePrompt} onClose={choice => closeOverlay(() => scopePrompt.resolve(choice))} />}
+      {eventModalOpen && <Suspense fallback={<LoadingScreen />}>
       <EventModal
+        personalSchedules={scope === 'personal' ? personal?.schedules : undefined}
+        isRecurring={Boolean(editingSeries)}
         isOpen={eventModalOpen}
         initialEvent={editingEvent}
         duplicateFrom={duplicateFrom}
@@ -2085,7 +2154,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         categories={personalCategories}
         dayLabels={choices.dayLabels}
         defaultCalendarId={choices.dayLabels.find(d => d.date === modalDefaultDate)?.labelId.toString() ?? null}
-        onClose={() => { setEventModalOpen(false); setDuplicateFrom(null) }}
+        onClose={() => { closePanel('event'); setDuplicateFrom(null) }}
         onBatchChanged={(message) => {
           if (message) setToastMessage(message)
           void reloadAfterChange()
@@ -2093,36 +2162,60 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onSave={handleSaveEvent}
         onCreateLabel={handleCreateLabel}
       />
+      </Suspense>}
+
+      {reauth && <Suspense fallback={null}>
+        <SettingsReauth onCancel={() => { setReauth(null); reauth(false) }} onSuccess={() => { setReauth(null); reauth(true) }} />
+      </Suspense>}
 
       {/* 할 일 창은 별도의 handleSaveTask로 연결돼요. 캘린더의 일정 저장 요청과 나란히 비교해 보세요. */}
+      {taskModalOpen && <Suspense fallback={<LoadingScreen />}>
       <TaskModal
         isOpen={taskModalOpen}
         initialTask={editingTask}
-        taskLists={taskLists}
+        taskLists={shownTaskLists}
         defaultListId={modalDefaultListId}
         defaultDate={selectedDate}
         defaultTitle={modalDefaultTaskTitle}
-        onClose={() => setTaskModalOpen(false)}
+        onClose={() => closePanel('task')}
         onSave={handleSaveTask}
         onDelete={handleDeleteTask}
         hideDDay={hideDDay}
       />
+      </Suspense>}
 
       {/* 프로필 창에는 로그인 정보와 화면 설정을 넘겨요. 하루 기준량·테마가 바뀌면 이 화면의 상태도 바뀌어요. */}
+      {profileOpen && <Suspense fallback={<LoadingScreen />}>
       <ProfileModal
         isOpen={profileOpen}
-        onClose={() => setProfileOpen(false)}
+        onClose={() => closePanel('profile')}
         dailyCapacity={dailyCapacity}
         onChangeDailyCapacity={setDailyCapacity}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
+        onToggleTheme={toggleTheme}
         nickname={me.nickname}
         email={me.email}
         teamName={team?.name ?? null}
         categories={categories.filter((c) => c.id !== 'none')}
         onOpenPanel={openFeaturePanel}
+        onOpenSettings={openSettings}
         onLogout={onLogout}
       />
+      </Suspense>}
+
+      {/* 사용자 아이콘에서 연 계정 설정 창이에요. 다른 모달처럼 달력 위에 가운데로 떠요. */}
+      {settingsOpen && (
+        <Suspense fallback={<LoadingScreen />}>
+          <SettingsPage
+            variant="modal"
+            initialView="account"
+            onMeChange={onMeChange}
+            onBack={closeSettings}
+            onLogout={onLogout}
+            vocaUrl={vocaLink}
+          />
+        </Suspense>
+      )}
 
       {/* 기존 기능 화면 (목표·면접·추천·설정·팀 관리) */}
       {/* 메뉴에서 선택한 이름과 같은 기능만 그려요. 예를 들어 'goals'면 GoalsPage를 열고 뒤로 가기로 닫을 수 있어요. */}
@@ -2131,20 +2224,21 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           className={featurePanel === 'team' ? 'feature-shell feature-shell-wide' : 'feature-shell'}
           role="dialog"
           aria-modal="true"
-          aria-label="더 보기"
+          aria-label={featurePanel === 'goals' ? tr('목표') : tr('더 보기')}
         >
           <div className="feature-shell-inner">
+            <Suspense fallback={<LoadingScreen />}>
             {featurePanel === 'team' && (
               <TeamPage
                 meId={me.id}
                 showHolidays={showHolidays}
                 dailyCapacity={dailyCapacity}
+                onBack={closeFeaturePanel}
                 onAddEvent={(date) => {
                   // 팀 관리에서 "내 일정 추가"를 누르면 팀 달력으로 돌아가 일정 만들기 창을 연다.
                   // 팀 달력은 각자의 일정을 모아 보여 주므로, 내 달력에 넣은 일정이 팀원에게 함께 보인다
-                  closeFeaturePanel()
-                  setScope('team')
-                  navigate({ section: 'calendar', date }, 'push', false)
+                  setTeamReloadKey(n => n + 1)
+                  navigate({ section: 'calendar', date }, 'replace', true, 'team')
                   openCreateModal(date, 10)
                 }}
               />
@@ -2153,10 +2247,23 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
             {featurePanel === 'shop' && <ShopPage onBack={closeFeaturePanel} onOpenKokedama={() => openFeaturePanel('kokedama')} onSpoonsChange={setSpoonStatus} />}
             {featurePanel === 'kokedama' && <KokedamaPage onBack={closeFeaturePanel} onOpenShop={() => openFeaturePanel('shop')} />}
-            {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
+            {featurePanel === 'settings' && (
+              <SettingsPage
+                section={panel === 'settings-account' ? 'account' : panel === 'settings-interview' ? 'interview' : 'menu'}
+                onSectionChange={section => {
+                  if (section === 'menu') closePanel(panel)
+                  else openPanel(section === 'account' ? 'settings-account' : 'settings-interview')
+                }}
+                onMeChange={onMeChange}
+                onBack={closeFeaturePanel}
+                onLogout={onLogout}
+                vocaUrl={vocaLink}
+              />
+            )}
+            </Suspense>
             {featurePanel === 'team' && (
               <button type="button" className="feature-close" onClick={closeFeaturePanel}>
-                돌아가기
+                {tr('돌아가기')}
               </button>
             )}
           </div>
@@ -2166,7 +2273,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       {/* busy가 참인 동안만 진행 중임을 알려요. 아래의 status는 성공 또는 실패 안내를 화면 읽기 도구에도 전달해요. */}
       {busy && (
         <div className="fixed bottom-4 right-4 z-50 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm shadow-lg">
-          저장 중...
+          {tr('저장 중...')}
         </div>
       )}
 
@@ -2201,7 +2308,7 @@ function RouletteDialog({ onClose }: { onClose: () => void }) {
     <dialog
       ref={dialog}
       className="feature-shell rw-shell"
-      aria-label="추천 룰렛"
+      aria-label={tr('추천 룰렛')}
       aria-modal="true"
       onCancel={event => {
         event.preventDefault()
@@ -2220,8 +2327,10 @@ function RouletteDialog({ onClose }: { onClose: () => void }) {
       }}
     >
       <div className="feature-shell-inner">
-        <RecommendPage />
-        <button ref={closeButton} type="button" className="feature-close" aria-label="닫기" onClick={onClose}>
+        <Suspense fallback={<LoadingScreen />}>
+          <RecommendPage />
+        </Suspense>
+        <button ref={closeButton} type="button" className="feature-close" aria-label={tr('닫기')} onClick={onClose}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>

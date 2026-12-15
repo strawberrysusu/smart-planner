@@ -3,7 +3,6 @@ package com.planner.spoon;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -30,12 +29,6 @@ class SpoonPolicyTests {
         assertThat(SpoonPolicy.ruleOf("면접").rewardOf(10)).isEqualTo(10);
         assertThat(SpoonPolicy.ruleOf("면접").rewardOf(1)).isEqualTo(4);
         assertThat(SpoonPolicy.ruleOf("공부").rewardOf(12)).isEqualTo(5);
-    }
-
-    @Test
-    void severalLabelsPayOnlyTheHighest() {
-        assertThat(SpoonPolicy.combine(List.of(3, 4))).isEqualTo(4);
-        assertThat(SpoonPolicy.combine(List.of())).isZero();
     }
 
     @Test

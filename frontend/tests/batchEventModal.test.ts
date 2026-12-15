@@ -38,8 +38,6 @@ function render(props = {}) {
     onBatchChanged: (message: string) => changes.push(message), ...props,
   })))
 }
-// 등록 전에 날짜 라벨을 읽는 요청의 답
-const monthOf = (url: unknown) => Response.json({ month: String(url).split('=')[1], dayLabels: [], schedules: [] })
 function click(selector: string) { return act(async () => doc.querySelector<HTMLElement>(selector)!.click()) }
 function submit() {
   return act(async () => {
@@ -69,8 +67,7 @@ test('수정·복사·기간·반복 일정은 일괄 등록 불가', async () =
 
 test('연말 종일 일괄 등록에서 실패한 날짜만 남기고 같은 요청 번호로 재시도', async () => {
   const bodies: { date: string; endDate: string; requestId: string; startTime: string; endTime: string }[] = []
-  globalThis.fetch = async (url, init) => {
-    if (init?.method === 'GET') return monthOf(url)
+  globalThis.fetch = async (_, init) => {
     const body = JSON.parse(String(init?.body)); bodies.push(body)
     return bodies.length === 2 ? Response.json({ message: '충돌' }, { status: 409 }) : Response.json({ ...body, id: bodies.length, revision: 0 })
   }
@@ -113,8 +110,7 @@ async function selectTwoDates() {
 
 test('부분 성공 후 창을 닫고 삭제한 두 날짜를 다시 등록하면 둘 다 새 번호로 저장', async () => {
   const sent: { date: string; requestId: string }[] = []
-  globalThis.fetch = async (url, init) => {
-    if (init?.method === 'GET') return monthOf(url)
+  globalThis.fetch = async (_, init) => {
     const body = JSON.parse(String(init?.body)); sent.push(body)
     return sent.length === 1 ? Response.json({ code: 'DUPLICATE_SCHEDULE' }, { status: 409 })
       : Response.json({ ...body, id: sent.length, revision: 0 }, { status: 201 })
@@ -129,8 +125,7 @@ test('부분 성공 후 창을 닫고 삭제한 두 날짜를 다시 등록하�
 })
 
 test('전체 중복 충돌은 달력 갱신을 한 번 요청하고 통신 실패는 갱신하지 않는다', async () => {
-  globalThis.fetch = async (url, init) => init?.method === 'GET' ? monthOf(url)
-    : Response.json({ code: 'DUPLICATE_SCHEDULE', message: '중복' }, { status: 409 })
+  globalThis.fetch = async () => Response.json({ code: 'DUPLICATE_SCHEDULE', message: '중복' }, { status: 409 })
   await selectTwoDates(); await submit()
   assert.deepEqual(changes, [''])
   assert.match(doc.body.textContent, /중복.*미완료 2일/)

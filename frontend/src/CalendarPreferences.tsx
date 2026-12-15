@@ -26,21 +26,12 @@ import {
   type MapApp,
   type TextSize,
   type TimeZoneId,
-  type WeekStartDay,
 } from './settingsPreferences'
+import { WEEK_START_ORDER } from './weekStart'
 
 type Option<T extends string> = { value: T; label: string }
 
 // 드롭다운의 차례는 언어와 상관없이 같게 둬요. 이름만 고른 언어로 바뀌어요.
-const WEEK_START_ORDER: WeekStartDay[] = [
-  'sunday',
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-]
 const TIME_ZONE_ORDER: TimeZoneId[] = [
   'Asia/Seoul',
   'Asia/Tokyo',
@@ -188,7 +179,7 @@ function PreferenceToggle({
 }: {
   label: string
   checked: boolean
-  onChange: (checked: boolean) => void
+  onChange?: (checked: boolean) => void
   labelledBy?: string
 }) {
   return (
@@ -198,8 +189,9 @@ function PreferenceToggle({
       aria-checked={checked}
       aria-label={labelledBy === undefined ? label : undefined}
       aria-labelledby={labelledBy}
-      onClick={() => onChange(!checked)}
-      className="inline-flex min-h-11 items-center rounded-full p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary"
+      disabled={!onChange}
+      onClick={() => onChange?.(!checked)}
+      className="inline-flex min-h-11 items-center rounded-full p-0 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary"
     >
       <span
         className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-state-change ${
@@ -414,8 +406,7 @@ function CalendarPreferences() {
             <PreferenceToggle
               label={t.todaysEvents}
               labelledBy={todaysEventsId}
-              checked={preferences.todaysEvents}
-              onChange={value => update('todaysEvents', value)}
+              checked={false}
             />
           }
         />
@@ -475,11 +466,6 @@ function CalendarPreferences() {
           </span>
           {t.note}
         </p>
-        {t.translationNotice !== '' && (
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {t.translationNotice}
-          </p>
-        )}
       </div>
     </div>
   )

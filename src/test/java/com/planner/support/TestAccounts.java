@@ -44,10 +44,17 @@ package com.planner.support;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.Map;
+
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import com.jayway.jsonpath.JsonPath;
+import com.planner.auth.LoginSession;
+import tools.jackson.databind.json.JsonMapper;
 
 // 테스트에서 "가입하고 로그인한 사람" 을 빠르게 만드는 도우미
 // final 은 "이 클래스를 물려받아 확장할 수 없다"는 표시예요. 도구 모음일 뿐이라서 막아 둬요.
@@ -65,6 +72,26 @@ public final class TestAccounts {
     // 생성자를 private 으로 막아 둬요. 이 클래스는 아래 static 메서드만 쓰는 도구 모음이라
     // 객체를 만들 일이 없어요. 실수로 new TestAccounts() 를 쓰지 못하게 하는 장치예요.
     private TestAccounts() {
+    }
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+
+    public static HttpHeaders settingsHeaders(MockMvc mvc, MockHttpSession session) throws Exception {
+        return settingsHeaders(mvc, session, Map.of("password", PASSWORD));
+    }
+
+    public static HttpHeaders settingsHeaders(MockMvc mvc, MockHttpSession session, Map<String, String> credentials)
+            throws Exception {
+        String user = session.getAttribute(LoginSession.USER_ID).toString();
+        var response = mvc.perform(post("/api/reauth").session(session).header(HEADER, "fetch")
+                        .header("X-Planner-User", user).contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsBytes(credentials)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String token = JsonPath.read(response.getContentAsString(), "$.token");
+        var headers = new HttpHeaders();
+        headers.set("X-Planner-User", user);
+        headers.set("X-Settings-Proof", token);
+        return headers;
     }
 
     // ------------------------------------------------------------------------------

@@ -129,7 +129,7 @@ export function matchesOccupiedDate(event: CalendarEvent, query: string): boolea
     return !Number.isNaN(dt.getTime()) && dt.toISOString().startsWith(query) && !!eventSliceOnDay(event, query)
   }
   // 두 번째 갈래는 '2월 9일'처럼 연도를 생략한 검색이에요. 괄호에 잡힌 월과 일을 두 자리로 맞춰요.
-  const match = /^(\d{1,2})월\s*(\d{1,2})일$/.exec(query)
+  const match = /^(\d{1,2})[월月]\s*(\d{1,2})[일日]$/.exec(query)
   if (!match) return false
   const month = match[1].padStart(2, '0'), day = match[2].padStart(2, '0')
   const firstYear = Number(event.date.slice(0, 4)), lastYear = Number(eventEndDate(event).slice(0, 4))

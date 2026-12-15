@@ -10,6 +10,8 @@ import React, { useRef, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
 import { LAYER_CONFIGS } from '../data/seedEvents';
 import { type EnergyLayer, type TaskItem, type TaskList, type TaskSubtask } from '../types/calendar';
+import { tr } from '../../i18n';
+import { useEditorGuard } from '../../useEditorGuard';
 
 // props는 부모가 창에 넘기는 재료예요. initialTask가 null이면 새 할 일이고 기존 내용이 있으면 수정이에요.
 // onSave의 Omit은 id와 처음 만든 시각을 뺀 나머지 칸을 요구해요. 두 칸은 부모가 만들거나 기존 값을 유지해요.
@@ -62,6 +64,13 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   const composing = useRef(false);
   const pendingEnter = useRef(false);
 
+  // 열린 시점의 값과 비교해요. 단계 체크를 되돌리면 묻지 않고, 추가하기 전 입력한 단계도 보호해요.
+  const draft = JSON.stringify({
+    title, listId, notes, dueDate: hasDueDate ? dueDate : null, layer, spoons, starred, subtasks, newSubtaskTitle,
+  });
+  const [original] = useState(draft);
+  const dismiss = useEditorGuard(draft !== original, onClose);
+
   // 세부 단계의 앞뒤 공백을 떼고 내용이 없으면 무시해요. ...prev는 기존 항목을 새 배열에 펼치고 마지막에 새 단계를 넣어요.
   // 시간과 임의 숫자로 임시 번호를 만들어 제목이 같은 두 단계도 구별해요. 추가한 뒤 단계 입력 칸을 비워요.
   const handleAddSubtask = () => {
@@ -106,22 +115,28 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
     onClose();
   };
 
-  // 배경이나 취소 버튼을 누르면 그냥 닫혀요. 입력 창 안의 클릭은 stopPropagation으로 배경까지 전달되지 않게 해요.
+  // 입력 창 안의 클릭은 stopPropagation으로 배경까지 전달되지 않게 해요.
   return (
     <div
-      onClick={onClose}
+      onClick={dismiss}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.stopPropagation();
+          dismiss();
+        }
+      }}
       className="fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-center justify-center p-4 animate-backdrop-enter"
     >
       <div
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label={initialTask ? '할 일 수정' : '새 할 일'}
+        aria-label={initialTask ? tr('할 일 수정') : tr('새 할 일')}
         className="w-full max-w-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto animate-modal-enter"
       >
         <div className="flex items-center justify-between">
           <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-            {initialTask ? '할 일 수정' : '새 할 일'}
+            {initialTask ? tr('할 일 수정') : tr('새 할 일')}
           </h2>
           <div className="flex items-center gap-1">
             {/* 기존 할 일이고 부모가 삭제 동작도 넘긴 경우에만 지우는 버튼이 나와요. 즉시 번호를 전달하고 닫아요. */}
@@ -132,7 +147,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                   onDelete(initialTask.id);
                   onClose();
                 }}
-                aria-label="할 일 삭제"
+                aria-label={tr('할 일 삭제')}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-light-error dark:text-dark-error hover:bg-light-error-container dark:hover:bg-dark-error-container"
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -142,8 +157,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             )}
             <button
               type="button"
-              onClick={onClose}
-              aria-label="닫기"
+              onClick={dismiss}
+              aria-label={tr('닫기')}
               className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -157,7 +172,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           {/* 제목은 입력할 때 e.target.value를 읽어요. 별표 버튼은 prev에 !를 붙여 기존 참/거짓을 뒤집어요. */}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="task-title" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              할 일 제목
+              {tr('할 일 제목')}
             </label>
             <div className="flex items-center gap-2">
               <input
@@ -168,13 +183,13 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="예: 주간 스프린트 회의록 정리"
+                placeholder={tr('예: 주간 스프린트 회의록 정리')}
                 className="flex-1 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
               <button
                 type="button"
                 onClick={() => setStarred((prev) => !prev)}
-                aria-label={starred ? '중요 표시 해제' : '중요 표시'}
+                aria-label={starred ? tr('중요 표시 해제') : tr('중요 표시')}
                 className={`w-10 h-10 rounded-full border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center transition-colors shrink-0 ${
                   starred
                     ? 'bg-light-secondary-soft dark:bg-dark-secondary-soft text-light-secondary dark:text-dark-secondary'
@@ -195,7 +210,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="task-list" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                목록
+                {tr('목록')}
               </label>
               <select
                 id="task-list"
@@ -214,7 +229,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
                 <label htmlFor="task-due" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                  마감일
+                  {tr('마감일')}
                 </label>
                 <label className="flex items-center gap-1 cursor-pointer font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   <input
@@ -223,7 +238,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                     onChange={(e) => setHasDueDate(e.target.checked)}
                     className="w-3.5 h-3.5 rounded-sm border-light-outline text-light-primary"
                   />
-                  <span>설정</span>
+                  <span>{tr('설정##마감일')}</span>
                 </label>
               </div>
               <input
@@ -239,7 +254,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 return (
                   <p className="m-0 flex items-center gap-1.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     <span
-                      className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${ddayBadgeClass(
+                      className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold ${ddayBadgeClass(
                         dday.tone
                       )}`}
                     >
@@ -256,7 +271,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           <div className="grid grid-cols-3 gap-2 items-end">
             <div className="col-span-2 flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                에너지 유형
+                {tr('에너지 유형')}
               </span>
               <div className="grid grid-cols-3 gap-1.5">
                 {LAYER_CONFIGS.map((cfg) => {
@@ -272,7 +287,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                           : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
                       }`}
                     >
-                      {cfg.label}
+                      {tr(cfg.label)}
                     </button>
                   );
                 })}
@@ -281,7 +296,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="task-spoons" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                스푼 ({layer === 'recovery' ? '-' : '+'})
+                {tr('스푼 ({0})', layer === 'recovery' ? '-' : '+')}
               </label>
               {/* 숫자 칸도 읽을 때는 글자여서 parseFloat로 소수로 바꿔요. 비어 있으면 0을 써요. 허용 범위는 -10에서 10까지 0.5 단위예요. */}
               <input
@@ -300,7 +315,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           {/* 세부 단계에서 완료한 것만 filter로 남기고 length로 세요. 예를 들어 두 개 중 하나에 체크하면 1/2가 돼요. */}
           <div className="flex flex-col gap-2">
             <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              세부 단계 ({subtasks.filter((s) => s.completed).length}/{subtasks.length})
+              {tr('세부 단계 ({0}/{1})', subtasks.filter((s) => s.completed).length, subtasks.length)}
             </span>
             {subtasks.length > 0 && (
               <div className="flex flex-col gap-1.5">
@@ -331,7 +346,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                       <button
                       type="button"
                       onClick={() => setSubtasks((prev) => prev.filter((item) => item.id !== st.id))}
-                      aria-label="단계 삭제"
+                      aria-label={tr('단계 삭제')}
                       className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
                     >
                       <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
@@ -369,7 +384,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                   pendingEnter.current = false;
                   if (!composing.current && !e.nativeEvent.isComposing) handleAddSubtask();
                 }}
-                placeholder="세부 단계를 입력하고 Enter를 누르세요..."
+                placeholder={tr('세부 단계를 입력하고 Enter를 누르세요...')}
                 className="flex-1 px-3 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
               />
               <button
@@ -377,7 +392,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 onClick={handleAddSubtask}
                 className="px-3 py-1.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low whitespace-nowrap shrink-0"
               >
-                추가
+                {tr('추가')}
               </button>
             </div>
           </div>
@@ -385,14 +400,14 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           {/* 여러 줄 입력 칸의 값을 notes에 기억해요. 제목이나 단계처럼 아래 저장 버튼을 누를 때 함께 전달해요. */}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="task-notes" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-              메모
+              {tr('메모')}
             </label>
             <textarea
               id="task-notes"
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="참고할 내용이나 메모를 입력하세요."
+              placeholder={tr('참고할 내용이나 메모를 입력하세요.')}
               className="w-full px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary resize-none"
             />
           </div>
@@ -400,17 +415,17 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={dismiss}
               className="px-4 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-label text-label-md hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low transition-all duration-200 active:scale-[0.97] whitespace-nowrap shrink-0"
             >
-              취소
+              {tr('취소')}
             </button>
             {/* submit 버튼이라 위쪽 form의 onSubmit에서 handleSubmit으로 이어져요. */}
             <button
               type="submit"
               className="px-5 py-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-all duration-200 active:scale-[0.97] whitespace-nowrap shrink-0"
             >
-              {initialTask ? '저장' : '할 일 추가'}
+              {initialTask ? tr('저장') : tr('할 일 추가')}
             </button>
           </div>
         </form>
