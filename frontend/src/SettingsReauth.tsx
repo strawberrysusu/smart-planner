@@ -37,12 +37,22 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
 
   useEffect(() => {
     function hide() {
+      // 문서를 떠나는 도중 history.back()을 다시 호출하지 않아요.
       dialog.current?.close()
-      onCancel()
+      setBusy(null)
+      setValue('')
+      if (input.current) input.current.value = ''
+    }
+    function show(event: PageTransitionEvent) {
+      if (event.persisted && !dialog.current?.open) dialog.current?.showModal()
     }
     window.addEventListener('pagehide', hide)
-    return () => window.removeEventListener('pagehide', hide)
-  }, [onCancel])
+    window.addEventListener('pageshow', show)
+    return () => {
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('pageshow', show)
+    }
+  }, [])
 
   useEffect(() => {
     let active = true

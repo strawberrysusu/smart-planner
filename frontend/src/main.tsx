@@ -29,6 +29,11 @@ async function start() {
   document.documentElement.lang = language
   try {
     await loadLanguage(language)
+    if (location.pathname === '/demo' || location.pathname === '/demo/') {
+      const { default: DemoPage } = await import('./demo/DemoPage')
+      root.render(<StrictMode><DemoPage /></StrictMode>)
+      return
+    }
   } catch {
     root.render(<main className="card"><button onClick={() => window.location.reload()}>{language === 'ja' ? '再読み込み' : 'Reload'}</button></main>)
     return

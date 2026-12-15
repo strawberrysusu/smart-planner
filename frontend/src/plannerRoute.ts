@@ -51,7 +51,7 @@ function lastDayOfMonth(year: number, month: number) {
 }
 
 // '2026-12-14'가 실제로 있는 날인지 확인해요. 없으면 null.
-function validDay(value: string | null): string | null {
+export function validDay(value: string | null): string | null {
   const matched = value === null ? null : DAY_TEXT.exec(value)
   if (!matched) return null
   const year = Number(matched[1])
