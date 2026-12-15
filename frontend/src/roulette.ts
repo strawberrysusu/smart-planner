@@ -5,7 +5,6 @@ function randomByte() {
 export function pickIndex(count: number, draw = randomByte): number {
   if (!Number.isInteger(count) || count < 1 || count > 256) return -1
   if (count === 1) return 0
-  // 10칸이면 0~249만 사용하고 250~255는 다시 뽑아 각 칸에 25개씩 배정한다.
   const limit = 256 - (256 % count)
   let value = draw()
   while (value >= limit) value = draw()

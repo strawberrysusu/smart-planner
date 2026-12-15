@@ -22,7 +22,6 @@ function useDemo(t: DemoText) {
   const active = useRef<AbortController | null>(null)
 
   const load = useCallback(async (method: DemoMethod, input?: NewEvent, initial = false) => {
-    // 연속 클릭과 느린 응답이 다음 화면에 결과를 덮어쓰지 않도록 한 번에 하나만 처리해요.
     if (active.current) return
     const controller = new AbortController()
     active.current = controller
@@ -37,7 +36,6 @@ function useDemo(t: DemoText) {
     active.current = null
     setPending(null)
     if ('error' in result) {
-      // 쓰기 결과가 불확실하면 다시 저장하지 않고 서버에서 목록을 먼저 확인해요.
       if (result.error === 'expired' || result.error === 'uncertain' || result.error === 'conflict') setData(null)
       setError(t[result.error])
       return
@@ -53,7 +51,6 @@ function useDemo(t: DemoText) {
   }, [t])
 
   useEffect(() => {
-    // StrictMode의 첫 시험 마운트에서 새 세션이 두 개 생기지 않게 해요.
     let mounted = true
     queueMicrotask(() => { if (mounted) void load('GET', undefined, true) })
     return () => {
@@ -191,7 +188,6 @@ export default function DemoPage() {
   const schedules = table === 'schedules'
   useEffect(() => {
     document.title = 'pentask — ' + t.title
-    // 주소의 # 뒤에는 표 이름과 보기 방식만 남겨요. 서버에 보내거나 세션 값을 담지 않아요.
     const sync = () => setView(readView(window.location.hash))
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)

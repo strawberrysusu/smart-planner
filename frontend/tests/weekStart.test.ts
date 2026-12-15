@@ -1,4 +1,3 @@
-// 한 주 시작 요일 설정이 주간·월간 달력 계산에 반영되는지 확인해요.
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { createServer } from 'vite'
@@ -21,7 +20,6 @@ test('요일 이름과 칸 위치가 고른 시작 요일을 따른다', () => {
 })
 
 test('주간 날짜는 선택일을 포함한 주의 시작 요일부터 일곱 날이다', () => {
-  // 2026-12-09는 수요일이에요.
   assert.deepEqual(utils.getWeekDates('2026-12-09', 'sunday'), [
     '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12',
   ])
@@ -37,7 +35,6 @@ test('주간 날짜는 선택일을 포함한 주의 시작 요일부터 일곱 
 })
 
 test('월간 격자 첫 칸과 요일 머리글도 고른 시작 요일부터 시작한다', () => {
-  // 2026년 12월 1일은 화요일이에요.
   const monday = utils.getMonthGridDates(2026, 11, 'monday')
   assert.equal(monday[0].iso, '2026-11-30')
   assert.equal(monday[1].iso, '2026-12-01')

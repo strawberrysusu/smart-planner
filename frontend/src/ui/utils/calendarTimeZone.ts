@@ -19,7 +19,6 @@ export function zonedClock(ms: number, timeZone: TimeZoneId) {
   return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`
 }
 
-// 전환 전후의 오프셋을 각각 검증해 생략된 시각이나 두 번 나타나는 시각을 임의로 선택하지 않아요.
 export function wallInstant(date: string, time: string, zone: TimeZoneId) {
   const local = `${date}T${time}:00`
   const reference = Date.parse(local + 'Z')

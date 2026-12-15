@@ -21,7 +21,6 @@ const items = [
   { action: 'copyText', label: '텍스트 복사', icon: 'content_paste', description: '제목과 날짜·시간만 복사' },
 ] as const
 
-// 누른 지점 아래에 자리가 없으면 위로 열고, 양쪽 다 좁으면 메뉴 안에서 스크롤해요.
 function placeMenu(menu: HTMLDivElement, x: number, y: number) {
   const viewport = window.visualViewport
   const width = viewport?.width ?? window.innerWidth
@@ -81,7 +80,7 @@ export function EventQuickMenu({ title, x, y, onAction, onClose }: Props) {
       case 'ArrowUp': next = (focused - 1 + buttons.length) % buttons.length; break
       case 'Home': next = 0; break
       case 'End': next = buttons.length - 1; break
-      default: return // Enter와 Space는 버튼 고유의 클릭 동작을 사용해요.
+      default: return
     }
     event.preventDefault()
     buttons[next].focus()
@@ -98,7 +97,6 @@ export function EventQuickMenu({ title, x, y, onAction, onClose }: Props) {
       onContextMenu={event => { event.preventDefault(); event.stopPropagation() }}
       onPointerDown={event => { event.stopPropagation(); pressed.current = pressTarget(event.target) }}
       onTouchStart={event => {
-        // 포인터 이벤트가 없는 터치 환경에서도 메뉴 안에서 새로 누른 경우만 받아요.
         pressed.current = event.touches.length === 1 ? pressTarget(event.target) : null
       }}
       onTouchCancel={() => { pressed.current = null }}
@@ -107,8 +105,6 @@ export function EventQuickMenu({ title, x, y, onAction, onClose }: Props) {
       }}
       onPointerCancel={() => { pressed.current = null }}
       onClickCapture={event => {
-        // 길게 누른 손을 뗄 때 발생하는 클릭은 메뉴에서 시작한 누름이 아니에요.
-        // 키보드·보조기기의 클릭은 포인터 없이도 바로 실행해요.
         const start = pressed.current
         pressed.current = null
         const pointerClick = event.detail > 0 || (event.nativeEvent as PointerEvent).pointerType

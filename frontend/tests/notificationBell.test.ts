@@ -34,7 +34,6 @@ function list(unreadCount: number, ids: number[] = []): NotificationList {
   }
 }
 
-// 실제 api()의 요청 경로, 백그라운드 헤더, 전송한 번호를 검사하되 네트워크는 사용하지 않아요.
 async function render(...responses: (NotificationList | Promise<NotificationList> | null)[]) {
   globalThis.fetch = async (url, options) => {
     calls.push({

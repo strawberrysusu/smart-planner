@@ -8,7 +8,6 @@ const HOLD_MS = 500;
 const MOVE_PX = 10;
 const FOLLOW_UP_MS = 800;
 
-// 손을 뗄 때 브라우저가 뒤늦게 보내는 contextmenu와 click은 새 입력이 아니에요.
 type FollowUp = { trigger: HTMLElement; until: number; blockClick: boolean };
 
 export function useEventQuickMenu(onOpen?: OpenEventMenu): (event: CalendarEvent) => React.HTMLAttributes<HTMLElement> {
@@ -30,7 +29,6 @@ export function useEventQuickMenu(onOpen?: OpenEventMenu): (event: CalendarEvent
     }
 
     function startPress(trigger: HTMLElement, x: number, y: number) {
-      // 같은 손가락에 pointerdown과 touchstart가 모두 와도 타이머는 하나만 둬요.
       if (endPress.current) return;
       const doc = trigger.ownerDocument;
       const gesture = { trigger, until: Infinity, blockClick: false };
@@ -41,7 +39,6 @@ export function useEventQuickMenu(onOpen?: OpenEventMenu): (event: CalendarEvent
         onOpen!(event, x, y, trigger);
       }, HOLD_MS);
 
-      // 다른 카드나 빈 곳에 두 번째 손가락을 댄 경우에도 취소해요.
       function extraTouch(e: TouchEvent) {
         if (e.touches.length !== 1) finish();
       }
@@ -88,7 +85,6 @@ export function useEventQuickMenu(onOpen?: OpenEventMenu): (event: CalendarEvent
         e.stopPropagation();
         if (!isFollowUp(e.currentTarget)) onOpen(event, e.clientX, e.clientY, e.currentTarget);
       },
-      // 기존 Enter·스페이스 선택과 onClick을 덮어쓰지 않도록 캡처 단계에서 처리해요.
       onKeyDownCapture(e) {
         if (e.key !== 'ContextMenu') {
           if (e.key === 'F10' && e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) e.preventDefault();

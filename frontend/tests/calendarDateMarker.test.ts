@@ -4,7 +4,6 @@ import { Window } from 'happy-dom'
 import { act, createElement as h } from 'react'
 import { createServer } from 'vite'
 
-// 기기에서는 아직 12일이어도 서울 자정부터는 13일에만 진한 원을 그려야 해요.
 process.env.TZ = 'Pacific/Honolulu'
 const win = new Window()
 const doc = win.document
@@ -40,7 +39,6 @@ async function render(selected: number, showHolidays = true) {
   )))
 }
 
-// 미니 달력은 버튼 자체, 일간은 버튼 안의 날짜 숫자에 원을 그려요.
 function checkMarkers(today: number, selected: number, { inDayWeek = true, showHolidays = true } = {}) {
   for (const view of ['aside', 'section']) {
     const buttons = [...doc.querySelectorAll(`main > ${view} button[aria-pressed][aria-label*="월 "]`)]
@@ -80,7 +78,7 @@ test('서울 12일에서 13일 자정: 선택한 토요일은 테두리만, 새 
   checkMarkers(12, 12)
   await act(async () => mock.timers.tick(1))
   assert.equal(new Date().getDate(), 12)
-  checkMarkers(13, 12, { inDayWeek: false }) // 일간은 선택한 6~12일만 보여 주므로 진한 원이 없어야 한다.
+  checkMarkers(13, 12, { inDayWeek: false })
   await render(14)
   checkMarkers(13, 14)
   await render(13)
@@ -146,7 +144,6 @@ test('음력 달력 설정을 켜면 날짜 아래에 음력 날짜를 함께 �
   await render(15)
   const aside = doc.querySelector('aside')!
   const day = doc.querySelector('section')!
-  // 2026년 12월 15일은 음력 11월 7일이에요.
   assert.match(aside.textContent ?? '', /음 11\.7/)
   assert.match(day.textContent ?? '', /음 11\.7/)
   const selected = [...doc.querySelectorAll('button[aria-label]')]

@@ -10,7 +10,6 @@ OtherLabelEditor.matches = function (category: CalendarCategoryConfig) {
   return category.id === '-1' || Boolean(category.isOther);
 };
 
-// 저장된 값과 입력 중인 초안을 분리해 취소할 때 원본을 그대로 유지해요.
 OtherLabelEditor.draft = function (day?: DayLabel): OtherLabel {
   return {
     customName: day?.customName ?? '',
@@ -34,13 +33,10 @@ interface OtherLabelEditorProps {
   onApply?: (value: OtherLabel) => void;
   onRemove?: () => void;
   onCreateLabel?: CreateLabel;
-  // 일정 창에서 이름 없이 저장을 누를 때마다 1씩 늘어요. 0보다 크면 이름 칸으로 이동해 빨간 안내를 보여 줘요.
   nudge?: number;
-  // 브라우저 기본 말풍선 대신 위의 안내를 띄우게 일정 창에 알려요.
   onInvalid?: () => void;
 }
 
-// 일정 창에서는 별도로 저장하지 않고, 상세 패널에서만 적용·해제 버튼을 제공해요.
 export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove, onCreateLabel, nudge = 0, onInvalid }: OtherLabelEditorProps) {
   const [creating, setCreating] = React.useState(false);
   const [createError, setCreateError] = React.useState('');
@@ -49,7 +45,6 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove,
   const { customName, customColor } = value;
   const name = customName.trim();
   const valid = OtherLabelEditor.isValid(value);
-  // 저장을 눌렀는데 이름이 비어 있으면 칸을 빨갛게 표시하고, 이름을 적으면 바로 사라져요.
   const flagged = nudge > 0 && !valid;
   React.useEffect(() => {
     if (nudge === 0) return;

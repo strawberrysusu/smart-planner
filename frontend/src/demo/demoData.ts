@@ -16,7 +16,6 @@ export type Section = 'data' | 'columns' | 'erd'
 type Field = 'scheduleId' | 'userId' | 'teamId' | 'name' | 'nickname' | 'eventName' | 'day' | 'time'
 type Column = readonly [name: string, type: string, meaning: Field]
 
-// 표시할 테이블과 열은 고정돼요. 주소에 쓴 값을 쿼리로 보내거나 서버 응답 전체를 렌더링하지 않아요.
 export const tables = {
   schedules: {
     name: 'demo_schedules',
@@ -33,7 +32,6 @@ export const tables = {
 
 export const tableNames = Object.keys(tables) as Table[]
 
-// 프로젝트의 JPA 엔티티에서 고른 열이에요. 운영 DB를 조회하지 않으며 화살표는 코드에서의 연결을 뜻해요.
 type SchemaField = Field | 'signedUp' | 'teamCreated' | 'memberId' | 'joined'
 type SchemaColumn = readonly [name: string, type: string, meaning: SchemaField, key?: string]
 export const projectTables = {
@@ -61,7 +59,6 @@ export const projectTables = {
   },
 } as const satisfies Record<Table, { name: string; entity: string; columns: readonly SchemaColumn[] }>
 
-// 첫 두 행은 서버가 제공하는 고정 샘플이고 3번부터 실제 시연 DB에 저장돼요.
 export const SAMPLE_COUNT = 2
 
 export function readView(hash: string): { table: Table; section: Section } {
@@ -91,7 +88,6 @@ function valid(data: DemoData) {
     && Number.isInteger(data.limit) && data.limit >= data.schedules.length
 }
 
-// 독립된 시연 요청은 로그인 상태나 계정 설정 본인 인증에 영향을 주지 않아요.
 export async function requestDemo(method: DemoMethod, signal: AbortSignal, input?: NewEvent):
     Promise<{ data: DemoData } | { error: ErrorKey }> {
   const unknown = method === 'GET' ? 'error' : 'uncertain'
@@ -112,7 +108,6 @@ export async function requestDemo(method: DemoMethod, signal: AbortSignal, input
     }
     const data = await response.json() as DemoData
     if (!valid(data)) return { error: unknown }
-    // 서버가 돌려준 최종 목록이 요청과 맞을 때만 저장·초기화 성공을 표시해요.
     if (method === 'POST') {
       const row = data.schedules.at(-1)!
       if (!input || row.id <= SAMPLE_COUNT || row.userId !== data.currentUserId

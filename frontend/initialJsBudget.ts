@@ -48,7 +48,6 @@ export function initialJsBudget(): Plugin {
           const needed = new Set([...roots, ...modules.map(resolve)])
           if (language !== 'ko') needed.add(resolve(language))
           let bytes = 0, gzip = 0
-          // Set 순회 중 추가된 공통 의존성까지 파일별로 한 번만 합산해요.
           for (const file of needed) {
             const chunk = files.get(file)
             if (!chunk) throw Error(`Unknown JS dependency: ${file}`)

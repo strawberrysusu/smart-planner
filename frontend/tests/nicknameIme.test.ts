@@ -28,7 +28,6 @@ const request = (screen: Screen, nickname: string) => screen === '회원가입'
   ? ['POST', '/api/auth/signup', { email: user.email, password, nickname }]
   : ['PUT', '/api/settings/nickname', { nickname }]
 
-// React가 추적하는 인스턴스 setter를 거치지 않고 브라우저가 값을 바꾼 뒤 입력 이벤트를 보내는 순서를 재현한다.
 const setValue = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!
 const input = (box: HTMLInputElement, value: string, isComposing = false) => act(async () => {
   setValue.call(box, value)

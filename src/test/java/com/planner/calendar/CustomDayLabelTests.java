@@ -107,7 +107,6 @@ class CustomDayLabelTests {
         set(account("foreign"), 12, custom).andExpect(status().isBadRequest());
         String revision = create(me, 12, id, "진료", "purple");
         create(me, 13, -1, "휴가", "yellow");
-        // 예전 화면이 실제 기타만 선택한 날은 일반 라벨로 남아요.
         set(me, 14, "{\"labelId\":" + id + ",\"previousLabelId\":0}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.labelId").value(id)).andExpect(jsonPath("$.customName").doesNotHaveJsonPath());
         mvc.perform(put("/api/labels/" + id).session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch")

@@ -106,7 +106,6 @@ test('길게 누른 뒤의 손 떼기, 취소된 터치, 배경 클릭을 실제
 test('모서리와 창 크기 변경 시 실제 메뉴 치수만큼 안쪽에 배치하고 좁은 화면에 맞춘다', async () => {
   const { menu } = await open(-50, -70)
   assert.ok(parseFloat(menu.style.left) >= 0 && parseFloat(menu.style.top) >= 0)
-  // happy-dom은 레이아웃을 계산하지 않으므로 측정값만 대체해요.
   menu.getBoundingClientRect = () => new win.DOMRect(0, 0, 224, 320)
   await open(990, 710)
   assert.ok(parseFloat(menu.style.left) + 224 <= win.innerWidth)

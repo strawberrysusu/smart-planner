@@ -1,4 +1,3 @@
-// 운영 계정 없이 시연 API만 모의해 화면, 요청 내용, 브라우저 뒤로 가기를 확인해요.
 import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
 import { Window, type HTMLElement, type HTMLInputElement } from 'happy-dom'

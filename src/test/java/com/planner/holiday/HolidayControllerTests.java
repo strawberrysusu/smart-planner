@@ -1,6 +1,3 @@
-// 이 파일 한눈에 보기: HolidayControllerTests.java
-// IP 조회가 나라를 알려 줬을 때 컨트롤러가 그 나라 공휴일을 골라 돌려주는지 확인해요.
-// 스프링을 켜지 않고 담당자들을 직접 만들어서, 외부 인터넷 없이 빠르게 확인해요.
 package com.planner.holiday;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,7 +17,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 class HolidayControllerTests {
 
-    // 실제 IP 조회 대신 정해 둔 나라 코드를 돌려주는 담당자를 만들어요.
     private static HolidayController controllerFor(String detectedCountry) {
         GeoIpService geo = new GeoIpService(false, "https://ipwho.is/", "KR",
                 Duration.ofSeconds(1), JsonMapper.builder().build()) {
