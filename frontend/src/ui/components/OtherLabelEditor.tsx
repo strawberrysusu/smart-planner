@@ -52,7 +52,7 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove 
         className="w-full min-w-0 bg-light-surface-container-lowest! text-light-on-surface! dark:bg-dark-surface! dark:text-dark-on-surface! dark:border-dark-outline! focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary" />
       <p id={`${id}-hint`} className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
         {customName && !name && <span role="alert" className="block text-light-error dark:text-dark-error">{tr('공백만으로는 저장할 수 없어요.')}</span>}
-        {tr('이 날짜의 라벨 이름은 팀원에게 보이지 않아요.')}
+        {tr('여기에 적은 이름은 팀원에게 보이지 않아요.')}
       </p>
       <fieldset className="min-w-0">
         <legend className="text-label-md">{tr('라벨 색상 · {0}', colorText && tr(colorText))}</legend>

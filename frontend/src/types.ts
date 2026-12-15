@@ -63,6 +63,7 @@ export type Schedule = ScheduleDetails & {
 // 팀 캘린더에 보이는 일정 하나. 알림 설정은 오지 않는다.
 // 남의 "나만 보기" 일정은 title 이 "비공개 일정"으로, id 는 null 로 온다 (privateToMe = true)
 export type TeamSchedule = ScheduleDetails & {
+  labelId?: number | null // 일정에 따로 정한 라벨 번호. 기타는 이름 없이 -1만 와요
   id: number | null
   date: string
   endDate?: string | null

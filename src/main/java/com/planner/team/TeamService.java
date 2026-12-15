@@ -343,6 +343,26 @@ public class TeamService {
                 }
             }
         }
+        // 일정에 따로 정한 라벨도 이름과 색을 찾을 수 있게 번호를 모아요. 반복 회차의 라벨은 팀에 보내지 않아요.
+        Set<Long> recurring = rows.isEmpty() ? Set.of()
+                : Set.copyOf(scheduleRepository.findRecurringScheduleIds(rows.stream().map(Schedule::getId).toList()));
+        for (Schedule schedule : rows) {
+            // 내가 보는 내 일정과 다른 사람이 보는 내 일정은 보내도 되는 내용이 달라요.
+            // TeamScheduleResponse.from은 남의 '나만 보기' 일정이면 날짜와 시간은 남기고
+            // 제목을 '비공개 일정'으로 바꾸며 번호·메모·장소·회의 링크·색·라벨을 숨겨요. 공개 일정도
+            // 메모는 공유를 켰을 때만 다른 사람에게 보여요. 이 양식에 알림 설정은 담지 않아요.
+            Long owner = schedule.getUserId();
+            TeamScheduleResponse shown = TeamScheduleResponse.from(schedule, userId, recurring.contains(schedule.getId()));
+            schedules.get(owner).add(shown);
+            Long labelId = shown.labelId();
+            if (labelId != null && usedLabelIds.get(owner).add(labelId)) {
+                if (labelId == DayLabel.CUSTOM_ID) {
+                    labels.get(owner).add(new LabelResponse(DayLabel.CUSTOM_ID, "기타", "gray"));
+                } else {
+                    allUsed.add(labelId);
+                }
+            }
+        }
         // 4단계. 필요한 라벨만 읽고 관리 화면의 순서대로 정렬해요.
         // Label::getSortOrder는 각 라벨의 정렬 순서를 꺼내는 방법이에요.
         // 순서가 같을 때는 thenComparing으로 라벨 번호를 한 번 더 비교해요.
@@ -356,17 +376,7 @@ public class TeamService {
                 labels.get(label.getUserId()).add(LabelResponse.from(label));
             }
         }
-        // 5단계. 앞에서 한꺼번에 읽어 둔 일정들을 하나씩 팀 달력용으로 바꿔요.
-        // 내가 보는 내 일정과 다른 사람이 보는 내 일정은 보내도 되는 내용이 달라요.
-        for (Schedule schedule : rows) {
-            // schedule.getUserId()는 일정 주인, userId는 달력을 보는 회원이에요.
-            // TeamScheduleResponse.from은 남의 '나만 보기' 일정이면 날짜와 시간은 남기고
-            // 제목을 '비공개 일정'으로 바꾸며 번호·메모·장소·회의 링크·색을 숨겨요. 공개 일정도
-            // 메모는 공유를 켰을 때만 다른 사람에게 보여요. 이 양식에 알림 설정은 담지 않아요.
-            schedules.get(schedule.getUserId()).add(TeamScheduleResponse.from(schedule, userId));
-        }
-
-        // 6단계. 팀원 한 명마다 "그 사람의 라벨, 날짜 라벨, 일정"을 묶어서 목록으로 만들어요.
+        // 5단계. 팀원 한 명마다 "그 사람의 라벨, 날짜 라벨, 일정"을 묶어서 목록으로 만들어요.
         List<MemberMonth> members = new ArrayList<>();
         for (User user : users) {
             members.add(new MemberMonth(user.getId(), user.getNickname(), labels.get(user.getId()),

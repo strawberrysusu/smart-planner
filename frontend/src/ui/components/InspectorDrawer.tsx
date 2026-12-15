@@ -139,7 +139,7 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
           onRemove={savedOther && dayLabelId ? () => { onPickLabel(dayLabelId); setDraft(null); } : undefined} />
       ) : (
         <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          {tr('기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.')}
+          {tr('이 날짜의 기본 라벨이에요. 라벨을 따로 정한 일정은 바뀌지 않아요. 기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.')}
         </p>
       )}
     </div>

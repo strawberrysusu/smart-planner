@@ -436,7 +436,8 @@ public class CalendarController {
     public static ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
                 DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details());
+                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details(),
+                request.occurrenceLabel());
     }
 
     // 끝나는 시각 글자를 시각 값으로 바꿔요. 비어 있으면 null 이에요.

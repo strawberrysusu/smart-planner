@@ -115,7 +115,13 @@ public class CalendarService {
     // 칸: 시작 날짜, 종료 날짜(없을 수 있음 = 하루짜리나 예전 방식), 시작 시각, 끝 시각(없을 수 있음), 제목,
     // 알림(몇 분 전, 없을 수 있음), 나만 보기 여부, 부가 내용 Schedule.Details(메모·주소·회의 주소·색, 없을 수 있음)
     public record ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
+            Integer remindMinutes, boolean privateToMe, Schedule.Details details, Schedule.OccurrenceLabel occurrenceLabel) {
+        // 라벨을 말하지 않은 모양이에요. null 은 "라벨은 건드리지 않음"이라는 뜻이에요.
+        public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
+                Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
+            this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, details, null);
+        }
+
         // 아래 두 개는 칸이 적은 모양으로도 만들 수 있게 해 주는 생성자예요. 빠진 칸은 null(비어 있음)로 채워서
         // 맨 위의 전체 칸 생성자를 불러요. 첫째는 부가 내용이 없는 모양이에요.
         public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
@@ -193,6 +199,11 @@ public class CalendarService {
         // 세 조건이 모두 맞아야 true 예요. (문법) && 는 "그리고", != null 은 "비어 있지 않다"예요.
         // 1) 끝나는 시각이 있다  2) 그 시각이 0시 정각이 아니다  3) 끝나는 시각이 시작 시각보다 이르다
         return endTime != null && !endTime.equals(LocalTime.MIDNIGHT) && endTime.isBefore(schedule.getStartTime());
+    }
+
+    // 일정 하나에만 라벨을 붙인다. 화면이 말하지 않았으면(null) 그대로 두고, 번호 0은 라벨을 떼라는 뜻이다
+    private void applyLabel(Long owner, Schedule schedule, Schedule.OccurrenceLabel wanted) {
+        if (wanted != null) schedule.setOccurrenceLabel(resolveOccurrenceLabel(owner, wanted));
     }
 
     @Transactional(readOnly = true)
@@ -382,6 +393,7 @@ public class CalendarService {
                 input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId);
         // 부가 내용(메모·주소·회의 주소·색)을 카드에 옮겨 담아요. input.details() 가 null 이면 아무것도 바꾸지 않아요.
         fresh.applyDetails(input.details());
+        applyLabel(userId, fresh, input.occurrenceLabel());
         // 5단계. DB 에 저장하고, 새로 만들었다(true)고 알려요.
         return new Created(scheduleRepository.save(fresh), true);
     }
@@ -430,6 +442,7 @@ public class CalendarService {
         }
         // 부가 내용을 먼저 옮겨 담아요. 비어 있는(null) 칸은 "바꾸지 않음"이라 원래 값이 남아요(Schedule 의 applyDetails).
         schedule.applyDetails(input.details());
+        applyLabel(userId, schedule, input.occurrenceLabel());
         // 확인이 모두 끝났으니 새 내용으로 바꿔요. 이때 판 번호도 1 올라가요(Schedule 의 update 메서드).
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
