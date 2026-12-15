@@ -158,7 +158,7 @@ export function login(email: string, password: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/login', { email, password, rememberMe })
 }
 
-export type GooglePurpose = 'login' | 'link' | 'pair'
+export type GooglePurpose = 'login' | 'link' | 'pair' | 'reauth'
 
 export function googleConfig() {
   return api<{ enabled: boolean; clientId: string | null }>('GET', '/api/auth/google/config', undefined, { background: true })
@@ -331,7 +331,8 @@ async function send<T>(
       return staleResult()
     }
     const googleMutation = method === 'POST' && (path === '/api/auth/google/link' || path === '/api/auth/google/link/confirm'
-      || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair')
+      || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair'
+      || (path === '/api/reauth' && typeof body === 'object' && body !== null && 'credential' in body))
     if (check === 'same' && mayRetry && !googleMutation) {
       return send<T>(method, path, body, options, false)
     }

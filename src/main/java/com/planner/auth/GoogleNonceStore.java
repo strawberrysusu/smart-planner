@@ -25,9 +25,12 @@ final class GoogleNonceStore {
 
     GoogleNonceStore(Clock clock) { this.clock = clock; }
 
-    record Challenge(String nonce, Long owner, long expiresAt) implements Serializable {}
+    record Challenge(String nonce, Long owner, int version, long expiresAt) implements Serializable {
+        @Override public String toString() { return "Challenge [redacted]"; }
+    }
 
     private static final String PREPARED = PREFIX + "prepared";
+    private static final String REAUTH = PREFIX + "reauth";
     private static final int MAX_PREPARED = 8;
 
     private record Prepared(ArrayList<Challenge> entries) implements Serializable {
@@ -35,35 +38,53 @@ final class GoogleNonceStore {
     }
 
     String prepareLogin(HttpSession session) {
+        return prepare(session, PREPARED, null);
+    }
+
+    String prepareReauth(HttpSession session, long owner) {
+        return prepare(session, REAUTH, owner);
+    }
+
+    private String prepare(HttpSession session, String key, Long owner) {
         synchronized (session) {
             try {
-                if (session.getAttribute(LoginSession.USER_ID) != null) throw GoogleCredentialVerifier.invalid();
-                var saved = (Prepared) session.getAttribute(PREPARED);
+                if (!Objects.equals(owner, session.getAttribute(LoginSession.USER_ID))) throw GoogleCredentialVerifier.invalid();
+                var saved = (Prepared) session.getAttribute(key);
                 var entries = saved == null ? new ArrayList<Challenge>() : new ArrayList<>(saved.entries());
                 long now = clock.millis();
                 entries.removeIf(c -> c.expiresAt() <= now);
                 if (entries.size() >= MAX_PREPARED) entries.remove(0);
-                var challenge = new Challenge(randomValue(), null, now + TTL);
+                var challenge = new Challenge(randomValue(), owner, LoginSession.getSessionVersion(session), now + TTL);
                 entries.add(challenge);
-                session.setAttribute(PREPARED, new Prepared(entries));
+                session.setAttribute(key, new Prepared(entries));
                 return challenge.nonce();
             } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
         }
     }
 
     Challenge takePrepared(HttpSession session, String nonce) {
+        return takePrepared(session, nonce, PREPARED, null);
+    }
+
+    Challenge takeReauth(HttpSession session, long owner, String nonce) {
+        return takePrepared(session, nonce, REAUTH, owner);
+    }
+
+    private Challenge takePrepared(HttpSession session, String nonce, String key, Long owner) {
         if (session == null || nonce == null || nonce.length() != 43) throw GoogleCredentialVerifier.invalid();
         synchronized (session) {
             try {
-                var saved = (Prepared) session.getAttribute(PREPARED);
-                if (saved == null || session.getAttribute(LoginSession.USER_ID) != null) throw GoogleCredentialVerifier.invalid();
+                var saved = (Prepared) session.getAttribute(key);
+                if (saved == null || !Objects.equals(owner, session.getAttribute(LoginSession.USER_ID)))
+                    throw GoogleCredentialVerifier.invalid();
                 var entries = new ArrayList<>(saved.entries());
                 var challenge = entries.stream().filter(c -> c.nonce().equals(nonce)).findFirst()
                         .orElseThrow(GoogleCredentialVerifier::invalid);
                 entries.remove(challenge);
-                if (entries.isEmpty()) session.removeAttribute(PREPARED);
-                else session.setAttribute(PREPARED, new Prepared(entries));
-                if (challenge.expiresAt() <= clock.millis()) throw GoogleCredentialVerifier.invalid();
+                if (entries.isEmpty()) session.removeAttribute(key);
+                else session.setAttribute(key, new Prepared(entries));
+                if (challenge.expiresAt() <= clock.millis() || !Objects.equals(owner, challenge.owner())
+                        || challenge.version() != LoginSession.getSessionVersion(session)) throw GoogleCredentialVerifier.invalid();
                 return challenge;
             } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
         }
@@ -76,7 +97,8 @@ final class GoogleNonceStore {
                 if (purpose != Purpose.LOGIN && (owner == null || !owner.equals(session.getAttribute(LoginSession.USER_ID))))
                     throw GoogleCredentialVerifier.invalid();
                 if (purpose == Purpose.LOGIN || purpose == Purpose.LINK) session.removeAttribute(PENDING);
-                session.setAttribute(PREFIX + purpose, new Challenge(nonce, owner, clock.millis() + TTL));
+                session.setAttribute(PREFIX + purpose,
+                        new Challenge(nonce, owner, LoginSession.getSessionVersion(session), clock.millis() + TTL));
             } catch (IllegalStateException expired) { throw GoogleCredentialVerifier.invalid(); }
         }
         return nonce;

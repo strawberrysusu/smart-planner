@@ -22,6 +22,7 @@ public class SettingsReauthController {
     private final UserRepository users;
     private final PasswordEncoder passwords;
     private final SettingsEmailCode email;
+    private final SettingsGoogleIdentity google;
     private final SettingsProof proof;
     private final Clock clock;
     private static final long WINDOW = Duration.ofMinutes(10).toMillis();
@@ -29,18 +30,19 @@ public class SettingsReauthController {
     private final Object[] locks = new Object[128];
 
     public SettingsReauthController(UserRepository users, PasswordEncoder passwords, SettingsEmailCode email,
-            SettingsProof proof, Clock clock) {
+            SettingsGoogleIdentity google, SettingsProof proof, Clock clock) {
         this.users = users;
         this.passwords = passwords;
         this.email = email;
+        this.google = google;
         this.proof = proof;
         this.clock = clock;
         java.util.Arrays.setAll(locks, i -> new Object());
     }
 
     private record Failure(int count, long until) {}
-    record Methods(boolean emailAllowed, boolean mailAvailable) {}
-    record Check(String password, String code) {
+    record Methods(boolean emailAllowed, boolean mailAvailable, String googleClientId) {}
+    record Check(String password, String code, String credential, String preparedNonce) {
         @Override public String toString() { return "Check [redacted]"; }
     }
 
@@ -52,7 +54,8 @@ public class SettingsReauthController {
 
     @GetMapping
     public Methods methods(HttpServletRequest request) {
-        return new Methods(email.allowed(LoginSession.getUserId(request)), email.available());
+        boolean linked = email.allowed(LoginSession.getUserId(request));
+        return new Methods(linked, email.available(), linked ? google.clientId() : "");
     }
 
     @PostMapping("/email")
@@ -70,11 +73,20 @@ public class SettingsReauthController {
     public ResponseEntity<?> check(@RequestBody Check body, HttpServletRequest request) {
         var actor = actor(request);
         long id = actor.userId();
+        boolean byGoogle = body.credential() != null || body.preparedNonce() != null;
+        VerifiedGoogleIdentity identity = null;
+        if (byGoogle && body.password() == null && body.code() == null) {
+            Failure failure = failures.get(id);
+            if (blocked(failure)) return limited(failure);
+            // Google 서명 키를 가져오는 동안 다른 회원의 인증을 잠그지 않는다.
+            identity = google.verify(actor, body.credential(), body.preparedNonce());
+        }
         synchronized (locks[Math.floorMod(id, locks.length)]) {
             Failure failure = failures.get(id);
             if (blocked(failure)) return limited(failure);
             boolean byCode = body.code() != null;
-            boolean verified = byCode ? body.password() == null && email.consume(actor, body.code())
+            boolean verified = byGoogle ? google.matches(actor, identity)
+                    : byCode ? body.password() == null && email.consume(actor, body.code())
                     : matches(actor, body.password());
             if (!verified) {
                 long now = clock.millis();
@@ -83,6 +95,7 @@ public class SettingsReauthController {
                 Failure next = new Failure(count, now + WINDOW);
                 failures.put(id, next);
                 if (blocked(next)) return limited(next);
+                if (byGoogle) return error(403, "REAUTH_GOOGLE", "연결된 Google 계정으로 다시 확인해 주세요.");
                 return byCode ? error(403, "REAUTH_CODE", "인증번호가 맞지 않거나 만료되었습니다.")
                         : error(403, "REAUTH_PASSWORD", "현재 비밀번호가 맞지 않습니다.");
             }

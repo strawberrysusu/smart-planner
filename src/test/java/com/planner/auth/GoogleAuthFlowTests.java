@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -133,7 +134,7 @@ class GoogleAuthFlowTests {
         var request = write("nonce", "{\"purpose\":\"" + purpose + "\"}");
         if (existing != null) {
             request.session(existing);
-            if ("link".equals(purpose) || "pair".equals(purpose)) {
+            if ("link".equals(purpose) || "pair".equals(purpose) || "reauth".equals(purpose)) {
                 request.header(PAGE_USER, existing.getAttribute(LoginSession.USER_ID));
             }
         }
@@ -954,6 +955,120 @@ class GoogleAuthFlowTests {
         assertThat(result.getResponse().getCookie(COOKIE)).isNull();
         assertAnonymous((MockHttpSession) result.getRequest().getSession(false));
         assertThat(users.count()).isEqualTo(before);
+    }
+
+    private MockHttpSession googleOnly(String label) throws Exception {
+        return (MockHttpSession) completeSignup(requestSignup(label), false).getRequest().getSession(false);
+    }
+
+    private static MockHttpServletRequestBuilder googleCheck(String credential, String nonce) {
+        return post("/api/reauth").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"credential":"%s","preparedNonce":"%s"}
+                        """.formatted(credential, nonce));
+    }
+
+    private void rejectedGoogleCheck(MockHttpSession session, String credential, String nonce) throws Exception {
+        mvc.perform(as(session, googleCheck(credential, nonce))).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("REAUTH_GOOGLE")).andExpect(jsonPath("$.token").doesNotExist());
+    }
+
+    @Test
+    void settingsGoogleProofUsesSameSessionAndLinkedSubjectWithoutMail() throws Exception {
+        String label = "settings-google";
+        var session = googleOnly(label);
+        var sessionId = session.getId();
+        long count = users.count();
+        mvc.perform(as(session, get("/api/reauth"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.googleClientId").value(CLIENT)).andExpect(jsonPath("$.mailAvailable").value(false));
+        mvc.perform(as(session, get("/api/settings"))).andExpect(status().isForbidden());
+
+        var one = issue("reauth", session).nonce();
+        var two = issue("reauth", session).nonce();
+        String token = signed(label, email("changed-google-email"), one, time.trusted);
+        var result = mvc.perform(as(session, googleCheck(token, one))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ttlMs").value(600000)).andReturn();
+        String proof = JsonPath.read(result.getResponse().getContentAsString(), "$.token");
+        assertThat(result.getResponse().getCookie(COOKIE)).isNull();
+        assertThat(session.getId()).isEqualTo(sessionId);
+        assertThat(users.count()).isEqualTo(count);
+        mvc.perform(as(session, get("/api/settings")).header("X-Settings-Proof", proof))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.user.email").value(email(label)));
+        rejectedGoogleCheck(session, token, one);
+        mvc.perform(as(session, googleCheck(verified(label, two), two))).andExpect(status().isOk());
+        time.advance(Duration.ofMinutes(10));
+        mvc.perform(as(session, get("/api/settings")).header("X-Settings-Proof", proof)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void settingsGoogleProofRejectsWrongSubjectSignatureNonceAndExpiredChallenge() throws Exception {
+        String label = "settings-sub";
+        var session = googleOnly(label);
+        var first = issue("reauth", session).nonce();
+        rejectedGoogleCheck(session, signed("unlinked", email(label), first, time.trusted), first);
+        var second = issue("reauth", session).nonce();
+        rejectedGoogleCheck(session, signed(label, second, time.unrelated), second);
+        var third = issue("reauth", session).nonce();
+        rejectedGoogleCheck(session, verified(label, issue("link", session).nonce()), third);
+        var expired = issue("reauth", session).nonce();
+        time.advance(Duration.ofMinutes(5));
+        rejectedGoogleCheck(session, verified(label, expired), expired);
+        mvc.perform(as(session, get("/api/settings"))).andExpect(status().isForbidden());
+        mvc.perform(get(ME).session(session)).andExpect(jsonPath("$.email").value(email(label)));
+    }
+
+    @Test
+    void settingsGoogleProofRejectsOtherSessionMissingHeadersAndUnlinkedMembers() throws Exception {
+        String label = "settings-session";
+        var session = googleOnly(label);
+        String body = "{\"purpose\":\"reauth\"}";
+        mvc.perform(write("nonce", body)).andExpect(status().isUnauthorized());
+        mvc.perform(write("nonce", body).session(session)).andExpect(status().isConflict());
+        mvc.perform(write("nonce", body).session(session).header(PAGE_USER, "-1")).andExpect(status().isConflict());
+        var local = TestAccounts.signUpAndLogin(mvc, email("settings-unlinked"), "회원");
+        mvc.perform(as(local, get("/api/reauth"))).andExpect(jsonPath("$.googleClientId").isEmpty());
+        mvc.perform(as(local, write("nonce", body))).andExpect(status().isForbidden());
+
+        var login = issue("login", null);
+        var second = (MockHttpSession) mvc.perform(submit(verified(label, login.nonce()), false).session(login.session()))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+        var one = issue("reauth", session).nonce();
+        var credential = verified(label, one);
+        rejectedGoogleCheck(second, credential, one);
+        mvc.perform(googleCheck(credential, one).session(session)).andExpect(status().isConflict());
+        mvc.perform(as(session, googleCheck(credential, one))).andExpect(status().isOk());
+    }
+
+    @Test
+    void settingsGoogleProofDoesNotSurvivePasswordChangeInTheSameSession() throws Exception {
+        String label = "settings-version";
+        var session = TestAccounts.signUpAndLogin(mvc, email(label), "회원");
+        mvc.perform(asSettings(session, link(verified(label, issue("link", session).nonce()))))
+                .andExpect(status().isNoContent());
+        var old = issue("reauth", session).nonce();
+        mvc.perform(asSettings(session, put("/api/settings/password")).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"currentPassword":"%s","newPassword":"new-planner-password-123"}
+                                """.formatted(PASSWORD)))
+                .andExpect(status().isNoContent());
+        rejectedGoogleCheck(session, verified(label, old), old);
+        var next = issue("reauth", session).nonce();
+        mvc.perform(as(session, googleCheck(verified(label, next), next))).andExpect(status().isOk());
+    }
+
+    @Test
+    void settingsGoogleProofSharesFailureLimitWithOtherMethods() throws Exception {
+        var session = googleOnly("settings-limit");
+        for (int i = 0; i < 4; i++) {
+            var nonce = issue("reauth", session).nonce();
+            rejectedGoogleCheck(session, verified("another-google", nonce), nonce);
+        }
+        mvc.perform(as(session, post("/api/reauth")).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"password\":\"wrong\"}"))
+                .andExpect(status().isTooManyRequests()).andExpect(jsonPath("$.code").value("REAUTH_LIMIT"));
+        var last = issue("reauth", session).nonce();
+        mvc.perform(as(session, googleCheck(verified("settings-limit", last), last))).andExpect(status().isTooManyRequests());
     }
 
     private record PairUsers(String label, MockHttpSession google, MockHttpSession local) {

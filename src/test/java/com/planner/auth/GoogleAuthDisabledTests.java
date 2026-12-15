@@ -91,6 +91,13 @@ class GoogleAuthDisabledTests {
         mvc.perform(post("/api/auth/google/nonce").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"pair\"}"))
                 .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/auth/google/nonce").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"purpose\":\"reauth\"}"))
+                .andExpect(status().isServiceUnavailable());
+        mvc.perform(post("/api/reauth").session(local).header(HEADER, "fetch").header("X-Planner-User", id)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"credential\":\"test-only\",\"preparedNonce\":\"test-only\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.token").doesNotExist());
         var link = mvc.perform(post("/api/auth/google/link/confirm").session(local).header(HEADER, "fetch")
                         .headers(settingsHeaders(mvc, local)).contentType(MediaType.APPLICATION_JSON).content("""
                                 {"linkTicket":"test-only","password":"%s"}
