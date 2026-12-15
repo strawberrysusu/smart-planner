@@ -14,8 +14,15 @@ type GoogleIdentity = {
     callback: (response: { credential?: string }) => void
   }): void
   renderButton(container: HTMLElement, options: {
-    type: 'standard'; theme: 'outline'; size: 'large'; text: 'continue_with'; locale: string
+    type: 'standard'; theme: 'outline'; size: 'large'; text: 'continue_with'; locale: 'ko' | 'en' | 'ja'
   }): void
+}
+
+// 설정에서 영어·일본어를 골랐으면 그 언어로 그려요. 기본값인 한국어일 때는 브라우저가 영어면 영어로 그려요.
+function buttonLocale() {
+  const language = currentLanguage()
+  if (language !== 'ko') return language
+  return /^en(?:-|$)/i.test(window.navigator.language) ? 'en' : 'ko'
 }
 
 // window는 브라우저 창이 제공하는 공용 객체예요. ?.는 왼쪽 값이 없을 때 즉시 undefined를 줘요.
@@ -49,7 +56,10 @@ export function loadGoogleIdentity(): Promise<GoogleIdentity> {
       }
     }
     const timer = setTimeout(() => finish(), 12_000)
-    script.src = 'https://accounts.google.com/gsi/client'
+    // GIS가 iframe 준비 전 그리는 기본 버튼의 스타일에도 문서의 CSP nonce를 전달한다.
+    const styleNonce = document.querySelector<HTMLScriptElement>('script[type="module"][nonce]')?.nonce
+    if (styleNonce) script.nonce = styleNonce
+    script.src = `https://accounts.google.com/gsi/client?hl=${buttonLocale()}`
     script.async = true
     script.onload = () => finish(identity())
     script.onerror = () => finish()
@@ -70,5 +80,5 @@ export function renderGooglePopup(sdk: GoogleIdentity, container: HTMLElement, c
       onCredential(response?.credential ?? '')
     },
   })
-  sdk.renderButton(container, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale: currentLanguage() })
+  sdk.renderButton(container, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale: buttonLocale() })
 }
