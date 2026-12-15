@@ -21,6 +21,7 @@ function growthText({ stage, waterUsed }: KokedamaView) {
 function KokedamaPage({ onBack, onOpenShop }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
+  const [asking, setAsking] = useState<KokedamaColor | null>(null) // 영양제로 얻을지 묻고 있는 색
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -42,6 +43,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
   async function change(method: 'POST' | 'PUT', path: string, body: unknown, done: (next: KokedamaView) => string) {
     if (busy) return
     setBusy(true)
+    setAsking(null)
     setError('')
     setStatus('')
     const result = await api<KokedamaView>(method, `/api/kokedama/${path}`, body)
@@ -60,11 +62,8 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
       next.stage !== current.stage ? '물을 줬어요. 코케다마가 자랐어요!' : '물을 줬어요.')
   }
 
-  function pickColor(current: KokedamaView, color: KokedamaColor) {
-    const name = COLOR_NAMES[color]
-    // 새 색은 영양제를 하나 쓰고 되돌릴 수 없으니 물어봐요. 이미 얻은 색은 바로 바꿔요.
-    if (!current.ownedColors.includes(color) && !window.confirm(`영양제 1개를 써서 ${name} 색을 얻을까요?`)) return
-    void change('PUT', 'color', { color }, () => `${name} 색으로 바꿨어요.`)
+  function pickColor(color: KokedamaColor) {
+    void change('PUT', 'color', { color }, () => `${COLOR_NAMES[color]} 색으로 바꿨어요.`)
   }
 
   const attached = view?.accessories.filter((each) => each.attached).map((each) => each.item) ?? []
@@ -128,7 +127,8 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                       aria-pressed={view.color === color}
                       aria-label={`${COLOR_NAMES[color]}${owned ? '' : ', 영양제 필요'}`}
                       disabled={busy || view.color === color || (!owned && view.nutrientLeft === 0)}
-                      onClick={() => pickColor(view, color)}
+                      // 새 색은 영양제를 하나 쓰고 되돌릴 수 없으니 물어봐요. 이미 얻은 색은 바로 바꿔요.
+                      onClick={() => owned ? pickColor(color) : setAsking(color)}
                     >
                       <span className="kokedama-swatch" style={{ backgroundColor: MOSS[color].main }} aria-hidden="true" />
                       {COLOR_NAMES[color]}
@@ -137,6 +137,13 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                   )
                 })}
               </div>
+              {asking !== null && (
+                <div className="ask" role="group" aria-label="새 색 얻기">
+                  <span>영양제 1개를 써서 {COLOR_NAMES[asking]} 색을 얻을까요?</span>
+                  <button key={asking} type="button" className="btn-primary" autoFocus disabled={busy} onClick={() => pickColor(asking)}>얻기</button>
+                  <button type="button" className="btn-secondary" onClick={() => setAsking(null)}>취소</button>
+                </div>
+              )}
             </section>
 
             <section className="panel" aria-labelledby="kokedama-accessory-title">

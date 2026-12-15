@@ -54,7 +54,7 @@ export type Schedule = ScheduleDetails & {
   remindMinutes: number | null
   privateToMe: boolean
   revision: number
-  labelIds?: number[] // 이 일정에 붙인 라벨 번호들 (날짜 라벨과는 별개)
+  labelIds?: number[] // 완료 보상을 정한 라벨 번호들 (저장할 때의 날짜 라벨)
   completed?: boolean // 완료했는지
   spoonReward?: number // 완료하면 받을 보상 스푼
 }

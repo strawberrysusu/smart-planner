@@ -25,9 +25,7 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
     ownedColors: ['GREEN', 'PINK'], nutrientLeft: 1, accessories: [{ item: 'BELL', attached: false }],
   }
   const sent: unknown[] = []
-  let asked = 0
-  let agreed = false
-  Object.assign(win, { confirm: () => { asked++; return agreed } })
+  Object.assign(win, { confirm: () => false })
   const answer = (patch: Partial<KokedamaView>) => { view = { ...view, ...patch } }
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (init.method !== 'GET') sent.push([url, JSON.parse(String(init.body))])
@@ -54,14 +52,16 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
 
   answer({ color: 'PINK' })
   await click(b => b.getAttribute('aria-label') === '분홍')
-  assert.equal(asked, 0)
+  assert.equal(doc.querySelector('.ask'), null)
   assert.deepEqual(sent.pop(), ['/api/kokedama/color', { color: 'PINK' }])
 
   await click(b => b.getAttribute('aria-label') === '보라, 영양제 필요')
-  assert.deepEqual([asked, sent.length], [1, 0], '취소하면 영양제를 쓰지 않는다')
-  agreed = true
+  assert.match(doc.querySelector('.ask')!.textContent, /영양제 1개를 써서 보라 색을/)
+  await click(b => b.textContent === '취소')
+  assert.deepEqual([doc.querySelector('.ask'), sent.length], [null, 0], '취소하면 영양제를 쓰지 않는다')
   answer({ color: 'PURPLE', ownedColors: ['GREEN', 'PINK', 'PURPLE'], nutrientLeft: 0 })
   await click(b => b.getAttribute('aria-label') === '보라, 영양제 필요')
+  await click(b => b.textContent === '얻기')
   assert.deepEqual(sent.pop(), ['/api/kokedama/color', { color: 'PURPLE' }])
 
   answer({ accessories: [{ item: 'BELL', attached: true }] })

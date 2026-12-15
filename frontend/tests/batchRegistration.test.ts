@@ -8,6 +8,9 @@ const form = { title: '야간', memo: '인수인계', address: '본사', startTi
   privateToMe: true, remindMinutes: 10, memoShared: false, meetingUrl: 'https://example.org', eventColor: 'purple' }
 const [a, b, c] = ['2026-12-30', '2026-12-31', '2027-01-01']
 const selection = { dates: [c, b, a, b], labelId: null }
+// 완료 보상을 정하려고 등록 전에 날짜 라벨을 읽는 요청의 답. 30일은 라벨 5번, 31일은 보상이 없는 기타예요.
+const dayLabels = [{ date: a, labelId: 5 }, { date: b, labelId: -1 }]
+const monthOf = (url: unknown) => Response.json({ month: String(url).split('=')[1], dayLabels, schedules: [] })
 const conflict = () => Response.json({ message: '변경됨' }, { status: 409 })
 
 afterEach(() => {
@@ -17,11 +20,11 @@ afterEach(() => {
 
 test('중복 날짜 제거, 폼 전체 전달, 원래 목록 재시도도 미완료 날짜에만 같은 번호 사용', async () => {
   setCurrentUserId(1)
-  const sent: { date: string; requestId: string }[] = []
+  const sent: { date: string; requestId: string; labelIds: number[] }[] = []
   globalThis.fetch = async (url, init) => {
     if (init?.method === 'GET') {
       const month = String(url).split('=')[1]
-      return Response.json({ month, schedules: month === '2026-12' ? [{ date: a, id: 1, revision: 0 }] : [{ date: c, id: 3, revision: 0 }] })
+      return Response.json({ month, dayLabels, schedules: month === '2026-12' ? [{ date: a, id: 1, revision: 0 }] : [{ date: c, id: 3, revision: 0 }] })
     }
     assert.equal(url, '/api/schedules/range')
     assert.equal(init?.method, 'POST')
@@ -33,7 +36,8 @@ test('중복 날짜 제거, 폼 전체 전달, 원래 목록 재시도도 미완
   assert.deepEqual(first.failed, [b])
   assert.match(first.message, /변경됨/)
   assert.equal(new Set(sent.map(item => item.requestId)).size, 3)
-  assert.deepEqual(sent[0], { ...form, date: a, endDate: a, preventDuplicate: true, requestId: sent[0].requestId })
+  assert.deepEqual(sent[0], { ...form, labelIds: [5], date: a, endDate: a, preventDuplicate: true, requestId: sent[0].requestId })
+  assert.deepEqual(sent.slice(1).map(item => item.labelIds), [[], []], '기타와 라벨 없는 날')
   assert.deepEqual((await registerBatch(selection, form)).failed, [])
   assert.deepEqual(sent.map(item => item.date), [a, b, c, b])
   assert.equal(sent[1].requestId, sent[3].requestId)
@@ -44,7 +48,8 @@ test('중복 날짜 제거, 폼 전체 전달, 원래 목록 재시도도 미완
 test('연결 끊김 뒤 미전송 날짜도 반환하고 재시도 시 요청번호 보존, 내용 변경 시 새 번호', async () => {
   setCurrentUserId(2)
   const ids: string[] = []
-  globalThis.fetch = async (_, init) => {
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'GET') return monthOf(url)
     const body = JSON.parse(String(init?.body))
     ids.push(body.requestId)
     if (ids.length === 2 || ids.length === 3) throw new Error('offline')
@@ -120,7 +125,7 @@ test('같은 창 재시도에서 삭제되거나 판 번호가 달라진 일정�
   globalThis.fetch = async (url, init) => {
     if (init?.method === 'GET') {
       const month = String(url).split('=')[1]
-      return Response.json({ month, schedules: month === '2026-12' ? [] : [{ date: c, id: 3, revision: 1 }] })
+      return Response.json({ month, dayLabels, schedules: month === '2026-12' ? [] : [{ date: c, id: 3, revision: 1 }] })
     }
     const body = JSON.parse(String(init?.body)); sent.push(body)
     return sent.length === 2 || sent.length === 6 ? conflict() : Response.json({ ...body, id: sent.length, revision: 0 })

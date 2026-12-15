@@ -233,7 +233,7 @@ test('기타 편집 취소는 별도의 라벨 저장을 유발하지 않고 날
 })
 
 // 원본의 날짜 라벨과 현재 날짜 라벨을 다르게 줘서, 원본 라벨을 복사하거나 다시 쓰지 않는지 살펴봐요.
-test("'기타' 칸에서 내 라벨로 추가하면 새 라벨이 일정에 붙고, 실패하면 까닭과 입력이 남는다", async () => {
+test("'기타' 칸에서 내 라벨로 추가하면 새 라벨이 날짜 라벨로 골라지고, 실패하면 까닭과 입력이 남는다", async () => {
   const other = { id: '-1', label: '기타', layer: 'focus', colorLabel: 'olive-label', swatchClass: '', checkClass: '', icon: 'label' }
   const calls: unknown[][] = []; const asked: unknown[] = []
   let answer: number | string = '같은 이름의 라벨이 이미 있습니다.'
@@ -258,7 +258,36 @@ test("'기타' 칸에서 내 라벨로 추가하면 새 라벨이 일정에 붙�
   await act(async () => send())
   const [event, , picked, sentOther] = calls[0]
   assert.deepEqual((event as CalendarEvent).labelIds, [9])
-  assert.deepEqual([picked, sentOther], [false, undefined], '날짜 라벨은 건드리지 않는다')
+  assert.deepEqual([(event as CalendarEvent).calendarId, picked, sentOther], ['9', true, undefined])
+})
+
+test('완료 보상은 날짜 라벨을 따라가고, 라벨을 새로 고르지 않으면 전에 정해진 보상을 지킨다', async () => {
+  const calls: CalendarEvent[] = []
+  const category = (id: string, label: string) => ({ id, label, layer: 'focus', colorLabel: 'olive-label', swatchClass: '', checkClass: '', icon: 'label' })
+  const open = (initialEvent: CalendarEvent | null) => act(async () => root.render(createElement(EventModal, {
+    key: calls.length, isOpen: true, initialEvent, defaultDate: '2028-01-01', defaultTitle: '공부', defaultCalendarId: '3',
+    categories: [category('3', '공부'), category('4', '면접'), category('-1', '기타')],
+    dayLabels: [{ date: '2028-01-01', labelId: 3 }, { date: '2026-12-31', labelId: 4 }],
+    onClose() {}, onSave: (data: CalendarEvent) => { calls.push(data); return true },
+  })))
+  const submit = async () => { await act(async () => send()); return calls.at(-1)!.labelIds }
+  await open(null)
+  assert.doesNotMatch(doc.body.textContent, /일정 라벨/)
+  assert.deepEqual(await submit(), [3], '이미 붙은 날짜 라벨')
+  await open(null)
+  await pickLabel('면접')
+  assert.deepEqual(await submit(), [4], '새로 고른 날짜 라벨')
+  await open({ ...initial, labelIds: [3] })
+  assert.deepEqual(await submit(), [3], '날짜 라벨이 면접으로 바뀌었어도 그대로')
+  await open({ ...initial, labelIds: [3] })
+  await pickLabel('면접')
+  assert.deepEqual(await submit(), [4])
+  await open({ ...initial, labelIds: [] })
+  assert.deepEqual(await submit(), [4], '보상이 없던 일정은 보이는 라벨을 따른다')
+  await open({ ...initial, labelIds: [3] })
+  await pickLabel('기타')
+  await edit('text', 1, '독서')
+  assert.deepEqual(await submit(), [], '기타는 보상이 없다')
 })
 
 async function renderCopy(duplicateFrom: CalendarEvent) {

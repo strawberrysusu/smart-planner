@@ -1,5 +1,5 @@
 import { addDays } from './dates.ts'
-import { dayLabelChange } from './dayLabelChoices.ts'
+import { calendarLabels, dayLabelChange } from './dayLabelChoices.ts'
 import { ACCOUNT_CHANGED, api, getCurrentUserId, isStale } from './api.ts'
 import { loadDraft, removeDraft, saveDraft } from './drafts.ts'
 import { newRequestId } from './requestIds.ts'
@@ -76,6 +76,17 @@ async function execute(user: number, dates: string[], labelId: number | null, fo
     for (const date of dates) if (previous.get(date)?.labelId === labelId) pending.delete(date)
   }
 
+  // 완료 보상은 날짜마다 그날의 라벨을 따라가요. '기타'(-1)나 라벨이 없는 날은 보상이 없어요.
+  const rewards = new Map<string, number[]>()
+  if (attempt) for (const month of new Set([...pending].map(date => date.slice(0, 7)))) {
+    if (user !== getCurrentUserId()) return { failed: [...pending], message: '계정이 바뀌어 등록을 중단했습니다.' }
+    const result = await api<MonthData>('GET', `/api/calendar?month=${month}`)
+    if (!result.ok || result.data?.month !== month || !Array.isArray(result.data.dayLabels)) {
+      return { failed: [...pending], message: `${result.message || '날짜 라벨을 확인하지 못했습니다.'} 미완료 ${pending.size}일만 다시 등록해 주세요.` }
+    }
+    for (const day of calendarLabels(result.data).dayLabels) if (day.labelId > 0) rewards.set(day.date, [day.labelId])
+  }
+
   let conflict = false
   let error = ''
   for (const date of pending) {
@@ -84,7 +95,7 @@ async function execute(user: number, dates: string[], labelId: number | null, fo
       break
     }
     const result = attempt
-      ? await api<Schedule>('POST', '/api/schedules/range', { ...form, date, endDate: date, requestId: attempt.ids[date], preventDuplicate: true })
+      ? await api<Schedule>('POST', '/api/schedules/range', { ...form, labelIds: rewards.get(date) ?? [], date, endDate: date, requestId: attempt.ids[date], preventDuplicate: true })
       : await api<DayLabel>('PUT', `/api/day-labels/${date}`, dayLabelChange(date, previous.get(date), labelId).body)
     const data = result.data
     if (!result.ok || data?.date !== date || (attempt

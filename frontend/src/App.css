@@ -1730,6 +1730,21 @@ a.menu-item {
   width: 64px;
 }
 
+/* 되돌릴 수 없는 일을 하기 전에 화면 안에서 묻는 줄 */
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.kokedama-side .ask {
+  justify-content: flex-start;
+  margin-top: 12px;
+}
+
 /* 선반 한 칸마다 아래에 나무 판이 이어져 보이게 */
 .kokedama-shelf {
   display: grid;

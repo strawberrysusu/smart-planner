@@ -28,6 +28,7 @@ type Props = {
 
 function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
   const [shop, setShop] = useState<Shop | null>(null)
+  const [asking, setAsking] = useState<ShopItem | null>(null) // 살지 묻고 있는 물건
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -44,10 +45,10 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
     return () => { cancelled = true }
   }, [])
 
-  async function buy(item: ShopItem, price: number) {
+  async function buy(item: ShopItem) {
     const name = NAMES[item]
-    // 산 물건은 환불되지 않으니 한 번 더 물어봐요.
-    if (busy || !window.confirm(`${name} 1개를 ${price}스푼에 살까요?`)) return
+    if (busy) return
+    setAsking(null)
     attempt.current = pendingRequest(attempt.current, item)
     setBusy(true)
     setError('')
@@ -107,15 +108,22 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
                       <p className="sub small">{ABOUT[item]}</p>
                       {!complete && short > 0 && <p className="sub small">스푼이 {short}개 모자라요.</p>}
                     </div>
-                    <button
+                    {/* 산 물건은 환불되지 않으니 한 번 더 물어봐요. 브라우저 확인 창은 막힌 곳이 있어 화면 안에서 물어요. */}
+                    {asking === item ? (
+                      <div className="ask" role="group" aria-label={`${NAMES[item]} 1개를 ${price}스푼에 살까요?`}>
+                        <span>{price}스푼에 살까요?</span>
+                        <button type="button" className="btn-primary" autoFocus onClick={() => void buy(item)}>사기</button>
+                        <button type="button" className="btn-secondary" onClick={() => setAsking(null)}>취소</button>
+                      </div>
+                    ) : <button
                       type="button"
                       className="btn-secondary"
                       aria-label={complete ? `${NAMES[item]} 이미 샀어요` : `${NAMES[item]} ${price}스푼에 사기`}
                       disabled={busy || complete || short > 0}
-                      onClick={() => buy(item, price)}
+                      onClick={() => setAsking(item)}
                     >
                       {complete ? '샀어요' : `${price}스푼`}
-                    </button>
+                    </button>}
                   </li>
                 )
               })}

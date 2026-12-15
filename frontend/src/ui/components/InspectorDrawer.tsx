@@ -381,10 +381,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           )}
         </div>
 
-        {/* 앞의 배지는 날짜 라벨, 여기는 이 일정에 직접 붙인 라벨이에요. 지워진 라벨은 이름을 찾지 못해 빠져요. */}
-        {eventLabels.length > 0 && (
+        {/* 보상은 일정을 저장할 때의 날짜 라벨로 정해져요. 그 뒤 날짜 라벨이 바뀌어 서로 다를 때만 알려 줘요. */}
+        {eventLabels.some((category) => category.id !== displayEvent.calendarId) && (
           <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-            일정 라벨: {eventLabels.map((category) => category.label).join(', ')}
+            보상 라벨: {eventLabels.map((category) => category.label).join(', ')}
           </p>
         )}
 
@@ -409,7 +409,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {displayEvent.completed ? '완료한 일정이에요. 취소해도 받은 스푼은 그대로예요.'
                 : displayEvent.spoonReward ? `처음 완료하면 보상 스푼 ${displayEvent.spoonReward}개를 받아요. (주간·월간 한도까지)`
-                : '일정 라벨을 붙이면 완료할 때 보상 스푼을 받을 수 있어요.'}
+                : '일정 수정에서 날짜 라벨을 고르면 완료할 때 보상 스푼을 받을 수 있어요.'}
             </p>
           </div>
         )}

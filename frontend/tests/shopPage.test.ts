@@ -28,8 +28,9 @@ const shop = (balance: number, water: number): Shop => ({
 test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 같은 번호로 다시 보낸다', async t => {
   const sent: { item: string; requestId: string }[] = []
   let fail = true
-  let agreed = false
-  Object.assign(win, { confirm: () => agreed })
+  // 확인 창을 막는 브라우저에서도 살 수 있어야 해요.
+  Object.assign(win, { confirm: () => false })
+  const press = (text: string) => act(async () => [...doc.querySelectorAll<HTMLButtonElement>('.ask button')].find(b => b.textContent === text)!.click())
   t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
     if (init.method === 'GET') return Response.json(shop(19, 0))
     sent.push(JSON.parse(String(init.body)))
@@ -47,12 +48,15 @@ test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 �
   assert.equal(doc.querySelector<HTMLButtonElement>('button[aria-label="리본 이미 샀어요"]')!.disabled, true)
 
   await act(async () => water().click())
-  assert.equal(sent.length, 0, '확인 창에서 취소하면 보내지 않는다')
-  agreed = true
+  assert.match(doc.querySelector('.ask')!.textContent, /12스푼에 살까요/)
+  await press('취소')
+  assert.equal(sent.length, 0, '취소하면 보내지 않는다')
   await act(async () => water().click())
+  await press('사기')
   assert.ok(doc.querySelector('[role=alert]')!.textContent)
   fail = false
   await act(async () => water().click())
+  await press('사기')
   assert.equal(sent.length, 2)
   assert.deepEqual(sent[0], sent[1])
   assert.equal(doc.querySelector('[role=alert]'), null)
