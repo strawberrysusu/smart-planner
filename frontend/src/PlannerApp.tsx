@@ -55,7 +55,7 @@ import { TopBar } from './ui/components/TopBar'
 import { WeekTimeGrid } from './ui/components/WeekTimeGrid'
 import { openPlannerStore, initialPlanner, LocalChangeConflict, type KeyResponse, type PlannerStore } from './plannerStorage'
 import { SEED_TASK_LISTS } from './ui/data/seedTasks'
-import { labelOn, makeEvent } from './ui/data/serverEvents'
+import { labelForSchedule, labelOn, makeEvent } from './ui/data/serverEvents'
 import {
   LEGACY_LISTS_KEY,
   LEGACY_TASK_OWNER_KEY,
@@ -702,17 +702,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         // 팀원 한 명의 일정을 순번과 함께 꺼내요. 가려진 일정은 번호가 없어서 날짜·시각·순번으로 화면용 이름을 만들어요.
         // 팀 카드 이름은 t-로 시작해요. 옛 개인 메모를 넘기지 않도록 메모 인수에 빈 객체 {}를 줘요.
         for (const [position, schedule] of member.schedules.entries()) {
-          const label = labelOn(member.labels, member.dayLabels, schedule.date, 'team')
+          const label = labelForSchedule(member.labels, member.dayLabels, schedule, 'team')
           const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
           list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
         }
       }
       return list
     }
-    // 개인 일정은 시작 날짜에 달린 라벨을 찾아 함께 넘겨요. 예를 들어 서버 번호 17은 여기서 's-17'이라는 화면용 이름을 얻어요.
+    // 개인 일정은 따로 정한 라벨, 없으면 시작 날짜에 달린 라벨을 찾아 함께 넘겨요. 예를 들어 서버 번호 17은 여기서 's-17'이라는 화면용 이름을 얻어요.
     if (!personal) return []
     return personal.schedules.map((schedule) => {
-      const label = labelOn(choices.labels, choices.dayLabels, schedule.date)
+      const label = labelForSchedule(choices.labels, choices.dayLabels, schedule)
       return makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`)
     })
   }, [scope, teamMonth, personal, choices, me.id])
@@ -930,7 +930,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       if (!canonical || !saved) return
       editingRevision.current = saved.revision
       setDuplicateFrom(null)
-      setEditingEvent({ ...canonical, id: `s-${mine}`, labelIds: saved.labelIds })
+      // 팀 카드에는 '기타' 이름 같은 개인 정보가 없어서 내 일정 원본으로 편집 내용을 채워요.
+      setEditingEvent(makeEvent(saved, labelForSchedule(choices.labels, choices.dayLabels, saved), String(me.id), {}, `s-${mine}`))
       setModalDefaultDate(canonical.date)
       setModalDefaultTitle('')
       setEventModalOpen(true)
@@ -1105,7 +1106,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   // [중요] EventModal.tsx가 입력한 일정과 수정할 번호(있을 때만)를 넘겨요.
-  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false, other?: DayCustomization, repeat?: RepeatDraft): Promise<boolean | string> {
+  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, repeat?: RepeatDraft): Promise<boolean | string> {
     setBusy(true)
     setLoadError('')
     // payload는 서버에 보낼 내용을 묶은 객체예요. 화면용 색·아이콘은 보내지 않고 메모는 notes에서 memo로 이름을 맞춰요.
@@ -1116,6 +1117,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
       memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
       meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '', labelIds: data.labelIds ?? [],
+      customLabelName: data.customLabelName ?? '', customLabelColor: data.customLabelColor ?? '',
     }
     // 추가 요청의 답을 받지 못해 똑같은 내용을 다시 보낼 때는 requestIds.ts가 같은 요청 번호를 돌려줘요. 중복 저장을 막기 위한 번호예요.
     if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat })
@@ -1143,22 +1145,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     // 여기까지 왔으면 일정 저장은 성공했어요. 다음에 새로 만들 일정은 새 요청 번호를 받아야 하니 기존 번호를 비워요.
     const saved = result.data
     createAttempt.current = null
-    let labelWarning = ''
-    // 일정 색상/메모만 고치면 날짜 라벨에는 쓰지 않는다.
-    // 사용자가 시작일 라벨을 직접 골랐고 현재와 다르면 두 번째 요청을 보내요. 일정이 먼저 저장됐으므로
-    // 이 작업만 실패했다면 '일정은 저장했지만…'이라고 안내해요. 앞선 일정 추가를 다시 보내면 중복될 수 있어요.
-    if (dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
-      const current = choices.dayLabels.find(d => d.date === data.date)
-      const id = Number(data.calendarId)
-      const changed = other
-        ? current?.customName !== other.customName || current?.customColor !== other.customColor
-        : id !== OTHER_ID && current?.labelId !== id
-      if (changed && Number.isFinite(id)) {
-        const labelResult = await writeDayLabel(data.date, id, other)
-        if (!labelResult.ok) labelWarning = `일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. ${labelResult.message}`
-      }
-    }
-
     // 수정 뒤에도 선택일이 일정에 포함되면 그대로 두고, 벗어나면 시작일로 옮겨요. 서버가 준 진짜 번호로 상세를 열어요.
     setBusy(false)
     navigate({ date: existingId && eventSliceOnDay({ ...data, id: existingId }, selectedDate) ? selectedDate : data.date }, 'replace')
@@ -1166,11 +1152,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setRightPanelOpen(true)
     if (scope === 'team') {
       setToastMessage(
-        labelWarning ||
-          (existingId ? '일정을 저장했어요. 팀 달력에도 반영돼요.' : '팀 달력에 함께 보이도록 내 일정으로 추가했어요.')
+        existingId ? '일정을 저장했어요. 팀 달력에도 반영돼요.' : '팀 달력에 함께 보이도록 내 일정으로 추가했어요.'
       )
     } else {
-      setToastMessage(labelWarning || (repeat ? '반복 일정을 추가했어요.' : existingId ? '일정을 저장했어요.' : duplicateFrom ? '일정 복사본을 저장했어요.' : '일정을 추가했어요.'))
+      setToastMessage(repeat ? '반복 일정을 추가했어요.' : existingId ? '일정을 저장했어요.' : duplicateFrom ? '일정 복사본을 저장했어요.' : '일정을 추가했어요.')
     }
     await reloadAfterChange()
     return true

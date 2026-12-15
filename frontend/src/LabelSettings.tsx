@@ -144,7 +144,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     for (let round = 0; round < 3; round++) {
       const again = round > 0 ? '그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었어요.\n' : ''
       const more = shown.dayCount > 0 ? `\n이 라벨을 붙인 날짜 ${shown.dayCount}개에서도 라벨이 빠져요.` : ''
-      if (!window.confirm(`${again}'${shown.name}' 라벨을 지울까요?${more}`)) {
+      if (!window.confirm(`${again}'${shown.name}' 라벨을 지울까요?${more}\n이 라벨로 정한 일정은 그 날짜의 라벨을 따라가요.`)) {
         return
       }
       // 예를 들어 3번 라벨이 다섯 날짜에 붙었다면 /api/labels/3?dayCount=5예요.

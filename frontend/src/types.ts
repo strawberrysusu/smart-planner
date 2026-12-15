@@ -54,7 +54,9 @@ export type Schedule = ScheduleDetails & {
   remindMinutes: number | null
   privateToMe: boolean
   revision: number
-  labelIds?: number[] // 완료 보상을 정한 라벨 번호들 (저장할 때의 날짜 라벨)
+  labelIds?: number[] // 이 일정의 라벨 번호 (없으면 그날의 날짜 라벨을 따라가요). 완료 보상도 이 라벨로 정해요
+  customLabelName?: string | null // 이 일정에만 붙인 '기타' 라벨의 이름과 색
+  customLabelColor?: string | null
   completed?: boolean // 완료했는지
   spoonReward?: number // 완료하면 받을 보상 스푼
 }
@@ -113,6 +115,7 @@ export type CompletionResult = {
 // 남의 "나만 보기" 일정은 title 이 "비공개 일정"으로, id 는 null 로 온다 (privateToMe = true)
 export type TeamSchedule = ScheduleDetails & {
   id: number | null
+  labelId?: number | null // 일정에 따로 정한 라벨 번호. 기타는 이름 없이 -1만 와요
   date: string
   endDate?: string | null
   startTime: string

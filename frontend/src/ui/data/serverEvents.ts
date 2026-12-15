@@ -31,6 +31,9 @@ export type EventSource = ScheduleDetails & {
   privateToMe: boolean
   remindMinutes?: number | null
   labelIds?: number[]
+  customLabelName?: string | null
+  customLabelColor?: string | null
+  labelId?: number | null // 팀 달력에서 오는 일정의 라벨 번호
   completed?: boolean
   spoonReward?: number
 }
@@ -62,6 +65,23 @@ export function labelOn(
   // 팀원 목록과 일정 상세 모두 개인용 이름·색을 사용하지 않아요.
   if (scope === 'team') return day.labelId === OTHER_ID ? OTHER_LABEL : base
   return base && (customDayLabel(day, base) ?? base)
+}
+
+// 일정 하나의 라벨. 일정에 따로 정한 라벨이 먼저이고, 없거나 지워졌으면 시작 날짜의 라벨을 따라가요.
+export function labelForSchedule(
+  labels: Label[],
+  dayLabels: DayLabel[],
+  schedule: EventSource,
+  scope: 'personal' | 'team' = 'personal'
+): (Label & { isCustom?: boolean }) | undefined {
+  if (scope === 'team') {
+    if (schedule.labelId === OTHER_ID) return OTHER_LABEL
+    return labels.find((l) => l.id === schedule.labelId) ?? labelOn(labels, dayLabels, schedule.date, scope)
+  }
+  if (schedule.customLabelName) {
+    return { id: OTHER_ID, name: schedule.customLabelName, color: schedule.customLabelColor ?? 'gray', isCustom: true }
+  }
+  return labels.find((l) => schedule.labelIds?.includes(l.id)) ?? labelOn(labels, dayLabels, schedule.date)
 }
 
 // 날짜 목록을 받으면 일정이 없는 날에도 배지를 보여 줘요. 빈 배열은 필터로 모두 숨긴 경우예요.
@@ -139,6 +159,8 @@ export function makeEvent(
     eventColor,
     privateToMe: schedule.privateToMe,
     remindMinutes: schedule.remindMinutes ?? null,
+    // 따로 정한 라벨이 있으면 수정할 때 그날의 날짜 라벨로 덮지 않아요.
+    ownLabel: personal && Boolean(schedule.customLabelName || (label && schedule.labelIds?.includes(label.id))),
     // 일정 라벨과 완료, 보상 스푼은 내 달력에만 있어요. 팀 달력의 응답에는 들어오지 않아요.
     ...(personal && { labelIds: schedule.labelIds, completed: schedule.completed, spoonReward: schedule.spoonReward }),
   }

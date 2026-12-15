@@ -149,7 +149,7 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel, onCreateLab
           onRemove={savedOther && dayLabelId ? () => { onPickLabel(dayLabelId); setDraft(null); } : undefined} />
       ) : (
         <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.
+          이 날짜의 기본 라벨이에요. 라벨을 따로 정한 일정은 바뀌지 않아요. 기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.
         </p>
       )}
     </div>
@@ -284,7 +284,6 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     const calLabel = getCalendarLabel(displayEvent);
     const primaryMember = getPrimaryMemberConfig(displayEvent);
     const editable = canEditEvent(displayEvent);
-    const eventLabels = categories.filter((category) => displayEvent.labelIds?.includes(Number(category.id)));
     const menu = eventMenu(displayEvent);
 
     // 목록의 하루치와 달리 여기서는 원래 기간과 전체 예상 부담을 보여 줘요. 종일은 부담 수치 대신 '종일'이라고 써요.
@@ -380,13 +379,6 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             </span>
           )}
         </div>
-
-        {/* 보상은 일정을 저장할 때의 날짜 라벨로 정해져요. 그 뒤 날짜 라벨이 바뀌어 서로 다를 때만 알려 줘요. */}
-        {eventLabels.some((category) => category.id !== displayEvent.calendarId) && (
-          <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-            보상 라벨: {eventLabels.map((category) => category.label).join(', ')}
-          </p>
-        )}
 
         {/* 처음 완료할 때만 보상을 줘요. 실제로 받은 개수는 서버가 한도를 보고 정해요. */}
         {editable && onToggleComplete && (

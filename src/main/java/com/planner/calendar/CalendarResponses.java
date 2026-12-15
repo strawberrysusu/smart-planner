@@ -82,11 +82,12 @@ public final class CalendarResponses {
     // 덧붙이는 칸: memo = 메모, memoShared = 메모를 팀원에게 보여 줄지, address = 장소 주소,
     // meetingUrl = 온라인 회의 주소, eventColor = 일정에 붙인 색 이름 (예: blue). 없으면 null 이에요.
     // 판 번호는 일정이 고쳐질 때마다 올라가요. 낡은 화면이 새 내용을 덮어쓰지 못하게 하려는 번호예요.
+    // customLabelName, customLabelColor = 이 일정에만 붙인 '기타' 라벨의 이름과 색 (없으면 null),
     // labelIds = 이 일정에 붙인 라벨 번호들, completed = 완료했는지, spoonReward = 완료하면 받을 스푼
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
             String address, String meetingUrl, String eventColor, List<Long> labelIds, boolean completed,
-            int spoonReward) {
+            int spoonReward, String customLabelName, String customLabelColor) {
 
         // DB 에서 꺼낸 일정 카드(Schedule)를 영수증 양식으로 옮겨 담아요. 칸을 순서대로 하나씩 옮겨요.
         // 종료 날짜는 아래 endDateOf, 시각은 DateTexts.formatTime 으로 "09:30" 같은 글자로 바꿔요.
@@ -96,7 +97,8 @@ public final class CalendarResponses {
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
                     schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
                     schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(), schedule.getEventColor(),
-                    schedule.getLabelIds(), schedule.isCompleted(), schedule.getSpoonReward());
+                    schedule.getLabelIds(), schedule.isCompleted(), schedule.getSpoonReward(),
+                    schedule.getCustomLabelName(), schedule.getCustomLabelColor());
         }
     }
 
@@ -115,8 +117,10 @@ public final class CalendarResponses {
     // 이 양식에도 종료 날짜(endDate)와 덧붙이는 칸(메모·주소·회의 주소·색)이 있어요.
     // 남의 "나만 보기" 일정이면 그 칸들도 비워서(null) 보내요. 메모는 주인이 "팀원에게 공유"를 켠
     // 때만 팀원에게 가고, 주인이 자기 일정을 볼 때는 공유 여부와 상관없이 보여요.
+    // labelId = 이 일정에 따로 정한 라벨 번호 (없으면 null). '기타'는 이름 없이 번호(-1)만 보내요.
     public record TeamScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
-            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor) {
+            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor,
+            Long labelId) {
 
         // 숨긴 일정의 제목 자리에 대신 들어가는 글자예요.
         // (문법) public static final 은 바꿀 수 없는 공용 값이에요.
@@ -137,7 +141,15 @@ public final class CalendarResponses {
                     hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe(),
                     !hidden && (owner || schedule.isMemoShared()) ? schedule.getMemo() : null,
                     !hidden && schedule.isMemoShared(), hidden ? null : schedule.getAddress(),
-                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor());
+                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor(),
+                    hidden ? null : labelIdOf(schedule));
+        }
+
+        private static Long labelIdOf(Schedule schedule) {
+            if (schedule.getCustomLabelName() != null) {
+                return DayLabel.CUSTOM_ID;
+            }
+            return schedule.getLabelIds().isEmpty() ? null : schedule.getLabelIds().get(0);
         }
     }
 
@@ -160,15 +172,17 @@ public final class CalendarResponses {
     // requestId 는 만들 때만 쓴다: "일정 추가" 한 번마다 화면이 만든 요청 번호 (없어도 된다, 아래 CalendarController 참고).
     // 고칠 때는 privateToMe 와 revision(화면이 받은 판 번호)이 꼭 있어야 한다. 빠지면 400 이다
     // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
+    // customLabelName, customLabelColor 는 이 일정에만 쓸 '기타' 라벨이다. 빠지면(null) 그대로 두고, 이름이 ""이면 뗀다.
     // labelIds 는 일정에 붙일 라벨 번호들이다. 고칠 때 빠지면(null) 붙어 있던 라벨을 그대로 둔다
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
             String address, String meetingUrl, String eventColor, Boolean preventDuplicate,
-            List<Long> labelIds) {
+            List<Long> labelIds, String customLabelName, String customLabelColor) {
         // 덧붙이는 다섯 칸(메모, 공유 여부, 주소, 회의 주소, 색)을 묶음(Schedule.Details)으로 만들어요.
         // 묶을 때 글자 수와 회의 주소 모양을 검사하고, 어긋나면 400 으로 거절해요(Schedule 의 Details).
         public Schedule.Details details() {
-            return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor);
+            return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor,
+                    customLabelName, customLabelColor);
         }
     }
 

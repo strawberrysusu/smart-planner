@@ -29,7 +29,7 @@ import type { Member, MemberMonth, Team, TeamMonth } from './types'
 import { MonthView } from './ui/components/MonthView'
 // 서버 일정과 라벨을 화면 모양으로 바꾸는 도구예요. slicesForDay 는 여러 날 일정에서 고른 날에 걸친 부분을 찾아요.
 import { categoryFromLabel, memberFromUser, NO_LABEL_CATEGORY } from './ui/data/calendarConfig'
-import { labelOn, makeEvent } from './ui/data/serverEvents'
+import { labelForSchedule, labelOn, makeEvent } from './ui/data/serverEvents'
 import { slicesForDay } from './ui/utils/eventDay'
 import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
 // 같은 파일에서 도구를 여러 개 꺼낼 때 중괄호 안에 필요한 이름을 나열해요. 아래는 날짜·색·하루 부담 표시용이에요.
@@ -629,7 +629,7 @@ function TeamCalendar({
     // 팀원 한 명씩, 그 안에서 일정 한 건씩 꺼내요. 기간 일정도 시작일 라벨을 기준으로 화면 표시를 만들어요.
     for (const member of shown.members) {
       for (const [position, schedule] of member.schedules.entries()) {
-        const label = labelOnMember(member, schedule.date)
+        const label = labelForSchedule(member.labels, member.dayLabels, schedule, 'team')
         // 비공개 일정에는 서버에서 번호가 오지 않을 수 있어요. 표시용 이름을 날짜·시각·순서로 만들어 화면에서만 구별해요.
         const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
         list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))

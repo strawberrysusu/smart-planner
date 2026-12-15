@@ -128,6 +128,51 @@ class SpoonScheduleApiTests {
     }
 
     @Test
+    void schedulesOnTheSameDayKeepTheirOwnLabels() throws Exception {
+        int homework = label("과제");
+        int study = label("공부");
+        String first = create("일정1", ",\"labelIds\":[" + homework + "]");
+        String second = create("일정2", ",\"labelIds\":[" + study + "]");
+        assertThat(number(second, "$.spoonReward")).isEqualTo(3);
+
+        // 일정2만 '기타'로 바꾸면 보상이 없어지고, 일정1은 그대로다
+        String other = ",\"revision\":0,\"labelIds\":[],\"customLabelName\":\"독서\",\"customLabelColor\":\"teal\"";
+        String path = "/api/schedules/range/" + number(second, "$.id");
+        assertThat(number(send(put(path), schedule("일정2", other), 200), "$.spoonReward")).isZero();
+        String month = send(get("/api/calendar?month=2026-12"), null, 200);
+        assertThat((List<String>) JsonPath.read(month, "$.schedules[?(@.title=='일정2')].customLabelName")).containsExactly("독서");
+        assertThat((List<Integer>) JsonPath.read(month, "$.schedules[?(@.title=='일정1')].labelIds[0]")).containsExactly(homework);
+        assertThat((List<?>) JsonPath.read(month, "$.dayLabels")).isEmpty();
+
+        // 말하지 않으면 그대로, 빈 이름이면 뗀다. 이름이 길거나 색이 없으면 거절한다
+        assertThat((String) JsonPath.read(send(put(path), schedule("일정2", ",\"revision\":1"), 200), "$.customLabelColor")).isEqualTo("teal");
+        send(put(path), schedule("일정2", ",\"revision\":2,\"customLabelName\":\"열한글자가넘는긴이름이에요\",\"customLabelColor\":\"teal\""), 400);
+        send(put(path), schedule("일정2", ",\"revision\":2,\"customLabelName\":\"독서\""), 400);
+        String cleared = send(put(path), schedule("일정2", ",\"revision\":2,\"customLabelName\":\"\""), 200);
+        assertThat((String) JsonPath.read(cleared, "$.customLabelName")).isNull();
+    }
+
+    @Test
+    void teamSeesTheScheduleLabelButNotTheOtherName() throws Exception {
+        int study = label("공부");
+        create("보이는 일정", ",\"labelIds\":[" + study + "]");
+        create("기타 일정", ",\"customLabelName\":\"비밀이름\",\"customLabelColor\":\"teal\"");
+        send(post("/api/schedules/range"), schedule("숨긴 일정", ",\"labelIds\":[" + study + "]")
+                .replace("\"privateToMe\":false", "\"privateToMe\":true"), 201);
+        String team = send(post("/api/teams"), "{\"name\":\"스푼 팀\"}", 201);
+        String code = ((List<String>) JsonPath.read(team, "$..inviteCode")).get(0);
+
+        session = TestAccounts.signUpAndLogin(mvc, "mate-" + UUID.randomUUID() + "@example.com", "동료");
+        send(post("/api/teams/join"), "{\"inviteCode\":\"" + code + "\"}", 200);
+        String month = send(get("/api/teams/calendar?month=2026-12"), null, 200);
+        assertThat(month).doesNotContain("비밀이름");
+        assertThat((List<Integer>) JsonPath.read(month, "$..schedules[?(@.title=='보이는 일정')].labelId")).containsExactly(study);
+        assertThat((List<Integer>) JsonPath.read(month, "$..schedules[?(@.title=='기타 일정')].labelId")).containsExactly(-1);
+        assertThat((List<?>) JsonPath.read(month, "$..schedules[?(@.privateToMe==true)].labelId")).containsOnlyNulls();
+        assertThat((List<String>) JsonPath.read(month, "$..labels[*].name")).containsExactlyInAnyOrder("기타", "공부");
+    }
+
+    @Test
     void scheduleWithoutLabelsCompletesWithoutSpoons() throws Exception {
         String done = complete(create("라벨 없음", ""), true);
         assertThat((Boolean) JsonPath.read(done, "$.schedule.completed")).isTrue();

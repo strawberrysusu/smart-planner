@@ -36,14 +36,13 @@ afterEach(async () => { await act(async () => root.unmount()) })
 after(async () => { await vite.close(); await win.happyDOM.close() })
 
 // saves는 저장 버튼을 눌렀을 때 부모 화면으로 전달된 자료를 순서대로 모아요.
-// onSave에 전달되는 picked는 사용자가 날짜 라벨을 직접 골랐는지 알려 줘요. 일정 색과는 별도예요.
 // act는 실행한 동작에 따라 React가 화면에 바뀐 내용을 반영할 때까지 기다리게 해요.
 async function open(initialEvent = event()) {
-  const saves: { data: CalendarEvent; picked: boolean }[] = []
+  const saves: { data: CalendarEvent }[] = []
   await act(async () => root.render(createElement(EventModal, {
     isOpen: true, initialEvent, defaultDate: source.date,
     categories: [{ id: '3', label: '근무', layer: 'recovery', colorLabel: 'sage-emerald', icon: 'label' }],
-    onClose() {}, onSave(data: CalendarEvent, _id: string, picked: boolean) { saves.push({ data, picked }); return true },
+    onClose() {}, onSave(data: CalendarEvent) { saves.push({ data }); return true },
   })))
   return saves
 }
@@ -55,7 +54,7 @@ test('구형 브라우저 메모는 제목만 저장할 때 전송되지 않고 
   const saves = await open()
   await submit()
   assert.equal(saves[0].data.notes, ''); assert.equal(saves[0].data.memoShared, false)
-  assert.equal(saves[0].data.legacyLocalNote, undefined); assert.equal(saves[0].picked, false)
+  assert.equal(saves[0].data.legacyLocalNote, undefined)
   await act(async () => { [...doc.querySelectorAll('button')].find(b => b.textContent.includes('빈 계정 메모로 가져오기'))!.click() })
   await submit()
   assert.equal(saves[1].data.notes, legacy['personal:7']); assert.equal(saves[1].data.memoShared, false)
@@ -71,11 +70,11 @@ test('같은 날의 일정별 색상은 카드만 바꾸고 날짜 라벨·레�
   assert.notEqual(getEventColorClasses(one).compactCard, getEventColorClasses(two).compactCard)
   const saves = await open(one)
   await submit()
-  assert.deepEqual([saves[0].data.notes, saves[0].data.address, saves[0].data.meetingUrl, saves[0].data.eventColor, saves[0].picked],
-    ['동기화', '회의실', 'https://meet.example.org/abc', 'purple', false])
+  assert.deepEqual([saves[0].data.notes, saves[0].data.address, saves[0].data.meetingUrl, saves[0].data.eventColor],
+    ['동기화', '회의실', 'https://meet.example.org/abc', 'purple'])
   const select = [...doc.querySelectorAll('select')].find(n => n.value === 'purple')!
   await act(async () => { select.value = ''; select.dispatchEvent(new win.Event('change', { bubbles: true })) }); await submit()
-  assert.equal(saves[1].data.eventColor, ''); assert.equal(saves[1].picked, false)
+  assert.equal(saves[1].data.eventColor, '')
 })
 
 // 상세 화면만 읽기 전용으로 그려 봐요. 검사하는 건 주소를 클릭해 외부 사이트에 방문한 결과가 아니라
@@ -200,4 +199,20 @@ test('월간 일정의 빠른 메뉴는 편집과 복사를 구별하고 복사�
     assert.equal(copy.title, rows[0].title); assert.equal(copy.privateToMe, true); assert.equal(copy.memoShared, false)
     assert.equal(rows[0].revision, 4); assert.equal(rows[0].memoShared, true)
   } finally { globalThis.fetch = originalFetch; win.localStorage.clear() }
+})
+
+test('일정에 정한 라벨이 먼저이고, 없거나 지워졌으면 날짜 라벨을 따라간다', async () => {
+  const { labelForSchedule } = await vite.ssrLoadModule('/src/ui/data/serverEvents.ts')
+  const date = '2026-12-13'
+  const labels = [{ id: 3, name: '과제', color: 'purple' }, { id: 5, name: '수업', color: 'blue' }]
+  const days = [{ date, labelId: 3 }]
+  const row = { id: 1, date, startTime: '09:00', endTime: '10:00', title: '일정', privateToMe: false }
+  const name = (extra: object, scope?: 'team') => labelForSchedule(labels, days, { ...row, ...extra }, scope)?.name
+  assert.equal(name({ labelIds: [5] }), '수업')
+  assert.equal(name({ labelIds: [] }), '과제')
+  assert.equal(name({ labelIds: [99] }), '과제')
+  assert.equal(name({ labelIds: [], customLabelName: '독서', customLabelColor: 'teal' }), '독서')
+  assert.equal(name({ labelId: 5 }, 'team'), '수업')
+  assert.equal(name({ labelId: -1 }, 'team'), '기타')
+  assert.equal(name({ labelId: null }, 'team'), '과제')
 })
