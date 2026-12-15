@@ -1,10 +1,12 @@
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { koreanDate } from '../../dates'
-import { getCalendarDay } from '../../holidayStore'
+import { getCalendarDay, calendarDateTone } from '../../holidayStore'
+import { useSettingsPreferences } from '../../settingsPreferences'
 import type { CalendarEvent, MemberConfig } from '../types/calendar'
 import { agendaInProgress, monthAgenda, nextAgendaSlice } from '../utils/agenda'
 import { lastCalendarDay } from '../utils/calendarBands'
 import { formatEventSchedule, formatSliceTime, formatYearMonth, getEventColorClasses, getPrimaryMemberConfig, parseIsoDate } from '../utils/calendarUtils'
+import { lunarDateFor } from '../../lunarCalendar'
 import { minuteClock, type EventDaySlice } from '../utils/eventDay'
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu'
 import { useCalendarClock } from './useSeoulClock'
@@ -43,6 +45,9 @@ export function AgendaView({
   selectedDate, onSelectDate, events, selectedEventId, onSelectEvent, onOpenEventMenu, onCreateOnDate,
   members, showHolidays = true, readOnly = false, flushBottom = false, today: todayOverride,
 }: AgendaViewProps) {
+  const { preferences } = useSettingsPreferences()
+  const saturdayBlue = preferences.saturdayBlue
+  const showLunar = preferences.lunarCalendar
   const clock = useCalendarClock()
   const today = todayOverride ?? clock.date
   const month = selectedDate.slice(0, 7)
@@ -113,25 +118,32 @@ export function AgendaView({
       <div ref={list} className={`relative min-h-0 flex-1 overflow-y-auto ${flushBottom ? '' : 'pb-6'}`}>
         <div className="mx-auto max-w-4xl px-3 @lg:px-6">
           {days.map(({ iso, slices }, index) => {
-            const { holiday, isRed } = getCalendarDay(iso, showHolidays)
+            const day = getCalendarDay(iso, showHolidays)
+            const { holiday } = day
+            const { isRed, isBlue } = calendarDateTone(day, saturdayBlue)
+            const toneClass = isRed ? 'kr-red-date' : isBlue ? 'kr-blue-date' : ''
+            const filledToneClass = isRed ? 'kr-red-date-filled' : isBlue ? 'kr-blue-date-filled' : ''
             const date = koreanDate(iso)
+            const lunar = showLunar ? lunarDateFor(iso) : null
+            const dateLabel = [date, lunar?.fullLabel].filter(Boolean).join(', ')
             const isToday = iso === today
             const selected = iso === selectedDate
             return (
-              <section key={iso} ref={iso === anchorDate ? anchor : null} aria-label={date}
+              <section key={iso} ref={iso === anchorDate ? anchor : null} aria-label={dateLabel}
                 className="border-b border-light-outline-variant/70 dark:border-dark-outline-variant last:border-0 pb-3 pt-2 @2xl:grid @2xl:grid-cols-[11rem_minmax(0,1fr)] @2xl:gap-4 @2xl:py-4">
                 <div className="flex items-start justify-between gap-1">
                   <h3 className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 pb-1">
-                    <button type="button" ref={index === 0 ? firstButton : null} aria-label={date}
+                    <button type="button" ref={index === 0 ? firstButton : null} aria-label={dateLabel}
                       aria-pressed={selected} aria-current={isToday ? 'date' : undefined} onClick={() => onSelectDate(iso)}
-                      className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full pr-1 text-xs font-semibold ${isRed ? 'kr-red-date' : muted}`}>
+                      className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full pr-1 text-xs font-semibold ${toneClass || muted}`}>
                       <span className={`grid size-9 place-items-center rounded-full text-lg tabular-nums ${isToday
-                        ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${isRed ? 'kr-red-date-filled' : ''}`
-                        : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${isRed ? 'kr-red-date' : 'text-light-on-surface dark:text-dark-on-surface'}`
+                        ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${filledToneClass}`
+                        : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${toneClass || 'text-light-on-surface dark:text-dark-on-surface'}`
                           : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
                         {Number(iso.slice(8))}
                       </span>
                       {tr('{0}요일', weekdayLabel(parseIsoDate(iso).getDay()))}
+                      {lunar && <span title={lunar.fullLabel} className={`font-normal tabular-nums ${muted}`}>음 {lunar.label}</span>}
                       {isToday && <span>{tr('오늘')}</span>}
                     </button>
                     {holiday && <span className="kr-red-date text-xs">{holiday}</span>}

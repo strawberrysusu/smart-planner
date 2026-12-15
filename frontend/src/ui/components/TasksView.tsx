@@ -367,7 +367,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-label text-[11px] shrink-0 ${
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full font-label text-[0.6875rem] shrink-0 ${
                           archivedAsDone
                             ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant'
                             : ddayBadgeClass('overdue')
@@ -717,7 +717,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                               <>
                                 {!hideDDay && (
                                   <span
-                                    className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-semibold ${ddayBadgeClass(
+                                    className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-mono text-[0.6875rem] font-semibold ${ddayBadgeClass(
                                       dday.tone
                                     )}`}
                                     title={dday.caption}

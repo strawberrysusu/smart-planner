@@ -343,7 +343,7 @@ function ActiveNotificationBell() {
                   <li key={deadline.key}>
                     <span className="bell-message">
                       <span
-                        className={`inline-flex items-center rounded-full px-1.5 py-0.5 mr-1.5 font-mono text-[11px] font-semibold align-middle ${ddayBadgeClass(
+                        className={`inline-flex items-center rounded-full px-1.5 py-0.5 mr-1.5 font-mono text-[0.6875rem] font-semibold align-middle ${ddayBadgeClass(
                           deadline.tone,
                         )}`}
                       >

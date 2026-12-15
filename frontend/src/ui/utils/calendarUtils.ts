@@ -1,7 +1,7 @@
 // 이 파일 한눈에 보기: calendarUtils.ts
 // 달력을 그릴 때 되풀이되는 계산을 모았어요. 한 번에 다 읽기보다는 궁금한 화면에서 시작해 보세요.
 // • 다음 달 버튼을 눌렀을 때 1월 31일이 며칠로 바뀔까요? addMonths에서 날짜를 맞춰요.
-// • 월간 달력 맨 앞에 지난달 숫자가 왜 있을까요? getMonthGridDates가 일요일부터 칸을 채워요.
+// • 월간 달력 맨 앞에 지난달 숫자가 왜 있을까요? getMonthGridDates가 설정한 시작 요일부터 칸을 채워요.
 // • 숨긴 팀원의 일정이 왜 사라질까요? filterCalendarEvents가 표시할 일정만 골라요.
 // • 일정 시간과 할 일이 어떻게 막대 길이가 될까요? calculateDaySpoons에서 하루치를 합쳐요.
 //
@@ -14,7 +14,8 @@ export { eventsForDay, eventSliceOnDay } from './eventDay';
 import { COLOR_CHOICES } from '../../labelColors';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type ColorLabelKey, type DaySpoonSummary, type EnergyLayer, type MemberConfig, type MemberId, type TaskItem } from '../types/calendar';
-import { currentLanguage, hourOnClock, tr, weekdayLabel } from '../../i18n.ts';
+import { weekStartOffset, weekdayOrder, type WeekStartDay } from '../../weekStart';
+import { currentLanguage, hourOnClock, tr, weekdayLabel, weekdayLabels } from '../../i18n.ts';
 
 // 서버에서 받은 라벨·팀원 목록을 화면 전체가 같이 쓴다.
 // PlannerApp 이 달력을 그리기 전에 setCalendarConfig 로 바꿔 둔다.
@@ -63,28 +64,35 @@ export function addMonths(iso: string, delta: number): string {
   return formatIsoDate(d);
 }
 
-// 선택일에서 요일 번호만큼 거슬러 가면 일요일이에요. 수요일이라면 3일 전에서 한 주를 시작해요.
-export function getWeekDates(anchorIso: string): string[] {
+// 선택일에서 (요일 - 한 주 시작 요일)만큼 거슬러 가면 그 주의 첫날이에요.
+// 예를 들어 한 주가 월요일부터면 수요일(3)은 2일 전 월요일(1)에서 시작해요.
+export function getWeekDates(anchorIso: string, weekStartsOn: WeekStartDay = 'sunday'): string[] {
   const d = parseIsoDate(anchorIso);
   const dayOfWeek = d.getDay(); // 0 = Sun
-  const sunday = new Date(d);
-  sunday.setDate(d.getDate() - dayOfWeek);
-  // Array.from으로 일곱 칸을 만들어요. _는 쓰지 않는 값이고 i는 0부터 6까지예요. 매번 일요일을 복사해 i일을 더해요.
+  const diff = (dayOfWeek - weekStartOffset(weekStartsOn) + 7) % 7;
+  const weekStart = new Date(d);
+  weekStart.setDate(d.getDate() - diff);
+  // Array.from으로 일곱 칸을 만들어요. _는 쓰지 않는 값이고 i는 0부터 6까지예요. 매번 첫날을 복사해 i일을 더해요.
   return Array.from({ length: 7 }, (_, i) => {
-    const cur = new Date(sunday);
-    cur.setDate(sunday.getDate() + i);
+    const cur = new Date(weekStart);
+    cur.setDate(weekStart.getDate() + i);
     return formatIsoDate(cur);
   });
 }
 
+// 고른 시작 요일에 맞춰 일~토 요일 이름을 순서대로 돌려줘요.
+export function getWeekdayLabels(weekStartsOn: WeekStartDay = 'sunday'): string[] {
+  return weekdayOrder(weekdayLabels(), weekStartsOn);
+}
+
 // 큰 달력과 작은 달력 모두 한 줄에 일곱 칸을 써요. 앞쪽 빈 칸 수와 이달 날짜 수를 합쳐 다섯 줄 또는 여섯 줄을 골라요.
-export function getMonthGridDates(year: number, monthIndex0: number): { iso: string; inMonth: boolean; dayNum: number }[] {
+export function getMonthGridDates(year: number, monthIndex0: number, weekStartsOn: WeekStartDay = 'sunday'): { iso: string; inMonth: boolean; dayNum: number }[] {
   const firstDay = new Date(year, monthIndex0, 1);
-  const startOffset = firstDay.getDay();
+  const startOffset = (firstDay.getDay() - weekStartOffset(weekStartsOn) + 7) % 7;
   const lastDay = new Date(year, monthIndex0 + 1, 0).getDate();
   const totalCells = startOffset + lastDay <= 35 ? 35 : 42;
 
-  // 1일이 화요일이면 앞의 두 칸에 지난달 일요일과 월요일을 넣어요. inMonth를 보고 이달 밖의 날짜를 흐리게 그릴 수 있어요.
+  // 1일이 화요일이고 한 주가 일요일부터면 앞의 두 칸에 지난달 일요일과 월요일을 넣어요. inMonth를 보고 이달 밖의 날짜를 흐리게 그릴 수 있어요.
   const gridStart = new Date(year, monthIndex0, 1 - startOffset);
   return Array.from({ length: totalCells }, (_, i) => {
     const cur = new Date(gridStart);

@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import {
+  calendarDateTone,
+  dateToneClass,
   ensureHolidayYear,
   getCalendarDay,
   getHolidayInfo,
@@ -51,12 +53,14 @@ test('서버가 알려 준 미국 공휴일을 그 나라 달력에 적용한다
   assert.match(sent[0], /toYear=2027/)
   assert.deepEqual(getCalendarDay('2026-07-03'), {
     isWeekend: false,
+    isSaturday: false,
     holiday: 'Independence Day (observed)',
     isRed: true,
   })
   // 2026-07-04 는 토요일이라 주말이면서 공휴일이에요.
   assert.deepEqual(getCalendarDay('2026-07-04'), {
     isWeekend: true,
+    isSaturday: true,
     holiday: 'Independence Day',
     isRed: true,
   })
@@ -115,12 +119,33 @@ test('서버가 답한 뒤에는 그 나라 표만 쓰고, 나라가 바뀌면 �
 test('공휴일 표시를 끄면 이름은 지우고 주말 색은 남긴다', () => {
   assert.deepEqual(getCalendarDay('2026-12-13', false), {
     isWeekend: true,
+    isSaturday: false,
     holiday: null,
     isRed: true,
   })
   assert.deepEqual(getCalendarDay('2026-02-30'), {
     isWeekend: false,
+    isSaturday: false,
     holiday: null,
     isRed: false,
   })
+})
+
+test('토요일 파란색 설정은 공휴일이 아닌 토요일만 파랗게 바꾼다', () => {
+  const saturday = getCalendarDay('2026-12-12')
+  const sunday = getCalendarDay('2026-12-13')
+  const holidaySaturday: ReturnType<typeof getCalendarDay> = {
+    isWeekend: true, isSaturday: true, holiday: '크리스마스', isRed: true,
+  }
+
+  assert.deepEqual(calendarDateTone(saturday, false), { isRed: true, isBlue: false })
+  assert.deepEqual(calendarDateTone(saturday, true), { isRed: false, isBlue: true })
+  assert.deepEqual(calendarDateTone(sunday, true), { isRed: true, isBlue: false })
+  assert.deepEqual(calendarDateTone(holidaySaturday, true), { isRed: true, isBlue: false })
+
+  assert.equal(dateToneClass(saturday, false), 'kr-red-date')
+  assert.equal(dateToneClass(saturday, true), 'kr-blue-date')
+  assert.equal(dateToneClass(saturday, true, true), 'kr-blue-date kr-blue-date-filled')
+  assert.equal(dateToneClass(sunday, true), 'kr-red-date')
+  assert.equal(dateToneClass(getCalendarDay('2026-12-15'), true), '')
 })

@@ -202,7 +202,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           }}
           className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
         >
-          <span aria-hidden="true" className="text-[22px] leading-none">⋯</span>
+          <span aria-hidden="true" className="text-[1.375rem] leading-none">⋯</span>
         </button>
       ),
     };
@@ -454,7 +454,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               >
                 <span className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className={`inline-flex items-center justify-center w-5 h-5 rounded-full font-label text-[10px] shrink-0 ${row.badgeClass}`}
+                    className={`inline-flex items-center justify-center w-5 h-5 rounded-full font-label text-[0.625rem] shrink-0 ${row.badgeClass}`}
                   >
                     {row.avatarText}
                   </span>
@@ -682,7 +682,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               title={`${formatMonthDay(selectedDate)} · ${tone.label} (${compactSpoonLabel})`}
               className="w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface flex flex-col items-center justify-center transition-colors duration-state-change"
             >
-              <span className={`font-mono text-[11px] leading-none font-semibold tabular-nums ${tone.textClass}`}>
+              <span className={`font-mono text-[0.6875rem] leading-none font-semibold tabular-nums ${tone.textClass}`}>
                 {compactSpoonLabel}
               </span>
             </button>

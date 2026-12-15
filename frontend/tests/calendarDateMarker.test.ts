@@ -16,6 +16,7 @@ const vite = await createServer({
 })
 const { SidebarContent } = await vite.ssrLoadModule('/src/ui/components/SidebarContent.tsx')
 const { MobileDayView } = await vite.ssrLoadModule('/src/ui/components/MobileDayView.tsx')
+const { resetSettingsPreferencesForTest, updatePreference } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 let root: ReturnType<typeof createRoot>
 beforeEach(() => {
   mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-12-12T23:59:59.999+09:00') })
@@ -24,6 +25,7 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount())
   mock.timers.reset()
+  resetSettingsPreferencesForTest()
   doc.body.replaceChildren()
 })
 after(async () => { await vite.close(); await win.happyDOM.close() })
@@ -85,6 +87,41 @@ test('서울 12일에서 13일 자정: 선택한 토요일은 테두리만, 새 
   checkMarkers(13, 13)
 })
 
+test('토요일 파란색 설정을 켜면 토요일 날짜만 파란색으로 바뀐다', async () => {
+  await act(async () => updatePreference('saturdayBlue', true))
+  await render(12)
+
+  const saturdays = new Set([5, 12, 19, 26])
+  const sundays = new Set([6, 13, 20, 27])
+  for (const view of ['aside', 'section']) {
+    const buttons = [...doc.querySelectorAll(`main > ${view} button[aria-pressed][aria-label*="월 "]`)]
+    for (const button of buttons) {
+      const label = button.getAttribute('aria-label')!
+      const day = Number(label.match(/12월 (\d+)일/)?.[1])
+      if (!Number.isFinite(day)) continue
+      const marker = view === 'aside' ? button : button.querySelector('span.tabular-nums')!
+      const weekdayLabel = button.querySelector('span.font-label')
+      if (saturdays.has(day)) {
+        assert.ok(marker.classList.contains('kr-blue-date'), label)
+        assert.ok(!marker.classList.contains('kr-red-date'), label)
+        if (view === 'section') assert.ok(weekdayLabel?.classList.contains('kr-blue-date'), label)
+      } else if (day === 25) {
+        assert.ok(marker.classList.contains('kr-red-date'), label)
+        assert.ok(!marker.classList.contains('kr-blue-date'), label)
+      } else if (sundays.has(day)) {
+        assert.ok(marker.classList.contains('kr-red-date'), label)
+        assert.ok(!marker.classList.contains('kr-blue-date'), label)
+        if (view === 'section') assert.ok(weekdayLabel?.classList.contains('kr-red-date'), label)
+      }
+    }
+  }
+
+  const headers = [...doc.querySelectorAll('main > aside .grid.grid-cols-7 > span')]
+  assert.equal(headers.length, 7)
+  assert.ok(headers[6]?.classList.contains('kr-blue-date'))
+  assert.ok(headers[0]?.classList.contains('kr-red-date'))
+})
+
 test('재접속과 같은 주의 자정에도 오늘만 이동하고 선택한 일요일은 빨간색으로 남는다', async () => {
   mock.timers.setTime(Date.parse('2026-12-13T08:00:00+09:00'))
   await render(13, false)
@@ -102,4 +139,17 @@ test('선택한 성탄절은 공휴일 설정에 따라 글자색만 바뀌고 �
   checkMarkers(24, 25)
   await render(25, false)
   checkMarkers(24, 25, { showHolidays: false })
+})
+
+test('음력 달력 설정을 켜면 날짜 아래에 음력 날짜를 함께 보여 준다', async () => {
+  await act(async () => updatePreference('lunarCalendar', true))
+  await render(15)
+  const aside = doc.querySelector('aside')!
+  const day = doc.querySelector('section')!
+  // 2026년 12월 15일은 음력 11월 7일이에요.
+  assert.match(aside.textContent ?? '', /음 11\.7/)
+  assert.match(day.textContent ?? '', /음 11\.7/)
+  const selected = [...doc.querySelectorAll('button[aria-label]')]
+    .find(button => button.getAttribute('aria-label')?.includes('12월 15일'))
+  assert.match(selected?.getAttribute('aria-label') ?? '', /음력 11월 7일/)
 })
