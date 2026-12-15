@@ -28,7 +28,7 @@ import { readPlannerRoute } from './plannerLocation'
 import { CALENDAR_PATH, plannerUrl, type PlannerRoute } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
-import type { CompletionResult, MonthData, Schedule, SpoonStatus, Team, TeamMonth } from './types'
+import type { CompletionResult, LabelList, MonthData, Schedule, SpoonStatus, Team, TeamMonth } from './types'
 import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
 // 아래 이름과 파일 이름을 나란히 보세요. MonthView는 월간, WeekTimeGrid는 주간, EventModal은 일정 입력 창이에요.
 import { CalendarTools } from './review/CalendarTools'
@@ -642,14 +642,15 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }, [searchOpen, drawerOpen, eventPopup, eventModalOpen, featurePanel])
 
   // 내 라벨. 팀 달력에서 일정을 만들 때도 이 라벨만 고를 수 있다 (남의 라벨 번호는 쓸 수 없다)
+  // 날짜 패널과 같은 목록(choices)을 써서 일정 창에도 '기타'가 나오고, 날짜 라벨의 번호와도 맞아요.
+  const choices = useMemo(() => calendarLabels(personal), [personal])
   const personalCategories = useMemo<CalendarCategoryConfig[]>(
-    () => (personal?.labels ?? []).map(categoryFromLabel),
-    [personal]
+    () => choices.labels.map(categoryFromLabel),
+    [choices]
   )
 
   // useMemo는 아래 [ ] 안의 입력들이 그대로면 지난 계산 결과를 다시 쓸 수 있게 해요.
   // 개인 보기에서는 내 라벨만, 팀 보기에서는 여러 사람의 라벨을 모아 표시용 선택지로 바꿔요.
-  const choices = useMemo(() => calendarLabels(personal), [personal])
   const categories = useMemo<CalendarCategoryConfig[]>(() => {
     if (scope === 'team') {
       if (!teamMonth) return []
@@ -1069,6 +1070,20 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const current = personal?.dayLabels.find(d => d.date === date)
     const change = dayLabelChange(date, current, id, other)
     return api<unknown>(change.method, change.path, change.body)
+  }
+
+  // '기타' 칸에 적은 이름과 색으로 내 라벨을 새로 만들어요. 답에 든 새 목록을 바로 반영해 창을 닫지 않고도 고를 수 있어요.
+  async function handleCreateLabel(value: DayCustomization): Promise<number | string> {
+    const before = new Set(personal?.labels.map((label) => label.id))
+    const result = await api<LabelList>('POST', '/api/labels', { name: value.customName, color: value.customColor })
+    if (!result.ok || result.data === null) return result.message
+    const labels = result.data.labels
+    // 번호는 늘 커지므로, 처음 보는 라벨 가운데 번호가 가장 큰 것이 방금 만든 라벨이에요.
+    const created = labels.filter((label) => !before.has(label.id)).sort((a, b) => b.id - a.id)[0]
+    if (!created) return '라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.'
+    setPersonal((prev) => prev && { ...prev, labels: labels.map(({ id, name, color }) => ({ id, name, color })) })
+    setToastMessage(`'${created.name}' 라벨을 추가했어요. 완료 보상은 ${created.spoonReward}스푼이에요.`)
+    return created.id
   }
 
   async function handlePickLabel(categoryId: string, other?: DayCustomization) {
@@ -1951,6 +1966,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             dayLabels={scope === 'personal' ? choices.dayLabels : []}
             dayLabelId={dayLabelId}
             onPickLabel={handlePickLabel}
+            onCreateLabel={handleCreateLabel}
             teamDayLabels={teamDayLabels}
           />
         )}
@@ -2088,6 +2104,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           void reloadAfterChange()
         }}
         onSave={handleSaveEvent}
+        onCreateLabel={handleCreateLabel}
       />
 
       {/* 할 일 창은 별도의 handleSaveTask로 연결돼요. 캘린더의 일정 저장 요청과 나란히 비교해 보세요. */}

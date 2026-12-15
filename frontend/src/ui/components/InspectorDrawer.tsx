@@ -15,7 +15,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import type { DayLabel, SpoonStatus } from '../../types';
 import { labelTheme } from '../data/calendarConfig';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
-import { OtherLabelEditor } from './OtherLabelEditor';
+import { OtherLabelEditor, type CreateLabel } from './OtherLabelEditor';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import SpoonStatusBar from '../../SpoonStatusBar';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
@@ -73,6 +73,7 @@ interface InspectorDrawerProps {
   dayLabelId?: string | null;
   dayLabels?: DayLabel[];
   onPickLabel?: (categoryId: string, other?: OtherLabel) => void;
+  onCreateLabel?: CreateLabel;
   /** 팀 달력: 고른 날짜에 팀원마다 붙인 라벨 (읽기만) */
   teamDayLabels?: {
     userId: number;
@@ -95,11 +96,12 @@ function useDraftWarning(dirty: boolean) {
 }
 
 // 날짜를 key로 사용해 다른 날로 이동하면 저장하지 않은 초안만 지워요.
-function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
+function DateLabelPicker({ categories, day, dayLabelId, onPickLabel, onCreateLabel }: {
   categories: CalendarCategoryConfig[];
   day?: DayLabel;
   dayLabelId: string | null;
   onPickLabel: NonNullable<InspectorDrawerProps['onPickLabel']>;
+  onCreateLabel?: CreateLabel;
 }) {
   const [draft, setDraft] = useState<OtherLabel | null>(null);
   const original = OtherLabelEditor.draft(day);
@@ -138,6 +140,11 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
       </div>
       {draft ? (
         <OtherLabelEditor value={draft} onChange={setDraft} onCancel={() => setDraft(null)}
+          onCreateLabel={onCreateLabel && (async value => {
+            const result = await onCreateLabel(value);
+            if (typeof result === 'number') setDraft(null);
+            return result;
+          })}
           onApply={value => { onPickLabel('-1', value); setDraft(null); }}
           onRemove={savedOther && dayLabelId ? () => { onPickLabel(dayLabelId); setDraft(null); } : undefined} />
       ) : (
@@ -178,6 +185,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   dayLabelId = null,
   dayLabels,
   onPickLabel,
+  onCreateLabel,
   teamDayLabels = [],
 }) => {
   // useState로 고정 메모를 편집 중인지, 임시로 어떤 글을 쓰고 있는지 기억해요. 저장한 값과 분리해 둬야 입력을 바로 바꾸지 않아도 돼요.
@@ -478,7 +486,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       {!readOnly && spoonStatus && <SpoonStatusBar status={spoonStatus} />}
 
       {!readOnly && onPickLabel && categories.length > 0 && (
-        <DateLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel}
+        <DateLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel} onCreateLabel={onCreateLabel}
           day={day} dayLabelId={dayLabelId ?? day?.labelId.toString() ?? null} />
       )}
 

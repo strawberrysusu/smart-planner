@@ -25,7 +25,7 @@ import { previewRepeat, weekdayOf, type Frequency, type RepeatDraft } from '../u
 import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel } from '../../types';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
-import { OtherLabelEditor } from './OtherLabelEditor';
+import { OtherLabelEditor, type CreateLabel } from './OtherLabelEditor';
 
 // 부모 화면에서 받는 재료와 동작을 props라고 해요. initialEvent가 없으면 추가, 있으면 수정이에요.
 // ?가 있는 값은 생략할 수 있어요. CalendarEvent는 ../types/calendar.ts에서 정한 일정 한 건의 모양이에요.
@@ -42,6 +42,7 @@ interface EventModalProps {
   defaultCalendarId?: string | null;
   onClose: () => void;
   onBatchChanged?: (message: string) => void;
+  onCreateLabel?: CreateLabel;
   // 새 일정은 아직 번호(id)가 없어서 Omit으로 그 칸을 뺐어요. 기존 번호와 날짜 라벨을 눌렀는지는 따로 넘겨요.
   // 결과가 바로 올 수도, 서버가 답한 뒤 Promise로 돌아올 수도 있어요. false면 입력 창을 유지해요.
   onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | string | void>;
@@ -347,7 +348,15 @@ function EventForm(props: EventModalProps) {
                 })}
               </div>
               {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
-                onCancel={() => change({ other: null })} />}
+                onCancel={() => change({ other: null })}
+                onCreateLabel={props.onCreateLabel && (async value => {
+                  // 새로 만든 라벨은 바로 이 일정에 붙여요. 날짜 라벨은 바꾸지 않아요.
+                  const result = await props.onCreateLabel!(value);
+                  if (typeof result === 'number' && active.current) {
+                    setFields(prev => ({ ...prev, other: null, labelIds: [...prev.labelIds, result] }));
+                  }
+                  return result;
+                })} />}
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.
               </p>
