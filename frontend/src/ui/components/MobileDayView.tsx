@@ -20,6 +20,7 @@ import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
 import { useSeoulClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { lunarDateFor } from '../../lunarCalendar';
 
 // props는 이 화면을 불러낸 쪽에서 넘겨준 값과 함수예요. 예를 들어 (iso: string) => void는
 // '2026-12-12' 같은 글자를 받아 실행하고 결과값은 돌려줄 필요가 없다는 뜻이에요.
@@ -62,6 +63,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
 }) => {
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
+  const showLunar = preferences.lunarCalendar;
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay } = useSeoulClock();
   // useRef는 실제 화면에 만들어진 요소를 가리킬 수 있어요. 아래 ref={scrollRef}인 시간표를 찾으면 연결점이 보여요.
@@ -102,7 +104,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             const day = getCalendarDay(iso, showHolidays);
             const { holiday } = day;
             const toneClass = dateToneClass(day, saturdayBlue);
-            const dateLabel = `${formatFullDate(iso)}${holiday ? ` · ${holiday}` : ''}`;
+            const lunar = showLunar ? lunarDateFor(iso) : null;
+            const dateLabel = [formatFullDate(iso), lunar?.fullLabel, holiday].filter(Boolean).join(' · ');
             // 선택일은 눌림 상태(aria-pressed), 오늘은 현재 날짜(aria-current)로 표시해요. 오늘과 선택일은 다를 수 있어요.
             const isActive = iso === selectedDate;
             const isDayToday = iso === today;
@@ -147,6 +150,12 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 >
                   {d.getDate()}
                 </span>
+                {lunar && (
+                  <span aria-hidden="true" title={lunar.fullLabel}
+                    className="font-label text-[0.5rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    음 {lunar.label}
+                  </span>
+                )}
                 <div className="w-7 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}

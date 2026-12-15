@@ -22,6 +22,7 @@ import { letterLimit } from './letters'
 import { findOrphans, mergeList, mergeQuestion, practiceSummary, readOrphan, type Orphan } from './practice'
 import { newRequestId } from './requestIds'
 import type { InterviewData, InterviewQuestion } from './types'
+import BackLink from './ui/components/BackLink'
 
 // 현재 회원이 탭에 맡겨 둔 '지워진 질문에 쓰던 글'을 읽어요.
 function storedOrphans(meId: number | null): Orphan[] {
@@ -39,12 +40,14 @@ function storedOrphans(meId: number | null): Orphan[] {
 type Props = {
   onBack: () => void
   backLabel?: string
+  /** 설정 모달처럼 바깥 창이 제목과 뒤로 가기를 이미 그릴 때는 화면 머리를 숨겨요. */
+  embedded?: boolean
 }
 
 // 면접 연습 (메뉴 > 면접 연습). AI 없이 혼자 연습하는 쉬운 판이다.
 // 질문 목록에서 하나를 누르면 그 자리에 연습 칸(InterviewPractice)이 펼쳐진다: 시간을 재며 말해 보고, 답을 적어 둔다.
 // 처음 쓰는 사람에게는 서버가 내 상황(취업 준비 중, 대학생 ...)의 기본 질문을 한 번 복사해 준다. 질문은 더하고 지울 수 있다
-function InterviewPage({ onBack, backLabel = '메뉴' }: Props) {
+function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props) {
   // React의 useState는 현재 값과 바꾸는 함수를 돌려줘요. data가 null이면 목록을 아직 모르는
   // 상태예요. 목록은 받았지만 비어 있을 때는 질문을 추가하라는 안내가 떠요.
   const [data, setData] = useState<InterviewData | null>(null)
@@ -310,14 +313,14 @@ function InterviewPage({ onBack, backLabel = '메뉴' }: Props) {
   // 앞쪽 질문을 지워도 다른 질문의 답이나 시계가 섞이지 않아요. onClick으로 누를 때 할 일을 정해요.
   return (
     <>
-      <div className="page-head">
-        <div className="page-head-stack">
-          <button type="button" autoFocus className="back-link" onClick={() => canLeave() && onBack()}>
-            {backLabel}
-          </button>
-          <h1>면접 연습</h1>
+      {!embedded && (
+        <div className="page-head">
+          <div className="page-head-stack">
+            <BackLink onClick={() => canLeave() && onBack()} label={backLabel} autoFocus />
+            <h1>면접 연습</h1>
+          </div>
         </div>
-      </div>
+      )}
       <p className="sub">질문을 눌러 시간을 재며 소리 내어 답해 보세요. 답을 글로 적어 두면 다음에 다시 볼 수 있어요.</p>
 
       {loadError !== '' && (

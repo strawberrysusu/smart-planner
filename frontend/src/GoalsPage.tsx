@@ -19,6 +19,7 @@ import { dDayKind, dDayText, goalDateText, msUntilNextSeoulMidnight, sortGoals }
 import { seoulTodayNow } from './koreaTime'
 import { letterLimit } from './letters'
 import type { Goal, GoalList } from './types'
+import BackLink from './ui/components/BackLink'
 
 // 이 화면을 연 쪽에서 닫는 방법을 넘겨줘요. onBack은 매개변수 없이 호출하는 함수예요.
 type Props = {
@@ -182,9 +183,7 @@ function GoalsPage({ onBack }: Props) {
     <>
       <div className="page-head">
         <div className="page-head-stack">
-          <button type="button" className="back-link" onClick={onBack}>
-            메뉴
-          </button>
+          <BackLink onClick={onBack} label="메뉴" />
           <h1>목표</h1>
         </div>
       </div>

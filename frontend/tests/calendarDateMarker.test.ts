@@ -140,3 +140,16 @@ test('선택한 성탄절은 공휴일 설정에 따라 글자색만 바뀌고 �
   await render(25, false)
   checkMarkers(24, 25, { showHolidays: false })
 })
+
+test('음력 달력 설정을 켜면 날짜 아래에 음력 날짜를 함께 보여 준다', async () => {
+  await act(async () => updatePreference('lunarCalendar', true))
+  await render(15)
+  const aside = doc.querySelector('aside')!
+  const day = doc.querySelector('section')!
+  // 2026년 12월 15일은 음력 11월 7일이에요.
+  assert.match(aside.textContent ?? '', /음 11\.7/)
+  assert.match(day.textContent ?? '', /음 11\.7/)
+  const selected = [...doc.querySelectorAll('button[aria-label]')]
+    .find(button => button.getAttribute('aria-label')?.includes('12월 15일'))
+  assert.match(selected?.getAttribute('aria-label') ?? '', /음력 11월 7일/)
+})

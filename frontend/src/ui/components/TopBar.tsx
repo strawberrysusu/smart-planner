@@ -621,7 +621,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </button>
 
-        {/* 프로필 한 글자를 누르면 하루 목표와 설정 등을 볼 수 있는 창이 열려요. */}
+        {/* 프로필 한 글자를 누르면 하루 목표와 계정 설정 등을 볼 수 있는 창이 열려요. */}
         <button
           type="button"
           onClick={onOpenProfile}

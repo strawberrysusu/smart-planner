@@ -32,6 +32,7 @@ import { categoryFromLabel, memberFromUser, NO_LABEL_CATEGORY } from './ui/data/
 import { labelOn, makeEvent } from './ui/data/serverEvents'
 import { slicesForDay } from './ui/utils/eventDay'
 import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
+import BackLink from './ui/components/BackLink'
 // 같은 파일에서 도구를 여러 개 꺼낼 때 중괄호 안에 필요한 이름을 나열해요. 아래는 날짜·색·하루 부담 표시용이에요.
 import {
   calculateDaySpoons,
@@ -111,11 +112,14 @@ function TeamPage({
   showHolidays = true,
   dailyCapacity = 10,
   onAddEvent,
+  onBack,
 }: {
   meId: number
   showHolidays?: boolean
   dailyCapacity?: number
   onAddEvent: (date: string) => void
+  /** 기능 창을 닫는 동작이에요. 넘기면 팀 제목 위에 뒤로 가기 버튼을 그려요. */
+  onBack?: () => void
 }) {
   // 내 팀. undefined = 확인 중이거나 확인하지 못함, null = 팀 없음
   // 서버 확인 전부터 가입 양식을 띄우지 않으려면 "아직 모름"과 "정말 팀 없음"을 구분해야 해요.
@@ -280,7 +284,10 @@ function TeamPage({
     return (
       <>
         <div className="page-head">
-          <h1>팀</h1>
+          <div className="page-head-stack">
+            {onBack && <BackLink onClick={onBack} label="메뉴" />}
+            <h1>팀</h1>
+          </div>
         </div>
         {failure === null ? (
           <p className="sub">불러오는 중...</p>
@@ -303,7 +310,7 @@ function TeamPage({
     return (
       <>
         {noticeBox}
-        <NoTeam onJoined={applyTeam} onTeamChanged={teamChanged} />
+        <NoTeam onJoined={applyTeam} onTeamChanged={teamChanged} onBack={onBack} />
       </>
     )
   }
@@ -363,6 +370,13 @@ function TeamPage({
   return (
     <>
       {noticeBox}
+      {/* 팀이 있을 때도 제목 위쪽 같은 자리에서 뒤로 갈 수 있게 해요. */}
+      <div className="page-head">
+        <div className="page-head-stack">
+          {onBack && <BackLink onClick={onBack} label="메뉴" />}
+          <h1>팀</h1>
+        </div>
+      </div>
       {/* key: 다른 팀이 되면 팀 캘린더를 새로 만든다 (예전 팀의 달력이 새 팀 이름 아래에 남지 않게) */}
       <TeamCalendar
         key={team.id}
@@ -384,10 +398,12 @@ function TeamPage({
 type NoTeamProps = {
   onJoined: (team: Team) => void
   onTeamChanged: (reason: string) => void // 다른 화면에서 이미 팀에 들어간 것을 알았을 때
+  /** 팀 화면을 닫는 동작이에요. 넘기면 제목 위에 뒤로 가기 버튼을 그려요. */
+  onBack?: () => void
 }
 
 // 팀 이름과 초대 코드는 서로 다른 입력이에요. 처리 중 표시와 실패 설명은 함께 써요.
-function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
+function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -430,7 +446,10 @@ function NoTeam({ onJoined, onTeamChanged }: NoTeamProps) {
   return (
     <>
       <div className="page-head">
-        <h1>팀</h1>
+        <div className="page-head-stack">
+          {onBack && <BackLink onClick={onBack} label="메뉴" />}
+          <h1>팀</h1>
+        </div>
       </div>
       <p className="sub">팀을 만들면 초대 코드가 생겨요. 코드를 받은 친구가 들어오면 서로의 달력을 같이 볼 수 있어요.</p>
       {/* 들어가기 전에 무엇이 보이는지 분명히 알려 준다 (지난 일정도 보인다) */}

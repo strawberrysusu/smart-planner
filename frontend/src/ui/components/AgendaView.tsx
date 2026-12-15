@@ -6,6 +6,7 @@ import type { CalendarEvent, MemberConfig } from '../types/calendar'
 import { agendaInProgress, monthAgenda, nextAgendaSlice } from '../utils/agenda'
 import { lastCalendarDay } from '../utils/calendarBands'
 import { formatEventSchedule, formatSliceTime, formatYearMonth, getEventColorClasses, getPrimaryMemberConfig } from '../utils/calendarUtils'
+import { lunarDateFor } from '../../lunarCalendar'
 import { minuteClock, type EventDaySlice } from '../utils/eventDay'
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu'
 import { useSeoulClock } from './useSeoulClock'
@@ -45,6 +46,7 @@ export function AgendaView({
 }: AgendaViewProps) {
   const { preferences } = useSettingsPreferences()
   const saturdayBlue = preferences.saturdayBlue
+  const showLunar = preferences.lunarCalendar
   const clock = useSeoulClock()
   const today = todayOverride ?? clock.date
   const month = selectedDate.slice(0, 7)
@@ -121,14 +123,16 @@ export function AgendaView({
             const toneClass = isRed ? 'kr-red-date' : isBlue ? 'kr-blue-date' : ''
             const filledToneClass = isRed ? 'kr-red-date-filled' : isBlue ? 'kr-blue-date-filled' : ''
             const date = koreanDate(iso)
+            const lunar = showLunar ? lunarDateFor(iso) : null
+            const dateLabel = [date, lunar?.fullLabel].filter(Boolean).join(', ')
             const isToday = iso === today
             const selected = iso === selectedDate
             return (
-              <section key={iso} ref={iso === anchorDate ? anchor : null} aria-label={date}
+              <section key={iso} ref={iso === anchorDate ? anchor : null} aria-label={dateLabel}
                 className="border-b border-light-outline-variant/70 dark:border-dark-outline-variant last:border-0 pb-3 pt-2 @2xl:grid @2xl:grid-cols-[11rem_minmax(0,1fr)] @2xl:gap-4 @2xl:py-4">
                 <div className="flex items-start justify-between gap-1">
                   <h3 className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 pb-1">
-                    <button type="button" ref={index === 0 ? firstButton : null} aria-label={date}
+                    <button type="button" ref={index === 0 ? firstButton : null} aria-label={dateLabel}
                       aria-pressed={selected} aria-current={isToday ? 'date' : undefined} onClick={() => onSelectDate(iso)}
                       className={`flex min-h-11 items-center gap-2 rounded-full pr-1 text-xs font-semibold ${toneClass || muted}`}>
                       <span className={`grid size-9 place-items-center rounded-full text-lg tabular-nums ${isToday
@@ -138,6 +142,7 @@ export function AgendaView({
                         {Number(iso.slice(8))}
                       </span>
                       {date.split(' ').at(-1)}
+                      {lunar && <span title={lunar.fullLabel} className={`font-normal tabular-nums ${muted}`}>음 {lunar.label}</span>}
                       {isToday && <span>오늘</span>}
                     </button>
                     {holiday && <span className="kr-red-date text-xs">{holiday}</span>}

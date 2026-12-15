@@ -20,6 +20,7 @@ import { useSeoulToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, getWeekdayLabels } from '../utils/calendarUtils';
 import { weekColumnWeekday } from '../../weekStart';
+import { lunarDateFor } from '../../lunarCalendar';
 import { isArchived } from '../utils/taskArchive';
 import { PentaskHomeButton } from './PentaskLogo';
 
@@ -57,7 +58,7 @@ interface SidebarContentProps {
   calendarScope?: 'personal' | 'team';
   teamName?: string | null;
   onChangeScope?: (scope: 'personal' | 'team') => void;
-  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'settings') => void;
+  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend') => void;
   /** 팀 달력: 내 일정 / 팀원 일정을 따로 켜고 끈다 */
   showMyEvents?: boolean;
   showTeamEvents?: boolean;
@@ -112,6 +113,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 }) => {
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
+  const showLunar = preferences.lunarCalendar;
   const today = useSeoulToday();
   // 화살표로 다른 달을 볼 때만 어느 선택일에서 출발했는지(from)와 보고 있는 달(anchor)을 기억해요.
   // 큰 달력의 선택일이 바뀌면 미리 보기를 끝내요. 그 뒤 원래 날짜로 돌아와도 예전 달이 튀어나오지 않아요.
@@ -272,7 +274,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               const colIdx = idx % 7;
               const day = getCalendarDay(cell.iso, showHolidays);
               const { holiday } = day;
-              const dateLabel = formatMonthDay(cell.iso) + (holiday ? `, ${holiday}` : '');
+              const lunar = showLunar ? lunarDateFor(cell.iso) : null;
+              const dateLabel = [formatMonthDay(cell.iso), lunar?.fullLabel, holiday].filter(Boolean).join(', ');
               const toneClass = dateToneClass(day, saturdayBlue, isToday);
               const hasTone = dateToneClass(day, saturdayBlue) !== '';
 
@@ -285,7 +288,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               }
 
               return (
-                <div key={cell.iso} className={`flex items-center justify-center ${weekBg}`}>
+                <div key={cell.iso} className={`flex flex-col items-center justify-center py-0.5 ${weekBg}`}>
                   <button
                     type="button"
                     onClick={() => {
@@ -293,7 +296,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       onCloseDrawer?.();
                     }}
                     aria-label={dateLabel}
-                    title={holiday ? dateLabel : undefined}
+                    title={holiday || lunar ? dateLabel : undefined}
                     aria-pressed={isSelected}
                     aria-current={isToday ? 'date' : undefined}
                     className={`w-7 h-7 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
@@ -308,6 +311,16 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   >
                     {cell.dayNum}
                   </button>
+                  {lunar && (
+                    <span aria-hidden="true" title={lunar.fullLabel}
+                      className={`font-label text-[0.5rem] leading-none tabular-nums ${
+                        cell.inMonth
+                          ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                          : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50'
+                      }`}>
+                      음 {lunar.label}
+                    </span>
+                  )}
                 </div>
               );
             })}
@@ -365,7 +378,6 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 ['goals', '목표', 'flag'],
                 ['team', '팀 관리', 'group_add'],
                 ['recommend', '추천', 'casino'],
-                ['settings', '설정', 'settings'],
               ] as const
             ).map(([panel, label, icon]) => (
               <button

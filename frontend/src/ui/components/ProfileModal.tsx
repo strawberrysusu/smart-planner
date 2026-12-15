@@ -2,7 +2,7 @@
 // 윗줄의 프로필 버튼을 눌렀을 때 열리는 창이에요. 이름과 라벨을 보고 화면 설정을 바꿀 수 있어요.
 // 예를 들어 하루 기준량 조절 막대를 10에서 12로 옮기면 onChangeDailyCapacity가 12를 부모에게 전달해요.
 // PlannerApp.tsx는 같은 일정을 새 기준량으로 다시 계산하고 설정을 이 브라우저에 보관해요.
-// 계정 정보나 실제 라벨을 고치려면 아래 목록의 '설정'을 통해 SettingsPage.tsx로 이어져요.
+// 계정 정보나 실제 라벨을 고치려면 아래의 '계정 설정'을 눌러 SettingsPage.tsx의 설정 창을 열어요.
 
 import React from 'react';
 import { ScheduleAccountHelp } from './ScheduleAccountHelp';
@@ -21,18 +21,19 @@ interface ProfileModalProps {
   email?: string;
   teamName?: string | null;
   categories?: CalendarCategoryConfig[];
-  onOpenPanel?: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'settings') => void;
+  onOpenPanel?: (panel: 'team' | 'goals' | 'interview' | 'recommend') => void;
+  onOpenSettings?: () => void;
   onLogout?: () => void;
 }
 
 // 버튼마다 달라지는 정보만 배열에 모았어요. panel은 프로그램에서 구별하는 글자, label은 화면에 표시할 글자예요.
-// 아래의 map에서 이 목록으로 팀·목표·면접·추천·설정 다섯 버튼을 한꺼번에 만들어요.
-const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend' | 'settings'; label: string; icon: string; hint: string }[] = [
+// 아래의 map에서 이 목록으로 팀·목표·면접·추천 네 버튼을 한꺼번에 만들어요.
+// 계정 설정은 이 목록 위에 따로 두어 사용자 아이콘에서 가장 먼저 찾기 쉽게 해요.
+const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend'; label: string; icon: string; hint: string }[] = [
   { panel: 'team', label: '팀', icon: 'groups', hint: '팀 만들기·초대 코드·팀원 보기' },
   { panel: 'goals', label: '목표', icon: 'flag', hint: 'D-day 목표와 달성 체크' },
   { panel: 'interview', label: '면접 연습', icon: 'record_voice_over', hint: '질문에 답하고 시간 재기' },
   { panel: 'recommend', label: '추천', icon: 'casino', hint: '룰렛으로 메뉴와 할 일 고르기' },
-  { panel: 'settings', label: '설정', icon: 'settings', hint: '닉네임·라벨·알림 바꾸기' },
 ];
 
 // 중괄호로 받은 값들을 꺼내고 필요하면 기본값을 써요. 예를 들어 categories를 생략하면 빈 배열 []이 돼요.
@@ -48,6 +49,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   teamName = null,
   categories = [],
   onOpenPanel,
+  onOpenSettings,
   onLogout,
 }) => {
   // 닫혀 있을 때는 null을 반환해 아무것도 그리지 않아요. 창 안쪽은 클릭이 배경까지 전달되지 않게 막아요.
@@ -92,6 +94,31 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         </div>
 
         {onLogout && email && <ScheduleAccountHelp email={email} onLogout={onLogout} />}
+
+        {/* 상단의 사용자 아이콘을 누르면 이 창이 먼저 열리고, 여기서 계정 설정 창으로 이어져요. */}
+        {onOpenSettings && (
+          <button
+            type="button"
+            onClick={() => {
+              onOpenSettings();
+              onClose();
+            }}
+            className="w-full rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low px-3 py-2.5 flex items-center gap-3 text-left hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+          >
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-light-surface-container dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+              <span className="material-symbols-outlined text-[18px]">manage_accounts</span>
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">계정 설정</span>
+              <span className="truncate font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                닉네임·비밀번호·달력·알림·라벨
+              </span>
+            </span>
+            <span className="material-symbols-outlined shrink-0 text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+              chevron_right
+            </span>
+          </button>
+        )}
 
         {/* 하루 스푼 목표는 계획한 부담을 비교하는 기준이에요. 현재 입력 범위는 6부터 16까지 한 칸씩이에요. */}
         {/* 하루 스푼 목표 */}

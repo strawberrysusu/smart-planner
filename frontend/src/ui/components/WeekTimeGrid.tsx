@@ -23,6 +23,7 @@ import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
 import { useSeoulClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { lunarDateFor } from '../../lunarCalendar';
 
 // 부모에게서 받는 입력의 모양이에요. props 이름이 on으로 시작하면 보통 클릭 등 특정 순간에 실행할 함수예요.
 // events는 받은 일정 목록, visibleLayers는 집중·협업·회복을 보일지 정한 표예요.
@@ -65,6 +66,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
 }) => {
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
+  const showLunar = preferences.lunarCalendar;
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay } = useSeoulClock();
   const weekDates = getWeekDates(selectedDate, preferences.weekStartsOn);
@@ -141,7 +143,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               const { holiday } = day;
               const toneClass = dateToneClass(day, saturdayBlue);
               const badge = badges.get(iso);
-              const dateLabel = [formatFullDate(iso), holiday, badge?.name].filter(Boolean).join(' · ');
+              const lunar = showLunar ? lunarDateFor(iso) : null;
+              const dateLabel = [formatFullDate(iso), lunar?.fullLabel, holiday, badge?.name].filter(Boolean).join(' · ');
               const dayNum = d.getDate();
               const dayLabel = WEEKDAY_LABELS[d.getDay()];
               const isToday = iso === today;
@@ -199,6 +202,12 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       {dayNum}
                     </span>
                   </div>
+                  {lunar && (
+                    <span aria-hidden="true" title={lunar.fullLabel}
+                      className="font-label text-[0.5rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      음 {lunar.label}
+                    </span>
+                  )}
 
                   <div className="w-full max-w-[68px] lg:max-w-[84px] flex items-center gap-1 lg:gap-1.5">
                     <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">

@@ -19,6 +19,7 @@ import { useSeoulToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, getWeekdayLabels } from '../utils/calendarUtils';
 import { weekColumnWeekday } from '../../weekStart';
+import { lunarDateFor } from '../../lunarCalendar';
 
 // Props는 달력을 이곳에 그려 달라고 부탁한 화면이 넘겨주는 값이에요. []는 여러 항목을 담은 배열, ?는 생략 가능을 뜻해요.
 // (iso: string) => void는 날짜 글자를 받아 실행하는 함수예요. 예를 들어 '2026-12-12'를 넘길 수 있어요.
@@ -60,6 +61,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
 }) => {
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
+  const showLunar = preferences.lunarCalendar;
   const media = React.useMemo(() => typeof window === 'undefined' ? null : window.matchMedia('(max-width: 767px)'), []);
   const [compact, setCompact] = React.useState(media?.matches ?? false);
   React.useEffect(() => {
@@ -126,7 +128,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
               const day = getCalendarDay(cell.iso, showHolidays);
               const { holiday } = day;
               const badge = badges.get(cell.iso);
-              const dateLabel = [formatFullDate(cell.iso), holiday, badge?.name].filter(Boolean).join(', ');
+              const lunar = showLunar ? lunarDateFor(cell.iso) : null;
+              const dateLabel = [formatFullDate(cell.iso), lunar?.fullLabel, holiday, badge?.name].filter(Boolean).join(', ');
               // slicesForDay가 시간 순서에 맞춰 종일 일정부터 모아 줘요. 그날 마감인 할 일은 아래 부담 계산에도 반영해요.
               const dayEvents = slicesForDay(events, cell.iso);
               const occupied = bands.filter(b => b.first <= idx && idx <= b.last);
@@ -173,27 +176,36 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   <div className="min-w-0 px-1 pt-1 max-sm:px-0.5">
                     <div className="flex max-md:flex-wrap items-center justify-between gap-1 max-md:gap-0.5">
                       {/* 날짜 버튼 클릭을 바깥 칸으로 전달하지 않도록 stopPropagation을 써요. 같은 클릭으로 날짜 선택이 두 번 불리지 않게 해요.
-                          aria-current는 실제 오늘, aria-pressed는 선택 상태를 화면 읽기 도구에 알려 줘요. */}
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onSelectDate(cell.iso);
-                        }}
-                        aria-label={dateLabel}
-                        title={holiday ? dateLabel : undefined}
-                        aria-pressed={isSelected}
-                        aria-current={isToday ? 'date' : undefined}
-                        className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
-                          isToday
-                            ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                            : isSelected
-                              ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface'
-                              : 'text-light-on-surface dark:text-dark-on-surface'
-                        } ${dateToneClass(day, saturdayBlue, isToday)}`}
-                      >
-                        {cell.dayNum}
-                      </button>
+                          aria-current는 실제 오늘, aria-pressed는 선택 상태를 화면 읽기 도구에 알려 줘요.
+                          음력 설정을 켜면 날짜 숫자 아래에 음력 날짜를 함께 보여 줘요. */}
+                      <div className="flex shrink-0 flex-col items-center">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectDate(cell.iso);
+                          }}
+                          aria-label={dateLabel}
+                          title={holiday || lunar ? dateLabel : undefined}
+                          aria-pressed={isSelected}
+                          aria-current={isToday ? 'date' : undefined}
+                          className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
+                            isToday
+                              ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                              : isSelected
+                                ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface'
+                                : 'text-light-on-surface dark:text-dark-on-surface'
+                          } ${dateToneClass(day, saturdayBlue, isToday)}`}
+                        >
+                          {cell.dayNum}
+                        </button>
+                        {lunar && (
+                          <span aria-hidden="true" title={lunar.fullLabel}
+                            className="mt-0.5 font-label text-[0.5rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            음 {lunar.label}
+                          </span>
+                        )}
+                      </div>
                       {holiday && (
                         <span aria-hidden="true" title={holiday} className="kr-red-date min-w-0 flex-1 truncate font-label text-[0.625rem]">
                           {holiday}
