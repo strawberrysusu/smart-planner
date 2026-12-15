@@ -1,0 +1,60 @@
+// 상점 화면이 서버가 준 가격과 개수를 보여 주고, 답을 못 받은 구매를 두 번 보내지 않는지 확인해요.
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { act, createElement } from 'react'
+import { Window, type HTMLButtonElement } from 'happy-dom'
+import { createServer } from 'vite'
+import type { Shop } from '../src/types.ts'
+
+const win = new Window({ url: 'http://localhost/' })
+const doc = win.document
+Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
+const { createRoot } = await import('react-dom/client')
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const { default: ShopPage } = await vite.ssrLoadModule('/src/ShopPage.tsx')
+const root = createRoot(doc.body.appendChild(doc.createElement('div')))
+after(async () => {
+  await act(async () => root.unmount())
+  await vite.close()
+  await win.happyDOM.close()
+})
+
+const shop = (balance: number, water: number): Shop => ({
+  spoons: { balance, earnedThisWeek: 20, weeklyLimit: 50, earnedThisMonth: 20, monthlyLimit: 200 },
+  products: [{ item: 'WATER', price: 12, owned: water }, { item: 'NUTRIENT', price: 20, owned: 0 }],
+})
+
+test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 같은 번호로 다시 보낸다', async t => {
+  const sent: { item: string; requestId: string }[] = []
+  let fail = true
+  let agreed = false
+  Object.assign(win, { confirm: () => agreed })
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    if (init.method === 'GET') return Response.json(shop(19, 0))
+    sent.push(JSON.parse(String(init.body)))
+    if (fail) throw new TypeError('network')
+    return Response.json(shop(7, 1))
+  })
+  const balances: number[] = []
+  await act(async () => root.render(createElement(ShopPage, {
+    onBack() {}, onSpoonsChange: (spoons: Shop['spoons']) => balances.push(spoons.balance),
+  })))
+  const water = () => doc.querySelector<HTMLButtonElement>('button[aria-label="물 12스푼에 사기"]')!
+  assert.equal(doc.querySelector<HTMLButtonElement>('button[aria-label="영양제 20스푼에 사기"]')!.disabled, true)
+  assert.match(doc.body.textContent, /1개 모자라요/)
+  assert.match(doc.body.textContent, /아직 산 물건이 없어요/)
+
+  await act(async () => water().click())
+  assert.equal(sent.length, 0, '확인 창에서 취소하면 보내지 않는다')
+  agreed = true
+  await act(async () => water().click())
+  assert.ok(doc.querySelector('[role=alert]')!.textContent)
+  fail = false
+  await act(async () => water().click())
+  assert.equal(sent.length, 2)
+  assert.deepEqual(sent[0], sent[1])
+  assert.equal(doc.querySelector('[role=alert]'), null)
+  assert.match(doc.querySelector('[aria-labelledby=shop-owned-title]')!.textContent, /물1개/)
+  assert.deepEqual(balances, [7])
+  assert.equal(water().disabled, true)
+})

@@ -68,6 +68,14 @@ export type SpoonStatus = {
   monthlyLimit: number
 }
 
+// 상점에서 파는 물건의 이름표. 서버의 SpoonShopItem 과 같아요
+export type ShopItem = 'WATER' | 'NUTRIENT' | 'ACCESSORY_BASIC' | 'ACCESSORY_PREMIUM' | 'ACCESSORY_SPECIAL'
+
+export type Shop = {
+  spoons: SpoonStatus
+  products: { item: ShopItem; price: number; owned: number }[] // owned = 이번 달에 사서 아직 쓰지 않은 개수
+}
+
 // 일정 완료 버튼의 답
 export type CompletionResult = {
   schedule: Schedule

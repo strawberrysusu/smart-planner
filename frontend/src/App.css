@@ -1646,6 +1646,14 @@ a.menu-item {
   gap: 12px;
 }
 
+/* ========== 상점 ========== */
+
+/* 물건 목록은 목표 목록의 모양을 같이 써요 */
+.shop-balance {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ========== 알림 (오른쪽 위의 종 버튼) ========== */
 
 .bell {

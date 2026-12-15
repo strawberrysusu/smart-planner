@@ -163,7 +163,7 @@ for (const width of [1280, 916, 390]) {
     const start = items.findIndex(el => label(el).endsWith('새 일정'))
     assert.ok(start >= 0)
     assert.match(items[start + 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
-    const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
+    const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '상점', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + 2 + i]).endsWith(name), name))
     assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     const opener = menu.querySelector<HTMLElement>(settingsButton)
