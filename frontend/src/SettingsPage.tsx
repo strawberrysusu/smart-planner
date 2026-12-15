@@ -228,11 +228,6 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
           <span className="min-w-0 font-body text-body-md font-medium">{t.java}</span>
           <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">open_in_new</span>
         </a>
-        <a className={SETTINGS_ROW} href="/demo">
-          <span className={SETTINGS_ROW_ICON} aria-hidden="true">account_tree</span>
-          <span className="min-w-0 font-body text-body-md font-medium">{t.demo}</span>
-          <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
-        </a>
       </nav>
 
       <button type="button" className={SETTINGS_LOGOUT_ROW} onClick={onLogout}>

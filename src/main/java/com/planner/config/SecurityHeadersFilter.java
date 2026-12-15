@@ -30,8 +30,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     public static final String CONTENT_SECURITY_POLICY = contentPolicy(false);
     static final String GOOGLE_CONTENT_SECURITY_POLICY = contentPolicy(true);
     static final String STYLE_NONCE = SecurityHeadersFilter.class.getName() + ".styleNonce";
-    private static final Set<String> APP_PAGES = Set.of("/", "/index.html", "/calendar", "/calendar/", "/task", "/task/",
-            "/demo", "/demo/");
+    private static final Set<String> APP_PAGES = Set.of("/", "/index.html", "/calendar", "/calendar/", "/task", "/task/");
     // GIS 기본 버튼의 SVG <g>에 있는 clip-path 한 속성의 SHA-256. 로고 변경 시 공식 SDK로 다시 확인한다.
     private static final String GIS_LOGO_STYLE = "; style-src-attr 'unsafe-hashes' 'sha256-qhuPdMIyitsie5l+rVqi1rLMM5kKX8GH2i6ece7IvkY='";
     private static final SecureRandom RANDOM = new SecureRandom();
