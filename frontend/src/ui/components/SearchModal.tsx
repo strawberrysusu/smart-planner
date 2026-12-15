@@ -1,3 +1,5 @@
+import { storageZone, wallInstant, zonedClock } from '../utils/calendarTimeZone';
+import { useSettingsPreferences } from '../../settingsPreferences';
 // 이 파일 한눈에 보기: SearchModal.tsx
 // 상단 돋보기나 Ctrl+K(맥은 ⌘K)로 여는 검색 창이에요. '면접'을 정확히 어디서 찾는지 세 갈래로 나눠 보세요.
 // ① 일정·전체 기간은 서버의 /api/calendar/search에 제목·메모·장소나 날짜를 물어봐요. 한 번에 최대 20건을 요청해요.
@@ -136,7 +138,16 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   }, [wantsEvents, endpoint, invalidRange, retry]);
   // 답의 주소가 지금 검색 조건과 같을 때만 써요. 답을 기다리는 중, 결과가 0건인 경우, 실패를 구별해요.
   const response = wantsEvents && !invalidRange && reply?.key === endpoint ? reply : null;
+  const { timeZone } = useSettingsPreferences().preferences;
   const filteredEvents = response?.data?.items ?? [];
+  function displayHit(hit: SearchHit) {
+    if (hit.allDay || timeZone === storageZone) return hit;
+    const start = wallInstant(hit.date, hit.startTime, storageZone);
+    if (start === null) return hit;
+    const local = zonedClock(start, timeZone);
+    const date = local.slice(0, 10);
+    return { ...hit, date, startTime: local.slice(11, 16), matchDate: hit.matchDate === hit.date ? date : hit.matchDate };
+  }
   const loading = wantsEvents && !invalidRange && !response;
   const problem = wantsEvents && (invalidRange ? tr('종료일은 시작일보다 빠를 수 없습니다.') : response?.error);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -421,9 +432,11 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                 <span className="block font-title">{ev.title}</span><span className="block text-body-sm">{formatEventSchedule(ev)}{!ev.id.includes('-hidden-') && ' · ' + getCalendarLabel(ev)}</span>
                 {!ev.id.includes('-hidden-') && ev.notes && <span className="block truncate text-body-sm">{ev.notes}</span>}
               </button>)}
-              {filteredEvents.map((ev, index) => (
+              {filteredEvents.map((hit, index) => {
+                const ev = displayHit(hit);
+                return (
                 <button key={ev.id ?? 'masked-' + index} type="button"
-                  onClick={() => { onSelectResult(ev, calendar); onClose(); }}
+                  onClick={() => { onSelectResult({ ...hit, matchDate: ev.matchDate }, calendar); onClose(); }}
                   className="w-full px-4 py-3 text-left hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low flex items-start gap-3">
                   <span aria-hidden="true" className="material-symbols-outlined text-light-primary dark:text-dark-primary">{ev.id === null ? 'lock' : 'event'}</span>
                   <span className="flex-1 min-w-0">
@@ -433,7 +446,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                     </span>
                   </span>
                 </button>
-              ))}
+              ); })}
             </>
           )}
         </div>

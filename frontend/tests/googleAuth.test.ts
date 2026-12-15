@@ -150,8 +150,19 @@ test('이메일 로그인 중 Google 버튼을 제거하고 늦은 팝업 응답
   assert.deepEqual(loggedIn, [user])
 })
 
-for (const [language, locale] of [['ko-KR', 'ko'], ['en-US', 'en']]) {
-  test(`${language} 기본 버튼은 문서 스타일 nonce와 공식 large 규격을 사용한다`, async () => {
+for (const [language, locale, choices] of [
+  ['ko-KR', 'ko', []], ['en-US', 'en', []], ['ja-JP', 'ja', []], ['fr-FR', 'ko', []],
+  ['en-US', 'ko', ['ko']], ['en-US', 'ko', ['ja', 'ko']], ['en-US', 'ja', ['ja']], ['ko-KR', 'en', ['en']],
+] as const) {
+  test(`${language} 설정 ${choices.join('→') || '기본'} 버튼은 문서 스타일 nonce와 공식 large 규격을 사용한다`, async () => {
+    const { updatePreference, resetSettingsPreferencesForTest } = await server.ssrLoadModule('/src/settingsPreferences.ts')
+    updatePreference('weekNumbers', true)
+    const saved = () => JSON.parse(win.localStorage.getItem('smart-planner:settings:v1')!)
+    assert.equal(saved().language, undefined)
+    for (const choice of choices) await updatePreference('language', choice)
+    assert.equal(saved().language, choices.at(-1))
+    const restored = await server.ssrLoadModule('/src/settingsPreferences.ts?reload=' + language + choices.join('-'))
+    assert.equal(restored.selectedLanguage(), choices.at(-1))
     const entry = Object.assign(doc.createElement('script'), { nonce: 'test-document-style' })
     entry.type = 'module'
     entry.setAttribute('nonce', entry.nonce)
@@ -183,6 +194,7 @@ for (const [language, locale] of [['ko-KR', 'ko'], ['en-US', 'en']]) {
     } finally {
       doc.head.appendChild = append
       entry.remove()
+      resetSettingsPreferencesForTest()
       if (descriptor) Object.defineProperty(win.navigator, 'language', descriptor)
       else Reflect.deleteProperty(win.navigator, 'language')
     }

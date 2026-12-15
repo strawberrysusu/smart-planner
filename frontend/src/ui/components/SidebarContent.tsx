@@ -15,7 +15,7 @@ import React, { useMemo, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
 import { getCalendarDay } from '../../holidayStore';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
-import { useSeoulToday } from './useSeoulClock';
+import { useCalendarToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate } from '../utils/calendarUtils';
 import { isArchived } from '../utils/taskArchive';
@@ -109,7 +109,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   drawerCloseButton,
   isDrawer = false,
 }) => {
-  const today = useSeoulToday();
+  const today = useCalendarToday();
+  const selectCalendar = (scope: 'personal' | 'team') => {
+    onChangeScope?.(scope);
+    onCloseDrawer?.();
+  };
   // 화살표로 다른 달을 볼 때만 어느 선택일에서 출발했는지(from)와 보고 있는 달(anchor)을 기억해요.
   // 큰 달력의 선택일이 바뀌면 미리 보기를 끝내요. 그 뒤 원래 날짜로 돌아와도 예전 달이 튀어나오지 않아요.
   const [preview, setPreview] = useState<{ from: string; anchor: string } | null>(null);
@@ -309,7 +313,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           {/* 개인·팀이 바뀌면 부모가 조회할 주소를 고르게 돼요. aria-pressed는 어떤 버튼이 눌려 있는지 화면 읽기 도구에 알려 줘요. */}
           <button
             type="button"
-            onClick={() => onChangeScope?.('personal')}
+            onClick={() => selectCalendar('personal')}
             aria-pressed={calendarScope === 'personal'}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
               calendarScope === 'personal'
@@ -324,7 +328,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => onChangeScope?.('team')}
+            onClick={() => selectCalendar('team')}
             aria-pressed={calendarScope === 'team'}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
               calendarScope === 'team'

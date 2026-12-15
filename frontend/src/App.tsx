@@ -10,7 +10,7 @@
 // 예를 들어 첫 가입에 성공한 시점은 여전히 ②예요. 로그인 후 서버에서 받은 회원 정보가 있어야 ③으로 가요.
 // 관련 서버 파일은 auth/AuthController.java와 survey/SurveyController.java예요.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ACCOUNT_CHANGED,
   api,
@@ -25,18 +25,19 @@ import {
   type User,
 } from './api'
 import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts'
-import LoginForm from './LoginForm'
-import NotificationBell from './NotificationBell'
-import PlannerApp from './PlannerApp'
 import { watchUserActivity, whenFirstVisible } from './sessionActivity'
-import SignupForm from './SignupForm'
-import SurveyForm from './SurveyForm'
 import { ScheduleAccountHelp } from './ui/components/ScheduleAccountHelp'
 import './App.css'
-import LoginPreview from './LoginPreview'
 import './LoginLayout.css'
 import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
+
+const PlannerApp = lazy(() => import('./PlannerApp'))
+const SignupForm = lazy(() => import('./SignupForm'))
+const SurveyForm = lazy(() => import('./SurveyForm'))
+const LoginForm = lazy(() => import('./LoginForm'))
+const LoginPreview = lazy(() => import('./LoginPreview'))
+const NotificationBell = lazy(() => import('./NotificationBell'))
 
 // 계정을 다시 확인하게 된 까닭. 안내 문장을 고를 때 쓴다
 // conflict = 서버가 "다른 탭에서 계정이 바뀌었다"(409)고 알려 줌, broadcast = 다른 탭이 로그인·로그아웃을 알려 줌,
@@ -54,6 +55,14 @@ function draftReminder(userId: number) {
 }
 
 function App() {
+  return (
+    <Suspense fallback={<main className="card" role="status">{tr('확인 중...')}</main>}>
+      <Session />
+    </Suspense>
+  )
+}
+
+function Session() {
   // 설정에서 언어를 바꾸면 여기부터 다시 그려서 모든 화면의 글자가 함께 바뀌어요.
   const { language } = useSettingsPreferences().preferences
   // lang은 브라우저가 글꼴·줄바꿈·화면 읽기 목소리를 고를 때 써요.

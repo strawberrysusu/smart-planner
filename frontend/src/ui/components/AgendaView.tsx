@@ -7,7 +7,7 @@ import { lastCalendarDay } from '../utils/calendarBands'
 import { formatEventSchedule, formatSliceTime, formatYearMonth, getEventColorClasses, getPrimaryMemberConfig, parseIsoDate } from '../utils/calendarUtils'
 import { minuteClock, type EventDaySlice } from '../utils/eventDay'
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu'
-import { useSeoulClock } from './useSeoulClock'
+import { useCalendarClock } from './useSeoulClock'
 import { swatches } from '../../labelColors'
 import './AgendaView.css'
 import { tr, weekdayLabel } from '../../i18n'
@@ -43,7 +43,7 @@ export function AgendaView({
   selectedDate, onSelectDate, events, selectedEventId, onSelectEvent, onOpenEventMenu, onCreateOnDate,
   members, showHolidays = true, readOnly = false, flushBottom = false, today: todayOverride,
 }: AgendaViewProps) {
-  const clock = useSeoulClock()
+  const clock = useCalendarClock()
   const today = todayOverride ?? clock.date
   const month = selectedDate.slice(0, 7)
   const { days, count } = useMemo(() => monthAgenda(events, month), [events, month])

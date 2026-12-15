@@ -16,6 +16,9 @@ import { TEXTS } from '../src/translations/texts.ts'
 import { SEED_TASKS, showTask } from '../src/ui/data/seedTasks.ts'
 import { hourOnClock, tr, trPreset, trServer, weekdayLabels } from '../src/i18n.ts'
 
+import { loadLanguage } from '../src/languagePacks.ts'
+
+await Promise.all([loadLanguage('en'), loadLanguage('ja')])
 afterEach(resetSettingsPreferencesForTest)
 
 const source = join(import.meta.dirname, '..', 'src')

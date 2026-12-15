@@ -15,10 +15,14 @@ import { tr } from '../i18n'
 
 // type 은 값의 모양을 적어요. endDate 가 string | null 이면 글자 또는 값 없음이에요.
 // revision 은 일정이 바뀔 때 올라가는 번호, expiresAt 은 복원 가능한 마지막 경계 시각이에요.
-type Item = { id: number; date: string; endDate: string | null; title: string; revision: number; expiresAt: string }
+type Item = { id: number; date: string; endDate: string | null; startTime: string; endTime: string | null; title: string; revision: number; expiresAt: string }
 // items 는 여러 건의 배열([]), hasMore 는 다음 장이 있는지 알려 주는 참·거짓 값이에요.
 type Page = { items: Item[]; hasMore: boolean }
 // 다른 도구와 같은 입력 모양을 쓰지만 휴지통은 선택된 일정과 관계없어서 onChanged 만 사용해요.
+function startLabel(item: Item) {
+  return item.startTime === '00:00' && item.endTime === '23:59' ? tr('종일') : item.startTime
+}
+
 export function TrashPanel({ onChanged }: { scheduleId: number | null; onChanged: () => void }) {
   // useState 의 첫 값은 현재 상태, 둘째는 바꿀 함수예요. 첫 페이지는 0번이고 refresh 는 같은 장을 다시 읽는 신호예요.
   const [page, setPage] = useState(0)
@@ -76,9 +80,9 @@ export function TrashPanel({ onChanged }: { scheduleId: number | null; onChanged
     <button type="button" disabled={busy || loading} onClick={() => loadPage()}>{tr('새로고침')}</button>
     <p role="status">{loading ? tr('휴지통을 불러오는 중…') : notice}</p>{error && <p role="alert">{error}</p>}
     {data && (data.items.length ? <ul className="planner-trash-list">{data.items.map(item => <li key={item.id}>
-      <div><strong>{item.title}</strong><small>{item.date}{item.endDate && item.endDate !== item.date ? ` ~ ${item.endDate}` : ''}</small>
+      <div><strong>{item.title}</strong><small>{item.date}{item.endDate && item.endDate !== item.date ? ` ~ ${item.endDate}` : ''} · {startLabel(item)}</small>
       <small>{tr('{0} 만료 (한국 시간)', item.expiresAt.replace('T', ' ').slice(0, 16))}</small></div>
-      <button type="button" disabled={busy} aria-label={tr('{0} 복원', item.title)} onClick={() => void restore(item)}>{tr('복원')}</button>
+      <button type="button" disabled={busy} aria-label={tr('{0} 복원', [item.title, item.date, startLabel(item), '#' + item.id].join(' · '))} onClick={() => void restore(item)}>{tr('복원')}</button>
     </li>)}</ul> : <p>{tr('휴지통이 비었어요.')}</p>)}
     {(page > 0 || data?.hasMore) && <nav aria-label={tr('휴지통 목록 페이지')}><button type="button" disabled={busy || loading || page === 0} onClick={() => loadPage(page - 1)}>{tr('이전')}</button>
       <button type="button" disabled={busy || loading || !data?.hasMore} onClick={() => loadPage(page + 1)}>{tr('다음')}</button></nav>}

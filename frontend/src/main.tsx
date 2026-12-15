@@ -12,7 +12,8 @@ import './index.css'
 import App from './App.tsx'
 import { normalizePlannerEntry } from './plannerLocation'
 import { continueVocaLogin, isVocaReturn } from './vocaLogin'
-import { tr } from './i18n'
+import { currentLanguage, tr } from './i18n'
+import { loadLanguage } from './languagePacks'
 
 // index.html 안의 id="root"인 빈 div를 찾아 React가 관리할 자리로 정해요. render는 그 자리에 화면을 그려요.
 // getElementById는 못 찾으면 null을 줘요. 여기 붙은 !는 개발자가 해당 칸이 있다고 타입 검사기에 알려 주는 표시예요.
@@ -21,15 +22,27 @@ import { tr } from './i18n'
 // 처음 들어온 주소가 '/' 여도 주소창을 /calendar 로 맞춰요. 해시(#voca-start)는 그대로 둬요.
 normalizePlannerEntry()
 const root = createRoot(document.getElementById('root')!)
-if (isVocaReturn()) {
-  root.render(<main className="card" role="status">{tr('단어장으로 이동하고 있어요.')}</main>)
-  continueVocaLogin().catch(() => root.render(
-    <main className="card">
-      <h1>{tr('단어장에 연결하지 못했어요')}</h1>
-      <p>{tr('캘린더에 로그인된 계정을 확인하고 설정에서 다시 열어 주세요.')}</p>
-      <a href="/">{tr('돌아가기')}</a>
-    </main>,
-  ))
-} else {
-  root.render(<StrictMode><App /></StrictMode>)
+void start()
+
+async function start() {
+  const language = currentLanguage()
+  document.documentElement.lang = language
+  try {
+    await loadLanguage(language)
+  } catch {
+    root.render(<main className="card"><button onClick={() => window.location.reload()}>{language === 'ja' ? '再読み込み' : 'Reload'}</button></main>)
+    return
+  }
+  if (isVocaReturn()) {
+    root.render(<main className="card" role="status">{tr('단어장으로 이동하고 있어요.')}</main>)
+    continueVocaLogin().catch(() => root.render(
+      <main className="card">
+        <h1>{tr('단어장에 연결하지 못했어요')}</h1>
+        <p>{tr('캘린더에 로그인된 계정을 확인하고 설정에서 다시 열어 주세요.')}</p>
+        <a href="/">{tr('돌아가기')}</a>
+      </main>,
+    ))
+  } else {
+    root.render(<StrictMode><App /></StrictMode>)
+  }
 }

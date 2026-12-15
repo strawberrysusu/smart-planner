@@ -7,6 +7,15 @@
 import type { Translation } from '../i18n.ts'
 
 export const TEXTS: Record<string, Translation> = {
+  '선택한 일정의 메모를 지워요.': ['Notes will be removed from the selected events.', '選択した予定のメモを削除します。'],
+  '선택한 일정 중 공개 일정의 새 메모가 팀원에게 보여요.': ['Team members will see the new note on the selected public events.', '選択した公開予定の新しいメモはチームに共有されます。'],
+  '이전에 공유한 일정도 새 메모는 나만 볼 수 있어요.': ['Only you can see the new note, even on previously shared events.', '以前に共有した予定でも、新しいメモは自分だけに表示されます。'],
+  '기존 메모는 지금 편집한 한 건만 팀원에게 공개해요.': ['Only the existing note on this event will be shared with the team.', '既存のメモは編集中の1件だけチームに共有します。'],
+  '선택한 일정 모두 메모 공유를 꺼요.': ['Note sharing will be turned off for all selected events.', '選択した予定すべてでメモの共有を解除します。'],
+  '일정 입력과 저장은 서울 기준이에요. 달력에는 선택한 시간대로 보여요.': ['Enter and save in Seoul time. The calendar shows your selected time zone.', '入力と保存はソウル時間です。カレンダーには選択した時間帯で表示します。'],
+  '시간대 전환으로 이 시각을 정할 수 없어요. 서울 기준으로 직접 입력해 주세요.': ['This time is ambiguous or missing due to a clock change. Enter it in Seoul time.', '時刻の切り替えにより指定できません。ソウル時間で入力してください。'],
+  '종료 미정이라 시작 1시간 뒤인 {0}({1})로 설정해요.': ['With no end time, the event ends one hour after it starts, at {0} ({1}).', '終了時刻が未定のため、開始の1時間後の{0}（{1}）に設定します。'],
+  '인증번호 입력으로 돌아가기': ['Return to code entry', '認証コードの入力に戻る'],
   // App.tsx
   '저장하지 않은 면접 답이 이 탭에 남아 있어요. 설정 > 면접 연습에서 이어서 쓸 수 있어요.': [
     'An unsaved interview answer is still in this tab. Continue it in Settings > Interview practice.',
@@ -1425,8 +1434,8 @@ export const TEXTS: Record<string, Translation> = {
   '{0}페이지': ['Page {0}', '{0}ページ'],
   // ui/components/SidebarContent.tsx
   '{0} 미니 캘린더': ['Mini calendar for {0}', '{0} ミニカレンダー'],
-  '팀 달력': ['Team', 'チーム'],
-  '팀 관리': ['Team', 'チーム'],
+  '팀 달력': ['Team calendar', 'チームカレンダー'],
+  '팀 관리': ['Manage team', 'チーム管理'],
   '추천': ['Ideas', 'おすすめ'],
   '할 일 보기': ['Task views', 'やることの表示'],
   '할 일 목록': ['Task lists', 'やることリスト'],

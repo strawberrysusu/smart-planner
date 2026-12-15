@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
-import { seoulParts, seoulTodayNow } from '../../koreaTime';
+import { useSettingsPreferences } from '../../settingsPreferences';
+import { zonedClock } from '../utils/calendarTimeZone';
+import { seoulTodayNow } from '../../koreaTime';
 
 // 여러 달력이 동시에 열려도 타이머와 복귀 감지는 한 벌만 둬요.
 const MINUTE = 60_000;
@@ -49,8 +51,16 @@ export function useSeoulToday() {
 
 const currentMinute = () => Math.floor(Date.now() / MINUTE);
 
-export function useSeoulClock() {
+export function useCalendarToday() {
+  const { timeZone } = useSettingsPreferences().preferences;
+  const today = () => zonedClock(Date.now(), timeZone).slice(0, 10);
+  return useSyncExternalStore(subscribe, today, today);
+}
+
+export function useCalendarClock() {
+  const { timeZone } = useSettingsPreferences().preferences;
   const timestamp = useSyncExternalStore(subscribe, currentMinute, currentMinute);
-  const now = seoulParts(new Date(timestamp * MINUTE));
-  return { ...now, minuteOfDay: now.hour * 60 + now.minute };
+  const now = zonedClock(timestamp * MINUTE, timeZone);
+  const minuteOfDay = Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16));
+  return { date: now.slice(0, 10), minuteOfDay, timeZone };
 }

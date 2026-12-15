@@ -31,11 +31,14 @@ export default function PasswordRecovery({ initialEmail, onClose }: Props) {
   const [limitUntil, setLimitUntil] = useState(0)
   const [sentEmail, setSentEmail] = useState('')
   const email = values.email.trim()
-  const deadline = Math.max(limitUntil, email.toLowerCase() === sentEmail ? sentAt + 60_000 : 0)
+  const sameEmail = sentEmail !== '' && email.toLowerCase() === sentEmail
+  const deadline = Math.max(limitUntil, sameEmail ? sentAt + 60_000 : 0)
   const wait = Math.max(0, Math.ceil((deadline - now) / 1000))
-  const expired = step === 'reset' && now >= sentAt + 600_000
-  const exhausted = step === 'reset' && attempts >= 5
-  const ticking = wait > 0 || (step === 'reset' && !expired)
+  const expiresAt = sentAt + 600_000
+  const expired = now >= expiresAt
+  const exhausted = attempts >= 5
+  const validRequest = sameEmail && !expired && !exhausted
+  const ticking = wait > 0 || ((step === 'email' || step === 'reset') && validRequest)
 
   useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null
@@ -104,15 +107,23 @@ export default function PasswordRecovery({ initialEmail, onClose }: Props) {
     setFailure('')
   }
 
+  function resumeReset() {
+    const time = Date.now()
+    setNow(time)
+    if (locked.current || !validRequest || time >= expiresAt) return
+    clearSecrets()
+    setStep('reset')
+  }
+
   async function submit(action: 'request' | 'confirm') {
     const request = action === 'request'
-    if (locked.current || (request ? wait > 0 : exhausted)) return
+    if (locked.current || (request ? wait > 0 : !validRequest)) return
     const { code, newPassword, repeat } = values
     const issues: Errors = {}
     if (request) {
       issues.email = emailError(email)
     } else {
-      if (Date.now() >= sentAt + 600_000) {
+      if (Date.now() >= expiresAt) {
         setNow(Date.now())
         return
       }
@@ -224,6 +235,7 @@ export default function PasswordRecovery({ initialEmail, onClose }: Props) {
         {step === 'email' ? <>
           <p>{tr('가입한 이메일을 입력하면 인증번호를 받을 수 있어요.')}</p>
           {field('email')}
+          {validRequest && <button className="recovery-resend" type="button" disabled={!!busy} onClick={resumeReset}>{tr('인증번호 입력으로 돌아가기')}</button>}
         </> : <>
           <div className="recovery-address">
             <strong>{email}</strong>
@@ -239,7 +251,7 @@ export default function PasswordRecovery({ initialEmail, onClose }: Props) {
           {field('repeat')}
         </>}
         {failure && <p role="alert">{failure}</p>}
-        <button className="recovery-main" type="submit" disabled={!!busy || exhausted || expired || (step === 'email' && wait > 0)}>
+        <button className="recovery-main" type="submit" disabled={!!busy || (step === 'email' ? wait > 0 : !validRequest)}>
           {step === 'email' ? requestText : busy === 'confirm' ? tr('변경 중…') : tr('비밀번호 변경')}
         </button>
       </form>}

@@ -101,13 +101,20 @@ class OccurrenceEditService {
             }
         }
         var details = input.details();
-        var patch = new Schedule.Details(changed(pivot.getMemo(), details.memo()),
-                Objects.equals(pivot.isMemoShared(), details.memoShared()) ? null : details.memoShared(),
+        String memo = changed(pivot.getMemo(), details.memo());
+        var patch = new Schedule.Details(memo, memoSharing(row, pivot, memo, details.memoShared()),
                 changed(pivot.getAddress(), details.address()), changed(pivot.getMeetingUrl(), details.meetingUrl()),
                 changed(pivot.getEventColor(), details.eventColor()));
         return new ScheduleInput(day, endDay, start, end, choose(row.getTitle(), pivot.getTitle(), input.title()),
                 choose(row.getRemindMinutes(), pivot.getRemindMinutes(), input.remindMinutes()),
                 choose(row.isPrivateToMe(), pivot.isPrivateToMe(), input.privateToMe()), patch);
+    }
+
+    private static Boolean memoSharing(Schedule row, Schedule pivot, String replacement, Boolean requested) {
+        if (replacement != null) return !replacement.isEmpty() && Boolean.TRUE.equals(requested);
+        if (requested == null || requested == pivot.isMemoShared()) return null;
+        if (requested && !row.getId().equals(pivot.getId())) return null;
+        return requested;
     }
 
     private static long spanOf(Schedule row) {

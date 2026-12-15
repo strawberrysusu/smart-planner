@@ -1,3 +1,4 @@
+import { eventZone, storageZone } from './calendarTimeZone.ts'
 import type { CalendarEvent } from '../types/calendar.ts'
 import { eventEndDate, originalEndTime } from './eventDay.ts'
 import { tr } from '../../i18n.ts'
@@ -14,6 +15,7 @@ export function eventText(event: CalendarEvent, includeAddress = false): string 
     const start = `${event.date} ${event.startTime}`
     when = end ? `${start} ~ ${sameDay ? '' : last + ' '}${end}` : tr('{0} (종료 미정)', start)
   }
+  if (eventZone(event) !== storageZone) when += ` (${eventZone(event)})`
   const place = includeAddress && event.address?.trim()
   return `${event.title}\n${when}` + (place ? tr('\n장소: {0}', place) : '')
 }

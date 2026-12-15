@@ -24,13 +24,11 @@
 
 import { createElement, Fragment, type ReactNode } from 'react'
 import { getSettingsPreferences, type SettingsLanguage } from './settingsPreferences.ts'
-import { PRESETS } from './translations/presets.ts'
-import { SERVER } from './translations/server.ts'
-import { TEXTS } from './translations/texts.ts'
+import { languagePack } from './languagePacks.ts'
 
 // 번역 한 줄의 모양: [영어, 일본어]
 export type Translation = readonly [en: string, ja: string]
-type Table = Record<string, Translation>
+type Table = 'TEXTS' | 'PRESETS' | 'SERVER'
 type Value = string | number | boolean | null | undefined
 
 const ENGLISH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -60,13 +58,14 @@ export function hourOnClock(hour: number): number {
 }
 
 // 표에서 한국어를 찾아요. 앞뒤 빈칸은 떼고 찾은 뒤 그대로 다시 붙여요.
-function find(table: Table, text: string): string | undefined {
+function find(name: Table, text: string): string | undefined {
   const language = currentLanguage()
   if (language === 'ko') return text
   const core = text.trim()
-  if (!Object.hasOwn(table, core)) return undefined
+  const table = languagePack(language)?.[name]
+  if (!table || !Object.hasOwn(table, core)) return undefined
   const start = text.indexOf(core)
-  return text.slice(0, start) + table[core][language === 'en' ? 0 : 1] + text.slice(start + core.length)
+  return text.slice(0, start) + table[core] + text.slice(start + core.length)
 }
 
 // 참·거짓과 빈 값은 화면에 글자로 나오지 않게 빈 글자로 바꿔요. React가 화면에 그릴 때와 같은 규칙이에요.
@@ -95,39 +94,39 @@ function fill(template: string, values: Value[]): string {
 
 // 화면 글자 하나를 고른 언어로 바꿔요.
 export function tr(text: string, ...values: Value[]): string {
-  return fill((find(TEXTS, text) ?? text).replace(/##.*$/, ''), values)
+  return fill((find('TEXTS', text) ?? text).replace(/##.*$/, ''), values)
 }
 
 // 한 글자의 세 언어 표현을 모두 돌려줘요. 예전에 다른 언어로 만든 '20분 리프레시 산책'도 알아볼 때 써요.
 export function inAllLanguages(text: string): string[] {
-  return [text, ...(TEXTS[text] ?? [])]
+  return text === '20분 리프레시 산책' ? [text, '20-min refresh walk', '20分のリフレッシュ散歩'] : [text]
 }
 
 // 문장 가운데에 굵은 글씨나 링크 같은 화면 조각이 들어갈 때 써요.
 // trRich('{0}을 눌러 주세요', <strong>저장</strong>)처럼 적으면 언어마다 알맞은 자리에 조각이 놓여요.
 export function trRich(text: string, ...nodes: ReactNode[]): ReactNode {
-  const parts = (find(TEXTS, text) ?? text).split(/\{(\d+)\}/)
+  const parts = (find('TEXTS', text) ?? text).split(/\{(\d+)\}/)
   return createElement(Fragment, null, ...parts.map((part, i) => (i % 2 === 0 ? part : nodes[Number(part)])))
 }
 
 // 서버가 처음부터 넣어 주는 이름(기본 라벨 '데이', 공휴일 '설날', 추천 메뉴 등)을 바꿔요.
 // 사용자가 직접 지은 이름은 이 표에 없으므로 적은 그대로 보여요.
 export function trPreset(name: string): string {
-  return find(PRESETS, name) ?? name
+  return find('PRESETS', name) ?? name
 }
 
 // 서버가 보낸 안내 문장을 바꿔요. "목표는 50개까지 만들 수 있습니다."처럼 값이 들어간 문장은
 // 표의 '목표는 {0}개까지 만들 수 있습니다.'와 모양을 맞춰 보고 값을 꺼내 번역문에 옮겨요.
 export function trServer(text: string): string {
   if (currentLanguage() === 'ko' || text === '') return text
-  const exact = find(SERVER, text) ?? find(TEXTS, text)
+  const exact = find('SERVER', text) ?? find('TEXTS', text)
   if (exact !== undefined) return exact
   for (const { key, shape, slots } of patterns()) {
     const match = shape.exec(text)
     if (match === null) continue
     const values: string[] = []
     slots.forEach((slot, i) => { values[slot] = match[i + 1] })
-    return fill(find(SERVER, key) ?? key, values)
+    return fill(find('SERVER', key) ?? key, values)
   }
   return text
 }
@@ -138,7 +137,9 @@ let cachedPatterns: Pattern[] | null = null
 // 값이 들어가는 서버 문장을 찾기 쉬운 모양으로 한 번만 만들어 둬요.
 // 글자가 많은 문장부터 맞춰 봐야 '…마감'처럼 짧은 모양이 긴 문장을 먼저 가로채지 않아요.
 function patterns(): Pattern[] {
-  cachedPatterns ??= Object.keys(SERVER)
+  const server = languagePack(currentLanguage())?.SERVER
+  if (!server) return []
+  cachedPatterns ??= Object.keys(server)
     .filter((key) => /\{\d+\}/.test(key))
     .sort((a, b) => b.replace(/\{\d+\}/g, '').length - a.replace(/\{\d+\}/g, '').length)
     .map((key) => {

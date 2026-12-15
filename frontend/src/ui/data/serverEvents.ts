@@ -90,7 +90,8 @@ export function makeEvent(
   label: { id: number; color: string; name?: string; isCustom?: boolean } | undefined,
   memberId: string,
   notes: Record<string, string>,
-  eventId: string
+  eventId: string,
+  normalizeLabelId?: (id: number) => number
 ): CalendarEvent {
   // 두 시각이 모두 맞을 때에만 종일이에요. &&는 양쪽 조건을 모두 만족해야 해요.
   const isAllDay = schedule.startTime === '00:00' && schedule.endTime === '23:59'
@@ -102,7 +103,10 @@ export function makeEvent(
   const hidden = schedule.id === null || schedule.id === undefined
   // 개인 라벨이 실수로 팀 카드에 넘어와도 이름, 색, 아이콘, 부담 계산에 남기지 않아요.
   const personal = !hidden && eventId === 's-' + schedule.id
-  const occurrenceLabel = personal ? schedule.occurrenceLabel : undefined
+  const sourceLabel = personal ? schedule.occurrenceLabel : undefined
+  const occurrenceLabel = sourceLabel && normalizeLabelId
+    ? { ...sourceLabel, labelId: normalizeLabelId(sourceLabel.labelId) }
+    : sourceLabel
   if (occurrenceLabel) {
     const { labelId, customName, customColor } = occurrenceLabel
     label = { id: labelId, name: customName, color: customColor, isCustom: true }

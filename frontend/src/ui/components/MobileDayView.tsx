@@ -15,8 +15,8 @@ import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
-import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
-import { useSeoulClock } from './useSeoulClock';
+import { suggestedWalk } from '../utils/suggestedWalk';
+import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { tr, weekdayLabel } from '../../i18n';
@@ -61,7 +61,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   onAcceptSuggestedWalk,
 }) => {
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
-  const { date: today, minuteOfDay } = useSeoulClock();
+  const { date: today, minuteOfDay, timeZone } = useCalendarClock();
   // useRef는 실제 화면에 만들어진 요소를 가리킬 수 있어요. 아래 ref={scrollRef}인 시간표를 찾으면 연결점이 보여요.
   // 한 주의 날짜는 위쪽 버튼에 쓰고 0~23의 숫자 목록은 24시간 눈금에 써요.
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -81,8 +81,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const allDayEvents = slices.filter(({ event }) => event.isAllDay);
   const dayEvents = timeLanes(slices);
   // 부모가 선택일에 저장하므로 추천도 그 날짜에만 표시하고 지난 시간과 기존 일정은 가리지 않아요.
-  const walkStart = timeToMinutes(SUGGESTED_WALK_EVENT.startTime);
-  const walkEnd = timeToMinutes(SUGGESTED_WALK_EVENT.endTime);
+  const walk = suggestedWalk(selectedDate, timeZone);
+  const walkStart = timeToMinutes(walk.startTime);
+  const walkEnd = timeToMinutes(walk.endTime);
   const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
     (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
     !dayEvents.some(({ slice }) => slice.startMinute < walkEnd && slice.endMinute > walkStart);
@@ -228,7 +229,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {isToday && (
               <div
                 role="img"
-                aria-label={tr('서울 현재 시각 {0}', minuteClock(minuteOfDay))}
+                aria-label={timeZone === 'Asia/Seoul' ? tr('서울 현재 시각 {0}', minuteClock(minuteOfDay)) : `${timeZone} ${minuteClock(minuteOfDay)}`}
                 style={{ top: `${minuteOfDay * HOUR_HEIGHT / 60}px` }}
                 className="absolute left-0 right-0 z-10 -translate-y-1/2 flex items-center pointer-events-none"
               >
@@ -343,7 +344,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {showSuggestedWalk && (
               <button
                 type="button"
-                title={tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
+                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
                 onClick={(e) => {
                   e.stopPropagation();
                   onAcceptSuggestedWalk();
@@ -360,7 +361,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                     add_circle
                   </span>
                   <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate">
-                    {tr('추천: 오후 20분 리프레시 산책')}
+                    {timeZone === 'Asia/Seoul' ? tr('추천: 오후 20분 리프레시 산책') : tr('20분 리프레시 산책')}
                   </span>
                 </div>
                 <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">

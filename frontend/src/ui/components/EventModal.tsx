@@ -23,7 +23,8 @@ import { addDays } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
 import { previewRepeat, weekdayOf, type Frequency, type RepeatDraft } from '../utils/repeatDraft';
 import { REMIND_CHOICES } from '../../reminders';
-import type { DayLabel } from '../../types';
+import type { DayLabel, Schedule } from '../../types';
+import { useSettingsPreferences } from '../../settingsPreferences';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor } from './OtherLabelEditor';
 import { tr, weekdayLabel } from '../../i18n';
@@ -39,6 +40,7 @@ interface EventModalProps {
   defaultDate: string;
   defaultStartHour?: number;
   defaultTitle?: string;
+  personalSchedules?: readonly Pick<Schedule, 'id' | 'title'>[];
   categories: CalendarCategoryConfig[];
   dayLabels?: DayLabel[];
   defaultCalendarId?: string | null;
@@ -116,6 +118,13 @@ function EventForm(props: EventModalProps) {
   const { initialEvent, duplicateFrom, categories, dayLabels, onClose, onSave } = props;
   // original은 처음 상태, fields는 지금 편집 중인 상태예요. 둘을 비교하면 작성 도중 닫을 때 버릴 내용이 있는지 알 수 있어요.
   const [original] = useState(() => initialFields(props));
+  const { eventAutoComplete, timeZone } = useSettingsPreferences().preferences;
+  const titleListId = React.useId();
+  const recentTitles = React.useMemo(() => {
+    if (!eventAutoComplete || !props.personalSchedules?.length) return [];
+    const newest = [...props.personalSchedules].sort((a, b) => b.id - a.id);
+    return [...new Set(newest.map(event => event.title.trim()).filter(Boolean))].slice(0, 10);
+  }, [eventAutoComplete, props.personalSchedules]);
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
   const snapshot = initialEvent?.occurrenceLabel;
@@ -281,6 +290,7 @@ function EventForm(props: EventModalProps) {
               {heading}
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {timeZone !== 'Asia/Seoul' && !labelOnly && <strong className="block">{tr('일정 입력과 저장은 서울 기준이에요. 달력에는 선택한 시간대로 보여요.')}</strong>}
               {labelOnly ? tr('선택한 날짜에 근무 라벨만 붙여요.')
                 : batching ? tr('선택한 날짜마다 같은 일정을 하나씩 등록해요. 날짜 라벨은 바뀌지 않아요.')
                 : duplicateFrom
@@ -315,6 +325,8 @@ function EventForm(props: EventModalProps) {
               </label>
               <input
                 id="event-title"
+                autoComplete="off"
+                list={recentTitles.length ? titleListId : undefined}
                 type="text"
                 required
                 autoFocus
@@ -323,6 +335,11 @@ function EventForm(props: EventModalProps) {
                 placeholder={tr('예: 프로덕트 싱크, 저녁 약속')}
                 className="w-full px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
+              {recentTitles.length > 0 && (
+                <datalist id={titleListId}>
+                  {recentTitles.map(value => <option key={value} value={value} />)}
+                </datalist>
+              )}
             </div>
 
             {!batching && <div className="flex flex-col gap-1.5">
@@ -507,7 +524,7 @@ function EventForm(props: EventModalProps) {
                 id="event-notes" maxLength={2000}
                 rows={2}
                 value={notes}
-                onChange={(e) => change({ notes: e.target.value })}
+                onChange={(e) => change(props.isRecurring ? { notes: e.target.value, memoShared: false } : { notes: e.target.value })}
                 placeholder={tr('잊지 않을 내용을 적어 두세요.')}
                 className="w-full px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md resize-y"
               />
