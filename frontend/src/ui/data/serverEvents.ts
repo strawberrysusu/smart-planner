@@ -10,6 +10,7 @@
 // import type은 값의 모양만 빌려오고, import로 가져온 함수는 아래에서 실제로 실행해요.
 
 import { OTHER_ID } from '../../dayLabelChoices'
+import { trPreset } from '../../i18n'
 import { estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
 import type { CalendarEvent } from '../types/calendar'
 import type { DayLabel, Label, ScheduleDetails } from '../../types'
@@ -41,7 +42,8 @@ function customDayLabel(day: DayLabel, base?: Label) {
   if (!name && !color) return undefined
   return {
     id: day.labelId,
-    name: name || base?.name || OTHER_LABEL.name,
+    // 직접 적은 이름은 그대로, 이름 없이 색만 바꿨다면 원래 라벨 이름을 고른 언어로 보여 줘요.
+    name: name || trPreset(base?.name || OTHER_LABEL.name),
     color: color || base?.color || OTHER_LABEL.color,
     isCustom: true,
   }
@@ -110,7 +112,8 @@ export function makeEvent(
   // 새 객체를 만들어 돌려줘요. 예를 들어 아래의 endTime, 한 단어는 endTime: endTime, 과 같은 뜻이에요.
   return {
     id: eventId,
-    title: schedule.title,
+    // 팀원의 비공개 일정은 서버가 제목 대신 '비공개 일정'을 보내요.
+    title: hidden ? trPreset(schedule.title) : schedule.title,
     date: schedule.date,
     endDate: schedule.endDate ?? null,
     // 원래 종료 미정이던 일정을 수정할 때 임의로 1시간짜리로 저장하지 않도록 원본도 따로 보관해요.

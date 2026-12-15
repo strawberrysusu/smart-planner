@@ -9,6 +9,7 @@ import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
 import { useSeoulClock } from './useSeoulClock';
 import { type DaySpoonSummary } from '../types/calendar';
 import { formatMonthDay, formatSpoonCount, getSpoonMeterTone, timeToMinutes } from '../utils/calendarUtils';
+import { tr } from '../../i18n';
 
 // props는 부모가 넘기는 값과 함수예요. summary에 계산 결과, dailyCapacity에 하루 기준량이 들어와요.
 // 버튼에 연결할 () => void는 누를 때 입력 없이 실행할 함수예요.
@@ -33,25 +34,25 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
   const { date: today, minuteOfDay } = useSeoulClock();
   const isToday = selectedDate === today;
   const suggestWalk = isToday && !walkAdded && minuteOfDay < timeToMinutes(SUGGESTED_WALK_EVENT.startTime);
-  const walkTitle = `${formatMonthDay(selectedDate)} 오후 3:30 ~ 3:50 산책`;
-  const dateTitle = isToday ? `오늘 · ${formatMonthDay(selectedDate)}` : formatMonthDay(selectedDate);
+  const walkTitle = tr('{0} 오후 3:30 ~ 3:50 산책', formatMonthDay(selectedDate));
+  const dateTitle = isToday ? tr('오늘 · {0}', formatMonthDay(selectedDate)) : formatMonthDay(selectedDate);
   const mobileDateTitle = formatMonthDay(selectedDate);
   const tone = getSpoonMeterTone(summary, dailyCapacity);
 
   // 지난 시간을 앞으로 할 산책처럼 추천하지 않아요. 날짜와 요일은 위의 선택일 제목에 표시해요.
-  let message = '회복을 위한 여유 시간이 충분한 날입니다.';
+  let message = tr('회복을 위한 여유 시간이 충분한 날입니다.');
   if (suggestWalk) {
-    message = '오후 3시 30분에 20분 산책을 추가해 볼까요?';
+    message = tr('오후 3시 30분에 20분 산책을 추가해 볼까요?');
   } else if (walkAdded) {
-    message = '오후 3시 30분에 20분 산책을 추가했어요.';
+    message = tr('오후 3시 30분에 20분 산책을 추가했어요.');
   } else if (tone.zone === 'overload') {
-    message = '하루 스푼 여유분이 거의 찼습니다. 짧은 휴식 버퍼를 두세요.';
+    message = tr('하루 스푼 여유분이 거의 찼습니다. 짧은 휴식 버퍼를 두세요.');
   } else if (tone.zone === 'caution') {
-    message = '집중 및 협업 일정이 많은 날입니다. 오후에 숨 고를 틈을 남겨두세요.';
+    message = tr('집중 및 협업 일정이 많은 날입니다. 오후에 숨 고를 틈을 남겨두세요.');
   } else if (tone.zone === 'balanced') {
-    message = '집중과 회복의 균형이 알맞게 잡혀 있습니다.';
+    message = tr('집중과 회복의 균형이 알맞게 잡혀 있습니다.');
   } else if (summary.isRestOnly) {
-    message = '휴식과 재충전 중심으로 구성된 차분한 날입니다.';
+    message = tr('휴식과 재충전 중심으로 구성된 차분한 날입니다.');
   }
 
   // 소모에서 회복을 빼고 소수 첫째 자리까지 반올림해요. 회복이 더 크면 -를 붙여 '회복이 얼마나 더 큰가'도 보여 줘요.
@@ -88,11 +89,11 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
                   {mobileDateTitle}
                 </span>
                 <span className={`font-mono text-mono-sm tabular-nums whitespace-nowrap ${tone.textClass}`}>
-                  {ratioLabel}<span className="min-[410px]:hidden"> 스푼</span>
+                  {ratioLabel}<span className="min-[410px]:hidden">{tr(' 스푼')}</span>
                 </span>
               </div>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                {suggestWalk ? '오후 3:30 산책을 추가할까요?' : `${tone.label} · ${message}`}
+                {suggestWalk ? tr('오후 3:30 산책을 추가할까요?') : `${tone.label} · ${message}`}
               </p>
             </div>
           </div>
@@ -113,7 +114,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 directions_walk
               </span>
-              <span>{walkAdded ? '추가됨' : '-1.5 산책'}</span>
+              <span>{walkAdded ? tr('추가됨') : tr('-1.5 산책')}</span>
             </button>
           ) : (
             <button
@@ -125,7 +126,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 spa
               </span>
-              <span>-회복</span>
+              <span>{tr('-회복')}</span>
             </button>
           )}
         </article>
@@ -152,7 +153,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
                   />
                 </div>
                 <span className={`font-mono text-mono-md tabular-nums whitespace-nowrap shrink-0 ${tone.textClass}`}>
-                  {ratioLabel} 스푼
+                  {tr('{0} 스푼', ratioLabel)}
                 </span>
                 <span className={`hidden xl:inline font-label text-label-sm whitespace-nowrap shrink-0 ${tone.textClass}`}>
                   · {tone.label}
@@ -185,7 +186,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   directions_walk
                 </span>
-                <span>{walkAdded ? '산책 추가됨' : '20분 산책 추가 (-1.5)'}</span>
+                <span>{walkAdded ? tr('산책 추가됨') : tr('20분 산책 추가 (-1.5)')}</span>
               </button>
             ) : (
               <button
@@ -197,7 +198,7 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   spa
                 </span>
-                <span>회복 추가 (-1.5)</span>
+                <span>{tr('회복 추가 (-1.5)')}</span>
               </button>
             )}
           </div>

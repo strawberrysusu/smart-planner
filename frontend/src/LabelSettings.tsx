@@ -18,6 +18,7 @@ import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { COLOR_CHOICES, colorOf } from './labelColors'
 import { letterLimit } from './letters'
 import type { LabelList, LabelSetting } from './types'
+import { tr, trPreset } from './i18n'
 
 // 서버가 "화면이 본 것과 지금이 다르다"고 알려 줄 때의 이름 (서버의 LabelService 와 같아야 한다)
 const DAY_COUNT_CHANGED = 'LABEL_DAYS_CHANGED'
@@ -85,7 +86,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
   // 고치기를 누른 줄의 번호와 값을 편집 칸에 복사해요. 아직 서버에서 바뀐 내용은 없어요.
   function startEdit(label: LabelSetting) {
     setEditingId(label.id)
-    setEditName(label.name)
+    // 기본 라벨은 고른 언어의 이름을 보여 줘요. 이름을 그대로 두고 저장하면 아래 saveEdit가 원래 이름을 보내요.
+    setEditName(trPreset(label.name))
     setEditColor(label.color)
     setEditFrom({ name: label.name, color: label.color })
     setEditNotice('')
@@ -105,8 +107,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     const result = await send(
       'PUT',
       `/api/labels/${id}`,
-      { name: editName, color: editColor, previousName: editFrom.name, previousColor: editFrom.color },
-      '라벨을 고쳤어요.',
+      { name: editName === trPreset(editFrom.name) ? editFrom.name : editName, color: editColor, previousName: editFrom.name, previousColor: editFrom.color },
+      tr('라벨을 고쳤어요.'),
     )
     if (result.ok) {
       setEditingId(null)
@@ -130,7 +132,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     if (result.code === LABEL_CHANGED) {
       // 서버의 최신 값만 비교 기준으로 바꿔요. 사용자가 입력한 editName과 editColor는 유지해요.
       setEditFrom({ name: now.name, color: now.color })
-      setEditNotice(`지금 값: '${now.name}', ${colorText(now.color)}. 그래도 위처럼 바꾸려면 다시 저장해 주세요.`)
+      setEditNotice(tr('지금 값: \'{0}\', {1}. 그래도 위처럼 바꾸려면 다시 저장해 주세요.', trPreset(now.name), colorText(now.color)))
     }
   }
 
@@ -142,9 +144,9 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     // 최대 세 번 확인해요. 0부터 시작해 첫 확인이고, 1과 2에서는 숫자가 바뀌었다고도 알려요.
     // 매번 사용자가 확인해야 지워요. 취소를 누르면 아래 요청까지 가지 않아요.
     for (let round = 0; round < 3; round++) {
-      const again = round > 0 ? '그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었어요.\n' : ''
-      const more = shown.dayCount > 0 ? `\n이 라벨을 붙인 날짜 ${shown.dayCount}개에서도 라벨이 빠져요.` : ''
-      if (!window.confirm(`${again}'${shown.name}' 라벨을 지울까요?${more}`)) {
+      const again = round > 0 ? tr('그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었어요.\n') : ''
+      const more = shown.dayCount > 0 ? tr('\n이 라벨을 붙인 날짜 {0}개에서도 라벨이 빠져요.', shown.dayCount) : ''
+      if (!window.confirm(tr('{0}\'{1}\' 라벨을 지울까요?{2}', again, trPreset(shown.name), more))) {
         return
       }
       // 예를 들어 3번 라벨이 다섯 날짜에 붙었다면 /api/labels/3?dayCount=5예요.
@@ -153,7 +155,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
         'DELETE',
         `/api/labels/${shown.id}?dayCount=${shown.dayCount}`,
         undefined,
-        `'${shown.name}' 라벨을 지웠어요.`,
+        tr('\'{0}\' 라벨을 지웠어요.', trPreset(shown.name)),
       )
       if (result.ok || !isStaleAnswer(result)) {
         return
@@ -178,7 +180,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     const moving = ids[index]
     ids[index] = ids[index + delta]
     ids[index + delta] = moving
-    const result = await send('PUT', '/api/labels/order', { ids, previousIds }, '순서를 바꿨어요.')
+    const result = await send('PUT', '/api/labels/order', { ids, previousIds }, tr('순서를 바꿨어요.'))
     if (isStaleAnswer(result)) {
       onStale()
     }
@@ -189,15 +191,15 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
   return (
     <section className="panel" aria-labelledby="label-settings-title">
       <h2 id="label-settings-title">
-        라벨 관리{' '}
+        {tr('라벨 관리 ')}
         <span className="sub small">
           {labels.length} / {limit}
         </span>
       </h2>
-      <p className="sub small">여기서 정한 순서대로 캘린더에 라벨이 표시돼요.</p>
-      <p className="sub small">캘린더에서 ‘기타’를 선택하면 날짜별로 이름과 색상을 지정할 수 있어요.</p>
+      <p className="sub small">{tr('여기서 정한 순서대로 캘린더에 라벨이 표시돼요.')}</p>
+      <p className="sub small">{tr('캘린더에서 ‘기타’를 선택하면 날짜별로 이름과 색상을 지정할 수 있어요.')}</p>
 
-      {labels.length === 0 && <p className="sub small">저장된 라벨이 없어요.</p>}
+      {labels.length === 0 && <p className="sub small">{tr('저장된 라벨이 없어요.')}</p>}
       <ul className="label-list">
         {labels.map((label, index) => {
           const color = colorOf(label.color)
@@ -206,7 +208,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
               <li key={label.id} className="label-edit">
                 <form onSubmit={saveEdit} noValidate>
                   <label>
-                    이름 ({nameMax}자 이하)
+                    {tr('이름 ({0}자 이하)', nameMax)}
                     {/* 서버와 같은 셈으로 nameMax 자까지 (이모지도 한 글자, letters.ts 의 letterLimit) */}
                     <input type="text" value={editName} {...letterLimit(editName, nameMax, setEditName)} />
                   </label>
@@ -214,10 +216,10 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
                   {editNotice !== '' && <p className="notice-box">{editNotice}</p>}
                   <div className="button-row">
                     <button type="submit" className="btn-primary" disabled={busy}>
-                      저장
+                      {tr('저장')}
                     </button>
                     <button type="button" className="btn-secondary" disabled={busy} onClick={() => setEditingId(null)}>
-                      취소
+                      {tr('취소')}
                     </button>
                   </div>
                 </form>
@@ -227,14 +229,14 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
           return (
             <li key={label.id}>
               <span className="tag inline" style={{ background: color.bg, color: color.fg }}>
-                {label.name}
+                {trPreset(label.name)}
               </span>
-              <span className="sub small label-days">{label.dayCount > 0 ? `날짜 ${label.dayCount}개` : '안 씀'}</span>
+              <span className="sub small label-days">{label.dayCount > 0 ? tr('날짜 {0}개', label.dayCount) : tr('안 씀')}</span>
               <span className="label-actions">
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label={`${label.name} 위로`}
+                  aria-label={tr('{0} 위로', trPreset(label.name))}
                   disabled={busy || index === 0}
                   onClick={() => move(index, -1)}
                 >
@@ -245,7 +247,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label={`${label.name} 아래로`}
+                  aria-label={tr('{0} 아래로', trPreset(label.name))}
                   disabled={busy || index === labels.length - 1}
                   onClick={() => move(index, 1)}
                 >
@@ -256,8 +258,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label={`${label.name} 고치기`}
-                  title="고치기"
+                  aria-label={tr('{0} 고치기', trPreset(label.name))}
+                  title={tr('고치기')}
                   disabled={busy}
                   onClick={() => startEdit(label)}
                 >
@@ -268,8 +270,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
                 <button
                   type="button"
                   className="icon-button danger"
-                  aria-label={`${label.name} 지우기`}
-                  title="지우기"
+                  aria-label={tr('{0} 지우기', trPreset(label.name))}
+                  title={tr('지우기')}
                   disabled={busy}
                   onClick={() => remove(label)}
                 >
@@ -298,7 +300,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
 // 색 이름(blue)을 화면 글자(파랑)로
 function colorText(name: string) {
   // find로 코드가 맞는 색을 찾아요. ?.로 이름을 꺼내되 못 찾으면 ?? 뒤의 원래 코드를 보여 줘요.
-  return COLOR_CHOICES.find((choice) => choice.name === name)?.text ?? name
+  return tr(COLOR_CHOICES.find((choice) => choice.name === name)?.text ?? name)
 }
 
 // 색 고르기: 7가지 색 중 하나 (동그라미 + 이름)
@@ -306,7 +308,7 @@ function ColorPicker({ name, value, onChange }: { name: string; value: string; o
   // 같은 name을 가진 radio 버튼 중 하나만 고를 수 있고, 선택하면 onChange로 색 이름을 돌려줘요.
   return (
     <fieldset className="color-picker">
-      <legend>색</legend>
+      <legend>{tr('색')}</legend>
       <div className="color-choices">
         {COLOR_CHOICES.map((choice) => {
           const color = colorOf(choice.name)
@@ -320,7 +322,7 @@ function ColorPicker({ name, value, onChange }: { name: string; value: string; o
                 onChange={() => onChange(choice.name)}
               />
               <span className="swatch" style={{ background: color.bg, borderColor: color.fg }} aria-hidden="true"></span>
-              {choice.text}
+              {tr(choice.text)}
             </label>
           )
         })}

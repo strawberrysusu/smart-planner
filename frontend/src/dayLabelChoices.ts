@@ -1,4 +1,5 @@
 import type { DayLabel, Label, MonthData } from './types.ts'
+import { tr } from './i18n.ts'
 
 // 기타는 계정 라벨 20개를 소모하지 않아요. 예전 설정에서 만든 기타도 한 버튼으로 보여 주되,
 // 저장·해제할 때 비교할 원래 번호는 서버에서 받은 MonthData에 그대로 남겨요.
@@ -21,7 +22,7 @@ export function dayLabelChange(date: string, current: DayLabel | undefined, labe
   const previousCustomRevision = current?.customRevision
   // 상세 패널에서 같은 라벨을 누르거나 '기타 해제'를 선택한 경우예요. 이름이나 색상만 바꾸면 PUT입니다.
   if (labelId === null) {
-    if (!current) throw new Error('해제할 라벨이 없습니다.')
+    if (!current) throw new Error(tr('해제할 라벨이 없습니다.'))
     const query = new URLSearchParams({ labelId: String(current.labelId) })
     if (previousCustomRevision) query.set('previousCustomRevision', previousCustomRevision)
     return { method: 'DELETE' as const, path: `${path}?${query}` }

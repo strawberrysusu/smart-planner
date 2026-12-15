@@ -899,7 +899,7 @@ a.menu-item {
 
 .settings-eyebrow {
   margin: 0;
-  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-size: 11px;
   font-weight: 600;
   line-height: 14px;
@@ -910,7 +910,7 @@ a.menu-item {
 
 .settings-menu h1 {
   margin: 2px 0 0;
-  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Alata', 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-size: clamp(28px, 4vw, 32px);
   font-weight: 400;
   line-height: 1.15;
@@ -927,7 +927,7 @@ a.menu-item {
 
 .settings-group-title {
   margin: 12px 4px 0;
-  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-size: 12px;
   font-weight: 700;
   line-height: 16px;
@@ -1010,7 +1010,7 @@ a.menu-item {
   padding: 0 40px 0 16px;
   appearance: none;
   -webkit-appearance: none;
-  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
@@ -1123,7 +1123,7 @@ a.menu-item {
 }
 
 .settings .panel h2 {
-  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Alata', 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-weight: 400;
   letter-spacing: -0.01em;
 }
@@ -1904,7 +1904,7 @@ a.menu-item {
 
 .card,
 .survey {
-  font-family: 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
 }
 
 .card {
@@ -1919,7 +1919,7 @@ a.menu-item {
 
 .card h1,
 .survey h1 {
-  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Alata', 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-weight: 400;
   letter-spacing: -0.02em;
   color: #181a1a;
@@ -2080,7 +2080,7 @@ a.menu-item {
 
 /* 기능 패널(목표·면접·추천·설정·팀)도 검정·회색 중심으로 */
 .feature-shell .page-head h1 {
-  font-family: 'Alata', 'Instrument Sans', 'Noto Sans KR', system-ui, sans-serif;
+  font-family: 'Alata', 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-weight: 400;
   letter-spacing: -0.02em;
 }

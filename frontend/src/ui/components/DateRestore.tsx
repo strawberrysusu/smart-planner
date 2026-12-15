@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { api, getCurrentUserId } from '../../api'
 import { restoreSchedule } from '../../review/trashUndo'
 import './EventQuickMenu.css'
+import { tr } from '../../i18n'
 
 type Props = { selectedDate: string; onRestored: (date: string) => void }
 type Item = { id: number; revision: number; date: string; endDate: string | null }
@@ -60,18 +61,18 @@ export default function DateRestore({ selectedDate, onRestored }: Props) {
     restoring.current = true
     setBusy(true)
     setMenu(null)
-    setNotice('삭제한 일정을 찾고 있어요.')
+    setNotice(tr('삭제한 일정을 찾고 있어요.'))
     const owner = getCurrentUserId()
     try {
       const result = await api<Page>('GET', `/api/calendar/trash/latest?date=${date}`)
       if (!more.current || owner !== getCurrentUserId()) return setNotice('')
-      if (!result.ok || !result.data) return setNotice(result.message || '일정을 불러오지 못했어요.')
+      if (!result.ok || !result.data) return setNotice(result.message || tr('일정을 불러오지 못했어요.'))
       const item = result.data.items[0]
-      if (!item) return setNotice(`${date}에 최근 30일 이내 삭제한 일정이 없어요.`)
+      if (!item) return setNotice(tr('{0}에 최근 30일 이내 삭제한 일정이 없어요.', date))
       const restored = await restoreSchedule(item.id, item.revision)
       if (!more.current || owner !== getCurrentUserId()) return setNotice('')
       if (!restored.ok) return setNotice(restored.message)
-      setNotice(`${date} 일정을 복원했어요.`)
+      setNotice(tr('{0} 일정을 복원했어요.', date))
       onRestored(date)
     } finally {
       restoring.current = false
@@ -80,7 +81,7 @@ export default function DateRestore({ selectedDate, onRestored }: Props) {
   }
 
   return <>
-    <button ref={more} type="button" aria-label="날짜 더보기" aria-haspopup="menu" aria-expanded={!!menu}
+    <button ref={more} type="button" aria-label={tr('날짜 더보기')} aria-haspopup="menu" aria-expanded={!!menu}
       disabled={busy} className="inline-flex size-8 shrink-0 items-center justify-center rounded-full hover:bg-current/10"
       onClick={event => {
         event.stopPropagation()
@@ -90,7 +91,7 @@ export default function DateRestore({ selectedDate, onRestored }: Props) {
       }}>
       <span className="material-symbols-outlined" aria-hidden="true">more_horiz</span>
     </button>
-    {menu && createPortal(<div ref={popup} role="menu" aria-label={`${menu.date} 일정`} className="event-quick-menu"
+    {menu && createPortal(<div ref={popup} role="menu" aria-label={tr('{0} 일정', menu.date)} className="event-quick-menu"
       style={{ position: 'fixed', zIndex: 70, maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100vh - 16px)' }}
       onKeyDown={event => {
         event.stopPropagation()
@@ -104,7 +105,7 @@ export default function DateRestore({ selectedDate, onRestored }: Props) {
       <button type="button" role="menuitem" className="event-quick-item"
         onClick={event => { event.stopPropagation(); void restore(menu.date) }}>
         <span className="material-symbols-outlined" aria-hidden="true">restore</span>
-        <span>삭제한 일정 복원<small>최근 30일 중 마지막 삭제 1건</small></span>
+        <span>{tr('삭제한 일정 복원')}<small>{tr('최근 30일 중 마지막 삭제 1건')}</small></span>
       </button>
     </div>, document.body)}
     {notice && createPortal(<div className="planner-trash-undo" role="status">{notice}</div>, document.body)}

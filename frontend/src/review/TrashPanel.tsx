@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { restoreSchedule } from './trashUndo'
+import { tr } from '../i18n'
 
 // type 은 값의 모양을 적어요. endDate 가 string | null 이면 글자 또는 값 없음이에요.
 // revision 은 일정이 바뀔 때 올라가는 번호, expiresAt 은 복원 가능한 마지막 경계 시각이에요.
@@ -65,21 +66,21 @@ export function TrashPanel({ onChanged }: { scheduleId: number | null; onChanged
     const result = await restoreSchedule(item.id, item.revision)
     restoring.current = false; setBusy(false)
     // 성공하면 바깥 달력에도 알려 주고 휴지통을 다시 읽어요. 실패하면 서버 설명을 표시해요.
-    if (result.ok) { setNotice('원래 일정으로 복원했어요.'); onChanged(); loadPage() }
+    if (result.ok) { setNotice(tr('원래 일정으로 복원했어요.')); onChanged(); loadPage() }
     else setError(result.message)
   }
   // 아래 HTML 모양의 코드를 JSX 라고 해요. map 은 항목마다 한 줄씩 만들고 key 로 서로 구분해요.
   // 종료일이 시작일과 다르면 두 날을 보여 줘요. 만료 시각은 T 를 공백으로 바꾸고 분까지만 남겨요.
   // 처리 중에는 disabled 로 버튼을 잠그고, role="alert" 로 실패 문구를 화면 읽기 도구에도 알려요.
-  return <div><h3>일정 휴지통</h3><p>삭제한 내 일정은 30일 동안 복원할 수 있어요.</p>
-    <button type="button" disabled={busy || loading} onClick={() => loadPage()}>새로고침</button>
-    <p role="status">{loading ? '휴지통을 불러오는 중…' : notice}</p>{error && <p role="alert">{error}</p>}
+  return <div><h3>{tr('일정 휴지통')}</h3><p>{tr('삭제한 내 일정은 30일 동안 복원할 수 있어요.')}</p>
+    <button type="button" disabled={busy || loading} onClick={() => loadPage()}>{tr('새로고침')}</button>
+    <p role="status">{loading ? tr('휴지통을 불러오는 중…') : notice}</p>{error && <p role="alert">{error}</p>}
     {data && (data.items.length ? <ul className="planner-trash-list">{data.items.map(item => <li key={item.id}>
       <div><strong>{item.title}</strong><small>{item.date}{item.endDate && item.endDate !== item.date ? ` ~ ${item.endDate}` : ''}</small>
-      <small>{item.expiresAt.replace('T', ' ').slice(0, 16)} 만료 (한국 시간)</small></div>
-      <button type="button" disabled={busy} aria-label={`${item.title} 복원`} onClick={() => void restore(item)}>복원</button>
-    </li>)}</ul> : <p>휴지통이 비었어요.</p>)}
-    {(page > 0 || data?.hasMore) && <nav aria-label="휴지통 목록 페이지"><button type="button" disabled={busy || loading || page === 0} onClick={() => loadPage(page - 1)}>이전</button>
-      <button type="button" disabled={busy || loading || !data?.hasMore} onClick={() => loadPage(page + 1)}>다음</button></nav>}
+      <small>{tr('{0} 만료 (한국 시간)', item.expiresAt.replace('T', ' ').slice(0, 16))}</small></div>
+      <button type="button" disabled={busy} aria-label={tr('{0} 복원', item.title)} onClick={() => void restore(item)}>{tr('복원')}</button>
+    </li>)}</ul> : <p>{tr('휴지통이 비었어요.')}</p>)}
+    {(page > 0 || data?.hasMore) && <nav aria-label={tr('휴지통 목록 페이지')}><button type="button" disabled={busy || loading || page === 0} onClick={() => loadPage(page - 1)}>{tr('이전')}</button>
+      <button type="button" disabled={busy || loading || !data?.hasMore} onClick={() => loadPage(page + 1)}>{tr('다음')}</button></nav>}
   </div>
 }

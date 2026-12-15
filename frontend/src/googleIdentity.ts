@@ -5,6 +5,8 @@
 // type은 우리가 사용할 기능의 모양을 기록해요. 그 자체로는 네트워크 요청도, 인증도 일어나지 않아요.
 // 예를 들어 callback은 버튼에서 결과가 왔을 때 실행할 함수이고 credential?의 ?는 값이 없을 수도 있다는 뜻이에요.
 
+import { currentLanguage, tr } from './i18n'
+
 // SDK의 작은 공개 인터페이스만 사용한다. Google One Tap을 시작하는 prompt()는 사용하지 않는다.
 type GoogleIdentity = {
   initialize(config: {
@@ -12,11 +14,14 @@ type GoogleIdentity = {
     callback: (response: { credential?: string }) => void
   }): void
   renderButton(container: HTMLElement, options: {
-    type: 'standard'; theme: 'outline'; size: 'large'; text: 'continue_with'; locale: 'ko' | 'en'
+    type: 'standard'; theme: 'outline'; size: 'large'; text: 'continue_with'; locale: 'ko' | 'en' | 'ja'
   }): void
 }
 
+// 설정에서 영어·일본어를 골랐으면 그 언어로 그려요. 기본값인 한국어일 때는 브라우저가 영어면 영어로 그려요.
 function buttonLocale() {
+  const language = currentLanguage()
+  if (language !== 'ko') return language
   return /^en(?:-|$)/i.test(window.navigator.language) ? 'en' : 'ko'
 }
 
@@ -47,7 +52,7 @@ export function loadGoogleIdentity(): Promise<GoogleIdentity> {
       if (sdk) resolve(sdk)
       else {
         script.remove()
-        reject(new Error(loadError))
+        reject(new Error(tr(loadError)))
       }
     }
     const timer = setTimeout(() => finish(), 12_000)

@@ -14,6 +14,7 @@
 // import는 다른 파일에서 공개한 기능을 가져와요. 날짜를 한국어로 쓰는 일과 날짜 차이 계산을 나눴어요.
 import { koreanDate } from './dates.ts'
 import { daysBetween } from './koreaTime.ts'
+import { tr } from './i18n.ts'
 
 // 자바스크립트 시계는 밀리초로 계산해요. 1초가 1000밀리초라 맨 끝에 1000을 곱해요.
 const NINE_HOURS = 9 * 60 * 60 * 1000
@@ -34,8 +35,8 @@ export function goalDateText(targetDate: string, today: string) {
   // 날짜는 '2026-12-15'처럼 와요. slice(0, 4)는 맨 앞부터 4번째 자리 직전까지인 '2026'을 꺼내요.
   // 조건 ? A : B는 조건이 맞으면 A, 아니면 B예요. 올해라면 앞에 붙일 글을 비워요.
   const year = targetDate.slice(0, 4)
-  const prefix = year === today.slice(0, 4) ? '' : `${Number(year)}년 `
-  return `${prefix}${koreanDate(targetDate)}까지`
+  const prefix = year === today.slice(0, 4) ? '' : tr('{0}년 ', Number(year))
+  return tr('{0}{1}까지', prefix, koreanDate(targetDate))
 }
 
 // 목표 날짜까지 남은 날을 글자로. today 는 한국 날짜 ("2026-12-09").
@@ -50,7 +51,7 @@ export function dDayText(targetDate: string, today: string) {
   if (diff === 0) {
     return 'D-day'
   }
-  return `${-diff}일 지남`
+  return tr('{0}일 지남', -diff)
 }
 
 // D-day 칸의 색을 고를 때 쓰는 이름. 지났음 / 오늘 / 7일 안 / 그보다 뒤

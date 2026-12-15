@@ -11,6 +11,7 @@ import { api } from '../../api';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type AppSection, type CalendarEvent, type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, getCalendarLabel, getEventColorClasses, formatEventSchedule } from '../utils/calendarUtils';
+import { tr } from '../../i18n';
 
 // '개인'과 '팀' 중 한 곳을 골라요. SearchHit는 서버에서 찾은 일정 한 건의 모양이에요.
 // 예를 들어 11~13일 여행을 12일로 찾으면 date는 시작일 11일, matchDate는 검색에 걸린 12일이에요.
@@ -90,10 +91,10 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   const [reply, setReply] = useState<{ key: string; data: SearchPage | null; error: string } | null>(null);
   const invalidRange = Boolean(from && to && from > to);
   // 기존 '12월 12일' 입력은 보고 있던 연도를 기준으로 한 날짜다. 현재 월에 결과를 가두지는 않는다.
-  // trim으로 앞뒤 공백을 떼요. 아래 정규식은 '3월 9일'과 '2026년 3월 9일'에서 숫자 부분을 꺼내요.
+  // trim으로 앞뒤 공백을 떼요. 아래 정규식은 '3월 9일'과 '2026년 3월 9일'(일본어 3月9日도)에서 숫자 부분을 꺼내요.
   // 연도를 생략하면 보고 있던 달력의 연도를 써요. padStart로 3을 03으로 바꾸고 -로 이어 '2026-03-09'를 만들어요.
   const term = query.trim();
-  const koreanDay = /^(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일$/.exec(term);
+  const koreanDay = /^(?:(\d{4})[년年]\s*)?(\d{1,2})[월月]\s*(\d{1,2})[일日]$/.exec(term);
   const eventTerm = koreanDay ? [koreanDay[1] ?? calendarYear, koreanDay[2].padStart(2, '0'), koreanDay[3].padStart(2, '0')].join('-') : term;
   const monthQuery = isMonthQuery(eventTerm);
   // URLSearchParams는 한글·공백·&가 섞여도 주소에 담을 수 있게 조건들을 변환해요. 입력한 시작일과 종료일만 포함해요.
@@ -128,7 +129,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
     let current = true;
     const timer = window.setTimeout(async () => {
       const result = await api<SearchPage>('GET', endpoint);
-      if (current) setReply({ key: endpoint, data: result.ok ? result.data : null, error: result.ok ? '' : (result.message || '일정 검색에 실패했습니다.') });
+      if (current) setReply({ key: endpoint, data: result.ok ? result.data : null, error: result.ok ? '' : (result.message || tr('일정 검색에 실패했습니다.')) });
     }, 200);
     // 조건이 바뀌면 이전 예약을 취소하고 current를 꺼요. 이미 보낸 요청은 늦게 도착해도 결과에 반영하지 않아요.
     return () => { current = false; window.clearTimeout(timer); };
@@ -137,7 +138,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   const response = wantsEvents && !invalidRange && reply?.key === endpoint ? reply : null;
   const filteredEvents = response?.data?.items ?? [];
   const loading = wantsEvents && !invalidRange && !response;
-  const problem = wantsEvents && (invalidRange ? '종료일은 시작일보다 빠를 수 없습니다.' : response?.error);
+  const problem = wantsEvents && (invalidRange ? tr('종료일은 시작일보다 빠를 수 없습니다.') : response?.error);
   const inputRef = useRef<HTMLInputElement | null>(null);
   useLayoutEffect(() => {
     inputRef.current?.focus();
@@ -160,7 +161,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
         const listTitle = listMap.get(task.listId)?.title.toLowerCase() ?? '';
         const dueLabel = task.dueDate ? formatMonthDay(task.dueDate).toLowerCase() : '';
         const layerLabel =
-          task.layer === 'focus' ? '개인 집중' : task.layer === 'collab' ? '팀 협업' : '회복 웰니스';
+          task.layer === 'focus' ? tr('개인 집중') : task.layer === 'collab' ? tr('팀 협업') : tr('회복 웰니스');
         // 작은 일의 제목도 비교해요. 예를 들어 큰 일은 '취업 준비'여도 그 안의 '면접 복장'으로 찾을 수 있어요.
         const subMatch = task.subtasks.some((st) => st.title.toLowerCase().includes(q));
         return (
@@ -194,7 +195,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="캘린더, 일정 및 할 일 검색"
+        aria-label={tr('캘린더, 일정 및 할 일 검색')}
         className="w-full max-w-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[78vh] animate-modal-enter"
       >
         {/* 입력할 때마다 검색어를 바꾸고 0페이지로 돌아가요. 이전 검색에서 3페이지를 보고 있었어도 새 검색은 처음부터 봐야 해요. */}
@@ -210,16 +211,16 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             type="search"
             value={query}
             maxLength={100}
-            aria-label="검색어"
+            aria-label={tr('검색어')}
             onChange={(e) => { setQuery(e.target.value); setPage(0); onQueryChange?.(e.target.value); }}
-            placeholder="제목·메모·장소 또는 날짜 (예: 2027-03-15)"
+            placeholder={tr('제목·메모·장소 또는 날짜 (예: 2027-03-15)')}
             className="flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => { setQuery(''); setPage(0); onQueryChange?.(''); }}
-              aria-label="검색어 지우기"
+              aria-label={tr('검색어 지우기')}
               className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
             >
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -230,7 +231,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            aria-label="검색 닫기"
+            aria-label={tr('검색 닫기')}
             className="px-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
           >
             ESC
@@ -242,9 +243,9 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container shrink-0">
             {(
               [
-                { id: 'all', label: '전체' },
-                { id: 'tasks', label: '할 일' },
-                { id: 'events', label: '일정' },
+                { id: 'all', label: tr('전체') },
+                { id: 'tasks', label: tr('할 일') },
+                { id: 'events', label: tr('일정') },
               ] as { id: SearchScope; label: string }[]
             ).map((tab) => {
               const active = scope === tab.id;
@@ -266,39 +267,39 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             })}
           </div>
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap shrink-0">
-            {scope === 'tasks' ? `할 일 ${filteredTasks.length}건` : period === 'month' ? `일정 ${monthly.length}건` : `일정 ${page + 1}페이지`}
+            {scope === 'tasks' ? tr('할 일 {0}건', filteredTasks.length) : period === 'month' ? tr('일정 {0}건', monthly.length) : tr('일정 {0}페이지', page + 1)}
           </span>
         </div>
 
         {/* 할 일만 고르면 기간을 고르는 줄이 사라져요. 서버에 요청하는 전체 기간 검색에서만 개인·팀과 날짜 범위를 선택해요. */}
         {scope !== 'tasks' && <div className="px-4 pt-2 flex flex-wrap items-center gap-3 text-body-sm">
-          <label>검색 기간 <select aria-label="검색 기간" className="bg-light-surface dark:bg-dark-surface" value={period} onChange={e => { setPeriod(e.target.value as 'global' | 'month'); setPage(0); }}>
-            <option value="global">전체 기간</option><option value="month">현재 달</option>
+          <label>{tr('검색 기간 ')}<select aria-label={tr('검색 기간')} className="bg-light-surface dark:bg-dark-surface" value={period} onChange={e => { setPeriod(e.target.value as 'global' | 'month'); setPage(0); }}>
+            <option value="global">{tr('전체 기간')}</option><option value="month">{tr('현재 달')}</option>
           </select></label>
-          {period === 'month' && <span>{calendarScope === 'team' ? '팀' : '개인'} 화면 · 제목·날짜·메모·장소·라벨·색</span>}
+          {period === 'month' && <span>{tr('{0} 화면 · 제목·날짜·메모·장소·라벨·색', calendarScope === 'team' ? tr('팀') : tr('개인'))}</span>}
         </div>}
         {wantsEvents && (
           <div className="px-4 py-3 space-y-2 border-b border-light-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
             <div className="flex flex-wrap items-center gap-2 font-body text-body-sm">
-              <label>캘린더 <select aria-label="검색할 캘린더" className="bg-light-surface dark:bg-dark-surface" value={calendar} onChange={e => { setCalendar(e.target.value as CalendarScope); setPage(0); }}>
-                <option value="personal">개인</option>
-                {teamMembers && <option value="team">팀</option>}
+              <label>{tr('캘린더 ')}<select aria-label={tr('검색할 캘린더')} className="bg-light-surface dark:bg-dark-surface" value={calendar} onChange={e => { setCalendar(e.target.value as CalendarScope); setPage(0); }}>
+                <option value="personal">{tr('개인')}</option>
+                {teamMembers && <option value="team">{tr('팀')}</option>}
               </select></label>
-              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">일정 제목·메모·장소·날짜 검색</span>
+              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('일정 제목·메모·장소·날짜 검색')}</span>
             </div>
-            {koreanDay && <p className="text-body-sm">검색 날짜: {eventTerm}</p>}
+            {koreanDay && <p className="text-body-sm">{tr('검색 날짜: {0}', eventTerm)}</p>}
             <div className="flex flex-wrap items-center gap-2 font-body text-body-sm">
-              <label>시작일 <input className="bg-transparent" type="date" min="1900-01-01" max="2999-12-31" value={from} onChange={e => { setFrom(e.target.value); setPage(0); }} /></label>
-              <label>종료일 <input className="bg-transparent" type="date" min="1900-01-01" max="2999-12-31" value={to} onChange={e => { setTo(e.target.value); setPage(0); }} /></label>
-              {from || to ? <button type="button" className="underline" onClick={() => { setFrom(''); setTo(''); setPage(0); }}>기간 초기화</button> : <span>전 기간</span>}
+              <label>{tr('시작일 ')}<input className="bg-transparent" type="date" min="1900-01-01" max="2999-12-31" value={from} onChange={e => { setFrom(e.target.value); setPage(0); }} /></label>
+              <label>{tr('종료일 ')}<input className="bg-transparent" type="date" min="1900-01-01" max="2999-12-31" value={to} onChange={e => { setTo(e.target.value); setPage(0); }} /></label>
+              {from || to ? <button type="button" className="underline" onClick={() => { setFrom(''); setTo(''); setPage(0); }}>{tr('기간 초기화')}</button> : <span>{tr('전 기간')}</span>}
             </div>
           </div>
         )}
 
         {/* 오류와 기다리는 중을 먼저 보여 줘요. 기간이 거꾸로면 날짜를 고쳐야 하고, 요청 실패라면 다시 시도할 수 있어요. */}
         <div className="flex-1 overflow-y-auto divide-y divide-light-outline-variant/30 dark:divide-dark-outline-variant/30">
-          {loading && <p role="status" className="p-3">일정을 검색하고 있습니다.</p>}
-          {problem && <p role="alert" className="p-3">{problem} {!invalidRange && <button type="button" className="underline" onClick={() => { setReply(null); setRetry(r => r + 1); }}>다시 시도</button>}</p>}
+          {loading && <p role="status" className="p-3">{tr('일정을 검색하고 있습니다.')}</p>}
+          {problem && <p role="alert" className="p-3">{problem} {!invalidRange && <button type="button" className="underline" onClick={() => { setReply(null); setRetry(r => r + 1); }}>{tr('다시 시도')}</button>}</p>}
           {totalResults === 0 && !loading && !problem ? (
             <div className="py-12 px-6 flex flex-col items-center justify-center text-center gap-3">
               <span
@@ -309,10 +310,10 @@ const OpenSearch: React.FC<SearchModalProps> = ({
               </span>
               <div className="flex flex-col gap-1">
                 <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface">
-                  일치하는 항목이 없습니다
+                  {tr('일치하는 항목이 없습니다')}
                 </p>
                 <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  다른 검색어를 입력하거나 아래에서 새 항목을 바로 추가해 보세요.
+                  {tr('다른 검색어를 입력하거나 아래에서 새 항목을 바로 추가해 보세요.')}
                 </p>
               </div>
               {/* 검색어를 초안 제목으로 넘겨요. 여기서 버튼을 눌러도 바로 저장되지 않고 입력 창이 열려요. */}
@@ -330,7 +331,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                     add
                   </span>
                   <span>
-                    {createAsTask ? `새 할 일 "${query.trim()}"` : `새 일정 "${query.trim()}"`}
+                    {createAsTask ? tr('새 할 일 "{0}"', query.trim()) : tr('새 일정 "{0}"', query.trim())}
                   </span>
                 </button>
               )}
@@ -339,7 +340,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             <>
               {/* 할 일마다 목록 이름과 완료한 작은 일 수를 찾아요. 누르면 부모에게 선택을 알리고 이 창은 닫아요. */}
               {filteredTasks.map((task) => {
-                const listTitle = listMap.get(task.listId)?.title ?? '할 일';
+                const listTitle = listMap.get(task.listId)?.title ?? tr('할 일');
                 const subDone = task.subtasks.filter((s) => s.completed).length;
                 const subTotal = task.subtasks.length;
                 return (
@@ -380,11 +381,11 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                           {task.title}
                         </span>
                         <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap shrink-0">
-                          {formatSignedSpoons(task.spoons)} 스푼
+                          {tr('{0} 스푼', formatSignedSpoons(task.spoons))}
                         </span>
                       </div>
                       <div className="flex items-center flex-wrap gap-1.5 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        <span className="font-body text-light-primary dark:text-dark-primary">할 일</span>
+                        <span className="font-body text-light-primary dark:text-dark-primary">{tr('할 일')}</span>
                         <span aria-hidden="true">·</span>
                         <span className="font-body">{listTitle}</span>
                         {task.dueDate && (
@@ -396,7 +397,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                         {subTotal > 0 && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span>단계 {subDone}/{subTotal}</span>
+                            <span>{tr('단계 {0}/{1}', subDone, subTotal)}</span>
                           </>
                         )}
                       </div>
@@ -428,7 +429,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                   <span className="flex-1 min-w-0">
                     <span className="block truncate font-title text-title-md text-light-on-surface dark:text-dark-on-surface">{ev.title}</span>
                     <span className="block text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {ev.matchDate} · {calendar === 'team' ? (teamMembers?.find(m => m.id === ev.ownerId)?.nickname ?? '팀원') : '개인 일정'} · {ev.date !== ev.matchDate ? ev.date + '부터 진행 중' : ev.allDay ? '종일' : ev.startTime + ' 시작'}
+                      {ev.matchDate} · {calendar === 'team' ? (teamMembers?.find(m => m.id === ev.ownerId)?.nickname ?? tr('팀원')) : tr('개인 일정')} · {ev.date !== ev.matchDate ? tr('{0}부터 진행 중', ev.date) : ev.allDay ? tr('종일') : tr('{0} 시작', ev.startTime)}
                     </span>
                   </span>
                 </button>
@@ -438,10 +439,10 @@ const OpenSearch: React.FC<SearchModalProps> = ({
         </div>
         {/* 컴퓨터의 페이지 번호는 0부터라 화면에는 1을 더해요. 다음 페이지가 없으면 다음 버튼을 잠가요. */}
         {wantsEvents && (page > 0 || response?.data?.hasNext) && (
-          <nav aria-label="일정 검색 페이지" className="flex items-center justify-center gap-4 px-3 py-2 border-t text-body-sm">
-            <button type="button" className="disabled:opacity-40" disabled={!page} onClick={() => setPage(p => p - 1)}>이전</button>
-            <span>{page + 1}페이지</span>
-            <button type="button" className="disabled:opacity-40" disabled={!response?.data?.hasNext} onClick={() => setPage(p => p + 1)}>다음</button>
+          <nav aria-label={tr('일정 검색 페이지')} className="flex items-center justify-center gap-4 px-3 py-2 border-t text-body-sm">
+            <button type="button" className="disabled:opacity-40" disabled={!page} onClick={() => setPage(p => p - 1)}>{tr('이전')}</button>
+            <span>{tr('{0}페이지', page + 1)}</span>
+            <button type="button" className="disabled:opacity-40" disabled={!response?.data?.hasNext} onClick={() => setPage(p => p + 1)}>{tr('다음')}</button>
           </nav>
         )}
       </div>

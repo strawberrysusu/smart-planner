@@ -475,11 +475,6 @@ function CalendarPreferences() {
           </span>
           {t.note}
         </p>
-        {t.translationNotice !== '' && (
-          <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {t.translationNotice}
-          </p>
-        )}
       </div>
     </div>
   )

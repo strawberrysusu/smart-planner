@@ -63,7 +63,8 @@ const STORAGE_KEY = 'smart-planner:settings:v1'
 
 function storage(): Storage | null {
   try {
-    return typeof window === 'undefined' ? null : window.localStorage
+    // 이 파일은 자동 테스트(Node)도 읽어요. Node에는 window가 없어서 null이 돼요.
+    return (globalThis as { window?: { localStorage: Storage } }).window?.localStorage ?? null
   } catch {
     return null
   }

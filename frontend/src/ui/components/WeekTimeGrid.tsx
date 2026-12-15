@@ -21,7 +21,8 @@ import { calendarBands } from '../utils/calendarBands';
 import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
 import { useSeoulClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { tr, weekdayLabel } from '../../i18n';
 
 // 부모에게서 받는 입력의 모양이에요. props 이름이 on으로 시작하면 보통 클릭 등 특정 순간에 실행할 함수예요.
 // events는 받은 일정 목록, visibleLayers는 집중·협업·회복을 보일지 정한 표예요.
@@ -116,7 +117,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
     !days.get(selectedDate)!.some(s => !s.event.isAllDay && s.startMinute < walkEnd && s.endMinute > walkStart);
 
   return (
-    <div ref={scroller} role="region" aria-label="주간 시간표"
+    <div ref={scroller} role="region" aria-label={tr('주간 시간표')}
       // 종일 영역은 별도로 세로 스크롤되어, 그 안의 sticky 제목에 바깥 가로 이동량을 전달해요.
       onScroll={({ currentTarget }) => currentTarget.style.setProperty('--week-scroll-x', `${currentTarget.scrollLeft}px`)}
       className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-contain bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
@@ -126,7 +127,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">
             <div className="sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                시간
+                {tr('시간')}
               </span>
             </div>
 
@@ -138,7 +139,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               const badge = badges.get(iso);
               const dateLabel = [formatFullDate(iso), holiday, badge?.name].filter(Boolean).join(' · ');
               const dayNum = d.getDate();
-              const dayLabel = WEEKDAY_LABELS[d.getDay()];
+              const dayLabel = weekdayLabel(d.getDay());
               const isToday = iso === today;
               const isSelected = iso === selectedDate;
               const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
@@ -215,7 +216,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           <div className="grid grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))] border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface">
             <div className="sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-1.5 pr-2 lg:pr-gutter-sm flex items-center justify-end border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-                종일
+                {tr('종일')}
               </span>
             </div>
 
@@ -266,7 +267,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   <button
                     key={hr}
                     type="button"
-                    aria-label={`${formatMonthDay(iso)} ${formatHour12h(hr)}에 일정 추가`}
+                    aria-label={tr('{0} {1}에 일정 추가', formatMonthDay(iso), formatHour12h(hr))}
                     onClick={() => onCreateAtSlot(iso, hr)}
                     className={`block w-full text-left ${
                       i === hours.length - 1 && chartEnd === 1410 ? 'h-[30px]' : 'h-[60px]'
@@ -278,7 +279,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 {isToday && (
                   <div
                     role="img"
-                    aria-label={`서울 현재 시각 ${minuteClock(minuteOfDay)}`}
+                    aria-label={tr('서울 현재 시각 {0}', minuteClock(minuteOfDay))}
                     style={{ top: `${(minuteOfDay - chartStart) * HOUR_HEIGHT / 60}px` }}
                     className="absolute left-0 right-0 z-10 -translate-y-1/2 flex items-center pointer-events-none"
                   >
@@ -318,7 +319,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   const colorClasses = getEventColorClasses(ev);
                   const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
                   const dailySpoons = spoonsForSlice(slice);
-                  const tooltip = `${ev.title} · ${formatEventSchedule(ev)} · 이날 ${formatSignedSpoons(dailySpoons)} 스푼`;
+                  const tooltip = tr('{0} · {1} · 이날 {2} 스푼', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
                   const openUpward = startMins >= 20 * 60;
                   const alignRight = idx >= 5;
 
@@ -407,7 +408,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-90 truncate shrink-0">
-                              {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)} 스푼
+                              {tr('{0} · {1} 스푼', minuteClock(slice.startMinute), formatSignedSpoons(dailySpoons))}
                             </span>
                           </>
                         )}
@@ -431,7 +432,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-95 truncate shrink-0">
-                              {formatSignedSpoons(dailySpoons)} 스푼
+                              {tr('{0} 스푼', formatSignedSpoons(dailySpoons))}
                             </span>
                           </>
                         )}
@@ -472,7 +473,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   >
                     <button
                       type="button"
-                      title={`추천: 20분 산책 · ${formatMonthDay(selectedDate)} 오후 3:30 – 오후 3:50 (-1.5 스푼)`}
+                      title={tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
                       onClick={(e) => {
                         e.stopPropagation();
                         onAcceptSuggestedWalk();
@@ -481,7 +482,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                     >
                       <span className="w-[3px] self-stretch bg-light-tertiary dark:bg-dark-tertiary shrink-0" aria-hidden="true" />
                       <span className="font-title text-[11px] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate flex-1 min-w-0">
-                        + 20분 산책 추천
+                        {tr('+ 20분 산책 추천')}
                       </span>
                       <span className="font-mono text-[10px] leading-[1.2] text-light-tertiary dark:text-dark-tertiary tabular-nums shrink-0 hidden xl:inline">
                         -1.5
@@ -494,11 +495,11 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           -1.5
                         </span>
                         <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface">
-                          오후 20분 리프레시 산책
+                          {tr('오후 20분 리프레시 산책')}
                         </span>
                       </div>
                       <span className="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        오후 3:30 – 오후 3:50 · 클릭하여 추가
+                        {tr('오후 3:30 – 오후 3:50 · 클릭하여 추가')}
                       </span>
                     </div>
                   </div>

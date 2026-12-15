@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatFullDate, formatYearMonth } from '../utils/calendarUtils';
 import './DateJump.css';
+import { tr } from '../../i18n';
 
 interface DateJumpProps {
   selectedDate: string;
@@ -21,7 +22,7 @@ export function DateJump({ selectedDate, onJumpDate, onOpen }: DateJumpProps) {
     <>
       <h1 className="font-headline text-title-md min-[830px]:text-headline-md lg:text-headline-lg tabular-nums whitespace-nowrap">
         <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open}
-          aria-label={`${label}, 날짜 이동`} title="날짜 이동"
+          aria-label={tr('{0}, 날짜 이동', label)} title={tr('날짜 이동')}
           className="inline-flex items-center gap-1 min-h-10 px-1 rounded-lg hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
           onClick={() => { onOpen(); setOpen(true); }}>
           {label}
@@ -82,31 +83,31 @@ function DateJumpDialog({ selectedDate, onJumpDate, onClose }: Omit<DateJumpProp
         dismiss();
         onJumpDate(iso);
       }}>
-        <h2 id={titleId} className="text-title-md font-semibold">날짜 이동</h2>
+        <h2 id={titleId} className="text-title-md font-semibold">{tr('날짜 이동')}</h2>
         <div className="mt-3 grid grid-cols-[1.35fr_1fr_1fr] gap-2 text-label-md">
-          <label>연도
+          <label>{tr('연도')}
             <input ref={yearInput} type="text" inputMode="numeric" autoComplete="off" required
               aria-invalid={!validYear} aria-describedby={hintId} list={yearsId}
               value={year} onChange={e => setYear(e.target.value)} />
           </label>
           <datalist id={yearsId}>{nearbyYears.map(value => <option key={value} value={value} />)}</datalist>
-          <label>월
+          <label>{tr('월')}
             <select value={month} onChange={e => setMonth(Number(e.target.value))}>
               {Array.from({ length: 12 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
             </select>
           </label>
-          <label>일
+          <label>{tr('일')}
             <select value={day} disabled={!validYear} onChange={e => setPreferredDay(Number(e.target.value))}>
               {Array.from({ length: lastDay }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
             </select>
           </label>
         </div>
         <p id={hintId} aria-live="polite" aria-atomic="true" className={`mt-2 text-body-sm ${validYear ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant' : 'text-light-error dark:text-dark-error'}`}>
-          {validYear ? formatFullDate(iso) : `${minYear}~${maxYear} 사이의 연도를 입력해 주세요.`}
+          {validYear ? formatFullDate(iso) : tr('{0}~{1} 사이의 연도를 입력해 주세요.', minYear, maxYear)}
         </p>
         <div className="mt-4 flex justify-end gap-2 text-label-md">
-          <button type="button" onClick={dismiss} className="min-h-11 px-5 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high">취소</button>
-          <button type="submit" disabled={!validYear} className="min-h-11 px-6 rounded-full bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink">이동</button>
+          <button type="button" onClick={dismiss} className="min-h-11 px-5 rounded-full hover:bg-light-surface-container dark:hover:bg-dark-surface-container-high">{tr('취소')}</button>
+          <button type="submit" disabled={!validYear} className="min-h-11 px-6 rounded-full bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink">{tr('이동')}</button>
         </div>
       </form>
     </dialog>
