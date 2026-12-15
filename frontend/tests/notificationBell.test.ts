@@ -7,10 +7,14 @@ import type { NotificationList } from '../src/types.ts'
 
 const win = new Window({ url: 'http://localhost/' })
 const doc = win.document
-Object.assign(globalThis, { window: win, document: doc, React: await import('react'), IS_REACT_ACT_ENVIRONMENT: true })
+Object.assign(globalThis, { window: win, document: doc, localStorage: win.localStorage, React: await import('react'), IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { default: NotificationBell } = await vite.ssrLoadModule('/src/NotificationBell.tsx')
+const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
+const { LEGACY_TASKS_KEY } = await vite.ssrLoadModule('/src/ui/data/serverTasks.ts')
+const { TASKS_CHANGED_EVENT } = await vite.ssrLoadModule('/src/ui/data/taskDeadlines.ts')
+const { todayKey } = await vite.ssrLoadModule('/src/dates.ts')
 const originalFetch = globalThis.fetch
 const startInterval = win.setInterval.bind(win)
 let root: ReturnType<typeof createRoot>
@@ -54,6 +58,8 @@ afterEach(async () => {
   await act(async () => root.unmount())
   doc.body.replaceChildren()
   globalThis.fetch = originalFetch
+  setCurrentUserId(null)
+  win.localStorage.clear()
   calls.length = 0
   Object.defineProperty(doc, 'visibilityState', { configurable: true, value: 'visible' })
 })
@@ -156,3 +162,33 @@ test('읽음 실패 시 수를 임의로 줄이지 않고, 성공 뒤 늦은 이
   await act(async () => pending.resolve(one))
   expectBadge(0)
 })
+
+for (const keepOpen of [true, false]) {
+  test('숨긴 탭의 로컬 마감은 복귀 시 ' + (keepOpen ? '열린 패널에서만 읽는다' : '패널이 닫혔으면 미확인으로 남는다'), async () => {
+    setCurrentUserId(7)
+    await render(null, null, null)
+    await toggle()
+    await visibility('hidden')
+    const seenKey = 'pentask_task_deadlines_seen_v1'
+    const before = win.localStorage.getItem(seenKey)
+    win.localStorage.setItem(LEGACY_TASKS_KEY, JSON.stringify([{ id: 'new', listId: 'a', title: '새 마감', dueDate: todayKey() }]))
+    for (const event of ['storage', TASKS_CHANGED_EVENT]) {
+      await act(async () => { win.dispatchEvent(new win.Event(event)) })
+      assert.equal(win.localStorage.getItem(seenKey), before)
+      expectBadge(1)
+    }
+    if (!keepOpen) await toggle()
+    await visibility('visible')
+    assert.equal(calls.length, 3)
+    assert.ok(calls.every(call => call.path === 'GET /api/notifications'))
+    if (keepOpen) {
+      assert.match(doc.querySelector('.bell-panel')!.textContent, /새 마감/)
+      assert.match(win.localStorage.getItem(seenKey)!, /new:/)
+      expectBadge(0)
+    } else {
+      assert.equal(doc.querySelector('.bell-panel'), null)
+      assert.equal(win.localStorage.getItem(seenKey), before)
+      expectBadge(1)
+    }
+  })
+}

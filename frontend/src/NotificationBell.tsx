@@ -13,7 +13,8 @@
 
 // import로 React 도구를 가져와요. NotificationItem은 알림 한 건, NotificationList는
 // items라는 목록과 unreadCount라는 안 읽은 개수를 담은 서버 응답의 모양이에요.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useSettingsPreferences } from './settingsPreferences'
 import { api, getCurrentUserId } from './api'
 import { ddayBadgeClass } from './dday'
 import { shortDateTime } from './dates'
@@ -36,6 +37,11 @@ const REFRESH_MS = 60_000
 // 화면 오른쪽 위의 종 버튼. 안 읽은 알림 수를 보여 주고, 누르면 알림 목록(안 읽은 것 먼저, 최대 30개)이 열린다.
 // 로그인한 동안 60초마다 서버에 다시 묻는다. 다른 탭을 보고 있거나 창을 내려 두었을 때는 묻지 않는다
 function NotificationBell() {
+  const { preferences } = useSettingsPreferences()
+  return preferences.appNotifications ? <ActiveNotificationBell /> : null
+}
+
+function ActiveNotificationBell() {
   // useState는 React가 기억하는 값과 바꾸는 함수를 줘요. setUnread(3)을 부르면
   // 다음에 그리는 화면에서 unread는 3이에요. open은 종의 목록이 열렸는지 기억해요.
   const [unread, setUnread] = useState(0)
@@ -57,6 +63,7 @@ function NotificationBell() {
   const buttonRef = useRef<HTMLButtonElement>(null)
   // 목록을 열고 닫을 때마다 1씩 늘어나는 번호. 닫았다가 다시 열었을 때 앞서 보낸 요청의 답이 늦게 와도 무시하려고 쓴다
   const openCount = useRef(0)
+  useLayoutEffect(() => () => { openCount.current += 1 }, [])
   // 안 읽은 수를 바꾸는 요청(1분 조회, 목록 받기, 읽음 처리)의 순서표. 먼저 보낸 요청의 답이 늦게 와서 더 새 숫자를 덮지 않게 한다
   const unreadOrder = useRef(createLatest())
   // 열린 목록의 내용을 바꾸는 답(열 때 받은 목록, 열려 있는 동안 1분 조회가 받은 목록)의 순서표. 늦게 온 예전 목록이 새 목록을 덮지 않게 한다
@@ -115,7 +122,7 @@ function NotificationBell() {
   // 서버에 닿지 못할 때만 기기에 남아 있는 할 일로 마감을 대신 보여 줘요.
   // 서버에 닿지 못했는지와 종이 열렸는지는 ref로도 기억해, 60초 조회가 이 함수를 바로 부를 수 있게 해요.
   const openRef = useRef(false)
-  openRef.current = open
+  useLayoutEffect(() => { openRef.current = open }, [open])
   const serverFailedRef = useRef(false)
   const markServerFailed = useCallback((failed: boolean) => {
     serverFailedRef.current = failed
@@ -131,7 +138,7 @@ function NotificationBell() {
     const localTasks = userId === null ? [] : readLegacyBoard(userId).tasks
     const next = upcomingTaskDeadlines(localTasks)
     setDeadlines(next)
-    if (openRef.current) {
+    if (openRef.current && document.visibilityState === 'visible') {
       markTaskDeadlinesSeen(next)
       setTaskUnread(0)
     } else {

@@ -10,16 +10,18 @@
 // 태그 속 {값}은 자바스크립트의 계산 결과를 써요. 조건 && <태그>는 조건이 참일 때만 그려요.
 
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
-import { laneInsets, timeLanes } from '../utils/timeLanes';
-import React, { useLayoutEffect, useRef } from 'react';
+import { weekCards } from '../utils/weekCards';
+import { WeekOverlapGroup } from './WeekOverlapGroup';
+import { laneInsets } from '../utils/timeLanes';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { getCalendarDay } from '../../holidayStore';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CalendarBands } from './CalendarBands';
 import { calendarBands } from '../utils/calendarBands';
-import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
-import { useSeoulClock } from './useSeoulClock';
+import { suggestedWalk } from '../utils/suggestedWalk';
+import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { tr, weekdayLabel } from '../../i18n';
@@ -64,10 +66,27 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   onAcceptSuggestedWalk,
 }) => {
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
-  const { date: today, minuteOfDay } = useSeoulClock();
+  const { date: today, minuteOfDay, timeZone } = useCalendarClock();
   const weekDates = getWeekDates(selectedDate);
   const scroller = useRef<HTMLDivElement>(null);
   const selectedHeader = useRef<HTMLButtonElement>(null);
+
+  const weekStart = weekDates[0];
+  const firstDay = useRef<HTMLDivElement>(null);
+  const [dayWidth, setDayWidth] = useState(87);
+  useLayoutEffect(() => {
+    const day = firstDay.current;
+    if (!day) return;
+    const measure = () => {
+      const width = day.getBoundingClientRect().width - 1;
+      if (width > 0) setDayWidth(width);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(day);
+    return () => observer.disconnect();
+  }, [weekStart]);
 
   // 작은 화면도 7일을 유지하고 선택한 열이 시간 눈금에 가려질 때만 가로로 이동해요.
   useLayoutEffect(() => {
@@ -110,8 +129,9 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   const startHour = chartStart / 60;
   const hours = Array.from({ length: 24 - startHour }, (_, i) => startHour + i);
   // 부모가 선택일에 저장하므로 추천도 그 날짜에만 표시하고 지난 시간과 기존 일정은 가리지 않아요.
-  const walkStart = timeToMinutes(SUGGESTED_WALK_EVENT.startTime);
-  const walkEnd = timeToMinutes(SUGGESTED_WALK_EVENT.endTime);
+  const walk = suggestedWalk(selectedDate, timeZone);
+  const walkStart = timeToMinutes(walk.startTime);
+  const walkEnd = timeToMinutes(walk.endTime);
   const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
     (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
     !days.get(selectedDate)!.some(s => !s.event.isAllDay && s.startMinute < walkEnd && s.endMinute > walkStart);
@@ -253,11 +273,12 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           {weekDates.map((iso, idx) => {
             const isWeekend = idx === 0 || idx === 6;
             const isToday = iso === today;
-            const dayEvents = timeLanes(days.get(iso)!);
+            const dayEvents = weekCards(days.get(iso)!, dayWidth);
 
             return (
               <div
                 key={iso}
+                ref={idx === 0 ? firstDay : undefined}
                 className={`relative ${
                   idx < 6 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
                 } ${isWeekend ? 'bg-light-surface-bright dark:bg-dark-surface-bright' : ''}`}
@@ -279,7 +300,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 {isToday && (
                   <div
                     role="img"
-                    aria-label={tr('서울 현재 시각 {0}', minuteClock(minuteOfDay))}
+                    aria-label={timeZone === 'Asia/Seoul' ? tr('서울 현재 시각 {0}', minuteClock(minuteOfDay)) : `${timeZone} ${minuteClock(minuteOfDay)}`}
                     style={{ top: `${(minuteOfDay - chartStart) * HOUR_HEIGHT / 60}px` }}
                     className="absolute left-0 right-0 z-10 -translate-y-1/2 flex items-center pointer-events-none"
                   >
@@ -289,7 +310,13 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 )}
 
                 {/* 하루치 구간마다 세로 위치와 높이를 계산해 카드를 올려요. 카드에는 짧은 일정도 선택할 수 있게 최소 높이를 둬요. */}
-                {dayEvents.map(({ slice, column, columns, limit }) => {
+                {dayEvents.map(card => {
+                  if ('slices' in card) {
+                    return <WeekOverlapGroup key={card.slices[0].event.id} group={card}
+                      chartStart={chartStart} chartEnd={chartEnd} selectedEventId={selectedEventId}
+                      onSelectEvent={onSelectEvent} onOpenEventMenu={onOpenEventMenu} />;
+                  }
+                  const { slice, column, columns, limit } = card;
                   const { event: ev } = slice;
                   // 표시 범위를 넘는 부분을 잘라요. 실제 시작 분에서 첫 눈금의 분을 빼고 한 시간 높이로 환산한 게 topPx예요.
                   // 카드 사이에 2픽셀을 남기고 보통 최소 22픽셀을 보장해요. 맨 끝에서는 남은 높이를 넘지 않게 다시 제한해요.
@@ -473,7 +500,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   >
                     <button
                       type="button"
-                      title={tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
+                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
                       onClick={(e) => {
                         e.stopPropagation();
                         onAcceptSuggestedWalk();
@@ -495,7 +522,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           -1.5
                         </span>
                         <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface">
-                          {tr('오후 20분 리프레시 산책')}
+                          {timeZone === 'Asia/Seoul' ? tr('오후 20분 리프레시 산책') : tr('20분 리프레시 산책')}
                         </span>
                       </div>
                       <span className="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">

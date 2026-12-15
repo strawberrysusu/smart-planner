@@ -15,7 +15,7 @@ import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CalendarBands } from './CalendarBands';
 import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
-import { useSeoulToday } from './useSeoulClock';
+import { useCalendarToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
 import { tr, weekdayLabels } from '../../i18n';
@@ -75,7 +75,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const detailMember = teamMembers?.find(member => member.id === detail?.memberId);
   const detailEvents = detail && teamMembers ? slicesForDay(events, detail.iso)
     .filter(({ event }) => !detail.memberId || event.members?.includes(detail.memberId)) : [];
-  const today = useSeoulToday();
+  const today = useCalendarToday();
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   // getMonthGridDates는 첫 행을 일요일부터 시작하고 마지막 행을 토요일까지 채워요. 그래서 앞뒤 달의 날짜가 함께 보여요.
   // 1월부터 0으로 세는 getMonth()의 값을 그대로 넘겨요. 칸 수 계산은 ../utils/calendarUtils.ts에서 볼 수 있어요.

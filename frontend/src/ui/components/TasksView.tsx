@@ -29,7 +29,7 @@ interface TasksViewProps {
   onToggleTask: (taskId: string) => void;
   onToggleStar: (taskId: string) => void;
   onToggleSubtask: (taskId: string, subtaskId: string) => void;
-  onQuickAddTask: (listId: string, title: string) => void;
+  onQuickAddTask: (listId: string, title: string) => Promise<boolean>;
   onOpenCreateTask: (listId: string) => void;
   onEditTask: (task: TaskItem) => void;
   onDeleteTask: (taskId: string) => void;
@@ -64,6 +64,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   // useState는 값을 기억했다가 바뀌면 화면을 다시 그려요. Record<string, string>은 목록 번호로 입력 글자를 찾는 표예요.
   // 예를 들어 두 목록에 작성 중인 초안이 서로 덮이지 않도록 quickInputs[목록 번호]로 나눠 보관해요.
   const [quickInputs, setQuickInputs] = useState<Record<string, string>>({});
+  const [quickState, setQuickState] = useState<Record<string, 'saving' | 'failed' | undefined>>({});
   const [quickAddOpen, setQuickAddOpen] = useState<Record<string, boolean>>({});
   // 세부 단계를 펼치는 건 할 일마다, 완료 목록을 펼치는 건 목록마다 기억해요. hideCompleted는 전체를 한꺼번에 가려요.
   const [expandedSubtasks, setExpandedSubtasks] = useState<Record<string, boolean>>({});
@@ -152,10 +153,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   // Enter와 빠른 추가 버튼이 함께 쓰는 동작이에요. 공백뿐이면 멈추고 제목이 있으면 부모에게 목록 번호와 제목을 넘겨요.
   // ...prev로 다른 목록의 값을 살리고 [listId]에 해당하는 입력만 비우고 닫아요.
-  const handleQuickSubmit = (listId: string) => {
+  const handleQuickSubmit = async (listId: string) => {
     const val = (quickInputs[listId] || '').trim();
-    if (!val) return;
-    onQuickAddTask(listId, val);
+    if (!val || quickState[listId] === 'saving') return;
+    setQuickState((prev) => ({ ...prev, [listId]: 'saving' }));
+    const saved = await onQuickAddTask(listId, val).catch(() => false);
+    setQuickState((prev) => ({ ...prev, [listId]: saved ? undefined : 'failed' }));
+    if (!saved) return;
     setQuickInputs((prev) => ({ ...prev, [listId]: '' }));
     setQuickAddOpen((prev) => ({ ...prev, [listId]: false }));
   };
@@ -466,6 +470,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             const listPercent = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
             // 목록별 열림 여부를 읽어요. 아직 표에 정보가 없다면 Boolean(undefined)가 false가 되어 닫혀 있어요.
             const isQuickAdding = Boolean(quickAddOpen[list.id]);
+            const saving = quickState[list.id] === 'saving';
             const showCompleted = Boolean(completedOpen[list.id]);
 
             return (
@@ -528,11 +533,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         type="text"
                         autoFocus
                         maxLength={200}
+                        readOnly={saving}
                         value={quickInputs[list.id] || ''}
                         onChange={(e) =>
                           setQuickInputs((prev) => ({ ...prev, [list.id]: e.target.value }))
                         }
                         onKeyDown={(e) => {
+                          if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                           if (e.key === 'Enter') {
                             e.preventDefault();
                             handleQuickSubmit(list.id);
@@ -565,10 +572,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleQuickSubmit(list.id)}
+                            disabled={saving}
+                            onClick={() => void handleQuickSubmit(list.id)}
                             className="px-3 py-1 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm whitespace-nowrap shrink-0"
                           >
-                            {tr('추가')}
+                            {saving ? tr('저장 중...') : quickState[list.id] === 'failed' ? tr('다시 시도') : tr('추가')}
                           </button>
                         </div>
                       </div>

@@ -8,9 +8,21 @@ export type SeriesView = {
   schedule: Schedule; version: string; frequency: string | null; count: number; following: number; originalDate: string
 }
 export type ScopePrompt = {
-  view: SeriesView; deleting: boolean; resolve: (scope: OccurrenceScope | null) => void
+  view: SeriesView; deleting: boolean; memoNotice?: string; resolve: (scope: OccurrenceScope | null) => void
 }
 export const scopeNames = { THIS: '이 일정만', FOLLOWING: '이 일정과 이후 모든 일정', ALL: '반복 전체' } as const
+
+export function memoNotice(schedule: Schedule, notes: string, shared: boolean) {
+  if ((schedule.memo ?? '') !== notes) {
+    if (!notes) return tr('선택한 일정의 메모를 지워요.')
+    return shared ? tr('선택한 일정 중 공개 일정의 새 메모가 팀원에게 보여요.')
+      : tr('이전에 공유한 일정도 새 메모는 나만 볼 수 있어요.')
+  }
+  if (Boolean(schedule.memoShared) !== shared) {
+    return shared ? tr('기존 메모는 지금 편집한 한 건만 팀원에게 공개해요.')
+      : tr('선택한 일정 모두 메모 공유를 꺼요.')
+  }
+}
 
 export function selectedLabel(picked: boolean, calendarId?: string, other?: DayCustomization) {
   if (!picked) return undefined

@@ -93,6 +93,10 @@ test('팀 월간에서 주간으로 전환해도 1월 일정은 보이되 12월 
     assert.match(mine().textContent, /2$/)
     await click(find('header button[aria-label="캘린더 보기 방식"]'))
     await click(find('header [role="menuitemradio"]', mode))
+    const deadline = Date.now() + 5000
+    while (doc.querySelector('[data-loading-screen]') && Date.now() < deadline) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+    }
     if (mode === '주간') assert.ok(doc.body.textContent.includes(single.title))
     assert.match(mine().textContent, /2$/)
     assert.match(find('section[aria-label="일정 구분"]').textContent, /2개/)

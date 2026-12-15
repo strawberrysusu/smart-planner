@@ -391,3 +391,22 @@ test('반복 적용 범위 선택을 취소하면 오류 없이 수정 초안을
   assert.equal(doc.querySelector('[role=alert]'), null)
   assert.equal(doc.querySelector('fieldset')!.disabled, false)
 })
+
+test('공개 회차에서 새 메모를 입력하면 이전 공유 동의가 새 내용에 자동 적용되지 않는다', async () => {
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, isRecurring: true, initialEvent: { ...initial, privateToMe: false, memoShared: true },
+    defaultDate: initial.date, categories: [], onClose() {},
+    onSave: (data: Omit<CalendarEvent, 'id'>) => { saved.push({ data }); return true },
+  })))
+  const sharing = inputs('checkbox').find(n => n.closest('label')?.textContent.includes('메모도 팀원에게 공개'))!
+  assert.equal(sharing.checked, true)
+  const memo = doc.querySelector('textarea')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value')!.set!.call(memo, '새 비공개 내용')
+    memo.dispatchEvent(new win.Event('input', { bubbles: true }))
+  })
+  assert.equal(sharing.checked, false)
+  await act(async () => send())
+  assert.equal(saved[0].data.memoShared, false)
+  assert.equal(saved[0].data.notes, '새 비공개 내용')
+})

@@ -126,7 +126,8 @@ class TrashApiTests {
         // 알림 목록과 읽지 않은 수도 확인해요. 휴지통에서 변경 번호 1로 보이는 쪽은 주인뿐이에요.
         mvc.perform(get("/api/notifications").session(owner)).andExpect(jsonPath("$.items").isEmpty()).andExpect(jsonPath("$.unreadCount").value(0));
         mvc.perform(get("/api/calendar/trash").session(other)).andExpect(jsonPath("$.items").isEmpty());
-        mvc.perform(get("/api/calendar/trash").session(owner)).andExpect(jsonPath("$.items[0].id").value(id)).andExpect(jsonPath("$.items[0].revision").value(1));
+        mvc.perform(get("/api/calendar/trash").session(owner)).andExpect(jsonPath("$.items[0].id").value(id)).andExpect(jsonPath("$.items[0].revision").value(1))
+                .andExpect(jsonPath("$.items[0].startTime").value("12:00")).andExpect(jsonPath("$.items[0].endTime").value("13:00"));
         // 동료의 복원과 주인의 낡은 요청은 실패해야 해요. 처음 만들었던 요청을 다시 보내도 복원되면 안 돼요.
         restore(other, id, 1).andExpect(status().isNotFound()); restore(owner, id, 0).andExpect(status().isConflict());
         create(owner).andExpect(status().isConflict()); // Retransmitting the original create must not resurrect the row.
@@ -201,6 +202,35 @@ class TrashApiTests {
         assertThat(schedules.countByUserIdAndScheduleDate(uid, date)).isEqualTo(2);
     }
 
+    @Test void latestOnUsesOnlyStartDayForUnknownEndButIncludesAllDayThroughLastDay() throws Exception {
+        var owner = user("latest-legacy");
+        long uid = schedules.findById(id(owner)).orElseThrow().getUserId();
+        var first = LocalDate.of(2037, 1, 12);
+        var last = first.plusDays(2);
+        var now = LocalDateTime.now(clock);
+        var allDay = new Schedule(uid, first, last, LocalTime.MIDNIGHT, LocalTime.of(23, 59), "종일", null, false, null);
+        allDay.moveToTrash(now.minusHours(1));
+        long allDayId = schedules.save(allDay).getId();
+        var legacy = new Schedule(uid, first, last, LocalTime.NOON, null, "종료 미정", null, false, null);
+        legacy.moveToTrash(now);
+        long legacyId = schedules.save(legacy).getId();
+
+        var item = trash.latestOn(uid, first).items().get(0);
+        assertThat(item.id()).isEqualTo(legacyId);
+        assertThat(item.startTime()).isEqualTo("12:00");
+        assertThat(item.endTime()).isNull();
+        assertThat(item.endDate()).isNull();
+        assertThat(trash.list(uid, 0).items().get(0)).isEqualTo(item);
+        for (var day : java.util.List.of(first.plusDays(1), last)) {
+            var candidate = trash.latestOn(uid, day).items().get(0);
+            assertThat(candidate.id()).isEqualTo(allDayId);
+            assertThat(candidate.endDate()).isEqualTo(last);
+            assertThat(candidate.startTime()).isEqualTo("00:00");
+            assertThat(candidate.endTime()).isEqualTo("23:59");
+        }
+        assertThat(trash.latestOn(uid, last.plusDays(1)).items()).isEmpty();
+    }
+
     @Test void latestOnFiltersBeforeLimitingAndExcludesMidnightEnd() throws Exception {
         var owner = user("latest-date");
         var other = user("latest-other");
@@ -230,6 +260,7 @@ class TrashApiTests {
         }).toList());
         mvc.perform(get("/api/calendar/trash/latest").session(owner).param("date", date.toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].startTime").value("12:00")).andExpect(jsonPath("$.items[0].endTime").value("02:00"))
                 .andExpect(jsonPath("$.items[0].id").value(overnightId)).andExpect(jsonPath("$.hasMore").value(false));
         restore(owner, overnightId, 1).andExpect(status().isNoContent());
         assertThat(trash.latestOn(uid, date).items()).extracting(TrashService.Item::id).containsExactly(periodId);

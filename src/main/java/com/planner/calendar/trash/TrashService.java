@@ -74,7 +74,7 @@ public class TrashService {
     }
 
     // record 는 값을 한데 담아요. Item 은 휴지통 한 줄이에요. deletedAt 은 지운 시각, expiresAt 은 복원 기한이에요.
-    public record Item(long id, String title, LocalDate date, LocalDate endDate, long revision,
+    public record Item(long id, String title, LocalDate date, LocalDate endDate, String startTime, String endTime, long revision,
                        LocalDateTime deletedAt, LocalDateTime expiresAt) {}
     // Page 는 지금 보여 줄 목록과 다음 장이 있는지(hasMore)를 담아요.
     public record Page(List<Item> items, boolean hasMore) {}
@@ -86,7 +86,7 @@ public class TrashService {
         // 큰따옴표 세 개 사이가 한 SQL 문장이에요. select 로 꺼낼 칸을 적고 where 로 내 것 중 기한 안인 줄만 골라요.
         // 지운 시각이 최근인 순서로, 같은 시각이면 번호가 큰 순서로 봐요. ? 칸들은 아래에서 순서대로 채워요.
         var rows = db.query("""
-                select id, title, schedule_date, end_date, revision, deleted_at from schedules
+                select id, title, schedule_date, end_date, start_time, end_time, revision, deleted_at from schedules
                 where user_id = ? and deleted_at > ? order by deleted_at desc, id desc limit ? offset ?
                 """, TrashService::item, userId, LocalDateTime.now(clock).minusDays(DAYS), PAGE_SIZE + 1, (long) page * PAGE_SIZE);
         // 41번째가 있으면 다음 장이 있어요. 실제 목록에는 앞의 40건까지만 담아요.
@@ -95,17 +95,21 @@ public class TrashService {
 
     private static Item item(ResultSet r, int index) throws SQLException {
         var deleted = r.getObject("deleted_at", LocalDateTime.class);
+        var start = r.getObject("start_time", LocalTime.class);
+        var end = r.getObject("end_time", LocalTime.class);
         return new Item(r.getLong("id"), r.getString("title"), r.getObject("schedule_date", LocalDate.class),
-                r.getObject("end_date", LocalDate.class), r.getLong("revision"), deleted, deleted.plusDays(DAYS));
+                end == null ? null : r.getObject("end_date", LocalDate.class),
+                start.withSecond(0).withNano(0).toString(), end == null ? null : end.withSecond(0).withNano(0).toString(),
+                r.getLong("revision"), deleted, deleted.plusDays(DAYS));
     }
 
     @Transactional(readOnly = true)
     public Page latestOn(long userId, LocalDate date) {
         var rows = db.query("""
-                select id, title, schedule_date, end_date, revision, deleted_at from schedules
+                select id, title, schedule_date, end_date, start_time, end_time, revision, deleted_at from schedules
                 where user_id = ? and deleted_at > ? and (
-                    schedule_date = ? or (schedule_date < ? and (
-                        end_date > ? or (end_date = ? and (end_time is null or end_time <> time '00:00:00'))
+                    schedule_date = ? or (schedule_date < ? and end_time is not null and (
+                        end_date > ? or (end_date = ? and end_time <> time '00:00:00')
                         or (end_date is null and schedule_date = ? and end_time < start_time and end_time <> time '00:00:00')
                     )))
                 order by deleted_at desc, id desc limit 1

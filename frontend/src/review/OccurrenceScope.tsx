@@ -28,6 +28,7 @@ export function ScopeDialog({ prompt, onClose }: { prompt: ScopePrompt; onClose:
     <div id="scope-help" className="text-sm leading-relaxed break-keep">
       {choice === 'FOLLOWING' && <p>{tr('처음 등록한 회차 순서로 {0}부터 적용해요.', view.originalDate)}</p>}
       <p>{deleting ? tr('선택한 일정은 휴지통에서 30일 동안 하나씩 복원할 수 있어요.') : tr('수정한 항목만 선택한 일정에 반영돼요.')}</p>
+      {!deleting && prompt.memoNotice && <p className="mt-2 font-semibold">{prompt.memoNotice}</p>}
     </div>
     <div className="mt-5 flex justify-end gap-2">
       <button type="button" onClick={() => onClose(null)} className="rounded-full px-4 min-h-11 border border-current/30">{tr('취소')}</button>

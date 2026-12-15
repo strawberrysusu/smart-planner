@@ -1,16 +1,17 @@
 import { tr, weekdayLabels } from './i18n.ts'
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { addDays, buildMonthCells, koreanDate, sortByTime, todayKey } from './dates.ts'
+import { msUntilSeoulMidnight } from './koreaTime.ts'
 import './LoginPreview.css'
 
 const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }
 
 function SampleCalendar({ guest }: { guest: boolean }) {
-  const [today] = useState(() => todayKey())
+  const [today, setToday] = useState(() => todayKey())
   const [selected, select] = useState(today)
   const [year, month] = selected.split('-').map(Number)
   const cells = buildMonthCells(year, month - 1)
-  const [events, setEvents] = useState([
+  const [events, setEvents] = useState(() => [
     { id: 1, date: today, startTime: '10:00', title: tr('팀 주간 회의') },
     { id: 2, date: today, startTime: '18:30', title: tr('한강 러닝') },
   ])
@@ -22,6 +23,33 @@ function SampleCalendar({ guest }: { guest: boolean }) {
   const focusDay = useRef(guest)
   const titleInput = useRef<HTMLInputElement>(null)
   const visible = sortByTime(events.filter(event => event.date === selected))
+
+  useEffect(() => {
+    if (!guest) return
+    let timer: ReturnType<typeof setTimeout>
+    function refresh() {
+      clearTimeout(timer)
+      const now = new Date()
+      setToday(todayKey(now))
+      timer = setTimeout(refresh, msUntilSeoulMidnight(now))
+    }
+    refresh()
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('pageshow', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('pageshow', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [guest])
+
+  function goToday() {
+    const date = todayKey()
+    setToday(date)
+    select(date)
+  }
 
   function moveMonth(offset: number) {
     const first = new Date(Date.UTC(year, month - 1 + offset, 1))
@@ -37,7 +65,7 @@ function SampleCalendar({ guest }: { guest: boolean }) {
     <div className="lp-month">
       <strong>{tr('{0}년 {1}월', year, month)}</strong>
       {guest ? <>
-        <button type="button" onClick={() => select(today)}>{tr('오늘')}</button>
+        <button type="button" onClick={goToday}>{tr('오늘')}</button>
         <button type="button" aria-label={tr('이전 달')} onClick={() => moveMonth(-1)}>‹</button>
         <button type="button" aria-label={tr('다음 달')} onClick={() => moveMonth(1)}>›</button>
       </> : <span>{tr('예시 일정')}</span>}

@@ -8,12 +8,18 @@ export type DayCustomization = { customName: string; customColor: string }
 
 export function calendarLabels(month: Pick<MonthData, 'labels' | 'dayLabels'> | null) {
   const labels = month?.labels ?? []
-  const old = labels.find(l => l.name === '기타')
-  const other: Label = { id: OTHER_ID, name: '기타', color: old?.color ?? 'gray' }
+  const others = labels.filter(l => l.name === '기타')
+  const otherIds = new Set(others.map(l => l.id))
+  const normalizeLabelId = (id: number) => otherIds.has(id) ? OTHER_ID : id
+  const other: Label = { id: OTHER_ID, name: '기타', color: others[0]?.color ?? 'gray' }
   return {
     // 일반 라벨은 설정 순서를 유지하고, 기존 기타도 마지막 한 칸으로 모아요.
     labels: [...labels.filter(l => l.name !== '기타'), other],
-    dayLabels: (month?.dayLabels ?? []).map(d => old && d.labelId === old.id ? { ...d, labelId: OTHER_ID } : d),
+    normalizeLabelId,
+    dayLabels: (month?.dayLabels ?? []).map(d => {
+      const labelId = normalizeLabelId(d.labelId)
+      return labelId === d.labelId ? d : { ...d, labelId }
+    }),
   }
 }
 

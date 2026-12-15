@@ -184,6 +184,95 @@ class RepeatOccurrenceApiTests {
                 "scope", scope, "schedule", schedule));
     }
 
+    private MockHttpSession teammate() throws Exception {
+        var peer = TestAccounts.surveyed(mvc, key() + "@example.test", "팀원", "STUDENT", "SOLO");
+        var team = call(post("/api/teams"), Map.of("name", "repeat-team"), 201);
+        String code = team.read("$.team.inviteCode");
+        mvc.perform(post("/api/teams/join").session(peer).header(TestAccounts.HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsBytes(Map.of("inviteCode", code))))
+                .andExpect(status().isOk());
+        return peer;
+    }
+
+    private void assertTeamMemos(MockHttpSession peer, String... expected) throws Exception {
+        var response = mvc.perform(get("/api/teams/calendar").session(peer).param("month", "2032-03"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        List<Map<String, Object>> items = JsonPath.read(response, "$.members[*].schedules[*]");
+        assertThat(items).hasSize(expected.length);
+        for (int i = 0; i < expected.length; i++) {
+            String date = LocalDate.of(2032, 3, i + 1).toString();
+            String memo = expected[i];
+            assertThat(items).filteredOn(item -> date.equals(item.get("date"))).singleElement().satisfies(item -> {
+                assertThat(item.get("memo")).isEqualTo(memo);
+                assertThat(item).containsEntry("memoShared", memo != null);
+            });
+        }
+    }
+
+    private List<Schedule> visibleSeries() throws Exception {
+        var original = fields("2032-03-01");
+        original.put("privateToMe", false);
+        call(post(SERIES), series(original, "DAILY", "2032-03-03", null), 201);
+        return rows();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ALL", "FOLLOWING"})
+    void privateReplacementNeverInheritsAnotherOccurrencesSharing(String scope) throws Exception {
+        var peer = teammate();
+        var saved = visibleSeries();
+        Long middle = saved.get(1).getId();
+        for (int i : List.of(0, 2)) {
+            Long id = saved.get(i).getId();
+            call(put(EDIT, id), edit(id, "THIS", Map.of("memoShared", true)), 200);
+        }
+        assertTeamMemos(peer, "원본 메모", null, "원본 메모");
+        call(put(EDIT, middle), edit(middle, scope, Map.of("memo", "비공유 예시", "memoShared", false)), 200);
+        boolean following = scope.equals("FOLLOWING");
+        assertThat(rows()).extracting(Schedule::getMemo)
+                .containsExactly(following ? "원본 메모" : "비공유 예시", "비공유 예시", "비공유 예시");
+        assertThat(rows()).extracting(Schedule::isMemoShared).containsExactly(following, false, false);
+        assertTeamMemos(peer, following ? "원본 메모" : null, null, null);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ALL", "FOLLOWING"})
+    void sharingOnlyOpensSelectedMemoAndUnrelatedChangesPreserveExceptions(String scope) throws Exception {
+        var peer = teammate();
+        var saved = visibleSeries();
+        Long middle = saved.get(1).getId();
+        Long last = saved.get(2).getId();
+        call(put(EDIT, last), edit(last, "THIS", Map.of("memo", "민감한 메모")), 200);
+        call(put(EDIT, middle), edit(middle, scope, Map.of("memoShared", true)), 200);
+        assertTeamMemos(peer, null, "원본 메모", null);
+        call(put(EDIT, middle), edit(middle, scope, Map.of("title", "제목 변경")), 200);
+        assertThat(rows()).extracting(Schedule::getMemo).containsExactly("원본 메모", "원본 메모", "민감한 메모");
+        assertTeamMemos(peer, null, "원본 메모", null);
+        call(put(EDIT, middle), edit(middle, scope, Map.of("memo", "공유용", "memoShared", true)), 200);
+        assertTeamMemos(peer, scope.equals("ALL") ? "공유용" : null, "공유용", "공유용");
+        call(put(EDIT, middle), edit(middle, scope, Map.of("memoShared", false)), 200);
+        assertTeamMemos(peer, null, null, null);
+    }
+
+    @Test void omittedSharingIsPrivateOnMemoReplacementAndEmptyMemoClearsSharing() throws Exception {
+        var saved = visibleSeries();
+        Long first = saved.get(0).getId();
+        call(put(EDIT, first), edit(first, "ALL", Map.of("memo", "공개", "memoShared", true)), 200);
+        var changes = new HashMap<String, Object>();
+        changes.put("memo", "비공개");
+        changes.put("memoShared", null);
+        call(put(EDIT, first), edit(first, "ALL", changes), 200);
+        assertThat(rows()).allSatisfy(row -> {
+            assertThat(row.getMemo()).isEqualTo("비공개");
+            assertThat(row.isMemoShared()).isFalse();
+        });
+        call(put(EDIT, first), edit(first, "ALL", Map.of("memo", "", "memoShared", true)), 200);
+        assertThat(rows()).allSatisfy(row -> {
+            assertThat(row.getMemo()).isNull();
+            assertThat(row.isMemoShared()).isFalse();
+        });
+    }
+
     @Test void thisMovesOnlyOneSlotAndAllPreservesUnchangedExceptions() throws Exception {
         var saved = daily();
         Long middle = saved.get(1).getId();

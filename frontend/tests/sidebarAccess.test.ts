@@ -57,7 +57,13 @@ function find(selector: string) {
 
 // closest는 자기 자신부터 바깥쪽 부모로 올라가며 찾아요. 상자 전체가 inert라면 안쪽 링크도 쓸 수 없어요.
 const blocked = (element: HTMLElement) => element.closest('[inert]') !== null
-const click = (element: HTMLElement) => act(async () => { element.click() })
+async function click(element: HTMLElement) {
+  await act(async () => { element.click() })
+  const deadline = Date.now() + 5000
+  while (doc.querySelector('[data-loading-screen]') && Date.now() < deadline) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+  }
+}
 const resize = (width: number) => act(async () => { win.happyDOM.setInnerWidth(width) })
 const sidebar = 'aside[aria-label="캘린더 및 할 일 사이드바"]'
 const settingsButton = 'nav[aria-label="더 보기"] button:last-child'

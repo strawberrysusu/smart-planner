@@ -1,3 +1,4 @@
+import { eventZone, storageZone } from '../utils/calendarTimeZone';
 // 이 파일 한눈에 보기: InspectorDrawer.tsx
 // 달력에서 오른쪽에 붙거나 아래에서 올라오는 일정 상세 화면이에요.
 // 예를 들어 월간 달력에서 12일을 누르면 renderScheduleOverview가 하루 목록을 보여 줘요.
@@ -343,7 +344,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               {displayEvent.title}
             </h2>
             <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {timeString}
+              {timeString}{eventZone(displayEvent) !== storageZone && ` · ${eventZone(displayEvent)}`}
             </p>
           </div>
           {menu?.button}

@@ -5,7 +5,8 @@
 // type은 우리가 사용할 기능의 모양을 기록해요. 그 자체로는 네트워크 요청도, 인증도 일어나지 않아요.
 // 예를 들어 callback은 버튼에서 결과가 왔을 때 실행할 함수이고 credential?의 ?는 값이 없을 수도 있다는 뜻이에요.
 
-import { currentLanguage, tr } from './i18n'
+import { tr } from './i18n'
+import { selectedLanguage } from './settingsPreferences.ts'
 
 // SDK의 작은 공개 인터페이스만 사용한다. Google One Tap을 시작하는 prompt()는 사용하지 않는다.
 type GoogleIdentity = {
@@ -18,11 +19,11 @@ type GoogleIdentity = {
   }): void
 }
 
-// 설정에서 영어·일본어를 골랐으면 그 언어로 그려요. 기본값인 한국어일 때는 브라우저가 영어면 영어로 그려요.
 function buttonLocale() {
-  const language = currentLanguage()
-  if (language !== 'ko') return language
-  return /^en(?:-|$)/i.test(window.navigator.language) ? 'en' : 'ko'
+  const language = selectedLanguage()
+  if (language) return language
+  const browser = window.navigator.language.toLowerCase().split('-')[0]
+  return browser === 'en' || browser === 'ja' ? browser : 'ko'
 }
 
 // window는 브라우저 창이 제공하는 공용 객체예요. ?.는 왼쪽 값이 없을 때 즉시 undefined를 줘요.

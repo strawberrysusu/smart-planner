@@ -540,11 +540,9 @@ function TeamCalendar({
   infoSlot,
   onAddEvent,
 }: TeamCalendarProps) {
-  // 한국 날짜의 연도와 월을 잘라 초기 화면을 준비해요. 예를 들어 2026-12-12에서 12를 꺼내 월 번호 11로 바꿔요.
-  const today = todayKey()
-  const [year, setYear] = useState(() => Number(today.slice(0, 4)))
-  const [month, setMonth] = useState(() => Number(today.slice(5, 7)) - 1)
-  const [selected, setSelected] = useState(today)
+  const [selected, setSelected] = useState(() => todayKey())
+  const year = Number(selected.slice(0, 4))
+  const month = Number(selected.slice(5, 7)) - 1
   // 전체 팀 정보와 이번 달의 일정 자료를 따로 기억해요. 월을 넘겨도 팀 이름과 초대 코드를 계속 쓸 수 있어요.
   const [data, setData] = useState<TeamMonth | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -553,7 +551,7 @@ function TeamCalendar({
   // 오른쪽 패널에 펼쳐 볼 일정 (팀 달력은 읽기만 하므로 상세만 보여 준다)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
   // 지금 보고 있는 달 ("2026-12")
-  const viewMonth = monthKey(year, month)
+  const viewMonth = selected.slice(0, 7)
 
   // 보고 있는 달이 바뀌거나 다시 받아 오기를 부탁받으면 팀 캘린더를 받아 온다.
   // 같은 달을 다시 받는 동안에는 보던 달력을 그대로 두고(깜빡이지 않게), 답이 오면 바꾼다
@@ -572,6 +570,10 @@ function TeamCalendar({
         // 다른 팀의 달력을 이 팀 이름 아래에 그리지 않고, 내 팀을 다시 받아 온다
         if (result.data.teamId !== team.id) {
           onTeamChanged(tr('팀 정보가 바뀌었어요.'))
+          return
+        }
+        if (result.data.month !== viewMonth) {
+          setLoadError(tr('서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
           return
         }
         // 달력과 함께 온 팀원 정보에서 번호와 별명만 골라 위 TeamPage 의 목록도 새로 맞춰요.
@@ -602,11 +604,8 @@ function TeamCalendar({
     if (key === viewMonth) {
       // 이미 보고 있는 달에서 "오늘"을 누르면 그 달을 다시 받아 온다 (달이 그대로면 위의 불러오기가 저절로 다시 돌지 않는다)
       setReloadKey((n) => n + 1)
-    } else {
-      setYear(nextYear)
-      setMonth(nextMonth)
     }
-    // 누른 순간의 한국 날짜로 다시 계산한다. 화면을 켜 둔 채 자정을 넘기면 위의 today 는 어제 날짜일 수 있다 (Codex 3차)
+    // 누른 순간의 한국 날짜로 다시 계산한다. 화면을 켜 둔 채 자정을 넘기면 이전 선택일은 어제 날짜일 수 있다 (Codex 3차)
     const now = todayKey()
     setSelected(now.startsWith(key) ? now : `${key}-01`)
     setSelectedEventId(null)
@@ -874,19 +873,19 @@ function TeamCalendar({
   return (
     <div className="flex flex-col gap-3 md:flex-1 md:min-h-0">
       {/* 새 화면과 같은 머리: 달 이름과 팀 이름, 이전/오늘/다음 */}
-      <div className="flex items-center justify-between gap-3 flex-wrap pr-24">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:flex-wrap md:pr-24">
+        <div className="flex items-center gap-2 min-w-0 pr-24 md:pr-0">
           <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
             {tr('{0}년 {1}월', year, month + 1)}
           </h2>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface max-w-[180px]">
+          <span className="inline-flex min-w-0 items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface max-w-[180px]">
             <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
               groups
             </span>
             <span className="truncate">{team.name}</span>
           </span>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 whitespace-nowrap">
           <button
             type="button"
             onClick={() => onAddEvent(selected)}

@@ -14,6 +14,9 @@ const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { default: SettingsPage } = await vite.ssrLoadModule('/src/SettingsPage.tsx')
 
+const { loadLanguage } = await vite.ssrLoadModule('/src/languagePacks.ts')
+await Promise.all([loadLanguage('en'), loadLanguage('ja')])
+
 after(async () => {
   await vite.close()
   await win.happyDOM.close()
@@ -81,6 +84,11 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
   assert.equal(weekNumbers.getAttribute('aria-checked'), 'false')
 
   // 영어를 고르면 화면 단어도 영어로 바뀌고, 공휴일 이름도 South Korea / Japan / United States가 돼요.
+  const { selectedLanguage } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+  assert.equal(selectedLanguage(), undefined)
+  await choose(language, '한국어')
+  assert.equal(selectedLanguage(), 'ko')
+  assert.equal(JSON.parse(win.localStorage.getItem('smart-planner:settings:v1')!).language, 'ko')
   await choose(comboboxes()[0], '영어')
   const [languageEn, holidaysEn] = comboboxes()
   assert.match(languageEn.textContent ?? '', /English/)

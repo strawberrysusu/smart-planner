@@ -1,3 +1,4 @@
+import { eventZone, storageZone } from '../utils/calendarTimeZone'
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CalendarEvent } from '../types/calendar'
 import { copyEventText, eventText } from '../utils/eventShare'
@@ -145,7 +146,9 @@ function SharePreview({ event, mode, onClose, onNotice }: Props) {
           <div className="space-y-2 border-t border-light-outline-variant pt-3 dark:border-dark-outline">
             <div id={`${hintId}-google`} className="space-y-1 text-sm leading-relaxed text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {'error' in google ? <p role="status">{google.error}</p> : <>
-                {google.defaultEnd && <p className="font-semibold">{tr('종료 미정이라 시작 1시간 뒤인 {0}(한국 시간)로 설정해요.', google.defaultEnd)}</p>}
+                {google.defaultEnd && <p className="font-semibold">{eventZone(event) === storageZone
+                  ? tr('종료 미정이라 시작 1시간 뒤인 {0}(한국 시간)로 설정해요.', google.defaultEnd)
+                  : tr('종료 미정이라 시작 1시간 뒤인 {0}({1})로 설정해요.', google.defaultEnd, eventZone(event))}</p>}
                 <p>{tr('버튼을 누르면 제목·일시{0}만 Google에 전달돼요. URL에 담긴 내용은 방문 기록이나 서버 로그에 남을 수 있어요.', withAddress ? tr('·장소') : '')}</p>
                 <p>{tr('새 창에서 직접 저장하세요. 원본을 바꿔도 자동으로 업데이트되지 않아요.')}</p>
                 {openFailed && <p role="alert">{tr('새 창을 열지 못했어요. 팝업 설정을 확인해 주세요.')}</p>}

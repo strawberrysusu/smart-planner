@@ -10,7 +10,7 @@ Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { ScopeDialog } = await vite.ssrLoadModule('/src/review/OccurrenceScope.tsx')
-const { selectedLabel, readSeries } = await vite.ssrLoadModule('/src/review/seriesActions.ts')
+const { selectedLabel, readSeries, memoNotice } = await vite.ssrLoadModule('/src/review/seriesActions.ts')
 const schedule = { id: 7, revision: 3, title: '월간 마감', date: '2027-02-27' }
 const view = { schedule, count: 3, following: 2, originalDate: schedule.date, frequency: 'MONTHLY', version: 'v1' }
 after(async () => { await vite.close(); await win.happyDOM.close() })
@@ -53,4 +53,14 @@ for (const deleting of [false, true]) test(`${deleting ? '삭제' : '편집'} �
     await act(async () => confirm.click())
     assert.deepEqual(choices, [null, 'THIS'])
   } finally { await act(async () => root.unmount()); doc.body.replaceChildren() }
+})
+
+test('메모 수정은 공개 상태와 공유 범위를 구별해 안내하고 메모를 다시 노출하지 않는다', () => {
+  const item = { ...schedule, memo: '기존 메모', memoShared: false }
+  assert.equal(memoNotice(item, item.memo, false), undefined)
+  assert.match(memoNotice(item, '비공개 내용', false), /나만/)
+  assert.match(memoNotice(item, '다른 내용', true), /공개 일정/)
+  assert.match(memoNotice(item, item.memo, true), /한 건만/)
+  assert.match(memoNotice({ ...item, memoShared: true }, item.memo, false), /모두.*꺼요/)
+  assert.match(memoNotice(item, '', false), /지워요/)
 })

@@ -13,7 +13,7 @@
 
 // React는 바뀐 값에 맞춰 화면을 다시 그려 줘요. import type으로 가져온 Goal은 한 건,
 // GoalList는 목표들과 글자 수·개수 제한을 함께 받은 답의 모양이에요.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api } from './api'
 import { dDayKind, dDayText, goalDateText, msUntilNextSeoulMidnight, sortGoals } from './goals'
 import { seoulTodayNow } from './koreaTime'
@@ -38,6 +38,45 @@ function GoalsPage({ onBack }: Props) {
   const [targetDate, setTargetDate] = useState('')
   // 서버에 보내는 동안 true. 버튼과 입력을 막는다
   const [busy, setBusy] = useState(false)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const titleInput = useRef<HTMLInputElement>(null)
+  const creating = useRef(false)
+
+  useLayoutEffect(() => {
+    heading.current?.focus()
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!busy && creating.current) {
+      creating.current = false
+      ;(titleInput.current ?? heading.current)?.focus()
+    } else if (document.activeElement === document.body) {
+      heading.current?.focus()
+    }
+  }, [busy, data])
+
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        onBack()
+      } else if (event.key === 'Tab') {
+        const dialog = heading.current?.closest('[role="dialog"]')
+        if (!dialog) return
+        const controls = dialog.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)')
+        const first = controls[0]
+        const last = controls[controls.length - 1]
+        if (!dialog.contains(document.activeElement) || document.activeElement === heading.current ||
+            document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault()
+          ;(event.shiftKey ? last : first)?.focus()
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [onBack])
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   // 목록을 다시 받아 오고 싶을 때 1 늘린다 (다른 탭에서 목표가 바뀐 것을 알았을 때)
@@ -143,6 +182,7 @@ function GoalsPage({ onBack }: Props) {
   // trim한 값은 성공 문구에 쓰고, 서버에는 입력한 제목과 날짜를 함께 보내요.
   async function create(event: { preventDefault: () => void }) {
     event.preventDefault()
+    creating.current = true
     const sentTitle = title.trim()
     const ok = await change('POST', '/api/goals', { title, targetDate }, tr('\'{0}\' 목표를 만들었어요.', sentTitle))
     if (ok) {
@@ -186,7 +226,7 @@ function GoalsPage({ onBack }: Props) {
           <button type="button" className="back-link" onClick={onBack}>
             {tr('돌아가기')}
           </button>
-          <h1>{tr('목표')}</h1>
+          <h1 ref={heading} tabIndex={-1}>{tr('목표')}</h1>
         </div>
       </div>
       <p className="sub">{tr('이루고 싶은 것을 적고 날짜를 정해 두면 며칠 남았는지 보여 줘요. 다 하면 체크해 주세요.')}</p>
@@ -258,6 +298,7 @@ function GoalsPage({ onBack }: Props) {
                 <label>
                   {tr('목표 ({0}자 이하)', data.titleMax)}
                   <input
+                    ref={titleInput}
                     type="text"
                     value={title}
                     placeholder={tr('예: 토익 900점, 매일 30분 걷기')}
