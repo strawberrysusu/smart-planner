@@ -40,9 +40,13 @@ public class SpoonItem {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    // 쓴 때. 아직 쓰지 않았으면 null
+    // 물과 영양제는 쓴 때, 액세서리는 단 때. 아직 보관함에 있으면 null
     @Column(name = "used_at")
     private LocalDateTime usedAt;
+
+    // 영양제로 얻은 색(KokedamaColor 의 이름). 다른 물건이나 쓰지 않은 영양제는 null
+    @Column(length = 20)
+    private String color;
 
     protected SpoonItem() {
     }
@@ -59,12 +63,30 @@ public class SpoonItem {
         return id;
     }
 
-    public String getItem() {
-        return item;
+    public boolean is(SpoonShopItem kind) {
+        return kind.name().equals(item);
     }
 
-    public LocalDateTime getUsedAt() {
-        return usedAt;
+    public boolean isUsed() {
+        return usedAt != null;
+    }
+
+    public String getColor() {
+        return color;
+    }
+
+    void use(LocalDateTime now) {
+        this.usedAt = now;
+    }
+
+    void useForColor(KokedamaColor color, LocalDateTime now) {
+        this.color = color.name();
+        use(now);
+    }
+
+    // 뗀 액세서리를 보관함으로 되돌린다
+    void putBack() {
+        this.usedAt = null;
     }
 
 }

@@ -87,10 +87,11 @@ import InterviewPage from './InterviewPage'
 import RecommendPage from './RecommendPage'
 import SettingsPage from './SettingsPage'
 import ShopPage from './ShopPage'
+import KokedamaPage from './KokedamaPage'
 import TeamPage from './TeamPage'
 
 // |는 후보 중 하나를 고른다는 뜻이에요. 예를 들어 featurePanel이 null이면 추가 기능 창을 띄우지 않아요.
-type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'shop' | 'settings' | null
+type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'settings' | null
 type CalendarScope = 'personal' | 'team'
 
 const sidebarQuery = '(min-width: 56rem)'
@@ -2165,7 +2166,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             )}
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
-            {featurePanel === 'shop' && <ShopPage onBack={closeFeaturePanel} onSpoonsChange={setSpoonStatus} />}
+            {featurePanel === 'shop' && <ShopPage onBack={closeFeaturePanel} onOpenKokedama={() => openFeaturePanel('kokedama')} onSpoonsChange={setSpoonStatus} />}
+            {featurePanel === 'kokedama' && <KokedamaPage onBack={closeFeaturePanel} onOpenShop={() => openFeaturePanel('shop')} />}
             {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
             {featurePanel === 'team' && (
               <button type="button" className="feature-close" onClick={closeFeaturePanel}>

@@ -2,23 +2,31 @@
 // 가격과 잔액, 보관함 개수는 모두 서버가 정해서 알려 줘요. 화면은 무엇을 살지만 보내요.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import Kokedama from './Kokedama'
+import { ACCESSORY_NAMES } from './kokedamaNames'
 import { pendingRequest, type PendingRequest } from './requestIds'
-import type { Shop, ShopItem, SpoonStatus } from './types'
+import type { AccessoryItem, Shop, ShopItem, SpoonStatus } from './types'
 
-const ITEMS: Record<ShopItem, { name: string; about: string }> = {
-  WATER: { name: '물', about: '코케다마에 주는 물 1회분이에요.' },
-  NUTRIENT: { name: '영양제', about: '코케다마의 색을 바꿔요. 성장에는 영향을 주지 않아요.' },
-  ACCESSORY_BASIC: { name: '기본 액세서리', about: '이번 달 코케다마에 다는 장식이에요.' },
-  ACCESSORY_PREMIUM: { name: '고급 액세서리', about: '이번 달 코케다마에 다는 장식이에요.' },
-  ACCESSORY_SPECIAL: { name: '특별 액세서리', about: '이번 달 코케다마에 다는 장식이에요.' },
+const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', ...ACCESSORY_NAMES }
+const ABOUT: Record<ShopItem, string> = {
+  WATER: '코케다마에 주는 물 1회분이에요.',
+  NUTRIENT: '코케다마의 색을 바꿔요. 성장에는 영향을 주지 않아요.',
+  RIBBON: '기본 액세서리',
+  WOOD_STAND: '기본 액세서리',
+  MUSHROOM: '고급 액세서리',
+  BELL: '고급 액세서리',
+  LIGHTS: '특별 액세서리',
+  HOUSE: '특별 액세서리',
 }
+const isAccessory = (item: ShopItem): item is AccessoryItem => item in ACCESSORY_NAMES
 
 type Props = {
   onBack: () => void
+  onOpenKokedama: () => void
   onSpoonsChange: (spoons: SpoonStatus) => void // 달력의 보상 스푼 칸도 같이 바꿔요
 }
 
-function ShopPage({ onBack, onSpoonsChange }: Props) {
+function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
   const [shop, setShop] = useState<Shop | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -37,7 +45,7 @@ function ShopPage({ onBack, onSpoonsChange }: Props) {
   }, [])
 
   async function buy(item: ShopItem, price: number) {
-    const { name } = ITEMS[item]
+    const name = NAMES[item]
     // 산 물건은 환불되지 않으니 한 번 더 물어봐요.
     if (busy || !window.confirm(`${name} 1개를 ${price}스푼에 살까요?`)) return
     attempt.current = pendingRequest(attempt.current, item)
@@ -66,6 +74,9 @@ function ShopPage({ onBack, onSpoonsChange }: Props) {
           </button>
           <h1>상점</h1>
         </div>
+        <button type="button" className="btn-secondary" onClick={onOpenKokedama}>
+          코케다마 보기
+        </button>
       </div>
       <p className="sub">일정을 완료하고 모은 보상 스푼으로 코케다마에 쓸 물건을 사요.</p>
 
@@ -86,23 +97,24 @@ function ShopPage({ onBack, onSpoonsChange }: Props) {
               보상 스푼 <span className="shop-balance">{shop.spoons.balance}개</span>
             </h2>
             <ul className="goal-list">
-              {shop.products.map(({ item, price }) => {
+              {shop.products.map(({ item, price, complete }) => {
                 const short = price - shop.spoons.balance
                 return (
                   <li key={item}>
-                    <div className="goal-check">
-                      <strong>{ITEMS[item].name}</strong>
-                      <p className="sub small">{ITEMS[item].about}</p>
-                      {short > 0 && <p className="sub small">스푼이 {short}개 모자라요.</p>}
+                    {isAccessory(item) && <span className="shop-picture"><Kokedama small accessories={[item]} /></span>}
+                    <div className="shop-item">
+                      <strong>{NAMES[item]}</strong>
+                      <p className="sub small">{ABOUT[item]}</p>
+                      {!complete && short > 0 && <p className="sub small">스푼이 {short}개 모자라요.</p>}
                     </div>
                     <button
                       type="button"
                       className="btn-secondary"
-                      aria-label={`${ITEMS[item].name} ${price}스푼에 사기`}
-                      disabled={busy || short > 0}
+                      aria-label={complete ? `${NAMES[item]} 이미 샀어요` : `${NAMES[item]} ${price}스푼에 사기`}
+                      disabled={busy || complete || short > 0}
                       onClick={() => buy(item, price)}
                     >
-                      {price}스푼
+                      {complete ? '샀어요' : `${price}스푼`}
                     </button>
                   </li>
                 )
@@ -113,12 +125,12 @@ function ShopPage({ onBack, onSpoonsChange }: Props) {
           <section className="panel" aria-labelledby="shop-owned-title">
             <h2 id="shop-owned-title">보관함</h2>
             {owned.length === 0 ? (
-              <p className="sub small">아직 산 물건이 없어요.</p>
+              <p className="sub small">쓰지 않은 물건이 없어요.</p>
             ) : (
               <ul className="goal-list">
                 {owned.map(({ item, owned: count }) => (
                   <li key={item}>
-                    <span className="goal-check">{ITEMS[item].name}</span>
+                    <span className="goal-check">{NAMES[item]}</span>
                     <span>{count}개</span>
                   </li>
                 ))}

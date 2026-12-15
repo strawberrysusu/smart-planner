@@ -21,7 +21,8 @@ after(async () => {
 
 const shop = (balance: number, water: number): Shop => ({
   spoons: { balance, earnedThisWeek: 20, weeklyLimit: 50, earnedThisMonth: 20, monthlyLimit: 200 },
-  products: [{ item: 'WATER', price: 12, owned: water }, { item: 'NUTRIENT', price: 20, owned: 0 }],
+  products: [{ item: 'WATER', price: 12, owned: water, complete: false }, { item: 'NUTRIENT', price: 20, owned: 0, complete: false },
+    { item: 'RIBBON', price: 30, owned: 0, complete: true }],
 })
 
 test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 같은 번호로 다시 보낸다', async t => {
@@ -37,12 +38,13 @@ test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 �
   })
   const balances: number[] = []
   await act(async () => root.render(createElement(ShopPage, {
-    onBack() {}, onSpoonsChange: (spoons: Shop['spoons']) => balances.push(spoons.balance),
+    onBack() {}, onOpenKokedama() {}, onSpoonsChange: (spoons: Shop['spoons']) => balances.push(spoons.balance),
   })))
   const water = () => doc.querySelector<HTMLButtonElement>('button[aria-label="물 12스푼에 사기"]')!
   assert.equal(doc.querySelector<HTMLButtonElement>('button[aria-label="영양제 20스푼에 사기"]')!.disabled, true)
   assert.match(doc.body.textContent, /1개 모자라요/)
-  assert.match(doc.body.textContent, /아직 산 물건이 없어요/)
+  assert.match(doc.body.textContent, /쓰지 않은 물건이 없어요/)
+  assert.equal(doc.querySelector<HTMLButtonElement>('button[aria-label="리본 이미 샀어요"]')!.disabled, true)
 
   await act(async () => water().click())
   assert.equal(sent.length, 0, '확인 창에서 취소하면 보내지 않는다')

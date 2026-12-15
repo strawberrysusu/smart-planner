@@ -69,11 +69,28 @@ export type SpoonStatus = {
 }
 
 // 상점에서 파는 물건의 이름표. 서버의 SpoonShopItem 과 같아요
-export type ShopItem = 'WATER' | 'NUTRIENT' | 'ACCESSORY_BASIC' | 'ACCESSORY_PREMIUM' | 'ACCESSORY_SPECIAL'
+export type AccessoryItem = 'RIBBON' | 'WOOD_STAND' | 'MUSHROOM' | 'BELL' | 'LIGHTS' | 'HOUSE'
+export type ShopItem = 'WATER' | 'NUTRIENT' | AccessoryItem
 
 export type Shop = {
   spoons: SpoonStatus
-  products: { item: ShopItem; price: number; owned: number }[] // owned = 이번 달에 사서 아직 쓰지 않은 개수
+  // owned = 이번 달에 사서 아직 쓰지 않은 개수, complete = 이번 달에는 더 살 필요가 없는지
+  products: { item: ShopItem; price: number; owned: number; complete: boolean }[]
+}
+
+export type KokedamaStage = 'EARLY' | 'MIDDLE' | 'LATE'
+export type KokedamaColor = 'GREEN' | 'LIME' | 'TEAL' | 'PINK' | 'PURPLE' | 'YELLOW'
+
+// 이번 달 코케다마의 모습과, 아직 쓰지 않은 물건
+export type KokedamaView = {
+  month: string // 예: 2026-12
+  stage: KokedamaStage
+  waterUsed: number
+  waterLeft: number
+  color: KokedamaColor
+  ownedColors: KokedamaColor[]
+  nutrientLeft: number
+  accessories: { item: AccessoryItem; attached: boolean }[]
 }
 
 // 일정 완료 버튼의 답

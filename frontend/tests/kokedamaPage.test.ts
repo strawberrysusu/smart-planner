@@ -1,0 +1,66 @@
+// 코케다마 화면이 서버가 준 모습을 그리고, 새 색에만 영양제를 쓴다고 물어보는지 확인해요.
+import assert from 'node:assert/strict'
+import { after, test } from 'node:test'
+import { act, createElement } from 'react'
+import { Window, type HTMLButtonElement } from 'happy-dom'
+import { createServer } from 'vite'
+import type { KokedamaView } from '../src/types.ts'
+
+const win = new Window({ url: 'http://localhost/' })
+const doc = win.document
+Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
+const { createRoot } = await import('react-dom/client')
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const { default: KokedamaPage } = await vite.ssrLoadModule('/src/KokedamaPage.tsx')
+const root = createRoot(doc.body.appendChild(doc.createElement('div')))
+after(async () => {
+  await act(async () => root.unmount())
+  await vite.close()
+  await win.happyDOM.close()
+})
+
+test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않고 새 색만 영양제를 쓸지 묻는다', async t => {
+  let view: KokedamaView = {
+    month: '2026-12', stage: 'EARLY', waterUsed: 2, waterLeft: 1, color: 'GREEN',
+    ownedColors: ['GREEN', 'PINK'], nutrientLeft: 1, accessories: [{ item: 'BELL', attached: false }],
+  }
+  const sent: unknown[] = []
+  let asked = 0
+  let agreed = false
+  Object.assign(win, { confirm: () => { asked++; return agreed } })
+  const answer = (patch: Partial<KokedamaView>) => { view = { ...view, ...patch } }
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (init.method !== 'GET') sent.push([url, JSON.parse(String(init.body))])
+    return Response.json(view)
+  })
+  const click = (find: (b: HTMLButtonElement) => boolean) => act(async () => {
+    const button = [...doc.querySelectorAll<HTMLButtonElement>('button')].find(find)
+    assert.ok(button); button.click()
+  })
+  await act(async () => root.render(createElement(KokedamaPage, { onBack() {}, onOpenShop() {} })))
+  assert.match(doc.body.textContent, /물을 1번 더 주면 새싹이 나요/)
+
+  answer({ stage: 'MIDDLE', waterUsed: 3, waterLeft: 0 })
+  await click(b => b.textContent.startsWith('물 주기'))
+  assert.deepEqual(sent.pop(), ['/api/kokedama/water', { waterUsed: 2 }])
+  assert.match(doc.querySelector('[role=status]')!.textContent, /자랐어요/)
+  assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /중기 단계, 초록/)
+  assert.equal([...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent.startsWith('물 주기'))!.disabled, true)
+
+  answer({ color: 'PINK' })
+  await click(b => b.getAttribute('aria-label') === '분홍')
+  assert.equal(asked, 0)
+  assert.deepEqual(sent.pop(), ['/api/kokedama/color', { color: 'PINK' }])
+
+  await click(b => b.getAttribute('aria-label') === '보라, 영양제 필요')
+  assert.deepEqual([asked, sent.length], [1, 0], '취소하면 영양제를 쓰지 않는다')
+  agreed = true
+  answer({ color: 'PURPLE', ownedColors: ['GREEN', 'PINK', 'PURPLE'], nutrientLeft: 0 })
+  await click(b => b.getAttribute('aria-label') === '보라, 영양제 필요')
+  assert.deepEqual(sent.pop(), ['/api/kokedama/color', { color: 'PURPLE' }])
+
+  answer({ accessories: [{ item: 'BELL', attached: true }] })
+  await click(b => b.textContent.includes('방울'))
+  assert.deepEqual(sent.pop(), ['/api/kokedama/accessory', { item: 'BELL', attached: true }])
+  assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /방울 장식/)
+})

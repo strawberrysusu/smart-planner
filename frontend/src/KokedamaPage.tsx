@@ -1,0 +1,170 @@
+// 이번 달 코케다마를 보고 돌보는 화면이에요. 상점에서 산 물을 주고, 영양제로 색을 바꾸고, 액세서리를 달아요.
+// 성장 단계와 남은 물건은 서버가 정해서 알려 줘요. 무엇을 하든 서버가 돌려준 모습으로 화면을 바꿔요.
+import { useEffect, useState } from 'react'
+import { api } from './api'
+import Kokedama from './Kokedama'
+import { ACCESSORY_NAMES, COLOR_NAMES, MOSS, STAGE_NAMES } from './kokedamaNames'
+import type { KokedamaColor, KokedamaView } from './types'
+
+type Props = {
+  onBack: () => void
+  onOpenShop: () => void
+}
+
+// 다음 모습까지 몇 번 남았는지 알려 주는 글
+function growthText({ stage, waterUsed }: KokedamaView) {
+  if (stage === 'EARLY') return `물을 ${3 - waterUsed}번 더 주면 새싹이 나요.`
+  if (stage === 'MIDDLE') return `물을 ${6 - waterUsed}번 더 주면 꽃이 펴요.`
+  return '다 자랐어요. 물을 더 줘도 모습은 그대로예요.'
+}
+
+function KokedamaPage({ onBack, onOpenShop }: Props) {
+  const [view, setView] = useState<KokedamaView | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    void api<KokedamaView>('GET', '/api/kokedama').then((result) => {
+      if (cancelled) return
+      if (result.ok && result.data !== null) setView(result.data)
+      else setError(result.message)
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  async function change(method: 'POST' | 'PUT', path: string, body: unknown, done: (next: KokedamaView) => string) {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setStatus('')
+    const result = await api<KokedamaView>(method, `/api/kokedama/${path}`, body)
+    setBusy(false)
+    if (!result.ok || result.data === null) {
+      setError(result.message)
+      return
+    }
+    setView(result.data)
+    setStatus(done(result.data))
+  }
+
+  function water(current: KokedamaView) {
+    // 지금까지 준 횟수를 함께 보내요. 답을 못 받아 다시 눌러도 서버가 같은 요청인 것을 알아봐요.
+    void change('POST', 'water', { waterUsed: current.waterUsed }, (next) =>
+      next.stage !== current.stage ? '물을 줬어요. 코케다마가 자랐어요!' : '물을 줬어요.')
+  }
+
+  function pickColor(current: KokedamaView, color: KokedamaColor) {
+    const name = COLOR_NAMES[color]
+    // 새 색은 영양제를 하나 쓰고 되돌릴 수 없으니 물어봐요. 이미 얻은 색은 바로 바꿔요.
+    if (!current.ownedColors.includes(color) && !window.confirm(`영양제 1개를 써서 ${name} 색을 얻을까요?`)) return
+    void change('PUT', 'color', { color }, () => `${name} 색으로 바꿨어요.`)
+  }
+
+  const attached = view?.accessories.filter((each) => each.attached).map((each) => each.item) ?? []
+  return (
+    <>
+      <div className="page-head">
+        <div className="page-head-stack">
+          <button type="button" className="back-link" onClick={onBack}>
+            돌아가기
+          </button>
+          <h1>코케다마</h1>
+        </div>
+        <button type="button" className="btn-secondary" onClick={onOpenShop}>
+          상점 가기
+        </button>
+      </div>
+
+      {error !== '' && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {view === null && error === '' && <p className="sub">불러오는 중...</p>}
+
+      {view !== null && (
+        <div className="kokedama-layout">
+          <section className="panel kokedama-view" aria-labelledby="kokedama-title">
+            <h2 id="kokedama-title">{Number(view.month.slice(5))}월의 코케다마</h2>
+            <Kokedama
+              stage={view.stage}
+              color={view.color}
+              accessories={attached}
+              label={`${STAGE_NAMES[view.stage]} 단계, ${COLOR_NAMES[view.color]} 색 코케다마${attached.length > 0 ? `, ${attached.map((item) => ACCESSORY_NAMES[item]).join(', ')} 장식` : ''}`}
+            />
+            <p>
+              <strong>{STAGE_NAMES[view.stage]}</strong> · 물 {view.waterUsed}번
+            </p>
+            <p className="sub small">{growthText(view)}</p>
+            <button type="button" className="btn-primary" disabled={busy || view.waterLeft === 0} onClick={() => water(view)}>
+              물 주기 ({view.waterLeft}개 남음)
+            </button>
+            {view.waterLeft === 0 && <p className="sub small">물은 상점에서 살 수 있어요.</p>}
+            <p className="status" role="status">
+              {status}
+            </p>
+          </section>
+
+          <div className="kokedama-side">
+            <section className="panel" aria-labelledby="kokedama-color-title">
+              <h2 id="kokedama-color-title">색</h2>
+              <p className="sub small">
+                새 색은 영양제 1개로 얻어요. 얻은 색은 이번 달 동안 자유롭게 바꿀 수 있어요. 영양제 {view.nutrientLeft}개 남음
+              </p>
+              <div className="kokedama-choices">
+                {(Object.keys(COLOR_NAMES) as KokedamaColor[]).map((color) => {
+                  const owned = view.ownedColors.includes(color)
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      aria-pressed={view.color === color}
+                      aria-label={`${COLOR_NAMES[color]}${owned ? '' : ', 영양제 필요'}`}
+                      disabled={busy || view.color === color || (!owned && view.nutrientLeft === 0)}
+                      onClick={() => pickColor(view, color)}
+                    >
+                      <span className="kokedama-swatch" style={{ backgroundColor: MOSS[color].main }} aria-hidden="true" />
+                      {COLOR_NAMES[color]}
+                      <span className="sub small">{view.color === color ? '사용 중' : owned ? '얻음' : '영양제 1개'}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+
+            <section className="panel" aria-labelledby="kokedama-accessory-title">
+              <h2 id="kokedama-accessory-title">액세서리</h2>
+              {view.accessories.length === 0 ? (
+                <p className="sub small">아직 산 액세서리가 없어요.</p>
+              ) : (
+                <>
+                  <p className="sub small">누르면 달고, 다시 누르면 떼요. 여러 개를 함께 달 수 있어요.</p>
+                  <div className="kokedama-choices">
+                    {view.accessories.map(({ item, attached: on }) => (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={on}
+                        disabled={busy}
+                        onClick={() => void change('PUT', 'accessory', { item, attached: !on }, () =>
+                          `${ACCESSORY_NAMES[item]}: ${on ? '떼어서 보관함에 넣었어요.' : '달았어요.'}`)}
+                      >
+                        <Kokedama small accessories={[item]} />
+                        {ACCESSORY_NAMES[item]}
+                        <span className="sub small">{on ? '달았음' : '보관 중'}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+export default KokedamaPage

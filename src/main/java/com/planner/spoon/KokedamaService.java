@@ -1,0 +1,139 @@
+package com.planner.spoon;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.List;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.planner.common.RuleException;
+import com.planner.user.UserRepository;
+
+// 이번 달 코케다마에 물건을 쓰고 모습을 알려 주는 곳.
+// 쓰기 전에 회원 줄을 잠근다. 빠르게 두 번 눌러도 물건이 두 개 줄지 않는다.
+@Service
+public class KokedamaService {
+
+    private final KokedamaRepository kokedamaRepository;
+    private final SpoonItemRepository itemRepository;
+    private final UserRepository userRepository;
+    private final Clock clock;
+
+    public KokedamaService(KokedamaRepository kokedamaRepository, SpoonItemRepository itemRepository,
+            UserRepository userRepository, Clock clock) {
+        this.kokedamaRepository = kokedamaRepository;
+        this.itemRepository = itemRepository;
+        this.userRepository = userRepository;
+        this.clock = clock;
+    }
+
+    // accessories = 달 수 있는 액세서리와 지금 달았는지 여부
+    public record Accessory(SpoonShopItem item, boolean attached) {
+    }
+
+    public record View(String month, KokedamaStage stage, int waterUsed, int waterLeft, KokedamaColor color,
+            List<KokedamaColor> ownedColors, int nutrientLeft, List<Accessory> accessories) {
+    }
+
+    @Transactional(readOnly = true)
+    public View view(Long userId) {
+        return view(userId, thisMonth());
+    }
+
+    // 물을 한 번 준다. waterUsed 는 화면이 알고 있는 "지금까지 준 횟수"이다.
+    // 서버의 횟수와 다르면 이미 처리한 요청이거나 낡은 화면이므로, 물을 쓰지 않고 지금 모습만 돌려준다
+    @Transactional
+    public View water(Long userId, int waterUsed) {
+        lockUser(userId);
+        String month = thisMonth();
+        List<SpoonItem> items = items(userId, month);
+        if (countUsed(items, SpoonShopItem.WATER) == waterUsed) {
+            unused(items, SpoonShopItem.WATER, "물이 없어요. 상점에서 먼저 사 주세요.").use(LocalDateTime.now(clock));
+        }
+        return view(userId, month);
+    }
+
+    // 색을 바꾼다. 이미 얻은 색이면 그냥 바꾸고, 처음 쓰는 색이면 영양제를 하나 쓴다
+    @Transactional
+    public View changeColor(Long userId, KokedamaColor color) {
+        lockUser(userId);
+        String month = thisMonth();
+        List<SpoonItem> items = items(userId, month);
+        if (!ownedColors(items).contains(color)) {
+            unused(items, SpoonShopItem.NUTRIENT, "영양제가 없어요. 상점에서 먼저 사 주세요.")
+                    .useForColor(color, LocalDateTime.now(clock));
+        }
+        Kokedama kokedama = kokedamaRepository.findByUserIdAndMonthKey(userId, month)
+                .orElseGet(() -> new Kokedama(userId, month));
+        kokedama.changeColor(color);
+        kokedamaRepository.save(kokedama);
+        return view(userId, month);
+    }
+
+    // 액세서리를 달거나 뗀다. 떼면 보관함으로 돌아가고 이번 달 안에 다시 달 수 있다
+    @Transactional
+    public View attach(Long userId, SpoonShopItem accessory, boolean attached) {
+        lockUser(userId);
+        String month = thisMonth();
+        SpoonItem item = items(userId, month).stream().filter(each -> each.is(accessory)).findFirst()
+                .orElseThrow(() -> new RuleException(HttpStatus.CONFLICT, "아직 사지 않은 액세서리예요."));
+        if (item.isUsed() != attached) {
+            if (attached) {
+                item.use(LocalDateTime.now(clock));
+            } else {
+                item.putBack();
+            }
+        }
+        return view(userId, month);
+    }
+
+    private View view(Long userId, String month) {
+        List<SpoonItem> items = items(userId, month);
+        int waterUsed = countUsed(items, SpoonShopItem.WATER);
+        KokedamaColor color = kokedamaRepository.findByUserIdAndMonthKey(userId, month).map(Kokedama::getColor)
+                .orElse(KokedamaColor.GREEN);
+        List<Accessory> accessories = Arrays.stream(SpoonShopItem.values()).filter(SpoonShopItem::accessory)
+                .flatMap(kind -> items.stream().filter(each -> each.is(kind)).limit(1)
+                        .map(each -> new Accessory(kind, each.isUsed())))
+                .toList();
+        return new View(month, KokedamaStage.of(waterUsed), waterUsed, countUnused(items, SpoonShopItem.WATER), color,
+                ownedColors(items), countUnused(items, SpoonShopItem.NUTRIENT), accessories);
+    }
+
+    private static List<KokedamaColor> ownedColors(List<SpoonItem> items) {
+        return Arrays.stream(KokedamaColor.values())
+                .filter(color -> color == KokedamaColor.GREEN
+                        || items.stream().anyMatch(each -> color.name().equals(each.getColor())))
+                .toList();
+    }
+
+    private static SpoonItem unused(List<SpoonItem> items, SpoonShopItem kind, String whenNone) {
+        return items.stream().filter(each -> each.is(kind) && !each.isUsed()).findFirst()
+                .orElseThrow(() -> new RuleException(HttpStatus.CONFLICT, whenNone));
+    }
+
+    private static int countUsed(List<SpoonItem> items, SpoonShopItem kind) {
+        return (int) items.stream().filter(each -> each.is(kind) && each.isUsed()).count();
+    }
+
+    private static int countUnused(List<SpoonItem> items, SpoonShopItem kind) {
+        return (int) items.stream().filter(each -> each.is(kind) && !each.isUsed()).count();
+    }
+
+    private List<SpoonItem> items(Long userId, String month) {
+        return itemRepository.findByUserIdAndMonthKeyOrderByIdAsc(userId, month);
+    }
+
+    private String thisMonth() {
+        return SpoonPolicy.monthKey(LocalDate.now(clock));
+    }
+
+    private void lockUser(Long userId) {
+        userRepository.findByIdForUpdate(userId).orElseThrow();
+    }
+
+}

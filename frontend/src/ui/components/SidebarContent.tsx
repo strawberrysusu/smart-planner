@@ -55,7 +55,7 @@ interface SidebarContentProps {
   calendarScope?: 'personal' | 'team';
   teamName?: string | null;
   onChangeScope?: (scope: 'personal' | 'team') => void;
-  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'shop' | 'settings') => void;
+  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'kokedama' | 'shop' | 'settings') => void;
   /** 팀 달력: 내 일정 / 팀원 일정을 따로 켜고 끈다 */
   showMyEvents?: boolean;
   showTeamEvents?: boolean;
@@ -352,6 +352,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 ['goals', '목표', 'flag'],
                 ['team', '팀 관리', 'group_add'],
                 ['recommend', '추천', 'casino'],
+                ['kokedama', '코케다마', 'potted_plant'],
                 ['shop', '상점', 'storefront'],
                 ['settings', '설정', 'settings'],
               ] as const
