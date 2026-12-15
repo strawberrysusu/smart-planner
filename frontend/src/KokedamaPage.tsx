@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import Kokedama from './Kokedama'
-import { ACCESSORY_NAMES, COLOR_NAMES, MOSS, STAGE_NAMES } from './kokedamaNames'
-import type { KokedamaColor, KokedamaView } from './types'
+import { ACCESSORY_NAMES, COLOR_NAMES, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
+import type { KokedamaColor, KokedamaView, ShelvedKokedama } from './types'
 
 type Props = {
   onBack: () => void
@@ -20,6 +20,7 @@ function growthText({ stage, waterUsed }: KokedamaView) {
 
 function KokedamaPage({ onBack, onOpenShop }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
+  const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -30,6 +31,10 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
       if (cancelled) return
       if (result.ok && result.data !== null) setView(result.data)
       else setError(result.message)
+    })
+    // 선반을 못 읽어도 이번 달 코케다마는 돌볼 수 있게, 그때는 선반 칸만 숨겨요.
+    void api<ShelvedKokedama[]>('GET', '/api/kokedama/shelf').then((result) => {
+      if (!cancelled && result.ok) setShelf(result.data)
     })
     return () => { cancelled = true }
   }, [])
@@ -92,7 +97,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
               stage={view.stage}
               color={view.color}
               accessories={attached}
-              label={`${STAGE_NAMES[view.stage]} 단계, ${COLOR_NAMES[view.color]} 색 코케다마${attached.length > 0 ? `, ${attached.map((item) => ACCESSORY_NAMES[item]).join(', ')} 장식` : ''}`}
+              label={describe(view.stage, view.color, attached)}
             />
             <p>
               <strong>{STAGE_NAMES[view.stage]}</strong> · 물 {view.waterUsed}번
@@ -162,6 +167,29 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
             </section>
           </div>
         </div>
+      )}
+
+      {view !== null && shelf !== null && (
+        <section className="panel" aria-labelledby="kokedama-shelf-title">
+          <h2 id="kokedama-shelf-title">선반</h2>
+          <p className="sub small">
+            {shelf.length === 0
+              ? '이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 코케다마를 키우기 시작해요.'
+              : '지난달까지 키운 코케다마예요. 그때 모습 그대로 볼 수 있어요.'}
+          </p>
+          {shelf.length > 0 && (
+            <ul className="kokedama-shelf">
+              {shelf.map(({ month, stage, color, accessories }) => (
+                <li key={month}>
+                  <Kokedama stage={stage} color={color} accessories={accessories} label={describe(stage, color, accessories)} />
+                  <span>
+                    {month.slice(0, 4)}년 {Number(month.slice(5))}월
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       )}
     </>
   )

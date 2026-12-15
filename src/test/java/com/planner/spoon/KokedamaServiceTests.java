@@ -152,6 +152,36 @@ class KokedamaServiceTests {
     }
 
     @Test
+    void finishedMonthsStayOnTheShelfAsTheyWere() {
+        for (int i = 0; i < 4; i++) {
+            buy(SpoonShopItem.WATER);
+        }
+        for (int i = 0; i < 3; i++) {
+            kokedama.water(userId, i);
+        }
+        buy(SpoonShopItem.NUTRIENT);
+        buy(SpoonShopItem.RIBBON);
+        buy(SpoonShopItem.BELL);
+        kokedama.changeColor(userId, KokedamaColor.TEAL);
+        kokedama.attach(userId, SpoonShopItem.RIBBON, true);
+        assertThat(kokedama.shelf(userId)).isEmpty();
+
+        KokedamaService.Shelved december = new KokedamaService.Shelved("2026-12", KokedamaStage.MIDDLE,
+                KokedamaColor.TEAL, List.of(SpoonShopItem.RIBBON));
+        at("2027-01-01T00:00");
+        assertThat(kokedama.shelf(userId)).containsExactly(december);
+        // 새 달에는 지난달에 남긴 물과 떼어 둔 방울을 쓸 수 없다
+        assertThatThrownBy(() -> kokedama.water(userId, 0)).isInstanceOf(RuleException.class);
+        assertThatThrownBy(() -> kokedama.attach(userId, SpoonShopItem.BELL, true)).isInstanceOf(RuleException.class);
+
+        // 스푼 기록이 없는 2월은 건너뛰고, 최근 달이 앞에 온다
+        spoons.earn(userId, 3, "january");
+        at("2027-03-05T10:00");
+        assertThat(kokedama.shelf(userId)).containsExactly(new KokedamaService.Shelved("2027-01",
+                KokedamaStage.EARLY, KokedamaColor.GREEN, List.of()), december);
+    }
+
+    @Test
     void simultaneousWateringUsesOnlyOne() throws Exception {
         buy(SpoonShopItem.WATER);
         buy(SpoonShopItem.WATER);

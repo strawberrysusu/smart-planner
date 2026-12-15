@@ -1,6 +1,7 @@
 package com.planner.spoon;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Supplier;
 
 import org.springframework.http.HttpStatus;
@@ -18,7 +19,7 @@ import com.planner.common.RuleException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-// 이번 달 코케다마 창구. 모든 답은 바뀐 뒤의 코케다마 모습이다
+// 코케다마 창구. 이번 달 것은 돌볼 수 있고(답은 바뀐 뒤의 모습), 지난달 것은 선반에서 보기만 한다
 @RestController
 @RequestMapping("/api/kokedama")
 public class KokedamaController {
@@ -41,6 +42,11 @@ public class KokedamaController {
     @GetMapping
     public KokedamaService.View view(HttpServletRequest request) {
         return kokedamaService.view(LoginSession.getUserId(request));
+    }
+
+    @GetMapping("/shelf")
+    public List<KokedamaService.Shelved> shelf(HttpServletRequest request) {
+        return kokedamaService.shelf(LoginSession.getUserId(request));
     }
 
     @PostMapping("/water")

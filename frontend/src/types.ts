@@ -93,6 +93,14 @@ export type KokedamaView = {
   accessories: { item: AccessoryItem; attached: boolean }[]
 }
 
+// 선반에 놓인 지난달 코케다마. 보기만 해요
+export type ShelvedKokedama = {
+  month: string
+  stage: KokedamaStage
+  color: KokedamaColor
+  accessories: AccessoryItem[]
+}
+
 // 일정 완료 버튼의 답
 export type CompletionResult = {
   schedule: Schedule

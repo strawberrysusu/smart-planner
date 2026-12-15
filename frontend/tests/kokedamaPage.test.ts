@@ -31,6 +31,7 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   const answer = (patch: Partial<KokedamaView>) => { view = { ...view, ...patch } }
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (init.method !== 'GET') sent.push([url, JSON.parse(String(init.body))])
+    if (url.endsWith('/shelf')) return Response.json([{ month: '2026-11', stage: 'LATE', color: 'TEAL', accessories: ['HOUSE'] }])
     return Response.json(view)
   })
   const click = (find: (b: HTMLButtonElement) => boolean) => act(async () => {
@@ -39,6 +40,10 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   })
   await act(async () => root.render(createElement(KokedamaPage, { onBack() {}, onOpenShop() {} })))
   assert.match(doc.body.textContent, /물을 1번 더 주면 새싹이 나요/)
+  const shelf = doc.querySelector('[aria-labelledby=kokedama-shelf-title]')!
+  assert.match(shelf.textContent, /2026년 11월/)
+  assert.equal(shelf.querySelector('svg')!.getAttribute('aria-label'), '후기 단계, 청록 색 코케다마, 작은 집 장식')
+  assert.equal(shelf.querySelector('button'), null)
 
   answer({ stage: 'MIDDLE', waterUsed: 3, waterLeft: 0 })
   await click(b => b.textContent.startsWith('물 주기'))

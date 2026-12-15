@@ -20,13 +20,15 @@ public class KokedamaService {
 
     private final KokedamaRepository kokedamaRepository;
     private final SpoonItemRepository itemRepository;
+    private final SpoonEntryRepository entryRepository;
     private final UserRepository userRepository;
     private final Clock clock;
 
     public KokedamaService(KokedamaRepository kokedamaRepository, SpoonItemRepository itemRepository,
-            UserRepository userRepository, Clock clock) {
+            SpoonEntryRepository entryRepository, UserRepository userRepository, Clock clock) {
         this.kokedamaRepository = kokedamaRepository;
         this.itemRepository = itemRepository;
+        this.entryRepository = entryRepository;
         this.userRepository = userRepository;
         this.clock = clock;
     }
@@ -37,6 +39,21 @@ public class KokedamaService {
 
     public record View(String month, KokedamaStage stage, int waterUsed, int waterLeft, KokedamaColor color,
             List<KokedamaColor> ownedColors, int nutrientLeft, List<Accessory> accessories) {
+    }
+
+    // 선반에 놓인 지난달 코케다마. 감상만 하므로 모습에 필요한 것만 담는다
+    public record Shelved(String month, KokedamaStage stage, KokedamaColor color, List<SpoonShopItem> accessories) {
+    }
+
+    // 지난달 코케다마들, 최근 달부터. 그달에 쓴 물건이 그대로 남아 있어서 따로 옮겨 담는 작업이 없다.
+    // 스푼 기록이 하나도 없는 달은 키운 적이 없는 것으로 보고 빼며, 쓰지 않고 남긴 물건은 보이지 않는다
+    @Transactional(readOnly = true)
+    public List<Shelved> shelf(Long userId) {
+        return entryRepository.monthsBefore(userId, thisMonth()).stream().map(month -> {
+            View past = view(userId, month);
+            return new Shelved(month, past.stage(), past.color(),
+                    past.accessories().stream().filter(Accessory::attached).map(Accessory::item).toList());
+        }).toList();
     }
 
     @Transactional(readOnly = true)

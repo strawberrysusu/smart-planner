@@ -9,6 +9,12 @@ export const ACCESSORY_NAMES: Record<AccessoryItem, string> = {
   RIBBON: '리본', WOOD_STAND: '나무 받침', MUSHROOM: '버섯', BELL: '방울', LIGHTS: '꼬마전구', HOUSE: '작은 집',
 }
 
+// 그림을 볼 수 없는 사람에게 읽어 줄 설명
+export function describe(stage: KokedamaStage, color: KokedamaColor, accessories: AccessoryItem[]) {
+  const worn = accessories.length > 0 ? `, ${accessories.map((item) => ACCESSORY_NAMES[item]).join(', ')} 장식` : ''
+  return `${STAGE_NAMES[stage]} 단계, ${COLOR_NAMES[color]} 색 코케다마${worn}`
+}
+
 // 이끼의 어두운 색, 중간 색, 밝은 색
 export const MOSS: Record<KokedamaColor, { dark: string; main: string; light: string }> = {
   GREEN: { dark: '#4f7245', main: '#6f9a5c', light: '#a3c585' },

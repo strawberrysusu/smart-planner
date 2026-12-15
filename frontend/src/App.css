@@ -1730,6 +1730,31 @@ a.menu-item {
   width: 64px;
 }
 
+/* 선반 한 칸마다 아래에 나무 판이 이어져 보이게 */
+.kokedama-shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 20px 0;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: center;
+  font-size: 14px;
+}
+
+.kokedama-shelf svg {
+  display: block;
+  width: 100%;
+  max-width: 140px;
+  margin: 0 auto;
+}
+
+.kokedama-shelf span {
+  display: block;
+  padding-top: 6px;
+  border-top: 8px solid #b98a5a;
+}
+
 .kokedama-swatch {
   width: 28px;
   height: 28px;
