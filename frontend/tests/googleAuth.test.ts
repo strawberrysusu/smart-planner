@@ -80,6 +80,119 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => { root.unmount() }); doc.head.replaceChildren() })
 after(async () => { proof.clearSettingsProof(); globalThis.fetch = realFetch; await server.close(); await win.happyDOM.close() })
 
+const { default: SettingsReauth } = await server.ssrLoadModule('/src/SettingsReauth.tsx')
+async function openReauth(onCheck: () => Response | Promise<Response>) {
+  setCurrentUserId(user.id)
+  Object.assign(win, { google: sdk })
+  const normal = reply
+  reply = path => path !== '/api/reauth' ? normal(path)
+    : requests.at(-1)?.method === 'GET'
+      ? json({ emailAllowed: true, mailAvailable: false, googleClientId: 'test-client' })
+      : onCheck()
+  await act(async () => root.render(createElement(SettingsReauth, {
+    onSuccess: () => loggedIn.push('verified'), onCancel() {},
+  })))
+}
+
+test('메일이 꺼져 있어도 연결된 Google 계정으로 설정만 인증하고 기존 로그인은 유지한다', async () => {
+  await openReauth(() => json({ token: 'settings-only', ttlMs: 600_000 }))
+  assert.ok(doc.querySelector('.settings-reauth iframe'))
+  assert.doesNotMatch(doc.body.textContent, /이메일을 보낼 수 없어요/)
+  assert.ok(doc.querySelector('input[type=password]'))
+  assert.deepEqual(requests.map(r => r.path), ['/api/reauth', noncePath])
+  assert.deepEqual(requests[1].body, { purpose: 'reauth' })
+  assert.equal(configs.length, 1)
+  assert.equal(configs[0].nonce, 'mock-nonce-1')
+  await credential(0)
+  assert.deepEqual(requests.map(r => r.path), ['/api/reauth', noncePath, '/api/reauth'])
+  assert.deepEqual(requests[2].body, { credential: 'mock-only', preparedNonce: 'mock-nonce-1' })
+  assert.ok(requests.every(r => r.headers['X-Planner-User'] === '7' && !r.headers['X-Settings-Proof']))
+  assert.deepEqual(loggedIn, ['verified'])
+  assert.equal(proof.settingsHeader('/api/settings', 'GET'), 'settings-only')
+  assert.equal(proof.settingsHeader('/api/auth/google/login', 'POST'), undefined)
+  assert.doesNotMatch(doc.body.textContent, /mock-only|settings-only/)
+})
+
+test('Google 설정 인증의 401 응답은 현재 회원만 확인하고 일회용 토큰을 재전송하지 않는다', async () => {
+  await openReauth(() => json({ code: 'SESSION_ENDED' }, 401))
+  await credential(0)
+  assert.equal(requests.filter(r => r.path === '/api/reauth' && r.method === 'POST').length, 1)
+  assert.equal(requests.filter(r => r.path === '/api/auth/me').length, 1)
+  assert.equal(proof.hasSettingsProof(), false)
+  assert.equal(configs.length, 2)
+})
+
+test('Google 본인 확인 오류는 로그아웃 없이 새 nonce로 다시 시도한다', async () => {
+  let attempt = 0
+  await openReauth(() => ++attempt === 1 ? json({ code: 'REAUTH_GOOGLE' }, 403)
+    : json({ token: 'settings-only', ttlMs: 600_000 }))
+  await credential(0)
+  assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /Google/)
+  assert.equal(proof.hasSettingsProof(), false)
+  assert.equal(configs.length, 2)
+  assert.notEqual(configs[0].nonce, configs[1].nonce)
+  await credential(0)
+  assert.equal(attempt, 1)
+  await credential(1)
+  assert.deepEqual(loggedIn, ['verified'])
+})
+
+for (const action of ['cancel', 'account', 'unmount'] as const) {
+  test('설정 인증 도중 ' + action + ' 이후 도착한 Google 응답은 무시한다', async () => {
+    await openReauth(() => json({ token: 'late', ttlMs: 600_000 }))
+    if (action === 'cancel') await click('취소')
+    if (action === 'account') setCurrentUserId(8)
+    if (action === 'unmount') await act(async () => root.render(null))
+    await credential(0)
+    assert.deepEqual(requests.map(r => r.path), ['/api/reauth', noncePath])
+    assert.deepEqual(loggedIn, [])
+    assert.equal(proof.hasSettingsProof(), false)
+  })
+}
+
+test('Google 버튼 준비 실패 시 비밀번호를 계속 사용할 수 있고 버튼도 다시 불러올 수 있다', async () => {
+  const normal = reply
+  reply = path => path === noncePath ? json({}, 503) : normal(path)
+  await openReauth(() => json({ token: 'settings-only', ttlMs: 600_000 }))
+  assert.ok(doc.querySelector('input[type=password]'))
+  assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /Google/)
+  const reauth = reply
+  reply = path => path === noncePath ? normal(path) : reauth(path)
+  await click(/Google 버튼 다시/)
+  assert.ok(doc.querySelector('.settings-reauth iframe'))
+  await changeInput('password', 'test-only')
+  await click('확인')
+  assert.deepEqual(requests.at(-1)?.body, { password: 'test-only' })
+  assert.deepEqual(loggedIn, ['verified'])
+})
+
+test('브라우저 페이지 복원 시 이전 Google 확인 결과는 무시하고 새 요청만 받는다', async () => {
+  const pending = pendingReply()
+  let attempt = 0
+  await openReauth(() => ++attempt === 1 ? pending.promise : json({ token: 'fresh', ttlMs: 600_000 }))
+  await credential(0)
+  await act(async () => { win.dispatchEvent(new win.Event('pagehide')) })
+  assert.equal(configs.length, 1)
+  await act(async () => { win.dispatchEvent(Object.assign(new win.Event('pageshow'), { persisted: true })) })
+  await act(async () => pending.resolve(json({ token: 'settings-only', ttlMs: 600_000 })))
+  assert.deepEqual(loggedIn, [])
+  assert.equal(proof.hasSettingsProof(), false)
+  assert.equal(configs.length, 2)
+  await credential(1)
+  assert.deepEqual(loggedIn, ['verified'])
+  assert.equal(proof.settingsHeader('/api/settings', 'GET'), 'fresh')
+})
+
+test('설정 확인 요청을 보낸 뒤 닫은 창의 Google 응답은 인증을 남기지 않는다', async () => {
+  const pending = pendingReply()
+  await openReauth(() => pending.promise)
+  await credential(0)
+  await click('취소')
+  await act(async () => pending.resolve(json({ token: 'late', ttlMs: 600_000 })))
+  assert.deepEqual(loggedIn, [])
+  assert.equal(proof.hasSettingsProof(), false)
+})
+
 test('설정을 기다리거나 기능이 꺼져 있으면 가짜 Google 버튼 없이 이메일 로그인을 지원한다', async () => {
   const pending = pendingReply()
   reply = () => pending.promise

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api, type User } from './api'
+import { api, getCurrentUserId, type User } from './api'
 import { addDays, todayKey } from './dates'
 import { ensureHolidayYear, useHolidayRevision } from './holidayStore'
 import { usePlannerNavigation } from './usePlannerNavigation'
@@ -30,10 +30,7 @@ import { openPlannerStore, initialPlanner, LocalChangeConflict, type KeyResponse
 import { SEED_TASK_LISTS, showTask, showTaskList } from './ui/data/seedTasks'
 import { labelOn, makeEvent } from './ui/data/serverEvents'
 import {
-  LEGACY_LISTS_KEY,
-  LEGACY_TASK_OWNER_KEY,
-  LEGACY_TASKS_KEY,
-  rememberLegacyOwner,
+  includesBoard,
   toTaskItem,
   toTaskList,
   toTaskPayload,
@@ -41,7 +38,7 @@ import {
   type ServerTask,
   type ServerTaskBoard,
 } from './ui/data/serverTasks'
-import { TASKS_CHANGED_EVENT } from './ui/data/taskDeadlines'
+import type { TaskAlerts } from './ui/data/taskDeadlines'
 import { overdueForArchive } from './ui/utils/taskArchive'
 import { calendarFilters, categoryFromLabel, memberFromUser } from './ui/data/calendarConfig'
 import type {
@@ -90,7 +87,7 @@ type Props = {
   me: User
   onLogout: () => void
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
-  notificationSlot?: ReactNode
+  notificationSlot?: (fallback: TaskAlerts) => ReactNode
 }
 
 function PlannerApp(props: Props) {
@@ -122,7 +119,7 @@ function LoadPlanner(props: Props) {
 }
 
 function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Props & { store: PlannerStore | null }) {
-  const initial = store?.initial ?? initialPlanner()
+  const [initial] = useState(() => store?.initial ?? initialPlanner())
   const [saveError, setSaveError] = useState('')
   const localSavePending = useRef(false)
   const [{ id: selectedEventId, fromSearch }, setEventSelection] = useState<{ id: string | null; fromSearch: boolean }>({ id: null, fromSearch: false })
@@ -224,8 +221,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const [taskLists, setTaskLists] = useState<TaskList[]>([])
   const [tasks, setTasks] = useState<TaskItem[]>([])
+  const [seenTaskDeadlines, setSeenTaskDeadlines] = useState<string[]>(initial.seenTaskDeadlines ?? [])
+  const [pendingTaskUpload, setPendingTaskUpload] = useState(!!initial.pendingTaskUpload)
   const [tasksReady, setTasksReady] = useState(false)
   const [tasksFromServer, setTasksFromServer] = useState(false)
+  const missingTaskStore = !store && (!tasksFromServer || taskLists.length === 0)
   const [todayIso, setTodayIso] = useState<string>(() => todayKey())
   useEffect(() => {
     const timer = window.setInterval(() => setTodayIso(todayKey()), 60_000)
@@ -322,41 +322,67 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [teamReloadKey])
 
+  const localPlanner = useMemo(() => ({
+    tasks: tasksReady ? tasks : initial.tasks,
+    taskLists: tasksReady ? taskLists : initial.taskLists,
+    ...(pendingTaskUpload && { pendingTaskUpload }),
+    ...(seenTaskDeadlines.length && { seenTaskDeadlines }),
+    pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
+  }), [initial, tasksReady, taskLists, tasks, pendingTaskUpload, seenTaskDeadlines,
+    walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay])
+
+  const prepareUpload = useEffectEvent(async (target: PlannerStore) => {
+    setPendingTaskUpload(true)
+    // 첫 POST 전에 복구 상태부터 저장해야 목록만 올라간 채 탭이 닫혀도 이어서 보낼 수 있다.
+    await target.save({ ...localPlanner, pendingTaskUpload: true })
+  })
+
   useEffect(() => {
     let cancelled = false
-    const post = (path: string, body: unknown) => api<unknown>('POST', path, body)
+    const active = () => !cancelled && getCurrentUserId() === me.id
+    const post = async (path: string, body: unknown) =>
+      active() ? api<unknown>('POST', path, body) : { ok: false }
     const getBoard = () => api<ServerTaskBoard>('GET', '/api/tasks')
-    async function load() {
+    function restoreBackup() {
+      setTaskLists(store ? initial.taskLists : [])
+      setTasks(store ? initial.tasks : [])
       setTasksFromServer(false)
+      setTasksReady(true)
+    }
+    async function load() {
       const result = await getBoard()
       if (cancelled) return
-      if (!result.ok || result.data === null) {
-        setTaskLists(initial.taskLists)
-        setTasks(initial.tasks)
-        setTasksFromServer(false)
-        setTasksReady(true)
-        return
-      }
+      if (!result.ok || !result.data) return restoreBackup()
       let board = result.data
       const serverEmpty = board.lists.length === 0 && board.tasks.length === 0
-      const localHasData = initial.taskLists.length > 0 || initial.tasks.length > 0
-      if (serverEmpty && localHasData) {
-        const migrated = await uploadLegacyBoard(initial.taskLists, initial.tasks, post, getBoard)
-        if (cancelled) return
-        if (migrated !== null) board = migrated
+      if (store && (serverEmpty || initial.pendingTaskUpload)) {
+        const listIds = new Set(board.lists.map(list => list.id))
+        const taskIds = new Set(board.tasks.map(task => task.id))
+        const lists = initial.taskLists.filter(list => !listIds.has(list.id))
+        const items = initial.tasks.filter(task => !taskIds.has(task.id))
+        if (lists.length || items.length) {
+          try {
+            await prepareUpload(store)
+          } catch {
+            if (!cancelled) restoreBackup()
+            return
+          }
+          if (!active()) return
+          const migrated = await uploadLegacyBoard(lists, items, post, getBoard)
+          if (!active()) return
+          if (!migrated || !includesBoard(migrated, initial)) return restoreBackup()
+          board = migrated
+        }
+        setPendingTaskUpload(false)
       }
-      rememberLegacyOwner(me.id)
       setTaskLists(board.lists.map(toTaskList))
       setTasks(board.tasks.map(toTaskItem))
       setTasksFromServer(true)
       setTasksReady(true)
     }
-    load()
-    return () => {
-      cancelled = true
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me.id])
+    void load()
+    return () => { cancelled = true }
+  }, [me.id, initial, store])
 
   useEffect(() => {
     if (scope !== 'personal') return
@@ -401,12 +427,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (!store) return
     let cancelled = false
     localSavePending.current = true
-    // 서버에서 할 일을 다 읽기 전에는 기존 대비본을 그대로 두어, 빈 목록으로 덮어쓰지 않아요.
-    store.save({
-      tasks: tasksReady ? tasks : initial.tasks,
-      taskLists: tasksReady ? taskLists : initial.taskLists,
-      pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
-    })
+    store.save(localPlanner)
       .then(() => { if (!cancelled) setSaveError('') })
       .catch((error) => {
         if (cancelled) return
@@ -416,21 +437,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       })
       .finally(() => { if (!cancelled) localSavePending.current = false })
     return () => { cancelled = true }
-  }, [store, tasksReady, taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay])
-
-  useEffect(() => {
-    if (!tasksReady) return
-    try {
-      localStorage.setItem(LEGACY_LISTS_KEY, JSON.stringify(taskLists))
-      localStorage.setItem(LEGACY_TASKS_KEY, JSON.stringify(tasks))
-      localStorage.setItem(LEGACY_TASK_OWNER_KEY, String(me.id))
-    } catch {
-    }
-  }, [me.id, tasksReady, taskLists, tasks])
-
-  useEffect(() => {
-    window.dispatchEvent(new window.Event(TASKS_CHANGED_EVENT))
-  }, [tasks])
+  }, [store, localPlanner])
 
   const overdueArchiveDay = useRef('')
   useEffect(() => {
@@ -857,6 +864,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   const openCreateTaskModal = (listId?: string, defaultTitle = '') => {
+    if (tasksReady && missingTaskStore) {
+      setToastMessage(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
+      return
+    }
     const resolved =
       listId ||
       (activeListFilter !== 'all' && activeListFilter !== 'starred'
@@ -1354,7 +1365,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onToggleMember={handleToggleMember}
         members={members}
         profileInitial={profileInitial}
-        notificationSlot={notificationSlot}
+        notificationSlot={notificationSlot?.({
+          userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,
+        })}
       />
 
       <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen || settingsOpen}>
@@ -1553,9 +1566,18 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             </div>
           )}
           {toolsOpen && <CalendarTools initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')}/>}
-          {(!store || saveError) && (
+          {activeSection === 'tasks' && tasksReady && missingTaskStore ? (
+            <p role="alert" className="px-3 py-1.5 bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm">
+              {tr('기존 할 일을 확인할 때까지 새 목록을 만들 수 없어요. 새로고침한 뒤 다시 시도해 주세요.')}
+            </p>
+          ) : (!store || saveError) && (
             <p role="alert" className="px-3 py-1.5 bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm">
               {saveError || tr('이 기기의 개인 자료를 열 수 없어요. 할 일·고정 메모·보기 설정은 이 창에서만 유지돼요. 기존 기록은 그대로 두었어요.')}
+            </p>
+          )}
+          {tasksReady && pendingTaskUpload && !saveError && (
+            <p role="status" className="px-3 py-1.5 text-sm">
+              {tr('할 일을 서버에 다 옮기지 못해 이 기기의 목록을 표시해요. 새로고침하면 이어서 옮겨요.')}
             </p>
           )}
           {loadError !== '' && (
@@ -1678,7 +1700,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onEditTask={openEditTaskModal}
                 onDeleteTask={handleDeleteTask}
                 onRestoreTask={handleRestoreTask}
-                onCreateList={handleCreateList}
+                onCreateList={tasksReady && !missingTaskStore ? handleCreateList : undefined}
                 onDeleteList={handleDeleteList}
                 hideDDay={hideDDay}
                 onToggleHideDDay={() => setHideDDay((prev) => !prev)}

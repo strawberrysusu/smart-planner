@@ -21,10 +21,19 @@
   background: rgb(12 18 22 / 50%);
 }
 
+.settings-reauth[open],
 .settings-reauth form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
+}
+
+.settings-reauth .reauth-google {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .5rem;
+  padding-block-end: 1rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .settings-reauth h2 {

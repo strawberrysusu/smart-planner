@@ -1,32 +1,25 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSettingsPreferences } from './settingsPreferences'
 import { api, getCurrentUserId } from './api'
 import { ddayBadgeClass } from './dday'
-import { shortDateTime } from './dates'
+import { shortDateTime, todayKey } from './dates'
 import { createLatest } from './latest'
-import {
-  countUnseenTaskDeadlines,
-  markTaskDeadlinesSeen,
-  TASKS_CHANGED_EVENT,
-  upcomingTaskDeadlines,
-  type TaskDeadline,
-} from './ui/data/taskDeadlines'
-import { readLegacyBoard } from './ui/data/serverTasks'
+import { upcomingTaskDeadlines, type TaskAlerts } from './ui/data/taskDeadlines'
 import type { NotificationItem, NotificationList } from './types'
 import { tr, trServer } from './i18n'
 
 const REFRESH_MS = 60_000
 
-function NotificationBell() {
+type Props = { fallback?: TaskAlerts }
+
+function NotificationBell({ fallback }: Props) {
   const { preferences } = useSettingsPreferences()
-  return preferences.appNotifications ? <ActiveNotificationBell /> : null
+  return preferences.appNotifications ? <ActiveNotificationBell fallback={fallback} /> : null
 }
 
-function ActiveNotificationBell() {
+function ActiveNotificationBell({ fallback }: Props) {
   const [unread, setUnread] = useState(0)
   const [open, setOpen] = useState(false)
-  const [deadlines, setDeadlines] = useState<TaskDeadline[]>([])
-  const [taskUnread, setTaskUnread] = useState(0)
   const [serverFailed, setServerFailed] = useState(false)
   const [items, setItems] = useState<NotificationItem[] | null>(null)
   const [error, setError] = useState('')
@@ -70,42 +63,24 @@ function ActiveNotificationBell() {
     [showUnread],
   )
 
-  const openRef = useRef(false)
-  useLayoutEffect(() => { openRef.current = open }, [open])
-  const serverFailedRef = useRef(false)
-  const markServerFailed = useCallback((failed: boolean) => {
-    serverFailedRef.current = failed
-    setServerFailed(failed)
-  }, [])
-  const syncTaskDeadlines = useCallback(() => {
-    if (!serverFailedRef.current) {
-      setDeadlines([])
-      setTaskUnread(0)
-      return
-    }
-    const userId = getCurrentUserId()
-    const localTasks = userId === null ? [] : readLegacyBoard(userId).tasks
-    const next = upcomingTaskDeadlines(localTasks)
-    setDeadlines(next)
-    if (openRef.current && document.visibilityState === 'visible') {
-      markTaskDeadlinesSeen(next)
-      setTaskUnread(0)
-    } else {
-      setTaskUnread(countUnseenTaskDeadlines(next))
-    }
-  }, [])
+  // 서버 장애 때만 현재 계정이 연 할 일을 쓴다. 공용 저장소의 예전 사본은 신뢰하지 않는다.
+  const tasks = serverFailed && fallback?.userId === getCurrentUserId() ? fallback?.tasks : undefined
+  const day = todayKey()
+  const deadlines = useMemo(() => tasks ? upcomingTaskDeadlines(tasks, day) : [], [tasks, day])
+  const seen = new Set(fallback?.seen)
+  const taskUnread = deadlines.filter(item => !seen.has(item.key)).length
 
   useEffect(() => {
-    syncTaskDeadlines()
-    window.addEventListener(TASKS_CHANGED_EVENT, syncTaskDeadlines)
-    window.addEventListener('storage', syncTaskDeadlines)
-    document.addEventListener('visibilitychange', syncTaskDeadlines)
-    return () => {
-      window.removeEventListener(TASKS_CHANGED_EVENT, syncTaskDeadlines)
-      window.removeEventListener('storage', syncTaskDeadlines)
-      document.removeEventListener('visibilitychange', syncTaskDeadlines)
+    if (!open || !taskUnread || !fallback) return
+    const markVisible = () => {
+      if (document.visibilityState === 'visible' && fallback.userId === getCurrentUserId()) {
+        fallback.markSeen(deadlines.map(item => item.key))
+      }
     }
-  }, [syncTaskDeadlines])
+    markVisible()
+    document.addEventListener('visibilitychange', markVisible)
+    return () => document.removeEventListener('visibilitychange', markVisible)
+  }, [open, taskUnread, fallback, deadlines])
 
   useEffect(() => {
     let cancelled = false
@@ -121,12 +96,10 @@ function ActiveNotificationBell() {
         return
       }
       if (!result.ok || result.data === null) {
-        markServerFailed(true)
-        syncTaskDeadlines()
+        setServerFailed(true)
         return
       }
-      markServerFailed(false)
-      syncTaskDeadlines()
+      setServerFailed(false)
       if (!unreadOrder.current.apply(seq)) {
         return
       }
@@ -148,7 +121,7 @@ function ActiveNotificationBell() {
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [showList, showUnread, markServerFailed, syncTaskDeadlines])
+  }, [showList, showUnread])
 
   useEffect(() => {
     if (!open) {
@@ -206,12 +179,10 @@ function ActiveNotificationBell() {
     if (!result.ok || result.data === null) {
       setError(result.message)
       listFailedFor.current = mine
-      markServerFailed(true)
-      syncTaskDeadlines()
+      setServerFailed(true)
       return
     }
-    markServerFailed(false)
-    syncTaskDeadlines()
+    setServerFailed(false)
     listOrder.current.apply(listSeq)
     if (unreadOrder.current.apply(seq)) {
       showUnread(result.data.unreadCount)

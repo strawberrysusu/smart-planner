@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 public class AccountMatchInterceptor implements HandlerInterceptor {
 
+    // 탭끼리 세션 쿠키를 공유한다. 이 헤더는 계정 변경을 감지하는 용도이며 권한은 세션에서 확인한다.
     public static final String HEADER = "X-Planner-User";
 
     @Override

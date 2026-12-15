@@ -56,8 +56,8 @@ test('서버에서 재인증을 요구하면 로그인 재시도 없이 설정 �
 
 test('세 언어 모두 비밀번호·번호·잠금·재전송·메일·만료 안내를 구별한다', () => {
   for (const t of Object.values(reauthText)) {
-    const errors = ['PASSWORD', 'CODE', 'LIMIT', 'SEND_LIMIT', 'MAIL', 'REQUIRED'].map(k => reauthError(t, `REAUTH_${k}`))
-    assert.equal(new Set([...errors, t.failed]).size, 7)
+    const errors = ['PASSWORD', 'CODE', 'LIMIT', 'SEND_LIMIT', 'MAIL', 'GOOGLE', 'REQUIRED'].map(k => reauthError(t, `REAUTH_${k}`))
+    assert.equal(new Set([...errors, t.failed]).size, 8)
     assert.match(t.intro, /10/)
     assert.match(t.REAUTH_LIMIT, /5.*10/)
   }

@@ -11,6 +11,7 @@ public class CsrfHeaderInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
             throws Exception {
         String method = request.getMethod();
+        // 아래 메서드는 쓰기 요청 검사를 건너뛰므로 사용자 자료를 바꾸는 경로로 쓰지 않는다.
         if (method.equals("GET") || method.equals("HEAD") || method.equals("OPTIONS")) {
             return true;
         }

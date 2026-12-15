@@ -65,7 +65,11 @@ public class GoogleAccountService {
     }
 
     public boolean isLinked(long userId) {
-        return identities.existsByUser_Id(userId) || pairs.existsByAlternateUser_Id(userId);
+        return hasOwnIdentity(userId) || pairs.existsByAlternateUser_Id(userId);
+    }
+
+    boolean hasOwnIdentity(long userId) {
+        return identities.existsByUser_Id(userId);
     }
 
     public void link(long userId, String subject, String verifiedEmail) {

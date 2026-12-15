@@ -44,6 +44,15 @@ function sameBase(a: Screen, b: Screen | null) {
     && a.route.date === b.route.date && a.route.search === b.route.search
 }
 
+// 직접 진입하거나 기록이 바뀐 경우에는 주소가 같아도 추가로 이동하지 않아요.
+function isDuplicateBack(owner: number, from: Screen, to: Screen, previous: Screen | null) {
+  if (!previous || from.index !== previous.index + 1 || !sameBase(from, previous) || !sameBase(to, previous)) return false
+  const saved = window.history.state?.planner
+  return saved?.owner === owner && saved.index === previous.index && saved.panel === null
+    && saved.date === previous.route.date && saved.view === previous.route.view
+    && saved.scope === previous.scope && saved.searchEntry === previous.searchEntry
+}
+
 function writeScreen(owner: number, next: Screen, push: boolean, url?: string) {
   const { index, route: { date, view }, scope, searchEntry } = next
   const panel = next.panel === 'task' || next.panel === 'event' ? null : next.panel
@@ -58,6 +67,7 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
   const closing = useRef(false)
   const restoring = useRef(false)
   const previous = useRef<Screen | null>(null)
+  const lastPushedIndex = useRef<number | null>(null)
   const overlay = useRef<(() => void) | null>(null)
 
   function commit(next: Screen, push: boolean, url?: string) {
@@ -66,6 +76,7 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
     if (push) {
       previous.current = current.current
       next.index++
+      lastPushedIndex.current = next.index
     }
     writeScreen(owner, next, push, url)
     current.current = next
@@ -89,12 +100,20 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
       } else writeScreen(owner, prev, false, plannerUrl(prev.route))
       return
     }
+    const skip = !closing.current && !overlay.current && prev.index === lastPushedIndex.current
+      && isDuplicateBack(owner, prev, next, previous.current)
     closing.current = false
     const finish = overlay.current
     overlay.current = null
     previous.current = next.index === prev.index + 1 ? prev : null
     current.current = next
     setScreen(next)
+    // 뒤로 가서 닫힌 창과 똑같은 바탕 화면을 만났을 때만 한 칸 더 가요.
+    // 위에서 이전 기록을 비웠으므로 다음 popstate가 연달아 건너뛰지는 않아요.
+    if (skip) {
+      window.history.back()
+      return
+    }
     if (!onlyOverlay) onRestore(prev, next)
     finish?.()
   })

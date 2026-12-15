@@ -326,7 +326,7 @@ function Session() {
         me={me}
         onLogout={logout}
         onMeChange={patchMe}
-        notificationSlot={<NotificationBell />}
+        notificationSlot={fallback => <NotificationBell fallback={fallback} />}
       />
     </div>
   )

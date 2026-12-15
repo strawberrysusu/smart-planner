@@ -19,7 +19,7 @@ interface TasksViewProps {
   onEditTask: (task: TaskItem) => void;
   onDeleteTask: (taskId: string) => void;
   onRestoreTask: (task: TaskItem) => void;
-  onCreateList: (title: string, color: TaskList['color']) => void;
+  onCreateList?: (title: string, color: TaskList['color']) => void;
   onDeleteList: (listId: string) => void;
   hideDDay: boolean;
   onToggleHideDDay: () => void;
@@ -133,7 +133,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const handleCreateListSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newListTitle.trim();
-    if (!trimmed) return;
+    if (!trimmed || !onCreateList) return;
     onCreateList(trimmed, newListColor);
     setNewListTitle('');
     setNewListColor('primary');
@@ -231,8 +231,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
             <button
               type="button"
+              disabled={!onCreateList}
               onClick={() => setNewListOpen(true)}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover whitespace-nowrap transition-colors shrink-0"
+              className="disabled:opacity-50 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover whitespace-nowrap transition-colors shrink-0"
             >
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 playlist_add
@@ -861,8 +862,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
               ) : (
                 <button
                   type="button"
+                  disabled={!onCreateList}
                   onClick={() => setNewListOpen(true)}
-                  className="w-full py-4 px-4 rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-light-ink dark:hover:border-dark-ink hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container-low/70 transition-colors flex items-center justify-center gap-2 font-label text-label-md whitespace-nowrap"
+                  className="disabled:opacity-50 w-full py-4 px-4 rounded-lg border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:border-light-ink dark:hover:border-dark-ink hover:text-light-on-surface dark:hover:text-dark-on-surface hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container-low/70 transition-colors flex items-center justify-center gap-2 font-label text-label-md whitespace-nowrap"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     add
