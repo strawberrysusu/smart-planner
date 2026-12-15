@@ -52,6 +52,7 @@ package com.planner.common;
 // - Autowired: 스프링이 만들어 둔 도구를 이 자리에 넣어 달라는 표시예요
 // - JsonPath: JSON 글자에서 원하는 값을 꺼내는 도구예요
 // - TestAccounts: 가입하고 로그인한 가짜 손님을 빠르게 만들어 주는 도우미예요
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -98,8 +99,9 @@ class VisibleNameTests {
     // header(HEADER, "fetch") 는 화면에서 온 요청이라는 표시를 붙이고, content(json) 은 요청 내용이에요.
     // 돌려주는 ResultActions 에 .andExpect(...) 를 이어 붙여서 결과를 확인해요.
     private ResultActions postJson(MockHttpSession session, String path, String json) throws Exception {
-        return mvc.perform(post(path).session(session).header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
-                .content(json));
+        var request = post(path).session(session).header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON);
+        if ("/api/labels".equals(path)) request.headers(settingsHeaders(mvc, session));
+        return mvc.perform(request.content(json));
     }
 
     // ------------------------------------------------------------------------------
@@ -195,13 +197,13 @@ class VisibleNameTests {
         // PUT /api/settings/situation 으로 상황을 직장인(OFFICE_WORKER)으로 바꾸고, 그 상황의 기본
         // 라벨을 더해 달라고(addPresetLabels) 요청해요. 200(잘 됐다)이어야 해요.
         // (문법) PUT 은 "고쳐 주세요"예요. 여기서는 설정을 고치는 요청이에요.
-        mvc.perform(put("/api/settings/situation").session(me).header(HEADER, "fetch")
+        mvc.perform(put("/api/settings/situation").session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"situation\":\"OFFICE_WORKER\",\"addPresetLabels\":true}"))
                 .andExpect(status().isOk());
         // 설정 화면이 받는 정보(GET /api/settings)를 읽어 와서 글자로 꺼내요.
         // (문법) andReturn().getResponse().getContentAsString() 은 응답의 내용을 글자로 꺼내는 줄이에요.
-        String settings = mvc.perform(get("/api/settings").session(me)).andReturn().getResponse().getContentAsString();
+        String settings = mvc.perform(get("/api/settings").session(me).headers(settingsHeaders(mvc, me))).andReturn().getResponse().getContentAsString();
         // 응답 JSON 에서 라벨 이름들만 목록으로 뽑아요. ($.labels[*].name 은 "labels 의 모든 name")
         List<String> names = JsonPath.read(settings, "$.labels[*].name");
         // 이름이 "휴가"로 시작하는 것을 거르면, 정확히 "휴가" 하나만 남아야 해요. (containsExactly 는 "이것만")

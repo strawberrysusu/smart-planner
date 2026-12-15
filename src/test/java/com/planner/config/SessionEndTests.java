@@ -46,6 +46,7 @@ package com.planner.config;
 // - MockHttpSession: 테스트용 가짜 세션(번호표 보관함)이에요.
 // - JsonPath: 응답 글자(JSON)에서 값을 꺼내는 도구예요.
 // - TestAccounts: 테스트에서 "가입하고 로그인한 사람"을 빠르게 만들어 주는 도우미예요.
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -146,7 +147,7 @@ class SessionEndTests {
 
         // 집에서 비밀번호를 바꾼다
         // 실행. PUT(고쳐 주세요) 요청에 JSON 으로 현재 비밀번호와 새 비밀번호를 실어요. 204 는 "잘 됐고 돌려줄 내용은 없어요"예요.
-        mvc.perform(put("/api/settings/password").session(home).header(HEADER, "fetch")
+        mvc.perform(put("/api/settings/password").session(home).headers(settingsHeaders(mvc, home)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"plan-test-88\"}"))
                 .andExpect(status().isNoContent());

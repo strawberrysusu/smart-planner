@@ -1,0 +1,199 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
+import { api } from './api'
+import { saveSettingsProof } from './settingsProof'
+import { useSettingsPreferences } from './settingsPreferences'
+import { reauthError, reauthText } from './SettingsReauthText'
+import './SettingsReauth.css'
+
+type Props = { onSuccess: () => void; onCancel: () => void; expired?: boolean }
+type Methods = { emailAllowed: boolean; mailAvailable: boolean }
+type Proof = { token: string; ttlMs: number }
+
+export default function SettingsReauth({ onSuccess, onCancel, expired = false }: Props) {
+  const { preferences } = useSettingsPreferences()
+  const t = reauthText[preferences.language]
+  const id = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const [attempt, setAttempt] = useState(0)
+  const [methods, setMethods] = useState<Methods | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [email, setEmail] = useState(false)
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState<'send' | 'verify' | null>(null)
+  const [error, setError] = useState('')
+  const [sentAt, setSentAt] = useState(0)
+  const [wait, setWait] = useState(0)
+
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    return () => el.close()
+  }, [])
+
+  useLayoutEffect(() => {
+    input.current?.focus()
+  }, [email, busy])
+
+  useEffect(() => {
+    function hide() {
+      dialog.current?.close()
+      onCancel()
+    }
+    window.addEventListener('pagehide', hide)
+    return () => window.removeEventListener('pagehide', hide)
+  }, [onCancel])
+
+  useEffect(() => {
+    let active = true
+    api<Methods>('GET', '/api/reauth').then(result => {
+      if (!active) return
+      if (result.ok && result.data) setMethods(result.data)
+      else setLoadFailed(true)
+    })
+    return () => { active = false }
+  }, [attempt])
+
+  useEffect(() => {
+    if (!sentAt) return
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((sentAt + 60_000 - Date.now()) / 1000))
+      setWait(seconds)
+      if (!seconds) window.clearInterval(timer)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [sentAt])
+
+  function cancel() {
+    dialog.current?.close()
+    onCancel()
+  }
+
+  async function sendCode() {
+    if (busy || wait || !methods?.emailAllowed || !methods.mailAvailable) return
+    setBusy('send')
+    setError('')
+    const result = await api<null>('POST', '/api/reauth/email', {})
+    if (!dialog.current?.open) return
+    setBusy(null)
+    if (!result.ok) {
+      setError(reauthError(t, result.code))
+      return
+    }
+    setSentAt(Date.now())
+    setWait(60)
+    setValue('')
+  }
+
+  async function verify(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    if (email ? !/^\d{6}$/.test(value) : !value) {
+      setError(email ? t.invalid : t.missing)
+      input.current?.focus()
+      return
+    }
+    setBusy('verify')
+    setError('')
+    const result = await api<Proof>('POST', '/api/reauth', email ? { code: value } : { password: value })
+    if (!dialog.current?.open) return
+    const proof = result.data
+    if (result.ok && proof?.token && Number.isFinite(proof.ttlMs) && proof.ttlMs > 0) {
+      saveSettingsProof(proof.token, proof.ttlMs)
+      onSuccess()
+      return
+    }
+    setBusy(null)
+    setValue('')
+    setError(reauthError(t, result.code))
+  }
+
+  return (
+    <dialog
+      ref={dialog}
+      className="settings-reauth"
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-hint`}
+      aria-modal="true"
+      onCancel={event => {
+        event.preventDefault()
+        cancel()
+      }}
+      onKeyDown={event => {
+        event.stopPropagation()
+        if (event.key === 'Tab') {
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>('input, button:enabled')
+          const first = controls[0]
+          const last = controls[controls.length - 1]
+          if (event.target === (event.shiftKey ? first : last)) {
+            event.preventDefault()
+            const next = event.shiftKey ? last : first
+            next.focus()
+          }
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          if (!event.nativeEvent.isComposing) cancel()
+        }
+      }}
+    >
+      <form onSubmit={verify} noValidate>
+        <header>
+          <h2 id={`${id}-title`}>{t.title}</h2>
+          <p id={`${id}-hint`}>{expired ? t.expired : t.intro}</p>
+        </header>
+        {email && (
+          <div>
+            <p role="status">{sentAt ? t.sent : t.emailHint}</p>
+            <button type="button" className="reauth-link" disabled={!!busy || wait > 0} onClick={sendCode}>
+              {busy === 'send' ? t.sending : wait ? t.wait(wait) : sentAt ? t.resend : t.send}
+            </button>
+          </div>
+        )}
+        <label>
+          {email ? t.code : t.password}
+          <input
+            key={email ? 'code' : 'password'}
+            ref={input}
+            type={email ? 'text' : 'password'}
+            name={email ? 'code' : 'password'}
+            inputMode={email ? 'numeric' : undefined}
+            autoComplete={email ? 'one-time-code' : 'current-password'}
+            maxLength={email ? 6 : undefined}
+            value={value}
+            readOnly={!!busy}
+            aria-invalid={!!error}
+            aria-describedby={error ? `${id}-error` : undefined}
+            onChange={event => {
+              setValue(event.target.value)
+              setError('')
+            }}
+          />
+        </label>
+        {error && <p id={`${id}-error`} role="alert">{error}</p>}
+        {loadFailed && (
+          <div>
+            <p role="alert">{t.failed}</p>
+            <button type="button" className="reauth-link" disabled={!!busy} onClick={() => {
+              setLoadFailed(false)
+              setAttempt(n => n + 1)
+            }}>{t.retry}</button>
+          </div>
+        )}
+        {methods?.emailAllowed && (methods.mailAvailable ? (
+          <button type="button" className="reauth-link" disabled={!!busy} onClick={() => {
+            setEmail(!email)
+            setValue('')
+            setError('')
+          }}>{email ? t.passwordInstead : t.emailInstead}</button>
+        ) : <p role="status">{t.REAUTH_MAIL}</p>)}
+        <div className="reauth-actions">
+          <button type="button" className="btn-secondary" onClick={cancel}>{t.cancel}</button>
+          <button type="submit" className="btn-primary" disabled={!!busy}>
+            {busy === 'verify' ? t.verifying : t.verify}
+          </button>
+        </div>
+      </form>
+    </dialog>
+  )
+}

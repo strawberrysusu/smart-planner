@@ -54,6 +54,7 @@ package com.planner.label;
 // - status, jsonPath: 응답의 번호와 JSON 안의 값을 확인하는 도구예요.
 // - JsonPath: 응답 JSON 에서 원하는 값만 뽑아 주는 도구예요.
 // - Callable: 나중에 실행할 일 하나를 담는 상자예요. 동시 실행 테스트에서 써요.
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 // 아래 import 들은 확인 도구(assertThat)와 요청·응답 도구를 이름만으로 바로 쓰게 해 줘요.
 import static org.assertj.core.api.Assertions.assertThat;
@@ -127,6 +128,11 @@ class LabelStaleTests {
     // [언제 불리나요] 아래 테스트들이 고치기(PUT) 요청을 보낼 때마다 불러요.
     // [받는 것] request = 요청의 종류와 주소, session = 로그인 번호표, body = 보낼 JSON 글자
     // [돌려주는 것] 응답을 확인할 수 있는 ResultActions (뒤에 .andExpect(...) 를 이어 붙여요)
+    private ResultActions sendLabel(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+            MockHttpSession session, String body) throws Exception {
+        return send(request.headers(settingsHeaders(mvc, session)), session, body);
+    }
+
     private ResultActions send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
             MockHttpSession session, String body) throws Exception {
         // mvc.perform(...) 은 가짜 요청을 서버에 보내요. 번호표(session)를 붙이고,
@@ -143,7 +149,7 @@ class LabelStaleTests {
     // [돌려주는 것] 화면에 보이는 순서대로 나열한 라벨 번호 목록
     private List<Number> labelIds(MockHttpSession session) throws Exception {
         // 설정 정보를 요청하고, 응답 내용(JSON 글자)을 문자열로 꺼내요.
-        String body = mvc.perform(get("/api/settings").session(session)).andReturn().getResponse().getContentAsString();
+        String body = mvc.perform(get("/api/settings").session(session).headers(settingsHeaders(mvc, session))).andReturn().getResponse().getContentAsString();
         // (문법) "$.labels[*].id" 는 JSON 안의 labels 목록에서 모든 항목의 id 를 뽑으라는 경로 표현이에요.
         return JsonPath.read(body, "$.labels[*].id");
     }
@@ -166,7 +172,7 @@ class LabelStaleTests {
     // [받는 것] id = 지울 라벨 번호, dayCount = 화면이 본 "붙은 날짜 수"(null 이면 아예 보내지 않아요)
     private ResultActions remove(MockHttpSession session, long id, String dayCount) throws Exception {
         // (문법) var 는 "오른쪽에서 알 수 있는 종류를 자바가 알아서 채워 달라"는 표시예요.
-        var request = delete("/api/labels/" + id).session(session).header(HEADER, "fetch");
+        var request = delete("/api/labels/" + id).session(session).headers(settingsHeaders(mvc, session)).header(HEADER, "fetch");
         // (문법) 조건 ? A : B 는 "조건이 맞으면 A, 아니면 B"예요.
         // 날짜 수가 없으면 그대로 보내고(예전 화면 흉내), 있으면 주소 뒤에 ?dayCount=값 을 붙여 보내요.
         return mvc.perform(dayCount == null ? request : request.param("dayCount", dayCount));
@@ -247,12 +253,12 @@ class LabelStaleTests {
 
         // 다른 화면에서 "숙제", teal 로 바꿨다
         // previousName·previousColor 는 "내가 본 이름과 색"이에요. 지금과 같으니 이 고치기는 통과해요.
-        send(put("/api/labels/" + label), me,
+        sendLabel(put("/api/labels/" + label), me,
                 "{\"name\":\"숙제\",\"color\":\"teal\",\"previousName\":\"과제\",\"previousColor\":\"purple\"}")
                 .andExpect(status().isOk());
         // 옛 고치기 칸(과제, purple 을 봄)에서 색만 바꿔 저장 → 409, "숙제"·teal 그대로
         // 이 요청은 아직 "과제, purple" 을 봤다고 말하지만 지금은 "숙제, teal" 이라 거절돼요.
-        send(put("/api/labels/" + label), me,
+        sendLabel(put("/api/labels/" + label), me,
                 "{\"name\":\"과제\",\"color\":\"orange\",\"previousName\":\"과제\",\"previousColor\":\"purple\"}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value(LabelService.LABEL_CHANGED));
@@ -262,12 +268,12 @@ class LabelStaleTests {
         assertThat(now.getColor()).isEqualTo("teal");
 
         // 지금 이름·색을 보고 고치면 된다
-        send(put("/api/labels/" + label), me,
+        sendLabel(put("/api/labels/" + label), me,
                 "{\"name\":\"과제\",\"color\":\"orange\",\"previousName\":\"숙제\",\"previousColor\":\"teal\"}")
                 .andExpect(status().isOk());
         // 본 것을 보내지 않으면(예전 화면) 400
         // previousName·previousColor 가 빠진 요청은 거절되고, 이름은 앞 단계에서 바꾼 "과제" 그대로예요.
-        send(put("/api/labels/" + label), me, "{\"name\":\"과제2\",\"color\":\"orange\"}")
+        sendLabel(put("/api/labels/" + label), me, "{\"name\":\"과제2\",\"color\":\"orange\"}")
                 .andExpect(status().isBadRequest());
         assertThat(labelRepository.findById(label).orElseThrow().getName()).isEqualTo("과제");
     }
@@ -294,22 +300,22 @@ class LabelStaleTests {
 
         // 다른 화면에서 거꾸로 바꿨다
         // ids 는 "바꾸고 싶은 새 순서", previousIds 는 "내가 본 순서"예요. 이 요청은 본 순서가 맞아서 통과해요.
-        send(put("/api/labels/order"), me, "{\"ids\":" + reversed + ",\"previousIds\":" + seen + "}")
+        sendLabel(put("/api/labels/order"), me, "{\"ids\":" + reversed + ",\"previousIds\":" + seen + "}")
                 .andExpect(status().isOk());
         // 옛 화면(처음 순서를 봄)에서 두 개를 바꿔 보내면 → 409, 거꾸로 된 순서 그대로
         // swapped 는 처음 순서에서 네 번째와 다섯 번째 자리를 맞바꾼 목록이에요.
         List<Number> swapped = new ArrayList<>(seen);
         java.util.Collections.swap(swapped, 3, 4);
-        send(put("/api/labels/order"), me, "{\"ids\":" + swapped + ",\"previousIds\":" + seen + "}")
+        sendLabel(put("/api/labels/order"), me, "{\"ids\":" + swapped + ",\"previousIds\":" + seen + "}")
                 .andExpect(status().isConflict());
         // 서버에 남은 순서가 아직 거꾸로 된 상태(reversed)와 똑같아야 해요.
         assertThat(labelIds(me)).isEqualTo(reversed);
 
         // 본 순서를 보내지 않으면 409 (예전 화면은 새로고침)
-        send(put("/api/labels/order"), me, "{\"ids\":" + seen + "}").andExpect(status().isConflict());
+        sendLabel(put("/api/labels/order"), me, "{\"ids\":" + seen + "}").andExpect(status().isConflict());
         // 지금 순서를 보고 하면 된다
         // 이번에는 지금 순서(reversed)를 봤다고 말하니 통과하고, 순서가 처음 상태(seen)로 돌아와요.
-        send(put("/api/labels/order"), me, "{\"ids\":" + seen + ",\"previousIds\":" + reversed + "}")
+        sendLabel(put("/api/labels/order"), me, "{\"ids\":" + seen + ",\"previousIds\":" + reversed + "}")
                 .andExpect(status().isOk());
         assertThat(labelIds(me)).isEqualTo(seen);
     }
@@ -443,7 +449,7 @@ class LabelStaleTests {
         long ownersLabel = labelIds(owner).get(0).longValue();
         // 실행과 확인. 남(other)의 번호표로 주인의 라벨을 고치려 하면 404 가 와요.
         // 본 이름과 색("수업", blue)은 맞게 적었는데도 그래요.
-        send(put("/api/labels/" + ownersLabel), other,
+        sendLabel(put("/api/labels/" + ownersLabel), other,
                 "{\"name\":\"뺏기\",\"color\":\"gray\",\"previousName\":\"수업\",\"previousColor\":\"blue\"}")
                 .andExpect(status().isNotFound());
         // 지우기도 날짜 수 0 이 맞는데 404 예요.

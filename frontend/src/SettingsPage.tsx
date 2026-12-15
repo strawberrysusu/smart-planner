@@ -1,7 +1,7 @@
 // 이 파일 한눈에 보기: SettingsPage.tsx
 // ==========================================================================
 // [메뉴의 설정 화면을 따라가는 방법]
-// PlannerApp에서 설정을 열면 이 화면이 GET /api/settings로 회원 정보와 선택지를 받아요.
+// 계정 설정에서 본인 확인을 마치면 이 화면이 GET /api/settings로 회원 정보와 선택지를 받아요.
 // 아래쪽에서 NicknameForm, PasswordForm처럼 작은 화면들로 나눠 보여 줘요.
 // 예를 들어 닉네임을 '라떼'로 바꾸면 NicknameForm의 submit이 저장을 부탁해요.
 // 성공한 뒤에만 onSaved → patchUser → onMeChange 순서로 달력 쪽 회원 정보까지 바꿔요.
@@ -17,6 +17,8 @@
 // type이 붙은 이름은 어떤 칸에 어떤 값을 넣을 수 있는지 검사하는 데 써요.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
+import SettingsReauth from './SettingsReauth'
+import { clearSettingsProof, hasSettingsProof } from './settingsProof'
 import CalendarPreferences from './CalendarPreferences'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
@@ -129,7 +131,30 @@ function SettingsModalShell({
 }
 
 function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu' }: SettingsMenuProps) {
-  const [view, setView] = useState<'menu' | 'account' | 'interview'>(initialView)
+  const direct = initialView === 'account'
+  const [view, setView] = useState<'menu' | 'account' | 'interview' | 'verify' | 'expired'>(() =>
+    direct && !hasSettingsProof() ? 'verify' : initialView)
+  const [passwordChanged, setPasswordChanged] = useState(false)
+  const accountButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    function expire() {
+      setView(current => current === 'account' ? 'expired' : current)
+    }
+    window.addEventListener('settings-proof-expired', expire)
+    return () => window.removeEventListener('settings-proof-expired', expire)
+  }, [])
+
+  function openAccount() {
+    setPasswordChanged(false)
+    setView(hasSettingsProof() ? 'account' : 'verify')
+  }
+
+  function passwordSaved() {
+    clearSettingsProof()
+    setPasswordChanged(true)
+    setView('menu')
+  }
   const backToSettings = () => setView('menu')
   // 언어 선택은 이 화면 위쪽의 CalendarPreferences가 바꿔요. 같은 값을 여기서도 읽어
   // 제목·계정·학습 같은 바깥 문장을 그 언어로 그려요.
@@ -137,8 +162,26 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
   const t = settingsText(preferences.language)
   const inModal = variant === 'modal'
 
+  const notice = passwordChanged && (
+    <p className="notice-box" role="status">{tr('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.')}</p>
+  )
+  const verification = (view === 'verify' || view === 'expired') && (
+    <SettingsReauth
+      expired={view === 'expired'}
+      onSuccess={() => setView('account')}
+      onCancel={() => {
+        if (direct) return onBack()
+        backToSettings()
+        accountButton.current?.focus()
+      }}
+    />
+  )
+  if (direct && verification) return verification
+  if (direct && passwordChanged) {
+    return <SettingsModalShell title={t.accountTitle} onClose={onBack}>{notice}</SettingsModalShell>
+  }
   if (view === 'account') {
-    const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal} />
+    const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal} onPasswordSaved={passwordSaved} />
     // 설정 목록에서 들어온 경우에만 목록으로 돌아가는 뒤로 가기를 보여 줘요.
     // 사용자 아이콘에서 바로 연 계정 설정 창은 닫기(X)만 있어요.
     const canGoBackToMenu = initialView === 'menu'
@@ -166,7 +209,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
     >
       {!inModal && (
         <header className="settings-hero">
-          <BackLink onClick={onBack} label={t.backLabel} autoFocus />
+          <BackLink onClick={onBack} label={t.backLabel} autoFocus={!passwordChanged} />
           <p className="settings-eyebrow">{t.eyebrow}</p>
           <h1 id="settings-title">{t.title}</h1>
           <p className="settings-lead">{t.lead}</p>
@@ -179,7 +222,8 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
       <h2 id="account-title" className={SETTINGS_GROUP_TITLE}>
         {t.accountGroup}
       </h2>
-      <button type="button" className={SETTINGS_ROW} onClick={() => setView('account')}>
+      {notice}
+      <button ref={accountButton} type="button" className={SETTINGS_ROW} autoFocus={passwordChanged} onClick={openAccount}>
         <span className={SETTINGS_ROW_ICON} aria-hidden="true">manage_accounts</span>
         <span className="flex min-w-0 flex-col">
           <span className="font-body text-body-md font-medium">{t.accountTitle}</span>
@@ -190,6 +234,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
         <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
       </button>
 
+      {verification}
       <h2 id="learning-title" className={SETTINGS_GROUP_TITLE}>
         {t.learningGroup}
       </h2>
@@ -225,7 +270,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
     : menu
 }
 
-function AccountSettings({ onMeChange, onBack, embedded = false }: Props & { embedded?: boolean }) {
+function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false }: Props & { embedded?: boolean; onPasswordSaved: () => void }) {
   // 계정 입력 화면은 아직 한국어 폼을 써요. 고른 언어가 한국어가 아니면 그 사실을 위에서 알려 줘요.
   const { preferences } = useSettingsPreferences()
   const t = settingsText(preferences.language)
@@ -322,7 +367,7 @@ function AccountSettings({ onMeChange, onBack, embedded = false }: Props & { emb
       {data !== null && (
         <div className="settings">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
-          <PasswordForm />
+          <PasswordForm onSaved={onPasswordSaved} />
           <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />
           <SituationForm
             data={data}
@@ -409,20 +454,18 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
 }
 
 // 비밀번호 바꾸기. 지금 비밀번호를 한 번 더 넣어야 한다
-function PasswordForm() {
+function PasswordForm({ onSaved }: { onSaved: () => void }) {
   // 지금 암호, 새 암호, 확인용 새 암호를 각각 따로 기억해요. 마지막 두 값을 화면에서 비교해요.
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
 
   // '비밀번호 바꾸기'를 누르면 이전 안내를 지우고, 두 새 값이 같을 때만 서버에 확인을 요청해요.
   async function submit(event: { preventDefault: () => void }) {
     event.preventDefault()
     setError('')
-    setStatus('')
     // 새 비밀번호 두 칸이 다르면 서버에 보내지 않는다
     if (next !== confirm) {
       setError(tr('새 비밀번호와 확인이 서로 달라요.'))
@@ -438,7 +481,7 @@ function PasswordForm() {
       setCurrent('')
       setNext('')
       setConfirm('')
-      setStatus(tr('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.'))
+      onSaved()
     } else {
       setError(result.message)
     }
@@ -471,7 +514,7 @@ function PasswordForm() {
           onChange={(event) => setConfirm(event.target.value)}
         />
       </label>
-      <Result error={error} status={status} />
+      {error && <p className="error" role="alert">{error}</p>}
       <button type="submit" className="btn-primary" disabled={busy}>
         {tr('비밀번호 바꾸기')}
       </button>
