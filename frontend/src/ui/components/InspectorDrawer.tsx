@@ -14,7 +14,7 @@ import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DayLabel, SpoonStatus } from '../../types';
 import { labelTheme } from '../data/calendarConfig';
-import { dayLabelIds, type DayCustomization as OtherLabel } from '../../dayLabelChoices';
+import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor, type CreateLabel } from './OtherLabelEditor';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import SpoonStatusBar from '../../SpoonStatusBar';
@@ -106,17 +106,16 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel, onCreateLab
   const [draft, setDraft] = useState<OtherLabel | null>(null);
   const original = OtherLabelEditor.draft(day);
   useDraftWarning(draft !== null && (draft.customName !== original.customName || draft.customColor !== original.customColor));
-  const picked = day ? dayLabelIds(day).map(String) : dayLabelId ? [dayLabelId] : [];
-  const savedOther = picked.find(id => id === '-1' || categories.some(c => c.id === id && OtherLabelEditor.matches(c)));
+  const savedOther = dayLabelId === '-1' || categories.some(c => c.id === dayLabelId && OtherLabelEditor.matches(c));
   return (
     <div className="flex flex-col gap-1.5 shrink-0">
       <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        날짜 라벨 (여러 개 선택 가능)
+        날짜 라벨
       </span>
       <div className="flex flex-wrap gap-1.5">
         {categories.map((category) => {
           const isOther = OtherLabelEditor.matches(category);
-          const active = picked.includes(category.id) || (isOther && Boolean(savedOther));
+          const active = dayLabelId === category.id || (isOther && dayLabelId === '-1');
           return (
             <button
               key={category.id}
@@ -147,10 +146,10 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel, onCreateLab
             return result;
           })}
           onApply={value => { onPickLabel('-1', value); setDraft(null); }}
-          onRemove={savedOther ? () => { onPickLabel(savedOther); setDraft(null); } : undefined} />
+          onRemove={savedOther && dayLabelId ? () => { onPickLabel(dayLabelId); setDraft(null); } : undefined} />
       ) : (
         <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          라벨을 누르면 붙고 다시 누르면 해제돼요. 기타는 눌러서 편집해요.
+          기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.
         </p>
       )}
     </div>
@@ -286,9 +285,6 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     const primaryMember = getPrimaryMemberConfig(displayEvent);
     const editable = canEditEvent(displayEvent);
     const eventLabels = categories.filter((category) => displayEvent.labelIds?.includes(Number(category.id)));
-    const dayNames = categories.filter((category) => displayEvent.dayLabelIds?.includes(Number(category.id)));
-    const rewardDiffers = eventLabels.length > 0 && (eventLabels.some((category) => !dayNames.includes(category))
-      || dayNames.some((category) => Number(category.id) > 0 && !eventLabels.includes(category)));
     const menu = eventMenu(displayEvent);
 
     // 목록의 하루치와 달리 여기서는 원래 기간과 전체 예상 부담을 보여 줘요. 종일은 부담 수치 대신 '종일'이라고 써요.
@@ -386,12 +382,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
 
         {/* 보상은 일정을 저장할 때의 날짜 라벨로 정해져요. 그 뒤 날짜 라벨이 바뀌어 서로 다를 때만 알려 줘요. */}
-        {dayNames.length > 1 && (
-          <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
-            날짜 라벨: {dayNames.map((category) => category.label).join(', ')}
-          </p>
-        )}
-        {rewardDiffers && (
+        {eventLabels.some((category) => category.id !== displayEvent.calendarId) && (
           <p className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
             보상 라벨: {eventLabels.map((category) => category.label).join(', ')}
           </p>

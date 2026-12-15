@@ -91,7 +91,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.DayLabelRepository.LabelDays;
 import com.planner.label.LabelSettingResponses.LabelSetting;
@@ -162,10 +161,6 @@ public class LabelService {
         // (문법) for (LabelDays row : 목록) 은 "목록에서 하나씩 꺼내 row 라고 부르며 되풀이한다"예요.
         for (LabelDays row : dayLabelRepository.countDaysByLabel(userId)) {
             days.put(row.getLabelId(), row.getDays());
-        }
-        // 대표가 아니라 함께 붙은 날짜도 더해요.
-        for (DayLabel day : dayLabelRepository.findByUserIdAndExtraLabelIdsIsNotNull(userId)) {
-            day.getExtraLabelIds().forEach(id -> days.merge(id, 1L, Long::sum));
         }
         // 3단계. 돌려줄 빈 목록을 만들어요.
         List<LabelSetting> result = new ArrayList<>();
@@ -320,12 +315,10 @@ public class LabelService {
         Label label = labelRepository.findByIdAndUserId(labelId, userId).orElseThrow(LabelService::notFound);
         // 3단계. 화면이 숫자를 보냈을 때만(null 이 아닐 때만) 날짜 수를 비교해요.
         // (문법) != 는 "같지 않다"예요.
-        List<DayLabel> shared = dayLabelRepository.findByUserIdAndExtraLabelIdsIsNotNull(userId);
         if (shownDays != null) {
             // 이 라벨이 지금 내 날짜 몇 개에 붙어 있는지 DB 에서 다시 세요.
             // (문법) long 은 소문자로 쓰면 "비어 있을 수 없는 정수", Long 은 null 이 될 수 있는 정수예요.
-            long days = dayLabelRepository.countByUserIdAndLabelId(userId, labelId)
-                    + shared.stream().filter(day -> day.getExtraLabelIds().contains(labelId)).count();
+            long days = dayLabelRepository.countByUserIdAndLabelId(userId, labelId);
             // 다시 센 숫자가 화면이 본 숫자와 다르면 지우지 않고 409 로 거절해요.
             if (days != shownDays) {
                 // 세 번째 칸은 까닭 이름, 네 번째 칸은 지금 숫자예요. 화면이 이 숫자로 다시 물어봐요.
@@ -334,9 +327,6 @@ public class LabelService {
             }
         }
         // 4단계. 먼저 날짜에 붙어 있던 이 라벨을 전부 떼요(day_labels 표에서 그 줄들을 지워요).
-        // 다른 라벨도 붙은 날짜는 이 라벨만 떼고, 이 라벨만 있는 날짜는 줄을 지워요.
-        shared.forEach(day -> day.dropLabel(labelId));
-        dayLabelRepository.flush();
         dayLabelRepository.deleteByUserIdAndLabelId(userId, labelId);
         // 5단계. 그다음 라벨 자체를 labels 표에서 지워요.
         labelRepository.delete(label);

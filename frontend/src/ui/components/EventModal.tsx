@@ -24,7 +24,7 @@ import { COLOR_CHOICES, swatches } from '../../labelColors';
 import { previewRepeat, weekdayOf, type Frequency, type RepeatDraft } from '../utils/repeatDraft';
 import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel } from '../../types';
-import { dayLabelIds, toggleLabel, type DayCustomization as OtherLabel } from '../../dayLabelChoices';
+import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor, type CreateLabel } from './OtherLabelEditor';
 
 // 부모 화면에서 받는 재료와 동작을 props라고 해요. initialEvent가 없으면 추가, 있으면 수정이에요.
@@ -63,8 +63,6 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
   const date = ev?.date ?? defaultDate;
   // 종료 미정(null)과 원본 칸 자체가 없는 경우(undefined)를 구별해요. 화면을 그리려고 임시로 넣은 끝 시각이 저장되는 걸 막아요.
   // 옛 자료에 종료 날짜가 없고 끝 시각이 시작보다 이르면 밤을 넘긴 것으로 보고 다음 날을 넣어요.
-  const day = dayLabels?.find(d => d.date === date);
-  const fallback = initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none';
   const rawEnd = ev?.sourceEndTime === undefined ? ev?.endTime : ev.sourceEndTime;
   const legacyNight = ev && !ev.isAllDay && rawEnd && rawEnd < ev.startTime;
   return {
@@ -75,8 +73,8 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
     // 새 일정은 기본적으로 10:00~11:00이에요. 기존 일정의 종료가 미정이면 빈 칸을 유지해요.
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
     endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
-    // 시작 날짜에 붙은 라벨들이에요. 맨 앞이 대표 라벨이에요.
-    picked: day ? dayLabelIds(day).map(String) : fallback === 'none' ? [] : [fallback as string],
+    calendarId: dayLabels?.find(day => day.date === date)?.labelId.toString()
+      ?? (initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none'),
     other: null as OtherLabel | null,
     privateToMe: Boolean(duplicateFrom || initialEvent?.privateToMe),
     remindMinutes: ev?.remindMinutes ?? null,
@@ -122,8 +120,7 @@ function EventForm(props: EventModalProps) {
   const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
   const day = dayLabels?.find(d => d.date === date);
   // 기타를 직접 열었을 때만 이름이 필요해요. 편집을 취소하면 직전 선택이 그대로 남아요.
-  const picked = other && !fields.picked.includes('-1') ? ['-1', ...fields.picked] : fields.picked;
-  const calendarId = picked[0] ?? 'none';
+  const calendarId = other ? '-1' : fields.calendarId;
   const invalidOther = other && !OtherLabelEditor.isValid(other);
   const [frequency, setFrequency] = useState<Frequency | ''>('');
   const [until, setUntil] = useState('');
@@ -168,7 +165,7 @@ function EventForm(props: EventModalProps) {
     const nextOther = other && nextDay?.customName ? OtherLabelEditor.draft(nextDay) : edited ? other : null;
     change({
       date: next, ...(endDate === date ? { endDate: next } : {}),
-      picked: next === original.date ? original.picked : dayLabelIds(nextDay).map(String),
+      calendarId: next === original.date ? original.calendarId : nextDay?.labelId.toString() ?? 'none',
       dayLabelPicked: false, other: nextOther,
     });
   }
@@ -198,7 +195,7 @@ function EventForm(props: EventModalProps) {
   // 완료 보상은 고른 날짜 라벨을 따라가요. 라벨을 새로 고르지 않고 고치면 전에 정해진 보상 라벨을 그대로 둬요.
   // 같은 날 다른 일정이 날짜 라벨을 바꿔도 이 일정의 보상은 바뀌지 않게 하려는 거예요. '기타'는 보상이 없어요.
   const kept = fields.dayLabelPicked || other ? [] : fields.labelIds.filter(id => labels.some(label => label.id === id));
-  const rewardLabelIds = kept.length ? kept : labels.filter(label => picked.includes(String(label.id))).map(label => label.id);
+  const rewardLabelIds = kept.length ? kept : labels.filter(label => label.id === Number(calendarId)).map(label => label.id);
 
   // 아래 form을 제출할 때 여기로 와요. e는 제출 순간의 정보예요. preventDefault로 브라우저의 기본 페이지 이동을 막아요.
   // 예를 들어 '  치과 예약  '은 trim()으로 앞뒤만 떼어 '치과 예약'이 돼요. 빈 칸·입력 오류·저장 중에는 바로 돌아가요.
@@ -240,7 +237,7 @@ function EventForm(props: EventModalProps) {
         return;
       }
       const ok = await onSave({
-        ...details, date, endDate, isAllDay, layer, calendarId, dayLabelIds: picked.map(Number), notes: notes.trim(),
+        ...details, date, endDate, isAllDay, layer, calendarId, notes: notes.trim(),
         colorLabel: fields.eventColor ? labelTheme(fields.eventColor).colorLabel : dayTheme.colorLabel,
         ...(initialEvent && { members: initialEvent.members }),
         spoons: estimateSpoons(layer, startTime, endTime, isAllDay, date, endDate),
@@ -327,13 +324,13 @@ function EventForm(props: EventModalProps) {
 
             {!batching && <div className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                날짜 라벨 (여러 개 선택 가능)
+                날짜 라벨
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {/* map은 라벨 하나당 버튼을 하나씩 만들어요. key는 React가 버튼을 구별할 때 써요. 직접 누르면 dayLabelPicked도 켜져요. */}
                 {categories.map((cfg) => {
                   const isOther = OtherLabelEditor.matches(cfg);
-                  const active = picked.includes(cfg.id) || (isOther && picked.includes('-1'));
+                  const active = calendarId === cfg.id || (isOther && calendarId === '-1');
                   return (
                     <button
                       key={cfg.id}
@@ -342,7 +339,7 @@ function EventForm(props: EventModalProps) {
                       aria-expanded={isOther ? Boolean(other) : undefined}
                       onClick={() => change(isOther
                         ? { other: other ?? OtherLabelEditor.draft(day) }
-                        : { picked: toggleLabel(fields.picked, cfg.id), dayLabelPicked: true })}
+                        : { calendarId: cfg.id, dayLabelPicked: true, other: null })}
                       className={`min-h-11 px-2.5 py-2 rounded border text-left font-label text-label-sm flex items-center gap-2 transition-colors ${
                         active
                           ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high border-light-ink dark:border-dark-ink text-light-on-surface dark:text-dark-on-surface'
@@ -357,19 +354,16 @@ function EventForm(props: EventModalProps) {
               </div>
               {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
                 onCancel={() => change({ other: null })}
-                onRemove={fields.picked.includes('-1')
-                  ? () => change({ other: null, picked: fields.picked.filter(id => id !== '-1'), dayLabelPicked: true }) : undefined}
                 onCreateLabel={props.onCreateLabel && (async value => {
                   // 새로 만든 라벨을 날짜 라벨로 바로 골라 둬요. 실제로는 일정을 저장할 때 붙어요.
                   const result = await props.onCreateLabel!(value);
                   if (typeof result === 'number' && active.current) {
-                    setFields(prev => ({ ...prev, other: null, picked: [...prev.picked, String(result)], dayLabelPicked: true }));
+                    setFields(prev => ({ ...prev, other: null, calendarId: String(result), dayLabelPicked: true }));
                   }
                   return result;
                 })} />}
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                같은 날 시작하는 일정들은 날짜 라벨을 함께 써요. 먼저 고른 라벨의 색으로 보이고,
-                일정을 완료하면 고른 라벨 중 가장 높은 보상 스푼을 받아요. ('기타'는 보상이 없어요.)
+                같은 날 시작하는 일정들은 날짜 라벨을 함께 써요. 일정을 완료하면 이 라벨의 보상 스푼을 받아요. ('기타'는 보상이 없어요.)
               </p>
             </div>}
 

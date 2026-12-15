@@ -1,5 +1,4 @@
 import type { MonthData, TeamMonth, TeamSchedule } from '../../types.ts'
-import { dayLabelIds } from '../../dayLabelChoices.ts'
 import { addDays } from '../../dates.ts'
 
 // 월 조회는 해당 월에 걸친 원본을 이미 포함해요. 주간에서 비는 앞/뒤 날짜만 보충합니다.
@@ -41,7 +40,7 @@ export function withTeamEdge(base: TeamMonth, adjacent: TeamMonth, edge: Edge) {
     const extra = extraRows(neighbor.schedules, base.month, edge).filter(s => s.id === null || !ids.has(s.id))
     const origins = new Set(extra.filter(s => s.id !== null).map(s => s.date))
     const days = neighbor.dayLabels.filter(d => origins.has(d.date) && !member.dayLabels.some(v => v.date === d.date))
-    const labels = neighbor.labels.filter(l => days.some(d => dayLabelIds(d).includes(l.id)) && !member.labels.some(v => v.id === l.id))
+    const labels = neighbor.labels.filter(l => days.some(d => d.labelId === l.id) && !member.labels.some(v => v.id === l.id))
     return { ...member, schedules: [...member.schedules, ...extra], dayLabels: [...member.dayLabels, ...days], labels: [...member.labels, ...labels] }
   }) }
 }

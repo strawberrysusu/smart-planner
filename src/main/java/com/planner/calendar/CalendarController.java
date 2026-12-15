@@ -57,7 +57,6 @@ package com.planner.calendar;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
-import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -203,7 +202,6 @@ public class CalendarController {
     //   보내지 않은 예전 화면은 400.
     @DeleteMapping("/api/day-labels/{date}")
     public ResponseEntity<?> clearDayLabel(@PathVariable String date, @RequestParam(required = false) Long labelId,
-            @RequestParam(defaultValue = "") List<Long> extraLabelIds,
             @RequestParam(required = false) String previousCustomRevision, HttpServletRequest httpRequest) {
         // 날짜 글자와 라벨 번호가 제대로 왔는지 먼저 봐요. 위의 setDayLabel 과 같은 방식이에요.
         LocalDate labelDate = DateTexts.parseDate(date);
@@ -217,7 +215,7 @@ public class CalendarController {
         // 화면이 보던 라벨과 지금 라벨이 다르면 주방이 예외를 던지고, 아래에서 받아 답으로 바꿔요.
         try {
             calendarService.clearDayLabel(LoginSession.getUserId(httpRequest), labelDate, labelId,
-                    extraLabelIds, previousCustomRevision);
+                    previousCustomRevision);
         } catch (CalendarRuleException e) {
             return ruleBroken(e);
         }

@@ -64,15 +64,13 @@ public final class CalendarResponses {
 
     // 날짜 하나에 붙은 라벨. date = "2026-12-09", labelId = 붙은 라벨의 번호
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    // extraLabelIds = 함께 붙은 나머지 라벨 번호들 (없으면 빠진다)
-    public record DayLabelResponse(String date, Long labelId, List<Long> extraLabelIds, String customName,
-            String customColor, String customRevision) {
+    public record DayLabelResponse(String date, Long labelId, String customName, String customColor,
+            String customRevision) {
 
         // DB 에서 꺼낸 카드(DayLabel)를 영수증 양식으로 옮겨 담아요.
         // 날짜는 toString() 으로 "2026-12-09" 같은 글자로 바꿔요.
         public static DayLabelResponse from(DayLabel dayLabel) {
-            List<Long> extra = dayLabel.getExtraLabelIds();
-            return new DayLabelResponse(dayLabel.getLabelDate().toString(), dayLabel.getLabelId(), extra.isEmpty() ? null : extra,
+            return new DayLabelResponse(dayLabel.getLabelDate().toString(), dayLabel.getLabelId(),
                     dayLabel.getCustomName(), dayLabel.getCustomColor(), dayLabel.getCustomRevision());
         }
     }
@@ -151,15 +149,8 @@ public final class CalendarResponses {
     // 날짜에 라벨을 붙일 때 화면이 보내는 주문서 양식이에요.
     // previousLabelId = 화면이 그 날짜에 보던 라벨 번호 (없었으면 0). 꼭 있어야 한다
     // 그사이 다른 화면에서 바뀌었는지 서버가 비교하는 데 써요.
-    // extraLabelIds = 대표 라벨과 함께 붙일 라벨 번호들 (빠지면 대표 하나만 붙인다),
-    // previousExtraLabelIds = 화면이 그 날짜에 보던 나머지 라벨 번호들
     public record DayLabelRequest(Long labelId, Long previousLabelId, String customName, String customColor,
-            String previousCustomRevision, List<Long> extraLabelIds, List<Long> previousExtraLabelIds) {
-
-        public DayLabelRequest(Long labelId, Long previousLabelId, String customName, String customColor,
-                String previousCustomRevision) {
-            this(labelId, previousLabelId, customName, customColor, previousCustomRevision, null, null);
-        }
+            String previousCustomRevision) {
     }
 
     // 일정을 만들거나 고칠 때 화면이 보내는 주문서 양식이에요. 새로 생긴 칸: endDate = 종료 날짜(없으면

@@ -23,8 +23,7 @@ export type Label = {
 // 날짜 하나에 붙은 라벨. date = "2026-12-09"
 export type DayLabel = {
   date: string
-  labelId: number // 대표 라벨. 색과 예상 부담을 정해요
-  extraLabelIds?: number[] // 함께 붙인 나머지 라벨들 (고른 순서)
+  labelId: number
   // 개인 달력에서만 쓰는 날짜별 '기타' 값이에요. 판 번호는 저장할 때만 써요.
   customName?: string | null
   customColor?: string | null
@@ -55,7 +54,7 @@ export type Schedule = ScheduleDetails & {
   remindMinutes: number | null
   privateToMe: boolean
   revision: number
-  labelIds?: number[] // 완료 보상을 정한 라벨 번호들 (저장할 때의 날짜 라벨들)
+  labelIds?: number[] // 완료 보상을 정한 라벨 번호들 (저장할 때의 날짜 라벨)
   completed?: boolean // 완료했는지
   spoonReward?: number // 완료하면 받을 보상 스푼
 }

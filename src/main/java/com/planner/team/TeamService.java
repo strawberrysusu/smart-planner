@@ -334,11 +334,7 @@ public class TeamService {
         for (DayLabel dayLabel : monthLabels) {
             Long owner = dayLabel.getUserId();
             Long labelId = dayLabel.getLabelId();
-            dayLabels.get(owner).add(new TeamDayLabelResponse(dayLabel.getLabelDate().toString(), labelId,
-                    dayLabel.getExtraLabelIds().isEmpty() ? null : dayLabel.getExtraLabelIds()));
-            // 함께 붙은 라벨은 언제나 labels 표에 있는 라벨이라(기타는 대표로만 붙는다) 이름을 찾을 번호만 모아요.
-            usedLabelIds.get(owner).addAll(dayLabel.getExtraLabelIds());
-            allUsed.addAll(dayLabel.getExtraLabelIds());
+            dayLabels.get(owner).add(new TeamDayLabelResponse(dayLabel.getLabelDate().toString(), labelId));
             if (usedLabelIds.get(owner).add(labelId)) {
                 if (labelId == DayLabel.CUSTOM_ID) {
                     labels.get(owner).add(new LabelResponse(DayLabel.CUSTOM_ID, "기타", "gray"));

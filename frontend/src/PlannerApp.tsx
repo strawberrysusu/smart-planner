@@ -29,7 +29,7 @@ import { CALENDAR_PATH, plannerUrl, type PlannerRoute } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { CompletionResult, LabelList, MonthData, Schedule, SpoonStatus, Team, TeamMonth } from './types'
-import { calendarLabels, dayLabelChange, dayLabelIds, OTHER_ID, toggleLabel, type DayCustomization } from './dayLabelChoices'
+import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
 // 아래 이름과 파일 이름을 나란히 보세요. MonthView는 월간, WeekTimeGrid는 주간, EventModal은 일정 입력 창이에요.
 import { CalendarTools } from './review/CalendarTools'
 import { offerTrashUndo } from './review/trashUndo'
@@ -704,8 +704,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         for (const [position, schedule] of member.schedules.entries()) {
           const label = labelOn(member.labels, member.dayLabels, schedule.date, 'team')
           const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
-          const day = member.dayLabels.find((d) => d.date === schedule.date)
-          list.push({ ...makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`), dayLabelIds: dayLabelIds(day) })
+          list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
         }
       }
       return list
@@ -714,8 +713,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (!personal) return []
     return personal.schedules.map((schedule) => {
       const label = labelOn(choices.labels, choices.dayLabels, schedule.date)
-      const day = choices.dayLabels.find((d) => d.date === schedule.date)
-      return { ...makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`), dayLabelIds: dayLabelIds(day) }
+      return makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`)
     })
   }, [scope, teamMonth, personal, choices, me.id])
 
@@ -810,13 +808,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       .map((member) => {
       const label = labelOn(member.labels, member.dayLabels, selectedDate, 'team')
       const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
-      const extra = member.dayLabels.find((d) => d.date === selectedDate)?.extraLabelIds ?? []
-      const names = [label?.name, ...extra.map((id) => member.labels.find((l) => l.id === id)?.name)].filter(Boolean)
       const config = members.find((m) => m.id === String(member.userId))
       return {
         userId: member.userId,
         name: member.nickname,
-        label: names.join(', ') || null,
+        label: label?.name ?? null,
         swatchClass: category?.swatchClass ?? '',
         avatarText: config?.avatarText,
         badgeClass: config?.badgeClass ?? '',
@@ -1072,14 +1068,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   // 편집 화면의 기타는 -1이지만 옛 데이터의 비교·삭제에는 실제 서버 번호를 씁니다.
-  // ids는 그 날짜에 남길 라벨 모두예요. 맨 앞이 대표이고, 비어 있으면 라벨을 모두 떼요.
-  async function writeDayLabels(date: string, ids: number[], other?: DayCustomization) {
+  async function writeDayLabel(date: string, id: number | null, other?: DayCustomization) {
     const current = personal?.dayLabels.find(d => d.date === date)
-    const [first, ...extras] = ids
-    // 기타를 그대로 두고 다른 라벨만 바꿀 때는 저장된 이름과 색을 다시 보내요. 이름이 없는 옛 기타는 원래 번호를 써요.
-    const kept = first === OTHER_ID && !other && current
-    const custom = kept && current.customName ? { customName: current.customName, customColor: current.customColor ?? 'gray' } : other
-    const change = dayLabelChange(date, current, first === undefined ? null : kept ? current.labelId : first, custom, extras)
+    const change = dayLabelChange(date, current, id, other)
     return api<unknown>(change.method, change.path, change.body)
   }
 
@@ -1100,13 +1091,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   async function handlePickLabel(categoryId: string, other?: DayCustomization) {
     if (scope !== 'personal' || !personal || busy || categoryId === 'none') return
     const id = Number(categoryId)
-    const now = dayLabelIds(choices.dayLabels.find((d) => d.date === selectedDate))
-    if (!Number.isFinite(id) || (id === OTHER_ID && !other && !now.includes(id))) return
-    // 누를 때마다 붙이거나 떼요. 기타의 이름과 색을 고친 경우에는 떼지 않고 그대로 둬요.
-    const next = other && now.includes(id) ? now : toggleLabel(now, id)
+    const remove = !other && dayLabelId === categoryId
+    if (!Number.isFinite(id) || (id === OTHER_ID && !other && !remove)) return
     setBusy(true)
     try {
-      const result = await writeDayLabels(selectedDate, next, other)
+      const result = await writeDayLabel(selectedDate, remove ? null : id, other)
       if (!result.ok) setToastMessage(result.message)
       else if (other) setToastMessage('이 날짜에 기타 라벨을 적용했어요.')
       await reloadAfterChange()
@@ -1158,13 +1147,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     // 일정 색상/메모만 고치면 날짜 라벨에는 쓰지 않는다.
     // 사용자가 시작일 라벨을 직접 골랐고 현재와 다르면 두 번째 요청을 보내요. 일정이 먼저 저장됐으므로
     // 이 작업만 실패했다면 '일정은 저장했지만…'이라고 안내해요. 앞선 일정 추가를 다시 보내면 중복될 수 있어요.
-    if (dayLabelPicked && data.dayLabelIds) {
-      const ids = data.dayLabelIds
+    if (dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
       const current = choices.dayLabels.find(d => d.date === data.date)
-      const changed = ids.join() !== dayLabelIds(current).join()
-        || (other && (current?.customName !== other.customName || current?.customColor !== other.customColor))
-      if (changed) {
-        const labelResult = await writeDayLabels(data.date, ids, other)
+      const id = Number(data.calendarId)
+      const changed = other
+        ? current?.customName !== other.customName || current?.customColor !== other.customColor
+        : id !== OTHER_ID && current?.labelId !== id
+      if (changed && Number.isFinite(id)) {
+        const labelResult = await writeDayLabel(data.date, id, other)
         if (!labelResult.ok) labelWarning = `일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. ${labelResult.message}`
       }
     }
