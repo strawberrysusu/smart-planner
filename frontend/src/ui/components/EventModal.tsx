@@ -133,6 +133,9 @@ function EventForm(props: EventModalProps) {
   // 기타를 직접 열었을 때만 이름이 필요해요. 편집을 취소하면 직전 선택이 그대로 남아요.
   const calendarId = other ? '-1' : fields.calendarId;
   const invalidOther = other && !OtherLabelEditor.isValid(other);
+  // 기타 라벨 이름 없이 저장을 누른 횟수예요. 버튼을 꺼 두는 대신, 누르면 이름 칸으로 데려가 빨간 글씨로 알려 줘요.
+  const [otherNudge, setOtherNudge] = useState(0);
+  const nudgeOther = () => setOtherNudge(count => count + 1);
   const [frequency, setFrequency] = useState<Frequency | ''>('');
   const recurring = Boolean(frequency || snapshot || (initialEvent && props.isRecurring));
   const [until, setUntil] = useState('');
@@ -167,6 +170,8 @@ function EventForm(props: EventModalProps) {
   function change(patch: Partial<Fields>) {
     setFields(prev => ({ ...prev, ...patch }));
     setSaveError('');
+    // 기타 라벨 편집을 닫으면 빨간 안내도 지워서, 다시 열 때 처음 모습으로 보여요.
+    if ('other' in patch && !patch.other) setOtherNudge(0);
   }
   function changeStartDate(next: string) {
     if (next === date) return;
@@ -198,7 +203,9 @@ function EventForm(props: EventModalProps) {
   // 시작일에서 365일 뒤와 절대 마감일 중 더 빠른 날짜를 골라 종료일 입력의 상한으로 써요.
   const blocked = (batching && !canBatch) || (labelOnly
     ? !labels.some(label => label.id === batch.labelId)
-    : !title.trim() || Boolean(error) || (!batching && Boolean(invalidOther)));
+    : !title.trim() || Boolean(error));
+  // 기타 라벨 이름이 비었을 때는 버튼을 켜 둔 채 handleSubmit에서 막고 안내해요.
+  const otherMissing = !batching && !labelOnly && Boolean(invalidOther);
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
   const selectedCategory = categories.find(c => c.id === calendarId);
@@ -213,6 +220,10 @@ function EventForm(props: EventModalProps) {
     e.preventDefault();
     const trimmed = title.trim();
     if (lock.current || blocked) return;
+    if (otherMissing) {
+      nudgeOther();
+      return;
+    }
     // 다음 클릭이 들어오기 전에 먼저 잠그고 버튼에 '저장 중…'을 표시해요.
     lock.current = true;
     setSaving(true);
@@ -371,7 +382,8 @@ function EventForm(props: EventModalProps) {
                 })}
               </div>
               {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
-                onCancel={() => change({ other: null })} />}
+                onCancel={() => change({ other: null })}
+                nudge={otherNudge} onInvalid={nudgeOther} />}
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {recurring ? tr('반복 일정에 라벨을 선택해도 같은 날 다른 일정의 날짜 라벨은 바뀌지 않아요.')
                   : tr('같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.')}
