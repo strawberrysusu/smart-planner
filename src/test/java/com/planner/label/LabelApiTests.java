@@ -48,6 +48,7 @@ package com.planner.label;
 // - HEADER: 바꾸는 요청에 붙여야 하는 머리글 이름(X-Requested-With)이에요.
 // - JsonPath: JSON 글자에서 원하는 값만 뽑아 주는 도구예요.
 // - CountDownLatch, ExecutorService: 여러 일꾼을 같은 순간에 출발시키는 자바 기본 도구예요.
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -107,6 +108,11 @@ class LabelApiTests {
     // [언제 불리나요] 아래 테스트들이 만들기, 고치기, 순서 바꾸기를 보낼 때마다 불러요.
     // [받는 것] request = 요청의 종류와 주소 / session = 로그인한 회원 / body = JSON 글자
     // [돌려주는 것] ResultActions. 뒤에 .andExpect(...) 를 이어 붙여서 결과를 확인해요.
+    private ResultActions sendLabel(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
+            MockHttpSession session, String body) throws Exception {
+        return send(request.headers(settingsHeaders(mvc, session)), session, body);
+    }
+
     private ResultActions send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request,
             MockHttpSession session, String body) throws Exception {
         // 요청에 세션(로그인 번호표)과 X-Requested-With 머리글("fetch")과 JSON 내용을 붙여서 보내요.
@@ -118,14 +124,14 @@ class LabelApiTests {
     // create: 라벨 만들기 요청(POST /api/labels)을 이름과 색으로 보내는 도우미예요.
     private ResultActions create(MockHttpSession session, String name, String color) throws Exception {
         // 이름과 색을 {"name":"...","color":"..."} 모양의 JSON 글자로 이어 붙여서 send 로 보내요.
-        return send(post("/api/labels"), session, "{\"name\":\"" + name + "\",\"color\":\"" + color + "\"}");
+        return sendLabel(post("/api/labels"), session, "{\"name\":\"" + name + "\",\"color\":\"" + color + "\"}");
     }
 
     // labelIds: 이 회원의 라벨 번호들을 지금 순서대로 알아내는 도우미예요.
     // 설정 화면이 쓰는 주소(GET /api/settings)로 물어보고, 응답에서 번호만 뽑아요.
     private List<Number> labelIds(MockHttpSession session) throws Exception {
         // 응답 내용을 글자 그대로 꺼내요.
-        String body = mvc.perform(get("/api/settings").session(session)).andReturn().getResponse().getContentAsString();
+        String body = mvc.perform(get("/api/settings").session(session).headers(settingsHeaders(mvc, session))).andReturn().getResponse().getContentAsString();
         // "$.labels[*].id" 는 "labels 목록에 들어 있는 모든 줄의 id"라는 뜻이에요. 그 번호들을 돌려줘요.
         return JsonPath.read(body, "$.labels[*].id");
     }
@@ -173,7 +179,7 @@ class LabelApiTests {
 
         // 실행과 확인 2. 이름과 색을 고쳐요. previousName, previousColor 는 "화면이 본 이전 값"이에요.
         // 서버가 이것을 지금 값과 비교해서, 다른 창에서 바뀐 것을 모르고 덮어쓰는 일을 막아요.
-        send(put("/api/labels/" + id), me,
+        sendLabel(put("/api/labels/" + id), me,
                 "{\"name\":\"야간 근무\",\"color\":\"teal\",\"previousName\":\"야근\",\"previousColor\":\"orange\"}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.labels[6].name").value("야간 근무"))
@@ -191,13 +197,13 @@ class LabelApiTests {
         send(put("/api/day-labels/2026-12-11"), me, "{\"labelId\":" + otherLabel + ",\"previousLabelId\":0}")
                 .andExpect(status().isOk());
         // 확인 3. 설정 화면의 "날짜 N개"(dayCount)가 맞는지 봐요. 지울 라벨은 2곳, 다른 라벨은 1곳이에요.
-        mvc.perform(get("/api/settings").session(me))
+        mvc.perform(get("/api/settings").session(me).headers(settingsHeaders(mvc, me)))
                 .andExpect(jsonPath("$.labels[6].dayCount").value(2))
                 .andExpect(jsonPath("$.labels[0].dayCount").value(1));
 
         // 실행과 확인 4. 지워요. param("dayCount", "2") 는 "화면이 본 날짜 수는 2곳"이라고 알리는 거예요.
         // 서버가 다시 세어서 2곳이 맞으면 지워요. 라벨은 7개에서 6개로 줄어요.
-        mvc.perform(delete("/api/labels/" + id).param("dayCount", "2").session(me).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/labels/" + id).param("dayCount", "2").session(me).headers(settingsHeaders(mvc, me)).header(HEADER, "fetch"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.labels.length()").value(6));
         // 확인 5. 12월 달력을 보면 날짜에 붙은 라벨은 12월 11일 하나만 남아 있어야 해요.
@@ -230,7 +236,7 @@ class LabelApiTests {
         };
         // 표의 줄마다 요청을 보내고, 400 과 그 줄에 적어 둔 문장(c[1])이 돌아오는지 확인해요.
         for (String[] c : cases) {
-            send(post("/api/labels"), me, c[0])
+            sendLabel(post("/api/labels"), me, c[0])
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.message").value(c[1]));
         }
@@ -257,12 +263,12 @@ class LabelApiTests {
         create(me, "Gym", "green").andExpect(status().isCreated());
         create(me, "gym", "green").andExpect(status().isConflict());
         // "과제"(두 번째 라벨)의 이름을 "수업"으로 바꾸려고 하면 이미 있는 이름과 겹쳐서 409 예요.
-        send(put("/api/labels/" + ids.get(1)), me,
+        sendLabel(put("/api/labels/" + ids.get(1)), me,
                 "{\"name\":\"수업\",\"color\":\"purple\",\"previousName\":\"과제\",\"previousColor\":\"purple\"}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("이미 같은 이름의 라벨이 있습니다."));
         // "수업"의 이름은 그대로 두고 색만 gray 로 바꾸는 것은 되어야 해요(200). 자기 자신과는 겹치지 않아요.
-        send(put("/api/labels/" + ids.get(0)), me,
+        sendLabel(put("/api/labels/" + ids.get(0)), me,
                 "{\"name\":\"수업\",\"color\":\"gray\",\"previousName\":\"수업\",\"previousColor\":\"blue\"}")
                 .andExpect(status().isOk());
     }
@@ -307,19 +313,19 @@ class LabelApiTests {
         long ownersLabel = ownersIds.get(0).longValue();
 
         // 다른 사람(other)이 주인의 "수업" 라벨을 고치려 하면 404 예요. 남의 것은 "없는 것"처럼 답해요.
-        send(put("/api/labels/" + ownersLabel), other,
+        sendLabel(put("/api/labels/" + ownersLabel), other,
                 "{\"name\":\"뺏기\",\"color\":\"gray\",\"previousName\":\"수업\",\"previousColor\":\"blue\"}")
                 .andExpect(status().isNotFound());
         // 지우기도 404 예요.
-        mvc.perform(delete("/api/labels/" + ownersLabel).param("dayCount", "0").session(other).header(HEADER, "fetch"))
+        mvc.perform(delete("/api/labels/" + ownersLabel).param("dayCount", "0").session(other).headers(settingsHeaders(mvc, other)).header(HEADER, "fetch"))
                 .andExpect(status().isNotFound());
         // 순서 바꾸기도 막혀요. 화면이 본 순서(previousIds)는 자기 것을 맞게 보내도, 새 순서(ids)에
         // 남의 번호가 들어 있어서 409 예요.
-        send(put("/api/labels/order"), other, "{\"ids\":" + ownersIds + ",\"previousIds\":" + labelIds(other) + "}")
+        sendLabel(put("/api/labels/order"), other, "{\"ids\":" + ownersIds + ",\"previousIds\":" + labelIds(other) + "}")
                 .andExpect(status().isConflict());
 
         // 마지막으로 주인의 목록을 보면 라벨 5개와 첫 이름 "수업"이 그대로여야 해요.
-        mvc.perform(get("/api/settings").session(owner))
+        mvc.perform(get("/api/settings").session(owner).headers(settingsHeaders(mvc, owner)))
                 .andExpect(jsonPath("$.labels.length()").value(5))
                 .andExpect(jsonPath("$.labels[0].name").value("수업"));
     }
@@ -343,7 +349,7 @@ class LabelApiTests {
         java.util.Collections.reverse(reversed);
 
         // 뒤집은 순서로 바꿔 달라고 보내요. previousIds 는 화면이 본 지금 순서예요. 맞으면 200 이에요.
-        send(put("/api/labels/order"), me, "{\"ids\":" + reversed + ",\"previousIds\":" + ids + "}")
+        sendLabel(put("/api/labels/order"), me, "{\"ids\":" + reversed + ",\"previousIds\":" + ids + "}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.labels[0].name").value("휴일"))
                 .andExpect(jsonPath("$.labels[4].name").value("수업"));
@@ -354,15 +360,15 @@ class LabelApiTests {
         // 거절돼야 하는 경우 세 가지예요. 이제 지금 순서는 reversed 이므로 previousIds 에 그것을 보내요.
         // 그래야 "화면이 본 순서가 틀려서" 막히는 게 아니라 "새 순서 목록이 이상해서" 막히는 것을 확인해요.
         // 1) 5개 중 4개만 보냈어요(빠졌어요).
-        send(put("/api/labels/order"), me, "{\"ids\":" + ids.subList(0, 4) + ",\"previousIds\":" + reversed + "}")
+        sendLabel(put("/api/labels/order"), me, "{\"ids\":" + ids.subList(0, 4) + ",\"previousIds\":" + reversed + "}")
                 .andExpect(status().isConflict());
         // 2) 같은 번호가 두 번 든 목록이에요. 개수는 5개로 맞아도 겹쳐서 거절해요.
         List<Number> doubled = new ArrayList<>(ids.subList(0, 4));
         doubled.add(ids.get(0));
-        send(put("/api/labels/order"), me, "{\"ids\":" + doubled + ",\"previousIds\":" + reversed + "}")
+        sendLabel(put("/api/labels/order"), me, "{\"ids\":" + doubled + ",\"previousIds\":" + reversed + "}")
                 .andExpect(status().isConflict());
         // 3) 아무 내용도 안 보냈어요({}).
-        send(put("/api/labels/order"), me, "{}")
+        sendLabel(put("/api/labels/order"), me, "{}")
                 .andExpect(status().isConflict());
     }
 
@@ -463,7 +469,8 @@ class LabelApiTests {
     void needsHeader() throws Exception {
         MockHttpSession me = TestAccounts.surveyed(mvc, "lab-guard@example.com", "문지기", "STUDENT", "SOLO");
         // 1) send 도우미를 쓰지 않고 직접 보내요. 머리글을 일부러 붙이지 않으려는 거예요.
-        mvc.perform(post("/api/labels").session(me).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/labels").session(me).headers(settingsHeaders(mvc, me))
+                        .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"몰래\",\"color\":\"blue\"}"))
                 .andExpect(status().isForbidden());
         // 2) 머리글은 붙였지만 세션(로그인 번호표)을 붙이지 않았어요. 누구인지 알 수 없어서 401 이에요.

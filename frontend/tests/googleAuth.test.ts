@@ -17,6 +17,7 @@ const win = new Window({ url: 'http://localhost/', settings: { disableJavaScript
 Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const proof = await server.ssrLoadModule('/src/settingsProof.ts')
 const { default: LoginForm } = await server.ssrLoadModule('/src/LoginForm.tsx')
 const { default: GoogleAuth } = await server.ssrLoadModule('/src/GoogleAuth.tsx')
 const { api, googleChoose, setCurrentUserId } = await server.ssrLoadModule('/src/api.ts')
@@ -101,7 +102,7 @@ beforeEach(() => {
 })
 // 다른 검사에 단추나 이벤트가 남지 않게 매번 화면을 떼어 내요. 검사가 전부 끝나면 통신 함수를 복구하고 창과 Vite도 닫아요.
 afterEach(async () => { await act(async () => { root.unmount() }); doc.head.replaceChildren() })
-after(async () => { globalThis.fetch = realFetch; await server.close(); await win.happyDOM.close() })
+after(async () => { proof.clearSettingsProof(); globalThis.fetch = realFetch; await server.close(); await win.happyDOM.close() })
 
 test('설정을 기다리거나 기능이 꺼져 있으면 가짜 Google 버튼 없이 이메일 로그인을 지원한다', async () => {
   const pending = pendingReply()
@@ -958,6 +959,7 @@ test('설정에서 미연결이면 Google 연결만 제안하고 충돌 후 연�
   await click(linkName); await credential(0)
   assert.deepEqual(requests.map(r => r.path), linkPaths)
   assert.ok(!doc.body.textContent.includes(pairGuide))
+  proof.saveSettingsProof('verified', 600000)
   await click(pairName)
   assert.ok(doc.querySelector('dialog[open] iframe'))
   assert.deepEqual(requests.filter(r => r.path === pairPath).map(r => r.method), ['GET'])
@@ -1027,6 +1029,7 @@ test('설정 재방문 시 Google 연결 상태만 확인하고 연동 버튼을
   assert.deepEqual(buttons().map(buttonName), [pairName])
   assert.equal(doc.querySelector('dialog[open], script, iframe'), null)
   assert.equal(configs.length, 0)
+  proof.saveSettingsProof('verified', 600000)
   await click(pairName)
   const dialog = doc.querySelector('dialog[open]')
   assert.ok(dialog)

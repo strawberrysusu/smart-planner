@@ -25,6 +25,7 @@ import { previewRepeat, weekdayOf, type Frequency, type RepeatDraft } from '../u
 import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule } from '../../types';
 import { useSettingsPreferences } from '../../settingsPreferences';
+import { useEditorGuard } from '../../useEditorGuard';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor } from './OtherLabelEditor';
 import { tr, weekdayLabel } from '../../i18n';
@@ -198,13 +199,9 @@ function EventForm(props: EventModalProps) {
       dayLabelPicked: false, other: null, labelDropped: Boolean(initialEvent?.occurrenceLabel),
     });
   }
-  // 배경·닫기·취소·Escape가 함께 써요. 저장하는 동안은 닫히지 않아요. some은 한 칸이라도 달라지면 true가 돼요.
-  // 수정한 것이 없으면 즉시 닫고, 바뀐 값이 있을 때는 브라우저의 확인 창을 거쳐요.
-  function dismiss() {
-    if (lock.current) return;
-    const dirty = batching || Boolean(frequency) || (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
-    if (!dirty || window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) onClose();
-  }
+  // 배경·닫기·취소·Escape와 브라우저 뒤로 가기에 같은 확인을 적용해요. 저장하는 동안은 닫히지 않아요.
+  const dirty = batching || Boolean(frequency) || (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
+  const dismiss = useEditorGuard(dirty, onClose, lock);
   // 날짜, 주소 형식, 메모 길이 순으로 처음 걸리는 경고를 골라요. 빈 글자는 || 오른쪽 검사로 넘어가요.
   // 제목 길이 50자 제한 같은 추가 검사는 자바 CalendarController에서도 하므로 이 검사를 통과해도 서버가 거절할 수 있어요.
   const error = (batching && [...title.trim()].length > 50 ? tr('일정 제목은 50자 이하여야 합니다.') : '')

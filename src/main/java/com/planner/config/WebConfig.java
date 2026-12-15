@@ -68,6 +68,7 @@ import org.springframework.web.servlet.resource.TransformedResource;
 // 우리 프로젝트의 다른 폴더에 있는 클래스들이에요.
 import com.planner.user.UserRepository;
 import com.planner.auth.PersistentLoginService;
+import com.planner.auth.SettingsProof;
 import com.planner.auth.GoogleLinkGuard;
 
 // 요청과 응답을 나타내는 도구예요. strictAccountMatch 가 요청의 머리글을 읽을 때 써요.
@@ -78,10 +79,8 @@ import jakarta.servlet.http.HttpServletResponse;
 //
 // 규칙
 // - 새 API 는 반드시 /api 아래에 만든다. /api 밖에는 문지기가 없다
-// - 세션 검사 예외는 공개 설정, 가입, 로그인, nonce와 별도 서버 인증을 하는 단어 학습 코드 교환이다. link 목적 nonce는 본문 검사 후 보호 경로와 같은 검사를 거친다
-//   (쉬운 풀이: 로그인 없이 쓸 수 있는 주소는 Google 설정 확인, 가입, 로그인, 일회용 확인 글자
-//   받기뿐이에요. 그중 "Google 계정 연결용" 확인 글자는 요청 내용을 읽어 용도가 연결이라는 것을
-//   안 뒤에, 다른 보호된 주소와 같은 검사를 거쳐요)
+// - 로그인 예외는 공개 설정, 가입, 로그인, nonce, 별도 서버 인증을 하는 단어 학습 코드 교환과 시연용 API다.
+//   Google 계정 연결용 nonce는 본문을 확인한 뒤 보호 경로와 같은 검사를 거친다.
 // - GET 요청에서는 데이터를 바꾸지 않는다. GET 은 헤더 검사를 하지 않고, 다른 사이트의 링크로 넘어와도 로그인 쿠키가 붙기 때문이다
 //
 // @Configuration: "이 클래스에는 설정이 들어 있다"는 이름표예요.
@@ -100,13 +99,15 @@ public class WebConfig implements WebMvcConfigurer {
     // 로그인 유지 시간 (application.properties 의 server.servlet.session.timeout = 30분).
     // 문지기 2는 "사람이 마지막으로 무언가를 한 뒤" 이 시간이 지나면 세션을 끝낸다
     private final Duration idleLimit;
+    private final SettingsProof settingsProof;
 
     // 생성자예요. 스프링이 이 클래스의 객체를 만들 때 필요한 것들을 넣어 줘요(주입).
     // @Value("${server.servlet.session.timeout:30m}") 는 설정 파일(application.properties)의
     // server.servlet.session.timeout 값을 읽어서 idleLimit 에 넣어 달라는 표시예요.
     // 콜론 뒤의 30m 은 설정 파일에 그 값이 없을 때 쓰는 기본값(30분)이에요.
     public WebConfig(UserRepository userRepository, Clock clock,
-            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit, PersistentLoginService devices) {
+            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit, PersistentLoginService devices, SettingsProof settingsProof) {
+        this.settingsProof = settingsProof;
         // 받은 것들을 위에서 만든 칸에 하나씩 넣어 둬요. 이 클래스 안의 다른 메서드가 나중에 꺼내 써요.
         this.userRepository = userRepository;
         this.clock = clock;
@@ -114,17 +115,18 @@ public class WebConfig implements WebMvcConfigurer {
         this.idleLimit = idleLimit;
     }
 
-    // 세션 없이 부를 수 있는 주소 목록이에요. 단어 학습 코드 교환은 서버 인증을 따로 검사해요.
+    // 로그인 없이 부를 수 있는 주소 목록이에요. 단어 학습 코드 교환은 서버 인증을 따로 검사해요.
+    // 시연 요청은 실회원 자료를 읽지 않으며, 별도의 시연 키와 쓰기 헤더 검사는 그대로 적용해요.
     // 이 주소들은 아래에서 문지기 2, 3, 4 의 검사 대상에서 빠져요.
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
-    private static final String[] PUBLIC_AUTH = { "/api/auth/password-reset/config",
+    private static final String[] PUBLIC_AUTH = { "/api/demo", "/api/demo/schedules", "/api/auth/password-reset/config",
             "/api/auth/password-reset/request", "/api/auth/password-reset/confirm",
             "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
             "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 
     // 구글 계정 연결과 브라우저 저장용 키 요청에는 화면에서 보고 있는 회원 번호가 꼭 필요해요.
-    private static final String[] STRICT_ACCOUNT = { "/api/auth/google/link", "/api/auth/google/link/confirm",
+    private static final String[] STRICT_ACCOUNT = { "/api/reauth", "/api/reauth/email", "/api/auth/google/link", "/api/auth/google/link/confirm",
             "/api/auth/local-key", "/api/auth/voca/authorize",
             "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair" };
 
@@ -219,10 +221,15 @@ public class WebConfig implements WebMvcConfigurer {
         // 번호는 적용되는 검사끼리의 순서예요. 예를 들어 /api/auth/me는 3번을 건너뛰고 1 → 2 → 4로 가요.
         // 로그아웃(/api/auth/logout)은 빼 줘요. 로그아웃은 로그인 기록을 지우는 요청이라서,
         // 기한을 늘리거나 세션을 새로 만들 이유가 없기 때문이에요.
+        registry.addInterceptor(settingsProof)
+                .addPathPatterns("/api/settings", "/api/settings/**", "/api/labels", "/api/labels/**",
+                        "/api/auth/google/link", "/api/auth/google/link/confirm", "/api/auth/google/pair", "/api/auth/google/unpair")
+                .order(4);
+
         registry.addInterceptor(new LoginActivityInterceptor(devices, clock))
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(PUBLIC_AUTH).excludePathPatterns("/api/auth/logout")
-                .order(4);
+                .order(5);
     }
 
     // ------------------------------------------------------------------------------

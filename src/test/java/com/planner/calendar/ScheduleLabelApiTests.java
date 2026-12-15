@@ -1,6 +1,7 @@
 package com.planner.calendar;
 
 import static com.planner.support.TestAccounts.HEADER;
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -50,8 +51,9 @@ class ScheduleLabelApiTests {
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
+    // 라벨을 만들고 지우려면 비밀번호를 다시 확인한 표시가 필요하다
     private int label(String name) throws Exception {
-        String body = send(post("/api/labels"), "{\"name\":\"" + name + "\",\"color\":\"blue\"}", 201);
+        String body = send(post("/api/labels").headers(settingsHeaders(mvc, session)), "{\"name\":\"" + name + "\",\"color\":\"blue\"}", 201);
         List<Integer> ids = JsonPath.read(body, "$.labels[?(@.name=='" + name + "')].id");
         return ids.get(0);
     }
@@ -110,7 +112,7 @@ class ScheduleLabelApiTests {
         assertThat((Object) JsonPath.read(cleared, "$.occurrenceLabel")).isNull();
 
         // 라벨을 지워도 일정은 남는다
-        send(delete("/api/labels/" + homework + "?dayCount=0"), null, 200);
+        send(delete("/api/labels/" + homework + "?dayCount=0").headers(settingsHeaders(mvc, session)), null, 200);
         assertThat((List<?>) JsonPath.read(month(), "$.schedules")).hasSize(3);
     }
 

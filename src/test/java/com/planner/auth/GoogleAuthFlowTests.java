@@ -68,6 +68,10 @@ package com.planner.auth;
 import static com.planner.support.TestAccounts.HEADER;
 import static com.planner.support.TestAccounts.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -81,12 +85,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Date;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -113,6 +122,7 @@ import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.planner.config.TimeConfig;
+import com.planner.notification.ReminderMailer;
 import com.planner.support.TestAccounts;
 import com.planner.user.UserRepository;
 
@@ -206,6 +216,8 @@ class GoogleAuthFlowTests {
     @Autowired private UserRepository users;
     // nonces: 일회용 번호를 보관하는 곳이에요. 번호표의 용도 검사를 직접 시험할 때 써요.
     @Autowired private GoogleNonceStore nonces;
+    @MockitoBean private ReminderMailer mailer;
+    private final Map<MockHttpSession, HttpHeaders> googleProofs = new IdentityHashMap<>();
 
     @BeforeEach
     void startNewGoogleRequestLimitWindow() {
@@ -399,9 +411,9 @@ class GoogleAuthFlowTests {
         Challenge challenge = issue("link", session);
         String credential = verified(label, challenge.nonce());
         // 3단계. 연결해요. X-Planner-User 머리글에 계정 번호를 붙여요. 204(잘 됐고 돌려줄 내용은 없어요)예요.
-        mvc.perform(link(credential).session(session).header("X-Planner-User", id)).andExpect(status().isNoContent());
+        mvc.perform(asSettings(session, link(credential))).andExpect(status().isNoContent());
         // 4단계. 똑같은 신분증으로 다시 연결하면, 번호는 처음 쓸 때 이미 지워졌으므로 401 이에요.
-        mvc.perform(link(credential).session(session).header("X-Planner-User", id)).andExpect(status().isUnauthorized());
+        mvc.perform(asSettings(session, link(credential))).andExpect(status().isUnauthorized());
         // 마지막으로 로그인 상태가 깨지지 않았는지 /me 로 확인해요. 같은 계정 번호가 돌아와야 해요.
         mvc.perform(get(ME).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
     }
@@ -515,17 +527,17 @@ class GoogleAuthFlowTests {
             for (String path : new String[]{"confirm", "signup", "connect", "choose"}) {
                 mvc.perform(write(path, "{}")).andExpect(status().isConflict());
             }
-            mvc.perform(as(local, write("link/confirm", "{}"))).andExpect(status().isConflict());
-            mvc.perform(as(local, write("pair", "{}"))).andExpect(status().isUnauthorized());
-            mvc.perform(as(local, unpair(1))).andExpect(status().isConflict());
+            mvc.perform(asSettings(local, write("link/confirm", "{}"))).andExpect(status().isConflict());
+            mvc.perform(asSettings(local, write("pair", "{}"))).andExpect(status().isUnauthorized());
+            mvc.perform(asSettings(local, unpair(1))).andExpect(status().isConflict());
         }
-        mvc.perform(as(local, link("invalid"))).andExpect(status().isUnauthorized());
+        mvc.perform(asSettings(local, link("invalid"))).andExpect(status().isUnauthorized());
 
         for (var request : new MockHttpServletRequestBuilder[]{
                 signup(pending.ticket(), true).session(pending.session()), write("confirm", "{}"),
                 write("connect", "{}"), write("choose", "{}"), write("login", "{}"),
-                as(local, write("link/confirm", "{}")), as(local, write("pair", "{}")),
-                as(local, unpair(1)), as(local, link("invalid"))}) {
+                asSettings(local, write("link/confirm", "{}")), asSettings(local, write("pair", "{}")),
+                asSettings(local, unpair(1)), asSettings(local, link("invalid"))}) {
             mvc.perform(request).andExpect(status().isTooManyRequests()).andExpect(header().string("Retry-After", "60"));
         }
         assertAnonymous(pending.session());
@@ -708,7 +720,7 @@ class GoogleAuthFlowTests {
         Object ownerId = local.getAttribute(LoginSession.USER_ID);
         Challenge challenge = issue("link", local);
         String credential = signed(pending.label(), ownerEmail, challenge.nonce(), time.trusted);
-        mvc.perform(link(credential).session(local).header("X-Planner-User", ownerId))
+        mvc.perform(asSettings(local, link(credential)))
                 .andExpect(status().isNoContent());
 
         expectSignupDenied(pending.session(), pending.ticket(), "GOOGLE_SIGNUP_CONFLICT");
@@ -794,7 +806,7 @@ class GoogleAuthFlowTests {
 
     private String requestDifferentEmailLink(MockHttpSession local, String label) throws Exception {
         String credential = verified(label, issue("link", local).nonce());
-        var prompt = mvc.perform(as(local, link(credential)))
+        var prompt = mvc.perform(asSettings(local, link(credential)))
                 .andExpect(status().isConflict()).andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(jsonPath("$.code").value("GOOGLE_DIFFERENT_EMAIL"))
                 .andExpect(jsonPath("$.email").value(email(label)))
@@ -868,12 +880,12 @@ class GoogleAuthFlowTests {
         var local = TestAccounts.surveyed(mvc, localEmail(label), "기존회원", "STUDENT", "TEAM");
         var data = createPlannerData(local);
         String ticket = requestDifferentEmailLink(local, label);
-        expectInvalidPassword(as(local, confirmLink(ticket, "wrong-password")));
+        expectInvalidPassword(asSettings(local, confirmLink(ticket, "wrong-password")));
         assertUnlinked(local);
         time.advance(Duration.ofMinutes(5).minusSeconds(1));
-        var linked = mvc.perform(as(local, confirmLink(ticket, PASSWORD))).andExpect(status().isNoContent()).andReturn();
+        var linked = mvc.perform(asSettings(local, confirmLink(ticket, PASSWORD))).andExpect(status().isNoContent()).andReturn();
         assertThat(linked.getResponse().getCookie(COOKIE)).isNull();
-        mvc.perform(as(local, confirmLink(ticket, PASSWORD))).andExpect(status().isConflict())
+        mvc.perform(asSettings(local, confirmLink(ticket, PASSWORD))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("GOOGLE_LINK_EXPIRED"));
         assertPlannerData(local, data);
         local.invalidate();
@@ -921,10 +933,10 @@ class GoogleAuthFlowTests {
                 .andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
         mvc.perform(confirmLink(ticket, PASSWORD).session(local).header(PAGE_USER, -1)).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
-        mvc.perform(as(sameMember, confirmLink(ticket, PASSWORD))).andExpect(status().isConflict());
-        mvc.perform(as(local, confirmLink(tampered(ticket), PASSWORD))).andExpect(status().isConflict());
+        mvc.perform(asSettings(sameMember, confirmLink(ticket, PASSWORD))).andExpect(status().isConflict());
+        mvc.perform(asSettings(local, confirmLink(tampered(ticket), PASSWORD))).andExpect(status().isConflict());
         time.advance(Duration.ofMinutes(5));
-        mvc.perform(as(local, confirmLink(ticket, PASSWORD))).andExpect(status().isConflict());
+        mvc.perform(asSettings(local, confirmLink(ticket, PASSWORD))).andExpect(status().isConflict());
         assertUnlinked(local);
     }
 
@@ -938,8 +950,8 @@ class GoogleAuthFlowTests {
         expectConnectDenied(same.session(), same.ticket(), target);
         String manual = requestDifferentEmailLink(local, "manual-purpose");
         var signup = requestSignup("signup-purpose");
-        mvc.perform(as(local, confirmLink(same.ticket(), PASSWORD))).andExpect(status().isConflict());
-        mvc.perform(as(local, confirmLink(signup.ticket(), PASSWORD))).andExpect(status().isConflict());
+        mvc.perform(asSettings(local, confirmLink(same.ticket(), PASSWORD))).andExpect(status().isConflict());
+        mvc.perform(asSettings(local, confirmLink(signup.ticket(), PASSWORD))).andExpect(status().isConflict());
         expectConnectDenied(signup.session(), manual, target);
         expectExpiredTicket(same.session(), manual);
         mvc.perform(confirm(manual, PASSWORD, true).session(local)).andExpect(status().isConflict());
@@ -966,14 +978,14 @@ class GoogleAuthFlowTests {
             var owner = sameMember ? loginWithPassword(target) : TestAccounts.signUpAndLogin(mvc, ownerEmail, "다른회원");
             String subject = sameMember ? "already-linked" : label;
             String proof = signed(subject, ownerEmail, issue("link", owner).nonce(), time.trusted);
-            mvc.perform(as(owner, link(proof))).andExpect(status().isNoContent());
+            mvc.perform(asSettings(owner, link(proof))).andExpect(status().isNoContent());
         }
         long before = users.count();
         var denied = mvc.perform(connect(pending.ticket(), target, PASSWORD, true).session(pending.session()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("GOOGLE_LINK_CONFLICT")).andReturn();
         assertThat(denied.getResponse().getCookie(COOKIE)).isNull();
         assertAnonymous(pending.session());
-        mvc.perform(as(local, confirmLink(manual, PASSWORD))).andExpect(status().isConflict())
+        mvc.perform(asSettings(local, confirmLink(manual, PASSWORD))).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("GOOGLE_LINK_CONFLICT"));
         assertThat(users.count()).isEqualTo(before);
         if (claimed.equals("member")) {
@@ -986,7 +998,7 @@ class GoogleAuthFlowTests {
         }
         if (claimed.equals("subject")) {
             String proof = verified(label, issue("link", local).nonce());
-            mvc.perform(as(local, link(proof))).andExpect(status().isConflict())
+            mvc.perform(asSettings(local, link(proof))).andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("GOOGLE_LINK_CONFLICT"))
                     .andExpect(jsonPath("$.linkTicket").doesNotExist());
             assertUnlinked(local);
@@ -1122,7 +1134,7 @@ class GoogleAuthFlowTests {
         assertAnonymous(beforeLink.session());
         // 3단계. 가입한 계정으로 로그인한 세션에서 연결용 번호를 받고 연결해요. 204 예요.
         Challenge link = issue("link", session);
-        mvc.perform(link(verified(label, link.nonce())).session(session).header("X-Planner-User", id))
+        mvc.perform(asSettings(session, link(verified(label, link.nonce()))))
                 .andExpect(status().isNoContent());
         // 연결 뒤에는 status 의 linked 가 true 가 돼요.
         mvc.perform(get(BASE + "status").session(session)).andExpect(status().isOk())
@@ -1284,7 +1296,24 @@ class GoogleAuthFlowTests {
     private PairUsers existingUsers(String label) throws Exception {
         var google = completeSignup(requestSignup(label), false);
         var local = TestAccounts.signUpAndLogin(mvc, email(label + "-local"), "기존회원");
-        return new PairUsers(label, (MockHttpSession) google.getRequest().getSession(false), local);
+        var session = (MockHttpSession) google.getRequest().getSession(false);
+        reauthGoogle(session, email(label));
+        return new PairUsers(label, session, local);
+    }
+
+    private void reauthGoogle(MockHttpSession session, String address) throws Exception {
+        when(mailer.isAvailable()).thenReturn(true);
+        mvc.perform(as(session, post("/api/reauth/email").header(HEADER, "fetch")))
+                .andExpect(status().isNoContent());
+        var code = ArgumentCaptor.forClass(String.class);
+        verify(mailer, atLeastOnce()).sendSettingsReauth(eq(address), code.capture());
+        googleProofs.put(session, TestAccounts.settingsHeaders(mvc, session, Map.of("code", code.getValue())));
+    }
+
+    private MockHttpServletRequestBuilder asSettings(MockHttpSession session, MockHttpServletRequestBuilder request)
+            throws Exception {
+        var headers = googleProofs.get(session);
+        return request.session(session).headers(headers != null ? headers : TestAccounts.settingsHeaders(mvc, session));
     }
 
     private static MockHttpServletRequestBuilder as(MockHttpSession session, MockHttpServletRequestBuilder request) {
@@ -1304,7 +1333,7 @@ class GoogleAuthFlowTests {
     private MockHttpSession createPair(PairUsers accounts, MockHttpSession current) throws Exception {
         Object id = accounts.local().getAttribute(LoginSession.USER_ID);
         var request = pair(pairCredential(current, accounts.label()), accounts.alternateEmail(), PASSWORD);
-        var result = mvc.perform(as(current, request)).andExpect(status().isOk())
+        var result = mvc.perform(asSettings(current, request)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id)).andExpect(jsonPath("$.email").value(accounts.alternateEmail())).andReturn();
         var next = (MockHttpSession) result.getRequest().getSession(false);
         assertThat(current.isInvalid()).isTrue();
@@ -1378,9 +1407,11 @@ class GoogleAuthFlowTests {
 
         var switched = createPair(accounts, accounts.google());
         long pairId = assertPair(switched, "alternate", email(accounts.label()));
+        time.advance(Duration.ofMinutes(1));
         var primary = chooseAccount(accounts, "primary", googleId, false);
         assertThat(primary.getResponse().getCookie(COOKIE)).isNull();
         var google = (MockHttpSession) primary.getRequest().getSession(false);
+        reauthGoogle(google, email(accounts.label()));
         assertThat(assertPair(google, "primary", accounts.alternateEmail())).isEqualTo(pairId);
         mvc.perform(get("/api/calendar").session(google).param("month", "2030-01"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.schedules.length()").value(0));
@@ -1393,11 +1424,11 @@ class GoogleAuthFlowTests {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.schedules.length()").value(1))
                 .andExpect(jsonPath("$.schedules[0].title").value("나만 보는 일정"));
 
-        mvc.perform(as(stranger, unpair(pairId))).andExpect(status().isConflict());
+        mvc.perform(asSettings(stranger, unpair(pairId))).andExpect(status().isConflict());
         assertThat(assertPair(google, "primary", accounts.alternateEmail())).isEqualTo(pairId);
         var stale = requestChoice(accounts);
-        mvc.perform(as(google, unpair(pairId + 1))).andExpect(status().isConflict());
-        mvc.perform(as(google, unpair(pairId))).andExpect(status().isNoContent());
+        mvc.perform(asSettings(google, unpair(pairId + 1))).andExpect(status().isConflict());
+        mvc.perform(asSettings(google, unpair(pairId))).andExpect(status().isNoContent());
         mvc.perform(as(google, get(BASE + "pair"))).andExpect(status().isOk())
                 .andExpect(jsonPath("$.linked").value(false)).andExpect(jsonPath("$.otherEmail").doesNotExist());
         assertChoiceDenied(stale.session(), stale.ticket());
@@ -1427,7 +1458,7 @@ class GoogleAuthFlowTests {
         var accounts = existingUsers("pair-choice");
         var local = createPair(accounts, accounts.local());
         var duplicate = pair(pairCredential(local, accounts.label()), accounts.alternateEmail(), PASSWORD);
-        mvc.perform(as(local, duplicate)).andExpect(status().isConflict());
+        mvc.perform(asSettings(local, duplicate)).andExpect(status().isConflict());
         var pending = requestChoice(accounts);
         assertChoiceDenied(new MockHttpSession(), pending.ticket());
         String ticket = pending.ticket();
@@ -1441,7 +1472,7 @@ class GoogleAuthFlowTests {
         mvc.perform(choose(invalid.ticket(), "unknown", true).session(invalid.session())).andExpect(status().isConflict());
         assertAnonymous(invalid.session());
         long pairId = assertPair(local, "alternate", email(accounts.label()));
-        mvc.perform(as(local, unpair(pairId))).andExpect(status().isNoContent());
+        mvc.perform(asSettings(local, unpair(pairId))).andExpect(status().isNoContent());
         assertAnonymous(local);
     }
 
@@ -1452,15 +1483,15 @@ class GoogleAuthFlowTests {
         var google = accounts.google();
         var local = accounts.local();
         long count = users.count();
-        mvc.perform(as(google, pair(pairCredential(google, accounts.label()), email("pair-missing"), PASSWORD)))
+        mvc.perform(asSettings(google, pair(pairCredential(google, accounts.label()), email("pair-missing"), PASSWORD)))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(as(local, pair(pairCredential(local, "pair-unregistered"), accounts.alternateEmail(), PASSWORD)))
+        mvc.perform(asSettings(local, pair(pairCredential(local, "pair-unregistered"), accounts.alternateEmail(), PASSWORD)))
                 .andExpect(status().isConflict());
-        mvc.perform(as(third, pair(pairCredential(third, accounts.label()), accounts.alternateEmail(), PASSWORD)))
+        mvc.perform(asSettings(third, pair(pairCredential(third, accounts.label()), accounts.alternateEmail(), PASSWORD)))
                 .andExpect(status().isConflict());
         var linkChallenge = issue("link", third);
-        mvc.perform(as(third, link(verified("pair-third", linkChallenge.nonce())))).andExpect(status().isNoContent());
-        mvc.perform(as(third, pair(pairCredential(third, "pair-third"), email("pair-third"), PASSWORD)))
+        mvc.perform(asSettings(third, link(verified("pair-third", linkChallenge.nonce())))).andExpect(status().isNoContent());
+        mvc.perform(asSettings(third, pair(pairCredential(third, "pair-third"), email("pair-third"), PASSWORD)))
                 .andExpect(status().isConflict());
         for (var session : new MockHttpSession[]{google, local, third}) {
             mvc.perform(as(session, get(BASE + "pair"))).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false));
@@ -1473,10 +1504,10 @@ class GoogleAuthFlowTests {
         var accounts = existingUsers("pair-limit");
         var google = accounts.google();
         for (int i = 0; i < LoginAttemptLimiter.EMAIL_LIMIT; i++) {
-            mvc.perform(as(google, pair(pairCredential(google, accounts.label()), accounts.alternateEmail(), "wrong-password")))
+            mvc.perform(asSettings(google, pair(pairCredential(google, accounts.label()), accounts.alternateEmail(), "wrong-password")))
                     .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("GOOGLE_PASSWORD_INVALID"));
         }
-        mvc.perform(as(google, pair(pairCredential(google, accounts.label()), accounts.alternateEmail(), PASSWORD)))
+        mvc.perform(asSettings(google, pair(pairCredential(google, accounts.label()), accounts.alternateEmail(), PASSWORD)))
                 .andExpect(status().isTooManyRequests()).andExpect(header().exists("Retry-After"));
         mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -1492,10 +1523,10 @@ class GoogleAuthFlowTests {
         var current = accounts.google();
         String stale = pairCredential(current, accounts.label());
         String latest = pairCredential(current, accounts.label());
-        mvc.perform(as(current, pair(stale, accounts.alternateEmail(), PASSWORD)))
+        mvc.perform(asSettings(current, pair(stale, accounts.alternateEmail(), PASSWORD)))
                 .andExpect(status().isUnauthorized());
         mvc.perform(as(current, get(BASE + "pair"))).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false));
-        var result = mvc.perform(as(current, pair(latest, accounts.alternateEmail(), PASSWORD)))
+        var result = mvc.perform(asSettings(current, pair(latest, accounts.alternateEmail(), PASSWORD)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(accounts.local().getAttribute(LoginSession.USER_ID)))
                 .andReturn();
         assertPair((MockHttpSession) result.getRequest().getSession(false), "alternate", email(accounts.label()));
@@ -1508,21 +1539,21 @@ class GoogleAuthFlowTests {
         String label = accounts.label();
         String target = accounts.alternateEmail();
         String wrongKey = signed(label, issue("pair", google).nonce(), time.unrelated);
-        mvc.perform(as(google, pair(wrongKey, target, PASSWORD))).andExpect(status().isUnauthorized());
+        mvc.perform(asSettings(google, pair(wrongKey, target, PASSWORD))).andExpect(status().isUnauthorized());
         String credential = pairCredential(google, label);
-        var denied = mvc.perform(as(google, pair(credential, target, "wrong-password")))
+        var denied = mvc.perform(asSettings(google, pair(credential, target, "wrong-password")))
                 .andExpect(status().isUnauthorized()).andReturn();
         assertThat(denied.getResponse().getCookie(COOKIE)).isNull();
-        mvc.perform(as(google, pair(credential, target, PASSWORD))).andExpect(status().isUnauthorized());
+        mvc.perform(asSettings(google, pair(credential, target, PASSWORD))).andExpect(status().isUnauthorized());
         String otherSession = pairCredential(accounts.local(), label);
         issue("pair", google);
-        mvc.perform(as(google, pair(otherSession, target, PASSWORD))).andExpect(status().isUnauthorized());
+        mvc.perform(asSettings(google, pair(otherSession, target, PASSWORD))).andExpect(status().isUnauthorized());
         var forLink = verified(label, issue("link", google).nonce());
-        mvc.perform(as(google, pair(forLink, target, PASSWORD))).andExpect(status().isUnauthorized());
-        mvc.perform(as(google, link(pairCredential(google, label)))).andExpect(status().isUnauthorized());
+        mvc.perform(asSettings(google, pair(forLink, target, PASSWORD))).andExpect(status().isUnauthorized());
+        mvc.perform(asSettings(google, link(pairCredential(google, label)))).andExpect(status().isUnauthorized());
         String expired = pairCredential(google, label);
         time.advance(Duration.ofMinutes(5));
-        mvc.perform(as(google, pair(expired, target, PASSWORD))).andExpect(status().isUnauthorized());
+        mvc.perform(asSettings(google, pair(expired, target, PASSWORD))).andExpect(status().isUnauthorized());
         mvc.perform(as(google, get(BASE + "pair"))).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false));
         mvc.perform(get(ME).session(google)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
     }

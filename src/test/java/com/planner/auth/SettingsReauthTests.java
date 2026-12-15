@@ -1,0 +1,220 @@
+package com.planner.auth;
+
+import static com.planner.support.TestAccounts.HEADER;
+import static com.planner.support.TestAccounts.PASSWORD;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.jayway.jsonpath.JsonPath;
+import com.planner.config.TimeConfig;
+import com.planner.support.TestAccounts;
+
+@SpringBootTest(properties = "planner.mail.enabled=false")
+@AutoConfigureMockMvc
+@AutoConfigureTestDatabase
+class SettingsReauthTests {
+    private static final String USER = "X-Planner-User";
+    private static final String PROOF = "X-Settings-Proof";
+    private static final String REAUTH = "/api/reauth";
+    private static final String SETTINGS = "/api/settings";
+    private static final String LABELS = "/api/labels";
+    private static final String LABEL = "{\"name\":\"Gym\",\"color\":\"green\"}";
+    private static final int TTL_MS = 600_000;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class TestTime {
+        volatile Instant now = Instant.parse("2030-01-01T00:00:00Z");
+
+        @Bean @Primary
+        Clock reauthClock() {
+            return ((InstantSource) () -> now).withZone(TimeConfig.ZONE);
+        }
+    }
+
+    @Autowired MockMvc mvc;
+    @Autowired TestTime time;
+
+    private MockHttpSession account(String email) throws Exception {
+        return TestAccounts.surveyed(mvc, email, "재인증", "STUDENT", "SOLO");
+    }
+
+    private MockHttpSession login(String email) throws Exception {
+        return (MockHttpSession) mvc.perform(post("/api/auth/login").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+    }
+
+    private ResultActions send(MockHttpSession session, MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.session(session).header(USER, session.getAttribute(LoginSession.USER_ID))
+                .header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON));
+    }
+
+    private ResultActions password(MockHttpSession session, String password) throws Exception {
+        return send(session, post(REAUTH).content("{\"password\":\"" + password + "\"}"));
+    }
+
+    private String proof(MockHttpSession session, String password) throws Exception {
+        String body = password(session, password).andExpect(status().isOk())
+                .andExpect(jsonPath("$.ttlMs").value(TTL_MS))
+                .andExpect(jsonPath("$.token").isString()).andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(body, "$.token");
+        assertThat(token).isNotBlank();
+        return token;
+    }
+
+    private void required(MockHttpSession session, MockHttpServletRequestBuilder request) throws Exception {
+        send(session, request).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+    }
+
+    @Test
+    void protectedRoutesRequireProofBeforeReadingOrChangingData() throws Exception {
+        var session = account("reauth-routes@example.com");
+        required(session, get(SETTINGS));
+        for (String field : List.of("nickname", "password", "situation", "use-type", "email-notify")) {
+            required(session, put(SETTINGS + "/" + field).content("{}"));
+        }
+        required(session, post(LABELS).content(LABEL));
+        required(session, put(LABELS + "/order").content("{}"));
+        required(session, put(LABELS + "/1").content(LABEL));
+        required(session, delete(LABELS + "/1").param("dayCount", "0"));
+        for (String action : List.of("link", "link/confirm", "pair", "unpair")) {
+            required(session, post("/api/auth/google/" + action).content("{}"));
+        }
+    }
+
+    @Test
+    void onlyRequestsCarryingTheIssuedProofCanReadAndWriteSettingsAndLabels() throws Exception {
+        var session = account("reauth-access@example.com");
+        required(session, get(SETTINGS));
+        String token = proof(session, PASSWORD);
+        required(session, get(SETTINGS));
+        required(session, get(SETTINGS).header(PROOF, token + "x"));
+        send(session, put(SETTINGS + "/nickname").header(PROOF, token).content("{\"nickname\":\"새이름\"}"))
+                .andExpect(status().isOk());
+        send(session, post(LABELS).header(PROOF, token).content(LABEL)).andExpect(status().isCreated());
+        send(session, get(SETTINGS).header(PROOF, token)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.nickname").value("새이름"))
+                .andExpect(jsonPath("$.labels[?(@.name == 'Gym')]").isNotEmpty());
+    }
+
+    @Test
+    void proofCannotBeSharedWithAnotherSessionOrAccount() throws Exception {
+        String email = "reauth-owner@example.com";
+        var owner = account(email);
+        String token = proof(owner, PASSWORD);
+        var second = login(email);
+        var other = account("reauth-other@example.com");
+        required(second, get(SETTINGS).header(PROOF, token));
+        required(other, get(SETTINGS).header(PROOF, token));
+        send(owner, get(SETTINGS).header(PROOF, token)).andExpect(status().isOk());
+    }
+
+    @Test
+    void logoutInvalidatesTheSessionAndLoggingBackInDoesNotRestoreProof() throws Exception {
+        String email = "reauth-logout@example.com";
+        var session = account(email);
+        String token = proof(session, PASSWORD);
+        send(session, post("/api/auth/logout")).andExpect(status().isNoContent());
+        assertThat(session.isInvalid()).isTrue();
+        mvc.perform(get(SETTINGS).header(PROOF, token)).andExpect(status().isUnauthorized());
+        required(login(email), get(SETTINGS).header(PROOF, token));
+    }
+
+    @Test
+    void changingPasswordRequiresFreshProofEvenInTheSurvivingSession() throws Exception {
+        var session = account("reauth-change@example.com");
+        String old = proof(session, PASSWORD);
+        String next = "new-plan-test-519";
+        send(session, put(SETTINGS + "/password").header(PROOF, old)
+                .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"" + next + "\"}"))
+                .andExpect(status().isNoContent());
+        required(session, get(SETTINGS).header(PROOF, old));
+        password(session, PASSWORD).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("REAUTH_PASSWORD"));
+        String fresh = proof(session, next);
+        send(session, get(SETTINGS).header(PROOF, fresh)).andExpect(status().isOk());
+    }
+
+    @Test
+    void fifthWrongPasswordAndSubsequentCorrectPasswordAreRateLimited() throws Exception {
+        var session = account("reauth-limit@example.com");
+        for (int attempt = 1; attempt < 5; attempt++) {
+            password(session, "wrong-password").andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("REAUTH_PASSWORD"))
+                    .andExpect(jsonPath("$.token").doesNotExist());
+        }
+        for (String value : List.of("wrong-password", PASSWORD)) {
+            password(session, value).andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.code").value("REAUTH_LIMIT"))
+                    .andExpect(jsonPath("$.token").doesNotExist());
+        }
+        var another = login("reauth-limit@example.com");
+        password(another, PASSWORD).andExpect(status().isTooManyRequests());
+        password(account("reauth-unaffected@example.com"), PASSWORD).andExpect(status().isOk());
+        time.now = time.now.plusMillis(TTL_MS);
+        password(another, PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void proofExpiresExactlyTenMinutesAfterIssueEvenWhenUsedJustBeforeExpiry() throws Exception {
+        var session = account("reauth-expire@example.com");
+        String token = proof(session, PASSWORD);
+        time.now = time.now.plusMillis(TTL_MS - 1);
+        send(session, get(SETTINGS).header(PROOF, token)).andExpect(status().isOk());
+        time.now = time.now.plusMillis(1);
+        required(session, get(SETTINGS).header(PROOF, token));
+    }
+
+    @Test
+    void accountWithoutGoogleCannotRequestMailOrUseAnUnissuedCode() throws Exception {
+        var session = account("reauth-mail@example.com");
+        send(session, get(REAUTH)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.emailAllowed").value(false))
+                .andExpect(jsonPath("$.mailAvailable").value(false));
+        send(session, post(REAUTH + "/email").content("{}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("REAUTH_MAIL"));
+        send(session, post(REAUTH).content("{\"code\":\"123456\"}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("REAUTH_CODE"))
+                .andExpect(jsonPath("$.token").doesNotExist());
+    }
+
+    @Test
+    void reauthPostsRequireBothAccountAndCsrfHeaders() throws Exception {
+        var session = account("reauth-headers@example.com");
+        for (String path : List.of(REAUTH, REAUTH + "/email")) {
+            String body = path.equals(REAUTH) ? "{\"password\":\"" + PASSWORD + "\"}" : "{}";
+            mvc.perform(post(path).session(session).header(HEADER, "fetch")
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+            mvc.perform(post(path).session(session).header(USER, session.getAttribute(LoginSession.USER_ID))
+                            .contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").doesNotExist());
+        }
+    }
+}
