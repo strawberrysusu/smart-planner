@@ -37,6 +37,7 @@ public class NotificationController {
         this.clock = clock;
     }
 
+    // 배경 조회가 보지 않은 알림까지 읽음 처리하지 않도록 실제 표시한 번호만 POST로 받는다.
     @GetMapping
     public NotificationListResponse list(HttpServletRequest httpRequest) {
         return listOf(LoginSession.getUserId(httpRequest));

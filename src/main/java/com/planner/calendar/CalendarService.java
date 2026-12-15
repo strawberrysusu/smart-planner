@@ -321,6 +321,7 @@ public class CalendarService {
         }
     }
 
+    // 변경·삭제·복원은 회원 → 일정 순으로 잠근다. 잠금 대기 중 다른 탭이 저장했을 수 있어 판 번호도 확인한다.
     private Schedule lockMySchedule(Long userId, Long id, long revision) {
         Schedule schedule = scheduleRepository.findByIdAndUserIdForUpdate(id, userId)
                 .orElseThrow(() -> new CalendarRuleException(HttpStatus.NOT_FOUND, "일정을 찾을 수 없습니다."));
