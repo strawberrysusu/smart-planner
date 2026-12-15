@@ -9,8 +9,8 @@ import type { AccessoryItem, Shop, ShopItem, SpoonStatus } from './types'
 
 const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', ...ACCESSORY_NAMES }
 const ABOUT: Record<ShopItem, string> = {
-  WATER: '코케다마에 주는 물 1회분이에요.',
-  NUTRIENT: '코케다마의 색을 바꿔요. 성장에는 영향을 주지 않아요.',
+  WATER: '이끼풀에 주는 물 1회분이에요.',
+  NUTRIENT: '이끼풀의 색을 바꿔요. 성장에는 영향을 주지 않아요.',
   RIBBON: '기본 액세서리',
   WOOD_STAND: '기본 액세서리',
   MUSHROOM: '고급 액세서리',
@@ -76,10 +76,10 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
           <h1>상점</h1>
         </div>
         <button type="button" className="btn-secondary" onClick={onOpenKokedama}>
-          코케다마 보기
+          이끼풀 보기
         </button>
       </div>
-      <p className="sub">일정을 완료하고 모은 보상 스푼으로 코케다마에 쓸 물건을 사요.</p>
+      <p className="sub">일정을 완료하고 모은 보상 스푼으로 이끼풀에 쓸 물건을 사요.</p>
 
       {error !== '' && (
         <p className="error" role="alert">

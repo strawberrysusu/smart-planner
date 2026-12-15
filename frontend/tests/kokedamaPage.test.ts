@@ -40,7 +40,7 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   assert.match(doc.body.textContent, /물을 1번 더 주면 새싹이 나요/)
   const shelf = doc.querySelector('[aria-labelledby=kokedama-shelf-title]')!
   assert.match(shelf.textContent, /2026년 11월/)
-  assert.equal(shelf.querySelector('svg')!.getAttribute('aria-label'), '후기 단계, 청록 색 코케다마, 작은 집 장식')
+  assert.equal(shelf.querySelector('svg')!.getAttribute('aria-label'), '후기 단계, 청록 색 이끼풀, 작은 집 장식')
   assert.equal(shelf.querySelector('button'), null)
 
   answer({ stage: 'MIDDLE', waterUsed: 3, waterLeft: 0 })

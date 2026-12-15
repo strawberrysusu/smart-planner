@@ -59,7 +59,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
   function water(current: KokedamaView) {
     // 지금까지 준 횟수를 함께 보내요. 답을 못 받아 다시 눌러도 서버가 같은 요청인 것을 알아봐요.
     void change('POST', 'water', { waterUsed: current.waterUsed }, (next) =>
-      next.stage !== current.stage ? '물을 줬어요. 코케다마가 자랐어요!' : '물을 줬어요.')
+      next.stage !== current.stage ? '물을 줬어요. 이끼풀이 자랐어요!' : '물을 줬어요.')
   }
 
   function pickColor(color: KokedamaColor) {
@@ -74,7 +74,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
           <button type="button" className="back-link" onClick={onBack}>
             돌아가기
           </button>
-          <h1>코케다마</h1>
+          <h1>이끼풀</h1>
         </div>
         <button type="button" className="btn-secondary" onClick={onOpenShop}>
           상점 가기
@@ -91,7 +91,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
       {view !== null && (
         <div className="kokedama-layout">
           <section className="panel kokedama-view" aria-labelledby="kokedama-title">
-            <h2 id="kokedama-title">{Number(view.month.slice(5))}월의 코케다마</h2>
+            <h2 id="kokedama-title">{Number(view.month.slice(5))}월의 이끼풀</h2>
             <Kokedama
               stage={view.stage}
               color={view.color}
@@ -181,8 +181,8 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
           <h2 id="kokedama-shelf-title">선반</h2>
           <p className="sub small">
             {shelf.length === 0
-              ? '이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 코케다마를 키우기 시작해요.'
-              : '지난달까지 키운 코케다마예요. 그때 모습 그대로 볼 수 있어요.'}
+              ? '이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.'
+              : '지난달까지 키운 이끼풀이에요. 그때 모습 그대로 볼 수 있어요.'}
           </p>
           {shelf.length > 0 && (
             <ul className="kokedama-shelf">

@@ -352,7 +352,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 ['goals', '목표', 'flag'],
                 ['team', '팀 관리', 'group_add'],
                 ['recommend', '추천', 'casino'],
-                ['kokedama', '코케다마', 'potted_plant'],
+                ['kokedama', '이끼풀', 'potted_plant'],
                 ['shop', '상점', 'storefront'],
                 ['settings', '설정', 'settings'],
               ] as const

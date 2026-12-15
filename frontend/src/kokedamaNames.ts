@@ -12,7 +12,7 @@ export const ACCESSORY_NAMES: Record<AccessoryItem, string> = {
 // 그림을 볼 수 없는 사람에게 읽어 줄 설명
 export function describe(stage: KokedamaStage, color: KokedamaColor, accessories: AccessoryItem[]) {
   const worn = accessories.length > 0 ? `, ${accessories.map((item) => ACCESSORY_NAMES[item]).join(', ')} 장식` : ''
-  return `${STAGE_NAMES[stage]} 단계, ${COLOR_NAMES[color]} 색 코케다마${worn}`
+  return `${STAGE_NAMES[stage]} 단계, ${COLOR_NAMES[color]} 색 이끼풀${worn}`
 }
 
 // 이끼의 어두운 색, 중간 색, 밝은 색
