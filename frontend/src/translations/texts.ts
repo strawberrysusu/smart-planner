@@ -348,6 +348,8 @@ export const TEXTS: Record<string, Translation> = {
   '일정과 할 일을 관리하는 캘린더입니다.': ['A calendar for your events and tasks.', '予定とやることを管理するカレンダーです。'],
   '비밀번호를 입력해 주세요.': ['Enter your password.', 'パスワードを入力してください。'],
   '접기': ['Less', '閉じる'],
+  '접기##팀 설정': ['Hide', '閉じる'],
+  '팀 설정': ['Team settings', 'チーム設定'],
   '개인 기기에서만 선택하세요.': ['Choose this only on your own device.', '個人の端末でのみ選択してください。'],
   '선택하면 브라우저를 닫아도 로그인이 유지돼요. 공용 PC에서는 선택하지 말고 사용 후 꼭 로그아웃하세요.': [
     'You\'ll stay signed in even after closing the browser. On a shared PC, leave this unchecked and always sign out when you\'re done.',
