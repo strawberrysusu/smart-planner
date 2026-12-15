@@ -89,7 +89,7 @@ import SettingsPage from './SettingsPage'
 import TeamPage from './TeamPage'
 
 // |는 후보 중 하나를 고른다는 뜻이에요. 예를 들어 featurePanel이 null이면 추가 기능 창을 띄우지 않아요.
-type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | null
+type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
 type CalendarScope = 'personal' | 'team'
 
 const sidebarQuery = '(min-width: 56rem)'
@@ -1380,7 +1380,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   const openFeaturePanel = (panel: NonNullable<FeaturePanel>) => {
-    if (panel === 'recommend') panelOpener.current = document.activeElement as HTMLElement | null
+    if (panel === 'settings' || panel === 'recommend') panelOpener.current = document.activeElement as HTMLElement | null
     setFeaturePanel(panel)
   }
 
@@ -2066,6 +2066,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       {settingsOpen && (
         <SettingsPage
           variant="modal"
+          initialView="account"
           onMeChange={onMeChange}
           onBack={closeSettings}
           onLogout={onLogout}
@@ -2073,7 +2074,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         />
       )}
 
-      {/* 기존 기능 화면 (목표·면접·추천·팀 관리) */}
+      {/* 기존 기능 화면 (목표·면접·추천·설정·팀 관리) */}
       {/* 메뉴에서 선택한 이름과 같은 기능만 그려요. 예를 들어 'goals'면 GoalsPage를 열고 뒤로 가기로 닫을 수 있어요. */}
       {featurePanel === 'recommend' ? <RouletteDialog onClose={closeFeaturePanel} /> : featurePanel !== null && (
         <div
@@ -2101,6 +2102,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             )}
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
+            {featurePanel === 'settings' && (
+              <SettingsPage
+                onMeChange={onMeChange}
+                onBack={closeFeaturePanel}
+                onLogout={onLogout}
+                vocaUrl={vocaLink}
+              />
+            )}
             {featurePanel === 'team' && (
               <button type="button" className="feature-close" onClick={closeFeaturePanel}>
                 닫기

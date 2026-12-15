@@ -48,6 +48,8 @@ type SettingsMenuProps = Props & {
   vocaUrl: string
   /** 'modal'이면 달력 위에 뜨는 가운데 창으로 그려요. */
   variant?: 'page' | 'modal'
+  /** 처음 보여 줄 화면이에요. 사용자 아이콘에서 열면 계정 설정부터 보여 줘요. */
+  initialView?: 'menu' | 'account'
 }
 
 // 설정 목록의 한 줄은 달력의 다른 카드와 같은 표면 단계와 둥근 테두리를 써요.
@@ -125,8 +127,8 @@ function SettingsModalShell({
   )
 }
 
-function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page' }: SettingsMenuProps) {
-  const [view, setView] = useState<'menu' | 'account' | 'interview'>('menu')
+function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu' }: SettingsMenuProps) {
+  const [view, setView] = useState<'menu' | 'account' | 'interview'>(initialView)
   const backToSettings = () => setView('menu')
   // 언어 선택은 이 화면 위쪽의 CalendarPreferences가 바꿔요. 같은 값을 여기서도 읽어
   // 제목·계정·학습 같은 바깥 문장을 그 언어로 그려요.
@@ -136,8 +138,11 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page' 
 
   if (view === 'account') {
     const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal} />
+    // 설정 목록에서 들어온 경우에만 목록으로 돌아가는 뒤로 가기를 보여 줘요.
+    // 사용자 아이콘에서 바로 연 계정 설정 창은 닫기(X)만 있어요.
+    const canGoBackToMenu = initialView === 'menu'
     return inModal
-      ? <SettingsModalShell title={t.accountTitle} onBack={backToSettings} onClose={onBack}>{account}</SettingsModalShell>
+      ? <SettingsModalShell title={t.accountTitle} onBack={canGoBackToMenu ? backToSettings : undefined} onClose={onBack}>{account}</SettingsModalShell>
       : account
   }
   if (view === 'interview') {

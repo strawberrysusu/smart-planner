@@ -152,7 +152,7 @@ test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려
 })
 
 for (const width of [1280, 916, 390]) {
-  test(`${width}px: 새 일정 다음에 월 달력을 놓고 계정 설정은 사용자 아이콘에서 연다`, async (t) => {
+  test(`${width}px: 새 일정 다음에 월 달력을 놓고 설정은 왼쪽 메뉴, 계정 설정은 사용자 아이콘에서 연다`, async (t) => {
     const logout = t.mock.fn()
     await render(width, logout)
     const menuButton = width === 390 ? find('header button[aria-label="메뉴 열기"]') : null
@@ -164,34 +164,47 @@ for (const width of [1280, 916, 390]) {
     const start = items.findIndex(el => label(el).endsWith('새 일정'))
     assert.ok(start >= 0)
     assert.match(items[start + 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
-    const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천']
+    const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + 2 + i]).endsWith(name), name))
-    // 계정 설정은 사이드바가 아니라 오른쪽 위 사용자 아이콘에서 열어요.
-    assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃|설정/)
+    // 면접 연습·학습 링크·로그아웃은 설정 화면 안에 있어요.
+    assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     if (menuButton) await click(menuButton)
 
+    // 오른쪽 위 사용자 아이콘은 계정 설정(계정 및 달력 설정)만 가운데 창으로 바로 열어요.
     const profile = find('header button[aria-label="설정 및 프로필"]')
     await click(profile)
     const profileDialog = find('[role="dialog"][aria-label="프로필과 설정"]')
-    const openSettings = [...profileDialog.querySelectorAll<HTMLElement>('button')]
+    const openAccount = [...profileDialog.querySelectorAll<HTMLElement>('button')]
       .find(button => label(button).includes('계정 설정'))
-    assert.ok(openSettings)
-    await click(openSettings)
-    const settingsDialog = find('[role="dialog"][aria-label="설정"]')
-    assert.ok(find('.settings-menu'))
+    assert.ok(openAccount)
+    await click(openAccount)
+    const accountDialog = find('[role="dialog"][aria-label="계정 및 달력 설정"]')
+    assert.equal(accountDialog.querySelector('.settings-menu'), null)
     assert.equal(blocked(find('header')), true)
     assert.equal(blocked(find('main')), true)
-    assert.equal(doc.activeElement, settingsDialog.querySelector('button[aria-label="닫기"]'))
+    assert.equal(doc.activeElement, accountDialog.querySelector('button[aria-label="닫기"]'))
+    await click(accountDialog.querySelector<HTMLElement>('button[aria-label="닫기"]')!)
+
+    // 왼쪽 메뉴의 설정은 기능 창으로 열리고, 뒤로 가기로 원래 메뉴 버튼에 돌아와요.
+    if (menuButton) await click(menuButton)
+    const opener = menu.querySelector<HTMLElement>('nav[aria-label="더 보기"] button:last-child')
+    assert.ok(opener)
+    opener.focus()
+    await click(opener)
+    const settingsMenu = find('.settings-menu')
+    const back = settingsMenu.querySelector<HTMLElement>('.back-link')
+    assert.ok(back)
+    assert.ok(doc.activeElement === back)
+    assert.equal(blocked(find('header')), true)
+    assert.equal(blocked(find('main')), true)
 
     const practice = find('.settings-menu a[href="/java-practice.html"]')
     assert.equal(practice.getAttribute('target'), '_blank')
     assert.equal(practice.getAttribute('rel'), 'noopener noreferrer')
     await click(find('.settings-menu nav button'))
-    assert.equal(label(settingsDialog.querySelector('h2')!), '면접 연습')
-    const backButton = [...settingsDialog.querySelectorAll<HTMLElement>('button')]
-      .find(button => label(button) === '뒤로')
-    assert.ok(backButton)
-    await click(backButton)
+    assert.equal(label(find('.feature-shell h1')!), '면접 연습')
+    const interviewBack = find('.feature-shell .page-head-stack .back-link')
+    await click(interviewBack)
     assert.ok(find('.settings-menu'))
     const last = find('.settings-menu > button:last-child')
     assert.ok(label(last).endsWith('로그아웃'))
