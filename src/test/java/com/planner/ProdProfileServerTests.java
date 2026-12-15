@@ -112,12 +112,28 @@ class ProdProfileServerTests {
 
     @Test
     void plannerPathsServeTheSameIndexHtml() throws Exception {
-        for (String path : new String[] { "/calendar", "/calendar/", "/task", "/task/", "/demo", "/demo/" }) {
+        for (String path : new String[] { "/calendar", "/calendar/", "/task", "/task/" }) {
             HttpResponse<String> page = send("GET", path, null);
             assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.body()).contains("테스트용 index.html");
             assertThat(page.headers().firstValue("Cache-Control")).hasValue("no-cache");
         }
+    }
+
+    @Test
+    void retiredDemoPagesAreNotServed() throws Exception {
+        for (String path : List.of("/demo", "/demo/")) {
+            assertThat(send("GET", path, null).statusCode()).as(path).isEqualTo(404);
+        }
+    }
+
+    @Test
+    void retiredDemoApisHaveNoPublicAccess() throws Exception {
+        HttpResponse<String> read = send("GET", "/api/demo", null);
+        assertThat(read.statusCode()).isEqualTo(401);
+        assertThat(read.headers().allValues("Set-Cookie")).isEmpty();
+        assertThat(send("POST", "/api/demo/schedules", "{}", "X-Requested-With", "fetch").statusCode()).isEqualTo(401);
+        assertThat(send("DELETE", "/api/demo", null, "X-Requested-With", "fetch").statusCode()).isEqualTo(401);
     }
 
     @Test

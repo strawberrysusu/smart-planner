@@ -19,7 +19,6 @@ export type SettingsText = {
   learningGroup: string
   interview: string
   vocabulary: string
-  demo: string
   java: string
   logout: string
   openInNewTab: string
@@ -72,7 +71,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: '학습',
     interview: '면접 연습',
     vocabulary: '일본어 단어 학습',
-    demo: '프로젝트 소개 및 시연',
     java: '자바 체험 학습',
     logout: '로그아웃',
     openInNewTab: '새 탭에서 열기',
@@ -123,7 +121,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: 'Learning',
     interview: 'Interview practice',
     vocabulary: 'Japanese vocabulary',
-    demo: 'Project overview and demo',
     java: 'Java practice',
     logout: 'Log out',
     openInNewTab: 'Open in a new tab',
@@ -174,7 +171,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: '学習',
     interview: '面接練習',
     vocabulary: '日本語単語学習',
-    demo: 'プロジェクト紹介とデモ',
     java: 'Java体験学習',
     logout: 'ログアウト',
     openInNewTab: '新しいタブで開く',

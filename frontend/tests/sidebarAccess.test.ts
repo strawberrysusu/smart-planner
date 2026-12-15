@@ -213,6 +213,7 @@ for (const width of [1280, 916, 390]) {
     assert.equal(blocked(find('header')), true)
     assert.equal(blocked(find('main')), true)
 
+    assert.ok(!settingsMenu.querySelector('a[href^="/demo"]'))
     const practice = find('.settings-menu a[href="/java-practice.html"]')
     assert.equal(practice.getAttribute('target'), '_blank')
     assert.equal(practice.getAttribute('rel'), 'noopener noreferrer')
