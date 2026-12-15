@@ -22,19 +22,12 @@ import com.planner.task.TaskResponses.TaskListRequest;
 import com.planner.task.TaskResponses.TaskListResponse;
 import com.planner.task.TaskResponses.TaskRequest;
 
-// 할 일과 할 일 목록을 저장하고 고치는 곳.
-// 화면이 예전에 브라우저(localStorage)에만 두던 할 일을 서버로 옮겨서,
-// 서버가 마감 임박을 스스로 찾아 화면 안 알림과 메일을 보낼 수 있게 한다.
 @Service
 public class TaskService {
 
-    // 화면이 보내는 에너지 층
     private static final Set<String> LAYERS = Set.of("focus", "collab", "recovery");
-    // 화면이 고를 수 있는 목록 색
     private static final Set<String> COLORS = Set.of("primary", "secondary", "tertiary");
-    // 보관함으로 옮긴 까닭
     private static final Set<String> ARCHIVE_REASONS = Set.of("completed", "overdue");
-    // 번호에 쓸 수 있는 글자 (화면은 task-1733..., list-focus, crypto.randomUUID() 의 36자를 보낸다)
     private static final String KEY_PATTERN = "[A-Za-z0-9._:-]+";
 
     private final TaskRepository taskRepository;
@@ -48,7 +41,6 @@ public class TaskService {
         this.objectMapper = objectMapper;
     }
 
-    // 할 일 화면에 필요한 목록과 할 일 전부
     @Transactional(readOnly = true)
     public TaskBoardResponse board(Long userId) {
         List<TaskListResponse> lists = new ArrayList<>();
@@ -62,15 +54,12 @@ public class TaskService {
         return new TaskBoardResponse(lists, tasks);
     }
 
-    // 목록 만들기의 결과. created = 이번에 새로 만들었는지 (false = 같은 번호로 먼저 만든 목록을 돌려줌)
     public record CreatedList(TaskListResponse list, boolean created) {
     }
 
-    // 할 일 만들기의 결과. created = 이번에 새로 만들었는지
     public record CreatedTask(TaskItemResponse task, boolean created) {
     }
 
-    // 내 할 일 목록을 만든다. 같은 번호로 이미 만든 목록이 있으면 그 목록을 돌려준다
     @Transactional
     public CreatedList createList(Long userId, TaskListRequest request) {
         if (request == null) {
@@ -94,7 +83,6 @@ public class TaskService {
         return new CreatedList(listOf(taskListRepository.save(new TaskList(userId, clientKey, title, color))), true);
     }
 
-    // 목록을 지운다. 그 목록에 있던 할 일도 함께 지운다
     @Transactional
     public void deleteList(Long userId, String clientKey) {
         checkKey(clientKey);
@@ -104,7 +92,6 @@ public class TaskService {
         taskListRepository.deleteByUserIdAndClientKey(userId, clientKey);
     }
 
-    // 내 할 일을 만든다. 같은 번호로 이미 만든 할 일이 있으면 그 할 일을 돌려준다
     @Transactional
     public CreatedTask createTask(Long userId, TaskRequest request) {
         Fields fields = fieldsOf(userId, request);
@@ -126,7 +113,6 @@ public class TaskService {
         return new CreatedTask(itemOf(saved), true);
     }
 
-    // 내 할 일을 고친다. 내 것이 아니면 없는 것처럼 404
     @Transactional
     public TaskItemResponse updateTask(Long userId, String clientKey, TaskRequest request) {
         checkKey(clientKey);
@@ -139,7 +125,6 @@ public class TaskService {
         return itemOf(task);
     }
 
-    // 내 할 일을 지운다. 내 것이 아니면 없는 것처럼 404
     @Transactional
     public void deleteTask(Long userId, String clientKey) {
         checkKey(clientKey);
@@ -148,24 +133,20 @@ public class TaskService {
         taskRepository.delete(task);
     }
 
-    // 같은 번호로 먼저 만든 할 일 (DB 의 "한 번호 한 줄" 약속에 걸린 뒤 다시 찾을 때). 없으면 null
     @Transactional(readOnly = true)
     public TaskItemResponse findTask(Long userId, String clientKey) {
         return taskRepository.findByUserIdAndClientKey(userId, clientKey).map(this::itemOf).orElse(null);
     }
 
-    // 같은 번호로 먼저 만든 목록. 없으면 null
     @Transactional(readOnly = true)
     public TaskListResponse findList(Long userId, String clientKey) {
         return taskListRepository.findByUserIdAndClientKey(userId, clientKey).map(this::listOf).orElse(null);
     }
 
-    // 요청 값을 검사하고 저장할 모양으로 다듬는다
     private Fields fieldsOf(Long userId, TaskRequest request) {
         if (request == null) {
             throw new TaskRuleException(HttpStatus.BAD_REQUEST, "할 일 내용을 다시 보내 주세요.");
         }
-        // 목록 번호는 반드시 내 목록이어야 한다 (남의 목록에 넣을 수 없다)
         String listKey = request.listId() == null ? "" : request.listId().strip();
         checkKey(listKey);
         if (taskListRepository.findByUserIdAndClientKey(userId, listKey).isEmpty()) {
@@ -186,8 +167,6 @@ public class TaskService {
         if (!Double.isFinite(spoons) || spoons < -10 || spoons > 20) {
             throw new TaskRuleException(HttpStatus.BAD_REQUEST, "스푼 수를 다시 적어 주세요.");
         }
-        // 보관함 값은 둘을 함께 보낼 때만 받는다. archivedAt 이 없으면 "보관 안 함"이고,
-        // 까닭이 completed/overdue 가 아니면 화면이 보낸 값을 그대로 저장하지 않는다
         Long archivedAt = request.archivedAt() == null || request.archivedAt() <= 0 ? null : request.archivedAt();
         String archiveReason = request.archiveReason() == null ? null : request.archiveReason().strip();
         if (archivedAt == null) {
@@ -211,7 +190,6 @@ public class TaskService {
         }
     }
 
-    // 하위 할 일을 검사하고 JSON 글자로 만든다
     private String subtasksJson(List<Subtask> subtasks) {
         List<Subtask> clean = new ArrayList<>();
         if (subtasks != null) {
@@ -240,7 +218,6 @@ public class TaskService {
         }
     }
 
-    // 저장된 JSON 글자를 하위 할 일 목록으로 되돌린다. 깨졌으면 빈 목록으로 본다
     private List<Subtask> readSubtasks(String json) {
         if (json == null || json.isBlank()) {
             return List.of();
@@ -285,7 +262,6 @@ public class TaskService {
                 task.getArchivedAt(), task.getArchiveReason());
     }
 
-    // 검사를 통과한 할 일 값
     private record Fields(String listKey, String title, String notes, LocalDate dueDate, String layer, double spoons,
             boolean completed, boolean starred, String subtasksJson, Long archivedAt, String archiveReason) {
     }

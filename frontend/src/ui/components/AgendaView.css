@@ -1,4 +1,3 @@
-/* 시작만 카드로 두고 나머지는 같은 일정 색의 선을 따라 읽어요. */
 button[data-agenda-part] {
   position: relative;
   padding-inline-start: 1.75rem;
@@ -41,7 +40,6 @@ button[data-agenda-part]::after {
 }
 button[data-agenda-part='middle']::after { content: none; }
 
-/* 날짜가 옆으로 이동하는 @2xl부터, 다른 일정이 끼지 않은 구간만 날짜 경계까지 연결해요. */
 @container (min-width: 42rem) {
   button[data-agenda-part][data-join-next]::before { bottom: calc(-2rem - 1px); }
 }

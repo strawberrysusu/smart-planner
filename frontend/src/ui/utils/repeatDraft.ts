@@ -3,12 +3,10 @@ import { tr } from '../../i18n.ts'
 export type Frequency = 'DAILY' | 'WEEKLY' | 'MONTHLY'
 export type RepeatDraft = { frequency: Frequency; until: string; weekdays: number[] }
 
-// 요일과 월말은 브라우저의 현지 시간대가 아닌 달력에 적은 날짜로 계산해요.
 export function weekdayOf(date: string) {
   return new Date(`${date}T00:00:00Z`).getUTCDay() || 7
 }
 
-// 첫 일정은 항상 포함해요. 실제 생성 여부와 한도는 서버 RepeatRule에서 다시 확인해요.
 export function previewRepeat(start: string, end: string, rule?: RepeatDraft) {
   if (!rule) return { count: 1, error: '' }
   const invalid = (error: string) => ({ count: 0, error })

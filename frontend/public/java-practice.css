@@ -1,4 +1,3 @@
-/* 자바 체험 학습 전용 스타일이에요. 다른 화면의 로그인 상태나 글꼴 다운로드에 의존하지 않아요. */
 * { box-sizing:border-box }
 :root { --ink:#162f32; --quiet:#496466; --teal:#08695c; --line:#cbdcd6; --mint:#e1f4e9; --paper:#fff }
 body { margin:0; color:var(--ink); background:#f5f7f1; font:16px/1.65 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; word-break:keep-all; overflow-wrap:anywhere }

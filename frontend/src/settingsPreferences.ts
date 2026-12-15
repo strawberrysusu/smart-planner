@@ -1,19 +1,8 @@
-// 이 파일 한눈에 보기: settingsPreferences.ts
-// 설정 화면의 "언어·달력·알림·접근성" 선택을 한곳에 모아 둔 작은 저장소예요.
-// 화면 부품은 useSettingsPreferences()로 지금 값을 읽고 updatePreference()로 한 칸만 바꿔요.
-// 값은 이 브라우저의 localStorage에만 저장해요. 계정 정보(닉네임·비밀번호)와는 별개라서
-// 서버로 보내지 않고, 다른 기기와도 섞이지 않아요.
-//
-// [저장하는 모양]
-// { language: 'ko', weekStartsOn: 'sunday', ... }처럼 한 덩어리로 저장해요.
-// 나중에 새 설정을 더해도 예전에 저장한 값은 그대로 두고, 빠진 칸만 기본값으로 채워요.
-
 import { useCallback, useSyncExternalStore } from 'react'
 import type { WeekStartDay } from './weekStart.ts'
 export type { WeekStartDay } from './weekStart.ts'
 import { loadLanguage } from './languagePacks.ts'
 
-// 고를 수 있는 값의 이름표들이에요. 화면에서 잘못된 글자가 들어오지 않게 type으로 좁혀 둬요.
 export type SettingsLanguage = 'ko' | 'en' | 'ja'
 export type PublicHolidayCountry = 'KR' | 'JP' | 'US'
 export type TimeZoneId =
@@ -41,7 +30,6 @@ export type SettingsPreferences = {
   saturdayBlue: boolean
 }
 
-// 아무것도 고르지 않은 처음 모습이에요. 요청한 기본값(주 번호 꺼짐, 글자 크기 작게)을 그대로 따라요.
 export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
   language: 'ko',
   publicHolidays: 'KR',
@@ -57,13 +45,10 @@ export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
   saturdayBlue: false,
 }
 
-// localStorage에는 화면 이름표가 아니라 글자로 저장해요. 예전에 저장한 값이 깨졌을 때도
-// 화면이 멈추지 않도록 읽기·쓰기를 모두 try/catch로 감싸요.
 const STORAGE_KEY = 'smart-planner:settings:v1'
 
 function storage(): Storage | null {
   try {
-    // 이 파일은 자동 테스트(Node)도 읽어요. Node에는 window가 없어서 null이 돼요.
     return (globalThis as { window?: { localStorage: Storage } }).window?.localStorage ?? null
   } catch {
     return null
@@ -74,8 +59,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-// 저장된 값 중에서 우리가 아는 선택지만 받아들여요. 예전 버전의 값이나 손상된 값이
-// 드롭다운을 빈칸으로 만들지 않도록, 모르는 값은 기본값으로 남겨 둬요.
 const STRING_VALUES = {
   language: ['ko', 'en', 'ja'],
   publicHolidays: ['KR', 'JP', 'US'],
@@ -109,7 +92,6 @@ function clean(saved: Record<string, unknown>): SettingsPreferences {
   return next as SettingsPreferences
 }
 
-// 저장한 글자를 읽어 기본값 위에 덮어써요. 모르는 값이나 빠진 값은 기본값을 써요.
 function read(): SettingsPreferences {
   const store = storage()
   if (store === null) return DEFAULT_SETTINGS_PREFERENCES
@@ -143,7 +125,6 @@ function subscribe(listener: () => void) {
   }
 }
 
-// useSyncExternalStore는 이 함수가 돌려준 값이 바뀌면 화면을 다시 그려요.
 function snapshot(): SettingsPreferences {
   return current
 }
@@ -152,9 +133,6 @@ export function getSettingsPreferences(): SettingsPreferences {
   return current
 }
 
-// ---------- 접근성 설정을 실제 화면에 적용하기 ----------
-// 글자 크기는 문서 맨 바깥(html)의 기준 글자 크기를 바꿔요. Tailwind의 rem 글자와
-// rem으로 적어 둔 CSS 글자가 모두 이 값을 기준으로 커지거나 작아져요.
 export const TEXT_SIZE_PERCENT: Record<TextSize, number> = {
   small: 100,
   medium: 112.5,
@@ -164,7 +142,6 @@ export const TEXT_SIZE_PERCENT: Record<TextSize, number> = {
 
 export type ResolvedAppearance = 'light' | 'dark'
 
-// appearance가 'system'이면 기기의 다크 모드 설정을 따르고, 아니면 고른 모드를 써요.
 export function resolveAppearance(appearance: AppearanceMode, systemDark: boolean): ResolvedAppearance {
   if (appearance === 'system') return systemDark ? 'dark' : 'light'
   return appearance
@@ -172,8 +149,6 @@ export function resolveAppearance(appearance: AppearanceMode, systemDark: boolea
 
 const DARK_MEDIA_QUERY = '(prefers-color-scheme: dark)'
 
-// 이 파일은 Node 테스트에서도 불러와요. 그래서 DOM 타입을 쓰지 않고, 브라우저가 있을 때만
-// 필요한 모양만 골라 읽어요. happy-dom 같은 테스트 환경도 같은 모양을 갖고 있어요.
 type MediaQuery = {
   matches: boolean
   addEventListener?: (type: string, listener: () => void) => void
@@ -225,15 +200,12 @@ export function useSystemPrefersDark() {
   return useSyncExternalStore(subscribeSystemDark, snapshotSystemDark, () => false)
 }
 
-// 설정 화면이나 앱 어디서든 지금 화면이 어두운 모드인지 읽을 때 써요.
 export function useResolvedAppearance(): ResolvedAppearance {
   const { preferences } = useSettingsPreferences()
   const deviceDark = useSystemPrefersDark()
   return resolveAppearance(preferences.appearance, deviceDark)
 }
 
-// html에 dark 클래스와 글자 크기 표시를 붙여요. 설정 화면의 미리보기뿐 아니라
-// 로그인 화면과 달력 화면에도 같은 값이 적용돼요.
 export function applyAccessibilityPreferences(preferences: SettingsPreferences = current) {
   const doc = browserDocument()
   const root = doc?.documentElement
@@ -246,7 +218,6 @@ export function applyAccessibilityPreferences(preferences: SettingsPreferences =
   root.style.colorScheme = dark ? 'dark' : 'light'
 }
 
-// 기기 설정이 바뀌면 '기기 설정 사용'을 고른 사람의 화면도 바로 따라 바뀌게 해요.
 let watchingSystemDark = false
 function watchSystemDark() {
   const win = browserWindow()
@@ -258,7 +229,6 @@ function watchSystemDark() {
     if (typeof media.addEventListener === 'function') media.addEventListener('change', onChange)
     else if (typeof media.addListener === 'function') media.addListener(onChange)
   } catch {
-    // 기기 설정을 감지하지 못해도 한 번 적용한 값은 그대로 쓸 수 있어요.
   }
 }
 
@@ -267,7 +237,6 @@ watchSystemDark()
 
 let languageRequest = 0
 
-// 한 칸만 바꿔 저장하고, 이 값을 쓰는 화면들에게 알려요.
 export function updatePreference<K extends keyof SettingsPreferences>(key: K, value: SettingsPreferences[K]) {
   if (key === 'language') {
     const request = ++languageRequest
@@ -291,13 +260,11 @@ function commitPreference<K extends keyof SettingsPreferences>(key: K, value: Se
   try {
     storage()?.setItem(STORAGE_KEY, JSON.stringify({ ...current, language: selectedLanguage() }))
   } catch {
-    // 저장 공간이 가득 찼거나 브라우저가 막아도 화면의 선택은 그대로 유지해요.
   }
   applyAccessibilityPreferences(current)
   emit()
 }
 
-// 설정 화면 부품이 쓰는 고리예요. 값과 "한 칸 바꾸기" 함수를 함께 돌려줘요.
 export function useSettingsPreferences() {
   const preferences = useSyncExternalStore(subscribe, snapshot, snapshot)
   const update = useCallback(
@@ -307,7 +274,6 @@ export function useSettingsPreferences() {
   return { preferences, update }
 }
 
-// 자동 테스트가 다음 검사를 위해 처음 값으로 되돌릴 때 써요.
 export function resetSettingsPreferencesForTest() {
   languageRequest++
   explicitLanguage = false
@@ -315,7 +281,6 @@ export function resetSettingsPreferencesForTest() {
   try {
     storage()?.removeItem(STORAGE_KEY)
   } catch {
-    // 저장소를 쓸 수 없어도 메모리의 값은 이미 되돌렸어요.
   }
   applyAccessibilityPreferences(current)
   emit()

@@ -1,8 +1,3 @@
-// 이 파일 한눈에 보기: plannerUrlNavigation.test.ts
-// 위쪽 주 메뉴를 누를 때 주소창이 /calendar, /task/, ?week=, ?search= 로 바뀌는지 확인해요.
-// 사이드 메뉴(설정 등)를 열어도 주소는 그대로여야 해요.
-// 실제 PlannerApp을 그리되 서버 통신은 빈 답으로 대신해요.
-
 import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
 import { Window, type HTMLElement, type HTMLInputElement } from 'happy-dom'
@@ -87,7 +82,6 @@ test('검색을 열고 입력하면 ?search= 로 남고, 사이드 메뉴를 열
   })
   assert.equal(new URLSearchParams(win.location.search).get('search'), '면접')
 
-  // 사이드 메뉴의 설정 화면은 주소를 만들지 않아요.
   const before = win.location.pathname + win.location.search
   await click(find('nav[aria-label="더 보기"] button:last-child'))
   assert.equal(win.location.pathname + win.location.search, before)

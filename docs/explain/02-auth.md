@@ -261,7 +261,7 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 그래서 무언가를 바꾸는 요청(POST 등)에는 우리 화면만 붙일 수 있는 표시를 요구합니다. `api.ts` 215줄의 `'X-Requested-With': 'fetch'`가 그 표시이고, 문지기 1은 23줄에서 이 표시가 없으면 403을 돌려줍니다. 다른 사이트의 페이지는 우리 서버로 가는 요청에 이런 표시를 붙일 수 없습니다. 브라우저가 막기 때문입니다. 읽기만 하는 요청(GET)은 19줄에서 그냥 통과시킵니다.
 
-새 기능을 만들 때 지킬 규칙은 `WebConfig.java` 맨 위 주석에 적어 두었습니다.
+당시 새 기능을 만들 때 지키던 규칙입니다. 현재 주소별 검사 범위는 [WebConfig.java](../../src/main/java/com/planner/config/WebConfig.java)의 `addInterceptors`에서 확인할 수 있습니다.
 
 - 새 주소는 반드시 `/api` 아래에 만든다. `/api` 밖에는 문지기가 없다.
 - 로그인 없이 쓸 수 있는 주소는 가입과 로그인 둘뿐이다. 함부로 늘리지 않는다.

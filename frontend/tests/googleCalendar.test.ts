@@ -1,4 +1,3 @@
-// 실제 브라우저나 Google 계정이 아닌 가상 창에서 URL과 사용자 동작만 확인해요.
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { act, createElement } from 'react'

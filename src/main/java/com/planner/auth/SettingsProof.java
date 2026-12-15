@@ -71,7 +71,6 @@ public final class SettingsProof implements HandlerInterceptor {
         try {
             if (valid(LoginSession.principal(request), request.getHeader("X-Settings-Proof"))) return true;
         } catch (IllegalStateException expiredSession) {
-            // A concurrent logout also revokes the grant.
         }
         response.setStatus(403);
         response.setContentType("application/json;charset=UTF-8");

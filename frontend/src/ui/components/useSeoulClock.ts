@@ -3,20 +3,17 @@ import { useSettingsPreferences } from '../../settingsPreferences';
 import { zonedClock } from '../utils/calendarTimeZone';
 import { seoulTodayNow } from '../../koreaTime';
 
-// 여러 달력이 동시에 열려도 타이머와 복귀 감지는 한 벌만 둬요.
 const MINUTE = 60_000;
 const listeners = new Set<() => void>();
 let cancelTimer: (() => void) | undefined;
 
 function schedule() {
   cancelTimer?.();
-  // 테스트 중 시계가 바뀌어도 등록 당시의 타이머로 해제해요.
   const clear = clearTimeout;
   const timer = setTimeout(refresh, MINUTE - Date.now() % MINUTE);
   cancelTimer = () => clear(timer);
 }
 
-// 기기가 잠들어 몇 분이 지나도 누적하지 않고 실제 시각과 다음 분 경계를 다시 읽어요.
 function refresh() {
   if (!listeners.size) return;
   schedule();
@@ -44,7 +41,6 @@ function subscribe(notify: () => void) {
   };
 }
 
-// 날짜만 필요한 화면은 같은 날짜 안에서는 다시 그리지 않아요.
 export function useSeoulToday() {
   return useSyncExternalStore(subscribe, seoulTodayNow, seoulTodayNow);
 }

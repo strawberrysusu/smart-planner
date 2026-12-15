@@ -1,8 +1,3 @@
-// 이 파일 한눈에 보기: CountryFlag.tsx
-// 설정의 언어·공휴일 목록에 붙는 국기 그림이에요.
-// 이모티콘(🇰🇷)은 Windows Chrome/Edge에서 'KR' 같은 글자로 보일 수 있어서 SVG로 그려요.
-// 국기 옆에 항상 나라/언어 이름이 있으므로 화면 읽기 프로그램에는 aria-hidden으로 숨겨요.
-
 import type { FlagCountry } from './settingsI18n'
 
 function CountryFlag({ country }: { country: FlagCountry }) {
@@ -35,7 +30,6 @@ function CountryFlag({ country }: { country: FlagCountry }) {
       </svg>
     )
   }
-  // 미국 국기. 별 50개는 길이가 0인 점선으로 찍어요 (6개 줄 다섯, 5개 줄 넷).
   return (
     <svg className="settings-flag" data-country="US" viewBox="0 0 39 26" aria-hidden="true">
       <path fill="#fff" d="M0 0h39v26H0z" />

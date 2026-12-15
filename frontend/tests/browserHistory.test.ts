@@ -1,5 +1,3 @@
-// 모의 API로 로그인한 PlannerApp을 띄우고, 브라우저의 실제 history.back / forward를 호출해요.
-// 같은 주소에서 열린 메뉴와 작성 창도 한 번에 한 단계씩 돌아와야 해요.
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, test, type TestContext } from 'node:test'
 import { Window, type HTMLElement, type HTMLInputElement } from 'happy-dom'
@@ -24,7 +22,6 @@ const calendar = '/calendar?month=2025-03&selected=2025-03-17'
 const requests: string[] = []
 
 beforeEach(async () => {
-  // 앱에 들어오기 전의 기록을 하나 둬서, 창만 닫혀야 할 때 이전 주소로 빠지는 문제도 잡아요.
   win.history.replaceState(null, '', '/calendar?agenda=2024-05')
   win.history.pushState(null, '', calendar)
   win.happyDOM.setInnerWidth(1280)
@@ -70,7 +67,6 @@ async function render() {
   await settle()
 }
 
-// 같은 탭에서 새로고침한 것처럼 주소와 기록은 남기고 React 화면만 다시 만들어요.
 async function remount(width = win.innerWidth) {
   await act(async () => root.unmount())
   doc.body.replaceChildren()
@@ -291,7 +287,6 @@ test('할 일을 수정하고 저장한 뒤 앞으로 가도 예전 내용의 �
   assert.ok(!doc.querySelector('#task-title'))
   find('main button[aria-label="초안 검토 완료 표시"]')
 
-  // 비어 있는 옛 작성 창 기록 위에서 메뉴를 열어도 목록을 두 번 거치지 않아요.
   await click(sidebar('설정'))
   await travel('back')
   assert.equal(win.location.pathname, '/task/')

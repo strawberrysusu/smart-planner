@@ -107,7 +107,6 @@ public class DemoController {
                         return fresh;
                     }
                 } catch (IllegalStateException expired) {
-                    // 다른 탭에서 로그아웃해 이미 세션이 종료됐다.
                 }
             }
         }

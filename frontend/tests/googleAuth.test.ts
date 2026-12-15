@@ -1,18 +1,9 @@
-// 이 파일 한눈에 보기: googleAuth.test.ts
-// 로그인 화면의 'Google로 로그인'과 로그인한 뒤 설정에서 보이는 'Google 계정 연결하기'를 구분해서 확인해요.
-// 예를 들어 관리자가 기능을 꺼 둔 상태라면 로그인 화면에는 이유가 보여야 하고 이메일 로그인은 그대로 쓸 수 있어야 해요.
-// 먼저 LoginForm.tsx에서 GoogleAuth가 어디에 있는지, GoogleAuth.tsx에서 purpose가 login일 때와 link일 때
-// 어떤 서버 주소를 쓰는지 찾아보세요. 아래에서는 클릭한 뒤 그 주소가 requests 목록에 들어갔는지 확인해요.
-
-// 실제 Google/계정/팝업에 접근하지 않는다. DOM, SDK, 서버 응답만 대체하고 실제 React 폼과 api()를 사용한다.
 import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, test } from 'node:test'
 import { Window, type HTMLElement as TestElement } from 'happy-dom'
 import { createServer } from 'vite'
 import { act, createElement, StrictMode } from 'react'
 
-// happy-dom으로 브라우저의 창과 문서(DOM)를 흉내 내요. DOM은 입력 칸이나 단추를 코드로 찾고 조작할 수 있는 구조예요.
-// Vite로 실제 화면 파일을 읽어 React가 이 문서에 태그를 그리게 해요. 외부 자바스크립트 자동 다운로드는 꺼 둬요.
 const win = new Window({ url: 'http://localhost/', settings: { disableJavaScriptFileLoading: true } })
 Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
@@ -23,16 +14,12 @@ const { default: GoogleAuth } = await server.ssrLoadModule('/src/GoogleAuth.tsx'
 const { api, googleChoose, setCurrentUserId } = await server.ssrLoadModule('/src/api.ts')
 const doc = win.document
 const user = { id: 7, email: 'user@example.test', nickname: '회원', situation: null, useType: null }
-// requests에는 서버 쪽으로 보낸 내용, configs에는 Google 도구에 넘긴 준비 값을 순서대로 적어요.
-// 둘은 다른 목록이에요. 로그인 설정만 확인했을 때 requests에 한 건, configs에 0건이 들어갈 수 있어요.
 const requests: { path: string; method: string; body: unknown; headers: Record<string, string> }[] = []
 const configs: { nonce: string; callback: (response: {credential: string}) => void }[] = []
 const realFetch = globalThis.fetch
 let root: ReturnType<typeof createRoot>
 let reply: (path: string) => Response | Promise<Response>
 const json = (data: unknown, status = 200) => Response.json(data, { status })
-// 먼저 기다릴 대상(promise)을 만들고 기다림을 끝낼 함수(resolve)를 받아 둬요.
-// 이렇게 하면 설정 조회가 끝나기 전과 끝난 직후의 단추 상태를 실제 시간에 의존하지 않고 나눠 살펴볼 수 있어요.
 function pendingReply() {
   let resolve!: (response: Response) => void
   const promise = new Promise<Response>(done => { resolve = done })
@@ -42,16 +29,12 @@ const noncePath = '/api/auth/google/nonce'
 const configPath = '/api/auth/google/config'
 const buttons = () => [...doc.querySelectorAll('button')]
 const buttonName = (b: ReturnType<typeof buttons>[number]) => (b.getAttribute('aria-label') ?? b.textContent).trim()
-// '로그인'을 주면 이름 전체가 같은 단추, /회원가입/을 주면 그 글자를 포함한 단추를 찾아요.
-// 일치하는 단추가 0개이거나 2개 이상이면 어떤 단추를 눌러야 하는지 모호하므로 실패해요.
 const button = (name: string | RegExp) => {
   const matches = buttons().filter(b => typeof name === 'string' ? buttonName(b) === name : name.test(buttonName(b)))
   assert.equal(matches.length, 1, String(name))
   return matches[0]
 }
 const click = (name: string | RegExp) => act(async () => { button(name).click() })
-// 입력 칸의 값과 입력 사건을 함께 바꿔요. 글자만 바꾸면 React가 변경을 알아차리지 못할 수 있어요.
-// act로 화면이 새 상태를 반영할 때까지 기다린 다음, 바뀐 화면을 읽어야 해요.
 const changeInput = (type: 'email' | 'password', value: string) => act(async () => {
   const input = doc.querySelector('input[type=' + type + ']')
   assert.ok(input instanceof win.HTMLInputElement)
@@ -63,17 +46,12 @@ let loggedIn: unknown[]
 const loginForm = () => act(async () => { root.render(createElement(LoginForm, { notice: '', onLoggedIn: (u: unknown) => loggedIn.push(u), onGoSignup() {} })) })
 const settingsEmail = 'pentask.mock@gmail.com'
 const linkPanel = (userEmail = settingsEmail) => act(async () => { root.render(createElement(GoogleAuth, { purpose: 'link', userId: 7, userEmail })) })
-// SDK는 Google이 제공하는 도구 모음이에요. 여기서는 준비 값을 기억하고 단추가 생길 자리에 iframe을 넣는 역할만 흉내 내요.
-// 위의 credential(0)을 호출하면 첫 번째로 등록했던 함수에 가짜 인증 결과를 전달해요. 실제 계정은 사용하지 않아요.
 const sdk = { accounts: { id: {
   initialize(config: typeof configs[number]) { configs.push(config) },
   renderButton(host: TestElement) { host.appendChild(doc.createElement('iframe')) },
-  // One Tap 진입은 테스트에서 실패해야 한다.
   prompt() { assert.fail('One Tap') },
 } } }
 
-// before는 이 파일의 검사들을 시작하기 전 한 번, beforeEach는 매 검사 전에 실행돼요.
-// 요청 주소를 기록하는 공통 장치는 한 번 설치하고, 계정과 목록은 검사할 때마다 깨끗하게 비워요.
 before(() => {
   globalThis.fetch = (async (path, options) => {
     assert.ok(typeof path === 'string' && path.startsWith('/api/'), 'only first-party API')
@@ -88,7 +66,6 @@ beforeEach(() => {
   loggedIn = []
   Reflect.deleteProperty(win, 'google')
   doc.body.replaceChildren()
-  // Happy DOM은 런타임 DOM을 제공하지만 React의 lib.dom 타입과는 별도다.
   root = createRoot(doc.body.appendChild(doc.createElement('div')) as unknown as Element)
   let n = 0
   reply = path => {
@@ -100,7 +77,6 @@ beforeEach(() => {
     assert.fail(path)
   }
 })
-// 다른 검사에 단추나 이벤트가 남지 않게 매번 화면을 떼어 내요. 검사가 전부 끝나면 통신 함수를 복구하고 창과 Vite도 닫아요.
 afterEach(async () => { await act(async () => { root.unmount() }); doc.head.replaceChildren() })
 after(async () => { proof.clearSettingsProof(); globalThis.fetch = realFetch; await server.close(); await win.happyDOM.close() })
 
@@ -207,7 +183,6 @@ test('활성 설정이면 클릭 없이 SDK를 로드하고 실패 시 수동 �
   let src = ''
   const head = doc.head
   const append = head.appendChild
-  // 실제 script는 DOM에 넣지 않고 네트워크 실패만 전달한다.
   head.appendChild = node => {
     assert.ok(node instanceof win.HTMLScriptElement)
     src = node.src
@@ -992,8 +967,6 @@ test('설정에서 다른 회원에게 이미 연결된 Google 계정은 거부�
   assert.match(doc.body.textContent, /Google 계정이 연결되어 있어요/)
 })
 
-// 다시 만든 버튼에 옛 답이 도착하거나 그사이 화면이 닫힐 수도 있어요.
-// 여기서는 실패 문구 하나를 찾기보다 연결 요청을 아예 보내지 않았는지 세어 보는 게 중요해요.
 test('낡은 버튼, 바뀐 계정, 떠난 화면의 팝업은 요청을 보내지 않는다', async () => {
   setCurrentUserId(7); Object.assign(win, { google: sdk })
   await linkPanel(); await click('Google 계정 연결하기'); await click('버튼 새로 불러오기')
@@ -1004,8 +977,6 @@ test('낡은 버튼, 바뀐 계정, 떠난 화면의 팝업은 요청을 보내�
   assert.equal(requests.filter(r => r.path.endsWith('/link')).length, 0)
 })
 
-// 401을 받으면 현재 회원 확인은 할 수 있어요. 하지만 한 번 쓴 인증 자료를 또 보내면 안 돼요.
-// 요청 주소의 마지막 단어를 모은 배열 끝에 me만 있고 link가 두 번째로 나타나지 않는지 확인해요.
 test('link 인증 오류는 기존 세션을 확인하되 일회용 credential을 재전송하지 않는다', async () => {
   setCurrentUserId(7); Object.assign(win, { google: sdk })
   const normal = reply

@@ -1,11 +1,3 @@
-// 이 파일 한눈에 보기: LanguageSettings.tsx
-// 설정 → 계정 및 달력 설정의 '언어' 칸이에요. 누르면 한국어·일본어·영어가 아래로 펼쳐져요.
-// 고르면 별도 저장 버튼 없이 language.ts의 saveLanguage가 이 브라우저에 바로 기억해요.
-//
-// [왜 <select>와 국기 이모티콘을 쓰지 않나요?]
-// Windows의 Chrome과 Edge는 국기 이모티콘을 그림이 아니라 'KR' 같은 글자로 보여 줘요.
-// 그래서 국기를 작은 그림(SVG)으로 그렸어요. <select>의 항목에는 그림을 넣을 수 없어서 목록도 직접 만들었어요.
-
 import { useState, type KeyboardEvent } from 'react'
 import { LANGUAGES, readLanguage, saveLanguage, type LanguageCode } from './language'
 import './LanguageSettings.css'
@@ -13,7 +5,6 @@ import './LanguageSettings.css'
 function LanguageSettings() {
   const [selected, setSelected] = useState<LanguageCode>(readLanguage)
   const [open, setOpen] = useState(false)
-  // 펼친 목록에서 지금 가리키는 줄. 화살표 키로 움직이고 Enter를 눌러야 실제로 골라요.
   const [active, setActive] = useState(0)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -38,7 +29,6 @@ function LanguageSettings() {
     setStatus(`언어를 ${next.koreanName}로 골랐어요.`)
   }
 
-  // 마우스 없이도 <select>처럼 쓸 수 있게 해요. 초점은 계속 버튼에 있고 가리키는 줄만 움직여요.
   function onKeyDown(event: KeyboardEvent) {
     if (!open) {
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -81,7 +71,6 @@ function LanguageSettings() {
             expand_more
           </span>
         </button>
-        {/* 목록을 누르는 순간 버튼이 초점을 잃으면 onBlur가 먼저 닫아 버려요. preventDefault로 초점을 지켜요. */}
         <ul
           id="language-list"
           role="listbox"
@@ -129,7 +118,6 @@ function LanguageSettings() {
   )
 }
 
-// 국기 그림. 옆에 언어 이름이 있으므로 화면 읽기 프로그램은 건너뛰게 aria-hidden을 붙여요.
 function Flag({ code }: { code: LanguageCode }) {
   if (code === 'ko') {
     return (
@@ -160,7 +148,6 @@ function Flag({ code }: { code: LanguageCode }) {
       </svg>
     )
   }
-  // 영어는 미국 국기예요. 별 50개는 길이가 0인 점선으로 찍어요 (6개 줄 다섯, 5개 줄 넷).
   return (
     <svg className="flag" viewBox="0 0 39 26" aria-hidden="true">
       <path fill="#fff" d="M0 0h39v26H0z" />

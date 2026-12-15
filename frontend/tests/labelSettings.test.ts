@@ -1,4 +1,3 @@
-// 실제 저장소 대신 가상 화면과 모의 응답으로 라벨 관리 동작을 확인해요.
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, createElement } from 'react'

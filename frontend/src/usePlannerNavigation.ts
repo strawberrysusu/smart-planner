@@ -17,8 +17,6 @@ type Screen = {
   searchEntry: boolean
 }
 
-// 공유 주소에는 기존 달력·할 일·검색 규칙을 그대로 사용해요. 같은 주소로도 열 수 있는
-// 메뉴와 목록에서 선택한 날짜만 방문 기록에 보충해요. 입력 내용이나 인증 정보는 넣지 않아요.
 function readScreen(owner: number, initial = false): Screen {
   const route = readPlannerRoute()
   const saved = window.history.state?.planner
@@ -48,8 +46,6 @@ function sameBase(a: Screen, b: Screen | null) {
 
 function writeScreen(owner: number, next: Screen, push: boolean, url?: string) {
   const { index, route: { date, view }, scope, searchEntry } = next
-  // 작성창을 위한 뒤로 가기 한 칸은 남기되, 저장·삭제한 항목의 옛 편집본을
-  // 앞으로 가기나 새로고침으로 다시 열 수 없도록 기록에는 바탕 화면만 담아요.
   const panel = next.panel === 'task' || next.panel === 'event' ? null : next.panel
   const state = { planner: { owner, index, date, view, scope, panel, searchEntry } }
   if (push) window.history.pushState(state, '', url)
@@ -62,7 +58,6 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
   const closing = useRef(false)
   const restoring = useRef(false)
   const previous = useRef<Screen | null>(null)
-  // 반복 범위 선택·빠른 메뉴는 편집창 위에도 떠요. DOM과 Promise는 메모리에만 둬요.
   const overlay = useRef<(() => void) | null>(null)
 
   function commit(next: Screen, push: boolean, url?: string) {
@@ -84,8 +79,6 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
       restoring.current = false
       return
     }
-    // 앱의 닫기 버튼은 저장 또는 확인을 이미 마쳤어요. 브라우저에서 직접 이동한
-    // 경우만 물어보고, 취소하면 폼을 그대로 둔 채 방문 기록의 위치만 되돌려요.
     const onlyOverlay = overlay.current && prev.index === next.index + 1
     if (onlyOverlay) next.panel = prev.panel
     if (!onlyOverlay && !closing.current && !canLeavePage()) {
@@ -134,7 +127,6 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
   function openPanel(panel: Panel) {
     const prev = current.current
     if (prev.panel === panel) return
-    // 모바일 메뉴·프로필은 선택한 화면으로 바로 교체해 닫힌 메뉴가 다시 열리지 않아요.
     commit({ ...prev, panel }, prev.panel !== 'drawer' && prev.panel !== 'profile')
   }
 
@@ -157,7 +149,6 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
     commit({ ...prev, route, panel, scope, searchEntry }, push, url)
   }
 
-  // 저장된 일정으로 이동할 때 작성 폼이 뒤로 가기 경로에 다시 끼지 않게 해요.
   function showSavedEvent(date: string, mobile: boolean) {
     const prev = current.current
     if (prev.panel !== 'event') return

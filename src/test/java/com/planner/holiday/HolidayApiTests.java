@@ -1,6 +1,3 @@
-// 이 파일 한눈에 보기: HolidayApiTests.java
-// GET /api/holidays 가 접속 IP 와 적용한 나라, 날짜별 공휴일을 돌려주는지 확인해요.
-// 테스트 설정(planner.geo.enabled=false) 덕분에 바깥 인터넷을 부르지 않아요.
 package com.planner.holiday;
 
 import static com.planner.support.TestAccounts.HEADER;
@@ -36,7 +33,6 @@ class HolidayApiTests {
         mvc.perform(get("/api/holidays")
                         .session(session)
                         .header(HEADER, "fetch")
-                        // nginx 가 넘겨주는 실제 접속 주소를 흉내 내요. 테스트 설정에서 외부 조회는 꺼져 있어요.
                         .with(request -> {
                             request.setRemoteAddr("198.51.100.9");
                             return request;
