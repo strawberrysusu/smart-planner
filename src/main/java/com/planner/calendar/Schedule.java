@@ -171,6 +171,26 @@ public class Schedule {
     @Column(length = 10)
     private String eventColor;
 
+    @Column(name = "occurrence_label_id")
+    private Long occurrenceLabelId;
+    @Column(name = "occurrence_label_name", length = 20)
+    private String occurrenceLabelName;
+    @Column(name = "occurrence_label_color", length = 20)
+    private String occurrenceLabelColor;
+
+    public record OccurrenceLabel(Long labelId, String customName, String customColor) {}
+
+    public OccurrenceLabel getOccurrenceLabel() {
+        return occurrenceLabelId == null ? null
+                : new OccurrenceLabel(occurrenceLabelId, occurrenceLabelName, occurrenceLabelColor);
+    }
+
+    public void setOccurrenceLabel(OccurrenceLabel label) {
+        occurrenceLabelId = label == null ? null : label.labelId();
+        occurrenceLabelName = label == null ? null : label.customName();
+        occurrenceLabelColor = label == null ? null : label.customColor();
+    }
+
     public record Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor) {
         // (문법) record 안에서 이름만 쓰고 괄호가 없는 이 블록(압축 생성자)은, 값을 칸에 넣기 전에 한 번 검사하는 자리예요.
         // 한 칸이라도 규칙을 어기면 CalendarRuleException 으로 400(보낸 내용이 잘못됐다는 응답 번호)을 보내요.

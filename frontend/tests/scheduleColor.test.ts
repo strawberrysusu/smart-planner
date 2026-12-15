@@ -62,3 +62,28 @@ for (const { name, text } of COLOR_CHOICES) {
     }
   })
 }
+
+for (const labelId of [-1, 7]) {
+  test(`개인 회차 라벨 ${labelId}은 날짜 라벨보다 우선하고 팀 카드와 날짜 배지에 노출되지 않는다`, async () => {
+    const { customLabelsByDate } = await vite.ssrLoadModule('/src/ui/data/serverEvents.ts')
+    const occurrenceLabel = { labelId, customName: '회차 전용', customColor: 'purple' }
+    const one = event(null, { occurrenceLabel })
+    assert.deepEqual(one.occurrenceLabel, occurrenceLabel)
+    assert.equal(one.calendarId, String(labelId))
+    assert.equal(one.customLabelName, '회차 전용')
+    assert.equal(one.customLabelColor, 'purple')
+    assert.equal(customLabelsByDate([one]).size, 0)
+    checkColor(getEventColorClasses(one).chip, 'purple')
+    const overridden = event('orange', { occurrenceLabel })
+    checkColor(getEventColorClasses(overridden).chip, 'orange')
+    assert.equal(overridden.layer, one.layer)
+    assert.equal(event(null, { occurrenceLabel: null }).customLabelName, '휴식')
+    for (const id of [1, null]) {
+      const team = makeEvent({ ...source, id, occurrenceLabel }, { id: 2, name: '업무', color: 'blue' }, '2', {}, `t-2-${id}`)
+      assert.equal(team.occurrenceLabel, undefined)
+      assert.equal(team.customLabelName, undefined)
+      assert.equal(team.customLabelColor, undefined)
+      assert.equal(team.calendarId, '2')
+    }
+  })
+}

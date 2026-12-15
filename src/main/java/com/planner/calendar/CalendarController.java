@@ -306,7 +306,7 @@ public class CalendarController {
             var result = repeatService.register(LoginSession.getUserId(httpRequest),
                     inputOf(request, request.privateToMe()), request.requestId(), body.repeat());
             return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
-                    .body(ScheduleResponse.from(result.schedule()));
+                    .body(ScheduleResponse.from(result.schedule(), true));
         } catch (CalendarRuleException e) {
             return ruleBroken(e);
         }
@@ -379,7 +379,7 @@ public class CalendarController {
 
     // validate: 일정 입력값 검사. 문제가 있으면 안내 문장을, 없으면 null 을 돌려줘요.
     // 위에서부터 차례로 보고, 처음 걸린 문제의 문장 하나만 돌려줘요.
-    private String validate(ScheduleRequest request) {
+    public static String validate(ScheduleRequest request) {
         // 1단계. 날짜. 주문서가 비었거나 날짜 글자를 읽을 수 없으면 안 돼요.
         if (request == null || DateTexts.parseDate(request.date()) == null) {
             return "날짜가 올바르지 않습니다.";
@@ -433,14 +433,14 @@ public class CalendarController {
     // 마지막 칸 request.details() 는 메모·메모 공유 여부·주소·회의 주소·색을 묶은 부가 내용이에요
     // (CalendarResponses 의 ScheduleRequest 안). 길이나 회의 주소 모양이 틀리면 이 묶음을
     // 만들 때 CalendarRuleException 이 나요. 그래서 이 메서드는 호출한 쪽의 try 안에서 불려요.
-    private ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
+    public static ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
                 DateTexts.parseTime(request.startTime()),
                 endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details());
     }
 
     // 끝나는 시각 글자를 시각 값으로 바꿔요. 비어 있으면 null 이에요.
-    private LocalTime endTimeOf(ScheduleRequest request) {
+    public static LocalTime endTimeOf(ScheduleRequest request) {
         if (request.endTime() == null || request.endTime().isBlank()) {
             return null;
         }

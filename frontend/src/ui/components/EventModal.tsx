@@ -32,6 +32,7 @@ import { tr, weekdayLabel } from '../../i18n';
 // ?가 있는 값은 생략할 수 있어요. CalendarEvent는 ../types/calendar.ts에서 정한 일정 한 건의 모양이에요.
 interface EventModalProps {
   isOpen: boolean;
+  isRecurring?: boolean;
   initialEvent: CalendarEvent | null;
   // 복사 원본은 초안을 채울 때만 써요. 원본 번호로 수정 요청을 보내지 않아요.
   duplicateFrom?: CalendarEvent | null;
@@ -45,7 +46,7 @@ interface EventModalProps {
   onBatchChanged?: (message: string) => void;
   // 새 일정은 아직 번호(id)가 없어서 Omit으로 그 칸을 뺐어요. 기존 번호와 날짜 라벨을 눌렀는지는 따로 넘겨요.
   // 결과가 바로 올 수도, 서버가 답한 뒤 Promise로 돌아올 수도 있어요. false면 입력 창을 유지해요.
-  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | string | void>;
+  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | string | null | void>;
 }
 
 // 열 때 한 번만 원본을 읽는다. 부모의 새 categories 배열이나 저장 응답이 초안을 덮지 않는다.
@@ -73,7 +74,8 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
     // 새 일정은 기본적으로 10:00~11:00이에요. 기존 일정의 종료가 미정이면 빈 칸을 유지해요.
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
     endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
-    calendarId: dayLabels?.find(day => day.date === date)?.labelId.toString()
+    calendarId: initialEvent?.occurrenceLabel?.labelId.toString()
+      ?? dayLabels?.find(day => day.date === date)?.labelId.toString()
       ?? (initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none'),
     other: null as OtherLabel | null,
     privateToMe: Boolean(duplicateFrom || initialEvent?.privateToMe),
@@ -116,11 +118,13 @@ function EventForm(props: EventModalProps) {
   const [original] = useState(() => initialFields(props));
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
-  const day = dayLabels?.find(d => d.date === date);
+  const snapshot = initialEvent?.occurrenceLabel;
+  const day = snapshot ? { ...snapshot, date } : dayLabels?.find(d => d.date === date);
   // 기타를 직접 열었을 때만 이름이 필요해요. 편집을 취소하면 직전 선택이 그대로 남아요.
   const calendarId = other ? '-1' : fields.calendarId;
   const invalidOther = other && !OtherLabelEditor.isValid(other);
   const [frequency, setFrequency] = useState<Frequency | ''>('');
+  const recurring = Boolean(frequency || snapshot || (initialEvent && props.isRecurring));
   const [until, setUntil] = useState('');
   const weekday = weekdayOf(date);
   const repeat: RepeatDraft | undefined = frequency ? { frequency, until, weekdays: frequency === 'WEEKLY' ? [weekday] : [] } : undefined;
@@ -156,15 +160,20 @@ function EventForm(props: EventModalProps) {
   }
   function changeStartDate(next: string) {
     if (next === date) return;
+    const dates = { date: next, ...(endDate === date ? { endDate: next } : {}) };
+    if (recurring && (snapshot || fields.dayLabelPicked)) {
+      change(dates);
+      return;
+    }
     const nextDay = dayLabels?.find(d => d.date === next);
     const saved = OtherLabelEditor.draft(day);
     // 날짜에 저장된 이름은 다른 날에 복사하지 않아요. 직접 쓴 새 초안은 시작일을 고쳐도 유지해요.
     const edited = other && (other.customName !== saved.customName || other.customColor !== saved.customColor);
     const nextOther = other && nextDay?.customName ? OtherLabelEditor.draft(nextDay) : edited ? other : null;
     change({
-      date: next, ...(endDate === date ? { endDate: next } : {}),
+      ...dates,
       calendarId: next === original.date ? original.calendarId : nextDay?.labelId.toString() ?? 'none',
-      dayLabelPicked: false, other: nextOther,
+      dayLabelPicked: false, other: recurring ? other : nextOther,
     });
   }
   // 배경·닫기·취소·Escape가 함께 써요. 저장하는 동안은 닫히지 않아요. some은 한 칸이라도 달라지면 true가 돼요.
@@ -187,7 +196,8 @@ function EventForm(props: EventModalProps) {
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
   const selectedCategory = categories.find(c => c.id === calendarId);
-  const dayColor = other?.customColor ?? (calendarId === '-1' ? day?.customColor : null);
+  const savedLabel = !fields.dayLabelPicked && !other && day?.labelId.toString() === calendarId ? day : undefined;
+  const dayColor = other?.customColor ?? savedLabel?.customColor;
   const dayTheme = dayColor ? labelTheme(dayColor) : selectedCategory ?? labelTheme('gray');
   const layer = dayTheme.layer;
 
@@ -238,6 +248,7 @@ function EventForm(props: EventModalProps) {
       other ? { ...other, customName: other.customName.trim() } : undefined, repeat);
       // 기다리던 창이 사라졌으면 더 처리하지 않아요. 실패(false)이면 아래로 내려가고 성공하면 닫아요.
       if (!active.current) return;
+      if (ok === null) return;
       if (typeof ok === 'string') { setSaveError(ok); return; }
       if (ok !== false) { onClose(); return; }
     } catch {
@@ -323,6 +334,7 @@ function EventForm(props: EventModalProps) {
                 {categories.map((cfg) => {
                   const isOther = OtherLabelEditor.matches(cfg);
                   const active = calendarId === cfg.id || (isOther && calendarId === '-1');
+                  const savedName = active && savedLabel?.customName;
                   return (
                     <button
                       key={cfg.id}
@@ -330,7 +342,7 @@ function EventForm(props: EventModalProps) {
                       aria-pressed={active}
                       aria-expanded={isOther ? Boolean(other) : undefined}
                       onClick={() => change(isOther
-                        ? { other: other ?? OtherLabelEditor.draft(day) }
+                        ? { other: other ?? OtherLabelEditor.draft(day?.labelId === -1 ? day : undefined) }
                         : { calendarId: cfg.id, dayLabelPicked: true, other: null })}
                       className={`min-h-11 px-2.5 py-2 rounded border text-left font-label text-label-sm flex items-center gap-2 transition-colors ${
                         active
@@ -339,7 +351,7 @@ function EventForm(props: EventModalProps) {
                       }`}
                     >
                       <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${active && dayColor ? labelTheme(dayColor).swatchClass : cfg.swatchClass}`} aria-hidden="true" />
-                      <span className="truncate">{cfg.label}{isOther && active && !other && day?.customName && ` · ${day.customName}`}</span>
+                      <span className="truncate">{savedName ? (isOther ? `${cfg.label} · ${savedName}` : savedName) : cfg.label}</span>
                     </button>
                   );
                 })}
@@ -347,7 +359,8 @@ function EventForm(props: EventModalProps) {
               {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
                 onCancel={() => change({ other: null })} />}
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {tr('같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.')}
+                {recurring ? tr('반복 일정에 라벨을 선택해도 같은 날 다른 일정의 날짜 라벨은 바뀌지 않아요.')
+                  : tr('같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.')}
               </p>
             </div>}
 
@@ -466,9 +479,6 @@ function EventForm(props: EventModalProps) {
                 </p>}
               </div>
             )}
-            {initialEvent && <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {tr('여기서는 이 일정만 수정해요. 여러 회차는 일정 상세의 ‘반복 설정’에서 변경하세요.')}
-            </p>}
 
             {/* 선택 상자에서 읽은 값은 글자예요. 예를 들어 '10'은 숫자 10으로, 알림 없음은 null로 되돌려요. */}
             <label className="flex flex-col gap-1.5">
