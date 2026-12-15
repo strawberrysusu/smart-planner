@@ -62,6 +62,15 @@ function App() {
   )
 }
 
+function changeSession(id: number | null) {
+  setCurrentUserId(id)
+  const state = window.history.state
+  if (!state?.planner) return
+  const next = { ...state }
+  delete next.planner
+  window.history.replaceState(next, '')
+}
+
 function Session() {
   // 설정에서 언어를 바꾸면 여기부터 다시 그려서 모든 화면의 글자가 함께 바뀌어요.
   const { language } = useSettingsPreferences().preferences
@@ -114,7 +123,7 @@ function Session() {
         setMe(result.data)
         setBanner(draftReminder(result.data.id))
       } else if (result.status === 401) {
-        setCurrentUserId(null)
+        changeSession(null)
         setMe(null)
         // 서버가 세션을 끝낸 까닭(30분 동안 쓰지 않음, 다른 곳에서 비밀번호가 바뀜)이 있으면 로그인 화면에 보여 준다
         if (result.code === SESSION_ENDED) {
@@ -161,7 +170,7 @@ function Session() {
         const user = result.data
         if (user.id !== getCurrentUserId()) {
           // 다른 계정이 로그인해 있다. 이 탭의 화면을 그 계정으로 새로 그린다 (예전 계정의 데이터는 모두 버린다)
-          setCurrentUserId(user.id)
+          changeSession(user.id)
           setMe(user)
           setShowGoogleHelp(false)
           setNotice('')
@@ -173,7 +182,7 @@ function Session() {
         }
       } else if (result.status === 401 && getCurrentUserId() !== null) {
         // 아무도 로그인해 있지 않다 (다른 탭에서 로그아웃했거나 로그인이 풀림)
-        setCurrentUserId(null)
+        changeSession(null)
         setMe(null)
         setScreen('login')
         setBanner('')
@@ -195,7 +204,7 @@ function Session() {
     // 쓰는 도중에 로그인이 풀리면 로그인 화면으로 보낸다.
     // 서버가 끝낸 까닭(30분 동안 쓰지 않음, 다른 곳에서 비밀번호가 바뀜)을 보냈으면 그 문장을 보여 준다
     setSessionExpiredHandler((result) => {
-      setCurrentUserId(null)
+      changeSession(null)
       setMe(null)
       setScreen('login')
       setBanner('')
@@ -278,7 +287,7 @@ function Session() {
     }
     // 직접 로그아웃했으므로 이 탭에 맡겨 둔 저장하지 않은 글도 지운다 (같은 PC 를 다음에 쓰는 사람에게 남기지 않는다)
     clearAllDrafts()
-    setCurrentUserId(null)
+    changeSession(null)
     setMe(null)
     setScreen('login')
     setBanner('')
@@ -340,7 +349,7 @@ function Session() {
           notice={notice}
           onLoggedIn={(user, method) => {
             setShowGoogleHelp(method === 'google')
-            setCurrentUserId(user.id)
+            changeSession(user.id)
             setNotice('')
             setBanner(draftReminder(user.id))
             setMe(user)

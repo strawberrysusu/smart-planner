@@ -173,7 +173,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   })
   const { section: activeSection, view: viewMode, date: selectedDate } = route
   const searchOpen = route.search !== null
-  const drawerOpen = panel === 'drawer'
   const eventModalOpen = panel === 'event'
   const taskModalOpen = panel === 'task'
   const profileOpen = panel === 'profile'
@@ -212,6 +211,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   )
   const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(desktopQuery).matches)
   const [canPinSidebar, setCanPinSidebar] = useState(() => typeof window !== 'undefined' && window.matchMedia(sidebarQuery).matches)
+  const drawerOpen = !canPinSidebar && panel === 'drawer'
   const sidebarPinned = canPinSidebar && desktopSidebarOpen
   const sidebarExpanded = canPinSidebar ? desktopSidebarOpen : drawerOpen
   // 세 줄 메뉴 버튼의 이름이에요. 넓은 화면은 레일을 접고 펴며, 좁은 화면은 덮는 메뉴를 열어요.
@@ -552,15 +552,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     return () => window.clearTimeout(timer)
   }, [toastMessage])
 
-  const closeMobileMenu = useEffectEvent(() => closePanel('drawer'))
-  // 창을 넓혀 고정 메뉴로 바뀌면 덮어 놓은 메뉴도 닫아요. 다시 좁혔을 때 저절로 열리지 않아요.
+  // 화면을 넓히거나 넓은 상태에서 예전 모바일 기록을 열어도 숨은 창이 본문을 막지 않게 해요.
+  // 창 크기가 바뀐 것만으로 브라우저가 이전 페이지로 이동하지 않도록 현재 기록만 고쳐요.
+  const discardHiddenPanel = useEffectEvent(() => {
+    if ((panel === 'drawer' && canPinSidebar) || (panel === 'inspector' && isDesktop)) {
+      closePanel(panel, 'replace')
+    }
+  })
+  useLayoutEffect(() => { discardHiddenPanel() }, [panel, canPinSidebar, isDesktop])
+
   useEffect(() => {
     const sidebar = window.matchMedia(sidebarQuery)
     const desktop = window.matchMedia(desktopQuery)
-    const syncSidebar = () => {
-      setCanPinSidebar(sidebar.matches)
-      if (sidebar.matches) closeMobileMenu()
-    }
+    const syncSidebar = () => setCanPinSidebar(sidebar.matches)
     const syncDesktop = () => {
       setIsDesktop(desktop.matches)
       if (!desktop.matches) setDesktopPanelOpen(false)

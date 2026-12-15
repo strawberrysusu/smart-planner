@@ -19,7 +19,7 @@ type Screen = {
 
 // 공유 주소에는 기존 달력·할 일·검색 규칙을 그대로 사용해요. 같은 주소로도 열 수 있는
 // 메뉴와 목록에서 선택한 날짜만 방문 기록에 보충해요. 입력 내용이나 인증 정보는 넣지 않아요.
-function readScreen(owner: number): Screen {
+function readScreen(owner: number, initial = false): Screen {
   const route = readPlannerRoute()
   const saved = window.history.state?.planner
   if (saved?.owner !== owner || !Number.isSafeInteger(saved.index) || saved.index < 0) {
@@ -30,11 +30,20 @@ function readScreen(owner: number): Screen {
     route.date = saved.date
   }
   const panel = panels.includes(saved.panel) ? saved.panel as Panel : null
+  const temporary = panel === 'drawer' || panel === 'inspector' || panel === 'profile'
   return {
     index: saved.index, route, scope: saved.scope === 'team' ? 'team' : 'personal',
-    panel,
+    panel: initial && temporary ? null : panel,
     searchEntry: route.search !== null && saved.searchEntry === true,
   }
+}
+
+// 닫힌 임시 창 자리가 바로 전 화면과 같다면 다음 이동 때 그 칸을 재사용해요.
+// 날짜나 달력 종류가 달라졌으면 서로 다른 기록으로 유지해요.
+function sameBase(a: Screen, b: Screen | null) {
+  return b !== null && a.panel === null && b.panel === null && a.scope === b.scope
+    && a.route.section === b.route.section && a.route.view === b.route.view
+    && a.route.date === b.route.date && a.route.search === b.route.search
 }
 
 function writeScreen(owner: number, next: Screen, push: boolean, url?: string) {
@@ -48,7 +57,7 @@ function writeScreen(owner: number, next: Screen, push: boolean, url?: string) {
 }
 
 export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to: Screen) => void) {
-  const [screen, setScreen] = useState(() => readScreen(owner))
+  const [screen, setScreen] = useState(() => readScreen(owner, true))
   const current = useRef(screen)
   const closing = useRef(false)
   const restoring = useRef(false)
@@ -58,6 +67,7 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
 
   function commit(next: Screen, push: boolean, url?: string) {
     if (closing.current || restoring.current) return
+    if (push && sameBase(current.current, previous.current)) push = false
     if (push) {
       previous.current = current.current
       next.index++
@@ -128,10 +138,10 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
     commit({ ...prev, panel }, prev.panel !== 'drawer' && prev.panel !== 'profile')
   }
 
-  function closePanel(panel: Panel | null) {
+  function closePanel(panel: Panel | null, mode: 'back' | 'replace' = 'back') {
     const prev = current.current
     if (!panel || prev.panel !== panel) return
-    if (prev.index > 0) back()
+    if (mode === 'back' && prev.index > 0) back()
     else commit({ ...prev, panel: null }, false)
   }
 
