@@ -33,6 +33,8 @@ package com.planner.team;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
 import com.planner.label.LabelResponse;
 
@@ -65,7 +67,9 @@ public final class TeamResponses {
     }
 
     // 팀 달력은 나 자신을 포함해 날짜와 번호만 공유해요. 개인용 이름·색·버전은 넣지 않아요.
-    public record TeamDayLabelResponse(String date, Long labelId) {
+    // extraLabelIds = 대표 라벨과 함께 붙은 라벨 번호들 (없으면 빠진다)
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record TeamDayLabelResponse(String date, Long labelId, List<Long> extraLabelIds) {
     }
 
     // 팀원 한 명의 한 달 치. 일정은 팀 캘린더용 모양이다 (알림 설정 없음, 남의 "나만 보기" 일정은 제목과 번호가 가려짐).

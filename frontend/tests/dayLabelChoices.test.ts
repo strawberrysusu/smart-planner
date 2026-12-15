@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { calendarLabels, dayLabelChange } from '../src/dayLabelChoices.ts'
+import { calendarLabels, dayLabelChange, dayLabelIds, toggleLabel } from '../src/dayLabelChoices.ts'
 
 const date = '2026-12-13'
 const other = { customName: '미용실', customColor: 'teal' }
@@ -40,4 +40,16 @@ test('기타 이름·색 수정, 일반 라벨로 교체, 해제 모두 화면�
   assert.deepEqual(changed.body, { labelId: -1, previousLabelId: -1, previousCustomRevision: 'version-1', ...other })
   assert.deepEqual(dayLabelChange(date, old, 3).body, { labelId: 3, previousLabelId: -1, previousCustomRevision: 'version-1' })
   assert.deepEqual(dayLabelChange(date, old, null), { method: 'DELETE', path: `/api/day-labels/${date}?labelId=-1&previousCustomRevision=version-1` })
+})
+
+test('라벨을 여러 개 붙이고 떼며, 화면에서 본 나머지 라벨도 함께 보낸다', () => {
+  assert.deepEqual(toggleLabel([3], 5), [3, 5])
+  assert.deepEqual(toggleLabel([3, 5], 3), [5])
+  assert.deepEqual(toggleLabel([3, 5], -1), [-1, 3, 5])
+  const old = { date, labelId: 3, extraLabelIds: [5] }
+  assert.deepEqual(dayLabelIds(old), [3, 5])
+  assert.deepEqual(dayLabelIds(undefined), [])
+  assert.deepEqual(JSON.parse(JSON.stringify(dayLabelChange(date, old, 3, undefined, [5, 7]).body)),
+    { labelId: 3, previousLabelId: 3, extraLabelIds: [5, 7], previousExtraLabelIds: [5] })
+  assert.equal(dayLabelChange(date, old, null).path, `/api/day-labels/${date}?labelId=3&extraLabelIds=5`)
 })

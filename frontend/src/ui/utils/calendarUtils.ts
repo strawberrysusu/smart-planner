@@ -224,7 +224,9 @@ export function filterCalendarEvents(
       return options.showHolidays;
     }
     if (!options.visibleLayers[ev.layer]) return false;
-    if (!options.activeCalendars[calId]) return false;
+    // 날짜에 라벨이 여럿이면 하나라도 켜져 있을 때 보여 줘요.
+    const calIds = ev.dayLabelIds?.length ? ev.dayLabelIds.map(String) : [calId];
+    if (!calIds.some((id) => options.activeCalendars[id])) return false;
 
     // 모두('ALL')에게 해당하면 통과해요. 다른 일정은 some으로 해당 팀원 중 한 명이라도 선택됐는지 봐요.
     const evMembers: readonly (MemberId | 'ALL')[] =

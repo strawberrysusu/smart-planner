@@ -37,7 +37,10 @@ package com.planner.calendar;
 // - jakarta.persistence 아래의 것들: 이 클래스를 DB 표와 이어 주는 이름표(@Entity, @Table,
 //   @Id, @Column 등)와 그 설정에 쓰는 도구들
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 // 아래 줄들은 jakarta.persistence 안의 이름표와 설정 도구예요.
 import jakarta.persistence.Column;
@@ -49,13 +52,13 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 // "누가, 어느 날짜에, 어떤 라벨" 을 적은 한 줄 (day_labels 표).
-// 한 사람의 한 날짜에는 라벨이 하나만 들어간다. 같은 (회원, 날짜) 줄이 두 개 생기지 않게 DB가 막는다
+// 한 사람의 한 날짜에는 줄이 하나만 들어간다. 라벨을 여러 개 붙이면 대표 라벨은 labelId 에, 나머지는 extraLabelIds 에 적는다. 같은 (회원, 날짜) 줄이 두 개 생기지 않게 DB가 막는다
 //
 // @Entity: 스프링(JPA)이 이 표시를 보면 이 클래스를 DB 표의 한 줄로 다뤄요. 이 표시를 떼면
 // 저장하고 꺼내는 일이 모두 안 돼요.
 // @Table(name = "day_labels", ...): 이 카드가 짝인 표의 이름이 day_labels 라는 뜻이에요.
 // uniqueConstraints: "겹칠 수 없는 조합"이에요. user_id(회원 번호)와 label_date(날짜)를 묶은
-// 값이 같은 줄을 두 개 만들려고 하면 DB 가 거부해요. 같은 날짜에 라벨이 둘 붙는 일을 막아요.
+// 값이 같은 줄을 두 개 만들려고 하면 DB 가 거부해요. 같은 날짜의 줄이 둘 생기는 일을 막아요.
 @Entity
 @Table(name = "day_labels", uniqueConstraints = @UniqueConstraint(columnNames = { "user_id", "label_date" }))
 public class DayLabel {
@@ -80,6 +83,11 @@ public class DayLabel {
     // labels 표의 라벨 번호 또는 날짜별 기타(CUSTOM_ID)
     @Column(nullable = false)
     private Long labelId;
+
+    // 대표 라벨과 함께 붙인 라벨 번호들. "3,5" 처럼 고른 순서대로 적고, 없으면 비워 둬요(null).
+    // 라벨은 한 사람이 20개까지라 500칸이면 넉넉해요.
+    @Column(length = 500)
+    private String extraLabelIds;
 
     // 기존 날짜 라벨은 세 칸 모두 null이에요. 10개 코드 포인트가 UTF-16에서는 최대 20칸이에요.
     @Column(length = 20)
@@ -124,6 +132,29 @@ public class DayLabel {
     // 붙은 라벨 번호
     public Long getLabelId() {
         return labelId;
+    }
+
+    // 대표 라벨과 함께 붙은 라벨 번호들. 없으면 빈 목록
+    public List<Long> getExtraLabelIds() {
+        if (extraLabelIds == null || extraLabelIds.isEmpty()) {
+            return List.of();
+        }
+        return Arrays.stream(extraLabelIds.split(",")).map(Long::valueOf).toList();
+    }
+
+    void changeExtraLabels(List<Long> ids) {
+        extraLabelIds = ids.isEmpty() ? null : ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+    }
+
+    // 지워질 라벨을 이 날짜에서 뗀다. 대표 라벨이 지워지면 다음 라벨이 대표가 된다.
+    // 남는 라벨이 없으면 그대로 둔다 (줄을 지우는 일은 부르는 쪽이 한다)
+    public void dropLabel(Long gone) {
+        List<Long> rest = getExtraLabelIds().stream().filter(id -> !id.equals(gone)).toList();
+        if (labelId.equals(gone) && !rest.isEmpty()) {
+            changeLabel(rest.get(0));
+            rest = rest.subList(1, rest.size());
+        }
+        changeExtraLabels(rest);
     }
 
     public String getCustomName() {

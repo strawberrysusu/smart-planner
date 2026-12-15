@@ -128,6 +128,42 @@ class SpoonScheduleApiTests {
     }
 
     @Test
+    void oneDayCanHaveSeveralLabels() throws Exception {
+        int study = label("공부");
+        int workout = label("운동");
+        int interview = label("면접");
+        String path = "/api/day-labels/2026-12-20";
+        String body = "{\"labelId\":%d,\"previousLabelId\":%d,\"extraLabelIds\":%s,\"previousExtraLabelIds\":%s}";
+        String made = send(put(path), body.formatted(study, 0, List.of(workout, interview, workout, study), "[]"), 200);
+        assertThat((List<Integer>) JsonPath.read(made, "$.extraLabelIds")).containsExactly(workout, interview);
+        String month = send(get("/api/calendar?month=2026-12"), null, 200);
+        assertThat((List<Integer>) JsonPath.read(month, "$.dayLabels[0].extraLabelIds")).containsExactly(workout, interview);
+
+        // 다른 화면이 라벨을 더 붙였는데 모르고 바꾸거나 지우면 거절한다
+        send(put(path), body.formatted(study, study, "[]", List.of(workout)), 409);
+        send(delete(path + "?labelId=" + study), null, 409);
+        // 내 라벨이 아닌 번호는 함께 붙일 수 없다
+        send(put(path), body.formatted(study, study, "[999999999]", List.of(workout, interview)), 400);
+
+        // 설정에서는 함께 붙은 날짜도 세고, 대표 라벨을 지우면 다음 라벨이 대표가 된다
+        String settings = send(get("/api/settings"), null, 200);
+        assertThat((List<Integer>) JsonPath.read(settings, "$..labels[?(@.id==" + interview + ")].dayCount")).containsExactly(1);
+        send(delete("/api/labels/" + study + "?dayCount=1"), null, 200);
+        send(delete("/api/labels/" + interview + "?dayCount=1"), null, 200);
+        String left = send(get("/api/calendar?month=2026-12"), null, 200);
+        assertThat(number(left, "$.dayLabels[0].labelId")).isEqualTo(workout);
+        assertThat((List<?>) JsonPath.read(left, "$.dayLabels[*].extraLabelIds")).isEmpty();
+
+        // 기타와 함께 붙여도 되고, 본 그대로 지우면 모두 떨어진다
+        send(put(path), "{\"labelId\":-1,\"previousLabelId\":" + workout + ",\"customName\":\"독서\",\"customColor\":\"blue\","
+                + "\"extraLabelIds\":[" + workout + "]}", 200);
+        String custom = send(get("/api/calendar?month=2026-12"), null, 200);
+        String revision = JsonPath.read(custom, "$.dayLabels[0].customRevision");
+        send(delete(path + "?labelId=-1&extraLabelIds=" + workout + "&previousCustomRevision=" + revision), null, 204);
+        assertThat((List<?>) JsonPath.read(send(get("/api/calendar?month=2026-12"), null, 200), "$.dayLabels")).isEmpty();
+    }
+
+    @Test
     void scheduleWithoutLabelsCompletesWithoutSpoons() throws Exception {
         String done = complete(create("라벨 없음", ""), true);
         assertThat((Boolean) JsonPath.read(done, "$.schedule.completed")).isTrue();

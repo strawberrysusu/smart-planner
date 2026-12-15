@@ -238,13 +238,21 @@ public class CalendarService {
             }
         }
 
+        List<Long> extra = extraLabels(userId, labelId, request.extraLabelIds());
+        if (extra == null) {
+            return null;
+        }
         Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
+        List<Long> extraNow = found.map(DayLabel::getExtraLabelIds).orElse(List.of());
         long now = found.map(DayLabel::getLabelId).orElse(0L);
         // 일반 라벨만 같은 번호면 그대로 성공해요. 기타는 같은 -1이어도 내용이 바뀔 수 있어요.
-        if (!custom && now == labelId) {
+        if (!custom && now == labelId && (request.extraLabelIds() == null || extra.equals(extraNow))) {
             return found.orElseThrow();
         }
         if (request.previousLabelId() != null && now != request.previousLabelId()) {
+            throw dayLabelChanged();
+        }
+        if (request.previousExtraLabelIds() != null && !extraNow.equals(request.previousExtraLabelIds())) {
             throw dayLabelChanged();
         }
         DayLabel dayLabel = found.orElseGet(() -> new DayLabel(userId, date, labelId));
@@ -254,6 +262,7 @@ public class CalendarService {
         } else {
             dayLabel.changeLabel(labelId);
         }
+        dayLabel.changeExtraLabels(extra);
         return found.isPresent() ? dayLabel : dayLabelRepository.save(dayLabel);
     }
 
@@ -281,7 +290,8 @@ public class CalendarService {
     // 날짜의 라벨을 뗀다. shownLabelId = 화면이 그 날짜에 보던 라벨 번호.
     // 이미 없으면 아무것도 하지 않는다. 지금 붙은 라벨이 화면이 본 것과 다르면(다른 화면에서 바꿈) 그 라벨을 떼지 않고 409
     @Transactional
-    public void clearDayLabel(Long userId, LocalDate date, long shownLabelId, String previousCustomRevision) {
+    public void clearDayLabel(Long userId, LocalDate date, long shownLabelId, List<Long> shownExtraLabelIds,
+            String previousCustomRevision) {
         // 위 setDayLabel 과 같이 회원 줄을 먼저 잠그고, 그 날짜의 줄을 찾아요.
         lockUser(userId);
         Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
@@ -290,11 +300,26 @@ public class CalendarService {
             return;
         }
         // 화면이 본 라벨과 지금 붙은 라벨이 다르면 다른 화면에서 바꾼 거예요. 떼지 않고 409 로 알려요.
-        if (found.get().getLabelId() != shownLabelId) {
+        // 화면이 못 본 라벨이 함께 붙어 있으면 그것까지 지우지 않게 거절해요.
+        if (found.get().getLabelId() != shownLabelId || !found.get().getExtraLabelIds().equals(shownExtraLabelIds)) {
             throw dayLabelChanged();
         }
         checkCustomRevision(found.get(), previousCustomRevision);
         dayLabelRepository.delete(found.get());
+    }
+
+    // 함께 붙일 라벨 번호를 정리한다. 겹치는 번호와 대표 라벨은 뺀다.
+    // 내 라벨이 아닌 번호(그사이 지운 라벨 포함)나 날짜마다 이름이 다른 '기타'가 섞여 있으면 null
+    private List<Long> extraLabels(Long userId, long labelId, List<Long> wanted) {
+        if (wanted == null || wanted.isEmpty()) {
+            return List.of();
+        }
+        Set<Long> mine = labelRepository.findByUserIdOrderBySortOrderAsc(userId).stream()
+                .filter(label -> !"기타".equals(label.getName())).map(Label::getId).collect(Collectors.toSet());
+        if (!mine.containsAll(wanted)) {
+            return null;
+        }
+        return wanted.stream().distinct().filter(id -> id != labelId).toList();
     }
 
     private static void checkCustomRevision(DayLabel current, String previousCustomRevision) {
