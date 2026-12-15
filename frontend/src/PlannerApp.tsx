@@ -31,6 +31,8 @@ import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { MonthData, Schedule, Team, TeamMonth } from './types'
 import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
 // 아래 이름과 파일 이름을 나란히 보세요. MonthView는 월간, WeekTimeGrid는 주간, EventModal은 일정 입력 창이에요.
+import { ScopeDialog } from './review/OccurrenceScope'
+import { readSeries, selectedLabel, type ScopePrompt, type SeriesView, type OccurrenceScope } from './review/seriesActions'
 import { CalendarTools } from './review/CalendarTools'
 import { offerTrashUndo } from './review/trashUndo'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
@@ -274,6 +276,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 추가 시도 번호와 수정 전 판 번호처럼 다음 요청 때 쓸 정보에 알맞아요. editingEvent가 null이면 새 일정이에요.
   const [eventModalOpen, setEventModalOpen] = useState(false)
   const createAttempt = useRef<PendingRequest<unknown> | null>(null)
+  const [editingSeries, setEditingSeries] = useState<SeriesView | null>(null)
+  const [scopePrompt, setScopePrompt] = useState<ScopePrompt | null>(null)
+  const seriesAttempt = useRef<PendingRequest<unknown> | null>(null)
+  const opening = useRef(0)
+  function askScope(view: SeriesView, deleting: boolean) {
+    return new Promise<OccurrenceScope | null>(resolve => setScopePrompt({ view, deleting, resolve }))
+  }
   const editingRevision = useRef<number | null>(null)
   const [editingEvent, setEditingEvent] = useState<CalendarEvent | null>(null)
   const [duplicateFrom, setDuplicateFrom] = useState<CalendarEvent | null>(null)
@@ -637,7 +646,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 라벨 이름과 '비공개 일정' 같은 글자가 아래 계산 결과에 들어가요. 언어가 바뀌면 다시 계산하도록 대괄호 안에 함께 적어요.
   const { language } = useSettingsPreferences().preferences
   const personalCategories = useMemo<CalendarCategoryConfig[]>(
-    () => (personal?.labels ?? []).map(categoryFromLabel),
+    () => calendarLabels(personal).labels.map(categoryFromLabel),
     // oxlint-disable-next-line react-hooks/exhaustive-deps
     [personal, language]
   )
@@ -905,6 +914,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     // 팀 달력에서도 "팀 일정"을 따로 만들지 않고, 내 달력에 넣은 일정이 팀원에게 함께 보인다
     // 전에 저장하려던 내용과 판 번호를 비워 새 작성으로 시작해요. 검색어로 추가했다면 그 글자가 기본 제목이 돼요.
     createAttempt.current = null
+    opening.current++
+    setEditingSeries(null)
     editingRevision.current = null
     setEditingEvent(null)
     setSelectedEventId(null)
@@ -916,34 +927,29 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   // 수정은 내 달력에서만 해요. 여러 날 중 가운데 날을 눌러도 원본 ID로 기간 전체를 찾아야 해요.
-  const openEditModal = (event: CalendarEvent) => {
-    if (scope === 'team') {
-      // 팀 달력에서는 내 일정만 고칠 수 있다. 팀 카드 번호(t-내번호-일정번호)를 개인 번호(s-번호)로 바꾼다
-      const mine = myScheduleIdFromEvent(event.id)
-      if (mine === null) {
-        setToastMessage(tr('팀원의 일정은 고칠 수 없어요. 내 일정만 고칠 수 있어요.'))
-        return
-      }
-      const canonical = events.find((ev) => ev.id === event.id)
-      const saved = personal?.schedules.find((s) => s.id === mine)
-      if (!canonical || !saved) return
-      editingRevision.current = saved.revision
-      setDuplicateFrom(null)
-      setEditingEvent({ ...canonical, id: `s-${mine}` })
-      setModalDefaultDate(canonical.date)
-      setModalDefaultTitle('')
-      setEventModalOpen(true)
+  const openEditModal = async (event: CalendarEvent) => {
+    const id = scope === 'team' ? myScheduleIdFromEvent(event.id) : Number(event.id.replace(/^s-/, ''))
+    if (id === null) {
+      setToastMessage(tr('팀원의 일정은 고칠 수 없어요. 내 일정만 고칠 수 있어요.'))
       return
     }
-    // 색·메모가 붙은 화면용 원본과 서버에서 받은 원본을 각각 찾아요. 둘 중 하나라도 없으면 수정 창을 열지 않아요.
-    // 수정 시작 당시의 revision(판 번호)을 따로 적어 두면 다른 탭이 먼저 바꾼 내용을 그대로 덮어쓰지 않도록 서버가 비교할 수 있어요.
-    const canonical = events.find((ev) => ev.id === event.id)
-    const saved = personal?.schedules.find((s) => `s-${s.id}` === event.id)
-    if (!canonical || !saved) return
+    const saved = personal?.schedules.find(s => s.id === id)
+    if (!saved || !events.some(ev => ev.id === event.id)) return
+    const token = ++opening.current
+    const result = saved.recurring ? await readSeries(saved) : null
+    if (token !== opening.current) return
+    if (result && !result.view) {
+      setToastMessage(result.error)
+      await reloadAfterChange()
+      return
+    }
+    setEditingSeries(result?.view ?? null)
+    seriesAttempt.current = null
     editingRevision.current = saved.revision
     setDuplicateFrom(null)
-    setEditingEvent(canonical)
-    setModalDefaultDate(canonical.date)
+    const label = labelOn(choices.labels, choices.dayLabels, saved.date)
+    setEditingEvent(makeEvent(saved, label, String(me.id), {}, 's-' + id))
+    setModalDefaultDate(saved.date)
     setModalDefaultTitle('')
     setEventModalOpen(true)
   }
@@ -1090,7 +1096,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   // [중요] EventModal.tsx가 입력한 일정과 수정할 번호(있을 때만)를 넘겨요.
-  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false, other?: DayCustomization, repeat?: RepeatDraft): Promise<boolean | string> {
+  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false, other?: DayCustomization, repeat?: RepeatDraft): Promise<boolean | string | null> {
+    const series = existingId ? editingSeries : null
+    const range = series ? await askScope(series, false) : null
+    if (series && !range) return null
+    const occurrenceLabel = selectedLabel(dayLabelPicked, data.calendarId, other)
+    const rule = repeat && { ...repeat, occurrenceLabel }
     setBusy(true)
     setLoadError('')
     // payload는 서버에 보낼 내용을 묶은 객체예요. 화면용 색·아이콘은 보내지 않고 메모는 notes에서 memo로 이름을 맞춰요.
@@ -1103,13 +1114,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
     }
     // 추가 요청의 답을 받지 못해 똑같은 내용을 다시 보낼 때는 requestIds.ts가 같은 요청 번호를 돌려줘요. 중복 저장을 막기 위한 번호예요.
-    if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat })
+    if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat: rule })
     // 수정이라면 's-17'에서 17을 꺼내 PUT과 판 번호를 보내요. 새 일정은 POST와 요청 번호를 보내요.
     // 예를 들어 '치과 예약' 추가는 자바의 CalendarController.createSchedule로 이어져요. 주소 /api/schedules/range를 검색해 보세요.
-    const result = existingId
+    const edit = series && { scope: range, version: series.version, occurrenceLabel, schedule: { ...payload, revision: editingRevision.current } }
+    if (edit) seriesAttempt.current = pendingRequest(seriesAttempt.current, edit)
+    const result = edit && series
+      ? await api<Schedule>('PUT', `/api/calendar/repeat/${series.schedule.id}/edit`, { ...edit, requestId: seriesAttempt.current!.requestId })
+      : existingId
       ? await api<Schedule>('PUT', `/api/schedules/range/${Number(existingId.replace(/^s-/, ''))}`, { ...payload, revision: editingRevision.current })
       : repeat ? await api<Schedule>('POST', '/api/schedules/series', {
-          schedule: { ...payload, requestId: createAttempt.current!.requestId }, repeat,
+          schedule: { ...payload, requestId: createAttempt.current!.requestId }, repeat: rule,
         })
       : await api<Schedule>('POST', '/api/schedules/range', {
           ...payload, requestId: createAttempt.current!.requestId, preventDuplicate: !duplicateFrom,
@@ -1121,7 +1136,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         await reloadAfterChange()
         return result.message
       }
-      if (result.code === 'SCHEDULE_CHANGED') await reloadAfterChange()
+      if (result.code === 'SCHEDULE_CHANGED' || result.status === 409) await reloadAfterChange()
+      if (series) return result.message || tr('요청을 완료하지 못했습니다.')
       setToastMessage(result.message)
       return false
     }
@@ -1132,7 +1148,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     // 일정 색상/메모만 고치면 날짜 라벨에는 쓰지 않는다.
     // 사용자가 시작일 라벨을 직접 골랐고 현재와 다르면 두 번째 요청을 보내요. 일정이 먼저 저장됐으므로
     // 이 작업만 실패했다면 '일정은 저장했지만…'이라고 안내해요. 앞선 일정 추가를 다시 보내면 중복될 수 있어요.
-    if (dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
+    if (!series && !repeat && dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
       const current = choices.dayLabels.find(d => d.date === data.date)
       const id = Number(data.calendarId)
       const changed = other
@@ -1149,7 +1165,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     navigate({ date: existingId && eventSliceOnDay({ ...data, id: existingId }, selectedDate) ? selectedDate : data.date }, 'replace')
     setSelectedEventId(scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`)
     setRightPanelOpen(true)
-    if (scope === 'team') {
+    if (series) {
+      setToastMessage(tr('{0}회 변경했습니다.', range === 'ALL' ? series.count : range === 'FOLLOWING' ? series.following : 1))
+    } else if (scope === 'team') {
       setToastMessage(
         labelWarning ||
           (existingId ? tr('일정을 저장했어요. 팀 달력에도 반영돼요.') : tr('팀 달력에 함께 보이도록 내 일정으로 추가했어요.'))
@@ -1182,6 +1200,33 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setToastMessage(tr('일정을 찾지 못했어요.'))
       return
     }
+    if (original.recurring) {
+      const token = ++opening.current
+      const info = await readSeries(original)
+      if (token !== opening.current) return
+      if (!info.view) {
+        setToastMessage(info.error)
+        await reloadAfterChange()
+        return
+      }
+      const choice = await askScope(info.view, true)
+      if (!choice) return
+      setBusy(true)
+      const result = await api<{ affected: number }>('PUT', '/api/calendar/repeat/' + id, {
+        requestId: newRequestId(), version: info.view.version, scope: choice, action: 'DELETE',
+      })
+      setBusy(false)
+      if (!result.ok || !result.data) {
+        setToastMessage(result.message)
+      } else {
+        setSelectedEventId(null)
+        if (!isDesktop) setRightPanelOpen(false)
+        if (result.data.affected === 1) offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() }, original)
+        else setToastMessage(tr('{0}건을 휴지통으로 옮겼어요. 30일 동안 하나씩 복원할 수 있어요.', result.data.affected))
+      }
+      await reloadAfterChange()
+      return
+    }
     // 여러 날에 걸치면 전 기간이 영향을 받는다고 알려요. 취소하면 여기서 끝나요.
     // 삭제도 판 번호를 보내 오래된 화면에서 지우는 실수를 막아요.
     const period = original.endDate && original.endDate !== original.date ? tr(' ({0} ~ {1}) 전체', original.date, original.endDate) : ''
@@ -1196,6 +1241,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return
     }
     setSelectedEventId(null)
+    if (!isDesktop) setRightPanelOpen(false)
     // 휴지통에 들어가며 판 번호도 하나 올라가요. 되돌리기에 성공하면 이때 넘긴 함수가 다시 읽기 신호를 보내요.
     offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() }, original)
     await reloadAfterChange()
@@ -1899,7 +1945,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           <InspectorDrawer
             isDesktop={isDesktop}
             desktopHeading={desktopHeading}
-            overlayOpen={Boolean(eventPopup || eventModalOpen || searchOpen || toolsOpen || featurePanel)}
+            overlayOpen={Boolean(eventPopup || eventModalOpen || scopePrompt || searchOpen || toolsOpen || featurePanel)}
             readOnly={scope === 'team'}
             selectedDate={selectedDate}
             dayEvents={selectedDayEvents}
@@ -2048,7 +2094,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       )}
 
       {/* 일정 저장의 연결점이에요. 창에서 onSave를 호출하면 이 파일의 handleSaveEvent가 실행돼요. */}
+      {scopePrompt && <ScopeDialog prompt={scopePrompt} onClose={choice => {
+        setScopePrompt(null)
+        scopePrompt.resolve(choice)
+      }} />}
       <EventModal
+        isRecurring={Boolean(editingSeries)}
         isOpen={eventModalOpen}
         initialEvent={editingEvent}
         duplicateFrom={duplicateFrom}

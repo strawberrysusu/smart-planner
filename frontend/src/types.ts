@@ -30,6 +30,8 @@ export type DayLabel = {
   customRevision?: string | null
 }
 
+export type OccurrenceLabel = { labelId: number; customName: string; customColor: string }
+
 // 내 일정 하나. startTime, endTime = "09:30". endTime 은 없을 수 있다.
 // remindMinutes = 시작 몇 분 전에 알릴지 (null = 알림 없음), privateToMe = "나만 보기" 일정인지,
 // revision = 판 번호. 고치기·지우기 때 그대로 돌려보낸다 (그사이 다른 화면에서 바뀌었으면 서버가 409 로 막는다)
@@ -45,6 +47,8 @@ export type ScheduleDetails = {
 // &로 연결했으므로 위 상세 항목도 가질 수 있고 아래의 공통 일정 정보도 있어야 해요.
 // id는 어느 일정인지, revision은 어느 시점의 내용인지 가리켜요. 제목을 바꾸면 같은 id의 판 번호가 올라가요.
 export type Schedule = ScheduleDetails & {
+  recurring?: boolean
+  occurrenceLabel?: OccurrenceLabel | null
   id: number
   date: string
   endDate?: string | null

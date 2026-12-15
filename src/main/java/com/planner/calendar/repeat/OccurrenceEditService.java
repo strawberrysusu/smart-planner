@@ -1,0 +1,129 @@
+package com.planner.calendar.repeat;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.Objects;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.planner.calendar.CalendarController;
+import com.planner.calendar.CalendarResponses.ScheduleRequest;
+import com.planner.calendar.CalendarResponses.ScheduleResponse;
+import com.planner.calendar.CalendarService;
+import com.planner.calendar.CalendarService.ScheduleInput;
+import com.planner.calendar.DateTexts;
+import com.planner.calendar.Schedule;
+import com.planner.calendar.repeat.RepeatService.Scope;
+
+@Service
+class OccurrenceEditService {
+    record Edit(String requestId, String version, Scope scope, ScheduleRequest schedule,
+                Schedule.OccurrenceLabel occurrenceLabel) {}
+    private record Update(Long id, long revision, ScheduleInput input) {}
+
+    private final RepeatService repeats;
+    private final CalendarService calendar;
+
+    OccurrenceEditService(RepeatService repeats, CalendarService calendar) {
+        this.repeats = repeats;
+        this.calendar = calendar;
+    }
+
+    @Transactional
+    public ScheduleResponse edit(Long owner, Long id, Edit edit) {
+        var user = repeats.lock(owner, edit.requestId());
+        var request = edit.schedule();
+        if (edit.scope() == null || request == null || request.revision() == null || request.privateToMe() == null) {
+            throw RepeatRule.bad("적용 범위와 일정 정보를 다시 확인해 주세요.");
+        }
+        String fingerprint = fingerprint(id, edit);
+        if (repeats.earlier(owner, edit.requestId(), fingerprint) != null) {
+            return repeats.view(owner, id).schedule();
+        }
+        var state = repeats.load(owner, id, true);
+        Schedule pivot = state.selected();
+        if (state.slots().isEmpty() || !state.view().version().equals(edit.version())
+                || pivot.getRevision() != request.revision()) {
+            throw RepeatService.conflict();
+        }
+        String error = CalendarController.validate(request);
+        if (error != null) throw RepeatRule.bad(error);
+        var input = CalendarController.inputOf(request, request.privateToMe());
+        var label = edit.occurrenceLabel() == null ? null : calendar.resolveOccurrenceLabel(owner, edit.occurrenceLabel());
+        long delta = ChronoUnit.DAYS.between(pivot.getScheduleDate(), input.date());
+        var updates = new ArrayList<Update>();
+        for (var slot : state.slots()) {
+            Schedule row = slot.schedule;
+            if (edit.scope() == Scope.THIS && !id.equals(row.getId())) continue;
+            if (edit.scope() == Scope.FOLLOWING && slot.slotDate.isBefore(state.view().originalDate())) continue;
+            updates.add(new Update(row.getId(), row.getRevision(), merge(row, pivot, input, delta)));
+        }
+        if (delta != 0) {
+            Comparator<Update> byDate = Comparator.comparing(u -> u.input().date());
+            updates.sort(delta > 0 ? byDate.reversed() : byDate);
+        }
+        for (Update update : updates) {
+            var saved = calendar.updateSchedule(owner, update.id(), update.revision(), update.input());
+            if (edit.occurrenceLabel() != null) saved.setOccurrenceLabel(label);
+        }
+        repeats.finish(user, edit.requestId(), fingerprint, updates.size());
+        return ScheduleResponse.from(pivot, true);
+    }
+
+    private static String fingerprint(Long id, Edit edit) {
+        var r = edit.schedule();
+        var label = edit.occurrenceLabel();
+        return RepeatService.digest("edit", id, edit.version(), edit.scope(), r.date(), r.endDate(), r.startTime(),
+                r.endTime(), r.title(), r.remindMinutes(), r.privateToMe(), r.revision(), r.requestId(), r.memo(),
+                r.memoShared(), r.address(), r.meetingUrl(), r.eventColor(), r.preventDuplicate(),
+                label == null ? null : RepeatService.digest(label.labelId(), label.customName(), label.customColor()));
+    }
+
+    private static ScheduleInput merge(Schedule row, Schedule pivot, ScheduleInput input, long delta) {
+        LocalDate day = row.getScheduleDate().plusDays(delta);
+        if (DateTexts.parseDate(day.toString()) == null) throw RepeatRule.bad("옮긴 날짜가 지원 범위를 벗어납니다.");
+        boolean toggleAllDay = allDay(pivot.getStartTime(), pivot.getEndTime()) != allDay(input.startTime(), input.endTime());
+        LocalTime start = toggleAllDay ? input.startTime() : choose(row.getStartTime(), pivot.getStartTime(), input.startTime());
+        LocalTime end = toggleAllDay ? input.endTime() : choose(row.getEndTime(), pivot.getEndTime(), input.endTime());
+        LocalDate endDay = row.getEndDate() == null ? null : row.getEndDate().plusDays(delta);
+        if (input.endDate() != null) {
+            long span = ChronoUnit.DAYS.between(input.date(), input.endDate());
+            boolean clearEnd = pivot.getEndTime() != null && input.endTime() == null;
+            boolean timeChanged = !start.equals(row.getStartTime()) || !Objects.equals(end, row.getEndTime());
+            if (span != spanOf(pivot) || toggleAllDay || clearEnd) {
+                endDay = day.plusDays(span);
+            } else if (endDay == null && timeChanged) {
+                endDay = day.plusDays(spanOf(row));
+            }
+        }
+        var details = input.details();
+        var patch = new Schedule.Details(changed(pivot.getMemo(), details.memo()),
+                Objects.equals(pivot.isMemoShared(), details.memoShared()) ? null : details.memoShared(),
+                changed(pivot.getAddress(), details.address()), changed(pivot.getMeetingUrl(), details.meetingUrl()),
+                changed(pivot.getEventColor(), details.eventColor()));
+        return new ScheduleInput(day, endDay, start, end, choose(row.getTitle(), pivot.getTitle(), input.title()),
+                choose(row.getRemindMinutes(), pivot.getRemindMinutes(), input.remindMinutes()),
+                choose(row.isPrivateToMe(), pivot.isPrivateToMe(), input.privateToMe()), patch);
+    }
+
+    private static long spanOf(Schedule row) {
+        if (row.getEndDate() != null) return ChronoUnit.DAYS.between(row.getScheduleDate(), row.getEndDate());
+        return row.getEndTime() != null && row.getEndTime().isBefore(row.getStartTime()) ? 1 : 0;
+    }
+
+    private static boolean allDay(LocalTime start, LocalTime end) {
+        return LocalTime.MIDNIGHT.equals(start) && LocalTime.of(23, 59).equals(end);
+    }
+
+    private static <T> T choose(T current, T previous, T requested) {
+        return Objects.equals(previous, requested) ? current : requested;
+    }
+
+    private static String changed(String previous, String requested) {
+        return Objects.toString(previous, "").equals(requested) ? null : requested;
+    }
+}

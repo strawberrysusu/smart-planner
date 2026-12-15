@@ -13,6 +13,8 @@
 // export로 공개하면 다른 파일에서 import type으로 가져와 코드가 맞는지 검사할 수 있어요.
 // 이 선언만으로 데이터가 만들어지거나 서버가 보낸 값이 실행 중에 검증되지는 않아요.
 
+import type { OccurrenceLabel } from '../../types.ts';
+
 // 집중, 협업, 회복 중 하나예요. 이 분류에 따라 예상 에너지 계산법이 달라져요.
 export type EnergyLayer = 'focus' | 'collab' | 'recovery';
 
@@ -55,7 +57,7 @@ export interface CalendarEvent {
   layer: EnergyLayer;
   // 어떤 날짜 라벨로 분류할지 나타내요. 라벨을 달지 않은 경우 'none'도 가능해요.
   calendarId?: CalendarCategory;
-  // 개인 일정의 시작 날짜에 붙은 이름표예요. 일정 제목과 개별 일정 색은 그대로 둬요.
+  occurrenceLabel?: OccurrenceLabel | null;
   customLabelName?: string;
   customLabelColor?: string;
   // 그림에 칠할 색의 이름이에요. 일정 한 건의 색을 따로 고르면 같은 날짜라도 달라져요.

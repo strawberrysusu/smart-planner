@@ -123,7 +123,7 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
         <p>{tr('{0} {1} · 최초 종료일 {2} · 남은 일정 {3}건', tr(freqNames[view.frequency]), view.weekdays && view.weekdays.split(',').map(n=>weekdayLabel(Number(n) % 7)).join('·'), view.until, view.count)}</p>
         <p>{tr('각 회차는 개별 일정으로 저장됩니다. 주기·요일·종료일 자체를 다시 계산하거나 자동 연장하지 않습니다.')}</p>
         <label>{tr('적용 범위 ')}<select className={field} value={scope} onChange={e=>{ setScope(e.target.value as Scope); setConfirm(false) }}>
-          {Object.entries(scopeNames).map(([v,n])=><option key={v} value={v}>{v==='THIS' ? tr('이 일정만') : v==='FOLLOWING' ? tr('이 일정과 이후 일정 모두') : tr(n)}</option>)}</select></label>
+          {Object.keys(scopeNames).map(v=><option key={v} value={v}>{v==='THIS' ? tr('이 일정만') : v==='FOLLOWING' ? tr('이 일정과 이후 모든 일정') : tr('반복 전체')}</option>)}</select></label>
         <p>{tr('{0}: {1}건에 적용합니다. ‘이번부터’는 이동 전 회차 순서({2})를 따릅니다.', tr(scopeNames[scope]), count, view.originalDate)}</p>
         <div className="flex flex-wrap gap-2"><label>{tr('새 제목 ')}<input className={field} value={title} placeholder={tr('기존 제목 유지')} onChange={e=>setTitle(e.target.value)} /></label>
           <label>{tr('선택 회차의 새 날짜 ')}<input type="date" className={field} value={date} onChange={e=>setDate(e.target.value)} /></label>
