@@ -13,7 +13,7 @@
   gap: 10px;
   min-height: 44px;
   padding: 8px 12px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--text);
   text-align: left;
   cursor: pointer;
@@ -28,7 +28,7 @@
 
 .language-arrow {
   margin-left: auto;
-  font-size: 20px;
+  font-size: 1.25rem;
   transition: transform 150ms;
 }
 
@@ -69,14 +69,14 @@
 }
 
 .language-option small {
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 400;
   color: var(--text-sub);
 }
 
 .language-check {
   margin-left: auto;
-  font-size: 20px;
+  font-size: 1.25rem;
 }
 
 /* 흰 바탕 국기(한국·일본)의 가장자리가 보이게 얇은 테두리를 둘러요. */

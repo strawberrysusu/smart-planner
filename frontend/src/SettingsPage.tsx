@@ -15,7 +15,7 @@
 
 // 컴포넌트는 화면 일부를 그리는 함수예요. import로 다른 화면과 도구를 가져오고,
 // type이 붙은 이름은 어떤 칸에 어떤 값을 넣을 수 있는지 검사하는 데 써요.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api, type User } from './api'
 import SettingsReauth from './SettingsReauth'
 import { clearSettingsProof, hasSettingsProof } from './settingsProof'
@@ -24,12 +24,14 @@ import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
 import GoogleAuth from './GoogleAuth'
 import InterviewPage from './InterviewPage'
+import { canLeavePage } from './leaveGuard'
 import { settingsText } from './settingsI18n'
 import { useSettingsPreferences } from './settingsPreferences'
 import { useNicknameInput } from './useNicknameInput'
 import { prepareVocaLogin } from './vocaLogin'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
+import BackLink from './ui/components/BackLink'
 import { tr, trPreset } from './i18n'
 
 // 설정에서 바꾸는 회원 정보의 칸
@@ -47,10 +49,91 @@ type Props = {
 type SettingsMenuProps = Props & {
   onLogout: () => void
   vocaUrl: string
+  /** 'modal'이면 달력 위에 뜨는 가운데 창으로 그려요. */
+  variant?: 'page' | 'modal'
+  /** 처음 보여 줄 화면이에요. 사용자 아이콘에서 열면 계정 설정부터 보여 줘요. */
+  initialView?: 'menu' | 'account'
 }
 
-function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuProps) {
-  const [view, setView] = useState<'menu' | 'account' | 'interview' | 'verify' | 'expired'>('menu')
+// 설정 목록의 한 줄은 달력의 다른 카드와 같은 표면 단계와 둥근 테두리를 써요.
+const SETTINGS_ROW_BASE = 'settings-row flex w-full min-h-14 items-center gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-4 py-3 text-left transition-colors hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:hover:bg-dark-surface-container-high'
+const SETTINGS_ROW = `${SETTINGS_ROW_BASE} text-light-on-surface dark:text-dark-on-surface`
+const SETTINGS_LOGOUT_ROW = `${SETTINGS_ROW_BASE} text-light-error hover:bg-light-error/5 dark:text-dark-error dark:hover:bg-dark-error/10`
+const SETTINGS_GROUP_TITLE = 'px-1 font-label text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant'
+const SETTINGS_ROW_ICON = 'material-symbols-outlined shrink-0 text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant'
+
+// 사용자 아이콘을 눌러 연 설정 창이에요. 다른 모달과 같은 가운데 정렬·둥근 모서리·
+// 닫기 버튼을 두고, 긴 설정 목록은 창 안에서만 스크롤해요.
+function SettingsModalShell({
+  title,
+  subtitle,
+  onBack,
+  onClose,
+  children,
+}: {
+  title: string
+  subtitle?: string
+  onBack?: () => void
+  onClose: () => void
+  children: ReactNode
+}) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  const onCloseRef = useRef(onClose)
+  const onBackRef = useRef(onBack)
+  useEffect(() => {
+    onCloseRef.current = onClose
+    onBackRef.current = onBack
+  }, [onClose, onBack])
+  useEffect(() => {
+    closeRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        // 하위 화면이면 Escape는 한 단계만 뒤로 가요. 설정 첫 화면이면 창을 닫아요.
+        ;(onBackRef.current ?? onCloseRef.current)()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const iconButton = 'inline-flex size-8 shrink-0 items-center justify-center rounded-full text-light-on-surface-variant hover:bg-light-surface-container-high dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-high'
+
+  return (
+    <div
+      onClick={onClose}
+      className="fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-center justify-center p-4 animate-backdrop-enter"
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="w-full max-w-2xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl flex flex-col max-h-[90vh] animate-modal-enter"
+      >
+        <header className="flex items-start gap-3 border-b border-light-outline-variant dark:border-dark-outline-variant px-5 py-4 shrink-0">
+          <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+            {/* 뒤로 가기는 제목 첫 글자 위(왼쪽)에 놓아 다른 중첩 화면과 같은 자리를 써요. */}
+            {onBack && <BackLink onClick={onBack} label="뒤로" />}
+            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">{title}</h2>
+            {subtitle && (
+              <p className="mt-0.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{subtitle}</p>
+            )}
+          </div>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="닫기" className={`mt-0.5 ${iconButton}`}>
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu' }: SettingsMenuProps) {
+  const direct = initialView === 'account'
+  const [view, setView] = useState<'menu' | 'account' | 'interview' | 'verify' | 'expired'>(() =>
+    direct && !hasSettingsProof() ? 'verify' : initialView)
   const [passwordChanged, setPasswordChanged] = useState(false)
   const accountButton = useRef<HTMLButtonElement>(null)
 
@@ -72,92 +155,122 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl }: SettingsMenuPro
     setPasswordChanged(true)
     setView('menu')
   }
-
   const backToSettings = () => setView('menu')
   // 언어 선택은 이 화면 위쪽의 CalendarPreferences가 바꿔요. 같은 값을 여기서도 읽어
   // 제목·계정·학습 같은 바깥 문장을 그 언어로 그려요.
   const { preferences } = useSettingsPreferences()
   const t = settingsText(preferences.language)
+  const inModal = variant === 'modal'
 
-  if (view === 'account') {
-    return <AccountSettings onMeChange={onMeChange} onBack={backToSettings} onPasswordSaved={passwordSaved} />
+  const notice = passwordChanged && (
+    <p className="notice-box" role="status">{tr('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.')}</p>
+  )
+  const verification = (view === 'verify' || view === 'expired') && (
+    <SettingsReauth
+      expired={view === 'expired'}
+      onSuccess={() => setView('account')}
+      onCancel={() => {
+        if (direct) return onBack()
+        backToSettings()
+        accountButton.current?.focus()
+      }}
+    />
+  )
+  if (direct && verification) return verification
+  if (direct && passwordChanged) {
+    return <SettingsModalShell title={t.accountTitle} onClose={onBack}>{notice}</SettingsModalShell>
   }
-  if (view === 'interview') return <InterviewPage onBack={backToSettings} backLabel={t.backLabel} />
+  if (view === 'account') {
+    const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal} onPasswordSaved={passwordSaved} />
+    // 설정 목록에서 들어온 경우에만 목록으로 돌아가는 뒤로 가기를 보여 줘요.
+    // 사용자 아이콘에서 바로 연 계정 설정 창은 닫기(X)만 있어요.
+    const canGoBackToMenu = initialView === 'menu'
+    return inModal
+      ? <SettingsModalShell title={t.accountTitle} onBack={canGoBackToMenu ? backToSettings : undefined} onClose={onBack}>{account}</SettingsModalShell>
+      : account
+  }
+  if (view === 'interview') {
+    // 답을 쓰거나 시간을 재는 중이면 창을 닫거나 뒤로 가기 전에 InterviewPage의 확인을 거쳐요.
+    const leaveInterview = () => canLeavePage() && backToSettings()
+    const closeSettings = () => {
+      if (canLeavePage()) onBack()
+    }
+    const interview = <InterviewPage onBack={backToSettings} backLabel={t.backLabel} embedded={inModal} />
+    return inModal
+      ? <SettingsModalShell title={t.interview} onBack={leaveInterview} onClose={closeSettings}>{interview}</SettingsModalShell>
+      : interview
+  }
 
-  return (
-    <section className="settings-menu" aria-labelledby="settings-title">
-      <header className="settings-hero">
-        <button type="button" autoFocus={!passwordChanged} className="back-link" onClick={onBack}>
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 12H5M11 18l-6-6 6-6"></path>
-          </svg>
-          {t.backLabel}
-        </button>
-        <p className="settings-eyebrow">{t.eyebrow}</p>
-        <h1 id="settings-title">{t.title}</h1>
-        <p className="settings-lead">{t.lead}</p>
-      </header>
+  const menu = (
+    <section
+      className="settings-menu flex w-full flex-col gap-3"
+      aria-labelledby={inModal ? undefined : 'settings-title'}
+      aria-label={inModal ? t.title : undefined}
+    >
+      {!inModal && (
+        <header className="settings-hero">
+          <BackLink onClick={onBack} label={t.backLabel} autoFocus={!passwordChanged} />
+          <p className="settings-eyebrow">{t.eyebrow}</p>
+          <h1 id="settings-title">{t.title}</h1>
+          <p className="settings-lead">{t.lead}</p>
+        </header>
+      )}
 
       {/* 언어·달력·알림·접근성은 한 칸씩 고르면 이 브라우저에 바로 저장돼요. */}
       <CalendarPreferences />
 
-      <h2 id="account-title" className="settings-group-title">
+      <h2 id="account-title" className={SETTINGS_GROUP_TITLE}>
         {t.accountGroup}
       </h2>
-      {passwordChanged && (
-        <p className="notice-box" role="status">{tr('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.')}</p>
-      )}
-      <button ref={accountButton} type="button" className="settings-row" autoFocus={passwordChanged} onClick={openAccount}>
-        <span className="material-symbols-outlined" aria-hidden="true">manage_accounts</span>
-        <span className="settings-row-body">
-          {t.accountTitle}<small>{t.accountHint}</small>
+      {notice}
+      <button ref={accountButton} type="button" className={SETTINGS_ROW} autoFocus={passwordChanged} onClick={openAccount}>
+        <span className={SETTINGS_ROW_ICON} aria-hidden="true">manage_accounts</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="font-body text-body-md font-medium">{t.accountTitle}</span>
+          <small className="mt-0.5 font-body text-body-sm font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {t.accountHint}
+          </small>
         </span>
-        <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
       </button>
 
-      {(view === 'verify' || view === 'expired') && (
-        <SettingsReauth
-          expired={view === 'expired'}
-          onSuccess={() => setView('account')}
-          onCancel={() => {
-            backToSettings()
-            accountButton.current?.focus()
-          }}
-        />
-      )}
-
-      <h2 id="learning-title" className="settings-group-title">
+      {verification}
+      <h2 id="learning-title" className={SETTINGS_GROUP_TITLE}>
         {t.learningGroup}
       </h2>
-      <nav aria-labelledby="learning-title" className="settings-link-list">
-        <button type="button" className="settings-row" onClick={() => setView('interview')}>
-          <span className="material-symbols-outlined" aria-hidden="true">record_voice_over</span>
-          <span className="settings-row-body">{t.interview}</span>
-          <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+      <nav aria-labelledby="learning-title" className="flex flex-col gap-2">
+        <button type="button" className={SETTINGS_ROW} onClick={() => setView('interview')}>
+          <span className={SETTINGS_ROW_ICON} aria-hidden="true">record_voice_over</span>
+          <span className="min-w-0 font-body text-body-md font-medium">{t.interview}</span>
+          <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
         </button>
         {vocaUrl && (
-          <a className="settings-row" href={vocaUrl} onClick={prepareVocaLogin} onAuxClick={prepareVocaLogin} target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
-            <span className="material-symbols-outlined" aria-hidden="true">menu_book</span>
-            <span className="settings-row-body">{t.vocabulary}</span>
-            <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+          <a className={SETTINGS_ROW} href={vocaUrl} onClick={prepareVocaLogin} onAuxClick={prepareVocaLogin} target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
+            <span className={SETTINGS_ROW_ICON} aria-hidden="true">menu_book</span>
+            <span className="min-w-0 font-body text-body-md font-medium">{t.vocabulary}</span>
+            <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">open_in_new</span>
           </a>
         )}
-        <a className="settings-row" href="/java-practice.html" target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
-          <span className="material-symbols-outlined" aria-hidden="true">code</span>
-          <span className="settings-row-body">{t.java}</span>
-          <span className="material-symbols-outlined" aria-hidden="true">open_in_new</span>
+        <a className={SETTINGS_ROW} href="/java-practice.html" target="_blank" rel="noopener noreferrer" title={t.openInNewTab}>
+          <span className={SETTINGS_ROW_ICON} aria-hidden="true">code</span>
+          <span className="min-w-0 font-body text-body-md font-medium">{t.java}</span>
+          <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">open_in_new</span>
         </a>
       </nav>
 
-      <button type="button" className="settings-row settings-logout" onClick={onLogout}>
-        <span className="material-symbols-outlined" aria-hidden="true">logout</span>
-        <span className="settings-row-body">{t.logout}</span>
+      <button type="button" className={SETTINGS_LOGOUT_ROW} onClick={onLogout}>
+        <span className="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">logout</span>
+        <span className="min-w-0 font-body text-body-md font-medium">{t.logout}</span>
       </button>
     </section>
   )
+
+  return inModal
+    ? <SettingsModalShell title={t.title} subtitle={t.lead} onClose={onBack}>{menu}</SettingsModalShell>
+    : menu
 }
 
-function AccountSettings({ onMeChange, onBack, onPasswordSaved }: Props & { onPasswordSaved: () => void }) {
+function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false }: Props & { embedded?: boolean; onPasswordSaved: () => void }) {
   // 계정 입력 화면은 아직 한국어 폼을 써요. 고른 언어가 한국어가 아니면 그 사실을 위에서 알려 줘요.
   const { preferences } = useSettingsPreferences()
   const t = settingsText(preferences.language)
@@ -234,17 +347,14 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved }: Props & { onPa
   // GoogleAuth의 purpose="link"는 지금 로그인한 플래너 회원에게 Google 계정을 연결하는 모드예요.
   return (
     <>
-      <div className="page-head">
-        <div className="page-head-stack">
-          <button type="button" autoFocus className="back-link" onClick={onBack}>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 12H5M11 18l-6-6 6-6"></path>
-            </svg>
-            {t.backLabel}
-          </button>
-          <h1>{t.accountTitle}</h1>
+      {!embedded && (
+        <div className="page-head">
+          <div className="page-head-stack">
+            <BackLink onClick={onBack} label={t.backLabel} autoFocus />
+            <h1>{t.accountTitle}</h1>
+          </div>
         </div>
-      </div>
+      )}
 
 
       {loadError !== '' && (

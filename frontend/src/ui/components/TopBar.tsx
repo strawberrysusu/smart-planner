@@ -363,7 +363,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     style={{ width: `${weeklyPercent}%` }}
                   />
                 </div>
-                <div className="flex items-center justify-between font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                <div className="flex items-center justify-between font-mono text-[0.6563rem] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                   <span>0</span>
                   <span className="text-light-tertiary dark:text-dark-tertiary font-medium">
                     {tr('권장 구간 {0}~{1}', formattedIdealMin, formattedIdealMax)}
@@ -627,7 +627,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </button>
 
-        {/* 프로필 한 글자를 누르면 하루 목표와 설정 등을 볼 수 있는 창이 열려요. */}
+        {/* 프로필 한 글자를 누르면 하루 목표와 계정 설정 등을 볼 수 있는 창이 열려요. */}
         <button
           type="button"
           onClick={onOpenProfile}

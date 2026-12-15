@@ -78,8 +78,8 @@ import type {
 } from './ui/types/calendar'
 import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatMonthDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
 import { restAfter } from './ui/utils/restBuffer'
+import { updatePreference, useResolvedAppearance, useSettingsPreferences } from './settingsPreferences'
 import { inAllLanguages, tr, trPreset } from './i18n'
-import { useSettingsPreferences } from './settingsPreferences'
 
 function LoadingScreen() {
   return <p data-loading-screen role="status">{tr('확인 중...')}</p>
@@ -157,7 +157,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const localSavePending = useRef(false)
   // 주소창의 /calendar·/task/ 와 ?month=·?week=·?day=·?agenda=·?search= 를 화면 상태의 기준으로 삼아요.
   // 보기 방식·선택 날짜·검색 창은 이 값에서 꺼내 쓰고, 바뀔 때는 navigate가 주소와 함께 맞춰요.
-  // 사이드 메뉴(팀·설정·목표 등)는 주소에 넣지 않고 이 화면 안에서만 열어요.
+  // 사이드 메뉴(팀·목표 등)는 주소에 넣지 않고 이 화면 안에서만 열어요.
   const [route, setRoute] = useState<PlannerRoute>(() => readPlannerRoute())
   const routeRef = useRef(route)
   routeRef.current = route
@@ -261,7 +261,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const menuButton = useRef<HTMLButtonElement>(null)
   const drawerCloseButton = useRef<HTMLButtonElement>(null)
   const wasDrawerOpen = useRef(false)
-  const settingsOpener = useRef<HTMLElement | null>(null)
+  const panelOpener = useRef<HTMLElement | null>(null)
   const [{ id: selectedEventId, fromSearch }, setEventSelection] = useState<{ id: string | null; fromSearch: boolean }>({ id: null, fromSearch: false })
   const setSelectedEventId = (id: string | null, fromSearch = false) => setEventSelection({ id, fromSearch })
 
@@ -300,6 +300,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 프로필, 일정 도구, 부가 기능 창이 열렸는지 구분해요.
   // 검색 창은 위의 route.search로 열림/닫힘을 정해요.
   const [profileOpen, setProfileOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [featurePanel, setFeaturePanel] = useState<FeaturePanel>(null)
 
@@ -340,7 +341,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 같은 브라우저에서도 계정별로 할 일, 고정 메모, 보기 설정을 따로 불러와요.
   const walkAdded = initial.walkAdded // 이전 저장 형식 호환용. 달력에는 날짜별 실제 일정만 사용해요.
   const [dailyCapacity, setDailyCapacity] = useState(initial.dailyCapacity)
-  const [isDark, setIsDark] = useState(initial.isDark)
+  // 설정 화면의 화면 모드(기기 설정·라이트·다크)를 달력의 테마와 같은 값으로 써요.
+  const isDark = useResolvedAppearance() === 'dark'
+  // 한 주가 시작하는 요일도 설정 화면의 값을 그대로 따라요.
+  const { preferences } = useSettingsPreferences()
+  const weekStartsOn = preferences.weekStartsOn
+  const toggleTheme = () => {
+    updatePreference('appearance', isDark ? 'light' : 'dark')
+  }
   const [showHolidays, setShowHolidays] = useState(initial.showHolidays)
   // 접속 IP 의 나라 공휴일을 서버에서 받아 와요. 서버 답이 도착하면 이 고리가 화면을 다시 그려요.
   // 보이는 해가 바뀌면 그 해의 앞뒤 1년까지 이어서 받아요. 로그인 직후에는 IP 가 바뀌었을 수 있어 새로 확인해요.
@@ -359,7 +367,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   // '2026-12-12' 중 앞 일곱 글자인 '2026-12'를 뽑아요. 같은 달 안에서 날짜만 바꿀 때는 월 값이 같아요.
   const month = selectedDate.slice(0, 7)
-  const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate])
+  const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
   const { language, timeZone } = useSettingsPreferences().preferences
   const edge = useMemo(() => displayEdge(viewMode === 'week' ? weekDates : null, month,
     timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [weekDates, month, viewMode, timeZone])
@@ -576,12 +584,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [tasksReady, tasksFromServer, tasks, todayIso])
 
-  // 문서 맨 바깥에 dark를 붙이거나 떼면 아래의 모든 dark: 스타일이 같이 바뀌어요.
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark)
-    return () => { document.documentElement.classList.remove('dark') }
-  }, [isDark])
-
   // 안내가 있는 동안 2,800밀리초 후 지울 예약을 해요. 새 안내로 바뀌면 이전 예약을 취소해 새 글이 일찍 사라지지 않게 해요.
   useEffect(() => {
     if (!toastMessage) return
@@ -623,9 +625,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }, [drawerOpen, eventModalOpen, taskModalOpen, searchOpen, featurePanel])
 
   useLayoutEffect(() => {
-    if (featurePanel || !settingsOpener.current) return
-    const opener = settingsOpener.current
-    settingsOpener.current = null
+    if (featurePanel || !panelOpener.current) return
+    const opener = panelOpener.current
+    panelOpener.current = null
     if (opener.isConnected && !opener.closest('[inert]')) opener.focus()
     else menuButton.current?.focus()
   }, [featurePanel])
@@ -635,7 +637,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.isComposing || e.keyCode === 229) return
-      if (featurePanel || eventPopup || eventModalOpen || document.querySelector('dialog[open]')) return
+      if (featurePanel || eventPopup || eventModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setDrawerOpen(false)
@@ -648,7 +650,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [searchOpen, drawerOpen, eventPopup, eventModalOpen, featurePanel])
+  }, [searchOpen, drawerOpen, eventPopup, eventModalOpen, featurePanel, settingsOpen])
 
   // 내 라벨. 팀 달력에서 일정을 만들 때도 이 라벨만 고를 수 있다 (남의 라벨 번호는 쓸 수 없다)
   // 라벨 이름과 '비공개 일정' 같은 글자가 아래 계산 결과에 들어가요. 언어가 바뀌면 다시 계산하도록 대괄호 안에 함께 적어요.
@@ -976,7 +978,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   // 월간·주간에 잘려 보인 구간이 아니라 서버에서 받은 개인 일정 한 건을 사용해요.
   // 다른 계정이나 팀 화면, 다시 읽으면서 바뀐 일정에 작업하지 않도록 번호와 판을 다시 확인해요.
   const canOpenMenu = scope === 'personal' && activeSection === 'calendar' && !busy && !eventModalOpen
-    && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !drawerOpen
+    && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !settingsOpen && !drawerOpen
   const openEventMenu: OpenEventMenu = (item, x, y, trigger) => {
     if (!canOpenMenu || item.isHoliday || !item.id.startsWith('s-')) return
     const source = personal?.schedules.find(s => 's-' + s.id === item.id)
@@ -1479,10 +1481,23 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const openFeaturePanel = (panel: NonNullable<FeaturePanel>) => {
     if (panel === 'settings' || panel === 'recommend' || panel === 'goals') {
-      settingsOpener.current = panel === 'goals' && (drawerOpen || document.activeElement === document.body)
+      panelOpener.current = panel === 'goals' && (drawerOpen || document.activeElement === document.body)
         ? menuButton.current : document.activeElement as HTMLElement | null
     }
     setFeaturePanel(panel)
+  }
+
+  // 사용자 아이콘에서 여는 계정 설정은 달력 위의 가운데 창으로 띄워요.
+  // 닫으면 초점을 다시 사용자 아이콘으로 돌려놓아 키보드로도 이어서 쓸 수 있게 해요.
+  const openSettings = () => {
+    setProfileOpen(false)
+    setSettingsOpen(true)
+  }
+  const closeSettings = () => {
+    setSettingsOpen(false)
+    window.setTimeout(() => {
+      document.querySelector<HTMLElement>('header button[aria-label="설정 및 프로필"]')?.focus()
+    }, 0)
   }
 
   // 팀 관리 창을 닫으면 그사이 가입·탈퇴했을 수 있어 소속을 다시 확인해요.
@@ -1540,7 +1555,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         viewMode={viewMode}
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
         mobileDrawerOpen={drawerOpen}
-        featurePanelOpen={featurePanel !== null || inspectorModal || searchOpen}
+        featurePanelOpen={featurePanel !== null || settingsOpen || inspectorModal || searchOpen}
         menuButton={menuButton}
         onToggleMenu={handleToggleSidebar}
         menuLabel={menuLabel}
@@ -1563,7 +1578,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         taskCompletedCount={taskCompletedCount}
         taskTotalCount={tasks.length}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
+        onToggleTheme={toggleTheme}
         onOpenProfile={() => setProfileOpen(true)}
         activeMembers={activeMembers}
         onToggleMember={handleToggleMember}
@@ -1573,7 +1588,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       {/* inert가 켜지면 보이지 않는 메뉴나 덮인 달력 안의 버튼까지 Tab 키로 이동하지 않아요. */}
-      <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen}>
+      <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen || settingsOpen}>
         {/* 왼쪽 고정 메뉴예요. 접혔을 때는 아이콘만 남겨요. aria-label은 화면을 읽어 주는 도구에 버튼의 뜻을 알려 줘요. */}
         <aside
           inert={inspectorModal}
@@ -2158,15 +2173,30 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         dailyCapacity={dailyCapacity}
         onChangeDailyCapacity={setDailyCapacity}
         isDark={isDark}
-        onToggleTheme={() => setIsDark((prev) => !prev)}
+        onToggleTheme={toggleTheme}
         nickname={me.nickname}
         email={me.email}
         teamName={team?.name ?? null}
         categories={categories.filter((c) => c.id !== 'none')}
         onOpenPanel={openFeaturePanel}
+        onOpenSettings={openSettings}
         onLogout={onLogout}
       />
       </Suspense>}
+
+      {/* 사용자 아이콘에서 연 계정 설정 창이에요. 다른 모달처럼 달력 위에 가운데로 떠요. */}
+      {settingsOpen && (
+        <Suspense fallback={<LoadingScreen />}>
+          <SettingsPage
+            variant="modal"
+            initialView="account"
+            onMeChange={onMeChange}
+            onBack={closeSettings}
+            onLogout={onLogout}
+            vocaUrl={vocaLink}
+          />
+        </Suspense>
+      )}
 
       {/* 기존 기능 화면 (목표·면접·추천·설정·팀 관리) */}
       {/* 메뉴에서 선택한 이름과 같은 기능만 그려요. 예를 들어 'goals'면 GoalsPage를 열고 뒤로 가기로 닫을 수 있어요. */}
@@ -2184,6 +2214,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 meId={me.id}
                 showHolidays={showHolidays}
                 dailyCapacity={dailyCapacity}
+                onBack={closeFeaturePanel}
                 onAddEvent={(date) => {
                   // 팀 관리에서 "내 일정 추가"를 누르면 팀 달력으로 돌아가 일정 만들기 창을 연다.
                   // 팀 달력은 각자의 일정을 모아 보여 주므로, 내 달력에 넣은 일정이 팀원에게 함께 보인다
@@ -2196,7 +2227,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             )}
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
-            {featurePanel === 'settings' && <SettingsPage onMeChange={onMeChange} onBack={closeFeaturePanel} onLogout={onLogout} vocaUrl={vocaLink} />}
+            {featurePanel === 'settings' && (
+              <SettingsPage
+                onMeChange={onMeChange}
+                onBack={closeFeaturePanel}
+                onLogout={onLogout}
+                vocaUrl={vocaLink}
+              />
+            )}
             </Suspense>
             {featurePanel === 'team' && (
               <button type="button" className="feature-close" onClick={closeFeaturePanel}>

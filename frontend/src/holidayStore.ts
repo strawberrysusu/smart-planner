@@ -27,9 +27,9 @@ export type HolidayCalendarResponse = {
   holidays: Record<string, string>
 }
 
-// 달력 한 칸의 계산 결과예요. isWeekend = 토·일요일, holiday = 공휴일 이름(없으면 null),
-// isRed = 빨간 글씨로 그릴지 (주말이거나 공휴일이면 참)예요.
-export type CalendarDay = { isWeekend: boolean; holiday: string | null; isRed: boolean }
+// 달력 한 칸의 계산 결과예요. isWeekend = 토·일요일, isSaturday = 토요일,
+// holiday = 공휴일 이름(없으면 null), isRed = 빨간 글씨로 그릴지 (주말이거나 공휴일이면 참)예요.
+export type CalendarDay = { isWeekend: boolean; isSaturday: boolean; holiday: string | null; isRed: boolean }
 
 // 서버에서 받은 날짜별 이름 표예요. 예: { '2026-01-01': '신정' }
 let names: Record<string, string> = {}
@@ -139,11 +139,29 @@ export function getCalendarDay(iso: string, showHolidays = true): CalendarDay {
     if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso) {
       const weekday = date.getUTCDay()
       const isWeekend = weekday === 0 || weekday === 6
+      const isSaturday = weekday === 6
       const holiday = showHolidays ? holidayOn(iso) : null
-      return { isWeekend, holiday, isRed: isWeekend || holiday !== null }
+      return { isWeekend, isSaturday, holiday, isRed: isWeekend || holiday !== null }
     }
   }
-  return { isWeekend: false, holiday: null, isRed: false }
+  return { isWeekend: false, isSaturday: false, holiday: null, isRed: false }
+}
+
+// "토요일 파란색" 설정이 켜져 있으면 공휴일이 아닌 토요일은 빨간색 대신 파란색으로 보여 줘요.
+// 공휴일이 토요일과 겹치면 공휴일 이름과 날짜는 그대로 빨간색을 써요.
+export type CalendarDateTone = { isRed: boolean; isBlue: boolean }
+
+export function calendarDateTone(day: CalendarDay, saturdayBlue: boolean): CalendarDateTone {
+  const isBlue = saturdayBlue && day.isSaturday && day.holiday === null
+  return { isRed: day.isRed && !isBlue, isBlue }
+}
+
+// 날짜 글씨에 붙일 CSS 클래스를 골라요. filled 는 오늘처럼 진한 배경 위에 올라간 글씨예요.
+export function dateToneClass(day: CalendarDay, saturdayBlue: boolean, filled = false): string {
+  const { isRed, isBlue } = calendarDateTone(day, saturdayBlue)
+  if (isRed) return filled ? 'kr-red-date kr-red-date-filled' : 'kr-red-date'
+  if (isBlue) return filled ? 'kr-blue-date kr-blue-date-filled' : 'kr-blue-date'
+  return ''
 }
 
 function holidayOn(iso: string): string | null {
