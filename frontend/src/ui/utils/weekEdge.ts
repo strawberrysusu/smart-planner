@@ -47,7 +47,7 @@ export function withTeamEdge(base: TeamMonth, adjacent: TeamMonth, edge: Edge) {
     const extra = extraRows(neighbor.schedules, base.month, edge).filter(s => s.id === null || !ids.has(s.id))
     const origins = new Set(extra.filter(s => s.id !== null).map(s => s.date))
     const days = neighbor.dayLabels.filter(d => origins.has(d.date) && !member.dayLabels.some(v => v.date === d.date))
-    const labels = neighbor.labels.filter(l => days.some(d => d.labelId === l.id) && !member.labels.some(v => v.id === l.id))
+    const labels = neighbor.labels.filter(l => (days.some(d => d.labelId === l.id) || extra.some(s => s.labelId === l.id)) && !member.labels.some(v => v.id === l.id))
     return { ...member, schedules: [...member.schedules, ...extra], dayLabels: [...member.dayLabels, ...days], labels: [...member.labels, ...labels] }
   }) }
 }

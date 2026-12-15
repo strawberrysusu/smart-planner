@@ -399,10 +399,6 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '일정 제목과 시간을 복사했어요.': ['Event title and time copied.', '予定のタイトルと時間をコピーしました。'],
   '이 날짜에 기타 라벨을 적용했어요.': ['The Other label was applied to this date.', 'この日に「その他」ラベルを付けました。'],
-  '일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. {0}': [
-    'The event was saved, but the start date\'s label couldn\'t be changed. {0}',
-    '予定は保存しましたが、開始日のラベルは変更できませんでした。{0}',
-  ],
   '일정을 저장했어요. 팀 달력에도 반영돼요.': ['Event saved. The team calendar is updated too.', '予定を保存しました。チームカレンダーにも反映されます。'],
   '팀 달력에 함께 보이도록 내 일정으로 추가했어요.': [
     'Added as your event, also visible in the team calendar.',
@@ -1106,12 +1102,14 @@ export const TEXTS: Record<string, Translation> = {
   '일정 제목': ['Event title', '予定のタイトル'],
   '예: 프로덕트 싱크, 저녁 약속': ['e.g. Product sync, dinner plans', '例：プロダクト定例、夕食の約束'],
   '날짜 라벨': ['Date label', '日付ラベル'],
-  '같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.': ['Events that start on the same day share a date label.', '同じ日に始まる予定は日付ラベルを共有します。'],
+  '이 일정의 라벨': ['Label for this event', 'この予定のラベル'],
+  '이 일정에만 적용돼요. 같은 날의 다른 일정은 바뀌지 않아요.': ['This applies only to this event. Other events on the same day don\'t change.', 'この予定だけに適用されます。同じ日のほかの予定は変わりません。'],
+  '이 라벨을 따로 정한 일정은 그 날짜의 라벨을 따라가요. 반복 일정은 그대로예요.': ['Events set to this label will use their date\'s label. Repeating events stay the same.', 'このラベルを付けた予定は、その日のラベルに従います。繰り返しの予定はそのままです。'],
   '이 일정의 색상': ['Color for this event', 'この予定の色'],
-  '날짜 라벨 색상 따르기': ['Use the date label color', '日付ラベルの色に合わせる'],
-  '색을 따로 고르면 이 일정은 날짜 라벨 대신 선택한 색으로 보여요.': [
-    'If you choose a color, this event uses it instead of the date label color.',
-    '色を個別に選ぶと、この予定は日付ラベルの代わりに選んだ色で表示されます。',
+  '라벨 색상 따르기': ['Use the label color', 'ラベルの色に合わせる'],
+  '색을 따로 고르면 이 일정은 라벨 대신 선택한 색으로 보여요.': [
+    'If you choose a color, this event uses it instead of the label color.',
+    '色を個別に選ぶと、この予定はラベルの代わりに選んだ色で表示されます。',
   ],
   '시작 날짜': ['Start date', '開始日'],
   '종료 날짜': ['End date', '終了日'],
@@ -1287,9 +1285,9 @@ export const TEXTS: Record<string, Translation> = {
   '등록한 계정 메모가 없어요.': ['No notes in your account.', 'アカウントに登録したメモはありません。'],
   '이 브라우저의 이전 메모': ['Older note in this browser', 'このブラウザの以前のメモ'],
   '회의 링크': ['Meeting link', '会議リンク'],
-  '기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.': [
-    'Press Other to edit it. Press any other label again to remove it.',
-    '「その他」は押すと編集でき、他のラベルはもう一度押すと解除されます。',
+  '이 날짜의 기본 라벨이에요. 라벨을 따로 정한 일정은 바뀌지 않아요. 기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.': [
+    'This is the date\'s default label. Events with their own label don\'t change. Press Other to edit it. Press any other label again to remove it.',
+    'この日の基本ラベルです。ラベルを個別に付けた予定は変わりません。「その他」は押すと編集でき、他のラベルはもう一度押すと解除されます。',
   ],
   '{0} 일정 더보기': ['More for {0}', '{0}のその他メニュー'],
   '{0} · {1} 스푼': ['{0} · {1} {1|spoon|spoons}', '{0} · {1} スプーン'],
@@ -1332,7 +1330,7 @@ export const TEXTS: Record<string, Translation> = {
   '(필수)': ['(required)', '（必須）'],
   '예: 자격증 시험': ['e.g. Certification exam', '例：資格試験'],
   '공백만으로는 저장할 수 없어요.': ['It can\'t be only spaces.', '空白だけでは保存できません。'],
-  '이 날짜의 라벨 이름은 팀원에게 보이지 않아요.': ['Teammates can\'t see this date\'s label name.', 'この日のラベル名はメンバーには見えません。'],
+  '여기에 적은 이름은 팀원에게 보이지 않아요.': ['Teammates can\'t see this name.', 'ここに入力した名前はメンバーには見えません。'],
   '라벨 색상 · {0}': ['Label color · {0}', 'ラベルの色 · {0}'],
   '미리보기': ['Preview', 'プレビュー'],
   '기타 해제': ['Remove Other', '「その他」を解除'],

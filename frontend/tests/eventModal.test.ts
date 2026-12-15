@@ -298,6 +298,51 @@ test('복사 초안을 수정하고 취소해도 원본이나 다음 새 일정�
   assert.equal(doc.querySelector('button[type=submit]')!.textContent, '일정 추가')
 })
 
+test('일정마다 라벨을 따로 정하고, 다시 누르면 떼어서 그날의 날짜 라벨을 따라간다', async () => {
+  const calls: [CalendarEvent, string | undefined, boolean, unknown][] = []
+  const category = (id: string, label: string) => ({ id, label, layer: 'focus', colorLabel: 'olive-label', swatchClass: '', checkClass: '', icon: 'label' })
+  const open = (props: object) => act(async () => root.render(createElement(EventModal, {
+    key: calls.length, isOpen: true, initialEvent: null, defaultDate: '2028-01-01', defaultTitle: '공부',
+    categories: [category('3', '공부'), category('4', '면접'), category('-1', '기타')],
+    dayLabels: [{ date: '2028-01-01', labelId: 3 }, { date: initial.date, labelId: 4 }],
+    onClose() {}, onSave: (...args: typeof calls[number]) => { calls.push(args); return true }, ...props,
+  })))
+  // 고른 라벨 번호, 직접 골랐는지, 떼었는지(null), 기타 내용 순서예요.
+  const submit = async () => {
+    await act(async () => send())
+    const [data, , picked, other] = calls.at(-1)!
+    return [data.calendarId, picked, data.occurrenceLabel, other]
+  }
+  const own = (labelId: number) => ({ ...initial, occurrenceLabel: { labelId, customName: labelId === -1 ? '독서' : '공부', customColor: 'teal' } })
+  await open({})
+  assert.match(doc.body.textContent, /이 일정에만 적용돼요/)
+  assert.deepEqual(await submit(), ['3', false, undefined, undefined], '고르지 않으면 날짜 라벨을 따라간다')
+  await open({})
+  await pickLabel('면접')
+  await edit('date', 0, '2028-01-05')
+  assert.deepEqual(await submit(), ['4', true, undefined, undefined], '고른 라벨은 날짜를 옮겨도 그대로')
+  await open({})
+  await pickLabel('면접')
+  await pickLabel('면접')
+  assert.deepEqual(await submit(), ['3', false, undefined, undefined])
+  await open({ initialEvent: own(3) })
+  assert.deepEqual(await submit(), ['3', false, undefined, undefined], '다른 내용만 고치면 라벨을 보내지 않는다')
+  await open({ initialEvent: own(3) })
+  await pickLabel('공부')
+  await edit('date', 0, '2028-01-01')
+  await edit('date', 0, initial.date)
+  assert.deepEqual(await submit(), ['4', false, null, undefined], '떼면 날짜 라벨로 돌아간다')
+  await open({ initialEvent: own(-1) })
+  await pickLabel('기타 · 독서')
+  await pickLabel('기타 해제')
+  assert.deepEqual(await submit(), ['4', false, null, undefined])
+  await open({ duplicateFrom: own(3) })
+  await pickLabel('복사본 저장')
+  assert.deepEqual(await submit(), ['3', true, undefined, undefined], '복사본도 일정의 라벨을 가져간다')
+  await open({ duplicateFrom: own(-1) })
+  assert.deepEqual((await submit())[3], { customName: '독서', customColor: 'teal' })
+})
+
 async function renderRecurring(labelId: number | null, editing = labelId !== null) {
   const calls: unknown[][] = []
   const occurrenceLabel = labelId === null ? null : { labelId, customName: '기존 회차', customColor: 'purple' }
