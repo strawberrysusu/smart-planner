@@ -274,7 +274,17 @@ const scheduleBackgrounds: Record<string, string> = {
 };
 
 // 같은 일정이 월간에서는 작은 상자, 주간에서는 큰 카드로 그려져요. 각각 맞는 배경과 글자색 이름을 묶어 줘요.
-export function getEventColorClasses(ev: Pick<CalendarEvent, 'layer' | 'colorLabel' | 'calendarId' | 'isHoliday' | 'eventColor' | 'customLabelColor'>): {
+type ColoredEvent = Pick<CalendarEvent, 'layer' | 'colorLabel' | 'calendarId' | 'isHoliday' | 'eventColor' | 'customLabelColor' | 'completed'>;
+
+// 완료한 일정은 달력 어디에서나 흐리게 하고 제목에 줄을 그어요. 색은 그대로예요.
+export function getEventColorClasses(ev: ColoredEvent) {
+  const classes = baseEventColorClasses(ev);
+  if (!ev.completed) return classes;
+  const done = ' opacity-60 line-through';
+  return { ...classes, card: classes.card + done, compactCard: classes.compactCard + done, chip: classes.chip + done };
+}
+
+function baseEventColorClasses(ev: ColoredEvent): {
   card: string;
   compactCard: string;
   chip: string;

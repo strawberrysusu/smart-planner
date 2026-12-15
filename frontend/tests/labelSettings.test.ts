@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, createElement } from 'react'
-import { Window, type HTMLButtonElement, type HTMLInputElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLInputElement, type HTMLSelectElement } from 'happy-dom'
 import { createServer } from 'vite'
 import type { LabelSetting } from '../src/types.ts'
 
@@ -19,8 +19,8 @@ after(async () => {
   await win.happyDOM.close()
 })
 
-const custom = { id: 7, name: '야간 당직', color: 'purple', dayCount: 3 }
-const other = { id: 9, name: '기타', color: 'blue', dayCount: 1 }
+const custom = { id: 7, name: '야간 당직', color: 'purple', dayCount: 3, spoonReward: 2, spoonMin: 1, spoonMax: 5 }
+const other = { id: 9, name: '기타', color: 'blue', dayCount: 1, spoonReward: 2, spoonMin: 1, spoonMax: 5 }
 let sequence = 0
 function render(labels: LabelSetting[]) {
   root.render(createElement(LabelSettings, {
@@ -76,4 +76,22 @@ test('기존 사용자 라벨의 이름·색을 바꾸고 순서를 옮긴 뒤 �
   ])
   assert.equal(doc.querySelectorAll('li').length, 1)
   assert.ok(button('기타 고치기'))
+})
+
+test('라벨의 보상 스푼은 범위 안에서만 고르고, 고르면 바로 저장한다', async t => {
+  const requests: unknown[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    requests.push([init.method, url, JSON.parse(String(init.body))])
+    return Response.json({ labels: [{ ...custom, spoonReward: 4 }, other], limit: 2 })
+  })
+  await act(async () => render([custom, other]))
+  const select = doc.querySelector<HTMLSelectElement>('select[aria-label="야간 당직 완료 보상"]')!
+  assert.deepEqual([...select.options].map(option => option.value), ['1', '2', '3', '4', '5'])
+  assert.equal(doc.querySelector('select[aria-label="기타 완료 보상"]'), null)
+  await act(async () => {
+    select.value = '4'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.deepEqual(requests, [['PUT', '/api/labels/7/spoon', { reward: 4 }]])
+  assert.equal(select.value, '4')
 })

@@ -84,6 +84,7 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
     address: ev?.address ?? '',
     meetingUrl: ev?.meetingUrl ?? '',
     eventColor: ev?.eventColor ?? '',
+    labelIds: ev?.labelIds ?? [],
   };
 }
 
@@ -211,6 +212,8 @@ function EventForm(props: EventModalProps) {
         // 공개 일정이고 실제 메모가 있고 메모 공유도 체크한 경우에만 참이에요. &&는 양쪽이 모두 참인지 살펴요.
         memoShared: !privateToMe && Boolean(notes.trim()) && fields.memoShared,
         privateToMe, remindMinutes,
+        // 그사이 지워진 라벨의 번호는 빼고 보내요.
+        labelIds: fields.labelIds.filter(id => labels.some(label => label.id === id)),
       };
       if (batching) {
         const result = await registerBatch(batch, {
@@ -350,6 +353,37 @@ function EventForm(props: EventModalProps) {
               </p>
             </div>}
 
+            {/* 날짜 라벨과 달리 이 일정에만 붙어요. 여러 개를 켤 수 있고, 완료했을 때 받을 스푼을 정해요. */}
+            {labels.length > 0 && <div role="group" aria-labelledby="event-labels-title" className="flex flex-col gap-1.5">
+              <span id="event-labels-title" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                일정 라벨 (여러 개 선택 가능)
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {labels.map(label => {
+                  const active = fields.labelIds.includes(label.id);
+                  return (
+                    <button
+                      key={label.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => change({ labelIds: active
+                        ? fields.labelIds.filter(id => id !== label.id) : [...fields.labelIds, label.id] })}
+                      className={`min-h-10 px-3 py-1.5 rounded-full border font-label text-label-sm inline-flex items-center gap-1 transition-colors ${
+                        active
+                          ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high border-light-ink dark:border-dark-ink text-light-on-surface dark:text-dark-on-surface'
+                          : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
+                      }`}
+                    >
+                      {active && <span className="material-symbols-outlined text-[16px]" aria-hidden="true">check</span>}
+                      {label.name}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                일정을 완료하면 고른 라벨 중 가장 높은 보상 스푼을 한 번 받아요. 라벨이 없으면 받지 않아요.
+              </p>
+            </div>}
             {/* 이 선택은 일정 한 건의 색만 바꿔요. 빈 값은 시작 날짜 라벨의 색을 따라간다는 뜻이에요. */}
             <label className="flex flex-col gap-1.5 font-label text-label-md">
               <span className="inline-flex items-center gap-2">

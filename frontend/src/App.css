@@ -1346,6 +1346,13 @@ a.menu-item {
   flex-grow: 1;
 }
 
+/* 라벨 한 줄에 들어가는 보상 고르기 칸 */
+.label-reward {
+  width: auto;
+  margin: 0;
+  padding: 4px 8px;
+}
+
 .label-actions {
   display: flex;
   align-items: center;

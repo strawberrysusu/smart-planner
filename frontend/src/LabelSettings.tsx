@@ -169,6 +169,14 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
   }
 
   // index 번째 라벨을 delta(-1 = 위로, 1 = 아래로)만큼 옮긴다. 이 화면이 보던 순서를 같이 보낸다
+  // 보상 스푼은 고르는 즉시 저장해요. 이미 만든 일정의 보상은 서버가 그대로 둬요.
+  async function changeReward(label: LabelSetting, reward: number) {
+    const result = await send('PUT', `/api/labels/${label.id}/spoon`, { reward }, `'${label.name}' 보상을 ${reward}스푼으로 바꿨어요.`)
+    if (isStaleAnswer(result)) {
+      onStale()
+    }
+  }
+
   async function move(index: number, delta: number) {
     // 예를 들어 [3, 7, 9]에서 7을 위로 보내면 index는 1, delta는 -1이에요.
     // map으로 원래 번호 목록을 만들고 [...previousIds]로 복사해서 새 목록의 두 자리만 바꿔요.
@@ -195,6 +203,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
         </span>
       </h2>
       <p className="sub small">여기서 정한 순서대로 캘린더에 라벨이 표시돼요.</p>
+      <p className="sub small">일정에 라벨을 붙이고 완료하면 보상 스푼을 받아요. 바꾼 보상은 새로 만드는 일정부터 적용돼요.</p>
       <p className="sub small">캘린더에서 ‘기타’를 선택하면 날짜별로 이름과 색상을 지정할 수 있어요.</p>
 
       {labels.length === 0 && <p className="sub small">저장된 라벨이 없어요.</p>}
@@ -230,6 +239,22 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
                 {label.name}
               </span>
               <span className="sub small label-days">{label.dayCount > 0 ? `날짜 ${label.dayCount}개` : '안 씀'}</span>
+              {/* 기타는 날짜에만 붙이는 라벨이라 일정 보상이 없어요. */}
+              {label.name !== '기타' && (
+                <select
+                  className="label-reward"
+                  aria-label={`${label.name} 완료 보상`}
+                  value={label.spoonReward}
+                  disabled={busy}
+                  onChange={(e) => changeReward(label, Number(e.target.value))}
+                >
+                  {Array.from({ length: label.spoonMax - label.spoonMin + 1 }, (_, i) => label.spoonMin + i).map((reward) => (
+                    <option key={reward} value={reward}>
+                      보상 {reward}스푼
+                    </option>
+                  ))}
+                </select>
+              )}
               <span className="label-actions">
                 <button
                   type="button"

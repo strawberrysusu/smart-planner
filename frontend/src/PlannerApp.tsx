@@ -28,7 +28,7 @@ import { readPlannerRoute } from './plannerLocation'
 import { CALENDAR_PATH, plannerUrl, type PlannerRoute } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
 import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
-import type { MonthData, Schedule, Team, TeamMonth } from './types'
+import type { CompletionResult, MonthData, Schedule, SpoonStatus, Team, TeamMonth } from './types'
 import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
 // 아래 이름과 파일 이름을 나란히 보세요. MonthView는 월간, WeekTimeGrid는 주간, EventModal은 일정 입력 창이에요.
 import { CalendarTools } from './review/CalendarTools'
@@ -302,6 +302,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const timer = window.setInterval(() => setTodayIso(todayKey()), 60_000)
     return () => window.clearInterval(timer)
   }, [])
+
+  // 보상 스푼 현황이에요. 날짜가 바뀌면 주간·월간 한도가 새로 시작할 수 있어 다시 읽어요. 못 읽으면 칸을 숨겨요.
+  const [spoonStatus, setSpoonStatus] = useState<SpoonStatus | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void api<SpoonStatus>('GET', '/api/spoons').then((result) => {
+      if (!cancelled && result.ok) setSpoonStatus(result.data)
+    })
+    return () => { cancelled = true }
+  }, [me.id, todayIso])
   const [activeListFilter, setActiveListFilter] = useState<'all' | 'starred' | string>('all')
   const [taskModalOpen, setTaskModalOpen] = useState(false)
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null)
@@ -917,7 +927,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       if (!canonical || !saved) return
       editingRevision.current = saved.revision
       setDuplicateFrom(null)
-      setEditingEvent({ ...canonical, id: `s-${mine}` })
+      setEditingEvent({ ...canonical, id: `s-${mine}`, labelIds: saved.labelIds })
       setModalDefaultDate(canonical.date)
       setModalDefaultTitle('')
       setEventModalOpen(true)
@@ -1088,7 +1098,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       startTime: data.startTime, endTime: data.endTime || null,
       title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
       memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
-      meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
+      meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '', labelIds: data.labelIds ?? [],
     }
     // 추가 요청의 답을 받지 못해 똑같은 내용을 다시 보낼 때는 requestIds.ts가 같은 요청 번호를 돌려줘요. 중복 저장을 막기 위한 번호예요.
     if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat })
@@ -1147,6 +1157,31 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     await reloadAfterChange()
     return true
+  }
+
+  // 일정을 완료하거나 완료를 취소해요. 스푼은 서버가 한도를 보고 주고, 실제로 받은 개수를 알려 줘요.
+  async function handleToggleComplete(event: CalendarEvent) {
+    const original = personal?.schedules.find((s) => `s-${s.id}` === event.id)
+    if (!original || busy) return
+    setBusy(true)
+    const completed = !original.completed
+    const result = await api<CompletionResult>('PUT', `/api/schedules/${original.id}/completion`, { completed, revision: original.revision })
+    setBusy(false)
+    if (!result.ok || result.data === null) {
+      setToastMessage(result.message)
+      if (result.status === 404 || result.code === 'SCHEDULE_CHANGED') await reloadAfterChange()
+      return
+    }
+    const { schedule, grantedSpoons, alreadyRewarded, spoons } = result.data
+    setSpoonStatus(spoons)
+    setToastMessage(
+      !completed ? '완료를 취소했어요. 받은 스푼은 그대로예요.'
+        : alreadyRewarded ? '일정을 완료했어요. 이 일정의 보상은 전에 이미 처리했어요.'
+        : grantedSpoons > 0 ? `일정을 완료하고 보상 스푼 ${grantedSpoons}개를 받았어요.`
+        : schedule.spoonReward ? '일정을 완료했어요. 스푼 한도에 도달해 이번에는 받지 못했어요.'
+        : '일정을 완료했어요.'
+    )
+    await reloadAfterChange()
   }
 
   // 휴지통으로 옮기기 전 개인 일정인지, 지금 가진 원본에서 찾을 수 있는지 확인해요.
@@ -1904,6 +1939,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onEditEvent={openEditModal}
             onDeleteEvent={handleDeleteEvent}
             onManageRepeat={scope === 'personal' ? () => setToolsOpen(true) : undefined}
+            onToggleComplete={scope === 'personal' ? handleToggleComplete : undefined}
+            completing={busy}
+            spoonStatus={spoonStatus}
             pinnedMemo={pinnedMemo}
             onSavePinnedMemo={(memo) => {
               setPinnedMemo(memo)

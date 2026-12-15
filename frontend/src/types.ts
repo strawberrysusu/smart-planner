@@ -54,6 +54,26 @@ export type Schedule = ScheduleDetails & {
   remindMinutes: number | null
   privateToMe: boolean
   revision: number
+  labelIds?: number[] // 이 일정에 붙인 라벨 번호들 (날짜 라벨과는 별개)
+  completed?: boolean // 완료했는지
+  spoonReward?: number // 완료하면 받을 보상 스푼
+}
+
+// 보상 스푼 현황 (GET /api/spoons). 예상 부담을 나타내는 스푼과는 다른 값이에요
+export type SpoonStatus = {
+  balance: number // 이번 달 남은 스푼
+  earnedThisWeek: number
+  weeklyLimit: number
+  earnedThisMonth: number
+  monthlyLimit: number
+}
+
+// 일정 완료 버튼의 답
+export type CompletionResult = {
+  schedule: Schedule
+  grantedSpoons: number // 이번에 새로 받은 스푼
+  alreadyRewarded: boolean // 전에 이미 보상을 처리한 일정인지
+  spoons: SpoonStatus
 }
 
 // 팀 캘린더에 보이는 일정 하나. 알림 설정은 오지 않는다.
@@ -132,6 +152,9 @@ export type LabelSetting = {
   name: string
   color: string
   dayCount: number
+  spoonReward: number // 이 라벨의 일정을 완료하면 받을 스푼
+  spoonMin: number // 고칠 수 있는 가장 작은 값
+  spoonMax: number // 고칠 수 있는 가장 큰 값
 }
 
 // 라벨 관리에서 무언가를 바꾼 뒤 서버가 돌려주는 값

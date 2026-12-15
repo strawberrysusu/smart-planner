@@ -30,6 +30,9 @@ export type EventSource = ScheduleDetails & {
   title: string
   privateToMe: boolean
   remindMinutes?: number | null
+  labelIds?: number[]
+  completed?: boolean
+  spoonReward?: number
 }
 
 const OTHER_LABEL: Label = { id: OTHER_ID, name: '기타', color: 'gray' }
@@ -136,5 +139,7 @@ export function makeEvent(
     eventColor,
     privateToMe: schedule.privateToMe,
     remindMinutes: schedule.remindMinutes ?? null,
+    // 일정 라벨과 완료, 보상 스푼은 내 달력에만 있어요. 팀 달력의 응답에는 들어오지 않아요.
+    ...(personal && { labelIds: schedule.labelIds, completed: schedule.completed, spoonReward: schedule.spoonReward }),
   }
 }

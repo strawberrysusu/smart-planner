@@ -60,6 +60,10 @@ export interface CalendarEvent {
   customLabelColor?: string;
   // 그림에 칠할 색의 이름이에요. 일정 한 건의 색을 따로 고르면 같은 날짜라도 달라져요.
   colorLabel?: ColorLabelKey;
+  // 일정에 직접 붙인 라벨 번호들과 완료 여부, 완료하면 받을 보상 스푼이에요. 아래 spoons(예상 부담)와는 달라요.
+  labelIds?: number[];
+  completed?: boolean;
+  spoonReward?: number;
   // 이 일정을 볼 때 필터에서 확인할 팀원 번호 목록이에요. 'ALL'이면 모든 팀원에 해당해요.
   members?: (MemberId | 'ALL')[];
   // 공휴일 일정 표시용이에요. 날짜 자체의 빨간 글씨는 holidayStore.ts도 살펴보세요.
