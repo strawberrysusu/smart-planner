@@ -64,7 +64,8 @@ curl -fsS --max-time 10 -D - -o /dev/null https://smart-planner.duckdns.org/ |
   grep -Ei '^(Content-Security-Policy|Cross-Origin-Opener-Policy|X-Frame-Options|Strict-Transport-Security):'
 ```
 
-- **꺼짐 확인:** 두 주소의 `/api/auth/google/config`가 `enabled:false`이고 ID가 비어 있어야 합니다. 이메일 로그인 아래의 **Google로 로그인** 버튼은 표시되지만 비활성이며, 이메일 로그인을 이용하라는 안내가 보입니다. Google 로그인 스크립트·인증 요청은 없어야 합니다. `SET` 검사 대신 `jq -e '.enabled == false and ((.clientId // "") == "")'`로 공개 JSON을 판정합니다.
+- **꺼짐 확인:** 두 주소의 `/api/auth/google/config`가 `enabled:false`이고 ID가 비어 있어야 합니다. Google 버튼은 숨기고 이메일 로그인은 유지합니다. Google 로그인 스크립트·인증 요청은 없어야 합니다. `SET` 검사 대신 `jq -e '.enabled == false and ((.clientId // "") == "")'`로 공개 JSON을 판정합니다.
+- **켜짐 확인:** 공식 버튼을 미리 준비합니다. 첫 클릭은 준비용이 아니라 Google 팝업 호출로 이어져야 합니다. 설정 조회 실패 시에는 재확인 안내가 표시됩니다. 모의 SDK 호출 검사는 실제 계정 선택 창이나 브라우저의 팝업 허용 여부를 보장하지 않습니다.
 - **켜짐 확인:** 헤더의 CSP `script-src`에 `https://accounts.google.com/gsi/client`, `style-src`에 `https://accounts.google.com/gsi/style`, `frame-src`·`connect-src`에 `https://accounts.google.com/gsi/`가 있고, COOP는 `same-origin-allow-popups`여야 합니다. 이 헤더들은 **앱 `SecurityHeadersFilter`의 소관**입니다. Nginx에서 중복 추가하면 두 CSP가 동시에 적용되어 버튼이 막힐 수 있습니다. `unsafe-inline`, `unsafe-eval`, `*.google.com`, 전역 CORS 허용, `frame-ancestors`·`X-Frame-Options` 해제로 해결하지 않습니다. 꺼진 경우에는 기존 self 중심 CSP를 유지합니다.
 - **운영:** 이메일 로그인과 Google 버튼이 보이고 계정 선택 창이 열리는지만 확인합니다. 계정은 선택하지 않습니다.
 - **허가된 테스트 환경·전용 계정:** 가입·연결·재로그인·로그인 유지, 오입력 제한, 만료·다른 세션·재사용 거부를 검증합니다.

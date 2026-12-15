@@ -30,6 +30,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Objects;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 
 // JdbcTemplate 은 SQL 을 실행하고 결과를 받는 도구예요. Scheduled 는 정해 둔 간격으로 일을 시켜요.
 import org.springframework.http.HttpStatus;
@@ -69,7 +74,7 @@ public class TrashService {
     }
 
     // record 는 값을 한데 담아요. Item 은 휴지통 한 줄이에요. deletedAt 은 지운 시각, expiresAt 은 복원 기한이에요.
-    public record Item(long id, String title, LocalDate date, LocalDate endDate, long revision,
+    public record Item(long id, String title, LocalDate date, LocalDate endDate, String startTime, String endTime, long revision,
                        LocalDateTime deletedAt, LocalDateTime expiresAt) {}
     // Page 는 지금 보여 줄 목록과 다음 장이 있는지(hasMore)를 담아요.
     public record Page(List<Item> items, boolean hasMore) {}
@@ -81,35 +86,91 @@ public class TrashService {
         // 큰따옴표 세 개 사이가 한 SQL 문장이에요. select 로 꺼낼 칸을 적고 where 로 내 것 중 기한 안인 줄만 골라요.
         // 지운 시각이 최근인 순서로, 같은 시각이면 번호가 큰 순서로 봐요. ? 칸들은 아래에서 순서대로 채워요.
         var rows = db.query("""
-                select id, title, schedule_date, end_date, revision, deleted_at from schedules
+                select id, title, schedule_date, end_date, start_time, end_time, revision, deleted_at from schedules
                 where user_id = ? and deleted_at > ? order by deleted_at desc, id desc limit ? offset ?
-                """, (r, n) -> {
-                    // (r, n) -> 는 읽은 한 줄 r 과 순번 n 을 받아 Item 으로 바꾸는 작업이에요.
-                    // 삭제 시각에 30일을 더한 값을 같이 보내면 화면에서도 기한을 보여 줄 수 있어요.
-                    var deleted = r.getObject("deleted_at", LocalDateTime.class);
-                    return new Item(r.getLong("id"), r.getString("title"), r.getObject("schedule_date", LocalDate.class),
-                            r.getObject("end_date", LocalDate.class), r.getLong("revision"), deleted, deleted.plusDays(DAYS));
-                // 물음표 네 칸에 회원 번호, 지금부터 30일 전, 읽을 수(41), 건너뛸 수(장 번호 × 40)를 넣어요.
-                }, userId, LocalDateTime.now(clock).minusDays(DAYS), PAGE_SIZE + 1, (long) page * PAGE_SIZE);
+                """, TrashService::item, userId, LocalDateTime.now(clock).minusDays(DAYS), PAGE_SIZE + 1, (long) page * PAGE_SIZE);
         // 41번째가 있으면 다음 장이 있어요. 실제 목록에는 앞의 40건까지만 담아요.
         return new Page(rows.stream().limit(PAGE_SIZE).toList(), rows.size() > PAGE_SIZE);
+    }
+
+    private static Item item(ResultSet r, int index) throws SQLException {
+        var deleted = r.getObject("deleted_at", LocalDateTime.class);
+        var start = r.getObject("start_time", LocalTime.class);
+        var end = r.getObject("end_time", LocalTime.class);
+        return new Item(r.getLong("id"), r.getString("title"), r.getObject("schedule_date", LocalDate.class),
+                end == null ? null : r.getObject("end_date", LocalDate.class),
+                start.withSecond(0).withNano(0).toString(), end == null ? null : end.withSecond(0).withNano(0).toString(),
+                r.getLong("revision"), deleted, deleted.plusDays(DAYS));
+    }
+
+    @Transactional(readOnly = true)
+    public Page latestOn(long userId, LocalDate date) {
+        var rows = db.query("""
+                select id, title, schedule_date, end_date, start_time, end_time, revision, deleted_at from schedules
+                where user_id = ? and deleted_at > ? and (
+                    schedule_date = ? or (schedule_date < ? and end_time is not null and (
+                        end_date > ? or (end_date = ? and end_time <> time '00:00:00')
+                        or (end_date is null and schedule_date = ? and end_time < start_time and end_time <> time '00:00:00')
+                    )))
+                order by deleted_at desc, id desc limit 1
+                """, TrashService::item, userId, LocalDateTime.now(clock).minusDays(DAYS), date, date, date, date, date.minusDays(1));
+        return new Page(rows, false);
+    }
+
+    private record Row(LocalDate date, long revision, LocalDateTime deleted, String title,
+                       LocalDate endDate, LocalTime start, LocalTime end, String memo, boolean memoShared,
+                       String address, String meetingUrl, String color, boolean privateToMe, Integer remindMinutes) {
+        private static LocalDate effectiveEnd(LocalDate date, LocalDate endDate, LocalTime start, LocalTime end) {
+            if (endDate != null) return endDate;
+            return end != null && end.isBefore(start) ? date.plusDays(1) : date;
+        }
+
+        boolean matches(Schedule other) {
+            return title.equals(other.getTitle()) && Objects.equals(end, other.getEndTime())
+                    && effectiveEnd(date, endDate, start, end).equals(effectiveEnd(date, other.getEndDate(), start, end));
+        }
+
+        String comparison(Schedule other) {
+            var differences = new ArrayList<String>();
+            if (!Objects.equals(memo, other.getMemo())) differences.add("메모");
+            if (memoShared != other.isMemoShared()) differences.add("메모 공유");
+            if (!Objects.equals(address, other.getAddress())) differences.add("장소");
+            if (!Objects.equals(meetingUrl, other.getMeetingUrl())) differences.add("회의 링크");
+            if (!Objects.equals(color, other.getEventColor())) differences.add("색상");
+            if (privateToMe != other.isPrivateToMe()) differences.add("공개 범위");
+            if (!Objects.equals(remindMinutes, other.getRemindMinutes())) differences.add("알림");
+            var last = effectiveEnd(date, endDate, start, end);
+            String time = start.equals(LocalTime.MIDNIGHT) && LocalTime.of(23, 59).equals(end) ? "종일"
+                    : start + (end == null ? "" : " ~ " + end);
+            return "같은 일정이 이미 있어요: " + title + " (기존 #" + other.getId() + ")\n"
+                    + date + (date.equals(last) ? "" : " ~ " + last) + " · " + time + "\n"
+                    + (differences.isEmpty() ? "기본 세부 정보도 같아요." : "다른 항목: " + String.join(", ", differences));
+        }
     }
 
     // restore 는 내 휴지통의 일정을 원래 자리로 되돌려요. @Transactional 은 여러 장부 작업을 묶어
     // 처리 중 규칙 위반으로 멈추면 앞의 변경도 취소하도록 해요.
     @Transactional
     public void restore(long userId, long id, long revision) {
+        restore(userId, id, revision, false);
+    }
+
+    @Transactional
+    public void restore(long userId, long id, long revision, boolean keepBoth) {
         // 1단계. 회원 줄부터 잠가요. 하루 한 자리만 남았을 때 두 복원 요청이 동시에 그 자리를 차지하면 안 돼요.
         // Same lock order as create/update/delete. Even two different restores must obey the user's caps.
         users.findByIdForUpdate(userId).orElseThrow(TrashService::notFound);
-        // 2단계. 복원 판단에 필요한 시작일, 변경 번호, 지운 시각만 작은 상자에 담아요.
-        record Row(LocalDate date, long revision, LocalDateTime deleted) {}
         // 회원 번호와 일정 번호가 모두 맞아야 하고 삭제 표시도 있어야 해요. for update 는 그 줄을 잠가요.
         // 활성 일정, 남의 일정 등 조건에 맞는 줄이 없으면 orElseThrow 가 notFound 신호를 던져요.
         var row = db.query("""
-                select schedule_date, revision, deleted_at from schedules
+                select schedule_date, revision, deleted_at, title, end_date, start_time, end_time, memo,
+                       memo_shared, address, meeting_url, event_color, private_to_me, remind_minutes from schedules
                 where user_id = ? and id = ? and deleted_at is not null for update
-                """, (r, i) -> new Row(r.getObject(1, LocalDate.class), r.getLong(2), r.getObject(3, LocalDateTime.class)),
+                """, (r, i) -> new Row(r.getObject(1, LocalDate.class), r.getLong(2), r.getObject(3, LocalDateTime.class),
+                        r.getString("title"), r.getObject("end_date", LocalDate.class), r.getObject("start_time", LocalTime.class),
+                        r.getObject("end_time", LocalTime.class), r.getString("memo"), r.getBoolean("memo_shared"),
+                        r.getString("address"), r.getString("meeting_url"), r.getString("event_color"),
+                        r.getBoolean("private_to_me"), r.getObject("remind_minutes", Integer.class)),
                 userId, id).stream().findFirst().orElseThrow(TrashService::notFound);
         // 3단계. 지금부터 30일 전보다 나중에 지웠어야 해요. 딱 30일이 된 순간부터는 정리 전이어도 복원할 수 없어요.
         var now = LocalDateTime.now(clock);
@@ -120,6 +181,13 @@ public class TrashService {
         if (active.countByUserId(userId) >= Schedule.MAX_PER_USER
                 || active.countByUserIdAndScheduleDate(userId, row.date()) >= Schedule.MAX_PER_DAY) {
             throw new CalendarRuleException(HttpStatus.CONFLICT, "일정 개수 제한으로 복원할 수 없어요. 먼저 자리를 비워 주세요.");
+        }
+        if (!keepBoth) {
+            var match = active.findByUserIdAndScheduleDateAndStartTime(userId, row.date(), row.start()).stream()
+                    .filter(row::matches).findFirst();
+            if (match.isPresent()) {
+                throw new CalendarRuleException(HttpStatus.CONFLICT, row.comparison(match.get()), "DUPLICATE_SCHEDULE");
+            }
         }
         // 4단계. 원래 줄에서 삭제 표시를 비우고 변경 번호를 올려요. 번호·메모·기간은 원래대로 남아요.
         // remind_at 은 알릴 예정 시각, reminded_at 은 이미 처리한 시각이에요. 이미 지난 알림을 다시 보내지 않도록

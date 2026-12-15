@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import './EventQuickMenu.css'
+import { tr } from '../../i18n'
 
 export type QuickAction = 'delete' | 'edit' | 'share' | 'duplicate' | 'copyText'
 
@@ -121,19 +122,19 @@ export function EventQuickMenu({ title, x, y, onAction, onClose }: Props) {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div ref={menuRef} role="menu" aria-label={`${title} 일정 메뉴`} className="event-quick-menu" onKeyDown={navigate}>
+      <div ref={menuRef} role="menu" aria-label={tr('{0} 일정 메뉴', title)} className="event-quick-menu" onKeyDown={navigate}>
         <div className="event-quick-title" aria-hidden="true">{title}</div>
         {items.map(({ action, label, icon, description }, index) => (
           <button
             type="button" role="menuitem" key={action}
-            aria-label={label} aria-describedby={`${id}-${action}`}
+            aria-label={tr(label)} aria-describedby={`${id}-${action}`}
             className={`event-quick-item${action === 'delete' ? ' event-quick-delete' : ''}`}
             tabIndex={focused === index ? 0 : -1}
             onFocus={() => setFocused(index)}
             onClick={() => onAction(action)}
           >
             <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>
-            <span>{label}<small id={`${id}-${action}`}>{description}</small></span>
+            <span>{tr(label)}<small id={`${id}-${action}`}>{tr(description)}</small></span>
           </button>
         ))}
       </div>

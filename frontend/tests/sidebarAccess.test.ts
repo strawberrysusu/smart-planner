@@ -57,7 +57,13 @@ function find(selector: string) {
 
 // closest는 자기 자신부터 바깥쪽 부모로 올라가며 찾아요. 상자 전체가 inert라면 안쪽 링크도 쓸 수 없어요.
 const blocked = (element: HTMLElement) => element.closest('[inert]') !== null
-const click = (element: HTMLElement) => act(async () => { element.click() })
+async function click(element: HTMLElement) {
+  await act(async () => { element.click() })
+  const deadline = Date.now() + 5000
+  while (doc.querySelector('[data-loading-screen]') && Date.now() < deadline) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+  }
+}
 const resize = (width: number) => act(async () => { win.happyDOM.setInnerWidth(width) })
 const sidebar = 'aside[aria-label="캘린더 및 할 일 사이드바"]'
 const moreButton = 'nav[aria-label="더 보기"] button:last-child'
@@ -195,15 +201,23 @@ for (const width of [1280, 916, 390]) {
     const back = settingsMenu.querySelector<HTMLElement>('.back-link')
     assert.ok(back)
     assert.ok(doc.activeElement === back)
+    assert.equal(label(back), '돌아가기')
+    assert.equal(back.classList.contains('text-button'), false)
     assert.equal(blocked(find('header')), true)
     assert.equal(blocked(find('main')), true)
 
     const practice = find('.settings-menu a[href="/java-practice.html"]')
     assert.equal(practice.getAttribute('target'), '_blank')
     assert.equal(practice.getAttribute('rel'), 'noopener noreferrer')
+    await click(find('.settings-menu > .settings-row'))
+    assert.equal(label(find('.feature-shell h1')), '계정 및 달력 설정')
+    assert.equal(label(find('.feature-shell .back-link')), '돌아가기')
+    await click(find('.feature-shell .back-link'))
+    assert.equal(label(find('.settings-menu h1')), '설정')
     await click(find('.settings-menu nav button'))
-    assert.equal(label(find('.feature-shell h1')!), '면접 연습')
+    assert.equal(label(find('.feature-shell h1')), '면접 연습')
     const interviewBack = find('.feature-shell .page-head-stack .back-link')
+    assert.equal(label(interviewBack), '돌아가기')
     await click(interviewBack)
     assert.ok(find('.settings-menu'))
     const last = find('.settings-menu > button:last-child')
@@ -211,6 +225,21 @@ for (const width of [1280, 916, 390]) {
     assert.equal(logout.mock.callCount(), 0)
     await click(last)
     assert.equal(logout.mock.callCount(), 1)
+  })
+}
+
+for (const name of ['팀 관리', '목표']) {
+  test(`${name}에서 돌아가기를 누르면 달력으로 복귀한다`, async () => {
+    await render(916)
+    const buttons = doc.querySelectorAll<HTMLElement>('#planner-sidebar nav[aria-label="더 보기"] button')
+    const opener = [...buttons].find(button => button.textContent.trim().endsWith(name))
+    assert.ok(opener)
+    await click(opener)
+    const back = find('.feature-shell .back-link, .feature-shell .feature-close')
+    assert.equal(back.textContent.trim(), '돌아가기')
+    await click(back)
+    assert.equal(doc.querySelector('.feature-shell'), null)
+    assert.equal(blocked(find('main')), false)
   })
 }
 

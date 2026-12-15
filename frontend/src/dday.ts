@@ -2,6 +2,7 @@
 // 마감일은 "2026-12-15" 같은 날짜 글자만 쓰므로, 시간대나 서머타임에 흔들리지 않도록
 // UTC 자정끼리 빼서 일 수를 센다.
 import { todayKey } from './dates.ts'
+import { tr } from './i18n.ts'
 
 export type DDayTone = 'overdue' | 'today' | 'soon' | 'later'
 
@@ -29,17 +30,17 @@ export function daysBetweenIso(fromIso: string, toIso: string): number {
 export function getDDay(dueIso: string, todayIso: string = todayKey()): DDayInfo {
   const days = daysBetweenIso(todayIso, dueIso)
   if (days === 0) {
-    return { days, label: 'D-DAY', tone: 'today', caption: '오늘 마감' }
+    return { days, label: 'D-DAY', tone: 'today', caption: tr('오늘 마감') }
   }
   if (days > 0) {
     return {
       days,
       label: `D-${days}`,
       tone: days <= 3 ? 'soon' : 'later',
-      caption: `${days}일 남음`,
+      caption: tr('{0}일 남음', days),
     }
   }
-  return { days, label: `D+${-days}`, tone: 'overdue', caption: `${-days}일 지남` }
+  return { days, label: `D+${-days}`, tone: 'overdue', caption: tr('{0}일 지남', -days) }
 }
 
 // 화면에서 쓰는 D-day 배지 색과 두께. 마감이 가까울수록 색이 진한 그라데이션으로 바뀌어 중요도를 한눈에 보여 줘요.

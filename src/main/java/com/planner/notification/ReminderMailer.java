@@ -92,6 +92,19 @@ public class ReminderMailer {
 
     // 제목을 골라 메일 한 통을 보낸다. 할 일 마감 알림처럼 일정이 아닌 알림은 다른 제목을 쓴다
     public void send(String to, String subject, String text) {
+        // 본문은 알림 문장 뒤에 안내 두 줄을 붙여요. 글자 안의 줄 바꿈 표시가 줄을 바꿔 줘요.
+        // 안내에는 메일을 그만 받는 방법(설정에서 이메일 알림 끄기)을 적어 둬요.
+        deliver(to, subject, text + "\n\n스마트 플래너에서 이메일 알림을 켠 분께 보내는 메일입니다."
+                + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.");
+    }
+
+    public void sendPasswordReset(String to, String code) {
+        deliver(to, "[펜타스크] 비밀번호 재설정 인증번호",
+                "인증번호: " + code + "\n10분 안에 입력해 주세요. 누구에게도 인증번호를 알려 주지 마세요."
+                + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.");
+    }
+
+    private void deliver(String to, String subject, String text) {
         // 1단계. 메일 보내는 도구를 상자에서 꺼내요. 없으면 null 이에요.
         JavaMailSender sender = mailSender.getIfAvailable();
         // 2단계. 메일을 꺼 두었거나 도구가 없으면 여기서 끝내요. (문법) return; 은 "아무것도 돌려주지
@@ -110,10 +123,7 @@ public class ReminderMailer {
         message.setTo(to);
         // 제목은 알림 종류에 맞춰 적어요.
         message.setSubject(subject);
-        // 본문은 알림 문장 뒤에 안내 두 줄을 붙여요. 글자 안의 줄 바꿈 표시가 줄을 바꿔 줘요.
-        // 안내에는 메일을 그만 받는 방법(설정에서 이메일 알림 끄기)을 적어 둬요.
-        message.setText(text + "\n\n스마트 플래너에서 이메일 알림을 켠 분께 보내는 메일입니다."
-                + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.");
+        message.setText(text);
         // 4단계. 메일을 실제로 보내요. 메일 서버가 거절하면 여기서 MailException 이 나요.
         sender.send(message);
     }

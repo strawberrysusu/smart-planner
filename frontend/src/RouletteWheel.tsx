@@ -1,4 +1,5 @@
 import type { RecommendItem } from './types'
+import { tr, trPreset } from './i18n'
 
 function sliceColor(index: number, count: number) {
   const color = index % 10
@@ -53,7 +54,7 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
           }
           return (
             <div key={item.id} className={dense ? 'rw-ray' : `rw-caption${count > 10 ? ' rw-compact' : ''}`} style={style}>
-              <span className="rw-label" dir="auto">{item.title}</span>
+              <span className="rw-label" dir="auto">{trPreset(item.title)}</span>
             </div>
           )
         })}
@@ -63,8 +64,8 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
         <path d="M11 19q1-9 11-11" fill="none" stroke="white" strokeOpacity="0.55" strokeWidth="3" strokeLinecap="round" />
         <circle cx="24" cy="21" r="6.5" fill="white" />
       </svg>
-      <button type="button" className="rw-spin" aria-label="룰렛 돌리기" disabled={locked || !count} onClick={onSpin}>
-        {spinning ? '선택 중' : winner === null ? '돌리기' : '한 번 더'}
+      <button type="button" className="rw-spin" aria-label={tr('룰렛 돌리기')} disabled={locked || !count} onClick={onSpin}>
+        {spinning ? tr('선택 중') : winner === null ? tr('돌리기') : tr('한 번 더')}
       </button>
     </div>
   )

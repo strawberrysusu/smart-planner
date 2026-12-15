@@ -11,6 +11,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { REMIND_CHOICES, remindText } from '../reminders'
+import { tr } from '../i18n'
 
 // Props 는 바깥에서 건넨 값이에요. scheduleId 가 null 이면 아직 고른 일정이 없어요.
 type Props = { scheduleId: number | null; onChanged: () => void }
@@ -19,7 +20,7 @@ type Settings = { primaryMinutes: number | null; extraMinutes: number[] }
 
 // React 의 화면 조각을 컴포넌트라고 해요. 번호가 없으면 안내만 보여 주고 여기서 끝내요.
 export function RemindersPanel({ scheduleId, onChanged }: Props) {
-  if (scheduleId === null) return <p>추가 알림을 설정할 저장된 일정을 먼저 선택하세요.</p>
+  if (scheduleId === null) return <p>{tr('추가 알림을 설정할 저장된 일정을 먼저 선택하세요.')}</p>
   // key 가 일정 번호라 다른 일정을 고르면 React 가 입력 상태를 새로 만들어요.
   // Isolate pending requests and UI state when switching schedules.
   return <SavedReminders key={scheduleId} id={scheduleId} onChanged={onChanged} />
@@ -45,7 +46,7 @@ function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }
       // 이미 다른 조회를 시작했거나 화면이 사라졌으면 늦게 도착한 답은 버려요.
       if (!active) return
       if (result.ok && result.data) setSettings(result.data)
-      else setError(result.message || '알림 설정을 불러오지 못했어요.')
+      else setError(result.message || tr('알림 설정을 불러오지 못했어요.'))
     })
     // 반환한 함수는 이전 작업을 정리해요. 조회와 저장 양쪽 모두 옛 화면에 결과를 붙이지 않도록 해요.
     return () => { active = false; alive.current = false }
@@ -61,18 +62,18 @@ function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }
     // 성공하면 서버가 알려 준 실제 상태로 교체하고, 실패하면 이유를 보여 줘요.
     if (result.ok && result.data) {
       setSettings(result.data)
-      setMessage(`${remindText(minutes)} 추가 알림을 ${selected ? '해제' : '설정'}했어요.`)
+      setMessage(selected ? tr('{0} 추가 알림을 해제했어요.', remindText(minutes)) : tr('{0} 추가 알림을 설정했어요.', remindText(minutes)))
       onChanged()
-    } else setError(result.message || '알림 설정을 변경하지 못했어요.')
+    } else setError(result.message || tr('알림 설정을 변경하지 못했어요.'))
   }
   // 아래 꺾쇠로 쓴 JSX 가 화면이에요. 설정을 받은 뒤에만 체크 목록을 열고 저장 중에는 묶음 전체를 잠가요.
   return <div>
-    <h3>추가 알림</h3>
-    <p>하루 전과 10분 전처럼 여러 시간을 선택하면 각각 알림함에서 알려드려요.</p>
+    <h3>{tr('추가 알림')}</h3>
+    <p>{tr('하루 전과 10분 전처럼 여러 시간을 선택하면 각각 알림함에서 알려드려요.')}</p>
     {settings && <>
-      <p>일정의 기본 알림: <strong>{settings.primaryMinutes === null ? '없음' : remindText(settings.primaryMinutes)}</strong></p>
+      <p>{tr('일정의 기본 알림: ')}<strong>{settings.primaryMinutes === null ? tr('없음') : remindText(settings.primaryMinutes)}</strong></p>
       <fieldset disabled={busy}>
-        <legend>추가로 알릴 시간</legend>
+        <legend>{tr('추가로 알릴 시간')}</legend>
         {REMIND_CHOICES.map(({ minutes, text }) => {
           // map 은 선택지마다 이 부분을 실행해요. "알림 없음"은 여러 개 고르는 칸에서 빼요.
           if (minutes === null) return null
@@ -82,16 +83,16 @@ function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }
           const primary = minutes === settings.primaryMinutes
           return <div key={minutes}><label>
             <input type="checkbox" checked={extra || primary} disabled={primary && !extra}
-              onChange={() => void toggle(minutes, extra)} /> {text}{primary && (extra ? ' (기본과 겹침: 추가 설정만 해제 가능)' : ' (기본 알림)')}
+              onChange={() => void toggle(minutes, extra)} /> {tr(text)}{primary && (extra ? tr(' (기본과 겹침: 추가 설정만 해제 가능)') : tr(' (기본 알림)'))}
           </label></div>
         })}
       </fieldset>
-      <small>기본 알림은 일정 수정에서 바꿀 수 있어요. 같은 시각에는 한 번만 알려드려요.</small>
+      <small>{tr('기본 알림은 일정 수정에서 바꿀 수 있어요. 같은 시각에는 한 번만 알려드려요.')}</small>
     </>}
-    <p role="status" aria-live="polite">{busy ? '저장 중…' : !settings && !error ? '불러오는 중…' : message}</p>
+    <p role="status" aria-live="polite">{busy ? tr('저장 중…') : !settings && !error ? tr('불러오는 중…') : message}</p>
     {error && <div><p role="alert">{error}</p><button type="button" onClick={() => {
       // 실패 후 다시 읽기를 누르면 안내와 이전 값을 비우고 attempt 를 1 올려요.
       setError(''); setMessage(''); setSettings(null); setAttempt(n => n + 1)
-    }}>설정 다시 불러오기</button></div>}
+    }}>{tr('설정 다시 불러오기')}</button></div>}
   </div>
 }

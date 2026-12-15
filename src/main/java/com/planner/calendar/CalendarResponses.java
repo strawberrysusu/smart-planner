@@ -83,16 +83,21 @@ public final class CalendarResponses {
     // 판 번호는 일정이 고쳐질 때마다 올라가요. 낡은 화면이 새 내용을 덮어쓰지 못하게 하려는 번호예요.
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
-            String address, String meetingUrl, String eventColor) {
+            String address, String meetingUrl, String eventColor, Schedule.OccurrenceLabel occurrenceLabel, boolean recurring) {
 
         // DB 에서 꺼낸 일정 카드(Schedule)를 영수증 양식으로 옮겨 담아요. 칸을 순서대로 하나씩 옮겨요.
         // 종료 날짜는 아래 endDateOf, 시각은 DateTexts.formatTime 으로 "09:30" 같은 글자로 바꿔요.
         // 끝 시각이 없으면 null 이 돼요.
         public static ScheduleResponse from(Schedule schedule) {
+            return from(schedule, false);
+        }
+
+        public static ScheduleResponse from(Schedule schedule, boolean recurring) {
             return new ScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(), endDateOf(schedule),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
                     schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
-                    schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(), schedule.getEventColor());
+                    schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(),
+                    schedule.getEventColor(), schedule.getOccurrenceLabel(), recurring);
         }
     }
 

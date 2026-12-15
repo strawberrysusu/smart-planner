@@ -1,9 +1,12 @@
 // 이 파일 한눈에 보기: googleIdentity.ts
 //
-// GoogleAuth.tsx에서 사용자가 버튼을 눌렀을 때 호출하는 연결 코드예요.
+// 로그인 화면은 설정이 활성화되면, 계정 연결은 사용자가 요청하면 버튼을 준비해요.
 // 외부 자바스크립트를 읽어 오는 일과, 다 읽은 도구로 선택 버튼을 그리는 일을 두 함수로 분리해요.
 // type은 우리가 사용할 기능의 모양을 기록해요. 그 자체로는 네트워크 요청도, 인증도 일어나지 않아요.
 // 예를 들어 callback은 버튼에서 결과가 왔을 때 실행할 함수이고 credential?의 ?는 값이 없을 수도 있다는 뜻이에요.
+
+import { tr } from './i18n'
+import { selectedLanguage } from './settingsPreferences.ts'
 
 // SDK의 작은 공개 인터페이스만 사용한다. Google One Tap을 시작하는 prompt()는 사용하지 않는다.
 type GoogleIdentity = {
@@ -12,14 +15,22 @@ type GoogleIdentity = {
     callback: (response: { credential?: string }) => void
   }): void
   renderButton(container: HTMLElement, options: {
-    type: 'standard'; theme: 'outline'; size: 'large'; text: 'continue_with'; locale: 'ko'
+    type: 'standard'; theme: 'outline'; size: 'large'; text: 'continue_with'; locale: 'ko' | 'en' | 'ja'
   }): void
+}
+
+function buttonLocale() {
+  const language = selectedLanguage()
+  if (language) return language
+  const browser = window.navigator.language.toLowerCase().split('-')[0]
+  return browser === 'en' || browser === 'ja' ? browser : 'ko'
 }
 
 // window는 브라우저 창이 제공하는 공용 객체예요. ?.는 왼쪽 값이 없을 때 즉시 undefined를 줘요.
 // 아직 도구가 설치되지 않았다면 google.accounts.id를 끝까지 따라가다 오류를 내지 않도록 해요.
 function identity() {
-  return (window as Window & { google?: { accounts?: { id?: GoogleIdentity } } }).google?.accounts?.id
+  const sdk = (window as Window & { google?: { accounts?: { id?: GoogleIdentity } } }).google?.accounts?.id
+  return typeof sdk?.initialize === 'function' && typeof sdk.renderButton === 'function' ? sdk : undefined
 }
 
 // Promise는 나중에 완료될 일의 결과를 받을 수 있는 객체예요. 이미 다운로드 중이면 같은 일을 기다려요.
@@ -27,7 +38,7 @@ function identity() {
 let loading: Promise<GoogleIdentity> | null = null
 const loadError = 'Google 버튼을 불러오지 못했어요. 네트워크나 브라우저 차단 설정을 확인한 뒤 다시 시도해 주세요.'
 
-// 사용자 요청 전에 호출하지 않는다. 실패한 스크립트는 제거해서 다시 불러올 수 있다.
+// 실패한 스크립트는 제거해서 다시 불러올 수 있다.
 export function loadGoogleIdentity(): Promise<GoogleIdentity> {
   const ready = identity()
   if (ready) return Promise.resolve(ready)
@@ -42,11 +53,14 @@ export function loadGoogleIdentity(): Promise<GoogleIdentity> {
       if (sdk) resolve(sdk)
       else {
         script.remove()
-        reject(new Error(loadError))
+        reject(new Error(tr(loadError)))
       }
     }
     const timer = setTimeout(() => finish(), 12_000)
-    script.src = 'https://accounts.google.com/gsi/client'
+    // GIS가 iframe 준비 전 그리는 기본 버튼의 스타일에도 문서의 CSP nonce를 전달한다.
+    const styleNonce = document.querySelector<HTMLScriptElement>('script[type="module"][nonce]')?.nonce
+    if (styleNonce) script.nonce = styleNonce
+    script.src = `https://accounts.google.com/gsi/client?hl=${buttonLocale()}`
     script.async = true
     script.onload = () => finish(identity())
     script.onerror = () => finish()
@@ -67,5 +81,5 @@ export function renderGooglePopup(sdk: GoogleIdentity, container: HTMLElement, c
       onCredential(response?.credential ?? '')
     },
   })
-  sdk.renderButton(container, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale: 'ko' })
+  sdk.renderButton(container, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale: buttonLocale() })
 }

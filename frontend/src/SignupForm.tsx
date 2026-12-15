@@ -1,106 +1,83 @@
-// 이 파일 한눈에 보기: SignupForm.tsx
-//
-// 가입할 때만 쓰는 화면이에요. LoginForm에서 가입 버튼을 누르면 App이 이 파일을 그려요.
-// 화면에는 비밀번호 확인을 포함해 네 칸이 있지만 서버로 가는 값은 이메일·비밀번호·닉네임 세 개예요.
-// 둘을 일부러 다르게 쓰고 제출해 보세요. 화면에서 막힌 경우 서버가 가입 요청을 받을 일도 없어요.
-// 반대로 이미 가입한 이메일인지는 서버가 DB를 확인해야 알 수 있어요. auth/SignupValidator와 AuthController를 함께 읽어요.
-
+import { tr, trRich } from './i18n'
+import AuthPolicies from './AuthPolicies'
 import { useState } from 'react'
 import { api, type User } from './api'
+import { AuthField } from './AuthField'
+import { emailError, useAuthErrors } from './useAuthErrors'
+import { countLetters } from './letters'
 import { useNicknameInput } from './useNicknameInput'
 
 type Props = {
-  onSignedUp: () => void // 가입에 성공하면 부른다
-  onGoLogin: () => void // "로그인으로" 를 누르면 부른다
+  onSignedUp: () => void
+  onGoLogin: () => void
+}
+
+function passwordError(password: string) {
+  if (!password.trim()) return tr('비밀번호를 입력해 주세요.')
+  if (countLetters(password) < 8) return tr('비밀번호는 8자 이상이어야 합니다.')
+  if (new TextEncoder().encode(password).length > 72) return tr('비밀번호가 너무 깁니다. (영문 72자, 한글 24자 이하)')
 }
 
 function SignupForm({ onSignedUp, onGoLogin }: Props) {
-  // input에 적은 각 값을 따로 기억해요. 하나를 고쳐도 다른 칸이 그대로 남아 있어야 하니까요.
-  // error가 비면 안내할 오류가 없는 상태예요. 조건이 맞을 때만 오류 문단을 그리는 부분도 아래에서 찾아봐요.
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const nicknameInput = useNicknameInput()
-  const [error, setError] = useState('')
-  // 서버 답을 기다리는 동안 true. 버튼을 두 번 누르지 못하게 한다
+  const { form, errors, report, clear, message, setMessage } = useAuthErrors()
   const [sending, setSending] = useState(false)
 
   async function submit(event: { preventDefault: () => void }) {
-    // 폼의 기본 동작(페이지를 새로 여는 것)을 막는다
     event.preventDefault()
     const nickname = nicknameInput.read()
     if (nickname === null || sending) return
-
-    // 두 번 적은 비밀번호가 같은지는 화면에서만 볼 수 있다. 나머지 규칙은 서버가 검사해서 알려 준다
-    // !==는 두 값이 다른지 봐요. 이 안의 return은 submit 전체를 여기서 끝내므로 아래 api를 실행하지 않아요.
-    if (password !== passwordConfirm) {
-      setError('비밀번호 확인이 일치하지 않습니다.')
-      return
-    }
-
+    if (report({
+      email: emailError(email),
+      password: passwordError(password),
+      passwordConfirm: !passwordConfirm ? tr('위와 같은 비밀번호를 한 번 더 입력해 주세요.')
+        : password !== passwordConfirm ? tr('비밀번호 확인이 일치하지 않습니다.') : undefined,
+      nickname: !nickname.trim() ? tr('닉네임을 입력해 주세요.')
+        : !/[\p{L}\p{Nd}]/u.test(nickname) ? tr('닉네임에는 글자나 숫자가 하나 이상 있어야 합니다.') : undefined,
+    })) return
     setSending(true)
-    setError('')
-    // api<User>에서 각괄호의 User는 성공하면 받을 자료의 모양이에요. { email, password, nickname }은
-    // { email: email, password: password, nickname: nickname }의 축약이에요. 화면에서 받은 실제 값을 묶어서 보내요.
-    const result = await api<User>('POST', '/api/auth/signup', { email, password, nickname })
+    const result = await api<User>('POST', '/api/auth/signup', { email: email.trim(), password, nickname })
     setSending(false)
-
-    // 성공 번호만으로 믿지 않고, 서버가 만든 회원 정보까지 받았을 때만 가입된 것으로 본다
     if (result.ok && result.data !== null) {
-// 가입이 끝나면 App이 로그인 화면을 열고 안내를 표시해요. 새로 만든 회원으로 로그인하는 절차는 따로 남아요.
       onSignedUp()
+    } else if (/^(이미 가입된 이메일|이메일)/.test(result.serverText ?? '')) {
+      report({ email: result.message })
+    } else if (result.serverText?.startsWith('비밀번호')) {
+      report({ password: result.message })
+    } else if (result.serverText?.startsWith('닉네임')) {
+      report({ nickname: result.message })
     } else {
-      setError(result.message)
+      setMessage(result.message)
     }
   }
 
   return (
-    <main className="card">
-      <h1>회원가입</h1>
-
-      <form onSubmit={submit} noValidate>
-        <label>
-          이메일
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            autoComplete="username"
-          />
-        </label>
-        <label>
-          비밀번호 (8자 이상, 1234처럼 쉬운 것은 안 돼요)
-          <input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
-        <label>
-          비밀번호 확인
-          <input
-            type="password"
-            value={passwordConfirm}
-            onChange={(event) => setPasswordConfirm(event.target.value)}
-            autoComplete="new-password"
-          />
-        </label>
-        <label>
-          닉네임 (20자 이하)
-          <input type="text" {...nicknameInput.props} />
-        </label>
-
-        {error !== '' && <p className="error" role="alert">{error}</p>}
-
+    <main className="card auth-card">
+      <h1>{tr('회원가입')}</h1>
+      <form ref={form} onSubmit={submit} noValidate>
+        <AuthField name="email" label={tr('이메일')} type="email" autoComplete="username"
+          value={email} onChange={event => { setEmail(event.target.value); clear('email') }}
+          error={errors.email} disabled={sending} />
+        <AuthField name="password" label={tr('비밀번호')} type="password" autoComplete="new-password"
+          hint={tr('8자 이상, 연속된 숫자나 쉬운 단어는 피하세요.')}
+          value={password} onChange={event => { setPassword(event.target.value); clear('password') }}
+          error={errors.password} disabled={sending} />
+        <AuthField name="passwordConfirm" label={tr('비밀번호 확인')} type="password" autoComplete="new-password"
+          value={passwordConfirm} onChange={event => { setPasswordConfirm(event.target.value); clear('passwordConfirm') }}
+          error={errors.passwordConfirm} disabled={sending} />
+        <AuthField name="nickname" label={tr('닉네임')} hint={tr('20자 이하')} {...nicknameInput.props}
+          onChange={() => clear('nickname')} error={errors.nickname} disabled={sending} />
+        {message && <p className="auth-error" role="alert">{message}</p>}
+        <AuthPolicies />
         <button type="submit" disabled={sending}>
-          {sending ? '가입하는 중...' : '가입하기'}
+          {sending ? tr('가입하는 중...') : tr('가입하기')}
         </button>
       </form>
-
-      {/* 가입 답을 기다리는 동안에는 막는다 */}
-      <button type="button" className="link" disabled={sending} onClick={onGoLogin}>
-        이미 가입했으면 로그인
+      <button type="button" className="link auth-switch" aria-label={tr('이미 가입했으면 로그인')} disabled={sending} onClick={onGoLogin}>
+        {trRich('이미 가입했으면 {0}', <strong key="login">{tr('로그인')}</strong>)}
       </button>
     </main>
   )

@@ -21,7 +21,7 @@ const { EventModal } = await vite.ssrLoadModule('/src/ui/components/EventModal.t
 let root: ReturnType<typeof createRoot>
 let closed: number
 let saved: { data: Omit<CalendarEvent, 'id'>; id?: string }[]
-let reply: () => boolean | void | Promise<boolean | string | void>
+let reply: () => boolean | void | Promise<boolean | string | null | void>
 const initial: CalendarEvent = { id: 's-7', date: '2026-12-31', startTime: '22:00', endTime: '06:30', title: '야간',
   calendarId: 'work', layer: 'focus', spoons: 1, icon: 'event', notes: '원본 메모', members: ['one'], privateToMe: true, remindMinutes: 15 }
 // null을 넘기면 추가 창, 기존 일정을 넘기면 수정 창이에요. act는 클릭과 그리기 뒤에 React의 상태 변화가 반영되게 해요.
@@ -296,4 +296,117 @@ test('복사 초안을 수정하고 취소해도 원본이나 다음 새 일정�
   assert.equal(closed, 1); assert.equal(calls.length, 0); assert.deepEqual(source, initial)
   await render(); assert.equal(inputs('text')[0].value, '시험')
   assert.equal(doc.querySelector('button[type=submit]')!.textContent, '일정 추가')
+})
+
+async function renderRecurring(labelId: number | null, editing = labelId !== null) {
+  const calls: unknown[][] = []
+  const occurrenceLabel = labelId === null ? null : { labelId, customName: '기존 회차', customColor: 'purple' }
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, isRecurring: editing, defaultDate: '2028-01-01', defaultTitle: '도서관',
+    initialEvent: editing ? { ...initial, date: '2028-01-01', endTime: '23:00', occurrenceLabel, eventColor: 'orange' } : null,
+    categories: [{ id: '-1', label: '기타' }, { id: '7', label: '업무' }, { id: '8', label: '수업' }],
+    dayLabels: [{ date: '2028-01-01', labelId: 8 }, { date: '2028-01-02', labelId: -1, customName: '날짜용', customColor: 'green' }],
+    onClose() {}, onSave: (...args: unknown[]) => { calls.push(args); return true },
+  })))
+  return calls
+}
+
+test('회차 기타의 이름·색과 편집 초안은 날짜 이동 후에도 유지되고 취소하면 선택하지 않은 상태로 저장한다', async () => {
+  const calls = await renderRecurring(-1)
+  await pickLabel('기타 · 기존 회차')
+  assert.equal(inputs('text')[1].value, '기존 회차')
+  assert.equal(inputs('radio').find(r => r.checked)?.value, 'purple')
+  await edit('text', 1, '새 이름')
+  await edit('date', 0, '2028-01-02')
+  assert.equal(inputs('text')[1].value, '새 이름')
+  await pickLabel('편집 취소')
+  await act(async () => send())
+  assert.equal((calls[0][0] as CalendarEvent).calendarId, '-1')
+  assert.equal((calls[0][0] as CalendarEvent).eventColor, 'orange')
+  assert.deepEqual(calls[0].slice(1, 4), ['s-7', false, undefined])
+})
+
+test('일반 회차의 저장된 이름을 표시하고 직접 선택한 일반 라벨은 기타 취소와 날짜 이동 후에도 유지한다', async () => {
+  const calls = await renderRecurring(7)
+  assert.match(doc.querySelector('[aria-pressed=true]')!.textContent, /기존 회차/)
+  assert.match(doc.body.textContent, /다른 일정의 날짜 라벨은 바뀌지 않아요/)
+  await pickLabel('수업')
+  await pickLabel('기타')
+  assert.equal(inputs('text')[1].value, '')
+  await pickLabel('편집 취소')
+  await edit('date', 0, '2028-01-02')
+  await act(async () => send())
+  assert.equal((calls[0][0] as CalendarEvent).calendarId, '8')
+  assert.deepEqual(calls[0].slice(1, 4), ['s-7', true, undefined])
+})
+
+test('반복 추가 시 기타 이름은 필수이고 선택한 색과 이름은 다른 날짜 라벨로 바뀌지 않는다', async () => {
+  const calls = await renderRecurring(null)
+  await act(async () => {
+    const select = doc.querySelector<HTMLSelectElement>('select[aria-label="반복"]')!
+    select.value = 'DAILY'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.match(doc.body.textContent, /다른 일정의 날짜 라벨은 바뀌지 않아요/)
+  await edit('date', 2, '2028-01-05')
+  await pickLabel('기타')
+  await edit('text', 1, '   ')
+  await act(async () => send())
+  assert.equal(calls.length, 0)
+  await edit('text', 1, '  연습 ')
+  await act(async () => inputs('radio').find(r => r.value === 'teal')!.click())
+  await edit('date', 0, '2028-01-02')
+  await act(async () => send())
+  assert.deepEqual(calls[0].slice(2, 4), [true, { customName: '연습', customColor: 'teal' }])
+})
+
+test('스냅샷 없는 기존 반복 일정에서 직접 고른 일반 라벨도 날짜 이동으로 바뀌지 않는다', async () => {
+  const calls = await renderRecurring(null, true)
+  assert.match(doc.body.textContent, /다른 일정의 날짜 라벨은 바뀌지 않아요/)
+  await pickLabel('업무')
+  await edit('date', 0, '2028-01-02')
+  await act(async () => send())
+  assert.equal((calls[0][0] as CalendarEvent).calendarId, '7')
+  assert.deepEqual(calls[0].slice(1, 4), ['s-7', true, undefined])
+})
+
+test('회차 기타 편집은 이동한 날짜가 아니라 회차 이름과 색을 복원하고 바꾼 값만 넘긴다', async () => {
+  const calls = await renderRecurring(-1)
+  await edit('date', 0, '2028-01-02')
+  await pickLabel('기타 · 기존 회차')
+  assert.equal(inputs('text')[1].value, '기존 회차')
+  assert.equal(inputs('radio').find(r => r.checked)?.value, 'purple')
+  await edit('text', 1, ' 서류 제출 ')
+  await act(async () => inputs('radio').find(r => r.value === 'yellow')!.click())
+  await act(async () => send())
+  assert.equal((calls[0][0] as CalendarEvent).eventColor, 'orange')
+  assert.deepEqual(calls[0].slice(1, 4), ['s-7', true, { customName: '서류 제출', customColor: 'yellow' }])
+})
+
+test('반복 적용 범위 선택을 취소하면 오류 없이 수정 초안을 유지한다', async () => {
+  reply = async () => null
+  await render(initial); await edit('text', 0, '서류 제출'); await act(async () => send())
+  assert.equal(closed, 0)
+  assert.equal(inputs('text')[0].value, '서류 제출')
+  assert.equal(doc.querySelector('[role=alert]'), null)
+  assert.equal(doc.querySelector('fieldset')!.disabled, false)
+})
+
+test('공개 회차에서 새 메모를 입력하면 이전 공유 동의가 새 내용에 자동 적용되지 않는다', async () => {
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, isRecurring: true, initialEvent: { ...initial, privateToMe: false, memoShared: true },
+    defaultDate: initial.date, categories: [], onClose() {},
+    onSave: (data: Omit<CalendarEvent, 'id'>) => { saved.push({ data }); return true },
+  })))
+  const sharing = inputs('checkbox').find(n => n.closest('label')?.textContent.includes('메모도 팀원에게 공개'))!
+  assert.equal(sharing.checked, true)
+  const memo = doc.querySelector('textarea')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value')!.set!.call(memo, '새 비공개 내용')
+    memo.dispatchEvent(new win.Event('input', { bubbles: true }))
+  })
+  assert.equal(sharing.checked, false)
+  await act(async () => send())
+  assert.equal(saved[0].data.memoShared, false)
+  assert.equal(saved[0].data.notes, '새 비공개 내용')
 })

@@ -23,6 +23,7 @@ import { findOrphans, mergeList, mergeQuestion, practiceSummary, readOrphan, typ
 import { newRequestId } from './requestIds'
 import type { InterviewData, InterviewQuestion } from './types'
 import BackLink from './ui/components/BackLink'
+import { tr, trPreset } from './i18n'
 
 // 현재 회원이 탭에 맡겨 둔 '지워진 질문에 쓰던 글'을 읽어요.
 function storedOrphans(meId: number | null): Orphan[] {
@@ -47,7 +48,7 @@ type Props = {
 // 면접 연습 (메뉴 > 면접 연습). AI 없이 혼자 연습하는 쉬운 판이다.
 // 질문 목록에서 하나를 누르면 그 자리에 연습 칸(InterviewPractice)이 펼쳐진다: 시간을 재며 말해 보고, 답을 적어 둔다.
 // 처음 쓰는 사람에게는 서버가 내 상황(취업 준비 중, 대학생 ...)의 기본 질문을 한 번 복사해 준다. 질문은 더하고 지울 수 있다
-function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props) {
+function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = false }: Props) {
   // React의 useState는 현재 값과 바꾸는 함수를 돌려줘요. data가 null이면 목록을 아직 모르는
   // 상태예요. 목록은 받았지만 비어 있을 때는 질문을 추가하라는 안내가 떠요.
   const [data, setData] = useState<InterviewData | null>(null)
@@ -181,10 +182,10 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
   const canLeave = useCallback(() => {
     // 시간을 재다가 질문을 바꾸면 현재 연습은 횟수에 들지 않아요. 사용자가 취소하면 false를 줘요.
     // 저장하지 않은 글도 있다면 그 다음 확인까지 모두 통과해야 두 표시를 내려요.
-    if (practicing.current && !window.confirm('연습 시간을 재고 있어요. 멈추고 넘어갈까요? (이번 연습은 세지 않아요)')) {
+    if (practicing.current && !window.confirm(tr('연습 시간을 재고 있어요. 멈추고 넘어갈까요? (이번 연습은 세지 않아요)'))) {
       return false
     }
-    if (dirty.current && !window.confirm('저장하지 않은 답이 있어요. 저장하지 않고 넘어갈까요?')) {
+    if (dirty.current && !window.confirm(tr('저장하지 않은 답이 있어요. 저장하지 않고 넘어갈까요?'))) {
       return false
     }
     dirty.current = false
@@ -254,7 +255,7 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
   // 새 질문 폼의 제출을 받아요. preventDefault로 페이지 이동을 막고 저장에 성공할 때만 칸을 비워요.
   async function addQuestion(event: { preventDefault: () => void }) {
     event.preventDefault()
-    const ok = await change('POST', '/api/interview/questions', { question: newQuestion }, '질문을 더했어요. 목록 맨 아래에 있어요.')
+    const ok = await change('POST', '/api/interview/questions', { question: newQuestion }, tr('질문을 더했어요. 목록 맨 아래에 있어요.'))
     if (ok) {
       setNewQuestion('')
     }
@@ -262,7 +263,7 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
 
   // 질문 하나를 지우면 그 질문의 답과 연습 기록도 없어지므로 대상 질문을 보여 주고 확인해요.
   async function removeQuestion(question: InterviewQuestion) {
-    if (!window.confirm(`이 질문을 지울까요?\n"${question.question}"\n적어 둔 답과 연습 기록도 같이 지워져요.`)) {
+    if (!window.confirm(tr('이 질문을 지울까요?\n"{0}"\n적어 둔 답과 연습 기록도 같이 지워져요.', trPreset(question.question)))) {
       return
     }
     // 화면이 본 답의 판 번호를 같이 보낸다. 그사이 다른 탭에서 답이 저장됐으면 서버가 409 로 거절하고(아무것도 안 지움),
@@ -272,7 +273,7 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
       // 예를 들어 질문 7번의 답 3판을 보고 있었다면 주소 끝은 /7?revision=3이에요.
       `/api/interview/questions/${question.id}?revision=${question.answerRevision}`,
       undefined,
-      '질문을 지웠어요.',
+      tr('질문을 지웠어요.'),
     )
     if (ok) {
       dirty.current = false
@@ -286,16 +287,16 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
     try {
       // await로 클립보드에 적는 작업을 기다려요. 실패하면 catch 안에서 해당 글을 선택해 직접 복사하게 해요.
       await navigator.clipboard.writeText(orphan.text)
-      setOrphanStatus('복사했어요. 다른 질문의 답 칸에 붙여 넣을 수 있어요.')
+      setOrphanStatus(tr('복사했어요. 다른 질문의 답 칸에 붙여 넣을 수 있어요.'))
     } catch {
       box?.select()
-      setOrphanStatus('복사하지 못했어요. 글 칸을 길게 눌러(PC 는 Ctrl+C) 직접 복사해 주세요.')
+      setOrphanStatus(tr('복사하지 못했어요. 글 칸을 길게 눌러(PC 는 Ctrl+C) 직접 복사해 주세요.'))
     }
   }
 
   // 버리기를 확인하면 이 탭의 보관 글만 지우고 목록을 다시 읽어요. 서버에 질문을 지우는 요청은 없어요.
   function dropOrphan(orphan: Orphan) {
-    if (!window.confirm('이 글을 버릴까요? 버리면 되돌릴 수 없어요.')) {
+    if (!window.confirm(tr('이 글을 버릴까요? 버리면 되돌릴 수 없어요.'))) {
       return
     }
     if (meId !== null) {
@@ -317,29 +318,29 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
         <div className="page-head">
           <div className="page-head-stack">
             <BackLink onClick={() => canLeave() && onBack()} label={backLabel} autoFocus />
-            <h1>면접 연습</h1>
+            <h1>{tr('면접 연습')}</h1>
           </div>
         </div>
       )}
-      <p className="sub">질문을 눌러 시간을 재며 소리 내어 답해 보세요. 답을 글로 적어 두면 다음에 다시 볼 수 있어요.</p>
+      <p className="sub">{tr('질문을 눌러 시간을 재며 소리 내어 답해 보세요. 답을 글로 적어 두면 다음에 다시 볼 수 있어요.')}</p>
 
       {loadError !== '' && (
         <p className="error" role="alert">
           {loadError}
         </p>
       )}
-      {data === null && loadError === '' && <p className="sub">불러오는 중...</p>}
+      {data === null && loadError === '' && <p className="sub">{tr('불러오는 중...')}</p>}
 
       {data !== null && (
         <div className="interview">
           <section className="panel" aria-labelledby="question-list-title">
             <h2 id="question-list-title">
-              내 질문{' '}
+              {tr('내 질문 ')}
               <span className="sub small">
                 {data.questions.length} / {data.limit}
               </span>
             </h2>
-            {data.questions.length === 0 && <p className="sub small">질문이 없어요. 아래에서 더해 주세요.</p>}
+            {data.questions.length === 0 && <p className="sub small">{tr('질문이 없어요. 아래에서 더해 주세요.')}</p>}
             {error !== '' && (
               <p className="error" role="alert">
                 {error}
@@ -351,7 +352,7 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
             {orphans.length > 0 && (
               <div className="unsaved-box orphan-box">
                 <p className="small">
-                  저장하지 못한 내 글이에요. 쓰던 질문이 다른 곳에서 지워졌어요. 필요하면 복사해서 다른 질문에 붙여 넣어 주세요.
+                  {tr('저장하지 못한 내 글이에요. 쓰던 질문이 다른 곳에서 지워졌어요. 필요하면 복사해서 다른 질문에 붙여 넣어 주세요.')}
                 </p>
                 {orphans.map((orphan) => (
                   <OrphanItem key={orphan.id} orphan={orphan} onCopy={copyOrphan} onDrop={dropOrphan} />
@@ -372,12 +373,12 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
                     onClick={() => toggle(q.id)}
                   >
                     <span className="question-text">
-                      {index + 1}. {q.question}
+                      {index + 1}. {trPreset(q.question)}
                     </span>
                     <span className="sub small">
                       {practiceSummary(q.practiceCount, q.lastPracticedOn)}
-                      {q.answer !== '' ? ' · 답 적어 둠' : ''}
-                      {q.id !== openId && draftIds.has(String(q.id)) ? ' · 저장하지 않은 글 있음' : ''}
+                      {q.answer !== '' ? tr(' · 답 적어 둠') : ''}
+                      {q.id !== openId && draftIds.has(String(q.id)) ? tr(' · 저장하지 않은 글 있음') : ''}
                     </span>
                   </button>
                   {q.id === openId && (
@@ -399,23 +400,23 @@ function InterviewPage({ onBack, backLabel = '메뉴', embedded = false }: Props
           </section>
 
           <section className="panel" aria-labelledby="question-new-title">
-            <h2 id="question-new-title">질문 더하기</h2>
+            <h2 id="question-new-title">{tr('질문 더하기')}</h2>
             {data.questions.length >= data.limit ? (
-              <p className="sub small">질문은 {data.limit}개까지 만들 수 있어요. 더하려면 하나를 지워 주세요.</p>
+              <p className="sub small">{tr('질문은 {0}개까지 만들 수 있어요. 더하려면 하나를 지워 주세요.', data.limit)}</p>
             ) : (
               <form className="question-new" onSubmit={addQuestion} noValidate>
                 <label>
-                  새 질문 ({data.questionMax}자 이하)
+                  {tr('새 질문 ({0}자 이하)', data.questionMax)}
                   <input
                     type="text"
                     value={newQuestion}
-                    placeholder="예: 우리 회사를 어떻게 알게 되었나요?"
+                    placeholder={tr('예: 우리 회사를 어떻게 알게 되었나요?')}
                     disabled={busy}
                     {...letterLimit(newQuestion, data.questionMax, setNewQuestion)}
                   />
                 </label>
                 <button type="submit" className="btn-primary" disabled={busy}>
-                  질문 더하기
+                  {tr('질문 더하기')}
                 </button>
               </form>
             )}
@@ -441,14 +442,14 @@ function OrphanItem({
   const box = useRef<HTMLTextAreaElement>(null)
   return (
     <div className="orphan">
-      <p className="sub small">지워진 질문: {orphan.question}</p>
-      <textarea ref={box} value={orphan.text} rows={4} readOnly aria-label={`저장하지 못한 내 글 (${orphan.question})`} />
+      <p className="sub small">{tr('지워진 질문: {0}', trPreset(orphan.question))}</p>
+      <textarea ref={box} value={orphan.text} rows={4} readOnly aria-label={tr('저장하지 못한 내 글 ({0})', trPreset(orphan.question))} />
       <div className="button-row">
         <button type="button" className="btn-secondary" onClick={() => onCopy(orphan, box.current)}>
-          복사
+          {tr('복사')}
         </button>
         <button type="button" className="text-button" onClick={() => onDrop(orphan)}>
-          버리기
+          {tr('버리기')}
         </button>
       </div>
     </div>

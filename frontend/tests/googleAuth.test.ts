@@ -9,7 +9,7 @@ import assert from 'node:assert/strict'
 import { after, afterEach, before, beforeEach, test } from 'node:test'
 import { Window, type HTMLElement as TestElement } from 'happy-dom'
 import { createServer } from 'vite'
-import { act, createElement } from 'react'
+import { act, createElement, StrictMode } from 'react'
 
 // happy-dom으로 브라우저의 창과 문서(DOM)를 흉내 내요. DOM은 입력 칸이나 단추를 코드로 찾고 조작할 수 있는 구조예요.
 // Vite로 실제 화면 파일을 읽어 React가 이 문서에 태그를 그리게 해요. 외부 자바스크립트 자동 다운로드는 꺼 둬요.
@@ -37,9 +37,8 @@ function pendingReply() {
   const promise = new Promise<Response>(done => { resolve = done })
   return { promise, resolve }
 }
-const googleName = 'Google로 로그인'
+const noncePath = '/api/auth/google/nonce'
 const configPath = '/api/auth/google/config'
-const offMessage = '지금은 Google 로그인을 사용할 수 없어요. 이메일로 로그인해 주세요.'
 const buttons = () => [...doc.querySelectorAll('button')]
 const buttonName = (b: ReturnType<typeof buttons>[number]) => (b.getAttribute('aria-label') ?? b.textContent).trim()
 // '로그인'을 주면 이름 전체가 같은 단추, /회원가입/을 주면 그 글자를 포함한 단추를 찾아요.
@@ -50,17 +49,6 @@ const button = (name: string | RegExp) => {
   return matches[0]
 }
 const click = (name: string | RegExp) => act(async () => { button(name).click() })
-// DOM 읽기 순서가 이메일 제출 → Google 진입점 → 회원가입인지 확인한다.
-const entry = () => {
-  const google = button(googleName)
-  const ordered = buttons()
-  const submit = ordered.find(b => b.type === 'submit')
-  assert.ok(submit)
-  assert.equal(google.type, 'button')
-  assert.ok(ordered.indexOf(submit) < ordered.indexOf(google))
-  assert.ok(ordered.indexOf(google) < ordered.indexOf(button(/회원가입/)))
-  return google
-}
 // 입력 칸의 값과 입력 사건을 함께 바꿔요. 글자만 바꾸면 React가 변경을 알아차리지 못할 수 있어요.
 // act로 화면이 새 상태를 반영할 때까지 기다린 다음, 바뀐 화면을 읽어야 해요.
 const changeInput = (type: 'email' | 'password', value: string) => act(async () => {
@@ -115,19 +103,15 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => { root.unmount() }); doc.head.replaceChildren() })
 after(async () => { globalThis.fetch = realFetch; await server.close(); await win.happyDOM.close() })
 
-test('설정을 기다릴 때와 꺼졌을 때 Google 진입점을 같은 순서에 비활성으로 표시한다', async () => {
+test('설정을 기다리거나 기능이 꺼져 있으면 가짜 Google 버튼 없이 이메일 로그인을 지원한다', async () => {
   const pending = pendingReply()
   reply = () => pending.promise
   await loginForm()
-  assert.equal(entry().disabled, true)
-  assert.match(doc.body.textContent, /확인|불러오|준비/)
-  await click(googleName)
-  assert.deepEqual(requests.map(r => r.path), [configPath])
+  assert.match(googleArea().textContent, /확인/)
+  assert.equal(googleArea().querySelector('button'), null)
   assert.equal(doc.querySelector('script, iframe'), null)
   await act(async () => { pending.resolve(json({ enabled: false, clientId: null })) })
-  assert.equal(entry().disabled, true)
-  assert.ok(doc.body.textContent.includes(offMessage))
-  await click(googleName)
+  assert.equal(doc.querySelector('.google-auth'), null)
   assert.equal(button('로그인').disabled, false)
   assert.equal(button(/회원가입/).disabled, false)
   assert.ok(doc.querySelector('input[type=password]'))
@@ -135,43 +119,90 @@ test('설정을 기다릴 때와 꺼졌을 때 Google 진입점을 같은 순서
   assert.equal(doc.querySelector('script, iframe'), null)
 })
 
-// 응답이 503이면 설정을 아직 알 수 없는 상태예요. 기능이 꺼졌다고 단정하면 사용자가 복구된 뒤에도 다시 확인할 수 없어요.
-test('설정 실패 시 이름과 위치를 유지하며, 다시 확인 성공만으로는 SDK나 nonce를 요청하지 않는다', async () => {
+test('설정 실패 후 다시 확인이 성공하면 공식 버튼만 준비한다', async () => {
+  Object.assign(win, { google: sdk })
   const normal = reply
   reply = () => json({ message: '로그인 옵션 확인 실패' }, 503)
   await loginForm()
-  entry()
-  assert.ok(doc.querySelector('[role=alert]'))
-  assert.ok(!doc.body.textContent.includes(offMessage))
+  assert.match(googleArea().querySelector('[role=alert]')?.textContent ?? '', /Google 로그인에 연결하지 못했어요/)
+  assert.equal(configs.length, 0)
   reply = normal
   await click(/다시 확인/)
-  assert.equal(entry().disabled, false)
   assert.equal(doc.querySelector('[role=alert]'), null)
-  assert.deepEqual(requests.map(r => r.path), [configPath, configPath])
-  assert.equal(doc.querySelector('script, iframe'), null)
+  assert.deepEqual(requests.map(r => r.path), [configPath, configPath, noncePath])
+  assert.ok(googleArea().querySelector('iframe'))
 })
 
-test('Google 인증 시작 전 이메일 로그인이 동작하고 제출 중에는 Google 진입점이 남지만 비활성이다', async () => {
+test('이메일 로그인 중 Google 버튼을 제거하고 늦은 팝업 응답을 무시한다', async () => {
+  Object.assign(win, { google: sdk })
   const normal = reply
   const pending = pendingReply()
   reply = path => path === '/api/auth/login' ? pending.promise : normal(path)
   await loginForm()
-  assert.equal(entry().disabled, false)
+  assert.ok(googleArea().querySelector('iframe'))
   await changeInput('email', user.email); await changeInput('password', 'test-only')
   await click('로그인')
-  assert.deepEqual(requests.map(r => r.path), [configPath, '/api/auth/login'])
-  assert.deepEqual(requests[1].body, { email: user.email, password: 'test-only', rememberMe: true })
-  assert.equal(entry().disabled, true)
-  await click(googleName)
-  assert.equal(doc.querySelector('script, iframe'), null)
-  assert.deepEqual(requests.map(r => r.path), [configPath, '/api/auth/login'])
+  assert.equal(doc.querySelector('iframe'), null)
+  await credential(0)
+  assert.deepEqual(requests.map(r => r.path), [configPath, noncePath, '/api/auth/login'])
+  assert.deepEqual(requests[2].body, { email: user.email, password: 'test-only', rememberMe: false })
   await act(async () => { pending.resolve(json(user)) })
   assert.deepEqual(loggedIn, [user])
 })
 
-test('사용자가 버튼 표시를 누른 뒤에만 SDK 로드, 실패 후 재시도 가능', async () => {
-  await loginForm()
-  assert.equal(doc.querySelector('script'), null)
+for (const [language, locale, choices] of [
+  ['ko-KR', 'ko', []], ['en-US', 'en', []], ['ja-JP', 'ja', []], ['fr-FR', 'ko', []],
+  ['en-US', 'ko', ['ko']], ['en-US', 'ko', ['ja', 'ko']], ['en-US', 'ja', ['ja']], ['ko-KR', 'en', ['en']],
+] as const) {
+  test(`${language} 설정 ${choices.join('→') || '기본'} 버튼은 문서 스타일 nonce와 공식 large 규격을 사용한다`, async () => {
+    const { updatePreference, resetSettingsPreferencesForTest } = await server.ssrLoadModule('/src/settingsPreferences.ts')
+    updatePreference('weekNumbers', true)
+    const saved = () => JSON.parse(win.localStorage.getItem('smart-planner:settings:v1')!)
+    assert.equal(saved().language, undefined)
+    for (const choice of choices) await updatePreference('language', choice)
+    assert.equal(saved().language, choices.at(-1))
+    const restored = await server.ssrLoadModule('/src/settingsPreferences.ts?reload=' + language + choices.join('-'))
+    assert.equal(restored.selectedLanguage(), choices.at(-1))
+    const entry = Object.assign(doc.createElement('script'), { nonce: 'test-document-style' })
+    entry.type = 'module'
+    entry.setAttribute('nonce', entry.nonce)
+    doc.head.appendChild(entry)
+    const descriptor = Object.getOwnPropertyDescriptor(win.navigator, 'language')
+    Object.defineProperty(win.navigator, 'language', { configurable: true, value: language })
+    const append = doc.head.appendChild
+    let loaded = false
+    let options: unknown
+    doc.head.appendChild = node => {
+      assert.ok(node instanceof win.HTMLScriptElement)
+      assert.equal(Reflect.get(node, 'nonce'), entry.nonce)
+      assert.equal(node.src, 'https://accounts.google.com/gsi/client?hl=' + locale)
+      loaded = true
+      Object.assign(win, { google: { accounts: { id: { ...sdk.accounts.id,
+        renderButton(host: TestElement, value: unknown) {
+          options = value
+          host.appendChild(doc.createElement('div'))
+        },
+      } } } })
+      queueMicrotask(() => node.dispatchEvent(new win.Event('load')))
+      return node
+    }
+    try {
+      await loginForm()
+      assert.equal(loaded, true)
+      assert.deepEqual({ ...(options as object) }, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale })
+      assert.notEqual(configs[0].nonce, entry.nonce)
+    } finally {
+      doc.head.appendChild = append
+      entry.remove()
+      resetSettingsPreferencesForTest()
+      if (descriptor) Object.defineProperty(win.navigator, 'language', descriptor)
+      else Reflect.deleteProperty(win.navigator, 'language')
+    }
+  })
+}
+
+test('활성 설정이면 클릭 없이 SDK를 로드하고 실패 시 수동 재시도한다', async () => {
+  Object.assign(win, { google: { accounts: { id: {} } } })
   let src = ''
   const head = doc.head
   const append = head.appendChild
@@ -182,8 +213,8 @@ test('사용자가 버튼 표시를 누른 뒤에만 SDK 로드, 실패 후 재�
     queueMicrotask(() => node.dispatchEvent(new win.Event('error')))
     return node
   }
-  try { await click(googleName) } finally { head.appendChild = append }
-  assert.equal(src, 'https://accounts.google.com/gsi/client')
+  try { await loginForm() } finally { head.appendChild = append }
+  assert.equal(src, 'https://accounts.google.com/gsi/client?hl=' + (/^en/i.test(win.navigator.language) ? 'en' : 'ko'))
   assert.deepEqual(requests.map(r => r.path), [configPath], 'SDK가 준비되기 전에 nonce를 요청하면 안 된다')
   assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /불러오지 못했어요/)
   Object.assign(win, { google: sdk })
@@ -192,27 +223,30 @@ test('사용자가 버튼 표시를 누른 뒤에만 SDK 로드, 실패 후 재�
   assert.ok(doc.querySelector('iframe'))
 })
 
-// nonce는 한 번의 인증 시도와 결과를 연결하는 값이에요. 팝업 도중 로그인 유지 체크를 해제한 상황을 만들어요.
-// 같은 결과가 두 번 돌아와도 로그인 요청은 한 번이고 rememberMe는 마지막 선택인 false여야 해요.
-test('popup/nonce와 최신 로그인 유지 선택을 쓰며 중복 콜백은 한 번만 제출한다', async () => {
+test('공식 버튼을 미리 준비하며 최신 로그인 유지 선택으로 중복 콜백을 한 번만 제출한다', async () => {
   Object.assign(win, { google: sdk })
   await loginForm()
-  assert.equal(entry().disabled, false)
+  assert.equal(hasButton('Google로 로그인'), false)
+  const help = googleArea().querySelector('details')
+  assert.ok(help && !help.hasAttribute('open'))
+  assert.match(help.textContent, /팝업 차단/)
+  const order = [...doc.querySelectorAll('button, iframe')]
+  const frame = doc.querySelector('iframe')
+  assert.ok(frame && order.indexOf(button('로그인')) < order.indexOf(frame) && order.indexOf(frame) < order.indexOf(button(/회원가입/)))
   assert.ok(googleArea().textContent.includes(pairGuide))
   assert.equal(hasButton(pairName), false)
   assert.match(googleArea().textContent, /이메일과 달라도.*기존 아이디에 연결/)
-  assert.equal(configs.length, 0)
-  assert.deepEqual(requests.map(r => r.path), [configPath])
-  await click(googleName)
+  assert.equal(configs.length, 1)
+  assert.deepEqual(requests.map(r => r.path), [configPath, noncePath])
   assert.ok(doc.querySelector('iframe'), 'SDK가 공식 버튼을 렌더링해야 한다')
   assert.deepEqual({ ...configs[0], callback: null }, { client_id: 'test-client', nonce: 'mock-nonce-1', ux_mode: 'popup', auto_select: false, button_auto_select: false, callback: null })
   const remember = doc.querySelector('input[type=checkbox]')
   assert.ok(remember instanceof win.HTMLInputElement)
-  assert.equal(remember.checked, true)
+  assert.equal(remember.checked, false)
   await act(async () => { remember.click() })
   await credential(0); await credential(0)
   assert.deepEqual(requests.map(r => r.path), [configPath, '/api/auth/google/nonce', '/api/auth/google/login'])
-  assert.deepEqual(requests.map(r => r.body), [null, {purpose: 'login'}, {credential: 'mock-only', rememberMe: false}])
+  assert.deepEqual(requests.map(r => r.body), [null, { purpose: 'login', prepare: true }, { credential: 'mock-only', rememberMe: true, preparedNonce: 'mock-nonce-1' }])
   assert.deepEqual(requests.map(r => r.method), ['GET', 'POST', 'POST'])
   assert.ok(requests.every(r => r.headers['X-Requested-With'] === 'fetch' && !r.headers['X-Planner-User']))
   assert.deepEqual(loggedIn, [user])
@@ -256,11 +290,95 @@ const googleArea = () => {
   return area
 }
 
+test('StrictMode에서도 공식 버튼 하나만 준비하고 첫 클릭은 바로 Google로 전달된다', async () => {
+  let clicks = 0
+  Object.assign(win, { google: { accounts: { id: { ...sdk.accounts.id,
+    renderButton(host: TestElement) {
+      const callback = configs.at(-1)!.callback
+      const official = doc.createElement('button')
+      official.textContent = '모의 공식 Google 버튼'
+      official.onclick = () => { clicks++; callback({ credential: 'mock-only' }) }
+      host.appendChild(official)
+    },
+  } } } })
+  await act(async () => {
+    root.render(createElement(StrictMode, null, createElement(LoginForm, { notice: '', onLoggedIn: (u: unknown) => loggedIn.push(u), onGoSignup() {} })))
+  })
+  assert.equal(configs.length, 1)
+  assert.equal(clicks, 0)
+  assert.deepEqual(requests.filter(r => r.path !== configPath).map(r => r.path), [noncePath])
+  await click('모의 공식 Google 버튼')
+  assert.equal(clicks, 1)
+  assert.deepEqual(requests.at(-1)?.body, { credential: 'mock-only', rememberMe: false, preparedNonce: configs[0].nonce })
+  assert.deepEqual(loggedIn, [user])
+})
+
+test('5분 뒤 자동으로 새 버튼만 준비하고 만료된 콜백과 수동 새로고침 전 콜백을 무시한다', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() })
+  Object.assign(win, { google: sdk })
+  await loginForm()
+  await act(async () => { t.mock.timers.tick(299_999) })
+  assert.equal(configs.length, 1)
+  await act(async () => { t.mock.timers.tick(1) })
+  assert.equal(configs.length, 2)
+  await credential(0)
+  await click('버튼 새로 불러오기')
+  await credential(1)
+  assert.deepEqual(requests.map(r => r.path), [configPath, noncePath, noncePath, noncePath])
+  assert.equal(doc.querySelectorAll('iframe').length, 1)
+  await credential(2)
+  assert.deepEqual(requests.at(-1)?.body, { credential: 'mock-only', rememberMe: false, preparedNonce: configs[2].nonce })
+  assert.deepEqual(loggedIn, [user])
+})
+
+test('백그라운드에서는 nonce를 반복 요청하지 않고 화면 복귀 시 만료된 버튼만 교체한다', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.now() })
+  Object.assign(win, { google: sdk })
+  await loginForm()
+  const hidden = t.mock.getter(doc, 'hidden', () => true)
+  await act(async () => { t.mock.timers.tick(600_000) })
+  assert.equal(configs.length, 1)
+  hidden.mock.restore()
+  await act(async () => { doc.dispatchEvent(new win.Event('visibilitychange')) })
+  assert.equal(configs.length, 2)
+  await credential(0)
+  assert.deepEqual(requests.map(r => r.path), [configPath, noncePath, noncePath])
+})
+
+test('유효하지 않은 준비 응답은 수동 재시도로 복구하고 미완료 요청 중 화면이 닫히면 버튼을 그리지 않는다', async () => {
+  Object.assign(win, { google: sdk })
+  const normal = reply
+  const pending = pendingReply()
+  reply = path => path === noncePath ? json({ nonce: ' ' }) : normal(path)
+  await loginForm()
+  assert.ok(googleArea().querySelector('[role=alert]'))
+  assert.equal(button('로그인').disabled, false)
+  reply = path => path === noncePath ? pending.promise : normal(path)
+  await click('다시 시도')
+  assert.deepEqual(requests.map(r => r.path), [configPath, noncePath, noncePath])
+  await act(async () => { root.render(null) })
+  await act(async () => { pending.resolve(json({ nonce: 'late' })) })
+  assert.equal(configs.length, 0)
+})
+
+test('SDK가 빈 버튼 영역만 남겨도 장애 안내와 재시도로 복구한다', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  Object.assign(win, { google: { accounts: { id: { ...sdk.accounts.id, renderButton() {} } } } })
+  await loginForm()
+  await act(async () => { t.mock.timers.tick(10_000) })
+  assert.match(googleArea().querySelector('[role=alert]')?.textContent ?? '', /표시되지/)
+  Object.assign(win, { google: sdk })
+  await click('다시 시도')
+  assert.ok(googleArea().querySelector('iframe'))
+  await credential(0)
+  assert.equal(loggedIn.length, 0)
+})
+
 async function startConfirmation(confirm: () => Response | Promise<Response>) {
   Object.assign(win, { google: sdk })
   const normal = reply
   reply = path => path === googleLoginPath ? json(linkRequired, 409) : path === confirmPath ? confirm() : normal(path)
-  await loginForm(); await click(googleName); await credential(0)
+  await loginForm(); await credential(0)
   assert.deepEqual(requests.map(r => r.path), loginPaths)
   assert.deepEqual(loggedIn, [])
   assert.match(googleArea().querySelector('label')?.textContent ?? '', /기존 비밀번호/)
@@ -277,7 +395,7 @@ test('Google 로그인 409가 연결 요청이 아니거나 티켓이 비어 있
   const normal = reply
   const errors = [{ ...linkRequired, code: 'GOOGLE_LINK_CONFLICT' }, { ...linkRequired, linkTicket: '' }]
   reply = path => path === googleLoginPath ? json(errors.shift(), 409) : normal(path)
-  await loginForm(); await click(googleName); await credential(0)
+  await loginForm(); await credential(0)
   assert.equal(googleArea().querySelector('input[type=password]'), null)
   await click('다시 시도'); await credential(1)
   assert.equal(googleArea().querySelector('input[type=password]'), null)
@@ -308,7 +426,7 @@ test('기존 이메일 회원은 Google 인증 후 비밀번호만 입력하고,
   assert.deepEqual(requests.map(r => r.path), [...loginPaths, confirmPath])
   const request = requests[3]
   assert.equal(request.method, 'POST')
-  assert.deepEqual(request.body, { linkTicket: linkRequired.linkTicket, password: ' test-only ', rememberMe: false })
+  assert.deepEqual(request.body, { linkTicket: linkRequired.linkTicket, password: ' test-only ', rememberMe: true })
   assert.equal(request.headers['X-Requested-With'], 'fetch')
   assert.equal(request.headers['X-Planner-User'], undefined)
   assert.deepEqual(loggedIn, [user])
@@ -328,8 +446,8 @@ test('401 GOOGLE_PASSWORD_INVALID만 같은 티켓으로 다시 제출하고 Goo
   await changeInput('password', 'correct'); await click(confirmName)
   assert.deepEqual(requests.map(r => r.path), [...loginPaths, confirmPath, confirmPath])
   assert.deepEqual(requests.slice(3).map(r => r.body), [
-    { linkTicket: linkRequired.linkTicket, password: 'wrong', rememberMe: true },
-    { linkTicket: linkRequired.linkTicket, password: 'correct', rememberMe: true },
+    { linkTicket: linkRequired.linkTicket, password: 'wrong', rememberMe: false },
+    { linkTicket: linkRequired.linkTicket, password: 'correct', rememberMe: false },
   ])
   assert.deepEqual(loggedIn, [user])
 })
@@ -339,9 +457,9 @@ test('취소하면 연결 요청 없이 비밀번호를 버리고 새 Google 인
   await changeInput('password', 'cancel-only'); await click('취소'); await credential(0)
   assert.equal(googleArea().querySelector('input[type=password]'), null)
   assert.equal(button('로그인').disabled, false)
-  assert.deepEqual(requests.map(r => r.path), loginPaths)
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, noncePath])
   assert.deepEqual(loggedIn, [])
-  await click(googleName); await credential(1)
+  await credential(1)
   assert.notEqual(configs[1].nonce, configs[0].nonce)
   const password = googleArea().querySelector('input[type=password]')
   assert.ok(password instanceof win.HTMLInputElement)
@@ -369,7 +487,7 @@ async function startSignupChoice(signup: () => Response | Promise<Response> = ()
   Object.assign(win, { google: sdk })
   const normal = reply
   reply = path => path === googleLoginPath ? json(signupRequired, 409) : path === signupPath ? signup() : normal(path)
-  await loginForm(); await click(googleName); await credential(0)
+  await loginForm(); await credential(0)
   assert.deepEqual(requests.map(r => r.path), loginPaths)
   assert.deepEqual(loggedIn, [])
   assert.ok(googleArea().textContent.includes(signupRequired.email))
@@ -377,6 +495,9 @@ async function startSignupChoice(signup: () => Response | Promise<Response> = ()
   assert.ok(!doc.body.textContent.includes(signupRequired.signupTicket))
   assert.equal(hasButton(confirmName), false)
   assert.equal(doc.querySelector('input[type=email], input[type=password], iframe'), null)
+  const policies = button(signupName).previousElementSibling
+  assert.equal(policies?.getAttribute('aria-label'), '약관 및 개인정보 안내')
+  assert.deepEqual([...policies!.querySelectorAll('a')].map(a => a.getAttribute('href')), ['/terms.html', '/privacy.html'])
   for (const name of signupActions) {
     assert.equal(button(name).type, 'button')
     assert.equal(button(name).disabled, false)
@@ -437,7 +558,7 @@ test('다른 Google 주소를 기존 네이버 아이디에 연결하면 새 가
   assert.equal(request.method, 'POST')
   assert.equal(request.headers['X-Planner-User'], undefined)
   assert.equal(request.headers['X-Requested-With'], 'fetch')
-  assert.deepEqual(request.body, { signupTicket: signupRequired.signupTicket, email: naverUser.email, password: ' test-only ', rememberMe: false })
+  assert.deepEqual(request.body, { signupTicket: signupRequired.signupTicket, email: naverUser.email, password: ' test-only ', rememberMe: true })
   assert.deepEqual(loggedIn, [naverUser])
 })
 
@@ -447,13 +568,13 @@ test('신규 가입을 취소하고 기존 이메일로 로그인하면 일반 �
   assert.equal(hasButton(signupName), false)
   assert.equal(doc.activeElement?.getAttribute('type'), 'email')
   assert.equal(button('로그인').disabled, false)
-  assert.deepEqual(requests.map(r => r.path), loginPaths)
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, noncePath])
   assert.deepEqual(loggedIn, [])
   await changeInput('email', user.email); await changeInput('password', 'test-only')
   await click('로그인')
-  const submitted = requests.slice(loginPaths.length).filter(r => r.path !== configPath)
+  const submitted = requests.slice(loginPaths.length + 1).filter(r => r.path !== configPath)
   assert.deepEqual(submitted.map(r => r.path), ['/api/auth/login'])
-  assert.deepEqual(submitted[0].body, { email: user.email, password: 'test-only', rememberMe: true })
+  assert.deepEqual(submitted[0].body, { email: user.email, password: 'test-only', rememberMe: false })
   assert.deepEqual(loggedIn, [user])
 })
 
@@ -466,7 +587,7 @@ test('다른 Google 계정 선택은 가입 없이 새 nonce를 발급하고 새
   assert.ok(doc.querySelector('iframe'))
   assert.notEqual(configs[1].nonce, configs[0].nonce)
   assert.deepEqual(requests.map(r => r.path), [...loginPaths, '/api/auth/google/nonce'])
-  assert.deepEqual(requests[3].body, { purpose: 'login' })
+  assert.deepEqual(requests[3].body, { purpose: 'login', prepare: true })
   assert.deepEqual(loggedIn, [])
   await credential(1)
   assert.deepEqual(requests.map(r => r.path), [...loginPaths, '/api/auth/google/nonce', googleLoginPath])
@@ -492,7 +613,7 @@ test('새 계정 만들기를 직접 눌러야 최신 로그인 유지 값으로
   assert.deepEqual(requests.map(r => r.path), [...loginPaths, signupPath])
   const request = requests[3]
   assert.equal(request.method, 'POST')
-  assert.deepEqual(request.body, { signupTicket: signupRequired.signupTicket, rememberMe: false })
+  assert.deepEqual(request.body, { signupTicket: signupRequired.signupTicket, rememberMe: true })
   assert.equal(request.headers['X-Requested-With'], 'fetch')
   assert.equal(request.headers['X-Planner-User'], undefined)
   assert.deepEqual(loggedIn, [newUser])
@@ -509,7 +630,7 @@ for (const [reason, status, data] of [
     Object.assign(win, { google: sdk })
     const normal = reply
     reply = path => path === googleLoginPath ? json(data, status) : normal(path)
-    await loginForm(); await click(googleName); await credential(0)
+    await loginForm(); await credential(0)
     assert.ok(googleArea().querySelector('[role=alert]'))
     assert.equal(hasButton(signupName), false)
     assert.equal(hasButton(connectName), false)
@@ -532,7 +653,7 @@ for (const [reason, status, data] of [
     assert.ok(googleArea().querySelector('[role=alert]'))
     assert.equal(hasButton(signupName), false)
     assert.deepEqual(requests.map(r => r.path), [...loginPaths, signupPath])
-    assert.deepEqual(requests[3].body, { signupTicket: signupRequired.signupTicket, rememberMe: true })
+    assert.deepEqual(requests[3].body, { signupTicket: signupRequired.signupTicket, rememberMe: false })
     assert.deepEqual(loggedIn, [])
     reply = normal
     await click('다시 시도'); await credential(1)
@@ -556,7 +677,7 @@ async function startAccountChoice(choose: () => Response | Promise<Response>) {
   Object.assign(win, { google: sdk })
   const normal = reply
   reply = path => path === googleLoginPath ? json(choiceRequired, 409) : path === choosePath ? choose() : normal(path)
-  await loginForm(); await click(googleName); await credential(0)
+  await loginForm(); await credential(0)
   assert.deepEqual(requests.map(r => r.path), loginPaths)
   assert.deepEqual(loggedIn, [])
   assert.deepEqual([...googleArea().querySelectorAll('button')].map(buttonName), [alternateName, primaryName, '취소'])
@@ -577,7 +698,7 @@ for (const [account, name, expected, rememberMe] of [
     await startAccountChoice(() => pending.promise)
     const remember = doc.querySelector('input[type=checkbox]')
     assert.ok(remember instanceof win.HTMLInputElement)
-    if (!rememberMe) await act(async () => { remember.click() })
+    if (rememberMe) await act(async () => { remember.click() })
     try {
       await act(async () => { button(name).click(); button(alternateName).click(); button(primaryName).click(); button('취소').click() })
       await credential(0)
@@ -599,9 +720,8 @@ test('계정 선택 취소 시 두 이메일을 지우고 이전 팝업을 무�
   await startAccountChoice(() => json(user))
   await click('취소'); await credential(0)
   assert.equal(button('로그인').disabled, false)
-  assert.deepEqual(requests.map(r => r.path), loginPaths)
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, noncePath])
   for (const email of [user.email, newUser.email]) assert.ok(!doc.body.textContent.includes(email))
-  await click(googleName)
   assert.notEqual(configs[1].nonce, configs[0].nonce)
   assert.deepEqual(loggedIn, [])
 })
@@ -618,7 +738,7 @@ for (const [reason, status, data] of [
     Object.assign(win, { google: sdk })
     const normal = reply
     reply = path => path === googleLoginPath ? json({ ...data, message: choiceRequired.choiceTicket }, status) : normal(path)
-    await loginForm(); await click(googleName); await credential(0)
+    await loginForm(); await credential(0)
     assert.ok(googleArea().querySelector('[role=alert]'))
     for (const name of [alternateName, primaryName, signupName, confirmName]) assert.equal(hasButton(name), false)
     for (const text of [user.email, newUser.email, choiceRequired.choiceTicket]) assert.ok(!doc.body.innerHTML.includes(text))
@@ -754,7 +874,7 @@ for (const settings of [false, true]) {
   const submit = settings ? linkConfirmName : confirmName
   const success = () => settings ? new Response(null, { status: 204 }) : json(naverUser)
   const body = (password: string) => settings ? { linkTicket: differentEmail.linkTicket, password }
-    : { signupTicket: signupRequired.signupTicket, email: naverUser.email, password, rememberMe: true }
+    : { signupTicket: signupRequired.signupTicket, email: naverUser.email, password, rememberMe: false }
   async function begin(respond: () => Response | Promise<Response>) {
     if (settings) return startDifferentEmail(respond)
     await startConnect(respond)
@@ -784,9 +904,10 @@ for (const settings of [false, true]) {
     assert.equal(hasButton(submit), false)
     assert.equal(hasButton(pairName), false)
     assert.ok(!doc.body.textContent.includes(differentEmail.email))
-    assert.deepEqual(requests.map(r => r.path), initial)
+    assert.deepEqual(requests.map(r => r.path), settings ? initial : [...initial, noncePath])
     assert.deepEqual(loggedIn, [])
-    await click(settings ? linkName : googleName); await credential(1)
+    if (settings) await click(linkName)
+    await credential(1)
     assert.notEqual(configs[1].nonce, configs[0].nonce)
     if (!settings) await click(connectName)
     assert.equal(existingInput('password').value, '')

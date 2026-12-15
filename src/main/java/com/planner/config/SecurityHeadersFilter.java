@@ -40,6 +40,9 @@ package com.planner.config;
 // - GoogleLoginConfig: Google 로그인 설정(클라이언트 번호)을 담은 곳
 // - FilterChain: 필터들이 줄지어 있는 길. 다음 차례로 넘길 때 써요
 import java.io.IOException;
+import java.security.SecureRandom;
+import java.util.Base64;
+import java.util.Set;
 
 // 스프링이 만든 도구들이에요.
 import org.springframework.core.Ordered;
@@ -85,6 +88,11 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     // Google 의 로그인 도구(GIS, Google Identity Services)가 쓰는 주소만 더 열어 주고 나머지는 닫아 둬요.
     public static final String CONTENT_SECURITY_POLICY = contentPolicy(false);
     static final String GOOGLE_CONTENT_SECURITY_POLICY = contentPolicy(true);
+    static final String STYLE_NONCE = SecurityHeadersFilter.class.getName() + ".styleNonce";
+    private static final Set<String> APP_PAGES = Set.of("/", "/index.html", "/calendar", "/calendar/", "/task", "/task/");
+    // GIS 기본 버튼의 SVG <g>에 있는 clip-path 한 속성의 SHA-256. 로고 변경 시 공식 SDK로 다시 확인한다.
+    private static final String GIS_LOGO_STYLE = "; style-src-attr 'unsafe-hashes' 'sha256-qhuPdMIyitsie5l+rVqi1rLMM5kKX8GH2i6ece7IvkY='";
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     // ------------------------------------------------------------------------------
     // contentPolicy: CSP 안내문 글자 만들기
@@ -146,7 +154,15 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         // Cross-Origin-Opener-Policy 를 same-origin-allow-popups 로 정해요.
         // 이 값은 "우리 화면이 연 팝업과는 이어 두되, 그 밖의 다른 사이트 창과는 이어지지 않게 한다"는 뜻이에요.
         boolean google = googleLogin.enabled();
-        response.setHeader("Content-Security-Policy", google ? GOOGLE_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY);
+        String policy = google ? GOOGLE_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY;
+        if (google && APP_PAGES.contains(request.getRequestURI())) {
+            byte[] bytes = new byte[18];
+            RANDOM.nextBytes(bytes);
+            String nonce = Base64.getEncoder().encodeToString(bytes);
+            request.setAttribute(STYLE_NONCE, nonce);
+            policy = policy.replace("style-src 'self'", "style-src 'self' 'nonce-" + nonce + "'") + GIS_LOGO_STYLE;
+        }
+        response.setHeader("Content-Security-Policy", policy);
         if (google) response.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
 
         // API 의 답(내 일정, 이메일, 팀원 일정 같은 개인 정보)은 브라우저가 디스크에 저장해 두지 않게 한다.

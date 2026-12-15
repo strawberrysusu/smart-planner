@@ -16,11 +16,12 @@ import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
-import { SUGGESTED_WALK_EVENT } from '../data/seedEvents';
-import { useSeoulClock } from './useSeoulClock';
+import { suggestedWalk } from '../utils/suggestedWalk';
+import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes, WEEKDAY_LABELS } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
+import { tr, weekdayLabel } from '../../i18n';
 
 // props는 이 화면을 불러낸 쪽에서 넘겨준 값과 함수예요. 예를 들어 (iso: string) => void는
 // '2026-12-12' 같은 글자를 받아 실행하고 결과값은 돌려줄 필요가 없다는 뜻이에요.
@@ -65,7 +66,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const saturdayBlue = preferences.saturdayBlue;
   const showLunar = preferences.lunarCalendar;
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
-  const { date: today, minuteOfDay } = useSeoulClock();
+  const { date: today, minuteOfDay, timeZone } = useCalendarClock();
   // useRef는 실제 화면에 만들어진 요소를 가리킬 수 있어요. 아래 ref={scrollRef}인 시간표를 찾으면 연결점이 보여요.
   // 한 주의 날짜는 위쪽 버튼에 쓰고 0~23의 숫자 목록은 24시간 눈금에 써요.
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -85,8 +86,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const allDayEvents = slices.filter(({ event }) => event.isAllDay);
   const dayEvents = timeLanes(slices);
   // 부모가 선택일에 저장하므로 추천도 그 날짜에만 표시하고 지난 시간과 기존 일정은 가리지 않아요.
-  const walkStart = timeToMinutes(SUGGESTED_WALK_EVENT.startTime);
-  const walkEnd = timeToMinutes(SUGGESTED_WALK_EVENT.endTime);
+  const walk = suggestedWalk(selectedDate, timeZone);
+  const walkStart = timeToMinutes(walk.startTime);
+  const walkEnd = timeToMinutes(walk.endTime);
   const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
     (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
     !dayEvents.some(({ slice }) => slice.startMinute < walkEnd && slice.endMinute > walkStart);
@@ -137,7 +139,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         : 'text-light-on-surface-variant dark:text-dark-on-surface-variant')
                   }`}
                 >
-                  {WEEKDAY_LABELS[d.getDay()]}
+                  {weekdayLabel(d.getDay())}
                 </span>
                 <span
                   className={`font-title text-title-sm tabular-nums w-7 h-7 rounded-full flex items-center justify-center ${
@@ -174,7 +176,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
         {/* 선택한 날짜에 표시할 공휴일 이름이 있으면 글자로 알려 줘요. 주말의 빨간색과 공휴일 이름은 별도로 결정해요. */}
         {selectedHoliday && (
           <p className="max-w-4xl mx-auto mt-1.5 px-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            선택한 공휴일: {selectedHoliday}
+            {tr('선택한 공휴일: {0}', selectedHoliday)}
           </p>
         )}
       </div>
@@ -183,7 +185,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
       {allDayEvents.length > 0 && (
         <div className="border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface px-3 py-1.5 flex items-center gap-2 shrink-0">
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
-            종일
+            {tr('종일')}
           </span>
           <div className="flex flex-wrap gap-1.5 min-w-0">
             {allDayEvents.map(({ event: ev }) => {
@@ -231,7 +233,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               <button
                 key={hr}
                 type="button"
-                aria-label={`${formatMonthDay(selectedDate)} ${formatHour12h(hr)}에 일정 추가`}
+                aria-label={tr('{0} {1}에 일정 추가', formatMonthDay(selectedDate), formatHour12h(hr))}
                 onClick={() => onCreateAtSlot(selectedDate, hr)}
                 className="block w-full h-[60px] border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 hover:bg-light-surface-container-low/40 dark:hover:bg-dark-surface-container-low/40 transition-colors"
               />
@@ -241,7 +243,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {isToday && (
               <div
                 role="img"
-                aria-label={`서울 현재 시각 ${minuteClock(minuteOfDay)}`}
+                aria-label={timeZone === 'Asia/Seoul' ? tr('서울 현재 시각 {0}', minuteClock(minuteOfDay)) : `${timeZone} ${minuteClock(minuteOfDay)}`}
                 style={{ top: `${minuteOfDay * HOUR_HEIGHT / 60}px` }}
                 className="absolute left-0 right-0 z-10 -translate-y-1/2 flex items-center pointer-events-none"
               >
@@ -268,7 +270,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               const colorClasses = getEventColorClasses(ev);
               const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
               const dailySpoons = spoonsForSlice(slice);
-              const tooltip = `${ev.title} · ${formatEventSchedule(ev)} · 이날 ${formatSignedSpoons(dailySpoons)} 스푼`;
+              const tooltip = tr('{0} · {1} · 이날 {2} 스푼', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
 
               // div에 버튼 역할과 키보드 초점을 주고 Enter와 스페이스바를 클릭과 연결해요.
               // stopPropagation은 바깥으로 클릭이 번지는 걸, preventDefault는 스페이스바로 페이지가 내려가는 걸 막아요.
@@ -343,7 +345,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                           {formatSliceTime(slice)}
                         </span>
                         <span className="font-mono text-mono-sm tabular-nums opacity-95 shrink-0 whitespace-nowrap">
-                          {formatSignedSpoons(dailySpoons)} 스푼
+                          {tr('{0} 스푼', formatSignedSpoons(dailySpoons))}
                         </span>
                       </div>
                     </>
@@ -356,7 +358,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {showSuggestedWalk && (
               <button
                 type="button"
-                title={`추천: 20분 산책 · ${formatMonthDay(selectedDate)} 오후 3:30 – 오후 3:50 (-1.5 스푼)`}
+                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
                 onClick={(e) => {
                   e.stopPropagation();
                   onAcceptSuggestedWalk();
@@ -372,12 +374,12 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   <span className="material-symbols-outlined text-[14px] text-light-tertiary dark:text-dark-tertiary shrink-0" aria-hidden="true">
                     add_circle
                   </span>
-                  <span className="font-title text-[0.75rem] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate">
-                    추천: 오후 20분 리프레시 산책
+                  <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate">
+                    {timeZone === 'Asia/Seoul' ? tr('추천: 오후 20분 리프레시 산책') : tr('20분 리프레시 산책')}
                   </span>
                 </div>
-                <span className="font-mono text-[0.6875rem] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
-                  오후 3:30 · -1.5 스푼
+                <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
+                  {tr('오후 3:30 · -1.5 스푼')}
                 </span>
               </button>
             )}

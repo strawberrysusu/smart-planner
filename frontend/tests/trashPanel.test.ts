@@ -21,7 +21,7 @@ const { TrashPanel } = await vite.ssrLoadModule('/src/review/TrashPanel.tsx')
 const root = createRoot(doc.body.appendChild(doc.createElement('div')))
 // 원래 통신 함수를 기억해요. after에서 이 파일의 검사가 다 끝나면 함수·화면·Vite·가상 창을 정리해요.
 const realFetch = globalThis.fetch
-const row = {id:9,revision:3,title:'중간 점검',date:'2030-12-31',endDate:'2031-01-02',expiresAt:'2031-01-31T10:00'}
+const row = {id:9,revision:3,title:'중간 점검',startTime:'10:00',endTime:'11:00',date:'2030-12-31',endDate:'2031-01-02',expiresAt:'2031-01-31T10:00'}
 after(async () => { globalThis.fetch = realFetch; await act(async () => root.unmount()); await vite.close(); await win.happyDOM.close() })
 
 test('휴지통 패널: 기간·만료 표시, 실패 안내 후 원본 ID/삭제 판 번호로만 복원', async () => {
@@ -36,7 +36,7 @@ test('휴지통 패널: 기간·만료 표시, 실패 안내 후 원본 ID/삭�
   // act로 실제 TrashPanel의 화면 갱신을 기다려요. assert.match는 표시한 기간·만료 문구에 필요한 내용이 있는지 봐요.
   await act(async () => root.render(createElement(TrashPanel, {scheduleId:999, onChanged:() => changed++})))
   assert.match(doc.body.textContent, /2030-12-31 ~ 2031-01-02/); assert.match(doc.body.textContent, /2031-01-31 10:00 만료/)
-  const restore = doc.querySelector<HTMLButtonElement>('button[aria-label="중간 점검 복원"]')!
+  const restore = doc.querySelector<HTMLButtonElement>('button[aria-label="중간 점검 · 2030-12-31 · 10:00 · #9 복원"]')!
   await act(async () => restore.click()); assert.match(doc.querySelector('[role=alert]')!.textContent, /자리가 없어요/)
   assert.equal(changed, 0); await act(async () => restore.click()); assert.equal(changed, 1)
   // deepEqual로 조회 → 복원 실패 → 재시도 → 다시 조회 순서까지 비교해요. revision=3은 삭제된 시점의 판 번호예요.
@@ -57,4 +57,53 @@ test('삭제 직후 실행취소는 가장 최근 삭제만 처리하고 바뀐 
   offerTrashUndo(11,2,() => changed++); setCurrentUserId(2)
   await act(async () => doc.querySelector<HTMLButtonElement>('.planner-trash-undo button')!.click()); assert.equal(changed,1)
   assert.equal(paths.length,1); assert.equal(doc.querySelector('.planner-trash-undo'),null)
+})
+
+
+test('삭제 알림은 요약과 분리된 전용 행에서 날짜와 제목을 텍스트로 알린다', () => {
+  const slot = doc.createElement('div')
+  slot.id = 'planner-undo-slot'
+  doc.body.append(slot)
+  offerTrashUndo(12, 2, () => {}, { date: '2027-01-01', title: '<새해>' })
+  assert.equal(slot.querySelector('[role=status]')?.textContent, '2027-01-01 · <새해> 삭제')
+  slot.querySelector<HTMLButtonElement>('button:last-child')!.click()
+  assert.equal(slot.childElementCount, 0)
+  slot.remove()
+})
+
+test('휴지통에서 중복 복원을 취소하고 실행취소로 동의하면 해당 판 번호만 재전송한다', async () => {
+  setCurrentUserId(1)
+  const paths: string[] = []
+  let changed = 0
+  let confirmations = 0
+  Object.defineProperty(win, 'confirm', { configurable: true, value: () => ++confirmations === 2 })
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'GET') return Response.json({ items: [row], hasMore: false })
+    paths.push(String(url))
+    if (String(url).endsWith('&keepBoth=true')) return new Response(null, { status: 204 })
+    return Response.json({ code: 'DUPLICATE_SCHEDULE', message: '기존 #33 · 같은 일정' }, { status: 409 })
+  }
+  try {
+    await act(async () => root.render(createElement(TrashPanel, {key:'duplicate', scheduleId:null, onChanged:() => changed++})))
+    await act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label="중간 점검 · 2030-12-31 · 10:00 · #9 복원"]')!.click())
+    assert.equal(changed, 0)
+    assert.match(doc.querySelector('[role=alert]')!.textContent, /취소/)
+    offerTrashUndo(row.id, row.revision, () => changed++)
+    await act(async () => doc.querySelector<HTMLButtonElement>('.planner-trash-undo button')!.click())
+    const path = '/api/calendar/trash/9/restore?revision=3'
+    assert.deepEqual(paths, [path, path, path + '&keepBoth=true'])
+    assert.equal(changed, 1)
+    assert.equal(confirmations, 2)
+  } finally {
+    Reflect.deleteProperty(win, 'confirm')
+    doc.querySelector<HTMLButtonElement>('.planner-trash-undo button:last-child')?.click()
+  }
+})
+
+test('같은 제목의 휴지통 일정은 날짜·시각과 종일 여부, 같은 시각도 개별 번호로 구별한다', async () => {
+  const items = [row, { ...row, id: 10 }, { ...row, id: 11, date: '2031-01-01', startTime: '00:00', endTime: '23:59' }]
+  globalThis.fetch = async () => Response.json({ items, hasMore: false })
+  await act(async () => root.render(createElement(TrashPanel, {key:'names',scheduleId:null,onChanged() {}})))
+  const names = [...doc.querySelectorAll('.planner-trash-list button')].map(el => el.getAttribute('aria-label'))
+  assert.deepEqual(names, ['중간 점검 · 2030-12-31 · 10:00 · #9 복원', '중간 점검 · 2030-12-31 · 10:00 · #10 복원', '중간 점검 · 2031-01-01 · 종일 · #11 복원'])
 })

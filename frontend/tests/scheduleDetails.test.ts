@@ -201,3 +201,61 @@ test('월간 일정의 빠른 메뉴는 편집과 복사를 구별하고 복사�
     assert.equal(rows[0].revision, 4); assert.equal(rows[0].memoShared, true)
   } finally { globalThis.fetch = originalFetch; win.localStorage.clear() }
 })
+
+test('반복 등록부터 이후 회차 편집까지 기타 라벨을 한 요청에 넣고 날짜 라벨은 건드리지 않는다', async t => {
+  const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
+  const { todayKey, addDays } = await vite.ssrLoadModule('/src/dates.ts')
+  const day = todayKey()
+  const writes: { path: string; body: Record<string, unknown> }[] = []
+  const rows: Record<string, unknown>[] = []
+  Object.assign(globalThis, { localStorage: win.localStorage, React: await import('react') })
+  t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
+    const path = String(input)
+    if (path === '/api/teams/me') return Response.json({ team: null })
+    if (path.startsWith('/api/calendar?')) return Response.json({ month: day.slice(0, 7), labels: [], dayLabels: [], schedules: rows })
+    if (path === '/api/calendar/repeat/7') return Response.json({ schedule: rows[0], version: 'r1', frequency: 'MONTHLY', count: 3, following: 3, originalDate: day })
+    if (init.body) {
+      const body = JSON.parse(String(init.body))
+      writes.push({ path, body })
+      if (path === '/api/schedules/series') {
+        rows.push({ ...body.schedule, recurring: true, occurrenceLabel: body.repeat.occurrenceLabel, id: 7, revision: 0 })
+        return Response.json(rows[0], { status: 201 })
+      }
+      if (path === '/api/calendar/repeat/7/edit') return Response.json({ ...rows[0], ...body.schedule, revision: 1 })
+    }
+    return Response.json({}, { status: 404 })
+  })
+  const click = (selector: string) => act(async () => doc.querySelector<HTMLButtonElement>(selector)!.click())
+  const fill = (selector: string, value: string) => act(async () => {
+    const input = [...doc.querySelectorAll(selector)].at(-1)!
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new win.Event('input', { bubbles: true }))
+    input.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  try {
+    await act(async () => root.render(createElement(PlannerApp, { me: { id: 2, nickname: '회원', email: 'test@example.org', situation: 'STUDENT', useType: 'SOLO' }, onLogout() {}, onMeChange() {} })))
+    await click('button[aria-label="새 일정"]')
+    await fill('#event-title', '월간 마감')
+    await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('form button')].find(n => n.textContent.trim() === '기타')!.click())
+    await fill('input[placeholder="예: 자격증 시험"]', '서류 제출')
+    await click('input[value="purple"]')
+    await act(async () => {
+      const select = doc.querySelector<HTMLSelectElement>('select[aria-label="반복"]')!
+      select.value = 'MONTHLY'; select.dispatchEvent(new win.Event('change', { bubbles: true }))
+    })
+    await fill('form label input[type=date][min][max]', addDays(day, 96))
+    await submit()
+    assert.deepEqual(writes.map(w => w.path), ['/api/schedules/series'])
+    assert.deepEqual(writes[0].body.repeat, { frequency: 'MONTHLY', until: addDays(day, 96), weekdays: [], occurrenceLabel: { labelId: -1, customName: '서류 제출', customColor: 'purple' } })
+    await click('button[aria-label="일정 수정"]')
+    await fill('#event-title', '수정한 마감')
+    await submit()
+    assert.equal(writes.length, 1)
+    await click('dialog input[value="FOLLOWING"]')
+    await click('dialog button:last-child')
+    assert.deepEqual(writes.map(w => w.path), ['/api/schedules/series', '/api/calendar/repeat/7/edit'])
+    assert.equal(writes[1].body.scope, 'FOLLOWING')
+    assert.equal(writes[1].body.version, 'r1')
+    assert.equal(writes[1].body.occurrenceLabel, undefined)
+  } finally { win.localStorage.clear() }
+})

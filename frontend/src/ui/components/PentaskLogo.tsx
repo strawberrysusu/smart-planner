@@ -5,6 +5,7 @@
 
 import React from 'react';
 import type { AppSection } from '../types/calendar';
+import { tr } from '../../i18n';
 
 // ?가 붙은 className은 생략해도 돼요. 값을 주지 않으면 아래 함수에서 기본 크기를 써요.
 interface PentaskLogoProps {
@@ -52,8 +53,8 @@ export function PentaskHomeButton({ activeSection, onClick, inDrawer = false }: 
   return (
     <button
       type="button"
-      aria-label={isCalendar ? '펜타스크 홈으로 새로고침' : '펜타스크 캘린더로 돌아가기'}
-      title={isCalendar ? '새로고침하여 오늘 날짜로 이동' : '캘린더로 돌아가기'}
+      aria-label={isCalendar ? tr('펜타스크 홈으로 새로고침') : tr('펜타스크 캘린더로 돌아가기')}
+      title={isCalendar ? tr('새로고침하여 오늘 날짜로 이동') : tr('캘린더로 돌아가기')}
       onClick={onClick}
       className="inline-flex min-h-10 items-center gap-2 shrink-0 -mx-1.5 px-1.5 rounded-lg cursor-pointer text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97] transition-colors"
     >

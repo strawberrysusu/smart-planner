@@ -17,25 +17,30 @@ import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calend
 import { estimateSpoons, labelTheme } from '../data/calendarConfig';
 import { minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
 import BatchDates, { type BatchSelection } from '../../BatchDates';
+import { newRequestId } from '../../requestIds';
 import { registerBatch } from '../../batchRegistration';
 import { addDays } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
 import { previewRepeat, weekdayOf, type Frequency, type RepeatDraft } from '../utils/repeatDraft';
 import { REMIND_CHOICES } from '../../reminders';
-import type { DayLabel } from '../../types';
+import type { DayLabel, Schedule } from '../../types';
+import { useSettingsPreferences } from '../../settingsPreferences';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor } from './OtherLabelEditor';
+import { tr, weekdayLabel } from '../../i18n';
 
 // 부모 화면에서 받는 재료와 동작을 props라고 해요. initialEvent가 없으면 추가, 있으면 수정이에요.
 // ?가 있는 값은 생략할 수 있어요. CalendarEvent는 ../types/calendar.ts에서 정한 일정 한 건의 모양이에요.
 interface EventModalProps {
   isOpen: boolean;
+  isRecurring?: boolean;
   initialEvent: CalendarEvent | null;
   // 복사 원본은 초안을 채울 때만 써요. 원본 번호로 수정 요청을 보내지 않아요.
   duplicateFrom?: CalendarEvent | null;
   defaultDate: string;
   defaultStartHour?: number;
   defaultTitle?: string;
+  personalSchedules?: readonly Pick<Schedule, 'id' | 'title'>[];
   categories: CalendarCategoryConfig[];
   dayLabels?: DayLabel[];
   defaultCalendarId?: string | null;
@@ -43,7 +48,7 @@ interface EventModalProps {
   onBatchChanged?: (message: string) => void;
   // 새 일정은 아직 번호(id)가 없어서 Omit으로 그 칸을 뺐어요. 기존 번호와 날짜 라벨을 눌렀는지는 따로 넘겨요.
   // 결과가 바로 올 수도, 서버가 답한 뒤 Promise로 돌아올 수도 있어요. false면 입력 창을 유지해요.
-  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | string | void>;
+  onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | string | null | void>;
 }
 
 // 열 때 한 번만 원본을 읽는다. 부모의 새 categories 배열이나 저장 응답이 초안을 덮지 않는다.
@@ -71,7 +76,8 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
     // 새 일정은 기본적으로 10:00~11:00이에요. 기존 일정의 종료가 미정이면 빈 칸을 유지해요.
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
     endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
-    calendarId: dayLabels?.find(day => day.date === date)?.labelId.toString()
+    calendarId: initialEvent?.occurrenceLabel?.labelId.toString()
+      ?? dayLabels?.find(day => day.date === date)?.labelId.toString()
       ?? (initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none'),
     other: null as OtherLabel | null,
     privateToMe: Boolean(duplicateFrom || initialEvent?.privateToMe),
@@ -94,15 +100,15 @@ const maxDate = '2999-12-31';
 // 문제가 있으면 처음 발견한 이유를 글자로 돌려줘요. 모두 통과하면 빈 글자 ''예요.
 // 날짜는 연도·월·일 순서로 자릿수가 고정돼서 앞뒤를 비교할 수 있어요. 오늘부터 365일 뒤까지는 오늘을 포함해 366일이에요.
 function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): string {
-  if (!date || !endDate) return '시작 날짜와 종료 날짜를 모두 선택해 주세요.';
-  if ([date, endDate].some(d => d < minDate || d > maxDate)) return '1900년부터 2999년까지의 날짜를 선택해 주세요.';
-  if (endDate < date) return '종료 날짜는 시작 날짜와 같거나 그 이후여야 해요.';
-  if (endDate > addDays(date, 365)) return '시작일과 종료일을 포함해 최대 366일까지 저장할 수 있어요.';
+  if (!date || !endDate) return tr('시작 날짜와 종료 날짜를 모두 선택해 주세요.');
+  if ([date, endDate].some(d => d < minDate || d > maxDate)) return tr('1900년부터 2999년까지의 날짜를 선택해 주세요.');
+  if (endDate < date) return tr('종료 날짜는 시작 날짜와 같거나 그 이후여야 해요.');
+  if (endDate > addDays(date, 365)) return tr('시작일과 종료일을 포함해 최대 366일까지 저장할 수 있어요.');
   // 종일이면 시각 검사를 건너뛰어요. 하루 일정만 끝 시각을 비울 수 있어요. 자정을 넘기면 종료 날짜도 직접 바꿔야 해요.
   if (!isAllDay) {
-    if (!startTime) return '시작 시각을 입력해 주세요.';
-    if (date !== endDate && !endTime) return '여러 날짜에 걸친 일정은 종료 시각이 필요해요.';
-    if (date === endDate && endTime && endTime <= startTime) return '같은 날에는 종료 시각이 시작 시각보다 늦어야 해요. 자정을 넘기면 종료 날짜를 바꿔 주세요.';
+    if (!startTime) return tr('시작 시각을 입력해 주세요.');
+    if (date !== endDate && !endTime) return tr('여러 날짜에 걸친 일정은 종료 시각이 필요해요.');
+    if (date === endDate && endTime && endTime <= startTime) return tr('같은 날에는 종료 시각이 시작 시각보다 늦어야 해요. 자정을 넘기면 종료 날짜를 바꿔 주세요.');
   }
   return '';
 }
@@ -112,22 +118,32 @@ function EventForm(props: EventModalProps) {
   const { initialEvent, duplicateFrom, categories, dayLabels, onClose, onSave } = props;
   // original은 처음 상태, fields는 지금 편집 중인 상태예요. 둘을 비교하면 작성 도중 닫을 때 버릴 내용이 있는지 알 수 있어요.
   const [original] = useState(() => initialFields(props));
+  const { eventAutoComplete, timeZone } = useSettingsPreferences().preferences;
+  const titleListId = React.useId();
+  const recentTitles = React.useMemo(() => {
+    if (!eventAutoComplete || !props.personalSchedules?.length) return [];
+    const newest = [...props.personalSchedules].sort((a, b) => b.id - a.id);
+    return [...new Set(newest.map(event => event.title.trim()).filter(Boolean))].slice(0, 10);
+  }, [eventAutoComplete, props.personalSchedules]);
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
-  const day = dayLabels?.find(d => d.date === date);
+  const snapshot = initialEvent?.occurrenceLabel;
+  const day = snapshot ? { ...snapshot, date } : dayLabels?.find(d => d.date === date);
   // 기타를 직접 열었을 때만 이름이 필요해요. 편집을 취소하면 직전 선택이 그대로 남아요.
   const calendarId = other ? '-1' : fields.calendarId;
   const invalidOther = other && !OtherLabelEditor.isValid(other);
   const [frequency, setFrequency] = useState<Frequency | ''>('');
+  const recurring = Boolean(frequency || snapshot || (initialEvent && props.isRecurring));
   const [until, setUntil] = useState('');
   const weekday = weekdayOf(date);
   const repeat: RepeatDraft | undefined = frequency ? { frequency, until, weekdays: frequency === 'WEEKLY' ? [weekday] : [] } : undefined;
   const preview = previewRepeat(date, endDate, repeat);
+  const [batchSession] = useState(newRequestId);
   const [batch, setBatch] = useState<BatchSelection>({ dates: [], labelId: null });
   const canBatch = !initialEvent && !duplicateFrom && !frequency && date === endDate && date >= minDate && date <= maxDate;
   const batching = batch.dates.length > 0;
   const labelOnly = batch.labelId !== null;
-  const heading = labelOnly ? '근무 라벨 등록' : duplicateFrom ? '일정 복사' : initialEvent ? '일정 수정' : '새 일정';
+  const heading = labelOnly ? tr('근무 라벨 등록') : duplicateFrom ? tr('일정 복사') : initialEvent ? tr('일정 수정') : tr('새 일정');
   const labels = categories.filter(c => !OtherLabelEditor.matches(c) && Number(c.id) > 0)
     .map(c => ({ id: Number(c.id), name: c.label }));
   const [saving, setSaving] = useState(false);
@@ -153,15 +169,20 @@ function EventForm(props: EventModalProps) {
   }
   function changeStartDate(next: string) {
     if (next === date) return;
+    const dates = { date: next, ...(endDate === date ? { endDate: next } : {}) };
+    if (recurring && (snapshot || fields.dayLabelPicked)) {
+      change(dates);
+      return;
+    }
     const nextDay = dayLabels?.find(d => d.date === next);
     const saved = OtherLabelEditor.draft(day);
     // 날짜에 저장된 이름은 다른 날에 복사하지 않아요. 직접 쓴 새 초안은 시작일을 고쳐도 유지해요.
     const edited = other && (other.customName !== saved.customName || other.customColor !== saved.customColor);
     const nextOther = other && nextDay?.customName ? OtherLabelEditor.draft(nextDay) : edited ? other : null;
     change({
-      date: next, ...(endDate === date ? { endDate: next } : {}),
+      ...dates,
       calendarId: next === original.date ? original.calendarId : nextDay?.labelId.toString() ?? 'none',
-      dayLabelPicked: false, other: nextOther,
+      dayLabelPicked: false, other: recurring ? other : nextOther,
     });
   }
   // 배경·닫기·취소·Escape가 함께 써요. 저장하는 동안은 닫히지 않아요. some은 한 칸이라도 달라지면 true가 돼요.
@@ -169,14 +190,14 @@ function EventForm(props: EventModalProps) {
   function dismiss() {
     if (lock.current) return;
     const dirty = batching || Boolean(frequency) || (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
-    if (!dirty || window.confirm('저장하지 않은 변경 사항을 버릴까요?')) onClose();
+    if (!dirty || window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) onClose();
   }
   // 날짜, 주소 형식, 메모 길이 순으로 처음 걸리는 경고를 골라요. 빈 글자는 || 오른쪽 검사로 넘어가요.
   // 제목 길이 50자 제한 같은 추가 검사는 자바 CalendarController에서도 하므로 이 검사를 통과해도 서버가 거절할 수 있어요.
-  const error = (batching && [...title.trim()].length > 50 ? '일정 제목은 50자 이하여야 합니다.' : '')
+  const error = (batching && [...title.trim()].length > 50 ? tr('일정 제목은 50자 이하여야 합니다.') : '')
     || rangeError(fields) || preview.error || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
-    ? '회의 링크는 로그인 정보가 없는 올바른 https:// 주소를 입력해 주세요.' : '')
-    || (notes.length > 2000 ? '메모는 2000자 이하여야 해요.' : '');
+    ? tr('회의 링크는 로그인 정보가 없는 올바른 https:// 주소를 입력해 주세요.') : '')
+    || (notes.length > 2000 ? tr('메모는 2000자 이하여야 해요.') : '');
   // 시작일에서 365일 뒤와 절대 마감일 중 더 빠른 날짜를 골라 종료일 입력의 상한으로 써요.
   const blocked = (batching && !canBatch) || (labelOnly
     ? !labels.some(label => label.id === batch.labelId)
@@ -184,7 +205,8 @@ function EventForm(props: EventModalProps) {
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
   const selectedCategory = categories.find(c => c.id === calendarId);
-  const dayColor = other?.customColor ?? (calendarId === '-1' ? day?.customColor : null);
+  const savedLabel = !fields.dayLabelPicked && !other && day?.labelId.toString() === calendarId ? day : undefined;
+  const dayColor = other?.customColor ?? savedLabel?.customColor;
   const dayTheme = dayColor ? labelTheme(dayColor) : selectedCategory ?? labelTheme('gray');
   const layer = dayTheme.layer;
 
@@ -213,10 +235,10 @@ function EventForm(props: EventModalProps) {
       if (batching) {
         const result = await registerBatch(batch, {
           ...details, endTime: details.endTime || null, memo: notes.trim(),
-        }, message => window.confirm(message));
+        }, message => window.confirm(message), batchSession);
         if (!active.current) return;
         if (result.failed.length) {
-          if (result.failed.length < batch.dates.length) props.onBatchChanged?.('');
+          if (result.conflict || result.failed.length < batch.dates.length) props.onBatchChanged?.('');
           setBatch({ ...batch, dates: result.failed });
           setSaveError(result.message);
         } else {
@@ -235,6 +257,7 @@ function EventForm(props: EventModalProps) {
       other ? { ...other, customName: other.customName.trim() } : undefined, repeat);
       // 기다리던 창이 사라졌으면 더 처리하지 않아요. 실패(false)이면 아래로 내려가고 성공하면 닫아요.
       if (!active.current) return;
+      if (ok === null) return;
       if (typeof ok === 'string') { setSaveError(ok); return; }
       if (ok !== false) { onClose(); return; }
     } catch {
@@ -244,7 +267,7 @@ function EventForm(props: EventModalProps) {
       lock.current = false;
       if (active.current) setSaving(false);
     }
-    if (active.current) setSaveError('일정을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.');
+    if (active.current) setSaveError(tr('일정을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.'));
   }
 
   // 바깥 배경 클릭은 dismiss로 가요. 안쪽에서 stopPropagation을 쓰면 입력 칸을 누른 클릭이 배경으로 번져 창이 닫히지 않아요.
@@ -267,18 +290,19 @@ function EventForm(props: EventModalProps) {
               {heading}
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {labelOnly ? '선택한 날짜에 근무 라벨만 붙여요.'
-                : batching ? '선택한 날짜마다 같은 일정을 하나씩 등록해요. 날짜 라벨은 바뀌지 않아요.'
+              {timeZone !== 'Asia/Seoul' && !labelOnly && <strong className="block">{tr('일정 입력과 저장은 서울 기준이에요. 달력에는 선택한 시간대로 보여요.')}</strong>}
+              {labelOnly ? tr('선택한 날짜에 근무 라벨만 붙여요.')
+                : batching ? tr('선택한 날짜마다 같은 일정을 하나씩 등록해요. 날짜 라벨은 바뀌지 않아요.')
                 : duplicateFrom
-                ? '복사본은 기본적으로 나만 보기이며 메모 공유는 꺼져 있어요. 초대 정보는 복사되지 않아요.'
-                : '시작 날짜와 종료 날짜를 고르고, 필요한 경우 시간도 입력하세요.'}
+                ? tr('복사본은 기본적으로 나만 보기이며 메모 공유는 꺼져 있어요. 초대 정보는 복사되지 않아요.')
+                : tr('시작 날짜와 종료 날짜를 고르고, 필요한 경우 시간도 입력하세요.')}
             </p>
           </div>
           <button
             type="button"
             onClick={dismiss}
             disabled={saving}
-            aria-label="닫기"
+            aria-label={tr('닫기')}
             className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -297,29 +321,37 @@ function EventForm(props: EventModalProps) {
               {/* htmlFor와 id가 같아 '일정 제목' 글자를 눌러도 입력 칸으로 가요. 입력한 새 글자는 e.target.value에서 얻어요.
                   value로 현재 값을 보여 주고 onChange로 바뀐 값을 다시 넣는 과정을 한 글자마다 반복해요. */}
               <label htmlFor="event-title" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                일정 제목
+                {tr('일정 제목')}
               </label>
               <input
                 id="event-title"
+                autoComplete="off"
+                list={recentTitles.length ? titleListId : undefined}
                 type="text"
                 required
                 autoFocus
                 value={title}
                 onChange={(e) => change({ title: e.target.value })}
-                placeholder="예: 프로덕트 싱크, 저녁 약속"
+                placeholder={tr('예: 프로덕트 싱크, 저녁 약속')}
                 className="w-full px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
+              {recentTitles.length > 0 && (
+                <datalist id={titleListId}>
+                  {recentTitles.map(value => <option key={value} value={value} />)}
+                </datalist>
+              )}
             </div>
 
             {!batching && <div className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                날짜 라벨
+                {tr('날짜 라벨')}
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {/* map은 라벨 하나당 버튼을 하나씩 만들어요. key는 React가 버튼을 구별할 때 써요. 직접 누르면 dayLabelPicked도 켜져요. */}
                 {categories.map((cfg) => {
                   const isOther = OtherLabelEditor.matches(cfg);
                   const active = calendarId === cfg.id || (isOther && calendarId === '-1');
+                  const savedName = active && savedLabel?.customName;
                   return (
                     <button
                       key={cfg.id}
@@ -327,7 +359,7 @@ function EventForm(props: EventModalProps) {
                       aria-pressed={active}
                       aria-expanded={isOther ? Boolean(other) : undefined}
                       onClick={() => change(isOther
-                        ? { other: other ?? OtherLabelEditor.draft(day) }
+                        ? { other: other ?? OtherLabelEditor.draft(day?.labelId === -1 ? day : undefined) }
                         : { calendarId: cfg.id, dayLabelPicked: true, other: null })}
                       className={`min-h-11 px-2.5 py-2 rounded border text-left font-label text-label-sm flex items-center gap-2 transition-colors ${
                         active
@@ -336,7 +368,7 @@ function EventForm(props: EventModalProps) {
                       }`}
                     >
                       <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${active && dayColor ? labelTheme(dayColor).swatchClass : cfg.swatchClass}`} aria-hidden="true" />
-                      <span className="truncate">{cfg.label}{isOther && active && !other && day?.customName && ` · ${day.customName}`}</span>
+                      <span className="truncate">{savedName ? (isOther ? `${cfg.label} · ${savedName}` : savedName) : cfg.label}</span>
                     </button>
                   );
                 })}
@@ -344,28 +376,29 @@ function EventForm(props: EventModalProps) {
               {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
                 onCancel={() => change({ other: null })} />}
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.
+                {recurring ? tr('반복 일정에 라벨을 선택해도 같은 날 다른 일정의 날짜 라벨은 바뀌지 않아요.')
+                  : tr('같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.')}
               </p>
             </div>}
 
             {/* 이 선택은 일정 한 건의 색만 바꿔요. 빈 값은 시작 날짜 라벨의 색을 따라간다는 뜻이에요. */}
             <label className="flex flex-col gap-1.5 font-label text-label-md">
               <span className="inline-flex items-center gap-2">
-                이 일정의 색상
+                {tr('이 일정의 색상')}
                 {(fields.eventColor || dayColor) && <span aria-hidden="true" className="size-4 rounded-full border border-current/20"
                   style={{ backgroundColor: swatches[fields.eventColor || dayColor || ''] }} />}
               </span>
               <select aria-describedby="event-color-hint" value={fields.eventColor} onChange={e => change({ eventColor: e.target.value })}
                 className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
-                <option value="">날짜 라벨 색상 따르기</option>
-                {COLOR_CHOICES.map(c => <option key={c.name} value={c.name}>{c.text}</option>)}
+                <option value="">{tr('날짜 라벨 색상 따르기')}</option>
+                {COLOR_CHOICES.map(c => <option key={c.name} value={c.name}>{tr(c.text)}</option>)}
               </select>
-              <span id="event-color-hint" aria-hidden="true" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">색을 따로 고르면 이 일정은 날짜 라벨 대신 선택한 색으로 보여요.</span>
+              <span id="event-color-hint" aria-hidden="true" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('색을 따로 고르면 이 일정은 날짜 라벨 대신 선택한 색으로 보여요.')}</span>
             </label>
             {!batching && <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
               {/* 시작일과 종료일이 같았다면 시작일을 고칠 때 종료일도 함께 옮겨요. 여러 날 일정의 종료일은 따로 유지해요. */}
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">시작 날짜</span>
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('시작 날짜')}</span>
                 <input
                   type="date"
                   required min={minDate} max={maxDate}
@@ -375,7 +408,7 @@ function EventForm(props: EventModalProps) {
                 />
               </label>
               <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">종료 날짜</span>
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('종료 날짜')}</span>
                 <input type="date" required min={date || minDate} max={lastAllowed}
                   value={endDate} onChange={(e) => change({ endDate: e.target.value })}
                   className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
@@ -384,11 +417,11 @@ function EventForm(props: EventModalProps) {
             </div>}
             <div>
               <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">하루 종일</span>
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('하루 종일')}</span>
                 <button
                   type="button"
                   role="switch"
-                  aria-label="하루 종일"
+                  aria-label={tr('하루 종일')}
                   aria-checked={isAllDay}
                   onClick={() => change({ isAllDay: !isAllDay })}
                   className={`h-[42px] rounded border px-3 flex items-center justify-between font-label text-label-sm transition-colors ${
@@ -397,7 +430,7 @@ function EventForm(props: EventModalProps) {
                       : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface'
                   }`}
                 >
-                  {isAllDay ? '하루 종일' : '시간 정하기'}
+                  {isAllDay ? tr('하루 종일') : tr('시간 정하기')}
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     {isAllDay ? 'check_circle' : 'schedule'}
                   </span>
@@ -409,7 +442,7 @@ function EventForm(props: EventModalProps) {
             {!isAllDay && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
                 <label className="flex flex-col gap-1.5">
-                  <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">시작 시각</span>
+                  <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('시작 시각')}</span>
                   <input
                     type="time" required
                     value={startTime}
@@ -418,7 +451,7 @@ function EventForm(props: EventModalProps) {
                   />
                 </label>
                 <label className="flex flex-col gap-1.5">
-                  <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">종료 시각</span>
+                  <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('종료 시각')}</span>
                   <input
                     type="time" required={date !== endDate}
                     value={endTime}
@@ -432,7 +465,7 @@ function EventForm(props: EventModalProps) {
             {/* 입력 오류가 있으면 이유를, 없으면 실제로 저장하려는 날짜와 시간 요약을 보여 줘요. */}
             {error && <p role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{error}</p>}
             {!error && !batching && <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {isAllDay ? (date === endDate ? date : date + ' ~ ' + endDate) + ' · 종일'
+              {isAllDay ? tr('{0} · 종일', (date === endDate ? date : date + ' ~ ' + endDate))
                 : date + ' ' + startTime + (endTime ? ' ~ ' + (endDate === date ? '' : endDate + ' ') + endTime : '')}
             </p>}
 
@@ -440,38 +473,33 @@ function EventForm(props: EventModalProps) {
               <div className="flex flex-col gap-1.5">
                 <div className="grid grid-cols-2 gap-3">
                   <label className={`flex min-w-0 flex-col gap-1.5 font-label text-label-md ${!frequency ? 'col-span-2' : ''}`}>
-                    반복
-                    <select aria-label="반복" value={frequency} onChange={e => {
+                    {tr('반복')}
+                    <select aria-label={tr('반복')} value={frequency} onChange={e => {
                       setFrequency(e.target.value as Frequency | '');
                       setSaveError('');
                     }} className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md">
-                      <option value="">반복 없음</option>
-                      <option value="DAILY">매일</option>
-                      <option value="WEEKLY">매주{date && ' ' + '월화수목금토일'[weekday - 1] + '요일'}</option>
-                      <option value="MONTHLY">매월{date && ' ' + Number(date.slice(-2)) + '일'}</option>
+                      <option value="">{tr('반복 없음')}</option>
+                      <option value="DAILY">{tr('매일')}</option>
+                      <option value="WEEKLY">{date ? tr('매주 {0}요일', weekdayLabel(weekday % 7)) : tr('매주')}</option>
+                      <option value="MONTHLY">{tr('매월{0}', date && tr(' {0}일', Number(date.slice(-2))))}</option>
                     </select>
                   </label>
                   {frequency && <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
-                    반복 종료일
+                    {tr('반복 종료일')}
                     <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={until}
                       onChange={e => { setUntil(e.target.value); setSaveError(''); }}
                       className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
                   </label>}
                 </div>
                 {frequency && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {preview.count > 1 ? `첫 일정 포함 총 ${preview.count}회 · ` : '최대 100회 · '}
-                  {frequency === 'MONTHLY' && '해당 날짜가 없는 달은 건너뜁니다. '}
-                  각 일정에 같은 알림과 공개 범위가 적용돼요.
+                  {tr('{0}{1}각 일정에 같은 알림과 공개 범위가 적용돼요.', preview.count > 1 ? tr('첫 일정 포함 총 {0}회 · ', preview.count) : tr('최대 100회 · '), frequency === 'MONTHLY' && tr('해당 날짜가 없는 달은 건너뜁니다. '))}
                 </p>}
               </div>
             )}
-            {initialEvent && <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              여기서는 이 일정만 수정해요. 여러 회차는 일정 상세의 ‘반복 설정’에서 변경하세요.
-            </p>}
 
             {/* 선택 상자에서 읽은 값은 글자예요. 예를 들어 '10'은 숫자 10으로, 알림 없음은 null로 되돌려요. */}
             <label className="flex flex-col gap-1.5">
-              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">알림</span>
+              <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('알림')}</span>
               <select
                 value={remindMinutes === null ? '' : String(remindMinutes)}
                 onChange={(e) => change({ remindMinutes: e.target.value === '' ? null : Number(e.target.value) })}
@@ -479,25 +507,25 @@ function EventForm(props: EventModalProps) {
               >
                 {REMIND_CHOICES.map((choice) => (
                   <option key={choice.minutes ?? 'none'} value={choice.minutes ?? ''}>
-                    {choice.text}
+                    {tr(choice.text)}
                   </option>
                 ))}
               </select>
               <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                고른 시각이 되면 화면 오른쪽 위 종에 알림이 떠요.
+                {tr('고른 시각이 되면 화면 오른쪽 위 종에 알림이 떠요.')}
               </span>
             </label>
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="event-notes" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                일정 메모 (내 계정에 저장)
+                {tr('일정 메모 (내 계정에 저장)')}
               </label>
               <textarea
                 id="event-notes" maxLength={2000}
                 rows={2}
                 value={notes}
-                onChange={(e) => change({ notes: e.target.value })}
-                placeholder="잊지 않을 내용을 적어 두세요."
+                onChange={(e) => change(props.isRecurring ? { notes: e.target.value, memoShared: false } : { notes: e.target.value })}
+                placeholder={tr('잊지 않을 내용을 적어 두세요.')}
                 className="w-full px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md resize-y"
               />
             </div>
@@ -505,10 +533,10 @@ function EventForm(props: EventModalProps) {
             {/* 옛 메모는 직접 눌러야 초안에 들어와요. 이미 적은 메모는 덮지 않고 처음 가져올 때 공유를 꺼요. */}
             {initialEvent?.legacyLocalNote && (
               <div className="rounded border p-3 text-sm">
-                <p>이 브라우저에만 저장된 이전 메모가 있어요. 직접 가져오기 전에는 계정이나 팀에 전송하지 않아요.</p>
+                <p>{tr('이 브라우저에만 저장된 이전 메모가 있어요. 직접 가져오기 전에는 계정이나 팀에 전송하지 않아요.')}</p>
                 <button type="button" disabled={Boolean(notes.trim())} className="mt-2 underline disabled:opacity-50"
                   onClick={() => change({ notes: initialEvent.legacyLocalNote!, memoShared: false })}>
-                  이전 메모를 빈 계정 메모로 가져오기
+                  {tr('이전 메모를 빈 계정 메모로 가져오기')}
                 </button>
               </div>
             )}
@@ -516,19 +544,19 @@ function EventForm(props: EventModalProps) {
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={!privateToMe && fields.memoShared} disabled={privateToMe || !notes.trim()}
                 onChange={e => change({ memoShared: e.target.checked })} />
-              메모도 팀원에게 공개 (기본은 나만 보기)
+              {tr('메모도 팀원에게 공개 (기본은 나만 보기)')}
             </label>
             <label className="flex flex-col gap-1.5 font-label text-label-md">
-              장소·주소
+              {tr('장소·주소')}
               <input type="text" maxLength={300} value={fields.address} onChange={e => change({ address: e.target.value })}
                 className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low" />
             </label>
             <label className="flex flex-col gap-1.5 font-label text-label-md">
-              회의 링크 (HTTPS)
+              {tr('회의 링크 (HTTPS)')}
               <input type="url" placeholder="https://" maxLength={2048} value={fields.meetingUrl} onChange={e => change({ meetingUrl: e.target.value })}
                 className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low" />
             </label>
-            <p className="font-body text-body-sm">{privateToMe ? '주소와 회의 링크는 나만 볼 수 있어요.' : '공개 일정의 주소와 회의 링크는 팀원에게도 보여요.'}</p>
+            <p className="font-body text-body-sm">{privateToMe ? tr('주소와 회의 링크는 나만 볼 수 있어요.') : tr('공개 일정의 주소와 회의 링크는 팀원에게도 보여요.')}</p>
             {/* '나만 보기' 스위치를 바꿀 때마다 메모 공유는 일단 꺼요. 나중에 공개로 바꾸더라도 예전 메모가 자동으로 공유되지 않게 해요. */}
             <label className="flex items-center gap-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
               <input
@@ -537,7 +565,7 @@ function EventForm(props: EventModalProps) {
                 onChange={(e) => change({ privateToMe: e.target.checked, memoShared: false })}
                 className="w-4 h-4 accent-[#181A1A]"
               />
-              나만 보기 (팀원에게는 &ldquo;비공개 일정&rdquo;으로 보여요)
+              {tr('나만 보기 (팀원에게는 “비공개 일정”으로 보여요)')}
             </label>
 
             </>}
@@ -548,7 +576,7 @@ function EventForm(props: EventModalProps) {
                 onClick={dismiss}
                 className="px-4 py-2 rounded-full border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
               >
-                취소
+                {tr('취소')}
               </button>
               {/* type="submit" 버튼은 위의 form을 제출해요. 아래 조건 중 하나라도 참이면 비활성화돼요. */}
               <button
@@ -556,9 +584,9 @@ function EventForm(props: EventModalProps) {
                 disabled={saving || blocked}
                 className="disabled:opacity-50 px-5 py-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover"
               >
-                {saving ? '저장 중…'
-                  : batching ? `선택한 ${batch.dates.length}일에 ${labelOnly ? '라벨 붙이기' : '일정 등록'}`
-                  : duplicateFrom ? '복사본 저장' : initialEvent ? '저장' : frequency ? '반복 일정 추가' : '일정 추가'}
+                {saving ? tr('저장 중…')
+                  : batching ? tr('선택한 {0}일에 {1}', batch.dates.length, labelOnly ? tr('라벨 붙이기') : tr('일정 등록'))
+                  : duplicateFrom ? tr('복사본 저장') : initialEvent ? tr('저장') : frequency ? tr('반복 일정 추가') : tr('일정 추가')}
               </button>
             </div>
           </fieldset>

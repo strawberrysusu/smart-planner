@@ -184,6 +184,22 @@ class GoogleAuthFlowTests {
     // @Autowired: 필요한 것을 스프링이 이 칸에 넣어 달라는 이름표예요.
     // mvc: 가짜 요청을 보내는 도구예요.
     @Autowired private MockMvc mvc;
+
+    @Test
+    void gisStyleNonceMatchesEntryScriptAndChangesOnEveryResponse() throws Exception {
+        String previous = "";
+        for (int i = 0; i < 2; i++) {
+            var response = mvc.perform(get("/index.html")).andExpect(status().isOk()).andReturn().getResponse();
+            String policy = response.getHeader("Content-Security-Policy");
+            var match = java.util.regex.Pattern.compile("style-src 'self' 'nonce-([A-Za-z0-9+/]{24})'").matcher(policy);
+            assertThat(match.find()).isTrue();
+            String nonce = match.group(1);
+            assertThat(nonce).isNotEqualTo(previous);
+            assertThat(response.getContentAsString()).contains("<script nonce=\"" + nonce + "\" type=\"module\"");
+            assertThat(policy).doesNotContain("unsafe-inline", "unsafe-eval");
+            previous = nonce;
+        }
+    }
     // time: 위의 TestTime 이에요. 시계를 돌리고 열쇠를 꺼내 쓰려고 받아요.
     @Autowired private TestTime time;
     // users: 회원 장부 담당이에요. 회원이 만들어졌는지 안 만들어졌는지 확인할 때 써요.
@@ -1509,5 +1525,46 @@ class GoogleAuthFlowTests {
         mvc.perform(as(google, pair(expired, target, PASSWORD))).andExpect(status().isUnauthorized());
         mvc.perform(as(google, get(BASE + "pair"))).andExpect(status().isOk()).andExpect(jsonPath("$.linked").value(false));
         mvc.perform(get(ME).session(google)).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email(label)));
+    }
+
+    private String prepareTab(MockHttpSession session) throws Exception {
+        var response = mvc.perform(write("nonce", "{\"purpose\":\"login\",\"prepare\":true}").session(session))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        return JsonPath.read(response.getContentAsString(), "$.nonce");
+    }
+
+    private MockHttpServletRequestBuilder selectTab(MockHttpSession session, String nonce, String credential) {
+        return write("login", "{\"credential\":\"" + credential + "\",\"preparedNonce\":\"" + nonce
+                + "\",\"rememberMe\":false}").session(session);
+    }
+
+    @Test
+    void preparingAnotherTabDoesNotConsumeTheFirstButtonOrPendingSignup() throws Exception {
+        var session = new MockHttpSession();
+        String a = prepareTab(session);
+        String b = prepareTab(session);
+        assertThat(a).isNotEqualTo(b);
+        String proof = verified("prepared-tabs", a);
+        mvc.perform(selectTab(new MockHttpSession(), a, proof)).andExpect(status().isUnauthorized());
+        var response = mvc.perform(selectTab(session, a, proof)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GOOGLE_SIGNUP_REQUIRED")).andReturn().getResponse();
+        String ticket = JsonPath.read(response.getContentAsString(), "$.signupTicket");
+        prepareTab(session);
+        assertThat(nonces.pending(session, ticket)).isNotNull();
+        mvc.perform(selectTab(session, a, proof)).andExpect(status().isUnauthorized());
+        mvc.perform(selectTab(session, b, proof)).andExpect(status().isUnauthorized());
+        assertAnonymous(session);
+    }
+
+    @Test
+    void preparedButtonsAreBoundedAndExpireAtFiveMinutes() throws Exception {
+        var session = new MockHttpSession();
+        String first = prepareTab(session);
+        for (int i = 0; i < 8; i++) prepareTab(session);
+        mvc.perform(selectTab(session, first, verified("evicted", first))).andExpect(status().isUnauthorized());
+        String last = prepareTab(session);
+        time.advance(Duration.ofMinutes(5));
+        mvc.perform(selectTab(session, last, verified("expired-button", last))).andExpect(status().isUnauthorized());
+        assertAnonymous(session);
     }
 }

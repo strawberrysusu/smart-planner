@@ -36,7 +36,7 @@ function FlagSelect<T extends string>({ id, label, labelId, value, options, onCh
   function choose(index: number) {
     const next = options[index]
     setOpen(false)
-    if (next !== undefined && next.value !== value) onChange(next.value)
+    if (next !== undefined) onChange(next.value)
   }
 
   // 목록 바깥을 누르면 닫아요. 목록 안을 누르는 순간에는 닫히지 않아요.

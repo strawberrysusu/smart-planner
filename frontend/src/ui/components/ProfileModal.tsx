@@ -7,6 +7,7 @@
 import React from 'react';
 import { ScheduleAccountHelp } from './ScheduleAccountHelp';
 import { type CalendarCategoryConfig } from '../types/calendar';
+import { tr } from '../../i18n';
 
 // Props에 부모로부터 받을 재료를 적어요. boolean은 켜짐/꺼짐 두 값, ?는 그 항목을 생략해도 된다는 뜻이에요.
 // on으로 시작하는 이름에는 버튼을 눌렀을 때 실행할 함수가 들어 있어요.
@@ -44,7 +45,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onChangeDailyCapacity,
   isDark,
   onToggleTheme,
-  nickname = '나',
+  nickname = tr('나'),
   email = '',
   teamName = null,
   categories = [],
@@ -64,7 +65,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="프로필과 설정"
+        aria-label={tr('프로필과 설정')}
         className="w-full max-w-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto animate-modal-enter"
       >
         <div className="flex items-center justify-between">
@@ -77,14 +78,14 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 {nickname}
               </h2>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                {teamName ? `${teamName} 팀` : '혼자 쓰는 달력'}
+                {teamName ? tr('{0} 팀', teamName) : tr('혼자 쓰는 달력')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="닫기"
+            aria-label={tr('닫기')}
             className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high shrink-0"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -125,10 +126,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         <div className="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
           <div className="flex items-center justify-between">
             <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              하루 스푼 목표
+              {tr('하루 스푼 목표')}
             </span>
             <span className="font-mono text-mono-md text-light-primary dark:text-dark-primary tabular-nums">
-              {dailyCapacity} 스푼 / 일
+              {tr('{0} 스푼 / 일', dailyCapacity)}
             </span>
           </div>
           {/* 입력 칸의 e.target.value는 글자예요. Number로 '12'를 12로 바꾼 뒤 부모 함수로 전달해요. */}
@@ -142,12 +143,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             className="w-full accent-light-primary dark:accent-dark-primary"
           />
           <div className="flex justify-between font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            <span>6 (여유)</span>
-            <span>10 (기본)</span>
-            <span>16 (넉넉)</span>
+            <span>{tr('6 (여유)')}</span>
+            <span>{tr('10 (기본)')}</span>
+            <span>{tr('16 (넉넉)')}</span>
           </div>
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            스푼은 이 브라우저에만 저장되는 화면 설정이에요. 일정은 서버에 저장됩니다.
+            {tr('스푼은 이 브라우저에만 저장되는 화면 설정이에요. 일정은 서버에 저장됩니다.')}
           </p>
         </div>
 
@@ -155,7 +156,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {onOpenPanel && (
           <div className="flex flex-col gap-1">
             <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant px-1">
-              더 보기
+              {tr('더 보기')}
             </span>
             {/* 예를 들어 목표 버튼을 누르면 onOpenPanel('goals')로 목표 화면을 열고 onClose로 이 프로필 창을 닫아요. */}
             {PANEL_LABELS.map((item) => (
@@ -173,10 +174,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                 </span>
                 <span className="flex flex-col min-w-0">
                   <span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-                    {item.label}
+                    {tr(item.label)}
                   </span>
                   <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                    {item.hint}
+                    {tr(item.hint)}
                   </span>
                 </span>
               </button>
@@ -189,7 +190,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {categories.length > 0 && (
           <div className="p-gutter-md rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
             <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              내 라벨
+              {tr('내 라벨')}
             </span>
             <div className="grid grid-cols-3 gap-1.5">
               {categories.map((category) => (
@@ -206,7 +207,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
         {/* 테마 */}
         <div className="flex items-center justify-between py-1">
           <span className="font-body text-body-md text-light-on-surface dark:text-dark-on-surface">
-            화면 테마
+            {tr('화면 테마')}
           </span>
           {/* 버튼 글자는 현재 테마예요. 누르면 부모가 반대 테마로 바꾸고 새 값이 isDark로 다시 넘어와요. */}
           <button
@@ -217,7 +218,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               {isDark ? 'light_mode' : 'dark_mode'}
             </span>
-            <span>{isDark ? '다크 모드' : '라이트 모드'}</span>
+            <span>{isDark ? tr('다크 모드') : tr('라이트 모드')}</span>
           </button>
         </div>
 
@@ -232,7 +233,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               }}
               className="font-label text-label-md text-light-error dark:text-dark-error hover:underline whitespace-nowrap shrink-0"
             >
-              로그아웃
+              {tr('로그아웃')}
             </button>
           ) : (
             <span />
@@ -242,7 +243,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             onClick={onClose}
             className="px-4 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-all duration-200 active:scale-[0.97] whitespace-nowrap shrink-0"
           >
-            완료
+            {tr('완료')}
           </button>
         </div>
       </div>

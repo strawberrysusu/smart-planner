@@ -14,12 +14,14 @@ import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CalendarBands } from './CalendarBands';
+import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
-import { useSeoulToday } from './useSeoulClock';
+import { useCalendarToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate, getWeekdayLabels } from '../utils/calendarUtils';
-import { weekColumnWeekday } from '../../weekStart';
+import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
+import { weekColumnWeekday, weekdayOrder } from '../../weekStart';
 import { lunarDateFor } from '../../lunarCalendar';
+import { tr, weekdayLabels } from '../../i18n';
 
 // Props는 달력을 이곳에 그려 달라고 부탁한 화면이 넘겨주는 값이에요. []는 여러 항목을 담은 배열, ?는 생략 가능을 뜻해요.
 // (iso: string) => void는 날짜 글자를 받아 실행하는 함수예요. 예를 들어 '2026-12-12'를 넘길 수 있어요.
@@ -69,6 +71,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
     media?.addEventListener('change', update);
     return () => media?.removeEventListener('change', update);
   }, [media]);
+  const memberLabels = React.useMemo(() => compact && teamMembers ? monthMemberLabels(teamMembers) : null, [compact, teamMembers]);
   const slots = compact ? [0] : [0, 1, 2];
   const [detail, setDetail] = React.useState<{ iso: string; memberId?: string } | null>(null);
   const dialog = React.useRef<HTMLDialogElement>(null);
@@ -78,7 +81,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const detailMember = teamMembers?.find(member => member.id === detail?.memberId);
   const detailEvents = detail && teamMembers ? slicesForDay(events, detail.iso)
     .filter(({ event }) => !detail.memberId || event.members?.includes(detail.memberId)) : [];
-  const today = useSeoulToday();
+  const today = useCalendarToday();
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   // getMonthGridDates는 설정에서 고른 시작 요일부터 한 행을 채워요. 그래서 앞뒤 달의 날짜가 함께 보여요.
   // 1월부터 0으로 세는 getMonth()의 값을 그대로 넘겨요. 칸 수 계산은 ../utils/calendarUtils.ts에서 볼 수 있어요.
@@ -95,7 +98,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
     >
       {/* 요일 목록을 고른 시작 요일에 맞춰 그려요. 각 칸의 실제 요일 번호로 일요일·토요일 색을 정해요. */}
       <div className="grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
-        {getWeekdayLabels(weekStartsOn).map((day, idx) => {
+        {weekdayOrder(weekdayLabels(), weekStartsOn).map((day, idx) => {
           const weekday = weekColumnWeekday(idx, weekStartsOn);
           return (
             <div
@@ -143,11 +146,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   if (!member) continue;
                   const group = groups.get(member.id);
                   if (group) group.count++;
-                  else groups.set(member.id, { name: member.shortLabel, color: member.badgeClass, count: 1 });
+                  else groups.set(member.id, { name: member.name, color: member.badgeClass, count: 1 });
                 }
               }
               const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length;
-              const more = teamMembers ? '+' + hidden + '명의 팀원' : '+' + hidden + '개의 일정이 있습니다';
+              const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개의 일정이 있습니다', hidden);
               const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
               const tone = getSpoonMeterTone(summary, dailyCapacity);
               const hasActivity = summary.drain > 0 || summary.recovery > 0;
@@ -233,7 +236,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   </div>
                   <div className="month-entries">
                     {teamMembers && Array.from(groups).slice(0, slots.length).map(([id, group]) => {
-                      const label = group.name + ': ' + group.count + '개 일정';
+                      const label = tr('{0}: {1}개 일정', group.name, group.count);
                       return <button key={id} type="button" title={label} aria-label={label}
                         className={`month-member truncate rounded-sm text-left font-label ${group.color}`}
                         onDoubleClick={e => e.stopPropagation()}
@@ -241,7 +244,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           e.stopPropagation();
                           setDetail({ iso: cell.iso, memberId: id });
                         }}>
-                        {compact ? group.name.slice(0, 2) + ':' + group.count : label}
+                        {compact ? memberLabels?.get(id) + ':' + group.count : label}
                       </button>;
                     })}
                     {singles.map(({ event: ev, startMinute }, index) => {
@@ -251,8 +254,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       return (
                         <div key={ev.id} className="month-single" style={{ gridRow: free[index] + 1 }}>
                           {/* 밤을 넘긴 일정의 둘째 날에는 그날 시작 분인 00:00이 보여요. title에 담긴 설명에는 원래의 전체 기간을 써요. */}
-                          {ev.isAllDay ? <span className="text-[0.625rem] shrink-0">종일</span> : (
-                            <span className="month-time font-mono text-[0.625rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {ev.isAllDay ? <span aria-hidden="true" className="month-day-tag text-[10px] shrink-0">{tr('종일')}</span> : (
+                            <span className="month-time font-mono text-[10px] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
                               {minuteClock(startMinute)}
                             </span>
                           )}
@@ -266,7 +269,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
                               onSelectEvent(ev, cell.iso);
                             }}
                             title={`${ev.title} · ${formatEventSchedule(ev)}`}
-                            className={`min-w-0 h-full flex-1 text-left px-1 max-sm:px-0.5 rounded-sm font-label text-[0.6875rem] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
+                            aria-label={ev.isAllDay ? tr('{0} · 종일', ev.title) : undefined}
+                            className={`${ev.isAllDay ? 'month-all-day' : ''} min-w-0 h-full flex-1 text-left px-1 max-sm:px-0.5 rounded-sm font-label text-[11px] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
                               isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                             }`}
                           >
@@ -295,7 +299,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       title={more} aria-label={more} onDoubleClick={e => e.stopPropagation()}
                       className="month-more text-left font-label text-[0.6875rem] text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-primary dark:hover:text-dark-primary px-1"
                     >
-                      {compact ? `+${hidden}${teamMembers ? '명' : '개'}` : more}
+                      {compact ? `+${hidden}${teamMembers ? tr('명') : tr('개')}` : more}
                     </button>
                   )}
                 </div>
@@ -314,9 +318,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
           className="m-auto w-[min(92vw,420px)] max-h-[80dvh] rounded-xl p-4 shadow-xl bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface backdrop:bg-black/40">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h3 id="month-member-heading" className="font-semibold break-all">
-              {formatFullDate(detail.iso)} · {detailMember?.name ?? '팀 전체'} ({detailEvents.length})
+              {formatFullDate(detail.iso)} · {detailMember?.name ?? tr('팀 전체')} ({detailEvents.length})
             </h3>
-            <button type="button" className="shrink-0 p-2" onClick={() => dialog.current?.close()}>닫기</button>
+            <button type="button" className="shrink-0 p-2" onClick={() => dialog.current?.close()}>{tr('닫기')}</button>
           </div>
           {detailEvents.map(({ event }) => (
             <button type="button" key={event.id} className="block w-full text-left p-3 border-t break-all hover:underline"

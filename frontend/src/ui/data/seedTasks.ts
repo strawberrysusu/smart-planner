@@ -8,7 +8,20 @@
 // 한 항목의 중괄호 안을 읽어 보세요. id는 구별할 이름, title은 화면에 보여 줄 제목이에요.
 // 형식은 ../types/calendar.ts에, 목록별로 거르는 코드는 ../components/TasksView.tsx에 있어요.
 
+import { trPreset } from '../../i18n.ts';
 import type { TaskItem, TaskList } from '../types/calendar.ts';
+
+// 아래 예시는 한국어로 저장돼 있어서 화면에 보일 때만 고른 언어로 바꿔요. 직접 적은 할 일은 적은 그대로 나와요.
+export function showTask(task: TaskItem): TaskItem {
+  return {
+    ...task, title: trPreset(task.title), notes: trPreset(task.notes),
+    subtasks: task.subtasks.map((st) => ({ ...st, title: trPreset(st.title) })),
+  };
+}
+
+export function showTaskList(list: TaskList): TaskList {
+  return { ...list, title: trPreset(list.title) };
+}
 
 // 예시 목록 세 개예요. 화면에는 '내 업무'라고 표시하면서 내부에서는 'list-focus'로 찾아요.
 export const SEED_TASK_LISTS: TaskList[] = [

@@ -30,6 +30,7 @@ import { prepareVocaLogin } from './vocaLogin'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
 import BackLink from './ui/components/BackLink'
+import { tr, trPreset } from './i18n'
 
 // 설정에서 바꾸는 회원 정보의 칸
 // Pick은 User에서 세 칸을 고르고 Partial은 그중 일부만 채워도 된다는 뜻이에요.
@@ -53,7 +54,7 @@ type SettingsMenuProps = Props & {
 }
 
 // 설정 목록의 한 줄은 달력의 다른 카드와 같은 표면 단계와 둥근 테두리를 써요.
-const SETTINGS_ROW_BASE = 'flex w-full min-h-14 items-center gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-4 py-3 text-left transition-colors hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:hover:bg-dark-surface-container-high'
+const SETTINGS_ROW_BASE = 'settings-row flex w-full min-h-14 items-center gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-4 py-3 text-left transition-colors hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:hover:bg-dark-surface-container-high'
 const SETTINGS_ROW = `${SETTINGS_ROW_BASE} text-light-on-surface dark:text-dark-on-surface`
 const SETTINGS_LOGOUT_ROW = `${SETTINGS_ROW_BASE} text-light-error hover:bg-light-error/5 dark:text-dark-error dark:hover:bg-dark-error/10`
 const SETTINGS_GROUP_TITLE = 'px-1 font-label text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -151,7 +152,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
     const closeSettings = () => {
       if (canLeavePage()) onBack()
     }
-    const interview = <InterviewPage onBack={backToSettings} backLabel={t.title} embedded={inModal} />
+    const interview = <InterviewPage onBack={backToSettings} backLabel={t.backLabel} embedded={inModal} />
     return inModal
       ? <SettingsModalShell title={t.interview} onBack={leaveInterview} onClose={closeSettings}>{interview}</SettingsModalShell>
       : interview
@@ -165,12 +166,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
     >
       {!inModal && (
         <header className="settings-hero">
-          <button type="button" autoFocus className="back-link" onClick={onBack}>
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M19 12H5M11 18l-6-6 6-6"></path>
-            </svg>
-            {t.menuLabel}
-          </button>
+          <BackLink onClick={onBack} label={t.backLabel} autoFocus />
           <p className="settings-eyebrow">{t.eyebrow}</p>
           <h1 id="settings-title">{t.title}</h1>
           <p className="settings-lead">{t.lead}</p>
@@ -309,25 +305,19 @@ function AccountSettings({ onMeChange, onBack, embedded = false }: Props & { emb
       {!embedded && (
         <div className="page-head">
           <div className="page-head-stack">
-            <button type="button" autoFocus className="back-link" onClick={onBack}>
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 12H5M11 18l-6-6 6-6"></path>
-              </svg>
-              {t.title}
-            </button>
+            <BackLink onClick={onBack} label={t.backLabel} autoFocus />
             <h1>{t.accountTitle}</h1>
           </div>
         </div>
       )}
 
-      {t.accountLanguageNotice !== '' && <p className="notice-box on-page">{t.accountLanguageNotice}</p>}
 
       {loadError !== '' && (
         <p className="error" role="alert">
           {loadError}
         </p>
       )}
-      {data === null && loadError === '' && <p className="sub">불러오는 중...</p>}
+      {data === null && loadError === '' && <p className="sub">{tr('불러오는 중...')}</p>}
 
       {data !== null && (
         <div className="settings">
@@ -394,7 +384,7 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
     setBusy(false)
     if (result.ok && result.data !== null) {
       nickname.acceptSaved(sent, result.data.nickname)
-      setStatus('닉네임을 바꿨어요.')
+      setStatus(tr('닉네임을 바꿨어요.'))
       onSaved(result.data)
     } else {
       setError(result.message)
@@ -404,15 +394,15 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
   // 버튼을 누르거나 Enter로 제출하면 form의 onSubmit이 위 submit 함수를 불러요.
   return (
     <form className="panel" onSubmit={submit} noValidate>
-      <h2>닉네임</h2>
-      <p className="sub small">팀원들에게 보이는 이름이에요. 이메일({user.email})은 바꿀 수 없어요.</p>
+      <h2>{tr('닉네임')}</h2>
+      <p className="sub small">{tr('팀원들에게 보이는 이름이에요. 이메일({0})은 바꿀 수 없어요.', user.email)}</p>
       <label>
-        닉네임 (1~20자)
+        {tr('닉네임 (1~20자)')}
         <input type="text" {...nickname.props} />
       </label>
       <Result error={error} status={status} />
       <button type="submit" className="btn-primary" disabled={busy}>
-        닉네임 저장
+        {tr('닉네임 저장')}
       </button>
     </form>
   )
@@ -435,7 +425,7 @@ function PasswordForm() {
     setStatus('')
     // 새 비밀번호 두 칸이 다르면 서버에 보내지 않는다
     if (next !== confirm) {
-      setError('새 비밀번호와 확인이 서로 달라요.')
+      setError(tr('새 비밀번호와 확인이 서로 달라요.'))
       return
     }
     setBusy(true)
@@ -448,7 +438,7 @@ function PasswordForm() {
       setCurrent('')
       setNext('')
       setConfirm('')
-      setStatus('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.')
+      setStatus(tr('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.'))
     } else {
       setError(result.message)
     }
@@ -458,9 +448,9 @@ function PasswordForm() {
   // 새 암호 칸을 구분해 줘요. onChange에서 event.target.value가 방금 입력된 값이에요.
   return (
     <form className="panel" onSubmit={submit} noValidate>
-      <h2>비밀번호</h2>
+      <h2>{tr('비밀번호')}</h2>
       <label>
-        지금 비밀번호
+        {tr('지금 비밀번호')}
         <input
           type="password"
           value={current}
@@ -469,11 +459,11 @@ function PasswordForm() {
         />
       </label>
       <label>
-        새 비밀번호 (8자 이상, 1234처럼 쉬운 것은 안 돼요)
+        {tr('새 비밀번호 (8자 이상, 1234처럼 쉬운 것은 안 돼요)')}
         <input type="password" value={next} autoComplete="new-password" onChange={(event) => setNext(event.target.value)} />
       </label>
       <label>
-        새 비밀번호 확인
+        {tr('새 비밀번호 확인')}
         <input
           type="password"
           value={confirm}
@@ -483,7 +473,7 @@ function PasswordForm() {
       </label>
       <Result error={error} status={status} />
       <button type="submit" className="btn-primary" disabled={busy}>
-        비밀번호 바꾸기
+        {tr('비밀번호 바꾸기')}
       </button>
     </form>
   )
@@ -526,11 +516,11 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
     // 두 개를 더했고 하나는 못 더했다고 알려요. 실제로 늘어난 경우에만 라벨 목록을 다시 받아요.
     const { user, addedLabels, skippedForLimit } = result.data
     onSaved(user)
-    let text = '상황을 바꿨어요.'
+    let text = tr('상황을 바꿨어요.')
     if (addPresets) {
-      text += addedLabels > 0 ? ` 기본 라벨 ${addedLabels}개를 더했어요.` : ' 더할 새 라벨은 없었어요.'
+      text += addedLabels > 0 ? tr(' 기본 라벨 {0}개를 더했어요.', addedLabels) : tr(' 더할 새 라벨은 없었어요.')
       if (skippedForLimit > 0) {
-        text += ` 라벨이 ${data.labelLimit}개라서 ${skippedForLimit}개는 못 더했어요.`
+        text += tr(' 라벨이 {0}개라서 {1}개는 못 더했어요.', data.labelLimit, skippedForLimit)
       }
       if (addedLabels > 0) {
         onLabelsAdded()
@@ -544,7 +534,7 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
   return (
     <form className="panel" onSubmit={submit} noValidate>
       <fieldset className="plain-fieldset">
-        <legend>내 상황</legend>
+        <legend>{tr('내 상황')}</legend>
         <div className="choices">
           {data.situations.map((option) => (
             <label key={option.code} className={situation === option.code ? 'choice on' : 'choice'}>
@@ -556,13 +546,13 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
                 onChange={() => setSituation(option.code)}
               />
               <span className="choice-body">
-                <span className="choice-name">{option.name}</span>
+                <span className="choice-name">{trPreset(option.name)}</span>
                 <span className="choice-labels">
                   {option.labels.map((label) => {
                     const color = colorOf(label.color)
                     return (
                       <span key={label.name} className="mini-tag" style={{ background: color.bg, color: color.fg }}>
-                        {label.name}
+                        {trPreset(label.name)}
                       </span>
                     )
                   })}
@@ -574,11 +564,11 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
       </fieldset>
       <label className="check">
         <input type="checkbox" checked={addPresets} onChange={(event) => setAddPresets(event.target.checked)} />
-        고른 상황의 기본 라벨도 내 라벨에 더하기 (이미 있는 이름은 건너뛰어요)
+        {tr('고른 상황의 기본 라벨도 내 라벨에 더하기 (이미 있는 이름은 건너뛰어요)')}
       </label>
       <Result error={error} status={status} />
       <button type="submit" className="btn-primary" disabled={busy}>
-        상황 저장
+        {tr('상황 저장')}
       </button>
     </form>
   )
@@ -600,7 +590,7 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
     setBusy(false)
     if (result.ok && result.data !== null) {
       onSaved(result.data)
-      setStatus('쓰는 방식을 바꿨어요.')
+      setStatus(tr('쓰는 방식을 바꿨어요.'))
     } else {
       setError(result.message)
     }
@@ -608,14 +598,13 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
 
   return (
     <section className="panel" aria-labelledby="use-type-title">
-      <h2 id="use-type-title">쓰는 방식</h2>
-      <p className="sub small">팀에 들어가고 나가는 것은 팀 화면에서 해요. 여기서는 어떻게 쓸지만 적어 둬요.</p>
+      <h2 id="use-type-title">{tr('쓰는 방식')}</h2>
+      <p className="sub small">{tr('팀에 들어가고 나가는 것은 팀 화면에서 해요. 여기서는 어떻게 쓸지만 적어 둬요.')}</p>
       {/* 지금 내 달력이 팀원에게 보이는지. "혼자 쓰기"를 골라도 팀에서 나가지지는 않으므로 분명히 알려 준다 */}
       <p className="notice-box">
         {data.teamName !== null
-          ? `지금 '${data.teamName}' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. ` +
-            '"혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.'
-          : '지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요.'}
+          ? tr('지금 \'{0}\' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. "혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.', data.teamName)
+          : tr('지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요.')}
       </p>
       <div className="segmented" role="radiogroup" aria-labelledby="use-type-title">
         {data.useTypes.map((option) => (
@@ -628,7 +617,7 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
               disabled={busy}
               onChange={() => choose(option.code)}
             />
-            {option.name}
+            {trPreset(option.name)}
           </label>
         ))}
       </div>
@@ -655,7 +644,7 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
     setBusy(false)
     if (result.ok && result.data !== null) {
       onSaved(result.data.emailNotify)
-      setStatus(result.data.emailNotify ? '이메일 알림을 켰어요.' : '이메일 알림을 껐어요.')
+      setStatus(result.data.emailNotify ? tr('이메일 알림을 켰어요.') : tr('이메일 알림을 껐어요.'))
     } else {
       setError(result.message)
     }
@@ -665,7 +654,7 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
   // 메일 발송이 꺼진 서버에서도 종 알림은 따로 작동해요.
   return (
     <section className="panel" aria-labelledby="email-title">
-      <h2 id="email-title">이메일 알림</h2>
+      <h2 id="email-title">{tr('이메일 알림')}</h2>
       <label className="check">
         <input
           type="checkbox"
@@ -673,15 +662,14 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
           disabled={busy}
           onChange={(event) => toggle(event.target.checked)}
         />
-        일정 알림을 이메일({data.user.email})로도 받기
+        {tr('일정 알림을 이메일({0})로도 받기', data.user.email)}
       </label>
       <p className="sub small">
-        켜면 가입한 이메일로 일정 제목과 시간이 가요. 이메일 주소가 정말 내 것인지는 확인하지 않으니, 주소가 맞는지 먼저 확인해 주세요.
+        {tr('켜면 가입한 이메일로 일정 제목과 시간이 가요. 이메일 주소가 정말 내 것인지는 확인하지 않으니, 주소가 맞는지 먼저 확인해 주세요.')}
       </p>
       {!data.mailAvailable && (
         <p className="notice-box">
-          지금은 서버에서 메일을 보내지 않아요. 켜 두면 서버에서 메일 보내기를 시작한 뒤부터 받아요. 화면 오른쪽 위 종
-          버튼 알림은 그대로 와요.
+          {tr('지금은 서버에서 메일을 보내지 않아요. 켜 두면 서버에서 메일 보내기를 시작한 뒤부터 받아요. 화면 오른쪽 위 종 버튼 알림은 그대로 와요.')}
         </p>
       )}
       <Result error={error} status={status} />

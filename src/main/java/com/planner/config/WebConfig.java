@@ -50,6 +50,7 @@ package com.planner.config;
 // - UserRepository: 회원 장부(DB)에서 회원 정보를 꺼내 오는 담당
 // - PersistentLoginService: "이 기기에서 로그인 유지"를 맡는 곳
 // - GoogleLinkGuard: Google 연결 요청에 문지기들을 직접 거치게 하는 도구
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 
@@ -62,6 +63,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.resource.TransformedResource;
 
 // 우리 프로젝트의 다른 폴더에 있는 클래스들이에요.
 import com.planner.user.UserRepository;
@@ -115,7 +117,9 @@ public class WebConfig implements WebMvcConfigurer {
     // 세션 없이 부를 수 있는 주소 목록이에요. 단어 학습 코드 교환은 서버 인증을 따로 검사해요.
     // 이 주소들은 아래에서 문지기 2, 3, 4 의 검사 대상에서 빠져요.
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
-    private static final String[] PUBLIC_AUTH = { "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
+    private static final String[] PUBLIC_AUTH = { "/api/auth/password-reset/config",
+            "/api/auth/password-reset/request", "/api/auth/password-reset/confirm",
+            "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
             "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 
@@ -237,6 +241,19 @@ public class WebConfig implements WebMvcConfigurer {
     // - API 의 답은 SecurityHeadersFilter 가 Cache-Control: no-store 를 붙인다 (브라우저가 저장하지 않음)
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
+        // 요청마다 다른 GIS 스타일 nonce를 쓰므로 변환된 HTML을 재사용하지 않는다.
+        registry.addResourceHandler("/index.html")
+                .addResourceLocations("classpath:/static/")
+                .setUseLastModified(false).setCacheControl(CacheControl.noCache())
+                .resourceChain(false).addTransformer((request, resource, chain) -> {
+                    var page = chain.transform(request, resource);
+                    String nonce = (String) request.getAttribute(SecurityHeadersFilter.STYLE_NONCE);
+                    if (nonce == null) return page;
+                    String html = page.getContentAsString(StandardCharsets.UTF_8)
+                            .replace("<script type=\"module\"", "<script nonce=\"" + nonce + "\" type=\"module\"");
+                    return new TransformedResource(page, html.getBytes(StandardCharsets.UTF_8));
+                });
+
         // 주소가 /assets/ 로 시작하는 요청은 jar 안의 static/assets/ 폴더에서 파일을 꺼내 답해요.
         // classpath: 는 "프로그램 꾸러미(jar) 안에서 찾으라"는 뜻이에요.
         // 마지막 줄은 저장 기간 규칙이에요. maxAge 365일, cachePublic 은 누구나 저장해 둬도 된다는 뜻,

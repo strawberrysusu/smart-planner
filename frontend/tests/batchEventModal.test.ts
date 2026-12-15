@@ -69,7 +69,7 @@ test('연말 종일 일괄 등록에서 실패한 날짜만 남기고 같은 요
   const bodies: { date: string; endDate: string; requestId: string; startTime: string; endTime: string }[] = []
   globalThis.fetch = async (_, init) => {
     const body = JSON.parse(String(init?.body)); bodies.push(body)
-    return bodies.length === 2 ? Response.json({ message: '충돌' }, { status: 409 }) : Response.json(body)
+    return bodies.length === 2 ? Response.json({ message: '충돌' }, { status: 409 }) : Response.json({ ...body, id: bodies.length, revision: 0 })
   }
   await render(); await click(toggle); await click('[aria-label="일괄 등록 다음 달"]')
   await click('.batch-grid button'); await click('button[role=switch]')
@@ -101,4 +101,37 @@ test('제목 없이 근무 라벨만 등록하며 기타 교체 시 현재 판 �
   await submit()
   assert.deepEqual(writes, [[`/api/day-labels/${date}`, 'PUT', { labelId: 3, previousLabelId: -1, previousCustomRevision: 'rev' }]])
   assert.equal(singles, 0); assert.equal(closed, 1)
+})
+
+async function selectTwoDates() {
+  await render(); await click(toggle); await click('[aria-label="일괄 등록 다음 달"]')
+  await click('.batch-grid button'); await click('button[role=switch]')
+}
+
+test('부분 성공 후 창을 닫고 삭제한 두 날짜를 다시 등록하면 둘 다 새 번호로 저장', async () => {
+  const sent: { date: string; requestId: string }[] = []
+  globalThis.fetch = async (_, init) => {
+    const body = JSON.parse(String(init?.body)); sent.push(body)
+    return sent.length === 1 ? Response.json({ code: 'DUPLICATE_SCHEDULE' }, { status: 409 })
+      : Response.json({ ...body, id: sent.length, revision: 0 }, { status: 201 })
+  }
+  await selectTwoDates(); await submit()
+  await render({ isOpen: false })
+  await selectTwoDates(); await submit()
+  assert.deepEqual(sent.map(item => item.date), [date, '2027-01-01', date, '2027-01-01'])
+  assert.equal(new Set(sent.map(item => item.requestId)).size, 4)
+  assert.match(changes[1], /2일에 일정 등록을 완료/)
+  assert.equal(closed, 1)
+})
+
+test('전체 중복 충돌은 달력 갱신을 한 번 요청하고 통신 실패는 갱신하지 않는다', async () => {
+  globalThis.fetch = async () => Response.json({ code: 'DUPLICATE_SCHEDULE', message: '중복' }, { status: 409 })
+  await selectTwoDates(); await submit()
+  assert.deepEqual(changes, [''])
+  assert.match(doc.body.textContent, /중복.*미완료 2일/)
+  globalThis.fetch = async () => { throw new Error('offline') }
+  await submit()
+  assert.deepEqual(changes, [''])
+  assert.match(doc.body.textContent, /연결.*미완료 2일/)
+  assert.equal(closed, 0)
 })

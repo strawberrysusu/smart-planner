@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.*;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.CalendarRuleException;
+import com.planner.calendar.CalendarResponses.ScheduleResponse;
 import jakarta.servlet.http.HttpServletRequest;
 
 // @ 로 시작하는 이름표를 보고 스프링이 알맞은 메서드(일을 하는 코드 묶음)를 찾아요.
@@ -42,7 +43,12 @@ class RepeatController {
     // private 은 여기서만 쓰고 final 은 한 번 연결한 서비스가 바뀌지 않는다는 뜻이에요.
     // 생성자(클래스와 이름이 같은 부분)로 스프링이 건네준 service 를 this.service 에 보관해요.
     private final RepeatService service;
-    RepeatController(RepeatService service) { this.service=service; }
+    private final OccurrenceEditService edits;
+
+    RepeatController(RepeatService service, OccurrenceEditService edits) {
+        this.service = service;
+        this.edits = edits;
+    }
 
     // view 는 GET(조회) 요청을 받아요. @PathVariable 은 주소에서 42를 꺼내 숫자 Long 으로 읽어요.
     // r 은 요청을 담은 상자예요. 여기서 로그인한 사람의 번호를 꺼내 일정 번호와 함께 넘겨요.
@@ -54,6 +60,12 @@ class RepeatController {
     @PostMapping public RepeatService.Result create(@PathVariable Long id,@RequestBody RepeatService.Create body,HttpServletRequest r) {
         // 실제로 만드는 곳은 서비스예요. return 으로 돌려준 Result 는 화면에 {"affected":3}처럼 전달돼요.
         return service.create(LoginSession.getUserId(r),id,body);
+    }
+
+    @PutMapping("/edit")
+    public ScheduleResponse edit(@PathVariable Long id, @RequestBody OccurrenceEditService.Edit body,
+            HttpServletRequest request) {
+        return edits.edit(LoginSession.getUserId(request), id, body);
     }
 
     // change 는 PUT(변경) 요청을 받아요. Change 안에 수정 또는 삭제와 적용 범위가 들어 있어요.

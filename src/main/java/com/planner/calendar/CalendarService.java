@@ -52,6 +52,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -162,8 +163,10 @@ public class CalendarService {
         // findForMonth). 내 회원 번호 하나만 List.of(userId) 로 넘겨요.
         List<ScheduleResponse> schedules = new ArrayList<>();
         List<Schedule> rows = scheduleRepository.findForMonth(List.of(userId), start, end);
+        Set<Long> recurringIds = rows.isEmpty() ? Set.of() : Set.copyOf(
+                scheduleRepository.findRecurringScheduleIds(rows.stream().map(Schedule::getId).toList()));
         for (Schedule schedule : rows) {
-            schedules.add(ScheduleResponse.from(schedule));
+            schedules.add(ScheduleResponse.from(schedule, recurringIds.contains(schedule.getId())));
         }
         // 4단계. 지난달에 시작한 여러 날 일정은 시작한 날이 이달 밖이라 위 2단계에 그 날짜의 라벨이 없어요.
         // 그 시작 날짜의 라벨(originLabelsForMonth)을 더해서, 이달 화면에서도 일정에 라벨 색이 이어지게 해요.
@@ -192,6 +195,43 @@ public class CalendarService {
         return endTime != null && !endTime.equals(LocalTime.MIDNIGHT) && endTime.isBefore(schedule.getStartTime());
     }
 
+    @Transactional(readOnly = true)
+    public Schedule.OccurrenceLabel resolveOccurrenceLabel(Long owner, Schedule.OccurrenceLabel label) {
+        if (label == null) return null;
+        Long id = label.labelId();
+        if (id == null || id < DayLabel.CUSTOM_ID) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "라벨을 다시 골라 주세요.");
+        }
+        if (id == 0L) return null;
+        if (id == DayLabel.CUSTOM_ID) {
+            String name = validatedCustomName(label.customName(), label.customColor());
+            return new Schedule.OccurrenceLabel(id, name, label.customColor());
+        }
+        Label owned = labelRepository.findByIdAndUserId(id, owner)
+                .orElseThrow(() -> new CalendarRuleException(HttpStatus.BAD_REQUEST, "라벨을 다시 골라 주세요."));
+        return new Schedule.OccurrenceLabel(id, owned.getName(), owned.getColor());
+    }
+
+    @Transactional(readOnly = true)
+    public Schedule.OccurrenceLabel occurrenceLabelForDate(Long owner, LocalDate date) {
+        return dayLabelRepository.findByUserIdAndLabelDate(owner, date)
+                .map(day -> resolveOccurrenceLabel(owner, new Schedule.OccurrenceLabel(
+                        day.getLabelId(), day.getCustomName(), day.getCustomColor())))
+                .orElse(null);
+    }
+
+    private static String validatedCustomName(String rawName, String color) {
+        String name = rawName == null ? "" : Letters.clean(rawName);
+        if (!Letters.hasVisible(name) || Letters.count(name) > Label.NAME_MAX) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    "기타 이름을 1~" + Label.NAME_MAX + "자로 입력해 주세요.");
+        }
+        if (color == null || !Label.COLORS.contains(color)) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "색을 다시 골라 주세요.");
+        }
+        return name;
+    }
+
     // ------------------------------------------------------------------------------
     // setDayLabel: 날짜에 라벨 붙이기
     // ------------------------------------------------------------------------------
@@ -210,17 +250,7 @@ public class CalendarService {
                 return null;
             }
         }
-        String name = null;
-        if (custom) {
-            name = request.customName() == null ? "" : Letters.clean(request.customName());
-            if (!Letters.hasVisible(name) || Letters.count(name) > Label.NAME_MAX) {
-                throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
-                        "기타 이름을 1~" + Label.NAME_MAX + "자로 입력해 주세요.");
-            }
-            if (request.customColor() == null || !Label.COLORS.contains(request.customColor())) {
-                throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "색을 다시 골라 주세요.");
-            }
-        }
+        String name = custom ? validatedCustomName(request.customName(), request.customColor()) : null;
 
         Optional<DayLabel> found = dayLabelRepository.findByUserIdAndLabelDate(userId, date);
         long now = found.map(DayLabel::getLabelId).orElse(0L);
@@ -417,9 +447,8 @@ public class CalendarService {
             if (input.startTime().equals(end)) {
                 throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "끝나는 시각은 시작 시각과 달라야 합니다.");
             }
-            return;
+            endDate = effectiveEnd(input.date(), null, input.startTime(), end);
         }
-        // 여기부터는 종료 날짜가 있는 경우예요. 종료 날짜의 연도가 이 앱에서 쓰는 범위 안인지 봐요(DateTexts).
         if (!DateTexts.isUsableYear(endDate.getYear())) {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "종료 날짜가 올바르지 않습니다.");
         }

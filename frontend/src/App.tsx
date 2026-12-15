@@ -10,7 +10,7 @@
 // 예를 들어 첫 가입에 성공한 시점은 여전히 ②예요. 로그인 후 서버에서 받은 회원 정보가 있어야 ③으로 가요.
 // 관련 서버 파일은 auth/AuthController.java와 survey/SurveyController.java예요.
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   ACCOUNT_CHANGED,
   api,
@@ -25,14 +25,19 @@ import {
   type User,
 } from './api'
 import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts'
-import LoginForm from './LoginForm'
-import NotificationBell from './NotificationBell'
-import PlannerApp from './PlannerApp'
 import { watchUserActivity, whenFirstVisible } from './sessionActivity'
-import SignupForm from './SignupForm'
-import SurveyForm from './SurveyForm'
 import { ScheduleAccountHelp } from './ui/components/ScheduleAccountHelp'
 import './App.css'
+import './LoginLayout.css'
+import { tr } from './i18n'
+import { useSettingsPreferences } from './settingsPreferences'
+
+const PlannerApp = lazy(() => import('./PlannerApp'))
+const SignupForm = lazy(() => import('./SignupForm'))
+const SurveyForm = lazy(() => import('./SurveyForm'))
+const LoginForm = lazy(() => import('./LoginForm'))
+const LoginPreview = lazy(() => import('./LoginPreview'))
+const NotificationBell = lazy(() => import('./NotificationBell'))
 
 // 계정을 다시 확인하게 된 까닭. 안내 문장을 고를 때 쓴다
 // conflict = 서버가 "다른 탭에서 계정이 바뀌었다"(409)고 알려 줌, broadcast = 다른 탭이 로그인·로그아웃을 알려 줌,
@@ -46,10 +51,26 @@ const ACCOUNT_CHANNEL = 'smart-planner-account'
 // 쓰는 도중에 로그인이 풀려 다시 로그인한 사람이 어디서 이어 쓰면 되는지 알게 한다 (Codex 3차 1번)
 function draftReminder(userId: number) {
   const count = listDrafts(ANSWER_DRAFT, userId).length + listDrafts(ORPHAN_DRAFT, userId).length
-  return count > 0 ? '저장하지 않은 면접 답이 이 탭에 남아 있어요. 설정 > 면접 연습에서 이어서 쓸 수 있어요.' : ''
+  return count > 0 ? tr('저장하지 않은 면접 답이 이 탭에 남아 있어요. 설정 > 면접 연습에서 이어서 쓸 수 있어요.') : ''
 }
 
 function App() {
+  return (
+    <Suspense fallback={<main className="card" role="status">{tr('확인 중...')}</main>}>
+      <Session />
+    </Suspense>
+  )
+}
+
+function Session() {
+  // 설정에서 언어를 바꾸면 여기부터 다시 그려서 모든 화면의 글자가 함께 바뀌어요.
+  const { language } = useSettingsPreferences().preferences
+  // lang은 브라우저가 글꼴·줄바꿈·화면 읽기 목소리를 고를 때 써요.
+  useEffect(() => {
+    document.documentElement.lang = language
+    document.title = tr('pentask — 캘린더 & 할 일')
+  }, [language])
+
   // 로그인한 사람. undefined = 아직 확인 중, null = 로그인 안 함, 그 밖 = 로그인한 회원
   // useState는 이 화면이 다음에 다시 그려질 때까지 값을 기억하게 해요. [현재 값, 바꿔 달라고 요청하는 함수]를 받아요.
   // User | null | undefined에서 |는 '이 셋 중 하나'예요. setMe(회원 정보)를 부르면 새 값으로 App이 다시 실행돼요.
@@ -144,7 +165,7 @@ function App() {
           setMe(user)
           setShowGoogleHelp(false)
           setNotice('')
-          setBanner(`다른 탭에서 ${user.nickname} 계정으로 로그인해서, 이 탭도 ${user.nickname} 계정 화면으로 바꿨어요.`)
+          setBanner(tr('다른 탭에서 {0} 계정으로 로그인해서, 이 탭도 {1} 계정 화면으로 바꿨어요.', user.nickname, user.nickname))
         } else {
           // 같은 계정이어도 다른 탭에서 바뀐 것(설문을 마침, 닉네임)은 받아 둔다. 번호가 같아서 화면을 처음부터 다시 그리지는 않는다.
           // 그래서 다른 탭에서 설문을 마쳤으면 이 탭의 설문 화면이 닫힌다 (독립 리뷰 C5)
@@ -160,7 +181,7 @@ function App() {
           setNotice(result.message)
         } else {
           setNotice(
-            why === 'broadcast' ? '다른 탭에서 로그아웃했습니다. 다시 로그인해 주세요.' : '로그인이 풀렸습니다. 다시 로그인해 주세요.',
+            why === 'broadcast' ? tr('다른 탭에서 로그아웃했습니다. 다시 로그인해 주세요.') : tr('로그인이 풀렸습니다. 다시 로그인해 주세요.'),
           )
         }
       }
@@ -178,7 +199,7 @@ function App() {
       setMe(null)
       setScreen('login')
       setBanner('')
-      setNotice(result.code === SESSION_ENDED ? result.message : '로그인이 만료되었습니다. 다시 로그인해 주세요.')
+      setNotice(result.code === SESSION_ENDED ? result.message : tr('로그인이 만료되었습니다. 다시 로그인해 주세요.'))
     })
     // 서버가 "다른 탭에서 계정이 바뀌었다"고 알려 주면 지금 누구인지 다시 확인한다
     setAccountChangedHandler(() => {
@@ -261,7 +282,7 @@ function App() {
     setMe(null)
     setScreen('login')
     setBanner('')
-    setNotice('로그아웃했습니다.')
+    setNotice(tr('로그아웃했습니다.'))
     tellOtherTabs()
   }
 
@@ -281,7 +302,7 @@ function App() {
             setAttempt((n) => n + 1)
           }}
         >
-          다시 시도
+          {tr('다시 시도')}
         </button>
       </main>
     )
@@ -292,7 +313,7 @@ function App() {
     return (
       <main className="card">
         <h1>pentask</h1>
-        <p className="sub">확인 중...</p>
+        <p className="sub">{tr('확인 중...')}</p>
       </main>
     )
   }
@@ -301,7 +322,7 @@ function App() {
     return (
       <SignupForm
         onSignedUp={() => {
-          setNotice('가입이 완료되었습니다. 로그인해 주세요.')
+          setNotice(tr('가입이 완료되었습니다. 로그인해 주세요.'))
           setScreen('login')
         }}
         onGoLogin={() => {
@@ -314,21 +335,24 @@ function App() {
 
   if (me === null) {
     return (
-      <LoginForm
-        notice={notice}
-        onLoggedIn={(user, method) => {
-          setShowGoogleHelp(method === 'google')
-          setCurrentUserId(user.id)
-          setNotice('')
-          setBanner(draftReminder(user.id))
-          setMe(user)
-          tellOtherTabs()
-        }}
-        onGoSignup={() => {
-          setNotice('')
-          setScreen('signup')
-        }}
-      />
+      <div className="login-layout">
+        <LoginForm
+          notice={notice}
+          onLoggedIn={(user, method) => {
+            setShowGoogleHelp(method === 'google')
+            setCurrentUserId(user.id)
+            setNotice('')
+            setBanner(draftReminder(user.id))
+            setMe(user)
+            tellOtherTabs()
+          }}
+          onGoSignup={() => {
+            setNotice('')
+            setScreen('signup')
+          }}
+        />
+        <LoginPreview />
+      </div>
     )
   }
 
@@ -357,14 +381,14 @@ function App() {
         <div className="planner-banner" role="status">
           <p>{banner}</p>
           <button type="button" className="text-button" onClick={() => setBanner('')}>
-            닫기
+            {tr('닫기')}
           </button>
         </div>
       )}
       {showGoogleHelp && (
         <div className="flex shrink-0 items-center justify-center gap-2 bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft">
           <ScheduleAccountHelp email={me.email} onLogout={logout} />
-          <button type="button" aria-label="일정 도움말 닫기" onClick={() => setShowGoogleHelp(false)}
+          <button type="button" aria-label={tr('일정 도움말 닫기')} onClick={() => setShowGoogleHelp(false)}
             className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10">
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
@@ -385,15 +409,15 @@ function startErrorMessage(result: ApiResult<User>) {
   const status = result.status
   // 0 = 요청이 닿지 못함, 502·503·504 = 중간(화면 서버나 nginx)이 스프링 서버에 닿지 못함
   if (status === 0 || status === 502 || status === 503 || status === 504) {
-    return '서버에 연결할 수 없습니다. 서버가 켜져 있는지 확인한 뒤 다시 시도해 주세요.'
+    return tr('서버에 연결할 수 없습니다. 서버가 켜져 있는지 확인한 뒤 다시 시도해 주세요.')
   }
   if (status >= 500) {
-    return `서버 안에서 오류가 났습니다. (상태 코드 ${status}) 잠시 뒤 다시 시도해 주세요.`
+    return tr('서버 안에서 오류가 났습니다. (상태 코드 {0}) 잠시 뒤 다시 시도해 주세요.', status)
   }
   if (status >= 200 && status < 300) {
-    return '서버 응답을 이해하지 못했습니다. 화면 서버의 /api 연결 설정을 확인해 주세요.'
+    return tr('서버 응답을 이해하지 못했습니다. 화면 서버의 /api 연결 설정을 확인해 주세요.')
   }
-  return `로그인 상태를 확인하지 못했습니다. (상태 코드 ${status}) 주소가 맞는지 확인한 뒤 다시 시도해 주세요.`
+  return tr('로그인 상태를 확인하지 못했습니다. (상태 코드 {0}) 주소가 맞는지 확인한 뒤 다시 시도해 주세요.', status)
 }
 
 export default App

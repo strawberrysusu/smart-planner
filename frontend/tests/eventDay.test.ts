@@ -62,3 +62,12 @@ test('회복 스푼도 날별 소수점 배분 뒤 총량 보존', () => {
   const ev = { ...base, spoons: -2.5 }
   assert.equal([11,12,13].reduce((sum,n) => sum + Math.round(10 * spoonsForSlice(eventSliceOnDay(ev, day(n))!)),0), -25)
 })
+
+test('연월 검색은 지난달 종일과 야간의 점유를 포함하되 월초 자정 종료는 제외한다', () => {
+  const span = { ...base, date: '2026-12-31', endDate: '2027-01-01' }
+  assert.ok(matchesOccupiedDate({ ...span, isAllDay: true }, '2027-01'))
+  assert.ok(matchesOccupiedDate(span, '2027-01'))
+  assert.equal(matchesOccupiedDate({ ...span, endTime: '00:00' }, '2027-01'), false)
+  assert.equal(matchesOccupiedDate(span, '2027-02'), false)
+  assert.equal(matchesOccupiedDate(span, '2026-13'), false)
+})

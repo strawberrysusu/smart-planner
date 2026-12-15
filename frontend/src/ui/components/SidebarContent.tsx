@@ -16,13 +16,14 @@ import { ddayBadgeClass, getDDay } from '../../dday';
 import { getCalendarDay, dateToneClass } from '../../holidayStore';
 import { useSettingsPreferences } from '../../settingsPreferences';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
-import { useSeoulToday } from './useSeoulClock';
+import { useCalendarToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
-import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate, getWeekdayLabels } from '../utils/calendarUtils';
-import { weekColumnWeekday } from '../../weekStart';
+import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate } from '../utils/calendarUtils';
+import { weekColumnWeekday, weekdayOrder } from '../../weekStart';
 import { lunarDateFor } from '../../lunarCalendar';
 import { isArchived } from '../utils/taskArchive';
 import { PentaskHomeButton } from './PentaskLogo';
+import { tr, weekdayLabels } from '../../i18n';
 
 // 이 화면에 부모가 건네는 값과 함수를 props라고 해요. 앞부분은 날짜·라벨·팀원, 중간은 할 일, 뒷부분은 메뉴와 연결하는 동작이에요.
 // Record는 번호를 열쇠로 값을 찾는 표예요. 예를 들어 activeMembers['3']이 true면 3번 팀원을 표시해요.
@@ -114,7 +115,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
   const showLunar = preferences.lunarCalendar;
-  const today = useSeoulToday();
+  const today = useCalendarToday();
+  const selectCalendar = (scope: 'personal' | 'team') => {
+    onChangeScope?.(scope);
+    onCloseDrawer?.();
+  };
   // 화살표로 다른 달을 볼 때만 어느 선택일에서 출발했는지(from)와 보고 있는 달(anchor)을 기억해요.
   // 큰 달력의 선택일이 바뀌면 미리 보기를 끝내요. 그 뒤 원래 날짜로 돌아와도 예전 달이 튀어나오지 않아요.
   const [preview, setPreview] = useState<{ from: string; anchor: string } | null>(null);
@@ -181,7 +186,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               type="button"
               ref={drawerCloseButton}
               onClick={onCloseDrawer}
-              aria-label="메뉴 닫기"
+              aria-label={tr('메뉴 닫기')}
               className="w-8 h-8 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -212,12 +217,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           >
             {activeSection === 'tasks' ? 'add_task' : 'add'}
           </span>
-          <span>{activeSection === 'tasks' ? '새 할 일' : '새 일정'}</span>
+          <span>{activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}</span>
         </button>
       </div>
 
       {activeSection === 'calendar' && (
-        <section aria-label={`${formatYearMonth(miniMonthAnchor)} 미니 캘린더`} className="flex flex-col gap-gutter-xs shrink-0">
+        <section aria-label={tr('{0} 미니 캘린더', formatYearMonth(miniMonthAnchor))} className="flex flex-col gap-gutter-xs shrink-0">
           <div className="flex items-center justify-between px-gutter-xs">
             <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
               {formatYearMonth(miniMonthAnchor)}
@@ -226,7 +231,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               <button
                 type="button"
                 onClick={() => shiftMiniMonth(-1)}
-                aria-label="이전 달"
+                aria-label={tr('이전 달')}
                 className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -236,7 +241,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               <button
                 type="button"
                 onClick={() => shiftMiniMonth(1)}
-                aria-label="다음 달"
+                aria-label={tr('다음 달')}
                 className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -247,8 +252,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           </div>
 
           <div className="grid grid-cols-7 gap-y-0.5 text-center">
-            {/* 고른 시작 요일부터 요일 이름을 차례로 그리면서 실제 요일 번호로 주말 색을 정해요. */}
-            {getWeekdayLabels(weekStartsOn).map((d, dIdx) => {
+            {/* 일요일이 0, 토요일이 6이에요. 고른 시작 요일부터 요일 이름을 그리면서 실제 요일 번호로 주말 색을 정해요. */}
+            {weekdayOrder(weekdayLabels(true), weekStartsOn).map((d, dIdx) => {
               const weekday = weekColumnWeekday(dIdx, weekStartsOn);
               return (
                 <span
@@ -334,7 +339,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           {/* 개인·팀이 바뀌면 부모가 조회할 주소를 고르게 돼요. aria-pressed는 어떤 버튼이 눌려 있는지 화면 읽기 도구에 알려 줘요. */}
           <button
             type="button"
-            onClick={() => onChangeScope?.('personal')}
+            onClick={() => selectCalendar('personal')}
             aria-pressed={calendarScope === 'personal'}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
               calendarScope === 'personal'
@@ -345,11 +350,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
               person
             </span>
-            내 달력
+            {tr('내 달력')}
           </button>
           <button
             type="button"
-            onClick={() => onChangeScope?.('team')}
+            onClick={() => selectCalendar('team')}
             aria-pressed={calendarScope === 'team'}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
               calendarScope === 'team'
@@ -360,7 +365,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
               groups
             </span>
-            팀 달력
+            {tr('팀 달력')}
           </button>
         </div>
         {calendarScope === 'team' && teamName && (
@@ -372,13 +377,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 
       <div key={activeSection} className="planner-sidebar-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-gutter-md pr-0.5">
         {onOpenPanel && (
-          <nav aria-label="더 보기" className="grid grid-cols-2 gap-1 shrink-0">
+          <nav aria-label={tr('더 보기')} className="grid grid-cols-2 gap-1 shrink-0">
             {(
               [
-                ['goals', '목표', 'flag'],
-                ['team', '팀 관리', 'group_add'],
-                ['recommend', '추천', 'casino'],
-                ['settings', '설정', 'settings'],
+                ['goals', tr('목표'), 'flag'],
+                ['team', tr('팀 관리'), 'group_add'],
+                ['recommend', tr('추천'), 'casino'],
+                ['settings', tr('설정'), 'settings'],
               ] as const
             ).map(([panel, label, icon]) => (
               <button
@@ -402,7 +407,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
         {activeSection === 'tasks' ? (
           <div key="sidebar-tasks" className="flex flex-col gap-gutter-md shrink-0 animate-view-enter">
             {/* '전체 할 일'은 all, '중요'는 starred를 부모에게 알려요. 이 값은 TasksView가 표시할 일을 거르는 데도 쓰여요. */}
-            <section aria-label="할 일 보기" className="flex flex-col gap-1">
+            <section aria-label={tr('할 일 보기')} className="flex flex-col gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -419,7 +424,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     checklist
                   </span>
-                  <span>전체 할 일</span>
+                  <span>{tr('전체 할 일')}</span>
                 </span>
                 <span className="font-mono text-mono-sm tabular-nums opacity-85">
                   {taskSummary.completed}/{taskSummary.total}
@@ -442,7 +447,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     star
                   </span>
-                  <span>중요</span>
+                  <span>{tr('중요')}</span>
                 </span>
                 <span className="font-mono text-mono-sm tabular-nums opacity-85">
                   {taskSummary.starred}
@@ -451,9 +456,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             </section>
 
             {/* 목록마다 한 줄씩 만들어요. 할 일의 listId가 목록의 id와 같은 항목만 해당 목록에 들어가요. */}
-            <section aria-label="할 일 목록" className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
+            <section aria-label={tr('할 일 목록')} className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
               <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface px-1">
-                목록 ({taskLists.length})
+                {tr('목록 ({0})', taskLists.length)}
               </h2>
               <div className="flex flex-col gap-1.5">
                 {taskLists.map((list) => {
@@ -540,13 +545,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   bolt
                 </span>
                 <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                  남은 할 일 에너지
+                  {tr('남은 할 일 에너지')}
                 </h3>
               </header>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
                 {taskSummary.remainingCount === 0
-                  ? '모든 할 일을 완료했습니다. 잠시 편히 쉬며 재충전하세요.'
-                  : `남은 할 일 ${taskSummary.remainingCount}개에 약 +${formatSpoonCount(taskSummary.remainingDrain)} 스푼의 부하가 예상됩니다.`}
+                  ? tr('모든 할 일을 완료했습니다. 잠시 편히 쉬며 재충전하세요.')
+                  : tr('남은 할 일 {0}개에 약 +{1} 스푼의 부하가 예상됩니다.', taskSummary.remainingCount, formatSpoonCount(taskSummary.remainingDrain))}
               </p>
             </article>
           </div>
@@ -556,13 +561,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2 px-1">
               <span className="flex items-center gap-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
                 <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" aria-hidden="true" />
-                <span>공휴일 표시</span>
+                <span>{tr('공휴일 표시')}</span>
               </span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={showHolidays}
-                aria-label="공휴일 표시 전환"
+                aria-label={tr('공휴일 표시 전환')}
                 onClick={onToggleHolidays}
                 className={`relative inline-flex h-5 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-95 cursor-pointer ${
                   showHolidays
@@ -580,15 +585,15 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 
             {/* 개인·팀 보기에서 현재 받은 라벨 목록을 그려요. 버튼은 라벨의 표시 여부를 바꿔요. 저장된 라벨을 지우지는 않아요. */}
             <section
-              aria-label={calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
+              aria-label={calendarScope === 'team' ? tr('팀 라벨') : tr('내 캘린더')}
               className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
             >
               <div className="flex items-center justify-between px-1">
                 <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {calendarScope === 'team' ? '팀 라벨' : '내 캘린더'}
+                  {calendarScope === 'team' ? tr('팀 라벨') : tr('내 캘린더')}
                 </span>
                 <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  {activeCalendarCount}개 활성
+                  {tr('{0}개 활성', activeCalendarCount)}
                 </span>
               </div>
 
@@ -627,13 +632,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 
             {/* 팀 달력: 내 일정 / 팀원 일정 켜고 끄기 */}
             {calendarScope === 'team' && (onToggleMyEvents || onToggleTeamEvents) && (
-              <section aria-label="일정 구분" className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">
+              <section aria-label={tr('일정 구분')} className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">
                 <div className="flex items-center justify-between px-1">
                   <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    일정 구분
+                    {tr('일정 구분')}
                   </span>
                   <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                    {myEventCount + teamEventCount}개
+                    {tr('{0}개', myEventCount + teamEventCount)}
                   </span>
                 </div>
 
@@ -648,10 +653,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[0.6875rem] shrink-0">
-                      나
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-label text-[11px] shrink-0">
+                      {tr('나')}
                     </span>
-                    <span className="font-body text-body-sm truncate">내 일정</span>
+                    <span className="font-body text-body-sm truncate">{tr('내 일정')}</span>
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="font-mono text-mono-sm tabular-nums opacity-80">{myEventCount}</span>
@@ -677,7 +682,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                         groups
                       </span>
                     </span>
-                    <span className="font-body text-body-sm truncate">팀원 일정</span>
+                    <span className="font-body text-body-sm truncate">{tr('팀원 일정')}</span>
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="font-mono text-mono-sm tabular-nums opacity-80">{teamEventCount}</span>
@@ -688,26 +693,26 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 </button>
 
                 <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 각자의 라벨 색으로 보여요.
+                  {tr('내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 각자의 라벨 색으로 보여요.')}
                 </p>
               </section>
             )}
 
             {/* 팀원별로 표시 여부를 고를 수 있어요. '전체 보기'와 이름 하나를 누르는 동작은 서로 다른 함수로 연결돼요. */}
             <section
-              aria-label={calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
+              aria-label={calendarScope === 'team' ? tr('팀원 필터') : tr('멤버 필터')}
               className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
             >
               <div className="flex items-center justify-between px-1">
                 <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {calendarScope === 'team' ? '팀원 필터' : '멤버 필터'}
+                  {calendarScope === 'team' ? tr('팀원 필터') : tr('멤버 필터')}
                 </span>
                 <button
                   type="button"
                   onClick={onResetMembers}
                   className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
                 >
-                  전체 보기
+                  {tr('전체 보기')}
                 </button>
               </div>
 
@@ -749,7 +754,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 {/* 가상 항목이 한 건 이상 있을 때만 소제목도 붙여요. 실제 팀원 목록에 없으면 이 부분은 비어 있어요. */}
                 {virtualMembers.length > 0 && (
                   <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
-                    가상 멤버
+                    {tr('가상 멤버')}
                   </span>
                 )}
 
@@ -791,7 +796,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               </div>
 
               <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                {members.length}명 중 {activeMemberCount}명의 일정 표시 중
+                {tr('{0}명 중 {1}명의 일정 표시 중', members.length, activeMemberCount)}
               </p>
             </section>
 
@@ -806,19 +811,19 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   self_improvement
                 </span>
                 <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                  부드러운 페이스
+                  {tr('부드러운 페이스')}
                 </h3>
               </header>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
                 {focusCountBeforeThu >= 3
-                  ? `목요일 전까지 개인 집중 블록이 ${focusCountBeforeThu}개 있습니다. 조용히 숨 고를 시간을 남겨두세요.`
-                  : '이번 주 집중과 협업 리듬이 균형 잡혀 있습니다. 일정 사이 짧은 휴식을 챙겨보세요.'}
+                  ? tr('목요일 전까지 개인 집중 블록이 {0}개 있습니다. 조용히 숨 고를 시간을 남겨두세요.', focusCountBeforeThu)
+                  : tr('이번 주 집중과 협업 리듬이 균형 잡혀 있습니다. 일정 사이 짧은 휴식을 챙겨보세요.')}
               </p>
               <footer className="pt-gutter-xs">
                 <button
                   type="button"
                   disabled={walkAdded}
-                  title={`${formatMonthDay(selectedDate)} 오후 3:30 ~ 3:50 산책`}
+                  title={tr('{0} 오후 3:30 ~ 3:50 산책', formatMonthDay(selectedDate))}
                   onClick={() => {
                     onAddRecoveryTime();
                     onCloseDrawer?.();
@@ -828,7 +833,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     spa
                   </span>
-                  <span>{walkAdded ? '산책 추가됨' : '산책 일정 추가'}</span>
+                  <span>{walkAdded ? tr('산책 추가됨') : tr('산책 일정 추가')}</span>
                 </button>
               </footer>
             </article>
