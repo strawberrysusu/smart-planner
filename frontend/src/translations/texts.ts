@@ -1332,6 +1332,7 @@ export const TEXTS: Record<string, Translation> = {
   '(필수)': ['(required)', '（必須）'],
   '예: 자격증 시험': ['e.g. Certification exam', '例：資格試験'],
   '공백만으로는 저장할 수 없어요.': ['It can\'t be only spaces.', '空白だけでは保存できません。'],
+  '기타 라벨 이름을 입력해 주세요.': ['Enter a name for the Other label.', 'その他ラベルの名前を入力してください。'],
   '이 날짜의 라벨 이름은 팀원에게 보이지 않아요.': ['Teammates can\'t see this date\'s label name.', 'この日のラベル名はメンバーには見えません。'],
   '라벨 색상 · {0}': ['Label color · {0}', 'ラベルの色 · {0}'],
   '미리보기': ['Preview', 'プレビュー'],
