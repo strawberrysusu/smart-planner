@@ -30,14 +30,26 @@ interface OtherLabelEditorProps {
   onCancel: () => void;
   onApply?: (value: OtherLabel) => void;
   onRemove?: () => void;
+  // 일정 창에서 이름 없이 저장을 누를 때마다 1씩 늘어요. 0보다 크면 이름 칸으로 이동해 빨간 안내를 보여 줘요.
+  nudge?: number;
+  // 브라우저 기본 말풍선 대신 위의 안내를 띄우게 일정 창에 알려요.
+  onInvalid?: () => void;
 }
 
 // 일정 창에서는 별도로 저장하지 않고, 상세 패널에서만 적용·해제 버튼을 제공해요.
-export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove }: OtherLabelEditorProps) {
+export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove, nudge = 0, onInvalid }: OtherLabelEditorProps) {
   const id = React.useId();
+  const input = React.useRef<HTMLInputElement>(null);
   const { customName, customColor } = value;
   const name = customName.trim();
   const valid = OtherLabelEditor.isValid(value);
+  // 저장을 눌렀는데 이름이 비어 있으면 칸을 빨갛게 표시하고, 이름을 적으면 바로 사라져요.
+  const flagged = nudge > 0 && !valid;
+  React.useEffect(() => {
+    if (nudge === 0) return;
+    input.current?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    input.current?.focus({ preventScroll: true });
+  }, [nudge]);
   const preview = colorOf(customColor);
   const colorText = COLOR_CHOICES.find(c => c.name === customColor)?.text;
   return (
@@ -46,10 +58,16 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove 
         <label htmlFor={id} className="text-label-md">{tr('기타 라벨 이름 ')}<span className="text-body-sm">{tr('(필수)')}</span></label>
         <span id={`${id}-count`} className="text-body-sm tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('{0} / {1}자', countLetters(customName), nameLimit)}</span>
       </div>
-      <input id={id} type="text" required autoComplete="off" placeholder={tr('예: 자격증 시험')} value={customName}
+      <input ref={input} id={id} type="text" required autoComplete="off" placeholder={tr('예: 자격증 시험')} value={customName}
         {...letterLimit(customName, nameLimit, text => onChange({ ...value, customName: text }))}
-        aria-invalid={!valid && Boolean(customName)} aria-describedby={`${id}-count ${id}-hint`}
-        className="w-full min-w-0 bg-light-surface-container-lowest! text-light-on-surface! dark:bg-dark-surface! dark:text-dark-on-surface! dark:border-dark-outline! focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary" />
+        onInvalid={onInvalid && (event => { event.preventDefault(); onInvalid(); })}
+        aria-invalid={flagged || (!valid && Boolean(customName))} aria-describedby={`${id}-required ${id}-count ${id}-hint`}
+        className={`w-full min-w-0 bg-light-surface-container-lowest! text-light-on-surface! dark:bg-dark-surface! dark:text-dark-on-surface! focus-visible:ring-2 ${flagged ? 'border-light-error! dark:border-dark-error! focus-visible:ring-light-error dark:focus-visible:ring-dark-error' : 'dark:border-dark-outline! focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary'}`} />
+      {flagged && !customName && (
+        <p id={`${id}-required`} role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">
+          {tr('기타 라벨 이름을 입력해 주세요.')}
+        </p>
+      )}
       <p id={`${id}-hint`} className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
         {customName && !name && <span role="alert" className="block text-light-error dark:text-dark-error">{tr('공백만으로는 저장할 수 없어요.')}</span>}
         {tr('여기에 적은 이름은 팀원에게 보이지 않아요.')}

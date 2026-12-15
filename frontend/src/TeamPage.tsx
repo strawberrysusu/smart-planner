@@ -133,6 +133,8 @@ function TeamPage({
   // error 는 나가기 실패, busy 는 처리 중이라 잠시 누르지 못하는 상태예요. 첫 조회 실패와 별개로 다뤄요.
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // 팀 정보 카드를 펼쳤는지. 처음엔 접어 두어 "팀에서 나가기"를 실수로 누르지 않게 해요.
+  const [infoOpen, setInfoOpen] = useState(false)
   // 팀을 바꾸는 일(받아 오기, 만들기, 들어가기, 나가기)을 할 때마다 1 늘리는 번호.
   // 받아 오기의 답이 늦게 와도, 그사이 일어난 나가기·들어가기의 결과를 예전 답으로 덮지 않는다 (독립 리뷰 C6)
   // 예를 들어 조회 1번 뒤 가입 2번이 먼저 완료되면, 늦게 도착한 1번의 "팀 없음"은 버려야 해요.
@@ -319,24 +321,32 @@ function TeamPage({
   // 화면 갈림길 3. 팀이 있을 때예요. 팀 이름과 초대 코드, 나가기 버튼, 팀원 목록을 teamInfo 에 먼저 담아 둬요.
   // members.map 은 각 팀원에 대해 한 번씩 실행돼요. 회원 번호를 key 로 써서 이름이 같아도 구분해요.
   // 팀 정보(초대 코드·팀원·나가기)는 달력 오른쪽 패널 아래에 붙인다 (좁은 화면에서는 달력 아래)
+  // 처음엔 팀 이름 줄만 보이고, 오른쪽 ▼ 를 눌러야 안내·초대 코드·팀원·나가기 버튼이 펼쳐져요.
+  // 나가기 버튼은 펼친 칸의 맨 아래에 두어 손이 잘 가지 않게 해요.
   const teamInfo = (
       <section className="panel team-info" aria-labelledby="team-info-title">
-        <div className="flex items-start justify-between gap-3 flex-wrap">
-          <h2 id="team-info-title" className="font-headline text-headline-md">
+        <button
+          type="button"
+          className="w-full flex items-center justify-between gap-3 text-left bg-transparent border-0 p-0 cursor-pointer text-light-on-surface dark:text-dark-on-surface"
+          aria-expanded={infoOpen}
+          data-team-info-toggle
+          onClick={() => setInfoOpen(open => !open)}
+        >
+          <h2 id="team-info-title" className="font-headline text-headline-md m-0">
             {team.name}
           </h2>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-error/40 text-light-error dark:text-dark-error font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors disabled:opacity-60"
-            disabled={busy}
-            onClick={() => leave(team.id)}
-          >
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-              logout
+          <span className="inline-flex items-center gap-1 shrink-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {infoOpen ? tr('접기##팀 설정') : tr('팀 설정')}
+            <span
+              className={`material-symbols-outlined text-[22px] transition-transform ${infoOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            >
+              expand_more
             </span>
-            {tr('팀에서 나가기')}
-          </button>
-        </div>
+          </span>
+        </button>
+        {infoOpen && (
+        <div className="team-info-body flex flex-col gap-3 w-full">
         <p className="sub small">
           {tr('팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.')}
         </p>
@@ -359,6 +369,21 @@ function TeamPage({
             </li>
           ))}
         </ul>
+        <div className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant">
+          <button
+            type="button"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-error/40 text-light-error dark:text-dark-error font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors disabled:opacity-60"
+            disabled={busy}
+            onClick={() => leave(team.id)}
+          >
+            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+              logout
+            </span>
+            {tr('팀에서 나가기')}
+          </button>
+        </div>
+        </div>
+        )}
         {error !== '' && (
           <p className="error" role="alert">
             {error}
