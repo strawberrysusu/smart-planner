@@ -52,8 +52,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 // 목록과 비교 도구
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 // 일정 색 목록(Label.COLORS)과 응답 번호 이름표
 import com.planner.label.Label;
@@ -98,6 +100,9 @@ import jakarta.persistence.UniqueConstraint;
 public class Schedule {
 
     public static final int REQUEST_ID_MAX = 64;
+
+    // 라벨 번호(최대 19자리)를 한 회원의 최대 라벨 수만큼 쉼표로 이어도 들어가는 길이
+    public static final int LABEL_IDS_MAX = Label.MAX_PER_USER * 20;
 
     public static final List<Integer> REMIND_CHOICES = List.of(5, 10, 30, 60, 1440);
 
@@ -170,6 +175,43 @@ public class Schedule {
 // 일정 색 이름 (10자까지)
     @Column(length = 10)
     private String eventColor;
+
+    // 이 일정에 붙인 라벨 번호들 (예: "3,7"). 날짜에 붙이는 라벨(day_labels)과는 따로다.
+    // 라벨이 지워지면 번호만 남고 화면에는 보이지 않는다. 보상은 아래에 따로 적어 두어 바뀌지 않는다
+    @Column(length = LABEL_IDS_MAX)
+    private String labelIds;
+
+    // 완료하면 줄 스푼. 만들 때(라벨을 바꿨으면 그때) 정한 값이라 나중에 라벨의 보상을 바꿔도 그대로다
+    private Integer spoonReward;
+
+    // 완료한 시각. 비어 있으면(null) 아직 완료하지 않은 일정이다
+    private LocalDateTime completedAt;
+
+    public List<Long> getLabelIds() {
+        if (labelIds == null || labelIds.isEmpty()) {
+            return List.of();
+        }
+        return Arrays.stream(labelIds.split(",")).map(Long::valueOf).toList();
+    }
+
+    public int getSpoonReward() {
+        return spoonReward == null ? 0 : spoonReward;
+    }
+
+    public boolean isCompleted() {
+        return completedAt != null;
+    }
+
+    public void changeLabels(List<Long> ids, int spoonReward) {
+        this.labelIds = ids.isEmpty() ? null : ids.stream().map(String::valueOf).collect(Collectors.joining(","));
+        this.spoonReward = spoonReward;
+    }
+
+    // 완료하거나(now) 완료를 취소한다(null)
+    public void changeCompleted(LocalDateTime now) {
+        this.completedAt = now;
+        this.revision = getRevision() + 1;
+    }
 
     public record Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor) {
         // (문법) record 안에서 이름만 쓰고 괄호가 없는 이 블록(압축 생성자)은, 값을 칸에 넣기 전에 한 번 검사하는 자리예요.

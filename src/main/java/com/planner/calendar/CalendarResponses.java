@@ -40,6 +40,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planner.label.LabelResponse;
+import com.planner.spoon.SpoonService;
 
 // 캘린더 화면과 주고받는 값의 모양을 모아 둔 곳
 //
@@ -81,9 +82,11 @@ public final class CalendarResponses {
     // 덧붙이는 칸: memo = 메모, memoShared = 메모를 팀원에게 보여 줄지, address = 장소 주소,
     // meetingUrl = 온라인 회의 주소, eventColor = 일정에 붙인 색 이름 (예: blue). 없으면 null 이에요.
     // 판 번호는 일정이 고쳐질 때마다 올라가요. 낡은 화면이 새 내용을 덮어쓰지 못하게 하려는 번호예요.
+    // labelIds = 이 일정에 붙인 라벨 번호들, completed = 완료했는지, spoonReward = 완료하면 받을 스푼
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
-            String address, String meetingUrl, String eventColor) {
+            String address, String meetingUrl, String eventColor, List<Long> labelIds, boolean completed,
+            int spoonReward) {
 
         // DB 에서 꺼낸 일정 카드(Schedule)를 영수증 양식으로 옮겨 담아요. 칸을 순서대로 하나씩 옮겨요.
         // 종료 날짜는 아래 endDateOf, 시각은 DateTexts.formatTime 으로 "09:30" 같은 글자로 바꿔요.
@@ -92,8 +95,18 @@ public final class CalendarResponses {
             return new ScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(), endDateOf(schedule),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
                     schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
-                    schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(), schedule.getEventColor());
+                    schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(), schedule.getEventColor(),
+                    schedule.getLabelIds(), schedule.isCompleted(), schedule.getSpoonReward());
         }
+    }
+
+    // 완료 버튼을 눌렀을 때 화면이 보내는 값. completed = 완료(true)인지 취소(false)인지, revision = 화면이 받은 판 번호
+    public record CompletionRequest(Boolean completed, Long revision) {
+    }
+
+    // 완료 처리의 답. grantedSpoons = 이번에 새로 받은 스푼, alreadyRewarded = 전에 이미 보상을 처리한 일정인지
+    public record CompletionResponse(ScheduleResponse schedule, int grantedSpoons, boolean alreadyRewarded,
+            SpoonService.Status spoons) {
     }
 
     // 팀 캘린더에 보이는 일정 하나. 알림 설정은 팀원에게 보내지 않는다.
@@ -147,9 +160,11 @@ public final class CalendarResponses {
     // requestId 는 만들 때만 쓴다: "일정 추가" 한 번마다 화면이 만든 요청 번호 (없어도 된다, 아래 CalendarController 참고).
     // 고칠 때는 privateToMe 와 revision(화면이 받은 판 번호)이 꼭 있어야 한다. 빠지면 400 이다
     // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
+    // labelIds 는 일정에 붙일 라벨 번호들이다. 고칠 때 빠지면(null) 붙어 있던 라벨을 그대로 둔다
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
-            String address, String meetingUrl, String eventColor, Boolean preventDuplicate) {
+            String address, String meetingUrl, String eventColor, Boolean preventDuplicate,
+            List<Long> labelIds) {
         // 덧붙이는 다섯 칸(메모, 공유 여부, 주소, 회의 주소, 색)을 묶음(Schedule.Details)으로 만들어요.
         // 묶을 때 글자 수와 회의 주소 모양을 검사하고, 어긋나면 400 으로 거절해요(Schedule 의 Details).
         public Schedule.Details details() {

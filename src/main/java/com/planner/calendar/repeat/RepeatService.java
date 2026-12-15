@@ -192,7 +192,7 @@ public class RepeatService {
         var details = input.details();
         String fingerprint = digest("register", input.date(), input.endDate(), input.startTime(), input.endTime(),
                 input.title(), input.remindMinutes(), input.privateToMe(), details.memo(), details.memoShared(),
-                details.address(), details.meetingUrl(), details.eventColor(), frequency, plan.until(), plan.weekdayText());
+                details.address(), details.meetingUrl(), details.eventColor(), frequency, plan.until(), plan.weekdayText(), input.labelIds());
         var previous = earlier(owner, key, fingerprint);
         var result = calendar.createSchedule(owner, input, key);
         // 같은 키의 다른 요청이나 만료된 영수증으로 기존 원본에 회차를 다시 붙이지 않아요.
@@ -210,7 +210,7 @@ public class RepeatService {
             Schedule row=source;
             if(!date.equals(source.getScheduleDate())) {
                 // shift 로 시작일을 바꿔 일반 일정 추가 규칙을 적용해요. 하루 한도에 걸리면 앞선 작업도 취소돼요.
-                row=calendar.createSchedule(owner,shift(source,date,null,null),null).schedule();
+                row=calendar.createSchedule(owner,shift(source,date,null,null).withLabels(source.getLabelIds()),null).schedule();
                 // 메모와 공개 여부, 주소, 회의 링크, 색도 옮겨요. 추가 알림과 초대는 여기서 복사하지 않아요.
                 row.applyDetails(new Schedule.Details(source.getMemo(),source.isMemoShared(),source.getAddress(),source.getMeetingUrl(),source.getEventColor()));
             }

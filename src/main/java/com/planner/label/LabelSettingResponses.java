@@ -49,7 +49,9 @@ public final class LabelSettingResponses {
     // (문법) record LabelSetting(Long id, String name, ...) 은 "id, name, color, dayCount
     // 네 칸을 가진 상자"를 만들어요. 칸 이름으로 값을 꺼내는 메서드(예: name())도 자바가 만들어 줘요.
     // 예: {"id":3,"name":"수업","color":"blue","dayCount":8}
-    public record LabelSetting(Long id, String name, String color, long dayCount) {
+    // spoonReward = 완료하면 받을 스푼, spoonMin~spoonMax = 고칠 수 있는 범위
+    public record LabelSetting(Long id, String name, String color, long dayCount, int spoonReward, int spoonMin,
+            int spoonMax) {
     }
 
     // 라벨 관리에서 무언가를 바꾼 뒤 돌려주는 값: 바뀐 뒤의 내 라벨 전체와 최대 개수
@@ -62,6 +64,10 @@ public final class LabelSettingResponses {
     // 고칠 때 이전 값을 같이 받는 까닭: 다른 화면에서 먼저 바뀐 것을 모르고 덮어쓰지 않게,
     // 서버가 "화면이 본 값"과 지금 값을 비교해 보려는 거예요.
     public record LabelRequest(String name, String color, String previousName, String previousColor) {
+    }
+
+    // 라벨의 보상 스푼을 바꿀 때 화면이 보내는 값
+    public record LabelSpoonRequest(Integer reward) {
     }
 
     // 순서를 바꿀 때 화면이 보내는 값: 내 라벨 번호를 원하는 순서대로 전부(ids)와, 화면이 보던 순서(previousIds)

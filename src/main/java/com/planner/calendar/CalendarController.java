@@ -73,6 +73,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.planner.auth.CodeMessageResponse;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
+import com.planner.calendar.CalendarResponses.CompletionRequest;
 import com.planner.calendar.CalendarResponses.DayLabelRequest;
 import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.ScheduleRequest;
@@ -353,6 +354,25 @@ public class CalendarController {
     }
 
     // ------------------------------------------------------------------------------
+    // completeSchedule: 일정 완료하기와 완료 취소하기
+    // ------------------------------------------------------------------------------
+    // 예: PUT /api/schedules/12/completion {"completed":true,"revision":3}
+    // 처음 완료할 때 스푼을 주고, 받은 스푼과 지금 현황을 함께 돌려줘요.
+    @PutMapping("/api/schedules/{id}/completion")
+    public ResponseEntity<?> completeSchedule(@PathVariable Long id, @RequestBody CompletionRequest request,
+            HttpServletRequest httpRequest) {
+        if (request.completed() == null || request.revision() == null) {
+            return badRequest(OLD_SCREEN);
+        }
+        try {
+            return ResponseEntity.ok(calendarService.completeSchedule(LoginSession.getUserId(httpRequest), id,
+                    request.revision(), request.completed()));
+        } catch (CalendarRuleException e) {
+            return ruleBroken(e);
+        }
+    }
+
+    // ------------------------------------------------------------------------------
     // deleteSchedule: 일정 지우기
     // ------------------------------------------------------------------------------
     // [하는 일] 내 일정을 지워요. 화면이 받은 판 번호를 같이 보내요.
@@ -436,7 +456,7 @@ public class CalendarController {
     private ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
                 DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details());
+                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details(), request.labelIds());
     }
 
     // 끝나는 시각 글자를 시각 값으로 바꿔요. 비어 있으면 null 이에요.

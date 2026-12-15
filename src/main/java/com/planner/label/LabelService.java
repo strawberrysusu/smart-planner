@@ -94,6 +94,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.DayLabelRepository.LabelDays;
 import com.planner.label.LabelSettingResponses.LabelSetting;
+import com.planner.spoon.SpoonPolicy;
 import com.planner.user.UserRepository;
 
 // @Service 는 "이 클래스는 실제 규칙을 처리하는 곳"이라는 이름표예요.
@@ -168,11 +169,25 @@ public class LabelService {
             // 라벨 하나를 화면용 양식(번호, 이름, 색, 붙은 날짜 수)에 옮겨 담아 목록 뒤에 붙여요.
             // days.getOrDefault(번호, 0L) 은 "사전에 이 번호가 있으면 그 값을, 없으면 0 을 달라"예요.
             // 한 번도 날짜에 붙인 적 없는 라벨은 사전에 없어서 0 이 돼요. 0L 의 L 은 Long 이라는 표시예요.
+            SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(label.getName());
             result.add(new LabelSetting(label.getId(), label.getName(), label.getColor(),
-                    days.getOrDefault(label.getId(), 0L)));
+                    days.getOrDefault(label.getId(), 0L), label.getSpoonReward(), rule.min(), rule.max()));
         }
         // 5단계. 다 채운 목록을 부른 쪽에 돌려줘요.
         return result;
+    }
+
+    // 라벨의 보상 스푼을 바꾼다. 이미 만든 일정은 만들 때 적어 둔 보상을 그대로 쓴다
+    @Transactional
+    public void changeSpoonReward(Long userId, Long labelId, Integer reward) {
+        lockUser(userId);
+        Label label = labelRepository.findByIdAndUserId(labelId, userId).orElseThrow(LabelService::notFound);
+        SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(label.getName());
+        if (reward == null || !rule.allows(reward)) {
+            throw new LabelRuleException(HttpStatus.BAD_REQUEST, "'" + label.getName() + "' 보상은 " + rule.min() + "~"
+                    + rule.max() + "스푼 사이로 정해 주세요.");
+        }
+        label.changeSpoonReward(reward);
     }
 
     // ------------------------------------------------------------------------------

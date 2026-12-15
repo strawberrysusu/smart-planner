@@ -39,6 +39,8 @@ package com.planner.label;
 //   (Entity, Table, Id, GeneratedValue, Column, UniqueConstraint)
 import java.util.List;
 
+import com.planner.spoon.SpoonPolicy;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -97,6 +99,9 @@ public class Label {
     @Column(nullable = false)
     private int sortOrder;
 
+    // 사용자가 고친 보상 스푼. 비어 있으면(null) 이름에 맞는 기본값을 쓴다 (spoon/SpoonPolicy)
+    private Integer spoonReward;
+
     // 아무것도 안 받는 생성자예요. 스프링(JPA)이 DB 에서 줄을 읽어 카드를 만들 때 쓰는 것이라
     // protected(같은 폴더와 물려받은 클래스에서만 쓸 수 있음)로 막아 두었어요. 우리 코드는 아래 것을 써요.
     protected Label() {
@@ -136,6 +141,16 @@ public class Label {
     // 순서 번호를 꺼내요.
     public int getSortOrder() {
         return sortOrder;
+    }
+
+    // 이 라벨의 일정을 완료하면 받을 스푼
+    public int getSpoonReward() {
+        return SpoonPolicy.ruleOf(name).rewardOf(spoonReward);
+    }
+
+    // 보상 스푼을 바꾼다. 범위 검사는 LabelService 가 먼저 한다
+    public void changeSpoonReward(int spoonReward) {
+        this.spoonReward = spoonReward;
     }
 
     // 이름과 색을 바꾼다 (설정)

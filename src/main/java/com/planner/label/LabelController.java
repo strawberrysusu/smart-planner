@@ -62,6 +62,7 @@ import com.planner.label.LabelSettingResponses.LabelConflictResponse;
 import com.planner.label.LabelSettingResponses.LabelListResponse;
 import com.planner.label.LabelSettingResponses.LabelOrderRequest;
 import com.planner.label.LabelSettingResponses.LabelRequest;
+import com.planner.label.LabelSettingResponses.LabelSpoonRequest;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -197,6 +198,19 @@ public class LabelController {
         } catch (DataIntegrityViolationException e) {
             // create 와 같은 이유로, DB 의 같은 이름 금지 약속에 걸린 경우예요.
             return message(HttpStatus.CONFLICT, "이미 같은 이름의 라벨이 있습니다.");
+        }
+        return ResponseEntity.ok(listOf(userId));
+    }
+
+    // 보상 스푼 바꾸기. 예: PUT /api/labels/3/spoon {"reward":5}
+    @PutMapping("/{id}/spoon")
+    public ResponseEntity<?> changeSpoonReward(@PathVariable Long id, @RequestBody LabelSpoonRequest request,
+            HttpServletRequest httpRequest) {
+        Long userId = LoginSession.getUserId(httpRequest);
+        try {
+            labelService.changeSpoonReward(userId, id, request.reward());
+        } catch (LabelRuleException e) {
+            return ruleBroken(e);
         }
         return ResponseEntity.ok(listOf(userId));
     }
