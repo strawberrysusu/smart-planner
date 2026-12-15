@@ -122,7 +122,7 @@ function SettingsModalShell({
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
+        <div className="settings-dialog min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
       </div>
     </div>
   )

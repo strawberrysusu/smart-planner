@@ -68,7 +68,7 @@
 
 /* 예전 화면(로그인·설문·기능 패널) 안에서만 라벨을 세로로 쌓는다.
    pentask 화면은 Tailwind 로 배치하므로 이 규칙이 끼어들면 안 된다. */
-:where(.card, .survey, .feature-shell) label {
+:where(.card, .survey, .feature-shell, .settings-dialog) label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1122,6 +1122,52 @@ a.menu-item {
 .settings .panel {
   gap: 14px;
   border: 1px solid var(--color-light-outline-variant);
+}
+
+/* 계정 설정 모달 안에서도 설정 화면과 같은 카드·버튼 모양을 써요. */
+.settings-dialog .panel {
+  background: var(--color-light-surface-container-lowest);
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 12px;
+}
+
+.settings-dialog .btn-primary {
+  color: var(--color-light-on-ink);
+  background: var(--color-light-ink);
+  border-radius: 9999px;
+}
+
+.settings-dialog .btn-primary:hover {
+  background: var(--color-light-ink-hover);
+}
+
+.settings-dialog .btn-secondary,
+.settings-dialog .icon-button {
+  color: var(--color-light-on-surface);
+  background: var(--color-light-surface-container-lowest);
+  border-color: var(--color-light-outline-variant);
+  border-radius: 9999px;
+}
+
+.dark .settings-dialog .panel {
+  background: var(--color-dark-surface-container);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings-dialog .btn-primary {
+  color: var(--color-dark-on-ink);
+  background: var(--color-dark-ink);
+}
+
+.dark .settings-dialog .btn-primary:hover {
+  background: var(--color-dark-ink-hover);
+}
+
+.dark .settings-dialog .btn-secondary,
+.dark .settings-dialog .icon-button {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
 }
 
 .settings .panel h2 {
