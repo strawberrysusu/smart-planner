@@ -1,10 +1,14 @@
 import type { TaskItem, TaskList } from './ui/types/calendar.ts'
 import { SEED_TASK_LISTS, SEED_TASKS } from './ui/data/seedTasks.ts'
+import { ownedTaskCopy, retireTaskCache, sameTasks, type OldTaskCopy } from './ui/data/serverTasks.ts'
 import { tr } from './i18n.ts'
 
 export type LocalPlanner = {
   tasks: TaskItem[]
   taskLists: TaskList[]
+  seenTaskDeadlines?: string[]
+  pendingTaskUpload?: boolean
+  recoveredTaskCopies?: OldTaskCopy[]
   pinnedMemo: string
   walkAdded: boolean
   dailyCapacity: number
@@ -59,11 +63,25 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
 
   let last = JSON.stringify(initial)
   let pending = Promise.resolve()
+  let oldCopy = ownedTaskCopy(storage, userId)
+  // 서버·암호화본에 없는 옛 사본은 암호화해 따로 보존하되 목록에 섞거나 서버로 전송하지 않는다.
+  let recovery = initial.recoveredTaskCopies ?? []
+  const copy = oldCopy
+  if (copy && !sameTasks(copy, initial.tasks, initial.taskLists) &&
+      !recovery.some(item => item.tasks === copy.tasks && item.lists === copy.lists)) {
+    recovery = [...recovery, copy]
+  }
   function save(data: LocalPlanner) {
-    const text = JSON.stringify(data)
     // 암호화 완료 순서가 바뀌어 먼저 작성한 글이 나중 글을 덮지 않게 차례로 처리해요.
     const next = pending.then(async () => {
-      if (last === text) return
+      const keep = recovery.filter(item => !sameTasks(item, data.tasks, data.taskLists))
+      const text = JSON.stringify({ ...data, recoveredTaskCopies: keep.length ? keep : undefined })
+      if (storage.getItem(name) !== previous) throw new LocalChangeConflict()
+      if (last === text && (previous !== null || !oldCopy)) {
+        if (oldCopy) retireTaskCache(storage, userId, oldCopy)
+        oldCopy = null
+        return
+      }
       const iv = crypto.getRandomValues(new Uint8Array(12))
       const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData }, key, encoder.encode(text))
       const output = new Uint8Array(iv.length + cipher.byteLength)
@@ -75,6 +93,9 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
         storage.setItem(name, encoded)
         previous = encoded
         last = text
+        recovery = keep
+        if (oldCopy) retireTaskCache(storage, userId, oldCopy)
+        oldCopy = null
       }
       // 같은 계정을 여러 탭에서 쓸 때 비교와 기록을 한 탭씩 처리해요.
       if (globalThis.navigator?.locks) await navigator.locks.request(name, async () => write())

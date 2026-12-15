@@ -446,6 +446,18 @@ export const TEXTS: Record<string, Translation> = {
     'Your personal data on this device can\'t be opened. Tasks, pinned notes, and view settings last only in this window. Existing records were left as they are.',
     'この端末の個人データを開けません。やること・固定メモ・表示設定はこのウィンドウでのみ維持されます。既存の記録はそのまま残しています。',
   ],
+  '내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.': [
+    'Unable to load your tasks. Refresh the page and try again.',
+    'やることを確認できません。ページを再読み込みして、もう一度お試しください。',
+  ],
+  '기존 할 일을 확인할 때까지 새 목록을 만들 수 없어요. 새로고침한 뒤 다시 시도해 주세요.': [
+    'New lists are unavailable until your existing tasks can be checked. Refresh the page and try again.',
+    '既存のやることを確認できるまで、新しいリストは作成できません。ページを再読み込みして、もう一度お試しください。',
+  ],
+  '할 일을 서버에 다 옮기지 못해 이 기기의 목록을 표시해요. 새로고침하면 이어서 옮겨요.': [
+    'Some tasks could not be transferred. Showing the list on this device. Refresh to resume.',
+    '一部のやることを転送できなかったため、この端末のリストを表示しています。再読み込みすると転送を再開します。',
+  ],
   '내 달력으로 돌아가기': ['Back to my calendar', '自分のカレンダーに戻る'],
   '아직 팀이 없어요': ['You\'re not in a team yet', 'まだチームがありません'],
   '팀을 만들거나 초대 코드로 들어가면 팀원의 라벨과 일정을 함께 볼 수 있어요.': [
