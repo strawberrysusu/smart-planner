@@ -83,7 +83,24 @@ const [email, setEmail] = useState('')
 
 [CalendarPage](src/CalendarPage.tsx), [ScheduleForm](src/ScheduleForm.tsx), [MenuPage](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx)는 예전 화면을 공부할 때 참고해요. 지금 첫 달력에서 새 일정을 눌렀다면 `App → PlannerApp → EventModal` 순서로 찾아야 맞아요. 공통 부품은 다른 화면에서 계속 쓸 수 있으니 파일 이름만 보고 지우지 마세요.
 
-`public/fonts/material-symbols-outlined.woff2`는 사용 아이콘만 남긴 파일입니다. 아이콘을 추가할 때는 [원본](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/public/fonts/material-symbols-outlined.woff2)에서 동적 이름까지 포함해 다시 만들고, 아이콘 대신 글자가 나오지 않는지 확인하세요.
+### Material Symbols 아이콘 추가와 폰트 재생성
+
+`frontend`에서 `npm ci` 후 `node scripts/material-symbols.mjs`를 실행하세요. `names`는 소스에서 찾은 이름, `missing`은 배포 WOFF2에서 한 개의 아이콘 글리프로 합쳐지지 않는 이름, `unlisted`는 [보존 목록](scripts/material-symbols.txt)에 없는 이름입니다. 보존 목록에는 아직 쓰지 않는 별칭도 있습니다. `npm test`에서도 같은 검사를 실행합니다. 평소 검사에는 Python, 인터넷, Git 이력이 필요 없습니다.
+
+검사 범위는 화면 소스·번역·상수·정적 HTML/CSS와 서버 `src/main`입니다. JSX, `icon` 속성, 객체·튜플, 조건식과 색상별 라벨 매핑을 읽습니다. 서버는 현재 라벨 색을 보내고 `calendarConfig.ts`가 아이콘을 정합니다. 임의의 서버 문자열이나 조합한 문자열을 아이콘으로 바로 쓰지 말고 가능한 이름을 명시한 매핑을 사용하세요. 새 동적 표현 방식은 `scripts/material-symbols.mjs`와 `tests/materialSymbols.test.ts`에 함께 추가하세요.
+
+1. 새 이름을 `scripts/material-symbols.txt`에 한 줄씩 추가하세요. 기존 별칭을 지우지 마세요.
+2. [고정 원본](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/public/fonts/material-symbols-outlined.woff2)이 있는 Git 이력과 Python 3.10 이상이 필요합니다. 얕은 복제라면 먼저 원본 커밋까지 이력을 가져오세요. 아래는 macOS/Linux 예시입니다.
+
+```sh
+python3 -m venv /tmp/planner-font
+/tmp/planner-font/bin/python -m pip install fonttools==4.69.1 brotli==1.2.1
+/tmp/planner-font/bin/python scripts/subset-material-symbols.py
+node scripts/material-symbols.mjs
+node --test tests/materialSymbols.test.ts
+```
+
+생성기는 원본 SHA-256을 확인한 뒤 선택한 글리프와 같은 글리프를 가리키는 별칭까지 유지합니다. 기본 출력은 `public/fonts/material-symbols-outlined.woff2`입니다. 덮어쓰지 않고 비교하려면 생성 명령 끝에 `/tmp/rebuilt.woff2`를 붙이고 `cmp /tmp/rebuilt.woff2 public/fonts/material-symbols-outlined.woff2`로 확인하세요.
 
 ## 이 폴더에서 쓰는 명령
 
