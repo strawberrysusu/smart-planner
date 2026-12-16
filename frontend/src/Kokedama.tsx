@@ -1,213 +1,177 @@
-// 코케다마 그림이에요. 성장 단계, 색, 단 액세서리를 받아 SVG로 그려요. 값만 다르고 같은 그림을 상점에서도 써요.
+// 이끼풀(코케다마) 그림이에요. 캐릭터는 단계와 색마다 준비한 그림 파일이고, 액세서리는 그 위에 SVG로 그려요.
 import type { ReactNode } from 'react'
-import { MOSS } from './kokedamaNames'
 import type { AccessoryItem, KokedamaColor, KokedamaStage } from './types'
 
-const CENTER = { x: 100, y: 150 }
-const RADIUS = 50
+// 그림 파일 이름은 '단계-색.webp'예요. 화면에 보이는 그림만 내려받아요.
+const PICTURES = import.meta.glob<string>('./assets/kokedama/*.webp', { eager: true, query: '?url', import: 'default' })
 
-// 이끼 털과 결의 자리예요. 씨앗을 고정한 난수라 언제 그려도 같은 모양이고, 처음 한 번만 계산해요.
-const { fluff, blades } = (() => {
-  let seed = 77
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-  const round = (n: number) => Math.round(n * 10) / 10
-  const at = (angle: number, r: number) => ({
-    x: round(CENTER.x + Math.cos(angle) * r), y: round(CENTER.y + Math.sin(angle) * r),
-  })
-  const fluff = Array.from({ length: 46 }, (_, i) => {
-    const angle = (i / 46) * 2 * Math.PI
-    return { ...at(angle, RADIUS - 3 + random() * 4), r: round(4 + random() * 3), low: Math.sin(angle) > 0.2 }
-  })
-  const blades = Array.from({ length: 70 }, () => {
-    const spot = at(random() * 2 * Math.PI, Math.sqrt(random()) * (RADIUS - 6))
-    return { ...spot, lit: (spot.x - CENTER.x) * 0.5 + (spot.y - CENTER.y) < 0 }
-  })
-  return { fluff, blades }
-})()
+// 좌표는 캐릭터의 가운데가 x=0, 바닥이 y=0이에요. 위로 갈수록 y가 작아져요.
+// 집과 버섯처럼 바닥에 놓는 장식은 모두 빨간 버섯의 밑인 y=0에 바닥을 맞춰요.
+const FLOOR_DECOR_Y = 0
 
-const STEM = '#3f7139'
-// [x, y, 기울기, 길이, 반폭, 밝은 잎인지]
-type LeafSpec = [number, number, number, number, number, boolean]
-const MIDDLE_LEAVES: LeafSpec[] = [[100, 90, -58, 30, 9, false], [100, 86, 55, 32, 9, true], [100, 76, 4, 26, 7, true]]
-const LATE_LEAVES: LeafSpec[] = [
-  [97, 97, -78, 36, 10, false], [102, 97, 76, 38, 10, false], [80, 75, -40, 30, 9, true], [70, 67, -85, 26, 8, false],
-  [120, 68, 28, 30, 9, true], [133, 60, 80, 26, 8, false], [100, 68, -38, 32, 9, true], [100, 62, 40, 32, 9, false],
-  [101, 44, -25, 28, 8, true], [102, 42, 30, 28, 8, true],
-]
-const FLOWERS = [[102, 28, 1.15], [66, 58, 0.9], [137, 52, 0.9]]
-
-function Leaf({ spec: [x, y, turn, length, width, bright] }: { spec: LeafSpec }) {
-  return (
-    <g transform={`translate(${x} ${y}) rotate(${turn})`}>
-      <path
-        d={`M0 0C${width} ${-length * 0.3} ${width} ${-length * 0.75} 0 ${-length}C${-width} ${-length * 0.75} ${-width} ${-length * 0.3} 0 0z`}
-        fill={bright ? '#7db565' : '#5f9a52'}
-      />
-      <path d={`M0-2V${-length * 0.82}`} stroke={STEM} strokeWidth="1.2" opacity=".6" />
-    </g>
-  )
+type Spot = [x: number, y: number, scale: number]
+// 매다는 줄: 양 끝의 x(좌우 대칭)와 y, 가운데로 처지는 깊이
+type Rope = { x: number; y: number; sag: number }
+type Layout = {
+  width: number; height: number; center: number // 그림의 크기와, 그림 안에서 캐릭터 가운데의 x
+  top: number // 위쪽에 남길 높이. 단계가 달라도 같은 비율로 그려서 자랄수록 커 보여요
+  shadow: number; stand: number // 그림자와 받침의 반지름. 받침은 집과 버섯까지 올라갈 만큼 넓어요
+  house: Spot; mushroom: Spot; ribbon: Spot
+  collar: Rope; bell: number; lights: Rope; bulb: number; bulbs: number[]
 }
 
-function Plant({ stage }: { stage: KokedamaStage }) {
-  if (stage === 'EARLY') return null
-  const late = stage === 'LATE'
-  return (
-    <>
-      <g fill="none" stroke={STEM} strokeWidth="3" strokeLinecap="round">
-        {late ? (
-          <path d="M100 106C101 80 98 60 102 34M99 92C88 80 78 72 68 66M100 84C112 72 122 64 134 60" />
-        ) : (
-          <path d="M100 106C100 92 99 84 100 74" />
-        )}
+const LAYOUTS: Record<KokedamaStage, Layout> = {
+  EARLY: {
+    width: 160, height: 165, center: 79, top: 180, shadow: 63, stand: 108,
+    house: [-72, FLOOR_DECOR_Y, 1.1], mushroom: [67, FLOOR_DECOR_Y, 1.1], ribbon: [0, -107, 0.75],
+    collar: { x: 50, y: -28, sag: 10 }, bell: 0.6, lights: { x: 48, y: -88, sag: 14 }, bulb: 0.55, bulbs: [-34, -12, 12, 34],
+  },
+  MIDDLE: {
+    width: 255, height: 296, center: 128, top: 312, shadow: 106, stand: 136,
+    house: [-97, FLOOR_DECOR_Y, 1.3], mushroom: [92, FLOOR_DECOR_Y, 1.3], ribbon: [0, -180, 1.2],
+    collar: { x: 88, y: -62, sag: 14 }, bell: 0.9, lights: { x: 86, y: -146, sag: 16 }, bulb: 0.9, bulbs: [-66, -40, -14, 14, 40, 66],
+  },
+  LATE: {
+    width: 345, height: 402, center: 173, top: 416, shadow: 160, stand: 172,
+    house: [-134, FLOOR_DECOR_Y, 1.45], mushroom: [130, FLOOR_DECOR_Y, 1.45], ribbon: [0, -236, 1.6],
+    collar: { x: 138, y: -96, sag: 16 }, bell: 1.1, lights: { x: 134, y: -182, sag: 14 }, bulb: 1.05, bulbs: [-91, -65, -39, -13, 13, 39, 65, 91],
+  },
+}
+
+const ropePath = ({ x, y, sag }: Rope) => `M${-x} ${y}Q0 ${y + sag * 2} ${x} ${y}`
+const ropeY = ({ x, y, sag }: Rope, at: number) => y + sag * (1 - (at / x) ** 2)
+
+const Ribbon = () => (
+  <g>
+    <path d="M-4 4L-18 27Q-10 24-6 31L3 6z" fill="#dc5a70" />
+    <path d="M4 4L18 27Q10 24 6 31L-3 6z" fill="#dc5a70" />
+    {[-1, 1].map((side) => (
+      <g key={side} transform={`scale(${side} 1)`}>
+        <path d="M0 0C8-16 27-19 30-8S17 13 0 3z" fill="#f3808f" />
+        <path d="M7-1Q15-8 23-8" fill="none" stroke="#d9566d" strokeWidth="1.8" strokeLinecap="round" />
       </g>
-      {(late ? LATE_LEAVES : MIDDLE_LEAVES).map((spec, i) => <Leaf key={i} spec={spec} />)}
-      {late && FLOWERS.map(([x, y, scale]) => (
-        <g key={x} transform={`translate(${x} ${y}) scale(${scale})`}>
-          {[0, 72, 144, 216, 288].map((turn) => (
-            <ellipse key={turn} cy="-7" rx="5" ry="7" fill="#fffaf2" stroke="#ecd9c6" strokeWidth=".8" transform={`rotate(${turn})`} />
-          ))}
-          <circle r="4" fill="#f0b93f" />
+    ))}
+    <rect x="-6.5" y="-6.5" width="13" height="14" rx="5.5" fill="#e8647a" />
+  </g>
+)
+
+const Mushroom = () => (
+  <g>
+    <path d="M13-15c1 8-1 15 0 15h8c1 0-1-7 0-15z" fill="#fae5c3" />
+    <path d="M7-11C7-22 12-24 17-24S27-22 27-11C23-8 11-8 7-11z" fill="#ec6152" />
+    <path d="M-10-23C-9-11-13 0-10 0H4C7 0 3-11 4-23z" fill="#fae5c3" />
+    <path d="M-23-17C-23-36-13-40-3-40S17-36 17-17C9-12-15-12-23-17z" fill="#ec6152" />
+    {[[-13, -25.5, 3.3], [-2, -33, 3], [7.4, -27, 2.9], [-0.6, -22.4, 1.9], [12.5, -17, 1.6], [20, -18.8, 1.8], [22.3, -13.8, 1.2]].map(([x, y, r]) => (
+      <circle key={x} cx={x} cy={y} r={r} fill="#fff7ee" />
+    ))}
+  </g>
+)
+
+const House = () => (
+  <g>
+    <path d="M-18-27L0-42L18-27V-2Q18 0 16 0H-16Q-18 0-18-2z" fill="#fde0b2" />
+    <path d="M8-52h8v18l-8-7z" fill="#a4573f" />
+    <ellipse cx="12" cy="-52" rx="5" ry="2" fill="#c0705a" />
+    <path d="M-24-24.500Q-26.5-26.5-24-29L-3-47Q0-49.5 3-47L24-29Q26.5-26.5 24-24.500Q22-22.5 19.5-24.500L0-41L-19.5-24.500Q-22-22.5-24-24.500z" fill="#c9674d" />
+    <path d="M-6 0V-11a6 6 0 0 1 12 0V0z" fill="#8d5b3f" />
+    <path d="M-4 0V-11a4 4 0 0 1 8 0V0z" fill="#a87050" />
+    <circle cx="2.3" cy="-6" r="1" fill="#ffd56a" />
+    {[-15.5, 8.5].map((x) => <rect key={x} x={x} y="-20" width="7" height="7.5" rx="2.5" fill="#ffc95e" stroke="#d69a5c" strokeWidth="1.2" />)}
+  </g>
+)
+
+// 방울의 가운데가 (0, 0)이고, 목줄은 줄의 자리(rope)에 따로 그려요
+const Bell = ({ rope, scale }: { rope: Rope; scale: number }) => (
+  <g>
+    <path d={ropePath(rope)} fill="none" stroke="#d9605a" strokeWidth={5.5 * scale} strokeLinecap="round" />
+    <g transform={`translate(0 ${rope.y + rope.sag + 10 * scale}) scale(${scale})`}>
+      <ellipse rx="15" ry="14.5" fill="#f4bd4a" />
+      <path d="M-13.5-2Q0 4 13.5-2M0 7V13" fill="none" stroke="#b97a22" strokeWidth="2.1" strokeLinecap="round" />
+      <circle cy="5" r="2.8" fill="#8a5a1c" />
+    </g>
+  </g>
+)
+
+const BULB_COLORS = ['#ffd25e', '#ff9aa8', '#8fd0f5', '#b7e07a']
+
+const Lights = ({ rope, scale, bulbs }: { rope: Rope; scale: number; bulbs: number[] }) => (
+  <g>
+    <path d={ropePath(rope)} fill="none" stroke="#6d6248" strokeWidth={2.2 * scale} strokeLinecap="round" />
+    {bulbs.map((x, i) => {
+      const color = BULB_COLORS[i % BULB_COLORS.length]
+      return (
+        <g key={x} transform={`translate(${x} ${ropeY(rope, x)}) scale(${scale})`}>
+          {[15, 11.5, 8.5].map((r) => <circle key={r} cy="9.5" r={r} fill={color} opacity=".22" />)}
+          <rect x="-2.5" y="0" width="5" height="4.5" rx="1.5" fill="#6d6248" />
+          <ellipse cy="9.5" rx="5" ry="6.5" fill={color} />
+          <ellipse cy="10.5" rx="2.6" ry="3.6" fill="#fffbe6" opacity=".75" />
         </g>
-      ))}
-    </>
-  )
-}
+      )
+    })}
+  </g>
+)
 
-function Ball({ color }: { color: KokedamaColor }) {
-  const { dark, main, light } = MOSS[color]
+const Stand = ({ radius: r }: { radius: number }) => {
+  const depth = r * 0.13
   return (
-    <>
-      <ellipse cx="100" cy="203" rx="44" ry="6" fill="#000" opacity=".1" />
-      {fluff.map(({ x, y, r, low }, i) => <circle key={i} cx={x} cy={y} r={r} fill={low ? dark : main} />)}
-      <circle cx={CENTER.x} cy={CENTER.y} r={RADIUS} fill={main} />
-      <path d="M52 163a50 50 0 0 0 96 0c-14 18-32 25-48 25s-34-7-48-25z" fill={dark} opacity=".55" />
-      <g fill="none" strokeWidth="1.6" strokeLinecap="round">
-        {blades.map(({ x, y, lit }, i) => (
-          <path key={i} d={`M${x - 3} ${y + 1.5}q1.5-5 3 0q1.5-5 3 0`} stroke={lit ? light : dark} opacity={lit ? 0.85 : 0.6} />
-        ))}
-      </g>
+    <g>
+      <path d={`M${-r * 0.68} 8l-5 ${depth + 9}M${r * 0.68} 8l5 ${depth + 9}`} stroke="#99694a" strokeWidth={5 + r * 0.04} strokeLinecap="round" />
+      <ellipse cy="6" rx={r} ry={depth} fill="#a87450" />
+      <ellipse cy="0" rx={r} ry={depth} fill="#d39d6d" />
       <path
-        d="M54 132c24 18 64 22 93 4M52 163c30 6 66-6 85-46M71 192c-8-34 8-72 40-91"
-        fill="none" stroke="#efe3cb" strokeWidth="1.7" strokeLinecap="round" opacity=".9"
+        d={`M${-r * 0.85} 2Q0 ${depth + 4} ${r * 0.85} 2M${-r * 0.5} ${depth * 0.75}Q0 ${depth + 1} ${r * 0.5} ${depth * 0.75}`}
+        fill="none" stroke="#b27c50" strokeWidth="1.5" opacity=".7"
       />
-    </>
+    </g>
   )
 }
 
-const ACCESSORIES: Record<AccessoryItem, ReactNode> = {
-  RIBBON: (
-    <g transform="translate(100 112) scale(.8)">
-      <path d="M-3 4l-13 24 8-2 4 7 8-26z" fill="#c24b55" />
-      <path d="M3 4l13 24-8-2-4 7-8-26z" fill="#c24b55" />
-      <path d="M0 0C-10-15-27-16-28-8S-14 10 0 2z" fill="#dd6a72" />
-      <path d="M0 0C10-15 27-16 28-8S14 10 0 2z" fill="#dd6a72" />
-      <path d="M-6 0q-8-5-16-5M6 0q8-5 16-5" stroke="#b2414b" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-      <rect x="-6" y="-6" width="12" height="12" rx="4" fill="#c24b55" />
-    </g>
-  ),
-  WOOD_STAND: (
-    <g>
-      <path d="M62 206l-6 10M138 206l6 10" stroke="#7a5433" strokeWidth="6" strokeLinecap="round" />
-      <ellipse cx="100" cy="201" rx="56" ry="9" fill="#8a613c" />
-      <ellipse cx="100" cy="197" rx="56" ry="9" fill="#b98a5a" />
-      <path d="M60 197c20 6 60 6 80 0M74 193c16 3 36 3 52 0" stroke="#99703f" strokeWidth="1.2" fill="none" />
-    </g>
-  ),
-  MUSHROOM: (
-    <g transform="translate(12 42) scale(.85)">
-      <path d="M128 184c-1-9 0-15 1-21h11c1 6 2 12 1 21z" fill="#f6ead6" />
-      <path d="M114 165c0-15 9-24 21-24s21 9 21 24c-12 4-30 4-42 0z" fill="#d9574a" />
-      <circle cx="127" cy="154" r="3.6" fill="#fff6ea" />
-      <circle cx="140" cy="149" r="3" fill="#fff6ea" />
-      <circle cx="146" cy="159" r="3.2" fill="#fff6ea" />
-      <path d="M152 184c0-5 0-9 1-12h6c1 3 1 7 1 12z" fill="#f6ead6" />
-      <path d="M145 173c0-9 5-14 11-14s11 5 11 14c-6 2-16 2-22 0z" fill="#e57a5f" />
-      <circle cx="153" cy="166" r="2" fill="#fff6ea" />
-      <circle cx="160" cy="168" r="1.8" fill="#fff6ea" />
-    </g>
-  ),
-  BELL: (
-    <g>
-      <path d="M58 128c26 22 60 22 84 0" stroke="#b4473f" strokeWidth="5" fill="none" strokeLinecap="round" />
-      <circle cx="100" cy="155" r="12" fill="#e7b43c" />
-      <path d="M89 151c6 3 16 3 22 0" stroke="#b98420" strokeWidth="2" fill="none" />
-      <circle cx="100" cy="158" r="2.6" fill="#7d5a17" />
-      <path d="M100 160v6" stroke="#7d5a17" strokeWidth="2" />
-      <circle cx="95" cy="148" r="2.4" fill="#fff" opacity=".7" />
-    </g>
-  ),
-  LIGHTS: (
-    <g>
-      <path d="M53 124c22 24 70 26 95 4M50 160c24 26 74 28 99 2" stroke="#4a4436" strokeWidth="1.8" fill="none" />
-      <circle cx="66" cy="140" r="10" fill="#ffd25e" opacity=".28" />
-      <rect x="64" y="133" width="4" height="4" fill="#4a4436" />
-      <ellipse cx="66" cy="141" rx="4" ry="5.5" fill="#ffd25e" />
-      <circle cx="64.8" cy="139" r="1.2" fill="#fff" opacity=".9" />
-      <circle cx="88" cy="148" r="10" fill="#ff9c8a" opacity=".28" />
-      <rect x="86" y="141" width="4" height="4" fill="#4a4436" />
-      <ellipse cx="88" cy="149" rx="4" ry="5.5" fill="#ff9c8a" />
-      <circle cx="86.8" cy="147" r="1.2" fill="#fff" opacity=".9" />
-      <circle cx="112" cy="148" r="10" fill="#9fd8ff" opacity=".28" />
-      <rect x="110" y="141" width="4" height="4" fill="#4a4436" />
-      <ellipse cx="112" cy="149" rx="4" ry="5.5" fill="#9fd8ff" />
-      <circle cx="110.8" cy="147" r="1.2" fill="#fff" opacity=".9" />
-      <circle cx="134" cy="141" r="10" fill="#ffd25e" opacity=".28" />
-      <rect x="132" y="134" width="4" height="4" fill="#4a4436" />
-      <ellipse cx="134" cy="142" rx="4" ry="5.5" fill="#ffd25e" />
-      <circle cx="132.8" cy="140" r="1.2" fill="#fff" opacity=".9" />
-      <circle cx="64" cy="177" r="10" fill="#9fd8ff" opacity=".28" />
-      <rect x="62" y="170" width="4" height="4" fill="#4a4436" />
-      <ellipse cx="64" cy="178" rx="4" ry="5.5" fill="#9fd8ff" />
-      <circle cx="62.8" cy="176" r="1.2" fill="#fff" opacity=".9" />
-      <circle cx="88" cy="186" r="10" fill="#ffd25e" opacity=".28" />
-      <rect x="86" y="179" width="4" height="4" fill="#4a4436" />
-      <ellipse cx="88" cy="187" rx="4" ry="5.5" fill="#ffd25e" />
-      <circle cx="86.8" cy="185" r="1.2" fill="#fff" opacity=".9" />
-      <circle cx="113" cy="186" r="10" fill="#ff9c8a" opacity=".28" />
-      <rect x="111" y="179" width="4" height="4" fill="#4a4436" />
-      <ellipse cx="113" cy="187" rx="4" ry="5.5" fill="#ff9c8a" />
-      <circle cx="111.8" cy="185" r="1.2" fill="#fff" opacity=".9" />
-      <circle cx="136" cy="177" r="10" fill="#ffd25e" opacity=".28" />
-      <rect x="134" y="170" width="4" height="4" fill="#4a4436" />
-      <ellipse cx="136" cy="178" rx="4" ry="5.5" fill="#ffd25e" />
-      <circle cx="134.8" cy="176" r="1.2" fill="#fff" opacity=".9" />
-    </g>
-  ),
-  HOUSE: (
-    <g transform="translate(7 77.5) scale(.65)">
-      <path d="M78 186v-28l22-18 22 18v28z" fill="#f3e3c8" />
-      <path d="M70 157l30-25 30 25-5 5-25-20-25 20z" fill="#a9573f" />
-      <path d="M112 143v-17h7v23z" fill="#8c4633" />
-      <path d="M94 186v-15a6 6 0 0 1 12 0v15z" fill="#7a5433" />
-      <circle cx="103.5" cy="178" r="1.2" fill="#f0c75a" />
-      <rect x="82" y="162" width="9" height="9" rx="1.5" fill="#ffd978" />
-      <rect x="109" y="162" width="9" height="9" rx="1.5" fill="#ffd978" />
-      <path d="M86.5 162v9M82 166.5h9M113.5 162v9M109 166.5h9" stroke="#a9875a" strokeWidth="1" />
-    </g>
-  ),
-}
+const place = ([x, y, scale]: Spot) => `translate(${x} ${y}) scale(${scale})`
 
-// 바닥에 놓는 장식(집, 버섯)은 빨간 버섯의 밑(y=198.4)에 바닥을 맞춰요.
-// 여러 개를 함께 달아도 가리지 않도록 자리를 나누고 그리는 순서를 정해요. 받침은 이끼 공보다 뒤에 있어요.
-const IN_FRONT: AccessoryItem[] = ['LIGHTS', 'HOUSE', 'MUSHROOM', 'BELL', 'RIBBON']
+// 여러 개를 함께 달아도 얼굴을 가리지 않게 자리를 나눠요. 받침은 캐릭터보다 뒤에 그려요.
+const IN_FRONT: [AccessoryItem, (layout: Layout) => ReactNode][] = [
+  ['LIGHTS', ({ lights, bulb, bulbs }) => <Lights rope={lights} scale={bulb} bulbs={bulbs} />],
+  ['BELL', ({ collar, bell }) => <Bell rope={collar} scale={bell} />],
+  ['RIBBON', ({ ribbon }) => <g transform={place(ribbon)}><Ribbon /></g>],
+  ['HOUSE', ({ house }) => <g transform={place(house)}><House /></g>],
+  ['MUSHROOM', ({ mushroom }) => <g transform={place(mushroom)}><Mushroom /></g>],
+]
 
 type Props = {
-  stage?: KokedamaStage
-  color?: KokedamaColor
-  accessories?: AccessoryItem[]
-  label?: string // 화면 읽기 도구가 읽을 설명. 옆에 같은 글이 있으면 비워서 장식으로만 둬요
-  small?: boolean // 목록에 넣는 작은 그림. 식물이 자랄 위쪽 빈자리를 잘라 장식이 잘 보이게 해요
+  stage: KokedamaStage
+  color: KokedamaColor
+  accessories: AccessoryItem[]
+  label: string // 화면 읽기 도구가 읽을 설명
 }
 
-function Kokedama({ stage = 'EARLY', color = 'GREEN', accessories = [], label, small = false }: Props) {
+function Kokedama({ stage, color, accessories, label }: Props) {
+  const layout = LAYOUTS[stage]
+  const onStand = accessories.includes('WOOD_STAND')
   return (
-    <svg viewBox={small ? '38 92 124 128' : '0 0 200 225'} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
-      {accessories.includes('WOOD_STAND') && ACCESSORIES.WOOD_STAND}
-      <Plant stage={stage} />
-      <Ball color={color} />
-      {IN_FRONT.filter((item) => accessories.includes(item)).map((item) => <g key={item}>{ACCESSORIES[item]}</g>)}
+    <svg viewBox={`-190 ${-layout.top} 380 ${layout.top + 46}`} role="img" aria-label={label}>
+      {onStand ? <Stand radius={layout.stand} /> : <ellipse cy="-2" rx={layout.shadow} ry={layout.shadow * 0.12} fill="#4c5a3c" opacity=".18" />}
+      <image
+        href={PICTURES[`./assets/kokedama/${stage}-${color}.webp`.toLowerCase()]}
+        x={-layout.center} y={7 - layout.height} width={layout.width} height={layout.height}
+      />
+      {IN_FRONT.filter(([item]) => accessories.includes(item)).map(([item, draw]) => <g key={item}>{draw(layout)}</g>)}
     </svg>
   )
+}
+
+// 상점과 보관함 목록에 넣는 액세서리 하나의 그림. 옆에 이름이 있으니 장식으로만 둬요.
+const SAMPLE_ROPE: Rope = { x: 27, y: -14, sag: 9 }
+const SAMPLES: Record<AccessoryItem, ReactNode> = {
+  RIBBON: <g transform="translate(0 -6)"><Ribbon /></g>,
+  WOOD_STAND: <g transform="translate(0 -6) scale(.66)"><Stand radius={48} /></g>,
+  MUSHROOM: <g transform="translate(-2 22) scale(1.1)"><Mushroom /></g>,
+  BELL: <Bell rope={SAMPLE_ROPE} scale={1} />,
+  LIGHTS: <Lights rope={SAMPLE_ROPE} scale={0.85} bulbs={[-18, 0, 18]} />,
+  HOUSE: <g transform="translate(0 26)"><House /></g>,
+}
+
+export function AccessoryPicture({ item }: { item: AccessoryItem }) {
+  return <svg viewBox="-34 -34 68 68" aria-hidden="true">{SAMPLES[item]}</svg>
 }
 
 export default Kokedama

@@ -18,12 +18,7 @@ export function describe(stage: KokedamaStage, color: KokedamaColor, accessories
   return tr('{0} 단계, {1} 색 이끼풀', tr(STAGE_NAMES[stage]), tr(COLOR_NAMES[color])) + worn
 }
 
-// 이끼의 어두운 색, 중간 색, 밝은 색
-export const MOSS: Record<KokedamaColor, { dark: string; main: string; light: string }> = {
-  GREEN: { dark: '#4f7245', main: '#6f9a5c', light: '#a3c585' },
-  LIME: { dark: '#7d9440', main: '#a6bf57', light: '#d3e08d' },
-  TEAL: { dark: '#2f7270', main: '#4b9c95', light: '#8fcdc2' },
-  PINK: { dark: '#b0627a', main: '#d88a9f', light: '#f3bfca' },
-  PURPLE: { dark: '#6d5a96', main: '#9480bd', light: '#c8b8e2' },
-  YELLOW: { dark: '#b58526', main: '#dcae48', light: '#f4d98c' },
+// 색 고르기 버튼에 보여 줄 색. 캐릭터 그림(assets/kokedama)의 몸 색과 같아요.
+export const MOSS: Record<KokedamaColor, string> = {
+  GREEN: '#7cb05f', LIME: '#b7cd5c', TEAL: '#50aaa2', PINK: '#ec92b1', PURPLE: '#9e8acc', YELLOW: '#f4ba48',
 }

@@ -1664,7 +1664,7 @@ a.menu-item {
 
 .kokedama-view svg {
   display: block;
-  width: min(100%, 280px);
+  width: min(100%, 340px);
   margin: 0 auto;
 }
 
@@ -1722,6 +1722,7 @@ a.menu-item {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
   gap: 20px 0;
+  align-items: end; /* 크기가 다른 이끼풀도 같은 선반 높이에 놓이게 */
   margin: 12px 0 0;
   padding: 0;
   list-style: none;

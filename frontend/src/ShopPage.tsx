@@ -2,7 +2,7 @@
 // 가격과 잔액, 보관함 개수는 모두 서버가 정해서 알려 줘요. 화면은 무엇을 살지만 보내요.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import Kokedama from './Kokedama'
+import { AccessoryPicture } from './Kokedama'
 import { ACCESSORY_NAMES } from './kokedamaNames'
 import { pendingRequest, type PendingRequest } from './requestIds'
 import BackLink from './ui/components/BackLink'
@@ -103,7 +103,7 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
                 const short = price - shop.spoons.balance
                 return (
                   <li key={item}>
-                    {isAccessory(item) && <span className="shop-picture"><Kokedama small accessories={[item]} /></span>}
+                    {isAccessory(item) && <span className="shop-picture"><AccessoryPicture item={item} /></span>}
                     <div className="shop-item">
                       <strong>{tr(NAMES[item])}</strong>
                       <p className="sub small">{tr(ABOUT[item])}</p>

@@ -2,7 +2,7 @@
 // 성장 단계와 남은 물건은 서버가 정해서 알려 줘요. 무엇을 하든 서버가 돌려준 모습으로 화면을 바꿔요.
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import Kokedama from './Kokedama'
+import Kokedama, { AccessoryPicture } from './Kokedama'
 import { ACCESSORY_NAMES, COLOR_NAMES, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
 import BackLink from './ui/components/BackLink'
 import { tr } from './i18n'
@@ -130,7 +130,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                       // 새 색은 영양제를 하나 쓰고 되돌릴 수 없으니 물어봐요. 이미 얻은 색은 바로 바꿔요.
                       onClick={() => owned ? pickColor(color) : setAsking(color)}
                     >
-                      <span className="kokedama-swatch" style={{ backgroundColor: MOSS[color].main }} aria-hidden="true" />
+                      <span className="kokedama-swatch" style={{ backgroundColor: MOSS[color] }} aria-hidden="true" />
                       {tr(COLOR_NAMES[color])}
                       <span className="sub small">{view.color === color ? tr('사용 중') : owned ? tr('얻음') : tr('영양제 1개')}</span>
                     </button>
@@ -163,7 +163,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                         onClick={() => void change('PUT', 'accessory', { item, attached: !on }, () =>
                           on ? tr('{0}: 떼어서 보관함에 넣었어요.', tr(ACCESSORY_NAMES[item])) : tr('{0}: 달았어요.', tr(ACCESSORY_NAMES[item])))}
                       >
-                        <Kokedama small accessories={[item]} />
+                        <AccessoryPicture item={item} />
                         {tr(ACCESSORY_NAMES[item])}
                         <span className="sub small">{on ? tr('달았음') : tr('보관 중')}</span>
                       </button>
