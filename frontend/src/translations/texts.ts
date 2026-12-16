@@ -1741,6 +1741,7 @@ export const TEXTS: Record<string, Translation> = {
   '이번 달': ['This month', '今月'],
   '{0}개##개수': ['{0}', '{0}個'],
   '{0} 단계, {1} 색 이끼풀': ['{0} stage, {1} moss ball', '{0}、{1}のこけだま'],
+  '아무것도 하지 않은 달의 잠든 이끼풀': ['A sleeping moss ball from a month without care', 'お世話をしなかった月の眠っているこけだま'],
   ', {0} 장식': [', decorated with {0}', '、飾り：{0}'],
   '초기': ['Early', '初期'],
   '중기': ['Middle', '中期'],

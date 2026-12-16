@@ -2,7 +2,7 @@
 // 성장 단계와 남은 물건은 서버가 정해서 알려 줘요. 무엇을 하든 서버가 돌려준 모습으로 화면을 바꿔요.
 import { useEffect, useState } from 'react'
 import { api } from './api'
-import Kokedama, { AccessoryPicture } from './Kokedama'
+import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
 import { ACCESSORY_NAMES, COLOR_NAMES, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
 import BackLink from './ui/components/BackLink'
 import { tr } from './i18n'
@@ -188,7 +188,9 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
             <ul className="kokedama-shelf">
               {shelf.map(({ month, stage, color, accessories }) => (
                 <li key={month}>
-                  <Kokedama stage={stage} color={color} accessories={accessories} label={describe(stage, color, accessories)} />
+                  {stage === 'RESTING'
+                    ? <RestingKokedama label={tr('아무것도 하지 않은 달의 잠든 이끼풀')} />
+                    : <Kokedama stage={stage} color={color} accessories={accessories} label={describe(stage, color, accessories)} />}
                   <span>
                     {tr('{0}년 {1}월', month.slice(0, 4), Number(month.slice(5)))}
                   </span>

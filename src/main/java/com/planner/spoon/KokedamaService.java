@@ -3,8 +3,10 @@ package com.planner.spoon;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -46,14 +48,24 @@ public class KokedamaService {
     }
 
     // 지난달 코케다마들, 최근 달부터. 그달에 쓴 물건이 그대로 남아 있어서 따로 옮겨 담는 작업이 없다.
-    // 스푼 기록이 하나도 없는 달은 키운 적이 없는 것으로 보고 빼며, 쓰지 않고 남긴 물건은 보이지 않는다
+    // 처음 스푼을 받은 달부터 지난달까지 빠짐없이 놓고, 아무것도 쓰지 않은 달은 쉬는 모습(RESTING)으로 둔다.
+    // 쓰지 않고 남긴 물건은 보이지 않는다
     @Transactional(readOnly = true)
     public List<Shelved> shelf(Long userId) {
-        return entryRepository.monthsBefore(userId, thisMonth()).stream().map(month -> {
-            View past = view(userId, month);
-            return new Shelved(month, past.stage(), past.color(),
-                    past.accessories().stream().filter(Accessory::attached).map(Accessory::item).toList());
-        }).toList();
+        String first = entryRepository.firstMonth(userId);
+        if (first == null) {
+            return List.of();
+        }
+        return Stream.iterate(YearMonth.parse(thisMonth()).minusMonths(1), month -> month.minusMonths(1))
+                .takeWhile(month -> !month.isBefore(YearMonth.parse(first)))
+                .map(month -> shelved(userId, month.toString())).toList();
+    }
+
+    private Shelved shelved(Long userId, String month) {
+        View past = view(userId, month);
+        boolean rested = items(userId, month).stream().noneMatch(SpoonItem::isUsed);
+        return new Shelved(month, rested ? KokedamaStage.RESTING : past.stage(), past.color(),
+                past.accessories().stream().filter(Accessory::attached).map(Accessory::item).toList());
     }
 
     @Transactional(readOnly = true)

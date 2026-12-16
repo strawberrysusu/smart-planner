@@ -76,7 +76,7 @@ export type KokedamaView = {
 // 선반에 놓인 지난달 코케다마. 보기만 해요
 export type ShelvedKokedama = {
   month: string
-  stage: KokedamaStage
+  stage: KokedamaStage | 'RESTING' // RESTING은 아무것도 하지 않고 지나간 달이에요
   color: KokedamaColor
   accessories: AccessoryItem[]
 }

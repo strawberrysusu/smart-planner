@@ -174,11 +174,24 @@ class KokedamaServiceTests {
         assertThatThrownBy(() -> kokedama.water(userId, 0)).isInstanceOf(RuleException.class);
         assertThatThrownBy(() -> kokedama.attach(userId, SpoonShopItem.BELL, true)).isInstanceOf(RuleException.class);
 
-        // 스푼 기록이 없는 2월은 건너뛰고, 최근 달이 앞에 온다
+        // 스푼만 받은 1월도, 스푼 기록이 없는 2월도 쉬는 모습으로 놓이고, 최근 달이 앞에 온다
         spoons.earn(userId, 3, "january");
         at("2027-03-05T10:00");
-        assertThat(kokedama.shelf(userId)).containsExactly(new KokedamaService.Shelved("2027-01",
-                KokedamaStage.EARLY, KokedamaColor.GREEN, List.of()), december);
+        assertThat(kokedama.shelf(userId)).containsExactly(resting("2027-02"), resting("2027-01"), december);
+    }
+
+    private static KokedamaService.Shelved resting(String month) {
+        return new KokedamaService.Shelved(month, KokedamaStage.RESTING, KokedamaColor.GREEN, List.of());
+    }
+
+    // 물을 주지 않았어도 액세서리를 달았으면 돌본 달이다
+    @Test
+    void aMonthWithOnlyAnAccessoryIsNotResting() {
+        buy(SpoonShopItem.BELL);
+        kokedama.attach(userId, SpoonShopItem.BELL, true);
+        at("2027-01-01T00:00");
+        assertThat(kokedama.shelf(userId)).containsExactly(new KokedamaService.Shelved("2026-12", KokedamaStage.EARLY,
+                KokedamaColor.GREEN, List.of(SpoonShopItem.BELL)));
     }
 
     @Test

@@ -2,7 +2,7 @@
 import { useId, type ReactNode } from 'react'
 import type { AccessoryItem, KokedamaColor, KokedamaStage } from './types'
 
-// 그림 파일 이름은 '단계-색.webp'예요. 화면에 보이는 그림만 내려받아요.
+// 그림 파일 이름은 '단계-색.webp'이고, 잠든 이끼풀만 'resting.webp'예요. 화면에 보이는 그림만 내려받아요.
 const PICTURES = import.meta.glob<string>('./assets/kokedama/*.webp', { eager: true, query: '?url', import: 'default' })
 
 // 좌표는 캐릭터의 가운데가 x=0, 바닥이 y=0이에요. 위로 갈수록 y가 작아져요.
@@ -198,6 +198,19 @@ function Kokedama({ stage, color, accessories, label }: Props) {
         </>
       )}
       {IN_FRONT.filter(([item]) => accessories.includes(item)).map(([item, draw]) => <g key={item}>{draw(layout)}</g>)}
+    </svg>
+  )
+}
+
+// 아무것도 하지 않고 지나간 달의 이끼풀. 초기보다 작은 갈색 이끼풀이 잠들어 있고, 액세서리는 없어요.
+export function RestingKokedama({ label }: { label: string }) {
+  const { width, height, center, top, shadow } = LAYOUTS.EARLY
+  return (
+    <svg viewBox={`-190 ${-top} 380 ${top + 46}`} role="img" aria-label={label}>
+      <g transform="scale(.78)">
+        <ellipse cy="-2" rx={shadow} ry={shadow * 0.12} fill="#4c5a3c" opacity=".18" />
+        <image href={PICTURES['./assets/kokedama/resting.webp']} x={-center} y={7 - height} width={width} height={height} />
+      </g>
     </svg>
   )
 }

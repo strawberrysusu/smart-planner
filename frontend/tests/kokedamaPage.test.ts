@@ -29,7 +29,8 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   const answer = (patch: Partial<KokedamaView>) => { view = { ...view, ...patch } }
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (init.method !== 'GET') sent.push([url, JSON.parse(String(init.body))])
-    if (url.endsWith('/shelf')) return Response.json([{ month: '2026-11', stage: 'LATE', color: 'TEAL', accessories: ['HOUSE'] }])
+    if (url.endsWith('/shelf')) return Response.json([{ month: '2026-11', stage: 'LATE', color: 'TEAL', accessories: ['HOUSE'] },
+      { month: '2026-10', stage: 'RESTING', color: 'GREEN', accessories: [] }])
     return Response.json(view)
   })
   const click = (find: (b: HTMLButtonElement) => boolean) => act(async () => {
@@ -41,6 +42,7 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   const shelf = doc.querySelector('[aria-labelledby=kokedama-shelf-title]')!
   assert.match(shelf.textContent, /2026년 11월/)
   assert.equal(shelf.querySelector('svg')!.getAttribute('aria-label'), '후기 단계, 청록 색 이끼풀, 작은 집 장식')
+  assert.equal(shelf.querySelectorAll('svg')[1].getAttribute('aria-label'), '아무것도 하지 않은 달의 잠든 이끼풀')
   assert.equal(shelf.querySelector('button'), null)
 
   answer({ stage: 'MIDDLE', waterUsed: 3, waterLeft: 0 })
