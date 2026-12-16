@@ -62,3 +62,32 @@ test('대상 일정을 바꾼 뒤 앞 일정의 늦은 조회가 현재 선택�
   await act(async () => finish(new Response(JSON.stringify({ primaryMinutes: 10, extraMinutes: [] }))))
   assert.ok(boxes()[0].checked && !boxes()[1].checked && boxes()[4].checked)
 })
+
+test('지난 시각은 안내하고 기존 추가만 해제하며 기본 알림은 유지한다', async () => {
+  let extras = [1440, 10]
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === 'DELETE') extras = extras.filter(n => !String(url).endsWith(`/${n}`))
+    return Response.json({ primaryMinutes: 10, extraMinutes: extras, expiredMinutes: [60, 1440] })
+  }
+  await render(41)
+  assert.ok(boxes()[3].disabled && !boxes()[4].disabled)
+  assert.match(boxes()[3].parentElement!.textContent, /이미 지난 시각/)
+  await act(async () => boxes()[4].click())
+  assert.ok(!boxes()[4].checked && boxes()[4].disabled)
+  await act(async () => boxes()[1].click())
+  assert.ok(boxes()[1].checked && boxes()[1].disabled)
+  assert.deepEqual(extras, [])
+})
+
+test('행을 누르면 응답 전 표시하고 저장 거절 시 원래 상태로 복구한다', async () => {
+  let finish!: (response: Response) => void
+  globalThis.fetch = async (_, init) => init?.method === 'PUT' ? new Promise<Response>(done => { finish = done })
+    : Response.json({ primaryMinutes: null, extraMinutes: [30] })
+  await render(42)
+  await act(async () => doc.querySelector('label')!.click())
+  assert.ok(boxes()[0].checked && boxes()[2].checked)
+  assert.match(doc.querySelector('label')!.textContent, /저장 중/)
+  await act(async () => finish(Response.json({ message: '거절' }, { status: 400 })))
+  assert.ok(!boxes()[0].checked && boxes()[2].checked)
+  assert.match(doc.querySelector('[role=alert]')!.textContent, /거절/)
+})

@@ -811,6 +811,7 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '일정의 기본 알림:': ['Default reminder:', '予定の基本の通知：'],
   '없음': ['None', 'なし'],
+  '이미 지난 시각': ['Time has passed', '通知時刻を過ぎています'],
   '추가로 알릴 시간': ['Additional reminder times', '追加で通知する時間'],
   '(기본과 겹침: 추가 설정만 해제 가능)': ['(same as default: can only be removed)', '（基本と重複：追加設定の解除のみ可能）'],
   '(기본 알림)': ['(default)', '（基本の通知）'],

@@ -98,6 +98,24 @@ class MultiReminderTests {
         schedules.save(s);
     }
 
+    @Test void expiredChoicesAndRemovedReminderStayOutOfTheBell() throws Exception {
+        fixture("choices", null);
+        add(60);
+        var soon = LocalDateTime.now(clock).plusMinutes(20).withSecond(0).withNano(0);
+        edit(soon, "회의", null);
+        mvc.perform(get(endpoint()).session(owner)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.expiredMinutes").value(org.hamcrest.Matchers.contains(30, 60, 1440)))
+                .andExpect(jsonPath("$.extraMinutes[0]").value(60));
+        mvc.perform(delete(endpoint() + "/60").session(owner).header(HEADER, "fetch"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.extraMinutes.length()").value(0));
+        add(5);
+        dispatcher.sendDueReminders(soon.minusMinutes(6));
+        assertThat(count()).isZero();
+        dispatcher.sendDueReminders(soon.minusMinutes(5));
+        dispatcher.sendDueReminders(soon.minusMinutes(4));
+        assertThat(count()).isEqualTo(1);
+    }
+
     // 첫 시험은 '한 칸을 두 번 눌렀을 때'와 '자동 작업이 동시에 두 번 돌 때'를 함께 확인해요.
     @Test void primaryAndExtrasReachExistingBellOnceEvenAcrossConcurrentRuns() throws Exception {
         fixture("bell", 10);

@@ -36,10 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 // @Service를 보고 스프링이 이 일을 맡을 객체를 만들어 컨트롤러에 넣어 줘요.
 @Service
 class ExtraReminderSettings {
-    // 화면으로 돌려줄 두 값을 record로 묶어요. 예를 들어 Settings(10, [1440, 30])은
-    // 기본 10분 전, 추가 하루 전과 30분 전이에요. Integer는 정수 또는 빈 값(null)을 담아요.
-    // 기본을 고르지 않으면 null, 추가가 없으면 List<Integer>라는 정수 목록이 빈 목록이 돼요.
-    record Settings(Integer primaryMinutes, List<Integer> extraMinutes) {}
+    record Settings(Integer primaryMinutes, List<Integer> extraMinutes, List<Integer> expiredMinutes) {}
 
     // 각 저장소와 시계를 이 객체 안에서만(private) 쓰고, 처음에 받은 걸 계속(final) 써요.
     private final ScheduleRepository schedules;
@@ -65,8 +62,11 @@ class ExtraReminderSettings {
     // stream은 목록을 차례로 처리하게 해요. map에서 카드마다 ExtraReminder::getMinutes를 불러
     // 분 수만 꺼내고 toList로 다시 모아요. 예를 들어 카드 두 장이 [1440, 10]이 돼요.
     private Settings view(Schedule s) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        var expired = Schedule.REMIND_CHOICES.stream()
+                .filter(minutes -> !s.getStartAt().minusMinutes(minutes).isAfter(now)).toList();
         return new Settings(s.getRemindMinutes(), extras.findByScheduleIdOrderByMinutesDesc(s.getId())
-                .stream().map(ExtraReminder::getMinutes).toList());
+                .stream().map(ExtraReminder::getMinutes).toList(), expired);
     }
 
     // 화면을 열면 owned로 내 일정인지 확인한 다음 그 결과를 view에 넘겨요.

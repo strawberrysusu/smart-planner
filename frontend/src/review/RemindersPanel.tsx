@@ -16,7 +16,7 @@ import { tr } from '../i18n'
 // Props 는 바깥에서 건넨 값이에요. scheduleId 가 null 이면 아직 고른 일정이 없어요.
 type Props = { scheduleId: number | null; onChanged: () => void }
 // 서버가 주는 기본 알림 하나와 추가 알림 여러 개를 구분해요. number[] 는 숫자를 줄 세운 배열이에요.
-type Settings = { primaryMinutes: number | null; extraMinutes: number[] }
+type Settings = { primaryMinutes: number | null; extraMinutes: number[]; expiredMinutes?: number[] }
 
 // React 의 화면 조각을 컴포넌트라고 해요. 번호가 없으면 안내만 보여 주고 여기서 끝내요.
 export function RemindersPanel({ scheduleId, onChanged }: Props) {
@@ -30,7 +30,7 @@ export function RemindersPanel({ scheduleId, onChanged }: Props) {
 function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }) {
   // useState 는 화면이 기억할 값과 바꿀 함수를 짝으로 줘요. null 은 아직 설정을 읽지 못한 상태예요.
   const [settings, setSettings] = useState<Settings | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [pending, setPending] = useState<number | null>(null)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   // 다시 읽기 버튼은 attempt 를 올려요. alive 는 지금 이 화면이 열려 있는지 다시 그리지 않고 기억해요.
@@ -54,11 +54,11 @@ function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }
 
   // toggle 은 이미 체크된 추가 알림이면 DELETE 로 해제하고, 처음 고르면 PUT 으로 등록해요.
   async function toggle(minutes: number, selected: boolean) {
-    setBusy(true); setMessage(''); setError('')
+    setPending(minutes); setMessage(''); setError('')
     // 예를 들어 10분 전을 추가할 때는 주소 끝에 /10 을 붙여요. await 는 서버 답이 올 때까지 이 함수의 다음 줄을 기다려요.
     const result = await api<Settings>(selected ? 'DELETE' : 'PUT', `${url}/${minutes}`)
     if (!alive.current) return
-    setBusy(false)
+    setPending(null)
     // 성공하면 서버가 알려 준 실제 상태로 교체하고, 실패하면 이유를 보여 줘요.
     if (result.ok && result.data) {
       setSettings(result.data)
@@ -72,7 +72,7 @@ function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }
     <p>{tr('하루 전과 10분 전처럼 여러 시간을 선택하면 각각 알림함에서 알려드려요.')}</p>
     {settings && <>
       <p>{tr('일정의 기본 알림: ')}<strong>{settings.primaryMinutes === null ? tr('없음') : remindText(settings.primaryMinutes)}</strong></p>
-      <fieldset disabled={busy}>
+      <fieldset className="reminder-times" disabled={pending !== null}>
         <legend>{tr('추가로 알릴 시간')}</legend>
         {REMIND_CHOICES.map(({ minutes, text }) => {
           // map 은 선택지마다 이 부분을 실행해요. "알림 없음"은 여러 개 고르는 칸에서 빼요.
@@ -81,15 +81,20 @@ function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }
           // 기본만 있으면 비활성화하고, 둘 다 있는 경우엔 추가 설정만 해제할 수 있게 해요.
           const extra = settings.extraMinutes.includes(minutes)
           const primary = minutes === settings.primaryMinutes
-          return <div key={minutes}><label>
-            <input type="checkbox" checked={extra || primary} disabled={primary && !extra}
-              onChange={() => void toggle(minutes, extra)} /> {tr(text)}{primary && (extra ? tr(' (기본과 겹침: 추가 설정만 해제 가능)') : tr(' (기본 알림)'))}
-          </label></div>
+          const expired = !extra && !primary && settings.expiredMinutes?.includes(minutes)
+          return <label key={minutes}>
+            <input type="checkbox" checked={primary || (pending === minutes ? !extra : extra)}
+              disabled={(primary && !extra) || expired} onChange={() => void toggle(minutes, extra)} />
+            <span>{tr(text)}</span>
+            {primary && <small>{extra ? tr(' (기본과 겹침: 추가 설정만 해제 가능)') : tr(' (기본 알림)')}</small>}
+            {expired && <small>{tr('이미 지난 시각')}</small>}
+            {pending === minutes && <small>{tr('저장 중…')}</small>}
+          </label>
         })}
       </fieldset>
       <small>{tr('기본 알림은 일정 수정에서 바꿀 수 있어요. 같은 시각에는 한 번만 알려드려요.')}</small>
     </>}
-    <p role="status" aria-live="polite">{busy ? tr('저장 중…') : !settings && !error ? tr('불러오는 중…') : message}</p>
+    <p role="status" aria-live="polite">{pending !== null ? tr('저장 중…') : !settings && !error ? tr('불러오는 중…') : message}</p>
     {error && <div><p role="alert">{error}</p><button type="button" onClick={() => {
       // 실패 후 다시 읽기를 누르면 안내와 이전 값을 비우고 attempt 를 1 올려요.
       setError(''); setMessage(''); setSettings(null); setAttempt(n => n + 1)
