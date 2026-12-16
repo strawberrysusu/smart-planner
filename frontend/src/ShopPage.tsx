@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import Kokedama from './Kokedama'
-import { ACCESSORY_NAMES, describe } from './kokedamaNames'
+import { ACCESSORY_NAMES, describe, DECOR, FURNITURE } from './kokedamaNames'
 import { pendingRequest, type PendingRequest } from './requestIds'
 import BackLink from './ui/components/BackLink'
 import { MossIcon } from './ui/components/MossIcon'
@@ -33,8 +33,8 @@ const CATEGORIES: { id: Category; name: string; items: ShopItem[] }[] = [
   { id: 'ALL', name: '전체', items: [] },
   { id: 'WATER', name: '물', items: ['WATER'] },
   { id: 'NUTRIENT', name: '영양제', items: ['NUTRIENT'] },
-  { id: 'FURNITURE', name: '가구', items: ['WOOD_STAND', 'HOUSE'] },
-  { id: 'DECOR', name: '장식', items: ['RIBBON', 'MUSHROOM', 'BELL', 'LIGHTS'] },
+  { id: 'FURNITURE', name: '가구', items: FURNITURE },
+  { id: 'DECOR', name: '장식', items: DECOR },
 ]
 
 type Props = {
@@ -177,13 +177,11 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
         </filter>
       </svg>
       <div className="page-head">
-        <div className="page-head-stack">
+        <h1>{tr('상점')}</h1>
+        <div className="shop-wallet">
           <BackLink onClick={onBack} label={tr('돌아가기')} />
-          <h1>{tr('상점')}</h1>
-        </div>
-        <div className="shop-tools">
           {shop !== null && (
-            <div className="shop-wallet">
+            <>
               <div className="shop-storage" ref={storage}>
                 <button
                   type="button"
@@ -220,8 +218,10 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
                 <span>{tr('스푼##상점')}</span>
                 <strong>{tr('{0}개##개수', shop.spoons.balance)}</strong>
               </p>
-            </div>
+            </>
           )}
+        </div>
+        <div className="shop-links">
           <button type="button" className="shop-icon-button" aria-label={tr('이끼풀')} title={tr('이끼풀')} onClick={onOpenKokedama}>
             <MossIcon />
           </button>

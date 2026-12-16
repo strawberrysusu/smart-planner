@@ -22,15 +22,17 @@
 /* ---------- 위쪽: 돌아가기, 가진 스푼 ---------- */
 
 .feature-shell .shop .page-head {
-  align-items: flex-end;
+  gap: 6px;
   padding-right: 0;
 }
 
 .shop .page-head h1 {
+  margin-right: auto;
   color: #3b2a24;
 }
 
 .shop .back-link {
+  min-height: 44px;
   color: var(--ink);
   background: var(--paper);
   border: 2px solid var(--ink);
@@ -39,13 +41,6 @@
 
 .shop .back-link:hover {
   background: #fbf8f2;
-}
-
-.shop-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
 }
 
 .shop-balance {
@@ -409,7 +404,8 @@
 
 /* ---------- 보관함: 스푼 개수 바로 옆의 작은 상자 ---------- */
 
-.shop-wallet {
+.shop-wallet,
+.shop-links {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -525,6 +521,35 @@
 /* ---------- 좁은 화면: 두 쪽을 위아래로 이어요 ---------- */
 
 @media (max-width: 767px) {
+  /* 첫 줄은 제목과 이끼풀·캘린더 아이콘, 둘째 줄은 돌아가기와 보관함과 스푼 */
+  .shop-wallet {
+    position: relative;
+    order: 1;
+    flex-basis: 100%;
+  }
+
+  .shop .back-link {
+    padding: 0 12px;
+  }
+
+  .shop-balance {
+    padding-right: 14px;
+    font-size: 1.1875rem;
+  }
+
+  .shop-balance svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .shop-storage {
+    position: static;
+  }
+
+  .shop-storage-panel {
+    max-width: 100%;
+  }
+
   .shop-tabs {
     gap: 4px;
     padding: 0 10px;

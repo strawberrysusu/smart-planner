@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
-import { ACCESSORY_NAMES, COLOR_NAMES, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
+import { ACCESSORY_NAMES, COLOR_NAMES, DECOR, FURNITURE, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
 import { ShelfPicture, StorePicture } from './shopPictures'
 import BackLink from './ui/components/BackLink'
 import { tr } from './i18n'
@@ -174,22 +174,30 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
               ) : (
                 <>
                   <p className="sub small">{tr('누르면 달고, 다시 누르면 떼요. 여러 개를 함께 달 수 있어요.')}</p>
-                  <div className="kokedama-choices">
-                    {view.accessories.map(({ item, attached: on }) => (
-                      <button
-                        key={item}
-                        type="button"
-                        aria-pressed={on}
-                        disabled={busy}
-                        onClick={() => void change('PUT', 'accessory', { item, attached: !on }, () =>
-                          on ? tr('{0}: 떼어서 보관함에 넣었어요.', tr(ACCESSORY_NAMES[item])) : tr('{0}: 달았어요.', tr(ACCESSORY_NAMES[item])))}
-                      >
-                        <AccessoryPicture item={item} />
-                        {tr(ACCESSORY_NAMES[item])}
-                        <span className="sub small">{on ? tr('달았음') : tr('보관 중')}</span>
-                      </button>
-                    ))}
-                  </div>
+                  {[{ name: '장식', items: DECOR }, { name: '가구', items: FURNITURE }].map(({ name, items }) => {
+                    const mine = view.accessories.filter(({ item }) => items.includes(item))
+                    return mine.length > 0 && (
+                      <div key={name} role="group" aria-labelledby={`kokedama-${name}`}>
+                        <h3 id={`kokedama-${name}`} className="kokedama-kind">{tr(name)}</h3>
+                        <div className="kokedama-choices">
+                          {mine.map(({ item, attached: on }) => (
+                            <button
+                              key={item}
+                              type="button"
+                              aria-pressed={on}
+                              disabled={busy}
+                              onClick={() => void change('PUT', 'accessory', { item, attached: !on }, () =>
+                                on ? tr('{0}: 떼어서 보관함에 넣었어요.', tr(ACCESSORY_NAMES[item])) : tr('{0}: 달았어요.', tr(ACCESSORY_NAMES[item])))}
+                            >
+                              <AccessoryPicture item={item} />
+                              {tr(ACCESSORY_NAMES[item])}
+                              <span className="sub small">{on ? tr('달았음') : tr('보관 중')}</span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })}
                 </>
               )}
             </section>
@@ -202,15 +210,13 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
         <dialog ref={shelfDialog} className="kokedama-shelf-dialog" aria-labelledby="kokedama-shelf-title" onClose={() => setPicked(null)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
           <div className="kokedama-shelf-body">
             <div className="kokedama-shelf-head">
-              <h2 id="kokedama-shelf-title">{big ? shelvedMonth(big) : tr('선반')}</h2>
-              <div className="kokedama-links">
-                {big && (
-                  <button type="button" className="btn-secondary" autoFocus onClick={() => setPicked({ month: big.month, big: false })}>
-                    {tr('선반')}
-                  </button>
-                )}
-                <button type="button" className="btn-secondary" onClick={() => shelfDialog.current?.close()}>{tr('닫기')}</button>
-              </div>
+              {big && (
+                <button type="button" className="btn-secondary" autoFocus onClick={() => setPicked({ month: big.month, big: false })}>
+                  {tr('선반')}
+                </button>
+              )}
+              <h2 id="kokedama-shelf-title" className={big && 'kokedama-shelf-month'}>{big ? shelvedMonth(big) : tr('선반')}</h2>
+              <button type="button" className="btn-secondary" onClick={() => shelfDialog.current?.close()}>{tr('닫기')}</button>
             </div>
             {big ? (
               <div className="kokedama-shelf-big">

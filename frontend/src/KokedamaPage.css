@@ -88,6 +88,14 @@
   filter: saturate(0.85);
 }
 
+.kokedama-kind {
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid #d3c7b9;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
 /* ---------- 선반: 위쪽 아이콘을 누르면 따로 열려요 ---------- */
 
 .kokedama-shelf-dialog {
@@ -139,6 +147,26 @@
 
 .kokedama-page .kokedama-shelf span {
   border-top-color: #9a6d48;
+}
+
+/* 날짜가 창의 한가운데에 오게, 양옆 버튼이 같은 너비의 칸을 차지해요 */
+.kokedama-shelf-head:has(.kokedama-shelf-month) {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+
+.kokedama-shelf-head:has(.kokedama-shelf-month) button {
+  justify-self: start;
+}
+
+.kokedama-shelf-head:has(.kokedama-shelf-month) .kokedama-shelf-month + button {
+  justify-self: end;
+}
+
+.kokedama-page .kokedama-shelf-month {
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
 }
 
 /* 하나를 크게 볼 때. 창 높이가 낮아도 그림이 잘리지 않게 해요 */

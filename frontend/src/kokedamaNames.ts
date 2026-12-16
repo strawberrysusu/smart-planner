@@ -12,6 +12,10 @@ export const ACCESSORY_NAMES: Record<AccessoryItem, string> = {
   RIBBON: '리본', WOOD_STAND: '나무 받침', MUSHROOM: '버섯', BELL: '방울', LIGHTS: '꼬마전구', HOUSE: '작은 집',
 }
 
+// 상점의 책갈피와 이끼풀 화면의 액세서리 칸이 함께 쓰는 종류. 새 액세서리는 둘 중 하나에 넣어요.
+export const DECOR: AccessoryItem[] = ['RIBBON', 'MUSHROOM', 'BELL', 'LIGHTS']
+export const FURNITURE: AccessoryItem[] = ['WOOD_STAND', 'HOUSE']
+
 // 그림을 볼 수 없는 사람에게 읽어 줄 설명
 export function describe(stage: KokedamaStage, color: KokedamaColor, accessories: AccessoryItem[]) {
   const worn = accessories.length > 0 ? tr(', {0} 장식', accessories.map((item) => tr(ACCESSORY_NAMES[item])).join(', ')) : ''
