@@ -11,6 +11,7 @@ import type { KokedamaColor, KokedamaView, ShelvedKokedama } from './types'
 type Props = {
   onBack: () => void
   onOpenShop: () => void
+  onOpenCalendar: () => void
 }
 
 // 다음 모습까지 몇 번 남았는지 알려 주는 글
@@ -20,7 +21,7 @@ function growthText({ stage, waterUsed }: KokedamaView) {
   return tr('다 자랐어요. 물을 더 줘도 모습은 그대로예요.')
 }
 
-function KokedamaPage({ onBack, onOpenShop }: Props) {
+function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
   const [asking, setAsking] = useState<KokedamaColor | null>(null) // 영양제로 얻을지 묻고 있는 색
@@ -76,9 +77,14 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
           <BackLink onClick={onBack} label={tr('돌아가기')} />
           <h1>{tr('이끼풀')}</h1>
         </div>
-        <button type="button" className="btn-secondary" onClick={onOpenShop}>
-          {tr('상점 가기')}
-        </button>
+        <div className="kokedama-links">
+          <button type="button" className="btn-secondary" onClick={onOpenShop}>
+            {tr('상점 가기')}
+          </button>
+          <button type="button" className="btn-secondary" onClick={onOpenCalendar}>
+            {tr('캘린더로 가기')}
+          </button>
+        </div>
       </div>
 
       {error !== '' && (

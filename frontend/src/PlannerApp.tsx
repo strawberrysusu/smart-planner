@@ -1333,6 +1333,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     closePanel(panel)
   }
 
+  // '돌아가기'는 바로 앞 화면으로 가지만, 이끼풀과 상점을 오간 뒤에도 이 버튼은 바로 캘린더로 가요.
+  const openCalendar = () => {
+    closePanel(panel, 'replace')
+    navigate({ section: 'calendar' })
+  }
+
   const selectCalendarDate = (iso: string) => {
     navigate({ date: iso }, 'push', false)
     setSelectedEventId(null)
@@ -2026,8 +2032,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             )}
             {featurePanel === 'goals' && <GoalsPage onBack={closeFeaturePanel} />}
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
-            {featurePanel === 'shop' && <ShopPage onBack={closeFeaturePanel} onOpenKokedama={() => openFeaturePanel('kokedama')} onSpoonsChange={setSpoonStatus} />}
-            {featurePanel === 'kokedama' && <KokedamaPage onBack={closeFeaturePanel} onOpenShop={() => openFeaturePanel('shop')} />}
+            {featurePanel === 'shop' && <ShopPage onBack={closeFeaturePanel} onOpenKokedama={() => openFeaturePanel('kokedama')} onOpenCalendar={openCalendar} onSpoonsChange={setSpoonStatus} />}
+            {featurePanel === 'kokedama' && <KokedamaPage onBack={closeFeaturePanel} onOpenShop={() => openFeaturePanel('shop')} onOpenCalendar={openCalendar} />}
             {featurePanel === 'settings' && (
               <SettingsPage
                 section={panel === 'settings-account' ? 'account' : panel === 'settings-interview' ? 'interview' : 'menu'}

@@ -39,10 +39,11 @@ const CATEGORIES: { id: Category; name: string; items: ShopItem[] }[] = [
 type Props = {
   onBack: () => void
   onOpenKokedama: () => void
+  onOpenCalendar: () => void
   onSpoonsChange: (spoons: SpoonStatus) => void // 달력의 보상 스푼 칸도 같이 바꿔요
 }
 
-function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
+function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Props) {
   const [shop, setShop] = useState<Shop | null>(null)
   const [category, setCategory] = useState<Category>('ALL')
   const [picked, setPicked] = useState<ShopItem | null>(null) // 설명을 보고 있는 물건
@@ -222,6 +223,9 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
           )}
           <button type="button" className="btn-secondary" onClick={onOpenKokedama}>
             {tr('이끼풀 보기')}
+          </button>
+          <button type="button" className="btn-secondary" onClick={onOpenCalendar}>
+            {tr('캘린더로 가기')}
           </button>
         </div>
       </div>

@@ -86,3 +86,33 @@ test('검색을 열고 입력하면 ?search= 로 남고, 사이드 메뉴를 열
   await click(find('nav[aria-label="더 보기"] button:last-child'))
   assert.equal(win.location.pathname + win.location.search, before)
 })
+
+test('이끼풀과 상점을 오간 뒤에도 캘린더 버튼을 누르면 바로 캘린더로 간다', async () => {
+  await render()
+  const press = async (text: string) => {
+    const button = [...doc.querySelectorAll<HTMLElement>('.feature-shell button')].find(element => element.textContent === text)
+    assert.ok(button, text)
+    await click(button)
+  }
+  const loaded = async (title: string) => {
+    for (let i = 0; i < 50 && doc.querySelector('.feature-shell h1')?.textContent !== title; i++) {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    }
+    assert.equal(find('.feature-shell h1').textContent, title)
+  }
+  await click(find('button[aria-label="상점"]'))
+  await loaded('상점')
+  await press('이끼풀 보기')
+  await loaded('이끼풀')
+  await press('캘린더로 가기')
+  assert.equal(doc.querySelector('.feature-shell'), null)
+  assert.equal(win.location.pathname, '/calendar')
+
+  await click(find('button[aria-label="이끼풀"]'))
+  await loaded('이끼풀')
+  await press('상점 가기')
+  await loaded('상점')
+  await press('캘린더로 가기')
+  assert.equal(doc.querySelector('.feature-shell'), null)
+  assert.equal(win.location.pathname, '/calendar')
+})

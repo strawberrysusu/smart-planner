@@ -1620,6 +1620,12 @@ a.menu-item {
 
 /* ========== 코케다마 ========== */
 
+.kokedama-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* 넓은 화면은 왼쪽에 그림, 오른쪽에 색과 액세서리. 좁은 화면은 위아래로 */
 .kokedama-layout {
   display: grid;

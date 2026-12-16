@@ -1760,6 +1760,7 @@ export const TEXTS: Record<string, Translation> = {
   '물을 줬어요. 이끼풀이 자랐어요!': ['Watered. Your moss ball grew!', '水をあげました。こけだまが育ちました！'],
   '물을 줬어요.': ['Watered.', '水をあげました。'],
   '{0} 색으로 바꿨어요.': ['Changed the color to {0}.', '色を{0}に変えました。'],
+  '캘린더로 가기': ['Go to calendar', 'カレンダーへ'],
   '상점 가기': ['Go to shop', 'ショップへ'],
   '{0}월의 이끼풀': ['{0:month} moss ball', '{0}月のこけだま'],
   '물 {0}번': ['watered {0} {0|time|times}', '水やり{0}回'],
