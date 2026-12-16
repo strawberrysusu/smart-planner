@@ -1309,6 +1309,17 @@ export const TEXTS: Record<string, Translation> = {
   '프로필과 설정': ['Profile and settings', 'プロフィールと設定'],
   '{0} 팀': ['Team: {0}', '{0} チーム'],
   '혼자 쓰는 달력': ['Calendar for one', '一人で使うカレンダー'],
+  '계정': ['Account', 'アカウント'],
+  '화면': ['Display', '表示'],
+  '계정 설정': ['Account settings', 'アカウント設定'],
+  '닉네임·비밀번호·달력·알림·라벨': [
+    'Nickname, password, calendar, alerts, labels',
+    'ニックネーム・パスワード・カレンダー・通知・ラベル',
+  ],
+  '로그인한 계정과 Google 연결 상태를 확인해요': [
+    'Check the signed-in account and Google connection',
+    'ログイン中のアカウントとGoogleの連携状態を確認します',
+  ],
   '하루 스푼 목표': ['Daily spoon goal', '1日のスプーン目標'],
   '{0} 스푼 / 일': ['{0} spoons / day', '{0} スプーン / 日'],
   '6 (여유)': ['6 (light)', '6（ゆったり）'],
