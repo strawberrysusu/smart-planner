@@ -79,6 +79,18 @@ export function scan(file, source, aliases = []) {
       if (n.type === 'AssignmentExpression' && iconKey.test(key(n.left.property ?? n.left))) collect(n.right)
       if (n.type === 'CallExpression' && n.callee.property?.name === 'map') {
         const param = n.arguments[0]?.params?.[0]
+        if (param?.name === 'icon') {
+          const source = n.callee.object
+          const list = source.type === 'Identifier' ? bindings.get(source.name) : source
+          if (list?.type !== 'ArrayExpression') fail(source)
+          for (const item of list.elements) {
+            if (item?.type !== 'SpreadElement') { collect(item); continue }
+            const map = item.argument
+            const callback = map.arguments?.[0]
+            const column = callback?.params?.[0]?.elements?.find(e => e?.name === 'icon')
+            if (map.callee?.property?.name !== 'map' || !column || callback.body.name !== 'icon') fail(item)
+          }
+        }
         if (param?.type !== 'ArrayPattern') return
         const index = param.elements.findIndex(e => iconKey.test(e?.name))
         if (index === -1) return

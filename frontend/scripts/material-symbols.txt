@@ -52,6 +52,7 @@ devices
 directions_walk
 do_disturb
 do_not_disturb_alt
+do_not_disturb_on
 done
 edit
 edit_note
@@ -67,6 +68,7 @@ expand_less
 expand_more
 festival
 files
+fitness_center
 flag
 flag_filled
 flight_takeoff
@@ -115,10 +117,12 @@ meeting_room
 menu
 menu_book
 message
+mic
 mode
 mode_edit
 mode_edit_outline
 more_horiz
+music_note
 navigate_before
 navigate_next
 new_releases
@@ -170,6 +174,7 @@ star_border_purple500
 star_outline
 star_purple500
 start
+style
 switch
 tag
 task

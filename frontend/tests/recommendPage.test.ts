@@ -208,3 +208,17 @@ test('보존한 메뉴 31개를 모두 표시하고 29개로 줄인 뒤에만 �
     ['POST /api/recommend/categories/12/items', { title: '내 메뉴 30' }],
   ])
 })
+
+test('모바일 동작 줄이기에서도 추천 룰렛은 추첨 후에만 결과를 표시한다', async t => {
+  const width = win.innerWidth
+  win.happyDOM.setInnerWidth(390)
+  t.after(() => win.happyDOM.setInnerWidth(width))
+  await mount(t, list([udon, curry]))
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  await click(spin())
+  assert.equal(spin().disabled, true)
+  assert.doesNotMatch(result(), /우동|카레/)
+  await act(async () => t.mock.timers.tick(500))
+  assert.match(result(), /우동|카레/)
+  assert.equal(spin().disabled, false)
+})
