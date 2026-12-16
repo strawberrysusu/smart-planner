@@ -22,7 +22,7 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged }: {
   useEffect(() => { const el = dialog.current; el?.showModal(); return () => el?.close() }, [])
   const Panel = panels[tool]
   return <dialog ref={dialog} aria-labelledby="calendar-tools-title" className="calendar-tools" onCancel={onClose}>
-    <header><div><p className="tools-kicker">{tr('스마트 플래너')}</p><h2 id="calendar-tools-title">{tr('일정 도구')}</h2></div><button type="button" onClick={onClose} aria-label={tr('일정 도구 닫기')}>{tr('닫기')}</button></header>
+    <header><h2 id="calendar-tools-title">{tr('일정 도구')}</h2><button type="button" onClick={onClose} aria-label={tr('일정 도구 닫기')}>{tr('닫기')}</button></header>
     <nav aria-label={tr('일정 도구 선택')}>{(Object.keys(labels) as Tool[]).map(key => <button key={key} type="button" aria-pressed={tool === key} onClick={() => setTool(key)}>{tr(labels[key])}</button>)}</nav>
     {(tool === 'repeat' || tool === 'reminders' || tool === 'team' || tool === 'files') && <label className="tools-target">{tr('대상 일정')}<select value={scheduleId ?? ''} onChange={e => setPicked(e.target.value ? Number(e.target.value) : null)}><option value="">{tr('내 일정 선택')}</option>{schedules.map(s => <option key={s.id} value={s.id}>{s.date} · {s.title}</option>)}</select><small>{tr('내 달력에서 보고 있는 달의 저장된 일정을 선택하세요. 받은 초대는 일정 선택 없이 확인할 수 있어요.')}</small></label>}
     <section key={`${tool}:${scheduleId ?? '-'}`} className="tools-body" aria-label={tr(labels[tool])}><Suspense fallback={<p role="status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged}/></Suspense></section>
