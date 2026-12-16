@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class ExtraReminderSettings {
-    record Settings(Integer primaryMinutes, List<Integer> extraMinutes) {}
+    record Settings(Integer primaryMinutes, List<Integer> extraMinutes, List<Integer> expiredMinutes) {}
 
     private final ScheduleRepository schedules;
     private final ExtraReminderRepository extras;
@@ -30,8 +30,11 @@ class ExtraReminderSettings {
     }
 
     private Settings view(Schedule s) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        var expired = Schedule.REMIND_CHOICES.stream()
+                .filter(minutes -> !s.getStartAt().minusMinutes(minutes).isAfter(now)).toList();
         return new Settings(s.getRemindMinutes(), extras.findByScheduleIdOrderByMinutesDesc(s.getId())
-                .stream().map(ExtraReminder::getMinutes).toList());
+                .stream().map(ExtraReminder::getMinutes).toList(), expired);
     }
 
     @Transactional
