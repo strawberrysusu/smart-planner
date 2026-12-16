@@ -14,12 +14,12 @@ import {
 } from './api'
 import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts'
 import { watchUserActivity, whenFirstVisible } from './sessionActivity'
-import { ScheduleAccountHelp } from './ui/components/ScheduleAccountHelp'
 import './App.css'
 import './LoginLayout.css'
 import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
 
+const ScheduleAccountHelp = lazy(() => import('./ui/components/ScheduleAccountHelp').then(m => ({ default: m.ScheduleAccountHelp })))
 const PlannerApp = lazy(() => import('./PlannerApp'))
 const SignupForm = lazy(() => import('./SignupForm'))
 const SurveyForm = lazy(() => import('./SurveyForm'))

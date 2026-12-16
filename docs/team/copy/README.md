@@ -17,7 +17,7 @@
 1. 내 PC에서 로그인 창을 열어요. 실행 방법은 [처음 켜기 안내](../../../README.md#내-컴퓨터에서-켜기)를 봐요. 운영 사이트는 문구를 관찰하기만 해도 돼요.
 2. IntelliJ에서 Shift를 두 번 누르고 `LoginForm.tsx`를 찾아요. 파일 안에서 Ctrl+F(맥은 ⌘F)로 `pentask</h1>`를 검색해요. `h1`은 큰 제목을 나타내는 표시예요. 로고 뒤에 표시할 글자가 있어요.
 3. 학습용이라면 내 PC에서 로고 뒤의 `pentask`만 ‘pentask 연습’으로 바꾸고 저장해 보세요. 화면 가운데만 바뀌고 브라우저 탭 제목은 그대로인지 봐요. 바꾼 부분만 원래대로 적고 다시 저장해요.
-4. 뜻밖의 곳까지 달라지면 같은 화면 부품을 다른 곳에서도 쓰는지 찾아봐요. 예를 들어 [App.tsx](../../../frontend/src/App.tsx)의 `<PlannerApp` 아래에서 [PlannerApp.tsx](../../../frontend/src/PlannerApp.tsx)로 가면 현재 달력 안에서 어떤 부품을 부르는지 볼 수 있어요. 예전 `CalendarPage.tsx`와 `MenuPage.tsx`에 비슷한 말이 남아 있어도 현재 주 화면은 이 경로로 열려요.
+4. 뜻밖의 곳까지 달라지면 같은 화면 부품을 다른 곳에서도 쓰는지 찾아봐요. 예를 들어 [App.tsx](../../../frontend/src/App.tsx)의 `<PlannerApp` 아래에서 [PlannerApp.tsx](../../../frontend/src/PlannerApp.tsx)로 가면 현재 달력 안에서 어떤 부품을 부르는지 볼 수 있어요. 예전 `CalendarPage.tsx`에 비슷한 말이 남아 있어도 현재 주 화면은 이 경로로 열려요.
 
 ### 문장을 검색해도 안 보일 때
 

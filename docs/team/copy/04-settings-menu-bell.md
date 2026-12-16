@@ -211,7 +211,7 @@
 [LabelSettings.tsx]: ../../../frontend/src/LabelSettings.tsx
 [LockConflictAdvice.java]: ../../../src/main/java/com/planner/config/LockConflictAdvice.java
 [LoginCheckInterceptor.java]: ../../../src/main/java/com/planner/config/LoginCheckInterceptor.java
-[MenuPage.tsx]: ../../../frontend/src/MenuPage.tsx
+[MenuPage.tsx]: https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx
 [NotificationBell.tsx]: ../../../frontend/src/NotificationBell.tsx
 [old-LabelSettings.tsx]: https://github.com/strawberrysusu/smart-planner/blob/7590e9deafdef90dc53a5132cb9ee886853aea41/frontend/src/LabelSettings.tsx
 [PentaskLogo.tsx]: ../../../frontend/src/ui/components/PentaskLogo.tsx

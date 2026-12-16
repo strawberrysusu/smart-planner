@@ -5,8 +5,8 @@ import { monthKey, todayKey } from './dates'
 import { letterLimit } from './letters'
 import type { Member, MemberMonth, Team, TeamMonth } from './types'
 import { MonthView } from './ui/components/MonthView'
-import { categoryFromLabel, memberFromUser, noLabelCategory } from './ui/data/calendarConfig'
-import { labelOn, makeEvent } from './ui/data/serverEvents'
+import { memberFromUser, noLabelCategory } from './ui/data/calendarConfig'
+import { labelOn, teamCategories, teamEvents } from './ui/data/serverEvents'
 import { slicesForDay } from './ui/utils/eventDay'
 import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
 import BackLink from './ui/components/BackLink'
@@ -519,32 +519,10 @@ function TeamCalendar({
     return labelOn(member.labels, member.dayLabels, key, 'team')
   }
 
-  const events = useMemo<CalendarEvent[]>(() => {
-    if (shown === null) return []
-    const list: CalendarEvent[] = []
-    for (const member of shown.members) {
-      for (const [position, schedule] of member.schedules.entries()) {
-        const label = labelOnMember(member, schedule.date)
-        const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
-        list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
-      }
-    }
-    return list
-  }, [shown])
-
-  const categories = useMemo<CalendarCategoryConfig[]>(() => {
-    if (shown === null) return [noLabelCategory()]
-    const seen = new Set<number>()
-    const list: CalendarCategoryConfig[] = []
-    for (const member of shown.members) {
-      for (const label of member.labels) {
-        if (seen.has(label.id)) continue
-        seen.add(label.id)
-        list.push(categoryFromLabel(label))
-      }
-    }
-    return list.length > 0 ? [...list, noLabelCategory()] : [noLabelCategory()]
-  }, [shown])
+  const events = useMemo<CalendarEvent[]>(() => teamEvents(shown?.members ?? []), [shown])
+  const categories = useMemo<CalendarCategoryConfig[]>(
+    () => [...teamCategories(shown?.members ?? []), noLabelCategory()], [shown]
+  )
 
   const members = useMemo<MemberConfig[]>(() => {
     if (shown === null) return []

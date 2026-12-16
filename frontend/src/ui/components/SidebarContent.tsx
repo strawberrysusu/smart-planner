@@ -343,6 +343,46 @@ export function SidebarOptions({
   const humanMembers = useMemo(() => members.filter((m) => !m.isVirtual), [members]);
   const virtualMembers = useMemo(() => members.filter((m) => m.isVirtual), [members]);
 
+  const renderMemberButton = (member: MemberConfig) => {
+    const active = activeMembers[member.id];
+    return (
+      <button
+        key={member.id}
+        type="button"
+        aria-pressed={active}
+        onClick={() => onToggleMember(member.id)}
+        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+          active
+            ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+            : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-50 hover:opacity-80'
+        }`}
+      >
+        <span className="flex items-center gap-2 min-w-0">
+          {member.isVirtual ? (
+            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0 ${member.badgeClass}`}>
+              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+                {member.icon}
+              </span>
+            </span>
+          ) : (
+            <span className={`inline-flex items-center justify-center w-7 h-7 rounded-full font-label text-label-sm shrink-0 ${member.badgeClass}`}>
+              {member.avatarText}
+            </span>
+          )}
+          <span className="font-body text-body-sm truncate">{member.name}</span>
+        </span>
+        <span
+          className={`material-symbols-outlined text-[16px] shrink-0 ${
+            active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
+          }`}
+          aria-hidden="true"
+        >
+          {active ? 'check_box' : 'check_box_outline_blank'}
+        </span>
+      </button>
+    );
+  };
+
   const taskSummary = useMemo(() => {
     const counted = tasks.filter((t) => !(typeof t.archivedAt === 'number' && t.archivedAt > 0) || t.completed);
     const total = counted.length;
@@ -646,39 +686,7 @@ export function SidebarOptions({
               </div>
 
               <div className="flex flex-col gap-1">
-                {humanMembers.map((member) => {
-                  const active = activeMembers[member.id];
-                  return (
-                    <button
-                      key={member.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onToggleMember(member.id)}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
-                        active
-                          ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                          : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-50 hover:opacity-80'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`inline-flex items-center justify-center w-7 h-7 rounded-full font-label text-label-sm shrink-0 ${member.badgeClass}`}
-                        >
-                          {member.avatarText}
-                        </span>
-                        <span className="font-body text-body-sm truncate">{member.name}</span>
-                      </span>
-                      <span
-                        className={`material-symbols-outlined text-[16px] shrink-0 ${
-                          active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {active ? 'check_box' : 'check_box_outline_blank'}
-                      </span>
-                    </button>
-                  );
-                })}
+                {humanMembers.map(renderMemberButton)}
 
                 {virtualMembers.length > 0 && (
                   <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
@@ -686,41 +694,7 @@ export function SidebarOptions({
                   </span>
                 )}
 
-                {virtualMembers.map((member) => {
-                  const active = activeMembers[member.id];
-                  return (
-                    <button
-                      key={member.id}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => onToggleMember(member.id)}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
-                        active
-                          ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                          : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-50 hover:opacity-80'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`inline-flex items-center justify-center w-7 h-7 rounded-full shrink-0 ${member.badgeClass}`}
-                        >
-                          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                            {member.icon}
-                          </span>
-                        </span>
-                        <span className="font-body text-body-sm truncate">{member.name}</span>
-                      </span>
-                      <span
-                        className={`material-symbols-outlined text-[16px] shrink-0 ${
-                          active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
-                        }`}
-                        aria-hidden="true"
-                      >
-                        {active ? 'check_box' : 'check_box_outline_blank'}
-                      </span>
-                    </button>
-                  );
-                })}
+                {virtualMembers.map(renderMemberButton)}
               </div>
 
               <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">

@@ -844,7 +844,6 @@ export const TEXTS: Record<string, Translation> = {
   '반복 일정에 라벨을 선택해도 같은 날 다른 일정의 날짜 라벨은 바뀌지 않아요.': ['This label applies to the series without changing day labels for other events.', '繰り返しの予定にラベルを付けても、同じ日のほかの予定の日付ラベルは変わりません。'],
   '일정이 바뀌었어요. 다시 불러온 뒤 범위를 확인해 주세요.': ['The event changed. Reload and check the scope again.', '予定が変わりました。再読み込みして適用範囲をご確認ください。'],
   '이 일정만': ['This event only', 'この予定のみ'],
-  '이 일정과 이후 일정 모두': ['This and all following events', 'この予定とそれ以降すべて'],
   '{0}: {1}건에 적용합니다. ‘이번부터’는 이동 전 회차 순서({2})를 따릅니다.': [
     '{0}: applies to {1} {1|event|events}. \'From this one\' follows the original order ({2}).',
     '{0}：{1}件に適用します。「今回以降」は移動前の順番（{2}）に従います。',
@@ -1106,10 +1105,6 @@ export const TEXTS: Record<string, Translation> = {
   '{0}{1}각 일정에 같은 알림과 공개 범위가 적용돼요.': [
     '{0}{1}The same reminder and visibility apply to every event.',
     '{0}{1}各予定に同じ通知と公開範囲が適用されます。',
-  ],
-  '여기서는 이 일정만 수정해요. 여러 회차는 일정 상세의 ‘반복 설정’에서 변경하세요.': [
-    'Only this event is edited here. To change several, use \'Repeat settings\' in the event details.',
-    'ここではこの予定だけを編集します。複数回を変更するには、予定の詳細の「繰り返し設定」を使ってください。',
   ],
   '고른 시각이 되면 화면 오른쪽 위 종에 알림이 떠요.': [
     'At the chosen time, a notification appears on the bell at the top right.',
@@ -1665,7 +1660,6 @@ export const TEXTS: Record<string, Translation> = {
   'D-day 목표와 달성 체크': ['D-day goals and progress', 'D-day目標と達成チェック'],
   '질문에 답하고 시간 재기': ['Answer questions with a timer', '質問に答えて時間を計る'],
   '룰렛으로 메뉴와 할 일 고르기': ['Pick meals and things to do by roulette', 'ルーレットでメニューややることを選ぶ'],
-  '닉네임·라벨·알림 바꾸기': ['Nickname, labels, notifications', 'ニックネーム・ラベル・通知の変更'],
   '기존 일정이 안 보이나요?': ['Can\'t see your events?', '既存の予定が見えませんか？'],
   '다른 아이디와 연동하기': ['Link another account', '別のアカウントと連動する'],
   '로그아웃할까요?': ['Sign out?', 'ログアウトしますか？'],
