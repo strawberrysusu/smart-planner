@@ -29,6 +29,7 @@ interface MonthViewProps {
   onCreateOnDate: (iso: string) => void;
   teamMembers?: MemberConfig[];
   onOpenScheduleForDate?: (iso: string) => void;
+  floatingAdd?: boolean;
   flushBottom?: boolean;
 }
 
@@ -46,6 +47,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   onCreateOnDate,
   onOpenScheduleForDate,
   teamMembers,
+  floatingAdd = false,
   flushBottom = false,
 }) => {
   const { preferences } = useSettingsPreferences();
@@ -78,7 +80,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   return (
     <div
       className={`flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-y-auto ${
-        flushBottom ? '' : 'pb-2'
+        flushBottom ? '' : floatingAdd ? 'md:pb-2' : 'pb-2'
       }`}
     >
       <div className="grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
@@ -101,7 +103,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
         })}
       </div>
 
-      <div className="grid grow shrink-0 auto-rows-fr">
+      <div className={`grid grow shrink-0 auto-rows-fr ${floatingAdd ? 'month-with-add' : ''}`}>
         {Array.from({ length: cells.length / 7 }, (_, row) => {
           const week = cells.slice(row * 7, row * 7 + 7);
           const dates = week.map(cell => cell.iso);
@@ -167,6 +169,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           aria-label={dateLabel}
                           title={holiday || lunar ? dateLabel : undefined}
                           aria-pressed={isSelected}
+                          data-outside-month={!cell.inMonth || undefined}
                           aria-current={isToday ? 'date' : undefined}
                           className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                             isToday

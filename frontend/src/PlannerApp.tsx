@@ -742,6 +742,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const handleResetMembers = () => setActiveMembers({})
 
+  const monthCalendar = activeSection === 'calendar' && viewMode === 'month'
   const monthlyNavigation = viewMode === 'month' || viewMode === 'agenda'
   function jumpDate(iso: string) {
     if (iso < '1900-01-01' || iso > '2999-12-31') {
@@ -1550,8 +1551,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
                 </button>
                 <button type="button" onClick={() => openDayPanel(selectedDate)} aria-label={tr('{0} 일정 및 날짜 라벨 열기', formatMonthDay(selectedDate))}
-                  className="inline-flex min-h-9 items-center gap-1 px-1 font-semibold whitespace-nowrap rounded-full hover:underline">
-                  {formatMonthDay(selectedDate)}
+                  className="inline-flex min-w-0 min-h-9 items-center gap-1 px-1 font-semibold whitespace-nowrap rounded-full hover:underline">
+                  <span className="truncate">{formatMonthDay(selectedDate)}</span>
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
                 </button>
                 <button type="button" aria-label={tr('다음 {0}', period)} onClick={handleNext} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
@@ -1711,6 +1712,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             <div key={viewMode} className="flex-1 flex flex-col min-w-0 min-h-0 animate-view-enter">
               {viewMode === 'month' && (
                 <MonthView
+                  floatingAdd
                   teamMembers={scope === 'team' ? members : undefined}
                   {...calendarProps}
                   onSelectDate={isDesktop ? selectCalendarDate : openDayPanel}
@@ -1731,23 +1733,26 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
 
           <div id="planner-undo-slot" className="shrink-0" />
-          <div className={activeSection === 'calendar' ? 'shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-3' : ''}>
+          <div className={activeSection === 'calendar' ? `shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-3 ${monthCalendar ? 'max-md:contents' : ''}` : ''}>
             {activeSection === 'calendar' && (
-              <BottomCapacityDock
-                selectedDate={selectedDate}
-                summary={selectedDaySummary}
-                dailyCapacity={dailyCapacity}
-                walkAdded={hasWalk}
-                onAcceptSuggestedWalk={quickAddRecovery}
-                onQuickAddRecovery={quickAddRecovery}
-              />
+              <div className={monthCalendar ? 'hidden md:contents' : 'contents'}>
+                <BottomCapacityDock
+                  selectedDate={selectedDate}
+                  summary={selectedDaySummary}
+                  dailyCapacity={dailyCapacity}
+                  walkAdded={hasWalk}
+                  onAcceptSuggestedWalk={quickAddRecovery}
+                  onQuickAddRecovery={quickAddRecovery}
+                />
+              </div>
             )}
             <button
               type="button"
               onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}
               aria-label={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
               className={`md:hidden shrink-0 w-12 h-12 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-lg hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover active:scale-95 transition-transform flex items-center justify-center ${
-                activeSection === 'tasks' ? 'fixed right-4 bottom-5 z-20' : ''
+                monthCalendar ? 'fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20'
+                  : activeSection === 'tasks' ? 'fixed right-4 bottom-5 z-20' : ''
               }`}
             >
               <span className="material-symbols-outlined text-[22px]" aria-hidden="true">

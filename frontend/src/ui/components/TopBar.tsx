@@ -92,6 +92,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   profileInitial = tr('나'),
   notificationSlot,
 }) => {
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [spoonMenuOpen, setSpoonMenuOpen] = useState(false);
   const viewMenuRef = useRef<HTMLDivElement | null>(null);
@@ -146,7 +147,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const nextLabel = tr('다음 {0}', period);
 
   return (
-    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-[568px]:flex-col max-[568px]:h-auto max-[568px]:items-stretch max-[568px]:gap-1 max-[568px]:px-2 max-[568px]:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
+    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-md:flex-col max-md:h-auto max-md:items-stretch max-md:gap-1 max-md:px-2 max-md:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
       <div className="flex items-center gap-2 lg:gap-gutter-md min-w-0">
         <button
           type="button"
@@ -192,9 +193,22 @@ export const TopBar: React.FC<TopBarProps> = ({
             </span>
           </div>
         )}
+        <button
+          type="button"
+          className="md:hidden ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-light-surface-container dark:bg-dark-surface-container"
+          aria-label={tr('더 보기')}
+          aria-expanded={actionsOpen}
+          aria-controls="planner-actions"
+          onClick={() => {
+            setViewMenuOpen(false);
+            setActionsOpen(!actionsOpen);
+          }}
+        >
+          <span className="material-symbols-outlined" aria-hidden="true">{actionsOpen ? 'expand_less' : 'more_horiz'}</span>
+        </button>
       </div>
 
-      <div className="flex items-center gap-1 lg:gap-gutter-sm shrink-0 max-[568px]:justify-between max-[568px]:gap-0.5">
+      <div id="planner-actions" className={`flex items-center gap-1 lg:gap-gutter-sm shrink-0 max-md:flex-wrap max-md:justify-between max-md:gap-1 ${actionsOpen ? '' : 'max-md:hidden'}`}>
         {activeSection === 'calendar' && (
           <button
             type="button"
@@ -431,7 +445,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             role="menu"
             aria-label={tr('캘린더 보기 선택')}
             aria-hidden={!viewMenuOpen}
-            className={`absolute right-0 max-[568px]:right-auto max-[568px]:left-0 mt-1.5 w-36 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+            className={`absolute right-0 max-md:right-auto max-md:left-0 mt-1.5 w-36 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               viewMenuOpen
                 ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
                 : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'

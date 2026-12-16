@@ -86,3 +86,17 @@
   flex-shrink: 0;
   font-size: 0.625rem;
 }
+
+@media (width < 48rem) {
+  .month-with-add {
+    display: flex;
+    flex-direction: column;
+  }
+  .month-with-add > .month-week { flex: 1 0 106px; }
+  /* Extend the cell borders below the last events, behind the floating button. */
+  .month-with-add > .month-week:last-child {
+    flex-basis: calc(106px + 4.5rem + env(safe-area-inset-bottom));
+  }
+  .month-cell button[data-outside-month]:not([aria-current]) { color: #60666d; }
+  .dark .month-cell button[data-outside-month]:not([aria-current]) { color: #bcc2ca; }
+}
