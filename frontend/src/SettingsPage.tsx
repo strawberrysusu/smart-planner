@@ -31,6 +31,7 @@ type Props = {
 }
 
 type SettingsMenuProps = Props & {
+  plannerOptions?: ReactNode
   onLogout: () => void
   vocaUrl: string
   variant?: 'page' | 'modal'
@@ -103,7 +104,7 @@ function SettingsModalShell({
   )
 }
 
-function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
+function SettingsPage({ plannerOptions, onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
   const direct = initialView === 'account'
   const [localSection, setLocalSection] = useState<'menu' | 'account' | 'interview'>(initialView)
   const [proof, setProof] = useState<'verify' | 'expired' | 'verified'>(() => hasSettingsProof() ? 'verified' : 'verify')
@@ -189,6 +190,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
         </header>
       )}
 
+      {plannerOptions}
       <CalendarPreferences />
 
       <h2 id="account-title" className={SETTINGS_GROUP_TITLE}>

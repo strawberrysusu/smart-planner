@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { VIEW_LABELS } from '../data/calendarViews';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type MemberConfig, type MemberId, type ViewMode } from '../types/calendar';
 import { formatSpoonCount } from '../utils/calendarUtils';
+import { MobileMonthPicker } from './MobileMonthPicker';
 import { MonthNavigation } from './MonthNavigation';
 import { PentaskHomeButton } from './PentaskLogo';
 import { tr, trRich } from '../../i18n';
@@ -14,6 +16,7 @@ interface TopBarProps {
   viewMode: ViewMode;
   onViewModeChange: (mode: ViewMode) => void;
   mobileDrawerOpen: boolean;
+  mobileCalendar?: { showHolidays: boolean };
   featurePanelOpen?: boolean;
   menuButton: React.Ref<HTMLButtonElement>;
   onToggleMenu: () => void;
@@ -46,13 +49,6 @@ interface TopBarProps {
   notificationSlot?: React.ReactNode;
 }
 
-const VIEW_LABELS: Record<ViewMode, { label: string; shortcut: string; icon: string }> = {
-  day: { label: '일간', shortcut: 'D', icon: 'view_day' },
-  week: { label: '주간', shortcut: 'W', icon: 'calendar_view_week' },
-  month: { label: '월간', shortcut: 'M', icon: 'calendar_view_month' },
-  agenda: { label: '목록', shortcut: 'A', icon: 'format_list_bulleted' },
-};
-
 export const TopBar: React.FC<TopBarProps> = ({
   activeSection,
   onChangeSection,
@@ -61,6 +57,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   viewMode,
   onViewModeChange,
   mobileDrawerOpen,
+  mobileCalendar,
   featurePanelOpen = false,
   menuButton,
   onToggleMenu,
@@ -92,7 +89,6 @@ export const TopBar: React.FC<TopBarProps> = ({
   profileInitial = tr('나'),
   notificationSlot,
 }) => {
-  const [actionsOpen, setActionsOpen] = useState(false);
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [spoonMenuOpen, setSpoonMenuOpen] = useState(false);
   const viewMenuRef = useRef<HTMLDivElement | null>(null);
@@ -142,83 +138,13 @@ export const TopBar: React.FC<TopBarProps> = ({
       tr('여유로운 페이스입니다. 중요 업무를 더 배정하거나 현재처럼 회복 중심으로 보낼 수 있습니다.');
   }
 
-  const period = viewMode === 'day' ? tr('날') : viewMode === 'week' ? tr('주') : tr('달');
+  const period = viewMode === 'day' ? tr('날') : viewMode === 'week' ? tr('주') : viewMode === '2day' || viewMode === '3day' ? tr(VIEW_LABELS[viewMode].label) : tr('달');
   const prevLabel = tr('이전 {0}', period);
   const nextLabel = tr('다음 {0}', period);
 
-  return (
-    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-md:flex-col max-md:h-auto max-md:items-stretch max-md:gap-1 max-md:px-2 max-md:py-1.5 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
-      <div className="flex items-center gap-2 lg:gap-gutter-md min-w-0">
-        <button
-          type="button"
-          ref={menuButton}
-          onClick={onToggleMenu}
-          aria-label={menuLabel}
-          title={menuLabel}
-          aria-expanded={menuExpanded}
-          aria-controls={menuControls}
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
-        >
-          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-            menu
-          </span>
-        </button>
-
-        <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm shrink-0">
-          <PentaskHomeButton activeSection={activeSection} onClick={onHome} />
-          {activeSection === 'tasks' && <h1 className="lg:hidden font-headline text-title-md md:text-headline-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">{tr('할 일')}</h1>}
-        </div>
-
-        {activeSection === 'calendar' ? (
-          <MonthNavigation
-            selectedDate={selectedDate}
-            onToday={onToday}
-            onPrev={onPrev}
-            onNext={onNext}
-            onJumpDate={onJumpDate}
-            prevLabel={prevLabel}
-            nextLabel={nextLabel}
-            onOpen={() => {
-              setViewMenuOpen(false);
-              setSpoonMenuOpen(false);
-            }}
-          />
-        ) : (
-          <div className="hidden lg:flex items-center gap-2 pl-gutter-xs">
-            <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
-              {tr('할 일')}
-            </h1>
-            <span className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap">
-              {tr('· {0} / {1} 완료', taskCompletedCount, taskTotalCount)}
-            </span>
-          </div>
-        )}
-        <button
-          type="button"
-          className="md:hidden ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-light-surface-container dark:bg-dark-surface-container"
-          aria-label={tr('더 보기')}
-          aria-expanded={actionsOpen}
-          aria-controls="planner-actions"
-          onClick={() => {
-            setViewMenuOpen(false);
-            setActionsOpen(!actionsOpen);
-          }}
-        >
-          <span className="material-symbols-outlined" aria-hidden="true">{actionsOpen ? 'expand_less' : 'more_horiz'}</span>
-        </button>
-      </div>
-
-      <div id="planner-actions" className={`flex items-center gap-1 lg:gap-gutter-sm shrink-0 max-md:flex-wrap max-md:justify-between max-md:gap-1 ${actionsOpen ? '' : 'max-md:hidden'}`}>
-        {activeSection === 'calendar' && (
-          <button
-            type="button"
-            onClick={onToday}
-            className="md:hidden inline-flex items-center justify-center px-2.5 max-[360px]:px-1.5 min-h-[34px] rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm hover:bg-light-surface-container-low transition-colors whitespace-nowrap shrink-0"
-          >
-            {tr('Today')}
-          </button>
-        )}
-
+  function renderActions() {
+    return (
+      <div className="hidden md:contents">
         <div ref={spoonMenuRef} className="relative hidden xl:block shrink-0">
           <button
             type="button"
@@ -451,7 +377,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
             }`}
           >
-            {(Object.keys(VIEW_LABELS) as ViewMode[]).map((mode) => {
+            {(['day', 'week', 'month', 'schedule'] as const).map((mode) => {
               const selected = viewMode === mode && activeSection === 'calendar';
               return (
                 <button
@@ -534,28 +460,88 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="hidden md:inline">{tr('할 일')}</span>
           </button>
         </div>
+      </div>
+    );
+  }
+
+  return (
+    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-md:px-2 max-md:gap-1 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
+      <div className="flex items-center gap-2 max-md:gap-0 lg:gap-gutter-md shrink-0">
+        <button
+          type="button"
+          ref={menuButton}
+          onClick={onToggleMenu}
+          aria-label={menuLabel}
+          title={menuLabel}
+          aria-expanded={menuExpanded}
+          aria-controls={menuControls}
+          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
+        >
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            menu
+          </span>
+        </button>
+
+        <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm shrink-0">
+          <div className="hidden md:contents"><PentaskHomeButton activeSection={activeSection} onClick={onHome} /></div>
+          {activeSection === 'tasks' && <h1 className="lg:hidden font-headline text-title-md md:text-headline-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">{tr('할 일')}</h1>}
+        </div>
+
+        {activeSection === 'calendar' && mobileCalendar ? (
+          <MobileMonthPicker selectedDate={selectedDate} showHolidays={mobileCalendar.showHolidays}
+            viewMode={viewMode} onJumpDate={onJumpDate} onToday={onToday} />
+        ) : activeSection === 'calendar' ? (
+          <MonthNavigation
+            selectedDate={selectedDate}
+            onToday={onToday}
+            onPrev={onPrev}
+            onNext={onNext}
+            onJumpDate={onJumpDate}
+            prevLabel={prevLabel}
+            nextLabel={nextLabel}
+            onOpen={() => {
+              setViewMenuOpen(false);
+              setSpoonMenuOpen(false);
+            }}
+          />
+        ) : (
+          <div className="hidden lg:flex items-center gap-2 pl-gutter-xs">
+            <h1 className="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">
+              {tr('할 일')}
+            </h1>
+            <span className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap">
+              {tr('· {0} / {1} 완료', taskCompletedCount, taskTotalCount)}
+            </span>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 md:gap-1 lg:gap-gutter-sm min-w-0">
+        {renderActions()}
 
         <button
           type="button"
           onClick={onOpenSearch}
           aria-label={tr('일정 및 할 일 검색')}
           title={tr('검색 (⌘K)')}
-          className="inline-flex items-center justify-center w-8 h-8 md:w-9 md:h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
+          className="inline-flex items-center justify-center size-11 md:size-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
         >
-          <span className="material-symbols-outlined text-[18px] md:text-[20px]" aria-hidden="true">
+          <span className="material-symbols-outlined text-[22px] md:text-[20px]" aria-hidden="true">
             search
           </span>
         </button>
 
         {notificationSlot && (
-          <span className="topbar-bell relative inline-flex shrink-0">{notificationSlot}</span>
+          <div className="hidden md:contents">
+            <span className="topbar-bell relative inline-flex shrink-0">{notificationSlot}</span>
+          </div>
         )}
 
         <button
           type="button"
           onClick={onToggleTheme}
           aria-label={isDark ? tr('라이트 모드로 전환') : tr('다크 모드로 전환')}
-          className="hidden sm:inline-flex items-center justify-center w-8 h-8 md:w-9 md:h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change shrink-0"
+          className="hidden md:inline-flex items-center justify-center w-8 h-8 md:w-9 md:h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change shrink-0"
         >
           <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
             {isDark ? 'light_mode' : 'dark_mode'}
@@ -566,7 +552,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenProfile}
           aria-label={tr('설정 및 프로필')}
-          className="w-8 h-8 md:w-9 md:h-9 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center font-label text-label-sm md:text-label-md hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors duration-state-change shrink-0"
+          className="size-9 shrink-0 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-center font-label text-label-sm md:text-label-md hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors duration-state-change shrink-0"
         >
           {profileInitial}
         </button>

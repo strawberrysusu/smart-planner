@@ -14,7 +14,7 @@ type Props = {
 }
 
 export function CalendarBands({ dates, bands, selectedEventId, quickMenu, onSelectEvent }: Props) {
-  return <div className="calendar-bands">
+  return <div className="calendar-bands" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}>
     {bands.map(({ event, first, last, lane, fromPrevious, intoNext }) => {
       const color = getEventColorClasses(event).chip
       const avatar = getPrimaryMemberConfig(event)?.avatarText

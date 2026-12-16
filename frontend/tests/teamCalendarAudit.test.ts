@@ -102,3 +102,35 @@ test('팀 월간에서 주간으로 전환해도 1월 일정은 보이되 12월 
     assert.match(find('section[aria-label="일정 구분"]').textContent, /2개/)
   }
 })
+
+test('모바일 2일·3일 보기는 연말부터 다음 달 일정을 표시하고 스케줄로 돌아간다', async () => {
+  win.happyDOM.setInnerWidth(390)
+  try {
+    await render('2026-12-31')
+    const pick = async (label: string) => {
+      await click(find('header button[aria-label="메뉴 열기"]'))
+      await click(find('#planner-drawer nav[aria-label="캘린더 보기 방식"] button', label))
+      const deadline = Date.now() + 5000
+      while (doc.querySelector('[data-loading-screen]') && Date.now() < deadline) {
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+      }
+    }
+    for (const count of [2, 3]) {
+      await pick(`${count}일`)
+      const grid = find(`main [aria-label="${count}일 시간표"]`)
+      const dates = [...grid.querySelectorAll('button[aria-pressed]')].map(b => b.getAttribute('aria-label'))
+      assert.equal(dates.length, count)
+      assert.match(dates[0]!, /^2026년 12월 31일/)
+      assert.match(dates[1]!, /^2027년 1월 1일/)
+      if (count === 3) assert.match(dates[2]!, /^2027년 1월 2일/)
+      assert.ok(grid.textContent.includes(single.title))
+      assert.ok(grid.querySelector('.calendar-bands')?.getAttribute('style')?.includes(`repeat(${count},`))
+      assert.equal(win.location.search, `?${count}day=2026-12-31`)
+    }
+    await pick('스케줄')
+    assert.ok(find('main section[aria-label*="스케줄"]').textContent.includes(span.title))
+    assert.equal(win.location.search, '?schedule=2026-12-31')
+  } finally {
+    await act(async () => win.happyDOM.setInnerWidth(1024))
+  }
+})

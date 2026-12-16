@@ -137,8 +137,9 @@ class SignupVerificationApiTests {
         assertThat(subject).contains("회원가입 인증번호");
         assertThat(text).contains("인증번호: " + code).contains("회원가입").contains("10분");
         assertThat(html).contains("<!DOCTYPE html>", "<html lang=\"ko\">", "background:#F4F7F6",
-                "border-radius:24px", "font-size:36px", "letter-spacing:10px", code, "회원가입", "10분", "최대 5회")
-                .doesNotContain("<script", "<img", "http://", "https://");
+                "border-radius:24px", "font-size:36px", "letter-spacing:10px", code, "회원가입", "10분", "최대 5회",
+                "src=\"cid:pentask-icon\"", "alt=\"pentask\"")
+                .doesNotContain("<script", "http://", "https://", ">p</td>");
 
         // 확인 전에는 계정이 없어 비밀번호 로그인도, 틀린 코드도 계정을 만들지 못한다.
         login(email).andExpect(status().isUnauthorized());

@@ -65,11 +65,11 @@ export function weekdayClass(column: number, start: WeekStartDay, saturdayBlue: 
   return day === 0 || day === 6 ? 'kr-red-date' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant';
 }
 
-export function getMonthGridDates(year: number, monthIndex0: number, weekStartsOn: WeekStartDay = 'sunday'): { iso: string; inMonth: boolean; dayNum: number }[] {
+export function getMonthGridDates(year: number, monthIndex0: number, weekStartsOn: WeekStartDay = 'sunday', minimumWeeks: 5 | 6 = 5): { iso: string; inMonth: boolean; dayNum: number }[] {
   const firstDay = new Date(year, monthIndex0, 1);
   const startOffset = (firstDay.getDay() - weekStartOffset(weekStartsOn) + 7) % 7;
   const lastDay = new Date(year, monthIndex0 + 1, 0).getDate();
-  const totalCells = startOffset + lastDay <= 35 ? 35 : 42;
+  const totalCells = minimumWeeks === 6 || startOffset + lastDay > 35 ? 42 : 35;
 
   const gridStart = new Date(year, monthIndex0, 1 - startOffset);
   return Array.from({ length: totalCells }, (_, i) => {
@@ -86,6 +86,12 @@ export function getMonthGridDates(year: number, monthIndex0: number, weekStartsO
 export function formatYearMonth(iso: string): string {
   const d = parseIsoDate(iso);
   return tr('{0}년 {1}월', d.getFullYear(), d.getMonth() + 1);
+}
+
+export function formatMonthName(iso: string): string {
+  const d = parseIsoDate(iso);
+  return new Intl.DateTimeFormat(currentLanguage(), { month: 'long', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)));
 }
 
 export function formatMonthDay(iso: string): string {

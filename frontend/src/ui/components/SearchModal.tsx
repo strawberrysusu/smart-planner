@@ -22,6 +22,7 @@ type SearchPage = { items: SearchHit[]; hasNext: boolean };
 
 interface SearchModalProps {
   isOpen: boolean;
+  mobile?: boolean;
   activeSection: AppSection;
   calendarScope: CalendarScope;
   calendarYear: string;
@@ -46,6 +47,7 @@ export function SearchModal(props: SearchModalProps) {
 }
 
 const OpenSearch: React.FC<SearchModalProps> = ({
+  mobile = false,
   activeSection,
   calendarScope,
   calendarYear,
@@ -80,7 +82,8 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   if (from) params.set('from', from);
   if (to) params.set('to', to);
   const endpoint = '/api/calendar/search?' + params.toString();
-  const wantsEvents = scope !== 'tasks' && period === 'global';
+  const showResults = !mobile || term.length > 0;
+  const wantsEvents = showResults && scope !== 'tasks' && period === 'global';
   const monthly = useMemo(() => {
     if (period !== 'month' || scope === 'tasks') return [];
     const q = term.toLowerCase();
@@ -160,22 +163,26 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-start justify-center p-4 pt-12 md:pt-20 animate-backdrop-enter"
+      className={mobile ? 'dark fixed inset-0 z-50 bg-[#202124] text-white scheme-dark' : "fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-start justify-center p-4 pt-12 md:pt-20 animate-backdrop-enter"}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-label={tr('캘린더, 일정 및 할 일 검색')}
-        className="w-full max-w-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[78vh] animate-modal-enter"
+        className={mobile ? 'flex h-dvh w-full flex-col overflow-hidden' : "w-full max-w-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[78vh] animate-modal-enter"}
       >
-        <div className="px-4 py-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
-          <span
-            className="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary shrink-0"
-            aria-hidden="true"
-          >
-            search
-          </span>
+        <div className={mobile ? 'flex shrink-0 items-center gap-3 bg-[#303134] px-4 py-3' : "px-4 py-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low"}>
+          {mobile ? (
+            <button type="button" onClick={onClose} aria-label={tr('검색 닫기')}
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-inset ring-white/10">
+              <span className="material-symbols-outlined text-[28px]" aria-hidden="true">chevron_left</span>
+            </button>
+          ) : (
+            <span className="material-symbols-outlined text-[20px] text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">
+              search
+            </span>
+          )}
           <input
             ref={inputRef}
             type="search"
@@ -183,13 +190,14 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             maxLength={100}
             aria-label={tr('검색어')}
             onChange={(e) => { setQuery(e.target.value); setPage(0); onQueryChange?.(e.target.value); }}
-            placeholder={tr('제목·메모·장소 또는 날짜 (예: 2027-03-15)')}
-            className="flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"
+            placeholder={mobile ? 'Search' : tr('제목·메모·장소 또는 날짜 (예: 2027-03-15)')}
+            enterKeyHint="search"
+            className={mobile ? 'min-w-0 flex-1 bg-transparent text-xl text-white caret-white placeholder:text-[#bdc1c6] focus:outline-none' : "flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"}
           />
           {query && (
             <button
               type="button"
-              onClick={() => { setQuery(''); setPage(0); onQueryChange?.(''); }}
+              onClick={() => { setQuery(''); setPage(0); onQueryChange?.(''); inputRef.current?.focus(); }}
               aria-label={tr('검색어 지우기')}
               className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
             >
@@ -198,16 +206,17 @@ const OpenSearch: React.FC<SearchModalProps> = ({
               </span>
             </button>
           )}
-          <button
+          {!mobile && <button
             type="button"
             onClick={onClose}
             aria-label={tr('검색 닫기')}
             className="px-2.5 py-1 rounded border border-light-outline-variant dark:border-dark-outline-variant font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
           >
             ESC
-          </button>
+          </button>}
         </div>
 
+        {showResults && <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'contents'}>
         <div className="px-4 py-2.5 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex items-center justify-between gap-2 overflow-x-auto bg-light-surface dark:bg-dark-surface">
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container shrink-0">
             {(
@@ -410,6 +419,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             <button type="button" className="disabled:opacity-40" disabled={!response?.data?.hasNext} onClick={() => setPage(p => p + 1)}>{tr('다음')}</button>
           </nav>
         )}
+        </div>}
       </div>
     </div>
   );

@@ -14,7 +14,6 @@
 .calendar-bands {
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(7,minmax(0,1fr));
   grid-auto-rows: 28px;
   row-gap: 3px;
   pointer-events: none;
@@ -132,15 +131,23 @@
 
 @media (width < 48rem) {
   .month-with-add {
+    container: month-grid / size;
     display: flex;
     flex-direction: column;
+    flex: 1 0 0;
+    min-height: 0;
   }
   .month-with-add > .month-week { flex: 1 0 var(--month-row); }
   .month-with-add > .month-week:last-child {
     --add-space: calc(4.5rem + env(safe-area-inset-bottom));
-    flex-basis: calc(var(--month-row) + var(--add-space));
   }
-  .month-with-add > .month-week:last-child > .month-cell { padding-bottom: var(--add-space); }
+  /* Only the optional sixth week can collapse. Keep the meter above the add button. */
+  @container month-grid (height < 696px) {
+    .month-week[data-extra-week] { display: none; }
+    .month-week:has(+ [data-extra-week]) { --add-space: calc(4.5rem + env(safe-area-inset-bottom)); }
+  }
+  .month-with-add > .month-week { flex-basis: calc(var(--month-row) + var(--add-space, 0px)); }
+  .month-with-add > .month-week > .month-cell { padding-bottom: var(--add-space, 0px); }
   .month-cell button[data-outside-month]:not([aria-current]) { color: #60666d; }
   .dark .month-cell button[data-outside-month]:not([aria-current]) { color: #bcc2ca; }
 }
