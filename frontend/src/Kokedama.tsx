@@ -114,7 +114,7 @@ const ACCESSORIES: Record<AccessoryItem, ReactNode> = {
     </g>
   ),
   MUSHROOM: (
-    <g transform="translate(12 28) scale(.85)">
+    <g transform="translate(12 42) scale(.85)">
       <path d="M128 184c-1-9 0-15 1-21h11c1 6 2 12 1 21z" fill="#f6ead6" />
       <path d="M114 165c0-15 9-24 21-24s21 9 21 24c-12 4-30 4-42 0z" fill="#d9574a" />
       <circle cx="127" cy="154" r="3.6" fill="#fff6ea" />
@@ -175,9 +175,9 @@ const ACCESSORIES: Record<AccessoryItem, ReactNode> = {
   ),
   HOUSE: (
     <g transform="translate(7 68) scale(.65)">
-      <path d="M78 186v-32h44v32z" fill="#f3e3c8" />
+      <path d="M78 186v-28l22-18 22 18v28z" fill="#f3e3c8" />
       <path d="M70 157l30-25 30 25-5 5-25-20-25 20z" fill="#a9573f" />
-      <path d="M112 135v-9h7v15z" fill="#8c4633" />
+      <path d="M112 143v-17h7v23z" fill="#8c4633" />
       <path d="M94 186v-15a6 6 0 0 1 12 0v15z" fill="#7a5433" />
       <circle cx="103.5" cy="178" r="1.2" fill="#f0c75a" />
       <rect x="82" y="162" width="9" height="9" rx="1.5" fill="#ffd978" />
