@@ -7,8 +7,9 @@ import Kokedama from './Kokedama'
 import { ACCESSORY_NAMES, describe } from './kokedamaNames'
 import { pendingRequest, type PendingRequest } from './requestIds'
 import BackLink from './ui/components/BackLink'
+import { MossIcon } from './ui/components/MossIcon'
 import { tr } from './i18n'
-import { ChestPicture, ItemPicture, SpoonPicture, TAB_ICONS } from './shopPictures'
+import { CalendarPicture, ChestPicture, ItemPicture, SpoonPicture, TAB_ICONS } from './shopPictures'
 import './ShopPage.css'
 import type { AccessoryItem, Shop, ShopItem, SpoonStatus } from './types'
 
@@ -186,7 +187,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
               <div className="shop-storage" ref={storage}>
                 <button
                   type="button"
-                  className="shop-storage-button"
+                  className="shop-icon-button shop-storage-button"
                   aria-label={tr('보관함 열기 ({0}개)', ownedCount)}
                   title={tr('보관함##상점')}
                   aria-expanded={storageOpen}
@@ -221,11 +222,11 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
               </p>
             </div>
           )}
-          <button type="button" className="btn-secondary" onClick={onOpenKokedama}>
-            {tr('이끼풀')}
+          <button type="button" className="shop-icon-button" aria-label={tr('이끼풀')} title={tr('이끼풀')} onClick={onOpenKokedama}>
+            <MossIcon />
           </button>
-          <button type="button" className="btn-secondary" onClick={onOpenCalendar}>
-            {tr('캘린더')}
+          <button type="button" className="shop-icon-button" aria-label={tr('캘린더')} title={tr('캘린더')} onClick={onOpenCalendar}>
+            <CalendarPicture />
           </button>
         </div>
       </div>

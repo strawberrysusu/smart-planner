@@ -30,16 +30,14 @@
   color: #3b2a24;
 }
 
-.shop .back-link,
-.feature-shell .shop .page-head .btn-secondary {
+.shop .back-link {
   color: var(--ink);
   background: var(--paper);
   border: 2px solid var(--ink);
   font-weight: 600;
 }
 
-.shop .back-link:hover,
-.feature-shell .shop .page-head .btn-secondary:hover {
+.shop .back-link:hover {
   background: #fbf8f2;
 }
 
@@ -47,7 +45,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .shop-balance {
@@ -421,7 +419,7 @@
   position: relative;
 }
 
-.shop-storage-button {
+.shop-icon-button {
   position: relative;
   display: grid;
   place-items: center;
@@ -433,12 +431,12 @@
   border-radius: 12px;
 }
 
-.shop-storage-button:hover,
+.shop-icon-button:hover,
 .shop-storage-button[aria-expanded='true'] {
   background: #e9dfca;
 }
 
-.shop-storage-button svg {
+.shop-icon-button svg {
   width: 30px;
   height: 30px;
 }

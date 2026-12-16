@@ -62,6 +62,18 @@ export const ChestPicture = () => (
   </svg>
 )
 
+// 캘린더로 가는 버튼의 아이콘
+export const CalendarPicture = () => (
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <rect x="4" y="6" width="24" height="22" rx="3.5" fill="#fbf8f2" stroke="#49352d" strokeWidth="1.6" />
+    <path d="M4 13V9.5Q4 6 7.5 6H24.5Q28 6 28 9.5V13z" fill="#784436" stroke="#49352d" strokeWidth="1.6" strokeLinejoin="round" />
+    <path d="M10.5 3.5V8.5M21.5 3.5V8.5" stroke="#49352d" strokeWidth="2.2" strokeLinecap="round" />
+    {[9, 14.2, 19.4].flatMap((x) => [16, 21.2].map((y) => (
+      <rect key={`${x} ${y}`} x={x} y={y} width="3.6" height="3.6" rx="1" fill={x === 19.4 && y === 16 ? '#2b5b78' : '#cdbfae'} />
+    )))}
+  </svg>
+)
+
 const icon = (children: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">{children}</svg>
 
 export const TAB_ICONS = {

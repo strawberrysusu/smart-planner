@@ -87,10 +87,10 @@ test('검색을 열고 입력하면 ?search= 로 남고, 사이드 메뉴를 열
   assert.equal(win.location.pathname + win.location.search, before)
 })
 
-test('이끼풀과 상점을 오간 뒤에도 캘린더 버튼을 누르면 바로 캘린더로 간다', async () => {
+test('이끼풀과 상점을 오간 뒤에도 상점의 캘린더 아이콘을 누르면 바로 캘린더로 간다', async () => {
   await render()
   const press = async (text: string) => {
-    const button = [...doc.querySelectorAll<HTMLElement>('.feature-shell button')].find(element => element.textContent === text)
+    const button = [...doc.querySelectorAll<HTMLElement>('.feature-shell button')].find(element => element.textContent === text || element.getAttribute('aria-label') === text)
     assert.ok(button, text)
     await click(button)
   }
@@ -102,13 +102,15 @@ test('이끼풀과 상점을 오간 뒤에도 캘린더 버튼을 누르면 바�
   }
   await click(find('button[aria-label="상점"]'))
   await loaded('상점')
-  await press('이끼풀')
-  await loaded('이끼풀')
   await press('캘린더')
   assert.equal(doc.querySelector('.feature-shell'), null)
   assert.equal(win.location.pathname, '/calendar')
 
   await click(find('button[aria-label="이끼풀"]'))
+  await loaded('이끼풀')
+  await press('상점')
+  await loaded('상점')
+  await press('이끼풀')
   await loaded('이끼풀')
   await press('상점')
   await loaded('상점')
