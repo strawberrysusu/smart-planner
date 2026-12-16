@@ -2,6 +2,12 @@ const ko = {
   title: '본인 확인',
   intro: '이 탭에서만 10분 동안 인증이 유지돼요.',
   expired: '인증 시간이 지났어요. 계속하려면 다시 본인 확인을 해 주세요.',
+  googleHint: '연결한 Google 계정으로 확인하세요.',
+  plannerPassword: '또는 펜타스크 비밀번호',
+  googleLoading: 'Google 버튼을 불러오고 있어요.',
+  googleRetry: 'Google 버튼 다시 불러오기',
+  googleUnavailable: 'Google 버튼을 불러오지 못했어요. 네트워크와 브라우저 설정을 확인해 주세요.',
+  REAUTH_GOOGLE: 'Google 인증을 완료하지 못했어요. 연결한 Google 계정으로 다시 시도해 주세요.',
   password: '현재 비밀번호',
   emailInstead: '이메일 인증번호로 확인하기',
   passwordInstead: '비밀번호로 확인하기',
@@ -31,6 +37,12 @@ const en: typeof ko = {
   title: 'Verify your identity',
   intro: 'Verification lets you open account settings in this tab for 10 minutes.',
   expired: 'Your verification has expired. Verify your identity again to continue.',
+  googleHint: 'Verify with your linked Google Account.',
+  plannerPassword: 'Or enter your pentask password',
+  googleLoading: 'Loading the Google button…',
+  googleRetry: 'Reload the Google button',
+  googleUnavailable: 'The Google button could not load. Check your network and browser settings.',
+  REAUTH_GOOGLE: 'Google verification failed. Try again with your linked Google Account.',
   password: 'Current password',
   emailInstead: 'Use an email code instead',
   passwordInstead: 'Use your password instead',
@@ -60,6 +72,12 @@ const ja: typeof ko = {
   title: '本人確認',
   intro: '確認後10分間は、このタブでのみアカウント設定を開けます。',
   expired: '認証の有効期限が切れました。続けるには、もう一度本人確認をしてください。',
+  googleHint: '連携した Google アカウントで本人確認できます。',
+  plannerPassword: 'または pentask のパスワード',
+  googleLoading: 'Google ボタンを読み込んでいます。',
+  googleRetry: 'Google ボタンを再読み込み',
+  googleUnavailable: 'Google ボタンを読み込めませんでした。ネットワークとブラウザの設定を確認してください。',
+  REAUTH_GOOGLE: 'Google での本人確認ができませんでした。連携した Google アカウントで再度お試しください。',
   password: '現在のパスワード',
   emailInstead: 'メールの認証コードで確認する',
   passwordInstead: 'パスワードで確認する',
@@ -91,6 +109,7 @@ export function reauthError(text: typeof ko, code: string) {
   switch (code) {
     case 'REAUTH_PASSWORD':
     case 'REAUTH_CODE':
+    case 'REAUTH_GOOGLE':
     case 'REAUTH_LIMIT':
     case 'REAUTH_SEND_LIMIT':
     case 'REAUTH_MAIL':

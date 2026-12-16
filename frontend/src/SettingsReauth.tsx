@@ -1,12 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { api } from './api'
+import SettingsGoogleButton from './SettingsGoogleButton'
 import { saveSettingsProof } from './settingsProof'
 import { useSettingsPreferences } from './settingsPreferences'
 import { reauthError, reauthText } from './SettingsReauthText'
 import './SettingsReauth.css'
 
 type Props = { onSuccess: () => void; onCancel: () => void; expired?: boolean }
-type Methods = { emailAllowed: boolean; mailAvailable: boolean }
+type Methods = { emailAllowed: boolean; mailAvailable: boolean; googleClientId?: string }
 type Proof = { token: string; ttlMs: number }
 
 export default function SettingsReauth({ onSuccess, onCancel, expired = false }: Props) {
@@ -15,6 +16,8 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const generation = useRef(0)
+  const [googleKey, setGoogleKey] = useState<number | null>(0)
   const [attempt, setAttempt] = useState(0)
   const [methods, setMethods] = useState<Methods | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -24,6 +27,7 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
   const [error, setError] = useState('')
   const [sentAt, setSentAt] = useState(0)
   const [wait, setWait] = useState(0)
+  const googleClientId = methods?.googleClientId
 
   useLayoutEffect(() => {
     const el = dialog.current!
@@ -37,14 +41,18 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
 
   useEffect(() => {
     function hide() {
-      // 문서를 떠나는 도중 history.back()을 다시 호출하지 않아요.
+      generation.current++
+      setGoogleKey(null)
       dialog.current?.close()
       setBusy(null)
       setValue('')
       if (input.current) input.current.value = ''
     }
     function show(event: PageTransitionEvent) {
-      if (event.persisted && !dialog.current?.open) dialog.current?.showModal()
+      if (event.persisted && !dialog.current?.open) {
+        dialog.current?.showModal()
+        setGoogleKey(generation.current)
+      }
     }
     window.addEventListener('pagehide', hide)
     window.addEventListener('pageshow', show)
@@ -75,16 +83,18 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
   }, [sentAt])
 
   function cancel() {
+    generation.current++
     dialog.current?.close()
     onCancel()
   }
 
   async function sendCode() {
     if (busy || wait || !methods?.emailAllowed || !methods.mailAvailable) return
+    const current = generation.current
     setBusy('send')
     setError('')
     const result = await api<null>('POST', '/api/reauth/email', {})
-    if (!dialog.current?.open) return
+    if (current !== generation.current || !dialog.current?.open) return
     setBusy(null)
     if (!result.ok) {
       setError(reauthError(t, result.code))
@@ -95,7 +105,7 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
     setValue('')
   }
 
-  async function verify(event: FormEvent<HTMLFormElement>) {
+  function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
     if (email ? !/^\d{6}$/.test(value) : !value) {
@@ -103,12 +113,18 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
       input.current?.focus()
       return
     }
+    void submit(email ? { code: value } : { password: value })
+  }
+
+  async function submit(body: { password: string } | { code: string } | { credential: string; preparedNonce: string }) {
+    if (busy || !dialog.current?.open) return
+    const current = generation.current
     setBusy('verify')
     setError('')
-    const result = await api<Proof>('POST', '/api/reauth', email ? { code: value } : { password: value })
-    if (!dialog.current?.open) return
+    const result = await api<Proof>('POST', '/api/reauth', body)
+    if (current !== generation.current || !dialog.current?.open) return
     const proof = result.data
-    if (result.ok && proof?.token && Number.isFinite(proof.ttlMs) && proof.ttlMs > 0) {
+    if (result.ok && typeof proof?.token === 'string' && proof.token && Number.isFinite(proof.ttlMs) && proof.ttlMs > 0) {
       saveSettingsProof(proof.token, proof.ttlMs)
       onSuccess()
       return
@@ -132,7 +148,9 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
       onKeyDown={event => {
         event.stopPropagation()
         if (event.key === 'Tab') {
-          const controls = event.currentTarget.querySelectorAll<HTMLElement>('input, button:enabled')
+          const controls = event.currentTarget.querySelectorAll<HTMLElement>(
+            'input, button:enabled, iframe:not([tabindex="-1"]), [role=button][tabindex="0"]',
+          )
           const first = controls[0]
           const last = controls[controls.length - 1]
           if (event.target === (event.shiftKey ? first : last)) {
@@ -147,11 +165,15 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
         }
       }}
     >
+      <header>
+        <h2 id={`${id}-title`}>{t.title}</h2>
+        <p id={`${id}-hint`}>{expired ? t.expired : t.intro}</p>
+      </header>
+      {googleClientId && googleKey !== null && !email && !busy && (
+        <SettingsGoogleButton key={googleKey} clientId={googleClientId} t={t}
+          onVerify={(credential, preparedNonce) => void submit({ credential, preparedNonce })} />
+      )}
       <form onSubmit={verify} noValidate>
-        <header>
-          <h2 id={`${id}-title`}>{t.title}</h2>
-          <p id={`${id}-hint`}>{expired ? t.expired : t.intro}</p>
-        </header>
         {email && (
           <div>
             <p role="status">{sentAt ? t.sent : t.emailHint}</p>
@@ -161,7 +183,7 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
           </div>
         )}
         <label>
-          {email ? t.code : t.password}
+          {email ? t.code : googleClientId ? t.plannerPassword : t.password}
           <input
             key={email ? 'code' : 'password'}
             ref={input}
@@ -172,7 +194,7 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
             maxLength={email ? 6 : undefined}
             value={value}
             readOnly={!!busy}
-            aria-invalid={!!error}
+            aria-invalid={!!error && error !== t.REAUTH_GOOGLE}
             aria-describedby={error ? `${id}-error` : undefined}
             onChange={event => {
               setValue(event.target.value)
@@ -196,7 +218,7 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
             setValue('')
             setError('')
           }}>{email ? t.passwordInstead : t.emailInstead}</button>
-        ) : <p role="status">{t.REAUTH_MAIL}</p>)}
+        ) : !googleClientId && <p role="status">{t.REAUTH_MAIL}</p>)}
         <div className="reauth-actions">
           <button type="button" className="btn-secondary" onClick={cancel}>{t.cancel}</button>
           <button type="submit" className="btn-primary" disabled={!!busy}>

@@ -10,7 +10,6 @@
 
 | 지금 할 일 | 필요한 것 | 따라갈 곳 |
 | --- | --- | --- |
-| 프로젝트 발표하기 | 브라우저 | [프로젝트 소개 및 시연](https://smart-planner.duckdns.org/demo)에서 로그인 없이 일정 추가 → 새로고침 → 테이블 구조와 Java 소스 확인 → 초기화 |
 | 한 줄씩 실행해 보기 | 브라우저 | [자바 체험 학습](https://smart-planner.duckdns.org/java-practice.html)을 로그인 없이 열고 ‘공백 3칸’에서 **다음 줄** 누르기 |
 | 버튼 눌러 보기 | 브라우저 | [플래너](https://smart-planner.duckdns.org)에서 로그인하고 **새 일정** 열기. 제목에 공백만 넣었다가 ‘치과 예약’으로 바꿀 때 창 아래 **일정 추가** 버튼이 켜지는지 보기 |
 | 자바 한 파일 실행하기 | JDK 17 | [IntelliJ를 처음 여는 단계부터](docs/team/practice/README.md) · [연습 1 완성본](docs/team/practice/answers/Answer1TitleCheck.java) |
@@ -21,17 +20,11 @@
 
 처음 가입하면 이메일로 로그인한 뒤 상황 하나와 ‘혼자 쓰기’를 고르고 **시작하기**를 눌러요. 버튼 변화만 볼 때는 저장하지 않고 창을 닫아도 돼요.
 
-### 발표용 DB 화면
-
-**설정 → 학습 → 프로젝트 소개 및 시연**에서도 열 수 있어요. 회원·팀·팀원과 처음 두 일정은 예시예요. 직접 추가한 일정은 최대 10건까지 [시연 전용 테이블](src/main/java/com/planner/demo/DemoSchedule.java)에 저장돼요. 같은 브라우저 세션에서만 보이고, 초기화를 누르면 그 세션에서 추가한 일정만 지워요. 처음 조회한 지 30분이 지나면 새 시연으로 시작하고 만료된 행은 1분마다 정리해요.
-
-[테이블 구조](https://smart-planner.duckdns.org/demo#schedules/columns)는 프로젝트의 주요 열과 키를 정리한 자료예요. 실제 회원을 조회하지 않아요. 엔티티를 변경하면 [화면에 표시하는 명세](frontend/src/demo/demoData.ts)도 함께 확인하세요.
-
 ### 코드에서 길을 잃었을 때
 
 1. IntelliJ에서 Shift를 두 번 누르고 [EventModal.tsx](frontend/src/ui/components/EventModal.tsx)를 찾아요. Ctrl+F(맥은 ⌘F)로 `!title.trim()`을 검색해요. 공백만 넣으면 이 조건 때문에 버튼이 꺼져요. 아직 서버에 요청이 가지 않아요. [CalendarController.java](src/main/java/com/planner/calendar/CalendarController.java)에서 `일정 제목을 입력해 주세요`도 찾아보세요. 다른 방식으로 빈 제목이 서버까지 왔을 때를 대비한 두 번째 검사예요.
-2. [SmartPlannerApplication.java](src/main/java/com/planner/SmartPlannerApplication.java)에서 ‘요청 하나가 지나가는 길’을 읽어요. 각 파일 첫 부분에 역할과 예시, 복잡한 조건 바로 옆에 설명을 적었어요.
-3. [기능별 설명 11편](#설명-문서)에서 궁금한 화면을 골라요. 테스트에도 왜 그 상황을 확인하는지 적었어요.
+2. [버튼에서 서버까지](docs/explain/01-request-flow.md)에서 일정 제목이 어떤 파일을 거쳐 저장되는지 따라가요. 파일 이름이 낯설면 [코드 읽는 법](docs/beginner-guide.md#9-코드-읽는-법)을 참고하세요.
+3. [기능별 설명 11편](#설명-문서)에서 궁금한 화면을 골라요. 관련 테스트에서 어떤 값을 넣고 어떤 결과를 기대하는지도 살펴보세요.
 
 > 공용 PC에서는 **이 기기에서 로그인 유지**를 끄고 사용 후 로그아웃하세요. 일정은 계정에 저장돼요. 초대로 들어온 팀원은 서로의 공개 일정을 볼 수 있어요. ‘나만 보기’ 일정은 팀원에게 ‘비공개 일정’으로 보이고, 일정 메모는 공개를 선택한 경우에만 공유해요.
 >

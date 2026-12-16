@@ -1,12 +1,6 @@
-// 이 파일 한눈에 보기: translations/server.ts
-// 서버(자바)가 보내는 안내 문장의 번역표예요. 서버는 언어를 모르고 늘 한국어로 답해서, 화면이 받은 뒤 바꿔요.
-// 왼쪽 글자는 자바 코드의 문장과 똑같아야 해요. 서버 문장을 고치면 여기도 함께 고쳐 주세요.
-// 맞는 줄이 없으면 한국어 안내가 그대로 보여요.
-
 import type { Translation } from '../i18n.ts'
 
 export const SERVER: Record<string, Translation> = {
-  // 회원·로그인
   '이미 가입된 이메일입니다.': ['This email is already registered.', 'すでに登録されているメールアドレスです。'],
   '이메일과 비밀번호를 입력해 주세요.': ['Enter your email and password.', 'メールアドレスとパスワードを入力してください。'],
   '로그인 시도가 너무 많습니다.': ['Too many sign-in attempts.', 'ログインの試行回数が多すぎます。'],
@@ -136,7 +130,6 @@ export const SERVER: Record<string, Translation> = {
     'This overlapped with another request and couldn\'t be processed. Please try again shortly.',
     '他のリクエストと重なり処理できませんでした。しばらくしてからもう一度お試しください。',
   ],
-  // 일정·라벨
   '화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.': [
     'This screen is out of date. Please refresh and try again.',
     '画面が古くなっています。再読み込みしてからもう一度お試しください。',
@@ -212,7 +205,6 @@ export const SERVER: Record<string, Translation> = {
     'The label list has changed. Please refresh and try again.',
     'ラベルの一覧が変わりました。再読み込みしてからもう一度お試しください。',
   ],
-  // 팀 약속·파일·반복·검색·휴지통
   '부재중 여부를 선택해 주세요.': ['Choose whether you\'re away.', '不在かどうかを選んでください。'],
   '조회 조건을 선택해 주세요.': ['Choose the search conditions.', '検索条件を選んでください。'],
   '대상을 찾을 수 없습니다.': ['Not found.', '対象が見つかりません。'],
@@ -286,7 +278,6 @@ export const SERVER: Record<string, Translation> = {
     'The holiday period is invalid. Request up to 20 years between 1900 and 2100.',
     '祝日の期間が正しくありません。1900～2100年の間で20年以内にしてください。',
   ],
-  // 목표·면접·추천·설정·할 일·팀
   '다 했는지 골라 주세요.': ['Choose whether it\'s done.', '達成したかどうかを選んでください。'],
   '목표를 입력해 주세요.': ['Enter a goal.', '目標を入力してください。'],
   '목표는 {0}자 이하여야 합니다.': ['The goal must be {0} characters or fewer.', '目標は{0}文字以内にしてください。'],
@@ -377,7 +368,6 @@ export const SERVER: Record<string, Translation> = {
   ],
   '팀 정보가 바뀌었습니다. 다시 확인해 주세요.': ['The team information has changed. Please check again.', 'チーム情報が変わりました。もう一度確認してください。'],
   '초대 코드를 찾을 수 없습니다.': ['Invite code not found.', '招待コードが見つかりません。'],
-  // 알림
   '이 일정을 찾을 수 없어요.': ['This event was not found.', 'この予定が見つかりません。'],
   '지원하는 알림 시간을 선택해 주세요.': ['Choose a supported reminder time.', '対応している通知時間を選んでください。'],
   '이미 지난 알림 시각이에요. 더 짧은 시간을 선택해 주세요.': [
@@ -421,13 +411,11 @@ export const SERVER: Record<string, Translation> = {
   '장소': ['Place', '場所'],
   '색상': ['Color', '色'],
   '공개 범위': ['Visibility', '公開範囲'],
-  // 로그인
   '비밀번호가 변경되었거나 아이디 연동이 해제되어 로그아웃되었습니다. 다시 로그인해 주세요.': [
     'You were signed out because your password changed or the linked account was removed. Please sign in again.',
     'パスワードが変更されたか、アカウントの連携が解除されたため、ログアウトしました。もう一度ログインしてください。',
   ],
   '플래너 계정으로 다시 로그인해 주세요.': ['Please sign in again with your planner account.', 'プランナーのアカウントでもう一度ログインしてください。'],
-  // 비밀번호 재설정
   '메일 발송이 설정되지 않아 비밀번호 재설정을 사용할 수 없습니다.': [
     'Password reset isn\'t available because email sending isn\'t set up.',
     'メール送信が設定されていないため、パスワードの再設定は使えません。',

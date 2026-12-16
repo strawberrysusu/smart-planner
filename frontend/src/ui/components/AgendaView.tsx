@@ -32,7 +32,6 @@ interface AgendaViewProps {
 const muted = 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
 const action = 'inline-flex min-h-10 items-center justify-center gap-1 rounded-full px-2 @sm:px-3 text-xs font-semibold hover:bg-light-surface-container dark:hover:bg-dark-surface-container'
 
-// 월을 넘어가도 원본 시작일부터 세고, 자정 종료는 마지막으로 실제 점유한 날에 마쳐요.
 function agendaPeriod({ event, date }: EventDaySlice) {
   const last = lastCalendarDay(event)
   if (last <= event.date) return null
@@ -62,7 +61,6 @@ export function AgendaView({
   const firstButton = useRef<HTMLButtonElement>(null)
   const anchorDate = days.find(day => day.iso >= selectedDate)?.iso
 
-  // 선택일에 일정이 없으면 그 뒤 첫 날짜를 보여 줘요. 바깥 페이지나 상세 패널은 스크롤하지 않아요.
   useLayoutEffect(() => {
     if (list.current) list.current.scrollTop = anchor.current?.offsetTop ?? 0
   }, [anchorDate, selectedDate])
@@ -166,7 +164,6 @@ export function AgendaView({
                     const period = agendaPeriod(slice)
                     const continued = iso > event.date
                     const accent = continued && swatches[event.eventColor || event.customLabelColor || '']
-                    // 전달부터 이어진 일정은 이번 달 첫날에도 전체 기간을 한 번 보여 줘요.
                     const showRange = period && (!continued || index === 0)
                     const endTime = period?.part === 'end' && !event.isAllDay && !showRange && tr('{0} 종료', minuteClock(slice.endMinute))
                     const meta = [endTime, status, member?.name].filter(Boolean).join(' · ')

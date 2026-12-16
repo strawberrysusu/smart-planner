@@ -36,7 +36,11 @@ public final class SettingsProof implements HandlerInterceptor {
         HttpSession session = actor.session();
         if (session == null) return null;
         synchronized (session) {
-            if (!current(session, actor)) return null;
+            try {
+                if (!current(session, actor)) return null;
+            } catch (IllegalStateException expiredSession) {
+                return null;
+            }
             Grants grants = session.getAttribute(KEY) instanceof Grants existing ? existing : new Grants();
             long now = clock.millis();
             grants.values().removeIf(a -> a.expiresAt() <= now || a.version() != actor.version());
@@ -71,7 +75,6 @@ public final class SettingsProof implements HandlerInterceptor {
         try {
             if (valid(LoginSession.principal(request), request.getHeader("X-Settings-Proof"))) return true;
         } catch (IllegalStateException expiredSession) {
-            // A concurrent logout also revokes the grant.
         }
         response.setStatus(403);
         response.setContentType("application/json;charset=UTF-8");

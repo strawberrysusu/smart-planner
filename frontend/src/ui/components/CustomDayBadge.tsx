@@ -1,7 +1,6 @@
 import { colorOf } from '../../labelColors';
 import type { Label } from '../../types';
 
-// 짧은 일정 카드의 제목을 가리지 않도록 날짜마다 한 번만 그려요.
 export function CustomDayBadge({ label }: { label: Pick<Label, 'name' | 'color'> }) {
   const { bg, fg } = colorOf(label.color);
   return (

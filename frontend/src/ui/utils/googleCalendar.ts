@@ -28,7 +28,6 @@ function validText(value: string, max: number) {
 
 type CalendarDraft = { url: string; defaultEnd: string | null } | { error: string }
 
-// 새 창을 열거나 데이터를 저장하지 않아요. null이면 Google 추가 자체를 제공하지 않아요.
 export function googleCalendarDraft(input: CalendarEvent, includeAddress = false, zone: TimeZoneId = eventZone(input)): CalendarDraft | null {
   const event = storedEvent(input)
   if (typeof event?.id !== 'string' || !/^s-[1-9]\d*$/.test(event.id) || event.isHoliday
@@ -47,7 +46,6 @@ export function googleCalendarDraft(input: CalendarEvent, includeAddress = false
   let dates: string
   let defaultEnd: string | null = null
   if (isAllDay) {
-    // 플래너는 마지막 날을 포함하지만 Google은 그 다음 날을 종료 경계로 써요.
     const exclusive = new Date(Date.parse(endDate ?? date) + dayMs).toISOString().slice(0, 10)
     dates = `${date}/${exclusive}`.replaceAll('-', '')
   } else {
@@ -56,7 +54,6 @@ export function googleCalendarDraft(input: CalendarEvent, includeAddress = false
     if (endTime === null && (event.sourceEndTime !== null || (endDate != null && endDate !== date))) return invalid
     const start = wallInstant(date, startTime, storageZone)
     if (start === null) return invalid
-    // 명시적인 종료 미정만 1시간으로 채워요. 원본이나 복사할 텍스트는 바꾸지 않아요.
     const last = eventEndDate(event)
     if (!validDate(last)) return invalid
     const end = endTime === null ? start + hourMs : wallInstant(last, endTime, storageZone)

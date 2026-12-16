@@ -1,5 +1,3 @@
-// 서버 할 일(/api/tasks)과 화면 모양 사이를 옮기는 도구(src/ui/data/serverTasks.ts)를 확인한다.
-// 실행: frontend 폴더에서 npm test
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
@@ -16,7 +14,6 @@ import {
 } from '../src/ui/data/serverTasks.ts'
 import type { TaskItem, TaskList } from '../src/ui/types/calendar.ts'
 
-// 테스트용 브라우저 저장소. 테스트마다 새로 만들어 앞 테스트의 값이 섞이지 않게 한다
 function fakeStorage(entries: Record<string, string> = {}) {
   const store = new Map<string, string>(Object.entries(entries))
   const fake = {
@@ -135,9 +132,7 @@ test('브라우저에 남은 예전 할 일을 읽어 서버로 옮길 모양으
     [LEGACY_LISTS_KEY]: JSON.stringify([{ id: 'list-focus', title: '내 업무', color: 'secondary' }]),
     [LEGACY_TASKS_KEY]: JSON.stringify([
       { id: 'task-1', listId: 'list-focus', title: '제안서 정리', dueDate: '2026-12-15', layer: 'collab' },
-      // 목록이 사라진 할 일. 서버에 넣을 수 있도록 목록을 하나 만들어 준다
       { id: 'task-2', listId: 'list-orphan', title: '목록 없는 할 일' },
-      // 제목이 없으면 할 일로 보지 않는다
       { id: 'task-3' },
     ]),
   })
@@ -191,7 +186,6 @@ test('예전 할 일을 서버로 옮길 때 목록을 먼저 넣고, 실패하�
   assert.equal((calls[1].body as { id: string }).id, 'task-1')
   assert.deepEqual(board, { lists, tasks: [] })
 
-  // 목록을 넣지 못하면 할 일은 보내지 않고 null 을 돌려준다
   const stopped: string[] = []
   const failed = await uploadLegacyBoard(
     lists,
@@ -226,7 +220,6 @@ test('보관함 값은 있을 때만 주고받고, 복원할 때는 아예 빼�
   assert.equal(item.archivedAt, 1700000002)
   assert.equal(item.archiveReason, 'overdue')
 
-  // 서버가 낯선 까닭을 보내면 화면에는 까닭을 붙이지 않는다
   assert.equal(toTaskItem({ ...archived, archiveReason: 'somewhere' }).archiveReason, undefined)
 
   const restored = toTaskPayload({ ...item, archivedAt: undefined, archiveReason: undefined })

@@ -11,26 +11,26 @@
 }
 
 .login-preview .lp-panel {
-  background: linear-gradient(160deg, #fff 22%, #f0fbf6 90%);
-  padding: 18px 22px 20px;
+  background: white;
+  padding: 14px 18px 16px;
   border: 1px solid #d9ebe3;
   border-radius: 24px;
   box-shadow: 0 14px 42px #16432d0a;
 }
 
-.login-preview button {
+.login-preview :is(.lp-toggle, .lp-guest, .lp-interactive button) {
   cursor: pointer;
   color: var(--lp-green);
   font-weight: 600;
   border-radius: 10px;
   min-height: 44px;
 }
-.login-preview button:enabled:hover { background: #def3e9; }
+.login-preview :is(.lp-toggle, .lp-guest, .lp-interactive button):enabled:hover { background: #def3e9; }
 .login-preview :focus-visible { outline: 3px solid #167459; outline-offset: 2px; }
 .login-preview .lp-toggle { display: none; }
 .login-preview .lp-month,
 .login-preview .lp-summary,
-.login-preview li,
+.login-preview .lp-agenda li,
 .login-preview .lp-task {
   display: flex;
   align-items: center;
@@ -38,14 +38,7 @@
 }
 .login-preview .lp-month { min-height: 44px; gap: 2px; }
 .login-preview .lp-month strong { margin-right: auto; font-size: 20px; letter-spacing: -.03em; }
-.login-preview .lp-month span {
-  background: #e5f7ed;
-  color: var(--lp-green);
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: 16px;
-}
+
 .login-preview .lp-month button { min-width: 40px; }
 .login-preview .lp-month button[aria-label] { font-size: 24px; }
 .login-preview .lp-grid {
@@ -55,7 +48,7 @@
   margin: 6px 0 14px;
 }
 .login-preview .lp-grid small { font-size: 12px; line-height: 30px; color: var(--lp-muted); }
-.login-preview .lp-grid > :nth-child(7n + 1) { color: #a74948; }
+
 .login-preview .lp-grid button { min-height: 38px; color: inherit; font-weight: 500; }
 .login-preview .lp-day {
   display: block;
@@ -80,7 +73,7 @@
 .login-preview .lp-summary { justify-content: space-between; margin-bottom: 10px; }
 .login-preview .lp-summary span,
 .login-preview .lp-task small { color: var(--lp-muted); font-size: 12px; }
-.login-preview li,
+.login-preview .lp-agenda li,
 .login-preview .lp-task {
   min-height: 40px;
   background: white;
@@ -91,30 +84,30 @@
   overflow-wrap: anywhere;
   font-weight: 600;
 }
-.login-preview li time {
+.login-preview .lp-agenda li time {
   font-size: 13px;
   color: var(--lp-green);
   padding: 0 12px 0 8px;
   border-left: 3px solid #40b58a;
 }
-.login-preview li:nth-child(even) time { color: #564887; border-color: #ae9be5; }
-.login-preview li button { flex: none; min-width: 44px; margin-left: auto; color: #9b4038; font-size: 13px; }
+.login-preview .lp-agenda li:nth-child(even) time { color: #564887; border-color: #ae9be5; }
+.login-preview .lp-agenda li button { flex: none; min-width: 44px; margin-left: auto; color: #9b4038; font-size: 13px; }
 .login-preview .lp-task { min-height: 44px; }
 .login-preview .lp-task:has(:enabled) { cursor: pointer; }
 .login-preview .lp-task small { margin-left: auto; }
 .login-preview .lp-task input { height: 17px; width: 17px; accent-color: var(--lp-green); }
 .login-preview .lp-task input:checked + span { text-decoration: line-through; color: var(--lp-muted); }
-.login-preview form {
+.login-preview .lp-interactive form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   margin: 10px 0;
 }
-.login-preview form input { min-width: 0; width: 100%; font-size: 16px; }
-.login-preview form input[type='text'] { grid-column: 1 / -1; }
-.login-preview form button { padding-inline: 14px; background: #d5f1e5; }
-.login-preview form button:disabled { background: #e5eeea; color: var(--lp-muted); cursor: default; }
-.login-preview p { color: var(--lp-muted); font-size: 12px; margin: 16px 0 8px; text-align: center; }
+.login-preview .lp-interactive form input { min-width: 0; width: 100%; font-size: 16px; }
+.login-preview .lp-interactive form input[type='text'] { grid-column: 1 / -1; }
+.login-preview .lp-interactive form button { padding-inline: 14px; background: #d5f1e5; }
+.login-preview .lp-interactive form button:disabled { background: #e5eeea; color: var(--lp-muted); cursor: default; }
+.login-preview .lp-panel > p { color: var(--lp-muted); font-size: 12px; margin: 16px 0 8px; text-align: center; }
 .login-preview .lp-guest { width: 100%; border: 1px solid #94cdb5; background: #fff; }
 
 @media (max-width: 899px) {
@@ -122,4 +115,34 @@
   .login-preview .lp-panel[data-expanded='false'] { display: none; }
   .login-preview .lp-panel { padding: 12px; border-radius: 18px; }
   .login-preview .lp-month strong { font-size: 17px; }
+}
+
+.login-preview .lp-panel:has(.lp-interactive) { max-width: 480px; margin-inline: auto; }
+.login-preview .lp-grid [data-tone='red'] { color: #ad2637; }
+.login-preview .lp-grid [data-tone='blue'] { color: #1d4ed8; }
+.lp-preview-month { font-size: 1rem; color: var(--color-light-on-surface); }
+.lp-nav { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-bottom: 10px; }
+.lp-example { padding: 4px 10px; background: var(--color-light-surface-container-low); font-size: 12px; border-radius: 999px; }
+.lp-preview-month > :last-child { border: 1px solid var(--color-light-outline-variant); border-radius: 12px; overflow: hidden; }
+.lp-preview-month .month-week { --month-lanes: 2; min-height: 82px; }
+.lp-preview-month .month-week:last-child .month-cell { border-bottom-width: 0; }
+.lp-preview-month[data-lunar='true'] .month-week { --month-heading: 46px; }
+.lp-preview-month .month-cell :focus-visible { outline-offset: -2px; }
+.lp-preview-month .month-more { min-height: 20px; }
+.lp-details { margin-top: 14px; }
+.lp-details ul { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.lp-details li { display: flex; gap: 7px; align-items: center; font-size: 13px; }
+.lp-details li[data-focused='true'] { font-weight: 700; }
+.lp-details li > span:first-child { width: 5px; height: 16px; border-radius: 3px; }
+.lp-details time { font-variant-numeric: tabular-nums; color: var(--lp-muted); }
+.login-preview .lp-details .lp-task { margin-top: 10px; padding: 0; min-height: 28px; border: none; font-size: 13px; }
+@media (max-width: 1050px) {
+  .lp-example { display: none; }
+  .lp-nav > div { gap: 2px; flex-wrap: wrap; min-width: 0; max-width: 100%; }
+  .lp-nav h1 { font-size: 17px; }
+}
+@media (max-width: 767px) {
+  .lp-preview-month .month-week { --month-heading: 32px; --month-lanes: 1; --month-slot: 24px; min-height: 78px; }
+  .lp-preview-month .month-entries { margin-inline: 1px; }
+  .lp-preview-month .month-cell { overflow: hidden; }
 }

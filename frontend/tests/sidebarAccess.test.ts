@@ -1,9 +1,3 @@
-// 이 파일 한눈에 보기: sidebarAccess.test.ts
-// 같은 메뉴라도 컴퓨터에서는 고정한 채 접고, 작은 화면에서는 달력을 덮어 열어요.
-// 숨은 영역의 버튼이 Tab 순서에 남으면 어디에 초점이 있는지 보이지 않은 채 Enter를 누르게 돼요.
-// happy-dom은 실제 브라우저의 Tab 이동을 재현하지 않으므로, 브라우저가 그 영역을 건너뛰게 하는
-// inert 속성과 열기·닫기 직후에 초점을 받은 요소(document.activeElement)를 따로 확인해요.
-
 import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
 import { Window, type HTMLElement } from 'happy-dom'
@@ -22,7 +16,6 @@ const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
 const proof = await vite.ssrLoadModule('/src/settingsProof.ts')
 let root: ReturnType<typeof createRoot>
 
-// 실제 회원 정보와 일정은 읽지 않아요. 팀이 없고 일정도 비어 있는 달력으로 시작해요.
 async function verifyAccount() {
   const password = find('.settings-reauth input[type=password]')
   assert.ok(doc.activeElement === password)
@@ -61,7 +54,6 @@ afterEach(async () => {
   globalThis.fetch = originalFetch
   doc.body.replaceChildren()
   win.localStorage.clear()
-  // 주소에 남은 보기·날짜가 다음 검사의 처음 화면을 바꾸지 않게 기본 주소로 되돌려요.
   win.history.replaceState(null, '', '/')
 })
 after(async () => { await vite.close(); await win.happyDOM.close() })
@@ -72,7 +64,6 @@ function find(selector: string) {
   return element
 }
 
-// closest는 자기 자신부터 바깥쪽 부모로 올라가며 찾아요. 상자 전체가 inert라면 안쪽 링크도 쓸 수 없어요.
 const blocked = (element: HTMLElement) => element.closest('[inert]') !== null
 async function click(element: HTMLElement) {
   await act(async () => { element.click() })
@@ -138,7 +129,6 @@ test('768~895px 세 줄 메뉴 버튼은 덮어 여는 메뉴를 제어한다. E
   assert.equal(blocked(more), true)
   assert.equal(toggle.getAttribute('aria-expanded'), 'false')
 
-  // 메뉴를 펼친 상태에서 창을 키웠다가 줄여도 예전 메뉴가 화면을 가리면 안 돼요.
   await click(toggle)
   await resize(896)
   assert.equal(toggle.getAttribute('aria-label'), '사이드바 접기')
@@ -189,11 +179,9 @@ for (const width of [1280, 916, 390]) {
     assert.match(items[start + 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
     const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + 2 + i]).endsWith(name), name))
-    // 면접 연습·학습 링크·로그아웃은 설정 화면 안에 있어요.
     assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     if (menuButton) await click(menuButton)
 
-    // 오른쪽 위 사용자 아이콘은 계정 설정(계정 및 달력 설정)만 가운데 창으로 바로 열어요.
     const profile = find('header button[aria-label="설정 및 프로필"]')
     await click(profile)
     const profileDialog = find('[role="dialog"][aria-label="프로필과 설정"]')
@@ -211,7 +199,6 @@ for (const width of [1280, 916, 390]) {
     await click(accountDialog.querySelector<HTMLElement>('button[aria-label="닫기"]')!)
 
     proof.clearSettingsProof()
-    // 왼쪽 메뉴의 설정은 기능 창으로 열리고, 뒤로 가기로 원래 메뉴 버튼에 돌아와요.
     if (menuButton) await click(menuButton)
     const opener = menu.querySelector<HTMLElement>('nav[aria-label="더 보기"] button:last-child')
     assert.ok(opener)
@@ -226,6 +213,7 @@ for (const width of [1280, 916, 390]) {
     assert.equal(blocked(find('header')), true)
     assert.equal(blocked(find('main')), true)
 
+    assert.ok(!settingsMenu.querySelector('a[href^="/demo"]'))
     const practice = find('.settings-menu a[href="/java-practice.html"]')
     assert.equal(practice.getAttribute('target'), '_blank')
     assert.equal(practice.getAttribute('rel'), 'noopener noreferrer')
@@ -300,7 +288,6 @@ for (const [width, location] of [[1280, '상단'], [390, '모바일 메뉴']] as
     const selectedDay = 'main button[aria-pressed="true"][aria-label*="년 "]'
     const today = find(selectedDay).getAttribute('aria-label')
 
-    // 오늘로 초기화하는 오류도 잡도록 미니 캘린더에서 다른 날을 먼저 골라요.
     if (opener) await click(opener)
     await click(find(`${opener ? '#planner-drawer' : sidebar} section[aria-label$="미니 캘린더"] button[aria-pressed="false"]`))
     const date = find(selectedDay).getAttribute('aria-label')
@@ -326,7 +313,6 @@ for (const [width, location] of [[1280, '상단'], [390, '모바일 메뉴']] as
 }
 
 test('기기에 저장하지 못한 변경이 있으면 홈 새로고침을 취소할 수 있다', async (t) => {
-  // 이 테스트의 가상 서버는 저장 키를 주지 않으므로 테마 변경도 이 창에만 남아요.
   const reload = t.mock.method(win.location, 'reload', () => {})
   const confirm = t.mock.fn(() => false)
   Object.defineProperty(win, 'confirm', { configurable: true, value: confirm })

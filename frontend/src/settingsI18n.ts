@@ -1,12 +1,3 @@
-// 이 파일 한눈에 보기: settingsI18n.ts
-// 설정 화면에서 고른 언어(ko·en·ja)에 따라 화면에 쓸 단어를 골라 줘요.
-// 나라 이름과 언어 이름은 현재 언어에 맞춰 바꾸고, 옆에 원래 이름을 작게 함께 보여 줘요.
-// 예를 들어 일본은 English에서는 Japan, 한국어에서는 일본, 日本語에서는 日本으로 보여요.
-//
-// [왜 표를 직접 적나요?]
-// Intl.DisplayNames는 브라우저마다 결과가 조금씩 달라요. 설정 화면은 시험에서도 같은 글자를
-// 확인하므로, 세 언어의 이름을 이 파일에 고정해 두면 어느 브라우저에서도 같은 모양이 나와요.
-
 import type {
   AppearanceMode,
   MapApp,
@@ -17,7 +8,6 @@ import type {
   WeekStartDay,
 } from './settingsPreferences'
 
-// 설정 화면에서 함께 쓰는 문장 묶음이에요. 화면 부품은 settingsText(언어)로 한 묶음을 받아요.
 export type SettingsText = {
   backLabel: string
   eyebrow: string
@@ -29,7 +19,6 @@ export type SettingsText = {
   learningGroup: string
   interview: string
   vocabulary: string
-  demo: string
   java: string
   logout: string
   openInNewTab: string
@@ -82,7 +71,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: '학습',
     interview: '면접 연습',
     vocabulary: '일본어 단어 학습',
-    demo: '프로젝트 소개 및 시연',
     java: '자바 체험 학습',
     logout: '로그아웃',
     openInNewTab: '새 탭에서 열기',
@@ -133,7 +121,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: 'Learning',
     interview: 'Interview practice',
     vocabulary: 'Japanese vocabulary',
-    demo: 'Project overview and demo',
     java: 'Java practice',
     logout: 'Log out',
     openInNewTab: 'Open in a new tab',
@@ -184,7 +171,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: '学習',
     interview: '面接練習',
     vocabulary: '日本語単語学習',
-    demo: 'プロジェクト紹介とデモ',
     java: 'Java体験学習',
     logout: 'ログアウト',
     openInNewTab: '新しいタブで開く',
@@ -230,7 +216,6 @@ export function settingsText(language: SettingsLanguage): SettingsText {
   return TEXT[language]
 }
 
-// 국기 그림에 쓰는 나라 코드예요. 언어와 나라가 같은 국기를 써요 (영어 ↔ 미국).
 export type FlagCountry = 'KR' | 'JP' | 'US'
 
 export type FlagChoice<T extends string> = {
@@ -240,7 +225,6 @@ export type FlagChoice<T extends string> = {
   secondary?: string
 }
 
-// 언어 목록: 지금 고른 언어로 이름을 쓰고, 다르면 원래 이름(또는 읽는 법)을 작게 붙여요.
 const LANGUAGE_NAMES: Record<SettingsLanguage, Record<SettingsLanguage, string>> = {
   ko: { ko: '한국어', ja: '일본어', en: '영어' },
   en: { ko: 'Korean', ja: 'Japanese', en: 'English' },
@@ -268,7 +252,6 @@ export function languageChoices(language: SettingsLanguage): FlagChoice<Settings
   })
 }
 
-// 공휴일 나라 목록도 같은 방식이에요. 예: Japan ↔ 일본 ↔ 日本(にほん)
 const HOLIDAY_NAMES: Record<SettingsLanguage, Record<PublicHolidayCountry, string>> = {
   ko: { KR: '대한민국', JP: '일본', US: '미국' },
   en: { KR: 'South Korea', JP: 'Japan', US: 'United States' },
@@ -291,7 +274,6 @@ export function holidayChoices(language: SettingsLanguage): FlagChoice<PublicHol
   })
 }
 
-// 국기가 필요 없는 나머지 드롭다운의 이름표예요.
 export const WEEKDAY_LABELS: Record<SettingsLanguage, Record<WeekStartDay, string>> = {
   ko: {
     sunday: '일요일', monday: '월요일', tuesday: '화요일', wednesday: '수요일',

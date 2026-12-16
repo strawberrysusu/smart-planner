@@ -4,7 +4,6 @@ import { Window, type HTMLElement } from 'happy-dom'
 import { act, createElement as h } from 'react'
 import { createServer } from 'vite'
 
-// 서울과 날짜·시각이 다른 기기에서 실제 달력 컴포넌트를 여러 분 동안 열어 둔 상황을 재현해요.
 process.env.TZ = 'Pacific/Honolulu'
 const win = new Window({ url: 'http://localhost/' })
 const doc = win.document
@@ -40,7 +39,7 @@ const current = () => [...doc.querySelectorAll('[aria-current=date]')].map(b => 
 
 test('서울 23:59에서 자정 경계에 주간 선과 오늘만 이동하고 선택일은 그대로다', async () => {
   await render(h(week, props))
-  assert.equal(line()?.style.top, '1079px') // 06:00부터 23:59까지, 23:30에 잘리지 않음
+  assert.equal(line()?.style.top, '1079px')
   assert.ok(line()?.parentElement?.querySelector('[aria-label*="14일 (월) 오후 11시"]')?.classList.contains('h-[60px]'))
   await act(async () => mock.timers.tick(199))
   assert.match(current()[0]!, /14일/)
