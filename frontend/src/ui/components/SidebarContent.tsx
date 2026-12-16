@@ -164,45 +164,73 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
         </button>
       )}
 
-      <div className="flex flex-col gap-1 shrink-0">
-        <div className="grid grid-cols-2 p-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-          <button
-            type="button"
-            onClick={() => selectCalendar('personal')}
-            aria-pressed={calendarScope === 'personal'}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
-              calendarScope === 'personal'
-                ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-              person
-            </span>
-            {tr('내 달력')}
-          </button>
-          <button
-            type="button"
-            onClick={() => selectCalendar('team')}
-            aria-pressed={calendarScope === 'team'}
-            className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
-              calendarScope === 'team'
-                ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-            }`}
-          >
-            <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-              groups
-            </span>
-            {tr('팀 달력')}
-          </button>
+      {mobileNavigation ? (
+        <div role="group" aria-label={tr('캘린더')} className="flex flex-col shrink-0 border-b border-light-outline-variant dark:border-dark-outline-variant pb-2">
+          {([
+            ['personal', 'person', tr('내 달력')],
+            ['team', 'group', tr('팀 달력')],
+          ] as const).map(([scope, icon, label]) => {
+            const selected = calendarScope === scope;
+            return (
+              <button key={scope} type="button" aria-pressed={selected} onClick={() => selectCalendar(scope)}
+                className={`flex min-h-12 items-center gap-5 rounded-full px-4 py-1 text-left text-base transition-colors ${
+                  selected
+                    ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft font-semibold'
+                    : 'hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                }`}>
+                <span aria-hidden="true" className="material-symbols-outlined text-[22px]">{icon}</span>
+                <span className="min-w-0 flex-1">
+                  {label}
+                  {scope === 'team' && teamName && (
+                    <span className="block truncate text-body-sm font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">{teamName}</span>
+                  )}
+                </span>
+                {selected && <span aria-hidden="true" className="material-symbols-outlined text-[20px]">check</span>}
+              </button>
+            );
+          })}
         </div>
-        {calendarScope === 'team' && teamName && (
-          <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-            {teamName}
-          </p>
-        )}
-      </div>
+      ) : (
+        <div className="flex flex-col gap-1 shrink-0">
+          <div className="grid grid-cols-2 p-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+            <button
+              type="button"
+              onClick={() => selectCalendar('personal')}
+              aria-pressed={calendarScope === 'personal'}
+              className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
+                calendarScope === 'personal'
+                  ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                person
+              </span>
+              {tr('내 달력')}
+            </button>
+            <button
+              type="button"
+              onClick={() => selectCalendar('team')}
+              aria-pressed={calendarScope === 'team'}
+              className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
+                calendarScope === 'team'
+                  ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                groups
+              </span>
+              {tr('팀 달력')}
+            </button>
+          </div>
+          {calendarScope === 'team' && teamName && (
+            <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
+              {teamName}
+            </p>
+          )}
+        </div>
+      )}
 
       <div key={activeSection} className="planner-sidebar-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-gutter-md pr-0.5">
         {onOpenPanel && (
