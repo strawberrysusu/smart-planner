@@ -13,7 +13,6 @@
 .calendar-bands {
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(7,minmax(0,1fr));
   grid-auto-rows: 28px;
   row-gap: 3px;
   pointer-events: none;
@@ -89,13 +88,26 @@
 
 @media (width < 48rem) {
   .month-with-add {
+    container: month-grid / size;
     display: flex;
     flex-direction: column;
+    flex: 1 0 0;
+    min-height: 0;
   }
-  .month-with-add > .month-week { flex: 1 0 106px; }
-  /* Extend the cell borders below the last events, behind the floating button. */
-  .month-with-add > .month-week:last-child {
-    flex-basis: calc(106px + 4.5rem + env(safe-area-inset-bottom));
+  .month-with-add > .month-week {
+    flex: 1 0 0;
+    --last-week-min: calc(106px + env(safe-area-inset-bottom));
+  }
+  /* Reserve button clearance only when the week contains entries. */
+  .month-with-add > .month-week:has(.month-entries > *, .calendar-band) {
+    --last-week-min: calc(106px + 4.5rem + env(safe-area-inset-bottom));
+  }
+  .month-with-add > .month-week:last-child { min-height: var(--last-week-min); }
+
+  /* Only the optional spillover row can collapse below six 106px weeks. */
+  @container month-grid (height < 636px) {
+    .month-week[data-extra-week] { display: none; }
+    .month-week:has(+ [data-extra-week]) { min-height: var(--last-week-min); }
   }
   .month-cell button[data-outside-month]:not([aria-current]) { color: #60666d; }
   .dark .month-cell button[data-outside-month]:not([aria-current]) { color: #bcc2ca; }

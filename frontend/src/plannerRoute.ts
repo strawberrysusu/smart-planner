@@ -11,13 +11,7 @@ export type PlannerRoute = {
 export const CALENDAR_PATH = '/calendar'
 export const TASKS_PATH = '/task/'
 
-const VIEW_PARAM: Record<ViewMode, string> = {
-  day: 'day',
-  week: 'week',
-  month: 'month',
-  agenda: 'agenda',
-}
-const VIEW_ORDER: ViewMode[] = ['day', 'week', 'month', 'agenda']
+export const VIEW_ORDER: readonly ViewMode[] = ['day', '2day', '3day', 'week', 'month', 'schedule']
 
 const DAY_TEXT = /^(\d{4})-(\d{2})-(\d{2})$/
 const MONTH_TEXT = /^(\d{4})-(\d{2})$/
@@ -70,13 +64,16 @@ export function parsePlannerRoute(input: string, today = todayKey()): PlannerRou
   const section: AppSection = path === '/task' || path === '/tasks' ? 'tasks' : 'calendar'
   const params = url.searchParams
 
+  const legacyAgenda = params.get('agenda')
+  if (legacyAgenda !== null && !params.has('schedule')) params.set('schedule', legacyAgenda)
+
   let view = fallback.view
   let date = fallback.date
   for (const mode of VIEW_ORDER) {
     if (!params.has(mode)) continue
     view = mode
     const raw = params.get(mode) ?? ''
-    const resolved = mode === 'month' || mode === 'agenda'
+    const resolved = mode === 'month' || mode === 'schedule'
       ? dayFromMonth(raw, fallback.date)
       : validDay(raw)
     const selected = mode === 'month' ? validDay(params.get('selected')) : null
@@ -95,10 +92,10 @@ export function plannerUrl(route: PlannerRoute, today = todayKey()): string {
   if (route.section === 'calendar') {
     const defaultMonth = route.view === 'month' && route.date === today
     if (!defaultMonth) {
-      const value = route.view === 'month' || route.view === 'agenda'
+      const value = route.view === 'month'
         ? route.date.slice(0, 7)
         : route.date
-      params.set(VIEW_PARAM[route.view], value)
+      params.set(route.view, value)
       if (route.view === 'month') params.set('selected', route.date)
     }
   }

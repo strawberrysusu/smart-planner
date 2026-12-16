@@ -67,7 +67,8 @@ test('일간은 탭 복귀·포커스·페이지 복원·재접속 때 실제 �
   mock.timers.setTime(Date.parse('2026-12-15T02:30:00+09:00'))
   await act(async () => { win.dispatchEvent(new win.Event('focus')) })
   assert.equal(line(), null)
-  assert.match(current()[0]!, /15일/)
+  assert.deepEqual(current(), [])
+  assert.match(doc.querySelector('[aria-pressed=true]')!.getAttribute('aria-label')!, /14일/)
 })
 
 test('월간, 미니 달력, 할 일 마감, 하단 오늘 표시가 새로고침 없이 함께 바뀐다', async () => {
