@@ -196,7 +196,7 @@ test('회복 룰렛은 두 와일드카드를 유지하고 딜러의 선택에�
     onAdd: async (...args: unknown[]) => { saved.push(args); return true } }))
   const sector = (icon: string) => [...doc.querySelectorAll<HTMLElement>('.material-symbols-outlined')]
     .find(el => el.textContent === icon)!.parentElement!
-  const rotation = (el: typeof doc.body.parentElement) => Number(el!.getAttribute('style')!.match(/-?[0-9.]+/)![0])
+  const rotation = (el: typeof doc.body.parentElement) => Number(el!.getAttribute('style')!.match(/rotate\((-?[0-9.]+)deg\)/)![1])
   const nothing = sector('do_not_disturb_on')
   assert.equal(Math.abs(rotation(nothing) - rotation(sector('style'))), 180)
   const tick = () => act(async () => mock.timers.tick(1600))
@@ -223,4 +223,19 @@ test('회복 룰렛은 두 와일드카드를 유지하고 딜러의 선택에�
   assert.deepEqual(saved, [])
   await act(async () => [...doc.querySelectorAll('button')].find(el => el.textContent === '할 일 추가')!.click())
   assert.deepEqual(saved, [['생각을 종이에 쏟아내기 · 10분', -0.5]])
+})
+
+test('모바일 동작 줄이기에서도 회복 룰렛은 추첨 후에만 결과를 표시한다', async t => {
+  const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
+  t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([0]))
+  t.mock.method(win, 'matchMedia', () => ({ matches: true }))
+  await render(h(Roulette, { date: selectedDate, onClose() {}, onAdd: async () => true }))
+  const spin = [...doc.querySelectorAll('button')].find(el => el.textContent === '돌리기')!
+  await act(async () => spin.click())
+  assert.ok(spin.disabled)
+  assert.match(doc.body.textContent, /고르는 중/)
+  assert.doesNotMatch(doc.body.textContent, /음성 메시지|할 일 추가/)
+  await act(async () => mock.timers.tick(500))
+  assert.match(doc.body.textContent, /음성 메시지/)
+  assert.equal(spin.disabled, false)
 })

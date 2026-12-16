@@ -1855,8 +1855,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               openProfile: () => openPanel('profile'),
               viewMode,
               selectView: view => navigate({ section: 'calendar', view }),
-              selectTasks: () => handleChangeSection('tasks'),
             } : undefined}
+            onSelectTasks={() => handleChangeSection('tasks')}
             isDrawer
           />
         </aside>

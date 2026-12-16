@@ -406,7 +406,7 @@ body {
 .kr-blue-date-filled { color: #bfdbfe; }
 .dark .kr-blue-date-filled { color: #1e3a8a; }
 
-@media (max-height: 32rem), (width < 48rem) {
+@media (max-height: 32rem), (width < 56rem) {
   .planner-sidebar-content {
     overflow-y: auto;
   }

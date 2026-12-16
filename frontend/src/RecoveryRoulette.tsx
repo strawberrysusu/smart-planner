@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { currentLanguage, tr } from './i18n'
 import { landingAngle, pickIndex } from './roulette'
+import { reducedMotion, revealMs } from './rouletteMotion'
 import { formatMonthDay } from './ui/utils/calendarUtils'
 
 const breaks = [
@@ -37,6 +38,7 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
   const [winner, setWinner] = useState<number | null>(null)
   const [choices, setChoices] = useState<number[]>([])
   const [pending, setPending] = useState<number[]>([])
+  const [duration, setDuration] = useState(1600)
   const [busy, setBusy] = useState<'spin' | 'save' | null>(null)
   const [failed, setFailed] = useState(false)
   const label = { ko: 3, en: 4, ja: 5 } as const
@@ -61,9 +63,9 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
       const [next, ...rest] = pending
       setAngle(previous => landingAngle(previous, icons.length, next))
       setPending(rest)
-    }, 1600)
+    }, duration)
     return () => clearTimeout(timer)
-  }, [busy, pending])
+  }, [busy, pending, duration])
 
   function spin() {
     // Both wildcards stay eligible even after a wildcard result.
@@ -75,13 +77,13 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
       const second = pickIndex(breaks.length - 1)
       bonus.push(first, second >= first ? second + 1 : second)
     }
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    setDuration(reducedMotion() ? revealMs : 1600)
     setFailed(false)
     setWinner(next === dealer ? null : next)
     setChoices(bonus)
-    setPending(reduced ? [] : bonus)
-    setAngle(landingAngle(angle, icons.length, reduced ? bonus.at(-1) ?? next : next))
-    if (!reduced) setBusy('spin')
+    setPending(bonus)
+    setAngle(landingAngle(angle, icons.length, next))
+    setBusy('spin')
   }
 
   async function add() {
@@ -106,8 +108,12 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
         <div className="absolute inset-0 rounded-full text-light-tertiary dark:text-dark-tertiary
             [--soft:var(--color-light-tertiary-soft)] dark:[--soft:var(--color-dark-tertiary-soft)]
             [--surface:var(--color-light-surface-container-high)] dark:[--surface:var(--color-dark-surface-container-high)]
-            [--wild:var(--color-light-secondary-soft)] dark:[--wild:var(--color-dark-secondary-soft)] motion-safe:transition-transform motion-safe:duration-[1600ms] motion-safe:ease-out"
-          style={{ transform: `rotate(${angle}deg)`, background: `conic-gradient(from -${step / 2}deg, ${sectors})` }}>
+            [--wild:var(--color-light-secondary-soft)] dark:[--wild:var(--color-dark-secondary-soft)]"
+          style={{
+            transition: duration === revealMs ? 'opacity 200ms ease-out' : `transform ${duration}ms ease-out`,
+            opacity: busy === 'spin' && duration === revealMs ? 0.4 : 1,
+            transform: `rotate(${angle}deg)`,
+            background: `conic-gradient(from -${step / 2}deg, ${sectors})` }}>
           {icons.map((icon, i) => (
             <span key={icon} className={`absolute inset-0 pt-[9%] text-2xl ${isWildcard(i) ? 'text-light-secondary dark:text-dark-secondary' : ''}`} style={{ transform: `rotate(${step * i}deg)` }}><span className="material-symbols-outlined">{icon}</span></span>
           ))}
@@ -116,6 +122,7 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
         <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-light-tertiary dark:text-dark-tertiary text-2xl">▼</span>
       </div>
       <div aria-live="polite" className="mb-4 min-h-12">
+        {busy === 'spin' && <p role="status">{tr('고르는 중...')}</p>}
         {choices.length > 0 && (busy !== 'spin' || pending.length < 2) && (
           <div className="space-y-2">
             <strong className="text-light-secondary dark:text-dark-secondary">{tr('딜러의 선택')}</strong>
@@ -135,7 +142,7 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
       </div>
       <div className="flex gap-2">
         <button type="button" disabled={!!busy} onClick={spin} className="flex-1 rounded-full border py-3 disabled:opacity-50">{tr(item || choices.length ? '다시 돌리기' : '돌리기')}</button>
-        {item && <button type="button" disabled={!!busy} onClick={add} className="flex-1 rounded-full bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary py-3 disabled:opacity-50">{tr('할 일 추가')}</button>}
+        {item && busy !== 'spin' && <button type="button" disabled={!!busy} onClick={add} className="flex-1 rounded-full bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary py-3 disabled:opacity-50">{tr('할 일 추가')}</button>}
       </div>
     </dialog>
   )

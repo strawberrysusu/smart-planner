@@ -54,10 +54,10 @@ interface SidebarContentProps extends SidebarOptionsProps {
   mobileNavigation?: {
     viewMode: ViewMode;
     selectView: (view: ViewMode) => void;
-    selectTasks: () => void;
     nickname: string;
     openProfile: () => void;
   };
+  onSelectTasks?: () => void;
   isDrawer?: boolean;
 }
 
@@ -99,6 +99,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
     onCloseDrawer,
     drawerCloseButton,
     mobileNavigation,
+    onSelectTasks,
     isDrawer = false,
   } = props;
   const selectCalendar = (scope: 'personal' | 'team') => {
@@ -191,7 +192,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
         </button>
       )}
 
-      {mobileNavigation ? (
+      {isDrawer ? (
         <div role="group" aria-label={tr('캘린더')} className="flex flex-col shrink-0 border-b border-light-outline-variant dark:border-dark-outline-variant pb-2">
           {([
             ['personal', 'person', tr('내 달력')],
@@ -261,11 +262,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
 
       <div key={activeSection} className="planner-sidebar-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-gutter-md pr-0.5">
         {onOpenPanel && (
-          <nav aria-label={tr('더 보기')} className="grid grid-cols-1 md:grid-cols-2 gap-1 shrink-0">
-            {mobileNavigation && (
+          <nav aria-label={tr('더 보기')} className={`grid grid-cols-1 gap-1 shrink-0 ${isDrawer ? '' : 'md:grid-cols-2'}`}>
+            {onSelectTasks && (
               <button type="button" aria-pressed={activeSection === 'tasks'}
                 className="flex min-h-12 items-center gap-5 rounded-full px-4 text-base hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-pressed:bg-light-primary-soft dark:aria-pressed:bg-dark-primary-soft"
-                onClick={() => { mobileNavigation.selectTasks(); onCloseDrawer?.(); }}>
+                onClick={() => { onSelectTasks(); onCloseDrawer?.(); }}>
                 <span className="material-symbols-outlined text-[22px]" aria-hidden="true">task_alt</span>
                 {tr('할 일')}
               </button>
@@ -285,9 +286,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
                   onOpenPanel(panel);
                   onCloseDrawer?.();
                 }}
-                className="w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-base md:px-2.5 md:min-h-10 md:rounded-md md:gap-2 md:bg-light-surface-container md:dark:bg-dark-surface-container font-body md:text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+                className={`w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${isDrawer ? '' : 'md:px-2.5 md:min-h-10 md:rounded-md md:gap-2 md:bg-light-surface-container md:dark:bg-dark-surface-container md:text-body-sm'}`}
               >
-                <span className="material-symbols-outlined text-[22px] md:text-[17px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                <span className={`material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant ${isDrawer ? '' : 'md:text-[17px]'}`} aria-hidden="true">
                   {icon}
                 </span>
                 {label}
