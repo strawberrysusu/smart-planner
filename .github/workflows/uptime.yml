@@ -1,18 +1,22 @@
-# 사이트가 살아 있는지 서버 바깥(깃허브)에서 30분마다 본다.
+# 사이트가 살아 있는지 서버 바깥(깃허브)에서 10시간마다 본다.
 # 실패하면 깃허브가 이 파일의 시간표(cron)를 마지막으로 고친 사람에게 메일을 보낸다 (깃허브 알림 설정 기본값).
 # 보는 것: 첫 화면 200, API 가 대답함(로그인 안 한 요청 401), DB 가 대답함(없는 계정 로그인 401),
 #          인증서가 14일 넘게 남음, 마지막 자동 배포 결과(참고만)
 # 고칠 곳은 docs/deploy.md "잘 안 될 때".
-name: 사이트 살아 있나 (30분마다)
+name: 사이트 살아 있나 (10시간마다)
 
 on:
   schedule:
-    # 2026-12-11: '7,37' 로 올린 뒤 5시간 동안 예약 실행이 한 번도 생기지 않아서(손으로 돌린 것은 성공) 시각을 바꿔 다시 등록했다
-    - cron: '13,43 * * * *'
+    # */10은 자정에 초기화돼 20시와 다음 날 0시 사이가 4시간이 된다.
+    - cron: '13 */2 * * *'
   workflow_dispatch:
 
 permissions:
-  contents: read
+  actions: read
+
+concurrency:
+  group: uptime-${{ github.event_name }}
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -22,7 +26,28 @@ jobs:
     env:
       HOST: smart-planner.duckdns.org
     steps:
+      - name: 이번 10시간 구간에 이미 점검했는지 확인
+        if: github.event_name == 'schedule'
+        id: interval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # 예약이 누락돼도 다음 실행에서 점검할 수 있도록 각 구간의 첫 예약만 실행한다.
+          if ! previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?event=schedule&status=completed&per_page=1" \
+            --jq '.workflow_runs[0] | select(.conclusion == "success" or .conclusion == "failure") | .run_started_at // empty'); then
+            echo "::warning::이전 예약 기록을 읽지 못해 사이트를 점검합니다."
+            exit 0
+          fi
+          if [[ -n "$previous" ]]; then
+            last=$(date -d "$previous" +%s)
+            now=$(date +%s)
+            if (( last / 36000 == now / 36000 )); then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "이번 10시간 구간에 이미 실행해 사이트 점검을 생략했습니다." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
       - name: 확인
+        if: steps.interval.outputs.skip != 'true'
         run: |
           set -uo pipefail
           url="https://$HOST"

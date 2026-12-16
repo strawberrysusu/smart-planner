@@ -33,7 +33,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://smart-planner.duckdns.org/deploy-status.json` |
 | 백업 | `planner-backup.timer`(매일 04:10 KST)와 자동 배포 직전. `backups/` 에 최근 60개 |
 | 서버 자체 점검 | 매시 00분과 30분에 `planner-uptime.timer`가 첫 화면·로그인 상태 조회·MySQL·인증서를 확인합니다. 실패하면 1분 뒤에 한 번 더 시도하고 결과를 서버에 남깁니다. |
-| 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (30분마다)](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml). 매시 13분·43분 예약. 실제 실행이 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달 |
+| 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (10시간마다)](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml). 10시간 구간마다 첫 예약 실행에서 사이트를 점검합니다. 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달합니다. |
 | 업데이트 | 보안 업데이트를 04:00~04:20 KST 에 깔고, 다시 켜야 하면 05:00 KST 에 스스로 다시 켬 |
 
 ## 규칙
@@ -309,9 +309,9 @@ curl -sk -o /dev/null https://127.0.0.1/; echo "ip direct curl exit $?"
 ### 8단계. 바깥에서 확인
 
 1. 브라우저에서 `https://smart-planner.duckdns.org` 를 열어 로그인 화면이 뜨는지 봅니다.
-2. 깃허브 Actions → `사이트 살아 있나 (30분마다)` → Run workflow. ✅ 가 나오면 **수동으로 확인한 그 시점**에 첫 화면, API, DB, 인증서 검사가 통과한 것입니다.
+2. 깃허브 Actions → `사이트 살아 있나 (10시간마다)` → Run workflow. 수동 실행은 예약과 관계없이 바로 점검합니다. ✅ 가 나오면 **수동으로 확인한 그 시점**에 첫 화면, API, DB, 인증서 검사가 통과한 것입니다.
 
-   [실행 목록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml?query=event%3Aschedule)에서 `schedule`로 시작한 최근 실행 시각과 간격도 확인하세요. [GitHub 예약 실행 안내](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따르면 예약이 늦어지거나 누락될 수 있습니다. 실행 자체가 없으면 해당 회차의 실패 알림도 없습니다. 지속적인 장애 알림이 필요하면 별도 외부 감시를 설정하고 실제 알림 수신까지 확인하세요.
+   [예약 실행 목록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml?query=event%3Aschedule)에서 실행을 열고 `확인` 단계가 실제로 실행됐는지 보세요. 점검을 생략한 실행도 초록색으로 표시됩니다. [GitHub 예약 실행 안내](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따르면 예약이 늦어지거나 누락될 수 있습니다. 실행 자체가 없으면 해당 회차의 실패 알림도 없습니다. 지속적인 장애 알림이 필요하면 별도 외부 감시를 설정하고 실제 알림 수신까지 확인하세요.
 
 ### 9단계. 내 PC 전용 열쇠로 바꾸기
 
@@ -470,14 +470,14 @@ SQL
 
 보안 업데이트로 새벽 5시에 스스로 다시 켜졌거나 손으로 `sudo reboot` 한 뒤, 1~2분 기다렸다가 확인 명령의 처음 일곱 줄을 봅니다. 상자 둘이 `(healthy)` 이고 `site 200`, `api 401`, `db 401` 이면 됩니다. 앱이 DB 보다 먼저 켜지면 한두 번 다시 켜질 수 있어서 `restarts=` 가 1~3 이어도 괜찮습니다. 메타데이터 차단 규칙도 다시 들어갔는지 `sudo iptables -S DOCKER-USER | grep 169.254` 로 봅니다(한 줄 나오면 됨). 2026-12-11 에 새 커널로 다시 켜서 모두 스스로 올라오는 것을 확인했습니다.
 
-## 30분마다 사이트 확인하기
+## 사이트 점검 주기와 결과 확인하기
 
 배포가 성공해도 한 시간 뒤의 상태는 달라질 수 있습니다. 서로 다른 곳에서 아래처럼 확인합니다.
 
 | 어디에서 | 어떻게 확인하나요? | 한계 |
 | --- | --- | --- |
 | 서버 자체 | 매시 00분과 30분에 [점검 스크립트](planner-uptime.sh)가 공개 주소에 접속하고 DB에 `SELECT 1`을 요청합니다. 인증서가 14일 넘게 남았는지도 확인합니다. | 결과는 서버의 작업 기록에 남습니다. 서버 전원이 꺼져 있는 동안에는 검사하거나 알릴 수 없습니다. |
-| GitHub | 매시 13분과 43분에 예약한 [Actions 실행 기록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml)에서 실제로 실행한 시각과 결과를 봅니다. | GitHub에서 실행이 생략되면 그 회차의 실패 알림도 없습니다. |
+| GitHub | UTC 기준 짝수 시각의 13분마다 [워크플로](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml)가 실행을 시도합니다. 자정을 넘어 이어지는 10시간 구간마다 첫 예약에서만 사이트에 접속합니다. | 예약 지연이나 누락으로 실제 간격은 달라질 수 있습니다. 이전 기록을 조회하지 못하면 경고를 남기고 점검합니다. |
 | 운영자가 설정한 PC | 이 프로젝트의 기기 전용 Codex 예약이 30분 간격으로 공개 사이트의 첫 화면·로그인 전 응답·배포 결과·인증서를 확인합니다. | 해당 PC와 앱이 실행돼야 합니다. 서버를 다시 설치하거나 저장소를 내려받는 것만으로 이 예약이 생기지 않습니다. |
 
 서버 점검이 실패하면 60초 뒤에 한 번 더 실행합니다. 잠깐의 배포 중단이었는지, 계속 오류가 나는지 두 기록을 함께 확인하세요. 원격 PC 점검과 서버 점검은 별도로 실행됩니다. 24시간 외부에서 지켜보며 장애 메일을 보내는 서비스까지 설정된 상태는 아닙니다.
