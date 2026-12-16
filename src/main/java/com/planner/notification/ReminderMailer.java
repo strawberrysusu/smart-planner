@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Component;
 
 import jakarta.mail.Message;
@@ -51,11 +52,24 @@ public class ReminderMailer {
     }
 
     public boolean isVerificationMailAvailable() {
-        return mailSender.getIfAvailable() != null || outboxEnabled;
+        return usableSender() != null || outboxEnabled;
     }
 
     public boolean outboxEnabled() {
         return outboxEnabled;
+    }
+
+    public boolean hasSmtpSender() {
+        return usableSender() != null;
+    }
+
+    private JavaMailSender usableSender() {
+        JavaMailSender sender = mailSender.getIfAvailable();
+        if (sender instanceof JavaMailSenderImpl implementation
+                && implementation.getHost() != null && implementation.getHost().isBlank()) {
+            return null;
+        }
+        return sender;
     }
 
     public List<OutboxMail> outboxMessages() {
@@ -75,7 +89,7 @@ public class ReminderMailer {
     }
 
     public boolean isAvailable() {
-        return enabled && mailSender.getIfAvailable() != null;
+        return enabled && usableSender() != null;
     }
 
     public void send(String to, String text) {
@@ -171,9 +185,9 @@ public class ReminderMailer {
     }
 
     private void deliverHtml(String to, String subject, String text, String html, String kind, String code) {
-        addToOutbox(kind, to, subject, text, html, code);
-        JavaMailSender sender = mailSender.getIfAvailable();
+        JavaMailSender sender = usableSender();
         if (sender == null) {
+            addToOutbox(kind, to, subject, text, html, code);
             return;
         }
         try {
@@ -197,12 +211,15 @@ public class ReminderMailer {
         } catch (MessagingException failed) {
             throw new MailPreparationException(failed);
         }
+        // 실제 SMTP 발송이 성공한 뒤에만 발송함에 남긴다. 실패한 인증번호가 발송함에 보이지 않게 한다.
+        addToOutbox(kind, to, subject, text, html, code);
     }
 
     private boolean deliverLogged(String to, String subject, String text, String kind, String code,
             boolean requireEnabled) {
+        boolean delivered = deliver(to, subject, text, requireEnabled);
         addToOutbox(kind, to, subject, text, null, code);
-        return deliver(to, subject, text, requireEnabled);
+        return delivered;
     }
 
     private boolean deliver(String to, String subject, String text) {
@@ -210,7 +227,7 @@ public class ReminderMailer {
     }
 
     private boolean deliver(String to, String subject, String text, boolean requireEnabled) {
-        JavaMailSender sender = mailSender.getIfAvailable();
+        JavaMailSender sender = usableSender();
         if ((requireEnabled && !enabled) || sender == null) {
             return false;
         }

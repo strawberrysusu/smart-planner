@@ -205,6 +205,22 @@ class SignupVerificationApiTests {
     }
 
     @Test
+    void limitsCodeRequestsPerEmailToFivePerFifteenMinutes() throws Exception {
+        String email = "signup-otp-rate@example.com";
+        for (int i = 0; i < 5; i++) {
+            if (i > 0) time.advance(60);
+            signup(email, "제한");
+        }
+        time.advance(60);
+        submit("/api/auth/signup", "{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD
+                + "\",\"nickname\":\"제한\"}")
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").value(TOO_MANY));
+        time.advance(601);
+        signup(email, "제한");
+    }
+
+    @Test
     void passwordLoginRequiresVerifiedEmailButAllowsLegacyRows() throws Exception {
         var unverified = auth.createUser("signup-unverified@example.com", PASSWORD, "미확인");
         ReflectionTestUtils.setField(unverified, "emailVerified", false);

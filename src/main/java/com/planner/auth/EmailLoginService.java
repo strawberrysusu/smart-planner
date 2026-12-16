@@ -91,18 +91,21 @@ public class EmailLoginService {
     }
 
     private void deliver(String email, Challenge challenge, String code) {
+        User user = users.findByEmail(email).orElse(null);
+        if (user == null || !email.equals(user.getEmail())) return;
+        Account account = new Account(user.getId(), user.getSessionVersion());
+        synchronized (this) {
+            if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
+            challenge.recipient = account;
+        }
         try {
-            User user = users.findByEmail(email).orElse(null);
-            if (user == null || !email.equals(user.getEmail())) return;
-            synchronized (this) {
-                if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
-            }
             mailer.sendLoginCode(user.getEmail(), code);
-            synchronized (this) {
-                challenge.recipient = new Account(user.getId(), user.getSessionVersion());
-            }
         } catch (RuntimeException failed) {
-            // SMTP 예외 본문에는 인증번호가 들어 있을 수 있으므로 내용 대신 예외 종류만 남긴다.
+            synchronized (this) {
+                if (challenges.get(email) == challenge && account.equals(challenge.recipient)) {
+                    challenge.recipient = null;
+                }
+            }
             log.warn("이메일 로그인 인증번호 메일 발송 실패: {}", failed.getClass().getSimpleName());
         }
     }
