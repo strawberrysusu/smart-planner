@@ -177,9 +177,9 @@ for (const width of [1280, 916, 390]) {
     const start = items.findIndex(el => label(el).endsWith('새 일정'))
     assert.ok(start >= 0)
     assert.match(items[start + 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
-    const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '이끼풀', '상점', '설정']
+    const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + 2 + i]).endsWith(name), name))
-    assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
+    assert.doesNotMatch(menu.textContent, /이끼풀|상점|면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     if (menuButton) await click(menuButton)
 
     const profile = find('header button[aria-label="설정 및 프로필"]')
@@ -404,4 +404,22 @@ test('사용자 아이콘: 취소 시 조회하지 않고, 인증 후 재입장�
   assert.ok(find('.settings-reauth input'))
   assert.equal(doc.querySelector('[aria-label="계정 및 달력 설정"]'), null)
   assert.equal(reads().length, 2)
+})
+
+test('이끼풀과 상점은 달력에서는 아래쪽 바에, 바가 없는 할 일에서는 왼쪽 메뉴에 있다', async () => {
+  await render(1280)
+  const bar = () => [...doc.querySelectorAll<HTMLElement>('main article button')].map(b => b.getAttribute('aria-label'))
+  const menu = () => find('#planner-sidebar nav[aria-label="더 보기"]').textContent
+  assert.deepEqual(bar(), ['상점', '20분 산책 추가 (-1.5)', '이끼풀'])
+  assert.match(find('main article').textContent, /0 \/ 10 스푼.*스푼을 모아 이끼풀을 키워보세요!/)
+  assert.doesNotMatch(menu(), /이끼풀|상점/)
+  await click(find('header button[aria-label="할 일"]'))
+  assert.match(menu(), /이끼풀.*상점/)
+  await click(find('header button[aria-label="캘린더"]'))
+  for (const name of ['상점', '이끼풀']) {
+    await click(find(`main article button[aria-label="${name}"]`))
+    assert.match(find('.feature-shell').textContent, new RegExp(name))
+    await click(find('.feature-shell .back-link, .feature-shell .feature-close'))
+    assert.equal(doc.querySelector('.feature-shell'), null)
+  }
 })

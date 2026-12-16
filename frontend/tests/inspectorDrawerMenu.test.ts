@@ -31,7 +31,7 @@ const render = async (props: object) => act(async () => {
   root.render(createElement(InspectorDrawer, {
     selectedDate, dayEvents: [ev], daySummary: calculateDaySpoons([ev], selectedDate, 10), dailyCapacity: 10,
     event: null, rightPanelOpen: true, onToggleRightPanel: noop, onSelectEvent: noop, onCreateOnDate: noop,
-    onEditEvent: noop, onDeleteEvent: noop, pinnedMemo: '', onSavePinnedMemo: noop,
+    onAddRestBuffer: noop, onEditEvent: noop, onDeleteEvent: noop, pinnedMemo: '', onSavePinnedMemo: noop,
     ...props,
   }))
 })

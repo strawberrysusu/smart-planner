@@ -6,6 +6,7 @@ export type LocalPlanner = {
   tasks: TaskItem[]
   taskLists: TaskList[]
   pinnedMemo: string
+  walkAdded: boolean
   dailyCapacity: number
   showHolidays: boolean
   isDark: boolean
@@ -15,7 +16,7 @@ export type LocalPlanner = {
 export function initialPlanner(): LocalPlanner {
   return {
     tasks: SEED_TASKS, taskLists: SEED_TASK_LISTS, pinnedMemo: '',
-    dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false,
+    walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false,
   }
 }
 

@@ -43,9 +43,9 @@ test('주간 8건을 한 버튼으로 열고 Esc·닫기로 복귀하거나 원�
   const selections: unknown[][] = []
   const noop = () => {}
   await act(async () => root.render(createElement(WeekTimeGrid, {
-    events, selectedDate: date, selectedEventId: null, dailyCapacity: 10,
+    events, selectedDate: date, selectedEventId: null, dailyCapacity: 10, walkAdded: true,
     visibleLayers: { focus: true, collab: true, recovery: true },
-    onSelectDate: noop, onCreateAtSlot: noop, 
+    onSelectDate: noop, onCreateAtSlot: noop, onAcceptSuggestedWalk: noop,
     onSelectEvent: (...args: unknown[]) => selections.push(args),
   })))
   const triggers = doc.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')

@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { tr } from '../src/i18n.ts'
+import { inAllLanguages, tr } from '../src/i18n.ts'
 import { languagePack, loadLanguage } from '../src/languagePacks.ts'
 import { updatePreference } from '../src/settingsPreferences.ts'
+import { TEXTS } from '../src/translations/texts.ts'
 
-test('한국어 초기 진입은 번역표를 읽지 않는다', async () => {
+test('한국어 초기 진입은 번역표를 읽지 않고 이전 언어 산책도 인식한다', async () => {
   await loadLanguage('ko')
   assert.equal(languagePack('en'), undefined)
   assert.equal(languagePack('ja'), undefined)
+  const walk = '20분 리프레시 산책'
+  assert.deepEqual(inAllLanguages(walk), [walk, ...TEXTS[walk]])
 })
 
 test('언어 전환은 선택한 표만 로드하고 늦은 응답이 마지막 선택을 바꾸지 않는다', async () => {

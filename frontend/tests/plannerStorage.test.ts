@@ -17,7 +17,7 @@ const data = {
   ...initialPlanner(), pinnedMemo: '나만 볼 고정 메모 한글 🌙', dailyCapacity: 13,
   tasks: [{ ...initialPlanner().tasks[0], title: '내 개인 할 일' }],
   taskLists: [{ ...initialPlanner().taskLists[0], title: '내 개인 목록' }],
-  showHolidays: false, isDark: true,
+  walkAdded: true, showHolidays: false, isDark: true,
 }
 
 test('로그인 계정만 내 자료를 다시 열고, 작성자 없는 예전 자료는 읽거나 지우지 않는다', async () => {
