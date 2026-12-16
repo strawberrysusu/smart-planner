@@ -58,10 +58,12 @@ const Ribbon = () => (
 const Mushroom = () => (
   <g>
     <path d="M13-15c1 8-1 15 0 15h8c1 0-1-7 0-15z" fill="#fae5c3" />
-    <path d="M7-11C7-22 12-24 17-24S27-22 27-11C23-8 11-8 7-11z" fill="#ec6152" />
+    <path d="M7-11C7-22 12-24 17-24S27-22 27-11C23-8 11-8 7-11z" fill="#f2924a" />
+    <circle cx="20" cy="-18.8" r="1.8" fill="#fff7ee" />
+    <circle cx="22.3" cy="-13.8" r="1.2" fill="#fff7ee" />
     <path d="M-10-23C-9-11-13 0-10 0H4C7 0 3-11 4-23z" fill="#fae5c3" />
     <path d="M-23-17C-23-36-13-40-3-40S17-36 17-17C9-12-15-12-23-17z" fill="#ec6152" />
-    {[[-13, -25.5, 3.3], [-2, -33, 3], [7.4, -27, 2.9], [-0.6, -22.4, 1.9], [12.5, -17, 1.6], [20, -18.8, 1.8], [22.3, -13.8, 1.2]].map(([x, y, r]) => (
+    {[[-13, -25.5, 3.3], [-2, -33, 3], [7.4, -27, 2.9], [-0.6, -22.4, 1.9]].map(([x, y, r]) => (
       <circle key={x} cx={x} cy={y} r={r} fill="#fff7ee" />
     ))}
   </g>
@@ -86,6 +88,7 @@ const Bell = ({ rope, scale }: { rope: Rope; scale: number }) => (
     <path d={ropePath(rope)} fill="none" stroke="#d9605a" strokeWidth={5.5 * scale} strokeLinecap="round" />
     <g transform={`translate(0 ${rope.y + rope.sag + 10 * scale}) scale(${scale})`}>
       <ellipse rx="15" ry="14.5" fill="#f4bd4a" />
+      <ellipse cx="-6.5" cy="-7.5" rx="3.6" ry="2.4" fill="#fff3cc" transform="rotate(-35 -6.5 -7.5)" />
       <path d="M-13.5-2Q0 4 13.5-2M0 7V13" fill="none" stroke="#b97a22" strokeWidth="2.1" strokeLinecap="round" />
       <circle cy="5" r="2.8" fill="#8a5a1c" />
     </g>
@@ -101,10 +104,10 @@ const Lights = ({ rope, scale, bulbs }: { rope: Rope; scale: number; bulbs: numb
       const color = BULB_COLORS[i % BULB_COLORS.length]
       return (
         <g key={x} transform={`translate(${x} ${ropeY(rope, x)}) scale(${scale})`}>
-          {[15, 11.5, 8.5].map((r) => <circle key={r} cy="9.5" r={r} fill={color} opacity=".22" />)}
+          {[15, 13.5, 12, 10.5, 9, 7.5].map((r) => <circle key={r} cy="9.5" r={r} fill={color} opacity=".1" />)}
           <rect x="-2.5" y="0" width="5" height="4.5" rx="1.5" fill="#6d6248" />
           <ellipse cy="9.5" rx="5" ry="6.5" fill={color} />
-          <ellipse cy="10.5" rx="2.6" ry="3.6" fill="#fffbe6" opacity=".75" />
+          <ellipse cx="-1.6" cy="7.3" rx="1.1" ry="1.6" fill="#fffbe6" opacity=".9" />
         </g>
       )
     })}
