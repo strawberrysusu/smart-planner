@@ -1,3 +1,5 @@
+import type { SettingsLanguage } from './settingsPreferences.ts'
+
 export type LunarDate = {
   month: number
   day: number
@@ -64,4 +66,16 @@ export function lunarLabel(iso: string): string | null {
 
 export function resetLunarCacheForTest() {
   cache.clear()
+}
+
+export function lunarDisplay(iso: string, language: SettingsLanguage) {
+  const lunar = lunarDateFor(iso)
+  if (!lunar) return null
+  const { month, day, leap } = lunar
+  const festival = !leap && ['1.1', '4.8', '8.15'].includes(lunar.label)
+  const mark = festival ? 'festival' : day === 1 ? 'new' : day === 15 ? 'full' : null
+  const prefix = leap ? { ko: '윤', en: 'L', ja: '閏' }[language] : ''
+  const fullLabel = language === 'en' ? `Lunar ${leap ? 'leap ' : ''}month ${month}, day ${day}`
+    : language === 'ja' ? `旧暦${prefix}${month}月${day}日` : lunar.fullLabel
+  return { label: `${prefix}${month}.${day}`, fullLabel, mark } as const
 }

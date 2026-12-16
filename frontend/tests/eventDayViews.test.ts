@@ -275,9 +275,10 @@ test('월간 모바일: 연말 기간 막대의 2행과 +2개 목록의 3행을 
   const more = cell.querySelector<TestElement>('.month-more')!
   assert.equal(more.textContent, '+2개')
   assert.equal(cssValue(cell, 'grid-template-rows'), cssValue(week, 'grid-template-rows'))
-  assert.equal(cssValue(cell, 'grid-template-rows'), '48px calc(1 * 28px) minmax(0, 1fr)')
+  assert.equal(cssValue(cell, 'grid-template-rows'), '32px calc(1 * 28px) minmax(0, 1fr) 28px')
   assert.equal(cssValue(week.querySelector<TestElement>('.calendar-bands')!, 'grid-area'), '2 / 1 / 3 / -1')
   assert.equal(cssValue(more, 'grid-row'), '3')
+  assert.equal(cssValue(cell.querySelector<TestElement>('.month-load')!, 'grid-row'), '4')
   await act(async () => more.click())
   assert.equal(opened, selectedDate)
 }))
@@ -291,7 +292,7 @@ test('월간 모바일·PC: 9건인 날과 1건인 날의 첫 일정은 같은 �
     doc.head.append(monthStyle)
     for (const date of ['2026-12-14', '2026-12-15']) {
       const cell = doc.querySelector<TestElement>(`[data-restore-date="${date}"]`)!
-      assert.match(cssValue(cell, 'grid-template-rows'), width === 390 ? /^48px / : /^32px /)
+      assert.match(cssValue(cell, 'grid-template-rows'), width === 390 ? /^32px .* 28px$/ : /^32px .* 24px$/)
       assert.equal(cssValue(cell.querySelector<TestElement>('.month-entries')!, 'grid-row'), '2')
       assert.equal(cssValue(cell.querySelector<TestElement>('.month-single')!, 'grid-row'), '1')
     }

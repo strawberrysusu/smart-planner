@@ -3,7 +3,7 @@ export { eventsForDay, eventSliceOnDay } from './eventDay';
 import { COLOR_CHOICES } from '../../labelColors';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type ColorLabelKey, type DaySpoonSummary, type EnergyLayer, type MemberConfig, type MemberId, type TaskItem } from '../types/calendar';
-import { weekStartOffset, weekdayOrder, type WeekStartDay } from '../../weekStart';
+import { weekColumnWeekday, weekStartOffset, weekdayOrder, type WeekStartDay } from '../../weekStart';
 import { currentLanguage, hourOnClock, tr, weekdayLabel, weekdayLabels } from '../../i18n.ts';
 
 let defaultCategories: CalendarCategoryConfig[] = CALENDAR_CATEGORIES;
@@ -55,8 +55,14 @@ export function getWeekDates(anchorIso: string, weekStartsOn: WeekStartDay = 'su
   });
 }
 
-export function getWeekdayLabels(weekStartsOn: WeekStartDay = 'sunday'): string[] {
-  return weekdayOrder(weekdayLabels(), weekStartsOn);
+export function getWeekdayLabels(weekStartsOn: WeekStartDay = 'sunday', compact = false): string[] {
+  return weekdayOrder(weekdayLabels(compact), weekStartsOn);
+}
+
+export function weekdayClass(column: number, start: WeekStartDay, saturdayBlue: boolean) {
+  const day = weekColumnWeekday(column, start);
+  if (day === 6 && saturdayBlue) return 'kr-blue-date';
+  return day === 0 || day === 6 ? 'kr-red-date' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant';
 }
 
 export function getMonthGridDates(year: number, monthIndex0: number, weekStartsOn: WeekStartDay = 'sunday'): { iso: string; inMonth: boolean; dayNum: number }[] {

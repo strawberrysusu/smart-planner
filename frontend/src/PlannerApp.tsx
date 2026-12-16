@@ -268,7 +268,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const month = selectedDate.slice(0, 7)
   const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
-  const { language, timeZone } = useSettingsPreferences().preferences
+  const { language, timeZone } = preferences
   const edge = useMemo(() => displayEdge(viewMode === 'week' ? weekDates : null, month,
     timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [weekDates, month, viewMode, timeZone])
   const adjacentMonth = edge?.month
@@ -1818,7 +1818,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             activeSection={activeSection}
             onHome={handleHome}
             selectedDate={selectedDate}
-            onSelectDate={(date) => navigate({ date }, 'push', false)}
+            onSelectDate={(date, lunar) => {
+              navigate({ date }, 'push', false)
+              if (lunar) setToastMessage(lunar)
+            }}
             events={events}
             onSelectEvent={handleSelectSidebarEvent}
             activeCalendars={activeCalendars}

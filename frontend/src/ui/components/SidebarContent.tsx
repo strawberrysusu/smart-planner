@@ -5,18 +5,17 @@ import { useSettingsPreferences } from '../../settingsPreferences';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { useCalendarToday } from './useSeoulClock';
 import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
-import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekDates, parseIsoDate } from '../utils/calendarUtils';
-import { weekColumnWeekday, weekdayOrder } from '../../weekStart';
-import { lunarDateFor } from '../../lunarCalendar';
+import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekdayLabels, weekdayClass, getWeekDates, parseIsoDate } from '../utils/calendarUtils';
+import { lunarDisplay } from '../../lunarCalendar';
 import { isArchived } from '../utils/taskArchive';
 import { PentaskHomeButton } from './PentaskLogo';
-import { tr, weekdayLabels } from '../../i18n';
+import { tr } from '../../i18n';
 
 interface SidebarContentProps {
   activeSection: AppSection;
   onHome: () => void;
   selectedDate: string;
-  onSelectDate: (iso: string) => void;
+  onSelectDate: (iso: string, lunar?: string) => void;
   events: CalendarEvent[];
   onSelectEvent: (event: CalendarEvent) => void;
   activeCalendars: Record<Exclude<CalendarCategory, 'holiday'>, boolean>;
@@ -93,8 +92,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   isDrawer = false,
 }) => {
   const { preferences } = useSettingsPreferences();
-  const saturdayBlue = preferences.saturdayBlue;
-  const showLunar = preferences.lunarCalendar;
+  const { saturdayBlue, lunarCalendar: showLunar, language } = preferences;
+  const [lunarPreview, setLunarPreview] = useState<string | null>(null);
+  if (!showLunar && lunarPreview) setLunarPreview(null);
+  const summaryDate = lunarPreview ?? selectedDate;
+  const summaryLunar = showLunar ? lunarDisplay(summaryDate, language) : null;
+  const clearPreview = () => setLunarPreview(null);
   const today = useCalendarToday();
   const selectCalendar = (scope: 'personal' | 'team') => {
     onChangeScope?.(scope);
@@ -193,47 +196,24 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               {formatYearMonth(miniMonthAnchor)}
             </h2>
             <div className="flex items-center gap-gutter-xs">
-              <button
-                type="button"
-                onClick={() => shiftMiniMonth(-1)}
-                aria-label={tr('이전 달')}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  chevron_left
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => shiftMiniMonth(1)}
-                aria-label={tr('다음 달')}
-                className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  chevron_right
-                </span>
-              </button>
+              {[-1, 1].map(delta => (
+                <button key={delta} type="button" onClick={() => shiftMiniMonth(delta)}
+                  aria-label={delta < 0 ? tr('이전 달') : tr('다음 달')}
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    {delta < 0 ? 'chevron_left' : 'chevron_right'}
+                  </span>
+                </button>
+              ))}
             </div>
           </div>
 
           <div className="grid grid-cols-7 gap-y-0.5 text-center">
-            {weekdayOrder(weekdayLabels(true), weekStartsOn).map((d, dIdx) => {
-              const weekday = weekColumnWeekday(dIdx, weekStartsOn);
-              return (
-                <span
-                  key={`${d}-${dIdx}`}
-                  className={`font-label text-label-sm py-0.5 ${
-                    weekday === 0
-                      ? 'kr-red-date'
-                      : weekday === 6
-                        ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
-                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                  }`}
-                >
-                  {d}
-                </span>
-              );
-            })}
+            {getWeekdayLabels(weekStartsOn, true).map((day, idx) => (
+              <span key={`${day}-${idx}`} className={`font-label text-label-sm py-0.5 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
+                {day}
+              </span>
+            ))}
 
             {monthCells.map((cell, idx) => {
               const isSelected = cell.iso === selectedDate;
@@ -242,10 +222,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               const colIdx = idx % 7;
               const day = getCalendarDay(cell.iso, showHolidays);
               const { holiday } = day;
-              const lunar = showLunar ? lunarDateFor(cell.iso) : null;
+              const lunar = showLunar ? lunarDisplay(cell.iso, language) : null;
+              const previewDate = lunar ? () => setLunarPreview(cell.iso) : undefined;
               const dateLabel = [formatMonthDay(cell.iso), lunar?.fullLabel, holiday].filter(Boolean).join(', ');
               const toneClass = dateToneClass(day, saturdayBlue, isToday);
-              const hasTone = dateToneClass(day, saturdayBlue) !== '';
 
               let weekBg = '';
               if (inActiveWeek) {
@@ -255,18 +235,22 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
               }
 
               return (
-                <div key={cell.iso} className={`flex flex-col items-center justify-center py-0.5 ${weekBg}`}>
+                <div key={cell.iso} className={`flex flex-col items-center justify-center ${showLunar ? 'pt-0.5 pb-2' : 'py-0.5'} ${weekBg}`}>
                   <button
                     type="button"
+                    data-lunar-mark={lunar?.mark}
+                    onMouseEnter={previewDate} onMouseLeave={clearPreview}
+                    onFocus={previewDate} onBlur={clearPreview}
                     onClick={() => {
-                      onSelectDate(cell.iso);
+                      clearPreview();
+                      onSelectDate(cell.iso, lunar?.fullLabel);
                       onCloseDrawer?.();
                     }}
                     aria-label={dateLabel}
                     title={holiday || lunar ? dateLabel : undefined}
                     aria-pressed={isSelected}
                     aria-current={isToday ? 'date' : undefined}
-                    className={`w-7 h-7 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
+                    className={`relative w-7 h-7 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
                       isToday
                         ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-semibold'
                         : cell.inMonth
@@ -274,24 +258,19 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                           : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
                     } ${toneClass} ${
                       isSelected && !isToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
-                    } ${hasTone && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
+                    } ${toneClass && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
                   >
                     {cell.dayNum}
                   </button>
-                  {lunar && (
-                    <span aria-hidden="true" title={lunar.fullLabel}
-                      className={`font-label text-[0.5rem] leading-none tabular-nums ${
-                        cell.inMonth
-                          ? 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-                          : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50'
-                      }`}>
-                      음 {lunar.label}
-                    </span>
-                  )}
                 </div>
               );
             })}
           </div>
+          {summaryLunar && (
+            <div data-lunar-summary={summaryDate} role="status" className="text-center">
+              {formatMonthDay(summaryDate)} · {summaryLunar.fullLabel}
+            </div>
+          )}
         </section>
       )}
 
