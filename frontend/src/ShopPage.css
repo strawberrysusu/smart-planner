@@ -1,7 +1,7 @@
 /* 상점은 펼친 책 모양이에요. 색은 달력의 일정 막대(파랑 #2b5b78, 보라 #4c446e, 갈색 #784436)와 채도를 맞춘 차분한 색만 써요.
    선이 흔들려 보이는 효과(#shop-rough)는 글자가 없는 ::before 테두리에만 걸어서 글자는 또렷해요. */
 .feature-shell:has(.shop) {
-  background: #d3cec3 url('./assets/shop/straw.svg');
+  background: #e9e6de url('./assets/shop/straw.svg');
 }
 
 .shop {
@@ -26,8 +26,10 @@
   padding-right: 0;
 }
 
-.shop .page-head h1 {
+.feature-shell .shop .page-head h1 {
   margin-right: auto;
+  font-size: 2rem;
+  font-weight: 700;
   color: #3b2a24;
 }
 
