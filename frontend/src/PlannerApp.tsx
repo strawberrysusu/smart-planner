@@ -678,13 +678,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [searchOpen, isDesktop, rightPanelOpen, selectedEventId, selectedEvent, eventModalOpen, taskModalOpen])
 
-  const focusCountBeforeThu = useMemo(() => {
-    const earlyWeekDates = weekDates.slice(0, 4)
-    return filteredEvents.filter(
-      (ev) => !ev.isAllDay && ev.layer === 'focus' && earlyWeekDates.some((iso) => eventSliceOnDay(ev, iso) !== null)
-    ).length
-  }, [filteredEvents, weekDates])
-
   const dayLabelId = useMemo(() => {
     if (scope !== 'personal' || !personal) return null
     const found = choices.dayLabels.find((d) => d.date === selectedDate)
@@ -1346,9 +1339,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     activeMembers,
     onToggleMember: handleToggleMember,
     onResetMembers: handleResetMembers,
-    onAddRecoveryTime: handleSidebarRecovery,
-    focusCountBeforeThu,
-    walkAdded: hasWalk,
     tasks: shownTasks,
     taskLists: shownTaskLists,
     activeListFilter,

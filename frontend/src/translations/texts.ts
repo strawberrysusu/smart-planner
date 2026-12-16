@@ -1435,16 +1435,6 @@ export const TEXTS: Record<string, Translation> = {
   '전체 보기': ['Show all', 'すべて表示'],
   '가상 멤버': ['Virtual members', '仮想メンバー'],
   '{0}명 중 {1}명의 일정 표시 중': ['Showing events for {1} of {0}', '{0}人中{1}人の予定を表示中'],
-  '부드러운 페이스': ['A gentle pace', 'おだやかなペース'],
-  '목요일 전까지 개인 집중 블록이 {0}개 있습니다. 조용히 숨 고를 시간을 남겨두세요.': [
-    'You have {0} personal focus {0|block|blocks} before Thursday. Leave some quiet time to breathe.',
-    '木曜日までに個人の集中ブロックが{0}件あります。静かにひと息つく時間を残しておきましょう。',
-  ],
-  '이번 주 집중과 협업 리듬이 균형 잡혀 있습니다. 일정 사이 짧은 휴식을 챙겨보세요.': [
-    'Focus and teamwork are balanced this week. Take short breaks between events.',
-    '今週は集中と協業のリズムが取れています。予定の合間に短い休憩を取りましょう。',
-  ],
-  '산책 일정 추가': ['Add a walk', '散歩の予定を追加'],
   '할 일 수정': ['Edit task', 'やることを編集'],
   '할 일 삭제': ['Delete task', 'やることを削除'],
   '할 일 제목': ['Task title', 'やることのタイトル'],

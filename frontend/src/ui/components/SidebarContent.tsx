@@ -3,7 +3,7 @@ import { ddayBadgeClass, getDDay } from '../../dday';
 import { VIEW_LABELS } from '../data/calendarViews';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type ViewMode, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
-import { formatMonthDay, formatSpoonCount } from '../utils/calendarUtils';
+import { formatSpoonCount } from '../utils/calendarUtils';
 import { isArchived } from '../utils/taskArchive';
 import { MiniCalendar } from './MiniCalendar';
 import { PentaskHomeButton } from './PentaskLogo';
@@ -17,9 +17,6 @@ interface SidebarOptionsProps {
   activeMembers: Record<MemberId, boolean>;
   onToggleMember: (memberId: MemberId) => void;
   onResetMembers: () => void;
-  onAddRecoveryTime: () => void;
-  focusCountBeforeThu: number;
-  walkAdded: boolean;
   tasks: TaskItem[];
   taskLists: TaskList[];
   activeListFilter: 'all' | 'starred' | string;
@@ -279,15 +276,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
 
 export function SidebarOptions({
   activeSection,
-  selectedDate,
   activeCalendars,
   onToggleCalendar,
   activeMembers,
   onToggleMember,
   onResetMembers,
-  onAddRecoveryTime,
-  focusCountBeforeThu,
-  walkAdded,
   tasks,
   taskLists,
   activeListFilter,
@@ -705,42 +698,6 @@ export function SidebarOptions({
                 {tr('{0}명 중 {1}명의 일정 표시 중', members.length, activeMemberCount)}
               </p>
             </section>
-
-            <article className="mt-auto p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm shrink-0">
-              <header className="flex items-center gap-gutter-sm">
-                <span
-                  className="material-symbols-outlined material-symbols-filled text-[20px] text-light-tertiary dark:text-dark-tertiary"
-                  aria-hidden="true"
-                >
-                  self_improvement
-                </span>
-                <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-                  {tr('부드러운 페이스')}
-                </h3>
-              </header>
-              <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-                {focusCountBeforeThu >= 3
-                  ? tr('목요일 전까지 개인 집중 블록이 {0}개 있습니다. 조용히 숨 고를 시간을 남겨두세요.', focusCountBeforeThu)
-                  : tr('이번 주 집중과 협업 리듬이 균형 잡혀 있습니다. 일정 사이 짧은 휴식을 챙겨보세요.')}
-              </p>
-              <footer className="pt-gutter-xs">
-                <button
-                  type="button"
-                  disabled={walkAdded}
-                  title={tr('{0} 오후 3:30 ~ 3:50 산책', formatMonthDay(selectedDate))}
-                  onClick={() => {
-                    onAddRecoveryTime();
-                    onDone?.();
-                  }}
-                  className="w-full disabled:opacity-60 disabled:cursor-default inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary transition-colors duration-state-change font-label text-label-md whitespace-nowrap"
-                >
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    spa
-                  </span>
-                  <span>{walkAdded ? tr('산책 추가됨') : tr('산책 일정 추가')}</span>
-                </button>
-              </footer>
-            </article>
           </div>
         )}
     </>
