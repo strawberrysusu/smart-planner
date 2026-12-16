@@ -10,7 +10,7 @@ import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
 import { useCalendarToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
+import { recoveryTasksForDay, calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
 import { weekColumnWeekday, weekdayOrder } from '../../weekStart';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabels } from '../../i18n';
@@ -21,6 +21,7 @@ interface MonthViewProps {
   events: CalendarEvent[];
   dayLabels?: DayLabel[];
   tasks?: TaskItem[];
+  onEditTask?: (task: TaskItem) => void;
   showHolidays?: boolean;
   dailyCapacity: number;
   selectedEventId: string | null;
@@ -39,6 +40,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   events,
   dayLabels,
   tasks = [],
+  onEditTask,
   showHolidays = true,
   dailyCapacity,
   selectedEventId,
@@ -132,7 +134,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   else groups.set(member.id, { name: member.name, color: member.badgeClass, count: 1 });
                 }
               }
-              const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length;
+              const recovery = !teamMembers && onEditTask ? recoveryTasksForDay(tasks, cell.iso) : [];
+              const visibleTasks = recovery.slice(0, free.length - singles.length);
+              const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length + recovery.length - visibleTasks.length;
               const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개의 일정이 있습니다', hidden);
               const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
               const tone = getSpoonMeterTone(summary, dailyCapacity);
@@ -260,6 +264,17 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         </div>
                       );
                     })}
+                    {visibleTasks.map((task, index) => (
+                      <div key={task.id} className="month-single" style={{ gridRow: free[singles.length + index] + 1 }}>
+                        <button type="button" title={task.title}
+                          className="min-w-0 h-full flex-1 flex items-center gap-1 px-1 rounded-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95"
+                          onDoubleClick={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); onEditTask?.(task); }}>
+                          <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
+                          <span className="truncate">{task.title}</span>
+                        </button>
+                      </div>
+                    ))}
                   </div>
                   {hidden > 0 && (
                     <button

@@ -7,8 +7,8 @@ import { labelTheme } from '../data/calendarConfig';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor } from './OtherLabelEditor';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
-import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary } from '../types/calendar';
-import { formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
+import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary, type TaskItem } from '../types/calendar';
+import { recoveryTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 import { tr } from '../../i18n';
 
 export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEvent; readOnly?: boolean }) {
@@ -30,6 +30,8 @@ export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEv
 interface InspectorDrawerProps {
   selectedDate: string;
   dayEvents: CalendarEvent[];
+  tasks?: TaskItem[];
+  onEditTask?: (task: TaskItem) => void;
   daySummary: DaySpoonSummary;
   dailyCapacity: number;
   event: CalendarEvent | null;
@@ -128,6 +130,8 @@ function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   selectedDate,
   dayEvents,
+  tasks = [],
+  onEditTask,
   daySummary,
   dailyCapacity,
   event,
@@ -184,6 +188,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     };
   };
 
+  const recovery = !readOnly && onEditTask ? recoveryTasksForDay(tasks, selectedDate) : [];
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
 
   const tone = getSpoonMeterTone(daySummary, dailyCapacity);
@@ -459,7 +464,15 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       </div>
 
       <div className="flex-1 min-h-24 overflow-y-auto flex flex-col gap-2 pr-0.5">
-        {sortedDayEvents.length === 0 ? (
+        {recovery.map(task => (
+          <button key={task.id} type="button" onClick={() => onEditTask?.(task)}
+            className="flex shrink-0 items-center gap-2 rounded-md p-3 text-left text-body-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">
+            <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
+            <span className="flex-1 min-w-0 break-words">{task.title}</span>
+            <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 스푼')}</span>
+          </button>
+        ))}
+        {sortedDayEvents.length === 0 && recovery.length === 0 ? (
           <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-start gap-2">
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {tr('{0}에는 예정된 일정이 없습니다.', formatMonthDay(selectedDate))}

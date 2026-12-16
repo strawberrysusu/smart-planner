@@ -68,6 +68,7 @@ const ScheduleView = lazy(() => import('./ui/components/AgendaView').then(m => (
 const WeekTimeGrid = lazy(() => import('./ui/components/WeekTimeGrid').then(m => ({ default: m.WeekTimeGrid })))
 const GoalsPage = lazy(() => import('./GoalsPage'))
 const InterviewPage = lazy(() => import('./InterviewPage'))
+const RecoveryRoulette = lazy(() => import('./RecoveryRoulette'))
 const RecommendPage = lazy(() => import('./RecommendPage'))
 const SettingsPage = lazy(() => import('./SettingsPage'))
 const TeamPage = lazy(() => import('./TeamPage'))
@@ -676,13 +677,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [searchOpen, isDesktop, rightPanelOpen, selectedEventId, selectedEvent, eventModalOpen, taskModalOpen])
 
-  const focusCountBeforeThu = useMemo(() => {
-    const earlyWeekDates = weekDates.slice(0, 4)
-    return filteredEvents.filter(
-      (ev) => !ev.isAllDay && ev.layer === 'focus' && earlyWeekDates.some((iso) => eventSliceOnDay(ev, iso) !== null)
-    ).length
-  }, [filteredEvents, weekDates])
-
   const dayLabelId = useMemo(() => {
     if (scope !== 'personal' || !personal) return null
     const found = choices.dayLabels.find((d) => d.date === selectedDate)
@@ -1123,8 +1117,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     await reloadAfterChange()
   }
 
-  const handleSidebarRecovery = () => {
-    void quickAddRecovery()
+  const [recoveryOpen, setRecoveryOpen] = useState(false)
+  function openRecovery() {
+    if (!tasksReady || missingTaskStore) {
+      setToastMessage(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
+      return
+    }
+    setRecoveryOpen(true)
   }
 
   async function handleAddRestBuffer(targetEvent: CalendarEvent) {
@@ -1344,9 +1343,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     activeMembers,
     onToggleMember: handleToggleMember,
     onResetMembers: handleResetMembers,
-    onAddRecoveryTime: handleSidebarRecovery,
-    focusCountBeforeThu,
-    walkAdded: hasWalk,
     tasks: shownTasks,
     taskLists: shownTaskLists,
     activeListFilter,
@@ -1519,9 +1515,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
                   <button
                     type="button"
-                    onClick={handleSidebarRecovery}
-                    aria-label={tr('회복 시간 추가')}
-                    title={tr('회복 시간 추가')}
+                    onClick={openRecovery}
+                    aria-label={tr('회복 룰렛')}
+                    title={tr('회복 룰렛')}
                     className="mt-auto mb-2 w-10 h-10 rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary border border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary flex items-center justify-center transition-colors duration-state-change"
                   >
                     <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
@@ -1722,6 +1718,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               {viewMode === 'month' && (
                 <MonthView
                   floatingAdd
+                  onEditTask={task => {
+                    if (task.dueDate && task.dueDate !== selectedDate) selectCalendarDate(task.dueDate)
+                    openEditTaskModal(task)
+                  }}
                   teamMembers={scope === 'team' ? members : undefined}
                   {...calendarProps}
                   onSelectDate={isDesktop ? selectCalendarDate : openDayPanel}
@@ -1742,16 +1742,15 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
 
           <div id="planner-undo-slot" className="shrink-0" />
-          <div className={activeSection === 'calendar' ? `shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-3 ${monthCalendar ? 'max-md:contents' : ''}` : ''}>
+          <div className={activeSection === 'calendar' ? `shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-1 ${monthCalendar ? 'max-md:contents' : ''}` : ''}>
             {activeSection === 'calendar' && (
-              <div className={monthCalendar ? 'hidden md:contents' : 'contents'}>
+              <div className={monthCalendar ? 'max-md:fixed max-md:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-md:right-20 max-md:z-20 md:contents' : 'contents'}>
                 <BottomCapacityDock
+                  compact={monthCalendar}
                   selectedDate={selectedDate}
                   summary={selectedDaySummary}
                   dailyCapacity={dailyCapacity}
-                  walkAdded={hasWalk}
-                  onAcceptSuggestedWalk={quickAddRecovery}
-                  onQuickAddRecovery={quickAddRecovery}
+                  onQuickAddRecovery={openRecovery}
                 />
               </div>
             )}
@@ -1775,10 +1774,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           <InspectorDrawer
             isDesktop={isDesktop}
             desktopHeading={desktopHeading}
-            overlayOpen={Boolean(eventPopup || eventModalOpen || scopePrompt || searchOpen || toolsOpen || featurePanel)}
+            overlayOpen={Boolean(eventPopup || eventModalOpen || taskModalOpen || scopePrompt || searchOpen || toolsOpen || featurePanel)}
             readOnly={scope === 'team'}
             selectedDate={selectedDate}
             dayEvents={selectedDayEvents}
+            tasks={shownTasks}
+            onEditTask={openEditTaskModal}
             daySummary={selectedDaySummary}
             dailyCapacity={dailyCapacity}
             event={isDesktop || rightPanelOpen ? selectedEvent : null}
@@ -1965,6 +1966,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         </Suspense>
       )}
 
+      {recoveryOpen && (
+        <Suspense fallback={<LoadingScreen />}>
+          <RecoveryRoulette date={selectedDate} onClose={() => setRecoveryOpen(false)}
+            onAdd={(title, spoons) => createTask({
+              id: `task-${newRequestId()}`,
+              listId: taskLists.find(list => list.color === 'tertiary')?.id ?? taskLists[0]?.id ?? 'list-care',
+              title, spoons, dueDate: selectedDate, layer: 'recovery', notes: '',
+              completed: false, starred: false, subtasks: [], createdAt: Date.now(),
+            })} />
+        </Suspense>
+      )}
       {featurePanel === 'recommend' ? <RouletteDialog onClose={closeFeaturePanel} /> : featurePanel !== null && (
         <div
           className={featurePanel === 'team' ? 'feature-shell feature-shell-wide' : 'feature-shell'}

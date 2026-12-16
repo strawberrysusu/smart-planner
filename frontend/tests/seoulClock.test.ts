@@ -96,7 +96,7 @@ test('산책은 선택한 날 15:30에만 제안하고 시간 경과, 겹침, �
   await render(h(week, p), h(dock, { ...p, summary }))
   assert.match(walk()!.title, /14일 \(월\)/)
   assert.equal((walk()!.parentElement as HTMLElement).style.top, '570px')
-  assert.match(doc.body.textContent, /오후 3시 30분에 20분 산책을 추가해 볼까요/)
+  assert.match(doc.body.textContent, /회복 룰렛/)
   await act(async () => { walk()!.click() })
   assert.equal(accepted, 1)
   await act(async () => mock.timers.tick(1000))
@@ -125,11 +125,13 @@ test('23시부터 다음 날 00시까지인 일정은 종료일에 중복되지 
   assert.doesNotMatch(doc.body.textContent, /야간 복습/)
 })
 
-test('오늘이 아니어도 선택한 날에 산책이 있으면 메뉴와 하단에서 중복 등록을 막는다', async () => {
-  const tomorrow = { ...props, selectedDate: '2026-12-15', walkAdded: true }
+test('산책이 있는 날에도 회복 룰렛을 열 수 있다', async () => {
+  let opened = false
+  const tomorrow = { ...props, onQuickAddRecovery: () => { opened = true }, selectedDate: '2026-12-15', walkAdded: true }
   await render(h(sidebar, { ...tomorrow, activeSection: 'calendar', tasks: [], taskLists: [],
     categories: [], members: [], activeMembers: {}, activeCalendars: {} }), h(dock, { ...tomorrow, summary }))
-  assert.equal(doc.querySelectorAll('button[title^="12월 15일 (화) 오후 3:30"][disabled]').length, 3)
+  doc.querySelector<HTMLElement>('button[aria-label="회복 룰렛"]')!.click()
+  assert.ok(opened)
   assert.doesNotMatch(doc.body.textContent, /산책 일정 추가|산책을 추가해 볼까요/)
 })
 
@@ -158,3 +160,66 @@ for (const [name, view] of [['주간', week], ['일간', day]] as const) {
     }
   })
 }
+
+test('회복 룰렛은 연속 중복 없이 돌고 저장 실패 시 같은 점수로 재시도한다', async t => {
+  t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([0]))
+  const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
+  const saved: number[] = []
+  let closed = false
+  await render(h(Roulette, { date: selectedDate, onClose: () => { closed = true },
+    onAdd: async (_title: string, score: number) => { saved.push(score); return saved.length > 1 } }))
+  const click = async (label: string) => {
+    const button = [...doc.querySelectorAll('button')].find(el => el.textContent === label)!
+    await act(async () => button.click())
+    await act(async () => mock.timers.tick(1600))
+  }
+  await click('돌리기')
+  const first = doc.querySelector('strong')!.textContent
+  await click('다시 돌리기')
+  assert.notEqual(doc.querySelector('strong')!.textContent, first)
+  assert.equal(saved.length, 0)
+  await click('할 일 추가')
+  assert.ok(!closed && saved[0] < 0)
+  assert.ok(doc.body.textContent.includes(saved[0] + ' 스푼'))
+  await click('할 일 추가')
+  assert.ok(closed)
+  assert.equal(saved[0], saved[1])
+})
+
+test('회복 룰렛은 두 와일드카드를 유지하고 딜러의 선택에서 고른 활동만 저장한다', async t => {
+  const draws = [4, 4, 9, 0, 0]
+  t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([draws.shift()!]))
+  const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
+  const saved: unknown[] = []
+  await render(h(Roulette, { date: selectedDate, onClose() {},
+    onAdd: async (...args: unknown[]) => { saved.push(args); return true } }))
+  const sector = (icon: string) => [...doc.querySelectorAll<HTMLElement>('.material-symbols-outlined')]
+    .find(el => el.textContent === icon)!.parentElement!
+  const rotation = (el: typeof doc.body.parentElement) => Number(el!.getAttribute('style')!.match(/-?[0-9.]+/)![0])
+  const nothing = sector('do_not_disturb_on')
+  assert.equal(Math.abs(rotation(nothing) - rotation(sector('style'))), 180)
+  const tick = () => act(async () => mock.timers.tick(1600))
+  const spin = async () => {
+    const button = [...doc.querySelectorAll('button')].find(el => el.textContent.endsWith('돌리기'))!
+    await act(async () => button.click())
+    await tick()
+  }
+  for (let i = 0; i < 2; i++) {
+    await spin()
+    assert.equal((rotation(nothing.parentElement!) + rotation(nothing)) % 360, 0)
+    assert.match(doc.body.textContent, /휴대폰을 뒤집어 놓고 15분/)
+    assert.match(doc.body.textContent, /-1 스푼/)
+  }
+  await spin()
+  assert.match(doc.body.textContent, /딜러의 선택/)
+  await tick()
+  await tick()
+  const options = doc.querySelectorAll<HTMLElement>('button[aria-pressed]')
+  assert.equal(options.length, 2)
+  assert.notEqual(options[0].textContent, options[1].textContent)
+  assert.doesNotMatch(doc.body.textContent, /할 일 추가/)
+  await act(async () => options[1].click())
+  assert.deepEqual(saved, [])
+  await act(async () => [...doc.querySelectorAll('button')].find(el => el.textContent === '할 일 추가')!.click())
+  assert.deepEqual(saved, [['생각을 종이에 쏟아내기 · 10분', -0.5]])
+})
