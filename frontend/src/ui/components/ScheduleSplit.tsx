@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { tr } from '../../i18n';
 
 const splitKey = 'smart-planner:inspector-split:v1';
+const foldKey = 'smart-planner:mobile-memo-folded:v1';
 const min = 30, max = 70;
 
 function initialRatio() {
@@ -22,7 +23,14 @@ export interface PinnedMemoProps {
 export function ScheduleSplit({ desktop, children, pinnedMemo, onSavePinnedMemo, memoStatus, onRetryMemo }:
   PinnedMemoProps & { desktop: boolean; children: ReactNode }) {
   const [ratio, setRatio] = useState(initialRatio);
-  const [folded, setFolded] = useState(false);
+  const [mobileFolded, setMobileFolded] = useState(() => {
+    try { return localStorage.getItem(foldKey) === 'true'; } catch { return false; }
+  });
+  const folded = !desktop && mobileFolded;
+  const toggleFold = () => {
+    setMobileFolded(!folded);
+    try { localStorage.setItem(foldKey, String(!folded)); } catch { /* Keep the in-memory state. */ }
+  };
   const id = useId();
   const status = memoStatus === 'failed' ? tr('저장 실패') : memoStatus === 'saving' ? tr('저장 중…') : memoStatus === 'saved' ? tr('저장됨') : '';
   const title = <><span className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" aria-hidden="true">description</span>{tr('고정 메모')}</>;
@@ -70,7 +78,7 @@ export function ScheduleSplit({ desktop, children, pinnedMemo, onSavePinnedMemo,
       <section className={`flex flex-col min-h-0 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-3 ${desktop ? 'pt-2' : 'mt-2'}`}>
         <div className="flex items-center justify-between gap-1 font-title text-title-sm">
           {desktop ? <span className="flex items-center gap-1.5">{title}</span> : (
-            <button type="button" aria-expanded={!folded} aria-controls={`${id}-memo`} onClick={() => setFolded(!folded)}
+            <button type="button" aria-expanded={!folded} aria-controls={`${id}-memo`} onClick={toggleFold}
               className="inline-flex items-center gap-1.5 min-h-[44px] flex-1">
               {title}<span className="material-symbols-outlined text-[20px]" aria-hidden="true">{folded ? 'expand_more' : 'expand_less'}</span>
             </button>

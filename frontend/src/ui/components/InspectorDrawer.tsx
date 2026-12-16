@@ -51,6 +51,7 @@ interface InspectorDrawerProps extends PinnedMemoProps {
   categories?: CalendarCategoryConfig[];
   dayLabelId?: string | null;
   dayLabels?: DayLabel[];
+  recentLabelIds?: string[];
   onPickLabel?: (categoryId: string, other?: OtherLabel) => void;
   teamDayLabels?: {
     userId: number;
@@ -90,6 +91,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   categories = [],
   dayLabelId = null,
   dayLabels,
+  recentLabelIds,
   onPickLabel,
   teamDayLabels = [],
 }) => {
@@ -353,7 +355,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
       {!readOnly && onPickLabel && categories.length > 0 && (
         <DayLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel}
-          day={day} dayLabelId={dayLabelId ?? day?.labelId.toString() ?? null} />
+          recentLabelIds={recentLabelIds} day={day} dayLabelId={dayLabelId ?? day?.labelId.toString() ?? null} />
       )}
 
       {teamDayLabels.length > 0 && (

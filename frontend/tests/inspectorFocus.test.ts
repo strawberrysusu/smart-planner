@@ -141,12 +141,17 @@ test('PC 일정·메모 분할은 기본 3:2에서 위아래로 조절하고 범
   assert.equal(ratio(), '65')
 })
 
-test('모바일 메모를 접으면 입력칸은 탭 순서에서 빠지고 다시 펼칠 수 있다', async () => {
+async function openMobileMemo() {
   await render(390)
   await click(find('main .month-more'))
   const panel = find(dialog)
   const memo = panel.querySelector('textarea')!
   const toggle = find(`${dialog} button[aria-controls="${memo.parentElement!.id}"]`)
+  return { panel, memo, toggle }
+}
+
+test('모바일 메모를 접으면 입력칸은 탭 순서에서 빠지고 다시 펼칠 수 있다', async () => {
+  const { panel, memo, toggle } = await openMobileMemo()
   assert.equal(panel.querySelector('[role=separator]'), null)
   assert.equal(toggle.getAttribute('aria-expanded'), 'true')
   await click(toggle)
@@ -155,4 +160,29 @@ test('모바일 메모를 접으면 입력칸은 탭 순서에서 빠지고 다�
   assert.ok(doc.activeElement === panel.querySelector('button'))
   await click(toggle)
   assert.equal(memo.closest('[hidden]'), null)
+})
+
+test('모바일 메모 접힘은 재마운트 후 복원되며 PC 메모는 항상 보인다', async () => {
+  await click((await openMobileMemo()).toggle)
+  await act(async () => root.unmount())
+  await render(1280)
+  assert.equal(find('textarea[aria-label="고정 메모 내용"]').closest('[hidden]'), null)
+  await act(async () => root.unmount())
+  const { toggle } = await openMobileMemo()
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+  await click(toggle)
+  await act(async () => root.unmount())
+  assert.equal((await openMobileMemo()).toggle.getAttribute('aria-expanded'), 'true')
+})
+
+test('기기 설정 저장이 실패해도 모바일 메모를 접고 펼칠 수 있다', async t => {
+  const { toggle } = await openMobileMemo()
+  const save = t.mock.fn(() => { throw new Error('quota') })
+  Object.assign(globalThis, { localStorage: { setItem: save } })
+  t.after(() => { globalThis.localStorage = win.localStorage })
+  await click(toggle)
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+  await click(toggle)
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+  assert.equal(save.mock.callCount(), 2)
 })

@@ -223,6 +223,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const [taskLists, setTaskLists] = useState<TaskList[]>([])
   const [tasks, setTasks] = useState<TaskItem[]>([])
+  const [recentLabelIds, setRecentLabelIds] = useState(initial.recentLabelIds)
   const [seenTaskDeadlines, setSeenTaskDeadlines] = useState<string[]>(initial.seenTaskDeadlines ?? [])
   const [pendingTaskUpload, setPendingTaskUpload] = useState(!!initial.pendingTaskUpload)
   const [tasksReady, setTasksReady] = useState(false)
@@ -336,10 +337,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     tasks: tasksReady ? tasks : initial.tasks,
     taskLists: tasksReady ? taskLists : initial.taskLists,
     ...(pendingTaskUpload && { pendingTaskUpload }),
+    recentLabelIds,
     ...(seenTaskDeadlines.length && { seenTaskDeadlines }),
     walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
     ...(hideCalendarList && { hideCalendarList }),
-  }), [initial, tasksReady, taskLists, tasks, pendingTaskUpload, seenTaskDeadlines,
+  }), [initial, tasksReady, taskLists, tasks, pendingTaskUpload, seenTaskDeadlines, recentLabelIds,
     walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList])
 
   const { pinnedMemo, memoStatus, onSavePinnedMemo, onRetryMemo, save, saveFailure, localSavePending } =
@@ -709,6 +711,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const onlyInMemory = !store && (pinnedMemo !== initial.pinnedMemo ||
       walkAdded !== initial.walkAdded || dailyCapacity !== initial.dailyCapacity ||
       showHolidays !== initial.showHolidays || isDark !== initial.isDark ||
+      recentLabelIds !== initial.recentLabelIds ||
       hideDDay !== Boolean(initial.hideDDay) || hideCalendarList !== Boolean(initial.hideCalendarList))
     if ((saveError || onlyInMemory) && !window.confirm(tr('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?'))) return
     window.history.replaceState(null, '', CALENDAR_PATH)
@@ -910,10 +913,18 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setReloadKey((n) => n + 1)
   }
 
+  function rememberLabel(id: number) {
+    if (id <= 0) return
+    const key = String(id)
+    setRecentLabelIds((prev = []) => [key, ...prev.filter(item => item !== key)].slice(0, 3))
+  }
+
   async function writeDayLabel(date: string, id: number | null, other?: DayCustomization) {
     const current = personal?.dayLabels.find(d => d.date === date)
     const change = dayLabelChange(date, current, id, other)
-    return api<unknown>(change.method, change.path, change.body)
+    const result = await api<unknown>(change.method, change.path, change.body)
+    if (result.ok && id !== null && !other) rememberLabel(id)
+    return result
   }
 
   async function handlePickLabel(categoryId: string, other?: DayCustomization) {
@@ -973,6 +984,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     const saved = result.data
     createAttempt.current = null
+    if ((series || repeat) && occurrenceLabel) rememberLabel(occurrenceLabel.labelId)
     let labelWarning = ''
     if (!series && !repeat && dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
       const current = choices.dayLabels.find(d => d.date === data.date)
@@ -1780,6 +1792,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             categories={scope === 'personal' ? categories.filter((c) => c.id !== 'none') : []}
             dayLabels={scope === 'personal' ? choices.dayLabels : []}
             dayLabelId={dayLabelId}
+            recentLabelIds={recentLabelIds}
             onPickLabel={handlePickLabel}
             teamDayLabels={teamDayLabels}
           />

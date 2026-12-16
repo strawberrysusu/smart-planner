@@ -8,12 +8,13 @@ import { OtherLabelEditor } from './OtherLabelEditor';
 
 interface DayLabelPickerProps {
   categories: CalendarCategoryConfig[];
+  recentLabelIds?: string[];
   day?: DayLabel;
   dayLabelId: string | null;
   onPickLabel: (categoryId: string, other?: DayCustomization) => void;
 }
 
-export function DayLabelPicker({ categories, day, dayLabelId, onPickLabel }: DayLabelPickerProps) {
+export function DayLabelPicker({ categories, recentLabelIds = [], day, dayLabelId, onPickLabel }: DayLabelPickerProps) {
   const id = React.useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -21,6 +22,9 @@ export function DayLabelPicker({ categories, day, dayLabelId, onPickLabel }: Day
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<DayCustomization | null>(null);
   const active = categories.find(c => c.id === dayLabelId || (dayLabelId === '-1' && OtherLabelEditor.matches(c)));
+  const regular = categories.filter(c => c.id !== 'none' && !OtherLabelEditor.matches(c));
+  const recent = recentLabelIds.flatMap(id => regular.filter(c => c.id === id));
+  const shortcuts = [...new Set([...recent, ...regular])].slice(0, 3);
   const savedOther = active && OtherLabelEditor.matches(active);
   const original = OtherLabelEditor.draft(day);
   const dirty = draft !== null && (draft.customName !== original.customName || draft.customColor !== original.customColor);
@@ -59,21 +63,31 @@ export function DayLabelPicker({ categories, day, dayLabelId, onPickLabel }: Day
   function label(category: CalendarCategoryConfig, chip = false) {
     const custom = category === active && savedOther;
     return <>
-      <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${custom && day?.customColor ? labelTheme(day.customColor).swatchClass : category.swatchClass}`} />
-      <span className="truncate">{custom && !chip && day?.customName && `${category.label} · `}{name(category)}</span>
+      <span aria-hidden="true" className={`${chip ? 'size-3' : 'size-2'} shrink-0 rounded-full ${custom && day?.customColor ? labelTheme(day.customColor).swatchClass : category.swatchClass}`} />
+      <span className={chip ? 'truncate text-base font-semibold' : 'truncate'}>{custom && !chip && day?.customName && `${category.label} · `}{name(category)}</span>
     </>;
   }
 
+  const chip = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-light-outline-variant bg-light-surface-container-lowest hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container dark:hover:bg-dark-surface-container-high';
   return <>
-    <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={id}
-      aria-label={`${tr('날짜 라벨')}: ${active ? name(active) : `${tr('+ 라벨')}, ${tr('라벨 없음')}`}`}
-      onClick={() => setOpen(true)}
-      className="flex min-h-[44px] lg:min-h-8 w-fit max-w-full shrink-0 items-center gap-2 rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-3 font-label text-label-md text-light-on-surface hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface dark:hover:bg-dark-surface-container-high">
-      {active ? <>
-        {label(active, true)}
-        <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-[18px]">expand_more</span>
-      </> : tr('+ 라벨')}
-    </button>
+    <div role="group" aria-label={tr('날짜 라벨')} className="flex min-w-0 shrink-0 items-center gap-1 font-label text-label-sm tracking-normal">
+      {!active && shortcuts.map(category => (
+        <button key={category.id} type="button" aria-label={category.label} title={category.label}
+          className={`${chip} flex-auto gap-1 px-0.5`}
+          onClick={() => { trigger.current?.focus({ preventScroll: true }); onPickLabel(category.id); }}>
+          {label(category)}
+        </button>
+      ))}
+      <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls={id}
+        aria-label={`${tr('날짜 라벨')}: ${active ? name(active) : `${tr('더보기')}, ${tr('라벨 없음')}`}`}
+        onClick={() => setOpen(true)}
+        className={`${chip} ${active ? 'max-w-full gap-2 px-4' : 'gap-0.5 px-1 text-light-primary dark:text-dark-primary'}`}>
+        {active ? <>
+          {label(active, true)}
+          <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-[18px]">expand_more</span>
+        </> : <><span aria-hidden="true" className="text-base">⋯</span><span className="truncate">{tr('더보기')}</span></>}
+      </button>
+    </div>
     <dialog ref={dialog} id={id} aria-modal="true" inert={!open} aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`}
       className="m-auto max-h-[85dvh] w-[min(24rem,94vw)] max-w-none overflow-y-auto overscroll-contain rounded-2xl bg-light-surface-container-lowest p-0 text-light-on-surface shadow-xl backdrop:bg-black/45 dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:scheme-dark"
       onCancel={e => { e.preventDefault(); dismiss(); }}

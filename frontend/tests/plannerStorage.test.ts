@@ -17,6 +17,7 @@ const data = {
   ...initialPlanner(), pinnedMemo: '나만 볼 고정 메모 한글 🌙', dailyCapacity: 13,
   tasks: [{ ...initialPlanner().tasks[0], title: '내 개인 할 일' }],
   taskLists: [{ ...initialPlanner().taskLists[0], title: '내 개인 목록' }],
+  recentLabelIds: ['981234567', '42', '17'],
   walkAdded: true, showHolidays: false, isDark: true,
 }
 
@@ -31,14 +32,16 @@ test('로그인 계정만 내 자료를 다시 열고, 작성자 없는 예전 �
   await a.save(data)
   assert.equal(storage.length, 4)
   const raw = storage.getItem(storage.key(3)!)!
-  for (const text of [first.key, data.pinnedMemo, data.tasks[0].title, data.taskLists[0].title]) {
+  for (const text of [first.key, data.recentLabelIds[0], data.pinnedMemo, data.tasks[0].title, data.taskLists[0].title]) {
     assert.ok(!raw.includes(text))
   }
   const b = await openPlannerStore(2, other, storage)
   assert.deepEqual(b.initial, initialPlanner())
-  await b.save({ ...b.initial, tasks: [], pinnedMemo: '다른 계정의 메모' })
+  await b.save({ ...b.initial, tasks: [], recentLabelIds: ['23'], pinnedMemo: '다른 계정의 메모' })
   assert.deepEqual((await openPlannerStore(1, first, storage)).initial, data)
-  assert.deepEqual((await openPlannerStore(2, other, storage)).initial.tasks, [])
+  const reopened = await openPlannerStore(2, other, storage)
+  assert.deepEqual(reopened.initial.tasks, [])
+  assert.deepEqual(reopened.initial.recentLabelIds, ['23'])
   assert.equal(storage.getItem('pentask_pinned_memo_v6'), '이전 글')
   assert.equal(storage.getItem('pentask_tasks_v7'), JSON.stringify([{ title: '예전 일정' }]))
   assert.equal(storage.getItem('pentask_schedule_notes_v1'), JSON.stringify({ 'personal:1': '예전 설명' }))
