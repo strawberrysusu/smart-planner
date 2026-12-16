@@ -35,6 +35,8 @@ interface SidebarContentProps {
   onSelectTask: (task: TaskItem) => void;
   showHolidays: boolean;
   onToggleHolidays: () => void;
+  showCalendarList?: boolean;
+  onToggleCalendarList?: () => void;
   hideDDay?: boolean;
   categories?: CalendarCategoryConfig[];
   members?: MemberConfig[];
@@ -51,6 +53,32 @@ interface SidebarContentProps {
   onCloseDrawer?: () => void;
   drawerCloseButton?: React.Ref<HTMLButtonElement>;
   isDrawer?: boolean;
+}
+
+// 공휴일 표시와 라벨 보기가 함께 쓰는 한 줄이에요. children은 이름 앞의 색 표시예요.
+function SwitchRow({ checked, label, onToggle, children }: { checked: boolean; label: string; onToggle?: () => void; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="flex items-center gap-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+        {children}
+        {label}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onToggle}
+        className={`inline-flex h-5 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 active:scale-95 cursor-pointer ${
+          checked
+            ? 'bg-light-primary-container dark:bg-dark-primary-container'
+            : 'bg-light-surface-container-highest dark:bg-dark-surface-container-highest'
+        }`}
+      >
+        <span className={`h-4 w-4 rounded-full transition-transform duration-200 bg-white ${checked ? 'translate-x-5' : ''}`} />
+      </button>
+    </div>
+  );
 }
 
 export const SidebarContent: React.FC<SidebarContentProps> = ({
@@ -74,6 +102,8 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
   onCreateTask,
   showHolidays,
   onToggleHolidays,
+  showCalendarList = true,
+  onToggleCalendarList,
   hideDDay = false,
   categories = CALENDAR_CATEGORIES,
   members = MEMBER_CONFIGS,
@@ -490,32 +520,19 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           </div>
         ) : (
           <div key="sidebar-calendar" className="flex flex-col gap-gutter-md shrink-0 animate-view-enter">
-            <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center justify-between gap-2 px-1">
-              <span className="flex items-center gap-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-                <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" aria-hidden="true" />
-                <span>{tr('공휴일 표시')}</span>
-              </span>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={showHolidays}
-                aria-label={tr('공휴일 표시 전환')}
-                onClick={onToggleHolidays}
-                className={`relative inline-flex h-5 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-95 cursor-pointer ${
-                  showHolidays
-                    ? 'bg-light-primary-container dark:bg-dark-primary-container'
-                    : 'bg-light-surface-container-highest dark:bg-dark-surface-container-highest'
-                }`}
-              >
-                <span
-                  className={`inline-block h-4 w-4 rounded-full transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] bg-white ${
-                    showHolidays ? 'translate-x-5' : 'translate-x-0'
-                  }`}
-                />
-              </button>
+            <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-2.5 px-1">
+              <SwitchRow checked={showHolidays} label={tr('공휴일 표시')} onToggle={onToggleHolidays}>
+                <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" />
+              </SwitchRow>
+              {/* 아래 라벨 목록을 보이거나 숨기기만 해요. 숨겨도 달력에 보이는 일정은 그대로예요. */}
+              <SwitchRow checked={showCalendarList} label={tr('라벨 보기')} onToggle={onToggleCalendarList}>
+                <span className="grid w-2.5 h-2.5 grid-cols-2 gap-px shrink-0">
+                  {categories.slice(0, 4).map((cal) => <span key={cal.id} className={cal.swatchClass} />)}
+                </span>
+              </SwitchRow>
             </div>
 
-            <section
+            {showCalendarList && <section
               aria-label={calendarScope === 'team' ? tr('팀 라벨') : tr('내 캘린더')}
               className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
             >
@@ -559,7 +576,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   );
                 })}
               </div>
-            </section>
+            </section>}
 
             {calendarScope === 'team' && (onToggleMyEvents || onToggleTeamEvents) && (
               <section aria-label={tr('일정 구분')} className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">

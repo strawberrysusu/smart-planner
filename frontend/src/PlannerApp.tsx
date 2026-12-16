@@ -264,6 +264,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     void ensureHolidayYear(holidayYear, force)
   }, [holidayYear, showHolidays])
   const [hideDDay, setHideDDay] = useState<boolean>(() => Boolean(initial.hideDDay))
+  const [hideCalendarList, setHideCalendarList] = useState(() => Boolean(initial.hideCalendarList))
   const [pinnedMemo, setPinnedMemo] = useState(initial.pinnedMemo)
 
   const month = selectedDate.slice(0, 7)
@@ -328,8 +329,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     ...(pendingTaskUpload && { pendingTaskUpload }),
     ...(seenTaskDeadlines.length && { seenTaskDeadlines }),
     pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
+    ...(hideCalendarList && { hideCalendarList }),
   }), [initial, tasksReady, taskLists, tasks, pendingTaskUpload, seenTaskDeadlines,
-    walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay])
+    walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay, hideCalendarList])
 
   const prepareUpload = useEffectEvent(async (target: PlannerStore) => {
     setPendingTaskUpload(true)
@@ -726,7 +728,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const onlyInMemory = !store && (pinnedMemo !== initial.pinnedMemo ||
       walkAdded !== initial.walkAdded || dailyCapacity !== initial.dailyCapacity ||
       showHolidays !== initial.showHolidays || isDark !== initial.isDark ||
-      hideDDay !== Boolean(initial.hideDDay))
+      hideDDay !== Boolean(initial.hideDDay) || hideCalendarList !== Boolean(initial.hideCalendarList))
     if ((saveError || onlyInMemory) && !window.confirm(tr('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?'))) return
     window.history.replaceState(null, '', CALENDAR_PATH)
     window.location.reload()
@@ -1525,6 +1527,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onSelectTask={handleSelectTaskFromSearch}
                 showHolidays={showHolidays}
                 onToggleHolidays={() => setShowHolidays((prev) => !prev)}
+                showCalendarList={!hideCalendarList}
+                onToggleCalendarList={() => setHideCalendarList((prev) => !prev)}
                 hideDDay={hideDDay}
                 categories={categories}
                 members={members}
@@ -1846,6 +1850,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onSelectTask={handleSelectTaskFromSearch}
             showHolidays={showHolidays}
             onToggleHolidays={() => setShowHolidays((prev) => !prev)}
+            showCalendarList={!hideCalendarList}
+            onToggleCalendarList={() => setHideCalendarList((prev) => !prev)}
             hideDDay={hideDDay}
             categories={categories}
             members={members}

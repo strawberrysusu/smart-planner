@@ -15,6 +15,7 @@ export type LocalPlanner = {
   showHolidays: boolean
   isDark: boolean
   hideDDay: boolean
+  hideCalendarList?: boolean // 사이드바의 라벨 목록을 접어 둔 경우에만 true로 남겨요.
 }
 
 export function initialPlanner(): LocalPlanner {
