@@ -103,6 +103,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.jayway.jsonpath.JsonPath;
 import com.planner.config.LoginCheckInterceptor;
 import com.planner.config.TimeConfig;
+import com.planner.support.TestAccounts;
 
 import jakarta.servlet.http.Cookie;
 
@@ -163,14 +164,8 @@ class RememberedLoginTests {
     // 도우미: 테스트용 회원을 한 명 가입시키고 그 이메일을 돌려줘요.
     // name 을 바꿔 부르면 이메일이 달라져서 테스트끼리 회원이 겹치지 않아요.
     private String signUp(String name) throws Exception {
-        // 이메일을 "remember-이름@example.com" 모양으로 만들어요.
         String email = "remember-" + name + "@example.com";
-        // 가입 요청(POST /api/auth/signup)을 보내요. HEADER 는 "화면에서 온 요청"이라는 표시예요.
-        // 본문은 JSON 양식이에요. 비밀번호는 TestAccounts 에 정해 둔 값을 써요.
-        // 201(새로 만들었어요)이 와야 가입이 된 거예요.
-        mvc.perform(post("/api/auth/signup").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"nickname\":\"로그인\"}"))
-                .andExpect(status().isCreated());
+        TestAccounts.signUp(mvc, email, "로그인");
         return email;
     }
 

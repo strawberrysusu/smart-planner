@@ -207,6 +207,20 @@ public class LoginAttemptLimiter {
         return null;
     }
 
+    // 같은 이메일로 보내는 인증번호 요청 횟수만 세요. 가입 인증은 여러 사람이 같은 IP(학원 등)에서
+    // 요청할 수 있어서 IP 전체 한도에 묶지 않는다.
+    public synchronized Duration checkEmailAndCount(String email) {
+        email = emailKey(email);
+        Instant now = clock.instant();
+        cleanUpIfLarge(now);
+        Duration emailWait = waitTime(byEmail.get(email), EMAIL_LIMIT, now);
+        if (emailWait != null) {
+            return emailWait;
+        }
+        count(byEmail, email, now);
+        return null;
+    }
+
     // ------------------------------------------------------------------------------
     // loginSucceeded: 로그인에 성공했을 때 기록 정리하기
     // ------------------------------------------------------------------------------

@@ -1,0 +1,107 @@
+.email-login {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+
+.email-login form {
+  gap: 12px;
+}
+
+.email-login-title {
+  margin: 0;
+  color: #192423;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -0.2px;
+}
+
+.email-login-lead,
+.email-login-status {
+  margin: 0;
+  color: #526360;
+  font-size: 14px;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.email-login-status {
+  margin-bottom: 6px;
+  padding: 10px 12px;
+  background: #f4f7f6;
+  border: 1px solid #dfe7e4;
+  border-radius: 10px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.email-login-address {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px 8px 12px;
+  color: #192423;
+  background: #f4f7f6;
+  border: 1px solid #dfe7e4;
+  border-radius: 10px;
+  font-size: 14px;
+  text-align: left;
+}
+
+.email-login-address strong {
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.auth-card .email-login-address button {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 8px;
+  color: #006e65;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-card button.auth-email-main {
+  width: 100%;
+}
+
+.auth-card button.auth-email-back {
+  justify-self: center;
+  min-height: 44px;
+  padding: 4px 10px;
+  color: #42635b;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.auth-card button.auth-email-login {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 8px 16px;
+  color: #006e65;
+  background: #ffffff;
+  border: 1px solid #bdc8c7;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.auth-card :is(button.auth-email-back, button.auth-email-login, .email-login-address button):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-card :is(button.auth-email-back, button.auth-email-login, .email-login-address button):focus-visible {
+  outline: 2px solid #00756c;
+  outline-offset: 2px;
+}

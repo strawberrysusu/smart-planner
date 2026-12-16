@@ -65,7 +65,7 @@ public class PasswordResetService {
         workers.allowCoreThreadTimeOut(true);
     }
 
-    boolean enabled() { return mailer.isAvailable(); }
+    boolean enabled() { return mailer.isVerificationMailAvailable(); }
 
     synchronized boolean request(String email, String ip) {
         if (!enabled()) return false;

@@ -18,7 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 
-@SpringBootTest(properties = "planner.mail.enabled=false")
+@SpringBootTest(properties = {"planner.mail.enabled=false", "planner.mail.outbox.enabled=false"})
 @AutoConfigureMockMvc
 @AutoConfigureTestDatabase
 class PasswordResetDisabledTests {
@@ -27,7 +27,7 @@ class PasswordResetDisabledTests {
     @Test
     void enablingMailWithoutSenderIsStillUnavailable() {
         var providers = new DefaultListableBeanFactory();
-        var mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), true, "");
+        var mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), true, "", false);
         assertThat(mailer.isAvailable()).isFalse();
     }
 

@@ -1,0 +1,50 @@
+.local-outbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 10px 12px;
+  color: #192423;
+  background: #f4f7f6;
+  border: 1px dashed #bdc8c7;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.local-outbox-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.local-outbox-copy strong { font-size: 13px; font-weight: 600; }
+.local-outbox-copy span { color: #526360; font-size: 12px; overflow-wrap: anywhere; }
+
+.local-outbox code {
+  padding: 4px 8px;
+  color: #2b5b78;
+  background: #eef4f8;
+  border: 1px solid #d7e5ef;
+  border-radius: 8px;
+  font-family: 'Source Code Pro', 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 2px;
+}
+
+.auth-card .local-outbox button {
+  grid-column: 1 / -1;
+  min-height: 36px;
+  padding: 0 10px;
+  color: #006e65;
+  background: #ffffff;
+  border: 1px solid #bdc8c7;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.auth-card .local-outbox button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.auth-card .local-outbox button:focus-visible { outline: 2px solid #00756c; outline-offset: 2px; }

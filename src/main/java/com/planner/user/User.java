@@ -115,6 +115,11 @@ public class User {
     @Column(name = "local_key", length = 44)
     private String localKey;
 
+    // 이메일 확인을 마쳤는지. 예전 회원과 Google 가입 회원은 비어 있거나(true)로 본다.
+    // 비밀번호 로그인은 이 값이 false인 계정을 거절한다.
+    @Column(name = "email_verified")
+    private Boolean emailVerified;
+
     // JPA가 DB에서 읽어 올 때 쓰는 빈 생성자. 우리가 직접 부르지는 않는다
     // (protected 는 같은 폴더와 물려받은 클래스에서만 부를 수 있다는 표시라서 바깥에서는 못 불러요.)
     protected User() {
@@ -129,6 +134,8 @@ public class User {
         this.nickname = nickname;
         // 가입한 시각은 받지 않고 지금 시각(LocalDateTime.now())을 적어요.
         this.createdAt = LocalDateTime.now();
+        // 로컬 가입은 인증번호 확인 뒤에만 만들고, Google 가입은 구글이 확인한 이메일이라 확인됨으로 둔다.
+        this.emailVerified = true;
     }
 
     // AuthService가 이 회원의 DB 행을 잠근 뒤 호출해요. 재로그인하거나 비밀번호를 바꿔도
@@ -218,6 +225,10 @@ public class User {
     public int getSessionVersion() {
         // (문법) 조건 ? A : B 는 "조건이 맞으면 A, 아니면 B"예요. 비어 있으면(null) 0 을 돌려줘요.
         return sessionVersion == null ? 0 : sessionVersion;
+    }
+
+    public boolean isEmailVerified() {
+        return !Boolean.FALSE.equals(emailVerified);
     }
 
     // 상황을 바꾼다 (설정)

@@ -115,7 +115,12 @@ public class AuthService {
     public User createUser(String email, String rawPassword, String nickname) {
         // 비밀번호는 되돌릴 수 없는 값(해시)으로 바꿔서 저장해요. 원래 비밀번호는 여기서 버려져요.
         // DB 가 유출돼도 원래 비밀번호는 알 수 없게 하려는 거예요.
-        String passwordHash = passwordEncoder.encode(rawPassword);
+        return createUserWithPasswordHash(email, passwordEncoder.encode(rawPassword), nickname);
+    }
+
+    // 인증번호 확인 전에 미리 바꿔 둔 비밀번호 해시로 회원을 저장해요.
+    // 원래 비밀번호를 서버 메모리에 오래 들고 있지 않으려고 SignupVerificationService 가 해시를 맡아 둔다.
+    User createUserWithPasswordHash(String email, String passwordHash, String nickname) {
         // 이메일은 모양을 맞추고 닉네임은 앞뒤 빈칸을 떼서 회원 객체(장부의 한 줄)를 만들어요.
         User user = new User(normalizeEmail(email), passwordHash, nickname.trim());
         // save 는 장부에 한 줄을 적어 넣고, 번호가 붙은 그 줄을 돌려줘요.
@@ -171,6 +176,11 @@ public class AuthService {
         User user = found.get();
         // 입력한 비밀번호를 같은 방식으로 바꿔서, 저장된 값과 같은지 비교해요.
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+            return null;
+        }
+        // 이메일 확인을 마치지 않은 계정은 비밀번호가 맞아도 로그인할 수 없어요.
+        // 예전 회원은 이 칸이 비어 있어도 확인된 것으로 본다.
+        if (!user.isEmailVerified()) {
             return null;
         }
         // 이메일도 비밀번호도 맞았어요.

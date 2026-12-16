@@ -56,12 +56,14 @@ import java.net.http.HttpResponse;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.planner.auth.AuthService;
 import com.planner.auth.LoginAttemptLimiter;
 
 // 운영 설정(application-prod.properties)으로 진짜 웹 서버(톰캣)를 띄워서, nginx 뒤에 섰을 때처럼 요청을 보내 본다.
@@ -79,6 +81,9 @@ class ProdProfileServerTests {
     // 테스트용 웹 서버가 어느 번호의 문(포트)으로 열렸는지 스프링이 여기에 넣어 줘요. 매번 달라져요.
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private AuthService authService;
 
     // 요청을 보내는 가짜 손님이에요. 한 번 만들어 두고 계속 써요.
     private final HttpClient client = HttpClient.newHttpClient();
@@ -123,10 +128,9 @@ class ProdProfileServerTests {
     //   3) 응답의 Set-Cookie 한 줄에 위 표시가 모두 있는지 봐요.
     @Test
     void sessionCookieIsSecureAndHttpOnly() throws Exception {
-        // 준비. 회원 가입 요청이에요. X-Requested-With 는 "우리 화면에서 보낸 요청"이라는 표시예요.
-        send("POST", "/api/auth/signup",
-                "{\"email\":\"prod-cookie@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",
-                "X-Requested-With", "fetch");
+        // 준비. 운영 설정에서는 로컬 발송함이 꺼져 있어 회원가입 인증 메일을 보낼 수 없으므로,
+        // 이 쿠키 테스트에 필요한 회원을 서버 안에서 바로 만들어 둬요.
+        authService.createUser("prod-cookie@example.com", "plan-test-77", "운영");
 
         // 실행. nginx 가 붙여 주는 X-Forwarded-Proto: https 를 직접 달아서 로그인해요.
         HttpResponse<String> login = send("POST", "/api/auth/login",
@@ -269,6 +273,26 @@ class ProdProfileServerTests {
         HttpResponse<String> me = send("GET", "/api/auth/me", null);
         assertThat(me.statusCode()).isEqualTo(401);
         assertThat(me.headers().firstValue("Cache-Control")).hasValue("no-store");
+    }
+
+    // ------------------------------------------------------------------------------
+    // 테스트: 운영에서는 로컬 메일 발송함이 꺼져 있고 인증번호가 노출되지 않는다
+    // ------------------------------------------------------------------------------
+    // [지키는 약속] 운영 설정(prod)에서는 GET /api/auth/mail-outbox 가 404 이고,
+    //   SMTP 가 없을 때 회원가입 인증번호 요청은 503 으로 거절된다.
+    // [왜 이 테스트가 있나요] application-prod.properties 의 발송함 끄기 설정이 사라지면
+    //   운영 서버가 인증번호와 메일 내용을 누구나 읽는 API 로 내보내게 된다.
+    @Test
+    void localMailOutboxIsDisabledInProd() throws Exception {
+        HttpResponse<String> outbox = send("GET", "/api/auth/mail-outbox", null);
+        assertThat(outbox.statusCode()).isEqualTo(404);
+
+        HttpResponse<String> signup = send("POST", "/api/auth/signup",
+                "{\"email\":\"prod-signup@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",
+                "X-Requested-With", "fetch");
+        assertThat(signup.statusCode()).isEqualTo(503);
+        assertThat(signup.body()).contains("메일 발송이 설정되지 않아 회원가입을 사용할 수 없습니다.");
+        assertThat(authService.emailExists("prod-signup@example.com")).isFalse();
     }
 
     // ------------------------------------------------------------------------------

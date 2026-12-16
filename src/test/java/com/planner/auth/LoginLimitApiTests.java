@@ -65,6 +65,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.planner.config.SecurityHeadersFilter;
+import com.planner.support.TestAccounts;
 
 // 로그인 시도 제한과 보안 머리글이 실제 주소(/api/auth/login 등)에서 약속대로 동작하는지 확인한다.
 // 테스트끼리 서버 메모리(시도 기록)를 같이 쓰므로, 이메일과 IP 를 이 파일에서만 쓰는 값으로 정한다
@@ -95,19 +96,7 @@ class LoginLimitApiTests {
     // 비밀번호는 모두 plan-test-77, 닉네임은 "제한"으로 같아요.
     // 가입이 잘 됐는지(201, 새로 만들었어요)도 여기서 확인해요.
     private void signUp(String email) throws Exception {
-        // (문법) mvc.perform(post(주소)) 는 그 주소로 POST 요청을 가짜로 보내라는 뜻이에요.
-        // 아래 줄들은 요청에 붙일 것을 하나씩 더해요.
-        // .header(...): 머리글(요청 앞에 붙는 안내 줄)을 붙여요. 서버는 이 머리글이 없는 POST 요청을
-        //   거절해요(CsrfHeaderInterceptor). 사이트 화면이 보내는 요청처럼 보이게 하려고 붙여요.
-        // .contentType(...): 내용이 JSON(데이터를 글자로 적는 양식)이라고 알려요.
-        // .content(...): 요청에 실을 내용이에요. 이메일, 비밀번호, 닉네임을 JSON 으로 적어요.
-        mvc.perform(post("/api/auth/signup")
-                        .header(HEADER, "fetch")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"plan-test-77\",\"nickname\":\"제한\"}"))
-                // (문법) andExpect(...) 는 "결과가 이래야 한다"고 확인하는 줄이에요. 다르면 테스트가 실패해요.
-                // status().isCreated() 는 상태 코드가 201(새로 만들었어요)인지 확인해요.
-                .andExpect(status().isCreated());
+        TestAccounts.signUp(mvc, email, "제한");
     }
 
     // ip 에서 보낸 것처럼 로그인 요청을 보낸다

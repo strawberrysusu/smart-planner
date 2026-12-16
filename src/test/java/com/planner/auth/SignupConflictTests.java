@@ -52,6 +52,8 @@ package com.planner.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -61,10 +63,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.planner.notification.ReminderMailer;
 import com.planner.support.Together;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
@@ -109,31 +115,39 @@ class SignupConflictTests {
     //   2) 그 가짜로 AuthController 를 만들고, 아직 없는 이메일로 signup 을 불러요.
     //   3) 이메일이 이미 있는 게 아니므로 409 가 아니라 예외가 그대로 나와야 해요.
     @Test
-    void otherDatabaseProblemsAreNotCalledADuplicateEmail() {
-        // 준비. 저장할 때 이메일과 상관없는 DB 약속(예: 열 길이)에 걸리는 상황을 흉내 낸다
-        // (문법) new AuthService(...) { ... } 는 AuthService 를 이름 없이 고쳐 쓴 가짜 버전을 바로 만드는
-        // 모양이에요. 안에서 createUser 만 바꿔서, 호출되면 DB 약속에 걸린 것처럼 예외를 던져요.
-        // 저장하는 일만 이렇게 가짜로 바꾸고, 이메일이 있는지 보는 emailExists 는 진짜 그대로예요.
+    void otherDatabaseProblemsAreNotCalledADuplicateEmail() throws Exception {
         AuthService failing = new AuthService(userRepository, passwordEncoder) {
             @Override
-            public User createUser(String email, String rawPassword, String nickname) {
+            User createUserWithPasswordHash(String email, String passwordHash, String nickname) {
                 throw new DataIntegrityViolationException("이메일과 상관없는 DB 약속");
             }
         };
-        // 가짜 AuthService 를 넣은 창구를 직접 만들어요. AuthController 생성자가 받는 다섯 칸 중
-        // 가입에 안 쓰이는 두 곳은 null(비어 있음)로 두어요. 두 번째 칸은 로그인 횟수 세는 곳이고,
-        // 다섯 번째 칸은 "이 기기에서 로그인 유지"를 맡는 PersistentLoginService 예요.
-        // 세 번째 칸 시계와 네 번째 칸 30분(세션 유지 시간)은 이 테스트와 상관없는 값을 아무거나 넣어요.
-        AuthController controller = new AuthController(failing, null, java.time.Clock.systemUTC(),
-                java.time.Duration.ofMinutes(30), null);
-
-        // 실행과 확인. (문법) assertThatThrownBy(() -> ...) 는 안의 코드를 실행했을 때 예외가
-        // 나와야 통과한다는 확인이에요. isInstanceOf 는 그 예외의 종류가 DB 약속 예외인지 봐요.
-        // 예외가 안 나거나 다른 종류면 테스트가 실패해요.
-        assertThatThrownBy(() -> controller.signup(new SignupRequest("conflict-none@example.com", "plan-test-77", "제약")))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        var providers = new DefaultListableBeanFactory();
+        ReminderMailer mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), false, "", true);
+        SignupVerificationService verifications = new SignupVerificationService(mailer, passwordEncoder, Clock.systemUTC());
+        AuthController controller = new AuthController(failing, null, Clock.systemUTC(), Duration.ofMinutes(30), null,
+                verifications);
+        try {
+            var response = controller.signup(new SignupRequest("conflict-none@example.com", "plan-test-77", "제약"),
+                    new MockHttpServletRequest());
+            assertThat(response.getStatusCode().value()).isEqualTo(200);
+            String code = null;
+            for (int i = 0; i < 1000 && code == null; i++) {
+                if (!mailer.outboxMessages().isEmpty()) {
+                    code = mailer.outboxMessages().get(0).code();
+                } else {
+                    Thread.sleep(10);
+                }
+            }
+            assertThat(code).isNotNull();
+            String verifiedCode = code;
+            assertThatThrownBy(() -> controller.verifySignup(
+                    new AuthController.SignupVerification("conflict-none@example.com", verifiedCode)))
+                    .isInstanceOf(DataIntegrityViolationException.class);
+        } finally {
+            verifications.close();
+        }
     }
-
     // ------------------------------------------------------------------------------
     // 테스트: 같은 이메일로 같은 순간에 가입해도 계정은 하나만 만들어진다
     // ------------------------------------------------------------------------------
@@ -146,28 +160,43 @@ class SignupConflictTests {
     //   3) 상태 코드를 모아 201 하나와 409 셋인지 봐요. 4) 장부에 그 이메일이 있는지 봐요.
     @Test
     void sameEmailAtTheSameMomentMakesOneAccount() throws Exception {
-        // 준비. 할 일 4개를 목록에 담아요. 각각 같은 이메일, 다른 닉네임으로 signup 을 불러요.
-        // (문법) () -> ... 는 람다예요. 지금 실행하지 않고, 나중에 실행할 일로 담아 둬요.
+        String email = "conflict-race@example.com";
+        AuthService auth = new AuthService(userRepository, passwordEncoder);
+        List<SignupVerificationService> services = new ArrayList<>();
+        List<AuthController> controllers = new ArrayList<>();
         List<Callable<Object>> jobs = new ArrayList<>();
-        for (int i = 0; i < 4; i++) {
-            String nickname = "동시가입" + i;
-            jobs.add(() -> authController.signup(new SignupRequest("conflict-race@example.com", "plan-test-77", nickname)));
+        try {
+            for (int i = 0; i < 4; i++) {
+                var providers = new DefaultListableBeanFactory();
+                ReminderMailer mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), false, "", true);
+                SignupVerificationService service = new SignupVerificationService(mailer, passwordEncoder, Clock.systemUTC());
+                services.add(service);
+                AuthController controller = new AuthController(auth, null, Clock.systemUTC(),
+                        Duration.ofMinutes(30), null, service);
+                controllers.add(controller);
+                controller.signup(new SignupRequest(email, "plan-test-77", "동시가입" + i), new MockHttpServletRequest());
+                String code = null;
+                for (int wait = 0; wait < 1000 && code == null; wait++) {
+                    if (!mailer.outboxMessages().isEmpty()) code = mailer.outboxMessages().get(0).code();
+                    else Thread.sleep(10);
+                }
+                assertThat(code).isNotNull();
+                String verifiedCode = code;
+                jobs.add(() -> controller.verifySignup(new AuthController.SignupVerification(email, verifiedCode)));
+            }
+            List<Object> results = Together.run(jobs);
+            List<Integer> statuses = new ArrayList<>();
+            for (Object result : results) {
+                if (result instanceof Throwable failure) {
+                    statuses.add(500);
+                } else {
+                    statuses.add(((ResponseEntity<?>) result).getStatusCode().value());
+                }
+            }
+            assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409, 409);
+            assertThat(userRepository.findByEmail(email)).isPresent();
+        } finally {
+            for (SignupVerificationService service : services) service.close();
         }
-
-        // 실행. Together.run 은 4개를 모두 출발선에 세워 두었다가 같은 순간에 시작시키고,
-        // 끝날 때까지 기다려 결과를 모아 줘요.
-        List<Object> results = Together.run(jobs);
-
-        // 각 결과(응답 상자)에서 상태 코드 숫자만 꺼내 목록에 모아요.
-        // (문법) (ResponseEntity<?>) 는 "이 값은 응답 상자예요"라고 자바에 알려 주는 표시예요.
-        List<Integer> statuses = new ArrayList<>();
-        for (Object result : results) {
-            statuses.add(((ResponseEntity<?>) result).getStatusCode().value());
-        }
-        // 확인. 순서는 상관없이 정확히 201 하나와 409 셋이어야 해요. 하나도 빠지거나 늘면 실패해요.
-        assertThat(statuses).containsExactlyInAnyOrder(201, 409, 409, 409);
-        // 장부에서 그 이메일의 회원이 찾아지는지(isPresent: 값이 들어 있는지) 확인해요.
-        assertThat(userRepository.findByEmail("conflict-race@example.com")).isPresent();
     }
-
 }

@@ -7,6 +7,8 @@ import { emailError, useAuthErrors } from './useAuthErrors'
 import { PentaskLogo } from './ui/components/PentaskLogo'
 import AuthPolicies from './AuthPolicies'
 import PasswordRecovery from './PasswordRecovery'
+import EmailLogin from './EmailLogin'
+import RememberMe from './RememberMe'
 
 import { LOGIN_INTRO } from './loginCopy'
 
@@ -21,7 +23,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
   const [recovering, setRecovering] = useState(false)
-  const [details, setDetails] = useState(false)
+  const [emailMode, setEmailMode] = useState(false)
   const { form, errors, report, clear, message, setMessage } = useAuthErrors()
   const [sending, setSending] = useState(false)
   const [googleState, setGoogleState] = useState<GoogleLoginState>('idle')
@@ -58,47 +60,52 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
     setMessage(result.message)
   }
 
+  function openEmailLogin() {
+    if (busy || loginLock.current || getCurrentUserId() !== null) return
+    report()
+    setPassword('')
+    setEmailMode(true)
+  }
+
   return (
     <main className="card auth-card">
       <h1><PentaskLogo className="login-mark" />pentask</h1>
       <p className="login-intro">{tr(LOGIN_INTRO)}</p>
       {notice !== '' && <p className="notice" role="status">{notice}</p>}
-      <form ref={form} onSubmit={submit} noValidate>
-        {!confirming && <>
-          <AuthField name="email" label={tr('이메일')} type="email" autoFocus={focusEmail} autoComplete="username"
-            value={email} onChange={event => { setEmail(event.target.value); clear('email') }}
-            disabled={busy} error={errors.email} />
-          <AuthField name="password" label={tr('비밀번호')} type="password" autoComplete="current-password"
-            value={password} onChange={event => { setPassword(event.target.value); clear('password') }}
-            disabled={busy} error={errors.password} />
-        </>}
-        <div className="auth-remember">
-          <label className="remember-login">
-            <input type="checkbox" checked={rememberMe} onChange={event => setRememberMe(event.target.checked)}
-              disabled={busy && googleState !== 'confirm'} aria-describedby="remember-login-help" />
-            {tr('이 기기에서 로그인 유지')}
-          </label>
-          <button className="auth-details" type="button" aria-expanded={details} aria-controls="remember-login-details"
-            onClick={() => setDetails(!details)}>{details ? tr('접기') : tr('자세히')}</button>
-          <p id="remember-login-help" className="auth-hint">{tr('개인 기기에서만 선택하세요.')}</p>
-          <p id="remember-login-details" className="auth-hint" hidden={!details}>
-            {tr('선택하면 브라우저를 닫아도 로그인이 유지돼요. 공용 PC에서는 선택하지 말고 사용 후 꼭 로그아웃하세요.')}
-          </p>
-        </div>
-        {message && <p className="auth-error" role="alert">{message}</p>}
-        <button type="submit" disabled={busy} hidden={confirming}>
-          {sending ? tr('확인 중...') : tr('로그인')}
+      {emailMode ? (
+        <EmailLogin initialEmail={email.trim()} rememberMe={rememberMe} onRememberMeChange={setRememberMe}
+          onLoggedIn={user => onLoggedIn(user, 'email')}
+          onBack={() => { setMessage(''); setEmailMode(false) }} />
+      ) : <>
+        <form ref={form} onSubmit={submit} noValidate>
+          {!confirming && <>
+            <AuthField name="email" label={tr('이메일')} type="email" autoFocus={focusEmail} autoComplete="username"
+              value={email} onChange={event => { setEmail(event.target.value); clear('email') }}
+              disabled={busy} error={errors.email} />
+            <AuthField name="password" label={tr('비밀번호')} type="password" autoComplete="current-password"
+              value={password} onChange={event => { setPassword(event.target.value); clear('password') }}
+              disabled={busy} error={errors.password} />
+          </>}
+          <RememberMe checked={rememberMe} onChange={setRememberMe}
+            disabled={busy && googleState !== 'confirm'} />
+          {message && <p className="auth-error" role="alert">{message}</p>}
+          <button type="submit" disabled={busy} hidden={confirming}>
+            {sending ? tr('확인 중...') : tr('로그인')}
+          </button>
+        </form>
+        {!confirming && <button type="button" className="auth-email-login" disabled={busy} onClick={openEmailLogin}>
+          {tr('이메일 인증번호로 로그인')}
+        </button>}
+        {!sending && !emailMode && (
+          <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')} onLoginState={onLoginState} />
+        )}
+        <button type="button" className="link auth-switch" aria-label={tr('처음이면 회원가입')} disabled={busy} hidden={confirming} onClick={onGoSignup}>
+          {trRich('처음이면 {0}', <strong key="signup">{tr('회원가입')}</strong>)}
         </button>
-      </form>
-      {!sending && (
-        <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')} onLoginState={onLoginState} />
-      )}
-      <button type="button" className="link auth-switch" aria-label={tr('처음이면 회원가입')} disabled={busy} hidden={confirming} onClick={onGoSignup}>
-        {trRich('처음이면 {0}', <strong key="signup">{tr('회원가입')}</strong>)}
-      </button>
-      {!confirming && <button type="button" className="auth-recover" disabled={busy}
-        onClick={() => { setPassword(''); setRecovering(true) }}>{tr('비밀번호를 잊으셨나요?')}</button>}
-      {recovering && <PasswordRecovery initialEmail={email.trim()} onClose={() => setRecovering(false)} />}
+        {!confirming && <button type="button" className="auth-recover" disabled={busy}
+          onClick={() => { setPassword(''); setRecovering(true) }}>{tr('비밀번호를 잊으셨나요?')}</button>}
+        {recovering && <PasswordRecovery initialEmail={email.trim()} onClose={() => setRecovering(false)} />}
+      </>}
       {!confirming && <AuthPolicies />}
       <a className="auth-practice" href="/java-practice.html" target="_blank" rel="noopener noreferrer"
         aria-labelledby="java-practice-title" aria-describedby="java-practice-hint">

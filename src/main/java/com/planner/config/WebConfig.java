@@ -119,7 +119,9 @@ public class WebConfig implements WebMvcConfigurer {
     // (문법) { "a", "b" } 는 글자 여러 개를 한 줄로 늘어놓은 목록(배열)이에요.
     private static final String[] PUBLIC_AUTH = { "/api/auth/password-reset/config",
             "/api/auth/password-reset/request", "/api/auth/password-reset/confirm",
-            "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
+            "/api/auth/email-login/config", "/api/auth/email-login/request", "/api/auth/email-login/verify",
+            "/api/auth/signup", "/api/auth/signup/verify", "/api/auth/login", "/api/auth/mail-outbox",
+            "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
             "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 

@@ -98,12 +98,15 @@ public class AuthController {
     private final PersistentLoginService devices;
     // 사람이 아무것도 하지 않아도 로그인이 남아 있는 시간이에요. (server.servlet.session.timeout 설정, 30분)
     private final Duration idleLimit;
+    // 회원가입 전에 이메일로 보낸 6자리 인증번호를 확인하는 곳이에요.
+    private final SignupVerificationService signupVerifications;
 
     // 생성자예요. 스프링이 서버를 켤 때 필요한 것들을 찾아서 넣어 줘요(생성자 주입).
     // (문법) @Value("${server.servlet.session.timeout:30m}") 은 "설정 파일의 이 이름 값을 넣어 줘요.
     // 설정에 없으면 30m(30분)을 써요"라는 뜻이에요.
     public AuthController(AuthService authService, LoginAttemptLimiter loginAttemptLimiter, Clock clock,
-            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit, PersistentLoginService devices) {
+            @Value("${server.servlet.session.timeout:30m}") Duration idleLimit, PersistentLoginService devices,
+            SignupVerificationService signupVerifications) {
         // 받은 것들을 위의 칸에 하나씩 넣어 둬요. (문법) this.x 는 "이 객체의 x 칸"이에요.
         this.authService = authService;
         this.loginAttemptLimiter = loginAttemptLimiter;
@@ -111,6 +114,7 @@ public class AuthController {
         this.clock = clock;
         this.devices = devices;
         this.idleLimit = idleLimit;
+        this.signupVerifications = signupVerifications;
     }
 
     // ------------------------------------------------------------------------------
@@ -155,41 +159,63 @@ public class AuthController {
     // (문법) ResponseEntity<?> 는 상태 코드와 내용을 함께 담는 응답 상자예요. ? 는 "안에 든 내용의
     // 종류는 경우마다 달라요"라는 뜻이에요. 실패하면 안내 문장, 성공하면 회원 정보가 들어가요.
     // @RequestBody 는 요청에 실려 온 JSON 글자를 SignupRequest 로 바꿔서 이 자리에 넣어 달라는 표시예요.
+    private static final String SIGNUP_DISABLED = "메일 발송이 설정되지 않아 회원가입을 사용할 수 없습니다.";
+    private static final String SIGNUP_REQUESTED = "인증번호를 보내드렸어요. 10분 안에 입력해 주세요.";
+    private static final String INVALID_CODE = "인증번호가 올바르지 않거나 만료되었습니다. 5회 실패하면 다시 요청해 주세요.";
+    private static final String TOO_MANY = "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
+
+    // 회원가입 1단계: 입력값과 이메일 중복을 확인하고 인증번호를 보내요. 계정은 아직 만들지 않아요.
     @PostMapping("/signup")
-    public ResponseEntity<?> signup(@RequestBody SignupRequest request) {
-        // 1단계. 입력값 검사. 문제가 있으면 400 과 안내 문장을 돌려줘요.
-        // 검사는 SignupValidator 가 하고, 문제가 없으면 null, 있으면 화면에 보여 줄 문장을 돌려줘요.
+    public ResponseEntity<?> signup(@RequestBody(required = false) SignupRequest request, HttpServletRequest httpRequest) {
+        if (!signupVerifications.enabled()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new MessageResponse(SIGNUP_DISABLED));
+        }
         String error = SignupValidator.validate(request);
         if (error != null) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new MessageResponse(error));
         }
-
-        // 2단계. 이미 가입된 이메일이면 409(이미 있는 것과 부딪혔다는 뜻의 응답 번호)로 답해요.
         if (authService.emailExists(request.email())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("이미 가입된 이메일입니다."));
         }
+        String email = AuthService.normalizeEmail(request.email());
+        if (!signupVerifications.request(email, request.password(), request.nickname().trim())) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(new MessageResponse(TOO_MANY));
+        }
+        return ResponseEntity.ok(new MessageResponse(SIGNUP_REQUESTED));
+    }
 
-        // 3단계. 저장해요. 두 사람이 같은 이메일로 동시에 가입하면 DB 의 "중복 금지" 약속에 걸리므로
-        // 그때도 409 예요.
-        // DB 약속에 걸린 까닭이 이메일이 아닐 수도 있으므로(예: 열 길이), 그 이메일이 정말 있는지
-        // 다시 보고 있을 때만 409 로 답해요.
-        // 아니면 예외를 그대로 던져요. 그러면 500 이 되고 서버 로그에 진짜 원인이 남아요.
-        //
-        // (문법) try { ... } catch (...) { ... } 는 "시도해 보고, 문제(예외)가 생기면 catch 쪽을 실행한다"예요.
+    // 회원가입 2단계: 인증번호가 맞을 때만 계정을 만들고 201 을 돌려줘요. 로그인 세션은 만들지 않아요.
+    @PostMapping("/signup/verify")
+    public ResponseEntity<?> verifySignup(@RequestBody(required = false) SignupVerification body) {
+        if (!signupVerifications.enabled()) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new MessageResponse(SIGNUP_DISABLED));
+        }
+        String rawEmail = body == null ? null : body.email();
+        if (rawEmail == null || rawEmail.trim().length() > 100 || !SignupValidator.looksLikeEmail(rawEmail.trim())) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new MessageResponse("이메일 형식을 확인해 주세요."));
+        }
+        String email = AuthService.normalizeEmail(rawEmail);
+        if (body.code() == null || !body.code().matches("[0-9]{6}")) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new MessageResponse(INVALID_CODE));
+        }
+        SignupVerificationService.Pending pending = signupVerifications.verify(email, body.code());
+        if (pending == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new MessageResponse(INVALID_CODE));
+        }
         User user;
         try {
-            user = authService.createUser(request.email(), request.password(), request.nickname());
+            user = authService.createUserWithPasswordHash(pending.email(), pending.passwordHash(), pending.nickname());
         } catch (DataIntegrityViolationException e) {
-            // 저장하다가 DB 약속에 걸렸어요. 이메일이 겹친 것인지 다시 확인해요.
-            if (authService.emailExists(request.email())) {
+            if (authService.emailExists(email)) {
                 return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("이미 가입된 이메일입니다."));
             }
-            // 이메일 때문이 아니면 숨기지 않고 예외를 다시 던져요.
             throw e;
         }
-
-        // 4단계. 성공하면 201 과 회원 정보를 돌려줘요. UserResponse 는 비밀번호를 뺀 회원 정보 양식이에요.
         return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(user));
+    }
+
+    record SignupVerification(String email, String code) {
+        @Override public String toString() { return "SignupVerification"; }
     }
 
     // ------------------------------------------------------------------------------

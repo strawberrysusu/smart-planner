@@ -210,14 +210,51 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 // 로그인 상태와 상관없이 쓰는 주소. 이 주소들의 401 은 "로그인이 풀렸다"는 뜻이 아니다 (틀린 비밀번호, 이미 로그아웃함 등)
 function isAuthPath(path: string) {
   return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
+    || path === '/api/auth/signup/verify' || path === '/api/auth/mail-outbox'
     || path === '/api/auth/google/login' || path === '/api/auth/google/confirm' || path === '/api/auth/google/signup'
     || path === '/api/auth/google/choose' || path === '/api/auth/google/connect'
+    || path === '/api/auth/email-login/config' || path === '/api/auth/email-login/request'
+    || path === '/api/auth/email-login/verify'
 }
 
 // 세 값을 { email, password, rememberMe }라는 객체로 묶어요. 아래 send에서 JSON.stringify가 전송할 문자열로 바꿔요.
 // 실제 비밀번호와 쿠키는 개발자 도구에서 복사해 채팅이나 깃허브에 올리지 마세요.
 export function login(email: string, password: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/login', { email, password, rememberMe })
+}
+
+export function emailLoginConfig() {
+  return api<{ enabled: boolean; message: string }>('GET', '/api/auth/email-login/config', undefined, { background: true })
+}
+
+export function requestEmailLoginCode(email: string) {
+  return api<{ message: string }>('POST', '/api/auth/email-login/request', { email })
+}
+
+export function verifyEmailLoginCode(email: string, code: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/email-login/verify', { email, code, rememberMe })
+}
+
+export function requestSignupCode(email: string, password: string, nickname: string) {
+  return api<{ message: string }>('POST', '/api/auth/signup', { email, password, nickname })
+}
+
+export function verifySignupCode(email: string, code: string) {
+  return api<User>('POST', '/api/auth/signup/verify', { email, code })
+}
+
+export type MailOutboxMessage = {
+  sentAt: number
+  kind: string
+  to: string
+  subject: string
+  text: string
+  html: string | null
+  code: string | null
+}
+
+export function mailOutbox() {
+  return api<{ enabled: boolean; messages: MailOutboxMessage[] }>('GET', '/api/auth/mail-outbox', undefined, { background: true })
 }
 
 // config는 기능 사용 가능 여부, status는 지금 회원의 연결 여부예요. nonce는 이번 로그인 또는 연결에만 쓰는 확인 값이에요.

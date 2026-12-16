@@ -64,10 +64,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+
+import com.planner.auth.AuthService;
 
 // 진짜 웹 서버(톰캣)와 진짜 쿠키로, 로그인 유지 시간을 3초로 줄여서 확인한다 (운영은 30분).
 // 브라우저 A 는 종 버튼의 조회(사람이 누르지 않은 요청)만 1초마다 보내고,
@@ -90,6 +93,9 @@ class SessionIdleServerTests {
     // (문법) @LocalServerPort 는 "방금 켜진 서버의 번호를 이 칸에 넣어 달라"는 이름표예요.
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private AuthService authService;
 
     // 준비용 도우미 1: 새 "브라우저"를 하나 만들어요.
     // 쿠키 보관함(CookieManager)을 달아 두면, 로그인할 때 받은 번호표 쿠키를 기억했다가
@@ -132,10 +138,8 @@ class SessionIdleServerTests {
     private HttpClient loggedIn(String email) throws Exception {
         // 쿠키를 기억하는 새 브라우저를 만들어요.
         HttpClient browser = browser();
-        // 가입 요청을 보내요. 닉네임 "확인"은 아무 값이에요. 답은 쓰지 않아서 받아 두지 않아요.
-        // (문법) 큰따옴표 안에 큰따옴표를 넣으려고 앞에 기울어진 막대를 붙였어요. JSON 모양을 만드는 거예요.
-        send(browser, "POST", "/api/auth/signup",
-                "{\"email\":\"" + email + "\",\"password\":\"plan-test-77\",\"nickname\":\"확인\"}", false);
+        // 이 테스트는 세션 유지 시간만 보므로, 이메일 확인을 마친 회원을 바로 만들어 둔 뒤 HTTP 로 로그인해요.
+        authService.createUser(email, "plan-test-77", "확인");
         // 같은 이메일과 비밀번호로 로그인해요. 200(잘 됐어요)이 아니면 여기서 테스트가 실패해요.
         // 로그인이 성공하면 서버가 번호표(세션)를 만들고, 브라우저가 그 쿠키를 보관해요.
         assertThat(send(browser, "POST", "/api/auth/login", "{\"email\":\"" + email + "\",\"password\":\"plan-test-77\"}",

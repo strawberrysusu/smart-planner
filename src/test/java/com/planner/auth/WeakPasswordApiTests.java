@@ -123,7 +123,7 @@ class WeakPasswordApiTests {
                 .andExpect(jsonPath("$.message").value(WeakPasswordTests.REPEATED));
         // 막힌 동안 계정은 만들어지지 않았으므로, 같은 이메일로 괜찮은 비밀번호를 쓰면 가입된다 (409 가 아니다)
         // 409 는 "이미 있는 것과 부딪혀요"라는 뜻이에요. 계정이 이미 있었다면 이 번호가 돌아왔을 거예요.
-        signup("weak-signup@example.com", "plan-test-77").andExpect(status().isCreated());
+        TestAccounts.signUp(mvc, "weak-signup@example.com", "쉬움");
     }
 
     // ------------------------------------------------------------------------------

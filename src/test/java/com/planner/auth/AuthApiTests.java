@@ -148,6 +148,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import com.planner.support.TestAccounts;
+
 // ------------------------------------------------------------------------------------
 // AuthApiTests: 가입, 로그인, 내 정보, 로그아웃 창구를 점검하는 테스트 묶음
 // ------------------------------------------------------------------------------------
@@ -422,42 +424,28 @@ class AuthApiTests {
     // 누가 먼저 같은 이메일로 가입해 두면 1단계가 201 이 아니라 409 가 되기 때문이에요.
     @Test
     void signupLoginMeLogoutFlow() throws Exception {
-        // 1단계. 가입해요. 201(새로 만들었어요)이 와야 하고, 응답에 비밀번호와 관련된 글자가
-        // 없어야 해요.
-        // 결과 묶음을 signup 이라는 이름으로 받아 둬요. 아래에서 응답 글자를 더 살펴보려고요.
-        // (문법) MvcResult signup = ... 은 "오른쪽의 결과를 signup 이라는 칸에 담는다"예요.
-        MvcResult signup = mvc.perform(post("/api/auth/signup")
+        // 1단계. 가입 1단계인 인증번호 요청을 보내요. 계정은 아직 만들지 않아요.
+        String signupCode = TestAccounts.requestSignUp(mvc, "Flow@Example.com", "plan-test-77", "흐름");
+
+        // 인증 전에는 계정이 없으므로 같은 이메일로 가입 요청을 다시 보내고, 비밀번호 로그인도 안 돼요.
+        mvc.perform(post("/api/auth/login")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        // 풀어 쓰면 이런 JSON 이에요. 이메일에 일부러 대문자를 섞었어요.
-                        //   {"email":"Flow@Example.com","password":"plan-test-77","nickname":"흐름"}
-                        // 비밀번호 plan-test-77 은 가입 규칙(8자 이상, 너무 쉬운 것 금지)을 통과해요.
-                        .content("{\"email\":\"Flow@Example.com\",\"password\":\"plan-test-77\",\"nickname\":\"흐름\"}"))
-                // 상태 코드가 201(새로 만들었어요)인지 봐요. AuthController 의 signup 이 성공하면 줘요.
+                        .content("{\"email\":\"flow@example.com\",\"password\":\"plan-test-77\"}"))
+                .andExpect(status().isUnauthorized());
+
+        // 1단계. 인증번호를 확인하면 201(새로 만들었어요)과 회원 정보가 돌아와요.
+        MvcResult signup = mvc.perform(post("/api/auth/signup/verify")
+                        .header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"flow@example.com\",\"code\":\"" + signupCode + "\"}"))
                 .andExpect(status().isCreated())
-                // 응답의 email 칸이 전부 소문자인지 봐요. 대문자를 섞어 보냈는데도 소문자여야 해요.
-                // AuthService 의 normalizeEmail 이 앞뒤 빈칸을 떼고 소문자로 바꿔서 저장하기 때문이에요.
-                // 이렇게 맞춰 두어야 "Flow@..." 로 가입한 사람이 "flow@..." 로도 로그인할 수 있어요.
                 .andExpect(jsonPath("$.email").value("flow@example.com"))
-                // 응답의 nickname 칸이 보낸 닉네임과 같은지 봐요.
                 .andExpect(jsonPath("$.nickname").value("흐름"))
-                // 여기까지 확인한 뒤, 결과 묶음을 통째로 돌려받아요.
                 .andReturn();
-        // 응답 내용을 글자 그대로 꺼내요. 이런 모양의 JSON 글자예요.
-        //   {"id":(회원 번호),"email":"flow@example.com","nickname":"흐름", ...}
-        // StandardCharsets.UTF_8 은 한글이 깨지지 않게 읽는 방식을 정해 주는 값이에요.
         String signupBody = signup.getResponse().getContentAsString(StandardCharsets.UTF_8);
-        // 응답 글자 어디에도 비밀번호와 관련된 것이 없어야 해요. 세 가지 글자를 찾아봐요.
-        // - "password": 비밀번호 칸의 이름
-        // - "Hash": 회원 카드(User)의 passwordHash 칸 이름에 들어 있는 글자
-        // - "$2": 비밀번호를 해시로 바꾼 값이 시작하는 글자. 우리 서버의 해시는 $2a$10$ 로 시작해요
-        // 컨트롤러는 회원 카드(User)를 그대로 보내지 않고, 보여도 되는 칸만 골라 담은
-        // UserResponse 로 옮겨서 보내요. 누가 User 를 그대로 보내게 고치면 여기서 걸려요.
-        // doesNotContain(글자) 는 "이 글자가 들어 있지 않아야 한다"는 확인이에요.
         assertThat(signupBody).doesNotContain("password").doesNotContain("Hash").doesNotContain("$2");
-        // 가입만으로는 로그인되지 않아요. 가입 요청에 세션이 생기지 않았는지 봐요.
-        // 화면도 가입이 끝나면 "가입이 완료되었습니다. 로그인해 주세요."와 함께 로그인 화면을
-        // 보여 줘요(App.tsx). 서버가 여기서 세션을 만들면 화면과 서버의 생각이 어긋나요.
+        // 인증번호 확인만으로는 로그인되지 않아요. 세션이 생기지 않았는지 봐요.
         assertThat(signup.getRequest().getSession(false)).isNull();
 
         // 2단계. 같은 이메일(대소문자만 다름)로 다시 가입해 봐요. 409(이미 있는 것과 부딪혀요)가

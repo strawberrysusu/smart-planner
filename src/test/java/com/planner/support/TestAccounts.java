@@ -41,13 +41,18 @@ package com.planner.support;
 // - MediaType: "보내는 내용은 JSON 이에요" 같은 종류 이름을 담아 둔 목록
 // - MockHttpSession: 테스트용 가짜 세션(입장 번호표 보관함)
 // - MvcResult: 가짜 요청을 보낸 뒤 돌아온 결과 묶음
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
 
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+
+import com.jayway.jsonpath.JsonPath;
 
 // 테스트에서 "가입하고 로그인한 사람" 을 빠르게 만드는 도우미
 // final 은 "이 클래스를 물려받아 확장할 수 없다"는 표시예요. 도구 모음일 뿐이라서 막아 둬요.
@@ -81,21 +86,47 @@ public final class TestAccounts {
     //   3) 그 로그인 요청에 딸려 만들어진 세션을 꺼내서 돌려줘요.
     // 가입이나 로그인이 약속과 다르게 끝나면 여기서 테스트가 실패해요.
     // throws Exception 은 "중간에 문제가 생기면 예외(문제가 생겼다는 신호)를 밖으로 던진다"는 뜻이에요.
-    public static MockHttpSession signUpAndLogin(MockMvc mvc, String email, String nickname) throws Exception {
-        // 1단계. 가입 요청이에요.
-        // (문법) mvc.perform(...) 은 "가짜 요청을 서버에 보내라"는 뜻이에요. post("/api/auth/signup")
-        // 은 "POST 종류로 이 주소에 보낸다"는 뜻이고, 뒤에 점(.)으로 이어 붙이는 것들이 요청의 내용이에요.
-        mvc.perform(post("/api/auth/signup")
-                        // 문지기를 통과하려고 표시(머리글)를 붙여요. 값 "fetch" 는 화면이 쓰는 값과 같아요.
+    private static void verify(MockMvc mvc, String email, String code) throws Exception {
+        mvc.perform(post("/api/auth/signup/verify")
                         .header(HEADER, "fetch")
-                        // 보내는 내용이 JSON 양식이라고 알려요.
                         .contentType(MediaType.APPLICATION_JSON)
-                        // 요청에 실을 JSON 이에요. 이메일, 비밀번호, 닉네임을 이름과 값으로 짝지어 적어요.
-                        // 글자 안의 \" 는 "큰따옴표 글자 하나"라는 뜻이에요.
-                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"nickname\":\"" + nickname + "\"}"))
-                // (문법) andExpect(...) 는 "결과가 이래야 한다"고 확인하는 줄이에요. 다르면 테스트가 빨간색으로 실패해요.
-                // isCreated() 는 201(새로 만들었어요)이에요.
+                        .content("{\"email\":\"" + email + "\",\"code\":\"" + code + "\"}"))
                 .andExpect(status().isCreated());
+    }
+
+    // 인증번호 요청을 보내고 로컬 발송함에서 방금 보낸 6자리 코드를 꺼내요.
+    public static String requestSignUp(MockMvc mvc, String email, String password, String nickname) throws Exception {
+        String normalized = email.trim().toLowerCase(java.util.Locale.ROOT);
+        mvc.perform(post("/api/auth/signup")
+                        .header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"nickname\":\"" + nickname + "\"}"))
+                .andExpect(status().isOk());
+        for (int i = 0; i < 1000; i++) {
+            String body = mvc.perform(get("/api/auth/mail-outbox"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+            String code = null;
+            List<java.util.Map<String, Object>> messages = JsonPath.read(body, "$.messages");
+            for (java.util.Map<String, Object> message : messages) {
+                if ("signup".equals(message.get("kind")) && normalized.equals(message.get("to"))) {
+                    code = String.valueOf(message.get("code"));
+                }
+            }
+            if (code != null) return code;
+            Thread.sleep(10);
+        }
+        throw new AssertionError("가입 인증번호가 로컬 발송함에 나타나지 않았습니다: " + email);
+    }
+
+    // 가입 인증번호 확인까지 마쳐 실제 계정을 만들어요.
+    public static void signUp(MockMvc mvc, String email, String nickname) throws Exception {
+        String code = requestSignUp(mvc, email, PASSWORD, nickname);
+        verify(mvc, email, code);
+    }
+
+    public static MockHttpSession signUpAndLogin(MockMvc mvc, String email, String nickname) throws Exception {
+        // 1단계. 가입 인증번호를 보내고, 로컬 발송함에서 꺼낸 코드로 계정을 만들어요.
+        signUp(mvc, email, nickname);
 
         // 2단계. 방금 만든 계정으로 로그인해요. 응답을 login 이라는 이름의 상자에 담아 둬요.
         MvcResult login = mvc.perform(post("/api/auth/login")
