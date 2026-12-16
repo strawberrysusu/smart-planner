@@ -23,14 +23,14 @@ function growthText({ stage, waterUsed }: KokedamaView) {
 }
 
 // 선반에 놓인 이끼풀이 어떤 모습인지 설명하는 글
-const shelvedText = ({ stage, color, accessories }: ShelvedKokedama) =>
-  stage === 'RESTING' ? tr('아무것도 하지 않은 달의 잠든 이끼풀') : describe(stage, color, accessories)
+const shelvedText = ({ stage, color, accessories, flower }: ShelvedKokedama) =>
+  stage === 'RESTING' ? tr('아무것도 하지 않은 달의 잠든 이끼풀') : describe(stage, color, accessories, flower)
 
 const shelvedMonth = ({ month }: ShelvedKokedama) => tr('{0}년 {1}월', month.slice(0, 4), Number(month.slice(5)))
 
 const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === 'RESTING'
   ? <RestingKokedama label={shelvedText(past)} />
-  : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} label={shelvedText(past)} />
+  : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} flower={past.flower} label={shelvedText(past)} />
 
 function KokedamaPage({ onBack, onOpenShop }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)

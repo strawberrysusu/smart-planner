@@ -79,7 +79,15 @@ export type ShelvedKokedama = {
   stage: KokedamaStage | 'RESTING' // RESTING은 아무것도 하지 않고 지나간 달이에요
   color: KokedamaColor
   accessories: AccessoryItem[]
+  flower?: Flower // 머리에 올린 꽃. 없으면 원래 그림 그대로예요. 아직 서버는 보내지 않고 예시 화면에서만 써요
 }
+
+export type Flower =
+  | 'CHERRY' | 'MUGUET' | 'HYDRANGEA' | 'SUNFLOWER' | 'LAVENDER'
+  | 'LILY' | 'ROSE' | 'DAISY' | 'COSMOS' | 'MAPLE'
+  | 'MUM' | 'POINSETTIA' | 'SNOW' | 'STARPOPPY' | 'COTTON'
+  | 'BALLOON' | 'CAMPANULA' | 'STARLILY' | 'CRYSTAL' | 'MOONLOTUS'
+  | 'ROUND' | 'BLADE' | 'SPLIT' | 'PAD' | 'SERRATED'
 
 // 일정 완료 버튼의 답
 export type CompletionResult = {

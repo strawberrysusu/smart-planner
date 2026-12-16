@@ -1,9 +1,11 @@
 // 이끼풀(코케다마) 그림이에요. 캐릭터는 단계와 색마다 준비한 그림 파일이고, 액세서리는 그 위에 SVG로 그려요.
 import { useId, type ReactNode } from 'react'
-import type { AccessoryItem, KokedamaColor, KokedamaStage } from './types'
+import type { AccessoryItem, Flower, KokedamaColor, KokedamaStage } from './types'
 
 // 그림 파일 이름은 '단계-색.webp'이고, 잠든 이끼풀만 'resting.webp'예요. 화면에 보이는 그림만 내려받아요.
 const PICTURES = import.meta.glob<string>('./assets/kokedama/*.webp', { eager: true, query: '?url', import: 'default' })
+// 머리에 올리는 꽃은 몸 뒤에 놓는 그림과 앞에 놓는 그림이 한 쌍이에요.
+const FLOWERS = import.meta.glob<string>('./assets/flowers/*.webp', { eager: true, query: '?url', import: 'default' })
 
 // 좌표는 캐릭터의 가운데가 x=0, 바닥이 y=0이에요. 위로 갈수록 y가 작아져요.
 // 집과 버섯처럼 바닥에 놓는 장식은 모두 빨간 버섯의 밑인 y=0에 바닥을 맞춰요.
@@ -21,6 +23,8 @@ type Layout = {
   top: number // 위쪽에 남길 높이. 단계가 달라도 같은 비율로 그려서 자랄수록 커 보여요
   shadow: number; stand: number // 그림자와 받침의 반지름. 받침은 집과 버섯까지 올라갈 만큼 넓어요
   house: Spot; mushroom: Spot; ribbon: Spot
+  head: number; flower: number // 꽃을 올릴 머리 꼭대기의 y와 꽃의 크기
+  body: string // 원래 그림에서 나무와 새싹을 뺀 몸만의 모양. 꽃을 올릴 때만 써요
   collar: Collar; bell: number; lights: Rope[]; bulb: number
   hand?: string // 전구 줄을 쥔 손의 모양. 손 뒤로 지나가는 줄 위에 손을 한 번 더 그려요
 }
@@ -29,6 +33,8 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
   EARLY: {
     width: 160, height: 165, center: 79, top: 180, shadow: 63, stand: 108,
     house: [-72, FLOOR_DECOR_Y, 1.1], mushroom: [67, FLOOR_DECOR_Y, 1.1], ribbon: [0, -107, 0.75],
+    head: -111, flower: 0.66,
+    body: 'M-67 12L-67 -58.5L-61 -58.5L-60 -72.8L-56.5 -78.5L-52.5 -80.8L-52 -79.5L-51.5 -87.3L-48 -92.5L-44.5 -94.5L-39.5 -95.8L-37 -100.5L-32.5 -103.5L-30.5 -104L-25.5 -103.5L-22.5 -107L-18 -109.3L-14.5 -109.3L-10.5 -108.3L-7.5 -111L-4.5 -112.5L-4 -110.5L-2.5 -110L-0.5 -110L0.5 -110.8L1 -110L2.5 -111L3 -112.5L5.5 -111.3L8 -108.8L13 -110.3L18.5 -110L21.5 -108.5L25.5 -104L31 -104.3L35.5 -102L38.5 -98.3L40 -94.3L45.5 -93.3L49.5 -89.8L50.5 -87.8L51 -81L54.5 -79L58 -74L58.5 -63.5L60 -60.8L66 -60.8V12Z',
     collar: { x: 20, y: -31, sag: 5 }, bell: 0.6, bulb: 0.55,
     lights: [
       { from: [-47, -88], bend: [0, -62], to: [46, -88], bulbs: [0.14, 0.38, 0.62, 0.86] },
@@ -38,6 +44,8 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
   MIDDLE: {
     width: 255, height: 296, center: 128, top: 312, shadow: 106, stand: 136,
     house: [-97, FLOOR_DECOR_Y, 1.3], mushroom: [92, FLOOR_DECOR_Y, 1.3], ribbon: [0, -180, 1.2],
+    head: -180.5, flower: 1,
+    body: 'M-119 12L-119 -76L-113 -76L-110.5 -81.8L-108 -85L-98 -93.3L-97.5 -109.5L-96.5 -112.8L-93.5 -117.5L-89 -121.5L-88.5 -131L-86 -135.5L-82.5 -138.5L-76 -141L-75.5 -148.5L-74 -151.3L-71.5 -153.8L-66.5 -156.3L-59 -156.5L-57.5 -161.5L-53.5 -165.8L-48.5 -167.5L-44 -166.8L-41 -173.3L-37.5 -176.3L-31.5 -178.3L-28 -178.3L-21.5 -176.3L-17.5 -180.8L-12.5 -183L-7 -182L-6 -180.3L0.5 -180.3L4 -178.8L5 -179.3L5.5 -181.3L10.5 -181.8L14.5 -180L18.5 -175.3L26 -178.5L31.5 -178.3L34.5 -176.8L37 -174.3L39.5 -168.5L44.5 -170.3L48.5 -170.3L54 -167.8L57.5 -163.3L58.5 -156.8L65.5 -156L69.5 -153.8L73 -149L73.5 -142L78 -141.3L81.5 -139.5L86.5 -134.5L87.5 -132.3L88 -119.5L93 -117L95.5 -112.5L96 -96L105 -90L109.5 -85.8L111.5 -83L113.5 -78L119.5 -78V12Z',
     collar: { x: 34, y: -62, sag: 6 }, bell: 0.9, bulb: 0.85,
     lights: [
       { from: [-72, -147], bend: [0, -123], to: [71, -147], bulbs: [0.12, 0.27, 0.42, 0.58, 0.73, 0.88] },
@@ -48,6 +56,8 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
   LATE: {
     width: 345, height: 402, center: 173, top: 416, shadow: 160, stand: 172,
     house: [-134, FLOOR_DECOR_Y, 1.45], mushroom: [130, FLOOR_DECOR_Y, 1.45], ribbon: [0, -236, 1.6],
+    head: -240, flower: 1.28,
+    body: 'M-155 12L-155 -114.8L-149 -114.8L-147.5 -117.8L-147 -130.5L-146 -133.3L-143.5 -136.8L-143 -149.5L-140.5 -153.8L-135 -158L-134.5 -165.3L-131.5 -170.8L-126.5 -174.3L-124 -175L-123.5 -173.8L-123 -181.3L-121.5 -184.5L-118.5 -188L-114 -190.8L-107.5 -192L-105 -197.3L-102 -200L-99.5 -201.3L-93 -202.5L-92.5 -207.5L-90.5 -212.5L-88 -215.5L-84 -218.5L-77.5 -221L-66.5 -220.8L-63.5 -226.8L-60 -230.3L-56 -232.3L-54.5 -232.5L-54 -231.3L-53 -231.3L-47.5 -233.3L-46.5 -236L-45.5 -235.3L-43.5 -236L-38 -235.3L-33 -233L-28 -238L-24 -240.3L-18.5 -242.3L-10 -242L-9 -242.8L-8 -240L-3.5 -238.8L3.5 -234.3L7 -236L8 -238.8L13 -241.3L16.5 -242.3L24 -242.3L31 -239.5L37.5 -232.5L42 -235.3L45 -235.5L46 -233L47 -232.8L50 -232.8L54 -231.5L54.5 -233.3L59 -232.3L65 -228.8L68 -225.3L70 -221.5L71.5 -216.3L79.5 -217L85 -215.3L90 -212L93.5 -207.3L95 -200.8L100.5 -198.5L102.5 -196.5L104.5 -190.8L111 -189.8L115.5 -187.3L118.5 -184.5L120.5 -181L121 -172.8L123.5 -172.3L128.5 -169L130.5 -165.5L131 -159.3L136 -156.3L138.5 -153.3L140.5 -149L141 -138.8L142.5 -137.5L145.5 -132.3L146 -118.5L147.5 -114L153.5 -114V12Z',
     collar: { x: 46, y: -90, sag: 7 }, bell: 1.1, bulb: 1.05,
     lights: [
       { from: [-121, -181], bend: [0, -156], to: [118, -181], bulbs: [0.13, 0.24, 0.35, 0.45, 0.55, 0.65, 0.76, 0.87] },
@@ -175,21 +185,40 @@ type Props = {
   stage: KokedamaStage
   color: KokedamaColor
   accessories: AccessoryItem[]
+  flower?: Flower
   label: string // 화면 읽기 도구가 읽을 설명
 }
 
-function Kokedama({ stage, color, accessories, label }: Props) {
+// 꽃 그림 한 장의 크기(1140×960)와 그 안에서 머리 꼭대기가 놓이는 자리(570, 643). 꽃 그림에서 중기 몸의 너비가 900이에요.
+const flowerScale = (layout: Layout) => (LAYOUTS.MIDDLE.width / 900) * layout.flower
+const flowerPicture = (flower: Flower, side: 'back' | 'front', layout: Layout) => {
+  const { head } = layout
+  const k = flowerScale(layout)
+  return <image href={FLOWERS[`./assets/flowers/${flower.toLowerCase()}-${side}.webp`]} x={-570 * k} y={head - 643 * k} width={1140 * k} height={960 * k} />
+}
+
+function Kokedama({ stage, color, accessories, flower, label }: Props) {
   const layout = LAYOUTS[stage]
   const handId = useId()
+  const bodyId = useId()
   const picture = {
     href: PICTURES[`./assets/kokedama/${stage}-${color}.webp`.toLowerCase()],
     x: -layout.center, y: 7 - layout.height, width: layout.width, height: layout.height,
   }
   const onStand = accessories.includes('WOOD_STAND')
+  // 키가 큰 꽃은 원래 그림보다 높이 올라가서, 잘리지 않게 위쪽을 더 남겨요
+  const top = flower ? Math.max(layout.top, Math.ceil(600 * flowerScale(layout) - layout.head)) : layout.top
   return (
-    <svg viewBox={`-190 ${-layout.top} 380 ${layout.top + 46}`} role="img" aria-label={label}>
+    <svg viewBox={`-190 ${-top} 380 ${top + 46}`} role="img" aria-label={label}>
       {onStand ? <Stand radius={layout.stand} /> : <ellipse cy="-2" rx={layout.shadow} ry={layout.shadow * 0.12} fill="#4c5a3c" opacity=".18" />}
-      <image {...picture} />
+      {flower ? (
+        <>
+          {flowerPicture(flower, 'back', layout)}
+          <clipPath id={bodyId}><path d={layout.body} /></clipPath>
+          <image {...picture} clipPath={`url(#${bodyId})`} />
+          {flowerPicture(flower, 'front', layout)}
+        </>
+      ) : <image {...picture} />}
       {layout.hand && accessories.includes('LIGHTS') && (
         <>
           {layout.lights.filter((rope) => rope.behindHand).map((rope, i) => <Lights key={i} rope={rope} scale={layout.bulb} />)}
