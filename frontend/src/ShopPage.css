@@ -1,12 +1,12 @@
-/* 상점은 펼친 책 모양이에요. 갈색 선, 크림색 종이, 산호색 표지를 함께 써요.
+/* 상점은 펼친 책 모양이에요. 색은 달력의 일정 막대(파랑 #2b5b78, 보라 #4c446e, 갈색 #784436)와 채도를 맞춘 차분한 색만 써요.
    선이 흔들려 보이는 효과(#shop-rough)는 글자가 없는 ::before 테두리에만 걸어서 글자는 또렷해요. */
 .feature-shell:has(.shop) {
-  background: #b3ae84 url('./assets/shop/straw.svg');
+  background: #d3cec3 url('./assets/shop/straw.svg');
 }
 
 .shop {
-  --ink: #6f3a2a;
-  --paper: #fdecd2;
+  --ink: #49352d;
+  --paper: #f4efe6;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -27,7 +27,7 @@
 }
 
 .shop .page-head h1 {
-  color: #4a2419;
+  color: #3b2a24;
 }
 
 .shop .back-link,
@@ -40,7 +40,7 @@
 
 .shop .back-link:hover,
 .feature-shell .shop .page-head .btn-secondary:hover {
-  background: #fff7e8;
+  background: #fbf8f2;
 }
 
 .shop-tools {
@@ -78,7 +78,7 @@
   align-self: flex-start;
   margin: 0;
   padding: 6px 12px;
-  color: #4a2419;
+  color: #3b2a24;
   background: var(--paper);
   border-radius: 8px;
 }
@@ -93,6 +93,13 @@
 
 .shop > .status:empty {
   display: none;
+}
+
+/* 물건과 스푼 그림도 바탕색에 어울리게 채도를 조금 낮춰요 */
+.shop-balance svg,
+.shop-price svg,
+.shop-storage li svg {
+  filter: saturate(0.78);
 }
 
 /* ---------- 책갈피 ---------- */
@@ -117,7 +124,7 @@
   font-size: 0.8125rem;
   font-weight: 700;
   white-space: nowrap;
-  color: var(--ink);
+  color: #fbf8f2;
   background: var(--tab);
   border: 3px solid var(--ink);
   border-bottom: 0;
@@ -139,11 +146,11 @@
   height: 24px;
 }
 
-.shop-tabs [data-tab='ALL'] { --tab: #f7b731; }
-.shop-tabs [data-tab='WATER'] { --tab: #9fcdf2; }
-.shop-tabs [data-tab='NUTRIENT'] { --tab: #c3d178; }
-.shop-tabs [data-tab='FURNITURE'] { --tab: #ffc794; }
-.shop-tabs [data-tab='DECOR'] { --tab: #ffabab; }
+.shop-tabs [data-tab='ALL'] { --tab: #7d6539; }
+.shop-tabs [data-tab='WATER'] { --tab: #2b5b78; }
+.shop-tabs [data-tab='NUTRIENT'] { --tab: #4e6651; }
+.shop-tabs [data-tab='FURNITURE'] { --tab: #784436; }
+.shop-tabs [data-tab='DECOR'] { --tab: #4c446e; }
 
 /* ---------- 표지와 종이 ---------- */
 
@@ -174,7 +181,7 @@
 }
 
 .shop-cover::before {
-  background: url('./assets/shop/grain.svg'), #fb7d68;
+  background: url('./assets/shop/grain.svg'), #784436;
   border-radius: 14px;
 }
 
@@ -186,14 +193,14 @@
 }
 
 .shop-page::before {
-  background: url('./assets/shop/grain.svg'), linear-gradient(to right, var(--paper) 90%, #f2d6b4);
+  background: url('./assets/shop/grain.svg'), linear-gradient(to right, var(--paper) 90%, #ddd2c2);
   border-radius: 60% 40% 0 0 / 14px 22px 0 0;
-  box-shadow: 0 4px 0 #f0d3ae, 0 6px 0 #c98a6c, 0 10px 0 #f6dfbd, 0 12px 0 var(--ink);
+  box-shadow: 0 4px 0 #dcd1c1, 0 6px 0 #a08a7a, 0 10px 0 #e9e1d4, 0 12px 0 var(--ink);
 }
 
 .shop-page + .shop-page::before {
   left: -3px;
-  background: url('./assets/shop/grain.svg'), linear-gradient(to left, var(--paper) 90%, #f2d6b4);
+  background: url('./assets/shop/grain.svg'), linear-gradient(to left, var(--paper) 90%, #ddd2c2);
   border-radius: 40% 60% 0 0 / 22px 14px 0 0;
 }
 
@@ -238,7 +245,7 @@
 }
 
 .shop-card::before {
-  background: #fff4e0;
+  background: #fbf8f2;
   border-width: 2.5px;
   border-radius: 8px;
 }
@@ -263,26 +270,26 @@
   inset: 8px;
   width: calc(100% - 16px);
   height: calc(100% - 16px);
-  filter: drop-shadow(1.5px 0 #fff4e0) drop-shadow(-1.5px 0 #fff4e0) drop-shadow(0 1.5px #fff4e0) drop-shadow(0 -1.5px #fff4e0);
+  filter: saturate(0.78) drop-shadow(1.5px 0 #fbf8f2) drop-shadow(-1.5px 0 #fbf8f2) drop-shadow(0 1.5px #fbf8f2) drop-shadow(0 -1.5px #fbf8f2);
 }
 
-.shop-card[data-item='WATER'] { --photo: #7fb3e6; }
-.shop-card[data-item='NUTRIENT'] { --photo: #ffaaa5; }
-.shop-card[data-item='RIBBON'] { --photo: #ffd9b3; }
-.shop-card[data-item='WOOD_STAND'] { --photo: #a9ab82; }
-.shop-card[data-item='MUSHROOM'] { --photo: #b9a552; }
-.shop-card[data-item='BELL'] { --photo: #b8a6d6; }
-.shop-card[data-item='LIGHTS'] { --photo: #6c7a5c; }
-.shop-card[data-item='HOUSE'] { --photo: #ffc48c; }
+.shop-card[data-item='WATER'] { --photo: #2b5b78; }
+.shop-card[data-item='NUTRIENT'] { --photo: #784436; }
+.shop-card[data-item='RIBBON'] { --photo: #3b6467; }
+.shop-card[data-item='WOOD_STAND'] { --photo: #4c446e; }
+.shop-card[data-item='MUSHROOM'] { --photo: #4e6651; }
+.shop-card[data-item='BELL'] { --photo: #4c446e; }
+.shop-card[data-item='LIGHTS'] { --photo: #2b5b78; }
+.shop-card[data-item='HOUSE'] { --photo: #7d6539; }
 
 /* 전구의 은은한 빛은 테두리를 두르면 뿌옇게 보여서 그대로 둬요 */
 .shop-card[data-item='LIGHTS'] .shop-photo > svg {
-  filter: none;
+  filter: saturate(0.78);
 }
 
 /* 어두운 바탕에서도 전구 줄이 보이게 밝은 색으로 바꿔요 */
 .shop-card[data-item='LIGHTS'] .shop-photo path {
-  stroke: #f0dcae;
+  stroke: #e6dcc6;
 }
 
 .shop-count {
@@ -292,7 +299,7 @@
   padding: 3px 9px;
   font-size: 0.75rem;
   font-weight: 700;
-  background: #f7b731;
+  background: #dcc595;
   border: 2px solid var(--ink);
   border-radius: 9999px;
   transform: rotate(5deg);
@@ -309,13 +316,13 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
-  background: #ffdf9a;
+  background: #e9dfca;
   border: 2px solid var(--ink);
   border-radius: 9999px;
 }
 
 .shop-price:hover:enabled {
-  background: #ffcf66;
+  background: #dccdae;
 }
 
 .shop-price svg {
@@ -335,7 +342,7 @@
   align-content: center;
   justify-content: center;
   padding: 8px;
-  background: #fff4e0;
+  background: #fbf8f2;
   border-radius: 5px;
 }
 
@@ -345,7 +352,7 @@
 }
 
 .feature-shell .shop-ask .btn-primary {
-  background: #c8452f;
+  background: #784436;
 }
 
 .feature-shell .shop-ask .btn-secondary {
@@ -359,7 +366,7 @@
   box-sizing: border-box;
   height: 100%;
   padding: 18px 20px;
-  border: 2px dashed #e8bfa0;
+  border: 2px dashed #cdbfae;
   border-radius: 8px;
 }
 
@@ -386,7 +393,7 @@
 
 .shop-note li {
   padding: 12px 0;
-  border-bottom: 2px dashed #e8bfa0;
+  border-bottom: 2px dashed #cdbfae;
 }
 
 .shop-note li:last-child {
@@ -434,7 +441,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 14px 4px 6px;
-  background: #fff4e0;
+  background: #fbf8f2;
   border: 2px solid var(--ink);
   border-radius: 9999px;
   font-size: 0.875rem;
@@ -496,7 +503,7 @@
     border-bottom: 3px solid var(--ink);
     border-radius: 0;
     background: url('./assets/shop/grain.svg'), var(--paper);
-    box-shadow: 0 4px 0 #f0d3ae, 0 6px 0 var(--ink);
+    box-shadow: 0 4px 0 #dcd1c1, 0 6px 0 var(--ink);
   }
 
   .shop-cards {
