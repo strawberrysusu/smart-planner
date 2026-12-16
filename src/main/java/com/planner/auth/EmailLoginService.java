@@ -13,6 +13,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,7 @@ import jakarta.annotation.PreDestroy;
 
 @Service
 public class EmailLoginService {
+    private static final Logger log = LoggerFactory.getLogger(EmailLoginService.class);
     private final UserRepository users;
     private final ReminderMailer mailer;
     private final Clock clock;
@@ -99,7 +102,8 @@ public class EmailLoginService {
                 challenge.recipient = new Account(user.getId(), user.getSessionVersion());
             }
         } catch (RuntimeException failed) {
-            // SMTP exceptions may contain the entire message. Never log them or activate a failed code.
+            // SMTP 예외 본문에는 인증번호가 들어 있을 수 있으므로 내용 대신 예외 종류만 남긴다.
+            log.warn("이메일 로그인 인증번호 메일 발송 실패: {}", failed.getClass().getSimpleName());
         }
     }
 

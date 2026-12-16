@@ -51,7 +51,7 @@ public class ReminderMailer {
     }
 
     public boolean isVerificationMailAvailable() {
-        return isAvailable() || outboxEnabled;
+        return mailSender.getIfAvailable() != null || outboxEnabled;
     }
 
     public boolean outboxEnabled() {
@@ -84,13 +84,13 @@ public class ReminderMailer {
 
     public void send(String to, String subject, String text) {
         deliverLogged(to, subject, text + "\n\n스마트 플래너에서 이메일 알림을 켠 분께 보내는 메일입니다."
-                + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.", "reminder", null);
+                + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.", "reminder", null, true);
     }
 
     public void sendPasswordReset(String to, String code) {
         deliverLogged(to, "[펜타스크] 비밀번호 재설정 인증번호",
                 "인증번호: " + code + "\n10분 안에 입력해 주세요. 누구에게도 인증번호를 알려 주지 마세요."
-                + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.", "password-reset", code);
+                + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.", "password-reset", code, false);
     }
 
     public void sendSettingsReauth(String to, String code) {
@@ -173,7 +173,7 @@ public class ReminderMailer {
     private void deliverHtml(String to, String subject, String text, String html, String kind, String code) {
         addToOutbox(kind, to, subject, text, html, code);
         JavaMailSender sender = mailSender.getIfAvailable();
-        if (!enabled || sender == null) {
+        if (sender == null) {
             return;
         }
         try {
@@ -199,14 +199,19 @@ public class ReminderMailer {
         }
     }
 
-    private boolean deliverLogged(String to, String subject, String text, String kind, String code) {
+    private boolean deliverLogged(String to, String subject, String text, String kind, String code,
+            boolean requireEnabled) {
         addToOutbox(kind, to, subject, text, null, code);
-        return deliver(to, subject, text);
+        return deliver(to, subject, text, requireEnabled);
     }
 
     private boolean deliver(String to, String subject, String text) {
+        return deliver(to, subject, text, true);
+    }
+
+    private boolean deliver(String to, String subject, String text, boolean requireEnabled) {
         JavaMailSender sender = mailSender.getIfAvailable();
-        if (!enabled || sender == null) {
+        if ((requireEnabled && !enabled) || sender == null) {
             return false;
         }
         SimpleMailMessage message = new SimpleMailMessage();
