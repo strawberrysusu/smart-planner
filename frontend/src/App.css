@@ -1618,24 +1618,6 @@ a.menu-item {
   gap: 12px;
 }
 
-/* ========== 상점 ========== */
-
-/* 물건 목록은 목표 목록의 모양을 같이 써요 */
-.shop-balance {
-  margin-left: 4px;
-  font-variant-numeric: tabular-nums;
-}
-
-.shop-picture {
-  flex: none;
-  width: 60px;
-}
-
-.shop-item {
-  flex: 1 1 130px;
-  min-width: 0;
-}
-
 /* ========== 코케다마 ========== */
 
 /* 넓은 화면은 왼쪽에 그림, 오른쪽에 색과 액세서리. 좁은 화면은 위아래로 */

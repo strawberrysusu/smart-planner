@@ -47,6 +47,18 @@ test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 �
   assert.match(doc.body.textContent, /쓰지 않은 물건이 없어요/)
   assert.equal(doc.querySelector<HTMLButtonElement>('button[aria-label="리본 이미 샀어요"]')!.disabled, true)
 
+  const tab = (name: string) => act(async () => [...doc.querySelectorAll<HTMLButtonElement>('.shop-tabs button')].find(b => b.textContent === name)!.click())
+  const cards = () => [...doc.querySelectorAll('.shop-card')].map(card => card.getAttribute('data-item'))
+  assert.deepEqual(cards(), ['WATER', 'NUTRIENT', 'RIBBON'], '처음에는 모두 보인다')
+  await tab('장식')
+  assert.deepEqual(cards(), ['RIBBON'])
+  assert.equal(doc.querySelector('.shop-tabs [aria-pressed=true]')!.textContent, '장식')
+  await tab('물')
+  assert.deepEqual(cards(), ['WATER'])
+  await act(async () => water().click())
+  await tab('전체')
+  assert.equal(doc.querySelector('.ask'), null, '책갈피를 바꾸면 묻던 것을 접는다')
+
   await act(async () => water().click())
   assert.match(doc.querySelector('.ask')!.textContent, /12스푼에 살까요/)
   await press('취소')
