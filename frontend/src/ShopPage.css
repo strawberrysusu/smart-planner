@@ -98,7 +98,7 @@
 /* 물건과 스푼 그림도 바탕색에 어울리게 채도를 조금 낮춰요 */
 .shop-balance svg,
 .shop-price svg,
-.shop-storage li svg {
+.shop-storage-panel li svg {
   filter: saturate(0.78);
 }
 
@@ -157,7 +157,7 @@
 .shop-cover,
 .shop-page,
 .shop-card,
-.shop-storage {
+.shop-storage-panel {
   position: relative;
   isolation: isolate;
 }
@@ -165,7 +165,7 @@
 .shop-cover::before,
 .shop-page::before,
 .shop-card::before,
-.shop-storage::before {
+.shop-storage-panel::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -257,11 +257,18 @@
 .shop-photo {
   position: relative;
   box-sizing: border-box;
+  display: block;
   width: 100%;
+  padding: 0;
   aspect-ratio: 1 / 0.82;
   background: url('./assets/shop/grain.svg'), var(--photo);
   border: 2px solid var(--ink);
   border-radius: 3px;
+}
+
+/* 설명을 보고 있는 물건 */
+.shop-photo[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px #dcc595;
 }
 
 /* 오려 붙인 스티커처럼 그림 둘레에 크림색 테두리를 둘러요 */
@@ -371,85 +378,140 @@
 }
 
 .shop-note h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
   margin: 0 0 8px;
   font-size: 1.375rem;
   font-weight: 700;
 }
 
-.shop-note h2 svg {
-  width: 26px;
-  height: 26px;
-}
-
-.shop-note p,
-.shop-note ul {
+.shop-note p {
   margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
-.shop-note li {
-  padding: 12px 0;
-  border-bottom: 2px dashed #cdbfae;
+.shop-note .shop-hint {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  opacity: 0.75;
 }
 
-.shop-note li:last-child {
-  border-bottom: 0;
+.shop-note figure {
+  margin: 20px 0 0;
+  text-align: center;
 }
 
-/* ---------- 보관함 ---------- */
+.shop-note figure svg {
+  display: block;
+  width: min(100%, 320px);
+  margin: 0 auto 6px;
+}
+
+.shop-note figcaption {
+  font-size: 0.8125rem;
+}
+
+/* ---------- 보관함: '상점' 글자 옆의 작은 상자 ---------- */
+
+.shop-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
 .shop-storage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-  margin-top: 14px;
-  padding: 16px 22px;
+  position: relative;
 }
 
-.shop-storage::before {
+.shop-storage-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+}
+
+.shop-storage-button:hover,
+.shop-storage-button[aria-expanded='true'] {
+  background: #e9dfca;
+}
+
+.shop-storage-button svg {
+  width: 30px;
+  height: 30px;
+}
+
+.shop-storage-button span {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 20px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 18px;
+  color: #fbf8f2;
+  background: #784436;
+  border: 1px solid var(--ink);
+  border-radius: 9999px;
+}
+
+.shop-storage-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  min-width: 200px;
+  max-width: calc(100vw - 110px);
+  box-sizing: border-box;
+  padding: 14px 16px;
+}
+
+.shop-storage-panel::before {
   background: url('./assets/shop/grain.svg'), var(--paper);
   border-radius: 12px;
 }
 
-.shop-storage h2 {
-  margin: 0;
+.shop-storage-panel h2 {
+  margin: 0 0 8px;
+  font-size: 1rem;
   font-weight: 700;
-  font-size: 1.0625rem;
 }
 
-.shop-storage p {
+.shop-storage-panel p {
   margin: 0;
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
-.shop-storage ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.shop-storage-panel ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.shop-storage li {
+.shop-storage-panel li {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 14px 4px 6px;
-  background: #fbf8f2;
-  border: 2px solid var(--ink);
-  border-radius: 9999px;
-  font-size: 0.875rem;
+  gap: 10px;
+  padding: 4px 0;
 }
 
-.shop-storage li svg {
+.shop-storage-panel li strong {
+  margin-left: auto;
+}
+
+.shop-storage-panel li svg {
   width: 32px;
   height: 32px;
+}
+
+.shop-expiry {
+  margin-top: 10px;
+  font-size: 0.8125rem;
 }
 
 /* 화소가 성긴 화면에서는 흔들린 선이 계단처럼 끊겨 보여서 반듯한 선으로 둬요 */
@@ -457,7 +519,7 @@
   .shop-cover::before,
   .shop-page::before,
   .shop-card::before,
-  .shop-storage::before {
+  .shop-storage-panel::before {
     filter: none;
   }
 }
