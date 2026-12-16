@@ -222,10 +222,10 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
             </div>
           )}
           <button type="button" className="btn-secondary" onClick={onOpenKokedama}>
-            {tr('이끼풀 보기')}
+            {tr('이끼풀')}
           </button>
           <button type="button" className="btn-secondary" onClick={onOpenCalendar}>
-            {tr('캘린더로 가기')}
+            {tr('캘린더')}
           </button>
         </div>
       </div>

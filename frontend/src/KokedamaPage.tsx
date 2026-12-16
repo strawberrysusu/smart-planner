@@ -79,10 +79,10 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
         </div>
         <div className="kokedama-links">
           <button type="button" className="btn-secondary" onClick={onOpenShop}>
-            {tr('상점 가기')}
+            {tr('상점')}
           </button>
           <button type="button" className="btn-secondary" onClick={onOpenCalendar}>
-            {tr('캘린더로 가기')}
+            {tr('캘린더')}
           </button>
         </div>
       </div>

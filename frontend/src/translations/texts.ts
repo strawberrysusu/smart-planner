@@ -1760,8 +1760,6 @@ export const TEXTS: Record<string, Translation> = {
   '물을 줬어요. 이끼풀이 자랐어요!': ['Watered. Your moss ball grew!', '水をあげました。こけだまが育ちました！'],
   '물을 줬어요.': ['Watered.', '水をあげました。'],
   '{0} 색으로 바꿨어요.': ['Changed the color to {0}.', '色を{0}に変えました。'],
-  '캘린더로 가기': ['Go to calendar', 'カレンダーへ'],
-  '상점 가기': ['Go to shop', 'ショップへ'],
   '{0}월의 이끼풀': ['{0:month} moss ball', '{0}月のこけだま'],
   '물 {0}번': ['watered {0} {0|time|times}', '水やり{0}回'],
   '물 주기 ({0}개 남음)': ['Water ({0} left)', '水をあげる（残り{0}個）'],
@@ -1815,7 +1813,6 @@ export const TEXTS: Record<string, Translation> = {
   '이끼풀 몸에 둘러 감는 알록달록한 전구예요.': ['Colorful lights to wrap around your moss ball.', 'こけだまの体に巻くカラフルな電球です。'],
   '이끼풀 옆에 놓는 빨간 지붕의 집이에요.': ['A little red-roofed house to place beside your moss ball.', 'こけだまの横に置く赤い屋根の家です。'],
   '{0} 1개를 보관함에 넣었어요.': ['Added 1 {0} to storage.', '{0}を1個、保管箱に入れました。'],
-  '이끼풀 보기': ['View moss ball', 'こけだまを見る'],
   '스푼##상점': ['Spoons', 'スプーン'],
   '일정을 완료하고 모은 스푼으로 이끼풀에 쓸 물건을 사요.': [
     'Complete events to earn spoons, then buy things for your moss ball.',
