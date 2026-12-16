@@ -63,7 +63,7 @@ function PreviewMonth() {
           onPrev={() => choose(addMonths(selected, -1))} onNext={() => choose(addMonths(selected, 1))} />
         <span className="lp-example">{tr('예시 일정')}</span>
       </div>
-      <MonthView selectedDate={selected} onSelectDate={choose} events={events} dailyCapacity={10}
+      <MonthView preview selectedDate={selected} onSelectDate={choose} events={events} dailyCapacity={10}
         selectedEventId={focused} onSelectEvent={event => focusEvent(event.id)} onCreateOnDate={choose} flushBottom />
     </div>
     <div className="lp-details">

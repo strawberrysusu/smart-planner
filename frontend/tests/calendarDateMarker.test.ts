@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, mock, test } from 'node:test'
-import { Window } from 'happy-dom'
+import { Window, type HTMLElement } from 'happy-dom'
 import { act, createElement as h } from 'react'
 import { createServer } from 'vite'
 
@@ -13,6 +13,8 @@ const vite = await createServer({
   configFile: false, optimizeDeps: { noDiscovery: true },
   server: { middlewareMode: true, ws: false, hmr: false, watch: null },
 })
+const { MonthView } = await vite.ssrLoadModule('/src/ui/components/MonthView.tsx')
+const { makeEvent } = await vite.ssrLoadModule('/src/ui/data/serverEvents.ts')
 const { SidebarContent } = await vite.ssrLoadModule('/src/ui/components/SidebarContent.tsx')
 const { MobileDayView } = await vite.ssrLoadModule('/src/ui/components/MobileDayView.tsx')
 const { resetSettingsPreferencesForTest, updatePreference } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
@@ -139,14 +141,134 @@ test('선택한 성탄절은 공휴일 설정에 따라 글자색만 바뀌고 �
   checkMarkers(24, 25, { showHolidays: false })
 })
 
-test('음력 달력 설정을 켜면 날짜 아래에 음력 날짜를 함께 보여 준다', async () => {
+test('작은달력은 선택일과 포커스 날짜의 음력을 요약하고 초하루와 보름에만 점을 표시한다', async () => {
   await act(async () => updatePreference('lunarCalendar', true))
   await render(15)
   const aside = doc.querySelector('aside')!
-  const day = doc.querySelector('section')!
-  assert.match(aside.textContent ?? '', /음 11\.7/)
+  const day = doc.querySelector('main > section')!
   assert.match(day.textContent ?? '', /음 11\.7/)
-  const selected = [...doc.querySelectorAll('button[aria-label]')]
-    .find(button => button.getAttribute('aria-label')?.includes('12월 15일'))
-  assert.match(selected?.getAttribute('aria-label') ?? '', /음력 11월 7일/)
+
+  const summary = () => aside.querySelector('[data-lunar-summary]')?.textContent ?? ''
+  assert.match(summary(), /음력 11월 7일/)
+  const buttons = [...aside.querySelectorAll('button[aria-pressed][aria-label*="월 "]')]
+  for (const button of buttons) {
+    const label = button.getAttribute('aria-label')!
+    assert.match(label, /음력 (?:윤)?\d+월 \d+일/)
+    assert.doesNotMatch(button.parentElement!.textContent ?? '', /음력|음\s*윤?\d+\./, label)
+  }
+  const marks = [...aside.querySelectorAll('[data-lunar-mark]')]
+  assert.deepEqual(marks.map(mark => mark.closest('button')?.getAttribute('aria-label')?.match(/12월 \d+일/)?.[0]),
+    ['12월 9일', '12월 23일'])
+  const selected = buttons.find(button => button.getAttribute('aria-pressed') === 'true')
+  assert.match(selected?.getAttribute('aria-label') ?? '', /12월 15일.*음력 11월 7일/)
+
+  const next = aside.querySelector<import('happy-dom').HTMLButtonElement>('button[aria-label*="12월 16일"]')!
+  await act(async () => next.focus())
+  assert.match(summary(), /음력 11월 8일/)
+  await act(async () => next.blur())
+  assert.match(summary(), /음력 11월 7일/)
+
+  await act(async () => updatePreference('lunarCalendar', false))
+  assert.equal(aside.querySelector('[data-lunar-summary], [data-lunar-mark]'), null)
+  assert.equal(aside.querySelector('button[aria-label*="음력"], [title*="음력"]'), null)
+})
+
+async function renderMonth(width = 1280, enabled = true) {
+  mock.timers.setTime(Date.parse('2026-12-16T12:00:00+09:00'))
+  const events = Array.from({ length: 5 }, (_, i) => makeEvent({
+    id: i + 1, date: '2026-12-31', title: `연말 일정 ${i + 1}`, privateToMe: false,
+    startTime: `${10 + i}:00`, endTime: `${11 + i}:00`,
+  }, { id: 2, name: '업무', color: 'blue' }, '2', {}, `s-${i + 1}`))
+  await act(async () => {
+    win.happyDOM.setInnerWidth(width)
+    updatePreference('lunarCalendar', enabled)
+    root.render(h(MonthView, { selectedDate: '2026-12-09', selectedEventId: null, dailyCapacity: 10, events }))
+  })
+}
+
+function cell(day: number) {
+  const date = `2026-12-${String(day).padStart(2, '0')}`
+  const node = doc.querySelector(`.month-cell[data-restore-date="${date}"]`)
+  assert.ok(node, date)
+  return node
+}
+
+function checkMeter(day: number, value: string, percent: number) {
+  const meter = cell(day).querySelector('.month-load')!
+  assert.equal(meter.textContent, value)
+  assert.equal(meter.querySelector<HTMLElement>('.month-load-track > div')?.style.width, `${percent}%`)
+}
+
+function checkLunar(day: number, expected: string) {
+  const labels = cell(day).querySelectorAll('.month-lunar')
+  assert.deepEqual([...labels].map(label => label.textContent?.trim()), [expected], `12월 ${day}일`)
+}
+
+test('오늘과 선택일을 구분하고 초하루·보름과 평일 음력을 표시한다', async () => {
+  await renderMonth()
+  checkLunar(9, '11.1')
+  checkLunar(16, '11.8')
+  checkLunar(23, '11.15')
+  assert.ok(cell(9).querySelector('button[aria-pressed="true"]'))
+  const today = cell(16).querySelector('button[aria-current="date"]')
+  assert.equal(today?.textContent, '16')
+  assert.match(today?.getAttribute('aria-label') ?? '', /음력 11월 8일/)
+})
+
+test('음력을 켜도 일요일과 성탄절 날짜의 빨간색을 유지한다', async () => {
+  await renderMonth()
+  checkLunar(13, '11.5')
+  checkLunar(25, '11.17')
+  for (const day of [13, 25]) {
+    assert.ok(cell(day).querySelector('button.kr-red-date'))
+    assert.ok(cell(day).querySelector('.month-lunar.kr-red-date'))
+  }
+  assert.equal(cell(24).querySelector('button.kr-red-date'), null)
+})
+
+test('말일에 일정이 많아도 음력과 일정 세 건, 더보기 두 건을 함께 표시한다', async () => {
+  await renderMonth()
+  checkLunar(31, '11.23')
+  assert.equal(cell(31).querySelectorAll('.month-single').length, 3)
+  assert.match(cell(31).querySelector('.month-more')?.textContent ?? '', /^\+2/)
+})
+
+test('음력을 끄면 데스크톱과 모바일 모두 날짜와 접근성 문구에서 음력을 뺀다', async () => {
+  for (const width of [1280, 320]) {
+    await renderMonth(width, false)
+    assert.ok(cell(16).querySelector('button[aria-current="date"]'))
+    assert.equal(doc.querySelector('.month-lunar, .month-cell [aria-label*="음력"], .month-cell [title*="음력"]'), null)
+  }
+})
+
+test('좁은 모바일에서는 12월 중 초하루와 보름만 음력을 표시한다', async () => {
+  await renderMonth(320)
+  checkLunar(9, '11.1')
+  checkLunar(23, '11.15')
+  assert.equal(doc.querySelectorAll('.month-cell[data-restore-date^="2026-12-"] .month-lunar').length, 2)
+  assert.equal(cell(16).querySelector('.month-lunar'), null)
+  assert.equal(cell(31).querySelectorAll('.month-single').length, 1)
+  assert.match(cell(31).querySelector('.month-more')?.textContent ?? '', /^\+4/)
+})
+
+test('음력과 화면 폭에 관계없이 모든 칸의 마지막 행에 스푼 막대와 사용량을 둔다', async () => {
+  for (const width of [1280, 390]) for (const enabled of [true, false]) {
+    await renderMonth(width, enabled)
+    assert.equal(doc.querySelectorAll('.month-cell > .month-load:last-child').length, 35)
+    assert.equal(doc.querySelector('.month-cell > :first-child .month-load'), null)
+    assert.ok(cell(31).querySelector('.month-more + .month-load'))
+    checkMeter(16, '0/10', 0)
+    checkMeter(31, '12.5/10', 100)
+  }
+})
+
+test('미완료 할 일의 중간·가득·회복과 완료된 할 일을 구분한다', async () => {
+  const tasks = [5, 10, -3, 9].map((spoons, i) => ({ dueDate: `2026-12-${15 + i}`, spoons, completed: i === 3 }))
+  await act(async () => root.render(h(MonthView, {
+    selectedDate: '2026-12-16', selectedEventId: null, dailyCapacity: 10, events: [], tasks,
+  })))
+  checkMeter(15, '5/10', 50)
+  checkMeter(16, '10/10', 100)
+  checkMeter(17, '-3', 30)
+  checkMeter(18, '0/10', 0)
 })

@@ -10,10 +10,9 @@ import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
 import { useCalendarToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
-import { weekColumnWeekday, weekdayOrder } from '../../weekStart';
-import { lunarDateFor } from '../../lunarCalendar';
-import { tr, weekdayLabels } from '../../i18n';
+import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getWeekdayLabels, weekdayClass, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
+import { lunarDisplay } from '../../lunarCalendar';
+import { tr } from '../../i18n';
 
 interface MonthViewProps {
   selectedDate: string;
@@ -31,6 +30,7 @@ interface MonthViewProps {
   onOpenScheduleForDate?: (iso: string) => void;
   floatingAdd?: boolean;
   flushBottom?: boolean;
+  preview?: boolean;
 }
 
 export const MonthView: React.FC<MonthViewProps> = ({
@@ -49,10 +49,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
   teamMembers,
   floatingAdd = false,
   flushBottom = false,
+  preview = false,
 }) => {
   const { preferences } = useSettingsPreferences();
-  const saturdayBlue = preferences.saturdayBlue;
-  const showLunar = preferences.lunarCalendar;
+  const { saturdayBlue, lunarCalendar: showLunar, language } = preferences;
   const media = React.useMemo(() => typeof window === 'undefined' ? null : window.matchMedia('(max-width: 767px)'), []);
   const [compact, setCompact] = React.useState(media?.matches ?? false);
   React.useEffect(() => {
@@ -84,23 +84,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
       }`}
     >
       <div className="grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
-        {weekdayOrder(weekdayLabels(), weekStartsOn).map((day, idx) => {
-          const weekday = weekColumnWeekday(idx, weekStartsOn);
-          return (
-            <div
-              key={day}
-              className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${
-                weekday === 0
-                  ? 'kr-red-date'
-                  : weekday === 6
-                    ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
-                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-              }`}
-            >
-              {day}
-            </div>
-          );
-        })}
+        {getWeekdayLabels(weekStartsOn).map((day, idx) => (
+          <div key={day} className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
+            {day}
+          </div>
+        ))}
       </div>
 
       <div className={`grid grow shrink-0 auto-rows-fr ${floatingAdd ? 'month-with-add' : ''}`}>
@@ -115,7 +103,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               const day = getCalendarDay(cell.iso, showHolidays);
               const { holiday } = day;
               const badge = badges.get(cell.iso);
-              const lunar = showLunar ? lunarDateFor(cell.iso) : null;
+              const lunar = showLunar ? lunarDisplay(cell.iso, language) : null;
               const dateLabel = [formatFullDate(cell.iso), lunar?.fullLabel, holiday, badge?.name].filter(Boolean).join(', ');
               const dayEvents = slicesForDay(events, cell.iso);
               const occupied = bands.filter(b => b.first <= idx && idx <= b.last);
@@ -136,7 +124,19 @@ export const MonthView: React.FC<MonthViewProps> = ({
               const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개의 일정이 있습니다', hidden);
               const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
               const tone = getSpoonMeterTone(summary, dailyCapacity);
-              const hasActivity = summary.drain > 0 || summary.recovery > 0;
+              const balance = summary.drain - summary.recovery;
+              const load = formatSpoonCount(balance);
+              const meter = (
+                <div className="month-load" role="img"
+                  aria-label={balance < 0 ? tr('{0} 스푼', load) : tr('{0} / {1} 스푼', load, dailyCapacity)}>
+                  <div className="month-load-track">
+                    <div className={tone.barGradientClass} style={{ width: `${summary.percent}%` }} />
+                  </div>
+                  <span className={balance === 0 ? '' : tone.textClass}>
+                    {balance < 0 ? load : `${load}/${dailyCapacity}`}
+                  </span>
+                </div>
+              );
 
               return (
                 <div
@@ -159,7 +159,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 >
                   <div className="min-w-0 px-1 pt-1 max-sm:px-0.5">
                     <div className="flex max-md:flex-wrap items-center justify-between gap-1 max-md:gap-0.5">
-                      <div className="flex shrink-0 flex-col items-center">
+                      <div className="flex shrink-0 items-center">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -181,10 +181,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         >
                           {cell.dayNum}
                         </button>
-                        {lunar && (
+                        {lunar && (!compact || lunar.mark) && (
                           <span aria-hidden="true" title={lunar.fullLabel}
-                            className="mt-0.5 font-label text-[0.5rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                            음 {lunar.label}
+                            className={`month-lunar font-label tabular-nums ${dateToneClass(day, saturdayBlue)}`}>
+                            {lunar.label}
                           </span>
                         )}
                       </div>
@@ -193,24 +193,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           {holiday}
                         </span>
                       )}
-
-                      {hasActivity && (
-                        <div className="flex items-center gap-1 min-w-0 max-md:w-full max-md:justify-center">
-                          <div className="hidden md:block w-8 lg:w-10 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${tone.barGradientClass}`}
-                              style={{ width: `${summary.percent}%` }}
-                            />
-                          </div>
-                          <span className={`font-mono text-[0.625rem] max-sm:text-[0.5625rem] lg:text-mono-sm tabular-nums truncate ${tone.textClass}`}>
-                            {summary.drain - summary.recovery < 0
-                              ? `-${formatSpoonCount(Math.abs(Math.round((summary.drain - summary.recovery) * 10) / 10))}`
-                              : `${formatSpoonCount(summary.netLoad)}/${dailyCapacity}`}
-                          </span>
-                        </div>
-                      )}
+                      {preview && (summary.drain > 0 || summary.recovery > 0) && meter}
                     </div>
-
                   </div>
                   <div className="month-entries">
                     {teamMembers && Array.from(groups).slice(0, slots.length).map(([id, group]) => {
@@ -278,6 +262,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       {compact ? `+${hidden}${teamMembers ? tr('명') : tr('개')}` : more}
                     </button>
                   )}
+                  {!preview && meter}
                 </div>
               );
             })}
