@@ -41,7 +41,7 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
     collar: { x: 34, y: -63, sag: 9 }, bell: 0.9, bulb: 0.85,
     lights: [
       { from: [-72, -147], bend: [0, -123], to: [71, -147], bulbs: [0.12, 0.27, 0.42, 0.58, 0.73, 0.88] },
-      { from: [-93, -66], bend: [0, -38], to: [93, -66], bulbs: [0.08, 0.2, 0.32, 0.5, 0.68, 0.8, 0.92] },
+      { from: [-87, -54], bend: [6, -44], to: [92, -77], bulbs: [0.1, 0.22, 0.34, 0.5, 0.66, 0.78, 0.9] },
       { from: [-73, -38], bend: [0, -17], to: [73, -38], bulbs: [0.15, 0.29, 0.43, 0.57, 0.71, 0.85] },
     ],
   },
@@ -51,8 +51,8 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
     collar: { x: 46, y: -92, sag: 11 }, bell: 1.1, bulb: 1.05,
     lights: [
       { from: [-121, -181], bend: [0, -156], to: [118, -181], bulbs: [0.13, 0.24, 0.35, 0.45, 0.55, 0.65, 0.76, 0.87] },
-      { from: [-141, -99], bend: [0, -78], to: [140, -99], bulbs: [0.11, 0.21, 0.31, 0.5, 0.69, 0.79, 0.89] },
-      { from: [-139, -80], bend: [-20, -42], to: [107, -37], bulbs: [0.09, 0.46, 0.57, 0.68, 0.79, 0.9], behindHand: true },
+      { from: [-137, -79], bend: [10, -71], to: [137, -124], bulbs: [0.11, 0.23, 0.35, 0.5, 0.65, 0.77, 0.89] },
+      { from: [-75, -66], bend: [0, -42], to: [107, -37], bulbs: [0.27, 0.42, 0.57, 0.72, 0.87], behindHand: true },
     ],
     hand: 'M-117-90C-119-72-108-60-90-51S-50-41-48-57C-48-70-72-96-105-94z',
   },
@@ -80,12 +80,14 @@ const Mushroom = () => (
   <g>
     <path d="M-10-23C-9-11-13 0-10 0H4C7 0 3-11 4-23z" fill="#fae5c3" />
     <path d="M-23-17C-23-36-13-40-3-40S17-36 17-17C9-12-15-12-23-17z" fill="#ec6152" />
+    <path d="M-23-17C-23-19-23-21-22-23C-13-17 7-17 16-23C17-21 17-19 17-17C9-12-15-12-23-17z" fill="#d84f43" />
     {[[-13, -25.5, 3.3], [-2, -33, 3], [7.4, -27, 2.9], [-0.6, -22.4, 1.9]].map(([x, y, r]) => (
       <circle key={x} cx={x} cy={y} r={r} fill="#fff7ee" />
     ))}
     {/* 작은 버섯은 큰 버섯 앞에 서 있어요 */}
     <path d="M13-15c1 8-1 15 0 15h8c1 0-1-7 0-15z" fill="#fae5c3" />
     <path d="M7-11C7-22 12-24 17-24S27-22 27-11C23-8 11-8 7-11z" fill="#f2924a" />
+    <path d="M7-11C7-12 7-13.5 7.5-14.5C12-11.5 22-11.5 26.5-14.5C27-13.5 27-12 27-11C23-8 11-8 7-11z" fill="#dd7b36" />
     <circle cx="20" cy="-18.8" r="1.8" fill="#fff7ee" />
     <circle cx="22.3" cy="-13.8" r="1.2" fill="#fff7ee" />
   </g>
@@ -94,6 +96,7 @@ const Mushroom = () => (
 const House = () => (
   <g>
     <path d="M-18-27L0-42L18-27V-2Q18 0 16 0H-16Q-18 0-18-2z" fill="#fde0b2" />
+    <path d="M-18-6H18V-2Q18 0 16 0H-16Q-18 0-18-2z" fill="#f3cd97" />
     <path d="M8-52h8v18l-8-7z" fill="#a4573f" />
     <ellipse cx="12" cy="-52" rx="5" ry="2" fill="#c0705a" />
     <path d="M-24-24.500Q-26.5-26.5-24-29L-3-47Q0-49.5 3-47L24-29Q26.5-26.5 24-24.500Q22-22.5 19.5-24.500L0-41L-19.5-24.500Q-22-22.5-24-24.500z" fill="#c9674d" />
@@ -104,12 +107,12 @@ const House = () => (
   </g>
 )
 
-// 목에 건 짧은 줄과 그 가운데에 매달린 방울. 줄은 양 끝으로 갈수록 가늘어져요
+// 목에 건 짧은 줄과 그 가운데에 매달린 방울. 줄은 끝까지 같은 굵기예요
 const Bell = ({ collar: { x, y, sag }, scale }: { collar: Collar; scale: number }) => (
   <g>
     <path
-      d={`M${-x} ${y}Q0 ${y + sag * 2} ${x} ${y}Q0 ${y + sag * 2 + 13 * scale} ${-x} ${y}z`}
-      fill="#d9605a" stroke="#d9605a" strokeWidth={2 * scale} strokeLinejoin="round"
+      d={`M${-x} ${y}Q0 ${y + sag * 2} ${x} ${y}`}
+      fill="none" stroke="#d9605a" strokeWidth={6.5 * scale} strokeLinecap="round"
     />
     <g transform={`translate(0 ${y + sag + 12 * scale}) scale(${scale})`}>
       <ellipse rx="15" ry="14.5" fill="#f4bd4a" />
