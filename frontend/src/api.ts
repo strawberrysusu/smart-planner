@@ -150,7 +150,7 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 
 function isAuthPath(path: string) {
   return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
-    || path === '/api/auth/signup/verify' || path === '/api/auth/mail-outbox'
+    || path === '/api/auth/signup/verify'
     || path === '/api/auth/google/login' || path === '/api/auth/google/confirm' || path === '/api/auth/google/signup'
     || path === '/api/auth/google/choose' || path === '/api/auth/google/connect'
     || path === '/api/auth/email-login/config' || path === '/api/auth/email-login/request'
@@ -179,20 +179,6 @@ export function requestSignupCode(email: string, password: string, nickname: str
 
 export function verifySignupCode(email: string, code: string) {
   return api<User>('POST', '/api/auth/signup/verify', { email, code })
-}
-
-export type MailOutboxMessage = {
-  sentAt: number
-  kind: string
-  to: string
-  subject: string
-  text: string
-  html: string | null
-  code: string | null
-}
-
-export function mailOutbox() {
-  return api<{ enabled: boolean; messages: MailOutboxMessage[] }>('GET', '/api/auth/mail-outbox', undefined, { background: true })
 }
 
 export type GooglePurpose = 'login' | 'link' | 'pair' | 'reauth'

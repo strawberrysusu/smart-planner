@@ -26,4 +26,23 @@ class LoginCodeMailTests {
         assertThat(mailer.isAvailable()).isFalse();
         assertThatCode(() -> mailer.sendLoginCode("planner@example.com", "012345")).doesNotThrowAnyException();
     }
+
+    @Test
+    void verificationMailSendsWhenSmtpSenderExistsEvenIfReminderFlagIsOff() {
+        var providers = new DefaultListableBeanFactory();
+        providers.registerSingleton("mailSender", new SMTPCapture());
+        var mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), false, "", false);
+        assertThat(mailer.isVerificationMailAvailable()).isTrue();
+        assertThat(mailer.isAvailable()).isFalse();
+        mailer.sendSignupCode("planner@example.com", "654321");
+        assertThat(providers.getBean(SMTPCapture.class).sent).isEqualTo(1);
+    }
+
+    static class SMTPCapture extends org.springframework.mail.javamail.JavaMailSenderImpl {
+        int sent;
+        @Override
+        public void send(jakarta.mail.internet.MimeMessage message) {
+            sent++;
+        }
+    }
 }

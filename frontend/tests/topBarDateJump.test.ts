@@ -126,3 +126,17 @@ test('열면 연도에 초점을 두고 Escape나 취소는 입력을 버리고 
   assert.ok(doc.activeElement === trigger())
   assert.deepEqual(calls, [])
 })
+
+test('모바일 도구를 접으면 열려 있던 보기 메뉴도 닫힌다', async () => {
+  await render()
+  const toggle = find('button[aria-controls="planner-actions"]')
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+  await click(toggle)
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+  const view = find('#planner-actions button[aria-haspopup="menu"]')
+  await click(view)
+  assert.equal(view.getAttribute('aria-expanded'), 'true')
+  await click(toggle)
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+  assert.equal(view.getAttribute('aria-expanded'), 'false')
+})

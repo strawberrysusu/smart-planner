@@ -147,20 +147,14 @@ class ProdProfileServerTests {
     }
 
     @Test
-    void productionCanSignUpWithOutboxWhenSmtpIsNotConfigured() throws Exception {
-        HttpResponse<String> outboxBefore = send("GET", "/api/auth/mail-outbox", null);
-        assertThat(outboxBefore.statusCode()).isEqualTo(200);
-        assertThat(outboxBefore.body()).contains("\"enabled\":true");
-
+    void localMailOutboxIsDisabledInProd() throws Exception {
+        assertThat(send("GET", "/api/auth/mail-outbox", null).statusCode()).isEqualTo(404);
         HttpResponse<String> signup = send("POST", "/api/auth/signup",
                 "{\"email\":\"prod-signup@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",
                 "X-Requested-With", "fetch");
-        assertThat(signup.statusCode()).isEqualTo(200);
-        assertThat(signup.body()).contains("인증번호를 보내드렸어요");
-
-        HttpResponse<String> outbox = send("GET", "/api/auth/mail-outbox", null);
-        assertThat(outbox.statusCode()).isEqualTo(200);
-        assertThat(outbox.body()).contains("prod-signup@example.com", "\"kind\":\"signup\"");
+        assertThat(signup.statusCode()).isEqualTo(503);
+        assertThat(signup.body()).contains("메일 발송이 설정되지 않아 회원가입을 사용할 수 없습니다.");
+        assertThat(authService.emailExists("prod-signup@example.com")).isFalse();
     }
 
     @Test

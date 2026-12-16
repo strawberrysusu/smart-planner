@@ -13,6 +13,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,7 @@ import jakarta.annotation.PreDestroy;
 
 @Service
 public class EmailLoginService {
+    private static final Logger log = LoggerFactory.getLogger(EmailLoginService.class);
     private final UserRepository users;
     private final ReminderMailer mailer;
     private final Clock clock;
@@ -88,18 +91,22 @@ public class EmailLoginService {
     }
 
     private void deliver(String email, Challenge challenge, String code) {
+        User user = users.findByEmail(email).orElse(null);
+        if (user == null || !email.equals(user.getEmail())) return;
+        Account account = new Account(user.getId(), user.getSessionVersion());
+        synchronized (this) {
+            if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
+            challenge.recipient = account;
+        }
         try {
-            User user = users.findByEmail(email).orElse(null);
-            if (user == null || !email.equals(user.getEmail())) return;
-            synchronized (this) {
-                if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
-            }
             mailer.sendLoginCode(user.getEmail(), code);
-            synchronized (this) {
-                challenge.recipient = new Account(user.getId(), user.getSessionVersion());
-            }
         } catch (RuntimeException failed) {
-            // SMTP exceptions may contain the entire message. Never log them or activate a failed code.
+            synchronized (this) {
+                if (challenges.get(email) == challenge && account.equals(challenge.recipient)) {
+                    challenge.recipient = null;
+                }
+            }
+            log.warn("이메일 로그인 인증번호 메일 발송 실패: {}", failed.getClass().getSimpleName());
         }
     }
 

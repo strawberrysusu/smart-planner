@@ -4,7 +4,6 @@ import { AuthField } from './AuthField'
 import { emailLoginConfig, requestEmailLoginCode, verifyEmailLoginCode, type User } from './api'
 import { emailError, useAuthErrors } from './useAuthErrors'
 import RememberMe from './RememberMe'
-import LocalMailOutbox from './LocalMailOutbox'
 import './EmailLogin.css'
 
 type Props = {
@@ -206,8 +205,6 @@ export default function EmailLogin({ initialEmail, rememberMe, onRememberMeChang
           }} />
         {exhausted && <p className="auth-error" role="alert">{tr('5회 시도했어요. 새 인증번호를 요청해 주세요.')}</p>}
         {!exhausted && expired && <p className="auth-error" role="alert">{tr('인증번호가 만료됐어요. 새 번호를 요청해 주세요.')}</p>}
-        <LocalMailOutbox key={sentAt} kind="email-login" email={sentEmail}
-          onUseCode={value => { setCode(value); clear('code') }} />
         <RememberMe checked={rememberMe} onChange={onRememberMeChange} disabled={busy !== null} />
         {message && <p className="auth-error" role="alert">{message}</p>}
         <button type="submit" disabled={busy !== null || !validRequest}>

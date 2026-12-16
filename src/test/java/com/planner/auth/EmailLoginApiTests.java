@@ -203,6 +203,21 @@ class EmailLoginApiTests {
     }
 
     @Test
+    void limitsCodeRequestsPerEmailToFivePerFifteenMinutes() throws Exception {
+        String email = "email-login-rate@example.com";
+        auth.createUser(email, PASSWORD, "제한");
+        for (int i = 0; i < 5; i++) {
+            if (i > 0) time.advance(60);
+            request(email);
+        }
+        time.advance(60);
+        submit(BASE + "request", "{\"email\":\"" + email + "\"}")
+                .andExpect(status().isTooManyRequests());
+        time.advance(601);
+        request(email);
+    }
+
+    @Test
     void failedDeliveryUnknownAndChangedAccountNeverAuthorize() throws Exception {
         String failed = "fail@example.com";
         auth.createUser(failed, PASSWORD, "테스트");

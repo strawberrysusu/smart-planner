@@ -58,8 +58,11 @@ const checkMonth = (month: string, day: number) => {
 test('팀 관리: 연말 양방향 인접일을 누르면 조회 월과 제목, 격자, 선택일을 함께 바꾼다', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T05:00:00Z') })
   const requests = await renderTeam(month => teamMonth(month, me.nickname))
-  await click(dateButton('2027년 1월 1일'))
+  const newYear = dateButton('2027년 1월 1일')
+  assert.equal(doc.querySelector(newYear)?.getAttribute('data-outside-month'), 'true')
+  await click(newYear)
   checkMonth('2027년 1월', 1)
+  assert.equal(doc.querySelector(newYear)?.hasAttribute('data-outside-month'), false)
   assert.ok(doc.querySelector(dateButton('2027년 2월 6일')))
   await click(dateButton('2026년 12월 31일'))
   checkMonth('2026년 12월', 31)

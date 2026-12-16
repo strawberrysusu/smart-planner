@@ -13,6 +13,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,7 @@ import jakarta.annotation.PreDestroy;
 
 @Service
 public class SignupVerificationService {
+    private static final Logger log = LoggerFactory.getLogger(SignupVerificationService.class);
     private final ReminderMailer mailer;
     private final PasswordEncoder encoder;
     private final Clock clock;
@@ -92,24 +95,19 @@ public class SignupVerificationService {
     }
 
     private void deliver(String email, Challenge challenge, String code) {
+        synchronized (this) {
+            if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
+            challenge.delivered = true;
+        }
         try {
-            // 발송함에 기록되는 순간 바로 확인 요청이 와도 틈이 없도록, 발송함을 쓰는 경우에는
-            // 기록 전에 전달 표시를 먼저 세운다. 운영(발송함 끔)에서는 SMTP 가 성공한 뒤에만 세운다.
-            boolean outbox = mailer.outboxEnabled();
-            synchronized (this) {
-                if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
-                if (outbox) challenge.delivered = true;
-            }
             mailer.sendSignupCode(email, code);
-            if (!outbox) {
-                synchronized (this) {
-                    if (challenges.get(email) == challenge && !challenge.expired(clock.instant())) {
-                        challenge.delivered = true;
-                    }
-                }
-            }
         } catch (RuntimeException failed) {
-            // SMTP exceptions may contain the entire message. Never log them or activate a failed code.
+            // 실패한 인증번호는 사용할 수 없게 되돌린다. SMTP 예외 본문에는 인증번호가 들어 있을 수 있어
+            // 내용 대신 예외 종류만 남긴다.
+            synchronized (this) {
+                if (challenges.get(email) == challenge) challenge.delivered = false;
+            }
+            log.warn("회원가입 인증번호 메일 발송 실패: {}", failed.getClass().getSimpleName());
         }
     }
 

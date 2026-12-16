@@ -17,8 +17,6 @@ const password = 'sample-test-only'
 const user = { id: 9, email, nickname: '새플래너', situation: null, useType: null }
 const calls: { method: string; path: string; body: unknown }[] = []
 let responses: Response[] = []
-let outbox: { kind: string; to: string; code: string }[] = []
-let outboxEnabled = false
 let signedUp = 0
 let root: ReturnType<typeof createRoot>
 
@@ -29,15 +27,8 @@ const invalidCode = () => Response.json(
 beforeEach(() => {
   calls.length = 0
   responses = []
-  outbox = []
-  outboxEnabled = false
   signedUp = 0
   globalThis.fetch = (async (path, options) => {
-    if (path === '/api/auth/mail-outbox') {
-      return outboxEnabled
-        ? Response.json({ enabled: true, messages: outbox })
-        : Response.json({ enabled: false, messages: [] }, { status: 404 })
-    }
     calls.push({
       method: options?.method ?? 'GET',
       path: String(path),
@@ -85,9 +76,7 @@ const fill = async () => {
   await type('nickname', '새플래너')
 }
 
-test('가입은 인증번호를 보낸 뒤 확인까지 마쳐야 완료되고, 로컬 발송함 코드를 채울 수 있다', async () => {
-  outboxEnabled = true
-  outbox = [{ kind: 'signup', to: email, code: '246810' }]
+test('가입은 인증번호를 보낸 뒤 확인까지 마쳐야 완료되고, 화면에 로컬 발송함을 표시하지 않는다', async () => {
   await mount(requested(), invalidCode(), Response.json(user, { status: 201 }))
   await fill()
   await clickButton('가입하기')
@@ -100,11 +89,8 @@ test('가입은 인증번호를 보낸 뒤 확인까지 마쳐야 완료되고, 
   assert.ok(input('code'))
   assert.ok(doc.activeElement === input('code'))
   assert.match(doc.body.textContent ?? '', /인증번호를 보냈|인증번호를 보내드렸어요/)
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
-  assert.match(doc.querySelector('.local-outbox')?.textContent ?? '', /246810/)
-
-  await clickButton('이 코드 사용')
-  assert.equal(input('code').value, '246810')
+  assert.equal(doc.querySelector('.local-outbox'), null)
+  assert.equal([...doc.querySelectorAll('button')].some(node => node.textContent?.trim() === '이 코드 사용'), false)
 
   await type('code', '12345')
   await clickButton('가입하기')
@@ -117,7 +103,7 @@ test('가입은 인증번호를 보낸 뒤 확인까지 마쳐야 완료되고, 
   assert.equal(calls.length, 2)
   assert.equal(signedUp, 0)
 
-  await clickButton('이 코드 사용')
+  await type('code', '246810')
   await clickButton('가입하기')
   assert.deepEqual(calls.at(-1), {
     method: 'POST',
@@ -135,8 +121,6 @@ test('재전송은 60초 뒤 가능하고 코드를 비우며, 10분이 지나�
   await clickButton('가입하기')
   assert.ok(button('60초 후 다시 요청').disabled)
   await type('code', '012345')
-  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
-  assert.equal(doc.querySelector('.local-outbox'), null)
 
   now += 60_000
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 1050)) })

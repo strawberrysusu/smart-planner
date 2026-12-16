@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Component;
 
 import jakarta.mail.Message;
@@ -51,11 +52,24 @@ public class ReminderMailer {
     }
 
     public boolean isVerificationMailAvailable() {
-        return isAvailable() || outboxEnabled;
+        return usableSender() != null || outboxEnabled;
     }
 
     public boolean outboxEnabled() {
         return outboxEnabled;
+    }
+
+    public boolean hasSmtpSender() {
+        return usableSender() != null;
+    }
+
+    private JavaMailSender usableSender() {
+        JavaMailSender sender = mailSender.getIfAvailable();
+        if (sender instanceof JavaMailSenderImpl implementation
+                && implementation.getHost() != null && implementation.getHost().isBlank()) {
+            return null;
+        }
+        return sender;
     }
 
     public List<OutboxMail> outboxMessages() {
@@ -75,7 +89,7 @@ public class ReminderMailer {
     }
 
     public boolean isAvailable() {
-        return enabled && mailSender.getIfAvailable() != null;
+        return enabled && usableSender() != null;
     }
 
     public void send(String to, String text) {
@@ -84,13 +98,13 @@ public class ReminderMailer {
 
     public void send(String to, String subject, String text) {
         deliverLogged(to, subject, text + "\n\n스마트 플래너에서 이메일 알림을 켠 분께 보내는 메일입니다."
-                + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.", "reminder", null);
+                + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.", "reminder", null, true);
     }
 
     public void sendPasswordReset(String to, String code) {
         deliverLogged(to, "[펜타스크] 비밀번호 재설정 인증번호",
                 "인증번호: " + code + "\n10분 안에 입력해 주세요. 누구에게도 인증번호를 알려 주지 마세요."
-                + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.", "password-reset", code);
+                + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.", "password-reset", code, false);
     }
 
     public void sendSettingsReauth(String to, String code) {
@@ -171,9 +185,9 @@ public class ReminderMailer {
     }
 
     private void deliverHtml(String to, String subject, String text, String html, String kind, String code) {
-        addToOutbox(kind, to, subject, text, html, code);
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (!enabled || sender == null) {
+        JavaMailSender sender = usableSender();
+        if (sender == null) {
+            addToOutbox(kind, to, subject, text, html, code);
             return;
         }
         try {
@@ -197,16 +211,24 @@ public class ReminderMailer {
         } catch (MessagingException failed) {
             throw new MailPreparationException(failed);
         }
+        // 실제 SMTP 발송이 성공한 뒤에만 발송함에 남긴다. 실패한 인증번호가 발송함에 보이지 않게 한다.
+        addToOutbox(kind, to, subject, text, html, code);
     }
 
-    private boolean deliverLogged(String to, String subject, String text, String kind, String code) {
+    private boolean deliverLogged(String to, String subject, String text, String kind, String code,
+            boolean requireEnabled) {
+        boolean delivered = deliver(to, subject, text, requireEnabled);
         addToOutbox(kind, to, subject, text, null, code);
-        return deliver(to, subject, text);
+        return delivered;
     }
 
     private boolean deliver(String to, String subject, String text) {
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (!enabled || sender == null) {
+        return deliver(to, subject, text, true);
+    }
+
+    private boolean deliver(String to, String subject, String text, boolean requireEnabled) {
+        JavaMailSender sender = usableSender();
+        if ((requireEnabled && !enabled) || sender == null) {
             return false;
         }
         SimpleMailMessage message = new SimpleMailMessage();
