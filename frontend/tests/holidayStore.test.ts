@@ -1,6 +1,3 @@
-// 이 파일 한눈에 보기: holidayStore.test.ts
-// 서버가 알려 준 나라 공휴일이 달력 계산에 반영되는지, 서버가 잠시 실패하면 예전 한국 표로
-// 버티는지, 해를 넘기면 새 범위를 이어 받는지 확인해요.
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import {
@@ -57,7 +54,6 @@ test('서버가 알려 준 미국 공휴일을 그 나라 달력에 적용한다
     holiday: 'Independence Day (observed)',
     isRed: true,
   })
-  // 2026-07-04 는 토요일이라 주말이면서 공휴일이에요.
   assert.deepEqual(getCalendarDay('2026-07-04'), {
     isWeekend: true,
     isSaturday: true,
@@ -84,7 +80,6 @@ test('이미 받은 해는 다시 묻지 않고, 다른 해로 넘기면 앞뒤 
 
   await ensureHolidayYear(2029)
   assert.equal(sent.length, 2)
-  // 새 범위를 받아도 예전에 받은 2026년 표가 남아 있어요.
   assert.equal(getCalendarDay('2026-07-03').holiday, 'Independence Day (observed)')
   assert.equal(getCalendarDay('2029-07-04').holiday, 'Independence Day')
 })
@@ -112,7 +107,6 @@ test('서버가 답한 뒤에는 그 나라 표만 쓰고, 나라가 바뀌면 �
   await ensureHolidayYear(2026, true)
 
   assert.equal(getCalendarDay('2026-05-05').holiday, 'こどもの日')
-  // 한국에만 있던 날짜는 일본 표로 바뀐 뒤 사라져야 해요.
   assert.equal(getCalendarDay('2026-03-01').holiday, null)
 })
 

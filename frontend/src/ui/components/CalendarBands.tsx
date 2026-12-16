@@ -13,7 +13,6 @@ type Props = {
   onSelectEvent: (event: CalendarEvent, date: string) => void
 }
 
-// 배경과 제목은 한 번만 그려요. 그 위의 일별 버튼은 원래 날짜·키보드·길게 누르기를 보존해요.
 export function CalendarBands({ dates, bands, selectedEventId, quickMenu, onSelectEvent }: Props) {
   return <div className="calendar-bands">
     {bands.map(({ event, first, last, lane, fromPrevious, intoNext }) => {

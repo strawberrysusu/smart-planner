@@ -1,4 +1,3 @@
-// 실제 공유 창이나 시스템 클립보드를 쓰지 않고, 브라우저에 전달될 값과 호출 횟수만 확인해요.
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { act, createElement } from 'react'

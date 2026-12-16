@@ -23,8 +23,8 @@
 ### 코드에서 길을 잃었을 때
 
 1. IntelliJ에서 Shift를 두 번 누르고 [EventModal.tsx](frontend/src/ui/components/EventModal.tsx)를 찾아요. Ctrl+F(맥은 ⌘F)로 `!title.trim()`을 검색해요. 공백만 넣으면 이 조건 때문에 버튼이 꺼져요. 아직 서버에 요청이 가지 않아요. [CalendarController.java](src/main/java/com/planner/calendar/CalendarController.java)에서 `일정 제목을 입력해 주세요`도 찾아보세요. 다른 방식으로 빈 제목이 서버까지 왔을 때를 대비한 두 번째 검사예요.
-2. [SmartPlannerApplication.java](src/main/java/com/planner/SmartPlannerApplication.java)에서 ‘요청 하나가 지나가는 길’을 읽어요. 각 파일 첫 부분에 역할과 예시, 복잡한 조건 바로 옆에 설명을 적었어요.
-3. [기능별 설명 11편](#설명-문서)에서 궁금한 화면을 골라요. 테스트에도 왜 그 상황을 확인하는지 적었어요.
+2. [버튼에서 서버까지](docs/explain/01-request-flow.md)에서 일정 제목이 어떤 파일을 거쳐 저장되는지 따라가요. 파일 이름이 낯설면 [코드 읽는 법](docs/beginner-guide.md#9-코드-읽는-법)을 참고하세요.
+3. [기능별 설명 11편](#설명-문서)에서 궁금한 화면을 골라요. 관련 테스트에서 어떤 값을 넣고 어떤 결과를 기대하는지도 살펴보세요.
 
 > 공용 PC에서는 **이 기기에서 로그인 유지**를 끄고 사용 후 로그아웃하세요. 일정은 계정에 저장돼요. 초대로 들어온 팀원은 서로의 공개 일정을 볼 수 있어요. ‘나만 보기’ 일정은 팀원에게 ‘비공개 일정’으로 보이고, 일정 메모는 공개를 선택한 경우에만 공유해요.
 >

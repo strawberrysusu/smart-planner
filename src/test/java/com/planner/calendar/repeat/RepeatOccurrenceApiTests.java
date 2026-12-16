@@ -1,5 +1,6 @@
 package com.planner.calendar.repeat;
 
+import static com.planner.support.TestAccounts.settingsHeaders;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -159,7 +160,8 @@ class RepeatOccurrenceApiTests {
         Object id = source.get("id");
         var snapshot = Map.of("labelId", id, "customName", source.get("name"), "customColor", source.get("color"));
         call(post(SERIES), series(fields("2032-03-01"), "DAILY", "2032-03-03", Map.of("labelId", id)), 201);
-        call(put("/api/labels/{id}", id), Map.of("previousName", source.get("name"), "previousColor", source.get("color"),
+        call(put("/api/labels/{id}", id).headers(settingsHeaders(mvc, session)),
+                Map.of("previousName", source.get("name"), "previousColor", source.get("color"),
                 "name", "변경한 라벨", "color", "orange"), 200);
         assertThat(month("2032-03").<List<Map<String, Object>>>read("$.schedules[*].occurrenceLabel"))
                 .containsExactly(snapshot, snapshot, snapshot);

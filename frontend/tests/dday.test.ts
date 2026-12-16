@@ -1,4 +1,3 @@
-// 할 일 마감 D-day 도구(src/dday.ts)를 확인한다. 실행: frontend 폴더에서 npm test
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { daysBetweenIso, getDDay } from '../src/dday.ts'

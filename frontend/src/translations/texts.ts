@@ -1,9 +1,3 @@
-// 이 파일 한눈에 보기: translations/texts.ts
-// 화면에 직접 적은 글자의 번역표예요. 왼쪽 한국어가 찾는 이름이고, 오른쪽이 [영어, 일본어]예요.
-// 화면에서는 ../i18n.ts의 tr('한국어')로 찾아 써요. 한국어를 고치면 여기 왼쪽 글자도 똑같이 고쳐야 해요.
-// {0}, {1}은 값이 들어갈 자리예요. {0|day|days}처럼 적으면 영어 단수·복수를 골라 써요.
-// 갈래 이름은 그 글자가 처음 나오는 파일이에요. 여러 화면이 같은 글자를 쓰면 한 줄을 함께 써요.
-
 import type { Translation } from '../i18n.ts'
 
 export const TEXTS: Record<string, Translation> = {
@@ -16,7 +10,6 @@ export const TEXTS: Record<string, Translation> = {
   '시간대 전환으로 이 시각을 정할 수 없어요. 서울 기준으로 직접 입력해 주세요.': ['This time is ambiguous or missing due to a clock change. Enter it in Seoul time.', '時刻の切り替えにより指定できません。ソウル時間で入力してください。'],
   '종료 미정이라 시작 1시간 뒤인 {0}({1})로 설정해요.': ['With no end time, the event ends one hour after it starts, at {0} ({1}).', '終了時刻が未定のため、開始の1時間後の{0}（{1}）に設定します。'],
   '인증번호 입력으로 돌아가기': ['Return to code entry', '認証コードの入力に戻る'],
-  // App.tsx
   '저장하지 않은 면접 답이 이 탭에 남아 있어요. 설정 > 면접 연습에서 이어서 쓸 수 있어요.': [
     'An unsaved interview answer is still in this tab. Continue it in Settings > Interview practice.',
     '保存していない面接の回答がこのタブに残っています。設定 > 面接練習で続きを書けます。',
@@ -53,7 +46,6 @@ export const TEXTS: Record<string, Translation> = {
     'Couldn\'t check your sign-in status. (Status code {0}) Check the address, then try again.',
     'ログイン状態を確認できませんでした。（ステータスコード {0}）アドレスを確認してから、もう一度お試しください。',
   ],
-  // BatchDates.tsx
   '여러 날짜에 등록': ['Add to multiple dates', '複数の日に登録'],
   '등록 종류': ['What to add', '登録の種類'],
   '일정': ['Events', '予定'],
@@ -67,7 +59,6 @@ export const TEXTS: Record<string, Translation> = {
   '{0}년 {1}': ['{1}, {0}', '{0}年{1}'],
   '{0}일 선택': ['{0} {0|day|days} selected', '{0}日選択'],
   '{0} 선택 해제': ['Deselect {0}', '{0}の選択を解除'],
-  // GoalsPage.tsx
   '\'{0}\' 목표를 만들었어요.': ['Goal \'{0}\' created.', '目標「{0}」を作りました。'],
   '\'{0}\' 목표를 다 했어요. 축하해요!': ['You completed \'{0}\'. Congratulations!', '目標「{0}」を達成しました。おめでとうございます！'],
   '\'{0}\' 목표를 아직 안 한 것으로 돌렸어요.': ['Goal \'{0}\' is marked as not done.', '目標「{0}」を未達成に戻しました。'],
@@ -95,7 +86,6 @@ export const TEXTS: Record<string, Translation> = {
   '예: 토익 900점, 매일 30분 걷기': ['e.g. Score 900 on TOEIC, walk 30 minutes a day', '例：TOEIC 900点、毎日30分歩く'],
   '목표 날짜 (없어도 돼요)': ['Goal date (optional)', '目標日（なくてもOK）'],
   '목표 만들기': ['Create goal', '目標を作る'],
-  // GoogleAuth.tsx
   '선택한 Google 이메일': ['Selected Google email', '選択したGoogleメール'],
   'Google 로그인 설정을 확인하지 못했어요.': ['Couldn\'t check the Google sign-in settings.', 'Googleログインの設定を確認できませんでした。'],
   'Google 연결 상태를 확인하지 못했어요.': ['Couldn\'t check the Google connection.', 'Googleの連携状態を確認できませんでした。'],
@@ -217,7 +207,6 @@ export const TEXTS: Record<string, Translation> = {
     'The Google button isn\'t showing. Check your browser\'s blocking settings or sign in with your email.',
     'Googleボタンが表示されません。ブラウザのブロック設定を確認するか、メールアドレスでログインしてください。',
   ],
-  // InterviewPage.tsx
   '연습 시간을 재고 있어요. 멈추고 넘어갈까요? (이번 연습은 세지 않아요)': [
     'Your practice is being timed. Stop and move on? (This practice won\'t be counted)',
     '練習時間を計測中です。止めて移動しますか？（今回の練習は数えません）',
@@ -265,7 +254,6 @@ export const TEXTS: Record<string, Translation> = {
   '저장하지 못한 내 글 ({0})': ['My unsaved text ({0})', '保存できなかった文章（{0}）'],
   '복사': ['Copy', 'コピー'],
   '버리기': ['Discard', '破棄'],
-  // InterviewPractice.tsx
   '저장하지 않고 두었던 글을 다시 불러왔어요. 확인한 뒤 "답 저장"을 눌러 주세요.': [
     'Your unsaved text has been restored. Check it, then press "Save answer".',
     '保存していなかった文章を読み込みました。確認してから「回答を保存」を押してください。',
@@ -308,7 +296,6 @@ export const TEXTS: Record<string, Translation> = {
   '답 칸에 다시 넣기': ['Put back in answer', '回答欄に戻す'],
   '답 저장': ['Save answer', '回答を保存'],
   '이 질문 지우기': ['Delete this question', 'この質問を削除'],
-  // LabelSettings.tsx
   '라벨을 고쳤어요.': ['Label updated.', 'ラベルを変更しました。'],
   '지금 값: \'{0}\', {1}. 그래도 위처럼 바꾸려면 다시 저장해 주세요.': [
     'Current value: \'{0}\', {1}. To change it anyway, save again.',
@@ -338,7 +325,6 @@ export const TEXTS: Record<string, Translation> = {
   '{0} 고치기': ['Edit {0}', '{0}を編集'],
   '고치기': ['Edit', '編集'],
   '색': ['Color', '色'],
-  // LoginForm.tsx
   '자바 체험 학습': ['Java practice', 'Java体験学習'],
   '이메일': ['Email', 'メールアドレス'],
   '비밀번호': ['Password', 'パスワード'],
@@ -348,6 +334,8 @@ export const TEXTS: Record<string, Translation> = {
   '일정과 할 일을 관리하는 캘린더입니다.': ['A calendar for your events and tasks.', '予定とやることを管理するカレンダーです。'],
   '비밀번호를 입력해 주세요.': ['Enter your password.', 'パスワードを入力してください。'],
   '접기': ['Less', '閉じる'],
+  '접기##팀 설정': ['Hide', '閉じる'],
+  '팀 설정': ['Team settings', 'チーム設定'],
   '개인 기기에서만 선택하세요.': ['Choose this only on your own device.', '個人の端末でのみ選択してください。'],
   '선택하면 브라우저를 닫아도 로그인이 유지돼요. 공용 PC에서는 선택하지 말고 사용 후 꼭 로그아웃하세요.': [
     'You\'ll stay signed in even after closing the browser. On a shared PC, leave this unchecked and always sign out when you\'re done.',
@@ -358,7 +346,6 @@ export const TEXTS: Record<string, Translation> = {
   '이메일 인증번호로 로그인': ['Sign in with an email code', 'メールの認証番号でログイン'],
   '기타 체험': ['More to try', 'その他の体験'],
   '가입 없이 새 탭에서 열기': ['Opens in a new tab, no sign-up needed', '登録なしで新しいタブで開く'],
-  // NotificationBell.tsx
   '알림, 안 읽은 알림 {0}개': ['Notifications, {0} unread', '通知、未読{0}件'],
   '알림': ['Notifications', '通知'],
   '알림 목록': ['Notification list', '通知一覧'],
@@ -372,7 +359,6 @@ export const TEXTS: Record<string, Translation> = {
     'まだ見ていない通知があと{0}件あります。閉じてもう一度開くと表示されます。',
   ],
   '새 알림:': ['New notification:', '新しい通知：'],
-  // PlannerApp.tsx
   '저장 키를 받지 못했어요.': ['Couldn\'t get the storage key.', '保存キーを取得できませんでした。'],
   '이 기기의 내 할 일과 메모를 여는 중이에요.': ['Opening your tasks and notes on this device.', 'この端末のやることとメモを開いています。'],
   '사이드바 접기': ['Collapse sidebar', 'サイドバーを閉じる'],
@@ -461,6 +447,18 @@ export const TEXTS: Record<string, Translation> = {
     'Your personal data on this device can\'t be opened. Tasks, pinned notes, and view settings last only in this window. Existing records were left as they are.',
     'この端末の個人データを開けません。やること・固定メモ・表示設定はこのウィンドウでのみ維持されます。既存の記録はそのまま残しています。',
   ],
+  '내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.': [
+    'Unable to load your tasks. Refresh the page and try again.',
+    'やることを確認できません。ページを再読み込みして、もう一度お試しください。',
+  ],
+  '기존 할 일을 확인할 때까지 새 목록을 만들 수 없어요. 새로고침한 뒤 다시 시도해 주세요.': [
+    'New lists are unavailable until your existing tasks can be checked. Refresh the page and try again.',
+    '既存のやることを確認できるまで、新しいリストは作成できません。ページを再読み込みして、もう一度お試しください。',
+  ],
+  '할 일을 서버에 다 옮기지 못해 이 기기의 목록을 표시해요. 새로고침하면 이어서 옮겨요.': [
+    'Some tasks could not be transferred. Showing the list on this device. Refresh to resume.',
+    '一部のやることを転送できなかったため、この端末のリストを表示しています。再読み込みすると転送を再開します。',
+  ],
   '내 달력으로 돌아가기': ['Back to my calendar', '自分のカレンダーに戻る'],
   '아직 팀이 없어요': ['You\'re not in a team yet', 'まだチームがありません'],
   '팀을 만들거나 초대 코드로 들어가면 팀원의 라벨과 일정을 함께 볼 수 있어요.': [
@@ -477,7 +475,6 @@ export const TEXTS: Record<string, Translation> = {
   '더 보기': ['More', 'もっと見る'],
   '저장 중...': ['Saving...', '保存中...'],
   '추천 룰렛': ['Roulette', 'ルーレット'],
-  // RecommendPage.tsx
   '목록을 불러오지 못했어요.': ['Couldn\'t load the list.', 'リストを読み込めませんでした。'],
   '룰렛판의 위치를 섞었어요.': ['Roulette positions shuffled.', 'ルーレットの位置を混ぜました。'],
   '{0} 추가 완료': ['Added {0}', '{0}を追加しました'],
@@ -506,12 +503,10 @@ export const TEXTS: Record<string, Translation> = {
   '먹고 싶은 메뉴를 입력하세요': ['Enter a dish you want to eat', '食べたいメニューを入力してください'],
   '새 항목을 입력하세요': ['Enter a new item', '新しい項目を入力してください'],
   '추가': ['Add', '追加'],
-  // RouletteWheel.tsx
   '룰렛 돌리기': ['Spin the roulette', 'ルーレットを回す'],
   '선택 중': ['Choosing', '選択中'],
   '돌리기': ['Spin', '回す'],
   '한 번 더': ['Once more', 'もう一度'],
-  // SettingsPage.tsx
   '닉네임을 바꿨어요.': ['Nickname changed.', 'ニックネームを変更しました。'],
   '닉네임': ['Nickname', 'ニックネーム'],
   '팀원들에게 보이는 이름이에요. 이메일({0})은 바꿀 수 없어요.': [
@@ -571,7 +566,6 @@ export const TEXTS: Record<string, Translation> = {
     'The server isn\'t sending email right now. If you turn this on, you\'ll get emails once it starts. Notifications from the bell at the top right still work.',
     '現在サーバーからメールは送っていません。オンにしておくと、メール送信が始まってから届きます。画面右上のベルの通知はそのまま届きます。',
   ],
-  // SignupForm.tsx
   '비밀번호 확인이 일치하지 않습니다.': ['The password confirmation doesn\'t match.', '確認用パスワードが一致しません。'],
   '회원가입': ['Sign up', '会員登録'],
   '비밀번호 확인': ['Confirm password', 'パスワード（確認）'],
@@ -592,7 +586,6 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '닉네임을 입력해 주세요.': ['Enter a nickname.', 'ニックネームを入力してください。'],
   '닉네임에는 글자나 숫자가 하나 이상 있어야 합니다.': ['Your nickname needs at least one letter or number.', 'ニックネームには文字か数字を1つ以上入れてください。'],
-  // SurveyForm.tsx
   '상황과 쓰는 방식을 골라 주세요.': ['Choose your situation and how you\'ll use the app.', '状況と使い方を選んでください。'],
   '처음 한 번만 물어볼게요': ['We\'ll only ask this once', '最初に一度だけお聞きします'],
   '고른 상황에 맞춰 달력에 채울 라벨이 달라져요.': [
@@ -616,7 +609,6 @@ export const TEXTS: Record<string, Translation> = {
   '저장하는 중...': ['Saving...', '保存しています...'],
   '시작하기': ['Get started', 'はじめる'],
   '로그아웃': ['Sign out', 'ログアウト'],
-  // TeamPage.tsx
   '지금은 들어가 있는 팀이 없어요.': ['You\'re not in a team right now.', '現在参加しているチームはありません。'],
   '지금 들어가 있는 팀({0})을 다시 불러왔어요.': ['Reloaded your current team ({0}).', '現在参加しているチーム（{0}）を読み込み直しました。'],
   '다른 화면에서 팀에 들어가 있어서 그 팀({0})을 불러왔어요.': [
@@ -674,7 +666,6 @@ export const TEXTS: Record<string, Translation> = {
   '오늘': ['Today', '今日'],
   '다음 달': ['Next month', '次の月'],
   '선택한 날짜 팀 일정': ['Team events on the selected date', '選択した日のチームの予定'],
-  // api.ts
   '계정이 바뀌어서 예전 화면의 요청 결과는 쓰지 않았습니다.': [
     'The account changed, so the previous screen\'s result wasn\'t used.',
     'アカウントが変わったため、前の画面のリクエスト結果は使いませんでした。',
@@ -686,7 +677,6 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '서버에 연결할 수 없습니다.': ['Can\'t connect to the server.', 'サーバーに接続できません。'],
   '요청을 처리하지 못했습니다.': ['The request couldn\'t be completed.', 'リクエストを処理できませんでした。'],
-  // batchRegistration.ts
   '계정이 바뀌어 등록을 중단했습니다.': ['The account changed, so adding was stopped.', 'アカウントが変わったため、登録を中断しました。'],
   '기존 근무 라벨을 확인하지 못했습니다.': ['Couldn\'t check the existing shift labels.', '既存の勤務ラベルを確認できませんでした。'],
   '선택한 근무 라벨이 없습니다. 다시 선택해 주세요.': [
@@ -706,39 +696,30 @@ export const TEXTS: Record<string, Translation> = {
   '다시 로그인해 주세요.': ['Please sign in again.', 'もう一度ログインしてください。'],
   '이미 등록 중입니다.': ['Already adding.', 'すでに登録中です。'],
   '기존 일정을 확인하지 못했습니다.': ['Couldn\'t check the existing events.', '既存の予定を確認できませんでした。'],
-  // dates.ts
   '{0}월 {1}일 {2}요일': ['{2}, {0:month} {1}', '{0}月{1}日（{2}）'],
   '{0}월 {1}일 {2}': ['{0:month} {1}, {2}', '{0}月{1}日 {2}'],
   '(다음 날)': ['(next day)', '（翌日）'],
-  // dayLabelChoices.ts
   '기타': ['Other', 'その他'],
   '해제할 라벨이 없습니다.': ['There is no label to remove.', '解除するラベルがありません。'],
-  // dday.ts
   '오늘 마감': ['Due today', '今日が締め切り'],
   '{0}일 남음': ['{0} {0|day|days} left', '残り{0}日'],
   '{0}일 지남': ['{0} {0|day|days} overdue', '{0}日経過'],
-  // goals.ts
   '{0}년': [', {0}', '{0}年'],
   '{0}{1}까지': ['by {1}{0}', '{0}{1}まで'],
-  // main.tsx
   '단어장으로 이동하고 있어요.': ['Going to the vocabulary site.', '単語帳に移動しています。'],
   '단어장에 연결하지 못했어요': ['Couldn\'t connect to the vocabulary site', '単語帳に接続できませんでした'],
   '캘린더에 로그인된 계정을 확인하고 설정에서 다시 열어 주세요.': [
     'Check the account signed in to the calendar, then open it again from Settings.',
     'カレンダーにログインしているアカウントを確認し、設定からもう一度開いてください。',
   ],
-  // plannerStorage.ts
   '계정이 바뀌었어요.': ['The account has changed.', 'アカウントが変わりました。'],
   '저장 키의 길이를 확인해 주세요.': ['Check the length of the storage key.', '保存キーの長さを確認してください。'],
-  // practice.ts
   '{0}초': ['{0} sec', '{0}秒'],
   '{0}분': ['{0} min', '{0}分'],
   '{0}분 {1}초': ['{0}m {1}s', '{0}分{1}秒'],
   '아직 연습 안 함': ['Not practiced yet', 'まだ練習していません'],
   '연습 {0}번 · 마지막 {1}월 {2}일': ['Practiced {0} {0|time|times} · last on {1:month} {2}', '練習{0}回 · 最後は{1}月{2}日'],
-  // reminders.ts
   '{0}분 전': ['{0} min before', '{0}分前'],
-  // review/CalendarTools.tsx
   '스마트 플래너': ['Smart Planner', 'スマートプランナー'],
   '일정 도구 닫기': ['Close event tools', '予定ツールを閉じる'],
   '일정 도구 선택': ['Choose an event tool', '予定ツールを選択'],
@@ -749,7 +730,6 @@ export const TEXTS: Record<string, Translation> = {
     '自分のカレンダーで表示中の月から、保存済みの予定を選んでください。受け取った招待は予定を選ばなくても確認できます。',
   ],
   '불러오는 중…': ['Loading…', '読み込み中…'],
-  // review/IcsPanel.tsx
   '파일을 처리하지 못했습니다.': ['Couldn\'t process the file.', 'ファイルを処理できませんでした。'],
   '로그인한 내 캘린더에서만 사용할 수 있습니다.': ['Available only in your own calendar while signed in.', 'ログイン中の自分のカレンダーでのみ使えます。'],
   '파일은 256 KiB 이하여야 합니다.': ['The file must be 256 KiB or smaller.', 'ファイルは256 KiB以下にしてください。'],
@@ -798,7 +778,6 @@ export const TEXTS: Record<string, Translation> = {
     'File exchange is a one-time copy. URL subscriptions, automatic sync, and public feeds are not supported, and the server never opens external addresses. Changes to the same UID are not applied automatically. Imported events are exported with a fingerprint instead of the original UID, so the original app may show them as new events.',
     'ファイル交換は一度だけコピーする機能です。URL購読、自動同期、公開フィードの発行には対応していません。サーバーが外部アドレスを開くことはありません。同じUIDの変更は自動で反映されません。外部から取り込んだ予定は元のUIDの代わりに識別値で書き出すため、元のアプリでは新しい予定として表示されることがあります。',
   ],
-  // review/RemindersPanel.tsx
   '추가 알림을 설정할 저장된 일정을 먼저 선택하세요.': ['First choose a saved event to add reminders to.', '先に、追加の通知を設定する保存済みの予定を選んでください。'],
   '알림 설정을 불러오지 못했어요.': ['Couldn\'t load the reminder settings.', '通知設定を読み込めませんでした。'],
   '설정': ['Settings', '設定'],
@@ -819,7 +798,6 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '저장 중…': ['Saving…', '保存中…'],
   '설정 다시 불러오기': ['Reload settings', '設定を再読み込み'],
-  // review/RepeatPanel.tsx
   '반복 일정 도구': ['Repeating event tools', '繰り返し予定ツール'],
   '반복 일정': ['Repeating events', '繰り返しの予定'],
   '반복할 내 일정이나 변경할 회차를 먼저 선택하세요.': [
@@ -886,7 +864,6 @@ export const TEXTS: Record<string, Translation> = {
   '{0}회 삭제했습니다.': ['{0} {0|event|events} deleted.', '{0}件削除しました。'],
   '{0}회 반복 적용했습니다.': ['{0} {0|event|events} added.', '{0}件の繰り返しを適用しました。'],
   '{0}회 변경했습니다.': ['{0} {0|event|events} updated.', '{0}件変更しました。'],
-  // review/TeamToolsPanel.tsx
   '‘{0}’로 답장했어요.': ['Replied \'{0}\'.', '「{0}」と返信しました。'],
   '부재중 표시를 해제했어요.': ['You\'re no longer marked as away.', '不在の表示を解除しました。'],
   '부재중으로 표시했어요.': ['Marked as away.', '不在として表示しました。'],
@@ -930,7 +907,6 @@ export const TEXTS: Record<string, Translation> = {
   '다른 일정과 시간이 겹쳐요.': ['It overlaps another event.', '他の予定と時間が重なっています。'],
   '겹치는 일정이 없어요.': ['There are no overlapping events.', '重なっている予定はありません。'],
   '내 일정을 선택하면 팀원을 초대할 수 있어요.': ['Choose one of your events to invite teammates.', '自分の予定を選ぶとメンバーを招待できます。'],
-  // review/TrashPanel.tsx
   '원래 일정으로 복원했어요.': ['The original event has been restored.', '元の予定に復元しました。'],
   '일정 휴지통': ['Event trash', '予定のゴミ箱'],
   '삭제한 내 일정은 30일 동안 복원할 수 있어요.': ['Your deleted events can be restored for 30 days.', '削除した自分の予定は30日間復元できます。'],
@@ -943,7 +919,6 @@ export const TEXTS: Record<string, Translation> = {
   '휴지통 목록 페이지': ['Trash pages', 'ゴミ箱のページ'],
   '이전': ['Previous', '前へ'],
   '다음': ['Next', '次へ'],
-  // review/ics.ts
   '서울의 과거 시계 변경으로 모호하거나 존재하지 않는 시각입니다.': [
     'This time is ambiguous or doesn\'t exist because of past clock changes in Seoul.',
     'ソウルの過去の時刻変更により、あいまい、または存在しない時刻です。',
@@ -987,7 +962,6 @@ export const TEXTS: Record<string, Translation> = {
     'The file has events with the same UID but different contents.',
     '同じUIDで内容が異なる予定が1つのファイルにあります。',
   ],
-  // review/trashUndo.ts
   '일정 삭제 실행취소': ['Undo deleting the event', '予定の削除を元に戻す'],
   '실행취소': ['Undo', '元に戻す'],
   '일정을 휴지통으로 옮겼어요.': ['Event moved to the trash.', '予定をゴミ箱に移動しました。'],
@@ -997,7 +971,6 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '복원을 취소했어요.': ['Restore canceled.', '復元をキャンセルしました。'],
   '{0} · {1} 삭제': ['{0} · {1} deleted', '{0} · {1} を削除'],
-  // ui/components/AgendaView.tsx
   '· 마지막 날': ['· last day', '· 最終日'],
   '{0}일차{1}': ['Day {0}{1}', '{0}日目{1}'],
   '이어짐': ['Continued', '続き'],
@@ -1017,7 +990,6 @@ export const TEXTS: Record<string, Translation> = {
   '{0} 종료': ['Ends {0}', '{0} 終了'],
   '전날부터 이어지는 일정': ['Continues from the previous day', '前日から続く予定'],
   '다음##일정': ['Up next', '次の予定'],
-  // ui/components/BottomCapacityDock.tsx
   '{0} 오후 3:30 ~ 3:50 산책': ['Walk on {0}, 3:30–3:50 PM', '{0} 午後3:30～3:50 散歩'],
   '오늘 · {0}': ['Today · {0}', '今日 · {0}'],
   '회복을 위한 여유 시간이 충분한 날입니다.': ['You have plenty of time to recover today.', '回復のための余裕が十分にある日です。'],
@@ -1041,9 +1013,7 @@ export const TEXTS: Record<string, Translation> = {
   '산책 추가됨': ['Walk added', '散歩を追加済み'],
   '20분 산책 추가 (-1.5)': ['Add 20-min walk (-1.5)', '20分の散歩を追加 (-1.5)'],
   '회복 추가 (-1.5)': ['Add recovery (-1.5)', '回復を追加 (-1.5)'],
-  // ui/components/CalendarBands.tsx
   '{0} · {1} 열기': ['{0} · Open {1}', '{0} · {1}を開く'],
-  // ui/components/DateJump.tsx
   '{0}, 날짜 이동': ['{0}, go to date', '{0}、日付へ移動'],
   '날짜 이동': ['Go to date', '日付へ移動'],
   '연도': ['Year', '年'],
@@ -1051,7 +1021,6 @@ export const TEXTS: Record<string, Translation> = {
   '일': ['Day', '日'],
   '{0}~{1} 사이의 연도를 입력해 주세요.': ['Enter a year between {0} and {1}.', '{0}～{1}の間の年を入力してください。'],
   '이동': ['Go', '移動'],
-  // ui/components/DateRestore.tsx
   '삭제한 일정을 찾고 있어요.': ['Looking for deleted events.', '削除した予定を探しています。'],
   '일정을 불러오지 못했어요.': ['Couldn\'t load the events.', '予定を読み込めませんでした。'],
   '{0} 일정을 복원했어요.': ['Restored an event on {0}.', '{0} の予定を復元しました。'],
@@ -1060,7 +1029,6 @@ export const TEXTS: Record<string, Translation> = {
   '{0} 일정': ['Events on {0}', '{0} の予定'],
   '삭제한 일정 복원': ['Restore deleted event', '削除した予定を復元'],
   '최근 30일 중 마지막 삭제 1건': ['The last one deleted in the past 30 days', '直近30日のうち最後に削除した1件'],
-  // ui/components/EventModal.tsx
   '시작 날짜와 종료 날짜를 모두 선택해 주세요.': ['Choose both a start date and an end date.', '開始日と終了日の両方を選択してください。'],
   '1900년부터 2999년까지의 날짜를 선택해 주세요.': ['Choose dates from 1900 to 2999.', '1900年から2999年までの日付を選択してください。'],
   '종료 날짜는 시작 날짜와 같거나 그 이후여야 해요.': [
@@ -1165,9 +1133,7 @@ export const TEXTS: Record<string, Translation> = {
   '반복 일정 추가': ['Add repeating event', '繰り返しの予定を追加'],
   '일정 추가': ['Add event', '予定を追加'],
   '매주 {0}요일': ['Every week on {0}', '毎週{0}曜日'],
-  // ui/components/EventQuickMenu.tsx
   '{0} 일정 메뉴': ['Menu for {0}', '{0}のメニュー'],
-  // ui/components/EventShareDialog.tsx
   '일정 내용을 복사했어요.': ['Event details copied.', '予定の内容をコピーしました。'],
   '일정 공유': ['Share event', '予定を共有'],
   '일정 내용 복사': ['Copy event details', '予定の内容をコピー'],
@@ -1211,7 +1177,6 @@ export const TEXTS: Record<string, Translation> = {
     '新しいウィンドウを開けませんでした。ポップアップの設定を確認してください。',
   ],
   'Google 캘린더에 추가': ['Add to Google Calendar', 'Googleカレンダーに追加'],
-  // ui/components/GoogleAccountPair.tsx
   '지금은 Google 로그인을 사용할 수 없어요. 잠시 후 다시 시도해 주세요.': [
     'Google sign-in isn\'t available right now. Please try again later.',
     '現在Googleログインは使えません。しばらくしてからもう一度お試しください。',
@@ -1280,7 +1245,6 @@ export const TEXTS: Record<string, Translation> = {
     '連動を解除しました。2つのアカウントとデータはそのまま残っています。{0}',
   ],
   '확인': ['OK', '確認'],
-  // ui/components/InspectorDrawer.tsx
   '일정 상세 정보': ['Event details', '予定の詳細'],
   '· 팀 공개': ['· Shared with team', '· チームに公開'],
   '· 나만 보기': ['· Only me', '· 自分だけ表示'],
@@ -1310,7 +1274,6 @@ export const TEXTS: Record<string, Translation> = {
   '{0} 요약 보기': ['Summary for {0}', '{0}の概要を見る'],
   '{0} 상세 보기': ['Details for {0}', '{0}の詳細を見る'],
   '고정 메모 보기': ['View pinned note', '固定メモを見る'],
-  // ui/components/MobileDayView.tsx
   '선택한 공휴일: {0}': ['Selected holiday: {0}', '選択した祝日：{0}'],
   '{0} {1}에 일정 추가': ['Add event on {0} at {1}', '{0} {1}に予定を追加'],
   '서울 현재 시각 {0}': ['Current time in Seoul: {0}', 'ソウルの現在時刻 {0}'],
@@ -1321,18 +1284,17 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '추천: 오후 20분 리프레시 산책': ['Suggested: 20-min afternoon refresh walk', 'おすすめ：午後の20分リフレッシュ散歩'],
   '오후 3:30 · -1.5 스푼': ['3:30 PM · -1.5 spoons', '午後3:30 · -1.5 スプーン'],
-  // ui/components/MonthView.tsx
   '+{0}명의 팀원': ['+{0} {0|teammate|teammates}', '+{0}人のメンバー'],
   '+{0}개의 일정이 있습니다': ['+{0} more {0|event|events}', '+{0}件の予定があります'],
   '{0}: {1}개 일정': ['{0}: {1} {1|event|events}', '{0}：予定{1}件'],
   '명': ['', '人'],
   '팀 전체': ['Whole team', 'チーム全体'],
-  // ui/components/OtherLabelEditor.tsx
   '기타 라벨 편집': ['Edit Other label', '「その他」ラベルを編集'],
   '기타 라벨 이름': ['Other label name', '「その他」ラベルの名前'],
   '(필수)': ['(required)', '（必須）'],
   '예: 자격증 시험': ['e.g. Certification exam', '例：資格試験'],
   '공백만으로는 저장할 수 없어요.': ['It can\'t be only spaces.', '空白だけでは保存できません。'],
+  '기타 라벨 이름을 입력해 주세요.': ['Enter a name for the Other label.', 'その他ラベルの名前を入力してください。'],
   '이 날짜의 라벨 이름은 팀원에게 보이지 않아요.': ['Teammates can\'t see this date\'s label name.', 'この日のラベル名はメンバーには見えません。'],
   '라벨 색상 · {0}': ['Label color · {0}', 'ラベルの色 · {0}'],
   '미리보기': ['Preview', 'プレビュー'],
@@ -1340,12 +1302,10 @@ export const TEXTS: Record<string, Translation> = {
   '일정 저장 시 적용돼요.': ['Applied when you save the event.', '予定の保存時に適用されます。'],
   '편집 취소': ['Cancel edit', '編集をキャンセル'],
   '적용': ['Apply', '適用'],
-  // ui/components/PentaskLogo.tsx
   '펜타스크 홈으로 새로고침': ['Refresh Pentask home', 'ペンタスクのホームを更新'],
   '펜타스크 캘린더로 돌아가기': ['Back to Pentask calendar', 'ペンタスクのカレンダーに戻る'],
   '새로고침하여 오늘 날짜로 이동': ['Refresh and go to today', '更新して今日の日付へ移動'],
   '캘린더로 돌아가기': ['Back to calendar', 'カレンダーに戻る'],
-  // ui/components/ProfileModal.tsx
   '프로필과 설정': ['Profile and settings', 'プロフィールと設定'],
   '{0} 팀': ['Team: {0}', '{0} チーム'],
   '혼자 쓰는 달력': ['Calendar for one', '一人で使うカレンダー'],
@@ -1363,7 +1323,6 @@ export const TEXTS: Record<string, Translation> = {
   '다크 모드': ['Dark mode', 'ダークモード'],
   '라이트 모드': ['Light mode', 'ライトモード'],
   '완료': ['Done', '完了'],
-  // ui/components/ScheduleAccountHelp.tsx
   '연동 창 닫기': ['Close link window', '連動ウィンドウを閉じる'],
   '도움말 닫기': ['Close help', 'ヘルプを閉じる'],
   '현재 로그인 이메일': ['Signed-in email', '現在のログインメール'],
@@ -1391,7 +1350,6 @@ export const TEXTS: Record<string, Translation> = {
     '先に作業を保存してください。ログアウトすると、このタブの保存していない下書きが削除され、他のタブもログアウトされます。',
   ],
   '로그아웃 중...': ['Signing out...', 'ログアウト中...'],
-  // ui/components/SearchModal.tsx
   '일정 검색에 실패했습니다.': ['Event search failed.', '予定の検索に失敗しました。'],
   '종료일은 시작일보다 빠를 수 없습니다.': ['The end date can\'t be before the start date.', '終了日は開始日より前にできません。'],
   '개인 집중': ['Focus', '集中'],
@@ -1433,7 +1391,6 @@ export const TEXTS: Record<string, Translation> = {
   '{0} 시작': ['Starts {0}', '{0} 開始'],
   '일정 검색 페이지': ['Event search pages', '予定検索のページ'],
   '{0}페이지': ['Page {0}', '{0}ページ'],
-  // ui/components/SidebarContent.tsx
   '{0} 미니 캘린더': ['Mini calendar for {0}', '{0} ミニカレンダー'],
   '팀 달력': ['Team calendar', 'チームカレンダー'],
   '팀 관리': ['Manage team', 'チーム管理'],
@@ -1476,7 +1433,6 @@ export const TEXTS: Record<string, Translation> = {
     '今週は集中と協業のリズムが取れています。予定の合間に短い休憩を取りましょう。',
   ],
   '산책 일정 추가': ['Add a walk', '散歩の予定を追加'],
-  // ui/components/TaskModal.tsx
   '할 일 수정': ['Edit task', 'やることを編集'],
   '할 일 삭제': ['Delete task', 'やることを削除'],
   '할 일 제목': ['Task title', 'やることのタイトル'],
@@ -1494,7 +1450,6 @@ export const TEXTS: Record<string, Translation> = {
   '참고할 내용이나 메모를 입력하세요.': ['Enter notes or references.', '参考になる内容やメモを入力してください。'],
   '할 일 추가': ['Add task', 'やることを追加'],
   '설정##마감일': ['Set', '設定する'],
-  // ui/components/TasksView.tsx
   '{0} / {1} 완료 ({2}%)': ['{0} / {1} done ({2}%)', '{0} / {1} 完了（{2}%）'],
   'D-DAY 표시': ['Show D-DAY', 'D-DAY を表示'],
   'D-DAY 숨기기': ['Hide D-DAY', 'D-DAY を隠す'],
@@ -1545,7 +1500,6 @@ export const TEXTS: Record<string, Translation> = {
   '프로덕트': ['Product', 'プロダクト'],
   '리프레시': ['Refresh', 'リフレッシュ'],
   '목록 추가': ['Add list', 'リストを追加'],
-  // ui/components/TopBar.tsx
   '현재 권장 구간 안에 있어 집중 업무와 회복의 균형이 안정적으로 유지되고 있습니다.': [
     'You\'re within the recommended range, with a steady balance of focus and recovery.',
     '現在はおすすめの範囲内で、集中と回復のバランスが安定しています。',
@@ -1591,15 +1545,12 @@ export const TEXTS: Record<string, Translation> = {
   '다크 모드로 전환': ['Switch to dark mode', 'ダークモードに切り替え'],
   '설정 및 프로필': ['Settings and profile', '設定とプロフィール'],
   'Today': ['Today', '今日'],
-  // ui/components/WeekTimeGrid.tsx
   '주간 시간표': ['Weekly timetable', '週間タイムテーブル'],
   '시간': ['Time', '時間'],
   '+ 20분 산책 추천': ['+ Suggested 20-min walk', '+ 20分の散歩がおすすめ'],
   '오후 20분 리프레시 산책': ['20-min afternoon refresh walk', '午後の20分リフレッシュ散歩'],
   '오후 3:30 – 오후 3:50 · 클릭하여 추가': ['3:30–3:50 PM · click to add', '午後3:30～3:50 · クリックして追加'],
-  // ui/data/calendarConfig.ts
   '{0} (나)': ['{0} (me)', '{0}（私）'],
-  // ui/utils/calendarUtils.ts
   '{0}월 {1}일 ({2})': ['{2}, {0:month} {1}', '{0}月{1}日（{2}）'],
   '오후': ['PM', '午後'],
   '오전': ['AM', '午前'],
@@ -1626,13 +1577,10 @@ export const TEXTS: Record<string, Translation> = {
   '균형 잡힌 페이스': ['Balanced pace', 'バランスの取れたペース'],
   '일정 가득함': ['Full schedule', '予定がいっぱい'],
   '휴식 필요': ['Rest needed', '休息が必要'],
-  // ui/utils/eventShare.ts
   '장소: {0}': ['Place: {0}', '場所：{0}'],
-  // ui/utils/googleCalendar.ts
   '일정 제목을 확인해 주세요.': ['Check the event title.', '予定のタイトルを確認してください。'],
   '장소를 확인하거나 장소 포함을 해제해 주세요.': ['Check the place, or turn off including it.', '場所を確認するか、場所を含める設定を外してください。'],
   '일정의 날짜와 시각을 확인해 주세요.': ['Check the event date and time.', '予定の日付と時刻を確認してください。'],
-  // ui/utils/repeatDraft.ts
   '반복 종료일은 시작일 다음 날부터 365일 이내로 선택해 주세요.': [
     'Choose a repeat end date within 365 days from the day after the start.',
     '繰り返しの終了日は、開始日の翌日から365日以内で選択してください。',
@@ -1646,7 +1594,6 @@ export const TEXTS: Record<string, Translation> = {
     'There are no more occurrences. Choose a later end date.',
     '追加の回がありません。繰り返しの終了日を遅くしてください。',
   ],
-  // 파일 맨 위 표에 있던 문구
   '이미 연결된 계정이 있거나 사용 중인 Google 주소예요.': [
     'This account is already connected, or that Google address is in use.',
     'すでに連携されたアカウントがあるか、使用中のGoogleアドレスです。',
@@ -1708,7 +1655,6 @@ export const TEXTS: Record<string, Translation> = {
   '일간': ['Day', '日'],
   '월간': ['Month', '月'],
   'pentask — 캘린더 & 할 일': ['pentask — Calendar & tasks', 'pentask — カレンダー＆やること'],
-  // 손으로 이어 붙인 문장
   '{0} 추가 알림을 설정했어요.': ['Additional reminder set: {0}', '追加の通知を設定しました：{0}'],
   '{0} 추가 알림을 해제했어요.': ['Additional reminder removed: {0}', '追加の通知を解除しました：{0}'],
   'Google로 아직 가입하지 않았다면 {0}에서 가입 이메일과 다른 Google 계정도 연결할 수 있어요.': [
@@ -1732,26 +1678,21 @@ export const TEXTS: Record<string, Translation> = {
     'Staying within {0} spoons a week (35–75%) leaves room for surprises and enough recovery. {1}',
     '週 {0} スプーン（35～75%）を維持すると、急な仕事と十分な回復の余裕を両方確保できます。{1}',
   ],
-  // ui/data/seedEvents.ts
   '협업': ['Team', '協業'],
   '회복': ['Rest', '回復'],
-  // AuthField.tsx
   '보기': ['Show', '表示'],
   '{0} 숨기기': ['Hide: {0}', '{0}を隠す'],
   '{0} 보기': ['Show: {0}', '{0}を表示'],
-  // AuthPolicies.tsx
   '약관 및 개인정보 안내': ['Terms and privacy', '利用規約と個人情報の案内'],
   '이용약관 안내 (새 탭)': ['Terms of use (new tab)', '利用規約（新しいタブ）'],
   '이용약관 안내': ['Terms of use', '利用規約'],
   '개인정보 처리 안내 (새 탭)': ['Privacy notice (new tab)', '個人情報の取り扱い（新しいタブ）'],
   '개인정보 처리 안내': ['Privacy notice', '個人情報の取り扱い'],
-  // GoogleLoginEntry.tsx
   'Google 로그인 도움말': ['Google sign-in help', 'Googleログインのヘルプ'],
   '계정 선택 창이 열리지 않으면 이 사이트의 팝업 차단을 해제한 뒤 Google 버튼을 다시 눌러 주세요.': [
     'If the account picker doesn\'t open, allow pop-ups for this site and press the Google button again.',
     'アカウントの選択画面が開かない場合は、このサイトのポップアップブロックを解除して、Googleボタンをもう一度押してください。',
   ],
-  // LoginPreview.tsx
   '팀 주간 회의': ['Weekly team meeting', 'チーム週次会議'],
   '한강 러닝': ['Run by the Han River', '漢江ランニング'],
   '예시 일정': ['Sample events', '予定の例'],
@@ -1791,7 +1732,6 @@ export const TEXTS: Record<string, Translation> = {
     'この宛先に送信された認証番号をここで確認できます。',
   ],
   '이 코드 사용': ['Use this code', 'このコードを使う'],
-  // PasswordRecovery.tsx
   '인증번호': ['Verification code', '認証番号'],
   '새 비밀번호': ['New password', '新しいパスワード'],
   '복구 설정을 확인할 수 없어요.': ['Couldn\'t check the recovery settings.', '再設定の方法を確認できません。'],
@@ -1850,7 +1790,6 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '변경 중…': ['Changing…', '変更中…'],
   '비밀번호 변경': ['Change password', 'パスワードを変更'],
-  // useAuthErrors.ts
   '이메일을 입력해 주세요.': ['Enter your email.', 'メールアドレスを入力してください。'],
   '이메일은 100자 이하여야 합니다.': ['Your email must be 100 characters or fewer.', 'メールアドレスは100文字以内にしてください。'],
   '이메일 형식이 올바르지 않습니다.': ['The email format is invalid.', 'メールアドレスの形式が正しくありません。'],

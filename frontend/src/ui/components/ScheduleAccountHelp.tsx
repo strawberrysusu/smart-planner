@@ -1,9 +1,12 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { hasSettingsProof } from '../../settingsProof'
 import { api } from '../../api'
 import { GoogleAccountPair } from './GoogleAccountPair'
 import './ScheduleAccountHelp.css'
 import { tr, trRich } from '../../i18n'
+
+const SettingsReauth = lazy(() => import('../../SettingsReauth'))
 
 type PairProps = { email: string; disabled?: boolean }
 type Props = PairProps & { onLogout: () => void | Promise<void> }
@@ -26,8 +29,23 @@ export function GooglePairButton({ email, disabled }: PairProps) {
 
 function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
   const [view, setView] = useState<keyof typeof titles | null>(null)
-  const [summary, setSummary] = useState<Summary | null>()
   const [busy, setBusy] = useState(false)
+  const [verify, setVerify] = useState(false)
+  function openPair() {
+    if (hasSettingsProof()) setView('pair')
+    else setVerify(true)
+  }
+  useEffect(() => {
+    if (view !== 'pair') return
+    function expire() {
+      setBusy(false)
+      setView(entry === 'help' ? 'help' : null)
+      setVerify(true)
+    }
+    window.addEventListener('settings-proof-expired', expire)
+    return () => window.removeEventListener('settings-proof-expired', expire)
+  }, [view, entry])
+  const [summary, setSummary] = useState<Summary | null>()
   const request = useRef(0)
   const trigger = useRef<HTMLButtonElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -78,9 +96,13 @@ function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} disabled={disabled}
         className={entry === 'pair' ? 'btn-secondary google-pair-trigger'
           : 'min-h-10 self-start text-light-primary dark:text-dark-primary underline underline-offset-4'}
-        onClick={entry === 'pair' ? () => setView('pair') : showHelp}>
+        onClick={entry === 'pair' ? openPair : showHelp}>
         <span className="text-sm font-medium">{tr(titles[entry])}</span>
       </button>
+      {verify && createPortal(<Suspense fallback={null}><SettingsReauth onCancel={() => setVerify(false)} onSuccess={() => {
+        setVerify(false)
+        setView('pair')
+      }} /></Suspense>, document.body)}
       {view && createPortal(
         <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}
           className="schedule-account m-auto rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface shadow-xl backdrop:bg-black/45"
@@ -109,7 +131,7 @@ function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
               </div>
               <p>{tr('Google로 따로 가입했다면 아래에서 기존 아이디를 연동해 일정을 열 수 있어요.')}</p>
               {summary?.googleLinked === false && <p>{trRich('Google로 아직 가입하지 않았다면 {0}에서 가입 이메일과 다른 Google 계정도 연결할 수 있어요.', <strong>{tr('설정 > Google 계정 연결하기')}</strong>)}</p>}
-              <button type="button" className="account-action" onClick={() => setView('pair')}>{tr(titles.pair)}</button>
+              <button type="button" className="account-action" onClick={openPair}>{tr(titles.pair)}</button>
               <button type="button" className="account-action account-secondary" onClick={() => setView('logout')}>
                 {tr('로그아웃 후 기존 계정으로 로그인')}
               </button>

@@ -13,7 +13,6 @@ type Props = {
 }
 
 export function EventShareDialog(props: Props) {
-  // 다른 일정을 열면 장소 포함 선택과 진행 중이던 요청을 이어받지 않아요.
   return <SharePreview key={`${props.mode}:${props.event.id}:${props.event.address ?? ''}`} {...props} />
 }
 
@@ -34,13 +33,11 @@ function SharePreview({ event, mode, onClose, onNotice }: Props) {
   try {
     text = eventText(event, withAddress)
   } catch {
-    // 손상된 옛 일정의 다음 날 계산이 실패해도 창을 닫을 수 있어야 해요.
   }
 
   function openGoogleCalendar() {
     if (busy || !text || !google || 'error' in google) return
     try {
-      // noopener일 때는 정상적으로 열려도 null이므로 저장이나 성공을 단정하지 않아요.
       window.open(google.url, '_blank', 'noopener,noreferrer')
       setOpenFailed(false)
     } catch {
@@ -56,7 +53,6 @@ function SharePreview({ event, mode, onClose, onNotice }: Props) {
   useLayoutEffect(() => {
     const el = dialog.current!
     const opener = document.activeElement as HTMLElement | null
-    // 기본 모달이 배경으로의 포커스 이동을 막아요. 자동 복사에 실패해 열린 창에서는 글만 선택해요.
     el.showModal()
     if (mode === 'copyText') selectText()
     else el.querySelector('button')?.focus()
@@ -70,7 +66,6 @@ function SharePreview({ event, mode, onClose, onNotice }: Props) {
   }, [mode])
 
   function dismiss() {
-    // 네이티브 모달을 먼저 닫아야 부모가 뒤쪽 일정 카드로 포커스를 돌려줄 수 있어요.
     dialog.current?.close()
     onClose()
   }
@@ -92,10 +87,8 @@ function SharePreview({ event, mode, onClose, onNotice }: Props) {
   async function share() {
     setBusy(true)
     try {
-      // 미리보기와 같은 글만, 사용자가 공유하기를 누른 순간에만 전달해요.
       await navigator.share({ text })
     } catch (error) {
-      // 공유 창을 취소해도 자동으로 클립보드에 쓰거나 오류를 표시하지 않아요.
       if (dialog.current?.open && (error as Error | null)?.name !== 'AbortError') setShareFailed(true)
       return
     } finally {

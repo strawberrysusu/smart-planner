@@ -1,7 +1,6 @@
 import type { MonthData, TeamMonth, TeamSchedule } from '../../types.ts'
 import { addDays } from '../../dates.ts'
 
-// 월 조회는 해당 월에 걸친 원본을 이미 포함해요. 주간에서 비는 앞/뒤 날짜만 보충합니다.
 export function weekEdge(week: string[], month: string) {
   const dates = week.filter(d => !d.startsWith(month) && d >= '1900-01-01' && d <= '2999-12-31')
   return dates.length ? { month: dates[0].slice(0, 7), first: dates[0], last: dates[dates.length - 1] } : null
@@ -20,7 +19,6 @@ function lastOccupied(s: TeamSchedule) {
   return !s.endDate && s.endTime && s.endTime !== '00:00' && s.endTime < s.startTime ? addDays(s.date, 1) : s.date
 }
 
-// 익명 카드는 ID가 모두 null이에요. 제목/시각으로 합치지 않고, 본래 조회 월을 점유한 원본만 제외해요.
 function extraRows<T extends TeamSchedule>(rows: T[], month: string, edge: Edge) {
   return rows.filter(s => {
     const last = lastOccupied(s)

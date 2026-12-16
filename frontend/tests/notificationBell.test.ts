@@ -13,7 +13,6 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
 const { default: NotificationBell } = await vite.ssrLoadModule('/src/NotificationBell.tsx')
 const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
 const { LEGACY_TASKS_KEY } = await vite.ssrLoadModule('/src/ui/data/serverTasks.ts')
-const { TASKS_CHANGED_EVENT } = await vite.ssrLoadModule('/src/ui/data/taskDeadlines.ts')
 const { todayKey } = await vite.ssrLoadModule('/src/dates.ts')
 const originalFetch = globalThis.fetch
 const startInterval = win.setInterval.bind(win)
@@ -34,7 +33,6 @@ function list(unreadCount: number, ids: number[] = []): NotificationList {
   }
 }
 
-// 실제 api()의 요청 경로, 백그라운드 헤더, 전송한 번호를 검사하되 네트워크는 사용하지 않아요.
 async function render(...responses: (NotificationList | Promise<NotificationList> | null)[]) {
   globalThis.fetch = async (url, options) => {
     calls.push({
@@ -170,24 +168,32 @@ for (const keepOpen of [true, false]) {
     await toggle()
     await visibility('hidden')
     const seenKey = 'pentask_task_deadlines_seen_v1'
-    const before = win.localStorage.getItem(seenKey)
-    win.localStorage.setItem(LEGACY_TASKS_KEY, JSON.stringify([{ id: 'new', listId: 'a', title: '새 마감', dueDate: todayKey() }]))
-    for (const event of ['storage', TASKS_CHANGED_EVENT]) {
-      await act(async () => { win.dispatchEvent(new win.Event(event)) })
-      assert.equal(win.localStorage.getItem(seenKey), before)
-      expectBadge(1)
-    }
+    const task = { id: 'new', listId: 'a', title: '새 마감', dueDate: todayKey() }
+    win.localStorage.setItem(LEGACY_TASKS_KEY, JSON.stringify([{ ...task, title: '다른 계정 마감' }]))
+    await act(async () => { win.dispatchEvent(new win.Event('storage')) })
+    expectBadge(0)
+    const marked: string[][] = []
+    const fallback = { userId: 7, tasks: [task], seen: [], markSeen: (keys: string[]) => marked.push(keys) }
+    await act(async () => root.render(createElement(NotificationBell, { fallback })))
+    assert.equal(marked.length, 0)
+    assert.equal(win.localStorage.getItem(seenKey), null)
+    expectBadge(1)
     if (!keepOpen) await toggle()
     await visibility('visible')
     assert.equal(calls.length, 3)
     assert.ok(calls.every(call => call.path === 'GET /api/notifications'))
     if (keepOpen) {
       assert.match(doc.querySelector('.bell-panel')!.textContent, /새 마감/)
-      assert.match(win.localStorage.getItem(seenKey)!, /new:/)
+      assert.doesNotMatch(doc.querySelector('.bell-panel')!.textContent, /다른 계정 마감/)
+      assert.equal(marked.length, 1)
+      assert.match(marked[0][0], /^new:/)
+      await act(async () => root.render(createElement(NotificationBell, { fallback: { ...fallback, seen: marked[0] } })))
+      assert.equal(win.localStorage.getItem(seenKey), null)
       expectBadge(0)
     } else {
       assert.equal(doc.querySelector('.bell-panel'), null)
-      assert.equal(win.localStorage.getItem(seenKey), before)
+      assert.equal(marked.length, 0)
+      assert.equal(win.localStorage.getItem(seenKey), null)
       expectBadge(1)
     }
   })

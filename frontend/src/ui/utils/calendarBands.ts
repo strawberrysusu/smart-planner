@@ -11,14 +11,11 @@ export type CalendarBand = {
   intoNext: boolean
 }
 
-// 12일 00:00에 끝나는 일정은 11일까지만 점유해요. 종일은 끝 날짜도 포함해요.
 export function lastCalendarDay(event: CalendarEvent) {
   const end = eventEndDate(event)
   return !event.isAllDay && end > event.date && originalEndTime(event) === '00:00' ? addDays(end, -1) : end
 }
 
-// 월간은 여러 날 일정만, 주간의 종일 줄은 하루짜리도 포함해요.
-// 제목이 같더라도 원본이 다르면 별도 막대예요. 주 단위로만 끊고 주 안에서는 같은 줄을 유지해요.
 export function calendarBands(events: CalendarEvent[], dates: string[], mode: 'month' | 'allDay') {
   const bands: CalendarBand[] = []
   const ids = new Set<string>()
