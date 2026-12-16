@@ -1790,10 +1790,8 @@ export const TEXTS: Record<string, Translation> = {
     'When this month ends, it will be placed here just as it looks now, and you\'ll start growing a new moss ball.',
     '今月が終わると今の姿のままここに飾られ、新しいこけだまを育て始めます。',
   ],
-  '지난달까지 키운 이끼풀이에요. 그때 모습 그대로 볼 수 있어요.': [
-    'Moss balls you grew through last month, just as they looked then.',
-    '先月までに育てたこけだまです。そのときの姿のまま見られます。',
-  ],
+  '지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.': ['These are the moss balls you grew up to last month. Select one to see it larger.', '先月までに育てたこけだまです。押すと大きく見られます。'],
+  '{0} 크게 보기': ['View larger: {0}', '{0}を大きく見る'],
   '물': ['Water', '水'],
   '영양제': ['Plant food', '栄養剤'],
   '이끼풀에 주는 물 1회분이에요.': ['One watering for your moss ball.', 'こけだまにあげる水1回分です。'],

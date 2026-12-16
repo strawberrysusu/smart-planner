@@ -22,6 +22,16 @@ function growthText({ stage, waterUsed }: KokedamaView) {
   return tr('다 자랐어요. 물을 더 줘도 모습은 그대로예요.')
 }
 
+// 선반에 놓인 이끼풀이 어떤 모습인지 설명하는 글
+const shelvedText = ({ stage, color, accessories }: ShelvedKokedama) =>
+  stage === 'RESTING' ? tr('아무것도 하지 않은 달의 잠든 이끼풀') : describe(stage, color, accessories)
+
+const shelvedMonth = ({ month }: ShelvedKokedama) => tr('{0}년 {1}월', month.slice(0, 4), Number(month.slice(5)))
+
+const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === 'RESTING'
+  ? <RestingKokedama label={shelvedText(past)} />
+  : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} label={shelvedText(past)} />
+
 function KokedamaPage({ onBack, onOpenShop }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
@@ -29,6 +39,8 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
+  // 선반에서 고른 달. big 이면 크게 보는 중이고, 선반으로 돌아오면 보던 이끼풀에 초점을 돌려줘요.
+  const [picked, setPicked] = useState<{ month: string; big: boolean } | null>(null)
   const shelfDialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -72,6 +84,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
   }
 
   const attached = view?.accessories.filter((each) => each.attached).map((each) => each.item) ?? []
+  const big = picked?.big ? shelf?.find((past) => past.month === picked.month) : undefined
   return (
     <div className="kokedama-page">
       <div className="page-head">
@@ -186,27 +199,44 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
 
       {shelf !== null && (
         // 바깥을 누르면 닫혀요. 안쪽은 모두 .kokedama-shelf-body 라서 dialog 자신이 눌리는 곳은 바깥뿐이에요.
-        <dialog ref={shelfDialog} className="kokedama-shelf-dialog" aria-labelledby="kokedama-shelf-title" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
+        <dialog ref={shelfDialog} className="kokedama-shelf-dialog" aria-labelledby="kokedama-shelf-title" onClose={() => setPicked(null)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
           <div className="kokedama-shelf-body">
             <div className="kokedama-shelf-head">
-              <h2 id="kokedama-shelf-title">{tr('선반')}</h2>
-              <button type="button" className="btn-secondary" onClick={() => shelfDialog.current?.close()}>{tr('닫기')}</button>
+              <h2 id="kokedama-shelf-title">{big ? shelvedMonth(big) : tr('선반')}</h2>
+              <div className="kokedama-links">
+                {big && (
+                  <button type="button" className="btn-secondary" autoFocus onClick={() => setPicked({ month: big.month, big: false })}>
+                    {tr('선반')}
+                  </button>
+                )}
+                <button type="button" className="btn-secondary" onClick={() => shelfDialog.current?.close()}>{tr('닫기')}</button>
+              </div>
             </div>
-            <p className="sub small">
-              {shelf.length === 0
-                ? tr('이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.')
-                : tr('지난달까지 키운 이끼풀이에요. 그때 모습 그대로 볼 수 있어요.')}
-            </p>
-            {shelf.length > 0 && (
+            {big ? (
+              <div className="kokedama-shelf-big">
+                <ShelvedPicture past={big} />
+                <p>{shelvedText(big)}</p>
+              </div>
+            ) : (
+              <p className="sub small">
+                {shelf.length === 0
+                  ? tr('이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.')
+                  : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
+              </p>
+            )}
+            {!big && shelf.length > 0 && (
               <ul className="kokedama-shelf">
-                {shelf.map(({ month, stage, color, accessories }) => (
-                  <li key={month}>
-                    {stage === 'RESTING'
-                      ? <RestingKokedama label={tr('아무것도 하지 않은 달의 잠든 이끼풀')} />
-                      : <Kokedama stage={stage} color={color} accessories={accessories} label={describe(stage, color, accessories)} />}
-                    <span>
-                      {tr('{0}년 {1}월', month.slice(0, 4), Number(month.slice(5)))}
-                    </span>
+                {shelf.map((past) => (
+                  <li key={past.month}>
+                    <button
+                      type="button"
+                      aria-label={tr('{0} 크게 보기', `${shelvedMonth(past)}, ${shelvedText(past)}`)}
+                      autoFocus={past.month === picked?.month}
+                      onClick={() => setPicked({ month: past.month, big: true })}
+                    >
+                      <ShelvedPicture past={past} />
+                      <span>{shelvedMonth(past)}</span>
+                    </button>
                   </li>
                 ))}
               </ul>
