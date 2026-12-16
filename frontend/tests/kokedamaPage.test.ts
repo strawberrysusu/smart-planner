@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, createElement } from 'react'
-import { Window, type HTMLButtonElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLDialogElement } from 'happy-dom'
 import { createServer } from 'vite'
 import type { KokedamaView } from '../src/types.ts'
 
@@ -39,11 +39,15 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   })
   await act(async () => root.render(createElement(KokedamaPage, { onBack() {}, onOpenShop() {} })))
   assert.match(doc.body.textContent, /물을 1번 더 주면 새싹이 나요/)
-  const shelf = doc.querySelector('[aria-labelledby=kokedama-shelf-title]')!
+  const shelf = doc.querySelector<HTMLDialogElement>('[aria-labelledby=kokedama-shelf-title]')!
+  assert.equal(shelf.open, false, '선반은 아이콘을 눌러야 열린다')
+  await click(b => b.getAttribute('aria-label') === '선반')
+  assert.equal(shelf.open, true)
   assert.match(shelf.textContent, /2026년 11월/)
   assert.equal(shelf.querySelector('svg')!.getAttribute('aria-label'), '후기 단계, 청록 색 이끼풀, 작은 집 장식')
   assert.equal(shelf.querySelectorAll('svg')[1].getAttribute('aria-label'), '아무것도 하지 않은 달의 잠든 이끼풀')
-  assert.equal(shelf.querySelector('button'), null)
+  await click(b => b.textContent === '닫기')
+  assert.equal(shelf.open, false)
 
   answer({ stage: 'MIDDLE', waterUsed: 3, waterLeft: 0 })
   await click(b => b.textContent.startsWith('물 주기'))

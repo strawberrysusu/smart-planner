@@ -62,6 +62,32 @@ export const ChestPicture = () => (
   </svg>
 )
 
+// 상점으로 가는 버튼의 아이콘: 줄무늬 차양이 있는 가게
+export const StorePicture = () => (
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <g stroke="#49352d" strokeWidth="1.6" strokeLinejoin="round">
+      <path d="M6 14H26V27H6z" fill="#f4e6cb" />
+      <path d="M9 18H15V27H9z" fill="#9a6d48" />
+      <path d="M18 18H23.5V23H18z" fill="#a9c4cf" />
+      <path d="M6.5 5H25.5L29 13Q29 16 26 16T22.5 13.5Q22 16 19.2 16T16 13.5Q15.5 16 12.8 16T9.5 13.5Q9 16 6 16T3 13z" fill="#fbf8f2" />
+    </g>
+    <path d="M11.2 5.8H14.3L12.8 15.2Q10.5 15.2 9.6 13zM20.8 5.8H25L28.2 13Q27.8 15.2 26 15.2T22.6 13z" fill="#b05c4c" />
+  </svg>
+)
+
+// 선반을 여는 버튼의 아이콘: 이끼풀이 놓인 두 칸 선반
+export const ShelfPicture = () => (
+  <svg viewBox="0 0 32 32" aria-hidden="true">
+    <g stroke="#49352d" strokeWidth="1.4" strokeLinejoin="round">
+      <circle cx="11" cy="9.5" r="4.2" fill="#7fa868" />
+      <circle cx="21" cy="10" r="3.7" fill="#c98a9a" />
+      <circle cx="20" cy="22" r="4.2" fill="#8f83b0" />
+      <path d="M3.5 13.7H28.5V16.7H3.5zM3.5 26.2H28.5V29.2H3.5z" fill="#b98a5f" />
+    </g>
+    <path d="M11 5.3Q11 2.5 14 2.3Q13.8 5 11 5.3z" fill="#4e6651" />
+  </svg>
+)
+
 // 캘린더로 가는 버튼의 아이콘
 export const CalendarPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">

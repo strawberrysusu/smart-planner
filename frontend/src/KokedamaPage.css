@@ -1,0 +1,122 @@
+/* 이끼풀 화면의 색은 하얀 달력과 갈색 상점의 중간이에요. 상점의 종이색과 갈색을 쓰되 더 밝게, 선은 더 가늘게 그려요. */
+.feature-shell:has(.kokedama-page) {
+  background: #e9e6de;
+}
+
+.kokedama-page {
+  --ink: #49352d;
+  --line: #b9aa9b;
+  --paper: #fbf9f4;
+  --text: #3b2a24;
+  --text-sub: #6b5a50;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--text);
+}
+
+.feature-shell .kokedama-page .page-head {
+  padding-right: 0;
+}
+
+.kokedama-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kokedama-page .back-link,
+.kokedama-icon-button {
+  min-height: 44px;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid #8d7a6c;
+}
+
+.kokedama-page .back-link {
+  font-weight: 600;
+}
+
+.kokedama-icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border-radius: 12px;
+}
+
+.kokedama-page .back-link:hover,
+.kokedama-icon-button:hover {
+  background: #f1ebe0;
+}
+
+.kokedama-icon-button svg {
+  width: 30px;
+  height: 30px;
+}
+
+.feature-shell .kokedama-page .panel {
+  background: var(--paper);
+  border: 1.5px solid var(--line);
+}
+
+.feature-shell .kokedama-page .btn-primary {
+  color: #fbf8f2;
+  background: var(--ink);
+}
+
+.feature-shell .kokedama-page .btn-secondary {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid #8d7a6c;
+}
+
+.kokedama-page .kokedama-choices button {
+  background: #f4efe6;
+  border-color: #d3c7b9;
+}
+
+.kokedama-page .kokedama-choices button[aria-pressed='true'] {
+  background: #ebe2d2;
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+/* 색을 고르는 동그라미도 상점 그림처럼 채도를 조금 낮춰요 */
+.kokedama-page .kokedama-swatch,
+.kokedama-page .kokedama-choices svg {
+  filter: saturate(0.85);
+}
+
+/* ---------- 선반: 위쪽 아이콘을 누르면 따로 열려요 ---------- */
+
+.kokedama-shelf-dialog {
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  color: var(--text);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+}
+
+.kokedama-shelf-dialog::backdrop {
+  background: rgb(59 42 36 / 45%);
+}
+
+.kokedama-shelf-body {
+  padding: 16px 20px 24px;
+}
+
+.kokedama-shelf-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kokedama-page .kokedama-shelf span {
+  border-top-color: #9a6d48;
+}

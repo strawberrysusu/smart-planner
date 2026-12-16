@@ -1,12 +1,14 @@
 // 이번 달 코케다마를 보고 돌보는 화면이에요. 상점에서 산 물을 주고, 영양제로 색을 바꾸고, 액세서리를 달아요.
 // 성장 단계와 남은 물건은 서버가 정해서 알려 줘요. 무엇을 하든 서버가 돌려준 모습으로 화면을 바꿔요.
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
 import { ACCESSORY_NAMES, COLOR_NAMES, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
+import { ShelfPicture, StorePicture } from './shopPictures'
 import BackLink from './ui/components/BackLink'
 import { tr } from './i18n'
 import type { KokedamaColor, KokedamaView, ShelvedKokedama } from './types'
+import './KokedamaPage.css'
 
 type Props = {
   onBack: () => void
@@ -27,6 +29,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
+  const shelfDialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -35,7 +38,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
       if (result.ok && result.data !== null) setView(result.data)
       else setError(result.message)
     })
-    // 선반을 못 읽어도 이번 달 코케다마는 돌볼 수 있게, 그때는 선반 칸만 숨겨요.
+    // 선반을 못 읽어도 이번 달 코케다마는 돌볼 수 있게, 그때는 선반 아이콘만 숨겨요.
     void api<ShelvedKokedama[]>('GET', '/api/kokedama/shelf').then((result) => {
       if (!cancelled && result.ok) setShelf(result.data)
     })
@@ -70,13 +73,18 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
 
   const attached = view?.accessories.filter((each) => each.attached).map((each) => each.item) ?? []
   return (
-    <>
+    <div className="kokedama-page">
       <div className="page-head">
         <h1>{tr('이끼풀')}</h1>
         <div className="kokedama-links">
           <BackLink onClick={onBack} label={tr('돌아가기')} />
-          <button type="button" className="btn-secondary" onClick={onOpenShop}>
-            {tr('상점')}
+          {shelf !== null && (
+            <button type="button" className="kokedama-icon-button" aria-haspopup="dialog" aria-label={tr('선반')} title={tr('선반')} onClick={() => shelfDialog.current?.showModal()}>
+              <ShelfPicture />
+            </button>
+          )}
+          <button type="button" className="kokedama-icon-button" aria-label={tr('상점')} title={tr('상점')} onClick={onOpenShop}>
+            <StorePicture />
           </button>
         </div>
       </div>
@@ -176,31 +184,37 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
         </div>
       )}
 
-      {view !== null && shelf !== null && (
-        <section className="panel" aria-labelledby="kokedama-shelf-title">
-          <h2 id="kokedama-shelf-title">{tr('선반')}</h2>
-          <p className="sub small">
-            {shelf.length === 0
-              ? tr('이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.')
-              : tr('지난달까지 키운 이끼풀이에요. 그때 모습 그대로 볼 수 있어요.')}
-          </p>
-          {shelf.length > 0 && (
-            <ul className="kokedama-shelf">
-              {shelf.map(({ month, stage, color, accessories }) => (
-                <li key={month}>
-                  {stage === 'RESTING'
-                    ? <RestingKokedama label={tr('아무것도 하지 않은 달의 잠든 이끼풀')} />
-                    : <Kokedama stage={stage} color={color} accessories={accessories} label={describe(stage, color, accessories)} />}
-                  <span>
-                    {tr('{0}년 {1}월', month.slice(0, 4), Number(month.slice(5)))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      {shelf !== null && (
+        // 바깥을 누르면 닫혀요. 안쪽은 모두 .kokedama-shelf-body 라서 dialog 자신이 눌리는 곳은 바깥뿐이에요.
+        <dialog ref={shelfDialog} className="kokedama-shelf-dialog" aria-labelledby="kokedama-shelf-title" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
+          <div className="kokedama-shelf-body">
+            <div className="kokedama-shelf-head">
+              <h2 id="kokedama-shelf-title">{tr('선반')}</h2>
+              <button type="button" className="btn-secondary" onClick={() => shelfDialog.current?.close()}>{tr('닫기')}</button>
+            </div>
+            <p className="sub small">
+              {shelf.length === 0
+                ? tr('이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.')
+                : tr('지난달까지 키운 이끼풀이에요. 그때 모습 그대로 볼 수 있어요.')}
+            </p>
+            {shelf.length > 0 && (
+              <ul className="kokedama-shelf">
+                {shelf.map(({ month, stage, color, accessories }) => (
+                  <li key={month}>
+                    {stage === 'RESTING'
+                      ? <RestingKokedama label={tr('아무것도 하지 않은 달의 잠든 이끼풀')} />
+                      : <Kokedama stage={stage} color={color} accessories={accessories} label={describe(stage, color, accessories)} />}
+                    <span>
+                      {tr('{0}년 {1}월', month.slice(0, 4), Number(month.slice(5)))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </dialog>
       )}
-    </>
+    </div>
   )
 }
 
