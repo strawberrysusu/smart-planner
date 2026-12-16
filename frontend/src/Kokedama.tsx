@@ -15,7 +15,8 @@ type Collar = { x: number; y: number; sag: number }
 // 전구 줄 한 바퀴: 두 끝과 그 사이를 휘게 하는 점, 전구를 달 자리(0은 왼쪽 끝, 1은 오른쪽 끝).
 // 두 끝은 그 높이의 몸 가장자리보다 안쪽에 두어야 줄이 밖으로 튀어나오지 않아요.
 type Point = [x: number, y: number]
-type Rope = { from: Point; bend: Point; to: Point; bulbs: number[]; behindHand?: boolean }
+// withBell은 방울과 함께 달 때의 모양이에요. 방울 줄 뒤로 선이 비치지 않게 양쪽 끝에서 멈춰요.
+type Rope = { from: Point; bend: Point; to: Point; bulbs: number[]; behindHand?: boolean; firstColor?: number; withBell?: Rope[] }
 type Layout = {
   width: number; height: number; center: number // 그림의 크기와, 그림 안에서 캐릭터 가운데의 x
   top: number // 위쪽에 남길 높이. 단계가 달라도 같은 비율로 그려서 자랄수록 커 보여요
@@ -32,7 +33,11 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
     collar: { x: 20, y: -31, sag: 6 }, bell: 0.6, bulb: 0.55,
     lights: [
       { from: [-47, -88], bend: [0, -62], to: [46, -88], bulbs: [0.14, 0.38, 0.62, 0.86] },
-      { from: [-48, -30], bend: [0, -8], to: [48, -30], bulbs: [0.17, 0.34, 0.5, 0.66, 0.83] },
+      { from: [-48, -30], bend: [0, -8], to: [48, -30], bulbs: [0.17, 0.34, 0.5, 0.66, 0.83],
+        withBell: [
+          { from: [-48, -30], bend: [-34, -19], to: [-20, -30], bulbs: [0.42, 0.78] },
+          { from: [20, -30], bend: [34, -19], to: [48, -30], bulbs: [0.22, 0.58], firstColor: 2 },
+        ] },
     ],
   },
   MIDDLE: {
@@ -41,7 +46,11 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
     collar: { x: 34, y: -63, sag: 9 }, bell: 0.9, bulb: 0.85,
     lights: [
       { from: [-72, -147], bend: [0, -123], to: [71, -147], bulbs: [0.12, 0.27, 0.42, 0.58, 0.73, 0.88] },
-      { from: [-87, -54], bend: [6, -44], to: [92, -77], bulbs: [0.1, 0.22, 0.34, 0.5, 0.66, 0.78, 0.9] },
+      { from: [-87, -54], bend: [6, -44], to: [92, -77], bulbs: [0.1, 0.22, 0.34, 0.5, 0.66, 0.78, 0.9],
+        withBell: [
+          { from: [-87, -54], bend: [-58, -46], to: [-34, -62], bulbs: [0.26, 0.54, 0.82] },
+          { from: [34, -62], bend: [64, -56], to: [92, -77], bulbs: [0.22, 0.52, 0.82], firstColor: 3 },
+        ] },
       { from: [-73, -38], bend: [0, -17], to: [73, -38], bulbs: [0.15, 0.29, 0.43, 0.57, 0.71, 0.85] },
     ],
   },
@@ -51,7 +60,11 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
     collar: { x: 46, y: -92, sag: 11 }, bell: 1.1, bulb: 1.05,
     lights: [
       { from: [-121, -181], bend: [0, -156], to: [118, -181], bulbs: [0.13, 0.24, 0.35, 0.45, 0.55, 0.65, 0.76, 0.87] },
-      { from: [-137, -79], bend: [10, -71], to: [137, -124], bulbs: [0.11, 0.23, 0.35, 0.5, 0.65, 0.77, 0.89] },
+      { from: [-137, -79], bend: [10, -71], to: [137, -124], bulbs: [0.11, 0.23, 0.35, 0.5, 0.65, 0.77, 0.89],
+        withBell: [
+          { from: [-137, -79], bend: [-85, -68], to: [-46, -91], bulbs: [0.18, 0.48, 0.78] },
+          { from: [46, -91], bend: [95, -86], to: [137, -124], bulbs: [0.22, 0.52, 0.82], firstColor: 3 },
+        ] },
       { from: [-75, -66], bend: [0, -42], to: [107, -37], bulbs: [0.27, 0.42, 0.57, 0.72, 0.87], behindHand: true },
     ],
     hand: 'M-117-90C-119-72-108-60-90-51S-50-41-48-57C-48-70-72-96-105-94z',
@@ -112,7 +125,7 @@ const Bell = ({ collar: { x, y, sag }, scale }: { collar: Collar; scale: number 
   <g>
     <path
       d={`M${-x} ${y}Q0 ${y + sag * 2} ${x} ${y}`}
-      fill="none" stroke="#d9605a" strokeWidth={6.5 * scale} strokeLinecap="round"
+      fill="none" stroke="#d9605a" strokeWidth={10 * scale} strokeLinecap="round"
     />
     <g transform={`translate(0 ${y + sag + 12 * scale}) scale(${scale})`}>
       <ellipse rx="15" ry="14.5" fill="#f4bd4a" />
@@ -129,7 +142,7 @@ const Lights = ({ rope, scale }: { rope: Rope; scale: number }) => (
   <g>
     <path d={ropePath(rope)} fill="none" stroke="#6d6248" strokeWidth={2.2 * scale} strokeLinecap="round" />
     {rope.bulbs.map((t, i) => {
-      const color = BULB_COLORS[i % BULB_COLORS.length]
+      const color = BULB_COLORS[((rope.firstColor ?? 0) + i) % BULB_COLORS.length]
       return (
         <g key={t} transform={`translate(${onRope(rope, t)}) scale(${scale})`}>
           {[15, 13.5, 12, 10.5, 9, 7.5].map((r) => <circle key={r} cy="9.5" r={r} fill={color} opacity=".1" />)}
@@ -160,8 +173,10 @@ const Stand = ({ radius: r }: { radius: number }) => {
 const place = ([x, y, scale]: Spot) => `translate(${x} ${y}) scale(${scale})`
 
 // 여러 개를 함께 달아도 얼굴을 가리지 않게 자리를 나눠요. 받침은 캐릭터보다 뒤에 그려요.
-const IN_FRONT: [AccessoryItem, (layout: Layout) => ReactNode][] = [
-  ['LIGHTS', ({ lights, bulb }) => lights.filter((rope) => !rope.behindHand).map((rope, i) => <Lights key={i} rope={rope} scale={bulb} />)],
+const IN_FRONT: [AccessoryItem, (layout: Layout, accessories: AccessoryItem[]) => ReactNode][] = [
+  ['LIGHTS', ({ lights, bulb }, accessories) => lights.filter((rope) => !rope.behindHand)
+    .flatMap((rope) => (accessories.includes('BELL') && rope.withBell) || [rope])
+    .map((rope, i) => <Lights key={i} rope={rope} scale={bulb} />)],
   ['BELL', ({ collar, bell }) => <Bell collar={collar} scale={bell} />],
   ['RIBBON', ({ ribbon }) => <g transform={place(ribbon)}><Ribbon /></g>],
   ['HOUSE', ({ house }) => <g transform={place(house)}><House /></g>],
@@ -194,7 +209,7 @@ function Kokedama({ stage, color, accessories, label }: Props) {
           <image {...picture} clipPath={`url(#${handId})`} />
         </>
       )}
-      {IN_FRONT.filter(([item]) => accessories.includes(item)).map(([item, draw]) => <g key={item}>{draw(layout)}</g>)}
+      {IN_FRONT.filter(([item]) => accessories.includes(item)).map(([item, draw]) => <g key={item}>{draw(layout, accessories)}</g>)}
     </svg>
   )
 }
