@@ -120,10 +120,10 @@ const ACCESSORIES: Record<AccessoryItem, ReactNode> = {
       <circle cx="127" cy="154" r="3.6" fill="#fff6ea" />
       <circle cx="140" cy="149" r="3" fill="#fff6ea" />
       <circle cx="146" cy="159" r="3.2" fill="#fff6ea" />
-      <path d="M152 190c0-5 0-9 1-12h6c1 3 1 7 1 12z" fill="#f6ead6" />
-      <path d="M145 179c0-9 5-14 11-14s11 5 11 14c-6 2-16 2-22 0z" fill="#e57a5f" />
-      <circle cx="153" cy="172" r="2" fill="#fff6ea" />
-      <circle cx="160" cy="174" r="1.8" fill="#fff6ea" />
+      <path d="M152 184c0-5 0-9 1-12h6c1 3 1 7 1 12z" fill="#f6ead6" />
+      <path d="M145 173c0-9 5-14 11-14s11 5 11 14c-6 2-16 2-22 0z" fill="#e57a5f" />
+      <circle cx="153" cy="166" r="2" fill="#fff6ea" />
+      <circle cx="160" cy="168" r="1.8" fill="#fff6ea" />
     </g>
   ),
   BELL: (
@@ -174,7 +174,7 @@ const ACCESSORIES: Record<AccessoryItem, ReactNode> = {
     </g>
   ),
   HOUSE: (
-    <g transform="translate(7 68) scale(.65)">
+    <g transform="translate(7 77.5) scale(.65)">
       <path d="M78 186v-28l22-18 22 18v28z" fill="#f3e3c8" />
       <path d="M70 157l30-25 30 25-5 5-25-20-25 20z" fill="#a9573f" />
       <path d="M112 143v-17h7v23z" fill="#8c4633" />
@@ -187,6 +187,7 @@ const ACCESSORIES: Record<AccessoryItem, ReactNode> = {
   ),
 }
 
+// 바닥에 놓는 장식(집, 버섯)은 빨간 버섯의 밑(y=198.4)에 바닥을 맞춰요.
 // 여러 개를 함께 달아도 가리지 않도록 자리를 나누고 그리는 순서를 정해요. 받침은 이끼 공보다 뒤에 있어요.
 const IN_FRONT: AccessoryItem[] = ['LIGHTS', 'HOUSE', 'MUSHROOM', 'BELL', 'RIBBON']
 
