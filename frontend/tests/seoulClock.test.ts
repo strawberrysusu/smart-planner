@@ -124,11 +124,12 @@ test('23시부터 다음 날 00시까지인 일정은 종료일에 중복되지 
   assert.doesNotMatch(doc.body.textContent, /야간 복습/)
 })
 
-test('오늘이 아니어도 선택한 날에 산책이 있으면 메뉴와 하단에서 중복 등록을 막는다', async () => {
+test('달력 메뉴에는 산책 카드가 없고 하단바는 선택한 날의 산책 중복 등록을 막는다', async () => {
   const tomorrow = { ...props, selectedDate: '2026-12-15', walkAdded: true }
   await render(h(sidebar, { ...tomorrow, activeSection: 'calendar', tasks: [], taskLists: [],
     categories: [], members: [], activeMembers: {}, activeCalendars: {} }), h(dock, { ...tomorrow, summary }))
-  assert.equal(doc.querySelectorAll('button[title^="12월 15일 (화) 오후 3:30"][disabled]').length, 3)
+  assert.equal(doc.querySelector('.planner-sidebar-content article'), null)
+  assert.equal(doc.querySelectorAll('button[title^="12월 15일 (화) 오후 3:30"][disabled]').length, 2)
   assert.doesNotMatch(doc.body.textContent, /산책 일정 추가|산책을 추가해 볼까요/)
 })
 
