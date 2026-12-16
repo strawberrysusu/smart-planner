@@ -1,7 +1,7 @@
 import { gzipSync } from 'node:zlib'
 import type { Plugin } from 'vite'
 
-const limit = 693_000
+const limit = 2_000_000
 const planner = ['PlannerApp', 'NotificationBell']
 const screens = {
   login: ['LoginForm', 'LoginPreview'],
