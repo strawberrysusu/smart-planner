@@ -362,7 +362,11 @@ for (const [name, opener, dialog, wide] of [
 ] as const) {
   test(name + '를 넓혀 닫은 뒤 한 번씩 뒤로·앞으로 가면 이전 달과 원래 달이 보인다', async () => {
     await remount(390)
-    await click(find('main button[aria-label="다음 달"]'))
+    await click(find('header button[aria-label*="날짜 이동"]'))
+    const monthList = '[role="listbox"][aria-label="월"]'
+    const selectedMonth = find(`header dialog ${monthList} [role="option"][aria-selected="true"]`)
+    await click(selectedMonth.nextElementSibling as HTMLElement)
+    await click(find('header dialog'))
     const april = '/calendar?month=2025-04&selected=2025-04-17'
     assert.equal(win.location.pathname + win.location.search, april)
     await click(find(opener))

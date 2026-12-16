@@ -74,7 +74,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const weekStartsOn = preferences.weekStartsOn;
   const anchor = parseIsoDate(selectedDate);
-  const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn);
+  const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn, floatingAdd && compact ? 6 : 5);
   const badges = customLabelsByDate(events, dayLabels);
 
   return (
@@ -96,7 +96,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
           const week = cells.slice(row * 7, row * 7 + 7);
           const dates = week.map(cell => cell.iso);
           const bands = teamMembers ? [] : calendarBands(events, dates, 'month').bands.filter(b => b.lane < slots.length);
-          return <div className="month-week" key={dates[0]}>
+          return <div className="month-week" key={dates[0]} data-extra-week={(row === 5 && !week[0].inMonth) || undefined}>
             {week.map((cell, idx) => {
               const isToday = cell.iso === today;
               const isSelected = cell.iso === selectedDate;

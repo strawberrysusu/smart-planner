@@ -148,6 +148,7 @@ test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려
     await click(opener)
     assert.equal(opener.getAttribute('aria-expanded'), 'true')
     assert.equal(blocked(opener), true)
+    assert.equal(blocked(find('#planner-drawer nav[aria-label="캘린더 보기 방식"]')), false)
     assert.equal(blocked(find('main')), true)
     assert.equal(blocked(more), false)
     await click(find(target))
@@ -156,16 +157,14 @@ test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려
     assert.equal(opener.getAttribute('aria-expanded'), 'false')
     assert.ok(doc.activeElement === opener)
   }
-  await click(opener)
-  const create = [...doc.querySelectorAll<HTMLElement>('#planner-drawer button')].find(b => b.textContent.includes('새 일정'))
-  assert.ok(create)
-  await click(create)
+  assert.equal(doc.querySelector('#planner-drawer .planner-sidebar-create'), null)
+  await click(find('main button[aria-label="새 일정"]'))
   assert.equal(blocked(more), true)
   assert.ok(doc.activeElement === find('#event-title'))
 })
 
 for (const width of [1280, 916, 390]) {
-  test(`${width}px: 새 일정 다음에 월 달력을 놓고 설정은 왼쪽 메뉴, 계정 설정은 사용자 아이콘에서 연다`, async (t) => {
+  test(`${width}px: 화면 크기에 맞게 달력을 배치하고 설정은 왼쪽 메뉴, 계정 설정은 사용자 아이콘에서 연다`, async (t) => {
     const logout = t.mock.fn()
     await render(width, logout)
     const menuButton = width === 390 ? find('header button[aria-label="메뉴 열기"]') : null
@@ -174,15 +173,22 @@ for (const width of [1280, 916, 390]) {
     const label = (el: HTMLElement) => el.textContent.replace(/\s+/g, ' ').trim()
     const items = [...menu.querySelectorAll<HTMLElement>('button, a, section[aria-label$="미니 캘린더"]')]
       .filter(el => !el.parentElement?.closest('section[aria-label$="미니 캘린더"]'))
-    const start = items.findIndex(el => label(el).endsWith('새 일정'))
+    const start = width === 390 ? items.findIndex(el => label(el).endsWith('스케줄'))
+      : items.findIndex(el => label(el).endsWith('새 일정')) + 2
     assert.ok(start >= 0)
-    assert.match(items[start + 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
-    const expected = ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
-    expected.forEach((name, i) => assert.ok(label(items[start + 2 + i]).endsWith(name), name))
+    if (menuButton) assert.doesNotMatch(menu.textContent, /새 일정|Today/)
+    else assert.match(items[start - 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
+    const expected = width === 390
+      ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '목표', '팀 관리', '추천', '설정']
+      : ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
+    expected.forEach((name, i) => assert.ok(label(items[start + i]).endsWith(name), name))
     assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
-    if (menuButton) await click(menuButton)
+    if (menuButton) {
+      assert.equal(items.length, start + expected.length)
+      assert.doesNotMatch(menu.textContent, /목록|공휴일 표시|멤버 필터/)
+    }
 
-    const profile = find('header button[aria-label="설정 및 프로필"]')
+    const profile = find(`${menuButton ? '#planner-drawer' : 'header'} button[aria-label="설정 및 프로필"]`)
     await click(profile)
     const profileDialog = find('[role="dialog"][aria-label="프로필과 설정"]')
     const openAccount = [...profileDialog.querySelectorAll<HTMLElement>('button')]
@@ -213,6 +219,14 @@ for (const width of [1280, 916, 390]) {
     assert.equal(blocked(find('header')), true)
     assert.equal(blocked(find('main')), true)
 
+    if (menuButton) {
+      const holidays = find('.settings-menu button[aria-label="공휴일 표시"]')
+      const before = holidays.getAttribute('aria-checked')
+      await click(holidays)
+      assert.notEqual(holidays.getAttribute('aria-checked'), before)
+      find('.settings-menu section[aria-label="내 캘린더"]')
+      find('.settings-menu section[aria-label="멤버 필터"]')
+    }
     assert.ok(!settingsMenu.querySelector('a[href^="/demo"]'))
     const practice = find('.settings-menu a[href="/java-practice.html"]')
     assert.equal(practice.getAttribute('target'), '_blank')
@@ -288,8 +302,14 @@ for (const [width, location] of [[1280, '상단'], [390, '모바일 메뉴']] as
     const selectedDay = 'main button[aria-pressed="true"][aria-label*="년 "]'
     const today = find(selectedDay).getAttribute('aria-label')
 
-    if (opener) await click(opener)
-    await click(find(`${opener ? '#planner-drawer' : sidebar} section[aria-label$="미니 캘린더"] button[aria-pressed="false"]`))
+    if (opener) {
+      await click(find('header button[aria-label*="날짜 이동"]'))
+      const selected = find('header dialog [role="listbox"][aria-label="월"] [role="option"][aria-selected="true"]')
+      await click(selected.nextElementSibling as HTMLElement)
+      await click(find('header dialog'))
+    } else {
+      await click(find(`${sidebar} section[aria-label$="미니 캘린더"] button[aria-pressed="false"]`))
+    }
     const date = find(selectedDay).getAttribute('aria-label')
     assert.notEqual(date, today)
     await click(find('header button[aria-label="할 일"]'))
@@ -334,13 +354,26 @@ for (const width of [390, 916, 1440]) {
     await render(width)
     const today = 'main button[aria-current="date"][aria-pressed="true"]'
     const start = find(today).getAttribute('aria-label')
-    const area = width < 768 ? 'main' : 'header'
-    await click(find(`${area} button[aria-label="다음 달"]`))
-    assert.equal(doc.querySelector(today), null)
-    const buttons = [...doc.querySelectorAll<HTMLElement>('header button')].filter(b => b.textContent.trim() === 'Today')
-    const button = buttons.find(b => b.classList.contains(width < 768 ? 'md:hidden' : 'md:inline-flex'))
-    assert.ok(button)
-    await click(button)
+    if (width < 768) {
+      assert.equal(doc.querySelector('main button[aria-label="다음 달"]'), null)
+      assert.ok(find('main button[aria-label="날짜 더보기"]').closest('.hidden.md\\:flex'))
+      const pickMonth = async (step: number) => {
+        await click(find('header button[aria-label*="날짜 이동"]'))
+        const selected = find('header dialog [role="listbox"][aria-label="월"] [role="option"][aria-selected="true"]')
+        await click((step > 0 ? selected.nextElementSibling : selected.previousElementSibling) as HTMLElement)
+        await click(find('header dialog'))
+      }
+      await pickMonth(1)
+      assert.equal(doc.querySelector(today), null)
+      await pickMonth(-1)
+    } else {
+      await click(find('header button[aria-label="다음 달"]'))
+      assert.equal(doc.querySelector(today), null)
+      const buttons = [...doc.querySelectorAll<HTMLElement>('header button')].filter(b => b.textContent.trim() === 'Today')
+      const button = buttons.find(b => b.classList.contains('md:inline-flex'))
+      assert.ok(button)
+      await click(button)
+    }
     assert.equal(find(today).getAttribute('aria-label'), start)
   })
 }
@@ -352,6 +385,16 @@ for (const width of [390, 768, 1440]) {
     assert.equal(doc.querySelectorAll(selected).length, 1)
     const view = find('header button[aria-label="캘린더 보기 방식"]')
     const pick = async (name: string) => {
+      if (width === 390) {
+        await click(find('header button[aria-label="메뉴 열기"]'))
+        const nav = find('#planner-drawer nav[aria-label="캘린더 보기 방식"]')
+        assert.equal(nav.querySelectorAll('[aria-pressed="true"]').length, 1)
+        const row = [...nav.querySelectorAll<HTMLElement>('button')].find(el => el.textContent.includes(name))
+        assert.ok(row)
+        await click(row)
+        assert.ok(blocked(nav))
+        return
+      }
       await click(view)
       const option = [...doc.querySelectorAll<HTMLElement>('header [role="menuitemradio"]')].find(el => el.textContent.includes(name))
       assert.ok(option)
@@ -361,14 +404,35 @@ for (const width of [390, 768, 1440]) {
     const week = 'main [aria-label="주간 시간표"]'
     const first = find(`${week} button[aria-pressed="true"]`).getAttribute('aria-label')
     assert.equal(doc.querySelectorAll(`${week} button[aria-pressed]`).length, 7)
-    const area = width < 768 ? 'main' : 'header'
-    await click(find(`${area} button[aria-label="다음 주"]`))
+    const move = async (label: string, days: number) => {
+      if (width >= 768) return click(find(`header button[aria-label="${label}"]`))
+      await click(find('header button[aria-label*="날짜 이동"]'))
+      const cells = [...doc.querySelectorAll<HTMLElement>('header dialog button[aria-pressed]')]
+      const index = cells.findIndex(b => b.getAttribute('aria-pressed') === 'true')
+      const target = cells[index + days]
+      if (target) return click(target)
+      await click(find(`header dialog button[aria-label="${days > 0 ? '다음' : '이전'} 달"]`))
+      const current = new Date(new URLSearchParams(win.location.search).get(Math.abs(days) === 7 ? 'week' : 'day')!)
+      current.setUTCDate(current.getUTCDate() + days)
+      await click(find(`header dialog button[aria-label^="${current.getUTCMonth() + 1}월 ${current.getUTCDate()}일"]`))
+    }
+    await move('다음 주', 7)
     assert.notEqual(find(`${week} button[aria-pressed="true"]`).getAttribute('aria-label'), first)
-    await click(find(`${area} button[aria-label="이전 주"]`))
+    await move('이전 주', -7)
     assert.equal(find(`${week} button[aria-pressed="true"]`).getAttribute('aria-label'), first)
     await pick('일간')
     assert.equal(doc.querySelector(week), null)
-    assert.equal(doc.querySelectorAll(selected).length, 1)
+    const day = 'main [aria-label="일간 시간표"]'
+    assert.equal(doc.querySelectorAll(`${day} button[aria-pressed]`).length, 1)
+    assert.equal(doc.querySelectorAll(`${day} button[aria-label$="에 일정 추가"]`).length, 24)
+    const initial = find(selected).getAttribute('aria-label')
+    const dayTime = () => Date.parse(new URLSearchParams(win.location.search).get('day')!)
+    const startTime = dayTime()
+    await move('다음 날', 1)
+    assert.equal(dayTime() - startTime, 86_400_000)
+    assert.equal(doc.querySelector(selected), null)
+    await move('이전 날', -1)
+    assert.equal(find(selected).getAttribute('aria-label'), initial)
     await pick('월간')
     assert.equal(doc.querySelectorAll(selected).length, 1)
   })
@@ -405,4 +469,39 @@ test('사용자 아이콘: 취소 시 조회하지 않고, 인증 후 재입장�
   assert.ok(find('.settings-reauth input'))
   assert.equal(doc.querySelector('[aria-label="계정 및 달력 설정"]'), null)
   assert.equal(reads().length, 2)
+})
+
+test('휴대폰 할 일 필터는 설정에서 선택하고 할 일 화면으로 돌아온다', async () => {
+  await render(390)
+  const openMenu = () => click(find('header button[aria-label="메뉴 열기"]'))
+  await openMenu()
+  await click(find('#planner-drawer nav[aria-label="더 보기"] button:first-child'))
+  await openMenu()
+  assert.equal(doc.querySelector('#planner-drawer [aria-label="할 일 목록"]'), null)
+  await click(find(`#planner-drawer ${moreButton}`))
+  find('.settings-menu [aria-label="할 일 목록"]')
+  await click(find('.settings-menu [aria-label="할 일 보기"] button:last-child'))
+  assert.equal(doc.querySelector('.settings-menu'), null)
+  assert.equal(find('header button[aria-label="할 일"]').getAttribute('aria-pressed'), 'true')
+})
+
+test('휴대폰 검색은 입력란에 초점을 두고 검색어를 입력한 뒤에만 결과를 표시한다', async () => {
+  await render(390)
+  const opener = find('header button[aria-label="일정 및 할 일 검색"]')
+  await click(opener)
+  const input = find('input[type="search"]')
+  assert.equal(input.getAttribute('placeholder'), 'Search')
+  assert.ok(doc.activeElement === input)
+  const filters = 'select[aria-label="검색 기간"]'
+  assert.equal(doc.querySelector(filters), null)
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(input, '회의')
+    input.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
+  })
+  find(filters)
+  await click(find('button[aria-label="검색어 지우기"]'))
+  assert.equal(doc.querySelector(filters), null)
+  assert.ok(doc.activeElement === input)
+  await click(find('button[aria-label="검색 닫기"]'))
+  assert.equal(doc.querySelector('input[type="search"]'), null)
 })

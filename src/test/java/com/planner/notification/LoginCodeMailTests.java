@@ -13,8 +13,9 @@ class LoginCodeMailTests {
         String html = ReminderMailer.loginCodeHtml("012345");
         assertThat(html).contains("<!DOCTYPE html>", "lang=\"ko\"", "viewport", "#F4F7F6", "#006C47",
                 "#2B5B78", "border-radius:24px", "font-size:36px", "012345", "10분", "최대 5회",
-                "누구에게도 알려 주지 마세요", "본인이 요청하지 않았다면");
-        assertThat(html).doesNotContain("http://", "https://", "<img", "<script");
+                "누구에게도 알려 주지 마세요", "본인이 요청하지 않았다면",
+                "src=\"cid:" + ReminderMailer.ICON_CID + "\"", "alt=\"pentask\"", "width=\"32\"", "height=\"32\"");
+        assertThat(html).doesNotContain(">p</td>", "http://", "https://", "<script");
         String unsafe = ReminderMailer.loginCodeHtml("<script>\"&");
         assertThat(unsafe).doesNotContain("<script>").contains("&lt;script&gt;&quot;&amp;");
     }

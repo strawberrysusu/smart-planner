@@ -41,10 +41,11 @@ async function render(selected: number, showHolidays = true) {
   )))
 }
 
-function checkMarkers(today: number, selected: number, { inDayWeek = true, showHolidays = true } = {}) {
+function checkMarkers(today: number, selected: number, { showHolidays = true } = {}) {
   for (const view of ['aside', 'section']) {
     const buttons = [...doc.querySelectorAll(`main > ${view} button[aria-pressed][aria-label*="월 "]`)]
-    const current = view === 'aside' || inDayWeek ? today : null
+    if (view === 'section') assert.equal(buttons.length, 1)
+    const current = view === 'aside' || selected === today ? today : null
     assert.equal(buttons.filter(b => b.hasAttribute('aria-current')).length, current === null ? 0 : 1)
     assert.equal(buttons.filter(b => b.getAttribute('aria-pressed') === 'true').length, 1)
     for (const button of buttons) {
@@ -80,7 +81,7 @@ test('서울 12일에서 13일 자정: 선택한 토요일은 테두리만, 새 
   checkMarkers(12, 12)
   await act(async () => mock.timers.tick(1))
   assert.equal(new Date().getDate(), 12)
-  checkMarkers(13, 12, { inDayWeek: false })
+  checkMarkers(13, 12)
   await render(14)
   checkMarkers(13, 14)
   await render(13)

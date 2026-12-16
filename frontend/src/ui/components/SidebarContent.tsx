@@ -1,29 +1,22 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
-import { getCalendarDay, dateToneClass } from '../../holidayStore';
-import { useSettingsPreferences } from '../../settingsPreferences';
+import { VIEW_LABELS } from '../data/calendarViews';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
-import { useCalendarToday } from './useSeoulClock';
-import { type AppSection, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
-import { formatMonthDay, formatSpoonCount, formatYearMonth, getMonthGridDates, getWeekdayLabels, weekdayClass, getWeekDates, parseIsoDate } from '../utils/calendarUtils';
-import { lunarDisplay } from '../../lunarCalendar';
+import { type AppSection, type ViewMode, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
+import { formatMonthDay, formatSpoonCount } from '../utils/calendarUtils';
 import { isArchived } from '../utils/taskArchive';
+import { MiniCalendar } from './MiniCalendar';
 import { PentaskHomeButton } from './PentaskLogo';
 import { tr } from '../../i18n';
 
-interface SidebarContentProps {
+interface SidebarOptionsProps {
   activeSection: AppSection;
-  onHome: () => void;
   selectedDate: string;
-  onSelectDate: (iso: string, lunar?: string) => void;
-  events: CalendarEvent[];
-  onSelectEvent: (event: CalendarEvent) => void;
   activeCalendars: Record<Exclude<CalendarCategory, 'holiday'>, boolean>;
   onToggleCalendar: (calId: Exclude<CalendarCategory, 'holiday'>) => void;
   activeMembers: Record<MemberId, boolean>;
   onToggleMember: (memberId: MemberId) => void;
   onResetMembers: () => void;
-  onCreateEvent: () => void;
   onAddRecoveryTime: () => void;
   focusCountBeforeThu: number;
   walkAdded: boolean;
@@ -31,8 +24,6 @@ interface SidebarContentProps {
   taskLists: TaskList[];
   activeListFilter: 'all' | 'starred' | string;
   onChangeListFilter: (filter: 'all' | 'starred' | string) => void;
-  onCreateTask: () => void;
-  onSelectTask: (task: TaskItem) => void;
   showHolidays: boolean;
   onToggleHolidays: () => void;
   showCalendarList?: boolean;
@@ -41,21 +32,38 @@ interface SidebarContentProps {
   categories?: CalendarCategoryConfig[];
   members?: MemberConfig[];
   calendarScope?: 'personal' | 'team';
-  teamName?: string | null;
-  onChangeScope?: (scope: 'personal' | 'team') => void;
-  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'settings') => void;
   showMyEvents?: boolean;
   showTeamEvents?: boolean;
   myEventCount?: number;
   teamEventCount?: number;
   onToggleMyEvents?: () => void;
   onToggleTeamEvents?: () => void;
+  onDone?: () => void;
+}
+
+interface SidebarContentProps extends SidebarOptionsProps {
+  onHome: () => void;
+  onSelectDate: (iso: string, lunar?: string) => void;
+  events: CalendarEvent[];
+  onSelectEvent: (event: CalendarEvent) => void;
+  onCreateEvent: () => void;
+  onCreateTask: () => void;
+  onSelectTask: (task: TaskItem) => void;
+  teamName?: string | null;
+  onChangeScope?: (scope: 'personal' | 'team') => void;
+  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'settings') => void;
   onCloseDrawer?: () => void;
   drawerCloseButton?: React.Ref<HTMLButtonElement>;
+  mobileNavigation?: {
+    viewMode: ViewMode;
+    selectView: (view: ViewMode) => void;
+    selectTasks: () => void;
+    nickname: string;
+    openProfile: () => void;
+  };
   isDrawer?: boolean;
 }
 
-// 공휴일 표시와 라벨 보기가 함께 쓰는 한 줄이에요. children은 이름 앞의 색 표시예요.
 function SwitchRow({ checked, label, onToggle, children }: { checked: boolean; label: string; onToggle?: () => void; children: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2">
@@ -81,98 +89,24 @@ function SwitchRow({ checked, label, onToggle, children }: { checked: boolean; l
   );
 }
 
-export const SidebarContent: React.FC<SidebarContentProps> = ({
-  activeSection,
-  onHome,
-  selectedDate,
-  onSelectDate,
-  activeCalendars,
-  onToggleCalendar,
-  activeMembers,
-  onToggleMember,
-  onResetMembers,
-  onCreateEvent,
-  onAddRecoveryTime,
-  focusCountBeforeThu,
-  walkAdded,
-  tasks,
-  taskLists,
-  activeListFilter,
-  onChangeListFilter,
-  onCreateTask,
-  showHolidays,
-  onToggleHolidays,
-  showCalendarList = true,
-  onToggleCalendarList,
-  hideDDay = false,
-  categories = CALENDAR_CATEGORIES,
-  members = MEMBER_CONFIGS,
-  calendarScope = 'personal',
-  teamName = null,
-  onChangeScope,
-  onOpenPanel,
-  showMyEvents = true,
-  showTeamEvents = true,
-  myEventCount = 0,
-  teamEventCount = 0,
-  onToggleMyEvents,
-  onToggleTeamEvents,
-  onCloseDrawer,
-  drawerCloseButton,
-  isDrawer = false,
-}) => {
-  const { preferences } = useSettingsPreferences();
-  const { saturdayBlue, lunarCalendar: showLunar, language } = preferences;
-  const [lunarPreview, setLunarPreview] = useState<string | null>(null);
-  if (!showLunar && lunarPreview) setLunarPreview(null);
-  const summaryDate = lunarPreview ?? selectedDate;
-  const summaryLunar = showLunar ? lunarDisplay(summaryDate, language) : null;
-  const clearPreview = () => setLunarPreview(null);
-  const today = useCalendarToday();
+export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
+  const {
+    activeSection, selectedDate, showHolidays, calendarScope = 'personal',
+    onHome,
+    onSelectDate,
+    onCreateEvent,
+    onCreateTask,
+    teamName = null,
+    onChangeScope,
+    onOpenPanel,
+    onCloseDrawer,
+    drawerCloseButton,
+    mobileNavigation,
+    isDrawer = false,
+  } = props;
   const selectCalendar = (scope: 'personal' | 'team') => {
     onChangeScope?.(scope);
     onCloseDrawer?.();
-  };
-  const [preview, setPreview] = useState<{ from: string; anchor: string } | null>(null);
-  if (preview && preview.from !== selectedDate) setPreview(null);
-  const miniMonthAnchor = preview?.anchor ?? selectedDate;
-
-  const activeCalendarCount = useMemo(
-    () => categories.filter((c) => activeCalendars[c.id]).length,
-    [activeCalendars, categories]
-  );
-
-  const activeMemberCount = useMemo(
-    () => members.filter((m) => activeMembers[m.id]).length,
-    [activeMembers, members]
-  );
-
-  const humanMembers = useMemo(() => members.filter((m) => !m.isVirtual), [members]);
-  const virtualMembers = useMemo(() => members.filter((m) => m.isVirtual), [members]);
-
-  const taskSummary = useMemo(() => {
-    const counted = tasks.filter((t) => !(typeof t.archivedAt === 'number' && t.archivedAt > 0) || t.completed);
-    const total = counted.length;
-    const completed = counted.filter((t) => t.completed).length;
-    const starred = counted.filter((t) => t.starred && !t.completed).length;
-    const remainingDrain = counted
-      .filter((t) => !t.completed && t.spoons > 0)
-      .reduce((acc, t) => acc + t.spoons, 0);
-    return { total, completed, starred, remainingDrain, remainingCount: total - completed };
-  }, [tasks]);
-
-  const weekStartsOn = preferences.weekStartsOn;
-  const anchorDate = parseIsoDate(miniMonthAnchor);
-  const miniYear = anchorDate.getFullYear();
-  const miniMonth = anchorDate.getMonth();
-  const monthCells = getMonthGridDates(miniYear, miniMonth, weekStartsOn);
-  const activeWeekSet = new Set(getWeekDates(selectedDate, weekStartsOn));
-
-  const shiftMiniMonth = (delta: number) => {
-    const d = new Date(miniYear, miniMonth + delta, 1);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    setPreview({ from: selectedDate, anchor: `${y}-${m}-01` });
   };
 
   return (
@@ -196,112 +130,68 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
         </div>
       )}
 
-      <div className="planner-sidebar-create flex flex-col gap-gutter-sm shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            if (activeSection === 'tasks') {
-              onCreateTask();
-            } else {
-              onCreateEvent();
-            }
-            onCloseDrawer?.();
-          }}
-          className="group w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs min-h-[38px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-xs hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover hover:shadow-sm hover:-translate-y-[0.5px] active:scale-[0.97] active:translate-y-0 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] font-label text-label-md whitespace-nowrap cursor-pointer"
-        >
-          <span
-            className="material-symbols-outlined text-[18px] transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] group-hover:scale-110"
-            aria-hidden="true"
-          >
-            {activeSection === 'tasks' ? 'add_task' : 'add'}
-          </span>
-          <span>{activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}</span>
-        </button>
-      </div>
-
-      {activeSection === 'calendar' && (
-        <section aria-label={tr('{0} 미니 캘린더', formatYearMonth(miniMonthAnchor))} className="flex flex-col gap-gutter-xs shrink-0">
-          <div className="flex items-center justify-between px-gutter-xs">
-            <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
-              {formatYearMonth(miniMonthAnchor)}
-            </h2>
-            <div className="flex items-center gap-gutter-xs">
-              {[-1, 1].map(delta => (
-                <button key={delta} type="button" onClick={() => shiftMiniMonth(delta)}
-                  aria-label={delta < 0 ? tr('이전 달') : tr('다음 달')}
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    {delta < 0 ? 'chevron_left' : 'chevron_right'}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-7 gap-y-0.5 text-center">
-            {getWeekdayLabels(weekStartsOn, true).map((day, idx) => (
-              <span key={`${day}-${idx}`} className={`font-label text-label-sm py-0.5 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
-                {day}
-              </span>
-            ))}
-
-            {monthCells.map((cell, idx) => {
-              const isSelected = cell.iso === selectedDate;
-              const isToday = cell.iso === today;
-              const inActiveWeek = activeWeekSet.has(cell.iso);
-              const colIdx = idx % 7;
-              const day = getCalendarDay(cell.iso, showHolidays);
-              const { holiday } = day;
-              const lunar = showLunar ? lunarDisplay(cell.iso, language) : null;
-              const previewDate = lunar ? () => setLunarPreview(cell.iso) : undefined;
-              const dateLabel = [formatMonthDay(cell.iso), lunar?.fullLabel, holiday].filter(Boolean).join(', ');
-              const toneClass = dateToneClass(day, saturdayBlue, isToday);
-
-              let weekBg = '';
-              if (inActiveWeek) {
-                weekBg = 'bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80';
-                if (colIdx === 0) weekBg += ' rounded-l-full';
-                if (colIdx === 6) weekBg += ' rounded-r-full';
+      {(!mobileNavigation || activeSection === 'tasks') && (
+        <div className="planner-sidebar-create flex flex-col gap-gutter-sm shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (activeSection === 'tasks') {
+                onCreateTask();
+              } else {
+                onCreateEvent();
               }
+              onCloseDrawer?.();
+            }}
+            className="group w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs min-h-[38px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-xs hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover hover:shadow-sm hover:-translate-y-[0.5px] active:scale-[0.97] active:translate-y-0 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] font-label text-label-md whitespace-nowrap cursor-pointer"
+          >
+            <span
+              className="material-symbols-outlined text-[18px] transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] group-hover:scale-110"
+              aria-hidden="true"
+            >
+              {activeSection === 'tasks' ? 'add_task' : 'add'}
+            </span>
+            <span>{activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}</span>
+          </button>
+        </div>
+      )}
 
-              return (
-                <div key={cell.iso} className={`flex flex-col items-center justify-center ${showLunar ? 'pt-0.5 pb-2' : 'py-0.5'} ${weekBg}`}>
-                  <button
-                    type="button"
-                    data-lunar-mark={lunar?.mark}
-                    onMouseEnter={previewDate} onMouseLeave={clearPreview}
-                    onFocus={previewDate} onBlur={clearPreview}
-                    onClick={() => {
-                      clearPreview();
-                      onSelectDate(cell.iso, lunar?.fullLabel);
-                      onCloseDrawer?.();
-                    }}
-                    aria-label={dateLabel}
-                    title={holiday || lunar ? dateLabel : undefined}
-                    aria-pressed={isSelected}
-                    aria-current={isToday ? 'date' : undefined}
-                    className={`relative w-7 h-7 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
-                      isToday
-                        ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-semibold'
-                        : cell.inMonth
-                          ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                          : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                    } ${toneClass} ${
-                      isSelected && !isToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
-                    } ${toneClass && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
-                  >
-                    {cell.dayNum}
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-          {summaryLunar && (
-            <div data-lunar-summary={summaryDate} role="status" className="text-center">
-              {formatMonthDay(summaryDate)} · {summaryLunar.fullLabel}
-            </div>
-          )}
-        </section>
+      {!mobileNavigation && activeSection === 'calendar' && (
+        <MiniCalendar selectedDate={selectedDate} showHolidays={showHolidays}
+          onSelectDate={(date, lunar) => { onSelectDate(date, lunar); onCloseDrawer?.(); }} />
+      )}
+
+      {mobileNavigation && (
+        <nav aria-label={tr('캘린더 보기 방식')} className="md:hidden shrink-0 border-b border-light-outline-variant dark:border-dark-outline-variant pb-2">
+          {(['schedule', 'day', '2day', '3day', 'week', 'month'] as const).map(mode => {
+            const selected = activeSection === 'calendar' && mobileNavigation.viewMode === mode;
+            const { label, icon } = VIEW_LABELS[mode];
+            return (
+              <button key={mode} type="button" aria-pressed={selected}
+                onClick={() => {
+                  mobileNavigation.selectView(mode);
+                  onCloseDrawer?.();
+                }}
+                className={`flex w-full min-h-12 items-center gap-5 rounded-full px-4 text-left text-base transition-colors ${
+                  selected
+                    ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft font-semibold'
+                    : 'hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                }`}>
+                <span aria-hidden="true" className={`material-symbols-outlined text-[22px] ${mode === '2day' ? 'rotate-90' : ''}`}>{icon}</span>
+                {tr(label)}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {mobileNavigation && (
+        <button type="button" aria-label={tr('설정 및 프로필')} onClick={mobileNavigation.openProfile}
+          className="flex min-h-12 shrink-0 items-center gap-4 px-3 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary">
+            {mobileNavigation.nickname.slice(0, 1) || tr('나')}
+          </span>
+          <span className="truncate font-semibold">{mobileNavigation.nickname}</span>
+        </button>
       )}
 
       <div className="flex flex-col gap-1 shrink-0">
@@ -346,7 +236,15 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
 
       <div key={activeSection} className="planner-sidebar-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-gutter-md pr-0.5">
         {onOpenPanel && (
-          <nav aria-label={tr('더 보기')} className="grid grid-cols-2 gap-1 shrink-0">
+          <nav aria-label={tr('더 보기')} className="grid grid-cols-1 md:grid-cols-2 gap-1 shrink-0">
+            {mobileNavigation && (
+              <button type="button" aria-pressed={activeSection === 'tasks'}
+                className="flex min-h-12 items-center gap-5 rounded-full px-4 text-base hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-pressed:bg-light-primary-soft dark:aria-pressed:bg-dark-primary-soft"
+                onClick={() => { mobileNavigation.selectTasks(); onCloseDrawer?.(); }}>
+                <span className="material-symbols-outlined text-[22px]" aria-hidden="true">task_alt</span>
+                {tr('할 일')}
+              </button>
+            )}
             {(
               [
                 ['goals', tr('목표'), 'flag'],
@@ -362,9 +260,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   onOpenPanel(panel);
                   onCloseDrawer?.();
                 }}
-                className="w-full px-2.5 min-h-10 rounded-md flex items-center gap-2 bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+                className="w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-base md:px-2.5 md:min-h-10 md:rounded-md md:gap-2 md:bg-light-surface-container md:dark:bg-dark-surface-container font-body md:text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
               >
-                <span className="material-symbols-outlined text-[17px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                <span className="material-symbols-outlined text-[22px] md:text-[17px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
                   {icon}
                 </span>
                 {label}
@@ -373,6 +271,69 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
           </nav>
         )}
 
+        {!mobileNavigation && <SidebarOptions {...props} onDone={onCloseDrawer} />}
+      </div>
+    </div>
+  );
+};
+
+export function SidebarOptions({
+  activeSection,
+  selectedDate,
+  activeCalendars,
+  onToggleCalendar,
+  activeMembers,
+  onToggleMember,
+  onResetMembers,
+  onAddRecoveryTime,
+  focusCountBeforeThu,
+  walkAdded,
+  tasks,
+  taskLists,
+  activeListFilter,
+  onChangeListFilter,
+  showHolidays,
+  onToggleHolidays,
+  showCalendarList = true,
+  onToggleCalendarList,
+  hideDDay = false,
+  categories = CALENDAR_CATEGORIES,
+  members = MEMBER_CONFIGS,
+  calendarScope = 'personal',
+  showMyEvents = true,
+  showTeamEvents = true,
+  myEventCount = 0,
+  teamEventCount = 0,
+  onToggleMyEvents,
+  onToggleTeamEvents,
+  onDone,
+}: SidebarOptionsProps) {
+  const activeCalendarCount = useMemo(
+    () => categories.filter((c) => activeCalendars[c.id]).length,
+    [activeCalendars, categories]
+  );
+
+  const activeMemberCount = useMemo(
+    () => members.filter((m) => activeMembers[m.id]).length,
+    [activeMembers, members]
+  );
+
+  const humanMembers = useMemo(() => members.filter((m) => !m.isVirtual), [members]);
+  const virtualMembers = useMemo(() => members.filter((m) => m.isVirtual), [members]);
+
+  const taskSummary = useMemo(() => {
+    const counted = tasks.filter((t) => !(typeof t.archivedAt === 'number' && t.archivedAt > 0) || t.completed);
+    const total = counted.length;
+    const completed = counted.filter((t) => t.completed).length;
+    const starred = counted.filter((t) => t.starred && !t.completed).length;
+    const remainingDrain = counted
+      .filter((t) => !t.completed && t.spoons > 0)
+      .reduce((acc, t) => acc + t.spoons, 0);
+    return { total, completed, starred, remainingDrain, remainingCount: total - completed };
+  }, [tasks]);
+
+  return (
+    <>
         {activeSection === 'tasks' ? (
           <div key="sidebar-tasks" className="flex flex-col gap-gutter-md shrink-0 animate-view-enter">
             <section aria-label={tr('할 일 보기')} className="flex flex-col gap-1">
@@ -380,7 +341,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 type="button"
                 onClick={() => {
                   onChangeListFilter('all');
-                  onCloseDrawer?.();
+                  onDone?.();
                 }}
                 className={`w-full px-3 py-2 rounded-full flex items-center justify-between text-left transition-colors ${
                   activeListFilter === 'all'
@@ -403,7 +364,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                 type="button"
                 onClick={() => {
                   onChangeListFilter('starred');
-                  onCloseDrawer?.();
+                  onDone?.();
                 }}
                 className={`w-full px-3 py-2 rounded-full flex items-center justify-between text-left transition-colors ${
                   activeListFilter === 'starred'
@@ -455,7 +416,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                       type="button"
                       onClick={() => {
                         onChangeListFilter(list.id);
-                        onCloseDrawer?.();
+                        onDone?.();
                       }}
                       className={`w-full px-2.5 py-2 rounded-md text-left flex flex-col gap-1.5 transition-colors border ${
                         active
@@ -769,7 +730,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
                   title={tr('{0} 오후 3:30 ~ 3:50 산책', formatMonthDay(selectedDate))}
                   onClick={() => {
                     onAddRecoveryTime();
-                    onCloseDrawer?.();
+                    onDone?.();
                   }}
                   className="w-full disabled:opacity-60 disabled:cursor-default inline-flex items-center justify-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary transition-colors duration-state-change font-label text-label-md whitespace-nowrap"
                 >
@@ -782,7 +743,6 @@ export const SidebarContent: React.FC<SidebarContentProps> = ({
             </article>
           </div>
         )}
-      </div>
-    </div>
+    </>
   );
-};
+}
