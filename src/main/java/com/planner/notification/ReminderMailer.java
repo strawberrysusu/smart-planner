@@ -1,5 +1,7 @@
 package com.planner.notification;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.List;
 
@@ -14,12 +16,14 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Component;
 
+import jakarta.activation.DataHandler;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.util.ByteArrayDataSource;
 
 @Component
 public class ReminderMailer {
@@ -27,12 +31,23 @@ public class ReminderMailer {
     private final ObjectProvider<JavaMailSender> mailSender;
     private static final Logger log = LoggerFactory.getLogger(ReminderMailer.class);
     private static final int OUTBOX_LIMIT = 50;
+    public static final String ICON_CID = "pentask-icon";
+    private static final byte[] ICON_PNG = loadIcon();
     private final boolean enabled;
     private final String from;
     private final boolean outboxEnabled;
     private final ArrayDeque<OutboxMail> outbox = new ArrayDeque<>();
 
     public record OutboxMail(long sentAt, String kind, String to, String subject, String text, String html, String code) {}
+
+    private static byte[] loadIcon() {
+        try (InputStream input = ReminderMailer.class.getResourceAsStream("/email/pentask-icon.png")) {
+            if (input == null) throw new IllegalStateException("pentask email icon is missing");
+            return input.readAllBytes();
+        } catch (IOException failed) {
+            throw new IllegalStateException(failed);
+        }
+    }
 
     public ReminderMailer(ObjectProvider<JavaMailSender> mailSender,
             @Value("${planner.mail.enabled:false}") boolean enabled,
@@ -154,8 +169,9 @@ public class ReminderMailer {
                 + "style=\"max-width:520px;background:#FFFFFF;border:1px solid #DFE7E4;border-radius:24px;"
                 + "box-shadow:0 10px 36px rgba(19,56,41,0.04);\"><tr><td style=\"padding:36px 32px 28px;\">"
                 + "<table role=\"presentation\" cellspacing=\"0\" cellpadding=\"0\" border=\"0\"><tr>"
-                + "<td width=\"32\" height=\"32\" align=\"center\" style=\"width:32px;height:32px;background:#006C47;"
-                + "border-radius:10px;color:#FFFFFF;font-size:18px;font-weight:700;line-height:32px;\">p</td>"
+                + "<td width=\"32\" height=\"32\" style=\"width:32px;height:32px;\">"
+                + "<img src=\"cid:" + ICON_CID + "\" width=\"32\" height=\"32\" alt=\"pentask\" "
+                + "style=\"display:block;width:32px;height:32px;border:0;border-radius:8px;\"></td>"
                 + "<td style=\"padding-left:9px;color:#192423;font-size:22px;font-weight:600;letter-spacing:-0.2px;\">pentask</td>"
                 + "</tr></table>"
                 + "<h1 style=\"margin:28px 0 10px;color:#192423;font-size:28px;line-height:1.25;font-weight:700;"
@@ -205,7 +221,19 @@ public class ReminderMailer {
             MimeMultipart alternative = new MimeMultipart("alternative");
             alternative.addBodyPart(textPart);
             alternative.addBodyPart(htmlPart);
-            message.setContent(alternative);
+            MimeBodyPart alternativePart = new MimeBodyPart();
+            alternativePart.setContent(alternative);
+
+            MimeBodyPart iconPart = new MimeBodyPart();
+            iconPart.setDataHandler(new DataHandler(new ByteArrayDataSource(ICON_PNG, "image/png")));
+            iconPart.setContentID("<" + ICON_CID + ">");
+            iconPart.setDisposition(MimeBodyPart.INLINE);
+            iconPart.setFileName("pentask-icon.png");
+
+            MimeMultipart related = new MimeMultipart("related");
+            related.addBodyPart(alternativePart);
+            related.addBodyPart(iconPart);
+            message.setContent(related);
             message.saveChanges();
             sender.send(message);
         } catch (MessagingException failed) {

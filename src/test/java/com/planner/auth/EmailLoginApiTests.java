@@ -34,11 +34,13 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.planner.notification.ReminderMailer;
 import com.planner.user.UserRepository;
 
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.internet.MimeUtility;
 
@@ -102,7 +104,17 @@ class EmailLoginApiTests {
     private MimeMultipart multipart() throws Exception {
         assertThat(sender.last).isNotNull();
         assertThat(sender.last.getContent()).isInstanceOf(MimeMultipart.class);
-        MimeMultipart parts = (MimeMultipart) sender.last.getContent();
+        MimeMultipart related = (MimeMultipart) sender.last.getContent();
+        assertThat(related.getContentType()).startsWith("multipart/related");
+        assertThat(related.getCount()).isEqualTo(2);
+        assertThat(related.getBodyPart(0).getContentType()).startsWith("multipart/alternative");
+        assertThat(related.getBodyPart(1).getContentType()).startsWith("image/png");
+        assertThat(((MimeBodyPart) related.getBodyPart(1)).getContentID()).contains(ReminderMailer.ICON_CID);
+        assertThat(String.valueOf(related.getBodyPart(1).getDisposition())).isEqualToIgnoringCase("inline");
+        byte[] icon = related.getBodyPart(1).getInputStream().readAllBytes();
+        assertThat(icon).isEqualTo(java.nio.file.Files.readAllBytes(
+                java.nio.file.Path.of("src/main/resources/email/pentask-icon.png")));
+        MimeMultipart parts = (MimeMultipart) related.getBodyPart(0).getContent();
         assertThat(parts.getCount()).isEqualTo(2);
         assertThat(parts.getBodyPart(0).getContentType()).startsWith("text/plain");
         assertThat(parts.getBodyPart(1).getContentType()).startsWith("text/html");
@@ -144,8 +156,9 @@ class EmailLoginApiTests {
         String code = code();
         assertThat(textPart()).contains("10분").contains("인증번호를 알려 주지 마세요");
         assertThat(htmlPart()).contains("<!DOCTYPE html>", "<html lang=\"ko\">", "background:#F4F7F6",
-                "border-radius:24px", "font-size:36px", "letter-spacing:10px", code, "10분", "최대 5회")
-                .doesNotContain("알림을 꺼", "<script");
+                "border-radius:24px", "font-size:36px", "letter-spacing:10px", code, "10분", "최대 5회",
+                "src=\"cid:" + ReminderMailer.ICON_CID + "\"", "alt=\"pentask\"")
+                .doesNotContain("알림을 꺼", "<script", ">p</td>");
         for (String local : new String[]{"known-login", "missing-login"}) {
             submit(BASE + "request", "{\"email\":\"" + local + "@example.com\"}")
                     .andExpect(status().isTooManyRequests());
