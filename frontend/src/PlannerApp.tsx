@@ -25,7 +25,8 @@ import { MonthView } from './ui/components/MonthView'
 import { SearchModal } from './ui/components/SearchModal'
 import { SidebarContent, SidebarOptions } from './ui/components/SidebarContent'
 import { TopBar } from './ui/components/TopBar'
-import { openPlannerStore, initialPlanner, LocalChangeConflict, type KeyResponse, type PlannerStore } from './plannerStorage'
+import { openPlannerStore, initialPlanner, type KeyResponse, type PlannerStore } from './plannerStorage'
+import { useMemoAutosave } from './useMemoAutosave'
 import { SEED_TASK_LISTS, showTask, showTaskList } from './ui/data/seedTasks'
 import { labelOn, makeEvent, teamCategories, teamEvents } from './ui/data/serverEvents'
 import {
@@ -122,8 +123,6 @@ function LoadPlanner(props: Props) {
 
 function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Props & { store: PlannerStore | null }) {
   const [initial] = useState(() => store?.initial ?? initialPlanner())
-  const [saveError, setSaveError] = useState('')
-  const localSavePending = useRef(false)
   const [{ id: selectedEventId, fromSearch }, setEventSelection] = useState<{ id: string | null; fromSearch: boolean }>({ id: null, fromSearch: false })
   const setSelectedEventId = (id: string | null, fromSearch = false) => setEventSelection({ id, fromSearch })
   const [teamReloadKey, setTeamReloadKey] = useState(0)
@@ -268,7 +267,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }, [holidayYear, showHolidays])
   const [hideDDay, setHideDDay] = useState<boolean>(() => Boolean(initial.hideDDay))
   const [hideCalendarList, setHideCalendarList] = useState(() => Boolean(initial.hideCalendarList))
-  const [pinnedMemo, setPinnedMemo] = useState(initial.pinnedMemo)
 
   const month = selectedDate.slice(0, 7)
   const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
@@ -339,15 +337,21 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     taskLists: tasksReady ? taskLists : initial.taskLists,
     ...(pendingTaskUpload && { pendingTaskUpload }),
     ...(seenTaskDeadlines.length && { seenTaskDeadlines }),
-    pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
+    walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
     ...(hideCalendarList && { hideCalendarList }),
   }), [initial, tasksReady, taskLists, tasks, pendingTaskUpload, seenTaskDeadlines,
-    walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay, hideCalendarList])
+    walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList])
 
-  const prepareUpload = useEffectEvent(async (target: PlannerStore) => {
+  const { pinnedMemo, memoStatus, onSavePinnedMemo, onRetryMemo, save, saveFailure, localSavePending } =
+    useMemoAutosave(store, localPlanner, activeSection === 'calendar' && rightPanelOpen && !selectedEventId)
+  const saveError = saveFailure === 'conflict'
+    ? tr('다른 탭에서 자료가 바뀌어 이 탭의 변경을 저장하지 못했어요. 필요한 내용을 복사한 뒤 새로고침해 주세요.')
+    : saveFailure ? tr('이 기기에 할 일·고정 메모·보기 설정을 저장하지 못했어요. 창을 닫기 전에 필요한 내용을 복사해 주세요.') : ''
+
+  const prepareUpload = useEffectEvent(async () => {
     setPendingTaskUpload(true)
     // 첫 POST 전에 복구 상태부터 저장해야 목록만 올라간 채 탭이 닫혀도 이어서 보낼 수 있다.
-    await target.save({ ...localPlanner, pendingTaskUpload: true })
+    return save({ ...localPlanner, pendingTaskUpload: true })
   })
 
   useEffect(() => {
@@ -374,9 +378,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         const lists = initial.taskLists.filter(list => !listIds.has(list.id))
         const items = initial.tasks.filter(task => !taskIds.has(task.id))
         if (lists.length || items.length) {
-          try {
-            await prepareUpload(store)
-          } catch {
+          if (!await prepareUpload()) {
             if (!cancelled) restoreBackup()
             return
           }
@@ -435,22 +437,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       cancelled = true
     }
   }, [scope, month, reloadKey, team])
-
-  useEffect(() => {
-    if (!store) return
-    let cancelled = false
-    localSavePending.current = true
-    store.save(localPlanner)
-      .then(() => { if (!cancelled) setSaveError('') })
-      .catch((error) => {
-        if (cancelled) return
-        setSaveError(error instanceof LocalChangeConflict
-          ? tr('다른 탭에서 자료가 바뀌어 이 탭의 변경을 저장하지 못했어요. 필요한 내용을 복사한 뒤 새로고침해 주세요.')
-          : tr('이 기기에 할 일·고정 메모·보기 설정을 저장하지 못했어요. 창을 닫기 전에 필요한 내용을 복사해 주세요.'))
-      })
-      .finally(() => { if (!cancelled) localSavePending.current = false })
-    return () => { cancelled = true }
-  }, [store, localPlanner])
 
   const overdueArchiveDay = useRef('')
   useEffect(() => {
@@ -699,6 +685,15 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setShowMyEvents(true)
       setShowTeamEvents(true)
     }
+  }
+
+  const handleLogout = () => {
+    if (memoStatus === 'saving' || (memoStatus === 'failed' && localSavePending.current)) {
+      setToastMessage(tr('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.'))
+      return
+    }
+    if (memoStatus === 'failed' && !window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
+    return onLogout()
   }
 
   const handleHome = () => {
@@ -1779,10 +1774,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onDeleteEvent={handleDeleteEvent}
             onManageRepeat={scope === 'personal' ? () => openPanel('tools') : undefined}
             pinnedMemo={pinnedMemo}
-            onSavePinnedMemo={(memo) => {
-              setPinnedMemo(memo)
-              setToastMessage(memo ? tr('고정 메모를 수정했어요.') : tr('고정 메모를 지웠어요.'))
-            }}
+            onSavePinnedMemo={onSavePinnedMemo}
+            memoStatus={memoStatus}
+            onRetryMemo={store ? onRetryMemo : undefined}
             categories={scope === 'personal' ? categories.filter((c) => c.id !== 'none') : []}
             dayLabels={scope === 'personal' ? choices.dayLabels : []}
             dayLabelId={dayLabelId}
@@ -1935,7 +1929,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         categories={categories.filter((c) => c.id !== 'none')}
         onOpenPanel={openFeaturePanel}
         onOpenSettings={openSettings}
-        onLogout={onLogout}
+        onLogout={handleLogout}
       />
       </Suspense>}
 
@@ -1946,7 +1940,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             initialView="account"
             onMeChange={onMeChange}
             onBack={closeSettings}
-            onLogout={onLogout}
+            onLogout={handleLogout}
             vocaUrl={vocaLink}
           />
         </Suspense>
@@ -1997,7 +1991,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 }}
                 onMeChange={onMeChange}
                 onBack={closeFeaturePanel}
-                onLogout={onLogout}
+                onLogout={handleLogout}
                 vocaUrl={vocaLink}
               />
             )}

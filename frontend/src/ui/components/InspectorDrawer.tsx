@@ -1,11 +1,11 @@
 import { eventZone, storageZone } from '../utils/calendarTimeZone';
 
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import type { DayLabel } from '../../types';
-import { labelTheme } from '../data/calendarConfig';
+import { DayLabelPicker } from './DayLabelPicker';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
-import { OtherLabelEditor } from './OtherLabelEditor';
+import { ScheduleSplit, type PinnedMemoProps } from './ScheduleSplit';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary, type TaskItem } from '../types/calendar';
 import { recoveryTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
@@ -27,7 +27,7 @@ export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEv
   </section>;
 }
 
-interface InspectorDrawerProps {
+interface InspectorDrawerProps extends PinnedMemoProps {
   selectedDate: string;
   dayEvents: CalendarEvent[];
   tasks?: TaskItem[];
@@ -48,8 +48,6 @@ interface InspectorDrawerProps {
   onEditEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
   onManageRepeat?: () => void;
-  pinnedMemo: string;
-  onSavePinnedMemo: (memo: string) => void;
   categories?: CalendarCategoryConfig[];
   dayLabelId?: string | null;
   dayLabels?: DayLabel[];
@@ -62,69 +60,6 @@ interface InspectorDrawerProps {
     avatarText?: string;
     badgeClass: string;
   }[];
-}
-
-function useDraftWarning(dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
-}
-
-function DateLabelPicker({ categories, day, dayLabelId, onPickLabel }: {
-  categories: CalendarCategoryConfig[];
-  day?: DayLabel;
-  dayLabelId: string | null;
-  onPickLabel: NonNullable<InspectorDrawerProps['onPickLabel']>;
-}) {
-  const [draft, setDraft] = useState<OtherLabel | null>(null);
-  const original = OtherLabelEditor.draft(day);
-  useDraftWarning(draft !== null && (draft.customName !== original.customName || draft.customColor !== original.customColor));
-  const savedOther = dayLabelId === '-1' || categories.some(c => c.id === dayLabelId && OtherLabelEditor.matches(c));
-  return (
-    <div className="flex flex-col gap-1.5 shrink-0">
-      <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        {tr('날짜 라벨')}
-      </span>
-      <div className="flex flex-wrap gap-1.5">
-        {categories.map((category) => {
-          const isOther = OtherLabelEditor.matches(category);
-          const active = dayLabelId === category.id || (isOther && dayLabelId === '-1');
-          return (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => {
-                if (isOther) setDraft(draft ?? original);
-                else { setDraft(null); onPickLabel(category.id); }
-              }}
-              aria-expanded={isOther ? Boolean(draft) : undefined}
-              aria-pressed={active}
-              className={`inline-flex min-h-10 max-w-full items-center gap-1 px-2.5 py-1 rounded-full border font-label text-label-sm transition-colors ${
-                active
-                  ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
-                  : 'bg-light-surface-container-lowest dark:bg-dark-surface-container border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-              }`}
-            >
-              <span className={`w-2 h-2 shrink-0 rounded-sm ${isOther && active && day?.customColor ? labelTheme(day.customColor).swatchClass : category.swatchClass}`} aria-hidden="true" />
-              <span className="truncate">{category.label}{isOther && active && day?.customName && ` · ${day.customName}`}</span>
-            </button>
-          );
-        })}
-      </div>
-      {draft ? (
-        <OtherLabelEditor value={draft} onChange={setDraft} onCancel={() => setDraft(null)}
-          onApply={value => { onPickLabel('-1', value); setDraft(null); }}
-          onRemove={savedOther && dayLabelId ? () => { onPickLabel(dayLabelId); setDraft(null); } : undefined} />
-      ) : (
-        <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          {tr('기타는 눌러서 편집하고, 다른 라벨은 다시 누르면 해제돼요.')}
-        </p>
-      )}
-    </div>
-  );
 }
 
 export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
@@ -150,6 +85,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onManageRepeat,
   pinnedMemo,
   onSavePinnedMemo,
+  memoStatus,
+  onRetryMemo,
   categories = [],
   dayLabelId = null,
   dayLabels,
@@ -157,9 +94,6 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   teamDayLabels = [],
 }) => {
   const day = dayLabels?.find(d => d.date === selectedDate);
-  const [editingMemo, setEditingMemo] = useState(false);
-  const [memoDraft, setMemoDraft] = useState(pinnedMemo);
-  useDraftWarning(editingMemo && memoDraft.trim() !== pinnedMemo);
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
 
   const canEditEvent = (ev: CalendarEvent) =>
@@ -180,7 +114,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             const { left, bottom } = trigger.getBoundingClientRect();
             onOpenEventMenu(ev, left, bottom, trigger);
           }}
-          className="inline-flex items-center justify-center w-10 h-10 shrink-0 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+          className="inline-flex items-center justify-center w-10 h-10 max-lg:size-[44px] shrink-0 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
         >
           <span aria-hidden="true" className="text-[1.375rem] leading-none">⋯</span>
         </button>
@@ -192,6 +126,11 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
 
   const tone = getSpoonMeterTone(daySummary, dailyCapacity);
+  const netStress = Math.round((daySummary.drain - daySummary.recovery) * 10) / 10;
+  const compactSpoonLabel =
+    netStress < 0
+      ? `-${formatSpoonCount(Math.abs(netStress))}`
+      : `${formatSpoonCount(daySummary.netLoad)}`;
   const mobileSheetOpen = rightPanelOpen || Boolean(event);
 
   const handleCloseMobile = () => {
@@ -365,8 +304,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   };
 
   const renderScheduleOverview = (hideCollapseButton = false) => (
-    <div className="flex flex-col gap-gutter-md h-full min-h-0 overflow-y-auto">
-      <div className="flex items-start justify-between gap-2 shrink-0">
+    <div className="flex flex-col gap-2 h-full min-h-0 overflow-y-auto">
+      <div className="flex items-center justify-between gap-2 shrink-0">
         <div>
           <p className="font-label text-label-sm tracking-wider text-light-primary dark:text-dark-primary">
             {tr('선택한 날짜')}
@@ -382,7 +321,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             onClick={() => onCreateOnDate(selectedDate)}
             aria-label={tr('선택한 날짜에 일정 추가')}
             title={tr('일정 추가')}
-            className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 max-lg:size-[44px] rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               add
@@ -394,7 +333,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               onClick={handleCloseMobile}
               aria-label={tr('일정 패널 접기')}
               title={tr('패널 접기')}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors"
+              className="inline-flex items-center justify-center w-8 h-8 max-lg:size-[44px] rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 chevron_right
@@ -404,13 +343,21 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       </div>
 
+      <div className={`flex items-center gap-2 shrink-0 font-label text-label-sm ${tone.textClass}`}>
+        <span>{tone.label}</span>
+        <div className="h-1 flex-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+          <div className={`h-full rounded-full ${tone.barGradientClass}`} style={{ width: `${daySummary.percent}%` }} />
+        </div>
+        <span className="font-mono tabular-nums">{compactSpoonLabel}{netStress >= 0 && `/${dailyCapacity}`}</span>
+      </div>
+
       {!readOnly && onPickLabel && categories.length > 0 && (
-        <DateLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel}
+        <DayLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel}
           day={day} dayLabelId={dayLabelId ?? day?.labelId.toString() ?? null} />
       )}
 
       {teamDayLabels.length > 0 && (
-        <div className="flex flex-col gap-1.5 shrink-0">
+        <div className="flex flex-col gap-1.5 shrink-0 max-h-32 overflow-y-auto">
           <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {tr('팀 날짜 라벨')}
           </span>
@@ -446,24 +393,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       )}
 
-      <div className="px-3 py-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-2 shrink-0">
-        <span className={`font-label text-label-sm ${tone.textClass}`}>{tone.label}</span>
-        <div className="flex items-center gap-2">
-          <div className="w-16 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-            <div
-              className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
-              style={{ width: `${daySummary.percent}%` }}
-            />
-          </div>
-          <span className={`font-mono text-mono-sm tabular-nums ${tone.textClass}`}>
-            {daySummary.drain - daySummary.recovery < 0
-              ? `-${formatSpoonCount(Math.abs(Math.round((daySummary.drain - daySummary.recovery) * 10) / 10))}`
-              : `${formatSpoonCount(daySummary.netLoad)}/${dailyCapacity}`}
-          </span>
-        </div>
-      </div>
-
-      <div className="flex-1 min-h-24 overflow-y-auto flex flex-col gap-2 pr-0.5">
+      <ScheduleSplit desktop={hideCollapseButton} pinnedMemo={pinnedMemo} onSavePinnedMemo={onSavePinnedMemo}
+        memoStatus={memoStatus} onRetryMemo={onRetryMemo}>
         {recovery.map(task => (
           <button key={task.id} type="button" onClick={() => onEditTask?.(task)}
             className="flex shrink-0 items-center gap-2 rounded-md p-3 text-left text-body-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">
@@ -480,7 +411,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <button
               type="button"
               onClick={() => onCreateOnDate(selectedDate)}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm"
+              className="inline-flex items-center gap-1 px-3 py-1 max-lg:min-h-[44px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm"
             >
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 add
@@ -536,64 +467,12 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             );
           })
         )}
-      </div>
-
-      <div className="flex flex-col gap-gutter-sm shrink-0 pt-1">
-        <div className="p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="flex items-center gap-1.5 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
-              <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
-                description
-              </span>
-              <span>{tr('고정 메모')}</span>
-            </span>
-            <div className="flex items-center gap-2">
-              <span className="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {tr('내 계정 · 이 기기')}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (editingMemo) {
-                    onSavePinnedMemo(memoDraft.trim());
-                    setEditingMemo(false);
-                  } else {
-                    setMemoDraft(pinnedMemo);
-                    setEditingMemo(true);
-                  }
-                }}
-                className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
-              >
-                {editingMemo ? tr('저장') : tr('수정')}
-              </button>
-            </div>
-          </div>
-
-          {editingMemo ? (
-            <textarea
-              rows={2}
-              aria-label={tr('고정 메모 내용')}
-              value={memoDraft}
-              onChange={(e) => setMemoDraft(e.target.value)}
-              className="w-full px-2 py-1.5 rounded bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant font-body text-body-sm text-light-on-surface dark:text-dark-on-surface focus:outline-none focus:ring-1 focus:ring-light-primary resize-none"
-            />
-          ) : (
-            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
-              {pinnedMemo || tr('수정을 눌러 내 메모를 남겨 보세요.')}
-            </p>
-          )}
-        </div>
-      </div>
+      </ScheduleSplit>
     </div>
   );
 
   const desktopPanelBody = event ? renderEventDetailView(event, true) : renderScheduleOverview(true);
   const sheetPanelBody = event ? renderEventDetailView(event, false) : renderScheduleOverview(false);
-  const netStress = Math.round((daySummary.drain - daySummary.recovery) * 10) / 10;
-  const compactSpoonLabel =
-    netStress < 0
-      ? `-${formatSpoonCount(Math.abs(netStress))}`
-      : `${formatSpoonCount(daySummary.netLoad)}`;
 
   return (
     <>
@@ -752,7 +631,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           role="dialog"
           aria-modal={mobileSheetOpen && !overlayOpen}
           aria-label={tr('선택한 날짜 일정 및 상세')}
-          className={`w-full max-h-[85vh] rounded-t-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border-t border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md overflow-y-auto transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+          className={`w-full h-[85dvh] rounded-t-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border-t border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-md overflow-y-auto transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             mobileSheetOpen ? 'translate-y-0' : 'translate-y-full'
           }`}
         >
