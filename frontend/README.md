@@ -64,7 +64,7 @@ const [email, setEmail] = useState('')
 - **할 일과 고정 메모**는 계정별로 암호화해서 현재 브라우저의 `localStorage`에 보관해요. 팀에 가입해도 팀 달력에 올라가지 않아요.
 - **면접 답 초안**은 [drafts.ts](src/drafts.ts)에서 탭과 회원별로 구분해요. 저장 완료와 로그아웃 시 처리도 함께 보세요.
 - **언어·달력·알림·접근성 선택**은 [settingsPreferences.ts](src/settingsPreferences.ts)가 이 브라우저에 보관해요. 고른 언어의 단어와 국기는 [settingsI18n.ts](src/settingsI18n.ts)가 골라요.
-- **시안의 예시 데이터**는 [seedEvents](src/ui/data/seedEvents.ts)와 [seedTasks](src/ui/data/seedTasks.ts)에서 볼 수 있어요. 실제로 저장한 일정을 찾을 땐 [serverEvents](src/ui/data/serverEvents.ts)와 조회 응답을 먼저 확인해요.
+- **시안의 레이어·산책 예시와 할 일**은 [seedEvents](src/ui/data/seedEvents.ts)와 [seedTasks](src/ui/data/seedTasks.ts)에서 볼 수 있어요. 실제로 저장한 일정을 찾을 땐 [serverEvents](src/ui/data/serverEvents.ts)와 조회 응답을 먼저 확인해요.
 
 ### 이 기기의 개인 자료
 
@@ -81,7 +81,9 @@ const [email, setEmail] = useState('')
 
 ### 같은 기능처럼 보이는 파일이 두 개 있을 때
 
-[CalendarPage](src/CalendarPage.tsx), [ScheduleForm](src/ScheduleForm.tsx), [MenuPage](src/MenuPage.tsx)는 예전 화면을 공부할 때 참고해요. 지금 첫 달력에서 새 일정을 눌렀다면 `App → PlannerApp → EventModal` 순서로 찾아야 맞아요. 공통 부품은 다른 화면에서 계속 쓸 수 있으니 파일 이름만 보고 지우지 마세요.
+[CalendarPage](src/CalendarPage.tsx), [ScheduleForm](src/ScheduleForm.tsx), [MenuPage](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx)는 예전 화면을 공부할 때 참고해요. 지금 첫 달력에서 새 일정을 눌렀다면 `App → PlannerApp → EventModal` 순서로 찾아야 맞아요. 공통 부품은 다른 화면에서 계속 쓸 수 있으니 파일 이름만 보고 지우지 마세요.
+
+`public/fonts/material-symbols-outlined.woff2`는 사용 아이콘만 남긴 파일입니다. 아이콘을 추가할 때는 [원본](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/public/fonts/material-symbols-outlined.woff2)에서 동적 이름까지 포함해 다시 만들고, 아이콘 대신 글자가 나오지 않는지 확인하세요.
 
 ## 이 폴더에서 쓰는 명령
 

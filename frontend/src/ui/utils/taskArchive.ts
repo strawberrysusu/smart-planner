@@ -1,7 +1,6 @@
 import { getDDay } from '../../dday.ts'
 import type { TaskItem } from '../types/calendar.ts'
 
-export type ArchiveReason = 'completed' | 'overdue'
 
 export function isArchived(task: TaskItem): boolean {
   return typeof task.archivedAt === 'number' && task.archivedAt > 0

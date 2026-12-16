@@ -78,15 +78,6 @@ export interface MemberConfig {
   badgeClass: string;
 }
 
-export interface ColorLabelConfig {
-  id: ColorLabelKey;
-  name: string;
-  category: string;
-  chipClass: string;
-  badgeClass: string;
-  dotClass: string;
-}
-
 export interface DaySpoonSummary {
   date: string;
   drain: number;

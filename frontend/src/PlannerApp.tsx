@@ -14,7 +14,6 @@ import { CalendarTools } from './review/CalendarTools'
 import { offerTrashUndo } from './review/trashUndo'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
 import { EventQuickMenu, type QuickAction } from './ui/components/EventQuickMenu'
-import { EventShareDialog } from './ui/components/EventShareDialog'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
@@ -28,7 +27,7 @@ import { SidebarContent } from './ui/components/SidebarContent'
 import { TopBar } from './ui/components/TopBar'
 import { openPlannerStore, initialPlanner, LocalChangeConflict, type KeyResponse, type PlannerStore } from './plannerStorage'
 import { SEED_TASK_LISTS, showTask, showTaskList } from './ui/data/seedTasks'
-import { labelOn, makeEvent } from './ui/data/serverEvents'
+import { labelOn, makeEvent, teamCategories, teamEvents } from './ui/data/serverEvents'
 import {
   includesBoard,
   toTaskItem,
@@ -59,6 +58,7 @@ function LoadingScreen() {
   return <p data-loading-screen role="status">{tr('확인 중...')}</p>
 }
 
+const EventShareDialog = lazy(() => import('./ui/components/EventShareDialog').then(m => ({ default: m.EventShareDialog })))
 const EventModal = lazy(() => import('./ui/components/EventModal').then(m => ({ default: m.EventModal })))
 const TaskModal = lazy(() => import('./ui/components/TaskModal').then(m => ({ default: m.TaskModal })))
 const ProfileModal = lazy(() => import('./ui/components/ProfileModal').then(m => ({ default: m.ProfileModal })))
@@ -541,19 +541,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const choices = useMemo(() => calendarLabels(personal), [personal])
   const categories = useMemo<CalendarCategoryConfig[]>(() => {
-    if (scope === 'team') {
-      if (!teamMonth) return []
-      const seen = new Set<number>()
-      const list: CalendarCategoryConfig[] = []
-      for (const member of teamMonth.members) {
-        for (const label of member.labels) {
-          if (seen.has(label.id)) continue
-          seen.add(label.id)
-          list.push(categoryFromLabel(label))
-        }
-      }
-      return calendarFilters(list)
-    }
+    if (scope === 'team') return teamMonth ? calendarFilters(teamCategories(teamMonth.members)) : []
     return calendarFilters(choices.labels.map(categoryFromLabel))
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, choices, teamMonth, language])
@@ -578,18 +566,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   setCalendarConfig(categories, members)
 
   const storedEvents = useMemo<CalendarEvent[]>(() => {
-    if (scope === 'team') {
-      if (!teamMonth) return []
-      const list: CalendarEvent[] = []
-      for (const member of teamMonth.members) {
-        for (const [position, schedule] of member.schedules.entries()) {
-          const label = labelOn(member.labels, member.dayLabels, schedule.date, 'team')
-          const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
-          list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
-        }
-      }
-      return list
-    }
+    if (scope === 'team') return teamEvents(teamMonth?.members ?? [])
     if (!personal) return []
     return personal.schedules.map((schedule) => {
       const label = labelOn(choices.labels, choices.dayLabels, schedule.date)
@@ -1910,7 +1887,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           onAction={runQuickAction} onClose={closeEventPopup} />
       )}
       {popupEvent && (eventPopup?.mode === 'share' || eventPopup?.mode === 'copyText') && (
-        <EventShareDialog event={popupEvent} mode={eventPopup.mode} onClose={closeEventPopup} onNotice={setToastMessage} />
+        <Suspense fallback={null}>
+          <EventShareDialog event={popupEvent} mode={eventPopup.mode} onClose={closeEventPopup} onNotice={setToastMessage} />
+        </Suspense>
       )}
 
       {scopePrompt && <ScopeDialog prompt={scopePrompt} onClose={choice => closeOverlay(() => scopePrompt.resolve(choice))} />}
