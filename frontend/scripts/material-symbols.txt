@@ -163,6 +163,7 @@ send
 settings
 share
 spa
+splitscreen
 star
 star_border
 star_border_purple500
@@ -180,6 +181,8 @@ travel
 tune
 upcoming
 verified
+view_agenda
+view_column
 view_day
 view_week
 visibility

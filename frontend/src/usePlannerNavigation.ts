@@ -1,7 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { canLeavePage } from './leaveGuard'
 import { readPlannerRoute } from './plannerLocation'
-import { plannerUrl, validDay, type PlannerRoute } from './plannerRoute'
+import { plannerUrl, validDay, VIEW_ORDER, type PlannerRoute } from './plannerRoute'
 
 const panels = [
   'settings', 'settings-account', 'settings-interview', 'account', 'profile',
@@ -23,8 +23,9 @@ function readScreen(owner: number, initial = false): Screen {
   if (saved?.owner !== owner || !Number.isSafeInteger(saved.index) || saved.index < 0) {
     return { index: 0, route, scope: 'personal', panel: null, searchEntry: false }
   }
-  if (['day', 'week', 'month', 'agenda'].includes(saved.view) && validDay(saved.date)) {
-    route.view = saved.view
+  const view = saved.view === 'agenda' ? 'schedule' : saved.view
+  if (VIEW_ORDER.includes(view) && validDay(saved.date)) {
+    route.view = view
     route.date = saved.date
   }
   const panel = panels.includes(saved.panel) ? saved.panel as Panel : null

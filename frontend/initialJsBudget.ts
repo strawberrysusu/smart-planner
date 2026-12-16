@@ -9,8 +9,8 @@ const screens = {
   survey: ['SurveyForm'],
   month: planner,
   week: [...planner, 'WeekTimeGrid'],
+  schedule: [...planner, 'AgendaView'],
   day: [...planner, 'MobileDayView'],
-  agenda: [...planner, 'AgendaView'],
   tasks: [...planner, 'TasksView'],
 }
 

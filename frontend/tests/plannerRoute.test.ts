@@ -10,21 +10,21 @@ test('기본 달력 주소는 /calendar 이고 오늘·월간 보기로 읽는�
   assert.deepEqual(parsePlannerRoute('/', today), defaultPlannerRoute(today))
 })
 
-test('월·주·일·목록 보기와 선택 날짜를 주소에서 읽고 다시 만든다', () => {
+test('날짜별 보기를 복원하고 기존 목록 링크는 스케줄로 연결한다', () => {
   assert.deepEqual(parsePlannerRoute('/calendar?month=2026-11', today), {
     section: 'calendar', view: 'month', date: '2026-11-14', search: null,
   })
   assert.equal(plannerUrl(parsePlannerRoute('/calendar?month=2026-11', today), today), '/calendar?month=2026-11&selected=2026-11-14')
 
-  for (const mode of ['week', 'day'] as const) {
+  for (const mode of ['week', 'day', '2day', '3day', 'schedule'] as const) {
     const route = parsePlannerRoute(`/calendar?${mode}=2026-11-03`, today)
     assert.deepEqual(route, { section: 'calendar', view: mode, date: '2026-11-03', search: null })
     assert.equal(plannerUrl(route, today), `/calendar?${mode}=2026-11-03`)
   }
 
   const agenda = parsePlannerRoute('/calendar?agenda=2027-01', today)
-  assert.deepEqual(agenda, { section: 'calendar', view: 'agenda', date: '2027-01-14', search: null })
-  assert.equal(plannerUrl(agenda, today), '/calendar?agenda=2027-01')
+  assert.deepEqual(agenda, { section: 'calendar', view: 'schedule', date: '2027-01-14', search: null })
+  assert.equal(plannerUrl(agenda, today), '/calendar?schedule=2027-01-14')
 })
 
 test('오늘 월간 보기는 ?month= 없이 /calendar 로 줄인다', () => {

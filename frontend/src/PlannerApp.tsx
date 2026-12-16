@@ -23,7 +23,7 @@ import type { RepeatDraft } from './ui/utils/repeatDraft'
 import DateRestore from './ui/components/DateRestore'
 import { MonthView } from './ui/components/MonthView'
 import { SearchModal } from './ui/components/SearchModal'
-import { SidebarContent } from './ui/components/SidebarContent'
+import { SidebarContent, SidebarOptions } from './ui/components/SidebarContent'
 import { TopBar } from './ui/components/TopBar'
 import { openPlannerStore, initialPlanner, LocalChangeConflict, type KeyResponse, type PlannerStore } from './plannerStorage'
 import { SEED_TASK_LISTS, showTask, showTaskList } from './ui/data/seedTasks'
@@ -64,8 +64,8 @@ const TaskModal = lazy(() => import('./ui/components/TaskModal').then(m => ({ de
 const ProfileModal = lazy(() => import('./ui/components/ProfileModal').then(m => ({ default: m.ProfileModal })))
 const TasksView = lazy(() => import('./ui/components/TasksView').then(m => ({ default: m.TasksView })))
 const MobileDayView = lazy(() => import('./ui/components/MobileDayView').then(m => ({ default: m.MobileDayView })))
+const ScheduleView = lazy(() => import('./ui/components/AgendaView').then(m => ({ default: m.AgendaView })))
 const WeekTimeGrid = lazy(() => import('./ui/components/WeekTimeGrid').then(m => ({ default: m.WeekTimeGrid })))
-const AgendaView = lazy(() => import('./ui/components/AgendaView').then(m => ({ default: m.AgendaView })))
 const GoalsPage = lazy(() => import('./GoalsPage'))
 const InterviewPage = lazy(() => import('./InterviewPage'))
 const RecommendPage = lazy(() => import('./RecommendPage'))
@@ -75,6 +75,7 @@ const TeamPage = lazy(() => import('./TeamPage'))
 type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
 type CalendarScope = 'personal' | 'team'
 
+const mobileQuery = '(width < 48rem)'
 const sidebarQuery = '(min-width: 56rem)'
 const desktopQuery = '(min-width: 64rem)'
 type EventPopup = {
@@ -171,6 +172,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [desktopPanelOpen, setDesktopPanelOpen] = useState(() =>
     typeof window === 'undefined' ? false : window.innerWidth >= 1280
   )
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.matchMedia(mobileQuery).matches)
   const [isDesktop, setIsDesktop] = useState(() => typeof window !== 'undefined' && window.matchMedia(desktopQuery).matches)
   const [canPinSidebar, setCanPinSidebar] = useState(() => typeof window !== 'undefined' && window.matchMedia(sidebarQuery).matches)
   const drawerOpen = !canPinSidebar && panel === 'drawer'
@@ -270,8 +272,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const month = selectedDate.slice(0, 7)
   const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
   const { language, timeZone } = preferences
-  const edge = useMemo(() => displayEdge(viewMode === 'week' ? weekDates : null, month,
-    timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [weekDates, month, viewMode, timeZone])
+  const gridDates = useMemo(() => {
+    if (viewMode === 'week') return weekDates
+    if (viewMode !== '2day' && viewMode !== '3day') return null
+    const length = viewMode === '2day' ? 2 : 3
+    const lastStart = addDays('2999-12-31', 1 - length)
+    const first = selectedDate > lastStart ? lastStart : selectedDate
+    return Array.from({ length }, (_, offset) => addDays(first, offset))
+  }, [viewMode, selectedDate, weekDates])
+  const edge = useMemo(() => displayEdge(gridDates, month,
+    timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [gridDates, month, timeZone])
   const adjacentMonth = edge?.month
   const [neighbor, setNeighbor] = useState<{ key: string; mine?: MonthData; shared?: TeamMonth }>()
   const edgeKey = [scope, team?.id, month, adjacentMonth, reloadKey, teamReloadKey].join(':')
@@ -481,6 +491,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   useLayoutEffect(() => { discardHiddenPanel() }, [panel, canPinSidebar, isDesktop])
 
   useEffect(() => {
+    const mobile = window.matchMedia(mobileQuery)
+    const syncMobile = () => setIsMobile(mobile.matches)
     const sidebar = window.matchMedia(sidebarQuery)
     const desktop = window.matchMedia(desktopQuery)
     const syncSidebar = () => setCanPinSidebar(sidebar.matches)
@@ -488,11 +500,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setIsDesktop(desktop.matches)
       if (!desktop.matches) setDesktopPanelOpen(false)
     }
+    mobile.addEventListener('change', syncMobile)
     sidebar.addEventListener('change', syncSidebar)
     desktop.addEventListener('change', syncDesktop)
+    syncMobile()
     syncSidebar()
     syncDesktop()
     return () => {
+      mobile.removeEventListener('change', syncMobile)
       sidebar.removeEventListener('change', syncSidebar)
       desktop.removeEventListener('change', syncDesktop)
     }
@@ -640,13 +655,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [searchOpen, isDesktop, rightPanelOpen, selectedEventId, selectedEvent, eventModalOpen, taskModalOpen])
 
-  const focusCountBeforeThu = useMemo(() => {
-    const earlyWeekDates = weekDates.slice(0, 4)
-    return filteredEvents.filter(
-      (ev) => !ev.isAllDay && ev.layer === 'focus' && earlyWeekDates.some((iso) => eventSliceOnDay(ev, iso) !== null)
-    ).length
-  }, [filteredEvents, weekDates])
-
   const dayLabelId = useMemo(() => {
     if (scope !== 'personal' || !personal) return null
     const found = choices.dayLabels.find((d) => d.date === selectedDate)
@@ -722,7 +730,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const handleResetMembers = () => setActiveMembers({})
 
   const monthCalendar = activeSection === 'calendar' && viewMode === 'month'
-  const monthlyNavigation = viewMode === 'month' || viewMode === 'agenda'
   function jumpDate(iso: string) {
     if (iso < '1900-01-01' || iso > '2999-12-31') {
       setToastMessage(tr('1900년부터 2999년까지 이동할 수 있어요.'))
@@ -734,12 +741,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   const handleToday = () => jumpDate(zonedClock(Date.now(), timeZone).slice(0, 10))
 
-  const handlePrev = () => {
-    jumpDate(monthlyNavigation ? addMonths(selectedDate, -1) : addDays(selectedDate, viewMode === 'day' ? -1 : -7))
-  }
-
-  const handleNext = () => {
-    jumpDate(monthlyNavigation ? addMonths(selectedDate, 1) : addDays(selectedDate, viewMode === 'day' ? 1 : 7))
+  const movePeriod = (direction: -1 | 1) => {
+    jumpDate(viewMode === 'month' || viewMode === 'schedule'
+      ? addMonths(selectedDate, direction)
+      : addDays(selectedDate, direction * (gridDates?.length ?? 1)))
   }
 
   const handleToggleSidebar = () => {
@@ -1302,8 +1307,34 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     },
     walkAdded: hasWalk, onAcceptSuggestedWalk: quickAddRecovery,
   }
-  const period = monthlyNavigation ? tr('달') : viewMode === 'week' ? tr('주') : tr('날')
 
+  const sidebarOptions = {
+    activeSection,
+    selectedDate,
+    activeCalendars,
+    onToggleCalendar: handleToggleCalendar,
+    activeMembers,
+    onToggleMember: handleToggleMember,
+    onResetMembers: handleResetMembers,
+    tasks: shownTasks,
+    taskLists: shownTaskLists,
+    activeListFilter,
+    onChangeListFilter: setActiveListFilter,
+    showHolidays,
+    onToggleHolidays: () => setShowHolidays((prev) => !prev),
+    showCalendarList: !hideCalendarList,
+    onToggleCalendarList: () => setHideCalendarList(prev => !prev),
+    hideDDay,
+    categories,
+    members,
+    calendarScope: scope,
+    showMyEvents,
+    showTeamEvents,
+    myEventCount,
+    teamEventCount,
+    onToggleMyEvents: () => setShowMyEvents((prev) => !prev),
+    onToggleTeamEvents: () => setShowTeamEvents((prev) => !prev),
+  }
   const profileInitial = me.nickname.slice(0, 1) || tr('나')
 
   return (
@@ -1316,6 +1347,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         viewMode={viewMode}
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
         mobileDrawerOpen={drawerOpen}
+        mobileCalendar={isMobile ? { showHolidays } : undefined}
         featurePanelOpen={featurePanel !== null || settingsOpen || inspectorModal || searchOpen}
         menuButton={menuButton}
         onToggleMenu={handleToggleSidebar}
@@ -1325,8 +1357,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onOpenSearch={openSearch}
         onToday={handleToday}
         onJumpDate={jumpDate}
-        onPrev={handlePrev}
-        onNext={handleNext}
+        onPrev={() => movePeriod(-1)}
+        onNext={() => movePeriod(1)}
         weeklyTotalLoad={weeklyStats.totalLoad}
         weeklyTotalDrain={weeklyStats.totalDrain}
         weeklyTotalRecovery={weeklyStats.totalRecovery}
@@ -1481,44 +1513,17 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               }`}
             >
               <SidebarContent
-                activeSection={activeSection}
+                {...sidebarOptions}
                 onHome={handleHome}
-                selectedDate={selectedDate}
                 onSelectDate={(date) => navigate({ date }, 'push', false)}
                 events={events}
                 onSelectEvent={handleSelectSidebarEvent}
-                activeCalendars={activeCalendars}
-                onToggleCalendar={handleToggleCalendar}
-                activeMembers={activeMembers}
-                onToggleMember={handleToggleMember}
-                onResetMembers={handleResetMembers}
                 onCreateEvent={() => openCreateModal(selectedDate, 10)}
-                onAddRecoveryTime={handleSidebarRecovery}
-                focusCountBeforeThu={focusCountBeforeThu}
-                walkAdded={hasWalk}
-                tasks={shownTasks}
-                taskLists={shownTaskLists}
-                activeListFilter={activeListFilter}
-                onChangeListFilter={setActiveListFilter}
                 onCreateTask={() => openCreateTaskModal()}
                 onSelectTask={handleSelectTaskFromSearch}
-                showHolidays={showHolidays}
-                onToggleHolidays={() => setShowHolidays((prev) => !prev)}
-                showCalendarList={!hideCalendarList}
-                onToggleCalendarList={() => setHideCalendarList((prev) => !prev)}
-                hideDDay={hideDDay}
-                categories={categories}
-                members={members}
-                calendarScope={scope}
                 teamName={team?.name ?? null}
                 onChangeScope={handleChangeScope}
                 onOpenPanel={openFeaturePanel}
-                showMyEvents={showMyEvents}
-                showTeamEvents={showTeamEvents}
-                myEventCount={myEventCount}
-                teamEventCount={teamEventCount}
-                onToggleMyEvents={() => setShowMyEvents((prev) => !prev)}
-                onToggleTeamEvents={() => setShowTeamEvents((prev) => !prev)}
               />
             </div>
           </div>
@@ -1526,18 +1531,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
         <main inert={inspectorModal} className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
           {activeSection === 'calendar' && (
-            <div className="flex items-center justify-between lg:justify-end gap-1 px-2 sm:px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
+            <div className="hidden md:flex items-center justify-between lg:justify-end gap-1 px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
               <div className="lg:hidden flex items-center gap-1 min-w-0 text-sm">
-                <button type="button" aria-label={tr('이전 {0}', period)} onClick={handlePrev} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
-                  <span className="material-symbols-outlined" aria-hidden="true">chevron_left</span>
-                </button>
                 <button type="button" onClick={() => openDayPanel(selectedDate)} aria-label={tr('{0} 일정 및 날짜 라벨 열기', formatMonthDay(selectedDate))}
                   className="inline-flex min-w-0 min-h-9 items-center gap-1 px-1 font-semibold whitespace-nowrap rounded-full hover:underline">
                   <span className="truncate">{formatMonthDay(selectedDate)}</span>
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
-                </button>
-                <button type="button" aria-label={tr('다음 {0}', period)} onClick={handleNext} className="md:hidden grid place-items-center size-9 shrink-0 rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
-                  <span className="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                 </button>
               </div>
               {scope === 'personal' && <DateRestore selectedDate={selectedDate} onRestored={(date) => {
@@ -1702,13 +1701,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 />
               )}
               <Suspense fallback={<LoadingScreen />}>
-              {viewMode === 'agenda' && (
-                <AgendaView {...calendarProps} members={members} readOnly={scope === 'team'}
+              {viewMode === 'schedule' && (
+                <ScheduleView {...calendarProps} members={members} readOnly={scope === 'team'}
                   onSelectDate={selectCalendarDate}
                   onCreateOnDate={scope === 'personal' ? (iso) => openCreateModal(iso, 10) : undefined} />
               )}
-              {viewMode === 'week' && <WeekTimeGrid {...timeGridProps} />}
-              {viewMode === 'day' && <MobileDayView {...timeGridProps} />}
+              {gridDates && <WeekTimeGrid {...timeGridProps} dates={gridDates} />}
+              {viewMode === 'day' && <MobileDayView {...timeGridProps} onSelectDate={openDayPanel} />}
               </Suspense>
             </div>
           )}
@@ -1796,54 +1795,34 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         <aside
           onClick={(e) => e.stopPropagation()}
           aria-label={tr('사이드바 메뉴')}
-          className={`w-[290px] md:w-[272px] h-full bg-light-surface-container-low dark:bg-dark-surface-container-low border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
+          className={`w-full h-full bg-light-surface-container-low dark:bg-dark-surface-container-low p-gutter-md flex flex-col gap-gutter-md overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
             drawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           <SidebarContent
-            activeSection={activeSection}
+            {...sidebarOptions}
             onHome={handleHome}
-            selectedDate={selectedDate}
             onSelectDate={(date, lunar) => {
               navigate({ date }, 'push', false)
               if (lunar) setToastMessage(lunar)
             }}
             events={events}
             onSelectEvent={handleSelectSidebarEvent}
-            activeCalendars={activeCalendars}
-            onToggleCalendar={handleToggleCalendar}
-            activeMembers={activeMembers}
-            onToggleMember={handleToggleMember}
-            onResetMembers={handleResetMembers}
             onCreateEvent={() => openCreateModal(selectedDate, 10)}
-            onAddRecoveryTime={handleSidebarRecovery}
-            focusCountBeforeThu={focusCountBeforeThu}
-            walkAdded={hasWalk}
-            tasks={shownTasks}
-            taskLists={shownTaskLists}
-            activeListFilter={activeListFilter}
-            onChangeListFilter={setActiveListFilter}
             onCreateTask={() => openCreateTaskModal()}
             onSelectTask={handleSelectTaskFromSearch}
-            showHolidays={showHolidays}
-            onToggleHolidays={() => setShowHolidays((prev) => !prev)}
-            showCalendarList={!hideCalendarList}
-            onToggleCalendarList={() => setHideCalendarList((prev) => !prev)}
-            hideDDay={hideDDay}
-            categories={categories}
-            members={members}
-            calendarScope={scope}
             teamName={team?.name ?? null}
             onChangeScope={handleChangeScope}
             onOpenPanel={openFeaturePanel}
-            showMyEvents={showMyEvents}
-            showTeamEvents={showTeamEvents}
-            myEventCount={myEventCount}
-            teamEventCount={teamEventCount}
-            onToggleMyEvents={() => setShowMyEvents((prev) => !prev)}
-            onToggleTeamEvents={() => setShowTeamEvents((prev) => !prev)}
             onCloseDrawer={() => closePanel('drawer')}
             drawerCloseButton={drawerCloseButton}
+            mobileNavigation={isMobile ? {
+              nickname: me.nickname,
+              openProfile: () => openPanel('profile'),
+              viewMode,
+              selectView: view => navigate({ section: 'calendar', view }),
+              selectTasks: () => handleChangeSection('tasks'),
+            } : undefined}
             isDrawer
           />
         </aside>
@@ -1851,6 +1830,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
       <SearchModal
         isOpen={searchOpen}
+        mobile={isMobile}
         activeSection={activeSection}
         calendarScope={scope}
         calendarYear={selectedDate.slice(0, 4)}
@@ -1987,6 +1967,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {featurePanel === 'interview' && <InterviewPage onBack={closeFeaturePanel} />}
             {featurePanel === 'settings' && (
               <SettingsPage
+                plannerOptions={isMobile && <SidebarOptions {...sidebarOptions} onDone={closeFeaturePanel} />}
                 section={panel === 'settings-account' ? 'account' : panel === 'settings-interview' ? 'interview' : 'menu'}
                 onSectionChange={section => {
                   if (section === 'menu') closePanel(panel)

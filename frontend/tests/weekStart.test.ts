@@ -53,3 +53,14 @@ test('기존 월 달력 칸 계산도 시작 요일을 받는다', () => {
   assert.equal(cells[1].key, '2026-12-01')
   assert.equal(cells.filter(cell => cell.inMonth).length, 31)
 })
+
+test('모바일 여섯째 주는 다음 달 날짜로 이어지고 이달 날짜가 있으면 그대로 유지한다', () => {
+  assert.equal(utils.getMonthGridDates(2026, 11).length, 35)
+  const december = utils.getMonthGridDates(2026, 11, 'sunday', 6)
+  assert.equal(december.length, 42)
+  assert.equal(december[35].iso, '2027-01-03')
+  assert.equal(december[41].iso, '2027-01-09')
+  assert.ok(december.slice(35).every((day: { inMonth: boolean }) => !day.inMonth))
+  assert.equal(utils.getMonthGridDates(2026, 11, 'monday', 6)[35].iso, '2027-01-04')
+  assert.deepEqual(utils.getMonthGridDates(2027, 0, 'sunday', 6), utils.getMonthGridDates(2027, 0))
+})
