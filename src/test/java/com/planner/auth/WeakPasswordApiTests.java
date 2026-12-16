@@ -39,7 +39,7 @@ class WeakPasswordApiTests {
                 .andExpect(jsonPath("$.message").value(WeakPasswordTests.COMMON));
         signup("weak-signup@example.com", "aaaaaaaa").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(WeakPasswordTests.REPEATED));
-        signup("weak-signup@example.com", "plan-test-77").andExpect(status().isCreated());
+        signup("weak-signup@example.com", "plan-test-77").andExpect(status().isOk());
     }
 
     @Test

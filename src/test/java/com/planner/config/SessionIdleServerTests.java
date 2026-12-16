@@ -12,9 +12,12 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+
+import com.planner.auth.AuthService;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "server.servlet.session.timeout=3s")
 @AutoConfigureTestDatabase
@@ -22,6 +25,9 @@ class SessionIdleServerTests {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private AuthService authService;
 
     private HttpClient browser() {
         return HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
@@ -44,8 +50,7 @@ class SessionIdleServerTests {
 
     private HttpClient loggedIn(String email) throws Exception {
         HttpClient browser = browser();
-        send(browser, "POST", "/api/auth/signup",
-                "{\"email\":\"" + email + "\",\"password\":\"plan-test-77\",\"nickname\":\"확인\"}", false);
+        authService.createUser(email, "plan-test-77", "확인");
         assertThat(send(browser, "POST", "/api/auth/login", "{\"email\":\"" + email + "\",\"password\":\"plan-test-77\"}",
                 false).statusCode()).isEqualTo(200);
         return browser;

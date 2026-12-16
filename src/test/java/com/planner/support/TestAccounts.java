@@ -1,8 +1,12 @@
 package com.planner.support;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.http.HttpHeaders;
@@ -44,12 +48,43 @@ public final class TestAccounts {
         return headers;
     }
 
-    public static MockHttpSession signUpAndLogin(MockMvc mvc, String email, String nickname) throws Exception {
+    private static void verifySignup(MockMvc mvc, String email, String code) throws Exception {
+        mvc.perform(post("/api/auth/signup/verify")
+                        .header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"code\":\"" + code + "\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    public static String requestSignUp(MockMvc mvc, String email, String password, String nickname) throws Exception {
+        String normalized = email.trim().toLowerCase(Locale.ROOT);
         mvc.perform(post("/api/auth/signup")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"nickname\":\"" + nickname + "\"}"))
-                .andExpect(status().isCreated());
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\",\"nickname\":\"" + nickname + "\"}"))
+                .andExpect(status().isOk());
+        for (int i = 0; i < 1000; i++) {
+            String body = mvc.perform(get("/api/auth/mail-outbox"))
+                    .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+            String code = null;
+            List<Map<String, Object>> messages = JsonPath.read(body, "$.messages");
+            for (Map<String, Object> message : messages) {
+                if ("signup".equals(message.get("kind")) && normalized.equals(message.get("to"))) {
+                    code = String.valueOf(message.get("code"));
+                }
+            }
+            if (code != null) return code;
+            Thread.sleep(10);
+        }
+        throw new AssertionError("가입 인증번호가 로컬 발송함에 나타나지 않았습니다: " + email);
+    }
+
+    public static void signUp(MockMvc mvc, String email, String nickname) throws Exception {
+        verifySignup(mvc, email, requestSignUp(mvc, email, PASSWORD, nickname));
+    }
+
+    public static MockHttpSession signUpAndLogin(MockMvc mvc, String email, String nickname) throws Exception {
+        signUp(mvc, email, nickname);
 
         MvcResult login = mvc.perform(post("/api/auth/login")
                         .header(HEADER, "fetch")

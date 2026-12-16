@@ -343,6 +343,7 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '처음이면 {0}': ['New here? {0}', '初めての方は{0}'],
   '비밀번호를 잊으셨나요?': ['Forgot your password?', 'パスワードをお忘れですか？'],
+  '이메일 인증번호로 로그인': ['Sign in with an email code', 'メールの認証番号でログイン'],
   '기타 체험': ['More to try', 'その他の体験'],
   '가입 없이 새 탭에서 열기': ['Opens in a new tab, no sign-up needed', '登録なしで新しいタブで開く'],
   '알림, 안 읽은 알림 {0}개': ['Notifications, {0} unread', '通知、未読{0}件'],
@@ -1309,6 +1310,17 @@ export const TEXTS: Record<string, Translation> = {
   '프로필과 설정': ['Profile and settings', 'プロフィールと設定'],
   '{0} 팀': ['Team: {0}', '{0} チーム'],
   '혼자 쓰는 달력': ['Calendar for one', '一人で使うカレンダー'],
+  '계정': ['Account', 'アカウント'],
+  '화면': ['Display', '表示'],
+  '계정 설정': ['Account settings', 'アカウント設定'],
+  '닉네임·비밀번호·달력·알림·라벨': [
+    'Nickname, password, calendar, alerts, labels',
+    'ニックネーム・パスワード・カレンダー・通知・ラベル',
+  ],
+  '로그인한 계정과 Google 연결 상태를 확인해요': [
+    'Check the signed-in account and Google connection',
+    'ログイン中のアカウントとGoogleの連携状態を確認します',
+  ],
   '하루 스푼 목표': ['Daily spoon goal', '1日のスプーン目標'],
   '{0} 스푼 / 일': ['{0} spoons / day', '{0} スプーン / 日'],
   '6 (여유)': ['6 (light)', '6（ゆったり）'],
@@ -1706,6 +1718,32 @@ export const TEXTS: Record<string, Translation> = {
   '체험 중 변경한 내용은 저장되지 않아요.': ['Changes you make in guest mode aren\'t saved.', '体験中に変更した内容は保存されません。'],
   '체험 종료': ['End guest mode', '体験を終了'],
   '게스트로 체험하기': ['Try as a guest', 'ゲストとして体験する'],
+  // EmailLogin.tsx
+  '이메일로 로그인': ['Sign in with email', 'メールでログイン'],
+  '가입한 이메일로 6자리 인증번호를 보내드려요.': [
+    'We\'ll send a 6-digit verification code to your registered email.',
+    '登録済みのメールアドレスに6桁の認証番号をお送りします。',
+  ],
+  '인증번호 입력': ['Enter verification code', '認証番号を入力'],
+  '비밀번호로 로그인': ['Sign in with password', 'パスワードでログイン'],
+  '이메일 로그인을 확인하고 있어요.': ['Checking email sign-in availability.', 'メールログインの利用可否を確認しています。'],
+  '현재 이메일로 로그인할 수 없어요.': ['Email sign-in isn\'t available right now.', '現在、メールでログインできません。'],
+  '이메일 로그인 설정을 확인할 수 없어요.': ['Couldn\'t check the email sign-in settings.', 'メールログインの設定を確認できません。'],
+  // SignupForm.tsx / LocalMailOutbox.tsx
+  '입력한 이메일로 6자리 인증번호를 보내드려요.': [
+    'We\'ll send a 6-digit verification code to the email you enter.',
+    '入力したメールアドレスに6桁の認証番号をお送りします。',
+  ],
+  '인증번호를 보내드렸어요. 10분 안에 입력해 주세요.': [
+    'We\'ve sent a verification code. Please enter it within 10 minutes.',
+    '認証番号をお送りしました。10分以内に入力してください。',
+  ],
+  '로컬 테스트 발송함': ['Local test outbox', 'ローカルテスト送信ボックス'],
+  '이 주소로 보낸 인증번호를 여기에서 확인할 수 있어요.': [
+    'You can check the code sent to this address here.',
+    'この宛先に送信された認証番号をここで確認できます。',
+  ],
+  '이 코드 사용': ['Use this code', 'このコードを使う'],
   '인증번호': ['Verification code', '認証番号'],
   '새 비밀번호': ['New password', '新しいパスワード'],
   '복구 설정을 확인할 수 없어요.': ['Couldn\'t check the recovery settings.', '再設定の方法を確認できません。'],

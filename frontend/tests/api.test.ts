@@ -4,12 +4,14 @@ import {
   ACCOUNT_CHANGED,
   api,
   checkAccount,
+  emailLoginConfig,
   googleConnect,
   googleLink,
   googleLinkConfirm,
   isStale,
   login,
   noteUserActivity,
+  requestEmailLoginCode,
   resetKeepAliveForTest,
   SCHEDULE_CHANGED,
   SESSION_ENDED,
@@ -18,6 +20,7 @@ import {
   setRequestTimeoutMs,
   setSessionExpiredHandler,
   TIMED_OUT,
+  verifyEmailLoginCode,
 } from '../src/api.ts'
 import { createLatest } from '../src/latest.ts'
 
@@ -455,6 +458,41 @@ test('link/confirm의 401은 세션을 확인하되 같은 회원이어도 티�
     assert.equal(sent[1].body, undefined)
     assert.deepEqual(expired, active ? [] : [SESSION_ENDED])
   }
+})
+
+test('이메일 인증번호 로그인 API는 본문을 보내고 공개 인증 경로의 401을 세션 종료로 알리지 않는다', async () => {
+  setCurrentUserId(7)
+  let expired = false
+  setSessionExpiredHandler(() => { expired = true })
+  const user = { id: 7, email: 'planner@example.test', nickname: '플래너', situation: null, useType: null }
+  const sent = routeFetch(url => {
+    if (url === '/api/auth/email-login/config') return Response.json({ enabled: true, message: 'ok' })
+    if (url === '/api/auth/email-login/request') return Response.json({ message: 'sent' })
+    if (url === '/api/auth/email-login/verify') return Response.json(user)
+    return Response.json({}, { status: 500 })
+  })
+  const config = await emailLoginConfig()
+  const requested = await requestEmailLoginCode('planner@example.test')
+  const verified = await verifyEmailLoginCode('planner@example.test', '012345', true)
+  assert.equal(config.data?.enabled, true)
+  assert.equal(requested.ok, true)
+  assert.deepEqual(verified.data, user)
+  assert.deepEqual(sent.map(({ method, url, body, headers }) => [method, url, body, headers['X-Requested-With']]), [
+    ['GET', '/api/auth/email-login/config', undefined, 'fetch'],
+    ['POST', '/api/auth/email-login/request', { email: 'planner@example.test' }, 'fetch'],
+    ['POST', '/api/auth/email-login/verify', { email: 'planner@example.test', code: '012345', rememberMe: true }, 'fetch'],
+  ])
+  for (const call of [
+    () => emailLoginConfig(),
+    () => requestEmailLoginCode('planner@example.test'),
+    () => verifyEmailLoginCode('planner@example.test', '012345', false),
+  ]) {
+    const attempts = fakeFetch(() => Response.json({ message: '인증 실패' }, { status: 401 }))
+    const failed = await call()
+    assert.equal(failed.status, 401)
+    assert.equal(attempts.length, 1)
+  }
+  assert.equal(expired, false)
 })
 
 test('시작·복귀 /me는 기기 로그인을 복원하고, 다른 탭 알림·계정 충돌은 자동 확인으로 보낸다', async () => {

@@ -3,7 +3,9 @@ package com.planner.auth;
 import static com.planner.support.TestAccounts.HEADER;
 import static com.planner.support.TestAccounts.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -22,7 +24,9 @@ import java.time.Instant;
 import java.time.InstantSource;
 import java.util.Date;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -114,10 +118,19 @@ class GoogleAuthFlowTests {
     @Autowired private GoogleNonceStore nonces;
     @MockitoBean private ReminderMailer mailer;
     private final Map<MockHttpSession, HttpHeaders> googleProofs = new IdentityHashMap<>();
+    private final List<ReminderMailer.OutboxMail> signupOutbox = new CopyOnWriteArrayList<>();
 
     @BeforeEach
     void startNewGoogleRequestLimitWindow() {
         time.advance(Duration.ofMinutes(1));
+        when(mailer.isVerificationMailAvailable()).thenReturn(true);
+        when(mailer.outboxEnabled()).thenReturn(true);
+        when(mailer.outboxMessages()).thenAnswer(invocation -> List.copyOf(signupOutbox));
+        doAnswer(invocation -> {
+            signupOutbox.add(new ReminderMailer.OutboxMail(System.currentTimeMillis(), "signup",
+                    invocation.getArgument(0), "subject", "text", null, invocation.getArgument(1)));
+            return null;
+        }).when(mailer).sendSignupCode(anyString(), anyString());
     }
 
     private static MockHttpServletRequestBuilder write(String path, String json) {

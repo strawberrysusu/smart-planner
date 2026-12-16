@@ -71,9 +71,7 @@ class RememberedLoginTests {
 
     private String signUp(String name) throws Exception {
         String email = "remember-" + name + "@example.com";
-        mvc.perform(post("/api/auth/signup").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\",\"nickname\":\"로그인\"}"))
-                .andExpect(status().isCreated());
+        com.planner.support.TestAccounts.signUp(mvc, email, "로그인");
         return email;
     }
 

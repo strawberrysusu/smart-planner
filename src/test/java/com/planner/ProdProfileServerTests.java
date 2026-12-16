@@ -10,12 +10,14 @@ import java.net.http.HttpResponse;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.planner.auth.AuthService;
 import com.planner.auth.LoginAttemptLimiter;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -25,6 +27,9 @@ class ProdProfileServerTests {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private AuthService authService;
 
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -45,9 +50,7 @@ class ProdProfileServerTests {
 
     @Test
     void sessionCookieIsSecureAndHttpOnly() throws Exception {
-        send("POST", "/api/auth/signup",
-                "{\"email\":\"prod-cookie@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",
-                "X-Requested-With", "fetch");
+        authService.createUser("prod-cookie@example.com", "plan-test-77", "운영");
 
         HttpResponse<String> login = send("POST", "/api/auth/login",
                 "{\"email\":\"prod-cookie@example.com\",\"password\":\"plan-test-77\"}",
@@ -141,6 +144,23 @@ class ProdProfileServerTests {
         HttpResponse<String> me = send("GET", "/api/auth/me", null);
         assertThat(me.statusCode()).isEqualTo(401);
         assertThat(me.headers().firstValue("Cache-Control")).hasValue("no-store");
+    }
+
+    @Test
+    void productionCanSignUpWithOutboxWhenSmtpIsNotConfigured() throws Exception {
+        HttpResponse<String> outboxBefore = send("GET", "/api/auth/mail-outbox", null);
+        assertThat(outboxBefore.statusCode()).isEqualTo(200);
+        assertThat(outboxBefore.body()).contains("\"enabled\":true");
+
+        HttpResponse<String> signup = send("POST", "/api/auth/signup",
+                "{\"email\":\"prod-signup@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",
+                "X-Requested-With", "fetch");
+        assertThat(signup.statusCode()).isEqualTo(200);
+        assertThat(signup.body()).contains("인증번호를 보내드렸어요");
+
+        HttpResponse<String> outbox = send("GET", "/api/auth/mail-outbox", null);
+        assertThat(outbox.statusCode()).isEqualTo(200);
+        assertThat(outbox.body()).contains("prod-signup@example.com", "\"kind\":\"signup\"");
     }
 
     @Test

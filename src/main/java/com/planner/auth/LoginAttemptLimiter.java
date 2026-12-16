@@ -45,6 +45,18 @@ public class LoginAttemptLimiter {
         return null;
     }
 
+    public synchronized Duration checkEmailAndCount(String email) {
+        email = emailKey(email);
+        Instant now = clock.instant();
+        cleanUpIfLarge(now);
+        Duration emailWait = waitTime(byEmail.get(email), EMAIL_LIMIT, now);
+        if (emailWait != null) {
+            return emailWait;
+        }
+        count(byEmail, email, now);
+        return null;
+    }
+
     public synchronized void loginSucceeded(String email, String ip) {
         byEmail.remove(emailKey(email));
 

@@ -49,6 +49,9 @@ public class User {
     @Column(name = "local_key", length = 44)
     private String localKey;
 
+    @Column(name = "email_verified")
+    private Boolean emailVerified;
+
     protected User() {
     }
 
@@ -57,6 +60,7 @@ public class User {
         this.passwordHash = passwordHash;
         this.nickname = nickname;
         this.createdAt = LocalDateTime.now();
+        this.emailVerified = true;
     }
 
     public String ensureLocalKey() {
@@ -124,6 +128,10 @@ public class User {
 
     public int getSessionVersion() {
         return sessionVersion == null ? 0 : sessionVersion;
+    }
+
+    public boolean isEmailVerified() {
+        return !Boolean.FALSE.equals(emailVerified);
     }
 
     public void changeSituation(Situation situation) {

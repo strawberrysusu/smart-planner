@@ -2,7 +2,7 @@ import { tr } from './i18n'
 import { useState, type ComponentProps } from 'react'
 import './AuthFields.css'
 
-export type Field = 'email' | 'password' | 'passwordConfirm' | 'nickname'
+export type Field = 'email' | 'password' | 'passwordConfirm' | 'nickname' | 'code'
 
 type Props = ComponentProps<'input'> & { name: Field; label: string; hint?: string; error?: string }
 

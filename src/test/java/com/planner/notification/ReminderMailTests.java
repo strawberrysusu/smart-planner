@@ -62,6 +62,19 @@ class ReminderMailTests {
             }
             sent.addAll(List.of(messages));
         }
+
+        // 가입·이메일 로그인 인증번호는 HTML 메일(MimeMessage)로 보내므로, 보낸 것으로 처리해요.
+        @Override
+        public void send(jakarta.mail.internet.MimeMessage message) {
+            if (fail) {
+                throw new MailSendException("일부러 낸 오류");
+            }
+        }
+
+        @Override
+        public void send(jakarta.mail.internet.MimeMessage... messages) {
+            for (jakarta.mail.internet.MimeMessage message : messages) send(message);
+        }
     }
 
     @Autowired

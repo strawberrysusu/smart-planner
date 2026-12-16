@@ -435,4 +435,18 @@ export const SERVER: Record<string, Translation> = {
     'Your password has been changed. Please sign in with your new password.',
     'パスワードを変更しました。新しいパスワードでログインしてください。',
   ],
+  // 이메일 로그인
+  '메일 발송이 설정되지 않아 이메일 로그인을 사용할 수 없습니다.': [
+    'Email sign-in isn\'t available because email sending isn\'t set up.',
+    'メール送信が設定されていないため、メールログインは使えません。',
+  ],
+  // 회원가입 이메일 확인
+  '메일 발송이 설정되지 않아 회원가입을 사용할 수 없습니다.': [
+    'Sign-up isn\'t available because email sending isn\'t set up.',
+    'メール送信が設定されていないため、会員登録は使えません。',
+  ],
+  '인증번호를 보내드렸어요. 10분 안에 입력해 주세요.': [
+    'We\'ve sent a verification code. Please enter it within 10 minutes.',
+    '認証番号をお送りしました。10分以内に入力してください。',
+  ],
 }
