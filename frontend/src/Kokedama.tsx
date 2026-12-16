@@ -113,13 +113,10 @@ const BELL_OUTLINE = '#7d4a2c'
 // 목에 건 짧은 줄과 그 가운데에 매달린 방울. 줄이 굵어서 그 뒤로 지나가는 전구 줄이 가려져요
 const Bell = ({ collar: { x, y, sag }, scale }: { collar: Collar; scale: number }) => (
   <g>
-    {/* 조금 더 굵은 갈색 줄을 밑에 깔아 테두리로 보이게 해요 */}
-    {([[BELL_OUTLINE, 14.2], ['#d9605a', 11.8]] as const).map(([color, width]) => (
-      <path
-        key={color} d={`M${-x} ${y}Q0 ${y + sag * 2} ${x} ${y}`}
-        fill="none" stroke={color} strokeWidth={width * scale} strokeLinecap="round"
-      />
-    ))}
+    <path
+      d={`M${-x} ${y}Q0 ${y + sag * 2} ${x} ${y}`}
+      fill="none" stroke="#d9605a" strokeWidth={13 * scale} strokeLinecap="round"
+    />
     <g transform={`translate(0 ${y + sag + 12 * scale}) scale(${scale})`}>
       <ellipse rx="15" ry="14.5" fill="#f4bd4a" stroke={BELL_OUTLINE} strokeWidth="1.2" />
       <ellipse cx="-6.5" cy="-7.5" rx="3.6" ry="2.4" fill="#fff3cc" transform="rotate(-35 -6.5 -7.5)" />
