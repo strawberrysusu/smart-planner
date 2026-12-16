@@ -7,10 +7,9 @@ import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
-import { suggestedWalk } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
@@ -27,8 +26,6 @@ interface MobileDayViewProps {
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
   onOpenEventMenu?: OpenEventMenu;
   onCreateAtSlot: (dateIso: string, hour: number) => void;
-  walkAdded: boolean;
-  onAcceptSuggestedWalk: () => void;
 }
 
 const HOUR_HEIGHT = 60;
@@ -46,8 +43,6 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   onSelectEvent,
   onOpenEventMenu,
   onCreateAtSlot,
-  walkAdded,
-  onAcceptSuggestedWalk,
 }) => {
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
@@ -68,12 +63,6 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const slices = slicesForDay(visibleEvents, selectedDate);
   const allDayEvents = slices.filter(({ event }) => event.isAllDay);
   const dayEvents = timeLanes(slices);
-  const walk = suggestedWalk(selectedDate, timeZone);
-  const walkStart = timeToMinutes(walk.startTime);
-  const walkEnd = timeToMinutes(walk.endTime);
-  const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
-    (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
-    !dayEvents.some(({ slice }) => slice.startMinute < walkEnd && slice.endMinute > walkStart);
   const isToday = selectedDate === today;
   const selectedHoliday = getCalendarDay(selectedDate, showHolidays).holiday;
   const badge = customLabelsByDate(visibleEvents, dayLabels).get(selectedDate);
@@ -318,35 +307,6 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 </div>
               );
             })}
-
-            {showSuggestedWalk && (
-              <button
-                type="button"
-                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onAcceptSuggestedWalk();
-                }}
-                style={{
-                  top: `${walkStart * HOUR_HEIGHT / 60}px`,
-                  height: `${Math.max(22, (walkEnd - walkStart) * HOUR_HEIGHT / 60 - 2)}px`,
-                }}
-                className="absolute left-2 right-2 pr-2.5 py-0 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-dashed border-light-tertiary dark:border-dark-tertiary hover:bg-light-tertiary-soft dark:hover:bg-dark-tertiary-soft transition-colors flex items-center justify-between gap-2 text-left overflow-hidden"
-              >
-                <div className="flex items-center gap-1.5 min-w-0 h-full">
-                  <span className="w-[3px] self-stretch bg-light-tertiary dark:bg-dark-tertiary shrink-0" aria-hidden="true" />
-                  <span className="material-symbols-outlined text-[14px] text-light-tertiary dark:text-dark-tertiary shrink-0" aria-hidden="true">
-                    add_circle
-                  </span>
-                  <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate">
-                    {timeZone === 'Asia/Seoul' ? tr('추천: 오후 20분 리프레시 산책') : tr('20분 리프레시 산책')}
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
-                  {tr('오후 3:30 · -1.5 스푼')}
-                </span>
-              </button>
-            )}
           </div>
         </div>
       </div>

@@ -19,7 +19,7 @@ import { EventShareDialog } from './ui/components/EventShareDialog'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
-import { displayEventInZone, storedEvent, zonedClock, storageDateForWalk, wallInstant } from './ui/utils/calendarTimeZone'
+import { displayEventInZone, storedEvent, zonedClock, wallInstant } from './ui/utils/calendarTimeZone'
 import { displayEdge, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
 import type { RepeatDraft } from './ui/utils/repeatDraft'
 import DateRestore from './ui/components/DateRestore'
@@ -54,10 +54,9 @@ import type {
   TaskItem,
   TaskList,
 } from './ui/types/calendar'
-import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatMonthDay, formatTime12h, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
-import { restAfter } from './ui/utils/restBuffer'
+import { addMonths, calculateDaySpoons, calculateWeekSpoons, filterCalendarEvents, eventsForDay, eventSliceOnDay, formatMonthDay, getWeekDates, setCalendarConfig } from './ui/utils/calendarUtils'
 import { updatePreference, useResolvedAppearance, useSettingsPreferences } from './settingsPreferences'
-import { inAllLanguages, tr, trPreset } from './i18n'
+import { tr, trPreset } from './i18n'
 
 function LoadingScreen() {
   return <p data-loading-screen role="status">{tr('확인 중...')}</p>
@@ -261,7 +260,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [memberChoices, setActiveMembers] = useState<Record<string, boolean>>({})
   const [showMyEvents, setShowMyEvents] = useState(true)
   const [showTeamEvents, setShowTeamEvents] = useState(true)
-  const walkAdded = initial.walkAdded
   const [dailyCapacity, setDailyCapacity] = useState(initial.dailyCapacity)
   const isDark = useResolvedAppearance() === 'dark'
   const { preferences } = useSettingsPreferences()
@@ -421,7 +419,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     store.save({
       tasks: tasksReady ? tasks : initial.tasks,
       taskLists: tasksReady ? taskLists : initial.taskLists,
-      pinnedMemo, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
+      pinnedMemo, dailyCapacity, showHolidays, isDark, hideDDay,
     })
       .then(() => { if (!cancelled) setSaveError('') })
       .catch((error) => {
@@ -432,7 +430,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       })
       .finally(() => { if (!cancelled) localSavePending.current = false })
     return () => { cancelled = true }
-  }, [store, tasksReady, taskLists, tasks, walkAdded, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay])
+  }, [store, tasksReady, taskLists, tasks, dailyCapacity, showHolidays, pinnedMemo, isDark, hideDDay])
 
   useEffect(() => {
     if (!tasksReady) return
@@ -670,13 +668,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [searchOpen, isDesktop, rightPanelOpen, selectedEventId, selectedEvent, eventModalOpen, taskModalOpen])
 
-  const focusCountBeforeThu = useMemo(() => {
-    const earlyWeekDates = weekDates.slice(0, 4)
-    return filteredEvents.filter(
-      (ev) => !ev.isAllDay && ev.layer === 'focus' && earlyWeekDates.some((iso) => eventSliceOnDay(ev, iso) !== null)
-    ).length
-  }, [filteredEvents, weekDates])
-
   const dayLabelId = useMemo(() => {
     if (scope !== 'personal' || !personal) return null
     const found = choices.dayLabels.find((d) => d.date === selectedDate)
@@ -733,7 +724,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return
     }
     const onlyInMemory = !store && (pinnedMemo !== initial.pinnedMemo ||
-      walkAdded !== initial.walkAdded || dailyCapacity !== initial.dailyCapacity ||
+      dailyCapacity !== initial.dailyCapacity ||
       showHolidays !== initial.showHolidays || isDark !== initial.isDark ||
       hideDDay !== Boolean(initial.hideDDay))
     if ((saveError || onlyInMemory) && !window.confirm(tr('이 기기에 저장하지 못한 변경 사항이 있어요. 변경 사항을 버리고 홈으로 돌아갈까요?'))) return
@@ -1126,57 +1117,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     await reloadAfterChange()
   }
 
-  const addingWalk = useRef(false)
-  async function quickAddRecovery() {
-    if (addingWalk.current || hasWalk) return
-    addingWalk.current = true
-    const result = await api<Schedule>('POST', '/api/schedules', {
-      date: walkDate,
-      startTime: '15:30',
-      endTime: '15:50',
-      title: tr('20분 리프레시 산책'),
-      remindMinutes: null,
-      privateToMe: false,
-      requestId: newRequestId(),
-    })
-    addingWalk.current = false
-    if (!result.ok) {
-      setToastMessage(result.message)
-      return
-    }
-    setToastMessage(timeZone === 'Asia/Seoul' ? tr('오후 3:30에 20분 리프레시 산책을 넣었어요.') : tr('일정을 추가했어요.'))
-    await reloadAfterChange()
-  }
-
-  const handleSidebarRecovery = () => {
-    void quickAddRecovery()
-  }
-
-  async function handleAddRestBuffer(targetEvent: CalendarEvent) {
-    if (scope === 'team' && myScheduleIdFromEvent(targetEvent.id) === null) {
-      setToastMessage(tr('휴식 버퍼는 내 일정에만 붙일 수 있어요.'))
-      return
-    }
-    const rest = restAfter(storedEvent(targetEvent))
-    if (!rest) {
-      setToastMessage(tr('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.'))
-      return
-    }
-    const result = await api<Schedule>('POST', '/api/schedules/range', {
-      ...rest,
-      title: tr('15분 휴식 버퍼'),
-      remindMinutes: null,
-      privateToMe: false,
-      requestId: newRequestId(),
-    })
-    if (!result.ok) {
-      setToastMessage(result.message)
-      return
-    }
-    setToastMessage(tr('{0} {1}에 15분 휴식 버퍼를 넣었어요.', rest.date, formatTime12h(rest.startTime)))
-    await reloadAfterChange()
-  }
-
   const persistTask = (next: TaskItem) => {
     const before = tasks.find((t) => t.id === next.id)
     setTasks((prev) => prev.map((t) => (t.id === next.id ? next : t)))
@@ -1346,9 +1286,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     selectedEventId, onSelectEvent: handleSelectEventAndFocus,
     onOpenEventMenu: canOpenMenu ? openEventMenu : undefined,
   }
-  const walkDate = storageDateForWalk(selectedDate, timeZone)
-  const hasWalk = scope === 'personal' && storedEvents.some(event => event.date === walkDate &&
-    inAllLanguages('20분 리프레시 산책').includes(event.title) && event.startTime === '15:30' && event.endTime === '15:50')
   const timeGridProps = {
     ...calendarProps, onSelectDate: selectCalendarDate, visibleLayers,
     onCreateAtSlot: (iso: string, hour: number) => {
@@ -1358,7 +1295,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       const local = zonedClock(instant, 'Asia/Seoul')
       openCreateModal(local.slice(0, 10), Number(local.slice(11, 13)))
     },
-    walkAdded: hasWalk, onAcceptSuggestedWalk: quickAddRecovery,
   }
   const period = monthlyNavigation ? tr('달') : viewMode === 'week' ? tr('주') : tr('날')
 
@@ -1511,18 +1447,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                       </button>
                     )
                   })}
-
-                  <button
-                    type="button"
-                    onClick={handleSidebarRecovery}
-                    aria-label={tr('회복 시간 추가')}
-                    title={tr('회복 시간 추가')}
-                    className="mt-auto mb-2 w-10 h-10 rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary border border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary flex items-center justify-center transition-colors duration-state-change"
-                  >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                      spa
-                    </span>
-                  </button>
                 </>
               )}
             </div>
@@ -1549,9 +1473,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 onToggleMember={handleToggleMember}
                 onResetMembers={handleResetMembers}
                 onCreateEvent={() => openCreateModal(selectedDate, 10)}
-                onAddRecoveryTime={handleSidebarRecovery}
-                focusCountBeforeThu={focusCountBeforeThu}
-                walkAdded={hasWalk}
                 tasks={shownTasks}
                 taskLists={shownTaskLists}
                 activeListFilter={activeListFilter}
@@ -1764,9 +1685,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 selectedDate={selectedDate}
                 summary={selectedDaySummary}
                 dailyCapacity={dailyCapacity}
-                walkAdded={hasWalk}
-                onAcceptSuggestedWalk={quickAddRecovery}
-                onQuickAddRecovery={quickAddRecovery}
               />
             )}
             <button
@@ -1805,7 +1723,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onSelectEvent={handleSelectEventAndFocus}
             onOpenEventMenu={canOpenMenu ? openEventMenu : undefined}
             onCreateOnDate={(iso) => openCreateModal(iso, 10)}
-            onAddRestBuffer={handleAddRestBuffer}
             onEditEvent={openEditModal}
             onDeleteEvent={handleDeleteEvent}
             onManageRepeat={scope === 'personal' ? () => openPanel('tools') : undefined}
@@ -1858,9 +1775,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onToggleMember={handleToggleMember}
             onResetMembers={handleResetMembers}
             onCreateEvent={() => openCreateModal(selectedDate, 10)}
-            onAddRecoveryTime={handleSidebarRecovery}
-            focusCountBeforeThu={focusCountBeforeThu}
-            walkAdded={hasWalk}
             tasks={shownTasks}
             taskLists={shownTaskLists}
             activeListFilter={activeListFilter}

@@ -61,10 +61,6 @@ export function tr(text: string, ...values: Value[]): string {
   return fill((find('TEXTS', text) ?? text).replace(/##.*$/, ''), values)
 }
 
-export function inAllLanguages(text: string): string[] {
-  return text === '20분 리프레시 산책' ? [text, '20-min refresh walk', '20分のリフレッシュ散歩'] : [text]
-}
-
 export function trRich(text: string, ...nodes: ReactNode[]): ReactNode {
   const parts = (find('TEXTS', text) ?? text).split(/\{(\d+)\}/)
   return createElement(Fragment, null, ...parts.map((part, i) => (i % 2 === 0 ? part : nodes[Number(part)])))

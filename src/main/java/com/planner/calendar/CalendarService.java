@@ -25,6 +25,7 @@ import com.planner.common.Letters;
 import com.planner.label.Label;
 import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
+import com.planner.spoon.SpoonPolicy;
 import com.planner.spoon.SpoonService;
 import com.planner.user.UserRepository;
 
@@ -107,31 +108,37 @@ public class CalendarService {
     }
 
     // 이 일정에 보이는 라벨(따로 정한 라벨, 없으면 시작 날짜의 라벨)의 지금 보상으로 스푼을 정해 적어 둔다.
-    // 라벨이 그대로면 적어 둔 보상도 그대로 둔다. 라벨을 지워도 이미 정한 보상은 남는다. '기타'는 보상이 없다
+    // 라벨이 그대로면 적어 둔 보상도 그대로 둔다. 라벨을 지워도 이미 정한 보상은 남는다
     public void fixReward(Long owner, Schedule schedule) {
-        Label label = shownLabel(owner, schedule);
+        Long labelId = shownLabelId(owner, schedule);
         Long before = schedule.getSpoonLabelId();
-        if (Objects.equals(before, label == null ? null : label.getId())
-                || (label == null && before != null && labelRepository.findByIdAndUserId(before, owner).isEmpty())) {
+        boolean deleted = labelId == null && before != null && before != DayLabel.CUSTOM_ID
+                && labelRepository.findByIdAndUserId(before, owner).isEmpty();
+        if (Objects.equals(before, labelId) || deleted) {
             return;
         }
-        schedule.changeReward(label == null ? null : label.getId(), label == null ? 0 : label.getSpoonReward());
+        schedule.changeReward(labelId, labelId == null ? 0 : rewardOf(owner, labelId));
     }
 
-    private Label shownLabel(Long owner, Schedule schedule) {
+    private Long shownLabelId(Long owner, Schedule schedule) {
         var own = schedule.getOccurrenceLabel();
-        Label label = null;
-        if (own != null) {
-            if (own.labelId() == DayLabel.CUSTOM_ID) {
-                return null;
-            }
-            label = labelRepository.findByIdAndUserId(own.labelId(), owner).orElse(null);
+        if (own != null && isUsable(owner, own.labelId())) {
+            return own.labelId();
         }
-        if (label == null) {
-            label = dayLabelRepository.findByUserIdAndLabelDate(owner, schedule.getScheduleDate())
-                    .flatMap(day -> labelRepository.findByIdAndUserId(day.getLabelId(), owner)).orElse(null);
-        }
-        return label == null || "기타".equals(label.getName()) ? null : label;
+        return dayLabelRepository.findByUserIdAndLabelDate(owner, schedule.getScheduleDate())
+                .map(DayLabel::getLabelId).filter(id -> isUsable(owner, id)).orElse(null);
+    }
+
+    private boolean isUsable(Long owner, long labelId) {
+        return labelId == DayLabel.CUSTOM_ID || labelRepository.findByIdAndUserId(labelId, owner).isPresent();
+    }
+
+    // '기타'는 직접 적은 이름이든, 이름이 '기타'인 내 라벨이든 사용자가 정한 '기타' 보상을 쓴다
+    private int rewardOf(Long owner, long labelId) {
+        Label label = labelId == DayLabel.CUSTOM_ID ? null
+                : labelRepository.findByIdAndUserId(labelId, owner).orElseThrow();
+        return label == null || SpoonPolicy.OTHER_LABEL.equals(label.getName())
+                ? userRepository.findById(owner).orElseThrow().getOtherSpoonReward() : label.getSpoonReward();
     }
 
     // 일정을 완료하거나 완료를 취소한다. 처음 완료할 때만 스푼을 준다.

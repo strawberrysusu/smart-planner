@@ -81,8 +81,8 @@ public class SettingsController {
             useTypes.add(new Option(useType.name(), useType.getKoreanName()));
         }
         return new SettingsResponse(UserResponse.from(user), user.isEmailNotify(), reminderMailer.isAvailable(),
-                surveyService.situationOptions(), useTypes, labelService.list(userId), Label.MAX_PER_USER, Label.NAME_MAX,
-                teamService.teamNameOf(userId));
+                surveyService.situationOptions(), useTypes, labelService.list(userId), labelService.other(userId),
+                Label.MAX_PER_USER, Label.NAME_MAX, teamService.teamNameOf(userId));
     }
 
     @PutMapping("/nickname")

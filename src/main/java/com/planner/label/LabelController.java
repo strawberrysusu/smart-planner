@@ -136,7 +136,7 @@ public class LabelController {
     }
 
     private LabelListResponse listOf(Long userId) {
-        return new LabelListResponse(labelService.list(userId), Label.MAX_PER_USER);
+        return new LabelListResponse(labelService.list(userId), labelService.other(userId), Label.MAX_PER_USER);
     }
 
     private ResponseEntity<MessageResponse> message(HttpStatus status, String text) {

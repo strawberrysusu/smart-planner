@@ -10,10 +10,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.DayLabelRepository.LabelDays;
 import com.planner.label.LabelSettingResponses.LabelSetting;
 import com.planner.spoon.SpoonPolicy;
+import com.planner.user.User;
 import com.planner.user.UserRepository;
 
 @Service
@@ -38,26 +40,45 @@ public class LabelService {
         for (LabelDays row : dayLabelRepository.countDaysByLabel(userId)) {
             days.put(row.getLabelId(), row.getDays());
         }
+        int otherReward = userRepository.findById(userId).orElseThrow().getOtherSpoonReward();
         List<LabelSetting> result = new ArrayList<>();
         for (Label label : labelRepository.findByUserIdOrderBySortOrderAsc(userId)) {
             SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(label.getName());
             result.add(new LabelSetting(label.getId(), label.getName(), label.getColor(),
-                    days.getOrDefault(label.getId(), 0L), label.getSpoonReward(), rule.min(), rule.max()));
+                    days.getOrDefault(label.getId(), 0L),
+                    isOther(label) ? otherReward : label.getSpoonReward(), rule.min(), rule.max()));
         }
         return result;
+    }
+
+    // 이름을 직접 적는 '기타'. 이름이 '기타'인 내 라벨이 있어도 보상은 사용자마다 하나만 둔다
+    public LabelSetting other(Long userId) {
+        SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(SpoonPolicy.OTHER_LABEL);
+        return new LabelSetting(DayLabel.CUSTOM_ID, SpoonPolicy.OTHER_LABEL, "gray", 0,
+                userRepository.findById(userId).orElseThrow().getOtherSpoonReward(), rule.min(), rule.max());
+    }
+
+    private static boolean isOther(Label label) {
+        return SpoonPolicy.OTHER_LABEL.equals(label.getName());
     }
 
     // 라벨의 보상 스푼을 바꾼다. 이미 만든 일정은 만들 때 적어 둔 보상을 그대로 쓴다
     @Transactional
     public void changeSpoonReward(Long userId, Long labelId, Integer reward) {
-        lockUser(userId);
-        Label label = labelRepository.findByIdAndUserId(labelId, userId).orElseThrow(LabelService::notFound);
-        SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(label.getName());
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow();
+        Label label = labelId == DayLabel.CUSTOM_ID ? null
+                : labelRepository.findByIdAndUserId(labelId, userId).orElseThrow(LabelService::notFound);
+        String name = label == null ? SpoonPolicy.OTHER_LABEL : label.getName();
+        SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(name);
         if (reward == null || !rule.allows(reward)) {
-            throw new LabelRuleException(HttpStatus.BAD_REQUEST, "'" + label.getName() + "' 보상은 " + rule.min() + "~"
+            throw new LabelRuleException(HttpStatus.BAD_REQUEST, "'" + name + "' 보상은 " + rule.min() + "~"
                     + rule.max() + "스푼 사이로 정해 주세요.");
         }
-        label.changeSpoonReward(reward);
+        if (label == null || isOther(label)) {
+            user.changeOtherSpoonReward(reward);
+        } else {
+            label.changeSpoonReward(reward);
+        }
     }
 
     @Transactional

@@ -449,7 +449,7 @@ export function calculateWeekSpoons(
 
   let statusText = tr('균형 잡힌 한 주');
   if (ratio > 0.9) {
-    statusText = tr('휴식 버퍼 필요');
+    statusText = tr('일정이 많은 한 주');
   } else if (ratio > 0.72) {
     statusText = tr('집중 부하 높음');
   } else if (ratio < 0.35) {
@@ -523,7 +523,7 @@ export function getSpoonMeterTone(summary: DaySpoonSummary, dailyCapacity: numbe
 
   return {
     zone: 'overload',
-    label: tr('휴식 필요'),
+    label: tr('여유 부족'),
     barGradientClass: 'bg-gradient-to-r from-[#8F6C35] via-[#A6383B] to-[#7A2E32] dark:from-[#D9B77E] dark:via-[#D48B88] dark:to-[#F09A97]',
     textClass: 'text-light-error dark:text-dark-error',
     badgeClass: 'bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container',

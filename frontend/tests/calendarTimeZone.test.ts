@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { CalendarEvent } from '../src/ui/types/calendar.ts'
-import { displayEventInZone, eventZone, storageDateForWalk, storedEvent, wallInstant } from '../src/ui/utils/calendarTimeZone.ts'
+import { displayEventInZone, eventZone, storedEvent, wallInstant } from '../src/ui/utils/calendarTimeZone.ts'
 import { eventSliceOnDay, originalEndTime } from '../src/ui/utils/eventDay.ts'
 import { googleCalendarDraft } from '../src/ui/utils/googleCalendar.ts'
 import { eventText } from '../src/ui/utils/eventShare.ts'
@@ -40,7 +40,6 @@ test('서울의 같은 시각도 뉴욕 여름에는 한 시간 늦고, 현지 �
   assert.equal(midnight.endDate, '2027-01-01')
   assert.equal(eventSliceOnDay(midnight, '2026-12-31')?.endMinute, 1440)
   assert.equal(eventSliceOnDay(midnight, '2027-01-01')?.endMinute, 30)
-  assert.equal(storageDateForWalk('2026-12-31', 'America/Los_Angeles'), '2027-01-01')
 })
 
 test('뉴욕 봄 전환: 종료 미정의 한 시간은 현지 01:30에서 03:30으로 이어진다', () => {

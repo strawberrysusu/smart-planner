@@ -145,11 +145,35 @@ class SpoonScheduleApiTests {
         String own = create("따로 정함", with(study));
         assertThat(number(own, "$.spoonReward")).isEqualTo(3);
 
-        // '기타'로 바꾸면 보상이 없고, 떼면 다시 날짜 라벨을 따라간다
+        // '기타'로 바꾸면 '기타' 보상(기본 2)이고, 떼면 다시 날짜 라벨을 따라간다
         String path = "/api/schedules/range/" + number(own, "$.id");
         String other = ",\"occurrenceLabel\":{\"labelId\":-1,\"customName\":\"독서\",\"customColor\":\"teal\"}";
-        assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":0" + other), 200), "$.spoonReward")).isZero();
+        assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":0" + other), 200), "$.spoonReward")).isEqualTo(2);
         assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":1" + with(0)), 200), "$.spoonReward")).isEqualTo(4);
+    }
+
+    // '기타'는 직접 적은 이름이든, 이름이 '기타'인 내 라벨이든 보상을 하나로 정한다
+    @Test
+    void otherLabelHasItsOwnReward() throws Exception {
+        String other = ",\"occurrenceLabel\":{\"labelId\":-1,\"customName\":\"독서\",\"customColor\":\"teal\"}";
+        String before = create("바꾸기 전", other);
+        assertThat(number(before, "$.spoonReward")).isEqualTo(2);
+
+        changeReward(-1, "6", 400);
+        assertThat(number(changeReward(-1, "5", 200), "$.other.spoonReward")).isEqualTo(5);
+        assertThat(number(create("바꾼 뒤", other), "$.spoonReward")).isEqualTo(5);
+        // 이미 만든 일정은 만들 때 정한 보상 그대로다
+        assertThat(number(complete(before, true), "$.grantedSpoons")).isEqualTo(2);
+
+        int own = label("기타");
+        assertThat(number(create("내 기타 라벨", with(own)), "$.spoonReward")).isEqualTo(5);
+        String changed = changeReward(own, "3", 200);
+        assertThat(number(changed, "$.other.spoonReward")).isEqualTo(3);
+        assertThat((List<Integer>) JsonPath.read(changed, "$.labels[?(@.id==" + own + ")].spoonReward")).containsExactly(3);
+
+        // '기타'를 떼면 보상도 없어진다
+        String path = "/api/schedules/range/" + number(create("떼기", other), "$.id");
+        assertThat(number(send(put(path), schedule("떼기", ",\"revision\":0" + with(0)), 200), "$.spoonReward")).isZero();
     }
 
     @Test

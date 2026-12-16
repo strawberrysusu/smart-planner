@@ -12,7 +12,8 @@ public final class LabelSettingResponses {
             int spoonMax) {
     }
 
-    public record LabelListResponse(List<LabelSetting> labels, int limit) {
+    // other = 번호가 -1인 '기타'. 목록에 저장된 라벨이 아니라서 따로 보낸다
+    public record LabelListResponse(List<LabelSetting> labels, LabelSetting other, int limit) {
     }
 
     public record LabelRequest(String name, String color, String previousName, String previousColor) {

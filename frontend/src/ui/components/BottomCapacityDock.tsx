@@ -1,45 +1,31 @@
 import React from 'react';
-import { suggestedWalk } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type DaySpoonSummary } from '../types/calendar';
-import { formatMonthDay, formatSpoonCount, getSpoonMeterTone, timeToMinutes } from '../utils/calendarUtils';
+import { formatMonthDay, formatSpoonCount, getSpoonMeterTone } from '../utils/calendarUtils';
 import { tr } from '../../i18n';
 
 interface BottomCapacityDockProps {
   selectedDate: string;
   summary: DaySpoonSummary;
   dailyCapacity: number;
-  walkAdded: boolean;
-  onAcceptSuggestedWalk: () => void;
-  onQuickAddRecovery: () => void;
 }
 
 export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
   selectedDate,
   summary,
   dailyCapacity,
-  walkAdded,
-  onAcceptSuggestedWalk,
-  onQuickAddRecovery,
 }) => {
-  const { date: today, minuteOfDay, timeZone } = useCalendarClock();
-  const walk = suggestedWalk(selectedDate, timeZone);
+  const { date: today } = useCalendarClock();
   const isToday = selectedDate === today;
-  const suggestWalk = isToday && !walkAdded && minuteOfDay < timeToMinutes(walk.startTime);
-  const walkTitle = timeZone !== 'Asia/Seoul' ? `${formatMonthDay(selectedDate)} ${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('{0} 오후 3:30 ~ 3:50 산책', formatMonthDay(selectedDate));
   const dateTitle = isToday ? tr('오늘 · {0}', formatMonthDay(selectedDate)) : formatMonthDay(selectedDate);
   const mobileDateTitle = formatMonthDay(selectedDate);
   const tone = getSpoonMeterTone(summary, dailyCapacity);
 
   let message = tr('회복을 위한 여유 시간이 충분한 날입니다.');
-  if (suggestWalk) {
-    message = timeZone === 'Asia/Seoul' ? tr('오후 3시 30분에 20분 산책을 추가해 볼까요?') : walkTitle;
-  } else if (walkAdded) {
-    message = timeZone === 'Asia/Seoul' ? tr('오후 3시 30분에 20분 산책을 추가했어요.') : `${walk.startTime} · ${tr('산책 추가됨')}`;
-  } else if (tone.zone === 'overload') {
-    message = tr('하루 스푼 여유분이 거의 찼습니다. 짧은 휴식 버퍼를 두세요.');
+  if (tone.zone === 'overload') {
+    message = tr('하루 스푼 여유분이 거의 찼습니다.');
   } else if (tone.zone === 'caution') {
-    message = tr('집중 및 협업 일정이 많은 날입니다. 오후에 숨 고를 틈을 남겨두세요.');
+    message = tr('집중 및 협업 일정이 많은 날입니다.');
   } else if (tone.zone === 'balanced') {
     message = tr('집중과 회복의 균형이 알맞게 잡혀 있습니다.');
   } else if (summary.isRestOnly) {
@@ -81,41 +67,10 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
                 </span>
               </div>
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-                {suggestWalk ? tr('오후 3:30 산책을 추가할까요?') : `${tone.label} · ${message}`}
+                {`${tone.label} · ${message}`}
               </p>
             </div>
           </div>
-
-          {isToday || walkAdded ? (
-            <button
-              type="button"
-              disabled={walkAdded}
-              title={walkTitle}
-              onClick={onAcceptSuggestedWalk}
-              className={`shrink-0 inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[32px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm whitespace-nowrap transition-colors ${
-                walkAdded
-                  ? 'opacity-60 cursor-default'
-                  : 'hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                directions_walk
-              </span>
-              <span>{walkAdded ? tr('추가됨') : tr('-1.5 산책')}</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              title={walkTitle}
-              onClick={onQuickAddRecovery}
-              className="shrink-0 inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[32px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary font-label text-label-sm whitespace-nowrap transition-colors"
-            >
-              <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                spa
-              </span>
-              <span>{tr('-회복')}</span>
-            </button>
-          )}
         </article>
       </div>
 
@@ -152,39 +107,6 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
                 {message}
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-gutter-sm shrink-0">
-            {isToday || walkAdded ? (
-              <button
-                type="button"
-                disabled={walkAdded}
-                title={walkTitle}
-                onClick={onAcceptSuggestedWalk}
-                className={`inline-flex items-center justify-center gap-1.5 lg:gap-gutter-xs px-4 lg:px-gutter-md py-1.5 lg:py-gutter-xs min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                  walkAdded
-                    ? 'opacity-60 cursor-default'
-                    : 'hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary active:scale-[0.97] cursor-pointer'
-                }`}
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  directions_walk
-                </span>
-                <span>{walkAdded ? tr('산책 추가됨') : tr('20분 산책 추가 (-1.5)')}</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                title={walkTitle}
-                onClick={onQuickAddRecovery}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-1.5 min-h-[34px] rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary font-label text-label-md whitespace-nowrap transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  spa
-                </span>
-                <span>{tr('회복 추가 (-1.5)')}</span>
-              </button>
-            )}
           </div>
         </article>
       </div>

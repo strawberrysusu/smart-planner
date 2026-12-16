@@ -57,10 +57,3 @@ export function displayEventInZone(event: CalendarEvent, zone: TimeZoneId): Cale
   projection.set(displayed, { source, zone })
   return displayed
 }
-
-export function storageDateForWalk(date: string, zone: TimeZoneId) {
-  if (zone === storageZone) return date
-  const start = wallInstant(date, '15:30', storageZone)
-  return start !== null && zonedClock(start, zone).slice(0, 10) < date
-    ? new Date(Date.parse(date) + dayMs).toISOString().slice(0, 10) : date
-}

@@ -10,10 +10,9 @@ import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CalendarBands } from './CalendarBands';
 import { calendarBands } from '../utils/calendarBands';
-import { suggestedWalk } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
@@ -30,8 +29,6 @@ interface WeekTimeGridProps {
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
   onOpenEventMenu?: OpenEventMenu;
   onCreateAtSlot: (dateIso: string, hour: number) => void;
-  walkAdded: boolean;
-  onAcceptSuggestedWalk: () => void;
 }
 
 const HOUR_HEIGHT = 60;
@@ -49,8 +46,6 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   onSelectEvent,
   onOpenEventMenu,
   onCreateAtSlot,
-  walkAdded,
-  onAcceptSuggestedWalk,
 }) => {
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
@@ -111,12 +106,6 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   }
   const startHour = chartStart / 60;
   const hours = Array.from({ length: 24 - startHour }, (_, i) => startHour + i);
-  const walk = suggestedWalk(selectedDate, timeZone);
-  const walkStart = timeToMinutes(walk.startTime);
-  const walkEnd = timeToMinutes(walk.endTime);
-  const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
-    (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
-    !days.get(selectedDate)!.some(s => !s.event.isAllDay && s.startMinute < walkEnd && s.endMinute > walkStart);
 
   return (
     <div ref={scroller} role="region" aria-label={tr('주간 시간표')}
@@ -453,48 +442,6 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                     </div>
                   );
                 })}
-
-                {showSuggestedWalk && iso === selectedDate && (
-                  <div
-                    style={{
-                      top: `${(walkStart - chartStart) * HOUR_HEIGHT / 60}px`,
-                      height: `${Math.max(22, (walkEnd - walkStart) * HOUR_HEIGHT / 60 - 2)}px`,
-                    }}
-                    className="absolute left-1 right-1 group/ev hover:z-30 focus-within:z-30"
-                  >
-                    <button
-                      type="button"
-                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onAcceptSuggestedWalk();
-                      }}
-                      className="w-full h-full pr-1.5 py-0 rounded-sm bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-dashed border-light-tertiary dark:border-dark-tertiary hover:bg-light-tertiary-soft dark:hover:bg-dark-tertiary-soft transition-colors duration-state-change flex items-center gap-1.5 text-left overflow-hidden"
-                    >
-                      <span className="w-[3px] self-stretch bg-light-tertiary dark:bg-dark-tertiary shrink-0" aria-hidden="true" />
-                      <span className="font-title text-[11px] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate flex-1 min-w-0">
-                        {tr('+ 20분 산책 추천')}
-                      </span>
-                      <span className="font-mono text-[0.625rem] leading-[1.2] text-light-tertiary dark:text-dark-tertiary tabular-nums shrink-0 hidden xl:inline">
-                        -1.5
-                      </span>
-                    </button>
-
-                    <div className="hidden group-hover/ev:flex group-focus-within/ev:flex flex-col gap-0.5 absolute left-0 top-full mt-1 z-40 w-max min-w-[172px] max-w-[230px] p-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg pointer-events-none">
-                      <div className="flex items-center gap-1.5">
-                        <span className="px-1.5 py-0.5 rounded-sm font-mono text-[0.625rem] leading-none bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary shrink-0">
-                          -1.5
-                        </span>
-                        <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface">
-                          {timeZone === 'Asia/Seoul' ? tr('오후 20분 리프레시 산책') : tr('20분 리프레시 산책')}
-                        </span>
-                      </div>
-                      <span className="font-mono text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        {tr('오후 3:30 – 오후 3:50 · 클릭하여 추가')}
-                      </span>
-                    </div>
-                  </div>
-                )}
               </div>
             );
           })}

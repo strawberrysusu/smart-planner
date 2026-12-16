@@ -6,6 +6,8 @@ import java.util.Base64;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
+import com.planner.spoon.SpoonPolicy;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -44,6 +46,9 @@ public class User {
     private Boolean emailNotify;
 
     private Integer sessionVersion;
+
+    // 사용자가 고친 '기타' 라벨의 보상 스푼. 비어 있으면(null) 기본값을 쓴다
+    private Integer otherSpoonReward;
 
     @JsonIgnore
     @Column(name = "local_key", length = 44)
@@ -128,6 +133,15 @@ public class User {
 
     public void changeSituation(Situation situation) {
         this.situation = situation.name();
+    }
+
+    // '기타' 라벨의 일정을 완료하면 받을 스푼
+    public int getOtherSpoonReward() {
+        return SpoonPolicy.ruleOf(SpoonPolicy.OTHER_LABEL).rewardOf(otherSpoonReward);
+    }
+
+    public void changeOtherSpoonReward(int otherSpoonReward) {
+        this.otherSpoonReward = otherSpoonReward;
     }
 
     public void changeUseType(UseType useType) {

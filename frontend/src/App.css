@@ -1252,6 +1252,64 @@ a.menu-item {
   gap: 8px;
 }
 
+.label-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.label-help {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.label-help button {
+  width: 28px;
+  height: 28px;
+  font-weight: 700;
+  color: var(--text-sub);
+  background: var(--surface);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  cursor: help;
+}
+
+.label-help [role='tooltip'] {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  width: max-content;
+  max-width: min(260px, 70vw);
+  margin-top: 8px;
+  padding: 10px 12px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: #fff;
+  background: #2b2f33;
+  border-radius: 10px;
+  visibility: hidden;
+}
+
+/* 버튼과 설명 사이의 틈에서도 설명이 꺼지지 않게 이어 줘요. */
+.label-help [role='tooltip']::before {
+  content: '';
+  position: absolute;
+  inset: -8px 0 auto;
+  height: 8px;
+}
+
+.label-help:hover [role='tooltip'],
+.label-help:focus-within [role='tooltip'] {
+  visibility: visible;
+}
+
+.dark .label-help button {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+}
+
 .label-list {
   margin: 0;
   padding: 0;

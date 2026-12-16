@@ -17,6 +17,8 @@ public final class SpoonPolicy {
             "공부", 3, "운동", 4, "집안일", 2, "과제", 4, "면접", 8, "휴식", 2);
     // 기획에 없는 라벨(수업, 출근, 직접 만든 이름 등)의 기본 보상
     private static final int OTHER_REWARD = 2;
+    // 날짜나 일정마다 이름을 직접 적는 라벨. 이름이 무엇이든 보상은 '기타' 하나로 정한다
+    public static final String OTHER_LABEL = "기타";
 
     private SpoonPolicy() {
     }

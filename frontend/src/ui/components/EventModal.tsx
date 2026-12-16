@@ -353,7 +353,7 @@ function EventForm(props: EventModalProps) {
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {recurring ? tr('반복 일정에 라벨을 선택해도 같은 날 다른 일정의 날짜 라벨은 바뀌지 않아요.')
                   : tr('이 일정에만 적용돼요. 같은 날의 다른 일정은 바뀌지 않아요.')}
-                {' '}{tr('일정을 완료하면 이 라벨의 보상 스푼을 받아요. (기타는 보상이 없어요.)')}
+                {' '}{tr('일정을 완료하면 이 라벨의 보상 스푼을 받아요.')}
               </p>
             </div>}
 

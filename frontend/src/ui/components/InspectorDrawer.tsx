@@ -1,6 +1,6 @@
 import { eventZone, storageZone } from '../utils/calendarTimeZone';
 
-import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
+import { slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DayLabel, SpoonStatus } from '../../types';
 import { labelTheme } from '../data/calendarConfig';
@@ -43,7 +43,6 @@ interface InspectorDrawerProps {
   onOpenEventMenu?: OpenEventMenu;
   overlayOpen?: boolean;
   onCreateOnDate: (dateIso: string) => void;
-  onAddRestBuffer: (event: CalendarEvent) => void;
   onEditEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
   onManageRepeat?: () => void;
@@ -152,7 +151,6 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onOpenEventMenu,
   overlayOpen = false,
   onCreateOnDate,
-  onAddRestBuffer,
   onEditEvent,
   onDeleteEvent,
   onManageRepeat,
@@ -385,18 +383,6 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         )}
 
         <ScheduleDetails event={displayEvent} readOnly={readOnly} />
-
-        {editable && !displayEvent.isAllDay && originalEndTime(displayEvent) && (
-          <div className="mt-auto pt-2 flex flex-col gap-gutter-sm">
-            <button
-              type="button"
-              onClick={() => onAddRestBuffer(displayEvent)}
-              className="w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm min-h-[40px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors duration-state-change whitespace-nowrap"
-            >
-              {tr('15분 휴식 버퍼 추가')}
-            </button>
-          </div>
-        )}
       </div>
     );
   };

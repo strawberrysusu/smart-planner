@@ -17,7 +17,7 @@ const [week, day, month, sidebar, dock, tasks] = await Promise.all(
 const { calculateDaySpoons } = await vite.ssrLoadModule('/src/ui/utils/calendarUtils.ts')
 const selectedDate = '2026-12-14'
 const props = {
-  selectedDate, events: [], dailyCapacity: 10, selectedEventId: null, walkAdded: false,
+  selectedDate, events: [], dailyCapacity: 10, selectedEventId: null,
   visibleLayers: { recovery: true, focus: true, collab: true },
 }
 const summary = calculateDaySpoons([], selectedDate, 10)
@@ -34,7 +34,6 @@ afterEach(async () => {
 after(async () => { await vite.close(); await win.happyDOM.close() })
 const render = (...views: ReturnType<typeof h>[]) => act(async () => root.render(h('main', null, ...views)))
 const line = () => doc.querySelector<HTMLElement>('[aria-label^="서울 현재 시각"]')
-const walk = () => doc.querySelector<HTMLElement>('button[title^="추천: 20분 산책"]')
 const current = () => [...doc.querySelectorAll('[aria-current=date]')].map(b => b.getAttribute('aria-label'))
 
 test('서울 23:59에서 자정 경계에 주간 선과 오늘만 이동하고 선택일은 그대로다', async () => {
@@ -81,35 +80,21 @@ test('월간, 미니 달력, 할 일 마감, 하단 오늘 표시가 새로고�
   assert.match(doc.body.textContent, /오늘 · 12월 14일 \(월\)/)
   assert.match(doc.body.textContent, /D-DAY/)
   assert.match(doc.body.textContent, /12월 14일 \(월\)·/)
-  assert.doesNotMatch(doc.body.textContent, /수요일|산책을 추가해 볼까요/)
+  assert.doesNotMatch(doc.body.textContent, /수요일/)
   await act(async () => mock.timers.tick(200))
   assert.equal(current().length, 2)
   assert.ok(current().every(label => label?.includes('15일')))
   assert.doesNotMatch(doc.body.textContent, /오늘/)
 })
 
-test('산책은 선택한 날 15:30에만 제안하고 시간 경과, 겹침, 추가 완료, 회복 숨김을 반영한다', async () => {
-  mock.timers.setTime(Date.parse('2026-12-14T15:29:59+09:00'))
-  let accepted = 0
-  const p = { ...props, onAcceptSuggestedWalk: () => { accepted++ } }
-  await render(h(week, p), h(dock, { ...p, summary }))
-  assert.match(walk()!.title, /14일 \(월\)/)
-  assert.equal((walk()!.parentElement as HTMLElement).style.top, '570px')
-  assert.match(doc.body.textContent, /오후 3시 30분에 20분 산책을 추가해 볼까요/)
-  await act(async () => { walk()!.click() })
-  assert.equal(accepted, 1)
-  await act(async () => mock.timers.tick(1000))
-  assert.equal(walk(), null)
-  assert.doesNotMatch(doc.body.textContent, /산책을 추가해 볼까요/)
-  const tomorrow = { ...p, selectedDate: '2026-12-15' }
-  await render(h(week, tomorrow))
-  assert.ok(walk()!.parentElement?.parentElement?.querySelector('[aria-label*="15일 (화)"]'))
-  await render(h(day, tomorrow))
-  assert.equal(walk()!.style.top, '930px')
-  const event = { id: '1', date: tomorrow.selectedDate, title: '면담', startTime: '15:20', endTime: '15:40', layer: 'focus', spoons: 1 }
-  for (const changes of [{ events: [event] }, { walkAdded: true }, { visibleLayers: { ...props.visibleLayers, recovery: false } }]) {
-    await render(h(week, { ...tomorrow, ...changes }), h(day, { ...tomorrow, ...changes }))
-    assert.equal(walk(), null)
+test('주간·일간·하단·메뉴 어디에서도 산책이나 휴식을 제안하지 않는다', async () => {
+  mock.timers.setTime(Date.parse('2026-12-14T09:00:00+09:00'))
+  const menu = { activeSection: 'calendar', tasks: [], taskLists: [], categories: [], members: [], activeMembers: {}, activeCalendars: {} }
+  for (const date of [selectedDate, '2026-12-15']) {
+    const p = { ...props, selectedDate: date }
+    await render(h(week, p), h(day, p), h(sidebar, { ...p, ...menu }), h(dock, { ...p, summary }))
+    assert.match(doc.body.textContent, /0 \/ 10/)
+    assert.doesNotMatch(doc.body.innerHTML, /산책|휴식|회복 추가|회복 시간/)
   }
 })
 
@@ -122,14 +107,6 @@ test('23시부터 다음 날 00시까지인 일정은 종료일에 중복되지 
   assert.match(card.title, /오후 11:00.*15일.*오전 12:00/)
   await render(h(day, { ...props, selectedDate: '2026-12-15', events: [event] }))
   assert.doesNotMatch(doc.body.textContent, /야간 복습/)
-})
-
-test('오늘이 아니어도 선택한 날에 산책이 있으면 메뉴와 하단에서 중복 등록을 막는다', async () => {
-  const tomorrow = { ...props, selectedDate: '2026-12-15', walkAdded: true }
-  await render(h(sidebar, { ...tomorrow, activeSection: 'calendar', tasks: [], taskLists: [],
-    categories: [], members: [], activeMembers: {}, activeCalendars: {} }), h(dock, { ...tomorrow, summary }))
-  assert.equal(doc.querySelectorAll('button[title^="12월 15일 (화) 오후 3:30"][disabled]').length, 3)
-  assert.doesNotMatch(doc.body.textContent, /산책 일정 추가|산책을 추가해 볼까요/)
 })
 
 for (const [name, view] of [['주간', week], ['일간', day]] as const) {

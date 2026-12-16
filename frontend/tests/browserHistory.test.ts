@@ -35,7 +35,7 @@ beforeEach(async () => {
         ? { token: 'verified', ttlMs: 600000 } : { emailAllowed: false, mailAvailable: false })
       case '/api/settings': return Response.json({
         user: me, emailNotify: false, mailAvailable: false, situations: [], useTypes: [],
-        labels: [], labelLimit: 10, labelNameMax: 10, teamName: team.name,
+        labels: [], otherLabel: { id: -1, name: '기타', color: 'gray', dayCount: 0, spoonReward: 2, spoonMin: 1, spoonMax: 5 }, labelLimit: 10, labelNameMax: 10, teamName: team.name,
       })
       case '/api/teams/me': return Response.json({ team })
       case '/api/calendar': return Response.json({ month, labels: [], dayLabels: [], schedules: [] })

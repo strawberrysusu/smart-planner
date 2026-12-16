@@ -19,7 +19,7 @@ afterEach(async()=>{await act(async()=>root.unmount())})
 after(async()=>{await server.close(); await win.happyDOM.close()})
 const ev:CalendarEvent=Object.freeze({ id:'p7', title:'여행ABC', date:'2026-12-11', endDate:'2026-12-13', startTime:'22:00', endTime:'07:00', spoons:82.5, icon:'work', layer:'focus', colorLabel:'slate-blue', notes:'https://example.test' })
 const noop=()=>{}
-const props={selectedDate:'2026-12-12', events:[ev], tasks:[],selectedEventId:null,dailyCapacity:10,walkAdded:true,visibleLayers:{focus:true,collab:true,recovery:true},onCreateAtSlot:noop,onCreateOnDate:noop,onAcceptSuggestedWalk:noop,onSelectDate:noop}
+const props={selectedDate:'2026-12-12', events:[ev], tasks:[],selectedEventId:null,dailyCapacity:10,visibleLayers:{focus:true,collab:true,recovery:true},onCreateAtSlot:noop,onCreateOnDate:noop,onSelectDate:noop}
 const render=async(component: Parameters<typeof createElement>[0], p:object)=>act(async()=>{root.render(createElement(component,p))})
 
 test('월간 주 경계에서만 두 막대로 나누고, 중간 날짜 클릭 시 원본을 전달',async()=>{
@@ -85,7 +85,7 @@ test('종료 미정은 자정·가짜 끝시간 없이 차트 끝에 맞추어 �
 
 test('상세 원본 기간/메모, 수정은 원본, 삭제는 ID 한 건',async()=>{
   let edited:unknown,removed:unknown
-  await render(inspector.InspectorDrawer,{...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:(item:unknown)=>{edited=item},onDeleteEvent:(id:unknown)=>{removed=id},pinnedMemo:'',onSavePinnedMemo:noop})
+  await render(inspector.InspectorDrawer,{...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onEditEvent:(item:unknown)=>{edited=item},onDeleteEvent:(id:unknown)=>{removed=id},pinnedMemo:'',onSavePinnedMemo:noop})
   assert.match(doc.body.textContent,/12월 11일.*오후 10:00.*12월 13일.*오전 7:00/);assert.match(doc.body.textContent,/https:\/\/example.test/)
   await act(async()=>{doc.querySelector<TestElement>('button[aria-label="일정 수정"]')!.click();doc.querySelector<TestElement>('button[aria-label="일정 삭제"]')!.click()});assert.equal(edited,ev);assert.equal(removed,ev.id)
 })
@@ -104,8 +104,8 @@ test('한국어 중간날 검색은 달력 연도 날짜를 서버에 보내고 
   const results=[...doc.querySelectorAll('button')].filter(el=>el.textContent.includes(ev.title));assert.equal(results.length,1);await act(async()=>results[0].click());assert.deepEqual(chosen,hit)
 })
 
-test('팀 읽기 전용은 수정·삭제·휴식버퍼 없음, 종료 미정은 버퍼만 숨김',async()=>{
-  const p={...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:noop,onDeleteEvent:noop,pinnedMemo:'',onSavePinnedMemo:noop}
+test('팀 읽기 전용은 수정·삭제가 없고, 내 일정에도 휴식 버퍼 버튼이 없다',async()=>{
+  const p={...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onEditEvent:noop,onDeleteEvent:noop,pinnedMemo:'',onSavePinnedMemo:noop}
   await render(inspector.InspectorDrawer,{...p,readOnly:true});assert.equal(doc.querySelector('button[aria-label="일정 수정"],button[aria-label="일정 삭제"]'),null);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
   await render(inspector.InspectorDrawer,{...p,event:{...ev,sourceEndTime:null,endDate:null}});assert.ok(doc.querySelector('button[aria-label="일정 수정"]'));assert.match(doc.body.textContent,/종료 미정/);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
 })

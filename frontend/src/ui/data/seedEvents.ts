@@ -727,17 +727,3 @@ export const SEED_EVENTS: CalendarEvent[] = [
     isAllDay: true,
   },
 ];
-
-export const SUGGESTED_WALK_EVENT: Omit<CalendarEvent, 'id'> = {
-  title: '오후 20분 리프레시 산책',
-  date: '2026-12-09',
-  startTime: '15:30',
-  endTime: '15:50',
-  layer: 'recovery',
-  calendarId: 'fitness',
-  colorLabel: 'teal-label',
-  members: ['R'],
-  spoons: -1.5,
-  icon: 'spa',
-  notes: 'QA 점검과 클라이언트 미팅 전에 잠시 자리에서 일어나 숨을 고르세요.',
-};

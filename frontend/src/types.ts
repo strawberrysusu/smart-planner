@@ -158,6 +158,7 @@ export type LabelSetting = {
 
 export type LabelList = {
   labels: LabelSetting[]
+  other: LabelSetting // 번호가 -1인 '기타'. 보상 스푼만 고칠 수 있어요
   limit: number
 }
 
@@ -222,6 +223,7 @@ export type SettingsData = {
   situations: SituationOption[]
   useTypes: { code: string; name: string }[]
   labels: LabelSetting[]
+  otherLabel: LabelSetting
   labelLimit: number
   labelNameMax: number
   teamName: string | null

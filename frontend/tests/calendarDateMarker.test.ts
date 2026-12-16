@@ -30,7 +30,7 @@ afterEach(async () => {
 after(async () => { await vite.close(); await win.happyDOM.close() })
 
 async function render(selected: number, showHolidays = true) {
-  const props = { selectedDate: `2026-12-${selected}`, events: [], showHolidays, walkAdded: true }
+  const props = { selectedDate: `2026-12-${selected}`, events: [], showHolidays }
   await act(async () => root.render(h('main', null,
     h('aside', null, h(SidebarContent, { ...props, activeSection: 'calendar', tasks: [], taskLists: [],
       categories: [], members: [], activeMembers: {}, activeCalendars: {} })),

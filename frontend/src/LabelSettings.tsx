@@ -10,10 +10,11 @@ const LABEL_CHANGED = 'LABEL_CHANGED'
 
 type Props = {
   labels: LabelSetting[]
+  other: LabelSetting
   limit: number
   nameMax: number
   nextSeq: () => number
-  onChange: (seq: number, labels: LabelSetting[]) => void
+  onChange: (seq: number, list: LabelList) => void
   onStale: () => Promise<LabelSetting[] | null>
 }
 
@@ -21,7 +22,7 @@ function isStaleAnswer(result: ApiResult<unknown>) {
   return (result.status === 404 || result.status === 409) && result.code !== ACCOUNT_CHANGED
 }
 
-function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: Props) {
+function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onStale }: Props) {
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
   const [editColor, setEditColor] = useState('blue')
@@ -39,7 +40,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     const result = await api<LabelList>(method, path, body)
     setBusy(false)
     if (result.ok && result.data !== null) {
-      onChange(seq, result.data.labels)
+      onChange(seq, result.data)
       setStatus(done)
     } else {
       setError(result.message)
@@ -136,14 +137,39 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     }
   }
 
+  function rewardSelect(label: LabelSetting) {
+    return (
+      <select
+        className="label-reward"
+        aria-label={tr('{0} 완료 보상', trPreset(label.name))}
+        value={label.spoonReward}
+        disabled={busy}
+        onChange={(e) => changeReward(label, Number(e.target.value))}
+      >
+        {Array.from({ length: label.spoonMax - label.spoonMin + 1 }, (_, i) => label.spoonMin + i).map((reward) => (
+          <option key={reward} value={reward}>
+            {tr('보상 {0}스푼', reward)}
+          </option>
+        ))}
+      </select>
+    )
+  }
+
   return (
     <section className="panel" aria-labelledby="label-settings-title">
-      <h2 id="label-settings-title">
-        {tr('라벨 관리 ')}
-        <span className="sub small">
-          {labels.length} / {limit}
+      <div className="label-title">
+        <h2 id="label-settings-title">
+          {tr('라벨 관리 ')}
+          <span className="sub small">
+            {labels.length} / {limit}
+          </span>
+        </h2>
+        {/* 마우스를 올리거나, 누르거나, 키보드로 옮겨 오면 설명이 떠요. */}
+        <span className="label-help">
+          <button type="button" aria-label={tr('보상 스푼 설명')} aria-describedby="label-help-text">?</button>
+          <span role="tooltip" id="label-help-text">{tr('중요한 일정일수록 보상 스푼을 높게 정해 보세요! (일주일에 최대 50스푼)')}</span>
         </span>
-      </h2>
+      </div>
       <p className="sub small">{tr('여기서 정한 순서대로 캘린더에 라벨이 표시돼요.')}</p>
       <p className="sub small">{tr('일정에 라벨을 붙이고 완료하면 보상 스푼을 받아요. 바꾼 보상은 새로 만드는 일정부터 적용돼요.')}</p>
       <p className="sub small">{tr('캘린더에서 ‘기타’를 선택하면 날짜별로 이름과 색상을 지정할 수 있어요.')}</p>
@@ -180,22 +206,7 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
                 {trPreset(label.name)}
               </span>
               <span className="sub small label-days">{label.dayCount > 0 ? tr('날짜 {0}개', label.dayCount) : tr('안 씀')}</span>
-              {/* 기타는 완료 보상이 없어요. */}
-              {label.name !== '기타' && (
-                <select
-                  className="label-reward"
-                  aria-label={tr('{0} 완료 보상', trPreset(label.name))}
-                  value={label.spoonReward}
-                  disabled={busy}
-                  onChange={(e) => changeReward(label, Number(e.target.value))}
-                >
-                  {Array.from({ length: label.spoonMax - label.spoonMin + 1 }, (_, i) => label.spoonMin + i).map((reward) => (
-                    <option key={reward} value={reward}>
-                      {tr('보상 {0}스푼', reward)}
-                    </option>
-                  ))}
-                </select>
-              )}
+              {rewardSelect(label)}
               <span className="label-actions">
                 <button
                   type="button"
@@ -247,6 +258,16 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
             </li>
           )
         })}
+        {/* '기타'의 보상은 하나뿐이에요. 이름이 '기타'인 내 라벨이 있으면 그 줄에서 정하니 따로 보여 주지 않아요. */}
+        {!labels.some((label) => label.name === other.name) && (
+          <li>
+            <span className="tag inline" style={{ background: colorOf(other.color).bg, color: colorOf(other.color).fg }}>
+              {trPreset(other.name)}
+            </span>
+            <span className="sub small label-days">{tr('직접 이름을 적은 라벨')}</span>
+            {rewardSelect(other)}
+          </li>
+        )}
       </ul>
 
       {error !== '' && (

@@ -13,12 +13,7 @@ test('서버 원본 기간과 미정 시각을 보존하고 기간 전체를 날
     const base = { id: 12, date: '2026-12-11', endDate: '2026-12-13', startTime: '12:00',
       endTime: '12:00', title: '기간', privateToMe: false }
     const convert = (values: Record<string, unknown>) => makeEvent({ ...base, ...values }, undefined, '7', {}, 's-12')
-    const { restAfter } = await server.ssrLoadModule('/src/ui/utils/restBuffer.ts')
     const timed = convert({})
-    assert.deepEqual(restAfter(convert({endDate:'2026-12-31',endTime:'23:57'})),
-      {date:'2026-12-31',startTime:'23:57',endDate:'2027-01-01',endTime:'00:12'})
-    assert.equal(restAfter(convert({startTime:'00:00',endTime:'23:59'})),null)
-    assert.equal(restAfter(convert({endTime:null,endDate:null})),null)
     assert.equal(timed.endDate, base.endDate)
     const one = convert({ endDate: base.date, startTime: '00:00', endTime: '12:00' })
     assert.equal(timed.spoons, one.spoons * 4)

@@ -21,7 +21,7 @@ const user = { id: 7, email: 'user@example.test', nickname: '회원', situation:
 const password = 'sample-test-only'
 const settings = {
   user, emailNotify: false, mailAvailable: false, situations: [], useTypes: [],
-  labels: [], labelLimit: 10, labelNameMax: 10, teamName: null,
+  labels: [], otherLabel: { id: -1, name: '기타', color: 'gray', dayCount: 0, spoonReward: 2, spoonMin: 1, spoonMax: 5 }, labelLimit: 10, labelNameMax: 10, teamName: null,
 }
 type Screen = '회원가입' | '설정'
 const request = (screen: Screen, nickname: string) => screen === '회원가입'

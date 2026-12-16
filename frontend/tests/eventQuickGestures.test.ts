@@ -21,9 +21,9 @@ const noop = () => {}
 const menus: unknown[][] = []
 const selections: unknown[][] = []
 const props = {
-  selectedDate: '2026-12-12', events: [event], dailyCapacity: 10, selectedEventId: null, walkAdded: true,
+  selectedDate: '2026-12-12', events: [event], dailyCapacity: 10, selectedEventId: null,
   visibleLayers: { focus: true, collab: true, recovery: true }, onCreateAtSlot: noop, onCreateOnDate: noop,
-  onAcceptSuggestedWalk: noop, onSelectDate: noop,
+  onSelectDate: noop,
   onSelectEvent: (...args: unknown[]) => selections.push(args),
   onOpenEventMenu: (...args: unknown[]) => menus.push(args),
 }

@@ -132,13 +132,13 @@ export const TopBar: React.FC<TopBarProps> = ({
     tr('현재 권장 구간 안에 있어 집중 업무와 회복의 균형이 안정적으로 유지되고 있습니다.');
   if (weeklyPercent > 90) {
     idealGuidance =
-      tr('주간 한도에 근접했습니다. 산책이나 휴식 버퍼(-)를 배치해 과부하를 낮추는 것을 권장합니다.');
+      tr('주간 한도에 근접했습니다.');
   } else if (weeklyPercent > 75) {
     idealGuidance =
-      tr('권장 상한(75%)을 넘었습니다. 추가 업무 배치보다 짧은 회복 블록을 끼워 넣는 편이 좋습니다.');
+      tr('권장 상한(75%)을 넘었습니다.');
   } else if (weeklyPercent < 35) {
     idealGuidance =
-      tr('여유로운 페이스입니다. 중요 업무를 더 배정하거나 현재처럼 회복 중심으로 보낼 수 있습니다.');
+      tr('여유로운 페이스입니다. 중요한 일정을 더 넣어도 괜찮습니다.');
   }
 
   const period = viewMode === 'day' ? tr('날') : viewMode === 'week' ? tr('주') : tr('달');
