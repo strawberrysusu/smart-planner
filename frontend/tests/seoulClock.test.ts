@@ -78,14 +78,12 @@ test('월간, 미니 달력, 할 일 마감, 하단 오늘 표시가 새로고�
   h(tasks, { tasks: [task], taskLists: [list], activeListFilter: 'all' }), h(dock, { ...props, summary }))
   assert.equal(current().length, 2)
   assert.ok(current().every(label => label?.includes('14일')))
-  assert.ok(doc.querySelector('button[aria-label="20분 산책 추가 (-1.5)"]'))
   assert.match(doc.body.textContent, /D-DAY/)
   assert.match(doc.body.textContent, /12월 14일 \(월\)·/)
   assert.doesNotMatch(doc.body.textContent, /수요일/)
   await act(async () => mock.timers.tick(200))
   assert.equal(current().length, 2)
   assert.ok(current().every(label => label?.includes('15일')))
-  assert.ok(doc.querySelector('button[aria-label="회복 추가 (-1.5)"]'))
 })
 
 test('산책은 선택한 날 15:30에만 제안하고 시간 경과, 겹침, 추가 완료, 회복 숨김을 반영한다', async () => {
@@ -122,12 +120,12 @@ test('23시부터 다음 날 00시까지인 일정은 종료일에 중복되지 
   assert.doesNotMatch(doc.body.textContent, /야간 복습/)
 })
 
-test('오늘이 아니어도 선택한 날에 산책이 있으면 메뉴와 하단에서 중복 등록을 막는다', async () => {
+test('오늘이 아니어도 선택한 날에 산책이 있으면 메뉴에서 중복 등록을 막는다', async () => {
   const tomorrow = { ...props, selectedDate: '2026-12-15', walkAdded: true }
   await render(h(sidebar, { ...tomorrow, activeSection: 'calendar', tasks: [], taskLists: [],
     categories: [], members: [], activeMembers: {}, activeCalendars: {} }), h(dock, { ...tomorrow, summary }))
-  assert.equal(doc.querySelectorAll('button[title^="12월 15일 (화) 오후 3:30"][disabled]').length, 2)
-  assert.doesNotMatch(doc.body.textContent, /산책 일정 추가|20분 산책 추가/)
+  assert.equal(doc.querySelectorAll('button[title^="12월 15일 (화) 오후 3:30"][disabled]').length, 1)
+  assert.doesNotMatch(doc.body.textContent, /산책 일정 추가/)
 })
 
 for (const [name, view] of [['주간', week], ['일간', day]] as const) {

@@ -1764,8 +1764,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 selectedDate={selectedDate}
                 summary={selectedDaySummary}
                 dailyCapacity={dailyCapacity}
-                walkAdded={hasWalk}
-                onAcceptSuggestedWalk={quickAddRecovery}
                 onOpenPanel={openFeaturePanel}
               />
             )}

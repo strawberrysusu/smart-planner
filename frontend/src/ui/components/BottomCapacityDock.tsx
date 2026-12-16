@@ -1,7 +1,5 @@
 import React from 'react';
-import { suggestedWalk } from '../utils/suggestedWalk';
 import { MossIcon } from './MossIcon';
-import { useCalendarClock } from './useSeoulClock';
 import { type DaySpoonSummary } from '../types/calendar';
 import { formatMonthDay, formatSpoonCount, getSpoonMeterTone } from '../utils/calendarUtils';
 import { tr } from '../../i18n';
@@ -10,8 +8,6 @@ interface BottomCapacityDockProps {
   selectedDate: string;
   summary: DaySpoonSummary;
   dailyCapacity: number;
-  walkAdded: boolean;
-  onAcceptSuggestedWalk: () => void;
   onOpenPanel: (panel: 'kokedama' | 'shop') => void;
 }
 
@@ -22,14 +18,8 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
   selectedDate,
   summary,
   dailyCapacity,
-  walkAdded,
-  onAcceptSuggestedWalk,
   onOpenPanel,
 }) => {
-  const { date: today, timeZone } = useCalendarClock();
-  const walk = suggestedWalk(selectedDate, timeZone);
-  const walkTitle = timeZone !== 'Asia/Seoul' ? `${formatMonthDay(selectedDate)} ${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('{0} 오후 3:30 ~ 3:50 산책', formatMonthDay(selectedDate));
-  const walkLabel = walkAdded ? tr('산책 추가됨') : selectedDate === today ? tr('20분 산책 추가 (-1.5)') : tr('회복 추가 (-1.5)');
   const tone = getSpoonMeterTone(summary, dailyCapacity);
 
   const netStress = Math.round((summary.drain - summary.recovery) * 10) / 10;
@@ -41,11 +31,9 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
   return (
     <div className="min-w-0 flex-1 flex justify-center">
       <article className="w-full max-w-3xl px-2 py-1.5 md:py-2 rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg flex items-center gap-2 md:gap-3">
-        <button type="button" aria-label={tr('상점')} title={tr('상점')} onClick={() => onOpenPanel('shop')} className={menuButton}>
-          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-            storefront
-          </span>
-          <span className="max-sm:hidden">{tr('상점')}</span>
+        <button type="button" aria-label={tr('이끼풀')} title={tr('이끼풀')} onClick={() => onOpenPanel('kokedama')} className={menuButton}>
+          <MossIcon className="size-7" />
+          <span className="max-sm:hidden">{tr('이끼풀')}</span>
         </button>
 
         <div className="flex flex-col flex-1 min-w-0">
@@ -58,23 +46,11 @@ export const BottomCapacityDock: React.FC<BottomCapacityDockProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={walkAdded}
-          aria-label={walkLabel}
-          title={walkTitle}
-          onClick={onAcceptSuggestedWalk}
-          className="shrink-0 inline-flex items-center justify-center gap-1.5 min-w-10 min-h-10 px-2 md:px-3 rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md whitespace-nowrap transition-colors enabled:hover:bg-light-tertiary dark:enabled:hover:bg-dark-tertiary enabled:hover:text-light-on-tertiary dark:enabled:hover:text-dark-on-tertiary disabled:opacity-60 disabled:cursor-default"
-        >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-            {walkAdded || selectedDate === today ? 'directions_walk' : 'spa'}
+        <button type="button" aria-label={tr('상점')} title={tr('상점')} onClick={() => onOpenPanel('shop')} className={menuButton}>
+          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+            storefront
           </span>
-          <span className="max-md:hidden">{walkLabel}</span>
-        </button>
-
-        <button type="button" aria-label={tr('이끼풀')} title={tr('이끼풀')} onClick={() => onOpenPanel('kokedama')} className={menuButton}>
-          <MossIcon className="size-7" />
-          <span className="max-sm:hidden">{tr('이끼풀')}</span>
+          <span className="max-sm:hidden">{tr('상점')}</span>
         </button>
       </article>
     </div>

@@ -410,7 +410,7 @@ test('이끼풀과 상점은 달력에서는 아래쪽 바에, 바가 없는 할
   await render(1280)
   const bar = () => [...doc.querySelectorAll<HTMLElement>('main article button')].map(b => b.getAttribute('aria-label'))
   const menu = () => find('#planner-sidebar nav[aria-label="더 보기"]').textContent
-  assert.deepEqual(bar(), ['상점', '20분 산책 추가 (-1.5)', '이끼풀'])
+  assert.deepEqual(bar(), ['이끼풀', '상점'])
   assert.match(find('main article').textContent, /0 \/ 10 스푼.*스푼을 모아 이끼풀을 키워보세요!/)
   assert.doesNotMatch(menu(), /이끼풀|상점/)
   await click(find('header button[aria-label="할 일"]'))
