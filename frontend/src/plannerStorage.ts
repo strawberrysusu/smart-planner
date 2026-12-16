@@ -7,6 +7,7 @@ export type LocalPlanner = {
   tasks: TaskItem[]
   taskLists: TaskList[]
   seenTaskDeadlines?: string[]
+  recentLabelIds?: string[]
   pendingTaskUpload?: boolean
   recoveredTaskCopies?: OldTaskCopy[]
   pinnedMemo: string

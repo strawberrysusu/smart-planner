@@ -1077,7 +1077,7 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '일정 제목': ['Event title', '予定のタイトル'],
   '예: 프로덕트 싱크, 저녁 약속': ['e.g. Product sync, dinner plans', '例：プロダクト定例、夕食の約束'],
-  '+ 라벨': ['+ Label', '+ ラベル'],
+  '더보기': ['More', 'もっと見る'],
   '날짜 라벨': ['Date label', '日付ラベル'],
   '같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.': ['Events that start on the same day share a date label.', '同じ日に始まる予定は日付ラベルを共有します。'],
   '이 일정의 색상': ['Color for this event', 'この予定の色'],
