@@ -1409,6 +1409,8 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '공휴일 표시': ['Show holidays', '祝日を表示'],
   '공휴일 표시 전환': ['Toggle holidays', '祝日の表示を切り替え'],
+  '라벨 보기': ['Show labels', 'ラベルを表示'],
+  '라벨 보기 전환': ['Toggle labels', 'ラベルの表示を切り替え'],
   '팀 라벨': ['Team labels', 'チームラベル'],
   '내 캘린더': ['My calendars', 'マイカレンダー'],
   '{0}개 활성': ['{0} active', '{0}件 有効'],
