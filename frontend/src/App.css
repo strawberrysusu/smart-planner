@@ -202,16 +202,6 @@ button:disabled {
   min-height: 100svh;
 }
 
-.app-main {
-  position: relative;
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 20px 16px 96px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
 .account-banner {
   display: flex;
   flex-wrap: wrap;
@@ -240,10 +230,6 @@ button:disabled {
   padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
   background: var(--surface);
   border-top: 1px solid #e3e6eb;
-}
-
-.nav-brand {
-  display: none;
 }
 
 .nav button {
@@ -286,14 +272,6 @@ button:disabled {
     border-right: 1px solid #e3e6eb;
   }
 
-  .nav-brand {
-    display: block;
-    margin: 0 12px 16px;
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--text);
-  }
-
   .nav button {
     flex-direction: row;
     justify-content: flex-start;
@@ -304,12 +282,6 @@ button:disabled {
 
   .nav button[aria-current='page'] {
     background: #e9effc;
-  }
-
-  .app-main {
-    flex-grow: 1;
-    min-width: 0;
-    padding: 32px;
   }
 }
 
@@ -455,12 +427,6 @@ button:disabled {
   padding: 1px;
 }
 
-@media (max-width: 767px) {
-  .tag-who {
-    display: none;
-  }
-}
-
 .tag.inline {
   width: auto;
   padding: 2px 8px;
@@ -544,11 +510,6 @@ button:disabled {
   flex-grow: 1;
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.hidden-title {
-  color: var(--text-sub);
-  font-style: italic;
 }
 
 .remind {
@@ -708,55 +669,8 @@ button:disabled {
   gap: 10px;
 }
 
-.invite-code {
-  font-size: 1.375rem;
-  font-weight: 700;
-  letter-spacing: 3px;
-  font-variant-numeric: tabular-nums;
-}
-
-.member-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.member-list li {
-  padding: 4px 10px;
-  background: var(--bg);
-  border-radius: 14px;
-  font-size: 0.875rem;
-}
-
 .team-info {
   align-items: flex-start;
-}
-
-.team-day {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.team-day > li {
-  padding-bottom: 10px;
-  border-bottom: 1px solid #eef0f3;
-}
-
-.team-day-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.member-name {
-  font-weight: 700;
 }
 
 .info {
@@ -870,17 +784,6 @@ a.menu-item {
   color: var(--color-light-on-surface-variant);
 }
 
-.settings-group-title {
-  margin: 12px 4px 0;
-  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 1rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-light-on-surface-variant);
-}
-
 .settings-preferences h2 {
   font-weight: 700;
 }
@@ -916,21 +819,6 @@ a.menu-item {
 .settings-row .material-symbols-outlined:not(:first-child) {
   margin-left: auto;
   opacity: .65;
-}
-
-.settings-row-body {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.settings-row-body small {
-  display: block;
-  margin-top: 2px;
-  font-size: 0.7813rem;
-  font-weight: 400;
-  line-height: 1.0625rem;
-  color: var(--color-light-on-surface-variant);
 }
 
 .settings-flag {
@@ -991,24 +879,6 @@ a.menu-item {
   outline-color: var(--color-dark-primary);
 }
 
-.settings-link-list {
-  display: grid;
-  gap: 8px;
-}
-
-.settings-logout {
-  margin-top: 4px;
-  color: var(--color-light-error);
-  background: transparent;
-  border-color: transparent;
-}
-
-.settings-logout:hover {
-  color: var(--color-light-error);
-  background: var(--color-light-error-container);
-  border-color: transparent;
-}
-
 .dark .feature-shell:has(.settings-menu),
 .dark .feature-shell:has(.settings) {
   background: var(--color-dark-surface);
@@ -1023,9 +893,7 @@ a.menu-item {
   color: var(--color-dark-on-surface);
 }
 
-.dark .settings-lead,
-.dark .settings-group-title,
-.dark .settings-row-body small {
+.dark .settings-lead {
   color: var(--color-dark-on-surface-variant);
 }
 
@@ -1037,17 +905,6 @@ a.menu-item {
 .dark .settings-row:hover {
   background: var(--color-dark-surface-container-high);
   border-color: color-mix(in srgb, var(--color-dark-outline) 42%, transparent);
-}
-
-.dark .settings-logout {
-  color: var(--color-dark-error);
-  background: transparent;
-  border-color: transparent;
-}
-
-.dark .settings-logout:hover {
-  background: var(--color-dark-error-container);
-  border-color: transparent;
 }
 
 .settings {
@@ -1824,43 +1681,6 @@ a.menu-item {
 .card h1 {
   margin-bottom: 20px;
   font-size: 1.875rem;
-}
-
-.card .java-practice-link {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  margin-bottom: 20px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  color: var(--accent);
-  background: var(--color-light-primary-soft);
-  word-break: keep-all;
-}
-
-.dark .card .java-practice-link {
-  color: var(--color-dark-on-primary-soft);
-  background: var(--color-dark-primary-soft);
-}
-
-.java-practice-link .material-symbols-outlined {
-  font-size: 1.125rem;
-}
-
-.java-practice-link #java-practice-hint {
-  margin-left: auto;
-  font-size: 0.8125rem;
-}
-
-.java-practice-link:hover strong {
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.java-practice-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
 }
 
 .card form {

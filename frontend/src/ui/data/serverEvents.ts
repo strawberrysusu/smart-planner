@@ -1,8 +1,8 @@
 import { OTHER_ID } from '../../dayLabelChoices'
 import { trPreset } from '../../i18n'
-import { estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
-import type { CalendarEvent } from '../types/calendar'
-import type { DayLabel, Label, OccurrenceLabel, ScheduleDetails } from '../../types'
+import { categoryFromLabel, estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
+import type { CalendarCategoryConfig, CalendarEvent } from '../types/calendar'
+import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails } from '../../types'
 import { minutesToTime, safeMeetingUrl, timeToMinutes } from '../utils/calendarUtils'
 
 export type EventSource = ScheduleDetails & {
@@ -112,4 +112,29 @@ export function makeEvent(
     privateToMe: schedule.privateToMe,
     remindMinutes: schedule.remindMinutes ?? null,
   }
+}
+
+export function teamCategories(members: MemberMonth[]) {
+  const seen = new Set<number>()
+  const list: CalendarCategoryConfig[] = []
+  for (const member of members) {
+    for (const label of member.labels) {
+      if (seen.has(label.id)) continue
+      seen.add(label.id)
+      list.push(categoryFromLabel(label))
+    }
+  }
+  return list
+}
+
+export function teamEvents(members: MemberMonth[]) {
+  const list: CalendarEvent[] = []
+  for (const member of members) {
+    for (const [position, schedule] of member.schedules.entries()) {
+      const label = labelOn(member.labels, member.dayLabels, schedule.date, 'team')
+      const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
+      list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
+    }
+  }
+  return list
 }

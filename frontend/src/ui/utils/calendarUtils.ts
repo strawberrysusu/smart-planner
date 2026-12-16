@@ -114,11 +114,6 @@ export function formatTime12h(hhmm: string): string {
   return currentLanguage() === 'en' ? `${clock} ${period}` : `${period} ${clock}`;
 }
 
-export function formatTime24h(hhmm: string): string {
-  const [hStr, mStr] = hhmm.split(':');
-  return `${String(Number(hStr)).padStart(2, '0')}:${String(Number(mStr)).padStart(2, '0')}`;
-}
-
 export function formatHour12h(hour: number): string {
   const period = hour >= 12 ? tr('오후') : tr('오전');
   return tr('{0} {1}시', period, hourOnClock(hour));
