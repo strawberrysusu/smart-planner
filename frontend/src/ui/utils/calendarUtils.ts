@@ -373,6 +373,10 @@ export function formatSliceTime(slice: EventDaySlice): string {
   return start + ' ~ ' + minuteClock(slice.endMinute);
 }
 
+export function recoveryTasksForDay(tasks: TaskItem[], date: string) {
+  return tasks.filter(task => task.dueDate === date && !task.completed && task.layer === 'recovery');
+}
+
 export function calculateDaySpoons(
   events: CalendarEvent[],
   dateIso: string,

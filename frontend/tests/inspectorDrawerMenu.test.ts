@@ -129,3 +129,30 @@ test('접힌 사이드바도 원본 일정의 빠른 메뉴를 열고, 모바일
     assert.equal(doc.querySelector('[role="dialog"]')!.getAttribute('aria-modal'), String(!overlayOpen))
   }
 })
+
+test('월간 달력과 날짜 패널은 같은 미완료 회복 할 일을 열고 팀 화면에서는 숨긴다', async () => {
+  const { MonthView } = await server.ssrLoadModule('/src/ui/components/MonthView.tsx')
+  const task = { id: 'rest', dueDate: selectedDate, title: '산책 · 20분', layer: 'recovery', spoons: -1.5, completed: false }
+  const opened: unknown[] = []
+  const props = {
+    selectedDate, events: [], dayEvents: [], dailyCapacity: 10,
+    tasks: [task, { ...task, id: 'done', title: '완료한 휴식', completed: true }],
+    onEditTask: (value: unknown) => opened.push(value),
+  }
+  const month = async (team = false) => act(async () => {
+    root.render(createElement(MonthView, { ...props, teamMembers: team ? [] : undefined }))
+  })
+  await month()
+  const chip = doc.querySelector<TestElement>(`[data-restore-date="${selectedDate}"] button[title="${task.title}"]`)!
+  await act(async () => chip.click())
+  assert.doesNotMatch(doc.body.textContent, /완료한 휴식/)
+  await render(props)
+  assert.doesNotMatch(doc.body.textContent, /예정된 일정이 없습니다|완료한 휴식/)
+  const row = [...doc.querySelectorAll('button')].find(button => button.textContent.includes(task.title))!
+  await act(async () => row.click())
+  assert.deepEqual(opened, [task, task])
+  await render({ ...props, readOnly: true })
+  assert.ok(!doc.body.textContent.includes(task.title))
+  await month(true)
+  assert.ok(!doc.body.textContent.includes(task.title))
+})

@@ -170,7 +170,17 @@ for (const width of [1280, 916, 390]) {
     const menuButton = width === 390 ? find('header button[aria-label="메뉴 열기"]') : null
     if (menuButton) await click(menuButton)
     const menu = find(width === 390 ? '#planner-drawer' : '#planner-sidebar')
-    const label = (el: HTMLElement) => el.textContent.replace(/\s+/g, ' ').trim()
+    const label = (el: HTMLElement) => {
+      const copy = el.cloneNode(true) as HTMLElement
+      copy.querySelectorAll('[aria-hidden="true"]').forEach(icon => icon.remove())
+      return copy.textContent.replace(/\s+/g, ' ').trim()
+    }
+    if (menuButton) {
+      const rows = menu.querySelectorAll('[role="group"][aria-label="캘린더"] button')
+      assert.deepEqual([...rows].map(row => row.getAttribute('aria-pressed')), ['true', 'false'])
+      assert.equal(rows[0].lastElementChild?.textContent, 'check')
+      assert.equal(rows[1].textContent.includes('check'), false)
+    }
     const items = [...menu.querySelectorAll<HTMLElement>('button, a, section[aria-label$="미니 캘린더"]')]
       .filter(el => !el.parentElement?.closest('section[aria-label$="미니 캘린더"]'))
     const start = width === 390 ? items.findIndex(el => label(el).endsWith('스케줄'))
