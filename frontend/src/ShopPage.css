@@ -60,7 +60,9 @@
   background: var(--paper);
   border: 2px solid var(--ink);
   border-radius: 9999px;
-  font-size: 0.875rem;
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .shop-balance svg {
@@ -69,8 +71,6 @@
 }
 
 .shop-balance strong {
-  font-size: 1.375rem;
-  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -409,12 +409,12 @@
   font-size: 0.8125rem;
 }
 
-/* ---------- 보관함: '상점' 글자 옆의 작은 상자 ---------- */
+/* ---------- 보관함: 스푼 개수 바로 옆의 작은 상자 ---------- */
 
-.shop-title {
+.shop-wallet {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .shop-storage {

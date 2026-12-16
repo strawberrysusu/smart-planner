@@ -177,9 +177,11 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
       <div className="page-head">
         <div className="page-head-stack">
           <BackLink onClick={onBack} label={tr('돌아가기')} />
-          <div className="shop-title">
-            <h1>{tr('상점')}</h1>
-            {shop !== null && (
+          <h1>{tr('상점')}</h1>
+        </div>
+        <div className="shop-tools">
+          {shop !== null && (
+            <div className="shop-wallet">
               <div className="shop-storage" ref={storage}>
                 <button
                   type="button"
@@ -211,23 +213,19 @@ function ShopPage({ onBack, onOpenKokedama, onSpoonsChange }: Props) {
                   </section>
                 )}
               </div>
-            )}
-          </div>
-        </div>
-        <div className="shop-tools">
-          {shop !== null && (
-            <p className="shop-balance">
-              <SpoonPicture />
-              <span>{tr('보상 스푼')}</span>
-              <strong>{tr('{0}개##개수', shop.spoons.balance)}</strong>
-            </p>
+              <p className="shop-balance">
+                <SpoonPicture />
+                <span>{tr('스푼##상점')}</span>
+                <strong>{tr('{0}개##개수', shop.spoons.balance)}</strong>
+              </p>
+            </div>
           )}
           <button type="button" className="btn-secondary" onClick={onOpenKokedama}>
             {tr('이끼풀 보기')}
           </button>
         </div>
       </div>
-      <p className="shop-lead">{tr('일정을 완료하고 모은 보상 스푼으로 이끼풀에 쓸 물건을 사요.')}</p>
+      <p className="shop-lead">{tr('일정을 완료하고 모은 스푼으로 이끼풀에 쓸 물건을 사요.')}</p>
 
       {error !== '' && (
         <p className="error" role="alert">

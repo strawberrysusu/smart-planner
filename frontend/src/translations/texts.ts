@@ -1815,9 +1815,10 @@ export const TEXTS: Record<string, Translation> = {
   '이끼풀 옆에 놓는 빨간 지붕의 집이에요.': ['A little red-roofed house to place beside your moss ball.', 'こけだまの横に置く赤い屋根の家です。'],
   '{0} 1개를 보관함에 넣었어요.': ['Added 1 {0} to storage.', '{0}を1個、保管箱に入れました。'],
   '이끼풀 보기': ['View moss ball', 'こけだまを見る'],
-  '일정을 완료하고 모은 보상 스푼으로 이끼풀에 쓸 물건을 사요.': [
-    'Complete events to earn reward spoons, then buy things for your moss ball.',
-    '予定を完了して集めたごほうびスプーンで、こけだまに使うものを買います。',
+  '스푼##상점': ['Spoons', 'スプーン'],
+  '일정을 완료하고 모은 스푼으로 이끼풀에 쓸 물건을 사요.': [
+    'Complete events to earn spoons, then buy things for your moss ball.',
+    '予定を完了して集めたスプーンで、こけだまに使うものを買います。',
   ],
   '스푼이 {0}개 모자라요.': ['You need {0} more {0|spoon|spoons}.', 'スプーンが{0}個足りません。'],
   '{0} 1개를 {1}스푼에 살까요?': ['Buy 1 {0} for {1} spoons?', '{0}を1個、{1}スプーンで買いますか？'],
