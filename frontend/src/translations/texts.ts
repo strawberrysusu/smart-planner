@@ -1729,7 +1729,7 @@ export const TEXTS: Record<string, Translation> = {
   '이메일 로그인을 확인하고 있어요.': ['Checking email sign-in availability.', 'メールログインの利用可否を確認しています。'],
   '현재 이메일로 로그인할 수 없어요.': ['Email sign-in isn\'t available right now.', '現在、メールでログインできません。'],
   '이메일 로그인 설정을 확인할 수 없어요.': ['Couldn\'t check the email sign-in settings.', 'メールログインの設定を確認できません。'],
-  // SignupForm.tsx / LocalMailOutbox.tsx
+  // SignupForm.tsx
   '입력한 이메일로 6자리 인증번호를 보내드려요.': [
     'We\'ll send a 6-digit verification code to the email you enter.',
     '入力したメールアドレスに6桁の認証番号をお送りします。',
@@ -1738,12 +1738,6 @@ export const TEXTS: Record<string, Translation> = {
     'We\'ve sent a verification code. Please enter it within 10 minutes.',
     '認証番号をお送りしました。10分以内に入力してください。',
   ],
-  '로컬 테스트 발송함': ['Local test outbox', 'ローカルテスト送信ボックス'],
-  '이 주소로 보낸 인증번호를 여기에서 확인할 수 있어요.': [
-    'You can check the code sent to this address here.',
-    'この宛先に送信された認証番号をここで確認できます。',
-  ],
-  '이 코드 사용': ['Use this code', 'このコードを使う'],
   '인증번호': ['Verification code', '認証番号'],
   '새 비밀번호': ['New password', '新しいパスワード'],
   '복구 설정을 확인할 수 없어요.': ['Couldn\'t check the recovery settings.', '再設定の方法を確認できません。'],

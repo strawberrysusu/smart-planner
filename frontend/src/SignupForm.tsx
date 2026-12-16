@@ -6,7 +6,6 @@ import { AuthField } from './AuthField'
 import { emailError, useAuthErrors } from './useAuthErrors'
 import { countLetters } from './letters'
 import { useNicknameInput } from './useNicknameInput'
-import LocalMailOutbox from './LocalMailOutbox'
 import './EmailLogin.css'
 
 type Props = {
@@ -213,7 +212,6 @@ function SignupForm({ onSignedUp, onGoLogin }: Props) {
             }} />
           {exhausted && <p className="auth-error" role="alert">{tr('5회 시도했어요. 새 인증번호를 요청해 주세요.')}</p>}
           {!exhausted && expired && <p className="auth-error" role="alert">{tr('인증번호가 만료됐어요. 새 번호를 요청해 주세요.')}</p>}
-          <LocalMailOutbox key={sentAt} kind="signup" email={sentEmail} onUseCode={value => { setCode(value); clear('code') }} />
           {message && <p className="auth-error" role="alert">{message}</p>}
           <button type="submit" disabled={busy !== null || !validRequest}>
             {busy === 'verify' ? tr('확인 중...') : tr('가입하기')}
