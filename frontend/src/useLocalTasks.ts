@@ -181,6 +181,7 @@ export function useLocalTasks({
     const overdue = overdueForArchive(tasks, todayIso)
     if (overdue.length === 0) return
     const archivedAt = Date.now()
+    // 효과 안에서 바로 상태를 바꾸지 않도록 다음 마이크로태스크에 보관 요청을 시작해요.
     void Promise.resolve().then(() => {
       for (const task of overdue) {
         archiveOverdueTask(task, archivedAt)

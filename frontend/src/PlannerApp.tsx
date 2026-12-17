@@ -2,7 +2,7 @@ import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useM
 import { createCalendarSwipe } from './calendarSwipe'
 import { ErrorBoundary } from './ErrorBoundary'
 import { flushSync } from 'react-dom'
-import { api, OFFLINE, TIMED_OUT, type User } from './api'
+import { api, type User } from './api'
 import { addDays } from './dates'
 import { usePlannerNavigation } from './usePlannerNavigation'
 import { takePlannerAction } from './plannerLocation'
@@ -14,37 +14,31 @@ import { useCalendarFilters } from './useCalendarFilters'
 import { useCalendarView } from './useCalendarView'
 import { usePlannerDialogs } from './usePlannerDialogs'
 import { useLocalTasks } from './useLocalTasks'
+import { usePlannerEvents } from './usePlannerEvents'
 import { CALENDAR_PATH } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
-import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
-import type { Schedule } from './types'
-import { dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
-import { memoNotice, readSeries, selectedLabel } from './review/seriesActions'
+import { newRequestId } from './requestIds'
 import { CalendarTools } from './review/CalendarTools'
-import { offerTrashUndo } from './review/trashUndo'
 import { confirmDialog } from './ui/confirmDialog'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
 import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
-import { displayEventInZone, storedEvent, zonedClock, wallInstant } from './ui/utils/calendarTimeZone'
-import type { RepeatDraft } from './ui/utils/repeatDraft'
+import { storedEvent, zonedClock, wallInstant } from './ui/utils/calendarTimeZone'
 import DateRestore from './ui/components/DateRestore'
 import { LoadingScreen } from './ui/components/LoadingScreen'
 import { MonthView } from './ui/components/MonthView'
 import { NoTeamDialog } from './ui/components/NoTeamDialog'
 import { TopBar } from './ui/components/TopBar'
 import { openPlannerStore, initialPlanner, type KeyResponse, type PlannerStore } from './plannerStorage'
-import { labelOn, makeEvent } from './ui/data/serverEvents'
 import type { TaskAlerts } from './ui/data/taskDeadlines'
 import type {
   AppSection,
   CalendarEvent,
   TaskItem,
 } from './ui/types/calendar'
-import { addMonths, eventSliceOnDay, formatMonthDay, formatTime12h, getWeekDates } from './ui/utils/calendarUtils'
-import { restAfter } from './ui/utils/restBuffer'
+import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/utils/calendarUtils'
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
 import { PlannerFeaturePanels, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
@@ -180,13 +174,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     recoveryOpen, setRecoveryOpen,
   } = usePlannerDialogs({ openOverlay })
 
-  const [busy, setBusy] = useState(false)
-  const createAttempt = useRef<PendingRequest<unknown> | null>(null)
-  const seriesAttempt = useRef<PendingRequest<unknown> | null>(null)
-  const repeatDeleteAttempt = useRef<PendingRequest<unknown> | null>(null)
-  const quickRecoveryAttempt = useRef<PendingRequest<unknown> | null>(null)
-  const restBufferAttempt = useRef<PendingRequest<unknown> | null>(null)
-
   const {
     saveError, localSavePending,
     taskLists, tasks, seenTaskDeadlines, setSeenTaskDeadlines,
@@ -241,6 +228,21 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     visibleLayers, calendarChoices, memberChoices,
     showHolidays, showMyEvents, showTeamEvents,
     rightPanelOpen, fromSearch, selectedEventId, weekDates, dailyCapacity, tasks,
+  })
+
+  const {
+    busy, openCreateModal, openEditModal, handlePickLabel, handleSaveEvent, handleDeleteEvent,
+    quickAddRecovery, openRecovery, handleAddRestBuffer,
+  } = usePlannerEvents({
+    me, scope, selectedDate, isDesktop, timeZone, personal, events, choices,
+    dayLabelId, hasWalk, walkDate,
+    dialogs: {
+      editingSeries, editingRevision, duplicateFrom, beginCreateEvent, beginEditEvent, askScope,
+    },
+    recoveryAvailable: tasksReady && !missingTaskStore,
+    showToast: setToastMessage,
+    reloadAfterChange, setLoadError, setSelectedEventId, setDesktopPanelOpen, setRecoveryOpen,
+    openPanel, closePanel, showSavedEvent,
   })
 
   useEffect(() => {
@@ -383,21 +385,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     else openPanel('drawer')
   }
 
-  const myScheduleIdFromEvent = (eventId: string): number | null => {
-    const prefix = `t-${me.id}-`
-    if (!eventId.startsWith(prefix)) return null
-    const rest = eventId.slice(prefix.length)
-    return /^\d+$/.test(rest) ? Number(rest) : null
-  }
-
-  const openCreateModal = (dateIso = selectedDate, hour = 10, defaultTitle = '', copy?: CalendarEvent) => {
-    createAttempt.current = null
-    opening.current++
-    beginCreateEvent(dateIso, hour, defaultTitle, copy)
-    setSelectedEventId(null)
-    openPanel('event')
-  }
-
   const shortcutHandled = useRef(false)
   const handlePlannerAction = useEffectEvent(() => {
     if (takePlannerAction() === 'new-event') openCreateModal()
@@ -407,32 +394,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     shortcutHandled.current = true
     void Promise.resolve().then(handlePlannerAction)
   }, [])
-
-  const openEditModal = async (event: CalendarEvent) => {
-    const id = scope === 'team' ? myScheduleIdFromEvent(event.id) : Number(event.id.replace(/^s-/, ''))
-    if (id === null) {
-      setToastMessage(tr('팀원의 일정은 고칠 수 없어요. 내 일정만 고칠 수 있어요.'))
-      return
-    }
-    const saved = personal?.schedules.find(s => s.id === id)
-    if (!saved || !events.some(ev => ev.id === event.id)) return
-    const token = ++opening.current
-    const result = saved.recurring ? await readSeries(saved) : null
-    if (token !== opening.current) return
-    if (result && !result.view) {
-      setToastMessage(result.error)
-      await reloadAfterChange()
-      return
-    }
-    seriesAttempt.current = null
-    const label = labelOn(choices.labels, choices.dayLabels, saved.date)
-    beginEditEvent(
-      makeEvent(saved, label, String(me.id), {}, 's-' + id, choices.normalizeLabelId),
-      result?.view ?? null,
-      saved.revision,
-    )
-    openPanel('event')
-  }
 
   const canOpenMenu = scope === 'personal' && activeSection === 'calendar' && !busy && !eventModalOpen
     && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !settingsOpen && !drawerOpen
@@ -537,228 +498,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     navigate({ section: 'tasks', search: null })
     setActiveListFilter(task.listId)
     openEditTaskModal(task)
-  }
-
-  async function writeDayLabel(date: string, id: number | null, other?: DayCustomization) {
-    const current = personal?.dayLabels.find(d => d.date === date)
-    const change = dayLabelChange(date, current, id, other)
-    return api<unknown>(change.method, change.path, change.body)
-  }
-
-  async function handlePickLabel(categoryId: string, other?: DayCustomization) {
-    if (scope !== 'personal' || !personal || busy || categoryId === 'none') return
-    const id = Number(categoryId)
-    const remove = !other && dayLabelId === categoryId
-    if (!Number.isFinite(id) || (id === OTHER_ID && !other && !remove)) return
-    setBusy(true)
-    try {
-      const result = await writeDayLabel(selectedDate, remove ? null : id, other)
-      if (!result.ok) setToastMessage(result.message)
-      else if (other) setToastMessage(tr('이 날짜에 기타 라벨을 적용했어요.'))
-      await reloadAfterChange()
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleSaveEvent(data: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked = false, other?: DayCustomization, repeat?: RepeatDraft): Promise<boolean | string | null> {
-    const series = existingId ? editingSeries : null
-    const range = series ? await askScope(series, false, memoNotice(series.schedule, data.notes ?? '', Boolean(data.memoShared))) : null
-    if (series && !range) return null
-    const occurrenceLabel = selectedLabel(dayLabelPicked, data.calendarId, other)
-    const rule = repeat && { ...repeat, occurrenceLabel }
-    setBusy(true)
-    setLoadError('')
-    const payload = {
-      date: data.date, endDate: data.endDate ?? data.date,
-      startTime: data.startTime, endTime: data.endTime || null,
-      title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
-      memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
-      meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
-    }
-    if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat: rule })
-    const edit = series && { scope: range, version: series.version, occurrenceLabel, schedule: { ...payload, revision: editingRevision.current } }
-    if (edit) seriesAttempt.current = pendingRequest(seriesAttempt.current, edit)
-    const result = edit && series
-      ? await api<Schedule>('PUT', `/api/calendar/repeat/${series.schedule.id}/edit`, { ...edit, requestId: seriesAttempt.current!.requestId })
-      : existingId
-      ? await api<Schedule>('PUT', `/api/schedules/range/${Number(existingId.replace(/^s-/, ''))}`, { ...payload, revision: editingRevision.current })
-      : repeat ? await api<Schedule>('POST', '/api/schedules/series', {
-          schedule: { ...payload, requestId: createAttempt.current!.requestId }, repeat: rule,
-        })
-      : await api<Schedule>('POST', '/api/schedules/range', {
-          ...payload, requestId: createAttempt.current!.requestId, preventDuplicate: !duplicateFrom,
-        })
-    if (!result.ok || result.data === null) {
-      setBusy(false)
-      if (result.code === 'DUPLICATE_SCHEDULE') {
-        await reloadAfterChange()
-        return result.message
-      }
-      if (result.code === 'SCHEDULE_CHANGED' || result.status === 409) await reloadAfterChange()
-      if (series || result.code === OFFLINE || result.code === TIMED_OUT) {
-        return result.message || tr('요청을 완료하지 못했습니다.')
-      }
-      setToastMessage(result.message)
-      return false
-    }
-    const saved = result.data
-    createAttempt.current = null
-    let labelWarning = ''
-    if (!series && !repeat && dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
-      const current = choices.dayLabels.find(d => d.date === data.date)
-      const id = Number(data.calendarId)
-      const changed = other
-        ? current?.customName !== other.customName || current?.customColor !== other.customColor
-        : id !== OTHER_ID && current?.labelId !== id
-      if (changed && Number.isFinite(id)) {
-        const labelResult = await writeDayLabel(data.date, id, other)
-        if (!labelResult.ok) labelWarning = tr('일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. {0}', labelResult.message)
-      }
-    }
-
-    setBusy(false)
-    const displayed = displayEventInZone({ ...data, id: existingId ?? String(saved.id) }, timeZone)
-    const savedDate = existingId && eventSliceOnDay(displayed, selectedDate) ? selectedDate : displayed.date
-    showSavedEvent(savedDate, !isDesktop)
-    setSelectedEventId(scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`)
-    if (isDesktop) setDesktopPanelOpen(true)
-    if (series) {
-      setToastMessage(tr('{0}회 변경했습니다.', range === 'ALL' ? series.count : range === 'FOLLOWING' ? series.following : 1))
-    } else if (scope === 'team') {
-      setToastMessage(
-        labelWarning ||
-          (existingId ? tr('일정을 저장했어요. 팀 달력에도 반영돼요.') : tr('팀 달력에 함께 보이도록 내 일정으로 추가했어요.'))
-      )
-    } else {
-      setToastMessage(labelWarning || (repeat ? tr('반복 일정을 추가했어요.') : existingId ? tr('일정을 저장했어요.') : duplicateFrom ? tr('일정 복사본을 저장했어요.') : tr('일정을 추가했어요.')))
-    }
-    await reloadAfterChange()
-    return true
-  }
-
-  async function handleDeleteEvent(eventId: string) {
-    let id: number | null = null
-    if (eventId.startsWith('s-')) {
-      id = Number(eventId.replace(/^s-/, ''))
-    } else if (scope === 'team') {
-      id = myScheduleIdFromEvent(eventId)
-      if (id === null) {
-        setToastMessage(tr('팀원의 일정은 지울 수 없어요. 내 일정만 지울 수 있어요.'))
-        return
-      }
-    }
-    if (id === null || !Number.isFinite(id)) {
-      setToastMessage(tr('일정을 찾지 못했어요.'))
-      return
-    }
-    const original = personal?.schedules.find((s) => s.id === id)
-    if (!original) {
-      setToastMessage(tr('일정을 찾지 못했어요.'))
-      return
-    }
-    if (original.recurring) {
-      const token = ++opening.current
-      const info = await readSeries(original)
-      if (token !== opening.current) return
-      if (!info.view) {
-        setToastMessage(info.error)
-        await reloadAfterChange()
-        return
-      }
-      const choice = await askScope(info.view, true)
-      if (!choice) return
-      setBusy(true)
-      const deleteBody = { version: info.view.version, scope: choice, action: 'DELETE' }
-      repeatDeleteAttempt.current = pendingRequest(repeatDeleteAttempt.current, deleteBody)
-      const result = await api<{ affected: number }>('PUT', '/api/calendar/repeat/' + id, {
-        ...deleteBody, requestId: repeatDeleteAttempt.current.requestId,
-      })
-      setBusy(false)
-      if (!result.ok || !result.data) {
-        setToastMessage(result.message)
-      } else {
-        repeatDeleteAttempt.current = null
-        setSelectedEventId(null)
-        if (!isDesktop) closePanel('inspector')
-        if (result.data.affected === 1) offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() }, original)
-        else setToastMessage(tr('{0}건을 휴지통으로 옮겼어요. 30일 동안 하나씩 복원할 수 있어요.', result.data.affected))
-      }
-      await reloadAfterChange()
-      return
-    }
-    setBusy(true)
-    const result = await api<null>('DELETE', `/api/schedules/${id}?revision=${original.revision}`)
-    setBusy(false)
-    if (!result.ok) {
-      setToastMessage(result.message)
-      if (result.status === 404 || result.code === 'SCHEDULE_CHANGED') await reloadAfterChange()
-      return
-    }
-    setSelectedEventId(null)
-    if (!isDesktop) closePanel('inspector')
-    offerTrashUndo(id, original.revision + 1, () => { void reloadAfterChange() }, original)
-    await reloadAfterChange()
-  }
-
-  const addingWalk = useRef(false)
-  async function quickAddRecovery() {
-    if (addingWalk.current || hasWalk) return
-    addingWalk.current = true
-    const body = {
-      date: walkDate,
-      startTime: '15:30',
-      endTime: '15:50',
-      title: tr('20분 리프레시 산책'),
-      remindMinutes: null,
-      privateToMe: false,
-    }
-    quickRecoveryAttempt.current = pendingRequest(quickRecoveryAttempt.current, body)
-    const result = await api<Schedule>('POST', '/api/schedules', {
-      ...body,
-      requestId: quickRecoveryAttempt.current.requestId,
-    })
-    addingWalk.current = false
-    if (!result.ok) {
-      setToastMessage(result.message)
-      return
-    }
-    quickRecoveryAttempt.current = null
-    setToastMessage(timeZone === 'Asia/Seoul' ? tr('오후 3:30에 20분 리프레시 산책을 넣었어요.') : tr('일정을 추가했어요.'))
-    await reloadAfterChange()
-  }
-
-  function openRecovery() {
-    if (!tasksReady || missingTaskStore) {
-      setToastMessage(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
-      return
-    }
-    setRecoveryOpen(true)
-  }
-
-  async function handleAddRestBuffer(targetEvent: CalendarEvent) {
-    if (scope === 'team' && myScheduleIdFromEvent(targetEvent.id) === null) {
-      setToastMessage(tr('휴식 버퍼는 내 일정에만 붙일 수 있어요.'))
-      return
-    }
-    const rest = restAfter(storedEvent(targetEvent))
-    if (!rest) {
-      setToastMessage(tr('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.'))
-      return
-    }
-    const buffer = { ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: false }
-    restBufferAttempt.current = pendingRequest(restBufferAttempt.current, buffer)
-    const result = await api<Schedule>('POST', '/api/schedules/range', {
-      ...buffer,
-      requestId: restBufferAttempt.current.requestId,
-    })
-    if (!result.ok) {
-      setToastMessage(result.message)
-      return
-    }
-    restBufferAttempt.current = null
-    setToastMessage(tr('{0} {1}에 15분 휴식 버퍼를 넣었어요.', rest.date, formatTime12h(rest.startTime)))
-    await reloadAfterChange()
   }
 
   const openFeaturePanel = (panel: NonNullable<FeaturePanel>) => {

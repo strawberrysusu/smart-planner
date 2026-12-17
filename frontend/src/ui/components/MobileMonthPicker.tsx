@@ -199,7 +199,10 @@ const MonthWheelColumn = memo(function MonthWheelColumn({ label, year, month, la
   onSelect: (year: number, month: number) => void;
 }) {
   const absolute = year * 12 + (month - 1);
-  const [baseAbs, setBaseAbs] = useState(() => clampMonthBase(absolute));
+  const [monthWindow, setMonthWindow] = useState(() => ({
+    base: clampMonthBase(absolute), absolute,
+  }));
+  const baseAbs = monthWindow.base;
   const { listRef, scrollTimerRef, animatingRef, scrollToIndex } = useWheelScroll();
   const previous = useRef<{ absolute: number; base: number } | null>(null);
   const fromScroll = useRef(false);
@@ -208,6 +211,19 @@ const MonthWheelColumn = memo(function MonthWheelColumn({ label, year, month, la
     new Intl.DateTimeFormat(language, { month: 'long', timeZone: 'UTC' })
       .format(new Date(Date.UTC(2026, index, 1)))), [language]);
   const selectedIndex = Math.max(0, Math.min(MONTH_WINDOW - 1, absolute - baseAbs));
+
+  // 연도가 바뀌거나 선택한 달이 창 밖으로 나가면 렌더 단계에서 창 기준을 옮겨
+  // 레이아웃 효과 안에서 다시 상태를 바꾸지 않아요. 스크롤 위치는 아래 효과가 맞춰요.
+  if (monthWindow.absolute !== absolute) {
+    let nextBase = monthWindow.base;
+    if (Math.floor(monthWindow.absolute / 12) !== Math.floor(absolute / 12)) {
+      nextBase = clampMonthBase(absolute);
+    } else {
+      const index = absolute - monthWindow.base;
+      if (index < 0 || index >= MONTH_WINDOW) nextBase = clampMonthBase(absolute);
+    }
+    setMonthWindow({ base: nextBase, absolute });
+  }
 
   useLayoutEffect(() => {
     const el = listRef.current;
@@ -235,18 +251,9 @@ const MonthWheelColumn = memo(function MonthWheelColumn({ label, year, month, la
       tapped.current = false;
       if (index < 0 || index >= MONTH_WINDOW ||
         ((scrolled || clicked) && (index < MONTH_SAFE || index > MONTH_WINDOW - 1 - MONTH_SAFE))) {
-        const nextBase = clampMonthBase(absolute);
-        if (nextBase !== baseAbs) {
-          setBaseAbs(nextBase);
-          return;
-        }
+        return;
       }
       if (scrolled) el.scrollTop = index * WHEEL_ITEM_HEIGHT;
-      return;
-    }
-    const nextBase = clampMonthBase(absolute);
-    if (nextBase !== baseAbs) {
-      setBaseAbs(nextBase);
       return;
     }
     el.scrollTop = Math.max(0, absolute - baseAbs) * WHEEL_ITEM_HEIGHT;
@@ -275,6 +282,9 @@ const MonthWheelColumn = memo(function MonthWheelColumn({ label, year, month, la
             const index = Math.max(0, Math.min(MONTH_WINDOW - 1, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT)));
             const targetAbsolute = baseAbs + index;
             if (targetAbsolute !== absolute) {
+              if (index < MONTH_SAFE || index > MONTH_WINDOW - 1 - MONTH_SAFE) {
+                setMonthWindow(prev => ({ ...prev, base: clampMonthBase(targetAbsolute) }));
+              }
               fromScroll.current = true;
               selectAbsolute(targetAbsolute);
             }
@@ -291,6 +301,9 @@ const MonthWheelColumn = memo(function MonthWheelColumn({ label, year, month, la
                 if (selected) scrollToIndex(index, true);
                 else {
                   tapped.current = true;
+                  if (index < MONTH_SAFE || index > MONTH_WINDOW - 1 - MONTH_SAFE) {
+                    setMonthWindow(prev => ({ ...prev, base: clampMonthBase(itemAbsolute) }));
+                  }
                   scrollToIndex(index, true);
                   selectAbsolute(itemAbsolute);
                 }
