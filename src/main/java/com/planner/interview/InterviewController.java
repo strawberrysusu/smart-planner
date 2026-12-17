@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
+import com.planner.common.CreationRequests;
+import com.planner.common.InvalidField;
 import com.planner.common.RuleException;
 import com.planner.interview.InterviewResponses.AnswerRequest;
 import com.planner.interview.InterviewResponses.InterviewResponse;
@@ -28,9 +30,11 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/interview")
 public class InterviewController {
 
+    private final CreationRequests creations;
     private final InterviewService interviewService;
 
-    public InterviewController(InterviewService interviewService) {
+    public InterviewController(InterviewService interviewService, CreationRequests creations) {
+        this.creations = creations;
         this.interviewService = interviewService;
     }
 
@@ -52,19 +56,18 @@ public class InterviewController {
 
     @PostMapping("/questions")
     public ResponseEntity<?> addQuestion(@RequestBody QuestionRequest request, HttpServletRequest httpRequest) {
-        String error = validateQuestion(request);
-        if (error != null) {
-            return message(HttpStatus.BAD_REQUEST, error);
-        }
+        validateQuestion(request);
         Long userId = LoginSession.getUserId(httpRequest);
+        boolean created;
         try {
-            interviewService.addQuestion(userId, request.question().strip());
+            created = creations.run(userId, "question", request.requestId(), request,
+                    () -> interviewService.addQuestion(userId, request.question().strip()));
         } catch (RuleException e) {
             return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, InterviewService.SAME_QUESTION);
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(interviewService.list(userId));
+        return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(interviewService.list(userId));
     }
 
     @DeleteMapping("/questions/{id}")
@@ -115,18 +118,17 @@ public class InterviewController {
         }
     }
 
-    private String validateQuestion(QuestionRequest request) {
+    private void validateQuestion(QuestionRequest request) {
         if (request == null || request.question() == null || request.question().isBlank()) {
-            return "질문을 입력해 주세요.";
+            throw new InvalidField("question", "질문을 입력해 주세요.");
         }
         String question = request.question().strip();
         if (Letters.count(question) > InterviewQuestion.QUESTION_MAX) {
-            return "질문은 " + InterviewQuestion.QUESTION_MAX + "자 이하여야 합니다.";
+            throw new InvalidField("question", "질문은 " + InterviewQuestion.QUESTION_MAX + "자 이하여야 합니다.");
         }
         if (!Letters.hasLetterOrDigit(question)) {
-            return "질문에는 글자나 숫자가 하나 이상 있어야 합니다.";
+            throw new InvalidField("question", "질문에는 글자나 숫자가 하나 이상 있어야 합니다.");
         }
-        return null;
     }
 
     private ResponseEntity<MessageResponse> message(HttpStatus status, String text) {

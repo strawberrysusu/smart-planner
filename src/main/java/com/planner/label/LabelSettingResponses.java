@@ -13,7 +13,7 @@ public final class LabelSettingResponses {
     public record LabelListResponse(List<LabelSetting> labels, int limit) {
     }
 
-    public record LabelRequest(String name, String color, String previousName, String previousColor) {
+    public record LabelRequest(String name, String color, String previousName, String previousColor, String requestId) {
     }
 
     public record LabelOrderRequest(List<Long> ids, List<Long> previousIds) {

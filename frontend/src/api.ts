@@ -6,6 +6,7 @@ export type User = {
   id: number
   email: string
   nickname: string
+  timezone?: import('./settingsPreferences.ts').TimeZoneId
   situation: string | null
   useType: string | null
 }
@@ -21,6 +22,8 @@ export type ApiResult<T> = {
   data: T | null
   challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
   message: string
+  requestId?: string
+  details?: { field: string; message: string }[]
   serverText?: string
   code: string
 }
@@ -346,6 +349,12 @@ async function send<T>(
   }
 
   const code = pickCode(data)
+  const error = data as { requestId?: unknown; details?: unknown } | null
+  const metadata = {
+    ...(typeof error?.requestId === 'string' && { requestId: error.requestId }),
+    ...(Array.isArray(error?.details) && { details: error.details.filter(item =>
+      typeof item?.field === 'string' && typeof item?.message === 'string') }),
+  }
   if (code === 'REAUTH_REQUIRED' && proof && proof === settingsHeader(path, method)) expireSettingsProof()
 
   if (response.status === 409 && code === ACCOUNT_CHANGED && onAccountChanged !== null) {
@@ -360,16 +369,16 @@ async function send<T>(
     if (code === 'GOOGLE_ACCOUNT_CHOICE' && 'choiceTicket' in data && typeof data.choiceTicket === 'string' && data.choiceTicket.trim()
       && 'alternateEmail' in data && isGoogleEmail(data.alternateEmail) && data.email.toLowerCase() !== data.alternateEmail.toLowerCase()) {
       const challenge = { choiceTicket: data.choiceTicket, email: data.email, alternateEmail: data.alternateEmail }
-      return { ok: false, status: response.status, data: null, message, code, challenge }
+      return { ok: false, status: response.status, data: null, message, code, challenge, ...metadata }
     }
     if ((code === 'GOOGLE_LINK_REQUIRED' || (differentEmail && 'message' in data && typeof data.message === 'string' && data.message.trim()))
       && 'linkTicket' in data && typeof data.linkTicket === 'string' && data.linkTicket.trim()) {
       const challenge = { linkTicket: data.linkTicket, email: data.email }
-      return { ok: false, status: response.status, data: null, message, code, challenge }
+      return { ok: false, status: response.status, data: null, message, code, challenge, ...metadata }
     }
     if (code === 'GOOGLE_SIGNUP_REQUIRED' && 'signupTicket' in data && typeof data.signupTicket === 'string' && data.signupTicket.trim()) {
       const challenge = { signupTicket: data.signupTicket, email: data.email }
-      return { ok: false, status: response.status, data: null, message, code, challenge }
+      return { ok: false, status: response.status, data: null, message, code, challenge, ...metadata }
     }
   }
 
@@ -394,7 +403,7 @@ async function send<T>(
   }
 
   const serverText = typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string' ? data.message : undefined
-  return { ok: false, status: response.status, data: null, message, code, ...(serverText && { serverText }) }
+  return { ok: false, status: response.status, data: null, message, code, ...metadata, ...(serverText && { serverText }) }
 }
 
 function isGoogleEmail(value: unknown): value is string {

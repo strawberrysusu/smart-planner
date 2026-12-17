@@ -18,7 +18,7 @@ public final class GoalResponses {
     public record GoalListResponse(List<GoalResponse> goals, int limit, int titleMax) {
     }
 
-    public record GoalRequest(String title, String targetDate) {
+    public record GoalRequest(String title, String targetDate, String requestId) {
     }
 
     public record DoneRequest(Boolean done) {

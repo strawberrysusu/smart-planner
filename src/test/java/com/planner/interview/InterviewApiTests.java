@@ -403,4 +403,15 @@ class InterviewApiTests {
         mvc.perform(get("/api/interview").session(me)).andExpect(jsonPath("$.ready").value(false));
     }
 
+
+    @Test
+    void retriesCreationOnce() throws Exception {
+        var me = TestAccounts.surveyed(mvc, "interview-retry@example.com", "회원", "JOB_SEEKER", "SOLO");
+        start(me);
+        String path = "/api/interview/questions";
+        String body = "{\"question\":\"재시도 예시\",\"requestId\":\"retry-1\"}";
+        send(post(path), me, body).andExpect(status().isCreated());
+        send(post(path), me, body).andExpect(status().isOk());
+        send(post(path), me, body.replace("예시", "수정")).andExpect(status().isConflict());
+    }
 }

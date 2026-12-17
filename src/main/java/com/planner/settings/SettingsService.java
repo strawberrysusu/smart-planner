@@ -125,6 +125,11 @@ public class SettingsService {
         return user;
     }
 
+    @Transactional
+    public void changeTimezone(Long userId, String zone) {
+        lockUser(userId).changeTimezone(zone);
+    }
+
     private User lockUser(Long userId) {
         return userRepository.findByIdForUpdate(userId).orElseThrow();
     }

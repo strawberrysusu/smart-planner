@@ -256,4 +256,13 @@ class LabelApiTests {
                 .andExpect(status().isUnauthorized());
     }
 
+
+    @Test
+    void replaysLabelCreation() throws Exception {
+        var me = TestAccounts.surveyed(mvc, "label-retry@example.com", "라벨", "STUDENT", "SOLO");
+        String body = "{\"name\":\"재시도\",\"color\":\"blue\",\"requestId\":\"retry-1\"}";
+        sendLabel(post("/api/labels"), me, body).andExpect(status().isCreated());
+        sendLabel(post("/api/labels"), me, body).andExpect(status().isOk());
+        sendLabel(post("/api/labels"), me, body.replace("재시도", "다른")).andExpect(status().isConflict());
+    }
 }

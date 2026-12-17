@@ -1,3 +1,4 @@
+import { pendingRequest, type PendingRequest } from './requestIds'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api, isStale } from './api'
 import { letterLimit } from './letters'
@@ -55,6 +56,7 @@ function RecommendPage() {
   const [angle, setAngle] = useState(0)
   const [spinning, setSpinning] = useState(false)
   const [picked, setPicked] = useState<RecommendItem | null>(null)
+  const pending = useRef<PendingRequest<{ categoryId: number; title: string }> | null>(null)
   const latest = useRef(0)
   const page = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
@@ -156,6 +158,7 @@ function RecommendPage() {
       update(result.data)
       setListStatus(done)
       if (method === 'POST') {
+        pending.current = null
         setNewTitle('')
         window.requestAnimationFrame(() => {
           if (list.current) list.current.scrollTop = list.current.scrollHeight
@@ -176,7 +179,8 @@ function RecommendPage() {
     event.preventDefault()
     const title = newTitle.trim()
     if (!category || !canAdd || !title || locked) return
-    change('POST', `/api/recommend/categories/${category.id}/items`, { title }, tr('{0} 추가 완료', title))
+    pending.current = pendingRequest(pending.current, { categoryId: category.id, title })
+    change('POST', `/api/recommend/categories/${category.id}/items`, { title, requestId: pending.current.requestId }, tr('{0} 추가 완료', title))
   }
 
   return (

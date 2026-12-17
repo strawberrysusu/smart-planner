@@ -7,6 +7,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
+import com.planner.user.UserRepository;
+import com.planner.config.TimeConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -32,9 +34,12 @@ public class ReminderService {
     private final ExtraReminderRepository extras;
     private final TransactionTemplate transaction;
 
-    public ReminderService(ScheduleRepository scheduleRepository, NotificationRepository notificationRepository,
+    private final UserRepository users;
+
+    public ReminderService(UserRepository users, ScheduleRepository scheduleRepository, NotificationRepository notificationRepository,
             ReminderDeliveryService delivery, TransactionTemplate transaction,
             ExtraReminderRepository extras) {
+        this.users = users;
         this.extras = extras;
         this.scheduleRepository = scheduleRepository;
         this.notificationRepository = notificationRepository;
@@ -141,8 +146,9 @@ public class ReminderService {
         return delivery.save(Notification.reminder(current, minutes, message, now), null);
     }
 
-    private static String messageOf(Schedule schedule) {
-        return "일정 알림 · " + schedule.getStartAt().format(SCHEDULE_TIME) + " " + schedule.getTitle();
+    private String messageOf(Schedule schedule) {
+        var zone = users.findById(schedule.getUserId()).orElseThrow().zone();
+        return "일정 알림 · " + schedule.getStartAt().atZone(TimeConfig.ZONE).withZoneSameInstant(zone).format(SCHEDULE_TIME) + " " + schedule.getTitle();
     }
 
 }

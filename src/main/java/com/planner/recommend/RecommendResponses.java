@@ -16,7 +16,7 @@ public final class RecommendResponses {
     public record RecommendResponse(boolean ready, List<CategoryResponse> categories, int itemLimit, int titleMax) {
     }
 
-    public record ItemRequest(String title) {
+    public record ItemRequest(String title, String requestId) {
     }
 
 }

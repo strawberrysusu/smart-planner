@@ -1,4 +1,7 @@
-import { useId, type ReactNode } from 'react'
+import { api, getCurrentUserId } from './api'
+import SettingsReauth from './SettingsReauth'
+import { hasSettingsProof } from './settingsProof'
+import { useId, useState, type ReactNode } from 'react'
 import FlagSelect from './FlagSelect'
 import {
   APPEARANCE_LABELS,
@@ -196,6 +199,25 @@ function PreferenceToggle({
 
 function CalendarPreferences() {
   const { preferences, update } = useSettingsPreferences()
+  const [pendingZone, setPendingZone] = useState<TimeZoneId | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  async function saveZone(timezone: TimeZoneId) {
+    if (saving) return
+    setError('')
+    if (getCurrentUserId() === null) return update('timeZone', timezone)
+    if (!hasSettingsProof()) {
+      setPendingZone(timezone)
+      return
+    }
+    setPendingZone(null)
+    setSaving(true)
+    const result = await api<{ timezone: TimeZoneId }>('PUT', '/api/settings/timezone', { timezone })
+    setSaving(false)
+    if (result.ok && result.data) update('timeZone', result.data.timezone)
+    else setError(result.message)
+  }
   const t = settingsText(preferences.language)
   const languageOptions = languageChoices(preferences.language)
   const holidayOptions = holidayChoices(preferences.language)
@@ -328,10 +350,12 @@ function CalendarPreferences() {
               label={t.timeZone}
               value={preferences.timeZone}
               options={timeZoneOptions}
-              onChange={value => update('timeZone', value)}
+              onChange={saveZone}
             />
           }
         />
+        {pendingZone && <SettingsReauth onCancel={() => setPendingZone(null)} onSuccess={() => void saveZone(pendingZone)} />}
+        {error && <p role="alert">{error}</p>}
         <PreferenceRow
           icon="auto_awesome"
           label={t.autoComplete}

@@ -43,6 +43,23 @@ class RepeatTests {
         return schedules.findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(u,day("2032-01-01"),day("2032-12-31"));
     }
 
+    @Test void localTimeAndReminderSurviveDaylightSavingChange() {
+        var user = new User(key()+"@example.test", "not-a-login", "test");
+        user.changeTimezone("America/New_York");
+        Long id = users.save(user).getId();
+        var date = day("2032-03-13");
+        var source = calendar.createSchedule(id, new ScheduleInput(date, date.plusDays(1),
+                LocalTime.of(23, 0), LocalTime.of(1, 0), "반복", 10, true), null).schedule();
+        repeat.create(id, source.getId(), rule(id, source.getId(), "2032-03-15"));
+        var list = rows(id);
+        assertThat(list).extracting(Schedule::getStartTime)
+                .containsExactly(LocalTime.of(23, 0), LocalTime.of(22, 0), LocalTime.of(22, 0));
+        assertThat(list.get(1).getRemindAt()).isEqualTo(day("2032-03-14").atTime(21, 50));
+        assertThat(list.get(1).getEndTime()).isEqualTo(LocalTime.MIDNIGHT);
+        assertThat(RepeatService.recurringStart(day("2032-11-06").atTime(22, 0), day("2032-11-07"), user.zone()))
+                .isEqualTo(day("2032-11-07").atTime(23, 0));
+    }
+
     @Test void registerOvernightSeriesOnceAndRejectChangedReplay() throws Exception {
         String email = key()+"@example.test";
         var session = TestAccounts.surveyed(mvc,email,"회원","STUDENT","SOLO");

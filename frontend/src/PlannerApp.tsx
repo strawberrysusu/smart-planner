@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { updatePreference } from './settingsPreferences'
 import { createCalendarSwipe } from './calendarSwipe'
 import { ErrorBoundary } from './ErrorBoundary'
 import { flushSync } from 'react-dom'
@@ -61,6 +62,9 @@ function PlannerApp(props: Props) {
 function LoadPlanner(props: Props) {
   const [store, setStore] = useState<PlannerStore | null>()
   const userId = props.me.id
+  useLayoutEffect(() => {
+    updatePreference('timeZone', props.me.timezone ?? 'Asia/Seoul')
+  }, [userId, props.me.timezone])
   useEffect(() => {
     let cancelled = false
     async function load() {
@@ -596,6 +600,47 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     onToggleTeamEvents: () => setShowTeamEvents((prev) => !prev),
   }
   const profileInitial = me.nickname.slice(0, 1) || tr('나')
+  const teamCalendar = activeSection === 'calendar' && scope === 'team' && team
+  const teamCalendarTitle = teamCalendar && (
+    <span className="flex items-center gap-1.5 min-w-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+      <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
+        groups
+      </span>
+      <span className="truncate">{tr('팀 달력 · {0}', team.name)}</span>
+    </span>
+  )
+  const teamCalendarToggles = teamCalendar && (
+    <>
+      <button
+        type="button"
+        aria-pressed={showMyEvents}
+        onClick={() => setShowMyEvents((prev) => !prev)}
+        className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
+          showMyEvents
+            ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+            : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
+        }`}
+      >
+        <span className="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
+        {tr('내 일정')}
+        <span className="font-mono text-[11px] opacity-80 tabular-nums">{myEventCount}</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={showTeamEvents}
+        onClick={() => setShowTeamEvents((prev) => !prev)}
+        className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
+          showTeamEvents
+            ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+            : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
+        }`}
+      >
+        <span className="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true" />
+        {tr('팀원 일정')}
+        <span className="font-mono text-[11px] opacity-80 tabular-nums">{teamEventCount}</span>
+      </button>
+    </>
+  )
 
   return (
     <div className="planner-viewport h-screen supports-[height:100dvh]:h-dvh flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface overflow-hidden font-body antialiased">
@@ -670,27 +715,40 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
         <main inert={inspectorModal} className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
           {activeSection === 'calendar' && (
-            <div className="hidden md:flex items-center justify-between lg:justify-end gap-1 px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
-              <div className="lg:hidden flex items-center gap-1 min-w-0 text-sm">
-                <button type="button" onClick={() => openDayPanel(selectedDate)} aria-label={tr('{0} 일정 및 날짜 라벨 열기', formatMonthDay(selectedDate))}
-                  className="inline-flex min-w-0 min-h-9 items-center gap-1 px-1 font-semibold whitespace-nowrap rounded-full hover:underline">
-                  <span className="truncate">{formatMonthDay(selectedDate)}</span>
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
+            <div className="hidden md:flex items-center justify-between gap-2 px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
+              <div className="flex items-center gap-1 min-w-0">
+                {!isMobile && teamCalendarTitle}
+                {!teamCalendar && (
+                  <>
+                    <div className="lg:hidden flex items-center gap-1 min-w-0 text-sm">
+                      <button type="button" onClick={() => openDayPanel(selectedDate)} aria-label={tr('{0} 일정 및 날짜 라벨 열기', formatMonthDay(selectedDate))}
+                        className="inline-flex min-w-0 min-h-9 items-center gap-1 px-1 font-semibold whitespace-nowrap rounded-full hover:underline">
+                        <span className="truncate">{formatMonthDay(selectedDate)}</span>
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
+                      </button>
+                    </div>
+                    {scope === 'personal' && <DateRestore selectedDate={selectedDate} onRestored={(date) => {
+                      openDayPanel(date)
+                      void reloadAfterChange()
+                    }} />}
+                  </>
+                )}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {!isMobile && teamCalendarToggles}
+                {!isMobile && teamCalendar && (
+                  <span className="mx-1 h-4 w-px bg-light-outline-variant dark:bg-dark-outline-variant" aria-hidden="true" />
+                )}
+                <button ref={toolsButton} type="button" aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
+                  className={`shrink-0 inline-flex items-center gap-1.5 min-h-9 px-3 rounded-md border text-sm font-semibold transition-colors duration-state-change ${
+                    toolsOpen
+                      ? 'border-light-ink dark:border-dark-ink bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                      : 'border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                  }`}>
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
+                  {tr('일정 도구')}
                 </button>
               </div>
-              {scope === 'personal' && <DateRestore selectedDate={selectedDate} onRestored={(date) => {
-                openDayPanel(date)
-                void reloadAfterChange()
-              }} />}
-              <button ref={toolsButton} type="button" aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
-                className={`shrink-0 inline-flex items-center gap-1.5 min-h-9 px-3 rounded-md border text-sm font-semibold transition-colors duration-state-change ${
-                  toolsOpen
-                    ? 'border-light-ink dark:border-dark-ink bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                    : 'border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                }`}>
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">tune</span>
-                {tr('일정 도구')}
-              </button>
             </div>
           )}
           {toolsOpen && (
@@ -721,43 +779,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             <NoTeamDialog onDismiss={dismissTeam} onCreateTeam={() => openPanel('team')} />
           )}
 
-          {scope === 'team' && activeSection === 'calendar' && team && (
-            <div className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface shrink-0">
-              <span className="flex items-center gap-1.5 min-w-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
-                  groups
-                </span>
-                <span className="truncate">{tr('팀 달력 · {0}', team.name)}</span>
-              </span>
+          {isMobile && teamCalendar && (
+            <div className="flex md:hidden items-center justify-between gap-2 px-3 py-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface shrink-0">
+              {teamCalendarTitle}
               <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  aria-pressed={showMyEvents}
-                  onClick={() => setShowMyEvents((prev) => !prev)}
-                  className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
-                    showMyEvents
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
-                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
-                  }`}
-                >
-                  <span className="w-2 h-2 rounded-full bg-light-primary dark:bg-dark-primary" aria-hidden="true" />
-                  {tr('내 일정')}
-                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{myEventCount}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={showTeamEvents}
-                  onClick={() => setShowTeamEvents((prev) => !prev)}
-                  className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
-                    showTeamEvents
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
-                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
-                  }`}
-                >
-                  <span className="w-2 h-2 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true" />
-                  {tr('팀원 일정')}
-                  <span className="font-mono text-[11px] opacity-80 tabular-nums">{teamEventCount}</span>
-                </button>
+                {teamCalendarToggles}
               </div>
             </div>
           )}

@@ -214,7 +214,7 @@ class SettingsReauthTests {
                     .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
             mvc.perform(post(path).session(session).header(USER, session.getAttribute(LoginSession.USER_ID))
                             .contentType(MediaType.APPLICATION_JSON).content(body))
-                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").doesNotExist());
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
         }
     }
 }

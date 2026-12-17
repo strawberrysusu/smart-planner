@@ -470,4 +470,15 @@ class RecommendApiTests {
         mvc.perform(get("/api/recommend").session(me)).andExpect(jsonPath("$.ready").value(false));
     }
 
+
+    @Test
+    void retriesCreationOnce() throws Exception {
+        var me = TestAccounts.surveyed(mvc, "recommend-retry@example.com", "회원", "JOB_SEEKER", "SOLO");
+        long category = idAt(start(me), "$.categories[0].id");
+        String path = "/api/recommend/categories/" + category + "/items";
+        String body = "{\"title\":\"재시도 예시\",\"requestId\":\"retry-1\"}";
+        send(post(path), me, body).andExpect(status().isCreated());
+        send(post(path), me, body).andExpect(status().isOk());
+        send(post(path), me, body.replace("예시", "수정")).andExpect(status().isConflict());
+    }
 }

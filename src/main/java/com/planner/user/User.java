@@ -43,6 +43,17 @@ public class User {
 
     private Boolean emailNotify;
 
+    @Column(length = 64)
+    private String timezone;
+
+    public java.time.ZoneId zone() {
+        return timezone == null ? com.planner.config.TimeConfig.ZONE : java.time.ZoneId.of(timezone);
+    }
+
+    public void changeTimezone(String timezone) {
+        this.timezone = timezone;
+    }
+
     private Integer sessionVersion;
 
     @JsonIgnore

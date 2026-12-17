@@ -11,7 +11,7 @@ public final class SettingsResponses {
     private SettingsResponses() {
     }
 
-    public record SettingsResponse(UserResponse user, boolean emailNotify, boolean mailAvailable,
+    public record SettingsResponse(UserResponse user, String timezone, boolean emailNotify, boolean mailAvailable,
             List<SituationOption> situations, List<Option> useTypes, List<LabelSetting> labels, int labelLimit,
             int labelNameMax, String teamName) {
     }

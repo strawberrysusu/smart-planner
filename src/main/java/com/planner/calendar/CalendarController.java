@@ -25,6 +25,7 @@ import com.planner.calendar.CalendarResponses.ScheduleRequest;
 import com.planner.calendar.CalendarResponses.ScheduleResponse;
 import com.planner.calendar.CalendarService.ScheduleInput;
 import com.planner.common.Letters;
+import com.planner.common.InvalidField;
 import com.planner.calendar.repeat.RepeatService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -38,19 +39,24 @@ public class CalendarController {
 
     private final RepeatService repeatService;
 
-    public CalendarController(CalendarService calendarService, RepeatService repeatService) {
+    private final CalendarSync sync;
+
+    public CalendarController(CalendarService calendarService, RepeatService repeatService, CalendarSync sync) {
+        this.sync = sync;
         this.calendarService = calendarService;
         this.repeatService = repeatService;
     }
 
     @GetMapping("/api/calendar")
-    public ResponseEntity<?> month(@RequestParam(required = false) String month, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> month(@RequestParam(required = false) String month,
+            @RequestParam(required = false) String cursor, HttpServletRequest httpRequest) {
         YearMonth yearMonth = DateTexts.parseMonth(month);
         if (yearMonth == null) {
             return badRequest("month 는 2026-12 같은 모양이어야 합니다.");
         }
         Long userId = LoginSession.getUserId(httpRequest);
-        return ResponseEntity.ok(calendarService.month(userId, yearMonth));
+        var data = calendarService.month(userId, yearMonth);
+        return ResponseEntity.ok(cursor == null ? data : sync.changes(userId, yearMonth, cursor, data));
     }
 
     @PutMapping("/api/day-labels/{date}")
@@ -103,12 +109,9 @@ public class CalendarController {
 
     @PostMapping({ "/api/schedules", "/api/schedules/range" })
     public ResponseEntity<?> createSchedule(@RequestBody ScheduleRequest request, HttpServletRequest httpRequest) {
-        String error = validate(request);
-        if (error == null && request.requestId() != null && !isRequestId(request.requestId())) {
-            error = "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.";
-        }
-        if (error != null) {
-            return badRequest(error);
+        validate(request);
+        if (request.requestId() != null && !isRequestId(request.requestId())) {
+            throw new InvalidField("requestId", OLD_SCREEN);
         }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
@@ -133,8 +136,7 @@ public class CalendarController {
     @PostMapping("/api/schedules/series")
     public ResponseEntity<?> createSeries(@RequestBody NewSeries body, HttpServletRequest httpRequest) {
         ScheduleRequest request = body.schedule();
-        String error = validate(request);
-        if (error != null) return badRequest(error);
+        validate(request);
         if (request.privateToMe() == null || request.endDate() == null) return badRequest(OLD_SCREEN);
         try {
             var result = repeatService.register(LoginSession.getUserId(httpRequest),
@@ -153,15 +155,12 @@ public class CalendarController {
     @PutMapping({ "/api/schedules/{id}", "/api/schedules/range/{id}" })
     public ResponseEntity<?> updateSchedule(@PathVariable Long id, @RequestBody ScheduleRequest request,
             HttpServletRequest httpRequest) {
-        String error = validate(request);
-        if (error == null && request.revision() == null) {
-            error = OLD_SCREEN;
+        validate(request);
+        if (request.revision() == null) {
+            throw new InvalidField("revision", OLD_SCREEN);
         }
-        if (error == null && request.privateToMe() == null) {
-            error = "나만 보기를 켤지 끌지 다시 골라 주세요.";
-        }
-        if (error != null) {
-            return badRequest(error);
+        if (request.privateToMe() == null) {
+            throw new InvalidField("privateToMe", "나만 보기를 켤지 끌지 다시 골라 주세요.");
         }
         try {
             Schedule updated = calendarService.updateSchedule(LoginSession.getUserId(httpRequest), id,
@@ -186,33 +185,32 @@ public class CalendarController {
         return ResponseEntity.noContent().build();
     }
 
-    public static String validate(ScheduleRequest request) {
+    public static void validate(ScheduleRequest request) {
         if (request == null || DateTexts.parseDate(request.date()) == null) {
-            return "날짜가 올바르지 않습니다.";
+            throw new InvalidField("date", "날짜가 올바르지 않습니다.");
         }
         if (request.endDate() != null && DateTexts.parseDate(request.endDate()) == null) {
-            return "종료 날짜가 올바르지 않습니다.";
+            throw new InvalidField("endDate", "종료 날짜가 올바르지 않습니다.");
         }
         if (request.startTime() == null || request.startTime().isBlank()) {
-            return "시작 시각을 입력해 주세요.";
+            throw new InvalidField("startTime", "시작 시각을 입력해 주세요.");
         }
         if (DateTexts.parseTime(request.startTime()) == null) {
-            return "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
+            throw new InvalidField("startTime", "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)");
         }
         boolean hasEnd = request.endTime() != null && !request.endTime().isBlank();
         if (hasEnd && DateTexts.parseTime(request.endTime()) == null) {
-            return "끝나는 시각이 올바르지 않습니다. (00:00 ~ 23:59)";
+            throw new InvalidField("endTime", "끝나는 시각이 올바르지 않습니다. (00:00 ~ 23:59)");
         }
         if (request.title() == null || !Letters.hasVisible(Letters.clean(request.title()))) {
-            return "일정 제목을 입력해 주세요.";
+            throw new InvalidField("title", "일정 제목을 입력해 주세요.");
         }
         if (Letters.count(Letters.clean(request.title())) > 50) {
-            return "일정 제목은 50자 이하여야 합니다.";
+            throw new InvalidField("title", "일정 제목은 50자 이하여야 합니다.");
         }
         if (request.remindMinutes() != null && !Schedule.REMIND_CHOICES.contains(request.remindMinutes())) {
-            return "알림 시각을 다시 골라 주세요.";
+            throw new InvalidField("remindMinutes", "알림 시각을 다시 골라 주세요.");
         }
-        return null;
     }
 
     public static ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {

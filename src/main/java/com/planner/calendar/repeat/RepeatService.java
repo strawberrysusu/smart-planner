@@ -13,6 +13,7 @@ import com.planner.calendar.*;
 import com.planner.calendar.CalendarResponses.ScheduleResponse;
 import com.planner.calendar.CalendarService.ScheduleInput;
 import com.planner.common.Letters;
+import com.planner.config.TimeConfig;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
@@ -100,7 +101,7 @@ public class RepeatService {
         var plan=RepeatRule.plan(source.getScheduleDate(),req.frequency(),req.until(),req.weekdays());
         var label = source.getOccurrenceLabel();
         if (label == null) label = calendar.occurrenceLabelForDate(owner, source.getScheduleDate());
-        savePlan(owner, source, req.frequency(), plan, label);
+        savePlan(user, source, req.frequency(), plan, label);
         return finish(user,req.requestId(),fingerprint,plan.dates().size());
     }
 
@@ -126,22 +127,42 @@ public class RepeatService {
         if (result.created()) {
             var label = requested == null ? calendar.occurrenceLabelForDate(owner, input.date())
                     : calendar.resolveOccurrenceLabel(owner, requested);
-            savePlan(owner, result.schedule(), frequency, plan, label);
+            savePlan(user, result.schedule(), frequency, plan, label);
             finish(user, key, fingerprint, plan.dates().size());
         }
         return result;
     }
 
-    private void savePlan(Long owner, Schedule source, RepeatRule.Frequency frequency, RepeatRule.Plan plan,
+    private void savePlan(User user, Schedule source, RepeatRule.Frequency frequency, RepeatRule.Plan plan,
                           Schedule.OccurrenceLabel label) {
         for(LocalDate date:plan.dates()) {
             Schedule row=source;
             if(!date.equals(source.getScheduleDate())) {
-                row=calendar.createSchedule(owner,shift(source,date,null,null),null).schedule();
+                var start = recurringStart(source.getStartAt(), date, user.zone());
+                if (allDay(source)) start = date.atStartOfDay();
+                row = calendar.createSchedule(user.getId(), shift(source, start.toLocalDate(), start.toLocalTime(), null), null).schedule();
             }
             row.setOccurrenceLabel(label);
             slots.save(new RepeatSlot(row,source.getId(),date,frequency,plan));
         }
+    }
+
+    private static boolean allDay(Schedule schedule) {
+        return LocalTime.MIDNIGHT.equals(schedule.getStartTime()) && LocalTime.of(23, 59).equals(schedule.getEndTime());
+    }
+
+    // Slot dates follow the Seoul input calendar. Add calendar days in the owner's zone
+    // before converting each occurrence back to storage time, including across DST.
+    static LocalDateTime recurringStart(LocalDateTime anchor, LocalDate slot, ZoneId zone) {
+        long days = ChronoUnit.DAYS.between(anchor.toLocalDate(), slot);
+        return anchor.atZone(TimeConfig.ZONE).withZoneSameInstant(zone).plusDays(days)
+                .withZoneSameInstant(TimeConfig.ZONE).toLocalDateTime();
+    }
+
+    static LocalDateTime relativeStart(LocalDateTime anchor, LocalDateTime pivot, LocalDateTime row, ZoneId zone) {
+        var first = pivot.atZone(TimeConfig.ZONE).withZoneSameInstant(zone).toLocalDate();
+        var other = row.atZone(TimeConfig.ZONE).withZoneSameInstant(zone).toLocalDate();
+        return recurringStart(anchor, anchor.toLocalDate().plusDays(ChronoUnit.DAYS.between(first, other)), zone);
     }
 
     @Transactional public Result change(Long owner,Long id,Change req) {
@@ -158,6 +179,8 @@ public class RepeatService {
         boolean patch=title!=null || date!=null || time!=null;
         if ((req.action()==Action.UPDATE)!=patch) throw RepeatRule.bad("변경할 항목을 입력해 주세요. 삭제에는 변경 내용을 넣지 않습니다.");
         long delta=date==null ? 0 : ChronoUnit.DAYS.between(state.selected().getScheduleDate(),date);
+        var pivotStart = state.selected().getStartAt();
+        var anchor = time == null ? null : pivotStart.toLocalDate().plusDays(delta).atTime(time);
         int n=0;
         // FOLLOWING uses immutable slot order, not a date changed by the ordinary editor.
         var ordered = new ArrayList<>(state.slots());
@@ -170,7 +193,17 @@ public class RepeatService {
             Schedule s=x.schedule;
             if(req.scope()==Scope.THIS && !id.equals(s.getId()) || req.scope()==Scope.FOLLOWING && x.slotDate.isBefore(state.view().originalDate())) continue;
             if(req.action()==Action.DELETE) calendar.deleteSchedule(owner,s.getId(),s.getRevision());
-            else calendar.updateSchedule(owner,s.getId(),s.getRevision(),shift(s,s.getScheduleDate().plusDays(delta),time,title));
+            else {
+                LocalDate day = s.getScheduleDate().plusDays(delta);
+                LocalTime start = time;
+                if ((time != null || delta != 0) && !allDay(s)) {
+                    var moved = anchor == null ? recurringStart(s.getStartAt(), day, user.zone())
+                            : relativeStart(anchor, pivotStart, s.getStartAt(), user.zone());
+                    day = moved.toLocalDate();
+                    start = moved.toLocalTime();
+                }
+                calendar.updateSchedule(owner,s.getId(),s.getRevision(),shift(s,day,start,title));
+            }
             n++;
         }
         return finish(user,req.requestId(),fingerprint,n);
