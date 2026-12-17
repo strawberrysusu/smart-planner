@@ -46,7 +46,13 @@ public class CalendarService {
     }
 
     public record ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
+            Integer remindMinutes, boolean privateToMe, Schedule.Details details, Schedule.OccurrenceLabel occurrenceLabel) {
+        // 라벨을 말하지 않은 모양. null 은 "라벨은 건드리지 않음"이라는 뜻이다
+        public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
+                Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
+            this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, details, null);
+        }
+
         public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
                 Integer remindMinutes, boolean privateToMe) {
             this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, null);
@@ -87,6 +93,11 @@ public class CalendarService {
     public static boolean endsNextDay(Schedule schedule) {
         LocalTime endTime = schedule.getEndTime();
         return endTime != null && !endTime.equals(LocalTime.MIDNIGHT) && endTime.isBefore(schedule.getStartTime());
+    }
+
+    // 일정 하나에만 라벨을 붙인다. 화면이 말하지 않았으면(null) 그대로 두고, 번호 0은 라벨을 떼라는 뜻이다
+    private void applyLabel(Long owner, Schedule schedule, Schedule.OccurrenceLabel wanted) {
+        if (wanted != null) schedule.setOccurrenceLabel(resolveOccurrenceLabel(owner, wanted));
     }
 
     @Transactional(readOnly = true)
@@ -229,6 +240,7 @@ public class CalendarService {
         Schedule fresh = new Schedule(userId, input.date(), input.endDate(), input.startTime(),
                 input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId);
         fresh.applyDetails(input.details());
+        applyLabel(userId, fresh, input.occurrenceLabel());
         return new Created(scheduleRepository.save(fresh), true);
     }
 
@@ -254,6 +266,7 @@ public class CalendarService {
             checkRoomOn(userId, input.date());
         }
         schedule.applyDetails(input.details());
+        applyLabel(userId, schedule, input.occurrenceLabel());
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
         return schedule;

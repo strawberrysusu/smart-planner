@@ -46,12 +46,14 @@ public final class CalendarResponses {
     // 이 양식에도 종료 날짜(endDate)와 덧붙이는 칸(메모·주소·회의 주소·색)이 있어요.
     // 남의 "나만 보기" 일정이면 그 칸들도 비워서(null) 보내요. 메모는 주인이 "팀원에게 공유"를 켠
     // 때만 팀원에게 가고, 주인이 자기 일정을 볼 때는 공유 여부와 상관없이 보여요.
+    // labelId = 일정에 따로 정한 라벨 번호 (없으면 null). '기타'는 이름 없이 번호(-1)만 보내고, 반복 회차의 라벨은 보내지 않는다.
     public record TeamScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
-            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor) {
+            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor,
+            Long labelId) {
 
         public static final String HIDDEN_TITLE = "비공개 일정";
 
-        public static TeamScheduleResponse from(Schedule schedule, Long viewerId) {
+        public static TeamScheduleResponse from(Schedule schedule, Long viewerId, boolean recurring) {
             boolean owner = schedule.getUserId().equals(viewerId);
             boolean hidden = schedule.isPrivateToMe() && !owner;
             return new TeamScheduleResponse(hidden ? null : schedule.getId(), schedule.getScheduleDate().toString(), endDateOf(schedule),
@@ -59,7 +61,8 @@ public final class CalendarResponses {
                     hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe(),
                     !hidden && (owner || schedule.isMemoShared()) ? schedule.getMemo() : null,
                     !hidden && schedule.isMemoShared(), hidden ? null : schedule.getAddress(),
-                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor());
+                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor(),
+                    hidden || recurring || schedule.getOccurrenceLabel() == null ? null : schedule.getOccurrenceLabel().labelId());
         }
     }
 
@@ -75,9 +78,11 @@ public final class CalendarResponses {
     // requestId 는 만들 때만 쓴다: "일정 추가" 한 번마다 화면이 만든 요청 번호 (없어도 된다, 아래 CalendarController 참고).
     // 고칠 때는 privateToMe 와 revision(화면이 받은 판 번호)이 꼭 있어야 한다. 빠지면 400 이다
     // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
+    // occurrenceLabel = 이 일정에만 붙일 라벨. 빠지면(null) 그대로 두고, 번호가 0이면 떼서 날짜 라벨을 따라가게 한다.
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
-            String address, String meetingUrl, String eventColor, Boolean preventDuplicate) {
+            String address, String meetingUrl, String eventColor, Boolean preventDuplicate,
+            Schedule.OccurrenceLabel occurrenceLabel) {
         public Schedule.Details details() {
             return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor);
         }

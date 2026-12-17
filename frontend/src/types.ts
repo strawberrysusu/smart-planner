@@ -38,6 +38,7 @@ export type Schedule = ScheduleDetails & {
 }
 
 export type TeamSchedule = ScheduleDetails & {
+  labelId?: number | null // 일정에 따로 정한 라벨 번호. 기타는 이름 없이 -1만 와요
   id: number | null
   date: string
   endDate?: string | null
