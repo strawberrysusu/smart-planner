@@ -1,7 +1,7 @@
 import { minuteClock, slicesForDay } from '../utils/eventDay';
 import React from 'react';
 import { getCalendarDay, dateToneClass } from '../../holidayStore';
-import { usePhoto } from '../../calendarPhoto';
+import { usePhoto, usePhotoFrame } from '../../calendarPhoto';
 import { useSettingsPreferences } from '../../settingsPreferences';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
@@ -57,6 +57,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const { preferences } = useSettingsPreferences();
   const { saturdayBlue, lunarCalendar: showLunar, language } = preferences;
   const photo = usePhoto(floatingAdd);
+  const { zoom, x, y } = usePhotoFrame(floatingAdd);
+  const position = `${x}% ${y}%`;
   const media = React.useMemo(() => typeof window === 'undefined' ? null : window.matchMedia('(max-width: 767px)'), []);
   const [compact, setCompact] = React.useState(media?.matches ?? false);
   React.useEffect(() => {
@@ -96,7 +98,12 @@ export const MonthView: React.FC<MonthViewProps> = ({
       </div>
 
       <div className={`grid grow shrink-0 ${preview ? '' : 'auto-rows-fr'} ${photo ? 'with-backdrop' : ''} ${floatingAdd ? 'month-with-add' : ''}`}>
-        {photo && <img src={photo} alt="" className="absolute inset-0 -z-10 size-full object-cover pointer-events-none" style={{ opacity: (100 - preferences.photoShade) / 100 }} />}
+        {photo && <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
+          <img src={photo} alt="" className="size-full object-cover" style={{
+            opacity: (100 - preferences.photoShade) / 100, objectPosition: position,
+            transformOrigin: position, transform: `scale(${zoom / 100})`,
+          }} />
+        </div>}
         {Array.from({ length: cells.length / 7 }, (_, row) => {
           const week = cells.slice(row * 7, row * 7 + 7);
           const dates = week.map(cell => cell.iso);
