@@ -61,12 +61,11 @@ function PreviewMonth() {
         <MonthNavigation preview selectedDate={selected} onToday={() => choose(null)} onJumpDate={choose}
           prevLabel={tr('이전 달')} nextLabel={tr('다음 달')}
           onPrev={() => choose(addMonths(selected, -1))} onNext={() => choose(addMonths(selected, 1))} />
-        <span className="lp-example">{tr('예시 일정')}</span>
       </div>
       <MonthView preview selectedDate={selected} onSelectDate={choose} events={events} dailyCapacity={10}
         selectedEventId={focused} onSelectEvent={event => focusEvent(event.id)} onCreateOnDate={choose} flushBottom />
     </div>
-    <div className="lp-details">
+    <div className="lp-details" role="region" aria-label={tr('예시 일정')}>
       <div className="lp-summary" aria-live="polite">
         <strong>{koreanDate(selected)}</strong><span>{tr('일정 {0}건', visible.length)}</span>
       </div>

@@ -204,3 +204,22 @@ test('자정 알림이 지연돼도 다른 달에서 오늘을 누르면 새해 
   await click(`${koreanDate('2026-12-31')}, 일정 2건`)
   assert.equal(events().length, 2)
 })
+
+test('좁은 미리보기에서도 두 시간 칩을 각각 선택하면 해당 일정이 강조된다', async () => {
+  const width = win.innerWidth
+  try {
+    await act(async () => win.happyDOM.setInnerWidth(390))
+    await click('예시 일정 보기')
+    const chips = doc.querySelectorAll(`[data-restore-date="${todayKey()}"] .month-single button`)
+    assert.equal(chips.length, 2)
+    for (const [index, chip] of [...chips].entries()) {
+      await act(async () => (chip as import('happy-dom').HTMLButtonElement).click())
+      const row = events()[index]
+      assert.equal(row.dataset.focused, 'true')
+      assert.ok(chip.textContent.startsWith(row.querySelector('time')!.textContent))
+      assert.ok(chip.textContent.includes(row.lastElementChild!.textContent))
+    }
+  } finally {
+    await act(async () => win.happyDOM.setInnerWidth(width))
+  }
+})

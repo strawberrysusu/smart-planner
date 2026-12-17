@@ -1,6 +1,6 @@
 .login-layout {
   display: grid;
-  grid-template-columns: minmax(0, 780px) minmax(360px, 420px);
+  grid-template-columns: minmax(0, 336px) minmax(360px, 420px);
   grid-template-areas: 'preview login';
   align-items: center;
   justify-content: center;

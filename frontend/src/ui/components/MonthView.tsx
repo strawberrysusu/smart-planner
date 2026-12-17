@@ -65,7 +65,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
     return () => media?.removeEventListener('change', update);
   }, [media]);
   const memberLabels = React.useMemo(() => compact && teamMembers ? monthMemberLabels(teamMembers) : null, [compact, teamMembers]);
-  const slots = compact ? [0] : [0, 1, 2];
+  const slots = compact && !preview ? [0] : [0, 1, 2];
   const [detail, setDetail] = React.useState<{ iso: string; memberId?: string } | null>(null);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => {
@@ -95,7 +95,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
         ))}
       </div>
 
-      <div className={`grid grow shrink-0 auto-rows-fr ${photo ? 'with-backdrop' : ''} ${floatingAdd ? 'month-with-add' : ''}`}>
+      <div className={`grid grow shrink-0 ${preview ? '' : 'auto-rows-fr'} ${photo ? 'with-backdrop' : ''} ${floatingAdd ? 'month-with-add' : ''}`}>
         {photo && <img src={photo} alt="" className="absolute inset-0 -z-10 size-full object-cover pointer-events-none" style={{ opacity: (100 - preferences.photoShade) / 100 }} />}
         {Array.from({ length: cells.length / 7 }, (_, row) => {
           const week = cells.slice(row * 7, row * 7 + 7);
@@ -241,7 +241,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                               isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                             }`}
                           >
-                            <span className="min-w-0 truncate">{ev.title}</span>
+                            {preview ? <>{minuteClock(startMinute)}<span className="sr-only">{ev.title}</span></> : <span className="min-w-0 truncate">{ev.title}</span>}
                             {member?.avatarText && (
                               <span className="hidden sm:inline font-mono text-[0.5625rem] opacity-80 shrink-0">
                                 {member.avatarText}
