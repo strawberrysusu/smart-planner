@@ -200,6 +200,10 @@ export const SERVER: Record<string, Translation> = {
     'This label was changed to \'{0}\' on another screen. Nothing was changed here. Check the current name and color, then save again.',
     '別の画面でこのラベルが「{0}」に変わりました。変更していないので、現在の名前と色を確認してもう一度保存してください。',
   ],
+  '이 라벨을 붙인 일정 수가 바뀌었어요. 다시 확인해 주세요.': [
+    'The number of events using this label changed. Please check again.',
+    'このラベルを付けた予定の件数が変わりました。もう一度確認してください。',
+  ],
   '그사이 이 라벨을 붙인 날짜가 {0}개로 바뀌었어요. 지우지 않았으니, 다시 확인한 뒤 지워 주세요.': [
     'The number of dates with this label changed to {0} in the meantime. It wasn\'t deleted. Please check again before deleting.',
     'その間に、このラベルを付けた日が{0}日に変わりました。削除していないので、もう一度確認してから削除してください。',

@@ -7,7 +7,7 @@ public final class LabelSettingResponses {
     private LabelSettingResponses() {
     }
 
-    public record LabelSetting(Long id, String name, String color, long dayCount) {
+    public record LabelSetting(Long id, String name, String color, long dayCount, long scheduleCount) {
     }
 
     public record LabelListResponse(List<LabelSetting> labels, int limit) {

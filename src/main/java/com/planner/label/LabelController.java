@@ -87,13 +87,13 @@ public class LabelController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id, @RequestParam(required = false) Long dayCount,
-            HttpServletRequest httpRequest) {
+            @RequestParam(required = false) Long scheduleCount, HttpServletRequest httpRequest) {
         if (dayCount == null) {
             return message(HttpStatus.BAD_REQUEST, OLD_SCREEN);
         }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
-            labelService.delete(userId, id, dayCount);
+            labelService.delete(userId, id, dayCount, scheduleCount);
         } catch (LabelRuleException e) {
             return ruleBroken(e);
         }

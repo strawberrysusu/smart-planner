@@ -117,7 +117,7 @@ class ScheduleLabelApiTests {
     }
 
     @Test
-    void teamSeesTheScheduleLabelButNotTheOtherName() throws Exception {
+    void teamSeesSchedulesWithoutPersonalLabels() throws Exception {
         int study = label("공부");
         int hiddenLabel = label("비밀");
         create("보이는 일정", own(study));
@@ -133,11 +133,9 @@ class ScheduleLabelApiTests {
         session = TestAccounts.signUpAndLogin(mvc, "mate-" + UUID.randomUUID() + "@example.com", "동료");
         send(post("/api/teams/join"), "{\"inviteCode\":\"" + code + "\"}", 200);
         String month = send(get("/api/teams/calendar?month=2026-12"), null, 200);
-        assertThat(month).doesNotContain("비밀이름");
-        assertThat((List<Integer>) JsonPath.read(month, "$..schedules[?(@.title=='보이는 일정')].labelId")).containsExactly(study);
-        assertThat((List<Integer>) JsonPath.read(month, "$..schedules[?(@.title=='기타 일정')].labelId")).containsExactly(-1);
-        assertThat((List<?>) JsonPath.read(month, "$..schedules[?(@.privateToMe==true)].labelId")).hasSize(1).containsOnlyNulls();
-        assertThat((List<?>) JsonPath.read(month, "$..schedules[?(@.title=='반복 일정')].labelId")).hasSize(2).containsOnlyNulls();
-        assertThat((List<String>) JsonPath.read(month, "$..labels[*].name")).containsExactlyInAnyOrder("기타", "공부");
+        assertThat(month).doesNotContain("비밀이름", "공부", "숨긴 일정", "labelId", "occurrenceLabel");
+        assertThat((List<String>) JsonPath.read(month, "$..schedules[*].title"))
+                .containsExactlyInAnyOrder("보이는 일정", "기타 일정", "비공개 일정", "반복 일정", "반복 일정");
+        assertThat((List<?>) JsonPath.read(month, "$..labels[*]")).isEmpty();
     }
 }
