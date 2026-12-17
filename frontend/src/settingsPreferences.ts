@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { WeekStartDay } from './weekStart.ts'
 export type { WeekStartDay } from './weekStart.ts'
 import { loadLanguage } from './languagePacks.ts'
+import { alertDialog } from './ui/confirmDialog.ts'
 
 export type SettingsLanguage = 'ko' | 'en' | 'ja'
 export type PublicHolidayCountry = 'KR' | 'JP' | 'US'
@@ -246,8 +247,7 @@ export function updatePreference<K extends keyof SettingsPreferences>(key: K, va
     }, () => {
       if (request !== languageRequest) return
       const messages = { ko: '번역을 불러오지 못했습니다.', en: 'Translation unavailable.', ja: '翻訳を読み込めませんでした。' }
-      const browser = globalThis as { alert?: (message: string) => void }
-      browser.alert?.(messages[current.language])
+      void alertDialog(messages[current.language])
     })
   }
   commitPreference(key, value)

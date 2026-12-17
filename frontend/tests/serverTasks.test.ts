@@ -48,6 +48,7 @@ function task(overrides: Partial<TaskItem> = {}): TaskItem {
 test('서버 할 일을 화면 모양으로 옮긴다: 마감일 없음은 undefined, 모르는 층은 focus', () => {
   const server: ServerTask = {
     id: 'task-9',
+    revision: 0,
     listId: 'list-focus',
     title: '제안서 정리',
     notes: '최신 지표로',
@@ -60,8 +61,11 @@ test('서버 할 일을 화면 모양으로 옮긴다: 마감일 없음은 undef
     createdAt: 42,
   }
 
+  assert.equal(toTaskPayload(toTaskItem(server)).revision, 0)
+  assert.equal(toTaskPayload(toTaskItem({ ...server, revision: 7 })).revision, 7)
   assert.deepEqual(toTaskItem(server), {
     id: 'task-9',
+    revision: 0,
     listId: 'list-focus',
     title: '제안서 정리',
     notes: '최신 지표로',
@@ -202,6 +206,7 @@ test('예전 할 일을 서버로 옮길 때 목록을 먼저 넣고, 실패하�
 
 test('보관함 값은 있을 때만 주고받고, 복원할 때는 아예 빼서 보낸다', () => {
   const archived: ServerTask = {
+    revision: 0,
     id: 'task-1',
     listId: 'list-focus',
     title: '지난 보고서',

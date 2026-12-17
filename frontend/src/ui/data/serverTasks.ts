@@ -7,6 +7,7 @@ export type ServerTaskList = {
 }
 
 export type ServerTask = {
+  revision: number
   id: string
   listId: string
   title: string
@@ -49,6 +50,7 @@ export function toTaskList(list: ServerTaskList): TaskList {
 export function toTaskItem(task: ServerTask): TaskItem {
   return {
     id: task.id,
+    revision: task.revision,
     listId: task.listId,
     title: task.title,
     notes: task.notes ?? '',
@@ -75,6 +77,7 @@ export function toTaskItem(task: ServerTask): TaskItem {
 export function toTaskPayload(task: TaskItem) {
   return {
     id: task.id,
+    ...(task.revision !== undefined ? { revision: task.revision } : {}),
     listId: task.listId,
     title: task.title,
     notes: task.notes,

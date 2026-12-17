@@ -1,9 +1,7 @@
 package com.planner.notification;
 
-import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -12,14 +10,11 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
-import com.planner.user.User;
-import com.planner.user.UserRepository;
 
 @Service
 public class ReminderService {
@@ -33,25 +28,18 @@ public class ReminderService {
 
     private final ScheduleRepository scheduleRepository;
     private final NotificationRepository notificationRepository;
-    private final UserRepository userRepository;
-    private final ReminderMailer mailer;
+    private final ReminderDeliveryService delivery;
     private final ExtraReminderRepository extras;
     private final TransactionTemplate transaction;
-    private final Clock clock;
 
     public ReminderService(ScheduleRepository scheduleRepository, NotificationRepository notificationRepository,
-            UserRepository userRepository, ReminderMailer mailer, TransactionTemplate transaction, Clock clock,
+            ReminderDeliveryService delivery, TransactionTemplate transaction,
             ExtraReminderRepository extras) {
         this.extras = extras;
         this.scheduleRepository = scheduleRepository;
         this.notificationRepository = notificationRepository;
-        this.userRepository = userRepository;
-        this.mailer = mailer;
+        this.delivery = delivery;
         this.transaction = transaction;
-        this.clock = clock;
-    }
-
-    private record Created(Long userId, Long scheduleId, int lead, String message, LocalDateTime startAt) {
     }
 
     public int sendDueReminders(LocalDateTime now) {
@@ -60,7 +48,7 @@ public class ReminderService {
             log.info("이미 시작한 일정의 알림 {}개는 알리지 않고 처리했습니다.", skipped);
         }
 
-        List<Created> created = new ArrayList<>();
+        int created = 0;
         Set<Long> seen = new HashSet<>();
         for (int round = 0; round < MAX_ROUNDS; round++) {
             List<Schedule> due = scheduleRepository.findDueReminders(now, PageRequest.of(0, BATCH_SIZE));
@@ -70,9 +58,9 @@ public class ReminderService {
             }
             for (Schedule schedule : fresh) {
                 try {
-                    Created one = remindOne(schedule, now);
+                    Notification one = remindOne(schedule, now);
                     if (one != null) {
-                        created.add(one);
+                        created++;
                     }
                 } catch (RuntimeException e) {
                     log.warn("일정 {}번의 알림을 처리하지 못했습니다.", schedule.getId(), e);
@@ -82,18 +70,16 @@ public class ReminderService {
                 break;
             }
         }
-        collectExtraReminders(now, created);
-        if (!created.isEmpty()) {
-            log.info("알림 {}개를 만들었습니다.", created.size());
+        created += collectExtraReminders(now);
+        if (created > 0) {
+            log.info("알림 {}개를 만들었습니다.", created);
         }
 
-        for (Created one : created) {
-            sendMail(one, now);
-        }
-        return created.size();
+        delivery.sendDue(now);
+        return created;
     }
 
-    private Created remindOne(Schedule schedule, LocalDateTime now) {
+    private Notification remindOne(Schedule schedule, LocalDateTime now) {
         return transaction.execute(status -> {
             Schedule current = scheduleRepository.findByIdAndUserIdForUpdate(schedule.getId(), schedule.getUserId())
                     .orElse(null);
@@ -108,7 +94,8 @@ public class ReminderService {
         });
     }
 
-    private void collectExtraReminders(LocalDateTime now, List<Created> created) {
+    private int collectExtraReminders(LocalDateTime now) {
+        int created = 0;
         for (int minutes : Schedule.REMIND_CHOICES) {
             LocalDateTime until = now.plusMinutes(minutes);
             long after = 0;
@@ -118,7 +105,7 @@ public class ReminderService {
                 for (var item : batch) {
                     after = item.getId();
                     try {
-                        Created one = transaction.execute(status -> {
+                        Notification one = transaction.execute(status -> {
                             Schedule current = scheduleRepository.findByIdAndUserIdForUpdate(
                                     item.getScheduleId(), item.getUserId()).orElse(null);
                             if (current == null || Integer.valueOf(minutes).equals(current.getRemindMinutes())
@@ -129,7 +116,7 @@ public class ReminderService {
                             }
                             return record(current, minutes, now, true);
                         });
-                        if (one != null) created.add(one);
+                        if (one != null) created++;
                     } catch (RuntimeException e) {
                         log.warn("일정 {}번의 추가 알림을 처리하지 못했습니다.", item.getScheduleId(), e);
                     }
@@ -137,9 +124,10 @@ public class ReminderService {
                 if (batch.size() < BATCH_SIZE) break;
             }
         }
+        return created;
     }
 
-    private Created record(Schedule current, int minutes, LocalDateTime now, boolean extra) {
+    private Notification record(Schedule current, int minutes, LocalDateTime now, boolean extra) {
         if (!now.isBefore(current.getStartAt()) || notificationRepository
                 .existsByScheduleIdAndOccurrenceDateAndOccurrenceTimeAndLeadMinutes(current.getId(),
                         current.getScheduleDate(), current.getStartTime(), minutes)) {
@@ -150,37 +138,7 @@ public class ReminderService {
             String lead = minutes == 1440 ? "하루" : minutes == 60 ? "1시간" : minutes + "분";
             message += " (" + lead + " 전 알림)";
         }
-        notificationRepository.save(Notification.reminder(current, minutes, message, now));
-        return new Created(current.getUserId(), current.getId(), minutes, message, current.getStartAt());
-    }
-
-    private void sendMail(Created one, LocalDateTime now) {
-        if (!mailer.isAvailable()) {
-            return;
-        }
-        LocalDateTime sendingAt = LocalDateTime.now(clock);
-        if (sendingAt.isBefore(now)) {
-            sendingAt = now;
-        }
-        if (!sendingAt.isBefore(one.startAt())) {
-            log.info("회원 {}번의 일정이 이미 시작해서 알림 메일은 보내지 않았습니다.", one.userId());
-            return;
-        }
-        User user = userRepository.findById(one.userId()).orElse(null);
-        if (user == null || !user.isEmailNotify()) {
-            return;
-        }
-        Schedule current = scheduleRepository.findByIdAndUserId(one.scheduleId(), one.userId()).orElse(null);
-        if (current == null || !current.getStartAt().equals(one.startAt())
-                || (!Integer.valueOf(one.lead()).equals(current.getRemindMinutes())
-                    && !extras.existsByScheduleIdAndMinutes(current.getId(), one.lead()))) {
-            return;
-        }
-        try {
-            mailer.send(user.getEmail(), one.message());
-        } catch (MailException e) {
-            log.warn("회원 {}번에게 알림 메일을 보내지 못했습니다: {}", one.userId(), e.getMessage());
-        }
+        return delivery.save(Notification.reminder(current, minutes, message, now), null);
     }
 
     private static String messageOf(Schedule schedule) {

@@ -51,6 +51,7 @@ class TaskApiTests {
                                  "subtasks":[{"id":"st-1","title":"초안 쓰기","completed":false}]}
                                 """))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.revision").value(0))
                 .andExpect(jsonPath("$.id").value("task-1"))
                 .andExpect(jsonPath("$.dueDate").value("2026-12-15"))
                 .andExpect(jsonPath("$.subtasks[0].title").value("초안 쓰기"));
@@ -68,16 +69,37 @@ class TaskApiTests {
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"id":"task-1","listId":"list-focus","title":"제안서 마무리","notes":"",
+                                {"revision":0,"id":"task-1","listId":"list-focus","title":"제안서 마무리","notes":"",
                                  "dueDate":null,"layer":"collab","spoons":2,"completed":true,
                                  "starred":false,"createdAt":1700000001,"subtasks":[]}
                                 """))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(1))
                 .andExpect(jsonPath("$.title").value("제안서 마무리"))
                 .andExpect(jsonPath("$.completed").value(true))
                 .andExpect(jsonPath("$.dueDate").doesNotExist());
 
+        mvc.perform(put("/api/tasks/task-1").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"revision":0,"listId":"list-focus","title":"이전 화면"}
+                                """))
+                .andExpect(status().isConflict());
+        mvc.perform(put("/api/tasks/task-1").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"listId":"list-focus","title":"이전 화면"}
+                                """))
+                .andExpect(status().isBadRequest());
         mvc.perform(delete("/api/tasks/task-1").session(session).header(HEADER, "fetch"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(delete("/api/tasks/task-1?revision=0").session(session).header(HEADER, "fetch"))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/tasks").session(session).header(HEADER, "fetch"))
+                .andExpect(jsonPath("$.tasks[0].revision").value(1))
+                .andExpect(jsonPath("$.tasks[0].title").value("제안서 마무리"));
+
+        mvc.perform(delete("/api/tasks/task-1?revision=1").session(session).header(HEADER, "fetch"))
                 .andExpect(status().isNoContent());
         mvc.perform(get("/api/tasks").session(session).header(HEADER, "fetch"))
                 .andExpect(jsonPath("$.tasks.length()").value(0));
@@ -192,7 +214,7 @@ class TaskApiTests {
         mvc.perform(put("/api/tasks/task-1").session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"id":"task-1","listId":"list-focus","title":"보고서","notes":"","dueDate":"2026-12-10",
+                                {"revision":0,"id":"task-1","listId":"list-focus","title":"보고서","notes":"","dueDate":"2026-12-10",
                                  "layer":"focus","spoons":1,"completed":false,"starred":false,"createdAt":1700000001,
                                  "subtasks":[]}
                                 """))

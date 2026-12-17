@@ -32,6 +32,8 @@ import com.jayway.jsonpath.JsonPath;
 import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
 import com.planner.support.TestAccounts;
+import com.planner.task.Task;
+import com.planner.task.TaskRepository;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
@@ -160,7 +162,7 @@ class ReminderMailTests {
     }
 
     @Test
-    void failedMailKeepsTheNotificationAndIsNotRetried() throws Exception {
+    void failedMailRetriesWithoutDuplicatingTheNotification() throws Exception {
         MockHttpSession on = TestAccounts.surveyed(mvc, "mail-fail@example.com", "실패", "STUDENT", "SOLO");
         turnOnEmail("mail-fail@example.com");
         createSchedule(on, "2032-02-10", "09:00", "병원");
@@ -170,8 +172,75 @@ class ReminderMailTests {
         assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(userIdOf(on))).hasSize(1);
 
         fakeMailSender.fail = false;
-        reminderService.sendDueReminders(LocalDateTime.of(2032, 2, 10, 8, 51));
+        LocalDateTime retry = LocalDateTime.of(2032, 2, 10, 8, 51);
+        reminderService.sendDueReminders(retry.minusSeconds(1));
         assertThat(fakeMailSender.sent).isEmpty();
+        reminderService.sendDueReminders(retry);
+        reminderService.sendDueReminders(retry.plusMinutes(1));
+        assertThat(fakeMailSender.sent).hasSize(1);
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(userIdOf(on))).singleElement()
+                .satisfies(n -> {
+                    assertThat(n.mailState()).isEqualTo(Notification.MailState.SENT);
+                    assertThat(n.mailAttempts()).isEqualTo(2);
+                });
     }
 
+    @Autowired
+    private TaskReminderService taskReminders;
+
+    @Autowired
+    private TaskRepository tasks;
+
+    @Test
+    void taskRetriesStopAfterFiveAttempts() throws Exception {
+        String email = "mail-task@example.com";
+        long id = userIdOf(TestAccounts.surveyed(mvc, email, "마감", "STUDENT", "SOLO"));
+        turnOnEmail(email);
+        LocalDateTime now = LocalDateTime.of(2032, 3, 10, 9, 0);
+        tasks.save(new Task(id, "task-mail", "list-mail", "제안서", "", now.toLocalDate(),
+                "focus", 1.0, false, false, 1700000000L, "[]"));
+        fakeMailSender.fail = true;
+        for (int minute : new int[]{0, 1, 3, 7, 15}) {
+            taskReminders.sendDueTaskReminders(now.plusMinutes(minute));
+        }
+        fakeMailSender.fail = false;
+        taskReminders.sendDueTaskReminders(now.plusHours(1));
+        assertThat(fakeMailSender.sent).isEmpty();
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(id)).singleElement()
+                .satisfies(n -> {
+                    assertThat(n.mailState()).isEqualTo(Notification.MailState.FAILED);
+                    assertThat(n.mailAttempts()).isEqualTo(5);
+                });
+    }
+
+    @Test
+    void optingOutCancelsRetry() throws Exception {
+        String email = "mail-cancel@example.com";
+        var session = TestAccounts.surveyed(mvc, email, "취소", "STUDENT", "SOLO");
+        turnOnEmail(email);
+        createSchedule(session, "2032-02-11", "09:00", "회의");
+        LocalDateTime now = LocalDateTime.of(2032, 2, 11, 8, 50);
+        fakeMailSender.fail = true;
+        reminderService.sendDueReminders(now);
+        fakeMailSender.fail = false;
+        User user = userRepository.findByEmail(email).orElseThrow();
+        user.changeEmailNotify(false);
+        userRepository.save(user);
+        reminderService.sendDueReminders(now.plusMinutes(1));
+        assertThat(fakeMailSender.sent).isEmpty();
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(user.getId()))
+                .extracting(Notification::mailState).containsExactly(Notification.MailState.CANCELLED);
+    }
+
+    @Test
+    void interruptedAttemptCanBeReclaimedOnlyAfterLeaseExpires() {
+        LocalDateTime now = LocalDateTime.of(2032, 2, 11, 8, 50);
+        Notification item = new Notification(1L, 1L, "회의", now);
+        item.queueMail(null);
+        assertThat(item.claim(now)).isTrue();
+        assertThat(item.claim(now.plusMinutes(4))).isFalse();
+        assertThat(item.claim(now.plusMinutes(5))).isTrue();
+        item.finish(1, Notification.MailState.RETRY, now.plusMinutes(5));
+        assertThat(item.mailState()).isEqualTo(Notification.MailState.SENDING);
+    }
 }

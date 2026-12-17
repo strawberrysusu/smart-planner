@@ -19,9 +19,11 @@ async function render(activeSection = 'calendar', viewMode = 'month', mobile = f
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
   await act(async () => root.render(createElement(TopBar, {
     mobileCalendar: mobile ? { showHolidays: true } : undefined,
+    notificationSlot: createElement("button", { "aria-label": "Notifications" }),
     activeSection, viewMode, selectedDate, activeMembers: {}, members: [],
-    weeklyTotalLoad: 1, weeklyTotalDrain: 2, weeklyTotalRecovery: 1, weeklyIdealMin: 3, weeklyIdealMax: 8,
+    weeklyCapacity: 50, weeklyTotalLoad: 1, weeklyTotalDrain: 2, weeklyTotalRecovery: 1, weeklyIdealMin: 3, weeklyIdealMax: 8,
     onJumpDate: record, onViewModeChange: record, onChangeSection: record,
+    onToday: () => record('today'),
     onPrev: () => record('prev'), onNext: () => record('next'),
   })))
   return calls
@@ -140,6 +142,8 @@ const wheelOptions = (label: string) =>
 test('모바일 월간 상단에서 월과 검색, 프로필을 바로 사용할 수 있다', async () => {
   const calls = await render('calendar', 'month', true)
   assert.match(trigger().textContent, /^12월/)
+  const spoons = find('header [role="img"][aria-label="1 / 50 스푼"]')
+  assert.match(spoons.textContent, /bolt\s*1 \/ 50/)
   await click(trigger())
   assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['연도', '월'])
   const selectedMonth = () => wheelOptions('월').find(option => option.getAttribute('aria-selected') === 'true')!
@@ -195,5 +199,19 @@ test('모바일 다른 보기에서 월을 누르면 60dvh 미니 캘린더가 �
   const heading = [...dialog.querySelectorAll('button')].find(button => button.textContent?.trim() === '12월')
   assert.ok(heading)
   await click(heading)
+  assert.equal(doc.querySelector('dialog[open]'), null)
+})
+
+test('header places search, notifications and theme before the view picker', async () => {
+  await render()
+  const labels = Array.from(doc.querySelectorAll('header [aria-label]'), node => node.getAttribute('aria-label'))
+  const expected = ['공유 캘린더 멤버', '일정 및 할 일 검색', 'Notifications', '다크 모드로 전환', '캘린더 보기 방식', '설정 및 프로필']
+  assert.deepEqual(labels.filter(label => label && expected.includes(label)), expected)
+})
+
+test('모바일 월 보기에서 날짜 선택기를 열지 않고 오늘로 이동한다', async () => {
+  const calls = await render('calendar', 'month', true)
+  await click(find('header button[aria-label="오늘"]'))
+  assert.deepEqual(calls, ['today'])
   assert.equal(doc.querySelector('dialog[open]'), null)
 })

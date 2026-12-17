@@ -7,7 +7,9 @@ type Props = { scheduleId: number | null; onChanged: () => void }
 type Settings = { primaryMinutes: number | null; extraMinutes: number[]; expiredMinutes?: number[] }
 
 export function RemindersPanel({ scheduleId, onChanged }: Props) {
-  if (scheduleId === null) return <p>{tr('추가 알림을 설정할 저장된 일정을 먼저 선택하세요.')}</p>
+  if (scheduleId === null) return <section className="tools-panel">
+    <p className="tools-empty">{tr('추가 알림을 설정할 저장된 일정을 먼저 선택하세요.')}</p>
+  </section>
   return <SavedReminders key={scheduleId} id={scheduleId} onChanged={onChanged} />
 }
 
@@ -41,11 +43,13 @@ function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }
       onChanged()
     } else setError(result.message || tr('알림 설정을 변경하지 못했어요.'))
   }
-  return <div>
-    <h3>{tr('추가 알림')}</h3>
-    <p>{tr('하루 전과 10분 전처럼 여러 시간을 선택하면 각각 알림함에서 알려드려요.')}</p>
+  return <section className="tools-panel">
+    <p className="tools-hint">{tr('하루 전과 10분 전처럼 여러 시간을 선택하면 각각 알림함에서 알려드려요.')}</p>
     {settings && <>
-      <p>{tr('일정의 기본 알림: ')}<strong>{settings.primaryMinutes === null ? tr('없음') : remindText(settings.primaryMinutes)}</strong></p>
+      <div className="tools-summary">
+        <span>{tr('일정의 기본 알림: ')}</span>
+        <strong>{settings.primaryMinutes === null ? tr('없음') : remindText(settings.primaryMinutes)}</strong>
+      </div>
       <fieldset className="reminder-times" disabled={pending !== null}>
         <legend>{tr('추가로 알릴 시간')}</legend>
         {REMIND_CHOICES.map(({ minutes, text }) => {
@@ -63,11 +67,11 @@ function SavedReminders({ id, onChanged }: { id: number; onChanged: () => void }
           </label>
         })}
       </fieldset>
-      <small>{tr('기본 알림은 일정 수정에서 바꿀 수 있어요. 같은 시각에는 한 번만 알려드려요.')}</small>
+      <small className="tools-hint">{tr('기본 알림은 일정 수정에서 바꿀 수 있어요. 같은 시각에는 한 번만 알려드려요.')}</small>
     </>}
-    <p role="status" aria-live="polite">{pending !== null ? tr('저장 중…') : !settings && !error ? tr('불러오는 중…') : message}</p>
-    {error && <div><p role="alert">{error}</p><button type="button" onClick={() => {
+    <p role="status" aria-live="polite" className="tools-status">{pending !== null ? tr('저장 중…') : !settings && !error ? tr('불러오는 중…') : message}</p>
+    {error && <div className="tools-error"><p role="alert">{error}</p><button type="button" className="tools-link" onClick={() => {
       setError(''); setMessage(''); setSettings(null); setAttempt(n => n + 1)
     }}>{tr('설정 다시 불러오기')}</button></div>}
-  </div>
+  </section>
 }

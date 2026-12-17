@@ -15,7 +15,7 @@ public final class TaskResponses {
 
     public record TaskItemResponse(String id, String listId, String title, String notes, String dueDate, String layer,
             double spoons, boolean completed, boolean starred, List<Subtask> subtasks, long createdAt,
-            Long archivedAt, String archiveReason) {
+            Long archivedAt, String archiveReason, Long revision) {
     }
 
     public record TaskBoardResponse(List<TaskListResponse> lists, List<TaskItemResponse> tasks) {
@@ -26,7 +26,7 @@ public final class TaskResponses {
 
     public record TaskRequest(String id, String listId, String title, String notes, String dueDate, String layer,
             Double spoons, Boolean completed, Boolean starred, List<Subtask> subtasks, Long createdAt,
-            Long archivedAt, String archiveReason) {
+            Long archivedAt, String archiveReason, Long revision) {
     }
 
 }

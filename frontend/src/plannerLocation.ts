@@ -1,18 +1,51 @@
 import { todayKey } from './dates.ts'
 import { CALENDAR_PATH, defaultPlannerRoute, parsePlannerRoute, TASKS_PATH, type PlannerRoute } from './plannerRoute.ts'
 
-export function readPlannerRoute(today = todayKey()): PlannerRoute {
-  if (typeof window === 'undefined') return defaultPlannerRoute(today)
-  return parsePlannerRoute(window.location.pathname + window.location.search, today)
+export type PlannerAction = 'new-event'
+
+type LocationWindow = {
+  location: { pathname: string; href: string }
+  history: { state: unknown; replaceState(data: unknown, unused: string, url?: string): void }
+}
+
+let pendingAction: PlannerAction | null = null
+
+function locationWindow(): LocationWindow | undefined {
+  return (globalThis as { window?: LocationWindow }).window
 }
 
 export function normalizePlannerEntry() {
-  if (typeof window === 'undefined') return
-  const { pathname, search, hash } = window.location
+  const win = locationWindow()
+  if (!win) return
+  const { pathname } = win.location
+  const url = new URL(win.location.href)
+  let changed = false
+  if (url.searchParams.get('action') === 'new-event') {
+    pendingAction = 'new-event'
+    url.searchParams.delete('action')
+    changed = true
+  }
   let next = ''
   if (pathname === '/' || pathname === '/calendar/') next = CALENDAR_PATH
   else if (pathname === '/task' || pathname === '/tasks' || pathname === '/tasks/') next = TASKS_PATH
   if (next !== '' && next !== pathname) {
-    window.history.replaceState(window.history.state, '', next + search + hash)
+    changed = true
+  } else {
+    next = pathname
   }
+  if (changed) {
+    win.history.replaceState(win.history.state, '', next + url.search + url.hash)
+  }
+}
+
+export function takePlannerAction(): PlannerAction | null {
+  const action = pendingAction
+  pendingAction = null
+  return action
+}
+
+export function readPlannerRoute(today = todayKey()): PlannerRoute {
+  const win = locationWindow()
+  if (!win) return defaultPlannerRoute(today)
+  return parsePlannerRoute(win.location.pathname + new URL(win.location.href).search, today)
 }

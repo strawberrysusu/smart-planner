@@ -1,5 +1,6 @@
 import { clearSettingsProof, expireSettingsProof, settingsHeader } from './settingsProof.ts'
 import { tr, trServer } from './i18n.ts'
+import { beginNetworkRequest, isOnline, SLOW_REQUEST_MS } from './networkStatus.ts'
 
 export type User = {
   id: number
@@ -68,7 +69,20 @@ export function setRequestTimeoutMs(ms: number) {
 }
 
 export const TIMED_OUT = 'TIMED_OUT'
+export const OFFLINE = 'OFFLINE'
 const TIMED_OUT_MESSAGE = '응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요.'
+
+function offlineResult<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE'): ApiResult<T> {
+  return {
+    ok: false,
+    status: 0,
+    data: null,
+    message: method === 'GET'
+      ? tr('오프라인 상태예요. 연결이 돌아오면 다시 불러와 주세요.')
+      : tr('오프라인 상태라 저장하지 못했어요. 입력한 내용은 그대로 두었어요. 연결이 돌아오면 다시 시도해 주세요.'),
+    code: OFFLINE,
+  }
+}
 
 function staleResult<T>(): ApiResult<T> {
   return {
@@ -259,6 +273,9 @@ async function send<T>(
 ): Promise<ApiResult<T>> {
   if (path === '/api/auth/logout') clearSettingsProof()
   const sentAs = currentUserId
+  if (!isOnline()) {
+    return sentAs === currentUserId ? offlineResult<T>(method) : staleResult()
+  }
   if (options.background !== true) {
     lastUserRequestAt = Date.now()
   }
@@ -279,6 +296,7 @@ async function send<T>(
   let text: string
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs)
+  const request = beginNetworkRequest(Math.min(SLOW_REQUEST_MS, Math.max(1, requestTimeoutMs / 4)))
   try {
     response = await fetch(path, {
       method,
@@ -287,16 +305,23 @@ async function send<T>(
       signal: controller.signal,
     })
     text = await response.text()
+    request.responded()
   } catch {
     if (sentAs !== currentUserId) {
       return staleResult()
     }
+    if (!isOnline()) {
+      return offlineResult<T>(method)
+    }
     if (controller.signal.aborted) {
+      request.failed()
       return { ok: false, status: 0, data: null, message: tr(TIMED_OUT_MESSAGE), code: TIMED_OUT }
     }
+    request.failed()
     return { ok: false, status: 0, data: null, message: tr('서버에 연결할 수 없습니다.'), code: '' }
   } finally {
     clearTimeout(timer)
+    request.end()
   }
 
   if (sentAs !== currentUserId) {

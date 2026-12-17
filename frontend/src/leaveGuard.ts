@@ -1,9 +1,11 @@
-let guard: (() => boolean) | null = null
+export type LeaveCheck = () => boolean | Promise<boolean>
 
-export function setLeaveGuard(check: (() => boolean) | null) {
+let guard: LeaveCheck | null = null
+
+export function setLeaveGuard(check: LeaveCheck | null) {
   guard = check
 }
 
-export function canLeavePage() {
+export function canLeavePage(): boolean | Promise<boolean> {
   return guard === null || guard()
 }

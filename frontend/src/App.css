@@ -965,6 +965,49 @@ a.menu-item {
   transition: background-color 100ms ease-out, border-color 100ms ease-out;
 }
 
+@media (width < 48rem) {
+  .settings-menu :is(.settings-eyebrow, .text-label-sm, .text-mono-sm, .text-body-sm) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .settings-menu :is(.back-link, .settings-lead, .text-body-md, .text-label-md, .text-label-lg, .settings-select),
+  .settings-menu .planner-options :is(button, .planner-switch-row) .text-body-sm {
+    font-size: 1rem;
+    line-height: 1.5rem;
+  }
+
+  .settings-menu .settings-preferences h2 {
+    font-size: 1.125rem;
+    line-height: 1.5rem;
+  }
+
+  .settings-menu .planner-options button:not([role="switch"]),
+  .settings-menu .planner-switch-row,
+  .settings-menu .settings-preferences :is(button, .settings-select, [role="option"]) {
+    min-height: 3rem;
+  }
+
+  .settings-menu .planner-switch-row {
+    position: relative;
+  }
+
+  /* 누르는 동안에도 행 전체가 터치 영역의 기준이 되도록 한다. */
+  .settings-menu .planner-switch-row button:active {
+    scale: none;
+  }
+
+  .settings-menu .planner-switch-row button::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  .settings-menu .planner-options button .material-symbols-outlined {
+    font-size: 1.375rem;
+  }
+}
+
 .settings-preferences .settings-select:hover {
   background-color: var(--color-light-surface-container-high);
   border-color: color-mix(in srgb, var(--color-light-outline) 36%, transparent);
@@ -1573,22 +1616,17 @@ a.menu-item {
 }
 
 .bell-badge {
-  flex: none;
-  align-self: flex-start;
-  margin: -5px -10px 0 -8px;
-  min-width: 20px;
-  box-sizing: border-box;
-  padding: 0 4px;
-  border: 1.5px solid currentColor;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.125rem;
-  text-align: center;
-  white-space: nowrap;
-  color: #c11227;
-  background: #fff;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #d92d20;
+}
+
+.dark .bell-badge {
+  background: #f87171;
 }
 
 .bell-panel {
@@ -1758,14 +1796,31 @@ a.menu-item {
   width: max-content;
   padding: 0 7px;
   height: 36px;
-  color: inherit;
+  color: var(--color-light-on-surface-variant);
   background: transparent;
   border: none;
   border-radius: 9999px;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.topbar-bell .bell-button svg {
+  display: block;
+  /* 종 모양 자체가 아래쪽에 치우쳐 있어 다른 아이콘과 시각 중심을 맞춘다. */
+  transform: translateY(-1px);
 }
 
 .topbar-bell .bell-button:hover {
-  background: rgba(120, 120, 120, 0.12);
+  color: var(--color-light-on-surface);
+  background: var(--color-light-surface-container-high);
+}
+
+.dark .topbar-bell .bell-button {
+  color: var(--color-dark-on-surface-variant);
+}
+
+.dark .topbar-bell .bell-button:hover {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
 }
 
 @media (max-width: 568px) {
@@ -1778,23 +1833,6 @@ a.menu-item {
     right: 12px;
     width: calc(100vw - 24px);
     max-height: min(480px, calc(100dvh - 100% - 16px));
-  }
-
-  .bell-badge {
-    font-size: 0.6875rem;
-    padding-inline: 3px;
-    margin-right: -8px;
-  }
-
-  .topbar-bell .bell-button[data-long-count] {
-    margin-top: 12px;
-  }
-
-  .bell-button[data-long-count] .bell-badge {
-    position: absolute;
-    top: -16px;
-    right: -3px;
-    margin: 0;
   }
 }
 

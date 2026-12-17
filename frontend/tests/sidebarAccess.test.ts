@@ -349,18 +349,20 @@ for (const [width, location] of [[1280, '상단'], [390, '모바일 메뉴']] as
 
 test('기기에 저장하지 못한 변경이 있으면 홈 새로고침을 취소할 수 있다', async (t) => {
   const reload = t.mock.method(win.location, 'reload', () => {})
-  const confirm = t.mock.fn(() => false)
-  Object.defineProperty(win, 'confirm', { configurable: true, value: confirm })
-  t.after(() => { Reflect.deleteProperty(win, 'confirm') })
+  const dialog = () => doc.querySelector<HTMLElement>('[role=alertdialog]')
   await render(1280)
   await click(find('header button[aria-label="다크 모드로 전환"]'))
   const home = find('header button[aria-label="펜타스크 홈으로 새로고침"]')
   await click(home)
-  assert.equal(confirm.mock.callCount(), 1)
+  assert.ok(dialog())
+  assert.match(dialog()!.textContent!, /저장하지 못한 변경 사항.*버리고 홈/)
   assert.equal(reload.mock.callCount(), 0)
   assert.ok(find('header button[aria-label="라이트 모드로 전환"]'))
-  confirm.mock.mockImplementation(() => true)
+  await click(dialog()!.querySelector<HTMLElement>('button[data-action="cancel"]')!)
+  assert.equal(dialog(), null)
+  assert.equal(reload.mock.callCount(), 0)
   await click(home)
+  await click(dialog()!.querySelector<HTMLElement>('button[data-action="confirm"]')!)
   assert.equal(reload.mock.callCount(), 1)
 })
 
@@ -519,4 +521,28 @@ test('휴대폰 검색은 입력란에 초점을 두고 검색어를 입력한 �
   assert.ok(doc.activeElement === input)
   await click(find('button[aria-label="검색 닫기"]'))
   assert.equal(doc.querySelector('input[type="search"]'), null)
+})
+
+test('태블릿을 회전한 뒤에도 터치로 다음 달과 이전 달을 오간다', async () => {
+  await render(820)
+  const selected = () => find('main button[aria-pressed="true"][aria-label*="년 "]').getAttribute('aria-label')?.match(/\d+년 \d+월/)?.[0]
+  const swipe = async (x: number) => {
+    const target = find('main .month-with-add')
+    await act(async () => {
+      for (const type of ['touchstart', 'touchend']) {
+        const event = new win.Event(type, { bubbles: true })
+        Object.assign(event, {
+          touches: type === 'touchstart' ? [{ clientX: 350, clientY: 150 }] : [],
+          changedTouches: [{ clientX: x, clientY: 150 }],
+        })
+        target.dispatchEvent(event)
+      }
+    })
+  }
+  const before = selected()
+  await swipe(200)
+  assert.notEqual(selected(), before)
+  await resize(1180)
+  await swipe(500)
+  assert.equal(selected(), before)
 })

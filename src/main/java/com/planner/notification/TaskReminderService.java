@@ -4,7 +4,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -12,14 +11,11 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.mail.MailException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.planner.task.Task;
 import com.planner.task.TaskRepository;
-import com.planner.user.User;
-import com.planner.user.UserRepository;
 
 @Service
 public class TaskReminderService {
@@ -30,24 +26,16 @@ public class TaskReminderService {
     private static final int MAX_ROUNDS = 50;
     static final LocalTime REMIND_FROM = LocalTime.of(9, 0);
     private static final int MESSAGE_MAX = 200;
-    private static final String MAIL_SUBJECT = "[스마트 플래너] 할 일 마감 알림";
 
     private final TaskRepository taskRepository;
-    private final NotificationRepository notificationRepository;
-    private final UserRepository userRepository;
-    private final ReminderMailer mailer;
+    private final ReminderDeliveryService delivery;
     private final TransactionTemplate transaction;
 
-    public TaskReminderService(TaskRepository taskRepository, NotificationRepository notificationRepository,
-            UserRepository userRepository, ReminderMailer mailer, TransactionTemplate transaction) {
+    public TaskReminderService(TaskRepository taskRepository,
+            ReminderDeliveryService delivery, TransactionTemplate transaction) {
         this.taskRepository = taskRepository;
-        this.notificationRepository = notificationRepository;
-        this.userRepository = userRepository;
-        this.mailer = mailer;
+        this.delivery = delivery;
         this.transaction = transaction;
-    }
-
-    private record Created(Long userId, String message) {
     }
 
     public int sendDueTaskReminders(LocalDateTime now) {
@@ -58,7 +46,7 @@ public class TaskReminderService {
         LocalDate from = today.minusDays(Task.OVERDUE_DAYS);
         LocalDate to = today.plusDays(Task.SOON_DAYS);
 
-        List<Created> created = new ArrayList<>();
+        int created = 0;
         Set<Long> seen = new HashSet<>();
         for (int round = 0; round < MAX_ROUNDS; round++) {
             List<Task> due = taskRepository.findDueTaskReminders(today, from, to,
@@ -69,9 +57,9 @@ public class TaskReminderService {
             }
             for (Task task : fresh) {
                 try {
-                    Created one = remindOne(task, now);
+                    Notification one = remindOne(task, now);
                     if (one != null) {
-                        created.add(one);
+                        created++;
                     }
                 } catch (RuntimeException e) {
                     log.warn("할 일 {}번의 마감 알림을 처리하지 못했습니다.", task.getId(), e);
@@ -81,17 +69,15 @@ public class TaskReminderService {
                 break;
             }
         }
-        if (!created.isEmpty()) {
-            log.info("할 일 마감 알림 {}개를 만들었습니다.", created.size());
+        if (created > 0) {
+            log.info("할 일 마감 알림 {}개를 만들었습니다.", created);
         }
 
-        for (Created one : created) {
-            sendMail(one);
-        }
-        return created.size();
+        delivery.sendDue(now);
+        return created;
     }
 
-    private Created remindOne(Task task, LocalDateTime now) {
+    private Notification remindOne(Task task, LocalDateTime now) {
         return transaction.execute(status -> {
             LocalDate today = now.toLocalDate();
             String tone = Task.toneOf(task.getDueDate(), today);
@@ -110,24 +96,9 @@ public class TaskReminderService {
                 int end = message.offsetByCodePoints(0, MESSAGE_MAX - 1);
                 message = message.substring(0, end) + "…";
             }
-            notificationRepository.save(new Notification(current.getUserId(), null, current.getId(), message, now));
-            return new Created(current.getUserId(), message);
+            return delivery.save(new Notification(current.getUserId(), null, current.getId(), message, now),
+                    current.getDueDate());
         });
-    }
-
-    private void sendMail(Created one) {
-        if (!mailer.isAvailable()) {
-            return;
-        }
-        User user = userRepository.findById(one.userId()).orElse(null);
-        if (user == null || !user.isEmailNotify()) {
-            return;
-        }
-        try {
-            mailer.send(user.getEmail(), MAIL_SUBJECT, one.message());
-        } catch (MailException e) {
-            log.warn("회원 {}번에게 할 일 마감 메일을 보내지 못했습니다: {}", one.userId(), e.getMessage());
-        }
     }
 
     static String messageOf(Task task, LocalDate today) {

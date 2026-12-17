@@ -114,6 +114,18 @@ class ProdProfileServerTests {
     }
 
     @Test
+    void productionResponsesAreCompressed() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/assets/test-large.js"))
+                .header("Accept-Encoding", "gzip").GET().build();
+        HttpResponse<byte[]> asset = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(asset.statusCode()).isEqualTo(200);
+        assertThat(asset.headers().firstValue("Content-Encoding")).hasValue("gzip");
+        assertThat(asset.body()).hasSizeGreaterThan(2);
+        assertThat(asset.body()[0]).isEqualTo((byte) 0x1f);
+        assertThat(asset.body()[1]).isEqualTo((byte) 0x8b);
+    }
+
+    @Test
     void plannerPathsServeTheSameIndexHtml() throws Exception {
         for (String path : new String[] { "/calendar", "/calendar/", "/task", "/task/" }) {
             HttpResponse<String> page = send("GET", path, null);

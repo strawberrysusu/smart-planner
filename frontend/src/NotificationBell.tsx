@@ -197,21 +197,16 @@ function ActiveNotificationBell({ fallback }: Props) {
         ref={buttonRef}
         type="button"
         className="icon-button bell-button"
-        data-long-count={totalUnread >= 1000 || undefined}
         aria-label={totalUnread > 0 ? tr('알림, 안 읽은 알림 {0}개', totalUnread) : tr('알림')}
         aria-expanded={open}
         aria-controls="notification-panel"
         onClick={toggle}
       >
-        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
           <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"></path>
           <path d="M10 20.5a2 2 0 0 0 4 0"></path>
         </svg>
-        {totalUnread > 0 && (
-          <span className="bell-badge" aria-hidden="true">
-            {totalUnread}
-          </span>
-        )}
+        {totalUnread > 0 && <span className="bell-badge" aria-hidden="true" />}
       </button>
 
       {open && (

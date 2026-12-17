@@ -103,6 +103,10 @@ public class ReminderMailer {
         log.info("로컬 테스트 발송함 kind={} to={} subject={} code={}", kind, to, subject, code == null ? "" : code);
     }
 
+    boolean remindersEnabled() {
+        return enabled;
+    }
+
     public boolean isAvailable() {
         return enabled && usableSender() != null;
     }

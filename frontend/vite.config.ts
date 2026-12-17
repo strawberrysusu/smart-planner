@@ -2,6 +2,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { initialJsBudget } from './initialJsBudget.ts'
+import { pwaServiceWorker } from './pwaServiceWorker.ts'
 import { project } from './src/translations/project.ts'
 
 export default defineConfig({
@@ -13,7 +14,7 @@ export default defineConfig({
         return 'export default ' + JSON.stringify(project(language))
       }
     },
-  }, initialJsBudget()],
+  }, initialJsBudget(), pwaServiceWorker()],
   server: {
     proxy: {
       '/api': 'http://localhost:8080',

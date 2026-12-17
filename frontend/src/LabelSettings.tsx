@@ -3,6 +3,7 @@ import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { COLOR_CHOICES, colorOf } from './labelColors'
 import { letterLimit } from './letters'
 import type { LabelList, LabelSetting } from './types'
+import { confirmDialog } from './ui/confirmDialog'
 import { tr, trPreset } from './i18n'
 
 const DAY_COUNT_CHANGED = 'LABEL_DAYS_CHANGED'
@@ -95,7 +96,13 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
     for (let round = 0; round < 3; round++) {
       const again = round > 0 ? tr('그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었어요.\n') : ''
       const more = shown.dayCount > 0 ? tr('\n이 라벨을 붙인 날짜 {0}개에서도 라벨이 빠져요.', shown.dayCount) : ''
-      if (!window.confirm(tr('{0}\'{1}\' 라벨을 지울까요?{2}', again, trPreset(shown.name), more))) {
+      const confirmed = await confirmDialog({
+        message: tr('{0}\'{1}\' 라벨을 지울까요?{2}', again, trPreset(shown.name), more),
+        confirmLabel: tr('삭제'),
+        cancelLabel: tr('취소'),
+        danger: true,
+      })
+      if (!confirmed) {
         return
       }
       const result = await send(

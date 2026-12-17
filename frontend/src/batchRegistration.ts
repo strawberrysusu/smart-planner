@@ -8,7 +8,7 @@ import { tr } from './i18n.ts'
 
 type BatchSchedule = Omit<Schedule, 'id' | 'date' | 'endDate' | 'revision'>
 export type BatchSelection = { dates: string[]; labelId: number | null }
-type ConfirmReplace = (message: string) => boolean
+type ConfirmReplace = (message: string) => boolean | Promise<boolean>
 type Result = { failed: string[]; message: string; conflict?: boolean }
 type Attempt = { formKey: string; ids: Record<string, string>; done: Record<string, Pick<Schedule, 'id' | 'revision'>> }
 const draft = 'schedule-batch'
@@ -71,7 +71,7 @@ async function execute(user: number, dates: string[], labelId: number | null, fo
       for (const item of result.data.dayLabels) previous.set(item.date, item)
     }
     const replace = dates.filter(date => previous.has(date) && previous.get(date)?.labelId !== labelId)
-    if (replace.length && !confirmReplace(tr('{0}일의 기존 근무 라벨을 교체할까요?\n{1}', replace.length, replace.join(', ')))) {
+    if (replace.length && !(await confirmReplace(tr('{0}일의 기존 근무 라벨을 교체할까요?\n{1}', replace.length, replace.join(', '))))) {
       return { failed: dates, message: tr('근무 라벨 등록을 취소했습니다.') }
     }
     for (const date of dates) if (previous.get(date)?.labelId === labelId) pending.delete(date)

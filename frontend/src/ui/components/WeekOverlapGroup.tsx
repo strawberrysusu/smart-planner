@@ -49,8 +49,9 @@ export function WeekOverlapGroup({ group, chartStart, chartEnd, selectedEventId,
     <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label={label}
       onClick={() => setOpen(true)} style={{ top: startMinute - chartStart, height }}
       className={`absolute inset-x-1 flex flex-col items-center justify-center rounded overflow-hidden bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft ${selected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : ''}`}>
-      <span className="text-[12px] font-semibold">{count}</span>
-      {height >= 42 && <span className="text-[10px] tabular-nums">{time}</span>}
+      <span className="week-group-count hidden text-[12px] font-semibold" aria-hidden="true">×{slices.length}</span>
+      <span className="week-group-detail text-[12px] font-semibold">{count}</span>
+      {height >= 42 && <span className="week-group-detail text-[10px] tabular-nums">{time}</span>}
     </button>
     {open && <dialog ref={dialog} aria-label={label} onCancel={close}
       onKeyDown={e => {

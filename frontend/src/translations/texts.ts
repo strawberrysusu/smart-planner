@@ -230,6 +230,8 @@ export const TEXTS: Record<string, Translation> = {
     'コピーできませんでした。入力欄を長押し（PCは Ctrl+C）して直接コピーしてください。',
   ],
   '이 글을 버릴까요? 버리면 되돌릴 수 없어요.': ['Discard this text? This can\'t be undone.', 'この文章を破棄しますか？破棄すると元に戻せません。'],
+  '저장하지 못한 글을 버렸어요.': ['Discarded the unsaved text.', '保存できなかった文章を破棄しました。'],
+  '저장하지 못한 글을 되살렸어요.': ['Restored the unsaved text.', '保存できなかった文章を元に戻しました。'],
   '면접 연습': ['Interview practice', '面接練習'],
   '질문을 눌러 시간을 재며 소리 내어 답해 보세요. 답을 글로 적어 두면 다음에 다시 볼 수 있어요.': [
     'Choose a question, start the timer, and answer out loud. Write your answer down to see it again later.',
@@ -443,6 +445,10 @@ export const TEXTS: Record<string, Translation> = {
   '{0} 일정 및 날짜 라벨 열기': ['Open events and date label for {0}', '{0}の予定と日付ラベルを開く'],
   '다음 {0}': ['Next {0}', '次の{0}'],
   '일정 도구': ['Event tools', '予定ツール'],
+  '반복, 알림, 팀 약속, 휴지통과 일정 파일을 한곳에서 관리해요.': [
+    'Manage repeats, reminders, team meetups, trash, and event files in one place.',
+    '繰り返し・リマインダー・チームの約束・ゴミ箱・予定ファイルをまとめて管理できます。',
+  ],
   '이 기기의 개인 자료를 열 수 없어요. 할 일·고정 메모·보기 설정은 이 창에서만 유지돼요. 기존 기록은 그대로 두었어요.': [
     'Your personal data on this device can\'t be opened. Tasks, pinned notes, and view settings last only in this window. Existing records were left as they are.',
     'この端末の個人データを開けません。やること・固定メモ・表示設定はこのウィンドウでのみ維持されます。既存の記録はそのまま残しています。',
@@ -1620,6 +1626,26 @@ export const TEXTS: Record<string, Translation> = {
     'The response took too long, so we stopped waiting. If you were saving, refresh and check whether it was saved before trying again.',
     '応答が遅すぎるため待機を中止しました。保存中だった場合は、再読み込みして保存されたか確認してから、もう一度お試しください。',
   ],
+  '오프라인 상태예요. 연결이 돌아오면 저장과 불러오기를 다시 할 수 있어요.': [
+    'You are offline. Saving and loading will work again when the connection returns.',
+    'オフラインです。接続が戻ると保存と読み込みを再び利用できます。',
+  ],
+  '서버가 응답하지 않았어요. 저장한 내용이 있는지 잠시 뒤 확인해 주세요.': [
+    'The server is not responding. Check in a moment whether your changes were saved.',
+    'サーバーが応答していません。保存した内容があるか、少し後で確認してください。',
+  ],
+  '네트워크가 느려요. 응답을 기다리고 있어요.': [
+    'The network is slow. Waiting for a response.',
+    'ネットワークが遅いです。応答を待っています。',
+  ],
+  '오프라인 상태예요. 연결이 돌아오면 다시 불러와 주세요.': [
+    'You are offline. Reload again when the connection returns.',
+    'オフラインです。接続が戻ったらもう一度読み込んでください。',
+  ],
+  '오프라인 상태라 저장하지 못했어요. 입력한 내용은 그대로 두었어요. 연결이 돌아오면 다시 시도해 주세요.': [
+    'You are offline, so the change was not saved. Your input is still here; try again when the connection returns.',
+    'オフラインのため保存できませんでした。入力内容はそのままです。接続が戻ったらもう一度お試しください。',
+  ],
   '(전날부터)': ['(from the previous day)', '（前日から）'],
   'Google 버튼을 불러오지 못했어요. 네트워크나 브라우저 차단 설정을 확인한 뒤 다시 시도해 주세요.': [
     'Couldn\'t load the Google button. Check your network or browser blocking settings, then try again.',
@@ -1800,4 +1826,15 @@ export const TEXTS: Record<string, Translation> = {
   '이메일을 입력해 주세요.': ['Enter your email.', 'メールアドレスを入力してください。'],
   '이메일은 100자 이하여야 합니다.': ['Your email must be 100 characters or fewer.', 'メールアドレスは100文字以内にしてください。'],
   '이메일 형식이 올바르지 않습니다.': ['The email format is invalid.', 'メールアドレスの形式が正しくありません。'],
+  '화면을 표시하지 못했어요': ['This screen couldn\'t be displayed.', '画面を表示できませんでした。'],
+  '저장된 자료는 그대로예요. 다시 불러오거나 홈으로 돌아가세요.': [
+    'Your saved data is safe. Reload the page or return home.',
+    '保存されたデータはそのままです。再読み込みするか、ホームに戻ってください。',
+  ],
+  '홈으로': ['Go home', 'ホームへ'],
+  '초안 지우기': ['Clear drafts', '下書きを消去'],
+  '오류 정보': ['Error details', 'エラー情報'],
+  '화면: {0}': ['Screen: {0}', '画面：{0}'],
+  '새 버전이 준비됐어요.': ['A new version is ready.', '新しいバージョンの準備ができました。'],
+  '지금 업데이트': ['Update now', '今すぐ更新'],
 }

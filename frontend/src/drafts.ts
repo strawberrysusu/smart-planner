@@ -14,7 +14,9 @@ export const SCHEDULE_DRAFT = 'schedule-add'
 
 function browserStore(): DraftStore | null {
   try {
-    return typeof sessionStorage === 'undefined' ? null : sessionStorage
+    if (typeof sessionStorage !== 'undefined') return sessionStorage
+    const win = (globalThis as { window?: { sessionStorage?: DraftStore } }).window
+    return win?.sessionStorage ?? null
   } catch {
     return null
   }
