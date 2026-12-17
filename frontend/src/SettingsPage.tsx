@@ -196,8 +196,7 @@ function SettingsPage({ plannerOptions, onMeChange, onBack, onLogout, vocaUrl, v
         </header>
       )}
 
-      {plannerOptions}
-      <CalendarPreferences />
+      <CalendarPreferences>{plannerOptions}</CalendarPreferences>
 
       <h2 id="account-title" className={SETTINGS_GROUP_TITLE}>
         {t.accountGroup}

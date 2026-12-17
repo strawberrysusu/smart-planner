@@ -4,7 +4,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { flushSync } from 'react-dom'
 import { api, type User } from './api'
 import { addDays } from './dates'
-import { usePlannerNavigation } from './usePlannerNavigation'
+import { showsSnow, usePlannerNavigation } from './usePlannerNavigation'
 import { takePlannerAction } from './plannerLocation'
 import { useOnlineRetry } from './useOnlineRetry'
 import { usePlannerPreferences } from './usePlannerPreferences'
@@ -40,7 +40,7 @@ import type {
 } from './ui/types/calendar'
 import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/utils/calendarUtils'
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
-import { PlannerFeaturePanels, type FeaturePanel } from './PlannerFeaturePanels'
+import { PlannerFeaturePanels, Snowfall, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
 import { MobileDayView, ScheduleView, TasksView, WeekTimeGrid } from './plannerLazy'
 import { tr } from './i18n'
@@ -597,6 +597,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   const profileInitial = me.nickname.slice(0, 1) || tr('나')
 
+  const dateMenu = (mobile = false) => scope === 'personal' && <DateRestore mobile={mobile} selectedDate={selectedDate} onRestored={date => {
+    openDayPanel(date)
+    void reloadAfterChange()
+  }} />
   return (
     <div className="planner-viewport h-screen supports-[height:100dvh]:h-dvh flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface overflow-hidden font-body antialiased">
       <TopBar
@@ -607,7 +611,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         viewMode={viewMode}
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
         mobileDrawerOpen={drawerOpen}
-        mobileCalendar={isMobile ? { showHolidays } : undefined}
+        mobileCalendar={isMobile ? { showHolidays, dateMenu: dateMenu(true) } : undefined}
         featurePanelOpen={featurePanel !== null || settingsOpen || inspectorModal || searchOpen}
         menuButton={menuButton}
         onToggleMenu={handleToggleSidebar}
@@ -678,10 +682,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
                 </button>
               </div>
-              {scope === 'personal' && <DateRestore selectedDate={selectedDate} onRestored={(date) => {
-                openDayPanel(date)
-                void reloadAfterChange()
-              }} />}
+              {dateMenu()}
               <button ref={toolsButton} type="button" aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
                 className={`shrink-0 inline-flex items-center gap-1.5 min-h-9 px-3 rounded-md border text-sm font-semibold transition-colors duration-state-change ${
                   toolsOpen
@@ -1051,6 +1052,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         vocaUrl={vocaLink}
       />
 
+      {showsSnow(panel) && <Snowfall />}
       {busy && (
         <div className="fixed bottom-4 right-4 z-50 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm shadow-lg">
           {tr('저장 중...')}

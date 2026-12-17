@@ -2,23 +2,40 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, getCurrentUserId } from '../../api'
 import { restoreSchedule } from '../../review/trashUndo'
+import { savePhoto, usePhoto } from '../../calendarPhoto'
+import { resizePhoto } from '../../resizePhoto'
+import { useSettingsPreferences } from '../../settingsPreferences'
 import './EventQuickMenu.css'
 import { tr } from '../../i18n'
 
-type Props = { selectedDate: string; onRestored: (date: string) => void }
+type Props = { mobile?: boolean; selectedDate: string; onRestored: (date: string) => void }
 type Item = { id: number; revision: number; date: string; endDate: string | null }
 type Page = { items: Item[]; hasMore: boolean }
-type Menu = { date: string; x: number; y: number; trigger: HTMLElement }
+type Menu = { toolbar?: boolean; date: string; x: number; y: number; trigger: HTMLElement }
 
-export default function DateRestore({ selectedDate, onRestored }: Props) {
+export default function DateRestore({ mobile, selectedDate, onRestored }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const photo = usePhoto()
+  const { preferences, update } = useSettingsPreferences()
+  const picker = useRef<HTMLInputElement>(null)
+  async function changePhoto(file: File | null) {
+    setBusy(true)
+    setNotice('')
+    try {
+      await savePhoto(file ? await resizePhoto(file) : null)
+      setMenu(null)
+      requestAnimationFrame(() => more.current?.focus())
+    } catch { setNotice(tr('배경을 변경하지 못했어요.')) }
+    finally { setBusy(false) }
+  }
   const restoring = useRef(false)
   const more = useRef<HTMLButtonElement>(null)
   const popup = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    if (mobile) return
     function open(event: MouseEvent) {
       if (event.defaultPrevented || !(event.target instanceof window.Element)) return
       const trigger = event.target.closest<HTMLElement>('[data-restore-date]')
@@ -29,7 +46,7 @@ export default function DateRestore({ selectedDate, onRestored }: Props) {
     }
     document.addEventListener('contextmenu', open)
     return () => document.removeEventListener('contextmenu', open)
-  }, [])
+  }, [mobile])
 
   useLayoutEffect(() => {
     if (!menu) return
@@ -87,7 +104,7 @@ export default function DateRestore({ selectedDate, onRestored }: Props) {
         event.stopPropagation()
         const trigger = event.currentTarget
         const rect = trigger.getBoundingClientRect()
-        setMenu(menu ? null : { date: selectedDate, x: rect.left, y: rect.bottom + 4, trigger })
+        setMenu(menu ? null : { toolbar: true, date: selectedDate, x: rect.left, y: rect.bottom + 4, trigger })
       }}>
       <span className="material-symbols-outlined" aria-hidden="true">more_horiz</span>
     </button>
@@ -95,19 +112,38 @@ export default function DateRestore({ selectedDate, onRestored }: Props) {
       style={{ position: 'fixed', zIndex: 70, maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100vh - 16px)' }}
       onKeyDown={event => {
         event.stopPropagation()
-        if (event.key === 'Escape' || event.key === 'Tab') {
+        if (event.key === 'Escape') {
           event.preventDefault()
           setMenu(null)
           menu.trigger.focus()
         }
       }}>
       <div className="event-quick-title">{menu.date}</div>
-      <button type="button" role="menuitem" className="event-quick-item"
+      <button type="button" role="menuitem" className="event-quick-item" disabled={busy}
         onClick={event => { event.stopPropagation(); void restore(menu.date) }}>
         <span className="material-symbols-outlined" aria-hidden="true">restore</span>
         <span>{tr('삭제한 일정 복원')}<small>{tr('최근 30일 중 마지막 삭제 1건')}</small></span>
       </button>
+      {menu.toolbar && <>
+        <button type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => picker.current?.click()}>
+          <span className="material-symbols-outlined" aria-hidden="true">palette</span>
+          <span>{tr('배경 이미지 변경')}<small>{tr('이 브라우저에만 저장돼요.')}</small></span>
+        </button>
+        {photo && <>
+          <button type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => changePhoto(null)}>
+            <span className="material-symbols-outlined" aria-hidden="true">delete</span>{tr('배경 이미지 해제')}
+          </button>
+          <label className="event-quick-item flex-wrap">{tr('투명도')} {100 - preferences.photoShade}%
+            <input aria-label={tr('투명도')} className="w-full" type="range" min="0" max="100" value={100 - preferences.photoShade} onChange={e => update('photoShade', 100 - e.target.valueAsNumber)} />
+          </label>
+        </>}
+      </>}
     </div>, document.body)}
+    {menu?.toolbar && <input ref={picker} hidden type="file" accept="image/*" onChange={e => {
+      const file = e.target.files?.[0]
+      e.target.value = ''
+      if (file) void changePhoto(file)
+    }} />}
     {notice && createPortal(<div className="planner-trash-undo" role="status">{notice}</div>, document.body)}
   </>
 }

@@ -8,6 +8,7 @@ const panels = [
   'goals', 'interview', 'team', 'recommend', 'tools', 'drawer', 'inspector', 'event', 'task',
 ] as const
 type Panel = typeof panels[number]
+export const showsSnow = (panel: Panel | null) => panel === 'settings' || panel === 'goals'
 type Scope = 'personal' | 'team'
 type Screen = {
   index: number

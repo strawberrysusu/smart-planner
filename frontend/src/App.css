@@ -968,6 +968,7 @@ a.menu-item {
   letter-spacing: -0.01em;
 }
 
+.dark .goals .panel,
 .dark .settings .panel {
   background: var(--color-dark-surface-container);
   border-color: var(--color-dark-outline-variant);

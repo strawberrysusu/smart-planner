@@ -2,12 +2,26 @@ import { Suspense, useLayoutEffect, useRef } from 'react'
 import type { User } from './api'
 import { ErrorBoundary } from './ErrorBoundary'
 import { tr } from './i18n'
+import { useSettingsPreferences } from './settingsPreferences'
+import { useCalendarToday } from './ui/components/useSeoulClock'
+import './Snowfall.css'
 import { GoalsPage, InterviewPage, RecommendPage, SettingsPage, TeamPage } from './plannerLazy'
 import type { SidebarOptionsData } from './PlannerSidebar'
 import { LoadingScreen } from './ui/components/LoadingScreen'
 import { SidebarOptions } from './ui/components/SidebarContent'
 
 export type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
+
+export function Snowfall() {
+  const month = Number(useCalendarToday().slice(5, 7))
+  const { preferences } = useSettingsPreferences()
+  if (!preferences.winterBackground || (month > 2 && month < 12)) return null
+  return <div className="snowfall" aria-hidden="true">
+    {Array.from({ length: 30 }, (_, i) => <svg key={i} viewBox="0 0 24 24" style={{ left: `${i * 37 % 100}%`, animationDelay: `-${i * 1.37}s`, animationDuration: `${11 + i % 7}s` }}>
+      <path d="M12 1v22M8.5 3.5 12 7l3.5-3.5M8.5 20.5 12 17l3.5 3.5M2.5 6l19 12M2.5 18l19-12M3 10l4.7-.7L6 5M18 19l-1.7-4.3 4.7-.7M3 14l4.7.7L6 19M18 5l-1.7 4.3 4.7.7" />
+    </svg>)}
+  </div>
+}
 
 type Props = {
   featurePanel: FeaturePanel
