@@ -29,6 +29,8 @@ export type SettingsPreferences = {
   textSize: TextSize
   appearance: AppearanceMode
   saturdayBlue: boolean
+  winterBackground: boolean
+  photoShade: number
 }
 
 export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
@@ -44,6 +46,8 @@ export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
   textSize: 'small',
   appearance: 'system',
   saturdayBlue: false,
+  winterBackground: true,
+  photoShade: 60,
 }
 
 const STORAGE_KEY = 'smart-planner:settings:v1'
@@ -75,6 +79,7 @@ const BOOLEAN_KEYS = [
   'eventAutoComplete',
   'appNotifications',
   'saturdayBlue',
+  'winterBackground',
 ] as const
 
 function clean(saved: Record<string, unknown>): SettingsPreferences {
@@ -90,6 +95,8 @@ function clean(saved: Record<string, unknown>): SettingsPreferences {
       next[key] = saved[key]
     }
   }
+  const shade = saved.photoShade
+  if (typeof shade === 'number' && shade >= 0 && shade <= 100) next.photoShade = shade
   return next as SettingsPreferences
 }
 

@@ -42,7 +42,7 @@ export type PlannerStore = { initial: LocalPlanner; save: (data: LocalPlanner) =
 export class LocalChangeConflict extends Error {}
 
 // DB를 새로 만들어 똑같은 회원 번호가 생겨도, 열쇠에서 계산한 지문이 다르면 별도 공간을 써요.
-export async function openPlannerStore(userId: number, response: KeyResponse, storage: Storage): Promise<PlannerStore> {
+export async function openPlannerStore(userId: number, response: KeyResponse, storage: Storage): Promise<PlannerStore & { background: { name: string; key: CryptoKey } }> {
   if (userId !== response.userId) throw new Error(tr('계정이 바뀌었어요.'))
   const bytes = fromBase64(response.key)
   if (bytes.length !== 32) throw new Error(tr('저장 키의 길이를 확인해 주세요.'))
@@ -106,5 +106,5 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
     pending = next.catch(() => {})
     return next
   }
-  return { initial, save }
+  return { initial, save, background: { name: 'background_' + name, key } }
 }

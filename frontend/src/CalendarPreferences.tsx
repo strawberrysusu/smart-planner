@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react'
+import { tr } from './i18n'
 import FlagSelect from './FlagSelect'
 import {
   APPEARANCE_LABELS,
@@ -160,17 +161,18 @@ function PreferenceToggle({
   checked,
   onChange,
   labelledBy,
+  role = 'switch',
 }: {
   label: string
   checked: boolean
   onChange?: (checked: boolean) => void
   labelledBy?: string
+  role?: 'switch' | 'button'
 }) {
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={checked}
+      {...(role === 'switch' ? { role, 'aria-checked': checked } : { 'aria-pressed': checked })}
       aria-label={labelledBy === undefined ? label : undefined}
       aria-labelledby={labelledBy}
       disabled={!onChange}
@@ -194,9 +196,10 @@ function PreferenceToggle({
   )
 }
 
-function CalendarPreferences() {
+function CalendarPreferences({ children }: { children?: ReactNode }) {
   const { preferences, update } = useSettingsPreferences()
   const t = settingsText(preferences.language)
+  const snow = tr('겨울 눈 효과')
   const languageOptions = languageChoices(preferences.language)
   const holidayOptions = holidayChoices(preferences.language)
   const weekStartOptions = WEEK_START_ORDER.map(value => ({
@@ -255,8 +258,22 @@ function CalendarPreferences() {
             />
           }
         />
+        <PreferenceRow
+          icon="partly_cloudy_night"
+          label={snow}
+          hint={tr('설정·목표 화면에 눈이 내려요. 12~2월에만 보여요')}
+          control={
+            <PreferenceToggle
+              role="button"
+              label={snow}
+              checked={preferences.winterBackground}
+              onChange={value => update('winterBackground', value)}
+            />
+          }
+        />
       </PreferenceGroup>
 
+      {children}
       <PreferenceGroup title={t.calendarGroup} description={t.calendarDesc}>
         <PreferenceRow
           icon="celebration"
