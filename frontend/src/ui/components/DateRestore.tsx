@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, getCurrentUserId } from '../../api'
 import { restoreSchedule } from '../../review/trashUndo'
-import { savePhoto, usePhoto } from '../../calendarPhoto'
+import { PhotoContext, usePhoto } from '../../calendarPhoto'
 import { resizePhoto } from '../../resizePhoto'
 import { useSettingsPreferences } from '../../settingsPreferences'
 import './EventQuickMenu.css'
@@ -17,18 +17,34 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
   const [menu, setMenu] = useState<Menu | null>(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const photos = useContext(PhotoContext)
   const photo = usePhoto()
   const { preferences, update } = useSettingsPreferences()
+  const changeButton = useRef<HTMLButtonElement>(null)
   const picker = useRef<HTMLInputElement>(null)
+  const focusAfterChange = useRef<HTMLButtonElement | null>(null)
+  useLayoutEffect(() => {
+    if (busy) return
+    focusAfterChange.current?.focus()
+    focusAfterChange.current = null
+  }, [busy, menu, notice])
   async function changePhoto(file: File | null) {
     setBusy(true)
     setNotice('')
+    const owner = getCurrentUserId()
+    let decoding = !!file
     try {
-      await savePhoto(file ? await resizePhoto(file) : null)
+      const value = file ? await resizePhoto(file) : null
+      decoding = false
+      if (!more.current || owner !== getCurrentUserId()) return
+      if (!photos) throw new Error('Storage unavailable')
+      await photos.savePhoto(value)
       setMenu(null)
-      requestAnimationFrame(() => more.current?.focus())
-    } catch { setNotice(tr('배경을 변경하지 못했어요.')) }
-    finally { setBusy(false) }
+      focusAfterChange.current = more.current
+    } catch {
+      setNotice(decoding ? tr('사진을 열 수 없어요. JPG나 PNG로 다시 시도해 주세요.') : tr('배경을 저장하지 못했어요. 저장 공간과 권한을 확인해 주세요.'))
+      focusAfterChange.current = changeButton.current
+    } finally { setBusy(false) }
   }
   const restoring = useRef(false)
   const more = useRef<HTMLButtonElement>(null)
@@ -112,6 +128,13 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
       style={{ position: 'fixed', zIndex: 70, maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100vh - 16px)' }}
       onKeyDown={event => {
         event.stopPropagation()
+        if (event.target instanceof window.HTMLButtonElement && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
+          event.preventDefault()
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input'))
+          const step = event.key === 'ArrowUp' ? -1 : 1
+          const next = (items.indexOf(event.target) + step + items.length) % items.length
+          items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : next]?.focus()
+        }
         if (event.key === 'Escape') {
           event.preventDefault()
           setMenu(null)
@@ -125,7 +148,7 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
         <span>{tr('삭제한 일정 복원')}<small>{tr('최근 30일 중 마지막 삭제 1건')}</small></span>
       </button>
       {menu.toolbar && <>
-        <button type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => picker.current?.click()}>
+        <button ref={changeButton} type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => picker.current?.click()}>
           <span className="material-symbols-outlined" aria-hidden="true">palette</span>
           <span>{tr('배경 이미지 변경')}<small>{tr('이 브라우저에만 저장돼요.')}</small></span>
         </button>
@@ -134,7 +157,7 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
             <span className="material-symbols-outlined" aria-hidden="true">delete</span>{tr('배경 이미지 해제')}
           </button>
           <label className="event-quick-item flex-wrap">{tr('투명도')} {100 - preferences.photoShade}%
-            <input aria-label={tr('투명도')} className="w-full" type="range" min="0" max="100" value={100 - preferences.photoShade} onChange={e => update('photoShade', 100 - e.target.valueAsNumber)} />
+            <input aria-label={tr('투명도')} aria-valuetext={`${100 - preferences.photoShade}%`} className="w-full min-w-0" type="range" min="0" max="100" value={100 - preferences.photoShade} onChange={e => update('photoShade', 100 - e.target.valueAsNumber)} />
           </label>
         </>}
       </>}

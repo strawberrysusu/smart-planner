@@ -1,3 +1,4 @@
+import { PhotoContext, photoStore } from './calendarPhoto'
 import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createCalendarSwipe } from './calendarSwipe'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -59,7 +60,7 @@ function PlannerApp(props: Props) {
 }
 
 function LoadPlanner(props: Props) {
-  const [store, setStore] = useState<PlannerStore | null>()
+  const [store, setStore] = useState<Awaited<ReturnType<typeof openPlannerStore>> | null>()
   const userId = props.me.id
   useEffect(() => {
     let cancelled = false
@@ -78,8 +79,9 @@ function LoadPlanner(props: Props) {
     return () => { cancelled = true }
   }, [userId])
 
+  const photos = useMemo(() => store ? photoStore(store.background) : null, [store])
   if (store === undefined) return <p role="status">{tr('이 기기의 내 할 일과 메모를 여는 중이에요.')}</p>
-  return <PlannerScreen {...props} store={store} />
+  return <PhotoContext.Provider value={photos}><PlannerScreen {...props} store={store} /></PhotoContext.Provider>
 }
 
 function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Props & { store: PlannerStore | null }) {
