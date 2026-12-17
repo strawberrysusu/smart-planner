@@ -399,10 +399,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   const shortcutHandled = useRef(false)
+  const handlePlannerAction = useEffectEvent(() => {
+    if (takePlannerAction() === 'new-event') openCreateModal()
+  })
   useEffect(() => {
     if (shortcutHandled.current) return
     shortcutHandled.current = true
-    if (takePlannerAction() === 'new-event') openCreateModal()
+    void Promise.resolve().then(handlePlannerAction)
   }, [])
 
   const openEditModal = async (event: CalendarEvent) => {
