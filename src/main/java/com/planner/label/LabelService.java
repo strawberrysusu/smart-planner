@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.DayLabelRepository.LabelDays;
+import com.planner.calendar.ScheduleRepository;
 import com.planner.label.LabelSettingResponses.LabelSetting;
 import com.planner.user.UserRepository;
 
@@ -23,16 +24,27 @@ public class LabelService {
 
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
+    private final ScheduleRepository scheduleRepository;
     private final UserRepository userRepository;
 
     public LabelService(LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
-            UserRepository userRepository) {
+            ScheduleRepository scheduleRepository, UserRepository userRepository) {
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
+        this.scheduleRepository = scheduleRepository;
         this.userRepository = userRepository;
     }
 
+    private Map<Long, Long> scheduleCounts(Long userId) {
+        Map<Long, Long> counts = new HashMap<>();
+        for (var row : scheduleRepository.countSchedulesByLabel(userId)) {
+            counts.put(row.getLabelId(), row.getUses());
+        }
+        return counts;
+    }
+
     public List<LabelSetting> list(Long userId) {
+        Map<Long, Long> schedules = scheduleCounts(userId);
         Map<Long, Long> days = new HashMap<>();
         for (LabelDays row : dayLabelRepository.countDaysByLabel(userId)) {
             days.put(row.getLabelId(), row.getDays());
@@ -40,7 +52,7 @@ public class LabelService {
         List<LabelSetting> result = new ArrayList<>();
         for (Label label : labelRepository.findByUserIdOrderBySortOrderAsc(userId)) {
             result.add(new LabelSetting(label.getId(), label.getName(), label.getColor(),
-                    days.getOrDefault(label.getId(), 0L)));
+                    days.getOrDefault(label.getId(), 0L), schedules.getOrDefault(label.getId(), 0L)));
         }
         return result;
     }
@@ -74,7 +86,7 @@ public class LabelService {
     }
 
     @Transactional
-    public void delete(Long userId, Long labelId, Long shownDays) {
+    public void delete(Long userId, Long labelId, Long shownDays, Long shownSchedules) {
         lockUser(userId);
         Label label = labelRepository.findByIdAndUserId(labelId, userId).orElseThrow(LabelService::notFound);
         if (shownDays != null) {
@@ -84,8 +96,17 @@ public class LabelService {
                         + "개로 바뀌었어요. 지우지 않았으니, 다시 확인한 뒤 지워 주세요.", DAY_COUNT_CHANGED, days);
             }
         }
+        if (shownSchedules != null && !shownSchedules.equals(scheduleCounts(userId).getOrDefault(labelId, 0L))) {
+            throw new LabelRuleException(HttpStatus.CONFLICT, "이 라벨을 붙인 일정 수가 바뀌었어요. 다시 확인해 주세요.",
+                    DAY_COUNT_CHANGED, shownDays);
+        }
         dayLabelRepository.deleteByUserIdAndLabelId(userId, labelId);
         labelRepository.delete(label);
+    }
+
+    @Transactional
+    public void delete(Long userId, Long labelId, Long shownDays) {
+        delete(userId, labelId, shownDays, null);
     }
 
     @Transactional

@@ -24,6 +24,19 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     List<Long> findRecurringScheduleIds(@Param("ids") List<Long> ids);
 
 
+    @Query("""
+            select s.occurrenceLabelId as labelId, count(s) as uses from Schedule s
+            where s.userId = :userId and s.occurrenceLabelId > 0
+              and not exists (select r.id from RepeatSlot r where r.schedule = s)
+            group by s.occurrenceLabelId
+            """)
+    List<LabelUsage> countSchedulesByLabel(@Param("userId") Long userId);
+
+    interface LabelUsage {
+        Long getLabelId();
+        long getUses();
+    }
+
     List<Schedule> findByUserIdAndScheduleDateAndStartTime(Long userId, LocalDate date, LocalTime startTime);
 
     List<Schedule> findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(

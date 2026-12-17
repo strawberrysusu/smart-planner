@@ -166,21 +166,8 @@ public class TeamService {
                 }
             }
         }
-        // 일정에 따로 정한 라벨도 이름과 색을 찾을 수 있게 번호를 모은다. 반복 회차의 라벨은 팀에 보내지 않는다
-        Set<Long> recurring = rows.isEmpty() ? Set.of()
-                : Set.copyOf(scheduleRepository.findRecurringScheduleIds(rows.stream().map(Schedule::getId).toList()));
         for (Schedule schedule : rows) {
-            Long owner = schedule.getUserId();
-            TeamScheduleResponse shown = TeamScheduleResponse.from(schedule, userId, recurring.contains(schedule.getId()));
-            schedules.get(owner).add(shown);
-            Long labelId = shown.labelId();
-            if (labelId != null && usedLabelIds.get(owner).add(labelId)) {
-                if (labelId == DayLabel.CUSTOM_ID) {
-                    labels.get(owner).add(new LabelResponse(DayLabel.CUSTOM_ID, "기타", "gray"));
-                } else {
-                    allUsed.add(labelId);
-                }
-            }
+            schedules.get(schedule.getUserId()).add(TeamScheduleResponse.from(schedule, userId));
         }
         List<Label> used = new ArrayList<>(labelRepository.findAllById(allUsed));
         used.sort(Comparator.comparingInt(Label::getSortOrder).thenComparing(Label::getId));

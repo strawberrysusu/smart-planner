@@ -303,11 +303,7 @@ export const TEXTS: Record<string, Translation> = {
     'Current value: \'{0}\', {1}. To change it anyway, save again.',
     '現在の値：「{0}」、{1}。それでも上のように変える場合は、もう一度保存してください。',
   ],
-  '그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었어요.': [
-    'The dates using this label changed on another screen in the meantime.',
-    'その間に別の画面で、このラベルを付けた日付が変わりました。',
-  ],
-  '이 라벨을 붙인 날짜 {0}개에서도 라벨이 빠져요.': ['It will also be removed from {0} {0|date|dates}.', 'このラベルを付けた{0}日分からもラベルが外れます。'],
+  '그사이 이 라벨의 사용 횟수가 바뀌었어요.': ['Label usage has changed.', 'ラベルの使用回数が変わりました。'],
   '{0}\'{1}\' 라벨을 지울까요?{2}': ['{0}Delete the label \'{1}\'?{2}', '{0}ラベル「{1}」を削除しますか？{2}'],
   '\'{0}\' 라벨을 지웠어요.': ['Label \'{0}\' deleted.', 'ラベル「{0}」を削除しました。'],
   '순서를 바꿨어요.': ['Order changed.', '順番を変えました。'],

@@ -2,7 +2,7 @@ import { OTHER_ID } from '../../dayLabelChoices'
 import { trPreset } from '../../i18n'
 import { categoryFromLabel, estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
 import type { CalendarCategoryConfig, CalendarEvent } from '../types/calendar'
-import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails, TeamSchedule } from '../../types'
+import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails } from '../../types'
 import { minutesToTime, safeMeetingUrl, timeToMinutes } from '../utils/calendarUtils'
 
 export type EventSource = ScheduleDetails & {
@@ -38,17 +38,16 @@ export function labelOn(
   date: string,
   scope: 'personal' | 'team' = 'personal'
 ): (Label & { isCustom?: boolean }) | undefined {
+  if (scope === 'team') return labelForTeam({ labels, dayLabels }, { date })
   const day = dayLabels.find((d) => d.date === date)
   if (!day) return undefined
   const base = labels.find((l) => l.id === day.labelId) ?? (day.labelId === OTHER_ID ? OTHER_LABEL : undefined)
-  if (scope === 'team') return day.labelId === OTHER_ID ? OTHER_LABEL : base
   return base && (customDayLabel(day, base) ?? base)
 }
 
-// 팀 달력의 일정 라벨. 일정에 따로 정한 라벨이 먼저이고, 없거나 지워졌으면 시작 날짜의 라벨을 따라가요.
-export function labelForTeam(member: Pick<MemberMonth, 'labels' | 'dayLabels'>, schedule: Pick<TeamSchedule, 'date' | 'labelId'>) {
-  if (schedule.labelId === OTHER_ID) return OTHER_LABEL
-  return member.labels.find((l) => l.id === schedule.labelId) ?? labelOn(member.labels, member.dayLabels, schedule.date, 'team')
+export function labelForTeam(member: Pick<MemberMonth, 'labels' | 'dayLabels'>, day: { date: string; labelId?: number }) {
+  const find = (id?: number) => id === OTHER_ID ? OTHER_LABEL : member.labels.find(l => l.id === id)
+  return (day.labelId && find(day.labelId)) || find(member.dayLabels.find(d => d.date === day.date)?.labelId)
 }
 
 export function customLabelsByDate(events: CalendarEvent[], dayLabels?: DayLabel[]) {
@@ -133,8 +132,9 @@ export function teamCategories(members: MemberMonth[]) {
   const seen = new Set<number>()
   const list: CalendarCategoryConfig[] = []
   for (const member of members) {
+    const shared = new Set(member.dayLabels.map(day => day.labelId))
     for (const label of member.labels) {
-      if (seen.has(label.id)) continue
+      if (!shared.has(label.id) || seen.has(label.id)) continue
       seen.add(label.id)
       list.push(categoryFromLabel(label))
     }
@@ -146,9 +146,8 @@ export function teamEvents(members: MemberMonth[]) {
   const list: CalendarEvent[] = []
   for (const member of members) {
     for (const [position, schedule] of member.schedules.entries()) {
-      const label = labelForTeam(member, schedule)
       const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
-      list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
+      list.push(makeEvent(schedule, undefined, String(member.userId), {}, `t-${member.userId}-${key}`))
     }
   }
   return list
