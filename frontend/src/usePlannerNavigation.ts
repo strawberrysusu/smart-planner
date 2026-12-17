@@ -70,6 +70,8 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
   const previous = useRef<Screen | null>(null)
   const lastPushedIndex = useRef<number | null>(null)
   const overlay = useRef<(() => void) | null>(null)
+  const leaveFlow = useRef<{ delta: number; next: Screen; restored: boolean; allowed: boolean | null } | null>(null)
+  const leaveBypass = useRef(false)
 
   function commit(next: Screen, push: boolean, url?: string) {
     if (closing.current || restoring.current) return
@@ -84,22 +86,81 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
     setScreen(next)
   }
 
+  function applyTarget(target: Screen) {
+    const prev = current.current
+    writeScreen(owner, target, false, plannerUrl(target.route))
+    previous.current = target.index === prev.index + 1 ? prev : null
+    current.current = target
+    setScreen(target)
+    onRestore(prev, target)
+  }
+
+  function finishLeaveFlow() {
+    const flow = leaveFlow.current
+    if (!flow || !flow.restored || flow.allowed === null) return
+    leaveFlow.current = null
+    if (!flow.allowed) return
+    if (flow.delta) {
+      leaveBypass.current = true
+      window.history.go(-flow.delta)
+      return
+    }
+    applyTarget(flow.next)
+  }
+
   const pop = useEffectEvent(() => {
     const prev = current.current
     const next = readScreen(owner)
     if (restoring.current) {
       restoring.current = false
+      const flow = leaveFlow.current
+      if (flow) {
+        flow.restored = true
+        finishLeaveFlow()
+      }
       return
     }
     const onlyOverlay = overlay.current && prev.index === next.index + 1
     if (onlyOverlay) next.panel = prev.panel
-    if (!onlyOverlay && !closing.current && !canLeavePage()) {
-      const delta = prev.index - next.index
-      if (delta) {
-        restoring.current = true
-        window.history.go(delta)
-      } else writeScreen(owner, prev, false, plannerUrl(prev.route))
-      return
+    if (!onlyOverlay && !closing.current) {
+      if (leaveBypass.current) {
+        leaveBypass.current = false
+      } else if (leaveFlow.current) {
+        const delta = prev.index - next.index
+        if (delta) {
+          restoring.current = true
+          window.history.go(delta)
+        } else writeScreen(owner, prev, false, plannerUrl(prev.route))
+        return
+      } else {
+        const result = canLeavePage()
+        if (result !== true) {
+          if (typeof result === 'boolean') {
+            const delta = prev.index - next.index
+            if (delta) {
+              restoring.current = true
+              window.history.go(delta)
+            } else writeScreen(owner, prev, false, plannerUrl(prev.route))
+            return
+          }
+          const flow = { delta: prev.index - next.index, next, restored: false, allowed: null as boolean | null }
+          leaveFlow.current = flow
+          if (flow.delta) {
+            restoring.current = true
+            window.history.go(flow.delta)
+          } else {
+            writeScreen(owner, prev, false, plannerUrl(prev.route))
+            flow.restored = true
+          }
+          void Promise.resolve(result).then((allowed) => {
+            const pending = leaveFlow.current
+            if (pending !== flow) return
+            pending.allowed = allowed
+            finishLeaveFlow()
+          })
+          return
+        }
+      }
     }
     const skip = !closing.current && !overlay.current && prev.index === lastPushedIndex.current
       && isDuplicateBack(owner, prev, next, previous.current)

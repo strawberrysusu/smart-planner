@@ -5,6 +5,7 @@ import { seoulTodayNow } from './koreaTime'
 import { letterLimit } from './letters'
 import type { Goal, GoalList } from './types'
 import BackLink from './ui/components/BackLink'
+import { confirmDialog } from './ui/confirmDialog'
 import { tr } from './i18n'
 
 type Props = {
@@ -153,7 +154,13 @@ function GoalsPage({ onBack }: Props) {
   }
 
   async function remove(goal: Goal) {
-    if (!window.confirm(tr('\'{0}\' 목표를 지울까요?', goal.title))) {
+    const confirmed = await confirmDialog({
+      message: tr('\'{0}\' 목표를 지울까요?', goal.title),
+      confirmLabel: tr('삭제'),
+      cancelLabel: tr('취소'),
+      danger: true,
+    })
+    if (!confirmed) {
       return
     }
     await change('DELETE', `/api/goals/${goal.id}`, undefined, tr('\'{0}\' 목표를 지웠어요.', goal.title))
@@ -221,7 +228,7 @@ function GoalsPage({ onBack }: Props) {
                     className="text-button danger"
                     aria-label={tr('{0} 지우기', goal.title)}
                     disabled={busy}
-                    onClick={() => remove(goal)}
+                    onClick={() => { void remove(goal) }}
                   >
                     {tr('지우기')}
                   </button>

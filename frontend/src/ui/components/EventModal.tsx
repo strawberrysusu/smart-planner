@@ -12,9 +12,11 @@ import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule } from '../../types';
 import { useSettingsPreferences } from '../../settingsPreferences';
 import { useEditorGuard } from '../../useEditorGuard';
+import { confirmDialog } from '../confirmDialog';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor } from './OtherLabelEditor';
 import { tr, weekdayLabel } from '../../i18n';
+import { useNetworkStatus } from '../../useNetworkStatus';
 
 interface EventModalProps {
   isOpen: boolean;
@@ -116,6 +118,7 @@ function EventForm(props: EventModalProps) {
     .map(c => ({ id: Number(c.id), name: c.label }));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const online = useNetworkStatus().online;
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (saveError) feedback.current?.scrollIntoView?.({ block: 'nearest' });
@@ -175,6 +178,10 @@ function EventForm(props: EventModalProps) {
       nudgeOther();
       return;
     }
+    if (!online) {
+      setSaveError(tr('오프라인 상태라 저장하지 못했어요. 입력한 내용은 그대로 두었어요. 연결이 돌아오면 다시 시도해 주세요.'));
+      return;
+    }
     lock.current = true;
     setSaving(true);
     setSaveError('');
@@ -190,7 +197,7 @@ function EventForm(props: EventModalProps) {
       if (batching) {
         const result = await registerBatch(batch, {
           ...details, endTime: details.endTime || null, memo: notes.trim(),
-        }, message => window.confirm(message), batchSession);
+        }, message => confirmDialog({ message, confirmLabel: tr('확인'), cancelLabel: tr('취소'), danger: true }), batchSession);
         if (!active.current) return;
         if (result.failed.length) {
           if (result.conflict || result.failed.length < batch.dates.length) props.onBatchChanged?.('');

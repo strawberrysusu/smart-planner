@@ -1,5 +1,6 @@
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { weekCards } from '../utils/weekCards';
+import './WeekTimeGrid.css';
 import { WeekOverlapGroup } from './WeekOverlapGroup';
 import { laneInsets } from '../utils/timeLanes';
 import React, { useLayoutEffect, useRef, useState } from 'react';
@@ -66,7 +67,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
     ? 'grid-cols-[64px_repeat(2,minmax(0,1fr))]'
     : weekDates.length === 3
     ? 'grid-cols-[64px_repeat(3,minmax(0,1fr))]'
-    : 'grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))]';
+    : 'grid-cols-[38px_repeat(7,minmax(0,1fr))] md:grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))]';
   const scroller = useRef<HTMLDivElement>(null);
   const selectedHeader = useRef<HTMLButtonElement>(null);
 
@@ -128,13 +129,13 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
     !days.get(selectedDate)!.some(s => !s.event.isAllDay && s.startMinute < walkEnd && s.endMinute > walkStart);
 
   return (
-    <div ref={scroller} role="region" aria-label={timetable}
+    <div ref={scroller} data-time-grid role="region" aria-label={timetable}
       onScroll={({ currentTarget }) => currentTarget.style.setProperty('--week-scroll-x', `${currentTarget.scrollLeft}px`)}
       className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-contain bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
-      <div className={shortRange ? 'pb-2' : 'min-w-[680px] pb-2'}>
+      <div className={shortRange ? 'pb-2' : 'full-week pb-2'}>
         <div className="sticky top-0 z-40">
           <div className={`grid ${columns} border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface`}>
-            <div className="sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
+            <div className="week-axis sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {tr('시간')}
               </span>
@@ -173,7 +174,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   aria-current={isToday ? 'date' : undefined}
                   aria-pressed={isSelected}
                   title={dateDescription}
-                  className={`py-2 px-1.5 lg:px-2 flex flex-col items-center gap-1 transition-colors ${
+                  className={`week-heading py-2 px-1.5 lg:px-2 flex flex-col items-center gap-1 transition-colors ${
                     idx < weekDates.length - 1 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
                   } ${
                     isToday || isSelected
@@ -181,7 +182,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       : 'hover:bg-light-surface-container-low/60 dark:hover:bg-dark-surface-container-low/60'
                   }`}
                 >
-                  <div className="flex items-center gap-1 lg:gap-1.5">
+                  <div className="week-date flex items-center gap-1 lg:gap-1.5">
                     <span
                       className={`font-label text-label-sm ${isToday ? 'font-semibold' : ''} ${
                         toneClass || (isToday
@@ -210,7 +211,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                     </span>
                   )}
 
-                  <div className="w-full max-w-[68px] lg:max-w-[84px] flex items-center gap-1 lg:gap-1.5">
+                  <div className="week-meter w-full max-w-[68px] lg:max-w-[84px] flex items-center gap-1 lg:gap-1.5">
                     <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
@@ -227,7 +228,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           </div>
 
           <div className={`grid ${columns} border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface`}>
-            <div className="sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-1.5 pr-2 lg:pr-gutter-sm flex items-center justify-end border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
+            <div className="week-axis sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-1.5 pr-2 lg:pr-gutter-sm flex items-center justify-end border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                 {tr('종일')}
               </span>
@@ -247,14 +248,19 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 key={hr}
                 className={`${
                   i === hours.length - 1 && chartEnd === 1410 ? 'h-[30px]' : 'h-[60px]'
-                } pr-2 lg:pr-gutter-sm ${i === 0 ? 'pt-1' : ''} flex items-start justify-end`}
+                } week-axis pr-2 lg:pr-gutter-sm ${i === 0 ? 'pt-1' : ''} flex items-start justify-end`}
               >
                 <span
                   className={`font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap ${
                     i > 0 ? '-translate-y-2' : ''
                   }`}
                 >
-                  {formatHour12h(hr)}
+                  {shortRange ? formatHour12h(hr) : (
+                    <>
+                      <span className="week-hour-long">{formatHour12h(hr)}</span>
+                      <span className="week-hour-short">{minuteClock(hr * 60)}</span>
+                    </>
+                  )}
                 </span>
               </div>
             ))}
@@ -340,6 +346,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         role="button"
                         tabIndex={0}
                         title={tooltip}
+                        aria-label={tooltip}
                         onClick={(e) => {
                           e.stopPropagation();
                           onSelectEvent(ev, iso);
@@ -443,7 +450,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
 
                       {(tier === 'micro' || tier === 'short') && (
                         <div
-                          className={`hidden group-hover/ev:flex group-focus-within/ev:flex flex-col gap-0.5 absolute z-40 w-max min-w-[168px] max-w-[230px] p-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg pointer-events-none ${
+                          className={`week-preview hidden group-hover/ev:flex group-focus-within/ev:flex flex-col gap-0.5 absolute z-40 w-max min-w-[168px] max-w-[230px] p-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg pointer-events-none ${
                             openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
                           } ${alignRight ? 'right-0' : 'left-0'}`}
                         >
@@ -490,7 +497,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       </span>
                     </button>
 
-                    <div className="hidden group-hover/ev:flex group-focus-within/ev:flex flex-col gap-0.5 absolute left-0 top-full mt-1 z-40 w-max min-w-[172px] max-w-[230px] p-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg pointer-events-none">
+                    <div className="week-preview hidden group-hover/ev:flex group-focus-within/ev:flex flex-col gap-0.5 absolute left-0 top-full mt-1 z-40 w-max min-w-[172px] max-w-[230px] p-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg pointer-events-none">
                       <div className="flex items-center gap-1.5">
                         <span className="px-1.5 py-0.5 rounded-sm font-mono text-[0.625rem] leading-none bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary shrink-0">
                           -1.5

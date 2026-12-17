@@ -1,13 +1,31 @@
 {
+  "id": "/",
   "name": "pentask",
   "short_name": "pentask",
-  "start_url": "/",
-  "display": "browser",
+  "start_url": "/calendar",
+  "scope": "/",
+  "display": "standalone",
   "background_color": "#1c1c1c",
   "theme_color": "#1c1c1c",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "새 일정",
+      "short_name": "새 일정",
+      "description": "새 일정을 바로 만듭니다",
+      "url": "/calendar?action=new-event",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "오늘",
+      "short_name": "오늘",
+      "description": "오늘 날짜의 달력을 엽니다",
+      "url": "/calendar",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

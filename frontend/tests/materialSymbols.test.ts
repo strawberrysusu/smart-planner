@@ -34,7 +34,7 @@ test('Material Symbols: 열지 않은 분기, 객체, 튜플, 상수, props, 번
 })
 
 test('Material Symbols: 없는 리가처와 해석할 수 없는 동적 이름은 통과시키지 않는다', () => {
-  const font = openSync('public/fonts/material-symbols-outlined.woff2')
+  const font = openSync('src/assets/fonts/material-symbols-outlined.woff2')
   assert.equal(shapes(font, 'check_box'), true)
   assert.equal(shapes(font, 'check_box_missing_for_test'), false)
   assert.equal(shapes(font, 'x'), false)

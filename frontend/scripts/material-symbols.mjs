@@ -116,7 +116,7 @@ export function scan(file, source, aliases = []) {
   return { names, sites, dynamic }
 }
 
-export function audit(fontPath = resolve(frontend, 'public/fonts/material-symbols-outlined.woff2')) {
+export function audit(fontPath = resolve(frontend, 'src/assets/fonts/material-symbols-outlined.woff2')) {
   const font = openSync(fontPath)
   const keep = readFileSync(resolve(here, 'material-symbols.txt'), 'utf8').trim().split(/\s+/)
   const used = new Set()

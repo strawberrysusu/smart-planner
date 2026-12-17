@@ -9,7 +9,8 @@ from fontTools import subset
 from fontTools.ttLib import TTFont
 
 HERE = Path(__file__).resolve().parent
-FONT = 'frontend/public/fonts/material-symbols-outlined.woff2'
+SOURCE = 'frontend/public/fonts/material-symbols-outlined.woff2'
+FONT = 'frontend/src/assets/fonts/material-symbols-outlined.woff2'
 REV = '4041200ba750ead60907851ef8deb9d75a284114'
 SHA = '9361e35d3dfea5b0891aed81c1c1ccac423cf0f5288d9a44a0459f2a50d7eb01'
 
@@ -57,7 +58,7 @@ def build(source, names):
 
 
 if __name__ == '__main__':
-    source = check_output(['git', 'show', f'{REV}:{FONT}'], cwd=HERE)
+    source = check_output(['git', 'show', f'{REV}:{SOURCE}'], cwd=HERE)
     names = set((HERE / 'material-symbols.txt').read_text(encoding='utf-8').split())
     target = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parents[1] / FONT
     target.write_bytes(build(source, names))

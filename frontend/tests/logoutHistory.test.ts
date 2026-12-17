@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Window, type HTMLInputElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLInputElement, type HTMLElement } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
 
@@ -59,9 +59,13 @@ test('설정 로그아웃이 실패하면 창을 유지하고 성공 후 같은 
   const activePanel = () => (win.history.state as { planner?: { panel?: string | null } } | null)?.planner?.panel
   const before = win.history.length
   await act(async () => logout.click())
-  assert.equal(alert.mock.callCount(), 1)
+  assert.equal(alert.mock.callCount(), 0)
+  const dialog = doc.querySelector<HTMLElement>('[role=alertdialog]')
+  assert.ok(dialog)
   assert.ok(doc.querySelector('.settings-menu'))
   assert.equal(activePanel(), 'settings')
+  await act(async () => { dialog.querySelector<HTMLButtonElement>('button[data-action=confirm]')!.click() })
+  assert.equal(doc.querySelector('[role=alertdialog]'), null)
   allowLogout = true
   await act(async () => logout.click())
   await waitFor('.login-layout form')

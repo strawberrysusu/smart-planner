@@ -112,35 +112,39 @@ function Tools({ scheduleId, onChanged }: Props) {
     if (o.ok) setOwner(o.data)
     setSelected([]); setCheck(null); setSlots(null); setMessage(o.ok ? tr('선택한 팀원에게 초대를 보냈어요.') : tr('초대를 보냈어요. {0}', o.message)); onChanged()
   }
-  return <section className="collab-tools" aria-label={tr('팀 일정 도구')}>
-    <h3>{tr('팀 일정 도구')}</h3>
-    {loading && <p role="status">{tr('팀 정보를 불러오는 중…')}</p>}
-    {!loading && <fieldset disabled={busy}>
+  return <section className="collab-tools tools-panel" aria-label={tr('팀 일정 도구')}>
+    {loading && <p role="status" className="tools-status">{tr('팀 정보를 불러오는 중…')}</p>}
+    {!loading && <fieldset disabled={busy} className="tools-card">
       <legend>{tr('받은 초대')}</legend>
-      {inbox.length === 0 && <p>{tr('받은 일정 초대가 없어요.')}</p>}
-      {inbox.map(i => <article key={i.id}><strong>{tr('{0}님의 일정 초대', i.host)}</strong>
-        <p>{i.date} {i.start.slice(0,5)} ~ {i.endDate ?? (i.end && i.end < i.start ? tr('다음 날') : '')} {i.end?.slice(0,5) ?? tr('종료 미정')}</p>
-        <p>{tr('내 응답: {0}', tr(labels[i.reply]))}</p><div className="collab-actions">{replies.map(s => <button key={s} type="button" aria-pressed={s === i.reply} disabled={s === i.reply} onClick={() => run(() => respond(i,s))}>{tr(labels[s])}</button>)}</div>
+      {inbox.length === 0 && <p className="tools-empty">{tr('받은 일정 초대가 없어요.')}</p>}
+      {inbox.map(i => <article className="collab-invite" key={i.id}>
+        <div className="collab-invite-head"><strong>{tr('{0}님의 일정 초대', i.host)}</strong>
+          <span className="collab-when">{i.date} {i.start.slice(0,5)} ~ {i.endDate ?? (i.end && i.end < i.start ? tr('다음 날') : '')} {i.end?.slice(0,5) ?? tr('종료 미정')}</span></div>
+        <p className="tools-hint">{tr('내 응답: {0}', tr(labels[i.reply]))}</p>
+        <div className="collab-actions">{replies.map(s => <button key={s} type="button" aria-pressed={s === i.reply} disabled={s === i.reply} onClick={() => run(() => respond(i,s))}>{tr(labels[s])}</button>)}</div>
       </article>)}
-      {moreInbox && <button type="button" onClick={() => run(() => more('inbox'))}>{tr('이전 초대 더 보기')}</button>}
+      {moreInbox && <button type="button" className="tools-secondary" onClick={() => run(() => more('inbox'))}>{tr('이전 초대 더 보기')}</button>}
     </fieldset>}
-    {owner && <fieldset disabled={busy}><legend>{tr('내 일정의 부재중 표시')}</legend>
-      <label><input type="checkbox" checked={owner.away} onChange={() => run(markAway)} />{tr(' 부재중')}</label>
-      <p>{tr('충돌 경고에는 제목이나 사유가 나오지 않아요. 기존 팀 캘린더의 공개 설정은 바뀌지 않아요.')}</p>
-      {owner.guests.length > 0 && <><strong>{tr('보낸 초대')}</strong><ul>{owner.guests.map(g => <li key={g.userId}>{g.nickname}: {tr(labels[g.reply])}</li>)}</ul></>}
+    {owner && <fieldset disabled={busy} className="tools-card"><legend>{tr('내 일정의 부재중 표시')}</legend>
+      <label className="tools-chip"><input type="checkbox" checked={owner.away} onChange={() => run(markAway)} />{tr(' 부재중')}</label>
+      <p className="tools-hint">{tr('충돌 경고에는 제목이나 사유가 나오지 않아요. 기존 팀 캘린더의 공개 설정은 바뀌지 않아요.')}</p>
+      {owner.guests.length > 0 && <><strong className="tools-section-label">{tr('보낸 초대')}</strong><ul className="collab-guests">{owner.guests.map(g => <li key={g.userId}><span>{g.nickname}</span><span>{tr(labels[g.reply])}</span></li>)}</ul></>}
     </fieldset>}
-    {!loading && <fieldset disabled={busy}><legend>{tr('팀원과 시간 맞추기')}</legend>
-      {!members.length && <p>{tr('선택할 다른 팀원이 없어요. 팀에 등록된 팀원만 선택할 수 있어요.')}</p>}
-      {!!members.length && <><p>{tr('나와 함께할 팀원을 최대 12명 선택하세요.')}</p><div className="collab-actions">{members.map(m => <label key={m.id}><input type="checkbox" checked={selected.includes(m.id)} disabled={!selected.includes(m.id) && selected.length>=12} onChange={() => toggle(m.id)} /> {m.nickname}</label>)}</div></>}
-      {moreMembers && <button type="button" onClick={() => run(() => more('members'))}>{tr('팀원 더 보기')}</button>}
-      {!!members.length && <><label>{tr('찾을 날짜 ')}<input type="date" value={date} onChange={e => {setDate(e.target.value);setSlots(null)}} /></label>
-        <button type="button" disabled={!selected.length || !date} onClick={() => run(findSlots)}>{tr('공통 30분 빈 시간 찾기')}</button>
-        <p>{tr('한국 시간 09:00~18:00 기준. 종료 미정 일정은 그날 남은 시간까지 제외해요.')}</p>
-        {slots && <div aria-live="polite">{slots.length ? <><strong>{tr('{0} 가능한 시간', date)}</strong><ul className="collab-slots">{slots.map(s => <li key={s.start}>{s.start.slice(11,16)}~{s.end.slice(11,16)}</li>)}</ul></> : tr('모두 비어 있는 30분이 없어요.')}</div>}
+    {!loading && <fieldset disabled={busy} className="tools-card"><legend>{tr('팀원과 시간 맞추기')}</legend>
+      {!members.length && <p className="tools-empty">{tr('선택할 다른 팀원이 없어요. 팀에 등록된 팀원만 선택할 수 있어요.')}</p>}
+      {!!members.length && <><p className="tools-hint">{tr('나와 함께할 팀원을 최대 12명 선택하세요.')}</p><div className="tools-chips">{members.map(m => <label key={m.id} className="tools-chip"><input type="checkbox" checked={selected.includes(m.id)} disabled={!selected.includes(m.id) && selected.length>=12} onChange={() => toggle(m.id)} /> {m.nickname}</label>)}</div></>}
+      {moreMembers && <button type="button" className="tools-secondary" onClick={() => run(() => more('members'))}>{tr('팀원 더 보기')}</button>}
+      {!!members.length && <>
+        <div className="tools-row">
+          <label>{tr('찾을 날짜 ')}<input type="date" value={date} onChange={e => {setDate(e.target.value);setSlots(null)}} /></label>
+          <button type="button" className="tools-primary" disabled={!selected.length || !date} onClick={() => run(findSlots)}>{tr('공통 30분 빈 시간 찾기')}</button>
+        </div>
+        <p className="tools-hint">{tr('한국 시간 09:00~18:00 기준. 종료 미정 일정은 그날 남은 시간까지 제외해요.')}</p>
+        {slots && <div aria-live="polite" className="tools-panel">{slots.length ? <><strong className="tools-section-label">{tr('{0} 가능한 시간', date)}</strong><ul className="collab-slots">{slots.map(s => <li key={s.start}>{s.start.slice(11,16)}~{s.end.slice(11,16)}</li>)}</ul></> : tr('모두 비어 있는 30분이 없어요.')}</div>}
         {owner ? <><div className="collab-actions"><button type="button" disabled={!selected.length} onClick={() => run(async()=>{await inspect()})}>{tr('이 일정 충돌 확인')}</button><button type="button" disabled={!selected.length} onClick={() => run(invite)}>{check?.conflict ? tr('충돌을 확인하고 초대 보내기') : tr('선택한 팀원 초대')}</button></div>
-          {check && <p role="status">{check.awayConflict ? tr('선택한 시간에 부재중 일정이 겹쳐요.') : check.conflict ? tr('다른 일정과 시간이 겹쳐요.') : tr('겹치는 일정이 없어요.')}</p>}</> : <p>{tr('내 일정을 선택하면 팀원을 초대할 수 있어요.')}</p>}
+          {check && <p role="status" className="tools-status">{check.awayConflict ? tr('선택한 시간에 부재중 일정이 겹쳐요.') : check.conflict ? tr('다른 일정과 시간이 겹쳐요.') : tr('겹치는 일정이 없어요.')}</p>}</> : <p className="tools-hint">{tr('내 일정을 선택하면 팀원을 초대할 수 있어요.')}</p>}
       </>}
     </fieldset>}
-    {message && <p role="status">{message}</p>}
+    {message && <p role="status" className="tools-status">{message}</p>}
   </section>
 }

@@ -142,7 +142,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const prevLabel = tr('이전 {0}', period);
   const nextLabel = tr('다음 {0}', period);
 
-  function renderActions() {
+  function renderLoadAndMembers() {
     return (
       <div className="hidden md:contents">
         <div ref={spoonMenuRef} className="relative hidden xl:block shrink-0">
@@ -339,7 +339,13 @@ export const TopBar: React.FC<TopBarProps> = ({
             })}
           </div>
         )}
+      </div>
+    );
+  }
 
+  function renderViewControls() {
+    return (
+      <div className="hidden md:contents">
         <div ref={viewMenuRef} className="relative shrink-0">
           <button
             type="button"
@@ -358,7 +364,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <span>{tr(VIEW_LABELS[viewMode].label)}</span>
             <span
-              className={`material-symbols-outlined text-[16px] transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+              className={`material-symbols-outlined text-[22px] transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
                 viewMenuOpen ? 'rotate-180' : 'rotate-0'
               }`}
               aria-hidden="true"
@@ -398,7 +404,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                    <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
                       {selected ? 'check' : VIEW_LABELS[mode].icon}
                     </span>
                     <span>{tr(VIEW_LABELS[mode].label)}</span>
@@ -436,10 +442,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               calendar_month
             </span>
-            <span className="hidden md:inline">{tr('캘린더')}</span>
+            <span className="hidden min-[56rem]:inline">{tr('캘린더')}</span>
           </button>
 
           <button
@@ -454,10 +460,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
             }`}
           >
-            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               task_alt
             </span>
-            <span className="hidden md:inline">{tr('할 일')}</span>
+            <span className="hidden min-[56rem]:inline">{tr('할 일')}</span>
           </button>
         </div>
       </div>
@@ -465,8 +471,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   }
 
   return (
-    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-md:px-2 max-md:gap-1 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md sticky top-0 z-30 shrink-0">
-      <div className="flex items-center gap-2 max-md:gap-0 lg:gap-gutter-md shrink-0">
+    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:px-2 max-md:gap-1 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md md:max-[56rem]:gap-1 md:max-[56rem]:px-2 sticky top-0 z-30 shrink-0">
+      <div className="flex items-center gap-2 max-[56rem]:gap-0 lg:gap-gutter-md shrink-0">
         <button
           type="button"
           ref={menuButton}
@@ -477,12 +483,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           aria-controls={menuControls}
           className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
         >
-          <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
             menu
           </span>
         </button>
 
-        <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm shrink-0">
+        <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm min-w-0 md:shrink-0">
           <div className="hidden md:contents"><PentaskHomeButton activeSection={activeSection} onClick={onHome} /></div>
           {activeSection === 'tasks' && <h1 className="lg:hidden font-headline text-title-md md:text-headline-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap">{tr('할 일')}</h1>}
         </div>
@@ -516,8 +522,23 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
       </div>
 
-      <div className="flex items-center gap-2 md:gap-1 lg:gap-gutter-sm min-w-0">
-        {renderActions()}
+      <span
+        role="img"
+        aria-label={tr('{0} / {1} 스푼', formattedLoad, weeklyCapacity)}
+        className="md:hidden inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[360px]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
+      >
+        <span aria-hidden="true" className="max-[360px]:hidden material-symbols-outlined material-symbols-filled text-[14px] text-light-tertiary dark:text-dark-tertiary">bolt</span>
+        {formattedLoad} / {weeklyCapacity}
+      </span>
+
+      <div className="flex items-center gap-2 md:gap-1 lg:gap-gutter-sm max-[56rem]:gap-0 max-md:justify-self-end md:min-w-0">
+        {renderLoadAndMembers()}
+        {mobileCalendar && activeSection === 'calendar' && (
+          <button type="button" onClick={onToday} aria-label={tr('오늘')} title={tr('오늘')}
+            className="md:hidden inline-flex items-center justify-center size-11 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant active:scale-95">
+            <span aria-hidden="true" className="material-symbols-outlined text-[22px]">today</span>
+          </button>
+        )}
 
         <button
           type="button"
@@ -526,7 +547,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           title={tr('검색 (⌘K)')}
           className="inline-flex items-center justify-center size-11 md:size-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
         >
-          <span className="material-symbols-outlined text-[22px] md:text-[20px]" aria-hidden="true">
+          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
             search
           </span>
         </button>
@@ -543,10 +564,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           aria-label={isDark ? tr('라이트 모드로 전환') : tr('다크 모드로 전환')}
           className="hidden md:inline-flex items-center justify-center w-8 h-8 md:w-9 md:h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors duration-state-change shrink-0"
         >
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
             {isDark ? 'light_mode' : 'dark_mode'}
           </span>
         </button>
+
+        {renderViewControls()}
 
         <button
           type="button"

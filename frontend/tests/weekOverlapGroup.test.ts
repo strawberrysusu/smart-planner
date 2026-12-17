@@ -48,6 +48,9 @@ test('주간 8건을 한 버튼으로 열고 Esc·닫기로 복귀하거나 원�
     onSelectDate: noop, onCreateAtSlot: noop, onAcceptSuggestedWalk: noop,
     onSelectEvent: (...args: unknown[]) => selections.push(args),
   })))
+  assert.equal(doc.querySelectorAll('.full-week .week-heading').length, 7)
+  assert.equal(doc.querySelector('.full-week .week-group-count')?.textContent, '×8')
+  assert.ok(doc.querySelector('.full-week .week-axis .week-hour-short'))
   const triggers = doc.querySelectorAll<HTMLButtonElement>('button[aria-haspopup="dialog"]')
   assert.equal(triggers.length, 1)
   assert.equal(doc.querySelectorAll('.event-card').length, 0)

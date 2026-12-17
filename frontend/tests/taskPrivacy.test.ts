@@ -25,6 +25,7 @@ let root: ReturnType<typeof createRoot> | undefined
 const key = { userId: 71, key: btoa('x'.repeat(32)) }
 const list = { id: 'work', title: '개인 목록 7Z', color: 'primary' }
 const task = {
+  revision: 0,
   id: 'work-77', listId: list.id, title: '면담 준비 7Z', notes: '개인 메모 7Z', dueDate: todayKey(),
   layer: 'focus', spoons: 1, completed: false, starred: false, createdAt: Date.now(),
   subtasks: [{ id: 'sub-2', title: '개인 질문 7Z', completed: false }],

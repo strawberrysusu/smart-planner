@@ -15,6 +15,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import com.planner.common.Letters;
+import com.planner.user.UserRepository;
 import com.planner.task.TaskResponses.Subtask;
 import com.planner.task.TaskResponses.TaskBoardResponse;
 import com.planner.task.TaskResponses.TaskItemResponse;
@@ -30,12 +31,14 @@ public class TaskService {
     private static final Set<String> ARCHIVE_REASONS = Set.of("completed", "overdue");
     private static final String KEY_PATTERN = "[A-Za-z0-9._:-]+";
 
+    private final UserRepository users;
     private final TaskRepository taskRepository;
     private final TaskListRepository taskListRepository;
     private final ObjectMapper objectMapper;
 
-    public TaskService(TaskRepository taskRepository, TaskListRepository taskListRepository,
+    public TaskService(UserRepository users, TaskRepository taskRepository, TaskListRepository taskListRepository,
             ObjectMapper objectMapper) {
+        this.users = users;
         this.taskRepository = taskRepository;
         this.taskListRepository = taskListRepository;
         this.objectMapper = objectMapper;
@@ -115,9 +118,7 @@ public class TaskService {
 
     @Transactional
     public TaskItemResponse updateTask(Long userId, String clientKey, TaskRequest request) {
-        checkKey(clientKey);
-        Task task = taskRepository.findByUserIdAndClientKey(userId, clientKey)
-                .orElseThrow(() -> new TaskRuleException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다."));
+        Task task = lockTask(userId, clientKey, request == null ? null : request.revision());
         Fields fields = fieldsOf(userId, request);
         task.update(fields.listKey(), fields.title(), fields.notes(), fields.dueDate(), fields.layer(),
                 fields.spoons(), fields.completed(), fields.starred(), fields.subtasksJson(),
@@ -126,11 +127,23 @@ public class TaskService {
     }
 
     @Transactional
-    public void deleteTask(Long userId, String clientKey) {
+    public void deleteTask(Long userId, String clientKey, Long revision) {
+        taskRepository.delete(lockTask(userId, clientKey, revision));
+    }
+
+    private Task lockTask(Long userId, String clientKey, Long revision) {
         checkKey(clientKey);
-        Task task = taskRepository.findByUserIdAndClientKey(userId, clientKey)
+        users.findByIdForUpdate(userId).orElseThrow();
+        Task task = taskRepository.findForUpdate(userId, clientKey)
                 .orElseThrow(() -> new TaskRuleException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다."));
-        taskRepository.delete(task);
+        if (revision == null) {
+            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
+        if (task.getRevision() != revision) {
+            throw new TaskRuleException(HttpStatus.CONFLICT,
+                    "다른 곳에서 할 일이 변경되었습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
+        return task;
     }
 
     @Transactional(readOnly = true)
@@ -259,7 +272,7 @@ public class TaskService {
         return new TaskItemResponse(task.getClientKey(), task.getListKey(), task.getTitle(), task.getNotes(),
                 task.getDueDate() == null ? null : task.getDueDate().toString(), task.getLayer(), task.getSpoons(),
                 task.isCompleted(), task.isStarred(), readSubtasks(task.getSubtasks()), task.getCreatedAt(),
-                task.getArchivedAt(), task.getArchiveReason());
+                task.getArchivedAt(), task.getArchiveReason(), task.getRevision());
     }
 
     private record Fields(String listKey, String title, String notes, LocalDate dueDate, String layer, double spoons,

@@ -1,4 +1,4 @@
-# 플래너 DB 를 백업한다 (deploy/backup-db.sh, 최근 60개 보관). planner-backup.timer 가 매일 부른다
+# 플래너 DB 를 백업한다 (deploy/check-recovery.sh, 최근 60개 보관). planner-backup.timer 가 매일 부른다
 # 놓을 곳: /etc/systemd/system/planner-backup.service
 [Unit]
 Description=smart-planner daily database backup
@@ -9,5 +9,7 @@ Type=oneshot
 User=ubuntu
 Group=ubuntu
 WorkingDirectory=/home/ubuntu/smart-planner
-ExecStart=/bin/bash /home/ubuntu/smart-planner/backup-db.sh
-TimeoutStartSec=300
+EnvironmentFile=-/home/ubuntu/smart-planner/backup.env
+PrivateTmp=true
+ExecStart=/bin/bash /home/ubuntu/smart-planner/check-recovery.sh
+TimeoutStartSec=900

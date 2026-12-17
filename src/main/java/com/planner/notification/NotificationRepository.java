@@ -13,6 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
+    @Query("select n.id from Notification n where n.mailNextAt <= :now order by n.mailNextAt, n.id")
+    List<Long> dueMail(@Param("now") LocalDateTime now, Pageable page);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select n from Notification n where n.id = :id")
+    java.util.Optional<Notification> lockMail(@Param("id") Long id);
+
     boolean existsByScheduleIdAndOccurrenceDateAndOccurrenceTimeAndLeadMinutes(Long scheduleId,
             java.time.LocalDate date, java.time.LocalTime time, int leadMinutes);
 

@@ -10,6 +10,7 @@ import { labelOn, teamCategories, teamEvents } from './ui/data/serverEvents'
 import { slicesForDay } from './ui/utils/eventDay'
 import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
 import BackLink from './ui/components/BackLink'
+import { confirmDialog } from './ui/confirmDialog'
 import {
   calculateDaySpoons,
   formatSliceTime,
@@ -165,7 +166,13 @@ function TeamPage({
   }, [])
 
   async function leave(teamId: number) {
-    if (!window.confirm(tr('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.'))) {
+    const confirmed = await confirmDialog({
+      message: tr('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.'),
+      confirmLabel: tr('팀에서 나가기'),
+      cancelLabel: tr('취소'),
+      danger: true,
+    })
+    if (!confirmed) {
       return
     }
     setBusy(true)
@@ -275,7 +282,7 @@ function TeamPage({
             type="button"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-error/40 text-light-error dark:text-dark-error font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors disabled:opacity-60"
             disabled={busy}
-            onClick={() => leave(team.id)}
+            onClick={() => { void leave(team.id) }}
           >
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
               logout

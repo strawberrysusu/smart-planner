@@ -130,6 +130,10 @@ export const SERVER: Record<string, Translation> = {
     'This overlapped with another request and couldn\'t be processed. Please try again shortly.',
     '他のリクエストと重なり処理できませんでした。しばらくしてからもう一度お試しください。',
   ],
+  '다른 곳에서 할 일이 변경되었습니다. 새로고침한 뒤 다시 해 주세요.': [
+    'This task changed elsewhere. Refresh and try again.',
+    '別の場所でタスクが変更されました。再読み込みしてからもう一度お試しください。',
+  ],
   '화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.': [
     'This screen is out of date. Please refresh and try again.',
     '画面が古くなっています。再読み込みしてからもう一度お試しください。',

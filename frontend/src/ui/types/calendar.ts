@@ -96,6 +96,7 @@ export interface TaskSubtask {
 }
 
 export interface TaskItem {
+  revision?: number;
   id: string;
   listId: string;
   title: string;

@@ -63,7 +63,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
 
 function SwitchRow({ checked, label, onToggle, children }: { checked: boolean; label: string; onToggle?: () => void; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="planner-switch-row flex items-center justify-between gap-2">
       <span className="flex items-center gap-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
         {children}
         {label}
@@ -397,7 +397,7 @@ export function SidebarOptions({
   return (
     <>
         {activeSection === 'tasks' ? (
-          <div key="sidebar-tasks" className="flex flex-col gap-gutter-md shrink-0 animate-view-enter">
+          <div key="sidebar-tasks" className="planner-options flex flex-col gap-gutter-md shrink-0 animate-view-enter">
             <section aria-label={tr('할 일 보기')} className="flex flex-col gap-1">
               <button
                 type="button"
@@ -542,7 +542,7 @@ export function SidebarOptions({
             </article>
           </div>
         ) : (
-          <div key="sidebar-calendar" className="flex flex-col gap-gutter-md shrink-0 animate-view-enter">
+          <div key="sidebar-calendar" className="planner-options flex flex-col gap-gutter-md shrink-0 animate-view-enter">
             <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-2.5 px-1">
               <SwitchRow checked={showHolidays} label={tr('공휴일 표시')} onToggle={onToggleHolidays}>
                 <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" />

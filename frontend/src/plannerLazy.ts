@@ -1,0 +1,15 @@
+import { lazy } from 'react'
+
+export const EventModal = lazy(() => import('./ui/components/EventModal').then(m => ({ default: m.EventModal })))
+export const TaskModal = lazy(() => import('./ui/components/TaskModal').then(m => ({ default: m.TaskModal })))
+export const ProfileModal = lazy(() => import('./ui/components/ProfileModal').then(m => ({ default: m.ProfileModal })))
+export const TasksView = lazy(() => import('./ui/components/TasksView').then(m => ({ default: m.TasksView })))
+export const MobileDayView = lazy(() => import('./ui/components/MobileDayView').then(m => ({ default: m.MobileDayView })))
+export const ScheduleView = lazy(() => import('./ui/components/AgendaView').then(m => ({ default: m.AgendaView })))
+export const WeekTimeGrid = lazy(() => import('./ui/components/WeekTimeGrid').then(m => ({ default: m.WeekTimeGrid })))
+export const GoalsPage = lazy(() => import('./GoalsPage'))
+export const InterviewPage = lazy(() => import('./InterviewPage'))
+export const RecoveryRoulette = lazy(() => import('./RecoveryRoulette'))
+export const RecommendPage = lazy(() => import('./RecommendPage'))
+export const SettingsPage = lazy(() => import('./SettingsPage'))
+export const TeamPage = lazy(() => import('./TeamPage'))

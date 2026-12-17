@@ -165,9 +165,15 @@ function SettingsPage({ plannerOptions, onMeChange, onBack, onLogout, vocaUrl, v
       : account
   }
   if (view === 'interview') {
-    const leaveInterview = () => canLeavePage() && backToSettings()
+    const leaveInterview = () => {
+      const result = canLeavePage()
+      if (result === true) backToSettings()
+      else if (typeof result !== 'boolean') void result.then((ok) => { if (ok) backToSettings() })
+    }
     const closeSettings = () => {
-      if (canLeavePage()) onBack()
+      const result = canLeavePage()
+      if (result === true) onBack()
+      else if (typeof result !== 'boolean') void result.then((ok) => { if (ok) onBack() })
     }
     const interview = <InterviewPage onBack={backToSettings} backLabel={t.backLabel} embedded={inModal} />
     return inModal

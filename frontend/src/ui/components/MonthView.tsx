@@ -85,7 +85,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
         flushBottom ? '' : floatingAdd ? 'md:pb-2' : 'pb-2'
       }`}
     >
-      <div className="grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
+      <div className="month-weekdays grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
         {getWeekdayLabels(weekStartsOn).map((day, idx) => (
           <div key={day} className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
             {day}

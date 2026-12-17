@@ -134,3 +134,25 @@ test('모바일 2일·3일 보기는 연말부터 다음 달 일정을 표시하
     await act(async () => win.happyDOM.setInnerWidth(1024))
   }
 })
+
+test('데스크톱에서 개인·팀 달력 간 이동에만 화면 전환을 적용한다', async () => {
+  win.happyDOM.setInnerWidth(1280)
+  let transitions = 0
+  Object.defineProperty(doc, 'startViewTransition', {
+    configurable: true,
+    value(update: () => void) {
+      transitions++
+      update()
+    },
+  })
+  try {
+    await render()
+    assert.ok(mine())
+    await click(find('button[aria-pressed]', '내 달력'))
+    assert.equal(find('button[aria-pressed]', '내 달력').getAttribute('aria-pressed'), 'true')
+    await click(find('button[aria-pressed]', '내 달력'))
+    assert.equal(transitions, 2)
+  } finally {
+    Reflect.deleteProperty(doc, 'startViewTransition')
+  }
+})

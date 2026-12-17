@@ -100,7 +100,7 @@ node scripts/material-symbols.mjs
 node --test tests/materialSymbols.test.ts
 ```
 
-생성기는 원본 SHA-256을 확인한 뒤 선택한 글리프와 같은 글리프를 가리키는 별칭까지 유지합니다. 기본 출력은 `public/fonts/material-symbols-outlined.woff2`입니다. 덮어쓰지 않고 비교하려면 생성 명령 끝에 `/tmp/rebuilt.woff2`를 붙이고 `cmp /tmp/rebuilt.woff2 public/fonts/material-symbols-outlined.woff2`로 확인하세요.
+생성기는 원본 SHA-256을 확인한 뒤 선택한 글리프와 같은 글리프를 가리키는 별칭까지 유지합니다. 기본 출력은 `src/assets/fonts/material-symbols-outlined.woff2`입니다. 덮어쓰지 않고 비교하려면 생성 명령 끝에 `/tmp/rebuilt.woff2`를 붙이고 `cmp /tmp/rebuilt.woff2 src/assets/fonts/material-symbols-outlined.woff2`로 확인하세요.
 
 ## 이 폴더에서 쓰는 명령
 

@@ -11,6 +11,7 @@
 | `planner.env.example` | `planner.env` 로 복사해서 채움 (chmod 600) | 앱의 DB 주소·계정·비밀번호, 운영 설정, 메일, 선택 `GOOGLE_CLIENT_ID`([적용 확인](../docs/google-login.md)) |
 | `mysql.env.example` | `mysql.env` 로 만듦 (chmod 600) | MySQL 관리자(root) 비밀번호 |
 | `create-db.sh` | 처음 한 번 | 전용 MySQL 안에 `smart_planner` DB 와 앱 계정 `planner` 만들기 |
+| `check-recovery.sh` | 매일 04:10 KST | [S3 사본 설정](../docs/deploy.md#외부-백업-설정) 후 내려받아 임시 MySQL에서 복원 검사 |
 | `backup-db.sh` | 매일 04:10 KST, 자동 배포 직전, 손으로 | DB 를 `backups/` 에 백업 (끝까지 된 것만, 최근 60개) |
 | `restore-db.sh` | 손으로만 (사용자에게 묻고 나서) | 백업 파일로 DB 를 통째로 되돌리기 |
 | `auto-deploy.sh` | 1분마다 (`planner-autodeploy.timer`) | 깃허브 릴리스 `live` 에 새 빌드가 있으면 받아서 바꿔 끼우고, 안 켜지면 이전 버전으로 되돌리기 |
@@ -23,3 +24,7 @@
 | `nginx/smart-planner.conf` | `/etc/nginx/sites-available/smart-planner` (인증서 받은 뒤) | 80번은 https 로 보내고, 443번은 127.0.0.1:8090 으로 넘기기. 가입·로그인 요청 수 제한, `/deploy-status.json` |
 
 여기 있는 값은 모두 견본입니다. 진짜 비밀번호는 서버의 `planner.env` 와 `mysql.env` 에만 둡니다.
+
+백업 검사는 저장소 루트에서 `bash deploy/test-check-recovery.sh`로 실행합니다.
+Docker를 쓸 수 있으면 끝에 `--mysql`을 붙여 가상 자료로 MySQL 복원까지 확인합니다.
+두 경우 모두 S3 전송은 로컬 파일 복사로 대신합니다.

@@ -39,6 +39,12 @@ public class Task {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    private Long revision = 0L;
+
+    public long getRevision() {
+        return revision == null ? 0L : revision;
+    }
+
     @Column(name = "user_id", nullable = false)
     private Long userId;
 
@@ -130,6 +136,7 @@ public class Task {
 
     public void update(String listKey, String title, String notes, LocalDate dueDate, String layer, double spoons,
             boolean completed, boolean starred, String subtasks, Long archivedAt, String archiveReason) {
+        revision = getRevision() + 1;
         if (!Objects.equals(this.dueDate, dueDate)) {
             this.remindedTone = null;
         }

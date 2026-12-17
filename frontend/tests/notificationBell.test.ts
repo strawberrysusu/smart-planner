@@ -71,9 +71,9 @@ const visibility = (value: 'hidden' | 'visible') => act(async () => {
 })
 function expectBadge(n: number) {
   const badge = button().querySelector('.bell-badge')
-  assert.equal(badge?.textContent, n ? String(n) : undefined)
+  assert.equal(badge !== null, n > 0)
+  assert.equal(badge?.textContent, n > 0 ? '' : undefined)
   assert.equal(button().getAttribute('aria-label'), n ? `알림, 안 읽은 알림 ${n}개` : '알림')
-  assert.equal(button().hasAttribute('data-long-count'), n >= 1000)
   if (n) assert.equal(badge?.getAttribute('aria-hidden'), 'true')
 }
 

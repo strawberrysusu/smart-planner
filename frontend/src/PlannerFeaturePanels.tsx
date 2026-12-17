@@ -1,0 +1,130 @@
+import { Suspense, useLayoutEffect, useRef } from 'react'
+import type { User } from './api'
+import { ErrorBoundary } from './ErrorBoundary'
+import { tr } from './i18n'
+import { GoalsPage, InterviewPage, RecommendPage, SettingsPage, TeamPage } from './plannerLazy'
+import type { SidebarOptionsData } from './PlannerSidebar'
+import { LoadingScreen } from './ui/components/LoadingScreen'
+import { SidebarOptions } from './ui/components/SidebarContent'
+
+export type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
+
+type Props = {
+  featurePanel: FeaturePanel
+  panel: string | null
+  me: User
+  showHolidays: boolean
+  dailyCapacity: number
+  isMobile: boolean
+  sidebarOptions: SidebarOptionsData
+  onClose: () => void
+  onTeamAddEvent: (date: string) => void
+  onSettingsSectionChange: (section: 'menu' | 'account' | 'interview') => void
+  onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
+  onLogout: () => void
+  vocaUrl: string
+}
+
+export function PlannerFeaturePanels({
+  featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
+  onClose, onTeamAddEvent, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
+}: Props) {
+  if (featurePanel === 'recommend') {
+    return (
+      <ErrorBoundary scope="recommend" resetKey={featurePanel} overlay>
+        <RouletteDialog onClose={onClose} />
+      </ErrorBoundary>
+    )
+  }
+  if (featurePanel === null) return null
+
+  return (
+    <div
+      className={featurePanel === 'team' ? 'feature-shell feature-shell-wide' : 'feature-shell'}
+      role="dialog"
+      aria-modal="true"
+      aria-label={featurePanel === 'goals' ? tr('목표') : tr('더 보기')}
+    >
+      <div className="feature-shell-inner">
+        <ErrorBoundary scope={featurePanel} resetKey={`${featurePanel}:${panel}`}>
+          <Suspense fallback={<LoadingScreen />}>
+            {featurePanel === 'team' && (
+              <TeamPage
+                meId={me.id}
+                showHolidays={showHolidays}
+                dailyCapacity={dailyCapacity}
+                onBack={onClose}
+                onAddEvent={onTeamAddEvent}
+              />
+            )}
+            {featurePanel === 'goals' && <GoalsPage onBack={onClose} />}
+            {featurePanel === 'interview' && <InterviewPage onBack={onClose} />}
+            {featurePanel === 'settings' && (
+              <SettingsPage
+                plannerOptions={isMobile && <SidebarOptions {...sidebarOptions} onDone={onClose} />}
+                section={panel === 'settings-account' ? 'account' : panel === 'settings-interview' ? 'interview' : 'menu'}
+                onSectionChange={onSettingsSectionChange}
+                onMeChange={onMeChange}
+                onBack={onClose}
+                onLogout={onLogout}
+                vocaUrl={vocaUrl}
+              />
+            )}
+          </Suspense>
+        </ErrorBoundary>
+        {featurePanel === 'team' && (
+          <button type="button" className="feature-close" onClick={onClose}>
+            {tr('돌아가기')}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function RouletteDialog({ onClose }: { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const closeButton = useRef<HTMLButtonElement>(null)
+
+  useLayoutEffect(() => {
+    const el = dialog.current!
+    el.showModal()
+    closeButton.current?.focus({ preventScroll: true })
+    return () => el.close()
+  }, [])
+
+  return (
+    <dialog
+      ref={dialog}
+      className="feature-shell rw-shell"
+      aria-label={tr('추천 룰렛')}
+      aria-modal="true"
+      onCancel={event => {
+        event.preventDefault()
+        onClose()
+      }}
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        event.preventDefault()
+        if (!event.nativeEvent.isComposing) onClose()
+      }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return
+        const rect = event.currentTarget.getBoundingClientRect()
+        const { clientX: x, clientY: y } = event
+        if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) onClose()
+      }}
+    >
+      <div className="feature-shell-inner">
+        <Suspense fallback={<LoadingScreen />}>
+          <RecommendPage />
+        </Suspense>
+        <button ref={closeButton} type="button" className="feature-close" aria-label={tr('닫기')} onClick={onClose}>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+    </dialog>
+  )
+}

@@ -2,11 +2,18 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { ErrorBoundary } from './ErrorBoundary'
+import { installErrorDiagnostics } from './errorDiagnostics'
+import { installNetworkListeners } from './networkStatus'
+import { registerServiceWorker } from './pwa'
 import { normalizePlannerEntry } from './plannerLocation'
 import { continueVocaLogin, isVocaReturn } from './vocaLogin'
 import { currentLanguage, tr } from './i18n'
 import { loadLanguage } from './languagePacks'
 
+installErrorDiagnostics()
+installNetworkListeners()
+if (import.meta.env.PROD) registerServiceWorker()
 normalizePlannerEntry()
 const root = createRoot(document.getElementById('root')!)
 void start()
@@ -30,6 +37,6 @@ async function start() {
       </main>,
     ))
   } else {
-    root.render(<StrictMode><App /></StrictMode>)
+    root.render(<StrictMode><ErrorBoundary scope="app"><App /></ErrorBoundary></StrictMode>)
   }
 }

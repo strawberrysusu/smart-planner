@@ -1,0 +1,43 @@
+.network-banner {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(680px, calc(100vw - 24px));
+  padding: 8px 14px;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(22, 24, 29, 0.22);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.network-banner .material-symbols-outlined {
+  flex: none;
+  font-size: 18px;
+}
+
+.network-banner-offline {
+  color: #f8e5e6;
+  background: #7a2e32;
+}
+
+.network-banner-slow {
+  color: #3d2d14;
+  background: #f5ead8;
+}
+
+.network-banner-unresponsive {
+  color: #f8e5e6;
+  background: #5d3436;
+}
+
+.dark .network-banner-slow {
+  color: #f0dfc4;
+  background: #4b3a20;
+}

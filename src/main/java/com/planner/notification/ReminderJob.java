@@ -3,8 +3,8 @@ package com.planner.notification;
 import java.time.Clock;
 import java.time.LocalDateTime;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.planner.config.ApplicationMonitor;
+
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -12,8 +12,6 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(name = "planner.reminders.enabled", havingValue = "true", matchIfMissing = true)
 public class ReminderJob {
-
-    private static final Logger log = LoggerFactory.getLogger(ReminderJob.class);
 
     private final ReminderService reminderService;
     private final TaskReminderService taskReminderService;
@@ -31,12 +29,12 @@ public class ReminderJob {
         try {
             reminderService.sendDueReminders(now);
         } catch (RuntimeException e) {
-            log.warn("일정 알림을 처리하지 못했습니다.", e);
+            ApplicationMonitor.jobFailed("ReminderJob.schedule", e);
         }
         try {
             taskReminderService.sendDueTaskReminders(now);
         } catch (RuntimeException e) {
-            log.warn("할 일 마감 알림을 처리하지 못했습니다.", e);
+            ApplicationMonitor.jobFailed("ReminderJob.task", e);
         }
     }
 

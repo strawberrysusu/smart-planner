@@ -23,7 +23,7 @@ set -euo pipefail
 DOCKER="${DOCKER:-sudo -n docker}"
 MYSQL_CONTAINER="${MYSQL_CONTAINER:-smart-planner-mysql}"
 KEEP="${KEEP:-60}"
-# 다른 작업이 끝나기를 기다리는 시간(초). planner-backup.service 의 제한 시간(300초)보다 짧게 둔다
+# 다른 작업이 끝나기를 기다리는 시간(초). planner-backup.service 의 제한 시간(900초)보다 짧게 둔다
 LOCK_WAIT="${LOCK_WAIT:-240}"
 
 cd "$(dirname "$0")"
