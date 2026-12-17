@@ -63,7 +63,7 @@ public class AuthService {
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
             return null;
         }
-        if (!user.isEmailVerified()) {
+        if (!user.isEmailVerified() || user.isDeletionPending()) {
             return null;
         }
         return user;

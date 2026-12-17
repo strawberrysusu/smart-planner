@@ -98,7 +98,7 @@ public class PasswordResetService {
 
     private void deliver(String email, Challenge challenge, String code) {
         User user = users.findByEmail(email).orElse(null);
-        if (user == null || !email.equals(user.getEmail())) return;
+        if (user == null || user.isDeletionPending() || !email.equals(user.getEmail())) return;
         Account account = new Account(user.getId(), user.getSessionVersion());
         synchronized (this) {
             if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
@@ -123,7 +123,8 @@ public class PasswordResetService {
         String hash = encoder.encode(password);
         return Boolean.TRUE.equals(transaction.execute(status -> {
             User user = users.findByIdForUpdate(account.id()).orElse(null);
-            if (user == null || !email.equals(user.getEmail()) || user.getSessionVersion() != account.version()) {
+            if (user == null || user.isDeletionPending() || !email.equals(user.getEmail())
+                    || user.getSessionVersion() != account.version()) {
                 return false;
             }
             user.changePasswordHash(hash);

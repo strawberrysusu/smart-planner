@@ -114,26 +114,43 @@ export function makeEvent(
   }
 }
 
+// 팀 달력에서는 회원마다 복사된 라벨을 이름으로 묶어 같은 라벨로 보고 켜고 끈다.
+// id는 회원마다 다르므로 이름 기준의 별도 키를 쓴다.
+export function teamCategoryId(label: Pick<Label, 'name'>) {
+  return `team:${label.name.trim().toLowerCase()}`
+}
+
 export function teamCategories(members: MemberMonth[]) {
-  const seen = new Set<number>()
+  const seen = new Set<string>()
   const list: CalendarCategoryConfig[] = []
   for (const member of members) {
     for (const label of member.labels) {
-      if (seen.has(label.id)) continue
-      seen.add(label.id)
-      list.push(categoryFromLabel(label))
+      const id = teamCategoryId(label)
+      if (seen.has(id)) continue
+      seen.add(id)
+      list.push({ ...categoryFromLabel(label), id })
     }
   }
   return list
 }
 
 export function teamEvents(members: MemberMonth[]) {
+  const canonical = new Map<string, Label>()
+  for (const member of members) {
+    for (const label of member.labels) {
+      const id = teamCategoryId(label)
+      if (!canonical.has(id)) canonical.set(id, label)
+    }
+  }
   const list: CalendarEvent[] = []
   for (const member of members) {
     for (const [position, schedule] of member.schedules.entries()) {
-      const label = labelOn(member.labels, member.dayLabels, schedule.date, 'team')
+      const own = labelOn(member.labels, member.dayLabels, schedule.date, 'team')
+      const label = own ? canonical.get(teamCategoryId(own)) ?? own : undefined
       const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
-      list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
+      const event = makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`)
+      if (label) event.calendarId = teamCategoryId(label)
+      list.push(event)
     }
   }
   return list

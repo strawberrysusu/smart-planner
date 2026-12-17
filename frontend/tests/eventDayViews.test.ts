@@ -4,14 +4,14 @@ import { after, afterEach, beforeEach, test } from 'node:test'
 import { Window, type HTMLElement as TestElement } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
-import type { CalendarEvent } from '../src/ui/types/calendar.ts'
+import type { CalendarCategoryConfig, CalendarEvent } from '../src/ui/types/calendar.ts'
 
 const win = new Window({ url: 'http://localhost/' })
 Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT:true })
 const {createRoot} = await import('react-dom/client')
 const server = await createServer({ configFile:false, server:{middlewareMode:true, hmr:false, watch:null} })
 const [month,week,mobile,inspector,search,utils] = await Promise.all(['components/MonthView.tsx','components/WeekTimeGrid.tsx','components/MobileDayView.tsx','components/InspectorDrawer.tsx','components/SearchModal.tsx','utils/calendarUtils.ts'].map(p=>server.ssrLoadModule('/src/ui/'+p)))
-const { labelOn, makeEvent } = await server.ssrLoadModule('/src/ui/data/serverEvents.ts')
+const { labelOn, makeEvent, teamCategories, teamCategoryId, teamEvents } = await server.ssrLoadModule('/src/ui/data/serverEvents.ts')
 const doc=win.document
 let root: ReturnType<typeof createRoot>
 beforeEach(()=>{doc.body.replaceChildren(); root=createRoot(doc.body.appendChild(doc.createElement('div')))})
@@ -213,6 +213,36 @@ test('캘린더 필터는 라벨 없음 뒤에 기타를 모으고 팀원별 라
   assert.deepEqual(ids(calendarFilters(labels)), ['8', '3', 'none', '42', '-1'])
   assert.deepEqual(ids(labels), ['42', '8', '-1', '3'])
   assert.deepEqual(ids(calendarFilters([])), ['none'])
+})
+
+test('팀 달력은 회원마다 다른 라벨 번호라도 같은 이름의 라벨을 하나로 묶어 켜고 끈다', () => {
+  const label = (id: number, name: string, color: string) => ({ id, name, color })
+  const dayLabel = (date: string, labelId: number) => ({ date, labelId })
+  const schedule = (id: number, date: string) => ({ ...source, id, date, title: '일정' + id })
+  const members = [
+    { userId: 1, nickname: '가', labels: [label(11, '스터디', 'green'), label(12, '수업', 'blue')],
+      dayLabels: [dayLabel(ev.date, 11)], schedules: [schedule(1, ev.date)] },
+    { userId: 2, nickname: '나', labels: [label(21, '스터디', 'purple'), label(22, '과제', 'orange')],
+      dayLabels: [dayLabel(ev.date, 21)], schedules: [schedule(2, ev.date)] },
+  ]
+  const categories: CalendarCategoryConfig[] = teamCategories(members)
+  assert.deepEqual(categories.map((c: CalendarCategoryConfig) => c.id), [teamCategoryId({ name: '스터디' }), teamCategoryId({ name: '수업' }), teamCategoryId({ name: '과제' })])
+  assert.deepEqual(categories.map((c: CalendarCategoryConfig) => c.label), ['스터디', '수업', '과제'])
+  assert.equal(categories[0].swatchClass, 'bg-light-tertiary-container dark:bg-dark-tertiary-container')
+  const events: CalendarEvent[] = teamEvents(members)
+  assert.deepEqual(events.map((e: CalendarEvent) => e.calendarId), [teamCategoryId({ name: '스터디' }), teamCategoryId({ name: '스터디' })])
+  assert.equal(new Set(events.map((e: CalendarEvent) => e.colorLabel)).size, 1)
+  assert.equal(utils.getCalendarLabel(events[1], categories), '스터디')
+  const activeCalendars = Object.fromEntries(categories.map((c: CalendarCategoryConfig) => [c.id, c.id !== teamCategoryId({ name: '스터디' })]))
+  const filtered = utils.filterCalendarEvents(events, {
+    visibleLayers: props.visibleLayers, activeMembers: { '1': true, '2': true }, activeCalendars, showHolidays: true,
+  })
+  assert.deepEqual(filtered, [])
+  const shown = utils.filterCalendarEvents(events, {
+    visibleLayers: props.visibleLayers, activeMembers: { '1': true, '2': true },
+    activeCalendars: Object.fromEntries(categories.map((c: CalendarCategoryConfig) => [c.id, true])), showHolidays: true,
+  })
+  assert.deepEqual(shown, events)
 })
 
 test('개인 월간 8건: PC 3건과 +5, 모바일 1건과 +7, 복원 날짜와 종일 표기 유지', async () => {

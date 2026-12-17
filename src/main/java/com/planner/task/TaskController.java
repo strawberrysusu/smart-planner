@@ -35,8 +35,9 @@ public class TaskController {
     }
 
     @GetMapping
-    public TaskBoardResponse board(HttpServletRequest httpRequest) {
-        return taskService.board(LoginSession.getUserId(httpRequest));
+    public TaskBoardResponse board(@RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size, HttpServletRequest httpRequest) {
+        return taskService.board(LoginSession.getUserId(httpRequest), page, size);
     }
 
     @PostMapping

@@ -63,6 +63,12 @@ public class User {
     @Column(name = "email_verified")
     private Boolean emailVerified;
 
+    @Column(name = "deletion_requested_at")
+    private LocalDateTime deletionRequestedAt;
+
+    @Column(name = "deletion_scheduled_for")
+    private LocalDateTime deletionScheduledFor;
+
     protected User() {
     }
 
@@ -151,6 +157,26 @@ public class User {
 
     public void changeUseType(UseType useType) {
         this.useType = useType.name();
+    }
+
+    public LocalDateTime getDeletionRequestedAt() {
+        return deletionRequestedAt;
+    }
+
+    public LocalDateTime getDeletionScheduledFor() {
+        return deletionScheduledFor;
+    }
+
+    public boolean isDeletionPending() {
+        return deletionRequestedAt != null;
+    }
+
+    public void requestDeletion(LocalDateTime now, LocalDateTime scheduledFor) {
+        if (deletionRequestedAt == null) {
+            deletionRequestedAt = now;
+            deletionScheduledFor = scheduledFor;
+            invalidateSessions();
+        }
     }
 
 }

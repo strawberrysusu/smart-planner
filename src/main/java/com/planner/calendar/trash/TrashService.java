@@ -10,12 +10,16 @@ import java.util.Objects;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.planner.activity.ActivityAction;
+import com.planner.activity.ActivityCategory;
+import com.planner.activity.ActivityService;
 import com.planner.calendar.CalendarRuleException;
 import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
@@ -32,13 +36,22 @@ public class TrashService {
     private final ScheduleRepository active;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final ActivityService activity;
 
-    public TrashService(JdbcTemplate db, UserRepository users, ScheduleRepository active, Clock clock, ApplicationEventPublisher events) {
+    @Autowired
+    public TrashService(JdbcTemplate db, UserRepository users, ScheduleRepository active, Clock clock,
+            ApplicationEventPublisher events, ActivityService activity) {
         this.events = events;
         this.db = db;
         this.users = users;
         this.active = active;
         this.clock = clock;
+        this.activity = activity;
+    }
+
+    public TrashService(JdbcTemplate db, UserRepository users, ScheduleRepository active, Clock clock,
+            ApplicationEventPublisher events) {
+        this(db, users, active, clock, events, null);
     }
 
     public record Item(long id, String title, LocalDate date, LocalDate endDate, String startTime, String endTime, long revision,
@@ -150,6 +163,10 @@ public class TrashService {
                 where id = ? and user_id = ?
                 """, now, now, id, userId);
         events.publishEvent(new RemindersResumed(id, now));
+        if (activity != null) {
+            activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.RESTORED, id,
+                    "일정 '" + row.title() + "' 복원했어요.");
+        }
     }
 
     private static CalendarRuleException notFound() {

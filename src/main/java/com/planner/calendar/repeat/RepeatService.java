@@ -140,7 +140,7 @@ public class RepeatService {
             if(!date.equals(source.getScheduleDate())) {
                 var start = recurringStart(source.getStartAt(), date, user.zone());
                 if (allDay(source)) start = date.atStartOfDay();
-                row = calendar.createSchedule(user.getId(), shift(source, start.toLocalDate(), start.toLocalTime(), null), null).schedule();
+                row = calendar.createOccurrence(user.getId(), shift(source, start.toLocalDate(), start.toLocalTime(), null), null).schedule();
             }
             row.setOccurrenceLabel(label);
             slots.save(new RepeatSlot(row,source.getId(),date,frequency,plan));

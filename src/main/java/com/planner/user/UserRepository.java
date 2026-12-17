@@ -22,7 +22,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("select u from User u where u.id = :id")
     Optional<User> findByIdForUpdate(@Param("id") Long id);
 
-    @Query("select coalesce(u.sessionVersion, 0) from User u where u.id = :id")
+    @Query("select coalesce(u.sessionVersion, 0) from User u where u.id = :id and u.deletionRequestedAt is null")
     Optional<Integer> findSessionVersion(@Param("id") Long id);
 
 }

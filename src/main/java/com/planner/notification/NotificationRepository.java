@@ -34,10 +34,25 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query(value = "select count(*) from notifications n where n.user_id = :userId and n.read_at is null and" + NOT_TRASHED, nativeQuery = true)
     long countByUserIdAndReadAtIsNull(@Param("userId") Long userId);
 
+    @Query(value = "select n.* from notifications n where n.user_id = :userId and n.id < :before and" + NOT_TRASHED
+            + "order by n.id desc", nativeQuery = true)
+    List<Notification> findHistory(@Param("userId") Long userId, @Param("before") Long before, Pageable pageable);
+
     @Modifying
     @Transactional
     @Query("update Notification n set n.readAt = :now"
             + " where n.userId = :userId and n.readAt is null and n.id in :ids")
     int markRead(@Param("userId") Long userId, @Param("ids") Collection<Long> ids, @Param("now") LocalDateTime now);
+
+    @Modifying
+    @Transactional
+    @Query("delete from Notification n where n.taskId = :taskId")
+    int deleteByTaskId(@Param("taskId") Long taskId);
+
+    @Modifying
+    @Transactional
+    @Query("delete from Notification n where n.userId = :userId and n.taskId in"
+            + " (select t.id from Task t where t.userId = :userId and t.listKey = :listKey)")
+    int deleteByUserAndTaskList(@Param("userId") Long userId, @Param("listKey") String listKey);
 
 }

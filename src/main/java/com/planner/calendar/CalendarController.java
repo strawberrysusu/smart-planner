@@ -49,14 +49,23 @@ public class CalendarController {
 
     @GetMapping("/api/calendar")
     public ResponseEntity<?> month(@RequestParam(required = false) String month,
-            @RequestParam(required = false) String cursor, HttpServletRequest httpRequest) {
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size,
+            HttpServletRequest httpRequest) {
         YearMonth yearMonth = DateTexts.parseMonth(month);
         if (yearMonth == null) {
             return badRequest("month 는 2026-12 같은 모양이어야 합니다.");
         }
+        if (cursor != null && (page != null || size != null)) {
+            return badRequest("증분 조회(cursor)와 페이지 나누기는 함께 쓸 수 없습니다.");
+        }
         Long userId = LoginSession.getUserId(httpRequest);
-        var data = calendarService.month(userId, yearMonth);
-        return ResponseEntity.ok(cursor == null ? data : sync.changes(userId, yearMonth, cursor, data));
+        try {
+            var data = calendarService.month(userId, yearMonth, page, size);
+            return ResponseEntity.ok(cursor == null ? data : sync.changes(userId, yearMonth, cursor, data));
+        } catch (CalendarRuleException e) {
+            return ResponseEntity.status(e.getStatus()).body(new MessageResponse(e.getMessage()));
+        }
     }
 
     @PutMapping("/api/day-labels/{date}")

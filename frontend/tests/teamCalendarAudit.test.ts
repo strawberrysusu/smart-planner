@@ -52,6 +52,46 @@ after(async () => { await vite.close(); await win.happyDOM.close() })
 const search = () => click(find('header button[aria-label="일정 및 할 일 검색"]'))
 const waitResults = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 270)) })
 const mine = () => find('main button[aria-pressed]', '내 일정')
+test('팀 라벨은 회원이 달라도 같은 이름이면 하나만 보이고 함께 켜고 끈다', async () => {
+  const date = '2026-12-15'
+  win.history.replaceState(null, '', `/calendar?month=2026-12&selected=${date}`)
+  const members = [
+    { userId: me.id, nickname: me.nickname, labels: [{ id: 11, name: '스터디', color: 'green' }],
+      dayLabels: [{ date, labelId: 11 }],
+      schedules: [{ id: 1, date, startTime: '09:00', endTime: '10:00', title: '내 스터디', privateToMe: false }] },
+    { userId: 3, nickname: '팀원', labels: [{ id: 21, name: '스터디', color: 'green' }],
+      dayLabels: [{ date, labelId: 21 }],
+      schedules: [{ id: 2, date, startTime: '11:00', endTime: '12:00', title: '팀원 스터디', privateToMe: false }] },
+  ]
+  globalThis.fetch = async input => {
+    const url = new URL(String(input), win.location.href)
+    const month = url.searchParams.get('month')
+    if (url.pathname === '/api/teams/me') {
+      return Response.json({ team: { id: 1, name: '예시팀', members: members.map(m => ({ id: m.userId, nickname: m.nickname })) } })
+    }
+    if (url.pathname === '/api/calendar') return Response.json({ month, labels: [], dayLabels: [], schedules: [] })
+    if (url.pathname === '/api/teams/calendar') return Response.json({ teamId: 1, teamName: '예시팀', month, members })
+    return new Response(null, { status: 404 })
+  }
+  root = createRoot(doc.body.appendChild(doc.createElement('div')))
+  await act(async () => root.render(createElement(PlannerApp, { me, onLogout() {}, onMeChange() {} })))
+  await click(find('button[aria-pressed]', '팀 달력'))
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+  const section = () => doc.querySelector<HTMLElement>('section[aria-label="팀 라벨"]')!
+  const study = () => [...section().querySelectorAll<HTMLElement>('button')].filter(button => button.textContent?.includes('스터디'))
+  assert.equal(study().length, 1)
+  assert.equal(study()[0].getAttribute('aria-pressed'), 'true')
+  assert.ok(doc.body.textContent?.includes('내 스터디'))
+  assert.ok(doc.body.textContent?.includes('팀원 스터디'))
+  await click(study()[0])
+  assert.equal(study()[0].getAttribute('aria-pressed'), 'false')
+  assert.ok(!doc.body.textContent?.includes('내 스터디'))
+  assert.ok(!doc.body.textContent?.includes('팀원 스터디'))
+  await click(study()[0])
+  assert.ok(doc.body.textContent?.includes('내 스터디'))
+  assert.ok(doc.body.textContent?.includes('팀원 스터디'))
+})
+
 test('팀 전체 기간 검색은 필터를 바꾸지 않고 고른 일정만 표시한다', async () => {
   await render()
   await click(mine())

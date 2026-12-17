@@ -17,6 +17,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     List<Task> findByUserIdOrderByIdAsc(Long userId);
 
+    List<Task> findByUserIdOrderByIdAsc(Long userId, Pageable pageable);
+
     Optional<Task> findByUserIdAndClientKey(Long userId, String clientKey);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
