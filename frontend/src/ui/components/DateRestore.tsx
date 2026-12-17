@@ -2,7 +2,7 @@ import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { api, getCurrentUserId } from '../../api'
 import { restoreSchedule } from '../../review/trashUndo'
-import { PhotoContext, usePhoto } from '../../calendarPhoto'
+import { defaultFrame, PhotoContext, usePhoto, usePhotoFrame } from '../../calendarPhoto'
 import { resizePhoto } from '../../resizePhoto'
 import { useSettingsPreferences } from '../../settingsPreferences'
 import './EventQuickMenu.css'
@@ -19,6 +19,12 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
   const [busy, setBusy] = useState(false)
   const photos = useContext(PhotoContext)
   const photo = usePhoto()
+  const frame = usePhotoFrame()
+  async function adjust(next: typeof frame) {
+    try { await photos?.saveFrame(next) } catch {
+      setNotice(tr('배경을 저장하지 못했어요. 저장 공간과 권한을 확인해 주세요.'))
+    }
+  }
   const { preferences, update } = useSettingsPreferences()
   const changeButton = useRef<HTMLButtonElement>(null)
   const picker = useRef<HTMLInputElement>(null)
@@ -156,9 +162,26 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
           <button type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => changePhoto(null)}>
             <span className="material-symbols-outlined" aria-hidden="true">delete</span>{tr('배경 이미지 해제')}
           </button>
-          <label className="event-quick-item flex-wrap">{tr('투명도')} {100 - preferences.photoShade}%
-            <input aria-label={tr('투명도')} aria-valuetext={`${100 - preferences.photoShade}%`} className="w-full min-w-0" type="range" min="0" max="100" value={100 - preferences.photoShade} onChange={e => update('photoShade', 100 - e.target.valueAsNumber)} />
-          </label>
+          {([
+            ['shade', tr('투명도'), 100 - preferences.photoShade],
+            ['zoom', tr('사진 확대'), frame.zoom],
+            ['x', tr('가로 위치'), frame.x],
+            ['y', tr('세로 위치'), frame.y],
+          ] as const).map(([key, label, value]) => (
+            <label key={key} className="event-quick-item flex-wrap justify-between gap-y-0!">
+              {label}<span className="tabular-nums">{value}%</span>
+              <input type="range" aria-label={label} aria-valuetext={`${value}%`} className="h-7 w-full min-w-0"
+                min={key === 'zoom' ? 100 : 0} max={key === 'zoom' ? 250 : 100} value={value} disabled={busy}
+                onChange={e => {
+                  const v = e.target.valueAsNumber
+                  if (key === 'shade') update('photoShade', 100 - v)
+                  else void adjust({ ...frame, [key]: v })
+                }} />
+            </label>
+          ))}
+          <button type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => adjust(defaultFrame)}>
+            <span className="material-symbols-outlined" aria-hidden="true">restore</span>{tr('원래대로')}
+          </button>
         </>}
       </>}
     </div>, document.body)}
