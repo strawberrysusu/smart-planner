@@ -122,19 +122,27 @@
 .login-preview .lp-grid [data-tone='blue'] { color: #1d4ed8; }
 .lp-preview-month { font-size: 1rem; color: var(--color-light-on-surface); }
 .lp-nav { padding-bottom: 8px; }
+.dark .lp-nav > div > :is(h1, div) > button { color: var(--lp-green); }
+.dark .lp-nav > div button:hover { background: #def3e9; color: var(--lp-green); }
 .lp-nav > div { justify-content: space-between; gap: 2px; flex-wrap: wrap; }
 .lp-nav > div > button { padding-inline: 10px; font-size: 13px; }
 .lp-nav > div > div { gap: 0; }
+.lp-nav > div > div button { width: 36px; height: 36px; }
+.login-preview .lp-nav > div button:focus-visible { outline-color: var(--lp-green); }
 .lp-nav h1 { margin: 0; font-size: 16px; line-height: 1.3; }
-.lp-nav h1 button { padding-inline: 2px; gap: 2px; }
+.lp-nav h1 button { padding-inline: 2px; gap: 2px; min-height: 40px; }
 .lp-preview-month > :last-child { border: 1px solid var(--color-light-outline-variant); border-radius: 12px; overflow: hidden; }
 .lp-preview-month .month-week { --month-heading: 30px; --month-lanes: 1; --month-slot: 26px; min-height: 62px; }
 .lp-preview-month .month-week:has(.month-single + .month-single) { --month-lanes: 2; }
 .lp-preview-month .month-week:last-child .month-cell { border-bottom-width: 0; }
 .lp-preview-month[data-lunar='true'] .month-week { --month-heading: 46px; }
 .lp-preview-month .month-cell :focus-visible { outline-offset: -2px; }
+.dark .lp-preview-month .month-cell:has([data-outside-month]) { opacity: .75; }
+.dark .lp-preview-month .month-cell :focus-visible { outline-color: white; outline-offset: -1px; }
+.lp-preview-month .month-weekdays > div { font-size: min(0.75rem, 15px); }
+.lp-preview-month .month-cell > :first-child { padding: 4px 0 0; }
 .lp-preview-month .month-cell > :first-child > div { justify-content: center; }
-.lp-preview-month .month-cell button[aria-pressed] { font-size: 13px; }
+.lp-preview-month .month-cell > :first-child button { width: 24px; height: 24px; font-size: 13px; }
 .lp-preview-month .month-cell span.kr-red-date:not(.month-lunar) { display: none; }
 .lp-preview-month .month-entries { margin-inline: 1px; }
 .lp-preview-month .month-single button { justify-content: center; padding: 0; font-size: 12px; }

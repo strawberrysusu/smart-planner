@@ -230,6 +230,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           <button
                             type="button"
                             {...quickMenu(ev)}
+                            aria-pressed={preview ? isFocused : undefined}
                             onClick={(e) => {
                               e.stopPropagation();
                               onSelectDate(cell.iso);
@@ -241,7 +242,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                               isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                             }`}
                           >
-                            {preview ? <>{minuteClock(startMinute)}<span className="sr-only">{ev.title}</span></> : <span className="min-w-0 truncate">{ev.title}</span>}
+                            {preview ? <>{minuteClock(startMinute)}<span className="sr-only truncate"> {ev.title}</span></> : <span className="min-w-0 truncate">{ev.title}</span>}
                             {member?.avatarText && (
                               <span className="hidden sm:inline font-mono text-[0.5625rem] opacity-80 shrink-0">
                                 {member.avatarText}

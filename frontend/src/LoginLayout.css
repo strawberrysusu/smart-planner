@@ -10,7 +10,7 @@
   background: #f4f7f6;
 }
 .login-layout .login-preview { grid-area: preview; }
-.login-layout .auth-card { grid-area: login; width: 100%; min-width: 0; margin: 0; }
+.login-layout .auth-card { grid-area: login; width: 100%; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .card.auth-card { padding: 28px 30px 16px; color: #192423; border-color: #dfe7e4; border-radius: 24px; box-shadow: 0 10px 36px #13382909; color-scheme: light; }
 .auth-card h1 { display: flex; justify-content: center; align-items: center; gap: 7px; line-height: 1.2; }
 .login-layout .auth-card h1 { margin: 0 0 8px; }

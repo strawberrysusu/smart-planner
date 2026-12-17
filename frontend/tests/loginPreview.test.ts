@@ -223,3 +223,16 @@ test('좁은 미리보기에서도 두 시간 칩을 각각 선택하면 해당 
     await act(async () => win.happyDOM.setInnerWidth(width))
   }
 })
+
+test('시간 칩은 한 번에 하나만 선택되고 날짜를 다시 누르면 선택이 해제된다', async () => {
+  const cell = doc.querySelector(`[data-restore-date="${todayKey()}"]`)!
+  const chips = [...cell.querySelectorAll<import('happy-dom').HTMLButtonElement>('.month-single button')]
+  const pressed = () => chips.map(chip => chip.getAttribute('aria-pressed'))
+  assert.deepEqual(pressed(), ['false', 'false'])
+  await act(async () => chips[0].click())
+  assert.deepEqual(pressed(), ['true', 'false'])
+  await act(async () => chips[1].click())
+  assert.deepEqual(pressed(), ['false', 'true'])
+  await act(async () => button('오늘').click())
+  assert.deepEqual(pressed(), ['false', 'false'])
+})
