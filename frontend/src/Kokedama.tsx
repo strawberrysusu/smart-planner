@@ -23,6 +23,8 @@ const SEATS: Partial<Record<AccessoryItem, number>> = {
   RIBBON_POT: 86, STAR_ROCK: 104, STAR_BARREL: 104,
 }
 const STAND_SEAT = 64
+// 받침과 접시는 화분보다 작게 그려요
+const STAND_SIZE = 0.8
 // 받침이나 화분에 앉으면 전체가 커져서 모두 이만큼 줄여 그려요
 const SEATED = 0.8
 
@@ -184,14 +186,15 @@ function Kokedama({ stage, color, accessories, flower, label }: Props) {
   const beside = accessories.filter((item) => BESIDE.includes(item))
   const pot = base !== undefined && base in SEATS
   // 화분에는 이끼풀의 발이 잠길 만큼 안으로 넣고, 받침에는 윗면에 올려요
-  const lift = base === undefined ? 0 : (SEATS[base] ?? STAND_SEAT) * layout.base - (pot ? 15 : 3) * layout.base
+  const baseSize = layout.base * (pot ? 1 : STAND_SIZE)
+  const lift = base === undefined ? 0 : ((SEATS[base] ?? STAND_SEAT) - (pot ? 15 : 3)) * baseSize
   const size = base === undefined ? 1 : SEATED
-  const besideX = base === undefined ? layout.beside[0] : 100 * layout.base * SEATED + 12
+  const besideX = base === undefined ? layout.beside[0] : 100 * baseSize * SEATED + 12
   // 키가 큰 꽃은 원래 그림보다 높이 올라가서, 잘리지 않게 위쪽을 더 남겨요
   const bodyTop = flower ? Math.max(layout.top, Math.ceil(600 * flowerScale(layout) - layout.head)) : layout.top
   const top = Math.ceil((bodyTop + lift) * size)
   const half = Math.max(190, beside.length > 0 ? Math.ceil(besideX + 105 * layout.beside[1]) : 0)
-  const shadow = base === undefined ? layout.shadow : 95 * layout.base
+  const shadow = base === undefined ? layout.shadow : 95 * baseSize
   const character = (
     <>
       {flower ? (
@@ -217,9 +220,9 @@ function Kokedama({ stage, color, accessories, flower, label }: Props) {
     <svg viewBox={`${-half} ${-top} ${half * 2} ${top + 46}`} role="img" aria-label={label}>
       <g transform={`scale(${size})`}>
         <ellipse cy="-2" rx={shadow} ry={shadow * 0.12} fill="#4c5a3c" opacity=".18" />
-        {base && <g transform={`scale(${layout.base})`}><Goods item={base} side={pot ? '-back' : ''} /></g>}
+        {base && <g transform={`scale(${baseSize})`}><Goods item={base} side={pot ? '-back' : ''} /></g>}
         <g transform={`translate(0 ${-lift})`}>{character}</g>
-        {pot && <g transform={`scale(${layout.base})`}><Goods item={base} side="-front" /></g>}
+        {pot && <g transform={`scale(${baseSize})`}><Goods item={base} side="-front" /></g>}
       </g>
       {/* 하나면 오른쪽에, 둘이면 왼쪽과 오른쪽에 놓아요 */}
       {beside.slice(0, 2).map((item, i) => (
