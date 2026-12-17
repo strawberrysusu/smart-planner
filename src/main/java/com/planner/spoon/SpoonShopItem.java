@@ -48,6 +48,7 @@ public enum SpoonShopItem {
     CAT(50, Slot.FLOOR),
     RABBIT(50, Slot.FLOOR),
     PANDA(50, Slot.FLOOR),
+    PIG(50, Slot.FLOOR),
     WINDMILL(50, Slot.FLOOR),
     CROWN(50, Slot.FLOOR),
     CRYSTAL(50, Slot.FLOOR),

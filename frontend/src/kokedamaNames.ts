@@ -16,7 +16,7 @@ export const ACCESSORY_NAMES: Record<AccessoryItem, string> = {
   ROCK: '이끼 바위', STUMP: '그루터기', SIGN: '새싹 표지판', FENCE: '울타리', BOW: '리본 꽂이', STAR: '별 꽂이', MOON: '달 꽂이',
   CLOUD: '구름 꽂이', LANTERN: '랜턴', STREET_LAMP: '가로등', WATERING_CAN: '물뿌리개', BEE: '꿀벌', LADYBUG: '무당벌레',
   BUTTERFLY: '나비', CHICK: '병아리', FROG: '개구리', FLOWER_HAT: '꽃 모자', PARTY_HAT: '고깔모자', PARASOL: '양산',
-  CAT: '자는 고양이', RABBIT: '토끼', PANDA: '판다', WINDMILL: '풍차', CROWN: '왕관', CRYSTAL: '보석 수정',
+  CAT: '자는 고양이', RABBIT: '토끼', PANDA: '판다', PIG: '돼지', WINDMILL: '풍차', CROWN: '왕관', CRYSTAL: '보석 수정',
   SPROUT_PLATE: '새싹 접시', FLOWER_STAND: '꽃 받침', CLOVER_STAND: '클로버 받침', CAT_STAND: '고양이 받침',
   STUMP_POT: '그루터기 화분', TEA_BOWL: '찻그릇', BASKET: '바구니', ROCK_POT: '바위 화분', TEACUP: '찻잔',
   WOODEN_BOX: '나무 상자', WATERING_POT: '물뿌리개 화분', STONE_POT: '돌 화분', FISHBOWL: '어항', MUSHROOM_POT: '버섯 나무통',
@@ -41,7 +41,7 @@ export const BESIDE: AccessoryItem[] = [
   'MUSHROOM', 'HOUSE',
   'ROCK', 'STUMP', 'SIGN', 'FENCE', 'BOW', 'STAR', 'MOON', 'CLOUD', 'LANTERN', 'STREET_LAMP',
   'WATERING_CAN', 'BEE', 'LADYBUG', 'BUTTERFLY', 'CHICK', 'FROG', 'FLOWER_HAT', 'PARTY_HAT', 'PARASOL',
-  'CAT', 'RABBIT', 'PANDA', 'WINDMILL', 'CROWN', 'CRYSTAL',
+  'CAT', 'RABBIT', 'PANDA', 'PIG', 'WINDMILL', 'CROWN', 'CRYSTAL',
 ]
 export const DECOR: AccessoryItem[] = ['RIBBON', 'BELL', 'LIGHTS', ...BESIDE]
 export const STANDS: AccessoryItem[] = ['WOOD_STAND', 'SPROUT_PLATE', 'FLOWER_STAND', 'CLOVER_STAND', 'CAT_STAND']

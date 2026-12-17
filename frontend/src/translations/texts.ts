@@ -1809,6 +1809,7 @@ export const TEXTS: Record<string, Translation> = {
   '자는 고양이': ['Sleeping cat', '眠る猫'],
   '토끼': ['Rabbit', 'うさぎ'],
   '판다': ['Panda', 'パンダ'],
+  '돼지': ['Pig', 'ぶた'],
   '풍차': ['Windmill', '風車'],
   '왕관': ['Crown', '王冠'],
   '보석 수정': ['Crystal', '水晶'],

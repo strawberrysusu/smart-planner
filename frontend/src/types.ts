@@ -57,7 +57,7 @@ export type AccessoryItem =
   // 옆에 놓는 장식
   | 'ROCK' | 'STUMP' | 'SIGN' | 'FENCE' | 'BOW' | 'STAR' | 'MOON' | 'CLOUD' | 'LANTERN' | 'STREET_LAMP'
   | 'WATERING_CAN' | 'BEE' | 'LADYBUG' | 'BUTTERFLY' | 'CHICK' | 'FROG' | 'FLOWER_HAT' | 'PARTY_HAT'
-  | 'PARASOL' | 'CAT' | 'RABBIT' | 'PANDA' | 'WINDMILL' | 'CROWN' | 'CRYSTAL'
+  | 'PARASOL' | 'CAT' | 'RABBIT' | 'PANDA' | 'PIG' | 'WINDMILL' | 'CROWN' | 'CRYSTAL'
   // 받침
   | 'SPROUT_PLATE' | 'FLOWER_STAND' | 'CLOVER_STAND' | 'CAT_STAND'
   // 화분
