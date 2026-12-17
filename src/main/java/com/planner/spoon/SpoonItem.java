@@ -67,6 +67,10 @@ public class SpoonItem {
         return kind.name().equals(item);
     }
 
+    public SpoonShopItem.Slot slot() {
+        return SpoonShopItem.valueOf(item).slot();
+    }
+
     public boolean isUsed() {
         return usedAt != null;
     }

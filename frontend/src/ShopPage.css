@@ -144,6 +144,7 @@
 .shop-tabs [data-tab='ALL'] { --tab: #7d6539; }
 .shop-tabs [data-tab='WATER'] { --tab: #2b5b78; }
 .shop-tabs [data-tab='NUTRIENT'] { --tab: #4e6651; }
+.shop-tabs [data-tab='GLASSES'] { --tab: #3b6467; }
 .shop-tabs [data-tab='FURNITURE'] { --tab: #784436; }
 .shop-tabs [data-tab='DECOR'] { --tab: #4c446e; }
 
@@ -275,14 +276,18 @@
   filter: saturate(0.78) drop-shadow(1.5px 0 #fbf8f2) drop-shadow(-1.5px 0 #fbf8f2) drop-shadow(0 1.5px #fbf8f2) drop-shadow(0 -1.5px #fbf8f2);
 }
 
+/* 따로 정하지 않은 물건은 붙은 차례대로 바탕색을 돌려 써요 */
+.shop-card:nth-child(6n + 1) { --photo: #2b5b78; }
+.shop-card:nth-child(6n + 2) { --photo: #4c446e; }
+.shop-card:nth-child(6n + 3) { --photo: #784436; }
+.shop-card:nth-child(6n + 4) { --photo: #7d6539; }
+.shop-card:nth-child(6n + 5) { --photo: #3b6467; }
+.shop-card:nth-child(6n) { --photo: #57425c; }
 .shop-card[data-item='WATER'] { --photo: #2b5b78; }
 .shop-card[data-item='NUTRIENT'] { --photo: #784436; }
 .shop-card[data-item='RIBBON'] { --photo: #3b6467; }
-.shop-card[data-item='WOOD_STAND'] { --photo: #4c446e; }
-.shop-card[data-item='MUSHROOM'] { --photo: #4e6651; }
 .shop-card[data-item='BELL'] { --photo: #4c446e; }
 .shop-card[data-item='LIGHTS'] { --photo: #2b5b78; }
-.shop-card[data-item='HOUSE'] { --photo: #7d6539; }
 
 /* 전구의 은은한 빛은 테두리를 두르면 뿌옇게 보여서 그대로 둬요 */
 .shop-card[data-item='LIGHTS'] .shop-photo > svg {
@@ -360,6 +365,39 @@
 .feature-shell .shop-ask .btn-secondary {
   color: var(--ink);
   border-color: var(--ink);
+}
+
+/* ---------- 책장 넘기기: 표지 아래쪽 가운데 ---------- */
+
+.shop-turn {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #fbf8f2;
+}
+
+.shop-turn button {
+  min-width: 92px;
+  min-height: 44px;
+  padding: 0 16px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: 9999px;
+}
+
+.shop-turn button:hover:enabled {
+  background: #e9dfca;
+}
+
+.shop-turn button:disabled {
+  opacity: 0.45;
 }
 
 /* ---------- 오른쪽 설명 ---------- */
@@ -517,6 +555,18 @@
   .shop-card::before,
   .shop-storage-panel::before {
     filter: none;
+  }
+}
+
+/* 넓은 화면에서는 한 쪽의 여섯 물건을 세 개씩 두 줄로 붙여서, 책장 넘기기까지 한눈에 보여요 */
+@media (min-width: 1100px) {
+  .shop-cards:not([data-few]) {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 22px 14px;
+  }
+
+  .shop-cards:not([data-few]) .shop-card {
+    padding: 10px 10px 12px;
   }
 }
 

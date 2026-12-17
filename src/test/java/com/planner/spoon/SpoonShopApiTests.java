@@ -101,7 +101,7 @@ class SpoonShopApiTests {
         String json = send(get("/api/spoons/shop"), 200);
 
         assertThat((List<Integer>) JsonPath.<List<Integer>>read(json, "$.products[*].price"))
-                .containsExactly(12, 20, 30, 30, 40, 40, 50, 50);
+                .startsWith(12, 20, 30, 30, 40, 40, 50, 50).hasSize(SpoonShopItem.values().length);
         assertThat(owned(json, "WATER")).isZero();
     }
 
@@ -124,7 +124,7 @@ class SpoonShopApiTests {
         spoons.earn(userId, 11, "a");
 
         assertThat(buy("WATER", "one", 409)).contains("스푼이 1개 모자라요.");
-        buy("ROCK", "one", 400);
+        buy("NOTHING", "one", 400);
         buy("WATER", "띄어 쓰기", 400);
 
         String json = send(get("/api/spoons/shop"), 200);

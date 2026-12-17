@@ -1,5 +1,6 @@
 // 상점 화면이 서버가 준 가격과 개수를 보여 주고, 답을 못 받은 구매를 두 번 보내지 않는지 확인해요.
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
 import { after, test } from 'node:test'
 import { act, createElement } from 'react'
 import { Window, type HTMLButtonElement } from 'happy-dom'
@@ -12,6 +13,7 @@ Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { default: ShopPage } = await vite.ssrLoadModule('/src/ShopPage.tsx')
+const { BESIDE, DECOR, FURNITURE, GLASSES } = await vite.ssrLoadModule('/src/kokedamaNames.ts') as Record<string, string[]>
 const root = createRoot(doc.body.appendChild(doc.createElement('div')))
 after(async () => {
   await act(async () => root.unmount())
@@ -84,4 +86,36 @@ test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 �
   assert.match(doc.querySelector('[aria-labelledby=shop-owned-title]')!.textContent, /물1개/)
   assert.deepEqual(balances, [7])
   assert.equal(water().disabled, true)
+})
+
+test('물건이 많으면 여러 장으로 나누고, 전체에서 누른 물건이 있는 장을 펼친다', async t => {
+  const items = [...DECOR, ...GLASSES]
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    ...shop(19, 0), products: items.map(item => ({ item, price: 30, owned: 0, complete: false })),
+  }))
+  await act(async () => root.render(createElement(ShopPage, { key: 'pages', onBack() {}, onOpenKokedama() {}, onSpoonsChange() {} })))
+  const cards = () => [...doc.querySelectorAll('.shop-card')].map(card => card.getAttribute('data-item'))
+  const turn = (name: string) => [...doc.querySelectorAll<HTMLButtonElement>('.shop-turn button')].find(b => b.textContent === name)!
+  assert.deepEqual(cards(), items.slice(0, 12))
+  assert.equal(turn('이전 장').disabled, true)
+  await act(async () => turn('다음 장').click())
+  assert.deepEqual(cards(), items.slice(12, 24))
+  await act(async () => doc.querySelector<HTMLButtonElement>(`[data-item=${items[20]}] .shop-photo`)!.click())
+  assert.deepEqual(cards(), DECOR.slice(18, 24), '장식의 네 번째 장')
+  assert.match(doc.querySelector('.shop-note')!.textContent, /옆에는 두 개까지/)
+  await act(async () => doc.querySelector<HTMLButtonElement>('[data-tab=GLASSES]')!.click())
+  assert.deepEqual(cards(), GLASSES.slice(0, 6), '책갈피를 바꾸면 첫 장부터 보인다')
+})
+
+// 서버가 파는 물건과 화면의 이름·종류·그림이 어긋나면 상점에 빈 칸이 생겨요.
+test('서버의 모든 액세서리에 종류와 그림이 있다', () => {
+  const server = readFileSync('../src/main/java/com/planner/spoon/SpoonShopItem.java', 'utf8')
+  const sold = [...server.matchAll(/^ {4}([A-Z_]+)\(\d+, Slot\.([A-Z]+)\)/gm)].filter(([, , slot]) => slot !== 'NONE')
+  assert.deepEqual(sold.map(([, item]) => item).sort(), [...GLASSES, ...DECOR, ...FURNITURE].sort())
+  for (const [, item, slot] of sold) {
+    if (slot === 'BODY') continue
+    const list = { FACE: GLASSES, FLOOR: BESIDE, BASE: FURNITURE }[slot]!
+    assert.ok(list.includes(item), `${item}의 자리`)
+    assert.ok(existsSync(`src/assets/goods/${item.toLowerCase().replaceAll('_', '-')}.webp`), item)
+  }
 })

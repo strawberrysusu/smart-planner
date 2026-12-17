@@ -184,6 +184,31 @@ class KokedamaServiceTests {
         return new KokedamaService.Shelved(month, KokedamaStage.RESTING, KokedamaColor.GREEN, List.of());
     }
 
+    // 안경은 새것으로 바뀌고 먼저 것은 보관함으로 돌아간다
+    @Test
+    void aNewPairOfGlassesReplacesTheOldOne() {
+        buy(SpoonShopItem.HEART_GLASSES);
+        buy(SpoonShopItem.STAR_GLASSES);
+        kokedama.attach(userId, SpoonShopItem.HEART_GLASSES, true);
+        assertThat(kokedama.attach(userId, SpoonShopItem.STAR_GLASSES, true).accessories()).containsExactly(
+                new KokedamaService.Accessory(SpoonShopItem.HEART_GLASSES, false),
+                new KokedamaService.Accessory(SpoonShopItem.STAR_GLASSES, true));
+    }
+
+    @Test
+    void onlyTwoDecorationsStandBesideTheKokedama() {
+        for (SpoonShopItem item : List.of(SpoonShopItem.ROCK, SpoonShopItem.MOON, SpoonShopItem.CLOUD)) {
+            buy(item);
+        }
+        kokedama.attach(userId, SpoonShopItem.ROCK, true);
+        kokedama.attach(userId, SpoonShopItem.MOON, true);
+        assertThatThrownBy(() -> kokedama.attach(userId, SpoonShopItem.CLOUD, true)).isInstanceOf(RuleException.class)
+                .hasMessageStartingWith("옆에 놓는 장식은 두 개까지예요.");
+        kokedama.attach(userId, SpoonShopItem.ROCK, false);
+        kokedama.attach(userId, SpoonShopItem.CLOUD, true);
+        assertThat(kokedama.view(userId).accessories()).filteredOn(KokedamaService.Accessory::attached).hasSize(2);
+    }
+
     // 물을 주지 않았어도 액세서리를 달았으면 돌본 달이다
     @Test
     void aMonthWithOnlyAnAccessoryIsNotResting() {

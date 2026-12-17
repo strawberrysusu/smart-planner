@@ -445,6 +445,7 @@ export const SERVER: Record<string, Translation> = {
   '없는 액세서리입니다.': ['That accessory doesn\'t exist.', '存在しないアクセサリーです。'],
   '물이 없어요. 상점에서 먼저 사 주세요.': ['You have no water. Buy some in the shop first.', '水がありません。先にショップで買ってください。'],
   '영양제가 없어요. 상점에서 먼저 사 주세요.': ['You have no plant food. Buy some in the shop first.', '栄養剤がありません。先にショップで買ってください。'],
+  '옆에 놓는 장식은 두 개까지예요. 먼저 하나를 떼어 주세요.': ['You can place up to two decorations beside it. Take one off first.', '横に置く飾りは2個までです。先に1つ外してください。'],
   '아직 사지 않은 액세서리예요.': ['You haven\'t bought this accessory yet.', 'まだ買っていないアクセサリーです。'],
   '\'{0}\' 보상은 {1}~{2}스푼 사이로 정해 주세요.': ['Set the reward for "{0}" between {1} and {2} spoons.', '「{0}」のごほうびは{1}〜{2}スプーンの間で決めてください。'],
 }

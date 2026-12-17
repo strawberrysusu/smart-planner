@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import Kokedama from './Kokedama'
-import { ACCESSORY_NAMES, describe, DECOR, FURNITURE } from './kokedamaNames'
+import { ACCESSORY_NAMES, describe, DECOR, FURNITURE, GLASSES, STANDS } from './kokedamaNames'
 import { pendingRequest, type PendingRequest } from './requestIds'
 import BackLink from './ui/components/BackLink'
 import { MossIcon } from './ui/components/MossIcon'
@@ -15,16 +15,18 @@ import type { AccessoryItem, Shop, ShopItem, SpoonStatus } from './types'
 
 // 아래 글자도 쓰는 자리에서 tr(NAMES[item])처럼 감싸요.
 const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', ...ACCESSORY_NAMES }
-const ABOUT: Record<ShopItem, string> = {
+const ABOUT: Partial<Record<ShopItem, string>> = {
   WATER: '이끼풀에 주는 물 1회분이에요.',
   NUTRIENT: '이끼풀의 색을 바꿔요. 성장에는 영향을 주지 않아요.',
   RIBBON: '이끼풀 머리 위에 다는 분홍 리본이에요.',
-  WOOD_STAND: '이끼풀 아래에 놓는 둥근 나무 받침이에요.',
-  MUSHROOM: '이끼풀 옆에 놓는 빨간 버섯과 작은 주황 버섯이에요.',
   BELL: '이끼풀 목에 거는 빨간 줄과 금색 방울이에요.',
   LIGHTS: '이끼풀 몸에 둘러 감는 알록달록한 전구예요.',
-  HOUSE: '이끼풀 옆에 놓는 빨간 지붕의 집이에요.',
 }
+const about = (item: ShopItem) => ABOUT[item] ?? (
+  GLASSES.includes(item as AccessoryItem) ? '이끼풀 얼굴에 씌우는 안경이에요. 한 번에 하나만 쓸 수 있어요.'
+    : DECOR.includes(item as AccessoryItem) ? '이끼풀 옆에 놓는 장식이에요. 옆에는 두 개까지 놓을 수 있어요.'
+      : STANDS.includes(item as AccessoryItem) ? '이끼풀 아래에 놓는 받침이에요. 받침과 화분 가운데 하나만 쓸 수 있어요.'
+        : '이끼풀을 앉히는 화분이에요. 받침과 화분 가운데 하나만 쓸 수 있어요.')
 const isAccessory = (item: ShopItem): item is AccessoryItem => item in ACCESSORY_NAMES
 
 // 책갈피 순서대로 적은 물건 종류. 새 물건은 여기에도 넣어야 해당 책갈피에 나와요.
@@ -33,9 +35,13 @@ const CATEGORIES: { id: Category; name: string; items: ShopItem[] }[] = [
   { id: 'ALL', name: '전체', items: [] },
   { id: 'WATER', name: '물', items: ['WATER'] },
   { id: 'NUTRIENT', name: '영양제', items: ['NUTRIENT'] },
+  { id: 'GLASSES', name: '안경', items: GLASSES },
   { id: 'FURNITURE', name: '가구', items: FURNITURE },
   { id: 'DECOR', name: '장식', items: DECOR },
 ]
+
+// 책 한 쪽에 붙이는 물건 수. 넘치면 다음 장으로 넘어가요.
+const PER_PAGE = 6
 
 type Props = {
   onBack: () => void
@@ -47,6 +53,7 @@ type Props = {
 function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Props) {
   const [shop, setShop] = useState<Shop | null>(null)
   const [category, setCategory] = useState<Category>('ALL')
+  const [sheet, setSheet] = useState(0) // 펼친 장. 0이 첫 장이에요
   const [picked, setPicked] = useState<ShopItem | null>(null) // 설명을 보고 있는 물건
   const [storageOpen, setStorageOpen] = useState(false)
   const storage = useRef<HTMLDivElement>(null)
@@ -90,8 +97,15 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
     }
   }, [storageOpen])
 
+  const products = shop?.products ?? []
+  const itemsOf = (id: Category) => id === 'ALL' ? products
+    : products.filter(({ item }) => CATEGORIES.find((each) => each.id === id)!.items.includes(item))
+
   function openCategory(next: Category, item: ShopItem | null = null) {
     setCategory(next)
+    // 고른 물건이 붙어 있는 장을 펼쳐요
+    const at = item === null ? 0 : itemsOf(next).findIndex((product) => product.item === item)
+    setSheet(Math.max(0, Math.floor(at / PER_PAGE)))
     setPicked(item)
     setAsking(null)
   }
@@ -116,15 +130,23 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
     setStatus(tr('{0} 1개를 보관함에 넣었어요.', name))
   }
 
-  const products = shop?.products ?? []
   const owned = products.filter((product) => product.owned > 0)
-  const chosen = CATEGORIES.find(({ id }) => id === category)!
-  const shown = category === 'ALL' ? products : products.filter(({ item }) => chosen.items.includes(item))
+  const items = itemsOf(category)
+  // '전체'는 두 쪽에 물건을 붙이니 한 장에 두 배로 들어가요
+  const perSheet = category === 'ALL' ? PER_PAGE * 2 : PER_PAGE
+  const sheets = Math.ceil(items.length / perSheet)
+  const shown = items.slice(sheet * perSheet, (sheet + 1) * perSheet)
   const ownedCount = owned.reduce((sum, product) => sum + product.owned, 0)
   // 물과 영양제처럼 물건이 하나뿐인 종류는 누르지 않아도 설명을 보여 줘요.
-  const detail = shown.length === 1 ? shown[0].item : picked
+  const detail = items.length === 1 ? items[0].item : picked
   // '전체'는 두 쪽에 나눠 붙이고, 종류를 고르면 왼쪽에 물건, 오른쪽에 고른 물건의 설명을 적어요.
-  const half = Math.ceil(shown.length / 2)
+  const half = sheets > 1 ? PER_PAGE : Math.ceil(shown.length / 2)
+
+  function turn(step: number) {
+    setSheet(sheet + step)
+    setPicked(null)
+    setAsking(null)
+  }
 
   const card = ({ item, price, owned: count, complete }: Shop['products'][number]) => {
     const name = tr(NAMES[item])
@@ -261,7 +283,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
             </div>
             <div className="shop-cover">
               <div className="shop-page">
-                <ul className={category === 'ALL' ? 'shop-cards shop-cards-all' : 'shop-cards'} data-few={shown.length === 1 ? '' : undefined}>
+                <ul className={category === 'ALL' ? 'shop-cards shop-cards-all' : 'shop-cards'} data-few={items.length === 1 ? '' : undefined}>
                   {(category === 'ALL' ? shown.slice(0, half) : shown).map(card)}
                 </ul>
               </div>
@@ -271,7 +293,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
                     {detail === null ? <p className="shop-hint">{tr('물건을 누르면 설명이 나와요.')}</p> : (
                       <>
                         <h2>{tr(NAMES[detail])}</h2>
-                        <p>{tr(ABOUT[detail])}</p>
+                        <p>{tr(about(detail))}</p>
                         {isAccessory(detail) && (
                           <figure>
                             <Kokedama stage="MIDDLE" color="GREEN" accessories={[detail]} label={describe('MIDDLE', 'GREEN', [detail])} />
@@ -283,6 +305,13 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
                   </div>
                 )}
               </div>
+              {sheets > 1 && (
+                <div className="shop-turn" role="group" aria-label={tr('책장 넘기기')}>
+                  <button type="button" disabled={sheet === 0} onClick={() => turn(-1)}>{tr('이전 장')}</button>
+                  <span aria-live="polite">{sheet + 1} / {sheets}</span>
+                  <button type="button" disabled={sheet === sheets - 1} onClick={() => turn(1)}>{tr('다음 장')}</button>
+                </div>
+              )}
             </div>
           </section>
 

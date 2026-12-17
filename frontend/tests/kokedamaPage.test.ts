@@ -48,7 +48,7 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   assert.equal(shelf.querySelector('svg')!.getAttribute('aria-label'), '후기 단계, 청록 색 이끼풀, 작은 집 장식')
   assert.equal(shelf.querySelectorAll('svg')[1].getAttribute('aria-label'), '초기 단계, 분홍 색 이끼풀, 장미')
   assert.equal(shelf.querySelectorAll('svg')[1].querySelectorAll('image').length, 3, '꽃은 몸 뒤와 앞에 한 장씩 놓인다')
-  assert.equal(shelf.querySelectorAll('svg')[0].querySelectorAll('image').length, 1, '꽃이 없으면 원래 그림 그대로다')
+  assert.equal(shelf.querySelectorAll('svg')[0].querySelectorAll('image').length, 2, '꽃이 없으면 몸과 옆에 놓은 집만 그린다')
   assert.equal(shelf.querySelectorAll('svg')[2].getAttribute('aria-label'), '아무것도 하지 않은 달의 잠든 이끼풀')
   await click(b => b.getAttribute('aria-label') === '2026년 11월, 후기 단계, 청록 색 이끼풀, 작은 집 장식 크게 보기')
   assert.equal(shelf.querySelector('h2')!.textContent, '2026년 11월')

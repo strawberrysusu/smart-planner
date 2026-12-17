@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
-import { ACCESSORY_NAMES, COLOR_NAMES, DECOR, FURNITURE, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
+import { ACCESSORY_NAMES, COLOR_NAMES, DECOR, FURNITURE, GLASSES, MOSS, STAGE_NAMES, describe } from './kokedamaNames'
 import { ShelfPicture, StorePicture } from './shopPictures'
 import BackLink from './ui/components/BackLink'
 import { tr } from './i18n'
@@ -173,8 +173,8 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                 <p className="sub small">{tr('아직 산 액세서리가 없어요.')}</p>
               ) : (
                 <>
-                  <p className="sub small">{tr('누르면 달고, 다시 누르면 떼요. 여러 개를 함께 달 수 있어요.')}</p>
-                  {[{ name: '장식', items: DECOR }, { name: '가구', items: FURNITURE }].map(({ name, items }) => {
+                  <p className="sub small">{tr('누르면 달고, 다시 누르면 떼요. 안경은 하나, 받침과 화분도 하나, 옆에 놓는 장식은 두 개까지예요.')}</p>
+                  {[{ name: '안경', items: GLASSES }, { name: '장식', items: DECOR }, { name: '가구', items: FURNITURE }].map(({ name, items }) => {
                     const mine = view.accessories.filter(({ item }) => items.includes(item))
                     return mine.length > 0 && (
                       <div key={name} role="group" aria-labelledby={`kokedama-${name}`}>

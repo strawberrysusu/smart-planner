@@ -49,7 +49,21 @@ export type SpoonStatus = {
 }
 
 // 상점에서 파는 물건의 이름표. 서버의 SpoonShopItem 과 같아요
-export type AccessoryItem = 'RIBBON' | 'WOOD_STAND' | 'MUSHROOM' | 'BELL' | 'LIGHTS' | 'HOUSE'
+export type AccessoryItem =
+  | 'RIBBON' | 'WOOD_STAND' | 'MUSHROOM' | 'BELL' | 'LIGHTS' | 'HOUSE'
+  // 안경
+  | 'HEART_GLASSES' | 'STAR_GLASSES' | 'PINK_GLASSES' | 'DAISY_GLASSES' | 'BLUE_GLASSES' | 'OVAL_GLASSES'
+  | 'BOW_GLASSES' | 'PIXEL_GLASSES' | 'CAT_GLASSES' | 'GOGGLES'
+  // 옆에 놓는 장식
+  | 'ROCK' | 'STUMP' | 'SIGN' | 'FENCE' | 'BOW' | 'STAR' | 'MOON' | 'CLOUD' | 'LANTERN' | 'STREET_LAMP'
+  | 'WATERING_CAN' | 'BEE' | 'LADYBUG' | 'BUTTERFLY' | 'CHICK' | 'FROG' | 'FLOWER_HAT' | 'PARTY_HAT'
+  | 'PARASOL' | 'CAT' | 'RABBIT' | 'PANDA' | 'WINDMILL' | 'CROWN' | 'CRYSTAL'
+  // 받침
+  | 'SPROUT_PLATE' | 'FLOWER_STAND' | 'CLOVER_STAND' | 'CAT_STAND'
+  // 화분
+  | 'STUMP_POT' | 'TEA_BOWL' | 'BASKET' | 'ROCK_POT' | 'TEACUP' | 'WOODEN_BOX' | 'WATERING_POT'
+  | 'STONE_POT' | 'FISHBOWL' | 'MUSHROOM_POT' | 'CAT_POT' | 'GLASS_BALL' | 'CAULDRON' | 'RIBBON_POT'
+  | 'STAR_ROCK' | 'STAR_BARREL'
 export type ShopItem = 'WATER' | 'NUTRIENT' | AccessoryItem
 
 export type Shop = {

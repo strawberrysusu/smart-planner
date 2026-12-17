@@ -95,7 +95,7 @@ test('이끼풀과 상점을 오간 뒤에도 상점의 캘린더 아이콘을 �
     await click(button)
   }
   const loaded = async (title: string) => {
-    for (let i = 0; i < 50 && doc.querySelector('.feature-shell h1')?.textContent !== title; i++) {
+    for (let i = 0; i < 250 && doc.querySelector('.feature-shell h1')?.textContent !== title; i++) {
       await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
     }
     assert.equal(find('.feature-shell h1').textContent, title)

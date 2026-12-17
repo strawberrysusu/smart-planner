@@ -103,21 +103,35 @@ public class KokedamaService {
         return view(userId, month);
     }
 
-    // 액세서리를 달거나 뗀다. 떼면 보관함으로 돌아가고 이번 달 안에 다시 달 수 있다
+    // 액세서리를 달거나 뗀다. 떼면 보관함으로 돌아가고 이번 달 안에 다시 달 수 있다.
+    // 안경·받침·화분처럼 하나만 두는 자리는 새것으로 바꾸고, 옆에 놓는 장식은 두 개가 차면 먼저 떼도록 알린다
     @Transactional
     public View attach(Long userId, SpoonShopItem accessory, boolean attached) {
         lockUser(userId);
         String month = thisMonth();
-        SpoonItem item = items(userId, month).stream().filter(each -> each.is(accessory)).findFirst()
+        List<SpoonItem> items = items(userId, month);
+        SpoonItem item = items.stream().filter(each -> each.is(accessory)).findFirst()
                 .orElseThrow(() -> new RuleException(HttpStatus.CONFLICT, "아직 사지 않은 액세서리예요."));
         if (item.isUsed() != attached) {
             if (attached) {
+                makeRoom(items, accessory.slot());
                 item.use(LocalDateTime.now(clock));
             } else {
                 item.putBack();
             }
         }
         return view(userId, month);
+    }
+
+    private static void makeRoom(List<SpoonItem> items, SpoonShopItem.Slot slot) {
+        List<SpoonItem> there = items.stream().filter(each -> each.isUsed() && each.slot() == slot).toList();
+        if (there.size() < slot.room()) {
+            return;
+        }
+        if (slot.room() > 1) {
+            throw new RuleException(HttpStatus.CONFLICT, "옆에 놓는 장식은 두 개까지예요. 먼저 하나를 떼어 주세요.");
+        }
+        there.forEach(SpoonItem::putBack);
     }
 
     private View view(Long userId, String month) {

@@ -1,5 +1,7 @@
-// 이끼풀(코케다마) 그림이에요. 캐릭터는 단계와 색마다 준비한 그림 파일이고, 액세서리는 그 위에 SVG로 그려요.
+// 이끼풀(코케다마) 그림이에요. 캐릭터는 단계와 색마다 준비한 그림 파일이고, 머리 리본·방울·전구는 그 위에 SVG로 그려요.
+// 안경과 옆에 놓는 장식, 받침, 화분은 assets/goods의 그림 파일이에요.
 import { useId, type ReactNode } from 'react'
+import { BESIDE, FURNITURE, GLASSES } from './kokedamaNames'
 import type { AccessoryItem, Flower, KokedamaColor, KokedamaStage } from './types'
 
 // 그림 파일 이름은 '단계-색.webp'이고, 잠든 이끼풀만 'resting.webp'예요. 화면에 보이는 그림만 내려받아요.
@@ -7,9 +9,22 @@ const PICTURES = import.meta.glob<string>('./assets/kokedama/*.webp', { eager: t
 // 머리에 올리는 꽃은 몸 뒤에 놓는 그림과 앞에 놓는 그림이 한 쌍이에요.
 const FLOWERS = import.meta.glob<string>('./assets/flowers/*.webp', { eager: true, query: '?url', import: 'default' })
 
+// 화분은 이끼풀 뒤에 놓는 -back과 앞에 놓는 -front가 따로 있어요. 작은 그림도 코드 안에 넣지 않고 파일로 받아요.
+const GOODS = import.meta.glob<string>('./assets/goods/*.webp', { eager: true, query: '?url&no-inline', import: 'default' })
+
 // 좌표는 캐릭터의 가운데가 x=0, 바닥이 y=0이에요. 위로 갈수록 y가 작아져요.
-// 집과 버섯처럼 바닥에 놓는 장식은 모두 빨간 버섯의 밑인 y=0에 바닥을 맞춰요.
-const FLOOR_DECOR_Y = 0
+// assets/goods 그림의 크기와 그 안의 기준점. 안경은 두 눈 사이, 나머지는 바닥의 가운데가 기준이에요.
+const GLASSES_FRAME = { x: -310, y: -300, width: 620, height: 420 }
+const GOODS_FRAME = { x: -120, y: -205, width: 240, height: 225 }
+// 이끼풀이 앉는 높이(assets/goods 그림의 단위). 적지 않은 것은 받침의 높이예요.
+const SEATS: Partial<Record<AccessoryItem, number>> = {
+  STUMP_POT: 72, TEA_BOWL: 84, BASKET: 80, ROCK_POT: 88, TEACUP: 86, WOODEN_BOX: 92, WATERING_POT: 92,
+  STONE_POT: 100, FISHBOWL: 122, MUSHROOM_POT: 96, CAT_POT: 104, GLASS_BALL: 130, CAULDRON: 88,
+  RIBBON_POT: 86, STAR_ROCK: 104, STAR_BARREL: 104,
+}
+const STAND_SEAT = 64
+// 받침이나 화분에 앉으면 전체가 커져서 모두 이만큼 줄여 그려요
+const SEATED = 0.8
 
 type Spot = [x: number, y: number, scale: number]
 // 목줄: 양 끝의 x(좌우 대칭)와 y, 가운데로 처지는 깊이
@@ -21,8 +36,10 @@ type Rope = { from: Point; bend: Point; to: Point; bulbs: number[]; behindHand?:
 type Layout = {
   width: number; height: number; center: number // 그림의 크기와, 그림 안에서 캐릭터 가운데의 x
   top: number // 위쪽에 남길 높이. 단계가 달라도 같은 비율로 그려서 자랄수록 커 보여요
-  shadow: number; stand: number // 그림자와 받침의 반지름. 받침은 집과 버섯까지 올라갈 만큼 넓어요
-  house: Spot; mushroom: Spot; ribbon: Spot
+  shadow: number // 그림자의 반지름
+  base: number // 받침과 화분의 크기
+  beside: [x: number, scale: number] // 옆에 놓는 장식의 자리(오른쪽 기준)와 크기
+  face: Spot; ribbon: Spot // 안경을 씌울 두 눈 사이와 머리 리본
   head: number; flower: number // 꽃을 올릴 머리 꼭대기의 y와 꽃의 크기
   body: string // 원래 그림에서 나무와 새싹을 뺀 몸만의 모양. 꽃을 올릴 때만 써요
   collar: Collar; bell: number; lights: Rope[]; bulb: number
@@ -31,8 +48,8 @@ type Layout = {
 
 const LAYOUTS: Record<KokedamaStage, Layout> = {
   EARLY: {
-    width: 160, height: 165, center: 79, top: 180, shadow: 63, stand: 108,
-    house: [-72, FLOOR_DECOR_Y, 1.1], mushroom: [67, FLOOR_DECOR_Y, 1.1], ribbon: [0, -107, 0.75],
+    width: 160, height: 165, center: 79, top: 180, shadow: 63, base: 1.05,
+    beside: [78, 0.42], face: [0, -55, 0.196], ribbon: [0, -107, 0.75],
     head: -111, flower: 0.66,
     body: 'M-67 12L-67 -58.5L-61 -58.5L-60 -72.8L-56.5 -78.5L-52.5 -80.8L-52 -79.5L-51.5 -87.3L-48 -92.5L-44.5 -94.5L-39.5 -95.8L-37 -100.5L-32.5 -103.5L-30.5 -104L-25.5 -103.5L-22.5 -107L-18 -109.3L-14.5 -109.3L-10.5 -108.3L-7.5 -111L-4.5 -112.5L-4 -110.5L-2.5 -110L-0.5 -110L0.5 -110.8L1 -110L2.5 -111L3 -112.5L5.5 -111.3L8 -108.8L13 -110.3L18.5 -110L21.5 -108.5L25.5 -104L31 -104.3L35.5 -102L38.5 -98.3L40 -94.3L45.5 -93.3L49.5 -89.8L50.5 -87.8L51 -81L54.5 -79L58 -74L58.5 -63.5L60 -60.8L66 -60.8V12Z',
     collar: { x: 20, y: -31, sag: 5 }, bell: 0.6, bulb: 0.55,
@@ -42,8 +59,8 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
     ],
   },
   MIDDLE: {
-    width: 255, height: 296, center: 128, top: 312, shadow: 106, stand: 136,
-    house: [-97, FLOOR_DECOR_Y, 1.3], mushroom: [92, FLOOR_DECOR_Y, 1.3], ribbon: [0, -180, 1.2],
+    width: 255, height: 296, center: 128, top: 312, shadow: 106, base: 1.67,
+    beside: [122, 0.55], face: [-0.8, -94, 0.318], ribbon: [0, -180, 1.2],
     head: -180.5, flower: 1,
     body: 'M-119 12L-119 -76L-113 -76L-110.5 -81.8L-108 -85L-98 -93.3L-97.5 -109.5L-96.5 -112.8L-93.5 -117.5L-89 -121.5L-88.5 -131L-86 -135.5L-82.5 -138.5L-76 -141L-75.5 -148.5L-74 -151.3L-71.5 -153.8L-66.5 -156.3L-59 -156.5L-57.5 -161.5L-53.5 -165.8L-48.5 -167.5L-44 -166.8L-41 -173.3L-37.5 -176.3L-31.5 -178.3L-28 -178.3L-21.5 -176.3L-17.5 -180.8L-12.5 -183L-7 -182L-6 -180.3L0.5 -180.3L4 -178.8L5 -179.3L5.5 -181.3L10.5 -181.8L14.5 -180L18.5 -175.3L26 -178.5L31.5 -178.3L34.5 -176.8L37 -174.3L39.5 -168.5L44.5 -170.3L48.5 -170.3L54 -167.8L57.5 -163.3L58.5 -156.8L65.5 -156L69.5 -153.8L73 -149L73.5 -142L78 -141.3L81.5 -139.5L86.5 -134.5L87.5 -132.3L88 -119.5L93 -117L95.5 -112.5L96 -96L105 -90L109.5 -85.8L111.5 -83L113.5 -78L119.5 -78V12Z',
     collar: { x: 34, y: -62, sag: 6 }, bell: 0.9, bulb: 0.85,
@@ -54,8 +71,8 @@ const LAYOUTS: Record<KokedamaStage, Layout> = {
     ],
   },
   LATE: {
-    width: 345, height: 402, center: 173, top: 416, shadow: 160, stand: 172,
-    house: [-134, FLOOR_DECOR_Y, 1.45], mushroom: [130, FLOOR_DECOR_Y, 1.45], ribbon: [0, -236, 1.6],
+    width: 345, height: 402, center: 173, top: 416, shadow: 160, base: 2.25,
+    beside: [160, 0.68], face: [-0.9, -133.5, 0.39], ribbon: [0, -236, 1.6],
     head: -240, flower: 1.28,
     body: 'M-155 12L-155 -114.8L-149 -114.8L-147.5 -117.8L-147 -130.5L-146 -133.3L-143.5 -136.8L-143 -149.5L-140.5 -153.8L-135 -158L-134.5 -165.3L-131.5 -170.8L-126.5 -174.3L-124 -175L-123.5 -173.8L-123 -181.3L-121.5 -184.5L-118.5 -188L-114 -190.8L-107.5 -192L-105 -197.3L-102 -200L-99.5 -201.3L-93 -202.5L-92.5 -207.5L-90.5 -212.5L-88 -215.5L-84 -218.5L-77.5 -221L-66.5 -220.8L-63.5 -226.8L-60 -230.3L-56 -232.3L-54.5 -232.5L-54 -231.3L-53 -231.3L-47.5 -233.3L-46.5 -236L-45.5 -235.3L-43.5 -236L-38 -235.3L-33 -233L-28 -238L-24 -240.3L-18.5 -242.3L-10 -242L-9 -242.8L-8 -240L-3.5 -238.8L3.5 -234.3L7 -236L8 -238.8L13 -241.3L16.5 -242.3L24 -242.3L31 -239.5L37.5 -232.5L42 -235.3L45 -235.5L46 -233L47 -232.8L50 -232.8L54 -231.5L54.5 -233.3L59 -232.3L65 -228.8L68 -225.3L70 -221.5L71.5 -216.3L79.5 -217L85 -215.3L90 -212L93.5 -207.3L95 -200.8L100.5 -198.5L102.5 -196.5L104.5 -190.8L111 -189.8L115.5 -187.3L118.5 -184.5L120.5 -181L121 -172.8L123.5 -172.3L128.5 -169L130.5 -165.5L131 -159.3L136 -156.3L138.5 -153.3L140.5 -149L141 -138.8L142.5 -137.5L145.5 -132.3L146 -118.5L147.5 -114L153.5 -114V12Z',
     collar: { x: 46, y: -90, sag: 7 }, bell: 1.1, bulb: 1.05,
@@ -83,37 +100,6 @@ const Ribbon = () => (
       </g>
     ))}
     <rect x="-6.5" y="-6.5" width="13" height="14" rx="5.5" fill="#e8647a" />
-  </g>
-)
-
-const Mushroom = () => (
-  <g>
-    <path d="M-10-23C-9-11-13 0-10 0H4C7 0 3-11 4-23z" fill="#fae5c3" />
-    <path d="M-23-17C-23-36-13-40-3-40S17-36 17-17C9-12-15-12-23-17z" fill="#ec6152" />
-    <path d="M-23-17C-23-19-23-21-22-23C-13-17 7-17 16-23C17-21 17-19 17-17C9-12-15-12-23-17z" fill="#d84f43" />
-    {[[-13, -25.5, 3.3], [-2, -33, 3], [7.4, -27, 2.9], [-0.6, -22.4, 1.9]].map(([x, y, r]) => (
-      <circle key={x} cx={x} cy={y} r={r} fill="#fff7ee" />
-    ))}
-    {/* 작은 버섯은 큰 버섯 앞에 서 있어요 */}
-    <path d="M13-15c1 8-1 15 0 15h8c1 0-1-7 0-15z" fill="#fae5c3" />
-    <path d="M7-11C7-22 12-24 17-24S27-22 27-11C23-8 11-8 7-11z" fill="#f2924a" />
-    <path d="M7-11C7-12 7-13.5 7.5-14.5C12-11.5 22-11.5 26.5-14.5C27-13.5 27-12 27-11C23-8 11-8 7-11z" fill="#dd7b36" />
-    <circle cx="20" cy="-18.8" r="1.8" fill="#fff7ee" />
-    <circle cx="22.3" cy="-13.8" r="1.2" fill="#fff7ee" />
-  </g>
-)
-
-const House = () => (
-  <g>
-    <path d="M-18-27L0-42L18-27V-2Q18 0 16 0H-16Q-18 0-18-2z" fill="#fde0b2" />
-    <path d="M-18-6H18V-2Q18 0 16 0H-16Q-18 0-18-2z" fill="#f3cd97" />
-    <path d="M8-52h8v18l-8-7z" fill="#a4573f" />
-    <ellipse cx="12" cy="-52" rx="5" ry="2" fill="#c0705a" />
-    <path d="M-24-24.500Q-26.5-26.5-24-29L-3-47Q0-49.5 3-47L24-29Q26.5-26.5 24-24.500Q22-22.5 19.5-24.500L0-41L-19.5-24.500Q-22-22.5-24-24.500z" fill="#c9674d" />
-    <path d="M-6 0V-11a6 6 0 0 1 12 0V0z" fill="#8d5b3f" />
-    <path d="M-4 0V-11a4 4 0 0 1 8 0V0z" fill="#a87050" />
-    <circle cx="2.3" cy="-6" r="1" fill="#ffd56a" />
-    {[-15.5, 8.5].map((x) => <rect key={x} x={x} y="-20" width="7" height="7.5" rx="2.5" fill="#ffc95e" stroke="#d69a5c" strokeWidth="1.2" />)}
   </g>
 )
 
@@ -155,30 +141,18 @@ const Lights = ({ rope, scale }: { rope: Rope; scale: number }) => (
   </g>
 )
 
-const Stand = ({ radius: r }: { radius: number }) => {
-  const depth = r * 0.13
-  return (
-    <g>
-      <path d={`M${-r * 0.68} 8l-5 ${depth + 9}M${r * 0.68} 8l5 ${depth + 9}`} stroke="#99694a" strokeWidth={5 + r * 0.04} strokeLinecap="round" />
-      <ellipse cy="6" rx={r} ry={depth} fill="#a87450" />
-      <ellipse cy="0" rx={r} ry={depth} fill="#d39d6d" />
-      <path
-        d={`M${-r * 0.85} 2Q0 ${depth + 4} ${r * 0.85} 2M${-r * 0.5} ${depth * 0.75}Q0 ${depth + 1} ${r * 0.5} ${depth * 0.75}`}
-        fill="none" stroke="#b27c50" strokeWidth="1.5" opacity=".7"
-      />
-    </g>
-  )
+const Goods = ({ item, side = '' }: { item: AccessoryItem; side?: '' | '-back' | '-front' }) => {
+  const href = GOODS[`./assets/goods/${item.toLowerCase().replaceAll('_', '-')}${side}.webp`]
+  return href ? <image href={href} {...(GLASSES.includes(item) ? GLASSES_FRAME : GOODS_FRAME)} /> : null
 }
 
 const place = ([x, y, scale]: Spot) => `translate(${x} ${y}) scale(${scale})`
 
-// 여러 개를 함께 달아도 얼굴을 가리지 않게 자리를 나눠요. 받침은 캐릭터보다 뒤에 그려요.
+// 여러 개를 함께 달아도 얼굴을 가리지 않게 자리를 나눠요.
 const IN_FRONT: [AccessoryItem, (layout: Layout) => ReactNode][] = [
   ['LIGHTS', ({ lights, bulb }) => lights.filter((rope) => !rope.behindHand).map((rope, i) => <Lights key={i} rope={rope} scale={bulb} />)],
   ['BELL', ({ collar, bell }) => <Bell collar={collar} scale={bell} />],
   ['RIBBON', ({ ribbon }) => <g transform={place(ribbon)}><Ribbon /></g>],
-  ['HOUSE', ({ house }) => <g transform={place(house)}><House /></g>],
-  ['MUSHROOM', ({ mushroom }) => <g transform={place(mushroom)}><Mushroom /></g>],
 ]
 
 type Props = {
@@ -205,12 +179,21 @@ function Kokedama({ stage, color, accessories, flower, label }: Props) {
     href: PICTURES[`./assets/kokedama/${stage}-${color}.webp`.toLowerCase()],
     x: -layout.center, y: 7 - layout.height, width: layout.width, height: layout.height,
   }
-  const onStand = accessories.includes('WOOD_STAND')
+  const glasses = accessories.find((item) => GLASSES.includes(item))
+  const base = accessories.find((item) => FURNITURE.includes(item))
+  const beside = accessories.filter((item) => BESIDE.includes(item))
+  const pot = base !== undefined && base in SEATS
+  // 화분에는 이끼풀의 발이 잠길 만큼 안으로 넣고, 받침에는 윗면에 올려요
+  const lift = base === undefined ? 0 : (SEATS[base] ?? STAND_SEAT) * layout.base - (pot ? 15 : 3) * layout.base
+  const size = base === undefined ? 1 : SEATED
+  const besideX = base === undefined ? layout.beside[0] : 100 * layout.base * SEATED + 12
   // 키가 큰 꽃은 원래 그림보다 높이 올라가서, 잘리지 않게 위쪽을 더 남겨요
-  const top = flower ? Math.max(layout.top, Math.ceil(600 * flowerScale(layout) - layout.head)) : layout.top
-  return (
-    <svg viewBox={`-190 ${-top} 380 ${top + 46}`} role="img" aria-label={label}>
-      {onStand ? <Stand radius={layout.stand} /> : <ellipse cy="-2" rx={layout.shadow} ry={layout.shadow * 0.12} fill="#4c5a3c" opacity=".18" />}
+  const bodyTop = flower ? Math.max(layout.top, Math.ceil(600 * flowerScale(layout) - layout.head)) : layout.top
+  const top = Math.ceil((bodyTop + lift) * size)
+  const half = Math.max(190, beside.length > 0 ? Math.ceil(besideX + 105 * layout.beside[1]) : 0)
+  const shadow = base === undefined ? layout.shadow : 95 * layout.base
+  const character = (
+    <>
       {flower ? (
         <>
           {flowerPicture(flower, 'back', layout)}
@@ -227,6 +210,23 @@ function Kokedama({ stage, color, accessories, flower, label }: Props) {
         </>
       )}
       {IN_FRONT.filter(([item]) => accessories.includes(item)).map(([item, draw]) => <g key={item}>{draw(layout)}</g>)}
+      {glasses && <g transform={place(layout.face)}><Goods item={glasses} /></g>}
+    </>
+  )
+  return (
+    <svg viewBox={`${-half} ${-top} ${half * 2} ${top + 46}`} role="img" aria-label={label}>
+      <g transform={`scale(${size})`}>
+        <ellipse cy="-2" rx={shadow} ry={shadow * 0.12} fill="#4c5a3c" opacity=".18" />
+        {base && <g transform={`scale(${layout.base})`}><Goods item={base} side={pot ? '-back' : ''} /></g>}
+        <g transform={`translate(0 ${-lift})`}>{character}</g>
+        {pot && <g transform={`scale(${layout.base})`}><Goods item={base} side="-front" /></g>}
+      </g>
+      {/* 하나면 오른쪽에, 둘이면 왼쪽과 오른쪽에 놓아요 */}
+      {beside.slice(0, 2).map((item, i) => (
+        <g key={item} transform={place([beside.length === 2 && i === 0 ? -besideX : besideX, 4, layout.beside[1]])}>
+          <Goods item={item} />
+        </g>
+      ))}
     </svg>
   )
 }
@@ -245,17 +245,16 @@ export function RestingKokedama({ label }: { label: string }) {
 }
 
 // 상점과 보관함 목록에 넣는 액세서리 하나의 그림. 옆에 이름이 있으니 장식으로만 둬요.
-const SAMPLES: Record<AccessoryItem, ReactNode> = {
+const SAMPLES: Partial<Record<AccessoryItem, ReactNode>> = {
   RIBBON: <g transform="translate(0 -6)"><Ribbon /></g>,
-  WOOD_STAND: <g transform="translate(0 -6) scale(.66)"><Stand radius={48} /></g>,
-  MUSHROOM: <g transform="translate(-2 22) scale(1.1)"><Mushroom /></g>,
   BELL: <Bell collar={{ x: 24, y: -15, sag: 8 }} scale={1} />,
   LIGHTS: <Lights rope={{ from: [-27, -14], bend: [0, 4], to: [27, -14], bulbs: [0.17, 0.5, 0.83] }} scale={0.85} />,
-  HOUSE: <g transform="translate(0 26)"><House /></g>,
 }
 
 export function AccessoryPicture({ item }: { item: AccessoryItem }) {
-  return <svg viewBox="-34 -34 68 68" aria-hidden="true">{SAMPLES[item]}</svg>
+  // 그림을 칸의 가운데에 맞춰요. 고글은 머리 위에 쓰는 그림이라 다른 안경보다 많이 내려요.
+  const spot: Spot = item === 'GOGGLES' ? [0, 32, 0.13] : GLASSES.includes(item) ? [0, 2, 0.13] : [0, 26, 0.3]
+  return <svg viewBox="-34 -34 68 68" aria-hidden="true">{SAMPLES[item] ?? <g transform={place(spot)}><Goods item={item} /></g>}</svg>
 }
 
 export default Kokedama
