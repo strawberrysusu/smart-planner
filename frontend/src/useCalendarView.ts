@@ -92,7 +92,7 @@ export function useCalendarView({
     if (!personal) return []
     return personal.schedules.map((schedule) => {
       const label = labelOn(choices.labels, choices.dayLabels, schedule.date)
-      return makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`, choices.normalizeLabelId)
+      return makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`, choices.normalizeLabelId, choices.labels)
     })
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, teamMonth, personal, choices, me.id, language])

@@ -218,7 +218,8 @@ public class CalendarController {
     public static ScheduleInput inputOf(ScheduleRequest request, boolean privateToMe) {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
                 DateTexts.parseTime(request.startTime()),
-                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details());
+                endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details(),
+                request.occurrenceLabel());
     }
 
     public static LocalTime endTimeOf(ScheduleRequest request) {

@@ -97,7 +97,8 @@ function LabelSettings({ labels, limit, nameMax, nextSeq, onChange, onStale }: P
       const again = round > 0 ? tr('그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었어요.\n') : ''
       const more = shown.dayCount > 0 ? tr('\n이 라벨을 붙인 날짜 {0}개에서도 라벨이 빠져요.', shown.dayCount) : ''
       const confirmed = await confirmDialog({
-        message: tr('{0}\'{1}\' 라벨을 지울까요?{2}', again, trPreset(shown.name), more),
+        message: tr('{0}\'{1}\' 라벨을 지울까요?{2}', again, trPreset(shown.name), more)
+          + tr('\n이 라벨을 따로 정한 일정은 그 날짜의 라벨을 따라가요. 반복 일정은 그대로예요.'),
         confirmLabel: tr('삭제'),
         cancelLabel: tr('취소'),
         danger: true,

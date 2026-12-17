@@ -40,9 +40,12 @@ export const EventModal: React.FC<EventModalProps> = (props) => props.isOpen
       {...props} initialEvent={props.duplicateFrom ? null : props.initialEvent} />
   : null;
 
-function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId, dayLabels }: EventModalProps) {
+function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId, dayLabels, categories }: EventModalProps) {
   const ev = duplicateFrom ?? initialEvent;
   const date = ev?.date ?? defaultDate;
+  // 일정에 따로 정한 라벨은 복사해요. 지운 라벨은 빼고, 지금 고를 수 있는 라벨만 골라 둬요.
+  const copied = duplicateFrom?.occurrenceLabel;
+  const copiedId = categories.find(c => Number(c.id) > 0 && c.id === String(copied?.labelId))?.id;
   const rawEnd = ev?.sourceEndTime === undefined ? ev?.endTime : ev.sourceEndTime;
   const legacyNight = ev && !ev.isAllDay && rawEnd && rawEnd < ev.startTime;
   return {
@@ -52,15 +55,17 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
     isAllDay: Boolean(ev?.isAllDay),
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
     endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
-    calendarId: initialEvent?.occurrenceLabel?.labelId.toString()
+    calendarId: copiedId ?? initialEvent?.occurrenceLabel?.labelId.toString()
       ?? dayLabels?.find(day => day.date === date)?.labelId.toString()
       ?? (initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none'),
-    other: null as OtherLabel | null,
+    other: (copied?.labelId === -1 ? { customName: copied.customName, customColor: copied.customColor } : null) as OtherLabel | null,
     privateToMe: Boolean(duplicateFrom || initialEvent?.privateToMe),
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
     memoShared: Boolean(initialEvent?.memoShared),
-    dayLabelPicked: false,
+    dayLabelPicked: Boolean(copiedId),
+    // 따로 정한 라벨을 떼고 다시 날짜 라벨을 따라가기로 했는지 기억해요.
+    labelDropped: false,
     address: ev?.address ?? '',
     meetingUrl: ev?.meetingUrl ?? '',
     eventColor: ev?.eventColor ?? '',
@@ -96,14 +101,14 @@ function EventForm(props: EventModalProps) {
   }, [eventAutoComplete, props.personalSchedules]);
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
-  const snapshot = initialEvent?.occurrenceLabel;
+  const snapshot = fields.labelDropped ? null : initialEvent?.occurrenceLabel;
   const day = snapshot ? { ...snapshot, date } : dayLabels?.find(d => d.date === date);
   const calendarId = other ? '-1' : fields.calendarId;
   const invalidOther = other && !OtherLabelEditor.isValid(other);
   const [otherNudge, setOtherNudge] = useState(0);
   const nudgeOther = () => setOtherNudge(count => count + 1);
   const [frequency, setFrequency] = useState<Frequency | ''>('');
-  const recurring = Boolean(frequency || snapshot || (initialEvent && props.isRecurring));
+  const recurring = Boolean(frequency || (initialEvent && props.isRecurring));
   const [until, setUntil] = useState('');
   const weekday = weekdayOf(date);
   const repeat: RepeatDraft | undefined = frequency ? { frequency, until, weekdays: frequency === 'WEEKLY' ? [weekday] : [] } : undefined;
@@ -138,18 +143,26 @@ function EventForm(props: EventModalProps) {
   function changeStartDate(next: string) {
     if (next === date) return;
     const dates = { date: next, ...(endDate === date ? { endDate: next } : {}) };
-    if (recurring && (snapshot || fields.dayLabelPicked)) {
+    // 따로 정한 라벨은 일정의 것이라 날짜를 옮겨도 그대로 가져가요.
+    if (snapshot || fields.dayLabelPicked) {
       change(dates);
       return;
     }
     const nextDay = dayLabels?.find(d => d.date === next);
     const saved = OtherLabelEditor.draft(day);
     const edited = other && (other.customName !== saved.customName || other.customColor !== saved.customColor);
-    const nextOther = other && nextDay?.customName ? OtherLabelEditor.draft(nextDay) : edited ? other : null;
+    const nextOther = edited ? other : other && nextDay?.customName ? OtherLabelEditor.draft(nextDay) : null;
     change({
       ...dates,
-      calendarId: next === original.date ? original.calendarId : nextDay?.labelId.toString() ?? 'none',
+      calendarId: next === original.date && !initialEvent?.occurrenceLabel && !original.dayLabelPicked ? original.calendarId : nextDay?.labelId.toString() ?? 'none',
       dayLabelPicked: false, other: recurring ? other : nextOther,
+    });
+  }
+  // 따로 정한 라벨을 떼면 다시 시작 날짜의 라벨을 따라가요.
+  function dropLabel() {
+    change({
+      calendarId: dayLabels?.find(d => d.date === date)?.labelId.toString() ?? 'none',
+      dayLabelPicked: false, other: null, labelDropped: Boolean(initialEvent?.occurrenceLabel),
     });
   }
   const dirty = batching || Boolean(frequency) || (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
@@ -212,6 +225,7 @@ function EventForm(props: EventModalProps) {
       const ok = await onSave({
         ...details, date, endDate, isAllDay, layer, calendarId, notes: notes.trim(),
         colorLabel: fields.eventColor ? labelTheme(fields.eventColor).colorLabel : dayTheme.colorLabel,
+        ...(fields.labelDropped && !fields.dayLabelPicked && !other && { occurrenceLabel: null }),
         ...(initialEvent && { members: initialEvent.members }),
         spoons: estimateSpoons(layer, startTime, endTime, isAllDay, date, endDate),
         icon: dayColor || selectedCategory ? dayTheme.icon : 'event',
@@ -299,7 +313,7 @@ function EventForm(props: EventModalProps) {
 
             {!batching && <div className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                {tr('날짜 라벨')}
+                {tr('이 일정의 라벨')}
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                 {categories.map((cfg) => {
@@ -312,7 +326,7 @@ function EventForm(props: EventModalProps) {
                       type="button"
                       aria-pressed={active}
                       aria-expanded={isOther ? Boolean(other) : undefined}
-                      onClick={() => change(isOther
+                      onClick={() => active && !isOther && !recurring && (snapshot || fields.dayLabelPicked) ? dropLabel() : change(isOther
                         ? { other: other ?? OtherLabelEditor.draft(day?.labelId === -1 ? day : undefined) }
                         : { calendarId: cfg.id, dayLabelPicked: true, other: null })}
                       className={`min-h-11 px-2.5 py-2 rounded border text-left font-label text-label-sm flex items-center gap-2 transition-colors ${
@@ -329,10 +343,11 @@ function EventForm(props: EventModalProps) {
               </div>
               {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
                 onCancel={() => change({ other: null })}
+                onRemove={!recurring && snapshot?.labelId === -1 ? dropLabel : undefined}
                 nudge={otherNudge} onInvalid={nudgeOther} />}
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {recurring ? tr('반복 일정에 라벨을 선택해도 같은 날 다른 일정의 날짜 라벨은 바뀌지 않아요.')
-                  : tr('같은 날 시작하는 일정들은 날짜 라벨을 함께 써요.')}
+                  : tr('이 일정에만 적용돼요. 같은 날의 다른 일정은 바뀌지 않아요.')}
               </p>
             </div>}
 
@@ -344,10 +359,10 @@ function EventForm(props: EventModalProps) {
               </span>
               <select aria-describedby="event-color-hint" value={fields.eventColor} onChange={e => change({ eventColor: e.target.value })}
                 className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low">
-                <option value="">{tr('날짜 라벨 색상 따르기')}</option>
+                <option value="">{tr('라벨 색상 따르기')}</option>
                 {COLOR_CHOICES.map(c => <option key={c.name} value={c.name}>{tr(c.text)}</option>)}
               </select>
-              <span id="event-color-hint" aria-hidden="true" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('색을 따로 고르면 이 일정은 날짜 라벨 대신 선택한 색으로 보여요.')}</span>
+              <span id="event-color-hint" aria-hidden="true" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('색을 따로 고르면 이 일정은 라벨 대신 선택한 색으로 보여요.')}</span>
             </label>
             {!batching && <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
               <label className="flex flex-col gap-1.5">

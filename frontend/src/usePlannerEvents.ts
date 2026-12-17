@@ -102,7 +102,7 @@ export function usePlannerEvents({
     seriesAttempt.current = null
     const label = labelOn(choices.labels, choices.dayLabels, saved.date)
     beginEditEvent(
-      makeEvent(saved, label, String(me.id), {}, 's-' + id, choices.normalizeLabelId),
+      makeEvent(saved, label, String(me.id), {}, 's-' + id, choices.normalizeLabelId, choices.labels),
       result?.view ?? null,
       saved.revision,
     )
@@ -140,7 +140,8 @@ export function usePlannerEvents({
     const series = existingId ? editingSeries : null
     const range = series ? await askScope(series, false, memoNotice(series.schedule, data.notes ?? '', Boolean(data.memoShared))) : null
     if (series && !range) return null
-    const occurrenceLabel = selectedLabel(dayLabelPicked, data.calendarId, other)
+    // 고른 라벨은 이 일정에만 저장하고 날짜 라벨은 바꾸지 않아요. null은 따로 정한 라벨을 뗐다는 뜻이라 번호 0을 보내요.
+    const occurrenceLabel = data.occurrenceLabel === null ? { labelId: 0 } : selectedLabel(dayLabelPicked, data.calendarId, other)
     const rule = repeat && { ...repeat, occurrenceLabel }
     setBusy(true)
     setLoadError('')
@@ -150,6 +151,7 @@ export function usePlannerEvents({
       title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
       memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
       meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
+      ...(!series && !repeat && { occurrenceLabel }),
     }
     if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat: rule })
     const edit = series && { scope: range, version: series.version, occurrenceLabel, schedule: { ...payload, revision: editingRevision.current } }
@@ -179,20 +181,7 @@ export function usePlannerEvents({
     }
     const saved = result.data
     createAttempt.current = null
-    if ((series || repeat) && occurrenceLabel) rememberLabel(occurrenceLabel.labelId)
-    let labelWarning = ''
-    if (!series && !repeat && dayLabelPicked && data.calendarId && data.calendarId !== 'none') {
-      const current = choices.dayLabels.find(d => d.date === data.date)
-      const id = Number(data.calendarId)
-      const changed = other
-        ? current?.customName !== other.customName || current?.customColor !== other.customColor
-        : id !== OTHER_ID && current?.labelId !== id
-      if (changed && Number.isFinite(id)) {
-        const labelResult = await writeDayLabel(data.date, id, other)
-        if (!labelResult.ok) labelWarning = tr('일정은 저장했지만 시작일 라벨은 바꾸지 못했어요. {0}', labelResult.message)
-      }
-    }
-
+    if (occurrenceLabel?.labelId) rememberLabel(occurrenceLabel.labelId)
     setBusy(false)
     const displayed = displayEventInZone({ ...data, id: existingId ?? String(saved.id) }, timeZone)
     const savedDate = existingId && eventSliceOnDay(displayed, selectedDate) ? selectedDate : displayed.date
@@ -203,11 +192,10 @@ export function usePlannerEvents({
       showToast(tr('{0}회 변경했습니다.', range === 'ALL' ? series.count : range === 'FOLLOWING' ? series.following : 1))
     } else if (scope === 'team') {
       showToast(
-        labelWarning ||
-          (existingId ? tr('일정을 저장했어요. 팀 달력에도 반영돼요.') : tr('팀 달력에 함께 보이도록 내 일정으로 추가했어요.'))
+        existingId ? tr('일정을 저장했어요. 팀 달력에도 반영돼요.') : tr('팀 달력에 함께 보이도록 내 일정으로 추가했어요.')
       )
     } else {
-      showToast(labelWarning || (repeat ? tr('반복 일정을 추가했어요.') : existingId ? tr('일정을 저장했어요.') : duplicateFrom ? tr('일정 복사본을 저장했어요.') : tr('일정을 추가했어요.')))
+      showToast(repeat ? tr('반복 일정을 추가했어요.') : existingId ? tr('일정을 저장했어요.') : duplicateFrom ? tr('일정 복사본을 저장했어요.') : tr('일정을 추가했어요.'))
     }
     await reloadAfterChange()
     return true

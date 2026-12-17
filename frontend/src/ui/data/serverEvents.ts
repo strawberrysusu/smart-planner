@@ -2,11 +2,12 @@ import { OTHER_ID } from '../../dayLabelChoices'
 import { trPreset } from '../../i18n'
 import { categoryFromLabel, estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
 import type { CalendarCategoryConfig, CalendarEvent } from '../types/calendar'
-import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails } from '../../types'
+import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails, TeamSchedule } from '../../types'
 import { minutesToTime, safeMeetingUrl, timeToMinutes } from '../utils/calendarUtils'
 
 export type EventSource = ScheduleDetails & {
   occurrenceLabel?: OccurrenceLabel | null
+  recurring?: boolean
   id?: number | null
   date: string
   endDate?: string | null
@@ -44,6 +45,12 @@ export function labelOn(
   return base && (customDayLabel(day, base) ?? base)
 }
 
+// 팀 달력의 일정 라벨. 일정에 따로 정한 라벨이 먼저이고, 없거나 지워졌으면 시작 날짜의 라벨을 따라가요.
+export function labelForTeam(member: Pick<MemberMonth, 'labels' | 'dayLabels'>, schedule: Pick<TeamSchedule, 'date' | 'labelId'>) {
+  if (schedule.labelId === OTHER_ID) return OTHER_LABEL
+  return member.labels.find((l) => l.id === schedule.labelId) ?? labelOn(member.labels, member.dayLabels, schedule.date, 'team')
+}
+
 export function customLabelsByDate(events: CalendarEvent[], dayLabels?: DayLabel[]) {
   const badges = new Map<string, Pick<Label, 'name' | 'color'>>()
   if (dayLabels) {
@@ -65,17 +72,25 @@ export function makeEvent(
   memberId: string,
   notes: Record<string, string>,
   eventId: string,
-  normalizeLabelId?: (id: number) => number
+  normalizeLabelId?: (id: number) => number,
+  labels?: Label[]
 ): CalendarEvent {
   const isAllDay = schedule.startTime === '00:00' && schedule.endTime === '23:59'
   const endTime = schedule.endTime ?? minutesToTime(timeToMinutes(schedule.startTime) + 60)
   const hidden = schedule.id === null || schedule.id === undefined
   const personal = !hidden && eventId === 's-' + schedule.id
   const sourceLabel = personal ? schedule.occurrenceLabel : undefined
-  const occurrenceLabel = sourceLabel && normalizeLabelId
+  let occurrenceLabel = sourceLabel && normalizeLabelId
     ? { ...sourceLabel, labelId: normalizeLabelId(sourceLabel.labelId) }
     : sourceLabel
-  if (occurrenceLabel) {
+  // 반복하지 않는 일정은 내 라벨 목록의 지금 이름과 색을 써요. 라벨을 지웠다면 다시 시작 날짜의 라벨을 따라가요.
+  // 반복 회차는 저장할 때의 이름과 색을 그대로 써요.
+  if (occurrenceLabel && labels && !schedule.recurring && occurrenceLabel.labelId !== OTHER_ID) {
+    const id = occurrenceLabel.labelId
+    const live = labels.find((l) => l.id === id)
+    occurrenceLabel = live ? { labelId: id, customName: trPreset(live.name), customColor: live.color } : null
+    if (live) label = live
+  } else if (occurrenceLabel) {
     const { labelId, customName, customColor } = occurrenceLabel
     label = { id: labelId, name: customName, color: customColor, isCustom: true }
   }
@@ -131,7 +146,7 @@ export function teamEvents(members: MemberMonth[]) {
   const list: CalendarEvent[] = []
   for (const member of members) {
     for (const [position, schedule] of member.schedules.entries()) {
-      const label = labelOn(member.labels, member.dayLabels, schedule.date, 'team')
+      const label = labelForTeam(member, schedule)
       const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
       list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
     }
