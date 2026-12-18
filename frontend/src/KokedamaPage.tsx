@@ -9,6 +9,7 @@ import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STAGE_N
 import MossScene from './MossScene'
 import { CalendarPicture, ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
 import BackLink from './ui/components/BackLink'
+import { PIC } from './ui/components/picturePalette'
 import { tr } from './i18n'
 import type { KokedamaColor, KokedamaStage, KokedamaView, ShelvedKokedama } from './types'
 import './KokedamaPage.css'
@@ -26,16 +27,16 @@ type Kind = (typeof KINDS)[number]['id']
 // 색 책갈피의 아이콘: 세 가지 색 동그라미
 const COLOR_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="8" cy="8" r="5.5" fill="#7cb05f" />
-    <circle cx="16.5" cy="10" r="5" fill="#ec92b1" />
-    <circle cx="11" cy="17" r="5" fill="#f4ba48" />
+    <circle cx="8" cy="8" r="5.5" fill={PIC.green} />
+    <circle cx="16.5" cy="10" r="5" fill={PIC.redLight} />
+    <circle cx="11" cy="17" r="5" fill={PIC.amberLight} />
   </svg>
 )
 
 const CHECK = (
   <svg className="kokedama-check" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="12" fill="#6f9f45" />
-    <path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="12" cy="12" r="12" fill={PIC.green} />
+    <path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke={PIC.paper} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
 

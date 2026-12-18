@@ -1,6 +1,7 @@
 // 상점에서만 쓰는 그림이에요. 물병과 영양제, 보상 스푼, 책갈피의 아이콘을 SVG로 그려요.
 import type { ReactNode } from 'react'
 import { AccessoryPicture } from './Kokedama'
+import { PIC } from './ui/components/picturePalette'
 import type { ShopItem } from './types'
 export { StorePicture } from './ui/components/StorePicture'
 export { ShelfPicture } from './ui/components/ShelfPicture'
@@ -66,10 +67,10 @@ export function ItemPicture({ item }: { item: ShopItem }) {
 export const SpoonPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
     <g transform="rotate(45 16 16)">
-      <path d="M14.3 14.5h3.4l.8 14a2.5 2.5 0 0 1-5 0z" fill="#f0ac34" stroke="#7a4130" strokeWidth="1.4" strokeLinejoin="round" />
-      <ellipse cx="16" cy="8.5" rx="6.3" ry="8" fill="#ffc94d" stroke="#7a4130" strokeWidth="1.4" />
-      <ellipse cx="16" cy="8.9" rx="3.9" ry="5.5" fill="#f0ac34" />
-      <path d="M13.6 8.5q.2-3 2-4" fill="none" stroke="#fff3c9" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M14.3 14.5h3.4l.8 14a2.5 2.5 0 0 1-5 0z" fill={PIC.amber} stroke={PIC.line} strokeWidth="1.4" strokeLinejoin="round" />
+      <ellipse cx="16" cy="8.5" rx="6.3" ry="8" fill={PIC.amberLight} stroke={PIC.line} strokeWidth="1.4" />
+      <ellipse cx="16" cy="8.9" rx="3.9" ry="5.5" fill={PIC.amberPale} />
+      <path d="M13.6 8.5q.2-3 2-4" fill="none" stroke={PIC.paper} strokeWidth="1.5" strokeLinecap="round" />
     </g>
   </svg>
 )
@@ -77,13 +78,13 @@ export const SpoonPicture = () => (
 // 보관함: 뚜껑이 둥근 나무 상자
 export const ChestPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
-    <g stroke="#49352d" strokeWidth="1.6" strokeLinejoin="round">
-      <path d="M4 14.5Q4 6 11 6H21Q28 6 28 14.5z" fill="#b98a5f" />
-      <path d="M4 14.5H28V25Q28 27 26 27H6Q4 27 4 25z" fill="#9a6d48" />
-      <rect x="13" y="12" width="6" height="7" rx="1.5" fill="#dcc595" />
+    <g stroke={PIC.line} strokeWidth="1.6" strokeLinejoin="round">
+      <path d="M4 14.5Q4 6 11 6H21Q28 6 28 14.5z" fill={PIC.amberLight} />
+      <path d="M4 14.5H28V25Q28 27 26 27H6Q4 27 4 25z" fill={PIC.amber} />
+      <rect x="13" y="12" width="6" height="7" rx="1.5" fill={PIC.amberPale} />
     </g>
-    <path d="M9 6.5V14M23 6.5V14M9 15.5V26.5M23 15.5V26.5" stroke="#49352d" strokeWidth="1.2" opacity=".45" />
-    <circle cx="16" cy="15.5" r="1.1" fill="#49352d" />
+    <path d="M9 6.5V14M23 6.5V14M9 15.5V26.5M23 15.5V26.5" stroke={PIC.line} strokeWidth="1.2" opacity=".45" />
+    <circle cx="16" cy="15.5" r="1.1" fill={PIC.line} />
   </svg>
 )
 
@@ -91,11 +92,11 @@ export const ChestPicture = () => (
 // 캘린더로 가는 버튼의 아이콘
 export const CalendarPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
-    <rect x="4" y="6" width="24" height="22" rx="3.5" fill="#fbf8f2" stroke="#49352d" strokeWidth="1.6" />
-    <path d="M4 13V9.5Q4 6 7.5 6H24.5Q28 6 28 9.5V13z" fill="#784436" stroke="#49352d" strokeWidth="1.6" strokeLinejoin="round" />
-    <path d="M10.5 3.5V8.5M21.5 3.5V8.5" stroke="#49352d" strokeWidth="2.2" strokeLinecap="round" />
+    <rect x="4" y="6" width="24" height="22" rx="3.5" fill={PIC.paper} stroke={PIC.line} strokeWidth="1.6" />
+    <path d="M4 13V9.5Q4 6 7.5 6H24.5Q28 6 28 9.5V13z" fill={PIC.coral} stroke={PIC.line} strokeWidth="1.6" strokeLinejoin="round" />
+    <path d="M10.5 3.5V8.5M21.5 3.5V8.5" stroke={PIC.line} strokeWidth="2.2" strokeLinecap="round" />
     {[9, 14.2, 19.4].flatMap((x) => [16, 21.2].map((y) => (
-      <rect key={`${x} ${y}`} x={x} y={y} width="3.6" height="3.6" rx="1" fill={x === 19.4 && y === 16 ? '#2b5b78' : '#cdbfae'} />
+      <rect key={`${x} ${y}`} x={x} y={y} width="3.6" height="3.6" rx="1" fill={x === 19.4 && y === 16 ? PIC.blue : PIC.amberLight} />
     )))}
   </svg>
 )

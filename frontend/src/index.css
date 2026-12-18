@@ -355,6 +355,45 @@
   }
 }
 
+/* 색 그림 아이콘 공용 팔레트. 디자인 시스템 색 토큰에서만 골라 밝은 화면과 어두운 화면 모두에서 읽히도록 고정한다.
+   무채색 UI 아이콘은 currentColor를 쓰고, 그림 아이콘만 이 값을 쓴다. */
+:root {
+  --pic-line: var(--color-light-on-surface-variant);
+  --pic-paper: var(--color-light-surface-container-lowest);
+  --pic-cream: var(--color-light-secondary-soft);
+  --pic-shade: var(--color-light-surface-container-high);
+
+  --pic-green: var(--color-light-tertiary-container);
+  --pic-green-light: var(--color-light-inverse-primary);
+  --pic-green-pale: var(--color-light-tertiary-soft);
+  --pic-green-deep: var(--color-light-on-tertiary-soft);
+
+  --pic-blue: var(--color-light-primary);
+  --pic-blue-light: var(--color-dark-primary);
+  --pic-blue-pale: var(--color-light-on-primary-container);
+
+  --pic-amber: var(--color-light-secondary);
+  --pic-amber-light: var(--color-dark-secondary);
+  --pic-amber-pale: var(--color-light-on-secondary-container);
+  --pic-amber-deep: var(--color-light-on-secondary-soft);
+
+  --pic-red: var(--color-light-error);
+  --pic-red-light: var(--color-dark-error);
+  --pic-red-pale: var(--color-light-error-container);
+  --pic-red-deep: var(--color-light-on-error-container);
+
+  --pic-lavender: var(--color-lavender-label);
+  --pic-lavender-pale: var(--color-on-lavender-label);
+  --pic-plum: var(--color-plum-label);
+  --pic-plum-pale: var(--color-on-plum-label);
+  --pic-teal: var(--color-teal-label);
+  --pic-teal-pale: var(--color-on-teal-label);
+  --pic-olive: var(--color-olive-label);
+  --pic-olive-pale: var(--color-on-olive-label);
+  --pic-coral: var(--color-coral-label);
+  --pic-coral-pale: var(--color-on-coral-label);
+}
+
 :root {
   --bg: #f4f5f7;
   --surface: #ffffff;
