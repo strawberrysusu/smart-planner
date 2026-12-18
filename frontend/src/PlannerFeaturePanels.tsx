@@ -79,7 +79,7 @@ export function PlannerFeaturePanels({
             {featurePanel === 'goals' && <GoalsPage onBack={onClose} />}
             {featurePanel === 'interview' && <InterviewPage onBack={onClose} />}
             {featurePanel === 'shop' && <ShopPage onBack={onClose} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenCalendar={onOpenCalendar} onSpoonsChange={onSpoonsChange} />}
-            {featurePanel === 'kokedama' && <KokedamaPage onBack={onClose} onOpenShop={() => onOpenFeature('shop')} />}
+            {featurePanel === 'kokedama' && <KokedamaPage onBack={onClose} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} />}
             {featurePanel === 'settings' && (
               <SettingsPage
                 plannerOptions={isMobile && <SidebarOptions {...sidebarOptions} onDone={onClose} />}

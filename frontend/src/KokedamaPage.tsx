@@ -7,7 +7,7 @@ import HelpTip from './HelpTip'
 import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
 import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STAGE_NAMES, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
 import MossScene from './MossScene'
-import { ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
+import { CalendarPicture, ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
 import BackLink from './ui/components/BackLink'
 import { tr } from './i18n'
 import type { KokedamaColor, KokedamaStage, KokedamaView, ShelvedKokedama } from './types'
@@ -42,6 +42,7 @@ const CHECK = (
 type Props = {
   onBack: () => void
   onOpenShop: () => void
+  onOpenCalendar?: () => void // 캘린더 아이콘. 상점처럼 이끼풀과 상점을 오간 뒤에도 바로 캘린더로 가요
 }
 
 // 다음 모습까지 몇 번 남았는지 알려 주는 글
@@ -85,7 +86,7 @@ const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === '
   ? <RestingKokedama label={shelvedText(past)} />
   : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} flower={past.flower ?? undefined} label={shelvedText(past)} />
 
-function KokedamaPage({ onBack, onOpenShop }: Props) {
+function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
   const [asking, setAsking] = useState<KokedamaColor | null>(null) // 영양제로 얻을지 묻고 있는 색
@@ -159,6 +160,11 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
           <button type="button" className="kokedama-icon-button" aria-label={tr('상점')} title={tr('상점')} onClick={onOpenShop}>
             <StorePicture />
           </button>
+          {onOpenCalendar && (
+            <button type="button" className="kokedama-icon-button" aria-label={tr('캘린더')} title={tr('캘린더')} onClick={onOpenCalendar}>
+              <CalendarPicture />
+            </button>
+          )}
         </div>
       </div>
 
