@@ -1,70 +1,48 @@
 import type { ReactNode } from 'react'
 
-function Sprig({ x, y, size, turn }: { x: number; y: number; size: number; turn: number }) {
+function Pine({ x, y }: { x: number; y: number }) {
   return (
-    <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${size})`}>
-      <path d="M0 0Q-14-76 4-135" fill="none" stroke="currentColor" strokeWidth="4" />
-      {[0, 1, 2, 3, 4].map((i) => (
-        <g key={i} transform={`translate(${i === 4 ? 0 : -5} ${-15 - i * 24}) scale(${1 - i * 0.12})`}>
-          <path d="M0 0Q-45 0-47-38Q-10-38 0 0" fill="currentColor" />
-          <path d="M0-8Q36-6 44-45Q8-44 0-8" fill="currentColor" />
-        </g>
-      ))}
-    </g>
+    <path
+      transform={`translate(${x} ${y})`}
+      d="M0 0h2v5h2v4h2v3H4v2h3v4H5v2h3v4H2v4H0v-4h-6v-4h3v-2h-2v-4h3v-2h-2V9h2V5h2Z"
+    />
   )
 }
 
 export function Meadow({ children }: { children: ReactNode }) {
   return (
     <div className="kg-meadow">
-      <svg aria-hidden="true" viewBox="0 0 560 340" preserveAspectRatio="none">
-        <circle cx="419" cy="87" r="60" fill="var(--sun)" opacity=".24" />
-        <circle cx="419" cy="87" r="42" fill="var(--sun)" />
+      <svg aria-hidden="true" viewBox="0 0 144 96" preserveAspectRatio="none" shapeRendering="crispEdges">
+        <path fill="var(--sun)" d="M99 18h11v2h4v3h3v4h2v12h-2v4h-3v3h-4v2H99v-2h-4v-3h-3v-4h-2V27h2v-4h3v-3h4Z" />
         <path
-          fill="#fff"
-          opacity=".65"
-          d="M49 105q6-19 30-16q24-48 55-4q23-10 38 20ZM372 142q13-17 33-12q29-44 55-3q40-4 47 15Z"
+          fill="var(--cloud)"
+          d="M8 26h8v-3h5v-5h13v3h5v4h7v3H8ZM83 36h18v2H83ZM107 29h7v-4h8v-3h8v4h5v3h9v2h-37Z"
         />
-        <path fill="var(--far)" d="M0 135Q92 77 219 183T560 115V340H0Z" />
-        <path fill="var(--hill)" d="M0 185Q117 264 326 164T560 151V340H0Z" />
-        <path fill="var(--grass)" d="M0 162Q107 142 243 222T560 184V340H0Z" />
-        <path fill="var(--field)" d="M0 267Q155 209 341 239T560 222V340H0Z" />
-        <g color="var(--hill)">
-          <Sprig x={20} y={301} size={1.15} turn={17} />
-          <Sprig x={526} y={293} size={1.3} turn={-22} />
+        <path
+          fill="#fff4ce"
+          d="M17 8h1v2h2v1h-2v2h-1v-2h-2v-1h2ZM52 15h1v1h-1ZM85 8h1v3h3v1h-3v3h-1v-3h-3v-1h3ZM129 9h1v1h-1ZM37 36h2v2h-2Z"
+        />
+        <path fill="#a477ba" d="M0 36h11v4h6v4h8v4h10v5h41v-4h8v-4h7v-4h5v-3h8v4h6v5h18v-8h16v22H0Z" />
+        <path fill="#675697" d="M0 45h21v6h14v4h13v3h55v-5h10v-5h7v-4h12v-8h12v27H0Z" />
+        <path fill="#9282d0" d="M0 59h144v21H0Z" />
+        <path
+          fill="#ffbea9"
+          d="M85 59h31v2H85ZM99 63h15v1H99ZM91 66h16v1H91ZM24 61h21v1H24ZM33 66h8v1h-8ZM114 69h8v1h-8Z"
+        />
+        <g fill="#453972">
+          {[1, 10, 19, 126, 137, 144].map((x, i) => (
+            <Pine key={x} x={x} y={35 + (i % 3) * 6} />
+          ))}
         </g>
-        <path d="M0 282Q205 255 560 282V340H0Z" fill="var(--wood)" />
-        <path
-          d="M0 305Q187 285 560 304M0 329Q223 305 560 329"
-          stroke="#633e20"
-          opacity=".13"
-          strokeWidth="2"
-          fill="none"
-        />
-        <g color="var(--deep)">
-          <Sprig x={15} y={373} size={1.26} turn={-7} />
-          <Sprig x={50} y={376} size={0.89} turn={40} />
-          <Sprig x={562} y={357} size={1.08} turn={-17} />
-          <Sprig x={478} y={376} size={0.72} turn={-35} />
+        <g fill="#282449">
+          {[1, 13, 29, 116, 132, 142].map((x, i) => (
+            <Pine key={x} x={x} y={45 + (i % 3) * 5} />
+          ))}
+          <path d="M0 64h19v5h16v4h74v-4h18v-5h17v32H0Z" />
         </g>
-        {[
-          [58, 297],
-          [85, 314],
-          [481, 284],
-          [506, 266],
-          [446, 320],
-        ].map(([x, y]) => (
-          <g key={x} transform={`translate(${x} ${y})`}>
-            {[0, 72, 144, 216, 288].map((a) => (
-              <ellipse key={a} transform={`rotate(${a})`} cy="-7" rx="5" ry="7" fill="#fffae7" />
-            ))}
-            <circle r="5" fill="#f7ad43" />
-          </g>
-        ))}
-        <path
-          fill="#fffadd"
-          d="M152 46l3 10 10 3-10 3-3 10-3-10-10-3 10-3ZM376 186l3 8 8 3-8 3-3 8-3-8-8-3 8-3ZM109 198l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z"
-        />
+        <path fill="#78c590" d="M10 80h14v-5h17v-3h62v3h17v5h14v6H10Z" />
+        <path fill="#3d807b" d="M10 84h18v2h20v-2h9v2h44v-2h33v5h-20v3H29v-3H10Z" />
+        <path fill="#fff4aa" d="M16 78h2v2h-2ZM32 73h2v2h-2ZM121 78h2v2h-2ZM109 82h2v2h-2ZM39 82h2v2h-2Z" />
       </svg>
       {children}
     </div>

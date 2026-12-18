@@ -22,9 +22,11 @@ type Props = {
 
 function Drop() {
   return (
-    <svg width="16" height="19" viewBox="0 0 16 20" aria-hidden="true">
-      <path d="M8 1C7 5 1 9 1 13a7 7 0 0014 0C15 9 9 5 8 1" fill="#69b9dd" stroke="#38799d" />
-      <path d="M4 12q-1 3 2 4" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" />
+    <svg width="16" height="18" viewBox="0 0 12 14" shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M5 0h2v2h1v2h2v2h1v5h-1v2H8v1H4v-1H2v-2H1V6h1V4h2V2h1Z" fill="#232147" />
+      <path d="M5 2h2v2h1v2h2v5H8v2H4v-2H2V6h2V4h1Z" fill="#5fcbff" />
+      <path d="M4 6h2v2H5v2H3V8h1Z" fill="white" />
+      <path d="M6 10h4v1H8v1H6Z" fill="#566cff" />
     </svg>
   )
 }
@@ -162,7 +164,10 @@ export function GardenDock(props: Props) {
               </p>
             )}
             <div className="kg-title">
-              <h1>{pages[page]}</h1>
+              <h1>
+                <small aria-hidden="true">0{page + 1}</small>
+                {pages[page]}
+              </h1>
               <span>
                 {page === 2
                   ? t('매달 마지막 모습이 남아요.', 'Each month keeps its final look.', '月末の姿を残します。')
@@ -184,11 +189,14 @@ export function GardenDock(props: Props) {
                   </div>
                 )}
                 {g.shelf.map((m) => (
-                  <article key={m.month}>
+                  <article key={m.month} data-stage={stage(m)}>
                     <Meadow>
                       <Moss look={m.look} level={stage(m)} />
                     </Meadow>
-                    <h2>{m.month}</h2>
+                    <h2>
+                      {m.month}
+                      <small>LV. 0{stage(m) + 1}</small>
+                    </h2>
                     {stats(m)}
                     {m.days.length > 0 && (
                       <div className="kg-history" aria-label={m.month}>
@@ -234,6 +242,14 @@ export function GardenDock(props: Props) {
               <div className="kg-layout">
                 <aside>
                   <div className="kg-portrait">
+                    <div className="kg-lcd">
+                      <span>
+                        <i /> {current.month.replace('-', ' / ')}
+                      </span>
+                      <b>
+                        LV. 0{level + 1} · {stages[level]}
+                      </b>
+                    </div>
                     <Meadow>
                       <Moss
                         look={preview ? { ...current.look, [preview[1]]: preview[0] } : current.look}
@@ -241,9 +257,6 @@ export function GardenDock(props: Props) {
                       />
                     </Meadow>
                     <div className="kg-caption">
-                      <small>
-                        {current.month.replace('-', ' / ')} · {stages[level]}
-                      </small>
                       <h2>
                         {preview ? name(preview) : t('이달의 이끼풀', 'This month’s Kokedama', '今月の苔玉')}
                       </h2>
@@ -258,7 +271,8 @@ export function GardenDock(props: Props) {
                             />
                             {stages.map((s, i) => (
                               <span key={s} data-grown={level >= i}>
-                                {s} · {current.milestones[i]}
+                                <Moss look={current.look} level={i} />
+                                <b>{s}</b> {current.milestones[i]}
                               </span>
                             ))}
                           </div>
