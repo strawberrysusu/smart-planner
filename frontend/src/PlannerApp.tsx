@@ -934,7 +934,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   summary={selectedDaySummary}
                   dailyCapacity={dailyCapacity}
                   onQuickAddRecovery={openRecovery}
-                  onOpenPanel={openFeaturePanel}
                 />
               </div>
             )}

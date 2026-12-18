@@ -276,6 +276,14 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
                 {tr('할 일')}
               </button>
             )}
+            <button type="button" aria-label={tr('이끼풀')} onClick={() => { onOpenPanel('kokedama'); onCloseDrawer?.(); }} className={moreButton}>
+              <MossPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
+              {tr('이끼풀')}
+            </button>
+            <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
+              <StorePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
+              {tr('상점')}
+            </button>
             {(
               [
                 ['goals', tr('목표'), 'flag'],
@@ -288,17 +296,6 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
                 {label}
               </button>
             ))}
-            {/* 이끼풀과 상점은 달력에서는 아래쪽 바에 있고, 그 바가 없는 할 일 화면에서만 여기에 보여요. */}
-            {activeSection === 'tasks' && <>
-              <button type="button" onClick={() => { onOpenPanel('kokedama'); onCloseDrawer?.(); }} className={moreButton}>
-                <MossPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
-                {tr('이끼풀')}
-              </button>
-              <button type="button" onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
-                <StorePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
-                {tr('상점')}
-              </button>
-            </>}
             <button type="button" onClick={() => { onOpenPanel('settings'); onCloseDrawer?.(); }} className={moreButton}>
               <span className={moreSymbol} aria-hidden="true">settings</span>
               {tr('설정')}
