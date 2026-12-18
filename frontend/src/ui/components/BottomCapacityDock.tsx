@@ -23,10 +23,10 @@ export function BottomCapacityDock({ selectedDate, summary, dailyCapacity, compa
       <span className={`font-mono tabular-nums ${tone.textClass} ${compact ? 'hidden md:inline' : ''}`} title={tone.label}>
         {net < 0 && '-'}{formatSpoonCount(Math.abs(net))} / {dailyCapacity}{tr(' 스푼')}
       </span>
-      <button type="button" onClick={onQuickAddRecovery} aria-label={tr('회복 룰렛')} title={tr('회복 룰렛')}
+      <button type="button" onClick={onQuickAddRecovery} aria-label={tr('회복 미션')} title={tr('회복 미션')}
         className="inline-flex items-center justify-center gap-1 rounded-full px-3 h-9 max-md:h-12 bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">
         <span className="material-symbols-outlined" aria-hidden="true">casino</span>
-        <span className={compact ? 'hidden md:inline' : 'hidden sm:inline'}>{tr('회복 룰렛')}</span>
+        <span className={compact ? 'hidden md:inline' : 'hidden sm:inline'}>{tr('회복 미션')}</span>
       </button>
     </div>
   )

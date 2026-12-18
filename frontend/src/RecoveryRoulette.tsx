@@ -97,10 +97,10 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
   }
 
   return (
-    <dialog ref={dialog} aria-label={tr('회복 룰렛')} onCancel={e => { e.preventDefault(); if (!busy || busy === 'spin') onClose() }}
+    <dialog ref={dialog} aria-label={tr('회복 미션')} onCancel={e => { e.preventDefault(); if (!busy || busy === 'spin') onClose() }}
       className="m-auto w-[min(92vw,380px)] rounded-3xl p-5 text-center bg-light-surface-container-lowest dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface backdrop:bg-black/40">
       <header className="flex items-center justify-between">
-        <h2 className="font-semibold">{tr('회복 룰렛')}</h2>
+        <h2 className="font-semibold">{tr('회복 미션')}</h2>
         <button type="button" aria-label={tr('닫기')} disabled={busy === 'save'} onClick={onClose} className="material-symbols-outlined p-1">close</button>
       </header>
       <p className="text-sm">{formatMonthDay(date)}</p>
