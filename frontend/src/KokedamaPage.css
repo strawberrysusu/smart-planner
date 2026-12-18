@@ -385,8 +385,7 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    aspect-ratio: auto;
-    height: clamp(220px, 36dvh, 320px);
+    aspect-ratio: 500 / 400;
   }
 
   .kokedama-water {

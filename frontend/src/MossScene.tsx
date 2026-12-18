@@ -47,8 +47,8 @@ export default function MossScene({ children }: { children: ReactNode }) {
         <rect y={SILL} width={W} height="6" fill="#e9c193" />
         <rect y={H - 26} width={W} height="26" fill="#b9804f" />
       </g>
-      {/* 이끼풀 그림은 이 칸의 아래쪽 가운데에 맞춰 놓여서, 그림자가 선반 위에 떨어져요 */}
-      <svg x="50" y="16" width="400" height={SILL + 28 - 16}>{children}</svg>
+      {/* 이끼풀 그림은 이 칸의 아래쪽 가운데에 맞춰 놓여서, 바닥이 나무 선반 윗면에 닿아요 */}
+      <svg x="50" y="30" width="400" height={SILL + 24 - 30}>{children}</svg>
     </svg>
   )
 }

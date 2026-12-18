@@ -196,6 +196,8 @@ function Kokedama({ stage, color, accessories, flower, label, fit }: Props) {
   const top = Math.ceil((bodyTop + lift) * size)
   const half = Math.max(190, beside.length > 0 ? Math.ceil(besideX + 105 * layout.beside[1]) : 0)
   const shadow = base === undefined ? layout.shadow : 95 * baseSize
+  // 창가에 놓을 때는 바닥 아래 여백을 줄여서, 칸의 아래쪽이 곧 바닥이 되게 해요
+  const below = fit ? 20 : 46
   const character = (
     <>
       {flower ? (
@@ -218,7 +220,7 @@ function Kokedama({ stage, color, accessories, flower, label, fit }: Props) {
     </>
   )
   return (
-    <svg viewBox={`${-half} ${-top} ${half * 2} ${top + 46}`} preserveAspectRatio={fit} role="img" aria-label={label}>
+    <svg viewBox={`${-half} ${-top} ${half * 2} ${top + below}`} preserveAspectRatio={fit} role="img" aria-label={label}>
       <g transform={`scale(${size})`}>
         <ellipse cy="-2" rx={shadow} ry={shadow * 0.12} fill="#4c5a3c" opacity=".18" />
         {base && <g transform={`scale(${baseSize})`}><Goods item={base} side={pot ? '-back' : ''} /></g>}
