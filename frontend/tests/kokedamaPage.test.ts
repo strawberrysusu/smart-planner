@@ -11,7 +11,7 @@ const doc = win.document
 Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
-const { default: KokedamaPage } = await vite.ssrLoadModule('/src/KokedamaPage.tsx')
+const { default: KokedamaPage, ShowcasePage } = await vite.ssrLoadModule('/src/KokedamaPage.tsx')
 const root = createRoot(doc.body.appendChild(doc.createElement('div')))
 after(async () => {
   await act(async () => root.unmount())
@@ -43,7 +43,7 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   const help = doc.querySelector<HTMLButtonElement>('button[aria-label="자라는 단계 설명"]')!
   await act(async () => help.click())
   assert.equal(help.getAttribute('aria-expanded'), 'true', '? 를 누르면 단계 설명이 열린다')
-  assert.deepEqual([...doc.querySelectorAll('.kokedama-help-row strong')].map(each => each.textContent), ['초기', '중기', '후기'])
+  assert.deepEqual([...doc.querySelectorAll('.kokedama-help-row strong')].map(each => each.textContent), ['잠자는 중', '초기', '중기', '후기'])
   await act(async () => help.click())
   assert.equal(help.getAttribute('aria-expanded'), 'false')
   const shelf = doc.querySelector<HTMLDialogElement>('[aria-labelledby=kokedama-shelf-title]')!
@@ -109,4 +109,37 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /해바라기/)
   assert.match(doc.querySelector('.status')!.textContent, /꽃이 바뀌었어요: 해바라기/)
   assert.equal([...doc.querySelectorAll('button')].some(b => b.textContent.includes('랜덤 꽃 바꾸기')), false, '다 쓰면 버튼이 사라진다')
+})
+
+test('진열장은 지난달 이끼풀을 보여 주고 고른 달을 크게 연다', async t => {
+  t.mock.method(globalThis, 'fetch', async (url: string) => Response.json(url.endsWith('/shelf') ? [
+    { month: '2026-11', stage: 'LATE', color: 'TEAL', accessories: ['HOUSE'] },
+    { month: '2026-10', stage: 'RESTING', color: 'GREEN', accessories: [] },
+  ] : null))
+  let closed = false
+  await act(async () => root.render(null))
+  await act(async () => root.render(createElement(ShowcasePage, { onBack: () => { closed = true } })))
+  assert.equal(doc.querySelector('h1')!.textContent, '진열장')
+  assert.equal(doc.querySelectorAll('.kokedama-shelf li').length, 2)
+  await act(async () => doc.querySelector<HTMLButtonElement>('.kokedama-shelf button')!.click())
+  assert.equal(doc.querySelector('.kokedama-shelf-big h2, .kokedama-shelf-head h2')!.textContent, '2026년 11월')
+  assert.match(doc.querySelector('.kokedama-shelf-big')!.textContent!, /후기 단계, 청록 색 이끼풀, 작은 집 장식/)
+  await act(async () => doc.querySelector<HTMLButtonElement>('.back-link')!.click())
+  assert.equal(closed, true)
+})
+
+test('이번 달에 물을 한 번도 주지 않았으면 잠든 갈색 이끼풀을 그린다', async t => {
+  const view: KokedamaView = {
+    month: '2026-12', stage: 'EARLY', waterUsed: 0, waterLeft: 1, color: 'PINK',
+    ownedColors: ['GREEN', 'PINK'], nutrientLeft: 0, accessories: [],
+  }
+  t.mock.method(globalThis, 'fetch', async (url: string) => Response.json(url.endsWith('/shelf') ? [] : view))
+  await act(async () => root.render(null))
+  await act(async () => root.render(createElement(KokedamaPage, { onBack() {}, onOpenShop() {} })))
+  const home = doc.querySelector('.kokedama-stage')!
+  const sleeping = home.querySelector('svg[aria-label="아직 물을 주지 않아 잠든 이끼풀"]')
+  assert.ok(sleeping, '잠든 이끼풀 그림의 설명')
+  assert.match(sleeping.querySelector('image')!.getAttribute('href')!, /resting/)
+  assert.match(home.textContent, /잠자는 중/)
+  assert.match(doc.body.textContent, /물을 주면 이끼풀이 깨어나요/)
 })

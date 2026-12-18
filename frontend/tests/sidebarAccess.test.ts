@@ -122,8 +122,8 @@ test('768~895px 세 줄 메뉴 버튼은 덮어 여는 메뉴를 제어한다. E
   assert.ok(find(calendars).classList.contains('flex-col'))
   await resize(895)
   assert.ok(find(calendars).classList.contains('flex-col'))
-  assert.equal(doc.querySelectorAll('#planner-drawer nav[aria-label="더 보기"] button').length, 5)
-  assert.equal(doc.querySelector('#planner-sidebar [role="group"][aria-label="캘린더"]'), null)
+  assert.equal(doc.querySelectorAll('#planner-drawer nav[aria-label="더 보기"] button').length, 8)
+  assert.ok(find('#planner-sidebar [role="group"][aria-label="캘린더"]').classList.contains('flex-col'))
   await click(toggle)
   assert.equal(toggle.getAttribute('aria-label'), '메뉴 닫기')
   assert.equal(toggle.getAttribute('aria-expanded'), 'true')
@@ -194,10 +194,10 @@ for (const width of [1280, 916, 390]) {
     if (menuButton) assert.doesNotMatch(menu.textContent, /새 일정|Today/)
     else assert.match(items[start - 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
     const expected = width === 390
-      ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '목표', '팀 관리', '추천', '설정']
-      : ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
+      ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
+      : ['내 달력', '팀 달력', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + i]).endsWith(name), name))
-    assert.doesNotMatch(menu.textContent, /이끼풀|상점|면접 연습|단어 학습|자바 체험 학습|로그아웃/)
+    assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     if (menuButton) {
       assert.equal(items.length, start + expected.length)
       assert.doesNotMatch(menu.textContent, /목록|공휴일 표시|멤버 필터/)
@@ -240,7 +240,7 @@ for (const width of [1280, 916, 390]) {
       await click(holidays)
       assert.notEqual(holidays.getAttribute('aria-checked'), before)
       find('.settings-menu section[aria-label="내 캘린더"]')
-      find('.settings-menu section[aria-label="멤버 필터"]')
+      assert.equal(doc.querySelector('.settings-menu section[aria-label="멤버 필터"]'), null)
     }
     assert.ok(!settingsMenu.querySelector('a[href^="/demo"]'))
     const practice = find('.settings-menu a[href="/java-practice.html"]')
@@ -488,21 +488,61 @@ test('사용자 아이콘: 취소 시 조회하지 않고, 인증 후 재입장�
   assert.equal(reads().length, 2)
 })
 
-test('이끼풀과 상점은 달력에서는 아래쪽 바에, 바가 없는 할 일에서는 왼쪽 메뉴에 있다', async () => {
+test('이끼풀·상점·진열장은 왼쪽 메뉴의 목표·팀 관리 위에 색 그림 아이콘으로 있고 아래쪽 바에는 없다', async () => {
   await render(1280)
-  const bar = () => [...doc.querySelectorAll<HTMLElement>('main .calendar-dock button[aria-label]')].map(b => b.getAttribute('aria-label'))
-  const menu = () => find('#planner-sidebar nav[aria-label="더 보기"]').textContent
-  assert.deepEqual(bar().filter(name => name === '이끼풀' || name === '상점'), ['이끼풀', '상점'])
-  assert.doesNotMatch(menu(), /이끼풀|상점/)
+  const dock = () => [...doc.querySelectorAll<HTMLElement>('main .calendar-dock button[aria-label]')].map(b => b.getAttribute('aria-label'))
+  const buttons = () => [...find('#planner-sidebar nav[aria-label="더 보기"]').querySelectorAll<HTMLElement>('button')]
+  const name = (button: HTMLElement) => {
+    const copy = button.cloneNode(true) as HTMLElement
+    copy.querySelectorAll('[aria-hidden="true"]').forEach(icon => icon.remove())
+    return copy.textContent.trim()
+  }
+  const names = () => buttons().map(name)
+  assert.equal(dock().includes('이끼풀'), false)
+  assert.equal(dock().includes('상점'), false)
+  assert.deepEqual(names().slice(0, 5), ['이끼풀', '상점', '진열장', '목표', '팀 관리'])
+  for (const item of ['이끼풀', '상점', '진열장', '추천']) {
+    const button = buttons().find(b => name(b) === item)!
+    assert.ok(button.querySelector('svg'), `${item} 색 그림 아이콘`)
+    assert.equal(button.querySelector('.material-symbols-outlined'), null)
+  }
   await click(find('header button[aria-label="할 일"]'))
-  assert.match(menu(), /이끼풀.*상점/)
+  assert.deepEqual(names().slice(0, 5), ['이끼풀', '상점', '진열장', '목표', '팀 관리'])
   await click(find('header button[aria-label="캘린더"]'))
-  for (const name of ['상점', '이끼풀']) {
-    await click(find(`main .calendar-dock button[aria-label="${name}"]`))
-    assert.match(find('.feature-shell').textContent, new RegExp(name))
+  for (const item of ['상점', '이끼풀', '진열장']) {
+    await click(find(`#planner-sidebar nav[aria-label="더 보기"] button[aria-label="${item}"]`))
+    assert.match(find('.feature-shell').textContent, new RegExp(item))
     await click(find('.feature-shell .back-link, .feature-shell .feature-close'))
     assert.equal(doc.querySelector('.feature-shell'), null)
   }
+})
+
+test('데스크톱 사이드 메뉴는 한 열로 쌓고 글자 크기를 줄이거나 자르지 않는다', async () => {
+  await render(1280)
+  const nav = find('#planner-sidebar nav[aria-label="더 보기"]')
+  assert.ok(nav.classList.contains('grid-cols-1'))
+  assert.equal(nav.classList.contains('md:grid-cols-2'), false)
+  const scope = find('#planner-sidebar [role="group"][aria-label="캘린더"]')
+  assert.ok(scope.classList.contains('flex-col'))
+  assert.equal(scope.className.includes('grid-cols-2'), false)
+  for (const button of [...nav.querySelectorAll<HTMLElement>('button'), ...scope.querySelectorAll<HTMLElement>('button')]) {
+    assert.equal(/\bmd:text-(body|label)-sm\b/.test(button.className), false)
+    assert.equal(button.querySelector('.truncate'), null)
+  }
+  assert.ok(nav.querySelector('button')!.className.includes('md:min-h-9'))
+  assert.ok(nav.classList.contains('md:gap-0.5'))
+})
+
+test('월간 달력 아래 회복 미션 바는 달력 위에 투명하게 겹치고 칸 클릭을 막지 않는다', async () => {
+  await render(1280)
+  const dock = find('main .calendar-dock')
+  assert.ok(dock.className.includes('md:absolute'))
+  assert.ok(dock.className.includes('md:bg-transparent'))
+  assert.ok(dock.className.includes('md:pointer-events-none'))
+  const mission = find('main .calendar-dock button[aria-label="회복 미션"]')
+  assert.ok(mission.className.includes('pointer-events-auto'))
+  assert.ok(mission.querySelector('svg'))
+  assert.equal(mission.querySelector('.material-symbols-outlined'), null)
 })
 
 test('휴대폰 할 일 필터는 설정에서 선택하고 할 일 화면으로 돌아온다', async () => {

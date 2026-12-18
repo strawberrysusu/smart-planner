@@ -1,0 +1,98 @@
+/* 추천 룰렛과 같은 룰렛 창·판·눈 효과를 쓰고, 회복 미션의 선택과 저장만 더한다. */
+dialog.rw-shell.rw-recovery.feature-shell {
+  width: min(460px, 94vw);
+}
+.rw-recovery .rw-orbit {
+  width: min(100%, 320px, max(220px, 52dvh));
+}
+.rw-recovery .rw-disc {
+  --soft: var(--slice-0);
+  --surface: var(--slice-3);
+  --wild: var(--color-light-secondary-soft);
+}
+.dark .rw-recovery .rw-disc {
+  --wild: var(--color-dark-secondary-soft);
+}
+.rw-recovery-body {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 16px 24px 28px;
+}
+.rw-recovery-date {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.rw-recovery .rw-stage { width: 100%; }
+.rw-recovery-icon { pointer-events: none; text-align: center; }
+.rw-recovery-result {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 28px;
+  text-align: center;
+}
+.rw-recovery-dealer {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.rw-recovery-dealer strong { color: var(--secondary); }
+.rw-recovery-dealer p {
+  margin: 0;
+  color: var(--secondary);
+  font-size: 0.875rem;
+}
+.rw-recovery-choice {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  color: var(--ink);
+  background: var(--tile);
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+.rw-recovery-choice:hover:not(:disabled) { background: var(--wash); }
+.rw-recovery-choice[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--wash);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.rw-recovery-choice:disabled { opacity: 0.5; cursor: default; }
+.rw-recovery-note { margin: 0; font-size: 0.875rem; }
+.rw-recovery-score {
+  margin: 0;
+  color: var(--secondary);
+  font-weight: 650;
+}
+.rw-recovery-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+.rw-recovery-add {
+  min-height: 44px;
+  padding: 0 24px;
+  color: #fff;
+  background: #006c47;
+  border: none;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.rw-recovery-add:hover:not(:disabled) { background: #2a6f58; }
+.dark .rw-recovery-add { color: #0f2b21; background: #6db89c; }
+.dark .rw-recovery-add:hover:not(:disabled) { background: #88cbb2; }
+.rw-recovery-add:disabled { opacity: 0.5; }
+.rw-recovery .rw-spin:disabled { cursor: default; }
+@media (max-width: 739px) {
+  .rw-recovery-body { padding: 12px 16px 22px; }
+}

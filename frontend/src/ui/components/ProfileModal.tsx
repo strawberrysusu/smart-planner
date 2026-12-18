@@ -1,5 +1,6 @@
 import React from 'react';
 import { ScheduleAccountHelp } from './ScheduleAccountHelp';
+import { RoulettePicture } from './RoulettePicture';
 import { type CalendarCategoryConfig } from '../types/calendar';
 import {
   SETTINGS_GROUP_TITLE,
@@ -29,7 +30,7 @@ const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend'; label
   { panel: 'team', label: '팀', icon: 'groups', hint: '팀 만들기·초대 코드·팀원 보기' },
   { panel: 'goals', label: '목표', icon: 'flag', hint: 'D-day 목표와 달성 체크' },
   { panel: 'interview', label: '면접 연습', icon: 'record_voice_over', hint: '질문에 답하고 시간 재기' },
-  { panel: 'recommend', label: '추천', icon: 'casino', hint: '룰렛으로 메뉴와 할 일 고르기' },
+  { panel: 'recommend', label: '추천', icon: '', hint: '룰렛으로 메뉴와 할 일 고르기' },
 ];
 
 const CARD = 'overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-low';
@@ -228,9 +229,9 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     }}
                     className={SETTINGS_ROW}
                   >
-                    <span className={SETTINGS_ROW_ICON} aria-hidden="true">
-                      {item.icon}
-                    </span>
+                    {item.panel === 'recommend'
+                      ? <RoulettePicture className="size-5 shrink-0" />
+                      : <span className={SETTINGS_ROW_ICON} aria-hidden="true">{item.icon}</span>}
                     <span className="flex min-w-0 flex-col">
                       <span className="font-body text-body-md font-medium">{tr(item.label)}</span>
                       <small className="mt-0.5 font-body text-body-sm font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">

@@ -1,4 +1,4 @@
-// 상점으로 가는 버튼의 아이콘: 줄무늬 차양이 있는 가게. 달력의 아래쪽 바와 메뉴에서도 써서, 상점 화면의 큰 그림 파일과 따로 둬요.
+// 상점으로 가는 버튼의 아이콘: 줄무늬 차양이 있는 가게. 왼쪽 메뉴에서 써서, 상점 화면의 큰 그림 파일과 따로 둬요.
 export const StorePicture = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
     <g stroke="#49352d" strokeWidth="1.6" strokeLinejoin="round">

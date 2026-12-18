@@ -23,6 +23,7 @@ import { newRequestId } from './requestIds'
 import { CalendarTools } from './review/CalendarTools'
 import { confirmDialog } from './ui/confirmDialog'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
+import { KokedamaTopButton } from './ui/components/KokedamaTopButton'
 import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
@@ -133,7 +134,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   const featurePanel: FeaturePanel = panel === 'settings-account' || panel === 'settings-interview' ? 'settings'
     : panel === 'settings' || panel === 'goals' || panel === 'team' || panel === 'interview' || panel === 'recommend'
-      || panel === 'kokedama' || panel === 'shop' ? panel : null
+      || panel === 'kokedama' || panel === 'shop' || panel === 'showcase' ? panel : null
 
   const searchOpener = useRef<HTMLElement | null>(null)
   const searchToInspector = useRef(false)
@@ -763,6 +764,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onToggleMember={handleToggleMember}
         members={members}
         profileInitial={profileInitial}
+        calendarScope={scope}
+        kokedamaSlot={<KokedamaTopButton summary={selectedDaySummary} dailyCapacity={dailyCapacity} onClick={() => openFeaturePanel('kokedama')} />}
         notificationSlot={notificationSlot?.({
           userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,
         })}
@@ -898,6 +901,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 {viewMode === 'month' && (
                   <MonthView
                     floatingAdd
+                    flushBottom
                     onEditTask={task => {
                       if (task.dueDate && task.dueDate !== selectedDate) selectCalendarDate(task.dueDate)
                       openEditTaskModal(task)
@@ -923,7 +927,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
 
           <div id="planner-undo-slot" className="shrink-0" />
-          <div className={activeSection === 'calendar' ? `calendar-dock shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-1 ${monthCalendar ? 'max-md:contents' : ''}` : ''}>
+          <div className={activeSection === 'calendar' ? `calendar-dock shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-1 ${monthCalendar ? 'max-md:contents md:absolute md:inset-x-0 md:bottom-0 md:z-20 md:pointer-events-none md:bg-transparent' : ''}` : ''}>
             {activeSection === 'calendar' && (
               <div className={monthCalendar ? 'max-md:fixed max-md:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-md:right-[calc(5rem+env(safe-area-inset-right))] max-md:z-20 md:contents' : 'contents'}>
                 <BottomCapacityDock
@@ -932,7 +936,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   summary={selectedDaySummary}
                   dailyCapacity={dailyCapacity}
                   onQuickAddRecovery={openRecovery}
-                  onOpenPanel={openFeaturePanel}
                 />
               </div>
             )}

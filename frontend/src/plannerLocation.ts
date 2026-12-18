@@ -1,5 +1,5 @@
 import { todayKey } from './dates.ts'
-import { CALENDAR_PATH, defaultPlannerRoute, parsePlannerRoute, TASKS_PATH, type PlannerRoute } from './plannerRoute.ts'
+import { CALENDAR_PATH, defaultPlannerRoute, FEATURE_PATHS, parseFeaturePage, parsePlannerRoute, TASKS_PATH, type PlannerRoute } from './plannerRoute.ts'
 
 export type PlannerAction = 'new-event'
 
@@ -26,7 +26,9 @@ export function normalizePlannerEntry() {
     changed = true
   }
   let next = ''
-  if (pathname === '/' || pathname === '/calendar/') next = CALENDAR_PATH
+  const page = parseFeaturePage(pathname)
+  if (page) next = FEATURE_PATHS[page]
+  else if (pathname === '/' || pathname === '/calendar/') next = CALENDAR_PATH
   else if (pathname === '/task' || pathname === '/tasks' || pathname === '/tasks/') next = TASKS_PATH
   if (next !== '' && next !== pathname) {
     changed = true

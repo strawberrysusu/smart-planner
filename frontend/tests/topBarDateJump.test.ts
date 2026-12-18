@@ -13,14 +13,14 @@ const { TopBar } = await vite.ssrLoadModule('/src/ui/components/TopBar.tsx')
 const prefs = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 let root: ReturnType<typeof createRoot>
 
-async function render(activeSection = 'calendar', viewMode = 'month', mobile = false, selectedDate = '2026-12-31') {
+async function render(activeSection = 'calendar', viewMode = 'month', mobile = false, selectedDate = '2026-12-31', calendarScope: 'personal' | 'team' = 'personal') {
   const calls: string[] = []
   const record = (value: string) => { calls.push(value) }
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
   await act(async () => root.render(createElement(TopBar, {
     mobileCalendar: mobile ? { showHolidays: true } : undefined,
     notificationSlot: createElement("button", { "aria-label": "Notifications" }),
-    activeSection, viewMode, selectedDate, activeMembers: {}, members: [],
+    activeSection, viewMode, selectedDate, calendarScope, activeMembers: {}, members: [],
     weeklyCapacity: 50, weeklyTotalLoad: 1, weeklyTotalDrain: 2, weeklyTotalRecovery: 1, weeklyIdealMin: 3, weeklyIdealMax: 8,
     onJumpDate: record, onViewModeChange: record, onChangeSection: record,
     onToday: () => record('today'),
@@ -202,11 +202,16 @@ test('모바일 다른 보기에서 월을 누르면 60dvh 미니 캘린더가 �
   assert.equal(doc.querySelector('dialog[open]'), null)
 })
 
-test('header places search, notifications and theme before the view picker', async () => {
-  await render()
+test('header places search, notifications and theme before the view picker in team calendar', async () => {
+  await render('calendar', 'month', false, '2026-12-31', 'team')
   const labels = Array.from(doc.querySelectorAll('header [aria-label]'), node => node.getAttribute('aria-label'))
   const expected = ['공유 캘린더 멤버', '일정 및 할 일 검색', 'Notifications', '다크 모드로 전환', '캘린더 보기 방식', '설정 및 프로필']
   assert.deepEqual(labels.filter(label => label && expected.includes(label)), expected)
+})
+
+test('개인 달력 머리글에는 공유 캘린더 멤버 토글이 없다', async () => {
+  await render()
+  assert.equal(doc.querySelector('header [aria-label="공유 캘린더 멤버"]'), null)
 })
 
 test('모바일 월 보기에서 날짜 선택기를 열지 않고 오늘로 이동한다', async () => {

@@ -94,7 +94,7 @@ test('산책은 선택한 날 15:30에만 제안하고 시간 경과, 겹침, �
   await render(h(week, p), h(dock, { ...p, summary }))
   assert.match(walk()!.title, /14일 \(월\)/)
   assert.equal((walk()!.parentElement as HTMLElement).style.top, '570px')
-  assert.match(doc.body.textContent, /회복 룰렛/)
+  assert.match(doc.body.textContent, /회복 미션/)
   await act(async () => { walk()!.click() })
   assert.equal(accepted, 1)
   await act(async () => mock.timers.tick(1000))
@@ -122,13 +122,13 @@ test('23시부터 다음 날 00시까지인 일정은 종료일에 중복되지 
   assert.doesNotMatch(doc.body.textContent, /야간 복습/)
 })
 
-test('산책이 있는 날에도 회복 룰렛을 열 수 있다', async () => {
+test('산책이 있는 날에도 회복 미션을 열 수 있다', async () => {
   let opened = false
   const tomorrow = { ...props, onQuickAddRecovery: () => { opened = true }, selectedDate: '2026-12-15', walkAdded: true }
   await render(h(sidebar, { ...tomorrow, activeSection: 'calendar', tasks: [], taskLists: [],
     categories: [], members: [], activeMembers: {}, activeCalendars: {} }), h(dock, { ...tomorrow, summary }))
   assert.equal(doc.querySelector('.planner-sidebar-content article'), null)
-  doc.querySelector<HTMLElement>('button[aria-label="회복 룰렛"]')!.click()
+  doc.querySelector<HTMLElement>('button[aria-label="회복 미션"]')!.click()
   assert.ok(opened)
   assert.doesNotMatch(doc.body.textContent, /산책 일정 추가|산책을 추가해 볼까요/)
 })
@@ -159,7 +159,7 @@ for (const [name, view] of [['주간', week], ['일간', day]] as const) {
   })
 }
 
-test('회복 룰렛은 연속 중복 없이 돌고 저장 실패 시 같은 점수로 재시도한다', async t => {
+test('회복 미션은 연속 중복 없이 돌고 저장 실패 시 같은 점수로 재시도한다', async t => {
   t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([0]))
   const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
   const saved: number[] = []
@@ -184,7 +184,7 @@ test('회복 룰렛은 연속 중복 없이 돌고 저장 실패 시 같은 점�
   assert.equal(saved[0], saved[1])
 })
 
-test('회복 룰렛은 두 와일드카드를 유지하고 딜러의 선택에서 고른 활동만 저장한다', async t => {
+test('회복 미션은 두 와일드카드를 유지하고 딜러의 선택에서 고른 활동만 저장한다', async t => {
   const draws = [4, 4, 9, 0, 0]
   t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([draws.shift()!]))
   const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
@@ -222,7 +222,7 @@ test('회복 룰렛은 두 와일드카드를 유지하고 딜러의 선택에�
   assert.deepEqual(saved, [['생각을 종이에 쏟아내기 · 10분', -0.5]])
 })
 
-test('모바일 동작 줄이기에서도 회복 룰렛은 추첨 후에만 결과를 표시한다', async t => {
+test('모바일 동작 줄이기에서도 회복 미션은 추첨 후에만 결과를 표시한다', async t => {
   const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
   t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([0]))
   t.mock.method(win, 'matchMedia', () => ({ matches: true }))

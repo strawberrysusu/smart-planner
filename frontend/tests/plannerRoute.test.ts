@@ -80,6 +80,17 @@ test('월간 검색 결과와 이번 달 선택일은 다음 날 새로고침해
   }
 })
 
+test('이끼풀·상점·진열장은 각자 주소를 쓰고 예전 이끼풀 주소도 받는다', () => {
+  for (const [page, path] of [['kokedama', '/kokedama'], ['shop', '/shop'], ['showcase', '/showcase']] as const) {
+    const route = parsePlannerRoute(path, today)
+    assert.equal(route.page, page)
+    assert.equal(plannerUrl(route, today), path)
+    assert.equal(parsePlannerRoute(path + '/', today).page, page)
+  }
+  assert.equal(parsePlannerRoute('/moss-ball', today).page, 'kokedama')
+  assert.equal(plannerUrl(parsePlannerRoute('/moss-ball', today), today), '/kokedama')
+})
+
 test('다른 달 또는 잘못된 선택일은 무시하고 월간 외 보기에는 적용하지 않는다', () => {
   for (const selected of ['2027-01-01', '2027-02-29', 'bad']) {
     assert.equal(parsePlannerRoute(`/calendar?month=2027-02&selected=${selected}`, today).date, '2027-02-14')

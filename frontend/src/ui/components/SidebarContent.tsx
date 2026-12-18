@@ -5,6 +5,8 @@ import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type ViewMode, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatSpoonCount } from '../utils/calendarUtils';
 import { MossPicture } from './MossPicture';
+import { RoulettePicture } from './RoulettePicture';
+import { ShelfPicture } from './ShelfPicture';
 import { StorePicture } from './StorePicture';
 import { isArchived } from '../utils/taskArchive';
 import { MiniCalendar } from './MiniCalendar';
@@ -50,7 +52,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
   onSelectTask: (task: TaskItem) => void;
   teamName?: string | null;
   onChangeScope?: (scope: 'personal' | 'team') => void;
-  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'kokedama' | 'shop' | 'settings') => void;
+  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void;
   onCloseDrawer?: () => void;
   drawerCloseButton?: React.Ref<HTMLButtonElement>;
   mobileNavigation?: {
@@ -108,9 +110,12 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
     onChangeScope?.(scope);
     onCloseDrawer?.();
   };
-  // '더 보기' 메뉴의 버튼과 그 안의 아이콘 모양
-  const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${isDrawer ? '' : 'md:px-2.5 md:min-h-10 md:rounded-md md:gap-2 md:bg-light-surface-container md:dark:bg-dark-surface-container md:text-body-sm'}`;
-  const moreSymbol = `material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant ${isDrawer ? '' : 'md:text-[17px]'}`;
+  // 사이드 메뉴는 모바일과 데스크톱 모두 한 열로 쌓아 글자를 줄이거나 자르지 않는다.
+  // 데스크톱은 마우스로 쓰므로 모바일 터치 크기보다 세로 여백을 줄여 스크롤을 아낀다.
+  const desktopRow = isDrawer ? '' : 'md:min-h-9 md:gap-3 md:px-3';
+  const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-left text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${desktopRow}`;
+  const moreSymbol = 'material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant';
+  const moreLabel = 'min-w-0';
 
   return (
     <div className="planner-sidebar-content flex flex-col gap-gutter-md h-full min-h-0">
@@ -197,111 +202,72 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
         </button>
       )}
 
-      {isDrawer ? (
-        <div role="group" aria-label={tr('캘린더')} className="flex flex-col shrink-0 border-b border-light-outline-variant dark:border-dark-outline-variant pb-2">
-          {([
-            ['personal', 'person', tr('내 달력')],
-            ['team', 'group', tr('팀 달력')],
-          ] as const).map(([scope, icon, label]) => {
-            const selected = calendarScope === scope;
-            return (
-              <button key={scope} type="button" aria-pressed={selected} onClick={() => selectCalendar(scope)}
-                className={`flex min-h-12 items-center gap-5 rounded-full px-4 py-1 text-left text-base transition-colors ${
-                  selected
-                    ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft font-semibold'
-                    : 'hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                }`}>
-                <span aria-hidden="true" className="material-symbols-outlined text-[22px]">{icon}</span>
-                <span className="min-w-0 flex-1">
-                  {label}
-                  {scope === 'team' && teamName && (
-                    <span className="block truncate text-body-sm font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">{teamName}</span>
-                  )}
-                </span>
-                {selected && <span aria-hidden="true" className="material-symbols-outlined text-[20px]">check</span>}
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="flex flex-col gap-1 shrink-0">
-          <div className="grid grid-cols-2 p-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
-            <button
-              type="button"
-              onClick={() => selectCalendar('personal')}
-              aria-pressed={calendarScope === 'personal'}
-              className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
-                calendarScope === 'personal'
-                  ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                person
+      <div role="group" aria-label={tr('캘린더')} className="flex flex-col shrink-0 border-b border-light-outline-variant dark:border-dark-outline-variant pb-2">
+        {([
+          ['personal', 'person', tr('내 달력')],
+          ['team', 'group', tr('팀 달력')],
+        ] as const).map(([scope, icon, label]) => {
+          const selected = calendarScope === scope;
+          return (
+            <button key={scope} type="button" aria-pressed={selected} onClick={() => selectCalendar(scope)}
+              className={`flex min-h-12 items-center gap-5 rounded-full px-4 py-1 text-left text-base transition-colors ${
+                selected
+                  ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft font-semibold'
+                  : 'hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+              } ${desktopRow}`}>
+              <span aria-hidden="true" className="material-symbols-outlined text-[22px]">{icon}</span>
+              <span className="min-w-0 flex-1">
+                {label}
+                {scope === 'team' && teamName && (
+                  <span className="block truncate text-body-sm font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">{teamName}</span>
+                )}
               </span>
-              {tr('내 달력')}
+              {selected && <span aria-hidden="true" className="material-symbols-outlined text-[20px]">check</span>}
             </button>
-            <button
-              type="button"
-              onClick={() => selectCalendar('team')}
-              aria-pressed={calendarScope === 'team'}
-              className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2 min-h-[30px] rounded-full font-label text-label-sm transition-colors ${
-                calendarScope === 'team'
-                  ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                groups
-              </span>
-              {tr('팀 달력')}
-            </button>
-          </div>
-          {calendarScope === 'team' && teamName && (
-            <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate">
-              {teamName}
-            </p>
-          )}
-        </div>
-      )}
+          );
+        })}
+      </div>
 
       <div key={activeSection} className="planner-sidebar-scroll flex-1 min-h-0 overflow-y-auto flex flex-col gap-gutter-md pr-0.5">
         {onOpenPanel && (
-          <nav aria-label={tr('더 보기')} className={`grid grid-cols-1 gap-1 shrink-0 ${isDrawer ? '' : 'md:grid-cols-2'}`}>
+          <nav aria-label={tr('더 보기')} className={`grid grid-cols-1 shrink-0 ${isDrawer ? 'gap-1' : 'gap-1 md:gap-0.5'}`}>
             {onSelectTasks && (
               <button type="button" aria-pressed={activeSection === 'tasks'}
-                className="flex min-h-12 items-center gap-5 rounded-full px-4 text-base hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-pressed:bg-light-primary-soft dark:aria-pressed:bg-dark-primary-soft"
+                className={`flex min-h-12 items-center gap-5 rounded-full px-4 text-base hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-pressed:bg-light-primary-soft dark:aria-pressed:bg-dark-primary-soft ${desktopRow}`}
                 onClick={() => { onSelectTasks(); onCloseDrawer?.(); }}>
                 <span className="material-symbols-outlined text-[22px]" aria-hidden="true">task_alt</span>
                 {tr('할 일')}
               </button>
             )}
+            <button type="button" aria-label={tr('이끼풀')} onClick={() => { onOpenPanel('kokedama'); onCloseDrawer?.(); }} className={moreButton}>
+              <MossPicture className="size-[22px] shrink-0" />
+              <span className={moreLabel}>{tr('이끼풀')}</span>
+            </button>
+            <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
+              <StorePicture className="size-[22px] shrink-0" />
+              <span className={moreLabel}>{tr('상점')}</span>
+            </button>
+            <button type="button" aria-label={tr('진열장')} onClick={() => { onOpenPanel('showcase'); onCloseDrawer?.(); }} className={moreButton}>
+              <ShelfPicture className="size-[22px] shrink-0" />
+              <span className={moreLabel}>{tr('진열장')}</span>
+            </button>
             {(
               [
                 ['goals', tr('목표'), 'flag'],
                 ['team', tr('팀 관리'), 'group_add'],
-                ['recommend', tr('추천'), 'casino'],
+                ['recommend', tr('추천'), ''],
               ] as const
             ).map(([panel, label, icon]) => (
               <button key={panel} type="button" onClick={() => { onOpenPanel(panel); onCloseDrawer?.(); }} className={moreButton}>
-                <span className={moreSymbol} aria-hidden="true">{icon}</span>
-                {label}
+                {panel === 'recommend'
+                  ? <RoulettePicture className="size-[22px] shrink-0" />
+                  : <span className={moreSymbol} aria-hidden="true">{icon}</span>}
+                <span className={moreLabel}>{label}</span>
               </button>
             ))}
-            {/* 이끼풀과 상점은 달력에서는 아래쪽 바에 있고, 그 바가 없는 할 일 화면에서만 여기에 보여요. */}
-            {activeSection === 'tasks' && <>
-              <button type="button" onClick={() => { onOpenPanel('kokedama'); onCloseDrawer?.(); }} className={moreButton}>
-                <MossPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
-                {tr('이끼풀')}
-              </button>
-              <button type="button" onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
-                <StorePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
-                {tr('상점')}
-              </button>
-            </>}
             <button type="button" onClick={() => { onOpenPanel('settings'); onCloseDrawer?.(); }} className={moreButton}>
               <span className={moreSymbol} aria-hidden="true">settings</span>
-              {tr('설정')}
+              <span className={moreLabel}>{tr('설정')}</span>
             </button>
           </nav>
         )}
@@ -677,39 +643,41 @@ export function SidebarOptions({
               </section>
             )}
 
-            <section
-              aria-label={calendarScope === 'team' ? tr('팀원 필터') : tr('멤버 필터')}
-              className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
-            >
-              <div className="flex items-center justify-between px-1">
-                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {calendarScope === 'team' ? tr('팀원 필터') : tr('멤버 필터')}
-                </span>
-                <button
-                  type="button"
-                  onClick={onResetMembers}
-                  className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
-                >
-                  {tr('전체 보기')}
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                {humanMembers.map(renderMemberButton)}
-
-                {virtualMembers.length > 0 && (
-                  <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
-                    {tr('가상 멤버')}
+            {calendarScope === 'team' && (
+              <section
+                aria-label={tr('팀원 필터')}
+                className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
+              >
+                <div className="flex items-center justify-between px-1">
+                  <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {tr('팀원 필터')}
                   </span>
-                )}
+                  <button
+                    type="button"
+                    onClick={onResetMembers}
+                    className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
+                  >
+                    {tr('전체 보기')}
+                  </button>
+                </div>
 
-                {virtualMembers.map(renderMemberButton)}
-              </div>
+                <div className="flex flex-col gap-1">
+                  {humanMembers.map(renderMemberButton)}
 
-              <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                {tr('{0}명 중 {1}명의 일정 표시 중', members.length, activeMemberCount)}
-              </p>
-            </section>
+                  {virtualMembers.length > 0 && (
+                    <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
+                      {tr('가상 멤버')}
+                    </span>
+                  )}
+
+                  {virtualMembers.map(renderMemberButton)}
+                </div>
+
+                <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {tr('{0}명 중 {1}명의 일정 표시 중', members.length, activeMemberCount)}
+                </p>
+              </section>
+            )}
           </div>
         )}
     </>

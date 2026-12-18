@@ -106,7 +106,12 @@ function find(selector: string) {
 
 function sidebar(name: string) {
   const button = [...doc.querySelectorAll<HTMLElement>('#planner-sidebar button')]
-    .find(el => !el.closest('[inert]') && el.textContent.trim().endsWith(name))
+    .find(el => {
+      if (el.closest('[inert]')) return false
+      const copy = el.cloneNode(true) as HTMLElement
+      copy.querySelectorAll('[aria-hidden="true"]').forEach(icon => icon.remove())
+      return copy.textContent.replace(/\s+/g, ' ').trim().includes(name)
+    })
   assert.ok(button, '왼쪽 메뉴에서 ' + name + ' 버튼을 사용할 수 있어야 해요.')
   return button
 }
