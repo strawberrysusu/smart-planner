@@ -50,10 +50,10 @@ export default function SpoonPopupKokedama({ onOpen }: Props) {
       </figure>
       <div className="flex w-full gap-2">
         <button type="button" className={button} onClick={() => onOpen('kokedama')}>
-          <MossPicture className="size-6 shrink-0" />{tr('이끼풀 보러 가기')}
+          <MossPicture className="size-6 shrink-0" />{tr('이끼풀')}
         </button>
         <button type="button" className={button} onClick={() => onOpen('shop')}>
-          <StorePicture className="size-6 shrink-0" />{tr('상점 가기')}
+          <StorePicture className="size-6 shrink-0" />{tr('상점')}
         </button>
       </div>
     </div>

@@ -94,6 +94,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const [spoonMenuOpen, setSpoonMenuOpen] = useState(false);
   const viewMenuRef = useRef<HTMLDivElement | null>(null);
   const spoonMenuRef = useRef<HTMLDivElement | null>(null);
+  const mobileSpoonMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!viewMenuOpen && !spoonMenuOpen) return;
@@ -101,7 +102,8 @@ export const TopBar: React.FC<TopBarProps> = ({
       if (viewMenuOpen && viewMenuRef.current && !viewMenuRef.current.contains(e.target as Node)) {
         setViewMenuOpen(false);
       }
-      if (spoonMenuOpen && spoonMenuRef.current && !spoonMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (spoonMenuOpen && !spoonMenuRef.current?.contains(target) && !mobileSpoonMenuRef.current?.contains(target)) {
         setSpoonMenuOpen(false);
       }
     };
@@ -126,10 +128,28 @@ export const TopBar: React.FC<TopBarProps> = ({
   const prevLabel = tr('이전 {0}', period);
   const nextLabel = tr('다음 {0}', period);
 
+  // 이슬 버튼을 누르면 나오는 팝업. 내 이끼풀과 이끼풀·상점 버튼만 있어요
+  function renderSpoonPopup() {
+    return (
+          <div
+            role="dialog"
+            aria-label={tr('주간 에너지 이슬 안내 및 목표 가이드')}
+            aria-hidden={!spoonMenuOpen}
+            className={`absolute right-0 mt-2 w-[330px] sm:w-[372px] max-md:fixed max-md:inset-x-3 max-md:top-16 max-md:w-auto max-w-[calc(100vw-24px)] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-4 z-50 flex flex-col gap-3.5 text-left origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+              spoonMenuOpen
+                ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
+                : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
+            }`}
+          >
+              {spoonMenuOpen && spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
+            </div>
+    );
+  }
+
   function renderLoadAndMembers() {
     return (
       <div className="hidden md:contents">
-        <div ref={spoonMenuRef} className="relative hidden xl:block shrink-0">
+        <div ref={spoonMenuRef} className="relative shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -140,7 +160,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             aria-expanded={spoonMenuOpen}
             aria-label={tr('주간 에너지 이슬 {0} / {1} 이슬, 상세 안내 열기', formattedLoad, weeklyCapacity)}
             title={tr('{0} · 클릭하여 이슬 가이드 보기', weeklyStatusText)}
-            className={`inline-flex items-center gap-1 md:gap-1.5 lg:gap-gutter-xs px-2.5 md:px-3 py-1 rounded-full border transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`inline-flex items-center gap-1 xl:gap-gutter-xs px-2 xl:px-3 py-1 rounded-full border transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
               spoonMenuOpen
                 ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink shadow-xs'
                 : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:border-light-ink/40 dark:hover:border-dark-ink/40'
@@ -157,8 +177,8 @@ export const TopBar: React.FC<TopBarProps> = ({
               bolt
             </span>
             <span className="font-mono text-mono-sm tabular-nums">
-              <span className="lg:hidden">{formattedLoad}/{weeklyCapacity}</span>
-              <span className="hidden lg:inline">{tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}</span>
+              <span className="xl:hidden">{formattedLoad}/{weeklyCapacity}</span>
+              <span className="hidden xl:inline">{tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}</span>
             </span>
             <span
               className={`hidden 2xl:inline font-body text-body-sm transition-colors duration-200 ${
@@ -170,7 +190,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               · {weeklyStatusText}
             </span>
             <span
-              className={`material-symbols-outlined text-[14px] opacity-70 transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+              className={`max-xl:hidden! material-symbols-outlined text-[14px] opacity-70 transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
                 spoonMenuOpen ? 'rotate-180' : 'rotate-0'
               }`}
               aria-hidden="true"
@@ -179,18 +199,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </span>
           </button>
 
-          <div
-            role="dialog"
-            aria-label={tr('주간 에너지 이슬 안내 및 목표 가이드')}
-            aria-hidden={!spoonMenuOpen}
-            className={`absolute right-0 mt-2 w-[330px] sm:w-[372px] max-w-[calc(100vw-24px)] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-4 z-50 flex flex-col gap-3.5 text-left origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-              spoonMenuOpen
-                ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-                : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
-            }`}
-          >
-              {spoonMenuOpen && spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
-            </div>
+          {renderSpoonPopup()}
         </div>
 
         {activeSection === 'calendar' && calendarScope === 'team' && (
@@ -239,7 +248,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           >
             <span>{tr(VIEW_LABELS[viewMode].label)}</span>
             <span
-              className={`material-symbols-outlined text-[22px] transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+              className={`max-lg:hidden! material-symbols-outlined text-[22px] transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
                 viewMenuOpen ? 'rotate-180' : 'rotate-0'
               }`}
               aria-hidden="true"
@@ -320,7 +329,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               calendar_month
             </span>
-            <span className="hidden min-[56rem]:inline">{tr('캘린더')}</span>
+            <span className="hidden xl:inline">{tr('캘린더')}</span>
           </button>
 
           <button
@@ -338,7 +347,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               task_alt
             </span>
-            <span className="hidden min-[56rem]:inline">{tr('할 일')}</span>
+            <span className="hidden xl:inline">{tr('할 일')}</span>
           </button>
         </div>
       </div>
@@ -397,14 +406,23 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
       </div>
 
-      <span
-        role="img"
-        aria-label={tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}
-        className="md:hidden inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[360px]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
-      >
-        <span aria-hidden="true" className="max-[360px]:hidden material-symbols-outlined material-symbols-filled text-[14px] text-light-tertiary dark:text-dark-tertiary">bolt</span>
-        {formattedLoad} / {weeklyCapacity}
-      </span>
+      <div ref={mobileSpoonMenuRef} className="md:hidden relative">
+        <button
+          type="button"
+          onClick={() => {
+            setViewMenuOpen(false);
+            setSpoonMenuOpen((prev) => !prev);
+          }}
+          aria-haspopup="dialog"
+          aria-expanded={spoonMenuOpen}
+          aria-label={tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}
+          className="inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[360px]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
+        >
+          <span aria-hidden="true" className="max-[360px]:hidden! material-symbols-outlined material-symbols-filled text-[14px] text-light-tertiary dark:text-dark-tertiary">bolt</span>
+          {formattedLoad} / {weeklyCapacity}
+        </button>
+        {renderSpoonPopup()}
+      </div>
 
       <div className="flex items-center gap-2 md:gap-1 lg:gap-gutter-sm max-[56rem]:gap-0 max-md:justify-self-end md:min-w-0">
         {renderLoadAndMembers()}
