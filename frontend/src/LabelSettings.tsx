@@ -134,7 +134,7 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
 
   // 보상 스푼은 고르는 즉시 저장해요. 이미 만든 일정의 보상은 서버가 그대로 둬요.
   async function changeReward(label: LabelSetting, reward: number) {
-    const result = await send('PUT', `/api/labels/${label.id}/spoon`, { reward }, tr('\'{0}\' 보상을 {1}스푼으로 바꿨어요.', trPreset(label.name), reward))
+    const result = await send('PUT', `/api/labels/${label.id}/spoon`, { reward }, tr('\'{0}\' 보상을 {1}이슬로 바꿨어요.', trPreset(label.name), reward))
     if (isStaleAnswer(result)) {
       onStale()
     }
@@ -163,7 +163,7 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
       >
         {Array.from({ length: label.spoonMax - label.spoonMin + 1 }, (_, i) => label.spoonMin + i).map((reward) => (
           <option key={reward} value={reward}>
-            {tr('보상 {0}스푼', reward)}
+            {tr('보상 {0}이슬', reward)}
           </option>
         ))}
       </select>
@@ -181,12 +181,12 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
         </h2>
         {/* 마우스를 올리거나, 누르거나, 키보드로 옮겨 오면 설명이 떠요. */}
         <span className="label-help">
-          <button type="button" aria-label={tr('보상 스푼 설명')} aria-describedby="label-help-text">?</button>
-          <span role="tooltip" id="label-help-text">{tr('중요한 일정일수록 보상 스푼을 높게 정해 보세요! (일주일에 최대 50스푼)')}</span>
+          <button type="button" aria-label={tr('보상 이슬 설명')} aria-describedby="label-help-text">?</button>
+          <span role="tooltip" id="label-help-text">{tr('중요한 일정일수록 보상 이슬을 높게 정해 보세요! (일주일에 최대 50이슬)')}</span>
         </span>
       </div>
       <p className="sub small">{tr('여기서 정한 순서대로 캘린더에 라벨이 표시돼요.')}</p>
-      <p className="sub small">{tr('일정에 라벨을 붙이고 완료하면 보상 스푼을 받아요. 바꾼 보상은 새로 만드는 일정부터 적용돼요.')}</p>
+      <p className="sub small">{tr('일정에 라벨을 붙이고 완료하면 보상 이슬을 받아요. 바꾼 보상은 새로 만드는 일정부터 적용돼요.')}</p>
       <p className="sub small">{tr('캘린더에서 ‘기타’를 선택하면 날짜별로 이름과 색상을 지정할 수 있어요.')}</p>
 
       {labels.length === 0 && <p className="sub small">{tr('저장된 라벨이 없어요.')}</p>}

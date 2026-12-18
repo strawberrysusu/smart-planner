@@ -444,7 +444,7 @@ export const SERVER: Record<string, Translation> = {
     'パスワードを変更しました。新しいパスワードでログインしてください。',
   ],
   // 스푼·상점·이끼풀
-  '스푼이 {0}개 모자라요.': ['You need {0} more {0|spoon|spoons}.', 'スプーンが{0}個足りません。'],
+  '이슬이 {0}개 모자라요.': ['You need {0} more Dew.', '雫が{0}個足りません。'],
   '이번 달에는 더 사지 않아도 돼요.': ['You don\'t need to buy more this month.', '今月はこれ以上買わなくても大丈夫です。'],
   '상점에 없는 물건입니다.': ['The shop doesn\'t have that item.', 'ショップにない商品です。'],
   '요청 번호가 올바르지 않습니다.': ['The request number is invalid.', 'リクエスト番号が正しくありません。'],
@@ -457,7 +457,7 @@ export const SERVER: Record<string, Translation> = {
   '꽃씨가 없어요. 상점에서 먼저 사 주세요.': ['You have no flower seeds. Buy some in the shop first.', '花の種がありません。先にショップで買ってください。'],
   '꽃씨를 쓴 횟수가 필요합니다.': ['The flower seed count is required.', '花の種を使った回数が必要です。'],
   '아직 사지 않은 액세서리예요.': ['You haven\'t bought this accessory yet.', 'まだ買っていないアクセサリーです。'],
-  '\'{0}\' 보상은 {1}~{2}스푼 사이로 정해 주세요.': ['Set the reward for "{0}" between {1} and {2} spoons.', '「{0}」のごほうびは{1}〜{2}スプーンの間で決めてください。'],
+  '\'{0}\' 보상은 {1}~{2}이슬 사이로 정해 주세요.': ['Set the reward for "{0}" between {1} and {2} Dew.', '「{0}」のごほうびは{1}〜{2}雫の間で決めてください。'],
   // 이메일 로그인
   '메일 발송이 설정되지 않아 이메일 로그인을 사용할 수 없습니다.': [
     'Email sign-in isn\'t available because email sending isn\'t set up.',

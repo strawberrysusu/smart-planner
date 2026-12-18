@@ -310,9 +310,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               {displayEvent.completed ? tr('완료 취소') : tr('완료하기')}
             </button>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {displayEvent.completed ? tr('완료한 일정이에요. 취소해도 받은 스푼은 그대로예요.')
-                : displayEvent.spoonReward ? tr('처음 완료하면 보상 스푼 {0}개를 받아요. (주간·월간 한도까지)', displayEvent.spoonReward)
-                : tr('일정 수정에서 라벨을 고르면 완료할 때 보상 스푼을 받을 수 있어요.')}
+              {displayEvent.completed ? tr('완료한 일정이에요. 취소해도 받은 이슬은 그대로예요.')
+                : displayEvent.spoonReward ? tr('처음 완료하면 보상 이슬 {0}개를 받아요. (주간·월간 한도까지)', displayEvent.spoonReward)
+                : tr('일정 수정에서 라벨을 고르면 완료할 때 보상 이슬을 받을 수 있어요.')}
             </p>
           </div>
         )}

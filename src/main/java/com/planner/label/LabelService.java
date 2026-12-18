@@ -84,7 +84,7 @@ public class LabelService {
         SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(name);
         if (reward == null || !rule.allows(reward)) {
             throw new LabelRuleException(HttpStatus.BAD_REQUEST, "'" + name + "' 보상은 " + rule.min() + "~"
-                    + rule.max() + "스푼 사이로 정해 주세요.");
+                    + rule.max() + "이슬 사이로 정해 주세요.");
         }
         if (label == null || isOther(label)) {
             user.changeOtherSpoonReward(reward);

@@ -116,6 +116,6 @@ test("한국어 '이끼풀'은 일본어에서 'こけだま'로 나오고, 상�
   updatePreference('language', 'ja')
   assert.equal(tr('이끼풀'), 'こけだま')
   assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '後期、青緑のこけだま、飾り：小さな家')
-  assert.equal(trServer('스푼이 3개 모자라요.'), 'スプーンが3個足りません。')
-  assert.equal(trServer("'과제' 보상은 3~8스푼 사이로 정해 주세요."), '「과제」のごほうびは3〜8スプーンの間で決めてください。')
+  assert.equal(trServer('이슬이 3개 모자라요.'), '雫が3個足りません。')
+  assert.equal(trServer("'과제' 보상은 3~8이슬 사이로 정해 주세요."), '「과제」のごほうびは3〜8雫の間で決めてください。')
 })

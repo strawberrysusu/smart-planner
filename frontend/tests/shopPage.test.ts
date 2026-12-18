@@ -60,7 +60,7 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   const buy = () => [...doc.querySelectorAll<HTMLButtonElement>('.shop-buy')][0]
   assert.match(doc.querySelector('.shop-detail')!.textContent, /입혀 봐요/, '처음에는 고른 물건이 없다')
   await pick('영양제')
-  assert.equal(buy().textContent, '20스푼에 사기')
+  assert.equal(buy().textContent, '20이슬에 사기')
   assert.equal(buy().disabled, true)
   assert.match(doc.body.textContent, /1개 모자라요/)
   const storage = () => act(async () => doc.querySelector<HTMLButtonElement>('.shop-storage-button')!.click())
@@ -77,7 +77,7 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   assert.equal(doc.querySelector('.shop-tabs [aria-pressed=true]')!.textContent, '장식')
   await tab('돌보기')
   assert.deepEqual(cards(), ['WATER', 'NUTRIENT'])
-  const spoonHelp = doc.querySelector('button[aria-label="스푼 설명"]')!
+  const spoonHelp = doc.querySelector('button[aria-label="이슬 설명"]')!
   assert.match(doc.getElementById(spoonHelp.getAttribute('aria-controls')!)!.textContent, /매월 1일에 사라져요/, '스푼 설명은 ? 안에 들어 있다')
   await pick('물')
   assert.equal(doc.querySelectorAll('.shop-stage svg[role=img]').length, 3, '물을 고르면 자라는 세 모습을 예시로 보여 준다')
@@ -86,7 +86,7 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   assert.equal(doc.querySelector('.ask'), null, '책갈피를 바꾸면 묻던 것을 접는다')
 
   await act(async () => buy().click())
-  assert.match(doc.querySelector('.ask')!.textContent, /12스푼에 살까요/)
+  assert.match(doc.querySelector('.ask')!.textContent, /12이슬에 살까요/)
   await press('취소')
   assert.equal(sent.length, 0, '취소하면 보내지 않는다')
   await act(async () => buy().click())
