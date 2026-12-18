@@ -36,7 +36,12 @@ function encodePhoto(canvas: HTMLCanvasElement, type: string): string {
   throw new Error('Photo encoding failed')
 }
 
-export async function resizePhoto(file: File): Promise<string> {
+export function photoHints(width: number, height: number) {
+  const ratio = width / height
+  return { small: width < 1200, suggestFit: ratio < 0.6 || ratio > 2.2 }
+}
+
+export async function resizePhoto(file: File, onSize?: (hints: ReturnType<typeof photoHints>) => void): Promise<string> {
   if (!file.type.startsWith('image/') || !file.size) throw new Error('Invalid photo')
   if (file.size > 20 * 1024 * 1024) throw new Error('Photo exceeds 20 MB')
   const image = await decodePhoto(file)
@@ -44,6 +49,7 @@ export async function resizePhoto(file: File): Promise<string> {
     const width = 'naturalWidth' in image ? image.naturalWidth : image.width
     const height = 'naturalHeight' in image ? image.naturalHeight : image.height
     if (!width || !height || width * height > 40_000_000) throw new Error('Invalid photo dimensions')
+    onSize?.(photoHints(width, height))
     const scale = Math.min(1, 1600 / Math.max(width, height))
     const canvas = document.createElement('canvas')
     canvas.width = Math.max(1, Math.round(width * scale))
