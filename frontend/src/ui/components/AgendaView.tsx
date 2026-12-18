@@ -75,7 +75,7 @@ export function AgendaView({
   const addLabel = tr('{0} 일정 추가', koreanDate(selectedDate))
   if (!count) {
     return (
-      <section aria-label={tr('{0} 일정 목록', monthName)} className="flex-1 min-h-0 overflow-y-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface">
+      <section aria-label={tr('{0} 스케줄', monthName)} className="flex-1 min-h-0 overflow-y-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface">
         <div className="flex min-h-full flex-col items-center justify-center gap-3 py-10 px-4 text-center">
           <span aria-hidden="true" className={`material-symbols-outlined text-4xl ${muted}`}>event_note</span>
           <h2 className="text-sm font-semibold">{tr('{0}월에 표시할 일정이 없어요', Number(month.slice(5)))}</h2>
@@ -91,7 +91,7 @@ export function AgendaView({
   }
 
   return (
-    <section aria-label={tr('{0} 일정 목록', monthName)} className="@container flex min-h-0 min-w-0 flex-1 flex-col bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface">
+    <section aria-label={tr('{0} 스케줄', monthName)} className="@container flex min-h-0 min-w-0 flex-1 flex-col bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest text-light-on-surface dark:text-dark-on-surface">
       <header className="border-b border-light-outline-variant/70 dark:border-dark-outline-variant">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-1 px-3 py-1.5 @lg:px-6">
           <h2 className="mr-auto text-sm font-semibold tabular-nums">{tr('일정 {0}건', count)}</h2>

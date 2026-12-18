@@ -88,7 +88,6 @@ test('연말 종일 일괄 등록에서 실패한 날짜만 남기고 같은 요
 
 test('제목 없이 근무 라벨만 등록하며 기타 교체 시 현재 판 번호를 전달', async () => {
   const writes: unknown[] = []
-  Object.assign(win, { confirm: () => true })
   globalThis.fetch = async (url, init) => {
     if (init?.method === 'GET') return Response.json({ month: '2026-12', labels: [{ id: 3 }],
       dayLabels: [{ date, labelId: -1, customRevision: 'rev' }] })
@@ -99,6 +98,11 @@ test('제목 없이 근무 라벨만 등록하며 기타 교체 시 현재 판 �
   assert.equal(doc.querySelector('#event-title'), null)
   assert.equal(doc.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled, false)
   await submit()
+  const dialog = doc.querySelector<HTMLElement>('[role=alertdialog]')!
+  assert.ok(dialog)
+  assert.match(dialog.textContent!, /기존 근무 라벨을 교체/)
+  assert.deepEqual(writes, [])
+  await click('[role=alertdialog] button[data-action="confirm"]')
   assert.deepEqual(writes, [[`/api/day-labels/${date}`, 'PUT', { labelId: 3, previousLabelId: -1, previousCustomRevision: 'rev' }]])
   assert.equal(singles, 0); assert.equal(closed, 1)
 })

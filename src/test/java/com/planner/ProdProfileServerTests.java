@@ -10,12 +10,14 @@ import java.net.http.HttpResponse;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.planner.auth.AuthService;
 import com.planner.auth.LoginAttemptLimiter;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
@@ -25,6 +27,9 @@ class ProdProfileServerTests {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private AuthService authService;
 
     private final HttpClient client = HttpClient.newHttpClient();
 
@@ -45,9 +50,7 @@ class ProdProfileServerTests {
 
     @Test
     void sessionCookieIsSecureAndHttpOnly() throws Exception {
-        send("POST", "/api/auth/signup",
-                "{\"email\":\"prod-cookie@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",
-                "X-Requested-With", "fetch");
+        authService.createUser("prod-cookie@example.com", "plan-test-77", "운영");
 
         HttpResponse<String> login = send("POST", "/api/auth/login",
                 "{\"email\":\"prod-cookie@example.com\",\"password\":\"plan-test-77\"}",
@@ -111,8 +114,20 @@ class ProdProfileServerTests {
     }
 
     @Test
+    void productionResponsesAreCompressed() throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/assets/test-large.js"))
+                .header("Accept-Encoding", "gzip").GET().build();
+        HttpResponse<byte[]> asset = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(asset.statusCode()).isEqualTo(200);
+        assertThat(asset.headers().firstValue("Content-Encoding")).hasValue("gzip");
+        assertThat(asset.body()).hasSizeGreaterThan(2);
+        assertThat(asset.body()[0]).isEqualTo((byte) 0x1f);
+        assertThat(asset.body()[1]).isEqualTo((byte) 0x8b);
+    }
+
+    @Test
     void plannerPathsServeTheSameIndexHtml() throws Exception {
-        for (String path : new String[] { "/calendar", "/calendar/", "/task", "/task/", "/demo", "/demo/" }) {
+        for (String path : new String[] { "/calendar", "/calendar/", "/task", "/task/" }) {
             HttpResponse<String> page = send("GET", path, null);
             assertThat(page.statusCode()).isEqualTo(200);
             assertThat(page.body()).contains("테스트용 index.html");
@@ -121,10 +136,37 @@ class ProdProfileServerTests {
     }
 
     @Test
+    void retiredDemoPagesAreNotServed() throws Exception {
+        for (String path : List.of("/demo", "/demo/")) {
+            assertThat(send("GET", path, null).statusCode()).as(path).isEqualTo(404);
+        }
+    }
+
+    @Test
+    void retiredDemoApisHaveNoPublicAccess() throws Exception {
+        HttpResponse<String> read = send("GET", "/api/demo", null);
+        assertThat(read.statusCode()).isEqualTo(401);
+        assertThat(read.headers().allValues("Set-Cookie")).isEmpty();
+        assertThat(send("POST", "/api/demo/schedules", "{}", "X-Requested-With", "fetch").statusCode()).isEqualTo(401);
+        assertThat(send("DELETE", "/api/demo", null, "X-Requested-With", "fetch").statusCode()).isEqualTo(401);
+    }
+
+    @Test
     void apiAnswersAreNotStored() throws Exception {
         HttpResponse<String> me = send("GET", "/api/auth/me", null);
         assertThat(me.statusCode()).isEqualTo(401);
         assertThat(me.headers().firstValue("Cache-Control")).hasValue("no-store");
+    }
+
+    @Test
+    void localMailOutboxIsDisabledInProd() throws Exception {
+        assertThat(send("GET", "/api/auth/mail-outbox", null).statusCode()).isEqualTo(404);
+        HttpResponse<String> signup = send("POST", "/api/auth/signup",
+                "{\"email\":\"prod-signup@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",
+                "X-Requested-With", "fetch");
+        assertThat(signup.statusCode()).isEqualTo(503);
+        assertThat(signup.body()).contains("메일 발송이 설정되지 않아 회원가입을 사용할 수 없습니다.");
+        assertThat(authService.emailExists("prod-signup@example.com")).isFalse();
     }
 
     @Test

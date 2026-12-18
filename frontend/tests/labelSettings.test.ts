@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, createElement } from 'react'
-import { Window, type HTMLButtonElement, type HTMLInputElement, type HTMLSelectElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLElement, type HTMLInputElement, type HTMLSelectElement } from 'happy-dom'
 import { createServer } from 'vite'
 import type { LabelList, LabelSetting } from '../src/types.ts'
 
@@ -65,10 +65,11 @@ test('기존 사용자 라벨의 이름·색을 바꾸고 순서를 옮긴 뒤 �
   await act(async () => button('당직 아래로').click())
   assert.ok(button('당직 아래로').disabled)
   assert.ok(button('기타 위로').disabled)
-  let prompt = ''
-  Object.assign(win, { confirm: (message: string) => { prompt = message; return true } })
   await act(async () => button('당직 지우기').click())
-  assert.match(prompt, /당직.*\n.*날짜 3개/)
+  const dialog = doc.querySelector<HTMLElement>('[role=alertdialog]')!
+  assert.ok(dialog)
+  assert.match(dialog.textContent!, /당직.*\n.*날짜 3개/)
+  await act(async () => dialog.querySelector<HTMLButtonElement>('button[data-action=confirm]')!.click())
   assert.deepEqual(requests, [
     ['PUT', '/api/labels/7', { name: '당직', color: 'green', previousName: '야간 당직', previousColor: 'purple' }],
     ['PUT', '/api/labels/order', { ids: [9, 7], previousIds: [7, 9] }],

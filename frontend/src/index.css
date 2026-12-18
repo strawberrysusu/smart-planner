@@ -3,13 +3,15 @@
 
 /* 화면 글꼴과 아이콘은 우리 서버에서 직접 내려준다.
    운영 서버의 CSP 는 default-src/style-src/font-src 'self' 라서 Google Fonts 같은 바깥 주소는 막힌다.
-   그래서 로컬(localhost)과 운영(https://smart-planner.duckdns.org)이 똑같이 보이도록 파일을 저장소에 둔다. */
+   그래서 로컬(localhost)과 운영(https://smart-planner.duckdns.org)이 똑같이 보이도록 파일을 저장소에 둔다.
+   Vite 가 파일 이름에 내용 지문을 붙여 /assets/ 로 내보내므로 오래 저장(immutable)해도 된다.
+   material-symbols-outlined.woff2 는 화면에서 쓰는 아이콘만 남긴 부분 집합이다. 새 아이콘을 쓰면 다시 만들어야 한다. */
 @font-face {
   font-family: 'Alata';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/alata-latin-ext.woff2') format('woff2');
+  src: url('./assets/fonts/alata-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
@@ -18,7 +20,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/fonts/alata-latin.woff2') format('woff2');
+  src: url('./assets/fonts/alata-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -27,7 +29,7 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url('/fonts/instrument-sans-latin-ext.woff2') format('woff2');
+  src: url('./assets/fonts/instrument-sans-latin-ext.woff2') format('woff2');
   unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
@@ -36,7 +38,7 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url('/fonts/instrument-sans-latin.woff2') format('woff2');
+  src: url('./assets/fonts/instrument-sans-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -45,7 +47,7 @@
   font-style: normal;
   font-weight: 500 600;
   font-display: swap;
-  src: url('/fonts/source-code-pro-latin.woff2') format('woff2');
+  src: url('./assets/fonts/source-code-pro-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
@@ -54,7 +56,7 @@
   font-style: normal;
   font-weight: 100 700;
   font-display: block;
-  src: url('/fonts/material-symbols-outlined.woff2') format('woff2');
+  src: url('./assets/fonts/material-symbols-outlined.woff2') format('woff2');
 }
 
 @theme {
@@ -406,7 +408,7 @@ body {
 .kr-blue-date-filled { color: #bfdbfe; }
 .dark .kr-blue-date-filled { color: #1e3a8a; }
 
-@media (max-height: 32rem) {
+@media (max-height: 32rem), (width < 56rem) {
   .planner-sidebar-content {
     overflow-y: auto;
   }
@@ -414,4 +416,36 @@ body {
     flex: none;
     overflow: visible;
   }
+}
+
+[data-lunar-mark]::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% + 2px) 0 auto;
+  margin: auto;
+  width: 4px;
+  height: 4px;
+  border-radius: 3px;
+  background: var(--color-light-tertiary);
+  pointer-events: none;
+}
+.dark [data-lunar-mark]::after { background: var(--color-dark-tertiary); }
+[data-lunar-mark='festival']::after { width: 9px; }
+[data-lunar-summary] { font-size: 11px; line-height: 20px; color: var(--text-sub); }
+
+.planner-viewport, .planner-drawer-overlay {
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .planner-viewport > header { height: 48px; padding-inline: 8px; gap: 4px; }
+  .planner-viewport .calendar-dock { padding-block: 2px; }
+  .planner-viewport .month-weekdays > div { padding-block: 3px; }
+  .planner-viewport .day-heading { padding-block: 1px; max-height: 24dvh; overflow-y: auto; }
+  .planner-viewport .day-all-day { padding-block: 2px; max-height: 16dvh; overflow-y: auto; }
+  .planner-viewport .week-heading, .planner-viewport .week-axis.sticky { padding-block: 2px; }
+  .planner-viewport .week-heading { gap: 1px; min-height: 44px; justify-content: center; }
+  .planner-viewport .week-bands { padding-block: 1px; max-height: 14dvh; }
+  .planner-viewport .week-meter { flex-direction: row; }
 }

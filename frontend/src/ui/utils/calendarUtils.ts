@@ -3,7 +3,7 @@ export { eventsForDay, eventSliceOnDay } from './eventDay';
 import { COLOR_CHOICES } from '../../labelColors';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type ColorLabelKey, type DaySpoonSummary, type EnergyLayer, type MemberConfig, type MemberId, type TaskItem } from '../types/calendar';
-import { weekStartOffset, weekdayOrder, type WeekStartDay } from '../../weekStart';
+import { weekColumnWeekday, weekStartOffset, weekdayOrder, type WeekStartDay } from '../../weekStart';
 import { currentLanguage, hourOnClock, tr, weekdayLabel, weekdayLabels } from '../../i18n.ts';
 
 let defaultCategories: CalendarCategoryConfig[] = CALENDAR_CATEGORIES;
@@ -55,15 +55,21 @@ export function getWeekDates(anchorIso: string, weekStartsOn: WeekStartDay = 'su
   });
 }
 
-export function getWeekdayLabels(weekStartsOn: WeekStartDay = 'sunday'): string[] {
-  return weekdayOrder(weekdayLabels(), weekStartsOn);
+export function getWeekdayLabels(weekStartsOn: WeekStartDay = 'sunday', compact = false): string[] {
+  return weekdayOrder(weekdayLabels(compact), weekStartsOn);
 }
 
-export function getMonthGridDates(year: number, monthIndex0: number, weekStartsOn: WeekStartDay = 'sunday'): { iso: string; inMonth: boolean; dayNum: number }[] {
+export function weekdayClass(column: number, start: WeekStartDay, saturdayBlue: boolean) {
+  const day = weekColumnWeekday(column, start);
+  if (day === 6 && saturdayBlue) return 'kr-blue-date';
+  return day === 0 || day === 6 ? 'kr-red-date' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant';
+}
+
+export function getMonthGridDates(year: number, monthIndex0: number, weekStartsOn: WeekStartDay = 'sunday', minimumWeeks: 5 | 6 = 5): { iso: string; inMonth: boolean; dayNum: number }[] {
   const firstDay = new Date(year, monthIndex0, 1);
   const startOffset = (firstDay.getDay() - weekStartOffset(weekStartsOn) + 7) % 7;
   const lastDay = new Date(year, monthIndex0 + 1, 0).getDate();
-  const totalCells = startOffset + lastDay <= 35 ? 35 : 42;
+  const totalCells = minimumWeeks === 6 || startOffset + lastDay > 35 ? 42 : 35;
 
   const gridStart = new Date(year, monthIndex0, 1 - startOffset);
   return Array.from({ length: totalCells }, (_, i) => {
@@ -80,6 +86,12 @@ export function getMonthGridDates(year: number, monthIndex0: number, weekStartsO
 export function formatYearMonth(iso: string): string {
   const d = parseIsoDate(iso);
   return tr('{0}년 {1}월', d.getFullYear(), d.getMonth() + 1);
+}
+
+export function formatMonthName(iso: string): string {
+  const d = parseIsoDate(iso);
+  return new Intl.DateTimeFormat(currentLanguage(), { month: 'long', timeZone: 'UTC' })
+    .format(new Date(Date.UTC(d.getFullYear(), d.getMonth(), 1)));
 }
 
 export function formatMonthDay(iso: string): string {
@@ -100,11 +112,6 @@ export function formatTime12h(hhmm: string): string {
   const period = h >= 12 ? tr('오후') : tr('오전');
   const clock = `${hourOnClock(h)}:${String(m).padStart(2, '0')}`;
   return currentLanguage() === 'en' ? `${clock} ${period}` : `${period} ${clock}`;
-}
-
-export function formatTime24h(hhmm: string): string {
-  const [hStr, mStr] = hhmm.split(':');
-  return `${String(Number(hStr)).padStart(2, '0')}:${String(Number(mStr)).padStart(2, '0')}`;
 }
 
 export function formatHour12h(hour: number): string {
@@ -369,6 +376,10 @@ export function formatSliceTime(slice: EventDaySlice): string {
   const start = minuteClock(slice.startMinute);
   if (!originalEndTime(slice.event)) return tr('{0} (종료 미정)', start);
   return start + ' ~ ' + minuteClock(slice.endMinute);
+}
+
+export function recoveryTasksForDay(tasks: TaskItem[], date: string) {
+  return tasks.filter(task => task.dueDate === date && !task.completed && task.layer === 'recovery');
 }
 
 export function calculateDaySpoons(

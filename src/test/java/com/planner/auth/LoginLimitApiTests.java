@@ -17,6 +17,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.planner.config.SecurityHeadersFilter;
+import com.planner.support.TestAccounts;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -29,11 +30,7 @@ class LoginLimitApiTests {
     private MockMvc mvc;
 
     private void signUp(String email) throws Exception {
-        mvc.perform(post("/api/auth/signup")
-                        .header(HEADER, "fetch")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"" + email + "\",\"password\":\"plan-test-77\",\"nickname\":\"제한\"}"))
-                .andExpect(status().isCreated());
+        TestAccounts.signUp(mvc, email, "제한");
     }
 
     private ResultActions login(String email, String password, String ip) throws Exception {

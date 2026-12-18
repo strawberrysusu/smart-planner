@@ -184,6 +184,8 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .rw-shell[open], .rw-shell * { transition: none; animation: none; }
+  .rw-wheel .rw-disc { transition: opacity 200ms ease-out; }
+  .rw-spinning .rw-disc { opacity: .4; }
 }
 .rw-shuffle {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;

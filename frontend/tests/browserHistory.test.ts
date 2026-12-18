@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { after, afterEach, beforeEach, test, type TestContext } from 'node:test'
-import { Window, type HTMLElement, type HTMLInputElement } from 'happy-dom'
+import { after, afterEach, beforeEach, test } from 'node:test'
+import { Window, type HTMLButtonElement, type HTMLElement, type HTMLInputElement } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
 
@@ -46,11 +46,15 @@ beforeEach(async () => {
       case '/api/tasks': return Response.json({
         lists: [{ id: 'work', title: '업무', color: 'primary' }],
         tasks: [{
-          id: 'task-a', listId: 'work', title: '초안 작성', notes: '', dueDate: null,
+          id: 'task-a', revision: 3, listId: 'work', title: '초안 작성', notes: '', dueDate: null,
           layer: 'focus', spoons: 1, completed: false, starred: false, subtasks: [], createdAt: 1,
         }],
       })
-      case '/api/tasks/task-a': return Response.json(JSON.parse(String(init?.body)))
+      case '/api/tasks/task-a': {
+        const task = JSON.parse(String(init?.body))
+        assert.equal(task.revision, 3)
+        return Response.json({ ...task, revision: 4 })
+      }
       case '/api/goals': return Response.json({ goals: [], limit: 20, titleMax: 80 })
       case '/api/recommend': return Response.json({
         ready: true, itemLimit: 30, titleMax: 30, categories: [{ id: 12, name: '메뉴', items: [] }],
@@ -133,15 +137,16 @@ function checkCalendar() {
   assert.match(day.getAttribute('aria-label')!, /2025년 3월 17일/)
 }
 
-function mockDiscard(t: TestContext) {
-  const confirm = t.mock.fn(() => false)
-  const original = Object.getOwnPropertyDescriptor(win, 'confirm')
-  Object.defineProperty(win, 'confirm', { configurable: true, value: confirm })
-  t.after(() => {
-    if (original) Object.defineProperty(win, 'confirm', original)
-    else Reflect.deleteProperty(win, 'confirm')
-  })
-  return confirm
+function discardDialog() {
+  return doc.querySelector<HTMLElement>('[role=alertdialog]')
+}
+
+async function answerDiscard(action: 'cancel' | 'confirm') {
+  const dialog = discardDialog()
+  assert.ok(dialog, '저장하지 않은 변경을 버릴지 묻는 창이 있어야 해요.')
+  const button = dialog.querySelector<HTMLButtonElement>(`button[data-action="${action}"]`)!
+  await act(async () => { button.click() })
+  await settle()
 }
 
 function warnsOnReload() {
@@ -218,28 +223,29 @@ test('새 일정에서 뒤로 가면 선택한 날짜가 유지되고 작성 창
   checkCalendar()
 })
 
-test('작성 중인 일정 버리기를 취소하면 입력이 남고 뒤로 가기를 다시 시도할 수 있다', async t => {
-  const confirm = mockDiscard(t)
+test('작성 중인 일정 버리기를 취소하면 입력이 남고 뒤로 가기를 다시 시도할 수 있다', async () => {
   await click(sidebar('새 일정'))
   assert.equal(warnsOnReload(), false)
   const title = '아직 저장하지 않은 일정'
   await type(find('#event-title'), title)
   assert.equal(warnsOnReload(), true)
   await travel('back')
-  assert.equal(confirm.mock.callCount(), 1)
+  assert.ok(discardDialog())
   assert.equal((find('#event-title') as HTMLInputElement).value, title)
   assert.ok(!JSON.stringify(win.history.state).includes(title))
-  confirm.mock.mockImplementation(() => true)
+  await answerDiscard('cancel')
+  assert.equal(discardDialog(), null)
+  assert.equal((find('#event-title') as HTMLInputElement).value, title)
   await travel('back')
-  assert.equal(confirm.mock.callCount(), 2)
+  assert.ok(discardDialog())
+  await answerDiscard('confirm')
   assert.ok(!doc.querySelector('#event-title'))
   assert.equal(warnsOnReload(), false)
   checkCalendar()
   assert.ok(!requests.some(request => request.startsWith('POST ')))
 })
 
-test('일정 저장 응답을 기다리는 동안 뒤로 가기를 막고 성공한 뒤에는 버릴지 묻지 않는다', async t => {
-  const confirm = mockDiscard(t)
+test('일정 저장 응답을 기다리는 동안 뒤로 가기를 막고 성공한 뒤에는 버릴지 묻지 않는다', async () => {
   let finish!: (response: Response) => void
   const saved = new Promise<Response>(resolve => { finish = resolve })
   const fetch = globalThis.fetch
@@ -250,13 +256,34 @@ test('일정 저장 응답을 기다리는 동안 뒤로 가기를 막고 성공
   find('form[aria-busy="true"]')
   await travel('back')
   find('form[aria-busy="true"]')
+  assert.equal(discardDialog(), null)
   assert.equal(win.location.pathname + win.location.search, calendar)
   await act(async () => finish(Response.json({ id: 7 })))
   assert.ok(!doc.querySelector('#event-title'))
-  assert.equal(confirm.mock.callCount(), 0)
   assert.equal(warnsOnReload(), false)
   checkCalendar()
   await travel('forward')
+  assert.ok(!doc.querySelector('#event-title'))
+  checkCalendar()
+  await travel('back')
+  assert.equal(win.location.pathname + win.location.search, '/calendar?agenda=2024-05')
+})
+
+test('일정 저장이 실패한 뒤에는 뒤로 가기를 취소하면 입력이 남고 승인하면 창만 닫힌다', async () => {
+  const fetch = globalThis.fetch
+  globalThis.fetch = (input, init) => String(input) === '/api/schedules/range'
+    ? Promise.resolve(new Response(null, { status: 500 })) : fetch(input, init)
+  await click(sidebar('새 일정'))
+  await type(find('#event-title'), '저장 실패한 일정')
+  await click(find('[role="dialog"] button[type=submit]'))
+  find('form[aria-busy="false"]')
+  await travel('back')
+  assert.ok(discardDialog())
+  assert.equal((find('#event-title') as HTMLInputElement).value, '저장 실패한 일정')
+  await answerDiscard('cancel')
+  await travel('back')
+  assert.ok(discardDialog())
+  await answerDiscard('confirm')
   assert.ok(!doc.querySelector('#event-title'))
   checkCalendar()
 })
@@ -271,6 +298,20 @@ test('할 일 작성 중 뒤로 가면 할 일 목록이 나오고 한 번 더 �
   sidebar('새 할 일')
   await travel('back')
   checkCalendar()
+})
+
+test('닫힌 작성 창의 빈 기록으로 앞으로 간 뒤에는 뒤로 한 번에 달력이 나온다', async () => {
+  await click(find('header button[aria-label="할 일"]'))
+  await click(sidebar('새 할 일'))
+  await travel('back')
+  await travel('forward')
+  assert.equal(win.location.pathname, '/task/')
+  assert.ok(!doc.querySelector('#task-title'))
+  await travel('back')
+  checkCalendar()
+  await travel('forward')
+  assert.equal(win.location.pathname, '/task/')
+  assert.ok(!doc.querySelector('#task-title'))
 })
 
 test('할 일을 수정하고 저장한 뒤 앞으로 가도 예전 내용의 수정 창이 다시 열리지 않는다', async () => {
@@ -294,8 +335,41 @@ test('할 일을 수정하고 저장한 뒤 앞으로 가도 예전 내용의 �
   checkCalendar()
 })
 
-test('추가 전 세부 단계도 보호하고 닫기를 승인하면 한 번만 묻고 입력 창을 닫는다', async t => {
-  const confirm = mockDiscard(t)
+test('할 일 수정이 충돌하면 최신 내용을 표시하고 다음 변경에 새 버전을 쓴다', async () => {
+  await click(find('header button[aria-label="할 일"]'))
+  const original = globalThis.fetch
+  const revisions: number[] = []
+  let deletedRevision: string | null = null
+  globalThis.fetch = async (input, init) => {
+    const path = new URL(String(input), win.location.href).pathname
+    if (path === '/api/tasks/task-a') {
+      if (init?.method === 'DELETE') {
+        deletedRevision = new URL(String(input), win.location.href).searchParams.get('revision')
+        return new Response(null, { status: 204 })
+      }
+      const task = JSON.parse(String(init?.body))
+      revisions.push(task.revision)
+      if (revisions.length === 1) return Response.json({ message: '수정 충돌' }, { status: 409 })
+      return Response.json({ ...task, revision: 6 })
+    }
+    const response = await original(input, init)
+    if (path !== '/api/tasks') return response
+    const board = await response.json() as import('../src/ui/data/serverTasks.ts').ServerTaskBoard
+    return Response.json({ ...board, tasks: [{ ...board.tasks[0], title: '다른 기기 수정', revision: 5 }] })
+  }
+  await click(find('main button[aria-label="중요 표시"]'))
+  find('main button[aria-label="다른 기기 수정 완료 표시"]')
+  await click(find('main button[aria-label="중요 표시"]'))
+  assert.deepEqual(revisions, [3, 5])
+  const task = [...doc.querySelectorAll<HTMLElement>('main button')].find(el => el.textContent === '다른 기기 수정')
+  assert.ok(task)
+  await click(task)
+  await click(find('[role="dialog"] button[aria-label="할 일 삭제"]'))
+  assert.equal(deletedRevision, '6')
+  assert.ok(!doc.querySelector('main button[aria-label="다른 기기 수정 완료 표시"]'))
+})
+
+test('추가 전 세부 단계도 보호하고 닫기를 승인하면 한 번만 묻고 입력 창을 닫는다', async () => {
   await click(find('header button[aria-label="할 일"]'))
   await click(sidebar('새 할 일'))
   const step = find('input[placeholder^="세부 단계"]') as HTMLInputElement
@@ -305,12 +379,15 @@ test('추가 전 세부 단계도 보호하고 닫기를 승인하면 한 번만
   assert.equal(warnsOnReload(), false)
   await type(step, '자료 조사')
   await travel('back')
-  assert.equal(confirm.mock.callCount(), 1)
+  assert.ok(discardDialog())
   assert.equal(step.value, '자료 조사')
   assert.equal(win.location.pathname, '/task/')
-  confirm.mock.mockImplementation(() => true)
+  await answerDiscard('cancel')
+  assert.equal(discardDialog(), null)
   await click(find('[aria-label="새 할 일"][role="dialog"] button[aria-label="닫기"]'))
-  assert.equal(confirm.mock.callCount(), 2)
+  assert.ok(discardDialog())
+  await answerDiscard('confirm')
+  assert.equal(discardDialog(), null)
   assert.ok(!doc.querySelector('#task-title'))
   assert.equal(warnsOnReload(), false)
   await travel('back')
@@ -326,6 +403,28 @@ for (const [name, opener, dialog, wide] of [
   ['모바일 메뉴', 'header button[aria-label="메뉴 열기"]', drawer, 896],
   ['날짜 상세', selectedDate, detail, 1024],
 ] as const) {
+  test(name + '를 넓혀 닫은 뒤 한 번씩 뒤로·앞으로 가면 이전 달과 원래 달이 보인다', async () => {
+    await remount(390)
+    await click(find('header button[aria-label*="날짜 이동"]'))
+    const monthList = '[role="listbox"][aria-label="월"]'
+    const selectedMonth = find(`header dialog ${monthList} [role="option"][aria-selected="true"]`)
+    await click(selectedMonth.nextElementSibling as HTMLElement)
+    await click(find('header dialog'))
+    const april = '/calendar?month=2025-04&selected=2025-04-17'
+    assert.equal(win.location.pathname + win.location.search, april)
+    await click(find(opener))
+    find(dialog)
+    await resize(wide)
+    assert.equal(win.location.pathname + win.location.search, april)
+    assert.ok(!doc.querySelector(dialog))
+    await travel('back')
+    checkCalendar()
+    await travel('forward')
+    assert.equal(win.location.pathname + win.location.search, april)
+    assert.match(find(selectedDate).getAttribute('aria-label')!, /2025년 4월 17일/)
+    assert.ok(!doc.querySelector(dialog))
+  })
+
   test(name + '를 연 상태에서 화면 폭을 바꿔도 방문 기록이 이동하거나 창이 다시 열리지 않는다', async t => {
     await remount(390)
     await click(find(opener))
@@ -339,6 +438,10 @@ for (const [name, opener, dialog, wide] of [
     assert.ok(!doc.querySelector(dialog))
     checkCalendar()
     assert.equal(moved.mock.callCount(), 0)
+    await travel('back')
+    assert.equal(win.location.pathname + win.location.search, '/calendar?agenda=2024-05')
+    await travel('forward')
+    checkCalendar()
   })
 
   test(name + '를 닫고 넓은 화면에서 앞으로 가도 숨은 창이 달력을 막지 않는다', async () => {
@@ -354,6 +457,41 @@ for (const [name, opener, dialog, wide] of [
     checkCalendar()
   })
 }
+
+test('달력에 들어오기 전 화면이 할 일이라면 메뉴를 넓혀 닫은 뒤 한 번에 할 일로 돌아간다', async () => {
+  await remount(390)
+  await click(find('header button[aria-label="할 일"]'))
+  await click(find('header button[aria-label="캘린더"]'))
+  await click(find('header button[aria-label="메뉴 열기"]'))
+  await resize(1280)
+  checkCalendar()
+  await travel('back')
+  assert.equal(win.location.pathname, '/task/')
+  await travel('forward')
+  checkCalendar()
+})
+
+test('기록의 소유자가 달라졌으면 달력이 같아 보여도 더 뒤로 이동하지 않는다', async () => {
+  await remount(390)
+  const { planner } = win.history.state as { planner: object }
+  win.history.replaceState({ planner: { ...planner, owner: me.id + 1 } }, '', calendar)
+  await click(find('header button[aria-label="메뉴 열기"]'))
+  await resize(1280)
+  await travel('back')
+  checkCalendar()
+})
+
+test('직접 들어온 주소의 임시 창 기록만으로 이전 기록까지 건너뛰지 않는다', async () => {
+  const { planner } = win.history.state as { planner: object }
+  win.history.pushState({ planner: { ...planner, panel: 'drawer', index: 1 } }, '', calendar)
+  await remount()
+  checkCalendar()
+  await travel('back')
+  checkCalendar()
+  await travel('forward')
+  await travel('back')
+  checkCalendar()
+})
 
 for (const [name, opener, dialog] of [
   ['모바일 메뉴', 'header button[aria-label="메뉴 열기"]', drawer],

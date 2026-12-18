@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,7 +15,12 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
+import com.planner.activity.ActivityAction;
+import com.planner.activity.ActivityCategory;
+import com.planner.activity.ActivityService;
 import com.planner.common.Letters;
+import com.planner.notification.NotificationRepository;
+import com.planner.user.UserRepository;
 import com.planner.task.TaskResponses.Subtask;
 import com.planner.task.TaskResponses.TaskBoardResponse;
 import com.planner.task.TaskResponses.TaskItemResponse;
@@ -30,28 +36,59 @@ public class TaskService {
     private static final Set<String> ARCHIVE_REASONS = Set.of("completed", "overdue");
     private static final String KEY_PATTERN = "[A-Za-z0-9._:-]+";
 
+    public static final int DEFAULT_PAGE_SIZE = 100;
+    public static final int MAX_PAGE_SIZE = 200;
+
+    private final UserRepository users;
     private final TaskRepository taskRepository;
     private final TaskListRepository taskListRepository;
+    private final NotificationRepository notificationRepository;
+    private final ActivityService activity;
     private final ObjectMapper objectMapper;
 
-    public TaskService(TaskRepository taskRepository, TaskListRepository taskListRepository,
-            ObjectMapper objectMapper) {
+    public TaskService(UserRepository users, TaskRepository taskRepository, TaskListRepository taskListRepository,
+            NotificationRepository notificationRepository, ActivityService activity, ObjectMapper objectMapper) {
+        this.users = users;
         this.taskRepository = taskRepository;
         this.taskListRepository = taskListRepository;
+        this.notificationRepository = notificationRepository;
+        this.activity = activity;
         this.objectMapper = objectMapper;
     }
 
     @Transactional(readOnly = true)
     public TaskBoardResponse board(Long userId) {
+        return board(userId, null, null);
+    }
+
+    // 페이지 번호를 보내지 않은 기존 화면은 지금처럼 보드 전체를 받는다. 큰 보드는 page·size로 나눠 읽는다.
+    @Transactional(readOnly = true)
+    public TaskBoardResponse board(Long userId, Integer page, Integer size) {
+        boolean paginated = page != null || size != null;
+        int pageNumber = page == null ? 0 : page;
+        int pageSize = size == null ? DEFAULT_PAGE_SIZE : size;
+        if (paginated && (pageNumber < 0 || pageSize < 1 || pageSize > MAX_PAGE_SIZE)) {
+            throw new TaskRuleException(HttpStatus.BAD_REQUEST,
+                    "페이지는 0 이상, 페이지 크기는 1~" + MAX_PAGE_SIZE + " 사이여야 합니다.");
+        }
         List<TaskListResponse> lists = new ArrayList<>();
         for (TaskList list : taskListRepository.findByUserIdOrderByIdAsc(userId)) {
             lists.add(listOf(list));
         }
+        List<Task> rows;
+        boolean hasMore = false;
+        if (!paginated) {
+            rows = taskRepository.findByUserIdOrderByIdAsc(userId);
+        } else {
+            rows = taskRepository.findByUserIdOrderByIdAsc(userId, PageRequest.of(pageNumber, pageSize));
+            hasMore = rows.size() == pageSize
+                    && taskRepository.countByUserId(userId) > (long) (pageNumber + 1) * pageSize;
+        }
         List<TaskItemResponse> tasks = new ArrayList<>();
-        for (Task task : taskRepository.findByUserIdOrderByIdAsc(userId)) {
+        for (Task task : rows) {
             tasks.add(itemOf(task));
         }
-        return new TaskBoardResponse(lists, tasks);
+        return new TaskBoardResponse(lists, tasks, pageNumber, paginated ? pageSize : tasks.size(), hasMore);
     }
 
     public record CreatedList(TaskListResponse list, boolean created) {
@@ -80,16 +117,22 @@ public class TaskService {
         if (!COLORS.contains(color)) {
             throw new TaskRuleException(HttpStatus.BAD_REQUEST, "목록 색을 다시 골라 주세요.");
         }
-        return new CreatedList(listOf(taskListRepository.save(new TaskList(userId, clientKey, title, color))), true);
+        TaskList saved = taskListRepository.save(new TaskList(userId, clientKey, title, color));
+        activity.record(userId, ActivityCategory.TASK, ActivityAction.CREATED, saved.getClientKey(),
+                "할 일 목록 '" + saved.getTitle() + "' 추가했어요.");
+        return new CreatedList(listOf(saved), true);
     }
 
     @Transactional
     public void deleteList(Long userId, String clientKey) {
         checkKey(clientKey);
-        taskListRepository.findByUserIdAndClientKey(userId, clientKey).orElseThrow(
+        TaskList list = taskListRepository.findByUserIdAndClientKey(userId, clientKey).orElseThrow(
                 () -> new TaskRuleException(HttpStatus.NOT_FOUND, "목록을 찾을 수 없습니다."));
+        notificationRepository.deleteByUserAndTaskList(userId, clientKey);
         taskRepository.deleteByUserIdAndListKey(userId, clientKey);
         taskListRepository.deleteByUserIdAndClientKey(userId, clientKey);
+        activity.record(userId, ActivityCategory.TASK, ActivityAction.DELETED, clientKey,
+                "할 일 목록 '" + list.getTitle() + "' 삭제했어요.");
     }
 
     @Transactional
@@ -110,27 +153,45 @@ public class TaskService {
         Task saved = taskRepository.save(new Task(userId, clientKey, fields.listKey(), fields.title(),
                 fields.notes(), fields.dueDate(), fields.layer(), fields.spoons(), fields.completed(),
                 fields.starred(), createdAt, fields.subtasksJson(), fields.archivedAt(), fields.archiveReason()));
+        activity.record(userId, ActivityCategory.TASK, ActivityAction.CREATED, saved.getClientKey(),
+                "할 일 '" + saved.getTitle() + "' 추가했어요.");
         return new CreatedTask(itemOf(saved), true);
     }
 
     @Transactional
     public TaskItemResponse updateTask(Long userId, String clientKey, TaskRequest request) {
-        checkKey(clientKey);
-        Task task = taskRepository.findByUserIdAndClientKey(userId, clientKey)
-                .orElseThrow(() -> new TaskRuleException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다."));
+        Task task = lockTask(userId, clientKey, request == null ? null : request.revision());
         Fields fields = fieldsOf(userId, request);
         task.update(fields.listKey(), fields.title(), fields.notes(), fields.dueDate(), fields.layer(),
                 fields.spoons(), fields.completed(), fields.starred(), fields.subtasksJson(),
                 fields.archivedAt(), fields.archiveReason());
+        activity.record(userId, ActivityCategory.TASK, ActivityAction.UPDATED, task.getClientKey(),
+                "할 일 '" + task.getTitle() + "' 수정했어요.");
         return itemOf(task);
     }
 
     @Transactional
-    public void deleteTask(Long userId, String clientKey) {
-        checkKey(clientKey);
-        Task task = taskRepository.findByUserIdAndClientKey(userId, clientKey)
-                .orElseThrow(() -> new TaskRuleException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다."));
+    public void deleteTask(Long userId, String clientKey, Long revision) {
+        Task task = lockTask(userId, clientKey, revision);
+        notificationRepository.deleteByTaskId(task.getId());
         taskRepository.delete(task);
+        activity.record(userId, ActivityCategory.TASK, ActivityAction.DELETED, clientKey,
+                "할 일 '" + task.getTitle() + "' 삭제했어요.");
+    }
+
+    private Task lockTask(Long userId, String clientKey, Long revision) {
+        checkKey(clientKey);
+        users.findByIdForUpdate(userId).orElseThrow();
+        Task task = taskRepository.findForUpdate(userId, clientKey)
+                .orElseThrow(() -> new TaskRuleException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다."));
+        if (revision == null) {
+            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
+        if (task.getRevision() != revision) {
+            throw new TaskRuleException(HttpStatus.CONFLICT,
+                    "다른 곳에서 할 일이 변경되었습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
+        return task;
     }
 
     @Transactional(readOnly = true)
@@ -259,7 +320,7 @@ public class TaskService {
         return new TaskItemResponse(task.getClientKey(), task.getListKey(), task.getTitle(), task.getNotes(),
                 task.getDueDate() == null ? null : task.getDueDate().toString(), task.getLayer(), task.getSpoons(),
                 task.isCompleted(), task.isStarred(), readSubtasks(task.getSubtasks()), task.getCreatedAt(),
-                task.getArchivedAt(), task.getArchiveReason());
+                task.getArchivedAt(), task.getArchiveReason(), task.getRevision());
     }
 
     private record Fields(String listKey, String title, String notes, LocalDate dueDate, String layer, double spoons,

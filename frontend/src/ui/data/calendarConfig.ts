@@ -1,4 +1,4 @@
-import type { CalendarCategoryConfig, ColorLabelConfig, EnergyLayer, MemberConfig } from '../types/calendar';
+import type { CalendarCategoryConfig, EnergyLayer, MemberConfig } from '../types/calendar';
 import { OTHER_ID } from '../../dayLabelChoices';
 import { tr, trPreset } from '../../i18n.ts';
 
@@ -8,9 +8,6 @@ type LabelTheme = {
   icon: string;
   swatchClass: string;
   checkClass: string;
-  chipClass: string;
-  badgeClass: string;
-  dotClass: string;
 };
 
 const LABEL_THEMES: Record<string, LabelTheme> = {
@@ -20,11 +17,6 @@ const LABEL_THEMES: Record<string, LabelTheme> = {
     icon: 'design_services',
     swatchClass: 'bg-light-primary-container dark:bg-dark-primary-container',
     checkClass: 'text-light-primary dark:text-dark-primary',
-    chipClass:
-      'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container',
-    badgeClass:
-      'bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container',
-    dotClass: 'bg-[#2B5B78]',
   },
   purple: {
     colorLabel: 'lavender-label',
@@ -32,9 +24,6 @@ const LABEL_THEMES: Record<string, LabelTheme> = {
     icon: 'psychology',
     swatchClass: 'bg-lavender-label',
     checkClass: 'text-lavender-label dark:text-dark-primary',
-    chipClass: 'bg-lavender-label text-on-lavender-label',
-    badgeClass: 'bg-lavender-label text-on-lavender-label',
-    dotClass: 'bg-lavender-label',
   },
   green: {
     colorLabel: 'sage-emerald',
@@ -42,11 +31,6 @@ const LABEL_THEMES: Record<string, LabelTheme> = {
     icon: 'spa',
     swatchClass: 'bg-light-tertiary-container dark:bg-dark-tertiary-container',
     checkClass: 'text-light-tertiary dark:text-dark-tertiary',
-    chipClass:
-      'bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container',
-    badgeClass:
-      'bg-light-tertiary-container dark:bg-dark-tertiary-container text-light-on-tertiary-container dark:text-dark-on-tertiary-container',
-    dotClass: 'bg-[#2A6F58]',
   },
   orange: {
     colorLabel: 'coral-label',
@@ -54,9 +38,6 @@ const LABEL_THEMES: Record<string, LabelTheme> = {
     icon: 'local_cafe',
     swatchClass: 'bg-coral-label',
     checkClass: 'text-coral-label dark:text-dark-secondary',
-    chipClass: 'bg-coral-label text-on-coral-label',
-    badgeClass: 'bg-coral-label text-on-coral-label',
-    dotClass: 'bg-coral-label',
   },
   teal: {
     colorLabel: 'teal-label',
@@ -64,9 +45,6 @@ const LABEL_THEMES: Record<string, LabelTheme> = {
     icon: 'self_improvement',
     swatchClass: 'bg-teal-label',
     checkClass: 'text-teal-label dark:text-dark-tertiary',
-    chipClass: 'bg-teal-label text-on-teal-label',
-    badgeClass: 'bg-teal-label text-on-teal-label',
-    dotClass: 'bg-teal-label',
   },
   yellow: {
     colorLabel: 'amber-label',
@@ -74,9 +52,6 @@ const LABEL_THEMES: Record<string, LabelTheme> = {
     icon: 'groups',
     swatchClass: 'bg-amber-label',
     checkClass: 'text-amber-label dark:text-dark-secondary',
-    chipClass: 'bg-amber-label text-on-amber-label',
-    badgeClass: 'bg-amber-label text-on-amber-label',
-    dotClass: 'bg-amber-label',
   },
   gray: {
     colorLabel: 'olive-label',
@@ -84,9 +59,6 @@ const LABEL_THEMES: Record<string, LabelTheme> = {
     icon: 'label',
     swatchClass: 'bg-light-surface-container-highest dark:bg-dark-surface-container-high',
     checkClass: 'text-light-on-surface-variant dark:text-dark-on-surface-variant',
-    chipClass: 'bg-olive-label text-on-olive-label',
-    badgeClass: 'bg-olive-label text-on-olive-label',
-    dotClass: 'bg-olive-label',
   },
 };
 
@@ -142,20 +114,6 @@ export function categoryFromLabel(label: { id: number; name: string; color: stri
     checkClass: theme.checkClass,
     icon: theme.icon,
   };
-}
-
-export function colorLabelConfigs(labels: { id: number; name: string; color: string }[]): ColorLabelConfig[] {
-  return labels.map((label) => {
-    const theme = labelTheme(label.color);
-    return {
-      id: theme.colorLabel,
-      name: trPreset(label.name),
-      category: trPreset(label.name),
-      chipClass: theme.chipClass,
-      badgeClass: theme.badgeClass,
-      dotClass: theme.dotClass,
-    };
-  });
 }
 
 const MEMBER_BADGES = [

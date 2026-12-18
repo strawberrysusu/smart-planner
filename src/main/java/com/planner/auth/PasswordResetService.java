@@ -13,6 +13,8 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,7 @@ import jakarta.annotation.PreDestroy;
 
 @Service
 public class PasswordResetService {
+    private static final Logger log = LoggerFactory.getLogger(PasswordResetService.class);
     private final UserRepository users;
     private final ReminderMailer mailer;
     private final PasswordEncoder encoder;
@@ -65,7 +68,7 @@ public class PasswordResetService {
         workers.allowCoreThreadTimeOut(true);
     }
 
-    boolean enabled() { return mailer.isAvailable(); }
+    boolean enabled() { return mailer.isVerificationMailAvailable(); }
 
     synchronized boolean request(String email, String ip) {
         if (!enabled()) return false;
@@ -75,12 +78,13 @@ public class PasswordResetService {
         if (challenges.size() >= 10_000 || sends.checkAndCount(email, ip) != null) return false;
         String code = nextCode(email, previous);
         Challenge challenge = new Challenge(now, digest(email, code));
+        challenges.put(email, challenge);
         try {
             workers.execute(() -> deliver(email, challenge, code));
         } catch (RejectedExecutionException full) {
+            challenges.remove(email, challenge);
             return false;
         }
-        challenges.put(email, challenge);
         return true;
     }
 
@@ -93,18 +97,22 @@ public class PasswordResetService {
     }
 
     private void deliver(String email, Challenge challenge, String code) {
+        User user = users.findByEmail(email).orElse(null);
+        if (user == null || user.isDeletionPending() || !email.equals(user.getEmail())) return;
+        Account account = new Account(user.getId(), user.getSessionVersion());
+        synchronized (this) {
+            if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
+            challenge.recipient = account;
+        }
         try {
-            User user = users.findByEmail(email).orElse(null);
-            if (user == null || !email.equals(user.getEmail())) return;
-            synchronized (this) {
-                if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
-            }
             mailer.sendPasswordReset(user.getEmail(), code);
-            synchronized (this) {
-                challenge.recipient = new Account(user.getId(), user.getSessionVersion());
-            }
         } catch (RuntimeException failed) {
-            // SMTP exceptions may contain the entire message. Never log them or activate a failed code.
+            synchronized (this) {
+                if (challenges.get(email) == challenge && account.equals(challenge.recipient)) {
+                    challenge.recipient = null;
+                }
+            }
+            log.warn("비밀번호 재설정 인증번호 메일 발송 실패: {}", failed.getClass().getSimpleName());
         }
     }
 
@@ -115,7 +123,8 @@ public class PasswordResetService {
         String hash = encoder.encode(password);
         return Boolean.TRUE.equals(transaction.execute(status -> {
             User user = users.findByIdForUpdate(account.id()).orElse(null);
-            if (user == null || !email.equals(user.getEmail()) || user.getSessionVersion() != account.version()) {
+            if (user == null || user.isDeletionPending() || !email.equals(user.getEmail())
+                    || user.getSessionVersion() != account.version()) {
                 return false;
             }
             user.changePasswordHash(hash);

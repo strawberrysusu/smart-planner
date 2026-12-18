@@ -2,11 +2,18 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
+import { ErrorBoundary } from './ErrorBoundary'
+import { installErrorDiagnostics } from './errorDiagnostics'
+import { installNetworkListeners } from './networkStatus'
+import { registerServiceWorker } from './pwa'
 import { normalizePlannerEntry } from './plannerLocation'
 import { continueVocaLogin, isVocaReturn } from './vocaLogin'
 import { currentLanguage, tr } from './i18n'
 import { loadLanguage } from './languagePacks'
 
+installErrorDiagnostics()
+installNetworkListeners()
+if (import.meta.env.PROD) registerServiceWorker()
 normalizePlannerEntry()
 const root = createRoot(document.getElementById('root')!)
 void start()
@@ -16,11 +23,6 @@ async function start() {
   document.documentElement.lang = language
   try {
     await loadLanguage(language)
-    if (location.pathname === '/demo' || location.pathname === '/demo/') {
-      const { default: DemoPage } = await import('./demo/DemoPage')
-      root.render(<StrictMode><DemoPage /></StrictMode>)
-      return
-    }
   } catch {
     root.render(<main className="card"><button onClick={() => window.location.reload()}>{language === 'ja' ? '再読み込み' : 'Reload'}</button></main>)
     return
@@ -35,6 +37,6 @@ async function start() {
       </main>,
     ))
   } else {
-    root.render(<StrictMode><App /></StrictMode>)
+    root.render(<StrictMode><ErrorBoundary scope="app"><App /></ErrorBoundary></StrictMode>)
   }
 }

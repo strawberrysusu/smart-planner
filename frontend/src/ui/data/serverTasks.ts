@@ -7,6 +7,7 @@ export type ServerTaskList = {
 }
 
 export type ServerTask = {
+  revision: number
   id: string
   listId: string
   title: string
@@ -49,6 +50,7 @@ export function toTaskList(list: ServerTaskList): TaskList {
 export function toTaskItem(task: ServerTask): TaskItem {
   return {
     id: task.id,
+    revision: task.revision,
     listId: task.listId,
     title: task.title,
     notes: task.notes ?? '',
@@ -75,6 +77,7 @@ export function toTaskItem(task: ServerTask): TaskItem {
 export function toTaskPayload(task: TaskItem) {
   return {
     id: task.id,
+    ...(task.revision !== undefined ? { revision: task.revision } : {}),
     listId: task.listId,
     title: task.title,
     notes: task.notes,
@@ -111,7 +114,7 @@ export function readLegacyOwner(): number | null {
 
 export function readLegacyBoard(ownerId: number): { lists: TaskList[]; tasks: TaskItem[]; hasData: boolean } {
   const owner = readLegacyOwner()
-  if (owner !== null && owner !== ownerId) {
+  if (owner !== ownerId) {
     return { lists: [], tasks: [], hasData: false }
   }
   const listsRaw = readJson(LEGACY_LISTS_KEY)
@@ -158,11 +161,32 @@ export function readLegacyBoard(ownerId: number): { lists: TaskList[]; tasks: Ta
   return { lists, tasks, hasData: lists.length > 0 || tasks.length > 0 }
 }
 
-export function rememberLegacyOwner(ownerId: number): void {
-  try {
-    localStorage.setItem(LEGACY_TASK_OWNER_KEY, String(ownerId))
-  } catch {
-  }
+export type OldTaskCopy = { tasks: string | null; lists: string | null }
+
+export function ownedTaskCopy(storage: Storage, ownerId: number): OldTaskCopy | null {
+  if (storage.getItem(LEGACY_TASK_OWNER_KEY) !== String(ownerId)) return null
+  return { tasks: storage.getItem(LEGACY_TASKS_KEY), lists: storage.getItem(LEGACY_LISTS_KEY) }
+}
+
+export function sameTasks(copy: OldTaskCopy, tasks: TaskItem[], lists: TaskList[]) {
+  return (copy.tasks === null || copy.tasks === JSON.stringify(tasks))
+    && (copy.lists === null || copy.lists === JSON.stringify(lists))
+}
+
+export function retireTaskCache(storage: Storage, ownerId: number, copy: OldTaskCopy) {
+  // 암호화 도중 다른 탭에서 계정이나 자료가 바뀌었다면 지우지 않는다.
+  const current = ownedTaskCopy(storage, ownerId)
+  if (!current || current.tasks !== copy.tasks || current.lists !== copy.lists) return
+  storage.removeItem(LEGACY_TASKS_KEY)
+  storage.removeItem(LEGACY_LISTS_KEY)
+  storage.removeItem('pentask_task_deadlines_seen_v1')
+  storage.removeItem(LEGACY_TASK_OWNER_KEY)
+}
+
+export function includesBoard(board: ServerTaskBoard, expected: { taskLists: TaskList[]; tasks: TaskItem[] }) {
+  const lists = new Set(board.lists.map(list => list.id))
+  const tasks = new Set(board.tasks.map(task => task.id))
+  return expected.taskLists.every(list => lists.has(list.id)) && expected.tasks.every(task => tasks.has(task.id))
 }
 
 export async function uploadLegacyBoard(

@@ -1,13 +1,22 @@
-.collab-tools {display:grid;gap:.85rem;min-width:0;color:inherit}
-.collab-tools h3,.collab-tools p,.collab-tools ul {margin:0}
-.collab-tools p {font-size:.84rem;line-height:1.5}
-.collab-tools fieldset,.collab-tools article {display:grid;gap:.55rem;min-width:0}
-.collab-tools fieldset {padding:.8rem;border:1px solid #bfcbd3;border-radius:10px}
-.collab-tools legend {font-weight:650;font-size:.9rem;padding:0 .25rem}
-
-.collab-tools article + article {border-top:1px solid #cdd5d9;padding-top:.65rem}
-.collab-tools button,.collab-tools input[type=date] {border:1px solid #aabac5;border-radius:6px;padding:.28rem .55rem;background:transparent;color:inherit}
-.collab-tools button:disabled {opacity:.58}
-.collab-actions,.collab-slots {display:flex;flex-wrap:wrap;gap:.4rem .65rem;align-items:center}
-.collab-slots {list-style:none;padding:.3rem 0;font-size:.8rem;font-variant-numeric:tabular-nums}
-.collab-tools label {display:inline-flex;align-items:center;gap:.3rem}
+/* 팀 일정 도구 패널. 색은 calendarTools.css가 정한 지역 변수를 따른다. */
+.collab-tools { display: flex; flex-direction: column; gap: .9rem; min-width: 0; color: inherit; }
+.collab-tools h3 { margin: 0; }
+.collab-tools p, .collab-tools ul, .collab-tools fieldset { margin: 0; }
+.collab-tools fieldset { display: flex; flex-direction: column; gap: .7rem; }
+.collab-tools .tools-empty { display: flex; }
+.collab-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+.collab-actions button { min-height: 2.25rem; padding: .3rem .8rem; font-size: .8125rem; }
+.collab-invite {
+  display: flex; flex-direction: column; gap: .45rem; min-width: 0;
+  padding: .8rem .85rem; border: 1px solid var(--tools-outline, #dcdcdc);
+  border-radius: .8rem; background: var(--tools-bg, #fff);
+}
+.collab-invite-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; font-size: .8125rem; }
+.collab-when { color: var(--tools-muted, #555858); font-variant-numeric: tabular-nums; }
+.collab-guests { display: flex; flex-direction: column; gap: .25rem; padding: 0; list-style: none; }
+.collab-guests li { display: flex; justify-content: space-between; gap: .75rem; font-size: .8125rem; }
+.collab-slots { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; list-style: none; }
+.collab-slots li {
+  padding: .25rem .6rem; border-radius: 9999px; background: var(--tools-primary-soft, #eef4f8);
+  color: var(--tools-on-primary-soft, #132c3c); font-size: .8125rem; font-variant-numeric: tabular-nums;
+}

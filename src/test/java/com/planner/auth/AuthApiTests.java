@@ -18,6 +18,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import com.planner.support.TestAccounts;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureTestDatabase
@@ -81,10 +83,16 @@ class AuthApiTests {
 
     @Test
     void signupLoginMeLogoutFlow() throws Exception {
-        MvcResult signup = mvc.perform(post("/api/auth/signup")
+        String signupCode = TestAccounts.requestSignUp(mvc, "Flow@Example.com", "plan-test-77", "흐름");
+        mvc.perform(post("/api/auth/login")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"Flow@Example.com\",\"password\":\"plan-test-77\",\"nickname\":\"흐름\"}"))
+                        .content("{\"email\":\"flow@example.com\",\"password\":\"plan-test-77\"}"))
+                .andExpect(status().isUnauthorized());
+        MvcResult signup = mvc.perform(post("/api/auth/signup/verify")
+                        .header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"flow@example.com\",\"code\":\"" + signupCode + "\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("flow@example.com"))
                 .andExpect(jsonPath("$.nickname").value("흐름"))

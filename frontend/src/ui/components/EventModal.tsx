@@ -12,9 +12,11 @@ import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule } from '../../types';
 import { useSettingsPreferences } from '../../settingsPreferences';
 import { useEditorGuard } from '../../useEditorGuard';
+import { confirmDialog } from '../confirmDialog';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { OtherLabelEditor, type CreateLabel } from './OtherLabelEditor';
 import { tr, weekdayLabel } from '../../i18n';
+import { useNetworkStatus } from '../../useNetworkStatus';
 
 interface EventModalProps {
   isOpen: boolean;
@@ -39,12 +41,11 @@ export const EventModal: React.FC<EventModalProps> = (props) => props.isOpen
       {...props} initialEvent={props.duplicateFrom ? null : props.initialEvent} />
   : null;
 
-// 수정·복사할 때 공통으로 채울 값만 ev에서 읽어요. 일정에 따로 정한 라벨은 복사하고, 날짜 라벨과 공유 설정은 복사하지 않아요.
 function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId, dayLabels, categories }: EventModalProps) {
   const ev = duplicateFrom ?? initialEvent;
   const date = ev?.date ?? defaultDate;
+  // 일정에 따로 정한 라벨은 복사해요. 지운 라벨은 빼고, 지금 고를 수 있는 라벨만 골라 둬요.
   const copied = duplicateFrom?.occurrenceLabel;
-  // 지운 라벨은 복사할 수 없으니 지금 고를 수 있는 라벨일 때만 그대로 골라 둬요.
   const copiedId = categories.find(c => Number(c.id) > 0 && c.id === String(copied?.labelId))?.id;
   const rawEnd = ev?.sourceEndTime === undefined ? ev?.endTime : ev.sourceEndTime;
   const legacyNight = ev && !ev.isAllDay && rawEnd && rawEnd < ev.startTime;
@@ -63,9 +64,8 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
     memoShared: Boolean(initialEvent?.memoShared),
-    // 라벨이 이미 선택되어 있어도 사용자가 직접 눌렀는지는 별도로 기억해요. 메모만 고쳤는데 일정의 라벨까지 바뀌지 않게 해요.
     dayLabelPicked: Boolean(copiedId),
-    // 일정에 따로 정한 라벨을 떼고 다시 날짜 라벨을 따라가기로 했는지 기억해요.
+    // 따로 정한 라벨을 떼고 다시 날짜 라벨을 따라가기로 했는지 기억해요.
     labelDropped: false,
     address: ev?.address ?? '',
     meetingUrl: ev?.meetingUrl ?? '',
@@ -124,6 +124,7 @@ function EventForm(props: EventModalProps) {
     .map(c => ({ id: Number(c.id), name: c.label }));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const online = useNetworkStatus().online;
   const feedback = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (saveError) feedback.current?.scrollIntoView?.({ block: 'nearest' });
@@ -191,6 +192,10 @@ function EventForm(props: EventModalProps) {
       nudgeOther();
       return;
     }
+    if (!online) {
+      setSaveError(tr('오프라인 상태라 저장하지 못했어요. 입력한 내용은 그대로 두었어요. 연결이 돌아오면 다시 시도해 주세요.'));
+      return;
+    }
     lock.current = true;
     setSaving(true);
     setSaveError('');
@@ -206,7 +211,7 @@ function EventForm(props: EventModalProps) {
       if (batching) {
         const result = await registerBatch(batch, {
           ...details, endTime: details.endTime || null, memo: notes.trim(),
-        }, message => window.confirm(message), batchSession);
+        }, message => confirmDialog({ message, confirmLabel: tr('확인'), cancelLabel: tr('취소'), danger: true }), batchSession);
         if (!active.current) return;
         if (result.failed.length) {
           if (result.conflict || result.failed.length < batch.dates.length) props.onBatchChanged?.('');
@@ -312,7 +317,6 @@ function EventForm(props: EventModalProps) {
                 {tr('이 일정의 라벨')}
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
-                {/* map은 라벨 하나당 버튼을 하나씩 만들어요. key는 React가 버튼을 구별할 때 써요. 직접 누르면 dayLabelPicked도 켜지고, 다시 누르면 떼요. */}
                 {categories.map((cfg) => {
                   const isOther = OtherLabelEditor.matches(cfg);
                   const active = calendarId === cfg.id || (isOther && calendarId === '-1');
@@ -357,7 +361,6 @@ function EventForm(props: EventModalProps) {
               </p>
             </div>}
 
-            {/* 이 선택은 일정 한 건의 색만 바꿔요. 빈 값은 위에서 고른 라벨의 색을 따라간다는 뜻이에요. */}
             <label className="flex flex-col gap-1.5 font-label text-label-md">
               <span className="inline-flex items-center gap-2">
                 {tr('이 일정의 색상')}

@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
@@ -34,8 +35,9 @@ public class TaskController {
     }
 
     @GetMapping
-    public TaskBoardResponse board(HttpServletRequest httpRequest) {
-        return taskService.board(LoginSession.getUserId(httpRequest));
+    public TaskBoardResponse board(@RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size, HttpServletRequest httpRequest) {
+        return taskService.board(LoginSession.getUserId(httpRequest), page, size);
     }
 
     @PostMapping
@@ -63,8 +65,9 @@ public class TaskController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteTask(@PathVariable String id, HttpServletRequest httpRequest) {
-        taskService.deleteTask(LoginSession.getUserId(httpRequest), id);
+    public ResponseEntity<?> deleteTask(@PathVariable String id, @RequestParam(required = false) Long revision,
+            HttpServletRequest httpRequest) {
+        taskService.deleteTask(LoginSession.getUserId(httpRequest), id, revision);
         return ResponseEntity.noContent().build();
     }
 

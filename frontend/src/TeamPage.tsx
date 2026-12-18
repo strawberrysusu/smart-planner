@@ -5,11 +5,12 @@ import { monthKey, todayKey } from './dates'
 import { letterLimit } from './letters'
 import type { Member, MemberMonth, Team, TeamMonth } from './types'
 import { MonthView } from './ui/components/MonthView'
-import { categoryFromLabel, memberFromUser, noLabelCategory } from './ui/data/calendarConfig'
-import { labelForTeam, labelOn, makeEvent } from './ui/data/serverEvents'
+import { memberFromUser, noLabelCategory } from './ui/data/calendarConfig'
+import { labelOn, teamCategories, teamCategoryId, teamEvents } from './ui/data/serverEvents'
 import { slicesForDay } from './ui/utils/eventDay'
 import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
 import BackLink from './ui/components/BackLink'
+import { confirmDialog } from './ui/confirmDialog'
 import {
   calculateDaySpoons,
   formatSliceTime,
@@ -22,7 +23,7 @@ import {
   getSpoonMeterTone,
   setCalendarConfig,
 } from './ui/utils/calendarUtils'
-import { tr, trPreset } from './i18n'
+import { tr } from './i18n'
 
 const SHARING_NOTICE =
   '팀에 들어가면 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. 팀에 들어가기 전에 넣은 일정도 보여요. ' +
@@ -165,7 +166,13 @@ function TeamPage({
   }, [])
 
   async function leave(teamId: number) {
-    if (!window.confirm(tr('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.'))) {
+    const confirmed = await confirmDialog({
+      message: tr('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.'),
+      confirmLabel: tr('팀에서 나가기'),
+      cancelLabel: tr('취소'),
+      danger: true,
+    })
+    if (!confirmed) {
       return
     }
     setBusy(true)
@@ -275,7 +282,7 @@ function TeamPage({
             type="button"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-error/40 text-light-error dark:text-dark-error font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors disabled:opacity-60"
             disabled={busy}
-            onClick={() => leave(team.id)}
+            onClick={() => { void leave(team.id) }}
           >
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
               logout
@@ -519,32 +526,10 @@ function TeamCalendar({
     return labelOn(member.labels, member.dayLabels, key, 'team')
   }
 
-  const events = useMemo<CalendarEvent[]>(() => {
-    if (shown === null) return []
-    const list: CalendarEvent[] = []
-    for (const member of shown.members) {
-      for (const [position, schedule] of member.schedules.entries()) {
-        const label = labelForTeam(member, schedule)
-        const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
-        list.push(makeEvent(schedule, label, String(member.userId), {}, `t-${member.userId}-${key}`))
-      }
-    }
-    return list
-  }, [shown])
-
-  const categories = useMemo<CalendarCategoryConfig[]>(() => {
-    if (shown === null) return [noLabelCategory()]
-    const seen = new Set<number>()
-    const list: CalendarCategoryConfig[] = []
-    for (const member of shown.members) {
-      for (const label of member.labels) {
-        if (seen.has(label.id)) continue
-        seen.add(label.id)
-        list.push(categoryFromLabel(label))
-      }
-    }
-    return list.length > 0 ? [...list, noLabelCategory()] : [noLabelCategory()]
-  }, [shown])
+  const events = useMemo<CalendarEvent[]>(() => teamEvents(shown?.members ?? []), [shown])
+  const categories = useMemo<CalendarCategoryConfig[]>(
+    () => [...teamCategories(shown?.members ?? []), noLabelCategory()], [shown]
+  )
 
   const members = useMemo<MemberConfig[]>(() => {
     if (shown === null) return []
@@ -660,7 +645,7 @@ function TeamCalendar({
             <div className="flex flex-col gap-1">
               {shown?.members.map((member) => {
                 const label = labelOnMember(member, selected)
-                const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
+                const category = label ? categories.find((c) => c.id === teamCategoryId(label)) : undefined
                 const memberConfig = members.find((m) => m.id === String(member.userId))
                 return (
                   <div
@@ -680,7 +665,7 @@ function TeamCalendar({
                     {label && category ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface dark:text-dark-on-surface shrink-0">
                         <span className={`w-2 h-2 rounded-sm ${category.swatchClass}`} aria-hidden="true" />
-                        {trPreset(label.name)}
+                        {category.label}
                       </span>
                     ) : (
                       <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">

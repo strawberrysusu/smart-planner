@@ -1,0 +1,162 @@
+package com.planner.account;
+
+import static com.planner.support.TestAccounts.HEADER;
+import static com.planner.support.TestAccounts.settingsHeaders;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.jayway.jsonpath.JsonPath;
+import com.planner.auth.LoginSession;
+import com.planner.support.TestAccounts;
+import com.planner.team.TeamMemberRepository;
+import com.planner.team.TeamRepository;
+import com.planner.user.UserRepository;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@AutoConfigureTestDatabase
+class AccountDeletionTests {
+
+    @Autowired MockMvc mvc;
+    @Autowired UserRepository users;
+    @Autowired TeamRepository teams;
+    @Autowired TeamMemberRepository teamMembers;
+    @Autowired AccountDeletionRepository deletions;
+    @Autowired AccountDeletionService service;
+    @Autowired JdbcTemplate db;
+    @Autowired Clock clock;
+
+    private long userId(MockHttpSession session) throws Exception {
+        return ((Number) session.getAttribute(LoginSession.USER_ID)).longValue();
+    }
+
+    @Test
+    void deletionImmediatelyRevokesAccessAndLeavesTeamThenCleanupRemovesAssociatedRecords() throws Exception {
+        MockHttpSession owner = TestAccounts.surveyed(mvc, "delete-owner@example.com", "주인", "STUDENT", "TEAM");
+        MockHttpSession member = TestAccounts.surveyed(mvc, "delete-member@example.com", "팀원", "STUDENT", "TEAM");
+        long ownerId = userId(owner);
+        String teamBody = mvc.perform(post("/api/teams").session(owner).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"삭제 팀\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long teamId = ((Number) JsonPath.read(teamBody, "$.team.id")).longValue();
+        String code = JsonPath.read(teamBody, "$.team.inviteCode");
+        mvc.perform(post("/api/teams/join").session(member).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + code + "\"}"))
+                .andExpect(status().isOk());
+
+        mvc.perform(post("/api/schedules").session(owner).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2030-12-03\",\"startTime\":\"09:00\",\"title\":\"삭제할 일정\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/tasks/lists").session(owner).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"delete-list\",\"title\":\"삭제 목록\",\"color\":\"primary\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/tasks").session(owner).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"delete-task\",\"listId\":\"delete-list\",\"title\":\"삭제 할 일\","
+                                + "\"notes\":\"\",\"dueDate\":null,\"layer\":\"focus\",\"spoons\":1,"
+                                + "\"completed\":false,\"starred\":false,\"createdAt\":1,\"subtasks\":[]}"))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/goals").session(owner).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"삭제 목표\",\"requestId\":\"delete-goal-request\"}"))
+                .andExpect(status().isCreated());
+
+        mvc.perform(delete("/api/account").session(owner).headers(settingsHeaders(mvc, owner))
+                        .header(HEADER, "fetch"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_DELETION"))
+                .andExpect(jsonPath("$.graceDays").value(30))
+                .andExpect(jsonPath("$.scheduledFor").isString());
+        assertThat(owner.isInvalid()).isTrue();
+        assertThat(users.findById(ownerId).orElseThrow().isDeletionPending()).isTrue();
+        assertThat(teamMembers.findByUserId(ownerId)).isEmpty();
+        assertThat(teams.existsById(teamId)).isTrue();
+        assertThat(teamMembers.countByTeamId(teamId)).isOne();
+        // 유예 기간에는 개인 자료가 남아 있지만 로그인과 요청은 막힌다.
+        assertThat(db.queryForObject("select count(*) from schedules where user_id = ?", Integer.class, ownerId))
+                .isEqualTo(1);
+        assertThat(deletions.findByUserId(ownerId).orElseThrow().isCompleted()).isFalse();
+        mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"delete-owner@example.com\",\"password\":\"plan-test-77\"}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/teams/me").session(member))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.team.members.length()").value(1));
+
+        int purged = service.purgeDue(LocalDateTime.now(clock).plusDays(31), 100);
+        assertThat(purged).isGreaterThanOrEqualTo(1);
+        assertThat(users.findById(ownerId)).isEmpty();
+        assertThat(deletions.findByUserId(ownerId).orElseThrow().isCompleted()).isTrue();
+        for (String table : new String[] { "schedules:user_id", "tasks:user_id", "task_lists:user_id", "goals:user_id",
+                "creation_receipts:owner_id", "activity_logs:user_id", "day_labels:user_id", "labels:user_id",
+                "notifications:user_id" }) {
+            String[] parts = table.split(":");
+            assertThat(db.queryForObject("select count(*) from " + parts[0] + " where " + parts[1] + " = ?",
+                    Integer.class, ownerId)).as(table).isZero();
+        }
+        assertThat(teams.existsById(teamId)).isTrue();
+        assertThat(teamMembers.findByUserId(userId(member))).isPresent();
+    }
+
+    @Test
+    void lastMemberDeletionRemovesTheTeamAndRequiresReauth() throws Exception {
+        MockHttpSession solo = TestAccounts.surveyed(mvc, "delete-solo@example.com", "혼자", "STUDENT", "TEAM");
+        long id = userId(solo);
+        String teamBody = mvc.perform(post("/api/teams").session(solo).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"혼자 팀\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long teamId = ((Number) JsonPath.read(teamBody, "$.team.id")).longValue();
+
+        mvc.perform(delete("/api/account").session(solo).header("X-Planner-User", String.valueOf(id))
+                        .header(HEADER, "fetch"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+        assertThat(teams.existsById(teamId)).isTrue();
+
+        mvc.perform(delete("/api/account").session(solo).headers(settingsHeaders(mvc, solo))
+                        .header(HEADER, "fetch"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PENDING_DELETION"));
+        assertThat(teams.existsById(teamId)).isFalse();
+    }
+
+    @Test
+    void requestRevokesPersistentDeviceTokens() throws Exception {
+        TestAccounts.signUp(mvc, "delete-device@example.com", "기기");
+        var login = mvc.perform(post("/api/auth/login").session(new MockHttpSession()).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"delete-device@example.com\",\"password\":\"plan-test-77\","
+                                + "\"rememberMe\":true}"))
+                .andExpect(status().isOk()).andReturn();
+        MockHttpSession session = (MockHttpSession) login.getRequest().getSession(false);
+        long id = userId(session);
+        assertThat(db.queryForObject("select count(*) from persistent_logins where user_id = ?", Integer.class, id))
+                .isPositive();
+
+        mvc.perform(delete("/api/account").session(session).headers(settingsHeaders(mvc, session))
+                        .header(HEADER, "fetch"))
+                .andExpect(status().isOk());
+        assertThat(db.queryForObject("select count(*) from persistent_logins where user_id = ?", Integer.class, id))
+                .isZero();
+    }
+
+}

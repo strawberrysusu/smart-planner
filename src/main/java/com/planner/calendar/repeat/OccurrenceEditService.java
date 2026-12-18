@@ -50,8 +50,7 @@ class OccurrenceEditService {
                 || pivot.getRevision() != request.revision()) {
             throw RepeatService.conflict();
         }
-        String error = CalendarController.validate(request);
-        if (error != null) throw RepeatRule.bad(error);
+        CalendarController.validate(request);
         var input = CalendarController.inputOf(request, request.privateToMe());
         var label = edit.occurrenceLabel() == null ? null : calendar.resolveOccurrenceLabel(owner, edit.occurrenceLabel());
         long delta = ChronoUnit.DAYS.between(pivot.getScheduleDate(), input.date());
@@ -60,7 +59,7 @@ class OccurrenceEditService {
             Schedule row = slot.schedule;
             if (edit.scope() == Scope.THIS && !id.equals(row.getId())) continue;
             if (edit.scope() == Scope.FOLLOWING && slot.slotDate.isBefore(state.view().originalDate())) continue;
-            updates.add(new Update(row.getId(), row.getRevision(), merge(row, pivot, input, delta)));
+            updates.add(new Update(row.getId(), row.getRevision(), merge(row, pivot, input, delta, user.zone())));
         }
         if (delta != 0) {
             Comparator<Update> byDate = Comparator.comparing(u -> u.input().date());
@@ -86,7 +85,7 @@ class OccurrenceEditService {
                 label == null ? null : RepeatService.digest(label.labelId(), label.customName(), label.customColor()));
     }
 
-    private static ScheduleInput merge(Schedule row, Schedule pivot, ScheduleInput input, long delta) {
+    private static ScheduleInput merge(Schedule row, Schedule pivot, ScheduleInput input, long delta, java.time.ZoneId zone) {
         LocalDate day = row.getScheduleDate().plusDays(delta);
         if (DateTexts.parseDate(day.toString()) == null) throw RepeatRule.bad("옮긴 날짜가 지원 범위를 벗어납니다.");
         boolean toggleAllDay = allDay(pivot.getStartTime(), pivot.getEndTime()) != allDay(input.startTime(), input.endTime());
@@ -102,6 +101,25 @@ class OccurrenceEditService {
             } else if (endDay == null && timeChanged) {
                 endDay = day.plusDays(spanOf(row));
             }
+        }
+        if (!allDay(input.startTime(), input.endTime()) && !zone.equals(com.planner.config.TimeConfig.ZONE)) {
+            var moved = start.equals(row.getStartTime()) && input.startTime().equals(pivot.getStartTime())
+                    ? RepeatService.recurringStart(row.getStartAt(), day, zone)
+                    : RepeatService.relativeStart(input.date().atTime(input.startTime()), pivot.getStartAt(), row.getStartAt(), zone);
+            if (end != null) {
+                long span = endDay == null ? (end.isBefore(start) ? 1 : 0) : ChronoUnit.DAYS.between(day, endDay);
+                boolean replaceEnd = !Objects.equals(input.endTime(), pivot.getEndTime()) || toggleAllDay
+                        || span != spanOf(row);
+                var finish = replaceEnd
+                        ? RepeatService.relativeStart(input.date().plusDays(span).atTime(end),
+                                pivot.getStartAt(), row.getStartAt(), zone)
+                        : RepeatService.recurringStart(row.getScheduleDate().plusDays(span).atTime(end),
+                                day.plusDays(span), zone);
+                end = finish.toLocalTime();
+                if (endDay != null) endDay = finish.toLocalDate();
+            }
+            day = moved.toLocalDate();
+            start = moved.toLocalTime();
         }
         var details = input.details();
         String memo = changed(pivot.getMemo(), details.memo());

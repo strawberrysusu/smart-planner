@@ -166,4 +166,22 @@ class TaskReminderServiceTests {
         return ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.id")).longValue();
     }
 
+
+    @Test
+    void usesLocalMorningWithVerifiedTimezone() throws Exception {
+        var me = TestAccounts.surveyed(mvc, "task-zone@example.com", "마감", "STUDENT", "SOLO");
+        var headers = TestAccounts.settingsHeaders(mvc, me);
+        for (String zone : List.of("invalid", "America/New_York")) {
+            var result = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .put("/api/settings/timezone").session(me).headers(headers).header(HEADER, "fetch")
+                    .contentType("application/json").content("{\"timezone\":\"" + zone + "\"}"));
+            if (zone.equals("invalid")) result.andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.details[0].field").value("timezone"));
+            else result.andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/auth/me").session(me)).andExpect(jsonPath("$.timezone").value("America/New_York"));
+        saveTask(userIdOf(me), "task-zone", LocalDate.of(2031, 7, 1));
+        assertThat(taskReminderService.sendDueTaskReminders(LocalDateTime.of(2031, 7, 1, 21, 59))).isZero();
+        assertThat(taskReminderService.sendDueTaskReminders(LocalDateTime.of(2031, 7, 1, 22, 0))).isOne();
+    }
 }

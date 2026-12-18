@@ -9,7 +9,7 @@ import MossScene from './MossScene'
 import { ACCESSORY_NAMES, ANIMALS, BESIDE, BODY, describe, DECOR, FURNITURE, GLASSES, POTS, STANDS } from './kokedamaNames'
 import { pendingRequest, type PendingRequest } from './requestIds'
 import BackLink from './ui/components/BackLink'
-import { MossIcon } from './ui/components/MossIcon'
+import { MossPicture } from './ui/components/MossPicture'
 import { tr } from './i18n'
 import { CalendarPicture, ChestPicture, ItemPicture, SpoonPicture, TAB_ICONS } from './shopPictures'
 import './ShopPage.css'
@@ -313,7 +313,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
                 <span>{tr('스푼##상점')}</span>
                 <strong>{tr('{0}개##개수', shop.spoons.balance)}</strong>
                 <HelpTip label={tr('스푼 설명')} below>
-                  <span className="help-tip-line">{tr('매달 1일에 기본 스푼 50개로 시작해요.')}</span>
+                  <span className="help-tip-line">{tr('이번 달에는 테스트로 기본 스푼 50개를 넣어 두었어요.')}</span>
                   <span className="help-tip-line">{tr('일정을 완료하면 스푼을 더 받아요. 한 주에 {0}개, 한 달에 {1}개까지예요.', shop.spoons.weeklyLimit, shop.spoons.monthlyLimit)}</span>
                   <span className="help-tip-line">{tr('남은 스푼과 쓰지 않은 물건은 매월 1일에 사라져요.')}</span>
                 </HelpTip>
@@ -323,7 +323,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
         </div>
         <div className="shop-links">
           <button type="button" className="shop-icon-button" aria-label={tr('이끼풀')} title={tr('이끼풀')} onClick={onOpenKokedama}>
-            <MossIcon />
+            <MossPicture />
           </button>
           <button type="button" className="shop-icon-button" aria-label={tr('캘린더')} title={tr('캘린더')} onClick={onOpenCalendar}>
             <CalendarPicture />

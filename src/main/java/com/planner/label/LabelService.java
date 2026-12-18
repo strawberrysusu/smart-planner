@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.DayLabelRepository.LabelDays;
+import com.planner.calendar.ScheduleRepository;
 import com.planner.label.LabelSettingResponses.LabelSetting;
 import com.planner.spoon.SpoonPolicy;
 import com.planner.user.User;
@@ -26,16 +27,27 @@ public class LabelService {
 
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
+    private final ScheduleRepository scheduleRepository;
     private final UserRepository userRepository;
 
     public LabelService(LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
-            UserRepository userRepository) {
+            ScheduleRepository scheduleRepository, UserRepository userRepository) {
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
+        this.scheduleRepository = scheduleRepository;
         this.userRepository = userRepository;
     }
 
+    private Map<Long, Long> scheduleCounts(Long userId) {
+        Map<Long, Long> counts = new HashMap<>();
+        for (var row : scheduleRepository.countSchedulesByLabel(userId)) {
+            counts.put(row.getLabelId(), row.getUses());
+        }
+        return counts;
+    }
+
     public List<LabelSetting> list(Long userId) {
+        Map<Long, Long> schedules = scheduleCounts(userId);
         Map<Long, Long> days = new HashMap<>();
         for (LabelDays row : dayLabelRepository.countDaysByLabel(userId)) {
             days.put(row.getLabelId(), row.getDays());
@@ -45,7 +57,7 @@ public class LabelService {
         for (Label label : labelRepository.findByUserIdOrderBySortOrderAsc(userId)) {
             SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(label.getName());
             result.add(new LabelSetting(label.getId(), label.getName(), label.getColor(),
-                    days.getOrDefault(label.getId(), 0L),
+                    days.getOrDefault(label.getId(), 0L), schedules.getOrDefault(label.getId(), 0L),
                     isOther(label) ? otherReward : label.getSpoonReward(), rule.min(), rule.max()));
         }
         return result;
@@ -54,7 +66,7 @@ public class LabelService {
     // 이름을 직접 적는 '기타'. 이름이 '기타'인 내 라벨이 있어도 보상은 사용자마다 하나만 둔다
     public LabelSetting other(Long userId) {
         SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(SpoonPolicy.OTHER_LABEL);
-        return new LabelSetting(DayLabel.CUSTOM_ID, SpoonPolicy.OTHER_LABEL, "gray", 0,
+        return new LabelSetting(DayLabel.CUSTOM_ID, SpoonPolicy.OTHER_LABEL, "gray", 0, 0,
                 userRepository.findById(userId).orElseThrow().getOtherSpoonReward(), rule.min(), rule.max());
     }
 
@@ -110,7 +122,7 @@ public class LabelService {
     }
 
     @Transactional
-    public void delete(Long userId, Long labelId, Long shownDays) {
+    public void delete(Long userId, Long labelId, Long shownDays, Long shownSchedules) {
         lockUser(userId);
         Label label = labelRepository.findByIdAndUserId(labelId, userId).orElseThrow(LabelService::notFound);
         if (shownDays != null) {
@@ -120,8 +132,17 @@ public class LabelService {
                         + "개로 바뀌었어요. 지우지 않았으니, 다시 확인한 뒤 지워 주세요.", DAY_COUNT_CHANGED, days);
             }
         }
+        if (shownSchedules != null && !shownSchedules.equals(scheduleCounts(userId).getOrDefault(labelId, 0L))) {
+            throw new LabelRuleException(HttpStatus.CONFLICT, "이 라벨을 붙인 일정 수가 바뀌었어요. 다시 확인해 주세요.",
+                    DAY_COUNT_CHANGED, shownDays);
+        }
         dayLabelRepository.deleteByUserIdAndLabelId(userId, labelId);
         labelRepository.delete(label);
+    }
+
+    @Transactional
+    public void delete(Long userId, Long labelId, Long shownDays) {
+        delete(userId, labelId, shownDays, null);
     }
 
     @Transactional

@@ -1,0 +1,42 @@
+.pwa-update-prompt {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 1300;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(520px, calc(100vw - 24px));
+  padding: 10px 12px 10px 16px;
+  color: #ffffff;
+  background: #181a1a;
+  border-radius: 16px;
+  box-shadow: 0 10px 30px rgba(22, 24, 29, 0.3);
+  font-size: 0.875rem;
+  font-weight: 600;
+  transform: translateX(-50%);
+}
+
+.pwa-update-prompt button {
+  min-height: 36px;
+  padding: 0 14px;
+  color: #181a1a;
+  background: #ffffff;
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+}
+
+.dark .pwa-update-prompt {
+  color: #181a1a;
+  background: #f2f2f2;
+}
+
+.dark .pwa-update-prompt button {
+  color: #ffffff;
+  background: #181a1a;
+}

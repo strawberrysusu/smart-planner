@@ -22,7 +22,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 // - 새 API 는 반드시 /api 아래에 만든다. /api 밖에는 문지기가 없다
-// - 로그인 예외는 공개 설정, 가입, 로그인, nonce, 별도 서버 인증을 하는 단어 학습 코드 교환과 시연용 API다.
+// - 로그인 예외는 공개 설정, 가입, 로그인, nonce, 별도 서버 인증을 하는 단어 학습 코드 교환이다.
 //   Google 계정 연결용 nonce는 본문을 확인한 뒤 보호 경로와 같은 검사를 거친다.
 // - GET 요청에서는 데이터를 바꾸지 않는다. GET 은 헤더 검사를 하지 않고, 다른 사이트의 링크로 넘어와도 로그인 쿠키가 붙기 때문이다
 @Configuration
@@ -43,15 +43,18 @@ public class WebConfig implements WebMvcConfigurer {
         this.idleLimit = idleLimit;
     }
 
-    private static final String[] PUBLIC_AUTH = { "/api/demo", "/api/demo/schedules", "/api/auth/password-reset/config",
+    private static final String[] PUBLIC_AUTH = { "/api/auth/password-reset/config",
             "/api/auth/password-reset/request", "/api/auth/password-reset/confirm",
-            "/api/auth/signup", "/api/auth/login", "/api/auth/google/config",
+            "/api/auth/email-login/config", "/api/auth/email-login/request", "/api/auth/email-login/verify",
+            "/api/auth/signup", "/api/auth/signup/verify", "/api/auth/login", "/api/auth/mail-outbox",
+            "/api/auth/google/config",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
             "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 
     private static final String[] STRICT_ACCOUNT = { "/api/reauth", "/api/reauth/email", "/api/auth/google/link", "/api/auth/google/link/confirm",
             "/api/auth/local-key", "/api/auth/voca/authorize",
-            "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair" };
+            "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair",
+            "/api/account", "/api/account/**" };
 
     private static AccountMatchInterceptor strictAccountMatch() {
         return new AccountMatchInterceptor() {
@@ -91,6 +94,7 @@ public class WebConfig implements WebMvcConfigurer {
 
         registry.addInterceptor(settingsProof)
                 .addPathPatterns("/api/settings", "/api/settings/**", "/api/labels", "/api/labels/**",
+                        "/api/account", "/api/account/**",
                         "/api/auth/google/link", "/api/auth/google/link/confirm", "/api/auth/google/pair", "/api/auth/google/unpair")
                 .order(4);
 

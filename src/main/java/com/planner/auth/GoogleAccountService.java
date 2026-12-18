@@ -40,9 +40,13 @@ public class GoogleAccountService {
     public User login(String subject, String verifiedEmail) {
         byte[] key = subjectKey(subject);
         User owner = identities.findOwner(key).orElse(null);
-        if (owner != null) return owner;
+        if (owner != null) {
+            if (owner.isDeletionPending()) throw loginRequired();
+            return owner;
+        }
         String email = requireEmail(verifiedEmail);
         User existing = users.findByEmail(email).orElse(null);
+        if (existing != null && existing.isDeletionPending()) throw loginRequired();
         if (existing != null) throw new LinkRequired(existing.getId());
         throw new SignupRequired();
     }
@@ -65,7 +69,11 @@ public class GoogleAccountService {
     }
 
     public boolean isLinked(long userId) {
-        return identities.existsByUser_Id(userId) || pairs.existsByAlternateUser_Id(userId);
+        return hasOwnIdentity(userId) || pairs.existsByAlternateUser_Id(userId);
+    }
+
+    boolean hasOwnIdentity(long userId) {
+        return identities.existsByUser_Id(userId);
     }
 
     public void link(long userId, String subject, String verifiedEmail) {
@@ -95,6 +103,7 @@ public class GoogleAccountService {
         String googleEmail = requireEmail(pending.email());
         return withConstraintRetry(() -> {
             User user = users.findByIdForUpdate(verified.getId()).orElseThrow(GoogleCredentialVerifier::invalid);
+            if (user.isDeletionPending()) throw loginRequired();
             if (!user.getPasswordHash().equals(verified.getPasswordHash())) throw wrongPassword();
             if (actor != null && (!user.getId().equals(actor.userId()) || actor.version() != user.getSessionVersion()))
                 throw GoogleCredentialVerifier.invalid();
@@ -123,6 +132,7 @@ public class GoogleAccountService {
         return withConstraintRetry(() -> {
             User user = users.findByIdForUpdate(userId).orElseThrow(() -> new AccountException(
                     HttpStatus.UNAUTHORIZED, "LOGIN_REQUIRED", "플래너 계정으로 다시 로그인해 주세요."));
+            if (user.isDeletionPending()) throw loginRequired();
             if (!email.equals(AuthService.normalizeEmail(user.getEmail()))) {
                 throw conflict("플래너 계정과 Google 계정의 이메일이 일치해야 연결할 수 있습니다.");
             }
@@ -166,6 +176,10 @@ public class GoogleAccountService {
 
     private static AccountException wrongPassword() {
         return new AccountException(HttpStatus.UNAUTHORIZED, "GOOGLE_PASSWORD_INVALID", "기존 펜타스크 비밀번호가 올바르지 않습니다.");
+    }
+
+    private static AccountException loginRequired() {
+        return new AccountException(HttpStatus.UNAUTHORIZED, "LOGIN_REQUIRED", "로그인이 필요합니다.");
     }
 
     static final class SignupRequired extends AccountException {

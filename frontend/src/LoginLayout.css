@@ -1,19 +1,19 @@
 .login-layout {
   display: grid;
-  grid-template-columns: minmax(0, 430px) minmax(0, 420px);
+  grid-template-columns: minmax(0, 336px) minmax(360px, 420px);
   grid-template-areas: 'preview login';
   align-items: center;
   justify-content: center;
-  gap: clamp(28px, 5vw, 76px);
+  gap: clamp(24px, 3vw, 52px);
   min-height: 100svh;
   padding: 32px;
   background: #f4f7f6;
 }
 .login-layout .login-preview { grid-area: preview; }
-.login-layout .auth-card { grid-area: login; width: 100%; min-width: 0; margin: 0; }
+.login-layout .auth-card { grid-area: login; width: 100%; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .card.auth-card { padding: 28px 30px 16px; color: #192423; border-color: #dfe7e4; border-radius: 24px; box-shadow: 0 10px 36px #13382909; color-scheme: light; }
 .auth-card h1 { display: flex; justify-content: center; align-items: center; gap: 7px; line-height: 1.2; }
-.login-layout h1 { margin: 0 0 8px; }
+.login-layout .auth-card h1 { margin: 0 0 8px; }
 .login-mark { width: 32px; height: 32px; }
 .login-intro { color: #526360; font-size: 15px; margin: 0 0 22px; word-break: keep-all; }
 .auth-card button.auth-recover { background: none; color: #42635b; font-weight: 500; min-height: 44px; padding: 4px 10px; font-size: 13px; }
@@ -29,3 +29,25 @@
   .card.auth-card:not(.login-layout *) { margin: 18px auto; width: calc(100% - 24px); }
   .login-intro { font-size: 14px; margin-bottom: 16px; }
 }
+
+.dark .login-layout { background: var(--bg); }
+.dark .login-layout .auth-card {
+  color-scheme: dark;
+  background: var(--surface);
+  border-color: var(--color-dark-outline-variant);
+  color: var(--text);
+}
+.dark .login-layout .auth-card :is(h1, form, label > span, .remember-login, .email-login-title) { color: var(--text); }
+.dark .login-layout .auth-card :is(.login-intro, .auth-hint, .auth-switch, .auth-recover, .auth-practice, .auth-policies a, .google-login-help, .email-login-lead, .auth-email-back) { color: var(--text-sub); }
+.dark .login-layout .auth-card :is(.auth-field input, .auth-email-login, .email-login-address, .email-login-status) {
+  background: var(--bg);
+  border-color: var(--color-dark-outline);
+  color: var(--text);
+}
+.dark .login-layout .auth-card :is(.auth-toggle, .auth-details, .auth-required, .auth-switch strong, .auth-email-login, .email-login-address button) { color: var(--color-dark-tertiary); }
+.dark .login-layout .auth-card .auth-error { color: var(--color-dark-error); }
+.dark .login-layout .auth-card button[type='submit'] { background: var(--color-dark-ink); color: var(--color-dark-on-ink); }
+.dark .login-layout .auth-card button[type='submit']:hover { background: var(--color-dark-ink-hover); }
+.dark .login-layout .auth-card .auth-practice { border-color: var(--color-dark-outline-variant); }
+.dark .login-layout .auth-card .auth-field input:focus { border-color: var(--color-dark-tertiary); }
+.dark .login-layout .auth-card .auth-field input[aria-invalid='true'] { border-color: var(--color-dark-error); }

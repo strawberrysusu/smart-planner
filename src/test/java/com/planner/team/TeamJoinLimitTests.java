@@ -128,7 +128,10 @@ class TeamJoinLimitTests {
                 .andReturn().getResponse().getContentAsString();
         String fake = join(member, "QQQQQQ", "10.63.0.1").andExpect(status().isConflict())
                 .andReturn().getResponse().getContentAsString();
-        assertThat(fake).isEqualTo(real);
+        var fakeBody = JsonPath.parse(fake);
+        var realBody = JsonPath.parse(real);
+        assertThat(fakeBody.<String>read("$.requestId")).isNotBlank().isNotEqualTo(realBody.<String>read("$.requestId"));
+        assertThat(fakeBody.delete("$.requestId").jsonString()).isEqualTo(realBody.delete("$.requestId").jsonString());
         for (int i = 0; i < TeamController.CODE_TRIES_PER_USER + 2; i++) {
             join(member, "QQQQQQ", "10.63.0.1").andExpect(status().isConflict());
         }

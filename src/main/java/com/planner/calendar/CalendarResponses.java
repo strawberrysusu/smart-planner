@@ -12,7 +12,12 @@ public final class CalendarResponses {
     }
 
     public record MonthResponse(String month, List<LabelResponse> labels, List<DayLabelResponse> dayLabels,
-            List<ScheduleResponse> schedules) {
+            List<ScheduleResponse> schedules, int page, int size, boolean hasMore) {
+
+        public MonthResponse(String month, List<LabelResponse> labels, List<DayLabelResponse> dayLabels,
+                List<ScheduleResponse> schedules) {
+            this(month, labels, dayLabels, schedules, 0, schedules.size(), false);
+        }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -59,14 +64,12 @@ public final class CalendarResponses {
     // 이 양식에도 종료 날짜(endDate)와 덧붙이는 칸(메모·주소·회의 주소·색)이 있어요.
     // 남의 "나만 보기" 일정이면 그 칸들도 비워서(null) 보내요. 메모는 주인이 "팀원에게 공유"를 켠
     // 때만 팀원에게 가고, 주인이 자기 일정을 볼 때는 공유 여부와 상관없이 보여요.
-    // labelId = 일정에 따로 정한 라벨 번호 (없으면 null). '기타'는 이름 없이 번호(-1)만 보내고, 반복 회차의 라벨은 보내지 않는다.
     public record TeamScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
-            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor,
-            Long labelId) {
+            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor) {
 
         public static final String HIDDEN_TITLE = "비공개 일정";
 
-        public static TeamScheduleResponse from(Schedule schedule, Long viewerId, boolean recurring) {
+        public static TeamScheduleResponse from(Schedule schedule, Long viewerId) {
             boolean owner = schedule.getUserId().equals(viewerId);
             boolean hidden = schedule.isPrivateToMe() && !owner;
             return new TeamScheduleResponse(hidden ? null : schedule.getId(), schedule.getScheduleDate().toString(), endDateOf(schedule),
@@ -74,8 +77,7 @@ public final class CalendarResponses {
                     hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe(),
                     !hidden && (owner || schedule.isMemoShared()) ? schedule.getMemo() : null,
                     !hidden && schedule.isMemoShared(), hidden ? null : schedule.getAddress(),
-                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor(),
-                    hidden || recurring || schedule.getOccurrenceLabel() == null ? null : schedule.getOccurrenceLabel().labelId());
+                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor());
         }
     }
 

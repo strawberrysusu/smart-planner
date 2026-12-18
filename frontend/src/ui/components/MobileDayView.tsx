@@ -10,7 +10,7 @@ import { CustomDayBadge } from './CustomDayBadge';
 import { suggestedWalk } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, formatSpoonCount, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
@@ -55,7 +55,6 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay, timeZone } = useCalendarClock();
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const weekDates = getWeekDates(selectedDate, preferences.weekStartsOn);
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
   useEffect(() => {
@@ -75,77 +74,41 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
     (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
     !dayEvents.some(({ slice }) => slice.startMinute < walkEnd && slice.endMinute > walkStart);
   const isToday = selectedDate === today;
-  const selectedHoliday = getCalendarDay(selectedDate, showHolidays).holiday;
+  const date = parseIsoDate(selectedDate);
+  const day = getCalendarDay(selectedDate, showHolidays);
+  const selectedHoliday = day.holiday;
+  const lunar = showLunar ? lunarDateFor(selectedDate) : null;
+  const summary = calculateDaySpoons(events, selectedDate, dailyCapacity, tasks);
+  const tone = getSpoonMeterTone(summary, dailyCapacity);
+  const dateLabel = [formatFullDate(selectedDate), lunar?.fullLabel, selectedHoliday, tone.label].filter(Boolean).join(' · ');
   const badge = customLabelsByDate(visibleEvents, dayLabels).get(selectedDate);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
-      <div className="border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface px-2 py-2 shrink-0 z-20">
-        <div className="grid grid-cols-7 gap-1 max-w-4xl mx-auto">
-          {weekDates.map((iso) => {
-            const d = parseIsoDate(iso);
-            const day = getCalendarDay(iso, showHolidays);
-            const { holiday } = day;
-            const toneClass = dateToneClass(day, saturdayBlue);
-            const lunar = showLunar ? lunarDateFor(iso) : null;
-            const dateLabel = [formatFullDate(iso), lunar?.fullLabel, holiday].filter(Boolean).join(' · ');
-            const isActive = iso === selectedDate;
-            const isDayToday = iso === today;
-            const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
-            const tone = getSpoonMeterTone(summary, dailyCapacity);
-
-            return (
-              <button
-                key={iso}
-                type="button"
-                onClick={() => onSelectDate(iso)}
-                aria-current={isDayToday ? 'date' : undefined}
-                aria-pressed={isActive}
-                aria-label={`${dateLabel} · ${tone.label}`}
-                title={`${dateLabel} · ${tone.label}`}
-                className={`py-1.5 px-1 rounded-md flex flex-col items-center gap-1 transition-colors ${
-                  isActive
-                    ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low'
-                    : 'hover:bg-light-surface-container-low/70 dark:hover:bg-dark-surface-container-low/70'
-                }`}
-              >
-                <span
-                  className={`font-label text-label-sm ${isDayToday ? 'font-semibold' : ''} ${
-                    toneClass || (isDayToday
-                      ? 'text-light-tertiary dark:text-dark-tertiary'
-                      : isActive
-                        ? 'text-light-on-surface dark:text-dark-on-surface'
-                        : 'text-light-on-surface-variant dark:text-dark-on-surface-variant')
-                  }`}
-                >
-                  {weekdayLabel(d.getDay())}
-                </span>
-                <span
-                  className={`font-title text-title-sm tabular-nums w-7 h-7 rounded-full flex items-center justify-center ${
-                    isDayToday
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                      : 'text-light-on-surface dark:text-dark-on-surface'
-                  } ${dateToneClass(day, saturdayBlue, isDayToday)} ${
-                    isActive && !isDayToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
-                  }`}
-                >
-                  {d.getDate()}
-                </span>
-                {lunar && (
-                  <span aria-hidden="true" title={lunar.fullLabel}
-                    className="font-label text-[0.5rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    음 {lunar.label}
-                  </span>
-                )}
-                <div className="w-7 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
-                    style={{ width: `${summary.percent}%` }}
-                  />
-                </div>
-              </button>
-            );
-          })}
+    <div role="region" aria-label={tr('일간 시간표')} className="flex-1 flex flex-col min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
+      <div className="day-heading border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface px-2 py-2 shrink-0 z-20">
+        <div className="flex items-center justify-between gap-3 max-w-4xl mx-auto px-1">
+          <button type="button" onClick={() => onSelectDate(selectedDate)}
+            aria-current={isToday ? 'date' : undefined} aria-pressed={true}
+            aria-label={dateLabel} title={dateLabel}
+            className="flex items-center gap-2 min-h-11 rounded-lg px-1 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+            <span className={`font-title text-title-md tabular-nums size-9 rounded-full grid place-items-center ${
+              isToday
+                ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                : 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface'
+            } ${dateToneClass(day, saturdayBlue, isToday)}`}>
+              {date.getDate()}
+            </span>
+            <span className={`font-label text-title-sm ${dateToneClass(day, saturdayBlue)}`}>
+              {weekdayLabel(date.getDay())}
+            </span>
+            {lunar && <span title={lunar.fullLabel} className="text-xs">음 {lunar.label}</span>}
+          </button>
+          <div className="flex items-center gap-2" title={tone.label}>
+            <div className="w-16 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
+              <div className={`h-full rounded-full ${tone.barGradientClass}`} style={{ width: `${summary.percent}%` }} />
+            </div>
+            <span className="font-mono text-mono-sm tabular-nums">{formatSpoonCount(summary.netLoad)} / {dailyCapacity}</span>
+          </div>
         </div>
         {badge && (
           <div className="max-w-4xl mx-auto mt-1.5 px-1">
@@ -160,7 +123,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
       </div>
 
       {allDayEvents.length > 0 && (
-        <div className="border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface px-3 py-1.5 flex items-center gap-2 shrink-0">
+        <div className="day-all-day border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface px-3 py-1.5 flex items-center gap-2 shrink-0">
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">
             {tr('종일')}
           </span>

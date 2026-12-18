@@ -13,6 +13,7 @@ import type { ScheduleEditValues } from './ScheduleFields'
 import ScheduleForm from './ScheduleForm'
 import ScheduleList from './ScheduleList'
 import type { DayLabel, MonthData, Schedule } from './types'
+import { offerTrashUndo } from './review/trashUndo'
 
 function CalendarPage() {
   const today = todayKey()
@@ -270,15 +271,13 @@ function CalendarPage() {
   }
 
   async function deleteSchedule(schedule: Schedule) {
-    if (!window.confirm(`'${schedule.title}' 일정을 지울까요? 휴지통에서 30일 안에 복원할 수 있어요.`)) {
-      return
-    }
     setBusy(true)
     setPanelError('')
     const interrupted = startChange()
     const result = await api<null>('DELETE', `/api/schedules/${schedule.id}?revision=${schedule.revision}`)
     if (result.ok) {
       setData((prev) => prev && { ...prev, schedules: prev.schedules.filter((s) => s.id !== schedule.id) })
+      offerTrashUndo(schedule.id, schedule.revision + 1, () => reloadMonth(false), schedule)
     } else {
       showError(result, [404, 409])
     }

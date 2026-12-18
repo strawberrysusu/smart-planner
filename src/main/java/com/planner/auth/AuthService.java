@@ -34,7 +34,10 @@ public class AuthService {
     }
 
     public User createUser(String email, String rawPassword, String nickname) {
-        String passwordHash = passwordEncoder.encode(rawPassword);
+        return createUserWithPasswordHash(email, passwordEncoder.encode(rawPassword), nickname);
+    }
+
+    User createUserWithPasswordHash(String email, String passwordHash, String nickname) {
         User user = new User(normalizeEmail(email), passwordHash, nickname.trim());
         return userRepository.save(user);
     }
@@ -58,6 +61,9 @@ public class AuthService {
 
         User user = found.get();
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
+            return null;
+        }
+        if (!user.isEmailVerified() || user.isDeletionPending()) {
             return null;
         }
         return user;

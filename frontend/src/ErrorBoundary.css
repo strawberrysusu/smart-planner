@@ -1,0 +1,53 @@
+.error-boundary {
+  max-width: 480px;
+  margin: 64px auto;
+  text-align: center;
+}
+
+.error-boundary p {
+  margin: 0 0 12px;
+  color: var(--text-sub);
+  line-height: 1.6;
+}
+
+.error-boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.error-boundary-actions button {
+  min-height: 44px;
+}
+
+.error-boundary-details {
+  margin-top: 20px;
+  color: var(--text-sub);
+  font-size: 0.8125rem;
+  text-align: left;
+}
+
+.error-boundary-details summary {
+  cursor: pointer;
+  text-align: center;
+}
+
+.error-boundary-details p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.error-boundary-overlay {
+  position: fixed;
+  z-index: 100;
+  top: 50%;
+  left: 50%;
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: 0;
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 20px 60px rgba(22, 24, 29, 0.28);
+}

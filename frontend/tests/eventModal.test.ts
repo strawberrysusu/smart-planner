@@ -118,6 +118,27 @@ test('같은 일정 재등록 안내는 창을 닫지 않고 제목·기간·선
   assert.equal(doc.querySelector('[role=alert]'), null)
 })
 
+test('오프라인에서는 저장을 막고 입력을 보존하며 연결이 돌아오면 같은 입력으로 저장한다', async () => {
+  try {
+    await render()
+    await act(async () => { win.dispatchEvent(new win.Event('offline')) })
+    await edit('text', 0, '오프라인 회의')
+    await act(async () => send())
+    assert.equal(saved.length, 0)
+    assert.equal(closed, 0)
+    assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /오프라인.*저장하지 못했어요/)
+    assert.equal(inputs('text')[0].value, '오프라인 회의')
+
+    await act(async () => { win.dispatchEvent(new win.Event('online')) })
+    await act(async () => send())
+    assert.equal(saved.length, 1)
+    assert.equal(saved[0].data.title, '오프라인 회의')
+    assert.equal(closed, 1)
+  } finally {
+    await act(async () => { win.dispatchEvent(new win.Event('online')) })
+  }
+})
+
 test('저장 중에는 닫기와 중복 요청을 막고 false/예외 후에도 입력과 재시도를 보존한다', async () => {
   let resolve!: (ok: boolean) => void
   reply = () => new Promise(done => { resolve = done })
@@ -153,15 +174,17 @@ test('기존 하루 종일 일정을 시간으로 바꿔도 날짜는 같고 다
 })
 
 test('내용을 바꾸지 않았으면 바로 닫고, 바꾼 내용은 폐기에 동의한 경우에만 닫는다', async () => {
-  let allow = false; let prompts = 0
-  Object.assign(win, { confirm: () => { prompts++; return allow } })
-  try {
-    const close = () => act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label=닫기]')!.click())
-    await render(); await close(); assert.equal(closed, 1); assert.equal(prompts, 0)
-    await edit('date', 1, '2028-01-02'); await close(); assert.equal(closed, 1); assert.equal(prompts, 1)
-    assert.equal(dates()[1], '2028-01-02')
-    allow = true; await close(); assert.equal(closed, 2); assert.equal(prompts, 2)
-  } finally { Reflect.deleteProperty(win, 'confirm') }
+  const dialog = () => doc.querySelector<HTMLElement>('[role=alertdialog]')
+  const answer = (action: 'cancel' | 'confirm') => act(async () => {
+    dialog()!.querySelector<HTMLButtonElement>(`button[data-action="${action}"]`)!.click()
+  })
+  const close = () => act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label=닫기]')!.click())
+  await render(); await close(); assert.equal(closed, 1); assert.equal(dialog(), null)
+  await edit('date', 1, '2028-01-02'); await close(); assert.equal(closed, 1)
+  assert.match(dialog()!.textContent!, /저장하지 않은 변경 사항을 버릴까요/)
+  assert.equal(dates()[1], '2028-01-02')
+  await answer('cancel'); assert.equal(dialog(), null); assert.equal(closed, 1)
+  await close(); await answer('confirm'); assert.equal(closed, 2); assert.equal(dialog(), null)
 })
 
 const pickLabel = (text: string) => act(async () => {
@@ -298,8 +321,10 @@ test('복사 초안을 수정하고 취소해도 원본이나 다음 새 일정�
   const source = structuredClone(initial)
   const calls = await renderCopy(source)
   await edit('text', 0, '버릴 제목')
-  Object.assign(win, { confirm: () => true })
-  try { await pickLabel('취소') } finally { Reflect.deleteProperty(win, 'confirm') }
+  await pickLabel('취소')
+  const dialog = doc.querySelector<HTMLElement>('[role=alertdialog]')!
+  assert.ok(dialog)
+  await act(async () => dialog.querySelector<HTMLButtonElement>('button[data-action=confirm]')!.click())
   assert.equal(closed, 1); assert.equal(calls.length, 0); assert.deepEqual(source, initial)
   await render(); assert.equal(inputs('text')[0].value, '시험')
   assert.equal(doc.querySelector('button[type=submit]')!.textContent, '일정 추가')

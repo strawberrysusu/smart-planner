@@ -88,8 +88,8 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove,
           {COLOR_CHOICES.map(({ name: color, text }) => {
             const checked = color === customColor;
             return (
-              <label key={color} title={text} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
-                <input type="radio" name={`${id}-color`} value={color} aria-label={text} checked={checked}
+              <label key={color} title={tr(text)} className="relative flex min-h-11 cursor-pointer items-center justify-center rounded-full hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
+                <input type="radio" name={`${id}-color`} value={color} aria-label={tr(text)} checked={checked}
                   onChange={() => onChange({ ...value, customColor: color })} className="peer sr-only" />
                 <span aria-hidden="true" style={{ backgroundColor: swatches[color] }}
                   className={`grid size-6 place-items-center rounded-full outline-offset-2 peer-focus-visible:outline-2 peer-focus-visible:outline-current ${checked ? 'ring-2 ring-current ring-offset-2 dark:ring-offset-dark-surface-container' : ''}`}>

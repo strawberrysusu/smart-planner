@@ -1,4 +1,8 @@
-import { useId, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
+import { api, getCurrentUserId } from './api'
+import { tr } from './i18n'
+import SettingsReauth from './SettingsReauth'
+import { hasSettingsProof } from './settingsProof'
 import FlagSelect from './FlagSelect'
 import {
   APPEARANCE_LABELS,
@@ -160,17 +164,18 @@ function PreferenceToggle({
   checked,
   onChange,
   labelledBy,
+  role = 'switch',
 }: {
   label: string
   checked: boolean
   onChange?: (checked: boolean) => void
   labelledBy?: string
+  role?: 'switch' | 'button'
 }) {
   return (
     <button
       type="button"
-      role="switch"
-      aria-checked={checked}
+      {...(role === 'switch' ? { role, 'aria-checked': checked } : { 'aria-pressed': checked })}
       aria-label={labelledBy === undefined ? label : undefined}
       aria-labelledby={labelledBy}
       disabled={!onChange}
@@ -194,9 +199,29 @@ function PreferenceToggle({
   )
 }
 
-function CalendarPreferences() {
+function CalendarPreferences({ children }: { children?: ReactNode }) {
   const { preferences, update } = useSettingsPreferences()
+  const [pendingZone, setPendingZone] = useState<TimeZoneId | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  async function saveZone(timezone: TimeZoneId) {
+    if (saving) return
+    setError('')
+    if (getCurrentUserId() === null) return update('timeZone', timezone)
+    if (!hasSettingsProof()) {
+      setPendingZone(timezone)
+      return
+    }
+    setPendingZone(null)
+    setSaving(true)
+    const result = await api<{ timezone: TimeZoneId }>('PUT', '/api/settings/timezone', { timezone })
+    setSaving(false)
+    if (result.ok && result.data) update('timeZone', result.data.timezone)
+    else setError(result.message)
+  }
   const t = settingsText(preferences.language)
+  const snow = tr('겨울 눈 효과')
   const languageOptions = languageChoices(preferences.language)
   const holidayOptions = holidayChoices(preferences.language)
   const weekStartOptions = WEEK_START_ORDER.map(value => ({
@@ -255,8 +280,22 @@ function CalendarPreferences() {
             />
           }
         />
+        <PreferenceRow
+          icon="partly_cloudy_night"
+          label={snow}
+          hint={tr('설정·목표 화면에 눈이 내려요. 12~2월에만 보여요')}
+          control={
+            <PreferenceToggle
+              role="button"
+              label={snow}
+              checked={preferences.winterBackground}
+              onChange={value => update('winterBackground', value)}
+            />
+          }
+        />
       </PreferenceGroup>
 
+      {children}
       <PreferenceGroup title={t.calendarGroup} description={t.calendarDesc}>
         <PreferenceRow
           icon="celebration"
@@ -328,10 +367,12 @@ function CalendarPreferences() {
               label={t.timeZone}
               value={preferences.timeZone}
               options={timeZoneOptions}
-              onChange={value => update('timeZone', value)}
+              onChange={saveZone}
             />
           }
         />
+        {pendingZone && <SettingsReauth onCancel={() => setPendingZone(null)} onSuccess={() => void saveZone(pendingZone)} />}
+        {error && <p role="alert">{error}</p>}
         <PreferenceRow
           icon="auto_awesome"
           label={t.autoComplete}

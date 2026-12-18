@@ -13,6 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
+    @Query("select n.id from Notification n where n.mailNextAt <= :now order by n.mailNextAt, n.id")
+    List<Long> dueMail(@Param("now") LocalDateTime now, Pageable page);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("select n from Notification n where n.id = :id")
+    java.util.Optional<Notification> lockMail(@Param("id") Long id);
+
     boolean existsByScheduleIdAndOccurrenceDateAndOccurrenceTimeAndLeadMinutes(Long scheduleId,
             java.time.LocalDate date, java.time.LocalTime time, int leadMinutes);
 
@@ -27,10 +34,25 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query(value = "select count(*) from notifications n where n.user_id = :userId and n.read_at is null and" + NOT_TRASHED, nativeQuery = true)
     long countByUserIdAndReadAtIsNull(@Param("userId") Long userId);
 
+    @Query(value = "select n.* from notifications n where n.user_id = :userId and n.id < :before and" + NOT_TRASHED
+            + "order by n.id desc", nativeQuery = true)
+    List<Notification> findHistory(@Param("userId") Long userId, @Param("before") Long before, Pageable pageable);
+
     @Modifying
     @Transactional
     @Query("update Notification n set n.readAt = :now"
             + " where n.userId = :userId and n.readAt is null and n.id in :ids")
     int markRead(@Param("userId") Long userId, @Param("ids") Collection<Long> ids, @Param("now") LocalDateTime now);
+
+    @Modifying
+    @Transactional
+    @Query("delete from Notification n where n.taskId = :taskId")
+    int deleteByTaskId(@Param("taskId") Long taskId);
+
+    @Modifying
+    @Transactional
+    @Query("delete from Notification n where n.userId = :userId and n.taskId in"
+            + " (select t.id from Task t where t.userId = :userId and t.listKey = :listKey)")
+    int deleteByUserAndTaskList(@Param("userId") Long userId, @Param("listKey") String listKey);
 
 }

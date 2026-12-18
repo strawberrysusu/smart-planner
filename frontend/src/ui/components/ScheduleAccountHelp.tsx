@@ -3,14 +3,15 @@ import { createPortal } from 'react-dom'
 import { hasSettingsProof } from '../../settingsProof'
 import { api } from '../../api'
 import { GoogleAccountPair } from './GoogleAccountPair'
+import { SETTINGS_ROW, SETTINGS_ROW_ICON } from '../settingsStyles'
 import './ScheduleAccountHelp.css'
 import { tr, trRich } from '../../i18n'
 
 const SettingsReauth = lazy(() => import('../../SettingsReauth'))
 
 type PairProps = { email: string; disabled?: boolean }
-type Props = PairProps & { onLogout: () => void | Promise<void> }
-type DialogProps = (Props & { entry: 'help' }) | (PairProps & { entry: 'pair'; onLogout?: never })
+type Props = PairProps & { onLogout: () => void | Promise<void>; variant?: 'link' | 'row' }
+type DialogProps = (Props & { entry: 'help' }) | (PairProps & { entry: 'pair'; onLogout?: never; variant?: never })
 
 type Summary = { activeCount: number; googleLinked: boolean }
 const titles = {
@@ -27,7 +28,7 @@ export function GooglePairButton({ email, disabled }: PairProps) {
   return <AccountDialog entry="pair" email={email} disabled={disabled} />
 }
 
-function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
+function AccountDialog({ entry, email, onLogout, disabled, variant = 'link' }: DialogProps) {
   const [view, setView] = useState<keyof typeof titles | null>(null)
   const [busy, setBusy] = useState(false)
   const [verify, setVerify] = useState(false)
@@ -95,9 +96,23 @@ function AccountDialog({ entry, email, onLogout, disabled }: DialogProps) {
     <>
       <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} disabled={disabled}
         className={entry === 'pair' ? 'btn-secondary google-pair-trigger'
-          : 'min-h-10 self-start text-light-primary dark:text-dark-primary underline underline-offset-4'}
+          : variant === 'row' ? SETTINGS_ROW
+            : 'min-h-10 self-start text-light-primary dark:text-dark-primary underline underline-offset-4'}
         onClick={entry === 'pair' ? openPair : showHelp}>
-        <span className="text-sm font-medium">{tr(titles[entry])}</span>
+        {entry === 'help' && variant === 'row' ? (
+          <>
+            <span className={SETTINGS_ROW_ICON} aria-hidden="true">help</span>
+            <span className="flex min-w-0 flex-col">
+              <span className="font-body text-body-md font-medium">{tr(titles.help)}</span>
+              <small className="mt-0.5 font-body text-body-sm font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {tr('로그인한 계정과 Google 연결 상태를 확인해요')}
+              </small>
+            </span>
+            <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
+          </>
+        ) : (
+          <span className="text-sm font-medium">{tr(titles[entry])}</span>
+        )}
       </button>
       {verify && createPortal(<Suspense fallback={null}><SettingsReauth onCancel={() => setVerify(false)} onSuccess={() => {
         setVerify(false)

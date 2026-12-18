@@ -2,6 +2,7 @@ package com.planner.goal;
 
 import java.time.LocalDate;
 
+import com.planner.common.CreationRequests;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +19,7 @@ import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.DateTexts;
 import com.planner.common.Letters;
+import com.planner.common.InvalidField;
 import com.planner.common.RuleException;
 import com.planner.goal.GoalResponses.DoneRequest;
 import com.planner.goal.GoalResponses.GoalListResponse;
@@ -29,9 +31,11 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/goals")
 public class GoalController {
 
+    private final CreationRequests creations;
     private final GoalService goalService;
 
-    public GoalController(GoalService goalService) {
+    public GoalController(GoalService goalService, CreationRequests creations) {
+        this.creations = creations;
         this.goalService = goalService;
     }
 
@@ -42,19 +46,18 @@ public class GoalController {
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody GoalRequest request, HttpServletRequest httpRequest) {
-        String error = validate(request);
-        if (error != null) {
-            return message(HttpStatus.BAD_REQUEST, error);
-        }
+        validate(request);
         Long userId = LoginSession.getUserId(httpRequest);
+        boolean created;
         try {
-            goalService.create(userId, request.title().strip(), targetDateOf(request));
+            created = creations.run(userId, "goal", request.requestId(), request,
+                    () -> goalService.create(userId, request.title().strip(), targetDateOf(request)));
         } catch (RuleException e) {
             return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, GoalService.SAME_TITLE);
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(goalService.list(userId));
+        return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(goalService.list(userId));
     }
 
     @PutMapping("/{id}/done")
@@ -83,21 +86,20 @@ public class GoalController {
         return ResponseEntity.ok(goalService.list(userId));
     }
 
-    private String validate(GoalRequest request) {
+    private void validate(GoalRequest request) {
         if (request == null || request.title() == null || request.title().isBlank()) {
-            return "목표를 입력해 주세요.";
+            throw new InvalidField("title", "목표를 입력해 주세요.");
         }
         String title = request.title().strip();
         if (Letters.count(title) > Goal.TITLE_MAX) {
-            return "목표는 " + Goal.TITLE_MAX + "자 이하여야 합니다.";
+            throw new InvalidField("title", "목표는 " + Goal.TITLE_MAX + "자 이하여야 합니다.");
         }
         if (!Letters.hasLetterOrDigit(title)) {
-            return "목표에는 글자나 숫자가 하나 이상 있어야 합니다.";
+            throw new InvalidField("title", "목표에는 글자나 숫자가 하나 이상 있어야 합니다.");
         }
         if (hasDate(request) && DateTexts.parseDate(request.targetDate()) == null) {
-            return "날짜가 올바르지 않습니다.";
+            throw new InvalidField("targetDate", "날짜가 올바르지 않습니다.");
         }
-        return null;
     }
 
     private boolean hasDate(GoalRequest request) {

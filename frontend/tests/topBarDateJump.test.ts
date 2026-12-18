@@ -10,16 +10,20 @@ Object.assign(globalThis, { window: win, document: doc, React: await import('rea
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { TopBar } = await vite.ssrLoadModule('/src/ui/components/TopBar.tsx')
+const prefs = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 let root: ReturnType<typeof createRoot>
 
-async function render(activeSection = 'calendar', viewMode = 'month') {
+async function render(activeSection = 'calendar', viewMode = 'month', mobile = false, selectedDate = '2026-12-31') {
   const calls: string[] = []
   const record = (value: string) => { calls.push(value) }
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
   await act(async () => root.render(createElement(TopBar, {
-    activeSection, viewMode, selectedDate: '2026-12-31', activeMembers: {}, members: [],
-    weeklyTotalLoad: 1, weeklyTotalDrain: 2, weeklyTotalRecovery: 1, weeklyIdealMin: 3, weeklyIdealMax: 8,
+    mobileCalendar: mobile ? { showHolidays: true } : undefined,
+    notificationSlot: createElement("button", { "aria-label": "Notifications" }),
+    activeSection, viewMode, selectedDate, activeMembers: {}, members: [],
+    weeklyCapacity: 50, weeklyTotalLoad: 1, weeklyTotalDrain: 2, weeklyTotalRecovery: 1, weeklyIdealMin: 3, weeklyIdealMax: 8,
     onJumpDate: record, onViewModeChange: record, onChangeSection: record,
+    onToday: () => record('today'),
     onPrev: () => record('prev'), onNext: () => record('next'),
   })))
   return calls
@@ -27,6 +31,7 @@ async function render(activeSection = 'calendar', viewMode = 'month') {
 
 afterEach(async () => {
   await act(async () => root.unmount())
+  await prefs.updatePreference('language', 'ko')
   doc.body.replaceChildren()
 })
 after(async () => { await vite.close(); await win.happyDOM.close() })
@@ -51,21 +56,25 @@ const choose = (field: HTMLSelectElement, value: string) => act(async () => {
   field.dispatchEvent(new win.Event('change', { bubbles: true }))
 })
 
-test('할 일에서 목록을 선택하면 캘린더로 돌아가고 메뉴가 닫힌다', async () => {
+test('할 일에서 월간을 선택하면 캘린더로 돌아가고 메뉴가 닫힌다', async () => {
   const calls = await render('tasks')
   assert.equal(doc.querySelector('header button[aria-label*="날짜 이동"]'), null)
   const menu = find('button[aria-label="캘린더 보기 방식"]')
   await click(menu)
-  const option = [...doc.querySelectorAll<HTMLElement>('button[role="menuitemradio"]')].find(b => b.textContent.includes('목록'))
+  const options = [...doc.querySelectorAll<HTMLElement>('button[role="menuitemradio"]')]
+  assert.equal(options.length, 4)
+  assert.ok(options.some(b => b.textContent.includes('스케줄')))
+  assert.ok(options.every(b => !b.textContent.includes('목록')))
+  const option = options.find(b => b.textContent.includes('월간'))
   assert.ok(option)
   await click(option)
-  assert.deepEqual(calls, ['agenda', 'calendar'])
+  assert.deepEqual(calls, ['month', 'calendar'])
   assert.equal(menu.getAttribute('aria-expanded'), 'false')
 })
 
-test('목록은 이전 달·다음 달로 표시하고 부모의 이동 함수를 호출한다', async () => {
-  const calls = await render('calendar', 'agenda')
-  assert.match(find('button[aria-label="캘린더 보기 방식"]').textContent, /목록/)
+test('월간은 이전 달·다음 달로 표시하고 부모의 이동 함수를 호출한다', async () => {
+  const calls = await render('calendar', 'month')
+  assert.match(find('button[aria-label="캘린더 보기 방식"]').textContent, /월간/)
   await click(find('button[aria-label="이전 달"]'))
   await click(find('button[aria-label="다음 달"]'))
   assert.deepEqual(calls, ['prev', 'next'])
@@ -125,4 +134,84 @@ test('열면 연도에 초점을 두고 Escape나 취소는 입력을 버리고 
   await click(find('dialog button[type="button"]'))
   assert.ok(doc.activeElement === trigger())
   assert.deepEqual(calls, [])
+})
+
+const wheelOptions = (label: string) =>
+  [...doc.querySelectorAll<HTMLElement>(`dialog [role="listbox"][aria-label="${label}"] [role="option"]`)]
+
+test('모바일 월간 상단에서 월과 검색, 프로필을 바로 사용할 수 있다', async () => {
+  const calls = await render('calendar', 'month', true)
+  assert.match(trigger().textContent, /^12월/)
+  const spoons = find('header [role="img"][aria-label="1 / 50 스푼"]')
+  assert.match(spoons.textContent, /bolt\s*1 \/ 50/)
+  await click(trigger())
+  assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['연도', '월'])
+  const selectedMonth = () => wheelOptions('월').find(option => option.getAttribute('aria-selected') === 'true')!
+  assert.equal(selectedMonth().textContent, '12월')
+  await click(wheelOptions('연도').find(option => option.textContent === '2027')!)
+  await click(selectedMonth().nextElementSibling as HTMLElement)
+  assert.equal(selectedMonth().textContent, '1월')
+  assert.deepEqual(calls, ['2027-12-31', '2028-01-31'])
+  assert.ok(wheelOptions('연도').find(option => option.getAttribute('aria-selected') === 'true')?.textContent === '2028')
+  assert.ok(doc.querySelector('dialog[open]'))
+  await click(find('dialog'))
+  assert.equal(doc.querySelector('dialog[open]'), null)
+  assert.equal(doc.querySelector('button[aria-controls="planner-actions"]'), null)
+  find('header button[aria-label="일정 및 할 일 검색"]')
+  find('header button[aria-label="설정 및 프로필"]')
+})
+
+test('월 휠을 1월 앞으로 넘기면 전년도 12월로 이동한다', async () => {
+  const calls = await render('calendar', 'month', true, '2027-01-15')
+  await click(trigger())
+  const selected = () => wheelOptions('월').find(option => option.getAttribute('aria-selected') === 'true')!
+  assert.equal(selected().textContent, '1월')
+  assert.equal(selected().previousElementSibling?.textContent, '12월')
+  await click(selected().previousElementSibling as HTMLElement)
+  assert.equal(selected().textContent, '12월')
+  assert.deepEqual(calls, ['2026-12-15'])
+  assert.ok(wheelOptions('연도').find(option => option.getAttribute('aria-selected') === 'true')?.textContent === '2026')
+  await click(find('dialog'))
+})
+
+test('영어에서는 월·연도, 일본어에서는 연도·월 순서로 휠을 보여 준다', async () => {
+  await prefs.updatePreference('language', 'en')
+  await render('calendar', 'month', true)
+  await click(find('header button[aria-haspopup="dialog"]'))
+  assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['Month', 'Year'])
+  assert.match(doc.querySelector('[role="listbox"]')!.textContent!, /December/)
+  await act(async () => root.unmount())
+  doc.body.replaceChildren()
+  await prefs.updatePreference('language', 'ja')
+  await render('calendar', 'month', true)
+  await click(find('header button[aria-haspopup="dialog"]'))
+  assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['年', '月'])
+})
+
+test('모바일 다른 보기에서 월을 누르면 60dvh 미니 캘린더가 열리고 월 이름을 누르면 닫힌다', async () => {
+  await render('calendar', 'week', true)
+  await click(trigger())
+  const dialog = find('dialog')
+  assert.ok(dialog.className.includes('h-[60dvh]'))
+  assert.ok(dialog.querySelector('section[aria-label$="미니 캘린더"]'))
+  assert.equal(dialog.querySelector('[aria-label="닫기"]'), null)
+  assert.equal(dialog.textContent?.includes('expand_less'), false)
+  const heading = [...dialog.querySelectorAll('button')].find(button => button.textContent?.trim() === '12월')
+  assert.ok(heading)
+  await click(heading)
+  assert.equal(doc.querySelector('dialog[open]'), null)
+})
+
+test('header places search, notifications and theme before the view picker', async () => {
+  await render()
+  const labels = Array.from(doc.querySelectorAll('header [aria-label]'), node => node.getAttribute('aria-label'))
+  const expected = ['공유 캘린더 멤버', '일정 및 할 일 검색', 'Notifications', '다크 모드로 전환', '캘린더 보기 방식', '설정 및 프로필']
+  assert.deepEqual(labels.filter(label => label && expected.includes(label)), expected)
+})
+
+test('모바일 월 보기에서 날짜 선택기를 열지 않고 오늘로 이동한다', async () => {
+  const calls = await render('calendar', 'month', true)
+  await click(find('header button[aria-label="오늘"]'))
+  assert.deepEqual(calls, ['today'])
+  assert.equal(doc.querySelector('dialog[open]'), null)
 })

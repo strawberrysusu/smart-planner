@@ -19,7 +19,6 @@ export type SettingsText = {
   learningGroup: string
   interview: string
   vocabulary: string
-  demo: string
   java: string
   logout: string
   openInNewTab: string
@@ -72,7 +71,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: '학습',
     interview: '면접 연습',
     vocabulary: '일본어 단어 학습',
-    demo: '프로젝트 소개 및 시연',
     java: '자바 체험 학습',
     logout: '로그아웃',
     openInNewTab: '새 탭에서 열기',
@@ -94,9 +92,9 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     weekNumbers: '주 번호',
     weekNumbersHint: '기본은 꺼짐이에요. 달력 왼쪽에 주차 번호를 보여 줘요.',
     lunar: '음력 달력',
-    lunarHint: '날짜 아래에 음력 날짜를 함께 보여 줘요.',
+    lunarHint: '좁은 월간 달력은 초하루·보름·명절만 표시해요.',
     timeZone: '시간대',
-    timeZoneHint: '일정 입력·저장은 서울 기준이며, 달력과 Google 캘린더 링크에는 선택한 시간대를 사용해요.',
+    timeZoneHint: '일정 입력·저장은 서울 기준이며, 달력, 알림, 새 반복 일정과 Google 캘린더 링크에는 선택한 시간대를 사용해요.',
     autoComplete: '일정 자동 완성',
     autoCompleteHint: '지금 불러온 최근 개인 일정의 제목만 추천해요.',
     mapApp: '기본 지도 앱',
@@ -123,7 +121,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: 'Learning',
     interview: 'Interview practice',
     vocabulary: 'Japanese vocabulary',
-    demo: 'Project overview and demo',
     java: 'Java practice',
     logout: 'Log out',
     openInNewTab: 'Open in a new tab',
@@ -145,9 +142,9 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     weekNumbers: 'Week numbers',
     weekNumbersHint: 'Off by default. Show week numbers on the calendar.',
     lunar: 'Lunar calendar',
-    lunarHint: 'Show the lunar date under the date.',
+    lunarHint: 'Narrow month view: lunar days 1, 15 and holidays only.',
     timeZone: 'Time zone',
-    timeZoneHint: 'Events are entered and stored in Seoul time. The calendar and Google Calendar links use your selected time zone.',
+    timeZoneHint: 'Events are entered and stored in Seoul time. The calendar, reminders, new recurring events and Google Calendar links use your selected time zone.',
     autoComplete: 'Event auto complete',
     autoCompleteHint: 'Suggest titles from recently loaded personal events only.',
     mapApp: 'Default map app',
@@ -174,7 +171,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     learningGroup: '学習',
     interview: '面接練習',
     vocabulary: '日本語単語学習',
-    demo: 'プロジェクト紹介とデモ',
     java: 'Java体験学習',
     logout: 'ログアウト',
     openInNewTab: '新しいタブで開く',
@@ -196,9 +192,9 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     weekNumbers: '週番号',
     weekNumbersHint: '初期設定はオフです。カレンダーの左側に週番号を表示します。',
     lunar: '旧暦',
-    lunarHint: '日付の下に旧暦の日付も表示します。',
+    lunarHint: '狭い月表示では旧暦の1日・15日・祝日のみ表示。',
     timeZone: 'タイムゾーン',
-    timeZoneHint: '予定の入力・保存はソウル時間です。カレンダーとGoogleカレンダーのリンクには選択した時間帯を使います。',
+    timeZoneHint: '予定の入力・保存はソウル時間です。カレンダー、通知、新しい繰り返し予定、Googleカレンダーのリンクには選択した時間帯を使います。',
     autoComplete: '予定の自動補完',
     autoCompleteHint: '読み込んだ最近の個人予定のタイトルだけを提案します。',
     mapApp: 'デフォルトの地図アプリ',

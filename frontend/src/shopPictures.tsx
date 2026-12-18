@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react'
 import { AccessoryPicture } from './Kokedama'
 import type { ShopItem } from './types'
+export { StorePicture } from './ui/components/StorePicture'
 
 // 물이 담긴 유리 물병과 물방울
 const Water = () => (
@@ -85,18 +86,6 @@ export const ChestPicture = () => (
   </svg>
 )
 
-// 상점으로 가는 버튼의 아이콘: 줄무늬 차양이 있는 가게
-export const StorePicture = () => (
-  <svg viewBox="0 0 32 32" aria-hidden="true">
-    <g stroke="#49352d" strokeWidth="1.6" strokeLinejoin="round">
-      <path d="M6 14H26V27H6z" fill="#f4e6cb" />
-      <path d="M9 18H15V27H9z" fill="#9a6d48" />
-      <path d="M18 18H23.5V23H18z" fill="#a9c4cf" />
-      <path d="M6.5 5H25.5L29 13Q29 16 26 16T22.5 13.5Q22 16 19.2 16T16 13.5Q15.5 16 12.8 16T9.5 13.5Q9 16 6 16T3 13z" fill="#fbf8f2" />
-    </g>
-    <path d="M11.2 5.8H14.3L12.8 15.2Q10.5 15.2 9.6 13zM20.8 5.8H25L28.2 13Q27.8 15.2 26 15.2T22.6 13z" fill="#b05c4c" />
-  </svg>
-)
 
 // 선반을 여는 버튼의 아이콘: 이끼풀이 놓인 두 칸 선반
 export const ShelfPicture = () => (
@@ -123,13 +112,13 @@ export const CalendarPicture = () => (
   </svg>
 )
 
-const icon = (children: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">{children}</svg>
+const drawTab = (children: ReactNode) => <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">{children}</svg>
 
 export const TAB_ICONS = {
-  ALL: icon([3, 13].flatMap((x) => [3, 13].map((y) => <rect key={`${x} ${y}`} x={x} y={y} width="8" height="8" rx="2" />))),
-  CARE: icon(<path d="M12 2C16 8 19 11 19 15.2A7 7 0 0 1 5 15.2C5 11 8 8 12 2z" />),
-  GLASSES: icon(<path fillRule="evenodd" d="M1 8.5H4.2A4.6 4.6 0 0 1 11 10.6Q12 10 13 10.6A4.6 4.6 0 0 1 19.8 8.5H23V10.7H21.4A4.6 4.6 0 1 1 13 13Q12 12.2 11 13A4.6 4.6 0 1 1 2.6 10.7H1zM7 9.6A2.5 2.5 0 1 0 7 14.6A2.500 2.5 0 1 0 7 9.6zM17 9.6A2.5 2.5 0 1 0 17 14.600A2.5 2.5 0 1 0 17 9.600z" />),
-  STAND: icon(<path d="M2 8Q2 5 12 5T22 8V10Q22 13 14.5 13.3Q15 17 18 19V21H6V19Q9 17 9.5 13.3Q2 13 2 10Z" />),
-  POT: icon(<path d="M12 11V8C7 8.5 5 6 5 2.5C9 2.5 11.5 4 12 7C12.5 4 15 2.5 19 2.5C19 6 17 8.5 13 8V11H20V14H18.5L17 22H7L5.5 14H4V11Z" />),
-  DECOR: icon(<path d="M10 9C5 3.5 1.5 5 2 10S5 16 10 12.5L6.5 21L10.5 19.5L12 14L13.5 19.5L17.5 21L14 12.5C19 16 21.5 15 22 10S19 3.5 14 9Q12 7.5 10 9z" />),
+  ALL: drawTab([3, 13].flatMap((x) => [3, 13].map((y) => <rect key={`${x} ${y}`} x={x} y={y} width="8" height="8" rx="2" />))),
+  CARE: drawTab(<path d="M12 2C16 8 19 11 19 15.2A7 7 0 0 1 5 15.2C5 11 8 8 12 2z" />),
+  GLASSES: drawTab(<path fillRule="evenodd" d="M1 8.5H4.2A4.6 4.6 0 0 1 11 10.6Q12 10 13 10.6A4.6 4.6 0 0 1 19.8 8.5H23V10.7H21.4A4.6 4.6 0 1 1 13 13Q12 12.2 11 13A4.6 4.6 0 1 1 2.6 10.7H1zM7 9.6A2.5 2.5 0 1 0 7 14.6A2.500 2.5 0 1 0 7 9.6zM17 9.6A2.5 2.5 0 1 0 17 14.600A2.5 2.5 0 1 0 17 9.600z" />),
+  STAND: drawTab(<path d="M2 8Q2 5 12 5T22 8V10Q22 13 14.5 13.3Q15 17 18 19V21H6V19Q9 17 9.5 13.3Q2 13 2 10Z" />),
+  POT: drawTab(<path d="M12 11V8C7 8.5 5 6 5 2.5C9 2.5 11.5 4 12 7C12.5 4 15 2.5 19 2.5C19 6 17 8.5 13 8V11H20V14H18.5L17 22H7L5.5 14H4V11Z" />),
+  DECOR: drawTab(<path d="M10 9C5 3.5 1.5 5 2 10S5 16 10 12.5L6.5 21L10.5 19.5L12 14L13.5 19.5L17.5 21L14 12.5C19 16 21.5 15 22 10S19 3.5 14 9Q12 7.5 10 9z" />),
 }

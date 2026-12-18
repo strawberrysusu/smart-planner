@@ -3,6 +3,7 @@ import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { COLOR_CHOICES, colorOf } from './labelColors'
 import { letterLimit } from './letters'
 import type { LabelList, LabelSetting } from './types'
+import { confirmDialog } from './ui/confirmDialog'
 import { tr, trPreset } from './i18n'
 
 const DAY_COUNT_CHANGED = 'LABEL_DAYS_CHANGED'
@@ -16,6 +17,11 @@ type Props = {
   nextSeq: () => number
   onChange: (seq: number, list: LabelList) => void
   onStale: () => Promise<LabelSetting[] | null>
+}
+
+function usage({ dayCount, scheduleCount }: LabelSetting) {
+  return [dayCount && tr('날짜 {0}개', dayCount), scheduleCount && tr('일정 {0}건', scheduleCount)]
+    .filter(Boolean).join(' · ')
 }
 
 function isStaleAnswer(result: ApiResult<unknown>) {
@@ -94,14 +100,23 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
   async function remove(label: LabelSetting) {
     let shown = label
     for (let round = 0; round < 3; round++) {
-      const again = round > 0 ? tr('그사이 다른 화면에서 이 라벨을 붙인 날짜가 바뀌었어요.\n') : ''
-      const more = shown.dayCount > 0 ? tr('\n이 라벨을 붙인 날짜 {0}개에서도 라벨이 빠져요.', shown.dayCount) : ''
-      if (!window.confirm(tr('{0}\'{1}\' 라벨을 지울까요?{2}', again, trPreset(shown.name), more) + tr('\n이 라벨을 따로 정한 일정은 그 날짜의 라벨을 따라가요. 반복 일정은 그대로예요.'))) {
+      const again = round > 0 ? tr('그사이 이 라벨의 사용 횟수가 바뀌었어요.\n') : ''
+      const counts = usage(shown)
+      const more = counts ? '\n' + counts : ''
+      const confirmed = await confirmDialog({
+        message: tr('{0}\'{1}\' 라벨을 지울까요?{2}', again, trPreset(shown.name), more)
+          + tr('\n이 라벨을 따로 정한 일정은 그 날짜의 라벨을 따라가요. 반복 일정은 그대로예요.'),
+        confirmLabel: tr('삭제'),
+        cancelLabel: tr('취소'),
+        danger: true,
+      })
+      if (!confirmed) {
         return
       }
       const result = await send(
         'DELETE',
-        `/api/labels/${shown.id}?dayCount=${shown.dayCount}`,
+        `/api/labels/${shown.id}?dayCount=${shown.dayCount}`
+          + (shown.scheduleCount == null ? '' : `&scheduleCount=${shown.scheduleCount}`),
         undefined,
         tr('\'{0}\' 라벨을 지웠어요.', trPreset(shown.name)),
       )
@@ -205,7 +220,7 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
               <span className="tag inline" style={{ background: color.bg, color: color.fg }}>
                 {trPreset(label.name)}
               </span>
-              <span className="sub small label-days">{label.dayCount > 0 ? tr('날짜 {0}개', label.dayCount) : tr('안 씀')}</span>
+              <span className="sub small label-days">{usage(label) || tr('안 씀')}</span>
               {rewardSelect(label)}
               <span className="label-actions">
                 <button

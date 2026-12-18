@@ -1,0 +1,113 @@
+.planner-confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(26 28 28 / 45%);
+}
+
+.dark .planner-confirm-backdrop {
+  background: rgb(0 0 0 / 60%);
+}
+
+.planner-confirm-dialog {
+  width: min(28rem, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 1.25rem;
+  border: 1px solid var(--color-light-outline-variant, #dcdcdc);
+  border-radius: 1rem;
+  background: var(--color-light-surface-container-lowest, #ffffff);
+  color: var(--color-light-on-surface, #1a1c1c);
+  box-shadow: 0 1.25rem 3rem rgb(17 24 39 / 24%);
+  font-family: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+.dark .planner-confirm-dialog {
+  border-color: var(--color-dark-outline-variant, #2c2e2e);
+  background: var(--color-dark-surface-container-low, #1a1c1c);
+  color: var(--color-dark-on-surface, #e2e2e2);
+  color-scheme: dark;
+  box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 45%);
+}
+
+.planner-confirm-title {
+  margin: 0 0 0.5rem;
+  font-family: "Alata", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-size: 1.25rem;
+  line-height: 1.6rem;
+  font-weight: 400;
+}
+
+.planner-confirm-message {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+
+.planner-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.planner-confirm-button {
+  min-width: 4.5rem;
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-light-outline-variant, #dcdcdc);
+  border-radius: 0.75rem;
+  background: var(--color-light-surface-container-lowest, #ffffff);
+  color: var(--color-light-on-surface, #1a1c1c);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.planner-confirm-button:focus-visible {
+  outline: 2px solid var(--color-light-primary, #2b5b78);
+  outline-offset: 2px;
+}
+
+.planner-confirm-ok {
+  border-color: var(--color-light-ink, #181a1a);
+  background: var(--color-light-ink, #181a1a);
+  color: var(--color-light-on-ink, #ffffff);
+}
+
+.planner-confirm-ok.danger {
+  border-color: var(--color-light-error, #a6383b);
+  background: var(--color-light-error, #a6383b);
+  color: var(--color-light-on-error, #ffffff);
+}
+
+.dark .planner-confirm-button {
+  border-color: var(--color-dark-outline-variant, #2c2e2e);
+  background: var(--color-dark-surface-container-high, #282a2a);
+  color: var(--color-dark-on-surface, #e2e2e2);
+}
+
+.dark .planner-confirm-button:focus-visible {
+  outline-color: var(--color-dark-primary, #8ab8d4);
+}
+
+.dark .planner-confirm-ok {
+  border-color: var(--color-dark-ink, #f2f2f2);
+  background: var(--color-dark-ink, #f2f2f2);
+  color: var(--color-dark-on-ink, #121414);
+}
+
+.dark .planner-confirm-ok.danger {
+  border-color: var(--color-dark-error, #d48b88);
+  background: var(--color-dark-error, #d48b88);
+  color: var(--color-dark-on-error, #3a1517);
+}

@@ -5,6 +5,7 @@ import {
   getCurrentUserId,
   checkAccount,
   noteUserActivity,
+  OFFLINE,
   SESSION_ENDED,
   setAccountChangedHandler,
   setCurrentUserId,
@@ -13,13 +14,18 @@ import {
   type User,
 } from './api'
 import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts'
+import { ErrorBoundary } from './ErrorBoundary'
+import { NetworkBanner } from './NetworkBanner'
+import { PwaUpdatePrompt } from './PwaUpdatePrompt'
 import { watchUserActivity, whenFirstVisible } from './sessionActivity'
-import { ScheduleAccountHelp } from './ui/components/ScheduleAccountHelp'
+import { alertDialog } from './ui/confirmDialog'
+import './ui/confirmDialog.css'
 import './App.css'
 import './LoginLayout.css'
 import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
 
+const ScheduleAccountHelp = lazy(() => import('./ui/components/ScheduleAccountHelp').then(m => ({ default: m.ScheduleAccountHelp })))
 const PlannerApp = lazy(() => import('./PlannerApp'))
 const SignupForm = lazy(() => import('./SignupForm'))
 const SurveyForm = lazy(() => import('./SurveyForm'))
@@ -38,9 +44,13 @@ function draftReminder(userId: number) {
 
 function App() {
   return (
-    <Suspense fallback={<main className="card" role="status">{tr('확인 중...')}</main>}>
-      <Session />
-    </Suspense>
+    <>
+      <NetworkBanner />
+      <PwaUpdatePrompt />
+      <Suspense fallback={<main className="card" role="status">{tr('확인 중...')}</main>}>
+        <Session />
+      </Suspense>
+    </>
   )
 }
 
@@ -183,6 +193,19 @@ function Session() {
     }
   }, [recheckAccount])
 
+  useEffect(() => {
+    function onOnline() {
+      if (startError !== '') {
+        setStartError('')
+        setAttempt(n => n + 1)
+      } else {
+        void recheckAccount('visible')
+      }
+    }
+    window.addEventListener('online', onOnline)
+    return () => window.removeEventListener('online', onOnline)
+  }, [startError, recheckAccount])
+
   const loggedIn = me !== null && me !== undefined
   useEffect(() => {
     if (!loggedIn) {
@@ -209,7 +232,7 @@ function Session() {
       return
     }
     if (!result.ok && result.status !== 401) {
-      window.alert(result.message)
+      void alertDialog(result.message)
       return
     }
     clearAllDrafts()
@@ -252,87 +275,96 @@ function Session() {
 
   if (me === null && screen === 'signup') {
     return (
-      <SignupForm
-        onSignedUp={() => {
-          setNotice(tr('가입이 완료되었습니다. 로그인해 주세요.'))
-          setScreen('login')
-        }}
-        onGoLogin={() => {
-          setNotice('')
-          setScreen('login')
-        }}
-      />
+      <ErrorBoundary scope="signup" resetKey="signup">
+        <SignupForm
+          onSignedUp={() => {
+            setNotice(tr('가입이 완료되었습니다. 로그인해 주세요.'))
+            setScreen('login')
+          }}
+          onGoLogin={() => {
+            setNotice('')
+            setScreen('login')
+          }}
+        />
+      </ErrorBoundary>
     )
   }
 
   if (me === null) {
     return (
-      <div className="login-layout">
-        <LoginForm
-          notice={notice}
-          onLoggedIn={(user, method) => {
-            setShowGoogleHelp(method === 'google')
-            changeSession(user.id)
-            setNotice('')
-            setBanner(draftReminder(user.id))
-            setMe(user)
-            tellOtherTabs()
-          }}
-          onGoSignup={() => {
-            setNotice('')
-            setScreen('signup')
-          }}
-        />
-        <LoginPreview />
-      </div>
+      <ErrorBoundary scope="login" resetKey="login">
+        <div className="login-layout">
+          <LoginForm
+            notice={notice}
+            onLoggedIn={(user, method) => {
+              setShowGoogleHelp(method === 'google')
+              changeSession(user.id)
+              setNotice('')
+              setBanner(draftReminder(user.id))
+              setMe(user)
+              tellOtherTabs()
+            }}
+            onGoSignup={() => {
+              setNotice('')
+              setScreen('signup')
+            }}
+          />
+          <LoginPreview />
+        </div>
+      </ErrorBoundary>
     )
   }
 
   if (me.situation === null || me.useType === null) {
     return (
-      <SurveyForm
-        key={me.id}
-        email={me.email}
-        googleLogin={showGoogleHelp}
-        onDone={(user) => {
-          changeMe(user)
-        }}
-        onAlreadyDone={() => recheckAccount('visible')}
-        onLogout={logout}
-      />
+      <ErrorBoundary scope="survey" resetKey={me.id}>
+        <SurveyForm
+          key={me.id}
+          email={me.email}
+          googleLogin={showGoogleHelp}
+          onDone={(user) => {
+            changeMe(user)
+          }}
+          onAlreadyDone={() => recheckAccount('visible')}
+          onLogout={logout}
+        />
+      </ErrorBoundary>
     )
   }
 
   return (
-    <div className="planner-root" key={me.id}>
-      {banner !== '' && (
-        <div className="planner-banner" role="status">
-          <p>{banner}</p>
-          <button type="button" className="text-button" onClick={() => setBanner('')}>
-            {tr('닫기')}
-          </button>
-        </div>
-      )}
-      {showGoogleHelp && (
-        <div className="flex shrink-0 items-center justify-center gap-2 bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft">
-          <ScheduleAccountHelp email={me.email} onLogout={logout} />
-          <button type="button" aria-label={tr('일정 도움말 닫기')} onClick={() => setShowGoogleHelp(false)}
-            className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10">
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
-          </button>
-        </div>
-      )}
-      <PlannerApp
-        me={me}
-        onLogout={logout}
-        onMeChange={patchMe}
-        notificationSlot={<NotificationBell />}
-      />
-    </div>
+    <ErrorBoundary scope="planner" resetKey={me.id}>
+      <div className="planner-root" key={me.id}>
+        {banner !== '' && (
+          <div className="planner-banner" role="status">
+            <p>{banner}</p>
+            <button type="button" className="text-button" onClick={() => setBanner('')}>
+              {tr('닫기')}
+            </button>
+          </div>
+        )}
+        {showGoogleHelp && (
+          <div className="flex shrink-0 items-center justify-center gap-2 bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft">
+            <ScheduleAccountHelp email={me.email} onLogout={logout} />
+            <button type="button" aria-label={tr('일정 도움말 닫기')} onClick={() => setShowGoogleHelp(false)}
+              className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-black/5 dark:hover:bg-white/10">
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+        )}
+        <PlannerApp
+          me={me}
+          onLogout={logout}
+          onMeChange={patchMe}
+          notificationSlot={fallback => <NotificationBell fallback={fallback} />}
+        />
+      </div>
+    </ErrorBoundary>
   )
 }
 
 function startErrorMessage(result: ApiResult<User>) {
+  if (result.code === OFFLINE) return result.message
   const status = result.status
   if (status === 0 || status === 502 || status === 503 || status === 504) {
     return tr('서버에 연결할 수 없습니다. 서버가 켜져 있는지 확인한 뒤 다시 시도해 주세요.')

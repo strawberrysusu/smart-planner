@@ -93,7 +93,7 @@ public class PersistentLoginService {
 
     @Scheduled(cron = "0 23 3 * * *", zone = "Asia/Seoul")
     @Transactional
-    public void purgeExpired() { tokens.purge(clock.instant()); }
+    public int purgeExpired() { return tokens.purge(clock.instant()); }
 
     public void writeCookie(HttpServletRequest request, HttpServletResponse response, String value) {
         Cookie cookie = new Cookie(COOKIE, value == null ? "" : value);

@@ -33,7 +33,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://smart-planner.duckdns.org/deploy-status.json` |
 | 백업 | `planner-backup.timer`(매일 04:10 KST)와 자동 배포 직전. `backups/` 에 최근 60개 |
 | 서버 자체 점검 | 매시 00분과 30분에 `planner-uptime.timer`가 첫 화면·로그인 상태 조회·MySQL·인증서를 확인합니다. 실패하면 1분 뒤에 한 번 더 시도하고 결과를 서버에 남깁니다. |
-| 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (30분마다)](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml). 매시 13분·43분 예약. 실제 실행이 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달 |
+| 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (10시간마다)](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml). 10시간 구간마다 첫 예약 실행에서 사이트를 점검합니다. 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달합니다. |
 | 업데이트 | 보안 업데이트를 04:00~04:20 KST 에 깔고, 다시 켜야 하면 05:00 KST 에 스스로 다시 켬 |
 
 ## 규칙
@@ -90,7 +90,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 자동 배포는 `deploy/` 를 서버로 옮기지 않습니다. 고친 파일만 내 PC 의 PowerShell 에서 올립니다(저장소 폴더 `C:\Dev\smart-planner`).
 
 ```powershell
-scp deploy\compose.yml deploy\backup-db.sh deploy\restore-db.sh deploy\create-db.sh deploy\setup-server.sh planner-aws:smart-planner/
+scp deploy\compose.yml deploy\backup-db.sh deploy\check-recovery.sh deploy\restore-db.sh deploy\create-db.sh deploy\setup-server.sh planner-aws:smart-planner/
 ```
 
 `auto-deploy.sh` 는 돌고 있는 중일 수 있으므로 다른 이름으로 올린 뒤 한 번에 바꿉니다(돌고 있는 bash 가 반쯤 바뀐 파일을 읽지 않게).
@@ -158,7 +158,7 @@ ssh planner-aws "mkdir -p ~/smart-planner/app ~/smart-planner/backups ~/smart-pl
 ```
 
 ```powershell
-scp deploy\setup-server.sh deploy\auto-deploy.sh deploy\backup-db.sh deploy\restore-db.sh deploy\create-db.sh deploy\compose.yml deploy\planner.env.example deploy\mysql.env.example planner-aws:smart-planner/
+scp deploy\setup-server.sh deploy\auto-deploy.sh deploy\backup-db.sh deploy\check-recovery.sh deploy\restore-db.sh deploy\create-db.sh deploy\compose.yml deploy\planner.env.example deploy\mysql.env.example planner-aws:smart-planner/
 ```
 
 ```powershell
@@ -224,6 +224,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, REFERENCES, INDEX, ALTER ON `smart
 처음 켤 때 MySQL 이 DB 파일을 만드느라 30초~1분 걸립니다. `create-db.sh` 를 다시 실행해도 표는 지우지 않고 계정 비밀번호만 `planner.env` 값으로 다시 맞춥니다.
 
 ### 4단계. 자동 배포와 백업 켜기 (앱이 켜짐)
+
+먼저 [외부 백업 설정](#외부-백업-설정)을 마칩니다.
 
 서버에서:
 
@@ -309,9 +311,9 @@ curl -sk -o /dev/null https://127.0.0.1/; echo "ip direct curl exit $?"
 ### 8단계. 바깥에서 확인
 
 1. 브라우저에서 `https://smart-planner.duckdns.org` 를 열어 로그인 화면이 뜨는지 봅니다.
-2. 깃허브 Actions → `사이트 살아 있나 (30분마다)` → Run workflow. ✅ 가 나오면 **수동으로 확인한 그 시점**에 첫 화면, API, DB, 인증서 검사가 통과한 것입니다.
+2. 깃허브 Actions → `사이트 살아 있나 (10시간마다)` → Run workflow. 수동 실행은 예약과 관계없이 바로 점검합니다. ✅ 가 나오면 **수동으로 확인한 그 시점**에 첫 화면, API, DB, 인증서 검사가 통과한 것입니다.
 
-   [실행 목록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml?query=event%3Aschedule)에서 `schedule`로 시작한 최근 실행 시각과 간격도 확인하세요. [GitHub 예약 실행 안내](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따르면 예약이 늦어지거나 누락될 수 있습니다. 실행 자체가 없으면 해당 회차의 실패 알림도 없습니다. 지속적인 장애 알림이 필요하면 별도 외부 감시를 설정하고 실제 알림 수신까지 확인하세요.
+   [예약 실행 목록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml?query=event%3Aschedule)에서 실행을 열고 `확인` 단계가 실제로 실행됐는지 보세요. 점검을 생략한 실행도 초록색으로 표시됩니다. [GitHub 예약 실행 안내](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따르면 예약이 늦어지거나 누락될 수 있습니다. 실행 자체가 없으면 해당 회차의 실패 알림도 없습니다. 지속적인 장애 알림이 필요하면 별도 외부 감시를 설정하고 실제 알림 수신까지 확인하세요.
 
 ### 9단계. 내 PC 전용 열쇠로 바꾸기
 
@@ -401,13 +403,33 @@ cd ~/smart-planner && bash restore-db.sh backups/<되돌릴 파일>.sql.gz
 
 | 언제 | 무엇이 |
 |---|---|
-| 매일 04:10 KST | `planner-backup.timer` → `backup-db.sh` (서버가 꺼져 있어서 놓치면 켜진 뒤 바로) |
+| 매일 04:10 KST | `planner-backup.timer` → `check-recovery.sh` → `backup-db.sh` (서버가 꺼져 있어서 놓치면 켜진 뒤 바로) |
 | 새 버전을 올리기 직전 | `auto-deploy.sh` → `backup-db.sh` (실패하면 새 버전을 올리지 않음) |
 | 손으로 | 서버에서 `cd ~/smart-planner && bash backup-db.sh` |
 
 백업은 `~/smart-planner/backups/smart_planner-날짜-시각.sql.gz` 로 쌓이고 최근 60개만 남습니다. 끝까지 된 것(마지막 줄 `Dump completed`, users 표 있음)만 정식 이름을 받습니다. 확인은 `ls -lt ~/smart-planner/backups | head` 와 `journalctl -u planner-backup.service -n 5 --no-pager`.
 
-백업 파일은 DB 와 같은 서버 디스크에 있어서, 서버째 잃으면 같이 잃습니다. 가끔 내 PC 로 내려받아 둡니다(내 PC 의 PowerShell, 저장소 밖의 폴더에서). 회원 이메일과 비밀번호 해시가 들어 있으므로 깃허브나 채팅에 올리지 않습니다.
+### 외부 백업 설정
+
+매일 한 번 새 백업을 S3에 보내고 다시 받아 원본과 바이트 단위로 비교합니다. 네트워크와 운영 볼륨이 없는 임시 MySQL에 가져온 뒤 users, schedules, tasks 표를 읽습니다. 빈 표도 통과하며 회원별 내용까지 대조하지는 않습니다. 배포 직전과 수동 백업은 로컬에만 남습니다.
+
+1. 독립된 비공개 S3 버킷에서 퍼블릭 액세스를 차단하고 버전 관리를 켭니다. `smart-planner/` 아래 현재 버전과 이전 버전에 각각 만료 정책을 설정합니다(예시로 현재 버전 90일, 이전 버전 전환 후 30일). 로컬 정리는 S3에 영향을 주지 않습니다.
+2. 서버에 AWS CLI v2를 설치하고 ubuntu 사용자의 기본 프로필에 리전과 인증을 설정합니다. 해당 경로에만 `s3:PutObject`, `s3:GetObject`, `s3:AbortMultipartUpload` 권한을 줍니다. 삭제 권한은 주지 않습니다. 인증 파일은 권한 600으로 서버에서만 관리합니다.
+3. 서버의 `~/smart-planner/backup.env`에 `BACKUP_BUCKET=버킷이름` 한 줄을 적고 권한을 600으로 둡니다. 주소나 경로는 붙이지 않습니다. 설정이 없어도 로컬 백업부터 만들고 서비스는 실패로 표시합니다.
+4. 기존 서버에는 위 파일 전송 절차로 `check-recovery.sh`와 변경된 `planner-backup.service`를 함께 설치하고 `sudo systemctl daemon-reload`를 실행합니다. 첫 배포로 표가 생긴 뒤 아래처럼 확인합니다.
+
+```bash
+sudo systemctl start planner-backup.service
+journalctl -u planner-backup.service -n 15 --no-pager
+```
+
+`BACKUP-OK`는 로컬 저장 성공입니다. `RECOVERY-OK`와 파일 이름까지 확인합니다. `RECOVERY-FAILED` 뒤에는 실패한 단계가 나옵니다. 원격 파일이 있어도 검증에 실패한 날짜는 복구 대상으로 삼지 않습니다. 용량과 인증 설정을 확인하고 서비스를 다시 실행합니다. 강제 종료 시에는 임시 컨테이너와 익명 볼륨이 남을 수 있습니다.
+
+서버를 잃었다면 별도 관리 계정으로 성공 기록에 해당하는 S3 객체 버전을 새 서버의 `backups/`에 내려받습니다. 파일 권한을 600으로 두고 사용자 승인 후 위의 `restore-db.sh` 절차를 따릅니다.
+
+### 추가 수동 사본
+
+가끔 내 PC 로 내려받아 둡니다(내 PC 의 PowerShell, 저장소 밖의 폴더에서). 회원 이메일과 비밀번호 해시가 들어 있으므로 깃허브나 채팅에 올리지 않습니다.
 
 ```powershell
 New-Item -ItemType Directory -Force "$HOME\planner-backups" | Out-Null; scp "planner-aws:smart-planner/backups/*.sql.gz" "$HOME\planner-backups\"
@@ -470,17 +492,31 @@ SQL
 
 보안 업데이트로 새벽 5시에 스스로 다시 켜졌거나 손으로 `sudo reboot` 한 뒤, 1~2분 기다렸다가 확인 명령의 처음 일곱 줄을 봅니다. 상자 둘이 `(healthy)` 이고 `site 200`, `api 401`, `db 401` 이면 됩니다. 앱이 DB 보다 먼저 켜지면 한두 번 다시 켜질 수 있어서 `restarts=` 가 1~3 이어도 괜찮습니다. 메타데이터 차단 규칙도 다시 들어갔는지 `sudo iptables -S DOCKER-USER | grep 169.254` 로 봅니다(한 줄 나오면 됨). 2026-12-11 에 새 커널로 다시 켜서 모두 스스로 올라오는 것을 확인했습니다.
 
-## 30분마다 사이트 확인하기
+## 사이트 점검 주기와 결과 확인하기
 
 배포가 성공해도 한 시간 뒤의 상태는 달라질 수 있습니다. 서로 다른 곳에서 아래처럼 확인합니다.
 
 | 어디에서 | 어떻게 확인하나요? | 한계 |
 | --- | --- | --- |
 | 서버 자체 | 매시 00분과 30분에 [점검 스크립트](planner-uptime.sh)가 공개 주소에 접속하고 DB에 `SELECT 1`을 요청합니다. 인증서가 14일 넘게 남았는지도 확인합니다. | 결과는 서버의 작업 기록에 남습니다. 서버 전원이 꺼져 있는 동안에는 검사하거나 알릴 수 없습니다. |
-| GitHub | 매시 13분과 43분에 예약한 [Actions 실행 기록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml)에서 실제로 실행한 시각과 결과를 봅니다. | GitHub에서 실행이 생략되면 그 회차의 실패 알림도 없습니다. |
+| GitHub | UTC 기준 짝수 시각의 13분마다 [워크플로](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml)가 실행을 시도합니다. 자정을 넘어 이어지는 10시간 구간마다 첫 예약에서만 사이트에 접속합니다. | 예약 지연이나 누락으로 실제 간격은 달라질 수 있습니다. 이전 기록을 조회하지 못하면 경고를 남기고 점검합니다. |
 | 운영자가 설정한 PC | 이 프로젝트의 기기 전용 Codex 예약이 30분 간격으로 공개 사이트의 첫 화면·로그인 전 응답·배포 결과·인증서를 확인합니다. | 해당 PC와 앱이 실행돼야 합니다. 서버를 다시 설치하거나 저장소를 내려받는 것만으로 이 예약이 생기지 않습니다. |
 
 서버 점검이 실패하면 60초 뒤에 한 번 더 실행합니다. 잠깐의 배포 중단이었는지, 계속 오류가 나는지 두 기록을 함께 확인하세요. 원격 PC 점검과 서버 점검은 별도로 실행됩니다. 24시간 외부에서 지켜보며 장애 메일을 보내는 서비스까지 설정된 상태는 아닙니다.
+
+### 앱 오류와 응답 시간 확인하기
+
+서버에서 최근 한 시간의 앱 기록을 확인합니다.
+
+```bash
+sudo docker logs --since 1h smart-planner 2>&1 | grep planner_monitor
+```
+
+- `api`는 1분마다 직전 집계 이후 완료된 `/api/` 요청 수, 4xx와 5xx 건수, 평균·최장 처리 시간(ms)을 기록합니다. 요청이 없으면 모두 0입니다. 앱까지 도달하지 않은 요청은 포함하지 않습니다.
+- `db`는 같은 시점의 Hikari 연결 수입니다. 사용 중(active), 유휴(idle), 전체(total), 상한(max), 연결 대기 스레드(waiting)를 봅니다. 대기가 계속되면 응답 시간과 5xx 증가 여부를 함께 확인하세요. `unavailable`은 풀 통계를 읽을 수 없다는 뜻입니다.
+- `job_failure`는 예약 작업에서 예외가 발생하면 작업명과 예외 종류를 기록합니다. 일정 알림과 할 일 알림은 각각 집계합니다. 개별 메일 재시도는 기존 메일 로그에서 확인하세요.
+
+앱 재시작 시 미집계 요청은 사라집니다. 예약 작업이 밀리면 집계 간격도 길어질 수 있습니다. 이 기록은 별도 알림을 보내지 않습니다.
 
 ### 이미 설치된 서버에서 확인하기
 

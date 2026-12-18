@@ -50,6 +50,20 @@ async function mount(t: TestContext, ...responses: (RecommendData | Response)[])
   return calls
 }
 
+function requestIdOf(call: [string, unknown?]) {
+  const id = (call[1] as { requestId: string }).requestId
+  assert.match(id, /^[a-f0-9-]{36}$/)
+  return id
+}
+
+test('통신 실패 후 같은 항목을 다시 보내면 요청 번호를 유지한다', async t => {
+  const calls = await mount(t, list([udon]), new Response(null, { status: 503 }), list([udon, curry]))
+  await add('카레')
+  await add('카레')
+  assert.equal(requestIdOf(calls[1]), requestIdOf(calls[2]))
+  assert.equal(input().value, '')
+})
+
 function category(name: string) {
   const radio = [...doc.querySelectorAll<HTMLInputElement>('input[type=radio]')]
     .find(input => input.closest('label')?.textContent === name)
@@ -148,7 +162,7 @@ test('선택한 목록에 항목을 추가하고 지우면 서버 응답에 맞�
   assert.equal(spin().disabled, true)
   assert.deepEqual(calls, [
     ['GET /api/recommend'],
-    ['POST /api/recommend/categories/7/items', { title: '산책' }],
+    ['POST /api/recommend/categories/7/items', { title: '산책', requestId: requestIdOf(calls[1]) }],
     ['DELETE /api/recommend/items/203'],
   ])
 })
@@ -159,7 +173,7 @@ test('중복 오류로 목록을 다시 받아도 입력한 제목과 오류 안
   await add('카레')
   assert.deepEqual(calls, [
     ['GET /api/recommend'],
-    ['POST /api/recommend/categories/12/items', { title: '카레' }],
+    ['POST /api/recommend/categories/12/items', { title: '카레', requestId: requestIdOf(calls[1]) }],
     ['GET /api/recommend'],
   ])
   assert.ok(remove('카레'))
@@ -205,6 +219,20 @@ test('보존한 메뉴 31개를 모두 표시하고 29개로 줄인 뒤에만 �
     ['GET /api/recommend'],
     ['DELETE /api/recommend/items/31'],
     ['DELETE /api/recommend/items/30'],
-    ['POST /api/recommend/categories/12/items', { title: '내 메뉴 30' }],
+    ['POST /api/recommend/categories/12/items', { title: '내 메뉴 30', requestId: requestIdOf(calls[3]) }],
   ])
+})
+
+test('모바일 동작 줄이기에서도 추천 룰렛은 추첨 후에만 결과를 표시한다', async t => {
+  const width = win.innerWidth
+  win.happyDOM.setInnerWidth(390)
+  t.after(() => win.happyDOM.setInnerWidth(width))
+  await mount(t, list([udon, curry]))
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  await click(spin())
+  assert.equal(spin().disabled, true)
+  assert.doesNotMatch(result(), /우동|카레/)
+  await act(async () => t.mock.timers.tick(500))
+  assert.match(result(), /우동|카레/)
+  assert.equal(spin().disabled, false)
 })

@@ -1,0 +1,16 @@
+.snowfall { position: fixed; inset: 0; z-index: 61; pointer-events: none; overflow: clip; container-type: size; color: #a6ceee; }
+.snowfall svg {
+  position: absolute; top: -20px; width: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+  opacity: .82; filter: drop-shadow(0 0 .65px #568aba99); animation: snow-drift linear infinite;
+}
+.dark .snowfall { color: white; }
+.snowfall svg:nth-child(3n+2) { width: 16px; }
+.snowfall svg:nth-child(3n) { width: 19px; }
+.snowfall svg:nth-child(even) { --sway: -16px; }
+@keyframes snow-drift {
+  30% { transform: translate(var(--sway, 16px), 32cqh) rotate(60deg); }
+  65% { transform: translate(calc(-1 * var(--sway, 16px)), 69cqh) rotate(130deg); }
+  to { transform: translate(0, calc(100cqh + 24px)) rotate(200deg); }
+}
+@media (width < 48rem) { .snowfall svg:nth-child(n+13) { display: none; } }
+@media (prefers-reduced-motion: reduce) { .snowfall { display: none; } }

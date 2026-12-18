@@ -112,12 +112,18 @@ public class GoogleAuthController {
                     ? nonces.prepareLogin(req.getSession()) : nonces.issue(req.getSession(), Purpose.LOGIN, null)));
         }
         boolean pair = body != null && "pair".equals(body.purpose());
-        if (!pair && (body == null || !"link".equals(body.purpose())))
+        boolean reauth = body != null && "reauth".equals(body.purpose());
+        if (!pair && !reauth && (body == null || !"link".equals(body.purpose())))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Google 인증 용도가 올바르지 않습니다.");
         if (!linkGuard.authorize(req, res)) return null;
         Long owner = LoginSession.getUserId(req);
         HttpSession session = req.getSession(false);
         if (session == null || owner == null) throw GoogleCredentialVerifier.invalid();
+        if (reauth) {
+            if (!accounts.hasOwnIdentity(owner)) return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new CodeMessageResponse("연결된 Google 계정이 필요합니다.", "REAUTH_GOOGLE"));
+            return ResponseEntity.ok(new NonceResponse(nonces.prepareReauth(session, owner)));
+        }
         return ResponseEntity.ok(new NonceResponse(nonces.issue(session, pair ? Purpose.PAIR : Purpose.LINK, owner)));
     }
 

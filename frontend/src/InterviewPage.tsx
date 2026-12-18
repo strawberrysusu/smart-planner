@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { ACCOUNT_CHANGED, api, getCurrentUserId, type ApiResult } from './api'
 import { ANSWER_DRAFT, listDrafts, ORPHAN_DRAFT, removeDraft, saveDraft } from './drafts'
+import { RecallContext, type Recall } from './plannerStorage'
 import InterviewPractice from './InterviewPractice'
 import { setLeaveGuard } from './leaveGuard'
 import { letterLimit } from './letters'
 import { findOrphans, mergeList, mergeQuestion, practiceSummary, readOrphan, type Orphan } from './practice'
-import { newRequestId } from './requestIds'
+import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { InterviewData, InterviewQuestion } from './types'
 import BackLink from './ui/components/BackLink'
+import { confirmDialog } from './ui/confirmDialog'
+import { offerUndoToast } from './undoToast'
 import { tr, trPreset } from './i18n'
+
+const emptyMarks: Recall = {}
+const noStore = { read: () => emptyMarks, subscribe: () => () => {} }
+const levels = ['못 외움', '헷갈림', '외움']
 
 function storedOrphans(meId: number | null): Orphan[] {
   if (meId === null) {
@@ -34,22 +41,40 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
+  const pending = useRef<PendingRequest<{ question: string }> | null>(null)
   const latest = useRef(0)
   const dirty = useRef(false)
   const practicing = useRef(false)
+  const leavePending = useRef<Promise<boolean> | null>(null)
   const [meId] = useState(getCurrentUserId)
+  const store = useContext(RecallContext)
+  const { subscribe, read } = store ?? noStore
+  const marks = useSyncExternalStore(subscribe, read, read)
+  const [filter, setFilter] = useState(0)
+  const [recallError, setRecallError] = useState(false)
   const [orphans, setOrphans] = useState<Orphan[]>(() => storedOrphans(meId))
   const [orphanStatus, setOrphanStatus] = useState('')
 
-  const keepOrphans = useCallback(
+  async function mark(id: number, level?: number) {
+    if (!store || meId !== getCurrentUserId()) return false
+    try {
+      await store.mark(id, level)
+      setRecallError(false)
+      return true
+    } catch {
+      setRecallError(true)
+      return false
+    }
+  }
+
+  const reconcileQuestions = useCallback(
     (questions: InterviewQuestion[]) => {
       if (meId === null) {
         return
       }
-      const { gone, orphans: moved } = findOrphans(
-        listDrafts(ANSWER_DRAFT, meId),
-        questions.map((q) => q.id),
-      )
+      const ids = questions.map(q => q.id)
+      if (meId === getCurrentUserId()) void store?.retain(ids).catch(() => setRecallError(true))
+      const { gone, orphans: moved } = findOrphans(listDrafts(ANSWER_DRAFT, meId), ids)
       for (const orphan of moved) {
         saveDraft(ORPHAN_DRAFT, meId, newRequestId(), orphan)
       }
@@ -60,7 +85,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
         setOrphans(storedOrphans(meId))
       }
     },
-    [meId],
+    [meId, store],
   )
 
   useEffect(() => {
@@ -76,7 +101,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
       }
       if (result.ok && result.data !== null) {
         setData(result.data)
-        keepOrphans(result.data.questions)
+        reconcileQuestions(result.data.questions)
       } else {
         setLoadError(result.message)
       }
@@ -85,7 +110,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
     return () => {
       cancelled = true
     }
-  }, [keepOrphans])
+  }, [reconcileQuestions])
 
   const reload = useCallback(async (message?: string) => {
     if (message !== undefined) {
@@ -100,9 +125,9 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
     const next = result.data
     setData((prev) => ({ ...next, questions: mergeList(prev?.questions, next.questions) }))
     setOpenId((id) => (id !== null && next.questions.some((q) => q.id === id) ? id : null))
-    keepOrphans(next.questions)
+    reconcileQuestions(next.questions)
     return next
-  }, [keepOrphans])
+  }, [reconcileQuestions])
 
   const updateQuestion = useCallback((updated: InterviewQuestion) => {
     setData(
@@ -120,15 +145,43 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
   }, [])
 
   const canLeave = useCallback(() => {
-    if (practicing.current && !window.confirm(tr('연습 시간을 재고 있어요. 멈추고 넘어갈까요? (이번 연습은 세지 않아요)'))) {
-      return false
-    }
-    if (dirty.current && !window.confirm(tr('저장하지 않은 답이 있어요. 저장하지 않고 넘어갈까요?'))) {
-      return false
-    }
-    dirty.current = false
-    practicing.current = false
-    return true
+    if (!practicing.current && !dirty.current) return true
+    if (leavePending.current) return leavePending.current
+    const check = (async () => {
+      if (practicing.current) {
+        const stop = await confirmDialog({
+          message: tr('연습 시간을 재고 있어요. 멈추고 넘어갈까요? (이번 연습은 세지 않아요)'),
+          confirmLabel: tr('확인'),
+          cancelLabel: tr('취소'),
+          danger: true,
+        })
+        if (!stop) return false
+      }
+      if (dirty.current) {
+        const discard = await confirmDialog({
+          message: tr('저장하지 않은 답이 있어요. 저장하지 않고 넘어갈까요?'),
+          confirmLabel: tr('버리기'),
+          cancelLabel: tr('취소'),
+          danger: true,
+        })
+        if (!discard) return false
+      }
+      dirty.current = false
+      practicing.current = false
+      return true
+    })()
+    const tracked = check.then(
+      (value) => {
+        if (leavePending.current === tracked) leavePending.current = null
+        return value
+      },
+      (error) => {
+        if (leavePending.current === tracked) leavePending.current = null
+        throw error
+      },
+    )
+    leavePending.current = tracked
+    return tracked
   }, [])
 
   useEffect(() => {
@@ -145,13 +198,19 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
     }
   }, [canLeave])
 
-  function toggle(id: number) {
-    if (!canLeave()) {
+  async function toggle(id: number) {
+    if (!(await canLeave())) {
       return
     }
     setOpenId((current) => (current === id ? null : id))
     setError('')
     setStatus('')
+  }
+
+  function leavePage() {
+    const result = canLeave()
+    if (result === true) onBack()
+    else if (typeof result !== 'boolean') void result.then((ok) => { if (ok) onBack() })
   }
 
   async function change(method: 'POST' | 'DELETE', path: string, body: unknown, done: string) {
@@ -167,7 +226,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
     const next = result.data
     if (result.ok && next !== null) {
       setData((prev) => ({ ...next, questions: mergeList(prev?.questions, next.questions) }))
-      keepOrphans(next.questions)
+      reconcileQuestions(next.questions)
       setStatus(done)
       return true
     }
@@ -180,14 +239,23 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
 
   async function addQuestion(event: { preventDefault: () => void }) {
     event.preventDefault()
-    const ok = await change('POST', '/api/interview/questions', { question: newQuestion }, tr('질문을 더했어요. 목록 맨 아래에 있어요.'))
+    pending.current = pendingRequest(pending.current, { question: newQuestion })
+    const ok = await change('POST', '/api/interview/questions', { question: newQuestion, requestId: pending.current.requestId }, tr('질문을 더했어요. 목록 맨 아래에 있어요.'))
     if (ok) {
+      setFilter(0)
+      pending.current = null
       setNewQuestion('')
     }
   }
 
   async function removeQuestion(question: InterviewQuestion) {
-    if (!window.confirm(tr('이 질문을 지울까요?\n"{0}"\n적어 둔 답과 연습 기록도 같이 지워져요.', trPreset(question.question)))) {
+    const confirmed = await confirmDialog({
+      message: tr('이 질문을 지울까요?\n"{0}"\n적어 둔 답과 연습 기록도 같이 지워져요.', trPreset(question.question)),
+      confirmLabel: tr('삭제'),
+      cancelLabel: tr('취소'),
+      danger: true,
+    })
+    if (!confirmed) {
       return
     }
     const ok = await change(
@@ -214,14 +282,34 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
   }
 
   function dropOrphan(orphan: Orphan) {
-    if (!window.confirm(tr('이 글을 버릴까요? 버리면 되돌릴 수 없어요.'))) {
+    if (meId === null) {
       return
     }
-    if (meId !== null) {
-      removeDraft(ORPHAN_DRAFT, meId, orphan.id)
-    }
+    removeDraft(ORPHAN_DRAFT, meId, orphan.id)
     setOrphans(storedOrphans(meId))
     setOrphanStatus('')
+    offerUndoToast({
+      message: tr('저장하지 못한 글을 버렸어요.'),
+      onUndo: () => {
+        saveDraft(ORPHAN_DRAFT, meId, orphan.id, { question: orphan.question, text: orphan.text })
+        setOrphans(storedOrphans(meId))
+        return { ok: true, message: '' }
+      },
+      doneMessage: tr('저장하지 못한 글을 되살렸어요.'),
+    })
+  }
+
+  const questions = data?.questions ?? []
+  const count = questions.filter(q => marks[q.id] === 2).length
+  const progress = tr('{0}개 중 {1}개 외움', questions.length, count)
+  const matches = (id: number, mode = filter) => mode === 0 || (mode === 1 ? marks[id] !== 2 : marks[id] === 1)
+  async function selectFilter(value: number) {
+    if (value === filter) return
+    if (openId !== null && !matches(openId, value)) {
+      if (!await canLeave()) return
+      setOpenId(null)
+    }
+    setFilter(value)
   }
 
   const draftIds = new Set(meId === null ? [] : listDrafts(ANSWER_DRAFT, meId).map((d) => d.itemId))
@@ -231,7 +319,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
       {!embedded && (
         <div className="page-head">
           <div className="page-head-stack">
-            <BackLink onClick={() => canLeave() && onBack()} label={backLabel} autoFocus />
+            <BackLink onClick={leavePage} label={backLabel} autoFocus />
             <h1>{tr('면접 연습')}</h1>
           </div>
         </div>
@@ -254,6 +342,21 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
                 {data.questions.length} / {data.limit}
               </span>
             </h2>
+            {(!store || recallError) && (
+              <p role="alert" className="error sticky top-0 z-10 bg-[var(--surface)] py-2">{tr(store ? '암기 상태를 저장하지 못했어요. 이전 기록은 그대로예요.' : '암기 기록을 열 수 없어 체크를 사용할 수 없어요.')}</p>
+            )}
+            {store && questions.length > 0 && (
+              <div className="grid gap-2">
+                <span className="text-sm" aria-live="polite">{progress}</span>
+                <progress className="w-full h-1.5 rounded-full overflow-hidden" aria-label={progress} value={count} max={questions.length} />
+                <div className="recall-options">
+                  {['전체', '못 외운 것만', '헷갈리는 것'].map((label, i) => (
+                    <button key={label} type="button" aria-pressed={filter === i} onClick={() => void selectFilter(i)}>{tr(label)}</button>
+                  ))}
+                </div>
+                {!questions.some(q => matches(q.id) || openId === q.id) && <p className="sub small">{tr('조건에 맞는 질문이 없어요.')}</p>}
+              </div>
+            )}
             {data.questions.length === 0 && <p className="sub small">{tr('질문이 없어요. 아래에서 더해 주세요.')}</p>}
             {error !== '' && (
               <p className="error" role="alert">
@@ -277,14 +380,24 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
               </div>
             )}
             <ul className="question-list">
-              {data.questions.map((q, index) => (
-                <li key={q.id} className={q.id === openId ? 'open' : undefined}>
+              {questions.map((q, index) => {
+                if (!matches(q.id) && openId !== q.id) return null
+                const level = marks[q.id] ?? 0
+                const check = store && (
+                  <button type="button" className="recall-mark shrink-0 font-semibold" role="checkbox"
+                    aria-checked={level === 1 ? 'mixed' : level === 2}
+                    aria-label={tr('질문 {0} 암기 상태: {1}', index + 1, tr(levels[level]))}
+                    onClick={() => void mark(q.id)}>
+                    <span aria-hidden="true">{['', '−', '✓'][level]}</span>{tr(levels[level])}
+                  </button>
+                )
+                return <li key={q.id} className={q.id === openId ? 'open' : 'flex items-center'}>
                   <button
                     type="button"
                     className="question-button"
                     aria-expanded={q.id === openId}
                     disabled={busy}
-                    onClick={() => toggle(q.id)}
+                    onClick={() => { void toggle(q.id) }}
                   >
                     <span className="question-text">
                       {index + 1}. {trPreset(q.question)}
@@ -295,21 +408,24 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
                       {q.id !== openId && draftIds.has(String(q.id)) ? tr(' · 저장하지 않은 글 있음') : ''}
                     </span>
                   </button>
+                  {q.id !== openId && check}
                   {q.id === openId && (
                     <InterviewPractice
                       key={q.id}
                       question={q}
+                      recallCheck={check}
+                      onRate={store ? level => mark(q.id, level) : undefined}
                       answerMax={data.answerMax}
                       locked={busy}
                       onUpdated={updateQuestion}
                       onReload={reload}
                       onDirtyChange={changeDirty}
                       onPracticingChange={changePracticing}
-                      onDelete={() => removeQuestion(q)}
+                      onDelete={() => { void removeQuestion(q) }}
                     />
                   )}
                 </li>
-              ))}
+              })}
             </ul>
           </section>
 

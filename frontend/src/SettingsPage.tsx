@@ -15,6 +15,12 @@ import { prepareVocaLogin } from './vocaLogin'
 import { createLatest } from './latest'
 import type { LabelSetting, SettingsData } from './types'
 import BackLink from './ui/components/BackLink'
+import {
+  SETTINGS_GROUP_TITLE,
+  SETTINGS_LOGOUT_ROW,
+  SETTINGS_ROW,
+  SETTINGS_ROW_ICON,
+} from './ui/settingsStyles'
 import { tr, trPreset } from './i18n'
 
 type UserFields = Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>
@@ -25,6 +31,7 @@ type Props = {
 }
 
 type SettingsMenuProps = Props & {
+  plannerOptions?: ReactNode
   onLogout: () => void
   vocaUrl: string
   variant?: 'page' | 'modal'
@@ -32,12 +39,6 @@ type SettingsMenuProps = Props & {
   onSectionChange?: (section: 'menu' | 'account' | 'interview') => void
   initialView?: 'menu' | 'account'
 }
-
-const SETTINGS_ROW_BASE = 'settings-row flex w-full min-h-14 items-center gap-3 rounded-lg border border-light-outline-variant bg-light-surface-container-lowest px-4 py-3 text-left transition-colors hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:hover:bg-dark-surface-container-high'
-const SETTINGS_ROW = `${SETTINGS_ROW_BASE} text-light-on-surface dark:text-dark-on-surface`
-const SETTINGS_LOGOUT_ROW = `${SETTINGS_ROW_BASE} text-light-error hover:bg-light-error/5 dark:text-dark-error dark:hover:bg-dark-error/10`
-const SETTINGS_GROUP_TITLE = 'px-1 font-label text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant'
-const SETTINGS_ROW_ICON = 'material-symbols-outlined shrink-0 text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant'
 
 function SettingsModalShell({
   title,
@@ -97,13 +98,13 @@ function SettingsModalShell({
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </header>
-        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
+        <div className="settings-dialog min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">{children}</div>
       </div>
     </div>
   )
 }
 
-function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
+function SettingsPage({ plannerOptions, onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
   const direct = initialView === 'account'
   const [localSection, setLocalSection] = useState<'menu' | 'account' | 'interview'>(initialView)
   const [proof, setProof] = useState<'verify' | 'expired' | 'verified'>(() => hasSettingsProof() ? 'verified' : 'verify')
@@ -164,9 +165,15 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
       : account
   }
   if (view === 'interview') {
-    const leaveInterview = () => canLeavePage() && backToSettings()
+    const leaveInterview = () => {
+      const result = canLeavePage()
+      if (result === true) backToSettings()
+      else if (typeof result !== 'boolean') void result.then((ok) => { if (ok) backToSettings() })
+    }
     const closeSettings = () => {
-      if (canLeavePage()) onBack()
+      const result = canLeavePage()
+      if (result === true) onBack()
+      else if (typeof result !== 'boolean') void result.then((ok) => { if (ok) onBack() })
     }
     const interview = <InterviewPage onBack={backToSettings} backLabel={t.backLabel} embedded={inModal} />
     return inModal
@@ -189,7 +196,7 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
         </header>
       )}
 
-      <CalendarPreferences />
+      <CalendarPreferences>{plannerOptions}</CalendarPreferences>
 
       <h2 id="account-title" className={SETTINGS_GROUP_TITLE}>
         {t.accountGroup}
@@ -227,11 +234,6 @@ function SettingsPage({ onMeChange, onBack, onLogout, vocaUrl, variant = 'page',
           <span className={SETTINGS_ROW_ICON} aria-hidden="true">code</span>
           <span className="min-w-0 font-body text-body-md font-medium">{t.java}</span>
           <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">open_in_new</span>
-        </a>
-        <a className={SETTINGS_ROW} href="/demo">
-          <span className={SETTINGS_ROW_ICON} aria-hidden="true">account_tree</span>
-          <span className="min-w-0 font-body text-body-md font-medium">{t.demo}</span>
-          <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
         </a>
       </nav>
 

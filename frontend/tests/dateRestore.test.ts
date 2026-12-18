@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, beforeEach, test } from 'node:test'
 import { act, createElement } from 'react'
-import { Window, type HTMLButtonElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLElement } from 'happy-dom'
 import { createServer } from 'vite'
 
 const win = new Window({ url: 'http://localhost/' })
@@ -110,28 +110,29 @@ test('조회 도중 계정 변경 시 복원 요청 중단', async () => {
   assert.deepEqual(restored, [])
 })
 test('같은 일정은 차이를 확인한 뒤 취소하면 그대로 두고, 동의한 경우에만 두 건 유지', async () => {
-  const prompts: string[] = []
-  Object.defineProperty(win, 'confirm', { configurable: true, value: (message: string) => {
-    prompts.push(message)
-    return prompts.length === 2
-  } })
+  const dialog = () => doc.querySelector<HTMLElement>('[role="alertdialog"]')
+  const answer = (action: 'cancel' | 'confirm') => act(async () => {
+    dialog()!.querySelector<HTMLButtonElement>(`button[data-action="${action}"]`)!.click()
+  })
   globalThis.fetch = async (url, init) => {
     if (init?.method === 'GET') return Response.json({ items: [row], hasMore: false })
     paths.push(String(url))
     if (String(url).endsWith('&keepBoth=true')) return new Response(null, { status: 204 })
     return Response.json({ code: 'DUPLICATE_SCHEDULE', message: '기존 #12 · 다른 항목: 메모' }, { status: 409 })
   }
-  try {
-    await act(async () => more().click())
-    await act(async () => action()!.click())
-    const path = '/api/calendar/trash/9/restore?revision=3'
-    assert.deepEqual(paths, [path])
-    assert.deepEqual(restored, [])
-    assert.match(prompts[0], /기존 #12 · 다른 항목: 메모[\s\S]*모두 유지/)
-    assert.match(doc.querySelector('[role=status]')!.textContent, /취소/)
-    await act(async () => more().click())
-    await act(async () => action()!.click())
-    assert.deepEqual(paths, [path, path, path + '&keepBoth=true'])
-    assert.deepEqual(restored, [selectedDate])
-  } finally { Reflect.deleteProperty(win, 'confirm') }
+  await act(async () => more().click())
+  await act(async () => action()!.click())
+  const path = '/api/calendar/trash/9/restore?revision=3'
+  assert.deepEqual(paths, [path])
+  assert.deepEqual(restored, [])
+  assert.match(dialog()!.textContent!, /기존 #12 · 다른 항목: 메모[\s\S]*모두 유지/)
+  await answer('cancel')
+  assert.match(doc.querySelector('[role=status]')!.textContent, /취소/)
+  await act(async () => more().click())
+  await act(async () => action()!.click())
+  assert.ok(dialog())
+  await answer('confirm')
+  assert.deepEqual(paths, [path, path, path + '&keepBoth=true'])
+  assert.deepEqual(restored, [selectedDate])
+  assert.equal(dialog(), null)
 })

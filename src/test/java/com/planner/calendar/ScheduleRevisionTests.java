@@ -75,6 +75,36 @@ class ScheduleRevisionTests {
         return ((Number) JsonPath.read(created, "$.id")).longValue();
     }
 
+    private ResultActions sync(MockHttpSession session, String cursor) throws Exception {
+        return mvc.perform(get("/api/calendar").session(session).param("month", "2030-12").param("cursor", cursor))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void personalCursorTracksEditsAndDeletesAndCannotCrossAccounts() throws Exception {
+        var owner = TestAccounts.surveyed(mvc, "sync-owner@example.com", "동기화", "STUDENT", "TEAM");
+        var other = TestAccounts.surveyed(mvc, "sync-other@example.com", "다른회원", "STUDENT", "TEAM");
+        String initial = sync(owner, "start").andExpect(jsonPath("$.reset").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String start = JsonPath.read(initial, "$.cursor");
+        long id = sharedScheduleInATeam(owner, other, "동기화 팀");
+        String created = sync(owner, start).andExpect(jsonPath("$.reset").value(false))
+                .andExpect(jsonPath("$.schedules.upserts[0].id").value(id))
+                .andReturn().getResponse().getContentAsString();
+        String cursor = JsonPath.read(created, "$.cursor");
+        sync(other, cursor).andExpect(jsonPath("$.reset").value(true))
+                .andExpect(jsonPath("$.schedules.deleted").isEmpty())
+                .andExpect(jsonPath("$.schedules.upserts").isEmpty());
+        sync(owner, cursor).andExpect(jsonPath("$.cursor").value(cursor))
+                .andExpect(jsonPath("$.schedules.upserts").isEmpty());
+        putSchedule(owner, id, edit("15:00", true, 0)).andExpect(status().isOk());
+        sync(owner, cursor).andExpect(jsonPath("$.schedules.upserts[0].revision").value(1));
+        mvc.perform(delete("/api/schedules/" + id).param("revision", "1").session(owner).header(HEADER, "fetch"))
+                .andExpect(status().is2xxSuccessful());
+        sync(owner, cursor).andExpect(jsonPath("$.schedules.deleted[0]").value(id))
+                .andExpect(jsonPath("$.schedules.upserts").isEmpty());
+    }
+
     @Test
     void staleEditFormCannotTurnAPrivateScheduleBackToShared() throws Exception {
         MockHttpSession owner = TestAccounts.surveyed(mvc, "rev-owner@example.com", "주인", "STUDENT", "TEAM");

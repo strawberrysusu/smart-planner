@@ -115,7 +115,6 @@ export type CompletionResult = {
 }
 
 export type TeamSchedule = ScheduleDetails & {
-  labelId?: number | null // 일정에 따로 정한 라벨 번호. 기타는 이름 없이 -1만 와요
   id: number | null
   date: string
   endDate?: string | null
@@ -179,6 +178,7 @@ export type LabelSetting = {
   spoonReward: number // 이 라벨의 일정을 완료하면 받을 스푼
   spoonMin: number // 고칠 수 있는 가장 작은 값
   spoonMax: number // 고칠 수 있는 가장 큰 값
+  scheduleCount?: number
 }
 
 export type LabelList = {

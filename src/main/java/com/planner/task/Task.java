@@ -16,7 +16,9 @@ import jakarta.persistence.UniqueConstraint;
 @Entity
 @Table(name = "tasks", indexes = {
         @Index(name = "idx_tasks_user_due", columnList = "user_id, due_date, completed"),
-        @Index(name = "idx_tasks_remind", columnList = "completed, due_date, reminded_tone") },
+        @Index(name = "idx_tasks_remind", columnList = "completed, due_date, reminded_tone"),
+        @Index(name = "idx_tasks_user_id", columnList = "user_id, id"),
+        @Index(name = "idx_tasks_user_list", columnList = "user_id, list_key") },
         uniqueConstraints = @UniqueConstraint(name = "uk_tasks_user_key", columnNames = { "user_id", "client_key" }))
 public class Task {
 
@@ -38,6 +40,12 @@ public class Task {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    private Long revision = 0L;
+
+    public long getRevision() {
+        return revision == null ? 0L : revision;
+    }
 
     @Column(name = "user_id", nullable = false)
     private Long userId;
@@ -130,6 +138,7 @@ public class Task {
 
     public void update(String listKey, String title, String notes, LocalDate dueDate, String layer, double spoons,
             boolean completed, boolean starred, String subtasks, Long archivedAt, String archiveReason) {
+        revision = getRevision() + 1;
         if (!Objects.equals(this.dueDate, dueDate)) {
             this.remindedTone = null;
         }

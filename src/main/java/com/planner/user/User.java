@@ -45,6 +45,17 @@ public class User {
 
     private Boolean emailNotify;
 
+    @Column(length = 64)
+    private String timezone;
+
+    public java.time.ZoneId zone() {
+        return timezone == null ? com.planner.config.TimeConfig.ZONE : java.time.ZoneId.of(timezone);
+    }
+
+    public void changeTimezone(String timezone) {
+        this.timezone = timezone;
+    }
+
     private Integer sessionVersion;
 
     // 사용자가 고친 '기타' 라벨의 보상 스푼. 비어 있으면(null) 기본값을 쓴다
@@ -54,6 +65,15 @@ public class User {
     @Column(name = "local_key", length = 44)
     private String localKey;
 
+    @Column(name = "email_verified")
+    private Boolean emailVerified;
+
+    @Column(name = "deletion_requested_at")
+    private LocalDateTime deletionRequestedAt;
+
+    @Column(name = "deletion_scheduled_for")
+    private LocalDateTime deletionScheduledFor;
+
     protected User() {
     }
 
@@ -62,6 +82,7 @@ public class User {
         this.passwordHash = passwordHash;
         this.nickname = nickname;
         this.createdAt = LocalDateTime.now();
+        this.emailVerified = true;
     }
 
     public String ensureLocalKey() {
@@ -131,6 +152,10 @@ public class User {
         return sessionVersion == null ? 0 : sessionVersion;
     }
 
+    public boolean isEmailVerified() {
+        return !Boolean.FALSE.equals(emailVerified);
+    }
+
     public void changeSituation(Situation situation) {
         this.situation = situation.name();
     }
@@ -146,6 +171,26 @@ public class User {
 
     public void changeUseType(UseType useType) {
         this.useType = useType.name();
+    }
+
+    public LocalDateTime getDeletionRequestedAt() {
+        return deletionRequestedAt;
+    }
+
+    public LocalDateTime getDeletionScheduledFor() {
+        return deletionScheduledFor;
+    }
+
+    public boolean isDeletionPending() {
+        return deletionRequestedAt != null;
+    }
+
+    public void requestDeletion(LocalDateTime now, LocalDateTime scheduledFor) {
+        if (deletionRequestedAt == null) {
+            deletionRequestedAt = now;
+            deletionScheduledFor = scheduledFor;
+            invalidateSessions();
+        }
     }
 
 }

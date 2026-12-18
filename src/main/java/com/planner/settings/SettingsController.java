@@ -80,9 +80,9 @@ public class SettingsController {
         for (UseType useType : UseType.values()) {
             useTypes.add(new Option(useType.name(), useType.getKoreanName()));
         }
-        return new SettingsResponse(UserResponse.from(user), user.isEmailNotify(), reminderMailer.isAvailable(),
-                surveyService.situationOptions(), useTypes, labelService.list(userId), labelService.other(userId),
-                Label.MAX_PER_USER, Label.NAME_MAX, teamService.teamNameOf(userId));
+        return new SettingsResponse(UserResponse.from(user), user.zone().getId(), user.isEmailNotify(),
+                reminderMailer.isAvailable(), surveyService.situationOptions(), useTypes, labelService.list(userId),
+                labelService.other(userId), Label.MAX_PER_USER, Label.NAME_MAX, teamService.teamNameOf(userId));
     }
 
     @PutMapping("/nickname")
@@ -168,6 +168,19 @@ public class SettingsController {
         }
         User user = settingsService.changeUseType(LoginSession.getUserId(httpRequest), useType);
         return ResponseEntity.ok(UserResponse.from(user));
+    }
+
+    public record Timezone(String timezone) {}
+
+    @PutMapping("/timezone")
+    public ResponseEntity<?> timezone(@RequestBody Timezone request, HttpServletRequest httpRequest) {
+        String zone = request.timezone();
+        if (zone == null || zone.length() > 64 || !java.util.Set.of("Asia/Seoul", "Asia/Tokyo",
+                "America/New_York", "America/Los_Angeles", "Europe/London").contains(zone)) {
+            throw new com.planner.common.InvalidField("timezone", "올바른 시간대를 선택해 주세요.");
+        }
+        settingsService.changeTimezone(LoginSession.getUserId(httpRequest), zone);
+        return ResponseEntity.ok(request);
     }
 
     @PutMapping("/email-notify")

@@ -7,30 +7,29 @@
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   text-align: left;
-  color-scheme: light;
 }
 
 .login-preview .lp-panel {
-  background: linear-gradient(160deg, #fff 22%, #f0fbf6 90%);
-  padding: 18px 22px 20px;
+  background: white;
+  padding: 14px;
   border: 1px solid #d9ebe3;
-  border-radius: 24px;
+  border-radius: 20px;
   box-shadow: 0 14px 42px #16432d0a;
 }
 
-.login-preview button {
+.login-preview :is(.lp-toggle, .lp-guest, .lp-interactive button) {
   cursor: pointer;
   color: var(--lp-green);
   font-weight: 600;
   border-radius: 10px;
   min-height: 44px;
 }
-.login-preview button:enabled:hover { background: #def3e9; }
+.login-preview :is(.lp-toggle, .lp-guest, .lp-interactive button):enabled:hover { background: #def3e9; }
 .login-preview :focus-visible { outline: 3px solid #167459; outline-offset: 2px; }
 .login-preview .lp-toggle { display: none; }
 .login-preview .lp-month,
 .login-preview .lp-summary,
-.login-preview li,
+.login-preview .lp-agenda li,
 .login-preview .lp-task {
   display: flex;
   align-items: center;
@@ -38,14 +37,7 @@
 }
 .login-preview .lp-month { min-height: 44px; gap: 2px; }
 .login-preview .lp-month strong { margin-right: auto; font-size: 20px; letter-spacing: -.03em; }
-.login-preview .lp-month span {
-  background: #e5f7ed;
-  color: var(--lp-green);
-  padding: 5px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: 16px;
-}
+
 .login-preview .lp-month button { min-width: 40px; }
 .login-preview .lp-month button[aria-label] { font-size: 24px; }
 .login-preview .lp-grid {
@@ -55,7 +47,7 @@
   margin: 6px 0 14px;
 }
 .login-preview .lp-grid small { font-size: 12px; line-height: 30px; color: var(--lp-muted); }
-.login-preview .lp-grid > :nth-child(7n + 1) { color: #a74948; }
+
 .login-preview .lp-grid button { min-height: 38px; color: inherit; font-weight: 500; }
 .login-preview .lp-day {
   display: block;
@@ -80,7 +72,7 @@
 .login-preview .lp-summary { justify-content: space-between; margin-bottom: 10px; }
 .login-preview .lp-summary span,
 .login-preview .lp-task small { color: var(--lp-muted); font-size: 12px; }
-.login-preview li,
+.login-preview .lp-agenda li,
 .login-preview .lp-task {
   min-height: 40px;
   background: white;
@@ -91,30 +83,30 @@
   overflow-wrap: anywhere;
   font-weight: 600;
 }
-.login-preview li time {
+.login-preview .lp-agenda li time {
   font-size: 13px;
   color: var(--lp-green);
   padding: 0 12px 0 8px;
   border-left: 3px solid #40b58a;
 }
-.login-preview li:nth-child(even) time { color: #564887; border-color: #ae9be5; }
-.login-preview li button { flex: none; min-width: 44px; margin-left: auto; color: #9b4038; font-size: 13px; }
+.login-preview .lp-agenda li:nth-child(even) time { color: #564887; border-color: #ae9be5; }
+.login-preview .lp-agenda li button { flex: none; min-width: 44px; margin-left: auto; color: #9b4038; font-size: 13px; }
 .login-preview .lp-task { min-height: 44px; }
 .login-preview .lp-task:has(:enabled) { cursor: pointer; }
 .login-preview .lp-task small { margin-left: auto; }
 .login-preview .lp-task input { height: 17px; width: 17px; accent-color: var(--lp-green); }
 .login-preview .lp-task input:checked + span { text-decoration: line-through; color: var(--lp-muted); }
-.login-preview form {
+.login-preview .lp-interactive form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   margin: 10px 0;
 }
-.login-preview form input { min-width: 0; width: 100%; font-size: 16px; }
-.login-preview form input[type='text'] { grid-column: 1 / -1; }
-.login-preview form button { padding-inline: 14px; background: #d5f1e5; }
-.login-preview form button:disabled { background: #e5eeea; color: var(--lp-muted); cursor: default; }
-.login-preview p { color: var(--lp-muted); font-size: 12px; margin: 16px 0 8px; text-align: center; }
+.login-preview .lp-interactive form input { min-width: 0; width: 100%; font-size: 16px; }
+.login-preview .lp-interactive form input[type='text'] { grid-column: 1 / -1; }
+.login-preview .lp-interactive form button { padding-inline: 14px; background: #d5f1e5; }
+.login-preview .lp-interactive form button:disabled { background: #e5eeea; color: var(--lp-muted); cursor: default; }
+.login-preview .lp-panel > p { color: var(--lp-muted); font-size: 12px; margin: 16px 0 8px; text-align: center; }
 .login-preview .lp-guest { width: 100%; border: 1px solid #94cdb5; background: #fff; }
 
 @media (max-width: 899px) {
@@ -123,3 +115,58 @@
   .login-preview .lp-panel { padding: 12px; border-radius: 18px; }
   .login-preview .lp-month strong { font-size: 17px; }
 }
+
+.login-preview .lp-panel:has(.lp-interactive) { max-width: 480px; margin-inline: auto; }
+.login-preview .lp-grid [data-tone='red'] { color: #ad2637; }
+.login-preview .lp-grid [data-tone='blue'] { color: #1d4ed8; }
+.lp-preview-month { font-size: 1rem; }
+.lp-nav { padding-bottom: 8px; }
+.lp-nav > div { justify-content: space-between; gap: 2px; flex-wrap: wrap; }
+.lp-nav > div > button { padding-inline: 10px; font-size: 13px; }
+.lp-nav > div > div { gap: 0; }
+.lp-nav > div > div button { width: 36px; height: 36px; }
+.login-preview .lp-nav > div button:focus-visible { outline-color: var(--lp-green); }
+.lp-nav h1 { margin: 0; font-size: 16px; line-height: 1.3; }
+.lp-nav h1 button { padding-inline: 2px; gap: 2px; min-height: 40px; }
+.lp-preview-month > :last-child { border: 1px solid var(--color-light-outline-variant); border-radius: 12px; overflow: hidden; }
+.lp-preview-month .month-week { --month-heading: 30px; --month-lanes: 1; --month-slot: 26px; min-height: 62px; }
+.lp-preview-month .month-week:has(.month-single + .month-single) { --month-lanes: 2; }
+.lp-preview-month .month-week:last-child .month-cell { border-bottom-width: 0; }
+.lp-preview-month[data-lunar='true'] .month-week { --month-heading: 46px; }
+.lp-preview-month .month-cell :focus-visible { outline-offset: -2px; }
+.lp-preview-month .month-cell:has([data-outside-month]) { opacity: .95; }
+.dark .lp-preview-month .month-cell:has([data-outside-month]) { opacity: .75; }
+.dark .lp-preview-month .month-cell :focus-visible { outline-color: white; outline-offset: -1px; }
+.lp-preview-month .month-weekdays > div { font-size: min(0.75rem, 15px); }
+.lp-preview-month .month-cell > :first-child { padding: 4px 0 0; }
+.lp-preview-month .month-cell > :first-child > div { justify-content: center; }
+.lp-preview-month .month-cell > :first-child button { width: 24px; height: 24px; font-size: 13px; }
+.lp-preview-month .month-cell span.kr-red-date:not(.month-lunar) { display: none; }
+.lp-preview-month .month-entries { margin-inline: 1px; }
+.lp-preview-month .month-single button { justify-content: center; padding: 0; font-size: 12px; }
+.lp-details { margin-top: 12px; }
+.login-preview .lp-details .lp-summary { margin-bottom: 6px; }
+.lp-details ul { display: grid; align-content: start; min-height: 48px; }
+.lp-details li { display: flex; gap: 8px; align-items: center; font-size: 13px; line-height: 24px; overflow-wrap: anywhere; }
+.lp-details li[data-focused='true'] { font-weight: 700; }
+.lp-details li > span:first-child { flex: none; width: 5px; height: 14px; border-radius: 3px; }
+.lp-details time { font-variant-numeric: tabular-nums; color: var(--lp-muted); }
+.login-preview .lp-details .lp-task { margin-top: 6px; padding: 6px 0 0; min-height: 28px; border: none; border-top: 1px solid #e0eee7; border-radius: 0; font-size: 13px; }
+
+.dark .login-preview {
+  --lp-green: var(--color-dark-tertiary);
+  --lp-muted: var(--text-sub);
+  color: var(--text);
+}
+.dark .login-preview :is(.lp-panel, .lp-task, .lp-guest, .lp-agenda li, .lp-preview-month > :last-child) {
+  background: var(--surface);
+  border-color: var(--color-dark-outline-variant);
+}
+.dark .login-preview :is(.lp-toggle, .lp-guest, .lp-interactive button):enabled:hover,
+.dark .login-preview .lp-interactive form button { background: var(--color-dark-surface-container-high); }
+.dark .login-preview :focus-visible { outline-color: var(--lp-green); }
+.dark .login-preview .lp-day[data-selected='true'] { color: var(--color-dark-on-tertiary); }
+.dark .login-preview .lp-grid [data-tone='red'],
+.dark .login-preview .lp-agenda li button { color: var(--color-dark-error); }
+.dark .login-preview .lp-grid [data-tone='blue'],
+.dark .login-preview .lp-agenda li:nth-child(even) time { color: var(--accent); }

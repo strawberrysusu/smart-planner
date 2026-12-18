@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import { afterEach, test } from 'node:test'
+import { Window } from 'happy-dom'
+import { normalizePlannerEntry, takePlannerAction } from '../src/plannerLocation.ts'
+
+function useUrl(url: string) {
+  const win = new Window({ url })
+  Object.assign(globalThis, { window: win })
+  return win
+}
+
+afterEach(() => {
+  takePlannerAction()
+})
+
+test('새 일정 바로가기 주소는 action을 지우고 한 번만 동작을 남긴다', () => {
+  const win = useUrl('http://localhost/calendar?action=new-event')
+  normalizePlannerEntry()
+  assert.equal(win.location.pathname, '/calendar')
+  assert.equal(win.location.search, '')
+  assert.equal(takePlannerAction(), 'new-event')
+  assert.equal(takePlannerAction(), null)
+})
+
+test('바로가기 주소가 아닌 기존 주소 정리는 그대로 동작한다', () => {
+  const win = useUrl('http://localhost/tasks?week=2026-12-17')
+  normalizePlannerEntry()
+  assert.equal(win.location.pathname, '/task/')
+  assert.equal(win.location.search, '?week=2026-12-17')
+  assert.equal(takePlannerAction(), null)
+})

@@ -11,6 +11,7 @@ interface PersistentLoginRepository extends JpaRepository<PersistentLogin, Strin
     @Query("""
             select p from PersistentLogin p, User u where p.tokenHash = :hash and p.expiresAt > :now
             and u.id = p.userId and coalesce(u.sessionVersion, 0) = p.sessionVersion
+            and u.deletionRequestedAt is null
             """)
     Optional<PersistentLogin> valid(String hash, Instant now);
 
@@ -19,7 +20,8 @@ interface PersistentLoginRepository extends JpaRepository<PersistentLogin, Strin
     @Query("""
             update PersistentLogin p set p.expiresAt = :deadline where p.tokenHash = :hash
             and p.expiresAt > :now and p.expiresAt <= :renewBefore and exists
-            (select u.id from User u where u.id = p.userId and coalesce(u.sessionVersion, 0) = p.sessionVersion)
+            (select u.id from User u where u.id = p.userId and coalesce(u.sessionVersion, 0) = p.sessionVersion
+            and u.deletionRequestedAt is null)
             """)
     int renew(String hash, Instant now, Instant deadline, Instant renewBefore);
 

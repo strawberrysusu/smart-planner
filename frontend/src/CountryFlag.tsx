@@ -1,9 +1,11 @@
 import type { FlagCountry } from './settingsI18n'
 
-function CountryFlag({ country }: { country: FlagCountry }) {
+function CountryFlag({ country, languageOnly = false }: { country: FlagCountry; languageOnly?: boolean }) {
+  const className = languageOnly ? 'flag' : 'settings-flag'
+  const dataCountry = languageOnly ? undefined : country
   if (country === 'KR') {
     return (
-      <svg className="settings-flag" data-country="KR" viewBox="-72 -48 144 96" aria-hidden="true">
+      <svg className={className} data-country={dataCountry} viewBox="-72 -48 144 96" aria-hidden="true">
         <path fill="#fff" d="M-72-48H72v96H-72z" />
         <g stroke="#000" strokeWidth="4">
           <path
@@ -24,14 +26,14 @@ function CountryFlag({ country }: { country: FlagCountry }) {
   }
   if (country === 'JP') {
     return (
-      <svg className="settings-flag" data-country="JP" viewBox="0 0 30 20" aria-hidden="true">
+      <svg className={className} data-country={dataCountry} viewBox="0 0 30 20" aria-hidden="true">
         <path fill="#fff" d="M0 0h30v20H0z" />
         <circle cx="15" cy="10" r="6" fill="#bc002d" />
       </svg>
     )
   }
   return (
-    <svg className="settings-flag" data-country="US" viewBox="0 0 39 26" aria-hidden="true">
+    <svg className={className} data-country={dataCountry} viewBox="0 0 39 26" aria-hidden="true">
       <path fill="#fff" d="M0 0h39v26H0z" />
       <path stroke="#b31942" strokeWidth="2" d="M0 1h39M0 5h39M0 9h39M0 13h39M0 17h39M0 21h39M0 25h39" />
       <path fill="#0a3161" d="M0 0h15.6v14H0z" />

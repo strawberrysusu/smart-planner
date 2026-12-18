@@ -4,6 +4,7 @@ import { LAYER_CONFIGS } from '../data/seedEvents';
 import { type EnergyLayer, type TaskItem, type TaskList, type TaskSubtask } from '../types/calendar';
 import { tr } from '../../i18n';
 import { useEditorGuard } from '../../useEditorGuard';
+import { useNetworkStatus } from '../../useNetworkStatus';
 
 interface TaskModalProps {
   isOpen: boolean;
@@ -44,6 +45,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   const [starred, setStarred] = useState(initialTask?.starred ?? false);
   const [subtasks, setSubtasks] = useState<TaskSubtask[]>(initialTask?.subtasks ?? []);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
+  const [offlineError, setOfflineError] = useState('');
+  const online = useNetworkStatus().online;
   const composing = useRef(false);
   const pendingEnter = useRef(false);
 
@@ -73,6 +76,11 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
     e.preventDefault();
     const trimmed = title.trim();
     if (!trimmed) return;
+    if (!online) {
+      setOfflineError(tr('오프라인 상태라 저장하지 못했어요. 입력한 내용은 그대로 두었어요. 연결이 돌아오면 다시 시도해 주세요.'));
+      return;
+    }
+    setOfflineError('');
     onSave(
       {
         listId,
@@ -142,6 +150,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
+          {offlineError && <p role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{offlineError}</p>}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="task-title" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
               {tr('할 일 제목')}

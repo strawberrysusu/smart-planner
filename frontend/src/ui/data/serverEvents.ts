@@ -1,8 +1,8 @@
 import { OTHER_ID } from '../../dayLabelChoices'
 import { trPreset } from '../../i18n'
-import { estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
-import type { CalendarEvent } from '../types/calendar'
-import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails, TeamSchedule } from '../../types'
+import { categoryFromLabel, estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
+import type { CalendarCategoryConfig, CalendarEvent } from '../types/calendar'
+import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails } from '../../types'
 import { minutesToTime, safeMeetingUrl, timeToMinutes } from '../utils/calendarUtils'
 
 export type EventSource = ScheduleDetails & {
@@ -40,17 +40,16 @@ export function labelOn(
   date: string,
   scope: 'personal' | 'team' = 'personal'
 ): (Label & { isCustom?: boolean }) | undefined {
+  if (scope === 'team') return labelForTeam({ labels, dayLabels }, { date })
   const day = dayLabels.find((d) => d.date === date)
   if (!day) return undefined
   const base = labels.find((l) => l.id === day.labelId) ?? (day.labelId === OTHER_ID ? OTHER_LABEL : undefined)
-  if (scope === 'team') return day.labelId === OTHER_ID ? OTHER_LABEL : base
   return base && (customDayLabel(day, base) ?? base)
 }
 
-// 팀 달력의 일정 라벨. 일정에 따로 정한 라벨이 먼저이고, 없거나 지워졌으면 시작 날짜의 라벨을 따라가요.
-export function labelForTeam(member: Pick<MemberMonth, 'labels' | 'dayLabels'>, schedule: Pick<TeamSchedule, 'date' | 'labelId'>) {
-  if (schedule.labelId === OTHER_ID) return OTHER_LABEL
-  return member.labels.find((l) => l.id === schedule.labelId) ?? labelOn(member.labels, member.dayLabels, schedule.date, 'team')
+export function labelForTeam(member: Pick<MemberMonth, 'labels' | 'dayLabels'>, day: { date: string; labelId?: number }) {
+  const find = (id?: number) => id === OTHER_ID ? OTHER_LABEL : member.labels.find(l => l.id === id)
+  return (day.labelId && find(day.labelId)) || find(member.dayLabels.find(d => d.date === day.date)?.labelId)
 }
 
 export function customLabelsByDate(events: CalendarEvent[], dayLabels?: DayLabel[]) {
@@ -130,4 +129,37 @@ export function makeEvent(
     remindMinutes: schedule.remindMinutes ?? null,
     ...(personal && { completed: schedule.completed, spoonReward: schedule.spoonReward }),
   }
+}
+
+// 팀 달력에서는 회원마다 복사된 라벨을 이름으로 묶어 같은 라벨로 보고 켜고 끈다.
+// id는 회원마다 다르므로 이름 기준의 별도 키를 쓴다.
+export function teamCategoryId(label: Pick<Label, 'name'>) {
+  return `team:${label.name.trim().toLowerCase()}`
+}
+
+export function teamCategories(members: MemberMonth[]) {
+  const seen = new Set<string>()
+  const list: CalendarCategoryConfig[] = []
+  for (const member of members) {
+    const shared = new Set(member.dayLabels.map(day => day.labelId))
+    for (const label of member.labels) {
+      if (!shared.has(label.id)) continue
+      const id = teamCategoryId(label)
+      if (seen.has(id)) continue
+      seen.add(id)
+      list.push({ ...categoryFromLabel(label), id })
+    }
+  }
+  return list
+}
+
+export function teamEvents(members: MemberMonth[]) {
+  const list: CalendarEvent[] = []
+  for (const member of members) {
+    for (const [position, schedule] of member.schedules.entries()) {
+      const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
+      list.push(makeEvent(schedule, undefined, String(member.userId), {}, `t-${member.userId}-${key}`))
+    }
+  }
+  return list
 }

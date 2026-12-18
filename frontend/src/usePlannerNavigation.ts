@@ -1,13 +1,14 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { canLeavePage } from './leaveGuard'
 import { readPlannerRoute } from './plannerLocation'
-import { plannerUrl, validDay, type PlannerRoute } from './plannerRoute'
+import { plannerUrl, validDay, VIEW_ORDER, type PlannerRoute } from './plannerRoute'
 
 const panels = [
   'settings', 'settings-account', 'settings-interview', 'account', 'profile',
   'goals', 'interview', 'team', 'recommend', 'kokedama', 'shop', 'tools', 'drawer', 'inspector', 'event', 'task',
 ] as const
 type Panel = typeof panels[number]
+export const showsSnow = (panel: Panel | null) => panel === 'settings' || panel === 'goals'
 type Scope = 'personal' | 'team'
 type Screen = {
   index: number
@@ -23,8 +24,9 @@ function readScreen(owner: number, initial = false): Screen {
   if (saved?.owner !== owner || !Number.isSafeInteger(saved.index) || saved.index < 0) {
     return { index: 0, route, scope: 'personal', panel: null, searchEntry: false }
   }
-  if (['day', 'week', 'month', 'agenda'].includes(saved.view) && validDay(saved.date)) {
-    route.view = saved.view
+  const view = saved.view === 'agenda' ? 'schedule' : saved.view
+  if (VIEW_ORDER.includes(view) && validDay(saved.date)) {
+    route.view = view
     route.date = saved.date
   }
   const panel = panels.includes(saved.panel) ? saved.panel as Panel : null
@@ -44,6 +46,15 @@ function sameBase(a: Screen, b: Screen | null) {
     && a.route.date === b.route.date && a.route.search === b.route.search
 }
 
+// 직접 진입하거나 기록이 바뀐 경우에는 주소가 같아도 추가로 이동하지 않아요.
+function isDuplicateBack(owner: number, from: Screen, to: Screen, previous: Screen | null) {
+  if (!previous || from.index !== previous.index + 1 || !sameBase(from, previous) || !sameBase(to, previous)) return false
+  const saved = window.history.state?.planner
+  return saved?.owner === owner && saved.index === previous.index && saved.panel === null
+    && saved.date === previous.route.date && saved.view === previous.route.view
+    && saved.scope === previous.scope && saved.searchEntry === previous.searchEntry
+}
+
 function writeScreen(owner: number, next: Screen, push: boolean, url?: string) {
   const { index, route: { date, view }, scope, searchEntry } = next
   const panel = next.panel === 'task' || next.panel === 'event' ? null : next.panel
@@ -58,7 +69,10 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
   const closing = useRef(false)
   const restoring = useRef(false)
   const previous = useRef<Screen | null>(null)
+  const lastPushedIndex = useRef<number | null>(null)
   const overlay = useRef<(() => void) | null>(null)
+  const leaveFlow = useRef<{ delta: number; next: Screen; restored: boolean; allowed: boolean | null } | null>(null)
+  const leaveBypass = useRef(false)
 
   function commit(next: Screen, push: boolean, url?: string) {
     if (closing.current || restoring.current) return
@@ -66,10 +80,33 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
     if (push) {
       previous.current = current.current
       next.index++
+      lastPushedIndex.current = next.index
     }
     writeScreen(owner, next, push, url)
     current.current = next
     setScreen(next)
+  }
+
+  function applyTarget(target: Screen) {
+    const prev = current.current
+    writeScreen(owner, target, false, plannerUrl(target.route))
+    previous.current = target.index === prev.index + 1 ? prev : null
+    current.current = target
+    setScreen(target)
+    onRestore(prev, target)
+  }
+
+  function finishLeaveFlow() {
+    const flow = leaveFlow.current
+    if (!flow || !flow.restored || flow.allowed === null) return
+    leaveFlow.current = null
+    if (!flow.allowed) return
+    if (flow.delta) {
+      leaveBypass.current = true
+      window.history.go(-flow.delta)
+      return
+    }
+    applyTarget(flow.next)
   }
 
   const pop = useEffectEvent(() => {
@@ -77,24 +114,69 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
     const next = readScreen(owner)
     if (restoring.current) {
       restoring.current = false
+      const flow = leaveFlow.current
+      if (flow) {
+        flow.restored = true
+        finishLeaveFlow()
+      }
       return
     }
     const onlyOverlay = overlay.current && prev.index === next.index + 1
     if (onlyOverlay) next.panel = prev.panel
-    if (!onlyOverlay && !closing.current && !canLeavePage()) {
-      const delta = prev.index - next.index
-      if (delta) {
-        restoring.current = true
-        window.history.go(delta)
-      } else writeScreen(owner, prev, false, plannerUrl(prev.route))
-      return
+    if (!onlyOverlay && !closing.current) {
+      if (leaveBypass.current) {
+        leaveBypass.current = false
+      } else if (leaveFlow.current) {
+        const delta = prev.index - next.index
+        if (delta) {
+          restoring.current = true
+          window.history.go(delta)
+        } else writeScreen(owner, prev, false, plannerUrl(prev.route))
+        return
+      } else {
+        const result = canLeavePage()
+        if (result !== true) {
+          if (typeof result === 'boolean') {
+            const delta = prev.index - next.index
+            if (delta) {
+              restoring.current = true
+              window.history.go(delta)
+            } else writeScreen(owner, prev, false, plannerUrl(prev.route))
+            return
+          }
+          const flow = { delta: prev.index - next.index, next, restored: false, allowed: null as boolean | null }
+          leaveFlow.current = flow
+          if (flow.delta) {
+            restoring.current = true
+            window.history.go(flow.delta)
+          } else {
+            writeScreen(owner, prev, false, plannerUrl(prev.route))
+            flow.restored = true
+          }
+          void Promise.resolve(result).then((allowed) => {
+            const pending = leaveFlow.current
+            if (pending !== flow) return
+            pending.allowed = allowed
+            finishLeaveFlow()
+          })
+          return
+        }
+      }
     }
+    const skip = !closing.current && !overlay.current && prev.index === lastPushedIndex.current
+      && isDuplicateBack(owner, prev, next, previous.current)
     closing.current = false
     const finish = overlay.current
     overlay.current = null
     previous.current = next.index === prev.index + 1 ? prev : null
     current.current = next
     setScreen(next)
+    // 뒤로 가서 닫힌 창과 똑같은 바탕 화면을 만났을 때만 한 칸 더 가요.
+    // 위에서 이전 기록을 비웠으므로 다음 popstate가 연달아 건너뛰지는 않아요.
+    if (skip) {
+      window.history.back()
+      return
+    }
     if (!onlyOverlay) onRestore(prev, next)
     finish?.()
   })

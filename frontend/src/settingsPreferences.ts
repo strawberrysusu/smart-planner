@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react'
 import type { WeekStartDay } from './weekStart.ts'
 export type { WeekStartDay } from './weekStart.ts'
 import { loadLanguage } from './languagePacks.ts'
+import { alertDialog } from './ui/confirmDialog.ts'
 
 export type SettingsLanguage = 'ko' | 'en' | 'ja'
 export type PublicHolidayCountry = 'KR' | 'JP' | 'US'
@@ -28,6 +29,9 @@ export type SettingsPreferences = {
   textSize: TextSize
   appearance: AppearanceMode
   saturdayBlue: boolean
+  showPracticeScript: boolean
+  winterBackground: boolean
+  photoShade: number
 }
 
 export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
@@ -43,6 +47,9 @@ export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
   textSize: 'small',
   appearance: 'system',
   saturdayBlue: false,
+  showPracticeScript: false,
+  winterBackground: true,
+  photoShade: 60,
 }
 
 const STORAGE_KEY = 'smart-planner:settings:v1'
@@ -74,6 +81,8 @@ const BOOLEAN_KEYS = [
   'eventAutoComplete',
   'appNotifications',
   'saturdayBlue',
+  'showPracticeScript',
+  'winterBackground',
 ] as const
 
 function clean(saved: Record<string, unknown>): SettingsPreferences {
@@ -89,6 +98,8 @@ function clean(saved: Record<string, unknown>): SettingsPreferences {
       next[key] = saved[key]
     }
   }
+  const shade = saved.photoShade
+  if (typeof shade === 'number' && shade >= 0 && shade <= 100) next.photoShade = shade
   return next as SettingsPreferences
 }
 
@@ -246,8 +257,7 @@ export function updatePreference<K extends keyof SettingsPreferences>(key: K, va
     }, () => {
       if (request !== languageRequest) return
       const messages = { ko: '번역을 불러오지 못했습니다.', en: 'Translation unavailable.', ja: '翻訳を読み込めませんでした。' }
-      const browser = globalThis as { alert?: (message: string) => void }
-      browser.alert?.(messages[current.language])
+      void alertDialog(messages[current.language])
     })
   }
   commitPreference(key, value)

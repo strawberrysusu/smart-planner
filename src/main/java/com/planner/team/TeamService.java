@@ -17,6 +17,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.planner.activity.ActivityAction;
+import com.planner.activity.ActivityCategory;
+import com.planner.activity.ActivityService;
 import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
 import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
@@ -48,17 +51,19 @@ public class TeamService {
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
     private final ScheduleRepository scheduleRepository;
+    private final ActivityService activity;
     private final SecureRandom random = new SecureRandom();
 
     public TeamService(TeamRepository teamRepository, TeamMemberRepository teamMemberRepository,
             UserRepository userRepository, LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
-            ScheduleRepository scheduleRepository) {
+            ScheduleRepository scheduleRepository, ActivityService activity) {
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
         this.userRepository = userRepository;
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
         this.scheduleRepository = scheduleRepository;
+        this.activity = activity;
     }
 
     public static String normalizeCode(String code) {
@@ -73,6 +78,8 @@ public class TeamService {
     public Team create(Long userId, String name) {
         Team team = teamRepository.save(new Team(name.trim(), newInviteCode()));
         teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        activity.record(userId, ActivityCategory.TEAM, ActivityAction.CREATED, team.getId(),
+                "팀 '" + team.getName() + "' 만들었어요.");
         return team;
     }
 
@@ -85,6 +92,8 @@ public class TeamService {
                 .orElseThrow(TeamService::codeNotFound);
         Team team = teamRepository.findByIdForUpdate(teamId).orElseThrow(TeamService::codeNotFound);
         teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        activity.record(userId, ActivityCategory.TEAM, ActivityAction.JOINED, team.getId(),
+                "팀 '" + team.getName() + "'에 들어갔어요.");
         return team;
     }
 
@@ -103,6 +112,8 @@ public class TeamService {
         if (teamMemberRepository.countByTeamId(teamId) == 0) {
             teamRepository.delete(team.get());
         }
+        activity.record(userId, ActivityCategory.TEAM, ActivityAction.LEFT, teamId,
+                "팀 '" + team.get().getName() + "'에서 나왔어요.");
     }
 
     public TeamResponse myTeam(Long userId) {
@@ -166,25 +177,8 @@ public class TeamService {
                 }
             }
         }
-        // 일정에 따로 정한 라벨도 이름과 색을 찾을 수 있게 번호를 모아요. 반복 회차의 라벨은 팀에 보내지 않아요.
-        Set<Long> recurring = rows.isEmpty() ? Set.of()
-                : Set.copyOf(scheduleRepository.findRecurringScheduleIds(rows.stream().map(Schedule::getId).toList()));
         for (Schedule schedule : rows) {
-            // 내가 보는 내 일정과 다른 사람이 보는 내 일정은 보내도 되는 내용이 달라요.
-            // TeamScheduleResponse.from은 남의 '나만 보기' 일정이면 날짜와 시간은 남기고
-            // 제목을 '비공개 일정'으로 바꾸며 번호·메모·장소·회의 링크·색·라벨을 숨겨요. 공개 일정도
-            // 메모는 공유를 켰을 때만 다른 사람에게 보여요. 이 양식에 알림 설정은 담지 않아요.
-            Long owner = schedule.getUserId();
-            TeamScheduleResponse shown = TeamScheduleResponse.from(schedule, userId, recurring.contains(schedule.getId()));
-            schedules.get(owner).add(shown);
-            Long labelId = shown.labelId();
-            if (labelId != null && usedLabelIds.get(owner).add(labelId)) {
-                if (labelId == DayLabel.CUSTOM_ID) {
-                    labels.get(owner).add(new LabelResponse(DayLabel.CUSTOM_ID, "기타", "gray"));
-                } else {
-                    allUsed.add(labelId);
-                }
-            }
+            schedules.get(schedule.getUserId()).add(TeamScheduleResponse.from(schedule, userId));
         }
         List<Label> used = new ArrayList<>(labelRepository.findAllById(allUsed));
         used.sort(Comparator.comparingInt(Label::getSortOrder).thenComparing(Label::getId));
@@ -194,7 +188,6 @@ public class TeamService {
                 labels.get(label.getUserId()).add(LabelResponse.from(label));
             }
         }
-        // 5단계. 팀원 한 명마다 "그 사람의 라벨, 날짜 라벨, 일정"을 묶어서 목록으로 만들어요.
         List<MemberMonth> members = new ArrayList<>();
         for (User user : users) {
             members.add(new MemberMonth(user.getId(), user.getNickname(), labels.get(user.getId()),

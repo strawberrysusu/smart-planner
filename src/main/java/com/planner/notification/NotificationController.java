@@ -12,10 +12,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
+import com.planner.notification.NotificationResponses.NotificationHistoryResponse;
 import com.planner.notification.NotificationResponses.NotificationItem;
 import com.planner.notification.NotificationResponses.NotificationListResponse;
 import com.planner.notification.NotificationResponses.ReadRequest;
@@ -27,6 +29,7 @@ import jakarta.servlet.http.HttpServletRequest;
 public class NotificationController {
 
     private static final int LIST_SIZE = 30;
+    private static final int LIST_MAX = 100;
     private static final int READ_MAX = 100;
 
     private final NotificationRepository notificationRepository;
@@ -37,9 +40,41 @@ public class NotificationController {
         this.clock = clock;
     }
 
+    // 배경 조회가 보지 않은 알림까지 읽음 처리하지 않도록 실제 표시한 번호만 POST로 받는다.
     @GetMapping
-    public NotificationListResponse list(HttpServletRequest httpRequest) {
-        return listOf(LoginSession.getUserId(httpRequest));
+    public ResponseEntity<?> list(@RequestParam(required = false) Integer limit, HttpServletRequest httpRequest) {
+        int size = limit == null ? LIST_SIZE : limit;
+        if (size < 1 || size > LIST_MAX) {
+            return badRequest("알림은 한 번에 1~" + LIST_MAX + "개까지 불러올 수 있어요.");
+        }
+        return ResponseEntity.ok(listOf(LoginSession.getUserId(httpRequest), size));
+    }
+
+    // 오래된 알림 기록은 번호(before) 커서로 읽어 중간에 읽음 처리되어도 다음 쪽이 겹치지 않는다.
+    @GetMapping("/history")
+    public ResponseEntity<?> history(@RequestParam(required = false) Long before,
+            @RequestParam(required = false) Integer limit, HttpServletRequest httpRequest) {
+        if (before != null && before <= 0) {
+            return badRequest("목록 위치가 올바르지 않아요.");
+        }
+        int size = limit == null ? LIST_SIZE : limit;
+        if (size < 1 || size > LIST_MAX) {
+            return badRequest("알림은 한 번에 1~" + LIST_MAX + "개까지 불러올 수 있어요.");
+        }
+        Long userId = LoginSession.getUserId(httpRequest);
+        Long cursor = before == null ? Long.MAX_VALUE : before;
+        List<Notification> rows = notificationRepository.findHistory(userId, cursor, PageRequest.of(0, size + 1));
+        boolean hasMore = rows.size() > size;
+        List<NotificationItem> items = new ArrayList<>();
+        for (Notification notification : rows.stream().limit(size).toList()) {
+            items.add(NotificationItem.from(notification));
+        }
+        Long nextBefore = hasMore && !items.isEmpty() ? items.get(items.size() - 1).id() : null;
+        return ResponseEntity.ok(new NotificationHistoryResponse(items, hasMore, nextBefore));
+    }
+
+    private static ResponseEntity<MessageResponse> badRequest(String message) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(new MessageResponse(message));
     }
 
     @PostMapping("/read")
@@ -52,15 +87,18 @@ public class NotificationController {
         }
         Long userId = LoginSession.getUserId(httpRequest);
         notificationRepository.markRead(userId, request.ids(), LocalDateTime.now(clock));
-        return ResponseEntity.ok(listOf(userId));
+        return ResponseEntity.ok(listOf(userId, LIST_SIZE));
     }
 
-    private NotificationListResponse listOf(Long userId) {
+    private NotificationListResponse listOf(Long userId, int size) {
+        List<Notification> rows = notificationRepository.findForBell(userId, PageRequest.of(0, size + 1));
+        boolean hasMore = rows.size() > size;
         List<NotificationItem> items = new ArrayList<>();
-        for (Notification notification : notificationRepository.findForBell(userId, PageRequest.of(0, LIST_SIZE))) {
+        for (Notification notification : rows.stream().limit(size).toList()) {
             items.add(NotificationItem.from(notification));
         }
-        return new NotificationListResponse(notificationRepository.countByUserIdAndReadAtIsNull(userId), items);
+        return new NotificationListResponse(notificationRepository.countByUserIdAndReadAtIsNull(userId), items,
+                hasMore);
     }
 
 }

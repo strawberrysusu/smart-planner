@@ -52,6 +52,47 @@ after(async () => { await vite.close(); await win.happyDOM.close() })
 const search = () => click(find('header button[aria-label="일정 및 할 일 검색"]'))
 const waitResults = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 270)) })
 const mine = () => find('main button[aria-pressed]', '내 일정')
+test('팀 날짜 라벨은 회원이 달라도 같은 이름이면 하나만 보이고 개인 라벨은 일정에 붙지 않는다', async () => {
+  const date = '2026-12-15'
+  win.history.replaceState(null, '', `/calendar?month=2026-12&selected=${date}`)
+  const members = [
+    { userId: me.id, nickname: me.nickname, labels: [{ id: 11, name: '스터디', color: 'green' }],
+      dayLabels: [{ date, labelId: 11 }],
+      schedules: [{ id: 1, date, startTime: '09:00', endTime: '10:00', title: '내 스터디', privateToMe: false }] },
+    { userId: 3, nickname: '팀원', labels: [{ id: 21, name: '스터디', color: 'green' }],
+      dayLabels: [{ date, labelId: 21 }],
+      schedules: [{ id: 2, date, startTime: '11:00', endTime: '12:00', title: '팀원 스터디', privateToMe: false }] },
+  ]
+  globalThis.fetch = async input => {
+    const url = new URL(String(input), win.location.href)
+    const month = url.searchParams.get('month')
+    if (url.pathname === '/api/teams/me') {
+      return Response.json({ team: { id: 1, name: '예시팀', members: members.map(m => ({ id: m.userId, nickname: m.nickname })) } })
+    }
+    if (url.pathname === '/api/calendar') return Response.json({ month, labels: [], dayLabels: [], schedules: [] })
+    if (url.pathname === '/api/teams/calendar') return Response.json({ teamId: 1, teamName: '예시팀', month, members })
+    return new Response(null, { status: 404 })
+  }
+  root = createRoot(doc.body.appendChild(doc.createElement('div')))
+  await act(async () => root.render(createElement(PlannerApp, { me, onLogout() {}, onMeChange() {} })))
+  await click(find('button[aria-pressed]', '팀 달력'))
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+  const section = () => doc.querySelector<HTMLElement>('section[aria-label="팀 라벨"]')!
+  const study = () => [...section().querySelectorAll<HTMLElement>('button')].filter(button => button.textContent?.includes('스터디'))
+  assert.equal(study().length, 1)
+  assert.equal(study()[0].getAttribute('aria-pressed'), 'true')
+  assert.ok(doc.body.textContent?.includes('내 스터디'))
+  assert.ok(doc.body.textContent?.includes('팀원 스터디'))
+  await click(study()[0])
+  assert.equal(study()[0].getAttribute('aria-pressed'), 'false')
+  assert.ok(doc.body.textContent?.includes('내 스터디'))
+  assert.ok(doc.body.textContent?.includes('팀원 스터디'))
+  await click(study()[0])
+  assert.equal(study()[0].getAttribute('aria-pressed'), 'true')
+  assert.ok(doc.body.textContent?.includes('내 스터디'))
+  assert.ok(doc.body.textContent?.includes('팀원 스터디'))
+})
+
 test('팀 전체 기간 검색은 필터를 바꾸지 않고 고른 일정만 표시한다', async () => {
   await render()
   await click(mine())
@@ -100,5 +141,59 @@ test('팀 월간에서 주간으로 전환해도 1월 일정은 보이되 12월 
     if (mode === '주간') assert.ok(doc.body.textContent.includes(single.title))
     assert.match(mine().textContent, /2$/)
     assert.match(find('section[aria-label="일정 구분"]').textContent, /2개/)
+  }
+})
+
+test('모바일 2일·3일 보기는 연말부터 다음 달 일정을 표시하고 스케줄로 돌아간다', async () => {
+  win.happyDOM.setInnerWidth(390)
+  try {
+    await render('2026-12-31')
+    const pick = async (label: string) => {
+      await click(find('header button[aria-label="메뉴 열기"]'))
+      await click(find('#planner-drawer nav[aria-label="캘린더 보기 방식"] button', label))
+      const deadline = Date.now() + 5000
+      while (doc.querySelector('[data-loading-screen]') && Date.now() < deadline) {
+        await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+      }
+    }
+    for (const count of [2, 3]) {
+      await pick(`${count}일`)
+      const grid = find(`main [aria-label="${count}일 시간표"]`)
+      const dates = [...grid.querySelectorAll('button[aria-pressed]')].map(b => b.getAttribute('aria-label'))
+      assert.equal(dates.length, count)
+      assert.match(dates[0]!, /^2026년 12월 31일/)
+      assert.match(dates[1]!, /^2027년 1월 1일/)
+      if (count === 3) assert.match(dates[2]!, /^2027년 1월 2일/)
+      assert.ok(grid.textContent.includes(single.title))
+      assert.ok(grid.querySelector('.calendar-bands')?.getAttribute('style')?.includes(`repeat(${count},`))
+      assert.equal(win.location.search, `?${count}day=2026-12-31`)
+    }
+    await pick('스케줄')
+    assert.ok(find('main section[aria-label*="스케줄"]').textContent.includes(span.title))
+    assert.equal(win.location.search, '?schedule=2026-12-31')
+  } finally {
+    await act(async () => win.happyDOM.setInnerWidth(1024))
+  }
+})
+
+test('데스크톱에서 개인·팀 달력 간 이동에만 화면 전환을 적용한다', async () => {
+  win.happyDOM.setInnerWidth(1280)
+  let transitions = 0
+  Object.defineProperty(doc, 'startViewTransition', {
+    configurable: true,
+    value(update: () => void) {
+      transitions++
+      update()
+    },
+  })
+  try {
+    await render()
+    assert.ok(mine())
+    await click(find('button[aria-pressed]', '내 달력'))
+    assert.equal(find('button[aria-pressed]', '내 달력').getAttribute('aria-pressed'), 'true')
+    await click(find('button[aria-pressed]', '내 달력'))
+    assert.equal(transitions, 2)
+  } finally {
+    Reflect.deleteProperty(doc, 'startViewTransition')
   }
 })

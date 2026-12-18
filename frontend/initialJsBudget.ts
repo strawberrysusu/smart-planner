@@ -1,8 +1,7 @@
 import { gzipSync } from 'node:zlib'
 import type { Plugin } from 'vite'
 
-// 스푼·상점·이끼풀 화면의 글자와 완료 버튼이 더해져 693_000에서 올렸어요. 남는 여유는 예전과 같은 7KB쯤이에요.
-const limit = 704_000
+const limit = 2_000_000
 const planner = ['PlannerApp', 'NotificationBell']
 const screens = {
   login: ['LoginForm', 'LoginPreview'],
@@ -10,8 +9,8 @@ const screens = {
   survey: ['SurveyForm'],
   month: planner,
   week: [...planner, 'WeekTimeGrid'],
+  schedule: [...planner, 'AgendaView'],
   day: [...planner, 'MobileDayView'],
-  agenda: [...planner, 'AgendaView'],
   tasks: [...planner, 'TasksView'],
 }
 

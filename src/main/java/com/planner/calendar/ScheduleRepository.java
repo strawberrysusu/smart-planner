@@ -23,6 +23,28 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     @Query(value = "select schedule_id from repeat_slots where schedule_id in (:ids)", nativeQuery = true)
     List<Long> findRecurringScheduleIds(@Param("ids") List<Long> ids);
 
+    default java.util.Set<Long> recurringIdsFor(List<Schedule> rows) {
+        var ids = new java.util.LinkedHashSet<Long>();
+        for (int i = 0; i < rows.size(); i += 500) {
+            ids.addAll(findRecurringScheduleIds(rows.subList(i, Math.min(i + 500, rows.size())).stream()
+                    .map(Schedule::getId).toList()));
+        }
+        return ids;
+    }
+
+
+    @Query("""
+            select s.occurrenceLabelId as labelId, count(s) as uses from Schedule s
+            where s.userId = :userId and s.occurrenceLabelId > 0
+              and not exists (select r.id from RepeatSlot r where r.schedule = s)
+            group by s.occurrenceLabelId
+            """)
+    List<LabelUsage> countSchedulesByLabel(@Param("userId") Long userId);
+
+    interface LabelUsage {
+        Long getLabelId();
+        long getUses();
+    }
 
     List<Schedule> findByUserIdAndScheduleDateAndStartTime(Long userId, LocalDate date, LocalTime startTime);
 
@@ -50,9 +72,34 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
             @Param("first") LocalDate first, @Param("last") LocalDate last, @Param("previous") LocalDate previous,
             @Param("earliest") LocalDate earliest);
 
+    @Query(value = """
+            select s.* from schedules s
+             where s.deleted_at is null and s.user_id in (:userIds) and s.schedule_date between :first and :last
+            union all
+            select s.* from schedules s
+             where s.deleted_at is null and s.user_id in (:userIds) and s.schedule_date >= :earliest and s.schedule_date < :first
+               and s.end_date >= :first
+               and (s.end_date > :first or s.end_time is null or s.end_time <> time '00:00:00')
+            union all
+            select s.* from schedules s
+             where s.deleted_at is null and s.user_id in (:userIds) and s.schedule_date = :previous and s.end_date is null
+               and s.end_time < s.start_time and s.end_time <> time '00:00:00'
+            order by schedule_date, start_time, id
+            limit :limit offset :offset
+            """, nativeQuery = true)
+    List<Schedule> findOverlappingDatesSlice(@Param("userIds") Collection<Long> userIds,
+            @Param("first") LocalDate first, @Param("last") LocalDate last, @Param("previous") LocalDate previous,
+            @Param("earliest") LocalDate earliest, @Param("limit") int limit, @Param("offset") long offset);
+
     default List<Schedule> findForMonth(Collection<Long> userIds, LocalDate first, LocalDate last) {
         return userIds.isEmpty() ? List.of() : findOverlappingDates(userIds, first, last, first.minusDays(1),
                 first.minusDays(Schedule.MAX_RANGE_DAYS - 1L));
+    }
+
+    default List<Schedule> findForMonthSlice(Collection<Long> userIds, LocalDate first, LocalDate last, int limit,
+            long offset) {
+        return userIds.isEmpty() ? List.of() : findOverlappingDatesSlice(userIds, first, last, first.minusDays(1),
+                first.minusDays(Schedule.MAX_RANGE_DAYS - 1L), limit, offset);
     }
 
     @Query("""

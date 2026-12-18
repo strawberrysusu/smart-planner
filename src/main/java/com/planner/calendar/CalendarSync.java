@@ -1,0 +1,58 @@
+package com.planner.calendar;
+
+import java.time.YearMonth;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Component;
+
+import com.planner.calendar.CalendarResponses.DayLabelResponse;
+import com.planner.calendar.CalendarResponses.MonthResponse;
+import com.planner.calendar.CalendarResponses.ScheduleResponse;
+import com.planner.label.LabelResponse;
+
+@Component
+class CalendarSync {
+    record Changes<T, K>(List<T> upserts, List<K> deleted, List<K> order) {}
+    record Update(String month, String cursor, boolean reset, Changes<LabelResponse, Long> labels,
+            Changes<DayLabelResponse, String> dayLabels, Changes<ScheduleResponse, Long> schedules) {}
+    private record Snapshot(Long user, MonthResponse data) {}
+
+    // Eviction or a different server instance simply requires a fresh baseline.
+    private final LinkedHashMap<String, Snapshot> history = new LinkedHashMap<>(16, 0.75f, true);
+
+    private synchronized Snapshot lookup(String cursor) {
+        return history.get(cursor);
+    }
+
+    private synchronized String remember(Long user, MonthResponse data) {
+        String cursor = UUID.randomUUID().toString();
+        history.put(cursor, new Snapshot(user, data));
+        while (history.size() > 128) history.remove(history.keySet().iterator().next());
+        return cursor;
+    }
+
+    Update changes(Long user, YearMonth month, String cursor, MonthResponse current) {
+        Snapshot snapshot = lookup(cursor);
+        boolean reset = snapshot == null || !user.equals(snapshot.user())
+                || !month.toString().equals(snapshot.data().month());
+        MonthResponse old = reset ? new MonthResponse(current.month(), List.of(), List.of(), List.of())
+                : snapshot.data();
+        String next = reset || !current.equals(old) ? remember(user, current) : cursor;
+        return new Update(current.month(), next, reset,
+                diff(old.labels(), current.labels(), LabelResponse::id),
+                diff(old.dayLabels(), current.dayLabels(), DayLabelResponse::date),
+                diff(old.schedules(), current.schedules(), ScheduleResponse::id));
+    }
+
+    private static <T, K> Changes<T, K> diff(List<T> before, List<T> after, Function<T, K> key) {
+        var previous = before.stream().collect(Collectors.toMap(key, Function.identity()));
+        var keys = after.stream().map(key).toList();
+        var changed = after.stream().filter(row -> !row.equals(previous.remove(key.apply(row)))).toList();
+        return new Changes<>(changed, List.copyOf(previous.keySet()),
+                keys.equals(before.stream().map(key).toList()) ? null : keys);
+    }
+}

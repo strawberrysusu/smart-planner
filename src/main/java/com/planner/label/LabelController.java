@@ -1,5 +1,6 @@
 package com.planner.label;
 
+import com.planner.common.CreationRequests;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
+import com.planner.common.InvalidField;
 import com.planner.label.LabelSettingResponses.LabelConflictResponse;
 import com.planner.label.LabelSettingResponses.LabelListResponse;
 import com.planner.label.LabelSettingResponses.LabelOrderRequest;
@@ -29,27 +31,30 @@ public class LabelController {
 
     private static final String OLD_SCREEN = "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.";
 
+    private final CreationRequests creations;
     private final LabelService labelService;
 
-    public LabelController(LabelService labelService) {
+    public LabelController(LabelService labelService, CreationRequests creations) {
+        this.creations = creations;
         this.labelService = labelService;
     }
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody LabelRequest request, HttpServletRequest httpRequest) {
-        String error = validate(request);
-        if (error != null) {
-            return message(HttpStatus.BAD_REQUEST, error);
-        }
+        validate(request);
         Long userId = LoginSession.getUserId(httpRequest);
+        boolean created;
         try {
-            labelService.create(userId, Letters.clean(request.name()), request.color());
+            created = creations.run(userId, "label", request.requestId(), request,
+                    () -> labelService.create(userId, Letters.clean(request.name()), request.color()));
+        } catch (com.planner.common.RuleException e) {
+            return message(e.getStatus(), e.getMessage());
         } catch (LabelRuleException e) {
             return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, "이미 같은 이름의 라벨이 있습니다.");
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(listOf(userId));
+        return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(listOf(userId));
     }
 
     @PutMapping("/order")
@@ -67,12 +72,9 @@ public class LabelController {
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody LabelRequest request,
             HttpServletRequest httpRequest) {
-        String error = validate(request);
-        if (error == null && (request.previousName() == null || request.previousColor() == null)) {
-            error = OLD_SCREEN;
-        }
-        if (error != null) {
-            return message(HttpStatus.BAD_REQUEST, error);
+        validate(request);
+        if (request.previousName() == null || request.previousColor() == null) {
+            return message(HttpStatus.BAD_REQUEST, OLD_SCREEN);
         }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
@@ -101,13 +103,13 @@ public class LabelController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id, @RequestParam(required = false) Long dayCount,
-            HttpServletRequest httpRequest) {
+            @RequestParam(required = false) Long scheduleCount, HttpServletRequest httpRequest) {
         if (dayCount == null) {
             return message(HttpStatus.BAD_REQUEST, OLD_SCREEN);
         }
         Long userId = LoginSession.getUserId(httpRequest);
         try {
-            labelService.delete(userId, id, dayCount);
+            labelService.delete(userId, id, dayCount, scheduleCount);
         } catch (LabelRuleException e) {
             return ruleBroken(e);
         }
@@ -122,17 +124,16 @@ public class LabelController {
                 .body(new LabelConflictResponse(e.getMessage(), e.getCode(), e.getDayCount()));
     }
 
-    private String validate(LabelRequest request) {
+    private void validate(LabelRequest request) {
         if (request == null || request.name() == null || !Letters.hasVisible(Letters.clean(request.name()))) {
-            return "라벨 이름을 입력해 주세요.";
+            throw new InvalidField("name", "라벨 이름을 입력해 주세요.");
         }
         if (Letters.count(Letters.clean(request.name())) > Label.NAME_MAX) {
-            return "라벨 이름은 " + Label.NAME_MAX + "자 이하여야 합니다.";
+            throw new InvalidField("name", "라벨 이름은 " + Label.NAME_MAX + "자 이하여야 합니다.");
         }
         if (request.color() == null || !Label.COLORS.contains(request.color())) {
-            return "색을 다시 골라 주세요.";
+            throw new InvalidField("color", "색을 다시 골라 주세요.");
         }
-        return null;
     }
 
     private LabelListResponse listOf(Long userId) {

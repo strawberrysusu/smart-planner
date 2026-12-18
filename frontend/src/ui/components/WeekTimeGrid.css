@@ -1,0 +1,28 @@
+[data-time-grid] { container: timetable / inline-size; }
+.week-hour-short { display: none; }
+
+@container timetable (width < 48rem) {
+  .full-week > .grid, .full-week > .sticky > .grid {
+    grid-template-columns: 38px repeat(7, minmax(0, 1fr));
+  }
+  .week-hour-long { display: none; }
+  .week-hour-short { display: inline; }
+  .full-week .week-axis {
+    padding-inline: 1px;
+    justify-content: center;
+  }
+  .full-week .week-axis > span { font-size: 10px; }
+  .full-week .week-heading { padding-inline: 2px; min-width: 0; overflow: hidden; }
+  .full-week .week-date { flex-direction: column; gap: 1px; }
+  .full-week .week-date .font-title { padding-inline: 4px; }
+  .full-week .week-meter { flex-direction: column; gap: 2px; }
+  .full-week .week-meter > div { flex: none; width: 100%; height: 4px; }
+  .full-week .week-meter > span { font-size: 10px; }
+  .full-week .event-card { padding-inline: 2px; }
+  .full-week .event-card .font-title { font-size: 11px; word-break: break-all; }
+  .full-week .event-card .font-mono { display: none; }
+  .full-week .week-bands .calendar-band-name { position: static; }
+  .full-week .week-group-count { display: block; }
+  .full-week .week-group-detail,
+  .full-week .week-preview { display: none; }
+}

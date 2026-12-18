@@ -130,6 +130,10 @@ export const SERVER: Record<string, Translation> = {
     'This overlapped with another request and couldn\'t be processed. Please try again shortly.',
     '他のリクエストと重なり処理できませんでした。しばらくしてからもう一度お試しください。',
   ],
+  '다른 곳에서 할 일이 변경되었습니다. 새로고침한 뒤 다시 해 주세요.': [
+    'This task changed elsewhere. Refresh and try again.',
+    '別の場所でタスクが変更されました。再読み込みしてからもう一度お試しください。',
+  ],
   '화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.': [
     'This screen is out of date. Please refresh and try again.',
     '画面が古くなっています。再読み込みしてからもう一度お試しください。',
@@ -195,6 +199,10 @@ export const SERVER: Record<string, Translation> = {
   '다른 화면에서 이 라벨이 \'{0}\'(으)로 바뀌었어요. 바꾸지 않았으니, 지금 이름과 색을 보고 다시 저장해 주세요.': [
     'This label was changed to \'{0}\' on another screen. Nothing was changed here. Check the current name and color, then save again.',
     '別の画面でこのラベルが「{0}」に変わりました。変更していないので、現在の名前と色を確認してもう一度保存してください。',
+  ],
+  '이 라벨을 붙인 일정 수가 바뀌었어요. 다시 확인해 주세요.': [
+    'The number of events using this label changed. Please check again.',
+    'このラベルを付けた予定の件数が変わりました。もう一度確認してください。',
   ],
   '그사이 이 라벨을 붙인 날짜가 {0}개로 바뀌었어요. 지우지 않았으니, 다시 확인한 뒤 지워 주세요.': [
     'The number of dates with this label changed to {0} in the meantime. It wasn\'t deleted. Please check again before deleting.',
@@ -446,6 +454,22 @@ export const SERVER: Record<string, Translation> = {
   '물이 없어요. 상점에서 먼저 사 주세요.': ['You have no water. Buy some in the shop first.', '水がありません。先にショップで買ってください。'],
   '영양제가 없어요. 상점에서 먼저 사 주세요.': ['You have no plant food. Buy some in the shop first.', '栄養剤がありません。先にショップで買ってください。'],
   '옆에 놓는 장식은 두 개까지예요. 먼저 하나를 떼어 주세요.': ['You can place up to two decorations beside it. Take one off first.', '横に置く飾りは2個までです。先に1つ外してください。'],
+  '꽃씨가 없어요. 상점에서 먼저 사 주세요.': ['You have no flower seeds. Buy some in the shop first.', '花の種がありません。先にショップで買ってください。'],
+  '꽃씨를 쓴 횟수가 필요합니다.': ['The flower seed count is required.', '花の種を使った回数が必要です。'],
   '아직 사지 않은 액세서리예요.': ['You haven\'t bought this accessory yet.', 'まだ買っていないアクセサリーです。'],
   '\'{0}\' 보상은 {1}~{2}스푼 사이로 정해 주세요.': ['Set the reward for "{0}" between {1} and {2} spoons.', '「{0}」のごほうびは{1}〜{2}スプーンの間で決めてください。'],
+  // 이메일 로그인
+  '메일 발송이 설정되지 않아 이메일 로그인을 사용할 수 없습니다.': [
+    'Email sign-in isn\'t available because email sending isn\'t set up.',
+    'メール送信が設定されていないため、メールログインは使えません。',
+  ],
+  // 회원가입 이메일 확인
+  '메일 발송이 설정되지 않아 회원가입을 사용할 수 없습니다.': [
+    'Sign-up isn\'t available because email sending isn\'t set up.',
+    'メール送信が設定されていないため、会員登録は使えません。',
+  ],
+  '인증번호를 보내드렸어요. 10분 안에 입력해 주세요.': [
+    'We\'ve sent a verification code. Please enter it within 10 minutes.',
+    '認証番号をお送りしました。10分以内に入力してください。',
+  ],
 }

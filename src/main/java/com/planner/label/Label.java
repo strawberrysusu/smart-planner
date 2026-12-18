@@ -9,11 +9,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "labels", uniqueConstraints = @UniqueConstraint(columnNames = { "user_id", "name" }))
+@Table(name = "labels", uniqueConstraints = @UniqueConstraint(columnNames = { "user_id", "name" }),
+        indexes = @Index(name = "idx_labels_user_order", columnList = "user_id, sort_order"))
 public class Label {
 
     public static final List<String> COLORS = List.of("blue", "purple", "green", "orange", "teal", "yellow", "gray");

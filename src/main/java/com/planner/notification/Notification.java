@@ -16,8 +16,11 @@ import jakarta.persistence.Table;
 
 @Entity
 @Table(name = "notifications", indexes = {
+        @Index(name = "idx_notification_mail_due", columnList = "mail_next_at, id"),
         @Index(name = "idx_notifications_user", columnList = "user_id, id"),
-        @Index(name = "idx_notifications_user_read", columnList = "user_id, read_at") },
+        @Index(name = "idx_notifications_user_read", columnList = "user_id, read_at"),
+        @Index(name = "idx_notifications_created", columnList = "created_at, id"),
+        @Index(name = "idx_notifications_task", columnList = "task_id, id") },
         uniqueConstraints = @UniqueConstraint(name = "uk_notification_occurrence_lead",
                 columnNames = {"schedule_id", "occurrence_date", "occurrence_time", "lead_minutes"}))
 public class Notification {
@@ -50,6 +53,55 @@ public class Notification {
     private LocalDateTime createdAt;
 
     private LocalDateTime readAt;
+
+    private static final int MAX_MAIL_ATTEMPTS = 5;
+
+    enum MailState { PENDING, SENDING, RETRY, SENT, FAILED, CANCELLED }
+
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private MailState mailState;
+    private Integer mailAttempts;
+    private LocalDateTime mailNextAt;
+    private LocalDateTime mailSentAt;
+    private LocalDate mailTaskDueDate;
+
+    void queueMail(LocalDate taskDueDate) {
+        mailTaskDueDate = taskDueDate;
+        mailState = MailState.PENDING;
+        mailAttempts = 0;
+        mailNextAt = createdAt;
+    }
+
+    boolean claim(LocalDateTime now) {
+        if (mailNextAt == null || mailNextAt.isAfter(now)) return false;
+        if (mailAttempts >= MAX_MAIL_ATTEMPTS) {
+            mailState = MailState.FAILED;
+            mailNextAt = null;
+            return false;
+        }
+        // 발송 중 서버가 종료되면 다음 작업자가 만료된 건을 회수한다.
+        mailState = MailState.SENDING;
+        mailNextAt = now.plusMinutes(5);
+        mailAttempts++;
+        return true;
+    }
+
+    void finish(int attempt, MailState result, LocalDateTime now) {
+        if (mailState != MailState.SENDING || mailAttempts != attempt) return;
+        mailNextAt = null;
+        if (result == MailState.SENT) mailSentAt = now;
+        if (result == MailState.RETRY) {
+            if (attempt >= MAX_MAIL_ATTEMPTS) result = MailState.FAILED;
+            else mailNextAt = now.plusMinutes(1L << (attempt - 1));
+        }
+        mailState = result;
+    }
+
+    MailState mailState() { return mailState; }
+    int mailAttempts() { return mailAttempts; }
+    LocalDate mailTaskDueDate() { return mailTaskDueDate; }
+    LocalDateTime occurrence() { return occurrenceDate.atTime(occurrenceTime); }
+    int leadMinutes() { return leadMinutes; }
 
     protected Notification() {
     }

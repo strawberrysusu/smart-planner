@@ -18,7 +18,7 @@ export type ColorLabelKey =
   | 'holiday-red'
   | (string & {});
 
-export type ViewMode = 'day' | 'week' | 'month' | 'agenda';
+export type ViewMode = 'schedule' | 'day' | '2day' | '3day' | 'week' | 'month';
 
 export interface CalendarEvent {
   id: string;
@@ -81,15 +81,6 @@ export interface MemberConfig {
   badgeClass: string;
 }
 
-export interface ColorLabelConfig {
-  id: ColorLabelKey;
-  name: string;
-  category: string;
-  chipClass: string;
-  badgeClass: string;
-  dotClass: string;
-}
-
 export interface DaySpoonSummary {
   date: string;
   drain: number;
@@ -108,6 +99,7 @@ export interface TaskSubtask {
 }
 
 export interface TaskItem {
+  revision?: number;
   id: string;
   listId: string;
   title: string;

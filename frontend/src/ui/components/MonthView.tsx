@@ -1,6 +1,7 @@
 import { minuteClock, slicesForDay } from '../utils/eventDay';
 import React from 'react';
 import { getCalendarDay, dateToneClass } from '../../holidayStore';
+import { usePhoto, usePhotoFrame } from '../../calendarPhoto';
 import { useSettingsPreferences } from '../../settingsPreferences';
 import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
@@ -10,10 +11,9 @@ import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
 import { useCalendarToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
-import { weekColumnWeekday, weekdayOrder } from '../../weekStart';
-import { lunarDateFor } from '../../lunarCalendar';
-import { tr, weekdayLabels } from '../../i18n';
+import { recoveryTasksForDay, calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getWeekdayLabels, weekdayClass, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
+import { lunarDisplay } from '../../lunarCalendar';
+import { tr } from '../../i18n';
 
 interface MonthViewProps {
   selectedDate: string;
@@ -21,6 +21,7 @@ interface MonthViewProps {
   events: CalendarEvent[];
   dayLabels?: DayLabel[];
   tasks?: TaskItem[];
+  onEditTask?: (task: TaskItem) => void;
   showHolidays?: boolean;
   dailyCapacity: number;
   selectedEventId: string | null;
@@ -29,7 +30,9 @@ interface MonthViewProps {
   onCreateOnDate: (iso: string) => void;
   teamMembers?: MemberConfig[];
   onOpenScheduleForDate?: (iso: string) => void;
+  floatingAdd?: boolean;
   flushBottom?: boolean;
+  preview?: boolean;
 }
 
 export const MonthView: React.FC<MonthViewProps> = ({
@@ -38,6 +41,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   events,
   dayLabels,
   tasks = [],
+  onEditTask,
   showHolidays = true,
   dailyCapacity,
   selectedEventId,
@@ -46,11 +50,15 @@ export const MonthView: React.FC<MonthViewProps> = ({
   onCreateOnDate,
   onOpenScheduleForDate,
   teamMembers,
+  floatingAdd = false,
   flushBottom = false,
+  preview = false,
 }) => {
   const { preferences } = useSettingsPreferences();
-  const saturdayBlue = preferences.saturdayBlue;
-  const showLunar = preferences.lunarCalendar;
+  const { saturdayBlue, lunarCalendar: showLunar, language } = preferences;
+  const photo = usePhoto(floatingAdd);
+  const { zoom, x, y } = usePhotoFrame(floatingAdd);
+  const position = `${x}% ${y}%`;
   const media = React.useMemo(() => typeof window === 'undefined' ? null : window.matchMedia('(max-width: 767px)'), []);
   const [compact, setCompact] = React.useState(media?.matches ?? false);
   React.useEffect(() => {
@@ -59,7 +67,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
     return () => media?.removeEventListener('change', update);
   }, [media]);
   const memberLabels = React.useMemo(() => compact && teamMembers ? monthMemberLabels(teamMembers) : null, [compact, teamMembers]);
-  const slots = compact ? [0] : [0, 1, 2];
+  const slots = compact && !preview ? [0] : [0, 1, 2];
   const [detail, setDetail] = React.useState<{ iso: string; memberId?: string } | null>(null);
   const dialog = React.useRef<HTMLDialogElement>(null);
   React.useEffect(() => {
@@ -72,48 +80,42 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const weekStartsOn = preferences.weekStartsOn;
   const anchor = parseIsoDate(selectedDate);
-  const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn);
+  const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn, floatingAdd && compact ? 6 : 5);
   const badges = customLabelsByDate(events, dayLabels);
 
   return (
     <div
       className={`flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-y-auto ${
-        flushBottom ? '' : 'pb-2'
+        flushBottom ? '' : floatingAdd ? 'md:pb-2' : 'pb-2'
       }`}
     >
-      <div className="grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
-        {weekdayOrder(weekdayLabels(), weekStartsOn).map((day, idx) => {
-          const weekday = weekColumnWeekday(idx, weekStartsOn);
-          return (
-            <div
-              key={day}
-              className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${
-                weekday === 0
-                  ? 'kr-red-date'
-                  : weekday === 6
-                    ? saturdayBlue ? 'kr-blue-date' : 'kr-red-date'
-                    : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-              }`}
-            >
-              {day}
-            </div>
-          );
-        })}
+      <div className="month-weekdays grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
+        {getWeekdayLabels(weekStartsOn).map((day, idx) => (
+          <div key={day} className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
+            {day}
+          </div>
+        ))}
       </div>
 
-      <div className="grid grow shrink-0 auto-rows-fr">
+      <div className={`grid grow shrink-0 ${preview ? '' : 'auto-rows-fr'} ${photo ? 'with-backdrop' : ''} ${floatingAdd ? 'month-with-add' : ''}`}>
+        {photo && <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
+          <img src={photo} alt="" className="size-full object-cover" style={{
+            opacity: (100 - preferences.photoShade) / 100, objectPosition: position,
+            transformOrigin: position, transform: `scale(${zoom / 100})`,
+          }} />
+        </div>}
         {Array.from({ length: cells.length / 7 }, (_, row) => {
           const week = cells.slice(row * 7, row * 7 + 7);
           const dates = week.map(cell => cell.iso);
           const bands = teamMembers ? [] : calendarBands(events, dates, 'month').bands.filter(b => b.lane < slots.length);
-          return <div className="month-week" key={dates[0]}>
+          return <div className="month-week" key={dates[0]} data-extra-week={(row === 5 && !week[0].inMonth) || undefined}>
             {week.map((cell, idx) => {
               const isToday = cell.iso === today;
               const isSelected = cell.iso === selectedDate;
               const day = getCalendarDay(cell.iso, showHolidays);
               const { holiday } = day;
               const badge = badges.get(cell.iso);
-              const lunar = showLunar ? lunarDateFor(cell.iso) : null;
+              const lunar = showLunar ? lunarDisplay(cell.iso, language) : null;
               const dateLabel = [formatFullDate(cell.iso), lunar?.fullLabel, holiday, badge?.name].filter(Boolean).join(', ');
               const dayEvents = slicesForDay(events, cell.iso);
               const occupied = bands.filter(b => b.first <= idx && idx <= b.last);
@@ -130,11 +132,22 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   else groups.set(member.id, { name: member.name, color: member.badgeClass, count: 1 });
                 }
               }
-              const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length;
+              const recovery = !teamMembers && onEditTask ? recoveryTasksForDay(tasks, cell.iso) : [];
+              const visibleTasks = recovery.slice(0, free.length - singles.length);
+              const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length + recovery.length - visibleTasks.length;
               const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개의 일정이 있습니다', hidden);
               const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
               const tone = getSpoonMeterTone(summary, dailyCapacity);
-              const hasActivity = summary.drain > 0 || summary.recovery > 0;
+              const balance = summary.drain - summary.recovery;
+              const load = formatSpoonCount(balance);
+              const meter = (
+                <div className="month-load" role="img"
+                  aria-label={balance < 0 ? tr('{0} 스푼', load) : tr('{0} / {1} 스푼', load, dailyCapacity)}>
+                  <div className="month-load-track">
+                    <div className={tone.barGradientClass} style={{ width: `${summary.percent}%` }} />
+                  </div>
+                </div>
+              );
 
               return (
                 <div
@@ -157,7 +170,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 >
                   <div className="min-w-0 px-1 pt-1 max-sm:px-0.5">
                     <div className="flex max-md:flex-wrap items-center justify-between gap-1 max-md:gap-0.5">
-                      <div className="flex shrink-0 flex-col items-center">
+                      <div className="flex shrink-0 items-center">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -167,6 +180,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           aria-label={dateLabel}
                           title={holiday || lunar ? dateLabel : undefined}
                           aria-pressed={isSelected}
+                          data-outside-month={!cell.inMonth || undefined}
                           aria-current={isToday ? 'date' : undefined}
                           className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                             isToday
@@ -178,10 +192,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         >
                           {cell.dayNum}
                         </button>
-                        {lunar && (
+                        {lunar && (!compact || lunar.mark) && (
                           <span aria-hidden="true" title={lunar.fullLabel}
-                            className="mt-0.5 font-label text-[0.5rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                            음 {lunar.label}
+                            className={`month-lunar font-label tabular-nums ${dateToneClass(day, saturdayBlue)}`}>
+                            {lunar.label}
                           </span>
                         )}
                       </div>
@@ -190,24 +204,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           {holiday}
                         </span>
                       )}
-
-                      {hasActivity && (
-                        <div className="flex items-center gap-1 min-w-0 max-md:w-full max-md:justify-center">
-                          <div className="hidden md:block w-8 lg:w-10 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${tone.barGradientClass}`}
-                              style={{ width: `${summary.percent}%` }}
-                            />
-                          </div>
-                          <span className={`font-mono text-[0.625rem] max-sm:text-[0.5625rem] lg:text-mono-sm tabular-nums truncate ${tone.textClass}`}>
-                            {summary.drain - summary.recovery < 0
-                              ? `-${formatSpoonCount(Math.abs(Math.round((summary.drain - summary.recovery) * 10) / 10))}`
-                              : `${formatSpoonCount(summary.netLoad)}/${dailyCapacity}`}
-                          </span>
-                        </div>
-                      )}
+                      {preview && (summary.drain > 0 || summary.recovery > 0) && meter}
                     </div>
-
                   </div>
                   <div className="month-entries">
                     {teamMembers && Array.from(groups).slice(0, slots.length).map(([id, group]) => {
@@ -236,6 +234,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           <button
                             type="button"
                             {...quickMenu(ev)}
+                            aria-pressed={preview ? isFocused : undefined}
                             onClick={(e) => {
                               e.stopPropagation();
                               onSelectDate(cell.iso);
@@ -247,7 +246,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                               isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                             }`}
                           >
-                            <span className="min-w-0 truncate">{ev.title}</span>
+                            {preview ? <>{minuteClock(startMinute)}<span className="sr-only truncate"> {ev.title}</span></> : <span className="min-w-0 truncate">{ev.title}</span>}
                             {member?.avatarText && (
                               <span className="hidden sm:inline font-mono text-[0.5625rem] opacity-80 shrink-0">
                                 {member.avatarText}
@@ -257,6 +256,17 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         </div>
                       );
                     })}
+                    {visibleTasks.map((task, index) => (
+                      <div key={task.id} className="month-single" style={{ gridRow: free[singles.length + index] + 1 }}>
+                        <button type="button" title={task.title}
+                          className="min-w-0 h-full flex-1 flex items-center gap-1 px-1 rounded-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95"
+                          onDoubleClick={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); onEditTask?.(task); }}>
+                          <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
+                          <span className="truncate">{task.title}</span>
+                        </button>
+                      </div>
+                    ))}
                   </div>
                   {hidden > 0 && (
                     <button
@@ -275,6 +285,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       {compact ? `+${hidden}${teamMembers ? tr('명') : tr('개')}` : more}
                     </button>
                   )}
+                  {!preview && meter}
                 </div>
               );
             })}

@@ -47,15 +47,17 @@ export function TrashPanel({ onChanged }: { scheduleId: number | null; onChanged
     if (result.ok) { setNotice(tr('원래 일정으로 복원했어요.')); onChanged(); loadPage() }
     else setError(result.message)
   }
-  return <div><h3>{tr('일정 휴지통')}</h3><p>{tr('삭제한 내 일정은 30일 동안 복원할 수 있어요.')}</p>
-    <button type="button" disabled={busy || loading} onClick={() => loadPage()}>{tr('새로고침')}</button>
-    <p role="status">{loading ? tr('휴지통을 불러오는 중…') : notice}</p>{error && <p role="alert">{error}</p>}
+  return <section className="tools-panel">
+    <h3 className="tools-title">{tr('일정 휴지통')}</h3>
+    <p className="tools-hint">{tr('삭제한 내 일정은 30일 동안 복원할 수 있어요.')}</p>
+    <div className="tools-actions"><button type="button" className="tools-secondary" disabled={busy || loading} onClick={() => loadPage()}>{tr('새로고침')}</button></div>
+    <p role="status" className="tools-status">{loading ? tr('휴지통을 불러오는 중…') : notice}</p>{error && <p role="alert">{error}</p>}
     {data && (data.items.length ? <ul className="planner-trash-list">{data.items.map(item => <li key={item.id}>
-      <div><strong>{item.title}</strong><small>{item.date}{item.endDate && item.endDate !== item.date ? ` ~ ${item.endDate}` : ''} · {startLabel(item)}</small>
+      <div className="planner-trash-row"><strong>{item.title}</strong><small>{item.date}{item.endDate && item.endDate !== item.date ? ` ~ ${item.endDate}` : ''} · {startLabel(item)}</small>
       <small>{tr('{0} 만료 (한국 시간)', item.expiresAt.replace('T', ' ').slice(0, 16))}</small></div>
-      <button type="button" disabled={busy} aria-label={tr('{0} 복원', [item.title, item.date, startLabel(item), '#' + item.id].join(' · '))} onClick={() => void restore(item)}>{tr('복원')}</button>
-    </li>)}</ul> : <p>{tr('휴지통이 비었어요.')}</p>)}
-    {(page > 0 || data?.hasMore) && <nav aria-label={tr('휴지통 목록 페이지')}><button type="button" disabled={busy || loading || page === 0} onClick={() => loadPage(page - 1)}>{tr('이전')}</button>
-      <button type="button" disabled={busy || loading || !data?.hasMore} onClick={() => loadPage(page + 1)}>{tr('다음')}</button></nav>}
-  </div>
+      <button type="button" className="tools-secondary" disabled={busy} aria-label={tr('{0} 복원', [item.title, item.date, startLabel(item), '#' + item.id].join(' · '))} onClick={() => void restore(item)}>{tr('복원')}</button>
+    </li>)}</ul> : <p className="tools-empty">{tr('휴지통이 비었어요.')}</p>)}
+    {(page > 0 || data?.hasMore) && <nav className="tools-pager" aria-label={tr('휴지통 목록 페이지')}><button type="button" className="tools-secondary" disabled={busy || loading || page === 0} onClick={() => loadPage(page - 1)}>{tr('이전')}</button>
+      <button type="button" className="tools-secondary" disabled={busy || loading || !data?.hasMore} onClick={() => loadPage(page + 1)}>{tr('다음')}</button></nav>}
+  </section>
 }

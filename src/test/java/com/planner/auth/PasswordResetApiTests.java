@@ -150,6 +150,21 @@ class PasswordResetApiTests {
     }
 
     @Test
+    void limitsCodeRequestsPerEmailToFivePerFifteenMinutes() throws Exception {
+        String email = "rate@example.com";
+        auth.createUser(email, PASSWORD, "테스트");
+        for (int i = 0; i < 5; i++) {
+            if (i > 0) time.advance(60);
+            request(email);
+        }
+        time.advance(60);
+        submit(BASE + "request", "{\"email\":\"" + email + "\"}")
+                .andExpect(status().isTooManyRequests());
+        time.advance(601);
+        request(email);
+    }
+
+    @Test
     void concurrentConsumersCannotBothReset() throws Exception {
         String email = "concurrent@example.com";
         auth.createUser(email, PASSWORD, "테스트");

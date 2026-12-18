@@ -1,10 +1,12 @@
 import { clearSettingsProof, expireSettingsProof, settingsHeader } from './settingsProof.ts'
 import { tr, trServer } from './i18n.ts'
+import { beginNetworkRequest, isOnline, SLOW_REQUEST_MS } from './networkStatus.ts'
 
 export type User = {
   id: number
   email: string
   nickname: string
+  timezone?: import('./settingsPreferences.ts').TimeZoneId
   situation: string | null
   useType: string | null
 }
@@ -20,6 +22,8 @@ export type ApiResult<T> = {
   data: T | null
   challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
   message: string
+  requestId?: string
+  details?: { field: string; message: string }[]
   serverText?: string
   code: string
 }
@@ -68,7 +72,20 @@ export function setRequestTimeoutMs(ms: number) {
 }
 
 export const TIMED_OUT = 'TIMED_OUT'
+export const OFFLINE = 'OFFLINE'
 const TIMED_OUT_MESSAGE = '응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요.'
+
+function offlineResult<T>(method: 'GET' | 'POST' | 'PUT' | 'DELETE'): ApiResult<T> {
+  return {
+    ok: false,
+    status: 0,
+    data: null,
+    message: method === 'GET'
+      ? tr('오프라인 상태예요. 연결이 돌아오면 다시 불러와 주세요.')
+      : tr('오프라인 상태라 저장하지 못했어요. 입력한 내용은 그대로 두었어요. 연결이 돌아오면 다시 시도해 주세요.'),
+    code: OFFLINE,
+  }
+}
 
 function staleResult<T>(): ApiResult<T> {
   return {
@@ -150,15 +167,38 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 
 function isAuthPath(path: string) {
   return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
+    || path === '/api/auth/signup/verify'
     || path === '/api/auth/google/login' || path === '/api/auth/google/confirm' || path === '/api/auth/google/signup'
     || path === '/api/auth/google/choose' || path === '/api/auth/google/connect'
+    || path === '/api/auth/email-login/config' || path === '/api/auth/email-login/request'
+    || path === '/api/auth/email-login/verify'
 }
 
 export function login(email: string, password: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/login', { email, password, rememberMe })
 }
 
-export type GooglePurpose = 'login' | 'link' | 'pair'
+export function emailLoginConfig() {
+  return api<{ enabled: boolean; message: string }>('GET', '/api/auth/email-login/config', undefined, { background: true })
+}
+
+export function requestEmailLoginCode(email: string) {
+  return api<{ message: string }>('POST', '/api/auth/email-login/request', { email })
+}
+
+export function verifyEmailLoginCode(email: string, code: string, rememberMe: boolean) {
+  return api<User>('POST', '/api/auth/email-login/verify', { email, code, rememberMe })
+}
+
+export function requestSignupCode(email: string, password: string, nickname: string) {
+  return api<{ message: string }>('POST', '/api/auth/signup', { email, password, nickname })
+}
+
+export function verifySignupCode(email: string, code: string) {
+  return api<User>('POST', '/api/auth/signup/verify', { email, code })
+}
+
+export type GooglePurpose = 'login' | 'link' | 'pair' | 'reauth'
 
 export function googleConfig() {
   return api<{ enabled: boolean; clientId: string | null }>('GET', '/api/auth/google/config', undefined, { background: true })
@@ -236,6 +276,9 @@ async function send<T>(
 ): Promise<ApiResult<T>> {
   if (path === '/api/auth/logout') clearSettingsProof()
   const sentAs = currentUserId
+  if (!isOnline()) {
+    return sentAs === currentUserId ? offlineResult<T>(method) : staleResult()
+  }
   if (options.background !== true) {
     lastUserRequestAt = Date.now()
   }
@@ -256,6 +299,7 @@ async function send<T>(
   let text: string
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), requestTimeoutMs)
+  const request = beginNetworkRequest(Math.min(SLOW_REQUEST_MS, Math.max(1, requestTimeoutMs / 4)))
   try {
     response = await fetch(path, {
       method,
@@ -264,16 +308,23 @@ async function send<T>(
       signal: controller.signal,
     })
     text = await response.text()
+    request.responded()
   } catch {
     if (sentAs !== currentUserId) {
       return staleResult()
     }
+    if (!isOnline()) {
+      return offlineResult<T>(method)
+    }
     if (controller.signal.aborted) {
+      request.failed()
       return { ok: false, status: 0, data: null, message: tr(TIMED_OUT_MESSAGE), code: TIMED_OUT }
     }
+    request.failed()
     return { ok: false, status: 0, data: null, message: tr('서버에 연결할 수 없습니다.'), code: '' }
   } finally {
     clearTimeout(timer)
+    request.end()
   }
 
   if (sentAs !== currentUserId) {
@@ -298,6 +349,12 @@ async function send<T>(
   }
 
   const code = pickCode(data)
+  const error = data as { requestId?: unknown; details?: unknown } | null
+  const metadata = {
+    ...(typeof error?.requestId === 'string' && { requestId: error.requestId }),
+    ...(Array.isArray(error?.details) && { details: error.details.filter(item =>
+      typeof item?.field === 'string' && typeof item?.message === 'string') }),
+  }
   if (code === 'REAUTH_REQUIRED' && proof && proof === settingsHeader(path, method)) expireSettingsProof()
 
   if (response.status === 409 && code === ACCOUNT_CHANGED && onAccountChanged !== null) {
@@ -312,16 +369,16 @@ async function send<T>(
     if (code === 'GOOGLE_ACCOUNT_CHOICE' && 'choiceTicket' in data && typeof data.choiceTicket === 'string' && data.choiceTicket.trim()
       && 'alternateEmail' in data && isGoogleEmail(data.alternateEmail) && data.email.toLowerCase() !== data.alternateEmail.toLowerCase()) {
       const challenge = { choiceTicket: data.choiceTicket, email: data.email, alternateEmail: data.alternateEmail }
-      return { ok: false, status: response.status, data: null, message, code, challenge }
+      return { ok: false, status: response.status, data: null, message, code, challenge, ...metadata }
     }
     if ((code === 'GOOGLE_LINK_REQUIRED' || (differentEmail && 'message' in data && typeof data.message === 'string' && data.message.trim()))
       && 'linkTicket' in data && typeof data.linkTicket === 'string' && data.linkTicket.trim()) {
       const challenge = { linkTicket: data.linkTicket, email: data.email }
-      return { ok: false, status: response.status, data: null, message, code, challenge }
+      return { ok: false, status: response.status, data: null, message, code, challenge, ...metadata }
     }
     if (code === 'GOOGLE_SIGNUP_REQUIRED' && 'signupTicket' in data && typeof data.signupTicket === 'string' && data.signupTicket.trim()) {
       const challenge = { signupTicket: data.signupTicket, email: data.email }
-      return { ok: false, status: response.status, data: null, message, code, challenge }
+      return { ok: false, status: response.status, data: null, message, code, challenge, ...metadata }
     }
   }
 
@@ -331,7 +388,8 @@ async function send<T>(
       return staleResult()
     }
     const googleMutation = method === 'POST' && (path === '/api/auth/google/link' || path === '/api/auth/google/link/confirm'
-      || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair')
+      || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair'
+      || (path === '/api/reauth' && typeof body === 'object' && body !== null && 'credential' in body))
     if (check === 'same' && mayRetry && !googleMutation) {
       return send<T>(method, path, body, options, false)
     }
@@ -345,7 +403,7 @@ async function send<T>(
   }
 
   const serverText = typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string' ? data.message : undefined
-  return { ok: false, status: response.status, data: null, message, code, ...(serverText && { serverText }) }
+  return { ok: false, status: response.status, data: null, message, code, ...metadata, ...(serverText && { serverText }) }
 }
 
 function isGoogleEmail(value: unknown): value is string {
