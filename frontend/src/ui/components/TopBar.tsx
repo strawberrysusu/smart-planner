@@ -6,7 +6,7 @@ import { formatSpoonCount } from '../utils/calendarUtils';
 import { MobileMonthPicker } from './MobileMonthPicker';
 import { MonthNavigation } from './MonthNavigation';
 import { PentaskHomeButton } from './PentaskLogo';
-import { tr, trRich } from '../../i18n';
+import { tr } from '../../i18n';
 
 interface TopBarProps {
   activeSection: AppSection;
@@ -74,14 +74,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onPrev,
   onNext,
   weeklyTotalLoad,
-  weeklyTotalDrain,
-  weeklyTotalRecovery,
   weeklyCapacity,
-  weeklyPercent,
-  weeklyIdealMin,
-  weeklyIdealMax,
   weeklyStatusText,
-  dailyCapacity,
   taskCompletedCount,
   taskTotalCount,
   isDark,
@@ -126,24 +120,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   }, [viewMenuOpen, spoonMenuOpen]);
 
   const formattedLoad = formatSpoonCount(weeklyTotalLoad);
-  const formattedDrain = formatSpoonCount(weeklyTotalDrain);
-  const formattedRecovery = formatSpoonCount(weeklyTotalRecovery);
-  const formattedIdealMin = formatSpoonCount(weeklyIdealMin);
-  const formattedIdealMax = formatSpoonCount(weeklyIdealMax);
   const headerHumanMembers = members.filter((m) => !m.isVirtual);
-
-  let idealGuidance =
-    tr('현재 권장 구간 안에 있어 집중 업무와 회복의 균형이 안정적으로 유지되고 있습니다.');
-  if (weeklyPercent > 90) {
-    idealGuidance =
-      tr('주간 한도에 근접했습니다. 산책이나 휴식 버퍼(-)를 배치해 과부하를 낮추는 것을 권장합니다.');
-  } else if (weeklyPercent > 75) {
-    idealGuidance =
-      tr('권장 상한(75%)을 넘었습니다. 추가 업무 배치보다 짧은 회복 블록을 끼워 넣는 편이 좋습니다.');
-  } else if (weeklyPercent < 35) {
-    idealGuidance =
-      tr('여유로운 페이스입니다. 중요 업무를 더 배정하거나 현재처럼 회복 중심으로 보낼 수 있습니다.');
-  }
 
   const period = viewMode === 'day' ? tr('날') : viewMode === 'week' ? tr('주') : viewMode === '2day' || viewMode === '3day' ? tr(VIEW_LABELS[viewMode].label) : tr('달');
   const prevLabel = tr('이전 {0}', period);
@@ -212,118 +189,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
             }`}
           >
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-label text-label-sm tracking-wider text-light-primary dark:text-dark-primary">
-                    {tr('주간 에너지 스푼 요약')}
-                  </p>
-                  <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
-                      {formattedLoad} / {weeklyCapacity}
-                    </span>
-                    <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                      ({weeklyPercent}%)
-                    </span>
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft font-label text-label-sm whitespace-nowrap shrink-0">
-                  {weeklyStatusText}
-                </span>
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <div className="relative h-2.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                  <div
-                    title={tr('이상적인 주간 권장 구간 (35% ~ 75%)')}
-                    className="absolute inset-y-0 left-[35%] w-[40%] bg-light-tertiary/20 dark:bg-dark-tertiary/25 border-x border-light-tertiary/40 dark:border-dark-tertiary/50"
-                  />
-                  <div
-                    className="relative h-full rounded-full bg-gradient-to-r from-[#529E81] via-[#2B5B78] to-[#181A1A] dark:from-[#6DB89C] dark:via-[#8AB8D4] dark:to-[#F2F2F2] transition-all duration-300"
-                    style={{ width: `${weeklyPercent}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between font-mono text-[0.6563rem] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  <span>0</span>
-                  <span className="text-light-tertiary dark:text-dark-tertiary font-medium">
-                    {tr('권장 구간 {0}~{1}', formattedIdealMin, formattedIdealMax)}
-                  </span>
-                  <span>{weeklyCapacity}</span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="p-2 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-0.5">
-                  <span className="font-label text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {tr('누적 부하 (+)')}
-                  </span>
-                  <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums font-semibold">
-                    +{formattedDrain}
-                  </span>
-                </div>
-                <div className="p-2 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-0.5">
-                  <span className="font-label text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {tr('회복 감산 (-)')}
-                  </span>
-                  <span className="font-mono text-mono-md text-light-tertiary dark:text-dark-tertiary tabular-nums font-semibold">
-                    -{formattedRecovery}
-                  </span>
-                </div>
-                <div className="p-2 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-0.5">
-                  <span className="font-label text-[10.5px] text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {tr('순 주간 부하')}
-                  </span>
-                  <span className="font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface tabular-nums font-semibold">
-                    {formattedLoad}
-                  </span>
-                </div>
-              </div>
-
               {spoonMenuOpen && spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
-
-              <div className="p-3 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/70 flex flex-col gap-2">
-                <div className="flex flex-col gap-1">
-                  <span className="font-title text-label-md text-light-on-surface dark:text-dark-on-surface">
-                    {tr('수치 의미')}
-                  </span>
-                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
-                    {trRich('일정과 할 일로 쌓이는 스트레스({0})에서 산책·휴식으로 해소한 수치({1})를 뺀 일별 순 부하를 합산해, 주간 기준({2} 스푼 × 5일 = {3})과 비교합니다.',
-                      <strong className="font-mono text-light-on-surface dark:text-dark-on-surface">+</strong>,
-                      <strong className="font-mono text-light-tertiary dark:text-dark-tertiary">-</strong>,
-                      dailyCapacity, weeklyCapacity)}
-                  </p>
-                </div>
-
-                <div className="pt-2 border-t border-light-outline-variant/50 dark:border-dark-outline-variant/50 flex flex-col gap-1">
-                  <span className="font-title text-label-md text-light-on-surface dark:text-dark-on-surface">
-                    {tr('목표 대비 이상적인 범위 ({0} 스푼/일 설정)', dailyCapacity)}
-                  </span>
-                  <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
-                    {trRich('주간 {0} 스푼(35~75%)을 유지하면 돌발 업무와 충분한 회복 여유를 함께 확보할 수 있습니다. {1}',
-                      <strong className="font-mono text-light-tertiary dark:text-dark-tertiary">{formattedIdealMin}~{formattedIdealMax}</strong>,
-                      idealGuidance)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  {tr('일일 목표: {0} 스푼 / 일', dailyCapacity)}
-                </span>
-                <button
-                  type="button"
-                  tabIndex={spoonMenuOpen ? 0 : -1}
-                  onClick={() => {
-                    setSpoonMenuOpen(false);
-                    onOpenProfile();
-                  }}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-all duration-200 active:scale-[0.97] whitespace-nowrap shrink-0"
-                >
-                  <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
-                    tune
-                  </span>
-                  <span>{tr('목표 스푼 설정 변경')}</span>
-                </button>
-              </div>
             </div>
         </div>
 
