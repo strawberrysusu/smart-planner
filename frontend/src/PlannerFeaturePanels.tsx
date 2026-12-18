@@ -3,6 +3,7 @@ import type { User } from './api'
 import { ErrorBoundary } from './ErrorBoundary'
 import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
+import { showsSnow, type Panel } from './usePlannerNavigation'
 import { useCalendarToday } from './ui/components/useSeoulClock'
 import './Snowfall.css'
 import { GoalsPage, InterviewPage, KokedamaPage, RecommendPage, SettingsPage, ShopPage, ShowcasePage, TeamPage } from './plannerLazy'
@@ -26,7 +27,7 @@ export function Snowfall() {
 
 type Props = {
   featurePanel: FeaturePanel
-  panel: string | null
+  panel: Panel | null
   me: User
   showHolidays: boolean
   dailyCapacity: number
@@ -64,6 +65,7 @@ export function PlannerFeaturePanels({
       aria-modal="true"
       aria-label={featurePanel === 'goals' ? tr('목표') : tr('더 보기')}
     >
+      {showsSnow(panel) && <Snowfall />}
       <div className="feature-shell-inner">
         <ErrorBoundary scope={featurePanel} resetKey={`${featurePanel}:${panel}`}>
           <Suspense fallback={<LoadingScreen />}>

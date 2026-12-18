@@ -7,7 +7,7 @@ const panels = [
   'settings', 'settings-account', 'settings-interview', 'account', 'profile',
   'goals', 'interview', 'team', 'recommend', 'kokedama', 'shop', 'showcase', 'tools', 'drawer', 'inspector', 'event', 'task',
 ] as const
-type Panel = typeof panels[number]
+export type Panel = typeof panels[number]
 export const showsSnow = (panel: Panel | null) => panel === 'settings' || panel === 'goals'
 const isFeaturePage = (value: unknown): value is FeaturePage =>
   FEATURE_PAGES.includes(value as FeaturePage)

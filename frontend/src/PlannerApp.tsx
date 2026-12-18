@@ -6,7 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { flushSync } from 'react-dom'
 import { api, type User } from './api'
 import { addDays } from './dates'
-import { showsSnow, usePlannerNavigation } from './usePlannerNavigation'
+import { usePlannerNavigation } from './usePlannerNavigation'
 import { takePlannerAction } from './plannerLocation'
 import { useOnlineRetry } from './useOnlineRetry'
 import { usePlannerPreferences } from './usePlannerPreferences'
@@ -46,7 +46,7 @@ import type {
 } from './ui/types/calendar'
 import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/utils/calendarUtils'
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
-import { PlannerFeaturePanels, Snowfall, type FeaturePanel } from './PlannerFeaturePanels'
+import { PlannerFeaturePanels, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
 import { MobileDayView, ScheduleView, SettingsReauth, TasksView, WeekTimeGrid } from './plannerLazy'
 import { tr, trPreset } from './i18n'
@@ -1171,7 +1171,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         <SettingsReauth onCancel={() => { setReauth(null); reauth(false) }} onSuccess={() => { setReauth(null); reauth(true) }} />
       </Suspense>}
 
-      {showsSnow(panel) && <Snowfall />}
       {busy && (
         <div className="fixed bottom-4 right-4 z-50 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm shadow-lg">
           {tr('저장 중...')}
