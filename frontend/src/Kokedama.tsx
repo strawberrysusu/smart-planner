@@ -164,6 +164,7 @@ type Props = {
   flower?: Flower
   label: string // 화면 읽기 도구가 읽을 설명
   fit?: string // 창가 그림처럼 칸에 넣을 때 그림을 칸의 어디에 맞출지 (svg의 preserveAspectRatio)
+  sleeping?: boolean // 이번 달에 아직 물을 주지 않아 잠든 모습. 초기 자리에 잠든 갈색 이끼풀 그림을 그려요
 }
 
 // 꽃 그림 한 장의 크기(1140×960)와 그 안에서 머리 꼭대기가 놓이는 자리(570, 643). 꽃 그림에서 중기 몸의 너비가 900이에요.
@@ -174,12 +175,12 @@ const flowerPicture = (flower: Flower, side: 'back' | 'front', layout: Layout) =
   return <image href={FLOWERS[`./assets/flowers/${flower.toLowerCase()}-${side}.webp`]} x={-570 * k} y={head - 643 * k} width={1140 * k} height={960 * k} />
 }
 
-function Kokedama({ stage, color, accessories, flower, label, fit }: Props) {
+function Kokedama({ stage, color, accessories, flower, label, fit, sleeping }: Props) {
   const layout = LAYOUTS[stage]
   const handId = useId()
   const bodyId = useId()
   const picture = {
-    href: PICTURES[`./assets/kokedama/${stage}-${color}.webp`.toLowerCase()],
+    href: PICTURES[sleeping ? './assets/kokedama/resting.webp' : `./assets/kokedama/${stage}-${color}.webp`.toLowerCase()],
     x: -layout.center, y: 7 - layout.height, width: layout.width, height: layout.height,
   }
   const glasses = accessories.find((item) => GLASSES.includes(item))
