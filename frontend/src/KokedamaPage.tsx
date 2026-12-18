@@ -9,7 +9,7 @@ import MossScene from './MossScene'
 import { ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
 import BackLink from './ui/components/BackLink'
 import { tr } from './i18n'
-import type { KokedamaColor, KokedamaView, ShelvedKokedama } from './types'
+import type { KokedamaColor, KokedamaStage, KokedamaView, ShelvedKokedama } from './types'
 import './KokedamaPage.css'
 
 // 오른쪽 책갈피. 색 말고는 그 자리의 액세서리 가운데 산 것만 보여요.
@@ -48,6 +48,44 @@ function growthText({ stage, waterUsed }: KokedamaView) {
   if (stage === 'EARLY') return tr('물을 {0}번 더 주면 새싹이 나요.', 3 - waterUsed)
   if (stage === 'MIDDLE') return tr('물을 {0}번 더 주면 꽃이 펴요.', 6 - waterUsed)
   return tr('다 자랐어요. 물을 더 줘도 모습은 그대로예요.')
+}
+
+// ? 버튼을 누르거나 마우스를 올리면 나오는 성장 단계 설명
+const STAGE_HELP: [KokedamaStage, string][] = [
+  ['EARLY', '물 0~2번. 막 키우기 시작한 작은 이끼풀이에요.'],
+  ['MIDDLE', '물 3~5번. 새싹이 자라고 몸이 커져요.'],
+  ['LATE', '물 6번부터. 꽃이 활짝 핀 다 자란 모습이에요.'],
+]
+
+function StageHelp({ color }: { color: KokedamaColor }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLSpanElement>(null)
+  // 바깥을 누르거나 Esc를 누르면 닫혀요
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false) }
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  return (
+    <span className="kokedama-help" ref={box} data-open={open ? '' : undefined}>
+      <button type="button" aria-label={tr('자라는 단계 설명')} aria-expanded={open} aria-controls="kokedama-help" onClick={() => setOpen(!open)}>?</button>
+      <span id="kokedama-help" className="kokedama-help-box" role="note">
+        {STAGE_HELP.map(([stage, text]) => (
+          <span key={stage} className="kokedama-help-row">
+            <Kokedama stage={stage} color={color} accessories={[]} label="" />
+            <span><strong>{tr(STAGE_NAMES[stage])}</strong>{tr(text)}</span>
+          </span>
+        ))}
+        <span className="kokedama-help-foot">{tr('달이 바뀌면 지금 모습 그대로 선반에 놓이고, 새 이끼풀이 초기부터 자라요.')}</span>
+      </span>
+    </span>
+  )
 }
 
 // 선반에 놓인 이끼풀이 어떤 모습인지 설명하는 글
@@ -158,7 +196,7 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
             <div className="kokedama-water">
               <p>
                 <strong>{growthText(view)}</strong>
-                <span>{tr('물 {0}번', view.waterUsed)}</span>
+                <span>{tr('물 {0}번', view.waterUsed)}<StageHelp color={view.color} /></span>
               </p>
               {/* 꽃이 피는 여섯 번까지 준 물을 칸으로 보여 줘요 */}
               <ol className="kokedama-drops" aria-hidden="true">

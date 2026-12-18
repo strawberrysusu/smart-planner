@@ -15,7 +15,8 @@ const Curtain = ({ flip }: { flip?: boolean }) => (
   </g>
 )
 
-export default function MossScene({ children }: { children: ReactNode }) {
+// row 를 주면 children 대신 여러 이끼풀을 선반 위에 나란히 놓아요. 상점의 예시 장면에서 써요.
+export default function MossScene({ children, row }: { children?: ReactNode; row?: ReactNode[] }) {
   const id = useId()
   return (
     <svg className="moss-scene" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice">
@@ -48,7 +49,9 @@ export default function MossScene({ children }: { children: ReactNode }) {
         <rect y={H - 26} width={W} height="26" fill="#b9804f" />
       </g>
       {/* 이끼풀 그림은 이 칸의 아래쪽 가운데에 맞춰 놓여서, 바닥이 나무 선반 윗면에 닿아요 */}
-      <svg x="50" y="30" width="400" height={SILL + 24 - 30}>{children}</svg>
+      {row ? row.map((each, i) => (
+        <svg key={i} x={20 + (i * 460) / row.length} y="110" width={460 / row.length} height={SILL + 24 - 110}>{each}</svg>
+      )) : <svg x="50" y="30" width="400" height={SILL + 24 - 30}>{children}</svg>}
     </svg>
   )
 }

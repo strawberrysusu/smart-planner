@@ -78,6 +78,8 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   await tab('돌보기')
   assert.deepEqual(cards(), ['WATER', 'NUTRIENT'])
   await pick('물')
+  assert.equal(doc.querySelectorAll('.shop-stage svg[role=img]').length, 3, '물을 고르면 자라는 세 모습을 예시로 보여 준다')
+  assert.match(doc.querySelector('.shop-stage figcaption')!.textContent, /예시/)
   await act(async () => buy().click())
   await tab('전체')
   assert.equal(doc.querySelector('.ask'), null, '책갈피를 바꾸면 묻던 것을 접는다')

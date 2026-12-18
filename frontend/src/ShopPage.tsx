@@ -12,7 +12,7 @@ import { MossIcon } from './ui/components/MossIcon'
 import { tr } from './i18n'
 import { CalendarPicture, ChestPicture, ItemPicture, SpoonPicture, TAB_ICONS } from './shopPictures'
 import './ShopPage.css'
-import type { AccessoryItem, KokedamaView, Shop, ShopItem, SpoonStatus } from './types'
+import type { AccessoryItem, KokedamaColor, KokedamaView, Shop, ShopItem, SpoonStatus } from './types'
 
 // 아래 글자도 쓰는 자리에서 tr(NAMES[item])처럼 감싸요.
 const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', ...ACCESSORY_NAMES }
@@ -124,6 +124,14 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
   const fitting = picked !== null && isAccessory(picked) ? tryOn(attached, picked) : { worn: attached, removed: [] }
   const stage = view?.stage ?? 'MIDDLE'
   const color = view?.color ?? 'GREEN'
+  // 물과 영양제는 입혀 볼 것이 없어서, 쓰면 어떻게 되는지 예시 장면을 보여 줘요.
+  // 물은 초기부터 후기까지 자라는 모습, 영양제는 지금 색과 다른 색 두 가지예요.
+  const colors = [color, ...(['PINK', 'PURPLE', 'YELLOW', 'TEAL'] as KokedamaColor[]).filter((each) => each !== color)].slice(0, 3)
+  const example = picked === 'WATER' ? (['EARLY', 'MIDDLE', 'LATE'] as const).map((each) => (
+    <Kokedama key={each} stage={each} color={color} accessories={[]} label={describe(each, color, [])} fit="xMidYMax meet" />
+  )) : picked === 'NUTRIENT' ? colors.map((each) => (
+    <Kokedama key={each} stage={stage} color={each} accessories={[]} label={describe(stage, each, [])} fit="xMidYMax meet" />
+  )) : undefined
 
   function openCategory(next: Category) {
     setCategory(next)
@@ -357,14 +365,15 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
               </div>
               <div className="shop-page shop-fitting">
                 <figure className="shop-stage">
-                  <MossScene>
+                  <MossScene row={example}>
                     <Kokedama stage={stage} color={color} accessories={fitting.worn} label={describe(stage, color, fitting.worn)} fit="xMidYMax meet" />
                   </MossScene>
-                  {view !== null && <figcaption>{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</figcaption>}
+                  {example ? <figcaption>{tr(picked === 'WATER' ? '예시: 물을 주면 이렇게 자라요' : '예시: 영양제로 색을 바꿔요')}</figcaption>
+                    : view !== null && <figcaption>{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</figcaption>}
                 </figure>
                 <div className="shop-detail" aria-live="polite">
                   {detail()}
-                  {fitting.worn.length > 0 && (
+                  {fitting.worn.length > 0 && !example && (
                     <div className="shop-worn">
                       <ul aria-hidden="true">
                         {fitting.worn.map((item) => <li key={item} data-new={bought(item) ? undefined : ''}><ItemPicture item={item} /></li>)}

@@ -40,6 +40,12 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   })
   await act(async () => root.render(createElement(KokedamaPage, { onBack() {}, onOpenShop() {} })))
   assert.match(doc.body.textContent, /물을 1번 더 주면 새싹이 나요/)
+  const help = doc.querySelector<HTMLButtonElement>('button[aria-label="자라는 단계 설명"]')!
+  await act(async () => help.click())
+  assert.equal(help.getAttribute('aria-expanded'), 'true', '? 를 누르면 단계 설명이 열린다')
+  assert.deepEqual([...doc.querySelectorAll('.kokedama-help-row strong')].map(each => each.textContent), ['초기', '중기', '후기'])
+  await act(async () => help.click())
+  assert.equal(help.getAttribute('aria-expanded'), 'false')
   const shelf = doc.querySelector<HTMLDialogElement>('[aria-labelledby=kokedama-shelf-title]')!
   assert.equal(shelf.open, false, '선반은 아이콘을 눌러야 열린다')
   await click(b => b.getAttribute('aria-label') === '선반')
