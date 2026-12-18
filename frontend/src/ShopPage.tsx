@@ -371,8 +371,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
                   <MossScene row={example}>
                     <Kokedama stage={stage} color={color} accessories={fitting.worn} label={describe(stage, color, fitting.worn)} fit="xMidYMax meet" />
                   </MossScene>
-                  {example ? <figcaption>{tr(picked === 'WATER' ? '예시: 물을 주면 이렇게 자라요' : picked === 'NUTRIENT' ? '예시: 영양제로 색을 바꿔요' : '예시: 꽃씨를 쓰면 꽃이 무작위로 바뀌어요')}</figcaption>
-                    : view !== null && <figcaption>{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</figcaption>}
+                  {view !== null && <figcaption>{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</figcaption>}
                 </figure>
                 <div className="shop-detail" aria-live="polite">
                   {detail()}
