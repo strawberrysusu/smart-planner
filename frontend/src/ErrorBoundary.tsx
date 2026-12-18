@@ -53,25 +53,35 @@ export function ErrorFallback(props: {
   onClearDrafts: () => void
 }) {
   return (
-    <section className={`card error-boundary${props.overlay ? ' error-boundary-overlay' : ''}`} role="alert" aria-live="assertive" data-error-boundary>
-      <h1>{props.title ?? tr('화면을 표시하지 못했어요')}</h1>
-      <p>{tr('저장된 자료는 그대로예요. 다시 불러오거나 홈으로 돌아가세요.')}</p>
-      <div className="error-boundary-actions">
-        <button type="button" data-error-action="reload" onClick={props.onReload}>
-          {tr('다시 불러오기')}
-        </button>
-        <button type="button" data-error-action="home" onClick={props.onHome}>
-          {tr('홈으로')}
-        </button>
-        <button type="button" className="link" data-error-action="clear-drafts" onClick={props.onClearDrafts}>
-          {tr('초안 지우기')}
-        </button>
+    <section className={`error-boundary${props.overlay ? ' error-boundary-overlay' : ''}`} role="alert" aria-live="assertive" data-error-boundary>
+      <div className="error-boundary-card">
+        <span className="error-boundary-icon" aria-hidden="true">
+          <span className="material-symbols-outlined">error</span>
+        </span>
+        <h1>{props.title ?? tr('화면을 표시하지 못했어요')}</h1>
+        <p className="error-boundary-message">{tr('저장된 자료는 그대로예요. 다시 불러오거나 홈으로 돌아가세요.')}</p>
+        <div className="error-boundary-actions">
+          <button type="button" data-error-action="reload" onClick={props.onReload}>
+            {tr('다시 불러오기')}
+          </button>
+          <button type="button" data-error-action="home" onClick={props.onHome}>
+            {tr('홈으로')}
+          </button>
+          <button type="button" data-error-action="clear-drafts" onClick={props.onClearDrafts}>
+            {tr('초안 지우기')}
+          </button>
+        </div>
+        <details className="error-boundary-details">
+          <summary>
+            <span className="material-symbols-outlined error-boundary-chevron" aria-hidden="true">expand_more</span>
+            {tr('오류 정보')}
+          </summary>
+          <div className="error-boundary-details-body">
+            <p>{props.error.name}: {props.error.message}</p>
+            {props.scope && <p>{tr('화면: {0}', props.scope)}</p>}
+          </div>
+        </details>
       </div>
-      <details className="error-boundary-details">
-        <summary>{tr('오류 정보')}</summary>
-        <p>{props.error.name}: {props.error.message}</p>
-        {props.scope && <p>{tr('화면: {0}', props.scope)}</p>}
-      </details>
     </section>
   )
 }
