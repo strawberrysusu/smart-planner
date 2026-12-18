@@ -969,7 +969,7 @@ a.menu-item {
 }
 
 .dark .goals .panel,
-.dark .settings .panel {
+.dark :is(.settings, .interview) .panel {
   background: var(--color-dark-surface-container);
   border-color: var(--color-dark-outline-variant);
 }
@@ -997,13 +997,13 @@ a.menu-item {
   background: var(--color-dark-surface-container-high);
 }
 
-.dark .settings .segmented .segment {
+.dark :is(.settings, .interview) .segmented .segment {
   color: var(--color-dark-on-surface);
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings .segmented .segment.on {
+.dark :is(.settings, .interview) .segmented .segment.on {
   background: var(--color-dark-primary-soft);
   border-color: var(--color-dark-primary);
 }
@@ -1016,7 +1016,7 @@ a.menu-item {
   background: var(--color-dark-primary-soft);
 }
 
-.dark .settings .status {
+.dark :is(.settings, .interview) .status {
   color: var(--color-dark-tertiary);
 }
 
@@ -1277,10 +1277,53 @@ a.menu-item {
 }
 
 .question-list > li {
-  border-bottom: 1px solid #eef0f3;
+  border-bottom: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+}
+
+.interview progress::-webkit-progress-bar { background: var(--bg); }
+.interview progress::-webkit-progress-value { background: var(--accent); }
+
+.recall-options, .recall-mark {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: .875rem;
+}
+
+.recall-options {
+  flex-wrap: wrap;
+}
+
+.recall-options button, .recall-mark {
+  min-height: 44px;
+  padding: 0 8px;
+  background: var(--bg);
+  border-radius: 10px;
+  color: var(--text);
+}
+
+.recall-options button {
+  flex: 1 0 auto;
+  padding-inline: 4px;
+}
+
+.recall-options button[aria-pressed=true], .recall-mark[aria-checked=true] span {
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.recall-mark { color: var(--accent); }
+
+.recall-mark span {
+  width: 18px;
+  line-height: 15px;
+  height: 18px;
+  border: 2px solid var(--accent);
+  border-radius: 5px;
 }
 
 .question-button {
+  min-width: 0;
   width: 100%;
   min-height: 56px;
   display: flex;
@@ -1300,7 +1343,34 @@ a.menu-item {
 }
 
 .question-list > li.open > .question-button {
+  padding: 16px;
+  background: var(--bg);
+  border-inline-start: 4px solid var(--accent);
+  opacity: 1;
+}
+
+.open > .question-button .question-text {
+  font-size: 1.375rem;
   font-weight: 700;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.practice-timer .button-row {
+  justify-content: center;
+}
+
+.dark .interview .btn-primary {
+  background: var(--color-dark-ink);
+  color: var(--color-dark-on-ink);
+}
+
+.dark .interview .btn-secondary {
+  background: var(--surface);
+}
+
+.dark .interview :is(.clock.soon, .error) {
+  color: var(--color-dark-error);
 }
 
 .question-text {
@@ -1312,6 +1382,27 @@ a.menu-item {
   flex-direction: column;
   gap: 16px;
   padding: 4px 6px 16px;
+}
+
+.script-toggle::before {
+  content: '';
+  width: 36px;
+  height: 22px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 11px, var(--surface) 7px, transparent 8px) var(--text-sub);
+}
+
+.script-toggle[aria-pressed='true']::before {
+  background: radial-gradient(circle at 25px, var(--surface) 7px, transparent 8px) var(--accent);
+}
+
+.practice-script {
+  max-height: min(28dvh, 18rem);
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 1.125rem;
+  line-height: 1.75;
 }
 
 .practice-timer,

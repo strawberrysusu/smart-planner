@@ -1,9 +1,20 @@
+import { createContext } from 'react'
 import type { TaskItem, TaskList } from './ui/types/calendar.ts'
 import { SEED_TASK_LISTS, SEED_TASKS } from './ui/data/seedTasks.ts'
 import { ownedTaskCopy, retireTaskCache, sameTasks, type OldTaskCopy } from './ui/data/serverTasks.ts'
 import { tr } from './i18n.ts'
 
+export type Recall = Readonly<Record<number, 1 | 2>>
+type RecallStore = {
+  read: () => Recall
+  subscribe: (listen: () => void) => () => void
+  mark: (id: number, level?: number) => Promise<void>
+  retain: (ids: number[]) => Promise<void>
+}
+export const RecallContext = createContext<RecallStore | null>(null)
+
 export type LocalPlanner = {
+  interviewRecall?: Recall
   tasks: TaskItem[]
   taskLists: TaskList[]
   seenTaskDeadlines?: string[]
@@ -42,7 +53,7 @@ export type PlannerStore = { initial: LocalPlanner; save: (data: LocalPlanner) =
 export class LocalChangeConflict extends Error {}
 
 // DB를 새로 만들어 똑같은 회원 번호가 생겨도, 열쇠에서 계산한 지문이 다르면 별도 공간을 써요.
-export async function openPlannerStore(userId: number, response: KeyResponse, storage: Storage): Promise<PlannerStore & { background: { name: string; key: CryptoKey } }> {
+export async function openPlannerStore(userId: number, response: KeyResponse, storage: Storage): Promise<PlannerStore & { recall: RecallStore; background: { name: string; key: CryptoKey } }> {
   if (userId !== response.userId) throw new Error(tr('계정이 바뀌었어요.'))
   const bytes = fromBase64(response.key)
   if (bytes.length !== 32) throw new Error(tr('저장 키의 길이를 확인해 주세요.'))
@@ -73,11 +84,19 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
       !recovery.some(item => item.tasks === copy.tasks && item.lists === copy.lists)) {
     recovery = [...recovery, copy]
   }
-  function save(data: LocalPlanner) {
+  const listeners = new Set<() => void>()
+  let marks = initial.interviewRecall ?? {}
+  function enqueue(data: LocalPlanner | null, change?: (previous: Recall) => Recall) {
     // 암호화 완료 순서가 바뀌어 먼저 작성한 글이 나중 글을 덮지 않게 차례로 처리해요.
     const next = pending.then(async () => {
-      const keep = recovery.filter(item => !sameTasks(item, data.tasks, data.taskLists))
-      const text = JSON.stringify({ ...data, recoveredTaskCopies: keep.length ? keep : undefined })
+      const updated = change ? change(marks) : marks
+      if (change && updated === marks) return
+      const planner: LocalPlanner = data ?? JSON.parse(last)
+      const keep = recovery.filter(item => !sameTasks(item, planner.tasks, planner.taskLists))
+      const text = JSON.stringify({
+        ...planner, interviewRecall: Object.keys(updated).length ? updated : undefined,
+        recoveredTaskCopies: keep.length ? keep : undefined,
+      })
       if (storage.getItem(name) !== previous) throw new LocalChangeConflict()
       if (last === text && (previous !== null || !oldCopy)) {
         if (oldCopy) retireTaskCache(storage, userId, oldCopy)
@@ -96,6 +115,10 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
         previous = encoded
         last = text
         recovery = keep
+        if (marks !== updated) {
+          marks = updated
+          listeners.forEach(listen => listen())
+        }
         if (oldCopy) retireTaskCache(storage, userId, oldCopy)
         oldCopy = null
       }
@@ -106,5 +129,24 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
     pending = next.catch(() => {})
     return next
   }
-  return { initial, save, background: { name: 'background_' + name, key } }
+  const recall: RecallStore = {
+    read: () => marks,
+    subscribe(listen) {
+      listeners.add(listen)
+      return () => listeners.delete(listen)
+    },
+    mark: (id, level) => enqueue(null, prev => {
+      const next = { ...prev }
+      const value = level ?? ((prev[id] ?? 0) + 1) % 3
+      if (value === 1 || value === 2) next[id] = value
+      else delete next[id]
+      return next
+    }),
+    retain: ids => enqueue(null, prev => {
+      const entries = Object.entries(prev)
+      const keep = entries.filter(([id]) => ids.includes(Number(id)))
+      return keep.length === entries.length ? prev : Object.fromEntries(keep)
+    }),
+  }
+  return { initial, save: enqueue, recall, background: { name: 'background_' + name, key } }
 }

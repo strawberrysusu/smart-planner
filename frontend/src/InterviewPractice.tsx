@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ACCOUNT_CHANGED, api, getCurrentUserId } from './api'
 import { ANSWER_DRAFT, loadDraft, removeDraft, saveDraft } from './drafts'
 import { countLetters, letterLimit } from './letters'
 import { clockText, durationText, PRACTICE_SECONDS, restoreAnswerDraft, secondsLeft } from './practice'
 import type { InterviewData, InterviewQuestion } from './types'
+import { useSettingsPreferences } from './settingsPreferences'
 import { tr } from './i18n'
 
 type Props = {
@@ -14,6 +15,8 @@ type Props = {
   onReload: (message?: string) => Promise<InterviewData | null>
   onDirtyChange: (dirty: boolean) => void
   onPracticingChange: (practicing: boolean) => void
+  recallCheck: ReactNode
+  onRate?: (level: number) => Promise<boolean>
   onDelete: () => void
 }
 
@@ -25,17 +28,29 @@ function InterviewPractice({
   onReload,
   onDirtyChange,
   onPracticingChange,
+  recallCheck,
+  onRate,
   onDelete,
 }: Props) {
+  const { preferences: { showPracticeScript }, update } = useSettingsPreferences()
+  const timer = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!showPracticeScript || !timer.current) return
+    const item = timer.current.closest('li')
+    if (item && item.getBoundingClientRect().top < 0) item.scrollIntoView({ block: 'start' })
+    timer.current.scrollIntoView({ block: 'nearest' })
+  }, [showPracticeScript])
+
   const questionId = question.id
   const [meId] = useState(getCurrentUserId)
   const [restored] = useState(() =>
     restoreAnswerDraft(meId === null ? null : loadDraft(ANSWER_DRAFT, meId, questionId), question),
   )
 
-  const [seconds, setSeconds] = useState(90)
+  const [seconds, setSeconds] = useState(60)
   const [startedAt, setStartedAt] = useState<number | null>(null)
   const [now, setNow] = useState(0)
+  const [rate, setRate] = useState(false)
   const [recording, setRecording] = useState(false)
   const [practiceError, setPracticeError] = useState('')
   const [practiceStatus, setPracticeStatus] = useState('')
@@ -59,6 +74,7 @@ function InterviewPractice({
 
   const record = useCallback(
     async (prefix: string) => {
+      setRate(true)
       setRecording(true)
       setPracticeError('')
       const result = await api<InterviewQuestion>('POST', `/api/interview/questions/${questionId}/practice`)
@@ -142,6 +158,7 @@ function InterviewPractice({
 
   function start() {
     const time = Date.now()
+    setRate(false)
     setStartedAt(time)
     setNow(time)
     setPracticeError('')
@@ -240,8 +257,24 @@ function InterviewPractice({
 
   return (
     <div className="practice">
-      <section className="practice-timer" aria-label={tr('시간 재며 연습하기')}>
-        <p className="sub small">{tr('시간을 정하고 소리 내어 답해 보세요. 다 말했거나 시간이 끝나면 연습 한 번으로 적어 둬요.')}</p>
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <button
+          type="button"
+          className="script-toggle flex items-center gap-2 self-start min-h-11 rounded-lg"
+          aria-pressed={showPracticeScript}
+          onClick={() => update('showPracticeScript', !showPracticeScript)}
+        >
+          {tr('대본 보기')}
+        </button>
+        {recallCheck}
+      </div>
+      {showPracticeScript && (
+        <div className="notice-box practice-script" role="region" aria-label={tr('대본 보기')} tabIndex={0}>
+          {question.answer || tr('저장된 답변이 없어요')}
+        </div>
+      )}
+      <section ref={timer} className="practice-timer" aria-label={tr('시간 재며 연습하기')}>
+        <p hidden={running} className="sub small">{tr('시간을 정하고 소리 내어 답해 보세요. 다 말했거나 시간이 끝나면 연습 한 번으로 적어 둬요.')}</p>
         <div className="segmented three" role="radiogroup" aria-label={tr('연습 시간')}>
           {PRACTICE_SECONDS.map((choice) => (
             <label key={choice} className={choice === seconds ? 'segment on' : 'segment'}>
@@ -276,6 +309,15 @@ function InterviewPractice({
             </button>
           )}
         </div>
+        {rate && onRate && (
+          <div className="recall-options" role="group" aria-label={tr('이번엔 어땠나요?')}>
+            <span className="basis-full sm:basis-auto">{tr('이번엔 어땠나요?')}</span>
+            {['외웠어요', '헷갈려요', '아직이에요'].map((text, i) => (
+              <button type="button" key={text} onClick={async () => { if (await onRate(2 - i)) setRate(false) }}>{tr(text)}</button>
+            ))}
+            <button type="button" onClick={() => setRate(false)}>{tr('건너뛰기')}</button>
+          </div>
+        )}
         {practiceError !== '' && (
           <p className="error" role="alert">
             {practiceError}
