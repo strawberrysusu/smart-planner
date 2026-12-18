@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { zoneFor, catalog, groups, recordFor, trackedDays, stage, type Garden, type Item } from './garden'
-import { WindowScene } from './WindowScene'
+import { Blossom, WindowScene } from './WindowScene'
 import { Moss } from './Moss'
 import { BalanceMeter } from './BalanceMeter'
 
@@ -189,7 +189,12 @@ export function GardenDock(props: Props) {
               </p>
             )}
             <div className="kg-title">
-              <h1>{pages[page]}</h1>
+              <h1>
+                <svg aria-hidden="true" viewBox="-16 -16 32 32" width="31" height="31">
+                  <Blossom />
+                </svg>
+                {pages[page]}
+              </h1>
               <span>
                 {page === 2
                   ? t('매달 마지막 모습이 남아요.', 'Each month keeps its final look.', '月末の姿を残します。')
