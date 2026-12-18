@@ -927,7 +927,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
 
           <div id="planner-undo-slot" className="shrink-0" />
-          <div className={activeSection === 'calendar' ? `calendar-dock shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-1 ${monthCalendar ? 'max-md:contents' : ''}` : ''}>
+          <div className={activeSection === 'calendar' ? `calendar-dock shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-1 ${monthCalendar ? 'max-md:contents md:absolute md:inset-x-0 md:bottom-0 md:z-20 md:pointer-events-none md:bg-transparent' : ''}` : ''}>
             {activeSection === 'calendar' && (
               <div className={monthCalendar ? 'max-md:fixed max-md:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-md:right-[calc(5rem+env(safe-area-inset-right))] max-md:z-20 md:contents' : 'contents'}>
                 <BottomCapacityDock
