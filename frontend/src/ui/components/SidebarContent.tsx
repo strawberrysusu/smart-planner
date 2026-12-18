@@ -674,39 +674,41 @@ export function SidebarOptions({
               </section>
             )}
 
-            <section
-              aria-label={calendarScope === 'team' ? tr('팀원 필터') : tr('멤버 필터')}
-              className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
-            >
-              <div className="flex items-center justify-between px-1">
-                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {calendarScope === 'team' ? tr('팀원 필터') : tr('멤버 필터')}
-                </span>
-                <button
-                  type="button"
-                  onClick={onResetMembers}
-                  className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
-                >
-                  {tr('전체 보기')}
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-1">
-                {humanMembers.map(renderMemberButton)}
-
-                {virtualMembers.length > 0 && (
-                  <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
-                    {tr('가상 멤버')}
+            {calendarScope === 'team' && (
+              <section
+                aria-label={tr('팀원 필터')}
+                className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
+              >
+                <div className="flex items-center justify-between px-1">
+                  <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {tr('팀원 필터')}
                   </span>
-                )}
+                  <button
+                    type="button"
+                    onClick={onResetMembers}
+                    className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline"
+                  >
+                    {tr('전체 보기')}
+                  </button>
+                </div>
 
-                {virtualMembers.map(renderMemberButton)}
-              </div>
+                <div className="flex flex-col gap-1">
+                  {humanMembers.map(renderMemberButton)}
 
-              <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                {tr('{0}명 중 {1}명의 일정 표시 중', members.length, activeMemberCount)}
-              </p>
-            </section>
+                  {virtualMembers.length > 0 && (
+                    <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
+                      {tr('가상 멤버')}
+                    </span>
+                  )}
+
+                  {virtualMembers.map(renderMemberButton)}
+                </div>
+
+                <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                  {tr('{0}명 중 {1}명의 일정 표시 중', members.length, activeMemberCount)}
+                </p>
+              </section>
+            )}
           </div>
         )}
     </>

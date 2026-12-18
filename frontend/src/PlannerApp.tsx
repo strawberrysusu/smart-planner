@@ -764,6 +764,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onToggleMember={handleToggleMember}
         members={members}
         profileInitial={profileInitial}
+        calendarScope={scope}
         kokedamaSlot={<KokedamaTopButton summary={selectedDaySummary} dailyCapacity={dailyCapacity} onClick={() => openFeaturePanel('kokedama')} />}
         notificationSlot={notificationSlot?.({
           userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,

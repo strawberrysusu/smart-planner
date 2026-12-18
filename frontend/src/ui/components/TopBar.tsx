@@ -46,6 +46,7 @@ interface TopBarProps {
   onToggleMember: (memberId: MemberId) => void;
   members?: MemberConfig[];
   profileInitial?: string;
+  calendarScope?: 'personal' | 'team';
   kokedamaSlot?: React.ReactNode;
   notificationSlot?: React.ReactNode;
 }
@@ -88,6 +89,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleMember,
   members = MEMBER_CONFIGS,
   profileInitial = tr('나'),
+  calendarScope = 'personal',
   kokedamaSlot,
   notificationSlot,
 }) => {
@@ -320,7 +322,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
         </div>
 
-        {activeSection === 'calendar' && (
+        {activeSection === 'calendar' && calendarScope === 'team' && (
           <div className="hidden xl:flex items-center -space-x-1.5 px-1 shrink-0" aria-label={tr('공유 캘린더 멤버')}>
             {headerHumanMembers.map((member) => {
               const active = activeMembers[member.id];

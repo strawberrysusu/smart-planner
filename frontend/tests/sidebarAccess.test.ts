@@ -240,7 +240,7 @@ for (const width of [1280, 916, 390]) {
       await click(holidays)
       assert.notEqual(holidays.getAttribute('aria-checked'), before)
       find('.settings-menu section[aria-label="내 캘린더"]')
-      find('.settings-menu section[aria-label="멤버 필터"]')
+      assert.equal(doc.querySelector('.settings-menu section[aria-label="멤버 필터"]'), null)
     }
     assert.ok(!settingsMenu.querySelector('a[href^="/demo"]'))
     const practice = find('.settings-menu a[href="/java-practice.html"]')

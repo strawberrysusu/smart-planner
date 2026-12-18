@@ -176,6 +176,16 @@ test('모바일 2일·3일 보기는 연말부터 다음 달 일정을 표시하
   }
 })
 
+test('팀 달력에서만 나를 포함한 팀원 필터를 보여 준다', async () => {
+  win.happyDOM.setInnerWidth(1280)
+  await render()
+  const filter = find('section[aria-label="팀원 필터"]')
+  assert.ok(filter.textContent?.includes('나'))
+  await click(find('button[aria-pressed]', '내 달력'))
+  assert.equal(doc.querySelector('section[aria-label="팀원 필터"]'), null)
+  assert.equal(doc.querySelector('section[aria-label="멤버 필터"]'), null)
+})
+
 test('데스크톱에서 개인·팀 달력 간 이동에만 화면 전환을 적용한다', async () => {
   win.happyDOM.setInnerWidth(1280)
   let transitions = 0
