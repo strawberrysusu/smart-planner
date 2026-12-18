@@ -29,6 +29,7 @@ export type SettingsPreferences = {
   textSize: TextSize
   appearance: AppearanceMode
   saturdayBlue: boolean
+  showPracticeScript: boolean
   winterBackground: boolean
   photoShade: number
 }
@@ -46,6 +47,7 @@ export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
   textSize: 'small',
   appearance: 'system',
   saturdayBlue: false,
+  showPracticeScript: false,
   winterBackground: true,
   photoShade: 60,
 }
@@ -79,6 +81,7 @@ const BOOLEAN_KEYS = [
   'eventAutoComplete',
   'appNotifications',
   'saturdayBlue',
+  'showPracticeScript',
   'winterBackground',
 ] as const
 

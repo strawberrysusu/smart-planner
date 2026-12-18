@@ -32,7 +32,7 @@ import { LoadingScreen } from './ui/components/LoadingScreen'
 import { MonthView } from './ui/components/MonthView'
 import { NoTeamDialog } from './ui/components/NoTeamDialog'
 import { TopBar } from './ui/components/TopBar'
-import { openPlannerStore, initialPlanner, type KeyResponse, type PlannerStore } from './plannerStorage'
+import { RecallContext, openPlannerStore, initialPlanner, type KeyResponse, type PlannerStore } from './plannerStorage'
 import type { TaskAlerts } from './ui/data/taskDeadlines'
 import type {
   AppSection,
@@ -81,7 +81,13 @@ function LoadPlanner(props: Props) {
 
   const photos = useMemo(() => store ? photoStore(store.background) : null, [store])
   if (store === undefined) return <p role="status">{tr('이 기기의 내 할 일과 메모를 여는 중이에요.')}</p>
-  return <PhotoContext.Provider value={photos}><PlannerScreen {...props} store={store} /></PhotoContext.Provider>
+  return (
+    <PhotoContext.Provider value={photos}>
+      <RecallContext.Provider value={store?.recall ?? null}>
+        <PlannerScreen {...props} store={store} />
+      </RecallContext.Provider>
+    </PhotoContext.Provider>
+  )
 }
 
 function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Props & { store: PlannerStore | null }) {
