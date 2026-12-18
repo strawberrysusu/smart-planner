@@ -26,7 +26,7 @@ test('언어 전환은 선택한 표만 로드하고 늦은 응답이 마지막 
 })
 
 test('팀 범위와 관리 메뉴는 한국어·영어·일본어에서 구별된다', async () => {
-  for (const [language, calendar, manage] of [['en','Team calendar','Manage team'],['ja','チームカレンダー','チーム管理'],['ko','팀 달력','팀 관리']] as const) {
+  for (const [language, calendar, manage] of [['en','Team','Manage team'],['ja','チーム','チーム管理'],['ko','팀 달력','팀 관리']] as const) {
     await updatePreference('language', language)
     assert.deepEqual([tr('팀 달력'), tr('팀 관리')], [calendar, manage])
   }

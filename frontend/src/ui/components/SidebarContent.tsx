@@ -111,8 +111,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
     onCloseDrawer?.();
   };
   // '더 보기' 메뉴의 버튼과 그 안의 아이콘 모양
-  const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${isDrawer ? '' : 'md:px-2.5 md:min-h-10 md:rounded-md md:gap-2 md:bg-light-surface-container md:dark:bg-dark-surface-container md:text-body-sm'}`;
+  const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${isDrawer ? '' : 'md:px-2 md:min-h-10 md:rounded-md md:gap-1.5 md:bg-light-surface-container md:dark:bg-dark-surface-container md:text-body-sm'}`;
   const moreSymbol = `material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant ${isDrawer ? '' : 'md:text-[17px]'}`;
+  const moreLabel = `min-w-0 ${isDrawer ? 'text-base' : 'md:text-body-sm'}`;
 
   return (
     <div className="planner-sidebar-content flex flex-col gap-gutter-md h-full min-h-0">
@@ -241,7 +242,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 person
               </span>
-              {tr('내 달력')}
+              <span className="truncate font-label text-label-sm">{tr('내 달력')}</span>
             </button>
             <button
               type="button"
@@ -256,7 +257,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                 groups
               </span>
-              {tr('팀 달력')}
+              <span className="truncate font-label text-label-sm">{tr('팀 달력')}</span>
             </button>
           </div>
           {calendarScope === 'team' && teamName && (
@@ -279,16 +280,16 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
               </button>
             )}
             <button type="button" aria-label={tr('이끼풀')} onClick={() => { onOpenPanel('kokedama'); onCloseDrawer?.(); }} className={moreButton}>
-              <MossPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
-              {tr('이끼풀')}
+              <MossPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-[18px]'}`} />
+              <span className={moreLabel}>{tr('이끼풀')}</span>
             </button>
             <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
-              <StorePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
-              {tr('상점')}
+              <StorePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-[18px]'}`} />
+              <span className={moreLabel}>{tr('상점')}</span>
             </button>
             <button type="button" aria-label={tr('진열장')} onClick={() => { onOpenPanel('showcase'); onCloseDrawer?.(); }} className={moreButton}>
-              <ShelfPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
-              {tr('진열장')}
+              <ShelfPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-[18px]'}`} />
+              <span className={moreLabel}>{tr('진열장')}</span>
             </button>
             {(
               [
@@ -299,14 +300,14 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
             ).map(([panel, label, icon]) => (
               <button key={panel} type="button" onClick={() => { onOpenPanel(panel); onCloseDrawer?.(); }} className={moreButton}>
                 {panel === 'recommend'
-                  ? <RoulettePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
+                  ? <RoulettePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-[18px]'}`} />
                   : <span className={moreSymbol} aria-hidden="true">{icon}</span>}
-                {label}
+                <span className={moreLabel}>{label}</span>
               </button>
             ))}
             <button type="button" onClick={() => { onOpenPanel('settings'); onCloseDrawer?.(); }} className={moreButton}>
               <span className={moreSymbol} aria-hidden="true">settings</span>
-              {tr('설정')}
+              <span className={moreLabel}>{tr('설정')}</span>
             </button>
           </nav>
         )}
