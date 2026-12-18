@@ -115,13 +115,11 @@
   line-height: 12px;
 }
 .lp-preview-month .month-week { --month-meter: 0px; }
-.month-load > span { min-width: 5ch; text-align: right; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .month-load-track { height: 5px; flex: 1; min-width: 0; background: var(--color-light-surface-container-high); border-radius: 6px; }
 .dark .month-load-track { background: var(--color-dark-surface-container-high); }
 .month-load-track > div { height: 100%; border-radius: inherit; }
 @container (width < 90px) {
-  .month-load { flex-direction: column; justify-content: center; gap: 2px; padding: 0 3px 2px; font-size: 9px; }
-  .month-load > span { min-width: 0; text-align: center; }
+  .month-load { justify-content: center; padding: 0 3px 2px; }
   .month-load-track { flex: none; width: 100%; height: 4px; }
   .lp-preview-month .month-load-track { display: none; }
 }

@@ -194,9 +194,10 @@ function cell(day: number) {
   return node
 }
 
-function checkMeter(day: number, value: string, percent: number) {
+function checkMeter(day: number, label: string, percent: number) {
   const meter = cell(day).querySelector('.month-load')!
-  assert.equal(meter.textContent, value)
+  assert.equal(meter.textContent, '')
+  assert.equal(meter.getAttribute('aria-label'), label)
   assert.equal(meter.querySelector<HTMLElement>('.month-load-track > div')?.style.width, `${percent}%`)
 }
 
@@ -252,14 +253,14 @@ test('좁은 모바일에서는 12월 중 초하루와 보름만 음력을 표�
   assert.match(cell(31).querySelector('.month-more')?.textContent ?? '', /^\+4/)
 })
 
-test('음력과 화면 폭에 관계없이 모든 칸의 마지막 행에 스푼 막대와 사용량을 둔다', async () => {
+test('음력과 화면 폭에 관계없이 모든 칸의 마지막 행에 스푼 막대를 둔다', async () => {
   for (const width of [1280, 390]) for (const enabled of [true, false]) {
     await renderMonth(width, enabled)
     assert.equal(doc.querySelectorAll('.month-cell > .month-load:last-child').length, 35)
     assert.equal(doc.querySelector('.month-cell > :first-child .month-load'), null)
     assert.ok(cell(31).querySelector('.month-more + .month-load'))
-    checkMeter(16, '0/10', 0)
-    checkMeter(31, '12.5/10', 100)
+    checkMeter(16, '0 / 10 스푼', 0)
+    checkMeter(31, '12.5 / 10 스푼', 100)
   }
 })
 
@@ -268,8 +269,8 @@ test('미완료 할 일의 중간·가득·회복과 완료된 할 일을 구분
   await act(async () => root.render(h(MonthView, {
     selectedDate: '2026-12-16', selectedEventId: null, dailyCapacity: 10, events: [], tasks,
   })))
-  checkMeter(15, '5/10', 50)
-  checkMeter(16, '10/10', 100)
-  checkMeter(17, '-3', 30)
-  checkMeter(18, '0/10', 0)
+  checkMeter(15, '5 / 10 스푼', 50)
+  checkMeter(16, '10 / 10 스푼', 100)
+  checkMeter(17, '-3 스푼', 30)
+  checkMeter(18, '0 / 10 스푼', 0)
 })

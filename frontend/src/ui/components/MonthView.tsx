@@ -136,9 +136,6 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   <div className="month-load-track">
                     <div className={tone.barGradientClass} style={{ width: `${summary.percent}%` }} />
                   </div>
-                  <span className={balance === 0 ? '' : tone.textClass}>
-                    {balance < 0 ? load : `${load}/${dailyCapacity}`}
-                  </span>
                 </div>
               );
 
