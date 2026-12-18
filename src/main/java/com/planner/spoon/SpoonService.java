@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,11 +20,20 @@ public class SpoonService {
     private final SpoonEntryRepository entryRepository;
     private final UserRepository userRepository;
     private final Clock clock;
+    // 매달 처음부터 가지고 시작하는 스푼. 기록으로 남기지 않고 잔액에만 더해서, 받는 한도에는 세지 않는다
+    private final int startingSpoons;
 
-    public SpoonService(SpoonEntryRepository entryRepository, UserRepository userRepository, Clock clock) {
+    public SpoonService(SpoonEntryRepository entryRepository, UserRepository userRepository, Clock clock,
+            @Value("${planner.spoons.starting:50}") int startingSpoons) {
         this.entryRepository = entryRepository;
         this.userRepository = userRepository;
         this.clock = clock;
+        this.startingSpoons = startingSpoons;
+    }
+
+    // 이번 달 잔액. 처음 가진 스푼에 받은 것과 쓴 것을 더한다
+    private long balance(Long userId, String month) {
+        return startingSpoons + entryRepository.balance(userId, month);
     }
 
     // 지금 잔액과, 이번 주와 이번 달에 받은 합계
@@ -34,7 +44,7 @@ public class SpoonService {
     public Status status(Long userId) {
         LocalDate today = LocalDate.now(clock);
         String month = SpoonPolicy.monthKey(today);
-        return new Status(entryRepository.balance(userId, month),
+        return new Status(balance(userId, month),
                 entryRepository.earnedInWeek(userId, SpoonPolicy.weekStart(today)), SpoonPolicy.WEEKLY_LIMIT,
                 entryRepository.earnedInMonth(userId, month), SpoonPolicy.MONTHLY_LIMIT);
     }
@@ -74,7 +84,7 @@ public class SpoonService {
             return earlier;
         }
         LocalDateTime now = LocalDateTime.now(clock);
-        long balance = entryRepository.balance(userId, SpoonPolicy.monthKey(now.toLocalDate()));
+        long balance = balance(userId, SpoonPolicy.monthKey(now.toLocalDate()));
         if (balance < price) {
             throw new RuleException(HttpStatus.CONFLICT, "스푼이 " + (price - balance) + "개 모자라요.");
         }
