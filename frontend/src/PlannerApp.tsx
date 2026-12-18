@@ -23,6 +23,7 @@ import { newRequestId } from './requestIds'
 import { CalendarTools } from './review/CalendarTools'
 import { confirmDialog } from './ui/confirmDialog'
 import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
+import { KokedamaTopButton } from './ui/components/KokedamaTopButton'
 import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
@@ -763,6 +764,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onToggleMember={handleToggleMember}
         members={members}
         profileInitial={profileInitial}
+        kokedamaSlot={<KokedamaTopButton summary={selectedDaySummary} dailyCapacity={dailyCapacity} onClick={() => openFeaturePanel('kokedama')} />}
         notificationSlot={notificationSlot?.({
           userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,
         })}

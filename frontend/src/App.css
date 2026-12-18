@@ -1853,7 +1853,7 @@ a.menu-item {
 .topbar-bell .bell-button svg {
   display: block;
   /* 종 모양 자체가 아래쪽에 치우쳐 있어 다른 아이콘과 시각 중심을 맞춘다. */
-  transform: translateY(-1px);
+  transform: translateY(-1.5px);
 }
 
 .topbar-bell .bell-button:hover {

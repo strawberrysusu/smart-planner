@@ -2112,4 +2112,9 @@ export const TEXTS: Record<string, Translation> = {
   '화면: {0}': ['Screen: {0}', '画面：{0}'],
   '새 버전이 준비됐어요.': ['A new version is ready.', '新しいバージョンの準備ができました。'],
   '지금 업데이트': ['Update now', '今すぐ更新'],
+  // 상단 이끼풀 상태
+  '적정 범위': ['Ideal range', '理想の範囲'],
+  '여유 있어요': ['Below range', '余裕あり'],
+  '균형 잡힌 날': ['Balanced day', 'ちょうどいい'],
+  '쉬어 가요': ['Above range', 'ひと休み'],
 }

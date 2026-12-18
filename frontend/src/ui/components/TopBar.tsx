@@ -46,6 +46,7 @@ interface TopBarProps {
   onToggleMember: (memberId: MemberId) => void;
   members?: MemberConfig[];
   profileInitial?: string;
+  kokedamaSlot?: React.ReactNode;
   notificationSlot?: React.ReactNode;
 }
 
@@ -87,6 +88,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleMember,
   members = MEMBER_CONFIGS,
   profileInitial = tr('나'),
+  kokedamaSlot,
   notificationSlot,
 }) => {
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
@@ -553,6 +555,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </button>
 
+        {kokedamaSlot}
         {notificationSlot && (
           <div className="hidden md:contents">
             <span className="topbar-bell relative inline-flex shrink-0">{notificationSlot}</span>
