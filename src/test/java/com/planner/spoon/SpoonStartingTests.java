@@ -20,8 +20,8 @@ import com.planner.config.TimeConfig;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
-// 모든 사용자가 매달 기본 스푼 50개를 가지고 시작하는지 확인한다
-@SpringBootTest(properties = "planner.spoons.starting=50")
+// 정한 달에만 모든 사용자가 기본 스푼 50개를 가지고 시작하는지 확인한다
+@SpringBootTest(properties = { "planner.spoons.starting=50", "planner.spoons.starting-month=2026-12" })
 @AutoConfigureTestDatabase
 class SpoonStartingTests {
 
@@ -46,7 +46,7 @@ class SpoonStartingTests {
     }
 
     @Test
-    void everyMonthStartsWithFiftySpoonsThatDoNotCountTowardTheLimits() {
+    void onlyTheChosenMonthStartsWithFiftySpoonsThatDoNotCountTowardTheLimits() {
         at("2026-12-09T10:00");
         Long userId = users.save(new User("start-" + UUID.randomUUID() + "@example.com", "x", "시작")).getId();
 
@@ -55,9 +55,9 @@ class SpoonStartingTests {
         spoons.earn(userId, 4, "schedule:1");
         assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(24, 4, 50, 4, 200));
 
-        // 다음 달에는 남은 스푼이 사라지고 다시 50개로 시작한다
+        // 다음 달에는 남은 스푼이 사라지고, 기본 스푼도 주지 않는다
         at("2027-01-04T10:00");
-        assertThat(spoons.status(userId).balance()).isEqualTo(50);
+        assertThat(spoons.status(userId).balance()).isZero();
     }
 
 }

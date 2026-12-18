@@ -330,7 +330,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
           </button>
         </div>
       </div>
-      <p className="shop-lead">{tr('일정을 완료하고 모은 스푼으로 이끼풀에 쓸 물건을 사요.')}</p>
+      <p className="shop-lead">{tr('일정을 완료하고 모은 스푼으로 이끼풀을 키워보세요!')}</p>
 
       {error !== '' && (
         <p className="error" role="alert">

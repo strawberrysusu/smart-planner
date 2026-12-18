@@ -20,20 +20,25 @@ public class SpoonService {
     private final SpoonEntryRepository entryRepository;
     private final UserRepository userRepository;
     private final Clock clock;
-    // 매달 처음부터 가지고 시작하는 스푼. 기록으로 남기지 않고 잔액에만 더해서, 받는 한도에는 세지 않는다
+    // 처음부터 가지고 시작하는 스푼. 기록으로 남기지 않고 잔액에만 더해서, 받는 한도에는 세지 않는다
     private final int startingSpoons;
+    // 기본 스푼을 주는 달(예: 2026-12). 비워 두면 매달 준다
+    private final String startingMonth;
 
     public SpoonService(SpoonEntryRepository entryRepository, UserRepository userRepository, Clock clock,
-            @Value("${planner.spoons.starting:50}") int startingSpoons) {
+            @Value("${planner.spoons.starting:50}") int startingSpoons,
+            @Value("${planner.spoons.starting-month:}") String startingMonth) {
         this.entryRepository = entryRepository;
         this.userRepository = userRepository;
         this.clock = clock;
         this.startingSpoons = startingSpoons;
+        this.startingMonth = startingMonth.strip();
     }
 
     // 이번 달 잔액. 처음 가진 스푼에 받은 것과 쓴 것을 더한다
     private long balance(Long userId, String month) {
-        return startingSpoons + entryRepository.balance(userId, month);
+        int starting = startingMonth.isEmpty() || startingMonth.equals(month) ? startingSpoons : 0;
+        return starting + entryRepository.balance(userId, month);
     }
 
     // 지금 잔액과, 이번 주와 이번 달에 받은 합계
