@@ -10,17 +10,16 @@ const doc = win.document
 Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
-const [week, day, month, sidebar, dock, tasks] = await Promise.all(
-  ['WeekTimeGrid', 'MobileDayView', 'MonthView', 'SidebarContent', 'BottomCapacityDock', 'TasksView']
+const [week, day, month, sidebar, tasks] = await Promise.all(
+  ['WeekTimeGrid', 'MobileDayView', 'MonthView', 'SidebarContent', 'TasksView']
     .map(async name => (await vite.ssrLoadModule(`/src/ui/components/${name}.tsx`))[name])
 )
-const { calculateDaySpoons } = await vite.ssrLoadModule('/src/ui/utils/calendarUtils.ts')
+const { PlannerDesktopSidebar } = await vite.ssrLoadModule('/src/PlannerSidebar.tsx')
 const selectedDate = '2026-12-14'
 const props = {
   selectedDate, events: [], dailyCapacity: 10, selectedEventId: null, walkAdded: false,
   visibleLayers: { recovery: true, focus: true, collab: true },
 }
-const summary = calculateDaySpoons([], selectedDate, 10)
 let root: ReturnType<typeof createRoot>
 beforeEach(() => {
   mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-12-14T23:59:59.800+09:00') })
@@ -71,12 +70,12 @@ test('일간은 탭 복귀·포커스·페이지 복원·재접속 때 실제 �
   assert.match(doc.querySelector('[aria-pressed=true]')!.getAttribute('aria-label')!, /14일/)
 })
 
-test('월간, 미니 달력, 할 일 마감, 하단 오늘 표시가 새로고침 없이 함께 바뀐다', async () => {
+test('월간, 미니 달력, 할 일 마감이 새로고침 없이 함께 바뀐다', async () => {
   const list = { id: '1', title: '공부', color: 'primary' }
   const task = { id: '1', title: '복습', listId: list.id, dueDate: selectedDate, subtasks: [], spoons: 1 }
   await render(h(month, props), h(sidebar, { ...props, activeSection: 'calendar', tasks: [], taskLists: [],
     categories: [], members: [], activeMembers: {}, activeCalendars: {} }),
-  h(tasks, { tasks: [task], taskLists: [list], activeListFilter: 'all' }), h(dock, { ...props, summary }))
+  h(tasks, { tasks: [task], taskLists: [list], activeListFilter: 'all' }))
   assert.equal(current().length, 2)
   assert.ok(current().every(label => label?.includes('14일')))
   assert.match(doc.body.textContent, /D-DAY/)
@@ -91,10 +90,9 @@ test('산책은 선택한 날 15:30에만 제안하고 시간 경과, 겹침, �
   mock.timers.setTime(Date.parse('2026-12-14T15:29:59+09:00'))
   let accepted = 0
   const p = { ...props, onAcceptSuggestedWalk: () => { accepted++ } }
-  await render(h(week, p), h(dock, { ...p, summary }))
+  await render(h(week, p))
   assert.match(walk()!.title, /14일 \(월\)/)
   assert.equal((walk()!.parentElement as HTMLElement).style.top, '570px')
-  assert.match(doc.body.textContent, /회복 미션/)
   await act(async () => { walk()!.click() })
   assert.equal(accepted, 1)
   await act(async () => mock.timers.tick(1000))
@@ -122,11 +120,21 @@ test('23시부터 다음 날 00시까지인 일정은 종료일에 중복되지 
   assert.doesNotMatch(doc.body.textContent, /야간 복습/)
 })
 
-test('산책이 있는 날에도 회복 미션을 열 수 있다', async () => {
+test('산책이 있는 날에도 왼쪽 메뉴의 회복 미션 버튼을 열 수 있다', async () => {
   let opened = false
-  const tomorrow = { ...props, onQuickAddRecovery: () => { opened = true }, selectedDate: '2026-12-15', walkAdded: true }
-  await render(h(sidebar, { ...tomorrow, activeSection: 'calendar', tasks: [], taskLists: [],
-    categories: [], members: [], activeMembers: {}, activeCalendars: {} }), h(dock, { ...tomorrow, summary }))
+  const tomorrow = { ...props, selectedDate: '2026-12-15', walkAdded: true }
+  const sidebarOptions = {
+    activeSection: 'calendar', selectedDate: tomorrow.selectedDate, activeCalendars: {}, onToggleCalendar() {},
+    activeMembers: {}, onToggleMember() {}, onResetMembers() {}, tasks: [], taskLists: [],
+    activeListFilter: 'all', onChangeListFilter() {}, showHolidays: true, onToggleHolidays() {},
+    onHome() {}, onSelectDate() {}, events: [], onSelectEvent() {}, onCreateEvent() {}, onCreateTask() {}, onSelectTask() {},
+  }
+  await render(h(PlannerDesktopSidebar, {
+    activeSection: 'calendar', sidebarPinned: false, activeCalendars: {}, categories: [], activeListFilter: 'all',
+    onChangeListFilter() {}, onToggleCalendar() {}, onOpenCreate() {}, onOpenSearch() {}, onOpenRecovery() { opened = true },
+    sidebarOptions, onHome() {}, onSelectDate() {}, events: [], onSelectEvent() {}, onCreateEvent() {}, onCreateTask() {},
+    onSelectTask() {}, teamName: null, onChangeScope() {}, onOpenPanel() {},
+  }))
   assert.equal(doc.querySelector('.planner-sidebar-content article'), null)
   doc.querySelector<HTMLElement>('button[aria-label="회복 미션"]')!.click()
   assert.ok(opened)
@@ -161,10 +169,10 @@ for (const [name, view] of [['주간', week], ['일간', day]] as const) {
 
 test('회복 미션은 연속 중복 없이 돌고 저장 실패 시 같은 점수로 재시도한다', async t => {
   t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([0]))
-  const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
+  const { default: RecoveryMission } = await vite.ssrLoadModule('/src/RecoveryMission.tsx')
   const saved: number[] = []
   let closed = false
-  await render(h(Roulette, { date: selectedDate, onClose: () => { closed = true },
+  await render(h(RecoveryMission, { date: selectedDate, onDone: () => { closed = true },
     onAdd: async (_title: string, score: number) => { saved.push(score); return saved.length > 1 } }))
   const click = async (label: string) => {
     const button = [...doc.querySelectorAll('button')].find(el => el.textContent === label)!
@@ -187,9 +195,9 @@ test('회복 미션은 연속 중복 없이 돌고 저장 실패 시 같은 점�
 test('회복 미션은 두 와일드카드를 유지하고 딜러의 선택에서 고른 활동만 저장한다', async t => {
   const draws = [4, 4, 9, 0, 0]
   t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([draws.shift()!]))
-  const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
+  const { default: RecoveryMission } = await vite.ssrLoadModule('/src/RecoveryMission.tsx')
   const saved: unknown[] = []
-  await render(h(Roulette, { date: selectedDate, onClose() {},
+  await render(h(RecoveryMission, { date: selectedDate,
     onAdd: async (...args: unknown[]) => { saved.push(args); return true } }))
   const sector = (icon: string) => [...doc.querySelectorAll<HTMLElement>('.material-symbols-outlined')]
     .find(el => el.textContent === icon)!.parentElement!
@@ -223,10 +231,10 @@ test('회복 미션은 두 와일드카드를 유지하고 딜러의 선택에�
 })
 
 test('모바일 동작 줄이기에서도 회복 미션은 추첨 후에만 결과를 표시한다', async t => {
-  const { default: Roulette } = await vite.ssrLoadModule('/src/RecoveryRoulette.tsx')
+  const { default: RecoveryMission } = await vite.ssrLoadModule('/src/RecoveryMission.tsx')
   t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([0]))
   t.mock.method(win, 'matchMedia', () => ({ matches: true }))
-  await render(h(Roulette, { date: selectedDate, onClose() {}, onAdd: async () => true }))
+  await render(h(RecoveryMission, { date: selectedDate, onAdd: async () => true }))
   const spin = [...doc.querySelectorAll('button')].find(el => el.textContent === '돌리기')!
   await act(async () => spin.click())
   assert.ok(spin.disabled)

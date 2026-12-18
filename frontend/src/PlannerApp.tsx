@@ -22,7 +22,6 @@ import { vocaLink } from './vocaLogin'
 import { newRequestId } from './requestIds'
 import { CalendarTools } from './review/CalendarTools'
 import { confirmDialog } from './ui/confirmDialog'
-import { BottomCapacityDock } from './ui/components/BottomCapacityDock'
 import { KokedamaTopButton } from './ui/components/KokedamaTopButton'
 import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
@@ -189,7 +188,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     modalDefaultDate, modalDefaultHour, modalDefaultTitle,
     editingTask, modalDefaultListId, modalDefaultTaskTitle,
     beginCreateEvent, beginEditEvent, beginCreateTask, beginEditTask,
-    recoveryOpen, setRecoveryOpen,
   } = usePlannerDialogs({ openOverlay })
 
   const {
@@ -251,19 +249,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     rightPanelOpen, fromSearch, selectedEventId, weekDates, dailyCapacity, tasks,
   })
 
+  const recoveryAvailable = tasksReady && !missingTaskStore
   const {
     busy, openCreateModal, openEditModal, handlePickLabel, handleSaveEvent, handleDeleteEvent,
-    quickAddRecovery, openRecovery, handleAddRestBuffer,
+    quickAddRecovery, handleAddRestBuffer,
   } = usePlannerEvents({
     me, scope, selectedDate, isDesktop, timeZone, personal, events, choices,
     dayLabelId, hasWalk, walkDate,
     dialogs: {
       editingSeries, editingRevision, duplicateFrom, beginCreateEvent, beginEditEvent, askScope,
     },
-    recoveryAvailable: tasksReady && !missingTaskStore,
     rememberLabel,
     showToast: setToastMessage,
-    reloadAfterChange, setLoadError, setSelectedEventId, setDesktopPanelOpen, setRecoveryOpen,
+    reloadAfterChange, setLoadError, setSelectedEventId, setDesktopPanelOpen,
     openPanel, closePanel, showSavedEvent,
   })
 
@@ -397,7 +395,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     reloadHome()
   }
 
-  const monthCalendar = activeSection === 'calendar' && viewMode === 'month'
   function jumpDate(iso: string) {
     if (iso < '1900-01-01' || iso > '2999-12-31') {
       setToastMessage(tr('1900년부터 2999년까지 이동할 수 있어요.'))
@@ -538,13 +535,28 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openEditTaskModal(task)
   }
 
-  const openFeaturePanel = (panel: NonNullable<FeaturePanel>) => {
+  const [recommendRecovery, setRecommendRecovery] = useState(false)
+  const openFeaturePanel = (panel: NonNullable<FeaturePanel>, options?: { recovery?: boolean }) => {
+    if (panel === 'recommend') setRecommendRecovery(Boolean(options?.recovery))
     if (panel === 'settings' || panel === 'recommend' || panel === 'goals') {
       panelOpener.current = panel === 'goals' && (drawerOpen || document.activeElement === document.body)
         ? menuButton.current : document.activeElement as HTMLElement | null
     }
     openPanel(panel)
   }
+  const openRecovery = () => {
+    if (!recoveryAvailable) {
+      setToastMessage(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
+      return
+    }
+    openFeaturePanel('recommend', { recovery: true })
+  }
+  const addRecoveryTask = (title: string, spoons: number) => createTask({
+    id: `task-${newRequestId()}`,
+    listId: taskLists.find(list => list.color === 'tertiary')?.id ?? taskLists[0]?.id ?? 'list-care',
+    title, spoons, dueDate: selectedDate, layer: 'recovery', notes: '',
+    completed: false, starred: false, subtasks: [], createdAt: Date.now(),
+  })
 
   // '돌아가기'는 바로 앞 화면으로 가지만, 상점의 캘린더 아이콘은 이끼풀과 상점을 오간 뒤에도 바로 캘린더로 가요.
   const openCalendar = () => {
@@ -927,32 +939,20 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
 
           <div id="planner-undo-slot" className="shrink-0" />
-          <div className={activeSection === 'calendar' ? `calendar-dock shrink-0 flex items-center gap-2 px-2 py-2 md:px-4 md:py-1 ${monthCalendar ? 'max-md:contents md:absolute md:inset-x-0 md:bottom-0 md:z-20 md:pointer-events-none md:bg-transparent' : ''}` : ''}>
-            {activeSection === 'calendar' && (
-              <div className={monthCalendar ? 'max-md:fixed max-md:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-md:right-[calc(5rem+env(safe-area-inset-right))] max-md:z-20 md:contents' : 'contents'}>
-                <BottomCapacityDock
-                  compact={monthCalendar}
-                  selectedDate={selectedDate}
-                  summary={selectedDaySummary}
-                  dailyCapacity={dailyCapacity}
-                  onQuickAddRecovery={openRecovery}
-                />
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}
-              aria-label={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
-              className={`md:hidden shrink-0 w-12 h-12 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-lg hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover active:scale-95 transition-transform flex items-center justify-center ${
-                monthCalendar ? 'fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20'
-                  : activeSection === 'tasks' ? 'fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1.25rem+env(safe-area-inset-bottom))] z-20' : ''
-              }`}
-            >
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-                {activeSection === 'tasks' ? 'add_task' : 'add'}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}
+            aria-label={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
+            className={`md:hidden fixed right-[calc(1rem+env(safe-area-inset-right))] z-20 shrink-0 w-12 h-12 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-lg hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover active:scale-95 transition-transform flex items-center justify-center ${
+              activeSection === 'tasks'
+                ? 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))]'
+                : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
+            }`}
+          >
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+              {activeSection === 'tasks' ? 'add_task' : 'add'}
+            </span>
+          </button>
         </main>
 
         {activeSection === 'calendar' && (
@@ -1128,17 +1128,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           onLogout: handleLogout,
           vocaUrl: vocaLink,
         }}
-        recoveryOpen={recoveryOpen}
-        recovery={{
-          date: selectedDate,
-          onClose: () => setRecoveryOpen(false),
-          onAdd: (title, spoons) => createTask({
-            id: `task-${newRequestId()}`,
-            listId: taskLists.find(list => list.color === 'tertiary')?.id ?? taskLists[0]?.id ?? 'list-care',
-            title, spoons, dueDate: selectedDate, layer: 'recovery', notes: '',
-            completed: false, starred: false, subtasks: [], createdAt: Date.now(),
-          }),
-        }}
       />
 
       <PlannerFeaturePanels
@@ -1165,6 +1154,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onOpenFeature={openFeaturePanel}
         onOpenCalendar={openCalendar}
         onSpoonsChange={setSpoonStatus}
+        recovery={{ date: selectedDate, onAdd: addRecoveryTask }}
+        recommendInitialTab={recommendRecovery ? 'recovery' : null}
       />
 
       {reauth && <Suspense fallback={null}>

@@ -533,16 +533,12 @@ test('데스크톱 사이드 메뉴는 한 열로 쌓고 글자 크기를 줄이
   assert.ok(nav.classList.contains('md:gap-0.5'))
 })
 
-test('월간 달력 아래 회복 미션 바는 달력 위에 투명하게 겹치고 칸 클릭을 막지 않는다', async () => {
+test('달력 아래에 회복 미션 하단 바를 두지 않는다', async () => {
   await render(1280)
-  const dock = find('main .calendar-dock')
-  assert.ok(dock.className.includes('md:absolute'))
-  assert.ok(dock.className.includes('md:bg-transparent'))
-  assert.ok(dock.className.includes('md:pointer-events-none'))
-  const mission = find('main .calendar-dock button[aria-label="회복 미션"]')
-  assert.ok(mission.className.includes('pointer-events-auto'))
-  assert.ok(mission.querySelector('svg'))
-  assert.equal(mission.querySelector('.material-symbols-outlined'), null)
+  assert.equal(doc.querySelector('main .calendar-dock'), null)
+  assert.equal(doc.querySelector('main button[aria-label="회복 미션"]'), null)
+  const add = find('main button[aria-label="새 일정"]')
+  assert.ok(add.className.includes('fixed'))
 })
 
 test('휴대폰 할 일 필터는 설정에서 선택하고 할 일 화면으로 돌아온다', async () => {

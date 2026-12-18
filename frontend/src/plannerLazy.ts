@@ -9,7 +9,6 @@ export const ScheduleView = lazy(() => import('./ui/components/AgendaView').then
 export const WeekTimeGrid = lazy(() => import('./ui/components/WeekTimeGrid').then(m => ({ default: m.WeekTimeGrid })))
 export const GoalsPage = lazy(() => import('./GoalsPage'))
 export const InterviewPage = lazy(() => import('./InterviewPage'))
-export const RecoveryRoulette = lazy(() => import('./RecoveryRoulette'))
 export const RecommendPage = lazy(() => import('./RecommendPage'))
 export const SettingsPage = lazy(() => import('./SettingsPage'))
 export const TeamPage = lazy(() => import('./TeamPage'))

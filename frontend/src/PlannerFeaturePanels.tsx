@@ -41,17 +41,22 @@ type Props = {
   onOpenFeature: (panel: 'kokedama' | 'shop') => void // 상점과 이끼풀 화면이 서로를 열 때
   onOpenCalendar: () => void // 상점의 캘린더 아이콘
   onSpoonsChange: (spoons: SpoonStatus) => void // 상점에서 스푼을 쓰면 달력 옆 스푼 현황도 바꿔요
+  recovery: {
+    date: string
+    onAdd: (title: string, spoons: number) => Promise<boolean>
+  }
+  recommendInitialTab: 'recovery' | null
 }
 
 export function PlannerFeaturePanels({
   featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
   onClose, onTeamAddEvent, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
-  onOpenFeature, onOpenCalendar, onSpoonsChange,
+  onOpenFeature, onOpenCalendar, onSpoonsChange, recovery, recommendInitialTab,
 }: Props) {
   if (featurePanel === 'recommend') {
     return (
       <ErrorBoundary scope="recommend" resetKey={featurePanel} overlay>
-        <RouletteDialog onClose={onClose} />
+        <RouletteDialog onClose={onClose} recovery={recovery} initialTab={recommendInitialTab} />
       </ErrorBoundary>
     )
   }
@@ -104,7 +109,14 @@ export function PlannerFeaturePanels({
   )
 }
 
-function RouletteDialog({ onClose }: { onClose: () => void }) {
+function RouletteDialog({ onClose, recovery, initialTab }: {
+  onClose: () => void
+  recovery: {
+    date: string
+    onAdd: (title: string, spoons: number) => Promise<boolean>
+  }
+  initialTab: 'recovery' | null
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
 
@@ -139,7 +151,7 @@ function RouletteDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="feature-shell-inner">
         <Suspense fallback={<LoadingScreen />}>
-          <RecommendPage />
+          <RecommendPage date={recovery.date} onAdd={recovery.onAdd} onClose={onClose} initialTab={initialTab} />
         </Suspense>
         <button ref={closeButton} type="button" className="feature-close" aria-label={tr('닫기')} onClick={onClose}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

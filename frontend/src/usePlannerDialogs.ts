@@ -20,7 +20,6 @@ export function usePlannerDialogs({ openOverlay }: Options) {
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null)
   const [modalDefaultListId, setModalDefaultListId] = useState<string>(SEED_TASK_LISTS[0].id)
   const [modalDefaultTaskTitle, setModalDefaultTaskTitle] = useState('')
-  const [recoveryOpen, setRecoveryOpen] = useState(false)
 
   function askScope(view: SeriesView, deleting: boolean, notice?: string) {
     return new Promise<OccurrenceScope | null>(resolve => {
@@ -70,6 +69,5 @@ export function usePlannerDialogs({ openOverlay }: Options) {
     modalDefaultDate, modalDefaultHour, modalDefaultTitle,
     editingTask, modalDefaultListId, modalDefaultTaskTitle,
     beginCreateEvent, beginEditEvent, beginCreateTask, beginEditTask,
-    recoveryOpen, setRecoveryOpen,
   }
 }

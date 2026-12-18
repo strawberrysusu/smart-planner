@@ -38,14 +38,12 @@ type Options = {
   hasWalk: boolean
   walkDate: string
   dialogs: Dialogs
-  recoveryAvailable: boolean
   rememberLabel: (id: number) => void
   showToast: (message: string) => void
   reloadAfterChange: () => void
   setLoadError: (message: string) => void
   setSelectedEventId: (id: string | null, fromSearch?: boolean) => void
   setDesktopPanelOpen: (open: boolean) => void
-  setRecoveryOpen: (open: boolean) => void
   openPanel: (panel: 'event' | 'inspector') => void
   closePanel: (panel: 'inspector') => void
   showSavedEvent: (date: string, mobile: boolean) => void
@@ -53,8 +51,8 @@ type Options = {
 
 export function usePlannerEvents({
   me, scope, selectedDate, isDesktop, timeZone, personal, events, choices, dayLabelId,
-  hasWalk, walkDate, dialogs, recoveryAvailable, rememberLabel, showToast, reloadAfterChange, setLoadError,
-  setSelectedEventId, setDesktopPanelOpen, setRecoveryOpen, openPanel, closePanel, showSavedEvent,
+  hasWalk, walkDate, dialogs, rememberLabel, showToast, reloadAfterChange, setLoadError,
+  setSelectedEventId, setDesktopPanelOpen, openPanel, closePanel, showSavedEvent,
 }: Options) {
   const {
     editingSeries, editingRevision, duplicateFrom, beginCreateEvent, beginEditEvent, askScope,
@@ -291,14 +289,6 @@ export function usePlannerEvents({
     await reloadAfterChange()
   }
 
-  function openRecovery() {
-    if (!recoveryAvailable) {
-      showToast(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
-      return
-    }
-    setRecoveryOpen(true)
-  }
-
   async function handleAddRestBuffer(targetEvent: CalendarEvent) {
     if (scope === 'team' && myScheduleIdFromEvent(targetEvent.id) === null) {
       showToast(tr('휴식 버퍼는 내 일정에만 붙일 수 있어요.'))
@@ -326,6 +316,6 @@ export function usePlannerEvents({
 
   return {
     busy, openCreateModal, openEditModal, handlePickLabel, handleSaveEvent, handleDeleteEvent,
-    quickAddRecovery, openRecovery, handleAddRestBuffer,
+    quickAddRecovery, handleAddRestBuffer,
   }
 }

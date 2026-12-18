@@ -51,7 +51,7 @@ const [email, setEmail] = useState('')
 | 검색, 반복, 휴지통, 팀 약속, 파일 | [SearchModal](src/ui/components/SearchModal.tsx) · [CalendarTools](src/review/CalendarTools.tsx) | [기능별 요청 경로](../docs/explain/04-calendar-team.md)에서 궁금한 도구를 골라요. |
 | 팀에 가입하고 공유 범위 확인 | [TeamPage](src/TeamPage.tsx) | [/api/teams를 받는 코드](../src/main/java/com/planner/team/TeamController.java)와 [팀 약속 패널](src/review/TeamToolsPanel.tsx)을 비교해요. |
 | 할 일 추가와 완료 체크 | [TaskModal](src/ui/components/TaskModal.tsx) · [TasksView](src/ui/components/TasksView.tsx) | `handleSaveTask`가 바꾼 값을 [plannerStorage.ts](src/plannerStorage.ts)의 `save`까지 따라가요. |
-| 프로필과 하루 기준량 | [ProfileModal](src/ui/components/ProfileModal.tsx) · [하단 표시](src/ui/components/BottomCapacityDock.tsx) | [calendarUtils](src/ui/utils/calendarUtils.ts)의 계산과 화면에 표시한 결과를 비교해요. |
+| 프로필과 하루 기준량 | [ProfileModal](src/ui/components/ProfileModal.tsx) · [회복 미션](src/RecoveryMission.tsx) | [calendarUtils](src/ui/utils/calendarUtils.ts)의 계산과 화면에 표시한 결과를 비교해요. |
 | 알림과 읽음 표시 | [NotificationBell](src/NotificationBell.tsx) · [추가 알림](src/review/RemindersPanel.tsx) | [알림 수업](../docs/explain/05-notifications.md)에서 1시간 전과 10분 전을 비교해요. |
 | 설정, 언어, 비밀번호, 라벨 | [SettingsPage](src/SettingsPage.tsx) · [CalendarPreferences](src/CalendarPreferences.tsx) · [settingsI18n](src/settingsI18n.ts) · [LabelSettings](src/LabelSettings.tsx) | [설정 수업](../docs/explain/06-settings.md)에서 닉네임 변경을 따라가고, 언어·달력·알림 선택은 [settingsPreferences.ts](src/settingsPreferences.ts)에서 봐요. |
 | 추천 룰렛 | [RecommendPage](src/RecommendPage.tsx) · [roulette.ts](src/roulette.ts) | [추천 수업](../docs/explain/09-recommend.md)에서 추첨과 달력 저장을 구분해요. |
