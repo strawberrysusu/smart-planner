@@ -1,3 +1,4 @@
+import { energyDisplay, type EnergyFor } from '../../garden/energyDisplay';
 import { minuteClock, slicesForDay } from '../utils/eventDay';
 import React from 'react';
 import { getCalendarDay, dateToneClass } from '../../holidayStore';
@@ -11,7 +12,7 @@ import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
 import { useCalendarToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
-import { recoveryTasksForDay, calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getWeekdayLabels, weekdayClass, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
+import { recoveryTasksForDay, calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getWeekdayLabels, weekdayClass, getPrimaryMemberConfig, parseIsoDate } from '../utils/calendarUtils';
 import { lunarDisplay } from '../../lunarCalendar';
 import { tr } from '../../i18n';
 
@@ -23,6 +24,7 @@ interface MonthViewProps {
   tasks?: TaskItem[];
   onEditTask?: (task: TaskItem) => void;
   showHolidays?: boolean;
+  energyFor?: EnergyFor;
   dailyCapacity: number;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
@@ -43,6 +45,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   tasks = [],
   onEditTask,
   showHolidays = true,
+  energyFor,
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
@@ -137,15 +140,12 @@ export const MonthView: React.FC<MonthViewProps> = ({
               const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length + recovery.length - visibleTasks.length;
               const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개의 일정이 있습니다', hidden);
               const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
-              const tone = getSpoonMeterTone(summary, dailyCapacity);
-              const balance = summary.drain - summary.recovery;
+              const { net: balance, limit, bar } = energyDisplay(summary, dailyCapacity, energyFor?.(cell.iso));
               const load = formatSpoonCount(balance);
               const meter = (
                 <div className="month-load" role="img"
-                  aria-label={balance < 0 ? tr('{0} 스푼', load) : tr('{0} / {1} 스푼', load, dailyCapacity)}>
-                  <div className="month-load-track">
-                    <div className={tone.barGradientClass} style={{ width: `${summary.percent}%` }} />
-                  </div>
+                  aria-label={balance < 0 ? tr('{0} 이슬', load) : tr('{0} / {1} 이슬', load, limit)}>
+                  <div className="month-load-track">{bar}</div>
                 </div>
               );
 

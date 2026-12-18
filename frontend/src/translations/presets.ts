@@ -243,13 +243,13 @@ export const PRESETS: Record<string, Translation> = {
   '워크스페이스 리프레시': ['Workspace refresh', 'ワークスペースのリフレッシュ'],
   '혼자 쓰기': ['Use alone', '一人で使う'],
   '팀과 같이 쓰기': ['Use with a team', 'チームで使う'],
-  '온보딩 스푼 안내 문구 최종 정리': ['Finalize the onboarding spoon copy', 'オンボーディングのスプーン案内文を仕上げる'],
+  '온보딩 이슬 안내 문구 최종 정리': ['Finalize the onboarding Dewdrop copy', 'オンボーディングのしずく案内文を仕上げる'],
   '신규 팀원이 업무 페이스 조절 개념을 바로 이해할 수 있도록 소개 문구를 두 줄로 압축합니다.': [
     'Trim the intro to two lines so new teammates grasp work pacing right away.',
     '新しいメンバーが仕事のペース配分をすぐ理解できるよう、紹介文を2行にまとめます。',
   ],
   '소개 문구 두 줄로 다듬기': ['Trim the intro to two lines', '紹介文を2行に整える'],
-  '예시 스푼 수치 통일하기': ['Make the sample spoon numbers consistent', '例のスプーン数をそろえる'],
+  '예시 이슬 수치 통일하기': ['Make the sample Dewdrop numbers consistent', '例のしずく数をそろえる'],
   '4분기 고객사 제안서 & 데모 환경 준비': ['Prepare the Q4 client proposal & demo', '第4四半期の顧客提案書とデモ環境の準備'],
   '공유 드라이브에 최신 KPI 슬라이드와 데모 시나리오 스크립트를 업로드하세요.': [
     'Upload the latest KPI slides and demo script to the shared drive.',

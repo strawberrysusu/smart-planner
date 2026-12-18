@@ -479,7 +479,7 @@ export interface SpoonMeterTone {
   badgeClass: string;
 }
 
-export function getSpoonMeterTone(summary: DaySpoonSummary, dailyCapacity: number): SpoonMeterTone {
+export function getSpoonMeterTone(summary: DaySpoonSummary, dailyCapacity: number, range?: { low: number; high: number }): SpoonMeterTone {
   if (summary.isRestOnly || summary.netLoad === 0) {
     return {
       zone: 'encouraging',
@@ -492,7 +492,7 @@ export function getSpoonMeterTone(summary: DaySpoonSummary, dailyCapacity: numbe
 
   const ratio = summary.netLoad / Math.max(1, dailyCapacity);
 
-  if (ratio < 0.35) {
+  if (range ? summary.netLoad < range.low : ratio < 0.35) {
     return {
       zone: 'encouraging',
       label: tr('가벼운 페이스'),
@@ -502,7 +502,7 @@ export function getSpoonMeterTone(summary: DaySpoonSummary, dailyCapacity: numbe
     };
   }
 
-  if (ratio <= 0.75) {
+  if (range ? summary.netLoad <= range.high : ratio <= 0.75) {
     return {
       zone: 'balanced',
       label: tr('균형 잡힌 페이스'),

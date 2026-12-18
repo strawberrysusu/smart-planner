@@ -181,7 +181,7 @@ test('회복 룰렛은 연속 중복 없이 돌고 저장 실패 시 같은 점�
   assert.equal(saved.length, 0)
   await click('할 일 추가')
   assert.ok(!closed && saved[0] < 0)
-  assert.ok(doc.body.textContent.includes(saved[0] + ' 스푼'))
+  assert.ok(doc.body.textContent.includes(saved[0] + ' 이슬'))
   await click('할 일 추가')
   assert.ok(closed)
   assert.equal(saved[0], saved[1])
@@ -209,7 +209,7 @@ test('회복 룰렛은 두 와일드카드를 유지하고 딜러의 선택에�
     await spin()
     assert.equal((rotation(nothing.parentElement!) + rotation(nothing)) % 360, 0)
     assert.match(doc.body.textContent, /휴대폰을 뒤집어 놓고 15분/)
-    assert.match(doc.body.textContent, /-1 스푼/)
+    assert.match(doc.body.textContent, /-1 이슬/)
   }
   await spin()
   assert.match(doc.body.textContent, /딜러의 선택/)

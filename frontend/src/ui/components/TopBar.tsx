@@ -46,6 +46,7 @@ interface TopBarProps {
   onToggleMember: (memberId: MemberId) => void;
   members?: MemberConfig[];
   profileInitial?: string;
+  gardenSlot?: React.ReactNode;
   notificationSlot?: React.ReactNode;
 }
 
@@ -87,6 +88,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleMember,
   members = MEMBER_CONFIGS,
   profileInitial = tr('나'),
+  gardenSlot,
   notificationSlot,
 }) => {
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
@@ -154,8 +156,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             }}
             aria-haspopup="dialog"
             aria-expanded={spoonMenuOpen}
-            aria-label={tr('주간 에너지 스푼 {0} / {1} 스푼, 상세 안내 열기', formattedLoad, weeklyCapacity)}
-            title={tr('{0} · 클릭하여 스푼 가이드 보기', weeklyStatusText)}
+            aria-label={tr('주간 에너지 {0} / {1} 이슬, 상세 안내 열기', formattedLoad, weeklyCapacity)}
+            title={tr('{0} · 클릭하여 이슬 가이드 보기', weeklyStatusText)}
             className={`inline-flex items-center gap-1 md:gap-1.5 lg:gap-gutter-xs px-2.5 md:px-3 py-1 rounded-full border transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
               spoonMenuOpen
                 ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink shadow-xs'
@@ -174,7 +176,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </span>
             <span className="font-mono text-mono-sm tabular-nums">
               <span className="lg:hidden">{formattedLoad}/{weeklyCapacity}</span>
-              <span className="hidden lg:inline">{tr('{0} / {1} 스푼', formattedLoad, weeklyCapacity)}</span>
+              <span className="hidden lg:inline">{tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}</span>
             </span>
             <span
               className={`hidden 2xl:inline font-body text-body-sm transition-colors duration-200 ${
@@ -197,7 +199,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <div
             role="dialog"
-            aria-label={tr('주간 에너지 스푼 안내 및 목표 가이드')}
+            aria-label={tr('주간 에너지 안내 및 목표 가이드')}
             aria-hidden={!spoonMenuOpen}
             className={`absolute right-0 mt-2 w-[330px] sm:w-[372px] max-w-[calc(100vw-24px)] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-4 z-50 flex flex-col gap-3.5 text-left origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               spoonMenuOpen
@@ -208,7 +210,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-label text-label-sm tracking-wider text-light-primary dark:text-dark-primary">
-                    {tr('주간 에너지 스푼 요약')}
+                    {tr('주간 에너지 요약')}
                   </p>
                   <div className="flex items-baseline gap-2 mt-0.5">
                     <span className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums">
@@ -277,7 +279,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     {tr('수치 의미')}
                   </span>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
-                    {trRich('일정과 할 일로 쌓이는 스트레스({0})에서 산책·휴식으로 해소한 수치({1})를 뺀 일별 순 부하를 합산해, 주간 기준({2} 스푼 × 5일 = {3})과 비교합니다.',
+                    {trRich('일정과 할 일로 쌓이는 스트레스({0})에서 산책·휴식으로 해소한 수치({1})를 뺀 일별 순 부하를 합산해, 주간 기준({2} 이슬 × 5일 = {3})과 비교합니다.',
                       <strong className="font-mono text-light-on-surface dark:text-dark-on-surface">+</strong>,
                       <strong className="font-mono text-light-tertiary dark:text-dark-tertiary">-</strong>,
                       dailyCapacity, weeklyCapacity)}
@@ -286,10 +288,10 @@ export const TopBar: React.FC<TopBarProps> = ({
 
                 <div className="pt-2 border-t border-light-outline-variant/50 dark:border-dark-outline-variant/50 flex flex-col gap-1">
                   <span className="font-title text-label-md text-light-on-surface dark:text-dark-on-surface">
-                    {tr('목표 대비 이상적인 범위 ({0} 스푼/일 설정)', dailyCapacity)}
+                    {tr('목표 대비 이상적인 범위 ({0} 이슬/일 설정)', dailyCapacity)}
                   </span>
                   <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant leading-relaxed">
-                    {trRich('주간 {0} 스푼(35~75%)을 유지하면 돌발 업무와 충분한 회복 여유를 함께 확보할 수 있습니다. {1}',
+                    {trRich('주간 {0} 이슬(35~75%)을 유지하면 돌발 업무와 충분한 회복 여유를 함께 확보할 수 있습니다. {1}',
                       <strong className="font-mono text-light-tertiary dark:text-dark-tertiary">{formattedIdealMin}~{formattedIdealMax}</strong>,
                       idealGuidance)}
                   </p>
@@ -298,7 +300,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
               <div className="flex items-center justify-between gap-2 pt-0.5">
                 <span className="font-mono text-[11px] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                  {tr('일일 목표: {0} 스푼 / 일', dailyCapacity)}
+                  {tr('일일 목표: {0} 이슬 / 일', dailyCapacity)}
                 </span>
                 <button
                   type="button"
@@ -312,7 +314,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                     tune
                   </span>
-                  <span>{tr('목표 스푼 설정 변경')}</span>
+                  <span>{tr('목표 이슬 설정 변경')}</span>
                 </button>
               </div>
             </div>
@@ -524,8 +526,8 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       <span
         role="img"
-        aria-label={tr('{0} / {1} 스푼', formattedLoad, weeklyCapacity)}
-        className="md:hidden inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[360px]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
+        aria-label={tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}
+        className="md:hidden max-[420px]:hidden inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[360px]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
       >
         <span aria-hidden="true" className="max-[360px]:hidden material-symbols-outlined material-symbols-filled text-[14px] text-light-tertiary dark:text-dark-tertiary">bolt</span>
         {formattedLoad} / {weeklyCapacity}
@@ -553,6 +555,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </button>
 
+        {gardenSlot}
         {notificationSlot && (
           <div className="hidden md:contents">
             <span className="topbar-bell relative inline-flex shrink-0">{notificationSlot}</span>

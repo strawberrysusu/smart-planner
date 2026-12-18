@@ -1,3 +1,9 @@
+import { useCalendarToday } from './ui/components/useSeoulClock'
+import { useGardenAccount } from './garden/useGardenAccount'
+import { resizeRange, recordFor } from './garden/garden'
+import { useGardenSettlement } from './garden/useGarden'
+import { GardenDock } from './garden/GardenDock'
+import { calculateDaySpoons } from './ui/utils/calendarUtils'
 import { PhotoContext, photoStore } from './calendarPhoto'
 import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { updatePreference } from './settingsPreferences'
@@ -177,6 +183,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     todayIso, walkAdded,
   } = usePlannerPreferences(initial, selectedDate)
   const { language, timeZone } = preferences
+  const today = useCalendarToday()
+  const account = useGardenAccount(me.id, today, initial.garden, initial.dailyCapacity, setDailyCapacity, !!store, onlineRetryKey)
+  const { garden, sync } = account
+  const changeCapacity = (limit: number) => {
+    if (!account.ready) {
+      if (!store) setDailyCapacity(limit)
+      return
+    }
+    void sync({kind:'settings',limit,...resizeRange(garden,limit)})
+  }
 
   const {
     editingRevision, editingSeries, scopePrompt, askScope,
@@ -191,7 +207,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     saveError, localSavePending,
     pinnedMemo, memoStatus, onSavePinnedMemo, onRetryMemo,
     taskLists, tasks, seenTaskDeadlines, setSeenTaskDeadlines,
-    pendingTaskUpload, tasksReady, missingTaskStore,
+    pendingTaskUpload, tasksReady, tasksFromServer, missingTaskStore,
     activeListFilter, setActiveListFilter,
     shownTasks, shownTaskLists, taskCompletedCount,
     createTask, handleToggleTask, handleToggleStar, handleToggleSubtask,
@@ -200,7 +216,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   } = useLocalTasks({
     meId: me.id, initial, store, onlineRetryKey, todayIso, selectedDate, language, editingTask,
     preferences: {
-      walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList,
+      garden: initial.garden, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList,
     },
     recentLabelIds,
     panelOpen: activeSection === 'calendar' && rightPanelOpen && !selectedEventId,
@@ -214,6 +230,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     handleToggleCalendar, handleToggleMember, handleResetMembers,
   } = useCalendarFilters()
 
+  const retryGarden = useGardenSettlement(garden, sync, today, me.id, dailyCapacity, timeZone, tasks,
+    account.ready && tasksFromServer, onlineRetryKey)
   const month = selectedDate.slice(0, 7)
   const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
   const gridDates = useMemo(() => {
@@ -563,7 +581,22 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     selectCalendarDate(iso)
     openInspector()
   }
+  const energyFor = scope === 'personal' && (store || account.ready) ? (date: string) => {
+    const settled = recordFor(garden, date)
+    return {
+      range: settled ?? garden,
+      limit: settled?.limit ?? dailyCapacity,
+      load: settled?.load ?? calculateDaySpoons(events, date, dailyCapacity, tasks).netLoad,
+    }
+  } : undefined
+  const gardenProps = {
+    garden, update: sync, today, date: selectedDate, load: energyFor?.(selectedDate).load ?? 0,
+    limit: dailyCapacity, changeLimit: changeCapacity, language,
+    error: account.error, ready: account.ready && tasksFromServer,
+    retry: account.error ? () => void sync() : retryGarden,
+  }
   const calendarProps = {
+    energyFor,
     dayLabels: visibleDayLabels, showHolidays, selectedDate, events: filteredEvents, tasks: shownTasks, dailyCapacity,
     selectedEventId, onSelectEvent: handleSelectEventAndFocus,
     onOpenEventMenu: canOpenMenu ? openEventMenu : undefined,
@@ -693,6 +726,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         activeMembers={activeMembers}
         onToggleMember={handleToggleMember}
         members={members}
+        gardenSlot={<GardenDock {...gardenProps} iconOnly />}
         profileInitial={profileInitial}
         notificationSlot={notificationSlot?.({
           userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,
@@ -858,6 +892,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             {activeSection === 'calendar' && (
               <div className={monthCalendar ? 'max-md:fixed max-md:bottom-[calc(1rem+env(safe-area-inset-bottom))] max-md:right-[calc(5rem+env(safe-area-inset-right))] max-md:z-20 md:contents' : 'contents'}>
                 <BottomCapacityDock
+                  garden={energyFor && personal ? (
+                    <GardenDock {...gardenProps} />
+                  ) : undefined}
                   compact={monthCalendar}
                   selectedDate={selectedDate}
                   summary={selectedDaySummary}
@@ -893,6 +930,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             dayEvents={selectedDayEvents}
             tasks={shownTasks}
             onEditTask={openEditTaskModal}
+            energyFor={energyFor}
             daySummary={selectedDaySummary}
             dailyCapacity={dailyCapacity}
             event={isDesktop || rightPanelOpen ? selectedEvent : null}
@@ -1030,7 +1068,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         profileModal={{
           onClose: () => closePanel('profile'),
           dailyCapacity,
-          onChangeDailyCapacity: setDailyCapacity,
+          capacityPending: Boolean(store && (!account.ready || garden.next !== today)),
+          onChangeDailyCapacity: changeCapacity,
           isDark,
           onToggleTheme: toggleTheme,
           nickname: me.nickname,

@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 import { fileURLToPath } from 'node:url'
 import { pendingRequest } from '../src/requestIds.ts'
 
-test('서버 원본 기간과 미정 시각을 보존하고 기간 전체를 날짜별 스푼에 중복 합산하지 않는다', async () => {
+test('서버 원본 기간과 미정 시각을 보존하고 기간 전체를 날짜별 이슬에 중복 합산하지 않는다', async () => {
   const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), configFile: false,
     server: { middlewareMode: true, hmr: false, watch: null } })
   try {

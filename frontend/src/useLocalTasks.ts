@@ -19,6 +19,7 @@ import type { EnergyLayer, TaskItem, TaskList } from './ui/types/calendar'
 import { overdueForArchive } from './ui/utils/taskArchive'
 
 type TaskPreferences = {
+  garden?: LocalPlanner['garden']
   walkAdded: boolean
   dailyCapacity: number
   showHolidays: boolean
@@ -56,7 +57,7 @@ export function useLocalTasks({
   const missingTaskStore = !store && (!tasksFromServer || taskLists.length === 0)
 
   const {
-    walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList,
+    garden, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList,
   } = preferences
   const localPlanner = useMemo(() => ({
     tasks: tasksReady ? tasks : initial.tasks,
@@ -64,10 +65,10 @@ export function useLocalTasks({
     ...(pendingTaskUpload && { pendingTaskUpload }),
     recentLabelIds,
     ...(seenTaskDeadlines.length && { seenTaskDeadlines }),
-    walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
+    garden, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
     ...(hideCalendarList && { hideCalendarList }),
   }), [initial, tasksReady, taskLists, tasks, pendingTaskUpload, seenTaskDeadlines, recentLabelIds,
-    walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList])
+    garden, walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList])
 
   const { pinnedMemo, memoStatus, onSavePinnedMemo, onRetryMemo, save, saveFailure, localSavePending } =
     useMemoAutosave(store, localPlanner, panelOpen)
@@ -300,7 +301,7 @@ export function useLocalTasks({
     saveError, saveFailure, localSavePending,
     pinnedMemo, memoStatus, onSavePinnedMemo, onRetryMemo,
     taskLists, tasks, seenTaskDeadlines, setSeenTaskDeadlines,
-    pendingTaskUpload, tasksReady, missingTaskStore,
+    pendingTaskUpload, tasksReady, tasksFromServer, missingTaskStore,
     activeListFilter, setActiveListFilter,
     shownTasks, shownTaskLists, taskCompletedCount,
     persistTask, createTask, handleToggleTask, handleToggleStar, handleToggleSubtask,

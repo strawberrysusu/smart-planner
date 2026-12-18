@@ -1,3 +1,4 @@
+import { energyDisplay, type EnergyFor } from '../../garden/energyDisplay';
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { weekCards } from '../utils/weekCards';
 import './WeekTimeGrid.css';
@@ -14,7 +15,7 @@ import { calendarBands } from '../utils/calendarBands';
 import { suggestedWalk } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
@@ -27,6 +28,7 @@ interface WeekTimeGridProps {
   dayLabels?: DayLabel[];
   tasks?: TaskItem[];
   visibleLayers: Record<EnergyLayer, boolean>;
+  energyFor?: EnergyFor;
   dailyCapacity: number;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
@@ -47,6 +49,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   dayLabels,
   tasks = [],
   visibleLayers,
+  energyFor,
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
@@ -154,15 +157,14 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               const isToday = iso === today;
               const isSelected = iso === selectedDate;
               const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
-              const tone = getSpoonMeterTone(summary, dailyCapacity);
+              const { net: netStress, load, limit, tone, bar } = energyDisplay(summary, dailyCapacity, energyFor?.(iso));
 
-              const netStress = Math.round((summary.drain - summary.recovery) * 10) / 10;
               const spoonText =
                 netStress < 0
                   ? `-${formatSpoonCount(Math.abs(netStress))}`
-                  : formatSpoonCount(summary.netLoad);
+                  : formatSpoonCount(load);
 
-              const dateDescription = `${dateLabel} · ${tone.label} (${spoonText}/${dailyCapacity})`;
+              const dateDescription = `${dateLabel} · ${tone.label} (${spoonText}/${limit})`;
 
               return (
                 <button
@@ -212,12 +214,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   )}
 
                   <div className="week-meter w-full max-w-[68px] lg:max-w-[84px] flex items-center gap-1 lg:gap-1.5">
-                    <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-surface-enter ${tone.barGradientClass}`}
-                        style={{ width: `${summary.percent}%` }}
-                      />
-                    </div>
+                    <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high">{bar}</div>
                     <span className={`font-mono text-mono-sm tabular-nums ${tone.textClass}`}>
                       {spoonText}
                     </span>
@@ -331,7 +328,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   const colorClasses = getEventColorClasses(ev);
                   const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
                   const dailySpoons = spoonsForSlice(slice);
-                  const tooltip = tr('{0} · {1} · 이날 {2} 스푼', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
+                  const tooltip = tr('{0} · {1} · 이날 {2} 이슬', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
                   const openUpward = startMins >= 20 * 60;
                   const alignRight = idx >= weekDates.length - (shortRange ? 1 : 2);
 
@@ -418,7 +415,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-90 truncate shrink-0">
-                              {tr('{0} · {1} 스푼', minuteClock(slice.startMinute), formatSignedSpoons(dailySpoons))}
+                              {tr('{0} · {1} 이슬', minuteClock(slice.startMinute), formatSignedSpoons(dailySpoons))}
                             </span>
                           </>
                         )}
@@ -442,7 +439,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-95 truncate shrink-0">
-                              {tr('{0} 스푼', formatSignedSpoons(dailySpoons))}
+                              {tr('{0} 이슬', formatSignedSpoons(dailySpoons))}
                             </span>
                           </>
                         )}
@@ -481,7 +478,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   >
                     <button
                       type="button"
-                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
+                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 이슬)', formatMonthDay(selectedDate))}
                       onClick={(e) => {
                         e.stopPropagation();
                         onAcceptSuggestedWalk();

@@ -14,6 +14,7 @@ type RecallStore = {
 export const RecallContext = createContext<RecallStore | null>(null)
 
 export type LocalPlanner = {
+  garden?: import('./garden/garden.ts').Garden
   interviewRecall?: Recall
   tasks: TaskItem[]
   taskLists: TaskList[]

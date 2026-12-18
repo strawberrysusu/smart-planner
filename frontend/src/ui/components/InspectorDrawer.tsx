@@ -1,3 +1,4 @@
+import { energyDisplay, type EnergyFor } from '../../garden/energyDisplay';
 import { eventZone, storageZone } from '../utils/calendarTimeZone';
 
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
@@ -8,7 +9,7 @@ import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
 import { ScheduleSplit, type PinnedMemoProps } from './ScheduleSplit';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary, type TaskItem } from '../types/calendar';
-import { recoveryTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
+import { recoveryTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, safeMeetingUrl } from '../utils/calendarUtils';
 import { tr } from '../../i18n';
 
 export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEvent; readOnly?: boolean }) {
@@ -33,6 +34,7 @@ interface InspectorDrawerProps extends PinnedMemoProps {
   tasks?: TaskItem[];
   onEditTask?: (task: TaskItem) => void;
   daySummary: DaySpoonSummary;
+  energyFor?: EnergyFor;
   dailyCapacity: number;
   event: CalendarEvent | null;
   rightPanelOpen: boolean;
@@ -69,6 +71,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   tasks = [],
   onEditTask,
   daySummary,
+  energyFor,
   dailyCapacity,
   event,
   rightPanelOpen,
@@ -127,12 +130,12 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   const recovery = !readOnly && onEditTask ? recoveryTasksForDay(tasks, selectedDate) : [];
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
 
-  const tone = getSpoonMeterTone(daySummary, dailyCapacity);
-  const netStress = Math.round((daySummary.drain - daySummary.recovery) * 10) / 10;
+  const { net: netStress, load, limit, tone, bar } = energyDisplay(daySummary, dailyCapacity, energyFor?.(selectedDate));
+
   const compactSpoonLabel =
     netStress < 0
       ? `-${formatSpoonCount(Math.abs(netStress))}`
-      : `${formatSpoonCount(daySummary.netLoad)}`;
+      : `${formatSpoonCount(load)}`;
   const mobileSheetOpen = rightPanelOpen || Boolean(event);
 
   const handleCloseMobile = () => {
@@ -194,7 +197,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     const spoonString =
       displayEvent.isAllDay
         ? tr('{0} · 종일', calLabel)
-        : tr('{0} · {1} 스푼', calLabel, formatSignedSpoons(displayEvent.spoons));
+        : tr('{0} · {1} 이슬', calLabel, formatSignedSpoons(displayEvent.spoons));
 
     return (
       <div className="flex flex-col gap-gutter-md h-full min-h-0 overflow-y-auto">
@@ -347,10 +350,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
       <div className={`flex items-center gap-2 shrink-0 font-label text-label-sm ${tone.textClass}`}>
         <span>{tone.label}</span>
-        <div className="h-1 flex-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-          <div className={`h-full rounded-full ${tone.barGradientClass}`} style={{ width: `${daySummary.percent}%` }} />
-        </div>
-        <span className="font-mono tabular-nums">{compactSpoonLabel}{netStress >= 0 && `/${dailyCapacity}`}</span>
+        <div className="h-1 flex-1 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high">{bar}</div>
+        <span className="font-mono tabular-nums">{compactSpoonLabel}{netStress >= 0 && `/${limit}`}</span>
       </div>
 
       {!readOnly && onPickLabel && categories.length > 0 && (
@@ -402,7 +403,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             className="flex shrink-0 items-center gap-2 rounded-md p-3 text-left text-body-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">
             <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
             <span className="flex-1 min-w-0 break-words">{task.title}</span>
-            <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 스푼')}</span>
+            <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 이슬')}</span>
           </button>
         ))}
         {sortedDayEvents.length === 0 && recovery.length === 0 ? (
@@ -447,7 +448,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                       {ev.title}
                     </span>
                     <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                      {ev.isAllDay ? tr('종일') : tr('{0} · {1} 스푼', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}
+                      {ev.isAllDay ? tr('종일') : tr('{0} · {1} 이슬', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}
                     </span>
                   </span>
 

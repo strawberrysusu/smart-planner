@@ -85,7 +85,10 @@ public final class TestAccounts {
 
     public static MockHttpSession signUpAndLogin(MockMvc mvc, String email, String nickname) throws Exception {
         signUp(mvc, email, nickname);
+        return login(mvc, email);
+    }
 
+    public static MockHttpSession login(MockMvc mvc, String email) throws Exception {
         MvcResult login = mvc.perform(post("/api/auth/login")
                         .header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)

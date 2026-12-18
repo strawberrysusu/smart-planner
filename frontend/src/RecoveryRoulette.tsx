@@ -131,13 +131,13 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
               <button type="button" key={i} disabled={!!busy} aria-pressed={winner === i}
                 onClick={() => { setWinner(i); setFailed(false) }}
                 className="block w-full rounded-xl border border-light-outline-variant dark:border-dark-outline-variant p-2 aria-pressed:bg-light-tertiary-soft dark:aria-pressed:bg-dark-tertiary-soft aria-pressed:border-light-tertiary dark:aria-pressed:border-dark-tertiary">
-                {titleFor(breaks[i])} · {breaks[i][2]}{tr(' 스푼')}
+                {titleFor(breaks[i])} · {breaks[i][2]}{tr(' 이슬')}
               </button>
             ))}
           </div>
         )}
         {winner === nothing && busy !== 'spin' && <p className="text-sm">{tr('휴대폰을 뒤집어 놓고 15분 동안 아무것도 하지 마세요.')}</p>}
-        {!choices.length && item && busy !== 'spin' && <><strong>{title}</strong><p className="text-light-tertiary dark:text-dark-tertiary">{item[2]}{tr(' 스푼')}</p></>}
+        {!choices.length && item && busy !== 'spin' && <><strong>{title}</strong><p className="text-light-tertiary dark:text-dark-tertiary">{item[2]}{tr(' 이슬')}</p></>}
         {failed && <p role="alert">{tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')}</p>}
       </div>
       <div className="flex gap-2">

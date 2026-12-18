@@ -22,7 +22,7 @@ export const SEED_TASKS: TaskItem[] = [
   {
     id: 'task-1',
     listId: 'list-focus',
-    title: '온보딩 스푼 안내 문구 최종 정리',
+    title: '온보딩 이슬 안내 문구 최종 정리',
     notes: '신규 팀원이 업무 페이스 조절 개념을 바로 이해할 수 있도록 소개 문구를 두 줄로 압축합니다.',
     dueDate: '2026-12-09',
     layer: 'focus',
@@ -31,7 +31,7 @@ export const SEED_TASKS: TaskItem[] = [
     starred: true,
     subtasks: [
       { id: 'st-1', title: '소개 문구 두 줄로 다듬기', completed: true },
-      { id: 'st-2', title: '예시 스푼 수치 통일하기', completed: true },
+      { id: 'st-2', title: '예시 이슬 수치 통일하기', completed: true },
     ],
     createdAt: 1700000001,
   },

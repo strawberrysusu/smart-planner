@@ -1,3 +1,4 @@
+import { energyDisplay, type EnergyFor } from '../../garden/energyDisplay';
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { laneInsets, timeLanes } from '../utils/timeLanes';
 import React, { useEffect, useRef } from 'react';
@@ -10,7 +11,7 @@ import { CustomDayBadge } from './CustomDayBadge';
 import { suggestedWalk } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, formatSpoonCount, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, formatSpoonCount, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
@@ -22,6 +23,7 @@ interface MobileDayViewProps {
   dayLabels?: DayLabel[];
   tasks?: TaskItem[];
   visibleLayers: Record<EnergyLayer, boolean>;
+  energyFor?: EnergyFor;
   dailyCapacity: number;
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
@@ -41,6 +43,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   dayLabels,
   tasks = [],
   visibleLayers,
+  energyFor,
   dailyCapacity,
   selectedEventId,
   onSelectEvent,
@@ -79,7 +82,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const selectedHoliday = day.holiday;
   const lunar = showLunar ? lunarDateFor(selectedDate) : null;
   const summary = calculateDaySpoons(events, selectedDate, dailyCapacity, tasks);
-  const tone = getSpoonMeterTone(summary, dailyCapacity);
+  const { load, limit, tone, bar } = energyDisplay(summary, dailyCapacity, energyFor?.(selectedDate));
   const dateLabel = [formatFullDate(selectedDate), lunar?.fullLabel, selectedHoliday, tone.label].filter(Boolean).join(' · ');
   const badge = customLabelsByDate(visibleEvents, dayLabels).get(selectedDate);
 
@@ -104,10 +107,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {lunar && <span title={lunar.fullLabel} className="text-xs">음 {lunar.label}</span>}
           </button>
           <div className="flex items-center gap-2" title={tone.label}>
-            <div className="w-16 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">
-              <div className={`h-full rounded-full ${tone.barGradientClass}`} style={{ width: `${summary.percent}%` }} />
-            </div>
-            <span className="font-mono text-mono-sm tabular-nums">{formatSpoonCount(summary.netLoad)} / {dailyCapacity}</span>
+            <div className="w-16 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high">{bar}</div>
+            <span className="font-mono text-mono-sm tabular-nums">{formatSpoonCount(load)} / {limit}</span>
           </div>
         </div>
         {badge && (
@@ -201,7 +202,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               const colorClasses = getEventColorClasses(ev);
               const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
               const dailySpoons = spoonsForSlice(slice);
-              const tooltip = tr('{0} · {1} · 이날 {2} 스푼', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
+              const tooltip = tr('{0} · {1} · 이날 {2} 이슬', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
 
               return (
                 <div
@@ -273,7 +274,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                           {formatSliceTime(slice)}
                         </span>
                         <span className="font-mono text-mono-sm tabular-nums opacity-95 shrink-0 whitespace-nowrap">
-                          {tr('{0} 스푼', formatSignedSpoons(dailySpoons))}
+                          {tr('{0} 이슬', formatSignedSpoons(dailySpoons))}
                         </span>
                       </div>
                     </>
@@ -285,7 +286,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {showSuggestedWalk && (
               <button
                 type="button"
-                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
+                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 이슬)', formatMonthDay(selectedDate))}
                 onClick={(e) => {
                   e.stopPropagation();
                   onAcceptSuggestedWalk();
@@ -306,7 +307,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   </span>
                 </div>
                 <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
-                  {tr('오후 3:30 · -1.5 스푼')}
+                  {tr('오후 3:30 · -1.5 이슬')}
                 </span>
               </button>
             )}

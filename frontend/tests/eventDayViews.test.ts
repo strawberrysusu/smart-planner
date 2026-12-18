@@ -64,12 +64,12 @@ test('월간 기간 4건과 단일 1건이 겹치면 숨긴 두 건은 해당 �
   assert.equal(opened, props.selectedDate)
 })
 
-test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음, 선택·스푼은 원본에 연결',async()=>{
+test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음, 선택·이슬은 원본에 연결',async()=>{
   const endAtMidnight=Object.freeze({...ev,endTime:'00:00',spoons:65});let selection:unknown[]=[]
   const p={...props, events:[endAtMidnight],onSelectEvent:(...args:unknown[])=>{selection=args}}
   await render(week.WeekTimeGrid,p)
   const cards=[...doc.querySelectorAll<TestElement>('[role=button]')].filter(el=>el.title.startsWith(ev.title))
-  assert.equal(cards.length,2);assert.match(cards[1].textContent,/00:00 ~ 24:00/);assert.match(cards[1].title,/이날 \+60 스푼/)
+  assert.equal(cards.length,2);assert.match(cards[1].textContent,/00:00 ~ 24:00/);assert.match(cards[1].title,/이날 \+60 이슬/)
   await act(async()=>cards[1].click());assert.equal(selection[0],endAtMidnight);assert.equal(selection[1],props.selectedDate)
   await render(mobile.MobileDayView,p)
   const card=doc.querySelector<TestElement>('[role=button]')!;assert.equal(card.style.top,'0px');assert.equal(card.style.height,'1438px');assert.match(card.textContent,/00:00 ~ 24:00/)

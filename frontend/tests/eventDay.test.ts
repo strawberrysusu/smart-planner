@@ -45,7 +45,7 @@ test('중간날 ISO/한국어 날짜 검색 및 장기 일정/윤일을 날짜�
   assert.deepEqual(slicesForDay([base, { ...base, id: 'later', date:day(12), startTime:'01:00' }], day(12)).map(s=>s.event.id), ['p7','later'])
 })
 
-test('회복 스푼도 날별 소수점 배분 뒤 총량 보존', () => {
+test('회복 이슬도 날별 소수점 배분 뒤 총량 보존', () => {
   const ev = { ...base, spoons: -2.5 }
   assert.equal([11,12,13].reduce((sum,n) => sum + Math.round(10 * spoonsForSlice(eventSliceOnDay(ev, day(n))!)),0), -25)
 })

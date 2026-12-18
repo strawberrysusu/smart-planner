@@ -14,6 +14,7 @@ export type ServerTask = {
   notes: string
   dueDate: string | null
   layer: string
+  // 기존 API와 암호화된 할 일의 spoons 값은 이슬과 1:1로 호환된다.
   spoons: number
   completed: boolean
   starred: boolean
