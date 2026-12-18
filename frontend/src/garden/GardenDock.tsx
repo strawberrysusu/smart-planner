@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { zoneFor, catalog, groups, recordFor, trackedDays, stage, type Garden, type Item } from './garden'
-import { Blossom, WindowScene } from './WindowScene'
+import { PondScene } from './PondScene'
 import { Moss } from './Moss'
 import { BalanceMeter } from './BalanceMeter'
 
@@ -189,12 +189,7 @@ export function GardenDock(props: Props) {
               </p>
             )}
             <div className="kg-title">
-              <h1>
-                <svg aria-hidden="true" viewBox="-16 -16 32 32" width="31" height="31">
-                  <Blossom />
-                </svg>
-                {pages[page]}
-              </h1>
+              <h1>{pages[page]}</h1>
               <span>
                 {page === 2
                   ? t('매달 마지막 모습이 남아요.', 'Each month keeps its final look.', '月末の姿を残します。')
@@ -205,9 +200,9 @@ export function GardenDock(props: Props) {
               <section className="kg-shelf">
                 {!g.shelf.length && (
                   <div className="kg-empty">
-                    <div className="kg-shelf-plant">
+                    <PondScene>
                       <Moss look={current.look} level={level} />
-                    </div>
+                    </PondScene>
                     {t(
                       '이번 달이 끝나면 첫 이끼풀이 여기 놓여요.',
                       'Your first Kokedama arrives at the end of this month.',
@@ -217,9 +212,9 @@ export function GardenDock(props: Props) {
                 )}
                 {g.shelf.map((m) => (
                   <article key={m.month}>
-                    <div className="kg-shelf-plant">
+                    <PondScene>
                       <Moss look={m.look} level={stage(m)} />
-                    </div>
+                    </PondScene>
                     <h2>{m.month.replace('-', ' · ')}</h2>
                     {stats(m)}
                     {m.days.length > 0 && (
@@ -266,12 +261,12 @@ export function GardenDock(props: Props) {
               <div className="kg-layout">
                 <aside>
                   <div className="kg-portrait">
-                    <WindowScene>
+                    <PondScene>
                       <Moss
                         look={preview ? { ...current.look, [preview[1]]: preview[0] } : current.look}
                         level={level}
                       />
-                    </WindowScene>
+                    </PondScene>
                     <div className="kg-caption">
                       <h2>
                         {page === 0
