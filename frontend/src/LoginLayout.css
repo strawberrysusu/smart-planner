@@ -15,7 +15,7 @@
 .auth-card h1 { display: flex; justify-content: center; align-items: center; gap: 7px; line-height: 1.2; }
 .login-layout .auth-card h1 { margin: 0 0 8px; }
 .login-mark { width: 32px; height: 32px; }
-.login-intro { color: #526360; font-size: 15px; margin: 0 0 22px; word-break: keep-all; }
+.login-intro { color: #526360; font-size: 15px; margin: 0 0 22px; word-break: keep-all; text-wrap: balance; }
 .auth-card button.auth-recover { background: none; color: #42635b; font-weight: 500; min-height: 44px; padding: 4px 10px; font-size: 13px; }
 .auth-recover:hover { text-decoration: underline; }
 .auth-card button.auth-recover:focus-visible { outline: 2px solid #00756c; }

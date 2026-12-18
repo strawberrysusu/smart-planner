@@ -347,7 +347,7 @@ export const TEXTS: Record<string, Translation> = {
   '이 기기에서 로그인 유지': ['Keep me signed in on this device', 'このデバイスでログイン状態を維持'],
   '로그인': ['Sign in', 'ログイン'],
   '처음이면 회원가입': ['New here? Sign up', '初めての方は会員登録'],
-  '일정과 할 일을 관리하는 캘린더입니다.': ['A calendar for your events and tasks.', '予定とやることを管理するカレンダーです。'],
+  '일정, 할 일, 목표를 한곳에서 정리하는 캘린더입니다.': ['A calendar for your schedule, to‑dos, and goals, all in one place.', '予定・やること・目標を、ひとつのカレンダーで管理できます。'],
   '비밀번호를 입력해 주세요.': ['Enter your password.', 'パスワードを入力してください。'],
   '접기': ['Less', '閉じる'],
   '접기##팀 설정': ['Hide', '閉じる'],
