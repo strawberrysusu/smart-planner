@@ -1,17 +1,33 @@
 import { todayKey } from './dates.ts'
 import type { AppSection, ViewMode } from './ui/types/calendar.ts'
 
+export const FEATURE_PAGES = ['kokedama', 'shop', 'showcase'] as const
+export type FeaturePage = typeof FEATURE_PAGES[number]
+
 export type PlannerRoute = {
   section: AppSection
   view: ViewMode
   date: string
   search: string | null
+  // 이끼풀·상점·진열장처럼 따로 주소를 쓰는 화면. 다른 화면에는 넣지 않는다
+  page?: FeaturePage
 }
 
 export const CALENDAR_PATH = '/calendar'
 export const TASKS_PATH = '/task/'
+export const FEATURE_PATHS: Record<FeaturePage, string> = {
+  kokedama: '/kokedama',
+  shop: '/shop',
+  showcase: '/showcase',
+}
 
 export const VIEW_ORDER: readonly ViewMode[] = ['day', '2day', '3day', 'week', 'month', 'schedule']
+
+export function parseFeaturePage(pathname: string): FeaturePage | null {
+  const path = pathname.replace(/\/+$/, '').toLowerCase() || '/'
+  if (path === '/moss-ball' || path === '/mossball' || path === '/moss_ball') return 'kokedama'
+  return FEATURE_PAGES.find((page) => FEATURE_PATHS[page] === path) ?? null
+}
 
 const DAY_TEXT = /^(\d{4})-(\d{2})-(\d{2})$/
 const MONTH_TEXT = /^(\d{4})-(\d{2})$/
@@ -62,6 +78,7 @@ export function parsePlannerRoute(input: string, today = todayKey()): PlannerRou
 
   const path = url.pathname.replace(/\/+$/, '') || '/'
   const section: AppSection = path === '/task' || path === '/tasks' ? 'tasks' : 'calendar'
+  const page = parseFeaturePage(path)
   const params = url.searchParams
 
   const legacyAgenda = params.get('agenda')
@@ -82,10 +99,11 @@ export function parsePlannerRoute(input: string, today = todayKey()): PlannerRou
   }
 
   const search = params.has('search') ? (params.get('search') ?? '') : null
-  return { section, view, date, search }
+  return page ? { section, view, date, search, page } : { section, view, date, search }
 }
 
 export function plannerUrl(route: PlannerRoute, today = todayKey()): string {
+  if (route.page) return FEATURE_PATHS[route.page]
   const base = route.section === 'tasks' ? TASKS_PATH : CALENDAR_PATH
   const params = new URLSearchParams()
 

@@ -6,7 +6,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class PlannerPageController {
 
-    @GetMapping({ "/calendar", "/calendar/", "/task", "/task/" })
+    @GetMapping({ "/calendar", "/calendar/", "/task", "/task/",
+            "/kokedama", "/kokedama/", "/moss-ball", "/moss-ball/", "/shop", "/shop/", "/showcase", "/showcase/" })
     public String plannerPage() {
         return "forward:/index.html";
     }

@@ -1,7 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { canLeavePage } from './leaveGuard'
 import { readPlannerRoute } from './plannerLocation'
-import { plannerUrl, validDay, VIEW_ORDER, type PlannerRoute } from './plannerRoute'
+import { FEATURE_PAGES, plannerUrl, validDay, VIEW_ORDER, type FeaturePage, type PlannerRoute } from './plannerRoute'
 
 const panels = [
   'settings', 'settings-account', 'settings-interview', 'account', 'profile',
@@ -9,6 +9,16 @@ const panels = [
 ] as const
 type Panel = typeof panels[number]
 export const showsSnow = (panel: Panel | null) => panel === 'settings' || panel === 'goals'
+const isFeaturePage = (value: unknown): value is FeaturePage =>
+  FEATURE_PAGES.includes(value as FeaturePage)
+const isFeaturePanel = (value: Panel | null): value is FeaturePage =>
+  isFeaturePage(value)
+// 화면에 페이지 주소가 없으면 빈 값으로 지워요
+function withoutPage(route: PlannerRoute): PlannerRoute {
+  if (!route.page) return route
+  const { page: _, ...rest } = route
+  return rest
+}
 type Scope = 'personal' | 'team'
 type Screen = {
   index: number
@@ -22,14 +32,17 @@ function readScreen(owner: number, initial = false): Screen {
   const route = readPlannerRoute()
   const saved = window.history.state?.planner
   if (saved?.owner !== owner || !Number.isSafeInteger(saved.index) || saved.index < 0) {
-    return { index: 0, route, scope: 'personal', panel: null, searchEntry: false }
+    return { index: 0, route, scope: 'personal', panel: route.page ?? null, searchEntry: false }
   }
   const view = saved.view === 'agenda' ? 'schedule' : saved.view
   if (VIEW_ORDER.includes(view) && validDay(saved.date)) {
     route.view = view
     route.date = saved.date
   }
-  const panel = panels.includes(saved.panel) ? saved.panel as Panel : null
+  const savedPanel = panels.includes(saved.panel) ? saved.panel as Panel : null
+  // 주소에 화면이 있으면 주소를 따르고, 예전 기록에만 있으면 그 화면의 주소를 채워요.
+  if (!route.page && isFeaturePanel(savedPanel)) route.page = savedPanel
+  const panel = route.page ?? (savedPanel !== null && !isFeaturePanel(savedPanel) ? savedPanel : null)
   const temporary = panel === 'drawer' || panel === 'inspector' || panel === 'profile'
   return {
     index: saved.index, route, scope: saved.scope === 'team' ? 'team' : 'personal',
@@ -44,6 +57,7 @@ function sameBase(a: Screen, b: Screen | null) {
   return b !== null && a.panel === null && b.panel === null && a.scope === b.scope
     && a.route.section === b.route.section && a.route.view === b.route.view
     && a.route.date === b.route.date && a.route.search === b.route.search
+    && a.route.page === b.route.page
 }
 
 // 직접 진입하거나 기록이 바뀐 경우에는 주소가 같아도 추가로 이동하지 않아요.
@@ -182,7 +196,8 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
   })
 
   useLayoutEffect(() => {
-    writeScreen(owner, current.current, false)
+    const page = current.current.route.page
+    writeScreen(owner, current.current, false, page ? plannerUrl(current.current.route) : undefined)
     const restore = () => pop()
     window.addEventListener('popstate', restore)
     return () => window.removeEventListener('popstate', restore)
@@ -209,25 +224,37 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
   function openPanel(panel: Panel) {
     const prev = current.current
     if (prev.panel === panel) return
-    commit({ ...prev, panel }, prev.panel !== 'drawer' && prev.panel !== 'profile')
+    const route = isFeaturePage(panel) ? { ...prev.route, page: panel }
+      : isFeaturePanel(prev.panel) ? withoutPage(prev.route) : prev.route
+    commit(
+      { ...prev, route, panel },
+      prev.panel !== 'drawer' && prev.panel !== 'profile',
+      route.page || isFeaturePanel(prev.panel) ? plannerUrl(route) : undefined,
+    )
   }
 
   function closePanel(panel: Panel | null, mode: 'back' | 'replace' = 'back') {
     const prev = current.current
     if (!panel || prev.panel !== panel) return
     if (mode === 'back' && prev.index > 0) back()
-    else commit({ ...prev, panel: null }, false)
+    else {
+      const route = isFeaturePage(panel) ? withoutPage(prev.route) : prev.route
+      commit({ ...prev, route, panel: null }, false, isFeaturePage(panel) ? plannerUrl(route) : undefined)
+    }
   }
 
   function navigate(patch: Partial<PlannerRoute>, mode: 'push' | 'replace' = 'push', syncUrl = true, scope = current.current.scope) {
     const prev = current.current
-    const route = { ...prev.route, ...patch }
-    const url = syncUrl || (route.section === 'calendar' && route.view === 'month') ? plannerUrl(route) : undefined
-    const changed = scope !== prev.scope || (syncUrl && url !== window.location.pathname + window.location.search)
-    const searchEntry = route.search !== null && (prev.searchEntry || prev.route.search === null)
+    const patchRoute = { ...prev.route, ...patch }
+    const provisionalUrl = syncUrl || (patchRoute.section === 'calendar' && patchRoute.view === 'month')
+      ? plannerUrl(patchRoute) : undefined
+    const changed = scope !== prev.scope || (syncUrl && provisionalUrl !== window.location.pathname + window.location.search)
+    const searchEntry = patchRoute.search !== null && (prev.searchEntry || prev.route.search === null)
     const push = mode === 'push' && changed && prev.panel !== 'drawer'
-    const choseDate = prev.panel === 'drawer' && prev.route.date !== route.date
+    const choseDate = prev.panel === 'drawer' && prev.route.date !== patchRoute.date
     const panel = changed || choseDate ? null : prev.panel
+    const route = isFeaturePanel(panel) ? patchRoute : withoutPage(patchRoute)
+    const url = syncUrl || (route.section === 'calendar' && route.view === 'month') ? plannerUrl(route) : undefined
     commit({ ...prev, route, panel, scope, searchEntry }, push, url)
   }
 

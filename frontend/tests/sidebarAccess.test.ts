@@ -123,7 +123,7 @@ test('768~895px 세 줄 메뉴 버튼은 덮어 여는 메뉴를 제어한다. E
   await resize(895)
   assert.ok(find(calendars).classList.contains('flex-col'))
   assert.equal(doc.querySelectorAll('#planner-drawer nav[aria-label="더 보기"] button').length, 8)
-  assert.equal(doc.querySelector('#planner-sidebar [role="group"][aria-label="캘린더"]'), null)
+  assert.ok(find('#planner-sidebar [role="group"][aria-label="캘린더"]').classList.contains('flex-col'))
   await click(toggle)
   assert.equal(toggle.getAttribute('aria-label'), '메뉴 닫기')
   assert.equal(toggle.getAttribute('aria-expanded'), 'true')
@@ -515,6 +515,22 @@ test('이끼풀·상점·진열장은 왼쪽 메뉴의 목표·팀 관리 위에
     await click(find('.feature-shell .back-link, .feature-shell .feature-close'))
     assert.equal(doc.querySelector('.feature-shell'), null)
   }
+})
+
+test('데스크톱 사이드 메뉴는 한 열로 쌓고 글자 크기를 줄이거나 자르지 않는다', async () => {
+  await render(1280)
+  const nav = find('#planner-sidebar nav[aria-label="더 보기"]')
+  assert.ok(nav.classList.contains('grid-cols-1'))
+  assert.equal(nav.classList.contains('md:grid-cols-2'), false)
+  const scope = find('#planner-sidebar [role="group"][aria-label="캘린더"]')
+  assert.ok(scope.classList.contains('flex-col'))
+  assert.equal(scope.className.includes('grid-cols-2'), false)
+  for (const button of [...nav.querySelectorAll<HTMLElement>('button'), ...scope.querySelectorAll<HTMLElement>('button')]) {
+    assert.equal(/\bmd:text-(body|label)-sm\b/.test(button.className), false)
+    assert.equal(button.querySelector('.truncate'), null)
+  }
+  assert.ok(nav.querySelector('button')!.className.includes('md:min-h-9'))
+  assert.ok(nav.classList.contains('md:gap-0.5'))
 })
 
 test('월간 달력 아래 회복 미션 바는 달력 위에 투명하게 겹치고 칸 클릭을 막지 않는다', async () => {

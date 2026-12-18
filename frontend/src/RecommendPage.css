@@ -211,8 +211,8 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
   background: transparent;
 }
 .rw-snow-toggle svg { width: 20px; color: inherit; }
-.rw-snow-toggle[aria-pressed=true] { background: #e2f0f8; color: #2b5b78; }
-.dark .rw-snow-toggle[aria-pressed=true] { background: #244253; color: #c2e7fa; }
+.rw-snow-toggle[aria-pressed=true], .rw-snow-toggle[aria-checked=true] { background: #e2f0f8; color: #2b5b78; }
+.dark .rw-snow-toggle[aria-pressed=true], .dark .rw-snow-toggle[aria-checked=true] { background: #244253; color: #c2e7fa; }
 .rw-snow-toggle + .rw-shuffle { margin-left: 0; }
 .rw-stage { position: relative; isolation: isolate; }
 .rw-snow {

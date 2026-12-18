@@ -1427,7 +1427,7 @@ export const TEXTS: Record<string, Translation> = {
   '일정 검색 페이지': ['Event search pages', '予定検索のページ'],
   '{0}페이지': ['Page {0}', '{0}ページ'],
   '{0} 미니 캘린더': ['Mini calendar for {0}', '{0} ミニカレンダー'],
-  '팀 달력': ['Team', 'チーム'],
+  '팀 달력': ['Team calendar', 'チームカレンダー'],
   '팀 관리': ['Manage team', 'チーム管理'],
   '추천': ['Ideas', 'おすすめ'],
   '할 일 보기': ['Task views', 'やることの表示'],
