@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 410" preserveAspectRatio="none">
+  <defs>
+    <radialGradient id="air" cx=".49" cy=".36" r=".59">
+      <stop stop-color="#ffffdc"/><stop offset=".46" stop-color="#dbeac2"/>
+      <stop offset="1" stop-color="#6da480"/>
+    </radialGradient>
+    <linearGradient id="floor" x2="0" y2="1">
+      <stop stop-color="#d6e884"/><stop offset=".4" stop-color="#9dbc4f"/>
+      <stop offset=".78" stop-color="#729843"/><stop offset="1" stop-color="#336444"/>
+    </linearGradient>
+    <linearGradient id="moss" x2=".18" y2="1">
+      <stop stop-color="#bfdc62"/><stop offset=".45" stop-color="#85ab43"/>
+      <stop offset="1" stop-color="#416f3e"/>
+    </linearGradient>
+    <radialGradient id="glade" cy=".36" r=".68">
+      <stop stop-color="#f2f0a1"/><stop offset=".55" stop-color="#c5df68"/>
+      <stop offset="1" stop-color="#739940"/>
+    </radialGradient>
+    <linearGradient id="bark">
+      <stop stop-color="#34473a"/><stop offset=".6" stop-color="#605445"/>
+      <stop offset="1" stop-color="#907356"/>
+    </linearGradient>
+    <pattern id="tufts" width="67" height="41" patternUnits="userSpaceOnUse">
+      <path fill="#fdffc0" d="M5 7q2-7 5-2q5-3 5 1ZM38 21q3-9 5-2q6-6 5 0ZM19 37q3-5 6-1Z"/>
+      <path stroke="#315d36" stroke-width="2" stroke-linecap="round" d="M26 14l2 1m2-2 1-2M55 32h4M9 25l-2-2"/>
+      <circle cx="57" cy="9" r="1.6" fill="#ffffaf"/>
+    </pattern>
+    <pattern id="woods" width="117" height="220" patternUnits="userSpaceOnUse">
+      <path fill="#40745c" d="M7 0h9l-3 188H4ZM30 0h5l5 195h-8ZM58 0h12l-5 87 17-34-17 51 3 99H54ZM100 0h5l-2 177h-8Z"/>
+    </pattern>
+    <g id="cedar">
+      <path fill="url(#bark)" d="M-21-390H12L8-153Q11-47 24-21L70 4 22-4 3 8-30 1-72 10Q-23-12-26-52Z"/>
+      <path fill="#243e31" opacity=".46" d="M-20-310L-10-98-5-134-11-39-20-17ZM4-260L2-97-2-162Z"/>
+      <path fill="#71983e" d="M-87 14Q-37-6-34-26Q-17-32-19-61L-9-42-6-12 10-37Q13-14 39-13L78 8 18 0-16 12-37 7Z"/>
+      <path fill="#adcc56" d="M-49 2L-31-22-18-29-24-13ZM12-21Q36-16 53 0L27-5Z"/>
+    </g>
+    <path id="cushion" fill="url(#moss)" d="M-85 8Q-82-10-51-12Q-40-32-10-30Q11-41 35-19Q68-19 85 5Q38 19-7 13Q-57 21-85 8"/>
+    <path id="maple" d="M0 0L-14-2-8-5-18-16-5-11-2-25 3-10 14-19 9-7 17-5 2 0 2 7Z"/>
+    <g id="spray">
+      <use href="#maple" transform="rotate(170)"/>
+      <use href="#maple" transform="translate(26 4) rotate(128) scale(.85)"/>
+      <use href="#maple" transform="translate(-21 -8) rotate(217) scale(.72)"/>
+      <use href="#maple" transform="translate(52 -10) rotate(150)"/>
+      <use href="#maple" transform="translate(14 -12) rotate(210)"/>
+    </g>
+    <g id="bough">
+      <path fill="#45553b" d="M0 0Q92 60 204 46Q171 54 133 55L182 84Q65 33 0 25Z"/>
+      <use href="#spray" fill="#327451" transform="translate(33 35) scale(1.5)"/>
+      <use href="#spray" fill="#518c42" transform="translate(112 46)"/>
+      <use href="#spray" fill="#79a946" transform="translate(186 44) scale(.86)"/>
+      <use href="#spray" fill="#94bb45" transform="translate(172 78) rotate(13) scale(.74)"/>
+      <use href="#spray" fill="#305e41" transform="translate(59 70) scale(1.3)"/>
+    </g>
+    <g id="flecks" fill="#fffab1">
+      <ellipse rx="42" ry="6"/><ellipse cx="50" cy="-10" rx="21" ry="5"/>
+      <ellipse cx="34" cy="11" rx="12" ry="3"/><ellipse cx="-55" cy="6" rx="9" ry="3"/>
+    </g>
+  </defs>
+  <rect width="680" height="410" fill="url(#air)"/>
+  <path fill="#74a56b" opacity=".4" d="M0 0H680V103Q615 123 562 75Q508 101 467 64Q382 85 360 31Q300 69 253 42Q201 101 127 86L0 137Z"/>
+  <rect width="680" height="204" fill="url(#woods)" opacity=".17"/>
+  <path fill="#80a75e" d="M0 174Q139 125 222 172Q363 137 447 164Q561 107 680 137V251H0Z"/>
+  <use href="#cedar" transform="translate(254 172) scale(.36 .6)" opacity=".36"/>
+  <use href="#cedar" transform="translate(430 157) scale(.29 .7)" opacity=".43"/>
+  <use href="#cedar" transform="translate(511 175) scale(.46 .6)" opacity=".65"/>
+  <use href="#cedar" transform="translate(151 184) scale(-.53 .7)" opacity=".64"/>
+  <path fill="url(#floor)" d="M0 186Q108 144 224 182T478 174Q555 148 680 175V410H0Z"/>
+  <use href="#cedar" transform="translate(197 211) skewX(-4) scale(.47 .63)"/>
+  <use href="#cedar" transform="translate(553 215) skewX(3) scale(-.64 .75)"/>
+  <use href="#cushion" transform="translate(560 211) scale(1.24 .8)"/>
+  <use href="#cushion" transform="translate(119 221) scale(.9 .71)"/>
+  <use href="#cedar" transform="translate(83 283) scale(1.2 1)"/>
+  <use href="#cedar" transform="translate(637 258) scale(-1.5 1.2)"/>
+  <path fill="#456e3a" d="M0 283Q80 237 162 269T300 273Q454 249 520 269Q613 222 680 263V375H0Z"/>
+  <use href="#cushion" transform="translate(110 297) scale(1.6 1.13)"/>
+  <use href="#cushion" transform="translate(578 291) scale(1.3 1.24)"/>
+  <path fill="url(#glade)" d="M0 345Q97 325 165 293Q237 262 348 283Q405 262 520 299T680 330V410H0Z"/>
+  <g opacity=".54">
+    <use href="#flecks" x="167" y="238"/><use href="#flecks" x="470" y="191"/>
+    <use href="#flecks" x="550" y="317"/><use href="#flecks" x="194" y="378"/>
+    <use href="#flecks" x="404" y="392"/><use href="#flecks" x="122" y="305"/>
+  </g>
+  <use href="#cushion" transform="translate(29 373) scale(1.6 1.8)"/>
+  <use href="#cushion" transform="translate(681 357) scale(1.9 1.45)"/>
+  <use href="#cushion" transform="translate(99 417) scale(1.42 1.15)"/>
+  <use href="#cushion" transform="translate(569 430) scale(1.87 1.93)"/>
+  <path fill="url(#tufts)" opacity=".31" d="M0 210Q340 166 680 197V410H0Z"/>
+  <ellipse cx="340" cy="359" rx="148" ry="15" fill="#426037" opacity=".32"/>
+  <use href="#bough" transform="translate(-13 19) rotate(5)"/>
+  <use href="#bough" transform="translate(85 -51) scale(1.3 .96)"/>
+  <use href="#bough" transform="translate(689 -7) scale(-1.23 1.1)"/>
+  <use href="#bough" transform="translate(570 -67) scale(-1 1)"/>
+  <use href="#spray" transform="translate(620 114) rotate(166)" fill="#5d923d"/>
+  <use href="#maple" transform="translate(523 369) rotate(68) scale(.7)" fill="#de9844"/>
+  <use href="#maple" transform="translate(153 322) rotate(-27) scale(.5)" fill="#ecbb52"/>
+</svg>
