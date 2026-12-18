@@ -5,12 +5,13 @@ import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
 import { useCalendarToday } from './ui/components/useSeoulClock'
 import './Snowfall.css'
-import { GoalsPage, InterviewPage, RecommendPage, SettingsPage, TeamPage } from './plannerLazy'
+import { GoalsPage, InterviewPage, KokedamaPage, RecommendPage, SettingsPage, ShopPage, TeamPage } from './plannerLazy'
+import type { SpoonStatus } from './types'
 import type { SidebarOptionsData } from './PlannerSidebar'
 import { LoadingScreen } from './ui/components/LoadingScreen'
 import { SidebarOptions } from './ui/components/SidebarContent'
 
-export type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'settings' | null
+export type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'settings' | null
 
 export function Snowfall() {
   const month = Number(useCalendarToday().slice(5, 7))
@@ -37,11 +38,15 @@ type Props = {
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
   onLogout: () => void
   vocaUrl: string
+  onOpenFeature: (panel: 'kokedama' | 'shop') => void // 상점과 이끼풀 화면이 서로를 열 때
+  onOpenCalendar: () => void // 상점의 캘린더 아이콘
+  onSpoonsChange: (spoons: SpoonStatus) => void // 상점에서 스푼을 쓰면 달력 옆 스푼 현황도 바꿔요
 }
 
 export function PlannerFeaturePanels({
   featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
   onClose, onTeamAddEvent, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
+  onOpenFeature, onOpenCalendar, onSpoonsChange,
 }: Props) {
   if (featurePanel === 'recommend') {
     return (
@@ -73,6 +78,8 @@ export function PlannerFeaturePanels({
             )}
             {featurePanel === 'goals' && <GoalsPage onBack={onClose} />}
             {featurePanel === 'interview' && <InterviewPage onBack={onClose} />}
+            {featurePanel === 'shop' && <ShopPage onBack={onClose} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenCalendar={onOpenCalendar} onSpoonsChange={onSpoonsChange} />}
+            {featurePanel === 'kokedama' && <KokedamaPage onBack={onClose} onOpenShop={() => onOpenFeature('shop')} />}
             {featurePanel === 'settings' && (
               <SettingsPage
                 plannerOptions={isMobile && <SidebarOptions {...sidebarOptions} onDone={onClose} />}

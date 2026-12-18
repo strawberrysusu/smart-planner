@@ -16,6 +16,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.planner.calendar.CalendarResponses.CompletionResponse;
 import com.planner.activity.ActivityAction;
 import com.planner.activity.ActivityCategory;
 import com.planner.activity.ActivityService;
@@ -27,6 +28,8 @@ import com.planner.common.Letters;
 import com.planner.label.Label;
 import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
+import com.planner.spoon.SpoonPolicy;
+import com.planner.spoon.SpoonService;
 import com.planner.user.UserRepository;
 
 //   잠그는 순서는 언제나 회원 줄 → 일정 줄이다. 거꾸로 잠그는 곳이 없어서 서로 기다리다 멈추지 않는다
@@ -37,16 +40,20 @@ public class CalendarService {
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
     private final ScheduleRepository scheduleRepository;
+    // 일정을 완료했을 때 스푼을 주는 담당
+    private final SpoonService spoonService;
     private final ActivityService activity;
     private final Clock clock;
 
     public CalendarService(UserRepository userRepository, LabelRepository labelRepository,
-            DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository, ActivityService activity,
+            DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository, SpoonService spoonService,
+            ActivityService activity,
             Clock clock) {
         this.userRepository = userRepository;
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
         this.scheduleRepository = scheduleRepository;
+        this.spoonService = spoonService;
         this.activity = activity;
         this.clock = clock;
     }
@@ -129,6 +136,62 @@ public class CalendarService {
     // 일정 하나에만 라벨을 붙인다. 화면이 말하지 않았으면(null) 그대로 두고, 번호 0은 라벨을 떼라는 뜻이다
     private void applyLabel(Long owner, Schedule schedule, Schedule.OccurrenceLabel wanted) {
         if (wanted != null) schedule.setOccurrenceLabel(resolveOccurrenceLabel(owner, wanted));
+    }
+
+    // 이 일정에 보이는 라벨(따로 정한 라벨, 없으면 시작 날짜의 라벨)의 지금 보상으로 스푼을 정해 적어 둔다.
+    // 라벨이 그대로면 적어 둔 보상도 그대로 둔다. 라벨을 지워도 이미 정한 보상은 남는다
+    public void fixReward(Long owner, Schedule schedule) {
+        Long labelId = shownLabelId(owner, schedule);
+        Long before = schedule.getSpoonLabelId();
+        boolean deleted = labelId == null && before != null && before != DayLabel.CUSTOM_ID
+                && labelRepository.findByIdAndUserId(before, owner).isEmpty();
+        if (Objects.equals(before, labelId) || deleted) {
+            return;
+        }
+        schedule.changeReward(labelId, labelId == null ? 0 : rewardOf(owner, labelId));
+    }
+
+    private Long shownLabelId(Long owner, Schedule schedule) {
+        var own = schedule.getOccurrenceLabel();
+        if (own != null && isUsable(owner, own.labelId())) {
+            return own.labelId();
+        }
+        return dayLabelRepository.findByUserIdAndLabelDate(owner, schedule.getScheduleDate())
+                .map(DayLabel::getLabelId).filter(id -> isUsable(owner, id)).orElse(null);
+    }
+
+    private boolean isUsable(Long owner, long labelId) {
+        return labelId == DayLabel.CUSTOM_ID || labelRepository.findByIdAndUserId(labelId, owner).isPresent();
+    }
+
+    // '기타'는 직접 적은 이름이든, 이름이 '기타'인 내 라벨이든 사용자가 정한 '기타' 보상을 쓴다
+    private int rewardOf(Long owner, long labelId) {
+        Label label = labelId == DayLabel.CUSTOM_ID ? null
+                : labelRepository.findByIdAndUserId(labelId, owner).orElseThrow();
+        return label == null || SpoonPolicy.OTHER_LABEL.equals(label.getName())
+                ? userRepository.findById(owner).orElseThrow().getOtherSpoonReward() : label.getSpoonReward();
+    }
+
+    // 일정을 완료하거나 완료를 취소한다. 처음 완료할 때만 스푼을 준다.
+    // 취소해도 준 스푼은 그대로 두고, 다시 완료해도 또 주지 않는다 (기록의 이름이 일정 번호라서 한 번만 적힌다)
+    @Transactional
+    public CompletionResponse completeSchedule(Long userId, Long id, long revision, boolean completed) {
+        lockUser(userId);
+        Schedule schedule = lockMySchedule(userId, id, revision);
+        int granted = 0;
+        boolean alreadyRewarded = false;
+        if (schedule.isCompleted() != completed) {
+            schedule.changeCompleted(completed ? LocalDateTime.now(clock) : null);
+            if (completed && schedule.getSpoonReward() > 0) {
+                String sourceKey = "schedule:" + id;
+                alreadyRewarded = spoonService.hasEntry(userId, sourceKey);
+                if (!alreadyRewarded) {
+                    granted = spoonService.earn(userId, schedule.getSpoonReward(), sourceKey).getAmount();
+                }
+            }
+        }
+        return new CompletionResponse(ScheduleResponse.from(schedule), granted, alreadyRewarded,
+                spoonService.status(userId));
     }
 
     @Transactional(readOnly = true)
@@ -283,6 +346,7 @@ public class CalendarService {
                 input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId);
         fresh.applyDetails(input.details());
         applyLabel(userId, fresh, input.occurrenceLabel());
+        fixReward(userId, fresh);
         Schedule saved = scheduleRepository.save(fresh);
         if (recordActivity) {
             activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.CREATED, saved.getId(),
@@ -316,6 +380,7 @@ public class CalendarService {
         applyLabel(userId, schedule, input.occurrenceLabel());
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
+        fixReward(userId, schedule);
         activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.UPDATED, schedule.getId(),
                 scheduleSummary("수정했어요", schedule));
         return schedule;

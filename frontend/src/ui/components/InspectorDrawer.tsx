@@ -2,11 +2,13 @@ import { eventZone, storageZone } from '../utils/calendarTimeZone';
 
 import { originalEndTime, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import React, { useLayoutEffect, useMemo, useRef } from 'react';
-import type { DayLabel } from '../../types';
+import type { DayLabel, SpoonStatus } from '../../types';
 import { DayLabelPicker } from './DayLabelPicker';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
+import type { CreateLabel } from './OtherLabelEditor';
 import { ScheduleSplit, type PinnedMemoProps } from './ScheduleSplit';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
+import SpoonStatusBar from '../../SpoonStatusBar';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary, type TaskItem } from '../types/calendar';
 import { recoveryTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 import { tr } from '../../i18n';
@@ -48,11 +50,16 @@ interface InspectorDrawerProps extends PinnedMemoProps {
   onEditEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
   onManageRepeat?: () => void;
+  /** 내 일정의 완료·완료 취소. 없으면 버튼을 보여 주지 않아요. */
+  onToggleComplete?: (event: CalendarEvent) => void;
+  completing?: boolean;
+  spoonStatus?: SpoonStatus | null;
   categories?: CalendarCategoryConfig[];
   dayLabelId?: string | null;
   dayLabels?: DayLabel[];
   recentLabelIds?: string[];
   onPickLabel?: (categoryId: string, other?: OtherLabel) => void;
+  onCreateLabel?: CreateLabel;
   teamDayLabels?: {
     userId: number;
     name: string;
@@ -84,6 +91,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onEditEvent,
   onDeleteEvent,
   onManageRepeat,
+  onToggleComplete,
+  completing = false,
+  spoonStatus = null,
   pinnedMemo,
   onSavePinnedMemo,
   memoStatus,
@@ -93,6 +103,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   dayLabels,
   recentLabelIds,
   onPickLabel,
+  onCreateLabel,
   teamDayLabels = [],
 }) => {
   const day = dayLabels?.find(d => d.date === selectedDate);
@@ -280,6 +291,32 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           )}
         </div>
 
+        {/* 처음 완료할 때만 보상을 줘요. 실제로 받은 개수는 서버가 한도를 보고 정해요. */}
+        {editable && onToggleComplete && (
+          <div className="flex flex-col gap-1.5 shrink-0">
+            <button
+              type="button"
+              disabled={completing}
+              onClick={() => onToggleComplete(displayEvent)}
+              className={`w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm min-h-11 rounded-full border font-label text-label-md transition-colors disabled:opacity-50 ${
+                displayEvent.completed
+                  ? 'border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                  : 'border-light-ink dark:border-dark-ink bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {displayEvent.completed ? 'close' : 'check_circle'}
+              </span>
+              {displayEvent.completed ? tr('완료 취소') : tr('완료하기')}
+            </button>
+            <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {displayEvent.completed ? tr('완료한 일정이에요. 취소해도 받은 스푼은 그대로예요.')
+                : displayEvent.spoonReward ? tr('처음 완료하면 보상 스푼 {0}개를 받아요. (주간·월간 한도까지)', displayEvent.spoonReward)
+                : tr('일정 수정에서 라벨을 고르면 완료할 때 보상 스푼을 받을 수 있어요.')}
+            </p>
+          </div>
+        )}
+
         {editable && onManageRepeat && (
           <button type="button" onClick={onManageRepeat} aria-haspopup="dialog"
             className="flex items-center gap-2 self-start rounded-full border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 text-body-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
@@ -352,9 +389,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
         <span className="font-mono tabular-nums">{compactSpoonLabel}{netStress >= 0 && `/${dailyCapacity}`}</span>
       </div>
+      {!readOnly && spoonStatus && <SpoonStatusBar status={spoonStatus} />}
 
       {!readOnly && onPickLabel && categories.length > 0 && (
-        <DayLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel}
+        <DayLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel} onCreateLabel={onCreateLabel}
           recentLabelIds={recentLabelIds} day={day} dayLabelId={dayLabelId ?? day?.labelId.toString() ?? null} />
       )}
 
@@ -444,7 +482,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                       {calLabel}
                     </span>
                     <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                      {ev.title}
+                      {ev.completed && '✓ '}{ev.title}
                     </span>
                     <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                       {ev.isAllDay ? tr('종일') : tr('{0} · {1} 스푼', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}

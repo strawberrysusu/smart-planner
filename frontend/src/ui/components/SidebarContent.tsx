@@ -4,6 +4,8 @@ import { VIEW_LABELS } from '../data/calendarViews';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type ViewMode, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatSpoonCount } from '../utils/calendarUtils';
+import { MossPicture } from './MossPicture';
+import { StorePicture } from './StorePicture';
 import { isArchived } from '../utils/taskArchive';
 import { MiniCalendar } from './MiniCalendar';
 import { PentaskHomeButton } from './PentaskLogo';
@@ -48,7 +50,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
   onSelectTask: (task: TaskItem) => void;
   teamName?: string | null;
   onChangeScope?: (scope: 'personal' | 'team') => void;
-  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'settings') => void;
+  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'kokedama' | 'shop' | 'settings') => void;
   onCloseDrawer?: () => void;
   drawerCloseButton?: React.Ref<HTMLButtonElement>;
   mobileNavigation?: {
@@ -106,6 +108,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
     onChangeScope?.(scope);
     onCloseDrawer?.();
   };
+  // '더 보기' 메뉴의 버튼과 그 안의 아이콘 모양
+  const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${isDrawer ? '' : 'md:px-2.5 md:min-h-10 md:rounded-md md:gap-2 md:bg-light-surface-container md:dark:bg-dark-surface-container md:text-body-sm'}`;
+  const moreSymbol = `material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant ${isDrawer ? '' : 'md:text-[17px]'}`;
 
   return (
     <div className="planner-sidebar-content flex flex-col gap-gutter-md h-full min-h-0">
@@ -276,24 +281,28 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
                 ['goals', tr('목표'), 'flag'],
                 ['team', tr('팀 관리'), 'group_add'],
                 ['recommend', tr('추천'), 'casino'],
-                ['settings', tr('설정'), 'settings'],
               ] as const
             ).map(([panel, label, icon]) => (
-              <button
-                key={panel}
-                type="button"
-                onClick={() => {
-                  onOpenPanel(panel);
-                  onCloseDrawer?.();
-                }}
-                className={`w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${isDrawer ? '' : 'md:px-2.5 md:min-h-10 md:rounded-md md:gap-2 md:bg-light-surface-container md:dark:bg-dark-surface-container md:text-body-sm'}`}
-              >
-                <span className={`material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant ${isDrawer ? '' : 'md:text-[17px]'}`} aria-hidden="true">
-                  {icon}
-                </span>
+              <button key={panel} type="button" onClick={() => { onOpenPanel(panel); onCloseDrawer?.(); }} className={moreButton}>
+                <span className={moreSymbol} aria-hidden="true">{icon}</span>
                 {label}
               </button>
             ))}
+            {/* 이끼풀과 상점은 달력에서는 아래쪽 바에 있고, 그 바가 없는 할 일 화면에서만 여기에 보여요. */}
+            {activeSection === 'tasks' && <>
+              <button type="button" onClick={() => { onOpenPanel('kokedama'); onCloseDrawer?.(); }} className={moreButton}>
+                <MossPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
+                {tr('이끼풀')}
+              </button>
+              <button type="button" onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
+                <StorePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
+                {tr('상점')}
+              </button>
+            </>}
+            <button type="button" onClick={() => { onOpenPanel('settings'); onCloseDrawer?.(); }} className={moreButton}>
+              <span className={moreSymbol} aria-hidden="true">settings</span>
+              {tr('설정')}
+            </button>
           </nav>
         )}
 

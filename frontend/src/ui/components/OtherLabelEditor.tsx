@@ -23,17 +23,23 @@ OtherLabelEditor.isValid = function (value: OtherLabel) {
     && COLOR_CHOICES.some(c => c.name === value.customColor);
 };
 
+// 이름과 색으로 내 라벨을 새로 만들어요. 성공하면 새 라벨 번호를, 실패하면 보여 줄 까닭을 돌려줘요.
+export type CreateLabel = (value: OtherLabel) => Promise<number | string>;
+
 interface OtherLabelEditorProps {
   value: OtherLabel;
   onChange: (value: OtherLabel) => void;
   onCancel: () => void;
   onApply?: (value: OtherLabel) => void;
   onRemove?: () => void;
+  onCreateLabel?: CreateLabel;
   nudge?: number;
   onInvalid?: () => void;
 }
 
-export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove, nudge = 0, onInvalid }: OtherLabelEditorProps) {
+export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove, onCreateLabel, nudge = 0, onInvalid }: OtherLabelEditorProps) {
+  const [creating, setCreating] = React.useState(false);
+  const [createError, setCreateError] = React.useState('');
   const id = React.useId();
   const input = React.useRef<HTMLInputElement>(null);
   const { customName, customColor } = value;
@@ -46,6 +52,15 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove,
     input.current?.focus({ preventScroll: true });
   }, [nudge]);
   const preview = colorOf(customColor);
+  // 성공하면 부모가 이 칸을 닫아요. 실패하면 입력을 그대로 두고 까닭을 보여 줘요.
+  async function create() {
+    if (!onCreateLabel || creating) return;
+    setCreating(true);
+    setCreateError('');
+    const result = await onCreateLabel({ customName: name, customColor });
+    setCreating(false);
+    if (typeof result === 'string') setCreateError(result);
+  }
   const colorText = COLOR_CHOICES.find(c => c.name === customColor)?.text;
   return (
     <section aria-label={tr('기타 라벨 편집')} className="flex min-w-0 flex-col gap-2 rounded-md border border-light-outline-variant bg-light-surface-container-low p-3 text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container dark:text-dark-on-surface">
@@ -92,6 +107,19 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove,
           <span className="truncate">{name || tr('기타')}</span>
         </span>
       </div>
+      {/* '적용'은 이 날짜에만 이름을 붙이고, 이 버튼은 라벨 목록에 남겨 다른 날짜와 일정에서도 쓰게 해요. */}
+      {onCreateLabel && (
+        <div className="flex flex-col gap-1 border-t border-light-outline-variant pt-2 dark:border-dark-outline-variant">
+          <button type="button" disabled={!valid || name === '기타' || creating} onClick={create}
+            className="min-h-11 self-start rounded-full border border-light-outline-variant px-4 text-label-md disabled:opacity-50 hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:hover:bg-dark-surface-container-high">
+            {creating ? tr('추가 중…') : tr('내 라벨로 추가')}
+          </button>
+          <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+            {tr('라벨 목록에 저장해서 다른 날짜와 일정에도 계속 쓸 수 있어요.')}
+          </p>
+          {createError && <p role="alert" className="text-body-sm text-light-error dark:text-dark-error">{createError}</p>}
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-light-outline-variant pt-1 text-label-md dark:border-dark-outline-variant">
         {onRemove && <button type="button" onClick={onRemove} className="mr-auto min-h-11 text-light-error dark:text-dark-error">{tr('기타 해제')}</button>}
         {!onApply && <span className="mr-auto text-body-sm">{tr('일정 저장 시 적용돼요.')}</span>}

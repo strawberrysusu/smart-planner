@@ -197,7 +197,7 @@ for (const width of [1280, 916, 390]) {
       ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '목표', '팀 관리', '추천', '설정']
       : ['내 달력', '팀 달력', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + i]).endsWith(name), name))
-    assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
+    assert.doesNotMatch(menu.textContent, /이끼풀|상점|면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     if (menuButton) {
       assert.equal(items.length, start + expected.length)
       assert.doesNotMatch(menu.textContent, /목록|공휴일 표시|멤버 필터/)
@@ -486,6 +486,23 @@ test('사용자 아이콘: 취소 시 조회하지 않고, 인증 후 재입장�
   assert.ok(find('.settings-reauth input'))
   assert.equal(doc.querySelector('[aria-label="계정 및 달력 설정"]'), null)
   assert.equal(reads().length, 2)
+})
+
+test('이끼풀과 상점은 달력에서는 아래쪽 바에, 바가 없는 할 일에서는 왼쪽 메뉴에 있다', async () => {
+  await render(1280)
+  const bar = () => [...doc.querySelectorAll<HTMLElement>('main .calendar-dock button[aria-label]')].map(b => b.getAttribute('aria-label'))
+  const menu = () => find('#planner-sidebar nav[aria-label="더 보기"]').textContent
+  assert.deepEqual(bar().filter(name => name === '이끼풀' || name === '상점'), ['이끼풀', '상점'])
+  assert.doesNotMatch(menu(), /이끼풀|상점/)
+  await click(find('header button[aria-label="할 일"]'))
+  assert.match(menu(), /이끼풀.*상점/)
+  await click(find('header button[aria-label="캘린더"]'))
+  for (const name of ['상점', '이끼풀']) {
+    await click(find(`main .calendar-dock button[aria-label="${name}"]`))
+    assert.match(find('.feature-shell').textContent, new RegExp(name))
+    await click(find('.feature-shell .back-link, .feature-shell .feature-close'))
+    assert.equal(doc.querySelector('.feature-shell'), null)
+  }
 })
 
 test('휴대폰 할 일 필터는 설정에서 선택하고 할 일 화면으로 돌아온다', async () => {

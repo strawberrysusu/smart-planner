@@ -35,6 +35,9 @@ import { NoTeamDialog } from './ui/components/NoTeamDialog'
 import { TopBar } from './ui/components/TopBar'
 import { RecallContext, openPlannerStore, initialPlanner, type KeyResponse, type PlannerStore } from './plannerStorage'
 import type { TaskAlerts } from './ui/data/taskDeadlines'
+import type { CompletionResult, LabelList, SpoonStatus } from './types'
+import type { DayCustomization } from './dayLabelChoices'
+import { clearSettingsProof, hasSettingsProof } from './settingsProof'
 import type {
   AppSection,
   CalendarEvent,
@@ -44,8 +47,8 @@ import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/u
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
 import { PlannerFeaturePanels, Snowfall, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
-import { MobileDayView, ScheduleView, TasksView, WeekTimeGrid } from './plannerLazy'
-import { tr } from './i18n'
+import { MobileDayView, ScheduleView, SettingsReauth, TasksView, WeekTimeGrid } from './plannerLazy'
+import { tr, trPreset } from './i18n'
 
 type CalendarScope = 'personal' | 'team'
 
@@ -129,7 +132,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     else openPanel('tools')
   }
   const featurePanel: FeaturePanel = panel === 'settings-account' || panel === 'settings-interview' ? 'settings'
-    : panel === 'settings' || panel === 'goals' || panel === 'team' || panel === 'interview' || panel === 'recommend' ? panel : null
+    : panel === 'settings' || panel === 'goals' || panel === 'team' || panel === 'interview' || panel === 'recommend'
+      || panel === 'kokedama' || panel === 'shop' ? panel : null
 
   const searchOpener = useRef<HTMLElement | null>(null)
   const searchToInspector = useRef(false)
@@ -225,7 +229,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     return Array.from({ length }, (_, offset) => addDays(first, offset))
   }, [viewMode, selectedDate, weekDates])
   const {
-    personalMonth, sharedMonth, team, personal, teamMonth, edge,
+    personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edge,
     loadError, setLoadError, reload: reloadAfterChange,
   } = useCalendarData({
     scope, month, gridDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey,
@@ -539,6 +543,71 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         ? menuButton.current : document.activeElement as HTMLElement | null
     }
     openPanel(panel)
+  }
+
+  // '돌아가기'는 바로 앞 화면으로 가지만, 상점의 캘린더 아이콘은 이끼풀과 상점을 오간 뒤에도 바로 캘린더로 가요.
+  const openCalendar = () => {
+    closePanel(panel, 'replace')
+    navigate({ section: 'calendar' })
+  }
+
+  // 보상 스푼 현황이에요. 날짜가 바뀌면 주간·월간 한도가 새로 시작할 수 있어 다시 읽어요. 못 읽으면 칸을 숨겨요.
+  const [spoonStatus, setSpoonStatus] = useState<SpoonStatus | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    void api<SpoonStatus>('GET', '/api/spoons').then((result) => {
+      if (!cancelled && result.ok) setSpoonStatus(result.data)
+    })
+    return () => { cancelled = true }
+  }, [me.id, todayIso])
+
+  // 라벨을 추가하기 전에 본인 확인 창을 띄우고, 확인했는지를 이 함수로 돌려줘요. null이면 창이 없어요.
+  const [reauth, setReauth] = useState<((verified: boolean) => void) | null>(null)
+
+  // '기타' 칸에 적은 이름과 색으로 내 라벨을 새로 만들어요. 답에 든 새 목록을 바로 반영해 창을 닫지 않고도 고를 수 있어요.
+  async function handleCreateLabel(value: DayCustomization): Promise<number | string> {
+    // 라벨 목록을 바꾸려면 설정과 똑같이 본인 확인이 필요해요. 여기서 확인한 표시는 라벨을 만든 뒤 바로 지워요.
+    const verified = hasSettingsProof()
+    if (!verified && !await new Promise<boolean>((resolve) => setReauth(() => resolve))) {
+      return tr('본인 확인을 해야 라벨을 추가할 수 있어요.')
+    }
+    const before = new Set(personal?.labels.map((label) => label.id))
+    const result = await api<LabelList>('POST', '/api/labels', { name: value.customName, color: value.customColor })
+    if (!verified) clearSettingsProof()
+    if (!result.ok || result.data === null) return result.message
+    const labels = result.data.labels
+    // 번호는 늘 커지므로, 처음 보는 라벨 가운데 번호가 가장 큰 것이 방금 만든 라벨이에요.
+    const created = labels.filter((label) => !before.has(label.id)).sort((a, b) => b.id - a.id)[0]
+    if (!created) return tr('라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.')
+    setPersonal((prev) => prev && { ...prev, labels: labels.map(({ id, name, color }) => ({ id, name, color })) })
+    setToastMessage(tr('\'{0}\' 라벨을 추가했어요. 완료 보상은 {1}스푼이에요.', trPreset(created.name), created.spoonReward))
+    return created.id
+  }
+
+  // 일정을 완료하거나 완료를 취소해요. 스푼은 서버가 한도를 보고 주고, 실제로 받은 개수를 알려 줘요.
+  const [completing, setCompleting] = useState(false)
+  async function handleToggleComplete(event: CalendarEvent) {
+    const original = personal?.schedules.find((s) => `s-${s.id}` === event.id)
+    if (!original || completing) return
+    setCompleting(true)
+    const completed = !original.completed
+    const result = await api<CompletionResult>('PUT', `/api/schedules/${original.id}/completion`, { completed, revision: original.revision })
+    setCompleting(false)
+    if (!result.ok || result.data === null) {
+      setToastMessage(result.message)
+      if (result.status === 404 || result.code === 'SCHEDULE_CHANGED') reloadAfterChange()
+      return
+    }
+    const { schedule, grantedSpoons, alreadyRewarded, spoons } = result.data
+    setSpoonStatus(spoons)
+    setToastMessage(
+      !completed ? tr('완료를 취소했어요. 받은 스푼은 그대로예요.')
+        : alreadyRewarded ? tr('일정을 완료했어요. 이 일정의 보상은 전에 이미 처리했어요.')
+        : grantedSpoons > 0 ? tr('일정을 완료하고 보상 스푼 {0}개를 받았어요.', grantedSpoons)
+        : schedule.spoonReward ? tr('일정을 완료했어요. 스푼 한도에 도달해 이번에는 받지 못했어요.')
+        : tr('일정을 완료했어요.')
+    )
+    reloadAfterChange()
   }
 
   const openSettings = () => {
@@ -863,6 +932,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   summary={selectedDaySummary}
                   dailyCapacity={dailyCapacity}
                   onQuickAddRecovery={openRecovery}
+                  onOpenPanel={openFeaturePanel}
                 />
               </div>
             )}
@@ -910,6 +980,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onEditEvent={openEditModal}
             onDeleteEvent={handleDeleteEvent}
             onManageRepeat={scope === 'personal' ? () => openPanel('tools') : undefined}
+            onToggleComplete={scope === 'personal' ? handleToggleComplete : undefined}
+            completing={busy || completing}
+            spoonStatus={spoonStatus}
             pinnedMemo={pinnedMemo}
             onSavePinnedMemo={onSavePinnedMemo}
             memoStatus={memoStatus}
@@ -919,6 +992,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             dayLabelId={dayLabelId}
             recentLabelIds={recentLabelIds}
             onPickLabel={handlePickLabel}
+            onCreateLabel={handleCreateLabel}
             teamDayLabels={teamDayLabels}
           />
           </ErrorBoundary>
@@ -1011,6 +1085,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             void reloadAfterChange()
           },
           onSave: handleSaveEvent,
+          onCreateLabel: handleCreateLabel,
         }}
         taskModalOpen={taskModalOpen}
         taskModal={{
@@ -1084,7 +1159,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onMeChange={onMeChange}
         onLogout={handleLogout}
         vocaUrl={vocaLink}
+        onOpenFeature={openFeaturePanel}
+        onOpenCalendar={openCalendar}
+        onSpoonsChange={setSpoonStatus}
       />
+
+      {reauth && <Suspense fallback={null}>
+        <SettingsReauth onCancel={() => { setReauth(null); reauth(false) }} onSuccess={() => { setReauth(null); reauth(true) }} />
+      </Suspense>}
 
       {showsSnow(panel) && <Snowfall />}
       {busy && (

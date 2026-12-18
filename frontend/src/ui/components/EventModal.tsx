@@ -14,7 +14,7 @@ import { useSettingsPreferences } from '../../settingsPreferences';
 import { useEditorGuard } from '../../useEditorGuard';
 import { confirmDialog } from '../confirmDialog';
 import type { DayCustomization as OtherLabel } from '../../dayLabelChoices';
-import { OtherLabelEditor } from './OtherLabelEditor';
+import { OtherLabelEditor, type CreateLabel } from './OtherLabelEditor';
 import { tr, weekdayLabel } from '../../i18n';
 import { useNetworkStatus } from '../../useNetworkStatus';
 
@@ -32,6 +32,7 @@ interface EventModalProps {
   defaultCalendarId?: string | null;
   onClose: () => void;
   onBatchChanged?: (message: string) => void;
+  onCreateLabel?: CreateLabel;
   onSave: (eventData: Omit<CalendarEvent, 'id'>, existingId?: string, dayLabelPicked?: boolean, other?: OtherLabel, repeat?: RepeatDraft) => boolean | void | Promise<boolean | string | null | void>;
 }
 
@@ -344,10 +345,19 @@ function EventForm(props: EventModalProps) {
               {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
                 onCancel={() => change({ other: null })}
                 onRemove={!recurring && snapshot?.labelId === -1 ? dropLabel : undefined}
+                onCreateLabel={props.onCreateLabel && (async value => {
+                  // 새로 만든 라벨을 이 일정의 라벨로 바로 골라 둬요. 실제로는 일정을 저장할 때 붙어요.
+                  const result = await props.onCreateLabel!(value);
+                  if (typeof result === 'number' && active.current) {
+                    change({ other: null, calendarId: String(result), dayLabelPicked: true });
+                  }
+                  return result;
+                })}
                 nudge={otherNudge} onInvalid={nudgeOther} />}
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {recurring ? tr('반복 일정에 라벨을 선택해도 같은 날 다른 일정의 날짜 라벨은 바뀌지 않아요.')
                   : tr('이 일정에만 적용돼요. 같은 날의 다른 일정은 바뀌지 않아요.')}
+                {' '}{tr('일정을 완료하면 이 라벨의 보상 스푼을 받아요.')}
               </p>
             </div>}
 

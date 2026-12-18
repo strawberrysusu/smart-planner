@@ -222,6 +222,33 @@ test('기타 입력은 빈 이름으로 저장 불가, 날짜 라벨 색과 일�
   assert.deepEqual(other, { customName: '독서 모임', customColor: 'teal' })
 })
 
+test("'기타' 칸에서 내 라벨로 추가하면 새 라벨이 일정의 라벨로 골라지고, 실패하면 까닭과 입력이 남는다", async () => {
+  const other = { id: '-1', label: '기타', layer: 'focus', colorLabel: 'olive-label', swatchClass: '', checkClass: '', icon: 'label' }
+  const calls: unknown[][] = []; const asked: unknown[] = []
+  let answer: number | string = '같은 이름의 라벨이 이미 있습니다.'
+  const draw = (categories: unknown[]) => act(async () => root.render(createElement(EventModal, {
+    isOpen: true, initialEvent: null, defaultDate: '2028-01-01', defaultTitle: '도서관', categories, dayLabels: [],
+    onClose() {}, onSave: (...args: unknown[]) => { calls.push(args); return true },
+    onCreateLabel: async (value: unknown) => { asked.push(value); return answer },
+  })))
+  const button = () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === '내 라벨로 추가')!
+  await draw([other])
+  await pickLabel('기타')
+  assert.equal(button().disabled, true, '이름이 비면 추가할 수 없다')
+  await edit('text', 1, ' 공부 ')
+  await pickLabel('내 라벨로 추가')
+  assert.deepEqual(asked, [{ customName: '공부', customColor: 'blue' }])
+  assert.match(doc.querySelector('[aria-label="기타 라벨 편집"] [role=alert]')!.textContent, /이미 있습니다/)
+  assert.equal(inputs('text')[1].value, ' 공부 ')
+  answer = 9
+  await pickLabel('내 라벨로 추가')
+  assert.equal(doc.querySelector('[aria-label="기타 라벨 편집"]'), null)
+  await draw([{ ...other, id: '9', label: '공부' }, other])
+  await act(async () => send())
+  const [event, , picked, custom] = calls[0]
+  assert.deepEqual([(event as CalendarEvent).calendarId, picked, custom], ['9', true, undefined])
+})
+
 test('기타 편집 취소는 별도의 라벨 저장을 유발하지 않고 날짜를 바꾸면 저장된 이름·색을 복원', async () => {
   const calls = await renderOther()
   await edit('date', 0, '2028-01-02')

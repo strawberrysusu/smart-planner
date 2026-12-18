@@ -443,6 +443,21 @@ export const SERVER: Record<string, Translation> = {
     'Your password has been changed. Please sign in with your new password.',
     'パスワードを変更しました。新しいパスワードでログインしてください。',
   ],
+  // 스푼·상점·이끼풀
+  '스푼이 {0}개 모자라요.': ['You need {0} more {0|spoon|spoons}.', 'スプーンが{0}個足りません。'],
+  '이번 달에는 더 사지 않아도 돼요.': ['You don\'t need to buy more this month.', '今月はこれ以上買わなくても大丈夫です。'],
+  '상점에 없는 물건입니다.': ['The shop doesn\'t have that item.', 'ショップにない商品です。'],
+  '요청 번호가 올바르지 않습니다.': ['The request number is invalid.', 'リクエスト番号が正しくありません。'],
+  '물을 준 횟수가 필요합니다.': ['The watering count is required.', '水やりの回数が必要です。'],
+  '없는 색입니다.': ['That color doesn\'t exist.', '存在しない色です。'],
+  '없는 액세서리입니다.': ['That accessory doesn\'t exist.', '存在しないアクセサリーです。'],
+  '물이 없어요. 상점에서 먼저 사 주세요.': ['You have no water. Buy some in the shop first.', '水がありません。先にショップで買ってください。'],
+  '영양제가 없어요. 상점에서 먼저 사 주세요.': ['You have no plant food. Buy some in the shop first.', '栄養剤がありません。先にショップで買ってください。'],
+  '옆에 놓는 장식은 두 개까지예요. 먼저 하나를 떼어 주세요.': ['You can place up to two decorations beside it. Take one off first.', '横に置く飾りは2個までです。先に1つ外してください。'],
+  '꽃씨가 없어요. 상점에서 먼저 사 주세요.': ['You have no flower seeds. Buy some in the shop first.', '花の種がありません。先にショップで買ってください。'],
+  '꽃씨를 쓴 횟수가 필요합니다.': ['The flower seed count is required.', '花の種を使った回数が必要です。'],
+  '아직 사지 않은 액세서리예요.': ['You haven\'t bought this accessory yet.', 'まだ買っていないアクセサリーです。'],
+  '\'{0}\' 보상은 {1}~{2}스푼 사이로 정해 주세요.': ['Set the reward for "{0}" between {1} and {2} spoons.', '「{0}」のごほうびは{1}〜{2}スプーンの間で決めてください。'],
   // 이메일 로그인
   '메일 발송이 설정되지 않아 이메일 로그인을 사용할 수 없습니다.': [
     'Email sign-in isn\'t available because email sending isn\'t set up.',

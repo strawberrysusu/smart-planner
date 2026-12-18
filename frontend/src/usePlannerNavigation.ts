@@ -5,7 +5,7 @@ import { plannerUrl, validDay, VIEW_ORDER, type PlannerRoute } from './plannerRo
 
 const panels = [
   'settings', 'settings-account', 'settings-interview', 'account', 'profile',
-  'goals', 'interview', 'team', 'recommend', 'tools', 'drawer', 'inspector', 'event', 'task',
+  'goals', 'interview', 'team', 'recommend', 'kokedama', 'shop', 'tools', 'drawer', 'inspector', 'event', 'task',
 ] as const
 type Panel = typeof panels[number]
 export const showsSnow = (panel: Panel | null) => panel === 'settings' || panel === 'goals'

@@ -21,6 +21,7 @@ import com.planner.label.LabelSettingResponses.LabelConflictResponse;
 import com.planner.label.LabelSettingResponses.LabelListResponse;
 import com.planner.label.LabelSettingResponses.LabelOrderRequest;
 import com.planner.label.LabelSettingResponses.LabelRequest;
+import com.planner.label.LabelSettingResponses.LabelSpoonRequest;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -87,6 +88,19 @@ public class LabelController {
         return ResponseEntity.ok(listOf(userId));
     }
 
+    // 보상 스푼 바꾸기. 예: PUT /api/labels/3/spoon {"reward":5}
+    @PutMapping("/{id}/spoon")
+    public ResponseEntity<?> changeSpoonReward(@PathVariable Long id, @RequestBody LabelSpoonRequest request,
+            HttpServletRequest httpRequest) {
+        Long userId = LoginSession.getUserId(httpRequest);
+        try {
+            labelService.changeSpoonReward(userId, id, request.reward());
+        } catch (LabelRuleException e) {
+            return ruleBroken(e);
+        }
+        return ResponseEntity.ok(listOf(userId));
+    }
+
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id, @RequestParam(required = false) Long dayCount,
             @RequestParam(required = false) Long scheduleCount, HttpServletRequest httpRequest) {
@@ -123,7 +137,7 @@ public class LabelController {
     }
 
     private LabelListResponse listOf(Long userId) {
-        return new LabelListResponse(labelService.list(userId), Label.MAX_PER_USER);
+        return new LabelListResponse(labelService.list(userId), labelService.other(userId), Label.MAX_PER_USER);
     }
 
     private ResponseEntity<MessageResponse> message(HttpStatus status, String text) {

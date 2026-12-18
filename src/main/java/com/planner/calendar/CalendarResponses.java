@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.planner.label.LabelResponse;
+import com.planner.spoon.SpoonService;
 
 public final class CalendarResponses {
 
@@ -29,9 +30,11 @@ public final class CalendarResponses {
         }
     }
 
+    // completed = 완료했는지, spoonReward = 완료하면 받을 스푼
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
-            String address, String meetingUrl, String eventColor, Schedule.OccurrenceLabel occurrenceLabel, boolean recurring) {
+            String address, String meetingUrl, String eventColor, Schedule.OccurrenceLabel occurrenceLabel, boolean recurring,
+            boolean completed, int spoonReward) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return from(schedule, false);
@@ -42,8 +45,18 @@ public final class CalendarResponses {
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
                     schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
                     schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(),
-                    schedule.getEventColor(), schedule.getOccurrenceLabel(), recurring);
+                    schedule.getEventColor(), schedule.getOccurrenceLabel(), recurring,
+                    schedule.isCompleted(), schedule.getSpoonReward());
         }
+    }
+
+    // 완료 버튼을 눌렀을 때 화면이 보내는 값. completed = 완료(true)인지 취소(false)인지, revision = 화면이 받은 판 번호
+    public record CompletionRequest(Boolean completed, Long revision) {
+    }
+
+    // 완료 처리의 답. grantedSpoons = 이번에 새로 받은 스푼, alreadyRewarded = 전에 이미 보상을 처리한 일정인지
+    public record CompletionResponse(ScheduleResponse schedule, int grantedSpoons, boolean alreadyRewarded,
+            SpoonService.Status spoons) {
     }
 
     // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"이 들어가고 일정 번호(id)도 보내지 않는다(null). 시간은 보인다.

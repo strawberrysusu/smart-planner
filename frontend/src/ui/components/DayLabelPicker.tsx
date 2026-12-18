@@ -4,7 +4,7 @@ import { tr } from '../../i18n';
 import type { DayLabel } from '../../types';
 import { labelTheme } from '../data/calendarConfig';
 import type { CalendarCategoryConfig } from '../types/calendar';
-import { OtherLabelEditor } from './OtherLabelEditor';
+import { OtherLabelEditor, type CreateLabel } from './OtherLabelEditor';
 
 interface DayLabelPickerProps {
   categories: CalendarCategoryConfig[];
@@ -12,9 +12,10 @@ interface DayLabelPickerProps {
   day?: DayLabel;
   dayLabelId: string | null;
   onPickLabel: (categoryId: string, other?: DayCustomization) => void;
+  onCreateLabel?: CreateLabel; // '기타'에 적은 이름을 내 라벨로 저장해요. 없으면 그 버튼을 숨겨요
 }
 
-export function DayLabelPicker({ categories, recentLabelIds = [], day, dayLabelId, onPickLabel }: DayLabelPickerProps) {
+export function DayLabelPicker({ categories, recentLabelIds = [], day, dayLabelId, onPickLabel, onCreateLabel }: DayLabelPickerProps) {
   const id = React.useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -139,6 +140,11 @@ export function DayLabelPicker({ categories, recentLabelIds = [], day, dayLabelI
         {draft && <div className="[&_button]:min-h-[44px] [&_button]:min-w-[44px] [&_input[type=text]]:min-h-[44px] [&_fieldset>div]:grid-cols-[repeat(auto-fit,minmax(44px,1fr))]">
           <OtherLabelEditor value={draft} onChange={setDraft}
             onCancel={() => { setDraft(null); other.current?.focus(); }}
+            onCreateLabel={onCreateLabel && (async value => {
+              const result = await onCreateLabel(value);
+              if (typeof result === 'number') setDraft(null);
+              return result;
+            })}
             onApply={value => { onPickLabel('-1', value); dismiss(); }}
             onRemove={savedOther && dayLabelId ? () => { onPickLabel(dayLabelId); dismiss(); } : undefined} />
         </div>}

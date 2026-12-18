@@ -143,6 +143,7 @@ public class RepeatService {
                 row = calendar.createOccurrence(user.getId(), shift(source, start.toLocalDate(), start.toLocalTime(), null), null).schedule();
             }
             row.setOccurrenceLabel(label);
+            calendar.fixReward(user.getId(), row);
             slots.save(new RepeatSlot(row,source.getId(),date,frequency,plan));
         }
     }

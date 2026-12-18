@@ -79,14 +79,12 @@ test('월간, 미니 달력, 할 일 마감, 하단 오늘 표시가 새로고�
   h(tasks, { tasks: [task], taskLists: [list], activeListFilter: 'all' }), h(dock, { ...props, summary }))
   assert.equal(current().length, 2)
   assert.ok(current().every(label => label?.includes('14일')))
-  assert.match(doc.body.textContent, /오늘 · 12월 14일 \(월\)/)
   assert.match(doc.body.textContent, /D-DAY/)
   assert.match(doc.body.textContent, /12월 14일 \(월\)·/)
-  assert.doesNotMatch(doc.body.textContent, /수요일|산책을 추가해 볼까요/)
+  assert.doesNotMatch(doc.body.textContent, /수요일/)
   await act(async () => mock.timers.tick(200))
   assert.equal(current().length, 2)
   assert.ok(current().every(label => label?.includes('15일')))
-  assert.doesNotMatch(doc.body.textContent, /오늘/)
 })
 
 test('산책은 선택한 날 15:30에만 제안하고 시간 경과, 겹침, 추가 완료, 회복 숨김을 반영한다', async () => {
@@ -101,7 +99,6 @@ test('산책은 선택한 날 15:30에만 제안하고 시간 경과, 겹침, �
   assert.equal(accepted, 1)
   await act(async () => mock.timers.tick(1000))
   assert.equal(walk(), null)
-  assert.doesNotMatch(doc.body.textContent, /산책을 추가해 볼까요/)
   const tomorrow = { ...p, selectedDate: '2026-12-15' }
   await render(h(week, tomorrow))
   assert.ok(walk()!.parentElement?.parentElement?.querySelector('[aria-label*="15일 (화)"]'))

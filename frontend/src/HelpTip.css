@@ -1,0 +1,54 @@
+/* ? 버튼과 설명 상자. 마우스를 올리거나 누르면 보여요 */
+
+.help-tip {
+  position: relative;
+}
+
+.help-tip > button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1.5px solid #8d7a6c;
+  border-radius: 50%;
+}
+
+.help-tip > button:hover,
+.help-tip[data-open] > button {
+  color: #fbf8f2;
+  background: var(--ink);
+}
+
+.help-tip-box {
+  position: absolute;
+  right: -6px;
+  bottom: calc(100% + 10px);
+  z-index: 5;
+  display: none;
+  gap: 8px;
+  width: min(320px, calc(100vw - 48px));
+  padding: 12px 14px;
+  color: var(--text);
+  text-align: left;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgb(59 42 36 / 18%);
+}
+
+.help-tip:hover .help-tip-box,
+.help-tip[data-open] .help-tip-box {
+  display: grid;
+}
+
+/* 화면 위쪽에 있을 때는 아래로 펼쳐요 */
+.help-tip[data-below] .help-tip-box {
+  top: calc(100% + 10px);
+  bottom: auto;
+}

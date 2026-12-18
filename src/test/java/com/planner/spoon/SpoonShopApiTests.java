@@ -1,0 +1,160 @@
+package com.planner.spoon;
+
+import static com.planner.support.TestAccounts.HEADER;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import com.jayway.jsonpath.JsonPath;
+import com.planner.config.TimeConfig;
+import com.planner.support.TestAccounts;
+import com.planner.support.Together;
+import com.planner.user.UserRepository;
+
+// 상점에서 사고 보관함에 쌓이는 흐름을 화면과 같은 주소로 확인한다
+@SpringBootTest
+@AutoConfigureMockMvc
+@AutoConfigureTestDatabase
+class SpoonShopApiTests {
+
+    private static volatile Instant now;
+
+    @TestConfiguration
+    static class TestClock {
+        @Bean
+        @Primary
+        Clock shopClock() {
+            return ((InstantSource) () -> now).withZone(TimeConfig.ZONE);
+        }
+    }
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private SpoonService spoons;
+    @Autowired
+    private SpoonShopService shop;
+    @Autowired
+    private UserRepository users;
+
+    private MockHttpSession session;
+    private Long userId;
+
+    @BeforeEach
+    void login() throws Exception {
+        at("2026-12-09T10:00");
+        String email = "shop-" + UUID.randomUUID() + "@example.com";
+        session = TestAccounts.signUpAndLogin(mvc, email, "상점");
+        userId = users.findByEmail(email).orElseThrow().getId();
+    }
+
+    private static void at(String koreaTime) {
+        now = LocalDateTime.parse(koreaTime).atZone(TimeConfig.ZONE).toInstant();
+    }
+
+    private String send(MockHttpServletRequestBuilder request, int expected) throws Exception {
+        return mvc.perform(request.session(session).header(HEADER, "fetch")).andExpect(status().is(expected))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private String buy(String item, String requestId, int expected) throws Exception {
+        return send(post("/api/spoons/shop").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"item\":\"" + item + "\",\"requestId\":\"" + requestId + "\"}"), expected);
+    }
+
+    private static int balance(String json) {
+        return JsonPath.read(json, "$.spoons.balance");
+    }
+
+    private static int owned(String json, String item) {
+        List<Integer> found = JsonPath.read(json, "$.products[?(@.item=='" + item + "')].owned");
+        return found.get(0);
+    }
+
+    @Test
+    void showsPlannedPrices() throws Exception {
+        String json = send(get("/api/spoons/shop"), 200);
+
+        assertThat((List<Integer>) JsonPath.<List<Integer>>read(json, "$.products[*].price"))
+                .startsWith(12, 20, 25, 30, 30, 40, 40, 50, 50).hasSize(SpoonShopItem.values().length);
+        assertThat(owned(json, "WATER")).isZero();
+    }
+
+    @Test
+    void buyingPutsOneInTheInventoryAndARepeatedRequestDoesNot() throws Exception {
+        spoons.earn(userId, 30, "a");
+
+        assertThat(owned(buy("WATER", "one", 200), "WATER")).isEqualTo(1);
+        String again = buy("WATER", "one", 200);
+        assertThat(owned(again, "WATER")).isEqualTo(1);
+        assertThat(balance(again)).isEqualTo(18);
+
+        String second = buy("WATER", "two", 200);
+        assertThat(owned(second, "WATER")).isEqualTo(2);
+        assertThat(balance(second)).isEqualTo(6);
+    }
+
+    @Test
+    void rejectedPurchasesChangeNothing() throws Exception {
+        spoons.earn(userId, 11, "a");
+
+        assertThat(buy("WATER", "one", 409)).contains("스푼이 1개 모자라요.");
+        buy("NOTHING", "one", 400);
+        buy("WATER", "띄어 쓰기", 400);
+
+        String json = send(get("/api/spoons/shop"), 200);
+        assertThat(balance(json)).isEqualTo(11);
+        assertThat(owned(json, "WATER")).isZero();
+    }
+
+    // 로그인 유지 시간도 같은 시계를 보므로, 달을 넘기는 확인은 주소 대신 서비스로 한다
+    @Test
+    void unusedItemsDisappearInTheNextMonth() {
+        at("2026-12-31T23:59");
+        spoons.earn(userId, 30, "a");
+        assertThat(shop.buy(userId, SpoonShopItem.NUTRIENT, "one").products().get(1).owned()).isEqualTo(1);
+
+        at("2027-01-01T00:00");
+        assertThat(shop.shop(userId).products()).allMatch(product -> product.owned() == 0);
+        assertThat(shop.shop(userId).spoons().balance()).isZero();
+    }
+
+    @Test
+    void simultaneousRepeatsBuyOnlyOne() throws Exception {
+        spoons.earn(userId, 50, "a");
+        List<Callable<Object>> buys = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            buys.add(() -> shop.buy(userId, SpoonShopItem.WATER, "same"));
+        }
+
+        assertThat(Together.run(buys)).allMatch(SpoonShopService.Shop.class::isInstance);
+        assertThat(shop.shop(userId).spoons().balance()).isEqualTo(38);
+        assertThat(shop.shop(userId).products().get(0).owned()).isEqualTo(1);
+    }
+
+}

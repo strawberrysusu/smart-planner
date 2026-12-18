@@ -159,7 +159,7 @@ export function useCalendarData({
   const reload = () => setReloadKey((n) => n + 1)
 
   return {
-    personalMonth, sharedMonth, team, personal, teamMonth, edge, adjacentMonth,
+    personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edge, adjacentMonth,
     loadError, setLoadError, reload, reloadKey, teamReloadKey,
   }
 }

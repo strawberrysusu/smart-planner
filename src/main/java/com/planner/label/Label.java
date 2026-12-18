@@ -2,6 +2,8 @@ package com.planner.label;
 
 import java.util.List;
 
+import com.planner.spoon.SpoonPolicy;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -38,6 +40,9 @@ public class Label {
     @Column(nullable = false)
     private int sortOrder;
 
+    // 사용자가 고친 보상 스푼. 비어 있으면(null) 이름에 맞는 기본값을 쓴다 (spoon/SpoonPolicy)
+    private Integer spoonReward;
+
     protected Label() {
     }
 
@@ -66,6 +71,16 @@ public class Label {
 
     public int getSortOrder() {
         return sortOrder;
+    }
+
+    // 이 라벨의 일정을 완료하면 받을 스푼
+    public int getSpoonReward() {
+        return SpoonPolicy.ruleOf(name).rewardOf(spoonReward);
+    }
+
+    // 보상 스푼을 바꾼다. 범위 검사는 LabelService 가 먼저 한다
+    public void changeSpoonReward(int spoonReward) {
+        this.spoonReward = spoonReward;
     }
 
     public void change(String name, String color) {

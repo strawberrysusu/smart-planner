@@ -67,7 +67,10 @@ class OccurrenceEditService {
         }
         for (Update update : updates) {
             var saved = calendar.updateSchedule(owner, update.id(), update.revision(), update.input());
-            if (edit.occurrenceLabel() != null) saved.setOccurrenceLabel(label);
+            if (edit.occurrenceLabel() != null) {
+                saved.setOccurrenceLabel(label);
+                calendar.fixReward(owner, saved);
+            }
         }
         repeats.finish(user, edit.requestId(), fingerprint, updates.size());
         return ScheduleResponse.from(pivot, true);

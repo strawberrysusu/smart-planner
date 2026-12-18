@@ -12,6 +12,7 @@ import { TEXTS } from '../src/translations/texts.ts'
 import { SEED_TASKS, showTask } from '../src/ui/data/seedTasks.ts'
 import { hourOnClock, tr, trPreset, trServer, weekdayLabels } from '../src/i18n.ts'
 
+import { ACCESSORY_NAMES, COLOR_NAMES, describe, STAGE_NAMES } from '../src/kokedamaNames.ts'
 import { loadLanguage } from '../src/languagePacks.ts'
 
 await Promise.all([loadLanguage('en'), loadLanguage('ja')])
@@ -102,4 +103,19 @@ test('서버가 넣어 준 이름만 바꾸고 사용자가 지은 이름은 그
   const mine = { ...SEED_TASKS[0], title: '내가 쓴 할 일' }
   assert.equal(showTask(mine).title, '내가 쓴 할 일')
   assert.doesNotMatch(JSON.stringify(SEED_TASKS.map(showTask)), /[가-힣]/)
+})
+
+test("한국어 '이끼풀'은 일본어에서 'こけだま'로 나오고, 상점·이끼풀의 이름도 모두 번역된다", () => {
+  for (const text of [...Object.values(COLOR_NAMES), ...Object.values(STAGE_NAMES), ...Object.values(ACCESSORY_NAMES)]) {
+    assert.ok(Object.hasOwn(TEXTS, text), text)
+  }
+  for (const [korean, [, japanese]] of Object.entries(TEXTS)) {
+    if (korean.includes('이끼풀')) assert.match(japanese, /こけだま/, korean)
+  }
+  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '후기 단계, 청록 색 이끼풀, 작은 집 장식')
+  updatePreference('language', 'ja')
+  assert.equal(tr('이끼풀'), 'こけだま')
+  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '後期、青緑のこけだま、飾り：小さな家')
+  assert.equal(trServer('스푼이 3개 모자라요.'), 'スプーンが3個足りません。')
+  assert.equal(trServer("'과제' 보상은 3~8스푼 사이로 정해 주세요."), '「과제」のごほうびは3〜8スプーンの間で決めてください。')
 })

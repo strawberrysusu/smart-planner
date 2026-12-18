@@ -79,6 +79,37 @@ public class Schedule {
     @Column(length = 10)
     private String eventColor;
 
+    // 완료하면 줄 스푼과, 그 스푼을 정한 라벨의 번호. 만들 때(라벨을 바꿨으면 그때) 정한 값이라
+    // 나중에 라벨의 보상을 바꿔도 그대로다
+    private Integer spoonReward;
+    private Long spoonLabelId;
+
+    // 완료한 시각. 비어 있으면(null) 아직 완료하지 않은 일정이다
+    private LocalDateTime completedAt;
+
+    public int getSpoonReward() {
+        return spoonReward == null ? 0 : spoonReward;
+    }
+
+    public Long getSpoonLabelId() {
+        return spoonLabelId;
+    }
+
+    public boolean isCompleted() {
+        return completedAt != null;
+    }
+
+    public void changeReward(Long labelId, int spoonReward) {
+        this.spoonLabelId = labelId;
+        this.spoonReward = spoonReward;
+    }
+
+    // 완료하거나(now) 완료를 취소한다(null)
+    public void changeCompleted(LocalDateTime now) {
+        this.completedAt = now;
+        this.revision = getRevision() + 1;
+    }
+
     @Column(name = "occurrence_label_id")
     private Long occurrenceLabelId;
     @Column(name = "occurrence_label_name", length = 20)

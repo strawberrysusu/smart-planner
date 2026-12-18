@@ -281,9 +281,9 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false
     onMeChange(id, fields)
   }
 
-  function takeLabels(seq: number, labels: LabelSetting[], fromChange: boolean) {
+  function takeLabels(seq: number, labels: LabelSetting[], otherLabel: LabelSetting, fromChange: boolean) {
     if (labelOrder.current.apply(seq)) {
-      setData((prev) => prev && { ...prev, labels })
+      setData((prev) => prev && { ...prev, labels, otherLabel })
     } else if (fromChange) {
       reloadLabels()
     }
@@ -293,7 +293,7 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false
     const seq = labelOrder.current.next()
     const result = await api<SettingsData>('GET', '/api/settings')
     if (result.ok && result.data !== null) {
-      takeLabels(seq, result.data.labels, false)
+      takeLabels(seq, result.data.labels, result.data.otherLabel, false)
       return result.data.labels
     }
     return null
@@ -332,10 +332,11 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false
           <EmailForm data={data} onSaved={(on) => setData((prev) => prev && { ...prev, emailNotify: on })} />
           <LabelSettings
             labels={data.labels}
+            other={data.otherLabel}
             limit={data.labelLimit}
             nameMax={data.labelNameMax}
             nextSeq={() => labelOrder.current.next()}
-            onChange={(seq, labels) => takeLabels(seq, labels, true)}
+            onChange={(seq, list) => takeLabels(seq, list.labels, list.other, true)}
             onStale={reloadLabels}
           />
         </div>
