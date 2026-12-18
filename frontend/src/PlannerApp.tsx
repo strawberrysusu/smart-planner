@@ -134,7 +134,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   const featurePanel: FeaturePanel = panel === 'settings-account' || panel === 'settings-interview' ? 'settings'
     : panel === 'settings' || panel === 'goals' || panel === 'team' || panel === 'interview' || panel === 'recommend'
-      || panel === 'kokedama' || panel === 'shop' ? panel : null
+      || panel === 'kokedama' || panel === 'shop' || panel === 'showcase' ? panel : null
 
   const searchOpener = useRef<HTMLElement | null>(null)
   const searchToInspector = useRef(false)

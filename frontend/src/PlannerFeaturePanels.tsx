@@ -5,13 +5,13 @@ import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
 import { useCalendarToday } from './ui/components/useSeoulClock'
 import './Snowfall.css'
-import { GoalsPage, InterviewPage, KokedamaPage, RecommendPage, SettingsPage, ShopPage, TeamPage } from './plannerLazy'
+import { GoalsPage, InterviewPage, KokedamaPage, RecommendPage, SettingsPage, ShopPage, ShowcasePage, TeamPage } from './plannerLazy'
 import type { SpoonStatus } from './types'
 import type { SidebarOptionsData } from './PlannerSidebar'
 import { LoadingScreen } from './ui/components/LoadingScreen'
 import { SidebarOptions } from './ui/components/SidebarContent'
 
-export type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'settings' | null
+export type FeaturePanel = 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings' | null
 
 export function Snowfall() {
   const month = Number(useCalendarToday().slice(5, 7))
@@ -79,6 +79,7 @@ export function PlannerFeaturePanels({
             {featurePanel === 'goals' && <GoalsPage onBack={onClose} />}
             {featurePanel === 'interview' && <InterviewPage onBack={onClose} />}
             {featurePanel === 'shop' && <ShopPage onBack={onClose} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenCalendar={onOpenCalendar} onSpoonsChange={onSpoonsChange} />}
+            {featurePanel === 'showcase' && <ShowcasePage onBack={onClose} />}
             {featurePanel === 'kokedama' && <KokedamaPage onBack={onClose} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} />}
             {featurePanel === 'settings' && (
               <SettingsPage

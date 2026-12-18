@@ -341,4 +341,74 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
   )
 }
 
+export function ShowcasePage({ onBack }: Pick<Props, 'onBack'>) {
+  const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
+  const [error, setError] = useState('')
+  const [picked, setPicked] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void api<ShelvedKokedama[]>('GET', '/api/kokedama/shelf').then((result) => {
+      if (cancelled) return
+      if (result.ok && result.data !== null) setShelf(result.data)
+      else setError(result.message)
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  const big = picked ? shelf?.find((past) => past.month === picked) : undefined
+  return (
+    <div className="kokedama-page">
+      <div className="page-head">
+        <h1>{tr('진열장')}</h1>
+        <div className="kokedama-links">
+          <BackLink onClick={onBack} label={tr('돌아가기')} />
+        </div>
+      </div>
+      {error !== '' && <p className="error" role="alert">{error}</p>}
+      {shelf === null && error === '' && <p className="sub">{tr('불러오는 중...')}</p>}
+      {shelf !== null && (
+        <section className="panel kokedama-showcase" aria-label={tr('진열장')}>
+          {big ? (
+            <>
+              <div className="kokedama-shelf-head">
+                <button type="button" className="btn-secondary" onClick={() => setPicked(null)}>{tr('진열장')}</button>
+                <h2 className="kokedama-shelf-month">{shelvedMonth(big)}</h2>
+              </div>
+              <div className="kokedama-shelf-big">
+                <ShelvedPicture past={big} />
+                <p>{shelvedText(big)}</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="sub small">
+                {shelf.length === 0
+                  ? tr('이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.')
+                  : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
+              </p>
+              {shelf.length > 0 && (
+                <ul className="kokedama-shelf">
+                  {shelf.map((past) => (
+                    <li key={past.month}>
+                      <button
+                        type="button"
+                        aria-label={tr('{0} 크게 보기', `${shelvedMonth(past)}, ${shelvedText(past)}`)}
+                        onClick={() => setPicked(past.month)}
+                      >
+                        <ShelvedPicture past={past} />
+                        <span>{shelvedMonth(past)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
+        </section>
+      )}
+    </div>
+  )
+}
+
 export default KokedamaPage

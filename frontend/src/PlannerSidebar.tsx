@@ -33,7 +33,7 @@ type DesktopProps = {
   onSelectTask: (task: TaskItem) => void
   teamName: string | null
   onChangeScope: (scope: 'personal' | 'team') => void
-  onOpenPanel: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'settings') => void
+  onOpenPanel: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void
 }
 
 export function PlannerDesktopSidebar({
@@ -203,7 +203,7 @@ type DrawerProps = {
   onSelectTask: (task: TaskItem) => void
   teamName: string | null
   onChangeScope: (scope: 'personal' | 'team') => void
-  onOpenPanel: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'settings') => void
+  onOpenPanel: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void
   mobileNavigation?: {
     nickname: string
     openProfile: () => void

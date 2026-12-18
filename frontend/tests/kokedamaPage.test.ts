@@ -11,7 +11,7 @@ const doc = win.document
 Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
-const { default: KokedamaPage } = await vite.ssrLoadModule('/src/KokedamaPage.tsx')
+const { default: KokedamaPage, ShowcasePage } = await vite.ssrLoadModule('/src/KokedamaPage.tsx')
 const root = createRoot(doc.body.appendChild(doc.createElement('div')))
 after(async () => {
   await act(async () => root.unmount())
@@ -109,6 +109,23 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /해바라기/)
   assert.match(doc.querySelector('.status')!.textContent, /꽃이 바뀌었어요: 해바라기/)
   assert.equal([...doc.querySelectorAll('button')].some(b => b.textContent.includes('랜덤 꽃 바꾸기')), false, '다 쓰면 버튼이 사라진다')
+})
+
+test('진열장은 지난달 이끼풀을 보여 주고 고른 달을 크게 연다', async t => {
+  t.mock.method(globalThis, 'fetch', async (url: string) => Response.json(url.endsWith('/shelf') ? [
+    { month: '2026-11', stage: 'LATE', color: 'TEAL', accessories: ['HOUSE'] },
+    { month: '2026-10', stage: 'RESTING', color: 'GREEN', accessories: [] },
+  ] : null))
+  let closed = false
+  await act(async () => root.render(null))
+  await act(async () => root.render(createElement(ShowcasePage, { onBack: () => { closed = true } })))
+  assert.equal(doc.querySelector('h1')!.textContent, '진열장')
+  assert.equal(doc.querySelectorAll('.kokedama-shelf li').length, 2)
+  await act(async () => doc.querySelector<HTMLButtonElement>('.kokedama-shelf button')!.click())
+  assert.equal(doc.querySelector('.kokedama-shelf-big h2, .kokedama-shelf-head h2')!.textContent, '2026년 11월')
+  assert.match(doc.querySelector('.kokedama-shelf-big')!.textContent!, /후기 단계, 청록 색 이끼풀, 작은 집 장식/)
+  await act(async () => doc.querySelector<HTMLButtonElement>('.back-link')!.click())
+  assert.equal(closed, true)
 })
 
 test('이번 달에 물을 한 번도 주지 않았으면 잠든 갈색 이끼풀을 그린다', async t => {

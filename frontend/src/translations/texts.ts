@@ -1030,6 +1030,7 @@ export const TEXTS: Record<string, Translation> = {
   '두 번 돌려 나온 활동 중 하나를 고르세요.': ['Pick one of the two spins.', '2回の結果からひとつ選んでください。'],
   '휴대폰을 뒤집어 놓고 15분 동안 아무것도 하지 마세요.': ['Put your phone face down and do nothing for 15 minutes.', 'スマホを伏せて15分間、何もしないでみましょう。'],
   '회복 미션': ['Recovery mission', '回復ミッション'],
+  '진열장': ['Showcase', '飾り棚'],
   '다시 돌리기': ['Spin again', 'もう一度回す'],
   '회복 추가 (-1.5)': ['Add recovery (-1.5)', '回復を追加 (-1.5)'],
   '{0} · {1} 열기': ['{0} · Open {1}', '{0} · {1}を開く'],

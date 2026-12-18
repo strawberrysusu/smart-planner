@@ -5,6 +5,7 @@ import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type ViewMode, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatSpoonCount } from '../utils/calendarUtils';
 import { MossPicture } from './MossPicture';
+import { ShelfPicture } from './ShelfPicture';
 import { StorePicture } from './StorePicture';
 import { isArchived } from '../utils/taskArchive';
 import { MiniCalendar } from './MiniCalendar';
@@ -50,7 +51,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
   onSelectTask: (task: TaskItem) => void;
   teamName?: string | null;
   onChangeScope?: (scope: 'personal' | 'team') => void;
-  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'kokedama' | 'shop' | 'settings') => void;
+  onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void;
   onCloseDrawer?: () => void;
   drawerCloseButton?: React.Ref<HTMLButtonElement>;
   mobileNavigation?: {
@@ -283,6 +284,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
             <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
               <StorePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
               {tr('상점')}
+            </button>
+            <button type="button" aria-label={tr('진열장')} onClick={() => { onOpenPanel('showcase'); onCloseDrawer?.(); }} className={moreButton}>
+              <ShelfPicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
+              {tr('진열장')}
             </button>
             {(
               [
