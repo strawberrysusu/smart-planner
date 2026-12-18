@@ -501,7 +501,7 @@ test('이끼풀·상점·진열장은 왼쪽 메뉴의 목표·팀 관리 위에
   assert.equal(dock().includes('이끼풀'), false)
   assert.equal(dock().includes('상점'), false)
   assert.deepEqual(names().slice(0, 5), ['이끼풀', '상점', '진열장', '목표', '팀 관리'])
-  for (const item of ['이끼풀', '상점', '진열장']) {
+  for (const item of ['이끼풀', '상점', '진열장', '추천']) {
     const button = buttons().find(b => name(b) === item)!
     assert.ok(button.querySelector('svg'), `${item} 색 그림 아이콘`)
     assert.equal(button.querySelector('.material-symbols-outlined'), null)
@@ -523,7 +523,10 @@ test('월간 달력 아래 회복 미션 바는 달력 위에 투명하게 겹�
   assert.ok(dock.className.includes('md:absolute'))
   assert.ok(dock.className.includes('md:bg-transparent'))
   assert.ok(dock.className.includes('md:pointer-events-none'))
-  assert.ok(find('main .calendar-dock button[aria-label="회복 미션"]').className.includes('pointer-events-auto'))
+  const mission = find('main .calendar-dock button[aria-label="회복 미션"]')
+  assert.ok(mission.className.includes('pointer-events-auto'))
+  assert.ok(mission.querySelector('svg'))
+  assert.equal(mission.querySelector('.material-symbols-outlined'), null)
 })
 
 test('휴대폰 할 일 필터는 설정에서 선택하고 할 일 화면으로 돌아온다', async () => {

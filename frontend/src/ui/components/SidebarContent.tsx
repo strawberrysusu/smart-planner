@@ -5,6 +5,7 @@ import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type ViewMode, type CalendarCategory, type CalendarCategoryConfig, type CalendarEvent, type MemberConfig, type MemberId, type TaskItem, type TaskList } from '../types/calendar';
 import { formatSpoonCount } from '../utils/calendarUtils';
 import { MossPicture } from './MossPicture';
+import { RoulettePicture } from './RoulettePicture';
 import { ShelfPicture } from './ShelfPicture';
 import { StorePicture } from './StorePicture';
 import { isArchived } from '../utils/taskArchive';
@@ -293,11 +294,13 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
               [
                 ['goals', tr('목표'), 'flag'],
                 ['team', tr('팀 관리'), 'group_add'],
-                ['recommend', tr('추천'), 'casino'],
+                ['recommend', tr('추천'), ''],
               ] as const
             ).map(([panel, label, icon]) => (
               <button key={panel} type="button" onClick={() => { onOpenPanel(panel); onCloseDrawer?.(); }} className={moreButton}>
-                <span className={moreSymbol} aria-hidden="true">{icon}</span>
+                {panel === 'recommend'
+                  ? <RoulettePicture className={`size-[22px] shrink-0 ${isDrawer ? '' : 'md:size-5'}`} />
+                  : <span className={moreSymbol} aria-hidden="true">{icon}</span>}
                 {label}
               </button>
             ))}

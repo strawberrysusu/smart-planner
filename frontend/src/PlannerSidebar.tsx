@@ -1,6 +1,7 @@
 import type { ComponentProps, Ref } from 'react'
 import { tr } from './i18n'
 import { SidebarContent, SidebarOptions } from './ui/components/SidebarContent'
+import { RoulettePicture } from './ui/components/RoulettePicture'
 import type {
   AppSection,
   CalendarCategoryConfig,
@@ -153,9 +154,7 @@ export function PlannerDesktopSidebar({
                 title={tr('회복 미션')}
                 className="mt-auto mb-2 w-10 h-10 rounded-full bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-tertiary dark:text-dark-tertiary border border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:bg-light-tertiary dark:hover:bg-dark-tertiary hover:text-light-on-tertiary dark:hover:text-dark-on-tertiary flex items-center justify-center transition-colors duration-state-change"
               >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  spa
-                </span>
+                <RoulettePicture className="size-[18px]" />
               </button>
             </>
           )}
