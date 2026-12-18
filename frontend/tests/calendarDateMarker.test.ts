@@ -256,7 +256,9 @@ test('좁은 모바일에서는 12월 중 초하루와 보름만 음력을 표�
 test('음력과 화면 폭에 관계없이 모든 칸의 마지막 행에 스푼 막대를 둔다', async () => {
   for (const width of [1280, 390]) for (const enabled of [true, false]) {
     await renderMonth(width, enabled)
-    assert.equal(doc.querySelectorAll('.month-cell > .month-load:last-child').length, 35)
+    assert.equal(doc.querySelectorAll('.month-cell > .month-load:last-child').length, 42)
+    assert.equal(doc.querySelectorAll('.month-week').length, 6)
+    assert.ok(doc.querySelector('.month-cell[data-restore-date="2027-01-09"]'))
     assert.equal(doc.querySelector('.month-cell > :first-child .month-load'), null)
     assert.ok(cell(31).querySelector('.month-more + .month-load'))
     checkMeter(16, '0 / 10 스푼', 0)

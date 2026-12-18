@@ -900,6 +900,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 {viewMode === 'month' && (
                   <MonthView
                     floatingAdd
+                    flushBottom
                     onEditTask={task => {
                       if (task.dueDate && task.dueDate !== selectedDate) selectCalendarDate(task.dueDate)
                       openEditTaskModal(task)

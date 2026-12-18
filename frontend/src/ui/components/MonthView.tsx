@@ -80,7 +80,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const weekStartsOn = preferences.weekStartsOn;
   const anchor = parseIsoDate(selectedDate);
-  const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn, floatingAdd && compact ? 6 : 5);
+  const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn, preview ? 5 : 6);
   const badges = customLabelsByDate(events, dayLabels);
 
   return (
