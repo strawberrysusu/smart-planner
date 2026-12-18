@@ -97,4 +97,16 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /방울 장식/)
   assert.ok(doc.querySelector('.kokedama-choices [aria-pressed=true] .kokedama-check'), '단 것에는 체크 표시가 붙는다')
   assert.equal(doc.querySelectorAll('.kokedama-drops li[data-full]').length, 3, '준 물만큼 칸이 찬다')
+
+  // 랜덤 꽃씨는 있을 때만 버튼이 보이고, 지금까지 쓴 수를 보내요. 바뀐 꽃은 그림과 설명에 바로 나와요.
+  assert.equal([...doc.querySelectorAll('button')].some(b => b.textContent.includes('랜덤 꽃 바꾸기')), false)
+  answer({ seedUsed: 0, seedLeft: 1, flower: null })
+  await click(b => b.textContent === '색')
+  await click(b => b.getAttribute('aria-label') === '분홍')
+  answer({ seedUsed: 1, seedLeft: 0, flower: 'SUNFLOWER' })
+  await click(b => b.textContent.includes('랜덤 꽃 바꾸기 (1개 남음)'))
+  assert.deepEqual(sent.pop(), ['/api/kokedama/flower', { seedUsed: 0 }])
+  assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /해바라기/)
+  assert.match(doc.querySelector('.status')!.textContent, /꽃이 바뀌었어요: 해바라기/)
+  assert.equal([...doc.querySelectorAll('button')].some(b => b.textContent.includes('랜덤 꽃 바꾸기')), false, '다 쓰면 버튼이 사라진다')
 })

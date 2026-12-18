@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
-import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STAGE_NAMES, STANDS, describe } from './kokedamaNames'
+import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STAGE_NAMES, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
 import MossScene from './MossScene'
 import { ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
 import BackLink from './ui/components/BackLink'
@@ -90,13 +90,13 @@ function StageHelp({ color }: { color: KokedamaColor }) {
 
 // 선반에 놓인 이끼풀이 어떤 모습인지 설명하는 글
 const shelvedText = ({ stage, color, accessories, flower }: ShelvedKokedama) =>
-  stage === 'RESTING' ? tr('아무것도 하지 않은 달의 잠든 이끼풀') : describe(stage, color, accessories, flower)
+  stage === 'RESTING' ? tr('아무것도 하지 않은 달의 잠든 이끼풀') : describe(stage, color, accessories, flower ?? undefined)
 
 const shelvedMonth = ({ month }: ShelvedKokedama) => tr('{0}년 {1}월', month.slice(0, 4), Number(month.slice(5)))
 
 const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === 'RESTING'
   ? <RestingKokedama label={shelvedText(past)} />
-  : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} flower={past.flower} label={shelvedText(past)} />
+  : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} flower={past.flower ?? undefined} label={shelvedText(past)} />
 
 function KokedamaPage({ onBack, onOpenShop }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
@@ -146,6 +146,12 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
       next.stage !== current.stage ? tr('물을 줬어요. 이끼풀이 자랐어요!') : tr('물을 줬어요.'))
   }
 
+  function changeFlower(current: KokedamaView) {
+    // 물처럼 지금까지 쓴 꽃씨 수를 함께 보내요. 다시 눌러도 한 번만 써요.
+    void change('POST', 'flower', { seedUsed: current.seedUsed ?? 0 }, (next) =>
+      next.flower ? tr('꽃이 바뀌었어요: {0}', tr(FLOWER_NAMES[next.flower])) : '')
+  }
+
   function pickColor(color: KokedamaColor) {
     void change('PUT', 'color', { color }, () => tr('{0} 색으로 바꿨어요.', tr(COLOR_NAMES[color])))
   }
@@ -185,7 +191,8 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                   stage={view.stage}
                   color={view.color}
                   accessories={attached}
-                  label={describe(view.stage, view.color, attached)}
+                  flower={view.flower ?? undefined}
+                  label={describe(view.stage, view.color, attached, view.flower ?? undefined)}
                   fit="xMidYMax meet"
                 />
               </MossScene>
@@ -206,6 +213,11 @@ function KokedamaPage({ onBack, onOpenShop }: Props) {
                 {tr('물 주기 ({0}개 남음)', view.waterLeft)}
               </button>
               {view.waterLeft === 0 && <p className="sub small">{tr('물은 상점에서 살 수 있어요.')}</p>}
+              {(view.seedLeft ?? 0) > 0 && (
+                <button type="button" className="btn-secondary kokedama-seed" disabled={busy} onClick={() => changeFlower(view)}>
+                  {tr('랜덤 꽃 바꾸기 ({0}개 남음)', view.seedLeft ?? 0)}
+                </button>
+              )}
             </div>
             <p className="status" role="status">
               {status}

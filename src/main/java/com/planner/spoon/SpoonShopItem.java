@@ -6,6 +6,8 @@ public enum SpoonShopItem {
 
     WATER(12, Slot.NONE),
     NUTRIENT(20, Slot.NONE),
+    // 쓰면 머리의 꽃이 무작위로 바뀐다
+    FLOWER_SEED(25, Slot.NONE),
     RIBBON(30, Slot.BODY),
     WOOD_STAND(30, Slot.BASE),
     MUSHROOM(40, Slot.FLOOR),

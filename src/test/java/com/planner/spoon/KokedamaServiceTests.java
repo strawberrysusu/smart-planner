@@ -148,7 +148,7 @@ class KokedamaServiceTests {
 
         at("2027-01-01T00:00");
         assertThat(kokedama.view(userId)).isEqualTo(new KokedamaService.View("2027-01", KokedamaStage.EARLY, 0, 0,
-                KokedamaColor.GREEN, List.of(KokedamaColor.GREEN), 0, List.of()));
+                KokedamaColor.GREEN, List.of(KokedamaColor.GREEN), 0, List.of(), null, 0, 0));
     }
 
     @Test
@@ -167,7 +167,7 @@ class KokedamaServiceTests {
         assertThat(kokedama.shelf(userId)).isEmpty();
 
         KokedamaService.Shelved december = new KokedamaService.Shelved("2026-12", KokedamaStage.MIDDLE,
-                KokedamaColor.TEAL, List.of(SpoonShopItem.RIBBON));
+                KokedamaColor.TEAL, List.of(SpoonShopItem.RIBBON), null);
         at("2027-01-01T00:00");
         assertThat(kokedama.shelf(userId)).containsExactly(december);
         // 새 달에는 지난달에 남긴 물과 떼어 둔 방울을 쓸 수 없다
@@ -181,7 +181,30 @@ class KokedamaServiceTests {
     }
 
     private static KokedamaService.Shelved resting(String month) {
-        return new KokedamaService.Shelved(month, KokedamaStage.RESTING, KokedamaColor.GREEN, List.of());
+        return new KokedamaService.Shelved(month, KokedamaStage.RESTING, KokedamaColor.GREEN, List.of(), null);
+    }
+
+    // 랜덤 꽃씨는 쓸 때마다 꽃을 지금과 다른 꽃으로 바꾸고, 낡은 횟수로 다시 보내도 한 번만 쓴다. 바뀐 꽃은 선반에도 남는다
+    @Test
+    void aFlowerSeedChangesTheFlowerToADifferentOne() {
+        assertThatThrownBy(() -> kokedama.changeFlower(userId, 0)).isInstanceOf(RuleException.class)
+                .hasMessageStartingWith("꽃씨가 없어요.");
+        assertThat(kokedama.view(userId).flower()).isNull();
+
+        buy(SpoonShopItem.FLOWER_SEED);
+        buy(SpoonShopItem.FLOWER_SEED);
+        KokedamaService.View first = kokedama.changeFlower(userId, 0);
+        assertThat(first.flower()).isNotNull();
+        assertThat(first).extracting("seedUsed", "seedLeft", "color").containsExactly(1, 1, KokedamaColor.GREEN);
+        assertThat(kokedama.changeFlower(userId, 0)).extracting("flower", "seedUsed").containsExactly(first.flower(), 1);
+
+        KokedamaService.View second = kokedama.changeFlower(userId, 1);
+        assertThat(second.flower()).isNotNull().isNotEqualTo(first.flower());
+        assertThat(second.seedLeft()).isZero();
+
+        at("2027-01-01T00:00");
+        assertThat(kokedama.shelf(userId).get(0).flower()).isEqualTo(second.flower());
+        assertThat(kokedama.view(userId).flower()).isNull();
     }
 
     // 안경은 새것으로 바뀌고 먼저 것은 보관함으로 돌아간다
@@ -216,7 +239,7 @@ class KokedamaServiceTests {
         kokedama.attach(userId, SpoonShopItem.BELL, true);
         at("2027-01-01T00:00");
         assertThat(kokedama.shelf(userId)).containsExactly(new KokedamaService.Shelved("2026-12", KokedamaStage.EARLY,
-                KokedamaColor.GREEN, List.of(SpoonShopItem.BELL)));
+                KokedamaColor.GREEN, List.of(SpoonShopItem.BELL), null));
     }
 
     @Test

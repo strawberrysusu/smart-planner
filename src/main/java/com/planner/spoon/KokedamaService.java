@@ -6,6 +6,7 @@ import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
 import org.springframework.http.HttpStatus;
@@ -39,12 +40,15 @@ public class KokedamaService {
     public record Accessory(SpoonShopItem item, boolean attached) {
     }
 
+    // flower 는 비어 있으면 원래 그림의 꽃. seedUsed/seedLeft 는 이번 달에 쓴/남은 랜덤 꽃씨
     public record View(String month, KokedamaStage stage, int waterUsed, int waterLeft, KokedamaColor color,
-            List<KokedamaColor> ownedColors, int nutrientLeft, List<Accessory> accessories) {
+            List<KokedamaColor> ownedColors, int nutrientLeft, List<Accessory> accessories, KokedamaFlower flower,
+            int seedUsed, int seedLeft) {
     }
 
     // 선반에 놓인 지난달 코케다마. 감상만 하므로 모습에 필요한 것만 담는다
-    public record Shelved(String month, KokedamaStage stage, KokedamaColor color, List<SpoonShopItem> accessories) {
+    public record Shelved(String month, KokedamaStage stage, KokedamaColor color, List<SpoonShopItem> accessories,
+            KokedamaFlower flower) {
     }
 
     // 지난달 코케다마들, 최근 달부터. 그달에 쓴 물건이 그대로 남아 있어서 따로 옮겨 담는 작업이 없다.
@@ -65,7 +69,8 @@ public class KokedamaService {
         View past = view(userId, month);
         boolean rested = items(userId, month).stream().noneMatch(SpoonItem::isUsed);
         return new Shelved(month, rested ? KokedamaStage.RESTING : past.stage(), past.color(),
-                past.accessories().stream().filter(Accessory::attached).map(Accessory::item).toList());
+                past.accessories().stream().filter(Accessory::attached).map(Accessory::item).toList(),
+                rested ? null : past.flower());
     }
 
     @Transactional(readOnly = true)
@@ -103,6 +108,25 @@ public class KokedamaService {
         return view(userId, month);
     }
 
+    // 랜덤 꽃씨를 하나 써서 머리의 꽃을 지금과 다른 꽃으로 무작위로 바꾼다.
+    // seedUsed 는 화면이 알고 있는 "지금까지 쓴 꽃씨 수"이다. 물처럼, 다르면 이미 처리한 요청이므로 다시 쓰지 않는다
+    @Transactional
+    public View changeFlower(Long userId, int seedUsed) {
+        lockUser(userId);
+        String month = thisMonth();
+        List<SpoonItem> items = items(userId, month);
+        if (countUsed(items, SpoonShopItem.FLOWER_SEED) == seedUsed) {
+            unused(items, SpoonShopItem.FLOWER_SEED, "꽃씨가 없어요. 상점에서 먼저 사 주세요.").use(LocalDateTime.now(clock));
+            Kokedama kokedama = kokedamaRepository.findByUserIdAndMonthKey(userId, month)
+                    .orElseGet(() -> new Kokedama(userId, month));
+            List<KokedamaFlower> others = Arrays.stream(KokedamaFlower.values())
+                    .filter(each -> each != kokedama.getFlower()).toList();
+            kokedama.changeFlower(others.get(ThreadLocalRandom.current().nextInt(others.size())));
+            kokedamaRepository.save(kokedama);
+        }
+        return view(userId, month);
+    }
+
     // 액세서리를 달거나 뗀다. 떼면 보관함으로 돌아가고 이번 달 안에 다시 달 수 있다.
     // 안경·받침·화분처럼 하나만 두는 자리는 새것으로 바꾸고, 옆에 놓는 장식은 두 개가 차면 먼저 떼도록 알린다
     @Transactional
@@ -137,14 +161,16 @@ public class KokedamaService {
     private View view(Long userId, String month) {
         List<SpoonItem> items = items(userId, month);
         int waterUsed = countUsed(items, SpoonShopItem.WATER);
-        KokedamaColor color = kokedamaRepository.findByUserIdAndMonthKey(userId, month).map(Kokedama::getColor)
-                .orElse(KokedamaColor.GREEN);
+        Kokedama kokedama = kokedamaRepository.findByUserIdAndMonthKey(userId, month).orElse(null);
+        KokedamaColor color = kokedama == null ? KokedamaColor.GREEN : kokedama.getColor();
         List<Accessory> accessories = Arrays.stream(SpoonShopItem.values()).filter(SpoonShopItem::accessory)
                 .flatMap(kind -> items.stream().filter(each -> each.is(kind)).limit(1)
                         .map(each -> new Accessory(kind, each.isUsed())))
                 .toList();
         return new View(month, KokedamaStage.of(waterUsed), waterUsed, countUnused(items, SpoonShopItem.WATER), color,
-                ownedColors(items), countUnused(items, SpoonShopItem.NUTRIENT), accessories);
+                ownedColors(items), countUnused(items, SpoonShopItem.NUTRIENT), accessories,
+                kokedama == null ? null : kokedama.getFlower(), countUsed(items, SpoonShopItem.FLOWER_SEED),
+                countUnused(items, SpoonShopItem.FLOWER_SEED));
     }
 
     private static List<KokedamaColor> ownedColors(List<SpoonItem> items) {

@@ -15,10 +15,11 @@ import './ShopPage.css'
 import type { AccessoryItem, KokedamaColor, KokedamaView, Shop, ShopItem, SpoonStatus } from './types'
 
 // 아래 글자도 쓰는 자리에서 tr(NAMES[item])처럼 감싸요.
-const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', ...ACCESSORY_NAMES }
+const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', FLOWER_SEED: '랜덤 꽃씨', ...ACCESSORY_NAMES }
 const ABOUT: Partial<Record<ShopItem, string>> = {
   WATER: '이끼풀에 주는 물 1회분이에요.',
   NUTRIENT: '이끼풀의 색을 바꿔요. 성장에는 영향을 주지 않아요.',
+  FLOWER_SEED: '쓰면 이끼풀 머리의 꽃이 25가지 가운데 하나로 무작위로 바뀌어요. 이끼풀 화면에서 써요.',
   RIBBON: '이끼풀 머리 위에 다는 분홍 리본이에요.',
   BELL: '이끼풀 목에 거는 빨간 줄과 금색 방울이에요.',
   LIGHTS: '이끼풀 몸에 둘러 감는 알록달록한 전구예요.',
@@ -34,7 +35,7 @@ const isAccessory = (item: ShopItem): item is AccessoryItem => item in ACCESSORY
 type Category = keyof typeof TAB_ICONS
 const CATEGORIES: { id: Category; name: string; items: ShopItem[] }[] = [
   { id: 'ALL', name: '전체', items: [] },
-  { id: 'CARE', name: '돌보기', items: ['WATER', 'NUTRIENT'] },
+  { id: 'CARE', name: '돌보기', items: ['WATER', 'NUTRIENT', 'FLOWER_SEED'] },
   { id: 'GLASSES', name: '안경', items: GLASSES },
   { id: 'DECOR', name: '장식', items: DECOR },
   { id: 'STAND', name: '받침', items: STANDS },
@@ -131,6 +132,8 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
     <Kokedama key={each} stage={each} color={color} accessories={[]} label={describe(each, color, [])} fit="xMidYMax meet" />
   )) : picked === 'NUTRIENT' ? colors.map((each) => (
     <Kokedama key={each} stage={stage} color={each} accessories={[]} label={describe(stage, each, [])} fit="xMidYMax meet" />
+  )) : picked === 'FLOWER_SEED' ? (['SUNFLOWER', 'LAVENDER', 'HYDRANGEA'] as const).map((each) => (
+    <Kokedama key={each} stage={stage} color={color} accessories={[]} flower={each} label={describe(stage, color, [], each)} fit="xMidYMax meet" />
   )) : undefined
 
   function openCategory(next: Category) {
@@ -368,7 +371,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
                   <MossScene row={example}>
                     <Kokedama stage={stage} color={color} accessories={fitting.worn} label={describe(stage, color, fitting.worn)} fit="xMidYMax meet" />
                   </MossScene>
-                  {example ? <figcaption>{tr(picked === 'WATER' ? '예시: 물을 주면 이렇게 자라요' : '예시: 영양제로 색을 바꿔요')}</figcaption>
+                  {example ? <figcaption>{tr(picked === 'WATER' ? '예시: 물을 주면 이렇게 자라요' : picked === 'NUTRIENT' ? '예시: 영양제로 색을 바꿔요' : '예시: 꽃씨를 쓰면 꽃이 무작위로 바뀌어요')}</figcaption>
                     : view !== null && <figcaption>{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</figcaption>}
                 </figure>
                 <div className="shop-detail" aria-live="polite">

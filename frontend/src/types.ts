@@ -64,7 +64,7 @@ export type AccessoryItem =
   | 'STUMP_POT' | 'TEA_BOWL' | 'BASKET' | 'ROCK_POT' | 'TEACUP' | 'WOODEN_BOX' | 'WATERING_POT'
   | 'STONE_POT' | 'FISHBOWL' | 'MUSHROOM_POT' | 'CAT_POT' | 'GLASS_BALL' | 'CAULDRON' | 'RIBBON_POT'
   | 'STAR_ROCK' | 'STAR_BARREL'
-export type ShopItem = 'WATER' | 'NUTRIENT' | AccessoryItem
+export type ShopItem = 'WATER' | 'NUTRIENT' | 'FLOWER_SEED' | AccessoryItem
 
 export type Shop = {
   spoons: SpoonStatus
@@ -85,6 +85,9 @@ export type KokedamaView = {
   ownedColors: KokedamaColor[]
   nutrientLeft: number
   accessories: { item: AccessoryItem; attached: boolean }[]
+  flower?: Flower | null // 랜덤 꽃씨로 바꾼 꽃. 비어 있으면 원래 그림의 꽃이에요
+  seedUsed?: number // 이번 달에 쓴 랜덤 꽃씨
+  seedLeft?: number // 남은 랜덤 꽃씨
 }
 
 // 선반에 놓인 지난달 코케다마. 보기만 해요
@@ -93,7 +96,7 @@ export type ShelvedKokedama = {
   stage: KokedamaStage | 'RESTING' // RESTING은 아무것도 하지 않고 지나간 달이에요
   color: KokedamaColor
   accessories: AccessoryItem[]
-  flower?: Flower // 머리에 올린 꽃. 없으면 원래 그림 그대로예요. 아직 서버는 보내지 않고 예시 화면에서만 써요
+  flower?: Flower | null // 그달에 랜덤 꽃씨로 바꾼 꽃. 비어 있으면 원래 그림 그대로예요
 }
 
 export type Flower =

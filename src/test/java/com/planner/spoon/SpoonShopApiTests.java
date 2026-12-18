@@ -101,7 +101,7 @@ class SpoonShopApiTests {
         String json = send(get("/api/spoons/shop"), 200);
 
         assertThat((List<Integer>) JsonPath.<List<Integer>>read(json, "$.products[*].price"))
-                .startsWith(12, 20, 30, 30, 40, 40, 50, 50).hasSize(SpoonShopItem.values().length);
+                .startsWith(12, 20, 25, 30, 30, 40, 40, 50, 50).hasSize(SpoonShopItem.values().length);
         assertThat(owned(json, "WATER")).isZero();
     }
 

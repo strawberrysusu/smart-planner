@@ -33,6 +33,9 @@ public class KokedamaController {
     public record WaterRequest(Integer waterUsed) {
     }
 
+    public record FlowerRequest(Integer seedUsed) {
+    }
+
     public record ColorRequest(String color) {
     }
 
@@ -55,6 +58,14 @@ public class KokedamaController {
             return message(HttpStatus.BAD_REQUEST, "물을 준 횟수가 필요합니다.");
         }
         return answer(() -> kokedamaService.water(LoginSession.getUserId(request), body.waterUsed()));
+    }
+
+    @PostMapping("/flower")
+    public ResponseEntity<?> flower(@RequestBody FlowerRequest body, HttpServletRequest request) {
+        if (body.seedUsed() == null) {
+            return message(HttpStatus.BAD_REQUEST, "꽃씨를 쓴 횟수가 필요합니다.");
+        }
+        return answer(() -> kokedamaService.changeFlower(LoginSession.getUserId(request), body.seedUsed()));
     }
 
     @PutMapping("/color")

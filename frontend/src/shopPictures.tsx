@@ -31,8 +31,31 @@ const Nutrient = () => (
   </svg>
 )
 
+// 꽃이 그려진 꽃씨 봉투와 물음표. 어떤 꽃이 나올지 모른다는 뜻이에요
+const FlowerSeed = () => (
+  <svg viewBox="-34 -34 68 68" aria-hidden="true">
+    <path d="M-19-24H19L21 26Q21 29 18 29H-18Q-21 29-21 26z" fill="#f3e2c0" />
+    <path d="M-19-24H19L19.6-16H-19.6z" fill="#e0b57c" />
+    <path d="M-19-24L-15-28H15L19-24z" fill="#c99a62" />
+    <path d="M-2 18V2" stroke="#5f9a52" strokeWidth="2.4" strokeLinecap="round" />
+    <path d="M-2 13C-8 13-11 10-11 5C-5 5-2 8-2 13z" fill="#8cc474" />
+    <g transform="translate(-2 -3)">
+      <circle cx="0" cy="-6" r="4.6" fill="#f28fb0" />
+      <circle cx="5.7" cy="-1.9" r="4.6" fill="#f6c35a" />
+      <circle cx="3.5" cy="4.9" r="4.6" fill="#9a8fe0" />
+      <circle cx="-3.5" cy="4.9" r="4.6" fill="#71b7e6" />
+      <circle cx="-5.7" cy="-1.9" r="4.6" fill="#f08a6a" />
+      <circle r="3.4" fill="#fff3c9" />
+    </g>
+    <circle cx="13" cy="17" r="7.5" fill="#7a4130" />
+    <path d="M10.4 14.6Q10.6 11.8 13.2 11.8Q16 11.8 16 14.3Q16 16 13.4 17.2V18.4" fill="none" stroke="#fff3c9" strokeWidth="2" strokeLinecap="round" />
+    <circle cx="13.4" cy="21.4" r="1.2" fill="#fff3c9" />
+  </svg>
+)
+
 export function ItemPicture({ item }: { item: ShopItem }) {
   if (item === 'WATER') return <Water />
+  if (item === 'FLOWER_SEED') return <FlowerSeed />
   if (item === 'NUTRIENT') return <Nutrient />
   return <AccessoryPicture item={item} />
 }
