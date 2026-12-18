@@ -57,7 +57,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const { preferences } = useSettingsPreferences();
   const { saturdayBlue, lunarCalendar: showLunar, language } = preferences;
   const photo = usePhoto(floatingAdd);
-  const { zoom, x, y } = usePhotoFrame(floatingAdd);
+  const { fit, zoom, x, y } = usePhotoFrame(floatingAdd);
+  const contain = photo && fit === 'contain';
   const position = `${x}% ${y}%`;
   const media = React.useMemo(() => typeof window === 'undefined' ? null : window.matchMedia('(max-width: 767px)'), []);
   const [compact, setCompact] = React.useState(media?.matches ?? false);
@@ -83,22 +84,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn, preview ? 5 : 6);
   const badges = customLabelsByDate(events, dayLabels);
 
-  return (
-    <div
-      className={`flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-y-auto ${
-        flushBottom ? '' : floatingAdd ? 'md:pb-2' : 'pb-2'
-      }`}
-    >
-      <div className="month-weekdays grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
-        {getWeekdayLabels(weekStartsOn).map((day, idx) => (
-          <div key={day} className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
-            {day}
-          </div>
-        ))}
-      </div>
-
-      <div className={`grid grow shrink-0 ${preview ? '' : 'auto-rows-fr'} ${photo ? 'with-backdrop' : ''} ${floatingAdd ? 'month-with-add' : ''}`}>
-        {photo && <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
+  const rows = contain ? 'h-full overflow-y-auto auto-rows-[1fr]' : preview ? '' : 'auto-rows-fr';
+  const grid = (
+      <div className={`grid grow shrink-0 ${rows} ${photo && !contain ? 'with-backdrop' : ''} ${floatingAdd ? 'month-with-add' : ''}`}>
+        {photo && !contain && <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
           <img src={photo} alt="" className="size-full object-cover" style={{
             opacity: (100 - preferences.photoShade) / 100, objectPosition: position,
             transformOrigin: position, transform: `scale(${zoom / 100})`,
@@ -297,6 +286,30 @@ export const MonthView: React.FC<MonthViewProps> = ({
           </div>;
         })}
       </div>
+  );
+
+  return (
+    <div
+      className={`flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-y-auto ${
+        flushBottom ? '' : floatingAdd ? 'md:pb-2' : 'pb-2'
+      }`}
+    >
+      <div className="month-weekdays grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
+        {getWeekdayLabels(weekStartsOn).map((day, idx) => (
+          <div key={day} className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
+            {day}
+          </div>
+        ))}
+      </div>
+
+      {contain ? <div className="with-backdrop flex-1 min-h-0">
+        <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden pointer-events-none"
+          style={{ opacity: (100 - preferences.photoShade) / 100 }}>
+          <img src={photo} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl" />
+          <img src={photo} alt="" className="relative size-full object-contain" />
+        </div>
+        {grid}
+      </div> : grid}
       {teamMembers && detail && (
         <dialog ref={dialog} aria-labelledby="month-member-heading" onClose={() => setDetail(null)}
           className="m-auto w-[min(92vw,420px)] max-h-[80dvh] rounded-xl p-4 shadow-xl bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface backdrop:bg-black/40">

@@ -20,6 +20,13 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
   const photos = useContext(PhotoContext)
   const photo = usePhoto()
   const frame = usePhotoFrame()
+  const contain = frame.fit === 'contain'
+  const [suggest, setSuggest] = useState(false)
+  function dismiss() {
+    setSuggest(false)
+    setNotice('')
+    more.current?.focus()
+  }
   async function adjust(next: typeof frame) {
     try { await photos?.saveFrame(next) } catch {
       setNotice(tr('배경을 저장하지 못했어요. 저장 공간과 권한을 확인해 주세요.'))
@@ -40,13 +47,17 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
     const owner = getCurrentUserId()
     let decoding = !!file
     try {
-      const value = file ? await resizePhoto(file) : null
+      let hints = { small: false, suggestFit: false }
+      const value = file ? await resizePhoto(file, size => { hints = size }) : null
       decoding = false
       if (!more.current || owner !== getCurrentUserId()) return
       if (!photos) throw new Error('Storage unavailable')
       await photos.savePhoto(value)
+      if (!more.current || owner !== getCurrentUserId()) return
+      setSuggest(hints.suggestFit && !contain)
+      if (hints.small) setNotice(tr('사진이 작아 흐릿할 수 있어요'))
       setMenu(null)
-      focusAfterChange.current = more.current
+      if (!hints.suggestFit || contain) focusAfterChange.current = more.current
     } catch {
       setNotice(decoding ? tr('사진을 열 수 없어요. JPG나 PNG로 다시 시도해 주세요.') : tr('배경을 저장하지 못했어요. 저장 공간과 권한을 확인해 주세요.'))
       focusAfterChange.current = changeButton.current
@@ -136,7 +147,7 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
         event.stopPropagation()
         if (event.target instanceof window.HTMLButtonElement && ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) {
           event.preventDefault()
-          const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input'))
+          const items = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)'))
           const step = event.key === 'ArrowUp' ? -1 : 1
           const next = (items.indexOf(event.target) + step + items.length) % items.length
           items[event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : next]?.focus()
@@ -162,16 +173,29 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
           <button type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => changePhoto(null)}>
             <span className="material-symbols-outlined" aria-hidden="true">delete</span>{tr('배경 이미지 해제')}
           </button>
+          <div role="group" aria-label={tr('맞춤 방식')} className="px-2 py-1 text-sm">
+            <div className="mb-1 font-semibold">{tr('맞춤 방식')}</div>
+            <div className="flex rounded-xl bg-current/5 p-1">
+              {(['cover', 'contain'] as const).map(fit => (
+                <button key={fit} type="button" role="menuitemradio" disabled={busy}
+                  aria-checked={contain === (fit === 'contain')} onClick={() => adjust({ ...frame, fit })}
+                  className="min-h-9 flex-1 rounded-lg aria-checked:bg-(--quick-accent) aria-checked:text-light-on-primary aria-checked:dark:text-dark-on-primary">
+                  {fit === 'cover' ? tr('채우기') : tr('전체 보기')}
+                </button>
+              ))}
+            </div>
+            {contain && <p className="mt-1 text-xs text-(--quick-muted)">{tr('확대와 위치는 채우기에서 조절할 수 있어요.')}</p>}
+          </div>
           {([
             ['shade', tr('투명도'), 100 - preferences.photoShade],
             ['zoom', tr('사진 확대'), frame.zoom],
             ['x', tr('가로 위치'), frame.x],
             ['y', tr('세로 위치'), frame.y],
           ] as const).map(([key, label, value]) => (
-            <label key={key} className="event-quick-item flex-wrap justify-between gap-y-0!">
+            <label key={key} className="event-quick-item flex-wrap justify-between gap-y-0! has-disabled:opacity-50">
               {label}<span className="tabular-nums">{value}%</span>
               <input type="range" aria-label={label} aria-valuetext={`${value}%`} className="h-7 w-full min-w-0"
-                min={key === 'zoom' ? 100 : 0} max={key === 'zoom' ? 250 : 100} value={value} disabled={busy}
+                min={key === 'zoom' ? 100 : 0} max={key === 'zoom' ? 250 : 100} value={value} disabled={busy || (contain && key !== 'shade')}
                 onChange={e => {
                   const v = e.target.valueAsNumber
                   if (key === 'shade') update('photoShade', 100 - v)
@@ -179,7 +203,7 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
                 }} />
             </label>
           ))}
-          <button type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => adjust(defaultFrame)}>
+          <button type="button" role="menuitem" disabled={busy || contain} className="event-quick-item disabled:opacity-50" onClick={() => adjust(defaultFrame)}>
             <span className="material-symbols-outlined" aria-hidden="true">restore</span>{tr('원래대로')}
           </button>
         </>}
@@ -190,6 +214,13 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
       e.target.value = ''
       if (file) void changePhoto(file)
     }} />}
-    {notice && createPortal(<div className="planner-trash-undo" role="status">{notice}</div>, document.body)}
+    {notice && !suggest && createPortal(<div className="planner-trash-undo" role="status">{notice}</div>, document.body)}
+    {suggest && createPortal(<div className="planner-trash-undo"
+      onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setSuggest(false) }}
+      onKeyDown={event => { if (event.key === 'Escape') dismiss() }}>
+      <span role="status">{tr('전체 보기로 볼까요?')}{notice && <small className="block">{notice}</small>}</span>
+      <button autoFocus type="button" onClick={() => { dismiss(); void adjust({ ...frame, fit: 'contain' }) }}>{tr('적용')}</button>
+      <button type="button" onClick={dismiss}>{tr('닫기')}</button>
+    </div>, document.body)}
   </>
 }
