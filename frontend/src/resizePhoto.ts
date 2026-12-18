@@ -21,19 +21,30 @@ async function decodePhoto(file: File): Promise<ImageBitmap | HTMLImageElement> 
   }
 }
 
-function encodePhoto(canvas: HTMLCanvasElement, type: string): string {
+function encodePhoto(canvas: HTMLCanvasElement, type: string): string | number {
   const fallback = type === 'image/png' ? 'image/png' : 'image/jpeg'
   for (const format of ['image/webp', fallback]) {
-    let url: string
-    try {
-      url = canvas.toDataURL(format, 0.8)
-    } catch {
-      continue
-    }
     const prefix = `data:${format};base64,`
-    if (url.startsWith(prefix) && url.length > prefix.length) return url
+    let bytes = 0
+    for (const quality of format === 'image/png' ? [1] : [0.85, 0.78, 0.7]) {
+      let url: string
+      try {
+        url = canvas.toDataURL(format, quality)
+      } catch {
+        break
+      }
+      if (!url.startsWith(prefix) || url.length <= prefix.length) break
+      bytes = url.length + 28 // Data URL + AES-GCM IV and tag
+      if (bytes <= 800_000) return url
+    }
+    if (bytes) return Math.min(0.8, Math.sqrt(800_000 / bytes))
   }
-  throw new Error('Photo encoding failed')
+  return 0.8
+}
+
+export function photoLongEdge(width: number, height: number, screenWidth: number, screenHeight: number, dpr: number) {
+  const pixels = Math.ceil(Math.max(screenWidth, screenHeight) * dpr)
+  return Math.min(Math.max(width, height), 2560, Math.max(1600, pixels))
 }
 
 export function photoHints(width: number, height: number) {
@@ -50,14 +61,34 @@ export async function resizePhoto(file: File, onSize?: (hints: ReturnType<typeof
     const height = 'naturalHeight' in image ? image.naturalHeight : image.height
     if (!width || !height || width * height > 40_000_000) throw new Error('Invalid photo dimensions')
     onSize?.(photoHints(width, height))
-    const scale = Math.min(1, 1600 / Math.max(width, height))
-    const canvas = document.createElement('canvas')
-    canvas.width = Math.max(1, Math.round(width * scale))
-    canvas.height = Math.max(1, Math.round(height * scale))
-    const ctx = canvas.getContext('2d')
-    if (!ctx) throw new Error('Canvas unavailable')
-    ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-    return encodePhoto(canvas, file.type)
+    const grid = document.querySelector?.('.month-with-add')
+    const target = photoLongEdge(width, height,
+      Math.max(globalThis.screen?.width || 0, grid?.clientWidth || 0),
+      Math.max(globalThis.screen?.height || 0, grid?.clientHeight || 0), globalThis.devicePixelRatio || 1)
+    let edge = target
+    while (true) {
+      let reduction = 0.8
+      const scale = edge / Math.max(width, height)
+      const canvas = document.createElement('canvas')
+      try {
+        canvas.width = Math.max(1, Math.round(width * scale))
+        canvas.height = Math.max(1, Math.round(height * scale))
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+          const result = encodePhoto(canvas, file.type)
+          if (typeof result === 'string') return result
+          reduction = result
+        }
+      } catch {
+        // Some devices reject large canvas allocations or draws.
+      } finally {
+        canvas.width = 0
+      }
+      if (edge <= 320) break
+      edge = Math.max(320, Math.floor(edge * reduction))
+    }
+    throw new Error('Photo encoding failed')
   } finally {
     if ('close' in image) image.close()
   }
