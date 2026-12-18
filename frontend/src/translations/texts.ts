@@ -72,6 +72,7 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '불러오는 중...': ['Loading...', '読み込み中...'],
   '내 목표': ['My goals', '自分の目標'],
+  '목표 달성률': ['Goal progress', '目標達成率'],
   '아직 목표가 없어요. 아래에서 만들어 주세요.': ['No goals yet. Create one below.', 'まだ目標がありません。下で作ってください。'],
   '다 했어요': ['Done', '達成しました'],
   '날짜 없음': ['No date', '日付なし'],

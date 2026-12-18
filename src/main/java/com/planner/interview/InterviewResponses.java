@@ -20,7 +20,7 @@ public final class InterviewResponses {
             int answerMax) {
     }
 
-    public record QuestionRequest(String question) {
+    public record QuestionRequest(String question, String requestId) {
     }
 
     public record AnswerRequest(String answer, Integer revision) {

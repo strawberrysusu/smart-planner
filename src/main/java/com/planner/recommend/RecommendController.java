@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
+import com.planner.common.CreationRequests;
+import com.planner.common.InvalidField;
 import com.planner.common.RuleException;
 import com.planner.recommend.RecommendResponses.ItemRequest;
 import com.planner.recommend.RecommendResponses.RecommendResponse;
@@ -24,9 +26,11 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequestMapping("/api/recommend")
 public class RecommendController {
 
+    private final CreationRequests creations;
     private final RecommendService recommendService;
 
-    public RecommendController(RecommendService recommendService) {
+    public RecommendController(RecommendService recommendService, CreationRequests creations) {
+        this.creations = creations;
         this.recommendService = recommendService;
     }
 
@@ -49,19 +53,18 @@ public class RecommendController {
     @PostMapping("/categories/{categoryId}/items")
     public ResponseEntity<?> addItem(@PathVariable Long categoryId, @RequestBody ItemRequest request,
             HttpServletRequest httpRequest) {
-        String error = validate(request);
-        if (error != null) {
-            return message(HttpStatus.BAD_REQUEST, error);
-        }
+        validate(request);
         Long userId = LoginSession.getUserId(httpRequest);
+        boolean created;
         try {
-            recommendService.addItem(userId, categoryId, request.title().strip());
+            created = creations.run(userId, "recommend/" + categoryId, request.requestId(), request,
+                    () -> recommendService.addItem(userId, categoryId, request.title().strip()));
         } catch (RuleException e) {
             return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, RecommendService.SAME_TITLE);
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(recommendService.list(userId));
+        return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(recommendService.list(userId));
     }
 
     @DeleteMapping("/items/{itemId}")
@@ -75,18 +78,17 @@ public class RecommendController {
         return ResponseEntity.ok(recommendService.list(userId));
     }
 
-    private String validate(ItemRequest request) {
+    private void validate(ItemRequest request) {
         if (request == null || request.title() == null || request.title().isBlank()) {
-            return "추천 항목을 입력해 주세요.";
+            throw new InvalidField("title", "추천 항목을 입력해 주세요.");
         }
         String title = request.title().strip();
         if (Letters.count(title) > RecommendItem.TITLE_MAX) {
-            return "추천 항목은 " + RecommendItem.TITLE_MAX + "자 이하여야 합니다.";
+            throw new InvalidField("title", "추천 항목은 " + RecommendItem.TITLE_MAX + "자 이하여야 합니다.");
         }
         if (!Letters.hasLetterOrDigit(title)) {
-            return "추천 항목에는 글자나 숫자가 하나 이상 있어야 합니다.";
+            throw new InvalidField("title", "추천 항목에는 글자나 숫자가 하나 이상 있어야 합니다.");
         }
-        return null;
     }
 
     private ResponseEntity<MessageResponse> message(HttpStatus status, String text) {

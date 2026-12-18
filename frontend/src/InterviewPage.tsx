@@ -6,7 +6,7 @@ import InterviewPractice from './InterviewPractice'
 import { setLeaveGuard } from './leaveGuard'
 import { letterLimit } from './letters'
 import { findOrphans, mergeList, mergeQuestion, practiceSummary, readOrphan, type Orphan } from './practice'
-import { newRequestId } from './requestIds'
+import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { InterviewData, InterviewQuestion } from './types'
 import BackLink from './ui/components/BackLink'
 import { confirmDialog } from './ui/confirmDialog'
@@ -41,6 +41,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
 
+  const pending = useRef<PendingRequest<{ question: string }> | null>(null)
   const latest = useRef(0)
   const dirty = useRef(false)
   const practicing = useRef(false)
@@ -238,9 +239,11 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
 
   async function addQuestion(event: { preventDefault: () => void }) {
     event.preventDefault()
-    const ok = await change('POST', '/api/interview/questions', { question: newQuestion }, tr('질문을 더했어요. 목록 맨 아래에 있어요.'))
+    pending.current = pendingRequest(pending.current, { question: newQuestion })
+    const ok = await change('POST', '/api/interview/questions', { question: newQuestion, requestId: pending.current.requestId }, tr('질문을 더했어요. 목록 맨 아래에 있어요.'))
     if (ok) {
       setFilter(0)
+      pending.current = null
       setNewQuestion('')
     }
   }

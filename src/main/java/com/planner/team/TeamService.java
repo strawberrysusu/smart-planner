@@ -17,6 +17,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.planner.activity.ActivityAction;
+import com.planner.activity.ActivityCategory;
+import com.planner.activity.ActivityService;
 import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
 import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
@@ -48,17 +51,19 @@ public class TeamService {
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
     private final ScheduleRepository scheduleRepository;
+    private final ActivityService activity;
     private final SecureRandom random = new SecureRandom();
 
     public TeamService(TeamRepository teamRepository, TeamMemberRepository teamMemberRepository,
             UserRepository userRepository, LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
-            ScheduleRepository scheduleRepository) {
+            ScheduleRepository scheduleRepository, ActivityService activity) {
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
         this.userRepository = userRepository;
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
         this.scheduleRepository = scheduleRepository;
+        this.activity = activity;
     }
 
     public static String normalizeCode(String code) {
@@ -73,6 +78,8 @@ public class TeamService {
     public Team create(Long userId, String name) {
         Team team = teamRepository.save(new Team(name.trim(), newInviteCode()));
         teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        activity.record(userId, ActivityCategory.TEAM, ActivityAction.CREATED, team.getId(),
+                "팀 '" + team.getName() + "' 만들었어요.");
         return team;
     }
 
@@ -85,6 +92,8 @@ public class TeamService {
                 .orElseThrow(TeamService::codeNotFound);
         Team team = teamRepository.findByIdForUpdate(teamId).orElseThrow(TeamService::codeNotFound);
         teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        activity.record(userId, ActivityCategory.TEAM, ActivityAction.JOINED, team.getId(),
+                "팀 '" + team.getName() + "'에 들어갔어요.");
         return team;
     }
 
@@ -103,6 +112,8 @@ public class TeamService {
         if (teamMemberRepository.countByTeamId(teamId) == 0) {
             teamRepository.delete(team.get());
         }
+        activity.record(userId, ActivityCategory.TEAM, ActivityAction.LEFT, teamId,
+                "팀 '" + team.get().getName() + "'에서 나왔어요.");
     }
 
     public TeamResponse myTeam(Long userId) {

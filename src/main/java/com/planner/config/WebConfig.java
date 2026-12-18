@@ -53,7 +53,8 @@ public class WebConfig implements WebMvcConfigurer {
 
     private static final String[] STRICT_ACCOUNT = { "/api/reauth", "/api/reauth/email", "/api/auth/google/link", "/api/auth/google/link/confirm",
             "/api/auth/local-key", "/api/auth/voca/authorize",
-            "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair" };
+            "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair",
+            "/api/account", "/api/account/**" };
 
     private static AccountMatchInterceptor strictAccountMatch() {
         return new AccountMatchInterceptor() {
@@ -93,6 +94,7 @@ public class WebConfig implements WebMvcConfigurer {
 
         registry.addInterceptor(settingsProof)
                 .addPathPatterns("/api/settings", "/api/settings/**", "/api/labels", "/api/labels/**",
+                        "/api/account", "/api/account/**",
                         "/api/auth/google/link", "/api/auth/google/link/confirm", "/api/auth/google/pair", "/api/auth/google/unpair")
                 .order(4);
 

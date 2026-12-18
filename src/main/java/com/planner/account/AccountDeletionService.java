@@ -1,0 +1,150 @@
+package com.planner.account;
+
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.planner.common.RuleException;
+import com.planner.team.TeamMember;
+import com.planner.team.TeamMemberRepository;
+import com.planner.team.TeamRepository;
+import com.planner.user.User;
+import com.planner.user.UserRepository;
+
+@Service
+public class AccountDeletionService {
+
+    public static final int DEFAULT_GRACE_DAYS = 30;
+    public static final int BATCH_SIZE = 100;
+
+    private final UserRepository users;
+    private final TeamRepository teams;
+    private final TeamMemberRepository teamMembers;
+    private final AccountDeletionRepository deletions;
+    private final JdbcTemplate db;
+    private final Clock clock;
+    private final int graceDays;
+
+    public AccountDeletionService(UserRepository users, TeamRepository teams, TeamMemberRepository teamMembers,
+            AccountDeletionRepository deletions, JdbcTemplate db, Clock clock,
+            @Value("${planner.account.deletion-grace-days:" + DEFAULT_GRACE_DAYS + "}") int graceDays) {
+        if (graceDays < 0) {
+            throw new IllegalArgumentException("planner.account.deletion-grace-days must not be negative");
+        }
+        this.users = users;
+        this.teams = teams;
+        this.teamMembers = teamMembers;
+        this.deletions = deletions;
+        this.db = db;
+        this.clock = clock;
+        this.graceDays = graceDays;
+    }
+
+    public record DeletionResult(String status, LocalDateTime requestedAt, LocalDateTime scheduledFor,
+            int graceDays) {
+    }
+
+    @Transactional
+    public DeletionResult requestDeletion(Long userId) {
+        User user = users.findByIdForUpdate(userId)
+                .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."));
+        LocalDateTime now = LocalDateTime.now(clock);
+        AccountDeletion record = deletions.findByUserId(userId).orElse(null);
+        if (record != null && record.isCompleted()) {
+            throw new RuleException(HttpStatus.CONFLICT, "이미 삭제된 계정입니다.");
+        }
+        if (record == null) {
+            record = deletions.save(new AccountDeletion(userId, now, now.plusDays(graceDays)));
+        }
+        user.requestDeletion(now, record.getScheduledFor());
+        revokeAccessNow(userId);
+        leaveTeam(userId);
+        return new DeletionResult("PENDING_DELETION", record.getRequestedAt(), record.getScheduledFor(), graceDays);
+    }
+
+    // 삭제 요청 즉시 로그인 수단과 팀 소속을 끊는다. 개인 자료는 유예 기간 동안 접근할 수 없게만 두었다가
+    // 유예가 끝나면 자동 정리가 지운다.
+    private void revokeAccessNow(Long userId) {
+        db.update("delete from persistent_logins where user_id = ?", userId);
+        db.update("delete from google_identities where user_id = ?", userId);
+        db.update("delete from google_account_pairs where primary_user_id = ? or alternate_user_id = ?", userId, userId);
+        db.update("delete from creation_receipts where owner_id = ?", userId);
+    }
+
+    private void leaveTeam(Long userId) {
+        var found = teamMembers.findByUserId(userId);
+        if (found.isEmpty()) {
+            return;
+        }
+        TeamMember member = found.get();
+        var team = teams.findByIdForUpdate(member.getTeamId());
+        db.update("delete from meeting_invites where host_id = ? or guest_id = ?", member.getId(), member.getId());
+        teamMembers.delete(member);
+        teamMembers.flush();
+        if (team.isPresent() && teamMembers.countByTeamId(member.getTeamId()) == 0) {
+            teams.delete(team.get());
+        }
+    }
+
+    @Transactional
+    public int purgeDue() {
+        return purgeDue(LocalDateTime.now(clock), BATCH_SIZE);
+    }
+
+    @Transactional
+    public int purgeDue(LocalDateTime now, int limit) {
+        List<AccountDeletion> due = deletions.findDue(now, PageRequest.of(0, Math.max(1, Math.min(limit, BATCH_SIZE))));
+        int purged = 0;
+        for (AccountDeletion record : due) {
+            long userId = record.getUserId();
+            if (users.existsById(userId)) {
+                leaveTeam(userId);
+                deletePersonalData(userId);
+                db.update("delete from users where id = ?", userId);
+            }
+            record.complete(now);
+            purged++;
+        }
+        return purged;
+    }
+
+    private void deletePersonalData(Long userId) {
+        // 자식 행을 먼저 지워 외래 키 제약을 지킨다. 팀원 행은 leaveTeam에서 이미 정리하지만
+        // 예전 자료가 남아 있을 수 있어 초대도 한 번 더 지운다.
+        db.update("delete from meeting_invites where schedule_id in (select id from schedules where user_id = ?)", userId);
+        db.update("delete from schedule_away_markers where schedule_id in (select id from schedules where user_id = ?)",
+                userId);
+        db.update("delete from repeat_slots where schedule_id in (select id from schedules where user_id = ?)", userId);
+        db.update("delete from schedule_extra_reminders where schedule_id in (select id from schedules where user_id = ?)",
+                userId);
+        db.update("delete from notifications where user_id = ? or schedule_id in"
+                + " (select id from schedules where user_id = ?)", userId, userId);
+        db.update("delete from schedules where user_id = ?", userId);
+        db.update("delete from day_labels where user_id = ?", userId);
+        db.update("delete from labels where user_id = ?", userId);
+        db.update("delete from goals where user_id = ?", userId);
+        db.update("delete from tasks where user_id = ?", userId);
+        db.update("delete from task_lists where user_id = ?", userId);
+        db.update("delete from interview_questions where user_id = ?", userId);
+        db.update("delete from recommend_items where user_id = ?", userId);
+        db.update("delete from recommend_categories where user_id = ?", userId);
+        db.update("delete from preset_copies where user_id = ?", userId);
+        db.update("delete from activity_logs where user_id = ?", userId);
+        db.update("delete from repeat_receipts where owner_id = ?", userId);
+        db.update("delete from creation_receipts where owner_id = ?", userId);
+        db.update("delete from persistent_logins where user_id = ?", userId);
+        db.update("delete from google_identities where user_id = ?", userId);
+        db.update("delete from google_account_pairs where primary_user_id = ? or alternate_user_id = ?", userId, userId);
+        db.update("delete from meeting_invites where host_id in (select id from team_members where user_id = ?)"
+                + " or guest_id in (select id from team_members where user_id = ?)", userId, userId);
+        db.update("delete from team_members where user_id = ?", userId);
+    }
+
+}

@@ -5,7 +5,7 @@ import { inAllLanguages, trPreset } from './i18n'
 import type { SettingsLanguage, TimeZoneId } from './settingsPreferences'
 import type { MonthData, Team, TeamMonth } from './types'
 import { calendarFilters, categoryFromLabel, memberFromUser } from './ui/data/calendarConfig'
-import { labelOn, makeEvent, teamCategories, teamEvents } from './ui/data/serverEvents'
+import { labelOn, makeEvent, teamCategories, teamCategoryId, teamEvents } from './ui/data/serverEvents'
 import type {
   CalendarCategoryConfig,
   CalendarEvent,
@@ -162,12 +162,12 @@ export function useCalendarView({
       .filter((member) => (member.userId === me.id ? showMyEvents : showTeamEvents))
       .map((member) => {
         const label = labelOn(member.labels, member.dayLabels, selectedDate, 'team')
-        const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
+        const category = label ? categories.find((c) => c.id === teamCategoryId(label)) : undefined
         const config = members.find((m) => m.id === String(member.userId))
         return {
           userId: member.userId,
           name: member.nickname,
-          label: label ? trPreset(label.name) : null,
+          label: label ? (category?.label ?? trPreset(label.name)) : null,
           swatchClass: category?.swatchClass ?? '',
           avatarText: config?.avatarText,
           badgeClass: config?.badgeClass ?? '',

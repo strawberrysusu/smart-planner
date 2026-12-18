@@ -10,7 +10,10 @@ public final class NotificationResponses {
     private NotificationResponses() {
     }
 
-    public record NotificationListResponse(long unreadCount, List<NotificationItem> items) {
+    public record NotificationListResponse(long unreadCount, List<NotificationItem> items, boolean hasMore) {
+    }
+
+    public record NotificationHistoryResponse(List<NotificationItem> items, boolean hasMore, Long nextBefore) {
     }
 
     public record NotificationItem(Long id, String message, String createdAt, boolean read) {

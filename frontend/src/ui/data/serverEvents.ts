@@ -128,15 +128,23 @@ export function makeEvent(
   }
 }
 
+// 팀 달력에서는 회원마다 복사된 라벨을 이름으로 묶어 같은 라벨로 보고 켜고 끈다.
+// id는 회원마다 다르므로 이름 기준의 별도 키를 쓴다.
+export function teamCategoryId(label: Pick<Label, 'name'>) {
+  return `team:${label.name.trim().toLowerCase()}`
+}
+
 export function teamCategories(members: MemberMonth[]) {
-  const seen = new Set<number>()
+  const seen = new Set<string>()
   const list: CalendarCategoryConfig[] = []
   for (const member of members) {
     const shared = new Set(member.dayLabels.map(day => day.labelId))
     for (const label of member.labels) {
-      if (!shared.has(label.id) || seen.has(label.id)) continue
-      seen.add(label.id)
-      list.push(categoryFromLabel(label))
+      if (!shared.has(label.id)) continue
+      const id = teamCategoryId(label)
+      if (seen.has(id)) continue
+      seen.add(id)
+      list.push({ ...categoryFromLabel(label), id })
     }
   }
   return list

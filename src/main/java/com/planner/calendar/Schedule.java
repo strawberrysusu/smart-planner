@@ -26,7 +26,9 @@ import jakarta.persistence.UniqueConstraint;
         @Index(name = "idx_schedules_trash_expiry", columnList = "deleted_at, id"),
         @Index(name = "idx_schedules_remind", columnList = "reminded_at, remind_at"),
         @Index(name = "idx_schedules_user_date", columnList = "user_id, schedule_date"),
-        @Index(name = "idx_schedules_user_end", columnList = "user_id, end_date") },
+        @Index(name = "idx_schedules_user_end", columnList = "user_id, end_date"),
+        @Index(name = "idx_schedules_user_active_date", columnList = "user_id, deleted_at, schedule_date"),
+        @Index(name = "idx_schedules_user_active_end", columnList = "user_id, deleted_at, end_date") },
         uniqueConstraints = @UniqueConstraint(name = "uk_schedules_user_request", columnNames = { "user_id", "request_id" }))
 public class Schedule {
 

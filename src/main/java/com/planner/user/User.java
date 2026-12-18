@@ -43,6 +43,17 @@ public class User {
 
     private Boolean emailNotify;
 
+    @Column(length = 64)
+    private String timezone;
+
+    public java.time.ZoneId zone() {
+        return timezone == null ? com.planner.config.TimeConfig.ZONE : java.time.ZoneId.of(timezone);
+    }
+
+    public void changeTimezone(String timezone) {
+        this.timezone = timezone;
+    }
+
     private Integer sessionVersion;
 
     @JsonIgnore
@@ -51,6 +62,12 @@ public class User {
 
     @Column(name = "email_verified")
     private Boolean emailVerified;
+
+    @Column(name = "deletion_requested_at")
+    private LocalDateTime deletionRequestedAt;
+
+    @Column(name = "deletion_scheduled_for")
+    private LocalDateTime deletionScheduledFor;
 
     protected User() {
     }
@@ -140,6 +157,26 @@ public class User {
 
     public void changeUseType(UseType useType) {
         this.useType = useType.name();
+    }
+
+    public LocalDateTime getDeletionRequestedAt() {
+        return deletionRequestedAt;
+    }
+
+    public LocalDateTime getDeletionScheduledFor() {
+        return deletionScheduledFor;
+    }
+
+    public boolean isDeletionPending() {
+        return deletionRequestedAt != null;
+    }
+
+    public void requestDeletion(LocalDateTime now, LocalDateTime scheduledFor) {
+        if (deletionRequestedAt == null) {
+            deletionRequestedAt = now;
+            deletionScheduledFor = scheduledFor;
+            invalidateSessions();
+        }
     }
 
 }

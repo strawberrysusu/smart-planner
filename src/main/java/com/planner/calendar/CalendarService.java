@@ -16,6 +16,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.planner.activity.ActivityAction;
+import com.planner.activity.ActivityCategory;
+import com.planner.activity.ActivityService;
 import com.planner.calendar.CalendarResponses.DayLabelRequest;
 import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.MonthResponse;
@@ -34,14 +37,17 @@ public class CalendarService {
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
     private final ScheduleRepository scheduleRepository;
+    private final ActivityService activity;
     private final Clock clock;
 
     public CalendarService(UserRepository userRepository, LabelRepository labelRepository,
-            DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository, Clock clock) {
+            DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository, ActivityService activity,
+            Clock clock) {
         this.userRepository = userRepository;
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
         this.scheduleRepository = scheduleRepository;
+        this.activity = activity;
         this.clock = clock;
     }
 
@@ -63,8 +69,24 @@ public class CalendarService {
         }
     }
 
+    public static final int DEFAULT_MONTH_PAGE_SIZE = 200;
+    public static final int MAX_MONTH_PAGE_SIZE = 500;
+
     @Transactional(readOnly = true)
     public MonthResponse month(Long userId, YearMonth yearMonth) {
+        return month(userId, yearMonth, null, null);
+    }
+
+    // 큰 달력은 page·size로 일정을 나눠 읽는다. 둘 다 없으면 기존 화면처럼 그 달의 일정 전체를 돌려준다.
+    @Transactional(readOnly = true)
+    public MonthResponse month(Long userId, YearMonth yearMonth, Integer page, Integer size) {
+        boolean paginated = page != null || size != null;
+        int pageNumber = page == null ? 0 : page;
+        int pageSize = size == null ? DEFAULT_MONTH_PAGE_SIZE : size;
+        if (paginated && (pageNumber < 0 || pageSize < 1 || pageSize > MAX_MONTH_PAGE_SIZE)) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
+                    "페이지는 0 이상, 페이지 크기는 1~" + MAX_MONTH_PAGE_SIZE + " 사이여야 합니다.");
+        }
         LocalDate start = yearMonth.atDay(1);
         LocalDate end = yearMonth.atEndOfMonth();
 
@@ -76,17 +98,26 @@ public class CalendarService {
         for (DayLabel dayLabel : dayLabelRepository.findByUserIdAndLabelDateBetween(userId, start, end)) {
             dayLabels.add(DayLabelResponse.from(dayLabel));
         }
+        List<Schedule> rows;
+        boolean hasMore = false;
+        if (!paginated) {
+            rows = scheduleRepository.findForMonth(List.of(userId), start, end);
+        } else {
+            rows = scheduleRepository.findForMonthSlice(List.of(userId), start, end, pageSize + 1,
+                    (long) pageNumber * pageSize);
+            hasMore = rows.size() > pageSize;
+            rows = rows.stream().limit(pageSize).toList();
+        }
         List<ScheduleResponse> schedules = new ArrayList<>();
-        List<Schedule> rows = scheduleRepository.findForMonth(List.of(userId), start, end);
-        Set<Long> recurringIds = rows.isEmpty() ? Set.of() : Set.copyOf(
-                scheduleRepository.findRecurringScheduleIds(rows.stream().map(Schedule::getId).toList()));
+        Set<Long> recurringIds = rows.isEmpty() ? Set.of() : scheduleRepository.recurringIdsFor(rows);
         for (Schedule schedule : rows) {
             schedules.add(ScheduleResponse.from(schedule, recurringIds.contains(schedule.getId())));
         }
         for (DayLabel origin : scheduleRepository.originLabelsForMonth(rows, userId, start)) {
             dayLabels.add(DayLabelResponse.from(origin));
         }
-        return new MonthResponse(yearMonth.toString(), labels, dayLabels, schedules);
+        return new MonthResponse(yearMonth.toString(), labels, dayLabels, schedules, pageNumber,
+                paginated ? pageSize : schedules.size(), hasMore);
     }
 
     // 0시 정각에 끝나는 일정(23:00 ~ 00:00)은 그날 밤에 끝나므로 다음 날로 넘어가지 않는다. 끝나는 시각이 없어도 넘어가지 않는다.
@@ -218,6 +249,17 @@ public class CalendarService {
 
     @Transactional
     public Created createSchedule(Long userId, ScheduleInput input, String requestId, boolean preventDuplicate) {
+        return createSchedule(userId, input, requestId, preventDuplicate, true);
+    }
+
+    // 반복 일정의 추가 회차처럼 한 번의 작업 안에서 만들어지는 행은 활동을 따로 남기지 않는다.
+    @Transactional
+    public Created createOccurrence(Long userId, ScheduleInput input, String requestId) {
+        return createSchedule(userId, input, requestId, false, false);
+    }
+
+    private Created createSchedule(Long userId, ScheduleInput input, String requestId, boolean preventDuplicate,
+            boolean recordActivity) {
         checkPeriod(input, input.endDate());
         lockUser(userId);
         if (requestId != null) {
@@ -241,7 +283,12 @@ public class CalendarService {
                 input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId);
         fresh.applyDetails(input.details());
         applyLabel(userId, fresh, input.occurrenceLabel());
-        return new Created(scheduleRepository.save(fresh), true);
+        Schedule saved = scheduleRepository.save(fresh);
+        if (recordActivity) {
+            activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.CREATED, saved.getId(),
+                    scheduleSummary("추가했어요", saved));
+        }
+        return new Created(saved, true);
     }
 
     public Schedule findByRequestId(Long userId, String requestId) {
@@ -269,6 +316,8 @@ public class CalendarService {
         applyLabel(userId, schedule, input.occurrenceLabel());
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
+        activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.UPDATED, schedule.getId(),
+                scheduleSummary("수정했어요", schedule));
         return schedule;
     }
 
@@ -303,7 +352,14 @@ public class CalendarService {
     @Transactional
     public void deleteSchedule(Long userId, Long id, long revision) {
         lockUser(userId);
-        lockMySchedule(userId, id, revision).moveToTrash(LocalDateTime.now(clock));
+        Schedule schedule = lockMySchedule(userId, id, revision);
+        schedule.moveToTrash(LocalDateTime.now(clock));
+        activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.DELETED, schedule.getId(),
+                scheduleSummary("휴지통으로 옮겼어요", schedule));
+    }
+
+    private static String scheduleSummary(String verb, Schedule schedule) {
+        return "일정 '" + schedule.getTitle() + "' " + verb;
     }
 
     private void checkReminderNotPast(LocalDateTime remindAt) {

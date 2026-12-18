@@ -11,7 +11,12 @@ public final class CalendarResponses {
     }
 
     public record MonthResponse(String month, List<LabelResponse> labels, List<DayLabelResponse> dayLabels,
-            List<ScheduleResponse> schedules) {
+            List<ScheduleResponse> schedules, int page, int size, boolean hasMore) {
+
+        public MonthResponse(String month, List<LabelResponse> labels, List<DayLabelResponse> dayLabels,
+                List<ScheduleResponse> schedules) {
+            this(month, labels, dayLabels, schedules, 0, schedules.size(), false);
+        }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

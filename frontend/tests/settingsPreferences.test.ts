@@ -235,3 +235,50 @@ test('설정: 글자 크기와 화면 모드를 바꾸면 문서 전체에 바�
   assert.equal(resolveAppearance('light', true), 'light')
   assert.equal(resolveAppearance('dark', false), 'dark')
 })
+
+test('시간대는 저장에 성공했을 때만 바꾸고 다른 계정의 늦은 응답은 버린다', async t => {
+  const { resetSettingsPreferencesForTest } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+  const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
+  const { saveSettingsProof } = await vite.ssrLoadModule('/src/settingsProof.ts')
+  resetSettingsPreferencesForTest()
+  setCurrentUserId(42)
+  saveSettingsProof(crypto.randomUUID(), 60000)
+  const original = globalThis.fetch
+  const host = doc.createElement('div')
+  doc.body.appendChild(host)
+  const root = createRoot(host)
+  t.after(async () => {
+    globalThis.fetch = original
+    setCurrentUserId(null)
+    await act(async () => root.unmount())
+    host.remove()
+    resetSettingsPreferencesForTest()
+  })
+  await act(async () => root.render(createElement(SettingsPage, {
+    onMeChange() {}, onBack() {}, onLogout() {}, vocaUrl: '',
+  })))
+  const zone = host.querySelector<HTMLSelectElement>('select[aria-label="시간대"]')
+  assert.ok(zone)
+  const change = (value: string) => act(async () => {
+    zone.value = value
+    zone.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  globalThis.fetch = async () => { throw new Error('offline') }
+  await change('Europe/London')
+  assert.equal(zone.value, 'Asia/Seoul')
+  const writes: string[] = []
+  globalThis.fetch = async (url, init) => {
+    const headers = new Headers(init?.headers)
+    if (headers.has('X-Settings-Proof')) writes.push([init?.method, url, headers.get('X-Planner-User')].join(' '))
+    return Response.json(JSON.parse(String(init?.body)))
+  }
+  await change('Europe/London')
+  assert.deepEqual(writes, ['PUT /api/settings/timezone 42'])
+  assert.equal(zone.value, 'Europe/London')
+  globalThis.fetch = async () => {
+    setCurrentUserId(43)
+    return Response.json({ timezone: 'Asia/Tokyo' })
+  }
+  await change('Asia/Tokyo')
+  assert.equal(zone.value, 'Europe/London')
+})

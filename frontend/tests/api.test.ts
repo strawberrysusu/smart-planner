@@ -519,3 +519,12 @@ test('실패한 초기 활동 갱신은 30초간 재시도하지 않고, 자동 
   await tick()
   assert.equal(sent.at(-1)?.url, '/api/auth/alive')
 })
+
+test('API errors preserve the request ID and structured validation details', async () => {
+  const details = [{ field: 'title', message: '목표를 입력해 주세요.' }]
+  fakeFetch(() => Response.json({ requestId: 'trace-a', code: 'BAD_REQUEST', message: details[0].message, details }, { status: 400 }))
+  const result = await api('POST', '/api/goals', {})
+  assert.equal(result.requestId, 'trace-a')
+  assert.equal(result.code, 'BAD_REQUEST')
+  assert.deepEqual(result.details, details)
+})

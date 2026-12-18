@@ -228,4 +228,27 @@ class GoalApiTests {
         mvc.perform(get("/api/goals").session(me)).andExpect(jsonPath("$.goals.length()").value(0));
     }
 
+
+    @Test
+    void retriesAreScopedAndErrorsAreCorrelated() throws Exception {
+        var me = TestAccounts.surveyed(mvc, "goal-retry@example.com", "목표", "STUDENT", "SOLO");
+        String body = "{\"title\":\"시험\",\"requestId\":\"retry-1\"}";
+        var statuses = Together.run(List.of(
+                () -> send(post("/api/goals"), me, body).andReturn().getResponse().getStatus(),
+                () -> send(post("/api/goals"), me, body).andReturn().getResponse().getStatus()));
+        assertThat(statuses).containsExactlyInAnyOrder(201, 200);
+        send(post("/api/goals"), me, body).andExpect(status().isOk()).andExpect(jsonPath("$.goals.length()").value(1));
+        var other = TestAccounts.surveyed(mvc, "goal-other-retry@example.com", "목표", "STUDENT", "SOLO");
+        send(post("/api/goals"), other, body).andExpect(status().isCreated());
+        send(post("/api/goals"), me, "{}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("title"));
+        send(post("/api/goals"), me, body.replace("시험", "여행")).andExpect(status().isConflict());
+        var response = send(post("/api/goals"), me, "{").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details[0].field").value("request"))
+                .andExpect(jsonPath("$.code").value("BAD_REQUEST")).andReturn().getResponse();
+        assertThat(response.getHeader("X-Request-ID")).isNotBlank()
+                .isEqualTo(JsonPath.<String>read(response.getContentAsString(), "$.requestId"));
+        mvc.perform(post("/api/goals").session(me)).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN")).andExpect(jsonPath("$.requestId").isNotEmpty());
+    }
 }

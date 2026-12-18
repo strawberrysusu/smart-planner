@@ -76,7 +76,7 @@ class ReminderDeliveryService {
 
     private MailState send(Notification item, LocalDateTime now) {
         var user = users.findById(item.getUserId()).orElse(null);
-        if (user == null || !user.isEmailNotify() || !stillDue(item, now)) return MailState.CANCELLED;
+        if (user == null || !user.isEmailNotify() || !stillDue(item, now, user.zone())) return MailState.CANCELLED;
         try {
             if (item.getTaskId() == null) {
                 mailer.send(user.getEmail(), item.getMessage());
@@ -91,9 +91,10 @@ class ReminderDeliveryService {
         }
     }
 
-    private boolean stillDue(Notification item, LocalDateTime now) {
+    private boolean stillDue(Notification item, LocalDateTime now, java.time.ZoneId zone) {
         if (item.getTaskId() != null) {
-            return now.toLocalDate().equals(item.getCreatedAt().toLocalDate())
+            return now.atZone(com.planner.config.TimeConfig.ZONE).withZoneSameInstant(zone).toLocalDate()
+                    .equals(item.getCreatedAt().atZone(com.planner.config.TimeConfig.ZONE).withZoneSameInstant(zone).toLocalDate())
                     && tasks.findById(item.getTaskId()).filter(t -> t.getUserId().equals(item.getUserId())
                             && !t.isCompleted() && t.getArchivedAt() == null
                             && item.mailTaskDueDate().equals(t.getDueDate())).isPresent();

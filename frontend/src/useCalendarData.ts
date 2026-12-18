@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { applyUpdate, type MonthUpdate } from './calendarSync'
 import { api } from './api'
 import { tr } from './i18n'
 import type { MonthData, Team, TeamMonth } from './types'
@@ -17,9 +18,55 @@ type Options = {
   showToast: (message: string) => void
 }
 
+type Baseline = { cursor: string; data: MonthData }
+
+function watchMonth(month: string, cache: { current: Baseline | undefined },
+  receive: (data: MonthData) => void, fail: (message: string) => void) {
+  let active = true
+  let busy = false
+  let delivered = false
+  async function load(background: boolean) {
+    if (busy || (background && document.hidden)) return
+    busy = true
+    const previous = cache.current?.data.month === month ? cache.current : undefined
+    const cursor = previous?.cursor ?? 'start'
+    const result = await api<MonthUpdate | MonthData>('GET',
+      `/api/calendar?month=${month}&cursor=${encodeURIComponent(cursor)}`, undefined, { background })
+    busy = false
+    if (!active) return
+    const update = result.data
+    if (!result.ok || !update) {
+      if (!background) fail(result.message)
+      return
+    }
+    // Older servers return the original month even when a cursor is supplied.
+    if (!('cursor' in update)) {
+      cache.current = undefined
+      receive(update)
+      return
+    }
+    if (delivered && update.cursor === previous?.cursor) return
+    delivered = true
+    const data = applyUpdate(previous?.data, update)
+    cache.current = { cursor: update.cursor, data }
+    receive(data)
+  }
+  void load(false)
+  const refresh = () => { void load(true) }
+  const timer = window.setInterval(refresh, 30000)
+  document.addEventListener('visibilitychange', refresh)
+  return () => {
+    active = false
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', refresh)
+  }
+}
+
 export function useCalendarData({
   scope, month, gridDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey, showToast,
 }: Options) {
+  const mainCache = useRef<Baseline | undefined>(undefined)
+  const edgeCache = useRef<Baseline | undefined>(undefined)
   const [personalMonth, setPersonal] = useState<MonthData | null>(null)
   const [sharedMonth, setTeamMonth] = useState<TeamMonth | null>(null)
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
@@ -45,10 +92,12 @@ export function useCalendarData({
   useEffect(() => {
     let active = true
     if (!adjacentMonth || (scope === 'team' && !team)) return
+    if (scope === 'personal') {
+      return watchMonth(adjacentMonth, edgeCache, mine => setNeighbor({ key: edgeKey, mine }),
+        message => showToast(tr('인접한 달의 일정을 불러오지 못했어요. {0}', message)))
+    }
     async function loadEdge() {
-      const result = scope === 'personal'
-        ? await api<MonthData>('GET', '/api/calendar?month=' + adjacentMonth)
-        : await api<TeamMonth>('GET', '/api/teams/calendar?month=' + adjacentMonth)
+      const result = await api<TeamMonth>('GET', '/api/teams/calendar?month=' + adjacentMonth)
       if (!active) return
       if (!result.ok || !result.data) {
         setNeighbor(undefined)
@@ -56,7 +105,7 @@ export function useCalendarData({
         return
       }
       const data = result.data
-      setNeighbor('teamId' in data ? { key: edgeKey, shared: data } : { key: edgeKey, mine: data })
+      setNeighbor({ key: edgeKey, shared: data })
     }
     void loadEdge()
     return () => { active = false }
@@ -81,21 +130,10 @@ export function useCalendarData({
 
   useEffect(() => {
     if (scope !== 'personal') return
-    let cancelled = false
-    async function load() {
+    return watchMonth(month, mainCache, data => {
+      setPersonal(data)
       setLoadError('')
-      const result = await api<MonthData>('GET', `/api/calendar?month=${month}`)
-      if (cancelled) return
-      if (result.ok && result.data !== null) {
-        setPersonal(result.data)
-      } else {
-        setLoadError(result.message)
-      }
-    }
-    void load()
-    return () => {
-      cancelled = true
-    }
+    }, setLoadError)
   }, [scope, month, reloadKey, onlineRetryKey])
 
   useEffect(() => {

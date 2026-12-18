@@ -18,7 +18,9 @@ import jakarta.persistence.Table;
 @Table(name = "notifications", indexes = {
         @Index(name = "idx_notification_mail_due", columnList = "mail_next_at, id"),
         @Index(name = "idx_notifications_user", columnList = "user_id, id"),
-        @Index(name = "idx_notifications_user_read", columnList = "user_id, read_at") },
+        @Index(name = "idx_notifications_user_read", columnList = "user_id, read_at"),
+        @Index(name = "idx_notifications_created", columnList = "created_at, id"),
+        @Index(name = "idx_notifications_task", columnList = "task_id, id") },
         uniqueConstraints = @UniqueConstraint(name = "uk_notification_occurrence_lead",
                 columnNames = {"schedule_id", "occurrence_date", "occurrence_time", "lead_minutes"}))
 public class Notification {

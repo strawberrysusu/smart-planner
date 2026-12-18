@@ -6,7 +6,7 @@ import { letterLimit } from './letters'
 import type { Member, MemberMonth, Team, TeamMonth } from './types'
 import { MonthView } from './ui/components/MonthView'
 import { memberFromUser, noLabelCategory } from './ui/data/calendarConfig'
-import { labelOn, teamCategories, teamEvents } from './ui/data/serverEvents'
+import { labelOn, teamCategories, teamCategoryId, teamEvents } from './ui/data/serverEvents'
 import { slicesForDay } from './ui/utils/eventDay'
 import type { CalendarCategoryConfig, CalendarEvent, MemberConfig } from './ui/types/calendar'
 import BackLink from './ui/components/BackLink'
@@ -23,7 +23,7 @@ import {
   getSpoonMeterTone,
   setCalendarConfig,
 } from './ui/utils/calendarUtils'
-import { tr, trPreset } from './i18n'
+import { tr } from './i18n'
 
 const SHARING_NOTICE =
   '팀에 들어가면 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. 팀에 들어가기 전에 넣은 일정도 보여요. ' +
@@ -645,7 +645,7 @@ function TeamCalendar({
             <div className="flex flex-col gap-1">
               {shown?.members.map((member) => {
                 const label = labelOnMember(member, selected)
-                const category = label ? categories.find((c) => c.id === String(label.id)) : undefined
+                const category = label ? categories.find((c) => c.id === teamCategoryId(label)) : undefined
                 const memberConfig = members.find((m) => m.id === String(member.userId))
                 return (
                   <div
@@ -665,7 +665,7 @@ function TeamCalendar({
                     {label && category ? (
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container-high font-label text-label-sm text-light-on-surface dark:text-dark-on-surface shrink-0">
                         <span className={`w-2 h-2 rounded-sm ${category.swatchClass}`} aria-hidden="true" />
-                        {trPreset(label.name)}
+                        {category.label}
                       </span>
                     ) : (
                       <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0">

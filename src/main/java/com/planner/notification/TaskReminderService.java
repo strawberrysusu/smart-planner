@@ -8,6 +8,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import com.planner.user.UserRepository;
+import com.planner.config.TimeConfig;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -31,14 +33,27 @@ public class TaskReminderService {
     private final ReminderDeliveryService delivery;
     private final TransactionTemplate transaction;
 
-    public TaskReminderService(TaskRepository taskRepository,
+    private final UserRepository users;
+
+    public TaskReminderService(UserRepository users, TaskRepository taskRepository,
             ReminderDeliveryService delivery, TransactionTemplate transaction) {
+        this.users = users;
         this.taskRepository = taskRepository;
         this.delivery = delivery;
         this.transaction = transaction;
     }
 
     public int sendDueTaskReminders(LocalDateTime now) {
+        int count = 0;
+        for (String zone : users.reminderZones()) {
+            var local = now.atZone(TimeConfig.ZONE).withZoneSameInstant(java.time.ZoneId.of(zone));
+            count += collect(now, zone, local.toLocalDateTime());
+        }
+        delivery.sendDue(now);
+        return count;
+    }
+
+    private int collect(LocalDateTime tick, String zone, LocalDateTime now) {
         if (now.toLocalTime().isBefore(REMIND_FROM)) {
             return 0;
         }
@@ -49,7 +64,7 @@ public class TaskReminderService {
         int created = 0;
         Set<Long> seen = new HashSet<>();
         for (int round = 0; round < MAX_ROUNDS; round++) {
-            List<Task> due = taskRepository.findDueTaskReminders(today, from, to,
+            List<Task> due = taskRepository.findDueTaskReminders(zone, today, from, to,
                     PageRequest.of(0, BATCH_SIZE));
             List<Task> fresh = due.stream().filter(task -> seen.add(task.getId())).toList();
             if (fresh.isEmpty()) {
@@ -57,7 +72,7 @@ public class TaskReminderService {
             }
             for (Task task : fresh) {
                 try {
-                    Notification one = remindOne(task, now);
+                    Notification one = remindOne(task, tick, today, zone);
                     if (one != null) {
                         created++;
                     }
@@ -73,13 +88,12 @@ public class TaskReminderService {
             log.info("할 일 마감 알림 {}개를 만들었습니다.", created);
         }
 
-        delivery.sendDue(now);
         return created;
     }
 
-    private Notification remindOne(Task task, LocalDateTime now) {
+    private Notification remindOne(Task task, LocalDateTime now, LocalDate today, String zone) {
         return transaction.execute(status -> {
-            LocalDate today = now.toLocalDate();
+            if (users.findByIdForUpdate(task.getUserId()).filter(u -> u.zone().getId().equals(zone)).isEmpty()) return null;
             String tone = Task.toneOf(task.getDueDate(), today);
             if (tone == null) {
                 return null;

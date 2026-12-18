@@ -18,7 +18,8 @@ public final class TaskResponses {
             Long archivedAt, String archiveReason, Long revision) {
     }
 
-    public record TaskBoardResponse(List<TaskListResponse> lists, List<TaskItemResponse> tasks) {
+    public record TaskBoardResponse(List<TaskListResponse> lists, List<TaskItemResponse> tasks,
+            int page, int size, boolean hasMore) {
     }
 
     public record TaskListRequest(String id, String title, String color) {
