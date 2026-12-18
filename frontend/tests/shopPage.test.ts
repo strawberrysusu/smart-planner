@@ -5,7 +5,7 @@ import { after, test } from 'node:test'
 import { act, createElement } from 'react'
 import { Window, type HTMLButtonElement } from 'happy-dom'
 import { createServer } from 'vite'
-import type { Shop } from '../src/types.ts'
+import type { KokedamaView, Shop } from '../src/types.ts'
 
 const win = new Window({ url: 'http://localhost/' })
 const doc = win.document
@@ -13,7 +13,7 @@ Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { default: ShopPage } = await vite.ssrLoadModule('/src/ShopPage.tsx')
-const { BESIDE, DECOR, FURNITURE, GLASSES } = await vite.ssrLoadModule('/src/kokedamaNames.ts') as Record<string, string[]>
+const { ANIMALS, BESIDE, DECOR, FURNITURE, GLASSES } = await vite.ssrLoadModule('/src/kokedamaNames.ts') as Record<string, string[]>
 const root = createRoot(doc.body.appendChild(doc.createElement('div')))
 after(async () => {
   await act(async () => root.unmount())
@@ -27,13 +27,26 @@ const shop = (balance: number, water: number): Shop => ({
     { item: 'RIBBON', price: 30, owned: 0, complete: true }],
 })
 
-test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 같은 번호로 다시 보낸다', async t => {
+const view = (accessories: KokedamaView['accessories']): KokedamaView => ({
+  month: '2026-12', stage: 'MIDDLE', waterUsed: 3, waterLeft: 0, color: 'GREEN', ownedColors: ['GREEN'], nutrientLeft: 0, accessories,
+})
+
+test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같은 번호로 다시 보내며, 산 액세서리는 그 자리에서 단다', async t => {
   const sent: { item: string; requestId: string }[] = []
+  const worn: unknown[] = []
   let fail = true
+  let mine = view([{ item: 'RIBBON', attached: false }])
   // 확인 창을 막는 브라우저에서도 살 수 있어야 해요.
   Object.assign(win, { confirm: () => false })
-  const press = (text: string) => act(async () => [...doc.querySelectorAll<HTMLButtonElement>('.ask button')].find(b => b.textContent === text)!.click())
-  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+  const press = (text: string) => act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === text)!.click())
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url === '/api/kokedama/accessory') {
+      const body = JSON.parse(String(init.body))
+      worn.push(body)
+      mine = view([{ item: 'RIBBON', attached: body.attached }])
+      return Response.json(mine)
+    }
+    if (url === '/api/kokedama') return Response.json(mine)
     if (init.method === 'GET') return Response.json(shop(19, 0))
     sent.push(JSON.parse(String(init.body)))
     if (fail) throw new TypeError('network')
@@ -43,15 +56,18 @@ test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 �
   await act(async () => root.render(createElement(ShopPage, {
     onBack() {}, onOpenKokedama() {}, onSpoonsChange: (spoons: Shop['spoons']) => balances.push(spoons.balance),
   })))
-  const water = () => doc.querySelector<HTMLButtonElement>('button[aria-label="물 12스푼에 사기"]')!
-  assert.equal(doc.querySelector<HTMLButtonElement>('button[aria-label="영양제 20스푼에 사기"]')!.disabled, true)
+  const pick = (name: string) => act(async () => doc.querySelector<HTMLButtonElement>(`button[aria-label="${name} 설명 보기"]`)!.click())
+  const buy = () => [...doc.querySelectorAll<HTMLButtonElement>('.shop-buy')][0]
+  assert.match(doc.querySelector('.shop-detail')!.textContent, /입혀 봐요/, '처음에는 고른 물건이 없다')
+  await pick('영양제')
+  assert.equal(buy().textContent, '20스푼에 사기')
+  assert.equal(buy().disabled, true)
   assert.match(doc.body.textContent, /1개 모자라요/)
   const storage = () => act(async () => doc.querySelector<HTMLButtonElement>('.shop-storage-button')!.click())
   assert.equal(doc.querySelector('[aria-labelledby=shop-owned-title]'), null, '보관함은 아이콘을 눌러야 열린다')
   await storage()
   assert.match(doc.body.textContent, /쓰지 않은 물건이 없어요/)
   await storage()
-  assert.equal(doc.querySelector<HTMLButtonElement>('button[aria-label="리본 이미 샀어요"]')!.disabled, true)
 
   const tab = (name: string) => act(async () => [...doc.querySelectorAll<HTMLButtonElement>('.shop-tabs button')].find(b => b.textContent === name)!.click())
   const cards = () => [...doc.querySelectorAll('.shop-card')].map(card => card.getAttribute('data-item'))
@@ -59,25 +75,22 @@ test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 �
   await tab('장식')
   assert.deepEqual(cards(), ['RIBBON'])
   assert.equal(doc.querySelector('.shop-tabs [aria-pressed=true]')!.textContent, '장식')
-  await tab('전체')
-  await act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label="리본 설명 보기"]')!.click())
-  assert.equal(doc.querySelector('.shop-tabs [aria-pressed=true]')!.textContent, '장식', '전체에서 누르면 그 종류로 넘어간다')
-  assert.match(doc.querySelector('.shop-note')!.textContent, /분홍 리본이에요/)
-  await tab('물')
-  assert.deepEqual(cards(), ['WATER'])
-  await act(async () => water().click())
+  await tab('돌보기')
+  assert.deepEqual(cards(), ['WATER', 'NUTRIENT'])
+  await pick('물')
+  await act(async () => buy().click())
   await tab('전체')
   assert.equal(doc.querySelector('.ask'), null, '책갈피를 바꾸면 묻던 것을 접는다')
 
-  await act(async () => water().click())
+  await act(async () => buy().click())
   assert.match(doc.querySelector('.ask')!.textContent, /12스푼에 살까요/)
   await press('취소')
   assert.equal(sent.length, 0, '취소하면 보내지 않는다')
-  await act(async () => water().click())
+  await act(async () => buy().click())
   await press('사기')
   assert.ok(doc.querySelector('[role=alert]')!.textContent)
   fail = false
-  await act(async () => water().click())
+  await act(async () => buy().click())
   await press('사기')
   assert.equal(sent.length, 2)
   assert.deepEqual(sent[0], sent[1])
@@ -85,26 +98,59 @@ test('살 수 있는 물건만 누를 수 있고, 답을 못 받은 구매는 �
   await storage()
   assert.match(doc.querySelector('[aria-labelledby=shop-owned-title]')!.textContent, /물1개/)
   assert.deepEqual(balances, [7])
-  assert.equal(water().disabled, true)
+  assert.equal(buy().disabled, true)
+
+  // 이미 산 리본은 사기 대신 바로 달고 뗄 수 있어요
+  await pick('리본')
+  assert.equal(buy(), undefined)
+  await press('바로 달기')
+  assert.deepEqual(worn, [{ item: 'RIBBON', attached: true }])
+  assert.match(doc.querySelector('[role=status]')!.textContent, /리본: 달았어요/)
+  assert.match(doc.querySelector('[data-item=RIBBON]')!.textContent, /달았어요/)
+  await press('떼기')
+  assert.deepEqual(worn.pop(), { item: 'RIBBON', attached: false })
 })
 
-test('물건이 많으면 여러 장으로 나누고, 전체에서 누른 물건이 있는 장을 펼친다', async t => {
+test('고른 물건을 내 이끼풀에 입혀 보고, 옆 장식이 꽉 차 있으면 오른쪽 것을 바꿔 단다', async t => {
   const items = [...DECOR, ...GLASSES]
-  t.mock.method(globalThis, 'fetch', async () => Response.json({
-    ...shop(19, 0), products: items.map(item => ({ item, price: 30, owned: 0, complete: false })),
-  }))
-  await act(async () => root.render(createElement(ShopPage, { key: 'pages', onBack() {}, onOpenKokedama() {}, onSpoonsChange() {} })))
+  const bought = ['BEE', 'PIG', 'RABBIT', 'STAR_GLASSES']
+  let mine = view([{ item: 'STAR_GLASSES', attached: true }, { item: 'BEE', attached: true }, { item: 'PIG', attached: true }, { item: 'RABBIT', attached: false }])
+  const worn: { item: string; attached: boolean }[] = []
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (url === '/api/kokedama/accessory') {
+      const body = JSON.parse(String(init.body))
+      worn.push(body)
+      mine = { ...mine, accessories: mine.accessories.map(each => each.item === body.item ? body : each) }
+    }
+    if (url.startsWith('/api/kokedama')) return Response.json(mine)
+    return Response.json({ ...shop(100, 0), products: items.map(item => ({ item, price: 30, owned: 0, complete: bought.includes(item) })) })
+  })
+  await act(async () => root.render(createElement(ShopPage, { key: 'fit', onBack() {}, onOpenKokedama() {}, onSpoonsChange() {} })))
   const cards = () => [...doc.querySelectorAll('.shop-card')].map(card => card.getAttribute('data-item'))
-  const turn = (name: string) => [...doc.querySelectorAll<HTMLButtonElement>('.shop-turn button')].find(b => b.textContent === name)!
-  assert.deepEqual(cards(), items.slice(0, 12))
-  assert.equal(turn('이전 장').disabled, true)
-  await act(async () => turn('다음 장').click())
-  assert.deepEqual(cards(), items.slice(12, 24))
-  await act(async () => doc.querySelector<HTMLButtonElement>(`[data-item=${items[20]}] .shop-photo`)!.click())
-  assert.deepEqual(cards(), DECOR.slice(18, 24), '장식의 네 번째 장')
-  assert.match(doc.querySelector('.shop-note')!.textContent, /옆에는 두 개까지/)
+  const picture = () => doc.querySelector('.shop-stage svg[role=img]')!.getAttribute('aria-label')!
+  const pick = (item: string) => act(async () => doc.querySelector<HTMLButtonElement>(`[data-item=${item}] .shop-photo`)!.click())
+  assert.deepEqual(cards(), items, '전체는 책장을 넘기지 않고 모두 붙인다')
+  assert.match(picture(), /별 안경, 꿀벌, 돼지 장식/, '지금 단 모습이 보인다')
+
+  await act(async () => doc.querySelector<HTMLButtonElement>('[data-tab=DECOR]')!.click())
+  await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('.shop-kinds button')].find(b => b.textContent.startsWith('동물'))!.click())
+  assert.deepEqual(cards(), DECOR.filter(item => ANIMALS.includes(item)))
+  await pick('PANDA')
+  assert.match(picture(), /꿀벌, 판다 장식/, '옆이 꽉 차 있으면 오른쪽의 돼지 대신 놓아 본다')
+  assert.match(doc.querySelector('[data-item=PANDA]')!.textContent, /입어 보는 중/)
+  assert.equal(doc.querySelectorAll('.shop-worn li[data-new]').length, 1)
+  await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === '내려놓기')!.click())
+  assert.match(picture(), /꿀벌, 돼지 장식/)
+
+  await pick('RABBIT')
+  await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === '바로 달기')!.click())
+  assert.deepEqual(worn, [{ item: 'PIG', attached: false }, { item: 'RABBIT', attached: true }], '돼지를 먼저 떼고 토끼를 단다')
+  assert.match(picture(), /꿀벌, 토끼 장식/)
+
   await act(async () => doc.querySelector<HTMLButtonElement>('[data-tab=GLASSES]')!.click())
-  assert.deepEqual(cards(), GLASSES.slice(0, 6), '책갈피를 바꾸면 첫 장부터 보인다')
+  assert.deepEqual(cards(), GLASSES)
+  await pick('HEART_GLASSES')
+  assert.doesNotMatch(picture(), /별 안경/, '안경은 하나만 쓴다')
 })
 
 // 서버가 파는 물건과 화면의 이름·종류·그림이 어긋나면 상점에 빈 칸이 생겨요.

@@ -163,6 +163,7 @@ type Props = {
   accessories: AccessoryItem[]
   flower?: Flower
   label: string // 화면 읽기 도구가 읽을 설명
+  fit?: string // 창가 그림처럼 칸에 넣을 때 그림을 칸의 어디에 맞출지 (svg의 preserveAspectRatio)
 }
 
 // 꽃 그림 한 장의 크기(1140×960)와 그 안에서 머리 꼭대기가 놓이는 자리(570, 643). 꽃 그림에서 중기 몸의 너비가 900이에요.
@@ -173,7 +174,7 @@ const flowerPicture = (flower: Flower, side: 'back' | 'front', layout: Layout) =
   return <image href={FLOWERS[`./assets/flowers/${flower.toLowerCase()}-${side}.webp`]} x={-570 * k} y={head - 643 * k} width={1140 * k} height={960 * k} />
 }
 
-function Kokedama({ stage, color, accessories, flower, label }: Props) {
+function Kokedama({ stage, color, accessories, flower, label, fit }: Props) {
   const layout = LAYOUTS[stage]
   const handId = useId()
   const bodyId = useId()
@@ -217,7 +218,7 @@ function Kokedama({ stage, color, accessories, flower, label }: Props) {
     </>
   )
   return (
-    <svg viewBox={`${-half} ${-top} ${half * 2} ${top + 46}`} role="img" aria-label={label}>
+    <svg viewBox={`${-half} ${-top} ${half * 2} ${top + 46}`} preserveAspectRatio={fit} role="img" aria-label={label}>
       <g transform={`scale(${size})`}>
         <ellipse cy="-2" rx={shadow} ry={shadow * 0.12} fill="#4c5a3c" opacity=".18" />
         {base && <g transform={`scale(${baseSize})`}><Goods item={base} side={pot ? '-back' : ''} /></g>}

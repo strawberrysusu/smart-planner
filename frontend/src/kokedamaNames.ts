@@ -50,6 +50,9 @@ export const POTS: AccessoryItem[] = [
   'FISHBOWL', 'MUSHROOM_POT', 'CAT_POT', 'GLASS_BALL', 'CAULDRON', 'RIBBON_POT', 'STAR_ROCK', 'STAR_BARREL',
 ]
 export const FURNITURE: AccessoryItem[] = [...STANDS, ...POTS]
+// 상점의 장식 책갈피를 한 번 더 나눌 때 쓰는 묶음
+export const ANIMALS: AccessoryItem[] = ['CAT', 'RABBIT', 'PANDA', 'PIG', 'CHICK', 'FROG', 'BEE', 'LADYBUG', 'BUTTERFLY']
+export const BODY: AccessoryItem[] = ['RIBBON', 'BELL', 'LIGHTS']
 
 // 그림을 볼 수 없는 사람에게 읽어 줄 설명
 export function describe(stage: KokedamaStage, color: KokedamaColor, accessories: AccessoryItem[], flower?: Flower) {

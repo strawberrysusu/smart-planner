@@ -142,11 +142,11 @@
 }
 
 .shop-tabs [data-tab='ALL'] { --tab: #7d6539; }
-.shop-tabs [data-tab='WATER'] { --tab: #2b5b78; }
-.shop-tabs [data-tab='NUTRIENT'] { --tab: #4e6651; }
+.shop-tabs [data-tab='CARE'] { --tab: #2b5b78; }
 .shop-tabs [data-tab='GLASSES'] { --tab: #3b6467; }
-.shop-tabs [data-tab='FURNITURE'] { --tab: #784436; }
 .shop-tabs [data-tab='DECOR'] { --tab: #4c446e; }
+.shop-tabs [data-tab='STAND'] { --tab: #784436; }
+.shop-tabs [data-tab='POT'] { --tab: #4e6651; }
 
 /* ---------- 표지와 종이 ---------- */
 
@@ -183,9 +183,12 @@
 
 /* 위가 둥글게 부푼 종이. 아래의 여러 줄은 겹친 책장이에요 */
 .shop-page {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  min-height: 560px;
-  padding: 30px 26px 34px;
+  height: 680px;
+  box-sizing: border-box;
+  padding: 26px 22px 24px;
 }
 
 .shop-page::before {
@@ -200,36 +203,60 @@
   border-radius: 40% 60% 0 0 / 22px 14px 0 0;
 }
 
-/* ---------- 사진처럼 붙인 물건 ---------- */
+/* ---------- 왼쪽 쪽: 사진처럼 붙인 물건 ---------- */
 
+/* 장식 책갈피 안의 작은 묶음 */
+.shop-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.shop-kinds button {
+  min-height: 36px;
+  padding: 0 13px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+  background: #fbf8f2;
+  border: 1.5px solid #b9a893;
+  border-radius: 9999px;
+}
+
+.shop-kinds button span {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.shop-kinds button[aria-pressed='true'] {
+  color: #fbf8f2;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.shop-kinds button[aria-pressed='true'] span {
+  opacity: 1;
+}
+
+/* 물건이 많아도 책장을 넘기지 않고 쪽 안에서 내려 봐요. 오른쪽의 이끼풀은 그대로 보여요 */
 .shop-cards {
+  flex: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 24px 22px;
-  margin: 0;
-  padding: 0;
+  align-content: start;
+  gap: 18px 14px;
+  min-height: 0;
+  margin: 0 -8px;
+  padding: 10px 8px 8px;
+  overflow-y: auto;
   list-style: none;
-}
-
-/* 종류를 고르면 물건이 적으니 쪽 가운데에 놓아요 */
-.shop-cards:not(.shop-cards-all) {
-  height: 100%;
-  align-content: center;
-}
-
-/* 왼쪽과 오른쪽 쪽의 사진 카드 높이를 똑같이 맞춰요 */
-.shop-cards-all {
-  box-sizing: border-box;
-  height: 100%;
-  grid-auto-rows: 1fr;
-}
-
-.shop-cards[data-few] {
-  grid-template-columns: minmax(0, 300px);
-  justify-content: center;
+  scrollbar-width: thin;
+  scrollbar-color: #b9a893 transparent;
 }
 
 .shop-card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -262,9 +289,28 @@
   border-radius: 3px;
 }
 
-/* 설명을 보고 있는 물건 */
+/* 입혀 보고 있는 물건 */
 .shop-photo[aria-pressed='true'] {
-  box-shadow: 0 0 0 3px #dcc595;
+  box-shadow: 0 0 0 4px #d8a13a;
+}
+
+/* 카드 오른쪽 위에 붙는 꼬리표 */
+.shop-tag {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  z-index: 1;
+  padding: 1px 9px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #3b2a24;
+  background: #d8a13a;
+  border: 2px solid var(--ink);
+  border-radius: 9999px;
+}
+
+.shop-tag-on {
+  background: #dfe9cf;
 }
 
 /* 오려 붙인 스티커처럼 그림 둘레에 크림색 테두리를 둘러요 */
@@ -316,130 +362,179 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  min-width: 92px;
-  min-height: 40px;
-  padding: 0 16px 0 12px;
+  gap: 3px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--ink);
-  background: #e9dfca;
-  border: 2px solid var(--ink);
-  border-radius: 9999px;
-}
-
-.shop-price:hover:enabled {
-  background: #dccdae;
 }
 
 .shop-price svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
 .shop-short {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
+/* ---------- 오른쪽 쪽: 창가의 내 이끼풀에 입혀 보기 ---------- */
+
+.shop-stage {
+  position: relative;
+  flex: none;
   margin: 0;
-  font-size: 0.75rem;
-}
-
-/* 살지 묻는 동안에는 사진 카드 위를 덮어서, 다른 물건의 자리가 밀리지 않아요 */
-.ask.shop-ask {
-  position: absolute;
-  inset: 5px;
-  align-content: center;
-  justify-content: center;
-  padding: 8px;
-  background: #fbf8f2;
-  border-radius: 5px;
-}
-
-.shop-ask strong,
-.shop-ask span {
-  flex-basis: 100%;
-}
-
-.feature-shell .shop-ask .btn-primary {
-  background: #784436;
-}
-
-.feature-shell .shop-ask .btn-secondary {
-  color: var(--ink);
-  border-color: var(--ink);
-}
-
-/* ---------- 책장 넘기기: 표지 아래쪽 가운데 ---------- */
-
-.shop-turn {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  margin-top: 26px;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: #fbf8f2;
-}
-
-.shop-turn button {
-  min-width: 92px;
-  min-height: 44px;
-  padding: 0 16px;
-  font-weight: 700;
-  color: var(--ink);
-  background: var(--paper);
+  overflow: hidden;
+  aspect-ratio: 500 / 400;
   border: 2px solid var(--ink);
+  border-radius: 12px;
+}
+
+.moss-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.shop-stage figcaption {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 4px 12px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  background: #fffaf0;
   border-radius: 9999px;
 }
 
-.shop-turn button:hover:enabled {
-  background: #e9dfca;
+.shop-detail {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 14px;
 }
 
-.shop-turn button:disabled {
-  opacity: 0.45;
+.shop-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
-/* ---------- 오른쪽 설명 ---------- */
-
-.shop-note {
-  box-sizing: border-box;
-  height: 100%;
-  padding: 18px 20px;
-  border: 2px dashed #cdbfae;
-  border-radius: 8px;
+.shop-detail-text {
+  flex: 1;
+  min-width: 0;
 }
 
-.shop-note h2 {
-  margin: 0 0 8px;
-  font-size: 1.375rem;
+.shop-detail h2 {
+  margin: 0;
+  font-size: 1.3125rem;
   font-weight: 700;
 }
 
-.shop-note p {
+.shop-detail p {
   margin: 0;
 }
 
-.shop-note .shop-hint {
-  display: grid;
-  place-items: center;
-  height: 100%;
+.shop-detail-text p {
+  font-size: 0.875rem;
+  color: #6b5a50;
+}
+
+.shop-hint {
   opacity: 0.75;
 }
 
-.shop-note figure {
-  margin: 20px 0 0;
-  text-align: center;
+.shop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
-.shop-note figure svg {
-  display: block;
-  width: min(100%, 320px);
-  margin: 0 auto 6px;
+.feature-shell .shop-detail .btn-primary,
+.feature-shell .shop-detail .btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-weight: 700;
+  white-space: nowrap;
+  border-radius: 9999px;
 }
 
-.shop-note figcaption {
+.feature-shell .shop-detail .btn-primary {
+  color: #fbf8f2;
+  background: #784436;
+}
+
+.feature-shell .shop-detail .btn-secondary {
+  color: var(--ink);
+  background: #fbf8f2;
+  border: 2px solid var(--ink);
+}
+
+.shop-buy svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* 살지 한 번 더 묻는 줄 */
+.ask.shop-ask {
+  justify-content: flex-start;
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: #fbf8f2;
+  border: 2px dashed #c98a1d;
+  border-radius: 12px;
+}
+
+.shop-ask span {
+  margin-right: auto;
+  font-weight: 700;
+}
+
+/* 지금 입혀 본 것들. 점선은 아직 사지 않은 물건이에요 */
+.shop-worn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.shop-worn ul {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.shop-worn li {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  background: #fbf8f2;
+  border: 2px solid #c9b9a5;
+  border-radius: 10px;
+}
+
+.shop-worn li[data-new] {
+  background: #fff3d6;
+  border: 2px dashed #c98a1d;
+}
+
+.shop-worn svg {
+  width: 38px;
+  height: 38px;
+}
+
+.shop-worn p {
   font-size: 0.8125rem;
+  color: #6b5a50;
 }
 
 /* ---------- 보관함: 스푼 개수 바로 옆의 작은 상자 ---------- */
@@ -558,14 +653,13 @@
   }
 }
 
-/* 넓은 화면에서는 한 쪽의 여섯 물건을 세 개씩 두 줄로 붙여서, 책장 넘기기까지 한눈에 보여요 */
+/* 넓은 화면에서는 물건을 세 개씩 붙여요 */
 @media (min-width: 1100px) {
-  .shop-cards:not([data-few]) {
+  .shop-cards {
     grid-template-columns: repeat(3, 1fr);
-    gap: 22px 14px;
   }
 
-  .shop-cards:not([data-few]) .shop-card {
+  .shop-card {
     padding: 10px 10px 12px;
   }
 }
@@ -613,38 +707,65 @@
     border-width: 2.5px;
   }
 
-  .shop-cover {
-    grid-template-columns: 1fr;
-    padding: 10px 8px 20px;
+  /* 이끼풀은 위에 붙어 있고, 고른 물건과 사기 버튼은 아래에 붙어 있어요. 그 사이에서 물건을 내려 봐요 */
+  .shop-book {
+    display: flex;
+    flex-direction: column;
   }
 
-  .shop-page {
-    min-height: 0;
-    padding: 20px 12px;
+  .shop-cover,
+  .shop-fitting {
+    display: contents;
   }
 
-  .shop-page + .shop-page {
-    padding-top: 0;
+  .shop-cover::before,
+  .shop-fitting::before {
+    display: none;
+  }
+
+  .shop-stage {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    order: -1;
+    aspect-ratio: auto;
+    height: clamp(190px, 30dvh, 260px);
+    margin-bottom: 10px;
+  }
+
+  .shop-shelf {
+    height: auto;
+    padding: 16px 12px 20px;
   }
 
   .shop-page::before {
-    border-bottom: 0;
+    border-radius: 12px 12px 0 0;
     box-shadow: none;
-    background: url('./assets/shop/grain.svg'), var(--paper);
-  }
-
-  .shop-page + .shop-page::before {
-    left: 0;
-    top: -6px;
-    border-top: 0;
-    border-bottom: 3px solid var(--ink);
-    border-radius: 0;
-    background: url('./assets/shop/grain.svg'), var(--paper);
-    box-shadow: 0 4px 0 #dcd1c1, 0 6px 0 var(--ink);
   }
 
   .shop-cards {
-    gap: 14px 12px;
+    grid-template-columns: repeat(3, 1fr);
+    overflow: visible;
+    margin: 0;
+    padding: 10px 0 0;
+  }
+
+  .shop-detail {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding: 12px 14px 14px;
+    background: #fffaf0;
+    border-top: 2px solid var(--ink);
+  }
+
+  .shop-detail-text p,
+  .shop-worn {
+    display: none;
+  }
+
+  .shop-cards {
+    gap: 14px 10px;
   }
 
   .shop-card {

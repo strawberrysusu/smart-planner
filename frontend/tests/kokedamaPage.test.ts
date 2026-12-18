@@ -79,8 +79,16 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   await click(b => b.textContent === '얻기')
   assert.deepEqual(sent.pop(), ['/api/kokedama/color', { color: 'PURPLE' }])
 
+  // 색 말고는 책갈피를 넘겨야 보여요. 그 자리의 산 것만 나오고, 상점으로 가는 칸이 끝에 붙어요.
+  assert.equal([...doc.querySelectorAll('button')].some(b => b.textContent.includes('방울')), false)
+  await click(b => b.textContent === '안경')
+  assert.deepEqual([...doc.querySelectorAll('.kokedama-choices button')].map(b => b.textContent), ['상점에서 더 보기'])
+  await click(b => b.textContent === '장식')
+  assert.match(doc.querySelector('.kokedama-rule')!.textContent, /옆에 놓는 장식 0 \/ 2/, '몸에 다는 방울은 옆 장식으로 세지 않는다')
   answer({ accessories: [{ item: 'BELL', attached: true }] })
   await click(b => b.textContent.includes('방울'))
   assert.deepEqual(sent.pop(), ['/api/kokedama/accessory', { item: 'BELL', attached: true }])
   assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /방울 장식/)
+  assert.ok(doc.querySelector('.kokedama-choices [aria-pressed=true] .kokedama-check'), '단 것에는 체크 표시가 붙는다')
+  assert.equal(doc.querySelectorAll('.kokedama-drops li[data-full]').length, 3, '준 물만큼 칸이 찬다')
 })
