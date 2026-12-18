@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { zoneFor, catalog, groups, recordFor, trackedDays, stage, type Garden, type Item } from './garden'
-import { Meadow } from './Meadow'
+import { WindowScene } from './WindowScene'
 import { Moss } from './Moss'
 import { BalanceMeter } from './BalanceMeter'
 
@@ -22,11 +22,36 @@ type Props = {
 
 function Drop() {
   return (
-    <svg width="16" height="18" viewBox="0 0 12 14" shapeRendering="crispEdges" aria-hidden="true">
-      <path d="M5 0h2v2h1v2h2v2h1v5h-1v2H8v1H4v-1H2v-2H1V6h1V4h2V2h1Z" fill="#232147" />
-      <path d="M5 2h2v2h1v2h2v5H8v2H4v-2H2V6h2V4h1Z" fill="#5fcbff" />
-      <path d="M4 6h2v2H5v2H3V8h1Z" fill="white" />
-      <path d="M6 10h4v1H8v1H6Z" fill="#566cff" />
+    <svg width="16" height="19" viewBox="0 0 16 20" aria-hidden="true">
+      <path d="M8 1C7 5 1 9 1 13a7 7 0 0014 0C15 9 9 5 8 1" fill="#69b9dd" stroke="#38799d" />
+      <path d="M4 12q-1 3 2 4" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+const symbols: Record<string, string> = {
+  all: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  color: 'M12 3a9 9 0 1 0 0 18c4 0-1-6 4-6h2c6 0 4-12-6-12ZM7 12h1m1-4h1m4-1h1m2 4h1',
+  knot: 'M11 10Q2 1 3 11T11 13L6 21M13 10Q22 1 21 11T13 13L18 21M10 12h4',
+  glasses: 'M2 14a4 4 0 1 0 8 0 4 4 0 1 0-8 0M14 14a4 4 0 1 0 8 0 4 4 0 1 0-8 0M10 13h4M2 14l2-8h2m16 8-2-8h-2',
+  base: 'M3 7h18v4H3zM5 11l2 9h10l2-9M9 4h6',
+  decor: 'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z',
+  friend: 'M4 11 3 4l6 3q3-1 6 0l6-3-1 7c5 13-21 13-16 0ZM8 12v1m8-1v1m-5 3h2',
+}
+function CategoryIcon({ slot }: { slot: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.8"
+    >
+      <path d={symbols[slot]} />
     </svg>
   )
 }
@@ -164,10 +189,7 @@ export function GardenDock(props: Props) {
               </p>
             )}
             <div className="kg-title">
-              <h1>
-                <small aria-hidden="true">0{page + 1}</small>
-                {pages[page]}
-              </h1>
+              <h1>{pages[page]}</h1>
               <span>
                 {page === 2
                   ? t('매달 마지막 모습이 남아요.', 'Each month keeps its final look.', '月末の姿を残します。')
@@ -178,9 +200,9 @@ export function GardenDock(props: Props) {
               <section className="kg-shelf">
                 {!g.shelf.length && (
                   <div className="kg-empty">
-                    <Meadow>
+                    <div className="kg-shelf-plant">
                       <Moss look={current.look} level={level} />
-                    </Meadow>
+                    </div>
                     {t(
                       '이번 달이 끝나면 첫 이끼풀이 여기 놓여요.',
                       'Your first Kokedama arrives at the end of this month.',
@@ -189,14 +211,11 @@ export function GardenDock(props: Props) {
                   </div>
                 )}
                 {g.shelf.map((m) => (
-                  <article key={m.month} data-stage={stage(m)}>
-                    <Meadow>
+                  <article key={m.month}>
+                    <div className="kg-shelf-plant">
                       <Moss look={m.look} level={stage(m)} />
-                    </Meadow>
-                    <h2>
-                      {m.month}
-                      <small>LV. 0{stage(m) + 1}</small>
-                    </h2>
+                    </div>
+                    <h2>{m.month.replace('-', ' · ')}</h2>
                     {stats(m)}
                     {m.days.length > 0 && (
                       <div className="kg-history" aria-label={m.month}>
@@ -242,27 +261,22 @@ export function GardenDock(props: Props) {
               <div className="kg-layout">
                 <aside>
                   <div className="kg-portrait">
-                    <div className="kg-lcd">
-                      <span>
-                        <i /> {current.month.replace('-', ' / ')}
-                      </span>
-                      <b>
-                        LV. 0{level + 1} · {stages[level]}
-                      </b>
-                    </div>
-                    <Meadow>
+                    <WindowScene>
                       <Moss
                         look={preview ? { ...current.look, [preview[1]]: preview[0] } : current.look}
                         level={level}
                       />
-                    </Meadow>
+                    </WindowScene>
                     <div className="kg-caption">
                       <h2>
-                        {preview ? name(preview) : t('이달의 이끼풀', 'This month’s Kokedama', '今月の苔玉')}
+                        {page === 0
+                          ? t('이달의 성장', 'Monthly growth', '今月の成長')
+                          : preview
+                            ? name(preview)
+                            : t('이달의 이끼풀', 'This month’s Kokedama', '今月の苔玉')}
                       </h2>
                       {page === 0 ? (
                         <>
-                          {stats(current)}
                           <div className="kg-growth">
                             <progress
                               max={current.milestones[2]}
@@ -271,17 +285,31 @@ export function GardenDock(props: Props) {
                             />
                             {stages.map((s, i) => (
                               <span key={s} data-grown={level >= i}>
-                                <Moss look={current.look} level={i} />
-                                <b>{s}</b> {current.milestones[i]}
+                                {s} · {current.milestones[i]}
                               </span>
                             ))}
                           </div>
+                          {stats(current)}
                           <p>
-                            {t(
-                              '평일 수로 성장 목표를 정해요. 주말에도 자라요.',
-                              'Goals are based on weekdays. Weekends count too.',
-                              '平日数で目標が決まり、週末も成長します。',
-                            )}
+                            {level === 2
+                              ? t(
+                                  '이번 달 마지막 단계까지 자랐어요.',
+                                  'Fully grown this month.',
+                                  '今月は最後の段階まで育ちました。',
+                                )
+                              : t(
+                                  '다음 단계까지 균형 일수 ' +
+                                    (current.milestones[level + 1] - current.balanced) +
+                                    '일 · 주말 포함',
+                                  'Balanced days to ' +
+                                    stages[level + 1] +
+                                    ': ' +
+                                    (current.milestones[level + 1] - current.balanced) +
+                                    '. Weekends count too.',
+                                  '次の段階まであと' +
+                                    (current.milestones[level + 1] - current.balanced) +
+                                    '日（土日も含む）',
+                                )}
                           </p>
                         </>
                       ) : preview ? (
@@ -385,10 +413,12 @@ export function GardenDock(props: Props) {
                   </h2>
                   <div className="kg-tabs">
                     <button aria-pressed={!group} onClick={() => setGroup('')}>
+                      <CategoryIcon slot="all" />
                       {t('전체', 'All', 'すべて')}
                     </button>
                     {Object.entries(groups).map(([key, labels]) => (
                       <button key={key} aria-pressed={key === group} onClick={() => setGroup(key)}>
+                        <CategoryIcon slot={key} />
                         {labels[index]}
                       </button>
                     ))}
@@ -408,6 +438,7 @@ export function GardenDock(props: Props) {
                             <Moss look={{ [slot]: id }} level={0} thumbnail={slot} />
                           </span>
                           <b>{name(item)}</b>
+                          {active && <i aria-hidden="true">✓</i>}
                           {page === 1 ? (
                             g.owned.includes(id) ? (
                               t('보유 중', 'Owned', '購入済み')
@@ -418,21 +449,23 @@ export function GardenDock(props: Props) {
                               </span>
                             )
                           ) : active ? (
-                            '✓ ' + t('사용 중', 'Equipped', '使用中')
+                            t('사용 중', 'Equipped', '使用中')
                           ) : (
                             t('착용', 'Equip', '装着')
                           )}
                         </button>
                       )
                     })}
-                    {!items.length && (
+                    {(!items.length || page === 0) && (
                       <button
+                        className="kg-more"
                         onClick={() => {
                           setPage(1)
                           setPreview(undefined)
                         }}
                       >
-                        {t('상점 보기', 'Visit shop', 'お店へ')} →
+                        <span aria-hidden="true">＋</span>
+                        {t('상점 보기', 'Visit shop', 'お店へ')}
                       </button>
                     )}
                   </div>
