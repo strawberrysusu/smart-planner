@@ -638,9 +638,16 @@
   height: 32px;
 }
 
-.shop-expiry {
-  margin-top: 10px;
-  font-size: 0.8125rem;
+/* 스푼 옆 ? 설명은 큰 숫자 글씨를 따라가지 않게 보통 크기로 둬요 */
+.shop-balance .help-tip {
+  margin-left: 2px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.help-tip-line {
+  display: block;
 }
 
 /* 화소가 성긴 화면에서는 흔들린 선이 계단처럼 끊겨 보여서 반듯한 선으로 둬요 */

@@ -3,6 +3,7 @@
 // 가격과 잔액, 보관함 개수, 단 액세서리는 모두 서버가 정해서 알려 줘요. 화면은 무엇을 살지, 무엇을 달지만 보내요.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import HelpTip from './HelpTip'
 import Kokedama from './Kokedama'
 import MossScene from './MossScene'
 import { ACCESSORY_NAMES, ANIMALS, BESIDE, BODY, describe, DECOR, FURNITURE, GLASSES, POTS, STANDS } from './kokedamaNames'
@@ -311,6 +312,11 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
                 <SpoonPicture />
                 <span>{tr('스푼##상점')}</span>
                 <strong>{tr('{0}개##개수', shop.spoons.balance)}</strong>
+                <HelpTip label={tr('스푼 설명')} below>
+                  <span className="help-tip-line">{tr('매달 1일에 기본 스푼 50개로 시작해요.')}</span>
+                  <span className="help-tip-line">{tr('일정을 완료하면 스푼을 더 받아요. 한 주에 {0}개, 한 달에 {1}개까지예요.', shop.spoons.weeklyLimit, shop.spoons.monthlyLimit)}</span>
+                  <span className="help-tip-line">{tr('남은 스푼과 쓰지 않은 물건은 매월 1일에 사라져요.')}</span>
+                </HelpTip>
               </p>
             </>
           )}
@@ -388,7 +394,6 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
             </div>
           </section>
 
-          <p className="shop-lead shop-expiry">{tr('남은 스푼과 쓰지 않은 물건은 매월 1일에 사라져요.')}</p>
         </>
       )}
     </div>

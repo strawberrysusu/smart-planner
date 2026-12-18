@@ -77,6 +77,8 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   assert.equal(doc.querySelector('.shop-tabs [aria-pressed=true]')!.textContent, '장식')
   await tab('돌보기')
   assert.deepEqual(cards(), ['WATER', 'NUTRIENT'])
+  const spoonHelp = doc.querySelector('button[aria-label="스푼 설명"]')!
+  assert.match(doc.getElementById(spoonHelp.getAttribute('aria-controls')!)!.textContent, /매월 1일에 사라져요/, '스푼 설명은 ? 안에 들어 있다')
   await pick('물')
   assert.equal(doc.querySelectorAll('.shop-stage svg[role=img]').length, 3, '물을 고르면 자라는 세 모습을 예시로 보여 준다')
   await act(async () => buy().click())

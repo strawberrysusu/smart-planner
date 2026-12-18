@@ -3,6 +3,7 @@
 // 성장 단계와 남은 물건은 서버가 정해서 알려 줘요. 무엇을 하든 서버가 돌려준 모습으로 화면을 바꿔요.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import HelpTip from './HelpTip'
 import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
 import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STAGE_NAMES, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
 import MossScene from './MossScene'
@@ -58,24 +59,8 @@ const STAGE_HELP: [KokedamaStage, string][] = [
 ]
 
 function StageHelp({ color }: { color: KokedamaColor }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLSpanElement>(null)
-  // 바깥을 누르거나 Esc를 누르면 닫혀요
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false) }
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
   return (
-    <span className="kokedama-help" ref={box} data-open={open ? '' : undefined}>
-      <button type="button" aria-label={tr('자라는 단계 설명')} aria-expanded={open} aria-controls="kokedama-help" onClick={() => setOpen(!open)}>?</button>
-      <span id="kokedama-help" className="kokedama-help-box" role="note">
+    <HelpTip label={tr('자라는 단계 설명')}>
         {STAGE_HELP.map(([stage, text]) => (
           <span key={stage} className="kokedama-help-row">
             <Kokedama stage={stage} color={color} accessories={[]} label="" />
@@ -83,8 +68,7 @@ function StageHelp({ color }: { color: KokedamaColor }) {
           </span>
         ))}
         <span className="kokedama-help-foot">{tr('달이 바뀌면 지금 모습 그대로 선반에 놓이고, 새 이끼풀이 초기부터 자라요.')}</span>
-      </span>
-    </span>
+    </HelpTip>
   )
 }
 
