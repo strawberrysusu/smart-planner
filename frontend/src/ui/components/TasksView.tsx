@@ -258,7 +258,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             />
           </div>
           <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap shrink-0">
-            {tr('남은 부하 +{0} 스푼', formatSpoonCount(overallStats.remainingDrain))}
+            {tr('남은 부하 +{0} 이슬', formatSpoonCount(overallStats.remainingDrain))}
           </span>
         </div>
 
@@ -674,7 +674,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                   : ''
                               }
                             >
-                              {tr('{0} 스푼', formatSignedSpoons(task.spoons))}
+                              {tr('{0} 이슬', formatSignedSpoons(task.spoons))}
                             </span>
                             {subTotal > 0 && (
                               <>

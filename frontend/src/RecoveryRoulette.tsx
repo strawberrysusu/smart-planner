@@ -218,7 +218,7 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
                     <button type="button" key={i} disabled={!!busy} aria-pressed={winner === i}
                       onClick={() => { setWinner(i); setFailed(false) }}
                       className="rw-recovery-choice">
-                      {titleFor(breaks[i])} · {breaks[i][2]}{tr(' 스푼')}
+                      {titleFor(breaks[i])} · {breaks[i][2]}{tr(' 이슬')}
                     </button>
                   ))}
                 </div>
@@ -227,7 +227,7 @@ export default function RecoveryRoulette({ date, onClose, onAdd }: Props): React
                 <p className="rw-recovery-note">{tr('휴대폰을 뒤집어 놓고 15분 동안 아무것도 하지 마세요.')}</p>
               )}
               {!choices.length && item && busy !== 'spin' && (
-                <p className="rw-recovery-score">{item[2]}{tr(' 스푼')}</p>
+                <p className="rw-recovery-score">{item[2]}{tr(' 이슬')}</p>
               )}
               {failed && <p className="rw-error" role="alert">{tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')}</p>}
               <p className="visually-hidden" aria-live="polite">{status}</p>

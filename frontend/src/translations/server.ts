@@ -352,7 +352,7 @@ export const SERVER: Record<string, Translation> = {
   '할 일 목록을 다시 골라 주세요.': ['Please choose the task list again.', 'やることリストを選び直してください。'],
   '할 일 메모는 {0}자 이하여야 합니다.': ['Task notes must be {0} characters or fewer.', 'やることのメモは{0}文字以内にしてください。'],
   '할 일 종류를 다시 골라 주세요.': ['Please choose the task type again.', 'やることの種類を選び直してください。'],
-  '스푼 수를 다시 적어 주세요.': ['Please enter the spoons again.', 'スプーン数を入力し直してください。'],
+  '이슬 수를 다시 적어 주세요.': ['Please enter the Dew again.', '雫の数を入力し直してください。'],
   '보관 까닭을 다시 골라 주세요.': ['Please choose the archive reason again.', 'アーカイブの理由を選び直してください。'],
   '마감일이 올바르지 않습니다.': ['The due date is invalid.', '締め切りが正しくありません。'],
   '하위 할 일은 {0}개까지 넣을 수 있어요.': ['You can add up to {0} steps.', 'ステップは{0}個まで追加できます。'],

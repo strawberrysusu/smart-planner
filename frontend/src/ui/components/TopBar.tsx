@@ -138,8 +138,8 @@ export const TopBar: React.FC<TopBarProps> = ({
             }}
             aria-haspopup="dialog"
             aria-expanded={spoonMenuOpen}
-            aria-label={tr('주간 에너지 스푼 {0} / {1} 스푼, 상세 안내 열기', formattedLoad, weeklyCapacity)}
-            title={tr('{0} · 클릭하여 스푼 가이드 보기', weeklyStatusText)}
+            aria-label={tr('주간 에너지 이슬 {0} / {1} 이슬, 상세 안내 열기', formattedLoad, weeklyCapacity)}
+            title={tr('{0} · 클릭하여 이슬 가이드 보기', weeklyStatusText)}
             className={`inline-flex items-center gap-1 md:gap-1.5 lg:gap-gutter-xs px-2.5 md:px-3 py-1 rounded-full border transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
               spoonMenuOpen
                 ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink shadow-xs'
@@ -158,7 +158,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </span>
             <span className="font-mono text-mono-sm tabular-nums">
               <span className="lg:hidden">{formattedLoad}/{weeklyCapacity}</span>
-              <span className="hidden lg:inline">{tr('{0} / {1} 스푼', formattedLoad, weeklyCapacity)}</span>
+              <span className="hidden lg:inline">{tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}</span>
             </span>
             <span
               className={`hidden 2xl:inline font-body text-body-sm transition-colors duration-200 ${
@@ -181,7 +181,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
           <div
             role="dialog"
-            aria-label={tr('주간 에너지 스푼 안내 및 목표 가이드')}
+            aria-label={tr('주간 에너지 이슬 안내 및 목표 가이드')}
             aria-hidden={!spoonMenuOpen}
             className={`absolute right-0 mt-2 w-[330px] sm:w-[372px] max-w-[calc(100vw-24px)] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-4 z-50 flex flex-col gap-3.5 text-left origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               spoonMenuOpen
@@ -399,7 +399,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
       <span
         role="img"
-        aria-label={tr('{0} / {1} 스푼', formattedLoad, weeklyCapacity)}
+        aria-label={tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}
         className="md:hidden inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[360px]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
       >
         <span aria-hidden="true" className="max-[360px]:hidden material-symbols-outlined material-symbols-filled text-[14px] text-light-tertiary dark:text-dark-tertiary">bolt</span>

@@ -62,15 +62,13 @@ export function ItemPicture({ item }: { item: ShopItem }) {
   return <AccessoryPicture item={item} />
 }
 
-// 보상 스푼
+// 이슬: 하이라이트가 있는 파란 물방울
 export const SpoonPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
-    <g transform="rotate(45 16 16)">
-      <path d="M14.3 14.5h3.4l.8 14a2.5 2.5 0 0 1-5 0z" fill="#f0ac34" stroke="#7a4130" strokeWidth="1.4" strokeLinejoin="round" />
-      <ellipse cx="16" cy="8.5" rx="6.3" ry="8" fill="#ffc94d" stroke="#7a4130" strokeWidth="1.4" />
-      <ellipse cx="16" cy="8.9" rx="3.9" ry="5.5" fill="#f0ac34" />
-      <path d="M13.6 8.5q.2-3 2-4" fill="none" stroke="#fff3c9" strokeWidth="1.5" strokeLinecap="round" />
-    </g>
+    <path d="M16 3.5C20.5 10 24.5 14.5 24.5 19.6A8.5 8.5 0 0 1 7.5 19.6C7.5 14.5 11.5 10 16 3.5z" fill="#8fd0ee" stroke="#2f6f8f" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M21.6 20.2A5.8 5.8 0 0 1 15 25.6" fill="none" stroke="#5aaed3" strokeWidth="1.6" strokeLinecap="round" />
+    <path d="M12.4 18.4q.1-3.4 2.6-6.6" fill="none" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" />
+    <circle cx="12.4" cy="21" r=".95" fill="#ffffff" />
   </svg>
 )
 

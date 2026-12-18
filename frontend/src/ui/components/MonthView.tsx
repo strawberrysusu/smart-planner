@@ -142,7 +142,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               const load = formatSpoonCount(balance);
               const meter = (
                 <div className="month-load" role="img"
-                  aria-label={balance < 0 ? tr('{0} 스푼', load) : tr('{0} / {1} 스푼', load, dailyCapacity)}>
+                  aria-label={balance < 0 ? tr('{0} 이슬', load) : tr('{0} / {1} 이슬', load, dailyCapacity)}>
                   <div className="month-load-track">
                     <div className={tone.barGradientClass} style={{ width: `${summary.percent}%` }} />
                   </div>
