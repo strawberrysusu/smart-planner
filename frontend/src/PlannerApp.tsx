@@ -48,7 +48,7 @@ import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/u
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
 import { PlannerFeaturePanels, Snowfall, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
-import { MobileDayView, ScheduleView, SettingsReauth, TasksView, WeekTimeGrid } from './plannerLazy'
+import { MobileDayView, ScheduleView, SettingsReauth, SpoonPopupKokedama, TasksView, WeekTimeGrid } from './plannerLazy'
 import { tr, trPreset } from './i18n'
 
 type CalendarScope = 'personal' | 'team'
@@ -766,6 +766,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         profileInitial={profileInitial}
         calendarScope={scope}
         kokedamaSlot={<KokedamaTopButton summary={selectedDaySummary} dailyCapacity={dailyCapacity} onClick={() => openFeaturePanel('kokedama')} />}
+        spoonPopupSlot={(close) => (
+          <Suspense fallback={null}>
+            <SpoonPopupKokedama onOpen={(target) => { close(); openFeaturePanel(target) }} />
+          </Suspense>
+        )}
         notificationSlot={notificationSlot?.({
           userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,
         })}

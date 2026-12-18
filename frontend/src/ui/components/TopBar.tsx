@@ -49,6 +49,8 @@ interface TopBarProps {
   calendarScope?: 'personal' | 'team';
   kokedamaSlot?: React.ReactNode;
   notificationSlot?: React.ReactNode;
+  // 스푼 팝업 안에 넣는 내 이끼풀과 이끼풀·상점 버튼. close로 팝업을 닫아요
+  spoonPopupSlot?: (close: () => void) => React.ReactNode;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -92,6 +94,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   calendarScope = 'personal',
   kokedamaSlot,
   notificationSlot,
+  spoonPopupSlot,
 }) => {
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [spoonMenuOpen, setSpoonMenuOpen] = useState(false);
@@ -274,6 +277,8 @@ export const TopBar: React.FC<TopBarProps> = ({
                   </span>
                 </div>
               </div>
+
+              {spoonMenuOpen && spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
 
               <div className="p-3 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/70 flex flex-col gap-2">
                 <div className="flex flex-col gap-1">

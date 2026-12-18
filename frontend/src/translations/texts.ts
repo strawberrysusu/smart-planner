@@ -2008,6 +2008,8 @@ export const TEXTS: Record<string, Translation> = {
   '상점에서 더 보기': ['See more in the shop', 'ショップでもっと見る'],
   '자라는 단계 설명': ['About growth stages', '成長段階の説明'],
   '잠자는 중': ['Sleeping', 'おやすみ中'],
+  '이끼풀 보러 가기': ['See my moss ball', 'こけだまを見に行く'],
+  '상점 가기': ['Go to shop', 'ショップへ'],
   '물 0번. 아직 물을 주지 않아 잠들어 있어요. 물을 한 번 주면 깨어나요.': ['Watered 0 times. It is sleeping because it has not been watered yet. Water it once to wake it up.', '水やり0回。まだ水をあげていないので眠っています。一度水をあげると目を覚まします。'],
   '물 1~2번. 막 깨어난 작은 이끼풀이에요.': ['Water 1–2 times. A small moss ball that just woke up.', '水やり1〜2回。目を覚ましたばかりの小さなこけだまです。'],
   '물을 주면 이끼풀이 깨어나요.': ['Water it to wake up your moss ball.', '水をあげるとこけだまが目を覚まします。'],
