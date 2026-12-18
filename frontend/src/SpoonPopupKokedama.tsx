@@ -11,9 +11,11 @@ import { MossPicture } from './ui/components/MossPicture'
 
 type Props = {
   onOpen: (panel: 'kokedama' | 'shop') => void
+  // 설정의 라벨 관리(라벨마다 완료 보상 이슬 수를 정하는 곳)로 가요
+  onOpenRewardSettings: () => void
 }
 
-export default function SpoonPopupKokedama({ onOpen }: Props) {
+export default function SpoonPopupKokedama({ onOpen, onOpenRewardSettings }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
   useEffect(() => {
     let cancelled = false
@@ -54,6 +56,19 @@ export default function SpoonPopupKokedama({ onOpen }: Props) {
         </button>
         <button type="button" className={button} onClick={() => onOpen('shop')}>
           <StorePicture className="size-6 shrink-0" />{tr('상점')}
+        </button>
+      </div>
+      <div className="flex w-full flex-col items-center gap-1.5 pt-1">
+        <p className="m-0 text-center font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          {tr('일정을 완료하고 이슬을 얻어요.')}
+        </p>
+        <button
+          type="button"
+          onClick={onOpenRewardSettings}
+          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover active:scale-[0.97] whitespace-nowrap shrink-0"
+        >
+          <span className="material-symbols-outlined text-[14px]" aria-hidden="true">tune</span>
+          {tr('목표 이슬 변경')}
         </button>
       </div>
     </div>

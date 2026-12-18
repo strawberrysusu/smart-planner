@@ -1,4 +1,5 @@
 import { PhotoContext, photoStore } from './calendarPhoto'
+import { cancelRewardSettingsJump, requestRewardSettingsJump } from './rewardSettingsJump'
 import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { updatePreference } from './settingsPreferences'
 import { createCalendarSwipe } from './calendarSwipe'
@@ -615,6 +616,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openPanel('account')
   }
   const closeSettings = () => {
+    cancelRewardSettingsJump()
     closePanel('account')
     window.setTimeout(() => {
       document.querySelector<HTMLElement>('header button[aria-label="설정 및 프로필"]')?.focus()
@@ -768,7 +770,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         kokedamaSlot={<KokedamaTopButton summary={selectedDaySummary} dailyCapacity={dailyCapacity} onClick={() => openFeaturePanel('kokedama')} />}
         spoonPopupSlot={(close) => (
           <Suspense fallback={null}>
-            <SpoonPopupKokedama onOpen={(target) => { close(); openFeaturePanel(target) }} />
+            <SpoonPopupKokedama
+            onOpen={(target) => { close(); openFeaturePanel(target) }}
+            onOpenRewardSettings={() => { close(); requestRewardSettingsJump(); openPanel('settings-account') }}
+          />
           </Suspense>
         )}
         notificationSlot={notificationSlot?.({

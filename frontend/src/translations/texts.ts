@@ -1851,6 +1851,8 @@ export const TEXTS: Record<string, Translation> = {
   '이메일 형식이 올바르지 않습니다.': ['The email format is invalid.', 'メールアドレスの形式が正しくありません。'],
   // SpoonStatusBar.tsx, ShopPage.tsx, KokedamaPage.tsx, kokedamaNames.ts
   '이끼풀': ['Moss ball', 'こけだま'],
+  '일정을 완료하고 이슬을 얻어요.': ['Complete events to earn Dew.', '予定を完了してシズクをもらおう。'],
+  '목표 이슬 변경': ['Change Dew goals', 'シズクの目標を変更'],
   '상점': ['Shop', 'ショップ'],
   '보상 이슬 현황': ['Reward Dew status', 'ごほうびのシズクの状況'],
   '보상 이슬': ['Reward Dew', 'ごほうびのシズク'],

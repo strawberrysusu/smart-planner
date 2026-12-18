@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { COLOR_CHOICES, colorOf } from './labelColors'
 import { letterLimit } from './letters'
 import type { LabelList, LabelSetting } from './types'
 import { confirmDialog } from './ui/confirmDialog'
 import { tr, trPreset } from './i18n'
+import { takeRewardSettingsJump } from './rewardSettingsJump'
 
 const DAY_COUNT_CHANGED = 'LABEL_DAYS_CHANGED'
 const LABEL_CHANGED = 'LABEL_CHANGED'
@@ -29,6 +30,11 @@ function isStaleAnswer(result: ApiResult<unknown>) {
 }
 
 function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onStale }: Props) {
+  // 이슬 팝업의 '목표 이슬 변경'으로 왔으면 이 칸까지 내려와요
+  const box = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (takeRewardSettingsJump()) box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [editName, setEditName] = useState('')
   const [editColor, setEditColor] = useState('blue')
@@ -171,7 +177,7 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
   }
 
   return (
-    <section className="panel" aria-labelledby="label-settings-title">
+    <section ref={box} className="panel scroll-mt-4" aria-labelledby="label-settings-title">
       <div className="label-title">
         <h2 id="label-settings-title">
           {tr('라벨 관리 ')}
