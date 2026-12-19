@@ -26,7 +26,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.jayway.jsonpath.JsonPath;
 import com.planner.support.TestAccounts;
 
-// 라벨 → 일정 → 완료 → 스푼으로 이어지는 흐름을 화면과 같은 주소로 확인한다
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureTestDatabase
@@ -116,15 +115,12 @@ class SpoonScheduleApiTests {
         assertThat((List<Integer>) JsonPath.read(changed, "$.labels[?(@.id==" + study + ")].spoonReward"))
                 .containsExactly(5);
 
-        // 제목만 고치면 (라벨은 그대로 보내도) 처음 보상을 지킨다
         int id = number(made, "$.id");
         String edited = send(put("/api/schedules/range/" + id),
                 schedule("제목 수정", ",\"revision\":0" + with(study)), 200);
         assertThat(number(edited, "$.spoonReward")).isEqualTo(3);
-        // 라벨을 말하지 않고 고쳐도 보상은 그대로다
         String old = send(put("/api/schedules/range/" + id), schedule("또 수정", ",\"revision\":1"), 200);
         assertThat(number(old, "$.spoonReward")).isEqualTo(3);
-        // 라벨을 지워도 이미 정한 보상은 남는다
         send(delete("/api/labels/" + study + "?dayCount=0").headers(settingsHeaders(mvc, session)), null, 200);
         String afterDelete = send(put("/api/schedules/range/" + id),
                 schedule("라벨 지운 뒤", ",\"revision\":2"), 200);
@@ -140,19 +136,17 @@ class SpoonScheduleApiTests {
         int study = label("공부");
         send(put("/api/day-labels/2026-12-20"), "{\"labelId\":" + homework + ",\"previousLabelId\":0}", 200);
 
-        // 따로 정하지 않으면 시작 날짜의 라벨, 정했으면 그 라벨의 보상이다
         assertThat(number(create("날짜 라벨", ""), "$.spoonReward")).isEqualTo(4);
         String own = create("따로 정함", with(study));
         assertThat(number(own, "$.spoonReward")).isEqualTo(3);
 
-        // '기타'로 바꾸면 '기타' 보상(기본 2)이고, 떼면 다시 날짜 라벨을 따라간다
         String path = "/api/schedules/range/" + number(own, "$.id");
+        // labelId -1 = '기타'(직접 적은 이름)
         String other = ",\"occurrenceLabel\":{\"labelId\":-1,\"customName\":\"독서\",\"customColor\":\"teal\"}";
         assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":0" + other), 200), "$.spoonReward")).isEqualTo(2);
         assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":1" + with(0)), 200), "$.spoonReward")).isEqualTo(4);
     }
 
-    // '기타'는 직접 적은 이름이든, 이름이 '기타'인 내 라벨이든 보상을 하나로 정한다
     @Test
     void otherLabelHasItsOwnReward() throws Exception {
         String other = ",\"occurrenceLabel\":{\"labelId\":-1,\"customName\":\"독서\",\"customColor\":\"teal\"}";
@@ -162,7 +156,6 @@ class SpoonScheduleApiTests {
         changeReward(-1, "6", 400);
         assertThat(number(changeReward(-1, "5", 200), "$.other.spoonReward")).isEqualTo(5);
         assertThat(number(create("바꾼 뒤", other), "$.spoonReward")).isEqualTo(5);
-        // 이미 만든 일정은 만들 때 정한 보상 그대로다
         assertThat(number(complete(before, true), "$.grantedSpoons")).isEqualTo(2);
 
         int own = label("기타");
@@ -171,7 +164,6 @@ class SpoonScheduleApiTests {
         assertThat(number(changed, "$.other.spoonReward")).isEqualTo(3);
         assertThat((List<Integer>) JsonPath.read(changed, "$.labels[?(@.id==" + own + ")].spoonReward")).containsExactly(3);
 
-        // '기타'를 떼면 보상도 없어진다
         String path = "/api/schedules/range/" + number(create("떼기", other), "$.id");
         assertThat(number(send(put(path), schedule("떼기", ",\"revision\":0" + with(0)), 200), "$.spoonReward")).isZero();
     }
@@ -208,7 +200,6 @@ class SpoonScheduleApiTests {
         session = TestAccounts.signUpAndLogin(mvc, "spoon-" + UUID.randomUUID() + "@example.com", "남");
         send(put(path), "{\"completed\":true,\"revision\":0}", 404);
         changeReward(study, "5", 404);
-        // 남의 라벨은 붙일 수 없다
         send(post("/api/schedules/range"), schedule("남의 라벨", with(study)), 400);
     }
 
