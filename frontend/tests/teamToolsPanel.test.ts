@@ -25,7 +25,7 @@ test('내 일정 선택 없이 받은 초대를 표시하고 본인 답장 API�
   respond=(url,body)=>{
     if(url==='/members')return []
     if(url==='/inbox')return [{id:42,host:'민수',date:'2026-12-12',start:'12:00',endDate:null,end:'12:30',reply:'PENDING'}]
-    assert.equal(url,'/inbox/42');assert.deepEqual(body,{reply:'TENTATIVE'});return {}
+    assert.equal(url,'/inbox/42');assert.deepEqual(body,{reply:'TENTATIVE',seen:{date:'2026-12-12',start:'12:00',endDate:null,end:'12:30'}});return {}
   }
   await render(null);assert.match(doc.body.textContent,/민수님의 일정 초대/);await click('미정')
   assert.match(doc.body.textContent,/내 응답: 미정/);assert.equal(changed,1);assert.ok(!routes.some(p=>p.startsWith('/schedules')))
@@ -41,4 +41,9 @@ test('부재중 경고를 확인하기 전에는 초대를 쓰지 않는다',asy
   await act(async()=>label.querySelector('input')!.click());await click('선택한 팀원 초대')
   assert.match(doc.body.textContent,/부재중 일정이 겹쳐요/);assert.equal(routes.filter(p=>p.endsWith('/invites')).length,0)
   await click('충돌을 확인하고 초대 보내기');assert.equal(routes.filter(p=>p.endsWith('/invites')).length,1);assert.equal(changed,1)
+})
+test('주최자는 보낸 초대를 취소할 수 있다',async()=>{
+  respond=url=>url==='/schedules/8'?{away:false,guests:[{userId:7,nickname:'영희',reply:'ACCEPTED'}]}:url==='/schedules/8/invites/7'?{}:[]
+  await render(8);assert.match(doc.body.textContent,/영희/);await click('초대 취소')
+  assert.ok(routes.includes('/schedules/8/invites/7'));assert.equal(doc.querySelector('.collab-guests'),null);assert.equal(changed,1)
 })
