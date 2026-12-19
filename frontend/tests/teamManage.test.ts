@@ -14,6 +14,8 @@ const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { default: TeamPage } = await vite.ssrLoadModule('/src/TeamPage.tsx')
 let root: ReturnType<typeof createRoot>
+let months = 0
+let removedMe = false
 let posts: { path: string; body: unknown }[] = []
 
 const members = [{ id: 1, nickname: '첫째' }, { id: 2, nickname: '둘째' }]
@@ -26,6 +28,8 @@ const click = (el: HTMLElement) => act(async () => el.click())
 
 async function open(meId: number) {
   posts = []
+  months = 0
+  removedMe = false
   let team = { id: 5, name: '예시팀', inviteCode: 'AAAAAA', members }
   globalThis.fetch = async (input, init) => {
     const url = new URL(String(input), win.location.href)
@@ -36,8 +40,9 @@ async function open(meId: number) {
         : { ...team, members: members.slice(0, 1) }
       return Response.json({ team })
     }
-    if (url.pathname === '/api/teams/me') return Response.json({ team })
+    if (url.pathname === '/api/teams/me') return Response.json({ team: removedMe ? null : team })
     if (url.pathname === '/api/teams/calendar') {
+      months += 1
       return Response.json({ teamId: 5, teamName: '예시팀', month: url.searchParams.get('month'), members: team.members.map((m) => (
         { userId: m.id, nickname: m.nickname, labels: [], dayLabels: [], schedules: [] })) })
     }
@@ -71,12 +76,35 @@ test('방장이 확인한 팀원만 내보낸다', async () => {
   assert.deepEqual(posts, [])
   await confirm('내보내기')
   assert.deepEqual(posts, [{ path: '/api/teams/members/remove', body: { teamId: 5, userId: 2 } }])
-  assert.equal(doc.querySelector('button[aria-label="둘째 내보내기"]'), null)
+  assert.ok(!doc.querySelector('button[aria-label="둘째 내보내기"]'))
+  assert.equal(months, 2)
+  assert.ok(!doc.body.textContent.includes('둘째'))
 })
 
 test('방장이 아니면 내보내기와 새 코드 버튼이 없다', async () => {
   await open(2)
   assert.ok(doc.body.textContent.includes('방장'))
-  assert.equal(doc.querySelector('button[aria-label$="내보내기"]'), null)
+  assert.ok(!doc.querySelector('button[aria-label$="내보내기"]'))
   assert.ok(![...doc.querySelectorAll('button')].some((button) => button.textContent.includes('새 코드 만들기')))
+})
+
+test('내보내진 뒤 팀 설정을 열면 옛 팀 화면을 치운다', async () => {
+  await open(2)
+  await click(find('[data-team-info-toggle]'))
+  removedMe = true
+  await click(find('[data-team-info-toggle]'))
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  assert.ok(!doc.querySelector('[data-team-info-toggle]'))
+})
+
+test('내보내기 뒤 달력을 다시 불러오지 못해도 이전 팀원은 보이지 않는다', async () => {
+  await open(1)
+  const fetchTeam = globalThis.fetch
+  globalThis.fetch = (input, init) => String(input).includes('/api/teams/calendar')
+    ? Promise.resolve(new Response(null, { status: 503 }))
+    : fetchTeam(input, init)
+  await click(find('button[aria-label="둘째 내보내기"]'))
+  await confirm('내보내기')
+  assert.equal(months, 1)
+  assert.ok(!doc.body.textContent.includes('둘째'))
 })

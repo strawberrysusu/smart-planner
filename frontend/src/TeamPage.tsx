@@ -84,6 +84,7 @@ function TeamPage({
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
+  const [membersRevision, setMembersRevision] = useState(0)
   const teamSeq = useRef(0)
 
   const fetchTeam = useCallback(async (why: LoadWhy, reason: string) => {
@@ -173,10 +174,18 @@ function TeamPage({
     }
     const mine = teamSeq.current
     const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
-    const next = result.ok ? result.data?.team : null
-    if (mine === teamSeq.current && next) {
-      setTeam((prev) => (prev && prev.id === next.id ? next : prev))
+    if (mine !== teamSeq.current || !result.ok || result.data === null) {
+      return
     }
+    const next = result.data.team
+    if (next === null || next.id !== team?.id) {
+      teamChanged(tr('팀 정보가 바뀌었어요.'))
+      return
+    }
+    if (next.members.map((m) => m.id).join() !== team.members.map((m) => m.id).join()) {
+      setMembersRevision((n) => n + 1)
+    }
+    setTeam(next)
   }
 
   async function manage(path: string, body: { teamId: number; userId?: number }, message: string, confirmLabel: string) {
@@ -186,10 +195,13 @@ function TeamPage({
     }
     setBusy(true)
     setError('')
-    const result = await api<{ team: Team }>('POST', path, body)
+    const result = await api<{ team: Team | null }>('POST', path, body)
     setBusy(false)
     if (result.ok && result.data !== null) {
       applyTeam(result.data.team)
+      if (body.userId !== undefined) {
+        setMembersRevision((n) => n + 1)
+      }
     } else if (result.status === 409 && result.code !== ACCOUNT_CHANGED) {
       teamChanged(tr('팀 정보가 바뀌었어요.'))
     } else {
@@ -384,6 +396,7 @@ function TeamPage({
       <TeamCalendar
         key={team.id}
         team={team}
+        membersRevision={membersRevision}
         meId={meId}
         showHolidays={showHolidays}
         dailyCapacity={dailyCapacity}
@@ -521,6 +534,7 @@ function InviteCode({ code }: { code: string }) {
 
 type TeamCalendarProps = {
   team: Team
+  membersRevision: number
   showHolidays: boolean
   dailyCapacity: number
   meId: number
@@ -532,6 +546,7 @@ type TeamCalendarProps = {
 
 function TeamCalendar({
   team,
+  membersRevision,
   meId,
   showHolidays,
   dailyCapacity,
@@ -543,7 +558,7 @@ function TeamCalendar({
   const [selected, setSelected] = useState(() => todayKey())
   const year = Number(selected.slice(0, 4))
   const month = Number(selected.slice(5, 7)) - 1
-  const [data, setData] = useState<TeamMonth | null>(null)
+  const [data, setData] = useState<{ calendar: TeamMonth; revision: number } | null>(null)
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null)
@@ -566,7 +581,7 @@ function TeamCalendar({
           setLoadError(tr('서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
           return
         }
-        setData(result.data)
+        setData({ calendar: result.data, revision: membersRevision })
         onMembers(result.data.members.map((m) => ({ id: m.userId, nickname: m.nickname })))
       } else if (result.status === 404) {
         onTeamChanged(tr('팀 정보가 바뀌었어요.'))
@@ -578,7 +593,7 @@ function TeamCalendar({
     return () => {
       cancelled = true
     }
-  }, [viewMonth, team.id, reloadKey, onMembers, onTeamChanged])
+  }, [viewMonth, team.id, reloadKey, membersRevision, onMembers, onTeamChanged])
 
   useWhenBack(() => setReloadKey((n) => n + 1), true)
 
@@ -592,7 +607,8 @@ function TeamCalendar({
     setSelectedEventId(null)
   }
 
-  const shown = data !== null && data.month === viewMonth ? data : null
+  // 갱신 요청이 실패해도 내보낸 팀원의 일정을 다시 표시하지 않는다.
+  const shown = data?.revision === membersRevision && data.calendar.month === viewMonth ? data.calendar : null
 
   function labelOnMember(member: MemberMonth, key: string) {
     return labelOn(member.labels, member.dayLabels, key, 'team')

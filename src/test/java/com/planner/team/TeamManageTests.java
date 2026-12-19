@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.jayway.jsonpath.JsonPath;
+import com.planner.account.AccountDeletionService;
 import com.planner.support.TestAccounts;
 import com.planner.support.Together;
 
@@ -48,6 +49,9 @@ class TeamManageTests {
 
     @Autowired
     private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private AccountDeletionService accountDeletionService;
 
     private record Person(MockHttpSession session, long id) {
     }
@@ -218,6 +222,54 @@ class TeamManageTests {
             pool.shutdownNow();
         }
         assertThat(teamMemberRepository.findByUserId(late.id())).isEmpty();
+    }
+
+    // 팀 행을 잠근 채 first 를 처리하는 동안 탈퇴 요청이 들어온다
+    private void deleteAccountWhile(Runnable first, long userId) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<?> holder = pool.submit(() -> transactionTemplate.executeWithoutResult(tx -> {
+                first.run();
+                teamMemberRepository.flush();
+                done.countDown();
+                try {
+                    Thread.sleep(500);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }));
+            assertThat(done.await(5, TimeUnit.SECONDS)).isTrue();
+            accountDeletionService.requestDeletion(userId);
+            holder.get(5, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void accountDeletionSucceedsWhileTheOwnerRemovesThatPerson() throws Exception {
+        Person owner = person("del-owner");
+        Person member = person("del-member");
+        Team team = createTeam(owner);
+        teamService.join(member.id(), team.getInviteCode());
+
+        deleteAccountWhile(() -> teamService.removeMember(owner.id(), team.getId(), member.id()), member.id());
+
+        assertThat(teamMemberRepository.findByUserId(member.id())).isEmpty();
+        assertThat(teamRepository.existsById(team.getId())).isTrue();
+    }
+
+    @Test
+    void accountDeletionKeepsATeamSomeoneIsJoining() throws Exception {
+        Person last = person("keep-last");
+        Person joiner = person("keep-joiner");
+        Team team = createTeam(last);
+
+        deleteAccountWhile(() -> teamService.join(joiner.id(), team.getInviteCode()), last.id());
+
+        assertThat(teamRepository.existsById(team.getId())).isTrue();
+        assertThat(teamMemberRepository.countByTeamId(team.getId())).isEqualTo(1);
     }
 
 }
