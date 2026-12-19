@@ -1,5 +1,7 @@
 # 06. 설정 (메뉴 > 설정)과 일정 고치기
 
+> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`Schedule*.tsx` 같은 파일은 지금 앱에서 쓰지 않는 예전 화면이라 지웠어요. [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 줄 번호는 글을 쓸 때 기준이라 다를 수 있어요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
+
 ## 화면에서 닉네임을 바꾸면 어디에 저장될까요?
 
 메뉴에서 **설정**을 열고 닉네임을 ‘라떼’에서 ‘모카’로 고쳐 봐요. 입력하는 순간에는 이 칸의 글만 달라져요.

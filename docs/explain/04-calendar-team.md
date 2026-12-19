@@ -1,5 +1,7 @@
 # 04. 내 캘린더와 팀 캘린더
 
+> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`Schedule*.tsx` 같은 파일은 지금 앱에서 쓰지 않는 예전 화면이라 지웠어요. [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 줄 번호는 글을 쓸 때 기준이라 다를 수 있어요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
+
 ## 달력에 3일짜리 일정 하나를 넣어 봐요
 
 12월 11일부터 13일까지 종일 ‘여행’을 등록했다고 생각해 봐요. 달력에는 세 날짜에 보이지만 일정 번호는 하나예요. 가운데 날인 12일을 눌러 제목을 고쳐도 세 칸이 함께 바뀌어요. 반복 일정은 각 회차가 따로 생겨서 수정 범위를 고를 수 있어요.
