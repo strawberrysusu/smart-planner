@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,8 +40,10 @@ public class RepeatService {
     private final UserRepository users;
     private final RepeatSlots slots;
     private final RepeatReceipts receipts;
-    RepeatService(CalendarService calendar, ScheduleRepository schedules, UserRepository users, RepeatSlots slots, RepeatReceipts receipts) {
-        this.calendar=calendar; this.schedules=schedules; this.users=users; this.slots=slots; this.receipts=receipts;
+    private final ApplicationEventPublisher events;
+    RepeatService(CalendarService calendar, ScheduleRepository schedules, UserRepository users, RepeatSlots slots, RepeatReceipts receipts,
+            ApplicationEventPublisher events) {
+        this.calendar=calendar; this.schedules=schedules; this.users=users; this.slots=slots; this.receipts=receipts; this.events=events;
     }
 
     static CalendarRuleException missing() { return new CalendarRuleException(HttpStatus.NOT_FOUND,"일정을 찾을 수 없습니다."); }
@@ -51,7 +54,7 @@ public class RepeatService {
         catch (NoSuchAlgorithmException impossible) { throw new IllegalStateException(impossible); }
     }
 
-    // Length-prefix each component (titles can contain delimiters). Never hash record.toString().
+    // 제목에 구분자가 들어갈 수 있어 각 값 앞에 길이를 붙인다. record.toString()은 요청 비교에 쓰지 않는다.
     static String digest(Object... values) {
         var b=new StringBuilder();
         for (Object v:values) { String s=v==null ? "" : v.toString(); b.append(v==null ? -1 : s.length()).append(':').append(s); }
@@ -141,6 +144,7 @@ public class RepeatService {
                 var start = recurringStart(source.getStartAt(), date, user.zone());
                 if (allDay(source)) start = date.atStartOfDay();
                 row = calendar.createOccurrence(user.getId(), shift(source, start.toLocalDate(), start.toLocalTime(), null), null).schedule();
+                events.publishEvent(new ScheduleRepeated(source.getId(), row));
             }
             row.setOccurrenceLabel(label);
             calendar.fixReward(user.getId(), row);
@@ -152,8 +156,7 @@ public class RepeatService {
         return LocalTime.MIDNIGHT.equals(schedule.getStartTime()) && LocalTime.of(23, 59).equals(schedule.getEndTime());
     }
 
-    // Slot dates follow the Seoul input calendar. Add calendar days in the owner's zone
-    // before converting each occurrence back to storage time, including across DST.
+    // 회차 날짜는 서울 기준으로 입력한다. 서머타임 전환 시 현지 시각을 유지하도록 회원 시간대에서 날짜를 더한다.
     static LocalDateTime recurringStart(LocalDateTime anchor, LocalDate slot, ZoneId zone) {
         long days = ChronoUnit.DAYS.between(anchor.toLocalDate(), slot);
         return anchor.atZone(TimeConfig.ZONE).withZoneSameInstant(zone).plusDays(days)
@@ -183,9 +186,9 @@ public class RepeatService {
         var pivotStart = state.selected().getStartAt();
         var anchor = time == null ? null : pivotStart.toLocalDate().plusDays(delta).atTime(time);
         int n=0;
-        // FOLLOWING uses immutable slot order, not a date changed by the ordinary editor.
+        // 개별 회차를 옮겨도 ‘이번부터’의 기준은 최초 회차 순서다.
         var ordered = new ArrayList<>(state.slots());
-        // Move away from the destination first, so adjacent full days do not spuriously hit the 50/day cap.
+        // 이동할 날짜의 자리를 먼저 비워야 일시적으로 하루 한도를 넘지 않는다.
         if (delta != 0) {
             Comparator<RepeatSlot> byDay = Comparator.comparing(slot -> slot.schedule.getScheduleDate());
             ordered.sort(delta > 0 ? byDay.reversed() : byDay);
@@ -203,7 +206,9 @@ public class RepeatService {
                     day = moved.toLocalDate();
                     start = moved.toLocalTime();
                 }
-                calendar.updateSchedule(owner,s.getId(),s.getRevision(),shift(s,day,start,title));
+                var input=shift(s,day,start,title);
+                if(req.scope()==Scope.THIS) calendar.updateSchedule(owner,s.getId(),s.getRevision(),input);
+                else calendar.updateInSeries(owner,s.getId(),s.getRevision(),input);
             }
             n++;
         }

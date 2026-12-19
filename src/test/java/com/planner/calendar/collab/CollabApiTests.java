@@ -117,4 +117,69 @@ class CollabApiTests {
         request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$[0].start").value("2026-12-12T09:30:00"));
     }
+
+    String times(String date,String start,String end) {
+        return "{\"date\":\""+date+"\",\"startTime\":\""+start+"\",\"endTime\":\""+end+"\",\"title\":\"비공개 회의 제목\",\"privateToMe\":true,\"revision\":"
+                +schedules.findById(meeting.getId()).orElseThrow().getRevision()+"}";
+    }
+    void edit(String date,String start,String end) throws Exception {
+        request(host,put("/api/schedules/"+meeting.getId()),times(date,start,end)).andExpect(status().isOk());
+    }
+    ResultActions guestReply() throws Exception { return request(host,get(ROOT+event("")),null); }
+
+    @Test void changingDateOrTimeAsksGuestsAgainButOtherEditsDoNot() throws Exception {
+        String path=ROOT+"/inbox/"+invite();
+        String accept="{\"reply\":\"ACCEPTED\"}";
+        request(guest,put(path),accept).andExpect(status().isOk());
+        edit("2026-12-12","12:00","12:30");
+        guestReply().andExpect(jsonPath("$.guests[0].reply").value("ACCEPTED"));
+        for(String[] next:new String[][]{{"2026-12-13","12:00","12:30"},{"2026-12-13","13:00","13:30"},{"2026-12-13","13:00","14:00"}}) {
+            request(guest,put(path),accept).andExpect(status().isOk());
+            edit(next[0],next[1],next[2]);
+            guestReply().andExpect(jsonPath("$.guests[0].reply").value("PENDING"));
+        }
+    }
+
+    @Test void replyToAnOutdatedTimeIsRefused() throws Exception {
+        String path=ROOT+"/inbox/"+invite();
+        String seen="{\"reply\":\"ACCEPTED\",\"seen\":{\"date\":\"2026-12-12\",\"start\":\"12:00:00\",\"endDate\":null,\"end\":\"12:30:00\"}}";
+        request(guest,put(path),seen).andExpect(status().isOk());
+        edit("2026-12-12","15:00","15:30");
+        request(guest,put(path),seen).andExpect(status().isConflict());
+        guestReply().andExpect(jsonPath("$.guests[0].reply").value("PENDING"));
+    }
+
+    @Test void openEndedEventsBlockOneHourUnlessMarkedAway() throws Exception {
+        var open=schedules.save(new Schedule(g,DAY,LocalTime.of(9,0),null,SECRET,null,true));
+        request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
+                .andExpect(jsonPath("$[0].start").value("2026-12-12T10:00:00"));
+        request(guest,put(ROOT+"/schedules/"+open.getId()+"/away"),"{\"enabled\":true}").andExpect(status().isOk());
+        request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test void onlyTheHostCanCancelAnInvitation() throws Exception {
+        String path=ROOT+"/inbox/"+invite();
+        request(guest,put(path),"{\"reply\":\"ACCEPTED\"}").andExpect(status().isOk());
+        String cancel=ROOT+event("/invites/"+g);
+        for(var s:List.of(guest,other,outsider))request(s,delete(cancel).header(TestAccounts.HEADER,"fetch"),null).andExpect(status().isNotFound());
+        request(host,delete(cancel),null).andExpect(status().isForbidden());
+        request(host,delete(cancel).header(TestAccounts.HEADER,"fetch"),null).andExpect(status().isOk());
+        request(guest,get(ROOT+"/inbox"),null).andExpect(jsonPath("$.length()").value(0));
+        request(guest,put(path),"{\"reply\":\"ACCEPTED\"}").andExpect(status().isNotFound());
+        guestReply().andExpect(jsonPath("$.guests.length()").value(0));
+    }
+
+    @Test void acceptedMeetingsAreListedForTheGuestWithoutPrivateContent() throws Exception {
+        String path=ROOT+"/inbox/"+invite(), month=ROOT+"/meetings?month=2026-12";
+        request(guest,get(month),null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        request(guest,put(path),"{\"reply\":\"ACCEPTED\"}").andExpect(status().isOk());
+        var b=request(guest,get(month),null).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].host").value("주최자"))
+                .andExpect(jsonPath("$[0].date").value("2026-12-12"))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(b).doesNotContain("비공개 회의 제목","title","memo","email");
+        request(other,get(month),null).andExpect(jsonPath("$.length()").value(0));
+        request(guest,get(ROOT+"/meetings?month=2027-03"),null).andExpect(jsonPath("$.length()").value(0));
+        teams.leave(g,team.getId());
+        request(guest,get(month),null).andExpect(jsonPath("$.length()").value(0));
+    }
 }

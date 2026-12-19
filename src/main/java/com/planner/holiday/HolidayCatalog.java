@@ -25,7 +25,7 @@ public class HolidayCatalog {
 
     public NavigableMap<LocalDate, String> between(HolidayCountry country, int fromYear, int toYear) {
         Map<LocalDate, String> all = new TreeMap<>();
-        // 2027년만 요청해도 2027-12-31(2028년 신정 대체)을 놓치지 않게 하려면 2028년 계산이 필요해요.
+        // 2027-12-31(2028년 신정 대체)처럼 옆 해 계산에서 나오는 날이 있다.
         for (int year = fromYear - 1; year <= toYear + 1; year++) {
             country.addHolidays(year, all);
         }

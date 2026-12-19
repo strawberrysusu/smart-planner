@@ -26,7 +26,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.jayway.jsonpath.JsonPath;
 import com.planner.support.TestAccounts;
 
-// 같은 날의 일정마다 라벨을 따로 정하는 흐름을 화면과 같은 주소로 확인한다
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureTestDatabase
@@ -51,7 +50,7 @@ class ScheduleLabelApiTests {
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    // 라벨을 만들고 지우려면 비밀번호를 다시 확인한 표시가 필요하다
+    // 라벨 생성·삭제에는 설정 변경과 같은 본인 확인이 필요하다.
     private int label(String name) throws Exception {
         String body = send(post("/api/labels").headers(settingsHeaders(mvc, session)), "{\"name\":\"" + name + "\",\"color\":\"blue\"}", 201);
         List<Integer> ids = JsonPath.read(body, "$.labels[?(@.name=='" + name + "')].id");
@@ -92,7 +91,6 @@ class ScheduleLabelApiTests {
         assertThat(number(second, "$.occurrenceLabel.labelId")).isEqualTo(study);
         assertThat((Object) JsonPath.read(create("일정3", ""), "$.occurrenceLabel")).isNull();
 
-        // 일정2만 '기타'로 바꾸면 일정1은 그대로이고 날짜 라벨도 생기지 않는다
         String path = "/api/schedules/range/" + number(second, "$.id");
         send(put(path), schedule("일정2", ",\"revision\":0" + other("독서")), 200);
         String month = month();
@@ -100,18 +98,16 @@ class ScheduleLabelApiTests {
         assertThat((List<Integer>) JsonPath.read(month, "$.schedules[?(@.title=='일정1')].occurrenceLabel.labelId")).containsExactly(homework);
         assertThat((List<?>) JsonPath.read(month, "$.dayLabels")).isEmpty();
 
-        // 말하지 않으면 그대로 둔다. 이름이 길거나 없는 번호면 거절하고 일정도 바꾸지 않는다
         String kept = send(put(path), schedule("일정2", ",\"revision\":1"), 200);
         assertThat((String) JsonPath.read(kept, "$.occurrenceLabel.customColor")).isEqualTo("teal");
         send(put(path), schedule("바뀌면 안 됨", ",\"revision\":2" + other("열한글자가넘는긴이름이에요")), 400);
         send(put(path), schedule("바뀌면 안 됨", ",\"revision\":2" + own(999999999)), 400);
         assertThat(month()).doesNotContain("바뀌면 안 됨").contains("독서");
 
-        // 번호 0은 라벨을 뗀다
+        // labelId가 0이면 일정에 따로 붙인 라벨만 뗀다.
         String cleared = send(put(path), schedule("일정2", ",\"revision\":2" + own(0)), 200);
         assertThat((Object) JsonPath.read(cleared, "$.occurrenceLabel")).isNull();
 
-        // 라벨을 지워도 일정은 남는다
         send(delete("/api/labels/" + homework + "?dayCount=0").headers(settingsHeaders(mvc, session)), null, 200);
         assertThat((List<?>) JsonPath.read(month(), "$.schedules")).hasSize(3);
     }
@@ -124,7 +120,6 @@ class ScheduleLabelApiTests {
         create("기타 일정", other("비밀이름"));
         send(post("/api/schedules/range"), schedule("숨긴 일정", own(hiddenLabel))
                 .replace("\"privateToMe\":false", "\"privateToMe\":true"), 201);
-        // 반복 회차의 라벨은 전처럼 팀에 보내지 않는다
         send(post("/api/schedules/series"), "{\"schedule\":" + schedule("반복 일정", ",\"requestId\":\"" + UUID.randomUUID() + "\"")
                 + ",\"repeat\":{\"frequency\":\"DAILY\",\"until\":\"2026-12-21\",\"weekdays\":[]" + own(study) + "}}", 201);
         String team = send(post("/api/teams"), "{\"name\":\"라벨 팀\"}", 201);

@@ -18,7 +18,6 @@ import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
 import com.planner.common.CreationRequests;
 import com.planner.common.InvalidField;
-import com.planner.common.RuleException;
 import com.planner.interview.InterviewResponses.AnswerRequest;
 import com.planner.interview.InterviewResponses.InterviewResponse;
 import com.planner.interview.InterviewResponses.QuestionRequest;
@@ -46,11 +45,7 @@ public class InterviewController {
     @PostMapping("/start")
     public ResponseEntity<?> start(HttpServletRequest httpRequest) {
         Long userId = LoginSession.getUserId(httpRequest);
-        try {
-            interviewService.start(userId);
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        interviewService.start(userId);
         return ResponseEntity.ok(interviewService.list(userId));
     }
 
@@ -62,8 +57,6 @@ public class InterviewController {
         try {
             created = creations.run(userId, "question", request.requestId(), request,
                     () -> interviewService.addQuestion(userId, request.question().strip()));
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, InterviewService.SAME_QUESTION);
         }
@@ -77,11 +70,7 @@ public class InterviewController {
             return message(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
         }
         Long userId = LoginSession.getUserId(httpRequest);
-        try {
-            interviewService.deleteQuestion(userId, id, revision);
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        interviewService.deleteQuestion(userId, id, revision);
         return ResponseEntity.ok(interviewService.list(userId));
     }
 
@@ -99,23 +88,15 @@ public class InterviewController {
             return message(HttpStatus.BAD_REQUEST, "답은 " + InterviewQuestion.ANSWER_MAX + "자 이하여야 합니다.");
         }
         Long userId = LoginSession.getUserId(httpRequest);
-        try {
-            InterviewQuestion saved = interviewService.saveAnswer(userId, id, answer, request.revision());
-            return ResponseEntity.ok(QuestionResponse.from(saved));
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        InterviewQuestion saved = interviewService.saveAnswer(userId, id, answer, request.revision());
+        return ResponseEntity.ok(QuestionResponse.from(saved));
     }
 
     @PostMapping("/questions/{id}/practice")
     public ResponseEntity<?> practice(@PathVariable Long id, HttpServletRequest httpRequest) {
         Long userId = LoginSession.getUserId(httpRequest);
-        try {
-            InterviewQuestion practiced = interviewService.practice(userId, id);
-            return ResponseEntity.ok(QuestionResponse.from(practiced));
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        InterviewQuestion practiced = interviewService.practice(userId, id);
+        return ResponseEntity.ok(QuestionResponse.from(practiced));
     }
 
     private void validateQuestion(QuestionRequest request) {

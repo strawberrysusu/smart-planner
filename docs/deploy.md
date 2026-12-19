@@ -8,6 +8,8 @@
 
 [Google 로그인](google-login.md)을 쓰면 같은 웹 클라이언트의 승인된 JavaScript 원본에 두 HTTPS 주소를 각각 등록합니다. 공개 웹 클라이언트 ID 외의 Google 비밀값은 필요하지 않습니다.
 
+로그인과 초대 코드 등의 시도 제한은 앱 서버 한 대를 전제로 합니다. `LoginAttemptLimiter`와 `AttemptLimiter`가 시도 횟수를 프로세스 메모리에 저장하므로 앱을 재시작하면 기록이 사라지고, 여러 인스턴스를 띄우면 각각 따로 셉니다.
+
 ## 한눈에
 
 ```

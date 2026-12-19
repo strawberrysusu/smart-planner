@@ -21,10 +21,8 @@ import com.planner.auth.GoogleLinkGuard;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-// - 새 API 는 반드시 /api 아래에 만든다. /api 밖에는 문지기가 없다
-// - 로그인 예외는 공개 설정, 가입, 로그인, nonce, 별도 서버 인증을 하는 단어 학습 코드 교환이다.
-//   Google 계정 연결용 nonce는 본문을 확인한 뒤 보호 경로와 같은 검사를 거친다.
-// - GET 요청에서는 데이터를 바꾸지 않는다. GET 은 헤더 검사를 하지 않고, 다른 사이트의 링크로 넘어와도 로그인 쿠키가 붙기 때문이다
+// 새 API는 /api 아래에 만든다(밖에는 로그인 검사가 없다). GET은 헤더 검사가 없고 외부 링크에도 쿠키가 붙으므로 자료를 바꾸지 않는다.
+// Google 계정 연결용 nonce는 로그인 예외 경로지만 본문 확인 뒤 보호 경로와 같은 검사를 거친다.
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
 

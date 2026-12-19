@@ -1,14 +1,25 @@
 import { useRef, useState } from 'react'
 import { api, getCurrentUserId } from '../api'
-import { MAX_ICS_BYTES, MAX_ICS_EVENTS, parseIcsBytes, writeIcs } from './ics'
+import { MAX_ICS_BYTES, parseIcsBytes, splitIcs } from './ics'
 import type { IcsRow } from './ics'
 import { tr } from '../i18n'
 
 type Props = { scheduleId: number | null; onChanged: () => void }
 type Preview = { rows: IcsRow[]; owner: number; name: string }
+type Parts = { owner: number; files: { name: string; text: string; count: number }[] }
+
+function saveFile(name: string, text: string) {
+  const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' })
+  const url = URL.createObjectURL(blob), link = document.createElement('a')
+  try {
+    link.href = url; link.download = name
+    document.body.appendChild(link); link.click()
+  } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
+}
 export function IcsPanel({ scheduleId, onChanged }: Props) {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [message, setMessage] = useState('')
+  const [parts, setParts] = useState<Parts | null>(null)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   async function run(action: () => Promise<void>) {
@@ -32,23 +43,31 @@ export function IcsPanel({ scheduleId, onChanged }: Props) {
 
   async function save() {
     if (!preview || getCurrentUserId() !== preview.owner) { setPreview(null); throw new Error(tr('파일을 다시 선택해 주세요.')) }
-    const result = await api<{ created: number; skipped: number }>('POST', '/api/calendar/ical', preview.rows)
+    const result = await api<{ created: number; skipped: number; trashed?: number }>('POST', '/api/calendar/ical', preview.rows)
     if (!result.ok || !result.data) throw new Error(result.message || tr('저장 결과를 확인하지 못했습니다. 같은 파일로 다시 시도할 수 있습니다.'))
-    setMessage(tr('새 일정 {0}건 저장, 기존 UID {1}건 건너뜀. 기존 내용은 바꾸지 않았습니다.', result.data.created, result.data.skipped))
+    setMessage(tr('새 일정 {0}건 저장, 기존 UID {1}건 건너뜀. 기존 내용은 바꾸지 않았습니다.', result.data.created, result.data.skipped)
+      + (result.data.trashed ? ' ' + tr('건너뛴 것 중 {0}건은 휴지통에 있습니다. 필요하면 휴지통에서 복원하세요.', result.data.trashed) : ''))
     setPreview(null); if (result.data.created) onChanged()
   }
 
   async function download(id: number | null) {
+    setParts(null)
+    const owner = getCurrentUserId()
+    if (owner === null) throw new Error(tr('로그인한 내 캘린더에서만 사용할 수 있습니다.'))
     const result = await api<IcsRow[]>('GET', '/api/calendar/ical' + (id === null ? '' : `?scheduleId=${id}`))
     if (!result.ok || !result.data) throw new Error(result.message || tr('내 일정을 읽지 못했습니다.'))
+    if (owner !== getCurrentUserId()) return
     if (!result.data.length) throw new Error(tr('내보낼 내 일정이 없습니다.'))
-    const blob = new Blob([writeIcs(result.data)], { type: 'text/calendar;charset=utf-8' })
-    const url = URL.createObjectURL(blob), link = document.createElement('a')
-    try {
-      link.href = url; link.download = id === null ? 'my-calendar.ics' : 'my-event.ics'
-      document.body.appendChild(link); link.click()
-    } finally { link.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1000) }
-    setMessage(tr('{0}건의 .ics 다운로드를 요청했습니다.{1}', result.data.length, (result.data.length > MAX_ICS_EVENTS || blob.size > MAX_ICS_BYTES ? tr(' 이 파일은 한 번에 가져올 수 있는 한도를 초과합니다. 다시 가져올 때 파일을 나누세요.') : '')))
+    const base = id === null ? 'my-calendar' : 'my-event'
+    const files = splitIcs(result.data)
+    if (files.length === 1) {
+      saveFile(base + '.ics', files[0].text)
+      setMessage(tr('{0}건의 .ics 다운로드를 요청했습니다.{1}', result.data.length, ''))
+      return
+    }
+    // 브라우저가 연속 다운로드를 막을 수 있어, 나눈 파일은 하나씩 눌러 받는다
+    setParts({ owner, files: files.map((file, i) => ({ ...file, name: `${base}-${i + 1}.ics` })) })
+    setMessage(tr('일정 {0}건을 가져오기 한도에 맞춰 파일 {1}개로 나눴습니다. 아래에서 하나씩 내려받으세요.', result.data.length, files.length))
   }
   return <section aria-label={tr('캘린더 파일 교환')} className="tools-panel">
     <h3 className="tools-title">{tr('캘린더 파일 교환')}</h3>
@@ -58,6 +77,12 @@ export function IcsPanel({ scheduleId, onChanged }: Props) {
         <button type="button" className="tools-secondary" onClick={() => void run(() => download(null))}>{tr('내 일정 전체 .ics')}</button>
         <button type="button" className="tools-secondary" disabled={scheduleId === null} onClick={() => void run(() => download(scheduleId))}>{tr('선택한 내 일정 .ics')}</button>
       </div>
+      {parts && parts.owner === getCurrentUserId() && <div className="tools-actions">
+        {parts.files.map(file => <button type="button" className="tools-secondary" key={file.name} onClick={() => {
+          if (parts.owner !== getCurrentUserId()) { setParts(null); return }
+          saveFile(file.name, file.text)
+        }}>{tr('{0} 내려받기 ({1}건)', file.name, file.count)}</button>)}
+      </div>}
     </fieldset>
     <fieldset disabled={busy} className="tools-card"><legend>{tr('로컬 .ics 가져오기')}</legend>
       <p className="tools-hint">{tr('UTF-8 파일 256 KiB·100건까지, 분당 가져오기 5회·내보내기 10회. 종일 날짜 및 서울·UTC의 분 단위 시간을 지원합니다. 반복, 사용자 정의 시간대, 시간대 없는 시각, 설명·참석자·알림 등 지원하지 않는 속성이 있으면 파일 전체를 거절합니다.')}</p>

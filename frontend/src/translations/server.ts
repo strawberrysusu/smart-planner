@@ -218,6 +218,7 @@ export const SERVER: Record<string, Translation> = {
   '대상을 찾을 수 없습니다.': ['Not found.', '対象が見つかりません。'],
   '다른 팀원을 1~12명 선택해 주세요.': ['Choose 1–12 other teammates.', '他のメンバーを1～12人選んでください。'],
   '한 일정에 최대 12명을 초대할 수 있어요.': ['You can invite up to 12 people to one event.', '1つの予定に招待できるのは12人までです。'],
+  '일정 시간이 바뀌었어요. 새 시간을 확인한 뒤 다시 답해 주세요.': ['The event time changed. Check the new time and reply again.', '予定の時間が変わりました。新しい時間を確認してから、もう一度返信してください。'],
   '참석 여부를 선택해 주세요.': ['Choose whether you\'ll attend.', '参加するかどうかを選んでください。'],
   '일정이 많습니다. 더 적은 인원 또는 짧은 일정으로 확인해 주세요.': [
     'There are too many events. Check with fewer people or a shorter event.',

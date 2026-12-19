@@ -134,3 +134,13 @@ test('구버전 탭이 다시 쓴 사본도 다음 접속에 암호화하고 중
   const current = await openPlannerStore(1, first, storage)
   assert.deepEqual(current.initial.recoveredTaskCopies?.map(item => item.tasks), [two])
 })
+
+test('이전 중 서버에 넣지 못한 범위 밖 마감일은 암호화한 복구본에 남긴다', async () => {
+  const store = await openPlannerStore(1, first, storage)
+  const old = { ...data.tasks[0], dueDate: '0226-12-09' }
+  await store.save({ ...data, pendingTaskUpload: true, tasks: [old] })
+  await store.save({ ...data, tasks: [{ ...old, dueDate: undefined }] })
+  const reopened = await openPlannerStore(1, first, storage)
+  assert.equal(reopened.initial.recoveredTaskCopies?.[0].tasks, JSON.stringify([old]))
+  assert.ok(!storage.getItem(storage.key(0)!)!.includes(old.dueDate))
+})

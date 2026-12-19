@@ -16,7 +16,6 @@ import com.planner.account.AccountDeletionService;
 import com.planner.auth.PersistentLoginService;
 import com.planner.calendar.trash.TrashService;
 
-// 보관 기간이 지난 자료를 작은 묶음으로 지운다. 오늘 해야 할 일은 먼저 끝내고 오래된 것만 정리한다.
 @Service
 public class RetentionService {
 

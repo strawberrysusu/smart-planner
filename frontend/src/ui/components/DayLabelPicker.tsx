@@ -12,7 +12,7 @@ interface DayLabelPickerProps {
   day?: DayLabel;
   dayLabelId: string | null;
   onPickLabel: (categoryId: string, other?: DayCustomization) => void;
-  onCreateLabel?: CreateLabel; // '기타'에 적은 이름을 내 라벨로 저장해요. 없으면 그 버튼을 숨겨요
+  onCreateLabel?: CreateLabel;
 }
 
 export function DayLabelPicker({ categories, recentLabelIds = [], day, dayLabelId, onPickLabel, onCreateLabel }: DayLabelPickerProps) {
