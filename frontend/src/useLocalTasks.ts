@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { api, getCurrentUserId } from './api'
+import { api, getCurrentUserId, isStale } from './api'
 import { tr } from './i18n'
 import { type LocalPlanner, type PlannerStore } from './plannerStorage'
 import { useMemoAutosave } from './useMemoAutosave'
@@ -89,6 +89,8 @@ export function useLocalTasks({
 
   // 재연결 GET보다 늦게 반영된 쓰기를 오래된 조회 결과로 되돌리지 않는다.
   const boardVersion = useRef(0)
+  // 삭제가 확정된 목록은 뒤늦게 도착한 생성·이동 응답으로 다시 채우지 않는다.
+  const removedLists = useRef(new Set<string>())
   useEffect(() => {
     const version = boardVersion.current
     let cancelled = false
@@ -129,6 +131,7 @@ export function useLocalTasks({
         }
         setPendingTaskUpload(false)
       }
+      for (const list of board.lists) removedLists.current.delete(list.id)
       setTaskLists(board.lists.map(toTaskList))
       setTasks(board.tasks.map(toTaskItem))
       setTasksFromServer(true)
@@ -151,7 +154,7 @@ export function useLocalTasks({
   }
 
   // 성공하면 서버가 돌려준 새 상태를, 실패했거나 지웠으면 null을 돌려준다.
-  const sendTask = async (task: TaskItem, success?: string, method: 'PUT' | 'DELETE' = 'PUT') => {
+  const sendTask = async (task: TaskItem, previousListId: string, success?: string, method: 'PUT' | 'DELETE' = 'PUT') => {
     if (task.revision === undefined) {
       showToast(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
       return null
@@ -165,7 +168,7 @@ export function useLocalTasks({
       if (result.status === 404) {
         boardVersion.current++
         setTasks(prev => prev.filter(t => t.id !== task.id))
-      } else if (result.status === 409) {
+      } else if (isStale(result, [409])) {
         const board = await api<ServerTaskBoard>('GET', '/api/tasks')
         if (!board.ok || !board.data) return null
         boardVersion.current++
@@ -184,12 +187,20 @@ export function useLocalTasks({
       setTasks(prev => prev.filter(t => t.id !== task.id))
     } else if (result.data) {
       const next = toTaskItem(result.data)
+      if (removedLists.current.has(next.listId)) {
+        setTasks(prev => prev.filter(t => t.id !== next.id || (t.revision ?? 0) > (next.revision ?? 0)))
+        return null
+      }
       saved = next
       const own = ownSaves.current.get(task.id)
       ownSaves.current.set(task.id, {
         from: own && own.latest.revision === task.revision ? own.from : task.revision, latest: next,
       })
-      setTasks(prev => prev.map(t => t.id === task.id && t.revision === task.revision ? next : t))
+      // 다른 목록으로 이미 옮긴 할 일은 출발 목록 삭제 때 화면에서만 빠졌을 수 있다.
+      const movedOut = removedLists.current.has(previousListId)
+      setTasks(prev => movedOut && !prev.some(t => t.id === task.id)
+        ? [...prev, next]
+        : prev.map(t => t.id === task.id && t.revision === task.revision ? next : t))
     }
     if (success) showToast(success)
     return saved
@@ -207,8 +218,8 @@ export function useLocalTasks({
       if (!changed) return Promise.resolve(base)
       const creating = creatingLists.current.get(changed.listId)
       return creating
-        ? creating.then(ok => ok && getCurrentUserId() === meId ? sendTask(changed, success, method) : null)
-        : sendTask(changed, success, method)
+        ? creating.then(ok => ok && getCurrentUserId() === meId ? sendTask(changed, base.listId, success, method) : null)
+        : sendTask(changed, base.listId, success, method)
     }
     const earlier = taskQueue.current.get(task.id)
     const next = earlier
@@ -255,6 +266,7 @@ export function useLocalTasks({
     }
     boardVersion.current++
     const saved = toTaskItem(result.data)
+    if (removedLists.current.has(saved.listId)) return false
     setTasks(prev => prev.some(t => t.id === saved.id) ? prev : [...prev, saved])
     showToast(tr('새 할 일을 추가했어요.'))
     return true
@@ -371,6 +383,7 @@ export function useLocalTasks({
         return
       }
       boardVersion.current++
+      removedLists.current.add(listId)
       setTaskLists(prev => prev.filter(l => l.id !== listId))
       setTasks(prev => prev.filter(t => t.listId !== listId))
       setActiveListFilter(prev => prev === listId ? 'all' : prev)
