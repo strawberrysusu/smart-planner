@@ -1,6 +1,6 @@
 import { createContext } from 'react'
 import type { TaskItem, TaskList } from './ui/types/calendar.ts'
-import { SEED_TASK_LISTS, SEED_TASKS } from './ui/data/seedTasks.ts'
+import { SEED_TASK_LISTS, seedTasks } from './ui/data/seedTasks.ts'
 import { ownedTaskCopy, retireTaskCache, sameTasks, type OldTaskCopy } from './ui/data/serverTasks.ts'
 import { tr } from './i18n.ts'
 
@@ -32,7 +32,7 @@ export type LocalPlanner = {
 
 export function initialPlanner(): LocalPlanner {
   return {
-    tasks: SEED_TASKS, taskLists: SEED_TASK_LISTS, pinnedMemo: '',
+    tasks: seedTasks(), taskLists: SEED_TASK_LISTS, pinnedMemo: '',
     walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false,
   }
 }

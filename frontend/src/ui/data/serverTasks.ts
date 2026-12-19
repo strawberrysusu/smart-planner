@@ -68,7 +68,7 @@ export function toTaskItem(task: ServerTask): TaskItem {
       : [],
     createdAt: task.createdAt,
     ...(task.archivedAt ? { archivedAt: task.archivedAt } : {}),
-    ...(task.archiveReason === 'completed' || task.archiveReason === 'overdue'
+    ...(task.archiveReason === 'completed' || task.archiveReason === 'overdue' || task.archiveReason === 'restored'
       ? { archiveReason: task.archiveReason }
       : {}),
   }
@@ -90,7 +90,7 @@ export function toTaskPayload(task: TaskItem) {
     createdAt: task.createdAt,
     ...(typeof task.archivedAt === 'number' && task.archivedAt > 0
       ? { archivedAt: task.archivedAt, archiveReason: task.archiveReason ?? null }
-      : {}),
+      : task.archiveReason === 'restored' ? { archiveReason: task.archiveReason } : {}),
   }
 }
 

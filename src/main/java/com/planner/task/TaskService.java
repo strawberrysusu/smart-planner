@@ -1,7 +1,6 @@
 package com.planner.task;
 
 import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -18,6 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.planner.activity.ActivityAction;
 import com.planner.activity.ActivityCategory;
 import com.planner.activity.ActivityService;
+import com.planner.calendar.DateTexts;
 import com.planner.common.Letters;
 import com.planner.notification.NotificationRepository;
 import com.planner.user.UserRepository;
@@ -231,7 +231,8 @@ public class TaskService {
         Long archivedAt = request.archivedAt() == null || request.archivedAt() <= 0 ? null : request.archivedAt();
         String archiveReason = request.archiveReason() == null ? null : request.archiveReason().strip();
         if (archivedAt == null) {
-            archiveReason = null;
+            // "restored"는 보관하지 않은 할 일에 남는 표시다. 화면이 지난 마감을 다시 자동 보관하지 않게 한다.
+            archiveReason = "restored".equals(archiveReason) ? archiveReason : null;
         } else if (!ARCHIVE_REASONS.contains(archiveReason)) {
             throw new TaskRuleException(HttpStatus.BAD_REQUEST, "보관 까닭을 다시 골라 주세요.");
         }
@@ -244,11 +245,11 @@ public class TaskService {
         if (text == null || text.isBlank()) {
             return null;
         }
-        try {
-            return LocalDate.parse(text.strip());
-        } catch (DateTimeParseException e) {
+        LocalDate date = DateTexts.parseDate(text.strip());
+        if (date == null) {
             throw new TaskRuleException(HttpStatus.BAD_REQUEST, "마감일이 올바르지 않습니다.");
         }
+        return date;
     }
 
     private String subtasksJson(List<Subtask> subtasks) {

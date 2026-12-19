@@ -9,7 +9,7 @@ import { resetSettingsPreferencesForTest, updatePreference } from '../src/settin
 import { PRESETS } from '../src/translations/presets.ts'
 import { SERVER } from '../src/translations/server.ts'
 import { TEXTS } from '../src/translations/texts.ts'
-import { SEED_TASKS, showTask } from '../src/ui/data/seedTasks.ts'
+import { seedTasks, showTask } from '../src/ui/data/seedTasks.ts'
 import { hourOnClock, tr, trPreset, trServer, weekdayLabels } from '../src/i18n.ts'
 
 import { ACCESSORY_NAMES, COLOR_NAMES, describe, STAGE_NAMES } from '../src/kokedamaNames.ts'
@@ -100,9 +100,9 @@ test('서버가 넣어 준 이름만 바꾸고 사용자가 지은 이름은 그
   updatePreference('language', 'en')
   assert.equal(trPreset('설날'), PRESETS['설날'][0])
   assert.equal(trPreset('저장'), '저장', '화면 글자와 같은 이름을 지어도 바꾸지 않는다')
-  const mine = { ...SEED_TASKS[0], title: '내가 쓴 할 일' }
+  const mine = { ...seedTasks()[0], title: '내가 쓴 할 일' }
   assert.equal(showTask(mine).title, '내가 쓴 할 일')
-  assert.doesNotMatch(JSON.stringify(SEED_TASKS.map(showTask)), /[가-힣]/)
+  assert.doesNotMatch(JSON.stringify(seedTasks().map(showTask)), /[가-힣]/)
 })
 
 test("한국어 '이끼풀'은 일본어에서 'こけだま'로 나오고, 상점·이끼풀의 이름도 모두 번역된다", () => {

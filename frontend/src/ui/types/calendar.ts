@@ -112,7 +112,8 @@ export interface TaskItem {
   subtasks: TaskSubtask[];
   createdAt: number;
   archivedAt?: number;
-  archiveReason?: 'completed' | 'overdue';
+  // 'restored'는 archivedAt 없이 남는 표시: 지난 마감이어도 다시 자동 보관하지 않는다.
+  archiveReason?: 'completed' | 'overdue' | 'restored';
 }
 
 export interface TaskList {
