@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, getCurrentUserId } from '../api'
+import { api, getCurrentUserId, isStale } from '../api'
 import { seoulTodayNow } from '../koreaTime'
 import './TeamToolsPanel.css'
 import { tr } from '../i18n'
@@ -78,7 +78,7 @@ function Tools({ scheduleId, onChanged }: Props) {
     if (!live.current) return
     if (!r.ok) {
       // 시간이 바뀌었거나 취소된 초대는 새 목록을 보여 준다.
-      if (r.status === 409 || r.status === 404) {
+      if (isStale(r, [404, 409])) {
         const latest = await api<Invitation[]>('GET', `${route}/inbox`)
         if (!live.current) return
         if (latest.ok) { setInbox(latest.data ?? []); setMoreInbox(latest.data?.length === 30) }

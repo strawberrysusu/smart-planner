@@ -1,12 +1,17 @@
 package com.planner.task;
 
 import static com.planner.support.TestAccounts.HEADER;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -17,7 +22,9 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import com.planner.auth.LoginSession;
 import com.planner.support.TestAccounts;
 
 @SpringBootTest
@@ -242,6 +249,18 @@ class TaskApiTests {
     }
 
     @Test
+    void anArchivedTaskNeedsAReason() throws Exception {
+        var session = TestAccounts.signUpAndLogin(mvc, "task-archive-empty@example.com", "보관");
+        createList(session, "work");
+        mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"listId":"work","title":"보관","archivedAt":2}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void aDueDateOutsideTheUsableYearsIsRejected() throws Exception {
         MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-year@example.com", "연도");
         createList(session, "list-focus");
@@ -285,6 +304,47 @@ class TaskApiTests {
         mvc.perform(get("/api/tasks").session(session).header(HEADER, "fetch"))
                 .andExpect(jsonPath("$.tasks[0].archiveReason").value("restored"))
                 .andExpect(jsonPath("$.tasks[0].archivedAt").doesNotExist());
+    }
+
+    @Test
+    void deletingAListAlsoRemovesACreationStillCommitting(@Autowired TaskService tasks,
+            @Autowired TransactionTemplate transactions) throws Exception {
+        var session = TestAccounts.signUpAndLogin(mvc, "task-list-race@example.com", "목록");
+        createList(session, "work");
+        Long user = (Long) session.getAttribute(LoginSession.USER_ID);
+        var created = new CountDownLatch(1);
+        var commit = new CountDownLatch(1);
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var creation = pool.submit(() -> transactions.executeWithoutResult(tx -> {
+                tasks.createTask(user, new TaskResponses.TaskRequest("pending", "work", "처리 중", null, null,
+                        null, null, null, null, null, null, null, null, null));
+                created.countDown();
+                try {
+                    commit.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(e);
+                }
+            }));
+            assertThat(created.await(5, TimeUnit.SECONDS)).isTrue();
+            var deletion = pool.submit(() -> tasks.deleteList(user, "work"));
+            try {
+                deletion.get(500, TimeUnit.MILLISECONDS);
+            } catch (java.util.concurrent.TimeoutException expected) {
+                // 삭제가 회원 잠금에서 기다리면 먼저 생성 트랜잭션을 끝낸다.
+            } finally {
+                commit.countDown();
+            }
+            creation.get(5, TimeUnit.SECONDS);
+            deletion.get(5, TimeUnit.SECONDS);
+            var board = tasks.board(user);
+            assertThat(board.lists()).isEmpty();
+            assertThat(board.tasks()).isEmpty();
+        } finally {
+            commit.countDown();
+            pool.shutdownNow();
+        }
     }
 
     private void createList(MockHttpSession session, String id) throws Exception {
