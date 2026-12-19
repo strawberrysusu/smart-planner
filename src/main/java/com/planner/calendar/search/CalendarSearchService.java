@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
 import com.planner.calendar.DateTexts;
+import com.planner.calendar.Schedule;
 
 @Service
 public class CalendarSearchService {
@@ -22,7 +23,7 @@ public class CalendarSearchService {
     public record Hit(Long id, Long ownerId, String title, LocalDate date, LocalDate matchDate, String startTime,
                       @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean allDay) {}
     public record Results(List<Hit> items, boolean hasNext) {}
-    record Row(Long id, Long ownerId, String title, LocalDate date, LocalTime startTime, LocalTime endTime) {}
+    record Row(Long id, Long ownerId, String title, LocalDate date, LocalTime startTime, LocalTime endTime, Boolean allDay) {}
 
     @Transactional(readOnly = true)
     public Results search(Long viewer, boolean team, String term, LocalDate first, LocalDate last, int page, int size) {
@@ -30,7 +31,7 @@ public class CalendarSearchService {
         String hidden = "s.privateToMe = true and s.userId <> :viewer";
         String title = team ? "(case when " + hidden + " then :hiddenTitle else s.title end)" : "s.title";
         String id = team ? "case when " + hidden + " then null else s.id end" : "s.id";
-        StringBuilder hql = new StringBuilder("select " + id + ", s.userId, " + title + ", s.scheduleDate, s.startTime, s.endTime from Schedule s where ");
+        StringBuilder hql = new StringBuilder("select " + id + ", s.userId, " + title + ", s.scheduleDate, s.startTime, s.endTime, s.allDay from Schedule s where ");
         hql.append(team ? "s.userId in (select m.userId from TeamMember m where m.teamId in (select me.teamId from TeamMember me where me.userId = :viewer))" : "s.userId = :viewer");
         if (!term.isEmpty()) {
             hql.append(" and (locate(lower(:term), lower(").append(title).append(")) > 0")
@@ -53,7 +54,7 @@ public class CalendarSearchService {
         List<Row> rows = query.setFirstResult(page * size).setMaxResults(size + 1).getResultList();
         return new Results(rows.stream().limit(size).map(r -> new Hit(r.id(), r.ownerId(), r.title(), r.date(),
                 first != null && first.isAfter(r.date()) ? first : r.date(), DateTexts.formatTime(r.startTime()),
-                r.id() != null && LocalTime.MIDNIGHT.equals(r.startTime()) && LocalTime.of(23, 59).equals(r.endTime()))).toList(),
+                r.id() != null && Schedule.resolveAllDay(r.allDay(), r.startTime(), r.endTime()))).toList(),
                 rows.size() > size && page < MAX_PAGE);
     }
 }

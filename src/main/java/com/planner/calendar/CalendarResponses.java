@@ -33,7 +33,7 @@ public final class CalendarResponses {
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
             String address, String meetingUrl, String eventColor, Schedule.OccurrenceLabel occurrenceLabel, boolean recurring,
-            boolean completed, int spoonReward) {
+            boolean completed, int spoonReward, boolean allDay) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return from(schedule, false);
@@ -45,7 +45,7 @@ public final class CalendarResponses {
                     schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
                     schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(),
                     schedule.getEventColor(), schedule.getOccurrenceLabel(), recurring,
-                    schedule.isCompleted(), schedule.getSpoonReward());
+                    schedule.isCompleted(), schedule.getSpoonReward(), schedule.isAllDay());
         }
     }
 
@@ -59,7 +59,8 @@ public final class CalendarResponses {
     // 남의 비공개 일정은 id도 보내지 않는다. 번호가 같으면 공유였던 일정이 어디로 옮겨졌는지 알 수 있다.
     // 그 메모·주소·색도 비운다. 메모는 주인이 "팀원에게 공유"를 켠 때만 팀원에게 보낸다.
     public record TeamScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
-            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor) {
+            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean allDay) {
 
         public static final String HIDDEN_TITLE = "비공개 일정";
 
@@ -71,7 +72,8 @@ public final class CalendarResponses {
                     hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe(),
                     !hidden && (owner || schedule.isMemoShared()) ? schedule.getMemo() : null,
                     !hidden && schedule.isMemoShared(), hidden ? null : schedule.getAddress(),
-                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor());
+                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor(),
+                    hidden ? null : schedule.isAllDay());
         }
     }
 
@@ -88,7 +90,7 @@ public final class CalendarResponses {
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
             String address, String meetingUrl, String eventColor, Boolean preventDuplicate,
-            Schedule.OccurrenceLabel occurrenceLabel) {
+            Schedule.OccurrenceLabel occurrenceLabel, Boolean allDay) {
         public Schedule.Details details() {
             return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor);
         }

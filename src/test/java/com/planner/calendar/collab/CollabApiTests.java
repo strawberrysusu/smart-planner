@@ -182,4 +182,25 @@ class CollabApiTests {
         teams.leave(g,team.getId());
         request(guest,get(month),null).andExpect(jsonPath("$.length()").value(0));
     }
+
+    @Test void explicitTimedMeetingEndsOneMinuteBeforeAllDayAndRequiresFreshReply() throws Exception {
+        var edit = """
+                {"date":"2026-12-12","startTime":"00:00","endTime":"23:59","title":"회의",
+                 "allDay":false,"privateToMe":true,"revision":0}
+                """;
+        String path = "/api/schedules/" + meeting.getId();
+        request(host, put(path), edit).andExpect(status().isOk());
+        String inbox = ROOT + "/inbox/" + invite();
+        var seen = """
+                {"reply":"ACCEPTED","seen":{"date":"2026-12-12","start":"00:00","end":"23:59","allDay":false}}
+                """;
+        request(guest, put(inbox), seen).andExpect(status().isOk());
+        var last = schedules.save(new Schedule(o, DAY, LocalTime.of(23,59), null, "마지막 1분", null, false));
+        String check = ROOT + "/schedules/" + last.getId() + "/check";
+        request(other, post(check), selection(h)).andExpect(jsonPath("$.conflict").value(false));
+        request(host, put(path), edit.replace("false", "true").replace(":0}", ":1}")).andExpect(status().isOk());
+        request(other, post(check), selection(h)).andExpect(jsonPath("$.conflict").value(true));
+        request(guest, get(ROOT + "/inbox"), null).andExpect(jsonPath("$[0].reply").value("PENDING"));
+        request(guest, put(inbox), seen).andExpect(status().isConflict());
+    }
 }

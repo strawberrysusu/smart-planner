@@ -1,3 +1,4 @@
+import { isAllDaySchedule } from '../../allDay'
 import { OTHER_ID } from '../../dayLabelChoices'
 import { trPreset } from '../../i18n'
 import { categoryFromLabel, estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
@@ -76,7 +77,7 @@ export function makeEvent(
   normalizeLabelId?: (id: number) => number,
   labels?: Label[]
 ): CalendarEvent {
-  const isAllDay = schedule.startTime === '00:00' && schedule.endTime === '23:59'
+  const isAllDay = isAllDaySchedule(schedule)
   const endTime = schedule.endTime ?? minutesToTime(timeToMinutes(schedule.startTime) + 60)
   const hidden = schedule.id === null || schedule.id === undefined
   const personal = !hidden && eventId === 's-' + schedule.id

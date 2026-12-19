@@ -26,6 +26,7 @@ import com.planner.account.AccountResponses.ScheduleView;
 import com.planner.account.AccountResponses.SettingsView;
 import com.planner.account.AccountResponses.TaskListView;
 import com.planner.account.AccountResponses.TaskView;
+import com.planner.calendar.Schedule;
 import com.planner.common.RuleException;
 import com.planner.goal.Goal;
 import com.planner.goal.GoalRepository;
@@ -138,11 +139,11 @@ public class AccountExportService {
                     scheduleRows.add(List.of(value(s.id()), value(s.date()), value(s.endDate()), value(s.startTime()),
                             value(s.endTime()), value(s.title()), value(s.remindMinutes()), value(s.privateToMe()),
                             value(s.revision()), value(s.memo()), value(s.memoShared()), value(s.address()),
-                            value(s.meetingUrl()), value(s.eventColor()), value(s.deletedAt())));
+                            value(s.meetingUrl()), value(s.eventColor()), value(s.deletedAt()), value(s.allDay())));
                 }
                 csv(zip, "schedules.csv", List.of("id", "date", "endDate", "startTime", "endTime", "title",
                                 "remindMinutes", "privateToMe", "revision", "memo", "memoShared", "address",
-                                "meetingUrl", "eventColor", "deletedAt"),
+                                "meetingUrl", "eventColor", "deletedAt", "allDay"),
                         scheduleRows);
                 List<List<Object>> listRows = new ArrayList<>();
                 for (TaskListView list : data.taskLists()) {
@@ -184,7 +185,7 @@ public class AccountExportService {
     private List<ScheduleView> schedules(Long userId) {
         return db.query("""
                 select id, schedule_date, end_date, start_time, end_time, title, remind_minutes, private_to_me,
-                       coalesce(revision, 0) as revision, memo, memo_shared, address, meeting_url, event_color, deleted_at
+                       coalesce(revision, 0) as revision, memo, memo_shared, address, meeting_url, event_color, deleted_at, all_day
                 from schedules where user_id = ? order by schedule_date, start_time, id
                 """, (ResultSet r, int i) -> new ScheduleView(r.getLong("id"),
                 r.getObject("schedule_date", LocalDate.class).toString(),
@@ -194,7 +195,9 @@ public class AccountExportService {
                 r.getString("title"), (Integer) r.getObject("remind_minutes", Integer.class),
                 r.getBoolean("private_to_me"), r.getLong("revision"), r.getString("memo"),
                 r.getBoolean("memo_shared"), r.getString("address"), r.getString("meeting_url"),
-                r.getString("event_color"), dateTimeText(r.getObject("deleted_at", LocalDateTime.class))), userId);
+                r.getString("event_color"), dateTimeText(r.getObject("deleted_at", LocalDateTime.class)),
+                Schedule.resolveAllDay(r.getObject("all_day", Boolean.class),
+                        r.getObject("start_time", LocalTime.class), r.getObject("end_time", LocalTime.class))), userId);
     }
 
     private List<Object> subtasks(String raw) {

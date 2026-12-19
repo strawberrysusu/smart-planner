@@ -6,7 +6,7 @@ import { tr, weekdayLabel } from '../i18n'
 type Props = { scheduleId: number | null; onChanged: () => void }
 type Frequency = 'DAILY' | 'WEEKLY' | 'MONTHLY'
 type Scope = 'THIS' | 'FOLLOWING' | 'ALL'
-type View = { schedule: { title: string; date: string; startTime: string }; version: string; frequency: Frequency | null;
+type View = { schedule: { title: string; date: string; startTime: string; allDay?: boolean }; version: string; frequency: Frequency | null;
   until: string | null; weekdays: string; count: number; following: number; originalDate: string }
 const freqNames = { DAILY: '매일', WEEKLY: '매주', MONTHLY: '매월' }
 const scopeNames = { THIS: '이번만', FOLLOWING: '이번부터', ALL: '전체' }
@@ -64,7 +64,7 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
     {message && <p role="status" className="tools-status">{message}</p>}
     {!deleted && !view && !err && <p role="status" className="tools-status">{tr('일정 확인 중…')}</p>}
     {view && <>
-      <div className="tools-summary"><strong>{view.schedule.title}</strong><span>{view.schedule.date} {view.schedule.startTime}</span></div>
+      <div className="tools-summary"><strong>{view.schedule.title}</strong><span>{view.schedule.date} {view.schedule.allDay ? tr('종일') : view.schedule.startTime}</span></div>
       {!view.frequency ? <fieldset disabled={busy} className="tools-group">
         <legend>{tr('새 반복 설정')}</legend>
         <div className="tools-row">

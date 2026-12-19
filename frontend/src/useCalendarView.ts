@@ -98,7 +98,7 @@ export function useCalendarView({
     const meetings = (personal.meetings ?? []).map((meeting) => ({
       ...makeEvent({
         id: null, date: meeting.date, endDate: meeting.endDate, startTime: meeting.start.slice(0, 5),
-        endTime: meeting.end?.slice(0, 5) ?? null, title: '', privateToMe: false,
+        endTime: meeting.end?.slice(0, 5) ?? null, allDay: meeting.allDay, title: '', privateToMe: false,
       }, undefined, String(me.id), {}, `t-meeting-${meeting.id}`),
       title: tr('{0}님의 모임', meeting.host),
       spoons: 0,

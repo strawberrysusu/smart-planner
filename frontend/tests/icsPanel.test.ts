@@ -32,7 +32,7 @@ test('local inspection sends nothing; only explicit confirmation sends whitelist
   await pick(''); assert.match(doc.body.textContent,/fixture.ics/); assert.equal(calls.length,0)
   const confirm=[...doc.querySelectorAll('button')].find(b=>b.textContent==='내 캘린더로 가져오기')!
   await act(async()=>confirm.click())
-  assert.equal(calls.length,1); assert.equal(calls[0].url,'/api/calendar/ical'); assert.deepEqual(calls[0].body,[{uid:'private-one',title:'여행',date:'2027-02-01',endDate:'2027-02-01',startTime:'00:00',endTime:'23:59'}]); assert.equal(changed,1); assert.match(doc.body.textContent,/새 일정 1건 저장/)
+  assert.equal(calls.length,1); assert.equal(calls[0].url,'/api/calendar/ical'); assert.deepEqual(calls[0].body,[{uid:'private-one',title:'여행',allDay:true,date:'2027-02-01',endDate:'2027-02-01',startTime:'00:00',endTime:'23:59'}]); assert.equal(changed,1); assert.match(doc.body.textContent,/새 일정 1건 저장/)
 })
 
 test('100건이 넘는 내보내기는 나눈 파일을 하나씩 받게 한다', async (t) => {
