@@ -27,7 +27,7 @@ export type LocalPlanner = {
   showHolidays: boolean
   isDark: boolean
   hideDDay: boolean
-  hideCalendarList?: boolean // 사이드바의 라벨 목록을 접어 둔 경우에만 true로 남겨요.
+  hideCalendarList?: boolean
 }
 
 export function initialPlanner(): LocalPlanner {
@@ -52,7 +52,7 @@ export type PlannerStore = { initial: LocalPlanner; save: (data: LocalPlanner) =
 
 export class LocalChangeConflict extends Error {}
 
-// DB를 새로 만들어 똑같은 회원 번호가 생겨도, 열쇠에서 계산한 지문이 다르면 별도 공간을 써요.
+// DB 재생성으로 회원 번호가 재사용돼도 저장 공간이 겹치지 않도록 키 지문을 포함한다.
 export async function openPlannerStore(userId: number, response: KeyResponse, storage: Storage): Promise<PlannerStore & { recall: RecallStore; background: { name: string; key: CryptoKey } }> {
   if (userId !== response.userId) throw new Error(tr('계정이 바뀌었어요.'))
   const bytes = fromBase64(response.key)
@@ -65,8 +65,8 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
   let previous = storage.getItem(name)
   let initial = initialPlanner()
   if (previous !== null) {
-    // 앞 12바이트는 저장할 때마다 새로 뽑은 값(IV)이에요. 뒤에는 암호문과 변조 확인값이 들어 있어요.
-    // 잘못된 열쇠, 깨진 암호문, 읽기 오류는 호출자에게 알려요. 기본값으로 이전 기록을 덮어쓰지 않아요.
+    // 저장 형식은 IV 12바이트, 암호문, 인증 태그 순이다.
+    // 읽기나 복호화 실패 시 기본값으로 원본을 덮지 않도록 오류를 전파한다.
     const saved = fromBase64(previous)
     const plain = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: saved.slice(0, 12), additionalData }, key, saved.slice(12),
@@ -78,7 +78,7 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
   let uploading = initial.pendingTaskUpload
   let pending = Promise.resolve()
   let oldCopy = ownedTaskCopy(storage, userId)
-  // 서버·암호화본에 없는 옛 사본은 암호화해 따로 보존하되 목록에 섞거나 서버로 전송하지 않는다.
+  // 현재 보드와 다른 옛 사본은 서버에 올리지 않고 암호화한 복구본으로만 보관한다.
   let recovery = initial.recoveredTaskCopies ?? []
   const copy = oldCopy
   if (copy && !sameTasks(copy, initial.tasks, initial.taskLists) &&
@@ -88,13 +88,13 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
   const listeners = new Set<() => void>()
   let marks = initial.interviewRecall ?? {}
   function enqueue(data: LocalPlanner | null, change?: (previous: Recall) => Recall) {
-    // 암호화 완료 순서가 바뀌어 먼저 작성한 글이 나중 글을 덮지 않게 차례로 처리해요.
+    // 암호화가 늦게 끝난 이전 입력이 최신 입력을 덮지 않도록 저장 순서를 지킨다.
     const next = pending.then(async () => {
       const updated = change ? change(marks) : marks
       if (change && updated === marks) return
       const planner: LocalPlanner = data ?? JSON.parse(last)
       const keep = recovery.filter(item => !sameTasks(item, planner.tasks, planner.taskLists))
-      // 연도 제한 때문에 서버로 보내지 못한 마감일도 기존 암호화 복구 영역에 보존한다.
+      // 서버에 보낼 수 없는 마감일은 이전 직전의 원본과 함께 복구본에 남긴다.
       if (uploading && !planner.pendingTaskUpload) {
         const previousBoard: LocalPlanner = JSON.parse(last)
         const originals = previousBoard.tasks.filter(unsupportedDueYear)
@@ -133,7 +133,7 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
         if (oldCopy) retireTaskCache(storage, userId, oldCopy)
         oldCopy = null
       }
-      // 같은 계정을 여러 탭에서 쓸 때 비교와 기록을 한 탭씩 처리해요.
+      // 여러 탭이 같은 이전 값을 보고 동시에 덮어쓰지 않도록 비교와 기록을 함께 잠근다.
       if (globalThis.navigator?.locks) await navigator.locks.request(name, async () => write())
       else write()
     })

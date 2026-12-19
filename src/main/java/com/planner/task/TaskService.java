@@ -61,7 +61,7 @@ public class TaskService {
         return board(userId, null, null);
     }
 
-    // 페이지 번호를 보내지 않은 기존 화면은 지금처럼 보드 전체를 받는다. 큰 보드는 page·size로 나눠 읽는다.
+    // 기존 화면은 page와 size를 모두 생략하고 보드 전체를 받는다.
     @Transactional(readOnly = true)
     public TaskBoardResponse board(Long userId, Integer page, Integer size) {
         boolean paginated = page != null || size != null;
@@ -231,7 +231,7 @@ public class TaskService {
         Long archivedAt = request.archivedAt() == null || request.archivedAt() <= 0 ? null : request.archivedAt();
         String archiveReason = request.archiveReason() == null ? null : request.archiveReason().strip();
         if (archivedAt == null) {
-            // "restored"는 보관하지 않은 할 일에 남는 표시다. 화면이 지난 마감을 다시 자동 보관하지 않게 한다.
+            // 마감이 지난 할 일을 복원한 직후 다시 자동 보관되지 않도록 restored를 유지한다.
             archiveReason = "restored".equals(archiveReason) ? archiveReason : null;
         } else if (!ARCHIVE_REASONS.contains(archiveReason)) {
             throw new TaskRuleException(HttpStatus.BAD_REQUEST, "보관 까닭을 다시 골라 주세요.");
@@ -245,7 +245,7 @@ public class TaskService {
         if (text == null || text.isBlank()) {
             return null;
         }
-        // 범위 검사 전에 저장된 날짜는 그대로 되돌려 보낼 수 있어야 완료·별표 같은 수정이 막히지 않는다.
+        // 기존 마감일이 현재 허용 범위를 벗어나도 완료·별표 등 다른 항목은 수정할 수 있어야 한다.
         if (stored != null && stored.toString().equals(text.strip())) {
             return stored;
         }

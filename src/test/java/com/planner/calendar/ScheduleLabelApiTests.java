@@ -50,7 +50,7 @@ class ScheduleLabelApiTests {
                 .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
-    // 라벨 생성·삭제에는 비밀번호 재확인 표시가 필요하다
+    // 라벨 생성·삭제에는 설정 변경과 같은 본인 확인이 필요하다.
     private int label(String name) throws Exception {
         String body = send(post("/api/labels").headers(settingsHeaders(mvc, session)), "{\"name\":\"" + name + "\",\"color\":\"blue\"}", 201);
         List<Integer> ids = JsonPath.read(body, "$.labels[?(@.name=='" + name + "')].id");
@@ -104,7 +104,7 @@ class ScheduleLabelApiTests {
         send(put(path), schedule("바뀌면 안 됨", ",\"revision\":2" + own(999999999)), 400);
         assertThat(month()).doesNotContain("바뀌면 안 됨").contains("독서");
 
-        // 번호 0은 라벨을 뗀다
+        // labelId가 0이면 일정에 따로 붙인 라벨만 뗀다.
         String cleared = send(put(path), schedule("일정2", ",\"revision\":2" + own(0)), 200);
         assertThat((Object) JsonPath.read(cleared, "$.occurrenceLabel")).isNull();
 

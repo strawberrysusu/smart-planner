@@ -75,7 +75,6 @@ export function useLocalTasks({
     ? tr('다른 탭에서 자료가 바뀌어 이 탭의 변경을 저장하지 못했어요. 필요한 내용을 복사한 뒤 새로고침해 주세요.')
     : saveFailure ? tr('이 기기에 할 일·고정 메모·보기 설정을 저장하지 못했어요. 창을 닫기 전에 필요한 내용을 복사해 주세요.') : ''
 
-  // 다시 연결해 불러올 때는 처음 연 저장본(initial)이 아니라 지금 상태를 기준으로 삼는다.
   const latest = useEffectEvent(() => ({
     ready: tasksReady, fromServer: tasksFromServer, pending: pendingTaskUpload,
     tasks: localPlanner.tasks, taskLists: localPlanner.taskLists,
@@ -83,11 +82,11 @@ export function useLocalTasks({
 
   const prepareUpload = useEffectEvent(async () => {
     setPendingTaskUpload(true)
-    // 첫 POST 전에 복구 상태부터 저장해야 목록만 올라간 채 탭이 닫혀도 이어서 보낼 수 있다.
+    // 목록만 전송하고 탭이 닫혀도 이전을 재개할 수 있도록 첫 POST 전에 저장한다.
     return save({ ...localPlanner, pendingTaskUpload: true })
   })
 
-  // 재연결 GET보다 늦게 반영된 쓰기를 오래된 조회 결과로 되돌리지 않는다.
+  // 재연결 조회 중 반영된 변경을 늦게 도착한 응답이 덮지 않게 한다.
   const boardVersion = useRef(0)
   useEffect(() => {
     const version = boardVersion.current
@@ -97,7 +96,7 @@ export function useLocalTasks({
       active() ? api<unknown>('POST', path, body) : { ok: false }
     const getBoard = () => api<ServerTaskBoard>('GET', '/api/tasks')
     function restoreBackup() {
-      // 이미 화면에 자료가 있으면 그대로 둔다. 처음 저장본으로 되돌리면 그 뒤의 변경을 덮는다.
+      // 재연결 실패 시 처음 읽은 저장본으로 돌아가면 이후 변경을 잃는다.
       if (latest().ready) return
       setTaskLists(store ? initial.taskLists : [])
       setTasks(store ? initial.tasks : [])
@@ -138,11 +137,10 @@ export function useLocalTasks({
     return () => { cancelled = true }
   }, [meId, initial, store, onlineRetryKey])
 
-  // 아직 생성 응답을 받지 못한 목록. 그 목록에 할 일을 넣거나 지우는 요청은 응답 뒤에 보낸다.
+  // 화면에는 새 목록이 먼저 보이므로 서버가 생성을 확인할 때까지 후속 요청을 보류한다.
   const creatingLists = useRef(new Map<string, Promise<boolean>>())
 
-  // 이 탭의 요청만으로 올라간 버전 범위. 응답 전에 잡아 둔 옛 상태로 다음 변경을 보낼 때 최신 상태로 바꾼다.
-  // 다른 곳에서 바뀐 버전은 범위에 들지 않아 그대로 409가 된다.
+  // 이 탭에서 연속으로 저장한 범위만 최신 revision으로 보정한다. 다른 탭의 변경은 서버가 409로 감지해야 한다.
   const ownSaves = useRef(new Map<string, { from: number; latest: TaskItem }>())
   const newest = (task: TaskItem) => {
     const own = ownSaves.current.get(task.id)
@@ -150,7 +148,6 @@ export function useLocalTasks({
     return own && revision >= own.from && revision < (own.latest.revision ?? -1) ? own.latest : task
   }
 
-  // 성공하면 서버가 돌려준 새 상태를, 실패했거나 지웠으면 null을 돌려준다.
   const sendTask = async (task: TaskItem, success?: string, method: 'PUT' | 'DELETE' = 'PUT') => {
     if (task.revision === undefined) {
       showToast(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
@@ -195,8 +192,7 @@ export function useLocalTasks({
     return saved
   }
 
-  // 같은 할 일의 요청은 차례로 보낸다. 앞 응답의 버전 위에 이번 변경만 얹어 서로 덮거나 409가 나지 않게 한다.
-  // 앞 요청이 실패하면 뒤의 것은 버린다. 화면이 바뀐 상태에서 이어 보내지 않는다.
+  // 앞선 저장에 실패하면 대기 중인 변경도 중단한다. 편집 창에서 직접 저장한 변경만 예외다.
   const taskQueue = useRef(new Map<string, Promise<TaskItem | null>>())
   const changeTask = (
     task: TaskItem, patch: (base: TaskItem) => TaskItem | null, success?: string,
@@ -214,7 +210,6 @@ export function useLocalTasks({
     const next = earlier
       ? earlier.then(saved => {
         if (getCurrentUserId() !== meId) return null
-        // 대기한 요청의 원래 버전부터 이 탭에서 연속으로 저장한 경우에만 버전을 올린다.
         return saved || keepAfterFailure ? send(newest(task)) : null
       })
       : send(newest(task))
@@ -225,7 +220,7 @@ export function useLocalTasks({
   }
 
   const archiveOverdueTask = useEffectEvent((task: TaskItem, archivedAt: number) => {
-    // 차례를 기다리는 동안 완료됐다면 '마감 지남'으로 덮지 않는다.
+    // 대기 중 완료된 할 일을 ‘마감 지남’으로 덮지 않도록 다시 확인한다.
     changeTask(task, base => overdueForArchive([base], todayIso).length
       ? { ...base, archivedAt, archiveReason: 'overdue' } : null)
   })
@@ -237,7 +232,7 @@ export function useLocalTasks({
     const overdue = overdueForArchive(tasks, todayIso)
     if (overdue.length === 0) return
     const archivedAt = Date.now()
-    // 효과 안에서 바로 상태를 바꾸지 않도록 다음 마이크로태스크에 보관 요청을 시작해요.
+    // 효과 안에서 동기적으로 상태를 바꾸지 않도록 보관 요청을 한 차례 미룬다.
     void Promise.resolve().then(() => {
       for (const task of overdue) {
         archiveOverdueTask(task, archivedAt)
@@ -313,7 +308,7 @@ export function useLocalTasks({
   const handleSaveTask = (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => {
     if (existingId) {
       if (editingTask?.id !== existingId) return
-      // 창에서 고친 항목만 얹는다. 앞서 누른 별표·완료를 창을 연 시점의 값으로 되돌리지 않는다.
+      // 창을 연 뒤 바뀐 별표·완료 상태를 되돌리지 않도록 수정한 필드만 합친다.
       const before: Partial<TaskItem> = editingTask
       const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(
         ([field, value]) => JSON.stringify(value) !== JSON.stringify(before[field as keyof TaskItem])))
@@ -363,7 +358,7 @@ export function useLocalTasks({
 
   const handleDeleteList = (listId: string) => {
     if (taskLists.length <= 1) return
-    // 성공한 뒤에만 지워야 실패할 때 대기 중이던 할 일 변경까지 되돌리지 않는다.
+    // 목록 삭제 실패 시 대기 중인 할 일 변경까지 되돌리지 않도록 응답을 기다린다.
     const send = async () => {
       const result = await api('DELETE', `/api/tasks/lists/${encodeURIComponent(listId)}`)
       if (!result.ok && result.status !== 404) {

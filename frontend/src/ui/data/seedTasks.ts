@@ -19,7 +19,7 @@ export const SEED_TASK_LISTS: TaskList[] = [
   { id: 'list-care', title: '워크스페이스 리프레시', color: 'tertiary' },
 ];
 
-// 예시 마감일은 만드는 날을 기준으로 잡는다. 고정 날짜면 새 계정이 지난 할 일로 시작한다.
+// 새 계정의 예시가 처음부터 기한을 넘기지 않도록 생성일을 기준으로 잡는다.
 export function seedTasks(today: string = todayKey()): TaskItem[] {
   return [
     {
