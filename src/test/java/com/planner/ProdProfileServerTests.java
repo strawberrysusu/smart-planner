@@ -20,7 +20,8 @@ import org.springframework.test.context.ActiveProfiles;
 import com.planner.auth.AuthService;
 import com.planner.auth.LoginAttemptLimiter;
 
-@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
+        properties = { "spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop" })
 @ActiveProfiles("prod")
 @AutoConfigureTestDatabase
 class ProdProfileServerTests {
