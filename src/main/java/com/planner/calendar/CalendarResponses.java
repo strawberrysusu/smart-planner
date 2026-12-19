@@ -83,8 +83,8 @@ public final class CalendarResponses {
             String previousCustomRevision) {
     }
 
-    // 고칠 때 privateToMe·revision은 필수다. 빠진 값을 공유로 보면 숨긴 일정이 팀원에게 드러난다. requestId는 만들 때만 쓴다.
-    // occurrenceLabel: null이면 그대로, 0이면 떼고 날짜 라벨을 따른다.
+    // 고칠 때 privateToMe·revision은 필수다. 빠진 값을 공유로 보면 숨긴 일정이 팀원에게 드러난다. 만들 때 privateToMe가 null이면 팀원에게 공유하며, requestId는 만들 때만 쓴다.
+    // occurrenceLabel: null이면 그대로, labelId가 0이면 떼고 날짜 라벨을 따른다.
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
             String address, String meetingUrl, String eventColor, Boolean preventDuplicate,
