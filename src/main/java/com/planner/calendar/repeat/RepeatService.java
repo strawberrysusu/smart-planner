@@ -156,7 +156,7 @@ public class RepeatService {
         return LocalTime.MIDNIGHT.equals(schedule.getStartTime()) && LocalTime.of(23, 59).equals(schedule.getEndTime());
     }
 
-    // 회차 간 날짜 차이는 서울 기준이다. 서머타임이 바뀌어도 현지 시각을 유지하도록 회원 시간대에서 날짜를 더한다.
+    // 회차 날짜는 서울 기준으로 입력한다. 서머타임 전환 시 현지 시각을 유지하도록 회원 시간대에서 날짜를 더한다.
     static LocalDateTime recurringStart(LocalDateTime anchor, LocalDate slot, ZoneId zone) {
         long days = ChronoUnit.DAYS.between(anchor.toLocalDate(), slot);
         return anchor.atZone(TimeConfig.ZONE).withZoneSameInstant(zone).plusDays(days)

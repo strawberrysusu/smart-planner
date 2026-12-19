@@ -23,7 +23,7 @@ public class CollabService {
     public record Guest(long userId,String nickname,String reply) {}
     public record Received(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end,String reply) {}
     public record Meeting(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end) {}
-    // 주최자가 시간을 바꾼 뒤 이전 시간에 대한 응답이 도착하는지 확인하는 기준이다.
+    // 변경 전 시간에 대한 응답을 거절하려면 초대받은 사람이 본 시간이 필요하다.
     public record Seen(LocalDate date,LocalTime start, LocalDate endDate, LocalTime end) {}
     public record OwnerView(boolean away,List<Guest> guests) {}
     public record Check(boolean conflict,boolean awayConflict) {}
@@ -39,7 +39,7 @@ public class CollabService {
     static RuleException missing() { return new RuleException(HttpStatus.NOT_FOUND,"대상을 찾을 수 없습니다."); }
     static RuleException bad(String text) { return new RuleException(HttpStatus.BAD_REQUEST,text); }
 
-    // 가입·탈퇴와 같은 팀 행을 잠근 뒤 소속을 다시 확인한다.
+    // 쓰기 요청은 가입·탈퇴와 같은 팀 행을 잠근 뒤 소속을 다시 확인한다.
     private TeamMember membership(long user,boolean lock) {
         var ids=em.createQuery("select m.teamId from TeamMember m where m.userId=:u",Long.class)
                 .setParameter("u",user).getResultList();

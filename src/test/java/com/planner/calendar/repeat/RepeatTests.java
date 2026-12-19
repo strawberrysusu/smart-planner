@@ -204,7 +204,7 @@ class RepeatTests {
     List<Schedule> around(Long u) {
         return schedules.findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(u,today().minusDays(40),today().plusDays(40));
     }
-    // 반복 등록 후 시간이 지나 일부 알림 시각이 지난 상태를 재현한다.
+    // 등록 당시에는 미래였던 알림 중 일부가 이미 지난 상황을 재현한다.
     Long remindedSeries(Long u) {
         Long id=stored(u,today().minusDays(2),null).getId();
         repeat.create(u,id,rule(u,id,today().plusDays(2).toString()));
