@@ -1,11 +1,9 @@
-// 상점에서만 쓰는 그림이에요. 물병과 영양제, 보상 스푼, 책갈피의 아이콘을 SVG로 그려요.
 import type { ReactNode } from 'react'
 import { AccessoryPicture } from './Kokedama'
 import type { ShopItem } from './types'
 export { StorePicture } from './ui/components/StorePicture'
 export { ShelfPicture } from './ui/components/ShelfPicture'
 
-// 물이 담긴 유리 물병과 물방울
 const Water = () => (
   <svg viewBox="-34 -34 68 68" aria-hidden="true">
     <path d="M13-9C27-12 28 12 14 13" fill="none" stroke="#f0b64c" strokeWidth="4.5" strokeLinecap="round" />
@@ -18,7 +16,6 @@ const Water = () => (
   </svg>
 )
 
-// 잎이 그려진 영양제 병
 const Nutrient = () => (
   <svg viewBox="-34 -34 68 68" aria-hidden="true">
     <path d="M-5-30Q0-34 5-30V-21H-5z" fill="#e8745f" />
@@ -33,7 +30,6 @@ const Nutrient = () => (
   </svg>
 )
 
-// 꽃이 그려진 꽃씨 봉투와 물음표. 어떤 꽃이 나올지 모른다는 뜻이에요
 const FlowerSeed = () => (
   <svg viewBox="-34 -34 68 68" aria-hidden="true">
     <path d="M-19-24H19L21 26Q21 29 18 29H-18Q-21 29-21 26z" fill="#f3e2c0" />
@@ -62,7 +58,6 @@ export function ItemPicture({ item }: { item: ShopItem }) {
   return <AccessoryPicture item={item} />
 }
 
-// 보상 스푼
 export const SpoonPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
     <g transform="rotate(45 16 16)">
@@ -74,7 +69,6 @@ export const SpoonPicture = () => (
   </svg>
 )
 
-// 보관함: 뚜껑이 둥근 나무 상자
 export const ChestPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
     <g stroke="#49352d" strokeWidth="1.6" strokeLinejoin="round">
@@ -88,7 +82,6 @@ export const ChestPicture = () => (
 )
 
 
-// 캘린더로 가는 버튼의 아이콘
 export const CalendarPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
     <rect x="4" y="6" width="24" height="22" rx="3.5" fill="#fbf8f2" stroke="#49352d" strokeWidth="1.6" />

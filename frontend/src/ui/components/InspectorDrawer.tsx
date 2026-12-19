@@ -50,7 +50,6 @@ interface InspectorDrawerProps extends PinnedMemoProps {
   onEditEvent: (event: CalendarEvent) => void;
   onDeleteEvent: (eventId: string) => void;
   onManageRepeat?: () => void;
-  /** 내 일정의 완료·완료 취소. 없으면 버튼을 보여 주지 않아요. */
   onToggleComplete?: (event: CalendarEvent) => void;
   completing?: boolean;
   spoonStatus?: SpoonStatus | null;
@@ -291,7 +290,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           )}
         </div>
 
-        {/* 처음 완료할 때만 보상을 줘요. 실제로 받은 개수는 서버가 한도를 보고 정해요. */}
+        {/* 첫 완료에만 보상하며 실제 지급량은 서버가 한도에 따라 정한다. */}
         {editable && onToggleComplete && (
           <div className="flex flex-col gap-1.5 shrink-0">
             <button

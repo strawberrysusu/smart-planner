@@ -34,7 +34,7 @@ export interface CalendarEvent {
   customLabelName?: string;
   customLabelColor?: string;
   colorLabel?: ColorLabelKey;
-  // 완료 여부와, 완료하면 받을 보상 스푼이에요. 아래 spoons(예상 부담)와는 달라요.
+  // 완료 보상은 예상 부담(spoons)과 별개다.
   completed?: boolean;
   spoonReward?: number;
   members?: (MemberId | 'ALL')[];

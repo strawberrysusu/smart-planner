@@ -1,5 +1,3 @@
-/* 일정 도구는 달력 화면 위에 펼쳐지는 드롭다운 패널이다. 트리거 아래에 맞춰 배치하고,
-   좁은 화면에서는 화면 폭에 맞춰 상단 바 아래에 펼친다. 색·글꼴은 index.css의 디자인 토큰을 따른다. */
 .calendar-tools {
   --tools-bg: var(--color-light-surface-container-lowest, #fff);
   --tools-surface: var(--color-light-surface-container-low, #f4f3f3);
@@ -107,7 +105,6 @@
   overflow-y: auto; overscroll-behavior: contain;
 }
 
-/* 일정 선택 */
 .tools-target {
   display: grid; gap: .45rem; flex: none;
   margin: 0 0 1rem; padding: .9rem 1rem;
@@ -123,7 +120,6 @@
 }
 .tools-target small { font-size: .78rem; font-weight: 400; line-height: 1.45; color: var(--tools-muted); }
 
-/* 패널 공통 */
 .tools-body { display: flex; flex-direction: column; gap: 1rem; min-height: 10rem; overflow-wrap: anywhere; }
 .tools-panel { display: flex; flex-direction: column; gap: .9rem; min-width: 0; }
 .calendar-tools :where(p, small, ul, ol, h3, h4, fieldset, legend) { margin-block: 0; }
@@ -168,7 +164,6 @@
   background: var(--tools-error-soft); color: var(--tools-on-error-soft); font-size: .8125rem; line-height: 1.5;
 }
 
-/* 입력 요소 */
 .calendar-tools :where(select, input:not([type="checkbox"]):not([type="radio"]), textarea) {
   max-width: 100%; min-height: 2.4rem; padding: .4rem .7rem;
   border: 1px solid var(--tools-outline); border-radius: .7rem;
@@ -189,10 +184,8 @@
 .calendar-tools :where(label:has(> select), label:has(> input:not([type="checkbox"]):not([type="radio"]))) {
   display: flex; flex-direction: column; gap: .3rem; font-weight: 600;
 }
-/* 일정 선택 상자는 위 기본 라벨 모양 대신 카드처럼 보여 준다. */
 .calendar-tools label.tools-target { display: grid; gap: .45rem; font-weight: 400; }
 
-/* 버튼 */
 .calendar-tools button {
   font-family: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   font-size: .875rem; font-weight: 500; min-height: 2.4rem; padding: .4rem .9rem;
@@ -225,7 +218,6 @@
 .calendar-tools .tools-close:not(:disabled):hover { background: var(--tools-surface-high); color: var(--tools-text); }
 .calendar-tools .tools-close .material-symbols-outlined { font-size: 1.25rem; }
 
-/* 선택 가능한 작은 항목(요일, 팀원 등) */
 .calendar-tools .tools-chip {
   display: inline-flex; align-items: center; gap: .4rem; align-self: flex-start; min-height: 2.4rem;
   padding: .3rem .75rem; border: 1px solid var(--tools-outline); border-radius: 9999px;
@@ -237,7 +229,6 @@
 }
 .calendar-tools .tools-chip:has(input:disabled) { opacity: .6; cursor: default; }
 
-/* 추가 알림 시간 */
 .reminder-times {
   display: flex; flex-direction: column; gap: .45rem; min-width: 0;
   margin: 0; padding: 0; border: 0;
@@ -254,7 +245,6 @@
 .reminder-times label:has(:disabled) { cursor: default; border-style: dashed; }
 .reminder-times label small { margin-inline-start: auto; font-size: .75rem; color: inherit; opacity: .78; white-space: nowrap; }
 
-/* 좁은 화면: 화면 폭에 맞춘 드롭다운 */
 @media (max-width: 47.99rem) {
   .calendar-tools > header { padding: .85rem 1rem .65rem; }
   .calendar-tools > nav { padding-inline: 1rem; }

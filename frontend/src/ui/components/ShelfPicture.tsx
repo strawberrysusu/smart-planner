@@ -1,4 +1,3 @@
-// 진열장으로 가는 버튼의 아이콘: 이끼풀이 놓인 두 칸 선반
 export const ShelfPicture = ({ className }: { className?: string }) => (
   <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
     <g stroke="#49352d" strokeWidth="1.4" strokeLinejoin="round">
