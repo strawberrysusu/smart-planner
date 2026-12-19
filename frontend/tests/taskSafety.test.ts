@@ -309,3 +309,48 @@ test('B2 재연결 조회가 늦게 도착해도 성공한 변경을 되돌리�
   await release()
   assert.equal(value.tasks[0].starred, true)
 })
+
+test('계정 전환으로 무효가 된 수정은 새 계정의 할 일을 조회하지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  setCurrentUserId(2)
+  await release()
+  assert.deepEqual(log, ['GET /api/tasks', 'PUT /api/tasks/a'])
+})
+
+test('목록을 지운 뒤 도착한 생성 응답이 할 일을 되살리지 않는다', async () => {
+  db = { lists: [list, { ...list, id: 'other' }], tasks: [] }
+  await open()
+  globalThis.fetch = async (input, init) => {
+    const response = await server(input, init)
+    if (init?.method === 'POST') await new Promise<void>(done => waiting.push(done))
+    return response
+  }
+  await run(() => value.handleQuickAddTask('work', '지울 일'))
+  await run(() => value.handleDeleteList('work'))
+  await release()
+  assert.equal(db.tasks.length, 0)
+  assert.equal(value.tasks.length, 0)
+  assert.equal(saved.tasks.length, 0)
+})
+
+for (const removed of ['work', 'other']) {
+  test(`할 일 이동 응답보다 ${removed === 'work' ? '출발' : '도착'} 목록 삭제가 먼저 도착해도 서버와 일치한다`, async () => {
+    db = { lists: [list, { ...list, id: 'other' }], tasks: [task('a')] }
+    await open()
+    globalThis.fetch = async (input, init) => {
+      const response = await server(input, init)
+      if (init?.method === 'PUT') await new Promise<void>(done => waiting.push(done))
+      return response
+    }
+    await edit({ listId: 'other' })
+    await run(() => value.handleDeleteList(removed))
+    await release()
+    const expected = removed === 'work' ? ['other'] : []
+    assert.deepEqual(db.tasks.map(t => t.listId), expected)
+    assert.deepEqual(value.tasks.map((t: TaskItem) => t.listId), expected)
+    assert.deepEqual(saved.tasks.map(t => t.listId), expected)
+  })
+}

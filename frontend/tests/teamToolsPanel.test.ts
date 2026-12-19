@@ -47,3 +47,39 @@ test('주최자는 보낸 초대를 취소할 수 있다',async()=>{
   await render(8);assert.match(doc.body.textContent,/영희/);await click('초대 취소')
   assert.ok(routes.includes('/schedules/8/invites/7'));assert.equal(doc.querySelector('.collab-guests'),null);assert.equal(changed,1)
 })
+
+test('답장 중 계정이 바뀌면 새 계정으로 초대 목록을 다시 조회하지 않는다', async () => {
+  const { setCurrentUserId } = await server.ssrLoadModule('/src/api.ts')
+  setCurrentUserId(1)
+  try {
+    respond = url => {
+      if (url === '/inbox/42') { setCurrentUserId(2); return {} }
+      if (url === '/inbox') return [{ id: 42, host: '민수', date: '2026-12-12', start: '12:00', end: null, endDate: null, reply: 'PENDING' }]
+      return []
+    }
+    await render(null)
+    await click('참석')
+    assert.equal(routes.filter(path => path === '/inbox').length, 1)
+    assert.equal(changed, 0)
+  } finally {
+    setCurrentUserId(null)
+  }
+})
+
+test('시간이 바뀐 초대에 답장하면 지금 시간을 다시 보여 준다', async () => {
+  let start = '12:00'
+  globalThis.fetch = async path => {
+    if (String(path).endsWith('/inbox/42')) {
+      start = '15:00'
+      return new Response(null, { status: 409 })
+    }
+    if (String(path).endsWith('/inbox')) return Response.json([
+      { id: 42, host: '민수', date: '2026-12-12', start, end: null, endDate: null, reply: 'PENDING' },
+    ])
+    return Response.json([])
+  }
+  await render(null)
+  await click('참석')
+  assert.match(doc.body.textContent, /15:00/)
+  assert.equal(changed, 0)
+})

@@ -126,6 +126,8 @@ public class TaskService {
     @Transactional
     public void deleteList(Long userId, String clientKey) {
         checkKey(clientKey);
+        // 생성·이동과 같은 회원 잠금을 잡아, 삭제된 목록에 할 일만 남지 않게 한다.
+        users.findByIdForUpdate(userId).orElseThrow();
         TaskList list = taskListRepository.findByUserIdAndClientKey(userId, clientKey).orElseThrow(
                 () -> new TaskRuleException(HttpStatus.NOT_FOUND, "목록을 찾을 수 없습니다."));
         notificationRepository.deleteByUserAndTaskList(userId, clientKey);
@@ -137,6 +139,7 @@ public class TaskService {
 
     @Transactional
     public CreatedTask createTask(Long userId, TaskRequest request) {
+        users.findByIdForUpdate(userId).orElseThrow();
         Fields fields = fieldsOf(userId, request, null);
         String clientKey = request.id() == null || request.id().isBlank() ? newKey("task") : request.id().strip();
         checkKey(clientKey);
@@ -233,7 +236,7 @@ public class TaskService {
         if (archivedAt == null) {
             // 마감이 지난 할 일을 복원한 직후 다시 자동 보관되지 않도록 restored를 유지한다.
             archiveReason = "restored".equals(archiveReason) ? archiveReason : null;
-        } else if (!ARCHIVE_REASONS.contains(archiveReason)) {
+        } else if (archiveReason == null || !ARCHIVE_REASONS.contains(archiveReason)) {
             throw new TaskRuleException(HttpStatus.BAD_REQUEST, "보관 까닭을 다시 골라 주세요.");
         }
         return new Fields(listKey, title, notes, dueDate, layer, spoons,
