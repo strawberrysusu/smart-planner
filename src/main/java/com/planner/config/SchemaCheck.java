@@ -34,7 +34,7 @@ import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCusto
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-// ddl-auto=update는 표·키 생성에 실패해도(예: 중복 값) 서버가 켜지고 로그가 없을 수 있어 직접 확인한다.
+// Hibernate validate가 확인하지 않는 색인과 중복 금지 키도 검사한다.
 @Component
 public class SchemaCheck implements HibernatePropertiesCustomizer {
 
