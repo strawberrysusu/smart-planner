@@ -125,6 +125,7 @@ class ApiErrorContractTests {
         }
         var response = mvc.perform(get("/api/calendar/ical").session(session))
                 .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"))
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(content().json("""
                         {"code":"TOO_MANY_REQUESTS","message":"내보내기 요청이 너무 많습니다. 1분 뒤에 다시 시도해 주세요."}

@@ -1,15 +1,12 @@
 package com.planner.notification;
 
 import com.planner.auth.LoginSession;
-import com.planner.auth.MessageResponse;
-import com.planner.calendar.CalendarRuleException;
 import jakarta.servlet.http.HttpServletRequest;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/schedules/{id}/extra-reminders")
-class ExtraReminderController {
+public class ExtraReminderController {
     private final ExtraReminderSettings settings;
     ExtraReminderController(ExtraReminderSettings settings) { this.settings = settings; }
 
@@ -26,10 +23,5 @@ class ExtraReminderController {
     @DeleteMapping("/{minutes}")
     ExtraReminderSettings.Settings remove(@PathVariable Long id, @PathVariable int minutes, HttpServletRequest request) {
         return settings.set(LoginSession.getUserId(request), id, minutes, false);
-    }
-
-    @ExceptionHandler(CalendarRuleException.class)
-    ResponseEntity<MessageResponse> rule(CalendarRuleException e) {
-        return ResponseEntity.status(e.getStatus()).body(new MessageResponse(e.getMessage()));
     }
 }

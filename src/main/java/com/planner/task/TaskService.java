@@ -19,6 +19,7 @@ import com.planner.activity.ActivityCategory;
 import com.planner.activity.ActivityService;
 import com.planner.calendar.DateTexts;
 import com.planner.common.Letters;
+import com.planner.common.RuleException;
 import com.planner.notification.NotificationRepository;
 import com.planner.user.UserRepository;
 import com.planner.task.TaskResponses.Subtask;
@@ -68,7 +69,7 @@ public class TaskService {
         int pageNumber = page == null ? 0 : page;
         int pageSize = size == null ? DEFAULT_PAGE_SIZE : size;
         if (paginated && (pageNumber < 0 || pageSize < 1 || pageSize > MAX_PAGE_SIZE)) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST,
+            throw new RuleException(HttpStatus.BAD_REQUEST,
                     "페이지는 0 이상, 페이지 크기는 1~" + MAX_PAGE_SIZE + " 사이여야 합니다.");
         }
         List<TaskListResponse> lists = new ArrayList<>();
@@ -100,7 +101,7 @@ public class TaskService {
     @Transactional
     public CreatedList createList(Long userId, TaskListRequest request) {
         if (request == null) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "목록 내용을 다시 보내 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "목록 내용을 다시 보내 주세요.");
         }
         String clientKey = request.id() == null || request.id().isBlank() ? newKey("list") : request.id().strip();
         checkKey(clientKey);
@@ -109,13 +110,13 @@ public class TaskService {
             return new CreatedList(listOf(earlier), false);
         }
         if (taskListRepository.countByUserId(userId) >= TaskList.MAX_PER_USER) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST,
+            throw new RuleException(HttpStatus.BAD_REQUEST,
                     "할 일 목록은 " + TaskList.MAX_PER_USER + "개까지 만들 수 있어요.");
         }
         String title = cleanTitle(request.title(), TaskList.TITLE_MAX, "목록 이름");
         String color = request.color() == null ? "primary" : request.color().strip();
         if (!COLORS.contains(color)) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "목록 색을 다시 골라 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "목록 색을 다시 골라 주세요.");
         }
         TaskList saved = taskListRepository.save(new TaskList(userId, clientKey, title, color));
         activity.record(userId, ActivityCategory.TASK, ActivityAction.CREATED, saved.getClientKey(),
@@ -127,7 +128,7 @@ public class TaskService {
     public void deleteList(Long userId, String clientKey) {
         checkKey(clientKey);
         TaskList list = taskListRepository.findByUserIdAndClientKey(userId, clientKey).orElseThrow(
-                () -> new TaskRuleException(HttpStatus.NOT_FOUND, "목록을 찾을 수 없습니다."));
+                () -> new RuleException(HttpStatus.NOT_FOUND, "목록을 찾을 수 없습니다."));
         notificationRepository.deleteByUserAndTaskList(userId, clientKey);
         taskRepository.deleteByUserIdAndListKey(userId, clientKey);
         taskListRepository.deleteByUserIdAndClientKey(userId, clientKey);
@@ -145,7 +146,7 @@ public class TaskService {
             return new CreatedTask(itemOf(earlier), false);
         }
         if (taskRepository.countByUserId(userId) >= Task.MAX_PER_USER) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST,
+            throw new RuleException(HttpStatus.BAD_REQUEST,
                     "할 일은 모두 " + Task.MAX_PER_USER + "개까지 저장할 수 있어요. 지난 할 일을 지운 뒤 넣어 주세요.");
         }
         long createdAt = request.createdAt() == null || request.createdAt() <= 0 ? System.currentTimeMillis()
@@ -183,12 +184,12 @@ public class TaskService {
         checkKey(clientKey);
         users.findByIdForUpdate(userId).orElseThrow();
         Task task = taskRepository.findForUpdate(userId, clientKey)
-                .orElseThrow(() -> new TaskRuleException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다."));
+                .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없습니다."));
         if (revision == null) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
         }
         if (task.getRevision() != revision) {
-            throw new TaskRuleException(HttpStatus.CONFLICT,
+            throw new RuleException(HttpStatus.CONFLICT,
                     "다른 곳에서 할 일이 변경되었습니다. 새로고침한 뒤 다시 해 주세요.");
         }
         return task;
@@ -206,27 +207,27 @@ public class TaskService {
 
     private Fields fieldsOf(Long userId, TaskRequest request, LocalDate storedDue) {
         if (request == null) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "할 일 내용을 다시 보내 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "할 일 내용을 다시 보내 주세요.");
         }
         String listKey = request.listId() == null ? "" : request.listId().strip();
         checkKey(listKey);
         if (taskListRepository.findByUserIdAndClientKey(userId, listKey).isEmpty()) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "할 일 목록을 다시 골라 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "할 일 목록을 다시 골라 주세요.");
         }
         String title = cleanTitle(request.title(), Task.TITLE_MAX, "할 일 제목");
         String notes = request.notes() == null ? "" : Letters.clean(request.notes());
         if (Letters.count(notes) > Task.NOTES_MAX) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST,
+            throw new RuleException(HttpStatus.BAD_REQUEST,
                     "할 일 메모는 " + Task.NOTES_MAX + "자 이하여야 합니다.");
         }
         LocalDate dueDate = dueDateOf(request.dueDate(), storedDue);
         String layer = request.layer() == null || request.layer().isBlank() ? "focus" : request.layer().strip();
         if (!LAYERS.contains(layer)) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "할 일 종류를 다시 골라 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "할 일 종류를 다시 골라 주세요.");
         }
         double spoons = request.spoons() == null ? 1.0 : request.spoons();
         if (!Double.isFinite(spoons) || spoons < -10 || spoons > 20) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "스푼 수를 다시 적어 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "스푼 수를 다시 적어 주세요.");
         }
         Long archivedAt = request.archivedAt() == null || request.archivedAt() <= 0 ? null : request.archivedAt();
         String archiveReason = request.archiveReason() == null ? null : request.archiveReason().strip();
@@ -234,7 +235,7 @@ public class TaskService {
             // 마감이 지난 할 일을 복원한 직후 다시 자동 보관되지 않도록 restored를 유지한다.
             archiveReason = "restored".equals(archiveReason) ? archiveReason : null;
         } else if (!ARCHIVE_REASONS.contains(archiveReason)) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "보관 까닭을 다시 골라 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "보관 까닭을 다시 골라 주세요.");
         }
         return new Fields(listKey, title, notes, dueDate, layer, spoons,
                 Boolean.TRUE.equals(request.completed()), Boolean.TRUE.equals(request.starred()),
@@ -251,7 +252,7 @@ public class TaskService {
         }
         LocalDate date = DateTexts.parseDate(text.strip());
         if (date == null) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "마감일이 올바르지 않습니다.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "마감일이 올바르지 않습니다.");
         }
         return date;
     }
@@ -260,7 +261,7 @@ public class TaskService {
         List<Subtask> clean = new ArrayList<>();
         if (subtasks != null) {
             if (subtasks.size() > Task.SUBTASKS_MAX) {
-                throw new TaskRuleException(HttpStatus.BAD_REQUEST,
+                throw new RuleException(HttpStatus.BAD_REQUEST,
                         "하위 할 일은 " + Task.SUBTASKS_MAX + "개까지 넣을 수 있어요.");
             }
             for (Subtask subtask : subtasks) {
@@ -269,7 +270,7 @@ public class TaskService {
                 }
                 String title = Letters.clean(subtask.title());
                 if (Letters.count(title) > Task.SUBTASK_TITLE_MAX) {
-                    throw new TaskRuleException(HttpStatus.BAD_REQUEST,
+                    throw new RuleException(HttpStatus.BAD_REQUEST,
                             "하위 할 일은 " + Task.SUBTASK_TITLE_MAX + "자 이하여야 합니다.");
                 }
                 String id = subtask.id() == null || subtask.id().isBlank() ? newKey("st") : subtask.id().strip();
@@ -298,18 +299,18 @@ public class TaskService {
 
     private String cleanTitle(String raw, int max, String label) {
         if (raw == null || !Letters.hasVisible(Letters.clean(raw))) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, label + "을 입력해 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, label + "을 입력해 주세요.");
         }
         String title = Letters.clean(raw);
         if (Letters.count(title) > max) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, label + "은 " + max + "자 이하여야 합니다.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, label + "은 " + max + "자 이하여야 합니다.");
         }
         return title;
     }
 
     private void checkKey(String key) {
         if (key == null || key.length() > Task.KEY_MAX || !key.matches(KEY_PATTERN)) {
-            throw new TaskRuleException(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
         }
     }
 
