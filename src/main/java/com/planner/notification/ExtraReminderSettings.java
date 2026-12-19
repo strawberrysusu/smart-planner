@@ -2,6 +2,7 @@ package com.planner.notification;
 
 import com.planner.calendar.CalendarRuleException;
 import com.planner.calendar.Schedule;
+import com.planner.calendar.ScheduleRepeated;
 import com.planner.calendar.ScheduleRepository;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -49,6 +50,17 @@ class ExtraReminderSettings {
                 }
             }
         });
+    }
+
+    @org.springframework.context.event.EventListener
+    public void repeated(ScheduleRepeated event) {
+        Schedule copy = event.copy();
+        LocalDateTime now = LocalDateTime.now(clock);
+        for (ExtraReminder source : extras.findByScheduleIdOrderByMinutesDesc(event.sourceId())) {
+            ExtraReminder rule = new ExtraReminder(copy, source.getMinutes());
+            if (!copy.getStartAt().minusMinutes(source.getMinutes()).isAfter(now)) rule.skip(copy);
+            extras.save(rule);
+        }
     }
 
     // Each request changes a single offset. Two tabs adding different offsets do not overwrite each other.

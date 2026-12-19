@@ -86,6 +86,12 @@ public class CollabService {
         if(!enabled) marker.ifPresent(em::remove);
     }
 
+    @org.springframework.context.event.EventListener
+    public void repeated(com.planner.calendar.ScheduleRepeated event) {
+        if(em.createQuery("select count(a) from AwayMarker a where a.schedule.id=:id",Long.class)
+                .setParameter("id",event.sourceId()).getSingleResult()>0) em.persist(new AwayMarker(event.copy()));
+    }
+
     public void invite(long user,long id,List<Long> users) {
         checkSelection(users,user);
         var me=membership(user,true);

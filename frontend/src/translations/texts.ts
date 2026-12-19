@@ -759,10 +759,15 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '내 일정을 읽지 못했습니다.': ['Couldn\'t read your events.', '自分の予定を読み込めませんでした。'],
   '내보낼 내 일정이 없습니다.': ['You have no events to export.', '書き出す予定がありません。'],
-  '이 파일은 한 번에 가져올 수 있는 한도를 초과합니다. 다시 가져올 때 파일을 나누세요.': [
-    'This file exceeds the limit for a single import. Split it before importing it again.',
-    'このファイルは一度に取り込める上限を超えています。再度取り込むときはファイルを分けてください。',
+  '건너뛴 것 중 {0}건은 휴지통에 있습니다. 필요하면 휴지통에서 복원하세요.': [
+    '{0} of the skipped {0|event is|events are} in the trash. Restore from the trash if needed.',
+    'スキップしたうち{0}件はごみ箱にあります。必要な場合はごみ箱から復元してください。',
   ],
+  '일정 {0}건을 가져오기 한도에 맞춰 파일 {1}개로 나눴습니다. 아래에서 하나씩 내려받으세요.': [
+    'Split {0} {0|event|events} into {1} {1|file|files} to fit the import limit. Download each one below.',
+    '予定{0}件を取り込み上限に合わせて{1}個のファイルに分けました。下から1つずつダウンロードしてください。',
+  ],
+  '{0} 내려받기 ({1}건)': ['Download {0} ({1} {1|event|events})', '{0} をダウンロード（{1}件）'],
   '{0}건의 .ics 다운로드를 요청했습니다.{1}': [
     'Requested an .ics download of {0} {0|event|events}.{1}',
     '{0}件の .ics ダウンロードを開始しました。{1}',
@@ -832,9 +837,9 @@ export const TEXTS: Record<string, Translation> = {
     'Up to 100 occurrences within 366 days, including the original. The original is kept, and months without that date are skipped.',
     '元の予定を含めて最大100回、366日以内です。元の予定はそのまま残り、毎月の場合、該当日がない月はスキップします。',
   ],
-  '기간·기본 알림·공개 범위·상세 정보와 색상을 복사합니다. 추가 알림과 참석자 초대는 각 회차에서 따로 설정하세요.': [
-    'Duration, default reminder, visibility, details, and color are copied. Set additional reminders and invitations for each occurrence separately.',
-    '期間・基本の通知・公開範囲・詳細情報・色をコピーします。追加の通知と参加者の招待は、各回で個別に設定してください。',
+  '기간·기본 알림·추가 알림·부재중 표시·공개 범위·상세 정보와 색상을 복사합니다. 참석자 초대는 각 회차에서 따로 설정하세요.': [
+    'Duration, default and additional reminders, away status, visibility, details, and color are copied. Set invitations for each occurrence separately.',
+    '期間・基本の通知と追加の通知・不在の表示・公開範囲・詳細情報・色をコピーします。参加者の招待は各回で個別に設定してください。',
   ],
   '반복 회차 관리': ['Manage occurrences', '繰り返しの回を管理'],
   '{0} {1} · 최초 종료일 {2} · 남은 일정 {3}건': [

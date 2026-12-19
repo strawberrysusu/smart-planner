@@ -66,7 +66,9 @@ class OccurrenceEditService {
             updates.sort(delta > 0 ? byDate.reversed() : byDate);
         }
         for (Update update : updates) {
-            var saved = calendar.updateSchedule(owner, update.id(), update.revision(), update.input());
+            var saved = edit.scope() == Scope.THIS
+                    ? calendar.updateSchedule(owner, update.id(), update.revision(), update.input())
+                    : calendar.updateInSeries(owner, update.id(), update.revision(), update.input());
             if (edit.occurrenceLabel() != null) {
                 saved.setOccurrenceLabel(label);
                 calendar.fixReward(owner, saved);

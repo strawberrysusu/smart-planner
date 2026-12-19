@@ -104,6 +104,11 @@ public class Schedule {
         this.spoonReward = spoonReward;
     }
 
+    // 이미 지난 알림은 보낸 것으로 표시해서 뒤늦게 울리지 않게 한다
+    public void skipReminder(LocalDateTime now) {
+        this.remindedAt = now;
+    }
+
     // 완료하거나(now) 완료를 취소한다(null)
     public void changeCompleted(LocalDateTime now) {
         this.completedAt = now;

@@ -75,4 +75,15 @@ class IcalApiTests {
         load(a,row("rate")).andExpect(status().isTooManyRequests());
         assertThat(schedules.countByUserId(owner(a))).isZero();
     }
+
+    @Test void trashedEventDoesNotFailTheWholeImport() throws Exception {
+        var a=account("trash");
+        load(a,row("gone")).andExpect(status().isOk());
+        var s=schedules.findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(owner(a),java.time.LocalDate.of(2026,12,1),java.time.LocalDate.of(2026,12,2)).get(0);
+        mvc.perform(delete("/api/schedules/"+s.getId()).session(a).header(TestAccounts.HEADER,"fetch").param("revision","0"))
+                .andExpect(status().is2xxSuccessful());
+        load(a,row("gone"),row("fresh")).andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1))
+                .andExpect(jsonPath("$.skipped").value(1)).andExpect(jsonPath("$.trashed").value(1));
+        assertThat(schedules.countByUserId(owner(a))).isEqualTo(1);
+    }
 }

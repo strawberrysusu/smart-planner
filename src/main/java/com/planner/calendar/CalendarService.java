@@ -336,7 +336,11 @@ public class CalendarService {
                     "같은 날짜와 시간에 같은 제목의 일정이 이미 있어요. 색상은 기존 일정의 편집에서 바꿔 주세요.",
                     "DUPLICATE_SCHEDULE");
         }
-        checkReminderNotPast(Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes()));
+        LocalDateTime remindAt = Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes());
+        // 반복의 추가 회차는 과거일 수 있다. 막지 않고, 지난 알림만 보내지 않는다.
+        if (recordActivity) {
+            checkReminderNotPast(remindAt);
+        }
         checkRoomOn(userId, input.date());
         if (scheduleRepository.countByUserId(userId) >= Schedule.MAX_PER_USER) {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
@@ -347,6 +351,10 @@ public class CalendarService {
         fresh.applyDetails(input.details());
         applyLabel(userId, fresh, input.occurrenceLabel());
         fixReward(userId, fresh);
+        LocalDateTime now = LocalDateTime.now(clock);
+        if (!recordActivity && remindAt != null && remindAt.isBefore(now)) {
+            fresh.skipReminder(now);
+        }
         Schedule saved = scheduleRepository.save(fresh);
         if (recordActivity) {
             activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.CREATED, saved.getId(),
@@ -361,6 +369,16 @@ public class CalendarService {
 
     @Transactional
     public Schedule updateSchedule(Long userId, Long id, long revision, ScheduleInput input) {
+        return update(userId, id, revision, input, false);
+    }
+
+    // 반복의 '전체'·'이번부터' 변경용. 이미 지난 회차는 지난 알림 때문에 전체를 막지 않는다.
+    @Transactional
+    public Schedule updateInSeries(Long userId, Long id, long revision, ScheduleInput input) {
+        return update(userId, id, revision, input, true);
+    }
+
+    private Schedule update(Long userId, Long id, long revision, ScheduleInput input, boolean inSeries) {
         lockUser(userId);
         Schedule schedule = lockMySchedule(userId, id, revision);
         LocalDate endDate = input.endDate();
@@ -370,8 +388,17 @@ public class CalendarService {
             endDate = input.date().plusDays(span);
         }
         checkPeriod(input, endDate);
+        LocalDateTime now = LocalDateTime.now(clock);
+        boolean skipReminder = false;
         if (schedule.wouldRearm(input.date(), input.startTime(), input.remindMinutes())) {
-            checkReminderNotPast(Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes()));
+            LocalDateTime remindAt = Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes());
+            boolean alreadyPast = schedule.getStartAt().isBefore(now)
+                    || schedule.getRemindAt() != null && schedule.getRemindAt().isBefore(now);
+            if (inSeries && alreadyPast && remindAt.isBefore(now)) {
+                skipReminder = true;
+            } else {
+                checkReminderNotPast(remindAt);
+            }
         }
         if (!input.date().equals(schedule.getScheduleDate())) {
             checkRoomOn(userId, input.date());
@@ -380,6 +407,9 @@ public class CalendarService {
         applyLabel(userId, schedule, input.occurrenceLabel());
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
+        if (skipReminder) {
+            schedule.skipReminder(now);
+        }
         fixReward(userId, schedule);
         activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.UPDATED, schedule.getId(),
                 scheduleSummary("수정했어요", schedule));
