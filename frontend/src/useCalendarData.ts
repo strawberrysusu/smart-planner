@@ -78,22 +78,26 @@ export function useCalendarData({
     timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [gridDates, month, timeZone])
   const adjacentMonth = edge?.month
   const edgeKey = [scope, team?.id, month, adjacentMonth, reloadKey, teamReloadKey, onlineRetryKey].join(':')
-  const [accepted, setAccepted] = useState<{ month: string; rows: Meeting[] }>()
+  const [accepted, setAccepted] = useState<{ team: Team; month: string; rows: Meeting[] }>()
   const personal = useMemo(() => {
     if (personalMonth?.month !== month) return null
     const mine = edge && neighbor?.key === edgeKey && neighbor.mine
       ? withPersonalEdge(personalMonth, neighbor.mine, edge) : personalMonth
-    return team && accepted?.month === month && accepted.rows.length ? { ...mine, meetings: accepted.rows } : mine
+    return team && accepted?.team === team && accepted.month === month && accepted.rows.length ? { ...mine, meetings: accepted.rows } : mine
   }, [personalMonth, month, neighbor, edge, edgeKey, accepted, team])
 
   // 수락한 모임. 초대 취소나 시간 변경이 반영되도록 달력과 같은 주기로 다시 읽는다.
   useEffect(() => {
     if (scope !== 'personal' || !team) return
+    const currentTeam = team
     let active = true
+    let busy = false
     async function load() {
-      if (document.hidden) return
+      if (busy || document.hidden) return
+      busy = true
       const result = await api<Meeting[]>('GET', `/api/calendar/collab/meetings?month=${month}`, undefined, { background: true })
-      if (active && result.ok && Array.isArray(result.data)) setAccepted({ month, rows: result.data })
+      busy = false
+      if (active && result.ok && Array.isArray(result.data)) setAccepted({ team: currentTeam, month, rows: result.data })
     }
     void load()
     const refresh = () => { void load() }

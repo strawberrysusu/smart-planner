@@ -51,3 +51,31 @@ test('수락한 모임은 고칠 수 없는 일정으로 내 달력에 보이고
   assert.deepEqual([meeting.id, meeting.title, meeting.startTime, meeting.endTime, meeting.spoons],
     ['t-meeting-42', '민수님의 모임', '12:00', '13:00', 0])
 })
+
+test('팀 전환 뒤 새 모임 조회가 실패해도 이전 팀 모임은 보이지 않는다', async () => {
+  const { useCalendarData } = await server.ssrLoadModule('/src/useCalendarData.ts')
+  const root = createRoot(win.document.body.appendChild(win.document.createElement('div')) as unknown as Element)
+  let teamId = 1
+  globalThis.fetch = async path => {
+    if (path === '/api/teams/me') return Response.json({ team: { id: teamId } })
+    if (String(path).includes('/collab/meetings')) return teamId === 1
+      ? Response.json([{ id: 42 }]) : new Response(null, { status: 503 })
+    return Response.json({ month: '2026-12', schedules: [], labels: [], dayLabels: [] })
+  }
+  function Calendar() {
+    const { personal } = useCalendarData({
+      scope: 'personal', month: '2026-12', gridDates: null, timeZone: 'Asia/Seoul',
+      teamReloadKey: teamId, reloadTeam: noop, onlineRetryKey: 0, showToast: noop,
+    })
+    return String(personal?.meetings?.length ?? 0)
+  }
+  try {
+    await act(async () => root.render(createElement(Calendar)))
+    assert.equal(win.document.body.lastElementChild?.textContent, '1')
+    teamId++
+    await act(async () => root.render(createElement(Calendar)))
+    assert.equal(win.document.body.lastElementChild?.textContent, '0')
+  } finally {
+    await act(async () => root.unmount())
+  }
+})

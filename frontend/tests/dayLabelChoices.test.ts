@@ -41,3 +41,11 @@ test('기타 이름·색 수정, 일반 라벨로 교체, 해제 모두 화면�
   assert.deepEqual(dayLabelChange(date, old, 3).body, { labelId: 3, previousLabelId: -1, previousCustomRevision: 'version-1' })
   assert.deepEqual(dayLabelChange(date, old, null), { method: 'DELETE', path: `/api/day-labels/${date}?labelId=-1&previousCustomRevision=version-1` })
 })
+
+test('기존 기타의 이름을 바꿔도 직접 입력은 별도 번호로 남는다', () => {
+  const renamed = { id: 42, name: '외출', color: 'blue' }
+  const choices = calendarLabels({ labels: [renamed], dayLabels: [{ date, labelId: -1, ...other }] })
+  assert.deepEqual(choices.labels.map(label => label.id), [42, -1])
+  assert.deepEqual(choices.dayLabels, [{ date, labelId: -1, ...other }])
+  assert.equal(dayLabelChange(date, undefined, -1, other).body?.labelId, -1)
+})
