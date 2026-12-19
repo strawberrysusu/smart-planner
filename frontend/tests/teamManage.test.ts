@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, test } from 'node:test'
+import { Window, type HTMLElement } from 'happy-dom'
+import { act, createElement } from 'react'
+import { createServer } from 'vite'
+
+const win = new Window({ url: 'http://localhost/team' })
+const doc = win.document
+const originalFetch = globalThis.fetch
+Object.assign(globalThis, {
+  window: win, document: doc, localStorage: win.localStorage, React: await import('react'), IS_REACT_ACT_ENVIRONMENT: true,
+})
+const { createRoot } = await import('react-dom/client')
+const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
+const { default: TeamPage } = await vite.ssrLoadModule('/src/TeamPage.tsx')
+let root: ReturnType<typeof createRoot>
+let posts: { path: string; body: unknown }[] = []
+
+const members = [{ id: 1, nickname: '첫째' }, { id: 2, nickname: '둘째' }]
+const find = (selector: string, text = '') => {
+  const el = [...doc.querySelectorAll<HTMLElement>(selector)].find((n) => n.textContent.includes(text))
+  assert.ok(el, selector + text)
+  return el
+}
+const click = (el: HTMLElement) => act(async () => el.click())
+
+async function open(meId: number) {
+  posts = []
+  let team = { id: 5, name: '예시팀', inviteCode: 'AAAAAA', members }
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input), win.location.href)
+    if (init?.method === 'POST') {
+      posts.push({ path: url.pathname, body: JSON.parse(String(init.body)) })
+      team = url.pathname === '/api/teams/invite-code'
+        ? { ...team, inviteCode: 'BBBBBB' }
+        : { ...team, members: members.slice(0, 1) }
+      return Response.json({ team })
+    }
+    if (url.pathname === '/api/teams/me') return Response.json({ team })
+    if (url.pathname === '/api/teams/calendar') {
+      return Response.json({ teamId: 5, teamName: '예시팀', month: url.searchParams.get('month'), members: team.members.map((m) => (
+        { userId: m.id, nickname: m.nickname, labels: [], dayLabels: [], schedules: [] })) })
+    }
+    return new Response(null, { status: 404 })
+  }
+  root = createRoot(doc.body.appendChild(doc.createElement('div')))
+  await act(async () => root.render(createElement(TeamPage, { meId, onAddEvent() {} })))
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+  await click(find('[data-team-info-toggle]'))
+}
+afterEach(async () => {
+  await act(async () => root.unmount())
+  globalThis.fetch = originalFetch
+  doc.body.replaceChildren()
+})
+after(async () => { await vite.close(); await win.happyDOM.close() })
+
+const confirm = (label: string) => click(find('[role="dialog"] button, [role="alertdialog"] button', label))
+
+test('방장은 초대 코드를 새로 만들고 팀원을 내보낸다', async () => {
+  await open(1)
+  await click(find('button', '새 코드 만들기'))
+  await confirm('새 코드 만들기')
+  assert.ok(doc.body.textContent.includes('BBBBBB'))
+  assert.deepEqual(posts, [{ path: '/api/teams/invite-code', body: { teamId: 5 } }])
+})
+
+test('방장이 확인한 팀원만 내보낸다', async () => {
+  await open(1)
+  await click(find('button[aria-label="둘째 내보내기"]'))
+  assert.deepEqual(posts, [])
+  await confirm('내보내기')
+  assert.deepEqual(posts, [{ path: '/api/teams/members/remove', body: { teamId: 5, userId: 2 } }])
+  assert.equal(doc.querySelector('button[aria-label="둘째 내보내기"]'), null)
+})
+
+test('방장이 아니면 내보내기와 새 코드 버튼이 없다', async () => {
+  await open(2)
+  assert.ok(doc.body.textContent.includes('방장'))
+  assert.equal(doc.querySelector('button[aria-label$="내보내기"]'), null)
+  assert.ok(![...doc.querySelectorAll('button')].some((button) => button.textContent.includes('새 코드 만들기')))
+})

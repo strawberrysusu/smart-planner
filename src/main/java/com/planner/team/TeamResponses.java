@@ -38,4 +38,10 @@ public final class TeamResponses {
     public record LeaveTeamRequest(Long teamId) {
     }
 
+    public record RemoveMemberRequest(Long teamId, Long userId) {
+    }
+
+    public record RenewInviteCodeRequest(Long teamId) {
+    }
+
 }

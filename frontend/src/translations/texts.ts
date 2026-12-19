@@ -636,6 +636,18 @@ export const TEXTS: Record<string, Translation> = {
   '팀 정보가 바뀌었어요.': ['Team information has changed.', 'チーム情報が変わりました。'],
   '팀': ['Team', 'チーム'],
   '팀 정보를 다시 받아 오지 못했어요. {0}': ['Couldn\'t reload the team information. {0}', 'チーム情報を再取得できませんでした。{0}'],
+  '방장': ['Owner', 'リーダー'],
+  '내보내기': ['Remove', '外す'],
+  '{0} 내보내기': ['Remove {0}', '{0}を外す'],
+  '{0}님을 팀에서 내보낼까요? 다시 못 들어오게 하려면 초대 코드도 새로 만들어 주세요.': [
+    'Remove {0} from the team? To stop them from rejoining, also create a new invite code.',
+    '{0}さんをチームから外しますか？再参加を防ぐには、招待コードも作り直してください。',
+  ],
+  '새 코드 만들기': ['New invite code', '新しいコードを作る'],
+  '초대 코드를 새로 만들까요? 지금 코드로는 더 들어올 수 없어요.': [
+    'Create a new invite code? The current code will stop working.',
+    '招待コードを作り直しますか？今のコードでは参加できなくなります。',
+  ],
   '팀에서 나가기': ['Leave team', 'チームを抜ける'],
   '팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.': [
     'Teammates can see your labels and events (title and time). To hide an event, set it to "Only me" in your calendar.',

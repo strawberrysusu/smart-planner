@@ -165,6 +165,38 @@ function TeamPage({
     setTeam((prev) => (prev ? { ...prev, members } : prev))
   }, [])
 
+  async function toggleInfo() {
+    setInfoOpen(!infoOpen)
+    setError('')
+    if (infoOpen) {
+      return
+    }
+    const mine = teamSeq.current
+    const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
+    const next = result.ok ? result.data?.team : null
+    if (mine === teamSeq.current && next) {
+      setTeam((prev) => (prev && prev.id === next.id ? next : prev))
+    }
+  }
+
+  async function manage(path: string, body: { teamId: number; userId?: number }, message: string, confirmLabel: string) {
+    const confirmed = await confirmDialog({ message, confirmLabel, cancelLabel: tr('취소'), danger: true })
+    if (!confirmed) {
+      return
+    }
+    setBusy(true)
+    setError('')
+    const result = await api<{ team: Team }>('POST', path, body)
+    setBusy(false)
+    if (result.ok && result.data !== null) {
+      applyTeam(result.data.team)
+    } else if (result.status === 409 && result.code !== ACCOUNT_CHANGED) {
+      teamChanged(tr('팀 정보가 바뀌었어요.'))
+    } else {
+      setError(result.message)
+    }
+  }
+
   async function leave(teamId: number) {
     const confirmed = await confirmDialog({
       message: tr('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.'),
@@ -232,6 +264,10 @@ function TeamPage({
     )
   }
 
+  // 서버도 팀원 목록의 첫 번째 사람을 방장으로 본다
+  const ownerId = team.members[0]?.id
+  const isOwner = ownerId === meId
+
   const teamInfo = (
       <section className="panel team-info" aria-labelledby="team-info-title">
         <button
@@ -239,7 +275,7 @@ function TeamPage({
           className="w-full flex items-center justify-between gap-3 text-left bg-transparent border-0 p-0 cursor-pointer text-light-on-surface dark:text-dark-on-surface"
           aria-expanded={infoOpen}
           data-team-info-toggle
-          onClick={() => setInfoOpen(open => !open)}
+          onClick={() => { void toggleInfo() }}
         >
           <h2 id="team-info-title" className="font-headline text-headline-md m-0">
             {team.name}
@@ -263,6 +299,23 @@ function TeamPage({
           {tr('할 일은 내 계정에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.')}
         </p>
         <InviteCode key={team.inviteCode} code={team.inviteCode} />
+        {isOwner && (
+          <button
+            type="button"
+            className="btn-secondary self-start"
+            disabled={busy}
+            onClick={() => {
+              void manage(
+                '/api/teams/invite-code',
+                { teamId: team.id },
+                tr('초대 코드를 새로 만들까요? 지금 코드로는 더 들어올 수 없어요.'),
+                tr('새 코드 만들기'),
+              )
+            }}
+          >
+            {tr('새 코드 만들기')}
+          </button>
+        )}
         <h3 className="font-title text-title-sm">{tr('팀원 {0}명', team.members.length)}</h3>
         <ul className="flex flex-wrap gap-1.5 m-0 p-0 list-none">
           {team.members.map((member) => (
@@ -274,6 +327,25 @@ function TeamPage({
                 {member.nickname.slice(0, 1)}
               </span>
               {member.nickname}
+              {member.id === ownerId && <span className="sub small">{tr('방장')}</span>}
+              {isOwner && member.id !== meId && (
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-label={tr('{0} 내보내기', member.nickname)}
+                  disabled={busy}
+                  onClick={() => {
+                    void manage(
+                      '/api/teams/members/remove',
+                      { teamId: team.id, userId: member.id },
+                      tr('{0}님을 팀에서 내보낼까요? 다시 못 들어오게 하려면 초대 코드도 새로 만들어 주세요.', member.nickname),
+                      tr('내보내기'),
+                    )
+                  }}
+                >
+                  {tr('내보내기')}
+                </button>
+              )}
             </li>
           ))}
         </ul>
