@@ -104,6 +104,7 @@ class ScheduleLabelApiTests {
         send(put(path), schedule("바뀌면 안 됨", ",\"revision\":2" + own(999999999)), 400);
         assertThat(month()).doesNotContain("바뀌면 안 됨").contains("독서");
 
+        // 번호 0은 라벨을 뗀다
         String cleared = send(put(path), schedule("일정2", ",\"revision\":2" + own(0)), 200);
         assertThat((Object) JsonPath.read(cleared, "$.occurrenceLabel")).isNull();
 

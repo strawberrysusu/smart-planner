@@ -14,7 +14,7 @@ LOCK_WAIT="${LOCK_WAIT:-240}"
 cd "$(dirname "$0")"
 mkdir -p backups state
 
-# flock 이 없는 곳(Git Bash 등)에서는 잠그지 않는다
+# 자동 배포와 복원은 이미 같은 잠금을 잡고 있어 다시 잡으면 자기 작업이 끝나기를 기다리게 된다.
 if [ "${PLANNER_LOCK_HELD:-0}" != "1" ] && command -v flock > /dev/null 2>&1; then
   exec 9> state/auto-deploy.lock
   if ! flock -w "$LOCK_WAIT" 9; then

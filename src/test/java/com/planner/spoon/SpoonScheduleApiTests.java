@@ -141,6 +141,7 @@ class SpoonScheduleApiTests {
         assertThat(number(own, "$.spoonReward")).isEqualTo(3);
 
         String path = "/api/schedules/range/" + number(own, "$.id");
+        // labelId -1 = '기타'(직접 적은 이름)
         String other = ",\"occurrenceLabel\":{\"labelId\":-1,\"customName\":\"독서\",\"customColor\":\"teal\"}";
         assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":0" + other), 200), "$.spoonReward")).isEqualTo(2);
         assertThat(number(send(put(path), schedule("따로 정함", ",\"revision\":1" + with(0)), 200), "$.spoonReward")).isEqualTo(4);

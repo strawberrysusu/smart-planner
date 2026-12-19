@@ -81,6 +81,7 @@ class SpoonServiceTests {
         assertThat(spoons.earn(userId, 8, "d").getAmount()).isZero();
         at("2026-12-14T00:00");
         assertThat(spoons.earn(userId, 8, "e").getAmount()).isEqualTo(8);
+        // 한도 때문에 못 받은 일정은 다음 주에 다시 완료해도 새로 받지 않는다
         assertThat(spoons.earn(userId, 8, "c").getAmount()).isZero();
     }
 
