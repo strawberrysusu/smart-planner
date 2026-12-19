@@ -160,9 +160,9 @@ Codex 검산 뒤 고친 판은 BCrypt 계산까지 잠근 채로 했습니다. �
 
 | 규칙 | 어디서 |
 |---|---|
-| 이름에 보이는 글자가 하나는 있어야 함 (빈칸·보이지 않는 글자·한글 채움 문자 ㅤ만으로는 안 됨) | `LabelController.java` 128줄 |
-| 이름은 1~10자 (달력 칸이 좁아서, 이모지도 한 글자) | `LabelController.java` 132줄, 숫자는 `Label.java` 27줄. 화면의 이름 칸(새 라벨, 고치기)도 `letters.ts`의 `letterLimit`으로 같은 셈의 10자까지 받음 (예전 `maxLength`는 이모지 5개에서 막음) |
-| 색은 정해 둔 7가지 중 하나 | `LabelController.java` 135줄, 목록은 `Label.java` 21줄 |
+| 이름에 보이는 글자가 하나는 있어야 함 (빈칸·보이지 않는 글자·한글 채움 문자 ㅤ만으로는 안 됨) | `LabelController.java` 127줄 |
+| 이름은 1~10자 (달력 칸이 좁아서, 이모지도 한 글자) | `LabelController.java` 131줄, 숫자는 `Label.java` 27줄. 화면의 이름 칸(새 라벨, 고치기)도 `letters.ts`의 `letterLimit`으로 같은 셈의 10자까지 받음 (예전 `maxLength`는 이모지 5개에서 막음) |
+| 색은 정해 둔 7가지 중 하나 | `LabelController.java` 134줄, 목록은 `Label.java` 21줄 |
 | 한 사람 라벨은 20개까지 | `LabelService.java` 61줄, 숫자는 `Label.java` 24줄 |
 | 내 라벨끼리 같은 이름 금지 (대소문자 무시) | `LabelService.java` 147줄, DB 약속은 `Label.java` 17줄 |
 

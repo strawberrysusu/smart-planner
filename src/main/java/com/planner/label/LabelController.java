@@ -88,7 +88,6 @@ public class LabelController {
         return ResponseEntity.ok(listOf(userId));
     }
 
-    // 보상 스푼 바꾸기. 예: PUT /api/labels/3/spoon {"reward":5}
     @PutMapping("/{id}/spoon")
     public ResponseEntity<?> changeSpoonReward(@PathVariable Long id, @RequestBody LabelSpoonRequest request,
             HttpServletRequest httpRequest) {

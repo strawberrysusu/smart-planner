@@ -11,7 +11,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-// 회원 행을 실제로 지운 뒤에도 남겨 두는 최소 감사 기록. 이메일·닉네임·비밀번호는 넣지 않는다.
+// 감사 기록이라 이메일·닉네임·비밀번호는 넣지 않는다.
 @Entity
 @Table(name = "account_deletions",
         uniqueConstraints = @UniqueConstraint(name = "uk_account_deletions_user", columnNames = "user_id"),

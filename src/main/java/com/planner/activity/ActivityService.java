@@ -29,7 +29,7 @@ public class ActivityService {
         this.clock = clock;
     }
 
-    // 변경을 만든 트랜잭션 안에서 기록된다. 실패한 요청은 남지 않는다.
+    // 변경한 트랜잭션 안에서 기록해 실패한 요청은 남지 않는다.
     @Transactional
     public void record(Long userId, ActivityCategory category, ActivityAction action, Object entityId, String summary) {
         String key = entityId == null ? null : entityId.toString();

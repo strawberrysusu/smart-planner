@@ -181,9 +181,6 @@ public class CalendarController {
         }
     }
 
-    // completeSchedule: 일정 완료하기와 완료 취소하기
-    // 예: PUT /api/schedules/12/completion {"completed":true,"revision":3}
-    // 처음 완료할 때 스푼을 주고, 받은 스푼과 지금 현황을 함께 돌려줘요.
     @PutMapping("/api/schedules/{id}/completion")
     public ResponseEntity<?> completeSchedule(@PathVariable Long id, @RequestBody CompletionRequest request,
             HttpServletRequest httpRequest) {

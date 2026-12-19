@@ -34,10 +34,7 @@ import org.springframework.boot.hibernate.autoconfigure.HibernatePropertiesCusto
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-// 운영 서버도 ddl-auto=update 로 없는 표·열·색인·중복 금지 키를 스스로 만든다. 그런데 만들다
-// 실패해도 서버는 그냥 켜진다.
-// 예: 이미 같은 값이 두 줄 있는 표에 "중복 금지 키"를 거는 일은 MySQL 이 거절하는데,
-// Hibernate 는 이 실패를 로그에 남기지도 않는다.
+// ddl-auto=update는 표·키 생성에 실패해도(예: 중복 값) 서버가 켜지고 로그가 없을 수 있어 직접 확인한다.
 @Component
 public class SchemaCheck implements HibernatePropertiesCustomizer {
 
