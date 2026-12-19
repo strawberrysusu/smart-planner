@@ -132,7 +132,6 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
     }
   }
 
-  // 보상 스푼은 고르는 즉시 저장해요. 이미 만든 일정의 보상은 서버가 그대로 둬요.
   async function changeReward(label: LabelSetting, reward: number) {
     const result = await send('PUT', `/api/labels/${label.id}/spoon`, { reward }, tr('\'{0}\' 보상을 {1}스푼으로 바꿨어요.', trPreset(label.name), reward))
     if (isStaleAnswer(result)) {
@@ -179,7 +178,7 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
             {labels.length} / {limit}
           </span>
         </h2>
-        {/* 마우스를 올리거나, 누르거나, 키보드로 옮겨 오면 설명이 떠요. */}
+        {/* 키보드로도 설명을 열 수 있도록 버튼이 포커스를 받아야 한다. */}
         <span className="label-help">
           <button type="button" aria-label={tr('보상 스푼 설명')} aria-describedby="label-help-text">?</button>
           <span role="tooltip" id="label-help-text">{tr('중요한 일정일수록 보상 스푼을 높게 정해 보세요! (일주일에 최대 50스푼)')}</span>
@@ -273,7 +272,7 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
             </li>
           )
         })}
-        {/* '기타'의 보상은 하나뿐이에요. 이름이 '기타'인 내 라벨이 있으면 그 줄에서 정하니 따로 보여 주지 않아요. */}
+        {/* 내 라벨에 ‘기타’가 있으면 그 행에서 보상을 설정하므로 중복 표시하지 않는다. */}
         {!labels.some((label) => label.name === other.name) && (
           <li>
             <span className="tag inline" style={{ background: colorOf(other.color).bg, color: colorOf(other.color).fg }}>

@@ -23,7 +23,6 @@ OtherLabelEditor.isValid = function (value: OtherLabel) {
     && COLOR_CHOICES.some(c => c.name === value.customColor);
 };
 
-// 이름과 색으로 내 라벨을 새로 만들어요. 성공하면 새 라벨 번호를, 실패하면 보여 줄 까닭을 돌려줘요.
 export type CreateLabel = (value: OtherLabel) => Promise<number | string>;
 
 interface OtherLabelEditorProps {
@@ -52,7 +51,6 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove,
     input.current?.focus({ preventScroll: true });
   }, [nudge]);
   const preview = colorOf(customColor);
-  // 성공하면 부모가 이 칸을 닫아요. 실패하면 입력을 그대로 두고 까닭을 보여 줘요.
   async function create() {
     if (!onCreateLabel || creating) return;
     setCreating(true);
@@ -107,7 +105,7 @@ export function OtherLabelEditor({ value, onChange, onCancel, onApply, onRemove,
           <span className="truncate">{name || tr('기타')}</span>
         </span>
       </div>
-      {/* '적용'은 이 날짜에만 이름을 붙이고, 이 버튼은 라벨 목록에 남겨 다른 날짜와 일정에서도 쓰게 해요. */}
+      {/* ‘적용’은 해당 날짜에만 반영하고 ‘내 라벨로 추가’는 라벨 목록에 저장한다. */}
       {onCreateLabel && (
         <div className="flex flex-col gap-1 border-t border-light-outline-variant pt-2 dark:border-dark-outline-variant">
           <button type="button" disabled={!valid || name === '기타' || creating} onClick={create}

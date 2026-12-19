@@ -140,7 +140,7 @@ export function usePlannerEvents({
     const series = existingId ? editingSeries : null
     const range = series ? await askScope(series, false, memoNotice(series.schedule, data.notes ?? '', Boolean(data.memoShared))) : null
     if (series && !range) return null
-    // 고른 라벨은 이 일정에만 저장하고 날짜 라벨은 바꾸지 않아요. null은 따로 정한 라벨을 뗐다는 뜻이라 번호 0을 보내요.
+    // 일정 라벨을 해제하는 null은 서버에 0으로 보낸다. 날짜 라벨은 유지한다.
     const occurrenceLabel = data.occurrenceLabel === null ? { labelId: 0 } : selectedLabel(dayLabelPicked, data.calendarId, other)
     const rule = repeat && { ...repeat, occurrenceLabel }
     setBusy(true)

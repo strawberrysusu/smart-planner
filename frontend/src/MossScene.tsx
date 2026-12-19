@@ -1,12 +1,10 @@
-// 이끼풀이 놓이는 창가 그림이에요. 상점과 이끼풀 화면에서 같이 써요.
-// 창틀, 커튼, 선반은 테두리선 없이 면으로만 그려요. 화면 비율이 달라도 선반은 늘 아래에 붙어 있고 위쪽이 잘려요.
+// 화면 비율이 달라도 선반이 하단에 남도록 위쪽을 자른다.
 import { useId, type ReactNode } from 'react'
 
 const W = 500
 const H = 420
-const SILL = 362 // 선반 윗면의 높이
+const SILL = 362
 
-// 왼쪽 커튼. 오른쪽은 같은 그림을 뒤집어 그려요
 const Curtain = ({ flip }: { flip?: boolean }) => (
   <g transform={`translate(250 0) scale(${flip ? -1 : 1} 1)`}>
     <path d="M-206 15H-114C-120 138-150 201-174 222C-176 279-164 325-160 362H-212Z" fill="#f3c9b4" />
@@ -15,7 +13,6 @@ const Curtain = ({ flip }: { flip?: boolean }) => (
   </g>
 )
 
-// row 를 주면 children 대신 여러 이끼풀을 선반 위에 나란히 놓아요. 상점의 예시 장면에서 써요.
 export default function MossScene({ children, row }: { children?: ReactNode; row?: ReactNode[] }) {
   const id = useId()
   return (
@@ -48,7 +45,7 @@ export default function MossScene({ children, row }: { children?: ReactNode; row
         <rect y={SILL} width={W} height="6" fill="#e9c193" />
         <rect y={H - 26} width={W} height="26" fill="#b9804f" />
       </g>
-      {/* 이끼풀 그림은 이 칸의 아래쪽 가운데에 맞춰 놓여서, 바닥이 나무 선반 윗면에 닿아요 */}
+      {/* 이끼풀의 바닥을 선반 윗면에 맞춘다. */}
       {row ? row.map((each, i) => (
         <svg key={i} x={20 + (i * 460) / row.length} y="110" width={460 / row.length} height={SILL + 24 - 110}>{each}</svg>
       )) : <svg x="50" y="30" width="400" height={SILL + 24 - 30}>{children}</svg>}

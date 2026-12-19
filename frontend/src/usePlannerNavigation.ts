@@ -13,7 +13,6 @@ const isFeaturePage = (value: unknown): value is FeaturePage =>
   FEATURE_PAGES.includes(value as FeaturePage)
 const isFeaturePanel = (value: Panel | null): value is FeaturePage =>
   isFeaturePage(value)
-// 화면에 페이지 주소가 없으면 빈 값으로 지워요
 function withoutPage(route: PlannerRoute): PlannerRoute {
   if (!route.page) return route
   const { page: _, ...rest } = route
@@ -40,7 +39,7 @@ function readScreen(owner: number, initial = false): Screen {
     route.date = saved.date
   }
   const savedPanel = panels.includes(saved.panel) ? saved.panel as Panel : null
-  // 주소에 화면이 있으면 주소를 따르고, 예전 기록에만 있으면 그 화면의 주소를 채워요.
+  // 주소에 페이지가 없는 예전 기록은 저장된 패널로 복원한다.
   if (!route.page && isFeaturePanel(savedPanel)) route.page = savedPanel
   const panel = route.page ?? (savedPanel !== null && !isFeaturePanel(savedPanel) ? savedPanel : null)
   const temporary = panel === 'drawer' || panel === 'inspector' || panel === 'profile'
@@ -51,8 +50,7 @@ function readScreen(owner: number, initial = false): Screen {
   }
 }
 
-// 닫힌 임시 창 자리가 바로 전 화면과 같다면 다음 이동 때 그 칸을 재사용해요.
-// 날짜나 달력 종류가 달라졌으면 서로 다른 기록으로 유지해요.
+// 날짜나 달력 종류가 달라지면 닫힌 창의 기록을 재사용하지 않는다.
 function sameBase(a: Screen, b: Screen | null) {
   return b !== null && a.panel === null && b.panel === null && a.scope === b.scope
     && a.route.section === b.route.section && a.route.view === b.route.view
@@ -185,8 +183,7 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
     previous.current = next.index === prev.index + 1 ? prev : null
     current.current = next
     setScreen(next)
-    // 뒤로 가서 닫힌 창과 똑같은 바탕 화면을 만났을 때만 한 칸 더 가요.
-    // 위에서 이전 기록을 비웠으므로 다음 popstate가 연달아 건너뛰지는 않아요.
+    // 이전 기록을 먼저 비워 다음 popstate에서 연속으로 건너뛰지 않도록 한다.
     if (skip) {
       window.history.back()
       return

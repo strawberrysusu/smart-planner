@@ -1193,7 +1193,7 @@ a.menu-item {
   visibility: hidden;
 }
 
-/* 버튼과 설명 사이의 틈에서도 설명이 꺼지지 않게 이어 줘요. */
+/* 버튼과 설명 사이를 지날 때 설명이 사라지지 않도록 틈을 메운다. */
 .label-help [role='tooltip']::before {
   content: '';
   position: absolute;
@@ -1237,7 +1237,6 @@ a.menu-item {
   flex-grow: 1;
 }
 
-/* 라벨 한 줄에 들어가는 보상 고르기 칸 */
 .label-reward {
   width: auto;
   margin: 0;
@@ -1529,9 +1528,7 @@ a.menu-item {
   margin: 0;
 }
 
-/* ========== 코케다마 ========== */
 
-/* 넓은 화면은 왼쪽에 그림, 오른쪽에 색과 액세서리. 좁은 화면은 위아래로 */
 .kokedama-layout {
   display: grid;
   gap: 16px;
@@ -1580,7 +1577,7 @@ a.menu-item {
   border-radius: 12px;
 }
 
-/* 지금 쓰는 색은 누를 필요가 없을 뿐이니 흐리게 하지 않아요 */
+/* 현재 색은 선택된 상태이므로 비활성화해도 흐리게 표시하지 않는다. */
 .kokedama-choices button[aria-pressed='true'] {
   opacity: 1;
   border-color: #181a1a;
@@ -1595,7 +1592,6 @@ a.menu-item {
   width: 64px;
 }
 
-/* 되돌릴 수 없는 일을 하기 전에 화면 안에서 묻는 줄 */
 .ask {
   display: flex;
   flex-wrap: wrap;
@@ -1610,7 +1606,6 @@ a.menu-item {
   margin-top: 12px;
 }
 
-/* 선반 한 칸마다 아래에 나무 판이 이어져 보이게 */
 .kokedama-shelf {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
