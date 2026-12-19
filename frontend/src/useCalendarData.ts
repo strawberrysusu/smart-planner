@@ -68,8 +68,10 @@ export function useCalendarData({
   const mainCache = useRef<Baseline | undefined>(undefined)
   const edgeCache = useRef<Baseline | undefined>(undefined)
   const [personalMonth, setPersonal] = useState<MonthData | null>(null)
-  const [sharedMonth, setTeamMonth] = useState<TeamMonth | null>(null)
+  const [shared, setTeamMonth] = useState<{ team: Team; data: TeamMonth }>()
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
+  // 같은 팀에서 구성원이 바뀌면 새 조회가 실패해도 이전 달력과 집계를 다시 쓰지 않는다.
+  const sharedMonth = team && shared?.team === team ? shared.data : null
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [neighbor, setNeighbor] = useState<{ key: string; mine?: MonthData; shared?: TeamMonth }>()
@@ -138,13 +140,14 @@ export function useCalendarData({
 
   useEffect(() => {
     if (scope !== 'team' || !team) return
+    const currentTeam = team
     let cancelled = false
     async function load() {
       setLoadError('')
       const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${month}`)
       if (cancelled) return
       if (result.ok && result.data !== null) {
-        setTeamMonth(result.data)
+        setTeamMonth({ team: currentTeam, data: result.data })
       } else {
         setLoadError(result.message)
         if (result.status === 404) reloadTeam()
