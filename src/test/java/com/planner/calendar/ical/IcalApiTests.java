@@ -29,7 +29,7 @@ class IcalApiTests {
 
     MockHttpSession account(String key) throws Exception { return TestAccounts.surveyed(mvc,"ical-" + key + "@example.com","여행","STUDENT","SOLO"); }
     long owner(MockHttpSession s) { return (Long)s.getAttribute(LoginSession.USER_ID); }
-    IcalExchange.Row row(String uid) { return new IcalExchange.Row(uid,"개인 일정","2026-12-01","2026-12-02","00:00","23:59"); }
+    IcalExchange.Row row(String uid) { return new IcalExchange.Row(uid,"개인 일정","2026-12-01","2026-12-02","00:00","23:59",null); }
     ResultActions load(MockHttpSession s, IcalExchange.Row... rows) throws Exception {
         return mvc.perform(post(PATH).session(s).header(TestAccounts.HEADER,"fetch").contentType("application/json").content(mapper.writeValueAsBytes(rows)));
     }
@@ -57,6 +57,13 @@ class IcalApiTests {
         load(b,row("external")).andExpect(jsonPath("$.created").value(1));
     }
 
+    @Test void timedMidnightRangeSurvivesImportAndExport() throws Exception {
+        var user = account("timed");
+        load(user, new IcalExchange.Row("timed", "시간 지정", "2026-12-01", "2026-12-01",
+                "00:00", "23:59", false)).andExpect(status().isOk());
+        mvc.perform(get(PATH).session(user)).andExpect(jsonPath("$[0].allDay").value(false));
+    }
+
     @Test void nativeExportUidIsNotImportedAsANewSchedule() throws Exception {
         var a=account("native");
         mvc.perform(post("/api/schedules/range").session(a).header(TestAccounts.HEADER,"fetch").contentType("application/json").content("""
@@ -68,7 +75,7 @@ class IcalApiTests {
 
     @Test void invalidBatchRollsBackAndLimitsAreEnforcedBeforeWriting() throws Exception {
         var a=account("limits");
-        load(a,row("valid"), new IcalExchange.Row("bad","잘못된 기간","2026-12-03","2026-12-02","10:00","11:00")).andExpect(status().isBadRequest());
+        load(a,row("valid"), new IcalExchange.Row("bad","잘못된 기간","2026-12-03","2026-12-02","10:00","11:00",null)).andExpect(status().isBadRequest());
         var many=new IcalExchange.Row[101]; Arrays.fill(many,row("many")); load(a,many).andExpect(status().isBadRequest());
         mvc.perform(post(PATH).session(a).header(TestAccounts.HEADER,"fetch").contentType("application/json").content(new byte[256*1024+1])).andExpect(status().is(413));
         load(a).andExpect(status().isBadRequest()); load(a).andExpect(status().isBadRequest());

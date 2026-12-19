@@ -1,8 +1,9 @@
+import { isAllDaySchedule } from '../allDay.ts'
 import { tr } from '../i18n.ts'
 
 export const MAX_ICS_BYTES = 256 * 1024
 export const MAX_ICS_EVENTS = 100
-export type IcsRow = { uid: string; title: string; date: string; endDate: string | null; startTime: string; endTime: string | null }
+export type IcsRow = { allDay?: boolean; uid: string; title: string; date: string; endDate: string | null; startTime: string; endTime: string | null }
 const encoder = new TextEncoder()
 const dayMs = 86_400_000
 const seoul = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
@@ -69,7 +70,7 @@ export function writeIcs(rows: IcsRow[], now = Date.now()) {
   for (const r of rows) {
     lines.push('BEGIN:VEVENT', `UID:${escapeIcsText(r.uid)}`, `DTSTAMP:${stamp(now)}`, `SUMMARY:${escapeIcsText(r.title)}`, 'CLASS:PRIVATE')
     const end = r.endDate ?? r.date
-    if (r.startTime === '00:00' && r.endTime === '23:59') {
+    if (isAllDaySchedule(r)) {
       lines.push('DTSTART;VALUE=DATE:' + r.date.replaceAll('-', ''), 'DTEND;VALUE=DATE:' + move(end, 1).replaceAll('-', ''))
     } else {
       lines.push('DTSTART:' + stamp(instant(r.date + 'T' + r.startTime + ':00')))
@@ -122,8 +123,7 @@ function toRow(props: Map<string, Property>): IcsRow {
   if (b && `${a.date} ${a.time ?? ''}` >= `${b.date} ${b.time ?? ''}`) fail(tr('종료는 시작보다 늦어야 합니다.'))
   const endDate = b ? (a.time === null ? move(b.date, -1) : b.date) : a.date
   if (a.date < '1900-01-01' || endDate > '2999-12-31' || Date.parse(endDate) - Date.parse(a.date) >= 366 * dayMs) fail(tr('일정 범위는 1900~2999년, 최대 366일입니다.'))
-  if (a.time === '00:00' && b?.time === '23:59') fail(tr('00:00~23:59 시간 일정은 이 앱의 종일 일정과 구분할 수 없습니다. VALUE=DATE로 변환해 주세요.'))
-  return { uid, title, date: a.date, endDate, startTime: a.time ?? '00:00', endTime: a.time === null ? '23:59' : (b?.time ?? null) }
+  return { uid, title, allDay: a.time === null, date: a.date, endDate, startTime: a.time ?? '00:00', endTime: a.time === null ? '23:59' : (b?.time ?? null) }
 }
 
 export function parseIcs(source: string): IcsRow[] {

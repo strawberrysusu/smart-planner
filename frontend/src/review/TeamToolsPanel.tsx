@@ -9,7 +9,7 @@ type Member = { id: number; nickname: string }
 type Reply = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'TENTATIVE'
 type Guest = { userId: number; nickname: string; reply: Reply }
 type Owner = { away: boolean; guests: Guest[] }
-type Invitation = { id: number; host: string; date: string; start: string; endDate: string | null; end: string | null; reply: Reply }
+type Invitation = { allDay?: boolean; id: number; host: string; date: string; start: string; endDate: string | null; end: string | null; reply: Reply }
 type Check = { conflict: boolean; awayConflict: boolean }
 type Slot = { start: string; end: string }
 const route = '/api/calendar/collab'
@@ -73,7 +73,7 @@ function Tools({ scheduleId, onChanged }: Props) {
   }
 
   async function respond(invite: Invitation, reply: Reply) {
-    const seen = { date: invite.date, start: invite.start, endDate: invite.endDate, end: invite.end }
+    const seen = { date: invite.date, start: invite.start, endDate: invite.endDate, end: invite.end, allDay: invite.allDay }
     const r = await api('PUT', `${route}/inbox/${invite.id}`, { reply, seen })
     if (!live.current) return
     if (!r.ok) {
@@ -137,7 +137,9 @@ function Tools({ scheduleId, onChanged }: Props) {
       {inbox.length === 0 && <p className="tools-empty">{tr('받은 일정 초대가 없어요.')}</p>}
       {inbox.map(i => <article className="collab-invite" key={i.id}>
         <div className="collab-invite-head"><strong>{tr('{0}님의 일정 초대', i.host)}</strong>
-          <span className="collab-when">{i.date} {i.start.slice(0,5)} ~ {i.endDate ?? (i.end && i.end < i.start ? tr('다음 날') : '')} {i.end?.slice(0,5) ?? tr('종료 미정')}</span></div>
+          <span className="collab-when">{i.date} {i.allDay
+            ? <>{i.endDate && i.endDate !== i.date && `~ ${i.endDate} `}{tr('종일')}</>
+            : <>{i.start.slice(0,5)} ~ {i.endDate ?? (i.end && i.end < i.start ? tr('다음 날') : '')} {i.end?.slice(0,5) ?? tr('종료 미정')}</>}</span></div>
         <p className="tools-hint">{tr('내 응답: {0}', tr(labels[i.reply]))}</p>
         <div className="collab-actions">{replies.map(s => <button key={s} type="button" aria-pressed={s === i.reply} disabled={s === i.reply} onClick={() => run(() => respond(i,s))}>{tr(labels[s])}</button>)}</div>
       </article>)}

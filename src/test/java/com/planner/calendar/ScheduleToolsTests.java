@@ -95,6 +95,7 @@ class ScheduleToolsTests {
                 .andExpect(jsonPath("$.schedules[0].address").value("서울역"));
         assertThat(schedules.findById(id).orElseThrow().getRemindAt()).isNull();
         mvc.perform(get("/api/teams/calendar").session(mate).param("month", "2031-07"))
+                .andExpect(jsonPath("$.members[0].schedules[0].allDay").doesNotExist())
                 .andExpect(jsonPath("$.members[0].schedules[0].startTime").value("00:00"))
                 .andExpect(jsonPath("$.members[0].schedules[0].endTime").value("23:59"))
                 .andExpect(jsonPath("$.members[0].schedules[0].memoShared").value(false))
@@ -180,5 +181,44 @@ class ScheduleToolsTests {
         restore(user, id, 1).andExpect(status().isConflict());
         trash(user).andExpect(jsonPath("$.items[0].id").value(id));
         assertThat(schedules.findById(id)).isEmpty();
+    }
+
+    @Test
+    void explicitTimedRangeStaysDistinctFromLegacyAllDay() throws Exception {
+        var user = account("explicit");
+        long first = create(user, ALL_DAY);
+        assertThat(schedules.findById(first).orElseThrow().getRevision()).isZero();
+        var timed = ALL_DAY.replace("day-one", "timed").replace("{", """
+                {"allDay":false,"preventDuplicate":true,
+                """);
+        long second = create(user, timed);
+        search(user, "연차").andExpect(jsonPath("$.items[0].allDay").value(true))
+                .andExpect(jsonPath("$.items[1].allDay").doesNotExist());
+        remove(user, second);
+        trash(user).andExpect(jsonPath("$.items[0].allDay").value(false));
+        restore(user, second, 1).andExpect(status().is2xxSuccessful());
+        mvc.perform(get("/api/calendar").session(user).param("month", "2031-07"))
+                .andExpect(jsonPath("$.schedules[?(@.id == " + second + ")].allDay").value(org.hamcrest.Matchers.contains(false)));
+    }
+
+    @Test
+    void explicitAllDayUsesMidnightForReminder() throws Exception {
+        var user = account("midnight");
+        send(user, "/api/schedules", """
+                {"date":"2091-07-11","title":"시각 누락","allDay":false}
+                """).andExpect(status().isBadRequest());
+        send(user, "/api/schedules", """
+                {"date":"2091-07-11","title":"잘못된 시각","startTime":"25:00","allDay":true}
+                """).andExpect(status().isBadRequest());
+        send(user, "/api/schedules", """
+                {"date":"2091-07-11","title":"날짜만 지정","allDay":true}
+                """).andExpect(status().isCreated()).andExpect(jsonPath("$.allDay").value(true))
+                .andExpect(jsonPath("$.startTime").value("00:00")).andExpect(jsonPath("$.endTime").value("23:59"));
+        long id = create(user, """
+                {"date":"2091-07-10","startTime":"09:30","title":"휴가","allDay":true,"remindMinutes":30}
+                """);
+        var saved = schedules.findById(id).orElseThrow();
+        assertThat(saved.getStartAt()).isEqualTo("2091-07-10T00:00");
+        assertThat(saved.getRemindAt()).isEqualTo("2091-07-09T23:30");
     }
 }

@@ -120,6 +120,10 @@ public class RepeatService {
         String fingerprint = digest("register", input.date(), input.endDate(), input.startTime(), input.endTime(),
                 input.title(), input.remindMinutes(), input.privateToMe(), details.memo(), details.memoShared(),
                 details.address(), details.meetingUrl(), details.eventColor(), frequency, plan.until(), plan.weekdayText());
+        // 기존 요청의 재시도 지문은 유지하고, 같은 시간의 명시적 시간 일정만 구별한다.
+        if (!input.allDay() && Schedule.resolveAllDay(null, input.startTime(), input.endTime())) {
+            fingerprint = digest(fingerprint, "timed");
+        }
         var requested = rule.occurrenceLabel();
         if (requested != null) {
             fingerprint = digest(fingerprint, requested.labelId(), requested.customName(), requested.customColor());
@@ -142,7 +146,7 @@ public class RepeatService {
             Schedule row=source;
             if(!date.equals(source.getScheduleDate())) {
                 var start = recurringStart(source.getStartAt(), date, user.zone());
-                if (allDay(source)) start = date.atStartOfDay();
+                if (source.isAllDay()) start = date.atStartOfDay();
                 row = calendar.createOccurrence(user.getId(), shift(source, start.toLocalDate(), start.toLocalTime(), null), null).schedule();
                 events.publishEvent(new ScheduleRepeated(source.getId(), row));
             }
@@ -150,10 +154,6 @@ public class RepeatService {
             calendar.fixReward(user.getId(), row);
             slots.save(new RepeatSlot(row,source.getId(),date,frequency,plan));
         }
-    }
-
-    private static boolean allDay(Schedule schedule) {
-        return LocalTime.MIDNIGHT.equals(schedule.getStartTime()) && LocalTime.of(23, 59).equals(schedule.getEndTime());
     }
 
     // Slot dates follow the Seoul input calendar. Add calendar days in the owner's zone
@@ -201,7 +201,7 @@ public class RepeatService {
             else {
                 LocalDate day = s.getScheduleDate().plusDays(delta);
                 LocalTime start = time;
-                if ((time != null || delta != 0) && !allDay(s)) {
+                if ((time != null || delta != 0) && !s.isAllDay()) {
                     var moved = anchor == null ? recurringStart(s.getStartAt(), day, user.zone())
                             : relativeStart(anchor, pivotStart, s.getStartAt(), user.zone());
                     day = moved.toLocalDate();
@@ -229,6 +229,6 @@ public class RepeatService {
         }
         var details = new Schedule.Details(s.getMemo(), s.isMemoShared(), s.getAddress(), s.getMeetingUrl(), s.getEventColor());
         return new ScheduleInput(day, endDay, start, end, title == null ? s.getTitle() : title,
-                s.getRemindMinutes(), s.isPrivateToMe(), details);
+                s.getRemindMinutes(), s.isPrivateToMe(), details, null, s.isAllDay() && start.equals(LocalTime.MIDNIGHT));
     }
 }

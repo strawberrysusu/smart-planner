@@ -66,7 +66,7 @@ test('수정·복사·기간·반복 일정은 일괄 등록 불가', async () =
 })
 
 test('연말 종일 일괄 등록에서 실패한 날짜만 남기고 같은 요청 번호로 재시도', async () => {
-  const bodies: { date: string; endDate: string; requestId: string; startTime: string; endTime: string }[] = []
+  const bodies: { date: string; endDate: string; requestId: string; startTime: string; endTime: string; allDay: boolean }[] = []
   globalThis.fetch = async (_, init) => {
     const body = JSON.parse(String(init?.body)); bodies.push(body)
     return bodies.length === 2 ? Response.json({ message: '충돌' }, { status: 409 }) : Response.json({ ...body, id: bodies.length, revision: 0 })
@@ -81,7 +81,7 @@ test('연말 종일 일괄 등록에서 실패한 날짜만 남기고 같은 요
   assert.equal(doc.querySelector('.batch-list button')!.getAttribute('aria-label'), '2027-01-01 선택 해제')
   await submit()
   assert.deepEqual(bodies.map(b => b.date), [date, '2027-01-01', '2027-01-01'])
-  assert.ok(bodies.every(b => b.date === b.endDate && b.startTime === '00:00' && b.endTime === '23:59'))
+  assert.ok(bodies.every(b => b.date === b.endDate && b.allDay === true && b.startTime === '00:00' && b.endTime === '23:59'))
   assert.equal(bodies[1].requestId, bodies[2].requestId)
   assert.equal(singles, 0); assert.equal(closed, 1); assert.match(changes[1], /등록을 완료/)
 })
