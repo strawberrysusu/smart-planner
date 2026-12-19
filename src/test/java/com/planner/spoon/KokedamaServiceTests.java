@@ -27,7 +27,6 @@ import com.planner.support.Together;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
-// 산 물건을 코케다마에 썼을 때 모습과 보관함이 맞게 바뀌는지 임시 DB 로 확인한다
 @SpringBootTest
 @AutoConfigureTestDatabase
 class KokedamaServiceTests {
@@ -54,7 +53,6 @@ class KokedamaServiceTests {
 
     private Long userId;
 
-    // 12월 첫 세 주 동안 150스푼을 모아 둔다
     @BeforeEach
     void newUserWithSpoons() {
         at("2026-12-01T10:00");
@@ -78,7 +76,6 @@ class KokedamaServiceTests {
         for (int i = 0; i < 6; i++) {
             buy(SpoonShopItem.WATER);
         }
-        // 산 것만으로는 자라지 않는다
         assertThat(kokedama.view(userId)).extracting("stage", "waterUsed", "waterLeft")
                 .containsExactly(KokedamaStage.EARLY, 0, 6);
 
@@ -123,7 +120,6 @@ class KokedamaServiceTests {
 
         assertThat(kokedama.attach(userId, SpoonShopItem.BELL, false).accessories())
                 .contains(new KokedamaService.Accessory(SpoonShopItem.BELL, false));
-        // 달았든 뗐든 같은 액세서리를 또 사서 스푼을 잃지 않는다
         assertThatThrownBy(() -> buy(SpoonShopItem.BELL)).isInstanceOf(RuleException.class);
         assertThatThrownBy(() -> buy(SpoonShopItem.RIBBON)).isInstanceOf(RuleException.class);
         assertThat(spoons.status(userId).balance()).isEqualTo(80);
@@ -170,11 +166,9 @@ class KokedamaServiceTests {
                 KokedamaColor.TEAL, List.of(SpoonShopItem.RIBBON), null);
         at("2027-01-01T00:00");
         assertThat(kokedama.shelf(userId)).containsExactly(december);
-        // 새 달에는 지난달에 남긴 물과 떼어 둔 방울을 쓸 수 없다
         assertThatThrownBy(() -> kokedama.water(userId, 0)).isInstanceOf(RuleException.class);
         assertThatThrownBy(() -> kokedama.attach(userId, SpoonShopItem.BELL, true)).isInstanceOf(RuleException.class);
 
-        // 스푼만 받은 1월도, 스푼 기록이 없는 2월도 쉬는 모습으로 놓이고, 최근 달이 앞에 온다
         spoons.earn(userId, 3, "january");
         at("2027-03-05T10:00");
         assertThat(kokedama.shelf(userId)).containsExactly(resting("2027-02"), resting("2027-01"), december);
@@ -184,7 +178,6 @@ class KokedamaServiceTests {
         return new KokedamaService.Shelved(month, KokedamaStage.RESTING, KokedamaColor.GREEN, List.of(), null);
     }
 
-    // 랜덤 꽃씨는 쓸 때마다 꽃을 지금과 다른 꽃으로 바꾸고, 낡은 횟수로 다시 보내도 한 번만 쓴다. 바뀐 꽃은 선반에도 남는다
     @Test
     void aFlowerSeedChangesTheFlowerToADifferentOne() {
         assertThatThrownBy(() -> kokedama.changeFlower(userId, 0)).isInstanceOf(RuleException.class)
@@ -207,7 +200,6 @@ class KokedamaServiceTests {
         assertThat(kokedama.view(userId).flower()).isNull();
     }
 
-    // 안경은 새것으로 바뀌고 먼저 것은 보관함으로 돌아간다
     @Test
     void aNewPairOfGlassesReplacesTheOldOne() {
         buy(SpoonShopItem.HEART_GLASSES);
@@ -232,7 +224,6 @@ class KokedamaServiceTests {
         assertThat(kokedama.view(userId).accessories()).filteredOn(KokedamaService.Accessory::attached).hasSize(2);
     }
 
-    // 물을 주지 않았어도 액세서리를 달았으면 돌본 달이다
     @Test
     void aMonthWithOnlyAnAccessoryIsNotResting() {
         buy(SpoonShopItem.BELL);

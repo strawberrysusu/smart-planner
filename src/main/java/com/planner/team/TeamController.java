@@ -24,6 +24,8 @@ import com.planner.team.TeamResponses.CreateTeamRequest;
 import com.planner.team.TeamResponses.JoinTeamRequest;
 import com.planner.team.TeamResponses.LeaveTeamRequest;
 import com.planner.team.TeamResponses.MyTeamResponse;
+import com.planner.team.TeamResponses.RemoveMemberRequest;
+import com.planner.team.TeamResponses.RenewInviteCodeRequest;
 import com.planner.team.TeamResponses.TeamMonthResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -118,6 +120,35 @@ public class TeamController {
             return status(e.getStatus(), e.getMessage());
         }
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/members/remove")
+    public ResponseEntity<?> removeMember(@RequestBody RemoveMemberRequest request, HttpServletRequest httpRequest) {
+        if (request == null || request.teamId() == null || request.userId() == null) {
+            return status(HttpStatus.BAD_REQUEST, "내보낼 팀원을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
+        Long userId = LoginSession.getUserId(httpRequest);
+        try {
+            teamService.removeMember(userId, request.teamId(), request.userId());
+        } catch (TeamRuleException e) {
+            return status(e.getStatus(), e.getMessage());
+        }
+        return ResponseEntity.ok(new MyTeamResponse(teamService.myTeam(userId)));
+    }
+
+    @PostMapping("/invite-code")
+    public ResponseEntity<?> renewInviteCode(@RequestBody RenewInviteCodeRequest request,
+            HttpServletRequest httpRequest) {
+        if (request == null || request.teamId() == null) {
+            return status(HttpStatus.BAD_REQUEST, "팀을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
+        Long userId = LoginSession.getUserId(httpRequest);
+        try {
+            teamService.renewInviteCode(userId, request.teamId());
+        } catch (TeamRuleException e) {
+            return status(e.getStatus(), e.getMessage());
+        }
+        return ResponseEntity.ok(new MyTeamResponse(teamService.myTeam(userId)));
     }
 
     @GetMapping("/calendar")

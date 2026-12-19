@@ -2,7 +2,6 @@ package com.planner.spoon;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.function.Supplier;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,11 +14,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
-import com.planner.common.RuleException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-// 코케다마 창구. 이번 달 것은 돌볼 수 있고(답은 바뀐 뒤의 모습), 지난달 것은 선반에서 보기만 한다
 @RestController
 @RequestMapping("/api/kokedama")
 public class KokedamaController {
@@ -57,7 +54,7 @@ public class KokedamaController {
         if (body.waterUsed() == null) {
             return message(HttpStatus.BAD_REQUEST, "물을 준 횟수가 필요합니다.");
         }
-        return answer(() -> kokedamaService.water(LoginSession.getUserId(request), body.waterUsed()));
+        return ResponseEntity.ok(kokedamaService.water(LoginSession.getUserId(request), body.waterUsed()));
     }
 
     @PostMapping("/flower")
@@ -65,7 +62,7 @@ public class KokedamaController {
         if (body.seedUsed() == null) {
             return message(HttpStatus.BAD_REQUEST, "꽃씨를 쓴 횟수가 필요합니다.");
         }
-        return answer(() -> kokedamaService.changeFlower(LoginSession.getUserId(request), body.seedUsed()));
+        return ResponseEntity.ok(kokedamaService.changeFlower(LoginSession.getUserId(request), body.seedUsed()));
     }
 
     @PutMapping("/color")
@@ -75,7 +72,7 @@ public class KokedamaController {
         if (color == null) {
             return message(HttpStatus.BAD_REQUEST, "없는 색입니다.");
         }
-        return answer(() -> kokedamaService.changeColor(LoginSession.getUserId(request), color));
+        return ResponseEntity.ok(kokedamaService.changeColor(LoginSession.getUserId(request), color));
     }
 
     @PutMapping("/accessory")
@@ -85,15 +82,7 @@ public class KokedamaController {
         if (item == null || body.attached() == null) {
             return message(HttpStatus.BAD_REQUEST, "없는 액세서리입니다.");
         }
-        return answer(() -> kokedamaService.attach(LoginSession.getUserId(request), item, body.attached()));
-    }
-
-    private static ResponseEntity<?> answer(Supplier<KokedamaService.View> work) {
-        try {
-            return ResponseEntity.ok(work.get());
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        return ResponseEntity.ok(kokedamaService.attach(LoginSession.getUserId(request), item, body.attached()));
     }
 
     private static ResponseEntity<MessageResponse> message(HttpStatus status, String text) {

@@ -218,6 +218,7 @@ export const SERVER: Record<string, Translation> = {
   '대상을 찾을 수 없습니다.': ['Not found.', '対象が見つかりません。'],
   '다른 팀원을 1~12명 선택해 주세요.': ['Choose 1–12 other teammates.', '他のメンバーを1～12人選んでください。'],
   '한 일정에 최대 12명을 초대할 수 있어요.': ['You can invite up to 12 people to one event.', '1つの予定に招待できるのは12人までです。'],
+  '일정 시간이 바뀌었어요. 새 시간을 확인한 뒤 다시 답해 주세요.': ['The event time changed. Check the new time and reply again.', '予定の時間が変わりました。新しい時間を確認してから、もう一度返信してください。'],
   '참석 여부를 선택해 주세요.': ['Choose whether you\'ll attend.', '参加するかどうかを選んでください。'],
   '일정이 많습니다. 더 적은 인원 또는 짧은 일정으로 확인해 주세요.': [
     'There are too many events. Check with fewer people or a shorter event.',
@@ -375,6 +376,23 @@ export const SERVER: Record<string, Translation> = {
     'すでにチームに参加しています。現在参加できるチームは1つだけです。',
   ],
   '팀 정보가 바뀌었습니다. 다시 확인해 주세요.': ['The team information has changed. Please check again.', 'チーム情報が変わりました。もう一度確認してください。'],
+  '팀 인원이 가득 찼어요. 한 팀은 최대 12명이에요.': [
+    'This team is full. A team can have up to 12 members.',
+    'チームは満員です。1チームは最大12人です。',
+  ],
+  '방장만 할 수 있어요.': ['Only the team owner can do this.', 'リーダーだけができる操作です。'],
+  '나는 내보낼 수 없어요. 팀에서 나가기를 이용해 주세요.': [
+    'You can\'t remove yourself. Use "Leave team" instead.',
+    '自分は外せません。「チームを抜ける」を使ってください。',
+  ],
+  '내보낼 팀원을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.': [
+    'Couldn\'t tell which member to remove. Refresh and try again.',
+    '外すメンバーが分かりません。再読み込みしてからやり直してください。',
+  ],
+  '팀을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.': [
+    'Couldn\'t tell which team this is. Refresh and try again.',
+    'チームが分かりません。再読み込みしてからやり直してください。',
+  ],
   '초대 코드를 찾을 수 없습니다.': ['Invite code not found.', '招待コードが見つかりません。'],
   '이 일정을 찾을 수 없어요.': ['This event was not found.', 'この予定が見つかりません。'],
   '지원하는 알림 시간을 선택해 주세요.': ['Choose a supported reminder time.', '対応している通知時間を選んでください。'],

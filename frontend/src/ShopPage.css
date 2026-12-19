@@ -1,5 +1,3 @@
-/* 상점은 펼친 책 모양이에요. 색은 달력의 일정 막대(파랑 #2b5b78, 보라 #4c446e, 갈색 #784436)와 채도를 맞춘 차분한 색만 써요.
-   선이 흔들려 보이는 효과(#shop-rough)는 글자가 없는 ::before 테두리에만 걸어서 글자는 또렷해요. */
 .feature-shell:has(.shop) {
   background: #e9e6de url('./assets/shop/straw.svg');
 }
@@ -19,7 +17,6 @@
   height: 0;
 }
 
-/* ---------- 위쪽: 돌아가기, 가진 스푼 ---------- */
 
 .feature-shell .shop .page-head {
   gap: 6px;
@@ -90,14 +87,12 @@
   display: none;
 }
 
-/* 물건과 스푼 그림도 바탕색에 어울리게 채도를 조금 낮춰요 */
 .shop-balance svg,
 .shop-price svg,
 .shop-storage-panel li svg {
   filter: saturate(0.78);
 }
 
-/* ---------- 책갈피 ---------- */
 
 .shop-tabs {
   display: flex;
@@ -126,7 +121,6 @@
   border-radius: 14px 14px 0 0;
 }
 
-/* 고른 책갈피가 가장 높이 올라와요 */
 .shop-tabs button:hover {
   height: 58px;
 }
@@ -148,7 +142,6 @@
 .shop-tabs [data-tab='STAND'] { --tab: #784436; }
 .shop-tabs [data-tab='POT'] { --tab: #4e6651; }
 
-/* ---------- 표지와 종이 ---------- */
 
 .shop-cover,
 .shop-page,
@@ -181,7 +174,6 @@
   border-radius: 14px;
 }
 
-/* 위가 둥글게 부푼 종이. 아래의 여러 줄은 겹친 책장이에요 */
 .shop-page {
   display: flex;
   flex-direction: column;
@@ -203,9 +195,7 @@
   border-radius: 40% 60% 0 0 / 22px 14px 0 0;
 }
 
-/* ---------- 왼쪽 쪽: 사진처럼 붙인 물건 ---------- */
 
-/* 장식 책갈피 안의 작은 묶음 */
 .shop-kinds {
   display: flex;
   flex-wrap: wrap;
@@ -239,7 +229,7 @@
   opacity: 1;
 }
 
-/* 물건이 많아도 책장을 넘기지 않고 쪽 안에서 내려 봐요. 오른쪽의 이끼풀은 그대로 보여요 */
+/* 상품 목록을 스크롤해도 미리보기는 보이도록 한다. */
 .shop-cards {
   flex: 1;
   display: grid;
@@ -289,12 +279,10 @@
   border-radius: 3px;
 }
 
-/* 입혀 보고 있는 물건 */
 .shop-photo[aria-pressed='true'] {
   box-shadow: 0 0 0 4px #d8a13a;
 }
 
-/* 카드 오른쪽 위에 붙는 꼬리표 */
 .shop-tag {
   position: absolute;
   top: -10px;
@@ -313,7 +301,6 @@
   background: #dfe9cf;
 }
 
-/* 오려 붙인 스티커처럼 그림 둘레에 크림색 테두리를 둘러요 */
 .shop-photo > svg {
   position: absolute;
   inset: 8px;
@@ -322,7 +309,6 @@
   filter: saturate(0.78) drop-shadow(1.5px 0 #fbf8f2) drop-shadow(-1.5px 0 #fbf8f2) drop-shadow(0 1.5px #fbf8f2) drop-shadow(0 -1.5px #fbf8f2);
 }
 
-/* 따로 정하지 않은 물건은 붙은 차례대로 바탕색을 돌려 써요 */
 .shop-card:nth-child(6n + 1) { --photo: #2b5b78; }
 .shop-card:nth-child(6n + 2) { --photo: #4c446e; }
 .shop-card:nth-child(6n + 3) { --photo: #784436; }
@@ -335,12 +321,12 @@
 .shop-card[data-item='BELL'] { --photo: #4c446e; }
 .shop-card[data-item='LIGHTS'] { --photo: #2b5b78; }
 
-/* 전구의 은은한 빛은 테두리를 두르면 뿌옇게 보여서 그대로 둬요 */
+/* 테두리를 두르면 전구의 빛이 번져 보인다. */
 .shop-card[data-item='LIGHTS'] .shop-photo > svg {
   filter: saturate(0.78);
 }
 
-/* 어두운 바탕에서도 전구 줄이 보이게 밝은 색으로 바꿔요 */
+/* 어두운 배경에서도 전구 줄이 보이도록 밝게 한다. */
 .shop-card[data-item='LIGHTS'] .shop-photo path {
   stroke: #e6dcc6;
 }
@@ -377,7 +363,6 @@
   font-size: 0.8125rem;
 }
 
-/* ---------- 오른쪽 쪽: 창가의 내 이끼풀에 입혀 보기 ---------- */
 
 .shop-stage {
   position: relative;
@@ -480,7 +465,6 @@
   height: 22px;
 }
 
-/* 살지 한 번 더 묻는 줄 */
 .ask.shop-ask {
   justify-content: flex-start;
   margin-top: 10px;
@@ -495,7 +479,7 @@
   font-weight: 700;
 }
 
-/* 지금 입혀 본 것들. 점선은 아직 사지 않은 물건이에요 */
+/* 점선은 아직 구매하지 않은 상품을 뜻한다. */
 .shop-worn {
   display: flex;
   align-items: center;
@@ -537,7 +521,6 @@
   color: #6b5a50;
 }
 
-/* ---------- 보관함: 스푼 개수 바로 옆의 작은 상자 ---------- */
 
 .shop-wallet,
 .shop-links {
@@ -638,7 +621,7 @@
   height: 32px;
 }
 
-/* 스푼 옆 ? 설명은 큰 숫자 글씨를 따라가지 않게 보통 크기로 둬요 */
+/* 설명이 잔액 숫자의 큰 글자 크기를 상속하지 않도록 한다. */
 .shop-balance .help-tip {
   margin-left: 2px;
   font-size: 0.875rem;
@@ -650,7 +633,7 @@
   display: block;
 }
 
-/* 화소가 성긴 화면에서는 흔들린 선이 계단처럼 끊겨 보여서 반듯한 선으로 둬요 */
+/* 저해상도에서는 필터가 선을 계단처럼 보이게 한다. */
 @media (max-resolution: 1.4dppx) {
   .shop-cover::before,
   .shop-page::before,
@@ -660,7 +643,6 @@
   }
 }
 
-/* 넓은 화면에서는 물건을 세 개씩 붙여요 */
 @media (min-width: 1100px) {
   .shop-cards {
     grid-template-columns: repeat(3, 1fr);
@@ -671,10 +653,8 @@
   }
 }
 
-/* ---------- 좁은 화면: 두 쪽을 위아래로 이어요 ---------- */
 
 @media (max-width: 767px) {
-  /* 첫 줄은 제목과 이끼풀·캘린더 아이콘, 둘째 줄은 돌아가기와 보관함과 스푼 */
   .shop-wallet {
     position: relative;
     order: 1;
@@ -714,7 +694,7 @@
     border-width: 2.5px;
   }
 
-  /* 이끼풀은 위에 붙어 있고, 고른 물건과 사기 버튼은 아래에 붙어 있어요. 그 사이에서 물건을 내려 봐요 */
+  /* 목록을 스크롤하는 동안 미리보기와 구매 버튼을 함께 유지한다. */
   .shop-book {
     display: flex;
     flex-direction: column;

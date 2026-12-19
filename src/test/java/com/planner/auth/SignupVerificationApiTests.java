@@ -33,8 +33,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import com.jayway.jsonpath.JsonPath;
 import com.planner.user.UserRepository;
 
-// 회원가입 2단계(인증번호 요청 → 확인 → 계정 생성)와 로컬 메일 발송함을 확인한다.
-// 테스트 기본 설정은 SMTP 없이 로컬 발송함만 켜 둔 상태다(planner.mail.enabled=false, outbox=true).
+// 테스트 기본 설정은 SMTP 없이 로컬 발송함만 켠 상태다
 @SpringBootTest
 @AutoConfigureMockMvc(printOnlyOnFailure = false, print = org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint.NONE)
 @AutoConfigureTestDatabase
@@ -141,14 +140,12 @@ class SignupVerificationApiTests {
                 "src=\"cid:pentask-icon\"", "alt=\"pentask\"")
                 .doesNotContain("<script", "http://", "https://", ">p</td>");
 
-        // 확인 전에는 계정이 없어 비밀번호 로그인도, 틀린 코드도 계정을 만들지 못한다.
         login(email).andExpect(status().isUnauthorized());
         String wrong = code.equals("000000") ? "000001" : "000000";
         verify(email, wrong).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(INVALID_CODE));
         assertThat(users.findByEmail(email)).isEmpty();
 
-        // 인증번호 확인이 계정을 만들고, 세션은 만들지 않는다.
         MvcResult created = verify(email, code).andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value(email))
                 .andExpect(jsonPath("$.nickname").value("새회원"))
@@ -158,11 +155,9 @@ class SignupVerificationApiTests {
         assertThat(createdBody).doesNotContain("password").doesNotContain("Hash").doesNotContain("$2");
         assertThat(users.findByEmail(email)).isPresent();
 
-        // 같은 코드는 다시 쓸 수 없고, 이제 비밀번호 로그인이 된다.
         verify(email, code).andExpect(status().isBadRequest());
         login(email).andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email));
 
-        // 이미 가입된 이메일(대소문자만 다름)은 인증번호를 다시 보내지 않고 409 로 끝난다.
         int after = outboxCount();
         submit("/api/auth/signup", "{\"email\":\"" + email.toUpperCase() + "\",\"password\":\"" + PASSWORD
                 + "\",\"nickname\":\"중복\"}")
@@ -173,7 +168,6 @@ class SignupVerificationApiTests {
 
     @Test
     void cooldownExpiryAttemptLimitAndReplacedCodes() throws Exception {
-        // 재전송은 60초 뒤에만 된다. 다시 보내면 예전 번호는 무효가 된다.
         String replaced = "signup-otp-replaced@example.com";
         String oldCode = signup(replaced, "재전송");
         submit("/api/auth/signup", "{\"email\":\"" + replaced + "\",\"password\":\"" + PASSWORD
@@ -186,7 +180,6 @@ class SignupVerificationApiTests {
         verify(replaced, oldCode).andExpect(status().isBadRequest());
         verify(replaced, newCode).andExpect(status().isCreated());
 
-        // 5번 틀리면 그 코드는 맞게 넣어도 쓸 수 없다.
         String exhausted = "signup-otp-exhausted@example.com";
         String exhaustedCode = signup(exhausted, "소진");
         String wrong = exhaustedCode.equals("000000") ? "000001" : "000000";
@@ -196,7 +189,6 @@ class SignupVerificationApiTests {
         verify(exhausted, exhaustedCode).andExpect(status().isBadRequest());
         assertThat(users.findByEmail(exhausted)).isEmpty();
 
-        // 10분이 지나면 만료된다.
         String expired = "signup-otp-expired@example.com";
         String expiredCode = signup(expired, "만료");
         time.advance(601);

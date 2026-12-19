@@ -13,6 +13,9 @@ public interface TeamRepository extends JpaRepository<Team, Long> {
 
     Optional<Team> findByInviteCode(String inviteCode);
 
+    @Query("select t.id from Team t where t.inviteCode = :code")
+    Optional<Long> findIdByInviteCode(@Param("code") String code);
+
     boolean existsByInviteCode(String inviteCode);
 
     // 들어가기도 초대 코드로 팀 번호를 먼저 찾은 뒤 이것으로 잠근다. 두 일이 같은 순서로 잠가야 서로 기다리다 멈추지 않는다

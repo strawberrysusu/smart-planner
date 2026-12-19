@@ -224,6 +224,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
               <input
                 id="task-due"
                 type="date"
+                min={dueDate === initialTask?.dueDate ? undefined : "1900-01-01"}
+                max={dueDate === initialTask?.dueDate ? undefined : "2999-12-31"}
                 disabled={!hasDueDate}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}

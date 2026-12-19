@@ -1,5 +1,7 @@
 # 04. 내 캘린더와 팀 캘린더
 
+> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`MonthNav.tsx`·`Schedule*.tsx`·`addForm.ts` 와 `src/` 바로 아래의 `DayLabelPicker.tsx` 는 앱에서 쓰지 않는 예전 화면이라 지웠어요(`ui/components/DayLabelPicker.tsx` 는 지금 화면의 다른 부품이에요). [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 줄 번호는 글을 쓸 때 기준이라 다를 수 있어요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
+
 ## 달력에 3일짜리 일정 하나를 넣어 봐요
 
 12월 11일부터 13일까지 종일 ‘여행’을 등록했다고 생각해 봐요. 달력에는 세 날짜에 보이지만 일정 번호는 하나예요. 가운데 날인 12일을 눌러 제목을 고쳐도 세 칸이 함께 바뀌어요. 반복 일정은 각 회차가 따로 생겨서 수정 범위를 고를 수 있어요.
@@ -112,7 +114,7 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 저장하는 동안(`busy`)에는 달 넘기기(366줄), 날짜 고르기(397줄), 입력 칸이 모두 잠깁니다. 저장 답이 오기 전에 다른 달로 가 버리면, 늦게 온 답이 지금 보는 달과 엇갈리기 때문입니다(08번 글의 Codex 재현 3번, 6번).
 
-`MonthGrid`는 내 캘린더와 팀 캘린더가 같이 씁니다. 달력 모양은 한 곳에서만 고치면 됩니다.
+`MonthGrid`는 지금은 없는 예전 내 캘린더 화면의 달력 칸 부품이었어요.
 
 달력의 "오늘"(오늘 버튼, 처음 고른 날짜, 오늘 날짜의 동그라미)은 컴퓨터의 시간대가 아니라 언제나 한국 날짜입니다(`dates.ts` 27줄 `todayKey` → `koreaTime.ts`의 `seoulToday`). 예전에는 컴퓨터의 시간대로 셌습니다. 그래서 시간대가 한국이 아닌 기기(예: 하와이, 한국보다 19시간 늦음)에서는 한국이 이미 12월 10일 새벽인데 캘린더의 "오늘"은 12월 9일이었고, 추천 화면의 "오늘 일정에 넣기"(한국 날짜)와 하루 어긋났습니다(Codex 3차 11번). 달력 칸과 요일도 컴퓨터의 시간대를 쓰지 않도록 UTC로 셉니다(`dates.ts` 62줄 `buildMonthCells`). 테스트 `todayKorea.test.ts`가 기기 시간대를 하와이(UTC-10)와 키리티마티(UTC+14)로 바꾸고 시계를 멈춘 채, 한국 자정 앞뒤·달과 해가 바뀌는 밤에 "오늘"이 한국 날짜인지 확인합니다.
 

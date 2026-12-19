@@ -1,9 +1,7 @@
-// 코케다마의 색·성장 단계·액세서리를 화면에 적을 이름과, 색마다 쓰는 이끼 색이에요.
 import { tr } from './i18n.ts'
 import type { AccessoryItem, Flower, KokedamaColor, KokedamaStage } from './types.ts'
 
-// 한국어 화면에서는 코케다마를 '이끼풀', 일본어 화면에서는 'こけだま'라고 적어요. (translations/texts.ts)
-// 아래 이름은 쓰는 자리에서 tr(COLOR_NAMES[color])처럼 감싸야 고른 언어로 바뀌어요.
+// 언어를 바꿀 때 이름도 갱신되도록 렌더링 시점에 tr을 호출한다.
 export const COLOR_NAMES: Record<KokedamaColor, string> = {
   GREEN: '초록', LIME: '연두', TEAL: '청록', PINK: '분홍', PURPLE: '보라', YELLOW: '노랑',
 }
@@ -31,12 +29,10 @@ export const FLOWER_NAMES: Record<Flower, string> = {
   ROUND: '둥근 잎', BLADE: '긴 잎', SPLIT: '갈라진 잎', PAD: '연잎', SERRATED: '톱니 잎',
 }
 
-// 상점의 책갈피와 이끼풀 화면의 액세서리 칸이 함께 쓰는 종류. 새 액세서리는 셋 중 하나에 넣어요.
 export const GLASSES: AccessoryItem[] = [
   'HEART_GLASSES', 'STAR_GLASSES', 'PINK_GLASSES', 'DAISY_GLASSES', 'BLUE_GLASSES', 'OVAL_GLASSES',
   'BOW_GLASSES', 'PIXEL_GLASSES', 'CAT_GLASSES', 'GOGGLES',
 ]
-// 이끼풀 옆 바닥에 놓는 장식. 두 개까지 함께 놓아요.
 export const BESIDE: AccessoryItem[] = [
   'MUSHROOM', 'HOUSE',
   'ROCK', 'STUMP', 'SIGN', 'FENCE', 'BOW', 'STAR', 'MOON', 'CLOUD', 'LANTERN', 'STREET_LAMP',
@@ -50,17 +46,15 @@ export const POTS: AccessoryItem[] = [
   'FISHBOWL', 'MUSHROOM_POT', 'CAT_POT', 'GLASS_BALL', 'CAULDRON', 'RIBBON_POT', 'STAR_ROCK', 'STAR_BARREL',
 ]
 export const FURNITURE: AccessoryItem[] = [...STANDS, ...POTS]
-// 상점의 장식 책갈피를 한 번 더 나눌 때 쓰는 묶음
 export const ANIMALS: AccessoryItem[] = ['CAT', 'RABBIT', 'PANDA', 'PIG', 'CHICK', 'FROG', 'BEE', 'LADYBUG', 'BUTTERFLY']
 export const BODY: AccessoryItem[] = ['RIBBON', 'BELL', 'LIGHTS']
 
-// 그림을 볼 수 없는 사람에게 읽어 줄 설명
 export function describe(stage: KokedamaStage, color: KokedamaColor, accessories: AccessoryItem[], flower?: Flower) {
   const worn = accessories.length > 0 ? tr(', {0} 장식', accessories.map((item) => tr(ACCESSORY_NAMES[item])).join(', ')) : ''
   return tr('{0} 단계, {1} 색 이끼풀', tr(STAGE_NAMES[stage]), tr(COLOR_NAMES[color])) + (flower ? `, ${tr(FLOWER_NAMES[flower])}` : '') + worn
 }
 
-// 색 고르기 버튼에 보여 줄 색. 캐릭터 그림(assets/kokedama)의 몸 색과 같아요.
+// 색상 버튼은 assets/kokedama의 몸 색에 맞춘다.
 export const MOSS: Record<KokedamaColor, string> = {
   GREEN: '#7cb05f', LIME: '#b7cd5c', TEAL: '#50aaa2', PINK: '#ec92b1', PURPLE: '#9e8acc', YELLOW: '#f4ba48',
 }

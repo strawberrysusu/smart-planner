@@ -546,13 +546,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openPanel(panel)
   }
 
-  // '돌아가기'는 바로 앞 화면으로 가지만, 상점의 캘린더 아이콘은 이끼풀과 상점을 오간 뒤에도 바로 캘린더로 가요.
+  // 상점의 캘린더 버튼은 이끼풀과 상점을 오간 기록에 관계없이 달력으로 바로 이동한다.
   const openCalendar = () => {
     closePanel(panel, 'replace')
     navigate({ section: 'calendar' })
   }
 
-  // 보상 스푼 현황이에요. 날짜가 바뀌면 주간·월간 한도가 새로 시작할 수 있어 다시 읽어요. 못 읽으면 칸을 숨겨요.
+  // 주간·월간 한도가 초기화될 수 있어 날짜가 바뀌면 다시 조회한다.
   const [spoonStatus, setSpoonStatus] = useState<SpoonStatus | null>(null)
   useEffect(() => {
     let cancelled = false
@@ -562,12 +562,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     return () => { cancelled = true }
   }, [me.id, todayIso])
 
-  // 라벨을 추가하기 전에 본인 확인 창을 띄우고, 확인했는지를 이 함수로 돌려줘요. null이면 창이 없어요.
   const [reauth, setReauth] = useState<((verified: boolean) => void) | null>(null)
 
-  // '기타' 칸에 적은 이름과 색으로 내 라벨을 새로 만들어요. 답에 든 새 목록을 바로 반영해 창을 닫지 않고도 고를 수 있어요.
   async function handleCreateLabel(value: DayCustomization): Promise<number | string> {
-    // 라벨 목록을 바꾸려면 설정과 똑같이 본인 확인이 필요해요. 여기서 확인한 표시는 라벨을 만든 뒤 바로 지워요.
+    // 설정에서 받은 기존 인증은 유지하고 라벨 추가를 위해 새로 받은 인증만 요청 후 지운다.
     const verified = hasSettingsProof()
     if (!verified && !await new Promise<boolean>((resolve) => setReauth(() => resolve))) {
       return tr('본인 확인을 해야 라벨을 추가할 수 있어요.')
@@ -577,7 +575,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     if (!verified) clearSettingsProof()
     if (!result.ok || result.data === null) return result.message
     const labels = result.data.labels
-    // 번호는 늘 커지므로, 처음 보는 라벨 가운데 번호가 가장 큰 것이 방금 만든 라벨이에요.
+    // 응답에 전체 목록이 오므로 새로 보이는 ID 중 가장 큰 값을 방금 만든 라벨로 간주한다.
     const created = labels.filter((label) => !before.has(label.id)).sort((a, b) => b.id - a.id)[0]
     if (!created) return tr('라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.')
     setPersonal((prev) => prev && { ...prev, labels: labels.map(({ id, name, color }) => ({ id, name, color })) })
@@ -585,7 +583,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     return created.id
   }
 
-  // 일정을 완료하거나 완료를 취소해요. 스푼은 서버가 한도를 보고 주고, 실제로 받은 개수를 알려 줘요.
   const [completing, setCompleting] = useState(false)
   async function handleToggleComplete(event: CalendarEvent) {
     const original = personal?.schedules.find((s) => `s-${s.id}` === event.id)

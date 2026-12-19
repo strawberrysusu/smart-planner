@@ -40,7 +40,7 @@ public class Label {
     @Column(nullable = false)
     private int sortOrder;
 
-    // 사용자가 고친 보상 스푼. 비어 있으면(null) 이름에 맞는 기본값을 쓴다 (spoon/SpoonPolicy)
+    // null이면 이름에 맞는 기본값 (spoon/SpoonPolicy)
     private Integer spoonReward;
 
     protected Label() {
@@ -73,12 +73,11 @@ public class Label {
         return sortOrder;
     }
 
-    // 이 라벨의 일정을 완료하면 받을 스푼
     public int getSpoonReward() {
         return SpoonPolicy.ruleOf(name).rewardOf(spoonReward);
     }
 
-    // 보상 스푼을 바꾼다. 범위 검사는 LabelService 가 먼저 한다
+    // 범위 검사는 LabelService가 먼저 한다.
     public void changeSpoonReward(int spoonReward) {
         this.spoonReward = spoonReward;
     }

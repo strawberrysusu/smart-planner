@@ -2,10 +2,10 @@ package com.planner.label;
 
 import org.springframework.http.HttpStatus;
 
-public class LabelRuleException extends RuntimeException {
+import com.planner.common.RuleException;
 
-    private final HttpStatus status;
-    private final String code;
+public class LabelRuleException extends RuleException {
+
     private final Long dayCount;
 
     public LabelRuleException(HttpStatus status, String message) {
@@ -13,22 +13,11 @@ public class LabelRuleException extends RuntimeException {
     }
 
     public LabelRuleException(HttpStatus status, String message, String code, Long dayCount) {
-        super(message);
-        this.status = status;
-        this.code = code;
+        super(status, message, code);
         this.dayCount = dayCount;
-    }
-
-    public HttpStatus getStatus() {
-        return status;
-    }
-
-    public String getCode() {
-        return code;
     }
 
     public Long getDayCount() {
         return dayCount;
     }
-
 }

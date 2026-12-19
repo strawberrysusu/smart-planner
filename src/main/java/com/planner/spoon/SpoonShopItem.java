@@ -1,12 +1,10 @@
 package com.planner.spoon;
 
-// 상점에서 파는 것과 가격. 액세서리는 기본 30, 고급 40, 특별 50스푼이다.
-// 이름은 DB 에 글자로 남으므로(spoon_items.item) 이미 판 물건의 이름은 바꾸지 않는다
+// 이름이 DB(spoon_items.item)에 남으므로 판 물건의 이름은 바꾸지 않는다.
 public enum SpoonShopItem {
 
     WATER(12, Slot.NONE),
     NUTRIENT(20, Slot.NONE),
-    // 쓰면 머리의 꽃이 무작위로 바뀐다
     FLOWER_SEED(25, Slot.NONE),
     RIBBON(30, Slot.BODY),
     WOOD_STAND(30, Slot.BASE),
@@ -15,7 +13,6 @@ public enum SpoonShopItem {
     LIGHTS(50, Slot.BODY),
     HOUSE(50, Slot.FLOOR),
 
-    // 안경
     HEART_GLASSES(30, Slot.FACE),
     STAR_GLASSES(30, Slot.FACE),
     PINK_GLASSES(30, Slot.FACE),
@@ -27,7 +24,6 @@ public enum SpoonShopItem {
     CAT_GLASSES(40, Slot.FACE),
     GOGGLES(40, Slot.FACE),
 
-    // 옆에 놓는 장식
     ROCK(30, Slot.FLOOR),
     STUMP(30, Slot.FLOOR),
     SIGN(30, Slot.FLOOR),
@@ -55,13 +51,11 @@ public enum SpoonShopItem {
     CROWN(50, Slot.FLOOR),
     CRYSTAL(50, Slot.FLOOR),
 
-    // 받침
     SPROUT_PLATE(30, Slot.BASE),
     FLOWER_STAND(30, Slot.BASE),
     CLOVER_STAND(30, Slot.BASE),
     CAT_STAND(30, Slot.BASE),
 
-    // 화분
     STUMP_POT(40, Slot.BASE),
     TEA_BOWL(40, Slot.BASE),
     BASKET(40, Slot.BASE),
@@ -79,7 +73,7 @@ public enum SpoonShopItem {
     STAR_ROCK(50, Slot.BASE),
     STAR_BARREL(50, Slot.BASE);
 
-    // 액세서리를 다는 자리와 그 자리에 함께 둘 수 있는 개수. NONE 은 액세서리가 아닌 소모품이다
+    // 자리별 동시 착용 개수. NONE은 소모품
     public enum Slot {
 
         NONE(0), BODY(Integer.MAX_VALUE), FACE(1), FLOOR(2), BASE(1);

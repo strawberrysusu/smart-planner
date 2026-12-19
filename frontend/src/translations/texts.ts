@@ -636,6 +636,18 @@ export const TEXTS: Record<string, Translation> = {
   '팀 정보가 바뀌었어요.': ['Team information has changed.', 'チーム情報が変わりました。'],
   '팀': ['Team', 'チーム'],
   '팀 정보를 다시 받아 오지 못했어요. {0}': ['Couldn\'t reload the team information. {0}', 'チーム情報を再取得できませんでした。{0}'],
+  '방장': ['Owner', 'リーダー'],
+  '내보내기': ['Remove', '外す'],
+  '{0} 내보내기': ['Remove {0}', '{0}を外す'],
+  '{0}님을 팀에서 내보낼까요? 다시 못 들어오게 하려면 초대 코드도 새로 만들어 주세요.': [
+    'Remove {0} from the team? To stop them from rejoining, also create a new invite code.',
+    '{0}さんをチームから外しますか？再参加を防ぐには、招待コードも作り直してください。',
+  ],
+  '새 코드 만들기': ['New invite code', '新しいコードを作る'],
+  '초대 코드를 새로 만들까요? 지금 코드로는 더 들어올 수 없어요.': [
+    'Create a new invite code? The current code will stop working.',
+    '招待コードを作り直しますか？今のコードでは参加できなくなります。',
+  ],
   '팀에서 나가기': ['Leave team', 'チームを抜ける'],
   '팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.': [
     'Teammates can see your labels and events (title and time). To hide an event, set it to "Only me" in your calendar.',
@@ -759,10 +771,15 @@ export const TEXTS: Record<string, Translation> = {
   ],
   '내 일정을 읽지 못했습니다.': ['Couldn\'t read your events.', '自分の予定を読み込めませんでした。'],
   '내보낼 내 일정이 없습니다.': ['You have no events to export.', '書き出す予定がありません。'],
-  '이 파일은 한 번에 가져올 수 있는 한도를 초과합니다. 다시 가져올 때 파일을 나누세요.': [
-    'This file exceeds the limit for a single import. Split it before importing it again.',
-    'このファイルは一度に取り込める上限を超えています。再度取り込むときはファイルを分けてください。',
+  '건너뛴 것 중 {0}건은 휴지통에 있습니다. 필요하면 휴지통에서 복원하세요.': [
+    '{0} of the skipped {0|event is|events are} in the trash. Restore from the trash if needed.',
+    'スキップしたうち{0}件はごみ箱にあります。必要な場合はごみ箱から復元してください。',
   ],
+  '일정 {0}건을 가져오기 한도에 맞춰 파일 {1}개로 나눴습니다. 아래에서 하나씩 내려받으세요.': [
+    'Split {0} {0|event|events} into {1} {1|file|files} to fit the import limit. Download each one below.',
+    '予定{0}件を取り込み上限に合わせて{1}個のファイルに分けました。下から1つずつダウンロードしてください。',
+  ],
+  '{0} 내려받기 ({1}건)': ['Download {0} ({1} {1|event|events})', '{0} をダウンロード（{1}件）'],
   '{0}건의 .ics 다운로드를 요청했습니다.{1}': [
     'Requested an .ics download of {0} {0|event|events}.{1}',
     '{0}件の .ics ダウンロードを開始しました。{1}',
@@ -832,9 +849,9 @@ export const TEXTS: Record<string, Translation> = {
     'Up to 100 occurrences within 366 days, including the original. The original is kept, and months without that date are skipped.',
     '元の予定を含めて最大100回、366日以内です。元の予定はそのまま残り、毎月の場合、該当日がない月はスキップします。',
   ],
-  '기간·기본 알림·공개 범위·상세 정보와 색상을 복사합니다. 추가 알림과 참석자 초대는 각 회차에서 따로 설정하세요.': [
-    'Duration, default reminder, visibility, details, and color are copied. Set additional reminders and invitations for each occurrence separately.',
-    '期間・基本の通知・公開範囲・詳細情報・色をコピーします。追加の通知と参加者の招待は、各回で個別に設定してください。',
+  '기간·기본 알림·추가 알림·부재중 표시·공개 범위·상세 정보와 색상을 복사합니다. 참석자 초대는 각 회차에서 따로 설정하세요.': [
+    'Duration, default and additional reminders, away status, visibility, details, and color are copied. Set invitations for each occurrence separately.',
+    '期間・基本の通知と追加の通知・不在の表示・公開範囲・詳細情報・色をコピーします。参加者の招待は各回で個別に設定してください。',
   ],
   '반복 회차 관리': ['Manage occurrences', '繰り返しの回を管理'],
   '{0} {1} · 최초 종료일 {2} · 남은 일정 {3}건': [
@@ -908,10 +925,14 @@ export const TEXTS: Record<string, Translation> = {
   '팀원 더 보기': ['Show more teammates', 'メンバーをもっと見る'],
   '찾을 날짜': ['Date to search', '探す日'],
   '공통 30분 빈 시간 찾기': ['Find shared 30-min slots', '共通の空き時間（30分）を探す'],
-  '한국 시간 09:00~18:00 기준. 종료 미정 일정은 그날 남은 시간까지 제외해요.': [
-    'Based on 09:00–18:00 Korean time. Events without an end time block the rest of that day.',
-    '韓国時間 09:00～18:00 が基準です。終了未定の予定は、その日の残り時間まで除外します。',
+  '한국 시간 09:00~18:00 기준. 종료 미정 일정은 1시간, 부재중이면 그날 남은 시간까지 제외해요.': [
+    '09:00–18:00 Korea time. Events without an end time block one hour, or the rest of the day if marked away.',
+    '韓国時間09:00〜18:00が基準です。終了時刻が未定の予定は1時間、不在の場合はその日の残り時間を除きます。',
   ],
+  '{0}님의 모임': ["{0}'s meeting", '{0}さんの集まり'],
+  '{0}님의 초대를 취소했어요.': ["Canceled {0}'s invitation.", '{0}さんの招待を取り消しました。'],
+  '{0}님 초대 취소': ["Cancel {0}'s invitation", '{0}さんの招待を取り消す'],
+  '초대 취소': ['Cancel invite', '招待を取り消す'],
   '{0} 가능한 시간': ['Available times on {0}', '{0} の空き時間'],
   '모두 비어 있는 30분이 없어요.': ['There is no 30-min slot when everyone is free.', '全員が空いている30分がありません。'],
   '이 일정 충돌 확인': ['Check conflicts for this event', 'この予定の重複を確認'],

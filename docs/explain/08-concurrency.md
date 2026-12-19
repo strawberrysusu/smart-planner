@@ -1,5 +1,7 @@
 # 08. 동시에 일어나는 일 — 잠금과 늦은 응답
 
+> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`MonthNav.tsx`·`Schedule*.tsx`·`addForm.ts` 와 `src/` 바로 아래의 `DayLabelPicker.tsx` 는 앱에서 쓰지 않는 예전 화면이라 지웠어요(`ui/components/DayLabelPicker.tsx` 는 지금 화면의 다른 부품이에요). [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 줄 번호는 글을 쓸 때 기준이라 다를 수 있어요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
+
 ## 두 창에서 같은 일정을 고치면 어느 쪽이 남을까요?
 
 ‘팀 회의’를 만든 뒤 같은 계정으로 탭 A와 탭 B에서 각각 수정 창을 열었다고 생각해 봐요.

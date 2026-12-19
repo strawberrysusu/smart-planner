@@ -25,8 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-// 가입 인증번호를 보내기 전에 이메일 도메인이 실제로 메일을 받을 수 있는지 확인한다.
-// MX 가 없으면 RFC 5321 에 따라 A/AAAA 를 사용할 수 있고, MX 가 "0 ." 인 도메인은 메일을 받지 않는다.
+// MX가 없으면 A/AAAA를 쓰고(RFC 5321), MX가 "0 ."인 도메인은 메일을 받지 않는다.
 @Component
 public class EmailDomainVerifier {
     private static final Logger log = LoggerFactory.getLogger(EmailDomainVerifier.class);

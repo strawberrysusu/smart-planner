@@ -12,7 +12,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.planner.common.RuleException;
 import com.planner.user.UserRepository;
 
-// 상점 진열과 구매. 값을 치르는 일은 SpoonService 가 하고, 여기서는 산 물건을 보관함에 넣는다
 @Service
 public class SpoonShopService {
 
@@ -29,7 +28,7 @@ public class SpoonShopService {
         this.clock = clock;
     }
 
-    // 파는 물건 하나. owned = 이번 달에 사서 아직 쓰지 않은 개수, complete = 이번 달에는 더 살 필요가 없는지
+    // owned = 이번 달에 사서 아직 안 쓴 개수
     public record Product(SpoonShopItem item, int price, long owned, boolean complete) {
     }
 
@@ -46,8 +45,7 @@ public class SpoonShopService {
         return new Shop(spoonService.status(userId), products);
     }
 
-    // 한 개를 산다. 스푼이 모자라면 아무것도 바뀌지 않는다.
-    // 답을 못 받아 같은 requestId 로 다시 보낸 요청은 또 사지 않는다. 회원 줄을 먼저 잠가서 동시에 와도 같다
+    // 회원 행을 먼저 잠가, 같은 requestId의 재전송·동시 요청에도 한 번만 산다.
     @Transactional
     public Shop buy(Long userId, SpoonShopItem item, String requestId) {
         userRepository.findByIdForUpdate(userId).orElseThrow();
@@ -63,7 +61,7 @@ public class SpoonShopService {
         return shop(userId);
     }
 
-    // 사도 쓸 데가 없어 스푼만 잃는 경우. 액세서리는 한 종류에 하나, 영양제는 새로 얻을 색의 수만큼이면 충분하다
+    // 쓸 데 없이 스푼만 잃는 구매를 막는 기준
     private static boolean complete(List<SpoonItem> items, SpoonShopItem item) {
         long bought = items.stream().filter(each -> each.is(item)).count();
         if (item.accessory()) {

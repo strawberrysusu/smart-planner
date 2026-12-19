@@ -1,4 +1,3 @@
-/* 추천 룰렛과 같은 룰렛 창·판·눈 효과를 쓰고, 회복 미션의 선택과 저장만 더한다. */
 dialog.rw-shell.rw-recovery.feature-shell {
   width: min(460px, 94vw);
 }

@@ -75,7 +75,7 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
         {freq==='WEEKLY' && <fieldset className="tools-group"><legend>{tr('반복할 요일')}</legend><div className="tools-chips">{weekdays.map(day=><label key={day} className="tools-chip"><input type="checkbox" checked={days.includes(day)}
           onChange={e=>setDays(e.target.checked ? [...days,day].sort((a,b)=>a-b) : days.filter(n=>n!==day))}/> {weekdayLabel(day % 7)}</label>)}</div></fieldset>}
         <p className="tools-hint">{tr('원본 포함 최대 100회, 366일 이내입니다. 원본은 그대로 두며 매월 해당 날짜가 없는 달은 건너뜁니다.')}</p>
-        <p className="tools-hint">{tr('기간·기본 알림·공개 범위·상세 정보와 색상을 복사합니다. 추가 알림과 참석자 초대는 각 회차에서 따로 설정하세요.')}</p>
+        <p className="tools-hint">{tr('기간·기본 알림·추가 알림·부재중 표시·공개 범위·상세 정보와 색상을 복사합니다. 참석자 초대는 각 회차에서 따로 설정하세요.')}</p>
         <div className="tools-actions"><button type="button" className="tools-primary" disabled={!until || (freq==='WEEKLY' && !days.length)} onClick={()=>void send('CREATE')}>{tr('반복 적용')}</button></div>
       </fieldset> : <fieldset disabled={busy} className="tools-group">
         <legend>{tr('반복 회차 관리')}</legend>
