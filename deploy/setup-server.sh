@@ -14,7 +14,7 @@
 #   6. 컨테이너가 서버의 메타데이터 주소(169.254.169.254)에 닿지 못하게 막기 (systemd/planner-block-imds.service)
 #   7. 자동 배포·매일 백업 단위 파일을 놓기만 한다 (켜는 것은 docs/deploy.md 4단계, DB 가 생긴 뒤)
 #
-# 서버 시계는 UTC 다. 아래 시각은 UTC 로 적고 한국 시간을 옆에 적었다.
+# 서버 시계는 UTC 다.
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
 cd "$(dirname "$0")"
@@ -38,17 +38,15 @@ sudo -E apt-get -y -q -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--fo
 sudo -E apt-get -y -q -o Dpkg::Options::=--force-confold install docker.io docker-compose-v2 nginx certbot python3-certbot-nginx
 sudo -E apt-get -y -q autoremove --purge
 sudo systemctl enable --now docker nginx > /dev/null 2>&1
-# nginx 가 오류 화면과 머리글에 자기 버전을 내보이지 않게 한다
 sudo sed -i -E 's/^(\s*)# ?server_tokens off;/\1server_tokens off;/' /etc/nginx/nginx.conf
 sudo nginx -t > /dev/null 2>&1 && sudo systemctl reload nginx
 
 echo "[3/7] 필요 없는 상주 프로그램 끄기"
-# multipathd = 여러 경로 디스크용, ModemManager = 모뎀용, udisks2 = 꽂는 디스크용, fwupd-refresh = 펌웨어 확인용.
-# 클라우드 서버에는 쓸 데가 없다. 되살리려면 sudo systemctl enable --now <이름>
+# 클라우드 서버에 쓸 데가 없다. 되살리려면 sudo systemctl enable --now <이름>
 for unit in multipathd.socket multipathd.service ModemManager.service udisks2.service fwupd-refresh.timer; do
   sudo systemctl disable --now "$unit" > /dev/null 2>&1 || true
 done
-# AWS 관리 도구(SSM). Lightsail 의 브라우저 ssh 는 이것을 쓰지 않는다 (인증서 방식, /etc/ssh/lightsail_instance_ca.pub)
+# Lightsail 브라우저 ssh 는 SSM 을 쓰지 않는다
 if snap list amazon-ssm-agent > /dev/null 2>&1; then
   sudo snap stop --disable amazon-ssm-agent > /dev/null 2>&1 || true
 fi

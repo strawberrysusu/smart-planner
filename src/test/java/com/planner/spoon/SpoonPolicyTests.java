@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 
 import com.planner.spoon.SpoonPolicy.RewardRule;
 
-// 기획에서 정한 숫자와 계산이 그대로인지 확인한다
 class SpoonPolicyTests {
 
     @Test
@@ -19,7 +18,6 @@ class SpoonPolicyTests {
         assertThat(SpoonPolicy.ruleOf("과제")).isEqualTo(new RewardRule(4, 2, 8));
         assertThat(SpoonPolicy.ruleOf("면접")).isEqualTo(new RewardRule(8, 4, 12));
         assertThat(SpoonPolicy.ruleOf("휴식")).isEqualTo(new RewardRule(2, 1, 5));
-        // 기획에 없는 라벨
         assertThat(SpoonPolicy.ruleOf("출근")).isEqualTo(new RewardRule(2, 1, 5));
     }
 

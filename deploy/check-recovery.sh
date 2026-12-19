@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# 매일 만든 백업을 외부에 보낸 뒤 다시 받아서 복원한다.
 set -euo pipefail
 umask 077
 cd "$(dirname "$0")"
