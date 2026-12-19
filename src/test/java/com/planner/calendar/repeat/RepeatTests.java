@@ -196,4 +196,83 @@ class RepeatTests {
         mvc.perform(post("/api/calendar/repeat/"+id).session(session).header(TestAccounts.HEADER,"fetch").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"requestId\":\""+key()+"\",\"version\":\"stale\",\"frequency\":\"DAILY\",\"until\":\"2032-03-04\"}")).andExpect(status().isNotFound());
     }
+
+    static LocalDate today() { return LocalDate.now(com.planner.config.TimeConfig.ZONE); }
+    Schedule stored(Long u, LocalDate date, Integer remind) {
+        return schedules.save(new Schedule(u,date,LocalTime.of(10,0),LocalTime.of(11,0),"알림",remind,true));
+    }
+    List<Schedule> around(Long u) {
+        return schedules.findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(u,today().minusDays(40),today().plusDays(40));
+    }
+    // 알림 없이 반복을 만든 뒤 알림을 직접 넣는다. 시간이 지나 일부 회차가 과거가 된 상태와 같다.
+    Long remindedSeries(Long u) {
+        Long id=stored(u,today().minusDays(2),null).getId();
+        repeat.create(u,id,rule(u,id,today().plusDays(2).toString()));
+        for (var s:around(u)) {
+            s.update(s.getScheduleDate(),null,s.getStartTime(),s.getEndTime(),s.getTitle(),10,true);
+            schedules.save(s);
+        }
+        return id;
+    }
+
+    @Test void pastScheduleWithReminderCanRepeatWithoutReplayingPastAlerts() {
+        Long u=owner(),id=stored(u,today().minusDays(3),10).getId();
+        repeat.create(u,id,rule(u,id,today().plusDays(3).toString()));
+        var list=around(u);
+        assertThat(list).hasSize(7).allSatisfy(s->assertThat(s.getRemindMinutes()).isEqualTo(10));
+        assertThat(list).filteredOn(s->!s.getId().equals(id) && s.getRemindAt().isBefore(LocalDateTime.now(com.planner.config.TimeConfig.ZONE)))
+                .isNotEmpty().allSatisfy(s->assertThat(s.getRemindedAt()).isNotNull());
+        assertThat(list).filteredOn(s->s.getScheduleDate().isAfter(today()))
+                .hasSize(3).allSatisfy(s->assertThat(s.getRemindedAt()).isNull());
+    }
+
+    @Test void changingTimeOfWholeSeriesIsNotBlockedByPastOccurrences() {
+        Long u=owner(),id=remindedSeries(u);
+        var change=new RepeatService.Change(key(),repeat.view(u,id).version(),RepeatService.Scope.ALL,
+                RepeatService.Action.UPDATE,null,null,"10:30");
+        assertThat(repeat.change(u,id,change).affected()).isEqualTo(5);
+        assertThat(around(u)).allSatisfy(s->assertThat(s.getStartTime()).isEqualTo(LocalTime.of(10,30)));
+        assertThat(around(u)).filteredOn(s->s.getScheduleDate().isBefore(today()))
+                .allSatisfy(s->assertThat(s.getRemindedAt()).isNotNull());
+        assertThat(around(u)).filteredOn(s->s.getScheduleDate().isAfter(today()))
+                .allSatisfy(s->assertThat(s.getRemindedAt()).isNull());
+    }
+
+    @Test void editingWholeSeriesFromTheEventFormIsNotBlockedByPastOccurrences() throws Exception {
+        String email=key()+"@example.test";
+        var session=TestAccounts.surveyed(mvc,email,"회원","STUDENT","SOLO");
+        Long u=users.findByEmail(email).orElseThrow().getId(),id=remindedSeries(u);
+        var pivot=around(u).get(4);
+        String body="""
+                {"requestId":"%s","version":"%s","scope":"ALL","schedule":{"date":"%s","startTime":"10:30","endTime":"11:30",
+                "title":"알림","remindMinutes":10,"privateToMe":true,"revision":%d}}
+                """.formatted(key(),repeat.view(u,pivot.getId()).version(),pivot.getScheduleDate(),pivot.getRevision());
+        mvc.perform(put("/api/calendar/repeat/"+pivot.getId()+"/edit").session(session).header(TestAccounts.HEADER,"fetch")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+        assertThat(around(u)).allSatisfy(s->assertThat(s.getStartTime()).isEqualTo(LocalTime.of(10,30)));
+    }
+
+    @Test void movingAFutureSeriesIntoThePastStillRejectsTheReminder() {
+        Long u=owner(),id=stored(u,today().plusDays(5),10).getId();
+        repeat.create(u,id,rule(u,id,today().plusDays(7).toString()));
+        var change=new RepeatService.Change(key(),repeat.view(u,id).version(),RepeatService.Scope.ALL,
+                RepeatService.Action.UPDATE,null,today().minusDays(10).toString(),null);
+        assertThatThrownBy(()->repeat.change(u,id,change)).hasMessageContaining("이미 지났어요");
+    }
+
+    @Test void repeatCopiesExtraRemindersAndAwayMarker() throws Exception {
+        String email=key()+"@example.test";
+        var session=TestAccounts.surveyed(mvc,email,"회원","STUDENT","SOLO");
+        Long u=users.findByEmail(email).orElseThrow().getId(),id=add(u,"2032-05-01").getId();
+        mvc.perform(put("/api/schedules/"+id+"/extra-reminders/1440").session(session).header(TestAccounts.HEADER,"fetch")).andExpect(status().isOk());
+        mvc.perform(put("/api/calendar/collab/schedules/"+id+"/away").session(session).header(TestAccounts.HEADER,"fetch")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}")).andExpect(status().isOk());
+        repeat.create(u,id,rule(u,id,"2032-05-03"));
+        for (var s:rows(u)) {
+            mvc.perform(get("/api/schedules/"+s.getId()+"/extra-reminders").session(session))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.extraMinutes[0]").value(1440));
+            mvc.perform(get("/api/calendar/collab/schedules/"+s.getId()).session(session))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.away").value(true));
+        }
+    }
 }

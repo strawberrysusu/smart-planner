@@ -6,6 +6,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.*;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,8 +40,10 @@ public class RepeatService {
     private final UserRepository users;
     private final RepeatSlots slots;
     private final RepeatReceipts receipts;
-    RepeatService(CalendarService calendar, ScheduleRepository schedules, UserRepository users, RepeatSlots slots, RepeatReceipts receipts) {
-        this.calendar=calendar; this.schedules=schedules; this.users=users; this.slots=slots; this.receipts=receipts;
+    private final ApplicationEventPublisher events;
+    RepeatService(CalendarService calendar, ScheduleRepository schedules, UserRepository users, RepeatSlots slots, RepeatReceipts receipts,
+            ApplicationEventPublisher events) {
+        this.calendar=calendar; this.schedules=schedules; this.users=users; this.slots=slots; this.receipts=receipts; this.events=events;
     }
 
     static CalendarRuleException missing() { return new CalendarRuleException(HttpStatus.NOT_FOUND,"일정을 찾을 수 없습니다."); }
@@ -141,6 +144,7 @@ public class RepeatService {
                 var start = recurringStart(source.getStartAt(), date, user.zone());
                 if (allDay(source)) start = date.atStartOfDay();
                 row = calendar.createOccurrence(user.getId(), shift(source, start.toLocalDate(), start.toLocalTime(), null), null).schedule();
+                events.publishEvent(new ScheduleRepeated(source.getId(), row));
             }
             row.setOccurrenceLabel(label);
             calendar.fixReward(user.getId(), row);
@@ -203,7 +207,9 @@ public class RepeatService {
                     day = moved.toLocalDate();
                     start = moved.toLocalTime();
                 }
-                calendar.updateSchedule(owner,s.getId(),s.getRevision(),shift(s,day,start,title));
+                var input=shift(s,day,start,title);
+                if(req.scope()==Scope.THIS) calendar.updateSchedule(owner,s.getId(),s.getRevision(),input);
+                else calendar.updateInSeries(owner,s.getId(),s.getRevision(),input);
             }
             n++;
         }

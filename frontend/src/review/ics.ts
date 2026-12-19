@@ -83,6 +83,20 @@ export function writeIcs(rows: IcsRow[], now = Date.now()) {
   return [...lines, 'END:VCALENDAR'].map(foldIcsLine).join('\r\n') + '\r\n'
 }
 
+// 가져오기 한도(건수·크기) 안의 파일들로 나눈다
+export function splitIcs(rows: IcsRow[], now = Date.now()) {
+  const base = encoder.encode(writeIcs([], now)).length
+  const parts: IcsRow[][] = []
+  let size = 0
+  for (const row of rows) {
+    const bytes = encoder.encode(writeIcs([row], now)).length - base
+    const part = parts.at(-1)
+    if (!part || part.length >= MAX_ICS_EVENTS || size + bytes > MAX_ICS_BYTES) { parts.push([row]); size = base + bytes }
+    else { part.push(row); size += bytes }
+  }
+  return parts.map(part => ({ count: part.length, text: writeIcs(part, now) }))
+}
+
 type Property = { params: string; value: string }
 function endpoint({ params, value }: Property) {
   if (params === ';VALUE=DATE') return { date: dateText(value), time: null }
