@@ -16,7 +16,7 @@ import {
   type ServerTaskBoard,
 } from './ui/data/serverTasks'
 import type { EnergyLayer, TaskItem, TaskList } from './ui/types/calendar'
-import { overdueForArchive } from './ui/utils/taskArchive'
+import { overdueForArchive, unarchived } from './ui/utils/taskArchive'
 
 type TaskPreferences = {
   walkAdded: boolean
@@ -75,19 +75,30 @@ export function useLocalTasks({
     ? tr('다른 탭에서 자료가 바뀌어 이 탭의 변경을 저장하지 못했어요. 필요한 내용을 복사한 뒤 새로고침해 주세요.')
     : saveFailure ? tr('이 기기에 할 일·고정 메모·보기 설정을 저장하지 못했어요. 창을 닫기 전에 필요한 내용을 복사해 주세요.') : ''
 
+  // 다시 연결해 불러올 때는 처음 연 저장본(initial)이 아니라 지금 상태를 기준으로 삼는다.
+  const latest = useEffectEvent(() => ({
+    ready: tasksReady, fromServer: tasksFromServer, pending: pendingTaskUpload,
+    tasks: localPlanner.tasks, taskLists: localPlanner.taskLists,
+  }))
+
   const prepareUpload = useEffectEvent(async () => {
     setPendingTaskUpload(true)
     // 첫 POST 전에 복구 상태부터 저장해야 목록만 올라간 채 탭이 닫혀도 이어서 보낼 수 있다.
     return save({ ...localPlanner, pendingTaskUpload: true })
   })
 
+  // 재연결 GET보다 늦게 반영된 쓰기를 오래된 조회 결과로 되돌리지 않는다.
+  const boardVersion = useRef(0)
   useEffect(() => {
+    const version = boardVersion.current
     let cancelled = false
     const active = () => !cancelled && getCurrentUserId() === meId
     const post = async (path: string, body: unknown) =>
       active() ? api<unknown>('POST', path, body) : { ok: false }
     const getBoard = () => api<ServerTaskBoard>('GET', '/api/tasks')
     function restoreBackup() {
+      // 이미 화면에 자료가 있으면 그대로 둔다. 처음 저장본으로 되돌리면 그 뒤의 변경을 덮는다.
+      if (latest().ready) return
       setTaskLists(store ? initial.taskLists : [])
       setTasks(store ? initial.tasks : [])
       setTasksFromServer(false)
@@ -95,15 +106,16 @@ export function useLocalTasks({
     }
     async function load() {
       const result = await getBoard()
-      if (cancelled) return
+      if (cancelled || version !== boardVersion.current) return
       if (!result.ok || !result.data) return restoreBackup()
       let board = result.data
+      const current = latest()
       const serverEmpty = board.lists.length === 0 && board.tasks.length === 0
-      if (store && (serverEmpty || initial.pendingTaskUpload)) {
+      if (store && !current.fromServer && (serverEmpty || current.pending)) {
         const listIds = new Set(board.lists.map(list => list.id))
         const taskIds = new Set(board.tasks.map(task => task.id))
-        const lists = initial.taskLists.filter(list => !listIds.has(list.id))
-        const items = initial.tasks.filter(task => !taskIds.has(task.id))
+        const lists = current.taskLists.filter(list => !listIds.has(list.id))
+        const items = current.tasks.filter(task => !taskIds.has(task.id))
         if (lists.length || items.length) {
           if (!await prepareUpload()) {
             if (!cancelled) restoreBackup()
@@ -112,7 +124,7 @@ export function useLocalTasks({
           if (!active()) return
           const migrated = await uploadLegacyBoard(lists, items, post, getBoard)
           if (!active()) return
-          if (!migrated || !includesBoard(migrated, initial)) return restoreBackup()
+          if (version !== boardVersion.current || !migrated || !includesBoard(migrated, current)) return restoreBackup()
           board = migrated
         }
         setPendingTaskUpload(false)
@@ -126,10 +138,23 @@ export function useLocalTasks({
     return () => { cancelled = true }
   }, [meId, initial, store, onlineRetryKey])
 
-  const persistTask = async (task: TaskItem, success?: string, method: 'PUT' | 'DELETE' = 'PUT') => {
+  // 아직 생성 응답을 받지 못한 목록. 그 목록에 할 일을 넣거나 지우는 요청은 응답 뒤에 보낸다.
+  const creatingLists = useRef(new Map<string, Promise<boolean>>())
+
+  // 이 탭의 요청만으로 올라간 버전 범위. 응답 전에 잡아 둔 옛 상태로 다음 변경을 보낼 때 최신 상태로 바꾼다.
+  // 다른 곳에서 바뀐 버전은 범위에 들지 않아 그대로 409가 된다.
+  const ownSaves = useRef(new Map<string, { from: number; latest: TaskItem }>())
+  const newest = (task: TaskItem) => {
+    const own = ownSaves.current.get(task.id)
+    const revision = task.revision ?? -1
+    return own && revision >= own.from && revision < (own.latest.revision ?? -1) ? own.latest : task
+  }
+
+  // 성공하면 서버가 돌려준 새 상태를, 실패했거나 지웠으면 null을 돌려준다.
+  const sendTask = async (task: TaskItem, success?: string, method: 'PUT' | 'DELETE' = 'PUT') => {
     if (task.revision === undefined) {
       showToast(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
-      return
+      return null
     }
     const path = `/api/tasks/${encodeURIComponent(task.id)}`
     const result = method === 'DELETE'
@@ -138,10 +163,12 @@ export function useLocalTasks({
     if (!result.ok) {
       showToast(result.message)
       if (result.status === 404) {
+        boardVersion.current++
         setTasks(prev => prev.filter(t => t.id !== task.id))
       } else if (result.status === 409) {
         const board = await api<ServerTaskBoard>('GET', '/api/tasks')
-        if (!board.ok || !board.data) return
+        if (!board.ok || !board.data) return null
+        boardVersion.current++
         const latest = board.data.tasks.find(t => t.id === task.id)
         setTasks(prev => prev.flatMap(t => {
           if (t.id !== task.id) return [t]
@@ -149,19 +176,58 @@ export function useLocalTasks({
           return [latest.revision >= (t.revision ?? 0) ? toTaskItem(latest) : t]
         }))
       }
-      return
+      return null
     }
+    boardVersion.current++
+    let saved: TaskItem | null = null
     if (method === 'DELETE') {
       setTasks(prev => prev.filter(t => t.id !== task.id))
     } else if (result.data) {
-      const saved = toTaskItem(result.data)
-      setTasks(prev => prev.map(t => t.id === task.id && t.revision === task.revision ? saved : t))
+      const next = toTaskItem(result.data)
+      saved = next
+      const own = ownSaves.current.get(task.id)
+      ownSaves.current.set(task.id, {
+        from: own && own.latest.revision === task.revision ? own.from : task.revision, latest: next,
+      })
+      setTasks(prev => prev.map(t => t.id === task.id && t.revision === task.revision ? next : t))
     }
     if (success) showToast(success)
+    return saved
+  }
+
+  // 같은 할 일의 요청은 차례로 보낸다. 앞 응답의 버전 위에 이번 변경만 얹어 서로 덮거나 409가 나지 않게 한다.
+  // 앞 요청이 실패하면 뒤의 것은 버린다. 화면이 바뀐 상태에서 이어 보내지 않는다.
+  const taskQueue = useRef(new Map<string, Promise<TaskItem | null>>())
+  const changeTask = (
+    task: TaskItem, patch: (base: TaskItem) => TaskItem | null, success?: string,
+    method: 'PUT' | 'DELETE' = 'PUT', keepAfterFailure = false,
+  ) => {
+    const send = (base: TaskItem) => {
+      const changed = patch(base)
+      if (!changed) return Promise.resolve(base)
+      const creating = creatingLists.current.get(changed.listId)
+      return creating
+        ? creating.then(ok => ok && getCurrentUserId() === meId ? sendTask(changed, success, method) : null)
+        : sendTask(changed, success, method)
+    }
+    const earlier = taskQueue.current.get(task.id)
+    const next = earlier
+      ? earlier.then(saved => {
+        if (getCurrentUserId() !== meId) return null
+        // 대기한 요청의 원래 버전부터 이 탭에서 연속으로 저장한 경우에만 버전을 올린다.
+        return saved || keepAfterFailure ? send(newest(task)) : null
+      })
+      : send(newest(task))
+    taskQueue.current.set(task.id, next)
+    void next.then(() => {
+      if (taskQueue.current.get(task.id) === next) taskQueue.current.delete(task.id)
+    })
   }
 
   const archiveOverdueTask = useEffectEvent((task: TaskItem, archivedAt: number) => {
-    void persistTask({ ...task, archivedAt, archiveReason: 'overdue' })
+    // 차례를 기다리는 동안 완료됐다면 '마감 지남'으로 덮지 않는다.
+    changeTask(task, base => overdueForArchive([base], todayIso).length
+      ? { ...base, archivedAt, archiveReason: 'overdue' } : null)
   })
   const overdueArchiveDay = useRef('')
   useEffect(() => {
@@ -180,13 +246,16 @@ export function useLocalTasks({
   }, [tasksReady, tasksFromServer, tasks, todayIso])
 
   const createTask = async (task: TaskItem) => {
+    const creating = creatingLists.current.get(task.listId)
+    if (creating && (!await creating || getCurrentUserId() !== meId)) return false
     const result = await api<ServerTask>('POST', '/api/tasks', toTaskPayload(task))
     if (!result.ok || !result.data) {
       showToast(result.message || tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'))
       return false
     }
+    boardVersion.current++
     const saved = toTaskItem(result.data)
-    setTasks((prev) => [...prev, saved])
+    setTasks(prev => prev.some(t => t.id === saved.id) ? prev : [...prev, saved])
     showToast(tr('새 할 일을 추가했어요.'))
     return true
   }
@@ -195,24 +264,29 @@ export function useLocalTasks({
     const task = tasks.find((t) => t.id === taskId)
     if (!task) return
     if (!task.completed) {
-      void persistTask({ ...task, completed: true, archivedAt: Date.now(), archiveReason: 'completed' })
+      const archivedAt = Date.now()
+      changeTask(task, base => ({ ...base, completed: true, archivedAt, archiveReason: 'completed' }))
     } else {
-      void persistTask({ ...task, completed: false, archivedAt: undefined, archiveReason: undefined })
+      changeTask(task, base => unarchived(base, false, todayIso))
     }
   }
 
   const handleToggleStar = (taskId: string) => {
     const task = tasks.find((t) => t.id === taskId)
-    if (task) void persistTask({ ...task, starred: !task.starred })
+    if (!task) return
+    const starred = !task.starred
+    changeTask(task, base => ({ ...base, starred }))
   }
 
   const handleToggleSubtask = (taskId: string, subtaskId: string) => {
     const task = tasks.find((t) => t.id === taskId)
-    if (!task) return
-    void persistTask({
-      ...task,
-      subtasks: task.subtasks.map((st) => (st.id === subtaskId ? { ...st, completed: !st.completed } : st)),
-    })
+    const target = task?.subtasks.find((st) => st.id === subtaskId)
+    if (!task || !target) return
+    const completed = !target.completed
+    changeTask(task, base => ({
+      ...base,
+      subtasks: base.subtasks.map((st) => (st.id === subtaskId ? { ...st, completed } : st)),
+    }))
   }
 
   const handleQuickAddTask = (listId: string, title: string) => {
@@ -239,7 +313,16 @@ export function useLocalTasks({
   const handleSaveTask = (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => {
     if (existingId) {
       if (editingTask?.id !== existingId) return
-      void persistTask({ ...editingTask, ...data }, tr('할 일을 수정했어요.'))
+      // 창에서 고친 항목만 얹는다. 앞서 누른 별표·완료를 창을 연 시점의 값으로 되돌리지 않는다.
+      const before: Partial<TaskItem> = editingTask
+      const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(
+        ([field, value]) => JSON.stringify(value) !== JSON.stringify(before[field as keyof TaskItem])))
+      changeTask(editingTask, base => {
+        const next = { ...base, ...edited }
+        // 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
+        if (next.archiveReason === 'restored' && 'dueDate' in edited) next.archiveReason = undefined
+        return next
+      }, tr('할 일을 수정했어요.'), 'PUT', true)
     } else {
       const newTask: TaskItem = { ...data, id: `task-${newRequestId()}`, createdAt: Date.now() }
       void createTask(newTask)
@@ -247,7 +330,7 @@ export function useLocalTasks({
   }
 
   const deleteTask = (task: TaskItem) => {
-    void persistTask(task, tr('할 일을 지웠어요.'), 'DELETE')
+    changeTask(task, base => base, tr('할 일을 지웠어요.'), 'DELETE')
   }
 
   const handleDeleteTask = (taskId: string) => {
@@ -257,37 +340,44 @@ export function useLocalTasks({
 
   const handleRestoreTask = (shown: TaskItem) => {
     const task = tasks.find((t) => t.id === shown.id) ?? shown
-    const completed = task.archiveReason === 'completed' ? false : task.completed
-    void persistTask({ ...task, completed, archivedAt: undefined, archiveReason: undefined }, tr('보관함에서 복원했어요.'))
+    changeTask(task, base => unarchived(base, base.archiveReason === 'completed' ? false : base.completed, todayIso),
+      tr('보관함에서 복원했어요.'))
   }
 
   const handleCreateList = (title: string, color: TaskList['color']) => {
     const newList: TaskList = { id: `list-${newRequestId()}`, title, color }
+    boardVersion.current++
     setTaskLists((prev) => [...prev, newList])
-    void api('POST', '/api/tasks/lists', newList).then((result) => {
+    creatingLists.current.set(newList.id, api('POST', '/api/tasks/lists', newList).then((result) => {
+      boardVersion.current++
+      creatingLists.current.delete(newList.id)
+      if (result.ok) setTaskLists(prev => prev.some(l => l.id === newList.id) ? prev : [...prev, newList])
       if (!result.ok) {
         setTaskLists((prev) => prev.filter((l) => l.id !== newList.id))
         showToast(result.message)
       }
-    })
+      return result.ok
+    }))
     showToast(tr('"{0}" 목록을 만들었어요.', title))
   }
 
   const handleDeleteList = (listId: string) => {
     if (taskLists.length <= 1) return
-    const removedList = taskLists.find((l) => l.id === listId)
-    const removedTasks = tasks.filter((t) => t.listId === listId)
-    setTaskLists((prev) => prev.filter((l) => l.id !== listId))
-    setTasks((prev) => prev.filter((t) => t.listId !== listId))
-    if (activeListFilter === listId) setActiveListFilter('all')
-    void api('DELETE', `/api/tasks/lists/${encodeURIComponent(listId)}`).then((result) => {
-      if (!result.ok && result.status !== 404 && removedList) {
-        setTaskLists((prev) => [...prev, removedList])
-        setTasks((prev) => [...prev, ...removedTasks])
+    // 성공한 뒤에만 지워야 실패할 때 대기 중이던 할 일 변경까지 되돌리지 않는다.
+    const send = async () => {
+      const result = await api('DELETE', `/api/tasks/lists/${encodeURIComponent(listId)}`)
+      if (!result.ok && result.status !== 404) {
         showToast(result.message)
+        return
       }
-    })
-    showToast(tr('목록을 지웠어요.'))
+      boardVersion.current++
+      setTaskLists(prev => prev.filter(l => l.id !== listId))
+      setTasks(prev => prev.filter(t => t.listId !== listId))
+      setActiveListFilter(prev => prev === listId ? 'all' : prev)
+      showToast(tr('목록을 지웠어요.'))
+    }
+    const creating = creatingLists.current.get(listId)
+    void (creating ? creating.then(ok => ok && getCurrentUserId() === meId ? send() : undefined) : send())
   }
 
   // oxlint-disable-next-line react-hooks/exhaustive-deps
@@ -303,7 +393,7 @@ export function useLocalTasks({
     pendingTaskUpload, tasksReady, missingTaskStore,
     activeListFilter, setActiveListFilter,
     shownTasks, shownTaskLists, taskCompletedCount,
-    persistTask, createTask, handleToggleTask, handleToggleStar, handleToggleSubtask,
+    createTask, handleToggleTask, handleToggleStar, handleToggleSubtask,
     handleQuickAddTask, handleSaveTask, deleteTask, handleDeleteTask, handleRestoreTask,
     handleCreateList, handleDeleteList,
   }

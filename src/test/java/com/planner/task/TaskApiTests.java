@@ -14,6 +14,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -26,6 +27,9 @@ class TaskApiTests {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void savesTasksAndSubtasksOnTheServer() throws Exception {
@@ -235,6 +239,52 @@ class TaskApiTests {
                                  "subtasks":[],"archivedAt":2,"archiveReason":"somewhere"}
                                 """))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aDueDateOutsideTheUsableYearsIsRejected() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-year@example.com", "연도");
+        createList(session, "list-focus");
+        for (String date : new String[] { "1899-12-31", "3000-01-01", "+999999999-01-01", "0001-01-01" }) {
+            mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"listId\":\"list-focus\",\"title\":\"범위 밖\",\"dueDate\":\"" + date + "\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+        for (String date : new String[] { "1900-01-01", "2999-12-31" }) {
+            mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"listId\":\"list-focus\",\"title\":\"범위 안\",\"dueDate\":\"" + date + "\"}"))
+                    .andExpect(status().isCreated());
+        }
+    }
+
+    @Test
+    void aStoredOutOfRangeDueDateDoesNotBlockOtherEdits() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-old-year@example.com", "옛연도");
+        createList(session, "list-focus");
+        mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"task-old-year\",\"listId\":\"list-focus\",\"title\":\"옛 날짜\"}"))
+                .andExpect(status().isCreated());
+        jdbc.update("update tasks set due_date = date '0226-12-09' where client_key = 'task-old-year'");
+        mvc.perform(put("/api/tasks/task-old-year").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":0,\"listId\":\"list-focus\",\"title\":\"옛 날짜\",\"starred\":true,\"dueDate\":\"0226-12-09\"}"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void theRestoredMarkStaysWithoutArchiving() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-restored@example.com", "복원");
+        createList(session, "list-focus");
+        mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"task-r\",\"listId\":\"list-focus\",\"title\":\"복원\",\"archiveReason\":\"restored\"}"))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/tasks").session(session).header(HEADER, "fetch"))
+                .andExpect(jsonPath("$.tasks[0].archiveReason").value("restored"))
+                .andExpect(jsonPath("$.tasks[0].archivedAt").doesNotExist());
     }
 
     private void createList(MockHttpSession session, String id) throws Exception {
