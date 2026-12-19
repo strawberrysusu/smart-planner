@@ -115,7 +115,7 @@
 | `nickname` | 화면에 보여 줄 이름 | 31~32줄 |
 | `created_at` | 가입한 시각 | 35~36줄 |
 
-이 표를 만드는 SQL(`CREATE TABLE`)은 우리 저장소 어디에도 없습니다. 서버가 켜질 때 `User.java`를 읽고 표를 대신 만들어 주는 도구(Hibernate)가 있기 때문입니다. 이렇게 하라는 설정이 `application.properties` 13줄의 `spring.jpa.hibernate.ddl-auto=update`입니다. 자바에서는 `passwordHash`라고 쓰지만 DB 열 이름은 `password_hash`가 되는 것도 이 도구가 바꿔 주는 것입니다.
+운영 MySQL에서는 [Flyway V1](../../src/main/resources/db/migration/V1__planner_schema.sql)에 회원 표 정의가 있습니다. 로컬 개발 환경에서는 Hibernate가 서버를 켤 때 `User.java`를 보고 표를 만듭니다. 자바의 `passwordHash`는 DB의 `password_hash` 열에 대응합니다.
 
 ## 가입: 버튼에서 DB까지
 

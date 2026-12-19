@@ -1,11 +1,11 @@
 # 기간 일정: 데이터 보존과 배포 점검
 
-**배포 선택: 일반 배포, `reset_db=false`.** 추가하는 데이터 열은 `schedules.end_date DATE NULL` 하나이고, 새 조회용 색인은 `idx_schedules_user_end(user_id, end_date)` 하나다. 기존 열 이름·자료형·키는 바꾸지 않으며, 일정을 날짜 수만큼 복제하지 않는다. 아래 내용은 저장소 설정과 코드에 근거한 배포 지침이다. 운영 DB의 현재 스키마나 실행 계획을 실측했다는 뜻은 아니다.
+**일반 배포에서 `reset_db=false`를 유지한다.** 기간 일정의 `schedules.end_date DATE NULL`과 `idx_schedules_user_end(user_id, end_date)`는 운영 스키마 V1에 포함된다. 일정을 날짜 수만큼 복제하지 않는다.
 
 ## 기존 데이터에 수동 마이그레이션이 필요 없는 이유
 
-- [운영 프로필](../src/main/resources/application-prod.properties)은 `spring.jpa.hibernate.ddl-auto=update`다. [운영 DB 계정 설정](../deploy/create-db.sh)은 앱 계정에 `smart_planner` 범위의 `ALTER`, `INDEX` 권한을 준다. 이 설정이 적용된 정상 스키마라면 Hibernate가 [Schedule 엔티티](../src/main/java/com/planner/calendar/Schedule.java)의 새 열과 비유일 색인을 만든다. 색인 생성에는 기존 행을 읽는 비용과 메타데이터 잠금 대기가 있을 수 있다. 일정이 많은 환경에서는 부하가 낮은 시간에 배포하고 DDL 지연을 확인한다. 별도 SQL 실행, DB 재생성, 일괄 `UPDATE`는 필요 없다.
-- 기존 행의 시작일(`schedule_date`), 시작·종료 시각, 일정 ID와 소유자는 그대로이고 새 열은 `NULL`이다. 이는 **명시한 종료 날짜가 없다**는 뜻이다. 하루 일정뿐 아니라 22:00~07:00처럼 종료 시각이 더 이른 기존 야간 일정도 포함한다. `NULL`을 일괄적으로 시작 날짜로 채우면 두 경우를 구분하던 기존 규칙이 깨질 수 있다.
+- [운영 프로필](../src/main/resources/application-prod.properties)에서는 Flyway가 SQL을 적용한 뒤 Hibernate가 표와 열을 검증한다. 기존 DB를 V1로 등록할 때는 빠진 열과 색인을 자동으로 만들지 않으므로 [전환 전 확인 절차](../deploy/README.md)를 따른다.
+- `end_date`가 `NULL`이면 종료 날짜를 명시하지 않았다는 뜻이다. 22:00~07:00처럼 다음 날 끝나는 기존 야간 일정도 포함하므로 시작 날짜로 일괄 변경하지 않는다.
 - [배포 워크플로](../.github/workflows/deploy.yml)에서 DB 재생성은 별도의 수동 선택이다. [자동 배포 스크립트](../deploy/auto-deploy.sh)는 기존 사용자 표가 있으면 정상 배포 전에도 백업하며, 백업 실패 시 교체를 중단한다. 초기화로 열 추가 실패를 해결하지 않는다.
 - 기동 후 `DB 모양 확인:` 로그에서 열·색인 누락이나 확인 실패가 없는지 본다. [SchemaCheck](../src/main/java/com/planner/config/SchemaCheck.java)는 오류가 있어도 서버를 멈추지 않고, 열의 타입이나 NULL 허용 여부까지 확인하지는 않는다. 예를 들어 스테이징의 `information_schema.columns`에서 `schedules.end_date`의 `DATA_TYPE=date`, `IS_NULLABLE=YES`를, `information_schema.statistics`에서는 새 색인의 열 순서가 `user_id`, `end_date`인지 별도로 확인할 수 있다. 오류가 있다면 쓰기를 열기 전에 실제 프로필·권한·스키마 차이부터 확인한다.
 
