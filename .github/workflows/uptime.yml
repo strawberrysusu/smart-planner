@@ -24,7 +24,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      HOST: smart-planner.duckdns.org
+      HOST: pentask.duckdns.org
+      LEGACY_HOST: smart-planner.duckdns.org
     steps:
       - name: 이번 10시간 구간에 이미 점검했는지 확인
         if: github.event_name == 'schedule'
@@ -54,8 +55,11 @@ jobs:
           fail=0
           get() { curl -s -o /dev/null -m 20 --retry 2 --retry-delay 15 --retry-all-errors -w '%{http_code}' "$@"; }
 
-          code="$(get "$url/")"
-          echo "첫 화면: $code (기대 200)"; [ "$code" = 200 ] || fail=1
+          # 두 주소가 앱과 인증서를 공유하므로 첫 화면만 양쪽에서 확인한다.
+          for host in "$HOST" "$LEGACY_HOST"; do
+            code="$(get "https://$host/")" || fail=1
+            echo "$host 첫 화면: $code (기대 200)"; [ "$code" = 200 ] || fail=1
+          done
 
           code="$(get "$url/api/auth/me")"
           echo "API, 로그인 안 함: $code (기대 401)"; [ "$code" = 401 ] || fail=1

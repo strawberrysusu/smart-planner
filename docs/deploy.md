@@ -1,10 +1,12 @@
-# 배포 순서서 (smart-planner.duckdns.org)
+# 펜타스크 배포 순서서 (pentask.duckdns.org)
 
 스마트 플래너는 **플래너 전용 서버** 한 대에서 돕니다(AWS Lightsail 인스턴스 `planner-prod`). 2026-12-11 에 VocaMaster 서버에서 옮겼고, 지금은 VocaMaster 와 아무것도 같이 쓰지 않습니다. 평소의 배포는 자동입니다. `main` 에 올리면 깃허브가 테스트하고 jar 를 만들고, 서버가 스스로 받아 갑니다(아래 "자동 배포").
 
 이 문서에는 자동 배포가 도는 방식, 서버를 처음부터 다시 세우는 순서, 문제가 생겼을 때 치는 명령을 모았습니다. 명령은 그대로 복사해서 씁니다. 왜 이렇게 했는지는 [팀원용 설명 07번](explain/07-deploy.md)에 있습니다.
 
-선택 기능: [Google 로그인 배포 순서와 기존 서버 적용 확인](google-login.md). 공개 웹 클라이언트 ID 외의 Google 비밀값은 필요하지 않습니다.
+공유할 기본 주소는 [pentask.duckdns.org](https://pentask.duckdns.org)입니다. [기존 주소](https://smart-planner.duckdns.org)도 같은 앱과 DB를 사용합니다. nginx는 두 주소의 HTTP 요청을 각각 같은 주소의 HTTPS로 보냅니다. 로그인 쿠키와 브라우저 저장 공간은 주소별로 나뉩니다.
+
+[Google 로그인](google-login.md)을 쓰면 같은 웹 클라이언트의 승인된 JavaScript 원본에 두 HTTPS 주소를 각각 등록합니다. 공개 웹 클라이언트 ID 외의 Google 비밀값은 필요하지 않습니다.
 
 ## 한눈에
 
@@ -12,7 +14,8 @@
 누가 main 에 올림 ──▶ 깃허브 Actions: 테스트 → jar 빌드 → 릴리스 "live" 에 올림
                                                         │ 서버가 1분마다 보고 받아 감
 브라우저 ──https──▶ nginx (서버에 직접 설치, 80·443)      ▼
-                     ├─ smart-planner.duckdns.org ──▶ 127.0.0.1:8090  smart-planner 상자 (jar)
+                     ├─ pentask.duckdns.org ──────┐
+                     ├─ smart-planner.duckdns.org ┴─▶ 127.0.0.1:8090  smart-planner 상자 (jar)
                      └─ 그 밖의 이름·IP 직접 접속 ──▶ 거절 (00-reject)
 
 smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ smart-planner-mysql 상자 (데이터: 볼륨 smart-planner_mysql-data)
@@ -29,8 +32,8 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 상자 | `smart-planner` (앱, 메모리 512MB, CPU 1.5, 127.0.0.1:8090), `smart-planner-mysql` (DB, 메모리 384MB, CPU 1) |
 | DB | `smart-planner-mysql` 안의 `smart_planner`, 앱 계정 `planner` |
 | nginx 파일 | `/etc/nginx/sites-available/00-reject`, `/etc/nginx/sites-available/smart-planner` (→ `sites-enabled` 에 링크) |
-| 인증서 | `/etc/letsencrypt/live/smart-planner.duckdns.org/` (certbot, nginx 방식, 자동 갱신, 이메일 없이 등록) |
-| 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://smart-planner.duckdns.org/deploy-status.json` |
+| 인증서 | 두 도메인을 포함하는 인증서 한 장. 기존 경로 `/etc/letsencrypt/live/smart-planner.duckdns.org/` (certbot, nginx 방식, 자동 갱신, 이메일 없이 등록) |
+| 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://pentask.duckdns.org/deploy-status.json` |
 | 백업 | `planner-backup.timer`(매일 04:10 KST)와 자동 배포 직전. `backups/` 에 최근 60개 |
 | 서버 자체 점검 | 매시 00분과 30분에 `planner-uptime.timer`가 첫 화면·로그인 상태 조회·MySQL·인증서를 확인합니다. 실패하면 1분 뒤에 한 번 더 시도하고 결과를 서버에 남깁니다. |
 | 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (10시간마다)](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml). 10시간 구간마다 첫 예약 실행에서 사이트를 점검합니다. 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달합니다. |
@@ -41,7 +44,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 1. **플래너 일로 `vocamaster-aws`(VocaMaster 서버)에 접속하지 않습니다.** 이 문서의 서버 명령은 모두 `ssh planner-aws` 안에서 칩니다. 옛 서버에 남아 있던 플래너의 것은 2026-12-11 에 모두 지웠습니다(아래 "옛 서버 정리").
 2. `docker compose` 는 `/home/ubuntu/smart-planner` 폴더에서만 실행하고, 하나만 다룰 때는 서비스 이름(`smart-planner` 또는 `mysql`)을 붙입니다. **`docker compose down -v` 는 쓰지 않습니다.** `-v` 는 DB 볼륨까지 지워서 데이터가 모두 사라집니다. `docker system prune --volumes`, `docker volume rm` 도 쓰지 않습니다.
 3. nginx 는 바꾸기 전에 백업하고, `sudo nginx -t` 가 통과할 때만 `sudo systemctl reload nginx` 를 합니다. **`nginx -t` 가 실패한 채로 서버를 떠나지 않습니다.** 그대로 두면 인증서 갱신과 다음 재시작이 실패합니다.
-4. certbot 은 언제나 `-d smart-planner.duckdns.org` 또는 `--cert-name smart-planner.duckdns.org` 를 붙여서 씁니다.
+4. Certbot에서는 기존 인증서 이름 `--cert-name smart-planner.duckdns.org`를 유지합니다. 발급할 때는 6단계처럼 두 도메인을 모두 지정합니다. 자동 갱신 때도 두 주소 모두 이 서버를 가리켜야 합니다.
 5. `compose.yml` 의 포트는 언제나 `127.0.0.1:` 로 시작합니다. 빼면 도커가 그 문을 서버의 모든 주소에 엽니다.
 6. 비밀번호와 백업 내용은 화면·채팅·깃허브에 내지 않습니다. 아래 명령은 비밀값을 화면에 내지 않게 짜여 있습니다.
 7. 손으로 jar 를 바꾸는 동안에는 자동 배포를 멈추고(`sudo systemctl stop planner-autodeploy.timer`), 끝나면 다시 켭니다(`sudo systemctl start planner-autodeploy.timer`). DB 되돌리기(`restore-db.sh`)와 백업(`backup-db.sh`)은 자동 배포와 같은 잠금을 써서 서로 겹치지 않으므로 따로 멈출 필요가 없습니다.
@@ -74,8 +77,8 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 
 | 하고 싶은 것 | 방법 |
 |---|---|
-| 지금 올라간 빌드 보기 | 브라우저나 `curl -s https://smart-planner.duckdns.org/version.json` |
-| 마지막 자동 배포 결과 | `curl -s https://smart-planner.duckdns.org/deploy-status.json` (`state` 가 `ok`, `rolled-back`, `failed`) |
+| 지금 올라간 빌드 보기 | 브라우저나 `curl -s https://pentask.duckdns.org/version.json` |
+| 마지막 자동 배포 결과 | `curl -s https://pentask.duckdns.org/deploy-status.json` (`state` 가 `ok`, `rolled-back`, `failed`) |
 | 서버의 자동 배포 기록 | 서버에서 `tail -n 30 ~/smart-planner/state/auto-deploy.log`. 켜지지 않은 버전의 마지막 로그는 `~/smart-planner/state/failed-start.log` |
 | 자동 배포 멈추기 / 다시 켜기 | `sudo systemctl stop planner-autodeploy.timer` / `sudo systemctl start planner-autodeploy.timer` |
 | 자동 배포가 돌고 있나 | `systemctl list-timers 'planner-*' --no-pager` |
@@ -116,7 +119,7 @@ ssh planner-aws "cd ~/smart-planner && sha256sum compose.yml auto-deploy.sh"
 그 다음 서버에서, 바뀐 것에 따라:
 
 - `compose.yml`: `cd ~/smart-planner && sudo docker compose config --quiet && sudo docker compose up -d`. 설정이 바뀐 상자만 새로 만듭니다. DB 상자가 새로 만들어지면 앱이 10~30초 동안 DB 를 못 씁니다.
-- nginx 파일(`scp deploy\nginx\*.conf planner-aws:smart-planner/nginx/` 로 올린 뒤): 백업하고, 바꾸고, 시험이 통과할 때만 다시 읽힙니다.
+- nginx 파일(`scp deploy\nginx\*.conf planner-aws:smart-planner/nginx/` 로 올린 뒤)은 백업하고, 바꾸고, 시험이 통과할 때만 다시 읽힙니다. 기존 HTTPS 서버에 주소를 추가할 때는 먼저 두 도메인의 DNS를 확인하고 80번 블록에 새 이름을 추가합니다. `sudo nginx -t && sudo systemctl reload nginx`가 성공하면 6단계에서 인증서를 확장하세요. 기존 443번 블록은 새 인증서를 확인할 때까지 유지합니다.
 
   ```bash
   sudo cp -a /etc/nginx/sites-available/smart-planner ~/smart-planner/nginx/smart-planner.live.bak
@@ -246,8 +249,8 @@ cd ~/smart-planner && bash restore-db.sh backups/<옮겨 온 파일>.sql.gz
 
 ### 5단계. 주소 돌리기와 nginx 80번
 
-1. DuckDNS(duckdns.org, 서버 주인의 계정)에서 `smart-planner` 줄의 current ip 를 이 서버의 고정 IP 로 바꾸고 update ip. **`vocamaster-app` 줄은 건드리지 않습니다.**
-2. 내 PC 에서 바뀐 것을 봅니다: `nslookup smart-planner.duckdns.org 8.8.8.8` 에 새 고정 IP 가 나오면 됩니다. `nslookup -type=AAAA smart-planner.duckdns.org 8.8.8.8` 에는 주소가 없어야 합니다(nginx 파일이 IPv4 만 엽니다. IPv6 주소를 넣으려면 `smart-planner.conf` 와 `00-reject.conf` 의 listen 줄을 같이 고칩니다).
+1. DuckDNS에서 `pentask`와 `smart-planner`의 current ip에 플래너 서버의 같은 고정 IP를 지정합니다. **`vocamaster-app` 줄은 건드리지 않습니다.**
+2. 내 PC에서 `nslookup pentask.duckdns.org 8.8.8.8`과 `nslookup smart-planner.duckdns.org 8.8.8.8`을 실행해 두 결과 모두 고정 IP가 나오는지 확인합니다. nginx가 IPv4만 받으므로 두 명령을 `nslookup -type=AAAA`로도 실행해 IPv6 주소가 없는지 확인합니다.
 3. 서버에서. 우분투 기본 사이트를 빼고, 모르는 이름을 거절하는 파일과 우리 파일을 80번만 있는 모양으로 놓습니다.
 
 ```bash
@@ -258,22 +261,27 @@ sudo ln -sfn /etc/nginx/sites-available/00-reject /etc/nginx/sites-enabled/00-re
 sudo ln -sfn /etc/nginx/sites-available/smart-planner /etc/nginx/sites-enabled/smart-planner
 sudo nginx -t && sudo systemctl reload nginx
 sleep 3
-curl -sS -D - -o /dev/null -H 'Host: smart-planner.duckdns.org' http://127.0.0.1/ | grep -E 'HTTP|Location'
+for host in pentask.duckdns.org smart-planner.duckdns.org; do
+  curl -sS -D - -o /dev/null -H "Host: $host" http://127.0.0.1/ | grep -E 'HTTP|Location'
+done
 curl -sS -o /dev/null -H 'Host: other.example' http://127.0.0.1/; echo "unknown host curl exit $?"
 ```
 
-기대: `301` 과 `Location: https://smart-planner.duckdns.org/`, 모르는 이름은 `curl exit 52`(대답 없이 끊김, 444).
+두 주소 모두 `301`이 나오고 `Location`의 호스트 이름은 요청과 같아야 합니다. 모르는 이름은 `curl exit 52`가 나옵니다(444, 응답 없이 연결 종료).
 
 ### 6단계. 인증서 받기
 
 서버에서. `--agree-tos` 는 Let's Encrypt 약관에 동의한다는 뜻이라 서버 주인이 정합니다.
 
 ```bash
-sudo certbot certonly --nginx -d smart-planner.duckdns.org --non-interactive --agree-tos --register-unsafely-without-email
+sudo certbot certonly --nginx --cert-name smart-planner.duckdns.org --expand \
+  -d smart-planner.duckdns.org -d pentask.duckdns.org \
+  --non-interactive --agree-tos --register-unsafely-without-email
+sudo certbot certificates --cert-name smart-planner.duckdns.org
 sudo certbot renew --cert-name smart-planner.duckdns.org --dry-run
 ```
 
-기대: `Successfully received certificate`, 만료일이 약 90일 뒤, 두 번째 줄은 `Congratulations, all simulated renewals succeeded`. `certonly` 는 인증서만 받고 nginx 파일을 고치지 않습니다(받는 동안 80번 블록에 확인 주소를 잠깐 끼웠다가 뺍니다). 갱신은 `certbot.timer` 가 하루 두 번 보고 만료 30일 전부터 하며, 갱신한 뒤 nginx 를 다시 읽힙니다. 이메일 없이 등록해서 만료 알림 메일은 오지 않습니다. 대신 `uptime.yml` 이 남은 날이 14일 밑이면 실패로 알립니다.
+`Domains`에 두 이름이 모두 있고 갱신 연습에서 `Congratulations, all simulated renewals succeeded`가 나와야 합니다. 둘 중 하나라도 실패하면 다음 단계로 넘어가지 않습니다. `certonly` 는 인증서만 받고 nginx 파일을 고치지 않습니다(받는 동안 80번 블록에 확인 주소를 잠깐 끼웠다가 뺍니다). 갱신은 `certbot.timer` 가 하루 두 번 보고 만료 30일 전부터 하며, 갱신한 뒤 nginx 를 다시 읽힙니다. 이메일 없이 등록해서 만료 알림 메일은 오지 않습니다. 대신 `uptime.yml` 이 남은 날이 14일 밑이면 실패로 알립니다.
 
 ### 7단계. nginx 443번 켜기
 
@@ -292,11 +300,14 @@ fi
 `RELOADED` 가 나오면 서버 안에서 확인합니다.
 
 ```bash
-RES="--resolve smart-planner.duckdns.org:443:127.0.0.1"
-curl -sS $RES -D - -o /dev/null https://smart-planner.duckdns.org/ | grep -iE '^HTTP|strict-transport|x-frame|x-content|referrer|content-security|cache-control'
-curl -sS $RES -o /dev/null -w 'api %{http_code}\n' https://smart-planner.duckdns.org/api/auth/me
-curl -sS $RES --path-as-is -o /dev/null -w 'semicolon %{http_code}\n' 'https://smart-planner.duckdns.org/api/auth/signup;x=1'
-curl -sS $RES -o /dev/null -w 'error-page %{http_code}\n' https://smart-planner.duckdns.org/error
+for host in pentask.duckdns.org smart-planner.duckdns.org; do
+  echo "$host"
+  RES="--resolve $host:443:127.0.0.1"
+  curl -sS $RES -D - -o /dev/null "https://$host/" | grep -iE '^HTTP|strict-transport|x-frame|x-content|referrer|content-security|cache-control'
+  curl -sS $RES -o /dev/null -w 'api %{http_code}\n' "https://$host/api/auth/me"
+  curl -sS $RES --path-as-is -o /dev/null -w 'semicolon %{http_code}\n' "https://$host/api/auth/signup;x=1"
+  curl -sS $RES -o /dev/null -w 'error-page %{http_code}\n' "https://$host/error"
+done
 curl -sk -o /dev/null https://127.0.0.1/; echo "ip direct curl exit $?"
 ```
 
@@ -310,7 +321,7 @@ curl -sk -o /dev/null https://127.0.0.1/; echo "ip direct curl exit $?"
 
 ### 8단계. 바깥에서 확인
 
-1. 브라우저에서 `https://smart-planner.duckdns.org` 를 열어 로그인 화면이 뜨는지 봅니다.
+1. 브라우저에서 `https://pentask.duckdns.org`와 `https://smart-planner.duckdns.org`를 각각 열어 주소가 그대로 유지되고 로그인 화면이 뜨는지 확인합니다.
 2. 깃허브 Actions → `사이트 살아 있나 (10시간마다)` → Run workflow. 수동 실행은 예약과 관계없이 바로 점검합니다. ✅ 가 나오면 **수동으로 확인한 그 시점**에 첫 화면, API, DB, 인증서 검사가 통과한 것입니다.
 
    [예약 실행 목록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml?query=event%3Aschedule)에서 실행을 열고 `확인` 단계가 실제로 실행됐는지 보세요. 점검을 생략한 실행도 초록색으로 표시됩니다. [GitHub 예약 실행 안내](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따르면 예약이 늦어지거나 누락될 수 있습니다. 실행 자체가 없으면 해당 회차의 실패 알림도 없습니다. 지속적인 장애 알림이 필요하면 별도 외부 감시를 설정하고 실제 알림 수신까지 확인하세요.
@@ -442,7 +453,7 @@ New-Item -ItemType Directory -Force "$HOME\planner-backups" | Out-Null; scp "pla
 서버에서:
 
 ```bash
-curl -s -o /dev/null -w 'site %{http_code}\n' --resolve smart-planner.duckdns.org:443:127.0.0.1 https://smart-planner.duckdns.org/
+curl -s -o /dev/null -w 'site %{http_code}\n' --resolve pentask.duckdns.org:443:127.0.0.1 https://pentask.duckdns.org/
 curl -s -o /dev/null -w 'api %{http_code}\n' http://127.0.0.1:8090/api/auth/me
 curl -s -o /dev/null -w 'db %{http_code}\n' -X POST -H 'X-Requested-With: fetch' -H 'Content-Type: application/json' --data '{"email":"server-check@example.com","password":"not-a-real-password"}' http://127.0.0.1:8090/api/auth/login
 curl -s http://127.0.0.1:8090/version.json; echo
@@ -498,8 +509,8 @@ SQL
 
 | 어디에서 | 어떻게 확인하나요? | 한계 |
 | --- | --- | --- |
-| 서버 자체 | 매시 00분과 30분에 [점검 스크립트](planner-uptime.sh)가 공개 주소에 접속하고 DB에 `SELECT 1`을 요청합니다. 인증서가 14일 넘게 남았는지도 확인합니다. | 결과는 서버의 작업 기록에 남습니다. 서버 전원이 꺼져 있는 동안에는 검사하거나 알릴 수 없습니다. |
-| GitHub | UTC 기준 짝수 시각의 13분마다 [워크플로](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml)가 실행을 시도합니다. 자정을 넘어 이어지는 10시간 구간마다 첫 예약에서만 사이트에 접속합니다. | 예약 지연이나 누락으로 실제 간격은 달라질 수 있습니다. 이전 기록을 조회하지 못하면 경고를 남기고 점검합니다. |
+| 서버 자체 | 매시 00분과 30분에 [점검 스크립트](../deploy/planner-uptime.sh)가 두 공개 주소에 접속하고 DB에 `SELECT 1`을 요청합니다. 인증서가 14일 넘게 남았는지도 확인합니다. | 결과는 서버의 작업 기록에 남습니다. 서버 전원이 꺼져 있는 동안에는 검사하거나 알릴 수 없습니다. |
+| GitHub | UTC 기준 짝수 시각의 13분마다 [워크플로](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml)가 실행을 시도합니다. 자정을 넘어 이어지는 10시간 구간마다 첫 예약에서만 기본 주소와 기존 주소를 점검합니다. | 예약 지연이나 누락으로 실제 간격은 달라질 수 있습니다. 이전 기록을 조회하지 못하면 경고를 남기고 점검합니다. |
 | 운영자가 설정한 PC | 이 프로젝트의 기기 전용 Codex 예약이 30분 간격으로 공개 사이트의 첫 화면·로그인 전 응답·배포 결과·인증서를 확인합니다. | 해당 PC와 앱이 실행돼야 합니다. 서버를 다시 설치하거나 저장소를 내려받는 것만으로 이 예약이 생기지 않습니다. |
 
 서버 점검이 실패하면 60초 뒤에 한 번 더 실행합니다. 잠깐의 배포 중단이었는지, 계속 오류가 나는지 두 기록을 함께 확인하세요. 원격 PC 점검과 서버 점검은 별도로 실행됩니다. 24시간 외부에서 지켜보며 장애 메일을 보내는 서비스까지 설정된 상태는 아닙니다.
@@ -527,7 +538,17 @@ systemctl list-timers planner-uptime.timer --no-pager
 sudo env TZ=Asia/Seoul journalctl -u planner-uptime.service -n 30 --no-pager
 ```
 
-정상일 때는 `OK GET / 200`, `OK GET /api/auth/me 401`, `OK MySQL`, `OK TLS > 14 days`가 보입니다. 401은 로그인하지 않은 요청을 거절했다는 뜻입니다. MySQL의 응답은 별도로 확인합니다. 간단한 숫자 조회가 성공해도 일정 저장과 모든 화면의 동작을 보장하지 않습니다. 실패하면 `FAIL` 뒤의 항목을 확인합니다.
+서버와 GitHub 모두 첫 화면은 두 주소에서 확인합니다. 앱과 인증서는 같으므로 로그인 전 API 응답과 인증서 만료일은 기본 주소에서 확인합니다. 서버 점검이 정상이면 다음과 같이 표시됩니다.
+
+```text
+OK GET / 200 (pentask.duckdns.org)
+OK GET / 200 (smart-planner.duckdns.org)
+OK GET /api/auth/me 401 (pentask.duckdns.org)
+OK MySQL
+OK TLS > 14 days
+```
+
+401은 로그인하지 않은 요청을 거절했다는 뜻입니다. MySQL의 응답은 별도로 확인합니다. 간단한 숫자 조회가 성공해도 일정 저장과 모든 화면의 동작을 보장하지 않습니다. 실패하면 `FAIL` 뒤의 항목을 확인합니다.
 
 ### 서버를 다시 만들 때만 설치하기
 
@@ -537,7 +558,7 @@ sudo env TZ=Asia/Seoul journalctl -u planner-uptime.service -n 30 --no-pager
 scp deploy/planner-uptime.sh deploy/test-planner-uptime.sh deploy/systemd/planner-uptime.service deploy/systemd/planner-uptime.timer planner-aws:/home/ubuntu/smart-planner/
 ```
 
-이제 서버에 접속해서 실행합니다. 첫 검사는 명령의 응답을 흉내 내는 8개 사례입니다. 그다음 한 번은 실제 사이트와 DB를 읽습니다. 두 검사가 성공하고 설정 검사에 오류가 없어야 예약을 켭니다.
+이제 서버에 접속해서 실행합니다. 먼저 명령의 응답을 흉내 내서 정상과 실패 사례를 확인합니다. 그다음 한 번은 실제 사이트와 DB를 읽습니다. 두 검사가 성공하고 설정 검사에 오류가 없어야 예약을 켭니다.
 
 ```bash
 cd /home/ubuntu/smart-planner
@@ -561,7 +582,7 @@ systemctl list-timers planner-uptime.timer --no-pager
 | 브라우저에 502 | 앱 상자가 꺼졌거나 켜지는 중. `sudo docker ps` 와 `sudo docker logs --tail 100 smart-planner`. 자동 배포 중이면 20초쯤 뒤 돌아옴 |
 | Actions 의 `3. 사이트 확인` ❌ "올라가지 않았습니다" | 새 버전이 켜지지 않아 서버가 되돌린 것. 서버의 `~/smart-planner/state/failed-start.log` 에 켜지지 않은 버전의 마지막 로그가 있음. 고친 커밋을 `main` 에 올림 |
 | Actions 의 `3. 사이트 확인` ❌ "사이트를 멈춰 두었습니다" | 멈춤(hold). DB 를 지우기 전으로 되돌리지 못했거나 DB 를 바꾸는 도중에 끊긴 것. `tail -n 20 ~/smart-planner/state/auto-deploy.log` 끝에 적힌 대로 `bash restore-db.sh <백업 파일>` |
-| Actions 의 `3. 사이트 확인` ❌ "서버가 적는 결과를 확인하지 못했습니다" | 사이트는 새 빌드인데 `/deploy-status.json` 이 이번 빌드의 `ok` 가 아님. `curl -s https://smart-planner.duckdns.org/deploy-status.json`, `ls -ld /var/www/planner-status`(ubuntu 가 쓸 수 있어야 함), `tail -n 30 ~/smart-planner/state/auto-deploy.log` |
+| Actions 의 `3. 사이트 확인` ❌ "서버가 적는 결과를 확인하지 못했습니다" | 사이트는 새 빌드인데 `/deploy-status.json` 이 이번 빌드의 `ok` 가 아님. `curl -s https://pentask.duckdns.org/deploy-status.json`, `ls -ld /var/www/planner-status`(ubuntu 가 쓸 수 있어야 함), `tail -n 30 ~/smart-planner/state/auto-deploy.log` |
 | Actions 의 `3. 사이트 확인` ❌ "12분을 기다렸지만" | 자동 배포가 멈췄을 수 있음. `systemctl list-timers 'planner-*' --no-pager`, `journalctl -u planner-autodeploy.service -n 30 --no-pager`, `tail -n 30 ~/smart-planner/state/auto-deploy.log` |
 | 앱 기록에 `Communications link failure` | DB 상자. `sudo docker ps` 에서 `smart-planner-mysql` 이 `(healthy)` 인지, 아니면 `sudo docker logs --tail 50 smart-planner-mysql` 을 보고 `cd ~/smart-planner && sudo docker compose up -d mysql` |
 | 앱 기록에 `Access denied for user 'planner'` | `planner.env` 의 비밀번호와 DB 계정이 다름 → `bash create-db.sh` 를 다시 실행하고 `cd ~/smart-planner && sudo docker compose up -d --no-deps --force-recreate smart-planner` |
@@ -589,8 +610,8 @@ systemctl list-timers planner-uptime.timer --no-pager
 ## 완전히 내리기 (플래너 서버를 없앨 때)
 
 1. 마지막 백업을 내 PC 로 내려받습니다(위 "백업").
-2. Lightsail 콘솔에서 인스턴스 `planner-prod` 를 지우고, **고정 IP `planner-ip` 도 Release** 합니다. 서버에 붙어 있지 않은 고정 IP 는 요금이 나갑니다.
-3. DuckDNS 의 `smart-planner` 이름을 지웁니다.
+2. Google 로그인을 사용했다면 승인된 JavaScript 원본에서 두 주소를 먼저 제거합니다. DuckDNS에서 `pentask`와 `smart-planner`를 정리합니다.
+3. Lightsail 콘솔에서 인스턴스 `planner-prod` 를 지우고, **고정 IP `planner-ip` 도 Release** 합니다. 서버에 붙어 있지 않은 고정 IP 는 요금이 나갑니다.
 4. 깃허브의 `.github/workflows/uptime.yml` 을 지웁니다(그대로 두면 예약 실행 때 실패 알림이 올 수 있습니다). `deploy.yml` 의 3단계도 계속 ❌ 가 되므로 지우거나 고칩니다. 릴리스 `live` 도 지웁니다.
 
 ## 기록

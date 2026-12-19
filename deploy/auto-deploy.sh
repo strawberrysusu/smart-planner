@@ -35,7 +35,7 @@
 #
 # 결과를 보는 곳
 # - 서버: state/auto-deploy.log (한 일만 한 줄씩), state/failed-start.log (켜지지 않은 버전의 마지막 로그)
-# - 바깥: https://smart-planner.duckdns.org/deploy-status.json (nginx 가 보여 준다), /version.json (jar 안에 든 빌드 번호)
+# - 바깥: https://pentask.duckdns.org/deploy-status.json (nginx 가 보여 준다), /version.json (jar 안에 든 빌드 번호)
 #
 # 멈추기:  sudo systemctl stop planner-autodeploy.timer      다시 켜기:  sudo systemctl start planner-autodeploy.timer
 # 손으로 한 번:  sudo systemctl start planner-autodeploy.service   (결과는 state/auto-deploy.log)

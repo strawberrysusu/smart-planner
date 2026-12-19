@@ -1,4 +1,4 @@
-# main 에 올리면 사이트(https://smart-planner.duckdns.org)에 반영되기까지
+# main 에 올리면 사이트(https://pentask.duckdns.org)에 반영되기까지
 #
 #   main 에 올림 (직접 올리기·웹에서 파일 올리기·PR 합치기 모두 같다)
 #     → 1. 테스트      : 서버 테스트(./gradlew test), 화면 테스트(npm test), 화면 빌드 확인(npm run build)
@@ -48,7 +48,7 @@ concurrency:
 env:
   # 테스트와 빌드 시각을 한국 시간으로
   TZ: Asia/Seoul
-  SITE_URL: https://smart-planner.duckdns.org
+  SITE_URL: https://pentask.duckdns.org
 
 jobs:
   test:
