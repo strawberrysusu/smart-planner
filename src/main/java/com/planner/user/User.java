@@ -58,7 +58,7 @@ public class User {
 
     private Integer sessionVersion;
 
-    // 사용자가 고친 '기타' 라벨의 보상 스푼. 비어 있으면(null) 기본값을 쓴다
+    // '기타' 라벨의 보상. null이면 기본값
     private Integer otherSpoonReward;
 
     @JsonIgnore
@@ -160,7 +160,6 @@ public class User {
         this.situation = situation.name();
     }
 
-    // '기타' 라벨의 일정을 완료하면 받을 스푼
     public int getOtherSpoonReward() {
         return SpoonPolicy.ruleOf(SpoonPolicy.OTHER_LABEL).rewardOf(otherSpoonReward);
     }

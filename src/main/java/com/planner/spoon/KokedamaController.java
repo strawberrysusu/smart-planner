@@ -19,7 +19,6 @@ import com.planner.common.RuleException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-// 코케다마 창구. 이번 달 것은 돌볼 수 있고(답은 바뀐 뒤의 모습), 지난달 것은 선반에서 보기만 한다
 @RestController
 @RequestMapping("/api/kokedama")
 public class KokedamaController {

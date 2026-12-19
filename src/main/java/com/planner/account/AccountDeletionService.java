@@ -116,8 +116,7 @@ public class AccountDeletionService {
     }
 
     private void deletePersonalData(Long userId) {
-        // 자식 행을 먼저 지워 외래 키 제약을 지킨다. 팀원 행은 leaveTeam에서 이미 정리하지만
-        // 예전 자료가 남아 있을 수 있어 초대도 한 번 더 지운다.
+        // 외래 키 때문에 자식 행부터 지운다. leaveTeam 뒤에도 예전 초대가 남을 수 있어 한 번 더 지운다.
         db.update("delete from meeting_invites where schedule_id in (select id from schedules where user_id = ?)", userId);
         db.update("delete from schedule_away_markers where schedule_id in (select id from schedules where user_id = ?)",
                 userId);
