@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,11 +45,13 @@ public class CalendarService {
     private final SpoonService spoonService;
     private final ActivityService activity;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
 
     public CalendarService(UserRepository userRepository, LabelRepository labelRepository,
             DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository, SpoonService spoonService,
             ActivityService activity,
-            Clock clock) {
+            Clock clock, ApplicationEventPublisher events) {
+        this.events = events;
         this.userRepository = userRepository;
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
@@ -376,11 +379,17 @@ public class CalendarService {
         if (!input.date().equals(schedule.getScheduleDate())) {
             checkRoomOn(userId, input.date());
         }
+        boolean moved = !input.date().equals(schedule.getScheduleDate())
+                || !input.startTime().equals(schedule.getStartTime())
+                || !Objects.equals(input.endTime(), schedule.getEndTime())
+                || !effectiveEnd(input.date(), endDate, input.startTime(), input.endTime()).equals(effectiveEnd(
+                        schedule.getScheduleDate(), schedule.getEndDate(), schedule.getStartTime(), schedule.getEndTime()));
         schedule.applyDetails(input.details());
         applyLabel(userId, schedule, input.occurrenceLabel());
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
                 input.privateToMe());
         fixReward(userId, schedule);
+        if (moved) events.publishEvent(new ScheduleTimeChanged(schedule.getId()));
         activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.UPDATED, schedule.getId(),
                 scheduleSummary("수정했어요", schedule));
         return schedule;

@@ -124,7 +124,11 @@ export type TeamSchedule = ScheduleDetails & {
   privateToMe: boolean
 }
 
+// 내가 수락한 팀원의 모임. 제목과 메모는 받지 않는다.
+export type Meeting = { id: number; host: string; date: string; start: string; endDate: string | null; end: string | null }
+
 export type MonthData = {
+  meetings?: Meeting[]
   month: string
   labels: Label[]
   dayLabels: DayLabel[]

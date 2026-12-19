@@ -908,10 +908,14 @@ export const TEXTS: Record<string, Translation> = {
   '팀원 더 보기': ['Show more teammates', 'メンバーをもっと見る'],
   '찾을 날짜': ['Date to search', '探す日'],
   '공통 30분 빈 시간 찾기': ['Find shared 30-min slots', '共通の空き時間（30分）を探す'],
-  '한국 시간 09:00~18:00 기준. 종료 미정 일정은 그날 남은 시간까지 제외해요.': [
-    'Based on 09:00–18:00 Korean time. Events without an end time block the rest of that day.',
-    '韓国時間 09:00～18:00 が基準です。終了未定の予定は、その日の残り時間まで除外します。',
+  '한국 시간 09:00~18:00 기준. 종료 미정 일정은 1시간, 부재중이면 그날 남은 시간까지 제외해요.': [
+    '09:00–18:00 Korea time. Events without an end time block one hour, or the rest of the day if marked away.',
+    '韓国時間09:00〜18:00が基準です。終了時刻が未定の予定は1時間、不在の場合はその日の残り時間を除きます。',
   ],
+  '{0}님의 모임': ["{0}'s meeting", '{0}さんの集まり'],
+  '{0}님의 초대를 취소했어요.': ["Canceled {0}'s invitation.", '{0}さんの招待を取り消しました。'],
+  '{0}님 초대 취소': ["Cancel {0}'s invitation", '{0}さんの招待を取り消す'],
+  '초대 취소': ['Cancel invite', '招待を取り消す'],
   '{0} 가능한 시간': ['Available times on {0}', '{0} の空き時間'],
   '모두 비어 있는 30분이 없어요.': ['There is no 30-min slot when everyone is free.', '全員が空いている30分がありません。'],
   '이 일정 충돌 확인': ['Check conflicts for this event', 'この予定の重複を確認'],

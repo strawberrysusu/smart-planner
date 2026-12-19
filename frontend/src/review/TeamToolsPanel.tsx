@@ -73,10 +73,28 @@ function Tools({ scheduleId, onChanged }: Props) {
   }
 
   async function respond(invite: Invitation, reply: Reply) {
-    const r = await api('PUT', `${route}/inbox/${invite.id}`, { reply })
+    const seen = { date: invite.date, start: invite.start, endDate: invite.endDate, end: invite.end }
+    const r = await api('PUT', `${route}/inbox/${invite.id}`, { reply, seen })
+    if (!live.current) return
+    if (!r.ok) {
+      // 시간이 바뀌었거나 취소된 초대는 새 목록을 보여 준다.
+      if (r.status === 409 || r.status === 404) {
+        const latest = await api<Invitation[]>('GET', `${route}/inbox`)
+        if (!live.current) return
+        if (latest.ok) { setInbox(latest.data ?? []); setMoreInbox(latest.data?.length === 30) }
+      }
+      setMessage(r.message); return
+    }
+    setInbox(inbox.map(i => i.id === invite.id ? {...i,reply} : i)); setSlots(null); setCheck(null); setMessage(tr('‘{0}’로 답장했어요.', tr(labels[reply]))); onChanged()
+  }
+
+  async function cancelInvite(guest: Guest) {
+    if (!owner) return
+    const r = await api('DELETE', `${ownPath}/invites/${guest.userId}`)
     if (!live.current) return
     if (!r.ok) { setMessage(r.message); return }
-    setInbox(inbox.map(i => i.id === invite.id ? {...i,reply} : i)); setSlots(null); setCheck(null); setMessage(tr('‘{0}’로 답장했어요.', tr(labels[reply]))); onChanged()
+    setOwner({...owner,guests:owner.guests.filter(g => g.userId !== guest.userId)}); setCheck(null); setSlots(null)
+    setMessage(tr('{0}님의 초대를 취소했어요.', guest.nickname)); onChanged()
   }
 
   async function markAway() {
@@ -128,7 +146,7 @@ function Tools({ scheduleId, onChanged }: Props) {
     {owner && <fieldset disabled={busy} className="tools-card"><legend>{tr('내 일정의 부재중 표시')}</legend>
       <label className="tools-chip"><input type="checkbox" checked={owner.away} onChange={() => run(markAway)} />{tr(' 부재중')}</label>
       <p className="tools-hint">{tr('충돌 경고에는 제목이나 사유가 나오지 않아요. 기존 팀 캘린더의 공개 설정은 바뀌지 않아요.')}</p>
-      {owner.guests.length > 0 && <><strong className="tools-section-label">{tr('보낸 초대')}</strong><ul className="collab-guests">{owner.guests.map(g => <li key={g.userId}><span>{g.nickname}</span><span>{tr(labels[g.reply])}</span></li>)}</ul></>}
+      {owner.guests.length > 0 && <><strong className="tools-section-label">{tr('보낸 초대')}</strong><ul className="collab-guests">{owner.guests.map(g => <li key={g.userId}><span>{g.nickname}</span><span>{tr(labels[g.reply])}</span><button type="button" className="tools-secondary" aria-label={tr('{0}님 초대 취소', g.nickname)} onClick={() => run(() => cancelInvite(g))}>{tr('초대 취소')}</button></li>)}</ul></>}
     </fieldset>}
     {!loading && <fieldset disabled={busy} className="tools-card"><legend>{tr('팀원과 시간 맞추기')}</legend>
       {!members.length && <p className="tools-empty">{tr('선택할 다른 팀원이 없어요. 팀에 등록된 팀원만 선택할 수 있어요.')}</p>}
@@ -139,7 +157,7 @@ function Tools({ scheduleId, onChanged }: Props) {
           <label>{tr('찾을 날짜 ')}<input type="date" value={date} onChange={e => {setDate(e.target.value);setSlots(null)}} /></label>
           <button type="button" className="tools-primary" disabled={!selected.length || !date} onClick={() => run(findSlots)}>{tr('공통 30분 빈 시간 찾기')}</button>
         </div>
-        <p className="tools-hint">{tr('한국 시간 09:00~18:00 기준. 종료 미정 일정은 그날 남은 시간까지 제외해요.')}</p>
+        <p className="tools-hint">{tr('한국 시간 09:00~18:00 기준. 종료 미정 일정은 1시간, 부재중이면 그날 남은 시간까지 제외해요.')}</p>
         {slots && <div aria-live="polite" className="tools-panel">{slots.length ? <><strong className="tools-section-label">{tr('{0} 가능한 시간', date)}</strong><ul className="collab-slots">{slots.map(s => <li key={s.start}>{s.start.slice(11,16)}~{s.end.slice(11,16)}</li>)}</ul></> : tr('모두 비어 있는 30분이 없어요.')}</div>}
         {owner ? <><div className="collab-actions"><button type="button" disabled={!selected.length} onClick={() => run(async()=>{await inspect()})}>{tr('이 일정 충돌 확인')}</button><button type="button" disabled={!selected.length} onClick={() => run(invite)}>{check?.conflict ? tr('충돌을 확인하고 초대 보내기') : tr('선택한 팀원 초대')}</button></div>
           {check && <p role="status" className="tools-status">{check.awayConflict ? tr('선택한 시간에 부재중 일정이 겹쳐요.') : check.conflict ? tr('다른 일정과 시간이 겹쳐요.') : tr('겹치는 일정이 없어요.')}</p>}</> : <p className="tools-hint">{tr('내 일정을 선택하면 팀원을 초대할 수 있어요.')}</p>}

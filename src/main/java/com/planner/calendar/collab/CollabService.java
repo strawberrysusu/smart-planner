@@ -2,12 +2,14 @@ package com.planner.calendar.collab;
 
 import java.time.*;
 import java.util.*;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
+import com.planner.calendar.ScheduleTimeChanged;
 import com.planner.common.RuleException;
 import com.planner.team.TeamMember;
 import com.planner.team.TeamRepository;
@@ -20,6 +22,9 @@ public class CollabService {
     public record Member(long id,String nickname) {}
     public record Guest(long userId,String nickname,String reply) {}
     public record Received(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end,String reply) {}
+    public record Meeting(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end) {}
+    // 초대받은 사람이 답할 때 보고 있던 시간.
+    public record Seen(LocalDate date,LocalTime start, LocalDate endDate, LocalTime end) {}
     public record OwnerView(boolean away,List<Guest> guests) {}
     public record Check(boolean conflict,boolean awayConflict) {}
     public record Slot(LocalDateTime start, LocalDateTime end) {}
@@ -107,7 +112,38 @@ public class CollabService {
                 """,Received.class).setParameter("user",user).setParameter("before",before).setMaxResults(PAGE).getResultList();
     }
 
-    public void reply(long user,long id,String reply) {
+    public void cancel(long user,long id,long guestUserId) {
+        membership(user,true);
+        schedules.findByIdAndUserIdForUpdate(id,user).orElseThrow(CollabService::missing);
+        var invitation=em.createQuery("select i from MeetingInvite i where i.schedule.id=:id and i.guest.userId=:guest",MeetingInvite.class)
+                .setParameter("id",id).setParameter("guest",guestUserId).getResultList().stream().findFirst().orElseThrow(CollabService::missing);
+        em.remove(invitation);
+    }
+
+    @EventListener
+    public void askAgain(ScheduleTimeChanged change) {
+        em.createQuery("update MeetingInvite i set i.reply='PENDING' where i.schedule.id=:id")
+                .setParameter("id",change.scheduleId()).executeUpdate();
+    }
+
+    // 수락한 모임을 초대받은 사람 달력에 그린다. 제목·메모 없이 시간과 주최자만 돌려준다.
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public List<Meeting> meetings(long user,YearMonth month) {
+        // 주간·월간 화면에 함께 보이는 앞뒤 달 날짜까지 넣는다.
+        LocalDate first=month.atDay(1).minusDays(7), last=month.atEndOfMonth().plusDays(7);
+        return em.createQuery("""
+                select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime from MeetingInvite i
+                join i.schedule s join i.guest g join i.host h join User u on u.id=h.userId
+                where g.userId=:user and h.teamId=g.teamId and h.userId=s.userId and i.reply='ACCEPTED'
+                and s.scheduleDate between :earliest and :last
+                and (s.scheduleDate>=:first or s.endDate>=:first or (s.scheduleDate=:previous and s.endDate is null and s.endTime<s.startTime))
+                order by s.scheduleDate,s.startTime,i.id
+                """,Meeting.class).setParameter("user",user).setParameter("earliest",first.minusDays(Schedule.MAX_RANGE_DAYS-1))
+                .setParameter("first",first).setParameter("previous",first.minusDays(1)).setParameter("last",last)
+                .setMaxResults(ROW_LIMIT).getResultList();
+    }
+
+    public void reply(long user,long id,String reply,Seen seen) {
         if(reply==null || !Set.of("ACCEPTED","DECLINED","TENTATIVE").contains(reply)) throw bad("참석 여부를 선택해 주세요.");
         var me=membership(user,true);
         var invitation=em.createQuery("""
@@ -115,6 +151,12 @@ public class CollabService {
                 where i.id=:id and i.guest.id=:guest and h.teamId=:team and h.userId=s.userId
                 """,MeetingInvite.class).setParameter("id",id).setParameter("guest",me.getId())
                 .setParameter("team",me.getTeamId()).getResultList().stream().findFirst().orElseThrow(CollabService::missing);
+        // 주최자가 시간을 바꾸는 중이면 끝날 때까지 기다린 뒤 새 시간과 상태를 다시 읽는다.
+        var schedule=schedules.findByIdAndUserIdForUpdate(invitation.schedule.getId(),invitation.host.getUserId())
+                .orElseThrow(CollabService::missing);
+        em.refresh(invitation);
+        if(seen!=null && !seen.equals(new Seen(schedule.getScheduleDate(),schedule.getStartTime(),schedule.getEndDate(),schedule.getEndTime())))
+            throw new RuleException(HttpStatus.CONFLICT,"일정 시간이 바뀌었어요. 새 시간을 확인한 뒤 다시 답해 주세요.");
         invitation.reply=reply;
     }
 
@@ -138,6 +180,7 @@ public class CollabService {
             if(rows.size()>ROW_LIMIT) throw bad("일정이 많습니다. 더 적은 인원 또는 짧은 일정으로 확인해 주세요.");
             for(var row:rows) {
                 var w=MeetingWindow.of((LocalDate)row[0],(LocalTime)row[1],(LocalDate)row[2],(LocalTime)row[3]);
+                if((Boolean)row[4] && row[3]==null) w=w.untilMidnight();
                 if(window.overlaps(w)) out.add(new Busy(w,(Boolean)row[4]));
             }
         }

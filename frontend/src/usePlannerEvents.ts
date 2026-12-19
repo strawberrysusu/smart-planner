@@ -274,7 +274,8 @@ export function usePlannerEvents({
       endTime: '15:50',
       title: tr('20분 리프레시 산책'),
       remindMinutes: null,
-      privateToMe: false,
+      // 한 번 눌러 넣는 일정이라 공개 범위를 고를 수 없으므로 나만 보기로 만든다.
+      privateToMe: true,
     }
     quickRecoveryAttempt.current = pendingRequest(quickRecoveryAttempt.current, body)
     const result = await api<Schedule>('POST', '/api/schedules', {
@@ -304,12 +305,13 @@ export function usePlannerEvents({
       showToast(tr('휴식 버퍼는 내 일정에만 붙일 수 있어요.'))
       return
     }
-    const rest = restAfter(storedEvent(targetEvent))
+    const before = storedEvent(targetEvent)
+    const rest = restAfter(before)
     if (!rest) {
       showToast(tr('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.'))
       return
     }
-    const buffer = { ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: false }
+    const buffer = { ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: Boolean(before.privateToMe) }
     restBufferAttempt.current = pendingRequest(restBufferAttempt.current, buffer)
     const result = await api<Schedule>('POST', '/api/schedules/range', {
       ...buffer,
