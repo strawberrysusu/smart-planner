@@ -14,6 +14,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -26,6 +27,9 @@ class TaskApiTests {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void savesTasksAndSubtasksOnTheServer() throws Exception {
@@ -253,6 +257,21 @@ class TaskApiTests {
                             .content("{\"listId\":\"list-focus\",\"title\":\"범위 안\",\"dueDate\":\"" + date + "\"}"))
                     .andExpect(status().isCreated());
         }
+    }
+
+    @Test
+    void aStoredOutOfRangeDueDateDoesNotBlockOtherEdits() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-old-year@example.com", "옛연도");
+        createList(session, "list-focus");
+        mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"id\":\"task-old-year\",\"listId\":\"list-focus\",\"title\":\"옛 날짜\"}"))
+                .andExpect(status().isCreated());
+        jdbc.update("update tasks set due_date = date '0226-12-09' where client_key = 'task-old-year'");
+        mvc.perform(put("/api/tasks/task-old-year").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"revision\":0,\"listId\":\"list-focus\",\"title\":\"옛 날짜\",\"starred\":true,\"dueDate\":\"0226-12-09\"}"))
+                .andExpect(status().isOk());
     }
 
     @Test

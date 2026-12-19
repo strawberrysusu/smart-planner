@@ -189,6 +189,12 @@ export function includesBoard(board: ServerTaskBoard, expected: { taskLists: Tas
   return expected.taskLists.every(list => lists.has(list.id)) && expected.tasks.every(task => tasks.has(task.id))
 }
 
+export function unsupportedDueYear(task: TaskItem) {
+  if (!task.dueDate) return false
+  const year = Number(task.dueDate.split('-')[0])
+  return year < 1900 || year > 2999
+}
+
 export async function uploadLegacyBoard(
   lists: TaskList[],
   tasks: TaskItem[],
@@ -200,7 +206,9 @@ export async function uploadLegacyBoard(
     if (!posted.ok) return null
   }
   for (const task of tasks) {
-    const posted = await post('/api/tasks', toTaskPayload(task))
+    // 서버가 받지 않는 연도(1900~2999 밖)의 옛 할 일 하나가 나머지 이전까지 막지 않게 마감일만 비운다.
+    const item = unsupportedDueYear(task) ? { ...task, dueDate: undefined } : task
+    const posted = await post('/api/tasks', toTaskPayload(item))
     if (!posted.ok) return null
   }
   const board = await getBoard()

@@ -11,7 +11,7 @@ const win = new Window({ url: 'http://localhost/' })
 Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true })
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, watch: null } })
-const { useLocalTasks } = await vite.ssrLoadModule('/src/useLocalTasks.ts') 
+const { useLocalTasks } = await vite.ssrLoadModule('/src/useLocalTasks.ts')
 const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts') as typeof import('../src/api.ts')
 const { initialPlanner } = await vite.ssrLoadModule('/src/plannerStorage.ts') as typeof import('../src/plannerStorage.ts')
 const originalFetch = globalThis.fetch
@@ -72,10 +72,10 @@ async function server(input: unknown, init?: RequestInit) {
 let value: any
 let saved: LocalPlanner
 let root: ReturnType<typeof createRoot> | undefined
-type Props = { initial: LocalPlanner; store: PlannerStore; retry: number; editing?: TaskItem }
-function Harness({ initial, store, retry, editing }: Props) {
+type Props = { initial: LocalPlanner; store: PlannerStore; retry: number; editing?: TaskItem; today?: string }
+function Harness({ initial, store, retry, editing, today: day = today }: Props) {
   const hook = useLocalTasks({
-    meId: 1, initial, store, onlineRetryKey: retry, todayIso: today, selectedDate: today, language: 'ko',
+    meId: 1, initial, store, onlineRetryKey: retry, todayIso: day, selectedDate: today, language: 'ko',
     editingTask: editing ?? null, recentLabelIds: undefined, panelOpen: false, showToast: () => {},
     preferences: { walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false, hideCalendarList: false },
   })
@@ -163,15 +163,9 @@ test('A2 지난 할 일을 복원하거나 완료를 풀면 새로고침해도 �
   await open()
   assert.deepEqual(db.tasks.map(t => t.archivedAt ?? null), [null, null])
   // 제목만 고치면 표시가 남고, 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
-  const save = async (change: Partial<TaskItem>) => {
-    const editing = value.tasks[0]
-    props = { ...props, editing }
-    await act(async () => root!.render(createElement(Harness, props)))
-    await run(() => value.handleSaveTask({ ...editing, ...change }, editing.id))
-  }
-  await save({ title: '제목만' })
+  await edit({ title: '제목만' })
   assert.equal(db.tasks[0].archiveReason, 'restored')
-  await save({ dueDate: '2026-12-02' })
+  await edit({ dueDate: '2026-12-02' })
   await open()
   assert.equal(db.tasks[0].archiveReason, 'overdue')
 })
@@ -224,8 +218,95 @@ test('B2 새 목록의 생성 응답 전에 할 일을 넣거나 목록을 지�
   assert.deepEqual(db.lists.map(l => l.title), ['업무', '새 목록'])
 })
 
+async function edit(change: Partial<TaskItem>, editing: TaskItem = value.tasks[0]) {
+  props = { ...props, editing }
+  await act(async () => root!.render(createElement(Harness, props)))
+  await run(() => value.handleSaveTask({ ...editing, ...change }, editing.id))
+}
+
+test('B2 편집 창 저장도 앞선 변경을 되돌리지 않고, 다른 곳의 변경은 막는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const opened = value.tasks[0]
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  await edit({ title: '고친 제목' }, opened)
+  await release()
+  assert.deepEqual([db.tasks[0].title, db.tasks[0].starred], ['고친 제목', true])
+
+  // 응답 전에 잡아 둔 옛 상태로 뒤늦게 눌러도(완료 애니메이션) 거절되지 않는다.
+  const later = value.handleToggleTask
+  await run(() => value.handleToggleStar('a'))
+  await run(() => later('a'))
+  assert.equal(db.tasks[0].completed, true)
+
+  db.tasks[0] = { ...db.tasks[0], title: '다른 기기', revision: 99 }
+  await edit({ title: '덮어쓰기' }, value.tasks[0])
+  assert.equal(db.tasks[0].title, '다른 기기')
+})
+
+test('B2 완료 응답 전에 날짜가 바뀌어도 자동 보관이 완료 기록을 덮지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a', { dueDate: today })] }
+  await open()
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleTask('a'))
+  props = { ...props, today: '2026-12-20' }
+  await act(async () => root!.render(createElement(Harness, props)))
+  await settle()
+  await release()
+  assert.equal(db.tasks[0].archiveReason, 'completed')
+  assert.equal(db.tasks[0].revision, 1)
+})
+
+test('B6 옛 저장본의 범위 밖 마감일 하나가 나머지 이전을 막지 않는다', async () => {
+  const old = legacy()
+  old.tasks[0].dueDate = '0226-12-09'
+  await open(old)
+  assert.deepEqual(db.tasks.map(t => t.dueDate), [null, null])
+})
+
 test('A3 새 계정 예시 할 일의 마감일은 오늘 기준이다', async () => {
   const { todayKey, addDays } = await vite.ssrLoadModule('/src/dates.ts') as typeof import('../src/dates.ts')
   const dates = [...new Set(initialPlanner().tasks.map(t => t.dueDate))].sort()
   assert.deepEqual(dates, [0, 1, 2].map(n => addDays(todayKey(), n)))
+})
+
+test('B1 다른 기기에서 수정 후 새 요청이 대기 중이어도 옛 편집 창은 덮어쓰지 못한다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const opened = value.tasks[0]
+  db.tasks[0] = task('a', { title: '다른 기기', revision: 1 })
+  await reconnect()
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  await edit({ title: '오래된 창' }, opened)
+  await release()
+  assert.equal(db.tasks[0].title, '다른 기기')
+  assert.equal(db.tasks[0].starred, true)
+})
+
+test('B2 목록 삭제 실패 시 대기 중이던 수정 결과를 되돌리지 않는다', async () => {
+  db = { lists: [list, { ...list, id: 'other' }], tasks: [task('a')] }
+  await open()
+  held = method => method === 'DELETE' || method === 'PUT'
+  broken = method => method === 'DELETE'
+  await run(() => value.handleToggleStar('a'))
+  await run(() => value.handleDeleteList('work'))
+  await run(() => waiting.shift()!())
+  await release()
+  assert.equal(value.tasks[0].starred, true)
+})
+
+test('B2 재연결 조회가 늦게 도착해도 성공한 변경을 되돌리지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  globalThis.fetch = async (input, init) => {
+    const response = await server(input, init)
+    if (init?.method === 'GET') await new Promise<void>(done => waiting.push(done))
+    return response
+  }
+  await reconnect()
+  await run(() => value.handleToggleStar('a'))
+  await release()
+  assert.equal(value.tasks[0].starred, true)
 })

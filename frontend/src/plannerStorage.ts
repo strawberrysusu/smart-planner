@@ -1,7 +1,7 @@
 import { createContext } from 'react'
 import type { TaskItem, TaskList } from './ui/types/calendar.ts'
 import { SEED_TASK_LISTS, seedTasks } from './ui/data/seedTasks.ts'
-import { ownedTaskCopy, retireTaskCache, sameTasks, type OldTaskCopy } from './ui/data/serverTasks.ts'
+import { ownedTaskCopy, retireTaskCache, sameTasks, unsupportedDueYear, type OldTaskCopy } from './ui/data/serverTasks.ts'
 import { tr } from './i18n.ts'
 
 export type Recall = Readonly<Record<number, 1 | 2>>
@@ -75,6 +75,7 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
   }
 
   let last = JSON.stringify(initial)
+  let uploading = initial.pendingTaskUpload
   let pending = Promise.resolve()
   let oldCopy = ownedTaskCopy(storage, userId)
   // 서버·암호화본에 없는 옛 사본은 암호화해 따로 보존하되 목록에 섞거나 서버로 전송하지 않는다.
@@ -93,6 +94,15 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
       if (change && updated === marks) return
       const planner: LocalPlanner = data ?? JSON.parse(last)
       const keep = recovery.filter(item => !sameTasks(item, planner.tasks, planner.taskLists))
+      // 연도 제한 때문에 서버로 보내지 못한 마감일도 기존 암호화 복구 영역에 보존한다.
+      if (uploading && !planner.pendingTaskUpload) {
+        const previousBoard: LocalPlanner = JSON.parse(last)
+        const originals = previousBoard.tasks.filter(unsupportedDueYear)
+        if (originals.length) {
+          const tasks = JSON.stringify(originals)
+          if (!keep.some(copy => copy.tasks === tasks)) keep.push({ tasks, lists: null })
+        }
+      }
       const text = JSON.stringify({
         ...planner, interviewRecall: Object.keys(updated).length ? updated : undefined,
         recoveredTaskCopies: keep.length ? keep : undefined,
@@ -114,6 +124,7 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
         storage.setItem(name, encoded)
         previous = encoded
         last = text
+        uploading = planner.pendingTaskUpload
         recovery = keep
         if (marks !== updated) {
           marks = updated
