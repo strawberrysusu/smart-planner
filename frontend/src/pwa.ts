@@ -21,7 +21,7 @@ export type ServiceWorkerRegistrationLike = {
 
 export type ServiceWorkerContainerLike = {
   controller: unknown
-  register(url: string, options?: { scope?: string }): Promise<ServiceWorkerRegistrationLike>
+  register(url: string, options?: { scope?: string }): Promise<ServiceWorkerRegistrationLike | undefined>
   addEventListener(type: string, listener: () => void): void
   removeEventListener(type: string, listener: () => void): void
 }
@@ -126,7 +126,7 @@ export function registerServiceWorker(
   cleanups.push(() => env.window?.removeEventListener('online', checkForUpdate))
 
   void container.register('/sw.js', { scope: '/' }).then((reg) => {
-    if (stopped) return
+    if (stopped || !reg) return
     registration = reg
     if (reg.waiting && container.controller !== null) offer(reg.waiting)
     if (reg.installing) trackInstalling(reg, reg.installing, container, tracked, offer)

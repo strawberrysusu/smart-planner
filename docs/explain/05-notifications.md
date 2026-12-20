@@ -1,6 +1,6 @@
 # 05. 일정 알림 (종 버튼과 이메일)
 
-> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`MonthNav.tsx`·`Schedule*.tsx`·`addForm.ts` 와 `src/` 바로 아래의 `DayLabelPicker.tsx` 는 앱에서 쓰지 않는 예전 화면이라 지웠어요(`ui/components/DayLabelPicker.tsx` 는 지금 화면의 다른 부품이에요). [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 줄 번호는 글을 쓸 때 기준이라 다를 수 있어요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
+> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`MonthNav.tsx`·`Schedule*.tsx`·`addForm.ts` 와 `src/` 바로 아래의 `DayLabelPicker.tsx` 는 앱에서 쓰지 않는 예전 화면이라 지웠어요(`ui/components/DayLabelPicker.tsx` 는 지금 화면의 다른 부품이에요). [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 아래 개발 기록의 줄 번호 링크는 각 설명을 쓸 때의 코드를 가리켜요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
 
 ## 회의 하나에 알림을 두 번 받고 싶어요
 
@@ -56,7 +56,7 @@
 
 지금까지의 기능은 전부 "사람이 버튼을 누르면 서버가 대답한다"였습니다. 알림은 다릅니다. 아무도 버튼을 누르지 않아도 서버가 스스로 1분마다 일어나서 "알릴 때가 된 일정이 있나?"를 찾아야 합니다. 이 글은 그 부분을 중심으로 설명합니다.
 
-줄 번호는 이 글을 쓴 시점의 코드 기준입니다. 나중에 코드가 바뀌면 조금씩 밀릴 수 있습니다.
+파일 이름과 줄 번호를 함께 누르면 그 설명을 작성할 때의 코드를 볼 수 있습니다. 같은 파일도 설명마다 버전이 다를 수 있습니다.
 
 ## 저장된 일정에 알림 여러 개 설정하기
 
@@ -105,19 +105,19 @@
 
 ## 색인(index)
 
-알림 작업은 1분마다 `schedules` 표에서 "처리 전이고 알릴 시각이 지난 줄"을 찾습니다. 일정이 수천 개로 늘어도 빨리 찾도록 `Schedule.java` 25줄에서 `reminded_at`, `remind_at` 두 열에 색인을 걸었습니다. 책 뒤의 찾아보기처럼, 표 전체를 넘겨 보지 않고 해당하는 줄로 바로 가게 해 주는 것입니다. 종 버튼이 1분마다 묻는 "내 알림"도 `Notification.java`의 색인(`user_id, id`)으로 찾고, "안 읽은 알림 수"는 `user_id, read_at` 색인으로 셉니다. 내 캘린더·팀 캘린더가 "이 회원의 이 달 일정"을 찾는 색인(`user_id, schedule_date`)과 팀원 목록을 찾는 색인(`team_members.team_id`)은 처음에 없어서 표 전체를 읽었습니다(독립 리뷰 F6). 일정이 많아지면 MySQL이 느려질 수 있어서 나중에 더했습니다(04번 글).
+알림 작업은 1분마다 `schedules` 표에서 "처리 전이고 알릴 시각이 지난 줄"을 찾습니다. 일정이 수천 개로 늘어도 빨리 찾도록 [`Schedule.java` 26줄](https://github.com/strawberrysusu/smart-planner/blob/079303d3f8ab8acd773662a09cb814611eb3e08c/src/main/java/com/planner/calendar/Schedule.java#L26)에서 `reminded_at`, `remind_at` 두 열에 색인을 걸었습니다. 책 뒤의 찾아보기처럼, 표 전체를 넘겨 보지 않고 해당하는 줄로 바로 가게 해 주는 것입니다. 종 버튼이 1분마다 묻는 "내 알림"도 `Notification.java`의 색인(`user_id, id`)으로 찾고, "안 읽은 알림 수"는 `user_id, read_at` 색인으로 셉니다. 내 캘린더·팀 캘린더가 "이 회원의 이 달 일정"을 찾는 색인(`user_id, schedule_date`)과 팀원 목록을 찾는 색인(`team_members.team_id`)은 처음에 없어서 표 전체를 읽었습니다(독립 리뷰 F6). 일정이 많아지면 MySQL이 느려질 수 있어서 나중에 더했습니다(04번 글).
 
 ## 1단계: 일정을 넣을 때 알림 고르기
 
-1. 일정 추가 칸에 "알림" 고르기가 있습니다(`ScheduleForm.tsx` 54줄, 고르기 칸의 모양은 `ScheduleFields.tsx` 23줄의 `RemindSelect`). 고른 값은 일정 추가 칸의 값(`addForm.ts` 10줄의 `remindMinutes`)에 들어가고, "알림 없음"이면 `null`입니다.
-2. "일정 추가"를 누르면 `CalendarPage.tsx` 181줄에서 다른 값과 함께 `remindMinutes: 10`을 보냅니다.
-3. 서버의 `CalendarController.java` 220줄이 값을 검사합니다. 비어 있거나 정해 둔 다섯 값 중 하나가 아니면 "알림 시각을 다시 골라 주세요."로 400을 돌려줍니다.
-4. `Schedule.java` 193줄의 `changeReminder`가 알릴 시각을 계산합니다. "시작 시각에서 몇 분 빼기"는 108줄의 `remindAtOf`입니다.
-5. 알릴 시각이 이미 지났으면 저장하지 않고 400("알림 시각(12월 9일 13:50)이 이미 지났어요. 알림을 더 짧게 고르거나 '알림 없음'으로 해 주세요.")입니다(`CalendarService.java` 204줄). 예를 들어 13:55에 14:00 일정을 넣으면서 "10분 전"을 고르면 13:50은 이미 지났으므로 "5분 전"이나 "알림 없음"을 골라야 합니다. 예전에는 받아 두었다가 다음 1분 작업이 늦게라도 알렸는데, 이렇게 지난 시각의 알림을 일부러 많이 넣으면 작업이 그것부터 처리하느라 다른 사람의 알림이 늦거나 빠졌습니다(독립 리뷰 E3, 아래 "밀린 알림").
+1. 일정 추가 칸에 "알림" 고르기가 있습니다([`ScheduleForm.tsx` 54줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/ScheduleForm.tsx#L54), 고르기 칸의 모양은 [`ScheduleFields.tsx` 23줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/ScheduleFields.tsx#L23)의 `RemindSelect`). 고른 값은 일정 추가 칸의 값([`addForm.ts` 10줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/addForm.ts#L10)의 `remindMinutes`)에 들어가고, "알림 없음"이면 `null`입니다.
+2. "일정 추가"를 누르면 [`CalendarPage.tsx` 181줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/frontend/src/CalendarPage.tsx#L181)에서 다른 값과 함께 `remindMinutes: 10`을 보냅니다.
+3. 서버의 [`CalendarController.java` 220줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/calendar/CalendarController.java#L220)이 값을 검사합니다. 비어 있거나 정해 둔 다섯 값 중 하나가 아니면 "알림 시각을 다시 골라 주세요."로 400을 돌려줍니다.
+4. [`Schedule.java` 193줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/calendar/Schedule.java#L193)의 `changeReminder`가 알릴 시각을 계산합니다. "시작 시각에서 몇 분 빼기"는 108줄의 `remindAtOf`입니다.
+5. 알릴 시각이 이미 지났으면 저장하지 않고 400("알림 시각(12월 9일 13:50)이 이미 지났어요. 알림을 더 짧게 고르거나 '알림 없음'으로 해 주세요.")입니다([`CalendarService.java` 204줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/calendar/CalendarService.java#L204)). 예를 들어 13:55에 14:00 일정을 넣으면서 "10분 전"을 고르면 13:50은 이미 지났으므로 "5분 전"이나 "알림 없음"을 골라야 합니다. 예전에는 받아 두었다가 다음 1분 작업이 늦게라도 알렸는데, 이렇게 지난 시각의 알림을 일부러 많이 넣으면 작업이 그것부터 처리하느라 다른 사람의 알림이 늦거나 빠졌습니다(독립 리뷰 E3, 아래 "밀린 알림").
 
-일정을 고칠 때도 같은 `changeReminder`를 지납니다. 여기서 224줄이 중요합니다. 알릴 시각이나 시작 시각이 바뀌었으면 225줄에서 "처리했다"는 표시를 지웁니다. 그래서 이미 알림이 간 일정이라도 시작 시각을 옮기면 새 시각에 다시 알립니다. 14:00 "10분 전"을 14:20 "30분 전"으로 바꾸는 것처럼 알릴 시각(13:50)이 그대로여도 시작 시각이 바뀌었으면 다시 알립니다(예전에는 알릴 시각만 봐서 이때 알리지 않았습니다, 독립 리뷰 E7). 반대로 제목만 고쳐서 둘 다 그대로면 표시를 남겨 둡니다. 이미 받은 알림을 또 받지 않게 하려는 것입니다. 이렇게 알림이 새로 걸리는 고치기만 "알릴 시각이 이미 지났는지" 검사합니다(`CalendarService.java` 183줄). 지난 일정의 제목만 고치는 것은 그대로 됩니다.
+일정을 고칠 때도 같은 `changeReminder`를 지납니다. 여기서 224줄이 중요합니다. 알릴 시각이나 시작 시각이 바뀌었으면 225줄에서 "처리했다"는 표시를 지웁니다. 그래서 이미 알림이 간 일정이라도 시작 시각을 옮기면 새 시각에 다시 알립니다. 14:00 "10분 전"을 14:20 "30분 전"으로 바꾸는 것처럼 알릴 시각(13:50)이 그대로여도 시작 시각이 바뀌었으면 다시 알립니다(예전에는 알릴 시각만 봐서 이때 알리지 않았습니다, 독립 리뷰 E7). 반대로 제목만 고쳐서 둘 다 그대로면 표시를 남겨 둡니다. 이미 받은 알림을 또 받지 않게 하려는 것입니다. 이렇게 알림이 새로 걸리는 고치기만 "알릴 시각이 이미 지났는지" 검사합니다([`CalendarService.java` 183줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/calendar/CalendarService.java#L183)). 지난 일정의 제목만 고치는 것은 그대로 됩니다.
 
-화면의 일정 목록에는 제목 아래에 "알림 10분 전"이 작게 보입니다(`ScheduleList.tsx` 40줄).
+화면의 일정 목록에는 제목 아래에 "알림 10분 전"이 작게 보입니다([`ScheduleList.tsx` 40줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/frontend/src/ScheduleList.tsx#L40)).
 
 ## 2단계: 서버가 1분마다 일어나기
 
@@ -130,22 +130,22 @@ public void run() {
 }
 ```
 
-26줄의 `@Scheduled`가 "이 메서드를 정해진 때마다 실행하라"는 표시입니다. `cron` 글자 여섯 칸은 앞에서부터 초, 분, 시, 일, 월, 요일이고, `0 * * * * *`은 "매 분 0초"라는 뜻입니다. 이 표시가 실제로 움직이려면 스프링에 "정해진 때 실행하는 기능을 켠다"고 알려야 하는데, 그것이 `config/TimeConfig.java` 16줄의 `@EnableScheduling`입니다.
+26줄의 `@Scheduled`가 "이 메서드를 정해진 때마다 실행하라"는 표시입니다. `cron` 글자 여섯 칸은 앞에서부터 초, 분, 시, 일, 월, 요일이고, `0 * * * * *`은 "매 분 0초"라는 뜻입니다. 이 표시가 실제로 움직이려면 스프링에 "정해진 때 실행하는 기능을 켠다"고 알려야 하는데, 그것이 [`config/TimeConfig.java` 16줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/src/main/java/com/planner/config/TimeConfig.java#L16)의 `@EnableScheduling`입니다.
 
 `ReminderJob`은 지금 시각만 재고, 실제 일은 `ReminderService`에 맡깁니다. 이렇게 나눈 이유는 테스트 때문입니다. 테스트에서는 1분을 기다릴 수 없으니 `sendDueReminders`에 "지금은 2031년 3월 10일 13:50"처럼 정해 둔 시각을 직접 넣어서 부릅니다.
 
 ## 한국 시간으로 재기
 
-`TimeConfig.java` 31줄에서 "한국 시간으로 지금을 알려 주는 시계(`Clock`)"를 하나 만들어 두었고, 알림 작업은 이 시계로 지금 시각을 잽니다. 일정의 날짜와 시각은 사람들이 한국 시간으로 넣은 값이기 때문입니다.
+[`TimeConfig.java` 31줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/java/com/planner/config/TimeConfig.java#L31)에서 "한국 시간으로 지금을 알려 주는 시계(`Clock`)"를 하나 만들어 두었고, 알림 작업은 이 시계로 지금 시각을 잽니다. 일정의 날짜와 시각은 사람들이 한국 시간으로 넣은 값이기 때문입니다.
 
 나중에 서버를 빌린 컴퓨터에 올리면 그 컴퓨터는 영국 기준 시간(UTC)으로 맞춰져 있는 경우가 많습니다. 그때 그냥 `LocalDateTime.now()`를 쓰면 9시간이 어긋나서 14:00 일정 알림이 23:00에 가게 됩니다. 시계를 한 곳에서 한국 시간으로 정해 두면 서버 컴퓨터의 시간대와 상관없이 맞습니다. 9단계에서는 프로그램 전체의 기본 시간대도 켜질 때 한국 시간으로 고정했습니다(`SmartPlannerApplication.java`의 `main`, [07번 글](07-deploy.md)).
 
 ## 3단계: 알릴 일정 찾고 알림 만들기
 
-`notification/ReminderService.java` 70줄의 `sendDueReminders`가 하는 일입니다.
+[`notification/ReminderService.java` 70줄](https://github.com/strawberrysusu/smart-planner/blob/90f6e9effc5f86c449810e7c30f4e50bcb64d0c1/src/main/java/com/planner/notification/ReminderService.java#L70)의 `sendDueReminders`가 하는 일입니다.
 
-1. 74줄: 처리 전인데 알릴 시각이 지났고 일정까지 이미 시작한 줄을 한 문장으로 "처리했다"고 표시합니다(`ScheduleRepository.java` 62줄). 알림은 만들지 않습니다. 서버가 오래 꺼져 있었더라도 한 번에 끝납니다.
-2. 83줄: `ScheduleRepository.java` 52줄의 질문으로 "처리 전이고 알릴 시각이 지금 이전인 일정"을 알릴 시각이 이른 것부터 200개씩 가져옵니다. 200개가 다 차면 같은 차례 안에서 다음 200개를 또 가져와서(82줄부터), 알릴 때가 된 것을 이번 차례에 모두 처리합니다. 처리하다 오류가 난 일정은 다시 읽혀도 이번 차례에는 건너뜁니다(85줄).
+1. 74줄: 처리 전인데 알릴 시각이 지났고 일정까지 이미 시작한 줄을 한 문장으로 "처리했다"고 표시합니다([`ScheduleRepository.java` 62줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/calendar/ScheduleRepository.java#L62)). 알림은 만들지 않습니다. 서버가 오래 꺼져 있었더라도 한 번에 끝납니다.
+2. 83줄: [`ScheduleRepository.java` 52줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/calendar/ScheduleRepository.java#L52)의 질문으로 "처리 전이고 알릴 시각이 지금 이전인 일정"을 알릴 시각이 이른 것부터 200개씩 가져옵니다. 200개가 다 차면 같은 차례 안에서 다음 200개를 또 가져와서(82줄부터), 알릴 때가 된 것을 이번 차례에 모두 처리합니다. 처리하다 오류가 난 일정은 다시 읽혀도 이번 차례에는 건너뜁니다(85줄).
 3. 일정마다 116줄의 `remindOne`을 부릅니다(91줄). 한 일정에서 문제가 생겨도 나머지는 계속 처리합니다.
 4. 120줄: 일정에 "처리했다"는 표시를 남깁니다. 바뀐 줄 수가 0이면 다른 쪽이 먼저 처리했거나 회원이 시각을 바꾼 것이므로 여기서 멈춥니다.
 5. 124줄: 표시를 남긴 뒤 일정을 다시 읽습니다. 처음 목록을 읽은 뒤 회원이 제목을 고쳤어도 지금 제목으로 알리기 위해서입니다.
@@ -164,7 +164,7 @@ public void run() {
 
 ## 같은 일정을 두 번 알리지 않게
 
-3번의 "처리했다는 표시를 남기기"가 핵심입니다. `ScheduleRepository.java` 71줄의 SQL은 이런 뜻입니다.
+3번의 "처리했다는 표시를 남기기"가 핵심입니다. [`ScheduleRepository.java` 71줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/calendar/ScheduleRepository.java#L71)의 SQL은 이런 뜻입니다.
 
 ```sql
 UPDATE schedules SET reminded_at = 지금
@@ -179,7 +179,7 @@ WHERE id = 이 일정 AND reminded_at IS NULL AND remind_at = 읽었을 때의 �
 | 서버를 껐다 켰을 때 | 표시가 DB에 남아 있음 |
 | 서버 두 대가 같은 순간에 돌 때 | 표시를 남기는 데 성공하는 쪽이 한 대뿐 |
 | 작업이 일정을 읽은 뒤, 알림을 만들기 직전에 회원이 시각을 고쳤을 때 | 알릴 시각이 달라져서 0이 되고, 새 시각에 다시 처리됨 |
-| 작업이 표시를 남기는 순간에 회원이 제목을 고치고 있을 때 | 고치기가 그 일정 줄을 잠그고 하므로(`ScheduleRepository.java` 48줄) 작업의 UPDATE 는 고치기가 끝날 때까지 기다렸다가 바뀐 뒤의 값으로 판단함. 고치기도 표시를 옛 값(비어 있음)으로 덮어쓰지 않음 |
+| 작업이 표시를 남기는 순간에 회원이 제목을 고치고 있을 때 | 고치기가 그 일정 줄을 잠그고 하므로([`ScheduleRepository.java` 48줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/calendar/ScheduleRepository.java#L48)) 작업의 UPDATE 는 고치기가 끝날 때까지 기다렸다가 바뀐 뒤의 값으로 판단함. 고치기도 표시를 옛 값(비어 있음)으로 덮어쓰지 않음 |
 
 마지막 줄은 Codex 검산에서 찾은 문제입니다. 예전에는 고치기가 일정을 읽은 다음, 저장하기 전에 작업이 표시를 남기면, 고치기가 처음 읽어 둔 "표시 없음"으로 줄 전체를 다시 써서 표시가 지워졌습니다. 그러면 1분 뒤 작업이 같은 일정을 또 알렸습니다(테스트에서 40번 중 28번). 지금은 40번 모두 한 번만 알립니다(08번 글).
 
@@ -203,7 +203,7 @@ WHERE id = 이 일정 AND reminded_at IS NULL AND remind_at = 읽었을 때의 �
 
 ## 4단계: 종 버튼
 
-종 버튼은 `frontend/src/NotificationBell.tsx` 한 파일이고, `App.tsx` 382줄에서 메뉴 화면들 위에 한 번만 그립니다. 그래서 내 캘린더, 팀, 메뉴를 오가도 종은 그대로 있고 숫자도 유지됩니다.
+종 버튼은 `frontend/src/NotificationBell.tsx` 한 파일이고, [`App.tsx` 382줄](https://github.com/strawberrysusu/smart-planner/blob/1a34fb11520af2fc872be97c8f030670034d62aa/frontend/src/App.tsx#L382)에서 메뉴 화면들 위에 한 번만 그립니다. 그래서 내 캘린더, 팀, 메뉴를 오가도 종은 그대로 있고 숫자도 유지됩니다.
 
 1. 73줄: 60초마다(8줄의 `REFRESH_MS`, 99줄) `GET /api/notifications`로 안 읽은 수를 받아 옵니다. 이 조회는 사람이 누른 것이 아니라서 `X-Planner-Background` 머리글을 붙여 보냅니다(83줄). 서버는 이 머리글이 붙은 요청으로는 "마지막으로 쓴 시각"을 늘리지 않습니다. 예전에는 1분마다 오는 이 조회 때문에 창을 띄워 두기만 해도 로그인이 영영 풀리지 않았습니다(02번 글 "로그인이 풀리는 때").
 2. 76줄: 다른 탭을 보고 있거나 창을 내려 두었으면 묻지 않습니다. 101줄 덕분에 다시 돌아오면 1분을 기다리지 않고 바로 묻습니다.
@@ -214,7 +214,7 @@ WHERE id = 이 일정 AND reminded_at IS NULL AND remind_at = 읽었을 때의 �
 
 예전에는 "받아 온 알림 중 가장 큰 번호까지 전부 읽음"으로 처리해서, 안 읽은 알림이 35개일 때 목록에 든 30개를 열면 보지 못한 5개까지 읽음이 됐습니다(Codex 검산). 지금은 5개가 남고, 다시 열면 그 5개가 맨 위에 나옵니다.
 
-종 위의 숫자를 바꾸는 요청은 1분 조회, 목록 받기, 읽음 처리 세 가지인데, 보낸 순서와 답이 오는 순서가 다를 수 있습니다. 예전에는 1분 조회를 보낸 직후 종을 눌러 읽음 처리까지 끝났는데 1분 조회의 답(안 읽음 3)이 늦게 오면, 0이 된 숫자가 다시 3으로 돌아가 1분 동안 남았습니다(독립 리뷰 C13). 지금은 `latest.ts`의 순서표(`NotificationBell.tsx` 25줄)로 요청마다 번호를 받아 두고, 나중에 보낸 요청의 답을 이미 반영했으면 늦게 온 앞 요청의 답은 버립니다(85줄, 168줄, 57줄). 열린 목록의 내용도 같은 모양의 순서표(27줄)로 늦게 온 예전 목록이 새 목록을 덮지 않게 합니다. 그리고 종을 열었다가 읽음 처리의 답이 오기 전에 닫아도 종 위의 숫자는 바꿉니다(57~59줄). 서버는 이미 읽음으로 바꿨는데, 예전에는 닫으면 그 답을 통째로 버려서 읽기 전 숫자가 1분 동안 남았습니다.
+종 위의 숫자를 바꾸는 요청은 1분 조회, 목록 받기, 읽음 처리 세 가지인데, 보낸 순서와 답이 오는 순서가 다를 수 있습니다. 예전에는 1분 조회를 보낸 직후 종을 눌러 읽음 처리까지 끝났는데 1분 조회의 답(안 읽음 3)이 늦게 오면, 0이 된 숫자가 다시 3으로 돌아가 1분 동안 남았습니다(독립 리뷰 C13). 지금은 `latest.ts`의 순서표([`NotificationBell.tsx` 25줄](https://github.com/strawberrysusu/smart-planner/blob/1a34fb11520af2fc872be97c8f030670034d62aa/frontend/src/NotificationBell.tsx#L25))로 요청마다 번호를 받아 두고, 나중에 보낸 요청의 답을 이미 반영했으면 늦게 온 앞 요청의 답은 버립니다(85줄, 168줄, 57줄). 열린 목록의 내용도 같은 모양의 순서표(27줄)로 늦게 온 예전 목록이 새 목록을 덮지 않게 합니다. 그리고 종을 열었다가 읽음 처리의 답이 오기 전에 닫아도 종 위의 숫자는 바꿉니다(57~59줄). 서버는 이미 읽음으로 바꿨는데, 예전에는 닫으면 그 답을 통째로 버려서 읽기 전 숫자가 1분 동안 남았습니다.
 
 서버 쪽은 `notification/NotificationController.java`입니다.
 
@@ -231,7 +231,7 @@ WHERE id = 이 일정 AND reminded_at IS NULL AND remind_at = 읽었을 때의 �
 
 메일은 세 가지가 모두 맞을 때만 나갑니다.
 
-1. 서버 설정 `planner.mail.enabled=true` (기본은 `false`, `application.properties` 43줄)
+1. 서버 설정 `planner.mail.enabled=true` (기본은 `false`, [`application.properties` 43줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/resources/application.properties#L43))
 2. 메일 서버 설정(`spring.mail.host` 등)이 있어서 스프링이 메일 보내는 객체를 만들어 둠
 3. 그 회원이 설정에서 이메일 알림을 켬
 
