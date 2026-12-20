@@ -436,6 +436,9 @@ body {
 
 @media (orientation: landscape) and (max-height: 500px) {
   .planner-viewport > header { height: 48px; padding-inline: 8px; gap: 4px; }
+  @media (width < 48rem) {
+    .planner-viewport > header { height: auto; min-height: 48px; }
+  }
   .planner-viewport .calendar-dock { padding-block: 2px; }
   .planner-viewport .month-weekdays > div { padding-block: 3px; }
   .planner-viewport .day-heading { padding-block: 1px; max-height: 24dvh; overflow-y: auto; }
