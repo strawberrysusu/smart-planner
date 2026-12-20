@@ -143,14 +143,14 @@ test('등록된 작업자는 온라인 복귀와 탭 복귀 때 확인하고 해
 
 test('해제한 뒤 도착한 이전 등록 결과는 새 작업자를 덮어쓰지 않는다', async () => {
   const previous = new FakeContainer()
-  const pending = Promise.withResolvers<FakeRegistration>()
-  previous.register = () => pending.promise
+  let finish!: (value: FakeRegistration) => void
+  previous.register = () => new Promise(resolve => { finish = resolve })
   const stop = registerServiceWorker(previous)
   stop()
   const current = new FakeContainer()
   const cleanup = registerServiceWorker(current)
   await flush()
-  pending.resolve(previous.registration)
+  finish(previous.registration)
   await flush()
   win.dispatchEvent(new win.Event('online'))
   assert.equal(previous.registration.updates, 0)
