@@ -20,7 +20,6 @@ import com.planner.auth.MessageResponse;
 import com.planner.calendar.DateTexts;
 import com.planner.common.Letters;
 import com.planner.common.InvalidField;
-import com.planner.common.RuleException;
 import com.planner.goal.GoalResponses.DoneRequest;
 import com.planner.goal.GoalResponses.GoalListResponse;
 import com.planner.goal.GoalResponses.GoalRequest;
@@ -52,8 +51,6 @@ public class GoalController {
         try {
             created = creations.run(userId, "goal", request.requestId(), request,
                     () -> goalService.create(userId, request.title().strip(), targetDateOf(request)));
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, GoalService.SAME_TITLE);
         }
@@ -67,22 +64,14 @@ public class GoalController {
             return message(HttpStatus.BAD_REQUEST, "다 했는지 골라 주세요.");
         }
         Long userId = LoginSession.getUserId(httpRequest);
-        try {
-            goalService.changeDone(userId, id, request.done());
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        goalService.changeDone(userId, id, request.done());
         return ResponseEntity.ok(goalService.list(userId));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id, HttpServletRequest httpRequest) {
         Long userId = LoginSession.getUserId(httpRequest);
-        try {
-            goalService.delete(userId, id);
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        goalService.delete(userId, id);
         return ResponseEntity.ok(goalService.list(userId));
     }
 

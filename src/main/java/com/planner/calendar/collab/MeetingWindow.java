@@ -9,7 +9,7 @@ record MeetingWindow(LocalDateTime start, LocalDateTime end) {
         LocalDateTime midnight = finalDate.plusDays(1).atStartOfDay();
         LocalDateTime until;
         if (end == null) {
-            // 종료 미정은 달력 화면처럼 1시간으로 보되 그날을 넘기지 않는다.
+            // 종료 시각이 없으면 달력과 같이 최대 한 시간만 막고 자정에서 끊는다.
             LocalDateTime hourLater = finalDate.atTime(start).plusHours(1);
             until = hourLater.isBefore(midnight) ? hourLater : midnight;
         } else {
@@ -17,7 +17,7 @@ record MeetingWindow(LocalDateTime start, LocalDateTime end) {
         }
         return new MeetingWindow(date.atTime(start),until);
     }
-    // 부재중으로 표시한 종료 미정 일정은 그날 끝까지 자리를 비운 것으로 본다.
+    // 종료 시각이 없는 부재 일정은 한 시간 대신 자정까지 막는다.
     MeetingWindow untilMidnight() {
         return new MeetingWindow(start, start.toLocalDate().plusDays(1).atStartOfDay());
     }

@@ -11,7 +11,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
-import com.planner.common.RuleException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -50,11 +49,7 @@ public class SpoonController {
         if (body.requestId() == null || !body.requestId().matches("[A-Za-z0-9-]{1,64}")) {
             return message(HttpStatus.BAD_REQUEST, "요청 번호가 올바르지 않습니다.");
         }
-        try {
-            return ResponseEntity.ok(shopService.buy(LoginSession.getUserId(request), item, body.requestId()));
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        return ResponseEntity.ok(shopService.buy(LoginSession.getUserId(request), item, body.requestId()));
     }
 
     private static ResponseEntity<MessageResponse> message(HttpStatus status, String text) {

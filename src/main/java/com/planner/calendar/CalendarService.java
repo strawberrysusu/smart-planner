@@ -33,7 +33,6 @@ import com.planner.spoon.SpoonPolicy;
 import com.planner.spoon.SpoonService;
 import com.planner.user.UserRepository;
 
-//   잠그는 순서는 언제나 회원 줄 → 일정 줄이다. 거꾸로 잠그는 곳이 없어서 서로 기다리다 멈추지 않는다
 @Service
 public class CalendarService {
 
@@ -41,7 +40,6 @@ public class CalendarService {
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
     private final ScheduleRepository scheduleRepository;
-    // 일정을 완료했을 때 스푼을 주는 담당
     private final SpoonService spoonService;
     private final ActivityService activity;
     private final Clock clock;
@@ -72,7 +70,6 @@ public class CalendarService {
             }
         }
 
-        // 라벨을 말하지 않은 모양. null 은 "라벨은 건드리지 않음"이라는 뜻이다
         public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
                 Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
             this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, details, null, null);
@@ -96,7 +93,7 @@ public class CalendarService {
         return month(userId, yearMonth, null, null);
     }
 
-    // 큰 달력은 page·size로 일정을 나눠 읽는다. 둘 다 없으면 기존 화면처럼 그 달의 일정 전체를 돌려준다.
+    // 기존 화면은 page와 size를 모두 생략하고 한 달치 일정을 한 번에 받는다.
     @Transactional(readOnly = true)
     public MonthResponse month(Long userId, YearMonth yearMonth, Integer page, Integer size) {
         boolean paginated = page != null || size != null;
@@ -139,19 +136,18 @@ public class CalendarService {
                 paginated ? pageSize : schedules.size(), hasMore);
     }
 
-    // 0시 정각에 끝나는 일정(23:00 ~ 00:00)은 그날 밤에 끝나므로 다음 날로 넘어가지 않는다. 끝나는 시각이 없어도 넘어가지 않는다.
+    // 자정에 끝나는 일정은 다음 날에 표시할 시간이 없다.
     public static boolean endsNextDay(Schedule schedule) {
         LocalTime endTime = schedule.getEndTime();
         return endTime != null && !endTime.equals(LocalTime.MIDNIGHT) && endTime.isBefore(schedule.getStartTime());
     }
 
-    // 일정 하나에만 라벨을 붙인다. 화면이 말하지 않았으면(null) 그대로 두고, 번호 0은 라벨을 떼라는 뜻이다
+    // 수정 시 occurrenceLabel을 생략하면 기존 라벨을 유지하고, labelId가 0이면 뗀다.
     private void applyLabel(Long owner, Schedule schedule, Schedule.OccurrenceLabel wanted) {
         if (wanted != null) schedule.setOccurrenceLabel(resolveOccurrenceLabel(owner, wanted));
     }
 
-    // 이 일정에 보이는 라벨(따로 정한 라벨, 없으면 시작 날짜의 라벨)의 지금 보상으로 스푼을 정해 적어 둔다.
-    // 라벨이 그대로면 적어 둔 보상도 그대로 둔다. 라벨을 지워도 이미 정한 보상은 남는다
+    // 보상은 적용한 라벨이 바뀔 때만 다시 정한다. 라벨 자체가 삭제돼 대체할 라벨이 없으면 기존 보상을 유지한다.
     public void fixReward(Long owner, Schedule schedule) {
         Long labelId = shownLabelId(owner, schedule);
         Long before = schedule.getSpoonLabelId();
@@ -176,7 +172,7 @@ public class CalendarService {
         return labelId == DayLabel.CUSTOM_ID || labelRepository.findByIdAndUserId(labelId, owner).isPresent();
     }
 
-    // '기타'는 직접 적은 이름이든, 이름이 '기타'인 내 라벨이든 사용자가 정한 '기타' 보상을 쓴다
+    // 직접 입력한 라벨과 이름이 ‘기타’인 라벨은 같은 보상 설정을 쓴다.
     private int rewardOf(Long owner, long labelId) {
         Label label = labelId == DayLabel.CUSTOM_ID ? null
                 : labelRepository.findByIdAndUserId(labelId, owner).orElseThrow();
@@ -184,8 +180,7 @@ public class CalendarService {
                 ? userRepository.findById(owner).orElseThrow().getOtherSpoonReward() : label.getSpoonReward();
     }
 
-    // 일정을 완료하거나 완료를 취소한다. 처음 완료할 때만 스푼을 준다.
-    // 취소해도 준 스푼은 그대로 두고, 다시 완료해도 또 주지 않는다 (기록의 이름이 일정 번호라서 한 번만 적힌다)
+    // 완료를 취소해도 지급 기록은 남겨 같은 일정에 두 번 지급하지 않는다.
     @Transactional
     public CompletionResponse completeSchedule(Long userId, Long id, long revision, boolean completed) {
         lockUser(userId);
@@ -313,10 +308,6 @@ public class CalendarService {
     public record Created(Schedule schedule, boolean created) {
     }
 
-    // 개수를 세기 전에 회원 줄을 잠근다. 같은 회원이 동시에 여러 개를 넣어도 차례로 세어서 제한을 같이 넘지 못한다.
-    // requestId = 화면이 "일정 추가" 한 번마다 붙인 요청 번호 (없어도 된다). 이 회원이 같은 번호로 이미 만든 일정이 있으면
-    // 새로 만들지 않고 그 일정을 돌려준다. 답을 못 받아 다시 눌러도 일정이 두 개 생기지 않는다 (독립 리뷰 C3).
-    // 회원 줄을 잠근 뒤에 찾으므로, 같은 번호의 요청 두 개가 동시에 와도 뒤의 것은 앞의 것이 끝난 뒤에 찾아서 그 일정을 받는다
     @Transactional
     public Created createSchedule(Long userId, ScheduleInput input, String requestId) {
         return createSchedule(userId, input, requestId, false);
@@ -327,7 +318,7 @@ public class CalendarService {
         return createSchedule(userId, input, requestId, preventDuplicate, true);
     }
 
-    // 반복 일정의 추가 회차처럼 한 번의 작업 안에서 만들어지는 행은 활동을 따로 남기지 않는다.
+    // 반복 일정은 추가 회차마다 활동 기록을 남기지 않는다.
     @Transactional
     public Created createOccurrence(Long userId, ScheduleInput input, String requestId) {
         return createSchedule(userId, input, requestId, false, false);
@@ -336,6 +327,7 @@ public class CalendarService {
     private Created createSchedule(Long userId, ScheduleInput input, String requestId, boolean preventDuplicate,
             boolean recordActivity) {
         checkPeriod(input, input.endDate());
+        // 동시 요청이 같은 일정을 두 번 만들거나 한도를 넘기지 않도록 requestId 조회와 개수 확인 전에 회원 행을 잠근다.
         lockUser(userId);
         if (requestId != null) {
             Optional<Schedule> earlier = scheduleRepository.findByUserIdAndRequestId(userId, requestId);
@@ -349,7 +341,7 @@ public class CalendarService {
                     "DUPLICATE_SCHEDULE");
         }
         LocalDateTime remindAt = Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes());
-        // 반복의 추가 회차는 과거일 수 있다. 막지 않고, 지난 알림만 보내지 않는다.
+        // 반복 회차는 과거에도 만들 수 있으므로 이미 지난 알림만 건너뛴다.
         if (recordActivity) {
             checkReminderNotPast(remindAt);
         }
@@ -384,7 +376,7 @@ public class CalendarService {
         return update(userId, id, revision, input, false);
     }
 
-    // 반복의 '전체'·'이번부터' 변경용. 이미 지난 회차는 지난 알림 때문에 전체를 막지 않는다.
+    // 지난 회차의 알림 때문에 ‘전체’나 ‘이번부터’ 수정이 막히지 않게 한다.
     @Transactional
     public Schedule updateInSeries(Long userId, Long id, long revision, ScheduleInput input) {
         return update(userId, id, revision, input, true);
@@ -395,7 +387,7 @@ public class CalendarService {
         Schedule schedule = lockMySchedule(userId, id, revision);
         LocalDate endDate = input.endDate();
         if (endDate == null && schedule.getEndDate() != null) {
-            // 종료 날짜를 모르는 구버전 화면: 시작일을 옮겨도 기존 일수를 유지한다.
+            // 종료일을 보내지 않는 구버전 화면에서도 기존 기간을 유지한다.
             long span = ChronoUnit.DAYS.between(schedule.getScheduleDate(), schedule.getEndDate());
             endDate = input.date().plusDays(span);
         }
@@ -438,7 +430,7 @@ public class CalendarService {
     private static void checkPeriod(ScheduleInput input, LocalDate endDate) {
         LocalTime end = input.endTime();
         if (endDate == null) {
-            // 예전 방식: 시작보다 이른 시각은 다음 날, 같은 시각은 허용하지 않는다.
+            // 종료일이 없는 구버전 요청에서는 시작보다 이른 종료 시각을 다음 날로 본다.
             if (input.startTime().equals(end)) {
                 throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "끝나는 시각은 시작 시각과 달라야 합니다.");
             }
@@ -505,7 +497,7 @@ public class CalendarService {
         }
     }
 
-    // 변경·삭제·복원은 회원 → 일정 순으로 잠근다. 잠금 대기 중 다른 탭이 저장했을 수 있어 판 번호도 확인한다.
+    // 변경·삭제·복원은 회원 행부터 잠근다. 대기 중 다른 탭이 저장했을 수 있어 일정 행을 잠근 뒤 revision을 확인한다.
     private Schedule lockMySchedule(Long userId, Long id, long revision) {
         Schedule schedule = scheduleRepository.findByIdAndUserIdForUpdate(id, userId)
                 .orElseThrow(() -> new CalendarRuleException(HttpStatus.NOT_FOUND, "일정을 찾을 수 없습니다."));

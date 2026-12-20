@@ -2,12 +2,9 @@ package com.planner.calendar.collab;
 
 import java.time.YearMonth;
 import java.util.List;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.planner.auth.LoginSession;
-import com.planner.auth.MessageResponse;
 import com.planner.calendar.DateTexts;
-import com.planner.common.RuleException;
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
@@ -19,11 +16,6 @@ public class CollabController {
     record Selection(List<Long> memberIds,String date) {}
     record Away(Boolean enabled) {}
     record Reply(String reply,CollabService.Seen seen) {}
-
-    @ExceptionHandler(RuleException.class)
-    ResponseEntity<MessageResponse> failure(RuleException e) {
-        return ResponseEntity.status(e.getStatus()).body(new MessageResponse(e.getMessage()));
-    }
 
     @GetMapping("/members")
     List<CollabService.Member> members(HttpServletRequest r,@RequestParam(defaultValue="0") long after) {

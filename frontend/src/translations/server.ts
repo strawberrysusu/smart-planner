@@ -376,6 +376,23 @@ export const SERVER: Record<string, Translation> = {
     'すでにチームに参加しています。現在参加できるチームは1つだけです。',
   ],
   '팀 정보가 바뀌었습니다. 다시 확인해 주세요.': ['The team information has changed. Please check again.', 'チーム情報が変わりました。もう一度確認してください。'],
+  '팀 인원이 가득 찼어요. 한 팀은 최대 12명이에요.': [
+    'This team is full. A team can have up to 12 members.',
+    'チームは満員です。1チームは最大12人です。',
+  ],
+  '방장만 할 수 있어요.': ['Only the team owner can do this.', 'リーダーだけができる操作です。'],
+  '나는 내보낼 수 없어요. 팀에서 나가기를 이용해 주세요.': [
+    'You can\'t remove yourself. Use "Leave team" instead.',
+    '自分は外せません。「チームを抜ける」を使ってください。',
+  ],
+  '내보낼 팀원을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.': [
+    'Couldn\'t tell which member to remove. Refresh and try again.',
+    '外すメンバーが分かりません。再読み込みしてからやり直してください。',
+  ],
+  '팀을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.': [
+    'Couldn\'t tell which team this is. Refresh and try again.',
+    'チームが分かりません。再読み込みしてからやり直してください。',
+  ],
   '초대 코드를 찾을 수 없습니다.': ['Invite code not found.', '招待コードが見つかりません。'],
   '이 일정을 찾을 수 없어요.': ['This event was not found.', 'この予定が見つかりません。'],
   '지원하는 알림 시간을 선택해 주세요.': ['Choose a supported reminder time.', '対応している通知時間を選んでください。'],

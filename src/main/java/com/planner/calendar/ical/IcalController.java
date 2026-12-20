@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.*;
 
 import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
-import com.planner.calendar.CalendarRuleException;
 import com.planner.common.AttemptLimiter;
 import com.planner.common.TooManyAttempts;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,7 +49,4 @@ public class IcalController {
         try { return ResponseEntity.ok(exchange.importRows(user, mapper.readValue(body, IcalExchange.Row[].class))); }
         catch (JacksonException e) { return ResponseEntity.badRequest().body(new MessageResponse("잘못된 일정 목록입니다.")); }
     }
-
-    @ExceptionHandler(CalendarRuleException.class)
-    ResponseEntity<?> error(CalendarRuleException e) { return ResponseEntity.status(e.getStatus()).body(new MessageResponse(e.getMessage())); }
 }

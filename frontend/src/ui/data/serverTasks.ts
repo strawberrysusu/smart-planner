@@ -206,7 +206,7 @@ export async function uploadLegacyBoard(
     if (!posted.ok) return null
   }
   for (const task of tasks) {
-    // 서버가 받지 않는 연도(1900~2999 밖)의 옛 할 일 하나가 나머지 이전까지 막지 않게 마감일만 비운다.
+    // 한 건 때문에 이전이 중단되지 않도록 범위 밖 마감일은 전송할 때만 비운다.
     const item = unsupportedDueYear(task) ? { ...task, dueDate: undefined } : task
     const posted = await post('/api/tasks', toTaskPayload(item))
     if (!posted.ok) return null

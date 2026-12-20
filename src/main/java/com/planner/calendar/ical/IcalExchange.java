@@ -37,9 +37,9 @@ public class IcalExchange {
         this.schedules = schedules; this.calendar = calendar; this.users = users;
     }
 
-    // 팀 정보, 메모, 참석자, 주소가 파일에 섞이지 않도록 내보낼 필드만 둔다.
+    // 팀 정보·메모·참석자·주소가 파일에 섞이지 않도록 내보낼 필드를 제한한다.
     public record Row(String uid, String title, String date, String endDate, String startTime, String endTime, Boolean allDay) {}
-    // trashed 는 skipped 중 휴지통에 있어서 건너뛴 수
+    // skipped에는 trashed도 포함된다.
     public record Counts(int created, int skipped, int trashed) {}
 
     @Transactional(readOnly = true)
@@ -100,10 +100,10 @@ public class IcalExchange {
                 try {
                     if (schedules.findByIdAndUserId(Long.parseLong(nativeId.group(1)), user)
                             .filter(s -> uid(s).equals(r.uid())).isPresent()) continue;
-                } catch (NumberFormatException ignored) { /* Not an ID issued here. */ }
+                } catch (NumberFormatException ignored) { /* long 범위를 넘는 번호는 외부 UID로 처리한다. */ }
             }
             String requestKey = key(r.uid());
-            // 휴지통의 일정 하나 때문에 파일 전체가 실패하지 않게 건너뛴다. 되살리기는 휴지통에서 한다.
+            // 가져오기로 휴지통의 일정을 복원하거나 나머지 일정까지 취소하지 않는다.
             if (schedules.countTrashedRequest(user, requestKey) > 0) { trashed++; continue; }
             var input = new ScheduleInput(start, last, a, b, r.title(), null, true, null, null, r.allDay());
             var result = calendar.createSchedule(user, input, requestKey);

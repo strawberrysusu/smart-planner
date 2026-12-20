@@ -17,6 +17,7 @@ import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
 import com.planner.common.InvalidField;
+import com.planner.common.RuleException;
 import com.planner.label.LabelSettingResponses.LabelConflictResponse;
 import com.planner.label.LabelSettingResponses.LabelListResponse;
 import com.planner.label.LabelSettingResponses.LabelOrderRequest;
@@ -47,9 +48,7 @@ public class LabelController {
         try {
             created = creations.run(userId, "label", request.requestId(), request,
                     () -> labelService.create(userId, Letters.clean(request.name()), request.color()));
-        } catch (com.planner.common.RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        } catch (LabelRuleException e) {
+        } catch (RuleException e) {
             return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, "이미 같은 이름의 라벨이 있습니다.");
