@@ -389,7 +389,7 @@ MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. 
 |---|---|
 | 주소를 https로 하고, 번호표 쿠키가 https에서만 오가게 하기 | 서버 앞의 nginx가 https를 받고(`deploy/nginx/smart-planner.conf`), 운영 설정 `application-prod.properties`에서 쿠키에 `Secure`를 켬 |
 | 비밀번호를 여러 번 틀리면 잠시 막기 | `auth/LoginAttemptLimiter.java` (같은 이메일 15분에 5번, 같은 IP 15분에 100번) |
-| SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | 운영 설정에서 끔. `ddl-auto`는 `update`를 그대로 쓰고, 유일 키를 지웠다 만드는 일만 막음(`application.properties` 16줄) |
+| SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | 운영에서 SQL 출력을 끄고 Flyway 실행 뒤 `ddl-auto=validate`로 표와 열을 확인함 |
 | DB 비밀번호를 파일 대신 환경변수로 | 운영 서버의 `planner.env` 파일(서버에만 있음)에서 `SPRING_DATASOURCE_PASSWORD`로 받음 |
 
 </details>
