@@ -61,9 +61,9 @@ public class Schedule {
     @Column(name = "all_day")
     private Boolean allDay;
 
-    // 필드가 없는 구버전 요청과 이전 앱이 저장한 행에만 시간 규칙을 쓴다.
+    // 롤백한 이전 앱은 시각만 수정해 all_day=true를 남길 수 있다. 명시한 false는 같은 시각이어도 유지한다.
     public static boolean resolveAllDay(Boolean value, LocalTime start, LocalTime end) {
-        return value != null ? value : LocalTime.MIDNIGHT.equals(start) && LocalTime.of(23, 59).equals(end);
+        return !Boolean.FALSE.equals(value) && LocalTime.MIDNIGHT.equals(start) && LocalTime.of(23, 59).equals(end);
     }
 
     public boolean isAllDay() {

@@ -202,6 +202,20 @@ class ScheduleToolsTests {
     }
 
     @Test
+    void oldServerCanChangeAnAllDayScheduleToTimed(@Autowired org.springframework.jdbc.core.JdbcTemplate db)
+            throws Exception {
+        var user = account("rollback");
+        long id = create(user, ALL_DAY);
+        // 이전 jar는 all_day 열을 모른 채 시각과 revision만 바꾼다.
+        db.update("update schedules set start_time = ?, end_time = ?, revision = 1 where id = ?",
+                LocalTime.of(9, 0), LocalTime.of(10, 0), id);
+        mvc.perform(get("/api/calendar").session(user).param("month", "2031-07"))
+                .andExpect(jsonPath("$.schedules[0].startTime").value("09:00"))
+                .andExpect(jsonPath("$.schedules[0].allDay").value(false));
+        search(user, "연차").andExpect(jsonPath("$.items[0].allDay").doesNotExist());
+    }
+
+    @Test
     void explicitAllDayUsesMidnightForReminder() throws Exception {
         var user = account("midnight");
         send(user, "/api/schedules", """

@@ -63,7 +63,9 @@ public class CalendarService {
             Integer remindMinutes, boolean privateToMe, Schedule.Details details, Schedule.OccurrenceLabel occurrenceLabel,
             Boolean allDay) {
         public ScheduleInput {
-            allDay = Schedule.resolveAllDay(allDay, startTime, endTime);
+            if (allDay == null) {
+                allDay = Schedule.resolveAllDay(null, startTime, endTime);
+            }
             if (allDay) {
                 startTime = LocalTime.MIDNIGHT;
                 endTime = LocalTime.of(23, 59);
