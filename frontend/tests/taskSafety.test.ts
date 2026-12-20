@@ -25,7 +25,7 @@ function task(id: string, extra: Partial<ServerTask> = {}): ServerTask {
   }
 }
 
-// 버전 검사까지 흉내 내는 서버. held에 걸린 요청은 release() 전까지 처리하지 않는다.
+// 응답 순서를 제어하려고 held에 해당하는 요청은 release()까지 보류한다.
 let db: { lists: ServerTaskList[]; tasks: ServerTask[] }
 let broken: (method: string, path: string) => boolean
 let held: (method: string, path: string) => boolean
@@ -162,7 +162,6 @@ test('A2 지난 할 일을 복원하거나 완료를 풀면 새로고침해도 �
   await run(() => value.handleToggleTask('done'))
   await open()
   assert.deepEqual(db.tasks.map(t => t.archivedAt ?? null), [null, null])
-  // 제목만 고치면 표시가 남고, 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
   await edit({ title: '제목만' })
   assert.equal(db.tasks[0].archiveReason, 'restored')
   await edit({ dueDate: '2026-12-02' })
@@ -234,7 +233,7 @@ test('B2 편집 창 저장도 앞선 변경을 되돌리지 않고, 다른 곳�
   await release()
   assert.deepEqual([db.tasks[0].title, db.tasks[0].starred], ['고친 제목', true])
 
-  // 응답 전에 잡아 둔 옛 상태로 뒤늦게 눌러도(완료 애니메이션) 거절되지 않는다.
+  // 완료 애니메이션이 끝난 뒤 이전 렌더의 콜백이 실행되는 상황을 재현한다.
   const later = value.handleToggleTask
   await run(() => value.handleToggleStar('a'))
   await run(() => later('a'))

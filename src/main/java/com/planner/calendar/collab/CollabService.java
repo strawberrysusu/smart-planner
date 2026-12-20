@@ -23,7 +23,7 @@ public class CollabService {
     public record Guest(long userId,String nickname,String reply) {}
     public record Received(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end,String reply) {}
     public record Meeting(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end) {}
-    // 초대받은 사람이 답할 때 보고 있던 시간.
+    // 변경 전 시간에 대한 응답을 거절하려면 초대받은 사람이 본 시간이 필요하다.
     public record Seen(LocalDate date,LocalTime start, LocalDate endDate, LocalTime end) {}
     public record OwnerView(boolean away,List<Guest> guests) {}
     public record Check(boolean conflict,boolean awayConflict) {}
@@ -39,7 +39,7 @@ public class CollabService {
     static RuleException missing() { return new RuleException(HttpStatus.NOT_FOUND,"대상을 찾을 수 없습니다."); }
     static RuleException bad(String text) { return new RuleException(HttpStatus.BAD_REQUEST,text); }
 
-    // Look up team through the signed-in user. TeamService.leave/join use the same team row lock.
+    // 쓰기 요청은 가입·탈퇴와 같은 팀 행을 잠근 뒤 소속을 다시 확인한다.
     private TeamMember membership(long user,boolean lock) {
         var ids=em.createQuery("select m.teamId from TeamMember m where m.userId=:u",Long.class)
                 .setParameter("u",user).getResultList();
@@ -132,10 +132,10 @@ public class CollabService {
                 .setParameter("id",change.scheduleId()).executeUpdate();
     }
 
-    // 수락한 모임을 초대받은 사람 달력에 그린다. 제목·메모 없이 시간과 주최자만 돌려준다.
+    // 참석을 수락해도 주최자의 일정 제목과 메모는 공개하지 않는다.
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public List<Meeting> meetings(long user,YearMonth month) {
-        // 주간·월간 화면에 함께 보이는 앞뒤 달 날짜까지 넣는다.
+        // 월 경계에 걸친 주를 표시하려면 앞뒤 달의 모임도 필요하다.
         LocalDate first=month.atDay(1).minusDays(7), last=month.atEndOfMonth().plusDays(7);
         return em.createQuery("""
                 select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime from MeetingInvite i
@@ -157,7 +157,7 @@ public class CollabService {
                 where i.id=:id and i.guest.id=:guest and h.teamId=:team and h.userId=s.userId
                 """,MeetingInvite.class).setParameter("id",id).setParameter("guest",me.getId())
                 .setParameter("team",me.getTeamId()).getResultList().stream().findFirst().orElseThrow(CollabService::missing);
-        // 주최자가 시간을 바꾸는 중이면 끝날 때까지 기다린 뒤 새 시간과 상태를 다시 읽는다.
+        // 시간이 바뀌면 초대가 다시 대기 상태가 되므로 일정 잠금을 얻은 뒤 초대도 다시 읽는다.
         var schedule=schedules.findByIdAndUserIdForUpdate(invitation.schedule.getId(),invitation.host.getUserId())
                 .orElseThrow(CollabService::missing);
         em.refresh(invitation);
@@ -166,7 +166,7 @@ public class CollabService {
         invitation.reply=reply;
     }
 
-    // A one-day search or the owner's existing event window, selected people only. No titles/materialized Schedule entities.
+    // 비공개 일정도 충돌 검사에 포함하되 시간과 부재 여부만 조회한다.
     private List<Busy> busy(long team,List<Long> users,MeetingWindow window,long skip) {
         String range="""
                 and s.id<>:skip and s.scheduleDate between :earliest and :last
@@ -176,7 +176,7 @@ public class CollabService {
         var out=new ArrayList<Busy>();
         for(String from : List.of(
                 "case when a.id is null then false else true end from Schedule s join TeamMember m on m.userId=s.userId left join AwayMarker a on a.schedule.id=s.id where m.teamId=:team and m.userId in :users ",
-                // Attending a meeting is busy time, not evidence that the attendee is away.
+                // 모임 참석은 시간을 차지하지만 참석자의 부재를 뜻하지 않는다.
                 "false from MeetingInvite i join i.schedule s join i.guest m join i.host h where i.reply='ACCEPTED' and h.teamId=m.teamId and h.userId=s.userId and m.teamId=:team and m.userId in :users ")) {
             var first=window.start().toLocalDate();
             var rows=em.createQuery(select+from+range,Object[].class).setParameter("team",team).setParameter("users",users)

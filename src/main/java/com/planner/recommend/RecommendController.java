@@ -16,7 +16,6 @@ import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
 import com.planner.common.CreationRequests;
 import com.planner.common.InvalidField;
-import com.planner.common.RuleException;
 import com.planner.recommend.RecommendResponses.ItemRequest;
 import com.planner.recommend.RecommendResponses.RecommendResponse;
 
@@ -42,11 +41,7 @@ public class RecommendController {
     @PostMapping("/start")
     public ResponseEntity<?> start(HttpServletRequest httpRequest) {
         Long userId = LoginSession.getUserId(httpRequest);
-        try {
-            recommendService.start(userId);
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        recommendService.start(userId);
         return ResponseEntity.ok(recommendService.list(userId));
     }
 
@@ -59,8 +54,6 @@ public class RecommendController {
         try {
             created = creations.run(userId, "recommend/" + categoryId, request.requestId(), request,
                     () -> recommendService.addItem(userId, categoryId, request.title().strip()));
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, RecommendService.SAME_TITLE);
         }
@@ -70,11 +63,7 @@ public class RecommendController {
     @DeleteMapping("/items/{itemId}")
     public ResponseEntity<?> deleteItem(@PathVariable Long itemId, HttpServletRequest httpRequest) {
         Long userId = LoginSession.getUserId(httpRequest);
-        try {
-            recommendService.deleteItem(userId, itemId);
-        } catch (RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        }
+        recommendService.deleteItem(userId, itemId);
         return ResponseEntity.ok(recommendService.list(userId));
     }
 

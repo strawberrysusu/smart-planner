@@ -9,6 +9,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.planner.common.RuleException;
@@ -51,7 +52,8 @@ public class AccountDeletionService {
             int graceDays) {
     }
 
-    @Transactional
+    // 팀 잠금을 기다린 뒤 팀원 수와 소속을 새로 읽어야 해서 READ_COMMITTED를 쓴다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public DeletionResult requestDeletion(Long userId) {
         User user = users.findByIdForUpdate(userId)
                 .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."));
@@ -83,12 +85,18 @@ public class AccountDeletionService {
         if (found.isEmpty()) {
             return;
         }
-        TeamMember member = found.get();
-        var team = teams.findByIdForUpdate(member.getTeamId());
+        Long teamId = found.get().getTeamId();
+        var team = teams.findByIdForUpdate(teamId);
+        // 잠금을 기다리는 동안 방장이 내보냈을 수 있다
+        var current = teamMembers.findByUserId(userId).filter(row -> row.getTeamId().equals(teamId));
+        if (current.isEmpty()) {
+            return;
+        }
+        TeamMember member = current.get();
         db.update("delete from meeting_invites where host_id = ? or guest_id = ?", member.getId(), member.getId());
         teamMembers.delete(member);
         teamMembers.flush();
-        if (team.isPresent() && teamMembers.countByTeamId(member.getTeamId()) == 0) {
+        if (team.isPresent() && teamMembers.countByTeamId(teamId) == 0) {
             teams.delete(team.get());
         }
     }

@@ -201,13 +201,8 @@ public class GoogleAccountService {
     }
 
     public static class AccountException extends RuleException {
-        private final String code;
-
         AccountException(HttpStatus status, String code, String message) {
-            super(status, message);
-            this.code = code;
+            super(status, message, code);
         }
-
-        public String getCode() { return code; }
     }
 }

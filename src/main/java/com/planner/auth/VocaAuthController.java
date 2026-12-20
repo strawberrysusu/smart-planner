@@ -67,9 +67,4 @@ public class VocaAuthController {
     ResponseEntity<MessageResponse> malformed() {
         return ResponseEntity.badRequest().body(new MessageResponse("연동 요청 형식이 올바르지 않습니다."));
     }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    ResponseEntity<MessageResponse> error(ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(new MessageResponse(ex.getReason()));
-    }
 }
