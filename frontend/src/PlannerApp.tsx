@@ -717,7 +717,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     </>
   )
 
-  const dateMenu = (mobile = false) => scope === 'personal' && <DateRestore mobile={mobile} selectedDate={selectedDate} onRestored={date => {
+  const dateMenu = (mobile = false) => scope === 'personal' && <DateRestore mobile={mobile} onTools={mobile ? toggleTools : undefined} selectedDate={selectedDate} onRestored={date => {
     openDayPanel(date)
     void reloadAfterChange()
   }} />

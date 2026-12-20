@@ -36,7 +36,8 @@ final class LoginActivityInterceptor implements HandlerInterceptor {
         // On success this endpoint clears the old device cookie; never send a competing renewal cookie.
         boolean passwordChange = "PUT".equals(request.getMethod())
                 && (request.getContextPath() + "/api/settings/password").equals(request.getRequestURI());
-        if (!passwordChange && principal.renewalDue() && hash != null && token != null) {
+        if (!passwordChange && !(request.getContextPath() + "/api/settings/auto-logout").equals(request.getRequestURI())
+                && principal.renewalDue() && hash != null && token != null) {
             if (devices.renew(hash)) devices.writeCookie(request, response, token);
             else if (devices.valid(hash) == null) return LoginCheckInterceptor.refuse(response, "로그인이 필요합니다.", true);
         }

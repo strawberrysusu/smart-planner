@@ -7,13 +7,14 @@ import { tr } from '../i18n'
 
 const panels = {
   repeat: lazy(() => import('./RepeatPanel').then(m => ({ default: m.RepeatPanel }))),
+  google: lazy(() => import('./GoogleImport').then(m => ({ default: m.GoogleImport }))),
   reminders: lazy(() => import('./RemindersPanel').then(m => ({ default: m.RemindersPanel }))),
   team: lazy(() => import('./TeamToolsPanel').then(m => ({ default: m.TeamToolsPanel }))),
   trash: lazy(() => import('./TrashPanel').then(m => ({ default: m.TrashPanel }))),
   files: lazy(() => import('./IcsPanel').then(m => ({ default: m.IcsPanel }))),
 }
-const labels = { repeat: '반복 일정', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
-const icons = { repeat: 'repeat', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
+const labels = { repeat: '반복 일정', google: 'Google 캘린더', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
+const icons = { repeat: 'repeat', google: 'calendar_month', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
 const GAP = 8
 const TRIGGER_OFFSET = 6
 // 모바일에서 트리거가 없는 경로(검사관의 반복 관리)로 열면 상단 바 아래에 펼친다.

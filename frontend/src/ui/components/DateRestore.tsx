@@ -8,12 +8,12 @@ import { useSettingsPreferences } from '../../settingsPreferences'
 import './EventQuickMenu.css'
 import { tr } from '../../i18n'
 
-type Props = { mobile?: boolean; selectedDate: string; onRestored: (date: string) => void }
+type Props = { mobile?: boolean; onTools?: () => void; selectedDate: string; onRestored: (date: string) => void }
 type Item = { id: number; revision: number; date: string; endDate: string | null }
 type Page = { items: Item[]; hasMore: boolean }
 type Menu = { toolbar?: boolean; date: string; x: number; y: number; trigger: HTMLElement }
 
-export default function DateRestore({ mobile, selectedDate, onRestored }: Props) {
+export default function DateRestore({ mobile, onTools, selectedDate, onRestored }: Props) {
   const [menu, setMenu] = useState<Menu | null>(null)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,7 +47,7 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
     const owner = getCurrentUserId()
     let decoding = !!file
     try {
-      let hints = { small: false, suggestFit: false }
+      let hints = { small: false, suggestFit: false, width: 0, height: 0 }
       const value = file ? await resizePhoto(file, size => { hints = size }) : null
       decoding = false
       if (!more.current || owner !== getCurrentUserId()) return
@@ -55,7 +55,11 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
       await photos.savePhoto(value)
       if (!more.current || owner !== getCurrentUserId()) return
       setSuggest(hints.suggestFit && !contain)
-      if (hints.small) setNotice(tr('사진이 작아 흐릿할 수 있어요'))
+      if (file) setNotice([
+        tr('저장 해상도 {0} × {1}px', hints.width, hints.height),
+        hints.small && !contain ? tr('사진이 작아 흐릿할 수 있어요') : '',
+        hints.suggestFit && !contain ? tr('채우면 사진의 일부가 잘려요.') : '',
+      ].filter(Boolean).join(' · '))
       setMenu(null)
       if (!hints.suggestFit || contain) focusAfterChange.current = more.current
     } catch {
@@ -165,6 +169,13 @@ export default function DateRestore({ mobile, selectedDate, onRestored }: Props)
         <span>{tr('삭제한 일정 복원')}<small>{tr('최근 30일 중 마지막 삭제 1건')}</small></span>
       </button>
       {menu.toolbar && <>
+        {onTools && <button type="button" role="menuitem" className="event-quick-item" onClick={() => {
+          setMenu(null)
+          onTools()
+        }}>
+          <span className="material-symbols-outlined" aria-hidden="true">tune</span>
+          <span>{tr('일정 도구')}<small>{tr('Google 캘린더 가져오기')}</small></span>
+        </button>}
         <button ref={changeButton} type="button" role="menuitem" className="event-quick-item" disabled={busy} onClick={() => picker.current?.click()}>
           <span className="material-symbols-outlined" aria-hidden="true">palette</span>
           <span>{tr('배경 이미지 변경')}<small>{tr('이 브라우저에만 저장돼요.')}</small></span>

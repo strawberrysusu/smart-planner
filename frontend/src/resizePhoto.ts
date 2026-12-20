@@ -52,7 +52,17 @@ export function photoHints(width: number, height: number) {
   return { small: width < 1200, suggestFit: ratio < 0.6 || ratio > 2.2 }
 }
 
-export async function resizePhoto(file: File, onSize?: (hints: ReturnType<typeof photoHints>) => void): Promise<string> {
+export function savedPhotoHints(width: number, height: number, gridWidth: number, gridHeight: number, dpr: number) {
+  if (!gridWidth || !gridHeight) return { ...photoHints(width, height), width, height }
+  const ratio = (width / height) / (gridWidth / gridHeight)
+  return {
+    width, height,
+    small: width < gridWidth * dpr || height < gridHeight * dpr,
+    suggestFit: Math.min(ratio, 1 / ratio) < 0.75,
+  }
+}
+
+export async function resizePhoto(file: File, onSize?: (hints: ReturnType<typeof savedPhotoHints>) => void): Promise<string> {
   if (!file.type.startsWith('image/') || !file.size) throw new Error('Invalid photo')
   if (file.size > 20 * 1024 * 1024) throw new Error('Photo exceeds 20 MB')
   const image = await decodePhoto(file)
@@ -60,7 +70,6 @@ export async function resizePhoto(file: File, onSize?: (hints: ReturnType<typeof
     const width = 'naturalWidth' in image ? image.naturalWidth : image.width
     const height = 'naturalHeight' in image ? image.naturalHeight : image.height
     if (!width || !height || width * height > 40_000_000) throw new Error('Invalid photo dimensions')
-    onSize?.(photoHints(width, height))
     const grid = document.querySelector?.('.month-with-add')
     const target = photoLongEdge(width, height,
       Math.max(globalThis.screen?.width || 0, grid?.clientWidth || 0),
@@ -77,7 +86,11 @@ export async function resizePhoto(file: File, onSize?: (hints: ReturnType<typeof
         if (ctx) {
           ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
           const result = encodePhoto(canvas, file.type)
-          if (typeof result === 'string') return result
+          if (typeof result === 'string') {
+            onSize?.(savedPhotoHints(canvas.width, canvas.height, grid?.clientWidth || 0,
+              grid?.clientHeight || 0, globalThis.devicePixelRatio || 1))
+            return result
+          }
           reduction = result
         }
       } catch {

@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react'
+import { ManualUpdate } from './ManualUpdate'
+import { useEffect, useId, useState, type ReactNode } from 'react'
 import { api, getCurrentUserId } from './api'
 import { tr } from './i18n'
 import SettingsReauth from './SettingsReauth'
@@ -199,6 +200,47 @@ function PreferenceToggle({
   )
 }
 
+type DeviceStatus = { enabled: boolean; minutes: number }
+
+function DeviceSession() {
+  const [status, setStatus] = useState<DeviceStatus | null>(null)
+  const [pending, setPending] = useState<boolean | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const owner = getCurrentUserId()
+  useEffect(() => {
+    if (owner === null) return
+    let active = true
+    api<DeviceStatus>('GET', '/api/auth/auto-logout', undefined, { background: true }).then(result => {
+      if (!active || owner !== getCurrentUserId()) return
+      if (result.ok) setStatus(result.data)
+      else setMessage(result.message)
+    })
+    return () => { active = false }
+  }, [owner])
+  async function change(enabled: boolean) {
+    if (busy || owner !== getCurrentUserId()) return
+    if (!hasSettingsProof()) { setPending(enabled); return }
+    setPending(null)
+    setBusy(true)
+    const result = await api<DeviceStatus>('POST', '/api/settings/auto-logout', { enabled })
+    setBusy(false)
+    if (owner !== getCurrentUserId()) return
+    if (result.ok) setStatus(result.data)
+    setMessage(result.ok ? '' : result.message)
+  }
+  if (owner === null) return null
+  return <>
+    <PreferenceRow icon="schedule" label={tr('자동 로그아웃')}
+      hint={status?.enabled ? tr('이 기기에서 {0}분 동안 활동이 없으면 로그아웃합니다.', status.minutes)
+        : status ? tr('이 기기에서 로그인을 유지합니다. 공용 기기에서는 자동 로그아웃을 켜세요.') : ''}
+      control={status && <PreferenceToggle label={tr('자동 로그아웃')} checked={status.enabled}
+        onChange={busy ? undefined : next => void change(next)} />} />
+    {message && <p role="alert" className="px-4 pb-3 text-sm">{message}</p>}
+    {pending !== null && <SettingsReauth onCancel={() => setPending(null)} onSuccess={() => void change(pending)} />}
+  </>
+}
+
 function CalendarPreferences({ children }: { children?: ReactNode }) {
   const { preferences, update } = useSettingsPreferences()
   const [pendingZone, setPendingZone] = useState<TimeZoneId | null>(null)
@@ -293,6 +335,8 @@ function CalendarPreferences({ children }: { children?: ReactNode }) {
             />
           }
         />
+        <DeviceSession />
+        <PreferenceRow icon="restore" label={tr('앱 업데이트')} hint={tr('작성 중인 내용을 저장한 뒤 업데이트하세요.')} control={<ManualUpdate />} />
       </PreferenceGroup>
 
       {children}

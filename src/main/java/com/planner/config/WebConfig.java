@@ -49,7 +49,7 @@ public class WebConfig implements WebMvcConfigurer {
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
             "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 
-    private static final String[] STRICT_ACCOUNT = { "/api/reauth", "/api/reauth/email", "/api/auth/google/link", "/api/auth/google/link/confirm",
+    private static final String[] STRICT_ACCOUNT = { "/api/settings/auto-logout", "/api/reauth", "/api/reauth/email", "/api/auth/google/link", "/api/auth/google/link/confirm",
             "/api/auth/local-key", "/api/auth/voca/authorize",
             "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair",
             "/api/account", "/api/account/**" };
