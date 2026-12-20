@@ -71,7 +71,7 @@
 
 우리 프로젝트의 첫 코드입니다. 화면에 버튼이 하나 있고, 누르면 서버가 보낸 인사말이 그 아래에 뜹니다. 기능이라고 부르기엔 작지만 앞으로 만들 로그인, 캘린더, 팀 기능이 전부 이 길을 똑같이 지나갑니다. 그래서 이 한 장을 먼저 읽어 두면 뒤에 나오는 코드를 따라가기가 쉽습니다.
 
-줄 번호는 이 글을 쓴 시점의 코드(커밋 `fd706e5`) 기준입니다. 그 뒤로 `App.tsx`는 로그인과 캘린더 화면으로 바뀌어서, 지금 파일에서는 이 글의 줄을 찾을 수 없습니다. 깃허브에서 커밋 `fd706e5`를 열면 이 글과 똑같은 코드를 볼 수 있습니다. 요청이 화면 → 프록시 → 컨트롤러 → 화면으로 가는 길 자체는 지금도 같습니다.
+줄 번호는 이 글을 쓴 시점의 코드(커밋 `fd706e5`) 기준입니다. 그 뒤로 `App.tsx`는 로그인과 캘린더 화면으로 바뀌어서, 지금 파일에서는 이 글의 줄을 찾을 수 없습니다. 깃허브에서 [커밋 `fd706e5`](https://github.com/strawberrysusu/smart-planner/tree/fd706e56068f7391e72d20bf5611c86dc259e7fd)를 열면 이 글과 똑같은 코드를 볼 수 있습니다. 요청이 화면 → 프록시 → 컨트롤러 → 화면으로 가는 길 자체는 지금도 같습니다.
 
 ## 프로그램이 두 개 돌아간다
 
@@ -111,7 +111,7 @@
 
 ## 1. 버튼을 누른다
 
-`frontend/src/App.tsx` 32~34줄
+[`frontend/src/App.tsx` 32~34줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L32-L34)
 
 ```tsx
 <button type="button" onClick={askServer}>
@@ -123,7 +123,7 @@
 
 ## 2. 화면 코드가 서버에 요청을 보낸다
 
-`frontend/src/App.tsx` 12줄
+[`frontend/src/App.tsx` 12줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L12)
 
 ```tsx
 const response = await fetch('/api/hello')
@@ -139,7 +139,7 @@ const response = await fetch('/api/hello')
 
 ## 3. 프록시가 요청을 스프링 서버로 넘긴다
 
-`frontend/vite.config.ts` 7~12줄
+[`frontend/vite.config.ts` 7~12줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/vite.config.ts#L7-L12)
 
 ```ts
 server: {
@@ -157,7 +157,7 @@ server: {
 
 ## 4. 컨트롤러가 요청을 받는다
 
-`src/main/java/com/planner/HelloController.java` 9~17줄 (설명 주석은 빼고 옮겼습니다)
+[`src/main/java/com/planner/HelloController.java` 9~17줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/src/main/java/com/planner/HelloController.java#L9-L17) (설명 주석은 빼고 옮겼습니다)
 
 ```java
 @RestController
@@ -192,7 +192,7 @@ public class HelloController {
 
 ## 6. 화면의 글자가 바뀐다
 
-`frontend/src/App.tsx` 21~22줄
+[`frontend/src/App.tsx` 21~22줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L21-L22)
 
 ```tsx
 const data = await response.json()
@@ -231,12 +231,12 @@ const [message, setMessage] = useState('아직 서버에 물어보지 않았습�
 
 화면에 뜨는 문장을 보면 어디가 문제인지 알 수 있습니다.
 
-"서버가 정상 답을 주지 않았습니다. (상태 코드 502)"가 뜨면 스프링 서버(8080)가 꺼져 있는 것입니다. 화면 서버는 요청을 받았는데 넘겨줄 곳이 없어서 502라는 번호로 전달 실패를 알려 준 것입니다. 이 문장은 `App.tsx` 15~18줄에서 만듭니다. `response.ok`는 답이 정상일 때만 참이고, 앞에 붙은 `!`는 "아니면"이라는 뜻입니다. IntelliJ에서 서버를 켜고 버튼을 다시 누르면 됩니다.
+"서버가 정상 답을 주지 않았습니다. (상태 코드 502)"가 뜨면 스프링 서버(8080)가 꺼져 있는 것입니다. 화면 서버는 요청을 받았는데 넘겨줄 곳이 없어서 502라는 번호로 전달 실패를 알려 준 것입니다. 이 문장은 [`App.tsx` 15~18줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L15-L18)에서 만듭니다. `response.ok`는 답이 정상일 때만 참이고, 앞에 붙은 `!`는 "아니면"이라는 뜻입니다. IntelliJ에서 서버를 켜고 버튼을 다시 누르면 됩니다.
 
-"서버에 연결하지 못했습니다."가 뜨면 요청이 화면 서버에도 닿지 못한 것입니다. `npm run dev`를 돌리던 터미널을 닫았을 때 이렇게 됩니다. 이 문장은 `App.tsx` 23~26줄의 `catch` 부분에서 만듭니다. `try { } catch { }`는 "일단 해 보고, 도중에 실패하면 catch 안으로 와라"는 구조입니다.
+"서버에 연결하지 못했습니다."가 뜨면 요청이 화면 서버에도 닿지 못한 것입니다. `npm run dev`를 돌리던 터미널을 닫았을 때 이렇게 됩니다. 이 문장은 [`App.tsx` 23~26줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L23-L26)의 `catch` 부분에서 만듭니다. `try { } catch { }`는 "일단 해 보고, 도중에 실패하면 catch 안으로 와라"는 구조입니다.
 
 ## 확인해 보기
 
-주소는 세 파일에 한 번씩 나옵니다. `App.tsx` 12줄의 `/api/hello`, `vite.config.ts` 10줄의 `/api`, `HelloController.java` 13줄의 `/api/hello`입니다. 화면 쪽 주소와 컨트롤러 쪽 주소의 글자가 한 자라도 다르면 연결이 끊깁니다. 새 기능을 만들 때도 이 두 군데를 맞추는 일이 반복되고, 프록시 설정은 주소가 `/api`로 시작하기만 하면 다시 손댈 일이 없습니다.
+주소는 세 파일에 한 번씩 나옵니다. [`App.tsx` 12줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L12)의 `/api/hello`, [`vite.config.ts` 10줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/vite.config.ts#L10)의 `/api`, [`HelloController.java` 13줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/src/main/java/com/planner/HelloController.java#L13)의 `/api/hello`입니다. 화면 쪽 주소와 컨트롤러 쪽 주소의 글자가 한 자라도 다르면 연결이 끊깁니다. 새 기능을 만들 때도 이 두 군데를 맞추는 일이 반복되고, 프록시 설정은 주소가 `/api`로 시작하기만 하면 다시 손댈 일이 없습니다.
 
 </details>

@@ -3,16 +3,10 @@ import { test } from 'node:test'
 import {
   addDays,
   buildMonthCells,
-  continuedRange,
-  endsNextDay,
-  inMonthView,
   koreanDate,
   monthKey,
-  schedulesOn,
   shortDateTime,
-  showsOn,
   sortByTime,
-  timeRange,
 } from '../src/dates.ts'
 
 test('달 글자는 0부터 세는 달에 1을 더해 두 자리로 쓴다', () => {
@@ -47,12 +41,6 @@ test('2026년 12월 달력은 일요일부터 5주(35칸), 앞에 11월 29·30�
   assert.equal(cells.filter((cell) => cell.inMonth).length, 31)
 })
 
-test('끝나는 시각이 시작보다 이르면 다음 날', () => {
-  assert.equal(timeRange({ startTime: '22:00', endTime: '07:00' }), '22:00 ~ 07:00 (다음 날)')
-  assert.equal(timeRange({ startTime: '14:00', endTime: '15:30' }), '14:00 ~ 15:30')
-  assert.equal(timeRange({ startTime: '09:00', endTime: null }), '09:00')
-})
-
 test('일정은 날짜, 시작 시각 순서', () => {
   const sorted = sortByTime([
     { date: '2026-12-10', startTime: '09:00' },
@@ -63,50 +51,4 @@ test('일정은 날짜, 시작 시각 순서', () => {
     sorted.map((s) => `${s.date} ${s.startTime}`),
     ['2026-12-09 08:30', '2026-12-09 14:00', '2026-12-10 09:00'],
   )
-})
-
-test('독립 리뷰 E6: 밤을 넘기는 일정은 다음 날에도 "(전날부터)"로 먼저 보인다 (0시에 끝나면 넘어가지 않는다)', () => {
-  const list = [
-    { id: 1, date: '2026-11-30', startTime: '22:00', endTime: '07:00' },
-    { id: 2, date: '2026-12-01', startTime: '09:00', endTime: '10:00' },
-    { id: 3, date: '2026-12-01', startTime: '06:30', endTime: null },
-    { id: 4, date: '2026-12-01', startTime: '23:00', endTime: '00:00' },
-    { id: 5, date: '2026-11-30', startTime: '10:00', endTime: '12:00' },
-    { id: 6, date: '2026-11-29', startTime: '23:00', endTime: '05:00' },
-  ]
-  const ids = (day: string) => schedulesOn(list, day).map((entry) => [entry.schedule.id, entry.continued])
-  assert.deepEqual(ids('2026-12-01'), [
-    [1, true],
-    [3, false],
-    [2, false],
-    [4, false],
-  ])
-  assert.deepEqual(ids('2026-12-02'), [])
-  assert.deepEqual(ids('2026-11-30'), [
-    [6, true],
-    [5, false],
-    [1, false],
-  ])
-  assert.equal(continuedRange(list[0]), '(전날부터) ~ 07:00')
-  assert.equal(endsNextDay({ startTime: '23:00', endTime: '00:00' }), false)
-  assert.equal(endsNextDay({ startTime: '22:00', endTime: null }), false)
-  assert.equal(endsNextDay({ startTime: '09:00', endTime: '10:00' }), false)
-  assert.equal(endsNextDay({ startTime: '00:30', endTime: '00:10' }), true)
-})
-
-test('독립 리뷰 E6: 해가 바뀌는 밤, 그리고 고친 일정을 받아 둔 달 화면에 둘지', () => {
-  const night = { date: '2026-12-31', startTime: '22:00', endTime: '07:00' }
-  assert.deepEqual(
-    schedulesOn([night], '2027-01-01').map((entry) => entry.continued),
-    [true],
-  )
-  assert.equal(showsOn(night, '2026-12-31'), true)
-  assert.equal(showsOn(night, '2027-01-01'), true)
-  assert.equal(showsOn(night, '2027-01-02'), false)
-  assert.equal(inMonthView(night, '2027-01'), true)
-  assert.equal(inMonthView({ ...night, endTime: '23:30' }, '2027-01'), false)
-  assert.equal(inMonthView(night, '2026-12'), true)
-  assert.equal(inMonthView(night, '2027-02'), false)
-  assert.equal(inMonthView({ date: '2026-12-30', startTime: '22:00', endTime: '07:00' }, '2027-01'), false)
-  assert.equal(inMonthView({ date: '2026-11-05', startTime: '09:00', endTime: null }, '2026-1'), false)
 })

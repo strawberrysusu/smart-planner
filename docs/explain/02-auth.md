@@ -52,7 +52,7 @@
 
 화면에서 서버로 요청이 가는 길 자체는 01번 글(`01-request-flow.md`)과 같습니다. 여기서는 그 위에 새로 얹힌 것만 설명합니다.
 
-줄 번호는 이 글을 쓴 시점의 코드 기준입니다. 나중에 코드가 바뀌면 조금씩 밀릴 수 있습니다.
+파일 이름과 줄 번호를 함께 누르면 그 설명을 작성할 때의 코드를 볼 수 있습니다. 같은 파일도 설명마다 버전이 다를 수 있습니다.
 
 ## 먼저 알아둘 낱말
 
@@ -115,40 +115,40 @@
 | `nickname` | 화면에 보여 줄 이름 | 31~32줄 |
 | `created_at` | 가입한 시각 | 35~36줄 |
 
-이 표를 만드는 SQL(`CREATE TABLE`)은 우리 저장소 어디에도 없습니다. 서버가 켜질 때 `User.java`를 읽고 표를 대신 만들어 주는 도구(Hibernate)가 있기 때문입니다. 이렇게 하라는 설정이 `application.properties` 13줄의 `spring.jpa.hibernate.ddl-auto=update`입니다. 자바에서는 `passwordHash`라고 쓰지만 DB 열 이름은 `password_hash`가 되는 것도 이 도구가 바꿔 주는 것입니다.
+이 표를 만드는 SQL(`CREATE TABLE`)은 우리 저장소 어디에도 없습니다. 서버가 켜질 때 `User.java`를 읽고 표를 대신 만들어 주는 도구(Hibernate)가 있기 때문입니다. 이렇게 하라는 설정이 [`application.properties` 13줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/resources/application.properties#L13)의 `spring.jpa.hibernate.ddl-auto=update`입니다. 자바에서는 `passwordHash`라고 쓰지만 DB 열 이름은 `password_hash`가 되는 것도 이 도구가 바꿔 주는 것입니다.
 
 ## 가입: 버튼에서 DB까지
 
 가입 화면에 이메일 `Susu@Example.com`, 비밀번호 `sunny-day-2026`, 닉네임 `수수`를 넣고 "가입하기"를 눌렀다고 하고 따라가 보겠습니다.
 
-1. `SignupForm.tsx` 45줄의 `onSubmit={submit}` 때문에 18줄의 `submit` 함수가 실행됩니다.
+1. [`SignupForm.tsx` 45줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/frontend/src/SignupForm.tsx#L45)의 `onSubmit={submit}` 때문에 18줄의 `submit` 함수가 실행됩니다.
 2. 23줄에서 비밀번호와 비밀번호 확인이 같은지 봅니다. 다르면 서버에 보내지 않고 여기서 끝납니다.
 3. 30줄에서 `api('POST', '/api/auth/signup', { email, password, nickname })`를 부릅니다.
-4. `api.ts` 230줄의 `fetch`가 요청을 보냅니다. 233줄의 `JSON.stringify`가 세 값을 `{"email":"Susu@Example.com","password":"password1","nickname":"수수"}`라는 글자로 바꿔서 요청 안에 넣습니다. 213줄과 215줄은 요청에 붙이는 표시(헤더) 두 개입니다.
+4. [`api.ts` 230줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/api.ts#L230)의 `fetch`가 요청을 보냅니다. 233줄의 `JSON.stringify`가 세 값을 `{"email":"Susu@Example.com","password":"password1","nickname":"수수"}`라는 글자로 바꿔서 요청 안에 넣습니다. 213줄과 215줄은 요청에 붙이는 표시(헤더) 두 개입니다.
 5. 요청은 01번 글에서 본 대로 화면 서버(5173)를 거쳐 스프링 서버(8080)로 갑니다.
-6. 문지기 1이 먼저 봅니다. POST 요청이므로 `CsrfHeaderInterceptor.java` 23줄에서 `X-Requested-With` 헤더가 있는지 확인하고, 있으니 통과시킵니다.
+6. 문지기 1이 먼저 봅니다. POST 요청이므로 [`CsrfHeaderInterceptor.java` 23줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/java/com/planner/config/CsrfHeaderInterceptor.java#L23)에서 `X-Requested-With` 헤더가 있는지 확인하고, 있으니 통과시킵니다.
 7. 문지기 2는 가입 주소를 검사하지 않습니다. `WebConfig.java`의 `PUBLIC_AUTH`에서 이메일 가입 주소를 공개 경로로 지정했기 때문입니다. 가입하려는 사람은 아직 로그인할 수가 없으니까요.
-8. `AuthController.java` 56줄의 `signup` 메서드가 실행됩니다. 스프링이 요청 안의 글자를 `SignupRequest` 상자에 담아서 넘겨줍니다.
+8. [`AuthController.java` 56줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L56)의 `signup` 메서드가 실행됩니다. 스프링이 요청 안의 글자를 `SignupRequest` 상자에 담아서 넘겨줍니다.
 9. 58줄에서 `SignupValidator.validate`로 입력값을 검사합니다. 문제가 있으면 60줄에서 400과 안내 문장을 돌려주고 끝납니다.
 10. 64줄에서 이미 가입된 이메일인지 봅니다. 있으면 65줄에서 409와 "이미 가입된 이메일입니다."를 돌려줍니다.
 11. 73줄에서 `authService.createUser`를 부릅니다.
-12. `AuthService.java` 44줄에서 비밀번호를 해시로 바꿉니다. 45줄에서 이메일을 소문자로 맞추고 `User`를 만듭니다. 46줄의 `userRepository.save(user)`가 DB에 저장합니다.
-13. `AuthController.java` 82줄에서 201과 회원 정보를 돌려줍니다. 이 회원 정보(`UserResponse`)에는 번호, 이메일, 닉네임만 있고 비밀번호와 관련된 값은 없습니다.
-14. 화면으로 돌아와서 `SignupForm.tsx` 35줄이 `onSignedUp()`을 부르고, `App.tsx` 281~282줄이 "가입이 완료되었습니다. 로그인해 주세요."라는 안내와 함께 로그인 화면으로 바꿉니다.
+12. [`AuthService.java` 44줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/java/com/planner/auth/AuthService.java#L44)에서 비밀번호를 해시로 바꿉니다. 45줄에서 이메일을 소문자로 맞추고 `User`를 만듭니다. 46줄의 `userRepository.save(user)`가 DB에 저장합니다.
+13. [`AuthController.java` 82줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L82)에서 201과 회원 정보를 돌려줍니다. 이 회원 정보(`UserResponse`)에는 번호, 이메일, 닉네임만 있고 비밀번호와 관련된 값은 없습니다.
+14. 화면으로 돌아와서 [`SignupForm.tsx` 35줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/SignupForm.tsx#L35)이 `onSignedUp()`을 부르고, [`App.tsx` 292~293줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L292-L293)이 "가입이 완료되었습니다. 로그인해 주세요."라는 안내와 함께 로그인 화면으로 바꿉니다.
 
 값이 어떻게 바뀌는지만 따로 보면 이렇습니다.
 
 | 어디서 | 이메일 | 비밀번호 |
 |---|---|---|
 | 화면에 입력한 값 | `Susu@Example.com` | `password1` |
-| `AuthService.java` 44~45줄을 지난 뒤 | `susu@example.com` | `$2a$10$`로 시작하는 60글자 |
+| [`AuthService.java` 44~45줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/java/com/planner/auth/AuthService.java#L44-L45)을 지난 뒤 | `susu@example.com` | `$2a$10$`로 시작하는 60글자 |
 | DB에 저장된 값 | `susu@example.com` | 위와 같은 60글자 |
 
-이메일을 소문자로 맞추는 것은 `AuthService.java` 32~34줄의 `normalizeEmail`입니다. 가입할 때와 로그인할 때 모두 이 메서드를 거치기 때문에 `Susu@Example.com`으로 가입하고 `susu@example.com`으로 로그인해도 같은 사람으로 봅니다.
+이메일을 소문자로 맞추는 것은 [`AuthService.java` 32~34줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/java/com/planner/auth/AuthService.java#L32-L34)의 `normalizeEmail`입니다. 가입할 때와 로그인할 때 모두 이 메서드를 거치기 때문에 `Susu@Example.com`으로 가입하고 `susu@example.com`으로 로그인해도 같은 사람으로 봅니다.
 
 ### 가입 규칙
 
-`SignupValidator.java` 14~66줄에 if문으로 적혀 있습니다. 위에서부터 차례로 검사하고, 처음 걸린 규칙의 문장을 돌려줍니다.
+[`SignupValidator.java` 14~66줄](https://github.com/strawberrysusu/smart-planner/blob/df7d673171db678d9c0ef1a349eda2e5c68117b9/src/main/java/com/planner/auth/SignupValidator.java#L14-L66)에 if문으로 적혀 있습니다. 위에서부터 차례로 검사하고, 처음 걸린 규칙의 문장을 돌려줍니다.
 
 | 규칙 | 걸렸을 때 화면에 뜨는 문장 | 줄 |
 |---|---|---|
@@ -163,7 +163,7 @@
 
 #### 너무 쉬운 비밀번호
 
-예전에는 비밀번호의 길이(8자 이상)만 봐서 `12345678`, `aaaaaaaa`, `password1`도 가입할 수 있었습니다. 남의 이메일을 아는 사람이 이런 흔한 비밀번호 몇 개만 넣어 봐도 들어올 수 있습니다(독립 리뷰 D9). 그래서 길이가 맞으면 `WeakPasswords.java` 72줄의 `reason`이 세 가지를 더 봅니다. 대소문자는 구별하지 않습니다.
+예전에는 비밀번호의 길이(8자 이상)만 봐서 `12345678`, `aaaaaaaa`, `password1`도 가입할 수 있었습니다. 남의 이메일을 아는 사람이 이런 흔한 비밀번호 몇 개만 넣어 봐도 들어올 수 있습니다(독립 리뷰 D9). 그래서 길이가 맞으면 [`WeakPasswords.java` 72줄](https://github.com/strawberrysusu/smart-planner/blob/df7d673171db678d9c0ef1a349eda2e5c68117b9/src/main/java/com/planner/auth/WeakPasswords.java#L72)의 `reason`이 세 가지를 더 봅니다. 대소문자는 구별하지 않습니다.
 
 | 막는 것 | 예 | 화면에 뜨는 문장 |
 |---|---|---|
@@ -177,28 +177,28 @@
 
 ## 비밀번호는 어떻게 저장되나
 
-`AuthService.java` 44줄 한 줄이 전부입니다.
+[`AuthService.java` 44줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/java/com/planner/auth/AuthService.java#L44) 한 줄이 전부입니다.
 
 ```java
 String passwordHash = passwordEncoder.encode(rawPassword);
 ```
 
-`passwordEncoder`는 `PasswordConfig.java` 15줄에서 등록한 BCrypt라는 도구입니다. `encode`에 `sunny-day-2026`을 넣으면 60글자가 나오고, 원래 비밀번호는 이 줄을 지나면 어디에도 남지 않습니다. DB가 통째로 새어 나가도 비밀번호 자체는 알 수 없게 하려는 것입니다.
+`passwordEncoder`는 [`PasswordConfig.java` 15줄](https://github.com/strawberrysusu/smart-planner/blob/df7d673171db678d9c0ef1a349eda2e5c68117b9/src/main/java/com/planner/config/PasswordConfig.java#L15)에서 등록한 BCrypt라는 도구입니다. `encode`에 `sunny-day-2026`을 넣으면 60글자가 나오고, 원래 비밀번호는 이 줄을 지나면 어디에도 남지 않습니다. DB가 통째로 새어 나가도 비밀번호 자체는 알 수 없게 하려는 것입니다.
 
 같은 비밀번호를 두 번 넣어도 결과는 매번 다릅니다. BCrypt가 넣을 때마다 무작위 값(소금이라고 부릅니다)을 섞기 때문입니다. 그래서 두 사람이 같은 비밀번호를 써도 DB에서는 서로 다른 값으로 보입니다.
 
-그러면 로그인할 때는 어떻게 비교할까요. 저장된 60글자 안에 그때 쓴 소금이 같이 들어 있어서, 입력한 비밀번호를 같은 소금으로 다시 갈아 보고 결과가 같은지 봅니다. 이 일을 하는 것이 `AuthService.java` 74줄의 `passwordEncoder.matches`입니다.
+그러면 로그인할 때는 어떻게 비교할까요. 저장된 60글자 안에 그때 쓴 소금이 같이 들어 있어서, 입력한 비밀번호를 같은 소금으로 다시 갈아 보고 결과가 같은지 봅니다. 이 일을 하는 것이 [`AuthService.java` 74줄](https://github.com/strawberrysusu/smart-planner/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/AuthService.java#L74)의 `passwordEncoder.matches`입니다.
 
 ## 로그인: 번호표를 받기까지
 
-1. `LoginForm.tsx` 38줄의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `api('POST', '/api/auth/login', { email, password })`를 부릅니다.
+1. [`LoginForm.tsx` 38줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/frontend/src/LoginForm.tsx#L38)의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `api('POST', '/api/auth/login', { email, password })`를 부릅니다.
 2. 문지기 1은 헤더가 있으니 통과시키고, 문지기 2는 로그인 주소를 검사하지 않습니다.
-3. `AuthController.java` 87줄의 `login` 메서드가 실행됩니다. 103줄에서 `authService.login`을 부릅니다. 그 전에 97줄에서 로그인 시도 횟수를 먼저 봅니다(9단계에서 넣음). 짧은 시간에 너무 여러 번 틀렸으면 비밀번호를 비교하지 않고 429로 돌려보냅니다. 자세한 것은 [07번 글](07-deploy.md)에 있습니다.
-4. `AuthService.java` 61줄에서 이메일이 가입 때와 같은 모양(영문·숫자 등, 100자 이하)인지 보고, 66줄에서 이메일로 회원을 찾고, 74줄에서 비밀번호를 비교합니다. 맞으면 그 회원을, 틀리면 `null`을 돌려줍니다.
-5. `null`이면 `AuthController.java` 105줄에서 401과 "이메일 또는 비밀번호가 올바르지 않습니다."를 돌려줍니다. 이메일이 없는 경우와 비밀번호가 틀린 경우에 같은 문장을 씁니다. 다르게 답하면 아무 이메일이나 넣어 보면서 누가 가입했는지 알아낼 수 있기 때문입니다.
+3. [`AuthController.java` 87줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L87)의 `login` 메서드가 실행됩니다. 103줄에서 `authService.login`을 부릅니다. 그 전에 97줄에서 로그인 시도 횟수를 먼저 봅니다(9단계에서 넣음). 짧은 시간에 너무 여러 번 틀렸으면 비밀번호를 비교하지 않고 429로 돌려보냅니다. 자세한 것은 [07번 글](07-deploy.md)에 있습니다.
+4. [`AuthService.java` 61줄](https://github.com/strawberrysusu/smart-planner/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/AuthService.java#L61)에서 이메일이 가입 때와 같은 모양(영문·숫자 등, 100자 이하)인지 보고, 66줄에서 이메일로 회원을 찾고, 74줄에서 비밀번호를 비교합니다. 맞으면 그 회원을, 틀리면 `null`을 돌려줍니다.
+5. `null`이면 [`AuthController.java` 105줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L105)에서 401과 "이메일 또는 비밀번호가 올바르지 않습니다."를 돌려줍니다. 이메일이 없는 경우와 비밀번호가 틀린 경우에 같은 문장을 씁니다. 다르게 답하면 아무 이메일이나 넣어 보면서 누가 가입했는지 알아낼 수 있기 때문입니다.
 6. 맞으면 109줄에서 시도 기록을 지우고 110줄에서 `startSession`을 부릅니다.
 
-`startSession`은 `AuthController.java` 140~151줄입니다.
+`startSession`은 [`AuthController.java` 140~151줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L140-L151)입니다.
 
 ```java
 endSession(httpRequest);
@@ -217,13 +217,13 @@ session.setAttribute(LoginSession.USER_ID, userId);
 Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 ```
 
-이 줄을 만들어 붙이는 코드는 우리 저장소에 없습니다. 스프링 안에 들어 있는 웹 서버(톰캣)가 147줄을 보고 알아서 합니다. 브라우저는 이 줄을 보고 번호표를 저장합니다. `HttpOnly`와 `SameSite=Lax`는 `application.properties` 34줄과 37줄의 설정에서 온 것이고, 뜻은 아래 "번호표를 지키는 설정"에 적었습니다.
+이 줄을 만들어 붙이는 코드는 우리 저장소에 없습니다. 스프링 안에 들어 있는 웹 서버(톰캣)가 147줄을 보고 알아서 합니다. 브라우저는 이 줄을 보고 번호표를 저장합니다. `HttpOnly`와 `SameSite=Lax`는 [`application.properties` 34줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/resources/application.properties#L34)과 37줄의 설정에서 온 것이고, 뜻은 아래 "번호표를 지키는 설정"에 적었습니다.
 
-마지막으로 화면에서는 `LoginForm.tsx` 27줄이 `onLoggedIn`을 부르고, `App.tsx` 301줄의 `setMe(user)`로 로그인한 사람이 기록되어, 332줄부터의 달력·팀·메뉴 화면이 보입니다(설문을 아직 안 했으면 314줄에서 설문부터). 같은 줄 근처의 `setCurrentUserId`(297줄)는 "이 탭은 이 회원의 화면"이라고 적어 두는 일이고, `tellOtherTabs`(302줄)는 같은 브라우저의 다른 탭에 로그인했다고 알리는 일입니다.
+마지막으로 화면에서는 [`LoginForm.tsx` 27줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/LoginForm.tsx#L27)이 `onLoggedIn`을 부르고, [`App.tsx` 312줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L312)의 `setMe(user)`로 로그인한 사람이 기록되어, 343줄부터의 달력·팀·메뉴 화면이 보입니다(설문을 아직 안 했으면 325줄에서 설문부터). 같은 줄 근처의 `setCurrentUserId`(297줄)는 "이 탭은 이 회원의 화면"이라고 적어 두는 일이고, `tellOtherTabs`(302줄)는 같은 브라우저의 다른 탭에 로그인했다고 알리는 일입니다.
 
 ## 새로고침해도 로그인이 유지되는 이유
 
-새로고침(F5)을 하면 화면이 기억하던 값은 전부 사라집니다. `App.tsx` 36줄의 `me`도 처음 값으로 돌아갑니다. 그런데도 로그인이 유지되는 것은 세 곳이 기억하는 것이 서로 다르기 때문입니다.
+새로고침(F5)을 하면 화면이 기억하던 값은 전부 사라집니다. [`App.tsx` 46줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L46)의 `me`도 처음 값으로 돌아갑니다. 그런데도 로그인이 유지되는 것은 세 곳이 기억하는 것이 서로 다르기 때문입니다.
 
 | 누가 | 무엇을 기억하나 | 새로고침하면 |
 |---|---|---|
@@ -233,13 +233,13 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 그래서 화면이 처음 뜰 때마다 서버에 "지금 로그인한 사람이 누구야?" 하고 물어봅니다.
 
-1. `App.tsx` 67줄의 `useEffect`는 화면이 처음 뜰 때 실행되는 부분입니다. 70줄에서 `/api/auth/me`를 부릅니다.
+1. [`App.tsx` 70줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L70)의 `useEffect`는 화면이 처음 뜰 때 실행되는 부분입니다. 73줄에서 `/api/auth/me`를 부릅니다.
 2. 브라우저가 이 요청에 번호표 쿠키를 알아서 붙입니다. 우리 코드에는 쿠키를 붙이는 줄이 없습니다.
-3. 문지기 2(`LoginCheckInterceptor.java` 44줄)가 `LoginSession.getUserId`로 회원 번호를 꺼내 봅니다. `LoginSession.java` 28줄에서 번호표에 맞는 세션을 찾고, 33줄에서 거기 적힌 회원 번호를 꺼냅니다.
-4. 번호가 있으면 통과해서 `AuthController.java` 116줄의 `me` 메서드가 회원 정보를 돌려주고, `App.tsx` 85줄의 `setMe`로 화면이 다시 로그인 상태가 됩니다.
-5. 번호가 없으면 문지기 2가 401을 돌려주고, `App.tsx` 79줄에서 `me`가 `null`이 되어 로그인 화면이 보입니다.
+3. 문지기 2([`LoginCheckInterceptor.java` 44줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/config/LoginCheckInterceptor.java#L44))가 `LoginSession.getUserId`로 회원 번호를 꺼내 봅니다. [`LoginSession.java` 28줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/auth/LoginSession.java#L28)에서 번호표에 맞는 세션을 찾고, 33줄에서 거기 적힌 회원 번호를 꺼냅니다.
+4. 번호가 있으면 통과해서 [`AuthController.java` 116줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L116)의 `me` 메서드가 회원 정보를 돌려주고, [`App.tsx` 79줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L79)의 `setMe`로 화면이 다시 로그인 상태가 됩니다.
+5. 번호가 없으면 문지기 2가 401을 돌려주고, [`App.tsx` 83줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L83)에서 `me`가 `null`이 되어 로그인 화면이 보입니다.
 
-`App.tsx` 34줄의 `me`는 세 가지 값을 가집니다.
+[`App.tsx` 34줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/frontend/src/App.tsx#L34)의 `me`는 세 가지 값을 가집니다.
 
 | `me`의 값 | 뜻 | 보이는 화면 |
 |---|---|---|
@@ -251,15 +251,15 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 ## 로그인하지 않은 사람 막기
 
-문지기 세 명을 세우는 곳이 `WebConfig.java` 38~57줄입니다. 셋 다 `/api`로 시작하는 모든 주소 앞에 섭니다. 문지기 3은 아래 "다른 탭에서 계정이 바뀌었을 때"에서 설명합니다.
+문지기 세 명을 세우는 곳이 [`WebConfig.java` 38~57줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/config/WebConfig.java#L38-L57)입니다. 셋 다 `/api`로 시작하는 모든 주소 앞에 섭니다. 문지기 3은 아래 "다른 탭에서 계정이 바뀌었을 때"에서 설명합니다.
 
-문지기 2부터 보겠습니다. `LoginCheckInterceptor.java` 42~75줄입니다. 세션에서 회원 번호를 꺼내 보고(44줄), 없으면 401과 "로그인이 필요합니다."를 돌려주고 `false`를 반환합니다. `false`면 요청은 컨트롤러까지 가지 못합니다. 이메일 가입·로그인과 Google 공개 설정·로그인·nonce 발급 요청은 공통 로그인 검사에서 예외입니다(`WebConfig.java`의 `PUBLIC_AUTH`). 단, 연결 목적 nonce는 현재 회원을 별도로 확인하고, Google 연결 API 자체도 로그인한 회원만 호출할 수 있습니다.
+문지기 2부터 보겠습니다. [`LoginCheckInterceptor.java` 37~95줄](https://github.com/strawberrysusu/smart-planner/blob/91b5f0ff101a71aee2553b109eda3c43212a5556/src/main/java/com/planner/config/LoginCheckInterceptor.java#L37-L95)입니다. 세션에서 회원 번호를 꺼내 보고(43줄), 세션과 로그인 유지 정보가 모두 없으면 401과 "로그인이 필요합니다."를 돌려주고 `false`를 반환합니다. `false`면 요청은 컨트롤러까지 가지 못합니다. 이메일 가입·로그인과 Google 공개 설정·로그인·nonce 발급 요청은 공통 로그인 검사에서 예외입니다(`WebConfig.java`의 `PUBLIC_AUTH`). 단, 연결 목적 nonce는 현재 회원을 별도로 확인하고, Google 연결 API 자체도 로그인한 회원만 호출할 수 있습니다.
 
 이 방식의 좋은 점은 새 기능을 만들 때 드러납니다. 앞으로 `/api/schedules` 같은 주소를 만들면 로그인 검사 코드를 한 줄도 쓰지 않아도 로그인하지 않은 요청은 401이 됩니다. 처음부터 전부 막아 놓고 필요한 공개 인증 주소만 열어 두었기 때문입니다. 01번 글에서 만든 `/api/hello`도 이제는 로그인해야 쓸 수 있습니다.
 
-문지기 1은 `CsrfHeaderInterceptor.java` 15~32줄입니다. 조금 낯선 문제를 막습니다. 내가 우리 사이트에 로그인해 둔 채로 다른 사이트를 구경하고 있다고 해 봅시다. 그 사이트가 몰래 우리 서버로 "일정을 지워라" 같은 요청을 보내면, 브라우저는 우리 사이트의 번호표를 붙여서 보낼 수 있습니다. 서버 입장에서는 내가 보낸 것처럼 보입니다. 이런 공격을 CSRF라고 합니다.
+문지기 1은 [`CsrfHeaderInterceptor.java` 15~32줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/java/com/planner/config/CsrfHeaderInterceptor.java#L15-L32)입니다. 조금 낯선 문제를 막습니다. 내가 우리 사이트에 로그인해 둔 채로 다른 사이트를 구경하고 있다고 해 봅시다. 그 사이트가 몰래 우리 서버로 "일정을 지워라" 같은 요청을 보내면, 브라우저는 우리 사이트의 번호표를 붙여서 보낼 수 있습니다. 서버 입장에서는 내가 보낸 것처럼 보입니다. 이런 공격을 CSRF라고 합니다.
 
-그래서 무언가를 바꾸는 요청(POST 등)에는 우리 화면만 붙일 수 있는 표시를 요구합니다. `api.ts` 215줄의 `'X-Requested-With': 'fetch'`가 그 표시이고, 문지기 1은 23줄에서 이 표시가 없으면 403을 돌려줍니다. 다른 사이트의 페이지는 우리 서버로 가는 요청에 이런 표시를 붙일 수 없습니다. 브라우저가 막기 때문입니다. 읽기만 하는 요청(GET)은 19줄에서 그냥 통과시킵니다.
+그래서 무언가를 바꾸는 요청(POST 등)에는 우리 화면만 붙일 수 있는 표시를 요구합니다. [`api.ts` 215줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/api.ts#L215)의 `'X-Requested-With': 'fetch'`가 그 표시이고, 문지기 1은 23줄에서 이 표시가 없으면 403을 돌려줍니다. 다른 사이트의 페이지는 우리 서버로 가는 요청에 이런 표시를 붙일 수 없습니다. 브라우저가 막기 때문입니다. 읽기만 하는 요청(GET)은 19줄에서 그냥 통과시킵니다.
 
 당시 새 기능을 만들 때 지키던 규칙입니다. 현재 주소별 검사 범위는 [WebConfig.java](../../src/main/java/com/planner/config/WebConfig.java)의 `addInterceptors`에서 확인할 수 있습니다.
 
@@ -273,13 +273,13 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 같은 브라우저의 탭들은 번호표 쿠키를 같이 씁니다. 탭 A에 Alpha의 달력을 띄워 둔 채로 탭 B에서 로그아웃하고 Beta로 로그인하면, 쿠키는 Beta의 번호표로 바뀌는데 탭 A의 화면은 여전히 Alpha의 달력입니다. 그 화면에서 "일정 추가"를 누르면 예전에는 Beta의 달력에 저장됐습니다(Codex 검산에서 재현됨).
 
-그래서 화면은 모든 요청에 "나는 몇 번 회원의 화면이다"를 `X-Planner-User` 머리글로 실어 보냅니다(`api.ts` 207~219줄). 문지기 3(`AccountMatchInterceptor.java` 28~43줄)은 이 번호가 세션의 회원 번호와 다르면 아무것도 하지 않고 409와 `"code":"ACCOUNT_CHANGED"`를 돌려줍니다. 화면은 이 답을 받으면(`api.ts` 284줄) 지금 누구인지 다시 묻고, 그 계정의 화면으로 새로 그립니다. 자세한 순서는 [08번 글](08-concurrency.md)에 있습니다.
+그래서 화면은 모든 요청에 "나는 몇 번 회원의 화면이다"를 `X-Planner-User` 머리글로 실어 보냅니다([`api.ts` 207~219줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/api.ts#L207-L219)). 문지기 3([`AccountMatchInterceptor.java` 28~43줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/config/AccountMatchInterceptor.java#L28-L43))은 이 번호가 세션의 회원 번호와 다르면 아무것도 하지 않고 409와 `"code":"ACCOUNT_CHANGED"`를 돌려줍니다. 화면은 이 답을 받으면([`api.ts` 284줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/api.ts#L284)) 지금 누구인지 다시 묻고, 그 계정의 화면으로 새로 그립니다. 자세한 순서는 [08번 글](08-concurrency.md)에 있습니다.
 
 머리글이 없는 요청(자동 테스트, curl)은 그대로 통과합니다. 남을 막는 장치가 아니라 우리 화면이 엇갈린 계정에 쓰지 않게 하는 장치입니다. 남의 것을 막는 일은 여전히 문지기 2와 "회원 번호는 세션에서만 꺼낸다"는 규칙이 합니다.
 
 ### 번호표를 지키는 설정
 
-`application.properties` 32~37줄입니다.
+[`application.properties` 32~37줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/resources/application.properties#L32-L37)입니다.
 
 - 32줄 `timeout=30m`: 30분 동안 아무 요청이 없으면 서버가 세션을 지웁니다. 로그인이 풀립니다. 종 버튼의 1분 조회처럼 사람이 누르지 않은 요청만 오는 경우는 문지기 2가 따로 30분을 셉니다(아래 "로그인이 풀리는 때").
 - 34줄 `http-only=true`: 화면의 자바스크립트가 번호표 쿠키를 읽지 못합니다. 나쁜 스크립트가 끼어들어도 번호표를 훔쳐 가기 어렵게 합니다.
@@ -287,15 +287,15 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 ## 로그아웃
 
-메뉴 화면의 로그아웃 버튼(`MenuPage.tsx` 72줄)을 누르면 `App.tsx` 219줄의 `logout` 함수가 실행되고, 220줄에서 `POST /api/auth/logout`을 보냅니다. 설문 화면에도 같은 함수를 부르는 로그아웃 버튼이 있습니다(03번 글).
+메뉴 화면의 로그아웃 버튼([`MenuPage.tsx` 110줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/MenuPage.tsx#L110))을 누르면 [`App.tsx` 236줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L236)의 `logout` 함수가 실행되고, 237줄에서 `POST /api/auth/logout`을 보냅니다. 설문 화면에도 같은 함수를 부르는 로그아웃 버튼이 있습니다(03번 글).
 
-서버에서는 `AuthController.java` 134줄의 `logout`이 135줄에서 `endSession`을 부릅니다. `endSession`(154~159줄)의 157줄 `session.invalidate()`가 서버의 사물함을 없앱니다. 브라우저에 번호표가 남아 있어도 서버에 그 번호의 사물함이 없으므로 더는 쓸 수 없습니다.
+서버에서는 [`AuthController.java` 134줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L134)의 `logout`이 135줄에서 `endSession`을 부릅니다. `endSession`(154~159줄)의 157줄 `session.invalidate()`가 서버의 사물함을 없앱니다. 브라우저에 번호표가 남아 있어도 서버에 그 번호의 사물함이 없으므로 더는 쓸 수 없습니다.
 
-화면은 `App.tsx` 236~241줄에서 `me`를 `null`로 바꾸고 "로그아웃했습니다."와 함께 로그인 화면을 보여 줍니다. 그리고 242줄에서 같은 브라우저의 다른 탭에 "로그인 상태가 바뀌었다"고 알립니다. 다른 탭들도 바로 로그인 화면으로 바뀝니다.
+화면은 [`App.tsx` 249~254줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L249-L254)에서 `me`를 `null`로 바꾸고 "로그아웃했습니다."와 함께 로그인 화면을 보여 줍니다. 그리고 255줄에서 같은 브라우저의 다른 탭에 "로그인 상태가 바뀌었다"고 알립니다. 다른 탭들도 바로 로그인 화면으로 바뀝니다.
 
-다른 탭에서 이미 다른 계정으로 로그인해 있으면, 이 탭의 로그아웃은 문지기 3에게 409로 막힙니다. 이 탭이 Alpha의 화면을 보여 주는 동안 Beta를 로그아웃시키면 안 되기 때문입니다. 이때 화면은 로그아웃하지 않고 Beta의 화면으로 다시 맞춥니다(222~224줄).
+다른 탭에서 이미 다른 계정으로 로그인해 있으면, 이 탭의 로그아웃은 문지기 3에게 409로 막힙니다. 이 탭이 Alpha의 화면을 보여 주는 동안 Beta를 로그아웃시키면 안 되기 때문입니다. 이때 화면은 로그아웃하지 않고 Beta의 화면으로 다시 맞춥니다(239~241줄).
 
-쓰는 도중에 로그인이 풀리는 경우도 있습니다. 30분이 지났거나 다른 탭에서 로그아웃한 경우입니다. 그 상태에서 버튼을 누르면 서버가 401을 돌려주고, `api.ts` 290~307줄이 이것을 알아챕니다. 바로 로그아웃시키지 않고 "나 누구야"(`/api/auth/me`)를 한 번 더 물어서(`checkLoginAgain`), 정말 아무도 로그인해 있지 않을 때만 `App.tsx` 156줄에 등록해 둔 함수를 부릅니다. 같은 계정이 그대로 로그인해 있으면(비밀번호를 바꾸는 순간 번호표가 바뀌어 옛 번호표로 간 요청 등, 독립 리뷰 C14) 로그아웃하지 않고 그 요청을 한 번 다시 보냅니다. 화면은 "로그인이 만료되었습니다. 다시 로그인해 주세요."와 함께 로그인 화면으로 바뀝니다. 서버가 끝낸 까닭을 같이 보냈으면(아래) 그 문장을 보여 줍니다.
+쓰는 도중에 로그인이 풀리는 경우도 있습니다. 30분이 지났거나 다른 탭에서 로그아웃한 경우입니다. 그 상태에서 버튼을 누르면 서버가 401을 돌려주고, [`api.ts` 290~307줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/api.ts#L290-L307)이 이것을 알아챕니다. 바로 로그아웃시키지 않고 "나 누구야"(`/api/auth/me`)를 한 번 더 물어서(`checkLoginAgain`), 정말 아무도 로그인해 있지 않을 때만 [`App.tsx` 156줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L156)에 등록해 둔 함수를 부릅니다. 같은 계정이 그대로 로그인해 있으면(비밀번호를 바꾸는 순간 번호표가 바뀌어 옛 번호표로 간 요청 등, 독립 리뷰 C14) 로그아웃하지 않고 그 요청을 한 번 다시 보냅니다. 화면은 "로그인이 만료되었습니다. 다시 로그인해 주세요."와 함께 로그인 화면으로 바뀝니다. 서버가 끝낸 까닭을 같이 보냈으면(아래) 그 문장을 보여 줍니다.
 
 ### 로그인이 풀리는 때 (독립 리뷰 A4·C2·D5)
 
@@ -333,20 +333,20 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 | 일 | 대신 하는 것 | 우리 코드에 보이는 것 |
 |---|---|---|
-| 번호표 쿠키를 만들어 답에 붙이고, 다음 요청의 번호표로 세션을 찾기 | 톰캣 (스프링 안의 웹 서버) | `AuthController.java` 147줄 `getSession(true)` |
+| 번호표 쿠키를 만들어 답에 붙이고, 다음 요청의 번호표로 세션을 찾기 | 톰캣 (스프링 안의 웹 서버) | [`AuthController.java` 147줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L147) `getSession(true)` |
 | 번호표를 저장했다가 요청마다 붙이기 | 브라우저 | 없음 |
-| users 표 만들기 | Hibernate | `User.java`, `application.properties` 13줄 |
-| `findByEmail`, `existsByEmail`, `save`가 실제로 실행하는 SQL | Spring Data JPA와 Hibernate | `UserRepository.java` 16줄, 19줄 (`save`는 `JpaRepository`에 들어 있어서 우리 파일에는 없음) |
+| users 표 만들기 | Hibernate | `User.java`, [`application.properties` 13줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/resources/application.properties#L13) |
+| `findByEmail`, `existsByEmail`, `save`가 실제로 실행하는 SQL | Spring Data JPA와 Hibernate | [`UserRepository.java` 16줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/src/main/java/com/planner/user/UserRepository.java#L16), 19줄 (`save`는 `JpaRepository`에 들어 있어서 우리 파일에는 없음) |
 | 요청 안의 글자를 `SignupRequest` 상자로, 상자를 다시 글자로 바꾸기 | 스프링 | `AuthController.java`의 `@RequestBody` |
-| 문지기를 컨트롤러보다 먼저 부르기 | 스프링 | `WebConfig.java` 40~56줄 |
-| 비밀번호를 가는 계산 | BCrypt 라이브러리 | `AuthService.java` 44줄, 74줄 |
+| 문지기를 컨트롤러보다 먼저 부르기 | 스프링 | [`WebConfig.java` 40~56줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/config/WebConfig.java#L40-L56) |
+| 비밀번호를 가는 계산 | BCrypt 라이브러리 | [`AuthService.java` 44줄](https://github.com/strawberrysusu/smart-planner/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/AuthService.java#L44), 74줄 |
 | `new AuthController(...)`처럼 객체를 만들고 서로 이어 주기 | 스프링 | `@RestController`, `@Service` 같은 표시 |
 
-콘솔에 찍히는 SQL을 보면 Hibernate가 무엇을 실행했는지 확인할 수 있습니다. `application.properties` 18~19줄이 그 출력을 켜는 설정입니다(운영 서버에서는 끕니다). 값 자리는 `?`로만 찍혀서 비밀번호 해시는 보이지 않습니다.
+콘솔에 찍히는 SQL을 보면 Hibernate가 무엇을 실행했는지 확인할 수 있습니다. [`application.properties` 18~19줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/resources/application.properties#L18-L19)이 그 출력을 켜는 설정입니다(운영 서버에서는 끕니다). 값 자리는 `?`로만 찍혀서 비밀번호 해시는 보이지 않습니다.
 
 ## DB 비밀번호는 어디에 있나
 
-MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. `config/secret.properties`라는 파일에만 있고, 이 파일은 `.gitignore`에 적혀 있어서 깃허브에 올라가지 않습니다. `application.properties` 10줄이 그 파일을 읽어 오라는 설정입니다.
+MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. `config/secret.properties`라는 파일에만 있고, 이 파일은 `.gitignore`에 적혀 있어서 깃허브에 올라가지 않습니다. [`application.properties` 10줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/resources/application.properties#L10)이 그 파일을 읽어 오라는 설정입니다.
 
 깃허브에 올라가는 것은 견본 파일 `config/secret.properties.example`입니다. 다른 PC에서 서버를 켜려면 이 견본을 `secret.properties`로 복사하고 자기 비밀번호를 적으면 됩니다. 순서는 `README.md`에 있습니다.
 
@@ -358,7 +358,7 @@ MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. 
 
 같은 문장인데 끝이 `(using password: YES)`이면 파일은 읽었는데 MySQL에 `planner` 계정이 없거나 비밀번호가 다른 것입니다. `docs/db/01_create_database.sql`을 실행했는지 봅니다.
 
-화면을 처음 열 때 로그인 상태를 묻다가 실패하면, 까닭에 따라 문장이 다릅니다(`App.tsx` 379줄 `startErrorMessage`). 어느 경우든 "다시 시도" 버튼으로 새로고침 없이 다시 물어볼 수 있습니다.
+화면을 처음 열 때 로그인 상태를 묻다가 실패하면, 까닭에 따라 문장이 다릅니다([`App.tsx` 401줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L401) `startErrorMessage`). 어느 경우든 "다시 시도" 버튼으로 새로고침 없이 다시 물어볼 수 있습니다.
 
 | 화면 문장 | 까닭 |
 |---|---|
@@ -389,7 +389,7 @@ MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. 
 |---|---|
 | 주소를 https로 하고, 번호표 쿠키가 https에서만 오가게 하기 | 서버 앞의 nginx가 https를 받고(`deploy/nginx/smart-planner.conf`), 운영 설정 `application-prod.properties`에서 쿠키에 `Secure`를 켬 |
 | 비밀번호를 여러 번 틀리면 잠시 막기 | `auth/LoginAttemptLimiter.java` (같은 이메일 15분에 5번, 같은 IP 15분에 100번) |
-| SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | 운영 설정에서 끔. `ddl-auto`는 `update`를 그대로 쓰고, 유일 키를 지웠다 만드는 일만 막음(`application.properties` 16줄) |
+| SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | 운영 설정에서 끔. `ddl-auto`는 `update`를 그대로 쓰고, 유일 키를 지웠다 만드는 일만 막음([`application.properties` 16줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/resources/application.properties#L16)) |
 | DB 비밀번호를 파일 대신 환경변수로 | 운영 서버의 `planner.env` 파일(서버에만 있음)에서 `SPRING_DATASOURCE_PASSWORD`로 받음 |
 
 </details>

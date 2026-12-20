@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { createServer } from 'vite'
-import { buildMonthCells, WEEKDAYS } from '../src/dates.ts'
+import { buildMonthCells } from '../src/dates.ts'
+import { weekdayLabels } from '../src/i18n.ts'
 import { weekColumnWeekday, weekdayOrder } from '../src/weekStart.ts'
 
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
@@ -12,9 +13,10 @@ after(async () => {
 })
 
 test('요일 이름과 칸 위치가 고른 시작 요일을 따른다', () => {
-  assert.deepEqual(weekdayOrder(WEEKDAYS, 'sunday'), ['일', '월', '화', '수', '목', '금', '토'])
-  assert.deepEqual(weekdayOrder(WEEKDAYS, 'monday'), ['월', '화', '수', '목', '금', '토', '일'])
-  assert.deepEqual(weekdayOrder(WEEKDAYS, 'saturday'), ['토', '일', '월', '화', '수', '목', '금'])
+  const weekdays = weekdayLabels()
+  assert.deepEqual(weekdayOrder(weekdays, 'sunday'), ['일', '월', '화', '수', '목', '금', '토'])
+  assert.deepEqual(weekdayOrder(weekdays, 'monday'), ['월', '화', '수', '목', '금', '토', '일'])
+  assert.deepEqual(weekdayOrder(weekdays, 'saturday'), ['토', '일', '월', '화', '수', '목', '금'])
   assert.equal(weekColumnWeekday(0, 'monday'), 1)
   assert.equal(weekColumnWeekday(6, 'monday'), 0)
 })

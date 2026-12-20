@@ -475,8 +475,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   }
 
   return (
-    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-md:grid max-md:grid-cols-[minmax(0,1fr)_auto_auto] max-md:px-2 max-md:gap-1 h-14 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md md:max-[56rem]:gap-1 md:max-[56rem]:px-2 sticky top-0 z-30 shrink-0">
-      <div className="flex items-center gap-2 max-[56rem]:gap-0 lg:gap-gutter-md shrink-0">
+    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-md:flex-wrap max-md:justify-end max-md:px-2 max-md:gap-1 max-md:min-h-14 max-[26rem]:px-1 max-[26rem]:gap-0 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md md:max-[56rem]:gap-1 md:max-[56rem]:px-2 sticky top-0 z-30 shrink-0">
+      <div className="flex items-center gap-2 max-[56rem]:gap-0 lg:gap-gutter-md shrink-0 max-md:mr-auto">
         <button
           type="button"
           ref={menuButton}
@@ -529,13 +529,13 @@ export const TopBar: React.FC<TopBarProps> = ({
       <span
         role="img"
         aria-label={tr('{0} / {1} 스푼', formattedLoad, weeklyCapacity)}
-        className="md:hidden inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[360px]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
+        className="md:hidden inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[26rem]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
       >
-        <span aria-hidden="true" className="max-[360px]:hidden material-symbols-outlined material-symbols-filled text-[14px] text-light-tertiary dark:text-dark-tertiary">bolt</span>
+        <span aria-hidden="true" className="max-[26rem]:!hidden material-symbols-outlined material-symbols-filled text-[14px] text-light-tertiary dark:text-dark-tertiary">bolt</span>
         {formattedLoad} / {weeklyCapacity}
       </span>
 
-      <div className="flex items-center gap-2 md:gap-1 lg:gap-gutter-sm max-[56rem]:gap-0 max-md:justify-self-end md:min-w-0">
+      <div className="flex items-center gap-2 md:gap-1 lg:gap-gutter-sm max-[56rem]:gap-0 max-md:flex-wrap max-md:justify-end max-[26rem]:[&>button]:w-9 md:min-w-0">
         {renderLoadAndMembers()}
         {mobileCalendar && activeSection === 'calendar' && (
           <button type="button" onClick={onToday} aria-label={tr('오늘')} title={tr('오늘')}
