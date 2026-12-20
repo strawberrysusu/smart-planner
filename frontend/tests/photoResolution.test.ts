@@ -38,3 +38,10 @@ test('달력 크기를 반영하고 캔버스 실패와 용량 초과 시 축소
   assert.deepEqual(sizes, [2500, 2000, 1600])
   assert.deepEqual(qualities, [0.85, 0.78, 0.7, 0.85])
 })
+
+test('최종 저장 해상도와 달력의 비율·픽셀 밀도로 화질과 잘림을 구분한다', async () => {
+  const { savedPhotoHints } = await import(modulePath)
+  assert.deepEqual(savedPhotoHints(1200, 1800, 400, 600, 3), { width: 1200, height: 1800, small: false, suggestFit: false })
+  assert.equal(savedPhotoHints(1920, 1080, 390, 700, 2).suggestFit, true)
+  assert.equal(savedPhotoHints(1600, 900, 1280, 720, 2).small, true)
+})

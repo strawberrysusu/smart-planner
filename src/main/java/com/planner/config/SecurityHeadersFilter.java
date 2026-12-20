@@ -42,7 +42,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
                 "script-src 'self'" + (google ? gsi + "client" : ""),
                 "style-src 'self'" + (google ? gsi + "style" : ""),
                 "img-src 'self' data:", "font-src 'self'",
-                "connect-src 'self'" + (google ? gsi : ""),
+                "connect-src 'self'" + (google ? gsi + " https://www.googleapis.com/calendar/v3/calendars/primary/events" : ""),
                 "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'")
                 + (google ? "; frame-src 'self'" + gsi : "");
     }

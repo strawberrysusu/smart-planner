@@ -217,4 +217,25 @@ class SettingsReauthTests {
                     .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
         }
     }
+
+    @Test void deviceLogoutPreferenceRequiresProofAndRevokesRememberedLogin() throws Exception {
+        var session = account("device-toggle@example.com");
+        String endpoint = "/api/settings/auto-logout";
+        String read = "/api/auth/auto-logout";
+        send(session, get(read)).andExpect(jsonPath("$.enabled").value(true));
+        send(session, post(endpoint).content("{\"enabled\":false}")).andExpect(status().isForbidden());
+        var headers = TestAccounts.settingsHeaders(mvc, session);
+        var response = mvc.perform(post(endpoint).session(session).headers(headers).header(HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":false}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false)).andReturn().getResponse();
+        var cookie = response.getCookie("PLANNER_REMEMBER");
+        assertThat(cookie).isNotNull();
+        assertThat(cookie.isHttpOnly()).isTrue();
+        send(session, get(read).cookie(cookie)).andExpect(jsonPath("$.enabled").value(false));
+        mvc.perform(post(endpoint).cookie(cookie).session(session).headers(headers).header(HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"enabled\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true));
+        mvc.perform(get("/api/auth/me").cookie(cookie)).andExpect(status().isUnauthorized());
+        send(session, get(read)).andExpect(jsonPath("$.enabled").value(true));
+    }
 }
