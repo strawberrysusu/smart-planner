@@ -52,12 +52,9 @@ root_sql() {
 }
 
 start_app() {
-  if [ "$SKIP_APP" = "1" ]; then
-    return 0
-  fi
-  $DOCKER compose start smart-planner
+  $DOCKER compose start smart-planner || return 1
   for _ in $(seq 1 60); do
-    if curl -fsS -o /dev/null http://127.0.0.1:8090/; then
+    if curl -fsS --max-time 5 -o /dev/null http://127.0.0.1:8090/; then
       echo "UP"
       return 0
     fi
@@ -171,6 +168,15 @@ if [ "$HAS_USERS" != "1" ]; then
 fi
 USERS="$(echo "SELECT COUNT(*) FROM smart_planner.users;" | root_sql)"
 echo "되돌린 DB: 표 ${TABLES}개, 회원 ${USERS}명"
+if [ "$SKIP_APP" = "1" ]; then
+  if [ "$HELD" = "0" ]; then
+    rm -f state/db-in-progress
+  fi
+  echo "5/5 DB만 복원했습니다. 앱 기동을 생략하고 기존 자동 배포 차단 상태를 유지합니다."
+  echo "RESTORE-OK"
+  exit 0
+fi
+
 if [ -n "$PENDING_RUN" ]; then
   echo "$PENDING_SEEN" > state/last-handled
   if [ "$PENDING_RUN" -gt "$(cat state/last-reset-run 2>/dev/null || echo 0)" ]; then
@@ -179,8 +185,12 @@ if [ -n "$PENDING_RUN" ]; then
   echo "$(TZ=Asia/Seoul date '+%F %T') restore-db.sh: DB 를 바꾸다 끊겼던 빌드 ${PENDING_COMMIT:0:7}(실행 $PENDING_RUN)를 끝난 것으로 적었습니다" >> state/auto-deploy.log
   echo "    끊겼던 빌드(실행 $PENDING_RUN)는 끝난 것으로 적었습니다. 다시 올리려면 깃허브에서 Run workflow 로 새로 실행하세요."
 fi
-rm -f state/db-in-progress state/hold
 
-echo "5/5 플래너를 켭니다 (백업 뒤에 생긴 표나 열이 있으면 켜질 때 비어 있는 채로 다시 만들어집니다)"
-start_app
+echo "5/5 복원한 DB로 플래너 기동을 확인합니다"
+if ! start_app; then
+  echo "기동 실패로 자동 배포를 차단한 채 둡니다. 백업과 jar 버전, Flyway 이력과 로그를 확인하세요." >&2
+  $DOCKER compose stop smart-planner || echo "앱 중지 실패. 컨테이너 상태를 확인하세요." >&2
+  exit 1
+fi
+rm -f state/db-in-progress state/hold
 echo "RESTORE-OK"
