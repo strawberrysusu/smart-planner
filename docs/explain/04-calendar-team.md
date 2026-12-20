@@ -1,6 +1,6 @@
 # 04. 내 캘린더와 팀 캘린더
 
-> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`MonthNav.tsx`·`Schedule*.tsx`·`addForm.ts` 와 `src/` 바로 아래의 `DayLabelPicker.tsx` 는 앱에서 쓰지 않는 예전 화면이라 지웠어요(`ui/components/DayLabelPicker.tsx` 는 지금 화면의 다른 부품이에요). [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 줄 번호는 글을 쓸 때 기준이라 다를 수 있어요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
+> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`MonthNav.tsx`·`Schedule*.tsx`·`addForm.ts` 와 `src/` 바로 아래의 `DayLabelPicker.tsx` 는 앱에서 쓰지 않는 예전 화면이라 지웠어요(`ui/components/DayLabelPicker.tsx` 는 지금 화면의 다른 부품이에요). [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 아래 개발 기록의 줄 번호 링크는 각 설명을 쓸 때의 코드를 가리켜요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
 
 ## 달력에 3일짜리 일정 하나를 넣어 봐요
 
@@ -53,7 +53,7 @@ A가 ‘나만 보기’를 켜고 개인 일정을 넣으면 B의 팀 달력에
 
 새로 나오는 개념은 많지 않습니다. 01~03번 글에서 본 "화면 → `api()` → 문지기 → 컨트롤러 → 저장소(Repository) → DB" 모양이 그대로 반복됩니다. 이 글은 그 모양이 캘린더와 팀에서 어떻게 쓰였는지, 그리고 "남의 것을 건드리지 못하게" 어떻게 막았는지를 설명합니다.
 
-줄 번호는 이 글을 쓴 시점의 코드 기준입니다. 나중에 코드가 바뀌면 조금씩 밀릴 수 있습니다.
+파일 이름과 줄 번호를 함께 누르면 그 설명을 작성할 때의 코드를 볼 수 있습니다. 같은 파일도 설명마다 버전이 다를 수 있습니다.
 
 ## 새로 생긴 표
 
@@ -64,9 +64,9 @@ A가 ‘나만 보기’를 켜고 개인 일정을 넣으면 B의 팀 달력에
 | `teams` | 팀 하나와 초대 코드 | `team/Team.java` |
 | `team_members` | 몇 번 회원이 몇 번 팀에 있다 | `team/TeamMember.java` |
 
-`day_labels`에는 "한 사람의 한 날짜에는 줄이 하나만"이라는 약속을 DB에 걸어 두었습니다(`DayLabel.java` 16줄의 `uniqueConstraints`). 같은 날짜에 라벨을 다시 붙이면 새 줄이 생기는 것이 아니라 있던 줄의 라벨 번호가 바뀝니다.
+`day_labels`에는 "한 사람의 한 날짜에는 줄이 하나만"이라는 약속을 DB에 걸어 두었습니다([`DayLabel.java` 16줄](https://github.com/strawberrysusu/smart-planner/blob/afe32ae5c105821e940c62ca7fe39f1b23877e4d/src/main/java/com/planner/calendar/DayLabel.java#L16)의 `uniqueConstraints`). 같은 날짜에 라벨을 다시 붙이면 새 줄이 생기는 것이 아니라 있던 줄의 라벨 번호가 바뀝니다.
 
-`team_members`의 `user_id`에도 "두 번 들어갈 수 없다"는 약속이 있습니다(`TeamMember.java` 27줄). 그래서 지금은 한 사람이 팀 하나에만 들어갈 수 있습니다. 나중에 여러 팀을 허용하려면 이 약속만 빼면 됩니다.
+`team_members`의 `user_id`에도 "두 번 들어갈 수 없다"는 약속이 있습니다([`TeamMember.java` 27줄](https://github.com/strawberrysusu/smart-planner/blob/d8878c5e60104944378defc9dffa5d3978f1fea0/src/main/java/com/planner/team/TeamMember.java#L27)). 그래서 지금은 한 사람이 팀 하나에만 들어갈 수 있습니다. 나중에 여러 팀을 허용하려면 이 약속만 빼면 됩니다.
 
 표끼리는 번호로 이어집니다. `day_labels`의 `label_id`는 `labels` 표의 몇 번 라벨인지, `user_id`는 `users` 표의 몇 번 회원인지를 적은 숫자입니다.
 
@@ -90,8 +90,8 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 ## 한 달 치 내 캘린더 읽기
 
-1. `CalendarPage.tsx` 64줄의 `useEffect`가 보고 있는 달이 바뀔 때마다(그리고 다시 받아 오기를 부탁받으면) 74줄에서 `GET /api/calendar?month=2026-12`를 부릅니다.
-2. 서버의 `CalendarController.java` 47줄이 받습니다. 53줄에서 회원 번호를 세션에서 꺼내고, `CalendarService.java` 63줄의 `month`가 그 회원의 라벨 목록, 그 달의 날짜 라벨(72줄), 그 달의 일정을 읽어 한 번에 돌려줍니다.
+1. [`CalendarPage.tsx` 64줄](https://github.com/strawberrysusu/smart-planner/blob/4fcb7f1843c9ffaab82c26603edea8dde7122045/frontend/src/CalendarPage.tsx#L64)의 `useEffect`가 보고 있는 달이 바뀔 때마다(그리고 다시 받아 오기를 부탁받으면) 74줄에서 `GET /api/calendar?month=2026-12`를 부릅니다.
+2. 서버의 [`CalendarController.java` 47줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarController.java#L47)이 받습니다. 53줄에서 회원 번호를 세션에서 꺼내고, [`CalendarService.java` 63줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarService.java#L63)의 `month`가 그 회원의 라벨 목록, 그 달의 날짜 라벨(72줄), 그 달의 일정을 읽어 한 번에 돌려줍니다.
 
 컨트롤러(`CalendarController`)는 입력을 검사하고 답을 만들기만 하고, DB를 바꾸는 실제 일은 서비스(`CalendarService`)가 한 트랜잭션 안에서 합니다. 같은 줄을 동시에 바꾸는 요청을 차례로 처리하는 잠금도 서비스에 있습니다(08번 글).
 3. 답은 이런 모양입니다.
@@ -108,7 +108,7 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 `schedules`에는 그 달에 **하루라도 걸치는 일정**이 원본 단위로 들어갑니다. 예를 들어 11월 30일~1월 2일 종일 일정은 12월을 볼 때도 한 건이고, `date`는 원래 시작일인 `2026-11-30`입니다. 종료 날짜를 지정하지 않은 기존 11월 30일 22:00~07:00 야간 일정도 12월 1일에 걸칩니다. 반면 12월 1일 00:00에 끝나는 시간 일정은 12월에는 보이지 않습니다. [기간 일정 계약과 회귀 점검](../schedule-date-ranges.md)에서 종일·시간 일정의 경계와 팀 달력 점검 항목을 확인할 수 있습니다.
 
-4. 화면은 이것으로 달력을 그립니다. 달력 칸을 그리는 것은 `MonthGrid.tsx`입니다. 17줄의 `buildMonthCells`(`dates.ts` 62줄)가 "일요일부터 시작해서 한 주 7칸씩" 칸 목록을 만들고, 이번 달 날짜는 누를 수 있는 버튼, 앞뒤 달 날짜는 흐린 글자로 그립니다(28줄). 칸 안에 무엇을 넣을지는 `CalendarPage.tsx` 410줄의 `renderCell`이 정합니다. 그 날짜에 라벨이 있으면 색 이름표를, 일정이 있으면 작은 점을 그립니다.
+4. 화면은 이것으로 달력을 그립니다. 달력 칸을 그리는 것은 `MonthGrid.tsx`입니다. 17줄의 `buildMonthCells`([`dates.ts` 62줄](https://github.com/strawberrysusu/smart-planner/blob/4fcb7f1843c9ffaab82c26603edea8dde7122045/frontend/src/dates.ts#L62))가 "일요일부터 시작해서 한 주 7칸씩" 칸 목록을 만들고, 이번 달 날짜는 누를 수 있는 버튼, 앞뒤 달 날짜는 흐린 글자로 그립니다(28줄). 칸 안에 무엇을 넣을지는 [`CalendarPage.tsx` 410줄](https://github.com/strawberrysusu/smart-planner/blob/4fcb7f1843c9ffaab82c26603edea8dde7122045/frontend/src/CalendarPage.tsx#L410)의 `renderCell`이 정합니다. 그 날짜에 라벨이 있으면 색 이름표를, 일정이 있으면 작은 점을 그립니다.
 
 고른 날짜 칸은 조각 셋으로 나뉘어 있습니다. 라벨 고르기는 `DayLabelPicker.tsx`, 일정 목록과 고치기 칸은 `ScheduleList.tsx`·`ScheduleEditForm.tsx`, 일정 추가 칸은 `ScheduleForm.tsx`입니다. `CalendarPage.tsx`는 한 달 치 데이터와 서버 요청만 맡습니다.
 
@@ -116,11 +116,11 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 `MonthGrid`는 지금은 없는 예전 내 캘린더 화면의 달력 칸 부품이었어요.
 
-달력의 "오늘"(오늘 버튼, 처음 고른 날짜, 오늘 날짜의 동그라미)은 컴퓨터의 시간대가 아니라 언제나 한국 날짜입니다(`dates.ts` 27줄 `todayKey` → `koreaTime.ts`의 `seoulToday`). 예전에는 컴퓨터의 시간대로 셌습니다. 그래서 시간대가 한국이 아닌 기기(예: 하와이, 한국보다 19시간 늦음)에서는 한국이 이미 12월 10일 새벽인데 캘린더의 "오늘"은 12월 9일이었고, 추천 화면의 "오늘 일정에 넣기"(한국 날짜)와 하루 어긋났습니다(Codex 3차 11번). 달력 칸과 요일도 컴퓨터의 시간대를 쓰지 않도록 UTC로 셉니다(`dates.ts` 62줄 `buildMonthCells`). 테스트 `todayKorea.test.ts`가 기기 시간대를 하와이(UTC-10)와 키리티마티(UTC+14)로 바꾸고 시계를 멈춘 채, 한국 자정 앞뒤·달과 해가 바뀌는 밤에 "오늘"이 한국 날짜인지 확인합니다.
+달력의 "오늘"(오늘 버튼, 처음 고른 날짜, 오늘 날짜의 동그라미)은 컴퓨터의 시간대가 아니라 언제나 한국 날짜입니다([`dates.ts` 27줄](https://github.com/strawberrysusu/smart-planner/blob/7c41801790b36ea7351ebde8d968ca3edc8ef73a/frontend/src/dates.ts#L27) `todayKey` → `koreaTime.ts`의 `seoulToday`). 예전에는 컴퓨터의 시간대로 셌습니다. 그래서 시간대가 한국이 아닌 기기(예: 하와이, 한국보다 19시간 늦음)에서는 한국이 이미 12월 10일 새벽인데 캘린더의 "오늘"은 12월 9일이었고, 추천 화면의 "오늘 일정에 넣기"(한국 날짜)와 하루 어긋났습니다(Codex 3차 11번). 달력 칸과 요일도 컴퓨터의 시간대를 쓰지 않도록 UTC로 셉니다([`dates.ts` 62줄](https://github.com/strawberrysusu/smart-planner/blob/7c41801790b36ea7351ebde8d968ca3edc8ef73a/frontend/src/dates.ts#L62) `buildMonthCells`). 테스트 `todayKorea.test.ts`가 기기 시간대를 하와이(UTC-10)와 키리티마티(UTC+14)로 바꾸고 시계를 멈춘 채, 한국 자정 앞뒤·달과 해가 바뀌는 밤에 "오늘"이 한국 날짜인지 확인합니다.
 
 한 번 받은 달력도 다시 받아 옵니다(독립 리뷰 C8). 예전에는 달을 넘기기 전까지 다시 받지 않아서, 다른 탭이나 휴대폰에서 넣은 일정이 이 화면에는 보이지 않았습니다.
 
-- 다른 탭이나 다른 앱을 보다가 이 탭으로 돌아오면(`visibilitychange`, `focus`) 보고 있는 달을 다시 받습니다(`CalendarPage.tsx` 139줄). 두 이벤트가 거의 같이 와도 1초 안에는 한 번만 받습니다. 사람이 누른 요청이 아니므로 `background`로 보내서(74줄) 30분 로그아웃 시계를 늘리지 않습니다(종 버튼과 같음).
+- 다른 탭이나 다른 앱을 보다가 이 탭으로 돌아오면(`visibilitychange`, `focus`) 보고 있는 달을 다시 받습니다([`CalendarPage.tsx` 139줄](https://github.com/strawberrysusu/smart-planner/blob/4fcb7f1843c9ffaab82c26603edea8dde7122045/frontend/src/CalendarPage.tsx#L139)). 두 이벤트가 거의 같이 와도 1초 안에는 한 번만 받습니다. 사람이 누른 요청이 아니므로 `background`로 보내서(74줄) 30분 로그아웃 시계를 늘리지 않습니다(종 버튼과 같음).
 - 저장하는 중(`busy`)이면 그때 받지 않고, 저장이 끝난 뒤 한 번 받습니다(102줄 `finishChange`, 115줄 `reloadMonth`). 저장 전의 내용이 담긴 답이 방금 저장한 화면을 덮지 않게 하려는 것입니다. 받는 중에 늦게 온 옛 답은 순서 번호(`loadSeq`)가, 그사이 다른 달로 넘어갔으면 `cancelled`가 버립니다.
 - "오늘"을 누르면 누른 순간의 한국 날짜를 고르고, 이미 이번 달을 보고 있어도 이 달을 다시 받습니다(177줄 `goToday`, `MonthNav.tsx`의 `onToday`). 예전에는 화면을 그린 때의 오늘을 써서, 자정을 넘겨 열어 둔 화면에서 오늘을 누르면 어제를 골랐습니다.
 - 한국 자정이 지나면 화면을 다시 그려서 오늘 동그라미가 다음 날로 옮겨 갑니다(150줄, `koreaTime.ts`의 `msUntilSeoulMidnight`). 고른 날짜는 사람이 고른 것이라 그대로 둡니다.
@@ -128,11 +128,11 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 ## 날짜에 라벨 붙이기
 
-날짜를 누르고 아래(PC에서는 오른쪽) 칸의 라벨 이름표(`DayLabelPicker.tsx`)를 누르면 `CalendarPage.tsx` 211줄의 `pickLabel`이 실행됩니다.
+날짜를 누르고 아래(PC에서는 오른쪽) 칸의 라벨 이름표(`DayLabelPicker.tsx`)를 누르면 [`CalendarPage.tsx` 211줄](https://github.com/strawberrysusu/smart-planner/blob/4fcb7f1843c9ffaab82c26603edea8dde7122045/frontend/src/CalendarPage.tsx#L211)의 `pickLabel`이 실행됩니다.
 
 - 이미 그 라벨이 붙어 있으면 떼고(221줄, `DELETE`), 아니면 붙입니다(228줄, `PUT`). 같은 이름표를 한 번 더 누르면 떼어지는 이유입니다.
 
-서버의 `CalendarController.java` 60줄 `setDayLabel`이 받고, 72줄에서 회원 번호를 세션에서 꺼낸 뒤 `CalendarService.java` 101줄의 `setDayLabel`에 시킵니다.
+서버의 [`CalendarController.java` 60줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarController.java#L60) `setDayLabel`이 받고, 72줄에서 회원 번호를 세션에서 꺼낸 뒤 [`CalendarService.java` 101줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarService.java#L101)의 `setDayLabel`에 시킵니다.
 
 1. 102줄: 회원 줄을 잠급니다. 설정에서 라벨을 지우는 일(`LabelService.delete`)도 같은 줄을 잠그기 때문에, "라벨이 내 것인지 확인한 다음 저장하기 전에 그 라벨이 지워지는" 일이 생기지 않습니다.
 2. 104줄: 보낸 라벨 번호가 이 회원의 라벨이 맞는지 확인합니다. `findByIdAndUserId`는 "번호가 이것이고 주인이 이 회원인 라벨"을 찾기 때문에, 남의 라벨 번호나 방금 지워진 라벨 번호를 보내면 아무것도 찾지 못하고, 컨트롤러가 84줄에서 400("라벨을 다시 골라 주세요.")으로 답합니다. 화면은 이 400을 받으면 다른 탭에서 라벨이 바뀐 것으로 보고 그 달을 다시 받아 옵니다.
@@ -143,11 +143,11 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 ## 일정 넣기와 지우기
 
-- 넣기: `ScheduleForm.tsx` 17줄의 `submit` → `CalendarPage.tsx` 252줄 `addSchedule` → 260줄 `POST /api/schedules` → `CalendarController.java` 114줄 → `CalendarService.java` 162줄. 저장하기 전에 컨트롤러 188줄의 `validate`가 날짜 모양, 시작 시각, 제목이 비었는지·50자를 넘는지를 검사합니다. 종료 날짜를 따로 지정하지 않은 경우 끝 시각은 비워도 되고, 시작보다 이르면 다음 날에 끝나는 일정으로 봅니다(나이트 근무 22:00 ~ 07:00 같은 경우). 화면에는 "(다음 날)"이 붙어서 보입니다(`dates.ts` 77줄의 `timeRange`). 시간은 00:00부터 23:59까지만 받습니다. `24:00`은 400입니다(예전에는 그날 00:00으로 저장됐습니다).
-- 밤을 넘기는 일정은 다음 날에도 보입니다. 다음 날 목록 맨 위에 "(전날부터) ~ 07:00"으로, 그 아래 작게 "12월 17일 목요일 23:00에 시작"이 붙습니다(`dates.ts`의 `schedulesOn`, `ScheduleList.tsx`). 달력 칸의 점과 화면 읽기 프로그램이 읽는 "일정 N개"에도 셉니다. 예전에는 시작한 날에만 보여서, 다음 날을 열면 새벽 7시까지 일하는 중인데도 아무것도 없었습니다(독립 리뷰 E6). 달이 바뀌는 밤(11월 30일 → 12월 1일)과 해가 바뀌는 밤(12월 31일 → 1월 1일)도 서버가 한 달 치에 넣어 주므로 보입니다(위 "한 달 치 내 캘린더 읽기"). 0시 정각에 끝나는 일정(23:00 ~ 00:00)은 다음 날로 넘어가지 않습니다. 이어지는 줄도 같은 일정이라 거기서 고치거나 지울 수 있고(고치기 칸에는 시작한 날짜가 보입니다), 고친 뒤에도 여전히 이어지면 고른 날짜에 그대로 머뭅니다. 알림 표시는 시작하는 날의 줄에만 보입니다.
-- 지우기: `ScheduleList.tsx` 72줄 → `CalendarPage.tsx` 333줄 `deleteSchedule`. 334줄에서 먼저 "'치과' 일정을 지울까요? 휴지통에서 30일 안에 복원할 수 있어요."라고 묻습니다. 휴대폰에서는 "고치기"와 "지우기" 버튼이 나란히 붙어 있어서 잘못 누르기 쉬운데, 예전에는 누르자마자 지워져서 일정과 알림이 그대로 사라졌습니다(독립 리뷰 C10). 라벨 지우기와 팀에서 나가기는 원래 먼저 물었습니다. "확인"을 누르면 340줄 `DELETE /api/schedules/3?revision=0` → `CalendarController.java` 174줄 → `CalendarService.java` 213줄. 237줄에서 "번호가 3이고 주인이 이 회원인 일정"을 잠가서 찾습니다. 남의 일정이면 찾지 못하고 404("일정을 찾을 수 없습니다.")로 답합니다. 남의 일정이 있는지조차 알려 주지 않는 것입니다.
+- 넣기: [`ScheduleForm.tsx` 18줄](https://github.com/strawberrysusu/smart-planner/blob/f7a2ef508d040ab7eca1d8e6406daecfefe44463/frontend/src/ScheduleForm.tsx#L18)의 `submit` → [`CalendarPage.tsx` 252줄](https://github.com/strawberrysusu/smart-planner/blob/f7a2ef508d040ab7eca1d8e6406daecfefe44463/frontend/src/CalendarPage.tsx#L252) `addSchedule` → 260줄 `POST /api/schedules` → [`CalendarController.java` 114줄](https://github.com/strawberrysusu/smart-planner/blob/f7a2ef508d040ab7eca1d8e6406daecfefe44463/src/main/java/com/planner/calendar/CalendarController.java#L114) → [`CalendarService.java` 165줄](https://github.com/strawberrysusu/smart-planner/blob/f7a2ef508d040ab7eca1d8e6406daecfefe44463/src/main/java/com/planner/calendar/CalendarService.java#L165). 저장하기 전에 컨트롤러 189줄의 `validate`가 날짜 모양, 시작 시각, 제목이 비었는지·50자를 넘는지를 검사합니다. 종료 날짜를 따로 지정하지 않은 경우 끝 시각은 비워도 되고, 시작보다 이르면 다음 날에 끝나는 일정으로 봅니다(나이트 근무 22:00 ~ 07:00 같은 경우). 화면에는 "(다음 날)"이 붙어서 보입니다([`dates.ts` 78줄](https://github.com/strawberrysusu/smart-planner/blob/f7a2ef508d040ab7eca1d8e6406daecfefe44463/frontend/src/dates.ts#L78)의 `timeRange`). 시간은 00:00부터 23:59까지만 받습니다. `24:00`은 400입니다(예전에는 그날 00:00으로 저장됐습니다).
+- 밤을 넘기는 일정은 다음 날에도 보입니다. 다음 날 목록 맨 위에 "(전날부터) ~ 07:00"으로, 그 아래 작게 "12월 17일 목요일 23:00에 시작"이 붙습니다([`dates.ts`의 `schedulesOn`](https://github.com/strawberrysusu/smart-planner/blob/4fcb7f1843c9ffaab82c26603edea8dde7122045/frontend/src/dates.ts#L110), `ScheduleList.tsx`). 달력 칸의 점과 화면 읽기 프로그램이 읽는 "일정 N개"에도 셉니다. 예전에는 시작한 날에만 보여서, 다음 날을 열면 새벽 7시까지 일하는 중인데도 아무것도 없었습니다(독립 리뷰 E6). 달이 바뀌는 밤(11월 30일 → 12월 1일)과 해가 바뀌는 밤(12월 31일 → 1월 1일)도 서버가 한 달 치에 넣어 주므로 보입니다(위 "한 달 치 내 캘린더 읽기"). 0시 정각에 끝나는 일정(23:00 ~ 00:00)은 다음 날로 넘어가지 않습니다. 이어지는 줄도 같은 일정이라 거기서 고치거나 지울 수 있고(고치기 칸에는 시작한 날짜가 보입니다), 고친 뒤에도 여전히 이어지면 고른 날짜에 그대로 머뭅니다. 알림 표시는 시작하는 날의 줄에만 보입니다.
+- 지우기: [`ScheduleList.tsx` 72줄](https://github.com/strawberrysusu/smart-planner/blob/9759f720eeabe8de800122b2102e7e316663da74/frontend/src/ScheduleList.tsx#L72) → [`CalendarPage.tsx` 333줄](https://github.com/strawberrysusu/smart-planner/blob/9759f720eeabe8de800122b2102e7e316663da74/frontend/src/CalendarPage.tsx#L333) `deleteSchedule`. 334줄에서 먼저 "'치과' 일정을 지울까요? 휴지통에서 30일 안에 복원할 수 있어요."라고 묻습니다. 휴대폰에서는 "고치기"와 "지우기" 버튼이 나란히 붙어 있어서 잘못 누르기 쉬운데, 예전에는 누르자마자 지워져서 일정과 알림이 그대로 사라졌습니다(독립 리뷰 C10). 라벨 지우기와 팀에서 나가기는 원래 먼저 물었습니다. "확인"을 누르면 340줄 `DELETE /api/schedules/3?revision=0` → [`CalendarController.java` 174줄](https://github.com/strawberrysusu/smart-planner/blob/9759f720eeabe8de800122b2102e7e316663da74/src/main/java/com/planner/calendar/CalendarController.java#L174) → [`CalendarService.java` 258줄](https://github.com/strawberrysusu/smart-planner/blob/9759f720eeabe8de800122b2102e7e316663da74/src/main/java/com/planner/calendar/CalendarService.java#L258). 283줄에서 "번호가 3이고 주인이 이 회원인 일정"을 잠가서 찾습니다. 남의 일정이면 찾지 못하고 404("일정을 찾을 수 없습니다.")로 답합니다. 남의 일정이 있는지조차 알려 주지 않는 것입니다.
 
-일정마다 판 번호(`revision`)가 있습니다. 처음 만들면 0이고, 고칠 때마다 1씩 늘어납니다(`Schedule.java` 185줄). 화면은 받은 판 번호를 고치기·지우기 요청에 그대로 실어 보내고, 서버는 일정 줄을 잠근 뒤 지금 판 번호와 같은지 봅니다(`CalendarService.java` 239줄). 다르면 다른 탭이나 다른 기기에서 그사이 고친 것이므로 아무것도 바꾸지 않고 409(`"code":"SCHEDULE_CHANGED"`)로 답합니다. 판 번호 없이 온 고치기·지우기는 400("화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.")입니다. 왜 이것이 필요한지는 06번 글의 "일정 고치기"와 08번 글에 있습니다.
+일정마다 판 번호(`revision`)가 있습니다. 처음 만들면 0이고, 고칠 때마다 1씩 늘어납니다([`Schedule.java` 185줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/Schedule.java#L185)). 화면은 받은 판 번호를 고치기·지우기 요청에 그대로 실어 보내고, 서버는 일정 줄을 잠근 뒤 지금 판 번호와 같은지 봅니다([`CalendarService.java` 239줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarService.java#L239)). 다르면 다른 탭이나 다른 기기에서 그사이 고친 것이므로 아무것도 바꾸지 않고 409(`"code":"SCHEDULE_CHANGED"`)로 답합니다. 판 번호 없이 온 고치기·지우기는 400("화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.")입니다. 왜 이것이 필요한지는 06번 글의 "일정 고치기"와 08번 글에 있습니다.
 
 "일정 추가" 칸에 쓰던 값은 `CalendarPage.tsx`가 쥐고 있고, 이 브라우저 탭에도 맡겨 둡니다(`drafts.ts`, 회원마다 따로). 그래서 달력을 다시 받아 와도(예: 다른 탭에서 지운 라벨을 눌러 400을 받음), 다른 메뉴에 다녀와도 쓰던 제목과 시각이 남습니다. 칸을 비우는 때는 추가에 성공했을 때뿐입니다(Codex 3차 3번). 추가하다 실패한 까닭(제목 없음, 지난 알림 시각 등)은 일정 목록 위가 아니라 이 칸의 버튼 바로 위에 보입니다. 예전에는 목록 위에 떠서 일정이 많은 날 휴대폰에서는 화면 밖이었습니다(독립 리뷰 C11).
 
@@ -163,9 +163,9 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 - 한글을 조합하는 동안(ㅎ → 하 → 한)은 자르지 않고, 조합이 끝날 때 넘친 만큼 덜어 냅니다. 조합 중에 칸의 값을 바꾸면 글자가 겹치거나 빠지기 때문입니다. 브라우저의 `maxLength`도 조합이 끝날 때 자릅니다.
 - 칸에 보이는 글자를 그대로 셉니다(앞뒤 빈칸 포함). 서버는 앞뒤 빈칸과 보이지 않는 글자를 뺀 뒤 세므로, 칸을 통과한 제목은 서버도 받습니다.
 
-빈칸이나 보이지 않는 글자로만 된 제목은 받지 않습니다(`CalendarController.java` 212줄, "일정 제목을 입력해 주세요."). 전각 빈칸(　), 폭 없는 빈칸(U+200B), 한글 채움 문자(ㅤ)는 화면에 아무것도 보이지 않는데, 예전에는 이런 제목도 저장돼서 팀원의 달력에 제목 없는 일정이 떴습니다(독립 리뷰 E5). 검사하기 전에 `Letters.java` 40줄의 `clean`이 제목을 다듬습니다. 자모로 나뉘어 온 한글(맥의 파일 이름에서 복사한 글자 등)을 보통 한글로 합치고, 글자 사이에 숨은 보이지 않는 글자를 빼고, 앞뒤 빈칸을 뗍니다. 저장도 다듬은 제목으로 합니다. "보이는 글자가 하나라도 있나"는 29줄의 `hasVisible`이 봅니다. 닉네임 규칙과 같은 생각인데, 일정 제목과 라벨은 ☕ 같은 이모지 하나여도 되므로 기호와 이모지도 보이는 글자로 칩니다. 팀 이름(`TeamController.java` 62~64줄)과 라벨 이름(06번 글)도 같은 규칙입니다.
+빈칸이나 보이지 않는 글자로만 된 제목은 받지 않습니다([`CalendarController.java` 212줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/calendar/CalendarController.java#L212), "일정 제목을 입력해 주세요."). 전각 빈칸(　), 폭 없는 빈칸(U+200B), 한글 채움 문자(ㅤ)는 화면에 아무것도 보이지 않는데, 예전에는 이런 제목도 저장돼서 팀원의 달력에 제목 없는 일정이 떴습니다(독립 리뷰 E5). 검사하기 전에 [`Letters.java` 40줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/common/Letters.java#L40)의 `clean`이 제목을 다듬습니다. 자모로 나뉘어 온 한글(맥의 파일 이름에서 복사한 글자 등)을 보통 한글로 합치고, 글자 사이에 숨은 보이지 않는 글자를 빼고, 앞뒤 빈칸을 뗍니다. 저장도 다듬은 제목으로 합니다. "보이는 글자가 하나라도 있나"는 29줄의 `hasVisible`이 봅니다. 닉네임 규칙과 같은 생각인데, 일정 제목과 라벨은 ☕ 같은 이모지 하나여도 되므로 기호와 이모지도 보이는 글자로 칩니다. 팀 이름([`TeamController.java` 62~64줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/team/TeamController.java#L62-L64))과 라벨 이름(06번 글)도 같은 규칙입니다.
 
-일정은 한 사람이 시작 날짜마다 50개, 모두 합쳐 5000개까지 넣을 수 있습니다(`Schedule.java` 38~39줄). 넘으면 400("하루에 일정은 50개까지 넣을 수 있어요.")입니다. 다른 날짜로 옮길 때도 그날의 개수를 봅니다(`CalendarService.java` 203줄). 예전에는 끝없이 넣을 수 있어서, 누가 일부러 쏟아부으면 MySQL이 커지고 느려질 수 있었습니다(독립 리뷰 F6). 개수를 세기 전에 회원 줄을 잠가서(163줄) 같은 순간에 여러 개를 넣어도 제한을 같이 넘지 못합니다. 달력을 읽을 때 "이 회원의 이 달 일정"을 표 전체를 넘기지 않고 바로 찾도록 색인(`user_id, schedule_date`, `Schedule.java` 27줄)도 걸었습니다. 기존 시작일 조회에서는 이 색인으로 범위 읽기(range)를 확인했지만, 기간 겹침 조건을 추가한 조회는 같은 결과라고 단정할 수 없습니다.
+일정은 한 사람이 시작 날짜마다 50개, 모두 합쳐 5000개까지 넣을 수 있습니다([`Schedule.java` 40~41줄](https://github.com/strawberrysusu/smart-planner/blob/f7a2ef508d040ab7eca1d8e6406daecfefe44463/src/main/java/com/planner/calendar/Schedule.java#L40-L41)). 넘으면 400("하루에 일정은 50개까지 넣을 수 있어요.")입니다. 다른 날짜로 옮길 때도 그날의 개수를 봅니다([`CalendarService.java` 214줄](https://github.com/strawberrysusu/smart-planner/blob/f7a2ef508d040ab7eca1d8e6406daecfefe44463/src/main/java/com/planner/calendar/CalendarService.java#L214)). 예전에는 끝없이 넣을 수 있어서, 누가 일부러 쏟아부으면 MySQL이 커지고 느려질 수 있었습니다(독립 리뷰 F6). 개수를 세기 전에 회원 줄을 잠가서(167줄) 같은 순간에 여러 개를 넣어도 제한을 같이 넘지 못합니다. 달력을 읽을 때 "이 회원의 이 달 일정"을 표 전체를 넘기지 않고 바로 찾도록 색인(`user_id, schedule_date`, [`Schedule.java` 28줄](https://github.com/strawberrysusu/smart-planner/blob/f7a2ef508d040ab7eca1d8e6406daecfefe44463/src/main/java/com/planner/calendar/Schedule.java#L28))도 걸었습니다. 기존 시작일 조회에서는 이 색인으로 범위 읽기(range)를 확인했지만, 기간 겹침 조건을 추가한 조회는 같은 결과라고 단정할 수 없습니다.
 
 ## 남의 것을 건드리지 못하게
 
@@ -173,38 +173,38 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 | 하려는 일 | 막는 곳 | 남의 것이면 |
 |---|---|---|
-| 남의 라벨을 내 날짜에 붙이기 | `CalendarService.java` 104줄 | 400 |
-| 남의 일정 고치기 | `CalendarService.java` 237줄 | 404 |
-| 남의 일정 지우기 | `CalendarService.java` 237줄 | 404 |
-| 남의 달력 읽기 | `CalendarController.java` 53줄 (세션의 번호로만 읽음) | 내 것만 보임 |
+| 남의 라벨을 내 날짜에 붙이기 | [`CalendarService.java` 104줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarService.java#L104) | 400 |
+| 남의 일정 고치기 | [`CalendarService.java` 237줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarService.java#L237) | 404 |
+| 남의 일정 지우기 | [`CalendarService.java` 237줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarService.java#L237) | 404 |
+| 남의 달력 읽기 | [`CalendarController.java` 53줄](https://github.com/strawberrysusu/smart-planner/blob/4e08c78494d2d305637b394ad0efc0492a24de76/src/main/java/com/planner/calendar/CalendarController.java#L53) (세션의 번호로만 읽음) | 내 것만 보임 |
 
 자동 테스트(`CalendarApiTests.java`의 `cannotUseSomeoneElsesLabel`, `cannotTouchSomeoneElsesSchedule`)가 이 표의 경우를 실제로 시도해 보고 막히는지 확인합니다.
 
 ## 팀 만들기와 초대 코드
 
-팀이 없으면 팀 화면에 "새 팀 만들기"와 "초대 코드로 들어가기"가 보입니다(`TeamPage.tsx` 270줄 `NoTeam`). 그 위에는 팀에 들어가면 무엇이 보이는지 먼저 알려 주는 안내가 있습니다(312줄, 아래 "공유 범위").
+팀이 없으면 팀 화면에 "새 팀 만들기"와 "초대 코드로 들어가기"가 보입니다([`TeamPage.tsx` 270줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/frontend/src/TeamPage.tsx#L270) `NoTeam`). 그 위에는 팀에 들어가면 무엇이 보이는지 먼저 알려 주는 안내가 있습니다(312줄, 아래 "공유 범위").
 
-- 만들기: 291줄 `POST /api/teams` → `TeamController.java` 59줄. 68줄에서 이미 팀에 있으면 409로 막고, 72줄에서 `TeamService.create`(78줄)를 부릅니다. 79줄에서 초대 코드를 새로 만들어 팀을 저장하고, 만든 사람을 첫 팀원으로 넣습니다.
-- 초대 코드는 `TeamService.java` 243줄 `newInviteCode`가 만듭니다. 41줄의 글자들 중에서 6개를 무작위로 고르는데, 헷갈리는 0·O·1·I는 뺐습니다. 이미 다른 팀이 쓰는 코드면(249줄) 다시 뽑습니다.
-- 들어가기: 300줄 `POST /api/teams/join` → `TeamController.java` 83줄 → `TeamService.java` 94줄 `join`. 95줄에서 이미 팀에 있으면 코드를 보지도 않고 409입니다. 98줄에서 초대 코드로 팀 번호를 찾고(잠그지 않음), 101줄에서 그 팀 줄을 번호로 잠급니다. 없으면 404("초대 코드를 찾을 수 없습니다."). 소문자나 앞뒤 빈칸이 섞여도 같은 코드로 봅니다.
-- 틀린 초대 코드는 한 회원당 15분에 10번, 한 IP(접속한 곳의 주소)당 15분에 50번까지만 넣어 볼 수 있습니다(`TeamController.java` 92줄). 넘으면 코드를 찾아보지 않고 429("초대 코드를 너무 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요.")입니다. 맞는 코드로 들어가거나 이미 팀에 있어서 409가 된 것은 틀린 시도로 세지 않습니다.
-- 나가기: `TeamPage.tsx` 170줄 → 177줄에서 화면이 보여 주던 팀 번호와 함께 `POST /api/teams/leave` → `TeamController.java` 126줄 → `TeamService.java` 116줄 `leave`. 117줄에서 그 팀 줄을 잠그고, 지금 내가 들어가 있는 팀이 화면의 팀과 다르면 120줄에서 409("팀 정보가 바뀌었습니다. 다시 확인해 주세요.")로 막습니다. 마지막 한 명이 나가면 123줄에서 팀도 지웁니다.
+- 만들기: 291줄 `POST /api/teams` → [`TeamController.java` 59줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/src/main/java/com/planner/team/TeamController.java#L59). 68줄에서 이미 팀에 있으면 409로 막고, 72줄에서 `TeamService.create`(78줄)를 부릅니다. 79줄에서 초대 코드를 새로 만들어 팀을 저장하고, 만든 사람을 첫 팀원으로 넣습니다.
+- 초대 코드는 [`TeamService.java` 243줄](https://github.com/strawberrysusu/smart-planner/blob/8dd94341c6a7ff5e5600c1424413103f1fd9e672/src/main/java/com/planner/team/TeamService.java#L243) `newInviteCode`가 만듭니다. 41줄의 글자들 중에서 6개를 무작위로 고르는데, 헷갈리는 0·O·1·I는 뺐습니다. 이미 다른 팀이 쓰는 코드면(249줄) 다시 뽑습니다.
+- 들어가기: 300줄 `POST /api/teams/join` → [`TeamController.java` 83줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/src/main/java/com/planner/team/TeamController.java#L83) → [`TeamService.java` 94줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/src/main/java/com/planner/team/TeamService.java#L94) `join`. 95줄에서 이미 팀에 있으면 코드를 보지도 않고 409입니다. 98줄에서 초대 코드로 팀 번호를 찾고(잠그지 않음), 101줄에서 그 팀 줄을 번호로 잠급니다. 없으면 404("초대 코드를 찾을 수 없습니다."). 소문자나 앞뒤 빈칸이 섞여도 같은 코드로 봅니다.
+- 틀린 초대 코드는 한 회원당 15분에 10번, 한 IP(접속한 곳의 주소)당 15분에 50번까지만 넣어 볼 수 있습니다([`TeamController.java` 92줄](https://github.com/strawberrysusu/smart-planner/blob/d3543ed7e369c25a4b8deecc9eb394253976ed25/src/main/java/com/planner/team/TeamController.java#L92)). 넘으면 코드를 찾아보지 않고 429("초대 코드를 너무 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요.")입니다. 맞는 코드로 들어가거나 이미 팀에 있어서 409가 된 것은 틀린 시도로 세지 않습니다.
+- 나가기: [`TeamPage.tsx` 170줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/frontend/src/TeamPage.tsx#L170) → 177줄에서 화면이 보여 주던 팀 번호와 함께 `POST /api/teams/leave` → [`TeamController.java` 126줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/src/main/java/com/planner/team/TeamController.java#L126) → [`TeamService.java` 116줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/src/main/java/com/planner/team/TeamService.java#L116) `leave`. 117줄에서 그 팀 줄을 잠그고, 지금 내가 들어가 있는 팀이 화면의 팀과 다르면 120줄에서 409("팀 정보가 바뀌었습니다. 다시 확인해 주세요.")로 막습니다. 마지막 한 명이 나가면 123줄에서 팀도 지웁니다.
 
-나가기에 팀 번호를 같이 보내는 이유가 있습니다. 예전에는 "지금 내 팀"에서 나갔습니다. 그래서 화면 1에 X팀을 열어 둔 채 다른 화면에서 X팀을 나가고 Y팀을 새로 만든 뒤, 화면 1에서 "팀에서 나가기"를 누르면 Y팀에서 나가지고, 마지막 한 명이라 Y팀이 지워졌습니다(Codex 재현). 지금은 화면 1이 보낸 X팀 번호가 지금 팀(Y)과 달라서 409가 되고, 화면은 내 팀을 다시 받아 와 Y팀을 보여 줍니다(`TeamPage.tsx` 115줄 `teamChanged`, 아래 "팀 화면이 낡지 않게").
+나가기에 팀 번호를 같이 보내는 이유가 있습니다. 예전에는 "지금 내 팀"에서 나갔습니다. 그래서 화면 1에 X팀을 열어 둔 채 다른 화면에서 X팀을 나가고 Y팀을 새로 만든 뒤, 화면 1에서 "팀에서 나가기"를 누르면 Y팀에서 나가지고, 마지막 한 명이라 Y팀이 지워졌습니다(Codex 재현). 지금은 화면 1이 보낸 X팀 번호가 지금 팀(Y)과 달라서 409가 되고, 화면은 내 팀을 다시 받아 와 Y팀을 보여 줍니다([`TeamPage.tsx` 115줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/frontend/src/TeamPage.tsx#L115) `teamChanged`, 아래 "팀 화면이 낡지 않게").
 
 들어가기와 나가기는 둘 다 팀 줄을 번호로 잠급니다. 그래서 마지막 팀원이 나가는 순간에 누가 코드로 들어와도 하나씩 차례로 처리되어 "지워진 팀에 들어간 줄"이 남지 않고, 마지막 두 사람이 동시에 나가도 뒤에 처리된 쪽이 남은 사람 0명을 보고 팀을 지웁니다(08번 글).
 
 ## 팀 캘린더
 
-`TeamPage.tsx` 396줄의 `TeamCalendar`가 414줄에서 `GET /api/teams/calendar?month=2026-12`를 부릅니다. 서버의 `TeamService.java` 157줄 `teamMonth`가 답을 만듭니다.
+[`TeamPage.tsx` 396줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/frontend/src/TeamPage.tsx#L396)의 `TeamCalendar`가 414줄에서 `GET /api/teams/calendar?month=2026-12`를 부릅니다. 서버의 [`TeamService.java` 157줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/src/main/java/com/planner/team/TeamService.java#L157) `teamMonth`가 답을 만듭니다.
 
 1. 158줄: 세션의 회원 번호로 이 회원이 들어가 있는 팀을 찾습니다. 화면에서 팀 번호를 받지 않습니다. 그래서 남의 팀 달력을 달라고 할 방법이 아예 없고, 팀에서 나간 사람은 다음 요청부터 바로 404를 받습니다. "팀 일정을 보여 줄 때는 요청한 사람이 그 팀의 팀원인지 서버에서 매번 확인한다"는 기획의 규칙이 이 한 줄입니다.
 2. 184~202줄: 팀원 모두의 그 달 날짜 라벨, 거기에 쓰인 라벨, 그 달의 일정을 한 번씩만 읽고 팀원별로 나눠 담습니다. 팀원이 5명이어도 DB에 묻는 횟수는 같습니다.
 3. 라벨은 그 달 날짜에 실제로 붙인 것만 보냅니다(190~197줄). 예전에는 팀원이 가진 라벨을 전부 보내서, 아직 아무 날짜에도 붙이지 않은 라벨(예: 다음 달을 위해 만들어 둔 "정신과")의 이름까지 팀원이 브라우저의 개발자 도구로 볼 수 있었습니다(독립 리뷰 D12). 화면은 라벨 목록을 날짜 칸의 이름과 색을 찾는 데만 쓰므로 보이는 것은 그대로입니다.
-4. 답은 팀원마다 라벨, 날짜 라벨, 일정이 들어 있는 목록입니다. 팀원마다 상황이 달라서 라벨도 다릅니다. 교대 근무인 사람은 "나이트", 대학생인 사람은 "수업"이 같은 달력에 같이 보입니다. 일정은 팀 캘린더용 모양(`CalendarResponses.java` 44줄 `TeamScheduleResponse`)이라 알림 설정은 들어 있지 않습니다.
+4. 답은 팀원마다 라벨, 날짜 라벨, 일정이 들어 있는 목록입니다. 팀원마다 상황이 달라서 라벨도 다릅니다. 교대 근무인 사람은 "나이트", 대학생인 사람은 "수업"이 같은 달력에 같이 보입니다. 일정은 팀 캘린더용 모양([`CalendarResponses.java` 44줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarResponses.java#L44) `TeamScheduleResponse`)이라 알림 설정은 들어 있지 않습니다.
 5. 답에는 어느 팀의 달력인지(`teamId`, `teamName`)도 들어 있습니다. 화면은 그 팀이 자기가 보여 주던 팀과 다르면(421줄) 다른 팀의 달력을 이 팀 이름 아래에 그리지 않고 내 팀을 다시 받아 옵니다. 404(팀이 없어짐)도 같은 처리를 합니다(427줄).
 
-화면에서는 날짜 칸마다 팀원들의 라벨을 작은 이름표로 보여 줍니다(최대 3개, 넘으면 "+2"). PC처럼 넓은 화면에서는 닉네임 앞 두 글자도 같이 보이고, 휴대폰에서는 칸이 좁아서 라벨만 보입니다. 날짜를 누르면 아래 칸에 팀원마다 라벨과 일정이 다 나옵니다(`TeamPage.tsx` 531줄부터). 달력을 받아 올 때마다 그 답에 든 팀원 목록으로 아래쪽 "팀원 N명"도 새로 맞춥니다.
+화면에서는 날짜 칸마다 팀원들의 라벨을 작은 이름표로 보여 줍니다(최대 3개, 넘으면 "+2"). PC처럼 넓은 화면에서는 닉네임 앞 두 글자도 같이 보이고, 휴대폰에서는 칸이 좁아서 라벨만 보입니다. 날짜를 누르면 아래 칸에 팀원마다 라벨과 일정이 다 나옵니다([`TeamPage.tsx` 531줄](https://github.com/strawberrysusu/smart-planner/blob/18451ed4359cbc7f370517146461c5c642350afc/frontend/src/TeamPage.tsx#L531)부터). 달력을 받아 올 때마다 그 답에 든 팀원 목록으로 아래쪽 "팀원 N명"도 새로 맞춥니다.
 
 ## 팀 화면이 낡지 않게
 
@@ -218,16 +218,16 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 ## 공유 범위 ("나만 보기")
 
-팀에 들어가면 팀원은 내 라벨과 일정(제목·시간)을 볼 수 있습니다. 팀에 들어가기 전에 넣은 일정도 보입니다. 팀이 정한 기본값이 "팀원에게 공유"이기 때문입니다. 대신 이 사실을 팀에 들어가기 전에 분명히 알려 줍니다(`TeamPage.tsx` 13줄의 안내 문장, 팀 만들기·들어가기 화면과 팀 화면에 보임).
+팀에 들어가면 팀원은 내 라벨과 일정(제목·시간)을 볼 수 있습니다. 팀에 들어가기 전에 넣은 일정도 보입니다. 팀이 정한 기본값이 "팀원에게 공유"이기 때문입니다. 대신 이 사실을 팀에 들어가기 전에 분명히 알려 줍니다([`TeamPage.tsx` 13줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/frontend/src/TeamPage.tsx#L13)의 안내 문장, 팀 만들기·들어가기 화면과 팀 화면에 보임).
 
-보여 주고 싶지 않은 일정은 일정을 넣거나 고칠 때 "나만 보기"를 고릅니다(`ScheduleFields.tsx` 53줄 `PrivateCheck`). 그 일정은 `schedules` 표의 `private_to_me` 칸이 참이 되고(`Schedule.java` 73줄, 비어 있으면 공유), 팀 캘린더에서 다른 팀원에게는 제목 대신 "비공개 일정"과 시간만 보입니다(`CalendarResponses.java` 51줄). 자기 일정은 팀 캘린더에서도 제목이 그대로 보이고 "나만 보기" 표시가 붙습니다.
+보여 주고 싶지 않은 일정은 일정을 넣거나 고칠 때 "나만 보기"를 고릅니다([`ScheduleFields.tsx` 53줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/frontend/src/ScheduleFields.tsx#L53) `PrivateCheck`). 그 일정은 `schedules` 표의 `private_to_me` 칸이 참이 되고([`Schedule.java` 73줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/Schedule.java#L73), 비어 있으면 공유), 팀 캘린더에서 다른 팀원에게는 제목 대신 "비공개 일정"과 시간만 보입니다([`CalendarResponses.java` 51줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarResponses.java#L51)). 자기 일정은 팀 캘린더에서도 제목이 그대로 보이고 "나만 보기" 표시가 붙습니다.
 
 | 보는 사람 | 공유 일정 | "나만 보기" 일정 |
 |---|---|---|
 | 나 (내 캘린더, 팀 캘린더) | 제목·시간·알림 | 제목·시간·알림 + "나만 보기" 표시 |
 | 팀원 (팀 캘린더) | 제목·시간 | "비공개 일정"·시간 |
 
-남의 "나만 보기" 일정은 일정 번호(`id`)도 보내지 않습니다(`CalendarResponses.java` 52줄, 번호 대신 `null`). 번호는 DB가 1, 2, 3… 차례로 매기는 값이라 일정마다 다르고 바뀌지 않습니다. 그래서 월요일에 공유로 본 "카카오 면접"(번호 1234)이 화요일에 "나만 보기"로 바뀌어 목요일로 옮겨지면, 팀원은 같은 1234번의 "비공개 일정"이 목요일에 있는 것을 보고 면접이 목요일로 옮겨졌다는 것을 알 수 있었습니다(독립 리뷰 D12). 화면은 이 번호를 목록의 이름표(`key`)로만 썼으므로, 번호가 없는 일정은 순서 번호로 대신합니다(`TeamPage.tsx` 554줄).
+남의 "나만 보기" 일정은 일정 번호(`id`)도 보내지 않습니다([`CalendarResponses.java` 52줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarResponses.java#L52), 번호 대신 `null`). 번호는 DB가 1, 2, 3… 차례로 매기는 값이라 일정마다 다르고 바뀌지 않습니다. 그래서 월요일에 공유로 본 "카카오 면접"(번호 1234)이 화요일에 "나만 보기"로 바뀌어 목요일로 옮겨지면, 팀원은 같은 1234번의 "비공개 일정"이 목요일에 있는 것을 보고 면접이 목요일로 옮겨졌다는 것을 알 수 있었습니다(독립 리뷰 D12). 화면은 이 번호를 목록의 이름표(`key`)로만 썼으므로, 번호가 없는 일정은 순서 번호로 대신합니다([`TeamPage.tsx` 554줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/frontend/src/TeamPage.tsx#L554)).
 
 설정 화면의 "쓰는 방식" 칸은 지금 팀에 들어가 있는지 알려 줍니다. "혼자 쓰기"를 골라도 팀에서 나가지지는 않으므로, 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러야 한다고 안내합니다.
 
