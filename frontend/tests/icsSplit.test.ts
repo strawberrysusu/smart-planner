@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { MAX_ICS_BYTES, MAX_ICS_EVENTS, parseIcs, splitIcs, writeIcs, type IcsRow } from '../src/review/ics.ts'
 
-const row = (i: number, uid = `u${i}`): IcsRow => ({ uid, title: '가'.repeat(50), date: '2027-02-01', endDate: '2027-02-01', startTime: '10:00', endTime: '11:00' })
+const row = (i: number, uid = `u${i}`): IcsRow => ({ uid, allDay: false, title: '가'.repeat(50), date: '2027-02-01', endDate: '2027-02-01', startTime: '10:00', endTime: '11:00' })
 
 test('내보낸 일정이 가져오기 한도를 넘으면 다시 읽을 수 있는 파일들로 나눈다', () => {
   const rows = Array.from({ length: 250 }, (_, i) => row(i))

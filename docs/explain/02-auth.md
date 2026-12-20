@@ -115,7 +115,7 @@
 | `nickname` | 화면에 보여 줄 이름 | 31~32줄 |
 | `created_at` | 가입한 시각 | 35~36줄 |
 
-이 표를 만드는 SQL(`CREATE TABLE`)은 우리 저장소 어디에도 없습니다. 서버가 켜질 때 `User.java`를 읽고 표를 대신 만들어 주는 도구(Hibernate)가 있기 때문입니다. 이렇게 하라는 설정이 [`application.properties` 13줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/resources/application.properties#L13)의 `spring.jpa.hibernate.ddl-auto=update`입니다. 자바에서는 `passwordHash`라고 쓰지만 DB 열 이름은 `password_hash`가 되는 것도 이 도구가 바꿔 주는 것입니다.
+운영 MySQL에서는 [Flyway V1 2~20줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/db/migration/V1__planner_schema.sql#L2-L20)에 회원 표 정의가 있습니다. 로컬 개발 환경에서는 [`application.properties` 7~8줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L7-L8)의 설정에 따라 Hibernate가 서버를 켤 때 `User.java`를 보고 표를 만듭니다. 자바의 `passwordHash`는 DB의 `password_hash` 열에 대응합니다.
 
 ## 가입: 버튼에서 DB까지
 
@@ -217,7 +217,7 @@ session.setAttribute(LoginSession.USER_ID, userId);
 Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 ```
 
-이 줄을 만들어 붙이는 코드는 우리 저장소에 없습니다. 스프링 안에 들어 있는 웹 서버(톰캣)가 147줄을 보고 알아서 합니다. 브라우저는 이 줄을 보고 번호표를 저장합니다. `HttpOnly`와 `SameSite=Lax`는 [`application.properties` 34줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/resources/application.properties#L34)과 37줄의 설정에서 온 것이고, 뜻은 아래 "번호표를 지키는 설정"에 적었습니다.
+이 줄을 만들어 붙이는 코드는 우리 저장소에 없습니다. 스프링 안에 들어 있는 웹 서버(톰캣)가 147줄을 보고 알아서 합니다. 브라우저는 이 줄을 보고 번호표를 저장합니다. `HttpOnly`와 `SameSite=Lax`는 [`application.properties` 18~20줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L18-L20)의 설정에서 온 것이고, 뜻은 아래 "번호표를 지키는 설정"에 적었습니다.
 
 마지막으로 화면에서는 [`LoginForm.tsx` 27줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/LoginForm.tsx#L27)이 `onLoggedIn`을 부르고, [`App.tsx` 312줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L312)의 `setMe(user)`로 로그인한 사람이 기록되어, 343줄부터의 달력·팀·메뉴 화면이 보입니다(설문을 아직 안 했으면 325줄에서 설문부터). 같은 줄 근처의 `setCurrentUserId`(297줄)는 "이 탭은 이 회원의 화면"이라고 적어 두는 일이고, `tellOtherTabs`(302줄)는 같은 브라우저의 다른 탭에 로그인했다고 알리는 일입니다.
 
@@ -279,11 +279,11 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 
 ### 번호표를 지키는 설정
 
-[`application.properties` 32~37줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/resources/application.properties#L32-L37)입니다.
+[`application.properties` 17~20줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L17-L20)입니다.
 
-- 32줄 `timeout=30m`: 30분 동안 아무 요청이 없으면 서버가 세션을 지웁니다. 로그인이 풀립니다. 종 버튼의 1분 조회처럼 사람이 누르지 않은 요청만 오는 경우는 문지기 2가 따로 30분을 셉니다(아래 "로그인이 풀리는 때").
-- 34줄 `http-only=true`: 화면의 자바스크립트가 번호표 쿠키를 읽지 못합니다. 나쁜 스크립트가 끼어들어도 번호표를 훔쳐 가기 어렵게 합니다.
-- 37줄 `same-site=lax`: 다른 사이트가 몰래 보내는 POST 같은 요청에는 브라우저가 번호표를 붙이지 않습니다. 다만 다른 사이트의 링크를 눌러서 넘어오는 GET에는 붙습니다. 위에서 "GET에서는 데이터를 바꾸지 않는다"고 한 이유가 이것입니다.
+- 17줄 `timeout=30m`: 30분 동안 아무 요청이 없으면 서버가 세션을 지웁니다. 로그인이 풀립니다. 종 버튼의 1분 조회처럼 사람이 누르지 않은 요청만 오는 경우는 문지기 2가 따로 30분을 셉니다(아래 "로그인이 풀리는 때").
+- 18줄 `http-only=true`: 화면의 자바스크립트가 번호표 쿠키를 읽지 못합니다. 나쁜 스크립트가 끼어들어도 번호표를 훔쳐 가기 어렵게 합니다.
+- 20줄 `same-site=lax`: 다른 사이트가 몰래 보내는 POST 같은 요청에는 브라우저가 번호표를 붙이지 않습니다. 다만 다른 사이트의 링크를 눌러서 넘어오는 GET에는 붙습니다. 위에서 "GET에서는 데이터를 바꾸지 않는다"고 한 이유가 이것입니다.
 
 ## 로그아웃
 
@@ -335,18 +335,18 @@ Set-Cookie: JSESSIONID=(긴 번호); Path=/; HttpOnly; SameSite=Lax
 |---|---|---|
 | 번호표 쿠키를 만들어 답에 붙이고, 다음 요청의 번호표로 세션을 찾기 | 톰캣 (스프링 안의 웹 서버) | [`AuthController.java` 147줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L147) `getSession(true)` |
 | 번호표를 저장했다가 요청마다 붙이기 | 브라우저 | 없음 |
-| users 표 만들기 | Hibernate | `User.java`, [`application.properties` 13줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/resources/application.properties#L13) |
+| 로컬에서 users 표 만들기 | Hibernate | `User.java`, [`application.properties` 7~8줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L7-L8) |
 | `findByEmail`, `existsByEmail`, `save`가 실제로 실행하는 SQL | Spring Data JPA와 Hibernate | [`UserRepository.java` 16줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/src/main/java/com/planner/user/UserRepository.java#L16), 19줄 (`save`는 `JpaRepository`에 들어 있어서 우리 파일에는 없음) |
 | 요청 안의 글자를 `SignupRequest` 상자로, 상자를 다시 글자로 바꾸기 | 스프링 | `AuthController.java`의 `@RequestBody` |
 | 문지기를 컨트롤러보다 먼저 부르기 | 스프링 | [`WebConfig.java` 40~56줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/config/WebConfig.java#L40-L56) |
 | 비밀번호를 가는 계산 | BCrypt 라이브러리 | [`AuthService.java` 44줄](https://github.com/strawberrysusu/smart-planner/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/AuthService.java#L44), 74줄 |
 | `new AuthController(...)`처럼 객체를 만들고 서로 이어 주기 | 스프링 | `@RestController`, `@Service` 같은 표시 |
 
-콘솔에 찍히는 SQL을 보면 Hibernate가 무엇을 실행했는지 확인할 수 있습니다. [`application.properties` 18~19줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/resources/application.properties#L18-L19)이 그 출력을 켜는 설정입니다(운영 서버에서는 끕니다). 값 자리는 `?`로만 찍혀서 비밀번호 해시는 보이지 않습니다.
+콘솔에 찍히는 SQL을 보면 Hibernate가 무엇을 실행했는지 확인할 수 있습니다. [`application.properties` 10~11줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L10-L11)이 그 출력을 켜는 설정입니다(운영 서버에서는 끕니다). 값 자리는 `?`로만 찍혀서 비밀번호 해시는 보이지 않습니다.
 
 ## DB 비밀번호는 어디에 있나
 
-MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. `config/secret.properties`라는 파일에만 있고, 이 파일은 `.gitignore`에 적혀 있어서 깃허브에 올라가지 않습니다. [`application.properties` 10줄](https://github.com/strawberrysusu/smart-planner/blob/2b77c3e1678459f88416b00d15a70163d34fcac9/src/main/resources/application.properties#L10)이 그 파일을 읽어 오라는 설정입니다.
+MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. `config/secret.properties`라는 파일에만 있고, 이 파일은 `.gitignore`에 적혀 있어서 깃허브에 올라가지 않습니다. [`application.properties` 5줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L5)이 그 파일을 읽어 오라는 설정입니다.
 
 깃허브에 올라가는 것은 견본 파일 `config/secret.properties.example`입니다. 다른 PC에서 서버를 켜려면 이 견본을 `secret.properties`로 복사하고 자기 비밀번호를 적으면 됩니다. 순서는 `README.md`에 있습니다.
 
@@ -389,7 +389,7 @@ MySQL에 접속하는 비밀번호는 `application.properties`에 없습니다. 
 |---|---|
 | 주소를 https로 하고, 번호표 쿠키가 https에서만 오가게 하기 | 서버 앞의 nginx가 https를 받고(`deploy/nginx/smart-planner.conf`), 운영 설정 `application-prod.properties`에서 쿠키에 `Secure`를 켬 |
 | 비밀번호를 여러 번 틀리면 잠시 막기 | `auth/LoginAttemptLimiter.java` (같은 이메일 15분에 5번, 같은 IP 15분에 100번) |
-| SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | 운영 설정에서 끔. `ddl-auto`는 `update`를 그대로 쓰고, 유일 키를 지웠다 만드는 일만 막음([`application.properties` 16줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/resources/application.properties#L16)) |
+| SQL 출력(`show-sql`) 끄기, `ddl-auto` 다시 정하기 | [`application-prod.properties` 2~9줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L2-L9)에서 SQL 출력을 끄고 Flyway 실행 뒤 `ddl-auto=validate`로 표와 열을 확인함 |
 | DB 비밀번호를 파일 대신 환경변수로 | 운영 서버의 `planner.env` 파일(서버에만 있음)에서 `SPRING_DATASOURCE_PASSWORD`로 받음 |
 
 </details>

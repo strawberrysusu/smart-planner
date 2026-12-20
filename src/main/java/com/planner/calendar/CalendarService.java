@@ -60,10 +60,21 @@ public class CalendarService {
     }
 
     public record ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
-            Integer remindMinutes, boolean privateToMe, Schedule.Details details, Schedule.OccurrenceLabel occurrenceLabel) {
+            Integer remindMinutes, boolean privateToMe, Schedule.Details details, Schedule.OccurrenceLabel occurrenceLabel,
+            Boolean allDay) {
+        public ScheduleInput {
+            if (allDay == null) {
+                allDay = Schedule.resolveAllDay(null, startTime, endTime);
+            }
+            if (allDay) {
+                startTime = LocalTime.MIDNIGHT;
+                endTime = LocalTime.of(23, 59);
+            }
+        }
+
         public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
                 Integer remindMinutes, boolean privateToMe, Schedule.Details details) {
-            this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, details, null);
+            this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, details, null, null);
         }
 
         public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
@@ -342,7 +353,7 @@ public class CalendarService {
                     "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
         }
         Schedule fresh = new Schedule(userId, input.date(), input.endDate(), input.startTime(),
-                input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId);
+                input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId, input.allDay());
         fresh.applyDetails(input.details());
         applyLabel(userId, fresh, input.occurrenceLabel());
         fixReward(userId, fresh);
@@ -398,7 +409,8 @@ public class CalendarService {
         if (!input.date().equals(schedule.getScheduleDate())) {
             checkRoomOn(userId, input.date());
         }
-        boolean moved = !input.date().equals(schedule.getScheduleDate())
+        boolean moved = schedule.isAllDay() != input.allDay()
+                || !input.date().equals(schedule.getScheduleDate())
                 || !input.startTime().equals(schedule.getStartTime())
                 || !Objects.equals(input.endTime(), schedule.getEndTime())
                 || !effectiveEnd(input.date(), endDate, input.startTime(), input.endTime()).equals(effectiveEnd(
@@ -406,7 +418,7 @@ public class CalendarService {
         schedule.applyDetails(input.details());
         applyLabel(userId, schedule, input.occurrenceLabel());
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
-                input.privateToMe());
+                input.privateToMe(), input.allDay());
         if (skipReminder) {
             schedule.skipReminder(now);
         }
@@ -470,6 +482,7 @@ public class CalendarService {
         LocalDate end = effectiveEnd(input.date(), input.endDate(), input.startTime(), input.endTime());
         return scheduleRepository.findByUserIdAndScheduleDateAndStartTime(userId, input.date(), input.startTime())
                 .stream().anyMatch(row -> row.getTitle().equals(input.title())
+                        && row.isAllDay() == input.allDay()
                         && Objects.equals(row.getEndTime(), input.endTime())
                         && end.equals(effectiveEnd(row.getScheduleDate(), row.getEndDate(), row.getStartTime(), row.getEndTime())));
     }

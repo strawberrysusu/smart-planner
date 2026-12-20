@@ -3,7 +3,7 @@ package com.planner.calendar.collab;
 import java.time.*;
 
 record MeetingWindow(LocalDateTime start, LocalDateTime end) {
-    static MeetingWindow of(LocalDate date, LocalTime start, LocalDate last, LocalTime end) {
+    static MeetingWindow of(LocalDate date, LocalTime start, LocalDate last, LocalTime end, boolean allDay) {
         LocalDate finalDate = last == null ? date : last;
         if (last == null && end != null && end.isBefore(start)) finalDate = date.plusDays(1);
         LocalDateTime midnight = finalDate.plusDays(1).atStartOfDay();
@@ -13,7 +13,7 @@ record MeetingWindow(LocalDateTime start, LocalDateTime end) {
             LocalDateTime hourLater = finalDate.atTime(start).plusHours(1);
             until = hourLater.isBefore(midnight) ? hourLater : midnight;
         } else {
-            until = start.equals(LocalTime.MIDNIGHT) && end.equals(LocalTime.of(23,59)) ? midnight : finalDate.atTime(end);
+            until = allDay ? midnight : finalDate.atTime(end);
         }
         return new MeetingWindow(date.atTime(start),until);
     }

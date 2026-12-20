@@ -30,7 +30,7 @@ public final class AccountResponses {
 
     public record ScheduleView(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared, String address,
-            String meetingUrl, String eventColor, String deletedAt) {
+            String meetingUrl, String eventColor, String deletedAt, boolean allDay) {
     }
 
     public record TaskListView(String id, String title, String color, String createdAt) {

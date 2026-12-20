@@ -109,7 +109,7 @@
 
 https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸지 못하게 암호로 싸는 방식입니다. 그러려면 "이 이름의 주인이 맞다"는 인증서가 필요하고, 무료로 주는 Let's Encrypt에서 받습니다. 받는 도구(certbot)가 90일마다 자동으로 새로 받고, 새로 받은 뒤 nginx 를 다시 읽게 합니다. 2026-12-11 에 새로 받는 연습(`certbot renew --dry-run`)을 해서 통과했습니다.
 
-암호를 푸는 일은 nginx가 합니다. 그래서 스마트 플래너 상자에는 암호가 풀린 http 요청이 들어옵니다. 앱은 nginx가 붙여 준 `X-Forwarded-Proto: https`를 보고 "원래는 https로 들어온 요청"이라고 알아챕니다. 이 머리글을 믿으라는 설정이 [`application-prod.properties` 35줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/resources/application-prod.properties#L35)입니다. 머리글은 nginx처럼 같은 서버 안(127.x, 172.16~31.x 같은 내부 주소)에서 온 요청일 때만 믿습니다.
+암호를 푸는 일은 nginx가 합니다. 그래서 스마트 플래너 상자에는 암호가 풀린 http 요청이 들어옵니다. 앱은 nginx가 붙여 준 `X-Forwarded-Proto: https`를 보고 "원래는 https로 들어온 요청"이라고 알아챕니다. 이 머리글을 믿으라는 설정이 [`application-prod.properties` 14줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L14)입니다. 머리글은 nginx처럼 같은 서버 안(127.x, 172.16~31.x 같은 내부 주소)에서 온 요청일 때만 믿습니다.
 
 ## jar 하나에 화면 넣기
 
@@ -131,7 +131,7 @@ https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸�
 | 파일 | 머리글 | 어디서 |
 |---|---|---|
 | `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | [`WebConfig.java` 67~71줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/java/com/planner/config/WebConfig.java#L67-L71) |
-| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | [`application.properties` 24줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/resources/application.properties#L24), 28줄 |
+| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | [`application.properties` 14~15줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L14-L15) |
 | `/api/...`의 모든 답 | `no-store` (브라우저가 저장하지 않음) | [`SecurityHeadersFilter.java` 52줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/java/com/planner/config/SecurityHeadersFilter.java#L52) |
 
 `assets` 파일은 이름에 내용의 지문이 붙어서 내용이 바뀌면 이름도 바뀝니다. 새 버전을 올리면 새 `index.html`이 새 이름을 가리키므로 오래 저장해도 됩니다. 반대로 `index.html`을 오래 저장하면 새 버전을 올린 뒤에도 예전 화면이 뜨거나, 지워진 예전 파일을 찾다가 빈 화면이 될 수 있어서 매번 묻게 했습니다.
@@ -142,29 +142,26 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 ## 운영 설정과 비밀번호
 
-내 PC용 설정(`application.properties`)은 그대로 두고, 운영 서버에서만 덧씌우는 파일 `application-prod.properties`를 만들었습니다. 서버를 켤 때 `SPRING_PROFILES_ACTIVE=prod`를 주면 이 파일도 읽습니다.
+내 PC용 설정(`application.properties`)은 그대로 두고, 운영 서버에서만 덧씌우는 파일 [`application-prod.properties` 2~24줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L2-L24)을 살펴봅니다. 서버를 켤 때 `SPRING_PROFILES_ACTIVE=prod`를 주면 이 파일도 읽습니다.
 
 | 줄 | 설정 | 이유 |
 |---|---|---|
-| 20 | `ddl-auto=update` | 아래 "표 자동 고치기" 참고 |
-| 23~24 | SQL 출력 끔 | 알림 작업이 1분마다 SELECT를 해서 켜 두면 기록이 금방 쌓입니다 |
-| 27 | 로그인 쿠키에 `Secure` | 쿠키가 https로만 오갑니다. 누가 같은 와이파이에서 엿봐도 번호표를 훔칠 수 없습니다 |
-| 35 | nginx가 붙인 머리글 믿기 | 위 "https와 인증서" 참고 |
-| 39~42 | 오류 답에 내부 사정 넣지 않음 | 오류가 나도 코드 위치, 예외 이름 같은 것이 답에 실리지 않습니다 |
-| 46, 48 | 일꾼 수 40, DB 연결 5개 | 메모리 1GB 서버이고, 플래너 전용 MySQL 이 연결을 30개까지만 받기 때문입니다 |
+| 2~6 | Flyway와 `ddl-auto=validate` | 아래 "운영 DB 변경 이력" 참고 |
+| 8~9 | SQL 출력 끔 | 알림 작업이 1분마다 SELECT를 해서 켜 두면 기록이 금방 쌓입니다 |
+| 11 | 로그인 쿠키에 `Secure` | 쿠키가 https로만 오갑니다. 누가 같은 와이파이에서 엿봐도 번호표를 훔칠 수 없습니다 |
+| 14 | nginx가 붙인 머리글 믿기 | 위 "https와 인증서" 참고 |
+| 16~19 | 오류 답에 내부 사정 넣지 않음 | 오류가 나도 코드 위치, 예외 이름 같은 것이 답에 실리지 않습니다 |
+| 22, 24 | 일꾼 수 40, DB 연결 5개 | 메모리 1GB 서버이고, 플래너 전용 MySQL 이 연결을 30개까지만 받기 때문입니다 |
 
 비밀번호는 이 파일에도 적지 않습니다. 서버에만 있는 `planner.env` 파일(주인만 읽을 수 있게 `chmod 600`)에 적고, 스프링이 그 값을 환경변수로 받습니다. 스프링은 설정 이름을 대문자로 쓰고 점(`.`)을 밑줄(`_`)로 바꾼 환경변수를 같은 설정으로 읽습니다. 그래서 `spring.datasource.password`는 `SPRING_DATASOURCE_PASSWORD`로 줍니다. 견본은 `deploy/planner.env.example`에 있고, 진짜 비밀번호는 서버에서 무작위로 만들어 화면에 띄우지 않고 바로 파일에 넣습니다. 그래서 `config/secret.properties`가 없어도 서버가 켜집니다.
 
-### 표 자동 고치기는 그대로 update
+### 운영 DB 변경 이력
 
-운영에서도 `ddl-auto=update`를 씁니다. 서버가 켜질 때 자바 클래스(`@Entity`)를 보고 없는 표와 열만 더합니다. 10~12단계에서 표가 더 생기는 동안은 SQL을 손으로 쓰는 것보다 실수가 적기 때문입니다. 대신 이렇게 지킵니다.
+운영에서는 Flyway가 [버전별 SQL](../../src/main/resources/db/migration)을 순서대로 적용하고 Hibernate가 표와 열을 검증합니다. 빈 DB에는 V1부터 실행합니다. 이미 표가 있고 이력이 없으면 V1이 적용된 것으로 기록하므로 [기존 DB의 전환 전 점검](../../deploy/README.md)이 필요합니다.
 
-- 새 열은 NULL 허용으로 만듭니다. 이미 있는 줄에도 들어가고, 예전 버전으로 되돌려도 돕니다.
-- 열 이름이나 종류를 바꾸지 않습니다. `update`는 바꾼 것을 "새 열"로 보고 하나 더 만들 뿐입니다.
+- 이전 앱도 읽고 쓸 수 있게 열을 추가하고, 즉시 열을 삭제하거나 이름을 바꾸지 않습니다.
 - 새 버전을 올리기 직전에 자동 배포가 DB 를 백업합니다. 매일 새벽 4시 10분에도 백업합니다. 백업은 `deploy/backup-db.sh` 가 합니다. 끝까지 된 백업만 정식 이름을 받고, 실패한 백업은 남기지 않습니다(실패한 파일이 "최근 60개"에 끼면 좋은 백업이 밀려나기 때문입니다).
 - 백업으로 되돌릴 때는 `deploy/restore-db.sh`만 씁니다. 플래너를 멈추고, 지금 DB를 한 번 더 백업하고, DB를 비운 다음에 읽어 들이고, 확인한 뒤에만 다시 켭니다. 비우지 않고 읽으면 백업 뒤에 생긴 표가 남아서, 같은 회원 번호를 다시 받은 새 회원에게 남의 목표·면접 답이 붙을 수 있습니다.
-
-[`application.properties` 16줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/resources/application.properties#L16)도 더했습니다. "중복 금지" 약속(유일 키)을 없을 때만 만들라는 설정입니다. 이 줄이 없으면 Hibernate의 기본 방식은 키를 한 번 지웠다가 다시 만드는 것이라, 그사이 약속을 어기는 데이터가 있으면 키가 조용히 빠질 수 있습니다. 이 PC의 MySQL에서는 기본 방식으로도 켤 때 지우는 일이 일어나지 않았지만, 지우는 길 자체를 없애 두었습니다. 표가 다 자리 잡으면(12단계 뒤) 손으로 쓴 SQL로 표를 바꾸는 방식(Flyway 같은 도구)으로 옮길지 다시 정합니다.
 
 ## 로그인 시도 제한
 
@@ -244,7 +241,7 @@ MySQL의 문(3306)은 서버 바깥에 열려 있지 않습니다. 스마트 플
 
 깃허브가 서버에 들어가는 것이 아니라, 서버가 깃허브에서 받아 오기만 합니다. 그래서 깃허브에는 서버에 들어갈 열쇠가 없고, 저장소에 글을 쓸 수 있는 사람도 서버에는 들어올 수 없습니다. 자동으로 바뀌는 것은 jar 하나뿐이고, `deploy/` 의 파일(스크립트, nginx 설정)은 서버 관리자가 손으로 올립니다.
 
-되돌릴 때 DB 는 되돌리지 않습니다. 그래서 위 "표 자동 고치기는 그대로 update" 의 약속(새 열은 NULL 허용, 열 이름 바꾸지 않기)을 지켜야 이전 버전으로 돌아가도 돕니다.
+되돌릴 때 DB 는 되돌리지 않습니다. 그래서 위 "운영 DB 변경 이력"의 약속을 지켜야 이전 버전으로 돌아가도 돕니다.
 
 2026-12-11 에 일부러 망가진 jar 를 넣어 봤습니다. 서버가 6초 만에 "켜지지 않음"을 알아채고, 16초 뒤 이전 버전으로 돌아와 있었습니다. GitHub의 외부 점검(`.github/workflows/uptime.yml`)은 10시간 구간마다 첫 예약 실행에서 사이트·DB·인증서를 확인합니다. 실패하면 GitHub 알림 설정에 따라 시간표를 마지막으로 고친 사람에게 메일이 갑니다.
 

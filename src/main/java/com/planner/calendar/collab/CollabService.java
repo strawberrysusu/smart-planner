@@ -21,10 +21,16 @@ public class CollabService {
     static final int MEMBER_LIMIT=12, PAGE=30, ROW_LIMIT=1500;
     public record Member(long id,String nickname) {}
     public record Guest(long userId,String nickname,String reply) {}
-    public record Received(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end,String reply) {}
-    public record Meeting(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end) {}
+    public record Received(long id, String host, LocalDate date, LocalTime start, LocalDate endDate, LocalTime end,
+                           String reply, Boolean allDay) {
+        public Received { allDay = Schedule.resolveAllDay(allDay, start, end); }
+    }
+    public record Meeting(long id, String host, LocalDate date, LocalTime start, LocalDate endDate, LocalTime end,
+                          Boolean allDay) {
+        public Meeting { allDay = Schedule.resolveAllDay(allDay, start, end); }
+    }
     // 변경 전 시간에 대한 응답을 거절하려면 초대받은 사람이 본 시간이 필요하다.
-    public record Seen(LocalDate date,LocalTime start, LocalDate endDate, LocalTime end) {}
+    public record Seen(LocalDate date,LocalTime start, LocalDate endDate, LocalTime end, Boolean allDay) {}
     public record OwnerView(boolean away,List<Guest> guests) {}
     public record Check(boolean conflict,boolean awayConflict) {}
     public record Slot(LocalDateTime start, LocalDateTime end) {}
@@ -112,7 +118,7 @@ public class CollabService {
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public List<Received> inbox(long user,long before) {
         return em.createQuery("""
-                select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime,i.reply from MeetingInvite i
+                select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime,i.reply,s.allDay from MeetingInvite i
                 join i.schedule s join i.guest g join i.host h join User u on u.id=h.userId
                 where g.userId=:user and h.teamId=g.teamId and h.userId=s.userId and i.id<:before order by i.id desc
                 """,Received.class).setParameter("user",user).setParameter("before",before).setMaxResults(PAGE).getResultList();
@@ -138,7 +144,7 @@ public class CollabService {
         // 월 경계에 걸친 주를 표시하려면 앞뒤 달의 모임도 필요하다.
         LocalDate first=month.atDay(1).minusDays(7), last=month.atEndOfMonth().plusDays(7);
         return em.createQuery("""
-                select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime from MeetingInvite i
+                select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime,s.allDay from MeetingInvite i
                 join i.schedule s join i.guest g join i.host h join User u on u.id=h.userId
                 where g.userId=:user and h.teamId=g.teamId and h.userId=s.userId and i.reply='ACCEPTED'
                 and s.scheduleDate between :earliest and :last
@@ -161,7 +167,8 @@ public class CollabService {
         var schedule=schedules.findByIdAndUserIdForUpdate(invitation.schedule.getId(),invitation.host.getUserId())
                 .orElseThrow(CollabService::missing);
         em.refresh(invitation);
-        if(seen!=null && !seen.equals(new Seen(schedule.getScheduleDate(),schedule.getStartTime(),schedule.getEndDate(),schedule.getEndTime())))
+        if (seen != null && !seen.equals(new Seen(schedule.getScheduleDate(), schedule.getStartTime(),
+                schedule.getEndDate(), schedule.getEndTime(), seen.allDay() == null ? null : schedule.isAllDay())))
             throw new RuleException(HttpStatus.CONFLICT,"일정 시간이 바뀌었어요. 새 시간을 확인한 뒤 다시 답해 주세요.");
         invitation.reply=reply;
     }
@@ -172,7 +179,7 @@ public class CollabService {
                 and s.id<>:skip and s.scheduleDate between :earliest and :last
                 and (s.scheduleDate>=:first or s.endDate>=:first or (s.scheduleDate=:previous and s.endDate is null and s.endTime<s.startTime))
                 """;
-        String select="select s.scheduleDate,s.startTime,s.endDate,s.endTime,";
+        String select="select s.scheduleDate,s.startTime,s.endDate,s.endTime,s.allDay,";
         var out=new ArrayList<Busy>();
         for(String from : List.of(
                 "case when a.id is null then false else true end from Schedule s join TeamMember m on m.userId=s.userId left join AwayMarker a on a.schedule.id=s.id where m.teamId=:team and m.userId in :users ",
@@ -185,9 +192,10 @@ public class CollabService {
                     .setParameter("last",window.end().minusNanos(1).toLocalDate()).setMaxResults(ROW_LIMIT+1).getResultList();
             if(rows.size()>ROW_LIMIT) throw bad("일정이 많습니다. 더 적은 인원 또는 짧은 일정으로 확인해 주세요.");
             for(var row:rows) {
-                var w=MeetingWindow.of((LocalDate)row[0],(LocalTime)row[1],(LocalDate)row[2],(LocalTime)row[3]);
-                if((Boolean)row[4] && row[3]==null) w=w.untilMidnight();
-                if(window.overlaps(w)) out.add(new Busy(w,(Boolean)row[4]));
+                var w=MeetingWindow.of((LocalDate)row[0],(LocalTime)row[1],(LocalDate)row[2],(LocalTime)row[3],
+                        Schedule.resolveAllDay((Boolean)row[4], (LocalTime)row[1], (LocalTime)row[3]));
+                if((Boolean)row[5] && row[3]==null) w=w.untilMidnight();
+                if(window.overlaps(w)) out.add(new Busy(w,(Boolean)row[5]));
             }
         }
         return out;
@@ -215,7 +223,8 @@ public class CollabService {
     public Check check(long user,long id,List<Long> ids) {
         var me=membership(user,false);
         var s=schedules.findByIdAndUserId(id,user).orElseThrow(CollabService::missing);
-        var busy=busy(me.getTeamId(),selected(me,ids),MeetingWindow.of(s.getScheduleDate(),s.getStartTime(),s.getEndDate(),s.getEndTime()),id);
+        var window = MeetingWindow.of(s.getScheduleDate(), s.getStartTime(), s.getEndDate(), s.getEndTime(), s.isAllDay());
+        var busy = busy(me.getTeamId(), selected(me, ids), window, id);
         return new Check(!busy.isEmpty(),busy.stream().anyMatch(Busy::away));
     }
 }

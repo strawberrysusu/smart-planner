@@ -58,6 +58,18 @@ public class Schedule {
 
     private LocalTime endTime;
 
+    @Column(name = "all_day")
+    private Boolean allDay;
+
+    // 롤백한 이전 앱은 시각만 수정해 all_day=true를 남길 수 있다. 명시한 false는 같은 시각이어도 유지한다.
+    public static boolean resolveAllDay(Boolean value, LocalTime start, LocalTime end) {
+        return !Boolean.FALSE.equals(value) && LocalTime.MIDNIGHT.equals(start) && LocalTime.of(23, 59).equals(end);
+    }
+
+    public boolean isAllDay() {
+        return resolveAllDay(allDay, startTime, endTime);
+    }
+
     @Column(nullable = false, length = 50)
     private String title;
 
@@ -209,6 +221,13 @@ public class Schedule {
 
     public Schedule(Long userId, LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
             String title, Integer remindMinutes, boolean privateToMe, String requestId) {
+        this(userId, scheduleDate, endDate, startTime, endTime, title, remindMinutes, privateToMe, requestId,
+                resolveAllDay(null, startTime, endTime));
+    }
+
+    Schedule(Long userId, LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
+            String title, Integer remindMinutes, boolean privateToMe, String requestId, boolean allDay) {
+        this.allDay = allDay;
         this.endDate = endDate;
         this.userId = userId;
         this.scheduleDate = scheduleDate;
@@ -289,7 +308,14 @@ public class Schedule {
 
     public void update(LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
             String title, Integer remindMinutes, boolean privateToMe) {
+        update(scheduleDate, endDate, startTime, endTime, title, remindMinutes, privateToMe,
+                resolveAllDay(null, startTime, endTime));
+    }
+
+    void update(LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
+            String title, Integer remindMinutes, boolean privateToMe, boolean allDay) {
         LocalDateTime oldStart = getStartAt();
+        this.allDay = allDay;
         this.endDate = endDate;
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;

@@ -101,7 +101,7 @@
 
 `users` 표에는 `email_notify` 열이 붙었습니다. 이메일 알림을 켰는지 적는 칸이고, 비어 있으면 꺼진 것으로 봅니다. 켜고 끄는 화면은 설정(06번 글)에 있습니다.
 
-열을 덧붙이는 SQL은 따로 없습니다. 02번 글에서 본 `ddl-auto=update`가 서버를 켤 때 알아서 붙입니다. 이미 있던 일정은 새 열이 비어 있으므로 "알림 없음"이 됩니다.
+운영 MySQL의 알림 열은 [Flyway V1](../../src/main/resources/db/migration/V1__planner_schema.sql)에 포함됩니다. 로컬 개발에서는 Hibernate가 열을 만듭니다. 알림 시각이 비어 있는 일정은 알림이 없습니다.
 
 ## 색인(index)
 

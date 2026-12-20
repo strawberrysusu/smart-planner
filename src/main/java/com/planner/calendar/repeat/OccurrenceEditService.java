@@ -81,16 +81,18 @@ class OccurrenceEditService {
     private static String fingerprint(Long id, Edit edit) {
         var r = edit.schedule();
         var label = edit.occurrenceLabel();
-        return RepeatService.digest("edit", id, edit.version(), edit.scope(), r.date(), r.endDate(), r.startTime(),
+        String fingerprint = RepeatService.digest("edit", id, edit.version(), edit.scope(), r.date(), r.endDate(), r.startTime(),
                 r.endTime(), r.title(), r.remindMinutes(), r.privateToMe(), r.revision(), r.requestId(), r.memo(),
                 r.memoShared(), r.address(), r.meetingUrl(), r.eventColor(), r.preventDuplicate(),
                 label == null ? null : RepeatService.digest(label.labelId(), label.customName(), label.customColor()));
+        return r.allDay() == null ? fingerprint : RepeatService.digest(fingerprint, r.allDay());
     }
 
     private static ScheduleInput merge(Schedule row, Schedule pivot, ScheduleInput input, long delta, java.time.ZoneId zone) {
         LocalDate day = row.getScheduleDate().plusDays(delta);
         if (DateTexts.parseDate(day.toString()) == null) throw RepeatRule.bad("옮긴 날짜가 지원 범위를 벗어납니다.");
-        boolean toggleAllDay = allDay(pivot.getStartTime(), pivot.getEndTime()) != allDay(input.startTime(), input.endTime());
+        boolean toggleAllDay = pivot.isAllDay() != input.allDay();
+        boolean allDay = toggleAllDay ? input.allDay() : row.isAllDay();
         LocalTime start = toggleAllDay ? input.startTime() : choose(row.getStartTime(), pivot.getStartTime(), input.startTime());
         LocalTime end = toggleAllDay ? input.endTime() : choose(row.getEndTime(), pivot.getEndTime(), input.endTime());
         LocalDate endDay = row.getEndDate() == null ? null : row.getEndDate().plusDays(delta);
@@ -104,7 +106,7 @@ class OccurrenceEditService {
                 endDay = day.plusDays(spanOf(row));
             }
         }
-        if (!allDay(input.startTime(), input.endTime()) && !zone.equals(com.planner.config.TimeConfig.ZONE)) {
+        if (!allDay && !zone.equals(com.planner.config.TimeConfig.ZONE)) {
             var moved = start.equals(row.getStartTime()) && input.startTime().equals(pivot.getStartTime())
                     ? RepeatService.recurringStart(row.getStartAt(), day, zone)
                     : RepeatService.relativeStart(input.date().atTime(input.startTime()), pivot.getStartAt(), row.getStartAt(), zone);
@@ -130,7 +132,7 @@ class OccurrenceEditService {
                 changed(pivot.getEventColor(), details.eventColor()));
         return new ScheduleInput(day, endDay, start, end, choose(row.getTitle(), pivot.getTitle(), input.title()),
                 choose(row.getRemindMinutes(), pivot.getRemindMinutes(), input.remindMinutes()),
-                choose(row.isPrivateToMe(), pivot.isPrivateToMe(), input.privateToMe()), patch);
+                choose(row.isPrivateToMe(), pivot.isPrivateToMe(), input.privateToMe()), patch, null, allDay);
     }
 
     private static Boolean memoSharing(Schedule row, Schedule pivot, String replacement, Boolean requested) {
@@ -143,10 +145,6 @@ class OccurrenceEditService {
     private static long spanOf(Schedule row) {
         if (row.getEndDate() != null) return ChronoUnit.DAYS.between(row.getScheduleDate(), row.getEndDate());
         return row.getEndTime() != null && row.getEndTime().isBefore(row.getStartTime()) ? 1 : 0;
-    }
-
-    private static boolean allDay(LocalTime start, LocalTime end) {
-        return LocalTime.MIDNIGHT.equals(start) && LocalTime.of(23, 59).equals(end);
     }
 
     private static <T> T choose(T current, T previous, T requested) {

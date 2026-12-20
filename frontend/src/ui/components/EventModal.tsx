@@ -208,7 +208,7 @@ function EventForm(props: EventModalProps) {
       };
       if (batching) {
         const result = await registerBatch(batch, {
-          ...details, endTime: details.endTime || null, memo: notes.trim(),
+          ...details, allDay: isAllDay, endTime: details.endTime || null, memo: notes.trim(),
         }, message => confirmDialog({ message, confirmLabel: tr('확인'), cancelLabel: tr('취소'), danger: true }), batchSession);
         if (!active.current) return;
         if (result.failed.length) {

@@ -217,9 +217,10 @@ public class CalendarController {
             throw new InvalidField("endDate", "종료 날짜가 올바르지 않습니다.");
         }
         if (request.startTime() == null || request.startTime().isBlank()) {
-            throw new InvalidField("startTime", "시작 시각을 입력해 주세요.");
-        }
-        if (DateTexts.parseTime(request.startTime()) == null) {
+            if (!Boolean.TRUE.equals(request.allDay())) {
+                throw new InvalidField("startTime", "시작 시각을 입력해 주세요.");
+            }
+        } else if (DateTexts.parseTime(request.startTime()) == null) {
             throw new InvalidField("startTime", "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)");
         }
         boolean hasEnd = request.endTime() != null && !request.endTime().isBlank();
@@ -241,7 +242,7 @@ public class CalendarController {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
                 DateTexts.parseTime(request.startTime()),
                 endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details(),
-                request.occurrenceLabel());
+                request.occurrenceLabel(), request.allDay());
     }
 
     public static LocalTime endTimeOf(ScheduleRequest request) {

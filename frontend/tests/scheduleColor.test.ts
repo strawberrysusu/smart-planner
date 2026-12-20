@@ -102,3 +102,10 @@ for (const labelId of [-1, 7]) {
     }
   })
 }
+
+test('종일 여부는 서버 값이 우선이고 구버전 응답에서만 시각을 사용한다', () => {
+  const times = { startTime: '00:00', endTime: '23:59' }
+  assert.equal(event(null, times).isAllDay, true)
+  assert.equal(event(null, { ...times, allDay: false }).isAllDay, false)
+  assert.equal(event(null, { ...times, allDay: true }).isAllDay, true)
+})

@@ -17,6 +17,7 @@ export type DayLabel = {
 export type OccurrenceLabel = { labelId: number; customName: string; customColor: string }
 
 export type ScheduleDetails = {
+  allDay?: boolean
   memo?: string | null
   memoShared?: boolean
   address?: string | null
@@ -118,7 +119,7 @@ export type TeamSchedule = ScheduleDetails & {
 }
 
 // 내가 수락한 팀원의 모임. 제목과 메모는 받지 않는다.
-export type Meeting = { id: number; host: string; date: string; start: string; endDate: string | null; end: string | null }
+export type Meeting = { allDay?: boolean; id: number; host: string; date: string; start: string; endDate: string | null; end: string | null }
 
 export type MonthData = {
   meetings?: Meeting[]

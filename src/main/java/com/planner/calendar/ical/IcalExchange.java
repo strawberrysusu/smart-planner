@@ -38,7 +38,7 @@ public class IcalExchange {
     }
 
     // 팀 정보·메모·참석자·주소가 파일에 섞이지 않도록 내보낼 필드를 제한한다.
-    public record Row(String uid, String title, String date, String endDate, String startTime, String endTime) {}
+    public record Row(String uid, String title, String date, String endDate, String startTime, String endTime, Boolean allDay) {}
     // skipped에는 trashed도 포함된다.
     public record Counts(int created, int skipped, int trashed) {}
 
@@ -51,7 +51,7 @@ public class IcalExchange {
                         new CalendarRuleException(HttpStatus.NOT_FOUND, "내 일정을 찾을 수 없습니다.")));
         return rows.stream().map(s -> new Row(uid(s), s.getTitle(), s.getScheduleDate().toString(),
                 s.getEndDate() == null ? null : s.getEndDate().toString(), DateTexts.formatTime(s.getStartTime()),
-                DateTexts.formatTime(s.getEndTime()))).toList();
+                DateTexts.formatTime(s.getEndTime()), s.isAllDay())).toList();
     }
 
     private static byte[] hash(String text) {
@@ -105,7 +105,8 @@ public class IcalExchange {
             String requestKey = key(r.uid());
             // 가져오기로 휴지통의 일정을 복원하거나 나머지 일정까지 취소하지 않는다.
             if (schedules.countTrashedRequest(user, requestKey) > 0) { trashed++; continue; }
-            var result = calendar.createSchedule(user, new ScheduleInput(start, last, a, b, r.title(), null, true), requestKey);
+            var input = new ScheduleInput(start, last, a, b, r.title(), null, true, null, null, r.allDay());
+            var result = calendar.createSchedule(user, input, requestKey);
             if (result.created()) created++;
         }
         return new Counts(created, rows.length - created, trashed);

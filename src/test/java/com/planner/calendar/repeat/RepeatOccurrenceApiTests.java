@@ -399,4 +399,18 @@ class RepeatOccurrenceApiTests {
         assertThat(month("2032-03").<List<Map<String, Object>>>read("$.schedules")).hasSize(3)
                 .allSatisfy(item -> assertThat(item).containsEntry("occurrenceLabel", SUBMIT).containsEntry("recurring", true));
     }
+
+    @Test void explicitTimedSeriesKeepsItsKindAndRejectsChangedRetry() throws Exception {
+        var form = fields("2032-03-01");
+        form.putAll(Map.of("startTime", "00:00", "endTime", "23:59", "allDay", false));
+        var body = series(form, "DAILY", "2032-03-03", SUBMIT);
+        call(post(SERIES), body, 201);
+        form.put("allDay", true);
+        call(post(SERIES), body, 409);
+        Long first = rows().get(0).getId();
+        call(put(EDIT, first), edit(first, "ALL", Map.of("title", "제목 수정")), 200);
+        assertThat(month("2032-03").<List<Boolean>>read("$.schedules[*].allDay")).containsExactly(false, false, false);
+        call(put(EDIT, first), edit(first, "ALL", Map.of("allDay", true)), 200);
+        assertThat(month("2032-03").<List<Boolean>>read("$.schedules[*].allDay")).containsExactly(true, true, true);
+    }
 }

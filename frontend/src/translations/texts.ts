@@ -980,10 +980,6 @@ export const TEXTS: Record<string, Translation> = {
     'Events must be within 1900–2999 and up to 366 days.',
     '予定の範囲は1900～2999年、最大366日です。',
   ],
-  '00:00~23:59 시간 일정은 이 앱의 종일 일정과 구분할 수 없습니다. VALUE=DATE로 변환해 주세요.': [
-    'A 00:00–23:59 event can\'t be told apart from an all-day event in this app. Convert it to VALUE=DATE.',
-    '00:00～23:59の予定は、このアプリの終日の予定と区別できません。VALUE=DATE に変換してください。',
-  ],
   'UTF-8로 저장된 .ics 파일을 선택해 주세요.': ['Choose an .ics file saved as UTF-8.', 'UTF-8で保存された .ics ファイルを選んでください。'],
   '단일 VCALENDAR 파일이 아닙니다.': ['This is not a single VCALENDAR file.', '単一の VCALENDAR ファイルではありません。'],
   '잘못된 속성 줄입니다.': ['Invalid property line.', '不正なプロパティ行です。'],
