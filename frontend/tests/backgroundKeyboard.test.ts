@@ -4,7 +4,7 @@ import { act, createElement } from 'react'
 import { Window, type HTMLButtonElement } from 'happy-dom'
 import { createServer } from 'vite'
 
-test('날짜 메뉴에서 화살표와 Home으로 사진 변경·복원을 이동하고 Escape로 초점을 돌려준다', async t => {
+test('배경 설정에서 조절 패널을 접고 펼치며 Escape 취소로 돌아간다', async t => {
   const win = new Window({ url: 'http://localhost/' })
   const doc = win.document
   Object.assign(globalThis, { window: win, document: doc, IS_REACT_ACT_ENVIRONMENT: true })
@@ -16,18 +16,17 @@ test('날짜 메뉴에서 화살표와 Home으로 사진 변경·복원을 이�
     await vite.close()
     await win.happyDOM.close()
   })
-  const { default: DateRestore } = await vite.ssrLoadModule('/src/ui/components/DateRestore.tsx')
-  await act(async () => root.render(createElement(DateRestore, { selectedDate: '2026-12-17', onRestored() {} })))
-  const more = doc.querySelector<HTMLButtonElement>('[aria-label="날짜 더보기"]')!
-  await act(async () => more.click())
-  const press = (key: string) => act(async () => {
-    doc.activeElement!.dispatchEvent(new win.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
-  })
-  await press('ArrowDown')
-  assert.match(doc.activeElement!.textContent!, /배경 이미지 변경/)
-  await press('Home')
-  assert.match(doc.activeElement!.textContent!, /삭제한 일정 복원/)
-  await press('Escape')
-  assert.equal(doc.activeElement, more)
-  assert.equal(more.getAttribute('aria-expanded'), 'false')
+  const { BackgroundEditor } = await vite.ssrLoadModule('/src/ui/components/BackgroundEditor.tsx')
+  const done = t.mock.fn()
+  await act(async () => root.render(createElement(BackgroundEditor, { onDone: done })))
+  const dialog = doc.querySelector('dialog')!
+  assert.ok(dialog.open)
+  const toggle = dialog.querySelector<HTMLButtonElement>('[aria-expanded]')!
+  await act(async () => toggle.click())
+  assert.ok(dialog.querySelector('.photo-controls')!.hasAttribute('hidden'))
+  await act(async () => toggle.click())
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+  assert.match(dialog.textContent, /배경 이미지 변경/)
+  await act(async () => { dialog.dispatchEvent(new win.Event('cancel', { cancelable: true })) })
+  assert.equal(done.mock.callCount(), 1)
 })

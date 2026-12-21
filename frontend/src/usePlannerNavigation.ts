@@ -5,7 +5,7 @@ import { DEFAULT_DAY_COUNT, FEATURE_PAGES, plannerUrl, validDay, validDayCount, 
 
 const panels = [
   'settings', 'settings-account', 'settings-interview', 'account', 'profile',
-  'goals', 'interview', 'team', 'recommend', 'kokedama', 'shop', 'showcase', 'tools', 'drawer', 'inspector', 'event', 'task',
+  'goals', 'interview', 'team', 'recommend', 'kokedama', 'shop', 'showcase', 'background', 'tools', 'drawer', 'inspector', 'event', 'task',
 ] as const
 export type Panel = typeof panels[number]
 export const showsSnow = (panel: Panel | null) => panel === 'settings' || panel === 'goals'

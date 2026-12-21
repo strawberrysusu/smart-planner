@@ -29,6 +29,7 @@ import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
 import { storedEvent, zonedClock, wallInstant } from './ui/utils/calendarTimeZone'
+import { BackgroundEditor } from './ui/components/BackgroundEditor'
 import DateRestore from './ui/components/DateRestore'
 import { LoadingScreen } from './ui/components/LoadingScreen'
 import { MonthView } from './ui/components/MonthView'
@@ -123,7 +124,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     setEventPopup(null)
   })
-  const { section: activeSection, view: viewMode, date: selectedDate, dayCount } = route
+  const preview = panel === 'background'
+  const activeSection = preview ? 'calendar' : route.section
+  const viewMode = preview ? 'month' : route.view
+  const { date: selectedDate, dayCount } = route
+  const [restoreTarget, setRestoreTarget] = useState<HTMLDivElement | null>(null)
   const searchOpen = route.search !== null
   const eventModalOpen = panel === 'event'
   const taskModalOpen = panel === 'task'
@@ -763,12 +768,15 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     </>
   )
 
-  const dateMenu = (mobile = false) => scope === 'personal' && <DateRestore mobile={mobile} onTools={mobile ? toggleTools : undefined} selectedDate={selectedDate} onRestored={date => {
-    openDayPanel(date)
+  const dateRestore = activeSection === 'calendar' && scope === 'personal' && <DateRestore mobile={isMobile} target={restoreTarget} selectedDate={selectedDate} onRestored={date => {
+    if (toolsOpen) closePanel('tools')
+    else openDayPanel(date)
     void reloadAfterChange()
   }} />
   return (
     <div className="planner-viewport h-screen supports-[height:100dvh]:h-dvh flex flex-col bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface overflow-hidden font-body antialiased">
+      {preview && <BackgroundEditor onDone={() => closePanel('background')} />}
+      {dateRestore}
       <TopBar
         activeSection={activeSection}
         onChangeSection={handleChangeSection}
@@ -779,7 +787,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
         onDayCountChange={handleSelectDayCount}
         mobileDrawerOpen={drawerOpen}
-        mobileCalendar={isMobile ? { showHolidays, dateMenu: dateMenu(true) } : undefined}
+        mobileCalendar={isMobile ? { showHolidays, tools: <button type="button" ref={toolsButton} aria-label={tr('일정 도구')} aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
+          className="inline-flex size-11 items-center justify-center rounded-full hover:bg-current/10">
+          <span aria-hidden="true" className="material-symbols-outlined text-[22px]">tune</span>
+        </button> } : undefined}
         featurePanelOpen={featurePanel !== null || settingsOpen || inspectorModal || searchOpen}
         menuButton={menuButton}
         onToggleMenu={handleToggleSidebar}
@@ -856,7 +867,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                         <span className="material-symbols-outlined text-[16px]" aria-hidden="true">expand_more</span>
                       </button>
                     </div>
-                    {dateMenu()}
+                    <span className="hidden lg:flex items-center gap-1.5 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">person</span>
+                      {tr('내 달력')}
+                    </span>
                   </>
                 )}
               </div>
@@ -865,7 +879,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                 {!isMobile && teamCalendar && (
                   <span className="mx-1 h-4 w-px bg-light-outline-variant dark:bg-dark-outline-variant" aria-hidden="true" />
                 )}
-                <button ref={toolsButton} type="button" aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
+                <button ref={isMobile ? undefined : toolsButton} aria-label={tr('일정 도구')} type="button" aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
                   className={`shrink-0 inline-flex items-center gap-1.5 min-h-9 px-3 rounded-md border text-sm font-semibold transition-colors duration-state-change ${
                     toolsOpen
                       ? 'border-light-ink dark:border-dark-ink bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
@@ -879,7 +893,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
           {toolsOpen && (
             <ErrorBoundary scope="calendar-tools" resetKey={toolsOpen} overlay>
-              <CalendarTools initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')} anchorRef={toolsButton}/>
+              <CalendarTools restoreTarget={scope === 'personal' ? setRestoreTarget : undefined} initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')} anchorRef={toolsButton}/>
             </ErrorBoundary>
           )}
           {activeSection === 'tasks' && tasksReady && missingTaskStore ? (
@@ -1178,6 +1192,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           navigate({ section: 'calendar', date }, 'replace', true, 'team')
           openCreateModal(date, 10)
         }}
+        onBackground={() => openPanel('background')}
         onSettingsSectionChange={(section) => {
           if (section === 'menu') closePanel(panel)
           else openPanel(section === 'account' ? 'settings-account' : 'settings-interview')

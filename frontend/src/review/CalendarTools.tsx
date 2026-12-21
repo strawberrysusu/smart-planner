@@ -16,8 +16,9 @@ const panels = {
 const labels = { repeat: '반복 일정', google: 'Google 캘린더', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
 const icons = { repeat: 'repeat', google: 'calendar_month', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
 type Tool = keyof typeof panels
-export function CalendarTools({ initialId, schedules, onClose, onChanged, anchorRef }: {
+export function CalendarTools({ initialId, schedules, onClose, onChanged, restoreTarget, anchorRef }: {
   initialId: number | null; schedules: Schedule[]; onClose: () => void; onChanged: () => void
+  restoreTarget?: (node: HTMLDivElement | null) => void
   anchorRef?: RefObject<HTMLElement | null>
 }) {
   const panel = useRef<HTMLDivElement>(null)
@@ -78,6 +79,7 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, anchor
           <small>{tr('내 달력에서 보고 있는 달의 저장된 일정을 선택하세요. 받은 초대는 일정 선택 없이 확인할 수 있어요.')}</small>
         </label>}
         <section key={`${tool}:${scheduleId ?? '-'}`} className="tools-body" aria-label={tr(labels[tool])}>
+          {tool === 'trash' && restoreTarget && <div ref={restoreTarget} />}
           <Suspense fallback={<p role="status" className="tools-status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged}/></Suspense>
         </section>
       </div>

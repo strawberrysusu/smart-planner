@@ -17,7 +17,7 @@ test('기존 사진에서 전체 보기로 전환하면 두 레이어를 쓰고 
     await win.happyDOM.close()
   })
   const { PhotoContext } = await vite.ssrLoadModule('/src/calendarPhoto.ts')
-  const { default: DateRestore } = await vite.ssrLoadModule('/src/ui/components/DateRestore.tsx')
+  const { BackgroundEditor } = await vite.ssrLoadModule('/src/ui/components/BackgroundEditor.tsx')
   const { MonthView } = await vite.ssrLoadModule('/src/ui/components/MonthView.tsx')
   const listeners = new Set<() => void>()
   const framing = { zoom: 150, x: 25, y: 70 }
@@ -29,13 +29,12 @@ test('기존 사진에서 전체 보기로 전환하면 두 레이어를 쓰고 
   }
   const selectedDate = '2026-12-18'
   await act(async () => root.render(createElement(PhotoContext.Provider, { value: store },
-    createElement(DateRestore, { selectedDate }),
+    createElement(BackgroundEditor, { onDone() {} }),
     createElement(MonthView, { selectedDate, floatingAdd: true, dailyCapacity: 10, events: [] }))))
-  await act(async () => doc.querySelector<HTMLButtonElement>('[aria-label="날짜 더보기"]')!.click())
-  const [fill, fit] = doc.querySelectorAll<HTMLButtonElement>('[role=menuitemradio]')
-  assert.equal(fill.getAttribute('aria-checked'), 'true')
+  const [fill, fit] = doc.querySelectorAll<HTMLButtonElement>('dialog button[aria-pressed]')
+  assert.equal(fill.getAttribute('aria-pressed'), 'true')
   await act(async () => fit.click())
-  assert.equal(fit.getAttribute('aria-checked'), 'true')
+  assert.equal(fit.getAttribute('aria-pressed'), 'true')
   const images = doc.querySelectorAll('.with-backdrop img')
   assert.equal(images.length, 2)
   assert.equal(images[0].getAttribute('src'), images[1].getAttribute('src'))

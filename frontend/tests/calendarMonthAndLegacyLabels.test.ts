@@ -114,8 +114,10 @@ test('휴지통 복원 후 다른 날짜 라벨에 묻히지 않고 구형·신�
   await act(async () => root.render(createElement(PlannerApp, { me, onLogout() {}, onMeChange() {} })))
   const visible = () => [legacy, modern, lesson].filter(s => doc.querySelector(`.month-cell [title^="${s.title} ·"]`)).map(s => s.id)
   assert.deepEqual(visible(), [2, 3])
-  await click('[aria-label="날짜 더보기"]')
-  await click('[role="menuitem"]')
+  await click('main button[aria-label="일정 도구"]')
+  const trash = [...doc.querySelectorAll<HTMLElement>('.calendar-tools nav button')].find(button => button.textContent.includes('휴지통'))!
+  await act(async () => trash.click())
+  await click('.calendar-tools .tools-restore')
   assert.equal(restored, true)
   assert.deepEqual(visible(), [1, 2, 3])
   await click('[aria-label="기타 라벨 숨기기"]')

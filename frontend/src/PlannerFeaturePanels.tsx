@@ -38,6 +38,7 @@ type Props = {
   sidebarOptions: SidebarOptionsData
   onClose: () => void
   onTeamAddEvent: (date: string) => void
+  onBackground?: () => void
   onSettingsSectionChange: (section: 'menu' | 'account' | 'interview') => void
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
   onLogout: Logout
@@ -57,7 +58,7 @@ type Props = {
 
 export function PlannerFeaturePanels({
   health, featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
-  onClose, onTeamAddEvent, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
+  onClose, onTeamAddEvent, onBackground, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
   onOpenFeature, onOpenCalendar, onSpoonsChange, spoons, recovery, recommendInitialTab,
 }: Props) {
   if (featurePanel === 'recommend') {
@@ -96,6 +97,7 @@ export function PlannerFeaturePanels({
             {featurePanel === 'kokedama' && <KokedamaPage health={health} onBack={onOpenCalendar} onOpenShop={() => onOpenFeature('shop')} onOpenShowcase={() => onOpenFeature('showcase')} onOpenCalendar={onOpenCalendar} spoons={spoons} />}
             {featurePanel === 'settings' && (
               <SettingsPage
+                onBackground={onBackground}
                 plannerOptions={isMobile && <SidebarOptions {...sidebarOptions} onDone={onClose} />}
                 section={panel === 'settings-account' ? 'account' : panel === 'settings-interview' ? 'interview' : 'menu'}
                 onSectionChange={onSettingsSectionChange}

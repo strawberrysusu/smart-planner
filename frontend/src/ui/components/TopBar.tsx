@@ -20,7 +20,7 @@ interface TopBarProps {
   onViewModeChange: (mode: ViewMode) => void;
   onDayCountChange?: (count: number) => void;
   mobileDrawerOpen: boolean;
-  mobileCalendar?: { showHolidays: boolean; dateMenu?: React.ReactNode };
+  mobileCalendar?: { showHolidays: boolean; tools?: React.ReactNode };
   featurePanelOpen?: boolean;
   menuButton: React.Ref<HTMLButtonElement>;
   onToggleMenu: () => void;
@@ -599,7 +599,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         )}
 
-        {activeSection === 'calendar' && mobileCalendar?.dateMenu}
+        {activeSection === 'calendar' && mobileCalendar?.tools}
         <button
           type="button"
           onClick={onOpenSearch}

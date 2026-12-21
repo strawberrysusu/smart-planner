@@ -241,7 +241,7 @@ function DeviceSession() {
   </>
 }
 
-function CalendarPreferences({ children }: { children?: ReactNode }) {
+function CalendarPreferences({ children, onBackground }: { children?: ReactNode; onBackground?: () => void }) {
   const { preferences, update } = useSettingsPreferences()
   const [pendingZone, setPendingZone] = useState<TimeZoneId | null>(null)
   const [saving, setSaving] = useState(false)
@@ -339,6 +339,13 @@ function CalendarPreferences({ children }: { children?: ReactNode }) {
         <PreferenceRow icon="restore" label={tr('앱 업데이트')} hint={tr('작성 중인 내용을 저장한 뒤 업데이트하세요.')} control={<ManualUpdate />} />
       </PreferenceGroup>
 
+      {onBackground && <PreferenceGroup title={tr('화면 설정')} description={tr('달력을 보면서 사진과 위치를 조절하세요.')}>
+        <PreferenceRow icon="palette" label={tr('배경 이미지')} hint={tr('이 브라우저에만 저장돼요.')}
+          control={<button type="button" aria-haspopup="dialog" onClick={onBackground}
+            className="min-h-11 px-4 rounded-full bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary font-semibold">
+            {tr('배경 이미지 변경')}
+          </button>} />
+      </PreferenceGroup>}
       {children}
       <PreferenceGroup title={t.calendarGroup} description={t.calendarDesc}>
         <PreferenceRow
