@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { isAllDaySchedule } from '../allDay'
 import { api } from '../api'
 import { restoreSchedule } from './trashUndo'
 import { tr } from '../i18n'
 
-type Item = { id: number; date: string; endDate: string | null; startTime: string; endTime: string | null; title: string; revision: number; expiresAt: string }
+type Item = { allDay?: boolean; id: number; date: string; endDate: string | null; startTime: string; endTime: string | null; title: string; revision: number; expiresAt: string }
 type Page = { items: Item[]; hasMore: boolean }
 function startLabel(item: Item) {
-  return item.startTime === '00:00' && item.endTime === '23:59' ? tr('종일') : item.startTime
+  return isAllDaySchedule(item) ? tr('종일') : item.startTime
 }
 
 export function TrashPanel({ onChanged }: { scheduleId: number | null; onChanged: () => void }) {

@@ -55,14 +55,14 @@ public class TrashService {
     }
 
     public record Item(long id, String title, LocalDate date, LocalDate endDate, String startTime, String endTime, long revision,
-                       LocalDateTime deletedAt, LocalDateTime expiresAt) {}
+                       LocalDateTime deletedAt, LocalDateTime expiresAt, boolean allDay) {}
     public record Page(List<Item> items, boolean hasMore) {}
 
     @Transactional(readOnly = true)
     public Page list(long userId, int page) {
         if (page < 0) throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "목록 번호가 올바르지 않아요.");
         var rows = db.query("""
-                select id, title, schedule_date, end_date, start_time, end_time, revision, deleted_at from schedules
+                select id, title, schedule_date, end_date, start_time, end_time, revision, deleted_at, all_day from schedules
                 where user_id = ? and deleted_at > ? order by deleted_at desc, id desc limit ? offset ?
                 """, TrashService::item, userId, LocalDateTime.now(clock).minusDays(DAYS), PAGE_SIZE + 1, (long) page * PAGE_SIZE);
         return new Page(rows.stream().limit(PAGE_SIZE).toList(), rows.size() > PAGE_SIZE);
@@ -75,13 +75,18 @@ public class TrashService {
         return new Item(r.getLong("id"), r.getString("title"), r.getObject("schedule_date", LocalDate.class),
                 end == null ? null : r.getObject("end_date", LocalDate.class),
                 start.withSecond(0).withNano(0).toString(), end == null ? null : end.withSecond(0).withNano(0).toString(),
-                r.getLong("revision"), deleted, deleted.plusDays(DAYS));
+                r.getLong("revision"), deleted, deleted.plusDays(DAYS), allDay(r));
+    }
+
+    private static boolean allDay(ResultSet r) throws SQLException {
+        return Schedule.resolveAllDay(r.getObject("all_day", Boolean.class),
+                r.getObject("start_time", LocalTime.class), r.getObject("end_time", LocalTime.class));
     }
 
     @Transactional(readOnly = true)
     public Page latestOn(long userId, LocalDate date) {
         var rows = db.query("""
-                select id, title, schedule_date, end_date, start_time, end_time, revision, deleted_at from schedules
+                select id, title, schedule_date, end_date, start_time, end_time, revision, deleted_at, all_day from schedules
                 where user_id = ? and deleted_at > ? and (
                     schedule_date = ? or (schedule_date < ? and end_time is not null and (
                         end_date > ? or (end_date = ? and end_time <> time '00:00:00')
@@ -94,14 +99,14 @@ public class TrashService {
 
     private record Row(LocalDate date, long revision, LocalDateTime deleted, String title,
                        LocalDate endDate, LocalTime start, LocalTime end, String memo, boolean memoShared,
-                       String address, String meetingUrl, String color, boolean privateToMe, Integer remindMinutes) {
+                       String address, String meetingUrl, String color, boolean privateToMe, Integer remindMinutes, boolean allDay) {
         private static LocalDate effectiveEnd(LocalDate date, LocalDate endDate, LocalTime start, LocalTime end) {
             if (endDate != null) return endDate;
             return end != null && end.isBefore(start) ? date.plusDays(1) : date;
         }
 
         boolean matches(Schedule other) {
-            return title.equals(other.getTitle()) && Objects.equals(end, other.getEndTime())
+            return allDay == other.isAllDay() && title.equals(other.getTitle()) && Objects.equals(end, other.getEndTime())
                     && effectiveEnd(date, endDate, start, end).equals(effectiveEnd(date, other.getEndDate(), start, end));
         }
 
@@ -115,7 +120,7 @@ public class TrashService {
             if (privateToMe != other.isPrivateToMe()) differences.add("공개 범위");
             if (!Objects.equals(remindMinutes, other.getRemindMinutes())) differences.add("알림");
             var last = effectiveEnd(date, endDate, start, end);
-            String time = start.equals(LocalTime.MIDNIGHT) && LocalTime.of(23, 59).equals(end) ? "종일"
+            String time = allDay ? "종일"
                     : start + (end == null ? "" : " ~ " + end);
             return "같은 일정이 이미 있어요: " + title + " (기존 #" + other.getId() + ")\n"
                     + date + (date.equals(last) ? "" : " ~ " + last) + " · " + time + "\n"
@@ -134,13 +139,13 @@ public class TrashService {
         users.findByIdForUpdate(userId).orElseThrow(TrashService::notFound);
         var row = db.query("""
                 select schedule_date, revision, deleted_at, title, end_date, start_time, end_time, memo,
-                       memo_shared, address, meeting_url, event_color, private_to_me, remind_minutes from schedules
+                       memo_shared, address, meeting_url, event_color, private_to_me, remind_minutes, all_day from schedules
                 where user_id = ? and id = ? and deleted_at is not null for update
                 """, (r, i) -> new Row(r.getObject(1, LocalDate.class), r.getLong(2), r.getObject(3, LocalDateTime.class),
                         r.getString("title"), r.getObject("end_date", LocalDate.class), r.getObject("start_time", LocalTime.class),
                         r.getObject("end_time", LocalTime.class), r.getString("memo"), r.getBoolean("memo_shared"),
                         r.getString("address"), r.getString("meeting_url"), r.getString("event_color"),
-                        r.getBoolean("private_to_me"), r.getObject("remind_minutes", Integer.class)),
+                        r.getBoolean("private_to_me"), r.getObject("remind_minutes", Integer.class), allDay(r)),
                 userId, id).stream().findFirst().orElseThrow(TrashService::notFound);
         var now = LocalDateTime.now(clock);
         if (!row.deleted().isAfter(now.minusDays(DAYS))) throw notFound();

@@ -148,9 +148,8 @@ public class GoogleAccountService {
         });
     }
 
-    // 두 서버에서 동시에 INSERT(새 줄 넣기)해도 DB 의 제약(겹치면 안 된다는 규칙)이 한쪽만 허용해요.
-    // 진 쪽은 회원 생성까지 모두 없던 일로 돌린(롤백) 뒤, 새 트랜잭션에서 이미 확정된
-    // 소유권을 보고 다시 판단해요. 다른 종류의 DB 오류를 이메일 충돌로 바꾸지 않아요.
+    // 두 서버의 동시 INSERT는 DB 유일 제약으로 한쪽만 성공한다. 진 쪽은 롤백 후 새 트랜잭션에서 다시 판단한다.
+    // 다른 DB 오류는 이메일 충돌로 바꾸지 않는다.
     private <T> T withConstraintRetry(Supplier<T> work) {
         try {
             return transaction.execute(status -> work.get());
@@ -202,13 +201,8 @@ public class GoogleAccountService {
     }
 
     public static class AccountException extends RuleException {
-        private final String code;
-
         AccountException(HttpStatus status, String code, String message) {
-            super(status, message);
-            this.code = code;
+            super(status, message, code);
         }
-
-        public String getCode() { return code; }
     }
 }

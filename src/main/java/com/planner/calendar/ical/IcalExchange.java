@@ -37,10 +37,10 @@ public class IcalExchange {
         this.schedules = schedules; this.calendar = calendar; this.users = users;
     }
 
-    // 일부러 이 여섯 칸만 적어 둬서(허용 목록), 일정 카드 전체나 팀 정보, 메모, 참석자, 주소가
-    // 실수로 파일에 딸려 나가지 않아요.
-    public record Row(String uid, String title, String date, String endDate, String startTime, String endTime) {}
-    public record Counts(int created, int skipped) {}
+    // 팀 정보·메모·참석자·주소가 파일에 섞이지 않도록 내보낼 필드를 제한한다.
+    public record Row(String uid, String title, String date, String endDate, String startTime, String endTime, Boolean allDay) {}
+    // skipped에는 trashed도 포함된다.
+    public record Counts(int created, int skipped, int trashed) {}
 
     @Transactional(readOnly = true)
     public List<Row> exportRows(long user, Long selected) {
@@ -51,7 +51,7 @@ public class IcalExchange {
                         new CalendarRuleException(HttpStatus.NOT_FOUND, "내 일정을 찾을 수 없습니다.")));
         return rows.stream().map(s -> new Row(uid(s), s.getTitle(), s.getScheduleDate().toString(),
                 s.getEndDate() == null ? null : s.getEndDate().toString(), DateTexts.formatTime(s.getStartTime()),
-                DateTexts.formatTime(s.getEndTime()))).toList();
+                DateTexts.formatTime(s.getEndTime()), s.isAllDay())).toList();
     }
 
     private static byte[] hash(String text) {
@@ -81,7 +81,7 @@ public class IcalExchange {
         if (rows == null || rows.length == 0 || rows.length > MAX_EVENTS) bad("파일 하나는 1~100건이어야 합니다.");
         users.findByIdForUpdate(user).orElseThrow();
         var seen = new HashMap<String, Row>();
-        int created = 0;
+        int created = 0, trashed = 0;
         for (Row r : rows) {
             if (r == null || r.uid() == null || r.uid().isBlank() || r.uid().getBytes(StandardCharsets.UTF_8).length > 255
                     || r.uid().codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) bad("잘못된 UID입니다.");
@@ -100,11 +100,15 @@ public class IcalExchange {
                 try {
                     if (schedules.findByIdAndUserId(Long.parseLong(nativeId.group(1)), user)
                             .filter(s -> uid(s).equals(r.uid())).isPresent()) continue;
-                } catch (NumberFormatException ignored) { /* Not an ID issued here. */ }
+                } catch (NumberFormatException ignored) { /* long 범위를 넘는 번호는 외부 UID로 처리한다. */ }
             }
-            var result = calendar.createSchedule(user, new ScheduleInput(start, last, a, b, r.title(), null, true), key(r.uid()));
+            String requestKey = key(r.uid());
+            // 가져오기로 휴지통의 일정을 복원하거나 나머지 일정까지 취소하지 않는다.
+            if (schedules.countTrashedRequest(user, requestKey) > 0) { trashed++; continue; }
+            var input = new ScheduleInput(start, last, a, b, r.title(), null, true, null, null, r.allDay());
+            var result = calendar.createSchedule(user, input, requestKey);
             if (result.created()) created++;
         }
-        return new Counts(created, rows.length - created);
+        return new Counts(created, rows.length - created, trashed);
     }
 }

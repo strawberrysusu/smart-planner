@@ -3,6 +3,7 @@ import type { User } from './api'
 import { ErrorBoundary } from './ErrorBoundary'
 import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
+import { showsSnow, type Panel } from './usePlannerNavigation'
 import { useCalendarToday } from './ui/components/useSeoulClock'
 import './Snowfall.css'
 import { GoalsPage, InterviewPage, KokedamaPage, RecommendPage, SettingsPage, ShopPage, ShowcasePage, TeamPage } from './plannerLazy'
@@ -26,7 +27,7 @@ export function Snowfall() {
 
 type Props = {
   featurePanel: FeaturePanel
-  panel: string | null
+  panel: Panel | null
   me: User
   showHolidays: boolean
   dailyCapacity: number
@@ -38,9 +39,9 @@ type Props = {
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
   onLogout: () => void
   vocaUrl: string
-  onOpenFeature: (panel: 'kokedama' | 'shop') => void // 상점과 이끼풀 화면이 서로를 열 때
-  onOpenCalendar: () => void // 상점의 캘린더 아이콘
-  onSpoonsChange: (spoons: SpoonStatus) => void // 상점에서 스푼을 쓰면 달력 옆 스푼 현황도 바꿔요
+  onOpenFeature: (panel: 'kokedama' | 'shop') => void
+  onOpenCalendar: () => void
+  onSpoonsChange: (spoons: SpoonStatus) => void
 }
 
 export function PlannerFeaturePanels({
@@ -64,6 +65,7 @@ export function PlannerFeaturePanels({
       aria-modal="true"
       aria-label={featurePanel === 'goals' ? tr('목표') : tr('더 보기')}
     >
+      {showsSnow(panel) && <Snowfall />}
       <div className="feature-shell-inner">
         <ErrorBoundary scope={featurePanel} resetKey={`${featurePanel}:${panel}`}>
           <Suspense fallback={<LoadingScreen />}>

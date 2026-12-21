@@ -140,14 +140,14 @@ export function usePlannerEvents({
     const series = existingId ? editingSeries : null
     const range = series ? await askScope(series, false, memoNotice(series.schedule, data.notes ?? '', Boolean(data.memoShared))) : null
     if (series && !range) return null
-    // 고른 라벨은 이 일정에만 저장하고 날짜 라벨은 바꾸지 않아요. null은 따로 정한 라벨을 뗐다는 뜻이라 번호 0을 보내요.
+    // 일정 라벨을 해제하는 null은 서버에 0으로 보낸다. 날짜 라벨은 유지한다.
     const occurrenceLabel = data.occurrenceLabel === null ? { labelId: 0 } : selectedLabel(dayLabelPicked, data.calendarId, other)
     const rule = repeat && { ...repeat, occurrenceLabel }
     setBusy(true)
     setLoadError('')
     const payload = {
       date: data.date, endDate: data.endDate ?? data.date,
-      startTime: data.startTime, endTime: data.endTime || null,
+      startTime: data.startTime, endTime: data.endTime || null, allDay: Boolean(data.isAllDay),
       title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
       memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
       meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
@@ -274,7 +274,8 @@ export function usePlannerEvents({
       endTime: '15:50',
       title: tr('20분 리프레시 산책'),
       remindMinutes: null,
-      privateToMe: false,
+      // 한 번 눌러 넣는 일정이라 공개 범위를 고를 수 없으므로 나만 보기로 만든다.
+      privateToMe: true,
     }
     quickRecoveryAttempt.current = pendingRequest(quickRecoveryAttempt.current, body)
     const result = await api<Schedule>('POST', '/api/schedules', {
@@ -304,12 +305,13 @@ export function usePlannerEvents({
       showToast(tr('휴식 버퍼는 내 일정에만 붙일 수 있어요.'))
       return
     }
-    const rest = restAfter(storedEvent(targetEvent))
+    const before = storedEvent(targetEvent)
+    const rest = restAfter(before)
     if (!rest) {
       showToast(tr('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.'))
       return
     }
-    const buffer = { ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: false }
+    const buffer = { ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: Boolean(before.privateToMe) }
     restBufferAttempt.current = pendingRequest(restBufferAttempt.current, buffer)
     const result = await api<Schedule>('POST', '/api/schedules/range', {
       ...buffer,

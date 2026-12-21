@@ -40,7 +40,7 @@
 
 지금까지는 내 PC에서 서버(8080)와 화면(5173)을 따로 켜고 `localhost`로 열었습니다. 9단계에서는 다른 사람도 `https://smart-planner.duckdns.org`로 들어올 수 있게 올릴 준비를 했습니다. 이 글은 무엇을 왜 그렇게 했는지 설명합니다. 실제로 서버에서 치는 명령은 [docs/deploy.md](../deploy.md)에 따로 모아 두었습니다.
 
-줄 번호는 이 글을 쓴 시점의 코드 기준입니다. 나중에 코드가 바뀌면 조금씩 밀릴 수 있습니다.
+파일 이름과 줄 번호를 함께 누르면 그 설명을 작성할 때의 코드를 볼 수 있습니다. 같은 파일도 설명마다 버전이 다를 수 있습니다.
 
 ## 플래너 전용 서버
 
@@ -109,13 +109,13 @@
 
 https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸지 못하게 암호로 싸는 방식입니다. 그러려면 "이 이름의 주인이 맞다"는 인증서가 필요하고, 무료로 주는 Let's Encrypt에서 받습니다. 받는 도구(certbot)가 90일마다 자동으로 새로 받고, 새로 받은 뒤 nginx 를 다시 읽게 합니다. 2026-12-11 에 새로 받는 연습(`certbot renew --dry-run`)을 해서 통과했습니다.
 
-암호를 푸는 일은 nginx가 합니다. 그래서 스마트 플래너 상자에는 암호가 풀린 http 요청이 들어옵니다. 앱은 nginx가 붙여 준 `X-Forwarded-Proto: https`를 보고 "원래는 https로 들어온 요청"이라고 알아챕니다. 이 머리글을 믿으라는 설정이 `application-prod.properties` 35줄입니다. 머리글은 nginx처럼 같은 서버 안(127.x, 172.16~31.x 같은 내부 주소)에서 온 요청일 때만 믿습니다.
+암호를 푸는 일은 nginx가 합니다. 그래서 스마트 플래너 상자에는 암호가 풀린 http 요청이 들어옵니다. 앱은 nginx가 붙여 준 `X-Forwarded-Proto: https`를 보고 "원래는 https로 들어온 요청"이라고 알아챕니다. 이 머리글을 믿으라는 설정이 [`application-prod.properties` 14줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L14)입니다. 머리글은 nginx처럼 같은 서버 안(127.x, 172.16~31.x 같은 내부 주소)에서 온 요청일 때만 믿습니다.
 
 ## jar 하나에 화면 넣기
 
 개발할 때는 화면 서버(Vite, 5173)가 화면 파일을 주고, `/api` 요청만 스프링 서버(8080)로 넘겼습니다. 운영 서버에서는 화면 서버를 따로 띄우지 않습니다. 화면을 미리 빌드해서 스프링 jar 파일 안에 넣고, 스프링이 화면 파일과 API를 둘 다 줍니다. 주소가 하나라서 로그인 쿠키도 그대로 쓰입니다.
 
-`build.gradle` 53~90줄입니다.
+[`build.gradle` 53~90줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/build.gradle#L53-L90)입니다.
 
 1. `./gradlew bootJar`를 하면 먼저 55~63줄의 `npmInstall`이 `frontend` 폴더에서 `npm ci`를 합니다. `package-lock.json`에 적힌 판 그대로 설치합니다.
 2. 65~76줄의 `npmBuild`가 `npm run build`를 합니다. TypeScript 검사를 하고 `frontend/dist`에 화면 파일(`index.html`, `assets/index-….js`, `assets/index-….css`)을 만듭니다.
@@ -130,9 +130,9 @@ https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸�
 
 | 파일 | 머리글 | 어디서 |
 |---|---|---|
-| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | `WebConfig.java` 67~71줄 |
-| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | `application.properties` 24줄, 28줄 |
-| `/api/...`의 모든 답 | `no-store` (브라우저가 저장하지 않음) | `SecurityHeadersFilter.java` 52줄 |
+| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | [`WebConfig.java` 67~71줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/java/com/planner/config/WebConfig.java#L67-L71) |
+| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | [`application.properties` 14~15줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L14-L15) |
+| `/api/...`의 모든 답 | `no-store` (브라우저가 저장하지 않음) | [`SecurityHeadersFilter.java` 52줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/java/com/planner/config/SecurityHeadersFilter.java#L52) |
 
 `assets` 파일은 이름에 내용의 지문이 붙어서 내용이 바뀌면 이름도 바뀝니다. 새 버전을 올리면 새 `index.html`이 새 이름을 가리키므로 오래 저장해도 됩니다. 반대로 `index.html`을 오래 저장하면 새 버전을 올린 뒤에도 예전 화면이 뜨거나, 지워진 예전 파일을 찾다가 빈 화면이 될 수 있어서 매번 묻게 했습니다.
 
@@ -142,29 +142,26 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 ## 운영 설정과 비밀번호
 
-내 PC용 설정(`application.properties`)은 그대로 두고, 운영 서버에서만 덧씌우는 파일 `application-prod.properties`를 만들었습니다. 서버를 켤 때 `SPRING_PROFILES_ACTIVE=prod`를 주면 이 파일도 읽습니다.
+내 PC용 설정(`application.properties`)은 그대로 두고, 운영 서버에서만 덧씌우는 파일 [`application-prod.properties` 2~24줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L2-L24)을 살펴봅니다. 서버를 켤 때 `SPRING_PROFILES_ACTIVE=prod`를 주면 이 파일도 읽습니다.
 
 | 줄 | 설정 | 이유 |
 |---|---|---|
-| 20 | `ddl-auto=update` | 아래 "표 자동 고치기" 참고 |
-| 23~24 | SQL 출력 끔 | 알림 작업이 1분마다 SELECT를 해서 켜 두면 기록이 금방 쌓입니다 |
-| 27 | 로그인 쿠키에 `Secure` | 쿠키가 https로만 오갑니다. 누가 같은 와이파이에서 엿봐도 번호표를 훔칠 수 없습니다 |
-| 35 | nginx가 붙인 머리글 믿기 | 위 "https와 인증서" 참고 |
-| 39~42 | 오류 답에 내부 사정 넣지 않음 | 오류가 나도 코드 위치, 예외 이름 같은 것이 답에 실리지 않습니다 |
-| 46, 48 | 일꾼 수 40, DB 연결 5개 | 메모리 1GB 서버이고, 플래너 전용 MySQL 이 연결을 30개까지만 받기 때문입니다 |
+| 2~6 | Flyway와 `ddl-auto=validate` | 아래 "운영 DB 변경 이력" 참고 |
+| 8~9 | SQL 출력 끔 | 알림 작업이 1분마다 SELECT를 해서 켜 두면 기록이 금방 쌓입니다 |
+| 11 | 로그인 쿠키에 `Secure` | 쿠키가 https로만 오갑니다. 누가 같은 와이파이에서 엿봐도 번호표를 훔칠 수 없습니다 |
+| 14 | nginx가 붙인 머리글 믿기 | 위 "https와 인증서" 참고 |
+| 16~19 | 오류 답에 내부 사정 넣지 않음 | 오류가 나도 코드 위치, 예외 이름 같은 것이 답에 실리지 않습니다 |
+| 22, 24 | 일꾼 수 40, DB 연결 5개 | 메모리 1GB 서버이고, 플래너 전용 MySQL 이 연결을 30개까지만 받기 때문입니다 |
 
 비밀번호는 이 파일에도 적지 않습니다. 서버에만 있는 `planner.env` 파일(주인만 읽을 수 있게 `chmod 600`)에 적고, 스프링이 그 값을 환경변수로 받습니다. 스프링은 설정 이름을 대문자로 쓰고 점(`.`)을 밑줄(`_`)로 바꾼 환경변수를 같은 설정으로 읽습니다. 그래서 `spring.datasource.password`는 `SPRING_DATASOURCE_PASSWORD`로 줍니다. 견본은 `deploy/planner.env.example`에 있고, 진짜 비밀번호는 서버에서 무작위로 만들어 화면에 띄우지 않고 바로 파일에 넣습니다. 그래서 `config/secret.properties`가 없어도 서버가 켜집니다.
 
-### 표 자동 고치기는 그대로 update
+### 운영 DB 변경 이력
 
-운영에서도 `ddl-auto=update`를 씁니다. 서버가 켜질 때 자바 클래스(`@Entity`)를 보고 없는 표와 열만 더합니다. 10~12단계에서 표가 더 생기는 동안은 SQL을 손으로 쓰는 것보다 실수가 적기 때문입니다. 대신 이렇게 지킵니다.
+운영에서는 Flyway가 [버전별 SQL](../../src/main/resources/db/migration)을 순서대로 적용하고 Hibernate가 표와 열을 검증합니다. 빈 DB에는 V1부터 실행합니다. 이미 표가 있고 이력이 없으면 V1이 적용된 것으로 기록하므로 [기존 DB의 전환 전 점검](../../deploy/README.md)이 필요합니다.
 
-- 새 열은 NULL 허용으로 만듭니다. 이미 있는 줄에도 들어가고, 예전 버전으로 되돌려도 돕니다.
-- 열 이름이나 종류를 바꾸지 않습니다. `update`는 바꾼 것을 "새 열"로 보고 하나 더 만들 뿐입니다.
+- 이전 앱도 읽고 쓸 수 있게 열을 추가하고, 즉시 열을 삭제하거나 이름을 바꾸지 않습니다.
 - 새 버전을 올리기 직전에 자동 배포가 DB 를 백업합니다. 매일 새벽 4시 10분에도 백업합니다. 백업은 `deploy/backup-db.sh` 가 합니다. 끝까지 된 백업만 정식 이름을 받고, 실패한 백업은 남기지 않습니다(실패한 파일이 "최근 60개"에 끼면 좋은 백업이 밀려나기 때문입니다).
 - 백업으로 되돌릴 때는 `deploy/restore-db.sh`만 씁니다. 플래너를 멈추고, 지금 DB를 한 번 더 백업하고, DB를 비운 다음에 읽어 들이고, 확인한 뒤에만 다시 켭니다. 비우지 않고 읽으면 백업 뒤에 생긴 표가 남아서, 같은 회원 번호를 다시 받은 새 회원에게 남의 목표·면접 답이 붙을 수 있습니다.
-
-`application.properties` 16줄도 더했습니다. "중복 금지" 약속(유일 키)을 없을 때만 만들라는 설정입니다. 이 줄이 없으면 Hibernate의 기본 방식은 키를 한 번 지웠다가 다시 만드는 것이라, 그사이 약속을 어기는 데이터가 있으면 키가 조용히 빠질 수 있습니다. 이 PC의 MySQL에서는 기본 방식으로도 켤 때 지우는 일이 일어나지 않았지만, 지우는 길 자체를 없애 두었습니다. 표가 다 자리 잡으면(12단계 뒤) 손으로 쓴 SQL로 표를 바꾸는 방식(Flyway 같은 도구)으로 옮길지 다시 정합니다.
 
 ## 로그인 시도 제한
 
@@ -179,16 +176,16 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 학원처럼 여러 사람이 같은 IP로 나가면, 성공한 로그인은 IP 횟수에서 빠지지만 여러 사람의 틀린 시도(오타, 가입하기 전에 로그인해 보기)는 한데 쌓입니다. 처음에는 IP 기준이 20번이라 반 전체의 오타만으로도 그 IP의 모든 사람이 맞는 비밀번호로도 15분 동안 로그인하지 못했습니다(독립 리뷰 A3·D7). 그래서 100번으로 넉넉히 올렸습니다. 한 사람이 쏟아붓는 것은 nginx가 IP 하나당 1분에 60번으로 먼저 막습니다.
 
-가입은 영문·숫자로 된 이메일만 받으므로, 로그인할 때도 그 모양이 아닌 이메일은 DB를 찾아보지 않고 "이메일 또는 비밀번호가 올바르지 않습니다."로 답합니다(`AuthService.java` 61줄, 독립 리뷰 A2·D4·E2). 운영 MySQL은 이메일을 비교할 때 `kím@…`(악센트), `ｋim@…`(전각 글자), 보이지 않는 글자가 끼어든 이메일을 모두 `kim@…`과 같은 이메일로 찾아 줍니다. 시도 횟수는 보낸 글자 그대로 세므로, 예전에는 이렇게 바꿔 쓴 이메일마다 5번씩 새로 넣어 볼 수 있었습니다. 내 PC의 MySQL에서 다섯 번 틀려 막힌 계정에 세 가지 바꿔 쓴 이메일로 모두 로그인되는 것을 확인했고, 고친 뒤에는 셋 다 401입니다. 없는 이메일과 똑같이 가짜 값으로 비밀번호 비교를 한 번 해서 걸리는 시간도 같습니다.
+가입은 영문·숫자로 된 이메일만 받으므로, 로그인할 때도 그 모양이 아닌 이메일은 DB를 찾아보지 않고 "이메일 또는 비밀번호가 올바르지 않습니다."로 답합니다([`AuthService.java` 61줄](https://github.com/strawberrysusu/smart-planner/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/AuthService.java#L61), 독립 리뷰 A2·D4·E2). 운영 MySQL은 이메일을 비교할 때 `kím@…`(악센트), `ｋim@…`(전각 글자), 보이지 않는 글자가 끼어든 이메일을 모두 `kim@…`과 같은 이메일로 찾아 줍니다. 시도 횟수는 보낸 글자 그대로 세므로, 예전에는 이렇게 바꿔 쓴 이메일마다 5번씩 새로 넣어 볼 수 있었습니다. 내 PC의 MySQL에서 다섯 번 틀려 막힌 계정에 세 가지 바꿔 쓴 이메일로 모두 로그인되는 것을 확인했고, 고친 뒤에는 셋 다 401입니다. 없는 이메일과 똑같이 가짜 값으로 비밀번호 비교를 한 번 해서 걸리는 시간도 같습니다.
 
 로그인 버튼을 누르면 이렇게 지나갑니다.
 
-1. `LoginForm.tsx` 38줄의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `POST /api/auth/login`을 보냅니다.
-2. `AuthController.java` 78줄에서 접속한 곳의 주소를 꺼내고, 79줄에서 `LoginAttemptLimiter`에게 "이 이메일, 이 주소로 해 봐도 되나?"를 묻습니다.
-3. `LoginAttemptLimiter.java` 52줄 `checkAndCount`: 막혀 있으면 풀릴 때까지 남은 시간을 돌려주고(60줄), 아니면 이번 시도를 한 번 셉니다(63줄). 규칙의 숫자는 27~29줄에 있습니다.
-4. 막혀 있으면 `AuthController.java` 81줄에서 `TooManyAttempts.java` 19줄의 `answer`로 갑니다. 상태 코드 429(요청이 너무 많음)와 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요." 같은 문장, 몇 초 뒤에 다시 하면 되는지 적은 `Retry-After` 머리글을 돌려줍니다. 비밀번호 바꾸기와 초대 코드의 시도 제한도 같은 `answer`로 429를 만듭니다.
+1. [`LoginForm.tsx` 38줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/frontend/src/LoginForm.tsx#L38)의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `POST /api/auth/login`을 보냅니다.
+2. [`AuthController.java` 78줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/auth/AuthController.java#L78)에서 접속한 곳의 주소를 꺼내고, 79줄에서 `LoginAttemptLimiter`에게 "이 이메일, 이 주소로 해 봐도 되나?"를 묻습니다.
+3. [`LoginAttemptLimiter.java` 52줄](https://github.com/strawberrysusu/smart-planner/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/LoginAttemptLimiter.java#L52) `checkAndCount`: 막혀 있으면 풀릴 때까지 남은 시간을 돌려주고(60줄), 아니면 이번 시도를 한 번 셉니다(63줄). 규칙의 숫자는 27~29줄에 있습니다.
+4. 막혀 있으면 [`AuthController.java` 81줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/auth/AuthController.java#L81)에서 [`TooManyAttempts.java` 19줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/common/TooManyAttempts.java#L19)의 `answer`로 갑니다. 상태 코드 429(요청이 너무 많음)와 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요." 같은 문장, 몇 초 뒤에 다시 하면 되는지 적은 `Retry-After` 머리글을 돌려줍니다. 비밀번호 바꾸기와 초대 코드의 시도 제한도 같은 `answer`로 429를 만듭니다.
 5. 막혀 있지 않으면 85줄에서 지금까지처럼 비밀번호를 비교하고, 맞으면 91줄에서 기록을 정리한 뒤 로그인시킵니다.
-6. 화면은 `api.ts` 194줄의 `pickMessage`가 서버 문장을 꺼내고, `LoginForm.tsx` 29줄이 그 문장을 빨간 글씨로 보여 줍니다. 화면 코드는 고치지 않았습니다.
+6. 화면은 [`api.ts` 194줄](https://github.com/strawberrysusu/smart-planner/blob/d3543ed7e369c25a4b8deecc9eb394253976ed25/frontend/src/api.ts#L194)의 `pickMessage`가 서버 문장을 꺼내고, [`LoginForm.tsx` 29줄](https://github.com/strawberrysusu/smart-planner/blob/d3543ed7e369c25a4b8deecc9eb394253976ed25/frontend/src/LoginForm.tsx#L29)이 그 문장을 빨간 글씨로 보여 줍니다. 화면 코드는 고치지 않았습니다.
 
 운영 서버에서 "접속한 곳의 주소"는 nginx가 `X-Forwarded-For`에 적어 준 실제 주소입니다(위 "이름이 맞는 요청만 받기" 62줄). 내 PC의 Docker에서 nginx를 거쳐 가짜 주소를 매번 바꿔 넣어 보내 봤는데, nginx가 덮어써서 같은 주소로 세어졌고 그때 기준인 20번째에서 막혔습니다(지금 기준은 100번).
 
@@ -217,9 +214,9 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 운영 서버 컴퓨터의 시간대는 영국 기준(UTC)입니다. 그대로 두면 가입 시각 같은 값이 9시간 어긋나게 저장됩니다. 그래서 세 곳에서 한국 시간으로 정했습니다.
 
-1. `SmartPlannerApplication.java` 17줄: 프로그램이 켜지자마자 기본 시간대를 한국 시간으로 정합니다. 어떻게 켜든 이 줄이 돌기 때문에 이것만으로도 충분합니다.
-2. `deploy/compose.yml` 79줄의 `-Duser.timezone=Asia/Seoul`과 84줄의 `TZ`: 상자 설정에도 같은 값을 적었습니다. DB 상자도 31줄에서 한국 시간입니다.
-3. 서버를 켤 때 `TimeConfig.java` 30줄이 "JVM 기본 시간대: Asia/Seoul"을 기록에 남깁니다. 운영 서버에서 이 줄을 보면 확인됩니다.
+1. [`SmartPlannerApplication.java` 17줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/java/com/planner/SmartPlannerApplication.java#L17): 프로그램이 켜지자마자 기본 시간대를 한국 시간으로 정합니다. 어떻게 켜든 이 줄이 돌기 때문에 이것만으로도 충분합니다.
+2. [`deploy/compose.yml` 79줄](https://github.com/strawberrysusu/smart-planner/blob/a36033d9d38757fcd8277e810a5b0d88e790fce7/deploy/compose.yml#L79)의 `-Duser.timezone=Asia/Seoul`과 84줄의 `TZ`: 상자 설정에도 같은 값을 적었습니다. DB 상자도 31줄에서 한국 시간입니다.
+3. 서버를 켤 때 [`TimeConfig.java` 30줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/java/com/planner/config/TimeConfig.java#L30)이 "JVM 기본 시간대: Asia/Seoul"을 기록에 남깁니다. 운영 서버에서 이 줄을 보면 확인됩니다.
 
 확인할 때는 일부러 자바를 UTC로 켰는데도 기록에 `Asia/Seoul`이 찍혔고, 가입 시각과 알림 시각이 한국 시간으로 저장됐습니다.
 
@@ -244,7 +241,7 @@ MySQL의 문(3306)은 서버 바깥에 열려 있지 않습니다. 스마트 플
 
 깃허브가 서버에 들어가는 것이 아니라, 서버가 깃허브에서 받아 오기만 합니다. 그래서 깃허브에는 서버에 들어갈 열쇠가 없고, 저장소에 글을 쓸 수 있는 사람도 서버에는 들어올 수 없습니다. 자동으로 바뀌는 것은 jar 하나뿐이고, `deploy/` 의 파일(스크립트, nginx 설정)은 서버 관리자가 손으로 올립니다.
 
-되돌릴 때 DB 는 되돌리지 않습니다. 그래서 위 "표 자동 고치기는 그대로 update" 의 약속(새 열은 NULL 허용, 열 이름 바꾸지 않기)을 지켜야 이전 버전으로 돌아가도 돕니다.
+되돌릴 때 DB 는 되돌리지 않습니다. 그래서 위 "운영 DB 변경 이력"의 약속을 지켜야 이전 버전으로 돌아가도 돕니다.
 
 2026-12-11 에 일부러 망가진 jar 를 넣어 봤습니다. 서버가 6초 만에 "켜지지 않음"을 알아채고, 16초 뒤 이전 버전으로 돌아와 있었습니다. GitHub의 외부 점검(`.github/workflows/uptime.yml`)은 10시간 구간마다 첫 예약 실행에서 사이트·DB·인증서를 확인합니다. 실패하면 GitHub 알림 설정에 따라 시간표를 마지막으로 고친 사람에게 메일이 갑니다.
 

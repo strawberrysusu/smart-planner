@@ -228,6 +228,22 @@ test('음력을 켜도 일요일과 성탄절 날짜의 빨간색을 유지한�
   assert.equal(cell(24).querySelector('button.kr-red-date'), null)
 })
 
+test('개인 휴무 라벨을 붙인 평일은 빨갛지 않고, 공휴일의 근무 라벨은 표시를 꺼도 남는다', async () => {
+  const dayLabels = [
+    { date: '2026-12-24', labelId: 1, customName: '내 휴무' },
+    { date: '2026-12-25', labelId: 1, customName: '오전 근무' },
+  ]
+  for (const showHolidays of [true, false]) {
+    await act(async () => root.render(h(MonthView, { selectedDate: '2026-12-09', selectedEventId: null,
+      dailyCapacity: 10, events: [], dayLabels, showHolidays })))
+    for (const [day, name, red] of [[24, '내 휴무', false], [25, '오전 근무', showHolidays]] as const) {
+      const button = doc.querySelector(`.month-cell[data-restore-date="2026-12-${day}"] button[aria-pressed]`)!
+      assert.match(button.getAttribute('aria-label')!, new RegExp(name))
+      assert.equal(button.classList.contains('kr-red-date'), red, `${day} ${showHolidays}`)
+    }
+  }
+})
+
 test('말일에 일정이 많아도 음력과 일정 세 건, 더보기 두 건을 함께 표시한다', async () => {
   await renderMonth()
   checkLunar(31, '11.23')

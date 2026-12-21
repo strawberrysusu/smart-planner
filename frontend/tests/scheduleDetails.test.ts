@@ -121,6 +121,37 @@ test('실제 개인 달력의 생성 → 카드/상세 → 편집 → 재조회�
   } finally { globalThis.fetch = originalFetch; win.localStorage.clear() }
 })
 
+test('여러 날 일정은 중간 날짜에서 고쳐 저장해도 양끝 날짜·시각·판 번호가 그대로 간다', async () => {
+  const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
+  const { todayKey, addDays } = await vite.ssrLoadModule('/src/dates.ts')
+  const day = todayKey()
+  const range = { id: 9, date: addDays(day, -1), endDate: addDays(day, 1), startTime: '22:00', endTime: '07:00',
+    title: '출장', remindMinutes: 10, privateToMe: true, revision: 4 }
+  const writes: { path: string; method: string; body: Record<string, unknown> }[] = []
+  const originalFetch = globalThis.fetch
+  Object.assign(globalThis, { localStorage: win.localStorage, React: await import('react') })
+  globalThis.fetch = async (input, init) => {
+    const path = String(input), method = init?.method ?? 'GET'
+    if (path === '/api/teams/me') return Response.json({ team: null })
+    if (path.startsWith('/api/calendar?')) return Response.json({ month: day.slice(0, 7), labels: [], dayLabels: [], schedules: [range] })
+    if (method !== 'GET') writes.push({ path, method, body: JSON.parse(String(init?.body ?? '{}')) })
+    if (path === '/api/schedules/range/9') return Response.json({ ...range, revision: 5 })
+    return Response.json({}, { status: 404 })
+  }
+  try {
+    await act(async () => root.render(createElement(PlannerApp, { me: { id: 2, nickname: '회원', email: 'test@example.org', situation: 'STUDENT', useType: 'SOLO' }, onLogout() {}, onMeChange() {} })))
+    const cell = doc.querySelector(`.month-cell[data-restore-date="${day}"]`)!
+    await act(async () => cell.querySelector<HTMLButtonElement>('button[aria-pressed]')!.click())
+    await act(async () => doc.querySelector<HTMLButtonElement>('button[title^="출장 ·"]')!.click())
+    await act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label="일정 수정"]')!.click())
+    await submit()
+    assert.deepEqual(writes.map(w => [w.method, w.path]), [['PUT', '/api/schedules/range/9']])
+    const sent = writes[0].body
+    assert.deepEqual([sent.date, sent.endDate, sent.startTime, sent.endTime, sent.revision, sent.remindMinutes, sent.privateToMe],
+      [range.date, range.endDate, range.startTime, range.endTime, 4, 10, true])
+  } finally { globalThis.fetch = originalFetch; win.localStorage.clear() }
+})
+
 test('월간 일정의 빠른 메뉴는 편집과 복사를 구별하고 복사본만 비공개로 추가한다', async () => {
   const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
   const { todayKey } = await vite.ssrLoadModule('/src/dates.ts')

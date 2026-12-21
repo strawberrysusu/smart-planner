@@ -1,10 +1,9 @@
-// 마우스를 올리거나 누르면 설명 상자가 나오는 작은 ? 버튼이에요. 이끼풀 화면의 성장 단계와 상점의 스푼 설명이 함께 써요.
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import './HelpTip.css'
 
 type Props = {
-  label: string // 화면 읽기 도구가 읽을 버튼 이름
-  below?: boolean // 화면 위쪽에 있어서 설명을 버튼 아래로 펼칠 때
+  label: string
+  below?: boolean
   children: ReactNode
 }
 
@@ -12,7 +11,6 @@ export default function HelpTip({ label, below, children }: Props) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLSpanElement>(null)
   const id = useId()
-  // 바깥을 누르거나 Esc를 누르면 닫혀요
   useEffect(() => {
     if (!open) return
     const onPointer = (event: PointerEvent) => { if (!box.current?.contains(event.target as Node)) setOpen(false) }

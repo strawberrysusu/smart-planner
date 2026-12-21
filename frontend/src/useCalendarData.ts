@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyUpdate, type MonthUpdate } from './calendarSync'
 import { api } from './api'
 import { tr } from './i18n'
-import type { MonthData, Team, TeamMonth } from './types'
+import type { Meeting, MonthData, Team, TeamMonth } from './types'
 import { displayEdge, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
 
 type CalendarScope = 'personal' | 'team'
@@ -68,8 +68,10 @@ export function useCalendarData({
   const mainCache = useRef<Baseline | undefined>(undefined)
   const edgeCache = useRef<Baseline | undefined>(undefined)
   const [personalMonth, setPersonal] = useState<MonthData | null>(null)
-  const [sharedMonth, setTeamMonth] = useState<TeamMonth | null>(null)
+  const [shared, setTeamMonth] = useState<{ team: Team; data: TeamMonth }>()
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
+  // 같은 팀에서 구성원이 바뀌면 새 조회가 실패해도 이전 달력과 집계를 다시 쓰지 않는다.
+  const sharedMonth = team && shared?.team === team ? shared.data : null
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [neighbor, setNeighbor] = useState<{ key: string; mine?: MonthData; shared?: TeamMonth }>()
@@ -78,11 +80,37 @@ export function useCalendarData({
     timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [gridDates, month, timeZone])
   const adjacentMonth = edge?.month
   const edgeKey = [scope, team?.id, month, adjacentMonth, reloadKey, teamReloadKey, onlineRetryKey].join(':')
+  const [accepted, setAccepted] = useState<{ team: Team; month: string; rows: Meeting[] }>()
   const personal = useMemo(() => {
     if (personalMonth?.month !== month) return null
-    return edge && neighbor?.key === edgeKey && neighbor.mine
+    const mine = edge && neighbor?.key === edgeKey && neighbor.mine
       ? withPersonalEdge(personalMonth, neighbor.mine, edge) : personalMonth
-  }, [personalMonth, month, neighbor, edge, edgeKey])
+    return team && accepted?.team === team && accepted.month === month && accepted.rows.length ? { ...mine, meetings: accepted.rows } : mine
+  }, [personalMonth, month, neighbor, edge, edgeKey, accepted, team])
+
+  // 수락한 모임. 초대 취소나 시간 변경이 반영되도록 달력과 같은 주기로 다시 읽는다.
+  useEffect(() => {
+    if (scope !== 'personal' || !team) return
+    const currentTeam = team
+    let active = true
+    let busy = false
+    async function load() {
+      if (busy || document.hidden) return
+      busy = true
+      const result = await api<Meeting[]>('GET', `/api/calendar/collab/meetings?month=${month}`, undefined, { background: true })
+      busy = false
+      if (active && result.ok && Array.isArray(result.data)) setAccepted({ team: currentTeam, month, rows: result.data })
+    }
+    void load()
+    const refresh = () => { void load() }
+    const timer = window.setInterval(refresh, 30000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [scope, team, month, reloadKey, onlineRetryKey])
   const teamMonth = useMemo(() => {
     if (sharedMonth?.month !== month || sharedMonth.teamId !== team?.id) return null
     return edge && neighbor?.key === edgeKey && neighbor.shared
@@ -138,13 +166,14 @@ export function useCalendarData({
 
   useEffect(() => {
     if (scope !== 'team' || !team) return
+    const currentTeam = team
     let cancelled = false
     async function load() {
       setLoadError('')
       const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${month}`)
       if (cancelled) return
       if (result.ok && result.data !== null) {
-        setTeamMonth(result.data)
+        setTeamMonth({ team: currentTeam, data: result.data })
       } else {
         setLoadError(result.message)
         if (result.status === 404) reloadTeam()

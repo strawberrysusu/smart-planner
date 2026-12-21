@@ -11,7 +11,6 @@ export type ErrorBoundaryProps = {
   /** Changing this value clears the error and mounts the children again. */
   resetKey?: unknown
   title?: string
-  /** Renders the fallback as a centered overlay for dialogs and modals. */
   overlay?: boolean
   onError?: (error: Error, info: ErrorInfo) => void
   onReset?: () => void

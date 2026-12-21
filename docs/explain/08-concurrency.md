@@ -1,5 +1,7 @@
 # 08. 동시에 일어나는 일 — 잠금과 늦은 응답
 
+> 이 글의 `CalendarPage.tsx`·`MonthGrid.tsx`·`MonthNav.tsx`·`Schedule*.tsx`·`addForm.ts` 와 `src/` 바로 아래의 `DayLabelPicker.tsx` 는 앱에서 쓰지 않는 예전 화면이라 지웠어요(`ui/components/DayLabelPicker.tsx` 는 지금 화면의 다른 부품이에요). [CalendarPage.tsx 의 마지막 코드](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx)에서 시작해 볼 수 있고, 아래 개발 기록의 줄 번호 링크는 각 설명을 쓸 때의 코드를 가리켜요. 지금 달력은 `PlannerApp.tsx` 에서 시작해요.
+
 ## 두 창에서 같은 일정을 고치면 어느 쪽이 남을까요?
 
 ‘팀 회의’를 만든 뒤 같은 계정으로 탭 A와 탭 B에서 각각 수정 창을 열었다고 생각해 봐요.
@@ -59,7 +61,7 @@ B는 제목만 바꿨다고 생각하지만 서버에는 제목과 공개 여부
 | 서버 답을 일부러 몇 초 늦추기 | 느린 와이파이, 서버가 바쁨 |
 | 같은 브라우저에 탭 두 개 띄우기 | 한 컴퓨터를 둘이 쓰거나, 다른 탭에서 다른 계정으로 로그인함 |
 
-이 글은 Codex가 문제를 재현한 순서를 그대로 따라가면서, 왜 그런 일이 생겼고 어떻게 막았는지를 설명합니다. 줄 번호는 이 글을 쓴 시점의 코드 기준입니다.
+이 글은 Codex가 문제를 재현한 순서를 그대로 따라가면서, 왜 그런 일이 생겼고 어떻게 막았는지를 설명합니다. 파일 이름과 줄 번호를 함께 누르면 그 설명을 작성할 때의 코드가 열립니다.
 
 ## 1. 같은 줄을 두 요청이 같은 순간에 바꿀 때
 
@@ -80,7 +82,7 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 
 ### 고친 방법: 줄 잠금
 
-줄을 읽을 때 "잠그고" 읽습니다. 도서관 책처럼, 먼저 빌려 간 사람이 돌려줄 때까지 다음 사람은 기다립니다. 코드에서는 `UserRepository.java` 25줄의 `findByIdForUpdate`이고, DB에는 `SELECT ... FOR UPDATE`라는 문장으로 갑니다. 잠금은 그 일(트랜잭션)이 끝나면 저절로 풀립니다.
+줄을 읽을 때 "잠그고" 읽습니다. 도서관 책처럼, 먼저 빌려 간 사람이 돌려줄 때까지 다음 사람은 기다립니다. 코드에서는 [`UserRepository.java` 25줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/src/main/java/com/planner/user/UserRepository.java#L25)의 `findByIdForUpdate`이고, DB에는 `SELECT ... FOR UPDATE`라는 문장으로 갑니다. 잠금은 그 일(트랜잭션)이 끝나면 저절로 풀립니다.
 
 | 때 | 비밀번호 바꾸기 | 닉네임 바꾸기 |
 |---|---|---|
@@ -89,15 +91,15 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 | 0.20초 | 이제 잠그고 읽음 (닉네임 "새이름"이 들어간 줄). 해시가 계산 전과 같은지 보고 새 해시만 넣어 저장 | |
 | 결과 | 둘 다 남음 | |
 
-설정에서 회원 줄을 바꾸는 메서드는 이제 전부 잠근 다음에 읽고 저장합니다(`SettingsService.java` 160줄의 `lockUser`). 닉네임, 비밀번호, 상황, 쓰는 방식, 이메일 알림이 모두 같은 줄을 쓰기 때문입니다. 설문(`SurveyService`)과 라벨 바꾸기(`LabelService.java` 59, 74, 94, 118줄)는 예전부터 이렇게 했습니다.
+설정에서 회원 줄을 바꾸는 메서드는 이제 전부 잠근 다음에 읽고 저장합니다([`SettingsService.java` 160줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/settings/SettingsService.java#L160)의 `lockUser`). 닉네임, 비밀번호, 상황, 쓰는 방식, 이메일 알림이 모두 같은 줄을 쓰기 때문입니다. 설문(`SurveyService`)과 라벨 바꾸기(`LabelService.java` 59, 74, 94, 118줄)는 예전부터 이렇게 했습니다.
 
 여기서 한 가지가 중요합니다. **잠근 다음에 읽어야 합니다.** 잠그기 전에 읽어 둔 값은 앞 사람이 바꾸기 전의 값일 수 있습니다. 그래서 모든 메서드가 잠근 뒤에 필요한 것을 읽습니다.
 
-비밀번호 바꾸기만은 무거운 BCrypt 계산(0.1초쯤 두 번)을 잠그기 전에 합니다. 처음에는 계산까지 잠근 채로 했는데, 그러면 한 계정이 동시에 여러 번 보낼 때 요청마다 DB 연결을 쥐고 잠금을 기다려서, 운영 서버의 DB 연결 5개가 다 묶이고 다른 사람들의 요청까지 멈췄습니다(독립 리뷰 B5). 대신 잠근 뒤에 "저장된 해시가 계산할 때 확인한 해시와 글자까지 같은지"를 봅니다(`SettingsService.java` 93줄). 그사이 다른 탭이 비밀번호를 먼저 바꿨으면 해시가 달라서 바꾸지 않고 409로 답합니다. 같은 지금 비밀번호로 동시에 두 번 보내도 여전히 하나만 됩니다.
+비밀번호 바꾸기만은 무거운 BCrypt 계산(0.1초쯤 두 번)을 잠그기 전에 합니다. 처음에는 계산까지 잠근 채로 했는데, 그러면 한 계정이 동시에 여러 번 보낼 때 요청마다 DB 연결을 쥐고 잠금을 기다려서, 운영 서버의 DB 연결 5개가 다 묶이고 다른 사람들의 요청까지 멈췄습니다(독립 리뷰 B5). 대신 잠근 뒤에 "저장된 해시가 계산할 때 확인한 해시와 글자까지 같은지"를 봅니다([`SettingsService.java` 93줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/settings/SettingsService.java#L93)). 그사이 다른 탭이 비밀번호를 먼저 바꿨으면 해시가 달라서 바꾸지 않고 409로 답합니다. 같은 지금 비밀번호로 동시에 두 번 보내도 여전히 하나만 됩니다.
 
 ### 같은 방법을 쓴 곳
 
-**팀 들어가기·나가기** (Codex 2번, 10번). 마지막 팀원이 나가는 순간에 누가 초대 코드로 들어오면, 예전에는 나가기가 팀을 지운 직후에 들어가기가 그 팀의 팀원 줄을 만들어서 "지워진 팀에 들어간 줄"이 남았습니다. 마지막 두 사람이 같은 순간에 나가면, 서로 상대가 아직 남은 것으로 보고 둘 다 팀을 지우지 않아 "팀원 0명인 팀"이 남았습니다. 지금은 들어가기와 나가기가 둘 다 그 팀 줄을 번호로 잠급니다(`TeamRepository.java` 24줄). 그래서 같은 팀에 대한 일은 하나씩 차례로 처리됩니다. 들어가기는 처음에 초대 코드로 찾으면서 잠갔는데, 그러면 MySQL에서 "초대 코드 색인 → 팀 줄" 순서로 잠그게 되어, "팀 줄 → (팀을 지울 때) 초대 코드 색인" 순서로 잠그는 마지막 팀원의 나가기와 서로 기다리다 멈췄습니다(교착, 독립 리뷰 B3). MySQL이 한쪽을 실패시켜서 500이 났습니다. 내 PC의 MySQL에서 두 연결로 그 순서를 그대로 해 보면 들어가기 쪽이 `ERROR 1213 Deadlock`을 받았습니다. 지금은 코드로 팀 번호만 찾고(잠그지 않음) 번호로 잠가서, 같은 실험에서 들어가기가 나가기를 기다렸다가 "팀 없음"(404)으로 끝납니다. 그래도 잠금이 겹쳐 DB가 요청을 실패시키면 500 대신 409("다른 요청과 겹쳐서 처리하지 못했습니다. 잠시 후 다시 해 주세요.")로 답합니다(`LockConflictAdvice.java`).
+**팀 들어가기·나가기** (Codex 2번, 10번). 마지막 팀원이 나가는 순간에 누가 초대 코드로 들어오면, 예전에는 나가기가 팀을 지운 직후에 들어가기가 그 팀의 팀원 줄을 만들어서 "지워진 팀에 들어간 줄"이 남았습니다. 마지막 두 사람이 같은 순간에 나가면, 서로 상대가 아직 남은 것으로 보고 둘 다 팀을 지우지 않아 "팀원 0명인 팀"이 남았습니다. 지금은 들어가기와 나가기가 둘 다 그 팀 줄을 번호로 잠급니다([`TeamRepository.java` 24줄](https://github.com/strawberrysusu/smart-planner/blob/ba4afab55fbc674bc57a09cd3f4a157aa79d1571/src/main/java/com/planner/team/TeamRepository.java#L24)). 그래서 같은 팀에 대한 일은 하나씩 차례로 처리됩니다. 들어가기는 처음에 초대 코드로 찾으면서 잠갔는데, 그러면 MySQL에서 "초대 코드 색인 → 팀 줄" 순서로 잠그게 되어, "팀 줄 → (팀을 지울 때) 초대 코드 색인" 순서로 잠그는 마지막 팀원의 나가기와 서로 기다리다 멈췄습니다(교착, 독립 리뷰 B3). MySQL이 한쪽을 실패시켜서 500이 났습니다. 내 PC의 MySQL에서 두 연결로 그 순서를 그대로 해 보면 들어가기 쪽이 `ERROR 1213 Deadlock`을 받았습니다. 지금은 코드로 팀 번호만 찾고(잠그지 않음) 번호로 잠가서, 같은 실험에서 들어가기가 나가기를 기다렸다가 "팀 없음"(404)으로 끝납니다. 그래도 잠금이 겹쳐 DB가 요청을 실패시키면 500 대신 409("다른 요청과 겹쳐서 처리하지 못했습니다. 잠시 후 다시 해 주세요.")로 답합니다(`LockConflictAdvice.java`).
 
 | 같은 순간에 온 요청 | 먼저 처리된 쪽 | 결과 |
 |---|---|---|
@@ -105,15 +107,15 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 | 마지막 팀원 나가기 + 새 사람 들어가기 | 들어가기 | 새 사람이 들어온 뒤 나가기 → 팀은 남고 팀원 1명 |
 | 마지막 두 사람 나가기 | 어느 쪽이든 | 뒤에 처리된 쪽이 "남은 사람 0명"을 보고 팀을 지움 |
 
-**날짜에 라벨 붙이기 ↔ 설정에서 그 라벨 지우기** (Codex 8번). 붙이기가 "내 라벨이 맞다"고 확인한 다음, 저장하기 전에 그 라벨이 지워지면 지워진 라벨을 가리키는 날짜가 남았습니다. 지금은 둘 다 같은 회원 줄을 먼저 잠급니다(`CalendarService.java` 87줄, `LabelService.java` 94줄). 지우기가 먼저면 붙이기는 "라벨을 다시 골라 주세요."가 되고, 붙이기가 먼저면 지우기가 그 날짜에서도 라벨을 뺍니다.
+**날짜에 라벨 붙이기 ↔ 설정에서 그 라벨 지우기** (Codex 8번). 붙이기가 "내 라벨이 맞다"고 확인한 다음, 저장하기 전에 그 라벨이 지워지면 지워진 라벨을 가리키는 날짜가 남았습니다. 지금은 둘 다 같은 회원 줄을 먼저 잠급니다([`CalendarService.java` 87줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/calendar/CalendarService.java#L87), [`LabelService.java` 94줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/label/LabelService.java#L94)). 지우기가 먼저면 붙이기는 "라벨을 다시 골라 주세요."가 되고, 붙이기가 먼저면 지우기가 그 날짜에서도 라벨을 뺍니다.
 
-**일정 고치기 ↔ 1분 알림 작업** (Codex 9번). 이것도 "줄 전체를 다시 쓰기" 문제였습니다. 고치기가 일정을 읽은 뒤 알림 작업이 "처리했다"(`reminded_at`)를 남기고, 고치기가 처음 읽어 둔 "처리 안 함"으로 줄 전체를 다시 쓰면 표시가 지워져서, 1분 뒤 작업이 같은 일정을 또 알렸습니다. 지금은 고치기와 지우기가 그 일정 줄을 잠그고 합니다(`ScheduleRepository.java` 48줄). 알림 작업의 저장은 고치기가 끝날 때까지 기다렸다가 바뀐 뒤의 값을 보고 판단합니다.
+**일정 고치기 ↔ 1분 알림 작업** (Codex 9번). 이것도 "줄 전체를 다시 쓰기" 문제였습니다. 고치기가 일정을 읽은 뒤 알림 작업이 "처리했다"(`reminded_at`)를 남기고, 고치기가 처음 읽어 둔 "처리 안 함"으로 줄 전체를 다시 쓰면 표시가 지워져서, 1분 뒤 작업이 같은 일정을 또 알렸습니다. 지금은 고치기와 지우기가 그 일정 줄을 잠그고 합니다([`ScheduleRepository.java` 48줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/calendar/ScheduleRepository.java#L48)). 알림 작업의 저장은 고치기가 끝날 때까지 기다렸다가 바뀐 뒤의 값을 보고 판단합니다.
 
 ### 잠금 말고 쓰는 두 가지
 
-**조건이 붙은 UPDATE.** 알림 작업은 일정을 잠그지 않고, `ScheduleRepository.java` 73줄의 `markReminded`처럼 "아직 표시가 없고 알릴 시각이 읽은 때와 같을 때만 표시하라"는 조건을 붙여 저장합니다. DB는 같은 줄을 한 번에 하나씩만 고치므로 두 작업이 겹쳐도 "바뀐 줄 1"을 받는 쪽은 하나뿐이고, 그쪽만 알림을 만듭니다. 알림 읽음 처리(`NotificationRepository.java` 35줄)도 "내 알림이고 아직 안 읽은 것"이라는 조건이 붙어 있어서 몇 번을 보내도 결과가 같습니다.
+**조건이 붙은 UPDATE.** 알림 작업은 일정을 잠그지 않고, [`ScheduleRepository.java` 73줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/calendar/ScheduleRepository.java#L73)의 `markReminded`처럼 "아직 표시가 없고 알릴 시각이 읽은 때와 같을 때만 표시하라"는 조건을 붙여 저장합니다. DB는 같은 줄을 한 번에 하나씩만 고치므로 두 작업이 겹쳐도 "바뀐 줄 1"을 받는 쪽은 하나뿐이고, 그쪽만 알림을 만듭니다. 알림 읽음 처리([`NotificationRepository.java` 35줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/notification/NotificationRepository.java#L35))도 "내 알림이고 아직 안 읽은 것"이라는 조건이 붙어 있어서 몇 번을 보내도 결과가 같습니다.
 
-**DB의 "중복 금지" 약속(유일 제약).** 같은 이메일로 두 사람이 같은 순간에 가입하면, 둘 다 "아직 없는 이메일"을 확인하고 저장하러 갑니다. 이때 DB가 둘째 줄을 거절합니다. 가입은 거절당하면 그 이메일이 정말 있는지 다시 보고, 있으면 409("이미 가입된 이메일입니다.")로 답합니다(`AuthController.java` 75줄). 다른 까닭으로 거절당한 것이면(예: 칸 길이) 예외를 그대로 던져서 서버 기록에 진짜 원인이 남게 했습니다. 예전에는 무엇에 걸리든 "이미 가입된 이메일"이라고 답했습니다(Codex 13번).
+**DB의 "중복 금지" 약속(유일 제약).** 같은 이메일로 두 사람이 같은 순간에 가입하면, 둘 다 "아직 없는 이메일"을 확인하고 저장하러 갑니다. 이때 DB가 둘째 줄을 거절합니다. 가입은 거절당하면 그 이메일이 정말 있는지 다시 보고, 있으면 409("이미 가입된 이메일입니다.")로 답합니다([`AuthController.java` 75줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/auth/AuthController.java#L75)). 다른 까닭으로 거절당한 것이면(예: 칸 길이) 예외를 그대로 던져서 서버 기록에 진짜 원인이 남게 했습니다. 예전에는 무엇에 걸리든 "이미 가입된 이메일"이라고 답했습니다(Codex 13번).
 
 ## 2. 답이 늦게 올 때
 
@@ -130,7 +132,7 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 
 고친 방법은 두 가지입니다.
 
-- 저장하는 동안(`busy`, `CalendarPage.tsx` 29줄)에는 달 넘기기, 날짜 고르기, 입력 칸을 모두 잠급니다(274줄, 305줄). 답이 오기 전에는 화면이 바뀌지 않으니 엇갈릴 일이 없습니다. 저장은 보통 0.1초 안에 끝나므로 쓰는 사람은 거의 느끼지 못합니다.
+- 저장하는 동안(`busy`, [`CalendarPage.tsx` 29줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/frontend/src/CalendarPage.tsx#L29))에는 달 넘기기, 날짜 고르기, 입력 칸을 모두 잠급니다(274줄, 305줄). 답이 오기 전에는 화면이 바뀌지 않으니 엇갈릴 일이 없습니다. 저장은 보통 0.1초 안에 끝나므로 쓰는 사람은 거의 느끼지 못합니다.
 - 그래도 만약을 위해, 답을 처리할 때 "보낼 때의 달"이 아니라 "지금 보고 있는 달"(`viewing`, 36줄)과 비교합니다.
 
 ### 하나 넣었는데 두 개 보임 (Codex 6번)
@@ -139,7 +141,7 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 
 ### 로그인 기다리는 중 가입 화면으로 감 (Codex 14번)
 
-로그인 답을 기다리는 동안 "처음이면 회원가입"을 누르면 가입 화면으로 넘어갔다가, 늦게 온 로그인 성공이 가입 화면을 갑자기 없앴습니다. 지금은 보내는 동안 그 버튼을 막습니다(`LoginForm.tsx` 66줄, 가입 화면은 `SignupForm.tsx` 91줄).
+로그인 답을 기다리는 동안 "처음이면 회원가입"을 누르면 가입 화면으로 넘어갔다가, 늦게 온 로그인 성공이 가입 화면을 갑자기 없앴습니다. 지금은 보내는 동안 그 버튼을 막습니다([`LoginForm.tsx` 66줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/frontend/src/LoginForm.tsx#L66), 가입 화면은 [`SignupForm.tsx` 91줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/frontend/src/SignupForm.tsx#L91)).
 
 ### 로그아웃했는데 화면이 다시 로그인 상태로 (Codex 20번)
 
@@ -148,17 +150,17 @@ Codex의 재현: 설정에서 비밀번호 바꾸기와 닉네임 바꾸기를 �
 지금은 두 겹으로 막습니다.
 
 - `api.ts`는 요청을 보낼 때 "이 탭이 몇 번 회원의 화면인지"를 적어 두고(207줄), 답이 왔을 때 그사이 이 탭이 로그아웃했거나 다른 계정으로 바뀌었으면 그 답을 쓰지 않습니다(251줄).
-- App은 회원 정보가 바뀌었다는 알림을 지금 보여 주는 회원과 번호가 같을 때만 받아들입니다(`App.tsx` 214줄).
+- App은 회원 정보가 바뀌었다는 알림을 지금 보여 주는 회원과 번호가 같을 때만 받아들입니다([`App.tsx` 226줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L226)).
 
 ### 성공인데 내용이 이상함 (Codex 12번)
 
-화면 서버의 `/api` 연결 설정이 틀리면, API 대신 화면 파일(HTML)이 "200 성공"으로 올 수 있습니다. 예전에는 200이면 무조건 성공으로 봐서 가입이 되지 않았는데도 "가입이 완료되었습니다"가 떴습니다. 지금은 성공 번호인데 내용이 JSON이 아니면 실패로 보고(`api.ts` 269줄) "서버 응답을 이해하지 못했습니다."를 보여 줍니다. 내용이 원래 없는 성공(204)은 그대로 성공입니다.
+화면 서버의 `/api` 연결 설정이 틀리면, API 대신 화면 파일(HTML)이 "200 성공"으로 올 수 있습니다. 예전에는 200이면 무조건 성공으로 봐서 가입이 되지 않았는데도 "가입이 완료되었습니다"가 떴습니다. 지금은 성공 번호인데 내용이 JSON이 아니면 실패로 보고([`api.ts` 269줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/api.ts#L269)) "서버 응답을 이해하지 못했습니다."를 보여 줍니다. 내용이 원래 없는 성공(204)은 그대로 성공입니다.
 
 ### 답이 아예 오지 않음 (독립 리뷰 C15)
 
 지하철처럼 연결이 멈추는 곳에서는 요청을 보냈는데 답도, 끊겼다는 소식도 오지 않은 채 몇 분이 갈 수 있습니다. 예전 `api.ts`는 기다리는 시간에 끝이 없어서, 그동안 저장 중(`busy`)으로 잠긴 달력은 달 넘기기, 날짜, 라벨, 고치기·지우기를 아무것도 누를 수 없었습니다.
 
-지금은 20초(`api.ts` 75줄) 안에 답을 다 받지 못하면 요청을 멈추고(228줄) 실패로 끝냅니다(242~243줄). 화면에는 "응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요."가 뜨고 잠금이 풀립니다. 멈춘 것은 화면의 기다리기일 뿐이라 서버는 그 요청을 이미 저장했을 수도 있습니다. 그래서 곧바로 다시 누르라고 하지 않고 먼저 확인하라고 안내합니다. 자동 테스트(`frontend/tests/api.test.ts`의 C15 테스트)는 답을 주지 않는 가짜 서버로 이것을 확인합니다.
+지금은 20초([`api.ts` 75줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/api.ts#L75)) 안에 답을 다 받지 못하면 요청을 멈추고(228줄) 실패로 끝냅니다(242~243줄). 화면에는 "응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요."가 뜨고 잠금이 풀립니다. 멈춘 것은 화면의 기다리기일 뿐이라 서버는 그 요청을 이미 저장했을 수도 있습니다. 그래서 곧바로 다시 누르라고 하지 않고 먼저 확인하라고 안내합니다. 자동 테스트(`frontend/tests/api.test.ts`의 C15 테스트)는 답을 주지 않는 가짜 서버로 이것을 확인합니다.
 
 ### 직접 늦춰 보기
 
@@ -185,11 +187,11 @@ const o = window.fetch; window.fetch = async (u, i) => { if (String(u).includes(
 
 | 겹 | 하는 일 | 코드 |
 |---|---|---|
-| 다른 탭에 알리기 | 로그인·로그아웃을 하면 같은 브라우저의 다른 탭에 "로그인 상태가 바뀌었다"고 알림. 알림을 받은 탭은 지금 누구인지 다시 묻고 그 계정 화면으로 바뀜 | `App.tsx` 166줄 (`BroadcastChannel`) |
-| 탭이 다시 보일 때 확인 | 다른 탭을 보다가 이 탭으로 돌아오면 지금 누구인지 다시 물음 | `App.tsx` 180줄 |
-| 마지막 방어선 | 모든 요청에 "나는 몇 번 회원의 화면"(`X-Planner-User`)을 실어 보냄. 서버의 문지기 3이 세션의 회원과 다르면 아무것도 하지 않고 409 `ACCOUNT_CHANGED` | `api.ts` 218줄, `AccountMatchInterceptor.java` 26줄 |
+| 다른 탭에 알리기 | 로그인·로그아웃을 하면 같은 브라우저의 다른 탭에 "로그인 상태가 바뀌었다"고 알림. 알림을 받은 탭은 지금 누구인지 다시 묻고 그 계정 화면으로 바뀜 | [`App.tsx` 169줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L169) (`BroadcastChannel`) |
+| 탭이 다시 보일 때 확인 | 다른 탭을 보다가 이 탭으로 돌아오면 지금 누구인지 다시 물음 | [`App.tsx` 180줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L180) |
+| 마지막 방어선 | 모든 요청에 "나는 몇 번 회원의 화면"(`X-Planner-User`)을 실어 보냄. 서버의 문지기 3이 세션의 회원과 다르면 아무것도 하지 않고 409 `ACCOUNT_CHANGED` | [`api.ts` 218줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/api.ts#L218), [`AccountMatchInterceptor.java` 26줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/src/main/java/com/planner/config/AccountMatchInterceptor.java#L26) |
 
-409를 받은 화면은 `App.tsx` 89줄의 `recheckAccount`로 지금 누구인지 다시 묻고, 다른 계정이면 그 계정의 화면으로 새로 그립니다. 332줄의 `key={me.id}` 덕분에 계정이 바뀌면 달력, 팀, 메뉴, 종이 처음부터 다시 만들어져서 예전 계정의 데이터가 하나도 남지 않습니다. 화면 위쪽에는 "다른 탭에서 Beta 계정으로 로그인해서, 이 탭도 Beta 계정 화면으로 바꿨어요."가 뜹니다(124줄).
+409를 받은 화면은 [`App.tsx` 102줄](https://github.com/strawberrysusu/smart-planner/blob/8f8697ba766ec0f427982b5a491aa03b41a7bc7f/frontend/src/App.tsx#L102)의 `recheckAccount`로 지금 누구인지 다시 묻고, 다른 계정이면 그 계정의 화면으로 새로 그립니다. 343줄의 `key={me.id}` 덕분에 계정이 바뀌면 달력, 팀, 메뉴, 종이 처음부터 다시 만들어져서 예전 계정의 데이터가 하나도 남지 않습니다. 화면 위쪽에는 "다른 탭에서 Beta 계정으로 로그인해서, 이 탭도 Beta 계정 화면으로 바꿨어요."가 뜹니다(127줄).
 
 이 탭의 로그아웃도 문지기 3을 지납니다. 탭 A가 Alpha의 화면인데 쿠키가 Beta 것이면 로그아웃은 409로 막히고, 화면만 Beta로 다시 맞춥니다. 모르는 사이에 Beta를 로그아웃시키지 않습니다.
 
@@ -201,7 +203,7 @@ const o = window.fetch; window.fetch = async (u, i) => { if (String(u).includes(
 
 탭 두 개가 같은 계정일 때도 화면이 낡을 수 있습니다. 화면 1에 X팀을 열어 둔 채 화면 2에서 X팀을 나가고 Y팀을 새로 만든 뒤, 화면 1에서 "팀에서 나가기"를 누르면, 예전에는 "지금 내 팀"인 Y팀에서 나가졌고 마지막 한 명이라 Y팀이 지워졌습니다.
 
-지금은 나가기에 "화면이 보고 있던 팀 번호"를 같이 보냅니다. 서버는 그 팀 줄을 잠근 뒤 지금 내 팀과 같은지 보고, 다르면 409("팀 정보가 바뀌었습니다. 다시 확인해 주세요.")로 아무것도 하지 않습니다(`TeamService.java` 120줄). 화면은 내 팀을 다시 받아 와 Y팀을 보여 줍니다. 팀 달력을 받을 때도 서버가 "어느 팀의 달력인지"를 같이 보내서, 화면이 보여 주던 팀과 다르면 다시 받아 옵니다.
+지금은 나가기에 "화면이 보고 있던 팀 번호"를 같이 보냅니다. 서버는 그 팀 줄을 잠근 뒤 지금 내 팀과 같은지 보고, 다르면 409("팀 정보가 바뀌었습니다. 다시 확인해 주세요.")로 아무것도 하지 않습니다([`TeamService.java` 120줄](https://github.com/strawberrysusu/smart-planner/blob/8dd94341c6a7ff5e5600c1424413103f1fd9e672/src/main/java/com/planner/team/TeamService.java#L120)). 화면은 내 팀을 다시 받아 와 Y팀을 보여 줍니다. 팀 달력을 받을 때도 서버가 "어느 팀의 달력인지"를 같이 보내서, 화면이 보여 주던 팀과 다르면 다시 받아 옵니다.
 
 비슷하게, 다른 탭에서 지운 라벨이나 일정을 이 탭에서 누르면 400·404와 함께 그 화면의 목록을 다시 받아 옵니다.
 
@@ -209,7 +211,7 @@ const o = window.fetch; window.fetch = async (u, i) => { if (String(u).includes(
 
 Codex 검산 뒤에 한 번 더 받은 독립 리뷰에서, 낡은 화면이 "지워진 것"은 알아채지만 "바뀐 것"은 모른다는 점이 나왔습니다. 화면 1에 내 캘린더를 열어 둔 채 화면 2에서 일정의 "나만 보기"를 켜고, 화면 1에서 그 일정의 시각만 바꿔 저장하면, 화면 1이 보낸 낡은 값(나만 보기 꺼짐)으로 일정 전체가 덮여서 팀원에게 숨겼던 제목이 다시 보였습니다. 일정 줄 잠금은 두 저장을 차례로 처리할 뿐, 뒤의 저장이 낡은 값에서 시작했다는 것은 모릅니다.
 
-지금은 일정마다 판 번호가 있고, 고치기·지우기는 화면이 받은 판 번호를 같이 보냅니다. 서버는 일정 줄을 잠근 뒤 판 번호를 비교해서 다르면 409로 아무것도 바꾸지 않습니다(`CalendarService.java` 224줄). 화면은 고치기 칸을 닫고 그 달을 다시 받아 옵니다. 자세한 것은 06번 글의 "낡은 고치기 칸"에 있습니다.
+지금은 일정마다 판 번호가 있고, 고치기·지우기는 화면이 받은 판 번호를 같이 보냅니다. 서버는 일정 줄을 잠근 뒤 판 번호를 비교해서 다르면 409로 아무것도 바꾸지 않습니다([`CalendarService.java` 224줄](https://github.com/strawberrysusu/smart-planner/blob/44af2730262c400d07cbb9a18ddc2d0f01144459/src/main/java/com/planner/calendar/CalendarService.java#L224)). 화면은 고치기 칸을 닫고 그 달을 다시 받아 옵니다. 자세한 것은 06번 글의 "낡은 고치기 칸"에 있습니다.
 
 | 순서 | 고치기 전 | 고친 뒤 |
 |---|---|---|

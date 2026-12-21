@@ -12,17 +12,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.planner.common.RuleException;
 import com.planner.user.UserRepository;
 
-// 스푼을 주고, 빼고, 지금 상태를 알려 주는 곳.
-// 주고 빼기 전에 회원 줄을 잠근다. 동시에 눌러도 한도를 넘겨 받거나 잔액보다 많이 쓰지 못한다.
+// 지급·차감 전에 회원 행을 잠가, 동시 요청이 한도나 잔액을 넘지 못하게 한다.
 @Service
 public class SpoonService {
 
     private final SpoonEntryRepository entryRepository;
     private final UserRepository userRepository;
     private final Clock clock;
-    // 처음부터 가지고 시작하는 스푼. 기록으로 남기지 않고 잔액에만 더해서, 받는 한도에는 세지 않는다
+    // 기록 없이 잔액에만 더해 받는 한도에 세지 않는다.
     private final int startingSpoons;
-    // 기본 스푼을 주는 달(예: 2026-12). 비워 두면 매달 준다
+    // 예: 2026-12. 비우면 매달 준다.
     private final String startingMonth;
 
     public SpoonService(SpoonEntryRepository entryRepository, UserRepository userRepository, Clock clock,
@@ -35,13 +34,11 @@ public class SpoonService {
         this.startingMonth = startingMonth.strip();
     }
 
-    // 이번 달 잔액. 처음 가진 스푼에 받은 것과 쓴 것을 더한다
     private long balance(Long userId, String month) {
         int starting = startingMonth.isEmpty() || startingMonth.equals(month) ? startingSpoons : 0;
         return starting + entryRepository.balance(userId, month);
     }
 
-    // 지금 잔액과, 이번 주와 이번 달에 받은 합계
     public record Status(long balance, long earnedThisWeek, int weeklyLimit, long earnedThisMonth, int monthlyLimit) {
     }
 
@@ -54,14 +51,12 @@ public class SpoonService {
                 entryRepository.earnedInMonth(userId, month), SpoonPolicy.MONTHLY_LIMIT);
     }
 
-    // 이미 이 일로 준 적이 있는지. 완료를 취소했다가 다시 완료한 일정을 알아보는 데 쓴다
     @Transactional(readOnly = true)
     public boolean hasEntry(Long userId, String sourceKey) {
         return entryRepository.findByUserIdAndSourceKey(userId, sourceKey).isPresent();
     }
 
-    // 스푼을 준다. 한도가 모자라면 남은 만큼만 주고, 한도가 찼으면 0으로 적는다.
-    // 같은 sourceKey 로 다시 부르면 새로 주지 않고 처음 기록을 돌려준다
+    // 같은 sourceKey는 새로 주지 않고 처음 기록을 돌려준다.
     @Transactional
     public SpoonEntry earn(Long userId, int reward, String sourceKey) {
         requirePositive(reward);
@@ -78,8 +73,7 @@ public class SpoonService {
         return entryRepository.save(SpoonEntry.earned(userId, granted, reward, sourceKey, now));
     }
 
-    // 스푼을 쓴다. 이번 달 잔액이 모자라면 아무것도 빼지 않고 막는다.
-    // 같은 sourceKey 로 다시 부르면 또 빼지 않고 처음 기록을 돌려준다
+    // 같은 sourceKey는 다시 빼지 않고 처음 기록을 돌려준다.
     @Transactional
     public SpoonEntry spend(Long userId, int price, String sourceKey) {
         requirePositive(price);
@@ -96,8 +90,8 @@ public class SpoonService {
         return entryRepository.save(SpoonEntry.spent(userId, price, sourceKey, now));
     }
 
-    // 쓸 때는 가격까지 같아야 같은 요청이다. 다른 물건을 같은 번호로 사면 공짜가 되기 때문이다.
-    // 받을 때는 처음 준 기록이 그대로 유지되므로 보상 값이 달라도 처음 기록을 돌려준다
+    // 쓸 때는 가격까지 같아야 같은 요청이다(아니면 같은 번호로 다른 물건을 공짜로 산다).
+    // 받을 때는 보상 값이 달라도 처음 기록을 유지한다.
     private SpoonEntry earlier(Long userId, String sourceKey, String kind, int amount) {
         if (sourceKey == null || sourceKey.isBlank() || sourceKey.length() > SpoonEntry.SOURCE_KEY_MAX) {
             throw new IllegalArgumentException("스푼 기록의 sourceKey 가 올바르지 않습니다.");

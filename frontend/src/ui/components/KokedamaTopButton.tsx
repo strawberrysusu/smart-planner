@@ -9,7 +9,6 @@ interface KokedamaTopButtonProps {
   onClick: () => void
 }
 
-// 상단 이끼풀 아이콘. 선택한 날의 부하가 적정 범위보다 낮으면 '여유 있어요'로 알려 줘요.
 export function KokedamaTopButton({ summary, dailyCapacity, onClick }: KokedamaTopButtonProps): React.ReactElement {
   const low = Math.round(dailyCapacity * 0.3)
   const high = Math.round(dailyCapacity * 0.7)

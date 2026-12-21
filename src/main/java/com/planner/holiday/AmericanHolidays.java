@@ -1,6 +1,4 @@
-// [자료 기준] U.S. Office of Personnel Management, Federal Holidays
-// https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/
-// 주(州)마다 다른 공휴일과 취임식 날은 넣지 않았어요.
+// 자료: https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/ (주별 공휴일·취임식 날 제외)
 
 package com.planner.holiday;
 
@@ -28,7 +26,7 @@ final class AmericanHolidays {
         addFixed(out, year, 12, 25, "Christmas Day");
     }
 
-    // 1월 1일이 토요일이면 observed 날이 지난해 12월 31일이 될 수도 있어요.
+    // 토요일인 1월 1일의 observed 날은 지난해 12월 31일이다.
     private static void addFixed(Map<LocalDate, String> out, int year, int month, int day, String name) {
         LocalDate date = LocalDate.of(year, month, day);
         HolidayDates.put(out, date, name);

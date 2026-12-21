@@ -1,4 +1,3 @@
-// 상점 화면이 서버가 준 가격과 개수를 보여 주고, 답을 못 받은 구매를 두 번 보내지 않는지 확인해요.
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { after, test } from 'node:test'
@@ -103,7 +102,6 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   assert.deepEqual(balances, [7])
   assert.equal(buy().disabled, true)
 
-  // 이미 산 리본은 사기 대신 바로 달고 뗄 수 있어요
   await pick('리본')
   assert.equal(buy(), undefined)
   await press('바로 달기')

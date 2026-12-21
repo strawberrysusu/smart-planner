@@ -110,8 +110,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
     onChangeScope?.(scope);
     onCloseDrawer?.();
   };
-  // 사이드 메뉴는 모바일과 데스크톱 모두 한 열로 쌓아 글자를 줄이거나 자르지 않는다.
-  // 데스크톱은 마우스로 쓰므로 모바일 터치 크기보다 세로 여백을 줄여 스크롤을 아낀다.
+  // 글자를 자르지 않도록 한 열을 유지하고 데스크톱에서는 세로 여백만 줄인다.
   const desktopRow = isDrawer ? '' : 'md:min-h-9 md:gap-3 md:px-3';
   const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-left text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${desktopRow}`;
   const moreSymbol = 'material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant';
@@ -522,7 +521,7 @@ export function SidebarOptions({
               <SwitchRow checked={showHolidays} label={tr('공휴일 표시')} onToggle={onToggleHolidays}>
                 <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" />
               </SwitchRow>
-              {/* 아래 라벨 목록을 보이거나 숨기기만 해요. 숨겨도 달력에 보이는 일정은 그대로예요. */}
+              {/* 목록을 접어도 달력의 일정 필터는 바뀌지 않는다. */}
               <SwitchRow checked={showCalendarList} label={tr('라벨 보기')} onToggle={onToggleCalendarList}>
                 <span className="grid w-2.5 h-2.5 grid-cols-2 gap-px shrink-0">
                   {categories.slice(0, 4).map((cal) => <span key={cal.id} className={cal.swatchClass} />)}

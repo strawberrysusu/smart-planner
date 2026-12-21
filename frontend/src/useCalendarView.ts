@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { User } from './api'
 import { calendarLabels } from './dayLabelChoices'
-import { inAllLanguages, trPreset } from './i18n'
+import { inAllLanguages, tr, trPreset } from './i18n'
 import type { SettingsLanguage, TimeZoneId } from './settingsPreferences'
 import type { MonthData, Team, TeamMonth } from './types'
 import { calendarFilters, categoryFromLabel, memberFromUser } from './ui/data/calendarConfig'
@@ -90,10 +90,20 @@ export function useCalendarView({
   const storedEvents = useMemo<CalendarEvent[]>(() => {
     if (scope === 'team') return teamEvents(teamMonth?.members ?? [])
     if (!personal) return []
-    return personal.schedules.map((schedule) => {
+    const mine = personal.schedules.map((schedule) => {
       const label = labelOn(choices.labels, choices.dayLabels, schedule.date)
       return makeEvent(schedule, label, String(me.id), {}, `s-${schedule.id}`, choices.normalizeLabelId, choices.labels)
     })
+    // 't-' 로 시작하는 일정은 화면에서 고치거나 지울 수 없다. 부담 스푼에는 더하지 않는다.
+    const meetings = (personal.meetings ?? []).map((meeting) => ({
+      ...makeEvent({
+        id: null, date: meeting.date, endDate: meeting.endDate, startTime: meeting.start.slice(0, 5),
+        endTime: meeting.end?.slice(0, 5) ?? null, allDay: meeting.allDay, title: '', privateToMe: false,
+      }, undefined, String(me.id), {}, `t-meeting-${meeting.id}`),
+      title: tr('{0}님의 모임', meeting.host),
+      spoons: 0,
+    }))
+    return [...mine, ...meetings]
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, teamMonth, personal, choices, me.id, language])
 

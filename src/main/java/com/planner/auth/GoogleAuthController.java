@@ -406,9 +406,4 @@ public class GoogleAuthController {
     ResponseEntity<MessageResponse> malformedBody() {
         return ResponseEntity.badRequest().body(new MessageResponse("Google 인증 요청 형식이 올바르지 않습니다."));
     }
-
-    @ExceptionHandler(ResponseStatusException.class)
-    ResponseEntity<MessageResponse> error(ResponseStatusException ex) {
-        return ResponseEntity.status(ex.getStatusCode()).body(new MessageResponse(ex.getReason()));
-    }
 }

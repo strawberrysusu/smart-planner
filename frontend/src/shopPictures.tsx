@@ -1,11 +1,10 @@
-// 상점에서만 쓰는 그림이에요. 물병과 영양제, 보상 스푼, 책갈피의 아이콘을 SVG로 그려요.
+import { DropPicture } from './ui/components/DropPicture'
 import type { ReactNode } from 'react'
 import { AccessoryPicture } from './Kokedama'
 import type { ShopItem } from './types'
 export { StorePicture } from './ui/components/StorePicture'
 export { ShelfPicture } from './ui/components/ShelfPicture'
 
-// 물이 담긴 유리 물병과 물방울
 const Water = () => (
   <svg viewBox="-34 -34 68 68" aria-hidden="true">
     <path d="M13-9C27-12 28 12 14 13" fill="none" stroke="#f0b64c" strokeWidth="4.5" strokeLinecap="round" />
@@ -18,7 +17,6 @@ const Water = () => (
   </svg>
 )
 
-// 잎이 그려진 영양제 병
 const Nutrient = () => (
   <svg viewBox="-34 -34 68 68" aria-hidden="true">
     <path d="M-5-30Q0-34 5-30V-21H-5z" fill="#e8745f" />
@@ -33,7 +31,6 @@ const Nutrient = () => (
   </svg>
 )
 
-// 꽃이 그려진 꽃씨 봉투와 물음표. 어떤 꽃이 나올지 모른다는 뜻이에요
 const FlowerSeed = () => (
   <svg viewBox="-34 -34 68 68" aria-hidden="true">
     <path d="M-19-24H19L21 26Q21 29 18 29H-18Q-21 29-21 26z" fill="#f3e2c0" />
@@ -62,17 +59,8 @@ export function ItemPicture({ item }: { item: ShopItem }) {
   return <AccessoryPicture item={item} />
 }
 
-// 이슬: 하이라이트가 있는 파란 물방울
-export const SpoonPicture = () => (
-  <svg viewBox="0 0 32 32" aria-hidden="true">
-    <path d="M16 3.5C20.5 10 24.5 14.5 24.5 19.6A8.5 8.5 0 0 1 7.5 19.6C7.5 14.5 11.5 10 16 3.5z" fill="#8fd0ee" stroke="#2f6f8f" strokeWidth="1.5" strokeLinejoin="round" />
-    <path d="M21.6 20.2A5.8 5.8 0 0 1 15 25.6" fill="none" stroke="#5aaed3" strokeWidth="1.6" strokeLinecap="round" />
-    <path d="M12.4 18.4q.1-3.4 2.6-6.6" fill="none" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" />
-    <circle cx="12.4" cy="21" r=".95" fill="#ffffff" />
-  </svg>
-)
+export const SpoonPicture = () => <DropPicture />
 
-// 보관함: 뚜껑이 둥근 나무 상자
 export const ChestPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
     <g stroke="#49352d" strokeWidth="1.6" strokeLinejoin="round">
@@ -86,7 +74,6 @@ export const ChestPicture = () => (
 )
 
 
-// 캘린더로 가는 버튼의 아이콘
 export const CalendarPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">
     <rect x="4" y="6" width="24" height="22" rx="3.5" fill="#fbf8f2" stroke="#49352d" strokeWidth="1.6" />

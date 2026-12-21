@@ -12,11 +12,8 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-// 스푼을 받거나 쓴 기록 한 줄 (spoon_entries 표). 한 번 적으면 고치거나 지우지 않는다.
-//
-// 잔액을 따로 저장하지 않고 이번 달 기록을 더해서 구한다. 그래서 달이 바뀌면 잔액이 저절로 0이 된다.
-// source_key 는 "무엇 때문에 생긴 기록인지"이다. 회원마다 하나뿐이라 같은 일로 두 번 주거나 빼지 않는다.
-// 종류는 enum 이 아닌 글자로 저장한다. 그래야 종류를 늘릴 때 운영 DB 의 열을 고치지 않아도 된다.
+// 고치거나 지우지 않는 기록. 잔액은 저장하지 않고 이번 달 합으로 구해 달이 바뀌면 0이 된다.
+// source_key는 회원마다 유일해 중복 지급·차감을 막는다. 종류는 운영 DB 열 변경 없이 늘리도록 문자열이다.
 @Entity
 @Table(name = "spoon_entries", indexes = {
         @Index(name = "idx_spoon_entries_month", columnList = "user_id, month_key, kind"),
@@ -39,11 +36,10 @@ public class SpoonEntry {
     @Column(nullable = false, length = 10)
     private String kind;
 
-    // 잔액에 더할 값. 받으면 0 이상, 쓰면 음수
     @Column(nullable = false)
     private int amount;
 
-    // 한도가 없었다면 받았을 스푼. amount 보다 크면 한도에 걸려 일부만 받은 것이다. 쓴 기록에서는 가격
+    // 한도 적용 전 값. 쓴 기록에서는 가격
     @Column(name = "requested_amount", nullable = false)
     private int requestedAmount;
 

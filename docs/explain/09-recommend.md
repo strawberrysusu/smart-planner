@@ -68,7 +68,7 @@
 
 목록은 03번 글의 기본 라벨처럼 상황마다 다릅니다. 교대 근무는 "근무 전후 식사"(나이트 전 든든한 비빔밥, 퇴근 후 따뜻한 야채죽 ...)와 "쉬는 날 할 일", 대학생은 "오늘 뭐 먹지"와 "공강 시간 할 일", 직장인은 "점심 메뉴"와 "퇴근 후 할 일", 취업 준비 중은 "저녁 메뉴"와 "오늘 할 일"(자기소개서 한 문단 고치기, 채용 공고 세 개 찾아보기 ...)을 받습니다.
 
-줄 번호는 이 글을 쓴 시점의 코드 기준입니다. 나중에 코드가 바뀌면 조금씩 밀릴 수 있습니다.
+파일 이름과 줄 번호를 함께 누르면 그 설명을 작성할 때의 코드를 볼 수 있습니다. 같은 파일도 설명마다 버전이 다를 수 있습니다.
 
 ## 파일 지도
 
@@ -124,11 +124,11 @@
 
 라벨은 설문을 마칠 때 복사했습니다(03번 글). 추천 목록은 이번에 새로 생겼기 때문에, 이미 설문을 마친 회원도 받을 수 있게 "추천 화면을 처음 열 때" 복사합니다.
 
-그런데 화면을 여는 요청은 `GET`이고, 우리 규칙은 "GET 에서는 데이터를 바꾸지 않는다"입니다(`config/WebConfig.java` 16줄). 그래서 두 번에 나눕니다.
+그런데 화면을 여는 요청은 `GET`이고, 우리 규칙은 "GET 에서는 데이터를 바꾸지 않는다"입니다([`config/WebConfig.java` 20줄](https://github.com/strawberrysusu/smart-planner/blob/c359df864855a8c4d85076bba733f16f9cee8ef0/src/main/java/com/planner/config/WebConfig.java#L20)). 그래서 두 번에 나눕니다.
 
-1. `RecommendPage.tsx` 75줄: `GET /api/recommend`로 내 목록을 받습니다. 서버의 `RecommendService.java` 53줄 `list`는 읽기만 합니다. 54줄에서 `preset_copies` 표에 "추천 목록을 받았다"는 표시가 있는지 보고 `ready`에 담습니다.
+1. [`RecommendPage.tsx` 75줄](https://github.com/strawberrysusu/smart-planner/blob/f83b21f177b98d3c0404b56ec1ad80583e1eeb64/frontend/src/RecommendPage.tsx#L75): `GET /api/recommend`로 내 목록을 받습니다. 서버의 [`RecommendService.java` 53줄](https://github.com/strawberrysusu/smart-planner/blob/f83b21f177b98d3c0404b56ec1ad80583e1eeb64/src/main/java/com/planner/recommend/RecommendService.java#L53) `list`는 읽기만 합니다. 54줄에서 `preset_copies` 표에 "추천 목록을 받았다"는 표시가 있는지 보고 `ready`에 담습니다.
 2. `ready`가 `false`면 78줄에서 `POST /api/recommend/start`를 보냅니다.
-3. 서버의 `RecommendService.java` 73줄 `start`가 74줄에서 회원 줄을 잠그고, 78줄에서 표시가 이미 있으면 아무것도 하지 않고 끝냅니다. 없으면 84줄에서 121줄의 `copyPresets`가 내 상황의 견본을 순서대로 읽어 목록과 항목을 만들고, 마지막에 표시를 남깁니다.
+3. 서버의 [`RecommendService.java` 73줄](https://github.com/strawberrysusu/smart-planner/blob/280d3203bcafca72674cb4024881f7957e2858f6/src/main/java/com/planner/recommend/RecommendService.java#L73) `start`가 74줄에서 회원 줄을 잠그고, 78줄에서 표시가 이미 있으면 아무것도 하지 않고 끝냅니다. 없으면 84줄에서 121줄의 `copyPresets`가 내 상황의 견본을 순서대로 읽어 목록과 항목을 만들고, 마지막에 표시를 남깁니다.
 4. 컨트롤러는 복사가 끝난 뒤의 내 목록 전부를 돌려주고, 화면은 그것을 그립니다.
 
 표시를 따로 두는 까닭이 있습니다. "목록에 항목이 하나도 없으면 복사한다"로 하면, 사람이 항목을 일부러 다 지운 뒤 화면을 다시 열 때 기본 항목이 되살아납니다. 표시가 있으면 다 지워도 되살아나지 않습니다. 항목을 다 지워도 목록 자체(예: "저녁 메뉴")는 남아서 다시 더할 수 있습니다.
@@ -149,15 +149,15 @@
 
 ## 따라가 보기: 돌리기
 
-1. 목록 고르기(`RecommendPage.tsx` 251줄)에서 목록을 고르고 "돌리기"(285줄)를 누르면 136줄의 `startSpin`이 돕니다.
-2. 141줄: `roulette.ts` 25줄의 `pickItem`으로 결과를 먼저 정합니다(안에서 6줄의 `pickIndex`가 번호를 고릅니다). 서버에 묻지 않고 화면이 고릅니다. 방금 나온 것은 빼고 고르게 해서, 같은 것이 두 번 연달아 나와 "안 돌아간 것 같은" 일이 없게 했습니다. 고를 것이 하나뿐이면 언제나 그 하나입니다.
+1. 목록 고르기([`RecommendPage.tsx` 251줄](https://github.com/strawberrysusu/smart-planner/blob/f83b21f177b98d3c0404b56ec1ad80583e1eeb64/frontend/src/RecommendPage.tsx#L251))에서 목록을 고르고 "돌리기"(285줄)를 누르면 136줄의 `startSpin`이 돕니다.
+2. 141줄: [`roulette.ts` 25줄](https://github.com/strawberrysusu/smart-planner/blob/f83b21f177b98d3c0404b56ec1ad80583e1eeb64/frontend/src/roulette.ts#L25)의 `pickItem`으로 결과를 먼저 정합니다(안에서 6줄의 `pickIndex`가 번호를 고릅니다). 서버에 묻지 않고 화면이 고릅니다. 방금 나온 것은 빼고 고르게 해서, 같은 것이 두 번 연달아 나와 "안 돌아간 것 같은" 일이 없게 했습니다. 고를 것이 하나뿐이면 언제나 그 하나입니다.
 
    "방금 나온 것"은 목록 안의 자리(몇 번째)가 아니라 항목 번호(`id`)로 기억합니다(142줄 `lastPickedId`). 예전에는 자리로 기억해서, 4번째의 "마라탕"이 나온 뒤 맨 앞 항목을 지우면 마라탕이 3번째로 당겨지고 엉뚱한 4번째 항목을 빼고 고르는 바람에 마라탕이 또 나올 수 있었습니다(Codex 3차 검토, 브라우저에서 재현). 다른 탭에서 앞쪽 항목을 지워 목록을 다시 받아 와도 마찬가지로 번호로 찾아서 뺍니다.
-3. 157줄: 결과를 정한 다음 "도는 동안 잠깐씩 보여 줄 글자" 12개를 만듭니다(`roulette.ts` 32줄 `spinFrames`, 마지막 글자가 결과).
-4. 100줄의 `useEffect`가 70밀리초마다 글자를 하나씩 바꿔 보여 주다가 마지막 글자에서 멈춥니다(0.84초쯤). 글자가 바뀔 때마다 `App.css` 1096줄의 움직임(위에서 살짝 내려옴)이, 멈출 때 1101줄의 움직임(커졌다가 제자리)이 한 번씩 돕니다.
+3. 157줄: 결과를 정한 다음 "도는 동안 잠깐씩 보여 줄 글자" 12개를 만듭니다([`roulette.ts` 32줄](https://github.com/strawberrysusu/smart-planner/blob/f83b21f177b98d3c0404b56ec1ad80583e1eeb64/frontend/src/roulette.ts#L32) `spinFrames`, 마지막 글자가 결과).
+4. 100줄의 `useEffect`가 70밀리초마다 글자를 하나씩 바꿔 보여 주다가 마지막 글자에서 멈춥니다(0.84초쯤). 글자가 바뀔 때마다 [`App.css` 1096줄](https://github.com/strawberrysusu/smart-planner/blob/f83b21f177b98d3c0404b56ec1ad80583e1eeb64/frontend/src/App.css#L1096)의 움직임(위에서 살짝 내려옴)이, 멈출 때 1101줄의 움직임(커졌다가 제자리)이 한 번씩 돕니다.
 5. 도는 동안 다른 메뉴로 가면 이 화면이 사라지면서 116줄이 타이머를 멈춥니다. 다시 와 보면 처음 상태입니다.
 
-움직임을 싫어하거나 어지러움을 느끼는 사람은 운영체제에서 "동작 줄이기"를 켜 둡니다. 그런 사람에게는 151줄에서 돌지 않고 바로 결과를 보여 주고, CSS 쪽(`App.css` 1131줄)에서도 움직임을 끕니다.
+움직임을 싫어하거나 어지러움을 느끼는 사람은 운영체제에서 "동작 줄이기"를 켜 둡니다. 그런 사람에게는 151줄에서 돌지 않고 바로 결과를 보여 주고, CSS 쪽([`App.css` 1131줄](https://github.com/strawberrysusu/smart-planner/blob/f83b21f177b98d3c0404b56ec1ad80583e1eeb64/frontend/src/App.css#L1131))에서도 움직임을 끕니다.
 
 화면 읽기 프로그램(시각 장애인이 쓰는 프로그램)이 도는 동안의 글자 12개를 다 읽으면 시끄럽습니다. 그래서 룰렛 창은 도는 동안 읽지 않게 하고(268줄 `aria-hidden`), 멈춘 결과만 279줄의 숨은 안내로 한 번 읽게 했습니다.
 
@@ -165,7 +165,7 @@
 
 결과가 나오면 아래에 "오늘 일정에 넣기" 칸이 생깁니다(293줄).
 
-1. 시작·끝 시각의 처음 값은 다음 정각부터 한 시간입니다(145줄, `koreaTime.ts` 36줄 `nextHourRange`). 오후 2시 20분이면 15:00 ~ 16:00 입니다. 밤 11시가 넘으면 다음 정각이 내일이라서, 오늘 23:00 ~ 00:00(다음 날 0시에 끝남)으로 둡니다. 시각은 마음대로 바꿀 수 있고 끝은 비워도 됩니다.
+1. 시작·끝 시각의 처음 값은 다음 정각부터 한 시간입니다(145줄, [`koreaTime.ts` 36줄](https://github.com/strawberrysusu/smart-planner/blob/f83b21f177b98d3c0404b56ec1ad80583e1eeb64/frontend/src/koreaTime.ts#L36) `nextHourRange`). 오후 2시 20분이면 15:00 ~ 16:00 입니다. 밤 11시가 넘으면 다음 정각이 내일이라서, 오늘 23:00 ~ 00:00(다음 날 0시에 끝남)으로 둡니다. 시각은 마음대로 바꿀 수 있고 끝은 비워도 됩니다.
 2. 누르면 161줄의 `addToToday`가 179줄에서 `POST /api/schedules`로 보냅니다. 제목은 고른 글자 그대로, 날짜는 누른 순간의 한국 날짜(171줄)입니다. "나만 보기"도 내 캘린더의 일정 추가처럼 고를 수 있습니다.
 3. 성공하면 "12월 9일 수요일 15:00 ~ 16:00에 "고구마와 우유" 일정을 넣었어요."처럼 실제로 저장된 날짜와 시간을 보여 줍니다. 서버가 거절하면(예: 시작과 끝이 같음) 그 문장을 보여 줍니다.
 
@@ -177,12 +177,12 @@
 
 | 규칙 | 어디서 |
 |---|---|
-| 항목 이름 1~30자 (사람이 보는 글자로 셈, 이모지도 한 글자) | `RecommendController.java` 94줄, 숫자는 `RecommendItem.java` 26줄 |
-| 글자나 숫자가 하나 이상 ("!!!"나 빈칸처럼 보이는 글자만으로는 안 됨) | `RecommendController.java` 97줄 |
-| 앞뒤 빈칸은 뗌 (전각 빈칸 포함) | `RecommendController.java` 92줄 `strip()` |
-| 한 목록에 30개까지 | `RecommendService.java` 97줄, 숫자는 `RecommendItem.java` 23줄 |
-| 한 목록 안에서 같은 이름 금지 (대소문자 무시, 다른 목록에는 같은 이름 가능) | `RecommendService.java` 103줄, DB 약속은 `RecommendItem.java` 18줄 |
-| 남의 목록·항목 번호는 없는 것처럼 404 | `RecommendService.java` 94줄(목록), 114줄(항목)의 `findByIdAndUserId` |
+| 항목 이름 1~30자 (사람이 보는 글자로 셈, 이모지도 한 글자) | [`RecommendController.java` 94줄](https://github.com/strawberrysusu/smart-planner/blob/c359df864855a8c4d85076bba733f16f9cee8ef0/src/main/java/com/planner/recommend/RecommendController.java#L94), 숫자는 [`RecommendItem.java` 26줄](https://github.com/strawberrysusu/smart-planner/blob/c359df864855a8c4d85076bba733f16f9cee8ef0/src/main/java/com/planner/recommend/RecommendItem.java#L26) |
+| 글자나 숫자가 하나 이상 ("!!!"나 빈칸처럼 보이는 글자만으로는 안 됨) | [`RecommendController.java` 97줄](https://github.com/strawberrysusu/smart-planner/blob/c359df864855a8c4d85076bba733f16f9cee8ef0/src/main/java/com/planner/recommend/RecommendController.java#L97) |
+| 앞뒤 빈칸은 뗌 (전각 빈칸 포함) | [`RecommendController.java` 92줄](https://github.com/strawberrysusu/smart-planner/blob/c359df864855a8c4d85076bba733f16f9cee8ef0/src/main/java/com/planner/recommend/RecommendController.java#L92) `strip()` |
+| 한 목록에 30개까지 | [`RecommendService.java` 97줄](https://github.com/strawberrysusu/smart-planner/blob/280d3203bcafca72674cb4024881f7957e2858f6/src/main/java/com/planner/recommend/RecommendService.java#L97), 숫자는 [`RecommendItem.java` 23줄](https://github.com/strawberrysusu/smart-planner/blob/280d3203bcafca72674cb4024881f7957e2858f6/src/main/java/com/planner/recommend/RecommendItem.java#L23) |
+| 한 목록 안에서 같은 이름 금지 (대소문자 무시, 다른 목록에는 같은 이름 가능) | [`RecommendService.java` 103줄](https://github.com/strawberrysusu/smart-planner/blob/280d3203bcafca72674cb4024881f7957e2858f6/src/main/java/com/planner/recommend/RecommendService.java#L103), DB 약속은 [`RecommendItem.java` 18줄](https://github.com/strawberrysusu/smart-planner/blob/280d3203bcafca72674cb4024881f7957e2858f6/src/main/java/com/planner/recommend/RecommendItem.java#L18) |
+| 남의 목록·항목 번호는 없는 것처럼 404 | [`RecommendService.java` 94줄](https://github.com/strawberrysusu/smart-planner/blob/280d3203bcafca72674cb4024881f7957e2858f6/src/main/java/com/planner/recommend/RecommendService.java#L94)(목록), 114줄(항목)의 `findByIdAndUserId` |
 
 더하기·지우기·처음 쓰기는 전부 회원 줄을 먼저 잠급니다(`RecommendService.java` 74, 93, 113줄). 라벨 관리(06번 글)와 같은 방법이라서, 버튼을 빠르게 여러 번 누르거나 탭 두 개에서 동시에 보내도 "30개까지"와 "같은 이름 금지"를 둘 다 통과해 버리는 일이 없습니다. 만약을 위해 DB에도 "한 목록 안에 같은 이름은 하나만"이라는 약속을 걸어 두었고, 여기에 걸리면 컨트롤러 67줄에서 잡아 "이미 같은 항목이 있습니다."로 답합니다.
 
@@ -199,7 +199,7 @@
 
 ## 휴대폰과 PC
 
-메뉴 칸이 4개가 되어서 `App.css` 238줄의 아래 메뉴를 네 칸으로 나눴습니다. 375px 폭(작은 휴대폰)에서도 가로로 넘치는 곳이 없는 것을 확인했습니다. PC에서는 추천 화면이 너무 넓어지지 않게 720px 까지만 씁니다.
+메뉴 칸이 4개가 되어서 [`App.css` 238줄](https://github.com/strawberrysusu/smart-planner/blob/bcaf047bec58e1073b4dfe88723f0d306b49a74f/frontend/src/App.css#L238)의 아래 메뉴를 네 칸으로 나눴습니다. 375px 폭(작은 휴대폰)에서도 가로로 넘치는 곳이 없는 것을 확인했습니다. PC에서는 추천 화면이 너무 넓어지지 않게 720px 까지만 씁니다.
 
 ## 자동 테스트
 

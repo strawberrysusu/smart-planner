@@ -36,7 +36,6 @@ import com.planner.support.TestAccounts;
 import com.planner.support.Together;
 import com.planner.user.UserRepository;
 
-// 상점에서 사고 보관함에 쌓이는 흐름을 화면과 같은 주소로 확인한다
 @SpringBootTest
 @AutoConfigureMockMvc
 @AutoConfigureTestDatabase

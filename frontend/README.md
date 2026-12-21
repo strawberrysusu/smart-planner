@@ -6,7 +6,7 @@
 
 ## 자바 체험 학습을 열려면
 
-로그인 화면 또는 달력 메뉴의 **자바 체험 학습**을 누르세요. [실습 주소](https://smart-planner.duckdns.org/java-practice.html)로 바로 가도 돼요. 개발 중에는 `npm run dev`가 알려 준 주소 뒤에 `/java-practice.html`을 붙여요.
+로그인 화면 또는 달력 메뉴의 **자바 체험 학습**을 누르세요. [실습 주소](https://pentask.duckdns.org/java-practice.html)로 바로 가도 돼요. 개발 중에는 `npm run dev`가 알려 준 주소 뒤에 `/java-practice.html`을 붙여요.
 
 이 페이지는 브라우저 안에서만 동작해요. [HTML](public/java-practice.html)에서 줄 번호를, [CSS](public/java-practice.css)에서 현재 줄의 색을, [자바스크립트](public/java-practice.js)에서 `prepare`와 `show`를 찾아보세요. `prepare`는 선택한 값이 지나갈 줄을 정하고 `show`는 그중 한 단계만 보여 줘요. [실제 자바 완성본](../docs/team/practice/answers/Answer1TitleCheck.java)도 함께 비교해 보세요.
 
@@ -61,27 +61,29 @@ const [email, setEmail] = useState('')
 ### 새로고침해도 남아 있다면 모두 서버에 저장된 걸까요?
 
 - **일정과 일정에 저장한 메모**는 서버가 관리해요. `/api/schedules/range`로 저장한 뒤 `/api/calendar`로 다시 받아요.
-- **할 일과 고정 메모**는 계정별로 암호화해서 현재 브라우저의 `localStorage`에 보관해요. 팀에 가입해도 팀 달력에 올라가지 않아요.
+- **할 일과 목록**은 [useLocalTasks.ts](src/useLocalTasks.ts)에서 `/api/tasks`로 서버와 동기화해요. 브라우저의 `localStorage`에는 할 일·목록의 사본과 **고정 메모**를 계정별로 암호화해서 보관해요. 팀에 가입해도 팀 달력에 올라가지 않아요.
 - **면접 답 초안**은 [drafts.ts](src/drafts.ts)에서 탭과 회원별로 구분해요. 저장 완료와 로그아웃 시 처리도 함께 보세요.
 - **언어·달력·알림·접근성 선택**은 [settingsPreferences.ts](src/settingsPreferences.ts)가 이 브라우저에 보관해요. 고른 언어의 단어와 국기는 [settingsI18n.ts](src/settingsI18n.ts)가 골라요.
 - **시안의 레이어·산책 예시와 할 일**은 [seedEvents](src/ui/data/seedEvents.ts)와 [seedTasks](src/ui/data/seedTasks.ts)에서 볼 수 있어요. 실제로 저장한 일정을 찾을 땐 [serverEvents](src/ui/data/serverEvents.ts)와 조회 응답을 먼저 확인해요.
 
 ### 이 기기의 개인 자료
 
-같은 PC에서 지우가 할 일을 만들고 로그아웃한 다음, 민수가 자기 계정으로 로그인한다고 해 볼게요.
+같은 브라우저에서도 `pentask.duckdns.org`와 `smart-planner.duckdns.org`의 저장 공간은 달라요. 고정 메모나 아직 서버에 올라가지 않은 할 일은 작성한 주소에서 확인하세요.
+
+같은 주소에서 지우가 고정 메모를 쓰고 로그아웃한 다음, 민수가 자기 계정으로 로그인한다고 해 볼게요.
 
 1. [PlannerApp](src/PlannerApp.tsx)이 `GET /api/auth/local-key`로 지금 로그인한 회원의 열쇠를 받아요. [서버](../src/main/java/com/planner/auth/AuthController.java)는 세션과 화면 회원 번호가 일치하는지 검사해요. DB의 `users.local_key`가 비어 있다면 첫 요청 때 채워요.
-2. [plannerStorage](src/plannerStorage.ts)는 회원 번호와 그 열쇠의 지문으로 저장 위치를 구별해요. 민수가 로그인하면 민수의 자료를 열어요. 지우가 같은 브라우저로 다시 로그인하면 자기 할 일을 볼 수 있어요.
+2. [plannerStorage](src/plannerStorage.ts)는 회원 번호와 그 열쇠의 지문으로 저장 위치를 구별해요. 민수가 로그인하면 민수의 자료를 열어요. 지우가 같은 브라우저에서 그 주소로 다시 로그인하면 자기 고정 메모를 볼 수 있어요.
 3. 할 일과 목록, 고정 메모, 산책 추가 표시, 하루 기준량, 공휴일 표시, 밝은 화면·어두운 화면 설정은 묶어서 암호화해요. 암호화에는 브라우저의 Web Crypto 기능이 필요해요. 개발 중에는 `localhost`, 배포 환경에서는 HTTPS로 열어요.
 4. 저장 공간이 부족하거나 다른 탭에서 먼저 수정했다면 경고가 떠요. 창을 닫기 전에 필요한 내용을 따로 복사하세요. 고정 메모는 입력을 잠시 멈추면 자동 저장돼요. 모두 지우면 빈 메모로 저장됩니다. 창을 닫기 전에 ‘저장됨’을 확인하세요. PC에서는 일정과 메모 사이를 끌거나 위아래 화살표로 높이를 조절할 수 있어요. 기기에는 높이 비율만 별도 저장하며 메모는 계속 암호화합니다.
 
 **이전 버전에 쓴 글이 안 보일 때** 예전 브라우저 기록에는 작성자 표시가 없어요. 다음에 로그인한 사람에게 넘기지 않도록, 예전 할 일·목록·고정 메모·기기 전용 일정 메모를 자동으로 읽거나 서버로 보내지 않아요. 원본은 기존 브라우저에 평문으로 남아 있어요. 필요한 자료가 있다면 사이트 데이터를 지우기 전에 작성자와 보관 여부를 확인해 주세요. 서버에 저장된 일정과 메모는 계속 열 수 있어요.
 
-**공용 PC**에서는 로그인 유지를 끄고, 사용 후 로그아웃하고 창을 닫으세요. 로그인이 유지된 화면이나 이미 열린 개발자 도구의 통신 기록까지 보호할 수는 없어요. 새 자료도 브라우저 기록이나 서버의 열쇠를 지우면 복구할 수 없어요. DB 초기화에 특히 주의하세요.
+**공용 PC**에서는 로그인 유지를 끄고, 사용 후 로그아웃하고 창을 닫으세요. 로그인이 유지된 화면이나 이미 열린 개발자 도구의 통신 기록까지 보호할 수는 없어요. 브라우저에만 저장한 자료는 사이트 데이터나 서버의 열쇠를 지우면 복구할 수 없어요. DB 초기화에 특히 주의하세요.
 
 ### 같은 기능처럼 보이는 파일이 두 개 있을 때
 
-[CalendarPage](src/CalendarPage.tsx), [ScheduleForm](src/ScheduleForm.tsx), [MenuPage](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx)는 예전 화면을 공부할 때 참고해요. 지금 첫 달력에서 새 일정을 눌렀다면 `App → PlannerApp → EventModal` 순서로 찾아야 맞아요. 공통 부품은 다른 화면에서 계속 쓸 수 있으니 파일 이름만 보고 지우지 마세요.
+[CalendarPage](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx), [ScheduleForm](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleForm.tsx), [MenuPage](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx)는 예전 화면을 공부할 때 참고해요. 지금 첫 달력에서 새 일정을 눌렀다면 `App → PlannerApp → EventModal` 순서로 찾아야 맞아요. 공통 부품은 다른 화면에서 계속 쓸 수 있으니 파일 이름만 보고 지우지 마세요.
 
 ### Material Symbols 아이콘 추가와 폰트 재생성
 

@@ -1,4 +1,3 @@
-// 룰렛 아이콘: 알록달록한 판과 위쪽 바늘
 const COLORS = ['#ef6f6c', '#f4ba48', '#6fbf8f', '#69b9dd', '#a28bc9', '#f08a6a', '#f28fb0', '#7fb8a0']
 
 export const RoulettePicture = ({ className }: { className?: string }) => (

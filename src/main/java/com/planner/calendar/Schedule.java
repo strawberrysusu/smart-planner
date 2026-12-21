@@ -58,6 +58,18 @@ public class Schedule {
 
     private LocalTime endTime;
 
+    @Column(name = "all_day")
+    private Boolean allDay;
+
+    // 롤백한 이전 앱은 시각만 수정해 all_day=true를 남길 수 있다. 명시한 false는 같은 시각이어도 유지한다.
+    public static boolean resolveAllDay(Boolean value, LocalTime start, LocalTime end) {
+        return !Boolean.FALSE.equals(value) && LocalTime.MIDNIGHT.equals(start) && LocalTime.of(23, 59).equals(end);
+    }
+
+    public boolean isAllDay() {
+        return resolveAllDay(allDay, startTime, endTime);
+    }
+
     @Column(nullable = false, length = 50)
     private String title;
 
@@ -79,12 +91,10 @@ public class Schedule {
     @Column(length = 10)
     private String eventColor;
 
-    // 완료하면 줄 스푼과, 그 스푼을 정한 라벨의 번호. 만들 때(라벨을 바꿨으면 그때) 정한 값이라
-    // 나중에 라벨의 보상을 바꿔도 그대로다
+    // 보상은 만들 때(라벨을 바꾸면 그때) 고정한다. 나중에 라벨의 보상을 바꿔도 그대로다.
     private Integer spoonReward;
     private Long spoonLabelId;
 
-    // 완료한 시각. 비어 있으면(null) 아직 완료하지 않은 일정이다
     private LocalDateTime completedAt;
 
     public int getSpoonReward() {
@@ -104,7 +114,11 @@ public class Schedule {
         this.spoonReward = spoonReward;
     }
 
-    // 완료하거나(now) 완료를 취소한다(null)
+    // 이미 지난 알림은 보낸 것으로 표시해서 뒤늦게 울리지 않게 한다
+    public void skipReminder(LocalDateTime now) {
+        this.remindedAt = now;
+    }
+
     public void changeCompleted(LocalDateTime now) {
         this.completedAt = now;
         this.revision = getRevision() + 1;
@@ -207,6 +221,13 @@ public class Schedule {
 
     public Schedule(Long userId, LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
             String title, Integer remindMinutes, boolean privateToMe, String requestId) {
+        this(userId, scheduleDate, endDate, startTime, endTime, title, remindMinutes, privateToMe, requestId,
+                resolveAllDay(null, startTime, endTime));
+    }
+
+    Schedule(Long userId, LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
+            String title, Integer remindMinutes, boolean privateToMe, String requestId, boolean allDay) {
+        this.allDay = allDay;
         this.endDate = endDate;
         this.userId = userId;
         this.scheduleDate = scheduleDate;
@@ -287,7 +308,14 @@ public class Schedule {
 
     public void update(LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
             String title, Integer remindMinutes, boolean privateToMe) {
+        update(scheduleDate, endDate, startTime, endTime, title, remindMinutes, privateToMe,
+                resolveAllDay(null, startTime, endTime));
+    }
+
+    void update(LocalDate scheduleDate, LocalDate endDate, LocalTime startTime, LocalTime endTime,
+            String title, Integer remindMinutes, boolean privateToMe, boolean allDay) {
         LocalDateTime oldStart = getStartAt();
+        this.allDay = allDay;
         this.endDate = endDate;
         this.scheduleDate = scheduleDate;
         this.startTime = startTime;

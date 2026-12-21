@@ -1,6 +1,4 @@
-// 상점이에요. 모은 보상 스푼으로 물건을 사면 보관함에 쌓여요.
-// 화면은 펼친 책처럼 생겼어요. 왼쪽 쪽에서 물건을 누르면 오른쪽 창가의 내 이끼풀에 먼저 입혀 보고, 산 다음에는 그 자리에서 바로 달아요.
-// 가격과 잔액, 보관함 개수, 단 액세서리는 모두 서버가 정해서 알려 줘요. 화면은 무엇을 살지, 무엇을 달지만 보내요.
+// 가격과 잔액, 보유 수량은 서버 응답을 기준으로 표시한다.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import HelpTip from './HelpTip'
@@ -15,7 +13,6 @@ import { CalendarPicture, ChestPicture, ItemPicture, SpoonPicture, TAB_ICONS } f
 import './ShopPage.css'
 import type { AccessoryItem, KokedamaColor, KokedamaView, Shop, ShopItem, SpoonStatus } from './types'
 
-// 아래 글자도 쓰는 자리에서 tr(NAMES[item])처럼 감싸요.
 const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', FLOWER_SEED: '랜덤 꽃씨', ...ACCESSORY_NAMES }
 const ABOUT: Partial<Record<ShopItem, string>> = {
   WATER: '이끼풀에 주는 물 1회분이에요.',
@@ -32,7 +29,7 @@ const about = (item: ShopItem) => ABOUT[item] ?? (
         : '이끼풀을 앉히는 화분이에요. 받침과 화분 가운데 하나만 쓸 수 있어요.')
 const isAccessory = (item: ShopItem): item is AccessoryItem => item in ACCESSORY_NAMES
 
-// 책갈피 순서대로 적은 물건 종류. 새 물건은 여기에도 넣어야 해당 책갈피에 나와요.
+// 새 상품은 책갈피 목록에도 등록해야 노출된다.
 type Category = keyof typeof TAB_ICONS
 const CATEGORIES: { id: Category; name: string; items: ShopItem[] }[] = [
   { id: 'ALL', name: '전체', items: [] },
@@ -42,7 +39,6 @@ const CATEGORIES: { id: Category; name: string; items: ShopItem[] }[] = [
   { id: 'STAND', name: '받침', items: STANDS },
   { id: 'POT', name: '화분', items: POTS },
 ]
-// 장식은 많아서 한 번 더 나눠요
 const DECOR_KINDS: { name: string; items: ShopItem[] }[] = [
   { name: '모두', items: DECOR },
   { name: '동물', items: ANIMALS },
@@ -50,8 +46,7 @@ const DECOR_KINDS: { name: string; items: ShopItem[] }[] = [
   { name: '몸에 다는 것', items: BODY },
 ]
 
-// 고른 물건을 지금 단 것에 더해 본 모습이에요. 자리가 겹치면 서버처럼 먼저 단 것을 빼요.
-// 옆에 놓는 장식은 두 개까지라, 꽉 차 있으면 오른쪽 것을 빼고 그 자리에 놓아 봐요.
+// 실제 착용과 미리보기가 일치하도록 옆 장식 두 자리가 차면 오른쪽을 교체한다.
 function tryOn(worn: AccessoryItem[], item: AccessoryItem) {
   if (worn.includes(item)) return { worn, removed: [] }
   const same = [GLASSES, FURNITURE, BESIDE].find((list) => list.includes(item)) ?? []
@@ -64,22 +59,22 @@ type Props = {
   onBack: () => void
   onOpenKokedama: () => void
   onOpenCalendar: () => void
-  onSpoonsChange: (spoons: SpoonStatus) => void // 달력의 보상 스푼 칸도 같이 바꿔요
+  onSpoonsChange: (spoons: SpoonStatus) => void
 }
 
 function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Props) {
   const [shop, setShop] = useState<Shop | null>(null)
-  const [view, setView] = useState<KokedamaView | null>(null) // 입혀 볼 내 이끼풀
+  const [view, setView] = useState<KokedamaView | null>(null)
   const [category, setCategory] = useState<Category>('ALL')
-  const [kind, setKind] = useState(0) // 장식 책갈피 안에서 고른 묶음
-  const [picked, setPicked] = useState<ShopItem | null>(null) // 입혀 보거나 설명을 보는 물건
+  const [kind, setKind] = useState(0)
+  const [picked, setPicked] = useState<ShopItem | null>(null)
   const [storageOpen, setStorageOpen] = useState(false)
   const storage = useRef<HTMLDivElement>(null)
-  const [asking, setAsking] = useState<ShopItem | null>(null) // 살지 묻고 있는 물건
+  const [asking, setAsking] = useState<ShopItem | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  // 답을 받지 못한 구매예요. 같은 물건을 다시 누르면 같은 번호를 보내서 두 번 사지 않게 해요.
+  // 구매 응답이 유실되면 같은 요청 번호로 재시도해 중복 구매를 막는다.
   const attempt = useRef<PendingRequest<ShopItem> | null>(null)
 
   useEffect(() => {
@@ -89,14 +84,13 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
       if (result.ok && result.data !== null) setShop(result.data)
       else setError(result.message)
     })
-    // 이끼풀을 못 읽어도 살 수는 있게, 그때는 기본 이끼풀에 입혀 봐요.
+    // 이끼풀 조회 실패가 구매를 막지 않도록 기본 모습으로 미리 본다.
     void api<KokedamaView>('GET', '/api/kokedama').then((result) => {
       if (!cancelled && result.ok) setView(result.data)
     })
     return () => { cancelled = true }
   }, [])
 
-  // 보관함은 바깥을 누르거나 Esc를 누르면 닫혀요.
   useEffect(() => {
     if (!storageOpen) return
     const onPointer = (event: PointerEvent) => {
@@ -121,13 +115,10 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
   const ownedCount = owned.reduce((sum, product) => sum + product.owned, 0)
   const bought = (item: ShopItem) => products.some((product) => product.item === item && product.complete)
 
-  // 내 이끼풀에 지금 단 것과, 고른 물건을 입혀 본 모습
   const attached = view?.accessories.filter((each) => each.attached).map((each) => each.item) ?? []
   const fitting = picked !== null && isAccessory(picked) ? tryOn(attached, picked) : { worn: attached, removed: [] }
   const stage = view?.stage ?? 'MIDDLE'
   const color = view?.color ?? 'GREEN'
-  // 물과 영양제는 입혀 볼 것이 없어서, 쓰면 어떻게 되는지 예시 장면을 보여 줘요.
-  // 물은 초기부터 후기까지 자라는 모습, 영양제는 지금 색과 다른 색 두 가지예요.
   const colors = [color, ...(['PINK', 'PURPLE', 'YELLOW', 'TEAL'] as KokedamaColor[]).filter((each) => each !== color)].slice(0, 3)
   const example = picked === 'WATER' ? (['EARLY', 'MIDDLE', 'LATE'] as const).map((each) => (
     <Kokedama key={each} stage={each} color={color} accessories={[]} label={describe(each, color, [])} fit="xMidYMax meet" />
@@ -166,7 +157,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
     setShop(result.data)
     onSpoonsChange(result.data.spoons)
     setStatus(tr('{0} 1개를 보관함에 넣었어요.', name))
-    // 산 액세서리는 이끼풀의 보관함에 들어가서, 바로 달 수 있게 이끼풀을 다시 읽어요.
+    // 구매 직후 착용할 수 있도록 보관함을 갱신한다.
     if (isAccessory(item)) {
       const next = await api<KokedamaView>('GET', '/api/kokedama')
       if (next.ok && next.data !== null) setView(next.data)
@@ -174,7 +165,6 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
     setBusy(false)
   }
 
-  // 달기와 떼기. 옆 장식이 꽉 차 있으면 입혀 본 모습처럼 오른쪽 것을 먼저 떼고 달아요.
   async function wear(item: AccessoryItem, on: boolean) {
     if (busy) return
     setBusy(true)
@@ -249,7 +239,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
           </div>
         </div>
         {!product.complete && short > 0 && <p className="shop-short">{tr('이슬이 {0}개 모자라요.', short)}</p>}
-        {/* 산 물건은 환불되지 않으니 한 번 더 물어봐요. 브라우저 확인 창은 막힌 곳이 있어 화면 안에서 물어요. */}
+        {/* 환불이 불가능하고 브라우저 확인 창이 차단될 수 있어 화면 안에서 확인한다. */}
         {asking === picked && (
           <div className="ask shop-ask" role="group" aria-label={tr('{0} 1개를 {1}이슬에 살까요?', name, product.price)}>
             <span>{tr('{0}이슬에 살까요?', product.price)}</span>
@@ -263,7 +253,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
 
   return (
     <div className="shop">
-      {/* 테두리를 손으로 그린 선처럼 살짝 흔들리게 하는 필터 */}
+      {/* 글자가 흐려지지 않도록 테두리에만 필터를 적용한다. */}
       <svg className="shop-filter" aria-hidden="true">
         <filter id="shop-rough">
           <feTurbulence type="fractalNoise" baseFrequency=".025" numOctaves="2" seed="7" />

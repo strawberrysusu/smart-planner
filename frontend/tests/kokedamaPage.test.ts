@@ -1,4 +1,3 @@
-// 코케다마 화면이 서버가 준 모습을 그리고, 새 색에만 영양제를 쓴다고 물어보는지 확인해요.
 import assert from 'node:assert/strict'
 import { after, test } from 'node:test'
 import { act, createElement } from 'react'
@@ -85,7 +84,6 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   await click(b => b.textContent === '얻기')
   assert.deepEqual(sent.pop(), ['/api/kokedama/color', { color: 'PURPLE' }])
 
-  // 색 말고는 책갈피를 넘겨야 보여요. 그 자리의 산 것만 나오고, 상점으로 가는 칸이 끝에 붙어요.
   assert.equal([...doc.querySelectorAll('button')].some(b => b.textContent.includes('방울')), false)
   await click(b => b.textContent === '안경')
   assert.deepEqual([...doc.querySelectorAll('.kokedama-choices button')].map(b => b.textContent), ['상점에서 더 보기'])
@@ -98,7 +96,6 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   assert.ok(doc.querySelector('.kokedama-choices [aria-pressed=true] .kokedama-check'), '단 것에는 체크 표시가 붙는다')
   assert.equal(doc.querySelectorAll('.kokedama-drops li[data-full]').length, 3, '준 물만큼 칸이 찬다')
 
-  // 랜덤 꽃씨는 있을 때만 버튼이 보이고, 지금까지 쓴 수를 보내요. 바뀐 꽃은 그림과 설명에 바로 나와요.
   assert.equal([...doc.querySelectorAll('button')].some(b => b.textContent.includes('랜덤 꽃 바꾸기')), false)
   answer({ seedUsed: 0, seedLeft: 1, flower: null })
   await click(b => b.textContent === '색')

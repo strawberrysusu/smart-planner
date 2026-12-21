@@ -114,11 +114,7 @@ export function isOnline() {
   return snapshot().online
 }
 
-/**
- * Tracks a request until it finishes so the UI can show a slow-network
- * banner before the full timeout, and remembers a timeout/connection failure
- * until the server answers again.
- */
+/* 연결 실패 표시는 서버가 다시 응답할 때까지 유지한다. */
 export function beginNetworkRequest(slowAfterMs = SLOW_REQUEST_MS): RequestEnd {
   let ended = false
   let markedSlow = false

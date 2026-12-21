@@ -108,6 +108,7 @@ class AccountExportTests {
                 .andExpect(jsonPath("$.settings.timezone").value("America/New_York"))
                 .andExpect(jsonPath("$.settings.dayLabels[0].date").value("2030-12-05"))
                 .andExpect(jsonPath("$.schedules.length()").value(2))
+                .andExpect(jsonPath("$.schedules[0].allDay").value(false))
                 .andExpect(jsonPath("$.taskLists[0].id").value("exp-list"))
                 .andExpect(jsonPath("$.tasks[0].id").value("exp-task"))
                 .andExpect(jsonPath("$.tasks[0].subtasks[0].title").value("초안"))
@@ -141,7 +142,7 @@ class AccountExportTests {
         assertThat(entries.get("account.csv")).contains("export-csv@example.com").contains("America/New_York");
         assertThat(entries.get("labels.csv")).contains("name,color,sortOrder");
         assertThat(entries.get("day-labels.csv")).contains("2030-12-05");
-        assertThat(entries.get("schedules.csv")).contains("\"여행, \"\"계획\"\"\"").contains("휴지통 일정");
+        assertThat(entries.get("schedules.csv")).contains("deletedAt,allDay").contains("\"여행, \"\"계획\"\"\"").contains("휴지통 일정");
         assertThat(entries.get("tasks.csv")).contains("내보내기 할 일").contains("초안");
         assertThat(entries.get("goals.csv")).contains("내보내기 목표");
     }

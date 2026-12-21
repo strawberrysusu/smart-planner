@@ -1,12 +1,10 @@
 package com.planner.calendar.collab;
 
+import java.time.YearMonth;
 import java.util.List;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import com.planner.auth.LoginSession;
-import com.planner.auth.MessageResponse;
 import com.planner.calendar.DateTexts;
-import com.planner.common.RuleException;
 import jakarta.servlet.http.HttpServletRequest;
 
 @RestController
@@ -17,12 +15,7 @@ public class CollabController {
 
     record Selection(List<Long> memberIds,String date) {}
     record Away(Boolean enabled) {}
-    record Reply(String reply) {}
-
-    @ExceptionHandler(RuleException.class)
-    ResponseEntity<MessageResponse> failure(RuleException e) {
-        return ResponseEntity.status(e.getStatus()).body(new MessageResponse(e.getMessage()));
-    }
+    record Reply(String reply,CollabService.Seen seen) {}
 
     @GetMapping("/members")
     List<CollabService.Member> members(HttpServletRequest r,@RequestParam(defaultValue="0") long after) {
@@ -52,7 +45,19 @@ public class CollabController {
 
     @PutMapping("/inbox/{id}")
     void reply(HttpServletRequest r,@PathVariable long id,@RequestBody Reply input) {
-        service.reply(LoginSession.getUserId(r),id,input==null?null:input.reply());
+        service.reply(LoginSession.getUserId(r),id,input==null?null:input.reply(),input==null?null:input.seen());
+    }
+
+    @DeleteMapping("/schedules/{id}/invites/{memberId}")
+    void cancel(HttpServletRequest r,@PathVariable long id,@PathVariable long memberId) {
+        service.cancel(LoginSession.getUserId(r),id,memberId);
+    }
+
+    @GetMapping("/meetings")
+    List<CollabService.Meeting> meetings(HttpServletRequest r,@RequestParam String month) {
+        var parsed=DateTexts.parseDate(month+"-01");
+        if(parsed==null) throw CollabService.bad("날짜를 확인해 주세요.");
+        return service.meetings(LoginSession.getUserId(r),YearMonth.from(parsed));
     }
 
     @PostMapping("/slots")

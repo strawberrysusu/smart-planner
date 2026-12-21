@@ -17,6 +17,7 @@ import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
 import com.planner.common.InvalidField;
+import com.planner.common.RuleException;
 import com.planner.label.LabelSettingResponses.LabelConflictResponse;
 import com.planner.label.LabelSettingResponses.LabelListResponse;
 import com.planner.label.LabelSettingResponses.LabelOrderRequest;
@@ -47,9 +48,7 @@ public class LabelController {
         try {
             created = creations.run(userId, "label", request.requestId(), request,
                     () -> labelService.create(userId, Letters.clean(request.name()), request.color()));
-        } catch (com.planner.common.RuleException e) {
-            return message(e.getStatus(), e.getMessage());
-        } catch (LabelRuleException e) {
+        } catch (RuleException e) {
             return message(e.getStatus(), e.getMessage());
         } catch (DataIntegrityViolationException e) {
             return message(HttpStatus.CONFLICT, "이미 같은 이름의 라벨이 있습니다.");
@@ -88,7 +87,6 @@ public class LabelController {
         return ResponseEntity.ok(listOf(userId));
     }
 
-    // 보상 스푼 바꾸기. 예: PUT /api/labels/3/spoon {"reward":5}
     @PutMapping("/{id}/spoon")
     public ResponseEntity<?> changeSpoonReward(@PathVariable Long id, @RequestBody LabelSpoonRequest request,
             HttpServletRequest httpRequest) {

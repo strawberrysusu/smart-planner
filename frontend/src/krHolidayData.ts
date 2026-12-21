@@ -1,12 +1,4 @@
 // 전국 관공서 기준. 기념일·지방공휴일·사전투표일·개인 휴무는 포함하지 않는다.
-// 2026-12-11 검토. 2024~2027년의 발표된 음력·대체·선거·임시공휴일을 번들한다.
-// 운영 QA: 각 월력요항의 '관공서의 공휴일' 표와 대조하고, 발간 이후 지정·개정도 반영한다.
-// 2024 과기정통부 https://www.kasi.re.kr/publication/post/newsMaterial/29633
-// 2025 우주항공청 https://www.kasi.re.kr/kor/publication/post/newsMaterial/30071
-// 2026 우주항공청 https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=202
-// 2027 우주항공청 https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?mno=sub01_01_04&plcyBrfNo=431
-// 2027 관보 https://www.gwanbo.go.kr/ezpdfwebviewer/viewer.jsp?contentId=I0000000000000001782374733940000:I0000000000000001782199865342000:N:&reqSubType=dn&reqType=docData
-// 2026년 5월 법령 개정(노동절·제헌절) https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&efYd=20260511&lsiSeq=285779
 
 const fixed: Readonly<Record<string, string>> = {
   '01-01': '신정',
@@ -30,10 +22,8 @@ const byDate: Readonly<Record<string, string>> = {
   '2024-09-16': '추석 연휴',
   '2024-09-17': '추석',
   '2024-09-18': '추석 연휴',
-  // 인사혁신처 공고 제2024-309호: https://www.mpm.go.kr/mpm/comm/noti/mpmNotice?cntId=834&mode=view
   '2024-10-01': '국군의 날(임시공휴일)',
 
-  // 인사혁신처: https://www.mpm.go.kr/mpm/comm/newsPress/newsPressRelease?boardId=bbs_0000000000000029&cntId=4008&mode=view
   '2025-01-27': '임시공휴일',
   '2025-01-28': '설날 연휴',
   '2025-01-29': '설날',
@@ -41,7 +31,6 @@ const byDate: Readonly<Record<string, string>> = {
   '2025-03-03': '대체공휴일(3·1절)',
   '2025-05-05': '부처님오신날',
   '2025-05-06': '대체공휴일(부처님오신날)',
-  // 행정안전부: https://www.mois.go.kr/frt/bbs/type010/commonSelectBoardArticle.do?bbsId=BBSMSTR_000000000008&nttId=116942
   '2025-06-03': '제21대 대통령선거일(임시공휴일)',
   '2025-10-05': '추석 연휴',
   '2025-10-06': '추석',
@@ -77,7 +66,6 @@ const byDate: Readonly<Record<string, string>> = {
   '2027-12-27': '대체공휴일(성탄절)',
 }
 
-// https://theme.archives.go.kr/next/hangeulPolicy/holiday2013.do
 export function koreanHolidayOn(iso: string): string | null {
   const year = Number(iso.slice(0, 4))
   if (year < 2013) return null

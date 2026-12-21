@@ -1,7 +1,7 @@
 import { createContext, useContext, useSyncExternalStore } from 'react'
 
-export const defaultFrame = { zoom: 100, x: 50, y: 50 }
-type Frame = typeof defaultFrame
+type Frame = { zoom: number; x: number; y: number; fit?: 'cover' | 'contain' }
+export const defaultFrame: Frame = { zoom: 100, x: 50, y: 50 }
 
 function access(name: string, value?: Uint8Array | Frame | null, key = 'photo') {
   return new Promise<{ photo: unknown; frame?: Frame }>((resolve, reject) => {
