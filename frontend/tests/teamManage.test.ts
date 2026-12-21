@@ -62,20 +62,21 @@ after(async () => { await vite.close(); await win.happyDOM.close() })
 
 const confirm = (label: string) => click(find('[role="dialog"] button, [role="alertdialog"] button', label))
 
-test('팀을 만들거나 가입하기 전에 각 언어로 일정 공유 범위를 안내한다', async () => {
+test('팀을 만들거나 가입하기 전에 각 언어로 공유 범위와 팀 변경 시 설정 유지를 안내한다', async () => {
   const { updatePreference, resetSettingsPreferencesForTest } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
   globalThis.fetch = async () => Response.json({ team: null })
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
   try {
     for (const [language, details] of [
-      ['ko', ['가입 전', '주소', '회의 링크', '메모', '나만 보기', '날짜', '시간']],
-      ['en', ['before', 'address', 'meeting link', 'notes', 'only me', 'date', 'time']],
-      ['ja', ['参加前', '住所', '会議リンク', 'メモ', '自分だけ表示', '日時']],
+      ['ko', ['가입 전', '주소', '회의 링크', '메모', '나만 보기', '날짜', '시간', '팀 달력에 표시되지', '목록별로', '목표 전체', '팀을 바꿔도 공유 설정은 유지']],
+      ['en', ['before', 'address', 'meeting link', 'notes', 'only me', 'date', 'time', 'hidden from the team calendar', 'task list', 'all goals', 'sharing settings carry over']],
+      ['ja', ['参加前', '住所', '会議リンク', 'メモ', '自分だけ表示', '日時', 'チームカレンダーには表示されません', 'リストごと', 'すべての目標', 'チームを変えても共有設定は引き継がれます']],
     ] as const) {
       await updatePreference('language', language)
       await act(async () => root.render(createElement(TeamPage, { meId: 1, onAddEvent() {} })))
       const notice = find('.notice-box').textContent.toLowerCase()
       for (const detail of details) assert.ok(notice.includes(detail), detail)
+      assert.doesNotMatch(notice, /비공개 일정|private event|非公開の予定/)
       assert.equal(doc.querySelectorAll('form').length, 2)
     }
   } finally {

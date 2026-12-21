@@ -1712,9 +1712,9 @@ export const TEXTS: Record<string, Translation> = {
     'すでに連携されたアカウントがあるか、使用中のGoogleアドレスです。',
   ],
   '기존 펜타스크 이메일을 올바르게 입력해 주세요.': ['Enter your existing Pentask email correctly.', '既存のペンタスクのメールアドレスを正しく入力してください。'],
-  '팀원은 내 날짜 라벨과 팀 가입 전에 등록한 일정도 볼 수 있어요. 공개 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 메모는 공유를 켠 경우에만 보여요. 내 캘린더에서 "나만 보기"를 켜면 해당 일정은 "비공개 일정"으로 표시되고 날짜와 시간만 보여요.': [
-    'Teammates can see your day labels and events, including events added before you joined. Shared events show the title, date, time, color, address and meeting link. Notes are visible only if you share them. With "Only me", teammates see "Private event" with just the date and time.',
-    'メンバーには、あなたの日付ラベルとチーム参加前に登録した予定も表示されます。公開中の予定はタイトル・日時・色・住所・会議リンクが表示され、メモは共有をオンにした場合のみ表示されます。「自分だけ表示」にすると、メンバーには「非公開の予定」と日時だけが表示されます。',
+  '팀원은 내 날짜 라벨과 팀 가입 전에 등록한 공개 일정도 볼 수 있어요. 공개 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 일정 메모는 공유를 켠 경우에만 보여요. "나만 보기" 일정은 팀 달력에 표시되지 않아요.': [
+    'Teammates can see your day labels and shared events, including those added before you joined. Shared events show the title, date, time, color, address and meeting link. Event notes are visible only if you share them. Events marked "Only me" are hidden from the team calendar.',
+    'メンバーには、日付ラベルとチーム参加前に登録した公開予定も表示されます。公開予定のタイトル・日時・色・住所・会議リンクは共有されます。予定のメモは共有をオンにした場合のみ表示されます。「自分だけ表示」の予定はチームカレンダーには表示されません。',
   ],
   '응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요.': [
     'The response took too long, so we stopped waiting. If you were saving, refresh and check whether it was saved before trying again.',
@@ -2205,9 +2205,17 @@ export const TEXTS: Record<string, Translation> = {
   '목록 공유를 껐어요.': ['List sharing turned off.', 'リストの共有をオフにしました。'],
   '목표를 팀원과 공유해요.': ['Goals shared with your team.', '目標をチームに共有しました。'],
   '목표 공유를 껐어요.': ['Goal sharing turned off.', '目標の共有をオフにしました。'],
-  '할 일 목록과 목표는 각 화면 오른쪽 위에서 팀 공유를 켜면 팀원이 볼 수 있어요. 공유한 목록의 할 일 메모는 팀원에게 보이지 않아요.': [
-    'Turn on team sharing at the top right of each screen to let teammates see your task lists and goals. Task notes in shared lists stay private.',
-    'やることリストと目標は、各画面の右上でチーム共有をオンにするとメンバーが見られます。共有したリストのメモはメンバーには表示されません。',
+  '할 일 목록과 목표는 기본적으로 비공개예요. 할 일은 목록별로 공유할 수 있어요. 목표 공유를 켜면 목표 전체가 팀원에게 보여요. 할 일 메모와 보관한 할 일은 공유되지 않아요.': [
+    'Task lists and goals are private by default. You can share each task list separately and all goals together. Task notes and archived tasks stay private.',
+    'やることリストと目標は初期設定では非公開です。やることはリストごとに共有でき、目標の共有をオンにするとすべての目標がチームに表示されます。やることのメモとアーカイブ済みの項目は共有されません。',
+  ],
+  '팀을 바꿔도 공유 설정은 유지돼요.': [
+    'Your sharing settings carry over when you switch teams.',
+    'チームを変えても共有設定は引き継がれます。',
+  ],
+  '공유 중인 목록과 목표를 새 팀에 보여 주고 싶지 않다면 가입 전에 공유를 꺼 주세요.': [
+    'If you don’t want your new team to see your shared lists or goals, turn off sharing before you join.',
+    '共有中のリストや目標を新しいチームに見せたくない場合は、参加前に共有をオフにしてください。',
   ],
   '공유된 목록과 목표': ['Shared lists and goals', '共有されたリストと目標'],
   '공유된 할 일이 없어요.': ['No shared tasks yet.', '共有されたやることはありません。'],

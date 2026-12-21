@@ -25,10 +25,18 @@ import {
 } from './ui/utils/calendarUtils'
 import { tr } from './i18n'
 
-const SHARING_NOTICE =
-  '팀원은 내 날짜 라벨과 팀 가입 전에 등록한 일정도 볼 수 있어요. ' +
-  '공개 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 메모는 공유를 켠 경우에만 보여요. ' +
-  '내 캘린더에서 "나만 보기"를 켜면 해당 일정은 "비공개 일정"으로 표시되고 날짜와 시간만 보여요.'
+function SharingNotice() {
+  return (
+    <>
+      <p className="m-0">{tr('팀원은 내 날짜 라벨과 팀 가입 전에 등록한 공개 일정도 볼 수 있어요. 공개 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 일정 메모는 공유를 켠 경우에만 보여요. "나만 보기" 일정은 팀 달력에 표시되지 않아요.')}</p>
+      <p className="m-0">{tr('할 일 목록과 목표는 기본적으로 비공개예요. 할 일은 목록별로 공유할 수 있어요. 목표 공유를 켜면 목표 전체가 팀원에게 보여요. 할 일 메모와 보관한 할 일은 공유되지 않아요.')}</p>
+      <p className="m-0">
+        <strong>{tr('팀을 바꿔도 공유 설정은 유지돼요.')}</strong>{' '}
+        {tr('공유 중인 목록과 목표를 새 팀에 보여 주고 싶지 않다면 가입 전에 공유를 꺼 주세요.')}
+      </p>
+    </>
+  )
+}
 
 const BACK_AGAIN_MS = 2000
 
@@ -305,12 +313,9 @@ function TeamPage({
         </button>
         {infoOpen && (
         <div className="team-info-body flex flex-col gap-3 w-full">
-        <p className="sub small">
-          {tr(SHARING_NOTICE)}
-        </p>
-        <p className="sub small">
-          {tr('할 일 목록과 목표는 각 화면 오른쪽 위에서 팀 공유를 켜면 팀원이 볼 수 있어요. 공유한 목록의 할 일 메모는 팀원에게 보이지 않아요.')}
-        </p>
+        <div className="sub small flex flex-col gap-2">
+          <SharingNotice />
+        </div>
         <InviteCode key={team.inviteCode} code={team.inviteCode} />
         {isOwner && (
           <button
@@ -459,7 +464,9 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
         </div>
       </div>
       <p className="sub">{tr('팀을 만들면 초대 코드가 생겨요. 코드를 받은 친구가 들어오면 서로의 달력을 같이 볼 수 있어요.')}</p>
-      <p className="notice-box on-page">{tr(SHARING_NOTICE)}</p>
+      <div className="notice-box on-page flex flex-col gap-2">
+        <SharingNotice />
+      </div>
 
       {error !== '' && (
         <p className="error" role="alert">
