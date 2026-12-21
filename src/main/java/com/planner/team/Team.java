@@ -26,6 +26,20 @@ public class Team {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
+    @Column(columnDefinition = "TEXT")
+    private String pinnedMemo;
+
+    private Long memoRevision;
+
+    TeamService.Memo memo() {
+        return new TeamService.Memo(pinnedMemo == null ? "" : pinnedMemo, memoRevision == null ? 0 : memoRevision);
+    }
+
+    void updateMemo(String text) {
+        memoRevision = memo().revision() + 1;
+        pinnedMemo = text;
+    }
+
     protected Team() {
     }
 

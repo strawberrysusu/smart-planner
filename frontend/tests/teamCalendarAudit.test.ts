@@ -25,10 +25,11 @@ const find = (selector: string, text = '') => {
   return el
 }
 const click = (el: HTMLElement) => act(async () => el.click())
-async function render(date = span.date) {
+async function render(date = span.date, memo?: (options?: RequestInit) => Response) {
   win.history.replaceState(null, '', `/calendar?month=${date.slice(0,7)}&selected=${date}`)
-  globalThis.fetch = async input => {
+  globalThis.fetch = async (input, options) => {
     const url = new URL(String(input), win.location.href)
+    if (url.pathname === '/api/teams/1/memo' && memo) return memo(options)
     const month = url.searchParams.get('month')
     if (url.pathname === '/api/teams/me') return Response.json({ team: { id: 1, name: '예시팀', members: [me] } })
     if (url.pathname === '/api/calendar') return Response.json({ month, labels: [], dayLabels: [], schedules: [] })
@@ -205,5 +206,51 @@ test('데스크톱에서 개인·팀 달력 간 이동에만 화면 전환을 �
     assert.equal(transitions, 2)
   } finally {
     Reflect.deleteProperty(doc, 'startViewTransition')
+  }
+})
+
+test('개인 메모를 팀으로 보내지 않고 저장 실패와 동시 편집에도 팀 초안을 보존한다', async () => {
+  win.happyDOM.setInnerWidth(1280)
+  const writes: unknown[] = []
+  const input = async (text: string) => {
+    const field = doc.querySelector('textarea')!
+    Object.getOwnPropertyDescriptor(win.HTMLTextAreaElement.prototype, 'value')!.set!.call(field, text)
+    await act(async () => { field.dispatchEvent(new win.Event('input', { bubbles: true })) })
+  }
+  const value = () => doc.querySelector('textarea')!.value
+  const save = () => click(find('section button', '저장'))
+  try {
+    await render(span.date, options => {
+      if (options?.method === 'PUT') {
+        writes.push(JSON.parse(String(options.body)))
+        if (writes.length === 1) return new Response(null, { status: 503 })
+        if (writes.length === 2) return Response.json({ text: '공유 원고', revision: 2 })
+        return Response.json({ message: '충돌' }, { status: 409 })
+      }
+      return Response.json({ text: '팀 공지', revision: 1 })
+    })
+    await click(find('button[aria-label="팀 고정 메모"]'))
+    assert.equal(value(), '팀 공지')
+    await click(find('button[aria-pressed]', '내 달력'))
+    assert.equal(value(), '')
+    await input('개인 원고')
+    await click(find('button[aria-pressed]', '팀 달력'))
+    assert.equal(value(), '팀 공지')
+    await input('공유 원고')
+    assert.equal(writes.length, 0)
+    await save()
+    assert.equal(value(), '공유 원고')
+    assert.ok(doc.body.textContent.includes('저장 실패'))
+    await save()
+    assert.deepEqual(writes[1], { text: '공유 원고', revision: 1 })
+    await input('내 수정')
+    await save()
+    assert.equal(value(), '내 수정')
+    assert.ok(doc.body.textContent.includes('수정 충돌'))
+    await click(find('button[aria-pressed]', '내 달력'))
+    assert.equal(value(), '개인 원고')
+    assert.ok(!JSON.stringify(writes).includes('개인 원고'))
+  } finally {
+    await act(async () => win.happyDOM.setInnerWidth(1024))
   }
 })

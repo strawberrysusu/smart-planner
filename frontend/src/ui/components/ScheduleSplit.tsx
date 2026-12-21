@@ -1,3 +1,4 @@
+import type { useTeamMemo } from '../../useTeamMemo';
 import { useId, useState, type ReactNode } from 'react';
 import { tr } from '../../i18n';
 
@@ -14,13 +15,14 @@ function initialRatio() {
 }
 
 export interface PinnedMemoProps {
+  teamMemo?: ReturnType<typeof useTeamMemo>;
   pinnedMemo: string;
   onSavePinnedMemo: (memo: string) => void;
   memoStatus?: 'saving' | 'saved' | 'failed';
   onRetryMemo?: () => void;
 }
 
-export function ScheduleSplit({ desktop, children, pinnedMemo, onSavePinnedMemo, memoStatus, onRetryMemo }:
+export function ScheduleSplit({ desktop, children, teamMemo, pinnedMemo, onSavePinnedMemo, memoStatus, onRetryMemo }:
   PinnedMemoProps & { desktop: boolean; children: ReactNode }) {
   const [ratio, setRatio] = useState(initialRatio);
   const [mobileFolded, setMobileFolded] = useState(() => {
@@ -32,8 +34,13 @@ export function ScheduleSplit({ desktop, children, pinnedMemo, onSavePinnedMemo,
     try { localStorage.setItem(foldKey, String(!folded)); } catch { /* Keep the in-memory state. */ }
   };
   const id = useId();
-  const status = memoStatus === 'failed' ? tr('저장 실패') : memoStatus === 'saving' ? tr('저장 중…') : memoStatus === 'saved' ? tr('저장됨') : '';
-  const title = <><span className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" aria-hidden="true">description</span>{tr('고정 메모')}</>;
+  const phase = teamMemo?.phase;
+  const reload = phase === 'denied' || phase === 'conflict' || (phase === 'failed' && !teamMemo?.dirty);
+  const status = phase === 'loading' ? tr('불러오는 중…') : phase === 'saving' ? tr('저장 중…')
+    : phase === 'saved' ? tr('저장됨') : phase === 'failed' ? (teamMemo?.dirty ? tr('저장 실패') : tr('불러오기 실패'))
+    : phase === 'denied' ? tr('접근 불가') : phase === 'conflict' ? tr('수정 충돌')
+    : teamMemo?.dirty ? tr('저장 전') : memoStatus === 'failed' ? tr('저장 실패') : memoStatus === 'saving' ? tr('저장 중…') : memoStatus === 'saved' ? tr('저장됨') : '';
+  const title = <><span className="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" aria-hidden="true">description</span>{teamMemo ? tr('팀 고정 메모') : tr('고정 메모')}</>;
   const resize = (value: number, persist: boolean) => {
     const next = Math.max(min, Math.min(max, Math.round(value)));
     setRatio(next);
@@ -83,14 +90,19 @@ export function ScheduleSplit({ desktop, children, pinnedMemo, onSavePinnedMemo,
               {title}<span className="material-symbols-outlined text-[20px]" aria-hidden="true">{folded ? 'expand_more' : 'expand_less'}</span>
             </button>
           )}
-          <span role="status" className={`font-body text-body-sm ${memoStatus === 'failed' ? 'text-light-error dark:text-dark-error' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{status}</span>
+          <span role="status" className={`font-body text-body-sm ${memoStatus === 'failed' || phase === 'conflict' || phase === 'failed' ? 'text-light-error dark:text-dark-error' : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'}`}>{status}</span>
+          {teamMemo && !folded && <button type="button" disabled={!reload && (!teamMemo.dirty || teamMemo.disabled)}
+            className="shrink-0 rounded-full px-2 min-h-[44px] lg:min-h-8 text-light-primary dark:text-dark-primary disabled:opacity-50"
+            onClick={reload ? teamMemo.reload : teamMemo.save}>{reload ? tr('다시 불러오기') : tr('저장')}</button>}
           {memoStatus === 'failed' && onRetryMemo && <button type="button" className="min-h-[44px] min-w-[44px] lg:min-h-8 text-light-primary dark:text-dark-primary underline" onClick={onRetryMemo}>{tr('다시 시도')}</button>}
         </div>
         <div id={`${id}-memo`} hidden={folded} className="flex flex-col flex-1 min-h-0 pb-2 pt-1 gap-1.5">
-          <textarea aria-label={tr('고정 메모 내용')} placeholder={tr('메모를 입력하세요.')} value={pinnedMemo}
+          <textarea key={teamMemo ? 'team' : 'personal'} disabled={teamMemo?.disabled} maxLength={teamMemo ? 4000 : undefined}
+            aria-label={teamMemo ? tr('팀 고정 메모') : tr('고정 메모 내용')} placeholder={tr('메모를 입력하세요.')} value={pinnedMemo}
             onChange={e => onSavePinnedMemo(e.target.value)}
             className="flex-1 min-h-[44px] w-full resize-none! overflow-y-auto overscroll-contain border-0! rounded! py-1.5! px-1! bg-transparent! text-base! lg:text-sm! leading-relaxed! text-light-on-surface! dark:text-dark-on-surface!" />
-          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('내 계정 · 이 기기')}</span>
+          <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{phase === 'conflict' ? tr('다른 팀원이 수정했어요. 내 글을 복사한 뒤 다시 불러오세요.')
+            : teamMemo ? tr('저장하면 팀원 전체에게 공개돼요.') : tr('내 계정 · 이 기기')}</span>
         </div>
       </section>
     </div>

@@ -248,6 +248,15 @@ for (const width of [1280, 916, 390]) {
       assert.equal(doc.querySelector('.settings-menu section[aria-label="멤버 필터"]'), null)
     }
     assert.ok(!settingsMenu.querySelector('a[href^="/demo"]'))
+    const photo = find('.settings-menu button[aria-haspopup="dialog"]')
+    await click(photo)
+    const editor = find('dialog.photo-editor')
+    assert.equal(doc.querySelector('.settings-menu'), null)
+    assert.ok(doc.querySelector('.month-cell'))
+    const done = [...editor.querySelectorAll<HTMLElement>('button')].find(b => label(b) === '완료')!
+    await click(done)
+    assert.equal(doc.querySelector('dialog.photo-editor'), null)
+    find('.settings-menu')
     const practice = find('.settings-menu a[href="/java-practice.html"]')
     assert.equal(practice.getAttribute('target'), '_blank')
     assert.equal(practice.getAttribute('rel'), 'noopener noreferrer')
@@ -382,7 +391,8 @@ for (const width of [390, 916, 1440]) {
     const start = find(today).getAttribute('aria-label')
     if (width < 768) {
       assert.equal(doc.querySelector('main button[aria-label="다음 달"]'), null)
-      assert.ok(find('main button[aria-label="날짜 더보기"]').closest('.hidden.md\\:flex'))
+      assert.equal(doc.querySelector('[aria-label="날짜 더보기"]'), null)
+      find('header button[aria-label="일정 도구"]')
       const pickMonth = async (step: number) => {
         await click(find('header button[aria-label*="날짜 이동"]'))
         const selected = find('header dialog [role="listbox"][aria-label="월"] [role="option"][aria-selected="true"]')

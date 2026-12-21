@@ -95,3 +95,23 @@
 @media (hover: hover) {
   .event-quick-item:hover { background: var(--quick-hover); }
 }
+
+dialog.photo-editor {
+  position: fixed;
+  inset: auto max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) auto;
+  width: min(21rem, calc(100vw - 24px));
+  margin: 0;
+  padding: 8px;
+  overflow: hidden;
+}
+.photo-editor::backdrop { background: transparent; }
+.photo-editor .photo-controls {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  max-height: min(65dvh, calc(100dvh - 6rem));
+}
+.photo-editor input[type="range"] { touch-action: pan-y; accent-color: var(--quick-accent); }
+@media (max-width: 48rem) {
+  .photo-editor .photo-controls { max-height: 42dvh; }
+  .photo-editor .event-quick-item { min-height: 44px; }
+}

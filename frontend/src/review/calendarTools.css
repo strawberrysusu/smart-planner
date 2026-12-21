@@ -257,3 +257,17 @@
   .tools-heading .tools-subtitle { display: none; }
   .calendar-tools .tools-close { width: 2.75rem; height: 2.75rem; min-height: 2.75rem; }
 }
+
+.calendar-tools .tools-restore {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  padding: .75rem;
+  border-radius: .875rem;
+  background: var(--tools-primary-soft);
+  color: var(--tools-on-primary-soft);
+  text-align: start;
+  font-weight: 600;
+}
+.tools-restore small { display: block; font-weight: 400; }

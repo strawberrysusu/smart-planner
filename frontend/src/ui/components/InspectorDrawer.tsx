@@ -93,6 +93,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   onToggleComplete,
   completing = false,
   spoonStatus = null,
+  teamMemo,
   pinnedMemo,
   onSavePinnedMemo,
   memoStatus,
@@ -432,7 +433,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
       )}
 
-      <ScheduleSplit desktop={hideCollapseButton} pinnedMemo={pinnedMemo} onSavePinnedMemo={onSavePinnedMemo}
+      <ScheduleSplit teamMemo={teamMemo} desktop={hideCollapseButton} pinnedMemo={pinnedMemo} onSavePinnedMemo={onSavePinnedMemo}
         memoStatus={memoStatus} onRetryMemo={onRetryMemo}>
         {recovery.map(task => (
           <button key={task.id} type="button" onClick={() => onEditTask?.(task)}
@@ -608,8 +609,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 onSelectEvent(null);
                 onToggleRightPanel(true);
               }}
-              aria-label={tr('고정 메모 보기')}
-              title={tr('고정 메모')}
+              aria-label={teamMemo ? tr('팀 고정 메모') : tr('고정 메모 보기')}
+              title={teamMemo ? tr('팀 고정 메모') : tr('고정 메모')}
               className="mt-auto mb-2 w-10 h-10 rounded-full bg-light-surface-container-high/80 dark:bg-dark-surface-container-high/80 text-light-primary dark:text-dark-primary border border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high flex items-center justify-center transition-colors duration-state-change"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
