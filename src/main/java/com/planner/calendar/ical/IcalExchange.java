@@ -3,7 +3,9 @@ package com.planner.calendar.ical;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Base64;
 import java.util.HashMap;
@@ -32,13 +34,16 @@ public class IcalExchange {
     private final ScheduleRepository schedules;
     private final CalendarService calendar;
     private final UserRepository users;
+    private final Clock clock;
 
-    public IcalExchange(ScheduleRepository schedules, CalendarService calendar, UserRepository users) {
-        this.schedules = schedules; this.calendar = calendar; this.users = users;
+    public IcalExchange(ScheduleRepository schedules, CalendarService calendar, UserRepository users, Clock clock) {
+        this.schedules = schedules; this.calendar = calendar; this.users = users; this.clock = clock;
     }
 
     // 팀 정보·메모·참석자·주소가 파일에 섞이지 않도록 내보낼 필드를 제한한다.
     public record Row(String uid, String title, String date, String endDate, String startTime, String endTime, Boolean allDay) {}
+    public record ImportRow(String uid, String title, String date, String endDate, String startTime, String endTime,
+            Boolean allDay, String memo, String address, String meetingUrl, String eventColor, Integer remindMinutes) {}
     // skipped에는 trashed도 포함된다.
     public record Counts(int created, int skipped, int trashed) {}
 
@@ -76,13 +81,21 @@ public class IcalExchange {
 
     private static void bad(String why) { throw new CalendarRuleException(HttpStatus.BAD_REQUEST, why); }
 
+    private Integer futureReminder(ImportRow row, LocalDate date, LocalTime start) {
+        Integer minutes = row.remindMinutes();
+        if (minutes == null) return null;
+        if (!Schedule.REMIND_CHOICES.contains(minutes)) bad("알림 시각을 다시 골라 주세요.");
+        LocalTime effectiveStart = Boolean.TRUE.equals(row.allDay()) ? LocalTime.MIDNIGHT : start;
+        return Schedule.remindAtOf(date, effectiveStart, minutes).isAfter(LocalDateTime.now(clock)) ? minutes : null;
+    }
+
     @Transactional
-    public Counts importRows(long user, Row[] rows) {
+    public Counts importRows(long user, ImportRow[] rows) {
         if (rows == null || rows.length == 0 || rows.length > MAX_EVENTS) bad("파일 하나는 1~100건이어야 합니다.");
         users.findByIdForUpdate(user).orElseThrow();
-        var seen = new HashMap<String, Row>();
+        var seen = new HashMap<String, ImportRow>();
         int created = 0, trashed = 0;
-        for (Row r : rows) {
+        for (ImportRow r : rows) {
             if (r == null || r.uid() == null || r.uid().isBlank() || r.uid().getBytes(StandardCharsets.UTF_8).length > 255
                     || r.uid().codePoints().anyMatch(c -> Character.isWhitespace(c) || Character.isISOControl(c))) bad("잘못된 UID입니다.");
             if (r.title() == null || !Letters.hasVisible(r.title()) || Letters.count(r.title()) > 50
@@ -90,7 +103,7 @@ public class IcalExchange {
             LocalDate start = DateTexts.parseDate(r.date()), last = DateTexts.parseDate(r.endDate());
             LocalTime a = DateTexts.parseTime(r.startTime()), b = DateTexts.parseTime(r.endTime());
             if (start == null || last == null || a == null || (b == null && r.endTime() != null)) bad("잘못된 날짜 또는 시각입니다.");
-            Row previous = seen.putIfAbsent(r.uid(), r);
+            ImportRow previous = seen.putIfAbsent(r.uid(), r);
             if (previous != null) {
                 if (!previous.equals(r)) bad("한 파일에 내용이 다른 동일 UID 일정이 있습니다.");
                 continue;
@@ -105,7 +118,9 @@ public class IcalExchange {
             String requestKey = key(r.uid());
             // 가져오기로 휴지통의 일정을 복원하거나 나머지 일정까지 취소하지 않는다.
             if (schedules.countTrashedRequest(user, requestKey) > 0) { trashed++; continue; }
-            var input = new ScheduleInput(start, last, a, b, r.title(), null, true, null, null, r.allDay());
+            var details = new Schedule.Details(r.memo(), false, r.address(), r.meetingUrl(), r.eventColor());
+            var input = new ScheduleInput(start, last, a, b, r.title(), futureReminder(r, start, a),
+                    true, details, null, r.allDay());
             var result = calendar.createSchedule(user, input, requestKey);
             if (result.created()) created++;
         }
