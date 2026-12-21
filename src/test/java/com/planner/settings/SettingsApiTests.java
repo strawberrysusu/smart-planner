@@ -71,7 +71,6 @@ class SettingsApiTests {
                 .andExpect(jsonPath("$.emailNotify").value(false))
                 .andExpect(jsonPath("$.mailAvailable").value(false))
                 .andExpect(jsonPath("$.situations.length()").value(4))
-                .andExpect(jsonPath("$.useTypes.length()").value(2))
                 .andExpect(jsonPath("$.labels.length()").value(5))
                 .andExpect(jsonPath("$.labels[0].name").value("수업"))
                 .andExpect(jsonPath("$.labels[0].dayCount").value(0))
@@ -207,14 +206,8 @@ class SettingsApiTests {
     }
 
     @Test
-    void changeUseTypeAndEmailNotify() throws Exception {
+    void changeEmailNotify() throws Exception {
         MockHttpSession me = TestAccounts.surveyed(mvc, "set-use@example.com", "방식", "STUDENT", "SOLO");
-
-        putJson(me, "/api/settings/use-type", "{\"useType\":\"TEAM\"}")
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.useType").value("TEAM"));
-        putJson(me, "/api/settings/use-type", "{\"useType\":\"BOTH\"}")
-                .andExpect(status().isBadRequest());
 
         putJson(me, "/api/settings/email-notify", "{\"on\":true}")
                 .andExpect(status().isOk())

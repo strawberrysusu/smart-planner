@@ -158,6 +158,8 @@ export function teamEvents(members: MemberMonth[]) {
   const list: CalendarEvent[] = []
   for (const member of members) {
     for (const [position, schedule] of member.schedules.entries()) {
+      // "나만 보기" 일정은 팀 달력에 표시하지 않는다. 서버도 보내지 않지만 예전 응답도 막는다.
+      if (schedule.privateToMe) continue
       const key = schedule.id === null ? `hidden-${schedule.date}-${schedule.startTime}-${position}` : String(schedule.id)
       list.push(makeEvent(schedule, undefined, String(member.userId), {}, `t-${member.userId}-${key}`))
     }

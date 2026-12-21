@@ -7,6 +7,7 @@ import { seoulTodayNow } from './koreaTime'
 import { letterLimit } from './letters'
 import type { Goal, GoalList } from './types'
 import BackLink from './ui/components/BackLink'
+import ShareToggle from './ui/components/ShareToggle'
 import { confirmDialog } from './ui/confirmDialog'
 import { tr } from './i18n'
 import './GoalsPage.css'
@@ -161,6 +162,15 @@ function GoalsPage({ onBack }: Props) {
     )
   }
 
+  async function toggleShared(next: boolean) {
+    await change(
+      'PUT',
+      '/api/goals/share',
+      { shared: next },
+      next ? tr('목표를 팀원과 공유해요.') : tr('목표 공유를 껐어요.'),
+    )
+  }
+
   async function remove(goal: Goal) {
     const confirmed = await confirmDialog({
       message: tr('\'{0}\' 목표를 지울까요?', goal.title),
@@ -227,17 +237,24 @@ function GoalsPage({ onBack }: Props) {
                     </p>
                   </div>
                 </div>
-                {total > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 font-label text-label-sm">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-light-tertiary-soft px-2 py-1 text-light-on-tertiary-soft dark:bg-dark-tertiary-soft dark:text-dark-on-tertiary-soft">
-                      <span className="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
-                      {tr('완료')} <b className="font-mono tabular-nums">{doneCount}</b>
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-light-surface-container px-2 py-1 text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant">
-                      {tr('진행 중')} <b className="font-mono tabular-nums">{total - doneCount}</b>
-                    </span>
-                  </div>
-                )}
+                <div className="flex flex-wrap items-center gap-1.5 font-label text-label-sm">
+                  <ShareToggle
+                    checked={data.shared === true}
+                    disabled={busy}
+                    onChange={(next) => { void toggleShared(next) }}
+                  />
+                  {total > 0 && (
+                    <>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-light-tertiary-soft px-2 py-1 text-light-on-tertiary-soft dark:bg-dark-tertiary-soft dark:text-dark-on-tertiary-soft">
+                        <span className="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
+                        {tr('완료')} <b className="font-mono tabular-nums">{doneCount}</b>
+                      </span>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-light-surface-container px-2 py-1 text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant">
+                        {tr('진행 중')} <b className="font-mono tabular-nums">{total - doneCount}</b>
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
               {total > 0 && (
                 <div className="flex items-center gap-3">

@@ -7,7 +7,7 @@ public final class TaskResponses {
     private TaskResponses() {
     }
 
-    public record TaskListResponse(String id, String title, String color) {
+    public record TaskListResponse(String id, String title, String color, boolean shared) {
     }
 
     public record Subtask(String id, String title, boolean completed) {
@@ -23,6 +23,9 @@ public final class TaskResponses {
     }
 
     public record TaskListRequest(String id, String title, String color) {
+    }
+
+    public record TaskListShareRequest(Boolean shared) {
     }
 
     public record TaskRequest(String id, String listId, String title, String notes, String dueDate, String layer,

@@ -309,7 +309,7 @@ function TeamPage({
           {tr(SHARING_NOTICE)}
         </p>
         <p className="sub small">
-          {tr('할 일은 내 계정에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.')}
+          {tr('할 일 목록과 목표는 각 화면 오른쪽 위에서 팀 공유를 켜면 팀원이 볼 수 있어요. 공유한 목록의 할 일 메모는 팀원에게 보이지 않아요.')}
         </p>
         <InviteCode key={team.inviteCode} code={team.inviteCode} />
         {isOwner && (
@@ -639,6 +639,9 @@ function TeamCalendar({
       : `${formatSpoonCount(daySummary.netLoad)}/${dailyCapacity}`
   const selectedEvent = selectedEventId === null ? null : (events.find((ev) => ev.id === selectedEventId) ?? null)
   const selectedEventMember = selectedEvent ? members.find((m) => selectedEvent.members?.includes(m.id)) : undefined
+  const sharedMembers = (shown?.members ?? []).filter(
+    (member) => (member.taskLists?.length ?? 0) > 0 || (member.goals?.length ?? 0) > 0,
+  )
 
   const moveMonth = (delta: number) => {
     const total = year * 12 + month + delta
@@ -816,6 +819,85 @@ function TeamCalendar({
               </div>
             )}
           </div>
+
+          {sharedMembers.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                {tr('공유된 목록과 목표')}
+              </span>
+              {sharedMembers.map((member) => {
+                const lists = member.taskLists ?? []
+                const goals = member.goals ?? []
+                return (
+                  <div key={member.userId} className="flex flex-col gap-2">
+                    <span className="font-label text-label-sm text-light-on-surface dark:text-dark-on-surface">
+                      {member.nickname}
+                    </span>
+                    {lists.map((list) => (
+                      <div
+                        key={list.id}
+                        className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container p-2.5 flex flex-col gap-1.5"
+                      >
+                        <p className="m-0 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                          {list.title}
+                        </p>
+                        {list.tasks.length === 0 ? (
+                          <p className="m-0 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                            {tr('공유된 할 일이 없어요.')}
+                          </p>
+                        ) : (
+                          <ul className="m-0 p-0 list-none flex flex-col gap-1">
+                            {list.tasks.map((task, index) => (
+                              <li key={`${list.id}-${index}`} className="flex items-start gap-1.5">
+                                <span className="material-symbols-outlined text-[14px] leading-5 text-light-primary dark:text-dark-primary" aria-hidden="true">
+                                  {task.completed ? 'check_circle' : 'radio_button_unchecked'}
+                                </span>
+                                <span className={`min-w-0 flex-1 font-body text-body-sm ${
+                                  task.completed
+                                    ? 'line-through text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                                    : 'text-light-on-surface dark:text-dark-on-surface'
+                                }`}>
+                                  {task.title}
+                                </span>
+                                {task.dueDate && (
+                                  <span className="shrink-0 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                                    {formatMonthDay(task.dueDate)}
+                                  </span>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    ))}
+                    {goals.length > 0 && (
+                      <div className="rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container p-2.5 flex flex-col gap-1.5">
+                        <p className="m-0 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                          {tr('공유된 목표')}
+                        </p>
+                        <ul className="m-0 p-0 list-none flex flex-col gap-1">
+                          {goals.map((goal) => (
+                            <li key={goal.id} className="flex items-start gap-1.5">
+                              <span className="material-symbols-outlined text-[14px] leading-5 text-light-tertiary dark:text-dark-tertiary" aria-hidden="true">
+                                {goal.done ? 'check_circle' : 'radio_button_unchecked'}
+                              </span>
+                              <span className={`min-w-0 flex-1 font-body text-body-sm ${
+                                goal.done
+                                  ? 'line-through text-light-on-surface-variant dark:text-dark-on-surface-variant'
+                                  : 'text-light-on-surface dark:text-dark-on-surface'
+                              }`}>
+                                {goal.title}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </>
       )}
     </div>

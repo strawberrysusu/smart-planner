@@ -86,7 +86,7 @@ class VisibleNameTests {
     }
 
     @Test
-    void aTeammatesPrivateScheduleHasNoId() throws Exception {
+    void aPrivateScheduleIsAbsentFromTheTeamCalendar() throws Exception {
         MockHttpSession owner = TestAccounts.surveyed(mvc, "visible-d12-o@example.com", "주인", "STUDENT", "TEAM");
         MockHttpSession mate = TestAccounts.surveyed(mvc, "visible-d12-m@example.com", "팀원", "STUDENT", "TEAM");
         String team = postJson(owner, "/api/teams", "{\"name\":\"번호 팀\"}").andReturn().getResponse().getContentAsString();
@@ -96,11 +96,12 @@ class VisibleNameTests {
                 .andExpect(status().isCreated());
 
         mvc.perform(get("/api/teams/calendar").param("month", "2030-07").session(mate))
-                .andExpect(jsonPath("$.members[0].schedules[0].title").value("비공개 일정"))
-                .andExpect(jsonPath("$.members[0].schedules[0].id").value(org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.members[0].schedules").isEmpty());
         mvc.perform(get("/api/teams/calendar").param("month", "2030-07").session(owner))
-                .andExpect(jsonPath("$.members[0].schedules[0].title").value("면접"))
-                .andExpect(jsonPath("$.members[0].schedules[0].id").isNumber());
+                .andExpect(jsonPath("$.members[0].schedules").isEmpty());
+        mvc.perform(get("/api/calendar").param("month", "2030-07").session(owner))
+                .andExpect(jsonPath("$.schedules[0].title").value("면접"))
+                .andExpect(jsonPath("$.schedules[0].id").isNumber());
     }
 
 }

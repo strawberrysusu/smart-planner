@@ -371,6 +371,37 @@ export function useLocalTasks({
     showToast(tr('"{0}" 목록을 만들었어요.', title))
   }
 
+  const handleToggleListShared = (listId: string, shared: boolean) => {
+    const list = taskLists.find((item) => item.id === listId)
+    if (!list || Boolean(list.shared) === shared) return
+    const previous = Boolean(list.shared)
+    setTaskLists((prev) => prev.map((item) => (item.id === listId ? { ...item, shared } : item)))
+    const revert = () => setTaskLists((prev) => prev.map((item) => (item.id === listId ? { ...item, shared: previous } : item)))
+    const send = async () => {
+      const result = await api<{ id: string; shared?: boolean }>(
+        'PUT', `/api/tasks/lists/${encodeURIComponent(listId)}/share`, { shared },
+      )
+      if (!result.ok) {
+        revert()
+        showToast(result.message)
+        return
+      }
+      boardVersion.current++
+      setTaskLists((prev) => prev.map((item) => (
+        item.id === listId ? { ...item, shared: result.data?.shared ?? shared } : item
+      )))
+      showToast(shared ? tr('목록을 팀원과 공유해요.') : tr('목록 공유를 껐어요.'))
+    }
+    const creating = creatingLists.current.get(listId)
+    void (creating ? creating.then((ok) => {
+      if (!ok || getCurrentUserId() !== meId) {
+        revert()
+        return undefined
+      }
+      return send()
+    }) : send())
+  }
+
   const handleDeleteList = (listId: string) => {
     if (taskLists.length <= 1) return
     // 목록 삭제 실패 시 대기 중인 할 일 변경까지 되돌리지 않도록 응답을 기다린다.
@@ -406,6 +437,6 @@ export function useLocalTasks({
     shownTasks, shownTaskLists, taskCompletedCount,
     createTask, handleToggleTask, handleToggleStar, handleToggleSubtask,
     handleQuickAddTask, handleSaveTask, deleteTask, handleDeleteTask, handleRestoreTask,
-    handleCreateList, handleDeleteList,
+    handleCreateList, handleDeleteList, handleToggleListShared,
   }
 }

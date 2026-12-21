@@ -4,6 +4,7 @@ export type ServerTaskList = {
   id: string
   title: string
   color: string
+  shared?: boolean
 }
 
 export type ServerTask = {
@@ -44,7 +45,12 @@ function layerOf(layer: string): EnergyLayer {
 }
 
 export function toTaskList(list: ServerTaskList): TaskList {
-  return { id: list.id, title: list.title, color: colorOf(list.color) }
+  return {
+    id: list.id,
+    title: list.title,
+    color: colorOf(list.color),
+    ...(list.shared === true ? { shared: true } : {}),
+  }
 }
 
 export function toTaskItem(task: ServerTask): TaskItem {

@@ -94,7 +94,7 @@ class SurveyApiTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"situation\":\"STUDENT\",\"useType\":\"TEAM\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("이미 설문을 마쳤어요. 상황과 쓰는 방식은 메뉴 > 설정에서 바꿀 수 있어요."));
+                .andExpect(jsonPath("$.message").value("이미 설문을 마쳤어요. 상황은 메뉴 > 설정에서 바꿀 수 있어요."));
 
         assertThat(labelsOf("survey-twice@example.com")).hasSize(6);
         mvc.perform(get("/api/auth/me").session(session))

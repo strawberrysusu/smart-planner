@@ -23,6 +23,7 @@ import com.planner.common.InvalidField;
 import com.planner.goal.GoalResponses.DoneRequest;
 import com.planner.goal.GoalResponses.GoalListResponse;
 import com.planner.goal.GoalResponses.GoalRequest;
+import com.planner.goal.GoalResponses.GoalShareRequest;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -55,6 +56,15 @@ public class GoalController {
             return message(HttpStatus.CONFLICT, GoalService.SAME_TITLE);
         }
         return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(goalService.list(userId));
+    }
+
+    @PutMapping("/share")
+    public ResponseEntity<?> share(@RequestBody(required = false) GoalShareRequest request,
+            HttpServletRequest httpRequest) {
+        if (request == null || request.shared() == null) {
+            return message(HttpStatus.BAD_REQUEST, "공유 설정을 골라 주세요.");
+        }
+        return ResponseEntity.ok(goalService.changeShared(LoginSession.getUserId(httpRequest), request.shared()));
     }
 
     @PutMapping("/{id}/done")

@@ -140,14 +140,9 @@ class ReviewCrossFeatureTests {
         call(t.owner, body(put("/api/schedules/{id}", id), changed), 200);
         assertThat(read(t.owner, get("/api/calendar/repeat/{id}", id)).<Map<String, Object>>read("$.schedule"))
                 .containsEntry("memo", memo).containsEntry("meetingUrl", url).containsEntry("eventColor", "teal");
-        var hidden = read(t.guest, get(month)).<List<Map<String, Object>>>read(row);
-        assertThat(hidden).singleElement().satisfies(s -> {
-            assertThat(s).containsEntry("title", "비공개 일정").containsEntry("privateToMe", true);
-            for (String field : List.of("id", "memo", "meetingUrl", "address", "eventColor")) {
-                assertThat(s.get(field)).as(field).isNull();
-            }
-        });
-        assertThat(ids(search(t.owner, "team", title), "$.items[*].id")).containsExactly(id);
+        assertThat(read(t.guest, get(month)).<List<Map<String, Object>>>read(row)).isEmpty();
+        assertThat(read(t.owner, get(month)).<List<Map<String, Object>>>read(row)).isEmpty();
+        assertThat(search(t.owner, "team", title).<List<?>>read("$.items")).isEmpty();
         assertThat(search(t.guest, "team", title).<List<?>>read("$.items")).isEmpty();
         call(t.guest, get("/api/calendar/repeat/{id}", id), 404);
     }

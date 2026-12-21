@@ -535,7 +535,7 @@ function EventForm(props: EventModalProps) {
                 onChange={(e) => change({ privateToMe: e.target.checked, memoShared: false })}
                 className="w-4 h-4 accent-[#181A1A]"
               />
-              {tr('나만 보기 (팀원에게는 “비공개 일정”으로 보여요)')}
+              {tr('나만 보기 (팀 달력에는 보이지 않아요)')}
             </label>
 
             </>}

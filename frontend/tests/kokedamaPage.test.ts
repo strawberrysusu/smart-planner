@@ -63,12 +63,16 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   await click(b => b.textContent === '닫기')
   assert.equal(shelf.open, false)
 
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ message: '실패' }, { status: 400 }), { times: 1 })
+  await click(b => b.textContent.startsWith('물 주기 ('))
+  assert.equal(doc.querySelector('.moss-basin'), null)
   answer({ stage: 'MIDDLE', waterUsed: 3, waterLeft: 0 })
-  await click(b => b.textContent.startsWith('물 주기'))
+  await click(b => b.textContent.startsWith('물 주기 ('))
   assert.deepEqual(sent.pop(), ['/api/kokedama/water', { waterUsed: 2 }])
+  assert.ok(doc.querySelector('.kokedama-stage .moss-basin'))
   assert.match(doc.querySelector('[role=status]')!.textContent, /자랐어요/)
   assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /중기 단계, 초록/)
-  assert.equal([...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent.startsWith('물 주기'))!.disabled, true)
+  assert.equal([...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent.startsWith('물 주기 ('))!.disabled, true)
 
   answer({ color: 'PINK' })
   await click(b => b.getAttribute('aria-label') === '분홍')
@@ -125,6 +129,44 @@ test('진열장은 지난달 이끼풀을 보여 주고 고른 달을 크게 연
   assert.equal(closed, true)
 })
 
+test('이끼풀 머리말은 뒤로 가기·제목·보유 이슬과 이끼풀/상점/진열장 순서의 글자 단추를 보여 준다', async t => {
+  const view: KokedamaView = {
+    month: '2026-12', stage: 'EARLY', waterUsed: 2, waterLeft: 1, color: 'GREEN',
+    ownedColors: ['GREEN'], nutrientLeft: 0, accessories: [],
+  }
+  t.mock.method(globalThis, 'fetch', async (url: string) => Response.json(url.endsWith('/shelf') ? [] : view))
+  const opened: string[] = []
+  await act(async () => root.render(null))
+  await act(async () => root.render(createElement(KokedamaPage, {
+    onBack() {}, onOpenShop() { opened.push('shop') }, onOpenShowcase() { opened.push('showcase') },
+    spoons: { balance: 12, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 12, monthlyLimit: 200 },
+  })))
+  const header = doc.querySelector('header')!
+  assert.ok(header.querySelector('.back-link'))
+  assert.equal(header.querySelector('h1')!.textContent, '이끼풀')
+  const nav = [...header.querySelectorAll<HTMLButtonElement>('nav button')]
+  assert.deepEqual(nav.map(button => button.textContent), ['이끼풀', '상점', '진열장'])
+  assert.ok(nav.every(button => button.querySelector('svg')), '글자와 함께 아이콘을 보여 준다')
+  assert.equal(nav[0].getAttribute('aria-current'), 'page')
+  assert.match(header.textContent!, /12 이슬/)
+  await act(async () => nav[1].click())
+  await act(async () => nav[2].click())
+  assert.deepEqual(opened, ['shop', 'showcase'])
+  await act(async () => root.render(null))
+  await act(async () => root.render(createElement(ShowcasePage, {
+    onBack() {}, onOpenKokedama() { opened.push('kokedama') }, onOpenShop() { opened.push('shop2') },
+    spoons: { balance: 4, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 4, monthlyLimit: 200 },
+  })))
+  const showcaseNav = [...doc.querySelectorAll<HTMLButtonElement>('nav button')]
+  assert.deepEqual(showcaseNav.map(button => button.textContent), ['이끼풀', '상점', '진열장'])
+  assert.equal(showcaseNav[2].getAttribute('aria-current'), 'page')
+  assert.match(doc.querySelector('header')!.textContent!, /4 이슬/)
+  await act(async () => showcaseNav[0].click())
+  await act(async () => showcaseNav[1].click())
+  assert.deepEqual(opened, ['shop', 'showcase', 'kokedama', 'shop2'])
+  await act(async () => root.render(null))
+})
+
 test('이번 달에 물을 한 번도 주지 않았으면 잠든 갈색 이끼풀을 그린다', async t => {
   const view: KokedamaView = {
     month: '2026-12', stage: 'EARLY', waterUsed: 0, waterLeft: 1, color: 'PINK',
@@ -139,6 +181,28 @@ test('이번 달에 물을 한 번도 주지 않았으면 잠든 갈색 이끼�
   assert.match(sleeping.querySelector('image')!.getAttribute('href')!, /resting/)
   assert.match(home.textContent, /잠자는 중/)
   assert.match(doc.body.textContent, /물을 주면 이끼풀이 깨어나요/)
+  const tap = home.querySelector('button')!
+  await act(async () => tap.click())
+  assert.ok(home.querySelector('image[href*="early-pink"]'))
+  assert.match(tap.textContent, /눌러서 흔들기/)
+  await act(async () => tap.click())
+  assert.equal(home.querySelector('.kokedama-reaction')?.textContent, '♥')
+  const [flex, squeeze, preview] = doc.querySelectorAll<HTMLButtonElement>('.kokedama-play button')
+  await act(async () => flex.click())
+  assert.equal(home.querySelectorAll('.moss-arm').length, 2)
+  assert.equal(home.querySelectorAll('.moss-squint').length, 2)
+  assert.ok(home.querySelector('pattern image[href*="early-pink"]'))
+  assert.equal(home.querySelector('.moss-arm')?.getAttribute('fill'), `url(#${home.querySelector('pattern')!.id})`)
+  await act(async () => tap.click())
+  await act(async () => squeeze.click())
+  assert.ok(home.querySelector('.moss-squeeze'))
+  assert.ok(home.querySelector('.moss-ripple'))
+  await act(async () => tap.click())
+  const requests = t.mock.method(globalThis, 'fetch', async () => Response.json(view))
+  await act(async () => preview.click())
+  assert.ok(home.querySelector('.moss-basin'))
+  assert.equal(requests.mock.callCount(), 0)
+  assert.match(doc.body.textContent, /물 주기 \(1개 남음\)/)
 })
 
 test('상단 팝업에서 이끼풀과 장식만 흔들고 동작 줄이기나 닫기에 맞춰 멈춘다', async t => {
@@ -237,5 +301,27 @@ test('주간 이슬과 놓친 계획은 구입한 색과 장식을 유지한 채
   assert.ok(body.querySelector('image[clip-path]'))
   assert.equal(body.querySelector('image[href*="teacup"], image[href*="rose"]'), null)
   assert.ok(doc.querySelector('image[href*="teacup"]'))
+  await act(async () => root.render(null))
+})
+
+test('물에 담글 때 화분이 있어도 그림 크기와 이끼풀 위치 기준은 유지한다', async () => {
+  const { default: Moss } = await vite.ssrLoadModule('/src/Kokedama.tsx')
+  const draw = (care?: 'dip') => act(async () => root.render(createElement(Moss, {
+    stage: 'LATE', color: 'GREEN', accessories: ['TEACUP'], label: '', care,
+  })))
+  await draw()
+  const frame = () => ['svg', 'svg > g'].map(selector => {
+    const element = doc.querySelector(selector)!
+    return element.getAttribute('viewBox') ?? element.getAttribute('transform')
+  })
+  const before = frame()
+  await draw('dip')
+  assert.deepEqual(frame(), before)
+  assert.equal(doc.querySelectorAll('g.moss-dip-base').length, 2)
+  assert.ok(doc.querySelector('.moss-basin .moss-tide'))
+  assert.equal(doc.querySelectorAll('.moss-absorb .moss-relaxed-eyes').length, 2)
+  assert.equal(doc.querySelectorAll('.moss-absorb .moss-sip').length, 2)
+  await draw()
+  assert.equal(doc.querySelectorAll('.moss-basin, .moss-absorb').length, 0)
   await act(async () => root.render(null))
 })

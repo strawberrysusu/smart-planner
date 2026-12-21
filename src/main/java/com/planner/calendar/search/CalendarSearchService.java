@@ -9,7 +9,6 @@ import jakarta.persistence.EntityManager;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.planner.calendar.CalendarResponses.TeamScheduleResponse;
 import com.planner.calendar.DateTexts;
 import com.planner.calendar.Schedule;
 
@@ -28,16 +27,18 @@ public class CalendarSearchService {
     @Transactional(readOnly = true)
     public Results search(Long viewer, boolean team, String term, LocalDate first, LocalDate last, int page, int size) {
         if (first != null && last != null && first.isAfter(last)) return new Results(List.of(), false);
-        String hidden = "s.privateToMe = true and s.userId <> :viewer";
-        String title = team ? "(case when " + hidden + " then :hiddenTitle else s.title end)" : "s.title";
-        String id = team ? "case when " + hidden + " then null else s.id end" : "s.id";
-        StringBuilder hql = new StringBuilder("select " + id + ", s.userId, " + title + ", s.scheduleDate, s.startTime, s.endTime, s.allDay from Schedule s where ");
-        hql.append(team ? "s.userId in (select m.userId from TeamMember m where m.teamId in (select me.teamId from TeamMember me where me.userId = :viewer))" : "s.userId = :viewer");
+        StringBuilder hql = new StringBuilder("select s.id, s.userId, s.title, s.scheduleDate, s.startTime, s.endTime, s.allDay from Schedule s where ");
+        hql.append(team
+                ? "s.userId in (select m.userId from TeamMember m where m.teamId in (select me.teamId from TeamMember me where me.userId = :viewer))"
+                        + " and (s.privateToMe is null or s.privateToMe = false)"
+                : "s.userId = :viewer");
         if (!term.isEmpty()) {
-            hql.append(" and (locate(lower(:term), lower(").append(title).append(")) > 0")
-                    .append(" or ((s.userId = :viewer or s.privateToMe = false) and (")
-                    .append("locate(lower(:term), lower(s.address)) > 0")
-                    .append(" or ((s.userId = :viewer or s.memoShared = true) and locate(lower(:term), lower(s.memo)) > 0))))");
+            hql.append(" and (locate(lower(:term), lower(s.title)) > 0")
+                    .append(" or locate(lower(:term), lower(s.address)) > 0");
+            hql.append(team
+                    ? " or (s.memoShared = true and locate(lower(:term), lower(s.memo)) > 0)"
+                    : " or locate(lower(:term), lower(s.memo)) > 0");
+            hql.append(")");
         }
         if (last != null) hql.append(" and s.scheduleDate <= :last");
         if (first != null) hql.append("""
@@ -47,7 +48,6 @@ public class CalendarSearchService {
                 """);
         hql.append(" order by s.scheduleDate, s.startTime, s.id");
         var query = em.createQuery(hql.toString(), Row.class).setParameter("viewer", viewer);
-        if (team) query.setParameter("hiddenTitle", TeamScheduleResponse.HIDDEN_TITLE);
         if (!term.isEmpty()) query.setParameter("term", term);
         if (last != null) query.setParameter("last", last);
         if (first != null) query.setParameter("first", first).setParameter("previous", first.minusDays(1)).setParameter("midnight", LocalTime.MIDNIGHT);

@@ -42,9 +42,10 @@ type Props = {
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
   onLogout: Logout
   vocaUrl: string
-  onOpenFeature: (panel: 'kokedama' | 'shop') => void // 상점과 이끼풀 화면이 서로를 열 때
-  onOpenCalendar: () => void // 상점의 캘린더 아이콘
+  onOpenFeature: (panel: 'kokedama' | 'shop' | 'showcase') => void // 이끼풀·상점·진열장 화면이 서로를 열 때
+  onOpenCalendar: () => void // 이끼풀 머리말의 캘린더 단추와 세 화면의 돌아가기
   onSpoonsChange: (spoons: SpoonStatus) => void // 상점에서 스푼을 쓰면 달력 옆 스푼 현황도 바꿔요
+  spoons: SpoonStatus | null // 이끼풀 화면 머리말의 보유 이슬
   recovery: {
     date: string
     onAdd: (title: string, spoons: number) => Promise<boolean>
@@ -57,7 +58,7 @@ type Props = {
 export function PlannerFeaturePanels({
   health, featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
   onClose, onTeamAddEvent, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
-  onOpenFeature, onOpenCalendar, onSpoonsChange, recovery, recommendInitialTab,
+  onOpenFeature, onOpenCalendar, onSpoonsChange, spoons, recovery, recommendInitialTab,
 }: Props) {
   if (featurePanel === 'recommend') {
     return (
@@ -90,9 +91,9 @@ export function PlannerFeaturePanels({
             )}
             {featurePanel === 'goals' && <GoalsPage onBack={onClose} />}
             {featurePanel === 'interview' && <InterviewPage onBack={onClose} />}
-            {featurePanel === 'shop' && <ShopPage onBack={onClose} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenCalendar={onOpenCalendar} onSpoonsChange={onSpoonsChange} />}
-            {featurePanel === 'showcase' && <ShowcasePage onBack={onClose} />}
-            {featurePanel === 'kokedama' && <KokedamaPage health={health} onBack={onClose} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} />}
+            {featurePanel === 'shop' && <ShopPage onBack={onOpenCalendar} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenShowcase={() => onOpenFeature('showcase')} onOpenCalendar={onOpenCalendar} onSpoonsChange={onSpoonsChange} spoons={spoons} />}
+            {featurePanel === 'showcase' && <ShowcasePage onBack={onOpenCalendar} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} spoons={spoons} />}
+            {featurePanel === 'kokedama' && <KokedamaPage health={health} onBack={onOpenCalendar} onOpenShop={() => onOpenFeature('shop')} onOpenShowcase={() => onOpenFeature('showcase')} onOpenCalendar={onOpenCalendar} spoons={spoons} />}
             {featurePanel === 'settings' && (
               <SettingsPage
                 plannerOptions={isMobile && <SidebarOptions {...sidebarOptions} onDone={onClose} />}

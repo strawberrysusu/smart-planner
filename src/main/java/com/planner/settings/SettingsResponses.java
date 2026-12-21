@@ -12,11 +12,8 @@ public final class SettingsResponses {
     }
 
     public record SettingsResponse(UserResponse user, String timezone, boolean emailNotify, boolean mailAvailable,
-            List<SituationOption> situations, List<Option> useTypes, List<LabelSetting> labels, LabelSetting otherLabel,
+            List<SituationOption> situations, List<LabelSetting> labels, LabelSetting otherLabel,
             int labelLimit, int labelNameMax, String teamName) {
-    }
-
-    public record Option(String code, String name) {
     }
 
     public record NicknameRequest(String nickname) {
@@ -29,9 +26,6 @@ public final class SettingsResponses {
     }
 
     public record SituationResponse(UserResponse user, int addedLabels, int skippedForLimit) {
-    }
-
-    public record UseTypeRequest(String useType) {
     }
 
     public record EmailNotifyRequest(Boolean on) {

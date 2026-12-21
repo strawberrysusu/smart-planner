@@ -26,14 +26,23 @@ import com.planner.calendar.DayLabel;
 import com.planner.calendar.DayLabelRepository;
 import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
+import com.planner.goal.Goal;
+import com.planner.goal.GoalRepository;
 import com.planner.label.Label;
 import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
+import com.planner.task.Task;
+import com.planner.task.TaskList;
+import com.planner.task.TaskListRepository;
+import com.planner.task.TaskRepository;
 import com.planner.team.TeamResponses.MemberMonth;
 import com.planner.team.TeamResponses.MemberResponse;
 import com.planner.team.TeamResponses.TeamDayLabelResponse;
+import com.planner.team.TeamResponses.TeamGoalResponse;
 import com.planner.team.TeamResponses.TeamMonthResponse;
 import com.planner.team.TeamResponses.TeamResponse;
+import com.planner.team.TeamResponses.TeamTaskListResponse;
+import com.planner.team.TeamResponses.TeamTaskResponse;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
@@ -55,18 +64,25 @@ public class TeamService {
     private final LabelRepository labelRepository;
     private final DayLabelRepository dayLabelRepository;
     private final ScheduleRepository scheduleRepository;
+    private final TaskListRepository taskListRepository;
+    private final TaskRepository taskRepository;
+    private final GoalRepository goalRepository;
     private final ActivityService activity;
     private final SecureRandom random = new SecureRandom();
 
     public TeamService(TeamRepository teamRepository, TeamMemberRepository teamMemberRepository,
             UserRepository userRepository, LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
-            ScheduleRepository scheduleRepository, ActivityService activity) {
+            ScheduleRepository scheduleRepository, TaskListRepository taskListRepository,
+            TaskRepository taskRepository, GoalRepository goalRepository, ActivityService activity) {
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
         this.userRepository = userRepository;
         this.labelRepository = labelRepository;
         this.dayLabelRepository = dayLabelRepository;
         this.scheduleRepository = scheduleRepository;
+        this.taskListRepository = taskListRepository;
+        this.taskRepository = taskRepository;
+        this.goalRepository = goalRepository;
         this.activity = activity;
     }
 
@@ -210,7 +226,10 @@ public class TeamService {
             usedLabelIds.put(id, new HashSet<>());
         }
         Set<Long> allUsed = new HashSet<>();
-        List<Schedule> rows = scheduleRepository.findForMonth(userIds, start, end);
+        // 팀 달력에는 공유한 일정만 보여 준다. "나만 보기" 일정은 주인에게도 팀 달력에서는 숨긴다.
+        List<Schedule> rows = scheduleRepository.findForMonth(userIds, start, end).stream()
+                .filter(schedule -> !schedule.isPrivateToMe())
+                .toList();
         List<DayLabel> monthLabels = new ArrayList<>(
                 dayLabelRepository.findByUserIdInAndLabelDateBetween(userIds, start, end));
         monthLabels.addAll(scheduleRepository.originLabelsForMonth(rows, userId, start));
@@ -227,7 +246,7 @@ public class TeamService {
             }
         }
         for (Schedule schedule : rows) {
-            schedules.get(schedule.getUserId()).add(TeamScheduleResponse.from(schedule, userId));
+            schedules.get(schedule.getUserId()).add(TeamScheduleResponse.from(schedule));
         }
         List<Label> used = new ArrayList<>(labelRepository.findAllById(allUsed));
         used.sort(Comparator.comparingInt(Label::getSortOrder).thenComparing(Label::getId));
@@ -237,10 +256,44 @@ public class TeamService {
                 labels.get(label.getUserId()).add(LabelResponse.from(label));
             }
         }
+        Map<Long, List<TeamTaskListResponse>> sharedTaskLists = new HashMap<>();
+        Map<Long, List<TeamGoalResponse>> sharedGoals = new HashMap<>();
+        for (User user : users) {
+            Long id = user.getId();
+            Map<String, List<TeamTaskResponse>> tasksByList = new HashMap<>();
+            for (Task task : taskRepository.findByUserIdOrderByIdAsc(id)) {
+                // 팀 화면에는 보관 기능이 없으므로 보관한 할 일은 공유 목록에서도 뺀다.
+                if (task.getArchivedAt() != null) {
+                    continue;
+                }
+                tasksByList.computeIfAbsent(task.getListKey(), key -> new ArrayList<>())
+                        .add(new TeamTaskResponse(task.getTitle(), task.isCompleted(),
+                                task.getDueDate() == null ? null : task.getDueDate().toString()));
+            }
+            List<TeamTaskListResponse> memberLists = new ArrayList<>();
+            for (TaskList list : taskListRepository.findByUserIdOrderByIdAsc(id)) {
+                if (!list.isShared()) {
+                    continue;
+                }
+                memberLists.add(new TeamTaskListResponse(list.getClientKey(), list.getTitle(), list.getColor(),
+                        tasksByList.getOrDefault(list.getClientKey(), List.of())));
+            }
+            sharedTaskLists.put(id, memberLists);
+
+            List<TeamGoalResponse> memberGoals = new ArrayList<>();
+            if (user.isGoalsShared()) {
+                for (Goal goal : goalRepository.findByUserIdOrderByIdAsc(id)) {
+                    memberGoals.add(new TeamGoalResponse(goal.getId(), goal.getTitle(),
+                            goal.getTargetDate() == null ? null : goal.getTargetDate().toString(), goal.isDone()));
+                }
+            }
+            sharedGoals.put(id, memberGoals);
+        }
         List<MemberMonth> members = new ArrayList<>();
         for (User user : users) {
             members.add(new MemberMonth(user.getId(), user.getNickname(), labels.get(user.getId()),
-                    dayLabels.get(user.getId()), schedules.get(user.getId())));
+                    dayLabels.get(user.getId()), schedules.get(user.getId()),
+                    sharedTaskLists.get(user.getId()), sharedGoals.get(user.getId())));
         }
         return new TeamMonthResponse(month.toString(), team.get().getId(), team.get().getName(), members);
     }

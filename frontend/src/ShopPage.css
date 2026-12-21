@@ -1,5 +1,9 @@
 .feature-shell:has(.shop) {
-  background: #e9e6de url('./assets/shop/straw.svg');
+  background: var(--color-light-surface-container-low) url('./assets/shop/straw.svg');
+}
+
+.dark .feature-shell:has(.shop) {
+  background: var(--color-dark-surface);
 }
 
 .shop {
@@ -17,54 +21,6 @@
   height: 0;
 }
 
-
-.feature-shell .shop .page-head {
-  gap: 6px;
-  padding-right: 0;
-}
-
-.feature-shell .shop .page-head h1 {
-  margin-right: auto;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #3b2a24;
-}
-
-.shop .back-link {
-  min-height: 44px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  font-weight: 600;
-}
-
-.shop .back-link:hover {
-  background: #fbf8f2;
-}
-
-.shop-balance {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  margin: 0;
-  padding: 0 18px 0 6px;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 9999px;
-  font-size: 1.375rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.shop-balance svg {
-  width: 38px;
-  height: 38px;
-}
-
-.shop-balance strong {
-  font-variant-numeric: tabular-nums;
-}
 
 .shop-lead {
   align-self: flex-start;
@@ -87,7 +43,6 @@
   display: none;
 }
 
-.shop-balance svg,
 .shop-price svg,
 .shop-storage-panel li svg {
   filter: saturate(0.78);
@@ -522,70 +477,51 @@
 }
 
 
-.shop-wallet,
-.shop-links {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .shop-storage {
   position: relative;
 }
 
-.shop-icon-button {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-}
-
-.shop-icon-button:hover,
 .shop-storage-button[aria-expanded='true'] {
-  background: #e9dfca;
+  background: var(--color-light-surface-container-high);
 }
 
-.shop-icon-button svg {
+.dark .shop-storage-button[aria-expanded='true'] {
+  background: var(--color-dark-surface-container-high);
+}
+
+.shop-storage-button svg {
   width: 30px;
   height: 30px;
-}
-
-.shop-storage-button span {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  min-width: 20px;
-  box-sizing: border-box;
-  padding: 0 5px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 18px;
-  color: #fbf8f2;
-  background: #784436;
-  border: 1px solid var(--ink);
-  border-radius: 9999px;
 }
 
 .shop-storage-panel {
   position: absolute;
   top: calc(100% + 8px);
-  left: 0;
+  right: 0;
+  left: auto;
   z-index: 5;
   width: max-content;
   min-width: 200px;
-  max-width: calc(100vw - 110px);
+  max-width: calc(100vw - 32px);
   box-sizing: border-box;
   padding: 14px 16px;
+  color: var(--color-light-on-surface);
+}
+
+.dark .shop-storage-panel {
+  color: var(--color-dark-on-surface);
 }
 
 .shop-storage-panel::before {
-  background: url('./assets/shop/grain.svg'), var(--paper);
+  background: var(--color-light-surface-container-lowest);
+  border: 1px solid var(--color-light-outline-variant);
   border-radius: 12px;
+  filter: none;
+}
+
+.dark .shop-storage-panel::before {
+  background: var(--color-dark-surface-container-low);
+  border-color: var(--color-dark-outline-variant);
 }
 
 .shop-storage-panel h2 {
@@ -655,30 +591,6 @@
 
 
 @media (max-width: 767px) {
-  .shop-wallet {
-    position: relative;
-    order: 1;
-    flex-basis: 100%;
-  }
-
-  .shop .back-link {
-    padding: 0 12px;
-  }
-
-  .shop-balance {
-    padding-right: 14px;
-    font-size: 1.1875rem;
-  }
-
-  .shop-balance svg {
-    width: 32px;
-    height: 32px;
-  }
-
-  .shop-storage {
-    position: static;
-  }
-
   .shop-storage-panel {
     max-width: 100%;
   }

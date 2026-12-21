@@ -1,5 +1,5 @@
 import type { KokedamaHealth } from './kokedamaHealth'
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type CSSProperties, type ReactNode } from 'react'
 import { BESIDE, FURNITURE, GLASSES } from './kokedamaNames'
 import type { AccessoryItem, Flower, KokedamaColor, KokedamaStage } from './types'
 
@@ -150,6 +150,8 @@ const IN_FRONT: [AccessoryItem, (layout: Layout) => ReactNode][] = [
 // 숫자는 연속으로 누른 횟수다. 홀짝에 따라 흔들기 시작하는 방향을 바꾼다.
 type Rocking = 'idle' | 'wake' | number
 
+export type Care = 'flex' | 'dip' | 'squeeze'
+
 type Props = {
   stage: KokedamaStage
   color: KokedamaColor
@@ -159,6 +161,7 @@ type Props = {
   fit?: string
   health?: KokedamaHealth
   sleeping?: boolean
+  care?: Care
   rocking?: Rocking
 }
 
@@ -227,7 +230,77 @@ function RockingGroup({ layout, seated, motion, children }: {
   return <g ref={ref}>{children}</g>
 }
 
-function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, rocking, health }: Props) {
+function FlexArms({ radius, texture }: { radius: number; texture: string }) {
+  return [-1, 1].map(side => (
+    <g key={side} transform={`translate(${side * radius * 1.04} ${-radius}) scale(${side * radius / 80} ${radius / 80})`}>
+      <g className="moss-arm" fill={texture} stroke="#38251d" strokeOpacity=".24" strokeWidth="2">
+        <path d="M-12 -9 H8 C14 -9 14 -22 24 -22 S34 -9 36 -9 Q44 -12 34 -22 C25 -34 45 -43 52 -28 Q63 9 43 11 H-12Z" />
+        <path d="M17 -14 Q23 -21 29 -14" fill="none" stroke="white" strokeOpacity=".45" strokeLinecap="round" />
+      </g>
+    </g>
+  ))
+}
+
+function SqueezeWater() {
+  return (
+    <g className="moss-runoff">
+      <ellipse cy="2" rx="83" ry="12" fill="#78cfe2" fillOpacity=".48" stroke="#428ea7" />
+      {[[-48, 520], [12, 590], [44, 710], [-20, 800], [29, 1390], [-31, 1470], [4, 1620]].map(([x, delay]) => (
+        <g key={x} transform={`translate(${x} 0)`}>
+          <g className="moss-drip" style={{ animationDelay: `${delay}ms` }}>
+            <path fill="#60c4e2" stroke="#367d99" strokeWidth="1.5" d="M0 -17 C-2 -10 -8 -6 -8 0 A8 8 0 1 0 8 0 C8 -6 2 -10 0 -17Z" />
+            <ellipse cx="-3" cy="-2" rx="2" ry="3" fill="white" />
+          </g>
+          <ellipse className="moss-ripple" style={{ animationDelay: `${delay + 370}ms` }} rx="21" ry="5" fill="none" stroke="white" strokeWidth="2" />
+        </g>
+      ))}
+    </g>
+  )
+}
+
+function Basin() {
+  const water = useId()
+  const glass = useId()
+  const bounds = useId()
+  return (
+    <g className="moss-basin" aria-hidden="true">
+      <defs>
+        <linearGradient id={water} x2="0" y2="1">
+          <stop stopColor="#89f0ff" stopOpacity=".19" />
+          <stop offset=".32" stopColor="#31b8e2" stopOpacity=".40" />
+          <stop offset="1" stopColor="#247da9" stopOpacity=".64" />
+        </linearGradient>
+        <linearGradient id={glass}>
+          <stop stopColor="#fff" stopOpacity=".65" />
+          <stop offset=".09" stopColor="#e3ffff" stopOpacity=".08" />
+          <stop offset=".88" stopColor="#fff" stopOpacity=".04" />
+          <stop offset="1" stopColor="#f3ffff" stopOpacity=".56" />
+        </linearGradient>
+        <clipPath id={bounds}><rect x="-166" y="-180" width="332" height="650" /></clipPath>
+      </defs>
+      <g clipPath={`url(#${bounds})`}>
+        <g className="moss-tide">
+          <path d="M-360 -157 q45 -9 90 0 t90 0 t90 0 t90 0 t90 0 t90 0 t90 0 t90 0 v620 h-720Z" fill={`url(#${water})`} />
+          <path d="M-360 -157 q45 -9 90 0 t90 0 t90 0 t90 0 t90 0 t90 0 t90 0 t90 0" fill="none" stroke="#eaffff" strokeWidth="3" />
+        </g>
+        <path d="M-166 -160 Q-98 -170 -20 -159 T166 -162 V-154 Q76 -145 -20 -155 T-166 -152Z" fill="#bffffc" opacity=".38" />
+        {[-137, -96, 114, 140, -112, 86, -63, 127, 57].map((x, i) => (
+          <g key={x} transform={`translate(${x} -25)`}>
+            <g className="moss-bubble" style={{ animationDelay: `${740 + i * 180}ms` }}>
+              <circle r={4 + i % 4} fill="#bcf5ff" fillOpacity=".22" stroke="white" strokeWidth="1.3" />
+              <circle cx="-1.5" cy="-2" r="1.2" fill="white" />
+            </g>
+          </g>
+        ))}
+      </g>
+      <path d="M-168 460 V-178 H168 V460" fill={`url(#${glass})`} stroke="#568e9d" strokeWidth="2" />
+      <rect x="-172" y="-184" width="344" height="9" rx="4.5" fill="#dcfcff" fillOpacity=".55" stroke="#6497a2" strokeWidth="1.5" />
+      <path d="M-162 -181 H159 M-157 -163 V-105 M-157 -94 V-83 M156 -139 V-43" stroke="white" opacity=".82" strokeWidth="3" strokeLinecap="round" />
+    </g>
+  )
+}
+
+function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, rocking, care, health }: Props) {
   const layout = LAYOUTS[stage]
   const handId = useId()
   const bodyId = useId()
@@ -236,7 +309,7 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, roc
     x: -layout.center, y: 7 - layout.height, width: layout.width, height: layout.height,
   }
   const glasses = accessories.find((item) => GLASSES.includes(item))
-  const base = accessories.find((item) => FURNITURE.includes(item))
+  const base = care === 'squeeze' ? undefined : accessories.find((item) => FURNITURE.includes(item))
   const beside = accessories.filter((item) => BESIDE.includes(item))
   const pot = base !== undefined && base in SEATS
   const baseSize = layout.base * (pot ? 1 : STAND_SIZE)
@@ -247,6 +320,7 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, roc
   const bodyTop = flower ? Math.max(layout.top, Math.ceil(600 * flowerScale(layout) - layout.head)) : layout.top
   const top = Math.ceil((bodyTop + lift) * size)
   const half = Math.max(190, beside.length > 0 ? Math.ceil(besideX + 105 * layout.beside[1]) : 0)
+  const baseClass = care === 'dip' ? 'moss-dip-base' : undefined
   const shadow = base === undefined ? layout.shadow : 95 * baseSize
   // 창가에서는 그림 하단이 선반에 닿아야 한다.
   const below = fit ? 20 : 46
@@ -265,6 +339,10 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, roc
       {health.wilted && <image {...picture} clipPath={`url(#${patches})`} style={{ filter: 'grayscale(1) brightness(.73)' }} />}
     </g>
   ) : <image {...picture} />
+  const textureId = useId()
+  const texture = `url(#${textureId})`
+  const [faceX, faceY, faceScale] = layout.face
+  const eyeOffset = { EARLY: 20, MIDDLE: 32.5, LATE: 37.5 }[stage]
   const character = (
     <>
       {health && <defs>
@@ -297,6 +375,22 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, roc
           <g clipPath={`url(#${handId})`}>{moss}</g>
         </>
       )}
+      {(care === 'flex' || care === 'dip') && (
+        <>
+          {/* 눈 사이의 이끼를 가져와 건강 상태에 따라 달라지는 몸 색을 그대로 쓴다. */}
+          <defs>
+            <pattern id={textureId} width="1" height="1" viewBox={`${-eyeOffset * .45} ${faceY - 6} ${eyeOffset * .9} 12`} preserveAspectRatio="none">
+              <image {...picture} href={health ? weeklyPicture : picture.href} style={{ filter }} />
+            </pattern>
+          </defs>
+          {[-1, 1].map(side => (
+            <g className={care === 'dip' ? 'moss-relaxed-eyes' : 'moss-squint'} key={side} transform={`translate(${faceX + side * eyeOffset} ${faceY}) scale(${side * faceScale} ${faceScale})`}>
+              <ellipse rx="44" ry="43" fill={texture} />
+              <path d={care === 'dip' ? 'M-30 9 Q0 -31 30 9' : 'M32 -26 L-30 3 L30 19'} fill="none" stroke="#30251f" strokeWidth="17" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          ))}
+        </>
+      )}
       {IN_FRONT.filter(([item]) => accessories.includes(item)).map(([item, draw]) => <g key={item}>{draw(layout)}</g>)}
       {glasses && <g transform={place(layout.face)}><Goods item={glasses} /></g>}
     </>
@@ -304,12 +398,32 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, roc
   return (
     <svg viewBox={`${-half} ${-top} ${half * 2} ${top + below}`} preserveAspectRatio={fit} role="img" aria-label={label}>
       <g transform={`scale(${size})`}>
-        <ellipse cy="-2" rx={shadow} ry={shadow * 0.12} fill="#4c5a3c" opacity=".18" />
-        {base && <g transform={`scale(${baseSize})`}><Goods item={base} side={pot ? '-back' : ''} /></g>}
+        <ellipse className={baseClass} cy="-2" rx={shadow} ry={shadow * 0.12} fill="#4c5a3c" opacity=".18" />
+        {base && <g className={baseClass} transform={`scale(${baseSize})`}><Goods item={base} side={pot ? '-back' : ''} /></g>}
         <g transform={`translate(0 ${-lift})`}>
-          {rocking !== undefined ? <RockingGroup layout={layout} seated={pot} motion={rocking}>{character}</RockingGroup> : character}
+          {care ? (
+            <g className={`moss-${care}`} style={{ '--squeeze-lift': `${layout.head * .28}px`, '--dip-depth': `${-layout.head * .18}px` } as CSSProperties}>
+              {care === 'flex' && <FlexArms texture={texture} radius={-layout.head / 2} />}
+              {care === 'dip' ? (
+                <g className="moss-absorb">
+                  {character}
+                  <g transform={`scale(${-layout.head / 200})`} aria-hidden="true">
+                    {[-1, 1].map(side => (
+                      <g key={side} transform={`scale(${side} 1)`}>
+                        <g className="moss-sip">
+                          <path d="M80 -48 Q104 -63 107 -92" fill="none" stroke="#c5ffff" strokeWidth="4" strokeLinecap="round" />
+                          <circle cx="99" cy="-103" r="4" fill="white" />
+                        </g>
+                      </g>
+                    ))}
+                  </g>
+                </g>
+              ) : character}
+            </g>
+          ) : rocking !== undefined ? <RockingGroup layout={layout} seated={pot} motion={rocking}>{character}</RockingGroup> : character}
         </g>
-        {pot && <g transform={`scale(${baseSize})`}><Goods item={base} side="-front" /></g>}
+        {pot && <g className={baseClass} transform={`scale(${baseSize})`}><Goods item={base} side="-front" /></g>}
+        {care === 'squeeze' && <g transform={`scale(${-layout.head / 200})`}><SqueezeWater /></g>}
       </g>
       {/* 상점에서 교체하는 마지막 옆 장식이 항상 오른쪽에 오도록 한다. */}
       {beside.slice(0, 2).map((item, i) => (
@@ -317,6 +431,11 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, roc
           <Goods item={item} />
         </g>
       ))}
+      {care === 'dip' && (
+        <g transform={`scale(${size}) translate(0 ${-lift}) scale(${-layout.head / 200})`}>
+          <Basin />
+        </g>
+      )}
     </svg>
   )
 }

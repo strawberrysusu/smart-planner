@@ -154,6 +154,35 @@ test('고른 물건을 내 이끼풀에 입혀 보고, 옆 장식이 꽉 차 있
   assert.doesNotMatch(picture(), /별 안경/, '안경은 하나만 쓴다')
 })
 
+test('테스트용 무한 이슬이면 잔액 없이도 상점 물건을 사고 ∞로 보여 준다', async t => {
+  const sent: unknown[] = []
+  const unlimitedShop = (owned = 0): Shop => ({
+    spoons: { balance: 0, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 0, monthlyLimit: 200, unlimited: true },
+    products: [{ item: 'WATER', price: 50, owned, complete: false }],
+  })
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    if (init.method === 'POST') {
+      sent.push(JSON.parse(String(init.body)))
+      return Response.json(unlimitedShop(1))
+    }
+    if (url === '/api/spoons/shop') return Response.json(unlimitedShop())
+    return Response.json(view([]))
+  })
+  await act(async () => root.render(createElement(ShopPage, {
+    key: 'unlimited', onBack() {}, onOpenKokedama() {}, onSpoonsChange() {},
+  })))
+  assert.match(doc.querySelector('.shop-balance')!.textContent!, /∞/)
+  assert.doesNotMatch(doc.body.textContent!, /모자라요/)
+  await act(async () => doc.querySelector<HTMLButtonElement>('[data-item=WATER] .shop-photo')!.click())
+  const buy = doc.querySelector<HTMLButtonElement>('.shop-buy')!
+  assert.equal(buy.disabled, false)
+  assert.equal(buy.textContent, '50이슬에 사기')
+  await act(async () => buy.click())
+  await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === '사기')!.click())
+  assert.equal(sent.length, 1)
+  assert.match(doc.querySelector('.shop-balance')!.textContent!, /∞/)
+})
+
 // 서버가 파는 물건과 화면의 이름·종류·그림이 어긋나면 상점에 빈 칸이 생겨요.
 test('서버의 모든 액세서리에 종류와 그림이 있다', () => {
   const server = readFileSync('../src/main/java/com/planner/spoon/SpoonShopItem.java', 'utf8')

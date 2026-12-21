@@ -41,7 +41,7 @@
 
 실습 계정 A와 B를 각각 일반 창과 시크릿 창에 로그인해요. A가 팀을 만들고 B는 [TeamPage.tsx](../../frontend/src/TeamPage.tsx)에서 초대 코드로 들어가요. [TeamService.java](../../src/main/java/com/planner/team/TeamService.java)의 `join`은 이미 가입한 팀이 있는지 확인해요. `teamMonth`는 로그인한 회원으로 소속 팀을 찾아요.
 
-A가 ‘나만 보기’를 켜고 개인 일정을 넣으면 B의 팀 달력에는 시간과 ‘비공개 일정’이라는 표시만 남고, 원래 제목이나 메모는 보이지 않아야 해요. **바쁜 시간 자체는 보인다는 점**도 기억해요. 실습할 땐 가상의 내용만 적으세요.
+A가 ‘나만 보기’를 켜고 개인 일정을 넣으면 B의 팀 달력에는 아예 보이지 않아야 해요. ‘나만 보기’를 끄면 팀 달력에 나타나서 공유 여부를 바로 확인할 수 있어요. 실습할 땐 가상의 내용만 적으세요.
 
 저장이 거절된다면 두 탭에서 같은 일정을 열어 둔 건지 확인하세요. 일정 번호가 같아도 수정한 순서를 나타내는 `revision`이 다르면 `409`가 올 수 있어요. [두 탭 실습](08-concurrency.md)과 [기간 일정 테스트](../../frontend/tests/eventDay.test.ts)를 이어서 보세요.
 
@@ -220,12 +220,13 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 
 팀에 들어가면 팀원은 내 라벨과 일정(제목·시간)을 볼 수 있습니다. 팀에 들어가기 전에 넣은 일정도 보입니다. 팀이 정한 기본값이 "팀원에게 공유"이기 때문입니다. 대신 이 사실을 팀에 들어가기 전에 분명히 알려 줍니다([`TeamPage.tsx` 13줄](https://github.com/strawberrysusu/smart-planner/blob/9040c63b0bdc6a412e85339e2529bfb080ceb596/frontend/src/TeamPage.tsx#L13)의 안내 문장, 팀 만들기·들어가기 화면과 팀 화면에 보임).
 
-보여 주고 싶지 않은 일정은 일정을 넣거나 고칠 때 "나만 보기"를 고릅니다([`ScheduleFields.tsx` 53줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/frontend/src/ScheduleFields.tsx#L53) `PrivateCheck`). 그 일정은 `schedules` 표의 `private_to_me` 칸이 참이 되고([`Schedule.java` 73줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/Schedule.java#L73), 비어 있으면 공유), 팀 캘린더에서 다른 팀원에게는 제목 대신 "비공개 일정"과 시간만 보입니다([`CalendarResponses.java` 51줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarResponses.java#L51)). 자기 일정은 팀 캘린더에서도 제목이 그대로 보이고 "나만 보기" 표시가 붙습니다.
+보여 주고 싶지 않은 일정은 일정을 넣거나 고칠 때 "나만 보기"를 고릅니다([`ScheduleFields.tsx` 53줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/frontend/src/ScheduleFields.tsx#L53) `PrivateCheck`). 그 일정은 `schedules` 표의 `private_to_me` 칸이 참이 되고([`Schedule.java` 73줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/Schedule.java#L73), 비어 있으면 공유), 팀 캘린더 응답에는 아예 넣지 않습니다. 내 캘린더에는 그대로 보이고, 팀 달력에서 안 보이므로 공유 여부를 바로 구분할 수 있습니다.
 
 | 보는 사람 | 공유 일정 | "나만 보기" 일정 |
 |---|---|---|
-| 나 (내 캘린더, 팀 캘린더) | 제목·시간·알림 | 제목·시간·알림 + "나만 보기" 표시 |
-| 팀원 (팀 캘린더) | 제목·시간 | "비공개 일정"·시간 |
+| 나 (내 캘린더) | 제목·시간·알림 | 제목·시간·알림 |
+| 나 (팀 캘린더) | 제목·시간·알림 | 보이지 않음 |
+| 팀원 (팀 캘린더) | 제목·시간 | 보이지 않음 |
 
 남의 "나만 보기" 일정은 일정 번호(`id`)도 보내지 않습니다([`CalendarResponses.java` 52줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/src/main/java/com/planner/calendar/CalendarResponses.java#L52), 번호 대신 `null`). 번호는 DB가 1, 2, 3… 차례로 매기는 값이라 일정마다 다르고 바뀌지 않습니다. 그래서 월요일에 공유로 본 "카카오 면접"(번호 1234)이 화요일에 "나만 보기"로 바뀌어 목요일로 옮겨지면, 팀원은 같은 1234번의 "비공개 일정"이 목요일에 있는 것을 보고 면접이 목요일로 옮겨졌다는 것을 알 수 있었습니다(독립 리뷰 D12). 화면은 이 번호를 목록의 이름표(`key`)로만 썼으므로, 번호가 없는 일정은 순서 번호로 대신합니다([`TeamPage.tsx` 554줄](https://github.com/strawberrysusu/smart-planner/blob/3aabc292cbe4a1a2e82487bbe1f6c33ef829ff17/frontend/src/TeamPage.tsx#L554)).
 
@@ -248,7 +249,7 @@ GET은 읽기, POST는 만들기, PUT은 바꾸기, DELETE는 지우기라는 �
 3. 새로고침해도 그대로 남아 있습니다. Workbench에서 `SELECT * FROM smart_planner.day_labels;`와 `SELECT * FROM smart_planner.schedules;`로 줄을 볼 수 있습니다.
 4. 팀 화면에서 팀을 만들고 초대 코드를 복사합니다. 다른 이메일로 가입한 사람이 그 코드로 들어오면 팀원이 2명이 되고, 서로의 라벨이 팀 달력에 보입니다.
 5. 브라우저 폭을 좁히면 메뉴가 아래로 내려갑니다.
-6. 일정 하나를 "나만 보기"로 넣고, 같은 팀에 들어간 다른 계정으로 팀 캘린더를 봅니다(한 PC에서 해 보려면 일반 창과 시크릿 창에 각각 로그인합니다. 같은 창의 탭 두 개는 로그인을 같이 써서 계정 하나만 됩니다). 그 일정은 "비공개 일정"과 시간만 보입니다.
+6. 일정 하나를 "나만 보기"로 넣고, 같은 팀에 들어간 다른 계정으로 팀 캘린더를 봅니다(한 PC에서 해 보려면 일반 창과 시크릿 창에 각각 로그인합니다. 같은 창의 탭 두 개는 로그인을 같이 써서 계정 하나만 됩니다). 그 일정은 팀 캘린더에 보이지 않습니다. "나만 보기"를 끄면 팀 달력에 나타납니다.
 
 ## 아직 없는 것
 

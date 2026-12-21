@@ -5,6 +5,7 @@ import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
 import { activeTasks as activeOnly, archivedTasks, countedForProgress, isArchived } from '../utils/taskArchive';
 import { tr } from '../../i18n';
+import ShareToggle from './ShareToggle';
 
 interface TasksViewProps {
   taskLists: TaskList[];
@@ -21,6 +22,7 @@ interface TasksViewProps {
   onRestoreTask: (task: TaskItem) => void;
   onCreateList?: (title: string, color: TaskList['color']) => void;
   onDeleteList: (listId: string) => void;
+  onToggleListShared?: (listId: string, shared: boolean) => void;
   hideDDay: boolean;
   onToggleHideDDay: () => void;
 }
@@ -40,6 +42,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onRestoreTask,
   onCreateList,
   onDeleteList,
+  onToggleListShared,
   hideDDay,
   onToggleHideDDay,
 }) => {
@@ -56,6 +59,10 @@ export const TasksView: React.FC<TasksViewProps> = ({
   const [newListOpen, setNewListOpen] = useState<boolean>(false);
   const [newListTitle, setNewListTitle] = useState<string>('');
   const [newListColor, setNewListColor] = useState<TaskList['color']>('primary');
+
+  const selectedList = activeListFilter !== 'all' && activeListFilter !== 'starred'
+    ? taskLists.find((list) => list.id === activeListFilter)
+    : undefined;
 
   const displayedLists = useMemo(() => {
     if (activeListFilter === 'all') {
@@ -184,6 +191,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-[34rem]:grid max-[34rem]:grid-cols-2 max-[34rem]:w-full max-[34rem]:[&>button]:justify-center max-[34rem]:[&>button]:whitespace-normal max-[34rem]:[&>button]:px-1">
+            {selectedList && onToggleListShared && (
+              <ShareToggle
+                checked={Boolean(selectedList.shared)}
+                onChange={(shared) => onToggleListShared(selectedList.id, shared)}
+              />
+            )}
             <button
               type="button"
               onClick={onToggleHideDDay}
@@ -439,6 +452,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                         {doneCount}/{totalCount} · {listPercent}%
                       </span>
+                      {onToggleListShared && (
+                        <ShareToggle
+                          compact
+                          checked={Boolean(list.shared)}
+                          onChange={(shared) => onToggleListShared(list.id, shared)}
+                        />
+                      )}
                       {taskLists.length > 1 && (
                         <button
                           type="button"

@@ -125,6 +125,19 @@ public class TaskService {
     }
 
     @Transactional
+    public TaskListResponse changeListShared(Long userId, String clientKey, boolean shared) {
+        checkKey(clientKey);
+        users.findByIdForUpdate(userId).orElseThrow();
+        TaskList list = taskListRepository.findByUserIdAndClientKey(userId, clientKey)
+                .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "목록을 찾을 수 없습니다."));
+        list.changeShared(shared);
+        activity.record(userId, ActivityCategory.TASK, ActivityAction.UPDATED, clientKey,
+                shared ? "할 일 목록 '" + list.getTitle() + "' 공유 켰어요."
+                        : "할 일 목록 '" + list.getTitle() + "' 공유 껐어요.");
+        return listOf(list);
+    }
+
+    @Transactional
     public void deleteList(Long userId, String clientKey) {
         checkKey(clientKey);
         // 생성·이동과 같은 회원 잠금을 잡아, 삭제된 목록에 할 일만 남지 않게 한다.
@@ -322,7 +335,7 @@ public class TaskService {
     }
 
     private TaskListResponse listOf(TaskList list) {
-        return new TaskListResponse(list.getClientKey(), list.getTitle(), list.getColor());
+        return new TaskListResponse(list.getClientKey(), list.getTitle(), list.getColor(), list.isShared());
     }
 
     private TaskItemResponse itemOf(Task task) {

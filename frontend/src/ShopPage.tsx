@@ -6,10 +6,9 @@ import Kokedama from './Kokedama'
 import MossScene from './MossScene'
 import { ACCESSORY_NAMES, ANIMALS, BESIDE, BODY, describe, DECOR, FURNITURE, GLASSES, POTS, STANDS } from './kokedamaNames'
 import { pendingRequest, type PendingRequest } from './requestIds'
-import BackLink from './ui/components/BackLink'
-import { MossPicture } from './ui/components/MossPicture'
+import KokedamaHeader from './ui/components/KokedamaHeader'
 import { tr } from './i18n'
-import { CalendarPicture, ChestPicture, ItemPicture, SpoonPicture, TAB_ICONS } from './shopPictures'
+import { ChestPicture, ItemPicture, SpoonPicture, TAB_ICONS } from './shopPictures'
 import './ShopPage.css'
 import type { AccessoryItem, KokedamaColor, KokedamaView, Shop, ShopItem, SpoonStatus } from './types'
 
@@ -58,11 +57,13 @@ function tryOn(worn: AccessoryItem[], item: AccessoryItem) {
 type Props = {
   onBack: () => void
   onOpenKokedama: () => void
+  onOpenShowcase?: () => void
   onOpenCalendar: () => void
   onSpoonsChange: (spoons: SpoonStatus) => void
+  spoons?: SpoonStatus | null
 }
 
-function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Props) {
+function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSpoonsChange, spoons }: Props) {
   const [shop, setShop] = useState<Shop | null>(null)
   const [view, setView] = useState<KokedamaView | null>(null)
   const [category, setCategory] = useState<Category>('ALL')
@@ -214,7 +215,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
   const detail = () => {
     if (picked === null || product === undefined) return <p className="shop-hint">{tr('물건을 누르면 내 이끼풀에 입혀 봐요.')}</p>
     const name = tr(NAMES[picked])
-    const short = product.price - (shop?.spoons.balance ?? 0)
+    const short = shop?.spoons.unlimited ? 0 : product.price - (shop?.spoons.balance ?? 0)
     const accessory = isAccessory(picked)
     return (
       <>
@@ -261,65 +262,64 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
           <feGaussianBlur stdDeviation=".45" />
         </filter>
       </svg>
-      <div className="page-head">
-        <h1>{tr('상점')}</h1>
-        <div className="shop-wallet">
-          <BackLink onClick={onBack} label={tr('돌아가기')} />
-          {shop !== null && (
-            <>
-              <div className="shop-storage" ref={storage}>
-                <button
-                  type="button"
-                  className="shop-icon-button shop-storage-button"
-                  aria-label={tr('보관함 열기 ({0}개)', ownedCount)}
-                  title={tr('보관함##상점')}
-                  aria-expanded={storageOpen}
-                  onClick={() => setStorageOpen(!storageOpen)}
-                >
-                  <ChestPicture />
-                  {ownedCount > 0 && <span>{ownedCount}</span>}
-                </button>
-                {storageOpen && (
-                  <section className="shop-storage-panel" aria-labelledby="shop-owned-title">
-                    <h2 id="shop-owned-title">{tr('보관함##상점')}</h2>
-                    {owned.length === 0 ? (
-                      <p>{tr('쓰지 않은 물건이 없어요.')}</p>
-                    ) : (
-                      <ul>
-                        {owned.map(({ item, owned: count }) => (
-                          <li key={item}>
-                            <ItemPicture item={item} />
-                            <span>{tr(NAMES[item])}</span>
-                            <strong>{tr('{0}개##개수', count)}</strong>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
+      <KokedamaHeader
+        section="shop"
+        title={tr('상점')}
+        onBack={onBack}
+        onOpen={(target) => {
+          if (target === 'kokedama') onOpenKokedama()
+          else if (target === 'showcase') onOpenShowcase?.()
+        }}
+        onOpenCalendar={onOpenCalendar}
+        spoons={shop?.spoons ?? spoons}
+        dewClassName="shop-balance"
+        dewHelp={shop !== null ? (
+          <HelpTip label={tr('이슬 설명')} below>
+            {shop.spoons.unlimited
+              ? <span className="help-tip-line">{tr('테스트용으로 이슬이 무한이에요.')}</span>
+              : <span className="help-tip-line">{tr('이번 달에는 테스트로 기본 이슬 50개를 넣어 두었어요.')}</span>}
+            <span className="help-tip-line">{tr('일정을 완료하면 이슬을 더 받아요. 한 주에 {0}개, 한 달에 {1}개까지예요.', shop.spoons.weeklyLimit, shop.spoons.monthlyLimit)}</span>
+            <span className="help-tip-line">{tr('남은 이슬과 쓰지 않은 물건은 매월 1일에 사라져요.')}</span>
+          </HelpTip>
+        ) : undefined}
+        topRight={shop !== null && (
+          <div className="shop-storage" ref={storage}>
+            <button
+              type="button"
+              className="shop-storage-button relative inline-flex size-11 items-center justify-center rounded-xl border border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-lowest dark:text-dark-on-surface dark:hover:bg-dark-surface-container-high"
+              aria-label={tr('보관함 열기 ({0}개)', ownedCount)}
+              title={tr('보관함##상점')}
+              aria-expanded={storageOpen}
+              onClick={() => setStorageOpen(!storageOpen)}
+            >
+              <ChestPicture />
+              {ownedCount > 0 && (
+                <span className="absolute -right-2 -top-2 min-w-5 rounded-full border border-light-surface-container-lowest bg-light-primary px-1.5 text-center font-mono text-[11px] font-semibold leading-5 text-light-on-primary dark:border-dark-surface-container-lowest dark:bg-dark-primary dark:text-dark-on-primary">
+                  {ownedCount}
+                </span>
+              )}
+            </button>
+            {storageOpen && (
+              <section className="shop-storage-panel" aria-labelledby="shop-owned-title">
+                <h2 id="shop-owned-title">{tr('보관함##상점')}</h2>
+                {owned.length === 0 ? (
+                  <p>{tr('쓰지 않은 물건이 없어요.')}</p>
+                ) : (
+                  <ul>
+                    {owned.map(({ item, owned: count }) => (
+                      <li key={item}>
+                        <ItemPicture item={item} />
+                        <span>{tr(NAMES[item])}</span>
+                        <strong>{tr('{0}개##개수', count)}</strong>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </div>
-              <p className="shop-balance">
-                <SpoonPicture />
-                <span>{tr('이슬##상점')}</span>
-                <strong>{tr('{0}개##개수', shop.spoons.balance)}</strong>
-                <HelpTip label={tr('이슬 설명')} below>
-                  <span className="help-tip-line">{tr('이번 달에는 테스트로 기본 이슬 50개를 넣어 두었어요.')}</span>
-                  <span className="help-tip-line">{tr('일정을 완료하면 이슬을 더 받아요. 한 주에 {0}개, 한 달에 {1}개까지예요.', shop.spoons.weeklyLimit, shop.spoons.monthlyLimit)}</span>
-                  <span className="help-tip-line">{tr('남은 이슬과 쓰지 않은 물건은 매월 1일에 사라져요.')}</span>
-                </HelpTip>
-              </p>
-            </>
-          )}
-        </div>
-        <div className="shop-links">
-          <button type="button" className="shop-icon-button" aria-label={tr('이끼풀')} title={tr('이끼풀')} onClick={onOpenKokedama}>
-            <MossPicture />
-          </button>
-          <button type="button" className="shop-icon-button" aria-label={tr('캘린더')} title={tr('캘린더')} onClick={onOpenCalendar}>
-            <CalendarPicture />
-          </button>
-        </div>
-      </div>
+              </section>
+            )}
+          </div>
+        )}
+      />
       <p className="shop-lead">{tr('일정을 완료하고 모은 이슬로 이끼풀을 키워보세요!')}</p>
 
       {error !== '' && (

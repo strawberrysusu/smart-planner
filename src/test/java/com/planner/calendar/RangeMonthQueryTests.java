@@ -98,10 +98,8 @@ class RangeMonthQueryTests {
 
         String team = readMonth(peer, "/api/teams/calendar", "2027-01");
         List<Map<String, Object>> others = JsonPath.read(team, "$.members[0].schedules");
-        assertThat(others).extracting(s -> s.get("title")).containsExactly("연말 여행", "비공개 일정", "기존 야간");
+        assertThat(others).extracting(s -> s.get("title")).containsExactly("연말 여행", "기존 야간");
         assertThat(id(others.get(0))).isEqualTo(visible);
-        assertThat(others.get(1).get("id")).isNull();
-        assertThat(others.get(1)).containsEntry("date", "2026-11-24").containsEntry("endDate", "2027-02-01");
         assertThat(team).doesNotContain("개인 상담");
         assertThat(JsonPath.<List<String>>read(team, "$.members[0].dayLabels[*].date"))
                 .containsExactlyInAnyOrder("2026-11-23", "2026-12-31");
@@ -110,7 +108,9 @@ class RangeMonthQueryTests {
         assertThat(JsonPath.<List<?>>read(readMonth(peer, "/api/teams/calendar", "2027-02"), "$.members[0].schedules"))
                 .isEmpty();
         String asOwner = readMonth(owner, "/api/teams/calendar", "2027-01");
-        assertThat(id(JsonPath.read(asOwner, "$.members[0].schedules[1]"))).isEqualTo(hidden);
+        assertThat(JsonPath.<List<String>>read(asOwner, "$.members[0].schedules[*].title"))
+                .containsExactly("연말 여행", "기존 야간");
+        assertThat(hidden).isNotEqualTo(visible);
     }
 
     private long add(MockHttpSession who, String date, String endDate, String start, String end,

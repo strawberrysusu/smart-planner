@@ -96,7 +96,7 @@ class SettingsReauthTests {
     void protectedRoutesRequireProofBeforeReadingOrChangingData() throws Exception {
         var session = account("reauth-routes@example.com");
         required(session, get(SETTINGS));
-        for (String field : List.of("nickname", "password", "situation", "use-type", "email-notify")) {
+        for (String field : List.of("nickname", "password", "situation", "email-notify")) {
             required(session, put(SETTINGS + "/" + field).content("{}"));
         }
         required(session, post(LABELS).content(LABEL));

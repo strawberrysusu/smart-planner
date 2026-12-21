@@ -44,7 +44,7 @@ public class SurveyController {
         User user = surveyService.complete(userId, situation, useType);
         if (user == null) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(new MessageResponse("이미 설문을 마쳤어요. 상황과 쓰는 방식은 메뉴 > 설정에서 바꿀 수 있어요."));
+                    .body(new MessageResponse("이미 설문을 마쳤어요. 상황은 메뉴 > 설정에서 바꿀 수 있어요."));
         }
         return ResponseEntity.ok(UserResponse.from(user));
     }

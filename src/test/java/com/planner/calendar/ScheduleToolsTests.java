@@ -95,13 +95,9 @@ class ScheduleToolsTests {
                 .andExpect(jsonPath("$.schedules[0].address").value("서울역"));
         assertThat(schedules.findById(id).orElseThrow().getRemindAt()).isNull();
         mvc.perform(get("/api/teams/calendar").session(mate).param("month", "2031-07"))
-                .andExpect(jsonPath("$.members[0].schedules[0].allDay").doesNotExist())
-                .andExpect(jsonPath("$.members[0].schedules[0].startTime").value("00:00"))
-                .andExpect(jsonPath("$.members[0].schedules[0].endTime").value("23:59"))
-                .andExpect(jsonPath("$.members[0].schedules[0].memoShared").value(false))
-                .andExpect(jsonPath("$.members[0].schedules[0].title").value("비공개 일정"))
-                .andExpect(jsonPath("$.members[0].schedules[0].memo").doesNotExist())
-                .andExpect(jsonPath("$.members[0].schedules[0].address").doesNotExist());
+                .andExpect(jsonPath("$.members[0].schedules").isEmpty());
+        mvc.perform(get("/api/teams/calendar").session(owner).param("month", "2031-07"))
+                .andExpect(jsonPath("$.members[0].schedules").isEmpty());
         mvc.perform(put("/api/schedules/range/" + id).session(owner).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("""
                                 {"date":"2031-07-10","endDate":"2031-07-10","startTime":"13:30","memoShared":false,"title":"회의",

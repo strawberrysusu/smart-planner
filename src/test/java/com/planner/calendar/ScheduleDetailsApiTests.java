@@ -87,8 +87,8 @@ class ScheduleDetailsApiTests {
         assertThat(teamView(teammate)).contains("owner-note");
         update.put("revision", 1); update.put("privateToMe", true);
         send(put(path), owner, update).andExpect(status().isOk());
-        assertThat(teamView(teammate)).contains("비공개 일정").doesNotContain("owner-note", "room-007", "https://meet.example.org/a?x=1", "teal", "\"title\":\"sync\"");
-        assertThat(teamView(owner)).contains("owner-note", "room-007");
+        assertThat(teamView(teammate)).doesNotContain("owner-note", "room-007", "https://meet.example.org/a?x=1", "teal", "\"title\":\"sync\"");
+        assertThat(teamView(owner)).doesNotContain("owner-note", "room-007", "https://meet.example.org/a?x=1", "teal", "\"title\":\"sync\"");
     }
 
     @Test void unsafeUrlsInvalidColorsAndOversizeFieldsAreRejected() throws Exception {
