@@ -50,10 +50,16 @@ function meetingLink(value?: string) {
 }
 
 function plainDescription(value: string) {
-  // 외부 HTML을 DOM에 넣지 않고 줄바꿈과 일반 텍스트만 옮긴다.
-  return value.replace(/<\/?[a-z][^<>]*>/gi, tag => /^<(br|\/p|\/div|\/li)\b/i.test(tag) ? '\n' : '')
+  const parts = value.split(/(<\/?[a-z][^<>]*>)/gi)
+  const text = parts.map((part, i) => {
+    if (i % 2 === 0) return part
+    return /^<(br|\/p|\/div|\/li)\b/i.test(part) ? '\n' : ''
+  }).join('')
+  // 태그 조각이 합쳐지거나 문자 참조가 풀려도 새 태그가 되지 않도록 한다.
+  return text
     .replace(/&nbsp;/gi, ' ').replace(/&quot;/gi, '"').replace(/&apos;|&#39;/gi, "'")
-    .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&').trim()
+    .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&amp;/gi, '&')
+    .replace(/<(?=[a-z/!?])/gi, '＜').trim()
 }
 
 function bounded(value: string, max: number) {

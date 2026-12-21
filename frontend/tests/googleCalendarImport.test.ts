@@ -52,6 +52,14 @@ test('시간 일정은 서울 시간으로 변환하고 메모는 일반 텍스�
   assert.equal(googleRow({ ...event, start: { dateTime: '2027-01-01T15:00:00' } }, ''), null)
 })
 
+test('메모의 태그 조각이나 인코딩된 태그가 결합돼도 실행 가능한 태그를 만들지 않는다', () => {
+  const description = '2 < 3 &amp; 7 > 4<br>앞<scr<b>ipt>예시</scr</b>ipt>뒤 &lt;img src=x&gt;'
+  const memo = googleRow({ ...whole, description }, '')!.memo!
+  assert.ok(memo.startsWith('2 < 3 & 7 > 4\n앞'))
+  assert.ok(memo.includes('예시'))
+  assert.doesNotMatch(memo, /<[a-z/!?]/i)
+})
+
 test('회의 링크는 안전한 HTTPS 영상 주소만 옮기고 지원하지 않는 옵션만 제외한다', () => {
   const bad = { ...whole, colorId: 'unknown', reminders: { useDefault: true, overrides: [{ method: 'popup', minutes: 5 }] } }
   for (const hangoutLink of ['http://meet.example.com', 'https://name@meet.example.com', 'https://meet.example.com/a b',
