@@ -1,3 +1,9 @@
+// 이 파일 한눈에 보기: translations/texts.ts
+// 화면에 직접 적은 글자의 번역표예요. 왼쪽 한국어가 찾는 이름이고, 오른쪽이 [영어, 일본어]예요.
+// 화면에서는 ../i18n.ts의 tr('한국어')로 찾아 써요. 한국어를 고치면 여기 왼쪽 글자도 똑같이 고쳐야 해요.
+// {0}, {1}은 값이 들어갈 자리예요. {0|day|days}처럼 적으면 영어 단수·복수를 골라 써요.
+// 갈래 이름은 그 글자가 처음 나오는 파일이에요. 여러 화면이 같은 글자를 쓰면 한 줄을 함께 써요.
+
 import type { Translation } from '../i18n.ts'
 
 export const TEXTS: Record<string, Translation> = {
@@ -1685,6 +1691,7 @@ export const TEXTS: Record<string, Translation> = {
     'There are no more occurrences. Choose a later end date.',
     '追加の回がありません。繰り返しの終了日を遅くしてください。',
   ],
+  // 파일 맨 위 표에 있던 문구
   '이미 연결된 계정이 있거나 사용 중인 Google 주소예요.': [
     'This account is already connected, or that Google address is in use.',
     'すでに連携されたアカウントがあるか、使用中のGoogleアドレスです。',
@@ -1765,6 +1772,7 @@ export const TEXTS: Record<string, Translation> = {
   '일간': ['Day', '日'],
   '월간': ['Month', '月'],
   'pentask — 캘린더 & 할 일': ['pentask — Calendar & tasks', 'pentask — カレンダー＆やること'],
+  // 손으로 이어 붙인 문장
   '{0} 추가 알림을 설정했어요.': ['Additional reminder set: {0}', '追加の通知を設定しました：{0}'],
   '{0} 추가 알림을 해제했어요.': ['Additional reminder removed: {0}', '追加の通知を解除しました：{0}'],
   'Google로 아직 가입하지 않았다면 {0}에서 가입 이메일과 다른 Google 계정도 연결할 수 있어요.': [

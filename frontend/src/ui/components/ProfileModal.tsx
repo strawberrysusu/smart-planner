@@ -1,3 +1,9 @@
+// 이 파일 한눈에 보기: ProfileModal.tsx
+// 윗줄의 프로필 버튼을 눌렀을 때 열리는 창이에요. 이름과 라벨을 보고 화면 설정을 바꿀 수 있어요.
+// 예를 들어 하루 기준량 조절 막대를 10에서 12로 옮기면 onChangeDailyCapacity가 12를 부모에게 전달해요.
+// PlannerApp.tsx는 같은 일정을 새 기준량으로 다시 계산하고 설정을 이 브라우저에 보관해요.
+// 계정 정보나 실제 라벨을 고치려면 아래의 '계정 설정'을 눌러 SettingsPage.tsx의 설정 창을 열어요.
+
 import React from 'react';
 import { ScheduleAccountHelp } from './ScheduleAccountHelp';
 import { RoulettePicture } from './RoulettePicture';
@@ -10,6 +16,8 @@ import {
 } from '../settingsStyles';
 import { tr } from '../../i18n';
 
+// Props에 부모로부터 받을 재료를 적어요. boolean은 켜짐/꺼짐 두 값, ?는 그 항목을 생략해도 된다는 뜻이에요.
+// on으로 시작하는 이름에는 버튼을 눌렀을 때 실행할 함수가 들어 있어요.
 interface ProfileModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -26,6 +34,9 @@ interface ProfileModalProps {
   onLogout?: () => void;
 }
 
+// 버튼마다 달라지는 정보만 배열에 모았어요. panel은 프로그램에서 구별하는 글자, label은 화면에 표시할 글자예요.
+// 아래의 map에서 이 목록으로 팀·목표·면접·추천 네 버튼을 한꺼번에 만들어요.
+// 계정 설정은 이 목록 위에 따로 두어 사용자 아이콘에서 가장 먼저 찾기 쉽게 해요.
 const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend'; label: string; icon: string; hint: string }[] = [
   { panel: 'team', label: '팀', icon: 'groups', hint: '팀 만들기·초대 코드·팀원 보기' },
   { panel: 'goals', label: '목표', icon: 'flag', hint: 'D-day 목표와 달성 체크' },
@@ -38,6 +49,7 @@ const CARD_TITLE = 'm-0 font-title text-title-md font-bold text-light-on-surface
 const CARD_HINT = 'font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant';
 const PREF_ICON = 'grid size-8 shrink-0 place-items-center rounded-full bg-light-surface-container text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant';
 
+// 중괄호로 받은 값들을 꺼내고 필요하면 기본값을 써요. 예를 들어 categories를 생략하면 빈 배열 []이 돼요.
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
   onClose,
@@ -53,6 +65,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
   onOpenSettings,
   onLogout,
 }) => {
+  // 닫혀 있을 때는 null을 반환해 아무것도 그리지 않아요. 창 안쪽은 클릭이 배경까지 전달되지 않게 막아요.
   if (!isOpen) return null;
 
   return (

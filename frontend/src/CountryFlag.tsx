@@ -1,3 +1,8 @@
+// 이 파일 한눈에 보기: CountryFlag.tsx
+// 설정의 언어·공휴일 목록에 붙는 국기 그림이에요.
+// 이모티콘(🇰🇷)은 Windows Chrome/Edge에서 'KR' 같은 글자로 보일 수 있어서 SVG로 그려요.
+// 국기 옆에 항상 나라/언어 이름이 있으므로 화면 읽기 프로그램에는 aria-hidden으로 숨겨요.
+
 import type { FlagCountry } from './settingsI18n'
 
 function CountryFlag({ country }: { country: FlagCountry }) {

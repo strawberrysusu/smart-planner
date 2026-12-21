@@ -1,3 +1,7 @@
+// 이 파일 한눈에 보기: i18n.test.ts
+// 설정에서 영어·일본어를 골랐을 때 화면 글자가 제대로 바뀌는지 확인해요.
+// 첫 검사는 src의 모든 파일에서 tr('…')을 찾아 번역표에 빠진 글자가 없는지 봐요.
+// 여기서 실패하면 안내에 나온 한국어를 src/translations/texts.ts에 ['영어', '일본어']와 함께 더해 주세요.
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -23,6 +27,7 @@ const source = join(import.meta.dirname, '..', 'src')
 function texts(): { file: string; text: string }[] {
   const files = readdirSync(source, { recursive: true, encoding: 'utf8' }).filter(name => /\.tsx?$/.test(name))
   return files.flatMap(file => {
+    // 설명 줄에 예로 적은 tr('…')은 빼고 실제 코드만 봐요.
     const code = readFileSync(join(source, file), 'utf8').replace(/^\s*\/\/.*$/gm, '')
     return [...code.matchAll(/\btr(?:Rich)?\(\s*'((?:[^'\\]|\\.)*)'/g)]
       .map(([, raw]) => ({ file, text: raw.replace(/\\n/g, '\n').replace(/\\(.)/g, '$1') }))

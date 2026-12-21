@@ -1,3 +1,16 @@
+// 이 파일 한눈에 보기: SidebarContent.tsx
+// 달력이나 할 일 왼쪽의 메뉴 안쪽을 만들어요. 작은 화면의 메뉴 버튼을 눌러도 같은 파일이 쓰여요.
+// 바깥쪽 메뉴를 접고 펼치는 일은 PlannerApp.tsx가 맡고, 여기는 그 안의 버튼과 미니 달력 등을 구성해요.
+//
+// [작은 달력으로 일정을 찾는 과정]
+// ① 옆 메뉴에서 다음 달 화살표를 눌러요. shiftMiniMonth가 작은 달력의 기준 달만 바꿔요.
+// ② 15일을 눌러요. onSelectDate에 '2026-12-15'처럼 날짜를 넘겨 부모가 큰 달력도 바꾸게 해요.
+// ③ 그 달이 새로 필요하면 부모가 서버에서 한 달 치 자료를 다시 읽어요. 아래 컴포넌트에서는 날짜와 버튼만 처리해요.
+// ④ 라벨을 껐다 켜 보세요. 아래의 onToggleCalendar → PlannerApp의 handleToggleCalendar → filteredEvents로 이어져요.
+//
+// 처음에는 return 아래에서 화면에 쓰인 '내 달력' 같은 글자를 찾고 가까운 onClick을 따라가 보세요.
+// onClick={() => ...} 안의 함수는 화면을 그릴 때 준비했다가 실제 버튼을 눌렀을 때 실행해요.
+
 import React, { useMemo } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
 import { VIEW_LABELS } from '../data/calendarViews';
@@ -29,10 +42,13 @@ interface SidebarOptionsProps {
   onToggleHolidays: () => void;
   showCalendarList?: boolean;
   onToggleCalendarList?: () => void;
+  /** D-DAY 배지와 마감 임박 요약을 숨길지 (마감일 날짜 글자는 남겨요) */
   hideDDay?: boolean;
+  // 이름 뒤 ?가 있으면 생략해도 돼요. 예를 들어 고정된 메뉴에는 덮어 쓴 메뉴를 닫을 onCloseDrawer가 필요 없어요.
   categories?: CalendarCategoryConfig[];
   members?: MemberConfig[];
   calendarScope?: 'personal' | 'team';
+  /** 팀 달력: 내 일정 / 팀원 일정을 따로 켜고 끈다 */
   showMyEvents?: boolean;
   showTeamEvents?: boolean;
   myEventCount?: number;
@@ -118,6 +134,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
 
   return (
     <div className="planner-sidebar-content flex flex-col gap-gutter-md h-full min-h-0">
+      {/* 좁은 화면을 덮어 펼친 메뉴(isDrawer)에서만 로고와 닫기 단추를 넣어요. */}
       {isDrawer && (
         <div className="flex items-center justify-between">
           <PentaskHomeButton inDrawer activeSection={activeSection} onClick={onHome} />
@@ -420,6 +437,7 @@ export function SidebarOptions({
               </button>
             </section>
 
+            {/* 목록마다 한 줄씩 만들어요. 할 일의 listId가 목록의 id와 같은 항목만 해당 목록에 들어가요. */}
             <section aria-label={tr('할 일 목록')} className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
               <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface px-1">
                 {tr('목록 ({0})', taskLists.length)}
@@ -427,11 +445,14 @@ export function SidebarOptions({
               <div className="flex flex-col gap-1.5">
                 {taskLists.map((list) => {
                   const listTasks = tasks.filter((t) => t.listId === list.id);
+                  // 진행률에는 보관한 '지난 마감'을 빼고, 다 한 일은 보관했어도 넣어요.
                   const countedTasks = listTasks.filter((t) => !isArchived(t) || t.completed);
                   const done = countedTasks.filter((t) => t.completed).length;
                   const total = countedTasks.length;
+                  // 3개 중 2개 완료라면 2 ÷ 3 × 100을 반올림해 67%예요. 0개라면 나눗셈을 시도하지 않고 0%로 둬요.
                   const pct = total === 0 ? 0 : Math.round((done / total) * 100);
                   const active = activeListFilter === list.id;
+                  // 이 목록에서 가장 가까운 마감일과 그 할 일. 보관한 일은 빼고, 마감이 없으면 undefined예요.
                   const nextDue = listTasks
                     .filter((t) => !t.completed && t.dueDate && !isArchived(t))
                     .map((t) => t.dueDate as string)
@@ -496,6 +517,7 @@ export function SidebarOptions({
               </div>
             </section>
 
+            {/* 위에서 구한 전체 통계를 재사용해요. 끝낸 것과 남은 것을 나누고 남은 일의 양수 스푼만 더했어요. */}
             <article className="mt-auto p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-gutter-sm">
               <header className="flex items-center gap-gutter-sm">
                 <span

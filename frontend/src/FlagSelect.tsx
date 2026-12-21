@@ -1,3 +1,8 @@
+// 이 파일 한눈에 보기: FlagSelect.tsx
+// 국기 그림이 들어가는 드롭다운이에요. <select>의 항목에는 그림을 넣을 수 없어서
+// 버튼과 목록을 직접 만들었어요 (main 브랜치의 언어 선택 칸과 같은 방식).
+// 마우스 없이도 열고 고를 수 있게 화살표·Home·End·Enter·Escape 키를 받아요.
+
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import CountryFlag from './CountryFlag'
 import type { FlagChoice } from './settingsI18n'
@@ -5,6 +10,7 @@ import type { FlagChoice } from './settingsI18n'
 type Props<T extends string> = {
   id: string
   label: string
+  // PreferenceRow가 그리는 이름표의 id. 있으면 그 글자를 combobox의 이름으로 이어요.
   labelId?: string
   value: T
   options: FlagChoice<T>[]
@@ -33,6 +39,7 @@ function FlagSelect<T extends string>({ id, label, labelId, value, options, onCh
     if (next !== undefined) onChange(next.value)
   }
 
+  // 목록 바깥을 누르면 닫아요. 목록 안을 누르는 순간에는 닫히지 않아요.
   useEffect(() => {
     if (!open) return
     function closeOnOutside(event: PointerEvent) {

@@ -1,3 +1,14 @@
+// 이 파일 한눈에 보기: TopBar.tsx
+// 화면 위쪽의 'Today', 앞뒤 화살표, 보기 방식, 검색, 알림, 프로필 등을 모아 놓은 곳이에요.
+// 예를 들어 월간 달력에서 오른쪽 화살표를 누르면 이 파일의 onNext를 거쳐 PlannerApp.tsx의 handleNext가 실행돼요.
+// 부모가 선택일을 한 달 옮기면 바뀐 selectedDate가 다시 이곳에 전달되고 위에 표시할 연월도 바뀌어요.
+// 화살표는 같은 자리라도 일간·주간에서는 이동하는 날짜 수가 달라져요.
+//
+// [먼저 구별할 것]
+// activeSection은 달력과 할 일 중 어디인지, viewMode는 달력 안의 일간·주간·월간·목록 중 무엇인지 나타내요.
+// 부모가 이 값들을 기억해요. 보기 메뉴와 에너지 설명이 펼쳐져 있는지는 여기서 따로 기억해요.
+// 함수 안 return 아래에서 보고 싶은 버튼 글자를 찾은 뒤 가까운 onClick을 따라가면 좋아요.
+
 import { DropPicture } from './DropPicture';
 import React, { useEffect, useRef, useState } from 'react';
 import { VIEW_LABELS } from '../data/calendarViews';
@@ -9,6 +20,8 @@ import { MonthNavigation } from './MonthNavigation';
 import { PentaskHomeButton } from './PentaskLogo';
 import { tr } from '../../i18n';
 
+// 부모와 주고받는 항목의 모양이에요. on...은 동작을 맡길 함수예요. () => void는 값을 넘기지 않고 호출해요.
+// (section: AppSection) => void에는 달력 또는 할 일 중 고른 값을 함께 넘겨야 해요.
 interface TopBarProps {
   activeSection: AppSection;
   onChangeSection: (section: AppSection) => void;
@@ -19,6 +32,8 @@ interface TopBarProps {
   mobileDrawerOpen: boolean;
   mobileCalendar?: { showHolidays: boolean; dateMenu?: React.ReactNode };
   featurePanelOpen?: boolean;
+  // 위쪽 왼쪽의 세 줄 메뉴 버튼이에요. 넓은 화면에서는 왼쪽 메뉴를 접고 펼치며,
+  // 좁은 화면에서는 달력을 덮는 메뉴를 엽니다. 두 경우 모두 같은 버튼을 써요.
   menuButton: React.Ref<HTMLButtonElement>;
   onToggleMenu: () => void;
   menuLabel: string;
@@ -29,6 +44,8 @@ interface TopBarProps {
   onJumpDate: (iso: string) => void;
   onPrev: () => void;
   onNext: () => void;
+  // 이름이 weekly로 시작하는 숫자는 한 주에 대한 값이에요. ../utils/calendarUtils.ts의 calculateWeekSpoons에서
+  // 계산한 결과를 부모가 전달해요. 여기서는 받아 둔 수치를 글자와 막대로 바꿔요.
   weeklyTotalLoad: number;
   weeklyTotalDrain: number;
   weeklyTotalRecovery: number;
@@ -43,6 +60,8 @@ interface TopBarProps {
   isDark: boolean;
   onToggleTheme: () => void;
   onOpenProfile: () => void;
+  // 팀원 번호로 표시 상태를 찾는 표와 프로필 한 글자, App.tsx가 준비한 알림 종 등을 받아요.
+  // ReactNode는 글자나 다른 컴포넌트처럼 화면 안에 넣을 수 있는 값이에요.
   activeMembers: Record<MemberId, boolean>;
   onToggleMember: (memberId: MemberId) => void;
   members?: MemberConfig[];
@@ -54,6 +73,7 @@ interface TopBarProps {
   spoonPopupSlot?: (close: () => void) => React.ReactNode;
 }
 
+// 상단 한 줄을 그리는 함수예요. {} 안에서 필요한 값들을 이름별로 꺼내고, 생략할 수 있는 값에는 기본값도 둬요.
 export const TopBar: React.FC<TopBarProps> = ({
   activeSection,
   onChangeSection,
@@ -91,14 +111,18 @@ export const TopBar: React.FC<TopBarProps> = ({
   notificationSlot,
   spoonPopupSlot,
 }) => {
+  // useState가 돌려준 첫 번째 값은 현재 열림 상태, 두 번째는 그 상태를 바꿔 다음 화면을 그리게 할 함수예요.
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
   const [spoonMenuOpen, setSpoonMenuOpen] = useState(false);
+  // useRef로 두 메뉴의 실제 화면 요소를 가리켜요. 나중에 클릭한 곳이 메뉴 내부인지 판단하는 기준이에요.
   const viewMenuRef = useRef<HTMLDivElement | null>(null);
   const spoonMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileSpoonMenuRef = useRef<HTMLDivElement | null>(null);
 
+  // useEffect는 화면이 바뀐 뒤에 할 일을 등록해요. 둘 다 닫혀 있으면 마우스나 키보드를 감시할 필요가 없어요.
   useEffect(() => {
     if (!viewMenuOpen && !spoonMenuOpen) return;
+    // contains는 클릭한 곳(e.target)이 메뉴 안인지 확인해요. 앞의 !는 결과를 뒤집으므로 바깥을 누를 때 닫아요.
     const handleClickOutside = (e: MouseEvent) => {
       if (viewMenuOpen && viewMenuRef.current && !viewMenuRef.current.contains(e.target as Node)) {
         setViewMenuOpen(false);
@@ -108,12 +132,14 @@ export const TopBar: React.FC<TopBarProps> = ({
         setSpoonMenuOpen(false);
       }
     };
+    // Escape를 누르면 두 열림 상태를 모두 false로 돌려요.
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setViewMenuOpen(false);
         setSpoonMenuOpen(false);
       }
     };
+    // 열릴 때 감시를 붙여요. 아래 정리 함수가 상태가 바뀌거나 화면이 없어질 때 전에 붙인 감시를 떼어 중복 실행을 막아요.
     document.addEventListener('mousedown', handleClickOutside);
     window.addEventListener('keydown', handleEscape);
     return () => {
@@ -122,6 +148,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [viewMenuOpen, spoonMenuOpen]);
 
+  // 스푼 숫자는 소수 첫째 자리까지 표현해요. 이름 그림은 가상 항목을 뺀 사람만 나열해요.
   const formattedLoad = formatSpoonCount(weeklyTotalLoad);
   const headerHumanMembers = members.filter((m) => !m.isVirtual);
 
@@ -294,6 +321,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
         </div>
 
+        {/* 두 버튼 아래에 둔 배경을 선택한 탭 쪽으로 움직여요. 실제 전환은 onChangeSection이 부모에게 요청해요. */}
         <div
           role="group"
           aria-label={tr('캘린더 및 할 일 전환')}
@@ -445,6 +473,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </div>
         )}
 
+        {/* 밝은 화면과 어두운 화면을 바꿔요. aria-label은 버튼을 누른 뒤 전환할 쪽을 읽어 줘요. */}
         <button
           type="button"
           onClick={onToggleTheme}

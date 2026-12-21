@@ -1,3 +1,17 @@
+// 이 파일 한눈에 보기: CalendarTools.tsx
+// [무엇이 보이나요]
+// 현재 달력(PlannerApp)의 "일정 도구" 창이에요. 위에는 다섯 도구와 대상 일정 선택 칸이 있고
+// 아래에는 고른 도구 한 가지만 보여요. 예전 CalendarPage 와 별도로 현재 화면에서 직접 열어요.
+//
+// [버튼에서 서버까지]
+// 예를 들어 내 달력에서 저장한 일정을 선택해 창을 열면 "반복 일정"으로 시작해요.
+// 여기서는 도구를 고르고, 실제 서버 요청은 아래 RepeatPanel 같은 각 화면 조각이 맡아요.
+// 저장이 끝나면 onChanged 로 바깥 달력에 새로 읽으라고 알려요.
+//
+// [낱말 풀이]
+// React 는 값을 바탕으로 화면을 만드는 도구예요. 컴포넌트는 이 창처럼 다시 쓸 수 있는 화면 조각이고
+// props 는 바깥에서 건네준 값과 동작, state 는 창 안에서 고르고 기억한 값이에요.
+
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { RefObject } from 'react'
@@ -5,6 +19,8 @@ import type { Schedule } from '../types'
 import './calendarTools.css'
 import { tr } from '../i18n'
 
+// lazy 는 해당 탭을 처음 그릴 때 코드를 불러와요. 예를 들어 휴지통을 열기 전에는 TrashPanel 을 미리 받을 필요가 없어요.
+// .then 안에서 받은 모듈의 화면 조각을 React 가 찾는 default 라는 이름에 맞춰 줘요.
 const panels = {
   repeat: lazy(() => import('./RepeatPanel').then(m => ({ default: m.RepeatPanel }))),
   google: lazy(() => import('./GoogleImport').then(m => ({ default: m.GoogleImport }))),
@@ -27,8 +43,10 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, anchor
   const panel = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
   useEffect(() => { closeRef.current = onClose })
+  // 일정 번호가 있으면 반복 탭, 없으면 팀 약속 탭으로 열어요. 탭과 선택한 일정은 별도로 기억해요.
   const [tool, setTool] = useState<Tool>(initialId ? 'repeat' : 'team')
   const [picked, setPicked] = useState<number | null>(initialId)
+  // 새 목록에 선택한 일정이 남아 있는지 some 으로 확인해요. 삭제 등으로 사라졌다면 null(선택 없음)로 넘겨요.
   const scheduleId = schedules.some(s => s.id === picked) ? picked : null
 
   useLayoutEffect(() => {

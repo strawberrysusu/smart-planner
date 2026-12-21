@@ -28,12 +28,16 @@ import jakarta.mail.util.ByteArrayDataSource;
 @Component
 public class ReminderMailer {
 
+    // 메일 보내는 객체. 메일 서버 설정이 없으면 만들어지지 않으므로 "있으면 꺼내 쓰는" 상자(ObjectProvider)로 받는다.
+    // 이렇게 하면 메일 설정이 없어도 서버가 켜진다
     private final ObjectProvider<JavaMailSender> mailSender;
     private static final Logger log = LoggerFactory.getLogger(ReminderMailer.class);
     private static final int OUTBOX_LIMIT = 50;
     public static final String ICON_CID = "pentask-icon";
     private static final byte[] ICON_PNG = loadIcon();
+    // 메일을 보내도록 켜 두었는지 (planner.mail.enabled 설정값)
     private final boolean enabled;
+    // 보내는 사람 주소. 따로 적지 않으면 메일 계정(spring.mail.username)을 쓴다
     private final String from;
     private final boolean outboxEnabled;
     private final ArrayDeque<OutboxMail> outbox = new ArrayDeque<>();
@@ -49,6 +53,10 @@ public class ReminderMailer {
         }
     }
 
+    // 스프링이 알아서 부르는 생성자예요.
+    // @Value("${이름:기본값}") 은 "설정 파일에서 이 이름의 값을 찾아 넣고, 없으면 콜론 뒤의 기본값을 써라"예요.
+    // - planner.mail.enabled 가 없으면 false (메일을 보내지 않음)
+    // - planner.mail.from 이 없으면 spring.mail.username 을, 그것도 없으면 빈 글자를 써요.
     public ReminderMailer(ObjectProvider<JavaMailSender> mailSender,
             @Value("${planner.mail.enabled:false}") boolean enabled,
             @Value("${planner.mail.from:${spring.mail.username:}}") String from) {
@@ -60,6 +68,7 @@ public class ReminderMailer {
             @Value("${planner.mail.enabled:false}") boolean enabled,
             @Value("${planner.mail.from:${spring.mail.username:}}") String from,
             @Value("${planner.mail.outbox.enabled:false}") boolean outboxEnabled) {
+        // 받은 세 가지를 위의 칸에 그대로 보관해요.
         this.mailSender = mailSender;
         this.enabled = enabled;
         this.from = from;
@@ -107,14 +116,24 @@ public class ReminderMailer {
         return enabled;
     }
 
+    // 지금 서버가 메일을 보낼 수 있는 상태인지
+    //
+    // [하는 일] 설정이 켜져 있고(enabled), 메일 보내는 도구가 실제로 있을 때만 true 를 돌려줘요.
+    // (문법) && 는 "그리고"예요. 양쪽이 모두 맞아야 전체가 맞아요.
+    // getIfAvailable() 은 상자 안에 도구가 있으면 꺼내 주고, 없으면 null 을 줘요.
     public boolean isAvailable() {
         return enabled && usableSender() != null;
     }
 
+    // 메일 한 통을 보낸다. 보낼 수 없는 상태면 아무것도 하지 않는다.
+    // 메일 서버가 거절하거나 연결이 안 되면 MailException 이 난다 (부르는 쪽에서 잡는다)
+    //
+    // [받는 것] to = 받는 사람 이메일 주소, text = 알림 문장 (예: "일정 알림 · 12월 9일 14:00 치과")
     public void send(String to, String text) {
         send(to, "[스마트 플래너] 일정 알림", text);
     }
 
+    // 제목을 골라 메일 한 통을 보낸다. 할 일 마감 알림처럼 일정이 아닌 알림은 다른 제목을 쓴다
     public void send(String to, String subject, String text) {
         deliverLogged(to, subject, text + "\n\n스마트 플래너에서 이메일 알림을 켠 분께 보내는 메일입니다."
                 + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.", "reminder", null, true);
@@ -263,13 +282,19 @@ public class ReminderMailer {
         if ((requireEnabled && !enabled) || sender == null) {
             return false;
         }
+        // 3단계. 빈 메일 한 통을 만들어요.
         SimpleMailMessage message = new SimpleMailMessage();
+        // 보내는 사람 주소가 있을 때만 적어요. 비어 있으면 메일 서버 쪽 기본 주소가 쓰여요.
         if (!from.isBlank()) {
             message.setFrom(from);
         }
+        // 받는 사람과 제목을 적어요.
+        // 받는 사람 주소를 적어요.
         message.setTo(to);
+        // 제목은 알림 종류에 맞춰 적어요.
         message.setSubject(subject);
         message.setText(text);
+        // 4단계. 메일을 실제로 보내요. 메일 서버가 거절하면 여기서 MailException 이 나요.
         sender.send(message);
         return true;
     }

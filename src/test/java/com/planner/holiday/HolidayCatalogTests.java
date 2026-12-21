@@ -1,3 +1,6 @@
+// 이 파일 한눈에 보기: HolidayCatalogTests.java
+// 나라별 공휴일 계산이 알려진 날짜와 이름을 정확히 돌려주는지 확인해요.
+// 특히 음력·대체공휴일(한국), 춘분·추분·대체휴일(일본), 주말 observed(미국)를 확인해요.
 package com.planner.holiday;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -9,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 class HolidayCatalogTests {
 
+    // 설정 파일 없이 기본 나라(한국)를 쓰는 공휴일 담당을 만들어요.
     private final HolidayCatalog catalog = new HolidayCatalog("KR");
 
     @Test
@@ -68,6 +72,7 @@ class HolidayCatalogTests {
     void 일본은_일요일과_겹친_공휴일을_다음_평일로_옮긴다() {
         Map<LocalDate, String> holidays = catalog.between(HolidayCountry.JP, 2027, 2027);
 
+        // 2027-03-21(일)은 춘분의 날이라 03-22(월)이 대체휴일이에요.
         assertThat(holidays)
                 .containsEntry(LocalDate.of(2027, 3, 21), "春分の日")
                 .containsEntry(LocalDate.of(2027, 3, 22), "振替休日");
@@ -93,6 +98,8 @@ class HolidayCatalogTests {
     void 미국은_해가_바뀌는_신정_대체일도_앞뒤_해에_맞춰_넣는다() {
         Map<LocalDate, String> holidays = catalog.between(HolidayCountry.US, 2027, 2027);
 
+        // 2027-12-31(금)은 2028-01-01(토) 신정의 observed 날이에요.
+        // 2027-06-19(토)은 06-18(금), 2027-07-04(일)은 07-05(월), 2027-12-25(토)은 12-24(금)이 observed 예요.
         assertThat(holidays)
                 .containsEntry(LocalDate.of(2027, 6, 18), "Juneteenth National Independence Day (observed)")
                 .containsEntry(LocalDate.of(2027, 7, 5), "Independence Day (observed)")

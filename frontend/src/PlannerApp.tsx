@@ -1,3 +1,24 @@
+// 이 파일 한눈에 보기: PlannerApp.tsx
+// 로그인 뒤 보이는 달력의 중심이에요. App.tsx가 로그인한 회원을 알려 주면, 여기서 필요한 달의
+// 정보를 받아 작은 화면 조각(컴포넌트)들에 나눠 줘요. 자식 컴포넌트가 알려 준 클릭·입력도 여기서 처리해요.
+//
+// [첫 실습으로 일정 하나가 왕복하는 길을 따라가 봐요]
+// 예를 들어 12월 12일에 '치과 예약'을 추가하는 상황이에요. 아래 이름을 Ctrl+F 또는 ⌘F로 찾아보세요.
+// ① openCreateModal이 날짜와 시각을 정하고 입력 창을 열어요. 창의 모양은 ui/components/EventModal.tsx에 있어요.
+// ② 그 창에서 '일정 추가'를 누르면 handleSubmit이 입력을 확인하고 onSave를 불러요.
+//    이 파일 맨 아래의 <EventModal ... onSave={handleSaveEvent} />가 두 함수 사이의 연결점이에요.
+// ③ handleSaveEvent가 api.ts에 POST /api/schedules/range 요청을 맡겨요. POST는 새 데이터를 보낼 때 쓰는 방식이에요.
+// ④ 자바 쪽의 calendar/CalendarController.java가 입력을 확인하고 CalendarService가 저장을 처리해요.
+// ⑤ 성공하면 reloadAfterChange가 달력을 다시 읽도록 신호를 보내요. GET /api/calendar로 받은 일정이 personal에 들어와요.
+// ⑥ makeEvent가 일정에 색·아이콘을 붙이고, filteredEvents를 거쳐 MonthView가 날짜 칸에 제목을 그려요.
+// 처음에는 저장과 다시 읽기 두 군데만 찾아도 좋아요. 저장 실패 때 왜 창을 그대로 두는지도 아래에서 확인해 보세요.
+//
+// [읽는 순서]
+// 파일 앞부분에서 저장값과 화면의 현재 상태를 준비해요. 가운데는 조회·계산·버튼을 눌렀을 때 할 일이에요.
+// 마지막 return 아래는 화면 배치예요. 태그 사이에 {selectedDate}처럼 중괄호를 쓰면 자바스크립트 값을 넣을 수 있어요.
+// 이렇게 화면 생김새와 자바스크립트를 함께 적는 문법을 JSX라고 해요. .tsx 파일은 값의 종류를 검사하는
+// TypeScript까지 같이 써요. 화면을 조립하고 값이 바뀔 때 다시 그리는 일은 React가 맡아요.
+
 import { PhotoContext, photoStore } from './calendarPhoto'
 import { cancelRewardSettingsJump, requestRewardSettingsJump } from './rewardSettingsJump'
 import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -54,6 +75,9 @@ import { tr, trPreset } from './i18n'
 
 type CalendarScope = 'personal' | 'team'
 
+// Props는 App.tsx에서 넘겨받는 값의 약속이에요. () => void는 '입력 없이 부르고 결과값을 쓰지 않는 함수'예요.
+// Pick은 회원 정보 중 지정한 칸만 고르고 Partial은 그중 일부만 넘길 수 있게 해요. 닉네임만 고칠 때 유용해요.
+// notificationSlot에는 부모가 이미 준비한 알림 화면을 넣을 수 있어요.
 type Props = {
   me: User
   onLogout: () => void
@@ -61,6 +85,7 @@ type Props = {
   notificationSlot?: (fallback: TaskAlerts) => ReactNode
 }
 
+// 계정이 바뀌면 key도 바뀌어서 전에 열어 둔 입력 칸과 메모리 속 열쇠를 재사용하지 않아요.
 function PlannerApp(props: Props) {
   return <LoadPlanner key={props.me.id} {...props} />
 }
@@ -81,6 +106,7 @@ function LoadPlanner(props: Props) {
         const opened = await openPlannerStore(userId, result.data, localStorage)
         if (!cancelled) setStore(opened)
       } catch {
+        // 저장소가 막혔거나 암호문이 손상돼도 서버의 일정은 계속 쓸 수 있어요.
         if (!cancelled) setStore(null)
       }
     }
@@ -152,6 +178,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     else openSearch()
   }
 
+  // 검색어를 칠 때마다 주소를 기록으로 쌓지 않고 현재 기록만 바꿔요.
   const updateSearchQuery = (query: string) => {
     if (searchOpen) navigate({ search: query }, 'replace')
   }
@@ -163,6 +190,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const drawerOpen = !canPinSidebar && panel === 'drawer'
   const sidebarPinned = canPinSidebar && desktopSidebarOpen
   const sidebarExpanded = canPinSidebar ? desktopSidebarOpen : drawerOpen
+  // 세 줄 메뉴 버튼의 이름이에요. 넓은 화면은 레일을 접고 펴며, 좁은 화면은 덮는 메뉴를 열어요.
   const menuLabel = canPinSidebar
     ? (desktopSidebarOpen ? tr('사이드바 접기') : tr('사이드바 펼치기'))
     : (drawerOpen ? tr('메뉴 닫기') : tr('메뉴 열기'))
@@ -220,6 +248,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     handleToggleCalendar, handleToggleMember, handleResetMembers,
   } = useCalendarFilters()
 
+  // '2026-12-12' 중 앞 일곱 글자인 '2026-12'를 뽑아요. 같은 달 안에서 날짜만 바꿀 때는 월 값이 같아요.
   const month = selectedDate.slice(0, 7)
   const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
   const gridDates = useMemo(() => {
@@ -268,12 +297,15 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openPanel, closePanel, showSavedEvent,
   })
 
+  // 안내가 있는 동안 2,800밀리초 후 지울 예약을 해요. 새 안내로 바뀌면 이전 예약을 취소해 새 글이 일찍 사라지지 않게 해요.
   useEffect(() => {
     if (!toastMessage) return
     const timer = window.setTimeout(() => setToastMessage(null), 2800)
     return () => window.clearTimeout(timer)
   }, [toastMessage])
 
+  // 화면을 넓히거나 넓은 상태에서 예전 모바일 기록을 열어도 숨은 창이 본문을 막지 않게 해요.
+  // 창 크기가 바뀐 것만으로 브라우저가 이전 페이지로 이동하지 않도록 현재 기록만 고쳐요.
   const discardHiddenPanel = useEffectEvent(() => {
     if ((panel === 'drawer' && canPinSidebar) || (panel === 'inspector' && isDesktop)) {
       closePanel(panel, 'replace')
@@ -281,10 +313,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   })
   useLayoutEffect(() => { discardHiddenPanel() }, [panel, canPinSidebar, isDesktop])
 
+  // 화면을 그리기 직전에 초점을 옮겨요. 첫 화면에서는 옮기지 않고, 다른 창을 열었다면 그 창에 맡겨요.
   useLayoutEffect(() => {
     if (drawerOpen && !wasDrawerOpen.current) {
       drawerCloseButton.current?.focus()
     } else if (!drawerOpen && wasDrawerOpen.current && !eventModalOpen && !taskModalOpen && !searchOpen && !featurePanel) {
+      // 메뉴를 연 뒤 기기를 돌렸을 수도 있어요. 지금 보이는 버튼으로 돌아가요.
       menuButton.current?.focus()
     }
     wasDrawerOpen.current = drawerOpen
@@ -298,6 +332,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     else menuButton.current?.focus()
   }, [featurePanel])
 
+  // 키보드 입력을 듣고 Ctrl+K나 ⌘K로 검색을 열고 닫아요. preventDefault는 브라우저 기본 동작을 막아요.
+  // 일정 도구가 열렸을 때는 그 창에 입력을 맡겨요. 이 화면이 사라질 때 키 감시도 해제해요.
   const handleShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return
     if (featurePanel || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
@@ -329,6 +365,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }, [searchOpen, isDesktop, rightPanelOpen, selectedEventId, selectedEvent, eventModalOpen, taskModalOpen])
 
+  // 달력에서 할 일로 바꾸면 이전에 보던 일정 선택을 풀어요. 위쪽 주 메뉴라서 주소도 /task/ 로 바꿔요.
   const handleChangeSection = (section: AppSection) => {
     navigate({ section })
     if (section === 'tasks') setSelectedEventId(null)
@@ -367,6 +404,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
   }
 
+  // 할 일에서는 보던 달력으로만 전환해요. 달력에서는 앱을 다시 열어 한국 시간 오늘의 개인 월간 보기로 돌아가요.
   const handleHome = () => {
     if (activeSection === 'tasks') {
       handleChangeSection('calendar')
@@ -404,6 +442,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setToastMessage(tr('1900년부터 2999년까지 이동할 수 있어요.'))
       return
     }
+    // 위쪽 주 메뉴(오늘·이전·다음·날짜 이동)라서 주소에도 선택 날짜를 남겨요.
     navigate({ date: iso })
     setSelectedEventId(null)
     if (!isDesktop) closePanel('inspector')
@@ -418,6 +457,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const [calendarSwipe] = useState(createCalendarSwipe)
 
+  // 버튼 이름과 동작이 같은 기준을 써야 태블릿에서 닫힌 메뉴를 '접기'로 잘못 읽지 않아요.
   const handleToggleSidebar = () => {
     if (canPinSidebar) setDesktopSidebarOpen((prev) => !prev)
     else if (drawerOpen) closePanel('drawer')
@@ -434,6 +474,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     void Promise.resolve().then(handlePlannerAction)
   }, [])
 
+  // 월간·주간에 잘려 보인 구간이 아니라 서버에서 받은 개인 일정 한 건을 사용해요.
+  // 다른 계정이나 팀 화면, 다시 읽으면서 바뀐 일정에 작업하지 않도록 번호와 판을 다시 확인해요.
   const canOpenMenu = scope === 'personal' && activeSection === 'calendar' && !busy && !eventModalOpen
     && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !settingsOpen && !drawerOpen
   const openEventMenu: OpenEventMenu = (item, x, y, trigger) => {
@@ -449,6 +491,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const popupEvent = eventPopup && canOpenMenu && personal?.schedules.some(s =>
     's-' + s.id === eventPopup.id && s.revision === eventPopup.revision)
     ? filteredEvents.find(item => item.id === eventPopup.id) : undefined
+  // 필터나 원본이 바뀐 뒤 다시 돌아와도 예전 메뉴를 되살리지 않아요.
   const closeEventPopup = () => closeOverlay()
   const dismissStalePopup = useEffectEvent(closeEventPopup)
   useLayoutEffect(() => {
@@ -462,6 +505,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return
     }
     if (action === 'copyText') {
+      // 브라우저가 클립보드를 막으면 복사됐다고 표시하지 않고 직접 선택할 수 있게 해요.
       const pending: EventPopup = { ...eventPopup, mode: 'copying' }
       setEventPopup(pending)
       const copied = await copyEventText(eventText(popupEvent))
@@ -481,6 +525,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     })
   }
 
+  // 할 일을 어디에 담을지 정해요. 지정된 목록 → 현재 보고 있는 실제 목록 → 첫 목록 순으로 고르고 '전체'와 '중요'는 건너뛰어요.
   const openCreateTaskModal = (listId?: string, defaultTitle = '') => {
     if (tasksReady && missingTaskStore) {
       setToastMessage(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
@@ -495,11 +540,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openPanel('task')
   }
 
+  // 이미 있는 할 일과 그 목록을 넘기면 같은 TaskModal이 수정 창으로 열려요.
   const openEditTaskModal = (task: TaskItem) => {
     beginEditTask(task)
     openPanel('task')
   }
 
+  // 일정이 없으면 선택만 해제해요. 있으면 누른 날을 우선하고, 그 정보가 없다면 현재 날짜에 걸쳐 있는지 확인해요.
+  // 예를 들어 11~13일 여행의 12일 칸을 눌렀을 때 11일로 갑자기 옮겨 가지 않게 해요.
   const handleSelectEventAndFocus = (ev: CalendarEvent | null, visibleDate?: string) => {
     if (!ev) {
       setSelectedEventId(null)
@@ -510,7 +558,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openInspector()
   }
 
+  // 일정을 골랐을 때 분류·라벨을 켜고 상세를 열어요. syncUrl은 검색 결과처럼 위쪽 주 메뉴에서 왔을 때만 참이에요.
   const focusCalendarEvent = (event: CalendarEvent, visibleDate: string, syncUrl: boolean) => {
+    // 검색 결과는 할 일 화면에서 열렸을 수도 있으므로 달력 화면으로 돌아오고 검색도 함께 닫아요.
     navigate(syncUrl
       ? { section: 'calendar', date: visibleDate, search: null }
       : { date: visibleDate }, 'push', syncUrl)
@@ -524,15 +574,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openInspector()
   }
 
+  // 검색한 일정이 보이도록 달력으로 돌아와 날짜를 선택해요. 검색은 위쪽 주 메뉴라서 결과 날짜를 주소에도 남겨요.
+  // 뒤로 가기로 찾기 전 화면에 돌아갈 수 있어요.
   const handleSelectSearchResult = (event: CalendarEvent, visibleDate = event.date) => {
     searchToInspector.current = true
     focusCalendarEvent(event, visibleDate, true)
   }
 
+  // 사이드 메뉴에서 일정을 골랐을 때는 날짜만 화면에서 바꾸고 주소는 그대로 둬요.
   const handleSelectSidebarEvent = (event: CalendarEvent) => {
     focusCalendarEvent(event, event.date, false)
   }
 
+  // 할 일을 검색했다면 해당 목록으로 옮겨 수정 창을 열어요.
   const handleSelectTaskFromSearch = (task: TaskItem) => {
     navigate({ section: 'tasks', search: null })
     setActiveListFilter(task.listId)
@@ -609,6 +663,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     reloadAfterChange()
   }
 
+  // 사용자 아이콘에서 여는 계정 설정은 달력 위의 가운데 창으로 띄워요.
+  // 닫으면 초점을 다시 사용자 아이콘으로 돌려놓아 키보드로도 이어서 쓸 수 있게 해요.
   const openSettings = () => {
     openPanel('account')
   }
@@ -620,10 +676,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }, 0)
   }
 
+  // 팀 관리 창을 닫으면 그사이 가입·탈퇴했을 수 있어 소속을 다시 확인해요.
   const closeFeaturePanel = () => {
     closePanel(panel)
   }
 
+  // 달력 칸이나 오른쪽 날짜 패널에서 고른 날짜예요.
   const selectCalendarDate = (iso: string) => {
     navigate({ date: iso }, 'push', false)
     setSelectedEventId(null)
@@ -1197,4 +1255,5 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   )
 }
 
+// App.tsx가 이 파일에서 기본으로 가져가는 화면이에요.
 export default PlannerApp

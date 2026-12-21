@@ -1,3 +1,9 @@
+// 이 파일 한눈에 보기: plannerStorage.ts
+// 같은 브라우저에서는 다른 계정으로 로그인해도 localStorage에 적힌 글자가 남아요.
+// 그래서 할 일과 고정 메모는 계정마다 다른 이름으로 저장하고, 내용도 암호화해요.
+// 서버에서는 로그인한 사람의 열쇠만 받아요. 열쇠는 메모리에만 두고 할 일 원문은 서버로 보내지 않아요.
+// 예전 pentask_tasks_v7 등의 내용은 작성자 정보가 없어서 자동으로 읽거나 삭제하지 않아요.
+
 import { createContext } from 'react'
 import type { TaskItem, TaskList } from './ui/types/calendar.ts'
 import { SEED_TASK_LISTS, seedTasks } from './ui/data/seedTasks.ts'
@@ -26,6 +32,7 @@ export type LocalPlanner = {
   dailyCapacity: number
   showHolidays: boolean
   isDark: boolean
+  /** D-DAY 배지와 마감 임박 요약을 숨길지 (마감일 날짜 글자는 남겨요) */
   hideDDay: boolean
   hideCalendarList?: boolean
 }
@@ -37,8 +44,10 @@ export function initialPlanner(): LocalPlanner {
   }
 }
 
+// Base64는 바이너리(숫자 바이트들)를 글자로 옮기는 표기법이에요. 암호화는 아래 AES-GCM이 맡아요.
 function toBase64(bytes: Uint8Array) {
   let text = ''
+  // 긴 메모를 한 번에 함수 인수로 펼치면 브라우저의 개수 제한에 걸릴 수 있어요.
   for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192))
   return btoa(text)
 }
@@ -67,6 +76,8 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
   if (previous !== null) {
     // 저장 형식은 IV 12바이트, 암호문, 인증 태그 순이다.
     // 읽기나 복호화 실패 시 기본값으로 원본을 덮지 않도록 오류를 전파한다.
+    // 앞 12바이트는 저장할 때마다 새로 뽑은 값(IV)이에요. 뒤에는 암호문과 변조 확인값이 들어 있어요.
+    // 잘못된 열쇠, 깨진 암호문, 읽기 오류는 호출자에게 알려요. 기본값으로 이전 기록을 덮어쓰지 않아요.
     const saved = fromBase64(previous)
     const plain = await crypto.subtle.decrypt(
       { name: 'AES-GCM', iv: saved.slice(0, 12), additionalData }, key, saved.slice(12),
@@ -74,6 +85,7 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
     initial = JSON.parse(new TextDecoder().decode(plain))
   }
 
+  // 화면을 여는 것만으로는 다시 저장하지 않아요. 빈 할 일 목록이나 지운 메모도 그대로 둬요.
   let last = JSON.stringify(initial)
   let uploading = initial.pendingTaskUpload
   let pending = Promise.resolve()
@@ -134,9 +146,11 @@ export async function openPlannerStore(userId: number, response: KeyResponse, st
         oldCopy = null
       }
       // 여러 탭이 같은 이전 값을 보고 동시에 덮어쓰지 않도록 비교와 기록을 함께 잠근다.
+      // 같은 계정을 여러 탭에서 쓸 때 비교와 기록을 한 탭씩 처리해요.
       if (globalThis.navigator?.locks) await navigator.locks.request(name, async () => write())
       else write()
     })
+    // 한 번 실패해도 그다음에 저장할 수 있도록 해요. 호출자는 next로 이번 실패를 확인해요.
     pending = next.catch(() => {})
     return next
   }

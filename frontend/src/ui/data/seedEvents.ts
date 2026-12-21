@@ -1,5 +1,18 @@
+// 이 파일 한눈에 보기: seedEvents.ts
+// 어디까지가 예시이고 어디부터 실제 화면에 쓰일까요?
+// seed는 프로그램이 시작할 때 쓸 값이나 화면을 시험할 예시라는 뜻으로 쓰여요.
+// 이 파일의 SEED_EVENTS는 일정 한 건이 어떻게 생겼는지 읽어 볼 수 있는 예시예요.
+// 현재 내 달력에 뜨는 일정은 PlannerApp.tsx에서 서버 응답을 받아 serverEvents.ts로 옮겨 와요.
+// 여기서 '스프린트 킥오프'를 고쳐도 내 계정의 실제 일정은 바뀌지 않아요.
+//
+// 반면 TODAY_ISO, 분류 설정, 산책 제안 등은 지금도 화면 코드가 읽어요.
+// 아래에서 export는 다른 파일에 공개한다는 뜻이에요. 대괄호 안에는 목록을,
+// 중괄호 안에는 한 항목의 이름과 값을 모아요. 예를 들어 목록의 첫 항목은 [0]으로 읽어요.
+
 import type { CalendarCategoryConfig, CalendarEvent, LayerConfig, MemberConfig } from '../types/calendar';
 
+// TaskModal.tsx의 할 일 분류 선택지를 만들어요. 실제 달력 일정의 시간당 부담 계산은
+// calendarConfig.ts의 estimateSpoons를 봐요. 여기의 예시 수치와 다를 수 있어요.
 export const LAYER_CONFIGS: LayerConfig[] = [
   {
     id: 'focus',
@@ -24,6 +37,8 @@ export const LAYER_CONFIGS: LayerConfig[] = [
   },
 ];
 
+// 라벨 목록을 따로 받지 못했을 때 쓸 수 있는 기본 분류예요.
+// label은 사람이 읽을 이름이고 id는 프로그램이 이 분류를 계속 찾아낼 수 있는 이름이에요.
 export const CALENDAR_CATEGORIES: CalendarCategoryConfig[] = [
   {
     id: 'personal',
@@ -81,6 +96,8 @@ export const CALENDAR_CATEGORIES: CalendarCategoryConfig[] = [
   },
 ];
 
+// 첫 예시의 id 'R'과 아래 일정의 members에서 'R'을 찾아 연결해 보세요.
+// isVirtual이 true인 항목은 예시 속 회의실이나 기기예요. 실제 팀원은 서버 응답을 사용해요.
 export const MEMBER_CONFIGS: MemberConfig[] = [
   {
     id: 'R',
@@ -124,6 +141,9 @@ export const MEMBER_CONFIGS: MemberConfig[] = [
   },
 ];
 
+// Omit은 CalendarEvent의 칸 중 id만 빼고 나머지 모양을 쓰도록 해요. 아직 저장하기 전의 제안이에요.
+// MobileDayView와 WeekTimeGrid는 아래 고정 날짜와 시각에 제안을 그려요. 실제 추가 요청의 날짜와 제목은
+// PlannerApp의 quickAddRecovery가 따로 결정해요.
 export const SUGGESTED_WALK_EVENT: Omit<CalendarEvent, 'id'> = {
   title: '오후 20분 리프레시 산책',
   date: '2026-12-09',

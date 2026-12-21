@@ -1,3 +1,12 @@
+// 이 파일 한눈에 보기: MobileDayView.tsx
+// 하루 일정을 위에서 아래로 펼치는 시간표예요. 작은 화면에서는 월간을 제외한 보기에,
+// 넓은 화면에서는 일간 보기에 이 컴포넌트를 써요. 어떤 화면에서 불리는지는 PlannerApp.tsx에서 찾아보세요.
+//
+// '화요일 밤 10시~수요일 오전 7시'를 수요일에 본다고 해 볼게요.
+// ../utils/eventDay.ts의 slicesForDay가 수요일의 00:00~07:00 구간을 돌려줘요.
+// 이 구간으로 카드 위치를 정해요. 카드를 누르면 원래의 화요일 일정과 내가 누른 수요일 날짜가 함께 전달돼요.
+// 종일은 시간표 위로, 빈 시각을 누른 동작은 새 일정 창으로 각각 연결돼요.
+
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { laneInsets, timeLanes } from '../utils/timeLanes';
 import React, { useEffect, useRef } from 'react';
@@ -14,6 +23,8 @@ import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, form
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
+// props는 이 화면을 불러낸 쪽에서 넘겨준 값과 함수예요. 예를 들어 (iso: string) => void는
+// '2026-12-12' 같은 글자를 받아 실행하고 결과값은 돌려줄 필요가 없다는 뜻이에요.
 interface MobileDayViewProps {
   selectedDate: string;
   showHolidays?: boolean;
@@ -31,8 +42,10 @@ interface MobileDayViewProps {
   onAcceptSuggestedWalk: () => void;
 }
 
+// 한 시간 60픽셀로 두면 1분이 세로 1픽셀에 해당해요. 위치와 크기를 계산할 때 공통으로 써요.
 const HOUR_HEIGHT = 60;
 
+// React가 호출하면 아래에서 화면을 만들어 반환해요. 값이 안 온 경우 공휴일은 표시하고 할 일은 빈 목록으로 시작해요.
 export const MobileDayView: React.FC<MobileDayViewProps> = ({
   selectedDate,
   showHolidays = true,
@@ -54,19 +67,24 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const showLunar = preferences.lunarCalendar;
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay, timeZone } = useCalendarClock();
+  // useRef는 실제 화면에 만들어진 요소를 가리킬 수 있어요. 아래 ref={scrollRef}인 시간표를 찾으면 연결점이 보여요.
+  // 한 주의 날짜는 위쪽 버튼에 쓰고 0~23의 숫자 목록은 24시간 눈금에 써요.
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
+  // 처음 화면에 붙은 뒤 위에서 420픽셀(7시간) 아래로 스크롤해요. 끝의 빈 배열 [] 덕분에 날짜를 고를 때마다 위치를 되돌리지 않아요.
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = 420;
     }
   }, []);
 
+  // filter는 조건에 맞는 것만 뽑아요. 표시할 분류를 고른 다음 오늘 구간을 구하고 종일·시간 지정을 나눠요.
   const visibleEvents = events.filter((ev) => visibleLayers[ev.layer]);
   const slices = slicesForDay(visibleEvents, selectedDate);
   const allDayEvents = slices.filter(({ event }) => event.isAllDay);
   const dayEvents = timeLanes(slices);
+  // 부모가 선택일에 저장하므로 추천도 그 날짜에만 표시하고 지난 시간과 기존 일정은 가리지 않아요.
   const walk = suggestedWalk(selectedDate, timeZone);
   const walkStart = timeToMinutes(walk.startTime);
   const walkEnd = timeToMinutes(walk.endTime);
@@ -115,6 +133,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             <CustomDayBadge label={badge} />
           </div>
         )}
+        {/* 선택한 날짜에 표시할 공휴일 이름이 있으면 글자로 알려 줘요. 주말의 빨간색과 공휴일 이름은 별도로 결정해요. */}
         {selectedHoliday && (
           <p className="max-w-4xl mx-auto mt-1.5 px-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
             {tr('선택한 공휴일: {0}', selectedHoliday)}
@@ -146,8 +165,10 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
         </div>
       )}
 
+      {/* 스크롤할 수 있는 시간표 영역이에요. 위의 scrollRef가 이 div를 가리켜요. */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto pb-2">
         <div className="grid grid-cols-[64px_1fr] md:grid-cols-[72px_1fr] relative min-h-[1440px]">
+          {/* 왼쪽 시각 눈금이에요. 숫자 13을 formatHour12h로 '오후 1시'처럼 표시해요. */}
           <div className="border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">
             {hours.map((hr, i) => (
               <div
@@ -165,6 +186,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             ))}
           </div>
 
+          {/* 오른쪽 시간표의 비어 보이는 칸도 버튼이에요. 해당 시각(hr)과 날짜를 부모에게 보내 입력 창에 미리 채워요. */}
           <div className="relative">
             {hours.map((hr) => (
               <button
@@ -176,6 +198,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               />
             ))}
 
+            {/* 오늘에만 자정부터 지난 분만큼 아래에 선의 중심을 맞춰요. */}
             {isToday && (
               <div
                 role="img"
@@ -188,16 +211,21 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               </div>
             )}
 
+            {/* 카드 하나당 이 계산을 한 번씩 해요. 원본은 ev로, 당일 시작과 끝은 분 단위로 꺼내요. */}
             {dayEvents.map(({ slice, column, columns, limit }) => {
               const { event: ev, startMinute: startMins, endMinute: endMins } = slice;
+              // 09:30이라면 시작은 570분이라 위에서 570픽셀 내려가요. 한 시간짜리는 간격 2픽셀을 빼서 58픽셀이에요.
+              // 짧은 일정은 누르기 쉽게 높이를 확보하되 자정 아래로는 넘치지 않게 Math.min으로 제한해요.
               const rawDurationMins = Math.max(15, endMins - startMins);
               const topPx = (startMins / 60) * HOUR_HEIGHT;
               const heightPx = Math.min((limit - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
+              // 35분 이하, 그보다 길지만 높이가 54픽셀 미만, 나머지로 나눠 카드에 들어갈 내용을 조절해요.
               const isMicro = rawDurationMins <= 35;
               const isCompact = !isMicro && heightPx < 54;
               const isSelected = ev.id === selectedEventId;
               const menu = quickMenu(ev);
 
+              // 테두리는 선택 여부를, 색은 라벨을 나타내요. 도움말은 원본 일정 전체의 기간과 오늘에 해당하는 부담을 함께 보여 줘요.
               const colorClasses = getEventColorClasses(ev);
               const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
               const dailySpoons = spoonsForSlice(slice);
@@ -231,6 +259,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                           : `px-3 py-1.5 rounded flex-col ${colorClasses.card}`
                   } ${ringClass}`}
                 >
+                  {/* 작은 카드는 시작 시각과 부담량을 한 줄에 넣어요. 공간이 큰 카드는 formatSliceTime으로 오늘 구간의 시간 범위까지 보여 줘요. */}
                   {columns > 1 ? (
                     <>
                       <span className="sticky top-0 text-[0.75rem] font-semibold leading-tight truncate">{ev.title}</span>
@@ -282,6 +311,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               );
             })}
 
+            {/* 제안은 눌러야 실제 등록이 시작돼요. 부모의 quickAddRecovery가 서버 응답을 확인한 뒤 추가 여부를 바꿔요. */}
             {showSuggestedWalk && (
               <button
                 type="button"

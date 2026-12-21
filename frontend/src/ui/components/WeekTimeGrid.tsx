@@ -1,3 +1,14 @@
+// 이 파일 한눈에 보기: WeekTimeGrid.tsx
+// 모든 화면의 '주' 보기에서 일주일 일정을 시간표로 그려요. PlannerApp.tsx에서 선택일과 표시할 일정을 받아요.
+// 아침 6시부터 보이는 주에 09:30~10:30 회의가 있다면 어떻게 그릴까요?
+// ① getWeekDates로 설정한 시작 요일부터 7개의 날짜를 만들어요(기본은 일요일).
+// ② slicesForDay로 날짜마다 실제로 걸치는 구간을 골라요. 종일 일정은 별도의 맨 위 줄에 놓아요.
+// ③ 세로 한 시간은 60픽셀이므로 06:00에서 210분 뒤인 09:30은 위에서 210픽셀 아래에 놓여요.
+// ④ 빈 칸을 누르면 onCreateAtSlot이 날짜와 시를, 일정을 누르면 onSelectEvent가 원본과 날짜를 부모에게 알려요.
+//
+// 함수 본문 앞쪽은 날짜와 눈금을 계산하고 return 아래는 화면을 그려요.
+// 태그 속 {값}은 자바스크립트의 계산 결과를 써요. 조건 && <태그>는 조건이 참일 때만 그려요.
+
 import { minuteClock, slicesForDay, spoonsForSlice } from '../utils/eventDay';
 import { weekCards } from '../utils/weekCards';
 import './WeekTimeGrid.css';
@@ -18,6 +29,8 @@ import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, form
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
+// 부모에게서 받는 입력의 모양이에요. props 이름이 on으로 시작하면 보통 클릭 등 특정 순간에 실행할 함수예요.
+// events는 받은 일정 목록, visibleLayers는 집중·협업·회복을 보일지 정한 표예요.
 interface WeekTimeGridProps {
   selectedDate: string;
   dates?: string[];
@@ -38,6 +51,7 @@ interface WeekTimeGridProps {
 
 const HOUR_HEIGHT = 60;
 
+// React 컴포넌트는 전달받은 값들로 화면을 만드는 함수예요. 할 일을 따로 받지 않으면 빈 배열을 써요.
 export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   selectedDate,
   dates,
@@ -88,6 +102,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
     return () => observer.disconnect();
   }, [weekStart]);
 
+  // 작은 화면도 7일을 유지하고 선택한 열이 시간 눈금에 가려질 때만 가로로 이동해요.
   useLayoutEffect(() => {
     const viewport = scroller.current;
     const day = selectedHeader.current;
@@ -108,19 +123,26 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
     return () => observer.disconnect();
   }, [selectedDate]);
 
+  // filter로 켜 둔 분류만 남겨요. Map은 이름으로 값을 찾는 표예요. 날짜 글자를 열쇠로 그날의 구간 목록을 꺼낼 수 있어요.
   const visibleEvents = events.filter((ev) => visibleLayers[ev.layer]);
   const badges = customLabelsByDate(visibleEvents, dayLabels);
   const days = new Map(weekDates.map(iso => [iso, slicesForDay(visibleEvents, iso)]));
+  // 기본 눈금은 06:00~23:30이에요. 일찍 시작하거나 늦게 끝나는 일정이 있으면 그 주의 눈금을 늘려요.
+  // 오늘이 포함된 주는 새벽이나 밤 11시 반 이후에도 현재 시각선이 눈금 밖으로 나가지 않게 해요.
   const includesToday = weekDates.includes(today);
   let chartStart = includesToday && minuteOfDay < 360 ? 0 : 360;
   let chartEnd = includesToday && minuteOfDay >= 1410 ? 1440 : 1410;
+  // 첫 반복문은 날짜별 목록을, 두 번째는 그 안의 구간 하나씩을 읽어요. 종일은 눈금을 늘릴 필요가 없어서 건너뛰어요.
+  // 예를 들어 04:40이면 280분을 60으로 나눠 내림한 뒤 다시 60을 곱해 04:00부터 표시해요.
   for (const slices of days.values()) for (const slice of slices) {
     if (slice.event.isAllDay) continue;
     chartStart = Math.min(chartStart, Math.floor(slice.startMinute / 60) * 60);
     if (slice.endMinute > 1410 || slice.startMinute >= 1410) chartEnd = 1440;
   }
+  // 첫 시각부터 23시까지 눈금을 만들어요. 예를 들어 6시부터면 24 - 6 = 18개예요.
   const startHour = chartStart / 60;
   const hours = Array.from({ length: 24 - startHour }, (_, i) => startHour + i);
+  // 부모가 선택일에 저장하므로 추천도 그 날짜에만 표시하고 지난 시간과 기존 일정은 가리지 않아요.
   const walk = suggestedWalk(selectedDate, timeZone);
   const walkStart = timeToMinutes(walk.startTime);
   const walkEnd = timeToMinutes(walk.endTime);
@@ -130,6 +152,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
 
   return (
     <div ref={scroller} data-time-grid role="region" aria-label={timetable}
+      // 종일 영역은 별도로 세로 스크롤되어, 그 안의 sticky 제목에 바깥 가로 이동량을 전달해요.
       onScroll={({ currentTarget }) => currentTarget.style.setProperty('--week-scroll-x', `${currentTarget.scrollLeft}px`)}
       className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-contain bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
       <div className={shortRange ? 'pb-2' : 'full-week pb-2'}>
@@ -142,6 +165,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
             </div>
 
             {weekDates.map((iso, idx) => {
+              // getDate()는 며칠인지, getDay()는 무슨 요일인지 알려 줘요. 요일은 일요일 0부터 시작해요.
+              // 실제 오늘과 선택일을 구분하고 각 날짜의 공휴일·주말·예상 부담을 계산해요.
               const d = parseIsoDate(iso);
               const day = getCalendarDay(iso, showHolidays);
               const { holiday } = day;
@@ -156,6 +181,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               const summary = calculateDaySpoons(events, iso, dailyCapacity, tasks);
               const tone = getSpoonMeterTone(summary, dailyCapacity);
 
+              // 소모보다 회복 계획이 많으면 음수로 보여 줘요. 예를 들어 2 소모와 3 회복은 -1이에요.
+              // 날짜와 숫자를 문장으로 합쳐 title과 화면 읽기 도구용 aria-label에 같이 써요.
               const netStress = Math.round((summary.drain - summary.recovery) * 10) / 10;
               const spoonText =
                 netStress < 0
@@ -280,6 +307,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   idx < weekDates.length - 1 ? 'border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50' : ''
                 } ${isWeekend ? 'bg-light-surface-bright dark:bg-dark-surface-bright' : ''}`}
               >
+                {/* 빈 시간도 버튼이에요. 예를 들어 화요일 14시 줄을 누르면 화요일 날짜와 숫자 14로 일정 창을 열어 달라고 해요. */}
                 {hours.map((hr, i) => (
                   <button
                     key={hr}
@@ -292,6 +320,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   />
                 ))}
 
+                {/* 오늘 열에서만 첫 눈금부터 지난 분만큼 아래에 선의 중심을 맞춰요. */}
                 {isToday && (
                   <div
                     role="img"
@@ -304,6 +333,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   </div>
                 )}
 
+                {/* 하루치 구간마다 세로 위치와 높이를 계산해 카드를 올려요. 카드에는 짧은 일정도 선택할 수 있게 최소 높이를 둬요. */}
                 {dayEvents.map(card => {
                   if ('slices' in card) {
                     return <WeekOverlapGroup key={card.slices[0].event.id} group={card}
@@ -312,12 +342,19 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   }
                   const { slice, column, columns, limit } = card;
                   const { event: ev } = slice;
+                  // 표시 범위를 넘는 부분을 잘라요. 실제 시작 분에서 첫 눈금의 분을 빼고 한 시간 높이로 환산한 게 topPx예요.
+                  // 카드 사이에 2픽셀을 남기고 보통 최소 22픽셀을 보장해요. 맨 끝에서는 남은 높이를 넘지 않게 다시 제한해요.
                   const startMins = Math.max(chartStart, slice.startMinute);
                   const endMins = Math.min(chartEnd, slice.endMinute);
                   const rawDurationMins = Math.max(15, endMins - startMins);
                   const topPx = ((startMins - startHour * 60) / 60) * HOUR_HEIGHT;
                   const heightPx = Math.min((Math.min(limit, chartEnd) - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
 
+                  // 카드에 넣을 정보량을 고르는 네 가지 모양이에요. 첫 조건만 분 단위이고 나머지는 실제 높이를 봐요.
+                  // micro는 35분까지예요. 제목과 숫자를 한 줄로 줄여요.
+                  // short는 위 조건에서 빠진 카드 중 54픽셀 미만이에요. 시작 시각도 넣어요.
+                  // standard는 54픽셀 이상 84픽셀 미만이에요. 스푼 단위까지 표시해요.
+                  // tall은 84픽셀 이상이라 해당 날짜 구간의 시간 범위도 표시해요.
                   const tier: 'micro' | 'short' | 'standard' | 'tall' =
                     rawDurationMins <= 35
                       ? 'micro'
@@ -327,6 +364,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           ? 'standard'
                           : 'tall';
 
+                  // 선택한 원본의 번호와 같으면 테두리를 둘러요. 여러 날짜리라도 부담은 오늘 해당하는 분량만 계산해요.
+                  // 늦은 시각이나 오른쪽 열에서는 작은 설명 상자가 공간이 더 넓은 방향으로 열리도록 해요.
                   const isSelected = ev.id === selectedEventId;
                   const colorClasses = getEventColorClasses(ev);
                   const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
@@ -341,6 +380,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       style={{ ...laneInsets(column, columns), top: `${topPx}px`, height: `${heightPx}px` }}
                       className="absolute left-1 right-1 group/ev hover:z-30 focus-within:z-30"
                     >
+                      {/* div를 버튼으로 쓰므로 role로 역할을 알리고, tabIndex로 키보드로도 갈 수 있게 해요.
+                          클릭, Enter, 스페이스바가 모두 같은 원본과 같은 날짜를 부모에게 보내요. */}
                       <div
                         {...quickMenu(ev)}
                         role="button"
@@ -369,6 +410,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                                   : `rounded px-2 lg:px-2.5 py-1.5 flex flex-col justify-between gap-0.5 ${colorClasses.card}`
                         } ${ringClass}`}
                       >
+                        {/* tier 값에 맞는 한 가지만 그려요. <>와 </>는 별도 상자를 만들지 않고 여러 요소를 묶는 문법이에요. */}
                         {columns > 1 ? (
                           <>
                             <span className="sticky top-0 text-[0.6875rem] font-semibold leading-tight break-all line-clamp-2">{ev.title}</span>
@@ -448,6 +490,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         )}
                       </div>
 
+                      {/* 글자를 다 넣기 힘든 작은 카드에는 마우스를 올리거나 키보드로 선택하면 나타나는 보충 설명을 붙여요. */}
                       {(tier === 'micro' || tier === 'short') && (
                         <div
                           className={`week-preview hidden group-hover/ev:flex group-focus-within/ev:flex flex-col gap-0.5 absolute z-40 w-max min-w-[168px] max-w-[230px] p-2 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high border border-light-outline-variant dark:border-dark-outline-variant shadow-lg pointer-events-none ${
@@ -471,6 +514,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   );
                 })}
 
+                {/* 산책 제안은 아직 저장된 일정이 아니에요. 버튼이 날짜 인수 없이 부모의 quickAddRecovery를 불러서 실제 저장은 현재 선택일을 사용해요. */}
                 {showSuggestedWalk && iso === selectedDate && (
                   <div
                     style={{

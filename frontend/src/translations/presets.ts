@@ -1,6 +1,11 @@
+// 이 파일 한눈에 보기: translations/presets.ts
+// 서버가 처음부터 넣어 주는 이름의 번역표예요. 공휴일, 설문의 상황, 기본 라벨, 추천 룰렛, 기본 면접 질문이 들어 있어요.
+// 데이터베이스에는 한국어로 저장된 그대로 두고, 화면에 보일 때만 바꿔요. 사용자가 직접 지은 이름은 바뀌지 않아요.
+
 import type { Translation } from '../i18n.ts'
 
 export const PRESETS: Record<string, Translation> = {
+  // 공휴일
   '3·1절': ['Independence Movement Day', '三一節'],
   '개천절': ['National Foundation Day', '開天節'],
   '관공서의 공휴일': ['Public holiday', '官公庁の祝日'],
@@ -33,6 +38,7 @@ export const PRESETS: Record<string, Translation> = {
   '추석 연휴': ['Chuseok holiday', '秋夕連休'],
   '한글날': ['Hangeul Day', 'ハングルの日'],
   '현충일': ['Memorial Day', '顕忠日'],
+  // 설문의 상황과 기본 라벨
   '교대 근무': ['Shift work', '交代勤務'],
   '대학생': ['College student', '大学生'],
   '직장인': ['Office worker', '会社員'],
@@ -60,6 +66,7 @@ export const PRESETS: Record<string, Translation> = {
   '비공개 일정': ['Private event', '非公開の予定'],
   '내 캘린더': ['My calendar', 'マイカレンダー'],
   '내 할 일': ['My tasks', 'マイタスク'],
+  // 추천 룰렛의 기본 목록
   '메뉴': ['Menu', 'メニュー'],
   '인기 메뉴': ['Popular menu', '人気メニュー'],
   '근무 전후 식사': ['Meals around shifts', '勤務前後の食事'],
@@ -151,6 +158,7 @@ export const PRESETS: Record<string, Translation> = {
   '햄버거': ['Hamburger', 'ハンバーガー'],
   '김밥': ['Gimbap', 'キンパ'],
   '불고기': ['Bulgogi', 'プルコギ'],
+  // 기본 면접 질문
   '간단하게 자기소개를 해 주세요.': ['Please introduce yourself briefly.', '簡単に自己紹介をしてください。'],
   '교대 근무를 하면서 생활 리듬은 어떻게 관리하나요?': [
     'How do you manage your daily rhythm while working shifts?',
@@ -238,11 +246,14 @@ export const PRESETS: Record<string, Translation> = {
     '最近関心を持った業界のニュースはありますか？',
   ],
   '마지막으로 하고 싶은 말이 있나요?': ['Do you have anything you\'d like to say at the end?', '最後に伝えたいことはありますか？'],
+  // 할 일의 처음 목록
   '내 업무': ['My work', '自分の仕事'],
   '프로덕트 팀': ['Product team', 'プロダクトチーム'],
   '워크스페이스 리프레시': ['Workspace refresh', 'ワークスペースのリフレッシュ'],
+  // 쓰는 방식
   '혼자 쓰기': ['Use alone', '一人で使う'],
   '팀과 같이 쓰기': ['Use with a team', 'チームで使う'],
+  // 처음 보이는 예시 할 일
   '온보딩 스푼 안내 문구 최종 정리': ['Finalize the onboarding spoon copy', 'オンボーディングのスプーン案内文を仕上げる'],
   '신규 팀원이 업무 페이스 조절 개념을 바로 이해할 수 있도록 소개 문구를 두 줄로 압축합니다.': [
     'Trim the intro to two lines so new teammates grasp work pacing right away.',

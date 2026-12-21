@@ -1,3 +1,13 @@
+// 이 파일 한눈에 보기: CalendarPreferences.tsx
+// 설정 화면에서 "언어·달력·알림·접근성"을 고르는 부분이에요.
+// 왼쪽의 작은 아이콘과 오른쪽의 드롭다운/켜기 버튼으로 한 줄씩 보여 줘요.
+// 고른 값은 settingsPreferences.ts가 이 브라우저에 기억하고, 고른 언어에 따라
+// 이 화면의 단어와 나라·언어 이름은 settingsI18n.ts가 바꿔 줘요.
+//
+// [모바일에서 읽기 좋게]
+// 화면이 좁으면 오른쪽 조작부가 다음 줄로 내려가요. 버튼은 손가락으로 누르기 좋게
+// 최소 44px 높이를 두고, 글자는 design system의 label/body 크기를 써요.
+
 import { ManualUpdate } from './ManualUpdate'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { api, getCurrentUserId } from './api'
@@ -26,6 +36,7 @@ import { WEEK_START_ORDER } from './weekStart'
 
 type Option<T extends string> = { value: T; label: string }
 
+// 드롭다운의 차례는 언어와 상관없이 같게 둬요. 이름만 고른 언어로 바뀌어요.
 const TIME_ZONE_ORDER: TimeZoneId[] = [
   'Asia/Seoul',
   'Asia/Tokyo',
@@ -37,6 +48,7 @@ const MAP_APP_ORDER: MapApp[] = ['google', 'apple', 'naver', 'kakao']
 const TEXT_SIZE_ORDER: TextSize[] = ['small', 'medium', 'large', 'xlarge']
 const APPEARANCE_ORDER: AppearanceMode[] = ['system', 'light', 'dark']
 
+// 공통 카드 껍데기예요. 위쪽에 굵은 제목과 설명을 두고, 아래에 한 줄씩 붙여요.
 function PreferenceGroup({
   title,
   description,
@@ -68,6 +80,8 @@ function PreferenceGroup({
   )
 }
 
+// 한 줄: 아이콘 · 이름/설명 · 오른쪽 조작부.
+// 조작부가 들어갈 자리가 부족하면 다음 줄로 내려가요(좁은 휴대폰).
 function PreferenceRow({
   icon,
   label,
@@ -120,6 +134,7 @@ function PreferenceRow({
   )
 }
 
+// 국기가 없는 드롭다운. 브라우저 기본 화살표를 숨기고 오른쪽에 design system 아이콘을 둬요.
 function PreferenceSelect<T extends string>({
   id,
   label,
@@ -160,6 +175,7 @@ function PreferenceSelect<T extends string>({
   )
 }
 
+// 켜기/끄기 스위치. 버튼 전체 높이를 44px로 두어 손가락으로 누르기 쉽게 해요.
 function PreferenceToggle({
   label,
   checked,
@@ -287,6 +303,7 @@ function CalendarPreferences({ children }: { children?: ReactNode }) {
     label: APPEARANCE_LABELS[preferences.language][value],
   }))
 
+  // useId로 만든 이름표는 화면마다 겹치지 않아요. 국기 목록은 버튼 id와 이름표 id를 따로 둬요.
   const languageLabelId = useId()
   const languageSelectId = useId()
   const holidaysLabelId = useId()

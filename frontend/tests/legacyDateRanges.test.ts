@@ -1,3 +1,7 @@
+// 이 파일 한눈에 보기: legacyDateRanges.test.ts
+// 예를 들어 1월 중간 날짜에서 출장을 수정해도 원래 시작인 12월과 끝인 2월이 바뀌면 안 돼요.
+// 앞의 두 검사는 계산 함수와 초안만 다뤄요. 마지막 검사는 모의 브라우저에 실제 React 화면을 띄우되 서버 응답은 직접 만들어요.
+
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { CalendarEvent } from '../src/ui/types/calendar.ts'

@@ -1,3 +1,9 @@
+// 이 파일 한눈에 보기: BottomCapacityDock.tsx
+// 달력 아래에서 선택한 날의 부담을 스푼 단위로 보여 주고 산책을 추가할 수 있는 부분이에요.
+// 예를 들어 하루 기준량이 10이고 5를 소모하고 2를 회복할 계획이라면 3 / 10과 30% 막대가 나와요.
+// 합계는 PlannerApp.tsx가 ../utils/calendarUtils.ts의 calculateDaySpoons로 계산해 넘겨줘요.
+// 이 파일은 그 숫자에 어울리는 색·문구·버튼을 골라요. 별도의 일정 저장 요청은 부모에게 맡겨요.
+
 import React from 'react'
 import { useCalendarClock } from './useSeoulClock'
 import type { DaySpoonSummary } from '../types/calendar'
