@@ -53,6 +53,12 @@ test('가입 전에도 각 링크에서 해당 안내 본문과 스타일을 바
       assert.match(content, /주소.*회의 링크/)
       assert.match(content, /공인 IP.*ipwho\.is/)
       assert.match(content, /할 일과 목록.*서버/)
+      assert.match(content, /나만 보기.*팀 달력에 표시되지 않아요/)
+      assert.match(content, /목록별로.*마감일/)
+      assert.match(content, /할 일 메모.*공유되지 않아요/)
+      assert.match(content, /목표 전체.*목표일/)
+      assert.match(content, /팀을 바꿔도 공유 설정은 유지돼요.*가입 전에/)
+      assert.doesNotMatch(content, /비공개 일정|팀원에게는 공유되지 않아요/)
     }
     const css = doc.querySelector('link[rel="stylesheet"]')?.getAttribute('href')
     assert.equal(css, '/policies.css')
