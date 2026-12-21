@@ -19,9 +19,11 @@ import org.springframework.test.context.ActiveProfiles;
 
 import com.planner.auth.AuthService;
 import com.planner.auth.LoginAttemptLimiter;
+import com.planner.notification.ReminderMailer;
 
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
-        properties = { "spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop" })
+        properties = { "spring.flyway.enabled=false", "spring.jpa.hibernate.ddl-auto=create-drop",
+                "planner.mail.outbox.enabled=true" })
 @ActiveProfiles("prod")
 @AutoConfigureTestDatabase
 class ProdProfileServerTests {
@@ -160,7 +162,9 @@ class ProdProfileServerTests {
     }
 
     @Test
-    void localMailOutboxIsDisabledInProd() throws Exception {
+    void localMailOutboxStaysDisabledInProdEvenWithExplicitOverride(@Autowired ReminderMailer mailer) throws Exception {
+        assertThat(mailer.outboxEnabled()).isFalse();
+        assertThat(mailer.outboxMessages()).isEmpty();
         assertThat(send("GET", "/api/auth/mail-outbox", null).statusCode()).isEqualTo(404);
         HttpResponse<String> signup = send("POST", "/api/auth/signup",
                 "{\"email\":\"prod-signup@example.com\",\"password\":\"plan-test-77\",\"nickname\":\"운영\"}",

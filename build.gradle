@@ -18,6 +18,18 @@ repositories {
     mavenCentral()
 }
 
+sourceSets {
+    migrationTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+configurations {
+    migrationTestImplementation.extendsFrom testImplementation
+    migrationTestRuntimeOnly.extendsFrom runtimeOnly
+}
+
 dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-webmvc'
     implementation 'com.nimbusds:nimbus-jose-jwt:10.11.1'
@@ -32,6 +44,8 @@ dependencies {
     testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
     testRuntimeOnly 'com.h2database:h2'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    migrationTestImplementation 'org.testcontainers:testcontainers-mysql'
+    migrationTestRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 tasks.withType(JavaCompile).configureEach {
@@ -41,6 +55,17 @@ tasks.withType(JavaCompile).configureEach {
 tasks.named('test') {
     useJUnitPlatform()
     systemProperty 'file.encoding', 'UTF-8'
+}
+
+tasks.register('migrationTest', Test) {
+    group = 'verification'
+    description = '임시 MySQL에 운영 Flyway 스크립트를 적용하고 엔티티와 비교한다 (Docker 필요)'
+    testClassesDirs = sourceSets.migrationTest.output.classesDirs
+    classpath = sourceSets.migrationTest.runtimeClasspath
+    useJUnitPlatform()
+    workingDir = layout.buildDirectory.dir('migrationTest').get().asFile
+    doFirst { workingDir.mkdirs() }
+    outputs.upToDateWhen { false }
 }
 
 def npmCommand = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') ? 'npm.cmd' : 'npm'
@@ -72,6 +97,8 @@ def npmBuild = tasks.register('npmBuild', Exec) {
 
 tasks.named('bootJar') {
     archiveFileName = 'smart-planner.jar'
+    // 프로필 설정이 누락돼도 배포 파일에는 로컬 인증번호 발송함이 없어야 한다.
+    exclude '**/LocalMailOutboxController*.class'
     from(npmBuild) {
         into 'BOOT-INF/classes/static'
     }
