@@ -4,10 +4,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.support.DefaultListableBeanFactory;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mail.javamail.JavaMailSender;
 
 class LoginCodeMailTests {
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void localOutboxDoesNotLogRecipientsOrCodes(CapturedOutput output) {
+        var providers = new DefaultListableBeanFactory();
+        var mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), false, "", true);
+        mailer.sendLoginCode("local-outbox@example.com", "test-only-code");
+        assertThat(mailer.outboxMessages()).hasSize(1);
+        assertThat(output.getAll()).doesNotContain("local-outbox@example.com", "test-only-code");
+    }
+
     @Test
     void loginCodeHtmlUsesSiteDesignAndEscapesInput() {
         String html = ReminderMailer.loginCodeHtml("012345");

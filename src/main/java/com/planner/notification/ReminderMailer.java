@@ -4,9 +4,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.List;
+import java.util.Optional;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -29,16 +28,27 @@ import jakarta.mail.util.ByteArrayDataSource;
 public class ReminderMailer {
 
     private final ObjectProvider<JavaMailSender> mailSender;
-    private static final Logger log = LoggerFactory.getLogger(ReminderMailer.class);
-    private static final int OUTBOX_LIMIT = 50;
     public static final String ICON_CID = "pentask-icon";
     private static final byte[] ICON_PNG = loadIcon();
     private final boolean enabled;
     private final String from;
-    private final boolean outboxEnabled;
-    private final ArrayDeque<OutboxMail> outbox = new ArrayDeque<>();
+    private final Optional<LocalOutbox> outbox;
 
     public record OutboxMail(long sentAt, String kind, String to, String subject, String text, String html, String code) {}
+
+    public static final class LocalOutbox {
+        private static final int LIMIT = 50;
+        private final ArrayDeque<OutboxMail> messages = new ArrayDeque<>();
+
+        private synchronized void add(OutboxMail mail) {
+            messages.addLast(mail);
+            while (messages.size() > LIMIT) messages.removeFirst();
+        }
+
+        private synchronized List<OutboxMail> snapshot() {
+            return List.copyOf(messages);
+        }
+    }
 
     private static byte[] loadIcon() {
         try (InputStream input = ReminderMailer.class.getResourceAsStream("/email/pentask-icon.png")) {
@@ -49,29 +59,31 @@ public class ReminderMailer {
         }
     }
 
-    public ReminderMailer(ObjectProvider<JavaMailSender> mailSender,
-            @Value("${planner.mail.enabled:false}") boolean enabled,
-            @Value("${planner.mail.from:${spring.mail.username:}}") String from) {
+    public ReminderMailer(ObjectProvider<JavaMailSender> mailSender, boolean enabled, String from) {
         this(mailSender, enabled, from, false);
     }
 
+    public ReminderMailer(ObjectProvider<JavaMailSender> mailSender, boolean enabled, String from, boolean outboxEnabled) {
+        this(mailSender, enabled, from, outboxEnabled ? Optional.of(new LocalOutbox()) : Optional.empty());
+    }
+
     @Autowired
-    public ReminderMailer(ObjectProvider<JavaMailSender> mailSender,
+    ReminderMailer(ObjectProvider<JavaMailSender> mailSender,
             @Value("${planner.mail.enabled:false}") boolean enabled,
             @Value("${planner.mail.from:${spring.mail.username:}}") String from,
-            @Value("${planner.mail.outbox.enabled:false}") boolean outboxEnabled) {
+            Optional<LocalOutbox> outbox) {
         this.mailSender = mailSender;
         this.enabled = enabled;
         this.from = from;
-        this.outboxEnabled = outboxEnabled;
+        this.outbox = outbox;
     }
 
     public boolean isVerificationMailAvailable() {
-        return usableSender() != null || outboxEnabled;
+        return usableSender() != null || outboxEnabled();
     }
 
     public boolean outboxEnabled() {
-        return outboxEnabled;
+        return outbox.isPresent();
     }
 
     public boolean hasSmtpSender() {
@@ -88,19 +100,11 @@ public class ReminderMailer {
     }
 
     public List<OutboxMail> outboxMessages() {
-        synchronized (outbox) {
-            return List.copyOf(outbox);
-        }
+        return outbox.map(LocalOutbox::snapshot).orElseGet(List::of);
     }
 
     private void addToOutbox(String kind, String to, String subject, String text, String html, String code) {
-        if (!outboxEnabled) return;
-        OutboxMail mail = new OutboxMail(System.currentTimeMillis(), kind, to, subject, text, html, code);
-        synchronized (outbox) {
-            outbox.addLast(mail);
-            while (outbox.size() > OUTBOX_LIMIT) outbox.removeFirst();
-        }
-        log.info("로컬 테스트 발송함 kind={} to={} subject={} code={}", kind, to, subject, code == null ? "" : code);
+        outbox.ifPresent(box -> box.add(new OutboxMail(System.currentTimeMillis(), kind, to, subject, text, html, code)));
     }
 
     boolean remindersEnabled() {

@@ -82,6 +82,18 @@ class SignupVerificationApiTests {
         return messages(outboxBody()).size();
     }
 
+    @Test
+    void localOutboxRejectsRemoteAndForwardedRequests() throws Exception {
+        mvc.perform(get("/api/auth/mail-outbox").with(request -> {
+            request.setRemoteAddr("192.0.2.1");
+            return request;
+        })).andExpect(status().isNotFound());
+        mvc.perform(get("/api/auth/mail-outbox").header("X-Forwarded-For", "192.0.2.1"))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/auth/mail-outbox").header("Forwarded", "for=192.0.2.1"))
+                .andExpect(status().isNotFound());
+    }
+
     private Map<String, Object> waitForCode(int before, String email) throws Exception {
         long deadline = System.currentTimeMillis() + 5000;
         while (System.currentTimeMillis() < deadline) {
