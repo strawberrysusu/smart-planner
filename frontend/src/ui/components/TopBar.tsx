@@ -50,7 +50,7 @@ interface TopBarProps {
   calendarScope?: 'personal' | 'team';
   kokedamaSlot?: React.ReactNode;
   notificationSlot?: React.ReactNode;
-  // 스푼 팝업 안에 넣는 내 이끼풀과 이끼풀·상점 버튼. close로 팝업을 닫아요
+  // 스푼 팝업 안에 넣는 내 이끼풀과 이끼풀·상점·진열장 버튼. close로 팝업을 닫아요
   spoonPopupSlot?: (close: () => void) => React.ReactNode;
 }
 
