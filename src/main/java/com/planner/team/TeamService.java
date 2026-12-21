@@ -165,6 +165,37 @@ public class TeamService {
                 "팀 '" + team.getName() + "' 초대 코드를 새로 만들었어요.");
     }
 
+    public record Memo(String text, long revision) {}
+
+    private Team memoTeam(Long userId, Long teamId, boolean writing) {
+        Team team = (writing ? teamRepository.findByIdForUpdate(teamId) : teamRepository.findById(teamId))
+                .orElseThrow(TeamService::memoForbidden);
+        teamMemberRepository.findByUserId(userId).filter(member -> member.getTeamId().equals(teamId))
+                .orElseThrow(TeamService::memoForbidden);
+        return team;
+    }
+
+    private static TeamRuleException memoForbidden() {
+        return new TeamRuleException(HttpStatus.FORBIDDEN, "팀원만 메모를 볼 수 있어요.");
+    }
+
+    @Transactional(readOnly = true)
+    public Memo readMemo(Long userId, Long teamId) {
+        return memoTeam(userId, teamId, false).memo();
+    }
+
+    @Transactional
+    public Memo saveMemo(Long userId, Long teamId, String text, long revision) {
+        Team team = memoTeam(userId, teamId, true);
+        Memo current = team.memo();
+        if (current.text().equals(text)) return current;
+        if (current.revision() != revision) {
+            throw new TeamRuleException(HttpStatus.CONFLICT, "팀 메모가 변경됐어요.");
+        }
+        team.updateMemo(text);
+        return team.memo();
+    }
+
     // 방장은 따로 저장하지 않는다. 남아 있는 사람 중 가장 먼저 들어온 사람이며 화면의 팀원 목록 첫 번째와 같다
     private Team lockAsOwner(Long userId, Long teamId) {
         Team team = teamRepository.findByIdForUpdate(teamId).orElseThrow(TeamService::teamChanged);

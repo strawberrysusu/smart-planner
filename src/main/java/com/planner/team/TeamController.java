@@ -8,6 +8,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,6 +47,33 @@ public class TeamController {
         this.teamService = teamService;
         this.codeTriesByUser = new AttemptLimiter(clock, CODE_TRIES_PER_USER, Duration.ofMinutes(15));
         this.codeTriesByIp = new AttemptLimiter(clock, CODE_TRIES_PER_IP, Duration.ofMinutes(15));
+    }
+
+    public record MemoRequest(String text, Long revision) {}
+
+    @GetMapping("/{teamId}/memo")
+    public ResponseEntity<?> readMemo(@PathVariable Long teamId, HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                    .body(teamService.readMemo(LoginSession.getUserId(request), teamId));
+        } catch (TeamRuleException e) {
+            return status(e.getStatus(), e.getMessage());
+        }
+    }
+
+    @PutMapping("/{teamId}/memo")
+    public ResponseEntity<?> saveMemo(@PathVariable Long teamId, @RequestBody MemoRequest memo,
+                                      HttpServletRequest request) {
+        if (memo == null || memo.text() == null || memo.text().length() > 4000
+                || memo.revision() == null || memo.revision() < 0) {
+            return status(HttpStatus.BAD_REQUEST, "팀 메모 내용을 확인해 주세요.");
+        }
+        try {
+            return ResponseEntity.ok(teamService.saveMemo(LoginSession.getUserId(request), teamId,
+                    memo.text(), memo.revision()));
+        } catch (TeamRuleException e) {
+            return status(e.getStatus(), e.getMessage());
+        }
     }
 
     @GetMapping("/me")

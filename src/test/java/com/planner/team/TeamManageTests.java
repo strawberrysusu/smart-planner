@@ -4,6 +4,7 @@ import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -272,4 +273,35 @@ class TeamManageTests {
         assertThat(teamMemberRepository.countByTeamId(team.getId())).isEqualTo(1);
     }
 
+
+    private ResultActions writeMemo(Person who, String url, String text, int revision) throws Exception {
+        return mvc.perform(put(url).session(who.session()).header(HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"" + text + "\",\"revision\":" + revision + "}"));
+    }
+
+    @Test
+    void teamMemoIsSharedOnlyWithCurrentMembersAndRejectsStaleChanges() throws Exception {
+        Person owner = person("memo-owner");
+        Person editor = person("memo-editor");
+        Person other = person("memo-other");
+        Team team = createTeam(owner);
+        String url = "/api/teams/" + team.getId() + "/memo";
+        String otherUrl = "/api/teams/" + createTeam(other).getId() + "/memo";
+        join(editor, team.getInviteCode()).andExpect(status().isOk());
+        mvc.perform(get(url)).andExpect(status().isUnauthorized());
+        mvc.perform(get(url).session(owner.session())).andExpect(jsonPath("$.text").value(""));
+        writeMemo(editor, url, "회의 준비", 0).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(1));
+        mvc.perform(get(url).session(owner.session())).andExpect(jsonPath("$.text").value("회의 준비"));
+        writeMemo(owner, url, "중복 수정", 0).andExpect(status().isConflict());
+        writeMemo(owner, url, "x".repeat(4001), 1).andExpect(status().isBadRequest());
+        mvc.perform(get(otherUrl).session(other.session())).andExpect(jsonPath("$.text").value(""));
+        mvc.perform(get(url).session(other.session())).andExpect(status().isForbidden());
+        writeMemo(other, url, "다른 팀", 1).andExpect(status().isForbidden());
+        remove(owner, team.getId(), editor.id()).andExpect(status().isOk());
+        mvc.perform(get(url).session(editor.session())).andExpect(status().isForbidden());
+        writeMemo(editor, url, "삭제 시도", 1).andExpect(status().isForbidden());
+        mvc.perform(get(url).session(owner.session())).andExpect(jsonPath("$.text").value("회의 준비"));
+        writeMemo(owner, url, "", 1).andExpect(status().isOk()).andExpect(jsonPath("$.revision").value(2));
+    }
 }

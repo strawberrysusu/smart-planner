@@ -156,3 +156,21 @@ test('월간 달력과 날짜 패널은 같은 미완료 회복 할 일을 열�
   await month(true)
   assert.ok(!doc.body.textContent.includes(task.title))
 })
+
+test('모바일 팀 메모는 공유 대상을 표시하고 접었다 펴도 같은 초안을 저장한다', async t => {
+  const save = t.mock.fn()
+  const teamMemo = { text: '팀 초안', phase: 'ready', dirty: true, disabled: false, save }
+  await render({ isDesktop: false, readOnly: true, pinnedMemo: teamMemo.text, teamMemo })
+  const panel = doc.querySelector('[role="dialog"]')!
+  const toggle = panel.querySelector<TestElement>('button[aria-controls$="-memo"]')!
+  assert.ok(toggle.textContent.includes('팀 고정 메모'))
+  assert.ok(panel.textContent.includes('저장하면 팀원 전체에게 공개돼요.'))
+  assert.ok(!panel.textContent.includes('내 계정 · 이 기기'))
+  await act(async () => toggle.click())
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+  await act(async () => toggle.click())
+  assert.equal(panel.querySelector('textarea')!.value, teamMemo.text)
+  const submit = [...panel.querySelectorAll<TestElement>('button')].find(el => el.textContent === '저장')!
+  await act(async () => submit.click())
+  assert.equal(save.mock.callCount(), 1)
+})

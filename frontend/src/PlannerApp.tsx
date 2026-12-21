@@ -5,6 +5,7 @@ import { updatePreference } from './settingsPreferences'
 import { createCalendarSwipe } from './calendarSwipe'
 import { ErrorBoundary } from './ErrorBoundary'
 import { flushSync } from 'react-dom'
+import { useTeamMemo } from './useTeamMemo'
 import { api, type Logout, type User } from './api'
 import { addDays } from './dates'
 import { usePlannerNavigation } from './usePlannerNavigation'
@@ -241,6 +242,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     showToast: setToastMessage,
   })
 
+  const teamMemo = useTeamMemo(me.id, team?.id, scope === 'team' && activeSection === 'calendar' && rightPanelOpen)
+
   const {
     personalCategories, choices, categories, members,
     activeCalendars, visibleDayLabels, activeMembers,
@@ -344,11 +347,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
 
   const handleLogout: Logout = (scope) => {
-    if (memoStatus === 'saving' || (memoStatus === 'failed' && localSavePending.current)) {
+    if (teamMemo.phase === 'saving' || memoStatus === 'saving' || (memoStatus === 'failed' && localSavePending.current)) {
       setToastMessage(tr('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.'))
       return
     }
-    if (memoStatus === 'failed' && !window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
+    if ((teamMemo.dirty || memoStatus === 'failed') && !window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
     return onLogout(scope)
   }
 
@@ -1017,10 +1020,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             onToggleComplete={scope === 'personal' ? handleToggleComplete : undefined}
             completing={busy || completing}
             spoonStatus={spoonStatus}
-            pinnedMemo={pinnedMemo}
-            onSavePinnedMemo={onSavePinnedMemo}
-            memoStatus={memoStatus}
-            onRetryMemo={store ? onRetryMemo : undefined}
+            {...(scope === 'team'
+              ? { teamMemo, pinnedMemo: teamMemo.text, onSavePinnedMemo: teamMemo.edit }
+              : { pinnedMemo, onSavePinnedMemo, memoStatus, onRetryMemo: store ? onRetryMemo : undefined })}
             categories={scope === 'personal' ? categories.filter((c) => c.id !== 'none') : []}
             dayLabels={scope === 'personal' ? choices.dayLabels : []}
             dayLabelId={dayLabelId}
