@@ -50,6 +50,9 @@ test('가입 전에도 각 링크에서 해당 안내 본문과 스타일을 바
     if (link.getAttribute('href') === '/privacy.html') {
       assert.match(content, /해시값/)
       assert.match(content, /쿠키/)
+      assert.match(content, /주소.*회의 링크/)
+      assert.match(content, /공인 IP.*ipwho\.is/)
+      assert.match(content, /할 일과 목록.*서버/)
     }
     const css = doc.querySelector('link[rel="stylesheet"]')?.getAttribute('href')
     assert.equal(css, '/policies.css')

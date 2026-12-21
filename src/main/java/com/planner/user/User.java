@@ -148,6 +148,11 @@ public class User {
         this.sessionVersion = getSessionVersion() + 1;
     }
 
+    public void logoutAllDevices() {
+        // 진행 중인 비밀번호 변경이 PENDING_VERSION으로 예약한 다음 번호도 무효화한다.
+        this.sessionVersion = getSessionVersion() + 2;
+    }
+
     public int getSessionVersion() {
         return sessionVersion == null ? 0 : sessionVersion;
     }

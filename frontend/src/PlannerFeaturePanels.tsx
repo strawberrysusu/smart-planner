@@ -1,5 +1,5 @@
 import { Suspense, useLayoutEffect, useRef } from 'react'
-import type { User } from './api'
+import type { Logout, User } from './api'
 import { ErrorBoundary } from './ErrorBoundary'
 import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
@@ -40,7 +40,7 @@ type Props = {
   onTeamAddEvent: (date: string) => void
   onSettingsSectionChange: (section: 'menu' | 'account' | 'interview') => void
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
-  onLogout: () => void
+  onLogout: Logout
   vocaUrl: string
   onOpenFeature: (panel: 'kokedama' | 'shop') => void // 상점과 이끼풀 화면이 서로를 열 때
   onOpenCalendar: () => void // 상점의 캘린더 아이콘

@@ -5,7 +5,7 @@ import { updatePreference } from './settingsPreferences'
 import { createCalendarSwipe } from './calendarSwipe'
 import { ErrorBoundary } from './ErrorBoundary'
 import { flushSync } from 'react-dom'
-import { api, type User } from './api'
+import { api, type Logout, type User } from './api'
 import { addDays } from './dates'
 import { usePlannerNavigation } from './usePlannerNavigation'
 import { takePlannerAction } from './plannerLocation'
@@ -57,7 +57,7 @@ type CalendarScope = 'personal' | 'team'
 
 type Props = {
   me: User
-  onLogout: () => void
+  onLogout: Logout
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
   notificationSlot?: (fallback: TaskAlerts) => ReactNode
 }
@@ -343,13 +343,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setRecentLabelIds((prev = []) => [key, ...prev.filter(item => item !== key)].slice(0, 3))
   }
 
-  const handleLogout = () => {
+  const handleLogout: Logout = (scope) => {
     if (memoStatus === 'saving' || (memoStatus === 'failed' && localSavePending.current)) {
       setToastMessage(tr('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.'))
       return
     }
     if (memoStatus === 'failed' && !window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
-    return onLogout()
+    return onLogout(scope)
   }
 
   const handleChangeScope = (next: CalendarScope) => {
@@ -1155,7 +1155,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           categories: categories.filter((c) => c.id !== 'none'),
           onOpenPanel: openFeaturePanel,
           onOpenSettings: openSettings,
-          onLogout: handleLogout,
+          onLogout: () => handleLogout(),
         }}
         settingsOpen={settingsOpen}
         settingsModal={{

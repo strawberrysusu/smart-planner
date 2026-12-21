@@ -48,13 +48,17 @@ public class SettingsService {
     }
 
     public enum PasswordChange {
-        CHANGED, WRONG_PASSWORD, CHANGED_ELSEWHERE
+        CHANGED, WRONG_PASSWORD, CHANGED_ELSEWHERE, SESSION_ENDED
     }
 
     public record PasswordResult(PasswordChange outcome, int sessionVersion) {
     }
 
     public PasswordResult tryChangePassword(Long userId, String currentPassword, String newPassword) {
+        return tryChangePassword(userId, currentPassword, newPassword, null);
+    }
+
+    PasswordResult tryChangePassword(Long userId, String currentPassword, String newPassword, Integer expectedVersion) {
         if (currentPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
             return new PasswordResult(PasswordChange.WRONG_PASSWORD, -1);
         }
@@ -68,6 +72,9 @@ public class SettingsService {
             User user = lockUser(userId);
             if (!user.getPasswordHash().equals(checkedHash)) {
                 return new PasswordResult(PasswordChange.CHANGED_ELSEWHERE, -1);
+            }
+            if (expectedVersion != null && user.getSessionVersion() != expectedVersion) {
+                return new PasswordResult(PasswordChange.SESSION_ENDED, -1);
             }
             user.changePasswordHash(newHash);
             return new PasswordResult(PasswordChange.CHANGED, user.getSessionVersion());

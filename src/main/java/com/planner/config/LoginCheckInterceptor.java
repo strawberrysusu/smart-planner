@@ -19,7 +19,7 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
     public static final String BACKGROUND_HEADER = "X-Planner-Background";
     public static final String SESSION_ENDED = "SESSION_ENDED";
     private static final String LOGIN_REQUIRED = "로그인이 필요합니다.";
-    private static final String LOGIN_ACCESS_CHANGED = "비밀번호가 변경되었거나 아이디 연동이 해제되어 로그아웃되었습니다. 다시 로그인해 주세요.";
+    private static final String LOGIN_ACCESS_CHANGED = "계정 보안 설정이 변경되었거나 모든 기기에서 로그아웃했습니다. 다시 로그인해 주세요.";
 
     private final UserRepository users;
     private final PersistentLoginService devices;

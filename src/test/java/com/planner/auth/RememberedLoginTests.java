@@ -230,6 +230,40 @@ class RememberedLoginTests {
     }
 
     @Test
+    void logoutAllEndsShortAndRememberedSessionsOnlyForThisAccount() throws Exception {
+        String email = signUp("logout-all");
+        MvcResult home = login(email, true);
+        Cookie current = issued(home);
+        MockHttpSession homeSession = session(home);
+        MvcResult other = login(email, true);
+        Cookie remote = issued(other);
+        MockHttpSession classroom = session(login(email, false));
+        Cookie unrelated = issued(login(signUp("logout-all-unrelated"), true));
+
+        // A renewal is due, but the logout response must only expire the cookie.
+        var headers = settingsHeaders(mvc, homeSession);
+        Timestamp due = Timestamp.from(time.now.plus(COOKIE_LIFETIME).minus(Duration.ofHours(2)));
+        assertThat(jdbc.update("update persistent_logins set expires_at = ? where user_id = ?",
+                due, homeSession.getAttribute(LoginSession.USER_ID))).isEqualTo(2);
+        var result = mvc.perform(post("/api/settings/logout-all").session(homeSession).cookie(current)
+                        .headers(headers).header(HEADER, "fetch"))
+                .andExpect(status().isNoContent()).andReturn();
+        assertThat(homeSession.isInvalid()).isTrue();
+        assertThat(result.getResponse().getCookies()).filteredOn(c -> c.getName().equals(REMEMBER))
+                .singleElement().satisfies(c -> assertThat(c.getMaxAge()).isZero());
+        denied(current);
+        denied(remote);
+        mvc.perform(get(ME).session(session(other)).cookie(remote)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ME).session(classroom)).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("SESSION_ENDED"));
+        mvc.perform(get(ME).cookie(unrelated)).andExpect(status().isOk());
+        var fresh = session(login(email, false));
+        mvc.perform(get(ME).session(fresh)).andExpect(status().isOk());
+        mvc.perform(post("/api/settings/logout-all").session(fresh).headers(headers).header(HEADER, "fetch"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("REAUTH_REQUIRED"));
+    }
+
+    @Test
     void logoutWithOnlyTheCookieStillChecksTheWriteHeaderAndAccount() throws Exception {
         String email = signUp("logout-guards");
         MvcResult login = login(email, true);

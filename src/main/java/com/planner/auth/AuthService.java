@@ -74,6 +74,14 @@ public class AuthService {
     }
 
     @Transactional
+    public boolean logoutAll(Long userId, int sessionVersion) {
+        var user = userRepository.findByIdForUpdate(userId).orElse(null);
+        if (user == null || user.isDeletionPending() || user.getSessionVersion() != sessionVersion) return false;
+        user.logoutAllDevices();
+        return true;
+    }
+
+    @Transactional
     public String localKey(Long userId, int sessionVersion) {
         User user = userRepository.findByIdForUpdate(userId).orElse(null);
         if (user == null || user.getSessionVersion() != sessionVersion) {

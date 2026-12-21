@@ -2,6 +2,7 @@ package com.planner.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -14,12 +15,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.jayway.jsonpath.JsonPath;
+import com.planner.auth.AuthService;
+import com.planner.auth.LoginSession;
 import com.planner.label.LabelRepository;
 import com.planner.label.PresetLabelRepository;
 import com.planner.settings.SettingsService.PasswordChange;
@@ -52,6 +58,12 @@ class PasswordChangeLockTests {
 
     @Autowired
     private SettingsService settingsService;
+
+    @Autowired
+    private AuthService auth;
+
+    @Autowired
+    private SettingsController controller;
 
     private static final class PausingEncoder implements PasswordEncoder {
         private final PasswordEncoder real;
@@ -107,6 +119,54 @@ class PasswordChangeLockTests {
             pausing.release.countDown();
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void logoutAllRevokesEvenTheSessionChangingItsPassword() throws Exception {
+        var session = TestAccounts.surveyed(mvc, "pw-logout-all@example.com", "기기", "STUDENT", "SOLO");
+        long id = userIdOf(session);
+        int version = LoginSession.getSessionVersion(session);
+        session.setAttribute(LoginSession.PENDING_VERSION, version + 1);
+        PausingEncoder pausing = new PausingEncoder(passwordEncoder);
+        SettingsService slow = new SettingsService(userRepository, labelRepository, presetLabelRepository, pausing,
+                transactionTemplate);
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<PasswordChange> change = pool.submit(() ->
+                    slow.tryChangePassword(id, TestAccounts.PASSWORD, "new-pass-stale", version).outcome());
+            assertThat(pausing.entered.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(auth.logoutAll(id, version)).isTrue();
+            assertThat(auth.logoutAll(id, version)).isFalse();
+            mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized());
+            assertThat(session.isInvalid()).isTrue();
+
+            pausing.release.countDown();
+            assertThat(change.get(20, TimeUnit.SECONDS)).isEqualTo(PasswordChange.SESSION_ENDED);
+            assertThat(auth.login("pw-logout-all@example.com", TestAccounts.PASSWORD)).isNotNull();
+        } finally {
+            pausing.release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void logoutDuringSessionRotationDoesNotReviveTheSessionOrLoseTheNewPassword() throws Exception {
+        String email = "pw-rotate-logout@example.com";
+        var session = TestAccounts.surveyed(mvc, email, "기기", "STUDENT", "SOLO");
+        var request = new MockHttpServletRequest() {
+            @Override public String changeSessionId() {
+                LoginSession.end(session);
+                throw new IllegalStateException("Session ended");
+            }
+        };
+        request.setSession(session);
+        LoginSession.authenticate(request, new LoginSession.Principal(userIdOf(session),
+                LoginSession.getSessionVersion(session), null, session, false));
+        var response = controller.password(new SettingsResponses.PasswordRequest(TestAccounts.PASSWORD, "new-pass-rotate"),
+                request, new MockHttpServletResponse());
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(session.isInvalid()).isTrue();
+        assertThat(auth.login(email, "new-pass-rotate")).isNotNull();
     }
 
     @Test

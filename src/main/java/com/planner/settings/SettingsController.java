@@ -105,32 +105,45 @@ public class SettingsController {
         if (error != null) {
             return message(HttpStatus.BAD_REQUEST, error);
         }
-        Long userId = LoginSession.getUserId(httpRequest);
+        var actor = LoginSession.principal(httpRequest);
+        Long userId = actor.userId();
         String key = String.valueOf(userId);
         Duration wait = passwordChecks.checkAndCount(key);
         if (wait != null) {
             return TooManyAttempts.answer(wait, "지금 비밀번호를 너무 여러 번 틀렸습니다.");
         }
-        HttpSession session = httpRequest.getSession(false);
-        boolean remembered = LoginSession.principal(httpRequest).deviceHash() != null;
+        HttpSession session = actor.session();
+        boolean remembered = actor.deviceHash() != null;
         PasswordResult result;
         if (remembered) {
-            result = settingsService.tryChangePassword(userId, request.currentPassword(), request.newPassword());
+            result = settingsService.tryChangePassword(userId, request.currentPassword(), request.newPassword(), actor.version());
             if (result.outcome() == PasswordChange.CHANGED) {
                 LoginSession.end(session);
                 devices.writeCookie(httpRequest, response, null);
             }
         } else {
-            session.setAttribute(LoginSession.PENDING_VERSION, LoginSession.getSessionVersion(session) + 1);
             try {
-                result = settingsService.tryChangePassword(userId, request.currentPassword(), request.newPassword());
+                session.setAttribute(LoginSession.PENDING_VERSION, actor.version() + 1);
+            } catch (IllegalStateException ended) {
+                return ResponseEntity.status(401).build();
+            }
+            try {
+                result = settingsService.tryChangePassword(userId, request.currentPassword(), request.newPassword(), actor.version());
                 if (result.outcome() == PasswordChange.CHANGED) {
-                    session.setAttribute(LoginSession.SESSION_VERSION, result.sessionVersion());
+                    try {
+                        session.setAttribute(LoginSession.SESSION_VERSION, result.sessionVersion());
+                        httpRequest.changeSessionId();
+                    } catch (IllegalStateException ended) {
+                        LoginSession.end(session);
+                        return ResponseEntity.status(401).build();
+                    }
                 }
             } finally {
-                session.removeAttribute(LoginSession.PENDING_VERSION);
+                try { session.removeAttribute(LoginSession.PENDING_VERSION); }
+                catch (IllegalStateException ended) { /* concurrent logout */ }
             }
         }
+        if (result.outcome() == PasswordChange.SESSION_ENDED) return ResponseEntity.status(401).build();
         if (result.outcome() == PasswordChange.WRONG_PASSWORD) {
             return message(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
         }
@@ -138,7 +151,6 @@ public class SettingsController {
         if (result.outcome() == PasswordChange.CHANGED_ELSEWHERE) {
             return message(HttpStatus.CONFLICT, "그사이 다른 곳에서 비밀번호가 바뀌어서 바꾸지 않았습니다. 바뀐 비밀번호로 다시 해 주세요.");
         }
-        if (!remembered) httpRequest.changeSessionId();
         return ResponseEntity.noContent().build();
     }
 

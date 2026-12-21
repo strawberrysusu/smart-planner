@@ -147,6 +147,30 @@ class SettingsReauthTests {
     }
 
     @Test
+    void logoutAllRequiresTheCurrentAccountAndFreshSettingsProof() throws Exception {
+        String path = "/api/settings/logout-all";
+        String email = "logout-all-guard@example.com";
+        var session = account(email);
+        var other = login(email);
+        String token = proof(session, PASSWORD);
+        mvc.perform(post(path).header(HEADER, "fetch")).andExpect(status().isUnauthorized());
+        mvc.perform(post(path).session(session).header(USER, session.getAttribute(LoginSession.USER_ID))
+                        .header(PROOF, token)).andExpect(status().isForbidden());
+        mvc.perform(post(path).session(session).header(HEADER, "fetch").header(PROOF, token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+        mvc.perform(post(path).session(session).header(HEADER, "fetch").header(USER, "-1").header(PROOF, token))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ACCOUNT_CHANGED"));
+        required(session, post(path));
+        required(other, post(path).header(PROOF, token));
+        time.now = time.now.plusMillis(TTL_MS);
+        required(session, post(path).header(PROOF, token));
+        send(other, get("/api/auth/me")).andExpect(status().isOk());
+        send(session, post(path).header(PROOF, proof(session, PASSWORD))).andExpect(status().isNoContent());
+        assertThat(session.isInvalid()).isTrue();
+        send(other, get("/api/auth/me")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void changingPasswordRequiresFreshProofEvenInTheSurvivingSession() throws Exception {
         var session = account("reauth-change@example.com");
         String old = proof(session, PASSWORD);

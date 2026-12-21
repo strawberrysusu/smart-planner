@@ -437,9 +437,9 @@ export const SERVER: Record<string, Translation> = {
   '장소': ['Place', '場所'],
   '색상': ['Color', '色'],
   '공개 범위': ['Visibility', '公開範囲'],
-  '비밀번호가 변경되었거나 아이디 연동이 해제되어 로그아웃되었습니다. 다시 로그인해 주세요.': [
-    'You were signed out because your password changed or the linked account was removed. Please sign in again.',
-    'パスワードが変更されたか、アカウントの連携が解除されたため、ログアウトしました。もう一度ログインしてください。',
+  '계정 보안 설정이 변경되었거나 모든 기기에서 로그아웃했습니다. 다시 로그인해 주세요.': [
+    'Your account security settings changed or you signed out on all devices. Please sign in again.',
+    'アカウントのセキュリティ設定が変更されたか、すべての端末からログアウトしました。もう一度ログインしてください。',
   ],
   '플래너 계정으로 다시 로그인해 주세요.': ['Please sign in again with your planner account.', 'プランナーのアカウントでもう一度ログインしてください。'],
   '메일 발송이 설정되지 않아 비밀번호 재설정을 사용할 수 없습니다.': [
