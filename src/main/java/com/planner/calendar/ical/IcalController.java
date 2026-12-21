@@ -46,7 +46,7 @@ public class IcalController {
         if (wait != null) return TooManyAttempts.answer(wait, "가져오기 요청이 너무 많습니다.");
         byte[] body = request.getInputStream().readNBytes(MAX_BODY + 1);
         if (body.length > MAX_BODY) return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new MessageResponse("가져오기 요청이 너무 큽니다."));
-        try { return ResponseEntity.ok(exchange.importRows(user, mapper.readValue(body, IcalExchange.Row[].class))); }
+        try { return ResponseEntity.ok(exchange.importRows(user, mapper.readValue(body, IcalExchange.ImportRow[].class))); }
         catch (JacksonException e) { return ResponseEntity.badRequest().body(new MessageResponse("잘못된 일정 목록입니다.")); }
     }
 }

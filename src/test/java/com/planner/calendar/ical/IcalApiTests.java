@@ -2,6 +2,9 @@ package com.planner.calendar.ical;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -31,7 +34,62 @@ class IcalApiTests {
     long owner(MockHttpSession s) { return (Long)s.getAttribute(LoginSession.USER_ID); }
     IcalExchange.Row row(String uid) { return new IcalExchange.Row(uid,"개인 일정","2026-12-01","2026-12-02","00:00","23:59",null); }
     ResultActions load(MockHttpSession s, IcalExchange.Row... rows) throws Exception {
+        return postRows(s, rows);
+    }
+    ResultActions postRows(MockHttpSession s, Object rows) throws Exception {
         return mvc.perform(post(PATH).session(s).header(TestAccounts.HEADER,"fetch").contentType("application/json").content(mapper.writeValueAsBytes(rows)));
+    }
+
+    private Map<String, Object> googleEvent() {
+        return new HashMap<>(Map.of("uid", "event@example.org", "title", "면접 연습", "date", "2098-04-03",
+                "endDate", "2098-04-03", "startTime", "10:00", "endTime", "11:00", "allDay", false));
+    }
+
+    @Test void googleDetailsStayPrivateAndAreNeverExportedOrOverwrittenOnRetry() throws Exception {
+        var user = account("details");
+        var row = googleEvent();
+        row.putAll(Map.of("memo", "준비 자료", "address", "강의실", "meetingUrl", "https://meet.example.org/a",
+                "eventColor", "teal", "remindMinutes", 30, "memoShared", true, "privateToMe", false));
+        postRows(user, List.of(row)).andExpect(status().isOk()).andExpect(jsonPath("$.created").value(1));
+        row.put("memo", "수정한 설명");
+        row.put("remindMinutes", 5);
+        postRows(user, List.of(row)).andExpect(status().isOk()).andExpect(jsonPath("$.skipped").value(1));
+        mvc.perform(get("/api/calendar").session(user).param("month", "2098-04"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.schedules.length()").value(1))
+                .andExpect(jsonPath("$.schedules[0].privateToMe").value(true))
+                .andExpect(jsonPath("$.schedules[0].memoShared").value(false))
+                .andExpect(jsonPath("$.schedules[0].memo").value("준비 자료"))
+                .andExpect(jsonPath("$.schedules[0].address").value("강의실"))
+                .andExpect(jsonPath("$.schedules[0].meetingUrl").value("https://meet.example.org/a"))
+                .andExpect(jsonPath("$.schedules[0].eventColor").value("teal"))
+                .andExpect(jsonPath("$.schedules[0].remindMinutes").value(30));
+        String body = mvc.perform(get(PATH).session(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("면접 연습"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(body).doesNotContain("memo", "address", "meetingUrl", "eventColor", "remindMinutes",
+                "준비 자료", "강의실", "meet.example.org", "teal");
+    }
+
+    @Test void expiredReminderDoesNotBlockAnImportOrScheduleAnOldNotification() throws Exception {
+        var user = account("old-reminder");
+        var past = googleEvent();
+        past.putAll(Map.of("uid", "old", "date", "2001-04-03", "endDate", "2001-04-03", "remindMinutes", 10));
+        postRows(user, List.of(past, googleEvent())).andExpect(status().isOk()).andExpect(jsonPath("$.created").value(2));
+        mvc.perform(get("/api/calendar").session(user).param("month", "2001-04"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.schedules.length()").value(1))
+                .andExpect(jsonPath("$.schedules[0].remindMinutes").isEmpty());
+    }
+
+    @Test void invalidDetailsRollBackTheWholeBatch() throws Exception {
+        var user = account("bad-details");
+        var rejected = Map.of("meetingUrl", "http://meet.example.org", "eventColor", "bad-color",
+                "remindMinutes", 17, "memo", "a".repeat(2001), "address", "a".repeat(301));
+        for (var entry : rejected.entrySet()) {
+            var invalid = googleEvent();
+            invalid.put(entry.getKey(), entry.getValue());
+            postRows(user, List.of(row("valid"), invalid)).andExpect(status().isBadRequest());
+        }
+        assertThat(schedules.countByUserId(owner(user))).isZero();
     }
 
     @Test void privacyAndStableIdentityAcrossRetriesAndReExport() throws Exception {
