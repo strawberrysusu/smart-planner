@@ -138,6 +138,37 @@ test('왼쪽 메뉴에서 이끼풀·상점·진열장을 열면 각자 주소�
   assert.equal(win.location.pathname, '/calendar')
 })
 
+test('이끼풀·상점·진열장의 돌아가기는 이전 이끼풀 화면이 아니라 달력으로 간다', async () => {
+  win.happyDOM.setInnerWidth(1280)
+  await render()
+  const press = async (text: string) => {
+    const button = [...doc.querySelectorAll<HTMLElement>('.feature-shell button')]
+      .find(element => element.textContent === text || element.getAttribute('aria-label') === text)
+    assert.ok(button, text)
+    await click(button)
+  }
+  const backToCalendar = async () => {
+    await click(find('.feature-shell .back-link'))
+    assert.equal(win.location.pathname, '/calendar')
+    assert.equal(doc.querySelector('.feature-shell'), null)
+  }
+
+  await click(sidebar('상점'))
+  await press('이끼풀')
+  assert.equal(title(), '이끼풀')
+  await backToCalendar()
+
+  await click(sidebar('이끼풀'))
+  await press('상점')
+  assert.equal(title(), '상점')
+  await backToCalendar()
+
+  await click(sidebar('상점'))
+  await press('진열장')
+  assert.equal(title(), '진열장')
+  await backToCalendar()
+})
+
 for (const [path, heading] of [['/kokedama', '이끼풀'], ['/shop', '상점'], ['/showcase', '진열장']] as const) {
   test(`주소 ${path}로 바로 들어오면 그 화면을 열고 주소를 유지한다`, async () => {
     win.happyDOM.setInnerWidth(1280)

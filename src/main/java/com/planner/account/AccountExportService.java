@@ -73,7 +73,7 @@ public class AccountExportService {
                 .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."));
         AccountView account = new AccountView(user.getId(), user.getEmail(), user.getNickname(),
                 user.getSituation(), user.getUseType(), user.zone().getId(), user.isEmailNotify(),
-                user.getCreatedAt().toString(),
+                user.isGoalsShared(), user.getCreatedAt().toString(),
                 user.getDeletionScheduledFor() == null ? null : user.getDeletionScheduledFor().toString());
 
         List<LabelView> labelViews = new ArrayList<>();
@@ -81,13 +81,13 @@ public class AccountExportService {
             labelViews.add(new LabelView(label.getId(), label.getName(), label.getColor(), label.getSortOrder()));
         }
         SettingsView settings = new SettingsView(user.zone().getId(), user.isEmailNotify(), user.getSituation(),
-                user.getUseType(), labelViews, dayLabels(userId));
+                user.getUseType(), user.isGoalsShared(), labelViews, dayLabels(userId));
 
         List<ScheduleView> scheduleViews = schedules(userId);
         List<TaskListView> taskListViews = new ArrayList<>();
         for (TaskList list : taskLists.findByUserIdOrderByIdAsc(userId)) {
             taskListViews.add(new TaskListView(list.getClientKey(), list.getTitle(), list.getColor(),
-                    list.getCreatedAt().toString()));
+                    list.getCreatedAt().toString(), list.isShared()));
         }
         List<TaskView> taskViews = new ArrayList<>();
         for (Task task : tasks.findByUserIdOrderByIdAsc(userId)) {
@@ -102,7 +102,7 @@ public class AccountExportService {
                     goal.getTargetDate() == null ? null : goal.getTargetDate().toString(), goal.isDone(),
                     goal.getDoneAt() == null ? null : goal.getDoneAt().toString(), goal.getCreatedAt().toString()));
         }
-        return new AccountExport("1", LocalDateTime.now(clock).toString(), account, settings, scheduleViews,
+        return new AccountExport("2", LocalDateTime.now(clock).toString(), account, settings, scheduleViews,
                 taskListViews, taskViews, goalViews);
     }
 
@@ -113,15 +113,17 @@ public class AccountExportService {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (ZipOutputStream zip = new ZipOutputStream(bytes, StandardCharsets.UTF_8)) {
                 csv(zip, "account.csv", List.of("id", "email", "nickname", "situation", "useType", "timezone",
-                                "emailNotify", "createdAt", "deletionScheduledFor"),
+                                "emailNotify", "goalsShared", "createdAt", "deletionScheduledFor"),
                         List.of(List.of(
                                 value(data.account().id()), value(data.account().email()), value(data.account().nickname()),
                                 value(data.account().situation()), value(data.account().useType()),
                                 value(data.account().timezone()), value(data.account().emailNotify()),
-                                value(data.account().createdAt()), value(data.account().deletionScheduledFor()))));
-                csv(zip, "settings.csv", List.of("timezone", "emailNotify", "situation", "useType"),
+                                value(data.account().goalsShared()), value(data.account().createdAt()),
+                                value(data.account().deletionScheduledFor()))));
+                csv(zip, "settings.csv", List.of("timezone", "emailNotify", "situation", "useType", "goalsShared"),
                         List.of(List.of(value(data.settings().timezone()), value(data.settings().emailNotify()),
-                                value(data.settings().situation()), value(data.settings().useType()))));
+                                value(data.settings().situation()), value(data.settings().useType()),
+                                value(data.settings().goalsShared()))));
                 List<List<Object>> labelRows = new ArrayList<>();
                 for (LabelView label : data.settings().labels()) {
                     labelRows.add(List.of(value(label.id()), value(label.name()), value(label.color()),
@@ -148,9 +150,9 @@ public class AccountExportService {
                 List<List<Object>> listRows = new ArrayList<>();
                 for (TaskListView list : data.taskLists()) {
                     listRows.add(List.of(value(list.id()), value(list.title()), value(list.color()),
-                            value(list.createdAt())));
+                            value(list.createdAt()), value(list.shared())));
                 }
-                csv(zip, "task-lists.csv", List.of("id", "title", "color", "createdAt"), listRows);
+                csv(zip, "task-lists.csv", List.of("id", "title", "color", "createdAt", "shared"), listRows);
                 List<List<Object>> taskRows = new ArrayList<>();
                 for (TaskView task : data.tasks()) {
                     taskRows.add(List.of(value(task.id()), value(task.listId()), value(task.title()), value(task.notes()),

@@ -23,7 +23,7 @@ import {
 } from './ui/settingsStyles'
 import { tr, trPreset } from './i18n'
 
-type UserFields = Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>
+type UserFields = Partial<Pick<User, 'nickname' | 'situation'>>
 
 type Props = {
   onMeChange: (id: number, fields: UserFields) => void
@@ -331,7 +331,6 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false
             onSaved={(user) => patchUser(user.id, { situation: user.situation })}
             onLabelsAdded={reloadLabels}
           />
-          <UseTypeForm data={data} onSaved={(user) => patchUser(user.id, { useType: user.useType })} />
           <EmailForm data={data} onSaved={(on) => setData((prev) => prev && { ...prev, emailNotify: on })} />
           <LabelSettings
             labels={data.labels}
@@ -546,54 +545,6 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
         {tr('상황 저장')}
       </button>
     </form>
-  )
-}
-
-function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: User) => void }) {
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const [status, setStatus] = useState('')
-
-  async function choose(useType: string) {
-    setBusy(true)
-    setError('')
-    setStatus('')
-    const result = await api<User>('PUT', '/api/settings/use-type', { useType })
-    setBusy(false)
-    if (result.ok && result.data !== null) {
-      onSaved(result.data)
-      setStatus(tr('쓰는 방식을 바꿨어요.'))
-    } else {
-      setError(result.message)
-    }
-  }
-
-  return (
-    <section className="panel" aria-labelledby="use-type-title">
-      <h2 id="use-type-title">{tr('쓰는 방식')}</h2>
-      <p className="sub small">{tr('팀에 들어가고 나가는 것은 팀 화면에서 해요. 여기서는 어떻게 쓸지만 적어 둬요.')}</p>
-      <p className="notice-box">
-        {data.teamName !== null
-          ? tr('지금 \'{0}\' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. "혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.', data.teamName)
-          : tr('지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요.')}
-      </p>
-      <div className="segmented" role="radiogroup" aria-labelledby="use-type-title">
-        {data.useTypes.map((option) => (
-          <label key={option.code} className={data.user.useType === option.code ? 'segment on' : 'segment'}>
-            <input
-              type="radio"
-              name="settings-use-type"
-              value={option.code}
-              checked={data.user.useType === option.code}
-              disabled={busy}
-              onChange={() => choose(option.code)}
-            />
-            {trPreset(option.name)}
-          </label>
-        ))}
-      </div>
-      <Result error={error} status={status} />
-    </section>
   )
 }
 

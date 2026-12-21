@@ -36,6 +36,8 @@ public class TaskList {
     @Column(nullable = false, length = 20)
     private String color;
 
+    private Boolean shared;
+
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
@@ -47,6 +49,7 @@ public class TaskList {
         this.clientKey = clientKey;
         this.title = title;
         this.color = color;
+        this.shared = false;
         this.createdAt = LocalDateTime.now();
     }
 
@@ -68,6 +71,14 @@ public class TaskList {
 
     public String getColor() {
         return color;
+    }
+
+    public boolean isShared() {
+        return Boolean.TRUE.equals(shared);
+    }
+
+    public void changeShared(boolean shared) {
+        this.shared = shared;
     }
 
     public LocalDateTime getCreatedAt() {

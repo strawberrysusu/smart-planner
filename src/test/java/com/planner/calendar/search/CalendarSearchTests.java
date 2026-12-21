@@ -79,19 +79,17 @@ class CalendarSearchTests {
         var trash = add(me, "2039-03-03", null, null, "삭제 일정", false);
         trash.moveToTrash(LocalDateTime.now()); schedules.flush();
         assertThat(titles(read(me))).containsExactly("내 비밀");
-        assertThat(titles(read(me, "scope", "team"))).containsExactly("내 비밀", "비공개 일정", "Team%_");
+        assertThat(titles(read(me, "scope", "team"))).containsExactly("Team%_");
         assertThat(titles(read(me, "scope", "team", "q", "숨은"))).isEmpty();
-        var masked = read(me, "scope", "team", "q", "2039-03-01");
-        assertThat(titles(masked)).containsExactly("비공개 일정");
-        Map<String,Object> row = JsonPath.read(masked, "$.items[0]");
-        assertThat(row).containsEntry("id", null).containsOnlyKeys("id", "title", "date", "ownerId", "matchDate", "startTime");
-        assertThat(titles(read(peer, "scope", "team", "q", "숨은"))).containsExactly("동료의 숨은 제목");
+        assertThat(titles(read(me, "scope", "team", "q", "2039-03-01"))).isEmpty();
+        assertThat(titles(read(peer, "scope", "team", "q", "숨은"))).isEmpty();
+        assertThat(titles(read(peer, "scope", "team"))).containsExactly("Team%_");
         assertThat(titles(read(me, "scope", "team", "q", "tEAM%_"))).containsExactly("Team%_");
         assertThat(titles(read(me, "scope", "team", "q", "%"))).containsExactly("Team%_");
         assertThat(titles(read(me, "q", "2039-03-03"))).isEmpty();
         assertThat(titles(read(outsider, "scope", "team", "teamId", team.getId().toString()))).isEmpty();
         members.delete(membership); members.flush();
-        assertThat(titles(read(me, "scope", "team"))).containsExactly("내 비밀");
+        assertThat(titles(read(me, "scope", "team"))).isEmpty();
     }
 
     @Test void searchesOnlyVisibleMemosAndAddressesAcrossYears() throws Exception {
@@ -110,10 +108,10 @@ class CalendarSearchTests {
         schedules.flush();
         assertThat(titles(read(me, "q", "cAFE%_"))).containsExactly("옛 일정");
         assertThat(titles(read(me, "q", "서울"))).containsExactly("옛 일정");
-        assertThat(titles(read(me, "scope", "team", "q", "Cafe"))).containsExactly("옛 일정", "공유");
+        assertThat(titles(read(me, "scope", "team", "q", "Cafe"))).containsExactly("공유");
         assertThat(titles(read(me, "scope", "team", "q", "busan"))).containsExactly("공개");
         assertThat(titles(read(me, "scope", "team", "q", "혼자만"))).isEmpty();
-        assertThat(titles(read(peer, "scope", "team", "q", "혼자만"))).containsExactly("공개");
+        assertThat(titles(read(peer, "scope", "team", "q", "혼자만"))).isEmpty();
     }
 
     @Test void inclusiveRangeAndDateTermIntersectAndNavigateToActuallyOccupiedDay() throws Exception {

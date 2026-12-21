@@ -43,6 +43,8 @@ public class User {
     @Column(length = 10)
     private String useType;
 
+    private Boolean goalsShared;
+
     private Boolean emailNotify;
 
     @Column(length = 64)
@@ -168,8 +170,12 @@ public class User {
         this.otherSpoonReward = otherSpoonReward;
     }
 
-    public void changeUseType(UseType useType) {
-        this.useType = useType.name();
+    public boolean isGoalsShared() {
+        return Boolean.TRUE.equals(goalsShared);
+    }
+
+    public void changeGoalsShared(boolean shared) {
+        this.goalsShared = shared;
     }
 
     public LocalDateTime getDeletionRequestedAt() {

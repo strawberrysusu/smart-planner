@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { healthLabel, type KokedamaHealth } from './kokedamaHealth'
 import HelpTip from './HelpTip'
-import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
-import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STAGE_NAMES, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
-import MossScene from './MossScene'
-import { CalendarPicture, ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
-import BackLink from './ui/components/BackLink'
+import Kokedama, { AccessoryPicture, RestingKokedama, type Care } from './Kokedama'
+import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
+import InteractiveKokedama from './InteractiveKokedama'
+import { ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
+import KokedamaHeader from './ui/components/KokedamaHeader'
 import { PIC } from './ui/components/picturePalette'
 import { tr } from './i18n'
-import type { KokedamaColor, KokedamaStage, KokedamaView, ShelvedKokedama } from './types'
+import type { KokedamaColor, KokedamaStage, KokedamaView, ShelvedKokedama, SpoonStatus } from './types'
 import './KokedamaPage.css'
 
 const KINDS = [
@@ -41,7 +41,9 @@ type Props = {
   health?: KokedamaHealth
   onBack: () => void
   onOpenShop: () => void
+  onOpenShowcase?: () => void
   onOpenCalendar?: () => void
+  spoons?: SpoonStatus | null
 }
 
 function growthText({ stage, waterUsed }: KokedamaView) {
@@ -81,7 +83,13 @@ const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === '
   ? <RestingKokedama label={shelvedText(past)} />
   : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} flower={past.flower ?? undefined} label={shelvedText(past)} />
 
-function KokedamaPage({ health, onBack, onOpenShop, onOpenCalendar }: Props) {
+function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalendar, spoons }: Props) {
+  const [care, setCare] = useState<Care>()
+  useEffect(() => {
+    if (!care) return
+    const timer = window.setTimeout(() => setCare(undefined), care === 'flex' ? 3250 : care === 'dip' ? 4200 : 2600)
+    return () => window.clearTimeout(timer)
+  }, [care])
   const [view, setView] = useState<KokedamaView | null>(null)
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
   const [asking, setAsking] = useState<KokedamaColor | null>(null)
@@ -125,8 +133,10 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenCalendar }: Props) {
 
   function water(current: KokedamaView) {
     // 물과 꽃씨는 응답 유실 후 재시도해도 중복 차감되지 않도록 사용 전 횟수를 보낸다.
-    void change('POST', 'water', { waterUsed: current.waterUsed }, (next) =>
-      next.stage !== current.stage ? tr('물을 줬어요. 이끼풀이 자랐어요!') : tr('물을 줬어요.'))
+    void change('POST', 'water', { waterUsed: current.waterUsed }, (next) => {
+      setCare('dip')
+      return next.stage !== current.stage ? tr('물을 줬어요. 이끼풀이 자랐어요!') : tr('물을 줬어요.')
+    })
   }
 
   function changeFlower(current: KokedamaView) {
@@ -142,25 +152,17 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenCalendar }: Props) {
   const big = picked?.big ? shelf?.find((past) => past.month === picked.month) : undefined
   return (
     <div className="kokedama-page">
-      <div className="page-head">
-        <h1>{tr('이끼풀')}</h1>
-        <div className="kokedama-links">
-          <BackLink onClick={onBack} label={tr('돌아가기')} />
-          {shelf !== null && (
-            <button type="button" className="kokedama-icon-button" aria-haspopup="dialog" aria-label={tr('선반')} title={tr('선반')} onClick={() => shelfDialog.current?.showModal()}>
-              <ShelfPicture />
-            </button>
-          )}
-          <button type="button" className="kokedama-icon-button" aria-label={tr('상점')} title={tr('상점')} onClick={onOpenShop}>
-            <StorePicture />
-          </button>
-          {onOpenCalendar && (
-            <button type="button" className="kokedama-icon-button" aria-label={tr('캘린더')} title={tr('캘린더')} onClick={onOpenCalendar}>
-              <CalendarPicture />
-            </button>
-          )}
-        </div>
-      </div>
+      <KokedamaHeader
+        section="kokedama"
+        title={tr('이끼풀')}
+        onBack={onBack}
+        onOpen={(target) => {
+          if (target === 'shop') onOpenShop()
+          else if (target === 'showcase') onOpenShowcase?.()
+        }}
+        onOpenCalendar={onOpenCalendar}
+        spoons={spoons}
+      />
 
       {error !== '' && (
         <p className="error" role="alert">
@@ -173,22 +175,33 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenCalendar }: Props) {
         <div className="kokedama-layout">
           <section className="panel kokedama-home" aria-labelledby="kokedama-title">
             <figure className="kokedama-stage">
-              <MossScene>
-                <Kokedama
-                  health={health}
-                  stage={view.stage}
-                  color={view.color}
-                  accessories={attached}
-                  flower={view.flower ?? undefined}
-                  label={view.waterUsed === 0 ? tr('아직 물을 주지 않아 잠든 이끼풀') : describe(view.stage, view.color, attached, view.flower ?? undefined)}
-                  fit="xMidYMax meet"
-                  sleeping={view.waterUsed === 0}
-                />
-              </MossScene>
-              <figcaption>
-                <h2 id="kokedama-title">{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</h2> · {view.waterUsed === 0 ? tr('잠자는 중') : tr(STAGE_NAMES[view.stage])}
-              </figcaption>
+              <InteractiveKokedama
+                key={view.month}
+                view={view}
+                health={health}
+                care={care}
+                onTap={() => setCare(undefined)}
+                title={<h2 id="kokedama-title">{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</h2>}
+              />
+              {shelf !== null && (
+                <button
+                  type="button"
+                  className="absolute right-2.5 top-2.5 z-10 inline-flex min-h-9 items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface-container-lowest/95 px-2.5 font-label text-label-md text-light-on-surface shadow-sm dark:border-dark-outline-variant dark:bg-dark-surface-container/95 dark:text-dark-on-surface"
+                  aria-haspopup="dialog"
+                  aria-label={tr('선반')}
+                  title={tr('선반')}
+                  onClick={() => shelfDialog.current?.showModal()}
+                >
+                  <ShelfPicture className="size-5 shrink-0" />
+                  <span>{tr('선반 보기')}</span>
+                </button>
+              )}
             </figure>
+            <div className="kokedama-play">
+              <button type="button" className="btn-secondary" disabled={busy || !!care} onClick={() => setCare('flex')}>{tr('근육 자랑')}</button>
+              <button type="button" className="btn-secondary" disabled={busy || !!care} onClick={() => setCare('squeeze')}>{tr('물기 짜기')}</button>
+              <button type="button" className="btn-secondary" disabled={busy || !!care} onClick={() => setCare('dip')}>{tr('물 주기 미리보기')}</button>
+            </div>
             <div className="kokedama-water">
               {health && <div className="flex items-center justify-center gap-1 text-sm">
                 {healthLabel(health)}
@@ -204,7 +217,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenCalendar }: Props) {
               <ol className="kokedama-drops" aria-hidden="true">
                 {Array.from({ length: 6 }, (_, i) => <li key={i} data-full={i < view.waterUsed ? '' : undefined}>{TAB_ICONS.CARE}</li>)}
               </ol>
-              <button type="button" className="btn-primary" disabled={busy || view.waterLeft === 0} onClick={() => water(view)}>
+              <button type="button" className="btn-primary" disabled={busy || !!care || view.waterLeft === 0} onClick={() => water(view)}>
                 {tr('물 주기 ({0}개 남음)', view.waterLeft)}
               </button>
               {view.waterLeft === 0 && <p className="sub small">{tr('물은 상점에서 살 수 있어요.')}</p>}
@@ -342,7 +355,15 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenCalendar }: Props) {
   )
 }
 
-export function ShowcasePage({ onBack }: Pick<Props, 'onBack'>) {
+type ShowcaseProps = {
+  onBack: () => void
+  onOpenKokedama?: () => void
+  onOpenShop?: () => void
+  onOpenCalendar?: () => void
+  spoons?: SpoonStatus | null
+}
+
+export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalendar, spoons }: ShowcaseProps) {
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
   const [error, setError] = useState('')
   const [picked, setPicked] = useState<string | null>(null)
@@ -360,12 +381,17 @@ export function ShowcasePage({ onBack }: Pick<Props, 'onBack'>) {
   const big = picked ? shelf?.find((past) => past.month === picked) : undefined
   return (
     <div className="kokedama-page">
-      <div className="page-head">
-        <h1>{tr('진열장')}</h1>
-        <div className="kokedama-links">
-          <BackLink onClick={onBack} label={tr('돌아가기')} />
-        </div>
-      </div>
+      <KokedamaHeader
+        section="showcase"
+        title={tr('진열장')}
+        onBack={onBack}
+        onOpen={(target) => {
+          if (target === 'kokedama') onOpenKokedama?.()
+          else if (target === 'shop') onOpenShop?.()
+        }}
+        onOpenCalendar={onOpenCalendar}
+        spoons={spoons}
+      />
       {error !== '' && <p className="error" role="alert">{error}</p>}
       {shelf === null && error === '' && <p className="sub">{tr('불러오는 중...')}</p>}
       {shelf !== null && (

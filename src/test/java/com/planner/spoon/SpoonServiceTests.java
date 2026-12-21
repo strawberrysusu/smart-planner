@@ -127,7 +127,7 @@ class SpoonServiceTests {
         at("2026-12-28T10:00");
 
         assertThat(spoons.earn(userId, 8, "over").getAmount()).isZero();
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(150, 0, 50, 200, 200, false));
+        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(150, 0, 50, 200, 200, false, false));
     }
 
     @Test
@@ -137,7 +137,7 @@ class SpoonServiceTests {
         spoons.earn(userId, 45, "november");
         at("2026-12-01T00:00");
 
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(0, 45, 50, 0, 200, false));
+        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(0, 45, 50, 0, 200, false, false));
         assertThat(spoons.earn(userId, 8, "december").getAmount()).isEqualTo(5);
         assertThat(spoons.status(userId).balance()).isEqualTo(5);
     }

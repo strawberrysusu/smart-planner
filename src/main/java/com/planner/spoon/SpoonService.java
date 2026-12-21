@@ -25,16 +25,20 @@ public class SpoonService {
     private final int startingSpoons;
     // 예: 2026-12. 비우면 매달 준다.
     private final String startingMonth;
+    // 테스트용 상점 확인을 위해 잔액 부족으로 구매하지 못하지 않는다.
+    private final boolean unlimited;
 
     public SpoonService(SpoonEntryRepository entryRepository, UserRepository userRepository, ScheduleRepository schedules, Clock clock,
             @Value("${planner.spoons.starting:50}") int startingSpoons,
-            @Value("${planner.spoons.starting-month:}") String startingMonth) {
+            @Value("${planner.spoons.starting-month:}") String startingMonth,
+            @Value("${planner.spoons.unlimited:false}") boolean unlimited) {
         this.entryRepository = entryRepository;
         this.userRepository = userRepository;
         this.schedules = schedules;
         this.clock = clock;
         this.startingSpoons = startingSpoons;
         this.startingMonth = startingMonth.strip();
+        this.unlimited = unlimited;
     }
 
     private long balance(Long userId, String month) {
@@ -43,7 +47,7 @@ public class SpoonService {
     }
 
     public record Status(long balance, long earnedThisWeek, int weeklyLimit, long earnedThisMonth, int monthlyLimit,
-            boolean hasWeeklySetback) {
+            boolean hasWeeklySetback, boolean unlimited) {
     }
 
     @Transactional(readOnly = true)
@@ -52,10 +56,10 @@ public class SpoonService {
         LocalDate today = now.toLocalDate();
         LocalDate monday = SpoonPolicy.weekStart(today);
         String month = SpoonPolicy.monthKey(today);
-        return new Status(balance(userId, month),
+        return new Status(unlimited ? Long.MAX_VALUE : balance(userId, month),
                 entryRepository.earnedInWeek(userId, monday), SpoonPolicy.WEEKLY_LIMIT,
                 entryRepository.earnedInMonth(userId, month), SpoonPolicy.MONTHLY_LIMIT,
-                schedules.countWeeklySetbacks(userId, monday, monday.plusWeeks(1), today, now.toLocalTime()) > 0);
+                schedules.countWeeklySetbacks(userId, monday, monday.plusWeeks(1), today, now.toLocalTime()) > 0, unlimited);
     }
 
     @Transactional(readOnly = true)
@@ -91,7 +95,7 @@ public class SpoonService {
         }
         LocalDateTime now = LocalDateTime.now(clock);
         long balance = balance(userId, SpoonPolicy.monthKey(now.toLocalDate()));
-        if (balance < price) {
+        if (!unlimited && balance < price) {
             throw new RuleException(HttpStatus.CONFLICT, "이슬이 " + (price - balance) + "개 모자라요.");
         }
         return entryRepository.save(SpoonEntry.spent(userId, price, sourceKey, now));

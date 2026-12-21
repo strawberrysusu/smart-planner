@@ -14,7 +14,7 @@ function SpoonStatusBar({ status }: { status: SpoonStatus }) {
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-title text-title-sm">{tr('보상 이슬')}</span>
-        <span className="font-mono text-mono-md tabular-nums">{tr('{0}개##개수', status.balance)}</span>
+        <span className="font-mono text-mono-md tabular-nums">{tr('{0}개##개수', status.unlimited ? '∞' : status.balance)}</span>
       </div>
       {limits.map(({ name, earned, limit }) => (
         <div key={name} className="flex items-center gap-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">

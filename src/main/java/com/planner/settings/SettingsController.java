@@ -2,8 +2,6 @@ package com.planner.settings;
 
 import java.time.Clock;
 import java.time.Duration;
-import java.util.ArrayList;
-import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -27,19 +25,16 @@ import com.planner.notification.ReminderMailer;
 import com.planner.settings.SettingsResponses.EmailNotifyRequest;
 import com.planner.settings.SettingsResponses.EmailNotifyResponse;
 import com.planner.settings.SettingsResponses.NicknameRequest;
-import com.planner.settings.SettingsResponses.Option;
 import com.planner.settings.SettingsResponses.PasswordRequest;
 import com.planner.settings.SettingsResponses.SettingsResponse;
 import com.planner.settings.SettingsResponses.SituationRequest;
 import com.planner.settings.SettingsResponses.SituationResponse;
-import com.planner.settings.SettingsResponses.UseTypeRequest;
 import com.planner.settings.SettingsService.PasswordChange;
 import com.planner.settings.SettingsService.PasswordResult;
 import com.planner.settings.SettingsService.SituationChange;
 import com.planner.survey.SurveyService;
 import com.planner.team.TeamService;
 import com.planner.user.Situation;
-import com.planner.user.UseType;
 import com.planner.user.User;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -75,13 +70,8 @@ public class SettingsController {
     public SettingsResponse settings(HttpServletRequest httpRequest) {
         Long userId = LoginSession.getUserId(httpRequest);
         User user = settingsService.findUser(userId);
-
-        List<Option> useTypes = new ArrayList<>();
-        for (UseType useType : UseType.values()) {
-            useTypes.add(new Option(useType.name(), useType.getKoreanName()));
-        }
         return new SettingsResponse(UserResponse.from(user), user.zone().getId(), user.isEmailNotify(),
-                reminderMailer.isAvailable(), surveyService.situationOptions(), useTypes, labelService.list(userId),
+                reminderMailer.isAvailable(), surveyService.situationOptions(), labelService.list(userId),
                 labelService.other(userId), Label.MAX_PER_USER, Label.NAME_MAX, teamService.teamNameOf(userId));
     }
 
@@ -158,16 +148,6 @@ public class SettingsController {
         }
         return ResponseEntity.ok(new SituationResponse(UserResponse.from(change.user()), change.addedLabels(),
                 change.skippedForLimit()));
-    }
-
-    @PutMapping("/use-type")
-    public ResponseEntity<?> useType(@RequestBody UseTypeRequest request, HttpServletRequest httpRequest) {
-        UseType useType = request == null ? null : UseType.find(request.useType());
-        if (useType == null) {
-            return message(HttpStatus.BAD_REQUEST, "쓰는 방식을 골라 주세요.");
-        }
-        User user = settingsService.changeUseType(LoginSession.getUserId(httpRequest), useType);
-        return ResponseEntity.ok(UserResponse.from(user));
     }
 
     public record Timezone(String timezone) {}

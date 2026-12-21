@@ -15,10 +15,6 @@ const panels = {
 }
 const labels = { repeat: '반복 일정', google: 'Google 캘린더', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
 const icons = { repeat: 'repeat', google: 'calendar_month', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
-const GAP = 8
-const TRIGGER_OFFSET = 6
-// 모바일에서 트리거가 없는 경로(검사관의 반복 관리)로 열면 상단 바 아래에 펼친다.
-const FLOATING_TOP = 64
 type Tool = keyof typeof panels
 export function CalendarTools({ initialId, schedules, onClose, onChanged, anchorRef }: {
   initialId: number | null; schedules: Schedule[]; onClose: () => void; onChanged: () => void
@@ -32,31 +28,8 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, anchor
   const scheduleId = schedules.some(s => s.id === picked) ? picked : null
 
   useLayoutEffect(() => {
-    const place = () => {
-      const el = panel.current
-      if (!el) return
-      const vw = window.innerWidth
-      const vh = window.innerHeight
-      const rect = anchorRef?.current?.getBoundingClientRect()
-      const anchored = rect && rect.width > 0 && rect.height > 0 && rect.bottom > 0 && rect.top < vh
-      const width = Math.min(704, vw - GAP * 2)
-      const top = anchored ? rect.bottom + TRIGGER_OFFSET : FLOATING_TOP
-      el.style.top = `${top}px`
-      el.style.width = `${width}px`
-      el.style.maxHeight = `${Math.max(220, vh - top - GAP)}px`
-      if (anchored) {
-        el.style.left = 'auto'
-        el.style.right = `${Math.max(GAP, vw - rect.right)}px`
-      } else {
-        el.style.left = `${(vw - width) / 2}px`
-        el.style.right = 'auto'
-      }
-    }
-    place()
     panel.current?.focus({ preventScroll: true })
-    window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
-  }, [anchorRef])
+  }, [])
 
   useEffect(() => {
     const onPointerDown = (event: PointerEvent) => {

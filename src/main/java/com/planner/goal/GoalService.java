@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.planner.common.RuleException;
 import com.planner.goal.GoalResponses.GoalListResponse;
 import com.planner.goal.GoalResponses.GoalResponse;
+import com.planner.user.User;
 import com.planner.user.UserRepository;
 
 @Service
@@ -31,11 +32,19 @@ public class GoalService {
     }
 
     public GoalListResponse list(Long userId) {
+        var user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다."));
         List<GoalResponse> goals = new ArrayList<>();
         for (Goal goal : goalRepository.findByUserIdOrderByIdAsc(userId)) {
             goals.add(GoalResponse.from(goal));
         }
-        return new GoalListResponse(goals, Goal.MAX_PER_USER, Goal.TITLE_MAX);
+        return new GoalListResponse(goals, Goal.MAX_PER_USER, Goal.TITLE_MAX, user.isGoalsShared());
+    }
+
+    @Transactional
+    public GoalListResponse changeShared(Long userId, boolean shared) {
+        lockUser(userId).changeGoalsShared(shared);
+        return list(userId);
     }
 
     @Transactional
@@ -70,8 +79,8 @@ public class GoalService {
                 .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "목표를 찾을 수 없습니다."));
     }
 
-    private void lockUser(Long userId) {
-        userRepository.findByIdForUpdate(userId).orElseThrow();
+    private User lockUser(Long userId) {
+        return userRepository.findByIdForUpdate(userId).orElseThrow();
     }
 
 }

@@ -111,9 +111,9 @@ class CollabApiTests {
     }
 
     @Test void midnightOvernightAndHalfOpenTimeBoundaries() throws Exception {
-        schedules.save(new Schedule(g,DAY.minusDays(1),LocalTime.of(23,0),LocalTime.of(9,30),SECRET,null,true));
-        schedules.save(new Schedule(g,DAY.minusDays(2),DAY,LocalTime.NOON,LocalTime.MIDNIGHT,SECRET,null,true,null));
-        schedules.save(new Schedule(g,DAY,LocalTime.of(17,45),null,SECRET,null,true));
+        schedules.save(new Schedule(g,DAY.minusDays(1),LocalTime.of(23,0),LocalTime.of(9,30),SECRET,null,false));
+        schedules.save(new Schedule(g,DAY.minusDays(2),DAY,LocalTime.NOON,LocalTime.MIDNIGHT,SECRET,null,false,null));
+        schedules.save(new Schedule(g,DAY,LocalTime.of(17,45),null,SECRET,null,false));
         request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$[0].start").value("2026-12-12T09:30:00"));
     }
@@ -150,7 +150,7 @@ class CollabApiTests {
     }
 
     @Test void openEndedEventsBlockOneHourUnlessMarkedAway() throws Exception {
-        var open=schedules.save(new Schedule(g,DAY,LocalTime.of(9,0),null,SECRET,null,true));
+        var open=schedules.save(new Schedule(g,DAY,LocalTime.of(9,0),null,SECRET,null,false));
         request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$[0].start").value("2026-12-12T10:00:00"));
         request(guest,put(ROOT+"/schedules/"+open.getId()+"/away"),"{\"enabled\":true}").andExpect(status().isOk());
@@ -186,7 +186,7 @@ class CollabApiTests {
     @Test void explicitTimedMeetingEndsOneMinuteBeforeAllDayAndRequiresFreshReply() throws Exception {
         var edit = """
                 {"date":"2026-12-12","startTime":"00:00","endTime":"23:59","title":"회의",
-                 "allDay":false,"privateToMe":true,"revision":0}
+                 "allDay":false,"privateToMe":false,"revision":0}
                 """;
         String path = "/api/schedules/" + meeting.getId();
         request(host, put(path), edit).andExpect(status().isOk());
@@ -198,9 +198,20 @@ class CollabApiTests {
         var last = schedules.save(new Schedule(o, DAY, LocalTime.of(23,59), null, "마지막 1분", null, false));
         String check = ROOT + "/schedules/" + last.getId() + "/check";
         request(other, post(check), selection(h)).andExpect(jsonPath("$.conflict").value(false));
-        request(host, put(path), edit.replace("false", "true").replace(":0}", ":1}")).andExpect(status().isOk());
+        request(host, put(path), edit.replace("\"allDay\":false", "\"allDay\":true").replace(":0}", ":1}")).andExpect(status().isOk());
         request(other, post(check), selection(h)).andExpect(jsonPath("$.conflict").value(true));
         request(guest, get(ROOT + "/inbox"), null).andExpect(jsonPath("$[0].reply").value("PENDING"));
         request(guest, put(inbox), seen).andExpect(status().isConflict());
+    }
+
+    @Test void privateSchedulesDoNotCountInMeetingAvailabilityOrConflicts() throws Exception {
+        var secret = schedules.save(new Schedule(g, DAY, LocalTime.of(10, 0), LocalTime.of(11, 0), SECRET, null, true));
+        request(guest, put(ROOT + "/schedules/" + secret.getId() + "/away"), "{\"enabled\":true}")
+                .andExpect(status().isOk());
+        request(other, post(ROOT + "/slots"), selection(g)).andExpect(jsonPath("$.length()").value(18));
+        var probe = schedules.save(new Schedule(o, DAY, LocalTime.of(10, 30), LocalTime.of(10, 45), "겹침 확인", null, false));
+        request(other, post(ROOT + "/schedules/" + probe.getId() + "/check"), selection(g))
+                .andExpect(jsonPath("$.conflict").value(false))
+                .andExpect(jsonPath("$.awayConflict").value(false));
     }
 }

@@ -102,11 +102,17 @@ test('하위 할 일이 없거나 깨져 있어도 빈 목록으로 본다', () 
   assert.deepEqual(item.subtasks, [])
 })
 
-test('목록 색이 낯설면 primary 로 그린다', () => {
+test('목록 색이 낯설면 primary 로 그리고 공유 중인 목록만 표시한다', () => {
   assert.deepEqual(toTaskList({ id: 'list-1', title: '내 업무', color: '무지개' }), {
     id: 'list-1',
     title: '내 업무',
     color: 'primary',
+  })
+  assert.deepEqual(toTaskList({ id: 'list-2', title: '공유 목록', color: 'primary', shared: true }), {
+    id: 'list-2',
+    title: '공유 목록',
+    color: 'primary',
+    shared: true,
   })
 })
 

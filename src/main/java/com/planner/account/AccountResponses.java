@@ -15,11 +15,12 @@ public final class AccountResponses {
     }
 
     public record AccountView(Long id, String email, String nickname, String situation, String useType,
-            String timezone, boolean emailNotify, String createdAt, String deletionScheduledFor) {
+            String timezone, boolean emailNotify, boolean goalsShared, String createdAt,
+            String deletionScheduledFor) {
     }
 
     public record SettingsView(String timezone, boolean emailNotify, String situation, String useType,
-            List<LabelView> labels, List<DayLabelView> dayLabels) {
+            boolean goalsShared, List<LabelView> labels, List<DayLabelView> dayLabels) {
     }
 
     public record LabelView(Long id, String name, String color, int sortOrder) {
@@ -33,7 +34,7 @@ public final class AccountResponses {
             String meetingUrl, String eventColor, String deletedAt, boolean allDay) {
     }
 
-    public record TaskListView(String id, String title, String color, String createdAt) {
+    public record TaskListView(String id, String title, String color, String createdAt, boolean shared) {
     }
 
     public record TaskView(String id, String listId, String title, String notes, String dueDate, String layer,

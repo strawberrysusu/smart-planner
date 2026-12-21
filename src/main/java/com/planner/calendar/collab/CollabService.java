@@ -173,7 +173,7 @@ public class CollabService {
         invitation.reply=reply;
     }
 
-    // 비공개 일정도 충돌 검사에 포함하되 시간과 부재 여부만 조회한다.
+    // 비공개 일정은 팀원에게 보이지 않으므로 빈 시간과 충돌 검사에서도 뺀다. 수락한 모임 초대는 참석자가 이미 아는 약속이라 포함한다.
     private List<Busy> busy(long team,List<Long> users,MeetingWindow window,long skip) {
         String range="""
                 and s.id<>:skip and s.scheduleDate between :earliest and :last
@@ -182,7 +182,7 @@ public class CollabService {
         String select="select s.scheduleDate,s.startTime,s.endDate,s.endTime,s.allDay,";
         var out=new ArrayList<Busy>();
         for(String from : List.of(
-                "case when a.id is null then false else true end from Schedule s join TeamMember m on m.userId=s.userId left join AwayMarker a on a.schedule.id=s.id where m.teamId=:team and m.userId in :users ",
+                "case when a.id is null then false else true end from Schedule s join TeamMember m on m.userId=s.userId left join AwayMarker a on a.schedule.id=s.id where m.teamId=:team and m.userId in :users and (s.privateToMe is null or s.privateToMe = false) ",
                 // 모임 참석은 시간을 차지하지만 참석자의 부재를 뜻하지 않는다.
                 "false from MeetingInvite i join i.schedule s join i.guest m join i.host h where i.reply='ACCEPTED' and h.teamId=m.teamId and h.userId=s.userId and m.teamId=:team and m.userId in :users ")) {
             var first=window.start().toLocalDate();

@@ -121,9 +121,9 @@ class ScheduleRevisionTests {
                 .andExpect(jsonPath("$.code").value("SCHEDULE_CHANGED"));
 
         mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(teammate))
-                .andExpect(jsonPath("$.members[0].schedules[0].title").value("비공개 일정"))
-                .andExpect(jsonPath("$.members[0].schedules[0].privateToMe").value(true))
-                .andExpect(jsonPath("$.members[0].schedules[0].startTime").value("14:00"));
+                .andExpect(jsonPath("$.members[0].schedules").isEmpty());
+        mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(owner))
+                .andExpect(jsonPath("$.members[0].schedules").isEmpty());
         mvc.perform(get("/api/calendar").param("month", "2030-12").session(owner))
                 .andExpect(jsonPath("$.schedules[0].privateToMe").value(true))
                 .andExpect(jsonPath("$.schedules[0].startTime").value("14:00"))
@@ -149,8 +149,9 @@ class ScheduleRevisionTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("나만 보기를 켤지 끌지 다시 골라 주세요."));
         mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(teammate))
-                .andExpect(jsonPath("$.members[0].schedules[0].title").value("비공개 일정"))
-                .andExpect(jsonPath("$.members[0].schedules[0].startTime").value("14:00"));
+                .andExpect(jsonPath("$.members[0].schedules").isEmpty());
+        mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(owner))
+                .andExpect(jsonPath("$.members[0].schedules").isEmpty());
     }
 
     @Test

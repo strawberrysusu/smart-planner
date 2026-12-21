@@ -130,7 +130,7 @@ class ScheduleLabelApiTests {
         String month = send(get("/api/teams/calendar?month=2026-12"), null, 200);
         assertThat(month).doesNotContain("비밀이름", "공부", "숨긴 일정", "labelId", "occurrenceLabel");
         assertThat((List<String>) JsonPath.read(month, "$..schedules[*].title"))
-                .containsExactlyInAnyOrder("보이는 일정", "기타 일정", "비공개 일정", "반복 일정", "반복 일정");
+                .containsExactlyInAnyOrder("보이는 일정", "기타 일정", "반복 일정", "반복 일정");
         assertThat((List<?>) JsonPath.read(month, "$..labels[*]")).isEmpty();
     }
 }

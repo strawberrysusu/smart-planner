@@ -294,6 +294,7 @@ export const SERVER: Record<string, Translation> = {
   '이미 같은 목표가 있습니다.': ['You already have the same goal.', '同じ目標がすでにあります。'],
   '목표는 {0}개까지 만들 수 있습니다.': ['You can create up to {0} goals.', '目標は{0}個まで作れます。'],
   '목표를 찾을 수 없습니다.': ['Goal not found.', '目標が見つかりません。'],
+  '공유 설정을 골라 주세요.': ['Choose whether to share.', '共有するか選んでください。'],
   '답을 보내 주세요.': ['Please send an answer.', '回答を送ってください。'],
   '화면을 새로고침한 뒤 다시 저장해 주세요.': ['Refresh the screen, then save again.', '画面を再読み込みしてから、もう一度保存してください。'],
   '답은 {0}자 이하여야 합니다.': ['The answer must be {0} characters or fewer.', '回答は{0}文字以内にしてください。'],
@@ -336,9 +337,9 @@ export const SERVER: Record<string, Translation> = {
   ],
   '쓰는 방식을 골라 주세요.': ['Choose how you use the app.', '使い方を選んでください。'],
   '켜기 또는 끄기를 골라 주세요.': ['Choose on or off.', 'オンかオフを選んでください。'],
-  '이미 설문을 마쳤어요. 상황과 쓰는 방식은 메뉴 > 설정에서 바꿀 수 있어요.': [
-    'You\'ve already finished the survey. You can change your situation and how you use the app in Menu > Settings.',
-    'アンケートはすでに終わっています。状況と使い方はメニュー > 設定で変えられます。',
+  '이미 설문을 마쳤어요. 상황은 메뉴 > 설정에서 바꿀 수 있어요.': [
+    'You\'ve already finished the survey. You can change your situation in Menu > Settings.',
+    'アンケートはすでに終わっています。状況はメニュー > 設定で変えられます。',
   ],
   '목록 내용을 다시 보내 주세요.': ['Please send the list again.', 'リストの内容をもう一度送ってください。'],
   '할 일 목록은 {0}개까지 만들 수 있어요.': ['You can create up to {0} task lists.', 'やることリストは{0}個まで作れます。'],

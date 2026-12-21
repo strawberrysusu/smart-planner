@@ -48,6 +48,7 @@ export type SpoonStatus = {
   hasWeeklySetback?: boolean
   earnedThisMonth: number
   monthlyLimit: number
+  unlimited?: boolean // 테스트용 무한 이슬
 }
 
 export type AccessoryItem =
@@ -142,12 +143,34 @@ export type Team = {
   members: Member[]
 }
 
+export type TeamTask = {
+  title: string
+  completed: boolean
+  dueDate: string | null
+}
+
+export type TeamTaskList = {
+  id: string
+  title: string
+  color: string
+  tasks: TeamTask[]
+}
+
+export type TeamGoal = {
+  id: number
+  title: string
+  targetDate: string | null
+  done: boolean
+}
+
 export type MemberMonth = {
   userId: number
   nickname: string
   labels: Label[]
   dayLabels: DayLabel[]
   schedules: TeamSchedule[]
+  taskLists?: TeamTaskList[]
+  goals?: TeamGoal[]
 }
 
 export type TeamMonth = {
@@ -238,6 +261,7 @@ export type GoalList = {
   goals: Goal[]
   limit: number
   titleMax: number
+  shared?: boolean
 }
 
 export type SettingsData = {
@@ -245,7 +269,6 @@ export type SettingsData = {
   emailNotify: boolean
   mailAvailable: boolean
   situations: SituationOption[]
-  useTypes: { code: string; name: string }[]
   labels: LabelSetting[]
   otherLabel: LabelSetting
   labelLimit: number

@@ -56,24 +56,17 @@ public final class CalendarResponses {
             SpoonService.Status spoons) {
     }
 
-    // 남의 비공개 일정은 id도 보내지 않는다. 번호가 같으면 공유였던 일정이 어디로 옮겨졌는지 알 수 있다.
-    // 그 메모·주소·색도 비운다. 메모는 주인이 "팀원에게 공유"를 켠 때만 팀원에게 보낸다.
+    // 팀 달력에는 공유한 일정만 담는다. 메모는 주인이 "팀원에게 공유"를 켠 때만 보낸다.
     public record TeamScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor,
             @JsonInclude(JsonInclude.Include.NON_NULL) Boolean allDay) {
 
-        public static final String HIDDEN_TITLE = "비공개 일정";
-
-        public static TeamScheduleResponse from(Schedule schedule, Long viewerId) {
-            boolean owner = schedule.getUserId().equals(viewerId);
-            boolean hidden = schedule.isPrivateToMe() && !owner;
-            return new TeamScheduleResponse(hidden ? null : schedule.getId(), schedule.getScheduleDate().toString(), endDateOf(schedule),
+        public static TeamScheduleResponse from(Schedule schedule) {
+            return new TeamScheduleResponse(schedule.getId(), schedule.getScheduleDate().toString(), endDateOf(schedule),
                     DateTexts.formatTime(schedule.getStartTime()), DateTexts.formatTime(schedule.getEndTime()),
-                    hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe(),
-                    !hidden && (owner || schedule.isMemoShared()) ? schedule.getMemo() : null,
-                    !hidden && schedule.isMemoShared(), hidden ? null : schedule.getAddress(),
-                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor(),
-                    hidden ? null : schedule.isAllDay());
+                    schedule.getTitle(), schedule.isPrivateToMe(),
+                    schedule.isMemoShared() ? schedule.getMemo() : null, schedule.isMemoShared(),
+                    schedule.getAddress(), schedule.getMeetingUrl(), schedule.getEventColor(), schedule.isAllDay());
         }
     }
 

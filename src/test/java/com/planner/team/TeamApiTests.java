@@ -250,7 +250,7 @@ class TeamApiTests {
     }
 
     @Test
-    void teammatesSeePrivateSchedulesOnlyAsBusyTime() throws Exception {
+    void teamCalendarHidesPrivateSchedulesFromOwnerAndTeammates() throws Exception {
         MockHttpSession leader = TestAccounts.surveyed(mvc, "team-priv-l@example.com", "리더", "STUDENT", "TEAM");
         MockHttpSession member = TestAccounts.surveyed(mvc, "team-priv-m@example.com", "멤버", "STUDENT", "TEAM");
         String code = createTeam(leader, "공유 범위");
@@ -271,20 +271,16 @@ class TeamApiTests {
         String leaderView = mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(leader))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.members[1].nickname").value("멤버"))
+                .andExpect(jsonPath("$.members[1].schedules.length()").value(1))
                 .andExpect(jsonPath("$.members[1].schedules[0].title").value("가입 전 일정"))
                 .andExpect(jsonPath("$.members[1].schedules[0].privateToMe").value(false))
-                .andExpect(jsonPath("$.members[1].schedules[1].title").value("비공개 일정"))
-                .andExpect(jsonPath("$.members[1].schedules[1].id").value(Matchers.nullValue()))
                 .andExpect(jsonPath("$.members[1].schedules[0].id").value(Matchers.notNullValue()))
-                .andExpect(jsonPath("$.members[1].schedules[1].startTime").value("10:00"))
-                .andExpect(jsonPath("$.members[1].schedules[1].endTime").value("11:00"))
-                .andExpect(jsonPath("$.members[1].schedules[1].privateToMe").value(true))
                 .andReturn().getResponse().getContentAsString();
         assertThat(leaderView).doesNotContain("병원 진료").doesNotContain("remindMinutes");
 
         mvc.perform(get("/api/teams/calendar").param("month", "2030-12").session(member))
-                .andExpect(jsonPath("$.members[1].schedules[1].title").value("병원 진료"))
-                .andExpect(jsonPath("$.members[1].schedules[1].privateToMe").value(true));
+                .andExpect(jsonPath("$.members[1].schedules.length()").value(1))
+                .andExpect(jsonPath("$.members[1].schedules[0].title").value("가입 전 일정"));
     }
 
     @Test

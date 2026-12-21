@@ -13,7 +13,6 @@ import com.planner.label.LabelRepository;
 import com.planner.label.PresetLabel;
 import com.planner.label.PresetLabelRepository;
 import com.planner.user.Situation;
-import com.planner.user.UseType;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
@@ -109,13 +108,6 @@ public class SettingsService {
             added++;
         }
         return new SituationChange(user, added, skippedForLimit);
-    }
-
-    @Transactional
-    public User changeUseType(Long userId, UseType useType) {
-        User user = lockUser(userId);
-        user.changeUseType(useType);
-        return user;
     }
 
     @Transactional

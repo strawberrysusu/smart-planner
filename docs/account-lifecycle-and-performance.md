@@ -18,8 +18,8 @@
 
 `GET /api/account/export?format=json` 또는 `format=csv`는 로그인한 회원의 자료만 내려줍니다. 설정 변경과 같은 민감한 경로이므로 `SettingsProof`의 `X-Settings-Proof`, 현재 탭을 확인하는 `X-Planner-User`, `X-Requested-With`가 필요합니다. 응답은 `Cache-Control: no-store`와 `Content-Disposition: attachment`로 나갑니다.
 
-- `json`(기본): `formatVersion`, `exportedAt`, `account`, `settings`(시간대·알림 설정·라벨·날짜 라벨), `schedules`, `taskLists`, `tasks`, `goals`를 담습니다.
-- `csv`: UTF-8 CSV 파일들을 담은 ZIP을 내려줍니다. 안에는 `account.csv`, `settings.csv`, `labels.csv`, `day-labels.csv`, `schedules.csv`, `task-lists.csv`, `tasks.csv`, `goals.csv`가 들어 있습니다. 쉼표·따옴표·줄바꿈은 CSV 규칙대로 따옴표로 감쌉니다.
+- `json`(기본, 현재 `formatVersion`은 `2`): `formatVersion`, `exportedAt`, `account`, `settings`(시간대·알림 설정·라벨·날짜 라벨), `schedules`, `taskLists`, `tasks`, `goals`를 담습니다. `account`와 `settings`에는 목표 공유 설정 `goalsShared`가, `taskLists`에는 목록 공유 설정 `shared`가 들어갑니다.
+- `csv`: UTF-8 CSV 파일들을 담은 ZIP을 내려줍니다. 안에는 `account.csv`, `settings.csv`, `labels.csv`, `day-labels.csv`, `schedules.csv`, `task-lists.csv`, `tasks.csv`, `goals.csv`가 들어 있습니다. `account.csv`·`settings.csv`에는 `goalsShared`, `task-lists.csv`에는 `shared` 칸이 있습니다. 쉼표·따옴표·줄바꿈은 CSV 규칙대로 따옴표로 감쌉니다.
 - 휴지통에 있는 일정도 `deletedAt`과 함께 포함합니다. 비밀번호 해시, 로컬 키, 토큰, Google 연결 식별자, 다른 회원의 자료는 내보내지 않습니다.
 - 일정만 `.ics`로 내보내려면 기존 `GET /api/calendar/ical`을 사용합니다.
 

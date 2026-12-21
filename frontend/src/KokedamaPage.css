@@ -1,62 +1,31 @@
 .feature-shell:has(.kokedama-page) {
-  background: #e9e6de;
+  background: var(--color-light-surface-container-low);
+  color: var(--color-light-on-surface);
+}
+
+.dark .feature-shell:has(.kokedama-page) {
+  background: var(--color-dark-surface);
+  color: var(--color-dark-on-surface);
 }
 
 .kokedama-page {
-  --ink: #49352d;
-  --line: #b9aa9b;
-  --paper: #fbf9f4;
-  --text: #3b2a24;
-  --text-sub: #6b5a50;
+  --ink: var(--color-light-on-surface);
+  --line: var(--color-light-outline-variant);
+  --paper: var(--color-light-surface-container-lowest);
+  --text: var(--color-light-on-surface);
+  --text-sub: var(--color-light-on-surface-variant);
   display: flex;
   flex-direction: column;
   gap: 16px;
   color: var(--text);
 }
 
-.feature-shell .kokedama-page .page-head {
-  padding-right: 0;
-}
-
-.feature-shell .kokedama-page .page-head h1 {
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.kokedama-links {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.kokedama-page .back-link,
-.kokedama-icon-button {
-  min-height: 44px;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1.5px solid #8d7a6c;
-}
-
-.kokedama-page .back-link {
-  font-weight: 600;
-}
-
-.kokedama-icon-button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  padding: 0;
-  border-radius: 12px;
-}
-
-.kokedama-page .back-link:hover,
-.kokedama-icon-button:hover {
-  background: #f1ebe0;
-}
-
-.kokedama-icon-button svg {
-  width: 30px;
-  height: 30px;
+.dark .kokedama-page {
+  --ink: var(--color-dark-on-surface);
+  --line: var(--color-dark-outline-variant);
+  --paper: var(--color-dark-surface-container-low);
+  --text: var(--color-dark-on-surface);
+  --text-sub: var(--color-dark-on-surface-variant);
 }
 
 .feature-shell .kokedama-page .panel {
@@ -65,25 +34,48 @@
 }
 
 .feature-shell .kokedama-page .btn-primary {
-  color: #fbf8f2;
-  background: var(--ink);
+  color: var(--color-light-on-primary);
+  background: var(--color-light-primary);
+}
+
+.dark .feature-shell .kokedama-page .btn-primary {
+  color: var(--color-dark-on-primary);
+  background: var(--color-dark-primary);
 }
 
 .feature-shell .kokedama-page .btn-secondary {
   color: var(--ink);
   background: var(--paper);
-  border: 1.5px solid #8d7a6c;
+  border: 1.5px solid var(--line);
 }
 
 .kokedama-page .kokedama-choices button {
-  background: #f4efe6;
-  border-color: #d3c7b9;
+  background: var(--color-light-surface-container-low);
+  border-color: var(--color-light-outline-variant);
+}
+
+.dark .kokedama-page .kokedama-choices button {
+  background: var(--color-dark-surface-container);
+  border-color: var(--color-dark-outline-variant);
 }
 
 .kokedama-page .kokedama-choices button[aria-pressed='true'] {
-  background: #ebe2d2;
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--color-light-on-primary);
+  background: var(--color-light-primary);
+  border-color: var(--color-light-primary);
+  box-shadow: inset 0 0 0 1px var(--color-light-primary);
+}
+
+.kokedama-page .kokedama-choices button[aria-pressed='true'] .sub {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.dark .kokedama-page .kokedama-choices button[aria-pressed='true'] {
+  color: var(--color-dark-on-primary);
+  background: var(--color-dark-primary);
+  border-color: var(--color-dark-primary);
+  box-shadow: inset 0 0 0 1px var(--color-dark-primary);
 }
 
 .kokedama-page .kokedama-swatch,
@@ -94,7 +86,7 @@
 .kokedama-kind {
   margin: 0;
   padding-bottom: 6px;
-  border-bottom: 1.5px solid #d3c7b9;
+  border-bottom: 1.5px solid var(--line);
   font-size: 0.9375rem;
   font-weight: 700;
 }
@@ -143,12 +135,12 @@
 }
 
 .kokedama-shelf button:focus-visible {
-  outline: 3px solid #2b5b78;
+  outline: 3px solid var(--color-light-primary);
   outline-offset: 2px;
 }
 
 .kokedama-page .kokedama-shelf span {
-  border-top-color: #9a6d48;
+  border-top-color: var(--line);
 }
 
 /* 양쪽 버튼 너비가 달라도 날짜가 중앙에 오도록 같은 폭을 확보한다. */
@@ -223,7 +215,8 @@
   padding: 4px 12px;
   font-size: 0.8125rem;
   font-weight: 700;
-  background: #fffaf0;
+  color: var(--text);
+  background: var(--paper);
   border-radius: 9999px;
 }
 
@@ -262,14 +255,23 @@
   display: grid;
   place-items: center;
   height: 26px;
-  color: #c9bba9;
-  background: #ece3d5;
+  color: var(--text-sub);
+  background: var(--color-light-surface-container-high);
   border-radius: 8px;
 }
 
+.dark .kokedama-drops li {
+  background: var(--color-dark-surface-container-high);
+}
+
 .kokedama-drops li[data-full] {
-  color: #58aee0;
-  background: #d5ecf7;
+  color: var(--color-light-primary);
+  background: var(--color-light-primary-soft);
+}
+
+.dark .kokedama-drops li[data-full] {
+  color: var(--color-dark-primary);
+  background: var(--color-dark-primary-soft);
 }
 
 .kokedama-drops svg {
@@ -293,7 +295,7 @@
   display: flex;
   gap: 6px;
   margin-bottom: 14px;
-  border-bottom: 2px solid #d3c7b9;
+  border-bottom: 2px solid var(--line);
 }
 
 .kokedama-tabs button {
@@ -306,14 +308,18 @@
   padding: 6px 0 9px;
   font-size: 0.875rem;
   font-weight: 700;
-  color: #8d7a6c;
+  color: var(--text-sub);
   background: none;
   border: 0;
   border-radius: 8px 8px 0 0;
 }
 
 .kokedama-tabs button:hover {
-  background: #f1ebe0;
+  background: var(--color-light-surface-container-high);
+}
+
+.dark .kokedama-tabs button:hover {
+  background: var(--color-dark-surface-container-high);
 }
 
 .kokedama-tabs button[aria-pressed='true'] {
@@ -424,7 +430,7 @@
   padding-top: 8px;
   font-size: 0.75rem;
   color: var(--text-sub);
-  border-top: 1px solid #e3d9cc;
+  border-top: 1px solid var(--line);
 }
 
 .kokedama-water .kokedama-seed {
@@ -432,4 +438,133 @@
   min-height: 44px;
   border-radius: 9999px;
   font-weight: 700;
+}
+
+.kokedama-play {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.kokedama-play button { flex: 1 0 auto; }
+
+.moss-flex { transform: scale(.86); }
+/* 유리 벽은 그림의 경계를 지나 창가 아래까지 이어진다. */
+.kokedama-stage .moss-scene:has(.moss-dip) svg { overflow: visible; }
+.moss-dip { transform: translateY(var(--dip-depth)); }
+.moss-dip-base, .moss-sip { opacity: 0; }
+.moss-bubble { opacity: .68; }
+.moss-squeeze { transform: translateY(var(--squeeze-lift)) scale(.78, .88); }
+.moss-drip, .moss-ripple { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .moss-arm { animation: flex-arm 3.25s ease-in-out both; }
+  .moss-flex { animation: flex-body 3.25s ease-in-out both; }
+  .moss-dip { animation: moss-dip 4.2s ease-in-out both; }
+  .moss-absorb { animation: moss-absorb 4.2s ease-in-out both; }
+  .moss-relaxed-eyes { animation: moss-content 4.2s ease-in-out both; }
+  .moss-sip { animation: moss-sip .72s 1.28s ease-in-out 2 both; }
+  .moss-dip-base { animation: dip-base 4.2s ease-in-out both; }
+  .moss-basin { animation: basin-rise 4.2s ease-in-out both; }
+  .moss-tide { animation: moss-tide 4.2s ease-in-out both; }
+  .moss-bubble { animation: bubble-rise 1.12s ease-in-out both; }
+  .moss-squeeze { animation: moss-squeeze 2.6s cubic-bezier(.4, 0, .25, 1) both; }
+  .moss-runoff > ellipse { animation: moss-pool 2.6s ease-out both; }
+  .moss-drip { animation: moss-drip .4s ease-in both; }
+  .moss-ripple { animation: moss-ripple .42s ease-out both; }
+}
+
+@keyframes flex-arm {
+  0%, 100% { transform: rotate(66deg) scale(0); }
+  13%, 78% { transform: rotate(-6deg); }
+  20%, 43%, 66% { transform: rotate(-9deg) scaleY(1.23); }
+  31%, 55% { transform: rotate(-4deg) scaleY(.95); }
+}
+
+@keyframes flex-body {
+  0%, 100% { transform: scale(1); }
+  13%, 78% { transform: scale(.86); }
+}
+
+@keyframes moss-dip {
+  0%, 100% { transform: translateY(0); }
+  15%, 84% { transform: translateY(-9px); }
+  39%, 67% { transform: translateY(var(--dip-depth)); }
+  53% { transform: translateY(calc(var(--dip-depth) - 5px)); }
+}
+
+@keyframes moss-absorb {
+  0%, 31%, 81%, 100% { transform: none; }
+  43% { transform: scale(1.065, .99); }
+  49% { transform: scale(1.025, 1.012); }
+  61% { transform: scale(1.095, .985); }
+  70% { transform: scale(1.045, 1.015); }
+}
+
+@keyframes moss-content {
+  0%, 32%, 72%, 100% { opacity: 0; }
+  35%, 68% { opacity: 1; }
+}
+
+@keyframes moss-sip {
+  from { opacity: 0; transform: translate(27px, 12px); }
+  45% { opacity: .85; }
+  to { opacity: 0; transform: translate(-26px, -6px); }
+}
+
+@keyframes dip-base {
+  0%, 100% { opacity: 1; }
+  16%, 86% { opacity: 0; }
+}
+
+@keyframes basin-rise {
+  0%, 100% { opacity: 0; transform: translateY(245px); }
+  16%, 85% { opacity: 1; }
+  32%, 70% { transform: translateY(0); }
+}
+
+@keyframes moss-tide {
+  from { transform: translate(-90px, 16px); }
+  38% { transform: translate(-18px, -6px); }
+  52% { transform: translate(12px, 1px); }
+  65% { transform: translate(44px, -3px); }
+  to { transform: translate(90px, 18px); }
+}
+
+@keyframes bubble-rise {
+  from { opacity: 0; transform: translate(0, 0); }
+  22% { opacity: .88; transform: translate(4px, -23px); }
+  63% { transform: translate(-3px, -84px); }
+  90% { opacity: .7; }
+  to { opacity: 0; transform: translate(3px, -133px); }
+}
+
+@keyframes moss-squeeze {
+  0%, 100% { transform: none; }
+  6%, 93% { transform: scale(1.035, .94); }
+  17%, 75% { transform: translateY(var(--squeeze-lift)) scale(.96, .87); }
+  27%, 34% { transform: translateY(var(--squeeze-lift)) scale(.66, .91); }
+  44% { transform: translateY(var(--squeeze-lift)) scale(1.04, .8); }
+  50%, 83% { transform: translateY(var(--squeeze-lift)) scale(.94, .88); }
+  59%, 64% { transform: translateY(var(--squeeze-lift)) scale(.73, .91); }
+  70% { transform: translateY(var(--squeeze-lift)) scale(1.01, .84); }
+}
+
+@keyframes moss-pool {
+  0%, 30% { opacity: 0; }
+  38%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes moss-drip {
+  from { opacity: 0; transform: translateY(-51px) scale(.35); }
+  35% { opacity: 1; transform: translateY(-41px) scale(.83, 1.1); }
+  92% { opacity: 1; transform: translateY(-4px) scale(.72, 1.25); }
+  to { opacity: 0; transform: scale(1.25, .25); }
+}
+
+@keyframes moss-ripple {
+  from { opacity: 1; transform: scale(.2); }
+  to { opacity: 0; transform: scale(1.45); }
 }

@@ -34,7 +34,7 @@
 
 - **비밀번호**는 `PasswordForm`에서 새 값과 확인 값이 일치해야 보내요. 서버의 `password`는 지금 비밀번호를 확인해요. ‘이 기기에서 로그인 유지’를 썼다면 변경 성공 후 이 기기도 다시 로그인해야 해요.
 - **라벨**은 [LabelSettings.tsx](../../frontend/src/LabelSettings.tsx)의 `saveEdit`을 봐요. ‘운동’을 ‘헬스’로 고칠 때 처음 보았던 이름과 색도 보내요. 다른 탭이 먼저 고쳤다면 최신 값을 다시 보여 줘요.
-- **혼자 쓰기**를 골라도 이미 들어간 팀에서 탈퇴하지 않아요. 내가 속한 팀과 쓰는 방식은 별개의 값이에요.
+- **공유 범위**는 설정에서 한 번에 고르지 않고, 할 일 목록 상세와 목표 화면 오른쪽 위의 팀 공유 스위치로 항목마다 켜고 꺼요. 공유한 목록의 할 일 메모는 팀원에게 보이지 않아요.
 - **일정 고치기**는 달력에서 기존 일정을 열어 시작해요. [PlannerApp.tsx](../../frontend/src/PlannerApp.tsx)의 `openEditModal`이 현재 판 번호를 기억하고 `handleSaveEvent`가 고친 내용과 함께 보내요.
 - [CalendarService.java](../../src/main/java/com/planner/calendar/CalendarService.java)의 `updateSchedule`은 다른 곳에서 먼저 바꾼 일정이면 `409`로 멈춰요. 자세한 예시는 [두 탭으로 일정 고치기](08-concurrency.md)에 있어요.
 
@@ -86,7 +86,6 @@
 | `PUT /api/settings/nickname` | 닉네임 바꾸기 |
 | `PUT /api/settings/password` | 비밀번호 바꾸기 (지금 비밀번호 필요) |
 | `PUT /api/settings/situation` | 상황 바꾸기 (+ 그 상황의 기본 라벨 더하기) |
-| `PUT /api/settings/use-type` | 쓰는 방식 바꾸기 |
 | `PUT /api/settings/email-notify` | 이메일 알림 켜기·끄기 |
 | `POST /api/labels` | 새 라벨 |
 | `PUT /api/labels/3` | 3번 라벨의 이름·색 바꾸기 |
@@ -145,7 +144,7 @@ Codex 검산 뒤 고친 판은 BCrypt 계산까지 잠근 채로 했습니다. �
 
 기존 라벨은 지우지 않습니다. 이미 날짜에 붙여 둔 라벨이 사라지면 달력이 비어 버리기 때문입니다. 필요 없는 라벨은 아래의 라벨 관리에서 직접 지웁니다.
 
-쓰는 방식(혼자, 팀)은 고르는 순간 저장됩니다. 지금은 기록만 해 두고, 팀에 들어가고 나가는 것은 팀 화면에서 합니다. 그래서 "혼자 쓰기"를 골라도 팀에서 나가지지는 않습니다. 이것을 헷갈리지 않게, 이 칸에 지금 팀 공유 상태를 보여 줍니다([`SettingsPage.tsx` 353줄](https://github.com/strawberrysusu/smart-planner/blob/b88304eaf943c9aef86d647874d8c6b83b1ade9a/frontend/src/SettingsPage.tsx#L353)). 팀에 들어가 있으면 "지금 'OO' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. ... 공유를 멈추려면 팀 화면에서 '팀에서 나가기'를 눌러 주세요."가, 아니면 "지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요."가 보입니다. 팀 이름은 `GET /api/settings`가 같이 보내 줍니다([`SettingsController.java` 86줄](https://github.com/strawberrysusu/smart-planner/blob/b88304eaf943c9aef86d647874d8c6b83b1ade9a/src/main/java/com/planner/settings/SettingsController.java#L86)).
+전에는 계정 설정에 "쓰는 방식(혼자, 팀)" 칸이 있었지만, 이제는 할 일 목록마다와 목표 목록 오른쪽 위의 공유 스위치로 팀원에게 보여 줄지 항목별로 고릅니다. 공유 상태는 `PUT /api/tasks/lists/{id}/share`와 `PUT /api/goals/share`로 저장하고, 팀 달력 응답에 공유한 목록과 목표만 담아 보냅니다. 설문에서 고른 `useType`은 예전 자료 호환을 위해 남아 있지만 설정 화면에서는 더 이상 바꾸지 않습니다.
 
 ## 라벨 관리
 

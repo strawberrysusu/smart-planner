@@ -14,10 +14,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.planner.auth.LoginSession;
+import com.planner.auth.MessageResponse;
 import com.planner.task.TaskResponses.TaskBoardResponse;
 import com.planner.task.TaskResponses.TaskItemResponse;
 import com.planner.task.TaskResponses.TaskListRequest;
 import com.planner.task.TaskResponses.TaskListResponse;
+import com.planner.task.TaskResponses.TaskListShareRequest;
 import com.planner.task.TaskResponses.TaskRequest;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -85,6 +87,17 @@ public class TaskController {
             }
             return ResponseEntity.ok(earlier);
         }
+    }
+
+    @PutMapping("/lists/{id}/share")
+    public ResponseEntity<?> shareList(@PathVariable String id,
+            @RequestBody(required = false) TaskListShareRequest request, HttpServletRequest httpRequest) {
+        if (request == null || request.shared() == null) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(new MessageResponse("공유 설정을 골라 주세요."));
+        }
+        return ResponseEntity.ok(taskService.changeListShared(LoginSession.getUserId(httpRequest), id,
+                request.shared()));
     }
 
     @DeleteMapping("/lists/{id}")

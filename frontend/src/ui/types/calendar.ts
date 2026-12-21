@@ -120,4 +120,5 @@ export interface TaskList {
   id: string;
   title: string;
   color: 'primary' | 'secondary' | 'tertiary';
+  shared?: boolean;
 }

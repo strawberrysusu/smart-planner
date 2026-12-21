@@ -86,6 +86,12 @@ class AccountExportTests {
                         .content("{\"title\":\"내보내기 목표\",\"targetDate\":\"2030-12-31\","
                                 + "\"requestId\":\"" + prefix + "-goal-request\"}"))
                 .andExpect(status().isCreated());
+        mvc.perform(put("/api/tasks/lists/" + prefix + "-list/share").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"shared\":true}"))
+                .andExpect(status().isOk());
+        mvc.perform(put("/api/goals/share").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"shared\":true}"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -102,14 +108,17 @@ class AccountExportTests {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition",
                         org.hamcrest.Matchers.containsString("attachment; filename=\"pentask-export-")))
-                .andExpect(jsonPath("$.formatVersion").value("1"))
+                .andExpect(jsonPath("$.formatVersion").value("2"))
                 .andExpect(jsonPath("$.account.email").value("export-json@example.com"))
                 .andExpect(jsonPath("$.account.timezone").value("America/New_York"))
+                .andExpect(jsonPath("$.account.goalsShared").value(true))
                 .andExpect(jsonPath("$.settings.timezone").value("America/New_York"))
+                .andExpect(jsonPath("$.settings.goalsShared").value(true))
                 .andExpect(jsonPath("$.settings.dayLabels[0].date").value("2030-12-05"))
                 .andExpect(jsonPath("$.schedules.length()").value(2))
                 .andExpect(jsonPath("$.schedules[0].allDay").value(false))
                 .andExpect(jsonPath("$.taskLists[0].id").value("exp-list"))
+                .andExpect(jsonPath("$.taskLists[0].shared").value(true))
                 .andExpect(jsonPath("$.tasks[0].id").value("exp-task"))
                 .andExpect(jsonPath("$.tasks[0].subtasks[0].title").value("초안"))
                 .andExpect(jsonPath("$.goals[0].title").value("내보내기 목표"))
@@ -139,10 +148,15 @@ class AccountExportTests {
         Map<String, String> entries = unzip(result.getResponse().getContentAsByteArray());
         assertThat(entries).containsKeys("account.csv", "settings.csv", "labels.csv", "day-labels.csv",
                 "schedules.csv", "task-lists.csv", "tasks.csv", "goals.csv");
-        assertThat(entries.get("account.csv")).contains("export-csv@example.com").contains("America/New_York");
+        assertThat(entries.get("account.csv")).contains("export-csv@example.com").contains("America/New_York")
+                .contains("emailNotify,goalsShared,createdAt").contains(",true,");
+        assertThat(entries.get("settings.csv")).contains("timezone,emailNotify,situation,useType,goalsShared")
+                .contains(",true\n");
         assertThat(entries.get("labels.csv")).contains("name,color,sortOrder");
         assertThat(entries.get("day-labels.csv")).contains("2030-12-05");
         assertThat(entries.get("schedules.csv")).contains("deletedAt,allDay").contains("\"여행, \"\"계획\"\"\"").contains("휴지통 일정");
+        assertThat(entries.get("task-lists.csv")).contains("id,title,color,createdAt,shared")
+                .contains("csv-list").contains(",true\n");
         assertThat(entries.get("tasks.csv")).contains("내보내기 할 일").contains("초안");
         assertThat(entries.get("goals.csv")).contains("내보내기 목표");
     }

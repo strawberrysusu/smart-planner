@@ -675,9 +675,9 @@ export const TEXTS: Record<string, Translation> = {
     '招待コードを作り直しますか？今のコードでは参加できなくなります。',
   ],
   '팀에서 나가기': ['Leave team', 'チームを抜ける'],
-  '팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.': [
-    'Teammates can see your labels and events (title and time). To hide an event, set it to "Only me" in your calendar.',
-    'メンバーは自分のラベルと予定（タイトル・時間）を見られます。隠したい予定は、自分のカレンダーで「自分だけ表示」に変えてください。',
+  '팀원은 내 라벨과 공유한 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꾸면 팀 달력에 보이지 않아요.': [
+    'Teammates can see your labels and shared events (title and time). To hide an event, set it to "Only me" in your calendar and it won\'t appear in the team calendar.',
+    'メンバーは自分のラベルと共有した予定（タイトル・時間）を見られます。隠したい予定は、自分のカレンダーで「自分だけ表示」に変えるとチームカレンダーに表示されません。',
   ],
   '할 일은 내 계정에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.': [
     'Tasks are saved only in your account and aren\'t shared. To share one, add it as an event.',
@@ -1194,7 +1194,7 @@ export const TEXTS: Record<string, Translation> = {
     'For public events, teammates can also see the address and meeting link.',
     '公開の予定の住所と会議リンクは、メンバーにも表示されます。',
   ],
-  '나만 보기 (팀원에게는 “비공개 일정”으로 보여요)': ['Only me (teammates see it as "Private event")', '自分だけ表示（メンバーには「非公開の予定」と表示されます）'],
+  '나만 보기 (팀 달력에는 보이지 않아요)': ['Only me (hidden from the team calendar)', '自分だけ表示（チームカレンダーには表示されません）'],
   '라벨 붙이기': ['Add label', 'ラベルを付ける'],
   '일정 등록': ['Add event', '予定を登録'],
   '선택한 {0}일에 {1}': ['{1} to {0} selected {0|day|days}', '選択した{0}日に{1}'],
@@ -1704,9 +1704,9 @@ export const TEXTS: Record<string, Translation> = {
     'すでに連携されたアカウントがあるか、使用中のGoogleアドレスです。',
   ],
   '기존 펜타스크 이메일을 올바르게 입력해 주세요.': ['Enter your existing Pentask email correctly.', '既存のペンタスクのメールアドレスを正しく入力してください。'],
-  '팀에 들어가면 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. 팀에 들어가기 전에 넣은 일정도 보여요. 보여 주고 싶지 않은 일정은 내 캘린더에서 "나만 보기"를 고르면, 팀원에게는 "비공개 일정"과 시간만 보여요.': [
-    'When you join a team, teammates can see your labels and events (title and time), including events you added before joining. If you set an event to "Only me" in your calendar, teammates see only "Private event" and the time.',
-    'チームに参加すると、メンバーは自分のラベルと予定（タイトル・時間）を見られます。参加前に入れた予定も表示されます。見せたくない予定は、自分のカレンダーで「自分だけ表示」を選ぶと、メンバーには「非公開の予定」と時間だけが表示されます。',
+  '팀에 들어가면 팀원이 내 라벨과 공유한 일정(제목·시간)을 볼 수 있어요. 팀에 들어가기 전에 넣은 공유 일정도 보여요. 보여 주고 싶지 않은 일정은 내 캘린더에서 "나만 보기"를 고르면 팀 달력에는 보이지 않아요.': [
+    'When you join a team, teammates can see your labels and shared events (title and time), including shared events you added before joining. If you set an event to "Only me" in your calendar, it won\'t appear in the team calendar.',
+    'チームに参加すると、メンバーは自分のラベルと共有した予定（タイトル・時間）を見られます。参加前に入れた共有予定も表示されます。見せたくない予定は、自分のカレンダーで「自分だけ表示」を選ぶとチームカレンダーに表示されません。',
   ],
   '응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요.': [
     'The response took too long, so we stopped waiting. If you were saving, refresh and check whether it was saved before trying again.',
@@ -1918,6 +1918,7 @@ export const TEXTS: Record<string, Translation> = {
   '이번 주 이슬이 35% 미만이면 갈색, 35~75%면 초록색, 75%를 넘으면 보라색이에요. 취소하거나 놓친 계획은 회색 얼룩으로 나타나요. 이슬과 구매한 물건은 그대로예요.': ['Weekly dew turns the moss brown below 35%, green at 35–75%, and violet above 75%. Canceled or missed plans leave gray patches. You keep your dew and purchases.', '今週のしずくが35%未満なら茶色、35〜75%なら緑、75%を超えると紫になります。中止・未達の予定は灰色の斑点になります。しずくと購入品は減りません。'],
   // SpoonStatusBar.tsx, ShopPage.tsx, KokedamaPage.tsx, kokedamaNames.ts
   '이끼풀': ['Moss ball', 'こけだま'],
+  '이끼풀 메뉴': ['Moss ball menu', 'こけだまメニュー'],
   '일정을 완료하고 이슬을 얻어요.': ['Complete events to earn Dew.', '予定を完了してシズクをもらおう。'],
   '목표 이슬 변경': ['Change Dew goals', 'シズクの目標を変更'],
   '상점': ['Shop', 'ショップ'],
@@ -2045,6 +2046,7 @@ export const TEXTS: Record<string, Translation> = {
   '{0}: 떼어서 보관함에 넣었어요.': ['{0}: taken off and put in storage.', '{0}：外して保管箱に入れました。'],
   '{0}: 달았어요.': ['{0}: put on.', '{0}：付けました。'],
   '선반': ['Shelf', '棚'],
+  '선반 보기': ['View shelf', '棚を見る'],
   '이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.': [
     'When this month ends, it will be placed here just as it looks now, and you\'ll start growing a new moss ball.',
     '今月が終わると今の姿のままここに飾られ、新しいこけだまを育て始めます。',
@@ -2077,6 +2079,9 @@ export const TEXTS: Record<string, Translation> = {
   '상점에서 더 보기': ['See more in the shop', 'ショップでもっと見る'],
   '자라는 단계 설명': ['About growth stages', '成長段階の説明'],
   '눌러서 깨우기': ['Tap to wake up', 'タップで起こす'],
+  '근육 자랑': ['Flex arms', '力こぶを見せる'],
+  '물 주기 미리보기': ['Preview watering', '水やりプレビュー'],
+  '물기 짜기': ['Squeeze out water', '水をしぼる'],
   '눌러서 흔들기': ['Tap to rock', 'タップでゆらす'],
   '잠자는 중': ['Sleeping', 'おやすみ中'],
   '물 0번. 아직 물을 주지 않아 잠들어 있어요. 물을 한 번 주면 깨어나요.': ['Watered 0 times. It is sleeping because it has not been watered yet. Water it once to wake it up.', '水やり0回。まだ水をあげていないので眠っています。一度水をあげると目を覚まします。'],
@@ -2091,6 +2096,7 @@ export const TEXTS: Record<string, Translation> = {
   '랜덤 꽃 바꾸기 ({0}개 남음)': ['Change flower at random ({0} left)', '花をランダムに変える（残り{0}個）'],
   '꽃이 바뀌었어요: {0}': ['The flower changed: {0}', '花が変わりました：{0}'],
   '이슬 설명': ['About Dew', 'シズクの説明'],
+  '테스트용으로 이슬이 무한이에요.': ['Unlimited Dew for testing.', 'テスト用にシズクが無限です。'],
   '이번 달에는 테스트로 기본 이슬 50개를 넣어 두었어요.': ['This month only, 50 Dew was added for testing.', '今月はテストとして基本のシズクを50個入れておきました。'],
   '일정을 완료하면 이슬을 더 받아요. 한 주에 {0}개, 한 달에 {1}개까지예요.': ['Completing schedules earns more Dew, up to {0} a week and {1} a month.', '予定を完了するとシズクがもらえます。1週間に{0}個、1か月に{1}個までです。'],
   '물건 종류': ['Item types', '商品の種類'],
@@ -2184,6 +2190,20 @@ export const TEXTS: Record<string, Translation> = {
   '화면: {0}': ['Screen: {0}', '画面：{0}'],
   '새 버전이 준비됐어요.': ['A new version is ready.', '新しいバージョンの準備ができました。'],
   '지금 업데이트': ['Update now', '今すぐ更新'],
+  // 목록·목표 팀 공유
+  '팀에 공유': ['Share with team', 'チームに共有'],
+  '공유 중': ['Shared', '共有中'],
+  '목록을 팀원과 공유해요.': ['List shared with your team.', 'リストをチームに共有しました。'],
+  '목록 공유를 껐어요.': ['List sharing turned off.', 'リストの共有をオフにしました。'],
+  '목표를 팀원과 공유해요.': ['Goals shared with your team.', '目標をチームに共有しました。'],
+  '목표 공유를 껐어요.': ['Goal sharing turned off.', '目標の共有をオフにしました。'],
+  '할 일 목록과 목표는 각 화면 오른쪽 위에서 팀 공유를 켜면 팀원이 볼 수 있어요. 공유한 목록의 할 일 메모는 팀원에게 보이지 않아요.': [
+    'Turn on team sharing at the top right of each screen to let teammates see your task lists and goals. Task notes in shared lists stay private.',
+    'やることリストと目標は、各画面の右上でチーム共有をオンにするとメンバーが見られます。共有したリストのメモはメンバーには表示されません。',
+  ],
+  '공유된 목록과 목표': ['Shared lists and goals', '共有されたリストと目標'],
+  '공유된 할 일이 없어요.': ['No shared tasks yet.', '共有されたやることはありません。'],
+  '공유된 목표': ['Shared goals', '共有された目標'],
   // 상단 이끼풀 상태
   '적정 범위': ['Ideal range', '理想の範囲'],
   '여유 있어요': ['Below range', '余裕あり'],

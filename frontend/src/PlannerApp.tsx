@@ -202,7 +202,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     shownTasks, shownTaskLists, taskCompletedCount,
     createTask, handleToggleTask, handleToggleStar, handleToggleSubtask,
     handleQuickAddTask, handleSaveTask, deleteTask, handleDeleteTask, handleRestoreTask,
-    handleCreateList, handleDeleteList,
+    handleCreateList, handleDeleteList, handleToggleListShared,
   } = useLocalTasks({
     meId: me.id, initial, store, onlineRetryKey, todayIso, selectedDate, language, editingTask,
     preferences: {
@@ -569,7 +569,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     completed: false, starred: false, subtasks: [], createdAt: Date.now(),
   })
 
-  // 상점의 캘린더 버튼은 이끼풀과 상점을 오간 기록에 관계없이 달력으로 바로 이동한다.
+  // 이끼풀·상점·진열장의 캘린더 버튼과 돌아가기는 오간 기록에 관계없이 달력으로 바로 이동한다.
   const openCalendar = () => {
     closePanel(panel, 'replace')
     navigate({ section: 'calendar' })
@@ -938,6 +938,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   onRestoreTask={handleRestoreTask}
                   onCreateList={tasksReady && !missingTaskStore ? handleCreateList : undefined}
                   onDeleteList={handleDeleteList}
+                  onToggleListShared={handleToggleListShared}
                   hideDDay={hideDDay}
                   onToggleHideDDay={() => setHideDDay((prev) => !prev)}
                 />
@@ -1193,6 +1194,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onOpenFeature={openFeaturePanel}
         onOpenCalendar={openCalendar}
         onSpoonsChange={acceptStatus}
+        spoons={spoonStatus}
         recovery={{
           date: selectedDate, onAdd: addRecoveryTask,
           missions: recoveryMissions, onMissionsChange: setRecoveryMissions,

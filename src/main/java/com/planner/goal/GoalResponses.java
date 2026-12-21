@@ -15,13 +15,16 @@ public final class GoalResponses {
         }
     }
 
-    public record GoalListResponse(List<GoalResponse> goals, int limit, int titleMax) {
+    public record GoalListResponse(List<GoalResponse> goals, int limit, int titleMax, boolean shared) {
     }
 
     public record GoalRequest(String title, String targetDate, String requestId) {
     }
 
     public record DoneRequest(Boolean done) {
+    }
+
+    public record GoalShareRequest(Boolean shared) {
     }
 
 }
