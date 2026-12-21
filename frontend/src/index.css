@@ -473,6 +473,14 @@ body {
     env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
+/* 모바일 입력 칸은 16px로 유지해 자동 확대와 작은 글자를 막는다. */
+@media (width < 48rem) {
+  [role='dialog'] :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+    font-size: 1rem;
+    font-weight: 400;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 500px) {
   .planner-viewport > header { height: 48px; padding-inline: 8px; gap: 4px; }
   @media (width < 48rem) {

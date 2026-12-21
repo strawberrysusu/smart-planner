@@ -123,6 +123,7 @@ for (const period of ['전체 기간', '현재 달']) test(`${period} 검색 결
 
 test('PC 일정·메모 분할은 기본 3:2에서 위아래로 조절하고 범위 내 비율만 복원한다', async () => {
   await render(1280)
+  await click(find('button[aria-label="일정 패널 펼치기"]'))
   const selector = '[role="separator"][aria-label="일정과 메모 높이 조절"]'
   const separator = find(selector)
   const ratio = () => find(selector).getAttribute('aria-valuenow')

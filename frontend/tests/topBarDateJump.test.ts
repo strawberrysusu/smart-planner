@@ -10,6 +10,8 @@ Object.assign(globalThis, { window: win, document: doc, React: await import('rea
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { TopBar } = await vite.ssrLoadModule('/src/ui/components/TopBar.tsx')
+const { calculateWeekSpoons } = await vite.ssrLoadModule('/src/ui/utils/calendarUtils.ts')
+const week = (spoons: number) => calculateWeekSpoons([], ['2026-12-31'], 10, [{ dueDate: '2026-12-31', spoons }])
 const prefs = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 let root: ReturnType<typeof createRoot>
 
@@ -21,7 +23,7 @@ async function render(activeSection = 'calendar', viewMode = 'month', mobile = f
     mobileCalendar: mobile ? { showHolidays: true } : undefined,
     notificationSlot: createElement("button", { "aria-label": "Notifications" }),
     activeSection, viewMode, selectedDate, calendarScope, activeMembers: {}, members: [],
-    weeklyCapacity: 50, weeklyTotalLoad: 1, weeklyTotalDrain: 2, weeklyTotalRecovery: 1, weeklyIdealMin: 3, weeklyIdealMax: 8,
+    weeklyStats: week(1),
     onJumpDate: record, onViewModeChange: record, onDayCountChange: record, onChangeSection: record,
     onToday: () => record('today'),
     onPrev: () => record('prev'), onNext: () => record('next'),
@@ -125,6 +127,7 @@ test('열면 연도에 초점을 두고 Escape나 취소는 입력을 버리고 
   await click(find('button[aria-label="캘린더 보기 방식"]'))
   await click(trigger())
   assert.equal(find('button[aria-label="캘린더 보기 방식"]').getAttribute('aria-expanded'), 'false')
+  assert.equal(find('dialog').getAttribute('aria-modal'), null)
   assert.ok(doc.activeElement === year())
   await changeYear('2032')
   await act(async () => { year().dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
@@ -133,6 +136,10 @@ test('열면 연도에 초점을 두고 Escape나 취소는 입력을 버리고 
   await click(trigger())
   assert.equal(year().value, '2026')
   await click(find('dialog button[type="button"]'))
+  assert.ok(doc.activeElement === trigger())
+  await click(trigger())
+  await act(async () => { find('header').dispatchEvent(new win.MouseEvent('mousedown', { bubbles: true })) })
+  assert.equal(doc.querySelector('dialog[open]'), null)
   assert.ok(doc.activeElement === trigger())
   assert.deepEqual(calls, [])
 })
@@ -143,8 +150,8 @@ const wheelOptions = (label: string) =>
 test('모바일 월간 상단에서 월과 검색, 프로필을 바로 사용할 수 있다', async () => {
   const calls = await render('calendar', 'month', true)
   assert.match(trigger().textContent, /^12월/)
-  const spoons = find('header button[aria-haspopup="dialog"][aria-label="1 / 50 이슬"]')
-  assert.match(spoons.textContent, /^1 \/ 50/)
+  const spoons = find('header button[aria-haspopup="dialog"][aria-label^="주간 에너지 이슬 요약"]')
+  assert.equal(spoons.textContent, '2%')
   assert.ok(spoons.querySelector('svg'), '번개 대신 물방울 그림을 보여 준다')
   await click(trigger())
   assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['연도', '월'])
@@ -264,4 +271,33 @@ test('모바일 월 보기에서 날짜 선택기를 열지 않고 오늘로 이
   await click(find('header button[aria-label="오늘"]'))
   assert.deepEqual(calls, ['today'])
   assert.equal(doc.querySelector('dialog[open]'), null)
+})
+
+test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초과분도 표시한다', async () => {
+  assert.equal(week(17.4).zone, 'light')
+  assert.equal(week(17.5).zone, 'balanced')
+  assert.equal(week(37.5).statusText, '균형 잡힌 한 주')
+  assert.equal(week(37.6).zone, 'excess')
+  await render('calendar', 'week', false, undefined, 'personal', { weeklyStats: week(60) })
+  const buttons = doc.querySelectorAll<HTMLElement>('button.weekly-button')
+  assert.equal(buttons.length, 2)
+  for (const button of buttons) {
+    assert.equal(button.textContent, '120%')
+    assert.match(button.getAttribute('aria-label')!, /120%/)
+    const balance = button.closest('.weekly-balance') as HTMLElement
+    assert.equal(balance.dataset.zone, 'excess')
+    assert.equal(balance.style.getPropertyValue('--position'), '100%')
+    for (const selector of ['svg', '.weekly-track', '.weekly-meter span:last-child', '.weekly-chevron']) {
+      const part = button.querySelector(selector)
+      assert.ok(part)
+      await act(async () => { part.dispatchEvent(new win.MouseEvent('click', { bubbles: true })) })
+      assert.equal(button.getAttribute('aria-expanded'), 'true')
+      await click(button)
+      assert.equal(button.getAttribute('aria-expanded'), 'false')
+    }
+  }
+  await click(buttons[1])
+  const popup = find('[role="dialog"][aria-hidden="false"]')
+  assert.match(popup.textContent, /60 \/ 50 이슬/)
+  assert.match(popup.textContent, /적정 범위 17.5–37.5/)
 })

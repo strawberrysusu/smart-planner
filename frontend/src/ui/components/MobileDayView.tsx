@@ -91,14 +91,14 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             aria-current={isToday ? 'date' : undefined} aria-pressed={true}
             aria-label={dateLabel} title={dateLabel}
             className="flex items-center gap-2 min-h-11 rounded-lg px-1 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
-            <span className={`font-title text-title-md tabular-nums size-9 rounded-full grid place-items-center ${
+            <span className={`font-title text-[1.5rem] font-medium leading-none tabular-nums size-10 rounded-full grid place-items-center ${
               isToday
                 ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
                 : 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface'
             } ${dateToneClass(day, saturdayBlue, isToday)}`}>
               {date.getDate()}
             </span>
-            <span className={`font-label text-title-sm ${dateToneClass(day, saturdayBlue)}`}>
+            <span className={`font-label text-label-sm font-medium uppercase ${dateToneClass(day, saturdayBlue)}`}>
               {weekdayLabel(date.getDay())}
             </span>
             {lunar && <span title={lunar.fullLabel} className="text-xs">음 {lunar.label}</span>}
@@ -136,7 +136,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   type="button"
                   {...quickMenu(ev)}
                   onClick={() => onSelectEvent(ev, selectedDate)}
-                  className={`px-2 py-0.5 rounded-sm font-label text-label-sm truncate ${colorClasses.chip}`}
+                  className={`px-2 py-0.5 rounded-sm font-label text-[12px] truncate ${colorClasses.chip}`}
                 >
                   {ev.title}
                 </button>
@@ -233,8 +233,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 >
                   {columns > 1 ? (
                     <>
-                      <span className="sticky top-0 text-[0.75rem] font-semibold leading-tight truncate">{ev.title}</span>
-                      {heightPx >= 50 && <span className="font-mono text-[0.6875rem] truncate">{formatSliceTime(slice)}</span>}
+                      <span className="sticky top-0 text-[0.75rem] font-medium leading-tight truncate">{ev.title}</span>
+                      {heightPx >= 50 && <span className="font-mono text-[0.75rem] font-medium truncate">{formatSliceTime(slice)}</span>}
                     </>
                   ) : isMicro ? (
                     <>
@@ -242,9 +242,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="material-symbols-outlined text-[14px] shrink-0 opacity-85" aria-hidden="true">
                           {ev.icon}
                         </span>
-                        <span className="font-title text-[0.75rem] leading-[1.3] font-semibold truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.title}</span>
                       </div>
-                      <span className="font-mono text-[0.6875rem] leading-[1.2] tabular-nums shrink-0 opacity-90 whitespace-nowrap">
+                      <span className="font-mono text-[0.75rem] font-medium leading-[1.2] tabular-nums shrink-0 opacity-90 whitespace-nowrap">
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                       </span>
                     </>
@@ -254,25 +254,25 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="material-symbols-outlined text-[15px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>
-                        <span className="font-title text-[0.8125rem] leading-[1.3] font-semibold truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.title}</span>
                       </div>
-                      <span className="font-mono text-mono-sm leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap">
+                      <span className="font-mono text-mono-sm font-medium leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap">
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                       </span>
                     </>
                   ) : (
                     <>
                       <div className="sticky top-1 flex items-center justify-between gap-2 min-w-0">
-                        <span className="font-title text-title-sm break-keep truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium break-keep truncate">{ev.title}</span>
                         <span className="material-symbols-outlined text-[16px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-2 min-w-0">
-                        <span className="font-mono text-mono-sm tabular-nums opacity-90 truncate">
+                        <span className="font-mono text-mono-sm font-medium tabular-nums opacity-90 truncate">
                           {formatSliceTime(slice)}
                         </span>
-                        <span className="font-mono text-mono-sm tabular-nums opacity-95 shrink-0 whitespace-nowrap">
+                        <span className="font-mono text-mono-sm font-medium tabular-nums opacity-95 shrink-0 whitespace-nowrap">
                           {tr('{0} 이슬', formatSignedSpoons(dailySpoons))}
                         </span>
                       </div>
@@ -301,11 +301,11 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   <span className="material-symbols-outlined text-[14px] text-light-tertiary dark:text-dark-tertiary shrink-0" aria-hidden="true">
                     add_circle
                   </span>
-                  <span className="font-title text-[12px] leading-[1.3] font-semibold text-light-tertiary dark:text-dark-tertiary truncate">
+                  <span className="font-title text-[12px] leading-[1.3] font-medium text-light-tertiary dark:text-dark-tertiary truncate">
                     {timeZone === 'Asia/Seoul' ? tr('추천: 오후 20분 리프레시 산책') : tr('20분 리프레시 산책')}
                   </span>
                 </div>
-                <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
+                <span className="font-mono text-[0.75rem] font-medium leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
                   {tr('오후 3:30 · -1.5 이슬')}
                 </span>
               </button>

@@ -29,7 +29,7 @@
   .full-week .event-card,
   .multi-days .event-card { padding-inline: 2px; }
   .full-week .event-card .font-title,
-  .multi-days .event-card .font-title { font-size: 11px; word-break: break-all; }
+  .multi-days .event-card .font-title { font-size: 12px; word-break: break-all; }
   .full-week .event-card .font-mono,
   .multi-days .event-card .font-mono { display: none; }
   .full-week .week-bands .calendar-band-name,

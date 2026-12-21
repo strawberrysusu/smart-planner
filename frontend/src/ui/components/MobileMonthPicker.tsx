@@ -33,7 +33,7 @@ export function MobileMonthPicker({ selectedDate, showHolidays, viewMode = 'mont
 
   return (
     <>
-      <h1 className="min-w-0 font-headline text-title-md">
+      <h1 className="min-w-0 font-headline text-headline-md">
         <button ref={trigger} type="button" aria-haspopup="dialog" aria-label={label} aria-expanded={open}
           className="flex max-w-full min-h-11 items-center gap-1 px-1"
           onClick={openDialog}>

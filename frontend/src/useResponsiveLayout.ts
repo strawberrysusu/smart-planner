@@ -10,9 +10,7 @@ function matches(query: string) {
 
 export function useResponsiveLayout() {
   const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
-  const [desktopPanelOpen, setDesktopPanelOpen] = useState(() =>
-    typeof window === 'undefined' ? false : window.innerWidth >= 1280
-  )
+  const [desktopPanelOpen, setDesktopPanelOpen] = useState(false)
   const [isMobile, setIsMobile] = useState(() => matches(mobileQuery))
   const [isDesktop, setIsDesktop] = useState(() => matches(desktopQuery))
   const [canPinSidebar, setCanPinSidebar] = useState(() => matches(sidebarQuery))

@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { formatFullDate, formatYearMonth } from '../utils/calendarUtils';
 import './DateJump.css';
 import { tr } from '../../i18n';
@@ -19,25 +19,31 @@ export function DateJump({ selectedDate, onJumpDate, onOpen }: DateJumpProps) {
   const label = formatYearMonth(selectedDate);
 
   return (
-    <>
-      <h1 className="font-headline text-title-md min-[830px]:text-headline-md xl:text-headline-lg tabular-nums whitespace-nowrap">
+    <div className="relative">
+      <h1 className="font-headline text-headline-md tabular-nums whitespace-nowrap">
         <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open}
           aria-label={tr('{0}, 날짜 이동', label)} title={tr('날짜 이동')}
           className="inline-flex items-center gap-1 min-h-10 px-1 rounded-lg hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-          onClick={() => { onOpen(); setOpen(true); }}>
+          onClick={() => {
+            if (open) setOpen(false);
+            else { onOpen(); setOpen(true); }
+          }}>
           {label}
           <span className="max-lg:hidden! material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
         </button>
       </h1>
-      {open && <DateJumpDialog selectedDate={selectedDate} onJumpDate={onJumpDate} onClose={() => {
+      {open && <DateJumpDialog selectedDate={selectedDate} onJumpDate={onJumpDate} trigger={trigger} onClose={() => {
         setOpen(false);
         trigger.current?.focus({ preventScroll: true });
       }} />}
-    </>
+    </div>
   );
 }
 
-function DateJumpDialog({ selectedDate, onJumpDate, onClose }: Omit<DateJumpProps, 'onOpen'> & { onClose: () => void }) {
+function DateJumpDialog({ selectedDate, onJumpDate, trigger, onClose }: Omit<DateJumpProps, 'onOpen'> & {
+  trigger: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const yearInput = useRef<HTMLInputElement>(null);
   const titleId = useId();
@@ -56,10 +62,20 @@ function DateJumpDialog({ selectedDate, onJumpDate, onClose }: Omit<DateJumpProp
 
   useLayoutEffect(() => {
     const el = dialog.current!;
-    el.showModal();
+    el.show();
     yearInput.current?.focus();
     yearInput.current?.select();
     return () => el.close();
+  }, []);
+
+  useEffect(() => {
+    const handlePointer = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (!dialog.current?.contains(target) && !trigger.current?.contains(target)) dismiss();
+    };
+    document.addEventListener('mousedown', handlePointer);
+    return () => document.removeEventListener('mousedown', handlePointer);
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function dismiss() {
@@ -68,14 +84,12 @@ function DateJumpDialog({ selectedDate, onJumpDate, onClose }: Omit<DateJumpProp
   }
 
   return (
-    <dialog ref={dialog} role="dialog" aria-modal="true" aria-labelledby={titleId}
-      className="date-jump m-auto rounded-2xl shadow-xl bg-light-surface-container-lowest text-light-on-surface dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:scheme-dark backdrop:bg-black/45"
-      onCancel={e => { e.preventDefault(); dismiss(); }}
+    <dialog ref={dialog} role="dialog" aria-labelledby={titleId}
+      className="date-jump absolute left-0 top-full z-50 m-0 mt-2 rounded-[1.75rem] border border-light-outline-variant/70 bg-light-surface-container-low/95 p-0 text-light-on-surface shadow-[0_16px_40px_rgba(0,0,0,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-[#2c2c2e]/95 dark:text-dark-on-surface dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)]"
       onKeyDown={e => {
         e.stopPropagation();
         if (e.key === 'Escape') { e.preventDefault(); dismiss(); }
-      }}
-      onClick={e => { if (e.target === e.currentTarget) dismiss(); }}>
+      }}>
       <form className="p-4 sm:p-5" noValidate onSubmit={e => {
         e.preventDefault();
         if (!validYear) { yearInput.current?.focus(); return; }

@@ -133,16 +133,18 @@ export function AgendaView({
                   <h3 className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 pb-1">
                     <button type="button" ref={index === 0 ? firstButton : null} aria-label={dateLabel}
                       aria-pressed={selected} aria-current={isToday ? 'date' : undefined} onClick={() => onSelectDate(iso)}
-                      className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full pr-1 text-xs font-semibold ${toneClass || muted}`}>
-                      <span className={`grid size-9 place-items-center rounded-full text-lg tabular-nums ${isToday
+                      className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full pr-1 ${toneClass || muted}`}>
+                      <span className={`grid size-10 place-items-center rounded-full text-[1.25rem] font-medium leading-none tabular-nums ${isToday
                         ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${filledToneClass}`
                         : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${toneClass || 'text-light-on-surface dark:text-dark-on-surface'}`
                           : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
                         {Number(iso.slice(8))}
                       </span>
-                      {tr('{0}요일', weekdayLabel(parseIsoDate(iso).getDay()))}
-                      {lunar && <span title={lunar.fullLabel} className={`font-normal tabular-nums ${muted}`}>음 {lunar.label}</span>}
-                      {isToday && <span>{tr('오늘')}</span>}
+                      <span className="font-label text-[0.75rem] font-medium uppercase">
+                        {tr('{0}요일', weekdayLabel(parseIsoDate(iso).getDay()))}
+                      </span>
+                      {lunar && <span title={lunar.fullLabel} className={`text-xs font-normal tabular-nums ${muted}`}>음 {lunar.label}</span>}
+                      {isToday && <span className="text-xs font-medium">{tr('오늘')}</span>}
                     </button>
                     {holiday && <span className="kr-red-date text-xs">{holiday}</span>}
                   </h3>
@@ -177,9 +179,9 @@ export function AgendaView({
                           onClick={() => { onSelectDate(iso); onSelectEvent?.(event, iso) }}
                           className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${getEventColorClasses(event).compactCard} ${active ? 'ring-2 ring-light-ink dark:ring-dark-ink' : ''}`}>
                           <span className="sr-only">{date} {period && `${formatSliceTime(slice)} `}</span>
-                          <span className="shrink-0 w-[6.7rem] text-xs font-semibold tabular-nums break-keep">{period?.label ?? formatSliceTime(slice)}</span>
+                          <span className="shrink-0 w-[6.7rem] text-[0.75rem] font-normal tabular-nums break-keep">{period?.label ?? formatSliceTime(slice)}</span>
                           <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                            <span className={`block text-sm ${continued ? 'font-medium' : 'font-semibold'}`}>{event.title}</span>
+                            <span className={`block text-[0.875rem] ${continued ? 'font-normal' : 'font-medium'}`}>{event.title}</span>
                             {continued && <span className="sr-only">{tr('전날부터 이어지는 일정')}</span>}
                             {showRange && <span className="block text-xs mt-0.5 text-pretty break-keep">{schedule}</span>}
                             {meta && <span className="block text-xs mt-0.5">{meta}</span>}

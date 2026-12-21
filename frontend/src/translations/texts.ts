@@ -525,6 +525,7 @@ export const TEXTS: Record<string, Translation> = {
   '팀원 일정': ['Team events', 'メンバーの予定'],
   '사이드바 메뉴': ['Sidebar menu', 'サイドバーメニュー'],
   '더 보기': ['More', 'もっと見る'],
+  '허브': ['Hub', 'ハブ'],
   '저장 중...': ['Saving...', '保存中...'],
   '추천 룰렛': ['Roulette', 'ルーレット'],
   '목록을 불러오지 못했어요.': ['Couldn\'t load the list.', 'リストを読み込めませんでした。'],

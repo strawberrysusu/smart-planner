@@ -215,8 +215,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       const isFocused = ev.id === selectedEventId;
                       return (
                         <div key={ev.id} className="month-single" style={{ gridRow: free[index] + 1 }}>
-                          {ev.isAllDay ? <span aria-hidden="true" className="month-day-tag text-[10px] shrink-0">{tr('종일')}</span> : (
-                            <span className="month-time font-mono text-[10px] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                          {ev.isAllDay ? <span aria-hidden="true" className="month-day-tag text-[12px] shrink-0">{tr('종일')}</span> : (
+                            <span className="month-time font-mono text-[12px] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
                               {minuteClock(startMinute)}
                             </span>
                           )}
@@ -231,7 +231,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                             }}
                             title={`${ev.title} · ${formatEventSchedule(ev)}`}
                             aria-label={ev.isAllDay ? tr('{0} · 종일', ev.title) : undefined}
-                            className={`${ev.isAllDay ? 'month-all-day' : ''} min-w-0 h-full flex-1 text-left px-1 max-sm:px-0.5 rounded-sm font-label text-[11px] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
+                            className={`${ev.isAllDay ? 'month-all-day' : ''} min-w-0 h-full flex-1 text-left px-1 max-sm:px-0.5 rounded-sm font-label text-[12px] leading-tight flex items-center justify-between gap-1 hover:opacity-90 transition-opacity ${colorClasses.chip} ${
                               isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                             }`}
                           >
@@ -296,7 +296,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
     >
       <div className="month-weekdays grid grid-cols-7 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface sticky top-0 z-10 shrink-0">
         {getWeekdayLabels(weekStartsOn).map((day, idx) => (
-          <div key={day} className={`py-2 text-center font-label text-label-sm border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
+          <div key={day} className={`py-2 text-center font-label text-label-sm font-medium uppercase border-r last:border-r-0 border-light-outline-variant/60 dark:border-dark-outline-variant/60 ${weekdayClass(idx, weekStartsOn, saturdayBlue)}`}>
             {day}
           </div>
         ))}

@@ -48,7 +48,7 @@ export function MiniCalendar({ selectedDate, showHolidays, onSelectDate, onToday
     <section aria-label={tr('{0} 미니 캘린더', formatYearMonth(miniMonthAnchor))}
       className={`flex flex-col gap-gutter-xs ${expanded ? 'flex-1 min-h-0' : 'shrink-0'}`}>
       <div className="flex items-center justify-between px-gutter-xs">
-        <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface tabular-nums">
+        <h2 className="font-title text-title-sm font-medium text-light-on-surface dark:text-dark-on-surface tabular-nums">
           {onHeaderClick ? (
             <button type="button" onClick={onHeaderClick} title={tr('캘린더로 돌아가기')}
               className="inline-flex min-h-9 items-center rounded-lg px-1 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
@@ -92,7 +92,7 @@ export function MiniCalendar({ selectedDate, showHolidays, onSelectDate, onToday
           return (
             <span
               key={`${d}-${dIdx}`}
-              className={`font-label text-label-sm py-0.5 ${
+              className={`font-label text-label-sm font-medium uppercase py-0.5 ${
                 weekday === 0
                   ? 'kr-red-date'
                   : weekday === 6

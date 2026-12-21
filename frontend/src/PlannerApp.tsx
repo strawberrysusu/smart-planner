@@ -788,15 +788,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onJumpDate={jumpDate}
         onPrev={() => movePeriod(-1)}
         onNext={() => movePeriod(1)}
-        weeklyTotalLoad={weeklyStats.totalLoad}
-        weeklyTotalDrain={weeklyStats.totalDrain}
-        weeklyTotalRecovery={weeklyStats.totalRecovery}
-        weeklyCapacity={weeklyStats.weeklyCapacity}
-        weeklyPercent={weeklyStats.percent}
-        weeklyIdealMin={weeklyStats.idealMin}
-        weeklyIdealMax={weeklyStats.idealMax}
-        weeklyStatusText={weeklyStats.statusText}
-        dailyCapacity={dailyCapacity}
+        weeklyStats={weeklyStats}
         taskCompletedCount={taskCompletedCount}
         taskTotalCount={tasks.length}
         isDark={isDark}

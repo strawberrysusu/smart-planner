@@ -335,7 +335,7 @@ test('월간 모바일: 종일을 제목 옆에서 제거하고 50자 원문은 
   const button = doc.querySelector<TestElement>('.month-single button')!
   assert.equal(cssValue(doc.querySelector<TestElement>('.month-day-tag')!, 'display'), 'none')
   assert.equal(cssValue(button, 'flex-direction'), 'column')
-  assert.equal(cssValue(button, 'font-size'), '11px')
+  assert.equal(cssValue(button, 'font-size'), '12px')
   assert.equal(button.getAttribute('aria-label'), `${item.title} · 종일`)
   await act(async () => button.click())
   assert.equal(selected, item)

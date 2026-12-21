@@ -3,7 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { VIEW_LABELS } from '../data/calendarViews';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type MemberConfig, type MemberId, type ViewMode } from '../types/calendar';
-import { formatSpoonCount } from '../utils/calendarUtils';
+import './WeeklyBalance.css';
+import { type calculateWeekSpoons, formatSpoonCount } from '../utils/calendarUtils';
 import { MobileMonthPicker } from './MobileMonthPicker';
 import { MonthNavigation } from './MonthNavigation';
 import { PentaskHomeButton } from './PentaskLogo';
@@ -31,15 +32,7 @@ interface TopBarProps {
   onJumpDate: (iso: string) => void;
   onPrev: () => void;
   onNext: () => void;
-  weeklyTotalLoad: number;
-  weeklyTotalDrain: number;
-  weeklyTotalRecovery: number;
-  weeklyCapacity: number;
-  weeklyPercent: number;
-  weeklyIdealMin: number;
-  weeklyIdealMax: number;
-  weeklyStatusText: string;
-  dailyCapacity: number;
+  weeklyStats: ReturnType<typeof calculateWeekSpoons>;
   taskCompletedCount: number;
   taskTotalCount: number;
   isDark: boolean;
@@ -77,9 +70,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onJumpDate,
   onPrev,
   onNext,
-  weeklyTotalLoad,
-  weeklyCapacity,
-  weeklyStatusText,
+  weeklyStats,
   taskCompletedCount,
   taskTotalCount,
   isDark,
@@ -135,7 +126,15 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [viewMenuOpen, spoonMenuOpen]);
 
-  const formattedLoad = formatSpoonCount(weeklyTotalLoad);
+  const { totalLoad, weeklyCapacity, percent, idealMin, idealMax, zone, statusText } = weeklyStats;
+  const formattedLoad = formatSpoonCount(totalLoad);
+  const range = `${tr('적정 범위')} ${idealMin}–${idealMax}`;
+  const summaryLabel = tr('주간 에너지 이슬 요약');
+  const meterStyle = {
+    '--position': `${Math.min(100, totalLoad / Math.max(1, weeklyCapacity) * 100)}%`,
+    '--low': `${idealMin / Math.max(1, weeklyCapacity) * 100}%`,
+    '--high': `${idealMax / Math.max(1, weeklyCapacity) * 100}%`,
+  } as React.CSSProperties;
   const headerHumanMembers = members.filter((m) => !m.isVirtual);
 
   const currentDayCount =
@@ -165,21 +164,61 @@ export const TopBar: React.FC<TopBarProps> = ({
     selectDayCount(value);
   };
 
-  // 이슬 버튼을 누르면 나오는 팝업. 내 이끼풀과 이끼풀·상점 버튼만 있어요
+  const track = <span aria-hidden="true" className="weekly-track" />;
+
+  function renderWeeklyBalance() {
+    return (
+      <div className="weekly-balance relative" data-zone={zone} style={meterStyle}>
+        <button
+          type="button"
+          onClick={() => {
+            setViewMenuOpen(false);
+            setSpoonMenuOpen((prev) => !prev);
+          }}
+          aria-haspopup="dialog"
+          aria-expanded={spoonMenuOpen}
+          aria-label={`${summaryLabel} · ${percent}% · ${statusText}`}
+          title={`${tr('순 주간 부하')} · ${statusText}`}
+          className="weekly-button flex min-h-11 cursor-pointer items-center gap-3 rounded-full px-2 lg:px-3 transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-expanded:bg-light-surface-container-high dark:aria-expanded:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2"
+        >
+          <span className="weekly-meter font-label text-xs font-semibold tabular-nums">
+            <DropPicture className="size-4 lg:size-5" />
+            {track}
+            <span>{percent}%</span>
+          </span>
+          <span aria-hidden="true" className="weekly-chevron text-light-on-surface-variant dark:text-dark-on-surface-variant" />
+        </button>
+        {renderSpoonPopup()}
+      </div>
+    );
+  }
+
   function renderSpoonPopup() {
     return (
-          <div
-            role="dialog"
-            aria-label={tr('주간 에너지 이슬 안내 및 목표 가이드')}
-            aria-hidden={!spoonMenuOpen}
-            className={`absolute right-0 mt-2 w-[330px] sm:w-[372px] max-md:fixed max-md:inset-x-3 max-md:top-16 max-md:w-auto max-w-[calc(100vw-24px)] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-4 z-50 flex flex-col gap-3.5 text-left origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-              spoonMenuOpen
-                ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
-                : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
-            }`}
-          >
-              {spoonMenuOpen && spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
+      <div
+        role="dialog"
+        aria-label={tr('주간 에너지 이슬 안내 및 목표 가이드')}
+        aria-hidden={!spoonMenuOpen}
+        className={`absolute right-0 text-light-on-surface dark:text-dark-on-surface mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto w-[330px] sm:w-[372px] max-md:fixed max-md:inset-x-3 max-md:top-16 max-md:w-auto max-w-[calc(100vw-24px)] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-4 z-50 flex flex-col gap-3.5 text-left origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+          spoonMenuOpen
+            ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
+            : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
+        }`}
+      >
+        {spoonMenuOpen && (
+          <>
+            <div className="flex flex-col gap-2 text-xs tabular-nums text-(--tone)">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <strong>{tr('순 주간 부하')} · {tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}</strong>
+                <span>{statusText}</span>
+              </div>
+              {track}
+              <div className="flex justify-between"><span>0</span><span>{range}</span><span>{weeklyCapacity}</span></div>
             </div>
+            {spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
+          </>
+        )}
+      </div>
     );
   }
 
@@ -187,47 +226,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     return (
       <div className="hidden md:contents">
         <div ref={spoonMenuRef} className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setViewMenuOpen(false);
-              setSpoonMenuOpen((prev) => !prev);
-            }}
-            aria-haspopup="dialog"
-            aria-expanded={spoonMenuOpen}
-            aria-label={tr('주간 에너지 이슬 {0} / {1} 이슬, 상세 안내 열기', formattedLoad, weeklyCapacity)}
-            title={tr('{0} · 클릭하여 이슬 가이드 보기', weeklyStatusText)}
-            className={`inline-flex items-center gap-1 xl:gap-gutter-xs px-2 xl:px-3 py-1 rounded-full border transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0 cursor-pointer ${
-              spoonMenuOpen
-                ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink shadow-xs'
-                : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border-light-outline-variant dark:border-dark-outline-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container hover:border-light-ink/40 dark:hover:border-dark-ink/40'
-            }`}
-          >
-            <DropPicture className="size-[18px] shrink-0" />
-            <span className="font-mono text-mono-sm tabular-nums">
-              <span className="xl:hidden">{formattedLoad}/{weeklyCapacity}</span>
-              <span className="hidden xl:inline">{tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}</span>
-            </span>
-            <span
-              className={`hidden 2xl:inline font-body text-body-sm transition-colors duration-200 ${
-                spoonMenuOpen
-                  ? 'text-light-on-ink/85 dark:text-dark-on-ink/85'
-                  : 'text-light-on-surface-variant dark:text-dark-on-surface-variant'
-              }`}
-            >
-              · {weeklyStatusText}
-            </span>
-            <span
-              className={`max-xl:hidden! material-symbols-outlined text-[14px] opacity-70 transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                spoonMenuOpen ? 'rotate-180' : 'rotate-0'
-              }`}
-              aria-hidden="true"
-            >
-              expand_more
-            </span>
-          </button>
-
-          {renderSpoonPopup()}
+          {renderWeeklyBalance()}
         </div>
 
         {activeSection === 'calendar' && calendarScope === 'team' && (
@@ -588,21 +587,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div ref={mobileSpoonMenuRef} className="md:hidden relative">
-        <button
-          type="button"
-          onClick={() => {
-            setViewMenuOpen(false);
-            setSpoonMenuOpen((prev) => !prev);
-          }}
-          aria-haspopup="dialog"
-          aria-expanded={spoonMenuOpen}
-          aria-label={tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}
-          className="inline-flex items-center gap-0.5 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface px-2 max-[26rem]:px-1 py-1 font-mono text-xs tabular-nums whitespace-nowrap"
-        >
-          <DropPicture className="size-4 shrink-0" />
-          {formattedLoad} / {weeklyCapacity}
-        </button>
-        {renderSpoonPopup()}
+        {renderWeeklyBalance()}
       </div>
 
       <div className="flex items-center gap-2 md:gap-1 lg:gap-gutter-sm max-[56rem]:gap-0 max-md:flex-wrap max-md:justify-end max-[26rem]:[&>button]:w-9 md:min-w-0">

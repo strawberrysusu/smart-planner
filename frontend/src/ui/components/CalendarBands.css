@@ -35,7 +35,7 @@
 .calendar-band-caption, .calendar-band-targets { position: absolute; inset: 0; }
 .calendar-band-caption { pointer-events: none; display: flex; align-items: center; gap: 5px; padding-inline: 7px; }
 .calendar-band-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.calendar-band-time { font-size: 0.625rem; font-variant-numeric: tabular-nums; opacity: .86; white-space: nowrap; }
+.calendar-band-time { font-size: 0.75rem; font-variant-numeric: tabular-nums; opacity: .86; white-space: nowrap; }
 .calendar-band-edge { font-size: 1.0625rem; font-weight: bold; line-height: 1; }
 .calendar-band-targets { display: grid; }
 .calendar-band-day { cursor: pointer; background: transparent; border-radius: 4px; min-width: 0; }
@@ -67,12 +67,12 @@
   margin-inline: 3px;
 }
 .month-single { display: flex; align-items: center; gap: 3px; }
-.month-member, .month-more { padding-inline: 3px; font-size: 0.6875rem; min-width: 0; }
+.month-member, .month-more { padding-inline: 3px; font-size: 0.75rem; min-width: 0; }
 .month-more { grid-row: 3; line-height: 13px; overflow-wrap: anywhere; min-height: 26px; max-height: 100%; overflow: hidden; }
 .month-member:hover, .month-more:hover { text-decoration: underline; }
 @container (width < 105px) { .month-time { display: none; } }
 @container (width < 80px) { .month-more { font-size: 0.625rem; padding-inline: 1px; } }
-.month-single > button { font-size: 11px; line-height: 1.2; }
+.month-single > button { font-size: 12px; line-height: 1.2; }
 @media (width < 48rem) {
   .month-day-tag, .month-single > button > span:not(.truncate) { display: none; }
   .month-single > button { padding-inline: 1px; }

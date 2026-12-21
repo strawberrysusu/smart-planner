@@ -101,6 +101,9 @@ for (const width of [916, 1280]) {
 
 test('큰 화면에서 916px로 줄이면 왼쪽 달력은 남고 오른쪽 상세는 날짜를 눌러야 열린다', async () => {
   await render(1440)
+  const expand = find('button[aria-label="일정 패널 펼치기"]')
+  assert.equal(expand.getAttribute('aria-expanded'), 'false')
+  await click(expand)
   const panel = find('button[aria-label="일정 패널 접기"]')
   await resize(1280)
   assert.equal(panel.getAttribute('aria-expanded'), 'true')
@@ -122,7 +125,7 @@ test('768~895px 세 줄 메뉴 버튼은 덮어 여는 메뉴를 제어한다. E
   assert.ok(find(calendars).classList.contains('flex-col'))
   await resize(895)
   assert.ok(find(calendars).classList.contains('flex-col'))
-  assert.equal(doc.querySelectorAll('#planner-drawer nav[aria-label="더 보기"] button').length, 8)
+  assert.equal(doc.querySelectorAll('#planner-drawer nav[aria-label="더 보기"] button').length, 9)
   assert.ok(find('#planner-sidebar [role="group"][aria-label="캘린더"]').classList.contains('flex-col'))
   await click(toggle)
   assert.equal(toggle.getAttribute('aria-label'), '메뉴 닫기')
@@ -194,8 +197,8 @@ for (const width of [1280, 916, 390]) {
     if (menuButton) assert.doesNotMatch(menu.textContent, /새 일정|Today/)
     else assert.match(items[start - 1].getAttribute('aria-label') ?? '', /미니 캘린더$/)
     const expected = width === 390
-      ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
-      : ['내 달력', '팀 달력', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
+      ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '허브', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
+      : ['내 달력', '팀 달력', '허브', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + i]).endsWith(name), name))
     assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     if (menuButton) {
@@ -506,14 +509,14 @@ test('이끼풀·상점·진열장은 왼쪽 메뉴의 목표·팀 관리 위에
   const names = () => buttons().map(name)
   assert.equal(dock().includes('이끼풀'), false)
   assert.equal(dock().includes('상점'), false)
-  assert.deepEqual(names().slice(0, 5), ['이끼풀', '상점', '진열장', '목표', '팀 관리'])
+  assert.deepEqual(names().slice(0, 6), ['허브', '이끼풀', '상점', '진열장', '목표', '팀 관리'])
   for (const item of ['이끼풀', '상점', '진열장', '추천']) {
     const button = buttons().find(b => name(b) === item)!
     assert.ok(button.querySelector('svg'), `${item} 색 그림 아이콘`)
     assert.equal(button.querySelector('.material-symbols-outlined'), null)
   }
   await click(find('header button[aria-label="할 일"]'))
-  assert.deepEqual(names().slice(0, 5), ['이끼풀', '상점', '진열장', '목표', '팀 관리'])
+  assert.deepEqual(names().slice(0, 6), ['허브', '이끼풀', '상점', '진열장', '목표', '팀 관리'])
   await click(find('header button[aria-label="캘린더"]'))
   for (const item of ['상점', '이끼풀', '진열장']) {
     await click(find(`#planner-sidebar nav[aria-label="더 보기"] button[aria-label="${item}"]`))
@@ -521,6 +524,27 @@ test('이끼풀·상점·진열장은 왼쪽 메뉴의 목표·팀 관리 위에
     await click(find('.feature-shell .back-link, .feature-shell .feature-close'))
     assert.equal(doc.querySelector('.feature-shell'), null)
   }
+})
+
+test('허브 메뉴는 기본으로 펼쳐져 있고 화살표 버튼으로 접었다 펼 수 있다', async () => {
+  await render(1280)
+  const nav = find('#planner-sidebar nav[aria-label="더 보기"]')
+  const toggle = [...nav.querySelectorAll<HTMLElement>('button')]
+    .find(button => button.textContent.includes('허브'))!
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+  const icon = () => toggle.querySelector('.material-symbols-outlined')?.textContent
+  assert.equal(icon(), 'expand_less')
+  const hub = doc.getElementById(toggle.getAttribute('aria-controls')!)!
+  assert.equal(hub.classList.contains('hidden'), false)
+  assert.ok(hub.querySelector('button[aria-label="이끼풀"]'))
+  await click(toggle)
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false')
+  assert.equal(icon(), 'expand_more')
+  assert.equal(hub.classList.contains('hidden'), true)
+  await click(toggle)
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+  assert.equal(icon(), 'expand_less')
+  assert.equal(hub.classList.contains('hidden'), false)
 })
 
 test('데스크톱 사이드 메뉴는 한 열로 쌓고 글자 크기를 줄이거나 자르지 않는다', async () => {

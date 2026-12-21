@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
 import { VIEW_LABELS } from '../data/calendarViews';
 import { CALENDAR_CATEGORIES, MEMBER_CONFIGS } from '../data/seedEvents';
@@ -110,9 +110,11 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
     onChangeScope?.(scope);
     onCloseDrawer?.();
   };
+  const [hubOpen, setHubOpen] = useState(true);
+  const hubId = useId();
   // 글자를 자르지 않도록 한 열을 유지하고 데스크톱에서는 세로 여백만 줄인다.
   const desktopRow = isDrawer ? '' : 'md:min-h-9 md:gap-3 md:px-3';
-  const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-left text-base font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${desktopRow}`;
+  const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-left text-sm font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${desktopRow}`;
   const moreSymbol = 'material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant';
   const moreLabel = 'min-w-0';
 
@@ -238,36 +240,46 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
                 {tr('할 일')}
               </button>
             )}
-            <button type="button" aria-label={tr('이끼풀')} onClick={() => { onOpenPanel('kokedama'); onCloseDrawer?.(); }} className={moreButton}>
-              <MossPicture className="size-[22px] shrink-0" />
-              <span className={moreLabel}>{tr('이끼풀')}</span>
+            <button type="button" aria-expanded={hubOpen} aria-controls={hubId}
+              onClick={() => setHubOpen(open => !open)}
+              className={`flex w-full items-center justify-between rounded-full px-4 py-1.5 text-left font-title text-title-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${desktopRow}`}>
+              <span>{tr('허브')}</span>
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+                {hubOpen ? 'expand_less' : 'expand_more'}
+              </span>
             </button>
-            <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
-              <StorePicture className="size-[22px] shrink-0" />
-              <span className={moreLabel}>{tr('상점')}</span>
-            </button>
-            <button type="button" aria-label={tr('진열장')} onClick={() => { onOpenPanel('showcase'); onCloseDrawer?.(); }} className={moreButton}>
-              <ShelfPicture className="size-[22px] shrink-0" />
-              <span className={moreLabel}>{tr('진열장')}</span>
-            </button>
-            {(
-              [
-                ['goals', tr('목표'), 'flag'],
-                ['team', tr('팀 관리'), 'group_add'],
-                ['recommend', tr('추천'), ''],
-              ] as const
-            ).map(([panel, label, icon]) => (
-              <button key={panel} type="button" onClick={() => { onOpenPanel(panel); onCloseDrawer?.(); }} className={moreButton}>
-                {panel === 'recommend'
-                  ? <RoulettePicture className="size-[22px] shrink-0" />
-                  : <span className={moreSymbol} aria-hidden="true">{icon}</span>}
-                <span className={moreLabel}>{label}</span>
+            <div id={hubId} className={hubOpen ? `grid grid-cols-1 ${isDrawer ? 'gap-1' : 'gap-1 md:gap-0.5'}` : 'hidden'}>
+              <button type="button" aria-label={tr('이끼풀')} onClick={() => { onOpenPanel('kokedama'); onCloseDrawer?.(); }} className={moreButton}>
+                <MossPicture className="size-[22px] shrink-0" />
+                <span className={moreLabel}>{tr('이끼풀')}</span>
               </button>
-            ))}
-            <button type="button" onClick={() => { onOpenPanel('settings'); onCloseDrawer?.(); }} className={moreButton}>
-              <span className={moreSymbol} aria-hidden="true">settings</span>
-              <span className={moreLabel}>{tr('설정')}</span>
-            </button>
+              <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
+                <StorePicture className="size-[22px] shrink-0" />
+                <span className={moreLabel}>{tr('상점')}</span>
+              </button>
+              <button type="button" aria-label={tr('진열장')} onClick={() => { onOpenPanel('showcase'); onCloseDrawer?.(); }} className={moreButton}>
+                <ShelfPicture className="size-[22px] shrink-0" />
+                <span className={moreLabel}>{tr('진열장')}</span>
+              </button>
+              {(
+                [
+                  ['goals', tr('목표'), 'flag'],
+                  ['team', tr('팀 관리'), 'group_add'],
+                  ['recommend', tr('추천'), ''],
+                ] as const
+              ).map(([panel, label, icon]) => (
+                <button key={panel} type="button" onClick={() => { onOpenPanel(panel); onCloseDrawer?.(); }} className={moreButton}>
+                  {panel === 'recommend'
+                    ? <RoulettePicture className="size-[22px] shrink-0" />
+                    : <span className={moreSymbol} aria-hidden="true">{icon}</span>}
+                  <span className={moreLabel}>{label}</span>
+                </button>
+              ))}
+              <button type="button" onClick={() => { onOpenPanel('settings'); onCloseDrawer?.(); }} className={moreButton}>
+                <span className={moreSymbol} aria-hidden="true">settings</span>
+                <span className={moreLabel}>{tr('설정')}</span>
+              </button>
+            </div>
           </nav>
         )}
 
@@ -421,7 +433,7 @@ export function SidebarOptions({
             </section>
 
             <section aria-label={tr('할 일 목록')} className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
-              <h2 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface px-1">
+              <h2 className="font-title text-title-sm font-medium text-light-on-surface dark:text-dark-on-surface px-1">
                 {tr('목록 ({0})', taskLists.length)}
               </h2>
               <div className="flex flex-col gap-1.5">
@@ -504,7 +516,7 @@ export function SidebarOptions({
                 >
                   bolt
                 </span>
-                <h3 className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+                <h3 className="font-title text-title-sm font-medium text-light-on-surface dark:text-dark-on-surface">
                   {tr('남은 할 일 에너지')}
                 </h3>
               </header>
@@ -534,7 +546,7 @@ export function SidebarOptions({
               className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
             >
               <div className="flex items-center justify-between px-1">
-                <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <span className="font-title text-title-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {calendarScope === 'team' ? tr('팀 라벨') : tr('내 캘린더')}
                 </span>
                 <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
@@ -578,7 +590,7 @@ export function SidebarOptions({
             {calendarScope === 'team' && (onToggleMyEvents || onToggleTeamEvents) && (
               <section aria-label={tr('일정 구분')} className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">
                 <div className="flex items-center justify-between px-1">
-                  <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span className="font-title text-title-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {tr('일정 구분')}
                   </span>
                   <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
@@ -648,7 +660,7 @@ export function SidebarOptions({
                 className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
               >
                 <div className="flex items-center justify-between px-1">
-                  <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span className="font-title text-title-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {tr('팀원 필터')}
                   </span>
                   <button
@@ -664,7 +676,7 @@ export function SidebarOptions({
                   {humanMembers.map(renderMemberButton)}
 
                   {virtualMembers.length > 0 && (
-                    <span className="font-label text-label-sm tracking-wider text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
+                    <span className="font-title text-title-sm font-medium text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
                       {tr('가상 멤버')}
                     </span>
                   )}

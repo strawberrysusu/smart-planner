@@ -437,6 +437,7 @@ export function calculateWeekSpoons(
   percent: number;
   idealMin: number;
   idealMax: number;
+  zone: 'light' | 'balanced' | 'excess';
   statusText: string;
 } {
   let totalLoad = 0;
@@ -453,18 +454,13 @@ export function calculateWeekSpoons(
   totalRecovery = Math.round(totalRecovery * 10) / 10;
   const weeklyCapacity = dailyCapacity * 5;
   const ratio = totalLoad / Math.max(1, weeklyCapacity);
-  const percent = Math.min(100, Math.round(ratio * 100));
+  const percent = Math.round(ratio * 100);
   const idealMin = Math.round(weeklyCapacity * 0.35 * 10) / 10;
   const idealMax = Math.round(weeklyCapacity * 0.75 * 10) / 10;
-
-  let statusText = tr('균형 잡힌 한 주');
-  if (ratio > 0.9) {
-    statusText = tr('휴식 버퍼 필요');
-  } else if (ratio > 0.72) {
-    statusText = tr('집중 부하 높음');
-  } else if (ratio < 0.35) {
-    statusText = tr('여유로운 한 주');
-  }
+  const zone = totalLoad < idealMin ? 'light' : totalLoad > idealMax ? 'excess' : 'balanced';
+  const statusText = zone === 'light' ? tr('여유로운 한 주')
+    : zone === 'balanced' ? tr('균형 잡힌 한 주')
+    : ratio > 0.9 ? tr('휴식 버퍼 필요') : tr('집중 부하 높음');
 
   return {
     totalLoad,
@@ -474,6 +470,7 @@ export function calculateWeekSpoons(
     percent,
     idealMin,
     idealMax,
+    zone,
     statusText,
   };
 }
