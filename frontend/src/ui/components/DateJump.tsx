@@ -20,13 +20,13 @@ export function DateJump({ selectedDate, onJumpDate, onOpen }: DateJumpProps) {
 
   return (
     <>
-      <h1 className="font-headline text-title-md min-[830px]:text-headline-md lg:text-headline-lg tabular-nums whitespace-nowrap">
+      <h1 className="font-headline text-title-md min-[830px]:text-headline-md xl:text-headline-lg tabular-nums whitespace-nowrap">
         <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open}
           aria-label={tr('{0}, 날짜 이동', label)} title={tr('날짜 이동')}
           className="inline-flex items-center gap-1 min-h-10 px-1 rounded-lg hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
           onClick={() => { onOpen(); setOpen(true); }}>
           {label}
-          <span className="material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
+          <span className="max-lg:hidden! material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
         </button>
       </h1>
       {open && <DateJumpDialog selectedDate={selectedDate} onJumpDate={onJumpDate} onClose={() => {

@@ -1,4 +1,5 @@
 import { PhotoContext, photoStore } from './calendarPhoto'
+import { cancelRewardSettingsJump, requestRewardSettingsJump } from './rewardSettingsJump'
 import { Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { updatePreference } from './settingsPreferences'
 import { createCalendarSwipe } from './calendarSwipe'
@@ -48,7 +49,7 @@ import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/u
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
 import { PlannerFeaturePanels, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
-import { MobileDayView, ScheduleView, SettingsReauth, TasksView, WeekTimeGrid } from './plannerLazy'
+import { MobileDayView, ScheduleView, SettingsReauth, SpoonPopupKokedama, TasksView, WeekTimeGrid } from './plannerLazy'
 import { tr, trPreset } from './i18n'
 
 type CalendarScope = 'personal' | 'team'
@@ -579,7 +580,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const created = labels.filter((label) => !before.has(label.id)).sort((a, b) => b.id - a.id)[0]
     if (!created) return tr('라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.')
     setPersonal((prev) => prev && { ...prev, labels: labels.map(({ id, name, color }) => ({ id, name, color })) })
-    setToastMessage(tr('\'{0}\' 라벨을 추가했어요. 완료 보상은 {1}스푼이에요.', trPreset(created.name), created.spoonReward))
+    setToastMessage(tr('\'{0}\' 라벨을 추가했어요. 완료 보상은 {1}이슬이에요.', trPreset(created.name), created.spoonReward))
     return created.id
   }
 
@@ -599,10 +600,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const { schedule, grantedSpoons, alreadyRewarded, spoons } = result.data
     setSpoonStatus(spoons)
     setToastMessage(
-      !completed ? tr('완료를 취소했어요. 받은 스푼은 그대로예요.')
+      !completed ? tr('완료를 취소했어요. 받은 이슬은 그대로예요.')
         : alreadyRewarded ? tr('일정을 완료했어요. 이 일정의 보상은 전에 이미 처리했어요.')
-        : grantedSpoons > 0 ? tr('일정을 완료하고 보상 스푼 {0}개를 받았어요.', grantedSpoons)
-        : schedule.spoonReward ? tr('일정을 완료했어요. 스푼 한도에 도달해 이번에는 받지 못했어요.')
+        : grantedSpoons > 0 ? tr('일정을 완료하고 보상 이슬 {0}개를 받았어요.', grantedSpoons)
+        : schedule.spoonReward ? tr('일정을 완료했어요. 이슬 한도에 도달해 이번에는 받지 못했어요.')
         : tr('일정을 완료했어요.')
     )
     reloadAfterChange()
@@ -612,6 +613,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openPanel('account')
   }
   const closeSettings = () => {
+    cancelRewardSettingsJump()
     closePanel('account')
     window.setTimeout(() => {
       document.querySelector<HTMLElement>('header button[aria-label="설정 및 프로필"]')?.focus()
@@ -763,6 +765,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         profileInitial={profileInitial}
         calendarScope={scope}
         kokedamaSlot={<KokedamaTopButton summary={selectedDaySummary} dailyCapacity={dailyCapacity} onClick={() => openFeaturePanel('kokedama')} />}
+        spoonPopupSlot={(close) => (
+          <Suspense fallback={null}>
+            <SpoonPopupKokedama
+            onOpen={(target) => { close(); openFeaturePanel(target) }}
+            onOpenRewardSettings={() => { close(); requestRewardSettingsJump(); openPanel('settings-account') }}
+          />
+          </Suspense>
+        )}
         notificationSlot={notificationSlot?.({
           userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,
         })}

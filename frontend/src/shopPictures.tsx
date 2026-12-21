@@ -1,3 +1,4 @@
+import { DropPicture } from './ui/components/DropPicture'
 import type { ReactNode } from 'react'
 import { AccessoryPicture } from './Kokedama'
 import type { ShopItem } from './types'
@@ -58,16 +59,7 @@ export function ItemPicture({ item }: { item: ShopItem }) {
   return <AccessoryPicture item={item} />
 }
 
-export const SpoonPicture = () => (
-  <svg viewBox="0 0 32 32" aria-hidden="true">
-    <g transform="rotate(45 16 16)">
-      <path d="M14.3 14.5h3.4l.8 14a2.5 2.5 0 0 1-5 0z" fill="#f0ac34" stroke="#7a4130" strokeWidth="1.4" strokeLinejoin="round" />
-      <ellipse cx="16" cy="8.5" rx="6.3" ry="8" fill="#ffc94d" stroke="#7a4130" strokeWidth="1.4" />
-      <ellipse cx="16" cy="8.9" rx="3.9" ry="5.5" fill="#f0ac34" />
-      <path d="M13.6 8.5q.2-3 2-4" fill="none" stroke="#fff3c9" strokeWidth="1.5" strokeLinecap="round" />
-    </g>
-  </svg>
-)
+export const SpoonPicture = () => <DropPicture />
 
 export const ChestPicture = () => (
   <svg viewBox="0 0 32 32" aria-hidden="true">

@@ -122,7 +122,7 @@ class SpoonShopApiTests {
     void rejectedPurchasesChangeNothing() throws Exception {
         spoons.earn(userId, 11, "a");
 
-        assertThat(buy("WATER", "one", 409)).contains("스푼이 1개 모자라요.");
+        assertThat(buy("WATER", "one", 409)).contains("이슬이 1개 모자라요.");
         buy("NOTHING", "one", 400);
         buy("WATER", "띄어 쓰기", 400);
 

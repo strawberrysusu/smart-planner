@@ -50,7 +50,7 @@ export function PentaskHomeButton({ activeSection, onClick, inDrawer = false }: 
       <span className={`w-7 h-7 rounded-md bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink flex items-center justify-center ${inDrawer ? '' : 'md:w-8 md:h-8 lg:w-9 lg:h-9 shadow-xs'}`}>
         <PentaskLogo className={inDrawer ? 'w-4 h-4' : 'w-4 h-4 md:w-[18px] md:h-[18px] lg:w-5 lg:h-5'} />
       </span>
-      <span className={`font-headline text-headline-md tracking-tight whitespace-nowrap ${inDrawer ? '' : 'hidden lg:inline'}`}>
+      <span className={`font-headline text-headline-md tracking-tight whitespace-nowrap ${inDrawer ? '' : 'hidden xl:inline'}`}>
         pentask
       </span>
     </button>

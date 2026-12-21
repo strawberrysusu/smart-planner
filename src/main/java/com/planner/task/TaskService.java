@@ -230,7 +230,7 @@ public class TaskService {
         }
         double spoons = request.spoons() == null ? 1.0 : request.spoons();
         if (!Double.isFinite(spoons) || spoons < -10 || spoons > 20) {
-            throw new RuleException(HttpStatus.BAD_REQUEST, "스푼 수를 다시 적어 주세요.");
+            throw new RuleException(HttpStatus.BAD_REQUEST, "이슬 수를 다시 적어 주세요.");
         }
         Long archivedAt = request.archivedAt() == null || request.archivedAt() <= 0 ? null : request.archivedAt();
         String archiveReason = request.archiveReason() == null ? null : request.archiveReason().strip();

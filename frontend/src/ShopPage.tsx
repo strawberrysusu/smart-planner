@@ -230,7 +230,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
             {!product.complete && (
               <button type="button" className="btn-primary shop-buy" disabled={busy || short > 0} onClick={() => setAsking(picked)}>
                 <SpoonPicture />
-                {tr('{0}스푼에 사기', product.price)}
+                {tr('{0}이슬에 사기', product.price)}
               </button>
             )}
             {accessory && product.complete && view !== null && (attached.includes(picked)
@@ -238,11 +238,11 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
               : <button type="button" className="btn-primary" disabled={busy} onClick={() => void wear(picked, true)}>{tr('바로 달기')}</button>)}
           </div>
         </div>
-        {!product.complete && short > 0 && <p className="shop-short">{tr('스푼이 {0}개 모자라요.', short)}</p>}
+        {!product.complete && short > 0 && <p className="shop-short">{tr('이슬이 {0}개 모자라요.', short)}</p>}
         {/* 환불이 불가능하고 브라우저 확인 창이 차단될 수 있어 화면 안에서 확인한다. */}
         {asking === picked && (
-          <div className="ask shop-ask" role="group" aria-label={tr('{0} 1개를 {1}스푼에 살까요?', name, product.price)}>
-            <span>{tr('{0}스푼에 살까요?', product.price)}</span>
+          <div className="ask shop-ask" role="group" aria-label={tr('{0} 1개를 {1}이슬에 살까요?', name, product.price)}>
+            <span>{tr('{0}이슬에 살까요?', product.price)}</span>
             <button type="button" className="btn-primary" autoFocus onClick={() => void buy(picked)}>{tr('사기')}</button>
             <button type="button" className="btn-secondary" onClick={() => setAsking(null)}>{tr('취소')}</button>
           </div>
@@ -300,12 +300,12 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
               </div>
               <p className="shop-balance">
                 <SpoonPicture />
-                <span>{tr('스푼##상점')}</span>
+                <span>{tr('이슬##상점')}</span>
                 <strong>{tr('{0}개##개수', shop.spoons.balance)}</strong>
-                <HelpTip label={tr('스푼 설명')} below>
-                  <span className="help-tip-line">{tr('이번 달에는 테스트로 기본 스푼 50개를 넣어 두었어요.')}</span>
-                  <span className="help-tip-line">{tr('일정을 완료하면 스푼을 더 받아요. 한 주에 {0}개, 한 달에 {1}개까지예요.', shop.spoons.weeklyLimit, shop.spoons.monthlyLimit)}</span>
-                  <span className="help-tip-line">{tr('남은 스푼과 쓰지 않은 물건은 매월 1일에 사라져요.')}</span>
+                <HelpTip label={tr('이슬 설명')} below>
+                  <span className="help-tip-line">{tr('이번 달에는 테스트로 기본 이슬 50개를 넣어 두었어요.')}</span>
+                  <span className="help-tip-line">{tr('일정을 완료하면 이슬을 더 받아요. 한 주에 {0}개, 한 달에 {1}개까지예요.', shop.spoons.weeklyLimit, shop.spoons.monthlyLimit)}</span>
+                  <span className="help-tip-line">{tr('남은 이슬과 쓰지 않은 물건은 매월 1일에 사라져요.')}</span>
                 </HelpTip>
               </p>
             </>
@@ -320,7 +320,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenCalendar, onSpoonsChange }: Pr
           </button>
         </div>
       </div>
-      <p className="shop-lead">{tr('일정을 완료하고 모은 스푼으로 이끼풀을 키워보세요!')}</p>
+      <p className="shop-lead">{tr('일정을 완료하고 모은 이슬로 이끼풀을 키워보세요!')}</p>
 
       {error !== '' && (
         <p className="error" role="alert">

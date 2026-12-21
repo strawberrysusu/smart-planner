@@ -79,7 +79,7 @@ class ApiErrorContractTests {
         error(post("/api/kokedama/water").session(session).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"waterUsed\":0}"), 409, "CONFLICT", "물이 없어요. 상점에서 먼저 사 주세요.");
         error(post("/api/spoons/shop").session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"item\":\"WATER\",\"requestId\":\"water\"}"), 409, "CONFLICT", "스푼이 12개 모자라요.");
+                .content("{\"item\":\"WATER\",\"requestId\":\"water\"}"), 409, "CONFLICT", "이슬이 12개 모자라요.");
     }
 
     @Test

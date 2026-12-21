@@ -204,7 +204,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     const spoonString =
       displayEvent.isAllDay
         ? tr('{0} · 종일', calLabel)
-        : tr('{0} · {1} 스푼', calLabel, formatSignedSpoons(displayEvent.spoons));
+        : tr('{0} · {1} 이슬', calLabel, formatSignedSpoons(displayEvent.spoons));
 
     return (
       <div className="flex flex-col gap-gutter-md h-full min-h-0 overflow-y-auto">
@@ -309,9 +309,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               {displayEvent.completed ? tr('완료 취소') : tr('완료하기')}
             </button>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {displayEvent.completed ? tr('완료한 일정이에요. 취소해도 받은 스푼은 그대로예요.')
-                : displayEvent.spoonReward ? tr('처음 완료하면 보상 스푼 {0}개를 받아요. (주간·월간 한도까지)', displayEvent.spoonReward)
-                : tr('일정 수정에서 라벨을 고르면 완료할 때 보상 스푼을 받을 수 있어요.')}
+              {displayEvent.completed ? tr('완료한 일정이에요. 취소해도 받은 이슬은 그대로예요.')
+                : displayEvent.spoonReward ? tr('처음 완료하면 보상 이슬 {0}개를 받아요. (주간·월간 한도까지)', displayEvent.spoonReward)
+                : tr('일정 수정에서 라벨을 고르면 완료할 때 보상 이슬을 받을 수 있어요.')}
             </p>
           </div>
         )}
@@ -439,7 +439,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             className="flex shrink-0 items-center gap-2 rounded-md p-3 text-left text-body-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">
             <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
             <span className="flex-1 min-w-0 break-words">{task.title}</span>
-            <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 스푼')}</span>
+            <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 이슬')}</span>
           </button>
         ))}
         {sortedDayEvents.length === 0 && recovery.length === 0 ? (
@@ -484,7 +484,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                       {ev.completed && '✓ '}{ev.title}
                     </span>
                     <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                      {ev.isAllDay ? tr('종일') : tr('{0} · {1} 스푼', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}
+                      {ev.isAllDay ? tr('종일') : tr('{0} · {1} 이슬', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}
                     </span>
                   </span>
 

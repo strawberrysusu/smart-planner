@@ -22,7 +22,7 @@ export function BottomCapacityDock({ selectedDate, summary, dailyCapacity, compa
     <div className="flex flex-1 items-center justify-center gap-3 min-w-0 text-label-md">
       <span className="hidden md:inline">{date === selectedDate ? tr('오늘 · {0}', day) : day}</span>
       <span className={`font-mono tabular-nums ${tone.textClass} ${compact ? 'hidden md:inline' : ''}`} title={tone.label}>
-        {net < 0 && '-'}{formatSpoonCount(Math.abs(net))} / {dailyCapacity}{tr(' 스푼')}
+        {net < 0 && '-'}{formatSpoonCount(Math.abs(net))} / {dailyCapacity}{tr(' 이슬')}
       </span>
       <button type="button" onClick={onQuickAddRecovery} aria-label={tr('회복 미션')} title={tr('회복 미션')}
         className="pointer-events-auto inline-flex items-center justify-center gap-1 rounded-full px-3 h-9 max-md:h-12 bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">

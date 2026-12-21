@@ -85,7 +85,7 @@ public class SpoonService {
         LocalDateTime now = LocalDateTime.now(clock);
         long balance = balance(userId, SpoonPolicy.monthKey(now.toLocalDate()));
         if (balance < price) {
-            throw new RuleException(HttpStatus.CONFLICT, "스푼이 " + (price - balance) + "개 모자라요.");
+            throw new RuleException(HttpStatus.CONFLICT, "이슬이 " + (price - balance) + "개 모자라요.");
         }
         return entryRepository.save(SpoonEntry.spent(userId, price, sourceKey, now));
     }

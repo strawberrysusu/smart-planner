@@ -680,7 +680,7 @@ function TeamCalendar({
                 {selectedEvent.icon}
               </span>
               <span>
-                {selectedEvent.isAllDay ? tr('종일') : tr('{0} 스푼', formatSignedSpoons(selectedEvent.spoons))}
+                {selectedEvent.isAllDay ? tr('종일') : tr('{0} 이슬', formatSignedSpoons(selectedEvent.spoons))}
               </span>
             </span>
             {selectedEventMember && (
