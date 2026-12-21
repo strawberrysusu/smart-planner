@@ -1,4 +1,28 @@
-# 스마트 플래너 (smart-planner)
+# 펜타스크 코드 읽기 · study
+
+처음에는 아래에서 궁금한 질문 하나만 골라 보세요. 링크를 누르면 GitHub에서 해당 코드가 열려요. 위로 조금 올리면 설명도 함께 볼 수 있어요.
+
+## 첫 실습 · 공백만 넣으면 왜 일정 추가 버튼이 꺼질까요?
+
+1. [제목을 검사하는 부분](frontend/src/ui/components/EventModal.tsx#L216-L218)에서 `title`에 공백 세 칸을 넣었다고 가정해 보세요. `trim()`으로 양끝 공백을 지우면 어떤 값이 남을까요?
+2. [저장 버튼을 눌렀을 때](frontend/src/ui/components/EventModal.tsx#L231-L235) 제목을 다시 확인해 보세요. 이번에는 `" 치과 예약 "`을 넣으면 어떻게 될까요?
+3. [자바 연습 문제](docs/team/practice/Drill1TitleCheck.java)를 풀고 [완성본](docs/team/practice/answers/Answer1TitleCheck.java)과 비교해 보세요.
+
+## 궁금한 기능 따라가기
+
+| 질문 | 왼쪽부터 순서대로 열어 보세요 |
+| --- | --- |
+| 서버는 어디서 시작할까요? | [프로젝트 전체 설명](src/main/java/com/planner/SmartPlannerApplication.java) → [main 메서드](src/main/java/com/planner/SmartPlannerApplication.java#L412) |
+| 로그인 버튼을 누르면 어디로 갈까요? | [화면에서 로그인 요청](frontend/src/LoginForm.tsx#L53) → [서버에서 요청 받기](src/main/java/com/planner/auth/AuthController.java#L238) |
+| 반복 없는 새 일정 한 건은 어떻게 저장할까요? | [저장 함수 호출](frontend/src/ui/components/EventModal.tsx#L274) → [서버로 전송](frontend/src/usePlannerEvents.ts#L166) → [입력 검사](src/main/java/com/planner/calendar/CalendarController.java#L265-L277) → [일정 만들기](src/main/java/com/planner/calendar/CalendarService.java#L460) |
+| 여러 사람이 동시에 일정을 추가해도 하루 한도를 지킬까요? | [하루 한도 테스트](src/test/java/com/planner/calendar/ScheduleLimitTests.java#L230) → [동시 요청 테스트](src/test/java/com/planner/calendar/ScheduleLimitTests.java#L301) |
+
+> **팀원에게 공유할 링크** · [학습용 코드와 설명](https://github.com/strawberrysusu/smart-planner/tree/study#readme)
+> 이 브랜치는 [기준 버전](https://github.com/strawberrysusu/smart-planner/commit/e6e9c4087476aa525351f7170258d7dd9c50cb5f)에 예전 학습용 주석을 복원했어요. 일부 설명은 이전 화면이나 파일명을 가리킬 수 있어요. 개발할 때는 [최신 main](https://github.com/strawberrysusu/smart-planner/tree/main)에서 새 브랜치를 만들어 주세요.
+
+---
+
+## 스마트 플래너 (smart-planner)
 
 날짜마다 라벨을 붙이는 내 캘린더와, 초대 코드로 모인 팀의 캘린더예요. 일정 알림, 추천 룰렛, 면접 연습, 목표도 들어 있어요.
 
