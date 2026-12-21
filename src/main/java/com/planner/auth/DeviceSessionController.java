@@ -30,6 +30,15 @@ public class DeviceSessionController {
     public record Status(boolean enabled, long minutes) {}
     public record Change(Boolean enabled) {}
 
+    @PostMapping("/api/settings/logout-all")
+    public ResponseEntity<Void> logoutAll(HttpServletRequest request, HttpServletResponse response) {
+        var actor = LoginSession.principal(request);
+        if (!auth.logoutAll(actor.userId(), actor.version())) return ResponseEntity.status(401).build();
+        LoginSession.end(actor.session());
+        devices.writeCookie(request, response, null);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/api/auth/auto-logout")
     public ResponseEntity<Status> read(HttpServletRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())

@@ -49,7 +49,8 @@ public class WebConfig implements WebMvcConfigurer {
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
             "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 
-    private static final String[] STRICT_ACCOUNT = { "/api/settings/auto-logout", "/api/reauth", "/api/reauth/email", "/api/auth/google/link", "/api/auth/google/link/confirm",
+    private static final String[] STRICT_ACCOUNT = { "/api/settings/auto-logout", "/api/settings/logout-all",
+            "/api/reauth", "/api/reauth/email", "/api/auth/google/link", "/api/auth/google/link/confirm",
             "/api/auth/local-key", "/api/auth/voca/authorize",
             "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair",
             "/api/account", "/api/account/**" };
@@ -98,7 +99,7 @@ public class WebConfig implements WebMvcConfigurer {
 
         registry.addInterceptor(new LoginActivityInterceptor(devices, clock))
                 .addPathPatterns("/api/**")
-                .excludePathPatterns(PUBLIC_AUTH).excludePathPatterns("/api/auth/logout")
+                .excludePathPatterns(PUBLIC_AUTH).excludePathPatterns("/api/auth/logout", "/api/settings/logout-all")
                 .order(5);
     }
 

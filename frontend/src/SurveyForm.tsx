@@ -136,7 +136,7 @@ function SurveyForm({ email, googleLogin, onDone, onAlreadyDone, onLogout }: Pro
               <span className="choice-body">
                 <span className="choice-name">{tr('팀과 같이 쓰기')}</span>
                 <span className="sub small">
-                  {tr('다음 화면에서 팀을 만들거나 초대 코드로 들어가요. 팀원끼리 라벨과 일정(제목·시간)을 같이 봐요.')}
+                  {tr('다음 화면에서 팀을 만들거나 초대 코드로 들어가요. 팀원에게 날짜 라벨과 공개 일정의 제목·시간·주소·회의 링크 등이 보여요.')}
                 </span>
               </span>
             </label>

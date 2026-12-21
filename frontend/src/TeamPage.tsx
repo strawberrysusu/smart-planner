@@ -26,8 +26,9 @@ import {
 import { tr } from './i18n'
 
 const SHARING_NOTICE =
-  '팀에 들어가면 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. 팀에 들어가기 전에 넣은 일정도 보여요. ' +
-  '보여 주고 싶지 않은 일정은 내 캘린더에서 "나만 보기"를 고르면, 팀원에게는 "비공개 일정"과 시간만 보여요.'
+  '팀원은 내 날짜 라벨과 팀 가입 전에 등록한 일정도 볼 수 있어요. ' +
+  '공개 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 메모는 공유를 켠 경우에만 보여요. ' +
+  '내 캘린더에서 "나만 보기"를 켜면 해당 일정은 "비공개 일정"으로 표시되고 날짜와 시간만 보여요.'
 
 const BACK_AGAIN_MS = 2000
 
@@ -305,7 +306,7 @@ function TeamPage({
         {infoOpen && (
         <div className="team-info-body flex flex-col gap-3 w-full">
         <p className="sub small">
-          {tr('팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.')}
+          {tr(SHARING_NOTICE)}
         </p>
         <p className="sub small">
           {tr('할 일은 내 계정에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.')}

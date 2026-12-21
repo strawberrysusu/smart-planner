@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, type User } from './api'
+import { api, getCurrentUserId, type Logout, type User } from './api'
+import { confirmDialog } from './ui/confirmDialog'
 import SettingsReauth from './SettingsReauth'
 import { clearSettingsProof, hasSettingsProof } from './settingsProof'
 import CalendarPreferences from './CalendarPreferences'
@@ -32,7 +33,7 @@ type Props = {
 
 type SettingsMenuProps = Props & {
   plannerOptions?: ReactNode
-  onLogout: () => void
+  onLogout: Logout
   vocaUrl: string
   variant?: 'page' | 'modal'
   section?: 'menu' | 'account' | 'interview'
@@ -158,7 +159,7 @@ function SettingsPage({ plannerOptions, onMeChange, onBack, onLogout, vocaUrl, v
     return <SettingsModalShell title={t.accountTitle} onClose={onBack}>{notice}</SettingsModalShell>
   }
   if (view === 'account') {
-    const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal} onPasswordSaved={passwordSaved} />
+    const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal} onPasswordSaved={passwordSaved} onLogout={onLogout} />
     const canGoBackToMenu = initialView === 'menu'
     return inModal
       ? <SettingsModalShell title={t.accountTitle} onBack={canGoBackToMenu ? backToSettings : undefined} onClose={onBack}>{account}</SettingsModalShell>
@@ -237,7 +238,7 @@ function SettingsPage({ plannerOptions, onMeChange, onBack, onLogout, vocaUrl, v
         </a>
       </nav>
 
-      <button type="button" className={SETTINGS_LOGOUT_ROW} onClick={onLogout}>
+      <button type="button" className={SETTINGS_LOGOUT_ROW} onClick={() => onLogout()}>
         <span className="material-symbols-outlined shrink-0 text-[20px]" aria-hidden="true">logout</span>
         <span className="min-w-0 font-body text-body-md font-medium">{t.logout}</span>
       </button>
@@ -249,7 +250,7 @@ function SettingsPage({ plannerOptions, onMeChange, onBack, onLogout, vocaUrl, v
     : menu
 }
 
-function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false }: Props & { embedded?: boolean; onPasswordSaved: () => void }) {
+function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, embedded = false }: Props & { embedded?: boolean; onPasswordSaved: () => void; onLogout: Logout }) {
   const { preferences } = useSettingsPreferences()
   const t = settingsText(preferences.language)
   const [data, setData] = useState<SettingsData | null>(null)
@@ -325,6 +326,7 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false
         <div className="settings">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm onSaved={onPasswordSaved} />
+          <LogoutAll userId={data.user.id} onLogout={onLogout} />
           <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />
           <SituationForm
             data={data}
@@ -345,6 +347,36 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false
         </div>
       )}
     </div>
+  )
+}
+
+function LogoutAll({ userId, onLogout }: { userId: number; onLogout: Logout }) {
+  const [busy, setBusy] = useState(false)
+
+  async function confirmLogout() {
+    if (busy) return
+    setBusy(true)
+    try {
+      const confirmed = await confirmDialog({
+        title: tr('모든 기기에서 로그아웃할까요?'),
+        message: tr('이 기기도 로그아웃돼요. 다른 기기는 다음 요청부터 다시 로그인해야 해요. 저장하지 않은 내용은 사라질 수 있어요.'),
+        confirmLabel: tr('모든 기기에서 로그아웃'),
+        danger: true,
+      })
+      if (confirmed && getCurrentUserId() === userId && hasSettingsProof()) await onLogout('all')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel">
+      <h2>{tr('로그인 관리')}</h2>
+      <p className="sub small">{tr('공용 PC나 분실한 기기에 남아 있는 로그인도 함께 종료해요.')}</p>
+      <button type="button" className="btn-secondary" disabled={busy} onClick={confirmLogout}>
+        {tr('모든 기기에서 로그아웃')}
+      </button>
+    </section>
   )
 }
 
@@ -574,7 +606,7 @@ function UseTypeForm({ data, onSaved }: { data: SettingsData; onSaved: (user: Us
       <p className="sub small">{tr('팀에 들어가고 나가는 것은 팀 화면에서 해요. 여기서는 어떻게 쓸지만 적어 둬요.')}</p>
       <p className="notice-box">
         {data.teamName !== null
-          ? tr('지금 \'{0}\' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. "혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.', data.teamName)
+          ? tr('\'{0}\' 팀원은 내 날짜 라벨과 공개 일정의 제목·시간·주소·회의 링크 등을 볼 수 있어요. "혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.', data.teamName)
           : tr('지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요.')}
       </p>
       <div className="segmented" role="radiogroup" aria-labelledby="use-type-title">

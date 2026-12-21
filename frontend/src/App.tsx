@@ -226,13 +226,16 @@ function Session() {
     setMe((prev) => (prev && prev.id === id ? { ...prev, ...fields } : prev))
   }
 
-  async function logout() {
-    const result = await api<null>('POST', '/api/auth/logout')
+  async function logout(scope?: 'all') {
+    const all = scope === 'all'
+    const result = await api<null>('POST', all ? '/api/settings/logout-all' : '/api/auth/logout')
     if (result.code === ACCOUNT_CHANGED) {
       return
     }
-    if (!result.ok && result.status !== 401) {
-      void alertDialog(result.message)
+    if (all ? result.status !== 204 : !result.ok && result.status !== 401) {
+      if (result.code !== 'REAUTH_REQUIRED' && getCurrentUserId() !== null) {
+        void alertDialog(result.message || tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'))
+      }
       return
     }
     clearAllDrafts()
@@ -240,7 +243,7 @@ function Session() {
     setMe(null)
     setScreen('login')
     setBanner('')
-    setNotice(tr('로그아웃했습니다.'))
+    setNotice(all ? tr('모든 기기에서 로그아웃했습니다.') : tr('로그아웃했습니다.'))
     tellOtherTabs()
   }
 
@@ -326,7 +329,7 @@ function Session() {
             changeMe(user)
           }}
           onAlreadyDone={() => recheckAccount('visible')}
-          onLogout={logout}
+          onLogout={() => logout()}
         />
       </ErrorBoundary>
     )

@@ -78,7 +78,7 @@ class SessionEndTests {
         mvc.perform(get("/api/notifications").session(classroom).header(BACKGROUND, "1"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("SESSION_ENDED"))
-                .andExpect(jsonPath("$.message").value("비밀번호가 변경되었거나 아이디 연동이 해제되어 로그아웃되었습니다. 다시 로그인해 주세요."));
+                .andExpect(jsonPath("$.message").value("계정 보안 설정이 변경되었거나 모든 기기에서 로그아웃했습니다. 다시 로그인해 주세요."));
         assertThat(classroom.isInvalid()).isTrue();
         MockHttpSession again = login("sess-pw@example.com", "plan-test-88");
         mvc.perform(get("/api/calendar").param("month", "2030-12").session(again)).andExpect(status().isOk());

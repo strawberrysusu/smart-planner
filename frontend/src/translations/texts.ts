@@ -51,6 +51,18 @@ export const TEXTS: Record<string, Translation> = {
   '로그인이 풀렸습니다. 다시 로그인해 주세요.': ['You have been signed out. Please sign in again.', 'ログインが解除されました。もう一度ログインしてください。'],
   '로그인이 만료되었습니다. 다시 로그인해 주세요.': ['Your session has expired. Please sign in again.', 'ログインの有効期限が切れました。もう一度ログインしてください。'],
   '로그아웃했습니다.': ['You have signed out.', 'ログアウトしました。'],
+  '로그인 관리': ['Manage sessions', 'ログイン管理'],
+  '공용 PC나 분실한 기기에 남아 있는 로그인도 함께 종료해요.': [
+    'This also signs you out on shared computers and lost devices.',
+    '共用パソコンや紛失した端末からもログアウトできます。',
+  ],
+  '모든 기기에서 로그아웃': ['Sign out on all devices', 'すべての端末からログアウト'],
+  '모든 기기에서 로그아웃할까요?': ['Sign out on all devices?', 'すべての端末からログアウトしますか？'],
+  '이 기기도 로그아웃돼요. 다른 기기는 다음 요청부터 다시 로그인해야 해요. 저장하지 않은 내용은 사라질 수 있어요.': [
+    'This device will sign out too. Other devices will require sign-in on their next request. You may lose unsaved changes.',
+    'この端末もログアウトします。他の端末では次の通信時に再ログインが必要です。未保存の内容が失われる場合があります。',
+  ],
+  '모든 기기에서 로그아웃했습니다.': ['Signed out on all devices.', 'すべての端末からログアウトしました。'],
   '다시 시도': ['Try again', '再試行'],
   '확인 중...': ['Checking...', '確認中...'],
   '가입이 완료되었습니다. 로그인해 주세요.': ['Your account has been created. Please sign in.', '登録が完了しました。ログインしてください。'],
@@ -586,9 +598,9 @@ export const TEXTS: Record<string, Translation> = {
     'Join or leave a team on the Team screen. This only records how you plan to use the app.',
     'チームへの参加や退出はチーム画面で行います。ここではどう使うかだけを記録します。',
   ],
-  '지금 \'{0}\' 팀에 들어가 있어서 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. "혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.': [
-    'You\'re in the team \'{0}\', so your teammates can see your labels and events (title and time). Choosing "Use alone" doesn\'t stop sharing. To stop, press "Leave team" on the Team screen.',
-    '現在「{0}」チームに参加しているため、メンバーは自分のラベルと予定（タイトル・時間）を見られます。「一人で使う」を選んでも共有は止まりません。止めるにはチーム画面で「チームを抜ける」を押してください。',
+  '\'{0}\' 팀원은 내 날짜 라벨과 공개 일정의 제목·시간·주소·회의 링크 등을 볼 수 있어요. "혼자 쓰기"를 골라도 공유는 멈추지 않아요. 공유를 멈추려면 팀 화면에서 "팀에서 나가기"를 눌러 주세요.': [
+    'Members of \'{0}\' can see your day labels and shared event details, including titles, times, addresses and meeting links. Choosing "Use alone" doesn\'t stop sharing. To stop, press "Leave team" on the Team screen.',
+    '「{0}」のメンバーには、あなたの日付ラベルや公開予定のタイトル・時刻・住所・会議リンクなどが表示されます。「一人で使う」を選んでも共有は止まりません。止めるにはチーム画面で「チームを抜ける」を押してください。',
   ],
   '지금은 팀에 들어가 있지 않아서 내 달력은 나만 봐요.': [
     'You\'re not in a team, so only you can see your calendar.',
@@ -641,9 +653,9 @@ export const TEXTS: Record<string, Translation> = {
   '혼자 쓰기': ['Use alone', '一人で使う'],
   '내 달력만 써요.': ['I\'ll only use my own calendar.', '自分のカレンダーだけを使います。'],
   '팀과 같이 쓰기': ['Use with a team', 'チームで使う'],
-  '다음 화면에서 팀을 만들거나 초대 코드로 들어가요. 팀원끼리 라벨과 일정(제목·시간)을 같이 봐요.': [
-    'On the next screen, create a team or join with an invite code. Teammates can see each other\'s labels and events (title and time).',
-    '次の画面でチームを作るか、招待コードで参加します。メンバー同士でラベルと予定（タイトル・時間）を一緒に見られます。',
+  '다음 화면에서 팀을 만들거나 초대 코드로 들어가요. 팀원에게 날짜 라벨과 공개 일정의 제목·시간·주소·회의 링크 등이 보여요.': [
+    'On the next screen, create a team or join with an invite code. Teammates can see your day labels and shared event details, including titles, times, addresses and meeting links.',
+    '次の画面でチームを作るか、招待コードで参加します。メンバーには日付ラベルや公開予定のタイトル・時刻・住所・会議リンクなどが表示されます。',
   ],
   '잠시 뒤 새로고침해 주세요.': ['Please refresh in a moment.', 'しばらくしてから再読み込みしてください。'],
   '저장하는 중...': ['Saving...', '保存しています...'],
@@ -675,10 +687,6 @@ export const TEXTS: Record<string, Translation> = {
     '招待コードを作り直しますか？今のコードでは参加できなくなります。',
   ],
   '팀에서 나가기': ['Leave team', 'チームを抜ける'],
-  '팀원은 내 라벨과 일정(제목·시간)을 볼 수 있어요. 숨기고 싶은 일정은 내 캘린더에서 "나만 보기"로 바꿔 주세요.': [
-    'Teammates can see your labels and events (title and time). To hide an event, set it to "Only me" in your calendar.',
-    'メンバーは自分のラベルと予定（タイトル・時間）を見られます。隠したい予定は、自分のカレンダーで「自分だけ表示」に変えてください。',
-  ],
   '할 일은 내 계정에만 저장되어 팀원과 공유되지 않아요. 함께 보려면 일정으로 추가해 주세요.': [
     'Tasks are saved only in your account and aren\'t shared. To share one, add it as an event.',
     'やることは自分のアカウントにだけ保存され、メンバーとは共有されません。一緒に見るには予定として追加してください。',
@@ -1704,9 +1712,9 @@ export const TEXTS: Record<string, Translation> = {
     'すでに連携されたアカウントがあるか、使用中のGoogleアドレスです。',
   ],
   '기존 펜타스크 이메일을 올바르게 입력해 주세요.': ['Enter your existing Pentask email correctly.', '既存のペンタスクのメールアドレスを正しく入力してください。'],
-  '팀에 들어가면 팀원이 내 라벨과 일정(제목·시간)을 볼 수 있어요. 팀에 들어가기 전에 넣은 일정도 보여요. 보여 주고 싶지 않은 일정은 내 캘린더에서 "나만 보기"를 고르면, 팀원에게는 "비공개 일정"과 시간만 보여요.': [
-    'When you join a team, teammates can see your labels and events (title and time), including events you added before joining. If you set an event to "Only me" in your calendar, teammates see only "Private event" and the time.',
-    'チームに参加すると、メンバーは自分のラベルと予定（タイトル・時間）を見られます。参加前に入れた予定も表示されます。見せたくない予定は、自分のカレンダーで「自分だけ表示」を選ぶと、メンバーには「非公開の予定」と時間だけが表示されます。',
+  '팀원은 내 날짜 라벨과 팀 가입 전에 등록한 일정도 볼 수 있어요. 공개 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 메모는 공유를 켠 경우에만 보여요. 내 캘린더에서 "나만 보기"를 켜면 해당 일정은 "비공개 일정"으로 표시되고 날짜와 시간만 보여요.': [
+    'Teammates can see your day labels and events, including events added before you joined. Shared events show the title, date, time, color, address and meeting link. Notes are visible only if you share them. With "Only me", teammates see "Private event" with just the date and time.',
+    'メンバーには、あなたの日付ラベルとチーム参加前に登録した予定も表示されます。公開中の予定はタイトル・日時・色・住所・会議リンクが表示され、メモは共有をオンにした場合のみ表示されます。「自分だけ表示」にすると、メンバーには「非公開の予定」と日時だけが表示されます。',
   ],
   '응답이 너무 늦어서 기다리기를 멈췄어요. 저장하던 중이었다면 새로고침해서 저장됐는지 확인한 뒤 다시 해 주세요.': [
     'The response took too long, so we stopped waiting. If you were saving, refresh and check whether it was saved before trying again.',

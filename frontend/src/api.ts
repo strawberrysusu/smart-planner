@@ -29,6 +29,7 @@ export type ApiResult<T> = {
 }
 
 export const ACCOUNT_CHANGED = 'ACCOUNT_CHANGED'
+export type Logout = (scope?: 'all') => void | Promise<void>
 
 export const SCHEDULE_CHANGED = 'SCHEDULE_CHANGED'
 
