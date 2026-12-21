@@ -27,7 +27,6 @@ import com.planner.support.Together;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
-// 스푼을 주고 빼는 기록과 한도를 임시 DB 로 확인한다
 @SpringBootTest
 @AutoConfigureTestDatabase
 class SpoonServiceTests {
@@ -120,8 +119,7 @@ class SpoonServiceTests {
 
         assertThat(spoons.status(userId).balance()).isEqualTo(8);
         assertThatThrownBy(() -> spoons.spend(userId, 12, "buy:2")).isInstanceOf(RuleException.class)
-                .hasMessage("스푼이 4개 모자라요.");
-        // 이미 쓴 번호로 다른 가격의 물건을 사려는 요청은 통과하지 않는다
+                .hasMessage("이슬이 4개 모자라요.");
         assertThatThrownBy(() -> spoons.spend(userId, 50, "buy:1")).isInstanceOf(IllegalStateException.class);
         assertThat(spoons.status(userId).balance()).isEqualTo(8);
     }

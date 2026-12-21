@@ -6,7 +6,7 @@
 
 Google Auth Platform의 **웹 애플리케이션** 유형 OAuth 클라이언트 한 개에서 나온 **클라이언트 ID**만 필요합니다. 이 값은 브라우저와 서버가 같은 앱을 식별하는 공개 값입니다.
 
-- **승인된 JavaScript 원본:** `https://smart-planner.duckdns.org`를 정확히 등록합니다. 경로·와일드카드·서버 내부 주소를 넣지 않습니다. 로컬 시험이 필요하면 별도의 개발용 웹 클라이언트에 실제 개발 페이지의 `http://localhost:포트`를 등록합니다.
+- **승인된 JavaScript 원본**에 `https://pentask.duckdns.org`와 `https://smart-planner.duckdns.org`를 각각 등록합니다. 이미 로그인 기능을 사용 중이면 기존 웹 클라이언트에서 기존 주소를 유지하고 새 주소만 추가합니다. 경로·와일드카드·서버 내부 주소를 넣지 않습니다. 로컬 시험이 필요하면 별도의 개발용 웹 클라이언트에 실제 개발 페이지의 `http://localhost:포트`를 등록합니다.
 - **리디렉션 URI:** 이 흐름에서는 등록하지 않습니다. Google Identity Services(GIS) 버튼의 팝업이 자바스크립트 콜백에 **ID 토큰**을 돌려주고, 브라우저가 플래너의 같은 원본 API에 전달합니다. 인증 코드 교환, client secret, API 키, 서비스 계정 JSON, refresh token은 필요하지 않습니다.
 - Google에서 로그인 화면의 앱 이름·대상 사용자 설정을 확인합니다. 테스트 상태면 허용된 테스트 사용자로만 시험하고, 일반 공개는 프로젝트의 게시·검토 요건을 별도로 확인합니다. 로그인용 기본 신원·이메일 확인 외에 **Gmail·Drive 권한이나 API 사용 설정은 필요 없습니다.** `PLANNER_MAIL_ENABLED`와 SMTP 설정은 별개의 메일 발송 기능입니다.
 
@@ -50,7 +50,7 @@ sudo cmp -s nginx/smart-planner.conf /etc/nginx/sites-enabled/smart-planner && e
 # 3. 앱에 직접 도달한 결과와 공개 HTTPS 프록시를 거친 결과 모두 확인 (bash, curl, jq)
 EXPECTED_ID='본인의_공개_웹_클라이언트_ID'
 set -o pipefail
-for base in http://127.0.0.1:8090 https://smart-planner.duckdns.org; do
+for base in http://127.0.0.1:8090 https://pentask.duckdns.org https://smart-planner.duckdns.org; do
   if curl -fsS --max-time 10 "$base/api/auth/google/config" |
     jq -e --arg id "$EXPECTED_ID" '.enabled == true and .clientId == $id' >/dev/null; then
     printf 'OK: %s\n' "$base"
@@ -60,14 +60,17 @@ for base in http://127.0.0.1:8090 https://smart-planner.duckdns.org; do
 done
 
 # 4. 로그인 첫 화면 HTML의 실제 응답 헤더만 확인 (쿠키·본문 제외)
-curl -fsS --max-time 10 -D - -o /dev/null https://smart-planner.duckdns.org/ |
-  grep -Ei '^(Content-Security-Policy|Cross-Origin-Opener-Policy|X-Frame-Options|Strict-Transport-Security):'
+for base in https://pentask.duckdns.org https://smart-planner.duckdns.org; do
+  echo "$base"
+  curl -fsS --max-time 10 -D - -o /dev/null "$base/" |
+    grep -Ei '^(Content-Security-Policy|Cross-Origin-Opener-Policy|X-Frame-Options|Strict-Transport-Security):'
+done
 ```
 
-- **꺼짐 확인:** 두 주소의 `/api/auth/google/config`가 `enabled:false`이고 ID가 비어 있어야 합니다. Google 버튼은 숨기고 이메일 로그인은 유지합니다. Google 로그인 스크립트·인증 요청은 없어야 합니다. `SET` 검사 대신 `jq -e '.enabled == false and ((.clientId // "") == "")'`로 공개 JSON을 판정합니다.
+- **꺼짐 확인:** 앱과 두 공개 주소에서 `/api/auth/google/config`가 `enabled:false`이고 ID가 비어 있어야 합니다. Google 버튼은 숨기고 이메일 로그인은 유지합니다. Google 로그인 스크립트·인증 요청은 없어야 합니다. `SET` 검사 대신 `jq -e '.enabled == false and ((.clientId // "") == "")'`로 공개 JSON을 판정합니다.
 - **켜짐 확인:** 공식 버튼을 미리 준비합니다. 첫 클릭은 준비용이 아니라 Google 팝업 호출로 이어져야 합니다. 설정 조회 실패 시에는 재확인 안내가 표시됩니다. 모의 SDK 호출 검사는 실제 계정 선택 창이나 브라우저의 팝업 허용 여부를 보장하지 않습니다.
 - **켜짐 확인:** 헤더의 CSP `script-src`에 `https://accounts.google.com/gsi/client`, `style-src`에 `https://accounts.google.com/gsi/style`, `frame-src`·`connect-src`에 `https://accounts.google.com/gsi/`가 있고, COOP는 `same-origin-allow-popups`여야 합니다. 이 헤더들은 **앱 `SecurityHeadersFilter`의 소관**입니다. Nginx에서 중복 추가하면 두 CSP가 동시에 적용되어 버튼이 막힐 수 있습니다. `unsafe-inline`, `unsafe-eval`, `*.google.com`, 전역 CORS 허용, `frame-ancestors`·`X-Frame-Options` 해제로 해결하지 않습니다. 꺼진 경우에는 기존 self 중심 CSP를 유지합니다.
-- **운영:** 이메일 로그인과 Google 버튼이 보이고 계정 선택 창이 열리는지만 확인합니다. 계정은 선택하지 않습니다.
+- **운영**에서는 두 공개 주소를 각각 열어 이메일 로그인과 Google 버튼이 보이고 계정 선택 창이 열리는지 확인합니다. 계정은 선택하지 않습니다. 공개 설정이 같아도 Google에 등록하지 않은 주소에서는 팝업이 차단될 수 있습니다.
 - **허가된 테스트 환경·전용 계정:** 가입·연결·재로그인·로그인 유지, 오입력 제한, 만료·다른 세션·재사용 거부를 검증합니다.
 - **공통:** 비밀번호, `linkTicket`, `signupTicket`, `choiceTicket`, ID 토큰, nonce, 쿠키를 URL·로그·스크린샷에 남기지 않습니다.
 

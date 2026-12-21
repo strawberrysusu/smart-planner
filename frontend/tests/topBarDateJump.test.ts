@@ -142,8 +142,9 @@ const wheelOptions = (label: string) =>
 test('모바일 월간 상단에서 월과 검색, 프로필을 바로 사용할 수 있다', async () => {
   const calls = await render('calendar', 'month', true)
   assert.match(trigger().textContent, /^12월/)
-  const spoons = find('header [role="img"][aria-label="1 / 50 스푼"]')
-  assert.match(spoons.textContent, /bolt\s*1 \/ 50/)
+  const spoons = find('header button[aria-haspopup="dialog"][aria-label="1 / 50 이슬"]')
+  assert.match(spoons.textContent, /^1 \/ 50/)
+  assert.ok(spoons.querySelector('svg'), '번개 대신 물방울 그림을 보여 준다')
   await click(trigger())
   assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['연도', '월'])
   const selectedMonth = () => wheelOptions('월').find(option => option.getAttribute('aria-selected') === 'true')!

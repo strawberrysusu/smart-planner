@@ -1,5 +1,4 @@
-// 이번 달에 모은 보상 스푼과 주간·월간 한도를 보여 주는 칸이에요.
-// 같은 화면의 '예상 부담' 스푼과 헷갈리지 않게 이름을 '보상 스푼'으로 적어요.
+// 예상 부담과 구분하기 위해 잔액에는 ‘보상 이슬’이라는 이름을 쓴다.
 import { tr } from './i18n'
 import type { SpoonStatus } from './types'
 
@@ -10,11 +9,11 @@ function SpoonStatusBar({ status }: { status: SpoonStatus }) {
   ]
   return (
     <section
-      aria-label={tr('보상 스푼 현황')}
+      aria-label={tr('보상 이슬 현황')}
       className="p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2 shrink-0"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <span className="font-title text-title-sm">{tr('보상 스푼')}</span>
+        <span className="font-title text-title-sm">{tr('보상 이슬')}</span>
         <span className="font-mono text-mono-md tabular-nums">{tr('{0}개##개수', status.balance)}</span>
       </div>
       {limits.map(({ name, earned, limit }) => (

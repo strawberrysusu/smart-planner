@@ -1,9 +1,4 @@
-// [자료 기준] 2026-12-11 검토. 2024~2027년의 발표된 음력·대체·선거·임시공휴일을 담았어요.
-// 2024 과기정통부 https://www.kasi.re.kr/publication/post/newsMaterial/29633
-// 2025 우주항공청 https://www.kasi.re.kr/kor/publication/post/newsMaterial/30071
-// 2026 우주항공청 https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=202
-// 2027 우주항공청 https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?mno=sub01_01_04&plcyBrfNo=431
-// 2026년 5월 법령 개정(노동절·제헌절) https://www.law.go.kr/LSW/lsInfoR.do?ancYnChk=0&efYd=20260511&lsiSeq=285779
+// 2026-12-11 검토. 2024~2027년의 발표된 음력·대체·선거·임시공휴일을 담았다.
 
 package com.planner.holiday;
 
@@ -79,14 +74,14 @@ final class KoreanHolidays {
             """);
 
     static void add(int year, Map<LocalDate, String> out) {
-        // 2012년 이전은 고정일도 소급하지 않아요. (README 의 "한국 달력의 빨간 날짜" 참고)
+        // 2012년 이전은 고정일도 소급하지 않는다.
         if (year < 2013) {
             return;
         }
         for (Map.Entry<String, String> entry : FIXED.entrySet()) {
             HolidayDates.put(out, LocalDate.of(year, month(entry.getKey()), day(entry.getKey())), entry.getValue());
         }
-        // 2026년 5월 법령 개정으로 노동절과 제헌절이 공휴일이 됐어요. 그 전 해에는 넣지 않아요.
+        // 노동절·제헌절은 2026년 5월 법령 개정부터라 그 전 해에는 넣지 않는다.
         if (year >= 2026) {
             HolidayDates.put(out, LocalDate.of(year, 5, 1), "노동절");
             HolidayDates.put(out, LocalDate.of(year, 7, 17), "제헌절");

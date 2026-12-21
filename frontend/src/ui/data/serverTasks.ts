@@ -68,7 +68,7 @@ export function toTaskItem(task: ServerTask): TaskItem {
       : [],
     createdAt: task.createdAt,
     ...(task.archivedAt ? { archivedAt: task.archivedAt } : {}),
-    ...(task.archiveReason === 'completed' || task.archiveReason === 'overdue'
+    ...(task.archiveReason === 'completed' || task.archiveReason === 'overdue' || task.archiveReason === 'restored'
       ? { archiveReason: task.archiveReason }
       : {}),
   }
@@ -90,7 +90,7 @@ export function toTaskPayload(task: TaskItem) {
     createdAt: task.createdAt,
     ...(typeof task.archivedAt === 'number' && task.archivedAt > 0
       ? { archivedAt: task.archivedAt, archiveReason: task.archiveReason ?? null }
-      : {}),
+      : task.archiveReason === 'restored' ? { archiveReason: task.archiveReason } : {}),
   }
 }
 
@@ -189,6 +189,12 @@ export function includesBoard(board: ServerTaskBoard, expected: { taskLists: Tas
   return expected.taskLists.every(list => lists.has(list.id)) && expected.tasks.every(task => tasks.has(task.id))
 }
 
+export function unsupportedDueYear(task: TaskItem) {
+  if (!task.dueDate) return false
+  const year = Number(task.dueDate.split('-')[0])
+  return year < 1900 || year > 2999
+}
+
 export async function uploadLegacyBoard(
   lists: TaskList[],
   tasks: TaskItem[],
@@ -200,7 +206,9 @@ export async function uploadLegacyBoard(
     if (!posted.ok) return null
   }
   for (const task of tasks) {
-    const posted = await post('/api/tasks', toTaskPayload(task))
+    // 한 건 때문에 이전이 중단되지 않도록 범위 밖 마감일은 전송할 때만 비운다.
+    const item = unsupportedDueYear(task) ? { ...task, dueDate: undefined } : task
+    const posted = await post('/api/tasks', toTaskPayload(item))
     if (!posted.ok) return null
   }
   const board = await getBoard()

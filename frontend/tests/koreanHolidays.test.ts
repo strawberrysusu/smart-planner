@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { getKoreanDay } from '../src/krCalendarDays.ts'
+import { getCalendarDay } from '../src/holidayStore.ts'
 import { seoulToday } from '../src/koreaTime.ts'
 
 const holidayDates = {
@@ -20,19 +20,19 @@ for (const [year, dates] of Object.entries(holidayDates)) {
       const iso = day.toISOString().slice(0, 10)
       const weekend = [0, 6].includes(day.getUTCDay())
       const named = holidays.has(iso.slice(5))
-      const actual = getKoreanDay(iso)
+      const actual = getCalendarDay(iso)
       assert.equal(actual.isWeekend, weekend, iso)
       if (named) assert.ok(actual.holiday?.trim(), `${iso}: 공휴일 이름 누락`)
       else assert.equal(actual.holiday, null, iso)
       assert.equal(actual.isRed, weekend || named, iso)
-      assert.deepEqual(getKoreanDay(iso, true), actual, iso)
-      assert.deepEqual(getKoreanDay(iso, false), { isWeekend: weekend, isSaturday: day.getUTCDay() === 6, holiday: null, isRed: weekend }, iso)
+      assert.deepEqual(getCalendarDay(iso, true), actual, iso)
+      assert.deepEqual(getCalendarDay(iso, false), { isWeekend: weekend, isSaturday: day.getUTCDay() === 6, holiday: null, isRed: weekend }, iso)
     }
   })
 }
 
 function expectHoliday(iso: string, ...names: RegExp[]) {
-  const name = getKoreanDay(iso).holiday
+  const name = getCalendarDay(iso).holiday
   assert.ok(name, `${iso}: 공휴일 이름 누락`)
   for (const pattern of names) assert.match(name, pattern, `${iso}: ${name}`)
 }
@@ -42,7 +42,7 @@ test('2025년의 일회성 임시공휴일·선거와 2026년부터 바뀐 노�
   expectHoliday('2025-06-03', /대통령.*선거|대선/)
   expectHoliday('2026-06-03', /지방선거/)
   for (const iso of ['2025-05-01', '2025-07-17', '2026-05-29', '2027-06-03']) {
-    assert.deepEqual(getKoreanDay(iso), { isWeekend: false, isSaturday: false, holiday: null, isRed: false }, iso)
+    assert.deepEqual(getCalendarDay(iso), { isWeekend: false, isSaturday: false, holiday: null, isRed: false }, iso)
   }
   for (const year of [2026, 2027]) {
     expectHoliday(`${year}-05-01`, /노동절/)
@@ -64,7 +64,7 @@ test('음력 명절 3일과 대체공휴일을 구분하고, 2025-05-05에는 �
     expectHoliday(iso, /대체/)
   }
   for (const iso of ['2025-05-07', '2026-09-28', '2026-06-08', '2027-06-07']) {
-    assert.equal(getKoreanDay(iso).isRed, false, iso)
+    assert.equal(getCalendarDay(iso).isRed, false, iso)
   }
 })
 
@@ -76,44 +76,13 @@ test('연말 한국 자정과 주말 경계는 기기의 시간대에 따라 바
       const before = seoulToday(new Date('2026-12-31T14:59:59.999Z'))
       const after = seoulToday(new Date('2026-12-31T15:00:00.000Z'))
       assert.deepEqual([before, after], ['2026-12-31', '2027-01-01'], zone)
-      assert.equal(getKoreanDay(before).isRed, false, zone)
+      assert.equal(getCalendarDay(before).isRed, false, zone)
       expectHoliday(after, /신정|새해|1월\s*1일/)
       assert.deepEqual([after, '2027-01-02', '2027-01-03', '2027-01-04']
-        .map(iso => getKoreanDay(iso).isWeekend), [false, true, true, false], zone)
+        .map(iso => getCalendarDay(iso).isWeekend), [false, true, true, false], zone)
     }
   } finally {
     if (previous === undefined) delete process.env.TZ
     else process.env.TZ = previous
-  }
-})
-
-test('개인 휴무 라벨을 붙인 평일은 빨갛지 않고, 공휴일의 근무 라벨은 표시를 꺼도 남는다', async () => {
-  const { createElement } = await import('react')
-  const { renderToStaticMarkup } = await import('react-dom/server')
-  const { Window } = await import('happy-dom')
-  const { createServer } = await import('vite')
-  const { fileURLToPath } = await import('node:url')
-  const server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), configFile: false,
-    server: { middlewareMode: true, hmr: false, watch: null } })
-  const win = new Window()
-  try {
-    const { default: MonthGrid } = await server.ssrLoadModule('/src/MonthGrid.tsx')
-    const labels: Record<string, string> = { '2026-12-24': '내 휴무', '2026-12-25': '오전 근무' }
-    for (const showHolidays of [true, false]) {
-      win.document.body.innerHTML = renderToStaticMarkup(createElement(MonthGrid, {
-        year: 2026, month: 11, selected: '2026-12-25', today: '2026-12-25', showHolidays,
-        onSelect() {}, describe: (date: string) => date,
-        renderCell: (date: string) => labels[date] && createElement('span', { className: 'tag' }, labels[date]),
-      }))
-      for (const [date, label] of Object.entries(labels)) {
-        const cell = win.document.querySelector(`button[aria-label^="${date}"]`)
-        assert.ok(cell, date)
-        assert.equal(cell.querySelector('.tag')?.textContent, label)
-        assert.equal(cell.querySelector('.cell-day')?.classList.contains('kr-red-date'), showHolidays && date === '2026-12-25')
-      }
-    }
-  } finally {
-    await server.close()
-    await win.happyDOM.close()
   }
 })

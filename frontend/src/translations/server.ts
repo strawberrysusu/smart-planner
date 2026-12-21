@@ -218,6 +218,7 @@ export const SERVER: Record<string, Translation> = {
   '대상을 찾을 수 없습니다.': ['Not found.', '対象が見つかりません。'],
   '다른 팀원을 1~12명 선택해 주세요.': ['Choose 1–12 other teammates.', '他のメンバーを1～12人選んでください。'],
   '한 일정에 최대 12명을 초대할 수 있어요.': ['You can invite up to 12 people to one event.', '1つの予定に招待できるのは12人までです。'],
+  '일정 시간이 바뀌었어요. 새 시간을 확인한 뒤 다시 답해 주세요.': ['The event time changed. Check the new time and reply again.', '予定の時間が変わりました。新しい時間を確認してから、もう一度返信してください。'],
   '참석 여부를 선택해 주세요.': ['Choose whether you\'ll attend.', '参加するかどうかを選んでください。'],
   '일정이 많습니다. 더 적은 인원 또는 짧은 일정으로 확인해 주세요.': [
     'There are too many events. Check with fewer people or a shorter event.',
@@ -352,7 +353,7 @@ export const SERVER: Record<string, Translation> = {
   '할 일 목록을 다시 골라 주세요.': ['Please choose the task list again.', 'やることリストを選び直してください。'],
   '할 일 메모는 {0}자 이하여야 합니다.': ['Task notes must be {0} characters or fewer.', 'やることのメモは{0}文字以内にしてください。'],
   '할 일 종류를 다시 골라 주세요.': ['Please choose the task type again.', 'やることの種類を選び直してください。'],
-  '스푼 수를 다시 적어 주세요.': ['Please enter the spoons again.', 'スプーン数を入力し直してください。'],
+  '이슬 수를 다시 적어 주세요.': ['Please enter the Dew again.', 'シズクの数を入力し直してください。'],
   '보관 까닭을 다시 골라 주세요.': ['Please choose the archive reason again.', 'アーカイブの理由を選び直してください。'],
   '마감일이 올바르지 않습니다.': ['The due date is invalid.', '締め切りが正しくありません。'],
   '하위 할 일은 {0}개까지 넣을 수 있어요.': ['You can add up to {0} steps.', 'ステップは{0}個まで追加できます。'],
@@ -375,6 +376,23 @@ export const SERVER: Record<string, Translation> = {
     'すでにチームに参加しています。現在参加できるチームは1つだけです。',
   ],
   '팀 정보가 바뀌었습니다. 다시 확인해 주세요.': ['The team information has changed. Please check again.', 'チーム情報が変わりました。もう一度確認してください。'],
+  '팀 인원이 가득 찼어요. 한 팀은 최대 12명이에요.': [
+    'This team is full. A team can have up to 12 members.',
+    'チームは満員です。1チームは最大12人です。',
+  ],
+  '방장만 할 수 있어요.': ['Only the team owner can do this.', 'リーダーだけができる操作です。'],
+  '나는 내보낼 수 없어요. 팀에서 나가기를 이용해 주세요.': [
+    'You can\'t remove yourself. Use "Leave team" instead.',
+    '自分は外せません。「チームを抜ける」を使ってください。',
+  ],
+  '내보낼 팀원을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.': [
+    'Couldn\'t tell which member to remove. Refresh and try again.',
+    '外すメンバーが分かりません。再読み込みしてからやり直してください。',
+  ],
+  '팀을 알 수 없습니다. 새로고침한 뒤 다시 해 주세요.': [
+    'Couldn\'t tell which team this is. Refresh and try again.',
+    'チームが分かりません。再読み込みしてからやり直してください。',
+  ],
   '초대 코드를 찾을 수 없습니다.': ['Invite code not found.', '招待コードが見つかりません。'],
   '이 일정을 찾을 수 없어요.': ['This event was not found.', 'この予定が見つかりません。'],
   '지원하는 알림 시간을 선택해 주세요.': ['Choose a supported reminder time.', '対応している通知時間を選んでください。'],
@@ -444,7 +462,7 @@ export const SERVER: Record<string, Translation> = {
     'パスワードを変更しました。新しいパスワードでログインしてください。',
   ],
   // 스푼·상점·이끼풀
-  '스푼이 {0}개 모자라요.': ['You need {0} more {0|spoon|spoons}.', 'スプーンが{0}個足りません。'],
+  '이슬이 {0}개 모자라요.': ['You need {0} more Dew.', 'シズクが{0}個足りません。'],
   '이번 달에는 더 사지 않아도 돼요.': ['You don\'t need to buy more this month.', '今月はこれ以上買わなくても大丈夫です。'],
   '상점에 없는 물건입니다.': ['The shop doesn\'t have that item.', 'ショップにない商品です。'],
   '요청 번호가 올바르지 않습니다.': ['The request number is invalid.', 'リクエスト番号が正しくありません。'],
@@ -457,7 +475,7 @@ export const SERVER: Record<string, Translation> = {
   '꽃씨가 없어요. 상점에서 먼저 사 주세요.': ['You have no flower seeds. Buy some in the shop first.', '花の種がありません。先にショップで買ってください。'],
   '꽃씨를 쓴 횟수가 필요합니다.': ['The flower seed count is required.', '花の種を使った回数が必要です。'],
   '아직 사지 않은 액세서리예요.': ['You haven\'t bought this accessory yet.', 'まだ買っていないアクセサリーです。'],
-  '\'{0}\' 보상은 {1}~{2}스푼 사이로 정해 주세요.': ['Set the reward for "{0}" between {1} and {2} spoons.', '「{0}」のごほうびは{1}〜{2}スプーンの間で決めてください。'],
+  '\'{0}\' 보상은 {1}~{2}이슬 사이로 정해 주세요.': ['Set the reward for "{0}" between {1} and {2} Dew.', '「{0}」のごほうびは{1}〜{2}シズクの間で決めてください。'],
   // 이메일 로그인
   '메일 발송이 설정되지 않아 이메일 로그인을 사용할 수 없습니다.': [
     'Email sign-in isn\'t available because email sending isn\'t set up.',

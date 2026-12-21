@@ -33,7 +33,7 @@ class GoogleBrowserPolicyTests {
                 "script-src 'self' https://accounts.google.com/gsi/client;",
                 "style-src 'self' 'nonce-", "' https://accounts.google.com/gsi/style;",
                 "style-src-attr 'unsafe-hashes' 'sha256-qhuPdMIyitsie5l+rVqi1rLMM5kKX8GH2i6ece7IvkY='",
-                "connect-src 'self' https://accounts.google.com/gsi/;",
+                "connect-src 'self' https://accounts.google.com/gsi/ https://www.googleapis.com/calendar/v3/calendars/primary/events;",
                 "frame-src 'self' https://accounts.google.com/gsi/",
                 "form-action 'self'", "frame-ancestors 'none'")
                 .doesNotContain("unsafe-inline", "unsafe-eval", "*");

@@ -14,7 +14,7 @@
 .collab-invite-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; font-size: .8125rem; }
 .collab-when { color: var(--tools-muted, #555858); font-variant-numeric: tabular-nums; }
 .collab-guests { display: flex; flex-direction: column; gap: .25rem; padding: 0; list-style: none; }
-.collab-guests li { display: flex; justify-content: space-between; gap: .75rem; font-size: .8125rem; }
+.collab-guests li { display: flex; align-items: center; justify-content: space-between; gap: .75rem; font-size: .8125rem; }
 .collab-slots { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; list-style: none; }
 .collab-slots li {
   padding: .25rem .6rem; border-radius: 9999px; background: var(--tools-primary-soft, #eef4f8);

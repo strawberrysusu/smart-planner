@@ -201,7 +201,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               const colorClasses = getEventColorClasses(ev);
               const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
               const dailySpoons = spoonsForSlice(slice);
-              const tooltip = tr('{0} · {1} · 이날 {2} 스푼', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
+              const tooltip = tr('{0} · {1} · 이날 {2} 이슬', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
 
               return (
                 <div
@@ -273,7 +273,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                           {formatSliceTime(slice)}
                         </span>
                         <span className="font-mono text-mono-sm tabular-nums opacity-95 shrink-0 whitespace-nowrap">
-                          {tr('{0} 스푼', formatSignedSpoons(dailySpoons))}
+                          {tr('{0} 이슬', formatSignedSpoons(dailySpoons))}
                         </span>
                       </div>
                     </>
@@ -285,7 +285,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {showSuggestedWalk && (
               <button
                 type="button"
-                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
+                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 이슬)', formatMonthDay(selectedDate))}
                 onClick={(e) => {
                   e.stopPropagation();
                   onAcceptSuggestedWalk();
@@ -306,7 +306,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   </span>
                 </div>
                 <span className="font-mono text-[11px] leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
-                  {tr('오후 3:30 · -1.5 스푼')}
+                  {tr('오후 3:30 · -1.5 이슬')}
                 </span>
               </button>
             )}

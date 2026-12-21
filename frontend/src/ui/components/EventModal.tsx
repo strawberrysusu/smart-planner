@@ -44,7 +44,7 @@ export const EventModal: React.FC<EventModalProps> = (props) => props.isOpen
 function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartHour = 10, defaultTitle = '', defaultCalendarId, dayLabels, categories }: EventModalProps) {
   const ev = duplicateFrom ?? initialEvent;
   const date = ev?.date ?? defaultDate;
-  // 일정에 따로 정한 라벨은 복사해요. 지운 라벨은 빼고, 지금 고를 수 있는 라벨만 골라 둬요.
+  // 복사할 때 삭제된 라벨은 제외한다.
   const copied = duplicateFrom?.occurrenceLabel;
   const copiedId = categories.find(c => Number(c.id) > 0 && c.id === String(copied?.labelId))?.id;
   const rawEnd = ev?.sourceEndTime === undefined ? ev?.endTime : ev.sourceEndTime;
@@ -65,7 +65,6 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
     notes: ev?.notes ?? '',
     memoShared: Boolean(initialEvent?.memoShared),
     dayLabelPicked: Boolean(copiedId),
-    // 따로 정한 라벨을 떼고 다시 날짜 라벨을 따라가기로 했는지 기억해요.
     labelDropped: false,
     address: ev?.address ?? '',
     meetingUrl: ev?.meetingUrl ?? '',
@@ -144,7 +143,7 @@ function EventForm(props: EventModalProps) {
   function changeStartDate(next: string) {
     if (next === date) return;
     const dates = { date: next, ...(endDate === date ? { endDate: next } : {}) };
-    // 따로 정한 라벨은 일정의 것이라 날짜를 옮겨도 그대로 가져가요.
+    // 일정에 직접 지정한 라벨은 날짜를 바꿔도 유지한다.
     if (snapshot || fields.dayLabelPicked) {
       change(dates);
       return;
@@ -159,7 +158,6 @@ function EventForm(props: EventModalProps) {
       dayLabelPicked: false, other: recurring ? other : nextOther,
     });
   }
-  // 따로 정한 라벨을 떼면 다시 시작 날짜의 라벨을 따라가요.
   function dropLabel() {
     change({
       calendarId: dayLabels?.find(d => d.date === date)?.labelId.toString() ?? 'none',
@@ -210,7 +208,7 @@ function EventForm(props: EventModalProps) {
       };
       if (batching) {
         const result = await registerBatch(batch, {
-          ...details, endTime: details.endTime || null, memo: notes.trim(),
+          ...details, allDay: isAllDay, endTime: details.endTime || null, memo: notes.trim(),
         }, message => confirmDialog({ message, confirmLabel: tr('확인'), cancelLabel: tr('취소'), danger: true }), batchSession);
         if (!active.current) return;
         if (result.failed.length) {
@@ -346,7 +344,7 @@ function EventForm(props: EventModalProps) {
                 onCancel={() => change({ other: null })}
                 onRemove={!recurring && snapshot?.labelId === -1 ? dropLabel : undefined}
                 onCreateLabel={props.onCreateLabel && (async value => {
-                  // 새로 만든 라벨을 이 일정의 라벨로 바로 골라 둬요. 실제로는 일정을 저장할 때 붙어요.
+                  // 새 라벨은 즉시 선택하지만 일정과의 연결은 저장할 때 확정한다.
                   const result = await props.onCreateLabel!(value);
                   if (typeof result === 'number' && active.current) {
                     change({ other: null, calendarId: String(result), dayLabelPicked: true });
@@ -357,7 +355,7 @@ function EventForm(props: EventModalProps) {
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {recurring ? tr('반복 일정에 라벨을 선택해도 같은 날 다른 일정의 날짜 라벨은 바뀌지 않아요.')
                   : tr('이 일정에만 적용돼요. 같은 날의 다른 일정은 바뀌지 않아요.')}
-                {' '}{tr('일정을 완료하면 이 라벨의 보상 스푼을 받아요.')}
+                {' '}{tr('일정을 완료하면 이 라벨의 보상 이슬을 받아요.')}
               </p>
             </div>}
 

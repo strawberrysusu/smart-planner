@@ -2,12 +2,14 @@ package com.planner.calendar.collab;
 
 import java.time.*;
 import java.util.*;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
+import com.planner.calendar.ScheduleTimeChanged;
 import com.planner.common.RuleException;
 import com.planner.team.TeamMember;
 import com.planner.team.TeamRepository;
@@ -19,7 +21,16 @@ public class CollabService {
     static final int MEMBER_LIMIT=12, PAGE=30, ROW_LIMIT=1500;
     public record Member(long id,String nickname) {}
     public record Guest(long userId,String nickname,String reply) {}
-    public record Received(long id,String host,LocalDate date,LocalTime start, LocalDate endDate, LocalTime end,String reply) {}
+    public record Received(long id, String host, LocalDate date, LocalTime start, LocalDate endDate, LocalTime end,
+                           String reply, Boolean allDay) {
+        public Received { allDay = Schedule.resolveAllDay(allDay, start, end); }
+    }
+    public record Meeting(long id, String host, LocalDate date, LocalTime start, LocalDate endDate, LocalTime end,
+                          Boolean allDay) {
+        public Meeting { allDay = Schedule.resolveAllDay(allDay, start, end); }
+    }
+    // 변경 전 시간에 대한 응답을 거절하려면 초대받은 사람이 본 시간이 필요하다.
+    public record Seen(LocalDate date,LocalTime start, LocalDate endDate, LocalTime end, Boolean allDay) {}
     public record OwnerView(boolean away,List<Guest> guests) {}
     public record Check(boolean conflict,boolean awayConflict) {}
     public record Slot(LocalDateTime start, LocalDateTime end) {}
@@ -34,7 +45,7 @@ public class CollabService {
     static RuleException missing() { return new RuleException(HttpStatus.NOT_FOUND,"대상을 찾을 수 없습니다."); }
     static RuleException bad(String text) { return new RuleException(HttpStatus.BAD_REQUEST,text); }
 
-    // Look up team through the signed-in user. TeamService.leave/join use the same team row lock.
+    // 쓰기 요청은 가입·탈퇴와 같은 팀 행을 잠근 뒤 소속을 다시 확인한다.
     private TeamMember membership(long user,boolean lock) {
         var ids=em.createQuery("select m.teamId from TeamMember m where m.userId=:u",Long.class)
                 .setParameter("u",user).getResultList();
@@ -86,6 +97,12 @@ public class CollabService {
         if(!enabled) marker.ifPresent(em::remove);
     }
 
+    @org.springframework.context.event.EventListener
+    public void repeated(com.planner.calendar.ScheduleRepeated event) {
+        if(em.createQuery("select count(a) from AwayMarker a where a.schedule.id=:id",Long.class)
+                .setParameter("id",event.sourceId()).getSingleResult()>0) em.persist(new AwayMarker(event.copy()));
+    }
+
     public void invite(long user,long id,List<Long> users) {
         checkSelection(users,user);
         var me=membership(user,true);
@@ -101,13 +118,44 @@ public class CollabService {
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
     public List<Received> inbox(long user,long before) {
         return em.createQuery("""
-                select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime,i.reply from MeetingInvite i
+                select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime,i.reply,s.allDay from MeetingInvite i
                 join i.schedule s join i.guest g join i.host h join User u on u.id=h.userId
                 where g.userId=:user and h.teamId=g.teamId and h.userId=s.userId and i.id<:before order by i.id desc
                 """,Received.class).setParameter("user",user).setParameter("before",before).setMaxResults(PAGE).getResultList();
     }
 
-    public void reply(long user,long id,String reply) {
+    public void cancel(long user,long id,long guestUserId) {
+        membership(user,true);
+        schedules.findByIdAndUserIdForUpdate(id,user).orElseThrow(CollabService::missing);
+        var invitation=em.createQuery("select i from MeetingInvite i where i.schedule.id=:id and i.guest.userId=:guest",MeetingInvite.class)
+                .setParameter("id",id).setParameter("guest",guestUserId).getResultList().stream().findFirst().orElseThrow(CollabService::missing);
+        em.remove(invitation);
+    }
+
+    @EventListener
+    public void askAgain(ScheduleTimeChanged change) {
+        em.createQuery("update MeetingInvite i set i.reply='PENDING' where i.schedule.id=:id")
+                .setParameter("id",change.scheduleId()).executeUpdate();
+    }
+
+    // 참석을 수락해도 주최자의 일정 제목과 메모는 공개하지 않는다.
+    @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
+    public List<Meeting> meetings(long user,YearMonth month) {
+        // 월 경계에 걸친 주를 표시하려면 앞뒤 달의 모임도 필요하다.
+        LocalDate first=month.atDay(1).minusDays(7), last=month.atEndOfMonth().plusDays(7);
+        return em.createQuery("""
+                select i.id,u.nickname,s.scheduleDate,s.startTime,s.endDate,s.endTime,s.allDay from MeetingInvite i
+                join i.schedule s join i.guest g join i.host h join User u on u.id=h.userId
+                where g.userId=:user and h.teamId=g.teamId and h.userId=s.userId and i.reply='ACCEPTED'
+                and s.scheduleDate between :earliest and :last
+                and (s.scheduleDate>=:first or s.endDate>=:first or (s.scheduleDate=:previous and s.endDate is null and s.endTime<s.startTime))
+                order by s.scheduleDate,s.startTime,i.id
+                """,Meeting.class).setParameter("user",user).setParameter("earliest",first.minusDays(Schedule.MAX_RANGE_DAYS-1))
+                .setParameter("first",first).setParameter("previous",first.minusDays(1)).setParameter("last",last)
+                .setMaxResults(ROW_LIMIT).getResultList();
+    }
+
+    public void reply(long user,long id,String reply,Seen seen) {
         if(reply==null || !Set.of("ACCEPTED","DECLINED","TENTATIVE").contains(reply)) throw bad("참석 여부를 선택해 주세요.");
         var me=membership(user,true);
         var invitation=em.createQuery("""
@@ -115,20 +163,27 @@ public class CollabService {
                 where i.id=:id and i.guest.id=:guest and h.teamId=:team and h.userId=s.userId
                 """,MeetingInvite.class).setParameter("id",id).setParameter("guest",me.getId())
                 .setParameter("team",me.getTeamId()).getResultList().stream().findFirst().orElseThrow(CollabService::missing);
+        // 시간이 바뀌면 초대가 다시 대기 상태가 되므로 일정 잠금을 얻은 뒤 초대도 다시 읽는다.
+        var schedule=schedules.findByIdAndUserIdForUpdate(invitation.schedule.getId(),invitation.host.getUserId())
+                .orElseThrow(CollabService::missing);
+        em.refresh(invitation);
+        if (seen != null && !seen.equals(new Seen(schedule.getScheduleDate(), schedule.getStartTime(),
+                schedule.getEndDate(), schedule.getEndTime(), seen.allDay() == null ? null : schedule.isAllDay())))
+            throw new RuleException(HttpStatus.CONFLICT,"일정 시간이 바뀌었어요. 새 시간을 확인한 뒤 다시 답해 주세요.");
         invitation.reply=reply;
     }
 
-    // A one-day search or the owner's existing event window, selected people only. No titles/materialized Schedule entities.
+    // 비공개 일정도 충돌 검사에 포함하되 시간과 부재 여부만 조회한다.
     private List<Busy> busy(long team,List<Long> users,MeetingWindow window,long skip) {
         String range="""
                 and s.id<>:skip and s.scheduleDate between :earliest and :last
                 and (s.scheduleDate>=:first or s.endDate>=:first or (s.scheduleDate=:previous and s.endDate is null and s.endTime<s.startTime))
                 """;
-        String select="select s.scheduleDate,s.startTime,s.endDate,s.endTime,";
+        String select="select s.scheduleDate,s.startTime,s.endDate,s.endTime,s.allDay,";
         var out=new ArrayList<Busy>();
         for(String from : List.of(
                 "case when a.id is null then false else true end from Schedule s join TeamMember m on m.userId=s.userId left join AwayMarker a on a.schedule.id=s.id where m.teamId=:team and m.userId in :users ",
-                // Attending a meeting is busy time, not evidence that the attendee is away.
+                // 모임 참석은 시간을 차지하지만 참석자의 부재를 뜻하지 않는다.
                 "false from MeetingInvite i join i.schedule s join i.guest m join i.host h where i.reply='ACCEPTED' and h.teamId=m.teamId and h.userId=s.userId and m.teamId=:team and m.userId in :users ")) {
             var first=window.start().toLocalDate();
             var rows=em.createQuery(select+from+range,Object[].class).setParameter("team",team).setParameter("users",users)
@@ -137,8 +192,10 @@ public class CollabService {
                     .setParameter("last",window.end().minusNanos(1).toLocalDate()).setMaxResults(ROW_LIMIT+1).getResultList();
             if(rows.size()>ROW_LIMIT) throw bad("일정이 많습니다. 더 적은 인원 또는 짧은 일정으로 확인해 주세요.");
             for(var row:rows) {
-                var w=MeetingWindow.of((LocalDate)row[0],(LocalTime)row[1],(LocalDate)row[2],(LocalTime)row[3]);
-                if(window.overlaps(w)) out.add(new Busy(w,(Boolean)row[4]));
+                var w=MeetingWindow.of((LocalDate)row[0],(LocalTime)row[1],(LocalDate)row[2],(LocalTime)row[3],
+                        Schedule.resolveAllDay((Boolean)row[4], (LocalTime)row[1], (LocalTime)row[3]));
+                if((Boolean)row[5] && row[3]==null) w=w.untilMidnight();
+                if(window.overlaps(w)) out.add(new Busy(w,(Boolean)row[5]));
             }
         }
         return out;
@@ -166,7 +223,8 @@ public class CollabService {
     public Check check(long user,long id,List<Long> ids) {
         var me=membership(user,false);
         var s=schedules.findByIdAndUserId(id,user).orElseThrow(CollabService::missing);
-        var busy=busy(me.getTeamId(),selected(me,ids),MeetingWindow.of(s.getScheduleDate(),s.getStartTime(),s.getEndDate(),s.getEndTime()),id);
+        var window = MeetingWindow.of(s.getScheduleDate(), s.getStartTime(), s.getEndDate(), s.getEndTime(), s.isAllDay());
+        var busy = busy(me.getTeamId(), selected(me, ids), window, id);
         return new Check(!busy.isEmpty(),busy.stream().anyMatch(Busy::away));
     }
 }

@@ -1,6 +1,4 @@
-// 이번 달 코케다마를 보고 돌보는 화면이에요. 상점에서 산 물을 주고, 영양제로 색을 바꾸고, 액세서리를 달아요.
-// 이끼풀은 창가에 놓여 있고, 색과 액세서리는 책갈피로 나눠서 목록이 길어지지 않아요.
-// 성장 단계와 남은 물건은 서버가 정해서 알려 줘요. 무엇을 하든 서버가 돌려준 모습으로 화면을 바꿔요.
+// 성장 단계와 잔여 수량은 서버 응답을 기준으로 표시한다.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import HelpTip from './HelpTip'
@@ -14,7 +12,6 @@ import { tr } from './i18n'
 import type { KokedamaColor, KokedamaStage, KokedamaView, ShelvedKokedama } from './types'
 import './KokedamaPage.css'
 
-// 오른쪽 책갈피. 색 말고는 그 자리의 액세서리 가운데 산 것만 보여요.
 const KINDS = [
   { id: 'COLOR', name: '색', items: [] },
   { id: 'GLASSES', name: '안경', items: GLASSES },
@@ -24,7 +21,6 @@ const KINDS = [
 ] as const
 type Kind = (typeof KINDS)[number]['id']
 
-// 색 책갈피의 아이콘: 세 가지 색 동그라미
 const COLOR_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
     <circle cx="8" cy="8" r="5.5" fill={PIC.green} />
@@ -43,10 +39,9 @@ const CHECK = (
 type Props = {
   onBack: () => void
   onOpenShop: () => void
-  onOpenCalendar?: () => void // 캘린더 아이콘. 상점처럼 이끼풀과 상점을 오간 뒤에도 바로 캘린더로 가요
+  onOpenCalendar?: () => void
 }
 
-// 다음 모습까지 몇 번 남았는지 알려 주는 글
 function growthText({ stage, waterUsed }: KokedamaView) {
   if (waterUsed === 0) return tr('물을 주면 이끼풀이 깨어나요.')
   if (stage === 'EARLY') return tr('물을 {0}번 더 주면 새싹이 나요.', 3 - waterUsed)
@@ -54,8 +49,6 @@ function growthText({ stage, waterUsed }: KokedamaView) {
   return tr('다 자랐어요. 물을 더 줘도 모습은 그대로예요.')
 }
 
-// ? 버튼을 누르거나 마우스를 올리면 나오는 성장 단계 설명
-// 첫 줄은 아직 물을 주지 않아 잠든 모습이에요.
 const STAGE_HELP: [KokedamaStage, string, string, boolean][] = [
   ['EARLY', '잠자는 중', '물 0번. 아직 물을 주지 않아 잠들어 있어요. 물을 한 번 주면 깨어나요.', true],
   ['EARLY', '초기', '물 1~2번. 막 깨어난 작은 이끼풀이에요.', false],
@@ -77,7 +70,6 @@ function StageHelp({ color }: { color: KokedamaColor }) {
   )
 }
 
-// 선반에 놓인 이끼풀이 어떤 모습인지 설명하는 글
 const shelvedText = ({ stage, color, accessories, flower }: ShelvedKokedama) =>
   stage === 'RESTING' ? tr('아무것도 하지 않은 달의 잠든 이끼풀') : describe(stage, color, accessories, flower ?? undefined)
 
@@ -90,12 +82,12 @@ const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === '
 function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
-  const [asking, setAsking] = useState<KokedamaColor | null>(null) // 영양제로 얻을지 묻고 있는 색
+  const [asking, setAsking] = useState<KokedamaColor | null>(null)
   const [kind, setKind] = useState<Kind>('COLOR')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  // 선반에서 고른 달. big 이면 크게 보는 중이고, 선반으로 돌아오면 보던 이끼풀에 초점을 돌려줘요.
+  // 확대 보기를 닫으면 선택했던 달로 초점을 돌려준다.
   const [picked, setPicked] = useState<{ month: string; big: boolean } | null>(null)
   const shelfDialog = useRef<HTMLDialogElement>(null)
 
@@ -106,7 +98,7 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
       if (result.ok && result.data !== null) setView(result.data)
       else setError(result.message)
     })
-    // 선반을 못 읽어도 이번 달 코케다마는 돌볼 수 있게, 그때는 선반 아이콘만 숨겨요.
+    // 선반 조회가 실패해도 이번 달 이끼풀은 돌볼 수 있어야 한다.
     void api<ShelvedKokedama[]>('GET', '/api/kokedama/shelf').then((result) => {
       if (!cancelled && result.ok) setShelf(result.data)
     })
@@ -130,13 +122,12 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
   }
 
   function water(current: KokedamaView) {
-    // 지금까지 준 횟수를 함께 보내요. 답을 못 받아 다시 눌러도 서버가 같은 요청인 것을 알아봐요.
+    // 물과 꽃씨는 응답 유실 후 재시도해도 중복 차감되지 않도록 사용 전 횟수를 보낸다.
     void change('POST', 'water', { waterUsed: current.waterUsed }, (next) =>
       next.stage !== current.stage ? tr('물을 줬어요. 이끼풀이 자랐어요!') : tr('물을 줬어요.'))
   }
 
   function changeFlower(current: KokedamaView) {
-    // 물처럼 지금까지 쓴 꽃씨 수를 함께 보내요. 다시 눌러도 한 번만 써요.
     void change('POST', 'flower', { seedUsed: current.seedUsed ?? 0 }, (next) =>
       next.flower ? tr('꽃이 바뀌었어요: {0}', tr(FLOWER_NAMES[next.flower])) : '')
   }
@@ -200,7 +191,7 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
                 <strong>{growthText(view)}</strong>
                 <span>{tr('물 {0}번', view.waterUsed)}<StageHelp color={view.color} /></span>
               </p>
-              {/* 꽃이 피는 여섯 번까지 준 물을 칸으로 보여 줘요 */}
+              {/* 물을 여섯 번 주면 꽃이 핀다. */}
               <ol className="kokedama-drops" aria-hidden="true">
                 {Array.from({ length: 6 }, (_, i) => <li key={i} data-full={i < view.waterUsed ? '' : undefined}>{TAB_ICONS.CARE}</li>)}
               </ol>
@@ -243,7 +234,7 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
                         aria-pressed={view.color === color}
                         aria-label={owned ? tr(COLOR_NAMES[color]) : tr('{0}, 영양제 필요', tr(COLOR_NAMES[color]))}
                         disabled={busy || view.color === color || (!owned && view.nutrientLeft === 0)}
-                        // 새 색은 영양제를 하나 쓰고 되돌릴 수 없으니 물어봐요. 이미 얻은 색은 바로 바꿔요.
+                        // 새 색을 얻으면 영양제 사용을 취소할 수 없어 확인을 받는다.
                         onClick={() => owned ? pickColor(color) : setAsking(color)}
                       >
                         <span className="kokedama-swatch" style={{ backgroundColor: MOSS[color] }} aria-hidden="true" />
@@ -294,7 +285,7 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
       )}
 
       {shelf !== null && (
-        // 바깥을 누르면 닫혀요. 안쪽은 모두 .kokedama-shelf-body 라서 dialog 자신이 눌리는 곳은 바깥뿐이에요.
+        // 내용 전체가 .kokedama-shelf-body 안에 있어 배경을 누른 경우에만 대상이 dialog다.
         <dialog ref={shelfDialog} className="kokedama-shelf-dialog" aria-labelledby="kokedama-shelf-title" onClose={() => setPicked(null)} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close() }}>
           <div className="kokedama-shelf-body">
             <div className="kokedama-shelf-head">

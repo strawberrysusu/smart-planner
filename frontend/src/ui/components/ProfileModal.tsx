@@ -159,16 +159,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
             </div>
 
-            <section className={CARD} aria-label={tr('하루 스푼 목표')}>
+            <section className={CARD} aria-label={tr('하루 이슬 목표')}>
               <header className="px-4 pb-3 pt-4">
                 <div className="flex items-start justify-between gap-3">
-                  <h4 className={CARD_TITLE}>{tr('하루 스푼 목표')}</h4>
+                  <h4 className={CARD_TITLE}>{tr('하루 이슬 목표')}</h4>
                   <span className="whitespace-nowrap font-mono text-mono-md tabular-nums text-light-primary dark:text-dark-primary">
-                    {tr('{0} 스푼 / 일', dailyCapacity)}
+                    {tr('{0} 이슬 / 일', dailyCapacity)}
                   </span>
                 </div>
                 <p className={`mt-1 ${CARD_HINT}`}>
-                  {tr('스푼은 이 브라우저에만 저장되는 화면 설정이에요. 일정은 서버에 저장됩니다.')}
+                  {tr('이슬은 이 브라우저에만 저장되는 화면 설정이에요. 일정은 서버에 저장됩니다.')}
                 </p>
               </header>
               <div className="flex flex-col gap-2 border-t border-light-outline-variant/70 px-4 py-4 dark:border-dark-outline-variant/70">
@@ -178,7 +178,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   max={16}
                   step={1}
                   value={dailyCapacity}
-                  aria-label={tr('하루 스푼 목표')}
+                  aria-label={tr('하루 이슬 목표')}
                   onChange={(e) => onChangeDailyCapacity(Number(e.target.value))}
                   className="w-full accent-light-primary dark:accent-dark-primary"
                 />

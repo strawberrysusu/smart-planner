@@ -63,7 +63,7 @@ public class LabelService {
         return result;
     }
 
-    // 이름을 직접 적는 '기타'. 이름이 '기타'인 내 라벨이 있어도 보상은 사용자마다 하나만 둔다
+    // 이름이 '기타'인 라벨이 있어도 '기타' 보상은 사용자마다 하나다.
     public LabelSetting other(Long userId) {
         SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(SpoonPolicy.OTHER_LABEL);
         return new LabelSetting(DayLabel.CUSTOM_ID, SpoonPolicy.OTHER_LABEL, "gray", 0, 0,
@@ -74,7 +74,7 @@ public class LabelService {
         return SpoonPolicy.OTHER_LABEL.equals(label.getName());
     }
 
-    // 라벨의 보상 스푼을 바꾼다. 이미 만든 일정은 만들 때 적어 둔 보상을 그대로 쓴다
+    // 이미 만든 일정의 보상은 바뀌지 않는다.
     @Transactional
     public void changeSpoonReward(Long userId, Long labelId, Integer reward) {
         User user = userRepository.findByIdForUpdate(userId).orElseThrow();
@@ -84,7 +84,7 @@ public class LabelService {
         SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(name);
         if (reward == null || !rule.allows(reward)) {
             throw new LabelRuleException(HttpStatus.BAD_REQUEST, "'" + name + "' 보상은 " + rule.min() + "~"
-                    + rule.max() + "스푼 사이로 정해 주세요.");
+                    + rule.max() + "이슬 사이로 정해 주세요.");
         }
         if (label == null || isOther(label)) {
             user.changeOtherSpoonReward(reward);

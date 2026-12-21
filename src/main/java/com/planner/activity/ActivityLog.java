@@ -12,7 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 
-// 소유자의 중요한 변경만 짧게 기록한다. 비밀번호·토큰·다른 회원 자료는 넣지 않는다.
+// 비밀번호·토큰·다른 회원 자료는 넣지 않는다.
 @Entity
 @Table(name = "activity_logs", indexes = {
         @Index(name = "idx_activity_user_id", columnList = "user_id, id"),

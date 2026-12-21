@@ -30,11 +30,10 @@ public final class CalendarResponses {
         }
     }
 
-    // completed = 완료했는지, spoonReward = 완료하면 받을 스푼
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
             String address, String meetingUrl, String eventColor, Schedule.OccurrenceLabel occurrenceLabel, boolean recurring,
-            boolean completed, int spoonReward) {
+            boolean completed, int spoonReward, boolean allDay) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return from(schedule, false);
@@ -46,26 +45,22 @@ public final class CalendarResponses {
                     schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
                     schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(),
                     schedule.getEventColor(), schedule.getOccurrenceLabel(), recurring,
-                    schedule.isCompleted(), schedule.getSpoonReward());
+                    schedule.isCompleted(), schedule.getSpoonReward(), schedule.isAllDay());
         }
     }
 
-    // 완료 버튼을 눌렀을 때 화면이 보내는 값. completed = 완료(true)인지 취소(false)인지, revision = 화면이 받은 판 번호
     public record CompletionRequest(Boolean completed, Long revision) {
     }
 
-    // 완료 처리의 답. grantedSpoons = 이번에 새로 받은 스푼, alreadyRewarded = 전에 이미 보상을 처리한 일정인지
     public record CompletionResponse(ScheduleResponse schedule, int grantedSpoons, boolean alreadyRewarded,
             SpoonService.Status spoons) {
     }
 
-    // 남의 "나만 보기" 일정은 제목 대신 "비공개 일정"이 들어가고 일정 번호(id)도 보내지 않는다(null). 시간은 보인다.
-    // 번호가 그대로면, 공유일 때 본 일정이 나중에 "나만 보기"로 바뀌어도 같은 번호로 어디로 옮겼는지 알아볼 수 있었다 (독립 리뷰 D12)
-    // 이 양식에도 종료 날짜(endDate)와 덧붙이는 칸(메모·주소·회의 주소·색)이 있어요.
-    // 남의 "나만 보기" 일정이면 그 칸들도 비워서(null) 보내요. 메모는 주인이 "팀원에게 공유"를 켠
-    // 때만 팀원에게 가고, 주인이 자기 일정을 볼 때는 공유 여부와 상관없이 보여요.
+    // 남의 비공개 일정은 id도 보내지 않는다. 번호가 같으면 공유였던 일정이 어디로 옮겨졌는지 알 수 있다.
+    // 그 메모·주소·색도 비운다. 메모는 주인이 "팀원에게 공유"를 켠 때만 팀원에게 보낸다.
     public record TeamScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
-            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor) {
+            boolean privateToMe, String memo, boolean memoShared, String address, String meetingUrl, String eventColor,
+            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean allDay) {
 
         public static final String HIDDEN_TITLE = "비공개 일정";
 
@@ -77,7 +72,8 @@ public final class CalendarResponses {
                     hidden ? HIDDEN_TITLE : schedule.getTitle(), schedule.isPrivateToMe(),
                     !hidden && (owner || schedule.isMemoShared()) ? schedule.getMemo() : null,
                     !hidden && schedule.isMemoShared(), hidden ? null : schedule.getAddress(),
-                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor());
+                    hidden ? null : schedule.getMeetingUrl(), hidden ? null : schedule.getEventColor(),
+                    hidden ? null : schedule.isAllDay());
         }
     }
 
@@ -89,15 +85,12 @@ public final class CalendarResponses {
             String previousCustomRevision) {
     }
 
-    // 만들 때는 privateToMe 가 없어도 된다(null = 팀원에게 공유). revision 은 쓰지 않는다.
-    // requestId 는 만들 때만 쓴다: "일정 추가" 한 번마다 화면이 만든 요청 번호 (없어도 된다, 아래 CalendarController 참고).
-    // 고칠 때는 privateToMe 와 revision(화면이 받은 판 번호)이 꼭 있어야 한다. 빠지면 400 이다
-    // ("나만 보기"가 빠진 고치기를 공유로 보면, 숨겨 둔 일정이 모르는 사이에 팀원에게 보이게 되기 때문이다)
-    // occurrenceLabel = 이 일정에만 붙일 라벨. 빠지면(null) 그대로 두고, 번호가 0이면 떼서 날짜 라벨을 따라가게 한다.
+    // 고칠 때 privateToMe·revision은 필수다. 빠진 값을 공유로 보면 숨긴 일정이 팀원에게 드러난다. 만들 때 privateToMe가 null이면 팀원에게 공유하며, requestId는 만들 때만 쓴다.
+    // occurrenceLabel: null이면 그대로, labelId가 0이면 떼고 날짜 라벨을 따른다.
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
             String address, String meetingUrl, String eventColor, Boolean preventDuplicate,
-            Schedule.OccurrenceLabel occurrenceLabel) {
+            Schedule.OccurrenceLabel occurrenceLabel, Boolean allDay) {
         public Schedule.Details details() {
             return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor);
         }

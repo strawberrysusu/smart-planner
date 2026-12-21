@@ -1,4 +1,3 @@
-// 이끼풀·상점·진열장이 각자 주소를 쓰고, 직접 열거나 뒤로·앞으로 가도 그 화면을 유지하는지 확인해요.
 import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
 import { Window, type HTMLElement } from 'happy-dom'

@@ -331,7 +331,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   const colorClasses = getEventColorClasses(ev);
                   const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
                   const dailySpoons = spoonsForSlice(slice);
-                  const tooltip = tr('{0} · {1} · 이날 {2} 스푼', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
+                  const tooltip = tr('{0} · {1} · 이날 {2} 이슬', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
                   const openUpward = startMins >= 20 * 60;
                   const alignRight = idx >= weekDates.length - (shortRange ? 1 : 2);
 
@@ -418,7 +418,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-90 truncate shrink-0">
-                              {tr('{0} · {1} 스푼', minuteClock(slice.startMinute), formatSignedSpoons(dailySpoons))}
+                              {tr('{0} · {1} 이슬', minuteClock(slice.startMinute), formatSignedSpoons(dailySpoons))}
                             </span>
                           </>
                         )}
@@ -442,7 +442,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[10.5px] leading-[13px] tabular-nums opacity-95 truncate shrink-0">
-                              {tr('{0} 스푼', formatSignedSpoons(dailySpoons))}
+                              {tr('{0} 이슬', formatSignedSpoons(dailySpoons))}
                             </span>
                           </>
                         )}
@@ -481,7 +481,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   >
                     <button
                       type="button"
-                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 스푼)', formatMonthDay(selectedDate))}
+                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 이슬)', formatMonthDay(selectedDate))}
                       onClick={(e) => {
                         e.stopPropagation();
                         onAcceptSuggestedWalk();

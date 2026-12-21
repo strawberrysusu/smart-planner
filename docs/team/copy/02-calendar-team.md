@@ -163,20 +163,20 @@
 </details>
 
 [CalendarController.java]: ../../../src/main/java/com/planner/calendar/CalendarController.java
-[CalendarPage.tsx]: ../../../frontend/src/CalendarPage.tsx
+[CalendarPage.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx
 [CalendarResponses.java]: ../../../src/main/java/com/planner/calendar/CalendarResponses.java
 [CalendarService.java]: ../../../src/main/java/com/planner/calendar/CalendarService.java
 [calendarUtils.ts]: ../../../frontend/src/ui/utils/calendarUtils.ts
 [dates.ts]: ../../../frontend/src/dates.ts
-[DayLabelPicker.tsx]: ../../../frontend/src/DayLabelPicker.tsx
-[MonthGrid.tsx]: ../../../frontend/src/MonthGrid.tsx
-[MonthNav.tsx]: ../../../frontend/src/MonthNav.tsx
+[DayLabelPicker.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/DayLabelPicker.tsx
+[MonthGrid.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/MonthGrid.tsx
+[MonthNav.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/MonthNav.tsx
 [MonthView.tsx]: ../../../frontend/src/ui/components/MonthView.tsx
 [reminders.ts]: ../../../frontend/src/reminders.ts
-[ScheduleEditForm.tsx]: ../../../frontend/src/ScheduleEditForm.tsx
-[ScheduleFields.tsx]: ../../../frontend/src/ScheduleFields.tsx
-[ScheduleForm.tsx]: ../../../frontend/src/ScheduleForm.tsx
-[ScheduleList.tsx]: ../../../frontend/src/ScheduleList.tsx
+[ScheduleEditForm.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleEditForm.tsx
+[ScheduleFields.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleFields.tsx
+[ScheduleForm.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleForm.tsx
+[ScheduleList.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleList.tsx
 [TeamController.java]: ../../../src/main/java/com/planner/team/TeamController.java
 [TeamPage.tsx]: ../../../frontend/src/TeamPage.tsx
 [TeamService.java]: ../../../src/main/java/com/planner/team/TeamService.java

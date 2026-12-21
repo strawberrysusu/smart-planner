@@ -181,9 +181,6 @@ public class CalendarController {
         }
     }
 
-    // completeSchedule: 일정 완료하기와 완료 취소하기
-    // 예: PUT /api/schedules/12/completion {"completed":true,"revision":3}
-    // 처음 완료할 때 스푼을 주고, 받은 스푼과 지금 현황을 함께 돌려줘요.
     @PutMapping("/api/schedules/{id}/completion")
     public ResponseEntity<?> completeSchedule(@PathVariable Long id, @RequestBody CompletionRequest request,
             HttpServletRequest httpRequest) {
@@ -220,9 +217,10 @@ public class CalendarController {
             throw new InvalidField("endDate", "종료 날짜가 올바르지 않습니다.");
         }
         if (request.startTime() == null || request.startTime().isBlank()) {
-            throw new InvalidField("startTime", "시작 시각을 입력해 주세요.");
-        }
-        if (DateTexts.parseTime(request.startTime()) == null) {
+            if (!Boolean.TRUE.equals(request.allDay())) {
+                throw new InvalidField("startTime", "시작 시각을 입력해 주세요.");
+            }
+        } else if (DateTexts.parseTime(request.startTime()) == null) {
             throw new InvalidField("startTime", "시작 시각이 올바르지 않습니다. (00:00 ~ 23:59)");
         }
         boolean hasEnd = request.endTime() != null && !request.endTime().isBlank();
@@ -244,7 +242,7 @@ public class CalendarController {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
                 DateTexts.parseTime(request.startTime()),
                 endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details(),
-                request.occurrenceLabel());
+                request.occurrenceLabel(), request.allDay());
     }
 
     public static LocalTime endTimeOf(ScheduleRequest request) {

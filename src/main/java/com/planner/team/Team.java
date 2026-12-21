@@ -47,6 +47,10 @@ public class Team {
         return inviteCode;
     }
 
+    void changeInviteCode(String inviteCode) {
+        this.inviteCode = inviteCode;
+    }
+
     public LocalDateTime getCreatedAt() {
         return createdAt;
     }

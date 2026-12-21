@@ -1,7 +1,6 @@
 import { useId } from 'react'
 import { PIC } from './picturePalette'
 
-// 이끼풀 1.4의 부드러운 그림 아이콘을 상단 버튼에 옮겨 왔어요.
 const palette = {
   fern: PIC.greenLight,
   lime: PIC.olive,

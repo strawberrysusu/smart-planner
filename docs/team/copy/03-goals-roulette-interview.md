@@ -214,4 +214,4 @@
 [RecommendPage.tsx]: ../../../frontend/src/RecommendPage.tsx
 [RecommendService.java]: ../../../src/main/java/com/planner/recommend/RecommendService.java
 [RouletteWheel.tsx]: ../../../frontend/src/RouletteWheel.tsx
-[ScheduleFields.tsx]: ../../../frontend/src/ScheduleFields.tsx
+[ScheduleFields.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleFields.tsx

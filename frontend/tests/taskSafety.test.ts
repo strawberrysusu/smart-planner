@@ -1,0 +1,356 @@
+import assert from 'node:assert/strict'
+import { after, afterEach, beforeEach, test } from 'node:test'
+import { Window } from 'happy-dom'
+import { act, createElement, useLayoutEffect } from 'react'
+import { createServer } from 'vite'
+import type { ServerTask, ServerTaskList } from '../src/ui/data/serverTasks.ts'
+import type { LocalPlanner, PlannerStore } from '../src/plannerStorage.ts'
+import type { TaskItem } from '../src/ui/types/calendar.ts'
+
+const win = new Window({ url: 'http://localhost/' })
+Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true })
+const { createRoot } = await import('react-dom/client')
+const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, watch: null } })
+const { useLocalTasks } = await vite.ssrLoadModule('/src/useLocalTasks.ts')
+const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts') as typeof import('../src/api.ts')
+const { initialPlanner } = await vite.ssrLoadModule('/src/plannerStorage.ts') as typeof import('../src/plannerStorage.ts')
+const originalFetch = globalThis.fetch
+
+const today = '2026-12-19'
+const list: ServerTaskList = { id: 'work', title: '업무', color: 'primary' }
+function task(id: string, extra: Partial<ServerTask> = {}): ServerTask {
+  return {
+    revision: 0, id, listId: 'work', title: id, notes: '', dueDate: null, layer: 'focus', spoons: 1,
+    completed: false, starred: false, subtasks: [], createdAt: 1, ...extra,
+  }
+}
+
+// 응답 순서를 제어하려고 held에 해당하는 요청은 release()까지 보류한다.
+let db: { lists: ServerTaskList[]; tasks: ServerTask[] }
+let broken: (method: string, path: string) => boolean
+let held: (method: string, path: string) => boolean
+let waiting: (() => void)[]
+let log: string[]
+async function server(input: unknown, init?: RequestInit) {
+  const url = new URL(String(input), win.location.href)
+  const method = init?.method ?? 'GET'
+  const path = url.pathname
+  log.push(method + ' ' + path)
+  if (held(method, path)) await new Promise<void>(done => waiting.push(done))
+  if (broken(method, path)) return new Response(null, { status: 503 })
+  const body = init?.body ? JSON.parse(String(init.body)) : null
+  if (path === '/api/tasks' && method === 'GET') return Response.json(db)
+  if (path === '/api/tasks/lists') {
+    db.lists.push(body)
+    return Response.json(body, { status: 201 })
+  }
+  if (path.startsWith('/api/tasks/lists/')) {
+    const id = path.split('/').at(-1)
+    if (!db.lists.some(l => l.id === id)) return new Response(null, { status: 404 })
+    db.lists = db.lists.filter(l => l.id !== id)
+    db.tasks = db.tasks.filter(t => t.listId !== id)
+    return new Response(null, { status: 204 })
+  }
+  if (path === '/api/tasks') {
+    if (!db.lists.some(l => l.id === body.listId)) return new Response(null, { status: 400 })
+    const saved = { ...body, revision: 0 }
+    db.tasks.push(saved)
+    return Response.json(saved, { status: 201 })
+  }
+  const index = db.tasks.findIndex(t => t.id === path.split('/').at(-1))
+  if (index < 0) return new Response(null, { status: 404 })
+  const revision = method === 'DELETE' ? Number(url.searchParams.get('revision')) : body.revision
+  if (revision !== db.tasks[index].revision) return new Response(null, { status: 409 })
+  if (method === 'DELETE') {
+    db.tasks.splice(index, 1)
+    return new Response(null, { status: 204 })
+  }
+  db.tasks[index] = { ...body, revision: revision + 1 }
+  return Response.json(db.tasks[index])
+}
+
+let value: any
+let saved: LocalPlanner
+let root: ReturnType<typeof createRoot> | undefined
+type Props = { initial: LocalPlanner; store: PlannerStore; retry: number; editing?: TaskItem; today?: string }
+function Harness({ initial, store, retry, editing, today: day = today }: Props) {
+  const hook = useLocalTasks({
+    meId: 1, initial, store, onlineRetryKey: retry, todayIso: day, selectedDate: today, language: 'ko',
+    editingTask: editing ?? null, recentLabelIds: undefined, panelOpen: false, showToast: () => {},
+    preferences: { walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false, hideCalendarList: false },
+  })
+  useLayoutEffect(() => { value = hook })
+  return null
+}
+const settle = () => act(async () => { for (let i = 0; i < 20; i++) await new Promise(done => setTimeout(done, 1)) })
+let props: Props
+async function open(initial: LocalPlanner = { ...initialPlanner(), tasks: [], taskLists: [] }) {
+  if (root) await act(async () => root!.unmount())
+  saved = initial
+  props = { initial, retry: 0, store: { initial, save: async data => { saved = data } } }
+  root = createRoot(win.document.createElement('div'))
+  await act(async () => root!.render(createElement(Harness, props)))
+  await settle()
+}
+async function reconnect() {
+  props = { ...props, retry: props.retry + 1 }
+  await act(async () => root!.render(createElement(Harness, props)))
+  await settle()
+}
+async function release() {
+  held = () => false
+  await act(async () => { waiting.splice(0).forEach(done => done()) })
+  await settle()
+}
+async function run(action: () => unknown) {
+  await act(async () => { void action() })
+  await settle()
+}
+
+beforeEach(() => {
+  db = { lists: [], tasks: [] }
+  broken = held = () => false
+  waiting = []
+  log = []
+  globalThis.fetch = server as typeof fetch
+  setCurrentUserId(1)
+})
+afterEach(async () => {
+  if (root) await act(async () => root!.unmount())
+  root = undefined
+  globalThis.fetch = originalFetch
+})
+after(async () => { await vite.close(); await win.happyDOM.close() })
+
+const legacy = (): LocalPlanner => ({
+  ...initialPlanner(), taskLists: [{ id: 'work', title: '업무', color: 'primary' }],
+  tasks: ['a', 'b'].map(id => ({ id, listId: 'work', title: id, notes: '', layer: 'focus', spoons: 1, completed: false, starred: false, subtasks: [], createdAt: 1 })),
+})
+const ids = (items: { id: string }[]) => items.map(item => item.id)
+
+test('A1 옮기다 실패한 뒤 다시 연결돼도 저장본을 지우지 않고 마저 올린다', async () => {
+  broken = (method, path) => method === 'POST' && path === '/api/tasks'
+  await open(legacy())
+  assert.deepEqual(ids(saved.tasks), ['a', 'b'])
+  await reconnect()
+  assert.deepEqual(ids(saved.tasks), ['a', 'b'])
+  broken = () => false
+  await reconnect()
+  assert.deepEqual(ids(db.tasks), ['a', 'b'])
+  assert.deepEqual(ids(value.tasks), ['a', 'b'])
+  assert.equal(saved.pendingTaskUpload, undefined)
+})
+
+test('A1 다시 연결할 때 조회가 실패하면 지금 화면을 옛 저장본으로 되돌리지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  await run(() => value.handleToggleStar('a'))
+  broken = method => method === 'GET'
+  await reconnect()
+  assert.equal(value.tasks[0]?.starred, true)
+  assert.equal(saved.tasks[0]?.starred, true)
+})
+
+test('A2 지난 할 일을 복원하거나 완료를 풀면 새로고침해도 다시 보관하지 않는다', async () => {
+  db = { lists: [list], tasks: [
+    task('late', { dueDate: '2026-12-01' }),
+    task('done', { dueDate: '2026-12-01', completed: true, archivedAt: 5, archiveReason: 'completed' }),
+  ] }
+  await open()
+  assert.equal(db.tasks[0].archiveReason, 'overdue')
+  await run(() => value.handleRestoreTask(value.tasks[0]))
+  await run(() => value.handleToggleTask('done'))
+  await open()
+  assert.deepEqual(db.tasks.map(t => t.archivedAt ?? null), [null, null])
+  await edit({ title: '제목만' })
+  assert.equal(db.tasks[0].archiveReason, 'restored')
+  await edit({ dueDate: '2026-12-02' })
+  await open()
+  assert.equal(db.tasks[0].archiveReason, 'overdue')
+})
+
+test('B2 응답 전에 다른 단추를 눌러도 두 변경이 모두 남는다', async () => {
+  db = { lists: [list], tasks: [task('a', { subtasks: [{ id: 's1', title: '1', completed: false }, { id: 's2', title: '2', completed: false }] })] }
+  await open()
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  await run(() => value.handleToggleSubtask('a', 's1'))
+  await run(() => value.handleToggleSubtask('a', 's2'))
+  await release()
+  assert.equal(db.tasks[0].starred, true)
+  assert.deepEqual(db.tasks[0].subtasks.map(s => s.completed), [true, true])
+  assert.equal(value.tasks[0].revision, 3)
+})
+
+test('B2 앞 요청이 실패하면 뒤에 밀린 변경은 보내지 않고, 계정이 바뀌어도 보내지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  held = method => method === 'PUT'
+  broken = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  await run(() => value.handleToggleTask('a'))
+  await release()
+  assert.equal(log.filter(line => line.startsWith('PUT')).length, 1)
+  broken = () => false
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  await run(() => value.handleToggleTask('a'))
+  setCurrentUserId(2)
+  await release()
+  assert.equal(log.filter(line => line.startsWith('PUT')).length, 2)
+})
+
+test('B2 새 목록의 생성 응답 전에 할 일을 넣거나 목록을 지워도 순서대로 보낸다', async () => {
+  db = { lists: [list], tasks: [] }
+  await open()
+  held = (method, path) => method === 'POST' && path === '/api/tasks/lists'
+  await run(() => value.handleCreateList('새 목록', 'primary'))
+  const first = value.taskLists[1].id
+  await run(() => value.handleQuickAddTask(first, '바로 넣기'))
+  await release()
+  assert.deepEqual(db.tasks.map(t => t.title), ['바로 넣기'])
+
+  held = (method, path) => method === 'POST' && path === '/api/tasks/lists'
+  await run(() => value.handleCreateList('지울 목록', 'primary'))
+  await run(() => value.handleDeleteList(value.taskLists[2].id))
+  await release()
+  assert.deepEqual(db.lists.map(l => l.title), ['업무', '새 목록'])
+})
+
+async function edit(change: Partial<TaskItem>, editing: TaskItem = value.tasks[0]) {
+  props = { ...props, editing }
+  await act(async () => root!.render(createElement(Harness, props)))
+  await run(() => value.handleSaveTask({ ...editing, ...change }, editing.id))
+}
+
+test('B2 편집 창 저장도 앞선 변경을 되돌리지 않고, 다른 곳의 변경은 막는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const opened = value.tasks[0]
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  await edit({ title: '고친 제목' }, opened)
+  await release()
+  assert.deepEqual([db.tasks[0].title, db.tasks[0].starred], ['고친 제목', true])
+
+  // 완료 애니메이션이 끝난 뒤 이전 렌더의 콜백이 실행되는 상황을 재현한다.
+  const later = value.handleToggleTask
+  await run(() => value.handleToggleStar('a'))
+  await run(() => later('a'))
+  assert.equal(db.tasks[0].completed, true)
+
+  db.tasks[0] = { ...db.tasks[0], title: '다른 기기', revision: 99 }
+  await edit({ title: '덮어쓰기' }, value.tasks[0])
+  assert.equal(db.tasks[0].title, '다른 기기')
+})
+
+test('B2 완료 응답 전에 날짜가 바뀌어도 자동 보관이 완료 기록을 덮지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a', { dueDate: today })] }
+  await open()
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleTask('a'))
+  props = { ...props, today: '2026-12-20' }
+  await act(async () => root!.render(createElement(Harness, props)))
+  await settle()
+  await release()
+  assert.equal(db.tasks[0].archiveReason, 'completed')
+  assert.equal(db.tasks[0].revision, 1)
+})
+
+test('B6 옛 저장본의 범위 밖 마감일 하나가 나머지 이전을 막지 않는다', async () => {
+  const old = legacy()
+  old.tasks[0].dueDate = '0226-12-09'
+  await open(old)
+  assert.deepEqual(db.tasks.map(t => t.dueDate), [null, null])
+})
+
+test('A3 새 계정 예시 할 일의 마감일은 오늘 기준이다', async () => {
+  const { todayKey, addDays } = await vite.ssrLoadModule('/src/dates.ts') as typeof import('../src/dates.ts')
+  const dates = [...new Set(initialPlanner().tasks.map(t => t.dueDate))].sort()
+  assert.deepEqual(dates, [0, 1, 2].map(n => addDays(todayKey(), n)))
+})
+
+test('B1 다른 기기에서 수정 후 새 요청이 대기 중이어도 옛 편집 창은 덮어쓰지 못한다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const opened = value.tasks[0]
+  db.tasks[0] = task('a', { title: '다른 기기', revision: 1 })
+  await reconnect()
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  await edit({ title: '오래된 창' }, opened)
+  await release()
+  assert.equal(db.tasks[0].title, '다른 기기')
+  assert.equal(db.tasks[0].starred, true)
+})
+
+test('B2 목록 삭제 실패 시 대기 중이던 수정 결과를 되돌리지 않는다', async () => {
+  db = { lists: [list, { ...list, id: 'other' }], tasks: [task('a')] }
+  await open()
+  held = method => method === 'DELETE' || method === 'PUT'
+  broken = method => method === 'DELETE'
+  await run(() => value.handleToggleStar('a'))
+  await run(() => value.handleDeleteList('work'))
+  await run(() => waiting.shift()!())
+  await release()
+  assert.equal(value.tasks[0].starred, true)
+})
+
+test('B2 재연결 조회가 늦게 도착해도 성공한 변경을 되돌리지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  globalThis.fetch = async (input, init) => {
+    const response = await server(input, init)
+    if (init?.method === 'GET') await new Promise<void>(done => waiting.push(done))
+    return response
+  }
+  await reconnect()
+  await run(() => value.handleToggleStar('a'))
+  await release()
+  assert.equal(value.tasks[0].starred, true)
+})
+
+test('계정 전환으로 무효가 된 수정은 새 계정의 할 일을 조회하지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleStar('a'))
+  setCurrentUserId(2)
+  await release()
+  assert.deepEqual(log, ['GET /api/tasks', 'PUT /api/tasks/a'])
+})
+
+test('목록을 지운 뒤 도착한 생성 응답이 할 일을 되살리지 않는다', async () => {
+  db = { lists: [list, { ...list, id: 'other' }], tasks: [] }
+  await open()
+  globalThis.fetch = async (input, init) => {
+    const response = await server(input, init)
+    if (init?.method === 'POST') await new Promise<void>(done => waiting.push(done))
+    return response
+  }
+  await run(() => value.handleQuickAddTask('work', '지울 일'))
+  await run(() => value.handleDeleteList('work'))
+  await release()
+  assert.equal(db.tasks.length, 0)
+  assert.equal(value.tasks.length, 0)
+  assert.equal(saved.tasks.length, 0)
+})
+
+for (const removed of ['work', 'other']) {
+  test(`할 일 이동 응답보다 ${removed === 'work' ? '출발' : '도착'} 목록 삭제가 먼저 도착해도 서버와 일치한다`, async () => {
+    db = { lists: [list, { ...list, id: 'other' }], tasks: [task('a')] }
+    await open()
+    globalThis.fetch = async (input, init) => {
+      const response = await server(input, init)
+      if (init?.method === 'PUT') await new Promise<void>(done => waiting.push(done))
+      return response
+    }
+    await edit({ listId: 'other' })
+    await run(() => value.handleDeleteList(removed))
+    await release()
+    const expected = removed === 'work' ? ['other'] : []
+    assert.deepEqual(db.tasks.map(t => t.listId), expected)
+    assert.deepEqual(value.tasks.map((t: TaskItem) => t.listId), expected)
+    assert.deepEqual(saved.tasks.map(t => t.listId), expected)
+  })
+}
