@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { displayEdge, weekEdge, withPersonalEdge, withTeamEdge } from '../src/ui/utils/weekEdge.ts'
+import { displayEdge, displayEdges, weekEdge, withPersonalEdge, withTeamEdge } from '../src/ui/utils/weekEdge.ts'
 const row = { id: 1, title: '야간', date: '2032-03-31', endDate: '2032-04-01', startTime: '22:00', endTime: '07:00', privateToMe: false, remindMinutes: null, revision: 0 }
 const base = { month: '2032-04', schedules: [row], dayLabels: [], labels: [] }
 const days = ['2032-03-30','2032-03-31','2032-04-01']
@@ -24,6 +24,19 @@ test('팀과 회원이 일치해야 하며 같은 시각의 비공개 두 건을
   assert.equal(withTeamEdge(team,adjacent,edge).members[0].schedules.length,2)
   assert.equal(withTeamEdge(team,{...adjacent,teamId:7},edge),team)
   assert.equal(withTeamEdge(team,{...adjacent,members:[{...member,userId:4}]},edge).members[0].schedules.length,0)
+})
+
+test('31일 범위가 두 달 경계를 넘으면 인접한 달마다 가장자리를 나눈다', () => {
+  const dates = ['2027-01-30', '2027-01-31', '2027-02-01', '2027-02-28', '2027-03-01']
+  assert.deepEqual(displayEdges(dates, '2027-01', false), [
+    { month: '2027-02', first: '2027-02-01', last: '2027-02-28' },
+    { month: '2027-03', first: '2027-03-01', last: '2027-03-01' },
+  ])
+  assert.deepEqual(displayEdges(dates, '2027-01', true), [
+    { month: '2027-02', first: '2027-02-01', last: '2027-02-28' },
+    { month: '2027-03', first: '2027-03-01', last: '2027-03-02' },
+  ])
+  assert.deepEqual(displayEdges(null, '2026-12', false), [])
 })
 
 test('서쪽 시간대는 다음 달 첫날 서울 새벽 일정을 누락하지 않고 주 경계를 하루 연장한다', () => {

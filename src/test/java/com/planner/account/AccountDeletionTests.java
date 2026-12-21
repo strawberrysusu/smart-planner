@@ -24,6 +24,11 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
 import com.planner.auth.LoginSession;
+import com.planner.spoon.KokedamaColor;
+import com.planner.spoon.KokedamaService;
+import com.planner.spoon.SpoonService;
+import com.planner.spoon.SpoonShopItem;
+import com.planner.spoon.SpoonShopService;
 import com.planner.support.TestAccounts;
 import com.planner.team.TeamMemberRepository;
 import com.planner.team.TeamRepository;
@@ -42,6 +47,9 @@ class AccountDeletionTests {
     @Autowired AccountDeletionService service;
     @Autowired JdbcTemplate db;
     @Autowired Clock clock;
+    @Autowired SpoonService spoons;
+    @Autowired SpoonShopService shop;
+    @Autowired KokedamaService kokedamas;
 
     private long userId(MockHttpSession session) throws Exception {
         return ((Number) session.getAttribute(LoginSession.USER_ID)).longValue();
@@ -52,6 +60,10 @@ class AccountDeletionTests {
         MockHttpSession owner = TestAccounts.surveyed(mvc, "delete-owner@example.com", "주인", "STUDENT", "TEAM");
         MockHttpSession member = TestAccounts.surveyed(mvc, "delete-member@example.com", "팀원", "STUDENT", "TEAM");
         long ownerId = userId(owner);
+        spoons.earn(ownerId, 30, "reward");
+        shop.buy(ownerId, SpoonShopItem.NUTRIENT, "color");
+        kokedamas.changeColor(ownerId, KokedamaColor.PINK);
+        spoons.earn(userId(member), 10, "reward");
         String teamBody = mvc.perform(post("/api/teams").session(owner).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"삭제 팀\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -102,19 +114,21 @@ class AccountDeletionTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.team.members.length()").value(1));
 
+        assertThat(kokedamas.view(ownerId).color()).isEqualTo(KokedamaColor.PINK);
         int purged = service.purgeDue(LocalDateTime.now(clock).plusDays(31), 100);
         assertThat(purged).isGreaterThanOrEqualTo(1);
         assertThat(users.findById(ownerId)).isEmpty();
         assertThat(deletions.findByUserId(ownerId).orElseThrow().isCompleted()).isTrue();
         for (String table : new String[] { "schedules:user_id", "tasks:user_id", "task_lists:user_id", "goals:user_id",
                 "creation_receipts:owner_id", "activity_logs:user_id", "day_labels:user_id", "labels:user_id",
-                "notifications:user_id" }) {
+                "notifications:user_id", "spoon_entries:user_id", "spoon_items:user_id", "kokedamas:user_id" }) {
             String[] parts = table.split(":");
             assertThat(db.queryForObject("select count(*) from " + parts[0] + " where " + parts[1] + " = ?",
                     Integer.class, ownerId)).as(table).isZero();
         }
         assertThat(teams.existsById(teamId)).isTrue();
         assertThat(teamMembers.findByUserId(userId(member))).isPresent();
+        assertThat(spoons.status(userId(member)).balance()).isEqualTo(10);
     }
 
     @Test

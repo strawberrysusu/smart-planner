@@ -61,13 +61,27 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay, timeZone } = useCalendarClock();
   const weekDates = dates ?? getWeekDates(selectedDate, preferences.weekStartsOn);
-  const shortRange = weekDates.length < 7;
-  const timetable = weekDates.length === 2 ? tr('2일 시간표') : weekDates.length === 3 ? tr('3일 시간표') : tr('주간 시간표');
-  const columns = weekDates.length === 2
-    ? 'grid-cols-[64px_repeat(2,minmax(0,1fr))]'
-    : weekDates.length === 3
-    ? 'grid-cols-[64px_repeat(3,minmax(0,1fr))]'
-    : 'grid-cols-[38px_repeat(7,minmax(0,1fr))] md:grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))]';
+  const dayCount = weekDates.length;
+  const fullWeek = dayCount === 7;
+  const shortRange = dayCount < 7;
+  const denseRange = dayCount > 9;
+  const compactRange = dayCount >= 8 && !denseRange;
+  const timetable = dayCount === 1
+    ? tr('일간 시간표')
+    : dayCount === 2
+      ? tr('2일 시간표')
+      : dayCount === 3
+        ? tr('3일 시간표')
+        : fullWeek
+          ? tr('주간 시간표')
+          : tr('{0}일 시간표', dayCount);
+  const columns = fullWeek
+    ? 'grid-cols-[38px_repeat(7,minmax(0,1fr))] md:grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))]'
+    : '';
+  const minDayWidth = dayCount >= 15 ? 40 : dayCount >= 8 ? 52 : dayCount >= 4 ? 96 : 0;
+  const gridStyle = fullWeek ? undefined : { gridTemplateColumns: `64px repeat(${dayCount}, minmax(0, 1fr))` };
+  const rangeStyle = minDayWidth > 0 ? { minWidth: `${64 + dayCount * minDayWidth}px` } : undefined;
+  const rangeClass = fullWeek ? 'full-week pb-2' : denseRange ? 'dense-days pb-2' : compactRange ? 'multi-days pb-2' : 'pb-2';
   const scroller = useRef<HTMLDivElement>(null);
   const selectedHeader = useRef<HTMLButtonElement>(null);
 
@@ -129,12 +143,12 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
     !days.get(selectedDate)!.some(s => !s.event.isAllDay && s.startMinute < walkEnd && s.endMinute > walkStart);
 
   return (
-    <div ref={scroller} data-time-grid role="region" aria-label={timetable}
+    <div ref={scroller} data-time-grid data-day-count={dayCount} role="region" aria-label={timetable}
       onScroll={({ currentTarget }) => currentTarget.style.setProperty('--week-scroll-x', `${currentTarget.scrollLeft}px`)}
       className="flex-1 min-w-0 min-h-0 overflow-auto overscroll-contain bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
-      <div className={shortRange ? 'pb-2' : 'full-week pb-2'}>
+      <div className={rangeClass} style={rangeStyle}>
         <div className="sticky top-0 z-40">
-          <div className={`grid ${columns} border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface`}>
+          <div className={`grid ${columns} border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface`} style={gridStyle}>
             <div className="week-axis sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                 {tr('시간')}
@@ -227,7 +241,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
             })}
           </div>
 
-          <div className={`grid ${columns} border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface`}>
+          <div className={`grid ${columns} border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface`} style={gridStyle}>
             <div className="week-axis sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-1.5 pr-2 lg:pr-gutter-sm flex items-center justify-end border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
                 {tr('종일')}
@@ -241,7 +255,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           </div>
         </div>
 
-        <div className={`grid ${columns} relative min-h-[1050px]`}>
+        <div className={`grid ${columns} relative min-h-[1050px]`} style={gridStyle}>
           <div className="sticky left-0 z-30 border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">
             {hours.map((hr, i) => (
               <div

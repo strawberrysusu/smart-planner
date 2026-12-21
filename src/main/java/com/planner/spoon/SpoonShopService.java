@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -18,13 +19,15 @@ public class SpoonShopService {
     private final SpoonService spoonService;
     private final SpoonItemRepository itemRepository;
     private final UserRepository userRepository;
+    private final SpoonCatalog catalog;
     private final Clock clock;
 
     public SpoonShopService(SpoonService spoonService, SpoonItemRepository itemRepository,
-            UserRepository userRepository, Clock clock) {
+            UserRepository userRepository, SpoonCatalog catalog, Clock clock) {
         this.spoonService = spoonService;
         this.itemRepository = itemRepository;
         this.userRepository = userRepository;
+        this.catalog = catalog;
         this.clock = clock;
     }
 
@@ -37,10 +40,16 @@ public class SpoonShopService {
 
     @Transactional(readOnly = true)
     public Shop shop(Long userId) {
+        return shop(userId, catalog.prices());
+    }
+
+    private Shop shop(Long userId, Map<String, Integer> prices) {
         String month = SpoonPolicy.monthKey(LocalDate.now(clock));
         List<SpoonItem> items = itemRepository.findByUserIdAndMonthKeyOrderByIdAsc(userId, month);
-        List<Product> products = Arrays.stream(SpoonShopItem.values()).map(item -> new Product(item, item.price(),
-                items.stream().filter(each -> each.is(item) && !each.isUsed()).count(), complete(items, item)))
+        List<Product> products = Arrays.stream(SpoonShopItem.values())
+                .filter(item -> prices.containsKey(item.name()))
+                .map(item -> new Product(item, prices.get(item.name()),
+                        items.stream().filter(each -> each.is(item) && !each.isUsed()).count(), complete(items, item)))
                 .toList();
         return new Shop(spoonService.status(userId), products);
     }
@@ -50,15 +59,21 @@ public class SpoonShopService {
     public Shop buy(Long userId, SpoonShopItem item, String requestId) {
         userRepository.findByIdForUpdate(userId).orElseThrow();
         String sourceKey = "shop:" + item.name() + ":" + requestId;
-        if (!spoonService.hasEntry(userId, sourceKey) && complete(itemRepository.findByUserIdAndMonthKeyOrderByIdAsc(
+        if (spoonService.hasEntry(userId, sourceKey)) {
+            return shop(userId);
+        }
+        Map<String, Integer> prices = catalog.prices();
+        Integer price = prices.get(item.name());
+        if (price == null) {
+            throw new RuleException(HttpStatus.CONFLICT, "상점에 없는 물건입니다.");
+        }
+        if (complete(itemRepository.findByUserIdAndMonthKeyOrderByIdAsc(
                 userId, SpoonPolicy.monthKey(LocalDate.now(clock))), item)) {
             throw new RuleException(HttpStatus.CONFLICT, "이번 달에는 더 사지 않아도 돼요.");
         }
-        SpoonEntry paid = spoonService.spend(userId, item.price(), sourceKey);
-        if (!itemRepository.existsByEntryId(paid.getId())) {
-            itemRepository.save(new SpoonItem(item, paid));
-        }
-        return shop(userId);
+        SpoonEntry paid = spoonService.spend(userId, price, sourceKey);
+        itemRepository.save(new SpoonItem(item, paid));
+        return shop(userId, prices);
     }
 
     // 쓸 데 없이 스푼만 잃는 구매를 막는 기준

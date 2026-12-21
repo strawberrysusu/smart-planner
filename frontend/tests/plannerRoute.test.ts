@@ -27,6 +27,24 @@ test('날짜별 보기를 복원하고 기존 목록 링크는 스케줄로 연�
   assert.equal(plannerUrl(agenda, today), '/calendar?schedule=2027-01-14')
 })
 
+test('일수 보기는 날짜와 1~31 범위의 일수를 주소에 남긴다', () => {
+  const route = parsePlannerRoute('/calendar?days=2026-11-03&count=26', today)
+  assert.deepEqual(route, {
+    section: 'calendar', view: 'days', date: '2026-11-03', search: null, dayCount: 26,
+  })
+  assert.equal(plannerUrl(route, today), '/calendar?days=2026-11-03&count=26')
+
+  for (const [query, expected] of [
+    ['count=1', 1], ['count=9', 9], ['count=31', 31], ['count=02', 2],
+    ['count=0', 7], ['count=32', 7], ['count=abc', 7],
+  ] as const) {
+    const parsed = parsePlannerRoute(`/calendar?days=2026-11-03&${query}`, today)
+    assert.equal(parsed.view, 'days')
+    assert.equal(parsed.dayCount, expected, query)
+  }
+  assert.equal(parsePlannerRoute('/calendar?days=2026-11-03', today).dayCount, 7)
+})
+
 test('오늘 월간 보기는 ?month= 없이 /calendar 로 줄인다', () => {
   const thisMonth = parsePlannerRoute('/calendar?month=2026-12', today)
   assert.equal(thisMonth.date, today)

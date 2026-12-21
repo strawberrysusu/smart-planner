@@ -1,6 +1,7 @@
 // 성장 단계와 잔여 수량은 서버 응답을 기준으로 표시한다.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { healthLabel, type KokedamaHealth } from './kokedamaHealth'
 import HelpTip from './HelpTip'
 import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
 import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STAGE_NAMES, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
@@ -37,6 +38,7 @@ const CHECK = (
 )
 
 type Props = {
+  health?: KokedamaHealth
   onBack: () => void
   onOpenShop: () => void
   onOpenCalendar?: () => void
@@ -79,7 +81,7 @@ const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === '
   ? <RestingKokedama label={shelvedText(past)} />
   : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} flower={past.flower ?? undefined} label={shelvedText(past)} />
 
-function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
+function KokedamaPage({ health, onBack, onOpenShop, onOpenCalendar }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
   const [asking, setAsking] = useState<KokedamaColor | null>(null)
@@ -173,6 +175,7 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
             <figure className="kokedama-stage">
               <MossScene>
                 <Kokedama
+                  health={health}
                   stage={view.stage}
                   color={view.color}
                   accessories={attached}
@@ -187,6 +190,12 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
               </figcaption>
             </figure>
             <div className="kokedama-water">
+              {health && <div className="flex items-center justify-center gap-1 text-sm">
+                {healthLabel(health)}
+                <HelpTip label={tr('보상 이슬 현황')}>
+                  {tr('이번 주 이슬이 35% 미만이면 갈색, 35~75%면 초록색, 75%를 넘으면 보라색이에요. 취소하거나 놓친 계획은 회색 얼룩으로 나타나요. 이슬과 구매한 물건은 그대로예요.')}
+                </HelpTip>
+              </div>}
               <p>
                 <strong>{growthText(view)}</strong>
                 <span>{tr('물 {0}번', view.waterUsed)}<StageHelp color={view.color} /></span>

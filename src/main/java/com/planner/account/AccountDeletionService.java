@@ -136,6 +136,9 @@ public class AccountDeletionService {
         db.update("delete from schedules where user_id = ?", userId);
         db.update("delete from day_labels where user_id = ?", userId);
         db.update("delete from labels where user_id = ?", userId);
+        db.update("delete from spoon_items where user_id = ?", userId);
+        db.update("delete from spoon_entries where user_id = ?", userId);
+        db.update("delete from kokedamas where user_id = ?", userId);
         db.update("delete from goals where user_id = ?", userId);
         db.update("delete from tasks where user_id = ?", userId);
         db.update("delete from task_lists where user_id = ?", userId);

@@ -1,0 +1,15 @@
+.kokedama-reaction {
+  text-shadow: 0 1px 3px #fffaf0, 0 0 6px #fffaf0;
+  animation: kokedama-reaction 1.2s ease-out both;
+}
+
+@keyframes kokedama-reaction {
+  from { opacity: 0; transform: translateY(12px) scale(.5); }
+  20% { opacity: 1; transform: scale(1.15) rotate(12deg); }
+  65% { opacity: 1; }
+  to { opacity: 0; transform: translateY(-28px) rotate(-8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kokedama-reaction { animation: none; }
+}

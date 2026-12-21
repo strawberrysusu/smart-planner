@@ -260,7 +260,11 @@ test('회복 미션 탭에서 룰렛을 돌려 같은 날 회복 할 일로 추�
   })
   await click(category('회복 미션'))
   assert.equal(category('회복 미션').checked, true)
-  assert.equal(doc.querySelector('.rw-add'), null)
+  assert.equal(doc.querySelector('.rw-add input')!.getAttribute('aria-label'), '새 회복 미션')
+  assert.deepEqual(
+    [...doc.querySelectorAll('.rw-recovery-options .rw-name')].slice(0, 2).map(el => el.textContent),
+    ['친구에게 음성 메시지 보내기', '생각을 종이에 쏟아내기'],
+  )
   assert.match(doc.querySelector('.rw-recovery-date')!.textContent, /12월 14일/)
   await click(spin())
   await act(async () => t.mock.timers.tick(500))

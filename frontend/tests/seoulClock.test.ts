@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, beforeEach, mock, test } from 'node:test'
-import { Window, type HTMLElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLElement, type HTMLInputElement } from 'happy-dom'
 import { act, createElement as h } from 'react'
 import { createServer } from 'vite'
 
@@ -230,6 +230,38 @@ test('회복 미션은 두 와일드카드를 유지하고 딜러의 선택에�
   assert.deepEqual(saved, [['생각을 종이에 쏟아내기 · 10분', -0.5]])
 })
 
+test('회복 미션 목록에 새 미션을 아이콘 없이 더하고 지울 수 있다', async () => {
+  const { default: RecoveryMission } = await vite.ssrLoadModule('/src/RecoveryMission.tsx')
+  const changes: { id: string; title: string; minutes: number; spoons: number }[][] = []
+  await render(h(RecoveryMission, {
+    date: selectedDate, onAdd: async () => true,
+    onRecoveryMissionsChange: (missions: { id: string; title: string; minutes: number; spoons: number }[]) => { changes.push(missions) },
+  }))
+  const box = doc.querySelector<HTMLInputElement>('input[aria-label="새 회복 미션"]')!
+  assert.deepEqual(
+    [...doc.querySelectorAll('.rw-recovery-options .rw-name')].slice(0, 3).map(el => el.textContent),
+    ['친구에게 음성 메시지 보내기', '생각을 종이에 쏟아내기', '다섯 곡 플레이리스트 만들기'],
+  )
+  const setValue = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!
+  await act(async () => {
+    setValue.call(box, '물 마시기')
+    box.dispatchEvent(new win.InputEvent('input', { bubbles: true, inputType: 'insertText' }))
+  })
+  await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')]
+    .find(button => button.textContent === '추가')!.click())
+  const row = [...doc.querySelectorAll('.rw-recovery-options li')]
+    .find(item => item.textContent?.includes('물 마시기'))!
+  assert.ok(row)
+  assert.equal(row.querySelector('.rw-recovery-option-icon'), null)
+  assert.match(row.textContent!, /15분 · -1 이슬/)
+  assert.equal(doc.querySelector('.rw-recovery-caption')?.textContent, '물 마시기')
+  assert.deepEqual(changes[0].map(({ title, minutes, spoons }) => [title, minutes, spoons]), [['물 마시기', 15, -1]])
+  await act(async () => row.querySelector<HTMLButtonElement>('button[aria-label="물 마시기 지우기"]')!.click())
+  assert.equal([...doc.querySelectorAll('.rw-recovery-options .rw-name')].some(el => el.textContent === '물 마시기'), false)
+  assert.equal(doc.querySelector('.rw-recovery-caption'), null)
+  assert.deepEqual(changes[1], [])
+})
+
 test('모바일 동작 줄이기에서도 회복 미션은 추첨 후에만 결과를 표시한다', async t => {
   const { default: RecoveryMission } = await vite.ssrLoadModule('/src/RecoveryMission.tsx')
   t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([0]))
@@ -238,9 +270,11 @@ test('모바일 동작 줄이기에서도 회복 미션은 추첨 후에만 결�
   const spin = [...doc.querySelectorAll('button')].find(el => el.textContent === '돌리기')!
   await act(async () => spin.click())
   assert.ok(spin.disabled)
-  assert.match(doc.body.textContent, /고르는 중/)
-  assert.doesNotMatch(doc.body.textContent, /음성 메시지|할 일 추가/)
+  const headline = () => doc.querySelector('.rw-headline')!.textContent ?? ''
+  assert.match(headline(), /고르는 중/)
+  assert.doesNotMatch(headline(), /음성 메시지/)
+  assert.equal([...doc.querySelectorAll('button')].some(el => el.textContent === '할 일 추가'), false)
   await act(async () => mock.timers.tick(500))
-  assert.match(doc.body.textContent, /음성 메시지/)
+  assert.match(headline(), /음성 메시지/)
   assert.equal(spin.disabled, false)
 })

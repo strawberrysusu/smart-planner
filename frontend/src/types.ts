@@ -45,6 +45,7 @@ export type SpoonStatus = {
   balance: number // 이번 달 잔액
   earnedThisWeek: number
   weeklyLimit: number
+  hasWeeklySetback?: boolean
   earnedThisMonth: number
   monthlyLimit: number
 }

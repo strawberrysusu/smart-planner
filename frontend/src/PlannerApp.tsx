@@ -23,7 +23,6 @@ import { vocaLink } from './vocaLogin'
 import { newRequestId } from './requestIds'
 import { CalendarTools } from './review/CalendarTools'
 import { confirmDialog } from './ui/confirmDialog'
-import { KokedamaTopButton } from './ui/components/KokedamaTopButton'
 import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
@@ -43,9 +42,12 @@ import type {
   AppSection,
   CalendarEvent,
   TaskItem,
+  ViewMode,
 } from './ui/types/calendar'
 import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/utils/calendarUtils'
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
+import { weeklyHealth } from './kokedamaHealth'
+import { useSeoulToday } from './ui/components/useSeoulClock'
 import { PlannerFeaturePanels, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
 import { MobileDayView, ScheduleView, SettingsReauth, SpoonPopupKokedama, TasksView, WeekTimeGrid } from './plannerLazy'
@@ -120,7 +122,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     setEventPopup(null)
   })
-  const { section: activeSection, view: viewMode, date: selectedDate } = route
+  const { section: activeSection, view: viewMode, date: selectedDate, dayCount } = route
   const searchOpen = route.search !== null
   const eventModalOpen = panel === 'event'
   const taskModalOpen = panel === 'task'
@@ -194,7 +196,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const {
     saveError, localSavePending,
     pinnedMemo, memoStatus, onSavePinnedMemo, onRetryMemo,
-    taskLists, tasks, seenTaskDeadlines, setSeenTaskDeadlines,
+    taskLists, tasks, recoveryMissions, setRecoveryMissions, seenTaskDeadlines, setSeenTaskDeadlines,
     pendingTaskUpload, tasksReady, missingTaskStore,
     activeListFilter, setActiveListFilter,
     shownTasks, shownTaskLists, taskCompletedCount,
@@ -220,17 +222,20 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const month = selectedDate.slice(0, 7)
   const weekDates = useMemo(() => getWeekDates(selectedDate, weekStartsOn), [selectedDate, weekStartsOn])
+  const rangeDayCount = viewMode === '2day' ? 2
+    : viewMode === '3day' ? 3
+    : viewMode === 'days' ? (dayCount ?? 7)
+    : 0
   const gridDates = useMemo(() => {
     if (viewMode === 'week') return weekDates
-    if (viewMode !== '2day' && viewMode !== '3day') return null
-    const length = viewMode === '2day' ? 2 : 3
-    const lastStart = addDays('2999-12-31', 1 - length)
+    if (rangeDayCount === 0) return null
+    const lastStart = addDays('2999-12-31', 1 - rangeDayCount)
     const first = selectedDate > lastStart ? lastStart : selectedDate
-    return Array.from({ length }, (_, offset) => addDays(first, offset))
-  }, [viewMode, selectedDate, weekDates])
+    return Array.from({ length: rangeDayCount }, (_, offset) => addDays(first, offset))
+  }, [viewMode, selectedDate, weekDates, rangeDayCount])
   const {
-    personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edge,
-    loadError, setLoadError, reload: reloadAfterChange,
+    personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edges,
+    loadError, setLoadError, reload: reloadAfterChange, reloadKey,
   } = useCalendarData({
     scope, month, gridDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey,
     showToast: setToastMessage,
@@ -413,6 +418,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       : addDays(selectedDate, direction * (gridDates?.length ?? 1)))
   }
 
+  const handleSelectDayCount = (count: number) => {
+    const view: ViewMode = count === 1 ? 'day' : count === 2 ? '2day' : count === 3 ? '3day' : 'days'
+    navigate({ section: 'calendar', view, ...(view === 'days' ? { dayCount: count } : {}) })
+  }
+
   const [calendarSwipe] = useState(createCalendarSwipe)
 
   const handleToggleSidebar = () => {
@@ -565,15 +575,34 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     navigate({ section: 'calendar' })
   }
 
-  // 주간·월간 한도가 초기화될 수 있어 날짜가 바뀌면 다시 조회한다.
+  const rewardDate = useSeoulToday()
   const [spoonStatus, setSpoonStatus] = useState<SpoonStatus | null>(null)
+  const health = weeklyHealth(spoonStatus, tasks, rewardDate)
+  const statusVersion = useRef(0)
+  function acceptStatus(status: SpoonStatus) {
+    statusVersion.current++
+    setSpoonStatus(status)
+  }
   useEffect(() => {
     let cancelled = false
-    void api<SpoonStatus>('GET', '/api/spoons').then((result) => {
-      if (!cancelled && result.ok) setSpoonStatus(result.data)
-    })
-    return () => { cancelled = true }
-  }, [me.id, todayIso])
+    function refresh() {
+      const version = ++statusVersion.current
+      void api<SpoonStatus>('GET', '/api/spoons').then((result) => {
+        if (!cancelled && version === statusVersion.current && result.ok) setSpoonStatus(result.data)
+      })
+    }
+    refresh()
+    // 열린 화면에서도 일정 종료 시각을 반영한다.
+    const timer = window.setInterval(() => {
+      if (!document.hidden) refresh()
+    }, 60_000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [me.id, rewardDate, reloadKey, onlineRetryKey])
 
   const [reauth, setReauth] = useState<((verified: boolean) => void) | null>(null)
 
@@ -610,7 +639,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       return
     }
     const { schedule, grantedSpoons, alreadyRewarded, spoons } = result.data
-    setSpoonStatus(spoons)
+    acceptStatus(spoons)
     setToastMessage(
       !completed ? tr('완료를 취소했어요. 받은 이슬은 그대로예요.')
         : alreadyRewarded ? tr('일정을 완료했어요. 이 일정의 보상은 전에 이미 처리했어요.')
@@ -743,7 +772,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onHome={handleHome}
         selectedDate={selectedDate}
         viewMode={viewMode}
+        dayCount={dayCount}
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
+        onDayCountChange={handleSelectDayCount}
         mobileDrawerOpen={drawerOpen}
         mobileCalendar={isMobile ? { showHolidays, dateMenu: dateMenu(true) } : undefined}
         featurePanelOpen={featurePanel !== null || settingsOpen || inspectorModal || searchOpen}
@@ -776,10 +807,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         members={members}
         profileInitial={profileInitial}
         calendarScope={scope}
-        kokedamaSlot={<KokedamaTopButton summary={selectedDaySummary} dailyCapacity={dailyCapacity} onClick={() => openFeaturePanel('kokedama')} />}
         spoonPopupSlot={(close) => (
           <Suspense fallback={null}>
             <SpoonPopupKokedama
+              health={health}
             onOpen={(target) => { close(); openFeaturePanel(target) }}
             onOpenRewardSettings={() => { close(); requestRewardSettingsJump(); openPanel('settings-account') }}
           />
@@ -914,8 +945,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               </div>
             </ErrorBoundary>
           ) : (
-            <ErrorBoundary scope="calendar" resetKey={`${viewMode}:${selectedDate}:${scope}`}>
-              <div key={viewMode} {...calendarSwipe(movePeriod)}
+            <ErrorBoundary scope="calendar" resetKey={`${viewMode}:${dayCount ?? ''}:${selectedDate}:${scope}`}>
+              <div key={`${viewMode}:${dayCount ?? ''}`} {...calendarSwipe(movePeriod)}
                 className="lg:[view-transition-name:calendar-grid] flex-1 flex flex-col min-w-0 min-h-0 animate-view-enter">
                 {viewMode === 'month' && (
                   <MonthView
@@ -1043,7 +1074,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           activeSection,
           calendarScope: scope,
           calendarYear: selectedDate.slice(0, 4),
-          events: edge ? events.filter(ev => ev.date.startsWith(month) || eventSliceOnDay(ev, month + '-01')) : events,
+          events: edges.length > 0 ? events.filter(ev => ev.date.startsWith(month) || eventSliceOnDay(ev, month + '-01')) : events,
           initialQuery: route.search ?? '',
           onQueryChange: updateSearchQuery,
           onSelectCurrent: (ev, date) => handleSelectSearchResult(ev, date),
@@ -1138,6 +1169,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       <PlannerFeaturePanels
+        health={health}
         featurePanel={featurePanel}
         panel={panel}
         me={me}
@@ -1160,8 +1192,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         vocaUrl={vocaLink}
         onOpenFeature={openFeaturePanel}
         onOpenCalendar={openCalendar}
-        onSpoonsChange={setSpoonStatus}
-        recovery={{ date: selectedDate, onAdd: addRecoveryTask }}
+        onSpoonsChange={acceptStatus}
+        recovery={{
+          date: selectedDate, onAdd: addRecoveryTask,
+          missions: recoveryMissions, onMissionsChange: setRecoveryMissions,
+        }}
         recommendInitialTab={recommendRecovery ? 'recovery' : null}
       />
 

@@ -49,10 +49,10 @@ class SpoonStartingTests {
         at("2026-12-09T10:00");
         Long userId = users.save(new User("start-" + UUID.randomUUID() + "@example.com", "x", "시작")).getId();
 
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(50, 0, 50, 0, 200));
+        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(50, 0, 50, 0, 200, false));
         spoons.spend(userId, 30, "buy:1");
         spoons.earn(userId, 4, "schedule:1");
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(24, 4, 50, 4, 200));
+        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(24, 4, 50, 4, 200, false));
 
         at("2027-01-04T10:00");
         assertThat(spoons.status(userId).balance()).isZero();

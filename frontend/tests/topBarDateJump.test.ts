@@ -13,18 +13,19 @@ const { TopBar } = await vite.ssrLoadModule('/src/ui/components/TopBar.tsx')
 const prefs = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 let root: ReturnType<typeof createRoot>
 
-async function render(activeSection = 'calendar', viewMode = 'month', mobile = false, selectedDate = '2026-12-31', calendarScope: 'personal' | 'team' = 'personal') {
+async function render(activeSection = 'calendar', viewMode = 'month', mobile = false, selectedDate = '2026-12-31', calendarScope: 'personal' | 'team' = 'personal', extra: Record<string, unknown> = {}) {
   const calls: string[] = []
-  const record = (value: string) => { calls.push(value) }
+  const record = (value: string | number) => { calls.push(String(value)) }
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
   await act(async () => root.render(createElement(TopBar, {
     mobileCalendar: mobile ? { showHolidays: true } : undefined,
     notificationSlot: createElement("button", { "aria-label": "Notifications" }),
     activeSection, viewMode, selectedDate, calendarScope, activeMembers: {}, members: [],
     weeklyCapacity: 50, weeklyTotalLoad: 1, weeklyTotalDrain: 2, weeklyTotalRecovery: 1, weeklyIdealMin: 3, weeklyIdealMax: 8,
-    onJumpDate: record, onViewModeChange: record, onChangeSection: record,
+    onJumpDate: record, onViewModeChange: record, onDayCountChange: record, onChangeSection: record,
     onToday: () => record('today'),
     onPrev: () => record('prev'), onNext: () => record('next'),
+    ...extra,
   })))
   return calls
 }
@@ -201,6 +202,49 @@ test('모바일 다른 보기에서 월을 누르면 60dvh 미니 캘린더가 �
   assert.ok(heading)
   await click(heading)
   assert.equal(doc.querySelector('dialog[open]'), null)
+})
+
+test('보기 메뉴 아래 일수에서 1~9일과 직접 입력한 날짜 수를 고르고 범위를 검사한다', async () => {
+  const calls = await render('calendar', 'days', false, '2026-12-21', 'personal', { dayCount: 26 })
+  assert.match(find('button[aria-label="캘린더 보기 방식"]').textContent, /26일/)
+  await click(find('button[aria-label="캘린더 보기 방식"]'))
+  const trigger = [...doc.querySelectorAll<HTMLElement>('header [role="menuitem"]')]
+    .find(button => button.textContent?.includes('일수'))
+  assert.ok(trigger)
+  assert.equal(trigger.getAttribute('aria-expanded'), 'false')
+  await click(trigger)
+  assert.equal(trigger.getAttribute('aria-expanded'), 'true')
+  const submenu = find('[role="menu"][aria-label="일수 선택"]')
+  const choices = [...submenu.querySelectorAll<HTMLElement>('button[role="menuitemradio"]')]
+  assert.equal(choices.length, 9)
+  assert.deepEqual(choices.map(choice => choice.textContent?.replace(/\s+/g, ' ').trim()),
+    ['1일', '2일', '3일', '4일', '5일', '6일', '7일', '8일', '9일'])
+  assert.ok(choices.every(choice => choice.getAttribute('aria-checked') === 'false'))
+
+  await click(choices[4])
+  assert.deepEqual(calls, ['5'])
+  assert.equal(doc.querySelector('[role="menu"][aria-label="일수 선택"]'), null)
+
+  await click(find('button[aria-label="캘린더 보기 방식"]'))
+  await click([...doc.querySelectorAll<HTMLElement>('header [role="menuitem"]')]
+    .find(button => button.textContent?.includes('일수'))!)
+  await click([...doc.querySelectorAll<HTMLElement>('[role="menu"][aria-label="일수 선택"] [role="menuitem"]')]
+    .find(button => button.textContent?.includes('직접 입력'))!)
+  const input = find('[role="menu"][aria-label="일수 선택"] input[type="number"]') as HTMLInputElement
+  const type = (value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    input.dispatchEvent(new win.Event('input', { bubbles: true }))
+  })
+  await type('32')
+  await click(find('[role="menu"][aria-label="일수 선택"] button[type="submit"]'))
+  assert.match(find('[role="menu"][aria-label="일수 선택"] [role="alert"]').textContent ?? '', /10~31/)
+  assert.deepEqual(calls, ['5'])
+  assert.equal(input.getAttribute('aria-invalid'), 'true')
+  await type('26')
+  assert.equal(input.getAttribute('aria-invalid'), null)
+  await click(find('[role="menu"][aria-label="일수 선택"] button[type="submit"]'))
+  assert.deepEqual(calls, ['5', '26'])
+  assert.equal(doc.querySelector('[role="menu"][aria-label="일수 선택"]'), null)
 })
 
 test('header places search, notifications and theme before the view picker in team calendar', async () => {

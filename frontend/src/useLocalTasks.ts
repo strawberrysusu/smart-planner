@@ -3,6 +3,7 @@ import { api, getCurrentUserId, isStale } from './api'
 import { tr } from './i18n'
 import { type LocalPlanner, type PlannerStore } from './plannerStorage'
 import { useMemoAutosave } from './useMemoAutosave'
+import { recoveryMissionsFrom, type RecoveryMissionOption } from './recoveryMissions'
 import { newRequestId } from './requestIds'
 import type { SettingsLanguage } from './settingsPreferences'
 import { showTask, showTaskList } from './ui/data/seedTasks'
@@ -48,6 +49,7 @@ export function useLocalTasks({
 }: Options) {
   const [taskLists, setTaskLists] = useState<TaskList[]>([])
   const [tasks, setTasks] = useState<TaskItem[]>([])
+  const [recoveryMissions, setRecoveryMissions] = useState<RecoveryMissionOption[]>(() => recoveryMissionsFrom(initial.recoveryMissions))
   const [seenTaskDeadlines, setSeenTaskDeadlines] = useState<string[]>(initial.seenTaskDeadlines ?? [])
   const [pendingTaskUpload, setPendingTaskUpload] = useState(!!initial.pendingTaskUpload)
   const [tasksReady, setTasksReady] = useState(false)
@@ -61,12 +63,13 @@ export function useLocalTasks({
   const localPlanner = useMemo(() => ({
     tasks: tasksReady ? tasks : initial.tasks,
     taskLists: tasksReady ? taskLists : initial.taskLists,
+    ...(recoveryMissions.length > 0 && { recoveryMissions }),
     ...(pendingTaskUpload && { pendingTaskUpload }),
     recentLabelIds,
     ...(seenTaskDeadlines.length && { seenTaskDeadlines }),
     walkAdded, dailyCapacity, showHolidays, isDark, hideDDay,
     ...(hideCalendarList && { hideCalendarList }),
-  }), [initial, tasksReady, taskLists, tasks, pendingTaskUpload, seenTaskDeadlines, recentLabelIds,
+  }), [initial, tasksReady, taskLists, tasks, recoveryMissions, pendingTaskUpload, seenTaskDeadlines, recentLabelIds,
     walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList])
 
   const { pinnedMemo, memoStatus, onSavePinnedMemo, onRetryMemo, save, saveFailure, localSavePending } =
@@ -397,7 +400,7 @@ export function useLocalTasks({
   return {
     saveError, saveFailure, localSavePending,
     pinnedMemo, memoStatus, onSavePinnedMemo, onRetryMemo,
-    taskLists, tasks, seenTaskDeadlines, setSeenTaskDeadlines,
+    taskLists, tasks, recoveryMissions, setRecoveryMissions, seenTaskDeadlines, setSeenTaskDeadlines,
     pendingTaskUpload, tasksReady, missingTaskStore,
     activeListFilter, setActiveListFilter,
     shownTasks, shownTaskLists, taskCompletedCount,

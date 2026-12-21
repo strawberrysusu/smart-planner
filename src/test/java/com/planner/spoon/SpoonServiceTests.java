@@ -21,6 +21,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 
+import com.planner.calendar.Schedule;
+import com.planner.calendar.ScheduleRepository;
 import com.planner.common.RuleException;
 import com.planner.config.TimeConfig;
 import com.planner.support.Together;
@@ -47,6 +49,9 @@ class SpoonServiceTests {
     @Autowired
     private UserRepository users;
 
+    @Autowired
+    private ScheduleRepository schedules;
+
     private Long userId;
 
     @BeforeEach
@@ -57,6 +62,32 @@ class SpoonServiceTests {
 
     private static void at(String koreaTime) {
         now = LocalDateTime.parse(koreaTime).atZone(TimeConfig.ZONE).toInstant();
+    }
+
+    @Test
+    void unfinishedPlansChangeOnlyTheWeeklyAppearance() {
+        var today = LocalDateTime.parse("2026-12-09T10:00").toLocalDate();
+        var start = java.time.LocalTime.of(9, 0);
+        spoons.earn(userId, 25, "reward");
+        spoons.spend(userId, 5, "purchase");
+        var before = spoons.status(userId);
+        var event = schedules.save(new Schedule(userId, today, start, start.plusHours(2), "plan", null, true));
+        assertThat(spoons.status(userId)).isEqualTo(before);
+        at("2026-12-09T11:00");
+        assertThat(spoons.status(userId).hasWeeklySetback()).isTrue();
+        event.changeCompleted(today.atTime(11, 0));
+        schedules.save(event);
+        assertThat(spoons.status(userId)).isEqualTo(before);
+
+        var cancelled = new Schedule(userId, today.plusDays(1), start, null, "cancelled", null, true);
+        cancelled.moveToTrash(today.atTime(11, 0));
+        schedules.save(cancelled);
+        var after = spoons.status(userId);
+        assertThat(after.hasWeeklySetback()).isTrue();
+        assertThat(after.balance()).isEqualTo(20);
+        assertThat(after.earnedThisWeek()).isEqualTo(25);
+        at("2026-12-14T00:00");
+        assertThat(spoons.status(userId).hasWeeklySetback()).isFalse();
     }
 
     @Test
@@ -96,7 +127,7 @@ class SpoonServiceTests {
         at("2026-12-28T10:00");
 
         assertThat(spoons.earn(userId, 8, "over").getAmount()).isZero();
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(150, 0, 50, 200, 200));
+        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(150, 0, 50, 200, 200, false));
     }
 
     @Test
@@ -106,7 +137,7 @@ class SpoonServiceTests {
         spoons.earn(userId, 45, "november");
         at("2026-12-01T00:00");
 
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(0, 45, 50, 0, 200));
+        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(0, 45, 50, 0, 200, false));
         assertThat(spoons.earn(userId, 8, "december").getAmount()).isEqualTo(5);
         assertThat(spoons.status(userId).balance()).isEqualTo(5);
     }

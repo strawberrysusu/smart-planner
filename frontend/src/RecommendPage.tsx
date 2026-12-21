@@ -8,6 +8,7 @@ import type { RecommendCategory, RecommendData, RecommendItem } from './types'
 import RouletteWheel from './RouletteWheel'
 import { RouletteSnow, RouletteSnowToggle } from './RouletteSnow'
 import RecoveryMission, { type RecoveryMissionHandle } from './RecoveryMission'
+import type { RecoveryMissionOption } from './recoveryMissions'
 import { useRouletteSnow } from './useRouletteSnow'
 import './RecommendPage.css'
 import { tr, trPreset } from './i18n'
@@ -19,6 +20,8 @@ type Props = {
   onAdd: (title: string, spoons: number) => Promise<boolean>
   onClose?: () => void
   initialTab?: 'recovery' | null
+  recoveryMissions?: RecoveryMissionOption[]
+  onRecoveryMissionsChange?: (missions: RecoveryMissionOption[]) => void
 }
 
 function keepTab(previous: Tab | null, categories: RecommendCategory[]): Tab | null {
@@ -26,7 +29,9 @@ function keepTab(previous: Tab | null, categories: RecommendCategory[]): Tab | n
   return categories.find(c => c.id === previous)?.id ?? categories.find(c => c.name === '메뉴')?.id ?? categories[0]?.id ?? null
 }
 
-function RecommendPage({ date, onAdd, onClose, initialTab = null }: Props) {
+function RecommendPage({
+  date, onAdd, onClose, initialTab = null, recoveryMissions, onRecoveryMissionsChange,
+}: Props) {
   const [snow, toggleSnow] = useRouletteSnow()
 
   const [data, setData] = useState<RecommendData | null>(null)
@@ -226,6 +231,8 @@ function RecommendPage({ date, onAdd, onClose, initialTab = null }: Props) {
               snow={snow}
               tabs={tabs}
               onBusyChange={setRecoveryBusy}
+              recoveryMissions={recoveryMissions}
+              onRecoveryMissionsChange={onRecoveryMissionsChange}
             />
           ) : category && (
             <>

@@ -3,75 +3,75 @@ package com.planner.spoon;
 // 이름이 DB(spoon_items.item)에 남으므로 판 물건의 이름은 바꾸지 않는다.
 public enum SpoonShopItem {
 
-    WATER(12, Slot.NONE),
-    NUTRIENT(20, Slot.NONE),
-    FLOWER_SEED(25, Slot.NONE),
-    RIBBON(30, Slot.BODY),
-    WOOD_STAND(30, Slot.BASE),
-    MUSHROOM(40, Slot.FLOOR),
-    BELL(40, Slot.BODY),
-    LIGHTS(50, Slot.BODY),
-    HOUSE(50, Slot.FLOOR),
+    WATER(Slot.NONE),
+    NUTRIENT(Slot.NONE),
+    FLOWER_SEED(Slot.NONE),
+    RIBBON(Slot.BODY),
+    WOOD_STAND(Slot.BASE),
+    MUSHROOM(Slot.FLOOR),
+    BELL(Slot.BODY),
+    LIGHTS(Slot.BODY),
+    HOUSE(Slot.FLOOR),
 
-    HEART_GLASSES(30, Slot.FACE),
-    STAR_GLASSES(30, Slot.FACE),
-    PINK_GLASSES(30, Slot.FACE),
-    DAISY_GLASSES(30, Slot.FACE),
-    BLUE_GLASSES(30, Slot.FACE),
-    OVAL_GLASSES(30, Slot.FACE),
-    BOW_GLASSES(30, Slot.FACE),
-    PIXEL_GLASSES(40, Slot.FACE),
-    CAT_GLASSES(40, Slot.FACE),
-    GOGGLES(40, Slot.FACE),
+    HEART_GLASSES(Slot.FACE),
+    STAR_GLASSES(Slot.FACE),
+    PINK_GLASSES(Slot.FACE),
+    DAISY_GLASSES(Slot.FACE),
+    BLUE_GLASSES(Slot.FACE),
+    OVAL_GLASSES(Slot.FACE),
+    BOW_GLASSES(Slot.FACE),
+    PIXEL_GLASSES(Slot.FACE),
+    CAT_GLASSES(Slot.FACE),
+    GOGGLES(Slot.FACE),
 
-    ROCK(30, Slot.FLOOR),
-    STUMP(30, Slot.FLOOR),
-    SIGN(30, Slot.FLOOR),
-    FENCE(30, Slot.FLOOR),
-    BOW(30, Slot.FLOOR),
-    STAR(30, Slot.FLOOR),
-    MOON(30, Slot.FLOOR),
-    CLOUD(30, Slot.FLOOR),
-    LANTERN(40, Slot.FLOOR),
-    STREET_LAMP(40, Slot.FLOOR),
-    WATERING_CAN(40, Slot.FLOOR),
-    BEE(40, Slot.FLOOR),
-    LADYBUG(40, Slot.FLOOR),
-    BUTTERFLY(40, Slot.FLOOR),
-    CHICK(40, Slot.FLOOR),
-    FROG(40, Slot.FLOOR),
-    FLOWER_HAT(40, Slot.FLOOR),
-    PARTY_HAT(40, Slot.FLOOR),
-    PARASOL(40, Slot.FLOOR),
-    CAT(50, Slot.FLOOR),
-    RABBIT(50, Slot.FLOOR),
-    PANDA(50, Slot.FLOOR),
-    PIG(50, Slot.FLOOR),
-    WINDMILL(50, Slot.FLOOR),
-    CROWN(50, Slot.FLOOR),
-    CRYSTAL(50, Slot.FLOOR),
+    ROCK(Slot.FLOOR),
+    STUMP(Slot.FLOOR),
+    SIGN(Slot.FLOOR),
+    FENCE(Slot.FLOOR),
+    BOW(Slot.FLOOR),
+    STAR(Slot.FLOOR),
+    MOON(Slot.FLOOR),
+    CLOUD(Slot.FLOOR),
+    LANTERN(Slot.FLOOR),
+    STREET_LAMP(Slot.FLOOR),
+    WATERING_CAN(Slot.FLOOR),
+    BEE(Slot.FLOOR),
+    LADYBUG(Slot.FLOOR),
+    BUTTERFLY(Slot.FLOOR),
+    CHICK(Slot.FLOOR),
+    FROG(Slot.FLOOR),
+    FLOWER_HAT(Slot.FLOOR),
+    PARTY_HAT(Slot.FLOOR),
+    PARASOL(Slot.FLOOR),
+    CAT(Slot.FLOOR),
+    RABBIT(Slot.FLOOR),
+    PANDA(Slot.FLOOR),
+    PIG(Slot.FLOOR),
+    WINDMILL(Slot.FLOOR),
+    CROWN(Slot.FLOOR),
+    CRYSTAL(Slot.FLOOR),
 
-    SPROUT_PLATE(30, Slot.BASE),
-    FLOWER_STAND(30, Slot.BASE),
-    CLOVER_STAND(30, Slot.BASE),
-    CAT_STAND(30, Slot.BASE),
+    SPROUT_PLATE(Slot.BASE),
+    FLOWER_STAND(Slot.BASE),
+    CLOVER_STAND(Slot.BASE),
+    CAT_STAND(Slot.BASE),
 
-    STUMP_POT(40, Slot.BASE),
-    TEA_BOWL(40, Slot.BASE),
-    BASKET(40, Slot.BASE),
-    ROCK_POT(40, Slot.BASE),
-    TEACUP(40, Slot.BASE),
-    WOODEN_BOX(40, Slot.BASE),
-    WATERING_POT(40, Slot.BASE),
-    STONE_POT(40, Slot.BASE),
-    FISHBOWL(50, Slot.BASE),
-    MUSHROOM_POT(50, Slot.BASE),
-    CAT_POT(50, Slot.BASE),
-    GLASS_BALL(50, Slot.BASE),
-    CAULDRON(50, Slot.BASE),
-    RIBBON_POT(50, Slot.BASE),
-    STAR_ROCK(50, Slot.BASE),
-    STAR_BARREL(50, Slot.BASE);
+    STUMP_POT(Slot.BASE),
+    TEA_BOWL(Slot.BASE),
+    BASKET(Slot.BASE),
+    ROCK_POT(Slot.BASE),
+    TEACUP(Slot.BASE),
+    WOODEN_BOX(Slot.BASE),
+    WATERING_POT(Slot.BASE),
+    STONE_POT(Slot.BASE),
+    FISHBOWL(Slot.BASE),
+    MUSHROOM_POT(Slot.BASE),
+    CAT_POT(Slot.BASE),
+    GLASS_BALL(Slot.BASE),
+    CAULDRON(Slot.BASE),
+    RIBBON_POT(Slot.BASE),
+    STAR_ROCK(Slot.BASE),
+    STAR_BARREL(Slot.BASE);
 
     // 자리별 동시 착용 개수. NONE은 소모품
     public enum Slot {
@@ -90,16 +90,10 @@ public enum SpoonShopItem {
 
     }
 
-    private final int price;
     private final Slot slot;
 
-    SpoonShopItem(int price, Slot slot) {
-        this.price = price;
+    SpoonShopItem(Slot slot) {
         this.slot = slot;
-    }
-
-    public int price() {
-        return price;
     }
 
     public Slot slot() {

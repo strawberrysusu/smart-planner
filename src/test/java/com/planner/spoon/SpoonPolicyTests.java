@@ -30,14 +30,6 @@ class SpoonPolicyTests {
     }
 
     @Test
-    void pricesFollowThePlan() {
-        assertThat(SpoonShopItem.WATER.price()).isEqualTo(12);
-        assertThat(SpoonShopItem.NUTRIENT.price()).isEqualTo(20);
-        assertThat(SpoonShopItem.values()).filteredOn(SpoonShopItem::accessory).extracting(SpoonShopItem::price)
-                .containsOnly(30, 40, 50);
-    }
-
-    @Test
     void grantsOnlyWhatIsLeftUnderBothLimits() {
         assertThat(SpoonPolicy.grant(8, 0, 0)).isEqualTo(8);
         assertThat(SpoonPolicy.grant(8, 47, 100)).isEqualTo(3);

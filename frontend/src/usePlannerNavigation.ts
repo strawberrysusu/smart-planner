@@ -1,7 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { canLeavePage } from './leaveGuard'
 import { readPlannerRoute } from './plannerLocation'
-import { FEATURE_PAGES, plannerUrl, validDay, VIEW_ORDER, type FeaturePage, type PlannerRoute } from './plannerRoute'
+import { DEFAULT_DAY_COUNT, FEATURE_PAGES, plannerUrl, validDay, validDayCount, VIEW_ORDER, type FeaturePage, type PlannerRoute } from './plannerRoute'
 
 const panels = [
   'settings', 'settings-account', 'settings-interview', 'account', 'profile',
@@ -37,6 +37,8 @@ function readScreen(owner: number, initial = false): Screen {
   if (VIEW_ORDER.includes(view) && validDay(saved.date)) {
     route.view = view
     route.date = saved.date
+    if (view === 'days') route.dayCount = validDayCount(saved.dayCount) ?? DEFAULT_DAY_COUNT
+    else delete route.dayCount
   }
   const savedPanel = panels.includes(saved.panel) ? saved.panel as Panel : null
   // 주소에 페이지가 없는 예전 기록은 저장된 패널로 복원한다.
@@ -54,7 +56,7 @@ function readScreen(owner: number, initial = false): Screen {
 function sameBase(a: Screen, b: Screen | null) {
   return b !== null && a.panel === null && b.panel === null && a.scope === b.scope
     && a.route.section === b.route.section && a.route.view === b.route.view
-    && a.route.date === b.route.date && a.route.search === b.route.search
+    && a.route.date === b.route.date && a.route.dayCount === b.route.dayCount && a.route.search === b.route.search
     && a.route.page === b.route.page
 }
 
@@ -64,13 +66,14 @@ function isDuplicateBack(owner: number, from: Screen, to: Screen, previous: Scre
   const saved = window.history.state?.planner
   return saved?.owner === owner && saved.index === previous.index && saved.panel === null
     && saved.date === previous.route.date && saved.view === previous.route.view
+    && saved.dayCount === previous.route.dayCount
     && saved.scope === previous.scope && saved.searchEntry === previous.searchEntry
 }
 
 function writeScreen(owner: number, next: Screen, push: boolean, url?: string) {
-  const { index, route: { date, view }, scope, searchEntry } = next
+  const { index, route: { date, view, dayCount }, scope, searchEntry } = next
   const panel = next.panel === 'task' || next.panel === 'event' ? null : next.panel
-  const state = { planner: { owner, index, date, view, scope, panel, searchEntry } }
+  const state = { planner: { owner, index, date, view, scope, panel, searchEntry, ...(view === 'days' ? { dayCount } : {}) } }
   if (push) window.history.pushState(state, '', url)
   else window.history.replaceState(state, '', url)
 }
@@ -250,7 +253,10 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
     const push = mode === 'push' && changed && prev.panel !== 'drawer'
     const choseDate = prev.panel === 'drawer' && prev.route.date !== patchRoute.date
     const panel = changed || choseDate ? null : prev.panel
-    const route = isFeaturePanel(panel) ? patchRoute : withoutPage(patchRoute)
+    const merged = { ...prev.route, ...patch }
+    if (merged.view !== 'days') delete merged.dayCount
+    else if (validDayCount(merged.dayCount) === null) merged.dayCount = DEFAULT_DAY_COUNT
+    const route = isFeaturePanel(panel) ? merged : withoutPage(merged)
     const url = syncUrl || (route.section === 'calendar' && route.view === 'month') ? plannerUrl(route) : undefined
     commit({ ...prev, route, panel, scope, searchEntry }, push, url)
   }

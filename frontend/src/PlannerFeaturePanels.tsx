@@ -7,6 +7,8 @@ import { showsSnow, type Panel } from './usePlannerNavigation'
 import { useCalendarToday } from './ui/components/useSeoulClock'
 import './Snowfall.css'
 import { GoalsPage, InterviewPage, KokedamaPage, RecommendPage, SettingsPage, ShopPage, ShowcasePage, TeamPage } from './plannerLazy'
+import type { KokedamaHealth } from './kokedamaHealth'
+import type { RecoveryMissionOption } from './recoveryMissions'
 import type { SpoonStatus } from './types'
 import type { SidebarOptionsData } from './PlannerSidebar'
 import { LoadingScreen } from './ui/components/LoadingScreen'
@@ -26,6 +28,7 @@ export function Snowfall() {
 }
 
 type Props = {
+  health?: KokedamaHealth
   featurePanel: FeaturePanel
   panel: Panel | null
   me: User
@@ -45,12 +48,14 @@ type Props = {
   recovery: {
     date: string
     onAdd: (title: string, spoons: number) => Promise<boolean>
+    missions?: RecoveryMissionOption[]
+    onMissionsChange?: (missions: RecoveryMissionOption[]) => void
   }
   recommendInitialTab: 'recovery' | null
 }
 
 export function PlannerFeaturePanels({
-  featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
+  health, featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
   onClose, onTeamAddEvent, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
   onOpenFeature, onOpenCalendar, onSpoonsChange, recovery, recommendInitialTab,
 }: Props) {
@@ -87,7 +92,7 @@ export function PlannerFeaturePanels({
             {featurePanel === 'interview' && <InterviewPage onBack={onClose} />}
             {featurePanel === 'shop' && <ShopPage onBack={onClose} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenCalendar={onOpenCalendar} onSpoonsChange={onSpoonsChange} />}
             {featurePanel === 'showcase' && <ShowcasePage onBack={onClose} />}
-            {featurePanel === 'kokedama' && <KokedamaPage onBack={onClose} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} />}
+            {featurePanel === 'kokedama' && <KokedamaPage health={health} onBack={onClose} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} />}
             {featurePanel === 'settings' && (
               <SettingsPage
                 plannerOptions={isMobile && <SidebarOptions {...sidebarOptions} onDone={onClose} />}
@@ -116,6 +121,8 @@ function RouletteDialog({ onClose, recovery, initialTab }: {
   recovery: {
     date: string
     onAdd: (title: string, spoons: number) => Promise<boolean>
+    missions?: RecoveryMissionOption[]
+    onMissionsChange?: (missions: RecoveryMissionOption[]) => void
   }
   initialTab: 'recovery' | null
 }) {
@@ -153,7 +160,8 @@ function RouletteDialog({ onClose, recovery, initialTab }: {
     >
       <div className="feature-shell-inner">
         <Suspense fallback={<LoadingScreen />}>
-          <RecommendPage date={recovery.date} onAdd={recovery.onAdd} onClose={onClose} initialTab={initialTab} />
+          <RecommendPage date={recovery.date} onAdd={recovery.onAdd} onClose={onClose} initialTab={initialTab}
+            recoveryMissions={recovery.missions} onRecoveryMissionsChange={recovery.onMissionsChange} />
         </Suspense>
         <button ref={closeButton} type="button" className="feature-close" aria-label={tr('닫기')} onClick={onClose}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

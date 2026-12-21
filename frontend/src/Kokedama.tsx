@@ -1,4 +1,5 @@
-import { useId, type ReactNode } from 'react'
+import type { KokedamaHealth } from './kokedamaHealth'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { BESIDE, FURNITURE, GLASSES } from './kokedamaNames'
 import type { AccessoryItem, Flower, KokedamaColor, KokedamaStage } from './types'
 
@@ -146,6 +147,9 @@ const IN_FRONT: [AccessoryItem, (layout: Layout) => ReactNode][] = [
   ['RIBBON', ({ ribbon }) => <g transform={place(ribbon)}><Ribbon /></g>],
 ]
 
+// 숫자는 연속으로 누른 횟수다. 홀짝에 따라 흔들기 시작하는 방향을 바꾼다.
+type Rocking = 'idle' | 'wake' | number
+
 type Props = {
   stage: KokedamaStage
   color: KokedamaColor
@@ -153,7 +157,9 @@ type Props = {
   flower?: Flower
   label: string
   fit?: string
+  health?: KokedamaHealth
   sleeping?: boolean
+  rocking?: Rocking
 }
 
 // 꽃 원본에서 중기 몸 너비는 900, 머리 꼭대기는 (570, 643)이다.
@@ -164,7 +170,64 @@ const flowerPicture = (flower: Flower, side: 'back' | 'front', layout: Layout) =
   return <image href={FLOWERS[`./assets/flowers/${flower.toLowerCase()}-${side}.webp`]} x={-570 * k} y={head - 643 * k} width={1140 * k} height={960 * k} />
 }
 
-function Kokedama({ stage, color, accessories, flower, label, fit, sleeping }: Props) {
+function RockingGroup({ layout, seated, motion, children }: {
+  layout: Layout; seated: boolean; motion: Rocking; children: ReactNode
+}) {
+  const pose = useRef({ angle: 0, hop: 0 })
+  const ref = useRef<SVGGElement>(null)
+  useEffect(() => {
+    const group = ref.current!
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+    // 후기에는 가지가 화면 양쪽에 가까워 기울기를 줄인다.
+    const amplitude = (layout === LAYOUTS.LATE ? 6 : 10) * (seated ? 0.52 : 1)
+    const radius = -layout.face[1]
+    const initial = pose.current
+    const direction = typeof motion === 'number' ? (motion % 2 ? 1 : -1) : 0
+    const height = motion === 'wake' ? 24 : motion === 'idle' ? 0 : 12
+    let frame: number
+    let start: number | undefined
+    function tick(now: number) {
+      start ??= now
+      const t = (now - start) / 1000
+      // 속도 2.65 + 0.22 sin(0.23t)를 적분해 프레임 간격과 무관하게 흔든다.
+      const phase = 2.65 * t + (0.22 / 0.23) * (1 - Math.cos(0.23 * t))
+      const sway = Math.sin(phase) * (0.91 + Math.sin(t * 0.41) * 0.09)
+        + Math.sin(phase * 0.53 + 1.4) * 0.09 + Math.sin(phase * 1.71 + 0.6) * 0.025
+      const blend = Math.exp(-4.5 * t)
+      const idle = amplitude * sway * (direction ? 1 - Math.exp(-1.8 * t) : 1)
+      const nudge = amplitude * direction * Math.sin(11 * t) * Math.exp(-1.7 * t)
+      const angle = motion === 'wake' ? 0
+        : initial.angle * blend + idle * (1 - blend) + nudge
+      const radians = angle * Math.PI / 180
+      // 기울어진 쪽 발이 선반에 닿도록 몸을 들어 올린다.
+      const roll = radius * 0.5 * Math.sin(radians)
+      const lift = seated ? 0 : Math.abs(roll) - radius * (1 - Math.cos(radians))
+      const progress = Math.min(t / 0.42, 1)
+      const hop = (1 - progress) * (initial.hop + 4 * progress * height * (seated ? 0.35 : 1))
+      pose.current = { angle, hop }
+      group.setAttribute('transform', `translate(${roll} ${-lift - hop}) rotate(${angle} 0 ${-radius})`)
+      if (motion !== 'wake' || progress < 1) frame = window.requestAnimationFrame(tick)
+    }
+    function syncMotion() {
+      if (reduced.matches) {
+        window.cancelAnimationFrame(frame)
+        group.removeAttribute('transform')
+      } else {
+        start = undefined
+        frame = window.requestAnimationFrame(tick)
+      }
+    }
+    syncMotion()
+    reduced.addEventListener('change', syncMotion)
+    return () => {
+      reduced.removeEventListener('change', syncMotion)
+      window.cancelAnimationFrame(frame)
+    }
+  }, [layout, seated, motion])
+  return <g ref={ref}>{children}</g>
+}
+
+function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, rocking, health }: Props) {
   const layout = LAYOUTS[stage]
   const handId = useId()
   const bodyId = useId()
@@ -187,21 +250,51 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping }: P
   const shadow = base === undefined ? layout.shadow : 95 * baseSize
   // 창가에서는 그림 하단이 선반에 닿아야 한다.
   const below = fit ? 20 : 46
+  const tint = useId()
+  const patches = useId()
+  const weeklyColor = health?.tone === 'stressed' ? 'purple' : 'green'
+  const weeklyPicture = sleeping ? picture.href : PICTURES[`./assets/kokedama/${stage.toLowerCase()}-${weeklyColor}.webp`]
+  const filter = sleeping
+    ? { dry: undefined, balanced: 'hue-rotate(65deg)', stressed: 'hue-rotate(235deg)' }[health?.tone ?? 'dry']
+    : health?.tone === 'dry' ? 'sepia(1) saturate(1.8) brightness(.78)' : undefined
+  // 윗부분에는 직접 고른 색을 남기고, 장식에는 주간 색을 입히지 않는다.
+  const moss = health ? (
+    <g data-health={health.tone}>
+      <image {...picture} />
+      <image {...picture} href={weeklyPicture} mask={`url(#${tint})`} style={{ filter }} />
+      {health.wilted && <image {...picture} clipPath={`url(#${patches})`} style={{ filter: 'grayscale(1) brightness(.73)' }} />}
+    </g>
+  ) : <image {...picture} />
   const character = (
     <>
+      {health && <defs>
+        <linearGradient id={`${tint}-fade`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="white" stopOpacity="0" />
+          <stop offset=".32" stopColor="white" />
+        </linearGradient>
+        <mask id={tint} maskUnits="userSpaceOnUse" x={picture.x} y={layout.head} width={layout.width} height={-layout.head + 10}>
+          <rect x={picture.x} y={layout.head} width={layout.width} height={-layout.head + 10} fill={`url(#${tint}-fade)`} />
+        </mask>
+        <clipPath id={patches} transform={`scale(${-layout.head / 100})`}>
+          <circle cx="-27" cy="-78" r="12" />
+          <circle cx="-9" cy="-88" r="5" />
+          <circle cx="30" cy="-24" r="10" />
+          <circle cx="44" cy="-34" r="5" />
+        </clipPath>
+      </defs>}
       {flower ? (
         <>
           {flowerPicture(flower, 'back', layout)}
           <clipPath id={bodyId}><path d={layout.body} /></clipPath>
-          <image {...picture} clipPath={`url(#${bodyId})`} />
+          <g clipPath={`url(#${bodyId})`}>{moss}</g>
           {flowerPicture(flower, 'front', layout)}
         </>
-      ) : <image {...picture} />}
+      ) : moss}
       {layout.hand && accessories.includes('LIGHTS') && (
         <>
           {layout.lights.filter((rope) => rope.behindHand).map((rope, i) => <Lights key={i} rope={rope} scale={layout.bulb} />)}
           <clipPath id={handId}><path d={layout.hand} /></clipPath>
-          <image {...picture} clipPath={`url(#${handId})`} />
+          <g clipPath={`url(#${handId})`}>{moss}</g>
         </>
       )}
       {IN_FRONT.filter(([item]) => accessories.includes(item)).map(([item, draw]) => <g key={item}>{draw(layout)}</g>)}
@@ -213,7 +306,9 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping }: P
       <g transform={`scale(${size})`}>
         <ellipse cy="-2" rx={shadow} ry={shadow * 0.12} fill="#4c5a3c" opacity=".18" />
         {base && <g transform={`scale(${baseSize})`}><Goods item={base} side={pot ? '-back' : ''} /></g>}
-        <g transform={`translate(0 ${-lift})`}>{character}</g>
+        <g transform={`translate(0 ${-lift})`}>
+          {rocking !== undefined ? <RockingGroup layout={layout} seated={pot} motion={rocking}>{character}</RockingGroup> : character}
+        </g>
         {pot && <g transform={`scale(${baseSize})`}><Goods item={base} side="-front" /></g>}
       </g>
       {/* 상점에서 교체하는 마지막 옆 장식이 항상 오른쪽에 오도록 한다. */}

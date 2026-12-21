@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.planner.calendar.ScheduleRepository;
 import com.planner.common.RuleException;
 import com.planner.user.UserRepository;
 
@@ -18,17 +19,19 @@ public class SpoonService {
 
     private final SpoonEntryRepository entryRepository;
     private final UserRepository userRepository;
+    private final ScheduleRepository schedules;
     private final Clock clock;
     // 기록 없이 잔액에만 더해 받는 한도에 세지 않는다.
     private final int startingSpoons;
     // 예: 2026-12. 비우면 매달 준다.
     private final String startingMonth;
 
-    public SpoonService(SpoonEntryRepository entryRepository, UserRepository userRepository, Clock clock,
+    public SpoonService(SpoonEntryRepository entryRepository, UserRepository userRepository, ScheduleRepository schedules, Clock clock,
             @Value("${planner.spoons.starting:50}") int startingSpoons,
             @Value("${planner.spoons.starting-month:}") String startingMonth) {
         this.entryRepository = entryRepository;
         this.userRepository = userRepository;
+        this.schedules = schedules;
         this.clock = clock;
         this.startingSpoons = startingSpoons;
         this.startingMonth = startingMonth.strip();
@@ -39,16 +42,20 @@ public class SpoonService {
         return starting + entryRepository.balance(userId, month);
     }
 
-    public record Status(long balance, long earnedThisWeek, int weeklyLimit, long earnedThisMonth, int monthlyLimit) {
+    public record Status(long balance, long earnedThisWeek, int weeklyLimit, long earnedThisMonth, int monthlyLimit,
+            boolean hasWeeklySetback) {
     }
 
     @Transactional(readOnly = true)
     public Status status(Long userId) {
-        LocalDate today = LocalDate.now(clock);
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate today = now.toLocalDate();
+        LocalDate monday = SpoonPolicy.weekStart(today);
         String month = SpoonPolicy.monthKey(today);
         return new Status(balance(userId, month),
-                entryRepository.earnedInWeek(userId, SpoonPolicy.weekStart(today)), SpoonPolicy.WEEKLY_LIMIT,
-                entryRepository.earnedInMonth(userId, month), SpoonPolicy.MONTHLY_LIMIT);
+                entryRepository.earnedInWeek(userId, monday), SpoonPolicy.WEEKLY_LIMIT,
+                entryRepository.earnedInMonth(userId, month), SpoonPolicy.MONTHLY_LIMIT,
+                schedules.countWeeklySetbacks(userId, monday, monday.plusWeeks(1), today, now.toLocalTime()) > 0);
     }
 
     @Transactional(readOnly = true)

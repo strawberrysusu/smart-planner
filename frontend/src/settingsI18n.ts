@@ -16,6 +16,7 @@ export type SettingsText = {
   accountGroup: string
   accountTitle: string
   accountHint: string
+  accountLead: string
   learningGroup: string
   interview: string
   vocabulary: string
@@ -67,7 +68,8 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     lead: '달력과 화면을 내게 맞게 조정해요.',
     accountGroup: '계정',
     accountTitle: '계정 및 달력 설정',
-    accountHint: '프로필, 비밀번호, 알림, 라벨 관리',
+    accountHint: '프로필, 비밀번호, Google 연결, 알림, 라벨 관리',
+    accountLead: '프로필, 비밀번호, Google 연결, 알림, 라벨을 관리해요.',
     learningGroup: '학습',
     interview: '면접 연습',
     vocabulary: '일본어 단어 학습',
@@ -117,7 +119,8 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     lead: 'Adjust your calendar and display.',
     accountGroup: 'Account',
     accountTitle: 'Account & Calendar',
-    accountHint: 'Profile, password, notifications, labels',
+    accountHint: 'Profile, password, Google link, notifications, labels',
+    accountLead: 'Manage your profile, password, Google link, notifications, and labels.',
     learningGroup: 'Learning',
     interview: 'Interview practice',
     vocabulary: 'Japanese vocabulary',
@@ -167,7 +170,8 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     lead: 'カレンダーと画面を自分に合わせます。',
     accountGroup: 'アカウント',
     accountTitle: 'アカウントとカレンダー設定',
-    accountHint: 'プロフィール、パスワード、通知、ラベル管理',
+    accountHint: 'プロフィール、パスワード、Google連携、通知、ラベル管理',
+    accountLead: 'プロフィール、パスワード、Google連携、通知、ラベルを管理します。',
     learningGroup: '学習',
     interview: '面接練習',
     vocabulary: '日本語単語学習',

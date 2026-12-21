@@ -20,6 +20,19 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.LockModeType;
 
 public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
+    // 휴지통에 있는 미완료 일정도 포함하므로 Schedule의 SQLRestriction을 적용하지 않는다.
+    @Query(value = """
+            select count(*) from schedules
+             where user_id = :userId and completed_at is null
+               and coalesce(end_date, schedule_date) >= :monday
+               and coalesce(end_date, schedule_date) < :nextMonday
+               and (deleted_at is not null or coalesce(end_date, schedule_date) < :today
+                    or (coalesce(end_date, schedule_date) = :today and end_time <= :time
+                        and (all_day = false or start_time <> '00:00:00' or end_time <> '23:59:00')))
+            """, nativeQuery = true)
+    long countWeeklySetbacks(@Param("userId") Long userId, @Param("monday") LocalDate monday,
+            @Param("nextMonday") LocalDate nextMonday, @Param("today") LocalDate today, @Param("time") LocalTime time);
+
     @Query(value = "select schedule_id from repeat_slots where schedule_id in (:ids)", nativeQuery = true)
     List<Long> findRecurringScheduleIds(@Param("ids") List<Long> ids);
 
