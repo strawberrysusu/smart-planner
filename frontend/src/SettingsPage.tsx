@@ -300,23 +300,26 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false
   }
 
   return (
-    <>
+    <div className="settings-account">
       {!embedded && (
-        <div className="page-head">
-          <div className="page-head-stack">
-            <BackLink onClick={onBack} label={t.backLabel} autoFocus />
-            <h1>{t.accountTitle}</h1>
-          </div>
-        </div>
+        <header className="settings-hero">
+          <BackLink onClick={onBack} label={t.backLabel} autoFocus />
+          <p className="settings-eyebrow">{t.accountGroup}</p>
+          <h1>{t.accountTitle}</h1>
+          <p className="settings-lead">{t.accountLead}</p>
+        </header>
       )}
-
 
       {loadError !== '' && (
         <p className="error" role="alert">
           {loadError}
         </p>
       )}
-      {data === null && loadError === '' && <p className="sub">{tr('불러오는 중...')}</p>}
+      {data === null && loadError === '' && (
+        <p className="settings-loading" role="status">
+          {tr('불러오는 중...')}
+        </p>
+      )}
 
       {data !== null && (
         <div className="settings">
@@ -341,7 +344,7 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, embedded = false
           />
         </div>
       )}
-    </>
+    </div>
   )
 }
 

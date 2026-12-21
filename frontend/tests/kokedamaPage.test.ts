@@ -140,3 +140,102 @@ test('이번 달에 물을 한 번도 주지 않았으면 잠든 갈색 이끼�
   assert.match(home.textContent, /잠자는 중/)
   assert.match(doc.body.textContent, /물을 주면 이끼풀이 깨어나요/)
 })
+
+test('상단 팝업에서 이끼풀과 장식만 흔들고 동작 줄이기나 닫기에 맞춰 멈춘다', async t => {
+  const { default: Popup } = await vite.ssrLoadModule('/src/SpoonPopupKokedama.tsx')
+  const view: KokedamaView = {
+    month: '2026-12', stage: 'LATE', waterUsed: 3, waterLeft: 0, color: 'GREEN',
+    ownedColors: ['GREEN'], nutrientLeft: 0, accessories: [
+      { item: 'BELL', attached: true }, { item: 'TEACUP', attached: true },
+    ],
+  }
+  t.mock.method(globalThis, 'fetch', async () => Response.json(view))
+  const motion = win.matchMedia('(prefers-reduced-motion: reduce)')
+  t.mock.method(win, 'matchMedia', () => motion)
+  let next: ((now: number) => void) | undefined
+  t.mock.method(win, 'requestAnimationFrame', (callback: ((now: number) => void)) => { next = callback; return 1 })
+  t.mock.method(win, 'cancelAnimationFrame', () => { next = undefined })
+  function advance(now: number) {
+    assert.ok(next)
+    const callback = next
+    next = undefined
+    callback(now)
+  }
+  const open = () => act(async () => root.render(createElement(Popup, { onOpen() {}, onOpenRewardSettings() {} })))
+  await open()
+  const figure = doc.querySelector('.spoon-popup-kokedama svg[role="img"]')!
+  const body = figure.querySelector('image[href*="late-green"]')!.parentElement!
+  assert.ok(body.children.length > 1)
+  assert.equal(body.querySelector('image[href*="teacup"]'), null)
+  assert.ok(figure.querySelector('image[href*="teacup"]'))
+  advance(0)
+  advance(600)
+  assert.match(body.getAttribute('transform')!, /rotate\([1-4]\./)
+  advance(1700)
+  assert.match(body.getAttribute('transform')!, /rotate\(-/)
+  const reduce = (value: boolean) => {
+    Object.defineProperty(motion, 'matches', { configurable: true, value })
+    motion.dispatchEvent(new win.Event('change'))
+  }
+  reduce(true)
+  assert.equal(body.hasAttribute('transform'), false)
+  assert.equal(next, undefined)
+  reduce(false)
+  assert.ok(next)
+  await act(async () => root.render(null))
+  assert.equal(next, undefined)
+  view.waterUsed = 0
+  view.stage = 'EARLY'
+  view.accessories = []
+  await open()
+  assert.ok(doc.querySelector('.spoon-popup-kokedama image[href*="resting"]'))
+  assert.equal(next, undefined)
+  const tap = doc.querySelector<HTMLButtonElement>('.spoon-popup-kokedama figure button')!
+  assert.equal(tap.textContent?.trim(), '눌러서 깨우기')
+  await act(async () => tap.click())
+  const awake = doc.querySelector('.spoon-popup-kokedama image[href*="early-green"]')!.parentElement!
+  assert.match(tap.textContent, /눌러서 흔들기/)
+  advance(2000)
+  advance(2210)
+  assert.match(awake.getAttribute('transform')!, /translate\(0 -24\)/)
+  advance(2500)
+  await act(async () => tap.click())
+  advance(2600)
+  advance(2740)
+  assert.match(awake.getAttribute('transform')!, /rotate\([7-9]/)
+  await act(async () => tap.click())
+  advance(2800)
+  advance(2950)
+  assert.match(awake.getAttribute('transform')!, /rotate\(-/)
+  reduce(true)
+  await act(async () => tap.click())
+  assert.equal(next, undefined)
+  assert.equal(awake.hasAttribute('transform'), false)
+  await act(async () => root.render(null))
+  await open()
+  assert.ok(doc.querySelector('.spoon-popup-kokedama image[href*="resting"]'))
+  await act(async () => root.render(null))
+})
+
+test('주간 이슬과 놓친 계획은 구입한 색과 장식을 유지한 채 몸에만 표시한다', async () => {
+  const { weeklyHealth } = await vite.ssrLoadModule('/src/kokedamaHealth.ts')
+  const { default: Moss } = await vite.ssrLoadModule('/src/Kokedama.tsx')
+  const status = { balance: 0, weeklyLimit: 100, earnedThisWeek: 35 }
+  const health = (earnedThisWeek: number, tasks: unknown[] = []) =>
+    weeklyHealth({ ...status, earnedThisWeek }, tasks, '2026-12-09')
+  assert.deepEqual([0, 34, 35, 75, 76, 100].map(n => health(n).tone),
+    ['dry', 'dry', 'balanced', 'balanced', 'stressed', 'stressed'])
+  assert.equal(health(35, [{ dueDate: '2026-12-06' }, { dueDate: '2026-12-07', completed: true }, { dueDate: '2026-12-09' }]).wilted, false)
+  assert.equal(health(35, [{ dueDate: '2026-12-07', archiveReason: 'overdue' }]).wilted, true)
+  const wilted = weeklyHealth({ ...status, hasWeeklySetback: true }, [], '2026-12-09')
+  await act(async () => root.render(createElement(Moss, {
+    stage: 'LATE', color: 'PINK', accessories: ['TEACUP'], flower: 'ROSE', label: '', health: wilted,
+  })))
+  const body = doc.querySelector('[data-health="balanced"]')!
+  assert.ok(body.querySelector('image[href*="late-pink"]'))
+  assert.ok(body.querySelector('image[href*="late-green"][mask]'))
+  assert.ok(body.querySelector('image[clip-path]'))
+  assert.equal(body.querySelector('image[href*="teacup"], image[href*="rose"]'), null)
+  assert.ok(doc.querySelector('image[href*="teacup"]'))
+  await act(async () => root.render(null))
+})

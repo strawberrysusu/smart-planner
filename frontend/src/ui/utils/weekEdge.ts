@@ -6,14 +6,32 @@ export function weekEdge(week: string[], month: string) {
   return dates.length ? { month: dates[0].slice(0, 7), first: dates[0], last: dates[dates.length - 1] } : null
 }
 
-export function displayEdge(week: string[] | null, month: string, westOfSeoul: boolean) {
-  if (!westOfSeoul) return week ? weekEdge(week, month) : null
-  if (week) return weekEdge([...week, addDays(week[week.length - 1], 1)], month)
-  const next = addDays(month + '-01', 31).slice(0, 7) + '-01'
-  return weekEdge([next], month)
+type Edge = NonNullable<ReturnType<typeof weekEdge>>
+
+export function displayEdges(week: string[] | null, month: string, westOfSeoul: boolean): Edge[] {
+  if (!week) {
+    if (!westOfSeoul) return []
+    const next = addDays(month + '-01', 31).slice(0, 7) + '-01'
+    const edge = weekEdge([next], month)
+    return edge ? [edge] : []
+  }
+  const days = westOfSeoul ? [...week, addDays(week[week.length - 1], 1)] : week
+  const outside = days.filter(d => !d.startsWith(month) && d >= '1900-01-01' && d <= '2999-12-31')
+  if (outside.length === 0) return []
+  const grouped = new Map<string, { first: string; last: string }>()
+  for (const date of outside) {
+    const key = date.slice(0, 7)
+    const current = grouped.get(key)
+    if (current) current.last = date
+    else grouped.set(key, { first: date, last: date })
+  }
+  return [...grouped].map(([adjacentMonth, range]) => ({ month: adjacentMonth, ...range }))
 }
 
-type Edge = NonNullable<ReturnType<typeof weekEdge>>
+export function displayEdge(week: string[] | null, month: string, westOfSeoul: boolean) {
+  return displayEdges(week, month, westOfSeoul)[0] ?? null
+}
+
 function lastOccupied(s: TeamSchedule) {
   if (s.endDate && s.endDate > s.date) return s.endTime === '00:00' ? addDays(s.endDate, -1) : s.endDate
   return !s.endDate && s.endTime && s.endTime !== '00:00' && s.endTime < s.startTime ? addDays(s.date, 1) : s.date

@@ -7,6 +7,8 @@ import { showsSnow, type Panel } from './usePlannerNavigation'
 import { useCalendarToday } from './ui/components/useSeoulClock'
 import './Snowfall.css'
 import { GoalsPage, InterviewPage, KokedamaPage, RecommendPage, SettingsPage, ShopPage, ShowcasePage, TeamPage } from './plannerLazy'
+import type { KokedamaHealth } from './kokedamaHealth'
+import type { RecoveryMissionOption } from './recoveryMissions'
 import type { SpoonStatus } from './types'
 import type { SidebarOptionsData } from './PlannerSidebar'
 import { LoadingScreen } from './ui/components/LoadingScreen'
@@ -26,6 +28,7 @@ export function Snowfall() {
 }
 
 type Props = {
+  health?: KokedamaHealth
   featurePanel: FeaturePanel
   panel: Panel | null
   me: User
@@ -39,20 +42,27 @@ type Props = {
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
   onLogout: () => void
   vocaUrl: string
-  onOpenFeature: (panel: 'kokedama' | 'shop') => void
-  onOpenCalendar: () => void
-  onSpoonsChange: (spoons: SpoonStatus) => void
+  onOpenFeature: (panel: 'kokedama' | 'shop') => void // 상점과 이끼풀 화면이 서로를 열 때
+  onOpenCalendar: () => void // 상점의 캘린더 아이콘
+  onSpoonsChange: (spoons: SpoonStatus) => void // 상점에서 스푼을 쓰면 달력 옆 스푼 현황도 바꿔요
+  recovery: {
+    date: string
+    onAdd: (title: string, spoons: number) => Promise<boolean>
+    missions?: RecoveryMissionOption[]
+    onMissionsChange?: (missions: RecoveryMissionOption[]) => void
+  }
+  recommendInitialTab: 'recovery' | null
 }
 
 export function PlannerFeaturePanels({
-  featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
+  health, featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
   onClose, onTeamAddEvent, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
-  onOpenFeature, onOpenCalendar, onSpoonsChange,
+  onOpenFeature, onOpenCalendar, onSpoonsChange, recovery, recommendInitialTab,
 }: Props) {
   if (featurePanel === 'recommend') {
     return (
       <ErrorBoundary scope="recommend" resetKey={featurePanel} overlay>
-        <RouletteDialog onClose={onClose} />
+        <RouletteDialog onClose={onClose} recovery={recovery} initialTab={recommendInitialTab} />
       </ErrorBoundary>
     )
   }
@@ -82,7 +92,7 @@ export function PlannerFeaturePanels({
             {featurePanel === 'interview' && <InterviewPage onBack={onClose} />}
             {featurePanel === 'shop' && <ShopPage onBack={onClose} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenCalendar={onOpenCalendar} onSpoonsChange={onSpoonsChange} />}
             {featurePanel === 'showcase' && <ShowcasePage onBack={onClose} />}
-            {featurePanel === 'kokedama' && <KokedamaPage onBack={onClose} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} />}
+            {featurePanel === 'kokedama' && <KokedamaPage health={health} onBack={onClose} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} />}
             {featurePanel === 'settings' && (
               <SettingsPage
                 plannerOptions={isMobile && <SidebarOptions {...sidebarOptions} onDone={onClose} />}
@@ -106,7 +116,16 @@ export function PlannerFeaturePanels({
   )
 }
 
-function RouletteDialog({ onClose }: { onClose: () => void }) {
+function RouletteDialog({ onClose, recovery, initialTab }: {
+  onClose: () => void
+  recovery: {
+    date: string
+    onAdd: (title: string, spoons: number) => Promise<boolean>
+    missions?: RecoveryMissionOption[]
+    onMissionsChange?: (missions: RecoveryMissionOption[]) => void
+  }
+  initialTab: 'recovery' | null
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
 
@@ -141,7 +160,8 @@ function RouletteDialog({ onClose }: { onClose: () => void }) {
     >
       <div className="feature-shell-inner">
         <Suspense fallback={<LoadingScreen />}>
-          <RecommendPage />
+          <RecommendPage date={recovery.date} onAdd={recovery.onAdd} onClose={onClose} initialTab={initialTab}
+            recoveryMissions={recovery.missions} onRecoveryMissionsChange={recovery.onMissionsChange} />
         </Suspense>
         <button ref={closeButton} type="button" className="feature-close" aria-label={tr('닫기')} onClick={onClose}>
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

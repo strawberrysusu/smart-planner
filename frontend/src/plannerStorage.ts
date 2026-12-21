@@ -2,6 +2,7 @@ import { createContext } from 'react'
 import type { TaskItem, TaskList } from './ui/types/calendar.ts'
 import { SEED_TASK_LISTS, seedTasks } from './ui/data/seedTasks.ts'
 import { ownedTaskCopy, retireTaskCache, sameTasks, unsupportedDueYear, type OldTaskCopy } from './ui/data/serverTasks.ts'
+import type { RecoveryMissionOption } from './recoveryMissions.ts'
 import { tr } from './i18n.ts'
 
 export type Recall = Readonly<Record<number, 1 | 2>>
@@ -17,6 +18,7 @@ export type LocalPlanner = {
   interviewRecall?: Recall
   tasks: TaskItem[]
   taskLists: TaskList[]
+  recoveryMissions?: RecoveryMissionOption[]
   seenTaskDeadlines?: string[]
   recentLabelIds?: string[]
   pendingTaskUpload?: boolean

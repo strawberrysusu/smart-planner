@@ -14,6 +14,6 @@
 }
 @media (width < 48rem) { .snowfall svg:nth-child(n+13) { display: none; } }
 @media (prefers-reduced-motion: reduce) { .snowfall { display: none; } }
-.snowfall + .feature-shell-inner > :is(.settings-menu, .goals) {
+.snowfall + .feature-shell-inner > :is(.settings-menu, .settings-account, .goals) {
   background-color: light-dark(var(--color-light-surface-container-low), var(--color-dark-surface));
 }

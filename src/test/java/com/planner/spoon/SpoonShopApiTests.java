@@ -26,7 +26,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -60,6 +62,8 @@ class SpoonShopApiTests {
     private SpoonShopService shop;
     @Autowired
     private UserRepository users;
+    @Autowired
+    private JdbcTemplate db;
 
     private MockHttpSession session;
     private Long userId;
@@ -102,6 +106,31 @@ class SpoonShopApiTests {
         assertThat((List<Integer>) JsonPath.<List<Integer>>read(json, "$.products[*].price"))
                 .startsWith(12, 20, 25, 30, 30, 40, 40, 50, 50).hasSize(SpoonShopItem.values().length);
         assertThat(owned(json, "WATER")).isZero();
+        assertThat(shop.shop(userId).products()).filteredOn(product -> product.item().accessory())
+                .extracting(SpoonShopService.Product::price).containsOnly(30, 40, 50);
+    }
+
+    @Test
+    @Transactional
+    void catalogPriceAppliesToNewPurchasesOnly() {
+        spoons.earn(userId, 50, "reward");
+        assertThat(shop.buy(userId, SpoonShopItem.WATER, "first").spoons().balance()).isEqualTo(38);
+        db.update("update spoon_products set price = 15 where item = 'WATER'");
+        var retry = shop.buy(userId, SpoonShopItem.WATER, "first");
+        assertThat(retry.products().get(0).price()).isEqualTo(15);
+        assertThat(retry.products().get(0).owned()).isOne();
+        assertThat(retry.spoons().balance()).isEqualTo(38);
+        assertThat(shop.buy(userId, SpoonShopItem.WATER, "second").spoons().balance()).isEqualTo(23);
+    }
+
+    @Test
+    @Transactional
+    void missingProductCannotBeBought() throws Exception {
+        spoons.earn(userId, 50, "reward");
+        db.update("delete from spoon_products where item = 'WATER'");
+        assertThat(shop.shop(userId).products()).noneMatch(product -> product.item() == SpoonShopItem.WATER);
+        buy("WATER", "missing", 409);
+        assertThat(spoons.status(userId).balance()).isEqualTo(50);
     }
 
     @Test

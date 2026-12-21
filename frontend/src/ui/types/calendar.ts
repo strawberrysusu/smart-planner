@@ -18,7 +18,7 @@ export type ColorLabelKey =
   | 'holiday-red'
   | (string & {});
 
-export type ViewMode = 'schedule' | 'day' | '2day' | '3day' | 'week' | 'month';
+export type ViewMode = 'schedule' | 'day' | '2day' | '3day' | 'days' | 'week' | 'month';
 
 export interface CalendarEvent {
   id: string;

@@ -52,7 +52,7 @@
   border-radius: 8px;
 }
 
-:where(.card, .survey, .feature-shell) label {
+:where(.card, .survey, .feature-shell, .settings-account) label {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -431,7 +431,7 @@ a.menu-item {
 
 
 .feature-shell:has(.settings-menu),
-.feature-shell:has(.settings) {
+.feature-shell:has(.settings-account) {
   background: var(--color-light-surface-container-low);
   color: var(--color-light-on-surface);
 }
@@ -442,6 +442,14 @@ a.menu-item {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.settings-account {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .settings-hero {
@@ -468,7 +476,8 @@ a.menu-item {
   color: var(--color-light-primary);
 }
 
-.settings-menu h1 {
+.settings-menu h1,
+.settings-account h1 {
   margin: 2px 0 0;
   font-family: 'Alata', 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-size: clamp(28px, 4vw, 32px);
@@ -555,12 +564,12 @@ a.menu-item {
 }
 
 @media (width < 48rem) {
-  .settings-menu :is(.settings-eyebrow, .text-label-sm, .text-mono-sm, .text-body-sm) {
+  :is(.settings-menu, .settings-account) :is(.settings-eyebrow, .text-label-sm, .text-mono-sm, .text-body-sm) {
     font-size: 0.875rem;
     line-height: 1.25rem;
   }
 
-  .settings-menu :is(.back-link, .settings-lead, .text-body-md, .text-label-md, .text-label-lg, .settings-select),
+  :is(.settings-menu, .settings-account) :is(.back-link, .settings-lead, .text-body-md, .text-label-md, .text-label-lg, .settings-select),
   .settings-menu .planner-options :is(button, .planner-switch-row) .text-body-sm {
     font-size: 1rem;
     line-height: 1.5rem;
@@ -624,7 +633,7 @@ a.menu-item {
 }
 
 .dark .feature-shell:has(.settings-menu),
-.dark .feature-shell:has(.settings) {
+.dark .feature-shell:has(.settings-account) {
   background: var(--color-dark-surface);
   color: var(--color-dark-on-surface);
 }
@@ -633,7 +642,8 @@ a.menu-item {
   color: var(--color-dark-primary);
 }
 
-.dark .settings-menu h1 {
+.dark .settings-menu h1,
+.dark .settings-account h1 {
   color: var(--color-dark-on-surface);
 }
 
@@ -652,27 +662,181 @@ a.menu-item {
 }
 
 .settings {
+  width: 100%;
   max-width: 760px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-.settings .panel {
-  gap: 14px;
+.settings-account .settings .panel {
+  gap: 16px;
+  padding: 20px;
+  background: var(--color-light-surface-container-lowest);
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 16px;
+}
+
+.settings-account .settings .panel h2 {
+  margin: 0;
+  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.375rem;
+  letter-spacing: 0;
+  color: var(--color-light-on-surface);
+}
+
+.settings-account .settings label {
+  font-weight: 500;
+}
+
+.settings-account .settings .check {
+  font-weight: 400;
+}
+
+.settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea) {
+  min-height: 48px;
+  padding: 0 14px;
+  color: var(--color-light-on-surface);
+  background: var(--color-light-surface-container-lowest);
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 12px;
+  color-scheme: light;
+  transition: border-color 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out;
+}
+
+.settings-account .settings textarea {
+  padding: 10px 14px;
+}
+
+.settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select):hover:not(:disabled) {
+  border-color: var(--color-light-outline);
+}
+
+.settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):focus-visible {
+  outline: none;
+  border-color: var(--color-light-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-light-primary) 18%, transparent);
+}
+
+.settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):disabled {
+  opacity: 0.6;
+}
+
+.settings-account .settings .btn-primary {
+  min-height: 48px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--color-light-on-ink);
+  background: var(--color-light-ink);
+  border-radius: 9999px;
+  transition: background-color 150ms ease-out;
+}
+
+.settings-account .settings .panel > .btn-primary {
+  width: 100%;
+}
+
+.settings-account .settings .btn-primary:hover {
+  background: var(--color-light-ink-hover);
+}
+
+.settings-account .settings .btn-secondary,
+.settings-account .settings .icon-button {
+  color: var(--color-light-on-surface);
+  background: var(--color-light-surface-container-lowest);
+  border-color: var(--color-light-outline-variant);
+}
+
+.settings-account .settings .btn-secondary {
+  border-radius: 9999px;
+}
+
+.settings-account .settings .segmented {
+  gap: 10px;
+}
+
+.settings-account .settings .segmented .segment {
+  min-height: 48px;
+  color: var(--color-light-on-surface);
+  background: var(--color-light-surface-container-lowest);
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 9999px;
+}
+
+.settings-account .settings .segmented .segment.on {
+  font-weight: 600;
+  color: var(--color-light-on-primary-soft);
+  background: var(--color-light-primary-soft);
+  border-color: var(--color-light-primary);
+}
+
+.settings-account .settings .panel .choice {
+  background: var(--color-light-surface-container-low);
+  border: 1px solid var(--color-light-outline-variant);
+  border-radius: 12px;
+}
+
+.settings-account .settings .panel .choice.on {
+  background: var(--color-light-primary-soft);
+  border-color: var(--color-light-primary);
+}
+
+.settings-account .settings .label-list > li {
+  border-color: var(--color-light-outline-variant);
+}
+
+.settings-account .settings .color-choice {
+  color: var(--color-light-on-surface);
+  background: var(--color-light-surface-container-lowest);
+  border-color: var(--color-light-outline-variant);
+}
+
+.settings-account .settings .color-choice.on {
+  border-color: var(--color-light-primary);
+  box-shadow: inset 0 0 0 1px var(--color-light-primary);
+}
+
+.settings-account .settings .google-button-host {
+  justify-content: center;
+}
+
+.settings-loading,
+.settings-account > .error {
+  margin: 0;
+  padding: 16px 20px;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  border-radius: 16px;
+}
+
+.settings-loading {
+  color: var(--color-light-on-surface-variant);
+  background: var(--color-light-surface-container-lowest);
   border: 1px solid var(--color-light-outline-variant);
 }
 
-.settings .panel h2 {
-  font-family: 'Alata', 'Instrument Sans', var(--font-east), system-ui, sans-serif;
-  font-weight: 400;
-  letter-spacing: -0.01em;
+.settings-account > .error {
+  color: var(--color-light-on-error-container);
+  background: var(--color-light-error-container);
+  border: 1px solid color-mix(in srgb, var(--color-light-error) 30%, transparent);
 }
 
 .dark .goals .panel,
-.dark :is(.settings, .interview) .panel {
+.dark .interview .panel {
   background: var(--color-dark-surface-container);
   border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings-account .settings .panel {
+  background: var(--color-dark-surface-container-low);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings-account .settings .panel h2 {
+  color: var(--color-dark-on-surface);
 }
 
 .dark .settings label,
@@ -687,7 +851,33 @@ a.menu-item {
   color: var(--color-dark-on-surface);
 }
 
-.dark .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea) {
+.dark .settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea) {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+  color-scheme: dark;
+}
+
+.dark .settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select):hover:not(:disabled) {
+  border-color: var(--color-dark-outline);
+}
+
+.dark .settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):focus-visible {
+  border-color: var(--color-dark-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-dark-primary) 24%, transparent);
+}
+
+.dark .settings-account .settings .btn-primary {
+  color: var(--color-dark-on-ink);
+  background: var(--color-dark-ink);
+}
+
+.dark .settings-account .settings .btn-primary:hover {
+  background: var(--color-dark-ink-hover);
+}
+
+.dark .settings-account .settings .btn-secondary,
+.dark .settings-account .settings .icon-button {
   color: var(--color-dark-on-surface);
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
@@ -698,23 +888,55 @@ a.menu-item {
   background: var(--color-dark-surface-container-high);
 }
 
-.dark :is(.settings, .interview) .segmented .segment {
+.dark .settings-account .settings .segmented .segment,
+.dark .interview .segmented .segment {
   color: var(--color-dark-on-surface);
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark :is(.settings, .interview) .segmented .segment.on {
+.dark .settings-account .settings .segmented .segment.on,
+.dark .interview .segmented .segment.on {
+  color: var(--color-dark-on-primary-soft);
   background: var(--color-dark-primary-soft);
   border-color: var(--color-dark-primary);
 }
 
-.dark .settings .choice {
+.dark .settings-account .settings .panel .choice {
   background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings .choice.on {
+.dark .settings-account .settings .panel .choice.on {
   background: var(--color-dark-primary-soft);
+  border-color: var(--color-dark-primary);
+}
+
+.dark .settings-account .settings .label-list > li {
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings-account .settings .color-choice {
+  color: var(--color-dark-on-surface);
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings-account .settings .color-choice.on {
+  border-color: var(--color-dark-primary);
+  box-shadow: inset 0 0 0 1px var(--color-dark-primary);
+}
+
+.dark .settings-loading {
+  color: var(--color-dark-on-surface-variant);
+  background: var(--color-dark-surface-container-low);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark .settings-account > .error {
+  color: var(--color-dark-on-error-container);
+  background: var(--color-dark-error-container);
+  border-color: color-mix(in srgb, var(--color-dark-error) 35%, transparent);
 }
 
 .dark :is(.settings, .interview) .status {
@@ -723,6 +945,17 @@ a.menu-item {
 
 .dark .settings .tag.inline {
   color: var(--color-dark-on-surface);
+}
+
+@media (width < 48rem) {
+  .settings-account .settings .panel {
+    padding: 16px;
+  }
+
+  .settings-account .settings .sub.small {
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
 }
 
 .page-head-stack {

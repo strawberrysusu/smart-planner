@@ -1,12 +1,14 @@
 // 성장 단계와 잔여 수량은 서버 응답을 기준으로 표시한다.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
+import { healthLabel, type KokedamaHealth } from './kokedamaHealth'
 import HelpTip from './HelpTip'
 import Kokedama, { AccessoryPicture, RestingKokedama } from './Kokedama'
 import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STAGE_NAMES, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
 import MossScene from './MossScene'
 import { CalendarPicture, ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
 import BackLink from './ui/components/BackLink'
+import { PIC } from './ui/components/picturePalette'
 import { tr } from './i18n'
 import type { KokedamaColor, KokedamaStage, KokedamaView, ShelvedKokedama } from './types'
 import './KokedamaPage.css'
@@ -22,20 +24,21 @@ type Kind = (typeof KINDS)[number]['id']
 
 const COLOR_ICON = (
   <svg viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="8" cy="8" r="5.5" fill="#7cb05f" />
-    <circle cx="16.5" cy="10" r="5" fill="#ec92b1" />
-    <circle cx="11" cy="17" r="5" fill="#f4ba48" />
+    <circle cx="8" cy="8" r="5.5" fill={PIC.green} />
+    <circle cx="16.5" cy="10" r="5" fill={PIC.redLight} />
+    <circle cx="11" cy="17" r="5" fill={PIC.amberLight} />
   </svg>
 )
 
 const CHECK = (
   <svg className="kokedama-check" viewBox="0 0 24 24" aria-hidden="true">
-    <circle cx="12" cy="12" r="12" fill="#6f9f45" />
-    <path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="12" cy="12" r="12" fill={PIC.green} />
+    <path d="M6.5 12.5l3.5 3.5 7.5-8" fill="none" stroke={PIC.paper} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
 
 type Props = {
+  health?: KokedamaHealth
   onBack: () => void
   onOpenShop: () => void
   onOpenCalendar?: () => void
@@ -78,7 +81,7 @@ const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === '
   ? <RestingKokedama label={shelvedText(past)} />
   : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} flower={past.flower ?? undefined} label={shelvedText(past)} />
 
-function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
+function KokedamaPage({ health, onBack, onOpenShop, onOpenCalendar }: Props) {
   const [view, setView] = useState<KokedamaView | null>(null)
   const [shelf, setShelf] = useState<ShelvedKokedama[] | null>(null)
   const [asking, setAsking] = useState<KokedamaColor | null>(null)
@@ -172,6 +175,7 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
             <figure className="kokedama-stage">
               <MossScene>
                 <Kokedama
+                  health={health}
                   stage={view.stage}
                   color={view.color}
                   accessories={attached}
@@ -186,6 +190,12 @@ function KokedamaPage({ onBack, onOpenShop, onOpenCalendar }: Props) {
               </figcaption>
             </figure>
             <div className="kokedama-water">
+              {health && <div className="flex items-center justify-center gap-1 text-sm">
+                {healthLabel(health)}
+                <HelpTip label={tr('보상 이슬 현황')}>
+                  {tr('이번 주 이슬이 35% 미만이면 갈색, 35~75%면 초록색, 75%를 넘으면 보라색이에요. 취소하거나 놓친 계획은 회색 얼룩으로 나타나요. 이슬과 구매한 물건은 그대로예요.')}
+                </HelpTip>
+              </div>}
               <p>
                 <strong>{growthText(view)}</strong>
                 <span>{tr('물 {0}번', view.waterUsed)}<StageHelp color={view.color} /></span>

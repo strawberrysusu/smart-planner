@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ComponentProps } from 'react'
 import { ErrorBoundary } from './ErrorBoundary'
-import { EventModal, ProfileModal, RecoveryRoulette, SettingsPage, TaskModal } from './plannerLazy'
+import { EventModal, ProfileModal, SettingsPage, TaskModal } from './plannerLazy'
 import { ScopeDialog } from './review/OccurrenceScope'
 import type { OccurrenceScope, ScopePrompt } from './review/seriesActions'
 import { EventQuickMenu, type QuickAction } from './ui/components/EventQuickMenu'
@@ -33,14 +33,12 @@ type Props = {
   profileModal: Omit<ComponentProps<typeof ProfileModal>, 'isOpen'>
   settingsOpen: boolean
   settingsModal: ComponentProps<typeof SettingsPage>
-  recoveryOpen: boolean
-  recovery: ComponentProps<typeof RecoveryRoulette>
 }
 
 export function PlannerOverlays({
   search, eventPopup, popupEvent, onQuickAction, onCloseEventPopup, onNotice,
   scopePrompt, onScopeClose, eventModalOpen, eventModal, taskModalOpen, taskModal,
-  profileOpen, profileModal, settingsOpen, settingsModal, recoveryOpen, recovery,
+  profileOpen, profileModal, settingsOpen, settingsModal,
 }: Props) {
   return (
     <>
@@ -96,14 +94,6 @@ export function PlannerOverlays({
         <ErrorBoundary scope="settings-modal" resetKey={settingsOpen} overlay>
           <Suspense fallback={<LoadingScreen />}>
             <SettingsPage {...settingsModal} />
-          </Suspense>
-        </ErrorBoundary>
-      )}
-
-      {recoveryOpen && (
-        <ErrorBoundary scope="recovery" resetKey={recoveryOpen} overlay>
-          <Suspense fallback={<LoadingScreen />}>
-            <RecoveryRoulette {...recovery} />
           </Suspense>
         </ErrorBoundary>
       )}

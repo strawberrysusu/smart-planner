@@ -7,22 +7,61 @@
   }
   .week-hour-long { display: none; }
   .week-hour-short { display: inline; }
-  .full-week .week-axis {
+  .full-week .week-axis,
+  .multi-days .week-axis {
     padding-inline: 1px;
     justify-content: center;
   }
-  .full-week .week-axis > span { font-size: 10px; }
+  .full-week .week-axis > span,
+  .multi-days .week-axis > span { font-size: 10px; }
   .full-week .week-heading { padding-inline: 2px; min-width: 0; overflow: hidden; }
-  .full-week .week-date { flex-direction: column; gap: 1px; }
-  .full-week .week-date .font-title { padding-inline: 4px; }
-  .full-week .week-meter { flex-direction: column; gap: 2px; }
-  .full-week .week-meter > div { flex: none; width: 100%; height: 4px; }
-  .full-week .week-meter > span { font-size: 10px; }
-  .full-week .event-card { padding-inline: 2px; }
-  .full-week .event-card .font-title { font-size: 11px; word-break: break-all; }
-  .full-week .event-card .font-mono { display: none; }
-  .full-week .week-bands .calendar-band-name { position: static; }
-  .full-week .week-group-count { display: block; }
+  .multi-days .week-heading { padding: 4px 2px; min-width: 0; overflow: hidden; gap: 2px; }
+  .full-week .week-date,
+  .multi-days .week-date { flex-direction: column; gap: 1px; }
+  .full-week .week-date .font-title,
+  .multi-days .week-date .font-title { padding-inline: 4px; }
+  .full-week .week-meter,
+  .multi-days .week-meter { flex-direction: column; gap: 2px; }
+  .full-week .week-meter > div,
+  .multi-days .week-meter > div { flex: none; width: 100%; height: 4px; }
+  .full-week .week-meter > span,
+  .multi-days .week-meter > span { font-size: 10px; }
+  .full-week .event-card,
+  .multi-days .event-card { padding-inline: 2px; }
+  .full-week .event-card .font-title,
+  .multi-days .event-card .font-title { font-size: 11px; word-break: break-all; }
+  .full-week .event-card .font-mono,
+  .multi-days .event-card .font-mono { display: none; }
+  .full-week .week-bands .calendar-band-name,
+  .multi-days .week-bands .calendar-band-name { position: static; }
+  .full-week .week-group-count,
+  .multi-days .week-group-count { display: block; }
   .full-week .week-group-detail,
-  .full-week .week-preview { display: none; }
+  .full-week .week-preview,
+  .multi-days .week-group-detail,
+  .multi-days .week-preview { display: none; }
 }
+
+.dense-days .week-axis {
+  padding-inline: 1px;
+  justify-content: center;
+}
+.dense-days .week-axis > span { font-size: 10px; }
+.dense-days .week-heading { padding: 4px 1px; min-width: 0; overflow: hidden; gap: 2px; }
+.dense-days .week-heading > span[aria-hidden="true"] { display: none; }
+.dense-days .week-date { flex-direction: column; gap: 1px; }
+.dense-days .week-date .font-title { padding-inline: 2px; }
+.dense-days .week-meter { flex-direction: column; gap: 2px; }
+.dense-days .week-meter > div { flex: none; width: 100%; height: 4px; }
+.dense-days .week-meter > span { font-size: 10px; }
+.dense-days .week-bands { padding-block: 2px; max-height: 14dvh; }
+.dense-days .week-bands .calendar-band-name { position: static; }
+.dense-days .week-hour-long { display: none; }
+.dense-days .week-hour-short { display: inline; }
+.dense-days .event-card { padding-inline: 2px; }
+.dense-days .event-card .font-title { font-size: 10px; word-break: break-all; }
+.dense-days .event-card .font-mono,
+.dense-days .event-card .material-symbols-outlined { display: none; }
+.dense-days .week-group-count { display: block; }
+.dense-days .week-group-detail,
+.dense-days .week-preview { display: none; }

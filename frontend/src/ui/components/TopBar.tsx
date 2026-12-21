@@ -15,7 +15,9 @@ interface TopBarProps {
   onHome: () => void;
   selectedDate: string;
   viewMode: ViewMode;
+  dayCount?: number;
   onViewModeChange: (mode: ViewMode) => void;
+  onDayCountChange?: (count: number) => void;
   mobileDrawerOpen: boolean;
   mobileCalendar?: { showHolidays: boolean; dateMenu?: React.ReactNode };
   featurePanelOpen?: boolean;
@@ -48,9 +50,8 @@ interface TopBarProps {
   members?: MemberConfig[];
   profileInitial?: string;
   calendarScope?: 'personal' | 'team';
-  kokedamaSlot?: React.ReactNode;
   notificationSlot?: React.ReactNode;
-  // 스푼 팝업 안에 넣는 내 이끼풀과 이끼풀·상점 버튼. close로 팝업을 닫아요
+  // 스푼 팝업 안에 넣는 내 이끼풀과 이끼풀·상점·진열장 버튼. close로 팝업을 닫아요
   spoonPopupSlot?: (close: () => void) => React.ReactNode;
 }
 
@@ -60,7 +61,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onHome,
   selectedDate,
   viewMode,
+  dayCount,
   onViewModeChange,
+  onDayCountChange,
   mobileDrawerOpen,
   mobileCalendar,
   featurePanelOpen = false,
@@ -87,21 +90,31 @@ export const TopBar: React.FC<TopBarProps> = ({
   members = MEMBER_CONFIGS,
   profileInitial = tr('나'),
   calendarScope = 'personal',
-  kokedamaSlot,
   notificationSlot,
   spoonPopupSlot,
 }) => {
   const [viewMenuOpen, setViewMenuOpen] = useState(false);
+  const [dayMenuOpen, setDayMenuOpen] = useState(false);
+  const [customDaysOpen, setCustomDaysOpen] = useState(false);
+  const [customDaysValue, setCustomDaysValue] = useState('');
+  const [customDaysError, setCustomDaysError] = useState('');
   const [spoonMenuOpen, setSpoonMenuOpen] = useState(false);
   const viewMenuRef = useRef<HTMLDivElement | null>(null);
   const spoonMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileSpoonMenuRef = useRef<HTMLDivElement | null>(null);
 
+  const closeViewMenu = () => {
+    setViewMenuOpen(false);
+    setDayMenuOpen(false);
+    setCustomDaysOpen(false);
+    setCustomDaysError('');
+  };
+
   useEffect(() => {
     if (!viewMenuOpen && !spoonMenuOpen) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (viewMenuOpen && viewMenuRef.current && !viewMenuRef.current.contains(e.target as Node)) {
-        setViewMenuOpen(false);
+        closeViewMenu();
       }
       const target = e.target as Node;
       if (spoonMenuOpen && !spoonMenuRef.current?.contains(target) && !mobileSpoonMenuRef.current?.contains(target)) {
@@ -110,7 +123,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setViewMenuOpen(false);
+        closeViewMenu();
         setSpoonMenuOpen(false);
       }
     };
@@ -125,9 +138,32 @@ export const TopBar: React.FC<TopBarProps> = ({
   const formattedLoad = formatSpoonCount(weeklyTotalLoad);
   const headerHumanMembers = members.filter((m) => !m.isVirtual);
 
-  const period = viewMode === 'day' ? tr('날') : viewMode === 'week' ? tr('주') : viewMode === '2day' || viewMode === '3day' ? tr(VIEW_LABELS[viewMode].label) : tr('달');
+  const currentDayCount =
+    viewMode === 'day' ? 1
+      : viewMode === '2day' ? 2
+      : viewMode === '3day' ? 3
+      : viewMode === 'days' ? (dayCount ?? 7)
+      : null;
+  const viewLabel = viewMode === 'days'
+    ? tr(VIEW_LABELS.days.label, dayCount ?? 7)
+    : tr(VIEW_LABELS[viewMode].label);
+  const period = viewMode === 'day' ? tr('날') : viewMode === 'week' ? tr('주') : viewMode === '2day' || viewMode === '3day' ? tr(VIEW_LABELS[viewMode].label) : viewMode === 'days' ? viewLabel : tr('달');
   const prevLabel = tr('이전 {0}', period);
   const nextLabel = tr('다음 {0}', period);
+
+  const selectDayCount = (count: number) => {
+    onDayCountChange?.(count);
+    closeViewMenu();
+  };
+  const submitCustomDays = (e: React.FormEvent) => {
+    e.preventDefault();
+    const value = Number(customDaysValue);
+    if (!/^\d{1,2}$/.test(customDaysValue.trim()) || !Number.isInteger(value) || value < 10 || value > 31) {
+      setCustomDaysError(tr('10~31 사이의 날짜 수를 입력해 주세요.'));
+      return;
+    }
+    selectDayCount(value);
+  };
 
   // 이슬 버튼을 누르면 나오는 팝업. 내 이끼풀과 이끼풀·상점 버튼만 있어요
   function renderSpoonPopup() {
@@ -227,7 +263,13 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={() => {
               setSpoonMenuOpen(false);
-              setViewMenuOpen((prev) => !prev);
+              if (viewMenuOpen) closeViewMenu();
+              else {
+                setViewMenuOpen(true);
+                setDayMenuOpen(false);
+                setCustomDaysOpen(false);
+                setCustomDaysError('');
+              }
             }}
             aria-haspopup="menu"
             aria-expanded={viewMenuOpen}
@@ -238,7 +280,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 : 'bg-light-surface-container-low/60 dark:bg-dark-surface-container-low/60 text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant/60 dark:border-dark-outline-variant/60 hover:text-light-on-surface dark:hover:text-dark-on-surface'
             }`}
           >
-            <span>{tr(VIEW_LABELS[viewMode].label)}</span>
+            <span>{viewLabel}</span>
             <span
               className={`max-lg:hidden! material-symbols-outlined text-[22px] transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
                 viewMenuOpen ? 'rotate-180' : 'rotate-0'
@@ -253,13 +295,14 @@ export const TopBar: React.FC<TopBarProps> = ({
             role="menu"
             aria-label={tr('캘린더 보기 선택')}
             aria-hidden={!viewMenuOpen}
-            className={`absolute right-0 max-md:right-auto max-md:left-0 mt-1.5 w-36 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+            className={`absolute right-0 max-md:right-auto max-md:left-0 mt-1.5 w-48 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50 origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
               viewMenuOpen
                 ? 'opacity-100 scale-100 translate-y-0 pointer-events-auto'
                 : 'opacity-0 scale-95 -translate-y-1.5 pointer-events-none'
             }`}
           >
-            {(['day', 'week', 'month', 'schedule'] as const).map((mode) => {
+            {viewMenuOpen && (<>
+            {(['day', 'week', 'month'] as const).map((mode) => {
               const selected = viewMode === mode && activeSection === 'calendar';
               return (
                 <button
@@ -271,7 +314,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   onClick={() => {
                     onViewModeChange(mode);
                     onChangeSection('calendar');
-                    setViewMenuOpen(false);
+                    closeViewMenu();
                   }}
                   className={`w-full px-3 py-2 text-left flex items-center justify-between font-label text-label-md transition-colors duration-150 ${
                     selected
@@ -291,6 +334,152 @@ export const TopBar: React.FC<TopBarProps> = ({
                 </button>
               );
             })}
+
+            <div className="relative">
+              <button
+                type="button"
+                role="menuitem"
+                aria-haspopup="menu"
+                aria-expanded={dayMenuOpen}
+                tabIndex={viewMenuOpen ? 0 : -1}
+                onClick={() => {
+                  setDayMenuOpen((prev) => !prev);
+                  setCustomDaysOpen(false);
+                  setCustomDaysError('');
+                }}
+                className={`w-full px-3 py-2 text-left flex items-center justify-between font-label text-label-md transition-colors duration-150 ${
+                  dayMenuOpen
+                    ? 'bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface'
+                    : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
+                }`}
+              >
+                <span className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+                    {viewMode === 'days' ? 'check' : VIEW_LABELS.days.icon}
+                  </span>
+                  <span>{tr('일수')}</span>
+                </span>
+                <span className="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                  chevron_right
+                </span>
+              </button>
+
+              {viewMenuOpen && dayMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label={tr('일수 선택')}
+                  className="absolute right-full top-0 mr-1 w-44 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-lg py-1 z-50"
+                >
+                  {Array.from({ length: 9 }, (_, index) => index + 1).map((count) => {
+                    const selected = activeSection === 'calendar' && currentDayCount === count;
+                    return (
+                      <button
+                        key={count}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        onClick={() => selectDayCount(count)}
+                        className={`w-full px-3 py-1.5 text-left flex items-center justify-between gap-2 font-label text-label-md transition-colors duration-150 ${
+                          selected
+                            ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft'
+                            : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
+                        }`}
+                      >
+                        <span>{tr(VIEW_LABELS.days.label, count)}</span>
+                        {selected && <span className="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>}
+                      </button>
+                    );
+                  })}
+
+                  <div role="separator" className="my-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant" />
+
+                  {customDaysOpen ? (
+                    <form onSubmit={submitCustomDays} noValidate className="px-2 pb-2 pt-1 flex flex-col gap-1.5">
+                      <label className="flex flex-col gap-1 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                        {tr('일수 입력')}
+                        <input
+                          autoFocus
+                          type="number"
+                          min={10}
+                          max={31}
+                          step={1}
+                          inputMode="numeric"
+                          value={customDaysValue}
+                          placeholder="10–31"
+                          aria-label={tr('일수 입력')}
+                          aria-invalid={customDaysError ? true : undefined}
+                          onChange={(e) => {
+                            setCustomDaysValue(e.target.value);
+                            setCustomDaysError('');
+                          }}
+                          className="w-full min-h-8 rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-1 font-mono text-mono-md text-light-on-surface dark:text-dark-on-surface"
+                        />
+                      </label>
+                      {customDaysError && (
+                        <p role="alert" className="text-[11px] leading-tight text-light-error dark:text-dark-error">
+                          {customDaysError}
+                        </p>
+                      )}
+                      <button
+                        type="submit"
+                        className="w-full min-h-8 rounded-md bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-colors"
+                      >
+                        {tr('적용')}
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setCustomDaysOpen(true);
+                        setCustomDaysValue(currentDayCount !== null && currentDayCount > 9 ? String(currentDayCount) : '');
+                        setCustomDaysError('');
+                      }}
+                      className="w-full px-3 py-1.5 text-left font-label text-label-md text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-colors duration-150"
+                    >
+                      {tr('직접 입력 (10~31일)')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div role="separator" className="my-1 h-px bg-light-outline-variant dark:bg-dark-outline-variant" />
+
+            {(['schedule'] as const).map((mode) => {
+              const selected = viewMode === mode && activeSection === 'calendar';
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  tabIndex={viewMenuOpen ? 0 : -1}
+                  onClick={() => {
+                    onViewModeChange(mode);
+                    onChangeSection('calendar');
+                    closeViewMenu();
+                  }}
+                  className={`w-full px-3 py-2 text-left flex items-center justify-between font-label text-label-md transition-colors duration-150 ${
+                    selected
+                      ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft'
+                      : 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
+                  }`}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+                      {selected ? 'check' : VIEW_LABELS[mode].icon}
+                    </span>
+                    <span>{tr(VIEW_LABELS[mode].label)}</span>
+                  </span>
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {VIEW_LABELS[mode].shortcut}
+                  </span>
+                </button>
+              );
+            })}
+            </>)}
           </div>
         </div>
 
@@ -438,7 +627,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           </span>
         </button>
 
-        {kokedamaSlot}
         {notificationSlot && (
           <div className="hidden md:contents">
             <span className="topbar-bell relative inline-flex shrink-0">{notificationSlot}</span>

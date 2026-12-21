@@ -157,7 +157,7 @@ test('고른 물건을 내 이끼풀에 입혀 보고, 옆 장식이 꽉 차 있
 // 서버가 파는 물건과 화면의 이름·종류·그림이 어긋나면 상점에 빈 칸이 생겨요.
 test('서버의 모든 액세서리에 종류와 그림이 있다', () => {
   const server = readFileSync('../src/main/java/com/planner/spoon/SpoonShopItem.java', 'utf8')
-  const sold = [...server.matchAll(/^ {4}([A-Z_]+)\(\d+, Slot\.([A-Z]+)\)/gm)].filter(([, , slot]) => slot !== 'NONE')
+  const sold = [...server.matchAll(/^ {4}([A-Z_]+)\(Slot\.([A-Z]+)\)/gm)].filter(([, , slot]) => slot !== 'NONE')
   assert.deepEqual(sold.map(([, item]) => item).sort(), [...GLASSES, ...DECOR, ...FURNITURE].sort())
   for (const [, item, slot] of sold) {
     if (slot === 'BODY') continue

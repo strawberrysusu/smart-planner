@@ -9,8 +9,23 @@ export type PlannerRoute = {
   view: ViewMode
   date: string
   search: string | null
+  // 'days' 보기에서 한 화면에 펼칠 연속 날짜 수. 다른 보기에는 남기지 않는다.
+  dayCount?: number
   // 이끼풀·상점·진열장처럼 따로 주소를 쓰는 화면. 다른 화면에는 넣지 않는다
   page?: FeaturePage
+}
+
+export const DEFAULT_DAY_COUNT = 7
+export const MIN_DAY_COUNT = 1
+export const MAX_DAY_COUNT = 31
+
+export function validDayCount(value: unknown): number | null {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value >= MIN_DAY_COUNT && value <= MAX_DAY_COUNT ? value : null
+  }
+  if (typeof value !== 'string' || !/^\d{1,2}$/.test(value)) return null
+  const count = Number(value)
+  return count >= MIN_DAY_COUNT && count <= MAX_DAY_COUNT ? count : null
 }
 
 export const CALENDAR_PATH = '/calendar'
@@ -21,7 +36,7 @@ export const FEATURE_PATHS: Record<FeaturePage, string> = {
   showcase: '/showcase',
 }
 
-export const VIEW_ORDER: readonly ViewMode[] = ['day', '2day', '3day', 'week', 'month', 'schedule']
+export const VIEW_ORDER: readonly ViewMode[] = ['day', '2day', '3day', 'days', 'week', 'month', 'schedule']
 
 export function parseFeaturePage(pathname: string): FeaturePage | null {
   const path = pathname.replace(/\/+$/, '').toLowerCase() || '/'
@@ -86,6 +101,7 @@ export function parsePlannerRoute(input: string, today = todayKey()): PlannerRou
 
   let view = fallback.view
   let date = fallback.date
+  let dayCount: number | undefined
   for (const mode of VIEW_ORDER) {
     if (!params.has(mode)) continue
     view = mode
@@ -95,11 +111,13 @@ export function parsePlannerRoute(input: string, today = todayKey()): PlannerRou
       : validDay(raw)
     const selected = mode === 'month' ? validDay(params.get('selected')) : null
     if (resolved) date = selected && selected.slice(0, 7) === raw ? selected : resolved
+    if (mode === 'days') dayCount = validDayCount(params.get('count')) ?? DEFAULT_DAY_COUNT
     break
   }
 
   const search = params.has('search') ? (params.get('search') ?? '') : null
-  return page ? { section, view, date, search, page } : { section, view, date, search }
+  const route: PlannerRoute = dayCount === undefined ? { section, view, date, search } : { section, view, date, search, dayCount }
+  return page ? { ...route, page } : route
 }
 
 export function plannerUrl(route: PlannerRoute, today = todayKey()): string {
@@ -115,6 +133,7 @@ export function plannerUrl(route: PlannerRoute, today = todayKey()): string {
         : route.date
       params.set(route.view, value)
       if (route.view === 'month') params.set('selected', route.date)
+      if (route.view === 'days') params.set('count', String(validDayCount(route.dayCount) ?? DEFAULT_DAY_COUNT))
     }
   }
 

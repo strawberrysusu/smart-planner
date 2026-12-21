@@ -3,7 +3,7 @@ import { applyUpdate, type MonthUpdate } from './calendarSync'
 import { api } from './api'
 import { tr } from './i18n'
 import type { Meeting, MonthData, Team, TeamMonth } from './types'
-import { displayEdge, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
+import { displayEdges, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
 
 type CalendarScope = 'personal' | 'team'
 
@@ -66,7 +66,7 @@ export function useCalendarData({
   scope, month, gridDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey, showToast,
 }: Options) {
   const mainCache = useRef<Baseline | undefined>(undefined)
-  const edgeCache = useRef<Baseline | undefined>(undefined)
+  const edgeCache = useRef<Record<string, { current: Baseline | undefined }>>({})
   const [personalMonth, setPersonal] = useState<MonthData | null>(null)
   const [shared, setTeamMonth] = useState<{ team: Team; data: TeamMonth }>()
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
@@ -74,19 +74,28 @@ export function useCalendarData({
   const sharedMonth = team && shared?.team === team ? shared.data : null
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [neighbor, setNeighbor] = useState<{ key: string; mine?: MonthData; shared?: TeamMonth }>()
+  const [neighbor, setNeighbor] = useState<{
+    key: string
+    mine?: Record<string, MonthData>
+    shared?: Record<string, TeamMonth>
+  }>()
 
-  const edge = useMemo(() => displayEdge(gridDates, month,
+  const edges = useMemo(() => displayEdges(gridDates, month,
     timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [gridDates, month, timeZone])
-  const adjacentMonth = edge?.month
-  const edgeKey = [scope, team?.id, month, adjacentMonth, reloadKey, teamReloadKey, onlineRetryKey].join(':')
+  const adjacentKey = edges.map(edge => edge.month).join(',')
+  const edgeKey = [scope, team?.id, month, adjacentKey, reloadKey, teamReloadKey, onlineRetryKey].join(':')
   const [accepted, setAccepted] = useState<{ team: Team; month: string; rows: Meeting[] }>()
   const personal = useMemo(() => {
     if (personalMonth?.month !== month) return null
-    const mine = edge && neighbor?.key === edgeKey && neighbor.mine
-      ? withPersonalEdge(personalMonth, neighbor.mine, edge) : personalMonth
+    let mine = personalMonth
+    if (neighbor?.key === edgeKey && neighbor.mine) {
+      for (const edge of edges) {
+        const adjacent = neighbor.mine[edge.month]
+        if (adjacent) mine = withPersonalEdge(mine, adjacent, edge)
+      }
+    }
     return team && accepted?.team === team && accepted.month === month && accepted.rows.length ? { ...mine, meetings: accepted.rows } : mine
-  }, [personalMonth, month, neighbor, edge, edgeKey, accepted, team])
+  }, [personalMonth, month, neighbor, edges, edgeKey, accepted, team])
 
   // 수락한 모임. 초대 취소나 시간 변경이 반영되도록 달력과 같은 주기로 다시 읽는다.
   useEffect(() => {
@@ -113,31 +122,57 @@ export function useCalendarData({
   }, [scope, team, month, reloadKey, onlineRetryKey])
   const teamMonth = useMemo(() => {
     if (sharedMonth?.month !== month || sharedMonth.teamId !== team?.id) return null
-    return edge && neighbor?.key === edgeKey && neighbor.shared
-      ? withTeamEdge(sharedMonth, neighbor.shared, edge) : sharedMonth
-  }, [sharedMonth, month, team, neighbor, edge, edgeKey])
+    let merged = sharedMonth
+    if (neighbor?.key === edgeKey && neighbor.shared) {
+      for (const edge of edges) {
+        const adjacent = neighbor.shared[edge.month]
+        if (adjacent) merged = withTeamEdge(merged, adjacent, edge)
+      }
+    }
+    return merged
+  }, [sharedMonth, month, team, neighbor, edges, edgeKey])
 
   useEffect(() => {
+    if (scope !== 'personal' || edges.length === 0) return
     let active = true
-    if (!adjacentMonth || (scope === 'team' && !team)) return
-    if (scope === 'personal') {
-      return watchMonth(adjacentMonth, edgeCache, mine => setNeighbor({ key: edgeKey, mine }),
-        message => showToast(tr('인접한 달의 일정을 불러오지 못했어요. {0}', message)))
+    const months = edges.map(edge => edge.month)
+    const cleanups = months.map((adjacentMonth) => {
+      const cache = edgeCache.current[adjacentMonth] ?? { current: undefined }
+      edgeCache.current[adjacentMonth] = cache
+      return watchMonth(adjacentMonth, cache, mine => {
+        if (!active) return
+        setNeighbor(prev => prev?.key === edgeKey
+          ? { ...prev, mine: { ...prev.mine, [adjacentMonth]: mine } }
+          : { key: edgeKey, mine: { [adjacentMonth]: mine } })
+      }, message => showToast(tr('인접한 달의 일정을 불러오지 못했어요. {0}', message)))
+    })
+    return () => {
+      active = false
+      cleanups.forEach(cleanup => cleanup())
     }
-    async function loadEdge() {
-      const result = await api<TeamMonth>('GET', '/api/teams/calendar?month=' + adjacentMonth)
+  }, [scope, edges, edgeKey, showToast])
+
+  useEffect(() => {
+    if (scope !== 'team' || !team || edges.length === 0) return
+    let active = true
+    const months = edges.map(edge => edge.month)
+    async function loadEdges() {
+      const results = await Promise.all(months.map(async (adjacentMonth) => [
+        adjacentMonth, await api<TeamMonth>('GET', '/api/teams/calendar?month=' + adjacentMonth),
+      ] as const))
       if (!active) return
-      if (!result.ok || !result.data) {
-        setNeighbor(undefined)
-        showToast(tr('인접한 달의 일정을 불러오지 못했어요. {0}', result.message))
-        return
+      const shared: Record<string, TeamMonth> = {}
+      let failure = ''
+      for (const [adjacentMonth, result] of results) {
+        if (result.ok && result.data) shared[adjacentMonth] = result.data
+        else failure = result.message
       }
-      const data = result.data
-      setNeighbor({ key: edgeKey, shared: data })
+      if (failure) showToast(tr('인접한 달의 일정을 불러오지 못했어요. {0}', failure))
+      setNeighbor({ key: edgeKey, shared })
     }
-    void loadEdge()
+    void loadEdges()
     return () => { active = false }
-  }, [scope, team, adjacentMonth, edgeKey, showToast])
+  }, [scope, team, edges, edgeKey, showToast])
 
   useEffect(() => {
     let cancelled = false
@@ -188,7 +223,7 @@ export function useCalendarData({
   const reload = () => setReloadKey((n) => n + 1)
 
   return {
-    personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edge, adjacentMonth,
+    personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edges,
     loadError, setLoadError, reload, reloadKey, teamReloadKey,
   }
 }

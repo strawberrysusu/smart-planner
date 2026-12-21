@@ -30,7 +30,12 @@ function list(menu: RecommendItem[], tasks: RecommendItem[] = []): RecommendData
   }
 }
 
-async function mount(t: TestContext, ...responses: (RecommendData | Response)[]) {
+async function mountWith(t: TestContext, responses: (RecommendData | Response)[], props: {
+  date?: string
+  onAdd?: (title: string, spoons: number) => Promise<boolean>
+  onClose?: () => void
+  initialTab?: 'recovery' | null
+} = {}) {
   const calls: [string, unknown?][] = []
   t.mock.method(globalThis, 'fetch', async (path: string, init: RequestInit) => {
     const request = `${init.method} ${path}`
@@ -46,8 +51,14 @@ async function mount(t: TestContext, ...responses: (RecommendData | Response)[])
     await act(async () => root.unmount())
     host.remove()
   })
-  await act(async () => root.render(createElement(RecommendPage)))
+  await act(async () => root.render(createElement(RecommendPage, {
+    date: '2026-12-14', onAdd: async () => true, ...props,
+  })))
   return calls
+}
+
+function mount(t: TestContext, ...responses: (RecommendData | Response)[]) {
+  return mountWith(t, responses)
 }
 
 function requestIdOf(call: [string, unknown?]) {
@@ -93,7 +104,7 @@ test('처음에만 기본 목록을 요청하고 서버 순서와 관계없이 �
   const calls = await mount(t, { ...list([]), ready: false, categories: [] }, list([udon]))
   assert.deepEqual(calls, [['GET /api/recommend'], ['POST /api/recommend/start']])
   assert.equal(category('메뉴').checked, true)
-  assert.deepEqual([...doc.querySelectorAll('.rw-tabs label')].map(label => label.textContent), ['할 일', '메뉴'])
+  assert.deepEqual([...doc.querySelectorAll('.rw-tabs label')].map(label => label.textContent), ['할 일', '메뉴', '회복 미션'])
   assert.equal(doc.querySelector('.rw-items')?.getAttribute('aria-label'), '메뉴')
   assert.equal(result(), '오늘 뭐 먹지?')
   assert.equal(input().placeholder, '먹고 싶은 메뉴를 입력하세요')
@@ -236,3 +247,49 @@ test('모바일 동작 줄이기에서도 추천 룰렛은 추첨 후에만 결�
   assert.match(result(), /우동|카레/)
   assert.equal(spin().disabled, false)
 })
+
+test('회복 미션 탭에서 룰렛을 돌려 같은 날 회복 할 일로 추가한다', async t => {
+  t.mock.method(crypto, 'getRandomValues', () => new Uint8Array([0]))
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const added: [string, number][] = []
+  let closed = 0
+  const calls = await mountWith(t, [list([udon])], {
+    date: '2026-12-14',
+    onAdd: async (title, spoons) => { added.push([title, spoons]); return true },
+    onClose: () => { closed++ },
+  })
+  await click(category('회복 미션'))
+  assert.equal(category('회복 미션').checked, true)
+  assert.equal(doc.querySelector('.rw-add input')!.getAttribute('aria-label'), '새 회복 미션')
+  assert.deepEqual(
+    [...doc.querySelectorAll('.rw-recovery-options .rw-name')].slice(0, 2).map(el => el.textContent),
+    ['친구에게 음성 메시지 보내기', '생각을 종이에 쏟아내기'],
+  )
+  assert.match(doc.querySelector('.rw-recovery-date')!.textContent, /12월 14일/)
+  await click(spin())
+  await act(async () => t.mock.timers.tick(500))
+  assert.match(result(), /음성 메시지/)
+  const add = [...doc.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === '할 일 추가')!
+  await click(add)
+  assert.equal(added.length, 1)
+  assert.match(added[0][0], /음성 메시지/)
+  assert.equal(added[0][1], -0.5)
+  assert.equal(closed, 1)
+  assert.deepEqual(calls, [['GET /api/recommend']])
+})
+
+test('추천을 회복 미션 탭으로 바로 열고, 다른 탭으로 옮기면 일반 룰렛으로 돌아간다', async t => {
+  await mountWith(t, [list([udon])], { initialTab: 'recovery' })
+  assert.equal(category('회복 미션').checked, true)
+  assert.equal(doc.querySelector('.rw-recovery-stage'), find('.rw-stage'))
+  await click(category('메뉴'))
+  assert.equal(category('메뉴').checked, true)
+  assert.equal(doc.querySelector('.rw-recovery-stage'), null)
+  assert.equal(result(), '오늘 뭐 먹지?')
+})
+
+function find(selector: string) {
+  const element = doc.querySelector(selector)
+  assert.ok(element, selector)
+  return element
+}
