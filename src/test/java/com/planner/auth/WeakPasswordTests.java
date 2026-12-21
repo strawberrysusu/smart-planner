@@ -20,10 +20,6 @@
 // - 패턴이 아닌 비밀번호는 통과해요.
 // - 가입 검사(validate)도 같은 규칙을 쓰되, 길이 검사가 먼저예요.
 //
-// [돌려 보는 법]
-// IntelliJ 에서 이 파일을 열고, 클래스 이름 왼쪽의 초록색 세모를 누르면 돼요.
-// 초록색 체크가 뜨면 통과, 빨간색이 뜨면 약속이 깨진 거예요.
-//
 // [앞뒤로 이어지는 파일]
 // 이 파일 → SignupValidator 의 passwordError, validate → WeakPasswords(쉬운 비밀번호를 가려내는 곳).
 // 아래 세 거절 문장은 WeakPasswordApiTests 도 가져다 써요.
@@ -32,8 +28,6 @@
 // - assertThat(...): "결과가 이래야 한다"고 확인하는 줄이에요. 다르면 테스트가 실패(빨간색)해요.
 // - null: "비어 있음"이에요. 여기서는 "문제가 없다"는 뜻으로 쓰여요.
 // - record: 데이터를 담기만 하는 간단한 클래스예요. SignupRequest 가 가입 주문서 양식이에요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // 이 파일은 com.planner.auth 폴더(패키지)에 있어요. 가입, 로그인처럼 회원 확인과 관련된
@@ -41,7 +35,6 @@
 package com.planner.auth;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - assertThat: 값이 기대한 것과 같은지 확인하는 도구
 // - @Test: "이 메서드는 테스트"라는 이름표
 import static org.assertj.core.api.Assertions.assertThat;

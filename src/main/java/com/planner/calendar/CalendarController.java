@@ -33,15 +33,12 @@
 // - 예외(exception): "문제가 생겼다"는 신호예요. throw 로 보내고 try ~ catch 로 받아요.
 // - 판 번호(revision): 일정이 고쳐질 때마다 올라가는 번호예요. 화면이 받은 번호와 지금 번호가
 //   다르면 "그사이 다른 화면에서 바뀌었다"는 뜻이라 서버가 막아요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // 이 파일은 calendar 폴더(패키지)에 있어요. 캘린더(날짜 라벨과 일정)에 관한 코드를 모아 둔 곳이에요.
 package com.planner.calendar;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - LocalDate, LocalTime, YearMonth: 날짜, 시각, "2026-12" 같은 연월을 담는 자바 기본 도구
 // - DataIntegrityViolationException: DB 의 약속(예: 겹칠 수 없음)에 걸렸을 때 나는 예외
 // - HttpStatus, ResponseEntity: 응답 번호 목록, 그리고 상태 코드와 내용을 함께 담는 응답 상자

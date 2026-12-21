@@ -2,7 +2,6 @@ package com.planner.label;
 
 import com.planner.common.CreationRequests;
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - DataIntegrityViolationException: DB 의 약속(예: 같은 이름 금지)에 걸렸을 때 나는 예외
 // - HttpStatus: 400, 409 같은 응답 번호에 이름을 붙여 둔 목록
 // - PostMapping, PutMapping, DeleteMapping: "이 종류의 요청은 이 메서드가 맡는다"는 이름표

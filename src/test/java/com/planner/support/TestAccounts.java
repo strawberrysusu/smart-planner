@@ -2,7 +2,6 @@ package com.planner.support;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - post, status: 가짜 POST 요청을 만드는 도구와, 응답의 상태 코드를 확인하는 도구
 // - MediaType: "보내는 내용은 JSON 이에요" 같은 종류 이름을 담아 둔 목록
 // - MockHttpSession: 테스트용 가짜 세션(입장 번호표 보관함)

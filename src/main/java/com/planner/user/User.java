@@ -27,15 +27,12 @@
 //   unique = true 는 "겹칠 수 없음"이에요.
 // - 해시(hash): 원래 값으로 되돌릴 수 없게 바꾼 값이에요. 비밀번호를 이렇게 바꿔서 저장해요.
 // - 세션(HttpSession): 서버가 "이 번호표를 든 사람은 누구"라고 기억해 두는 보관함이에요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // 이 파일은 com.planner.user 폴더(패키지)에 있어요. 회원 한 명에 대한 것들을 모아 둔 곳이에요.
 package com.planner.user;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - LocalDateTime: "2026년 12월 11일 14시 30분" 같은 날짜와 시각을 담는 자바 기본 도구
 // - Column, Entity, Id, Table: DB 표와 이어 주는 이름표들(@Column, @Entity, @Id, @Table)
 // - GeneratedValue, GenerationType: 번호를 DB가 알아서 붙이게 하는 이름표와 그 방식 목록

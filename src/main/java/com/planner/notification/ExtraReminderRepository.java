@@ -14,8 +14,6 @@
 // [어디부터 읽으면 되나요?]
 // ExtraReminderSettings에서 쓰는 짧은 이름 네 개를 먼저 보고, 자동 알림을 따라갈 때는
 // ReminderService.collectExtraReminders와 맨 아래 candidates를 함께 보면 돼요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 package com.planner.notification;

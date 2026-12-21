@@ -113,7 +113,6 @@
 package com.planner.auth;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // (문법) import static 은 "그 도구 안의 메서드를 이름만으로 바로 쓰겠다"는 뜻이에요.
 // 그래서 아래에서 MockMvcRequestBuilders.get(...) 이라고 길게 쓰지 않고 get(...) 만 써요.
 // - assertThat: "이 값이 이래야 한다"고 확인할 때 쓰는 메서드 (AssertJ 라는 확인 도구의 것)

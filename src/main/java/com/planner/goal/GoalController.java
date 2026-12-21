@@ -26,15 +26,12 @@
 // - JSON: 데이터를 글자로 적는 양식이에요. {"email":"a@example.com"} 처럼 이름과 값을 짝지어 적어요.
 // - 세션(HttpSession): 서버가 "이 번호표를 든 사람은 누구"라고 기억해 두는 보관함이에요.
 // - ResponseEntity: 상태 코드와 내용을 함께 담아 돌려주는 응답 상자예요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // 이 파일은 com.planner.goal 폴더(패키지)에 있어요. 목표(goal)에 관한 파일만 모아 둔 곳이에요.
 package com.planner.goal;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - GetMapping, PostMapping, PutMapping, DeleteMapping: "이 종류의 요청은 이 메서드가 맡는다"는
 //   이름표들. RequestMapping 은 주소의 앞부분을 정하는 이름표
 // - RequestBody, PathVariable: 요청의 JSON, 주소 안의 번호를 꺼내 달라는 표시

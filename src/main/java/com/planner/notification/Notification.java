@@ -27,8 +27,6 @@
 // - 기본 키(id): 줄마다 하나씩 붙는, 서로 겹치지 않는 번호예요.
 // - 색인(index): 책 뒤의 찾아보기 같은 거예요. 있으면 장부에서 원하는 줄을 빨리 찾아요.
 // - null: "비어 있음"이에요. 아무것도 가리키지 않는 상태예요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // 이 파일은 com.planner.notification 폴더(패키지)에 있어요. 알림을 만들고, 저장하고,
@@ -36,7 +34,6 @@
 package com.planner.notification;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - LocalDateTime: "2026-12-09 13:50" 처럼 날짜와 시각을 함께 담는 자바 기본 도구
 // - jakarta.persistence 로 시작하는 것들: 자바 카드를 DB 표와 이어 주는 이름표들
 //   (Entity, Table, Index, Id, GeneratedValue, GenerationType, Column)

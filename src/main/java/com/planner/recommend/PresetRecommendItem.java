@@ -26,8 +26,6 @@
 // - @Id, @GeneratedValue: 기본 키라는 표시와, 번호를 DB 가 알아서 붙인다는 표시예요.
 // - @Column: 열의 조건을 적는 표시예요. nullable = false 는 "비워 둘 수 없음"이에요.
 // - 기본 키(id): 줄마다 하나씩 붙는, 서로 겹치지 않는 번호예요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // 이 파일은 com.planner.recommend 폴더(패키지)에 있어요.
@@ -35,7 +33,6 @@
 package com.planner.recommend;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // 모두 jakarta.persistence 에서 왔고, 자바 객체를 DB 표와 이어 주는 이름표들이에요.
 // - Entity, Table: 이 클래스가 DB 표와 이어진다는 표시와, 표 이름을 정하는 표시
 // - Id, GeneratedValue, GenerationType: 기본 키 표시와 번호 붙이는 방식

@@ -15,8 +15,6 @@
 // 아래 두 @Test에서 page(false)와 page(true)를 찾아보세요. page는 응답을 준비하고,
 // assertThat은 '실제로 받은 값'을 집어 와요. 뒤에 이은 isEqualTo나 contains가 기대와
 // 다른 값을 만나면 그 테스트가 실패해요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 package com.planner.config;

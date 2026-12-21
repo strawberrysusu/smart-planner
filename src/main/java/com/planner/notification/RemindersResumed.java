@@ -9,8 +9,6 @@
 // TrashService가 일정을 복원한 뒤 이 소식을 발행해요. ExtraReminderSettings.restored가
 // 바로 받아서 이미 때가 지난 추가 알림에만 건너뛰기 표시를 해요. 이 과정은 DB 작업 한 묶음
 // 안에서 진행돼요. 사용자가 종에서 읽는 Notification과 달리 서버 안에서 주고받는 소식이에요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 package com.planner.notification;

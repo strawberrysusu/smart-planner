@@ -14,8 +14,6 @@
 // ExtraReminderSettings가 선택한 값을 저장해요. ReminderService가 분마다 알릴 차례인지
 // 확인하고, 때가 되면 Notification을 따로 만들어요. 이 파일에는 '언제 알려 달라'는 설정이,
 // Notification에는 '실제로 종에 넣었다'는 기록이 남아요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // package는 파일이 속한 묶음의 이름이에요. notification에는 종과 메일 알림 코드가 모여 있어요.

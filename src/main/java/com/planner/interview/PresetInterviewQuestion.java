@@ -23,15 +23,12 @@
 // - @Column: 열의 조건을 적는 표시예요. nullable = false 는 "비워 둘 수 없음"이에요.
 // - 표(table): DB 안의 엑셀 시트 한 장 같은 거예요.
 // - 생성자: 객체를 만들 때 한 번 실행되는 코드예요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // 이 파일은 com.planner.interview 폴더(패키지)에 있어요. 면접 연습에 쓰는 코드를 모아 둔 곳이에요.
 package com.planner.interview;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - Entity, Table, Id, Column: DB 표와 이어 주는 이름표들(@Entity, @Table, @Id, @Column)
 // - GeneratedValue, GenerationType: 번호(id)를 DB 가 알아서 붙이게 하는 표시(@GeneratedValue)와 그 방식
 import jakarta.persistence.Column;

@@ -50,7 +50,6 @@
 package com.planner;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - Map: 이름표와 값을 짝지어 담는 상자 (자바 기본 도구)
 // - GetMapping: "이 주소로 온 GET 요청은 이 메서드가 맡는다"는 이름표(@GetMapping)
 // - RestController: "이 클래스는 요청을 받아서 JSON 으로 답하는 창구"라는 이름표(@RestController)

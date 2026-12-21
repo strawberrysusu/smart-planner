@@ -27,15 +27,12 @@
 // - JSON: 데이터를 글자로 적는 양식이에요. {"question":"..."} 처럼 이름과 값을 짝지어 적어요.
 // - 세션: 서버가 "이 번호표를 든 사람은 누구"라고 기억해 두는 보관함이에요.
 // - 예외(exception): "문제가 생겼다"는 신호예요. throw 로 보내고 try ~ catch 로 받아요.
-//
-// 프로그램 전체의 큰 그림은 SmartPlannerApplication.java 맨 위에 있어요.
 // ====================================================================================
 
 // 이 파일은 com.planner.interview 폴더(패키지)에 있어요. 면접 연습에 관한 코드를 모아 둔 곳이에요.
 package com.planner.interview;
 
 // [가져오기(import)]
-// 다른 곳에 만들어져 있는 도구를 이 파일에서 쓰겠다고 알리는 줄들이에요.
 // - DataIntegrityViolationException: DB 가 "이 저장은 약속에 어긋나요"라고 거절할 때 나오는 예외
 // - HttpStatus, ResponseEntity: 상태 코드 이름 목록, 상태 코드와 내용을 함께 담는 응답 상자
 // - ...Mapping, PathVariable, RequestBody, RequestParam: 주소와 요청 내용을 꺼내는 이름표들
