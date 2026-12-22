@@ -40,6 +40,8 @@ export function googleRow(event: GoogleEvent, fallback: string): IcsRow | null {
   return { uid, title, date, endDate, startTime, endTime, allDay: false }
 }
 
+export class GoogleCalendarAccessError extends Error {}
+
 export async function readGoogleMonth(month: string, access: string, signal: AbortSignal) {
   const events: GoogleEvent[] = []
   const params = new URLSearchParams({ ...googleRange(month), singleEvents: 'true', orderBy: 'startTime',
@@ -49,6 +51,7 @@ export async function readGoogleMonth(month: string, access: string, signal: Abo
     const response = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events?' + params, {
       headers: { Authorization: 'Bearer ' + access }, credentials: 'omit', redirect: 'error', cache: 'no-store', signal,
     })
+    if (response.status === 401 || response.status === 403) throw new GoogleCalendarAccessError()
     if (!response.ok) throw Error()
     const data = await response.json() as { items?: GoogleEvent[]; nextPageToken?: string }
     events.push(...(data.items ?? []))

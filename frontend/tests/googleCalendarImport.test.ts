@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { googleRange, googleRow, readGoogleMonth } from '../src/review/googleCalendar.ts'
+import { GoogleCalendarAccessError, googleRange, googleRow, readGoogleMonth } from '../src/review/googleCalendar.ts'
 
 test('월말과 연말의 서울 기준 범위', () => {
   assert.deepEqual(googleRange('2026-12'), { timeMin: '2026-12-01T00:00:00+09:00', timeMax: '2027-01-01T00:00:00+09:00' })
@@ -46,5 +46,5 @@ test('읽기 요청은 기본 캘린더만 조회하고 다음 페이지까지 �
   })
   const read = () => readGoogleMonth('2028-02', 'fixture', new AbortController().signal)
   assert.equal((await read()).length, 2)
-  await assert.rejects(read)
+  await assert.rejects(read, GoogleCalendarAccessError)
 })

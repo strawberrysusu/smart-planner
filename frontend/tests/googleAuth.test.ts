@@ -1131,3 +1131,56 @@ test('인증된 설정에서도 기능 미설정이면 상태 확인이나 SDK �
   assert.deepEqual(requests.map(r => r.path.split('/').pop()), ['config'])
   assert.equal(doc.body.textContent, '')
 })
+
+test('Google Calendar requests consent on click and imports only after a verified grant and selection', async t => {
+  const { GoogleImport } = await server.ssrLoadModule('/src/review/GoogleImport.tsx')
+  setCurrentUserId(user.id)
+  const scope = 'https://www.googleapis.com/auth/calendar.events.owned.readonly'
+  type Options = {
+    prompt: string; scope: string; include_granted_scopes: boolean
+    callback(grant: object): void; error_callback(error: { type: string }): void
+  }
+  const prompts: Options[] = []
+  const oauth2 = {
+    initTokenClient(options: Options) { return { requestAccessToken() { prompts.push(options) } } },
+    hasGrantedAllScopes(grant: { scope: string }, requested: string) { return grant.scope === requested },
+  }
+  Object.assign(win, { google: { accounts: { ...sdk.accounts, oauth2 } } })
+  const local = globalThis.fetch
+  let reads = 0, changes = 0
+  t.mock.method(globalThis, 'fetch', (path: string, options: RequestInit) => {
+    if (path.startsWith('/api/')) return local(path, options)
+    reads++
+    assert.match(path, /^https:\/\/www\.googleapis\.com\/calendar\/v3\/calendars\/primary\/events\?/)
+    return json({ items: [{ id: 'sample', summary: 'Sample event', start: { date: '2028-01-01' }, end: { date: '2028-01-02' } }] })
+  })
+  const normal = reply
+  reply = path => path === '/api/calendar/ical' ? json({ created: 1, skipped: 0 }) : normal(path)
+  await act(async () => root.render(createElement(GoogleImport, { onChanged() { changes++ } })))
+  assert.equal(prompts.length, 0)
+  const connect = () => click(/Google/)
+  await connect()
+  assert.equal(prompts[0].prompt, 'select_account consent')
+  assert.equal(prompts[0].scope, scope)
+  assert.equal(prompts[0].include_granted_scopes, false)
+  await act(async () => prompts[0].error_callback({ type: 'popup_failed_to_open' }))
+  assert.match(doc.body.textContent, /팝업|pop-up|ポップアップ/i)
+  await connect()
+  await act(async () => prompts[1].callback({ error: 'access_denied' }))
+  await connect()
+  await act(async () => prompts[2].callback({ access_token: 'fixture', scope: 'email' }))
+  assert.equal(reads, 0)
+  await connect()
+  await act(async () => prompts[3].callback({ access_token: 'fixture', scope }))
+  assert.equal(reads, 1)
+  assert.deepEqual(requests.map(r => r.path), [configPath])
+  await act(async () => (doc.querySelectorAll('input[type=checkbox]')[1] as TestElement).click())
+  await click(/가져오기|Import|取り込む/)
+  assert.equal(requests.at(-1)?.method, 'POST')
+  assert.equal(requests.at(-1)?.path, '/api/calendar/ical')
+  assert.equal(changes, 1)
+  await connect()
+  setCurrentUserId(9)
+  await act(async () => prompts[4].callback({ access_token: 'fixture', scope }))
+  assert.equal(reads, 1)
+})
