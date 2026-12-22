@@ -1542,6 +1542,7 @@ export const TEXTS: Record<string, Translation> = {
   '중요 표시': ['Mark as important', '重要マークを付ける'],
   '목록': ['List', 'リスト'],
   '마감일': ['Due date', '締め切り'],
+  '마감일 없음': ['No due date', '締め切りなし'],
   '에너지 유형': ['Energy type', 'エネルギーの種類'],
   '이슬 ({0})': ['Dew ({0})', 'シズク ({0})'],
   '세부 단계 ({0}/{1})': ['Steps ({0}/{1})', 'ステップ（{0}/{1}）'],

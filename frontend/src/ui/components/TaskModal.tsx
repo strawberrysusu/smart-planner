@@ -39,7 +39,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   const [listId, setListId] = useState(initialTask?.listId ?? (defaultListId || taskLists[0]?.id || 'list-focus'));
   const [notes, setNotes] = useState(initialTask?.notes ?? '');
   const [dueDate, setDueDate] = useState(initialTask?.dueDate || defaultDate);
-  const [hasDueDate, setHasDueDate] = useState(initialTask ? Boolean(initialTask.dueDate) : true);
+  const [hasDueDate, setHasDueDate] = useState(initialTask ? Boolean(initialTask.dueDate) : false);
   const [layer, setLayer] = useState<EnergyLayer>(initialTask?.layer ?? 'focus');
   const [spoons, setSpoons] = useState(initialTask?.spoons ?? 1.5);
   const [starred, setStarred] = useState(initialTask?.starred ?? false);
@@ -221,16 +221,26 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                   <span>{tr('설정##마감일')}</span>
                 </label>
               </div>
-              <input
-                id="task-due"
-                type="date"
-                min={dueDate === initialTask?.dueDate ? undefined : "1900-01-01"}
-                max={dueDate === initialTask?.dueDate ? undefined : "2999-12-31"}
-                disabled={!hasDueDate}
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md disabled:opacity-50"
-              />
+              {/* 새 할 일은 마감일 없이 시작해요. 누르면 마감일을 정할 수 있어요. */}
+              {hasDueDate ? (
+                <input
+                  id="task-due"
+                  type="date"
+                  min={dueDate === initialTask?.dueDate ? undefined : "1900-01-01"}
+                  max={dueDate === initialTask?.dueDate ? undefined : "2999-12-31"}
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md disabled:opacity-50"
+                />
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setHasDueDate(true)}
+                  className="w-full px-2.5 py-2 rounded border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-left font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+                >
+                  {tr('마감일 없음')}
+                </button>
+              )}
               {!hideDDay && hasDueDate && dueDate && (() => {
                 const dday = getDDay(dueDate);
                 return (

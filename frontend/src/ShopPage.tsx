@@ -365,7 +365,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
               <div className="shop-page shop-fitting">
                 <figure className="shop-stage">
                   <MossScene row={example}>
-                    <Kokedama stage={stage} color={color} accessories={fitting.worn} label={describe(stage, color, fitting.worn)} fit="xMidYMax meet" />
+                    <Kokedama stage={stage} color={color} accessories={fitting.worn} flower={view?.flower ?? undefined} label={describe(stage, color, fitting.worn, view?.flower ?? undefined)} fit="xMidYMax meet" />
                   </MossScene>
                   {view !== null && <figcaption>{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</figcaption>}
                 </figure>
