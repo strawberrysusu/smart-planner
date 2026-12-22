@@ -426,6 +426,8 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // 버튼이 꺼지기 전에 연달아 눌러도 한 번만 보낸다.
+  const lock = useRef(false)
 
   function handle(result: ApiResult<{ team: Team }>) {
     if (result.ok && result.data !== null) {
@@ -439,18 +441,24 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
 
   async function create(event: { preventDefault: () => void }) {
     event.preventDefault()
+    if (lock.current) return
+    lock.current = true
     setBusy(true)
     setError('')
     const result = await api<{ team: Team }>('POST', '/api/teams', { name })
+    lock.current = false
     setBusy(false)
     handle(result)
   }
 
   async function join(event: { preventDefault: () => void }) {
     event.preventDefault()
+    if (lock.current) return
+    lock.current = true
     setBusy(true)
     setError('')
     const result = await api<{ team: Team }>('POST', '/api/teams/join', { inviteCode: code })
+    lock.current = false
     setBusy(false)
     handle(result)
   }

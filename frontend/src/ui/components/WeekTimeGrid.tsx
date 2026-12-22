@@ -208,7 +208,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       {dayLabel}
                     </span>
                     <span
-                      className={`week-day-number font-title text-[1.25rem] md:text-[1.5rem] font-medium md:font-normal leading-none tabular-nums size-9 grid place-items-center shrink-0 ${
+                      className={`week-day-number whitespace-nowrap font-title text-[1.25rem] md:text-[1.5rem] font-medium md:font-normal leading-none tabular-nums size-9 grid place-items-center shrink-0 ${
                         isToday
                           ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary rounded-full'
                           : isSelected

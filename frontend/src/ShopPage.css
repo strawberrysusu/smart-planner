@@ -53,7 +53,7 @@
   display: flex;
   align-items: flex-end;
   gap: 8px;
-  height: 66px;
+  height: calc(46px + 1.25rem);
   padding: 0 clamp(8px, 6%, 64px);
 }
 
@@ -63,7 +63,7 @@
   align-items: center;
   flex: 0 1 84px;
   min-width: 0;
-  height: 54px;
+  height: calc(34px + 1.25rem);
   gap: 2px;
   padding: 6px 2px 0;
   font-size: 0.8125rem;
@@ -77,11 +77,11 @@
 }
 
 .shop-tabs button:hover {
-  height: 58px;
+  height: calc(38px + 1.25rem);
 }
 
 .shop-tabs button[aria-pressed='true'] {
-  height: 66px;
+  height: calc(46px + 1.25rem);
 }
 
 .shop-tabs svg {

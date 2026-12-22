@@ -426,3 +426,16 @@ test('마감이 지나 보관함으로 옮긴 할 일은 성공한 개수만 한
   await open()
   assert.deepEqual(toasts, [])
 })
+
+test('충돌을 알린 뒤 같은 창에서 지우면 최신 할 일을 지운다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const editing = value.tasks[0]
+  props = { ...props, editing }
+  await act(async () => root!.render(createElement(Harness, props)))
+  db.tasks[0] = { ...db.tasks[0], notes: '다른 기기 메모', revision: 9 }
+  await run(async () => { await value.handleSaveTask({ ...editing, title: '고침' }, 'a') })
+  assert.equal(db.tasks.length, 1)
+  await run(async () => { value.deleteTask(editing) })
+  assert.equal(db.tasks.length, 0)
+})

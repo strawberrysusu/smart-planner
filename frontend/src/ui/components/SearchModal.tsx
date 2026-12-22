@@ -256,7 +256,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           {period === 'month' && <span>{tr('{0} 화면 · 제목·날짜·메모·장소·라벨·색', calendarScope === 'team' ? tr('팀') : tr('개인'))}</span>}
         </div>}
         {wantsEvents && (
-          <div className="px-4 py-3 space-y-2 border-b border-light-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
+          <div className="px-4 py-3 space-y-2 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
             <div className="flex flex-wrap items-center gap-2 font-body text-body-sm">
               <label>{tr('캘린더 ')}<select aria-label={tr('검색할 캘린더')} className="bg-light-surface dark:bg-dark-surface" value={calendar} onChange={e => { setCalendar(e.target.value as CalendarScope); setPage(0); }}>
                 <option value="personal">{tr('개인')}</option>

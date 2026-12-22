@@ -124,3 +124,34 @@ test('다른 시간대에서 월간 칸을 눌러 만든 일정과 종일 일정
   await submit()
   assert.deepEqual([writes[1].date, writes[1].endDate, writes[1].allDay], ['2026-12-17', '2026-12-17', true])
 })
+
+test('저장한 뒤 다시 받는 동안에도 앞뒤 달 칸의 일정은 그대로 보인다', async () => {
+  const answer = globalThis.fetch
+  let release = () => {}
+  const gate = new Promise<void>(resolve => { release = resolve })
+  globalThis.fetch = async (input, init) => {
+    if (/month=(2026-11|2027-01)/.test(String(input))) await gate
+    return answer(input, init)
+  }
+  await click(cell('2026-12-15'), '15일')
+  await fill('#event-title', '새 약속')
+  await submit()
+  assert.match(cell('2026-12-15').textContent, /새 약속/)
+  assert.match(cell('2026-11-30').textContent, /지난달 회의/)
+  assert.match(cell('2027-01-02').textContent, /다음달 회의/)
+  await act(async () => release())
+})
+
+test('다른 시간대에서 여러 날짜 등록을 근무 라벨로 바꾸면 누른 칸의 날짜를 고른다', async () => {
+  await act(async () => updatePreference('timeZone', 'America/New_York'))
+  await click(cell('2026-12-15'), '15일')
+  await fill('#event-title', '근무')
+  await click(doc.querySelector<HTMLElement>('.batch-toggle input'), '여러 날짜에 등록')
+  const chosen = () => [...doc.querySelectorAll('.batch-grid button[aria-pressed=true]')].map(button => button.getAttribute('aria-label')).join()
+  const kind = (text: string) => [...doc.querySelectorAll<HTMLElement>('.batch-picker button')].find(button => button.textContent === text)
+  assert.match(chosen(), /12월 16일/)
+  await click(kind('근무 라벨'), '근무 라벨')
+  assert.match(chosen(), /12월 15일/)
+  await click(kind('일정'), '일정')
+  assert.match(chosen(), /12월 16일/)
+})

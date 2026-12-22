@@ -138,11 +138,15 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
       },
       initialTask?.id
     )).catch(() => false);
-    lock.current = false;
     if (!active.current) return;
+    // 창이 실제로 사라지기 전에 Enter가 또 들어오면 두 개가 생기므로, 저장했으면 잠근 채로 닫는다.
+    if (saved !== false) {
+      onClose();
+      return;
+    }
+    lock.current = false;
     setSaving(false);
-    if (saved === false) setSaveError(tr('할 일을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.'));
-    else onClose();
+    setSaveError(tr('할 일을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.'));
   };
 
   return (
@@ -209,7 +213,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={tr('예: 주간 스프린트 회의록 정리')}
+                placeholder={tr('예: 과제 자료 찾기')}
                 className="flex-1 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
               <button
@@ -313,12 +317,12 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           )}
           <details open={Boolean(initialTask?.subtasks.length)}>
             <summary>{tr('에너지 및 세부 단계')}</summary>
-          <div className="grid grid-cols-3 gap-2 items-end">
-            <div className="col-span-2 flex flex-col gap-1.5">
+          <div className="grid grid-cols-1 min-[30rem]:grid-cols-3 gap-2 items-end">
+            <div className="min-[30rem]:col-span-2 flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('에너지 유형')}
               </span>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-[repeat(3,auto)] min-[30rem]:grid-cols-3 gap-1.5">
                 {LAYER_CONFIGS.map((cfg) => {
                   const active = layer === cfg.id;
                   return (
@@ -402,7 +406,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                       type="button"
                       onClick={() => setSubtasks((prev) => prev.filter((item) => item.id !== st.id))}
                       aria-label={tr('단계 삭제')}
-                      className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
                     >
                       <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                         close

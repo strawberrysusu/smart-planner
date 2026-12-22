@@ -165,6 +165,10 @@ button:disabled {
   color: #b3261e;
 }
 
+.dark .text-button.danger {
+  color: var(--color-dark-error);
+}
+
 .sub {
   margin: 0;
   color: var(--text-sub);
@@ -903,11 +907,17 @@ a.menu-item {
   border-color: var(--color-dark-primary);
 }
 
+.dark .survey h1 {
+  color: var(--color-dark-on-surface);
+}
+
+.dark .survey .choice,
 .dark .settings-form .panel .choice {
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
 }
 
+.dark .survey .choice.on,
 .dark .settings-form .panel .choice.on {
   background: var(--color-dark-primary-soft);
   border-color: var(--color-dark-primary);
@@ -1101,8 +1111,12 @@ a.menu-item {
 }
 
 .label-help button {
-  width: 28px;
-  height: 28px;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  line-height: 1;
   font-weight: 700;
   color: var(--text-sub);
   background: var(--surface);
@@ -2011,12 +2025,12 @@ a.menu-item {
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark :where(.feature-shell) .btn-primary {
+.dark :where(.feature-shell, .survey) .btn-primary {
   color: var(--color-dark-on-ink);
   background: var(--color-dark-ink);
 }
 
-.dark :where(.feature-shell) .btn-primary:hover {
+.dark :where(.feature-shell, .survey) .btn-primary:hover {
   background: var(--color-dark-ink-hover);
 }
 
@@ -2033,7 +2047,7 @@ a.menu-item {
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark :where(.feature-shell) .error {
+.dark :where(.feature-shell, .survey) .error {
   color: var(--color-dark-error);
 }
 

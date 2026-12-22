@@ -212,3 +212,16 @@ test('안 읽은 수를 메뉴 버튼에 알리고, 뒤로 가기로 메뉴가 �
   await act(async () => { win.dispatchEvent(new win.Event('popstate')) })
   assert.equal(doc.querySelector('.bell-panel'), null)
 })
+
+test('Esc는 알림 목록만 닫고 바깥 메뉴의 키 처리까지 가지 않는다', async () => {
+  let outside = 0
+  const listen = () => { outside++ }
+  win.addEventListener('keydown', listen)
+  await render(list(0), list(0, []))
+  await toggle()
+  assert.ok(doc.querySelector('.bell-panel'))
+  await act(async () => { doc.body.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+  win.removeEventListener('keydown', listen)
+  assert.equal(doc.querySelector('.bell-panel'), null)
+  assert.equal(outside, 0)
+})

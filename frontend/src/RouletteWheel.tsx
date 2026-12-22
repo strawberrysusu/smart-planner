@@ -1,6 +1,11 @@
 import type { RecommendItem } from './types'
 import { tr, trPreset } from './i18n'
 
+// 한글 한 글자를 1로 볼 때 가장 긴 낱말의 폭
+function longestWord(text: string) {
+  return Math.max(...text.split(/\s+/).map(word => [...word].reduce((width, char) => width + (char < '\u0250' ? 0.55 : 1), 0)))
+}
+
 function sliceColor(index: number, count: number) {
   const color = index % 10
   return `var(--slice-${index === count - 1 && color === 0 ? 1 : color})`
@@ -58,9 +63,11 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
             left: `${50 + 35 * Math.sin(radians)}%`, top: `${50 - 35 * Math.cos(radians)}%`,
             transform: 'translate(-50%, -50%)',
           }
+          const title = trPreset(item.title)
+          const long = longestWord(title)
           return (
-            <div key={item.id} className={dense ? 'rw-ray' : `rw-caption${count > 10 ? ' rw-compact' : ''}`} style={style}>
-              <span className="rw-label" dir="auto">{trPreset(item.title)}</span>
+            <div key={item.id} className={dense ? 'rw-ray' : `rw-caption${count > 10 ? ' rw-compact' : ''}${long > 4.2 && long <= 5.2 ? ' rw-tight' : ''}`} style={style}>
+              <span className="rw-label" dir="auto">{title}</span>
             </div>
           )
         })}

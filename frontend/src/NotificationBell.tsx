@@ -141,6 +141,8 @@ function ActiveNotificationBell({ fallback, onUnread }: Props) {
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        // 좁은 화면에서는 메뉴 안에 있으므로 메뉴까지 함께 닫히지 않게 한다.
+        event.stopPropagation()
         onLeave()
         buttonRef.current?.focus()
       }

@@ -45,6 +45,11 @@
   z-index: 1;
 }
 .dark .create-popup .create-actions { background: var(--color-dark-surface-container-low); }
+.create-popup .create-actions > button { white-space: nowrap; }
+/* 테두리가 있는 취소 버튼과 높이를 맞춘다. */
+.create-popup .create-actions > button[type=submit] { border: 1px solid transparent; }
+/* 큰 글자에서 두 시각이 한 줄에 못 들어가면 아래로 내린다. */
+.create-popup .create-times select { flex: 1 1 6.75rem; width: auto; min-width: 6.75rem; }
 @media (max-width: 26rem) {
   .create-popup .create-dates { grid-template-columns: minmax(0, 1fr); }
 }

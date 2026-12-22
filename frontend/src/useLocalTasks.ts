@@ -159,6 +159,10 @@ export function useLocalTasks({
 
   // 충돌을 알린 뒤 편집 창에서 다시 저장하면 그때 받은 최신 할 일에 고친 칸만 합친다.
   const conflicted = useRef<TaskItem | null>(null)
+  const newestOf = (task: TaskItem) => {
+    const latest = conflicted.current
+    return latest?.id === task.id && (latest.revision ?? 0) > (task.revision ?? 0) ? latest : task
+  }
 
   const sendTask = async (task: TaskItem, previousListId: string, success?: string, method: 'PUT' | 'DELETE' = 'PUT') => {
     if (task.revision === undefined) {
@@ -339,9 +343,7 @@ export function useLocalTasks({
       const before: Partial<TaskItem> = editingTask
       const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(
         ([field, value]) => JSON.stringify(value) !== JSON.stringify(before[field as keyof TaskItem])))
-      const latest = conflicted.current
-      const target = latest?.id === existingId && (latest.revision ?? 0) > (editingTask.revision ?? 0) ? latest : editingTask
-      const saved = await changeTask(target, base => {
+      const saved = await changeTask(newestOf(editingTask), base => {
         const next = { ...base, ...edited }
         // 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
         if (next.archiveReason === 'restored' && 'dueDate' in edited) next.archiveReason = undefined
@@ -353,7 +355,7 @@ export function useLocalTasks({
   }
 
   const deleteTask = (task: TaskItem) => {
-    changeTask(task, base => base, tr('할 일을 지웠어요.'), 'DELETE')
+    changeTask(newestOf(task), base => base, tr('할 일을 지웠어요.'), 'DELETE')
   }
 
   const handleDeleteTask = (taskId: string) => {

@@ -31,6 +31,7 @@ import com.planner.goal.GoalRepository;
 import com.planner.label.Label;
 import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
+import com.planner.notification.NotificationRepository;
 import com.planner.spoon.SpoonService;
 import com.planner.task.Task;
 import com.planner.task.TaskList;
@@ -70,12 +71,15 @@ public class TeamService {
     private final GoalRepository goalRepository;
     private final ActivityService activity;
     private final SpoonService spoons;
+    private final NotificationRepository notifications;
     private final SecureRandom random = new SecureRandom();
 
     public TeamService(TeamRepository teamRepository, TeamMemberRepository teamMemberRepository,
             UserRepository userRepository, LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
             ScheduleRepository scheduleRepository, TaskListRepository taskListRepository,
-            TaskRepository taskRepository, GoalRepository goalRepository, ActivityService activity, SpoonService spoons) {
+            TaskRepository taskRepository, GoalRepository goalRepository, ActivityService activity, SpoonService spoons,
+            NotificationRepository notifications) {
+        this.notifications = notifications;
         this.spoons = spoons;
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
@@ -142,7 +146,7 @@ public class TeamService {
         if (team.isEmpty() || me.isEmpty() || !me.get().getTeamId().equals(teamId)) {
             throw new TeamRuleException(HttpStatus.CONFLICT, TEAM_CHANGED);
         }
-        teamMemberRepository.delete(me.get());
+        removeWithInviteNotices(me.get());
         if (teamMemberRepository.countByTeamId(teamId) == 0) {
             teamRepository.delete(team.get());
         }
@@ -159,9 +163,17 @@ public class TeamService {
         TeamMember target = teamMemberRepository.findByUserId(targetUserId)
                 .filter(member -> member.getTeamId().equals(teamId))
                 .orElseThrow(TeamService::teamChanged);
-        teamMemberRepository.delete(target);
+        removeWithInviteNotices(target);
         activity.record(targetUserId, ActivityCategory.TEAM, ActivityAction.LEFT, teamId,
                 "팀 '" + team.getName() + "'에서 내보내졌어요.");
+    }
+
+    // 초대는 팀원과 함께 지워지므로 답할 수 없게 된 초대 알림도 같이 지운다.
+    private void removeWithInviteNotices(TeamMember member) {
+        for (Object[] notice : notifications.inviteNoticesOf(member.getId())) {
+            notifications.deleteByUserIdAndScheduleId((Long) notice[0], (Long) notice[1]);
+        }
+        teamMemberRepository.delete(member);
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)

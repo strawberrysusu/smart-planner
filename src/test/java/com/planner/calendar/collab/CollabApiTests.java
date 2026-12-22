@@ -202,6 +202,18 @@ class CollabApiTests {
         bell(other).andExpect(jsonPath("$.items.length()").value(1));
     }
 
+    @Test void leavingOrRemovingAMemberTakesTheInviteNoticeAway() throws Exception {
+        request(host,post(ROOT+event("/invites")),selection(g,o)).andExpect(status().isOk());
+        teams.leave(g,team.getId());
+        bell(guest).andExpect(jsonPath("$.unreadCount").value(0));
+        bell(other).andExpect(jsonPath("$.unreadCount").value(1));
+        teams.removeMember(h,team.getId(),o);
+        bell(other).andExpect(jsonPath("$.unreadCount").value(0));
+        teams.join(g,team.getInviteCode()); invite();
+        teams.leave(h,team.getId());
+        bell(guest).andExpect(jsonPath("$.unreadCount").value(0));
+    }
+
     @Test void searchersOwnPrivateEventsCountAsBusy() throws Exception {
         request(host,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(17));
         request(guest,post(ROOT+"/slots"),selection(h)).andExpect(jsonPath("$.length()").value(18));

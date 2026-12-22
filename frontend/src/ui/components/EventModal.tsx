@@ -221,6 +221,12 @@ function EventForm(props: EventModalProps) {
     if (slot && date === (isAllDay ? slot.date : original.date)) changeStartDate(isAllDay ? original.date : slot.date);
     change({ isAllDay: !isAllDay });
   }
+  // 근무 라벨은 시간대를 바꾸지 않으므로, 날짜를 고르지 않았으면 누른 칸의 날짜로 맞춘다.
+  function alignBatch(next: BatchSelection): BatchSelection {
+    if (!slot || date !== original.date || next.dates.length !== 1) return next;
+    const [from, to] = next.labelId === null ? [slot.date, date] : [date, slot.date];
+    return next.dates[0] === from && (next.labelId !== null) !== labelOnly ? { ...next, dates: [to] } : next;
+  }
   function dropLabel() {
     change({
       calendarId: dayLabels?.find(d => d.date === date)?.labelId.toString() ?? 'none',
@@ -363,7 +369,7 @@ function EventForm(props: EventModalProps) {
                 autoFocus
                 value={title}
                 onChange={(e) => change({ title: e.target.value })}
-                placeholder={tr('예: 프로덕트 싱크, 저녁 약속')}
+                placeholder={tr('예: 치과 예약, 저녁 약속')}
                 className="w-full px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
               {recentTitles.length > 0 && (
@@ -376,7 +382,7 @@ function EventForm(props: EventModalProps) {
               {!batching && <CreateTabs confirmSwitch={optionsChanged} switchKind={props.switchKind} title={title}
                 date={slot && date === original.date ? slot.date : date} />}
               {canBatch && <BatchDates selected={date} labels={labels} busy={saving} value={batch}
-                onChange={next => { setBatch(next); setSaveError(''); }} />}
+                onChange={next => { setBatch(alignBatch(next)); setSaveError(''); }} />}
             </div>
             {!labelOnly && <>
             {!batching && <div className="create-dates grid grid-cols-2 gap-gutter-sm">
@@ -405,7 +411,7 @@ function EventForm(props: EventModalProps) {
                 <span className="material-symbols-outlined" aria-hidden="true">{isAllDay ? 'check_circle' : 'schedule'}</span>
                 {tr('하루 종일')}
               </button>
-              {!isAllDay && <div className="flex flex-1 min-w-[14rem] items-center gap-1">
+              {!isAllDay && <div className="create-times flex flex-1 flex-wrap min-w-[min(14rem,100%)] items-center gap-1">
                 <TimeSelect label={tr('시작 시각')} value={startTime} onChange={changeStartTime} />
                 <span aria-hidden="true">–</span>
                 <TimeSelect label={tr('종료 시각')} value={endTime} onChange={endTime => { setAutoOvernight(false); change({ endTime }); }} empty={tr('종료 미정')} />
@@ -690,7 +696,7 @@ function EventForm(props: EventModalProps) {
 
             </>}
             {saveError && <p ref={feedback} role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{saveError}</p>}
-            <div className="create-actions flex items-center justify-end gap-2 pt-1">
+            <div className="create-actions flex flex-wrap items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={dismiss}

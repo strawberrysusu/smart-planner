@@ -69,6 +69,7 @@
 .month-single { display: flex; align-items: center; gap: 3px; }
 .month-member, .month-more { padding-inline: 3px; font-size: 0.75rem; min-width: 0; }
 .month-more { grid-row: 3; line-height: 13px; word-break: keep-all; overflow-wrap: anywhere; min-height: 26px; max-height: 100%; overflow: hidden; }
+.month-member { line-height: 1.15; }
 .month-member:hover, .month-more:hover { text-decoration: underline; }
 @container (width < 105px) {
   .month-time, .month-more > span { display: none; }
@@ -87,7 +88,7 @@
 }
 /* 여섯 주가 모두 필요한 달은 줄을 낮춰 마지막 주까지 한 화면에 담는다. */
 @media (width >= 48rem) and (height < 1060px) {
-  .month-week[data-six-weeks] { --month-heading: 28px; --month-slot: 20px; --month-meter: 14px; min-height: 116px; }
+  :root:not([data-text-size='xlarge']) .month-week[data-six-weeks] { --month-heading: 28px; --month-slot: 20px; --month-meter: 14px; min-height: 116px; }
   [data-six-weeks] .month-more { min-height: 14px; }
   [data-six-weeks] .month-more > span { display: none; }
   [data-six-weeks] .month-more::before { content: attr(data-short); }

@@ -498,7 +498,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           onClick={() => void askDeleteList(list)}
                           aria-label={tr('{0} 목록 삭제', list.title)}
                           title={tr('목록 삭제')}
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant/70 hover:text-light-error dark:hover:text-dark-error hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant/70 dark:text-dark-on-surface-variant/80 hover:text-light-error dark:hover:text-dark-error hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
                         >
                           <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                             delete_outline
@@ -568,7 +568,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setQuickAddOpen((prev) => ({ ...prev, [list.id]: false }))}
-                            className="px-2.5 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
+                            className="px-2.5 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
                           >
                             {tr('취소')}
                           </button>
@@ -685,7 +685,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
                                   task.starred
                                     ? 'text-light-secondary dark:text-dark-secondary'
-                                    : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-light-on-surface-variant hover:text-light-on-surface'
+                                    : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
                                 }`}
                               >
                                 <span
@@ -841,7 +841,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                               type="button"
                               onClick={() => void askDeleteTask(task)}
                               aria-label={tr('{0} 삭제', task.title)}
-                              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant hover:text-light-error dark:hover:text-dark-error transition-opacity shrink-0"
+                              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error transition-opacity shrink-0"
                             >
                               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                                 close
@@ -903,7 +903,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setNewListOpen(false)}
-                      className="px-3 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
+                      className="px-3 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
                     >
                       {tr('취소')}
                     </button>

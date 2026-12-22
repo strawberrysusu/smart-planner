@@ -234,3 +234,12 @@ test('접힌 예상 부하 값이 잘못되면 칸을 펼치고 까닭을 보여
   await press(host)
   assert.equal(saves.length, 1)
 })
+
+test('저장이 끝나 창이 닫히는 사이에 또 눌러도 한 번만 저장한다', async t => {
+  let saves = 0
+  const { host, close } = await mount(t, {}, async () => { saves++; return true })
+  await press(host)
+  await press(host)
+  assert.equal(saves, 1)
+  assert.equal(close.mock.callCount(), 1)
+})

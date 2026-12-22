@@ -20,6 +20,7 @@ let names: Record<string, string> = {}
 let loadedFromYear = Number.POSITIVE_INFINITY
 let loadedToYear = Number.NEGATIVE_INFINITY
 let calendar: HolidayCalendarResponse | null = null
+let loadedCountry: string | null = null
 let loading: Promise<boolean> | null = null
 let revision = 0
 const listeners = new Set<() => void>()
@@ -44,8 +45,13 @@ export function useHolidayRevision() {
   return useSyncExternalStore(subscribe, currentRevision, currentRevision)
 }
 
+// 나라를 바꾼 뒤 조회가 실패하면 예전 나라의 자료로 치지 않고 다음에 다시 받는다.
+function currentCountry() {
+  return loadedCountry === getSettingsPreferences().publicHolidays
+}
+
 function covered(year: number) {
-  return year >= loadedFromYear && year <= loadedToYear
+  return currentCountry() && year >= loadedFromYear && year <= loadedToYear
 }
 
 function isHolidayCalendar(value: HolidayCalendarResponse | null): value is HolidayCalendarResponse {
@@ -73,7 +79,7 @@ async function load(year: number): Promise<boolean> {
   }
 
   const data = result.data
-  if (calendar !== null && calendar.country !== data.country) {
+  if (calendar !== null && (calendar.country !== data.country || loadedCountry !== country)) {
     names = {}
     loadedFromYear = Number.POSITIVE_INFINITY
     loadedToYear = Number.NEGATIVE_INFINITY
@@ -82,6 +88,7 @@ async function load(year: number): Promise<boolean> {
   loadedFromYear = Math.min(loadedFromYear, data.fromYear)
   loadedToYear = Math.max(loadedToYear, data.toYear)
   calendar = data
+  loadedCountry = country
   emit()
   return true
 }
@@ -133,9 +140,10 @@ export function dateToneClass(day: CalendarDay, saturdayBlue: boolean, filled = 
 }
 
 function holidayOn(iso: string): string | null {
-  const name = names[iso]
+  const ready = calendar !== null && currentCountry()
+  const name = ready ? names[iso] : undefined
   if (name) return trPreset(name)
-  const korean = calendar === null && getSettingsPreferences().publicHolidays === 'KR' ? koreanHolidayOn(iso) : null
+  const korean = !ready && getSettingsPreferences().publicHolidays === 'KR' ? koreanHolidayOn(iso) : null
   return korean === null ? null : trPreset(korean)
 }
 

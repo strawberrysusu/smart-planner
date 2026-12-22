@@ -7,6 +7,8 @@ import { EventQuickMenu, type QuickAction } from './ui/components/EventQuickMenu
 import { LoadingScreen } from './ui/components/LoadingScreen'
 import { SearchModal } from './ui/components/SearchModal'
 import type { CalendarEvent } from './ui/types/calendar'
+import { convertSlot, storageZone } from './ui/utils/calendarTimeZone'
+import { useSettingsPreferences } from './settingsPreferences'
 
 const EventShareDialog = lazy(() => import('./ui/components/EventShareDialog').then(m => ({ default: m.EventShareDialog })))
 
@@ -105,6 +107,7 @@ export function PlannerOverlays({
 
 function CalendarEditor({ eventModal, taskModal, allowTaskCreation }: Pick<Props, 'eventModal' | 'taskModal' | 'allowTaskCreation'>) {
   const [draft, setDraft] = useState({ task: false, defaultTitle: eventModal.defaultTitle, defaultDate: eventModal.defaultDate })
+  const { timeZone } = useSettingsPreferences().preferences
   const creating = !eventModal.initialEvent && !eventModal.duplicateFrom
   const shared = {
     defaultDate: draft.defaultDate, defaultTitle: draft.defaultTitle,
@@ -113,7 +116,9 @@ function CalendarEditor({ eventModal, taskModal, allowTaskCreation }: Pick<Props
       task: !draft.task, defaultTitle: title, defaultDate: date || eventModal.defaultDate,
     }) : undefined,
   }
-  if (draft.task) return <TaskModal isOpen {...taskModal} {...shared} initialTask={null}
+  // 달력에서 누른 칸 옆에 창을 띄우도록 서울 기준 시각을 화면의 시간대로 되돌린다.
+  const cell = convertSlot(eventModal.defaultDate, eventModal.defaultStartHour ?? 10, storageZone, timeZone)
+  if (draft.task) return <TaskModal isOpen {...taskModal} {...shared} {...(cell && { anchorDate: cell.date, anchorHour: cell.hour })} initialTask={null}
     defaultListId={taskModal.taskLists[0]?.id ?? ''} onClose={eventModal.onClose} />
   return <EventModal isOpen {...eventModal} {...(creating && shared)} />
 }

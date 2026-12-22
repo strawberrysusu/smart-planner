@@ -161,6 +161,19 @@ test('설정에서 고른 나라의 공휴일을 요청하고, 바꾸면 이전 
   assert.equal(getCalendarDay('2026-11-23').isRed, true)
 })
 
+test('나라를 바꾼 뒤 조회가 실패하면 이전 나라의 공휴일을 숨기고 다음에 다시 받는다', async () => {
+  fakeFetch(() => answer(calendar('KR', '대한민국', 2025, 2027, { '2026-10-09': '한글날' })))
+  await ensureHolidayYear(2026)
+  updatePreference('publicHolidays', 'JP')
+  fakeFetch(() => new Response(null, { status: 503 }))
+  await ensureHolidayYear(2026, true)
+  assert.equal(getCalendarDay('2026-10-09').holiday, null)
+  const sent = fakeFetch(() => answer(calendar('JP', '日本', 2025, 2027, { '2026-11-23': '勤労感謝の日' })))
+  await ensureHolidayYear(2027)
+  assert.equal(sent.length, 1)
+  assert.equal(getCalendarDay('2026-11-23').isRed, true)
+})
+
 test('나라를 바꾼 뒤 늦게 온 이전 나라의 응답은 쓰지 않는다', async () => {
   let reply: (response: Response) => void = () => {}
   globalThis.fetch = (() => new Promise<Response>(resolve => { reply = resolve })) as typeof fetch

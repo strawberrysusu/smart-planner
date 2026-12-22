@@ -83,7 +83,9 @@ export function useCalendarData({
   const edges = useMemo(() => displayEdges(gridDates, month,
     timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [gridDates, month, timeZone])
   const adjacentKey = edges.map(edge => edge.month).join(',')
-  const edgeKey = [scope, team?.id, month, adjacentKey, reloadKey, teamReloadKey, onlineRetryKey].join(':')
+  // 저장할 때마다 앞뒤 달 칸이 비었다 차지 않도록, 다시 받는 동안에도 같은 화면의 자료는 계속 보여 준다.
+  // 팀 구성이 바뀌면 빠진 사람의 일정이 남지 않게 버린다.
+  const edgeKey = [scope, month, adjacentKey, ...(scope === 'team' ? [team?.id, teamReloadKey] : [])].join(':')
   const [accepted, setAccepted] = useState<{ team: Team; month: string; rows: Meeting[] }>()
   const personal = useMemo(() => {
     if (personalMonth?.month !== month) return null
@@ -153,7 +155,7 @@ export function useCalendarData({
       active = false
       cleanups.forEach(cleanup => cleanup())
     }
-  }, [scope, edges, edgeKey, showToast])
+  }, [scope, edges, edgeKey, reloadKey, onlineRetryKey, showToast])
 
   useEffect(() => {
     if (scope !== 'team' || !team || edges.length === 0) return
@@ -175,7 +177,7 @@ export function useCalendarData({
     }
     void loadEdges()
     return () => { active = false }
-  }, [scope, team, edges, edgeKey, showToast])
+  }, [scope, team, edges, edgeKey, reloadKey, onlineRetryKey, showToast])
 
   useEffect(() => {
     let cancelled = false
