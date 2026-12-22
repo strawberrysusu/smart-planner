@@ -27,6 +27,8 @@ public class RecommendService {
 
     static final String SAME_TITLE = "이미 같은 항목이 있습니다.";
 
+    private static final int DEFAULT_ACTIVE_MENUS = 10;
+
     private static final String MENU = "메뉴";
     private static final String POPULAR_CATEGORY = "인기 메뉴";
     private static final Set<String> MENU_NAMES = Set.of(MENU, POPULAR_CATEGORY,
@@ -106,8 +108,11 @@ public class RecommendService {
         }
         int order = categories.isEmpty() ? 0 : Math.min(0, categories.get(0).getSortOrder() - 1);
         RecommendCategory popular = categoryRepository.save(new RecommendCategory(userId, MENU, order));
-        for (int i = 0; i < POPULAR_ITEMS.size(); i++) {
-            itemRepository.save(new RecommendItem(userId, popular.getId(), POPULAR_ITEMS.get(i), i % 2 == 1));
+        int enabled = (int) menuItems(userId).stream().filter(item -> !item.isDisabled()).count();
+        for (String title : POPULAR_ITEMS) {
+            boolean disabled = enabled >= DEFAULT_ACTIVE_MENUS;
+            if (!disabled) enabled++;
+            itemRepository.save(new RecommendItem(userId, popular.getId(), title, disabled));
         }
     }
 
@@ -165,21 +170,25 @@ public class RecommendService {
         if (presets.isEmpty()) return false;
         Map<String, RecommendCategory> categories = new HashMap<>();
         Set<String> titles = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        int enabledMenus = 0;
         if (!presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR)) {
             RecommendCategory menu = categoryRepository.save(new RecommendCategory(userId, MENU, 0));
             categories.put(MENU, menu);
-            for (int i = 0; i < POPULAR_ITEMS.size(); i++) {
-                String title = POPULAR_ITEMS.get(i);
-                itemRepository.save(new RecommendItem(userId, menu.getId(), title, i % 2 == 1));
+            for (String title : POPULAR_ITEMS) {
+                itemRepository.save(new RecommendItem(userId, menu.getId(), title));
                 titles.add(title);
+                enabledMenus++;
             }
         }
         for (PresetRecommendItem preset : presets) {
             String name = MENU_NAMES.contains(preset.getCategory()) ? MENU : preset.getCategory();
-            if (MENU.equals(name) && !titles.add(preset.getTitle())) continue;
+            boolean menu = MENU.equals(name);
+            if (menu && !titles.add(preset.getTitle())) continue;
             RecommendCategory category = categories.computeIfAbsent(name, key -> categoryRepository.save(
                     new RecommendCategory(userId, key, categories.size() + 1)));
-            itemRepository.save(new RecommendItem(userId, category.getId(), preset.getTitle()));
+            boolean disabled = menu && enabledMenus >= DEFAULT_ACTIVE_MENUS;
+            if (menu && !disabled) enabledMenus++;
+            itemRepository.save(new RecommendItem(userId, category.getId(), preset.getTitle(), disabled));
         }
         return true;
     }

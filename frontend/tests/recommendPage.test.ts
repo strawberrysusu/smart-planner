@@ -157,6 +157,15 @@ test('룰렛 항목이 열한 칸이면 두 칸 일찍 글자를 방사형으로
   await mount(t, list([...tenItems(), { id: 11, title: '메뉴 11' }]))
   assert.equal(doc.querySelectorAll('.rw-caption').length, 0)
   assert.equal(doc.querySelectorAll('.rw-ray').length, 11)
+  assert.equal(doc.querySelectorAll('.rw-ray-wrap').length, 11)
+  assert.equal(doc.querySelectorAll('.rw-ray-flip').length, 5)
+})
+
+test('룰렛 항목이 스무 칸을 넘으면 방사형 글자를 한 줄로 줄여 겹치지 않게 한다', async t => {
+  const items = Array.from({ length: 21 }, (_, i) => ({ id: i + 1, title: `메뉴 ${i + 1}` }))
+  await mount(t, list(items))
+  assert.equal(doc.querySelectorAll('.rw-ray').length, 21)
+  assert.equal(doc.querySelectorAll('.rw-ray-wrap').length, 0)
 })
 
 test('당첨 칸은 다른 칸 뒤에 그려져 초록 테두리가 이웃 구분선에 가려지지 않는다', async t => {

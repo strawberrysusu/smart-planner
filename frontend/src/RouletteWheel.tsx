@@ -27,6 +27,9 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
   const count = items.length
   const step = 360 / Math.max(count, 1)
   const dense = count > 10
+  const rayLines = count <= 20 ? 2 : 1
+  const rayFont = count <= 14 ? 3.3 : count <= 20 ? 2.85 : count <= 24 ? 2.95 : 2.65
+  const rayStart = Math.max(16, Math.ceil(count * (1.15 * rayFont * rayLines + 0.8) / (2 * Math.PI)))
   const path = sector(step)
   // 당첨 칸을 마지막에 그려야 옆 칸의 구분선이 초록 테두리 한쪽을 덮지 않는다.
   const slices = items.map((item, index) => ({ item, index }))
@@ -54,12 +57,27 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
         {items.map((item, index) => {
           const a = (angle + index * step) % 360
           const radians = a * Math.PI / 180
-          const style = dense ? { transform: `rotate(${a - 90}deg)` } : {
+          const flip = dense && a > 180
+          const style = dense ? {
+            // 왼쪽 반원에서는 글자를 뒤집어 읽기 방향을 유지한다.
+            left: flip ? 'auto' : '50%',
+            right: flip ? '50%' : 'auto',
+            transform: `rotate(${a + (flip ? 90 : -90)}deg)`,
+            transformOrigin: flip ? 'right center' : 'left center',
+            textAlign: flip ? 'right' as const : 'left' as const,
+            paddingLeft: flip ? '1.5cqw' : `${rayStart}cqw`,
+            paddingRight: flip ? `${rayStart}cqw` : '1.5cqw',
+            fontSize: `${rayFont}cqw`,
+            marginTop: `${-(rayFont * 1.15 * rayLines) / 2}cqw`,
+          } : {
             left: `${50 + 35 * Math.sin(radians)}%`, top: `${50 - 35 * Math.cos(radians)}%`,
             transform: 'translate(-50%, -50%)',
           }
+          const className = dense
+            ? `rw-ray${rayLines > 1 ? ' rw-ray-wrap' : ''}${flip ? ' rw-ray-flip' : ''}`
+            : `rw-caption${count > 10 ? ' rw-compact' : ''}`
           return (
-            <div key={item.id} className={dense ? 'rw-ray' : `rw-caption${count > 10 ? ' rw-compact' : ''}`} style={style}>
+            <div key={item.id} className={className} style={style}>
               <span className="rw-label" dir="auto">{trPreset(item.title)}</span>
             </div>
           )

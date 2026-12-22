@@ -95,13 +95,17 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 .rw-disc { position: absolute; inset: 0; }
 .rw-spinning .rw-disc { transition: transform 3s cubic-bezier(.32,.44,.64,1); }
 .rw-winning-slice { stroke: var(--accent); stroke-width: 4px; }
-.rw-caption, .rw-ray { position: absolute; color: var(--ink); text-align: center; font-weight: 650; font-size: 3.98cqw; letter-spacing: -.035em; line-height: 1.2; transition: opacity 150ms ease-out; }
+.rw-caption, .rw-ray { position: absolute; color: var(--ink); text-align: center; font-weight: 650; letter-spacing: -.035em; line-height: 1.2; transition: opacity 150ms ease-out; }
+.rw-caption { font-size: 3.98cqw; }
 .rw-spinning :is(.rw-caption,.rw-ray) { visibility: hidden; opacity: 0; transition: none; }
 .rw-caption { width: 16.2cqw; }
 .rw-caption.rw-compact { width: 14.2cqw; font-size: 3.55cqw; }
 .rw-label { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .rw-caption .rw-label { display: -webkit-box; white-space: normal; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.rw-ray { top: 50%; left: 50%; width: 45%; transform-origin: left center; margin-top: -1.75cqw; padding-left: 14cqw; font-size: 2.95cqw; line-height: 3.5cqw; }
+.rw-ray { top: 50%; left: 50%; width: 48%; transform-origin: left center; padding: 0 1.5cqw 0 16cqw; font-size: 3.3cqw; line-height: 1.15; text-align: left; }
+.rw-ray .rw-label { overflow-wrap: anywhere; }
+.rw-ray-wrap .rw-label { display: -webkit-box; white-space: normal; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.rw-ray-flip { text-align: right; }
 .rw-pin { position: absolute; width: 8%; left: 46%; top: -3.6%; }
 .rw-spin { position: absolute; inset: 38%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .65cqw; color: #fff; font-size: 4.2cqw; font-weight: 700; line-height: 1.1; border: 1cqw solid var(--divider); border-radius: 50%; background: #006c47; }
 .dark .rw-spin { color: #0f2b21; background: #6db89c; }

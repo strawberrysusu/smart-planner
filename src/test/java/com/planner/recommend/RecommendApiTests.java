@@ -321,30 +321,33 @@ class RecommendApiTests {
     }
 
     @Test
-    void popularDefaultsStartWithHalfDisabledAndCanBeToggled() throws Exception {
+    void menuDefaultsToTenEnabledItemsAndTheRestDisabledAndCanBeToggled() throws Exception {
         MockHttpSession me = TestAccounts.surveyed(mvc, "rec-disabled@example.com", "비활성", "STUDENT", "SOLO");
         String body = start(me);
         List<Boolean> flags = JsonPath.read(body, "$.categories[0].items[*].disabled");
-        assertThat(flags.subList(0, 10)).containsExactly(
-                false, true, false, true, false, true, false, true, false, true);
-        assertThat(flags.subList(10, flags.size())).doesNotContain(true);
+        assertThat(flags).hasSizeGreaterThan(10);
+        assertThat(flags.subList(0, 10)).doesNotContain(true);
+        assertThat(flags.subList(10, flags.size())).doesNotContain(false);
+        assertThat(JsonPath.<List<Boolean>>read(body, "$.categories[1].items[*].disabled")).doesNotContain(true);
 
-        long itemId = idAt(body, "$.categories[0].items[1].id");
-        String enabled = setDisabled(me, itemId, false)
+        long firstId = idAt(body, "$.categories[0].items[0].id");
+        long otherId = idAt(body, "$.categories[0].items[10].id");
+        String toggled = setDisabled(me, firstId, true)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.categories[0].items[1].disabled").value(false))
+                .andExpect(jsonPath("$.categories[0].items[0].disabled").value(true))
                 .andReturn().getResponse().getContentAsString();
-        assertThat(start(me)).isEqualTo(enabled);
-
-        setDisabled(me, itemId, true).andExpect(status().isOk())
-                .andExpect(jsonPath("$.categories[0].items[1].disabled").value(true));
-        setDisabled(me, itemId, null).andExpect(status().isBadRequest())
+        assertThat(start(me)).isEqualTo(toggled);
+        setDisabled(me, firstId, false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].items[0].disabled").value(false));
+        setDisabled(me, otherId, false).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].items[10].disabled").value(false));
+        setDisabled(me, otherId, null).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("사용 여부를 정해 주세요."));
 
         MockHttpSession other = TestAccounts.surveyed(mvc, "rec-disabled-other@example.com", "남", "STUDENT", "SOLO");
         start(other);
-        setDisabled(other, itemId, false).andExpect(status().isNotFound());
-        assertThat(JsonPath.<Boolean>read(start(me), "$.categories[0].items[1].disabled")).isTrue();
+        setDisabled(other, otherId, true).andExpect(status().isNotFound());
+        assertThat(JsonPath.<Boolean>read(start(me), "$.categories[0].items[10].disabled")).isFalse();
     }
 
     @Test
