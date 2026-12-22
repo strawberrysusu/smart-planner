@@ -14,7 +14,7 @@ import { useSettingsPreferences } from './settingsPreferences'
 import { useNicknameInput } from './useNicknameInput'
 import { prepareVocaLogin } from './vocaLogin'
 import { createLatest } from './latest'
-import type { LabelSetting, SettingsData } from './types'
+import type { LabelList, SettingsData } from './types'
 import BackLink from './ui/components/BackLink'
 import {
   SETTINGS_GROUP_TITLE,
@@ -200,6 +200,8 @@ function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogo
 
       <CalendarPreferences onBackground={onBackground}>{plannerOptions}</CalendarPreferences>
 
+      <LabelSettingsSection />
+
       <h2 id="account-title" className={SETTINGS_GROUP_TITLE}>
         {t.accountGroup}
       </h2>
@@ -251,6 +253,75 @@ function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogo
     : menu
 }
 
+function LabelSettingsSection() {
+  const [data, setData] = useState<LabelList | null>(null)
+  const [error, setError] = useState('')
+  const order = useRef(createLatest())
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    const seq = order.current.next()
+    void api<LabelList>('GET', '/api/labels').then((result) => {
+      if (!mounted.current) return
+      if (result.ok && result.data !== null) {
+        if (order.current.apply(seq)) {
+          setData(result.data)
+          setError('')
+        }
+      } else {
+        setError(result.message)
+      }
+    })
+    return () => { mounted.current = false }
+  }, [])
+
+  async function reload(): Promise<LabelList | null> {
+    const seq = order.current.next()
+    const result = await api<LabelList>('GET', '/api/labels')
+    if (!mounted.current) return null
+    if (result.ok && result.data !== null) {
+      if (order.current.apply(seq)) {
+        setData(result.data)
+        setError('')
+      }
+      return result.data
+    }
+    setError(result.message)
+    return null
+  }
+
+  function take(seq: number, list: LabelList, fromChange: boolean) {
+    if (order.current.apply(seq)) {
+      setData(list)
+      setError('')
+    } else if (fromChange) {
+      void reload()
+    }
+  }
+
+  return (
+    <div className="settings settings-form">
+      {error !== '' && <p className="error" role="alert">{error}</p>}
+      {data !== null ? (
+        <LabelSettings
+          labels={data.labels}
+          other={data.other}
+          limit={data.limit}
+          nameMax={data.nameMax}
+          nextSeq={() => order.current.next()}
+          onChange={(seq, list) => take(seq, list, true)}
+          onStale={async () => (await reload())?.labels ?? null}
+        />
+      ) : error === '' && (
+        <p className="settings-loading" role="status">
+          {tr('불러오는 중...')}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, embedded = false }: Props & { embedded?: boolean; onPasswordSaved: () => void; onLogout: Logout }) {
   const { preferences } = useSettingsPreferences()
   const t = settingsText(preferences.language)
@@ -276,29 +347,9 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, embedd
     }
   }, [])
 
-  const labelOrder = useRef(createLatest())
-
   function patchUser(id: number, fields: UserFields) {
     setData((prev) => (prev && prev.user.id === id ? { ...prev, user: { ...prev.user, ...fields } } : prev))
     onMeChange(id, fields)
-  }
-
-  function takeLabels(seq: number, labels: LabelSetting[], otherLabel: LabelSetting, fromChange: boolean) {
-    if (labelOrder.current.apply(seq)) {
-      setData((prev) => prev && { ...prev, labels, otherLabel })
-    } else if (fromChange) {
-      reloadLabels()
-    }
-  }
-
-  async function reloadLabels(): Promise<LabelSetting[] | null> {
-    const seq = labelOrder.current.next()
-    const result = await api<SettingsData>('GET', '/api/settings')
-    if (result.ok && result.data !== null) {
-      takeLabels(seq, result.data.labels, result.data.otherLabel, false)
-      return result.data.labels
-    }
-    return null
   }
 
   return (
@@ -324,7 +375,7 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, embedd
       )}
 
       {data !== null && (
-        <div className="settings">
+        <div className="settings settings-form">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm onSaved={onPasswordSaved} />
           <LogoutAll userId={data.user.id} onLogout={onLogout} />
@@ -332,18 +383,8 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, embedd
           <SituationForm
             data={data}
             onSaved={(user) => patchUser(user.id, { situation: user.situation })}
-            onLabelsAdded={reloadLabels}
           />
           <EmailForm data={data} onSaved={(on) => setData((prev) => prev && { ...prev, emailNotify: on })} />
-          <LabelSettings
-            labels={data.labels}
-            other={data.otherLabel}
-            limit={data.labelLimit}
-            nameMax={data.labelNameMax}
-            nextSeq={() => labelOrder.current.next()}
-            onChange={(seq, list) => takeLabels(seq, list.labels, list.other, true)}
-            onStale={reloadLabels}
-          />
         </div>
       )}
     </div>
@@ -498,10 +539,9 @@ function PasswordForm({ onSaved }: { onSaved: () => void }) {
 type SituationFormProps = {
   data: SettingsData
   onSaved: (user: User) => void
-  onLabelsAdded: () => void
 }
 
-function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
+function SituationForm({ data, onSaved }: SituationFormProps) {
   const [situation, setSituation] = useState(data.user.situation ?? '')
   const [addPresets, setAddPresets] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -530,9 +570,6 @@ function SituationForm({ data, onSaved, onLabelsAdded }: SituationFormProps) {
       text += addedLabels > 0 ? tr(' 기본 라벨 {0}개를 더했어요.', addedLabels) : tr(' 더할 새 라벨은 없었어요.')
       if (skippedForLimit > 0) {
         text += tr(' 라벨이 {0}개라서 {1}개는 못 더했어요.', data.labelLimit, skippedForLimit)
-      }
-      if (addedLabels > 0) {
-        onLabelsAdded()
       }
     }
     setStatus(text)

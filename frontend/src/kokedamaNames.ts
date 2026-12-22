@@ -5,7 +5,7 @@ import type { AccessoryItem, Flower, KokedamaColor, KokedamaStage } from './type
 export const COLOR_NAMES: Record<KokedamaColor, string> = {
   GREEN: '초록', LIME: '연두', TEAL: '청록', PINK: '분홍', PURPLE: '보라', YELLOW: '노랑',
 }
-export const STAGE_NAMES: Record<KokedamaStage, string> = { EARLY: '초기', MIDDLE: '중기', LATE: '후기' }
+export const STAGE_NAMES: Record<KokedamaStage, string> = { EARLY: '아이', MIDDLE: '학생', LATE: '성인' }
 export const ACCESSORY_NAMES: Record<AccessoryItem, string> = {
   RIBBON: '리본', WOOD_STAND: '나무 받침', MUSHROOM: '버섯', BELL: '방울', LIGHTS: '꼬마전구', HOUSE: '작은 집',
   HEART_GLASSES: '하트 안경', STAR_GLASSES: '별 안경', PINK_GLASSES: '분홍 동글이 안경', DAISY_GLASSES: '데이지 안경',

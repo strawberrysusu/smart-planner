@@ -40,7 +40,6 @@ import { RecallContext, openPlannerStore, initialPlanner, type KeyResponse, type
 import type { TaskAlerts } from './ui/data/taskDeadlines'
 import type { CompletionResult, LabelList, SpoonStatus } from './types'
 import type { DayCustomization } from './dayLabelChoices'
-import { clearSettingsProof, hasSettingsProof } from './settingsProof'
 import type {
   AppSection,
   CalendarEvent,
@@ -53,7 +52,7 @@ import { weeklyHealth } from './kokedamaHealth'
 import { useSeoulToday } from './ui/components/useSeoulClock'
 import { PlannerFeaturePanels, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
-import { MobileDayView, ScheduleView, SettingsReauth, SpoonPopupKokedama, TasksView, WeekTimeGrid } from './plannerLazy'
+import { MobileDayView, ScheduleView, SpoonPopupKokedama, TasksView, WeekTimeGrid } from './plannerLazy'
 import { tr, trPreset } from './i18n'
 
 type CalendarScope = 'personal' | 'team'
@@ -256,14 +255,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     personalCategories, choices, categories, members,
     activeCalendars, visibleDayLabels, activeMembers,
     events, myEventCount, teamEventCount,
-    filteredEvents, weeklyStats, selectedDaySummary, selectedDayEvents, selectedEvent,
+    filteredEvents, selectedDaySummary, selectedDayEvents, selectedEvent,
     dayLabelId, teamDayLabels, walkDate, hasWalk,
   } = useCalendarView({
     me, scope, month, selectedDate, language, timeZone,
     personal, sharedMonth, team, teamMonth,
     visibleLayers, calendarChoices, memberChoices,
     showHolidays, showMyEvents, showTeamEvents,
-    rightPanelOpen, fromSearch, selectedEventId, weekDates, dailyCapacity, tasks,
+    rightPanelOpen, fromSearch, selectedEventId, dailyCapacity, tasks,
   })
 
   const recoveryAvailable = tasksReady && !missingTaskStore
@@ -596,11 +595,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   useEffect(() => {
     let cancelled = false
-    function refresh() {
+    async function refresh() {
       const version = ++statusVersion.current
-      void api<SpoonStatus>('GET', '/api/spoons').then((result) => {
-        if (!cancelled && version === statusVersion.current && result.ok) setSpoonStatus(result.data)
-      })
+      const current = () => !cancelled && version === statusVersion.current
+      let result = await api<SpoonStatus>('GET', '/api/spoons', undefined, { background: true })
+      if (current() && result.ok && result.data?.enrolled === false) {
+        result = await api<SpoonStatus>('POST', '/api/spoons/start', undefined, { background: true })
+      }
+      if (current() && result.ok) setSpoonStatus(result.data)
     }
     refresh()
     // 열린 화면에서도 일정 종료 시각을 반영한다.
@@ -613,26 +615,18 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [me.id, rewardDate, reloadKey, onlineRetryKey])
-
-  const [reauth, setReauth] = useState<((verified: boolean) => void) | null>(null)
+  }, [me.id, rewardDate, reloadKey, teamReloadKey, onlineRetryKey])
 
   async function handleCreateLabel(value: DayCustomization): Promise<number | string> {
-    // 설정에서 받은 기존 인증은 유지하고 라벨 추가를 위해 새로 받은 인증만 요청 후 지운다.
-    const verified = hasSettingsProof()
-    if (!verified && !await new Promise<boolean>((resolve) => setReauth(() => resolve))) {
-      return tr('본인 확인을 해야 라벨을 추가할 수 있어요.')
-    }
     const before = new Set(personal?.labels.map((label) => label.id))
     const result = await api<LabelList>('POST', '/api/labels', { name: value.customName, color: value.customColor })
-    if (!verified) clearSettingsProof()
     if (!result.ok || result.data === null) return result.message
     const labels = result.data.labels
     // 응답에 전체 목록이 오므로 새로 보이는 ID 중 가장 큰 값을 방금 만든 라벨로 간주한다.
     const created = labels.filter((label) => !before.has(label.id)).sort((a, b) => b.id - a.id)[0]
     if (!created) return tr('라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.')
     setPersonal((prev) => prev && { ...prev, labels: labels.map(({ id, name, color }) => ({ id, name, color })) })
-    setToastMessage(tr('\'{0}\' 라벨을 추가했어요. 완료 보상은 {1}이슬이에요.', trPreset(created.name), created.spoonReward))
+    setToastMessage(tr('\'{0}\' 라벨을 추가했어요. 활동 점수는 {1}점이에요.', trPreset(created.name), created.spoonReward))
     return created.id
   }
 
@@ -649,13 +643,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       if (result.status === 404 || result.code === 'SCHEDULE_CHANGED') reloadAfterChange()
       return
     }
-    const { schedule, grantedSpoons, alreadyRewarded, spoons } = result.data
+    const { grantedSpoons, alreadyRewarded, spoons } = result.data
     acceptStatus(spoons)
     setToastMessage(
-      !completed ? tr('완료를 취소했어요. 받은 이슬은 그대로예요.')
-        : alreadyRewarded ? tr('일정을 완료했어요. 이 일정의 보상은 전에 이미 처리했어요.')
-        : grantedSpoons > 0 ? tr('일정을 완료하고 보상 이슬 {0}개를 받았어요.', grantedSpoons)
-        : schedule.spoonReward ? tr('일정을 완료했어요. 이슬 한도에 도달해 이번에는 받지 못했어요.')
+      !completed ? tr('완료를 취소했어요. 기록한 활동은 그대로예요.')
+        : alreadyRewarded ? tr('이미 활동 점수를 기록한 일정이에요.')
+        : grantedSpoons > 0 ? tr('오늘 활동에 {0}점을 더했어요.', grantedSpoons)
         : tr('일정을 완료했어요.')
     )
     reloadAfterChange()
@@ -809,7 +802,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onJumpDate={jumpDate}
         onPrev={() => movePeriod(-1)}
         onNext={() => movePeriod(1)}
-        weeklyStats={weeklyStats}
+        growth={spoonStatus?.growth}
         taskCompletedCount={taskCompletedCount}
         taskTotalCount={tasks.length}
         isDark={isDark}
@@ -823,10 +816,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         spoonPopupSlot={(close) => (
           <Suspense fallback={null}>
             <SpoonPopupKokedama
+              key={rewardDate}
               health={health}
-            onOpen={(target) => { close(); openFeaturePanel(target) }}
-            onOpenRewardSettings={() => { close(); requestRewardSettingsJump(); openPanel('settings-account') }}
-          />
+              status={spoonStatus}
+              onChange={acceptStatus}
+              onOpen={(target) => { close(); openFeaturePanel(target) }}
+              onOpenRewardSettings={() => { close(); requestRewardSettingsJump(); openPanel('settings') }}
+            />
           </Suspense>
         )}
         notificationSlot={notificationSlot?.({
@@ -1195,6 +1191,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       <PlannerFeaturePanels
+        key={featurePanel === 'shop' || featurePanel === 'kokedama' || featurePanel === 'showcase' ? rewardDate : undefined}
         health={health}
         featurePanel={featurePanel}
         panel={panel}
@@ -1227,10 +1224,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         }}
         recommendInitialTab={recommendRecovery ? 'recovery' : null}
       />
-
-      {reauth && <Suspense fallback={null}>
-        <SettingsReauth onCancel={() => { setReauth(null); reauth(false) }} onSuccess={() => { setReauth(null); reauth(true) }} />
-      </Suspense>}
 
       {busy && (
         <div className="fixed bottom-4 right-4 z-50 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm shadow-lg">

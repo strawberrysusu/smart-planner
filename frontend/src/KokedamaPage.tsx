@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
 import { healthLabel, type KokedamaHealth } from './kokedamaHealth'
 import HelpTip from './HelpTip'
+import AchievementPanel from './AchievementPanel'
 import Kokedama, { AccessoryPicture, RestingKokedama, type Care } from './Kokedama'
-import { ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
+import { SproutPicture } from './ui/components/GrowthPictures'
+import { STAGE_NAMES, ACCESSORY_NAMES, BODY, COLOR_NAMES, DECOR, GLASSES, MOSS, POTS, STANDS, describe, FLOWER_NAMES } from './kokedamaNames'
 import InteractiveKokedama from './InteractiveKokedama'
 import { ShelfPicture, StorePicture, TAB_ICONS } from './shopPictures'
 import KokedamaHeader from './ui/components/KokedamaHeader'
@@ -46,30 +48,18 @@ type Props = {
   spoons?: SpoonStatus | null
 }
 
-function growthText({ stage, waterUsed }: KokedamaView) {
-  if (waterUsed === 0) return tr('물을 주면 이끼풀이 깨어나요.')
-  if (stage === 'EARLY') return tr('물을 {0}번 더 주면 새싹이 나요.', 3 - waterUsed)
-  if (stage === 'MIDDLE') return tr('물을 {0}번 더 주면 꽃이 펴요.', 6 - waterUsed)
-  return tr('다 자랐어요. 물을 더 줘도 모습은 그대로예요.')
-}
-
-const STAGE_HELP: [KokedamaStage, string, string, boolean][] = [
-  ['EARLY', '잠자는 중', '물 0번. 아직 물을 주지 않아 잠들어 있어요. 물을 한 번 주면 깨어나요.', true],
-  ['EARLY', '초기', '물 1~2번. 막 깨어난 작은 이끼풀이에요.', false],
-  ['MIDDLE', '중기', '물 3~5번. 새싹이 자라고 몸이 커져요.', false],
-  ['LATE', '후기', '물 6번부터. 꽃이 활짝 핀 다 자란 모습이에요.', false],
-]
+const STAGES: [KokedamaStage, number][] = [['EARLY', 0], ['MIDDLE', 700], ['LATE', 2100]]
 
 function StageHelp({ color }: { color: KokedamaColor }) {
   return (
     <HelpTip label={tr('자라는 단계 설명')}>
-        {STAGE_HELP.map(([stage, name, text, sleeping]) => (
-          <span key={name} className="kokedama-help-row">
-            <Kokedama stage={stage} color={color} accessories={[]} label="" sleeping={sleeping} />
-            <span><strong>{tr(name)}</strong>{tr(text)}</span>
-          </span>
-        ))}
-        <span className="kokedama-help-foot">{tr('달이 바뀌면 지금 모습 그대로 선반에 놓이고, 새 이끼풀이 잠든 모습부터 다시 자라요.')}</span>
+      {STAGES.map(([stage, threshold]) => (
+        <span key={stage} className="kokedama-help-row">
+          <Kokedama stage={stage} color={color} accessories={[]} label="" />
+          <span><strong>{tr(STAGE_NAMES[stage])}</strong>{tr('새싹 {0}', threshold)}</span>
+        </span>
+      ))}
+      <span className="kokedama-help-foot">{tr('매일 자정에 새싹만큼 자동으로 물을 줘요. 새싹은 다음 달에도 유지돼요.')}</span>
     </HelpTip>
   )
 }
@@ -84,6 +74,7 @@ const ShelvedPicture = ({ past }: { past: ShelvedKokedama }) => past.stage === '
   : <Kokedama stage={past.stage} color={past.color} accessories={past.accessories} flower={past.flower ?? undefined} label={shelvedText(past)} />
 
 function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalendar, spoons }: Props) {
+  const growth = spoons?.growth
   const [care, setCare] = useState<Care>()
   useEffect(() => {
     if (!care) return
@@ -133,9 +124,9 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
 
   function water(current: KokedamaView) {
     // 물과 꽃씨는 응답 유실 후 재시도해도 중복 차감되지 않도록 사용 전 횟수를 보낸다.
-    void change('POST', 'water', { waterUsed: current.waterUsed }, (next) => {
+    void change('POST', 'water', { waterUsed: current.waterUsed }, () => {
       setCare('dip')
-      return next.stage !== current.stage ? tr('물을 줬어요. 이끼풀이 자랐어요!') : tr('물을 줬어요.')
+      return tr('물을 줬어요.')
     })
   }
 
@@ -176,6 +167,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
           <section className="panel kokedama-home" aria-labelledby="kokedama-title">
             <figure className="kokedama-stage">
               <InteractiveKokedama
+                hydrated={!!growth?.hydration}
                 key={view.month}
                 view={view}
                 health={health}
@@ -205,22 +197,23 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
             <div className="kokedama-water">
               {health && <div className="flex items-center justify-center gap-1 text-sm">
                 {healthLabel(health)}
-                <HelpTip label={tr('보상 이슬 현황')}>
-                  {tr('이번 주 이슬이 35% 미만이면 갈색, 35~75%면 초록색, 75%를 넘으면 보라색이에요. 취소하거나 놓친 계획은 회색 얼룩으로 나타나요. 이슬과 구매한 물건은 그대로예요.')}
+                <HelpTip label={tr('오늘의 균형')}>
+                  {tr('목표의 85~115%면 새싹 100개, 65~135%면 70개, 40~160%면 40개, 그 밖에는 10개예요.')}
                 </HelpTip>
               </div>}
               <p>
-                <strong>{growthText(view)}</strong>
-                <span>{tr('물 {0}번', view.waterUsed)}<StageHelp color={view.color} /></span>
+                <strong className="inline-flex items-center gap-1"><SproutPicture />{tr(STAGE_NAMES[view.stage])}
+                  {growth && (view.stage === 'LATE' ? tr('새싹 {0}', growth.sprouts) : `${growth.sprouts} / ${view.stage === 'EARLY' ? 700 : 2100}`)}
+                </strong>
+                <span>{tr('자동 물 주기 {0}%', growth?.hydration ?? 0)}<StageHelp color={view.color} /></span>
               </p>
-              {/* 물을 여섯 번 주면 꽃이 핀다. */}
               <ol className="kokedama-drops" aria-hidden="true">
-                {Array.from({ length: 6 }, (_, i) => <li key={i} data-full={i < view.waterUsed ? '' : undefined}>{TAB_ICONS.CARE}</li>)}
+                {[10, 40, 70, 100].map(level => <li key={level} data-full={level <= (growth?.hydration ?? 0) ? '' : undefined}>{TAB_ICONS.CARE}</li>)}
               </ol>
               <button type="button" className="btn-primary" disabled={busy || !!care || view.waterLeft === 0} onClick={() => water(view)}>
                 {tr('물 주기 ({0}개 남음)', view.waterLeft)}
               </button>
-              {view.waterLeft === 0 && <p className="sub small">{tr('물은 상점에서 살 수 있어요.')}</p>}
+              <p className="sub small">{tr('매일 자정에 새싹만큼 자동으로 물을 줘요. 새싹은 다음 달에도 유지돼요.')}</p>
               {(view.seedLeft ?? 0) > 0 && (
                 <button type="button" className="btn-secondary kokedama-seed" disabled={busy} onClick={() => changeFlower(view)}>
                   {tr('랜덤 꽃 바꾸기 ({0}개 남음)', view.seedLeft ?? 0)}
@@ -319,6 +312,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
               <h2 id="kokedama-shelf-title" className={big && 'kokedama-shelf-month'}>{big ? shelvedMonth(big) : tr('선반')}</h2>
               <button type="button" className="btn-secondary" onClick={() => shelfDialog.current?.close()}>{tr('닫기')}</button>
             </div>
+            {!big && growth?.achievements && <AchievementPanel growth={growth} />}
             {big ? (
               <div className="kokedama-shelf-big">
                 <ShelvedPicture past={big} />
@@ -327,7 +321,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
             ) : (
               <p className="sub small">
                 {shelf.length === 0
-                  ? tr('이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.')
+                  ? tr('매월 마지막 모습이 여기에 남아요. 새싹과 성장 단계는 이어져요.')
                   : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
               </p>
             )}
@@ -392,6 +386,7 @@ export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalenda
         onOpenCalendar={onOpenCalendar}
         spoons={spoons}
       />
+      {!big && spoons?.growth?.achievements && <AchievementPanel growth={spoons.growth} />}
       {error !== '' && <p className="error" role="alert">{error}</p>}
       {shelf === null && error === '' && <p className="sub">{tr('불러오는 중...')}</p>}
       {shelf !== null && (
@@ -411,7 +406,7 @@ export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalenda
             <>
               <p className="sub small">
                 {shelf.length === 0
-                  ? tr('이번 달이 끝나면 지금 모습 그대로 여기에 놓이고, 새 이끼풀을 키우기 시작해요.')
+                  ? tr('매월 마지막 모습이 여기에 남아요. 새싹과 성장 단계는 이어져요.')
                   : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
               </p>
               {shelf.length > 0 && (

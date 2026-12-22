@@ -1,37 +1,44 @@
-// 예상 부담과 구분하기 위해 잔액에는 ‘보상 이슬’이라는 이름을 쓴다.
+import { useState } from 'react'
+import { api } from './api'
 import { tr } from './i18n'
 import type { SpoonStatus } from './types'
+import { DropPicture } from './ui/components/DropPicture'
+import { SproutPicture, TargetPicture } from './ui/components/GrowthPictures'
 
-function SpoonStatusBar({ status }: { status: SpoonStatus }) {
-  const limits = [
-    { name: tr('이번 주'), earned: status.earnedThisWeek, limit: status.weeklyLimit },
-    { name: tr('이번 달'), earned: status.earnedThisMonth, limit: status.monthlyLimit },
-  ]
+export default function SpoonStatusBar({ status, onChange }: {
+  status: SpoonStatus
+  onChange?: (next: SpoonStatus) => void
+}) {
+  const { growth } = status
+  const [target, setTarget] = useState(growth.target)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function save() {
+    setBusy(true)
+    const result = await api<SpoonStatus>('POST', '/api/spoons/target', { target })
+    setBusy(false)
+    if (result.ok && result.data) onChange?.(result.data)
+    else setError(result.message)
+  }
   return (
-    <section
-      aria-label={tr('보상 이슬 현황')}
-      className="p-3 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2 shrink-0"
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-title text-title-sm">{tr('보상 이슬')}</span>
-        <span className="font-mono text-mono-md tabular-nums">{tr('{0}개##개수', status.unlimited ? '∞' : status.balance)}</span>
+    <section className="flex w-full flex-col gap-2 text-xs tabular-nums">
+      <div className="flex flex-wrap items-center justify-between gap-1 font-semibold">
+        <span className="inline-flex items-center gap-1"><SproutPicture />{tr('새싹 {0}', growth.sprouts)}</span>
+        <span className="inline-flex items-center gap-1"><DropPicture className="size-5" />{tr('{0} 이슬', status.unlimited ? '∞' : status.balance)}</span>
       </div>
-      {limits.map(({ name, earned, limit }) => (
-        <div key={name} className="flex items-center gap-2 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-          <span className="shrink-0">{name}</span>
-          <div className="flex-1 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden" aria-hidden="true">
-            <div
-              className="h-full rounded-full bg-light-tertiary dark:bg-dark-tertiary"
-              style={{ width: `${Math.min(100, (earned / limit) * 100)}%` }}
-            />
-          </div>
-          <span className="font-mono tabular-nums shrink-0">
-            {earned}/{limit}
-          </span>
-        </div>
-      ))}
+      <span>{tr('연속 {0}일 · 이번 주 {1}/5일 · 이번 달 {2}/20일', growth.streak, Math.min(5, growth.weekDays), Math.min(20, growth.monthDays))}</span>
+      {growth.pendingTarget && <strong>{tr('{0}부터 목표 {1}점', growth.activatesOn, growth.pendingTarget)}</strong>}
+      {growth.editableOn ? <span>{tr('{0}부터 다시 변경할 수 있어요.', growth.editableOn)}</span> : onChange && (
+        <form className="flex flex-col gap-1" onSubmit={e => { e.preventDefault(); void save() }}>
+          <label className="flex items-center gap-2">
+            <TargetPicture />{tr('하루 활동 목표')} <strong>{target}</strong>
+            <input className="min-w-0 flex-1 accent-light-primary dark:accent-dark-primary" type="range" min="1" max="100" value={target}
+              disabled={busy} onChange={e => setTarget(Number(e.target.value))} />
+          </label>
+          {target !== growth.target && <button className="btn-primary" disabled={busy}>{tr('내일부터 적용 · 7일간 고정')}</button>}
+          {error && <span role="alert">{error}</span>}
+        </form>
+      )}
     </section>
   )
 }
-
-export default SpoonStatusBar

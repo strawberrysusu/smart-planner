@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.LockModeType;
 
 public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
+    boolean existsByUserId(Long userId);
+
     // 휴지통에 있는 미완료 일정도 포함하므로 Schedule의 SQLRestriction을 적용하지 않는다.
     @Query(value = """
             select count(*) from schedules

@@ -52,6 +52,13 @@ class SpoonServiceTests {
     @Autowired
     private ScheduleRepository schedules;
 
+    @Autowired private SpoonEntryRepository entries;
+
+    private void credit(int amount) {
+        entries.save(new SpoonEntry(userId, "EARN", amount, amount, UUID.randomUUID().toString(),
+                LocalDateTime.ofInstant(now, TimeConfig.ZONE)));
+    }
+
     private Long userId;
 
     @BeforeEach
@@ -68,7 +75,7 @@ class SpoonServiceTests {
     void unfinishedPlansChangeOnlyTheWeeklyAppearance() {
         var today = LocalDateTime.parse("2026-12-09T10:00").toLocalDate();
         var start = java.time.LocalTime.of(9, 0);
-        spoons.earn(userId, 25, "reward");
+        credit(25);
         spoons.spend(userId, 5, "purchase");
         var before = spoons.status(userId);
         var event = schedules.save(new Schedule(userId, today, start, start.plusHours(2), "plan", null, true));
@@ -85,66 +92,83 @@ class SpoonServiceTests {
         var after = spoons.status(userId);
         assertThat(after.hasWeeklySetback()).isTrue();
         assertThat(after.balance()).isEqualTo(20);
-        assertThat(after.earnedThisWeek()).isEqualTo(25);
+        assertThat(after.growth().activity()).isZero();
         at("2026-12-14T00:00");
         assertThat(spoons.status(userId).hasWeeklySetback()).isFalse();
     }
 
     @Test
-    void sameSourceIsPaidOnlyOnce() {
-        SpoonEntry first = spoons.earn(userId, 4, "schedule:1");
-        SpoonEntry again = spoons.earn(userId, 8, "schedule:1");
-
-        assertThat(again.getId()).isEqualTo(first.getId());
-        assertThat(spoons.status(userId).balance()).isEqualTo(4);
+    void activitySettlesOnceAndExcessReducesGrowth() {
+        spoons.recordActivity(userId, 10, "schedule:1");
+        assertThat(spoons.recordActivity(userId, 10, "schedule:1")).isZero();
+        assertThat(spoons.status(userId).growth().projectedSprouts()).isEqualTo(100);
+        spoons.recordActivity(userId, 4, "schedule:2");
+        assertThat(spoons.status(userId).growth().projectedSprouts()).isEqualTo(40);
+        at("2026-12-10T00:00");
+        assertThat(spoons.status(userId).growth().sprouts()).isEqualTo(40);
+        assertThat(spoons.begin(userId).growth().hydration()).isEqualTo(40);
+        assertThat(spoons.status(userId).balance()).isZero();
     }
 
     @Test
-    void weeklyLimitPaysTheRestThenZeroAndReopensOnMonday() {
-        spoons.earn(userId, 47, "a");
-
-        SpoonEntry partial = spoons.earn(userId, 8, "b");
-        assertThat(partial.getAmount()).isEqualTo(3);
-        assertThat(partial.getRequestedAmount()).isEqualTo(8);
-        assertThat(spoons.earn(userId, 8, "c").getAmount()).isZero();
-
-        at("2026-12-13T23:59");
-        assertThat(spoons.earn(userId, 8, "d").getAmount()).isZero();
-        at("2026-12-14T00:00");
-        assertThat(spoons.earn(userId, 8, "e").getAmount()).isEqualTo(8);
-        // 한도 때문에 못 받은 일정은 다음 주에 다시 완료해도 새로 받지 않는다
-        assertThat(spoons.earn(userId, 8, "c").getAmount()).isZero();
-    }
-
-    @Test
-    void monthlyLimitStopsAtTwoHundredEvenAfterSpending() {
-        String[] days = { "2026-12-01T10:00", "2026-12-07T10:00", "2026-12-14T10:00", "2026-12-21T10:00" };
-        for (String day : days) {
-            at(day);
-            spoons.earn(userId, 50, day);
+    void milestonesAndCalendarResets() {
+        for (int i = 1; i <= 21; i++) {
+            at("2026-12-%02dT12:00".formatted(i));
+            spoons.recordActivity(userId, 10, "schedule:" + i);
         }
+        at("2026-12-22T00:00");
+        var status = spoons.status(userId);
+        assertThat(status.growth().dailySprouts()).isEqualTo(2100);
+        assertThat(status.growth().achievementSprouts()).isEqualTo(25 + 40 + 75);
+        assertThat(status.growth().sprouts()).isEqualTo(2240);
+        assertThat(status.balance()).isEqualTo(7 * 15 + 3 * 40 + 50 + 150 + 100);
+        assertThat(spoons.begin(userId)).isEqualTo(status);
         spoons.spend(userId, 50, "buy");
-        at("2026-12-28T10:00");
-
-        assertThat(spoons.earn(userId, 8, "over").getAmount()).isZero();
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(150, 0, 50, 200, 200, false, false));
+        at("2027-01-01T00:00");
+        var january = spoons.status(userId);
+        assertThat(january.balance()).isEqualTo(status.balance() - 50);
+        assertThat(january.growth().monthDays()).isZero();
+        assertThat(january.growth().streak()).isZero();
+        assertThat(january.growth().sprouts()).isEqualTo(2340);
+        assertThat(january.growth().achievements()).isEqualTo(status.growth().achievements());
     }
 
     @Test
-    void newMonthClearsBalanceButKeepsCountingTheWeek() {
-        // 2026-11-30(월)과 2026-12-01(화)은 같은 주다
-        at("2026-11-30T23:59");
-        spoons.earn(userId, 45, "november");
-        at("2026-12-01T00:00");
+    void incompleteStreaksDoNotStackAndBonusesNeverWater() {
+        for (int day : List.of(7, 8, 10, 11, 12)) {
+            at("2026-12-%02dT10:00".formatted(day));
+            spoons.recordActivity(userId, 10, "schedule:" + day);
+        }
+        var before = spoons.status(userId).growth();
+        assertThat(before.achievementSprouts()).isZero();
+        assertThat(before.achievements()).anyMatch(a -> a.id().equals("STREAK") && a.progress() == 2);
+        at("2026-12-13T00:00");
+        var after = spoons.status(userId).growth();
+        assertThat(after.achievementSprouts()).isEqualTo(65);
+        assertThat(after.hydration()).isEqualTo(100);
+        assertThat(after.dailySprouts()).isEqualTo(510);
+        assertThat(after.sprouts()).isEqualTo(575);
+        assertThat(after.milestoneDew()).isEqualTo(55);
+    }
 
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(0, 45, 50, 0, 200, false, false));
-        assertThat(spoons.earn(userId, 8, "december").getAmount()).isEqualTo(5);
-        assertThat(spoons.status(userId).balance()).isEqualTo(5);
+    @Test
+    void targetActivatesTomorrowThenLocksForSevenDays() {
+        assertThatThrownBy(() -> spoons.target(userId, 0)).isInstanceOf(RuleException.class);
+        var pending = spoons.target(userId, 15).growth();
+        assertThat(pending.target()).isEqualTo(10);
+        assertThat(pending.pendingTarget()).isEqualTo(15);
+        assertThatThrownBy(() -> spoons.target(userId, 20)).isInstanceOf(RuleException.class);
+        at("2026-12-10T00:00");
+        assertThat(spoons.status(userId).growth().target()).isEqualTo(15);
+        at("2026-12-16T23:59");
+        assertThatThrownBy(() -> spoons.target(userId, 20)).isInstanceOf(RuleException.class);
+        at("2026-12-17T00:00");
+        assertThat(spoons.target(userId, 20).growth().pendingTarget()).isEqualTo(20);
     }
 
     @Test
     void spendingNeedsEnoughBalanceAndIsNotRepeated() {
-        spoons.earn(userId, 20, "a");
+        credit(20);
         spoons.spend(userId, 12, "buy:1");
         spoons.spend(userId, 12, "buy:1");
 
@@ -161,11 +185,12 @@ class SpoonServiceTests {
         List<Callable<Object>> spends = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             String key = "together:" + i;
-            earns.add(() -> spoons.earn(userId, 12, key));
+            earns.add(() -> spoons.recordActivity(userId, 12, "same"));
             spends.add(() -> spoons.spend(userId, 20, "buy-" + key));
         }
 
-        assertThat(Together.run(earns)).allMatch(SpoonEntry.class::isInstance);
+        credit(50);
+        assertThat(Together.run(earns)).filteredOn(Integer.valueOf(12)::equals).hasSize(1);
         assertThat(spoons.status(userId).balance()).isEqualTo(50);
 
         assertThat(Together.run(spends)).filteredOn(SpoonEntry.class::isInstance).hasSize(2);

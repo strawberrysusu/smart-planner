@@ -5,11 +5,14 @@ public enum KokedamaStage {
 
     RESTING, EARLY, MIDDLE, LATE;
 
-    public static KokedamaStage of(int waterUsed) {
-        if (waterUsed >= 6) {
+    static final int STUDENT = 700;
+    static final int ADULT = 2100;
+
+    public static KokedamaStage of(int sprouts) {
+        if (sprouts >= ADULT) {
             return LATE;
         }
-        return waterUsed >= 3 ? MIDDLE : EARLY;
+        return sprouts >= STUDENT ? MIDDLE : EARLY;
     }
 
 }

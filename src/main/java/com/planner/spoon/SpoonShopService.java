@@ -32,7 +32,8 @@ public class SpoonShopService {
     }
 
     // owned = 이번 달에 사서 아직 안 쓴 개수
-    public record Product(SpoonShopItem item, int price, long owned, boolean complete) {
+    public record Product(SpoonShopItem item, int price, long owned, boolean complete, int requiredSprouts,
+            int requiredDays, boolean locked) {
     }
 
     public record Shop(SpoonService.Status spoons, List<Product> products) {
@@ -46,12 +47,18 @@ public class SpoonShopService {
     private Shop shop(Long userId, Map<String, Integer> prices) {
         String month = SpoonPolicy.monthKey(LocalDate.now(clock));
         List<SpoonItem> items = itemRepository.findByUserIdAndMonthKeyOrderByIdAsc(userId, month);
+        var status = spoonService.status(userId);
         List<Product> products = Arrays.stream(SpoonShopItem.values())
                 .filter(item -> prices.containsKey(item.name()))
-                .map(item -> new Product(item, prices.get(item.name()),
-                        items.stream().filter(each -> each.is(item) && !each.isUsed()).count(), complete(items, item)))
+                .map(item -> {
+                    int price = prices.get(item.name());
+                    var gate = item.gate();
+                    long owned = items.stream().filter(each -> each.is(item) && !each.isUsed()).count();
+                    return new Product(item, price, owned, complete(items, item), gate.sprouts(), gate.days(),
+                            gate.locked(status.growth()));
+                })
                 .toList();
-        return new Shop(spoonService.status(userId), products);
+        return new Shop(status, products);
     }
 
     // 회원 행을 먼저 잠가, 같은 requestId의 재전송·동시 요청에도 한 번만 산다.
@@ -66,6 +73,9 @@ public class SpoonShopService {
         Integer price = prices.get(item.name());
         if (price == null) {
             throw new RuleException(HttpStatus.CONFLICT, "상점에 없는 물건입니다.");
+        }
+        if (item.gate().locked(spoonService.growth(userId, LocalDate.now(clock)))) {
+            throw new RuleException(HttpStatus.CONFLICT, "아직 잠겨 있는 물건이에요.");
         }
         if (complete(itemRepository.findByUserIdAndMonthKeyOrderByIdAsc(
                 userId, SpoonPolicy.monthKey(LocalDate.now(clock))), item)) {

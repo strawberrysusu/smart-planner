@@ -20,7 +20,7 @@ import com.planner.config.TimeConfig;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
-@SpringBootTest(properties = { "planner.spoons.starting=50", "planner.spoons.starting-month=2026-12" })
+@SpringBootTest
 @AutoConfigureTestDatabase
 class SpoonStartingTests {
 
@@ -44,18 +44,19 @@ class SpoonStartingTests {
         now = LocalDateTime.parse(koreaTime).atZone(TimeConfig.ZONE).toInstant();
     }
 
+    @Autowired SpoonEntryRepository entries;
+
     @Test
-    void onlyTheChosenMonthStartsWithFiftySpoonsThatDoNotCountTowardTheLimits() {
+    void currentLegacyBalanceCarriesOnceAndDoesNotProduceGrowth() {
         at("2026-12-09T10:00");
         Long userId = users.save(new User("start-" + UUID.randomUUID() + "@example.com", "x", "시작")).getId();
-
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(50, 0, 50, 0, 200, false, false));
-        spoons.spend(userId, 30, "buy:1");
-        spoons.earn(userId, 4, "schedule:1");
-        assertThat(spoons.status(userId)).isEqualTo(new SpoonService.Status(24, 4, 50, 4, 200, false, false));
-
-        at("2027-01-04T10:00");
         assertThat(spoons.status(userId).balance()).isZero();
+        entries.save(new SpoonEntry(userId, "EARN", 50, 50, "schedule:1", LocalDateTime.ofInstant(now, TimeConfig.ZONE)));
+        assertThat(spoons.begin(userId).balance()).isEqualTo(50);
+        spoons.spend(userId, 30, "buy:1");
+        assertThat(spoons.recordActivity(userId, 4, "schedule:1")).isZero();
+        assertThat(spoons.begin(userId).growth().activity()).isZero();
+        at("2027-01-04T10:00");
+        assertThat(spoons.status(userId).balance()).isEqualTo(20);
     }
-
 }

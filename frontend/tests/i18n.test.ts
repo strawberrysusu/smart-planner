@@ -112,10 +112,10 @@ test("한국어 '이끼풀'은 일본어에서 'こけだま'로 나오고, 상�
   for (const [korean, [, japanese]] of Object.entries(TEXTS)) {
     if (korean.includes('이끼풀')) assert.match(japanese, /こけだま/, korean)
   }
-  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '후기 단계, 청록 색 이끼풀, 작은 집 장식')
+  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '성인 단계, 청록 색 이끼풀, 작은 집 장식')
   updatePreference('language', 'ja')
   assert.equal(tr('이끼풀'), 'こけだま')
-  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '後期、青緑のこけだま、飾り：小さな家')
-  assert.equal(trServer('이슬이 3개 모자라요.'), 'シズクが3個足りません。')
-  assert.equal(trServer("'과제' 보상은 3~8이슬 사이로 정해 주세요."), '「과제」のごほうびは3〜8シズクの間で決めてください。')
+  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), 'おとな、青緑のこけだま、飾り：小さな家')
+  assert.equal(trServer('이슬이 3개 모자라요.'), 'しずくが3個足りません。')
+  assert.equal(trServer("'과제' 활동 점수는 3~8점 사이로 정해 주세요."), '「과제」の活動ポイントは3〜8点の間で決めてください。')
 })

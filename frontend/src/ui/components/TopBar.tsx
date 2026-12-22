@@ -1,10 +1,10 @@
-import { DropPicture } from './DropPicture';
+import { SproutPicture, TargetPicture } from './GrowthPictures';
 import React, { useEffect, useRef, useState } from 'react';
 import { VIEW_LABELS } from '../data/calendarViews';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type MemberConfig, type MemberId, type ViewMode } from '../types/calendar';
 import './WeeklyBalance.css';
-import { type calculateWeekSpoons, formatSpoonCount } from '../utils/calendarUtils';
+import type { Growth } from '../../types';
 import { MobileMonthPicker } from './MobileMonthPicker';
 import { MonthNavigation } from './MonthNavigation';
 import { PentaskHomeButton } from './PentaskLogo';
@@ -32,7 +32,7 @@ interface TopBarProps {
   onJumpDate: (iso: string) => void;
   onPrev: () => void;
   onNext: () => void;
-  weeklyStats: ReturnType<typeof calculateWeekSpoons>;
+  growth?: Growth;
   taskCompletedCount: number;
   taskTotalCount: number;
   isDark: boolean;
@@ -70,7 +70,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onJumpDate,
   onPrev,
   onNext,
-  weeklyStats,
+  growth,
   taskCompletedCount,
   taskTotalCount,
   isDark,
@@ -126,15 +126,12 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [viewMenuOpen, spoonMenuOpen]);
 
-  const { totalLoad, weeklyCapacity, percent, idealMin, idealMax, zone, statusText } = weeklyStats;
-  const formattedLoad = formatSpoonCount(totalLoad);
-  const range = `${tr('적정 범위')} ${idealMin}–${idealMax}`;
-  const summaryLabel = tr('주간 에너지 이슬 요약');
-  const meterStyle = {
-    '--position': `${Math.min(100, totalLoad / Math.max(1, weeklyCapacity) * 100)}%`,
-    '--low': `${idealMin / Math.max(1, weeklyCapacity) * 100}%`,
-    '--high': `${idealMax / Math.max(1, weeklyCapacity) * 100}%`,
-  } as React.CSSProperties;
+  const ratio = growth ? growth.activity / growth.target * 100 : 0;
+  const percent = growth ? Number(ratio.toFixed(1)) : '–';
+  const summaryLabel = tr('오늘의 균형');
+  const statusText = growth ? tr('자정에 새싹 +{0} 예상', growth.projectedSprouts) : '';
+  const zone = ratio < 85 ? 'light' : ratio > 115 ? 'excess' : 'balanced';
+  const meterStyle = { '--low': '42.5%', '--high': '57.5%', '--position': `${Math.min(100, ratio / 2)}%` } as React.CSSProperties;
   const headerHumanMembers = members.filter((m) => !m.isVirtual);
 
   const currentDayCount =
@@ -178,11 +175,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           aria-haspopup="dialog"
           aria-expanded={spoonMenuOpen}
           aria-label={`${summaryLabel} · ${percent}% · ${statusText}`}
-          title={`${tr('순 주간 부하')} · ${statusText}`}
+          title={`${tr('오늘의 균형')} · ${statusText}`}
           className="weekly-button flex min-h-11 cursor-pointer items-center gap-3 rounded-full px-2 lg:px-3 transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-expanded:bg-light-surface-container-high dark:aria-expanded:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span className="weekly-meter font-label text-xs font-semibold tabular-nums">
-            <DropPicture className="size-4 lg:size-5" />
+            <SproutPicture className="size-4 lg:size-5" />
             {track}
             <span>{percent}%</span>
           </span>
@@ -197,7 +194,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     return (
       <div
         role="dialog"
-        aria-label={tr('주간 에너지 이슬 안내 및 목표 가이드')}
+        aria-label={tr('오늘의 균형')}
         aria-hidden={!spoonMenuOpen}
         className={`absolute right-0 text-light-on-surface dark:text-dark-on-surface mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto w-[330px] sm:w-[372px] max-md:fixed max-md:inset-x-3 max-md:top-16 max-md:w-auto max-w-[calc(100vw-24px)] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-4 z-50 flex flex-col gap-3.5 text-left origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
           spoonMenuOpen
@@ -209,11 +206,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           <>
             <div className="flex flex-col gap-2 text-xs tabular-nums text-(--tone)">
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <strong>{tr('순 주간 부하')} · {tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}</strong>
-                <span>{statusText}</span>
+                <strong className="inline-flex items-center gap-1"><TargetPicture />{summaryLabel} {growth && `${growth.activity} / ${growth.target}`}</strong>
+                <span className="inline-flex items-center gap-1"><SproutPicture />{statusText}</span>
               </div>
               {track}
-              <div className="flex justify-between"><span>0</span><span>{range}</span><span>{weeklyCapacity}</span></div>
+              <div className="flex justify-between"><span>0%</span><span>{tr('적정 범위')} 85–115%</span><span>200%+</span></div>
             </div>
             {spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
           </>

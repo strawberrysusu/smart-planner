@@ -40,14 +40,36 @@ export type Schedule = ScheduleDetails & {
   spoonReward?: number
 }
 
-// 보상 스푼 잔액은 일정의 예상 부담과 별개다.
+export type Achievement = {
+  id: 'FIRST_EVENT' | 'TEAM' | 'STREAK' | 'WEEK' | 'HALF_MONTH'
+  progress: number
+  goal: number
+  reward: number
+}
+
+export type Growth = {
+  achievements: Achievement[]
+  dailySprouts: number
+  achievementSprouts: number
+  activity: number
+  target: number
+  pendingTarget: number | null
+  activatesOn: string | null
+  editableOn: string | null
+  projectedSprouts: 10 | 40 | 70 | 100
+  sprouts: number
+  hydration: number
+  balancedDays: number
+  streak: number
+  weekDays: number
+  monthDays: number
+}
+
 export type SpoonStatus = {
-  balance: number // 이번 달 잔액
-  earnedThisWeek: number
-  weeklyLimit: number
+  balance: number
+  growth: Growth
+  enrolled: boolean
   hasWeeklySetback?: boolean
-  earnedThisMonth: number
-  monthlyLimit: number
   unlimited?: boolean // 테스트용 무한 이슬
 }
 
@@ -67,7 +89,7 @@ export type ShopItem = 'WATER' | 'NUTRIENT' | 'FLOWER_SEED' | AccessoryItem
 export type Shop = {
   spoons: SpoonStatus
   // owned는 이번 달 미사용 수량, complete는 이번 달 추가 구매가 필요 없는 상태다.
-  products: { item: ShopItem; price: number; owned: number; complete: boolean }[]
+  products: { item: ShopItem; price: number; owned: number; complete: boolean; locked: boolean; requiredDays: number; requiredSprouts: number }[]
 }
 
 export type KokedamaStage = 'EARLY' | 'MIDDLE' | 'LATE'
@@ -207,6 +229,7 @@ export type LabelList = {
   labels: LabelSetting[]
   other: LabelSetting // ID가 -1인 기타 라벨은 보상만 수정할 수 있다.
   limit: number
+  nameMax: number
 }
 
 export type SituationOption = {

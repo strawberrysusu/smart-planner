@@ -8,10 +8,11 @@ import { STAGE_NAMES, describe } from './kokedamaNames'
 import type { KokedamaView } from './types'
 
 
-export default function InteractiveKokedama({ view, health, care, title, onTap }: {
+export default function InteractiveKokedama({ view, health, care, hydrated, title, onTap }: {
   view: KokedamaView
   health?: KokedamaHealth
   care?: Care
+  hydrated?: boolean
   title?: ReactNode
   onTap?: () => void
 }) {
@@ -22,7 +23,7 @@ export default function InteractiveKokedama({ view, health, care, title, onTap }
     setTaps(0)
   }
   const attached = view.accessories.filter((each) => each.attached).map((each) => each.item)
-  const rocks = taps - (!awake && view.waterUsed === 0 ? 1 : 0)
+  const rocks = taps - (!awake && !hydrated && view.stage === 'EARLY' && view.waterUsed === 0 ? 1 : 0)
   const sleeping = rocks < 0
   const motion = sleeping ? undefined : rocks > 0 ? rocks : taps ? 'wake' : 'idle'
   const hint = sleeping ? tr('눌러서 깨우기') : tr('눌러서 흔들기')

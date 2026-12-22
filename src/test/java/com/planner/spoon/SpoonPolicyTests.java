@@ -30,12 +30,13 @@ class SpoonPolicyTests {
     }
 
     @Test
-    void grantsOnlyWhatIsLeftUnderBothLimits() {
-        assertThat(SpoonPolicy.grant(8, 0, 0)).isEqualTo(8);
-        assertThat(SpoonPolicy.grant(8, 47, 100)).isEqualTo(3);
-        assertThat(SpoonPolicy.grant(8, 10, 198)).isEqualTo(2);
-        assertThat(SpoonPolicy.grant(8, 50, 100)).isZero();
-        assertThat(SpoonPolicy.grant(8, 0, 200)).isZero();
+    void symmetricPayoutsIncludeExactBoundaries() {
+        int[] distances = {0, 15, 16, 35, 36, 60, 61, 100};
+        int[] payouts = {100, 100, 70, 70, 40, 40, 10, 10};
+        for (int i = 0; i < distances.length; i++) {
+            assertThat(Balance.payout(100 + distances[i], 100)).isEqualTo(payouts[i]);
+            assertThat(Balance.payout(100 - distances[i], 100)).isEqualTo(payouts[i]);
+        }
     }
 
     @Test

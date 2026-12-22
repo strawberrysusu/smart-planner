@@ -355,7 +355,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                           {task.title}
                         </span>
                         <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap shrink-0">
-                          {tr('{0} 이슬', formatSignedSpoons(task.spoons))}
+                          {tr('{0} 점', formatSignedSpoons(task.spoons))}
                         </span>
                       </div>
                       <div className="flex items-center flex-wrap gap-1.5 font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">

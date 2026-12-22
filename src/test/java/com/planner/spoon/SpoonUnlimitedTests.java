@@ -28,7 +28,7 @@ class SpoonUnlimitedTests {
     }
 
     @Test
-    void balanceIsInfiniteAndEveryShopItemCanBeBoughtWithoutEarning() {
+    void infiniteTestBalanceStillRequiresGrowth() {
         Long userId = newUser();
 
         SpoonService.Status before = spoons.status(userId);
@@ -36,11 +36,16 @@ class SpoonUnlimitedTests {
         assertThat(before.balance()).isEqualTo(Long.MAX_VALUE);
 
         for (SpoonShopItem item : SpoonShopItem.values()) {
-            shop.buy(userId, item, "buy-" + item.name());
+            if (shop.shop(userId).products().stream().anyMatch(p -> p.item() == item && p.locked())) {
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> shop.buy(userId, item, "buy-" + item.name()))
+                        .isInstanceOf(com.planner.common.RuleException.class);
+            } else {
+                shop.buy(userId, item, "buy-" + item.name());
+            }
         }
 
         SpoonShopService.Shop result = shop.shop(userId);
-        assertThat(result.products()).allMatch(product -> product.owned() >= 1);
+        assertThat(result.products()).allMatch(product -> product.locked() ? product.owned() == 0 : product.owned() >= 1);
         assertThat(result.spoons().unlimited()).isTrue();
         assertThat(result.spoons().balance()).isEqualTo(Long.MAX_VALUE);
         assertThat(shop.buy(userId, SpoonShopItem.WATER, "buy-WATER").spoons().balance()).isEqualTo(Long.MAX_VALUE);

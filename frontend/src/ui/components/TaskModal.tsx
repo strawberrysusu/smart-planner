@@ -307,7 +307,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="task-spoons" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                {tr('이슬 ({0})', layer === 'recovery' ? '-' : '+')}
+                {tr('예상 부하 ({0})', layer === 'recovery' ? '-' : '+')}
               </label>
               <input
                 id="task-spoons"

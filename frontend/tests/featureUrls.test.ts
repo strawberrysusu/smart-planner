@@ -24,7 +24,7 @@ async function render() {
     if (url.pathname === '/api/calendar') {
       return Response.json({ month: url.searchParams.get('month'), labels: [], dayLabels: [], schedules: [] })
     }
-    if (url.pathname === '/api/spoons') {
+    if (url.pathname === '/api/spoons/start' || url.pathname === '/api/spoons') {
       return Response.json({ balance: 50, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 0, monthlyLimit: 200 })
     }
     if (url.pathname === '/api/spoons/shop') {

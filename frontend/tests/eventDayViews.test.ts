@@ -69,7 +69,7 @@ test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음,
   const p={...props, events:[endAtMidnight],onSelectEvent:(...args:unknown[])=>{selection=args}}
   await render(week.WeekTimeGrid,p)
   const cards=[...doc.querySelectorAll<TestElement>('[role=button]')].filter(el=>el.title.startsWith(ev.title))
-  assert.equal(cards.length,2);assert.match(cards[1].textContent,/00:00 ~ 24:00/);assert.match(cards[1].title,/이날 \+60 이슬/)
+  assert.equal(cards.length,2);assert.match(cards[1].textContent,/00:00 ~ 24:00/);assert.match(cards[1].title,/이날 \+60 점/)
   await act(async()=>cards[1].click());assert.equal(selection[0],endAtMidnight);assert.equal(selection[1],props.selectedDate)
   await render(mobile.MobileDayView,p)
   const card=doc.querySelector<TestElement>('[role=button]')!;assert.equal(card.style.top,'0px');assert.equal(card.style.height,'1438px');assert.match(card.textContent,/00:00 ~ 24:00/)

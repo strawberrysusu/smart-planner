@@ -37,12 +37,12 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
     const button = [...doc.querySelectorAll<HTMLButtonElement>('button')].find(find)
     assert.ok(button); button.click()
   })
-  await act(async () => root.render(createElement(KokedamaPage, { onBack() {}, onOpenShop() {} })))
-  assert.match(doc.body.textContent, /물을 1번 더 주면 새싹이 나요/)
+  await act(async () => root.render(createElement(KokedamaPage, { onBack() {}, onOpenShop() {}, spoons: { balance: 0, growth: { sprouts: 450, hydration: 70 } } })))
+  assert.match(doc.body.textContent, /450 \/ 700/)
   const help = doc.querySelector<HTMLButtonElement>('button[aria-label="자라는 단계 설명"]')!
   await act(async () => help.click())
   assert.equal(help.getAttribute('aria-expanded'), 'true', '? 를 누르면 단계 설명이 열린다')
-  assert.deepEqual([...doc.querySelectorAll('.kokedama-help-row strong')].map(each => each.textContent), ['잠자는 중', '초기', '중기', '후기'])
+  assert.deepEqual([...doc.querySelectorAll('.kokedama-help-row strong')].map(each => each.textContent), ['아이', '학생', '성인'])
   await act(async () => help.click())
   assert.equal(help.getAttribute('aria-expanded'), 'false')
   const shelf = doc.querySelector<HTMLDialogElement>('[aria-labelledby=kokedama-shelf-title]')!
@@ -50,12 +50,12 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   await click(b => b.getAttribute('aria-label') === '선반')
   assert.equal(shelf.open, true)
   assert.match(shelf.textContent, /2026년 11월/)
-  assert.equal(shelf.querySelector('svg')!.getAttribute('aria-label'), '후기 단계, 청록 색 이끼풀, 작은 집 장식')
-  assert.equal(shelf.querySelectorAll('svg')[1].getAttribute('aria-label'), '초기 단계, 분홍 색 이끼풀, 장미')
+  assert.equal(shelf.querySelector('svg')!.getAttribute('aria-label'), '성인 단계, 청록 색 이끼풀, 작은 집 장식')
+  assert.equal(shelf.querySelectorAll('svg')[1].getAttribute('aria-label'), '아이 단계, 분홍 색 이끼풀, 장미')
   assert.equal(shelf.querySelectorAll('svg')[1].querySelectorAll('image').length, 3, '꽃은 몸 뒤와 앞에 한 장씩 놓인다')
   assert.equal(shelf.querySelectorAll('svg')[0].querySelectorAll('image').length, 2, '꽃이 없으면 몸과 옆에 놓은 집만 그린다')
   assert.equal(shelf.querySelectorAll('svg')[2].getAttribute('aria-label'), '아무것도 하지 않은 달의 잠든 이끼풀')
-  await click(b => b.getAttribute('aria-label') === '2026년 11월, 후기 단계, 청록 색 이끼풀, 작은 집 장식 크게 보기')
+  await click(b => b.getAttribute('aria-label') === '2026년 11월, 성인 단계, 청록 색 이끼풀, 작은 집 장식 크게 보기')
   assert.equal(shelf.querySelector('h2')!.textContent, '2026년 11월')
   assert.equal(shelf.querySelectorAll('svg').length, 1, '고른 이끼풀 하나만 크게 보인다')
   await click(b => b.textContent === '선반')
@@ -66,12 +66,12 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   t.mock.method(globalThis, 'fetch', async () => Response.json({ message: '실패' }, { status: 400 }), { times: 1 })
   await click(b => b.textContent.startsWith('물 주기 ('))
   assert.equal(doc.querySelector('.moss-basin'), null)
-  answer({ stage: 'MIDDLE', waterUsed: 3, waterLeft: 0 })
+  answer({ stage: 'EARLY', waterUsed: 3, waterLeft: 0 })
   await click(b => b.textContent.startsWith('물 주기 ('))
   assert.deepEqual(sent.pop(), ['/api/kokedama/water', { waterUsed: 2 }])
   assert.ok(doc.querySelector('.kokedama-stage .moss-basin'))
-  assert.match(doc.querySelector('[role=status]')!.textContent, /자랐어요/)
-  assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /중기 단계, 초록/)
+  assert.match(doc.querySelector('[role=status]')!.textContent, /물을 줬어요/)
+  assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /아이 단계, 초록/)
   assert.equal([...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent.startsWith('물 주기 ('))!.disabled, true)
 
   answer({ color: 'PINK' })
@@ -98,7 +98,7 @@ test('물 주기는 알고 있는 횟수를 보내고, 얻은 색은 묻지 않�
   assert.deepEqual(sent.pop(), ['/api/kokedama/accessory', { item: 'BELL', attached: true }])
   assert.match(doc.querySelector('svg[role=img]')!.getAttribute('aria-label')!, /방울 장식/)
   assert.ok(doc.querySelector('.kokedama-choices [aria-pressed=true] .kokedama-check'), '단 것에는 체크 표시가 붙는다')
-  assert.equal(doc.querySelectorAll('.kokedama-drops li[data-full]').length, 3, '준 물만큼 칸이 찬다')
+  assert.equal(doc.querySelectorAll('.kokedama-drops li[data-full]').length, 3, '자동 물 주기 70%를 표시한다')
 
   assert.equal([...doc.querySelectorAll('button')].some(b => b.textContent.includes('랜덤 꽃 바꾸기')), false)
   answer({ seedUsed: 0, seedLeft: 1, flower: null })
@@ -124,7 +124,7 @@ test('진열장은 지난달 이끼풀을 보여 주고 고른 달을 크게 연
   assert.equal(doc.querySelectorAll('.kokedama-shelf li').length, 2)
   await act(async () => doc.querySelector<HTMLButtonElement>('.kokedama-shelf button')!.click())
   assert.equal(doc.querySelector('.kokedama-shelf-big h2, .kokedama-shelf-head h2')!.textContent, '2026년 11월')
-  assert.match(doc.querySelector('.kokedama-shelf-big')!.textContent!, /후기 단계, 청록 색 이끼풀, 작은 집 장식/)
+  assert.match(doc.querySelector('.kokedama-shelf-big')!.textContent!, /성인 단계, 청록 색 이끼풀, 작은 집 장식/)
   await act(async () => doc.querySelector<HTMLButtonElement>('.back-link')!.click())
   assert.equal(closed, true)
 })
@@ -180,7 +180,7 @@ test('이번 달에 물을 한 번도 주지 않았으면 잠든 갈색 이끼�
   assert.ok(sleeping, '잠든 이끼풀 그림의 설명')
   assert.match(sleeping.querySelector('image')!.getAttribute('href')!, /resting/)
   assert.match(home.textContent, /잠자는 중/)
-  assert.match(doc.body.textContent, /물을 주면 이끼풀이 깨어나요/)
+  assert.match(doc.body.textContent, /매일 자정에 새싹만큼/)
   const tap = home.querySelector('button')!
   await act(async () => tap.click())
   assert.ok(home.querySelector('image[href*="early-pink"]'))
@@ -281,13 +281,13 @@ test('상단 팝업에서 이끼풀과 장식만 흔들고 동작 줄이기나 �
   await act(async () => root.render(null))
 })
 
-test('주간 이슬과 놓친 계획은 구입한 색과 장식을 유지한 채 몸에만 표시한다', async () => {
+test('오늘의 균형과 놓친 계획은 구입한 색과 장식을 유지한 채 몸에만 표시한다', async () => {
   const { weeklyHealth } = await vite.ssrLoadModule('/src/kokedamaHealth.ts')
   const { default: Moss } = await vite.ssrLoadModule('/src/Kokedama.tsx')
-  const status = { balance: 0, weeklyLimit: 100, earnedThisWeek: 35 }
-  const health = (earnedThisWeek: number, tasks: unknown[] = []) =>
-    weeklyHealth({ ...status, earnedThisWeek }, tasks, '2026-12-09')
-  assert.deepEqual([0, 34, 35, 75, 76, 100].map(n => health(n).tone),
+  const status = { balance: 0, growth: { target: 100, activity: 85 } }
+  const health = (activity: number, tasks: unknown[] = []) =>
+    weeklyHealth({ ...status, growth: { target: 100, activity } }, tasks, '2026-12-09')
+  assert.deepEqual([0, 84, 85, 115, 116, 200].map(n => health(n).tone),
     ['dry', 'dry', 'balanced', 'balanced', 'stressed', 'stressed'])
   assert.equal(health(35, [{ dueDate: '2026-12-06' }, { dueDate: '2026-12-07', completed: true }, { dueDate: '2026-12-09' }]).wilted, false)
   assert.equal(health(35, [{ dueDate: '2026-12-07', archiveReason: 'overdue' }]).wilted, true)
@@ -324,4 +324,65 @@ test('물에 담글 때 화분이 있어도 그림 크기와 이끼풀 위치 �
   await draw()
   assert.equal(doc.querySelectorAll('.moss-basin, .moss-absorb').length, 0)
   await act(async () => root.render(null))
+})
+
+test('하루 목표를 저장하면 적용 날짜와 다음 변경 날짜를 표시하고 편집을 잠근다', async t => {
+  const { default: Bar } = await vite.ssrLoadModule('/src/SpoonStatusBar.tsx')
+  const growth = { activity: 10, target: 10, sprouts: 450, weekDays: 3, monthDays: 7, streak: 3 }
+  const status = { balance: 15, growth }
+  const pending = { ...status, growth: { ...growth, pendingTarget: 12, activatesOn: '2026-12-10', editableOn: '2026-12-17' } }
+  let saved = null
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(url, '/api/spoons/target')
+    assert.equal(init.method, 'POST')
+    assert.deepEqual(JSON.parse(String(init.body)), { target: 12 })
+    return Response.json(pending)
+  })
+  const onChange = (value: unknown) => { saved = value }
+  await act(async () => root.render(createElement(Bar, { status, onChange })))
+  assert.match(doc.body.textContent, /새싹 450/)
+  assert.match(doc.body.textContent, /15 이슬/)
+  const input = doc.querySelector('input')!
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(input, '12')
+    input.dispatchEvent(new win.Event('input', { bubbles: true }))
+  })
+  await act(async () => doc.querySelector<HTMLButtonElement>('form button')!.click())
+  assert.deepEqual(saved, pending)
+  await act(async () => root.render(createElement(Bar, { status: pending, onChange })))
+  assert.equal(doc.querySelector('input'), null)
+  assert.match(doc.body.textContent, /2026-12-10부터 목표 12점/)
+  assert.match(doc.body.textContent, /2026-12-17부터/)
+})
+
+test('지난달 기록이 없어도 선반과 진열장에 일일 새싹과 일회성 업적을 따로 표시한다', async t => {
+  const growth = {
+    activity: 8, target: 10, projectedSprouts: 70, dailySprouts: 300, achievementSprouts: 15, sprouts: 315,
+    achievements: [
+      { id: 'FIRST_EVENT', progress: 1, goal: 1, reward: 15 },
+      { id: 'TEAM', progress: 0, goal: 1, reward: 20 },
+      { id: 'STREAK', progress: 2, goal: 3, reward: 25 },
+      { id: 'WEEK', progress: 3, goal: 5, reward: 40 },
+      { id: 'HALF_MONTH', progress: 3, goal: 15, reward: 75 },
+    ],
+  }
+  t.mock.method(globalThis, 'fetch', async (url: string) => Response.json(url.endsWith('/shelf') ? [] : {
+    month: '2026-12', stage: 'EARLY', waterUsed: 0, waterLeft: 0, color: 'GREEN', ownedColors: ['GREEN'], accessories: [],
+  }))
+  const props = { spoons: { balance: 0, growth }, onBack() {} }
+  for (const page of [ShowcasePage, KokedamaPage]) {
+    await act(async () => root.render(createElement(page, props)))
+    if (page === KokedamaPage) {
+      await act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label="선반"]')!.click())
+      assert.ok(doc.querySelector('dialog[open] .sprout-panel'))
+    }
+    const panel = doc.querySelector('.sprout-panel')!
+    assert.match(panel.textContent, /9~11점/)
+    assert.match(panel.querySelector('[aria-current=true]')!.textContent, /\+70/)
+    assert.match(panel.textContent, /일일 누적 새싹 300개/)
+    assert.match(panel.textContent, /업적 누적 새싹 15개/)
+    assert.equal(panel.querySelectorAll('li[data-earned=true]').length, 1)
+    assert.equal(panel.querySelectorAll('progress').length, 3)
+    assert.match(panel.textContent, /최고 3\/15일/)
+  }
 })

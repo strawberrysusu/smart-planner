@@ -525,7 +525,7 @@ export function SidebarOptions({
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
                 {taskSummary.remainingCount === 0
                   ? tr('모든 할 일을 완료했습니다. 잠시 편히 쉬며 재충전하세요.')
-                  : tr('남은 할 일 {0}개에 약 +{1} 이슬의 부하가 예상됩니다.', taskSummary.remainingCount, formatSpoonCount(taskSummary.remainingDrain))}
+                  : tr('남은 할 일 {0}개에 약 +{1} 점의 부하가 예상됩니다.', taskSummary.remainingCount, formatSpoonCount(taskSummary.remainingDrain))}
               </p>
             </article>
           </div>

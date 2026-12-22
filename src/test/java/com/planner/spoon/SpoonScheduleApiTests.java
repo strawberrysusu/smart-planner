@@ -90,6 +90,29 @@ class SpoonScheduleApiTests {
     }
 
     @Test
+    void statusReadsDoNotEnrollAndTargetEditsAreLocked() throws Exception {
+        assertThat((Boolean) JsonPath.read(send(get("/api/spoons"), null, 200), "$.enrolled")).isFalse();
+        assertThat((Boolean) JsonPath.read(send(get("/api/spoons"), null, 200), "$.enrolled")).isFalse();
+        assertThat((Boolean) JsonPath.read(send(post("/api/spoons/start"), null, 200), "$.enrolled")).isTrue();
+        send(post("/api/spoons/target"), "{\"target\":101}", 400);
+        String result = send(post("/api/spoons/target"), "{\"target\":8}", 200);
+        assertThat(number(result, "$.growth.target")).isEqualTo(10);
+        assertThat(number(result, "$.growth.pendingTarget")).isEqualTo(8);
+        send(post("/api/spoons/target"), "{\"target\":5}", 409);
+    }
+
+    @Test
+    void creatingMultipleEventsAwardsOnlyOneAchievement() throws Exception {
+        create("첫 일정", "");
+        create("둘째 일정", "");
+        String status = send(get("/api/spoons"), null, 200);
+        assertThat(number(status, "$.growth.achievementSprouts")).isEqualTo(15);
+        assertThat(number(status, "$.growth.activity")).isZero();
+        assertThat(number(status, "$.growth.hydration")).isZero();
+        assertThat(number(status, "$.balance")).isZero();
+    }
+
+    @Test
     void completingPaysOnceAndCancelingKeepsIt() throws Exception {
         String made = create("과제 일정", with(label("과제")));
         assertThat(number(made, "$.spoonReward")).isEqualTo(4);
@@ -99,12 +122,12 @@ class SpoonScheduleApiTests {
         assertThat((Boolean) JsonPath.read(done, "$.schedule.completed")).isTrue();
 
         String undone = complete(scheduleOf(done), false);
-        assertThat(number(undone, "$.spoons.balance")).isEqualTo(4);
+        assertThat(number(undone, "$.spoons.growth.activity")).isEqualTo(4);
 
         String again = complete(scheduleOf(undone), true);
         assertThat(number(again, "$.grantedSpoons")).isZero();
         assertThat((Boolean) JsonPath.read(again, "$.alreadyRewarded")).isTrue();
-        assertThat(number(send(get("/api/spoons"), null, 200), "$.balance")).isEqualTo(4);
+        assertThat(number(send(get("/api/spoons"), null, 200), "$.balance")).isZero();
     }
 
     @Test
@@ -176,13 +199,14 @@ class SpoonScheduleApiTests {
     }
 
     @Test
-    void weeklyLimitPaysTheRestButKeepsTheCompletion() throws Exception {
+    void activityIsUncappedButNeverPaysDewDirectly() throws Exception {
         int interview = label("면접");
         changeReward(interview, "12", 200);
-        int[] expected = { 12, 12, 12, 12, 2, 0 };
+        int[] expected = { 12, 12, 12, 12, 12, 12 };
         for (int i = 0; i < expected.length; i++) {
             String done = complete(create("면접 " + i, with(interview)), true);
             assertThat(number(done, "$.grantedSpoons")).isEqualTo(expected[i]);
+            assertThat(number(done, "$.spoons.balance")).isZero();
             assertThat((Boolean) JsonPath.read(done, "$.schedule.completed")).isTrue();
         }
     }

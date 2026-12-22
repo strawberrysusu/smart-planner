@@ -320,7 +320,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
                   <span className="rw-recovery-meta">
                     {entry.dealer
                       ? tr('두 번 돌려 나온 활동 중 하나를 고르세요.')
-                      : <>{tr('{0}분', entry.minutes ?? CUSTOM_RECOVERY_MINUTES)} · {entry.spoons}{tr(' 이슬')}</>}
+                      : <>{tr('{0}분', entry.minutes ?? CUSTOM_RECOVERY_MINUTES)} · {entry.spoons}{tr(' 점')}</>}
                   </span>
                 </span>
                 {entry.custom && entry.optionId && (
@@ -348,7 +348,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
                   <button type="button" key={key} disabled={!!busy} aria-pressed={winner === key}
                     onClick={() => { setWinner(key); setFailed(false) }}
                     className="rw-recovery-choice">
-                    {titleFor(choice)} · {choice.spoons}{tr(' 이슬')}
+                    {titleFor(choice)} · {choice.spoons}{tr(' 점')}
                   </button>
                 )
               })}
@@ -358,7 +358,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
             <p className="rw-recovery-note">{tr('휴대폰을 뒤집어 놓고 15분 동안 아무것도 하지 마세요.')}</p>
           )}
           {!choices.length && item && busy !== 'spin' && (
-            <p className="rw-recovery-score">{item.spoons}{tr(' 이슬')}</p>
+            <p className="rw-recovery-score">{item.spoons}{tr(' 점')}</p>
           )}
           {failed && <p className="rw-error" role="alert">{tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')}</p>}
           <p className="visually-hidden" aria-live="polite">{status}</p>

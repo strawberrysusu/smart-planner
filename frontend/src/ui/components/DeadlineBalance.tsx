@@ -50,7 +50,7 @@ export const DeadlineBalance = React.memo(function DeadlineBalance({
     <div aria-live="polite" className="rounded-xl bg-light-surface dark:bg-dark-surface px-3 py-2 text-sm space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span>{withCalendar ? tr('일정과 할 일') : tr('할 일만 반영')}</span>
-        <strong className="tabular-nums">{tr('{0} / {1} 이슬', load, dailyCapacity)}</strong>
+        <strong className="tabular-nums">{tr('{0} / {1} 점', load, dailyCapacity)}</strong>
       </div>
       <div className="h-1.5 rounded-full bg-current/10 overflow-hidden">
         <div className={`h-full rounded-full ${busy ? 'bg-amber-500' : 'bg-light-primary dark:bg-dark-primary'}`}
@@ -60,7 +60,7 @@ export const DeadlineBalance = React.memo(function DeadlineBalance({
       {suggestion && (
         <button type="button" onClick={() => onPick(suggestion.date)}
           className="rounded-full px-3 py-1.5 bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft">
-          {tr('{0}로 변경 · {1} 이슬', formatMonthDay(suggestion.date), suggestion.load)}
+          {tr('{0}로 변경 · {1} 점', formatMonthDay(suggestion.date), suggestion.load)}
         </button>
       )}
     </div>

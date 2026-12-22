@@ -8,9 +8,6 @@ import java.util.Map;
 
 public final class SpoonPolicy {
 
-    public static final int WEEKLY_LIMIT = 50;
-    public static final int MONTHLY_LIMIT = 200;
-
     private static final Map<String, Integer> PLANNED_REWARDS = Map.of(
             "공부", 3, "운동", 4, "집안일", 2, "과제", 4, "면접", 8, "휴식", 2);
     private static final int OTHER_REWARD = 2;
@@ -46,11 +43,6 @@ public final class SpoonPolicy {
 
     public static String monthKey(LocalDate date) {
         return YearMonth.from(date).toString();
-    }
-
-    public static int grant(int reward, long earnedThisWeek, long earnedThisMonth) {
-        long room = Math.min(WEEKLY_LIMIT - earnedThisWeek, MONTHLY_LIMIT - earnedThisMonth);
-        return (int) Math.max(0, Math.min(reward, room));
     }
 
 }

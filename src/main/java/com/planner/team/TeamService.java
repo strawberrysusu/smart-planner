@@ -31,6 +31,7 @@ import com.planner.goal.GoalRepository;
 import com.planner.label.Label;
 import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
+import com.planner.spoon.SpoonService;
 import com.planner.task.Task;
 import com.planner.task.TaskList;
 import com.planner.task.TaskListRepository;
@@ -68,12 +69,14 @@ public class TeamService {
     private final TaskRepository taskRepository;
     private final GoalRepository goalRepository;
     private final ActivityService activity;
+    private final SpoonService spoons;
     private final SecureRandom random = new SecureRandom();
 
     public TeamService(TeamRepository teamRepository, TeamMemberRepository teamMemberRepository,
             UserRepository userRepository, LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
             ScheduleRepository scheduleRepository, TaskListRepository taskListRepository,
-            TaskRepository taskRepository, GoalRepository goalRepository, ActivityService activity) {
+            TaskRepository taskRepository, GoalRepository goalRepository, ActivityService activity, SpoonService spoons) {
+        this.spoons = spoons;
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
         this.userRepository = userRepository;
@@ -96,8 +99,10 @@ public class TeamService {
 
     @Transactional
     public Team create(Long userId, String name) {
+        userRepository.findByIdForUpdate(userId).orElseThrow();
         Team team = teamRepository.save(new Team(name.trim(), newInviteCode()));
         teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        spoons.recordFirst(userId, SpoonService.First.TEAM);
         activity.record(userId, ActivityCategory.TEAM, ActivityAction.CREATED, team.getId(),
                 "팀 '" + team.getName() + "' 만들었어요.");
         return team;
@@ -106,6 +111,7 @@ public class TeamService {
     // MySQL 기본 격리 수준에서는 잠금을 기다리기 전의 스냅샷으로 인원을 세게 되므로 READ_COMMITTED가 필요하다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Team join(Long userId, String inviteCode) {
+        userRepository.findByIdForUpdate(userId).orElseThrow();
         if (teamMemberRepository.findByUserId(userId).isPresent()) {
             throw new TeamRuleException(HttpStatus.CONFLICT, ALREADY_IN_TEAM);
         }
@@ -119,6 +125,7 @@ public class TeamService {
             throw new TeamRuleException(HttpStatus.FORBIDDEN, TEAM_FULL);
         }
         teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        spoons.recordFirst(userId, SpoonService.First.TEAM);
         activity.record(userId, ActivityCategory.TEAM, ActivityAction.JOINED, team.getId(),
                 "팀 '" + team.getName() + "'에 들어갔어요.");
         return team;

@@ -20,10 +20,16 @@ after(async () => {
   await win.happyDOM.close()
 })
 
+const growth: Shop['spoons']['growth'] = {
+  achievements: [], dailySprouts: 450, achievementSprouts: 0,
+  activity: 10, target: 10, pendingTarget: null, activatesOn: null, editableOn: null,
+  projectedSprouts: 100, sprouts: 450, hydration: 70, balancedDays: 3, streak: 2, weekDays: 3, monthDays: 3,
+}
+const basic = { locked: false, requiredDays: 0, requiredSprouts: 0 }
 const shop = (balance: number, water: number): Shop => ({
-  spoons: { balance, earnedThisWeek: 20, weeklyLimit: 50, earnedThisMonth: 20, monthlyLimit: 200 },
-  products: [{ item: 'WATER', price: 12, owned: water, complete: false }, { item: 'NUTRIENT', price: 20, owned: 0, complete: false },
-    { item: 'RIBBON', price: 30, owned: 0, complete: true }],
+  spoons: { balance, enrolled: true, growth },
+  products: [{ ...basic, item: 'WATER', price: 12, owned: water, complete: false }, { locked: true, requiredDays: 10, requiredSprouts: 700, item: 'NUTRIENT', price: 20, owned: 0, complete: false },
+    { ...basic, item: 'RIBBON', price: 30, owned: 0, complete: true }],
 })
 
 const view = (accessories: KokedamaView['accessories']): KokedamaView => ({
@@ -61,7 +67,7 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   await pick('영양제')
   assert.equal(buy().textContent, '20이슬에 사기')
   assert.equal(buy().disabled, true)
-  assert.match(doc.body.textContent, /1개 모자라요/)
+  assert.match(doc.body.textContent, /새싹 450\/700 · 균형 3\/10일/)
   const storage = () => act(async () => doc.querySelector<HTMLButtonElement>('.shop-storage-button')!.click())
   assert.equal(doc.querySelector('[aria-labelledby=shop-owned-title]'), null, '보관함은 아이콘을 눌러야 열린다')
   await storage()
@@ -79,7 +85,7 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   const spoonHelp = doc.querySelector('button[aria-label="이슬 설명"]')!
   assert.match(doc.getElementById(spoonHelp.getAttribute('aria-controls')!)!.textContent, /매월 1일에 사라져요/, '스푼 설명은 ? 안에 들어 있다')
   await pick('물')
-  assert.equal(doc.querySelectorAll('.shop-stage svg[role=img]').length, 3, '물을 고르면 자라는 세 모습을 예시로 보여 준다')
+  assert.ok(doc.querySelector('.shop-stage .moss-basin'), '물은 성장 대신 물 주기 연출을 미리 보여 준다')
   await act(async () => buy().click())
   await tab('전체')
   assert.equal(doc.querySelector('.ask'), null, '책갈피를 바꾸면 묻던 것을 접는다')
@@ -157,8 +163,8 @@ test('고른 물건을 내 이끼풀에 입혀 보고, 옆 장식이 꽉 차 있
 test('테스트용 무한 이슬이면 잔액 없이도 상점 물건을 사고 ∞로 보여 준다', async t => {
   const sent: unknown[] = []
   const unlimitedShop = (owned = 0): Shop => ({
-    spoons: { balance: 0, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 0, monthlyLimit: 200, unlimited: true },
-    products: [{ item: 'WATER', price: 50, owned, complete: false }],
+    spoons: { balance: 0, enrolled: true, growth, unlimited: true },
+    products: [{ ...basic, item: 'WATER', price: 50, owned, complete: false }],
   })
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (init.method === 'POST') {

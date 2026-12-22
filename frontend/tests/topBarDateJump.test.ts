@@ -23,7 +23,7 @@ async function render(activeSection = 'calendar', viewMode = 'month', mobile = f
     mobileCalendar: mobile ? { showHolidays: true } : undefined,
     notificationSlot: createElement("button", { "aria-label": "Notifications" }),
     activeSection, viewMode, selectedDate, calendarScope, activeMembers: {}, members: [],
-    weeklyStats: week(1),
+    growth: { activity: 1, target: 50, projectedSprouts: 10 },
     onJumpDate: record, onViewModeChange: record, onDayCountChange: record, onChangeSection: record,
     onToday: () => record('today'),
     onPrev: () => record('prev'), onNext: () => record('next'),
@@ -150,9 +150,9 @@ const wheelOptions = (label: string) =>
 test('모바일 월간 상단에서 월과 검색, 프로필을 바로 사용할 수 있다', async () => {
   const calls = await render('calendar', 'month', true)
   assert.match(trigger().textContent, /^12월/)
-  const spoons = find('header button[aria-haspopup="dialog"][aria-label^="주간 에너지 이슬 요약"]')
+  const spoons = find('header button[aria-haspopup="dialog"][aria-label^="오늘의 균형"]')
   assert.equal(spoons.textContent, '2%')
-  assert.ok(spoons.querySelector('svg'), '번개 대신 물방울 그림을 보여 준다')
+  assert.ok(spoons.querySelector('svg'), '새싹 그림을 보여 준다')
   await click(trigger())
   assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['연도', '월'])
   const selectedMonth = () => wheelOptions('월').find(option => option.getAttribute('aria-selected') === 'true')!
@@ -278,7 +278,7 @@ test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초
   assert.equal(week(17.5).zone, 'balanced')
   assert.equal(week(37.5).statusText, '균형 잡힌 한 주')
   assert.equal(week(37.6).zone, 'excess')
-  await render('calendar', 'week', false, undefined, 'personal', { weeklyStats: week(60) })
+  await render('calendar', 'week', false, undefined, 'personal', { growth: { activity: 60, target: 50, projectedSprouts: 70 } })
   const buttons = doc.querySelectorAll<HTMLElement>('button.weekly-button')
   assert.equal(buttons.length, 2)
   for (const button of buttons) {
@@ -286,7 +286,10 @@ test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초
     assert.match(button.getAttribute('aria-label')!, /120%/)
     const balance = button.closest('.weekly-balance') as HTMLElement
     assert.equal(balance.dataset.zone, 'excess')
-    assert.equal(balance.style.getPropertyValue('--position'), '100%')
+    assert.equal(balance.style.getPropertyValue('--position'), '60%')
+    assert.equal(balance.style.getPropertyValue('--low'), '42.5%')
+    assert.equal(balance.style.getPropertyValue('--high'), '57.5%')
+    assert.equal(button.querySelector('svg')?.getAttribute('stroke'), 'currentColor')
     for (const selector of ['svg', '.weekly-track', '.weekly-meter span:last-child', '.weekly-chevron']) {
       const part = button.querySelector(selector)
       assert.ok(part)
@@ -298,6 +301,6 @@ test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초
   }
   await click(buttons[1])
   const popup = find('[role="dialog"][aria-hidden="false"]')
-  assert.match(popup.textContent, /60 \/ 50 이슬/)
-  assert.match(popup.textContent, /적정 범위 17.5–37.5/)
+  assert.match(popup.textContent, /60 \/ 50/)
+  assert.match(popup.textContent, /적정 범위 85–115%/)
 })

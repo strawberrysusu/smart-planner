@@ -66,6 +66,13 @@ class SpoonShopApiTests {
     private JdbcTemplate db;
 
     private MockHttpSession session;
+    @Autowired private SpoonEntryRepository entries;
+
+    private void credit(int amount) {
+        entries.save(new SpoonEntry(userId, "EARN", amount, amount, UUID.randomUUID().toString(),
+                LocalDateTime.ofInstant(now, TimeConfig.ZONE)));
+    }
+
     private Long userId;
 
     @BeforeEach
@@ -113,7 +120,7 @@ class SpoonShopApiTests {
     @Test
     @Transactional
     void catalogPriceAppliesToNewPurchasesOnly() {
-        spoons.earn(userId, 50, "reward");
+        credit(50);
         assertThat(shop.buy(userId, SpoonShopItem.WATER, "first").spoons().balance()).isEqualTo(38);
         db.update("update spoon_products set price = 15 where item = 'WATER'");
         var retry = shop.buy(userId, SpoonShopItem.WATER, "first");
@@ -126,7 +133,7 @@ class SpoonShopApiTests {
     @Test
     @Transactional
     void missingProductCannotBeBought() throws Exception {
-        spoons.earn(userId, 50, "reward");
+        credit(50);
         db.update("delete from spoon_products where item = 'WATER'");
         assertThat(shop.shop(userId).products()).noneMatch(product -> product.item() == SpoonShopItem.WATER);
         buy("WATER", "missing", 409);
@@ -135,7 +142,7 @@ class SpoonShopApiTests {
 
     @Test
     void buyingPutsOneInTheInventoryAndARepeatedRequestDoesNot() throws Exception {
-        spoons.earn(userId, 30, "a");
+        credit(30);
 
         assertThat(owned(buy("WATER", "one", 200), "WATER")).isEqualTo(1);
         String again = buy("WATER", "one", 200);
@@ -149,7 +156,7 @@ class SpoonShopApiTests {
 
     @Test
     void rejectedPurchasesChangeNothing() throws Exception {
-        spoons.earn(userId, 11, "a");
+        credit(11);
 
         assertThat(buy("WATER", "one", 409)).contains("이슬이 1개 모자라요.");
         buy("NOTHING", "one", 400);
@@ -162,19 +169,40 @@ class SpoonShopApiTests {
 
     // 로그인 유지 시간도 같은 시계를 보므로, 달을 넘기는 확인은 주소 대신 서비스로 한다
     @Test
+    void affordabilityDoesNotOverrideProgression() throws Exception {
+        credit(100);
+        spoons.begin(userId);
+        buy("CROWN", "rare", 409);
+        buy("NUTRIENT", "tool", 409);
+        assertThat(spoons.status(userId).balance()).isEqualTo(100);
+        for (int i = 1; i <= 21; i++) {
+            at("2026-12-%02dT11:00".formatted(i + 8));
+            if (i == 8) {
+                shop.buy(userId, SpoonShopItem.NUTRIENT, "tool");
+                assertThat(shop.shop(userId).products()).filteredOn(p -> p.item() == SpoonShopItem.CROWN)
+                        .allMatch(p -> p.locked() && p.requiredSprouts() == 2100 && p.requiredDays() == 25);
+            }
+            spoons.recordActivity(userId, 10, "schedule:" + i);
+        }
+        at("2026-12-30T00:00");
+        assertThat(shop.buy(userId, SpoonShopItem.CROWN, "rare").products())
+                .anyMatch(p -> p.item() == SpoonShopItem.CROWN && !p.locked() && p.owned() == 1);
+    }
+
+    @Test
     void unusedItemsDisappearInTheNextMonth() {
         at("2026-12-31T23:59");
-        spoons.earn(userId, 30, "a");
-        assertThat(shop.buy(userId, SpoonShopItem.NUTRIENT, "one").products().get(1).owned()).isEqualTo(1);
+        credit(30);
+        assertThat(shop.buy(userId, SpoonShopItem.WATER, "one").products().get(0).owned()).isEqualTo(1);
 
         at("2027-01-01T00:00");
         assertThat(shop.shop(userId).products()).allMatch(product -> product.owned() == 0);
-        assertThat(shop.shop(userId).spoons().balance()).isZero();
+        assertThat(shop.shop(userId).spoons().balance()).isEqualTo(18);
     }
 
     @Test
     void simultaneousRepeatsBuyOnlyOne() throws Exception {
-        spoons.earn(userId, 50, "a");
+        credit(50);
         List<Callable<Object>> buys = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             buys.add(() -> shop.buy(userId, SpoonShopItem.WATER, "same"));

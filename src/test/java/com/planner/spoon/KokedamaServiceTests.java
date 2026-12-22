@@ -51,16 +51,25 @@ class KokedamaServiceTests {
     @Autowired
     private UserRepository users;
 
+    @Autowired private SpoonEntryRepository entries;
+
+    private void credit(int amount) {
+        entries.save(new SpoonEntry(userId, "EARN", amount, amount, UUID.randomUUID().toString(),
+                LocalDateTime.ofInstant(now, TimeConfig.ZONE)));
+    }
+
     private Long userId;
 
     @BeforeEach
     void newUserWithSpoons() {
         at("2026-12-01T10:00");
         userId = users.save(new User("koke-" + UUID.randomUUID() + "@example.com", "x", "이끼")).getId();
-        for (String day : List.of("2026-12-01T10:00", "2026-12-07T10:00", "2026-12-14T10:00")) {
-            at(day);
-            spoons.earn(userId, 50, day);
+        credit(30);
+        for (int day = 7; day <= 13; day++) {
+            at("2026-12-%02dT10:00".formatted(day));
+            spoons.recordActivity(userId, 10, "schedule:" + day);
         }
+        at("2026-12-14T10:00");
     }
 
     private static void at(String koreaTime) {
@@ -72,17 +81,31 @@ class KokedamaServiceTests {
     }
 
     @Test
-    void wateringDecidesTheStageAndAnOldCountDoesNotWaterAgain() {
+    void newMonthAchievementsDoNotChangeThePreviousShelf() {
+        Long other = users.save(new User("shelf-" + UUID.randomUUID() + "@example.com", "x", "선반")).getId();
+        for (int day = 26; day <= 31; day++) {
+            at("2027-01-%02dT10:00".formatted(day));
+            spoons.recordActivity(other, 10, "schedule:" + day);
+        }
+        at("2027-02-01T00:00");
+        assertThat(spoons.status(other).growth().sprouts()).isEqualTo(665);
+        spoons.recordFirst(other, SpoonService.First.EVENT);
+        spoons.recordFirst(other, SpoonService.First.TEAM);
+        assertThat(kokedama.view(other).stage()).isEqualTo(KokedamaStage.MIDDLE);
+        assertThat(kokedama.shelf(other).get(0).stage()).isEqualTo(KokedamaStage.EARLY);
+    }
+
+    @Test
+    void wateringDoesNotChangeStageAndAnOldCountDoesNotWaterAgain() {
         for (int i = 0; i < 6; i++) {
             buy(SpoonShopItem.WATER);
         }
         assertThat(kokedama.view(userId)).extracting("stage", "waterUsed", "waterLeft")
-                .containsExactly(KokedamaStage.EARLY, 0, 6);
+                .containsExactly(KokedamaStage.MIDDLE, 0, 6);
 
-        KokedamaStage[] expected = { KokedamaStage.EARLY, KokedamaStage.EARLY, KokedamaStage.MIDDLE,
-                KokedamaStage.MIDDLE, KokedamaStage.MIDDLE, KokedamaStage.LATE };
+
         for (int i = 0; i < 6; i++) {
-            assertThat(kokedama.water(userId, i).stage()).isEqualTo(expected[i]);
+            assertThat(kokedama.water(userId, i).stage()).isEqualTo(KokedamaStage.MIDDLE);
             assertThat(kokedama.water(userId, i).waterUsed()).isEqualTo(i + 1);
         }
         assertThatThrownBy(() -> kokedama.water(userId, 6)).isInstanceOf(RuleException.class)
@@ -99,7 +122,7 @@ class KokedamaServiceTests {
         buy(SpoonShopItem.NUTRIENT);
         KokedamaService.View pink = kokedama.changeColor(userId, KokedamaColor.PINK);
         assertThat(pink.ownedColors()).containsExactly(KokedamaColor.GREEN, KokedamaColor.PINK);
-        assertThat(pink.stage()).isEqualTo(KokedamaStage.EARLY);
+        assertThat(pink.stage()).isEqualTo(KokedamaStage.MIDDLE);
 
         kokedama.changeColor(userId, KokedamaColor.GREEN);
         KokedamaService.View back = kokedama.changeColor(userId, KokedamaColor.PINK);
@@ -143,7 +166,7 @@ class KokedamaServiceTests {
         kokedama.attach(userId, SpoonShopItem.RIBBON, true);
 
         at("2027-01-01T00:00");
-        assertThat(kokedama.view(userId)).isEqualTo(new KokedamaService.View("2027-01", KokedamaStage.EARLY, 0, 0,
+        assertThat(kokedama.view(userId)).isEqualTo(new KokedamaService.View("2027-01", KokedamaStage.MIDDLE, 0, 0,
                 KokedamaColor.GREEN, List.of(KokedamaColor.GREEN), 0, List.of(), null, 0, 0));
     }
 
@@ -169,7 +192,7 @@ class KokedamaServiceTests {
         assertThatThrownBy(() -> kokedama.water(userId, 0)).isInstanceOf(RuleException.class);
         assertThatThrownBy(() -> kokedama.attach(userId, SpoonShopItem.BELL, true)).isInstanceOf(RuleException.class);
 
-        spoons.earn(userId, 3, "january");
+
         at("2027-03-05T10:00");
         assertThat(kokedama.shelf(userId)).containsExactly(resting("2027-02"), resting("2027-01"), december);
     }
@@ -229,7 +252,7 @@ class KokedamaServiceTests {
         buy(SpoonShopItem.BELL);
         kokedama.attach(userId, SpoonShopItem.BELL, true);
         at("2027-01-01T00:00");
-        assertThat(kokedama.shelf(userId)).containsExactly(new KokedamaService.Shelved("2026-12", KokedamaStage.EARLY,
+        assertThat(kokedama.shelf(userId)).containsExactly(new KokedamaService.Shelved("2026-12", KokedamaStage.MIDDLE,
                 KokedamaColor.GREEN, List.of(SpoonShopItem.BELL), null));
     }
 
