@@ -201,3 +201,13 @@ test('서버의 모든 액세서리에 종류와 그림이 있다', () => {
     assert.ok(existsSync(`src/assets/goods/${item.toLowerCase().replaceAll('_', '-')}.webp`), item)
   }
 })
+
+test('첫 이슬을 얻기 전에도 상품과 이슬 획득 방법이 보인다', async t => {
+  const data = shop(0, 0)
+  data.spoons.marketUnlocked = false
+  t.mock.method(globalThis, 'fetch', async (url: string) => Response.json(url === '/api/spoons/shop' ? data : view([])))
+  await act(async () => root.render(createElement(ShopPage, { key: 'first', onBack() {}, onSpoonsChange() {} })))
+  assert.ok(doc.querySelector('[data-item=RIBBON]'))
+  assert.match(doc.body.textContent, /3일 연속 균형/)
+  assert.match(doc.querySelector('header')!.textContent, /0 이슬/)
+})

@@ -42,7 +42,7 @@ export default function SpoonPopupKokedama({ status, onChange, health, onOpen, o
     else setError(result.message)
   }
 
-  const button = 'flex-1 inline-flex items-center justify-center gap-1.5 h-10 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap'
+  const button = 'flex min-w-0 flex-col items-center justify-center gap-1 min-h-16 rounded-2xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-2 py-2.5 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-md text-light-on-surface dark:text-dark-on-surface text-center leading-tight transition-colors'
   return (
     <div className="spoon-popup-kokedama flex flex-col items-center gap-2 p-3 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
       {status?.growth && <SpoonStatusBar key={status.growth.target} status={status} onChange={onChange} />}
@@ -56,13 +56,13 @@ export default function SpoonPopupKokedama({ status, onChange, health, onOpen, o
             {tr('체크인하면 무료로 물을 줘요.')}
           </button>)}
       {error && <span role="alert" className="text-xs">{error}</span>}
-      <div className="flex w-full gap-2">
+      <div className="grid w-full grid-cols-3 gap-2">
         <button type="button" className={button} onClick={() => onOpen('kokedama')}>
           <MossPicture className="size-6 shrink-0" />{tr('이끼풀')}
         </button>
-        {status?.marketUnlocked && <button type="button" className={button} onClick={() => onOpen('shop')}>
+        <button type="button" className={button} onClick={() => onOpen('shop')}>
           <StorePicture className="size-6 shrink-0" />{tr('상점')}
-        </button>}
+        </button>
         <button type="button" className={button} onClick={() => onOpen('showcase')}>
           <ShelfPicture className="size-6 shrink-0" />{tr('진열장')}
         </button>

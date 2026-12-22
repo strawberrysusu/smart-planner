@@ -74,6 +74,7 @@ test('날짜와 요일을 언어에 맞는 순서로 적는다', () => {
   assert.equal(koreanDate('2026-12-09'), '12월 9일 수요일')
   assert.equal(remindText(60), '1시간 전')
   updatePreference('language', 'en')
+  assert.equal(tr('{0}년 {1}월', 2026, 12), 'December 2026')
   assert.equal(koreanDate('2026-12-09'), 'Wed, Dec 9')
   assert.equal(shortDateTime('2026-12-09 13:50'), 'Dec 9, 13:50')
   assert.deepEqual(weekdayLabels(true), ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'])

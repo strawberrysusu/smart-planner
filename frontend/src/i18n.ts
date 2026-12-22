@@ -7,6 +7,7 @@ type Table = 'TEXTS' | 'PRESETS' | 'SERVER'
 type Value = string | number | boolean | null | undefined
 
 const ENGLISH_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const ENGLISH_LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 const WEEKDAYS: Record<SettingsLanguage, readonly string[]> = {
   ko: ['일', '월', '화', '수', '목', '금', '토'],
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
@@ -51,6 +52,7 @@ function fill(template: string, values: Value[]): string {
     const value = values[Number(index)]
     if (one !== undefined) return Number(value) === 1 ? one : many ?? ''
     if (format === 'month') return ENGLISH_MONTHS[Number(value) - 1] ?? show(value)
+    if (format === 'longMonth') return ENGLISH_LONG_MONTHS[Number(value) - 1] ?? show(value)
     if (format === 'text') return trServer(show(value))
     if (format === 'list') return show(value).split(', ').map(trServer).join(currentLanguage() === 'ja' ? '、' : ', ')
     return show(value)

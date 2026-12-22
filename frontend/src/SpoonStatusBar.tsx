@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { api } from './api'
 import { tr } from './i18n'
 import type { SpoonStatus } from './types'
-import { SproutPicture } from './ui/components/GrowthPictures'
+import { DropPicture } from './ui/components/DropPicture'
 
 const modes = { LIGHT: '가볍게', STEADY: '꾸준히', FULL: '충실히' } as const
 const dates = { TOMORROW: '내일', NEXT_WEEK: '다음 주' } as const
@@ -24,7 +24,7 @@ export default function SpoonStatusBar({ status, onChange }: {
   }
   return (
     <section className="flex w-full flex-col gap-2 text-xs tabular-nums">
-      <strong className="inline-flex items-center gap-1"><SproutPicture />{tr('새싹 {0}', growth.sprouts)}</strong>
+      <strong className="inline-flex items-center gap-1"><DropPicture className="size-5 shrink-0" />{tr('새싹 {0}', growth.sprouts)}</strong>
       {onChange && <details className="rounded-xl border border-light-outline-variant p-3 dark:border-dark-outline-variant">
         <summary className="cursor-pointer font-semibold">{tr('내일 · 다음 주 계획')}</summary>
         {growth.pendingMode ? <p role="status">{tr('{0}부터 {1}', growth.activatesOn, tr(modes[growth.pendingMode]))}</p> : <>

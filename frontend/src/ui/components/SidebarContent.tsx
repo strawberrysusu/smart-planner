@@ -53,7 +53,6 @@ interface SidebarContentProps extends SidebarOptionsProps {
   onSelectTask: (task: TaskItem) => void;
   teamName?: string | null;
   onChangeScope?: (scope: 'personal' | 'team') => void;
-  marketUnlocked?: boolean;
   onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void;
   onCloseDrawer?: () => void;
   drawerCloseButton?: React.Ref<HTMLButtonElement>;
@@ -255,10 +254,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
                 <MossPicture className="size-[22px] shrink-0" />
                 <span className={moreLabel}>{tr('이끼풀')}</span>
               </button>
-              {props.marketUnlocked && <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
+              <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
                 <StorePicture className="size-[22px] shrink-0" />
                 <span className={moreLabel}>{tr('상점')}</span>
-              </button>}
+              </button>
               <button type="button" aria-label={tr('진열장')} onClick={() => { onOpenPanel('showcase'); onCloseDrawer?.(); }} className={moreButton}>
                 <ShelfPicture className="size-[22px] shrink-0" />
                 <span className={moreLabel}>{tr('진열장')}</span>

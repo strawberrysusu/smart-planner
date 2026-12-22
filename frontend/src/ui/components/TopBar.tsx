@@ -1,5 +1,6 @@
 import { balanceStyle, dailyHealth, healthLabel } from '../../kokedamaHealth';
-import { SproutPicture, TargetPicture } from './GrowthPictures';
+import { TargetPicture } from './GrowthPictures';
+import { DropPicture } from './DropPicture';
 import React, { useEffect, useRef, useState } from 'react';
 import { VIEW_LABELS } from '../data/calendarViews';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
@@ -178,7 +179,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           className="weekly-button flex min-h-11 cursor-pointer items-center gap-3 rounded-full px-2 lg:px-3 transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-expanded:bg-light-surface-container-high dark:aria-expanded:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span className="weekly-meter font-label text-xs font-semibold tabular-nums">
-            <SproutPicture className="size-4 lg:size-5" />
+            <DropPicture className="size-4 lg:size-5 shrink-0" />
             {track}
             <span>{tr('최대 +100')}</span>
           </span>

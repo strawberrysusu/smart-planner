@@ -31,7 +31,7 @@ class SpoonPolicyTests {
 
     @Test
     void zonePayoutsIncludeExactBoundaries() {
-        int[] points = {0, 64, 65, 84, 85, 115, 116, 135, 136, 500};
+        int[] points = {0, 64, 65, 74, 75, 125, 126, 135, 136, 500};
         int[] payouts = {40, 40, 80, 80, 100, 100, 80, 80, 60, 60};
         for (int i = 0; i < points.length; i++) {
             assertThat(Balance.payout(points[i], 100)).isEqualTo(payouts[i]);

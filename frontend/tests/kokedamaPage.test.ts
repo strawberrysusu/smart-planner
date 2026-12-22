@@ -280,7 +280,7 @@ test('상단 팝업에서 이끼풀과 장식만 흔들고 동작 줄이기나 �
   await act(async () => root.render(null))
 })
 
-test('첫날 체크인은 무료로 물을 주고 상점과 이슬을 숨긴다', async t => {
+test('첫날 체크인은 무료로 물을 주고 상점은 보여 주고 이슬은 숨긴다', async t => {
   const { default: Popup } = await vite.ssrLoadModule('/src/SpoonPopupKokedama.tsx')
   const view = { month: '2026-12', stage: 'EARLY', waterUsed: 0, color: 'GREEN', accessories: [] }
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
@@ -290,7 +290,8 @@ test('첫날 체크인은 무료로 물을 주고 상점과 이슬을 숨긴다'
   })
   const status = { marketUnlocked: false, growth: { target: 20, mode: 'STEADY', sprouts: 0 } }
   await act(async () => root.render(createElement(Popup, { status, onChange() {} })))
-  assert.doesNotMatch(doc.body.textContent, /상점|이슬/)
+  assert.match(doc.body.textContent, /상점/)
+  assert.doesNotMatch(doc.body.textContent, /이슬/)
   await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent.startsWith('체크인'))!.click())
   assert.ok(doc.querySelector('.moss-basin'))
   assert.match(doc.body.textContent, /물을 줬어요/)
@@ -301,7 +302,7 @@ test('오늘의 균형은 구입한 색과 장식을 유지한 채 몸에만 표
   const { dailyHealth } = await vite.ssrLoadModule('/src/kokedamaHealth.ts')
   const { default: Moss } = await vite.ssrLoadModule('/src/Kokedama.tsx')
   const health = (activity: number) => dailyHealth({ target: 100, activity })
-  assert.deepEqual([64, 65, 84, 85, 115, 116, 135, 136].map(n => health(n).tone),
+  assert.deepEqual([64, 65, 74, 75, 125, 126, 135, 136].map(n => health(n).tone),
     ['rest', 'light', 'light', 'balanced', 'balanced', 'full', 'full', 'excess'])
   await act(async () => root.render(createElement(Moss, {
     stage: 'LATE', color: 'PINK', accessories: ['TEACUP'], flower: 'ROSE', label: '', health: health(85),

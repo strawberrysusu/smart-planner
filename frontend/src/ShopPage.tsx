@@ -257,12 +257,6 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
     )
   }
 
-  if (!(shop?.spoons ?? spoons)?.marketUnlocked) return (
-    <div className="shop">
-      <KokedamaHeader section="shop" title={tr('상점')} onBack={onBack} />
-      <p role="status">{error || (shop ? tr('첫 이정표를 달성하면 상점이 열려요.') : tr('불러오는 중...'))}</p>
-    </div>
-  )
   return (
     <div className="shop">
       {/* 글자가 흐려지지 않도록 테두리에만 필터를 적용한다. */}
@@ -330,6 +324,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
           </div>
         )}
       />
+      {shop && !shop.spoons.marketUnlocked && <p className="shop-lead">{tr('3일 연속 균형을 달성하면 이슬 15개를 받아요.')}</p>}
       <details className="shop-lead">
         <summary className="cursor-pointer">{tr('상점 둘러보기')}</summary>
         <p>{tr('장식을 눌러 입어 보고 마음에 들면 이슬로 사세요.')}</p>

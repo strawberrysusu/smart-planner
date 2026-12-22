@@ -34,7 +34,6 @@ type DesktopProps = {
   onSelectTask: (task: TaskItem) => void
   teamName: string | null
   onChangeScope: (scope: 'personal' | 'team') => void
-  marketUnlocked?: boolean
   onOpenPanel: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void
 }
 
@@ -42,7 +41,7 @@ export function PlannerDesktopSidebar({
   activeSection, sidebarPinned, inert, activeCalendars, categories,
   activeListFilter, onChangeListFilter, onToggleCalendar, onOpenCreate, onOpenSearch, onOpenRecovery,
   sidebarOptions, onHome, onSelectDate, events, onSelectEvent, onCreateEvent, onCreateTask,
-  onSelectTask, teamName, onChangeScope, onOpenPanel, marketUnlocked,
+  onSelectTask, teamName, onChangeScope, onOpenPanel,
 }: DesktopProps) {
   return (
     <aside
@@ -170,7 +169,7 @@ export function PlannerDesktopSidebar({
               : 'opacity-0 -translate-x-4 pointer-events-none duration-100'
           }`}
         >
-          <SidebarContent marketUnlocked={marketUnlocked}
+          <SidebarContent
             {...sidebarOptions}
             onHome={onHome}
             onSelectDate={onSelectDate}
@@ -203,7 +202,6 @@ type DrawerProps = {
   onSelectTask: (task: TaskItem) => void
   teamName: string | null
   onChangeScope: (scope: 'personal' | 'team') => void
-  marketUnlocked?: boolean
   onOpenPanel: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void
   mobileNavigation?: {
     nickname: string
@@ -216,7 +214,7 @@ type DrawerProps = {
 
 export function PlannerMobileDrawer({
   drawerOpen, onCloseDrawer, drawerCloseButton, sidebarOptions, onHome, onSelectDate, events,
-  onSelectEvent, onCreateEvent, onCreateTask, onSelectTask, teamName, onChangeScope, onOpenPanel, marketUnlocked,
+  onSelectEvent, onCreateEvent, onCreateTask, onSelectTask, teamName, onChangeScope, onOpenPanel,
   mobileNavigation, onSelectTasks,
 }: DrawerProps) {
   return (
@@ -238,7 +236,7 @@ export function PlannerMobileDrawer({
           drawerOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <SidebarContent marketUnlocked={marketUnlocked}
+        <SidebarContent
           {...sidebarOptions}
           onHome={onHome}
           onSelectDate={onSelectDate}

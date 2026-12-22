@@ -831,7 +831,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen || settingsOpen}>
-        <PlannerDesktopSidebar marketUnlocked={spoonStatus?.marketUnlocked}
+        <PlannerDesktopSidebar
           inert={inspectorModal}
           activeSection={activeSection}
           sidebarPinned={sidebarPinned}
@@ -1058,7 +1058,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         )}
       </div>
 
-      <PlannerMobileDrawer marketUnlocked={spoonStatus?.marketUnlocked}
+      <PlannerMobileDrawer
         drawerOpen={drawerOpen}
         onCloseDrawer={() => closePanel('drawer')}
         drawerCloseButton={drawerCloseButton}

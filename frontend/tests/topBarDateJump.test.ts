@@ -152,7 +152,7 @@ test('모바일 월간 상단에서 월과 검색, 프로필을 바로 사용할
   assert.match(trigger().textContent, /^12월/)
   const spoons = find('header button[aria-haspopup="dialog"][aria-label^="오늘의 균형"]')
   assert.equal(spoons.textContent, '최대 +100')
-  assert.ok(spoons.querySelector('svg'), '새싹 그림을 보여 준다')
+  assert.ok(spoons.querySelector('svg'), '이슬 그림을 보여 준다')
   await click(trigger())
   assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['연도', '월'])
   const selectedMonth = () => wheelOptions('월').find(option => option.getAttribute('aria-selected') === 'true')!
@@ -185,6 +185,10 @@ test('월 휠을 1월 앞으로 넘기면 전년도 12월로 이동한다', asyn
 
 test('영어에서는 월·연도, 일본어에서는 연도·월 순서로 휠을 보여 준다', async () => {
   await prefs.updatePreference('language', 'en')
+  await render('calendar', 'month', false)
+  assert.match(find('header h1 button').textContent ?? '', /^December 2026/)
+  await act(async () => root.unmount())
+  doc.body.replaceChildren()
   await render('calendar', 'month', true)
   await click(find('header button[aria-haspopup="dialog"]'))
   assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['Month', 'Year'])
@@ -278,7 +282,7 @@ test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초
   assert.equal(week(17.5).zone, 'balanced')
   assert.equal(week(37.5).statusText, '균형 잡힌 한 주')
   assert.equal(week(37.6).zone, 'excess')
-  await render('calendar', 'week', false, undefined, 'personal', { growth: { activity: 60, target: 50, projectedSprouts: 80 } })
+  await render('calendar', 'week', false, undefined, 'personal', { growth: { activity: 65, target: 50, projectedSprouts: 80 } })
   const buttons = doc.querySelectorAll<HTMLElement>('button.weekly-button')
   assert.equal(buttons.length, 2)
   for (const button of buttons) {
@@ -286,10 +290,10 @@ test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초
     assert.match(button.getAttribute('aria-label')!, /과다/)
     const balance = button.closest('.weekly-balance') as HTMLElement
     assert.equal(balance.dataset.zone, 'full')
-    assert.equal(balance.style.getPropertyValue('--position'), '60%')
-    assert.equal(balance.style.getPropertyValue('--low'), '42.5%')
-    assert.equal(balance.style.getPropertyValue('--high'), '57.5%')
-    assert.equal(button.querySelector('svg')?.getAttribute('stroke'), 'currentColor')
+    assert.equal(balance.style.getPropertyValue('--position'), '65%')
+    assert.equal(balance.style.getPropertyValue('--low'), '37.5%')
+    assert.equal(balance.style.getPropertyValue('--high'), '62.5%')
+    assert.equal(button.querySelector('svg')?.getAttribute('viewBox'), '0 0 32 32')
     for (const selector of ['svg', '.weekly-track', '.weekly-meter span:last-child', '.weekly-chevron']) {
       const part = button.querySelector(selector)
       assert.ok(part)

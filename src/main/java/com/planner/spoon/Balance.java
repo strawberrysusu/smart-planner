@@ -34,8 +34,8 @@ public record Balance(int activity, int target, Integer pendingTarget, LocalDate
     static int payout(int activity, int target) {
         long value = 100L * activity;
         if (value < 65L * target) return 40;
-        if (value < 85L * target) return 80;
-        if (value <= 115L * target) return 100;
+        if (value < 75L * target) return 80;
+        if (value <= 125L * target) return 100;
         return value <= 135L * target ? 80 : 60;
     }
 

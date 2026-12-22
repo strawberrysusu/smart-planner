@@ -43,7 +43,7 @@ export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenC
         </h1>
       </div>
       <nav aria-label={tr('이끼풀 메뉴')} className="flex flex-1 flex-wrap items-center justify-center gap-2">
-        {SECTIONS.filter(({ id }) => id !== 'shop' || spoons?.marketUnlocked).map(({ id, label, Picture }) => {
+        {SECTIONS.map(({ id, label, Picture }) => {
           const active = id === section
           return (
             <button
@@ -78,7 +78,7 @@ export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenC
         {section === 'kokedama' && spoons?.growth && <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums">
           <SproutPicture />{tr('새싹 {0}', spoons.growth.sprouts)}
         </span>}
-        {section !== 'kokedama' && spoons?.marketUnlocked && amount !== undefined && (
+        {(section === 'shop' || (section === 'showcase' && spoons?.marketUnlocked)) && amount !== undefined && (
           <div className={`${dewClassName} inline-flex min-h-9 items-center gap-1.5 rounded-full border border-light-outline-variant bg-light-surface-container-lowest px-3 text-light-on-surface dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface`.trim()}>
             <DropPicture className="size-5 shrink-0" />
             <span className="font-mono text-mono-md font-semibold tabular-nums">{tr('{0} 이슬', amount)}</span>
