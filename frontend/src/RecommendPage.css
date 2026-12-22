@@ -122,6 +122,10 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 .rw-items li { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--tile); border: 1px solid var(--stroke); }
 .rw-items li.rw-selected { background: var(--wash); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
 .rw-name { flex: 1; min-width: 0; font-weight: 600; line-height: 1.35; font-size: 0.875rem; word-break: keep-all; overflow-wrap: anywhere; }
+.rw-items li.rw-off .rw-name { color: var(--secondary); opacity: .6; }
+.rw-use { flex: none; min-height: 30px; padding: 0 8px; border-radius: 999px; font-size: 0.6875rem; font-weight: 700; line-height: 1; white-space: nowrap; color: var(--secondary); background: var(--wash); }
+.rw-use[aria-checked=true] { color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.rw-use:hover:not(:disabled) { filter: brightness(.97); }
 .rw-remove { flex: none; width: 34px; height: 38px; display: grid; place-items: center; color: var(--secondary); border-radius: 12px; }
 .rw-remove svg, .rw-add svg { width: 18px; height: 18px; stroke: currentColor; stroke-linecap: round; stroke-width: 1.9; }
 .rw-remove:hover:not(:disabled) { color: #c33247; background: #ffedef; }

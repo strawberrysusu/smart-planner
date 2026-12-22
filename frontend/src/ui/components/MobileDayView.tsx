@@ -93,9 +93,9 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             className="flex items-center gap-2 min-h-11 rounded-lg px-1 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high">
             <span className={`font-title text-[1.5rem] font-medium leading-none tabular-nums size-10 rounded-full grid place-items-center ${
               isToday
-                ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
-                : 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface'
-            } ${dateToneClass(day, saturdayBlue, isToday)}`}>
+                ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
+                : 'bg-light-tertiary-container dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary'
+            } ${dateToneClass(day, saturdayBlue, true)}`}>
               {date.getDate()}
             </span>
             <span className={`font-label text-label-sm font-medium uppercase ${dateToneClass(day, saturdayBlue)}`}>

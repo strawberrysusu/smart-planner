@@ -26,7 +26,7 @@ type WheelProps = {
 export default function RouletteWheel({ items, angle, winner, spinning, locked, onSpin, onStop }: WheelProps) {
   const count = items.length
   const step = 360 / Math.max(count, 1)
-  const dense = count > 12
+  const dense = count > 10
   const path = sector(step)
   // 당첨 칸을 마지막에 그려야 옆 칸의 구분선이 초록 테두리 한쪽을 덮지 않는다.
   const slices = items.map((item, index) => ({ item, index }))

@@ -219,6 +219,17 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
             <button
               type="button"
+              onClick={() => setHideCompleted((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-sm whitespace-nowrap transition-colors shrink-0"
+            >
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                {hideCompleted ? 'visibility' : 'visibility_off'}
+              </span>
+              <span>{hideCompleted ? tr('완료 항목 표시') : tr('완료 항목 숨기기')}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setArchiveOpen((prev) => !prev)}
               aria-pressed={archiveOpen}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap transition-colors shrink-0 ${
@@ -232,17 +243,6 @@ export const TasksView: React.FC<TasksViewProps> = ({
               </span>
               <span>{tr('보관함')}</span>
               <span className="font-mono tabular-nums opacity-80">{scopedArchived.length}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setHideCompleted((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-sm whitespace-nowrap transition-colors shrink-0"
-            >
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                {hideCompleted ? 'visibility' : 'visibility_off'}
-              </span>
-              <span>{hideCompleted ? tr('완료 항목 표시') : tr('완료 항목 숨기기')}</span>
             </button>
 
             <button

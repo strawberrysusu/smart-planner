@@ -1,5 +1,6 @@
 import { useCreatePopup } from './useCreatePopup';
 import { CreateTabs, type CreateOptions } from './CreatePopup';
+import { DeadlineBalance, type BalanceProps } from './DeadlineBalance';
 import { TimeSelect } from './TimeSelect';
 import React, { useRef, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
@@ -9,7 +10,7 @@ import { tr } from '../../i18n';
 import { useEditorGuard } from '../../useEditorGuard';
 import { useNetworkStatus } from '../../useNetworkStatus';
 
-interface TaskModalProps extends CreateOptions {
+interface TaskModalProps extends CreateOptions, BalanceProps {
   isOpen: boolean;
   initialTask: TaskItem | null;
   taskLists: TaskList[];
@@ -37,6 +38,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   onSave,
   onDelete,
   hideDDay = false,
+  ...balance
 }) => {
   const anchored = Boolean(anchorDate);
   const popup = useCreatePopup(anchorDate, anchorHour);
@@ -45,7 +47,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   const [listId, setListId] = useState(initialTask?.listId ?? (defaultListId || taskLists[0]?.id || 'list-focus'));
   const [notes, setNotes] = useState(initialTask?.notes ?? '');
   const [dueDate, setDueDate] = useState(initialTask?.dueDate || defaultDate);
-  const [hasDueDate, setHasDueDate] = useState(initialTask ? Boolean(initialTask.dueDate) : true);
+  const [hasDueDate, setHasDueDate] = useState(Boolean(initialTask?.dueDate));
   const [layer, setLayer] = useState<EnergyLayer>(initialTask?.layer ?? 'focus');
   const [spoons, setSpoons] = useState(initialTask?.spoons ?? 1.5);
   const [starred, setStarred] = useState(initialTask?.starred ?? false);
@@ -196,7 +198,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             </div>
           </div>
 
-          <CreateTabs task confirmSwitch={draft !== original} switchKind={switchKind} title={title} date={dueDate} />
+          <CreateTabs task confirmSwitch={draft !== original} switchKind={switchKind} title={title} date={hasDueDate ? dueDate : defaultDate} />
           <div className="create-dates grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="task-list" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
@@ -218,12 +220,13 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="task-due" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                <label htmlFor="task-deadline" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                   {tr('마감일')}
                 </label>
                 <label className="flex items-center gap-1 cursor-pointer font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   <input
                     type="checkbox"
+                    id="task-deadline"
                     checked={hasDueDate}
                     onChange={(e) => setHasDueDate(e.target.checked)}
                     className="w-3.5 h-3.5 rounded-sm border-light-outline text-light-primary"
@@ -231,16 +234,23 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                   <span>{tr('설정##마감일')}</span>
                 </label>
               </div>
-              <input
+              {hasDueDate ? <input
                 id="task-due"
+                aria-label={tr('마감일')}
+                required
                 type="date"
                 min={dueDate === initialTask?.dueDate ? undefined : "1900-01-01"}
                 max={dueDate === initialTask?.dueDate ? undefined : "2999-12-31"}
-                disabled={!hasDueDate}
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md disabled:opacity-50"
-              />
+                className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md"
+              /> : (
+                <button type="button" onClick={() => setHasDueDate(true)}
+                  className="flex items-center gap-2 rounded-lg bg-current/5 px-2.5 min-h-[2.35rem] text-sm">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+                  {tr('마감일 없음')}
+                </button>
+              )}
               {!hideDDay && hasDueDate && dueDate && (() => {
                 const dday = getDDay(dueDate);
                 return (
@@ -264,6 +274,9 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             <span className="shrink-0">{tr('마감 시각')}</span>
             <TimeSelect label={tr('마감 시각')} value={dueTime} onChange={setDueTime} empty={tr('하루 종일')} />
           </label>}
+          {hasDueDate && !initialTask?.completed && dueDate >= '1900-01-01' && dueDate <= '2999-12-31' && (
+            <DeadlineBalance {...balance} dueDate={dueDate} editingId={initialTask?.id} spoons={spoons} onPick={setDueDate} />
+          )}
           <details open={Boolean(initialTask?.subtasks.length)}>
             <summary>{tr('에너지 및 세부 단계')}</summary>
           <div className="grid grid-cols-3 gap-2 items-end">

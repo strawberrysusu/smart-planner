@@ -209,11 +209,11 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                     <span
                       className={`week-day-number font-title text-[1.25rem] md:text-[1.5rem] font-medium md:font-normal leading-none tabular-nums size-9 grid place-items-center shrink-0 ${
                         isToday
-                          ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink rounded-full'
+                          ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary rounded-full'
                           : isSelected
-                            ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface rounded-full'
+                            ? 'bg-light-tertiary-container dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary rounded-full'
                             : 'text-light-on-surface dark:text-dark-on-surface'
-                      } ${dateToneClass(day, saturdayBlue, isToday)}`}
+                      } ${dateToneClass(day, saturdayBlue, isToday || isSelected)}`}
                     >
                       {dayNum}
                     </span>

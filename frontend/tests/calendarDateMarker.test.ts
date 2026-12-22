@@ -58,25 +58,22 @@ function checkMarkers(today: number, selected: number, { showHolidays = true } =
       assert.equal(button.getAttribute('aria-current'), isToday ? 'date' : null, context)
       assert.equal(button.getAttribute('aria-pressed'), String(isSelected), context)
       assert.ok(has('rounded-full'), context)
-      for (const cls of ['bg-light-ink', 'dark:bg-dark-ink', 'text-light-on-ink', 'dark:text-dark-on-ink']) {
+      for (const cls of ['bg-light-primary', 'dark:bg-dark-primary', 'text-light-on-primary', 'dark:text-dark-on-primary']) {
         assert.equal(has(cls), isToday, `${context} ${cls}`)
       }
-      for (const cls of ['ring-2', 'ring-inset', 'ring-light-tertiary', 'dark:ring-dark-tertiary']) {
+      for (const cls of ['bg-light-tertiary-container', 'dark:bg-dark-tertiary', 'text-light-on-tertiary', 'dark:text-dark-on-tertiary']) {
         assert.equal(has(cls), isSelected && !isToday, `${context} ${cls}`)
       }
       if (!label.includes('12월 ')) continue
       const day = Number(marker.textContent)
       const red = [5, 6, 12, 13, 19, 20, 26, 27].includes(day) || (showHolidays && day === 25)
       assert.equal(has('kr-red-date'), red, context)
-      assert.equal(has('kr-red-date-filled'), red && isToday, context)
-      if (isSelected && !isToday && !red) {
-        assert.ok(has('text-light-on-surface') && has('dark:text-dark-on-surface'), context)
-      }
+      assert.equal(has('kr-red-date-filled'), red && (isToday || isSelected), context)
     }
   }
 }
 
-test('서울 12일에서 13일 자정: 선택한 토요일은 테두리만, 새 주의 일요일은 오늘로 표시한다', async () => {
+test('서울 12일에서 13일 자정: 선택한 토요일은 녹색 원으로, 새 주의 일요일은 오늘로 표시한다', async () => {
   await render(12)
   checkMarkers(12, 12)
   await act(async () => mock.timers.tick(1))
@@ -215,6 +212,22 @@ test('오늘과 선택일을 구분하고 초하루·보름과 평일 음력을 
   const today = cell(16).querySelector('button[aria-current="date"]')
   assert.equal(today?.textContent, '16')
   assert.match(today?.getAttribute('aria-label') ?? '', /음력 11월 8일/)
+})
+
+test('선택한 날짜는 녹색 원으로 표시하고 휴일 숫자 색을 유지한다', async () => {
+  await renderMonth()
+  const selected = cell(9).querySelector('button[aria-pressed="true"]')!
+  for (const cls of ['rounded-full', 'bg-light-tertiary-container', 'dark:bg-dark-tertiary', 'text-light-on-tertiary', 'dark:text-dark-on-tertiary']) {
+    assert.ok(selected.classList.contains(cls), cls)
+  }
+  assert.ok(!selected.classList.contains('ring-2'))
+
+  await act(async () => root.render(h(MonthView, {
+    selectedDate: '2026-12-13', selectedEventId: null, dailyCapacity: 10, events: [],
+  })))
+  const holiday = cell(13).querySelector('button[aria-pressed="true"]')!
+  assert.ok(holiday.classList.contains('bg-light-tertiary-container'))
+  assert.ok(holiday.classList.contains('kr-red-date-filled'))
 })
 
 test('음력을 켜도 일요일과 성탄절 날짜의 빨간색을 유지한다', async () => {

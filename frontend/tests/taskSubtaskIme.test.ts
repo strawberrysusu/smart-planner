@@ -17,7 +17,7 @@ after(async () => {
 })
 
 const setValue = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!
-async function mount(t: TestContext) {
+async function mount(t: TestContext, props = {}) {
   const host = doc.createElement('div')
   doc.body.appendChild(host)
   const root = createRoot(host)
@@ -25,12 +25,17 @@ async function mount(t: TestContext) {
     await act(async () => root.unmount())
     host.remove()
   })
+  const deadlines: { dueDate?: string, dueTime?: string }[] = []
   const saves: TaskSubtask[][] = []
   const close = t.mock.fn()
   await act(async () => root.render(createElement(TaskModal, {
     isOpen: true, initialTask: null, defaultTitle: '면접 준비', defaultDate: '2026-12-14',
     taskLists: [{ id: 'focus', title: '집중' }], defaultListId: 'focus', onClose: close,
-    onSave: ({ subtasks }: { subtasks: TaskSubtask[] }) => saves.push(subtasks),
+    tasks: [], events: [], dailyCapacity: 10, todayIso: '2026-12-14', ...props,
+    onSave: ({ subtasks, dueDate, dueTime }: { subtasks: TaskSubtask[], dueDate?: string, dueTime?: string }) => {
+      deadlines.push({ dueDate, dueTime })
+      saves.push(subtasks)
+    },
   })))
   const box = host.querySelector<HTMLInputElement>('input[placeholder^="세부 단계"]')!
   box.focus()
@@ -63,7 +68,7 @@ async function mount(t: TestContext) {
       titles.map(title => ({ title, completed: false })))
     assert.equal(close.mock.callCount(), 1)
   }
-  return { box, input, enter, check, save, clickAdd: () => act(async () => { add.click() }) }
+  return { host, deadlines, box, input, enter, check, save, clickAdd: () => act(async () => { add.click() }) }
 }
 
 for (const [flag, isComposing, keyCode] of [['isComposing', true, 13], ['keyCode 229', false, 229]] as const) {
@@ -114,4 +119,52 @@ test('세부 단계: 빈 값과 공백은 Enter나 추가 버튼으로 추가되
     check()
   }
   await save()
+})
+
+test('새 할 일은 마감일과 시각 없이 저장한다', async t => {
+  const { host, deadlines, save } = await mount(t)
+  assert.equal(host.querySelector('#task-due'), null)
+  await save()
+  assert.deepEqual(deadlines, [{ dueDate: undefined, dueTime: undefined }])
+})
+
+const dated = { id: 'edit', title: '준비', dueDate: '2026-12-14', dueTime: '14:00', spoons: 2, subtasks: [] }
+
+test('기존 마감일을 해제하면 시각도 지운다', async t => {
+  const { host, deadlines, save } = await mount(t, { initialTask: dated })
+  await act(async () => { host.querySelector<HTMLInputElement>('#task-deadline')!.click() })
+  await save()
+  assert.deepEqual(deadlines, [{ dueDate: undefined, dueTime: undefined }])
+})
+
+test('일정과 수정 중인 할 일을 한 번씩 계산하고 여유 있는 날로 시각을 유지해 옮긴다', async t => {
+  const { host, deadlines, save } = await mount(t, {
+    initialTask: dated, calendarMonth: '2026-12',
+    events: [{ date: dated.dueDate, startTime: '09:00', endTime: '12:00', spoons: 6 }],
+    tasks: [dated, { id: 'busy', dueDate: '2026-12-15', spoons: 7 },
+      { id: 'done', completed: true, dueDate: '2026-12-16', spoons: 9 },
+      { id: 'archive', archivedAt: 1, dueDate: '2026-12-16', spoons: 9 }],
+  })
+  const balance = host.querySelector('[aria-live="polite"]')!
+  assert.match(balance.textContent, /8 \/ 10/)
+  await act(async () => { balance.querySelector<HTMLButtonElement>('button')!.click() })
+  assert.match(balance.textContent, /2 \/ 10/)
+  await save()
+  assert.deepEqual(deadlines, [{ dueDate: '2026-12-16', dueTime: '14:00' }])
+})
+
+test('마감일을 선택하면 회복을 반영하고 여유 있는 날이 없을 때도 저장할 수 있다', async t => {
+  const { host, deadlines, save } = await mount(t, {
+    tasks: [
+      ...Array.from({ length: 8 }, (_, i) => ({ id: String(i), dueDate: '2026-12-' + (14 + i), spoons: 9 })),
+      { id: 'rest', dueDate: dated.dueDate, spoons: -2 },
+    ],
+  })
+  await act(async () => { host.querySelector<HTMLInputElement>('#task-deadline')!.click() })
+  const balance = host.querySelector('[aria-live="polite"]')!
+  assert.match(balance.textContent, /할 일만 반영/)
+  assert.match(balance.textContent, /8\.5 \/ 10/)
+  assert.equal(balance.querySelector('button'), null)
+  await save()
+  assert.deepEqual(deadlines, [{ dueDate: dated.dueDate, dueTime: undefined }])
 })

@@ -60,7 +60,7 @@ public class RecommendService {
         Map<Long, List<ItemResponse>> itemsByCategory = new HashMap<>();
         for (RecommendItem item : itemRepository.findByUserIdOrderByIdAsc(userId)) {
             itemsByCategory.computeIfAbsent(item.getCategoryId(), id -> new ArrayList<>())
-                    .add(new ItemResponse(item.getId(), item.getTitle()));
+                    .add(new ItemResponse(item.getId(), item.getTitle(), item.isDisabled()));
         }
         List<CategoryResponse> categories = new ArrayList<>();
         List<ItemResponse> menu = new ArrayList<>();
@@ -106,8 +106,8 @@ public class RecommendService {
         }
         int order = categories.isEmpty() ? 0 : Math.min(0, categories.get(0).getSortOrder() - 1);
         RecommendCategory popular = categoryRepository.save(new RecommendCategory(userId, MENU, order));
-        for (String title : POPULAR_ITEMS) {
-            itemRepository.save(new RecommendItem(userId, popular.getId(), title));
+        for (int i = 0; i < POPULAR_ITEMS.size(); i++) {
+            itemRepository.save(new RecommendItem(userId, popular.getId(), POPULAR_ITEMS.get(i), i % 2 == 1));
         }
     }
 
@@ -128,6 +128,14 @@ public class RecommendService {
             throw new RuleException(HttpStatus.CONFLICT, SAME_TITLE);
         }
         itemRepository.save(new RecommendItem(userId, categoryId, title));
+    }
+
+    @Transactional
+    public void setDisabled(Long userId, Long itemId, boolean disabled) {
+        lockUser(userId);
+        RecommendItem item = itemRepository.findByIdAndUserId(itemId, userId)
+                .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "추천 항목을 찾을 수 없습니다."));
+        item.setDisabled(disabled);
     }
 
     @Transactional
@@ -160,8 +168,9 @@ public class RecommendService {
         if (!presetCopyRepository.existsByUserIdAndKind(userId, PresetCopy.RECOMMEND_POPULAR)) {
             RecommendCategory menu = categoryRepository.save(new RecommendCategory(userId, MENU, 0));
             categories.put(MENU, menu);
-            for (String title : POPULAR_ITEMS) {
-                itemRepository.save(new RecommendItem(userId, menu.getId(), title));
+            for (int i = 0; i < POPULAR_ITEMS.size(); i++) {
+                String title = POPULAR_ITEMS.get(i);
+                itemRepository.save(new RecommendItem(userId, menu.getId(), title, i % 2 == 1));
                 titles.add(title);
             }
         }

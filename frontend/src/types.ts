@@ -218,6 +218,7 @@ export type SituationOption = {
 export type RecommendItem = {
   id: number
   title: string
+  disabled?: boolean
 }
 
 export type RecommendCategory = {

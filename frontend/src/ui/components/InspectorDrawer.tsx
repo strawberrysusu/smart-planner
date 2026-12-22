@@ -360,7 +360,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             onClick={() => onCreateOnDate(selectedDate)}
             aria-label={tr('선택한 날짜에 일정 추가')}
             title={tr('일정 추가')}
-            className="inline-flex items-center justify-center w-8 h-8 max-lg:size-[44px] rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 max-lg:size-[44px] rounded-full planner-create-action transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               add
@@ -451,7 +451,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <button
               type="button"
               onClick={() => onCreateOnDate(selectedDate)}
-              className="inline-flex items-center gap-1 px-3 py-1 max-lg:min-h-[44px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm"
+              className="inline-flex items-center gap-1 px-3 py-1 max-lg:min-h-[44px] rounded-full planner-create-action font-label text-label-sm"
             >
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 add
@@ -552,7 +552,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               onClick={() => onCreateOnDate(selectedDate)}
               aria-label={tr('선택한 날짜에 일정 추가')}
               title={tr('새 일정')}
-              className="w-10 h-10 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-xs hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover hover:scale-105 active:scale-95 flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] cursor-pointer"
+              className="w-10 h-10 rounded-full planner-create-action shadow-xs hover:scale-105 active:scale-95 flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                 add
@@ -576,6 +576,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             {sortedDayEvents.slice(0, 6).map((slice) => {
               const ev = slice.event;
               const colorClasses = getEventColorClasses(ev);
+              const member = readOnly ? getPrimaryMemberConfig(ev) : null;
               const isSelected = ev.id === event?.id;
               return (
                 <button
@@ -584,7 +585,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   {...eventMenu(ev)?.gestures}
                   onClick={() => onSelectEvent(ev)}
                   aria-label={tr('{0} 상세 보기', ev.title)}
-                  title={`${ev.title} · ${formatSliceTime(slice)}`}
+                  title={member ? `${ev.title} · ${member.name} · ${formatSliceTime(slice)}` : `${ev.title} · ${formatSliceTime(slice)}`}
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change ${
                     isSelected
                       ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high ring-1 ring-light-ink dark:ring-dark-ink'
@@ -592,7 +593,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-sm flex items-center justify-center ${colorClasses.badge}`}
+                    className={`w-5 h-5 rounded-sm flex items-center justify-center ${member ? member.badgeClass : colorClasses.badge}`}
                     aria-hidden="true"
                   >
                     <span className="material-symbols-outlined text-[12px]" aria-hidden="true">

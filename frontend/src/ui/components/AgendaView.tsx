@@ -135,8 +135,8 @@ export function AgendaView({
                       aria-pressed={selected} aria-current={isToday ? 'date' : undefined} onClick={() => onSelectDate(iso)}
                       className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full pr-1 ${toneClass || muted}`}>
                       <span className={`grid size-10 place-items-center rounded-full text-[1.25rem] font-medium leading-none tabular-nums ${isToday
-                        ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${filledToneClass}`
-                        : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${toneClass || 'text-light-on-surface dark:text-dark-on-surface'}`
+                        ? `bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary ${filledToneClass}`
+                        : selected ? `bg-light-tertiary-container dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary ${filledToneClass}`
                           : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
                         {Number(iso.slice(8))}
                       </span>

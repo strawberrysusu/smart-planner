@@ -23,6 +23,7 @@ import { CALENDAR_PATH } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
 import { newRequestId } from './requestIds'
 import { CalendarTools } from './review/CalendarTools'
+import { GoogleCalendarDialog } from './review/GoogleCalendarDialog'
 import { confirmDialog } from './ui/confirmDialog'
 import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
@@ -135,6 +136,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const profileOpen = panel === 'profile'
   const settingsOpen = panel === 'account'
   const toolsOpen = panel === 'tools'
+  const googleOpen = panel === 'google'
+  const googleButton = useRef<HTMLElement | null>(null)
   const toolsButton = useRef<HTMLButtonElement>(null)
   const toggleTools = () => {
     if (toolsOpen) closePanel('tools')
@@ -210,7 +213,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     handleQuickAddTask, handleSaveTask, deleteTask, handleDeleteTask, handleRestoreTask,
     handleCreateList, handleDeleteList, handleToggleListShared,
   } = useLocalTasks({
-    meId: me.id, initial, store, onlineRetryKey, todayIso, selectedDate, language, editingTask,
+    meId: me.id, initial, store, onlineRetryKey, todayIso, language, editingTask,
     preferences: {
       walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList,
     },
@@ -311,7 +314,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const handleShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return
-    if (featurePanel || toolsOpen || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
+    if (featurePanel || toolsOpen || googleOpen || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
       toggleSearch()
@@ -450,7 +453,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }, [])
 
   const canOpenMenu = scope === 'personal' && activeSection === 'calendar' && !busy && !eventModalOpen
-    && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !settingsOpen && !drawerOpen
+    && !featurePanel && !toolsOpen && !googleOpen && !searchOpen && !profileOpen && !settingsOpen && !drawerOpen
   const openEventMenu: OpenEventMenu = (item, x, y, trigger) => {
     if (!canOpenMenu || item.isHoliday || !item.id.startsWith('s-')) return
     const source = personal?.schedules.find(s => 's-' + s.id === item.id)
@@ -712,6 +715,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     onChangeListFilter: setActiveListFilter,
     showHolidays,
     onToggleHolidays: () => setShowHolidays((prev) => !prev),
+    onOpenGoogleCalendar: (opener: HTMLElement) => {
+      googleButton.current = opener
+      openPanel('google')
+    },
     showCalendarList: !hideCalendarList,
     onToggleCalendarList: () => setHideCalendarList(prev => !prev),
     hideDDay,
@@ -743,7 +750,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onClick={() => setShowMyEvents((prev) => !prev)}
         className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
           showMyEvents
-            ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+            ? 'bg-light-primary/10 dark:bg-dark-primary/15 text-light-primary dark:text-dark-primary border-light-primary/45 dark:border-dark-primary/50 font-semibold'
             : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
         }`}
       >
@@ -757,7 +764,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onClick={() => setShowTeamEvents((prev) => !prev)}
         className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
           showTeamEvents
-            ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+            ? 'bg-light-tertiary/10 dark:bg-dark-tertiary/15 text-light-tertiary dark:text-dark-tertiary border-light-tertiary/45 dark:border-dark-tertiary/50 font-semibold'
             : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
         }`}
       >
@@ -896,6 +903,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               <CalendarTools restoreTarget={scope === 'personal' ? setRestoreTarget : undefined} initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')} anchorRef={toolsButton}/>
             </ErrorBoundary>
           )}
+          {googleOpen && (
+            <ErrorBoundary scope="google-calendar" resetKey={googleOpen} overlay>
+              <GoogleCalendarDialog anchorRef={googleButton} onChanged={reloadAfterChange} onClose={() => closePanel('google')} />
+            </ErrorBoundary>
+          )}
           {activeSection === 'tasks' && tasksReady && missingTaskStore ? (
             <p role="alert" className="px-3 py-1.5 bg-light-error-container dark:bg-dark-error-container text-light-on-error-container dark:text-dark-on-error-container text-sm">
               {tr('기존 할 일을 확인할 때까지 새 목록을 만들 수 없어요. 새로고침한 뒤 다시 시도해 주세요.')}
@@ -992,7 +1004,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             type="button"
             onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}
             aria-label={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
-            className={`md:hidden fixed right-[calc(1rem+env(safe-area-inset-right))] z-20 shrink-0 w-12 h-12 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-lg hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover active:scale-95 transition-transform flex items-center justify-center ${
+            className={`md:hidden fixed right-[calc(1rem+env(safe-area-inset-right))] z-20 shrink-0 w-12 h-12 rounded-full planner-create-action shadow-lg active:scale-95 transition-transform flex items-center justify-center ${
               activeSection === 'tasks'
                 ? 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))]'
                 : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
@@ -1009,7 +1021,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           <InspectorDrawer
             isDesktop={isDesktop}
             desktopHeading={desktopHeading}
-            overlayOpen={Boolean(eventPopup || eventModalOpen || taskModalOpen || scopePrompt || searchOpen || toolsOpen || featurePanel)}
+            overlayOpen={Boolean(eventPopup || eventModalOpen || taskModalOpen || scopePrompt || searchOpen || toolsOpen || googleOpen || featurePanel)}
             readOnly={scope === 'team'}
             selectedDate={selectedDate}
             dayEvents={selectedDayEvents}
@@ -1142,6 +1154,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         taskModalOpen={taskModalOpen}
         taskModal={{
           initialTask: editingTask,
+          tasks, dailyCapacity, todayIso,
+          calendarMonth: scope === 'personal' && personal ? month : undefined,
+          events,
           taskLists: shownTaskLists,
           defaultListId: modalDefaultListId,
           defaultDate: selectedDate,

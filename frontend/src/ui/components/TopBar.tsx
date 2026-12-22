@@ -489,7 +489,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-light-ink dark:bg-dark-ink shadow-xs transition-transform duration-[250ms] ease-[cubic-bezier(0.2,0,0,1)] ${
+            className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-light-primary/15 dark:bg-dark-primary/20 ring-1 ring-inset ring-light-primary/35 dark:ring-dark-primary/40 transition-transform duration-[250ms] ease-[cubic-bezier(0.2,0,0,1)] ${
               activeSection === 'tasks' ? 'translate-x-full' : 'translate-x-0'
             }`}
           />
@@ -502,7 +502,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={tr('캘린더')}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 md:max-lg:px-2 lg:px-3 min-h-[30px] md:min-h-[32px] rounded-full font-label text-label-sm md:text-label-md transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
               activeSection === 'calendar'
-                ? 'text-light-on-ink dark:text-dark-on-ink'
+                ? 'text-light-primary dark:text-dark-primary font-semibold'
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
             }`}
           >
@@ -520,7 +520,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={tr('할 일')}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 md:max-lg:px-2 lg:px-3 min-h-[30px] md:min-h-[32px] rounded-full font-label text-label-sm md:text-label-md transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
               activeSection === 'tasks'
-                ? 'text-light-on-ink dark:text-dark-on-ink'
+                ? 'text-light-primary dark:text-dark-primary font-semibold'
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
             }`}
           >

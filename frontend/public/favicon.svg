@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 28" fill="none"><rect width="28" height="28" rx="6" fill="#1c1c1c"/><g transform="translate(4 4) scale(0.8333)"><polygon points="12,2.5 21,9.2 17.5,20 6.5,20 3,9.2" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M8.5 12.2L11 14.7L15.8 9.6" stroke="#6DB89C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="125 100 800 800">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      path:nth-of-type(1) { fill: #f4f7f6; }
+      path:nth-of-type(2) { fill: #171b19; }
+      path:nth-of-type(3) { fill: #83cc91; }
+    }
+  </style>
+  <path fill="#000000" d="M472 206Q512 180 552 206L641 271Q628 335 648 407L680 430Q758 433 820 401L844 418Q881 446 867 493L758 830Q742 875 694 875H330Q282 875 266 830L157 493Q143 446 180 418Z" />
+  <path fill="#ffffff" d="M648 407L680 430L500 712Q478 741 448 718L325 589Q315 577 325 565L348 541Q360 529 373 541L467 628Z" />
+  <path fill="#3e6b45" d="M677 372C641 195 792 141 895 126C907 261 851 397 701 395L809 232Q812 223 803 232Z" />
+</svg>

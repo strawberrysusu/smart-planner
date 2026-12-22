@@ -200,6 +200,10 @@ for (const width of [1280, 916, 390]) {
       ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '허브', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
       : ['내 달력', '팀 달력', '허브', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + i]).endsWith(name), name))
+    if (!menuButton) {
+      assert.equal(label(items[start + expected.length]), 'Google 캘린더 연결')
+      assert.equal(items[start + expected.length + 1].getAttribute('aria-label'), '공휴일 표시')
+    }
     assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     if (menuButton) {
       assert.equal(items.length, start + expected.length)

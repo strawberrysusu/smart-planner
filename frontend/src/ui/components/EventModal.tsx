@@ -10,7 +10,7 @@ import { newRequestId } from '../../requestIds';
 import { registerBatch } from '../../batchRegistration';
 import { addDays } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
-import { previewRepeat, weekdayOf, type Frequency, type RepeatDraft } from '../utils/repeatDraft';
+import { previewRepeat, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
 import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule } from '../../types';
 import { useSettingsPreferences } from '../../settingsPreferences';
@@ -76,8 +76,11 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
 }
 
 type Fields = ReturnType<typeof initialFields>;
+type RepeatMode = 'NONE' | 'DAILY' | 'WEEKDAYS' | 'WEEKENDS' | 'WEEKLY' | 'MONTHLY' | 'YEARLY' | 'CUSTOM' | 'ADVANCED';
+type AdvancedFrequency = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
 const minDate = '1900-01-01';
 const maxDate = '2999-12-31';
+const repeatWeekdays = [1, 2, 3, 4, 5, 6, 7];
 
 function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): string {
   if (!date || !endDate) return tr('시작 날짜와 종료 날짜를 모두 선택해 주세요.');
@@ -113,15 +116,46 @@ function EventForm(props: EventModalProps) {
   const invalidOther = other && !OtherLabelEditor.isValid(other);
   const [otherNudge, setOtherNudge] = useState(0);
   const nudgeOther = () => setOtherNudge(count => count + 1);
-  const [frequency, setFrequency] = useState<Frequency | ''>('');
-  const recurring = Boolean(frequency || (initialEvent && props.isRecurring));
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>('NONE');
   const [until, setUntil] = useState('');
+  const [endMode, setEndMode] = useState<'UNTIL' | 'COUNT'>('UNTIL');
+  const [repeatCount, setRepeatCount] = useState('3');
+  const [advancedFrequency, setAdvancedFrequency] = useState<AdvancedFrequency>('DAILY');
+  const [repeatInterval, setRepeatInterval] = useState('1');
+  const [advancedDays, setAdvancedDays] = useState<number[]>([]);
+  const [monthDay, setMonthDay] = useState<number | null>(null);
+  const [customDates, setCustomDates] = useState<string[]>([]);
+  const [customDateInput, setCustomDateInput] = useState('');
   const weekday = weekdayOf(date);
-  const repeat: RepeatDraft | undefined = frequency ? { frequency, until, weekdays: frequency === 'WEEKLY' ? [weekday] : [] } : undefined;
+  const startDayOfMonth = date ? Number(date.slice(-2)) : 1;
+  const repeat: RepeatDraft | undefined = (() => {
+    if (repeatMode === 'NONE') return undefined;
+    if (repeatMode === 'CUSTOM') return { frequency: 'CUSTOM', dates: [...customDates].sort() };
+    if (repeatMode === 'ADVANCED') {
+      const draft: RepeatDraft = {
+        frequency: advancedFrequency,
+        weekdays: advancedFrequency === 'WEEKLY' ? [...advancedDays].sort((a, b) => a - b) : [],
+      };
+      const intervalNumber = Number(repeatInterval);
+      if (intervalNumber !== 1) draft.interval = intervalNumber;
+      if (advancedFrequency === 'MONTHLY') draft.monthDay = monthDay ?? startDayOfMonth;
+      if (endMode === 'COUNT') draft.count = Number(repeatCount);
+      else draft.until = until;
+      return draft;
+    }
+    const preset: RepeatDraft = {
+      frequency: repeatMode === 'WEEKDAYS' || repeatMode === 'WEEKENDS' || repeatMode === 'WEEKLY' ? 'WEEKLY' : repeatMode,
+      until,
+      weekdays: repeatMode === 'WEEKDAYS' ? [1, 2, 3, 4, 5] : repeatMode === 'WEEKENDS' ? [6, 7]
+        : repeatMode === 'WEEKLY' ? [weekday] : [],
+    };
+    return preset;
+  })();
+  const recurring = Boolean(repeat || (initialEvent && props.isRecurring));
   const preview = previewRepeat(date, endDate, repeat);
   const [batchSession] = useState(newRequestId);
   const [batch, setBatch] = useState<BatchSelection>({ dates: [], labelId: null });
-  const canBatch = !initialEvent && !duplicateFrom && !frequency && date === endDate && date >= minDate && date <= maxDate;
+  const canBatch = !initialEvent && !duplicateFrom && !repeat && date === endDate && date >= minDate && date <= maxDate;
   const batching = batch.dates.length > 0;
   const labelOnly = batch.labelId !== null;
   const heading = labelOnly ? tr('근무 라벨 등록') : duplicateFrom ? tr('일정 복사') : initialEvent ? tr('일정 수정') : tr('새 일정');
@@ -183,7 +217,7 @@ function EventForm(props: EventModalProps) {
       dayLabelPicked: false, other: null, labelDropped: Boolean(initialEvent?.occurrenceLabel),
     });
   }
-  const optionsChanged = batching || Boolean(frequency) || (Object.keys(original) as (keyof Fields)[])
+  const optionsChanged = batching || Boolean(repeat) || repeatMode !== 'NONE' || (Object.keys(original) as (keyof Fields)[])
     .some(key => key !== 'title' && original[key] !== fields[key]);
   const dirty = optionsChanged || title !== original.title || Boolean(props.switchKind && original.title);
   const dismiss = useEditorGuard(dirty, onClose, lock);
@@ -438,31 +472,136 @@ function EventForm(props: EventModalProps) {
               <span id="event-color-hint" aria-hidden="true" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('색을 따로 고르면 이 일정은 라벨 대신 선택한 색으로 보여요.')}</span>
             </label>
             </details>
-            <div className={!batching && !initialEvent && !duplicateFrom && !frequency ? 'grid grid-cols-2 gap-3' : 'grid gap-2'}>
+            <div className={!batching && !initialEvent && !duplicateFrom && repeatMode === 'NONE' ? 'grid grid-cols-2 gap-3' : 'grid gap-2'}>
             {!batching && !initialEvent && !duplicateFrom && (
               <div className="flex flex-col gap-1.5">
                 <div className="grid grid-cols-2 gap-3">
-                  <label className={`flex min-w-0 flex-col gap-1.5 font-label text-label-md ${!frequency ? 'col-span-2' : ''}`}>
+                  <label className={`flex min-w-0 flex-col gap-1.5 font-label text-label-md ${repeatMode === 'NONE' ? 'col-span-2' : ''}`}>
                     {tr('반복')}
-                    <select aria-label={tr('반복')} value={frequency} onChange={e => {
-                      setFrequency(e.target.value as Frequency | '');
+                    <select aria-label={tr('반복')} value={repeatMode} onChange={e => {
+                      const next = e.target.value as RepeatMode;
+                      setRepeatMode(next);
                       setSaveError('');
+                      if (next === 'ADVANCED' && advancedDays.length === 0) setAdvancedDays([weekday]);
+                      if (next === 'CUSTOM') setCustomDateInput('');
                     }} className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md">
-                      <option value="">{tr('반복 없음')}</option>
+                      <option value="NONE">{tr('반복 없음')}</option>
                       <option value="DAILY">{tr('매일')}</option>
+                      <option value="WEEKDAYS">{tr('평일마다 (월~금)')}</option>
+                      <option value="WEEKENDS">{tr('주말마다 (토~일)')}</option>
                       <option value="WEEKLY">{date ? tr('매주 {0}요일', weekdayLabel(weekday % 7)) : tr('매주')}</option>
                       <option value="MONTHLY">{tr('매월{0}', date && tr(' {0}일', Number(date.slice(-2))))}</option>
+                      <option value="YEARLY">{date ? tr('매년 {0}월 {1}일', Number(date.slice(5, 7)), Number(date.slice(-2))) : tr('매년')}</option>
+                      <optgroup label={tr('사용자 지정')}>
+                        <option value="CUSTOM">{tr('직접 날짜 선택')}</option>
+                        <option value="ADVANCED">{tr('사용자 지정 반복…')}</option>
+                      </optgroup>
                     </select>
                   </label>
-                  {frequency && <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
+                  {repeatMode !== 'NONE' && repeatMode !== 'CUSTOM' && repeatMode !== 'ADVANCED' && <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
                     {tr('반복 종료일')}
                     <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={until}
                       onChange={e => { setUntil(e.target.value); setSaveError(''); }}
                       className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
                   </label>}
                 </div>
-                {frequency && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {tr('{0}{1}각 일정에 같은 알림과 공개 범위가 적용돼요.', preview.count > 1 ? tr('첫 일정 포함 총 {0}회 · ', preview.count) : tr('최대 100회 · '), frequency === 'MONTHLY' && tr('해당 날짜가 없는 달은 건너뜁니다. '))}
+                {repeatMode === 'CUSTOM' && <fieldset className="flex flex-col gap-2 rounded border border-light-outline-variant dark:border-dark-outline-variant p-3">
+                  <legend className="px-1 font-label text-label-md">{tr('직접 날짜 선택')}</legend>
+                  <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {tr('시작일({0})은 항상 포함됩니다. 반복할 날짜를 하나씩 추가하세요.', date)}
+                  </p>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="flex min-w-[10rem] flex-1 flex-col gap-1.5 font-label text-label-md">
+                      {tr('추가할 날짜')}
+                      <input type="date" min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={customDateInput}
+                        onChange={e => { setCustomDateInput(e.target.value); setSaveError(''); }}
+                        className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
+                    </label>
+                    <button type="button" disabled={!customDateInput || customDates.includes(customDateInput)}
+                      onClick={() => { setCustomDates(prev => [...new Set([...prev, customDateInput])].sort()); setCustomDateInput(''); setSaveError(''); }}
+                      className="rounded border border-light-outline-variant dark:border-dark-outline-variant px-3 py-2 text-body-md disabled:opacity-50">
+                      {tr('날짜 추가')}
+                    </button>
+                  </div>
+                  {customDates.length > 0 && <div className="flex flex-wrap gap-1.5">
+                    {customDates.map(selected => <button key={selected} type="button" aria-label={tr('날짜 제거: {0}', selected)}
+                      onClick={() => setCustomDates(prev => prev.filter(value => value !== selected))}
+                      className="rounded-full border border-light-outline-variant dark:border-dark-outline-variant px-2.5 py-1 text-body-sm">
+                      {selected} ×
+                    </button>)}
+                  </div>}
+                  <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {tr('최대 100회, 시작일 포함 366일 이내에서 선택할 수 있어요.')}
+                  </p>
+                </fieldset>}
+                {repeatMode === 'ADVANCED' && <fieldset className="flex flex-col gap-2 rounded border border-light-outline-variant dark:border-dark-outline-variant p-3">
+                  <legend className="px-1 font-label text-label-md">{tr('사용자 지정 반복')}</legend>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
+                      {tr('반복 주기')}
+                      <select value={advancedFrequency} onChange={e => {
+                        const next = e.target.value as AdvancedFrequency;
+                        setAdvancedFrequency(next);
+                        if (next === 'WEEKLY' && advancedDays.length === 0) setAdvancedDays([weekday]);
+                        if (next === 'MONTHLY' && monthDay === null) setMonthDay(startDayOfMonth);
+                        setSaveError('');
+                      }} className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md">
+                        <option value="DAILY">{tr('매일')}</option>
+                        <option value="WEEKLY">{tr('매주')}</option>
+                        <option value="MONTHLY">{tr('매월')}</option>
+                        <option value="YEARLY">{tr('매년')}</option>
+                      </select>
+                    </label>
+                    <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
+                      {tr('반복 간격')}
+                      <input type="number" min={1} max={100} value={repeatInterval}
+                        onChange={e => { setRepeatInterval(e.target.value); setSaveError(''); }}
+                        className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
+                    </label>
+                    {advancedFrequency === 'MONTHLY' && <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
+                      {tr('매월 날짜')}
+                      <select value={monthDay ?? startDayOfMonth} onChange={e => { setMonthDay(Number(e.target.value)); setSaveError(''); }}
+                        className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md">
+                        {Array.from({ length: 31 }, (_, index) => index + 1).map(day => <option key={day} value={day}>{tr('{0}일', day)}</option>)}
+                      </select>
+                    </label>}
+                    <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
+                      {tr('반복 종료')}
+                      <select value={endMode} onChange={e => { setEndMode(e.target.value as 'UNTIL' | 'COUNT'); setSaveError(''); }}
+                        className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md">
+                        <option value="UNTIL">{tr('종료일 지정')}</option>
+                        <option value="COUNT">{tr('횟수 지정')}</option>
+                      </select>
+                    </label>
+                    {endMode === 'UNTIL' ? <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
+                      {tr('반복 종료일')}
+                      <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={until}
+                        onChange={e => { setUntil(e.target.value); setSaveError(''); }}
+                        className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
+                    </label> : <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
+                      {tr('반복 횟수 (원본 포함)')}
+                      <input type="number" min={2} max={100} value={repeatCount}
+                        onChange={e => { setRepeatCount(e.target.value); setSaveError(''); }}
+                        className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
+                    </label>}
+                  </div>
+                  {advancedFrequency === 'WEEKLY' && <fieldset className="flex flex-col gap-1.5">
+                    <legend className="font-label text-label-md">{tr('반복할 요일')}</legend>
+                    <div className="flex flex-wrap gap-1.5">
+                      {repeatWeekdays.map(day => <label key={day} className="inline-flex items-center gap-1 rounded border border-light-outline-variant dark:border-dark-outline-variant px-2 py-1 text-body-sm">
+                        <input type="checkbox" checked={advancedDays.includes(day)}
+                          onChange={e => setAdvancedDays(prev => e.target.checked ? [...new Set([...prev, day])].sort((a, b) => a - b) : prev.filter(value => value !== day))} />
+                        {weekdayLabel(day % 7)}
+                      </label>)}
+                    </div>
+                  </fieldset>}
+                  <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {tr('간격은 1~100 사이이며, 주기는 시작일을 기준으로 셉니다. 매월·매년 반복에서 해당 날짜가 없는 달이나 해는 건너뜁니다.')}
+                  </p>
+                </fieldset>}
+                {repeatMode !== 'NONE' && <p role="status" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {tr('{0}{1}각 일정에 같은 알림과 공개 범위가 적용돼요.', preview.count > 1 ? tr('첫 일정 포함 총 {0}회 · ', preview.count) : tr('최대 100회 · '),
+                    (repeatMode === 'MONTHLY' || (repeatMode === 'ADVANCED' && advancedFrequency === 'MONTHLY')) && tr('해당 날짜가 없는 달은 건너뜁니다. '))}
                 </p>}
               </div>
             )}
@@ -555,7 +694,7 @@ function EventForm(props: EventModalProps) {
               >
                 {saving ? tr('저장 중…')
                   : batching ? tr('선택한 {0}일에 {1}', batch.dates.length, labelOnly ? tr('라벨 붙이기') : tr('일정 등록'))
-                  : duplicateFrom ? tr('복사본 저장') : initialEvent ? tr('저장') : frequency ? tr('반복 일정 추가') : tr('일정 추가')}
+                  : duplicateFrom ? tr('복사본 저장') : initialEvent ? tr('저장') : repeat ? tr('반복 일정 추가') : tr('일정 추가')}
               </button>
             </div>
           </fieldset>

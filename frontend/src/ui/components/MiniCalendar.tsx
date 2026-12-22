@@ -114,7 +114,7 @@ export function MiniCalendar({ selectedDate, showHolidays, onSelectDate, onToday
           const { holiday } = day;
           const lunar = showLunar ? lunarDisplay(cell.iso, preferences.language) : null;
           const dateLabel = [formatMonthDay(cell.iso), lunar?.fullLabel, holiday].filter(Boolean).join(', ');
-          const toneClass = dateToneClass(day, saturdayBlue, isToday);
+          const toneClass = dateToneClass(day, saturdayBlue, isToday || isSelected);
           const hasTone = dateToneClass(day, saturdayBlue) !== '';
 
           let weekBg = '';
@@ -138,13 +138,13 @@ export function MiniCalendar({ selectedDate, showHolidays, onSelectDate, onToday
                 aria-current={isToday ? 'date' : undefined}
                 className={`relative w-7 h-7 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
                   isToday
-                    ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-semibold'
-                    : cell.inMonth
-                      ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                      : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
-                } ${toneClass} ${
-                  isSelected && !isToday ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary' : ''
-                } ${hasTone && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
+                    ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold'
+                    : isSelected
+                      ? 'bg-light-tertiary-container dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary font-semibold'
+                      : cell.inMonth
+                        ? 'text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                        : 'text-light-on-surface-variant/55 dark:text-dark-on-surface-variant/50 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
+                } ${toneClass} ${hasTone && !cell.inMonth && !isSelected && !isToday ? 'opacity-65' : ''}`}
               >
                 {cell.dayNum}
               </button>

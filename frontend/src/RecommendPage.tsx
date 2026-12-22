@@ -89,7 +89,7 @@ function RecommendPage({
 
   const recoverySelected = tab === 'recovery'
   const category = recoverySelected ? undefined : data?.categories.find(c => c.id === tab)
-  const items = shuffled ?? category?.items ?? []
+  const items = shuffled ?? category?.items.filter(item => !item.disabled) ?? []
   const locked = busy || spinning || !!loadError
   const tabsLocked = locked || recoveryBusy
   const winner = spinning ? null : picked
@@ -140,7 +140,7 @@ function RecommendPage({
     setListStatus('')
   }
 
-  async function change(method: 'POST' | 'DELETE', path: string, body: unknown, done: string) {
+  async function change(method: 'POST' | 'PUT' | 'DELETE', path: string, body: unknown, done: string) {
     if (locked) return
     const mine = ++latest.current
     setBusy(true)
@@ -256,8 +256,14 @@ function RecommendPage({
                 {tabs}
                 <ul className="rw-items" key={category.id} ref={list} aria-label={trPreset(category.name)}>
                   {category.items.map(item => (
-                    <li key={item.id} className={winner?.id === item.id ? 'rw-selected' : ''}>
+                    <li key={item.id} className={`${winner?.id === item.id ? 'rw-selected' : ''}${item.disabled ? ' rw-off' : ''}`}>
                       <span className="rw-name" dir="auto">{trPreset(item.title)}</span>
+                      <button type="button" className="rw-use" role="switch" aria-checked={!item.disabled}
+                        aria-label={tr('{0} 룰렛에 사용', trPreset(item.title))} disabled={locked}
+                        onClick={() => change('PUT', `/api/recommend/items/${item.id}/disabled`, { disabled: !item.disabled },
+                          tr('{0} 상태를 바꿨어요.', trPreset(item.title)))}>
+                        {item.disabled ? tr('사용 안 함') : tr('사용 중')}
+                      </button>
                       <button type="button" className="rw-remove" aria-label={tr('{0} 지우기', trPreset(item.title))} disabled={locked}
                         onClick={() => change('DELETE', `/api/recommend/items/${item.id}`, undefined, tr('{0} 삭제 완료', trPreset(item.title)))}>
                         <svg aria-hidden="true" viewBox="0 0 20 20"><path d="m5.5 5.5 9 9m0-9-9 9" /></svg>

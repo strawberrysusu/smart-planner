@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,6 +81,11 @@ class RecommendApiTests {
 
     private ResultActions deleteItem(MockHttpSession session, long itemId) throws Exception {
         return mvc.perform(delete("/api/recommend/items/" + itemId).session(session).header(HEADER, "fetch"));
+    }
+
+    private ResultActions setDisabled(MockHttpSession session, long itemId, Boolean disabled) throws Exception {
+        String body = disabled == null ? "{}" : "{\"disabled\":" + disabled + "}";
+        return send(put("/api/recommend/items/" + itemId + "/disabled"), session, body);
     }
 
     private long idAt(String body, String path) {
@@ -312,6 +318,33 @@ class RecommendApiTests {
         send(post("/api/recommend/start"), me, "")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("설문을 먼저 마쳐 주세요."));
+    }
+
+    @Test
+    void popularDefaultsStartWithHalfDisabledAndCanBeToggled() throws Exception {
+        MockHttpSession me = TestAccounts.surveyed(mvc, "rec-disabled@example.com", "비활성", "STUDENT", "SOLO");
+        String body = start(me);
+        List<Boolean> flags = JsonPath.read(body, "$.categories[0].items[*].disabled");
+        assertThat(flags.subList(0, 10)).containsExactly(
+                false, true, false, true, false, true, false, true, false, true);
+        assertThat(flags.subList(10, flags.size())).doesNotContain(true);
+
+        long itemId = idAt(body, "$.categories[0].items[1].id");
+        String enabled = setDisabled(me, itemId, false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].items[1].disabled").value(false))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(start(me)).isEqualTo(enabled);
+
+        setDisabled(me, itemId, true).andExpect(status().isOk())
+                .andExpect(jsonPath("$.categories[0].items[1].disabled").value(true));
+        setDisabled(me, itemId, null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("사용 여부를 정해 주세요."));
+
+        MockHttpSession other = TestAccounts.surveyed(mvc, "rec-disabled-other@example.com", "남", "STUDENT", "SOLO");
+        start(other);
+        setDisabled(other, itemId, false).andExpect(status().isNotFound());
+        assertThat(JsonPath.<Boolean>read(start(me), "$.categories[0].items[1].disabled")).isTrue();
     }
 
     @Test

@@ -17,7 +17,8 @@ export function CalendarBands({ dates, bands, selectedEventId, quickMenu, onSele
   return <div className="calendar-bands" style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}>
     {bands.map(({ event, first, last, lane, fromPrevious, intoNext }) => {
       const color = getEventColorClasses(event).chip
-      const avatar = getPrimaryMemberConfig(event)?.avatarText
+      const member = getPrimaryMemberConfig(event)
+      const avatar = member?.avatarText
       const description = `${event.title} · ${formatEventSchedule(event)}`
       const length = last - first + 1
       return <div key={event.id}
@@ -27,7 +28,14 @@ export function CalendarBands({ dates, bands, selectedEventId, quickMenu, onSele
           {fromPrevious && <span className="calendar-band-edge">‹</span>}
           <span className="calendar-band-name">{event.title}</span>
           {!event.isAllDay && length > 1 && <span className="calendar-band-time">{event.startTime} ~ {event.endTime}</span>}
-          {avatar && <span className="calendar-band-member hidden sm:inline ml-auto font-mono text-[0.5625rem] opacity-80 shrink-0">{avatar}</span>}
+          {avatar && member && (
+            <span
+              title={member.name}
+              className={`calendar-band-member hidden sm:inline-flex items-center justify-center size-4 ml-auto rounded-full font-label text-[0.5625rem] leading-none shrink-0 ${member.badgeClass}`}
+            >
+              {avatar}
+            </span>
+          )}
           {intoNext && <span className="calendar-band-edge ml-auto">›</span>}
         </div>
         <div className="calendar-band-targets" style={{ gridTemplateColumns: `repeat(${length},minmax(0,1fr))` }}>
