@@ -3,7 +3,9 @@
   inset: 0;
   z-index: 80;
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
+  align-items: center;
+  padding: clamp(.5rem, 2vw, 1.5rem);
   background: rgb(13 15 15 / 40%);
   overscroll-behavior: contain;
 }
@@ -26,10 +28,10 @@
   --tools-on-error-soft: var(--color-light-on-error-container, #7a2e32);
   --tools-on-error: var(--color-light-on-error, #fff);
 
-  width: min(40rem, 100%);
+  width: min(44rem, 100%);
   font-family: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: min(48rem, 90dvh);
+  max-height: 100%;
   padding: 0;
   overflow: hidden;
   display: flex;
@@ -37,11 +39,9 @@
   overscroll-behavior: contain;
   background: var(--tools-bg);
   color: var(--tools-text);
-  border: 0;
-  border-left: 1px solid var(--tools-outline);
-  border-radius: 1rem 0 0 1rem;
-  box-shadow: -1rem 0 2.75rem rgb(17 24 39 / 18%), 0 .2rem .6rem rgb(17 24 39 / 7%);
-  animation: toolsSideEnter 260ms cubic-bezier(.2, 0, 0, 1) both;
+  border: 1px solid var(--tools-outline);
+  border-radius: 1.5rem;
+  box-shadow: 0 1rem 2.75rem rgb(17 24 39 / 18%), 0 .2rem .6rem rgb(17 24 39 / 7%);
 }
 .dark .calendar-tools {
   --tools-bg: var(--color-dark-surface-container-lowest, #0d0f0f);
@@ -61,17 +61,9 @@
   --tools-on-error-soft: var(--color-dark-on-error-container, #f8e5e6);
   --tools-on-error: var(--color-dark-on-error, #3a1517);
   color-scheme: dark;
-  box-shadow: -1rem 0 2.75rem rgb(0 0 0 / 40%), 0 .2rem .6rem rgb(0 0 0 / 20%);
+  box-shadow: 0 1rem 2.75rem rgb(0 0 0 / 40%), 0 .2rem .6rem rgb(0 0 0 / 20%);
 }
 .calendar-tools:focus { outline: none; }
-@keyframes toolsSideEnter {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .calendar-tools { animation: none; }
-}
-
 .calendar-tools > header {
   display: flex; flex: none; align-items: center; justify-content: space-between; gap: 1rem;
   padding: 1rem 1.15rem .75rem;
@@ -254,7 +246,7 @@
 .reminder-times label small { margin-inline-start: auto; font-size: .75rem; color: inherit; opacity: .78; text-align: end; }
 
 @media (max-width: 47.99rem) {
-  .calendar-tools { width: 100%; border-left: 0; border-radius: 0; }
+  .calendar-tools { height: 100%; border-radius: 1rem; }
   .calendar-tools > header { padding: max(.85rem, env(safe-area-inset-top)) 1rem .65rem; }
   .calendar-tools > nav { padding-inline: 1rem; }
   .tools-content { padding-inline: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }

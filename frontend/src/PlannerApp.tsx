@@ -23,6 +23,7 @@ import { CALENDAR_PATH } from './plannerRoute'
 import { vocaLink } from './vocaLogin'
 import { newRequestId } from './requestIds'
 import { CalendarTools } from './review/CalendarTools'
+import { GoogleCalendarDialog } from './review/GoogleCalendarDialog'
 import { confirmDialog } from './ui/confirmDialog'
 import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
@@ -39,7 +40,6 @@ import { RecallContext, openPlannerStore, initialPlanner, type KeyResponse, type
 import type { TaskAlerts } from './ui/data/taskDeadlines'
 import type { CompletionResult, LabelList, SpoonStatus } from './types'
 import type { DayCustomization } from './dayLabelChoices'
-import { clearSettingsProof, hasSettingsProof } from './settingsProof'
 import type {
   AppSection,
   CalendarEvent,
@@ -48,11 +48,11 @@ import type {
 } from './ui/types/calendar'
 import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/utils/calendarUtils'
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
-import { weeklyHealth } from './kokedamaHealth'
+import { dailyHealth } from './kokedamaHealth'
 import { useSeoulToday } from './ui/components/useSeoulClock'
 import { PlannerFeaturePanels, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
-import { MobileDayView, ScheduleView, SettingsReauth, SpoonPopupKokedama, TasksView, WeekTimeGrid } from './plannerLazy'
+import { MobileDayView, ScheduleView, SpoonPopupKokedama, TasksView, WeekTimeGrid } from './plannerLazy'
 import { tr, trPreset } from './i18n'
 
 type CalendarScope = 'personal' | 'team'
@@ -135,6 +135,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const profileOpen = panel === 'profile'
   const settingsOpen = panel === 'account'
   const toolsOpen = panel === 'tools'
+  const googleOpen = panel === 'google'
+  const googleButton = useRef<HTMLElement | null>(null)
   const toolsButton = useRef<HTMLButtonElement>(null)
   const toggleTools = () => {
     if (toolsOpen) closePanel('tools')
@@ -210,7 +212,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     handleQuickAddTask, handleSaveTask, deleteTask, handleDeleteTask, handleRestoreTask,
     handleCreateList, handleDeleteList, handleToggleListShared,
   } = useLocalTasks({
-    meId: me.id, initial, store, onlineRetryKey, todayIso, selectedDate, language, editingTask,
+    meId: me.id, initial, store, onlineRetryKey, todayIso, language, editingTask,
     preferences: {
       walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList,
     },
@@ -253,14 +255,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     personalCategories, choices, categories, members,
     activeCalendars, visibleDayLabels, activeMembers,
     events, myEventCount, teamEventCount,
-    filteredEvents, weeklyStats, selectedDaySummary, selectedDayEvents, selectedEvent,
+    filteredEvents, selectedDaySummary, selectedDayEvents, selectedEvent,
     dayLabelId, teamDayLabels, walkDate, hasWalk,
   } = useCalendarView({
     me, scope, month, selectedDate, language, timeZone,
     personal, sharedMonth, team, teamMonth,
     visibleLayers, calendarChoices, memberChoices,
     showHolidays, showMyEvents, showTeamEvents,
-    rightPanelOpen, fromSearch, selectedEventId, weekDates, dailyCapacity, tasks,
+    rightPanelOpen, fromSearch, selectedEventId, dailyCapacity, tasks,
   })
 
   const recoveryAvailable = tasksReady && !missingTaskStore
@@ -311,7 +313,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const handleShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return
-    if (featurePanel || toolsOpen || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
+    if (featurePanel || toolsOpen || googleOpen || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
       toggleSearch()
@@ -450,7 +452,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }, [])
 
   const canOpenMenu = scope === 'personal' && activeSection === 'calendar' && !busy && !eventModalOpen
-    && !featurePanel && !toolsOpen && !searchOpen && !profileOpen && !settingsOpen && !drawerOpen
+    && !featurePanel && !toolsOpen && !googleOpen && !searchOpen && !profileOpen && !settingsOpen && !drawerOpen
   const openEventMenu: OpenEventMenu = (item, x, y, trigger) => {
     if (!canOpenMenu || item.isHoliday || !item.id.startsWith('s-')) return
     const source = personal?.schedules.find(s => 's-' + s.id === item.id)
@@ -585,7 +587,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const rewardDate = useSeoulToday()
   const [spoonStatus, setSpoonStatus] = useState<SpoonStatus | null>(null)
-  const health = weeklyHealth(spoonStatus, tasks, rewardDate)
+  const health = dailyHealth(spoonStatus?.growth)
   const statusVersion = useRef(0)
   function acceptStatus(status: SpoonStatus) {
     statusVersion.current++
@@ -593,11 +595,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   useEffect(() => {
     let cancelled = false
-    function refresh() {
+    async function refresh() {
       const version = ++statusVersion.current
-      void api<SpoonStatus>('GET', '/api/spoons').then((result) => {
-        if (!cancelled && version === statusVersion.current && result.ok) setSpoonStatus(result.data)
-      })
+      const current = () => !cancelled && version === statusVersion.current
+      let result = await api<SpoonStatus>('GET', '/api/spoons', undefined, { background: true })
+      if (current() && result.ok && result.data?.enrolled === false) {
+        result = await api<SpoonStatus>('POST', '/api/spoons/start', undefined, { background: true })
+      }
+      if (current() && result.ok) setSpoonStatus(result.data)
     }
     refresh()
     // 열린 화면에서도 일정 종료 시각을 반영한다.
@@ -610,26 +615,18 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [me.id, rewardDate, reloadKey, onlineRetryKey])
-
-  const [reauth, setReauth] = useState<((verified: boolean) => void) | null>(null)
+  }, [me.id, rewardDate, reloadKey, teamReloadKey, onlineRetryKey])
 
   async function handleCreateLabel(value: DayCustomization): Promise<number | string> {
-    // 설정에서 받은 기존 인증은 유지하고 라벨 추가를 위해 새로 받은 인증만 요청 후 지운다.
-    const verified = hasSettingsProof()
-    if (!verified && !await new Promise<boolean>((resolve) => setReauth(() => resolve))) {
-      return tr('본인 확인을 해야 라벨을 추가할 수 있어요.')
-    }
     const before = new Set(personal?.labels.map((label) => label.id))
     const result = await api<LabelList>('POST', '/api/labels', { name: value.customName, color: value.customColor })
-    if (!verified) clearSettingsProof()
     if (!result.ok || result.data === null) return result.message
     const labels = result.data.labels
     // 응답에 전체 목록이 오므로 새로 보이는 ID 중 가장 큰 값을 방금 만든 라벨로 간주한다.
     const created = labels.filter((label) => !before.has(label.id)).sort((a, b) => b.id - a.id)[0]
     if (!created) return tr('라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.')
     setPersonal((prev) => prev && { ...prev, labels: labels.map(({ id, name, color }) => ({ id, name, color })) })
-    setToastMessage(tr('\'{0}\' 라벨을 추가했어요. 완료 보상은 {1}이슬이에요.', trPreset(created.name), created.spoonReward))
+    setToastMessage(tr('\'{0}\' 라벨을 추가했어요. 활동 점수는 {1}점이에요.', trPreset(created.name), created.spoonReward))
     return created.id
   }
 
@@ -646,13 +643,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       if (result.status === 404 || result.code === 'SCHEDULE_CHANGED') reloadAfterChange()
       return
     }
-    const { schedule, grantedSpoons, alreadyRewarded, spoons } = result.data
+    const { grantedSpoons, alreadyRewarded, spoons } = result.data
     acceptStatus(spoons)
     setToastMessage(
-      !completed ? tr('완료를 취소했어요. 받은 이슬은 그대로예요.')
-        : alreadyRewarded ? tr('일정을 완료했어요. 이 일정의 보상은 전에 이미 처리했어요.')
-        : grantedSpoons > 0 ? tr('일정을 완료하고 보상 이슬 {0}개를 받았어요.', grantedSpoons)
-        : schedule.spoonReward ? tr('일정을 완료했어요. 이슬 한도에 도달해 이번에는 받지 못했어요.')
+      !completed ? tr('완료를 취소했어요. 기록한 활동은 그대로예요.')
+        : alreadyRewarded ? tr('이미 활동 점수를 기록한 일정이에요.')
+        : grantedSpoons > 0 ? tr('오늘 활동에 {0}점을 더했어요.', grantedSpoons)
         : tr('일정을 완료했어요.')
     )
     reloadAfterChange()
@@ -712,6 +708,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     onChangeListFilter: setActiveListFilter,
     showHolidays,
     onToggleHolidays: () => setShowHolidays((prev) => !prev),
+    onOpenGoogleCalendar: (opener: HTMLElement) => {
+      googleButton.current = opener
+      openPanel('google')
+    },
     showCalendarList: !hideCalendarList,
     onToggleCalendarList: () => setHideCalendarList(prev => !prev),
     hideDDay,
@@ -743,7 +743,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onClick={() => setShowMyEvents((prev) => !prev)}
         className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
           showMyEvents
-            ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+            ? 'bg-light-primary/10 dark:bg-dark-primary/15 text-light-primary dark:text-dark-primary border-light-primary/45 dark:border-dark-primary/50 font-semibold'
             : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
         }`}
       >
@@ -757,7 +757,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onClick={() => setShowTeamEvents((prev) => !prev)}
         className={`inline-flex items-center gap-1 px-2.5 min-h-[28px] rounded-full border font-label text-label-sm transition-colors ${
           showTeamEvents
-            ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
+            ? 'bg-light-tertiary/10 dark:bg-dark-tertiary/15 text-light-tertiary dark:text-dark-tertiary border-light-tertiary/45 dark:border-dark-tertiary/50 font-semibold'
             : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface-variant dark:text-dark-on-surface-variant border-light-outline-variant dark:border-dark-outline-variant'
         }`}
       >
@@ -802,7 +802,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onJumpDate={jumpDate}
         onPrev={() => movePeriod(-1)}
         onNext={() => movePeriod(1)}
-        weeklyStats={weeklyStats}
+        growth={spoonStatus?.growth}
         taskCompletedCount={taskCompletedCount}
         taskTotalCount={tasks.length}
         isDark={isDark}
@@ -816,10 +816,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         spoonPopupSlot={(close) => (
           <Suspense fallback={null}>
             <SpoonPopupKokedama
+              key={rewardDate}
               health={health}
-            onOpen={(target) => { close(); openFeaturePanel(target) }}
-            onOpenRewardSettings={() => { close(); requestRewardSettingsJump(); openPanel('settings-account') }}
-          />
+              status={spoonStatus}
+              onChange={acceptStatus}
+              onOpen={(target) => { close(); openFeaturePanel(target) }}
+              onOpenRewardSettings={() => { close(); requestRewardSettingsJump(); openPanel('settings') }}
+            />
           </Suspense>
         )}
         notificationSlot={notificationSlot?.({
@@ -828,7 +831,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen || settingsOpen}>
-        <PlannerDesktopSidebar
+        <PlannerDesktopSidebar marketUnlocked={spoonStatus?.marketUnlocked}
           inert={inspectorModal}
           activeSection={activeSection}
           sidebarPinned={sidebarPinned}
@@ -894,6 +897,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           {toolsOpen && (
             <ErrorBoundary scope="calendar-tools" resetKey={toolsOpen} overlay>
               <CalendarTools restoreTarget={scope === 'personal' ? setRestoreTarget : undefined} initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')} anchorRef={toolsButton}/>
+            </ErrorBoundary>
+          )}
+          {googleOpen && (
+            <ErrorBoundary scope="google-calendar" resetKey={googleOpen} overlay>
+              <GoogleCalendarDialog anchorRef={googleButton} onChanged={reloadAfterChange} onClose={() => closePanel('google')} />
             </ErrorBoundary>
           )}
           {activeSection === 'tasks' && tasksReady && missingTaskStore ? (
@@ -992,7 +1000,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             type="button"
             onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}
             aria-label={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
-            className={`md:hidden fixed right-[calc(1rem+env(safe-area-inset-right))] z-20 shrink-0 w-12 h-12 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-lg hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover active:scale-95 transition-transform flex items-center justify-center ${
+            className={`md:hidden fixed right-[calc(1rem+env(safe-area-inset-right))] z-20 shrink-0 w-12 h-12 rounded-full planner-create-action shadow-lg active:scale-95 transition-transform flex items-center justify-center ${
               activeSection === 'tasks'
                 ? 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))]'
                 : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'
@@ -1009,7 +1017,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           <InspectorDrawer
             isDesktop={isDesktop}
             desktopHeading={desktopHeading}
-            overlayOpen={Boolean(eventPopup || eventModalOpen || taskModalOpen || scopePrompt || searchOpen || toolsOpen || featurePanel)}
+            overlayOpen={Boolean(eventPopup || eventModalOpen || taskModalOpen || scopePrompt || searchOpen || toolsOpen || googleOpen || featurePanel)}
             readOnly={scope === 'team'}
             selectedDate={selectedDate}
             dayEvents={selectedDayEvents}
@@ -1050,7 +1058,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         )}
       </div>
 
-      <PlannerMobileDrawer
+      <PlannerMobileDrawer marketUnlocked={spoonStatus?.marketUnlocked}
         drawerOpen={drawerOpen}
         onCloseDrawer={() => closePanel('drawer')}
         drawerCloseButton={drawerCloseButton}
@@ -1142,6 +1150,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         taskModalOpen={taskModalOpen}
         taskModal={{
           initialTask: editingTask,
+          tasks, dailyCapacity, todayIso,
+          calendarMonth: scope === 'personal' && personal ? month : undefined,
+          events,
           taskLists: shownTaskLists,
           defaultListId: modalDefaultListId,
           defaultDate: selectedDate,
@@ -1180,6 +1191,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       <PlannerFeaturePanels
+        key={featurePanel === 'shop' || featurePanel === 'kokedama' || featurePanel === 'showcase' ? rewardDate : undefined}
         health={health}
         featurePanel={featurePanel}
         panel={panel}
@@ -1212,10 +1224,6 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         }}
         recommendInitialTab={recommendRecovery ? 'recovery' : null}
       />
-
-      {reauth && <Suspense fallback={null}>
-        <SettingsReauth onCancel={() => { setReauth(null); reauth(false) }} onSuccess={() => { setReauth(null); reauth(true) }} />
-      </Suspense>}
 
       {busy && (
         <div className="fixed bottom-4 right-4 z-50 px-3 py-1.5 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm shadow-lg">

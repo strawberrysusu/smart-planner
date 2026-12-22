@@ -86,6 +86,7 @@ const spin = () => doc.querySelector<HTMLButtonElement>('button[aria-label="룰�
 const result = () => doc.querySelector('.rw-result[role=status]')?.textContent ?? ''
 const input = () => doc.querySelector<HTMLInputElement>('input[aria-label="새 항목"]')!
 const remove = (title: string) => doc.querySelector<HTMLButtonElement>(`button[aria-label="${title} 지우기"]`)
+const use = (title: string) => doc.querySelector<HTMLButtonElement>(`button[aria-label="${title} 룰렛에 사용"]`)
 const click = (element: HTMLButtonElement | HTMLInputElement) => act(async () => { element.click() })
 const setValue = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!
 
@@ -121,6 +122,51 @@ test('동작 줄이기에서는 즉시 당첨되고 같은 메뉴도 연속으�
   assert.doesNotMatch(doc.body.textContent, /일정/)
   assert.equal(doc.querySelector('input[type=time]'), null)
   assert.deepEqual(calls, [['GET /api/recommend']])
+})
+
+test('비활성화된 메뉴는 목록에 남고 룰렛에서 빠지며 오른쪽 상태로 다시 켤 수 있다', async t => {
+  const sushi = { id: 103, title: '초밥' }
+  const off = { id: 102, title: '카레', disabled: true }
+  const calls = await mount(t, list([udon, off, sushi]), list([udon, { id: 102, title: '카레', disabled: false }, sushi]))
+  assert.deepEqual([...doc.querySelectorAll('.rw-items .rw-name')].map(el => el.textContent), ['우동', '카레', '초밥'])
+  assert.deepEqual([...doc.querySelectorAll('.rw-caption .rw-label')].map(el => el.textContent), ['우동', '초밥'])
+  assert.deepEqual([...doc.querySelectorAll('.rw-items li')].map(row => row.classList.contains('rw-off')), [false, true, false])
+  const toggle = use('카레')
+  assert.ok(toggle)
+  assert.equal(toggle.getAttribute('role'), 'switch')
+  assert.equal(toggle.getAttribute('aria-checked'), 'false')
+  assert.equal(toggle.textContent, '사용 안 함')
+  await click(toggle)
+  assert.deepEqual([...doc.querySelectorAll('.rw-caption .rw-label')].map(el => el.textContent), ['우동', '카레', '초밥'])
+  assert.equal(use('카레')?.textContent, '사용 중')
+  assert.deepEqual(calls, [
+    ['GET /api/recommend'],
+    ['PUT /api/recommend/items/102/disabled', { disabled: false }],
+  ])
+})
+
+const tenItems = () => Array.from({ length: 10 }, (_, i) => ({ id: i + 1, title: `메뉴 ${i + 1}` }))
+
+test('룰렛 항목이 열 칸이면 글자를 가로로 둔다', async t => {
+  await mount(t, list(tenItems()))
+  assert.equal(doc.querySelectorAll('.rw-caption').length, 10)
+  assert.equal(doc.querySelectorAll('.rw-ray').length, 0)
+})
+
+test('룰렛 항목이 열한 칸이면 두 칸 일찍 글자를 방사형으로 바꾼다', async t => {
+  await mount(t, list([...tenItems(), { id: 11, title: '메뉴 11' }]))
+  assert.equal(doc.querySelectorAll('.rw-caption').length, 0)
+  assert.equal(doc.querySelectorAll('.rw-ray').length, 11)
+})
+
+test('당첨 칸은 다른 칸 뒤에 그려져 초록 테두리가 이웃 구분선에 가려지지 않는다', async t => {
+  await mount(t, list([udon, curry]))
+  t.mock.method(crypto, 'getRandomValues', (bytes: Uint8Array) => bytes.fill(0))
+  await click(spin())
+  const paths = [...doc.querySelectorAll('.rw-pie > path')]
+  assert.equal(paths.length, 2)
+  assert.equal(paths.at(-1)?.classList.contains('rw-winning-slice'), true)
+  assert.equal(paths.filter(path => path.classList.contains('rw-winning-slice')).length, 1)
 })
 
 test('일반 모드는 회전 중에 추첨과 편집을 잠그고 회전판이 멈추면 당첨 결과를 공개한다', async t => {
@@ -196,10 +242,12 @@ test('중복 오류로 목록을 다시 받아도 입력한 제목과 오류 안
 test('기본 음식과 직접 입력한 항목 모두 그림이나 번호 없이 이름만 표시한다', async t => {
   const titles = ['김치찌개', '바질 크림 파스타']
   await mount(t, list(titles.map((title, id) => ({ id: id + 1, title }))))
-  for (const selector of ['.rw-caption', '.rw-items li']) {
+  for (const selector of ['.rw-caption', '.rw-items .rw-name']) {
     const rows = [...doc.querySelectorAll(selector)]
     assert.deepEqual(rows.map(row => row.textContent.trim()), titles)
-    for (const row of rows) assert.equal(row.querySelector('img, .rw-thumb, .rw-food'), null)
+  }
+  for (const row of doc.querySelectorAll('.rw-items li, .rw-caption')) {
+    assert.equal(row.querySelector('img, .rw-thumb, .rw-food'), null)
   }
 })
 

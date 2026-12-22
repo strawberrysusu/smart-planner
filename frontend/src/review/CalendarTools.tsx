@@ -7,14 +7,13 @@ import { tr } from '../i18n'
 
 const panels = {
   repeat: lazy(() => import('./RepeatPanel').then(m => ({ default: m.RepeatPanel }))),
-  google: lazy(() => import('./GoogleImport').then(m => ({ default: m.GoogleImport }))),
   reminders: lazy(() => import('./RemindersPanel').then(m => ({ default: m.RemindersPanel }))),
   team: lazy(() => import('./TeamToolsPanel').then(m => ({ default: m.TeamToolsPanel }))),
   trash: lazy(() => import('./TrashPanel').then(m => ({ default: m.TrashPanel }))),
   files: lazy(() => import('./IcsPanel').then(m => ({ default: m.IcsPanel }))),
 }
-const labels = { repeat: '반복 일정', google: 'Google 캘린더', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
-const icons = { repeat: 'repeat', google: 'calendar_month', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
+const labels = { repeat: '반복 일정', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
+const icons = { repeat: 'repeat', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
 type Tool = keyof typeof panels
 export function CalendarTools({ initialId, schedules, onClose, onChanged, restoreTarget, anchorRef }: {
   initialId: number | null; schedules: Schedule[]; onClose: () => void; onChanged: () => void
@@ -58,10 +57,10 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, restor
   const Panel = panels[tool]
   const needsTarget = tool === 'repeat' || tool === 'reminders' || tool === 'team' || tool === 'files'
   return createPortal(
-    <div className="calendar-tools-backdrop" onClick={event => {
+    <div className="calendar-tools-backdrop animate-backdrop-enter" onClick={event => {
       if (event.target === event.currentTarget) onClose()
     }}>
-      <div ref={panel} onKeyDown={handleKey} role="dialog" aria-modal="true" aria-labelledby="calendar-tools-title" tabIndex={-1} className="calendar-tools">
+      <div ref={panel} onKeyDown={handleKey} role="dialog" aria-modal="true" aria-labelledby="calendar-tools-title" tabIndex={-1} className="calendar-tools animate-modal-enter">
         <header>
           <div className="tools-heading">
             <span className="tools-mark material-symbols-outlined" aria-hidden="true">tune</span>

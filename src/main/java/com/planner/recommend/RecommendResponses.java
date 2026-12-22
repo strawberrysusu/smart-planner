@@ -7,7 +7,7 @@ public final class RecommendResponses {
     private RecommendResponses() {
     }
 
-    public record ItemResponse(Long id, String title) {
+    public record ItemResponse(Long id, String title, boolean disabled) {
     }
 
     public record CategoryResponse(Long id, String name, List<ItemResponse> items) {
@@ -17,6 +17,9 @@ public final class RecommendResponses {
     }
 
     public record ItemRequest(String title, String requestId) {
+    }
+
+    public record DisabledRequest(Boolean disabled) {
     }
 
 }

@@ -12,7 +12,7 @@ public final class LabelSettingResponses {
     }
 
     // id -1인 '기타'는 저장된 라벨이 아니라 따로 보낸다.
-    public record LabelListResponse(List<LabelSetting> labels, LabelSetting other, int limit) {
+    public record LabelListResponse(List<LabelSetting> labels, LabelSetting other, int limit, int nameMax) {
     }
 
     public record LabelRequest(String name, String color, String previousName, String previousColor, String requestId) {

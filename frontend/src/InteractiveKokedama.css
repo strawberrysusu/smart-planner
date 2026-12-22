@@ -13,3 +13,69 @@
 @media (prefers-reduced-motion: reduce) {
   .kokedama-reaction { animation: none; }
 }
+
+/* 유리 벽은 그림의 경계를 지나 창가 아래까지 이어진다. */
+:is(.kokedama-stage, .spoon-popup-kokedama) .moss-scene:has(.moss-dip) svg { overflow: visible; }
+.moss-dip { transform: translateY(var(--dip-depth)); }
+.moss-dip-base, .moss-sip { opacity: 0; }
+.moss-bubble { opacity: .68; }
+  .moss-dip { animation: moss-dip 4.2s ease-in-out both; }
+  .moss-absorb { animation: moss-absorb 4.2s ease-in-out both; }
+  .moss-relaxed-eyes { animation: moss-content 4.2s ease-in-out both; }
+  .moss-sip { animation: moss-sip .72s 1.28s ease-in-out 2 both; }
+  .moss-dip-base { animation: dip-base 4.2s ease-in-out both; }
+  .moss-basin { animation: basin-rise 4.2s ease-in-out both; }
+  .moss-tide { animation: moss-tide 4.2s ease-in-out both; }
+  .moss-bubble { animation: bubble-rise 1.12s ease-in-out both; }
+@keyframes moss-dip {
+  0%, 100% { transform: translateY(0); }
+  15%, 84% { transform: translateY(-9px); }
+  39%, 67% { transform: translateY(var(--dip-depth)); }
+  53% { transform: translateY(calc(var(--dip-depth) - 5px)); }
+}
+
+@keyframes moss-absorb {
+  0%, 31%, 81%, 100% { transform: none; }
+  43% { transform: scale(1.065, .99); }
+  49% { transform: scale(1.025, 1.012); }
+  61% { transform: scale(1.095, .985); }
+  70% { transform: scale(1.045, 1.015); }
+}
+
+@keyframes moss-content {
+  0%, 32%, 72%, 100% { opacity: 0; }
+  35%, 68% { opacity: 1; }
+}
+
+@keyframes moss-sip {
+  from { opacity: 0; transform: translate(27px, 12px); }
+  45% { opacity: .85; }
+  to { opacity: 0; transform: translate(-26px, -6px); }
+}
+
+@keyframes dip-base {
+  0%, 100% { opacity: 1; }
+  16%, 86% { opacity: 0; }
+}
+
+@keyframes basin-rise {
+  0%, 100% { opacity: 0; transform: translateY(245px); }
+  16%, 85% { opacity: 1; }
+  32%, 70% { transform: translateY(0); }
+}
+
+@keyframes moss-tide {
+  from { transform: translate(-90px, 16px); }
+  38% { transform: translate(-18px, -6px); }
+  52% { transform: translate(12px, 1px); }
+  65% { transform: translate(44px, -3px); }
+  to { transform: translate(90px, 18px); }
+}
+
+@keyframes bubble-rise {
+  from { opacity: 0; transform: translate(0, 0); }
+  22% { opacity: .88; transform: translate(4px, -23px); }
+  63% { transform: translate(-3px, -84px); }
+  90% { opacity: .7; }
+  to { opacity: 0; transform: translate(3px, -133px); }
+}

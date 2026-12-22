@@ -209,11 +209,11 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                     <span
                       className={`week-day-number font-title text-[1.25rem] md:text-[1.5rem] font-medium md:font-normal leading-none tabular-nums size-9 grid place-items-center shrink-0 ${
                         isToday
-                          ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink rounded-full'
+                          ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary rounded-full'
                           : isSelected
-                            ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface rounded-full'
+                            ? 'bg-light-tertiary-container dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary rounded-full'
                             : 'text-light-on-surface dark:text-dark-on-surface'
-                      } ${dateToneClass(day, saturdayBlue, isToday)}`}
+                      } ${dateToneClass(day, saturdayBlue, isToday || isSelected)}`}
                     >
                       {dayNum}
                     </span>
@@ -346,7 +346,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   const colorClasses = getEventColorClasses(ev);
                   const ringClass = isSelected ? 'ring-2 ring-light-ink dark:ring-dark-ink' : '';
                   const dailySpoons = spoonsForSlice(slice);
-                  const tooltip = tr('{0} · {1} · 이날 {2} 이슬', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
+                  const tooltip = tr('{0} · {1} · 이날 {2} 점', ev.title, formatEventSchedule(ev), formatSignedSpoons(dailySpoons));
                   const openUpward = startMins >= 20 * 60;
                   const alignRight = idx >= weekDates.length - (shortRange ? 1 : 2);
 
@@ -433,7 +433,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[0.75rem] font-medium leading-[1rem] tabular-nums opacity-90 truncate shrink-0">
-                              {tr('{0} · {1} 이슬', minuteClock(slice.startMinute), formatSignedSpoons(dailySpoons))}
+                              {tr('{0} · {1} 점', minuteClock(slice.startMinute), formatSignedSpoons(dailySpoons))}
                             </span>
                           </>
                         )}
@@ -457,7 +457,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               </span>
                             </div>
                             <span className="font-mono text-[0.75rem] font-medium leading-[1rem] tabular-nums opacity-95 truncate shrink-0">
-                              {tr('{0} 이슬', formatSignedSpoons(dailySpoons))}
+                              {tr('{0} 점', formatSignedSpoons(dailySpoons))}
                             </span>
                           </>
                         )}
@@ -496,7 +496,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   >
                     <button
                       type="button"
-                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 이슬)', formatMonthDay(selectedDate))}
+                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 점)', formatMonthDay(selectedDate))}
                       onClick={(e) => {
                         e.stopPropagation();
                         onAcceptSuggestedWalk();

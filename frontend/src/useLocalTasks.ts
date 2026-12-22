@@ -34,7 +34,6 @@ type Options = {
   store: PlannerStore | null
   onlineRetryKey: number
   todayIso: string
-  selectedDate: string
   language: SettingsLanguage
   editingTask: TaskItem | null
   preferences: TaskPreferences
@@ -44,7 +43,7 @@ type Options = {
 }
 
 export function useLocalTasks({
-  meId, initial, store, onlineRetryKey, todayIso, selectedDate, language, editingTask, preferences,
+  meId, initial, store, onlineRetryKey, todayIso, language, editingTask, preferences,
   recentLabelIds, panelOpen, showToast,
 }: Options) {
   const [taskLists, setTaskLists] = useState<TaskList[]>([])
@@ -309,7 +308,6 @@ export function useLocalTasks({
       listId,
       title,
       notes: '',
-      dueDate: selectedDate,
       layer,
       spoons,
       completed: false,

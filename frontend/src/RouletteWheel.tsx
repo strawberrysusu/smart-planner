@@ -26,8 +26,14 @@ type WheelProps = {
 export default function RouletteWheel({ items, angle, winner, spinning, locked, onSpin, onStop }: WheelProps) {
   const count = items.length
   const step = 360 / Math.max(count, 1)
-  const dense = count > 12
+  const dense = count > 10
   const path = sector(step)
+  // 당첨 칸을 마지막에 그려야 옆 칸의 구분선이 초록 테두리 한쪽을 덮지 않는다.
+  const slices = items.map((item, index) => ({ item, index }))
+  const winnerSlot = slices.findIndex(({ item }) => item.id === winner)
+  if (winnerSlot >= 0 && winnerSlot < slices.length - 1) {
+    slices.push(...slices.splice(winnerSlot, 1))
+  }
   return (
     <div className={`rw-wheel${spinning ? ' rw-spinning' : ''}`}>
       <div className="rw-frame" aria-hidden="true">
@@ -37,7 +43,7 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
           }}>
           <svg viewBox="0 0 400 400" className="rw-pie">
             {count === 1 && <circle cx="200" cy="200" r="200" fill="var(--slice-0)" stroke="var(--divider)" />}
-            {count > 1 && items.map((item, index) => (
+            {count > 1 && slices.map(({ item, index }) => (
               <path key={item.id} d={path} transform={`rotate(${step * index} 200 200)`}
                 fill={sliceColor(index, count)} stroke="var(--divider)" strokeWidth={count > 18 ? 1.3 : 2.4}
                 className={winner === item.id ? 'rw-winning-slice' : ''} />

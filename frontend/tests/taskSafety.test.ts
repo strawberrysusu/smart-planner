@@ -75,7 +75,7 @@ let root: ReturnType<typeof createRoot> | undefined
 type Props = { initial: LocalPlanner; store: PlannerStore; retry: number; editing?: TaskItem; today?: string }
 function Harness({ initial, store, retry, editing, today: day = today }: Props) {
   const hook = useLocalTasks({
-    meId: 1, initial, store, onlineRetryKey: retry, todayIso: day, selectedDate: today, language: 'ko',
+    meId: 1, initial, store, onlineRetryKey: retry, todayIso: day, language: 'ko',
     editingTask: editing ?? null, recentLabelIds: undefined, panelOpen: false, showToast: () => {},
     preferences: { walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false, hideCalendarList: false },
   })
@@ -209,6 +209,7 @@ test('B2 새 목록의 생성 응답 전에 할 일을 넣거나 목록을 지�
   await run(() => value.handleQuickAddTask(first, '바로 넣기'))
   await release()
   assert.deepEqual(db.tasks.map(t => t.title), ['바로 넣기'])
+  assert.equal(db.tasks[0].dueDate, null)
 
   held = (method, path) => method === 'POST' && path === '/api/tasks/lists'
   await run(() => value.handleCreateList('지울 목록', 'primary'))

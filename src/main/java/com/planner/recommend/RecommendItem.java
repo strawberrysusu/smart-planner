@@ -32,13 +32,21 @@ public class RecommendItem {
     @Column(nullable = false, length = 60)
     private String title;
 
+    @Column(nullable = false)
+    private boolean disabled;
+
     protected RecommendItem() {
     }
 
     public RecommendItem(Long userId, Long categoryId, String title) {
+        this(userId, categoryId, title, false);
+    }
+
+    public RecommendItem(Long userId, Long categoryId, String title, boolean disabled) {
         this.userId = userId;
         this.categoryId = categoryId;
         this.title = title;
+        this.disabled = disabled;
     }
 
     public Long getId() {
@@ -55,6 +63,14 @@ public class RecommendItem {
 
     public String getTitle() {
         return title;
+    }
+
+    public boolean isDisabled() {
+        return disabled;
+    }
+
+    public void setDisabled(boolean disabled) {
+        this.disabled = disabled;
     }
 
 }

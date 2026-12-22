@@ -6,18 +6,6 @@ import type { ShopItem } from './types'
 export { StorePicture } from './ui/components/StorePicture'
 export { ShelfPicture } from './ui/components/ShelfPicture'
 
-const Water = () => (
-  <svg viewBox="-34 -34 68 68" aria-hidden="true">
-    <path d="M13-9C27-12 28 12 14 13" fill="none" stroke={PIC.amberLight} strokeWidth="4.5" strokeLinecap="round" />
-    <path d="M-15-19L-18-23Q-19-25-16-25H12Q15-25 14-22L13-18C13-8 18 0 18 12Q18 26 8 26H-11Q-21 26-21 12C-21 0-15-8-15-19z" fill={PIC.bluePale} />
-    <path d="M-18.5 1Q-10-3-1 1T15.8 1Q18 6 18 12Q18 26 8 26H-11Q-21 26-21 12Q-21 6-18.5 1z" fill={PIC.blueLight} />
-    <path d="M-20.5 15Q-19 26-11 26H8Q17 26 17.8 15Q12 21-1 21T-20.5 15z" fill={PIC.blue} />
-    <path d="M-12-14C-12-8-15-4-16 1" fill="none" stroke={PIC.paper} strokeWidth="2.6" strokeLinecap="round" />
-    <path d="M-2 5C2 10 4 12 4 15A6 6 0 0 1-8 15C-8 12-6 10-2 5z" fill={PIC.bluePale} />
-    <path d="M-5 15.5Q-4.5 18-2 18.2" fill="none" stroke={PIC.blueLight} strokeWidth="1.5" strokeLinecap="round" />
-  </svg>
-)
-
 const Nutrient = () => (
   <svg viewBox="-34 -34 68 68" aria-hidden="true">
     <path d="M-5-30Q0-34 5-30V-21H-5z" fill="#e8745f" />
@@ -54,7 +42,6 @@ const FlowerSeed = () => (
 )
 
 export function ItemPicture({ item }: { item: ShopItem }) {
-  if (item === 'WATER') return <Water />
   if (item === 'FLOWER_SEED') return <FlowerSeed />
   if (item === 'NUTRIENT') return <Nutrient />
   return <AccessoryPicture item={item} />

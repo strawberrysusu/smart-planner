@@ -118,7 +118,7 @@ test("'기타' 보상도 고를 수 있고, 이름이 '기타'인 내 라벨이 
 
 test('물음표는 보상 스푼 설명과 이어져 있다', async () => {
   await act(async () => render([custom]))
-  const help = button('보상 이슬 설명')
+  const help = button('활동 점수 설명')
   assert.equal(help.textContent, '?')
-  assert.match(doc.getElementById(help.getAttribute('aria-describedby')!)!.textContent, /중요한 일정.*일주일에 최대 50이슬/)
+  assert.match(doc.getElementById(help.getAttribute('aria-describedby')!)!.textContent, /활동 점수.*최대 새싹 100개/)
 })

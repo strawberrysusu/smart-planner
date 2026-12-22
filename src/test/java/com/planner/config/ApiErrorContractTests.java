@@ -76,10 +76,10 @@ class ApiErrorContractTests {
         error(delete("/api/goals/42").session(session), 404, "NOT_FOUND", "목표를 찾을 수 없습니다.");
         error(delete("/api/interview/questions/42?revision=0").session(session), 404, "NOT_FOUND", "질문을 찾을 수 없습니다.");
         error(delete("/api/recommend/items/42").session(session), 404, "NOT_FOUND", "추천 항목을 찾을 수 없습니다.");
-        error(post("/api/kokedama/water").session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"waterUsed\":0}"), 409, "CONFLICT", "물이 없어요. 상점에서 먼저 사 주세요.");
+        error(post("/api/spoons/target").session(session).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"target\":1}"), 400, "BAD_REQUEST", "계획을 선택해 주세요.");
         error(post("/api/spoons/shop").session(session).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"item\":\"WATER\",\"requestId\":\"water\"}"), 409, "CONFLICT", "이슬이 12개 모자라요.");
+                .content("{\"item\":\"RIBBON\",\"requestId\":\"water\"}"), 409, "CONFLICT", "이슬이 30개 모자라요.");
     }
 
     @Test

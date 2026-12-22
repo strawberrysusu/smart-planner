@@ -1,10 +1,11 @@
-import { DropPicture } from './DropPicture';
+import { balanceStyle, dailyHealth, healthLabel } from '../../kokedamaHealth';
+import { SproutPicture, TargetPicture } from './GrowthPictures';
 import React, { useEffect, useRef, useState } from 'react';
 import { VIEW_LABELS } from '../data/calendarViews';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type MemberConfig, type MemberId, type ViewMode } from '../types/calendar';
 import './WeeklyBalance.css';
-import { type calculateWeekSpoons, formatSpoonCount } from '../utils/calendarUtils';
+import type { Growth } from '../../types';
 import { MobileMonthPicker } from './MobileMonthPicker';
 import { MonthNavigation } from './MonthNavigation';
 import { PentaskHomeButton } from './PentaskLogo';
@@ -32,7 +33,7 @@ interface TopBarProps {
   onJumpDate: (iso: string) => void;
   onPrev: () => void;
   onNext: () => void;
-  weeklyStats: ReturnType<typeof calculateWeekSpoons>;
+  growth?: Growth;
   taskCompletedCount: number;
   taskTotalCount: number;
   isDark: boolean;
@@ -70,7 +71,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onJumpDate,
   onPrev,
   onNext,
-  weeklyStats,
+  growth,
   taskCompletedCount,
   taskTotalCount,
   isDark,
@@ -126,15 +127,10 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [viewMenuOpen, spoonMenuOpen]);
 
-  const { totalLoad, weeklyCapacity, percent, idealMin, idealMax, zone, statusText } = weeklyStats;
-  const formattedLoad = formatSpoonCount(totalLoad);
-  const range = `${tr('적정 범위')} ${idealMin}–${idealMax}`;
-  const summaryLabel = tr('주간 에너지 이슬 요약');
-  const meterStyle = {
-    '--position': `${Math.min(100, totalLoad / Math.max(1, weeklyCapacity) * 100)}%`,
-    '--low': `${idealMin / Math.max(1, weeklyCapacity) * 100}%`,
-    '--high': `${idealMax / Math.max(1, weeklyCapacity) * 100}%`,
-  } as React.CSSProperties;
+  const health = dailyHealth(growth);
+  const summaryLabel = tr('오늘의 균형');
+  const statusText = health ? healthLabel(health) : '–';
+  const zone = health?.tone ?? 'rest';
   const headerHumanMembers = members.filter((m) => !m.isVirtual);
 
   const currentDayCount =
@@ -168,7 +164,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   function renderWeeklyBalance() {
     return (
-      <div className="weekly-balance relative" data-zone={zone} style={meterStyle}>
+      <div className="weekly-balance relative" data-zone={zone} style={balanceStyle(growth)}>
         <button
           type="button"
           onClick={() => {
@@ -177,14 +173,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           }}
           aria-haspopup="dialog"
           aria-expanded={spoonMenuOpen}
-          aria-label={`${summaryLabel} · ${percent}% · ${statusText}`}
-          title={`${tr('순 주간 부하')} · ${statusText}`}
+          aria-label={`${summaryLabel} · ${statusText} · ${tr('최대 +100')}`}
+          title={`${tr('오늘의 균형')} · ${statusText}`}
           className="weekly-button flex min-h-11 cursor-pointer items-center gap-3 rounded-full px-2 lg:px-3 transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-expanded:bg-light-surface-container-high dark:aria-expanded:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span className="weekly-meter font-label text-xs font-semibold tabular-nums">
-            <DropPicture className="size-4 lg:size-5" />
+            <SproutPicture className="size-4 lg:size-5" />
             {track}
-            <span>{percent}%</span>
+            <span>{tr('최대 +100')}</span>
           </span>
           <span aria-hidden="true" className="weekly-chevron text-light-on-surface-variant dark:text-dark-on-surface-variant" />
         </button>
@@ -197,7 +193,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     return (
       <div
         role="dialog"
-        aria-label={tr('주간 에너지 이슬 안내 및 목표 가이드')}
+        aria-label={tr('오늘의 균형')}
         aria-hidden={!spoonMenuOpen}
         className={`absolute right-0 text-light-on-surface dark:text-dark-on-surface mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto w-[330px] sm:w-[372px] max-md:fixed max-md:inset-x-3 max-md:top-16 max-md:w-auto max-w-[calc(100vw-24px)] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-4 z-50 flex flex-col gap-3.5 text-left origin-top-right transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
           spoonMenuOpen
@@ -207,13 +203,12 @@ export const TopBar: React.FC<TopBarProps> = ({
       >
         {spoonMenuOpen && (
           <>
-            <div className="flex flex-col gap-2 text-xs tabular-nums text-(--tone)">
+            <div className="flex flex-col gap-2 text-xs tabular-nums text-light-on-surface dark:text-dark-on-surface">
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <strong>{tr('순 주간 부하')} · {tr('{0} / {1} 이슬', formattedLoad, weeklyCapacity)}</strong>
-                <span>{statusText}</span>
+                <strong className="inline-flex items-center gap-1"><TargetPicture />{summaryLabel}</strong>
+                <span className="inline-flex items-center gap-1">{statusText}</span>
               </div>
               {track}
-              <div className="flex justify-between"><span>0</span><span>{range}</span><span>{weeklyCapacity}</span></div>
             </div>
             {spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
           </>
@@ -489,7 +484,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-light-ink dark:bg-dark-ink shadow-xs transition-transform duration-[250ms] ease-[cubic-bezier(0.2,0,0,1)] ${
+            className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-light-primary/15 dark:bg-dark-primary/20 ring-1 ring-inset ring-light-primary/35 dark:ring-dark-primary/40 transition-transform duration-[250ms] ease-[cubic-bezier(0.2,0,0,1)] ${
               activeSection === 'tasks' ? 'translate-x-full' : 'translate-x-0'
             }`}
           />
@@ -502,7 +497,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={tr('캘린더')}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 md:max-lg:px-2 lg:px-3 min-h-[30px] md:min-h-[32px] rounded-full font-label text-label-sm md:text-label-md transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
               activeSection === 'calendar'
-                ? 'text-light-on-ink dark:text-dark-on-ink'
+                ? 'text-light-primary dark:text-dark-primary font-semibold'
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
             }`}
           >
@@ -520,7 +515,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             title={tr('할 일')}
             className={`relative z-10 inline-flex items-center justify-center gap-1.5 px-2.5 md:max-lg:px-2 lg:px-3 min-h-[30px] md:min-h-[32px] rounded-full font-label text-label-sm md:text-label-md transition-colors duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap cursor-pointer ${
               activeSection === 'tasks'
-                ? 'text-light-on-ink dark:text-dark-on-ink'
+                ? 'text-light-primary dark:text-dark-primary font-semibold'
                 : 'text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
             }`}
           >

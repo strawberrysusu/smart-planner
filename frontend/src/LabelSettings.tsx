@@ -30,7 +30,7 @@ function isStaleAnswer(result: ApiResult<unknown>) {
 }
 
 function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onStale }: Props) {
-  // 이슬 팝업의 '목표 이슬 변경'으로 왔으면 이 칸까지 내려와요
+  // 이슬 팝업의 '라벨 점수 변경'으로 왔으면 이 칸까지 내려와요
   const box = useRef<HTMLElement | null>(null)
   useEffect(() => {
     if (takeRewardSettingsJump()) box.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
@@ -139,7 +139,7 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
   }
 
   async function changeReward(label: LabelSetting, reward: number) {
-    const result = await send('PUT', `/api/labels/${label.id}/spoon`, { reward }, tr('\'{0}\' 보상을 {1}이슬로 바꿨어요.', trPreset(label.name), reward))
+    const result = await send('PUT', `/api/labels/${label.id}/spoon`, { reward }, tr('\'{0}\' 활동 점수를 {1}점으로 바꿨어요.', trPreset(label.name), reward))
     if (isStaleAnswer(result)) {
       onStale()
     }
@@ -168,7 +168,7 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
       >
         {Array.from({ length: label.spoonMax - label.spoonMin + 1 }, (_, i) => label.spoonMin + i).map((reward) => (
           <option key={reward} value={reward}>
-            {tr('보상 {0}이슬', reward)}
+            {tr('활동 {0}점', reward)}
           </option>
         ))}
       </select>
@@ -186,12 +186,12 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
         </h2>
         {/* 키보드로도 설명을 열 수 있도록 버튼이 포커스를 받아야 한다. */}
         <span className="label-help">
-          <button type="button" aria-label={tr('보상 이슬 설명')} aria-describedby="label-help-text">?</button>
-          <span role="tooltip" id="label-help-text">{tr('중요한 일정일수록 보상 이슬을 높게 정해 보세요! (일주일에 최대 50이슬)')}</span>
+          <button type="button" aria-label={tr('활동 점수 설명')} aria-describedby="label-help-text">?</button>
+          <span role="tooltip" id="label-help-text">{tr('활동 점수는 하루 목표와 비교해요. 하루 최대 새싹 100개를 받아요.')}</span>
         </span>
       </div>
       <p className="sub small">{tr('여기서 정한 순서대로 캘린더에 라벨이 표시돼요.')}</p>
-      <p className="sub small">{tr('일정에 라벨을 붙이고 완료하면 보상 이슬을 받아요. 바꾼 보상은 새로 만드는 일정부터 적용돼요.')}</p>
+      <p className="sub small">{tr('바꾼 활동 점수는 새 일정부터 적용돼요.')}</p>
       <p className="sub small">{tr('캘린더에서 ‘기타’를 선택하면 날짜별로 이름과 색상을 지정할 수 있어요.')}</p>
 
       {labels.length === 0 && <p className="sub small">{tr('저장된 라벨이 없어요.')}</p>}

@@ -37,7 +37,8 @@ export function KokedamaMossIcon({
   health?: KokedamaHealth
 }) {
   const shade = useId()
-  const green = health?.tone === 'dry' ? '#b58456' : health?.tone === 'stressed' ? '#a289ce'
+  const green = health?.tone === 'rest' ? '#a3b6a4' : health?.tone === 'excess' ? PIC.amber
+    : health?.tone === 'light' || health?.tone === 'full' ? PIC.amberLight
     : palette[look.color as keyof typeof palette] ?? palette.fern
   const scale = [0.74, 0.88, 1][level] ?? 1
   return (
@@ -151,11 +152,7 @@ export function KokedamaMossIcon({
             <circle cx={x + 3} cy="128" r="1.5" fill={PIC.paper} />
           </g>
         ))}
-        {health?.wilted && <g fill="#66656b">
-          <circle cx="86" cy="95" r="17" />
-          <circle cx="110" cy="85" r="9" />
-          <circle cx="164" cy="157" r="14" />
-        </g>}
+
         {look.glasses === 'shades' && (
           <g fill={PIC.lavender}>
             <path d="M61 115H179V122L168 123Q162 155 132 135L125 122H115L108 135Q78 155 72 123L61 122Z" />

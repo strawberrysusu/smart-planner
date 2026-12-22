@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@utility planner-create-action {
+  @apply bg-light-tertiary-container text-light-on-tertiary hover:brightness-90;
+  @apply dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container dark:hover:brightness-110;
+}
+
 /* 운영 CSP가 외부 글꼴을 차단한다. 아이콘을 추가하면 material-symbols-outlined.woff2도 다시 생성한다. */
 @font-face {
   font-family: 'Alata';
@@ -435,13 +440,13 @@ body {
 
 .kr-red-date { color: #ad2637; }
 .dark .kr-red-date { color: #ff9da4; }
-.kr-red-date-filled { color: #ffb3b8; }
-.dark .kr-red-date-filled { color: #982135; }
+.kr-red-date-filled { color: #ffe1e4; }
+.dark .kr-red-date-filled { color: #741628; }
 
 .kr-blue-date { color: #1d4ed8; }
 .dark .kr-blue-date { color: #93c5fd; }
-.kr-blue-date-filled { color: #bfdbfe; }
-.dark .kr-blue-date-filled { color: #1e3a8a; }
+.kr-blue-date-filled { color: #dfedff; }
+.dark .kr-blue-date-filled { color: #142f72; }
 
 @media (max-height: 32rem), (width < 56rem) {
   .planner-sidebar-content {

@@ -1,21 +1,19 @@
 .weekly-balance {
-  --light-load: var(--color-light-primary);
-  --balanced: var(--color-light-tertiary);
-  --excess: var(--color-light-secondary);
   --surface: var(--color-light-surface-container-lowest);
-  --tone: var(--balanced);
-  color: var(--tone);
+  --rail: var(--color-light-outline-variant);
+  --marker: var(--color-light-on-surface-variant);
+  --balanced: #37825d;
 }
 
 .dark .weekly-balance {
-  --light-load: var(--color-dark-primary);
-  --balanced: var(--color-dark-tertiary);
-  --excess: var(--color-dark-secondary);
   --surface: var(--color-dark-surface-container-low);
+  --rail: var(--color-dark-outline-variant);
+  --marker: var(--color-dark-on-surface-variant);
+  --balanced: #86d6a1;
 }
 
-.weekly-balance[data-zone="light"] { --tone: var(--light-load); }
-.weekly-balance[data-zone="excess"] { --tone: var(--excess); }
+.weekly-meter { color: var(--marker); }
+.weekly-meter svg { color: var(--balanced); }
 
 .weekly-chevron {
   width: 0.5rem;
@@ -28,29 +26,28 @@
 
 .weekly-button[aria-expanded="true"] .weekly-chevron { transform: rotate(225deg); }
 
-.weekly-track::before {
-  content: "";
-  position: absolute;
-  border-radius: inherit;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 32% 85% at 30% 115%, currentColor 20%, transparent 95%),
-    radial-gradient(ellipse 40% 75% at 70% 105%, var(--surface) 15%, transparent 95%),
-    linear-gradient(110deg, currentColor, transparent 85%);
-  background-size: 180% 100%;
-  opacity: 0.42;
-}
-
 .weekly-track {
   position: relative;
   display: block;
   height: 0.375rem;
   border-radius: 1rem;
-  background: linear-gradient(to right,
-    var(--light-load) 0 var(--low),
-    var(--balanced) var(--low) var(--high),
-    var(--excess) var(--high) 100%);
-  box-shadow: inset 0 0 0 1rem color-mix(in srgb, var(--surface) 48%, transparent);
+  background: var(--rail);
+}
+
+.weekly-track::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(100% - var(--high)) 0 var(--low);
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--balanced) 65%, var(--surface));
+}
+
+.weekly-balance[data-zone="balanced"] .weekly-track::before {
+  box-shadow: 0 0 6px color-mix(in srgb, var(--balanced) 35%, transparent);
+}
+
+.weekly-balance[data-zone="balanced"] .weekly-track::after {
+  background: var(--balanced);
 }
 
 .weekly-meter {
@@ -74,10 +71,10 @@
   transform: translate(-50%, -50%);
   width: 0.8rem;
   aspect-ratio: 1;
-  background: var(--tone);
+  background: var(--marker);
   border: 2px solid var(--surface);
   border-radius: 50%;
-  box-shadow: 0 1px 4px color-mix(in srgb, var(--tone) 40%, transparent);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--marker) 20%, transparent);
 }
 
 .weekly-meter .weekly-track::after { width: 0.65rem; border-width: 1px; }
@@ -89,10 +86,5 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .weekly-track::before { animation: weekly-wave 24s ease-in-out infinite alternate; }
-  .weekly-track::after { transition: left 600ms ease, background-color 600ms ease; }
-}
-
-@keyframes weekly-wave {
-  to { background-position: 100% 0, 85% 0, 100% 0; }
+  .weekly-track::after { transition: left 300ms ease, background-color 200ms ease; }
 }

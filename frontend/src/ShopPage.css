@@ -270,7 +270,6 @@
 .shop-card:nth-child(6n + 4) { --photo: #7d6539; }
 .shop-card:nth-child(6n + 5) { --photo: #3b6467; }
 .shop-card:nth-child(6n) { --photo: #57425c; }
-.shop-card[data-item='WATER'] { --photo: #2b5b78; }
 .shop-card[data-item='NUTRIENT'] { --photo: #784436; }
 .shop-card[data-item='RIBBON'] { --photo: #3b6467; }
 .shop-card[data-item='BELL'] { --photo: #4c446e; }

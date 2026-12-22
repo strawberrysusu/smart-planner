@@ -385,7 +385,7 @@ export function calculateDaySpoons(
   events: CalendarEvent[],
   dateIso: string,
   dailyCapacity: number,
-  tasks: TaskItem[] = []
+  tasks: Pick<TaskItem, 'dueDate' | 'completed' | 'spoons'>[] = []
 ): DaySpoonSummary {
   const dayTasks = tasks.filter((task) => task.dueDate === dateIso && !task.completed);
   let drain = 0;

@@ -112,7 +112,8 @@ test('일정 도구는 복원 확인 창을 별도로 닫고 도구를 닫으면
   const panel = doc.querySelector<HTMLElement>('.calendar-tools[aria-modal="true"]')!
   assert.ok(panel)
   assert.equal(planner.inert, true)
-  assert.equal(panel.querySelectorAll('nav button').length, 6)
+  assert.equal(panel.querySelectorAll('nav button').length, 5)
+  assert.equal([...panel.querySelectorAll('nav button')].some(button => button.textContent?.includes('Google')), false)
   const pending = confirmDialog('복원할까요?')
   const cancel = doc.querySelector<HTMLElement>('.planner-confirm-cancel')!
   cancel.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }))

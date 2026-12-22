@@ -133,7 +133,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               const load = formatSpoonCount(balance);
               const meter = (
                 <div className="month-load" role="img"
-                  aria-label={balance < 0 ? tr('{0} 이슬', load) : tr('{0} / {1} 이슬', load, dailyCapacity)}>
+                  aria-label={balance < 0 ? tr('{0} 점', load) : tr('{0} / {1} 점', load, dailyCapacity)}>
                   <div className="month-load-track">
                     <div className={tone.barGradientClass} style={{ width: `${summary.percent}%` }} />
                   </div>
@@ -178,11 +178,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           aria-current={isToday ? 'date' : undefined}
                           className={`font-title text-label-sm lg:text-title-sm tabular-nums w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                             isToday
-                              ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink'
+                              ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
                               : isSelected
-                                ? 'ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary text-light-on-surface dark:text-dark-on-surface'
+                                ? 'bg-light-tertiary-container dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary'
                                 : 'text-light-on-surface dark:text-dark-on-surface'
-                          } ${dateToneClass(day, saturdayBlue, isToday)}`}
+                          } ${dateToneClass(day, saturdayBlue, isToday || isSelected)}`}
                         >
                           {cell.dayNum}
                         </button>
@@ -242,7 +242,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           >
                             {preview ? <>{minuteClock(startMinute)}<span className="sr-only truncate"> {ev.title}</span></> : <span className="min-w-0 truncate">{ev.title}</span>}
                             {member?.avatarText && (
-                              <span className="hidden sm:inline font-mono text-[0.5625rem] opacity-80 shrink-0">
+                              <span
+                                title={member.name}
+                                className={`hidden sm:inline-flex items-center justify-center size-4 rounded-full font-label text-[0.5625rem] leading-none shrink-0 ${member.badgeClass}`}
+                              >
                                 {member.avatarText}
                               </span>
                             )}

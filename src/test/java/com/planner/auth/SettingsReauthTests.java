@@ -99,13 +99,21 @@ class SettingsReauthTests {
         for (String field : List.of("nickname", "password", "situation", "email-notify")) {
             required(session, put(SETTINGS + "/" + field).content("{}"));
         }
-        required(session, post(LABELS).content(LABEL));
-        required(session, put(LABELS + "/order").content("{}"));
-        required(session, put(LABELS + "/1").content(LABEL));
-        required(session, delete(LABELS + "/1").param("dayCount", "0"));
         for (String action : List.of("link", "link/confirm", "pair", "unpair")) {
             required(session, post("/api/auth/google/" + action).content("{}"));
         }
+    }
+
+    @Test
+    void labelManagementDoesNotRequireSettingsProof() throws Exception {
+        var session = account("reauth-labels@example.com");
+        send(session, get(LABELS)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.limit").value(20))
+                .andExpect(jsonPath("$.nameMax").value(10));
+        send(session, post(LABELS).content(LABEL)).andExpect(status().isCreated());
+        send(session, put(LABELS + "/-1/spoon").content("{\"reward\":4}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.other.spoonReward").value(4));
+        send(session, delete(LABELS + "/999999").param("dayCount", "0")).andExpect(status().isNotFound());
     }
 
     @Test

@@ -13,7 +13,7 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
 const { default: Settings } = await vite.ssrLoadModule('/src/CalendarPreferences.tsx')
 const { default: Bell } = await vite.ssrLoadModule('/src/NotificationBell.tsx')
 const { EventModal } = await vite.ssrLoadModule('/src/ui/components/EventModal.tsx')
-const { updatePreference, resetSettingsPreferencesForTest } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+const { getSettingsPreferences, updatePreference, resetSettingsPreferencesForTest } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 const originalFetch = globalThis.fetch
 let root: ReturnType<typeof createRoot>
 beforeEach(() => {
@@ -61,6 +61,13 @@ test('앱 알림을 끄면 종과 조회가 사라지고, 열던 목록의 늦�
   await change()
   assert.equal(requests.length, 3)
   assert.equal(doc.querySelector('#notification-panel'), null)
+})
+
+test('지도 앱 선택은 숨기고 기존 설정은 유지한다', async () => {
+  updatePreference('defaultMapApp', 'naver')
+  await act(async () => root.render(createElement(Settings)))
+  assert.doesNotMatch(doc.body.textContent, /기본 지도 앱|네이버 지도/)
+  assert.equal(getSettingsPreferences().defaultMapApp, 'naver')
 })
 
 test('아침 일정 요약은 꺼진 상태로 잠기며 클릭해도 설정을 저장하지 않는다', async () => {

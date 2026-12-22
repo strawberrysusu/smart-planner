@@ -27,6 +27,7 @@ interface SidebarOptionsProps {
   onChangeListFilter: (filter: 'all' | 'starred' | string) => void;
   showHolidays: boolean;
   onToggleHolidays: () => void;
+  onOpenGoogleCalendar?: (opener: HTMLElement) => void;
   showCalendarList?: boolean;
   onToggleCalendarList?: () => void;
   hideDDay?: boolean;
@@ -52,6 +53,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
   onSelectTask: (task: TaskItem) => void;
   teamName?: string | null;
   onChangeScope?: (scope: 'personal' | 'team') => void;
+  marketUnlocked?: boolean;
   onOpenPanel?: (panel: 'team' | 'goals' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void;
   onCloseDrawer?: () => void;
   drawerCloseButton?: React.Ref<HTMLButtonElement>;
@@ -67,7 +69,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
 
 function SwitchRow({ checked, label, onToggle, children }: { checked: boolean; label: string; onToggle?: () => void; children: React.ReactNode }) {
   return (
-    <div className="planner-switch-row flex items-center justify-between gap-2">
+    <div className="planner-switch-row flex items-center justify-between gap-2 px-3">
       <span className="flex items-center gap-1.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
         {children}
         {label}
@@ -114,7 +116,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
   const hubId = useId();
   // 글자를 자르지 않도록 한 열을 유지하고 데스크톱에서는 세로 여백만 줄인다.
   const desktopRow = isDrawer ? '' : 'md:min-h-9 md:gap-3 md:px-3';
-  const moreButton = `w-full flex items-center min-h-12 gap-5 rounded-full px-4 text-left text-sm font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${desktopRow}`;
+  const moreButton = `w-full flex items-center justify-start min-h-12 gap-5 rounded-full px-4 text-left text-sm font-body text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors ${desktopRow}`;
   const moreSymbol = 'material-symbols-outlined text-[22px] text-light-on-surface-variant dark:text-dark-on-surface-variant';
   const moreLabel = 'min-w-0';
 
@@ -151,7 +153,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
               }
               onCloseDrawer?.();
             }}
-            className="group w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs min-h-[38px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-xs hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover hover:shadow-sm hover:-translate-y-[0.5px] active:scale-[0.97] active:translate-y-0 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] font-label text-label-md whitespace-nowrap cursor-pointer"
+            className="group w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-md py-gutter-xs min-h-[38px] rounded-full planner-create-action shadow-xs hover:shadow-sm hover:-translate-y-[0.5px] active:scale-[0.97] active:translate-y-0 transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] font-label text-label-md whitespace-nowrap cursor-pointer"
           >
             <span
               className="material-symbols-outlined text-[18px] transition-transform duration-200 ease-[cubic-bezier(0.2,0,0,1)] group-hover:scale-110"
@@ -211,7 +213,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
           const selected = calendarScope === scope;
           return (
             <button key={scope} type="button" aria-pressed={selected} onClick={() => selectCalendar(scope)}
-              className={`flex min-h-12 items-center gap-5 rounded-full px-4 py-1 text-left text-base transition-colors ${
+              className={`flex w-full min-h-12 items-center justify-start gap-5 rounded-full px-4 py-1 text-left text-base transition-colors ${
                 selected
                   ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft font-semibold'
                   : 'hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
@@ -234,7 +236,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
           <nav aria-label={tr('더 보기')} className={`grid grid-cols-1 shrink-0 ${isDrawer ? 'gap-1' : 'gap-1 md:gap-0.5'}`}>
             {onSelectTasks && (
               <button type="button" aria-pressed={activeSection === 'tasks'}
-                className={`flex min-h-12 items-center gap-5 rounded-full px-4 text-base hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-pressed:bg-light-primary-soft dark:aria-pressed:bg-dark-primary-soft ${desktopRow}`}
+                className={`flex w-full min-h-12 items-center justify-start gap-5 rounded-full px-4 text-left text-base hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-pressed:bg-light-primary-soft dark:aria-pressed:bg-dark-primary-soft ${desktopRow}`}
                 onClick={() => { onSelectTasks(); onCloseDrawer?.(); }}>
                 <span className="material-symbols-outlined text-[22px]" aria-hidden="true">task_alt</span>
                 {tr('할 일')}
@@ -253,10 +255,10 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
                 <MossPicture className="size-[22px] shrink-0" />
                 <span className={moreLabel}>{tr('이끼풀')}</span>
               </button>
-              <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
+              {props.marketUnlocked && <button type="button" aria-label={tr('상점')} onClick={() => { onOpenPanel('shop'); onCloseDrawer?.(); }} className={moreButton}>
                 <StorePicture className="size-[22px] shrink-0" />
                 <span className={moreLabel}>{tr('상점')}</span>
-              </button>
+              </button>}
               <button type="button" aria-label={tr('진열장')} onClick={() => { onOpenPanel('showcase'); onCloseDrawer?.(); }} className={moreButton}>
                 <ShelfPicture className="size-[22px] shrink-0" />
                 <span className={moreLabel}>{tr('진열장')}</span>
@@ -302,6 +304,7 @@ export function SidebarOptions({
   onChangeListFilter,
   showHolidays,
   onToggleHolidays,
+  onOpenGoogleCalendar,
   showCalendarList = true,
   onToggleCalendarList,
   hideDDay = false,
@@ -337,7 +340,7 @@ export function SidebarOptions({
         type="button"
         aria-pressed={active}
         onClick={() => onToggleMember(member.id)}
-        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+        className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md text-left transition-colors duration-state-change ${
           active
             ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
             : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-50 hover:opacity-80'
@@ -433,7 +436,7 @@ export function SidebarOptions({
             </section>
 
             <section aria-label={tr('할 일 목록')} className="pt-2 border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-2">
-              <h2 className="font-title text-title-sm font-medium text-light-on-surface dark:text-dark-on-surface px-1">
+              <h2 className="font-title text-title-sm font-medium text-light-on-surface dark:text-dark-on-surface px-3">
                 {tr('목록 ({0})', taskLists.length)}
               </h2>
               <div className="flex flex-col gap-1.5">
@@ -466,7 +469,7 @@ export function SidebarOptions({
                         onChangeListFilter(list.id);
                         onDone?.();
                       }}
-                      className={`w-full px-2.5 py-2 rounded-md text-left flex flex-col gap-1.5 transition-colors border ${
+                      className={`w-full px-3 py-2 rounded-md text-left flex flex-col gap-1.5 transition-colors border ${
                         active
                           ? 'bg-light-surface-container-lowest dark:bg-dark-surface-container-high border-light-ink dark:border-dark-ink text-light-on-surface dark:text-dark-on-surface'
                           : 'bg-light-surface-container-lowest/70 dark:bg-dark-surface-container/60 border-transparent text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-lowest dark:hover:bg-dark-surface-container-high'
@@ -523,13 +526,25 @@ export function SidebarOptions({
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty">
                 {taskSummary.remainingCount === 0
                   ? tr('모든 할 일을 완료했습니다. 잠시 편히 쉬며 재충전하세요.')
-                  : tr('남은 할 일 {0}개에 약 +{1} 이슬의 부하가 예상됩니다.', taskSummary.remainingCount, formatSpoonCount(taskSummary.remainingDrain))}
+                  : tr('남은 할 일 {0}개에 약 +{1} 점의 부하가 예상됩니다.', taskSummary.remainingCount, formatSpoonCount(taskSummary.remainingDrain))}
               </p>
             </article>
           </div>
         ) : (
           <div key="sidebar-calendar" className="planner-options flex flex-col gap-gutter-md shrink-0 animate-view-enter">
-            <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-2.5 px-1">
+            <div className="pt-2 border-t border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex flex-col gap-2.5">
+              {onOpenGoogleCalendar && (
+                <button
+                  type="button"
+                  onClick={(event) => onOpenGoogleCalendar(event.currentTarget)}
+                  className="w-full flex items-center justify-start gap-2 min-h-9 rounded-full px-3 text-left text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+                >
+                  <span className="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">
+                    calendar_month
+                  </span>
+                  <span className="font-body text-body-sm">{tr('Google 캘린더 연결')}</span>
+                </button>
+              )}
               <SwitchRow checked={showHolidays} label={tr('공휴일 표시')} onToggle={onToggleHolidays}>
                 <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" />
               </SwitchRow>
@@ -545,7 +560,7 @@ export function SidebarOptions({
               aria-label={calendarScope === 'team' ? tr('팀 라벨') : tr('내 캘린더')}
               className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
             >
-              <div className="flex items-center justify-between px-1">
+              <div className="flex items-center justify-between px-3">
                 <span className="font-title text-title-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {calendarScope === 'team' ? tr('팀 라벨') : tr('내 캘린더')}
                 </span>
@@ -563,7 +578,7 @@ export function SidebarOptions({
                       type="button"
                       aria-pressed={active}
                       onClick={() => onToggleCalendar(cal.id)}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+                      className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md text-left transition-colors duration-state-change ${
                         active
                           ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
                           : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
@@ -589,7 +604,7 @@ export function SidebarOptions({
 
             {calendarScope === 'team' && (onToggleMyEvents || onToggleTeamEvents) && (
               <section aria-label={tr('일정 구분')} className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0">
-                <div className="flex items-center justify-between px-1">
+                <div className="flex items-center justify-between px-3">
                   <span className="font-title text-title-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {tr('일정 구분')}
                   </span>
@@ -602,7 +617,7 @@ export function SidebarOptions({
                   type="button"
                   aria-pressed={showMyEvents}
                   onClick={onToggleMyEvents}
-                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+                  className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md text-left transition-colors duration-state-change ${
                     showMyEvents
                       ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
                       : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
@@ -626,7 +641,7 @@ export function SidebarOptions({
                   type="button"
                   aria-pressed={showTeamEvents}
                   onClick={onToggleTeamEvents}
-                  className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md transition-colors duration-state-change ${
+                  className={`w-full flex items-center justify-between px-3 py-1.5 rounded-md text-left transition-colors duration-state-change ${
                     showTeamEvents
                       ? 'bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
                       : 'bg-light-surface-container/50 dark:bg-dark-surface-container/40 text-light-on-surface-variant dark:text-dark-on-surface-variant opacity-55 hover:opacity-80'
@@ -648,7 +663,7 @@ export function SidebarOptions({
                   </span>
                 </button>
 
-                <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                <p className="px-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   {tr('내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 각자의 라벨 색으로 보여요.')}
                 </p>
               </section>
@@ -659,7 +674,7 @@ export function SidebarOptions({
                 aria-label={tr('팀원 필터')}
                 className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
               >
-                <div className="flex items-center justify-between px-1">
+                <div className="flex items-center justify-between px-3">
                   <span className="font-title text-title-sm font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant">
                     {tr('팀원 필터')}
                   </span>
@@ -676,7 +691,7 @@ export function SidebarOptions({
                   {humanMembers.map(renderMemberButton)}
 
                   {virtualMembers.length > 0 && (
-                    <span className="font-title text-title-sm font-medium text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-1 pt-1">
+                    <span className="font-title text-title-sm font-medium text-light-on-surface-variant/80 dark:text-dark-on-surface-variant/80 px-3 pt-1">
                       {tr('가상 멤버')}
                     </span>
                   )}
@@ -684,7 +699,7 @@ export function SidebarOptions({
                   {virtualMembers.map(renderMemberButton)}
                 </div>
 
-                <p className="px-1 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+                <p className="px-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                   {tr('{0}명 중 {1}명의 일정 표시 중', members.length, activeMemberCount)}
                 </p>
               </section>

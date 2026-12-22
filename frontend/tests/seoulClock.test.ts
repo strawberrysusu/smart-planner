@@ -186,7 +186,7 @@ test('회복 미션은 연속 중복 없이 돌고 저장 실패 시 같은 점�
   assert.equal(saved.length, 0)
   await click('할 일 추가')
   assert.ok(!closed && saved[0] < 0)
-  assert.ok(doc.body.textContent.includes(saved[0] + ' 이슬'))
+  assert.ok(doc.body.textContent.includes(saved[0] + ' 점'))
   await click('할 일 추가')
   assert.ok(closed)
   assert.equal(saved[0], saved[1])
@@ -214,7 +214,7 @@ test('회복 미션은 두 와일드카드를 유지하고 딜러의 선택에�
     await spin()
     assert.equal((rotation(nothing.parentElement!) + rotation(nothing)) % 360, 0)
     assert.match(doc.body.textContent, /휴대폰을 뒤집어 놓고 15분/)
-    assert.match(doc.body.textContent, /-1 이슬/)
+    assert.match(doc.body.textContent, /-1 점/)
   }
   await spin()
   assert.match(doc.body.textContent, /딜러의 선택/)
@@ -253,7 +253,7 @@ test('회복 미션 목록에 새 미션을 아이콘 없이 더하고 지울 �
     .find(item => item.textContent?.includes('물 마시기'))!
   assert.ok(row)
   assert.equal(row.querySelector('.rw-recovery-option-icon'), null)
-  assert.match(row.textContent!, /15분 · -1 이슬/)
+  assert.match(row.textContent!, /15분 · -1 점/)
   assert.equal(doc.querySelector('.rw-recovery-caption')?.textContent, '물 마시기')
   assert.deepEqual(changes[0].map(({ title, minutes, spoons }) => [title, minutes, spoons]), [['물 마시기', 15, -1]])
   await act(async () => row.querySelector<HTMLButtonElement>('button[aria-label="물 마시기 지우기"]')!.click())

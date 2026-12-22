@@ -1,6 +1,10 @@
 import type { Translation } from '../i18n.ts'
 
 export const SERVER: Record<string, Translation> = {
+  '목표는 1~100 사이예요.': ['Choose a target from 1 to 100.', '目標は1〜100で設定してください。'],
+  '계획을 선택해 주세요.': ['Choose a pace and start date.', 'ペースと開始日を選んでください。'],
+  '목표 변경이 잠겨 있어요.': ['The target is locked.', '目標は変更できません。'],
+  '아직 잠겨 있는 물건이에요.': ['This item is still locked.', 'このアイテムはまだロック中です。'],
   '이미 가입된 이메일입니다.': ['This email is already registered.', 'すでに登録されているメールアドレスです。'],
   '이메일과 비밀번호를 입력해 주세요.': ['Enter your email and password.', 'メールアドレスとパスワードを入力してください。'],
   '로그인 시도가 너무 많습니다.': ['Too many sign-in attempts.', 'ログインの試行回数が多すぎます。'],
@@ -243,6 +247,17 @@ export const SERVER: Record<string, Translation> = {
   ],
   '요일은 월요일(1)부터 일요일(7)까지 선택해 주세요.': ['Choose days from Monday (1) to Sunday (7).', '曜日は月曜日(1)から日曜日(7)までで選んでください。'],
   '매주 반복일 때만 요일을 한 개 이상 선택해 주세요.': ['Choose one or more days only for weekly repeats.', '毎週の繰り返しのときだけ、曜日を1つ以上選んでください。'],
+  '직접 날짜 선택일 때만 날짜 목록을 입력해 주세요.': ['Enter a date list only for specific-date repeats.', '日付の直接選択のときだけ日付一覧を入力してください。'],
+  '반복 간격은 1~100 사이로 선택해 주세요.': ['Choose a repeat interval between 1 and 100.', '繰り返し間隔は1～100で選んでください。'],
+  '월 반복 날짜는 1~31일 사이로 선택해 주세요.': ['Choose a day of the month from 1 to 31.', '毎月の日付は1～31日で選んでください。'],
+  '매월 반복할 때만 날짜를 선택해 주세요.': ['Choose a day of the month only for monthly repeats.', '毎月の繰り返しのときだけ日付を選んでください。'],
+  '원본을 포함해 2~100회 사이로 선택해 주세요.': ['Choose between 2 and 100 occurrences including the original.', '元の予定を含めて2～100回で選んでください。'],
+  '365일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.': ['Not enough occurrences fit within 365 days. Adjust the interval or count.', '365日以内に指定した回数を収められません。間隔か回数を調整してください。'],
+  '직접 날짜 선택에는 반복 간격을 사용할 수 없어요.': ['A repeat interval cannot be used with specific dates.', '日付の直接選択では繰り返し間隔を使えません。'],
+  '직접 날짜 선택에는 반복 횟수를 사용할 수 없어요.': ['An occurrence count cannot be used with specific dates.', '日付の直接選択では繰り返し回数を使えません。'],
+  '직접 선택한 날짜는 시작일 다음 날부터 365일 이내에서 한 개 이상 선택해 주세요.': ['Choose one or more dates from the day after the start, within 365 days.', '直接選択する日付は開始日の翌日から365日以内で1つ以上選んでください。'],
+  '직접 선택한 날짜를 확인해 주세요.': ['Check the selected dates.', '選択した日付を確認してください。'],
+  '직접 선택한 날짜는 최대 99개까지 추가할 수 있어요.': ['You can add up to 99 specific dates.', '直接選択する日付は最大99個まで追加できます。'],
   '원본을 포함해 최대 100회까지 생성할 수 있어요. 종료일을 앞당겨 주세요.': [
     'You can create up to 100 occurrences, including the original. Choose an earlier end date.',
     '元の予定を含めて最大100回まで作成できます。終了日を早めてください。',
@@ -354,7 +369,7 @@ export const SERVER: Record<string, Translation> = {
   '할 일 목록을 다시 골라 주세요.': ['Please choose the task list again.', 'やることリストを選び直してください。'],
   '할 일 메모는 {0}자 이하여야 합니다.': ['Task notes must be {0} characters or fewer.', 'やることのメモは{0}文字以内にしてください。'],
   '할 일 종류를 다시 골라 주세요.': ['Please choose the task type again.', 'やることの種類を選び直してください。'],
-  '이슬 수를 다시 적어 주세요.': ['Please enter the Dew again.', 'シズクの数を入力し直してください。'],
+  '부하 점수를 다시 적어 주세요.': ['Please enter the load again.', '負荷を入力し直してください。'],
   '보관 까닭을 다시 골라 주세요.': ['Please choose the archive reason again.', 'アーカイブの理由を選び直してください。'],
   '마감일이 올바르지 않습니다.': ['The due date is invalid.', '締め切りが正しくありません。'],
   '하위 할 일은 {0}개까지 넣을 수 있어요.': ['You can add up to {0} steps.', 'ステップは{0}個まで追加できます。'],
@@ -463,7 +478,7 @@ export const SERVER: Record<string, Translation> = {
     'パスワードを変更しました。新しいパスワードでログインしてください。',
   ],
   // 스푼·상점·이끼풀
-  '이슬이 {0}개 모자라요.': ['You need {0} more Dew.', 'シズクが{0}個足りません。'],
+  '이슬이 {0}개 모자라요.': ['You need {0} more Dew.', 'しずくが{0}個足りません。'],
   '이번 달에는 더 사지 않아도 돼요.': ['You don\'t need to buy more this month.', '今月はこれ以上買わなくても大丈夫です。'],
   '상점에 없는 물건입니다.': ['The shop doesn\'t have that item.', 'ショップにない商品です。'],
   '요청 번호가 올바르지 않습니다.': ['The request number is invalid.', 'リクエスト番号が正しくありません。'],
@@ -476,7 +491,7 @@ export const SERVER: Record<string, Translation> = {
   '꽃씨가 없어요. 상점에서 먼저 사 주세요.': ['You have no flower seeds. Buy some in the shop first.', '花の種がありません。先にショップで買ってください。'],
   '꽃씨를 쓴 횟수가 필요합니다.': ['The flower seed count is required.', '花の種を使った回数が必要です。'],
   '아직 사지 않은 액세서리예요.': ['You haven\'t bought this accessory yet.', 'まだ買っていないアクセサリーです。'],
-  '\'{0}\' 보상은 {1}~{2}이슬 사이로 정해 주세요.': ['Set the reward for "{0}" between {1} and {2} Dew.', '「{0}」のごほうびは{1}〜{2}シズクの間で決めてください。'],
+  '\'{0}\' 활동 점수는 {1}~{2}점 사이로 정해 주세요.': ['Set activity points for "{0}" between {1} and {2}.', '「{0}」の活動ポイントは{1}〜{2}点の間で決めてください。'],
   // 이메일 로그인
   '메일 발송이 설정되지 않아 이메일 로그인을 사용할 수 없습니다.': [
     'Email sign-in isn\'t available because email sending isn\'t set up.',

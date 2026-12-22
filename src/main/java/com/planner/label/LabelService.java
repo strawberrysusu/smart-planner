@@ -63,7 +63,7 @@ public class LabelService {
         return result;
     }
 
-    // 이름이 '기타'인 라벨이 있어도 '기타' 보상은 사용자마다 하나다.
+    // 이름이 '기타'인 라벨이 있어도 '기타' 활동 점수는 사용자마다 하나다.
     public LabelSetting other(Long userId) {
         SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(SpoonPolicy.OTHER_LABEL);
         return new LabelSetting(DayLabel.CUSTOM_ID, SpoonPolicy.OTHER_LABEL, "gray", 0, 0,
@@ -83,8 +83,8 @@ public class LabelService {
         String name = label == null ? SpoonPolicy.OTHER_LABEL : label.getName();
         SpoonPolicy.RewardRule rule = SpoonPolicy.ruleOf(name);
         if (reward == null || !rule.allows(reward)) {
-            throw new LabelRuleException(HttpStatus.BAD_REQUEST, "'" + name + "' 보상은 " + rule.min() + "~"
-                    + rule.max() + "이슬 사이로 정해 주세요.");
+            throw new LabelRuleException(HttpStatus.BAD_REQUEST, "'" + name + "' 활동 점수는 " + rule.min() + "~"
+                    + rule.max() + "점 사이로 정해 주세요.");
         }
         if (label == null || isOther(label)) {
             user.changeOtherSpoonReward(reward);

@@ -35,7 +35,15 @@ async function render(width: number, onLogout = () => {}) {
       assert.deepEqual(JSON.parse(String(init?.body)), { password: 'sample' })
       return Response.json({ token: 'verified', ttlMs: 600000 })
     }
+    if (url.pathname === '/api/spoons') return Response.json({ marketUnlocked: true, enrolled: true })
     if (url.pathname === '/api/teams/me') return Response.json({ team: null })
+    if (url.pathname === '/api/labels' && init?.method === 'GET') {
+      return Response.json({
+        labels: [{ id: 7, name: '업무', color: 'blue', dayCount: 0, scheduleCount: 0, spoonReward: 2, spoonMin: 1, spoonMax: 5 }],
+        other: { id: -1, name: '기타', color: 'gray', dayCount: 0, spoonReward: 2, spoonMin: 1, spoonMax: 5 },
+        limit: 20, nameMax: 10,
+      })
+    }
     if (url.pathname === '/api/calendar') {
       return Response.json({ month: url.searchParams.get('month'), labels: [], dayLabels: [], schedules: [] })
     }
@@ -200,6 +208,10 @@ for (const width of [1280, 916, 390]) {
       ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '허브', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
       : ['내 달력', '팀 달력', '허브', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + i]).endsWith(name), name))
+    if (!menuButton) {
+      assert.equal(label(items[start + expected.length]), 'Google 캘린더 연결')
+      assert.equal(items[start + expected.length + 1].getAttribute('aria-label'), '공휴일 표시')
+    }
     assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
     if (menuButton) {
       assert.equal(items.length, start + expected.length)
@@ -266,7 +278,7 @@ for (const width of [1280, 916, 390]) {
     assert.equal(label(find('.feature-shell h1')), '계정 및 달력 설정')
     const accountPage = find('.feature-shell .settings-account')
     assert.equal(label(find('.settings-account .settings-eyebrow')), '계정')
-    assert.equal(label(find('.settings-account .settings-lead')), '프로필, 비밀번호, Google 연결, 알림, 라벨을 관리해요.')
+    assert.equal(label(find('.settings-account .settings-lead')), '프로필, 비밀번호, Google 연결, 알림을 관리해요.')
     assert.equal(label(find('.feature-shell .back-link')), '돌아가기')
     assert.ok(accountPage.querySelector('.settings-hero'))
     await click(find('.feature-shell .back-link'))
@@ -638,4 +650,34 @@ test('태블릿을 회전한 뒤에도 터치로 다음 달과 이전 달을 오
   await resize(1180)
   await swipe(500)
   assert.equal(selected(), before)
+})
+
+test('라벨 점수 변경은 비밀번호 확인 없이 설정의 라벨 관리로 연다', async t => {
+  await render(1280)
+  const requests = t.mock.method(globalThis, 'fetch', globalThis.fetch)
+  const weekly = [...doc.querySelectorAll<HTMLElement>('header button')]
+    .find(button => button.getAttribute('aria-label')?.startsWith('오늘의 균형'))
+  assert.ok(weekly)
+  await click(weekly)
+  const findChange = () => [...doc.querySelectorAll<HTMLElement>('.spoon-popup-kokedama button')]
+    .find(button => button.textContent.includes('라벨 점수 변경'))
+  let deadline = Date.now() + 5000
+  while (!findChange() && Date.now() < deadline) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+  }
+  const change = findChange()
+  assert.ok(change)
+  await click(change)
+  deadline = Date.now() + 5000
+  while (!doc.querySelector('.settings-menu #label-settings-title') && Date.now() < deadline) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+  }
+  find('.settings-menu')
+  assert.equal(doc.querySelector('.settings-reauth'), null)
+  assert.match(find('.settings-menu #label-settings-title').textContent ?? '', /라벨 관리/)
+  assert.ok(find('.settings-menu select[aria-label="업무 완료 보상"]'))
+  assert.ok(!requests.mock.calls.some(call => call.arguments[0] === '/api/reauth'))
+  const labelRequest = requests.mock.calls.find(call => call.arguments[0] === '/api/labels')
+  assert.ok(labelRequest)
+  assert.equal(new Headers(labelRequest.arguments[1]?.headers).get('X-Settings-Proof'), null)
 })

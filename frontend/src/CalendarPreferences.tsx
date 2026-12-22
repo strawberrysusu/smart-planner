@@ -7,7 +7,6 @@ import { hasSettingsProof } from './settingsProof'
 import FlagSelect from './FlagSelect'
 import {
   APPEARANCE_LABELS,
-  MAP_APP_LABELS,
   TEXT_SIZE_LABELS,
   TIME_ZONE_LABELS,
   WEEKDAY_LABELS,
@@ -18,7 +17,6 @@ import {
 import {
   useSettingsPreferences,
   type AppearanceMode,
-  type MapApp,
   type TextSize,
   type TimeZoneId,
 } from './settingsPreferences'
@@ -33,7 +31,6 @@ const TIME_ZONE_ORDER: TimeZoneId[] = [
   'America/Los_Angeles',
   'Europe/London',
 ]
-const MAP_APP_ORDER: MapApp[] = ['google', 'apple', 'naver', 'kakao']
 const TEXT_SIZE_ORDER: TextSize[] = ['small', 'medium', 'large', 'xlarge']
 const APPEARANCE_ORDER: AppearanceMode[] = ['system', 'light', 'dark']
 
@@ -274,10 +271,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
     value,
     label: TIME_ZONE_LABELS[preferences.language][value],
   }))
-  const mapAppOptions = MAP_APP_ORDER.map(value => ({
-    value,
-    label: MAP_APP_LABELS[preferences.language][value],
-  }))
   const textSizeOptions = TEXT_SIZE_ORDER.map(value => ({
     value,
     label: TEXT_SIZE_LABELS[preferences.language][value],
@@ -296,7 +289,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
   const lunarId = useId()
   const timeZoneId = useId()
   const autoCompleteId = useId()
-  const mapAppId = useId()
   const appNotificationsId = useId()
   const todaysEventsId = useId()
   const textSizeId = useId()
@@ -435,21 +427,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
               labelledBy={autoCompleteId}
               checked={preferences.eventAutoComplete}
               onChange={value => update('eventAutoComplete', value)}
-            />
-          }
-        />
-        <PreferenceRow
-          icon="map"
-          label={t.mapApp}
-          hint={t.mapAppHint}
-          htmlFor={mapAppId}
-          control={
-            <PreferenceSelect
-              id={mapAppId}
-              label={t.mapApp}
-              value={preferences.defaultMapApp}
-              options={mapAppOptions}
-              onChange={value => update('defaultMapApp', value)}
             />
           }
         />

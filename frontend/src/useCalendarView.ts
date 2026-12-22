@@ -16,7 +16,6 @@ import type {
 import { displayEventInZone, storageDateForWalk } from './ui/utils/calendarTimeZone'
 import {
   calculateDaySpoons,
-  calculateWeekSpoons,
   eventsForDay,
   eventSliceOnDay,
   filterCalendarEvents,
@@ -45,7 +44,6 @@ type Options = {
   rightPanelOpen: boolean
   fromSearch: boolean
   selectedEventId: string | null
-  weekDates: string[]
   dailyCapacity: number
   tasks: TaskItem[]
 }
@@ -53,7 +51,7 @@ type Options = {
 export function useCalendarView({
   me, scope, month, selectedDate, language, timeZone, personal, sharedMonth, team, teamMonth,
   visibleLayers, calendarChoices, memberChoices, showHolidays, showMyEvents, showTeamEvents,
-  rightPanelOpen, fromSearch, selectedEventId, weekDates, dailyCapacity, tasks,
+  rightPanelOpen, fromSearch, selectedEventId, dailyCapacity, tasks,
 }: Options) {
   const personalCategories = useMemo<CalendarCategoryConfig[]>(
     () => calendarLabels(personal).labels.map(categoryFromLabel),
@@ -143,10 +141,6 @@ export function useCalendarView({
   }, [scopedEvents, visibleLayers, activeCalendars, activeMembers, showHolidays,
     rightPanelOpen, fromSearch, selectedEventId, events, selectedDate])
 
-  const weeklyStats = useMemo(
-    () => calculateWeekSpoons(filteredEvents, weekDates, dailyCapacity, tasks),
-    [filteredEvents, weekDates, dailyCapacity, tasks]
-  )
   const selectedDaySummary = useMemo(
     () => calculateDaySpoons(filteredEvents, selectedDate, dailyCapacity, tasks),
     [filteredEvents, selectedDate, dailyCapacity, tasks]
@@ -193,7 +187,7 @@ export function useCalendarView({
     personalCategories, choices, categories, members,
     activeCalendars, visibleDayLabels, activeMembers,
     storedEvents, events, myEventCount, teamEventCount,
-    filteredEvents, weeklyStats, selectedDaySummary, selectedDayEvents, selectedEvent,
+    filteredEvents, selectedDaySummary, selectedDayEvents, selectedEvent,
     dayLabelId, teamDayLabels, walkDate, hasWalk,
   }
 }

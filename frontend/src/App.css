@@ -670,7 +670,7 @@ a.menu-item {
   gap: 16px;
 }
 
-.settings-account .settings .panel {
+.settings-form .panel {
   gap: 16px;
   padding: 20px;
   background: var(--color-light-surface-container-lowest);
@@ -678,7 +678,7 @@ a.menu-item {
   border-radius: 16px;
 }
 
-.settings-account .settings .panel h2 {
+.settings-form .panel h2 {
   margin: 0;
   font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
   font-size: 1rem;
@@ -688,15 +688,15 @@ a.menu-item {
   color: var(--color-light-on-surface);
 }
 
-.settings-account .settings label {
+.settings-form label {
   font-weight: 500;
 }
 
-.settings-account .settings .check {
+.settings-form .check {
   font-weight: 400;
 }
 
-.settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea) {
+.settings-form :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea) {
   min-height: 48px;
   padding: 0 14px;
   color: var(--color-light-on-surface);
@@ -707,25 +707,25 @@ a.menu-item {
   transition: border-color 150ms ease-out, box-shadow 150ms ease-out, background-color 150ms ease-out;
 }
 
-.settings-account .settings textarea {
+.settings-form textarea {
   padding: 10px 14px;
 }
 
-.settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select):hover:not(:disabled) {
+.settings-form :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select):hover:not(:disabled) {
   border-color: var(--color-light-outline);
 }
 
-.settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):focus-visible {
+.settings-form :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):focus-visible {
   outline: none;
   border-color: var(--color-light-primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-light-primary) 18%, transparent);
 }
 
-.settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):disabled {
+.settings-form :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):disabled {
   opacity: 0.6;
 }
 
-.settings-account .settings .btn-primary {
+.settings-form .btn-primary {
   min-height: 48px;
   font-size: 0.9375rem;
   font-weight: 600;
@@ -735,30 +735,30 @@ a.menu-item {
   transition: background-color 150ms ease-out;
 }
 
-.settings-account .settings .panel > .btn-primary {
+.settings-form .panel > .btn-primary {
   width: 100%;
 }
 
-.settings-account .settings .btn-primary:hover {
+.settings-form .btn-primary:hover {
   background: var(--color-light-ink-hover);
 }
 
-.settings-account .settings .btn-secondary,
-.settings-account .settings .icon-button {
+.settings-form .btn-secondary,
+.settings-form .icon-button {
   color: var(--color-light-on-surface);
   background: var(--color-light-surface-container-lowest);
   border-color: var(--color-light-outline-variant);
 }
 
-.settings-account .settings .btn-secondary {
+.settings-form .btn-secondary {
   border-radius: 9999px;
 }
 
-.settings-account .settings .segmented {
+.settings-form .segmented {
   gap: 10px;
 }
 
-.settings-account .settings .segmented .segment {
+.settings-form .segmented .segment {
   min-height: 48px;
   color: var(--color-light-on-surface);
   background: var(--color-light-surface-container-lowest);
@@ -766,40 +766,40 @@ a.menu-item {
   border-radius: 9999px;
 }
 
-.settings-account .settings .segmented .segment.on {
+.settings-form .segmented .segment.on {
   font-weight: 600;
   color: var(--color-light-on-primary-soft);
   background: var(--color-light-primary-soft);
   border-color: var(--color-light-primary);
 }
 
-.settings-account .settings .panel .choice {
+.settings-form .panel .choice {
   background: var(--color-light-surface-container-low);
   border: 1px solid var(--color-light-outline-variant);
   border-radius: 12px;
 }
 
-.settings-account .settings .panel .choice.on {
+.settings-form .panel .choice.on {
   background: var(--color-light-primary-soft);
   border-color: var(--color-light-primary);
 }
 
-.settings-account .settings .label-list > li {
+.settings-form .label-list > li {
   border-color: var(--color-light-outline-variant);
 }
 
-.settings-account .settings .color-choice {
+.settings-form .color-choice {
   color: var(--color-light-on-surface);
   background: var(--color-light-surface-container-lowest);
   border-color: var(--color-light-outline-variant);
 }
 
-.settings-account .settings .color-choice.on {
+.settings-form .color-choice.on {
   border-color: var(--color-light-primary);
   box-shadow: inset 0 0 0 1px var(--color-light-primary);
 }
 
-.settings-account .settings .google-button-host {
+.settings-form .google-button-host {
   justify-content: center;
 }
 
@@ -830,12 +830,12 @@ a.menu-item {
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings-account .settings .panel {
+.dark .settings-form .panel {
   background: var(--color-dark-surface-container-low);
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings-account .settings .panel h2 {
+.dark .settings-form .panel h2 {
   color: var(--color-dark-on-surface);
 }
 
@@ -851,33 +851,33 @@ a.menu-item {
   color: var(--color-dark-on-surface);
 }
 
-.dark .settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea) {
+.dark .settings-form :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea) {
   color: var(--color-dark-on-surface);
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
   color-scheme: dark;
 }
 
-.dark .settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select):hover:not(:disabled) {
+.dark .settings-form :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select):hover:not(:disabled) {
   border-color: var(--color-dark-outline);
 }
 
-.dark .settings-account .settings :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):focus-visible {
+.dark .settings-form :is(input[type='text'], input[type='email'], input[type='password'], input[type='time'], input[type='date'], select, textarea):focus-visible {
   border-color: var(--color-dark-primary);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-dark-primary) 24%, transparent);
 }
 
-.dark .settings-account .settings .btn-primary {
+.dark .settings-form .btn-primary {
   color: var(--color-dark-on-ink);
   background: var(--color-dark-ink);
 }
 
-.dark .settings-account .settings .btn-primary:hover {
+.dark .settings-form .btn-primary:hover {
   background: var(--color-dark-ink-hover);
 }
 
-.dark .settings-account .settings .btn-secondary,
-.dark .settings-account .settings .icon-button {
+.dark .settings-form .btn-secondary,
+.dark .settings-form .icon-button {
   color: var(--color-dark-on-surface);
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
@@ -888,41 +888,41 @@ a.menu-item {
   background: var(--color-dark-surface-container-high);
 }
 
-.dark .settings-account .settings .segmented .segment,
+.dark .settings-form .segmented .segment,
 .dark .interview .segmented .segment {
   color: var(--color-dark-on-surface);
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings-account .settings .segmented .segment.on,
+.dark .settings-form .segmented .segment.on,
 .dark .interview .segmented .segment.on {
   color: var(--color-dark-on-primary-soft);
   background: var(--color-dark-primary-soft);
   border-color: var(--color-dark-primary);
 }
 
-.dark .settings-account .settings .panel .choice {
+.dark .settings-form .panel .choice {
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings-account .settings .panel .choice.on {
+.dark .settings-form .panel .choice.on {
   background: var(--color-dark-primary-soft);
   border-color: var(--color-dark-primary);
 }
 
-.dark .settings-account .settings .label-list > li {
+.dark .settings-form .label-list > li {
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings-account .settings .color-choice {
+.dark .settings-form .color-choice {
   color: var(--color-dark-on-surface);
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings-account .settings .color-choice.on {
+.dark .settings-form .color-choice.on {
   border-color: var(--color-dark-primary);
   box-shadow: inset 0 0 0 1px var(--color-dark-primary);
 }
@@ -948,11 +948,11 @@ a.menu-item {
 }
 
 @media (width < 48rem) {
-  .settings-account .settings .panel {
+  .settings-form .panel {
     padding: 16px;
   }
 
-  .settings-account .settings .sub.small {
+  .settings-form .sub.small {
     font-size: 0.875rem;
     line-height: 1.35;
   }

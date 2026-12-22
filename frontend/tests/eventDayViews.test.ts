@@ -69,7 +69,7 @@ test('주간 및 모바일: 중간 조각 전체 하루, 00:00 종료일 없음,
   const p={...props, events:[endAtMidnight],onSelectEvent:(...args:unknown[])=>{selection=args}}
   await render(week.WeekTimeGrid,p)
   const cards=[...doc.querySelectorAll<TestElement>('[role=button]')].filter(el=>el.title.startsWith(ev.title))
-  assert.equal(cards.length,2);assert.match(cards[1].textContent,/00:00 ~ 24:00/);assert.match(cards[1].title,/이날 \+60 이슬/)
+  assert.equal(cards.length,2);assert.match(cards[1].textContent,/00:00 ~ 24:00/);assert.match(cards[1].title,/이날 \+60 점/)
   await act(async()=>cards[1].click());assert.equal(selection[0],endAtMidnight);assert.equal(selection[1],props.selectedDate)
   await render(mobile.MobileDayView,p)
   const card=doc.querySelector<TestElement>('[role=button]')!;assert.equal(card.style.top,'0px');assert.equal(card.style.height,'1438px');assert.match(card.textContent,/00:00 ~ 24:00/)
@@ -108,6 +108,16 @@ test('팀 읽기 전용은 수정·삭제·휴식버퍼 없음, 종료 미정은
   const p={...props,dayEvents:[ev],daySummary:utils.calculateDaySpoons([ev],props.selectedDate,10),rightPanelOpen:true,event:ev,onToggleRightPanel:noop,onSelectEvent:noop,onAddRestBuffer:noop,onEditEvent:noop,onDeleteEvent:noop,pinnedMemo:'',onSavePinnedMemo:noop}
   await render(inspector.InspectorDrawer,{...p,readOnly:true});assert.equal(doc.querySelector('button[aria-label="일정 수정"],button[aria-label="일정 삭제"]'),null);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
   await render(inspector.InspectorDrawer,{...p,event:{...ev,sourceEndTime:null,endDate:null}});assert.ok(doc.querySelector('button[aria-label="일정 수정"]'));assert.match(doc.body.textContent,/종료 미정/);assert.doesNotMatch(doc.body.textContent,/휴식 버퍼 추가/)
+})
+
+test('팀 상세 오른쪽 레일의 일정 아이콘은 같은 아이콘을 팀원 색으로 표시한다', async () => {
+  const teamEv = { ...ev, members: ['K'] }
+  const p = { ...props, dayEvents: [teamEv], daySummary: utils.calculateDaySpoons([teamEv], props.selectedDate, 10), rightPanelOpen: true, event: null, onToggleRightPanel: noop, onSelectEvent: noop, onAddRestBuffer: noop, onEditEvent: noop, onDeleteEvent: noop, pinnedMemo: '', onSavePinnedMemo: noop }
+  await render(inspector.InspectorDrawer, { ...p, readOnly: true })
+  const button = doc.querySelector<TestElement>('button[aria-label="여행ABC 상세 보기"]')!
+  const icon = button.querySelector<TestElement>('span')!
+  assert.equal(icon.textContent, 'work')
+  assert.match(icon.className, /bg-amber-label/)
 })
 
 test('현재 달 모드는 서버와 합치지 않고 날짜·메모·라벨·색으로 원본 한 건을 찾는다',async(t)=>{
@@ -259,6 +269,21 @@ test('개인 월간 8건: PC 3건과 +5, 모바일 1건과 +7, 복원 날짜와 
   } finally {
     await act(async () => win.happyDOM.setInnerWidth(width))
   }
+})
+
+test('월간 칩과 기간 막대의 오른쪽 팀원 표시를 사용자 색으로 구분한다', async () => {
+  const single = { ...ev, id: 'member-single', date: props.selectedDate, endDate: props.selectedDate, startTime: '10:00', endTime: '11:00', members: ['M'] }
+  await render(month.MonthView, { ...props, events: [single] })
+  const badge = doc.querySelector<TestElement>('.month-single button > span:last-child')!
+  assert.equal(badge.textContent, '민')
+  assert.match(badge.className, /rounded-full/)
+  assert.match(badge.className, /bg-light-primary-container/)
+  const band = { ...single, id: 'member-band', endDate: '2026-12-13', isAllDay: true }
+  await render(month.MonthView, { ...props, events: [band] })
+  const bandBadge = doc.querySelector<TestElement>('.calendar-band-member')!
+  assert.equal(bandBadge.textContent, '민')
+  assert.match(bandBadge.className, /rounded-full/)
+  assert.match(bandBadge.className, /bg-light-primary-container/)
 })
 
 test('팀 월간은 기간 일정도 팀원별로 세고 선택한 팀원만 상세로 연결한다', async () => {

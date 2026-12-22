@@ -195,9 +195,10 @@ public class CalendarService {
                 String sourceKey = "schedule:" + id;
                 alreadyRewarded = spoonService.hasEntry(userId, sourceKey);
                 if (!alreadyRewarded) {
-                    granted = spoonService.earn(userId, schedule.getSpoonReward(), sourceKey).getAmount();
+                    granted = spoonService.recordActivity(userId, schedule.getSpoonReward(), sourceKey);
                 }
             }
+            if (completed && granted == 0) spoonService.checkIn(userId);
         }
         return new CompletionResponse(ScheduleResponse.from(schedule), granted, alreadyRewarded,
                 spoonService.status(userId));
@@ -363,6 +364,7 @@ public class CalendarService {
         }
         Schedule saved = scheduleRepository.save(fresh);
         if (recordActivity) {
+            spoonService.recordFirst(userId, SpoonService.First.EVENT);
             activity.record(userId, ActivityCategory.SCHEDULE, ActivityAction.CREATED, saved.getId(),
                     scheduleSummary("추가했어요", saved));
         }

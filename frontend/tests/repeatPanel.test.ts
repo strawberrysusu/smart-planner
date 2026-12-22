@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, beforeEach, afterEach, after } from 'node:test'
 import { act, createElement } from 'react'
-import { Window, type HTMLButtonElement, type HTMLSelectElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLInputElement, type HTMLSelectElement } from 'happy-dom'
 import { createServer } from 'vite'
 
 const win = new Window({url:'http://localhost/'})
@@ -38,6 +38,31 @@ test('원본 설정은 종료일이 필요하고 매주는 요일 선택을 표�
   const freq=doc.querySelector<HTMLSelectElement>('select')!
   await act(async()=>{freq.value='WEEKLY';freq.dispatchEvent(new win.Event('change',{bubbles:true}))})
   assert.equal(doc.querySelectorAll('input[type=checkbox]').length,7);assert.ok(btn('반복 적용').disabled)
+})
+test('원본 반복 도구에서 간격·매월 날짜·횟수와 직접 날짜를 설정한다',async()=>{
+  await render(12)
+  const field=(text:string)=>[...doc.querySelectorAll('label')].find(l=>l.textContent?.startsWith(text))!.querySelector<HTMLInputElement|HTMLSelectElement>('input,select')!
+  const setSelect=async(el:HTMLSelectElement,value:string)=>act(async()=>{el.value=value;el.dispatchEvent(new win.Event('change',{bubbles:true}))})
+  await setSelect(field('주기 ') as HTMLSelectElement,'MONTHLY')
+  await setSelect(field('반복 종료 ') as HTMLSelectElement,'COUNT')
+  const setInput=async(el:HTMLInputElement,value:string)=>act(async()=>{
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value')!.set!.call(el,value)
+    el.dispatchEvent(new win.Event('input',{bubbles:true}));el.dispatchEvent(new win.Event('change',{bubbles:true}))
+  })
+  await setInput(field('반복 간격 ') as HTMLInputElement,'2')
+  await setInput(field('반복 횟수 (원본 포함) ') as HTMLInputElement,'4')
+  await setSelect(field('매월 날짜 ') as HTMLSelectElement,'15')
+  await click('반복 적용')
+  const created=calls.find(call=>call.method==='POST')!
+  assert.deepEqual(created.body,{version:'v',frequency:'MONTHLY',weekdays:[],interval:2,monthDay:15,count:4,requestId:created.body?.requestId})
+
+  await render(null);await render(13)
+  await setSelect(field('주기 ') as HTMLSelectElement,'CUSTOM')
+  await setInput(field('추가할 날짜 ') as HTMLInputElement,'2032-02-10')
+  await click('날짜 추가')
+  await click('반복 적용')
+  const custom=calls.filter(call=>call.method==='POST').at(-1)!
+  assert.deepEqual(custom.body,{version:'v',frequency:'CUSTOM',weekdays:[],dates:['2032-02-10'],requestId:custom.body?.requestId})
 })
 test('이번부터 삭제는 대상 건수와 재확인 뒤 선택한 ID로 한 번만 보낸다',async()=>{
   grouped=true; await render(27);const select=doc.querySelector<HTMLSelectElement>('select')!

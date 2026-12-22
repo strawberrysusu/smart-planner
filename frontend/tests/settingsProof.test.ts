@@ -9,14 +9,16 @@ afterEach(() => {
   setCurrentUserId(null)
 })
 
-test('계정 설정, 라벨 관리, Google 연결 변경에만 증명을 전달한다', () => {
+test('계정 설정과 Google 연결 변경에만 증명을 전달한다', () => {
   saveSettingsProof('test', 600000)
-  for (const path of ['/api/settings', '/api/settings/nickname', '/api/labels/7?dayCount=2', '/api/auth/google/link',
+  for (const path of ['/api/settings', '/api/settings/nickname', '/api/auth/google/link',
     '/api/auth/google/link/confirm', '/api/auth/google/pair', '/api/auth/google/unpair']) {
     assert.equal(settingsHeader(path, 'POST'), 'test')
   }
-  for (const path of ['/api/calendar', '/api/day-labels/2027-01-01', '/api/reauth', '/api/auth/google/login',
-    '/api/settings-other', 'https://example.invalid/api/settings']) assert.equal(settingsHeader(path, 'POST'), undefined)
+  for (const path of ['/api/calendar', '/api/day-labels/2027-01-01', '/api/labels', '/api/labels/7?dayCount=2',
+    '/api/reauth', '/api/auth/google/login', '/api/settings-other', 'https://example.invalid/api/settings']) {
+    assert.equal(settingsHeader(path, 'POST'), undefined, path)
+  }
   assert.equal(settingsHeader('/api/auth/google/pair', 'GET'), undefined)
 })
 

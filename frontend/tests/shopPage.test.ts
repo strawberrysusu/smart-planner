@@ -20,10 +20,16 @@ after(async () => {
   await win.happyDOM.close()
 })
 
+const growth: Shop['spoons']['growth'] = {
+  achievements: [], dailySprouts: 450, achievementSprouts: 0,
+  activity: 10, target: 10, pendingTarget: null, activatesOn: null, mode: 'STEADY', pendingMode: null, checkedIn: false,
+  projectedSprouts: 100, sprouts: 450, hydration: 70, balancedDays: 3, streak: 2, weekDays: 3, monthDays: 3,
+}
+const basic = { locked: false, requiredStage: 'EARLY' as const }
 const shop = (balance: number, water: number): Shop => ({
-  spoons: { balance, earnedThisWeek: 20, weeklyLimit: 50, earnedThisMonth: 20, monthlyLimit: 200 },
-  products: [{ item: 'WATER', price: 12, owned: water, complete: false }, { item: 'NUTRIENT', price: 20, owned: 0, complete: false },
-    { item: 'RIBBON', price: 30, owned: 0, complete: true }],
+  spoons: { balance, marketUnlocked: true, enrolled: true, growth },
+  products: [{ ...basic, item: 'FLOWER_SEED', price: 12, owned: water, complete: false }, { locked: true, requiredStage: 'MIDDLE', item: 'NUTRIENT', price: 20, owned: 0, complete: false },
+    { ...basic, item: 'RIBBON', price: 30, owned: 0, complete: true }],
 })
 
 const view = (accessories: KokedamaView['accessories']): KokedamaView => ({
@@ -61,7 +67,7 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   await pick('영양제')
   assert.equal(buy().textContent, '20이슬에 사기')
   assert.equal(buy().disabled, true)
-  assert.match(doc.body.textContent, /1개 모자라요/)
+  assert.match(doc.body.textContent, /학생 단계에서 열려요./)
   const storage = () => act(async () => doc.querySelector<HTMLButtonElement>('.shop-storage-button')!.click())
   assert.equal(doc.querySelector('[aria-labelledby=shop-owned-title]'), null, '보관함은 아이콘을 눌러야 열린다')
   await storage()
@@ -70,16 +76,16 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
 
   const tab = (name: string) => act(async () => [...doc.querySelectorAll<HTMLButtonElement>('.shop-tabs button')].find(b => b.textContent === name)!.click())
   const cards = () => [...doc.querySelectorAll('.shop-card')].map(card => card.getAttribute('data-item'))
-  assert.deepEqual(cards(), ['WATER', 'NUTRIENT', 'RIBBON'], '처음에는 모두 보인다')
+  assert.deepEqual(cards(), ['FLOWER_SEED', 'NUTRIENT', 'RIBBON'], '처음에는 모두 보인다')
   await tab('장식')
   assert.deepEqual(cards(), ['RIBBON'])
   assert.equal(doc.querySelector('.shop-tabs [aria-pressed=true]')!.textContent, '장식')
   await tab('돌보기')
-  assert.deepEqual(cards(), ['WATER', 'NUTRIENT'])
+  assert.deepEqual(cards(), ['FLOWER_SEED', 'NUTRIENT'])
   const spoonHelp = doc.querySelector('button[aria-label="이슬 설명"]')!
   assert.match(doc.getElementById(spoonHelp.getAttribute('aria-controls')!)!.textContent, /매월 1일에 사라져요/, '스푼 설명은 ? 안에 들어 있다')
-  await pick('물')
-  assert.equal(doc.querySelectorAll('.shop-stage svg[role=img]').length, 3, '물을 고르면 자라는 세 모습을 예시로 보여 준다')
+  await pick('랜덤 꽃씨')
+  assert.equal(doc.querySelector('[data-item=WATER]'), null)
   await act(async () => buy().click())
   await tab('전체')
   assert.equal(doc.querySelector('.ask'), null, '책갈피를 바꾸면 묻던 것을 접는다')
@@ -98,7 +104,7 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   assert.deepEqual(sent[0], sent[1])
   assert.equal(doc.querySelector('[role=alert]'), null)
   await storage()
-  assert.match(doc.querySelector('[aria-labelledby=shop-owned-title]')!.textContent, /물1개/)
+  assert.match(doc.querySelector('[aria-labelledby=shop-owned-title]')!.textContent, /랜덤 꽃씨1개/)
   assert.deepEqual(balances, [7])
   assert.equal(buy().disabled, true)
 
@@ -157,8 +163,8 @@ test('고른 물건을 내 이끼풀에 입혀 보고, 옆 장식이 꽉 차 있
 test('테스트용 무한 이슬이면 잔액 없이도 상점 물건을 사고 ∞로 보여 준다', async t => {
   const sent: unknown[] = []
   const unlimitedShop = (owned = 0): Shop => ({
-    spoons: { balance: 0, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 0, monthlyLimit: 200, unlimited: true },
-    products: [{ item: 'WATER', price: 50, owned, complete: false }],
+    spoons: { balance: 0, marketUnlocked: true, enrolled: true, growth, unlimited: true },
+    products: [{ ...basic, item: 'FLOWER_SEED', price: 50, owned, complete: false }],
   })
   t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     if (init.method === 'POST') {
@@ -173,7 +179,7 @@ test('테스트용 무한 이슬이면 잔액 없이도 상점 물건을 사고 
   })))
   assert.match(doc.querySelector('.shop-balance')!.textContent!, /∞/)
   assert.doesNotMatch(doc.body.textContent!, /모자라요/)
-  await act(async () => doc.querySelector<HTMLButtonElement>('[data-item=WATER] .shop-photo')!.click())
+  await act(async () => doc.querySelector<HTMLButtonElement>('[data-item=FLOWER_SEED] .shop-photo')!.click())
   const buy = doc.querySelector<HTMLButtonElement>('.shop-buy')!
   assert.equal(buy.disabled, false)
   assert.equal(buy.textContent, '50이슬에 사기')
