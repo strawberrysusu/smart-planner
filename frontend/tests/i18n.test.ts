@@ -124,7 +124,7 @@ test("한국어 '이끼풀'은 일본어에서 'こけだま'로 나오고, 상�
 test('서버 안내는 어느 것도 한국어가 섞이지 않고 끝까지 번역된다', () => {
   const numbers = new Set<string>()
   const waits = ['로그인 시도가 너무 많습니다.', 'Google 인증 시도가 너무 많습니다.', '내보내기 요청이 너무 많습니다.',
-    '가져오기 요청이 너무 많습니다.', '지금 비밀번호를 너무 여러 번 틀렸습니다.', '초대 코드를 너무 여러 번 틀렸습니다.']
+    '가져오기 요청이 너무 많습니다.', '현재 비밀번호를 너무 여러 번 틀렸습니다.', '초대 코드를 너무 여러 번 틀렸습니다.']
   const messages = Object.keys(SERVER).flatMap(key => {
     const whole = key.startsWith('{0} {1}분 뒤에') ? waits : ['Sample']
     return whole.map(first => key.replace(/\{(\d+)\}(?=(.?))/gs, (_, index: string, next: string) => {

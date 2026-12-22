@@ -89,7 +89,7 @@ public class SettingsController {
     public ResponseEntity<?> password(@RequestBody PasswordRequest request, HttpServletRequest httpRequest,
             HttpServletResponse response) {
         if (request == null || request.currentPassword() == null || request.currentPassword().isEmpty()) {
-            return message(HttpStatus.BAD_REQUEST, "지금 비밀번호를 입력해 주세요.");
+            return message(HttpStatus.BAD_REQUEST, "현재 비밀번호를 입력해 주세요.");
         }
         String error = SignupValidator.passwordError(request.newPassword());
         if (error != null) {
@@ -100,7 +100,7 @@ public class SettingsController {
         String key = String.valueOf(userId);
         Duration wait = passwordChecks.checkAndCount(key);
         if (wait != null) {
-            return TooManyAttempts.answer(wait, "지금 비밀번호를 너무 여러 번 틀렸습니다.");
+            return TooManyAttempts.answer(wait, "현재 비밀번호를 너무 여러 번 틀렸습니다.");
         }
         HttpSession session = actor.session();
         boolean remembered = actor.deviceHash() != null;
@@ -135,7 +135,7 @@ public class SettingsController {
         }
         if (result.outcome() == PasswordChange.SESSION_ENDED) return ResponseEntity.status(401).build();
         if (result.outcome() == PasswordChange.WRONG_PASSWORD) {
-            return message(HttpStatus.BAD_REQUEST, "지금 비밀번호가 맞지 않습니다.");
+            return message(HttpStatus.BAD_REQUEST, "현재 비밀번호가 맞지 않습니다.");
         }
         passwordChecks.forget(key);
         if (result.outcome() == PasswordChange.CHANGED_ELSEWHERE) {
