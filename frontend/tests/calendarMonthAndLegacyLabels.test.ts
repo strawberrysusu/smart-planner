@@ -97,6 +97,35 @@ test('구형 기타 회차는 편집 시에도 날짜와 동일한 키를 쓰고
   assert.deepEqual(event.occurrenceLabel, { ...legacy.occurrenceLabel, labelId: -1 })
   assert.equal(legacy.occurrenceLabel.labelId, 42)
 })
+test('일정 도구는 복원 확인 창을 별도로 닫고 도구를 닫으면 열기 버튼으로 돌아간다', async () => {
+  const { CalendarTools } = await vite.ssrLoadModule('/src/review/CalendarTools.tsx')
+  const { confirmDialog } = await vite.ssrLoadModule('/src/ui/confirmDialog.ts')
+  const planner = doc.createElement('div')
+  doc.body.appendChild(planner)
+  planner.className = 'planner-viewport'
+  const anchor = planner.appendChild(doc.createElement('button'))
+  let closes = 0
+  globalThis.fetch = async () => Response.json([])
+  await act(async () => root.render(createElement(CalendarTools, {
+    initialId: null, schedules: [], anchorRef: { current: anchor }, onChanged() {}, onClose() { closes++ },
+  })))
+  const panel = doc.querySelector<HTMLElement>('.calendar-tools[aria-modal="true"]')!
+  assert.ok(panel)
+  assert.equal(planner.inert, true)
+  assert.equal(panel.querySelectorAll('nav button').length, 6)
+  const pending = confirmDialog('복원할까요?')
+  const cancel = doc.querySelector<HTMLElement>('.planner-confirm-cancel')!
+  cancel.dispatchEvent(new win.PointerEvent('pointerdown', { bubbles: true }))
+  cancel.click()
+  assert.equal(await pending, false)
+  assert.equal(closes, 0)
+  panel.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  assert.equal(closes, 1)
+  await act(async () => root.render(null))
+  assert.equal(planner.inert, false)
+  assert.equal(doc.activeElement, anchor)
+})
+
 test('휴지통 복원 후 다른 날짜 라벨에 묻히지 않고 구형·신형 회차를 기타 필터 한 개로 숨기고 다시 표시한다', async () => {
   win.history.replaceState(null, '', `/calendar?month=2026-12&selected=${date}`)
   let restored = false

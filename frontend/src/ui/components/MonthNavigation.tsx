@@ -34,7 +34,7 @@ export function MonthNavigation({
         {preview ? tr('오늘') : tr('Today')}
       </button>
 
-      <div className={`${preview ? 'flex' : 'hidden md:flex'} items-center gap-0.5 lg:gap-gutter-xs`}>
+      <div className={`month-nav-arrows ${preview ? 'flex' : 'hidden md:flex'} items-center gap-0.5 lg:gap-gutter-xs`}>
         <button
           type="button"
           onClick={onPrev}

@@ -1173,7 +1173,7 @@ test('Google Calendar requests consent on click and imports only after a verifie
   await connect()
   await act(async () => prompts[3].callback({ access_token: 'fixture', scope }))
   assert.equal(reads, 1)
-  assert.deepEqual(requests.map(r => r.path), [configPath])
+  assert.equal(requests.length, 0)
   await act(async () => (doc.querySelectorAll('input[type=checkbox]')[1] as TestElement).click())
   await click(/가져오기|Import|取り込む/)
   assert.equal(requests.at(-1)?.method, 'POST')

@@ -56,10 +56,12 @@ async function preview(count: number, reply?: (n: number) => Response | Promise<
   const posts: RequestInit[] = []
   const changes: number[] = []
   const reads: URLSearchParams[] = []
+  let requestedClientId = ''
   let requestedScope = ''
   let consent: { access_token?: string; error?: string } = { access_token: grant }
   const oauth2 = {
-    initTokenClient(config: { scope: string; callback: (value: typeof consent) => void }) {
+    initTokenClient(config: { client_id: string; scope: string; callback: (value: typeof consent) => void }) {
+      requestedClientId = config.client_id
       requestedScope = config.scope
       return { requestAccessToken: () => config.callback(consent) }
     },
@@ -67,7 +69,6 @@ async function preview(count: number, reply?: (n: number) => Response | Promise<
   }
   Object.assign(win, { google: { accounts: { id: { initialize() {}, renderButton() {} }, oauth2 } } })
   globalThis.fetch = async (path, init) => {
-    if (path === '/api/auth/google/config') return Response.json({ enabled: true, clientId: 'test-client' })
     if (String(path).startsWith('https://www.googleapis.com/calendar/v3/calendars/primary/events?')) {
       reads.push(new URL(String(path)).searchParams)
       return Response.json({ items })
@@ -82,6 +83,7 @@ async function preview(count: number, reply?: (n: number) => Response | Promise<
   await changeMonth(0, '2098-12')
   await changeMonth(1, '2099-01')
   await click(button('Google 캘린더 연결 및 미리보기'))
+  assert.equal(requestedClientId, '499148431913-pn0mjkm5balbe8ddea2s5e8jgbtdv0lj.apps.googleusercontent.com')
   assert.equal(requestedScope, scope)
   assert.equal(reads[0].get('timeMin'), '2098-12-01T00:00:00+09:00')
   assert.equal(reads[0].get('timeMax'), '2099-02-01T00:00:00+09:00')

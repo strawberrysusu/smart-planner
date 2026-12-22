@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, getCurrentUserId, googleConfig } from '../api'
+import { api, getCurrentUserId } from '../api'
 import { todayKey } from '../dates'
 import { loadGoogleIdentity } from '../googleIdentity'
 import { tr } from '../i18n'
@@ -8,6 +8,7 @@ import { googleImportBatches } from './googleImportBatches'
 import { swatches } from '../labelColors'
 import { remindText } from '../reminders'
 
+const calendarClientId = '499148431913-pn0mjkm5balbe8ddea2s5e8jgbtdv0lj.apps.googleusercontent.com'
 const scope = 'https://www.googleapis.com/auth/calendar.events.owned.readonly'
 type Grant = { access_token?: string; error?: string }
 type OAuth = {
@@ -78,11 +79,8 @@ export function GoogleImport({ onChanged }: { onChanged: () => void }) {
     let active = true
     async function prepare() {
       try {
-        const config = await googleConfig()
-        if (!active) return
-        if (!config.ok || !config.data?.enabled || !config.data.clientId) throw Error()
         await loadGoogleIdentity()
-        if (active) setClientId(config.data.clientId)
+        if (active) setClientId(calendarClientId)
       } catch {
         if (active) setClientId('')
       }

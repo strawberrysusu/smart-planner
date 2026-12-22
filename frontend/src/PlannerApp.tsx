@@ -311,7 +311,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const handleShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return
-    if (featurePanel || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
+    if (featurePanel || toolsOpen || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault()
       toggleSearch()
