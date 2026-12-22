@@ -65,6 +65,22 @@ public class Task {
     @Column(name = "due_date")
     private LocalDate dueDate;
 
+    @Column(name = "due_time", length = 5)
+    private String dueTime;
+
+    @Column(name = "starred_at")
+    private Long starredAt;
+
+    public String getDueTime() { return dueTime; }
+
+    public Long getStarredAt() { return starredAt; }
+
+    void setDueTime(String time) {
+        // 이전 클라이언트는 시간을 보내지 않는다. 빈 문자열로만 시간을 해제한다.
+        if (dueDate == null || "".equals(time)) dueTime = null;
+        else if (time != null) dueTime = time;
+    }
+
     @Column(nullable = false, length = 20)
     private String layer;
 
@@ -106,6 +122,7 @@ public class Task {
         this.layer = layer;
         this.spoons = spoons;
         this.completed = completed;
+        this.starredAt = starred ? System.currentTimeMillis() : null;
         this.starred = starred;
         this.createdAt = createdAt;
         this.subtasks = subtasks;
@@ -149,6 +166,7 @@ public class Task {
         this.layer = layer;
         this.spoons = spoons;
         this.completed = completed;
+        if (this.starred != starred) starredAt = starred ? System.currentTimeMillis() : null;
         this.starred = starred;
         this.subtasks = subtasks;
         this.archivedAt = archivedAt;

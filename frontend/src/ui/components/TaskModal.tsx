@@ -1,3 +1,6 @@
+import { useCreatePopup } from './useCreatePopup';
+import { CreateTabs, type CreateOptions } from './CreatePopup';
+import { TimeSelect } from './TimeSelect';
 import React, { useRef, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
 import { LAYER_CONFIGS } from '../data/seedEvents';
@@ -6,7 +9,7 @@ import { tr } from '../../i18n';
 import { useEditorGuard } from '../../useEditorGuard';
 import { useNetworkStatus } from '../../useNetworkStatus';
 
-interface TaskModalProps {
+interface TaskModalProps extends CreateOptions {
   isOpen: boolean;
   initialTask: TaskItem | null;
   taskLists: TaskList[];
@@ -25,7 +28,7 @@ export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, ...props }) => {
 };
 
 const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
-  initialTask,
+  initialTask, anchorDate, anchorHour, switchKind,
   taskLists,
   defaultListId,
   defaultDate,
@@ -35,6 +38,9 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   onDelete,
   hideDDay = false,
 }) => {
+  const anchored = Boolean(anchorDate);
+  const popup = useCreatePopup(anchorDate, anchorHour);
+  const [dueTime, setDueTime] = useState(initialTask?.dueTime ?? '');
   const [title, setTitle] = useState(initialTask?.title ?? defaultTitle);
   const [listId, setListId] = useState(initialTask?.listId ?? (defaultListId || taskLists[0]?.id || 'list-focus'));
   const [notes, setNotes] = useState(initialTask?.notes ?? '');
@@ -51,10 +57,11 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   const pendingEnter = useRef(false);
 
   const draft = JSON.stringify({
-    title, listId, notes, dueDate: hasDueDate ? dueDate : null, layer, spoons, starred, subtasks, newSubtaskTitle,
+    listId, notes, dueTime: hasDueDate && dueTime, dueDate: hasDueDate ? dueDate : null, layer, spoons, starred, subtasks, newSubtaskTitle,
   });
   const [original] = useState(draft);
-  const dismiss = useEditorGuard(draft !== original, onClose);
+  const titleChanged = title !== (initialTask?.title ?? defaultTitle) || Boolean(switchKind && defaultTitle);
+  const dismiss = useEditorGuard(titleChanged || draft !== original, onClose);
 
   const handleAddSubtask = () => {
     const trimmed = newSubtaskTitle.trim();
@@ -86,6 +93,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
         listId,
         title: trimmed,
         notes: notes.trim(),
+        dueTime: hasDueDate && dueDate && dueTime ? dueTime : undefined,
         dueDate: hasDueDate ? dueDate : undefined,
         layer,
         spoons: Number(spoons),
@@ -107,17 +115,18 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           dismiss();
         }
       }}
-      className="fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-center justify-center p-4 animate-backdrop-enter"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${anchored ? '' : 'bg-light-on-surface/40 dark:bg-black/60 animate-backdrop-enter'}`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        ref={popup}
         role="dialog"
         aria-modal="true"
         aria-label={initialTask ? tr('할 일 수정') : tr('새 할 일')}
-        className="w-full max-w-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto animate-modal-enter"
+        className="create-popup w-full max-w-md rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto animate-modal-enter"
       >
         <div className="flex items-center justify-between">
-          <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+          <h2 className="font-headline text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
             {initialTask ? tr('할 일 수정') : tr('새 할 일')}
           </h2>
           <div className="flex items-center gap-1">
@@ -152,7 +161,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
         <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
           {offlineError && <p role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{offlineError}</p>}
           <div className="flex flex-col gap-1.5">
-            <label htmlFor="task-title" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+            <label htmlFor="task-title" className="sr-only font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
               {tr('할 일 제목')}
             </label>
             <div className="flex items-center gap-2">
@@ -187,7 +196,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <CreateTabs task confirmSwitch={draft !== original} switchKind={switchKind} title={title} date={dueDate} />
+          <div className="create-dates grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="task-list" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('목록')}
@@ -249,6 +259,13 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             </div>
           </div>
 
+          {hasDueDate && dueDate && <label className="flex items-center gap-3 text-sm">
+            <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
+            <span className="shrink-0">{tr('마감 시각')}</span>
+            <TimeSelect label={tr('마감 시각')} value={dueTime} onChange={setDueTime} empty={tr('하루 종일')} />
+          </label>}
+          <details open={Boolean(initialTask?.subtasks.length)}>
+            <summary>{tr('에너지 및 세부 단계')}</summary>
           <div className="grid grid-cols-3 gap-2 items-end">
             <div className="col-span-2 flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
@@ -374,6 +391,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             </div>
           </div>
 
+          </details>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="task-notes" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
               {tr('메모')}
@@ -388,7 +406,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             />
           </div>
 
-          <div className="flex items-center justify-end gap-2 pt-2">
+          <div className="create-actions flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
               onClick={dismiss}

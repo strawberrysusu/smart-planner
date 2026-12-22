@@ -94,7 +94,7 @@ public class AccountExportService {
             taskViews.add(new TaskView(task.getClientKey(), task.getListKey(), task.getTitle(),
                     task.getNotes(), task.getDueDate() == null ? null : task.getDueDate().toString(),
                     task.getLayer(), task.getSpoons(), task.isCompleted(), task.isStarred(), subtasks(task.getSubtasks()),
-                    task.getCreatedAt(), task.getArchivedAt(), task.getArchiveReason(), task.getRevision()));
+                    task.getCreatedAt(), task.getArchivedAt(), task.getArchiveReason(), task.getRevision(), task.getDueTime(), task.getStarredAt()));
         }
         List<GoalView> goalViews = new ArrayList<>();
         for (Goal goal : goals.findByUserIdOrderByIdAsc(userId)) {
@@ -158,10 +158,11 @@ public class AccountExportService {
                     taskRows.add(List.of(value(task.id()), value(task.listId()), value(task.title()), value(task.notes()),
                             value(task.dueDate()), value(task.layer()), value(task.spoons()), value(task.completed()),
                             value(task.starred()), jsonText(task.subtasks()), value(task.createdAt()),
-                            value(task.archivedAt()), value(task.archiveReason()), value(task.revision())));
+                            value(task.archivedAt()), value(task.archiveReason()), value(task.revision()),
+                            value(task.dueTime()), value(task.starredAt())));
                 }
                 csv(zip, "tasks.csv", List.of("id", "listId", "title", "notes", "dueDate", "layer", "spoons",
-                                "completed", "starred", "subtasks", "createdAt", "archivedAt", "archiveReason", "revision"),
+                                "completed", "starred", "subtasks", "createdAt", "archivedAt", "archiveReason", "revision", "dueTime", "starredAt"),
                         taskRows);
                 List<List<Object>> goalRows = new ArrayList<>();
                 for (GoalView goal : data.goals()) {

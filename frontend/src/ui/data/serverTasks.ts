@@ -14,6 +14,8 @@ export type ServerTask = {
   title: string
   notes: string
   dueDate: string | null
+  dueTime?: string | null
+  starredAt?: number | null
   layer: string
   spoons: number
   completed: boolean
@@ -61,6 +63,8 @@ export function toTaskItem(task: ServerTask): TaskItem {
     title: task.title,
     notes: task.notes ?? '',
     dueDate: task.dueDate ?? undefined,
+    ...(task.dueTime && { dueTime: task.dueTime }),
+    ...(task.starredAt && { starredAt: task.starredAt }),
     layer: layerOf(task.layer),
     spoons: task.spoons,
     completed: task.completed,
@@ -88,6 +92,7 @@ export function toTaskPayload(task: TaskItem) {
     title: task.title,
     notes: task.notes,
     dueDate: task.dueDate ?? null,
+    ...(task.dueDate && { dueTime: task.dueTime ?? '' }),
     layer: task.layer,
     spoons: task.spoons,
     completed: task.completed,

@@ -27,6 +27,7 @@ interface MonthViewProps {
   selectedEventId: string | null;
   onSelectEvent: (event: CalendarEvent, iso: string) => void;
   onOpenEventMenu?: OpenEventMenu;
+  createOnClick?: boolean;
   onCreateOnDate: (iso: string) => void;
   teamMembers?: MemberConfig[];
   onOpenScheduleForDate?: (iso: string) => void;
@@ -47,6 +48,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   selectedEventId,
   onSelectEvent,
   onOpenEventMenu,
+  createOnClick,
   onCreateOnDate,
   onOpenScheduleForDate,
   teamMembers,
@@ -142,8 +144,11 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 <div
                   key={cell.iso}
                   data-restore-date={teamMembers ? undefined : cell.iso}
-                  onClick={() => onSelectDate(cell.iso)}
-                  onDoubleClick={() => onCreateOnDate(cell.iso)}
+                  onClick={() => {
+                    onSelectDate(cell.iso);
+                    if (createOnClick) onCreateOnDate(cell.iso);
+                  }}
+                  onDoubleClick={teamMembers || createOnClick ? undefined : () => onCreateOnDate(cell.iso)}
                   style={{ gridColumn: idx + 1 }}
                   className={`month-cell border-b border-r border-light-outline-variant/70 dark:border-dark-outline-variant/70 cursor-pointer transition-colors ${
                     (idx + 1) % 7 === 0 ? 'border-r-0' : ''

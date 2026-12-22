@@ -1,7 +1,10 @@
+import { useCreatePopup } from './useCreatePopup';
+import { CreateTabs, type CreateOptions } from './CreatePopup';
+import { TimeSelect } from './TimeSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calendar';
 import { estimateSpoons, labelTheme } from '../data/calendarConfig';
-import { minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
+import { timeToMinutes, minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
 import BatchDates, { type BatchSelection } from '../../BatchDates';
 import { newRequestId } from '../../requestIds';
 import { registerBatch } from '../../batchRegistration';
@@ -18,7 +21,7 @@ import { OtherLabelEditor, type CreateLabel } from './OtherLabelEditor';
 import { tr, weekdayLabel } from '../../i18n';
 import { useNetworkStatus } from '../../useNetworkStatus';
 
-interface EventModalProps {
+interface EventModalProps extends CreateOptions {
   isOpen: boolean;
   isRecurring?: boolean;
   initialEvent: CalendarEvent | null;
@@ -52,10 +55,10 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
   return {
     title: ev?.title ?? defaultTitle,
     date,
-    endDate: ev?.endDate ?? (legacyNight ? addDays(date, 1) : date),
+    endDate: ev?.endDate ?? (legacyNight || (!ev && defaultStartHour === 23 && date < maxDate) ? addDays(date, 1) : date),
     isAllDay: Boolean(ev?.isAllDay),
     startTime: ev && !ev.isAllDay ? ev.startTime : String(defaultStartHour).padStart(2, '0') + ':00',
-    endTime: ev && !ev.isAllDay ? rawEnd ?? '' : minutesToTime(defaultStartHour * 60 + 60),
+    endTime: ev && !ev.isAllDay ? rawEnd ?? '' : defaultStartHour === 23 ? (date < maxDate ? '00:00' : '') : minutesToTime(defaultStartHour * 60 + 60),
     calendarId: copiedId ?? initialEvent?.occurrenceLabel?.labelId.toString()
       ?? dayLabels?.find(day => day.date === date)?.labelId.toString()
       ?? (initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none'),
@@ -91,6 +94,8 @@ function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): st
 
 function EventForm(props: EventModalProps) {
   const { initialEvent, duplicateFrom, categories, dayLabels, onClose, onSave } = props;
+  const anchored = Boolean(props.anchorDate);
+  const popup = useCreatePopup(props.anchorDate, props.anchorHour);
   const [original] = useState(() => initialFields(props));
   const { eventAutoComplete, timeZone } = useSettingsPreferences().preferences;
   const titleListId = React.useId();
@@ -99,6 +104,7 @@ function EventForm(props: EventModalProps) {
     const newest = [...props.personalSchedules].sort((a, b) => b.id - a.id);
     return [...new Set(newest.map(event => event.title.trim()).filter(Boolean))].slice(0, 10);
   }, [eventAutoComplete, props.personalSchedules]);
+  const [autoOvernight, setAutoOvernight] = useState(!initialEvent && !duplicateFrom && original.date !== original.endDate);
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
   const snapshot = fields.labelDropped ? null : initialEvent?.occurrenceLabel;
@@ -140,9 +146,22 @@ function EventForm(props: EventModalProps) {
     setSaveError('');
     if ('other' in patch && !patch.other) setOtherNudge(0);
   }
+  function changeStartTime(next: string) {
+    const duration = timeToMinutes(endTime) - timeToMinutes(startTime) + (autoOvernight ? 1440 : 0);
+    if (!endTime || (date !== endDate && !autoOvernight) || duration <= 0 || duration % 15 !== 0) {
+      change({ startTime: next });
+      return;
+    }
+    const end = timeToMinutes(next) + duration;
+    const overnight = end >= 1440 && !batching && Boolean(date) && date < maxDate;
+    setAutoOvernight(overnight);
+    change({ startTime: next, endTime: minutesToTime(end % 1440), endDate: overnight ? addDays(date, 1) : date });
+  }
   function changeStartDate(next: string) {
     if (next === date) return;
-    const dates = { date: next, ...(endDate === date ? { endDate: next } : {}) };
+    const dates = { date: next, ...(endDate === date || autoOvernight ? {
+      endDate: autoOvernight && next && next < maxDate ? addDays(next, 1) : next,
+    } : {}) };
     // 일정에 직접 지정한 라벨은 날짜를 바꿔도 유지한다.
     if (snapshot || fields.dayLabelPicked) {
       change(dates);
@@ -164,7 +183,9 @@ function EventForm(props: EventModalProps) {
       dayLabelPicked: false, other: null, labelDropped: Boolean(initialEvent?.occurrenceLabel),
     });
   }
-  const dirty = batching || Boolean(frequency) || (Object.keys(original) as (keyof Fields)[]).some(key => original[key] !== fields[key]);
+  const optionsChanged = batching || Boolean(frequency) || (Object.keys(original) as (keyof Fields)[])
+    .some(key => key !== 'title' && original[key] !== fields[key]);
+  const dirty = optionsChanged || title !== original.title || Boolean(props.switchKind && original.title);
   const dismiss = useEditorGuard(dirty, onClose, lock);
   const error = (batching && [...title.trim()].length > 50 ? tr('일정 제목은 50자 이하여야 합니다.') : '')
     || rangeError(fields) || preview.error || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
@@ -246,18 +267,19 @@ function EventForm(props: EventModalProps) {
     <div
       onClick={dismiss}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); dismiss(); } }}
-      className="fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-center justify-center p-4 animate-backdrop-enter"
+      className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${anchored ? '' : 'bg-light-on-surface/40 dark:bg-black/60 animate-backdrop-enter'}`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
+        ref={popup}
         role="dialog"
         aria-modal="true"
         aria-label={heading}
-        className="w-full max-w-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto animate-modal-enter"
+        className="create-popup w-full max-w-lg rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[90vh] overflow-y-auto animate-modal-enter"
       >
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
+            <h2 className="font-headline text-sm font-semibold text-light-on-surface dark:text-dark-on-surface">
               {heading}
             </h2>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -266,7 +288,7 @@ function EventForm(props: EventModalProps) {
                 : batching ? tr('선택한 날짜마다 같은 일정을 하나씩 등록해요. 날짜 라벨은 바뀌지 않아요.')
                 : duplicateFrom
                 ? tr('복사본은 기본적으로 나만 보기이며 메모 공유는 꺼져 있어요. 초대 정보는 복사되지 않아요.')
-                : tr('시작 날짜와 종료 날짜를 고르고, 필요한 경우 시간도 입력하세요.')}
+                : null}
             </p>
           </div>
           <button
@@ -284,11 +306,8 @@ function EventForm(props: EventModalProps) {
 
         <form onSubmit={handleSubmit} aria-busy={saving}>
           <fieldset disabled={saving} className="flex min-w-0 flex-col gap-gutter-md">
-            {canBatch && <BatchDates selected={date} labels={labels} busy={saving} value={batch}
-              onChange={next => { setBatch(next); setSaveError(''); }} />}
-            {!labelOnly && <>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="event-title" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+            {!labelOnly && <div className="flex flex-col gap-1.5">
+              <label htmlFor="event-title" className="sr-only font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('일정 제목')}
               </label>
               <input
@@ -308,8 +327,54 @@ function EventForm(props: EventModalProps) {
                   {recentTitles.map(value => <option key={value} value={value} />)}
                 </datalist>
               )}
+            </div>}
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              {!batching && <CreateTabs confirmSwitch={optionsChanged} switchKind={props.switchKind} title={title} date={date} />}
+              {canBatch && <BatchDates selected={date} labels={labels} busy={saving} value={batch}
+                onChange={next => { setBatch(next); setSaveError(''); }} />}
+            </div>
+            {!labelOnly && <>
+            {!batching && <div className="create-dates grid grid-cols-2 gap-gutter-sm">
+              <label className="flex flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('시작 날짜')}</span>
+                <input
+                  type="date"
+                  required min={minDate} max={maxDate}
+                  value={date}
+                  onChange={e => changeStartDate(e.target.value)}
+                  className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1.5">
+                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('종료 날짜')}</span>
+                <input type="date" required min={date || minDate} max={lastAllowed}
+                  value={endDate} onChange={(e) => { setAutoOvernight(false); change({ endDate: e.target.value }); }}
+                  className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
+                />
+              </label>
+            </div>}
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" role="switch" aria-label={tr('하루 종일')} aria-checked={isAllDay}
+                onClick={() => change({ isAllDay: !isAllDay })}
+                className="inline-flex items-center gap-1 text-sm rounded-lg p-2 aria-checked:bg-light-primary-soft dark:aria-checked:bg-dark-primary-soft">
+                <span className="material-symbols-outlined" aria-hidden="true">{isAllDay ? 'check_circle' : 'schedule'}</span>
+                {tr('하루 종일')}
+              </button>
+              {!isAllDay && <div className="flex flex-1 min-w-[14rem] items-center gap-1">
+                <TimeSelect label={tr('시작 시각')} value={startTime} onChange={changeStartTime} />
+                <span aria-hidden="true">–</span>
+                <TimeSelect label={tr('종료 시각')} value={endTime} onChange={endTime => { setAutoOvernight(false); change({ endTime }); }} empty={tr('종료 미정')} />
+              </div>}
             </div>
 
+            {error && <p role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{error}</p>}
+            {!error && !batching && <p className="sr-only font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+              {isAllDay ? tr('{0} · 종일', (date === endDate ? date : date + ' ~ ' + endDate))
+                : date + ' ' + startTime + (endTime ? ' ~ ' + (endDate === date ? '' : endDate + ' ') + endTime : '')}
+            </p>}
+
+            <details open={Boolean(other || otherNudge)}>
+              <summary>{tr('이 일정의 라벨')} · {selectedCategory?.label || tr('이 일정의 색상')}</summary>
             {!batching && <div className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('이 일정의 라벨')}
@@ -372,77 +437,8 @@ function EventForm(props: EventModalProps) {
               </select>
               <span id="event-color-hint" aria-hidden="true" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('색을 따로 고르면 이 일정은 라벨 대신 선택한 색으로 보여요.')}</span>
             </label>
-            {!batching && <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('시작 날짜')}</span>
-                <input
-                  type="date"
-                  required min={minDate} max={maxDate}
-                  value={date}
-                  onChange={e => changeStartDate(e.target.value)}
-                  className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
-                />
-              </label>
-              <label className="flex min-w-0 flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('종료 날짜')}</span>
-                <input type="date" required min={date || minDate} max={lastAllowed}
-                  value={endDate} onChange={(e) => change({ endDate: e.target.value })}
-                  className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
-                />
-              </label>
-            </div>}
-            <div>
-              <label className="flex flex-col gap-1.5">
-                <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('하루 종일')}</span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-label={tr('하루 종일')}
-                  aria-checked={isAllDay}
-                  onClick={() => change({ isAllDay: !isAllDay })}
-                  className={`h-[42px] rounded border px-3 flex items-center justify-between font-label text-label-sm transition-colors ${
-                    isAllDay
-                      ? 'bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink border-light-ink dark:border-dark-ink'
-                      : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface'
-                  }`}
-                >
-                  {isAllDay ? tr('하루 종일') : tr('시간 정하기')}
-                  <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                    {isAllDay ? 'check_circle' : 'schedule'}
-                  </span>
-                </button>
-              </label>
-            </div>
-
-            {!isAllDay && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
-                <label className="flex flex-col gap-1.5">
-                  <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('시작 시각')}</span>
-                  <input
-                    type="time" required
-                    value={startTime}
-                    onChange={(e) => change({ startTime: e.target.value })}
-                    className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5">
-                  <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('종료 시각')}</span>
-                  <input
-                    type="time" required={date !== endDate}
-                    value={endTime}
-                    onChange={(e) => change({ endTime: e.target.value })}
-                    className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
-                  />
-                </label>
-              </div>
-            )}
-
-            {error && <p role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{error}</p>}
-            {!error && !batching && <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {isAllDay ? tr('{0} · 종일', (date === endDate ? date : date + ' ~ ' + endDate))
-                : date + ' ' + startTime + (endTime ? ' ~ ' + (endDate === date ? '' : endDate + ' ') + endTime : '')}
-            </p>}
-
+            </details>
+            <div className={!batching && !initialEvent && !duplicateFrom && !frequency ? 'grid grid-cols-2 gap-3' : 'grid gap-2'}>
             {!batching && !initialEvent && !duplicateFrom && (
               <div className="flex flex-col gap-1.5">
                 <div className="grid grid-cols-2 gap-3">
@@ -484,11 +480,11 @@ function EventForm(props: EventModalProps) {
                   </option>
                 ))}
               </select>
-              <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {tr('고른 시각이 되면 화면 오른쪽 위 종에 알림이 떠요.')}
-              </span>
             </label>
+            </div>
 
+            <details open={Boolean(original.notes || initialEvent?.legacyLocalNote)}>
+              <summary>{tr('메모')}</summary>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="event-notes" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('일정 메모 (내 계정에 저장)')}
@@ -517,6 +513,9 @@ function EventForm(props: EventModalProps) {
                 onChange={e => change({ memoShared: e.target.checked })} />
               {tr('메모도 팀원에게 공개 (기본은 나만 보기)')}
             </label>
+            </details>
+            <details open={Boolean(original.address || original.meetingUrl)}>
+              <summary>{tr('장소 및 회의 링크')}</summary>
             <label className="flex flex-col gap-1.5 font-label text-label-md">
               {tr('장소·주소')}
               <input type="text" maxLength={300} value={fields.address} onChange={e => change({ address: e.target.value })}
@@ -528,6 +527,7 @@ function EventForm(props: EventModalProps) {
                 className="rounded border p-2 bg-light-surface-container-lowest dark:bg-dark-surface-container-low" />
             </label>
             <p className="font-body text-body-sm">{privateToMe ? tr('주소와 회의 링크는 나만 볼 수 있어요.') : tr('공개 일정의 주소와 회의 링크는 팀원에게도 보여요.')}</p>
+            </details>
             <label className="flex items-center gap-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
               <input
                 type="checkbox"
@@ -540,7 +540,7 @@ function EventForm(props: EventModalProps) {
 
             </>}
             {saveError && <p ref={feedback} role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{saveError}</p>}
-            <div className="flex items-center justify-end gap-2 pt-1">
+            <div className="create-actions flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
                 onClick={dismiss}

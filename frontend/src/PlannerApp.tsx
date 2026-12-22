@@ -968,6 +968,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                     }}
                     teamMembers={scope === 'team' ? members : undefined}
                     {...calendarProps}
+                    createOnClick={isDesktop && scope === 'personal'}
                     onSelectDate={isDesktop ? selectCalendarDate : openDayPanel}
                     onCreateOnDate={(iso) => openCreateModal(iso, 10)}
                     onOpenScheduleForDate={openDayPanel}
@@ -1117,6 +1118,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onNotice={setToastMessage}
         scopePrompt={scopePrompt}
         onScopeClose={(choice) => closeOverlay(() => scopePrompt?.resolve(choice))}
+        allowTaskCreation={scope === 'personal' && tasksReady && !missingTaskStore && shownTaskLists.length > 0}
         eventModalOpen={eventModalOpen}
         eventModal={{
           personalSchedules: scope === 'personal' ? personal?.schedules : undefined,

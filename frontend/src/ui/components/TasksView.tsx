@@ -5,6 +5,8 @@ import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
 import { activeTasks as activeOnly, archivedTasks, countedForProgress, isArchived } from '../utils/taskArchive';
 import { tr } from '../../i18n';
+import { sortTasks, type TaskSort } from '../utils/taskSort';
+import { TaskSortMenu } from './TaskSortMenu';
 import ShareToggle from './ShareToggle';
 
 interface TasksViewProps {
@@ -46,6 +48,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   hideDDay,
   onToggleHideDDay,
 }) => {
+  const [orders, setOrders] = useState<Record<string, TaskSort>>({});
   const today = useSeoulToday();
   const [quickInputs, setQuickInputs] = useState<Record<string, string>>({});
   const [quickState, setQuickState] = useState<Record<string, 'saving' | 'failed' | undefined>>({});
@@ -359,7 +362,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       </span>
                       {task.dueDate && (
                         <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant whitespace-nowrap">
-                          {formatMonthDay(task.dueDate)}
+                          {formatMonthDay(task.dueDate)}{task.dueTime && ' ' + task.dueTime}
                         </span>
                       )}
                     </span>
@@ -394,7 +397,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         </section>
       )}
 
-      <div className="flex-1 overflow-x-auto overflow-y-auto p-4 md:p-6 pb-20">
+      <div className="flex-1 min-w-0 overflow-y-auto p-4 md:p-6 pb-20">
         {displayedLists.length === 0 && !newListOpen ? (
           <div className="h-full flex flex-col items-center justify-center text-center gap-3 py-16">
             <span
@@ -420,12 +423,13 @@ export const TasksView: React.FC<TasksViewProps> = ({
             </button>
           </div>
         ) : (
-        <div className="flex flex-col md:flex-row items-stretch md:items-start gap-4 min-h-full">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,19rem),1fr))] items-start gap-4 max-w-[110rem] mx-auto">
           {displayedLists.map((list) => {
             const listTasks = tasks.filter(
               (t) => t.listId === list.id && (activeListFilter !== 'starred' || t.starred)
             );
-            const visibleListTasks = activeOnly(listTasks).sort((a, b) => a.createdAt - b.createdAt);
+            const order = orders[list.id] ?? 'manual';
+            const visibleListTasks = sortTasks(activeOnly(listTasks), order);
             const statTasks = countedForProgress(listTasks);
 
             const activeTasks = visibleListTasks.filter((t) => !t.completed);
@@ -441,7 +445,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
               <section
                 key={list.id}
                 aria-label={list.title}
-                className="w-full md:w-[330px] lg:w-[352px] shrink-0 rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant flex flex-col overflow-hidden"
+                className="min-w-0 w-full rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant flex flex-col overflow-hidden"
               >
                 <div className="px-4 pt-3.5 pb-3 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
@@ -459,6 +463,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           onChange={(shared) => onToggleListShared(list.id, shared)}
                         />
                       )}
+                      <TaskSortMenu title={list.title} order={order}
+                        onChange={next => setOrders(prev => ({ ...prev, [list.id]: next }))} />
                       {taskLists.length > 1 && (
                         <button
                           type="button"
@@ -683,7 +689,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                     {dday.label}
                                   </span>
                                 )}
-                                <span>{formatMonthDay(task.dueDate)}</span>
+                                <span>{formatMonthDay(task.dueDate)}{task.dueTime && ' ' + task.dueTime}</span>
                                 <span aria-hidden="true">·</span>
                               </>
                             )}
@@ -822,7 +828,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           })}
 
           {(activeListFilter === 'all' || newListOpen) && (
-            <div className="w-full md:w-[280px] shrink-0">
+            <div className="w-full min-w-0">
               {newListOpen ? (
                 <form
                   onSubmit={handleCreateListSubmit}

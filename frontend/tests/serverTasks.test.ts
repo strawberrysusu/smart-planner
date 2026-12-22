@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { sortTasks } from '../src/ui/utils/taskSort.ts'
 import {
   LEGACY_LISTS_KEY,
   LEGACY_TASKS_KEY,
@@ -236,4 +237,22 @@ test('보관함 값은 있을 때만 주고받고, 복원할 때는 아예 빼�
   const restored = toTaskPayload({ ...item, archivedAt: undefined, archiveReason: undefined })
   assert.equal('archivedAt' in restored, false)
   assert.equal('archiveReason' in restored, false)
+})
+
+
+test('목록 정렬은 원본을 유지하고 마감 시각과 중요 표시 시각을 구분한다', () => {
+  const tasks = [
+    task({ id: 'a', createdAt: 1, title: 'Z', dueDate: '2027-01-01', starred: true, starredAt: 15 }),
+    task({ id: 'b', createdAt: 3, title: 'A', dueDate: '2027-01-01', dueTime: '10:15', starred: true, starredAt: 10 }),
+    task({ id: 'c', createdAt: 2, title: 'B' }),
+  ]
+  const ids = (by: Parameters<typeof sortTasks>[1]) => sortTasks(tasks, by).map(item => item.id).join('')
+  assert.equal(ids('manual'), 'acb')
+  assert.equal(ids('date'), 'bca')
+  assert.equal(ids('deadline'), 'bac')
+  assert.equal(ids('starred'), 'abc')
+  assert.equal(ids('title'), 'bca')
+  assert.equal(tasks[0].id, 'a')
+  assert.equal(toTaskPayload(tasks[1]).dueTime, '10:15')
+  assert.equal(toTaskPayload(tasks[0]).dueTime, '')
 })

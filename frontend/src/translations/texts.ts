@@ -1,6 +1,14 @@
 import type { Translation } from '../i18n.ts'
 
 export const TEXTS: Record<string, Translation> = {
+  '정렬 기준': ['Sort by', '並べ替え'],
+  '내 순서': ['My order', '指定した順序'],
+  '생성일': ['Date created', '作成日'],
+  '최근 중요 표시순': ['Starred recently', '最近スターを付けた順'],
+  '제목순': ['Title', 'タイトル順'],
+  '마감 시각': ['Due time', '締め切り時刻'],
+  '에너지 및 세부 단계': ['Energy and subtasks', 'エネルギーとサブタスク'],
+  '장소 및 회의 링크': ['Location and meeting link', '場所と会議リンク'],
   '자동 로그아웃': ['Automatic sign-out', '自動ログアウト'],
   '이 기기에서 {0}분 동안 활동이 없으면 로그아웃합니다.': ['Sign out after {0} minutes of inactivity on this device.', 'この端末で{0}分間操作がないとログアウトします。'],
   '이 기기에서 로그인을 유지합니다. 공용 기기에서는 자동 로그아웃을 켜세요.': ['Stay signed in on this device. Enable automatic sign-out on shared devices.', 'この端末でログインを維持します。共用端末では自動ログアウトをオンにしてください。'],

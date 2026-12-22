@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentProps } from 'react'
+import { useState, lazy, Suspense, type ComponentProps } from 'react'
 import { ErrorBoundary } from './ErrorBoundary'
 import { EventModal, ProfileModal, SettingsPage, TaskModal } from './plannerLazy'
 import { ScopeDialog } from './review/OccurrenceScope'
@@ -25,6 +25,7 @@ type Props = {
   onNotice: (message: string) => void
   scopePrompt: ScopePrompt | null
   onScopeClose: (choice: OccurrenceScope | null) => void
+  allowTaskCreation: boolean
   eventModalOpen: boolean
   eventModal: Omit<ComponentProps<typeof EventModal>, 'isOpen'>
   taskModalOpen: boolean
@@ -38,7 +39,7 @@ type Props = {
 export function PlannerOverlays({
   search, eventPopup, popupEvent, onQuickAction, onCloseEventPopup, onNotice,
   scopePrompt, onScopeClose, eventModalOpen, eventModal, taskModalOpen, taskModal,
-  profileOpen, profileModal, settingsOpen, settingsModal,
+  profileOpen, profileModal, settingsOpen, settingsModal, allowTaskCreation,
 }: Props) {
   return (
     <>
@@ -69,7 +70,7 @@ export function PlannerOverlays({
       {eventModalOpen && (
         <ErrorBoundary scope="event-modal" resetKey={eventModalOpen} overlay>
           <Suspense fallback={<LoadingScreen />}>
-            <EventModal isOpen={eventModalOpen} {...eventModal} />
+            <CalendarEditor eventModal={eventModal} taskModal={taskModal} allowTaskCreation={allowTaskCreation} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -100,4 +101,19 @@ export function PlannerOverlays({
 
     </>
   )
+}
+
+function CalendarEditor({ eventModal, taskModal, allowTaskCreation }: Pick<Props, 'eventModal' | 'taskModal' | 'allowTaskCreation'>) {
+  const [draft, setDraft] = useState({ task: false, defaultTitle: eventModal.defaultTitle, defaultDate: eventModal.defaultDate })
+  const creating = !eventModal.initialEvent && !eventModal.duplicateFrom
+  const shared = {
+    defaultDate: draft.defaultDate, defaultTitle: draft.defaultTitle,
+    anchorDate: eventModal.defaultDate, anchorHour: eventModal.defaultStartHour,
+    switchKind: allowTaskCreation ? (title: string, date: string) => setDraft({
+      task: !draft.task, defaultTitle: title, defaultDate: date || eventModal.defaultDate,
+    }) : undefined,
+  }
+  if (draft.task) return <TaskModal isOpen {...taskModal} {...shared} initialTask={null}
+    defaultListId={taskModal.taskLists[0]?.id ?? ''} onClose={eventModal.onClose} />
+  return <EventModal isOpen {...eventModal} {...(creating && shared)} />
 }
