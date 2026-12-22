@@ -25,11 +25,11 @@ async function render() {
       return Response.json({ month: url.searchParams.get('month'), labels: [], dayLabels: [], schedules: [] })
     }
     if (url.pathname === '/api/spoons/start' || url.pathname === '/api/spoons') {
-      return Response.json({ balance: 50, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 0, monthlyLimit: 200 })
+      return Response.json({ marketUnlocked: true, balance: 50, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 0, monthlyLimit: 200 })
     }
     if (url.pathname === '/api/spoons/shop') {
       return Response.json({
-        spoons: { balance: 50, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 0, monthlyLimit: 200 },
+        spoons: { marketUnlocked: true, balance: 50, earnedThisWeek: 0, weeklyLimit: 50, earnedThisMonth: 0, monthlyLimit: 200 },
         products: [],
       })
     }

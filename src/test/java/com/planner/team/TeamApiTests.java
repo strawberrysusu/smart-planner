@@ -78,7 +78,7 @@ class TeamApiTests {
                     .andExpect(status().isOk());
             leave(member, id).andExpect(status().isNoContent());
             mvc.perform(get("/api/spoons").session(member)).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.growth.achievementSprouts").value(20))
+                    .andExpect(jsonPath("$.growth.achievements[1].progress").value(1))
                     .andExpect(jsonPath("$.balance").value(0));
         }
     }

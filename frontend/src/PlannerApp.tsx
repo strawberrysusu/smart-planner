@@ -48,7 +48,7 @@ import type {
 } from './ui/types/calendar'
 import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/utils/calendarUtils'
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
-import { weeklyHealth } from './kokedamaHealth'
+import { dailyHealth } from './kokedamaHealth'
 import { useSeoulToday } from './ui/components/useSeoulClock'
 import { PlannerFeaturePanels, type FeaturePanel } from './PlannerFeaturePanels'
 import { PlannerOverlays, type EventPopup } from './PlannerOverlays'
@@ -587,7 +587,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const rewardDate = useSeoulToday()
   const [spoonStatus, setSpoonStatus] = useState<SpoonStatus | null>(null)
-  const health = weeklyHealth(spoonStatus, tasks, rewardDate)
+  const health = dailyHealth(spoonStatus?.growth)
   const statusVersion = useRef(0)
   function acceptStatus(status: SpoonStatus) {
     statusVersion.current++
@@ -831,7 +831,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       />
 
       <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen || settingsOpen}>
-        <PlannerDesktopSidebar
+        <PlannerDesktopSidebar marketUnlocked={spoonStatus?.marketUnlocked}
           inert={inspectorModal}
           activeSection={activeSection}
           sidebarPinned={sidebarPinned}
@@ -1058,7 +1058,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         )}
       </div>
 
-      <PlannerMobileDrawer
+      <PlannerMobileDrawer marketUnlocked={spoonStatus?.marketUnlocked}
         drawerOpen={drawerOpen}
         onCloseDrawer={() => closePanel('drawer')}
         drawerCloseButton={drawerCloseButton}

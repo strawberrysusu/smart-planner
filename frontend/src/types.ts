@@ -44,7 +44,6 @@ export type Achievement = {
   id: 'FIRST_EVENT' | 'TEAM' | 'STREAK' | 'WEEK' | 'HALF_MONTH'
   progress: number
   goal: number
-  reward: number
 }
 
 export type Growth = {
@@ -55,8 +54,10 @@ export type Growth = {
   target: number
   pendingTarget: number | null
   activatesOn: string | null
-  editableOn: string | null
-  projectedSprouts: 10 | 40 | 70 | 100
+  checkedIn: boolean
+  mode: 'LIGHT' | 'STEADY' | 'FULL'
+  pendingMode: Growth['mode'] | null
+  projectedSprouts: 40 | 60 | 80 | 100
   sprouts: number
   hydration: number
   balancedDays: number
@@ -69,6 +70,7 @@ export type SpoonStatus = {
   balance: number
   growth: Growth
   enrolled: boolean
+  marketUnlocked: boolean
   hasWeeklySetback?: boolean
   unlimited?: boolean // 테스트용 무한 이슬
 }
@@ -84,12 +86,12 @@ export type AccessoryItem =
   | 'STUMP_POT' | 'TEA_BOWL' | 'BASKET' | 'ROCK_POT' | 'TEACUP' | 'WOODEN_BOX' | 'WATERING_POT'
   | 'STONE_POT' | 'FISHBOWL' | 'MUSHROOM_POT' | 'CAT_POT' | 'GLASS_BALL' | 'CAULDRON' | 'RIBBON_POT'
   | 'STAR_ROCK' | 'STAR_BARREL'
-export type ShopItem = 'WATER' | 'NUTRIENT' | 'FLOWER_SEED' | AccessoryItem
+export type ShopItem = 'NUTRIENT' | 'FLOWER_SEED' | AccessoryItem
 
 export type Shop = {
   spoons: SpoonStatus
   // owned는 이번 달 미사용 수량, complete는 이번 달 추가 구매가 필요 없는 상태다.
-  products: { item: ShopItem; price: number; owned: number; complete: boolean; locked: boolean; requiredDays: number; requiredSprouts: number }[]
+  products: { item: ShopItem; price: number; owned: number; complete: boolean; locked: boolean; requiredStage: KokedamaStage }[]
 }
 
 export type KokedamaStage = 'EARLY' | 'MIDDLE' | 'LATE'

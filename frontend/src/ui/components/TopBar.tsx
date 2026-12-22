@@ -1,3 +1,4 @@
+import { balanceStyle, dailyHealth, healthLabel } from '../../kokedamaHealth';
 import { SproutPicture, TargetPicture } from './GrowthPictures';
 import React, { useEffect, useRef, useState } from 'react';
 import { VIEW_LABELS } from '../data/calendarViews';
@@ -126,12 +127,10 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [viewMenuOpen, spoonMenuOpen]);
 
-  const ratio = growth ? growth.activity / growth.target * 100 : 0;
-  const percent = growth ? Number(ratio.toFixed(1)) : '–';
+  const health = dailyHealth(growth);
   const summaryLabel = tr('오늘의 균형');
-  const statusText = growth ? tr('자정에 새싹 +{0} 예상', growth.projectedSprouts) : '';
-  const zone = ratio < 85 ? 'light' : ratio > 115 ? 'excess' : 'balanced';
-  const meterStyle = { '--low': '42.5%', '--high': '57.5%', '--position': `${Math.min(100, ratio / 2)}%` } as React.CSSProperties;
+  const statusText = health ? healthLabel(health) : '–';
+  const zone = health?.tone ?? 'rest';
   const headerHumanMembers = members.filter((m) => !m.isVirtual);
 
   const currentDayCount =
@@ -165,7 +164,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   function renderWeeklyBalance() {
     return (
-      <div className="weekly-balance relative" data-zone={zone} style={meterStyle}>
+      <div className="weekly-balance relative" data-zone={zone} style={balanceStyle(growth)}>
         <button
           type="button"
           onClick={() => {
@@ -174,14 +173,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           }}
           aria-haspopup="dialog"
           aria-expanded={spoonMenuOpen}
-          aria-label={`${summaryLabel} · ${percent}% · ${statusText}`}
+          aria-label={`${summaryLabel} · ${statusText} · ${tr('최대 +100')}`}
           title={`${tr('오늘의 균형')} · ${statusText}`}
           className="weekly-button flex min-h-11 cursor-pointer items-center gap-3 rounded-full px-2 lg:px-3 transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high aria-expanded:bg-light-surface-container-high dark:aria-expanded:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <span className="weekly-meter font-label text-xs font-semibold tabular-nums">
             <SproutPicture className="size-4 lg:size-5" />
             {track}
-            <span>{percent}%</span>
+            <span>{tr('최대 +100')}</span>
           </span>
           <span aria-hidden="true" className="weekly-chevron text-light-on-surface-variant dark:text-dark-on-surface-variant" />
         </button>
@@ -204,13 +203,12 @@ export const TopBar: React.FC<TopBarProps> = ({
       >
         {spoonMenuOpen && (
           <>
-            <div className="flex flex-col gap-2 text-xs tabular-nums text-(--tone)">
+            <div className="flex flex-col gap-2 text-xs tabular-nums text-light-on-surface dark:text-dark-on-surface">
               <div className="flex flex-wrap items-center justify-between gap-1">
-                <strong className="inline-flex items-center gap-1"><TargetPicture />{summaryLabel} {growth && `${growth.activity} / ${growth.target}`}</strong>
-                <span className="inline-flex items-center gap-1"><SproutPicture />{statusText}</span>
+                <strong className="inline-flex items-center gap-1"><TargetPicture />{summaryLabel}</strong>
+                <span className="inline-flex items-center gap-1">{statusText}</span>
               </div>
               {track}
-              <div className="flex justify-between"><span>0%</span><span>{tr('적정 범위')} 85–115%</span><span>200%+</span></div>
             </div>
             {spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
           </>

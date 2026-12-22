@@ -2,6 +2,7 @@ import type { Translation } from '../i18n.ts'
 
 export const SERVER: Record<string, Translation> = {
   '목표는 1~100 사이예요.': ['Choose a target from 1 to 100.', '目標は1〜100で設定してください。'],
+  '계획을 선택해 주세요.': ['Choose a pace and start date.', 'ペースと開始日を選んでください。'],
   '목표 변경이 잠겨 있어요.': ['The target is locked.', '目標は変更できません。'],
   '아직 잠겨 있는 물건이에요.': ['This item is still locked.', 'このアイテムはまだロック中です。'],
   '이미 가입된 이메일입니다.': ['This email is already registered.', 'すでに登録されているメールアドレスです。'],

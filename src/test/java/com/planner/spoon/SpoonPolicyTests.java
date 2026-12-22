@@ -30,12 +30,11 @@ class SpoonPolicyTests {
     }
 
     @Test
-    void symmetricPayoutsIncludeExactBoundaries() {
-        int[] distances = {0, 15, 16, 35, 36, 60, 61, 100};
-        int[] payouts = {100, 100, 70, 70, 40, 40, 10, 10};
-        for (int i = 0; i < distances.length; i++) {
-            assertThat(Balance.payout(100 + distances[i], 100)).isEqualTo(payouts[i]);
-            assertThat(Balance.payout(100 - distances[i], 100)).isEqualTo(payouts[i]);
+    void zonePayoutsIncludeExactBoundaries() {
+        int[] points = {0, 64, 65, 84, 85, 115, 116, 135, 136, 500};
+        int[] payouts = {40, 40, 80, 80, 100, 100, 80, 80, 60, 60};
+        for (int i = 0; i < points.length; i++) {
+            assertThat(Balance.payout(points[i], 100)).isEqualTo(payouts[i]);
         }
     }
 

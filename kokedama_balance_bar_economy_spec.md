@@ -1,80 +1,97 @@
-# Kokedama Companion App: Balance Bar & Economy Specification
+# Kokedama Companion App: Balance Bar & Economy Specification (v2 — Simplified 1.5–2/5 Learning Curve)
 
-## 1. Trilingual Core Terminology (Game-Like / Visual)
+## 1. Core Design Goal: Zero-Friction Clarity (1 Screen = 1 Concept)
 
-To prevent user-customized wellness goals from breaking the marketplace economy, the app separates **Daily Growth Energy** from **Marketplace Currency**.
+To keep the learning curve in the **1.5–2/5** range for a cozy wellness app, anti-exploit safeguards are built directly into the UI geometry, preset floors, and timing—never exposed as complex rules or negative penalties.
 
-| Role | Korean (KO) | English (EN) | Japanese (JA) | Function |
-| :--- | :--- | :--- | :--- | :--- |
-| **Growth Energy** | **새싹** (*Saessak*) | **Sprout** | **めばえ** (*Mebae*) | Non-spendable XP earned from the daily Balance Bar. Grows the kokedama (Kid $\rightarrow$ Student $\rightarrow$ Adult) and fulfills daily care/watering. |
-| **Marketplace Currency** | **이슬** (*Iseul*) | **Dew** | **しずく** (*Shizuku*) | Spendable currency earned strictly via system-controlled milestones. Used in the marketplace for accessories and decorative tools. |
+* **No negative numbers anywhere:** Always show earned amounts (e.g., `+65`), never deductions (`100 - 35`).
+* **No red warning states:** Use calm, warm amber/dusk tones for under- or over-shooting.
+* **The 1-line test:** Every screen concept must be understandable in one short sentence without onboarding lectures.
 
 ---
 
-## 2. Balance Bar Numbering System
+## 2. Trilingual Two-Track System (Strictly 2 Resources)
 
-The daily Balance Bar measures a user's actual daily activity ($A$) against their customized personal target ($T$). While $T$ is customizable, the **maximum daily Sprout payout ($P_{\max} = 100$)** is fixed by the system.
+Daily watering is **free and automatic** with any daily check-in animation (no currency required). Only **two** non-overlapping tracks exist, placed on separate screens so users never confuse them like competing coins.
 
-### Balance Ratio Calculation
+| Track | Korean (KO) | English (EN) | Japanese (JA) | Screen Placement | Function |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Growth Energy** | **새싹** (*Saessak*) | **Sprout** | **めばえ** (*Mebae*) | **Today & Kokedama Growth** | Non-spendable XP earned from the daily Balance Gauge. Grows the kokedama (Kid $\rightarrow$ Student $\rightarrow$ Adult). |
+| **Marketplace Currency** | **이슬** (*Iseul*) | **Dew** | **しずく** (*Shizuku*) | **Milestones & Shop** | Spendable currency earned strictly via system-verified milestones. Used exclusively for accessories and decorative tools. |
+
+---
+
+## 3. Center-Zone Balance Gauge (Bidirectional, Softened Floors)
+
+Instead of a linear 0–100% fill bar (which trains users to max it out), the Today screen uses a **center-zone gauge** (bubble level / glowing center band) measuring daily activity ($A$) against the active preset target ($T$).
+
 $$R = \frac{A}{T} \times 100\%$$
 
-### Zone Thresholds & Sprout (`새싹`) Payouts
+### Zone Thresholds & Fixed Daily Sprout Payouts ($P_{\max} = 100$)
 
-Both under-achieving (too little) and over-achieving (burnout/excess) trigger diminishing returns.
+The **sweet spot** is wide ($85\%\text{–}115\%$) and the **overshoot floor** stays forgiving ($\ge 60\%$) so rest and gentle pacing feel encouraging rather than punitive.
 
-| Balance Zone | Ratio ($R$) | Visual State | Daily Sprout (`새싹`) Payout | Care / Watering Effect |
-| :--- | :--- | :--- | :--- | :--- |
-| **Optimal Balance** | $85\% \le R \le 115\%$ | Lush Green (Centered) | **$100$ Sprouts** ($100\%$) | Full daily hydration & vitality |
-| **Slight Under / Over** | $65\% \le R < 85\%$ or $115\% < R \le 135\%$ | Soft Yellow (Drifting) | **$70$ Sprouts** ($70\%$) | Standard hydration |
-| **Moderate Under / Over** | $40\% \le R < 65\%$ or $135\% < R \le 160\%$ | Warm Amber (Strained) | **$40$ Sprouts** ($40\%$) | Light hydration |
-| **Extreme Under / Over** | $R < 40\%$ or $R > 160\%$ | Muted Grey / Red (Imbalanced) | **$10$ Sprouts** ($10\%$) | Minimal care (no harsh penalty, but minimal growth) |
+| Balance Zone | Ratio ($R$) | Status Label (EN / KO / JA) | Visual Tone | Daily Sprout (`새싹`) Earned | Kokedama Reaction |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Center Sweet Spot** | $85\% \le R \le 115\%$ | Balanced / 균형 / バランス | Lush Green (Glowing Center) | `+100` Sprouts | Happy, hydrated, thriving |
+| **Slight Drift (Under/Over)** | $65\% \le R < 85\%$ or $115\% < R \le 135\%$ | Light / Overfull · 여유 / 과다 | Soft Warm Yellow | `+80` Sprouts | Calm, steady |
+| **Overshoot Floor (Excess)** | $R > 135\%$ | Overfull · 과다 · やりすぎ | Warm Dusk Amber | `+60` Sprouts | Sleepy, seeking shade |
+| **Gentle Under (Low)** | $R < 65\%$ | Rest / Low · 부족 · ゆっくり | Soft Muted Sage | `+40` Sprouts | Resting peacefully |
 
-### Kokedama Growth Stages (Cumulative Sprouts)
-
-| Growth Stage | KO / EN / JA | Cumulative Sprouts (`새싹`) Required | Approximate Pacing (at $85\text{–}100$/day) | Stage Evolution Dew (`이슬`) Bonus |
-| :--- | :--- | :--- | :--- | :--- |
-| **Stage 1: Kid** | 아이 / Kid / こども | $0$ | Day 1 (Starting state) | — |
-| **Stage 2: Student** | 학생 / Student / がくせい | $700$ | ~7–10 days | **$+50$ Dew** |
-| **Stage 3: Adult** | 성인 / Adult / おとな | $2,100$ | ~21–30 days | **$+150$ Dew** |
+> **Free Daily Watering:** Logging *any* check-in triggers the free watering animation on the kokedama—no Dew is spent on survival or basic care.
 
 ---
 
-## 3. Marketplace Currency (`이슬` / Dew / `しずく`)
+## 4. Kokedama Growth Stages & Stage-Gate Unlocks
 
-Dew is retained exclusively as the **marketplace currency** for purchasing accessories and decorative tools. Because Dew is decoupled from the customizable daily slider, it is minted only through un-gameable milestones:
+Marketplace items are gated by **character stage silhouettes** rather than arithmetic day-count requirements.
 
-* **3-Day Balanced Streak:** $+15$ Dew
-* **7-Day Weekly Consistency (5+ balanced days/week):** $+40$ Dew
-* **Kokedama Stage Evolution:** $+50$ Dew (Student), $+150$ Dew (Adult)
-* **Monthly Calendar Milestones:** $+100$ Dew (e.g., 20 balanced days in a calendar month)
+| Growth Stage | KO / EN / JA | Cumulative Sprouts (`새싹`) | Approx. Pacing | Evolution Dew (`이슬`) Bonus | Shop Access Unlocked |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Stage 1: Kid** | 아이 / Kid / こども | `0` | Day 1 (Start) | — | Tier 1: Basic Accessories |
+| **Stage 2: Student** | 학생 / Student / がくせい | `700` | ~7–10 days | `+50` Dew | Tier 2: Decorative Tools |
+| **Stage 3: Adult** | 성인 / Adult / おとな | `2,100` | ~21–30 days | `+150` Dew | Tier 3: Rare Cosmetics |
 
 ---
 
-## 4. Core Economy Safeguards (Procedures)
+## 5. Marketplace Currency (`이슬` / Dew / `しずく`) Milestones
 
-### Procedure 1: Fixed Reward Cap (보상 상한 고정)
-*Decouple the user's personal target from the reward ceiling.*
-1. **User Input:** Allow the user to customize their daily balance target ($T$) based on their lifestyle (e.g., tasks, hours, or habits).
-2. **System Lock:** Hardcode the maximum daily reward ($100$ Sprouts) and the diminishing-returns curve ($100\% \rightarrow 70\% \rightarrow 40\% \rightarrow 10\%$) on the server/app level.
-3. **Result:** Changing $T$ never inflates daily currency generation.
+Dew is never minted by the daily balance gauge itself—only through un-gameable milestones:
 
-### Procedure 2: Change Lock-In & Cooldown (변경 락인 및 쿨다운)
-*Prevent same-day, reactive slider manipulation.*
-1. **Queue Edits:** When a user modifies their balance target ($T$), save the new value as `pending_target`.
-2. **Next-Cycle Activation:** Apply `pending_target` at **00:00 the next day** (or every **Monday at 00:00** for weekly cycles)—never retroactively to the current day's bar.
-3. **Cooldown Enforcement:** Lock the target-editing UI for **7 days** after a change takes effect, displaying the next available adjustment date.
+* **3-Day Balanced Streak:** `+15` Dew
+* **Weekly Consistency (5+ balanced days):** `+40` Dew
+* **Stage Evolution:** `+50` Dew (Student), `+150` Dew (Adult)
+* **Monthly Calendar Milestone (20 balanced days):** `+100` Dew
 
-### Procedure 3: Dual-Currency Separation (재화 이원화: 성장/돌봄 vs 꾸미기)
-*Separate daily wellness care from marketplace cosmetics.*
-1. **Daily Loop (`새싹` / Sprout):** Route all daily Balance Bar payouts into **Sprouts**. Use Sprouts strictly to drive kokedama growth and automatic daily watering/care.
-2. **Marketplace Loop (`이슬` / Dew):** Restrict **Dew** generation strictly to system-verified milestones (streaks, weekly summaries, growth evolutions).
-3. **Shop Enforcement:** Configure all marketplace accessories and decorative tools to accept **Dew only**, ensuring forgiving daily targets never compromise shop value.
+---
 
-### Procedure 4: Growth-Day & Stage Unlocking (성장 일수 해금)
-*Prevent early marketplace depletion even if a user hoards Dew.*
-1. **Dual-Condition Pricing:** Assign every mid- and high-tier marketplace item two requirements: a **Dew cost** and a **Progression Gate**.
-2. **Gate Types:**
-   * *Tier 1 (Basic Accessories):* Available at **Kid** stage (Day 1+).
-   * *Tier 2 (Decorative Tools):* Requires **Student** stage OR **$10$ cumulative balanced days**.
-   * *Tier 3 (Rare Cosmetics):* Requires **Adult** stage OR **$25$ cumulative balanced days**.
-3. **Validation:** Keep locked items visible in the marketplace with a progress indicator (e.g., *"Unlocks at Student Stage — 450/700 Sprouts"*) to motivate long-term consistency.
+## 6. Simplified Safeguard Procedures (Built Into UX)
+
+### Procedure 1: Fixed Daily Cap (Invisible Math)
+1. **User View:** Show only one clean reward badge on the gauge (`Max +100`).
+2. **System Rule:** Hardcode the maximum payout ($100$ Sprouts) and zone table server-side. Users never see formulas or anti-farming language.
+
+### Procedure 2: 3 Preset Pace Modes (Scheduled for Tomorrow / Next Week)
+1. **Replace Open Sliders:** Offer three curated modes with built-in minimum floors so users cannot enter `1 task = balanced`.
+   * **Light** (*가볍게 / ゆったり*): Recovery weeks or travel.
+   * **Steady** (*꾸준히 / ふつう*): Default everyday balance.
+   * **Full** (*충실히 / しっかり*): High-focus weeks.
+2. **Remove Edit from Today's Bar:** Place mode selection exclusively inside the **Tomorrow / Next Week** planning card.
+3. **Clear Active Date Tag:** Label every option directly on the button (`Starts tomorrow` or `Starts Mon`) so delayed activation feels natural, not broken.
+
+### Procedure 3: Spatial Two-Track Separation
+1. **Today & Growth Screen:** Displays *only* the Center-Zone Gauge, free watering animation, and **Sprout** (`새싹`).
+2. **Milestones & Shop Screen:** Displays *only* **Dew** (`이슬`) and marketplace items.
+3. **No Shared Wallet Bar:** Never place Sprout and Dew side-by-side in the same header.
+
+### Procedure 4: Stage-Name Shop Gates
+1. **Dual Condition:** Mid- and high-tier items require **Dew** + a **Kokedama Growth Stage**.
+2. **Simple Labels:** Show locked items with clean stage silhouettes and short labels (e.g., *"Unlocks at Student stage"*), avoiding arithmetic countdowns.
+
+---
+
+## 7. Progressive Disclosure Rollout
+
+* **Day 1:** Show only the **Center-Zone Gauge**, free watering, and **Sprout**.
+* **First Milestone:** Reveal **Dew** when the user earns their first drop and unlock the Marketplace tour.
+* **First Edit / Locked Item:** Surface `Starts tomorrow` only when opening the planner, and stage locks only when tapping a locked shop item.

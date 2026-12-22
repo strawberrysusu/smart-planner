@@ -1,7 +1,8 @@
 // 성장 단계와 잔여 수량은 서버 응답을 기준으로 표시한다.
 import { useEffect, useRef, useState } from 'react'
 import { api } from './api'
-import { healthLabel, type KokedamaHealth } from './kokedamaHealth'
+import './ui/components/WeeklyBalance.css'
+import { balanceStyle, healthLabel, type KokedamaHealth } from './kokedamaHealth'
 import HelpTip from './HelpTip'
 import AchievementPanel from './AchievementPanel'
 import Kokedama, { AccessoryPicture, RestingKokedama, type Care } from './Kokedama'
@@ -59,7 +60,7 @@ function StageHelp({ color }: { color: KokedamaColor }) {
           <span><strong>{tr(STAGE_NAMES[stage])}</strong>{tr('새싹 {0}', threshold)}</span>
         </span>
       ))}
-      <span className="kokedama-help-foot">{tr('매일 자정에 새싹만큼 자동으로 물을 줘요. 새싹은 다음 달에도 유지돼요.')}</span>
+      <span className="kokedama-help-foot">{tr('체크인하면 무료로 물을 줘요.')}</span>
     </HelpTip>
   )
 }
@@ -123,7 +124,6 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
   }
 
   function water(current: KokedamaView) {
-    // 물과 꽃씨는 응답 유실 후 재시도해도 중복 차감되지 않도록 사용 전 횟수를 보낸다.
     void change('POST', 'water', { waterUsed: current.waterUsed }, () => {
       setCare('dip')
       return tr('물을 줬어요.')
@@ -167,7 +167,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
           <section className="panel kokedama-home" aria-labelledby="kokedama-title">
             <figure className="kokedama-stage">
               <InteractiveKokedama
-                hydrated={!!growth?.hydration}
+                hydrated={!!growth?.checkedIn || !!view.waterUsed}
                 key={view.month}
                 view={view}
                 health={health}
@@ -192,28 +192,29 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
             <div className="kokedama-play">
               <button type="button" className="btn-secondary" disabled={busy || !!care} onClick={() => setCare('flex')}>{tr('근육 자랑')}</button>
               <button type="button" className="btn-secondary" disabled={busy || !!care} onClick={() => setCare('squeeze')}>{tr('물기 짜기')}</button>
-              <button type="button" className="btn-secondary" disabled={busy || !!care} onClick={() => setCare('dip')}>{tr('물 주기 미리보기')}</button>
             </div>
             <div className="kokedama-water">
-              {health && <div className="flex items-center justify-center gap-1 text-sm">
-                {healthLabel(health)}
-                <HelpTip label={tr('오늘의 균형')}>
-                  {tr('목표의 85~115%면 새싹 100개, 65~135%면 70개, 40~160%면 40개, 그 밖에는 10개예요.')}
-                </HelpTip>
-              </div>}
+              {health && growth && (
+                <div className="weekly-balance mb-4 flex flex-col gap-2" data-zone={health.tone} style={balanceStyle(growth)}>
+                  <div className="flex items-center gap-1 text-sm text-light-on-surface dark:text-dark-on-surface">
+                    <strong>{healthLabel(health)}</strong>
+                    <HelpTip label={tr('오늘의 균형')}>
+                      {tr('라벨 일정을 완료하고 가운데에 머물면 자정에 새싹을 가장 많이 받아요.')}
+                    </HelpTip>
+                    <span className="ml-auto inline-flex items-center gap-1 text-xs font-semibold"><SproutPicture className="size-4" />{tr('최대 +100')}</span>
+                  </div>
+                  <span aria-hidden="true" className="weekly-track" />
+                </div>
+              )}
               <p>
                 <strong className="inline-flex items-center gap-1"><SproutPicture />{tr(STAGE_NAMES[view.stage])}
                   {growth && (view.stage === 'LATE' ? tr('새싹 {0}', growth.sprouts) : `${growth.sprouts} / ${view.stage === 'EARLY' ? 700 : 2100}`)}
                 </strong>
-                <span>{tr('자동 물 주기 {0}%', growth?.hydration ?? 0)}<StageHelp color={view.color} /></span>
+                <StageHelp color={view.color} />
               </p>
-              <ol className="kokedama-drops" aria-hidden="true">
-                {[10, 40, 70, 100].map(level => <li key={level} data-full={level <= (growth?.hydration ?? 0) ? '' : undefined}>{TAB_ICONS.CARE}</li>)}
-              </ol>
-              <button type="button" className="btn-primary" disabled={busy || !!care || view.waterLeft === 0} onClick={() => water(view)}>
-                {tr('물 주기 ({0}개 남음)', view.waterLeft)}
+              <button type="button" className="btn-primary" disabled={busy || !!care || !!view.waterUsed || growth?.checkedIn} onClick={() => water(view)}>
+                {view.waterUsed || growth?.checkedIn ? tr('물을 줬어요.') : tr('체크인하면 무료로 물을 줘요.')}
               </button>
-              <p className="sub small">{tr('매일 자정에 새싹만큼 자동으로 물을 줘요. 새싹은 다음 달에도 유지돼요.')}</p>
               {(view.seedLeft ?? 0) > 0 && (
                 <button type="button" className="btn-secondary kokedama-seed" disabled={busy} onClick={() => changeFlower(view)}>
                   {tr('랜덤 꽃 바꾸기 ({0}개 남음)', view.seedLeft ?? 0)}
@@ -225,7 +226,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
             </p>
           </section>
 
-          <section className="panel kokedama-side" aria-label={tr('이끼풀 꾸미기')}>
+          {spoons?.marketUnlocked && <section className="panel kokedama-side" aria-label={tr('이끼풀 꾸미기')}>
             <div className="kokedama-tabs" role="group" aria-label={tr('물건 종류')}>
               {KINDS.map(({ id, name }) => (
                 <button key={id} type="button" aria-pressed={id === kind} onClick={() => { setKind(id); setAsking(null) }}>
@@ -295,7 +296,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
                 </div>
               </>
             )}
-          </section>
+          </section>}
         </div>
       )}
 
@@ -321,7 +322,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
             ) : (
               <p className="sub small">
                 {shelf.length === 0
-                  ? tr('매월 마지막 모습이 여기에 남아요. 새싹과 성장 단계는 이어져요.')
+                  ? tr('매월 마지막 모습이 여기에 남아요.')
                   : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
               </p>
             )}
@@ -386,7 +387,7 @@ export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalenda
         onOpenCalendar={onOpenCalendar}
         spoons={spoons}
       />
-      {!big && spoons?.growth?.achievements && <AchievementPanel growth={spoons.growth} />}
+      {!big && spoons?.growth?.achievements && <AchievementPanel marketUnlocked={spoons.marketUnlocked} growth={spoons.growth} />}
       {error !== '' && <p className="error" role="alert">{error}</p>}
       {shelf === null && error === '' && <p className="sub">{tr('불러오는 중...')}</p>}
       {shelf !== null && (
@@ -406,7 +407,7 @@ export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalenda
             <>
               <p className="sub small">
                 {shelf.length === 0
-                  ? tr('매월 마지막 모습이 여기에 남아요. 새싹과 성장 단계는 이어져요.')
+                  ? tr('매월 마지막 모습이 여기에 남아요.')
                   : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
               </p>
               {shelf.length > 0 && (

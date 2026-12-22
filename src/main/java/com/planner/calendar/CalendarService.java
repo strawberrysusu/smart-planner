@@ -198,6 +198,7 @@ public class CalendarService {
                     granted = spoonService.recordActivity(userId, schedule.getSpoonReward(), sourceKey);
                 }
             }
+            if (completed && granted == 0) spoonService.checkIn(userId);
         }
         return new CompletionResponse(ScheduleResponse.from(schedule), granted, alreadyRewarded,
                 spoonService.status(userId));

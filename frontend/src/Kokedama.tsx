@@ -325,18 +325,19 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, roc
   // 창가에서는 그림 하단이 선반에 닿아야 한다.
   const below = fit ? 20 : 46
   const tint = useId()
-  const patches = useId()
-  const weeklyColor = health?.tone === 'stressed' ? 'purple' : 'green'
-  const weeklyPicture = sleeping ? picture.href : PICTURES[`./assets/kokedama/${stage.toLowerCase()}-${weeklyColor}.webp`]
-  const filter = sleeping
-    ? { dry: undefined, balanced: 'hue-rotate(65deg)', stressed: 'hue-rotate(235deg)' }[health?.tone ?? 'dry']
-    : health?.tone === 'dry' ? 'sepia(1) saturate(1.8) brightness(.78)' : undefined
+  const weeklyPicture = sleeping ? picture.href : PICTURES[`./assets/kokedama/${stage.toLowerCase()}-green.webp`]
+  const filter = health && {
+    rest: 'saturate(.48) brightness(1.05)',
+    light: 'sepia(.4) brightness(1.08)',
+    balanced: 'saturate(1.18) brightness(1.06)',
+    full: 'sepia(.4) brightness(1.08)',
+    excess: 'sepia(.8) saturate(1.3)',
+  }[health.tone]
   // 윗부분에는 직접 고른 색을 남기고, 장식에는 주간 색을 입히지 않는다.
   const moss = health ? (
     <g data-health={health.tone}>
       <image {...picture} />
       <image {...picture} href={weeklyPicture} mask={`url(#${tint})`} style={{ filter }} />
-      {health.wilted && <image {...picture} clipPath={`url(#${patches})`} style={{ filter: 'grayscale(1) brightness(.73)' }} />}
     </g>
   ) : <image {...picture} />
   const textureId = useId()
@@ -353,12 +354,6 @@ function Kokedama({ stage, color, accessories, flower, label, fit, sleeping, roc
         <mask id={tint} maskUnits="userSpaceOnUse" x={picture.x} y={layout.head} width={layout.width} height={-layout.head + 10}>
           <rect x={picture.x} y={layout.head} width={layout.width} height={-layout.head + 10} fill={`url(#${tint}-fade)`} />
         </mask>
-        <clipPath id={patches} transform={`scale(${-layout.head / 100})`}>
-          <circle cx="-27" cy="-78" r="12" />
-          <circle cx="-9" cy="-88" r="5" />
-          <circle cx="30" cy="-24" r="10" />
-          <circle cx="44" cy="-34" r="5" />
-        </clipPath>
       </defs>}
       {flower ? (
         <>

@@ -35,6 +35,7 @@ async function render(width: number, onLogout = () => {}) {
       assert.deepEqual(JSON.parse(String(init?.body)), { password: 'sample' })
       return Response.json({ token: 'verified', ttlMs: 600000 })
     }
+    if (url.pathname === '/api/spoons') return Response.json({ marketUnlocked: true, enrolled: true })
     if (url.pathname === '/api/teams/me') return Response.json({ team: null })
     if (url.pathname === '/api/labels' && init?.method === 'GET') {
       return Response.json({

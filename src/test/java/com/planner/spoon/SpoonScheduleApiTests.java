@@ -95,10 +95,10 @@ class SpoonScheduleApiTests {
         assertThat((Boolean) JsonPath.read(send(get("/api/spoons"), null, 200), "$.enrolled")).isFalse();
         assertThat((Boolean) JsonPath.read(send(post("/api/spoons/start"), null, 200), "$.enrolled")).isTrue();
         send(post("/api/spoons/target"), "{\"target\":101}", 400);
-        String result = send(post("/api/spoons/target"), "{\"target\":8}", 200);
-        assertThat(number(result, "$.growth.target")).isEqualTo(10);
-        assertThat(number(result, "$.growth.pendingTarget")).isEqualTo(8);
-        send(post("/api/spoons/target"), "{\"target\":5}", 409);
+        String result = send(post("/api/spoons/target"), "{\"mode\":\"LIGHT\",\"when\":\"TOMORROW\"}", 200);
+        assertThat(number(result, "$.growth.target")).isEqualTo(20);
+        assertThat(number(result, "$.growth.pendingTarget")).isEqualTo(15);
+        send(post("/api/spoons/target"), "{\"mode\":\"FULL\",\"when\":\"NEXT_WEEK\"}", 409);
     }
 
     @Test
@@ -106,7 +106,7 @@ class SpoonScheduleApiTests {
         create("첫 일정", "");
         create("둘째 일정", "");
         String status = send(get("/api/spoons"), null, 200);
-        assertThat(number(status, "$.growth.achievementSprouts")).isEqualTo(15);
+        assertThat(number(status, "$.growth.achievements[0].progress")).isEqualTo(1);
         assertThat(number(status, "$.growth.activity")).isZero();
         assertThat(number(status, "$.growth.hydration")).isZero();
         assertThat(number(status, "$.balance")).isZero();

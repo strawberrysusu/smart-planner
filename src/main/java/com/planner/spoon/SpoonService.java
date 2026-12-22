@@ -41,11 +41,27 @@ public class SpoonService {
     }
 
     private void start(Long userId, LocalDateTime now) {
-        if (!hasEntry(userId, "balance:start")) {
+        boolean existing = hasEntry(userId, "balance:start");
+        if (!existing) {
             int opening = Math.toIntExact(legacyBalance(userId, now.toLocalDate()));
             entryRepository.save(new SpoonEntry(userId, "START", opening, opening, "balance:start", now));
             if (schedules.existsByUserId(userId)) mark(userId, First.EVENT, now);
             if (members.findByUserId(userId).isPresent()) mark(userId, First.TEAM, now);
+        }
+        if (!hasEntry(userId, "balance:v2")) {
+            int carried = existing ? growth(userId, now.toLocalDate()).achievementSprouts() : 0;
+            entryRepository.save(new SpoonEntry(userId, "GAUGE", 0, carried, "balance:v2", now));
+        }
+    }
+
+    @Transactional
+    public void checkIn(Long userId) {
+        lockUser(userId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        start(userId, now);
+        String key = "checkin:" + now.toLocalDate();
+        if (!hasEntry(userId, key)) {
+            entryRepository.save(new SpoonEntry(userId, "CHECKIN", 0, 0, key, now));
         }
     }
 
@@ -67,7 +83,7 @@ public class SpoonService {
         }
     }
 
-    public record Status(long balance, Balance growth, boolean hasWeeklySetback, boolean unlimited, boolean enrolled) {
+    public record Status(long balance, Balance growth, boolean hasWeeklySetback, boolean unlimited, boolean enrolled, boolean marketUnlocked) {
     }
 
     @Transactional
@@ -78,18 +94,23 @@ public class SpoonService {
     }
 
     @Transactional
-    public Status target(Long userId, int target) {
-        if (target < 1 || target > 100) throw new RuleException(HttpStatus.BAD_REQUEST, "목표는 1~100 사이예요.");
+    public Status target(Long userId, String mode, String when) {
+        Balance.Pace pace = java.util.Arrays.stream(Balance.Pace.values())
+                .filter(option -> option.name().equals(mode)).findFirst().orElse(null);
+        if (pace == null || !("TOMORROW".equals(when) || "NEXT_WEEK".equals(when))) {
+            throw new RuleException(HttpStatus.BAD_REQUEST, "계획을 선택해 주세요.");
+        }
         lockUser(userId);
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate today = now.toLocalDate();
         start(userId, now);
         Balance growth = growth(userId, today);
-        if (growth.editableOn() != null && today.isBefore(growth.editableOn())) {
+        if (growth.pendingTarget() != null) {
             throw new RuleException(HttpStatus.CONFLICT, "목표 변경이 잠겨 있어요.");
         }
-        if (target != growth.target()) {
-            entryRepository.save(new SpoonEntry(userId, "TARGET", 0, target, "target:" + today, now));
+        if (pace.points != growth.target()) {
+            String kind = "NEXT_WEEK".equals(when) ? "WEEKPACE" : "PACE";
+            entryRepository.save(new SpoonEntry(userId, kind, 0, pace.points, "pace:" + today, now));
         }
         return status(userId);
     }
@@ -107,7 +128,8 @@ public class SpoonService {
         Long wallet = entryRepository.wallet(userId);
         long balance = wallet == null ? legacyBalance(userId, today) : wallet + growth.milestoneDew();
         return new Status(unlimited ? Long.MAX_VALUE : balance, growth,
-                schedules.countWeeklySetbacks(userId, monday, monday.plusWeeks(1), today, now.toLocalTime()) > 0, unlimited, wallet != null);
+                schedules.countWeeklySetbacks(userId, monday, monday.plusWeeks(1), today, now.toLocalTime()) > 0, unlimited, hasEntry(userId, "balance:v2"),
+                unlimited || balance > 0 || growth.milestoneDew() > 0 || growth.openingDew());
     }
 
     @Transactional(readOnly = true)

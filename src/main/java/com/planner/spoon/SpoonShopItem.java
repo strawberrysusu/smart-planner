@@ -74,21 +74,16 @@ public enum SpoonShopItem {
     STAR_BARREL(Slot.BASE);
 
     enum Gate {
-        BASIC(0, 0), DECORATIVE(KokedamaStage.STUDENT, 10), RARE(KokedamaStage.ADULT, 25);
+        BASIC(KokedamaStage.EARLY), DECORATIVE(KokedamaStage.MIDDLE), RARE(KokedamaStage.LATE);
 
-        private final int sprouts;
-        private final int days;
+        final KokedamaStage stage;
 
-        Gate(int sprouts, int days) {
-            this.sprouts = sprouts;
-            this.days = days;
+        Gate(KokedamaStage stage) {
+            this.stage = stage;
         }
 
-        int sprouts() { return sprouts; }
-        int days() { return days; }
-
         boolean locked(Balance growth) {
-            return growth.sprouts() < sprouts && growth.balancedDays() < days;
+            return KokedamaStage.of(growth.sprouts()).compareTo(stage) < 0;
         }
     }
 

@@ -23,7 +23,7 @@ async function render(activeSection = 'calendar', viewMode = 'month', mobile = f
     mobileCalendar: mobile ? { showHolidays: true } : undefined,
     notificationSlot: createElement("button", { "aria-label": "Notifications" }),
     activeSection, viewMode, selectedDate, calendarScope, activeMembers: {}, members: [],
-    growth: { activity: 1, target: 50, projectedSprouts: 10 },
+    growth: { activity: 1, target: 50, projectedSprouts: 40 },
     onJumpDate: record, onViewModeChange: record, onDayCountChange: record, onChangeSection: record,
     onToday: () => record('today'),
     onPrev: () => record('prev'), onNext: () => record('next'),
@@ -151,7 +151,7 @@ test('모바일 월간 상단에서 월과 검색, 프로필을 바로 사용할
   const calls = await render('calendar', 'month', true)
   assert.match(trigger().textContent, /^12월/)
   const spoons = find('header button[aria-haspopup="dialog"][aria-label^="오늘의 균형"]')
-  assert.equal(spoons.textContent, '2%')
+  assert.equal(spoons.textContent, '최대 +100')
   assert.ok(spoons.querySelector('svg'), '새싹 그림을 보여 준다')
   await click(trigger())
   assert.deepEqual([...doc.querySelectorAll('[role="listbox"]')].map(el => el.getAttribute('aria-label')), ['연도', '월'])
@@ -278,14 +278,14 @@ test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초
   assert.equal(week(17.5).zone, 'balanced')
   assert.equal(week(37.5).statusText, '균형 잡힌 한 주')
   assert.equal(week(37.6).zone, 'excess')
-  await render('calendar', 'week', false, undefined, 'personal', { growth: { activity: 60, target: 50, projectedSprouts: 70 } })
+  await render('calendar', 'week', false, undefined, 'personal', { growth: { activity: 60, target: 50, projectedSprouts: 80 } })
   const buttons = doc.querySelectorAll<HTMLElement>('button.weekly-button')
   assert.equal(buttons.length, 2)
   for (const button of buttons) {
-    assert.equal(button.textContent, '120%')
-    assert.match(button.getAttribute('aria-label')!, /120%/)
+    assert.equal(button.textContent, '최대 +100')
+    assert.match(button.getAttribute('aria-label')!, /과다/)
     const balance = button.closest('.weekly-balance') as HTMLElement
-    assert.equal(balance.dataset.zone, 'excess')
+    assert.equal(balance.dataset.zone, 'full')
     assert.equal(balance.style.getPropertyValue('--position'), '60%')
     assert.equal(balance.style.getPropertyValue('--low'), '42.5%')
     assert.equal(balance.style.getPropertyValue('--high'), '57.5%')
@@ -301,6 +301,6 @@ test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초
   }
   await click(buttons[1])
   const popup = find('[role="dialog"][aria-hidden="false"]')
-  assert.match(popup.textContent, /60 \/ 50/)
-  assert.match(popup.textContent, /적정 범위 85–115%/)
+  assert.match(popup.textContent, /과다/)
+  assert.doesNotMatch(popup.textContent, /%/)
 })

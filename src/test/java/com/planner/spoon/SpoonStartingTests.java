@@ -47,7 +47,7 @@ class SpoonStartingTests {
     @Autowired SpoonEntryRepository entries;
 
     @Test
-    void currentLegacyBalanceCarriesOnceAndDoesNotProduceGrowth() {
+    void legacyBalanceCarriesOnceAndRestDaysEarnOnlyStageDew() {
         at("2026-12-09T10:00");
         Long userId = users.save(new User("start-" + UUID.randomUUID() + "@example.com", "x", "시작")).getId();
         assertThat(spoons.status(userId).balance()).isZero();
@@ -57,6 +57,7 @@ class SpoonStartingTests {
         assertThat(spoons.recordActivity(userId, 4, "schedule:1")).isZero();
         assertThat(spoons.begin(userId).growth().activity()).isZero();
         at("2027-01-04T10:00");
-        assertThat(spoons.status(userId).balance()).isEqualTo(20);
+        assertThat(spoons.status(userId).growth().sprouts()).isEqualTo(26 * 40);
+        assertThat(spoons.status(userId).balance()).isEqualTo(20 + 50);
     }
 }

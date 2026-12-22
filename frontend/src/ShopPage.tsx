@@ -12,9 +12,8 @@ import { ChestPicture, ItemPicture, SpoonPicture, TAB_ICONS } from './shopPictur
 import './ShopPage.css'
 import type { AccessoryItem, KokedamaColor, KokedamaView, Shop, ShopItem, SpoonStatus } from './types'
 
-const NAMES: Record<ShopItem, string> = { WATER: '물', NUTRIENT: '영양제', FLOWER_SEED: '랜덤 꽃씨', ...ACCESSORY_NAMES }
+const NAMES: Record<ShopItem, string> = { NUTRIENT: '영양제', FLOWER_SEED: '랜덤 꽃씨', ...ACCESSORY_NAMES }
 const ABOUT: Partial<Record<ShopItem, string>> = {
-  WATER: '물 주기 연출 1회분이에요. 성장에는 영향을 주지 않아요.',
   NUTRIENT: '이끼풀의 색을 바꿔요. 성장에는 영향을 주지 않아요.',
   FLOWER_SEED: '쓰면 이끼풀 머리의 꽃이 25가지 가운데 하나로 무작위로 바뀌어요. 이끼풀 화면에서 써요.',
   RIBBON: '이끼풀 머리 위에 다는 분홍 리본이에요.',
@@ -32,7 +31,7 @@ const isAccessory = (item: ShopItem): item is AccessoryItem => item in ACCESSORY
 type Category = keyof typeof TAB_ICONS
 const CATEGORIES: { id: Category; name: string; items: ShopItem[] }[] = [
   { id: 'ALL', name: '전체', items: [] },
-  { id: 'CARE', name: '돌보기', items: ['WATER', 'NUTRIENT', 'FLOWER_SEED'] },
+  { id: 'CARE', name: '돌보기', items: ['NUTRIENT', 'FLOWER_SEED'] },
   { id: 'GLASSES', name: '안경', items: GLASSES },
   { id: 'DECOR', name: '장식', items: DECOR },
   { id: 'STAND', name: '받침', items: STANDS },
@@ -186,7 +185,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
     setStatus(on ? tr('{0}: 달았어요.', name) : tr('{0}: 떼어서 보관함에 넣었어요.', name))
   }
 
-  const card = ({ item, price, owned: count, complete, locked }: Shop['products'][number]) => {
+  const card = ({ item, price, owned: count, complete }: Shop['products'][number]) => {
     const name = tr(NAMES[item])
     const on = isAccessory(item) && attached.includes(item)
     return (
@@ -203,7 +202,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
         </button>
         {on ? <span className="shop-tag shop-tag-on">{tr('달았어요')}</span>
           : picked === item && isAccessory(item) && !complete && <span className="shop-tag">{tr('입어 보는 중')}</span>}
-        <strong>{locked && !complete && <span className="material-symbols-outlined text-sm" aria-label={tr('잠김')}>lock</span>}{name}</strong>
+        <strong>{name}</strong>
         <span className="shop-price">{complete ? tr('샀어요') : <><SpoonPicture />{price}</>}</span>
       </li>
     )
@@ -238,10 +237,11 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
           </div>
         </div>
         {product.locked && !product.complete && shop && (
-          <div className="flex flex-col gap-1 text-sm">
-            <span>{tr('{0} 단계 또는 균형 {1}일에 열려요.', tr(product.requiredSprouts === 700 ? '학생' : '성인'), product.requiredDays)}</span>
-            <progress className="w-full accent-green-700" aria-label={tr('새싹')} max={product.requiredSprouts} value={shop.spoons.growth.sprouts} />
-            <span>{tr('새싹 {0}/{1} · 균형 {2}/{3}일', shop.spoons.growth.sprouts, product.requiredSprouts, shop.spoons.growth.balancedDays, product.requiredDays)}</span>
+          <div className="flex items-center gap-2 text-sm">
+            <span className="size-12 opacity-50 brightness-0 dark:invert" aria-hidden="true">
+              <Kokedama stage={product.requiredStage} color="GREEN" accessories={[]} label="" />
+            </span>
+            {tr('{0} 단계에서 열려요.', tr(product.requiredStage === 'MIDDLE' ? '학생' : '성인'))}
           </div>
         )}
         {!product.complete && !product.locked && short > 0 && <p className="shop-short">{tr('이슬이 {0}개 모자라요.', short)}</p>}
@@ -257,6 +257,12 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
     )
   }
 
+  if (!(shop?.spoons ?? spoons)?.marketUnlocked) return (
+    <div className="shop">
+      <KokedamaHeader section="shop" title={tr('상점')} onBack={onBack} />
+      <p role="status">{error || (shop ? tr('첫 이정표를 달성하면 상점이 열려요.') : tr('불러오는 중...'))}</p>
+    </div>
+  )
   return (
     <div className="shop">
       {/* 글자가 흐려지지 않도록 테두리에만 필터를 적용한다. */}
@@ -324,7 +330,11 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
           </div>
         )}
       />
-      <p className="shop-lead">{tr('이슬로 이끼풀을 꾸며 보세요!')}</p>
+      <details className="shop-lead">
+        <summary className="cursor-pointer">{tr('상점 둘러보기')}</summary>
+        <p>{tr('장식을 눌러 입어 보고 마음에 들면 이슬로 사세요.')}</p>
+        <p>{tr('이슬은 유지되고 쓰지 않은 물건은 매월 1일에 사라져요.')}</p>
+      </details>
 
       {error !== '' && (
         <p className="error" role="alert">
@@ -369,7 +379,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
               <div className="shop-page shop-fitting">
                 <figure className="shop-stage">
                   <MossScene row={example}>
-                    <Kokedama stage={stage} color={color} care={picked === 'WATER' ? 'dip' : undefined} accessories={fitting.worn} label={describe(stage, color, fitting.worn)} fit="xMidYMax meet" />
+                    <Kokedama stage={stage} color={color} accessories={fitting.worn} label={describe(stage, color, fitting.worn)} fit="xMidYMax meet" />
                   </MossScene>
                   {view !== null && <figcaption>{tr('{0}월의 이끼풀', Number(view.month.slice(5)))}</figcaption>}
                 </figure>

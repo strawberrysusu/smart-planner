@@ -1,7 +1,6 @@
 .sprout-panel {
   container-type: inline-size;
   --accent: var(--color-light-primary);
-  --tint: var(--color-light-primary-soft);
   color: var(--text);
   font-size: .875rem;
   line-height: 1.5;
@@ -10,7 +9,6 @@
 
 .dark .sprout-panel {
   --accent: var(--color-dark-primary);
-  --tint: var(--color-dark-primary-soft);
 }
 
 .sprout-layout {
@@ -29,12 +27,11 @@
 }
 
 @container (min-width: 38rem) {
-  .sprout-layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
-  .sprout-achievements { border-inline-start: 1px solid var(--line); padding-inline-start: 1.5rem; }
+  .sprout-layout:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+  .sprout-achievements + .sprout-achievements { border-inline-start: 1px solid var(--line); padding-inline-start: 1.5rem; }
 }
 
 .sprout-layout h3,
-.sprout-today,
 .sprout-progress,
 .sprout-bonus {
   display: flex;
@@ -52,13 +49,6 @@
 .sprout-layout .material-symbols-outlined { font-size: 1.25rem; }
 .sprout-layout p { margin: .5rem 0; color: var(--text-sub); font-size: .8125rem; }
 .sprout-layout p:last-child { margin: 1rem 0 0; font-weight: 500; }
-.sprout-today { margin-top: 1.25rem; flex-wrap: wrap; justify-content: space-between; }
-.sprout-today span { font-size: .8125rem; color: var(--accent); }
-.sprout-daily table { width: 100%; margin-top: 1rem; font-size: .8125rem; border-collapse: collapse; }
-.sprout-daily :is(td, th) { padding: .425rem .625rem; text-align: start; }
-.sprout-daily :is(td, th):last-child { text-align: end; }
-.sprout-daily th { color: var(--text-sub); font-weight: 500; border-bottom: 1px solid var(--line); }
-.sprout-daily tr[aria-current] { background: var(--tint); color: var(--accent); font-weight: 600; }
 .sprout-achievements ul { list-style: none; margin: .5rem 0 0; padding: 0; }
 .sprout-achievements li {
   display: grid;

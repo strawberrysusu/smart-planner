@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { KokedamaHealth } from './kokedamaHealth'
 import './InteractiveKokedama.css'
 import { tr } from './i18n'
@@ -16,6 +16,12 @@ export default function InteractiveKokedama({ view, health, care, hydrated, titl
   title?: ReactNode
   onTap?: () => void
 }) {
+  const [watering, setWatering] = useState(!!hydrated)
+  useEffect(() => {
+    if (!hydrated) return
+    const timer = window.setTimeout(() => setWatering(false), 4200)
+    return () => window.clearTimeout(timer)
+  }, [hydrated])
   const [awake, setAwake] = useState(false)
   const [taps, setTaps] = useState(0)
   if (care && (!awake || taps)) {
@@ -23,8 +29,9 @@ export default function InteractiveKokedama({ view, health, care, hydrated, titl
     setTaps(0)
   }
   const attached = view.accessories.filter((each) => each.attached).map((each) => each.item)
-  const rocks = taps - (!awake && !hydrated && view.stage === 'EARLY' && view.waterUsed === 0 ? 1 : 0)
-  const sleeping = rocks < 0
+  const sleepy = health?.tone === 'excess' || (!hydrated && view.stage === 'EARLY' && view.waterUsed === 0)
+  const rocks = taps - (!awake && sleepy ? 1 : 0)
+  const sleeping = rocks < 0 && !watering
   const motion = sleeping ? undefined : rocks > 0 ? rocks : taps ? 'wake' : 'idle'
   const hint = sleeping ? tr('눌러서 깨우기') : tr('눌러서 흔들기')
   return (
@@ -37,10 +44,10 @@ export default function InteractiveKokedama({ view, health, care, hydrated, titl
           accessories={attached}
           flower={view.flower ?? undefined}
           sleeping={sleeping}
-          rocking={care ? undefined : motion}
-          care={care}
+          rocking={care || watering ? undefined : motion}
+          care={care ?? (watering ? 'dip' : undefined)}
           fit="xMidYMax meet"
-          label={sleeping ? tr('아직 물을 주지 않아 잠든 이끼풀') : describe(view.stage, view.color, attached, view.flower ?? undefined)}
+          label={sleeping ? tr('잠자는 중') : describe(view.stage, view.color, attached, view.flower ?? undefined)}
         />
       </MossScene>
       <button

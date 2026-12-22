@@ -36,7 +36,7 @@ class SpoonUnlimitedTests {
         assertThat(before.balance()).isEqualTo(Long.MAX_VALUE);
 
         for (SpoonShopItem item : SpoonShopItem.values()) {
-            if (shop.shop(userId).products().stream().anyMatch(p -> p.item() == item && p.locked())) {
+            if (item == SpoonShopItem.WATER || shop.shop(userId).products().stream().anyMatch(p -> p.item() == item && p.locked())) {
                 org.assertj.core.api.Assertions.assertThatThrownBy(() -> shop.buy(userId, item, "buy-" + item.name()))
                         .isInstanceOf(com.planner.common.RuleException.class);
             } else {
@@ -48,20 +48,18 @@ class SpoonUnlimitedTests {
         assertThat(result.products()).allMatch(product -> product.locked() ? product.owned() == 0 : product.owned() >= 1);
         assertThat(result.spoons().unlimited()).isTrue();
         assertThat(result.spoons().balance()).isEqualTo(Long.MAX_VALUE);
-        assertThat(shop.buy(userId, SpoonShopItem.WATER, "buy-WATER").spoons().balance()).isEqualTo(Long.MAX_VALUE);
+        assertThat(shop.buy(userId, SpoonShopItem.RIBBON, "buy-RIBBON").spoons().balance()).isEqualTo(Long.MAX_VALUE);
     }
 
     @Test
     void repeatedRequestIsStillBoughtOnlyOnceAndBalanceNeverRunsOut() {
         Long userId = newUser();
 
-        for (int i = 0; i < 20; i++) {
-            shop.buy(userId, SpoonShopItem.WATER, "buy-" + i);
-        }
-        shop.buy(userId, SpoonShopItem.WATER, "buy-0");
-        ShopInfo info = owned(userId, SpoonShopItem.WATER);
+        shop.buy(userId, SpoonShopItem.RIBBON, "buy-0");
+        shop.buy(userId, SpoonShopItem.RIBBON, "buy-0");
+        ShopInfo info = owned(userId, SpoonShopItem.RIBBON);
 
-        assertThat(info.owned()).isEqualTo(20);
+        assertThat(info.owned()).isEqualTo(1);
         assertThat(info.balance()).isEqualTo(Long.MAX_VALUE);
     }
 

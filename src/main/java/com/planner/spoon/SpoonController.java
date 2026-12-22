@@ -29,7 +29,7 @@ public class SpoonController {
     public record BuyRequest(String item, String requestId) {
     }
 
-    public record TargetRequest(int target) {
+    public record TargetRequest(String mode, String when) {
     }
 
     @PostMapping("/api/spoons/start")
@@ -39,7 +39,7 @@ public class SpoonController {
 
     @PostMapping("/api/spoons/target")
     public SpoonService.Status target(@RequestBody TargetRequest body, HttpServletRequest request) {
-        return spoonService.target(LoginSession.getUserId(request), body.target());
+        return spoonService.target(LoginSession.getUserId(request), body.mode(), body.when());
     }
 
     @GetMapping("/api/spoons")

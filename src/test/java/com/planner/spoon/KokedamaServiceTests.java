@@ -67,7 +67,7 @@ class KokedamaServiceTests {
         credit(30);
         for (int day = 7; day <= 13; day++) {
             at("2026-12-%02dT10:00".formatted(day));
-            spoons.recordActivity(userId, 10, "schedule:" + day);
+            spoons.recordActivity(userId, 20, "schedule:" + day);
         }
         at("2026-12-14T10:00");
     }
@@ -85,31 +85,25 @@ class KokedamaServiceTests {
         Long other = users.save(new User("shelf-" + UUID.randomUUID() + "@example.com", "x", "선반")).getId();
         for (int day = 26; day <= 31; day++) {
             at("2027-01-%02dT10:00".formatted(day));
-            spoons.recordActivity(other, 10, "schedule:" + day);
+            spoons.recordActivity(other, 20, "schedule:" + day);
         }
         at("2027-02-01T00:00");
-        assertThat(spoons.status(other).growth().sprouts()).isEqualTo(665);
+        assertThat(spoons.status(other).growth().sprouts()).isEqualTo(600);
         spoons.recordFirst(other, SpoonService.First.EVENT);
         spoons.recordFirst(other, SpoonService.First.TEAM);
+        spoons.recordActivity(other, 20, "february");
+        at("2027-02-02T00:00");
         assertThat(kokedama.view(other).stage()).isEqualTo(KokedamaStage.MIDDLE);
         assertThat(kokedama.shelf(other).get(0).stage()).isEqualTo(KokedamaStage.EARLY);
     }
 
     @Test
     void wateringDoesNotChangeStageAndAnOldCountDoesNotWaterAgain() {
-        for (int i = 0; i < 6; i++) {
-            buy(SpoonShopItem.WATER);
-        }
-        assertThat(kokedama.view(userId)).extracting("stage", "waterUsed", "waterLeft")
-                .containsExactly(KokedamaStage.MIDDLE, 0, 6);
-
-
-        for (int i = 0; i < 6; i++) {
-            assertThat(kokedama.water(userId, i).stage()).isEqualTo(KokedamaStage.MIDDLE);
-            assertThat(kokedama.water(userId, i).waterUsed()).isEqualTo(i + 1);
-        }
-        assertThatThrownBy(() -> kokedama.water(userId, 6)).isInstanceOf(RuleException.class)
-                .hasMessageStartingWith("물이 없어요.");
+        long balance = spoons.status(userId).balance();
+        assertThat(kokedama.water(userId, 0).waterUsed()).isOne();
+        assertThat(kokedama.water(userId, 1).waterUsed()).isOne();
+        assertThat(kokedama.view(userId).stage()).isEqualTo(KokedamaStage.MIDDLE);
+        assertThat(spoons.status(userId).balance()).isEqualTo(balance);
     }
 
     @Test
@@ -161,7 +155,6 @@ class KokedamaServiceTests {
     void newMonthStartsWithANewKokedama() {
         buy(SpoonShopItem.NUTRIENT);
         buy(SpoonShopItem.RIBBON);
-        buy(SpoonShopItem.WATER);
         kokedama.changeColor(userId, KokedamaColor.TEAL);
         kokedama.attach(userId, SpoonShopItem.RIBBON, true);
 
@@ -172,9 +165,6 @@ class KokedamaServiceTests {
 
     @Test
     void finishedMonthsStayOnTheShelfAsTheyWere() {
-        for (int i = 0; i < 4; i++) {
-            buy(SpoonShopItem.WATER);
-        }
         for (int i = 0; i < 3; i++) {
             kokedama.water(userId, i);
         }
@@ -189,7 +179,6 @@ class KokedamaServiceTests {
                 KokedamaColor.TEAL, List.of(SpoonShopItem.RIBBON), null);
         at("2027-01-01T00:00");
         assertThat(kokedama.shelf(userId)).containsExactly(december);
-        assertThatThrownBy(() -> kokedama.water(userId, 0)).isInstanceOf(RuleException.class);
         assertThatThrownBy(() -> kokedama.attach(userId, SpoonShopItem.BELL, true)).isInstanceOf(RuleException.class);
 
 
@@ -258,14 +247,12 @@ class KokedamaServiceTests {
 
     @Test
     void simultaneousWateringUsesOnlyOne() throws Exception {
-        buy(SpoonShopItem.WATER);
-        buy(SpoonShopItem.WATER);
         List<Callable<Object>> waters = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
             waters.add(() -> kokedama.water(userId, 0));
         }
         assertThat(Together.run(waters)).allMatch(KokedamaService.View.class::isInstance);
-        assertThat(kokedama.view(userId)).extracting("waterUsed", "waterLeft").containsExactly(1, 1);
+        assertThat(kokedama.view(userId)).extracting("waterUsed", "waterLeft").containsExactly(1, 0);
     }
 
 }

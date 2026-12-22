@@ -32,8 +32,7 @@ public class SpoonShopService {
     }
 
     // owned = 이번 달에 사서 아직 안 쓴 개수
-    public record Product(SpoonShopItem item, int price, long owned, boolean complete, int requiredSprouts,
-            int requiredDays, boolean locked) {
+    public record Product(SpoonShopItem item, int price, long owned, boolean complete, KokedamaStage requiredStage, boolean locked) {
     }
 
     public record Shop(SpoonService.Status spoons, List<Product> products) {
@@ -49,12 +48,12 @@ public class SpoonShopService {
         List<SpoonItem> items = itemRepository.findByUserIdAndMonthKeyOrderByIdAsc(userId, month);
         var status = spoonService.status(userId);
         List<Product> products = Arrays.stream(SpoonShopItem.values())
-                .filter(item -> prices.containsKey(item.name()))
+                .filter(item -> item != SpoonShopItem.WATER && prices.containsKey(item.name()))
                 .map(item -> {
                     int price = prices.get(item.name());
                     var gate = item.gate();
                     long owned = items.stream().filter(each -> each.is(item) && !each.isUsed()).count();
-                    return new Product(item, price, owned, complete(items, item), gate.sprouts(), gate.days(),
+                    return new Product(item, price, owned, complete(items, item), gate.stage,
                             gate.locked(status.growth()));
                 })
                 .toList();
@@ -71,7 +70,7 @@ public class SpoonShopService {
         }
         Map<String, Integer> prices = catalog.prices();
         Integer price = prices.get(item.name());
-        if (price == null) {
+        if (item == SpoonShopItem.WATER || price == null) {
             throw new RuleException(HttpStatus.CONFLICT, "상점에 없는 물건입니다.");
         }
         if (item.gate().locked(spoonService.growth(userId, LocalDate.now(clock)))) {

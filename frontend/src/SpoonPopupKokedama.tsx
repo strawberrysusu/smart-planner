@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import InteractiveKokedama from './InteractiveKokedama'
 import { api } from './api'
 import { tr } from './i18n'
-import { healthLabel, type KokedamaHealth } from './kokedamaHealth'
+import type { KokedamaHealth } from './kokedamaHealth'
 import { ShelfPicture } from './ui/components/ShelfPicture'
 import { StorePicture } from './ui/components/StorePicture'
 import SpoonStatusBar from './SpoonStatusBar'
@@ -29,28 +29,40 @@ export default function SpoonPopupKokedama({ status, onChange, health, onOpen, o
     return () => { cancelled = true }
   }, [])
 
+  const watered = !!status?.growth?.checkedIn || !!view?.waterUsed
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function checkIn() {
+    if (busy || watered || !view) return
+    setBusy(true)
+    setError('')
+    const result = await api<KokedamaView>('POST', '/api/kokedama/water', { waterUsed: view.waterUsed })
+    setBusy(false)
+    if (result.ok && result.data) setView(result.data)
+    else setError(result.message)
+  }
+
   const button = 'flex-1 inline-flex items-center justify-center gap-1.5 h-10 rounded-full border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-md text-light-on-surface dark:text-dark-on-surface whitespace-nowrap'
   return (
     <div className="spoon-popup-kokedama flex flex-col items-center gap-2 p-3 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
       {status?.growth && <SpoonStatusBar key={status.growth.target} status={status} onChange={onChange} />}
-      <p className="m-0 text-xs leading-relaxed text-light-on-surface-variant dark:text-dark-on-surface-variant">
-        {tr('라벨 일정을 완료해 목표의 85~115%를 맞추면 자정에 새싹 100개를 받아요.')}
-      </p>
-      <button type="button" onClick={() => onOpen('showcase')} className="inline-flex items-center gap-1 font-label text-label-sm font-semibold text-light-primary dark:text-dark-primary hover:underline">
-        {tr('업적 보너스와 새싹 획득 방법')}
-        <span className="material-symbols-outlined text-[15px]" aria-hidden="true">arrow_forward</span>
-      </button>
+      <p className="m-0 text-xs leading-relaxed">{tr('라벨 일정을 완료하고 가운데에 머물면 자정에 새싹을 가장 많이 받아요.')}</p>
       <figure className="relative m-0 w-full aspect-[1/0.95] overflow-hidden rounded-xl border-2 border-[#49352d] [&>svg]:block [&>svg]:w-full [&>svg]:h-full">
-        {view && <InteractiveKokedama hydrated={!!status?.growth?.hydration} view={view} health={health} />}
+        {view && <InteractiveKokedama key={String(watered)} hydrated={watered} view={view} health={health} />}
       </figure>
-      {view && health && <span className="text-center text-xs font-semibold">{healthLabel(health)}</span>}
+      {view && (watered
+        ? <span role="status" className="text-xs">{tr('물을 줬어요.')}</span>
+        : <button type="button" className="w-full rounded-full py-2 text-xs font-semibold text-light-primary hover:bg-light-primary-soft dark:text-dark-primary dark:hover:bg-dark-primary-soft" disabled={busy} onClick={() => void checkIn()}>
+            {tr('체크인하면 무료로 물을 줘요.')}
+          </button>)}
+      {error && <span role="alert" className="text-xs">{error}</span>}
       <div className="flex w-full gap-2">
         <button type="button" className={button} onClick={() => onOpen('kokedama')}>
           <MossPicture className="size-6 shrink-0" />{tr('이끼풀')}
         </button>
-        <button type="button" className={button} onClick={() => onOpen('shop')}>
+        {status?.marketUnlocked && <button type="button" className={button} onClick={() => onOpen('shop')}>
           <StorePicture className="size-6 shrink-0" />{tr('상점')}
-        </button>
+        </button>}
         <button type="button" className={button} onClick={() => onOpen('showcase')}>
           <ShelfPicture className="size-6 shrink-0" />{tr('진열장')}
         </button>
