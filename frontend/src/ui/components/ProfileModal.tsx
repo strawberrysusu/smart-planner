@@ -36,7 +36,6 @@ const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend'; label
 const CARD = 'overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-low';
 const CARD_TITLE = 'm-0 font-title text-title-md font-bold text-light-on-surface dark:text-dark-on-surface';
 const CARD_HINT = 'font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant';
-const PREF_ICON = 'grid size-8 shrink-0 place-items-center rounded-full bg-light-surface-container text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant';
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
@@ -122,13 +121,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <h3 className={SETTINGS_GROUP_TITLE}>{tr('화면')}</h3>
 
             <div className={CARD}>
-              <div className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container sm:px-4">
-                <span className={PREF_ICON} aria-hidden="true">
-                  <span className="material-symbols-outlined text-[18px]">contrast</span>
-                </span>
+              <div className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+                <span className={SETTINGS_ROW_ICON} aria-hidden="true">contrast</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-body text-body-md font-medium text-light-on-surface dark:text-dark-on-surface">
-                    {tr('화면 테마')}
+                    {tr('화면 모드')}
                   </span>
                   <span className={`mt-0.5 block ${CARD_HINT}`}>
                     {isDark ? tr('다크 모드') : tr('라이트 모드')}
@@ -138,7 +135,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   type="button"
                   role="switch"
                   aria-checked={isDark}
-                  aria-label={tr('화면 테마')}
+                  aria-label={tr('화면 모드')}
                   onClick={onToggleTheme}
                   className="inline-flex min-h-11 shrink-0 items-center rounded-full p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary"
                 >
@@ -182,10 +179,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   onChange={(e) => onChangeDailyCapacity(Number(e.target.value))}
                   className="w-full accent-light-primary dark:accent-dark-primary"
                 />
-                <div className="flex justify-between font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  <span>{tr('6 (여유)')}</span>
-                  <span>{tr('10 (기본)')}</span>
-                  <span>{tr('16 (넉넉)')}</span>
+                {/* 10은 6~16의 40% 자리라서 양쪽 칸을 2:3으로 나눈다. */}
+                <div className="grid grid-cols-[2fr_auto_3fr] gap-x-1 wrap-normal font-mono text-mono-sm text-[length:min(0.75rem,3.75vw)] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span>{tr('6 (가볍게)')}</span>
+                  <span className="-translate-x-[10%] text-center">{tr('10 (기본)')}</span>
+                  <span className="text-right">{tr('16 (바쁘게)')}</span>
                 </div>
               </div>
             </section>

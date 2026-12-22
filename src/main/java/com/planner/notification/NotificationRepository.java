@@ -44,6 +44,15 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             + " where n.userId = :userId and n.readAt is null and n.id in :ids")
     int markRead(@Param("userId") Long userId, @Param("ids") Collection<Long> ids, @Param("now") LocalDateTime now);
 
+    // 한 팀원이 받았거나 보낸 초대의 (받은 회원, 일정)
+    @Query("select i.guest.userId, i.schedule.id from MeetingInvite i where i.guest.id = :memberId or i.host.id = :memberId")
+    List<Object[]> inviteNoticesOf(@Param("memberId") Long memberId);
+
+    @Modifying
+    @Transactional
+    @Query("delete from Notification n where n.userId = :userId and n.scheduleId = :scheduleId")
+    int deleteByUserIdAndScheduleId(@Param("userId") Long userId, @Param("scheduleId") Long scheduleId);
+
     @Modifying
     @Transactional
     @Query("delete from Notification n where n.taskId = :taskId")

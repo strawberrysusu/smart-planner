@@ -85,7 +85,7 @@ function Tools({ scheduleId, onChanged }: Props) {
       }
       setMessage(r.message); return
     }
-    setInbox(inbox.map(i => i.id === invite.id ? {...i,reply} : i)); setSlots(null); setCheck(null); setMessage(tr('‘{0}’로 답장했어요.', tr(labels[reply]))); onChanged()
+    setInbox(inbox.map(i => i.id === invite.id ? {...i,reply} : i)); setSlots(null); setCheck(null); setMessage(tr('‘{0}’ 답장을 보냈어요.', tr(labels[reply]))); onChanged()
   }
 
   async function cancelInvite(guest: Guest) {
@@ -160,6 +160,7 @@ function Tools({ scheduleId, onChanged }: Props) {
           <button type="button" className="tools-primary" disabled={!selected.length || !date} onClick={() => run(findSlots)}>{tr('공통 30분 빈 시간 찾기')}</button>
         </div>
         <p className="tools-hint">{tr('한국 시간 09:00~18:00 기준. 종료 미정 일정은 1시간, 부재중이면 그날 남은 시간까지 제외해요.')}</p>
+        <p className="tools-hint">{tr('팀원의 ‘나만 보기’ 일정은 반영되지 않아요.')}</p>
         {slots && <div aria-live="polite" className="tools-panel">{slots.length ? <><strong className="tools-section-label">{tr('{0} 가능한 시간', date)}</strong><ul className="collab-slots">{slots.map(s => <li key={s.start}>{s.start.slice(11,16)}~{s.end.slice(11,16)}</li>)}</ul></> : tr('모두 비어 있는 30분이 없어요.')}</div>}
         {owner ? <><div className="collab-actions"><button type="button" disabled={!selected.length} onClick={() => run(async()=>{await inspect()})}>{tr('이 일정 충돌 확인')}</button><button type="button" disabled={!selected.length} onClick={() => run(invite)}>{check?.conflict ? tr('충돌을 확인하고 초대 보내기') : tr('선택한 팀원 초대')}</button></div>
           {check && <p role="status" className="tools-status">{check.awayConflict ? tr('선택한 시간에 부재중 일정이 겹쳐요.') : check.conflict ? tr('다른 일정과 시간이 겹쳐요.') : tr('겹치는 일정이 없어요.')}</p>}</> : <p className="tools-hint">{tr('내 일정을 선택하면 팀원을 초대할 수 있어요.')}</p>}

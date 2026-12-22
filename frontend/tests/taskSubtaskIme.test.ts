@@ -17,7 +17,7 @@ after(async () => {
 })
 
 const setValue = Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!
-async function mount(t: TestContext, props = {}) {
+async function mount(t: TestContext, props = {}, onSave?: (data: { spoons: number }) => unknown) {
   const host = doc.createElement('div')
   doc.body.appendChild(host)
   const root = createRoot(host)
@@ -32,10 +32,10 @@ async function mount(t: TestContext, props = {}) {
     isOpen: true, initialTask: null, defaultTitle: '면접 준비', defaultDate: '2026-12-14',
     taskLists: [{ id: 'focus', title: '집중' }], defaultListId: 'focus', onClose: close,
     tasks: [], events: [], dailyCapacity: 10, todayIso: '2026-12-14', ...props,
-    onSave: ({ subtasks, dueDate, dueTime }: { subtasks: TaskSubtask[], dueDate?: string, dueTime?: string }) => {
+    onSave: onSave ?? (({ subtasks, dueDate, dueTime }: { subtasks: TaskSubtask[], dueDate?: string, dueTime?: string }) => {
       deadlines.push({ dueDate, dueTime })
       saves.push(subtasks)
-    },
+    }),
   })))
   const box = host.querySelector<HTMLInputElement>('input[placeholder^="세부 단계"]')!
   box.focus()
@@ -68,7 +68,7 @@ async function mount(t: TestContext, props = {}) {
       titles.map(title => ({ title, completed: false })))
     assert.equal(close.mock.callCount(), 1)
   }
-  return { host, deadlines, box, input, enter, check, save, clickAdd: () => act(async () => { add.click() }) }
+  return { host, deadlines, saves, close, box, input, enter, check, save, clickAdd: () => act(async () => { add.click() }) }
 }
 
 for (const [flag, isComposing, keyCode] of [['isComposing', true, 13], ['keyCode 229', false, 229]] as const) {
@@ -167,4 +167,79 @@ test('마감일을 선택하면 회복을 반영하고 여유 있는 날이 없�
   assert.equal(balance.querySelector('button'), null)
   await save()
   assert.deepEqual(deadlines, [{ dueDate: dated.dueDate, dueTime: undefined }])
+})
+
+const press = (host: { querySelector: typeof doc.querySelector }) =>
+  act(async () => { host.querySelector<HTMLButtonElement>('button[type=submit]')!.click() })
+const fill = (box: HTMLInputElement, value: string) => act(async () => {
+  setValue.call(box, value)
+  box.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
+})
+
+test('달력에서 연 새 할 일은 고른 날짜를 마감일로 저장한다', async t => {
+  const { deadlines, save } = await mount(t, { anchorDate: '2026-12-14' })
+  await save()
+  assert.deepEqual(deadlines, [{ dueDate: '2026-12-14', dueTime: undefined }])
+})
+
+test('추가를 누르지 않은 세부 단계도 저장할 때 함께 들어간다', async t => {
+  const { host, saves, input } = await mount(t)
+  await input('  자기소개  ')
+  await press(host)
+  assert.deepEqual(saves.map(steps => steps.map(s => s.title)), [['자기소개']])
+})
+
+test('저장에 실패하면 적은 내용을 둔 채 창이 남고, 다시 누르면 같은 내용을 보낸다', async t => {
+  const sent: string[] = []
+  const answers = [false, true]
+  const { host, close, input } = await mount(t, {}, async data => { sent.push(JSON.stringify(data)); return answers.shift()! })
+  await fill(host.querySelector<HTMLInputElement>('#task-title')!, '적던 제목')
+  await input('자기소개')
+  await press(host)
+  assert.equal(close.mock.callCount(), 0)
+  assert.equal(host.querySelector<HTMLInputElement>('#task-title')!.value, '적던 제목')
+  assert.match(host.querySelector('[role=alert]')!.textContent, /저장하지 못했어요/)
+  await press(host)
+  assert.equal(close.mock.callCount(), 1)
+  assert.equal(sent.length, 2)
+  assert.equal(sent[0], sent[1])
+})
+
+test('예상 부하는 지우고 음수로 다시 적을 수 있고, 적은 숫자로 저장한다', async t => {
+  const spoons: number[] = []
+  const { host } = await mount(t, {}, data => { spoons.push(data.spoons) })
+  const box = host.querySelector<HTMLInputElement>('#task-spoons')!
+  await fill(box, '')
+  assert.equal(box.value, '')
+  await fill(box, '-3')
+  assert.equal(box.value, '-3')
+  await press(host)
+  assert.deepEqual(spoons, [-3])
+})
+
+test('접힌 예상 부하 값이 잘못되면 칸을 펼치고 까닭을 보여 준다', async t => {
+  const { host, saves } = await mount(t)
+  const box = host.querySelector<HTMLInputElement>('#task-spoons')!
+  const details = host.querySelector('details')!
+  for (const wrong of ['1.3', '11', '']) {
+    await fill(box, wrong)
+    details.removeAttribute('open')
+    await press(host)
+    assert.equal(saves.length, 0)
+    assert.ok(details.hasAttribute('open'))
+    assert.match(host.querySelector('[role=alert]')!.textContent, /0\.5 단위/)
+  }
+  await fill(box, '2.5')
+  assert.equal(host.querySelector('[role=alert]'), null)
+  await press(host)
+  assert.equal(saves.length, 1)
+})
+
+test('저장이 끝나 창이 닫히는 사이에 또 눌러도 한 번만 저장한다', async t => {
+  let saves = 0
+  const { host, close } = await mount(t, {}, async () => { saves++; return true })
+  await press(host)
+  await press(host)
+  assert.equal(saves, 1)
+  assert.equal(close.mock.callCount(), 1)
 })

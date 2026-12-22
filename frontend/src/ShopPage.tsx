@@ -238,7 +238,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
         </div>
         {product.locked && !product.complete && shop && (
           <div className="flex items-center gap-2 text-sm">
-            <span className="size-12 opacity-50 brightness-0 dark:invert" aria-hidden="true">
+            <span className="size-12 opacity-50 brightness-0" aria-hidden="true">
               <Kokedama stage={product.requiredStage} color="GREEN" accessories={[]} label="" />
             </span>
             {tr('{0} 단계에서 열려요.', tr(product.requiredStage === 'MIDDLE' ? '학생' : '성인'))}
@@ -283,7 +283,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
             {shop.spoons.unlimited && <span className="help-tip-line">{tr('테스트용으로 이슬이 무한이에요.')}</span>}
             <span className="help-tip-line">{tr('균형을 연속 3일마다 +15, 한 주에 5일이면 +40, 한 달에 20일이면 +100 이슬을 받아요.')}</span>
             <span className="help-tip-line">{tr('학생이 되면 +50, 성인이 되면 +150 이슬을 받아요.')}</span>
-            <span className="help-tip-line">{tr('이슬은 유지되고 쓰지 않은 물건은 매월 1일에 사라져요.')}</span>
+            <span className="help-tip-line">{tr('이슬과 성장 단계는 이어져요. 산 물건과 바꾼 색·꽃은 쓰는 중이어도 매월 1일에 사라져요.')}</span>
           </HelpTip>
         ) : undefined}
         topRight={shop !== null && (
@@ -328,7 +328,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
       <details className="shop-lead">
         <summary className="cursor-pointer">{tr('상점 둘러보기')}</summary>
         <p>{tr('장식을 눌러 입어 보고 마음에 들면 이슬로 사세요.')}</p>
-        <p>{tr('이슬은 유지되고 쓰지 않은 물건은 매월 1일에 사라져요.')}</p>
+        <p>{tr('이슬과 성장 단계는 이어져요. 산 물건과 바꾼 색·꽃은 쓰는 중이어도 매월 1일에 사라져요.')}</p>
       </details>
 
       {error !== '' && (

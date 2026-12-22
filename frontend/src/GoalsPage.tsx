@@ -167,7 +167,7 @@ function GoalsPage({ onBack }: Props) {
       'PUT',
       '/api/goals/share',
       { shared: next },
-      next ? tr('목표를 팀원과 공유해요.') : tr('목표 공유를 껐어요.'),
+      next ? tr('목표 공유를 켰어요. 팀에 속해 있으면 팀원에게 보여요.') : tr('목표 공유를 껐어요.'),
     )
   }
 
@@ -291,7 +291,7 @@ function GoalsPage({ onBack }: Props) {
                 <span className="grid size-12 place-items-center rounded-full bg-light-surface-container text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant" aria-hidden="true">
                   <span className="material-symbols-outlined text-[26px]">flag</span>
                 </span>
-                <p className="m-0 max-w-[28ch] font-body text-body-md text-light-on-surface-variant [word-break:keep-all] dark:text-dark-on-surface-variant">
+                <p className="m-0 text-balance font-body text-body-md text-light-on-surface-variant [word-break:keep-all] dark:text-dark-on-surface-variant">
                   {tr('아직 목표가 없어요. 아래에서 만들어 주세요.')}
                 </p>
               </div>

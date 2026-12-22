@@ -416,6 +416,38 @@ test('회차 기타의 이름·색과 편집 초안은 날짜 이동 후에도 �
   assert.deepEqual(calls[0].slice(1, 4), ['s-7', false, undefined])
 })
 
+test('반복 일정에서도 고른 라벨을 다시 누르면 떼고, 저장된 회차는 라벨 없음을 명시해 보낸다', async () => {
+  const saved = await renderRecurring(7)
+  await pickLabel('기존 회차')
+  await act(async () => send())
+  assert.equal((saved[0][0] as CalendarEvent).calendarId, '8', '떼면 날짜 라벨로 돌아간다')
+  assert.equal((saved[0][0] as CalendarEvent).occurrenceLabel, null)
+  assert.deepEqual(saved[0].slice(1, 4), ['s-7', false, undefined])
+})
+
+test('반복 회차의 기타 라벨도 해제할 수 있다', async () => {
+  const saved = await renderRecurring(-1)
+  await pickLabel('기타 · 기존 회차')
+  await pickLabel('기타 해제')
+  await act(async () => send())
+  assert.equal((saved[0][0] as CalendarEvent).occurrenceLabel, null)
+})
+
+test('새 반복 일정에서 고른 라벨을 다시 누르면 선택하지 않은 상태로 저장한다', async () => {
+  const calls = await renderRecurring(null)
+  await act(async () => {
+    const select = doc.querySelector<HTMLSelectElement>('select[aria-label="반복"]')!
+    select.value = 'DAILY'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  await edit('date', 2, '2028-01-05')
+  await pickLabel('업무')
+  await pickLabel('업무')
+  await act(async () => send())
+  assert.equal((calls[0][0] as CalendarEvent).calendarId, '8')
+  assert.deepEqual(calls[0].slice(1, 4), [undefined, false, undefined])
+})
+
 test('일반 회차의 저장된 이름을 표시하고 직접 선택한 일반 라벨은 기타 취소와 날짜 이동 후에도 유지한다', async () => {
   const calls = await renderRecurring(7)
   assert.match(doc.querySelector('[aria-pressed=true]')!.textContent, /기존 회차/)

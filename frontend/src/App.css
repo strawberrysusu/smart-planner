@@ -165,6 +165,10 @@ button:disabled {
   color: #b3261e;
 }
 
+.dark .text-button.danger {
+  color: var(--color-dark-error);
+}
+
 .sub {
   margin: 0;
   color: var(--text-sub);
@@ -322,6 +326,7 @@ button:disabled {
 }
 
 .choice input {
+  flex-shrink: 0;
   margin: 3px 0 0;
   width: 18px;
   height: 18px;
@@ -545,12 +550,12 @@ a.menu-item {
 
 .settings-preferences .settings-select {
   max-width: 100%;
-  min-height: 44px;
+  min-height: 2.75rem;
   padding: 0 40px 0 16px;
   appearance: none;
   -webkit-appearance: none;
-  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
-  font-size: 14px;
+  font-family: var(--font-label);
+  font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25rem;
   color: var(--color-light-on-surface);
@@ -582,7 +587,7 @@ a.menu-item {
 
   .settings-menu .planner-options button:not([role="switch"]),
   .settings-menu .planner-switch-row,
-  .settings-menu .settings-preferences :is(button, .settings-select, [role="option"]) {
+  .settings-menu .settings-preferences :is(button:not([role="switch"]), .settings-select, [role="option"]) {
     min-height: 3rem;
   }
 
@@ -686,6 +691,12 @@ a.menu-item {
   line-height: 1.375rem;
   letter-spacing: 0;
   color: var(--color-light-on-surface);
+}
+
+.settings-form .plain-fieldset legend {
+  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.375rem;
 }
 
 .settings-form label {
@@ -835,7 +846,8 @@ a.menu-item {
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings-form .panel h2 {
+.dark .settings-form .panel h2,
+.dark .settings-form .plain-fieldset legend {
   color: var(--color-dark-on-surface);
 }
 
@@ -902,11 +914,17 @@ a.menu-item {
   border-color: var(--color-dark-primary);
 }
 
+.dark .survey h1 {
+  color: var(--color-dark-on-surface);
+}
+
+.dark .survey .choice,
 .dark .settings-form .panel .choice {
   background: var(--color-dark-surface-container-high);
   border-color: var(--color-dark-outline-variant);
 }
 
+.dark .survey .choice.on,
 .dark .settings-form .panel .choice.on {
   background: var(--color-dark-primary-soft);
   border-color: var(--color-dark-primary);
@@ -1100,8 +1118,12 @@ a.menu-item {
 }
 
 .label-help button {
-  width: 28px;
-  height: 28px;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  line-height: 1;
   font-weight: 700;
   color: var(--text-sub);
   background: var(--surface);
@@ -1257,6 +1279,15 @@ a.menu-item {
   box-sizing: border-box;
   border: 2px solid;
   border-radius: 50%;
+}
+
+.interview-page {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .interview {
@@ -1416,7 +1447,7 @@ a.menu-item {
 }
 
 .segmented.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
 }
 
 .segmented.three .segment {
@@ -1629,6 +1660,12 @@ a.menu-item {
   --text-sub: var(--color-dark-on-surface-variant, #9fa3a3);
 }
 
+/* 서랍도 같은 어두운 색이라 한 단계 밝게 하고 테두리를 둘러야 카드로 보인다. */
+.dark .drawer-head .bell-panel {
+  --surface: var(--color-dark-surface-container-high, #282a2a);
+  border: 1px solid var(--color-dark-outline, #707474);
+}
+
 .dark .bell-panel .error {
   color: var(--color-dark-error, #d48b88);
 }
@@ -1812,6 +1849,34 @@ a.menu-item {
   }
 }
 
+.drawer-head .topbar-bell {
+  position: static;
+}
+
+.drawer-head .bell-panel {
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  width: auto;
+  max-height: calc(100dvh - 96px);
+}
+
+/* 창 폭이나 글자 크기 때문에 한 줄에 다 들어가지 않으면 넘치는 버튼을 다음 줄로 내린다. */
+@media (min-width: 48rem) {
+  .planner-topbar {
+    height: auto;
+    min-height: 4rem;
+    flex-wrap: wrap;
+    padding-block: 0.5rem;
+  }
+
+  .planner-topbar > :last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+}
+
 .card,
 .survey {
   font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
@@ -1976,6 +2041,37 @@ a.menu-item {
   border-radius: 9999px;
 }
 
+/* :where로 우선순위를 낮춰 화면마다 따로 정한 어두운 색을 덮지 않는다. */
+.dark :where(.feature-shell) .panel {
+  background: var(--color-dark-surface-container-low);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark :where(.feature-shell, .survey) .btn-primary {
+  color: var(--color-dark-on-ink);
+  background: var(--color-dark-ink);
+}
+
+.dark :where(.feature-shell, .survey) .btn-primary:hover {
+  background: var(--color-dark-ink-hover);
+}
+
+.dark :where(.feature-shell) :is(.btn-secondary, .icon-button) {
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark :where(.feature-shell) .account-banner {
+  background: var(--color-dark-surface-container-high);
+}
+
+.dark :where(.feature-shell) .notice-box {
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark :where(.feature-shell, .survey) .error {
+  color: var(--color-dark-error);
+}
 
 @media (min-width: 768px) {
   .feature-shell.feature-shell-wide {
@@ -1993,6 +2089,15 @@ a.menu-item {
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  /* 팀이 없을 때는 달력처럼 높이를 맞출 내용이 없어 화면 전체를 스크롤한다. */
+  .feature-shell.feature-shell-wide:has(.team-forms) {
+    overflow-y: auto;
+  }
+
+  .feature-shell-wide .feature-shell-inner:has(.team-forms) {
+    flex: none;
   }
 }
 

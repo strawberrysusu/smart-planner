@@ -3,12 +3,12 @@ import { api } from '../api'
 import { REMIND_CHOICES, remindText } from '../reminders'
 import { tr } from '../i18n'
 
-type Props = { scheduleId: number | null; onChanged: () => void }
+type Props = { scheduleId: number | null; onChanged: () => void; noEvents?: boolean }
 type Settings = { primaryMinutes: number | null; extraMinutes: number[]; expiredMinutes?: number[] }
 
-export function RemindersPanel({ scheduleId, onChanged }: Props) {
+export function RemindersPanel({ scheduleId, onChanged, noEvents }: Props) {
   if (scheduleId === null) return <section className="tools-panel">
-    <p className="tools-empty">{tr('추가 알림을 설정할 저장된 일정을 먼저 선택하세요.')}</p>
+    <p className="tools-empty">{noEvents ? tr('지금 보고 있는 달에 내 일정이 없어요. 먼저 새 일정을 추가해 주세요.') : tr('추가 알림을 설정할 저장된 일정을 먼저 선택하세요.')}</p>
   </section>
   return <SavedReminders key={scheduleId} id={scheduleId} onChanged={onChanged} />
 }

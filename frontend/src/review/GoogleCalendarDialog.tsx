@@ -2,6 +2,7 @@ import { lazy, Suspense, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { KeyboardEvent, RefObject } from 'react'
 import { tr } from '../i18n'
+import { useEscapeOutside } from './useEscapeOutside'
 import './calendarTools.css'
 
 const GoogleImport = lazy(() => import('./GoogleImport').then(m => ({ default: m.GoogleImport })))
@@ -13,6 +14,7 @@ export function GoogleCalendarDialog({ onClose, onChanged, anchorRef }: {
 }) {
   const panel = useRef<HTMLDivElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
+  useEscapeOutside(onClose)
 
   useLayoutEffect(() => {
     const returnFocus = () => anchorRef?.current?.focus({ preventScroll: true })

@@ -507,7 +507,7 @@ function PasswordForm({ onSaved }: { onSaved: () => void }) {
     <form className="panel" onSubmit={submit} noValidate>
       <h2>{tr('비밀번호')}</h2>
       <label>
-        {tr('지금 비밀번호')}
+        {tr('현재 비밀번호')}
         <input
           type="password"
           value={current}
@@ -656,7 +656,7 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
       </p>
       {!data.mailAvailable && (
         <p className="notice-box">
-          {tr('지금은 서버에서 메일을 보내지 않아요. 켜 두면 서버에서 메일 보내기를 시작한 뒤부터 받아요. 화면 오른쪽 위 종 버튼 알림은 그대로 와요.')}
+          {tr('지금은 서버에서 메일을 보내지 않아요. 켜 두면 서버에서 메일 보내기를 시작한 뒤부터 받아요. 종 모양 버튼의 알림은 그대로 와요.')}
         </p>
       )}
       <Result error={error} status={status} />

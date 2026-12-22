@@ -12,6 +12,10 @@ import { isArchived } from '../utils/taskArchive';
 import { MiniCalendar } from './MiniCalendar';
 import { PentaskHomeButton } from './PentaskLogo';
 import { tr } from '../../i18n';
+import { labelDot } from '../labelDot';
+
+// 팀 달력에는 라벨이 한두 개뿐이라 네 칸 그림이 깨져 보인다.
+const LABEL_ICON = ['bg-light-primary-container dark:bg-dark-primary-container', 'bg-lavender-label', 'bg-light-tertiary-container dark:bg-dark-tertiary-container', 'bg-coral-label'];
 
 interface SidebarOptionsProps {
   activeSection: AppSection;
@@ -60,6 +64,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
     viewMode: ViewMode;
     selectView: (view: ViewMode) => void;
     nickname: string;
+    notifications?: React.ReactNode;
     openProfile: () => void;
   };
   onSelectTasks?: () => void;
@@ -122,8 +127,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
   return (
     <div className="planner-sidebar-content flex flex-col gap-gutter-md h-full min-h-0">
       {isDrawer && (
-        <div className="flex items-center justify-between">
+        <div className="drawer-head relative flex items-center justify-between">
           <PentaskHomeButton inDrawer activeSection={activeSection} onClick={onHome} />
+          {mobileNavigation?.notifications && <span className="topbar-bell ml-auto">{mobileNavigation.notifications}</span>}
           {onCloseDrawer && (
             <button
               type="button"
@@ -361,7 +367,7 @@ export function SidebarOptions({
         </span>
         <span
           className={`material-symbols-outlined text-[16px] shrink-0 ${
-            active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
+            active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60'
           }`}
           aria-hidden="true"
         >
@@ -500,7 +506,7 @@ export function SidebarOptions({
                             >
                               {dday.label}
                             </span>
-                            <span className="truncate">{nextTask.title}</span>
+                            <span className="truncate font-body">{nextTask.title}</span>
                           </div>
                         );
                       })()}
@@ -550,7 +556,8 @@ export function SidebarOptions({
               {/* 목록을 접어도 달력의 일정 필터는 바뀌지 않는다. */}
               <SwitchRow checked={showCalendarList} label={tr('라벨 보기')} onToggle={onToggleCalendarList}>
                 <span className="grid w-2.5 h-2.5 grid-cols-2 gap-px shrink-0">
-                  {categories.slice(0, 4).map((cal) => <span key={cal.id} className={cal.swatchClass} />)}
+                  {(calendarScope === 'team' || categories.length < 4 ? LABEL_ICON : categories.slice(0, 4).map((cal) => labelDot(cal.swatchClass)))
+                    .map((swatch, index) => <span key={index} className={swatch} />)}
                 </span>
               </SwitchRow>
             </div>
@@ -584,7 +591,7 @@ export function SidebarOptions({
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        <span className={`w-3 h-3 rounded-sm shrink-0 ${cal.swatchClass}`} aria-hidden="true" />
+                        <span className={`w-3 h-3 rounded-sm shrink-0 ${labelDot(cal.swatchClass)}`} aria-hidden="true" />
                         <span className="font-body text-body-sm truncate">{cal.label}</span>
                       </span>
                       <span
@@ -630,7 +637,7 @@ export function SidebarOptions({
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="font-mono text-mono-sm tabular-nums opacity-80">{myEventCount}</span>
-                    <span className={`material-symbols-outlined text-[16px] ${showMyEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'}`} aria-hidden="true">
+                    <span className={`material-symbols-outlined text-[16px] ${showMyEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60'}`} aria-hidden="true">
                       {showMyEvents ? 'check_box' : 'check_box_outline_blank'}
                     </span>
                   </span>
@@ -656,7 +663,7 @@ export function SidebarOptions({
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="font-mono text-mono-sm tabular-nums opacity-80">{teamEventCount}</span>
-                    <span className={`material-symbols-outlined text-[16px] ${showTeamEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'}`} aria-hidden="true">
+                    <span className={`material-symbols-outlined text-[16px] ${showTeamEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60'}`} aria-hidden="true">
                       {showTeamEvents ? 'check_box' : 'check_box_outline_blank'}
                     </span>
                   </span>

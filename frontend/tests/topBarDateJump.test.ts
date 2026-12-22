@@ -183,6 +183,24 @@ test('월 휠을 1월 앞으로 넘기면 전년도 12월로 이동한다', asyn
   await click(find('dialog'))
 })
 
+test('글자를 키워도 휠 가운데의 연도와 고른 연도가 같다', async () => {
+  doc.documentElement.style.fontSize = '24px'
+  try {
+    const calls = await render('calendar', 'month', true)
+    await click(trigger())
+    const years = find('dialog [role="listbox"][aria-label="연도"]')
+    assert.equal(years.scrollTop, (2026 - 1900) * 72)
+    years.scrollTop += 72
+    await act(async () => {
+      years.dispatchEvent(new win.Event('scroll'))
+      await new Promise(resolve => setTimeout(resolve, 120))
+    })
+    assert.deepEqual(calls, ['2027-12-31'])
+  } finally {
+    doc.documentElement.style.fontSize = ''
+  }
+})
+
 test('영어에서는 월·연도, 일본어에서는 연도·월 순서로 휠을 보여 준다', async () => {
   await prefs.updatePreference('language', 'en')
   await render('calendar', 'month', false)

@@ -75,6 +75,7 @@ test('데스크톱 보기 메뉴에서 직접 입력한 26일이 한 줄로 펼�
   const january = schedule(7, '2027-01-05', '새해 일정')
   await render('/calendar?month=2026-12&selected=2026-12-21', requests, { '2027-01': [january] })
 
+  const beforeRange = requests.filter(month => month === '2027-01').length
   const picker = find('header button[aria-label="캘린더 보기 방식"]')
   await click(picker)
   const daysTrigger = [...doc.querySelectorAll<HTMLElement>('header [role="menuitem"]')]
@@ -109,7 +110,7 @@ test('데스크톱 보기 메뉴에서 직접 입력한 26일이 한 줄로 펼�
   await waitFor(() => grid.textContent?.includes(january.title) ? true : null, '다음 달 일정')
   assert.ok(requests.includes('2026-12'))
   assert.ok(requests.includes('2027-01'))
-  assert.equal(requests.filter(month => month === '2027-01').length, 1)
+  assert.equal(requests.filter(month => month === '2027-01').length - beforeRange, 1)
 
   await click(find('header button[aria-label="다음 26일"]'))
   assert.equal(win.location.search, '?days=2027-01-16&count=26')

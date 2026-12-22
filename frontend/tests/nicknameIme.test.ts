@@ -82,7 +82,7 @@ async function mount(t: TestContext, screen: Screen, firstSave?: Promise<Respons
       onMeChange: (id: number, fields: unknown) => changes.push([id, fields]), onBack() {}, onLogout() {}, vocaUrl: '',
     })))
     const account = [...host.querySelectorAll<HTMLButtonElement>('.settings-menu button')]
-      .find(button => button.textContent.includes('계정 및 달력 설정'))
+      .find(button => button.textContent.includes('계정 설정'))
     assert.ok(account)
     await act(async () => { account.click() })
     const current = doc.querySelector<HTMLInputElement>('dialog input[type=password]')!

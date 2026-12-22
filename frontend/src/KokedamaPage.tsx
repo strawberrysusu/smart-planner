@@ -165,7 +165,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
       {view !== null && (
         <div className="kokedama-layout">
           <section className="panel kokedama-home" aria-labelledby="kokedama-title">
-            <figure className="kokedama-stage">
+            <figure className="kokedama-stage @container">
               <InteractiveKokedama
                 hydrated={!!growth?.checkedIn || !!view.waterUsed}
                 key={view.month}
@@ -178,14 +178,14 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
               {shelf !== null && (
                 <button
                   type="button"
-                  className="absolute right-2.5 top-2.5 z-10 inline-flex min-h-9 items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface-container-lowest/95 px-2.5 font-label text-label-md text-light-on-surface shadow-sm dark:border-dark-outline-variant dark:bg-dark-surface-container/95 dark:text-dark-on-surface"
+                  className="absolute right-2.5 top-2.5 @max-[12.5rem]:top-12 z-10 inline-flex min-h-9 items-center gap-1 rounded-full border border-light-outline-variant bg-light-surface-container-lowest/95 px-2.5 font-label text-label-md text-light-on-surface shadow-sm dark:border-dark-outline-variant dark:bg-dark-surface-container/95 dark:text-dark-on-surface"
                   aria-haspopup="dialog"
                   aria-label={tr('선반')}
                   title={tr('선반')}
                   onClick={() => shelfDialog.current?.showModal()}
                 >
                   <ShelfPicture className="size-5 shrink-0" />
-                  <span>{tr('선반 보기')}</span>
+                  <span className="@max-[18.25rem]:hidden">{tr('선반 보기')}</span>
                 </button>
               )}
             </figure>
@@ -207,7 +207,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
                 </div>
               )}
               <p>
-                <strong className="inline-flex items-center gap-1"><SproutPicture />{tr(STAGE_NAMES[view.stage])}
+                <strong className="inline-flex items-center gap-1"><SproutPicture />{tr(STAGE_NAMES[view.stage])}{' '}
                   {growth && (view.stage === 'LATE' ? tr('새싹 {0}', growth.sprouts) : `${growth.sprouts} / ${view.stage === 'EARLY' ? 700 : 2100}`)}
                 </strong>
                 <StageHelp color={view.color} />
@@ -322,7 +322,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
             ) : (
               <p className="sub small">
                 {shelf.length === 0
-                  ? tr('매월 마지막 모습이 여기에 남아요.')
+                  ? tr('내 이끼풀의 매월 마지막 모습이 여기에 남아요.')
                   : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
               </p>
             )}
@@ -407,7 +407,7 @@ export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalenda
             <>
               <p className="sub small">
                 {shelf.length === 0
-                  ? tr('매월 마지막 모습이 여기에 남아요.')
+                  ? tr('내 이끼풀의 매월 마지막 모습이 여기에 남아요.')
                   : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
               </p>
               {shelf.length > 0 && (

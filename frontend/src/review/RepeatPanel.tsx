@@ -6,7 +6,7 @@ import { tr, weekdayLabel } from '../i18n'
 import { addDays } from '../dates'
 import { previewRepeat, type Frequency, type RepeatDraft } from '../ui/utils/repeatDraft'
 
-type Props = { scheduleId: number | null; onChanged: () => void }
+type Props = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void; noEvents?: boolean }
 type Scope = 'THIS' | 'FOLLOWING' | 'ALL'
 type View = { schedule: { title: string; date: string; startTime: string; allDay?: boolean }; version: string; frequency: Frequency | null;
   until: string | null; weekdays: string; count: number; following: number; originalDate: string;
@@ -15,14 +15,14 @@ const freqNames: Record<Frequency, string> = { DAILY: '매일', WEEKLY: '매주'
 const scopeNames = { THIS: '이번만', FOLLOWING: '이번부터', ALL: '전체' }
 const weekdays = [1, 2, 3, 4, 5, 6, 7]
 
-export function RepeatPanel({ scheduleId, onChanged }: Props) {
+export function RepeatPanel({ scheduleId, onChanged, onNotice, noEvents }: Props) {
   return <section aria-label={tr('반복 일정 도구')} className="tools-panel">
-    {scheduleId === null ? <p className="tools-empty">{tr('반복할 내 일정이나 변경할 회차를 먼저 선택하세요.')}</p> :
-      <Editor key={scheduleId} id={scheduleId} onChanged={onChanged} />}
+    {scheduleId === null ? <p className="tools-empty">{noEvents ? tr('지금 보고 있는 달에 내 일정이 없어요. 먼저 새 일정을 추가해 주세요.') : tr('반복할 내 일정이나 변경할 회차를 먼저 선택하세요.')}</p> :
+      <Editor key={scheduleId} id={scheduleId} onChanged={onChanged} onNotice={onNotice} />}
   </section>
 }
 
-function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
+function Editor({id, onChanged, onNotice}: {id: number; onChanged: () => void; onNotice?: (text: string) => void}) {
   const url = `/api/calendar/repeat/${id}`
   const [view,setView] = useState<View | null>(null)
   const [reload,setReload] = useState(0)
@@ -84,7 +84,8 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
       const result = await api<{affected:number}>(kind==='CREATE'?'POST':'PUT',url,{...body,requestId:pending.current.requestId})
       if (!result.ok || !result.data) { setErr(result.message || tr('요청을 완료하지 못했습니다.')); return }
       pending.current = null; setConfirm(false); setTitle(''); setDate(''); setTime(''); setScope('THIS')
-      setMessage(kind==='DELETE' ? tr('{0}회 삭제했습니다.', result.data.affected) : kind==='CREATE' ? tr('{0}회 반복 적용했습니다.', result.data.affected) : tr('{0}회 변경했습니다.', result.data.affected))
+      if (kind==='DELETE' && onNotice) onNotice(tr('{0}회 삭제했습니다.', result.data.affected))
+      else setMessage(kind==='DELETE' ? tr('{0}회 삭제했습니다.', result.data.affected) : kind==='CREATE' ? tr('{0}회 반복 적용했습니다.', result.data.affected) : tr('{0}회 변경했습니다.', result.data.affected))
       if (kind==='DELETE') { setDeleted(true); setView(null) } else refresh()
       onChanged()
     } finally { sending.current=false; setBusy(false) }
@@ -131,11 +132,11 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
           {customDates.length > 0 && <div className="tools-chips">{customDates.map(day =>
             <button key={day} type="button" className="tools-chip" aria-label={tr('날짜 제거: {0}', day)}
               onClick={()=>setCustomDates(prev=>prev.filter(value=>value!==day))}>{day} ×</button>)}</div>}
-          <p className="tools-hint">{tr('최대 100회, 시작일 포함 366일 이내에서 선택할 수 있어요.')}</p>
+          <p className="tools-hint">{tr('최대 100회, 시작일 다음 날부터 365일 이내에서 선택할 수 있어요.')}</p>
         </fieldset>}
         {preview?.error && <p className="tools-hint">{preview.error}</p>}
         {preview && !preview.error && <p className="tools-hint">{tr('첫 일정 포함 총 {0}회', preview.count)}</p>}
-        <p className="tools-hint">{tr('원본 포함 최대 100회, 366일 이내입니다. 원본은 그대로 두며 매월 해당 날짜가 없는 달은 건너뜁니다.')}</p>
+        <p className="tools-hint">{tr('원본을 포함해 최대 100회, 시작일 다음 날부터 365일 이내까지 만들 수 있어요. 원본은 그대로 두고, 매월 반복에서 해당 날짜가 없는 달은 건너뛰어요.')}</p>
         <p className="tools-hint">{tr('기간·기본 알림·추가 알림·부재중 표시·공개 범위·상세 정보와 색상을 복사합니다. 참석자 초대는 각 회차에서 따로 설정하세요.')}</p>
         <div className="tools-actions"><button type="button" className="tools-primary" disabled={busy || !preview || Boolean(preview.error)} onClick={()=>void send('CREATE')}>{tr('반복 적용')}</button></div>
       </fieldset> : <fieldset disabled={busy} className="tools-group">

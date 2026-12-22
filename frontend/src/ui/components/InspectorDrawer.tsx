@@ -10,7 +10,7 @@ import { ScheduleSplit, type PinnedMemoProps } from './ScheduleSplit';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import SpoonStatusBar from '../../SpoonStatusBar';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary, type TaskItem } from '../types/calendar';
-import { recoveryTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
+import { dueTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 import { tr } from '../../i18n';
 
 export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEvent; readOnly?: boolean }) {
@@ -129,13 +129,13 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           }}
           className="inline-flex items-center justify-center w-10 h-10 max-lg:size-[44px] shrink-0 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
         >
-          <span aria-hidden="true" className="text-[1.375rem] leading-none">⋯</span>
+          <span aria-hidden="true" lang="ko" className="text-[1.375rem] leading-none [:lang(ja)_&]:[font-family:'Malgun_Gothic','Apple_SD_Gothic_Neo',sans-serif]">⋯</span>
         </button>
       ),
     };
   };
 
-  const recovery = !readOnly && onEditTask ? recoveryTasksForDay(tasks, selectedDate) : [];
+  const dueTasks = !readOnly && onEditTask ? dueTasksForDay(tasks, selectedDate) : [];
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
 
   const tone = getSpoonMeterTone(daySummary, dailyCapacity);
@@ -268,7 +268,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <h2 tabIndex={-1} ref={hideCollapseButton ? desktopHeading : undefined} className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
               {displayEvent.title}
             </h2>
-            <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+            <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums break-keep">
               {timeString}{eventZone(displayEvent) !== storageZone && ` · ${eventZone(displayEvent)}`}
             </p>
           </div>
@@ -435,15 +435,15 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
       <ScheduleSplit teamMemo={teamMemo} desktop={hideCollapseButton} pinnedMemo={pinnedMemo} onSavePinnedMemo={onSavePinnedMemo}
         memoStatus={memoStatus} onRetryMemo={onRetryMemo}>
-        {recovery.map(task => (
+        {dueTasks.map(task => (
           <button key={task.id} type="button" onClick={() => onEditTask?.(task)}
             className="flex shrink-0 items-center gap-2 rounded-md p-3 text-left text-body-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">
-            <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
+            <span aria-hidden="true" className="material-symbols-outlined shrink-0">{task.layer === 'recovery' ? 'spa' : 'task_alt'}</span>
             <span className="flex-1 min-w-0 break-words">{task.title}</span>
             <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 점')}</span>
           </button>
         ))}
-        {sortedDayEvents.length === 0 && recovery.length === 0 ? (
+        {sortedDayEvents.length === 0 && dueTasks.length === 0 ? (
           <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-start gap-2">
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {tr('{0}에는 예정된 일정이 없습니다.', formatMonthDay(selectedDate))}
@@ -520,7 +520,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         inert={sheetOpen}
         aria-label={tr('선택한 날짜 일정 및 상세')}
         className={`hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-          rightPanelOpen ? 'w-[56px] lg:w-[320px]' : 'w-[56px]'
+          rightPanelOpen ? 'w-[max(56px,3rem)] lg:w-[320px]' : 'w-[max(56px,3rem)]'
         }`}
       >
         <div className="px-3 pt-3 pb-1 flex items-center justify-end shrink-0">

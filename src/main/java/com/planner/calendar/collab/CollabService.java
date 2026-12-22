@@ -11,8 +11,11 @@ import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
 import com.planner.calendar.ScheduleTimeChanged;
 import com.planner.common.RuleException;
+import com.planner.notification.Notification;
+import com.planner.notification.NotificationRepository;
 import com.planner.team.TeamMember;
 import com.planner.team.TeamRepository;
+import com.planner.user.User;
 import jakarta.persistence.EntityManager;
 
 @Service
@@ -38,8 +41,11 @@ public class CollabService {
     private final EntityManager em;
     private final ScheduleRepository schedules;
     private final TeamRepository teams;
-    public CollabService(EntityManager em,ScheduleRepository schedules,TeamRepository teams) {
-        this.em=em; this.schedules=schedules; this.teams=teams;
+    private final NotificationRepository notifications;
+    private final Clock clock;
+    public CollabService(EntityManager em,ScheduleRepository schedules,TeamRepository teams,
+            NotificationRepository notifications,Clock clock) {
+        this.em=em; this.schedules=schedules; this.teams=teams; this.notifications=notifications; this.clock=clock;
     }
 
     static RuleException missing() { return new RuleException(HttpStatus.NOT_FOUND,"대상을 찾을 수 없습니다."); }
@@ -112,7 +118,13 @@ public class CollabService {
                 .setParameter("id",id).setMaxResults(MEMBER_LIMIT+1).getResultList();
         var fresh=guests.stream().filter(g->!invited.contains(g.getId())).toList();
         if(invited.size()+fresh.size()>MEMBER_LIMIT) throw bad("한 일정에 최대 12명을 초대할 수 있어요.");
-        fresh.forEach(g->em.persist(new MeetingInvite(event,me,g)));
+        if(fresh.isEmpty()) return;
+        String notice=em.find(User.class,user).getNickname()+"님이 일정에 초대했어요. 일정 도구 > 팀 약속·부재중에서 답해 주세요.";
+        var now=LocalDateTime.now(clock);
+        fresh.forEach(g->{
+            em.persist(new MeetingInvite(event,me,g));
+            notifications.save(new Notification(g.getUserId(),id,notice,now));
+        });
     }
 
     @Transactional(readOnly=true,isolation=Isolation.REPEATABLE_READ)
@@ -130,6 +142,7 @@ public class CollabService {
         var invitation=em.createQuery("select i from MeetingInvite i where i.schedule.id=:id and i.guest.userId=:guest",MeetingInvite.class)
                 .setParameter("id",id).setParameter("guest",guestUserId).getResultList().stream().findFirst().orElseThrow(CollabService::missing);
         em.remove(invitation);
+        notifications.deleteByUserIdAndScheduleId(guestUserId,id);
     }
 
     @EventListener
@@ -173,8 +186,8 @@ public class CollabService {
         invitation.reply=reply;
     }
 
-    // 비공개 일정은 팀원에게 보이지 않으므로 빈 시간과 충돌 검사에서도 뺀다. 수락한 모임 초대는 참석자가 이미 아는 약속이라 포함한다.
-    private List<Busy> busy(long team,List<Long> users,MeetingWindow window,long skip) {
+    // 팀원의 비공개 일정은 드러나지 않게 빼고, 결과를 혼자 보는 조회자의 비공개 일정은 넣는다. 수락한 모임 초대는 참석자가 이미 아는 약속이라 포함한다.
+    private List<Busy> busy(TeamMember me,List<Long> users,MeetingWindow window,long skip) {
         String range="""
                 and s.id<>:skip and s.scheduleDate between :earliest and :last
                 and (s.scheduleDate>=:first or s.endDate>=:first or (s.scheduleDate=:previous and s.endDate is null and s.endTime<s.startTime))
@@ -182,11 +195,13 @@ public class CollabService {
         String select="select s.scheduleDate,s.startTime,s.endDate,s.endTime,s.allDay,";
         var out=new ArrayList<Busy>();
         for(String from : List.of(
-                "case when a.id is null then false else true end from Schedule s join TeamMember m on m.userId=s.userId left join AwayMarker a on a.schedule.id=s.id where m.teamId=:team and m.userId in :users and (s.privateToMe is null or s.privateToMe = false) ",
+                "case when a.id is null then false else true end from Schedule s join TeamMember m on m.userId=s.userId left join AwayMarker a on a.schedule.id=s.id where m.teamId=:team and m.userId in :users and (s.privateToMe is null or s.privateToMe = false or m.id=:me) ",
                 // 모임 참석은 시간을 차지하지만 참석자의 부재를 뜻하지 않는다.
                 "false from MeetingInvite i join i.schedule s join i.guest m join i.host h where i.reply='ACCEPTED' and h.teamId=m.teamId and h.userId=s.userId and m.teamId=:team and m.userId in :users ")) {
             var first=window.start().toLocalDate();
-            var rows=em.createQuery(select+from+range,Object[].class).setParameter("team",team).setParameter("users",users)
+            var query=em.createQuery(select+from+range,Object[].class);
+            if(from.contains(":me")) query.setParameter("me",me.getId());
+            var rows=query.setParameter("team",me.getTeamId()).setParameter("users",users)
                     .setParameter("skip",skip).setParameter("earliest",first.minusDays(Schedule.MAX_RANGE_DAYS-1))
                     .setParameter("first",first).setParameter("previous",first.minusDays(1))
                     .setParameter("last",window.end().minusNanos(1).toLocalDate()).setMaxResults(ROW_LIMIT+1).getResultList();
@@ -210,7 +225,7 @@ public class CollabService {
         if(day==null) throw bad("날짜를 확인해 주세요.");
         var me=membership(user,false);
         var window=new MeetingWindow(day.atTime(9,0),day.atTime(18,0));
-        var busy=busy(me.getTeamId(),selected(me,ids),window,-1);
+        var busy=busy(me,selected(me,ids),window,-1);
         var slots=new ArrayList<Slot>();
         for(var t=window.start();t.isBefore(window.end());t=t.plusMinutes(30)) {
             var slot=new MeetingWindow(t,t.plusMinutes(30));
@@ -224,7 +239,7 @@ public class CollabService {
         var me=membership(user,false);
         var s=schedules.findByIdAndUserId(id,user).orElseThrow(CollabService::missing);
         var window = MeetingWindow.of(s.getScheduleDate(), s.getStartTime(), s.getEndDate(), s.getEndTime(), s.isAllDay());
-        var busy = busy(me.getTeamId(), selected(me, ids), window, id);
+        var busy = busy(me, selected(me, ids), window, id);
         return new Check(!busy.isEmpty(),busy.stream().anyMatch(Busy::away));
     }
 }

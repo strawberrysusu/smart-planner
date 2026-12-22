@@ -37,7 +37,7 @@ test('부재중 경고를 확인하기 전에는 초대를 쓰지 않는다',asy
     if(url==='/schedules/8')return {away:false,guests:[]}
     assert.deepEqual(body,{memberIds:[7]});return url.endsWith('/check')?{conflict:true,awayConflict:true}:{}
   }
-  await render(8);const label=[...doc.querySelectorAll('label')].find(el=>el.textContent.includes('영희'))!
+  await render(8);assert.match(doc.body.textContent,/‘나만 보기’ 일정은 반영되지 않아요/);const label=[...doc.querySelectorAll('label')].find(el=>el.textContent.includes('영희'))!
   await act(async()=>label.querySelector('input')!.click());await click('선택한 팀원 초대')
   assert.match(doc.body.textContent,/부재중 일정이 겹쳐요/);assert.equal(routes.filter(p=>p.endsWith('/invites')).length,0)
   await click('충돌을 확인하고 초대 보내기');assert.equal(routes.filter(p=>p.endsWith('/invites')).length,1);assert.equal(changed,1)

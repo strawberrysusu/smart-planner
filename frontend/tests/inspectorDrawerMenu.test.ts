@@ -130,13 +130,15 @@ test('접힌 사이드바도 원본 일정의 빠른 메뉴를 열고, 모바일
   }
 })
 
-test('월간 달력과 날짜 패널은 같은 미완료 회복 할 일을 열고 팀 화면에서는 숨긴다', async () => {
+test('월간 달력과 날짜 패널은 그날 마감인 미완료 할 일을 모두 열고 팀 화면에서는 숨긴다', async () => {
   const { MonthView } = await server.ssrLoadModule('/src/ui/components/MonthView.tsx')
   const task = { id: 'rest', dueDate: selectedDate, title: '산책 · 20분', layer: 'recovery', spoons: -1.5, completed: false }
+  const study = { ...task, id: 'study', title: '과제 제출', layer: 'focus', spoons: 9 }
   const opened: unknown[] = []
   const props = {
     selectedDate, events: [], dayEvents: [], dailyCapacity: 10,
-    tasks: [task, { ...task, id: 'done', title: '완료한 휴식', completed: true }],
+    tasks: [task, { ...task, id: 'done', title: '완료한 휴식', completed: true },
+      { ...task, id: 'old', title: '보관한 과제', archivedAt: 1 }, study],
     onEditTask: (value: unknown) => opened.push(value),
   }
   const month = async (team = false) => act(async () => {
@@ -145,14 +147,20 @@ test('월간 달력과 날짜 패널은 같은 미완료 회복 할 일을 열�
   await month()
   const chip = doc.querySelector<TestElement>(`[data-restore-date="${selectedDate}"] button[title="${task.title}"]`)!
   await act(async () => chip.click())
-  assert.doesNotMatch(doc.body.textContent, /완료한 휴식/)
+  const studyChip = doc.querySelector<TestElement>(`[data-restore-date="${selectedDate}"] button[title="${study.title}"]`)!
+  assert.ok(studyChip.textContent.startsWith('task_alt'))
+  assert.ok(chip.textContent.startsWith('spa'))
+  assert.doesNotMatch(doc.body.textContent, /완료한 휴식|보관한 과제/)
   await render(props)
-  assert.doesNotMatch(doc.body.textContent, /예정된 일정이 없습니다|완료한 휴식/)
+  assert.doesNotMatch(doc.body.textContent, /예정된 일정이 없습니다|완료한 휴식|보관한 과제/)
   const row = [...doc.querySelectorAll('button')].find(button => button.textContent.includes(task.title))!
   await act(async () => row.click())
   assert.deepEqual(opened, [task, task])
+  const studyRow = [...doc.querySelectorAll('button')].find(button => button.textContent.includes(study.title))!
+  await act(async () => studyRow.click())
+  assert.equal(opened.at(-1), study)
   await render({ ...props, readOnly: true })
-  assert.ok(!doc.body.textContent.includes(task.title))
+  assert.ok(!doc.body.textContent.includes(task.title) && !doc.body.textContent.includes(study.title))
   await month(true)
   assert.ok(!doc.body.textContent.includes(task.title))
 })

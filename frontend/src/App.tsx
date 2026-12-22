@@ -17,6 +17,7 @@ import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts
 import { ErrorBoundary } from './ErrorBoundary'
 import { NetworkBanner } from './NetworkBanner'
 import { PwaUpdatePrompt } from './PwaUpdatePrompt'
+import { queuePlannerAction } from './plannerLocation'
 import { watchUserActivity, whenFirstVisible } from './sessionActivity'
 import { alertDialog } from './ui/confirmDialog'
 import './ui/confirmDialog.css'
@@ -326,6 +327,7 @@ function Session() {
           email={me.email}
           googleLogin={showGoogleHelp}
           onDone={(user) => {
+            if (user.useType === 'TEAM') queuePlannerAction('team')
             changeMe(user)
           }}
           onAlreadyDone={() => recheckAccount('visible')}
@@ -359,7 +361,7 @@ function Session() {
           me={me}
           onLogout={logout}
           onMeChange={patchMe}
-          notificationSlot={fallback => <NotificationBell fallback={fallback} />}
+          notificationSlot={(fallback, onUnread) => <NotificationBell fallback={fallback} onUnread={onUnread} />}
         />
       </div>
     </ErrorBoundary>
