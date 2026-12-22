@@ -60,6 +60,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
     viewMode: ViewMode;
     selectView: (view: ViewMode) => void;
     nickname: string;
+    notifications?: React.ReactNode;
     openProfile: () => void;
   };
   onSelectTasks?: () => void;
@@ -122,8 +123,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
   return (
     <div className="planner-sidebar-content flex flex-col gap-gutter-md h-full min-h-0">
       {isDrawer && (
-        <div className="flex items-center justify-between">
+        <div className="drawer-head relative flex items-center justify-between">
           <PentaskHomeButton inDrawer activeSection={activeSection} onClick={onHome} />
+          {mobileNavigation?.notifications && <span className="topbar-bell ml-auto">{mobileNavigation.notifications}</span>}
           {onCloseDrawer && (
             <button
               type="button"

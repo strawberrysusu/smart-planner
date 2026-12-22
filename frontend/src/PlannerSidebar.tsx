@@ -1,4 +1,4 @@
-import type { ComponentProps, Ref } from 'react'
+import type { ComponentProps, ReactNode, Ref } from 'react'
 import { tr } from './i18n'
 import { SidebarContent, SidebarOptions } from './ui/components/SidebarContent'
 import { RoulettePicture } from './ui/components/RoulettePicture'
@@ -205,6 +205,7 @@ type DrawerProps = {
   onOpenPanel: (panel: 'team' | 'goals' | 'interview' | 'recommend' | 'kokedama' | 'shop' | 'showcase' | 'settings') => void
   mobileNavigation?: {
     nickname: string
+    notifications?: ReactNode
     openProfile: () => void
     viewMode: ViewMode
     selectView: (view: ViewMode) => void

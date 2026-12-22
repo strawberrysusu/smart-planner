@@ -11,17 +11,23 @@ export type LunarDate = {
 let formatter: Intl.DateTimeFormat | null | undefined
 const cache = new Map<string, LunarDate | null>()
 
-function chineseCalendar(): Intl.DateTimeFormat | null {
+function koreanLunarCalendar(): Intl.DateTimeFormat | null {
   if (formatter !== undefined) return formatter
-  try {
-    const created = new Intl.DateTimeFormat('ko-KR-u-ca-chinese', {
-      month: 'long',
-      day: 'numeric',
-      timeZone: 'UTC',
-    })
-    formatter = created.resolvedOptions().calendar === 'chinese' ? created : null
-  } catch {
-    formatter = null
+  formatter = null
+  // 한국 음력(dangi)은 중국 음력과 초하루가 하루 어긋나는 달이 있다. 지원하지 않는 환경에서만 중국 음력을 쓴다.
+  for (const calendar of ['dangi', 'chinese']) {
+    try {
+      const created = new Intl.DateTimeFormat(`ko-KR-u-ca-${calendar}`, {
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'UTC',
+      })
+      if (created.resolvedOptions().calendar === calendar) {
+        formatter = created
+        break
+      }
+    } catch {
+    }
   }
   return formatter
 }
@@ -32,7 +38,7 @@ export function lunarDateFor(iso: string): LunarDate | null {
 
   let result: LunarDate | null = null
   const date = new Date(`${iso}T00:00:00Z`)
-  const calendar = chineseCalendar()
+  const calendar = koreanLunarCalendar()
   if (calendar !== null && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === iso) {
     try {
       const parts = calendar.formatToParts(date)
@@ -66,6 +72,7 @@ export function lunarLabel(iso: string): string | null {
 
 export function resetLunarCacheForTest() {
   cache.clear()
+  formatter = undefined
 }
 
 export function lunarDisplay(iso: string, language: SettingsLanguage) {

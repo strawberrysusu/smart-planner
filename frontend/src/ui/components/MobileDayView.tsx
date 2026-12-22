@@ -7,10 +7,10 @@ import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
-import { suggestedWalk } from '../utils/suggestedWalk';
+import { suggestedWalk, walkInDaytime } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, formatSpoonCount, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, formatTime12h, getEventColorClasses, getSpoonMeterTone, formatSpoonCount, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
@@ -70,7 +70,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const walk = suggestedWalk(selectedDate, timeZone);
   const walkStart = timeToMinutes(walk.startTime);
   const walkEnd = timeToMinutes(walk.endTime);
-  const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
+  const walkTime = `${formatTime12h(walk.startTime)} – ${formatTime12h(walk.endTime)}`;
+  const showSuggestedWalk = !walkAdded && visibleLayers.recovery && walkInDaytime(walk) &&
     (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
     !dayEvents.some(({ slice }) => slice.startMinute < walkEnd && slice.endMinute > walkStart);
   const isToday = selectedDate === today;
@@ -285,7 +286,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {showSuggestedWalk && (
               <button
                 type="button"
-                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 점)', formatMonthDay(selectedDate))}
+                title={timeZone !== 'Asia/Seoul' ? `${walkTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 점)', formatMonthDay(selectedDate))}
                 onClick={(e) => {
                   e.stopPropagation();
                   onAcceptSuggestedWalk();
@@ -306,7 +307,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   </span>
                 </div>
                 <span className="font-mono text-[0.75rem] font-medium leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
-                  {tr('오후 3:30 · -1.5 점')}
+                  {timeZone === 'Asia/Seoul' ? tr('오후 3:30 · -1.5 점') : `${formatTime12h(walk.startTime)} · ${tr('{0} 점', '-1.5')}`}
                 </span>
               </button>
             )}

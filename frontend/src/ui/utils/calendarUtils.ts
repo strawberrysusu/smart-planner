@@ -83,6 +83,13 @@ export function getMonthGridDates(year: number, monthIndex0: number, weekStartsO
   });
 }
 
+// 일요일부터 보는 달력에서도 목요일이 든 주를 기준으로 삼으면 ISO 주차와 같다.
+export function isoWeekNumber(week: string[]): number {
+  const thursday = Date.parse(week.find(iso => parseIsoDate(iso).getDay() === 4) ?? week[0]);
+  const newYear = Date.parse(new Date(thursday).toISOString().slice(0, 4) + '-01-01');
+  return Math.floor((thursday - newYear) / (7 * 86_400_000)) + 1;
+}
+
 export function formatYearMonth(iso: string): string {
   const d = parseIsoDate(iso);
   return tr('{0}년 {1}월', d.getFullYear(), d.getMonth() + 1);
@@ -377,17 +384,17 @@ export function formatSliceTime(slice: EventDaySlice): string {
   return start + ' ~ ' + minuteClock(slice.endMinute);
 }
 
-export function recoveryTasksForDay(tasks: TaskItem[], date: string) {
-  return tasks.filter(task => task.dueDate === date && !task.completed && task.layer === 'recovery');
+export function dueTasksForDay<T extends Pick<TaskItem, 'dueDate' | 'completed' | 'archivedAt'>>(tasks: T[], date: string) {
+  return tasks.filter(task => task.dueDate === date && !task.completed && !task.archivedAt);
 }
 
 export function calculateDaySpoons(
   events: CalendarEvent[],
   dateIso: string,
   dailyCapacity: number,
-  tasks: Pick<TaskItem, 'dueDate' | 'completed' | 'spoons'>[] = []
+  tasks: Pick<TaskItem, 'dueDate' | 'completed' | 'spoons' | 'archivedAt'>[] = []
 ): DaySpoonSummary {
-  const dayTasks = tasks.filter((task) => task.dueDate === dateIso && !task.completed);
+  const dayTasks = dueTasksForDay(tasks, dateIso);
   let drain = 0;
   let recovery = 0;
 

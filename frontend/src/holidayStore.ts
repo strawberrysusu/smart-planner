@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { api } from './api.ts'
 import { trPreset } from './i18n.ts'
 import { koreanHolidayOn } from './krHolidayData.ts'
+import { getSettingsPreferences } from './settingsPreferences.ts'
 
 export type HolidayCalendarResponse = {
   ip: string
@@ -58,12 +59,15 @@ function isHolidayCalendar(value: HolidayCalendarResponse | null): value is Holi
 async function load(year: number): Promise<boolean> {
   const fromYear = year - 1
   const toYear = year + 1
+  const country = getSettingsPreferences().publicHolidays
   const result = await api<HolidayCalendarResponse>(
     'GET',
-    `/api/holidays?fromYear=${fromYear}&toYear=${toYear}`,
+    `/api/holidays?country=${country}&fromYear=${fromYear}&toYear=${toYear}`,
     undefined,
     { background: true },
   )
+  // 기다리는 동안 나라를 바꿨으면 예전 나라의 응답은 쓰지 않는다.
+  if (country !== getSettingsPreferences().publicHolidays) return false
   if (!result.ok || !isHolidayCalendar(result.data)) {
     return false
   }
@@ -131,7 +135,7 @@ export function dateToneClass(day: CalendarDay, saturdayBlue: boolean, filled = 
 function holidayOn(iso: string): string | null {
   const name = names[iso]
   if (name) return trPreset(name)
-  const korean = calendar === null ? koreanHolidayOn(iso) : null
+  const korean = calendar === null && getSettingsPreferences().publicHolidays === 'KR' ? koreanHolidayOn(iso) : null
   return korean === null ? null : trPreset(korean)
 }
 

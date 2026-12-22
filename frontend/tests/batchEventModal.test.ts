@@ -11,6 +11,7 @@ const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null, ws: false } })
 const { EventModal } = await vite.ssrLoadModule('/src/ui/components/EventModal.tsx')
 const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
+const { updatePreference } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 const originalFetch = globalThis.fetch
 const date = '2026-12-31'
 const event = { id: 's-1', title: '야간', date, startTime: '10:00', endTime: '11:00' }
@@ -138,4 +139,19 @@ test('전체 중복 충돌은 달력 갱신을 한 번 요청하고 통신 실�
   assert.deepEqual(changes, [''])
   assert.match(doc.body.textContent, /연결.*미완료 2일/)
   assert.equal(closed, 0)
+})
+
+test('여러 날짜 등록 달력의 주말 색은 열 위치가 아니라 요일과 토요일 색 설정을 따른다', async () => {
+  await render()
+  await click(toggle)
+  const tones = () => [...doc.querySelectorAll<HTMLElement>('.batch-grid > span[aria-hidden]')].map(day => [day.textContent, day.dataset.tone])
+  try {
+    assert.deepEqual(tones().filter(([, tone]) => tone), [['일', 'red'], ['토', 'red']])
+    await act(async () => { updatePreference('weekStartsOn', 'monday'); updatePreference('saturdayBlue', true) })
+    assert.deepEqual(tones()[0], ['월', undefined])
+    assert.deepEqual(tones().slice(5), [['토', 'blue'], ['일', 'red']])
+    assert.equal(doc.querySelector<HTMLElement>('.batch-grid button[aria-label*="12월 27일"]')!.dataset.tone, 'red')
+  } finally {
+    await act(async () => { updatePreference('weekStartsOn', 'sunday'); updatePreference('saturdayBlue', false) })
+  }
 })

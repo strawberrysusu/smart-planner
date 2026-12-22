@@ -322,6 +322,7 @@ button:disabled {
 }
 
 .choice input {
+  flex-shrink: 0;
   margin: 3px 0 0;
   width: 18px;
   height: 18px;
@@ -582,7 +583,7 @@ a.menu-item {
 
   .settings-menu .planner-options button:not([role="switch"]),
   .settings-menu .planner-switch-row,
-  .settings-menu .settings-preferences :is(button, .settings-select, [role="option"]) {
+  .settings-menu .settings-preferences :is(button:not([role="switch"]), .settings-select, [role="option"]) {
     min-height: 3rem;
   }
 
@@ -1812,6 +1813,34 @@ a.menu-item {
   }
 }
 
+.drawer-head .topbar-bell {
+  position: static;
+}
+
+.drawer-head .bell-panel {
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  width: auto;
+  max-height: calc(100dvh - 96px);
+}
+
+/* 창 폭이나 글자 크기 때문에 한 줄에 다 들어가지 않으면 넘치는 버튼을 다음 줄로 내린다. */
+@media (min-width: 48rem) {
+  .planner-topbar {
+    height: auto;
+    min-height: 4rem;
+    flex-wrap: wrap;
+    padding-block: 0.5rem;
+  }
+
+  .planner-topbar > :last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-left: auto;
+  }
+}
+
 .card,
 .survey {
   font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
@@ -1976,6 +2005,37 @@ a.menu-item {
   border-radius: 9999px;
 }
 
+/* :where로 우선순위를 낮춰 화면마다 따로 정한 어두운 색을 덮지 않는다. */
+.dark :where(.feature-shell) .panel {
+  background: var(--color-dark-surface-container-low);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark :where(.feature-shell) .btn-primary {
+  color: var(--color-dark-on-ink);
+  background: var(--color-dark-ink);
+}
+
+.dark :where(.feature-shell) .btn-primary:hover {
+  background: var(--color-dark-ink-hover);
+}
+
+.dark :where(.feature-shell) :is(.btn-secondary, .icon-button) {
+  background: var(--color-dark-surface-container-high);
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark :where(.feature-shell) .account-banner {
+  background: var(--color-dark-surface-container-high);
+}
+
+.dark :where(.feature-shell) .notice-box {
+  border-color: var(--color-dark-outline-variant);
+}
+
+.dark :where(.feature-shell) .error {
+  color: var(--color-dark-error);
+}
 
 @media (min-width: 768px) {
   .feature-shell.feature-shell-wide {
@@ -1993,6 +2053,15 @@ a.menu-item {
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  /* 팀이 없을 때는 달력처럼 높이를 맞출 내용이 없어 화면 전체를 스크롤한다. */
+  .feature-shell.feature-shell-wide:has(.team-forms) {
+    overflow-y: auto;
+  }
+
+  .feature-shell-wide .feature-shell-inner:has(.team-forms) {
+    flex: none;
   }
 }
 

@@ -31,6 +31,7 @@ let broken: (method: string, path: string) => boolean
 let held: (method: string, path: string) => boolean
 let waiting: (() => void)[]
 let log: string[]
+let toasts: string[]
 async function server(input: unknown, init?: RequestInit) {
   const url = new URL(String(input), win.location.href)
   const method = init?.method ?? 'GET'
@@ -76,7 +77,7 @@ type Props = { initial: LocalPlanner; store: PlannerStore; retry: number; editin
 function Harness({ initial, store, retry, editing, today: day = today }: Props) {
   const hook = useLocalTasks({
     meId: 1, initial, store, onlineRetryKey: retry, todayIso: day, language: 'ko',
-    editingTask: editing ?? null, recentLabelIds: undefined, panelOpen: false, showToast: () => {},
+    editingTask: editing ?? null, recentLabelIds: undefined, panelOpen: false, showToast: (message: string) => toasts.push(message),
     preferences: { walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false, hideCalendarList: false },
   })
   useLayoutEffect(() => { value = hook })
@@ -112,6 +113,7 @@ beforeEach(() => {
   broken = held = () => false
   waiting = []
   log = []
+  toasts = []
   globalThis.fetch = server as typeof fetch
   setCurrentUserId(1)
 })
@@ -355,3 +357,72 @@ for (const removed of ['work', 'other']) {
     assert.deepEqual(saved.tasks.map(t => t.listId), expected)
   })
 }
+
+for (const [name, create] of [
+  ['편집 창', () => value.handleSaveTask({ ...legacy().tasks[0], listId: 'work', title: '면접 준비' })],
+  ['빠른 추가', () => value.handleQuickAddTask('work', '면접 준비')],
+] as const) {
+  test(`${name} 저장의 응답만 잃고 다시 보내면 같은 ID를 쓰고, 다음 새 할 일은 다른 ID를 쓴다`, async () => {
+    db = { lists: [list], tasks: [] }
+    await open()
+    const sent: string[] = []
+    let lost = true
+    globalThis.fetch = async (input, init) => {
+      if (init?.method === 'POST') sent.push(JSON.parse(String(init.body)).id)
+      const response = await server(input, init)
+      return lost && init?.method === 'POST' ? new Response(null, { status: 503 }) : response
+    }
+    const results: boolean[] = []
+    await run(async () => results.push(await create()))
+    assert.ok(!toasts.includes('새 할 일을 추가했어요.'))
+    lost = false
+    await run(async () => results.push(await create()))
+    await run(async () => results.push(await create()))
+    assert.deepEqual(results, [false, true, true])
+    assert.equal(sent[0], sent[1])
+    assert.notEqual(sent[1], sent[2])
+  })
+}
+
+test('수정 저장이 실패하면 실패를 알려 편집 창이 닫히지 않게 한다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const editing = value.tasks[0]
+  props = { ...props, editing }
+  await act(async () => root!.render(createElement(Harness, props)))
+  const results: boolean[] = []
+  broken = method => method === 'PUT'
+  await run(async () => results.push(await value.handleSaveTask({ ...editing, title: '고침' }, 'a')))
+  broken = () => false
+  await run(async () => results.push(await value.handleSaveTask({ ...editing, title: '고침' }, 'a')))
+  assert.deepEqual(results, [false, true])
+  assert.equal(db.tasks[0].title, '고침')
+})
+
+test('다른 기기와 충돌한 수정은 한 번 막고, 다시 저장하면 최신 내용에 고친 칸만 합친다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const editing = value.tasks[0]
+  props = { ...props, editing }
+  await act(async () => root!.render(createElement(Harness, props)))
+  db.tasks[0] = { ...db.tasks[0], notes: '다른 기기 메모', revision: 9 }
+  const results: boolean[] = []
+  const save = () => run(async () => results.push(await value.handleSaveTask({ ...editing, title: '고침' }, 'a')))
+  await save()
+  assert.equal(db.tasks[0].title, editing.title)
+  await save()
+  assert.deepEqual(results, [false, true])
+  assert.deepEqual([db.tasks[0].title, db.tasks[0].notes, db.tasks[0].revision], ['고침', '다른 기기 메모', 10])
+})
+
+test('마감이 지나 보관함으로 옮긴 할 일은 성공한 개수만 한 번 알린다', async () => {
+  const late = { dueDate: '2026-12-01' }
+  db = { lists: [list], tasks: [task('a', late), task('b', late), task('c', late), task('d', { dueDate: today })] }
+  broken = (method, path) => method === 'PUT' && path.endsWith('/c')
+  await open()
+  assert.deepEqual(toasts.filter(text => text.includes('보관함')), ['마감이 지난 할 일 2개를 보관함으로 옮겼어요.'])
+  toasts = []
+  db = { lists: [list], tasks: [task('d', { dueDate: today })] }
+  await open()
+  assert.deepEqual(toasts, [])
+})

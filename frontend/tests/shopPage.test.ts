@@ -83,7 +83,7 @@ test('살 수 있는 물건만 살 수 있고, 답을 못 받은 구매는 같�
   await tab('돌보기')
   assert.deepEqual(cards(), ['FLOWER_SEED', 'NUTRIENT'])
   const spoonHelp = doc.querySelector('button[aria-label="이슬 설명"]')!
-  assert.match(doc.getElementById(spoonHelp.getAttribute('aria-controls')!)!.textContent, /매월 1일에 사라져요/, '스푼 설명은 ? 안에 들어 있다')
+  assert.match(doc.getElementById(spoonHelp.getAttribute('aria-controls')!)!.textContent, /쓰는 중이어도 매월 1일에 사라져요/, '스푼 설명은 ? 안에 들어 있다')
   await pick('랜덤 꽃씨')
   assert.equal(doc.querySelector('[data-item=WATER]'), null)
   await act(async () => buy().click())

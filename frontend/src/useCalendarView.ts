@@ -142,8 +142,9 @@ export function useCalendarView({
     rightPanelOpen, fromSearch, selectedEventId, events, selectedDate])
 
   const selectedDaySummary = useMemo(
-    () => calculateDaySpoons(filteredEvents, selectedDate, dailyCapacity, tasks),
-    [filteredEvents, selectedDate, dailyCapacity, tasks]
+    // 팀 화면은 내 할 일을 표시하지 않으므로 하루 부담에도 더하지 않는다.
+    () => calculateDaySpoons(filteredEvents, selectedDate, dailyCapacity, scope === 'team' ? [] : tasks),
+    [filteredEvents, selectedDate, dailyCapacity, scope, tasks]
   )
   const selectedDayEvents = useMemo(
     () => eventsForDay(filteredEvents, selectedDate),

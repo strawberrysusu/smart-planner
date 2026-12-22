@@ -30,7 +30,7 @@ type Props = {
   dewClassName?: string
 }
 
-const NAV_BUTTON = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border px-3 font-label text-label-md whitespace-nowrap transition-colors sm:px-4'
+const NAV_BUTTON = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border px-3 font-label text-label-md whitespace-nowrap transition-colors max-[22rem]:px-2 sm:px-4'
 
 export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenCalendar, spoons, topRight, dewHelp, dewClassName = '' }: Props) {
   const amount = spoons?.unlimited ? '∞' : spoons?.balance
@@ -42,7 +42,7 @@ export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenC
           {title}
         </h1>
       </div>
-      <nav aria-label={tr('이끼풀 메뉴')} className="flex flex-1 flex-wrap items-center justify-center gap-2">
+      <nav aria-label={tr('이끼풀 메뉴')} className="flex flex-wrap items-center justify-center gap-2 max-[22rem]:gap-1.5 max-sm:order-last max-sm:basis-full sm:flex-1">
         {SECTIONS.map(({ id, label, Picture }) => {
           const active = id === section
           return (

@@ -70,13 +70,10 @@ test('지도 앱 선택은 숨기고 기존 설정은 유지한다', async () =>
   assert.equal(getSettingsPreferences().defaultMapApp, 'naver')
 })
 
-test('아침 일정 요약은 꺼진 상태로 잠기며 클릭해도 설정을 저장하지 않는다', async () => {
+test('동작하지 않는 아침 일정 요약 스위치는 설정에 나오지 않는다', async () => {
   await act(async () => root.render(createElement(Settings)))
-  const summary = toggle('오늘의 일정')
-  assert.equal(summary.disabled, true)
-  await act(async () => summary.click())
-  assert.equal(summary.getAttribute('aria-checked'), 'false')
-  assert.equal(win.localStorage.getItem('smart-planner:settings:v1'), null)
+  assert.ok(toggle('앱 알림'))
+  assert.doesNotMatch(doc.body.textContent, /오늘의 일정|아침 일정 요약/)
 })
 
 test('새 일정에는 최근 개인 제목만 중복 없이 추천하고, 끄거나 개인 목록을 벗어나면 초안만 남는다', async () => {

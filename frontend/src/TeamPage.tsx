@@ -912,8 +912,8 @@ function TeamCalendar({
 
   return (
     <div className="flex flex-col gap-3 md:flex-1 md:min-h-0">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:flex-wrap md:pr-24">
-        <div className="flex items-center gap-2 min-w-0 pr-24 md:pr-0">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
           <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
             {tr('{0}년 {1}월', year, month + 1)}
           </h2>

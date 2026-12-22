@@ -68,9 +68,12 @@
 }
 .month-single { display: flex; align-items: center; gap: 3px; }
 .month-member, .month-more { padding-inline: 3px; font-size: 0.75rem; min-width: 0; }
-.month-more { grid-row: 3; line-height: 13px; overflow-wrap: anywhere; min-height: 26px; max-height: 100%; overflow: hidden; }
+.month-more { grid-row: 3; line-height: 13px; word-break: keep-all; overflow-wrap: anywhere; min-height: 26px; max-height: 100%; overflow: hidden; }
 .month-member:hover, .month-more:hover { text-decoration: underline; }
-@container (width < 105px) { .month-time { display: none; } }
+@container (width < 105px) {
+  .month-time, .month-more > span { display: none; }
+  .month-more::before { content: attr(data-short); }
+}
 @container (width < 80px) { .month-more { font-size: 0.625rem; padding-inline: 1px; } }
 .month-single > button { font-size: 12px; line-height: 1.2; }
 @media (width < 48rem) {
@@ -82,6 +85,13 @@
   .month-more { text-align: center; font-size: 11px; padding-inline: 1px; }
   .month-member { padding-inline: 1px; }
 }
+/* 여섯 주가 모두 필요한 달은 줄을 낮춰 마지막 주까지 한 화면에 담는다. */
+@media (width >= 48rem) and (height < 1060px) {
+  .month-week[data-six-weeks] { --month-heading: 28px; --month-slot: 20px; --month-meter: 14px; min-height: 116px; }
+  [data-six-weeks] .month-more { min-height: 14px; }
+  [data-six-weeks] .month-more > span { display: none; }
+  [data-six-weeks] .month-more::before { content: attr(data-short); }
+}
 .month-week .calendar-band.is-all-day .calendar-band-caption::before {
   content: var(--all-day);
   flex-shrink: 0;
@@ -89,6 +99,7 @@
 }
 
 .month-lunar:not(.kr-red-date, .kr-blue-date), .month-load { color: var(--text-sub); }
+.month-week-number { margin-inline-end: 2px; font-size: 9px; line-height: 1; color: var(--text-sub); }
 .month-lunar {
   margin-inline-start: 3px;
   font-size: 10px;

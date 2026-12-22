@@ -33,8 +33,10 @@ test('시간대 변경만으로 다음 달 서울 일정이 뉴욕 월말에 나
       onLogout() {}, onMeChange() {},
     })))
     const chip = () => doc.querySelector<HTMLElement>('main .month-single button[title^="연초 면접"]')
-    assert.equal(chip(), null)
+    const chipDay = () => chip()?.closest('[data-restore-date]')?.getAttribute('data-restore-date')
+    assert.equal(chipDay(), '2027-01-01', '이어지는 다음 달 칸에도 일정이 보인다')
     await act(async () => updatePreference('timeZone', 'America/New_York'))
+    assert.equal(chipDay(), '2026-12-31')
     assert.equal(doc.querySelector('main .month-time')?.textContent, '20:00')
     const shown = chip()
     assert.ok(shown)
@@ -42,7 +44,7 @@ test('시간대 변경만으로 다음 달 서울 일정이 뉴욕 월말에 나
     await act(async () => shown.click())
     assert.match(doc.body.textContent, /America\/New_York/)
     await act(async () => updatePreference('timeZone', 'Asia/Seoul'))
-    assert.equal(chip(), null)
+    assert.equal(chipDay(), '2027-01-01')
     assert.deepEqual(writes, [])
   } finally {
     await act(async () => root.unmount())

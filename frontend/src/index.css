@@ -428,6 +428,12 @@
   --font-label: "Instrument Sans", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
 }
 
+/* 달력을 옆으로 넘기다가 브라우저의 뒤로 가기가 함께 실행되지 않게 한다. */
+html:has(.planner-viewport),
+html:has(.planner-viewport) body {
+  overscroll-behavior-x: none;
+}
+
 body {
   margin: 0;
   min-width: 320px;
@@ -487,10 +493,7 @@ body {
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .planner-viewport > header { height: 48px; padding-inline: 8px; gap: 4px; }
-  @media (width < 48rem) {
-    .planner-viewport > header { height: auto; min-height: 48px; }
-  }
+  .planner-viewport > header { height: auto; min-height: 48px; padding: 1px 8px; gap: 4px; }
   .planner-viewport .month-weekdays > div { padding-block: 3px; }
   .planner-viewport .day-heading { padding-block: 1px; max-height: 24dvh; overflow-y: auto; }
   .planner-viewport .day-all-day { padding-block: 2px; max-height: 16dvh; overflow-y: auto; }

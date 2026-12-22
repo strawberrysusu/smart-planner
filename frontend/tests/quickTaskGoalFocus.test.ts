@@ -14,7 +14,7 @@ Object.assign(globalThis, {
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, watch: null } })
 const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
-await Promise.all([vite.ssrLoadModule('/src/ui/components/TasksView.tsx'), vite.ssrLoadModule('/src/GoalsPage.tsx')])
+await Promise.all([vite.ssrLoadModule('/src/ui/components/TasksView.tsx'), vite.ssrLoadModule('/src/ui/components/TaskModal.tsx'), vite.ssrLoadModule('/src/GoalsPage.tsx')])
 let root: ReturnType<typeof createRoot>
 async function render(width: number, limit = 20) {
   win.happyDOM.setInnerWidth(width)
@@ -131,4 +131,27 @@ for (const width of [390,1280]) test(`할 일에서 팀 달력 선택은 섹션�
   assert.equal(win.location.pathname, '/calendar')
   if (width === 390) assert.equal(menu.getAttribute('aria-expanded'), 'false')
   assert.ok([...doc.querySelectorAll('button')].some(el => el.textContent.includes('팀 달력') && el.getAttribute('aria-pressed') === 'true'))
+})
+
+test('빠른 추가에 적던 제목은 자세히 창으로 옮기고 빠른 칸은 비운다', async () => {
+  await render(1440)
+  await click(button('할 일 추가'))
+  await type(find('input[placeholder^="할 일을 입력"]'), ' 면접 준비 ')
+  await click(button('자세히'))
+  assert.equal((find('#task-title') as HTMLInputElement).value, '면접 준비')
+  await click(button('할 일 추가'))
+  assert.equal((find('input[placeholder^="할 일을 입력"]') as HTMLInputElement).value, '')
+})
+
+test('정렬과 완료 숨기기는 달력에 다녀와도 그대로다', async () => {
+  await render(1440)
+  await click(button('완료 항목 숨기기'))
+  await click(find('button[aria-label="업무 · 정렬 기준"]'))
+  await click(find('fieldset label:nth-of-type(5) input'))
+  await click(button('팀 달력'))
+  assert.equal(doc.querySelector('button[aria-label="업무 · 정렬 기준"]'), null)
+  await click(find('header button[aria-label="할 일"]'))
+  assert.ok(button('완료 항목 표시'))
+  await click(find('button[aria-label="업무 · 정렬 기준"]'))
+  assert.ok((find('fieldset label:nth-of-type(5) input') as HTMLInputElement).checked)
 })

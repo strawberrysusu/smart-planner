@@ -11,6 +11,7 @@ import { registerBatch } from '../../batchRegistration';
 import { addDays } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
 import { previewRepeat, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
+import { convertSlot, storageZone } from '../utils/calendarTimeZone';
 import { REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule } from '../../types';
 import { useSettingsPreferences } from '../../settingsPreferences';
@@ -98,9 +99,13 @@ function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): st
 function EventForm(props: EventModalProps) {
   const { initialEvent, duplicateFrom, categories, dayLabels, onClose, onSave } = props;
   const anchored = Boolean(props.anchorDate);
-  const popup = useCreatePopup(props.anchorDate, props.anchorHour);
-  const [original] = useState(() => initialFields(props));
   const { eventAutoComplete, timeZone } = useSettingsPreferences().preferences;
+  // 새 일정의 기본 날짜는 서울 기준이다. 달력에서 누른 칸은 선택한 시간대로 되돌려 찾는다.
+  const slot = initialEvent || duplicateFrom || timeZone === storageZone ? null
+    : convertSlot(props.anchorDate ?? props.defaultDate, props.anchorHour ?? props.defaultStartHour ?? 10, storageZone, timeZone);
+  const popup = useCreatePopup(slot && anchored ? slot.date : props.anchorDate, slot && anchored ? slot.hour : props.anchorHour);
+  const [original] = useState(() => initialFields(
+    slot && props.anchorDate && props.defaultDate === slot.date ? { ...props, defaultDate: props.anchorDate } : props));
   const titleListId = React.useId();
   const recentTitles = React.useMemo(() => {
     if (!eventAutoComplete || !props.personalSchedules?.length) return [];
@@ -210,6 +215,11 @@ function EventForm(props: EventModalProps) {
       calendarId: next === original.date && !initialEvent?.occurrenceLabel && !original.dayLabelPicked ? original.calendarId : nextDay?.labelId.toString() ?? 'none',
       dayLabelPicked: false, other: recurring ? other : nextOther,
     });
+  }
+  // 종일 일정은 시간대를 바꾸지 않으므로 누른 칸의 날짜로 맞춘다.
+  function toggleAllDay() {
+    if (slot && date === (isAllDay ? slot.date : original.date)) changeStartDate(isAllDay ? original.date : slot.date);
+    change({ isAllDay: !isAllDay });
   }
   function dropLabel() {
     change({
@@ -363,7 +373,8 @@ function EventForm(props: EventModalProps) {
               )}
             </div>}
             <div className="flex items-center justify-between flex-wrap gap-2">
-              {!batching && <CreateTabs confirmSwitch={optionsChanged} switchKind={props.switchKind} title={title} date={date} />}
+              {!batching && <CreateTabs confirmSwitch={optionsChanged} switchKind={props.switchKind} title={title}
+                date={slot && date === original.date ? slot.date : date} />}
               {canBatch && <BatchDates selected={date} labels={labels} busy={saving} value={batch}
                 onChange={next => { setBatch(next); setSaveError(''); }} />}
             </div>
@@ -389,7 +400,7 @@ function EventForm(props: EventModalProps) {
             </div>}
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" role="switch" aria-label={tr('하루 종일')} aria-checked={isAllDay}
-                onClick={() => change({ isAllDay: !isAllDay })}
+                onClick={toggleAllDay}
                 className="inline-flex items-center gap-1 text-sm rounded-lg p-2 aria-checked:bg-light-primary-soft dark:aria-checked:bg-dark-primary-soft">
                 <span className="material-symbols-outlined" aria-hidden="true">{isAllDay ? 'check_circle' : 'schedule'}</span>
                 {tr('하루 종일')}
@@ -424,7 +435,7 @@ function EventForm(props: EventModalProps) {
                       type="button"
                       aria-pressed={active}
                       aria-expanded={isOther ? Boolean(other) : undefined}
-                      onClick={() => active && !isOther && !recurring && (snapshot || fields.dayLabelPicked) ? dropLabel() : change(isOther
+                      onClick={() => active && !isOther && (snapshot || fields.dayLabelPicked) ? dropLabel() : change(isOther
                         ? { other: other ?? OtherLabelEditor.draft(day?.labelId === -1 ? day : undefined) }
                         : { calendarId: cfg.id, dayLabelPicked: true, other: null })}
                       className={`min-h-11 px-2.5 py-2 rounded border text-left font-label text-label-sm flex items-center gap-2 transition-colors ${
@@ -441,7 +452,7 @@ function EventForm(props: EventModalProps) {
               </div>
               {other && <OtherLabelEditor value={other} onChange={value => change({ other: value })}
                 onCancel={() => change({ other: null })}
-                onRemove={!recurring && snapshot?.labelId === -1 ? dropLabel : undefined}
+                onRemove={snapshot?.labelId === -1 ? dropLabel : undefined}
                 onCreateLabel={props.onCreateLabel && (async value => {
                   // 새 라벨은 즉시 선택하지만 일정과의 연결은 저장할 때 확정한다.
                   const result = await props.onCreateLabel!(value);

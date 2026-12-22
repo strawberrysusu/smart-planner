@@ -183,6 +183,32 @@ class CollabApiTests {
         request(guest,get(month),null).andExpect(jsonPath("$.length()").value(0));
     }
 
+    ResultActions bell(MockHttpSession s) throws Exception { return request(s,get("/api/notifications"),null).andExpect(status().isOk()); }
+
+    @Test void invitedMemberGetsOneNoticeWithoutTitleOrMailAndCancelRemovesIt() throws Exception {
+        invite();
+        request(host,post(ROOT+event("/invites")),selection(g)).andExpect(status().isOk());
+        var b=bell(guest).andExpect(jsonPath("$.unreadCount").value(1)).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].message").value("주최자님이 일정에 초대했어요. 일정 도구 > 팀 약속·부재중에서 답해 주세요."))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(b).doesNotContain("비공개 회의 제목");
+        assertThat(jdbc.queryForObject("select count(*) from notifications where schedule_id=? and mail_state is null",Integer.class,meeting.getId())).isEqualTo(1);
+        request(host,post(ROOT+event("/invites")),selection(g,o)).andExpect(status().isOk());
+        bell(guest).andExpect(jsonPath("$.items.length()").value(1));
+        bell(other).andExpect(jsonPath("$.items.length()").value(1));
+        bell(host).andExpect(jsonPath("$.items.length()").value(0));
+        request(host,delete(ROOT+event("/invites/"+g)).header(TestAccounts.HEADER,"fetch"),null).andExpect(status().isOk());
+        bell(guest).andExpect(jsonPath("$.items.length()").value(0));
+        bell(other).andExpect(jsonPath("$.items.length()").value(1));
+    }
+
+    @Test void searchersOwnPrivateEventsCountAsBusy() throws Exception {
+        request(host,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(17));
+        request(guest,post(ROOT+"/slots"),selection(h)).andExpect(jsonPath("$.length()").value(18));
+        var probe=schedules.save(new Schedule(h,DAY,LocalTime.of(12,10),LocalTime.of(12,20),"겹침 확인",null,false));
+        request(host,post(ROOT+"/schedules/"+probe.getId()+"/check"),selection(g)).andExpect(jsonPath("$.conflict").value(true));
+    }
+
     @Test void explicitTimedMeetingEndsOneMinuteBeforeAllDayAndRequiresFreshReply() throws Exception {
         var edit = """
                 {"date":"2026-12-12","startTime":"00:00","endTime":"23:59","title":"회의",

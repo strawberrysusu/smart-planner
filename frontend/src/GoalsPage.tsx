@@ -167,7 +167,7 @@ function GoalsPage({ onBack }: Props) {
       'PUT',
       '/api/goals/share',
       { shared: next },
-      next ? tr('목표를 팀원과 공유해요.') : tr('목표 공유를 껐어요.'),
+      next ? tr('목표 공유를 켰어요. 팀에 속해 있으면 팀원에게 보여요.') : tr('목표 공유를 껐어요.'),
     )
   }
 

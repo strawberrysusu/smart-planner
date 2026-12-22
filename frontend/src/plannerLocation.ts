@@ -1,7 +1,7 @@
 import { todayKey } from './dates.ts'
 import { CALENDAR_PATH, defaultPlannerRoute, FEATURE_PATHS, parseFeaturePage, parsePlannerRoute, TASKS_PATH, type PlannerRoute } from './plannerRoute.ts'
 
-export type PlannerAction = 'new-event'
+export type PlannerAction = 'new-event' | 'team'
 
 type LocationWindow = {
   location: { pathname: string; href: string }
@@ -38,6 +38,10 @@ export function normalizePlannerEntry() {
   if (changed) {
     win.history.replaceState(win.history.state, '', next + url.search + url.hash)
   }
+}
+
+export function queuePlannerAction(action: PlannerAction) {
+  pendingAction = action
 }
 
 export function takePlannerAction(): PlannerAction | null {

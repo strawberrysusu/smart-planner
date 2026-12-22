@@ -2313,4 +2313,43 @@ export const TEXTS: Record<string, Translation> = {
   '여유 있어요': ['Below range', '余裕あり'],
   '균형 잡힌 날': ['Balanced day', 'ちょうどいい'],
   '쉬어 가요': ['Above range', 'ひと休み'],
+  // 저장·삭제·공유 안내와 달력 표시
+  '팀원의 ‘나만 보기’ 일정은 반영되지 않아요.': ['Teammates\' “Only me” events are not taken into account.', 'メンバーの「自分だけ表示」の予定は反映されません。'],
+  '항목을 하나 이상 켜 주세요': ['Turn on at least one item', '項目を1つ以上オンにしてください'],
+  '이제 이 팀의 팀원이 아니어서 저장할 수 없어요. 필요하면 글을 복사해 두세요.': [
+    'You\'re no longer in this team, so this can\'t be saved. Copy your text if you need it.',
+    'このチームのメンバーではなくなったため、保存できません。必要なら文章をコピーしてください。',
+  ],
+  '이제 이 팀의 팀원이 아니어서 메모를 볼 수 없어요.': ['You\'re no longer in this team, so you can\'t view this note.', 'このチームのメンバーではなくなったため、メモを表示できません。'],
+  '이슬과 성장 단계는 이어져요. 산 물건과 바꾼 색·꽃은 쓰는 중이어도 매월 1일에 사라져요.': [
+    'Dew and your growth stage carry over. Items you bought and any color or flower changes reset on the first of each month, even if in use.',
+    'しずくと成長段階は引き継がれます。買ったアイテムや変えた色・花は、使用中でも毎月1日に消えます。',
+  ],
+  '마감이 지난 할 일 {0}개를 보관함으로 옮겼어요.': ['Moved {0} overdue {0|task|tasks} to the archive.', '締め切りを過ぎたやること{0}件をアーカイブに移しました。'],
+  '예상 부하는 -10부터 10까지 0.5 단위로 적어 주세요.': ['Enter an estimated load from -10 to 10 in steps of 0.5.', '予想負荷は-10から10まで、0.5刻みで入力してください。'],
+  '할 일 제목을 적어 주세요.': ['Enter a task title.', 'やることのタイトルを入力してください。'],
+  '{0}주차': ['Wk {0}', '第{0}週'],
+  '아래에 날짜가 더 있어요': ['More dates below', '下にまだ日付があります'],
+  '라벨이 없어요. 날짜 라벨의 ‘기타’에서 먼저 만들어 주세요.': ['No labels yet. Create one under “Other” in Date label first.', 'ラベルがありません。先に日付ラベルの「その他」で作成してください。'],
+  '목표 공유를 켰어요. 팀에 속해 있으면 팀원에게 보여요.': [
+    'Goal sharing is on. If you’re in a team, your teammates can see your goals.',
+    '目標の共有をオンにしました。チームに参加していれば、メンバーに表示されます。',
+  ],
+  '목록 공유를 켰어요. 팀에 속해 있으면 팀원에게 보여요.': [
+    'List sharing is on. If you’re in a team, your teammates can see this list.',
+    'リストの共有をオンにしました。チームに参加していれば、メンバーに表示されます。',
+  ],
+  '나만 보기로 저장했어요. 팀 달력에는 보이지 않아요.': ['Saved as “Only me”. It won’t show on the team calendar.', '「自分だけ表示」で保存しました。チームカレンダーには表示されません。'],
+  '‘{0}’ 답장을 보냈어요.': ['Reply sent: “{0}”.', '「{0}」と返信しました。'],
+  '‘{0}’ 할 일을 지울까요?\n지운 할 일은 되돌릴 수 없어요.': ['Delete the task “{0}”?\nDeleted tasks can’t be restored.', 'やること「{0}」を削除しますか？\n削除したやることは元に戻せません。'],
+  '제목·메모·장소 또는 날짜': ['Title, notes, place, or date', 'タイトル・メモ・場所・日付'],
+  '할 일을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.': [
+    'Couldn’t save the task. Your input is still here. Please try again.',
+    'やることを保存できませんでした。入力した内容はそのままです。もう一度お試しください。',
+  ],
+  '‘{0}’ 목록을 지울까요?': ['Delete the list “{0}”?', 'リスト「{0}」を削除しますか？'],
+  '‘{0}’ 목록을 지울까요?\n보관한 것까지 할 일 {1}개도 함께 지워지고 되돌릴 수 없어요.': [
+    'Delete the list “{0}”?\nIts {1} {1|task|tasks}, including any archived ones, will be deleted too. This can’t be undone.',
+    'リスト「{0}」を削除しますか？\nアーカイブ済みを含むやること{1}件も一緒に削除され、元に戻せません。',
+  ],
 }

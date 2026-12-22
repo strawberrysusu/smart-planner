@@ -8,11 +8,13 @@ import {
   getHolidayInfo,
   resetHolidayStoreForTest,
 } from '../src/holidayStore.ts'
+import { updatePreference } from '../src/settingsPreferences.ts'
 
 const realFetch = globalThis.fetch
 
 afterEach(() => {
   globalThis.fetch = realFetch
+  updatePreference('publicHolidays', 'KR')
   resetHolidayStoreForTest()
 })
 
@@ -142,4 +144,31 @@ test('토요일 파란색 설정은 공휴일이 아닌 토요일만 파랗게 �
   assert.equal(dateToneClass(saturday, true, true), 'kr-blue-date kr-blue-date-filled')
   assert.equal(dateToneClass(sunday, true), 'kr-red-date')
   assert.equal(dateToneClass(getCalendarDay('2026-12-15'), true), '')
+})
+
+test('설정에서 고른 나라의 공휴일을 요청하고, 바꾸면 이전 나라의 공휴일은 남기지 않는다', async () => {
+  const sent = fakeFetch(url => url.includes('country=JP')
+    ? answer(calendar('JP', '日本', 2025, 2027, { '2026-11-23': '勤労感謝の日' }))
+    : answer(calendar('KR', '대한민국', 2025, 2027, { '2026-10-09': '한글날' })))
+  await ensureHolidayYear(2026)
+  assert.match(sent[0], /country=KR/)
+  assert.equal(getCalendarDay('2026-10-09').isRed, true)
+
+  updatePreference('publicHolidays', 'JP')
+  await ensureHolidayYear(2026, true)
+  assert.match(sent[1], /country=JP/)
+  assert.equal(getCalendarDay('2026-10-09').holiday, null)
+  assert.equal(getCalendarDay('2026-11-23').isRed, true)
+})
+
+test('나라를 바꾼 뒤 늦게 온 이전 나라의 응답은 쓰지 않는다', async () => {
+  let reply: (response: Response) => void = () => {}
+  globalThis.fetch = (() => new Promise<Response>(resolve => { reply = resolve })) as typeof fetch
+  const waiting = ensureHolidayYear(2026)
+  await new Promise(resolve => setTimeout(resolve))
+  updatePreference('publicHolidays', 'US')
+  reply(answer(calendar('KR', '대한민국', 2025, 2027, { '2026-10-09': '한글날' })))
+  await waiting
+  assert.equal(getHolidayInfo(), null)
+  assert.equal(getCalendarDay('2026-10-09').holiday, null)
 })

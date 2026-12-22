@@ -11,10 +11,10 @@ import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CalendarBands } from './CalendarBands';
 import { calendarBands } from '../utils/calendarBands';
-import { suggestedWalk } from '../utils/suggestedWalk';
+import { suggestedWalk, walkInDaytime } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, getWeekDates, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, isoWeekNumber, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
@@ -138,7 +138,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
   const walk = suggestedWalk(selectedDate, timeZone);
   const walkStart = timeToMinutes(walk.startTime);
   const walkEnd = timeToMinutes(walk.endTime);
-  const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
+  const walkTime = `${formatTime12h(walk.startTime)} – ${formatTime12h(walk.endTime)}`;
+  const showSuggestedWalk = !walkAdded && visibleLayers.recovery && walkInDaytime(walk) &&
     (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
     !days.get(selectedDate)!.some(s => !s.event.isAllDay && s.startMinute < walkEnd && s.endMinute > walkStart);
 
@@ -151,7 +152,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           <div className={`grid ${columns} border-b border-light-outline-variant/50 dark:border-dark-outline-variant/60 bg-light-surface dark:bg-dark-surface`} style={gridStyle}>
             <div className="week-axis sticky left-0 z-10 bg-light-surface dark:bg-dark-surface py-2 flex items-end justify-center border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50">
               <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {tr('시간')}
+                {preferences.weekNumbers && fullWeek ? tr('{0}주차', isoWeekNumber(weekDates)) : tr('시간')}
               </span>
             </div>
 
@@ -496,7 +497,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   >
                     <button
                       type="button"
-                      title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 점)', formatMonthDay(selectedDate))}
+                      title={timeZone !== 'Asia/Seoul' ? `${walkTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 점)', formatMonthDay(selectedDate))}
                       onClick={(e) => {
                         e.stopPropagation();
                         onAcceptSuggestedWalk();
@@ -522,7 +523,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                         </span>
                       </div>
                       <span className="font-mono text-[0.75rem] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                        {tr('오후 3:30 – 오후 3:50 · 클릭하여 추가')}
+                        {timeZone === 'Asia/Seoul' ? tr('오후 3:30 – 오후 3:50 · 클릭하여 추가') : walkTime}
                       </span>
                     </div>
                   </div>

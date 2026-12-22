@@ -29,7 +29,7 @@ import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
-import { storedEvent, zonedClock, wallInstant } from './ui/utils/calendarTimeZone'
+import { storedEvent, zonedClock } from './ui/utils/calendarTimeZone'
 import { BackgroundEditor } from './ui/components/BackgroundEditor'
 import DateRestore from './ui/components/DateRestore'
 import { LoadingScreen } from './ui/components/LoadingScreen'
@@ -46,7 +46,7 @@ import type {
   TaskItem,
   ViewMode,
 } from './ui/types/calendar'
-import { addMonths, eventSliceOnDay, formatMonthDay, getWeekDates } from './ui/utils/calendarUtils'
+import { addMonths, eventSliceOnDay, formatMonthDay, getMonthGridDates, getWeekDates } from './ui/utils/calendarUtils'
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
 import { dailyHealth } from './kokedamaHealth'
 import { useSeoulToday } from './ui/components/useSeoulClock'
@@ -61,7 +61,7 @@ type Props = {
   me: User
   onLogout: Logout
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
-  notificationSlot?: (fallback: TaskAlerts) => ReactNode
+  notificationSlot?: (fallback: TaskAlerts, onUnread: (count: number) => void) => ReactNode
 }
 
 function PlannerApp(props: Props) {
@@ -207,6 +207,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     taskLists, tasks, recoveryMissions, setRecoveryMissions, seenTaskDeadlines, setSeenTaskDeadlines,
     pendingTaskUpload, tasksReady, missingTaskStore,
     activeListFilter, setActiveListFilter,
+    taskOrders, setTaskOrders, hideCompleted, setHideCompleted,
     shownTasks, shownTaskLists, taskCompletedCount,
     createTask, handleToggleTask, handleToggleStar, handleToggleSubtask,
     handleQuickAddTask, handleSaveTask, deleteTask, handleDeleteTask, handleRestoreTask,
@@ -241,11 +242,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     const first = selectedDate > lastStart ? lastStart : selectedDate
     return Array.from({ length: rangeDayCount }, (_, offset) => addDays(first, offset))
   }, [viewMode, selectedDate, weekDates, rangeDayCount])
+  const visibleDates = useMemo(() => viewMode === 'month'
+    ? getMonthGridDates(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, weekStartsOn, 6).map(cell => cell.iso)
+    : gridDates, [viewMode, month, weekStartsOn, gridDates])
   const {
     personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edges,
     loadError, setLoadError, reload: reloadAfterChange, reloadKey,
   } = useCalendarData({
-    scope, month, gridDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey,
+    scope, month, gridDates: visibleDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey,
     showToast: setToastMessage,
   })
 
@@ -265,6 +269,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     rightPanelOpen, fromSearch, selectedEventId, dailyCapacity, tasks,
   })
 
+  const revealEvent = (event: Pick<CalendarEvent, 'layer' | 'calendarId'>) => {
+    if (!visibleLayers[event.layer]) setVisibleLayers((prev) => ({ ...prev, [event.layer]: true }))
+    if (event.calendarId && !activeCalendars[event.calendarId]) {
+      setActiveCalendars((prev) => ({ ...prev, [event.calendarId!]: true }))
+    }
+  }
+
   const recoveryAvailable = tasksReady && !missingTaskStore
   const {
     busy, openCreateModal, openEditModal, handlePickLabel, handleSaveEvent, handleDeleteEvent,
@@ -279,6 +290,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     showToast: setToastMessage,
     reloadAfterChange, setLoadError, setSelectedEventId, setDesktopPanelOpen,
     openPanel, closePanel, showSavedEvent,
+    revealEvent: scope === 'team' ? () => setShowMyEvents(true) : revealEvent,
   })
 
   useEffect(() => {
@@ -443,7 +455,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
   const shortcutHandled = useRef(false)
   const handlePlannerAction = useEffectEvent(() => {
-    if (takePlannerAction() === 'new-event') openCreateModal()
+    const action = takePlannerAction()
+    if (action === 'new-event') openCreateModal()
+    else if (action === 'team') openPanel('team')
   })
   useEffect(() => {
     if (shortcutHandled.current) return
@@ -531,12 +545,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     navigate(syncUrl
       ? { section: 'calendar', date: visibleDate, search: null }
       : { date: visibleDate }, 'push', syncUrl)
-    if (!syncUrl || scope !== 'team') {
-      if (!visibleLayers[event.layer]) setVisibleLayers((prev) => ({ ...prev, [event.layer]: true }))
-      if (event.calendarId && !activeCalendars[event.calendarId]) {
-        setActiveCalendars((prev) => ({ ...prev, [event.calendarId!]: true }))
-      }
-    }
+    if (!syncUrl || scope !== 'team') revealEvent(event)
     setSelectedEventId(event.id, syncUrl)
     openInspector()
   }
@@ -585,6 +594,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     navigate({ section: 'calendar' })
   }
 
+  const [unreadAlerts, setUnreadAlerts] = useState(0)
+  const bell = notificationSlot?.({
+    userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,
+  }, setUnreadAlerts)
   const rewardDate = useSeoulToday()
   const [spoonStatus, setSpoonStatus] = useState<SpoonStatus | null>(null)
   const health = dailyHealth(spoonStatus?.growth)
@@ -678,19 +691,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     openInspector()
   }
   const calendarProps = {
-    dayLabels: visibleDayLabels, showHolidays, selectedDate, events: filteredEvents, tasks: shownTasks, dailyCapacity,
+    dayLabels: visibleDayLabels, showHolidays, selectedDate, events: filteredEvents, tasks: scope === 'team' ? [] : shownTasks, dailyCapacity,
     selectedEventId, onSelectEvent: handleSelectEventAndFocus,
     onOpenEventMenu: canOpenMenu ? openEventMenu : undefined,
   }
   const timeGridProps = {
     ...calendarProps, onSelectDate: selectCalendarDate, visibleLayers,
-    onCreateAtSlot: (iso: string, hour: number) => {
-      if (timeZone === 'Asia/Seoul') return openCreateModal(iso, hour)
-      const instant = wallInstant(iso, String(hour).padStart(2, '0') + ':00', timeZone)
-      if (instant === null) return setToastMessage(tr('시간대 전환으로 이 시각을 정할 수 없어요. 서울 기준으로 직접 입력해 주세요.'))
-      const local = zonedClock(instant, 'Asia/Seoul')
-      openCreateModal(local.slice(0, 10), Number(local.slice(11, 13)))
-    },
+    onCreateAtSlot: (iso: string, hour: number) => openCreateModal(iso, hour),
     walkAdded: hasWalk, onAcceptSuggestedWalk: quickAddRecovery,
   }
 
@@ -787,7 +794,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
         onDayCountChange={handleSelectDayCount}
         mobileDrawerOpen={drawerOpen}
-        mobileCalendar={isMobile ? { showHolidays, tools: <button type="button" ref={toolsButton} aria-label={tr('일정 도구')} aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
+        mobileCalendar={isMobile ? { showHolidays, overlay: { open: openOverlay, close: closeOverlay }, tools: <button type="button" ref={toolsButton} aria-label={tr('일정 도구')} aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
           className="inline-flex size-11 items-center justify-center rounded-full hover:bg-current/10">
           <span aria-hidden="true" className="material-symbols-outlined text-[22px]">tune</span>
         </button> } : undefined}
@@ -820,14 +827,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
               health={health}
               status={spoonStatus}
               onChange={acceptStatus}
-              onOpen={(target) => { close(); openFeaturePanel(target) }}
-              onOpenRewardSettings={() => { close(); requestRewardSettingsJump(); openPanel('settings') }}
+              onOpen={(target) => { openFeaturePanel(target); close() }}
+              onOpenRewardSettings={() => { requestRewardSettingsJump(); openPanel('settings'); close() }}
             />
           </Suspense>
         )}
-        notificationSlot={notificationSlot?.({
-          userId: me.id, tasks, seen: seenTaskDeadlines, markSeen: setSeenTaskDeadlines,
-        })}
+        notificationSlot={isMobile ? undefined : bell}
+        menuAlert={isMobile && unreadAlerts > 0}
       />
 
       <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen || settingsOpen}>
@@ -949,7 +955,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   onToggleStar={handleToggleStar}
                   onToggleSubtask={handleToggleSubtask}
                   onQuickAddTask={handleQuickAddTask}
-                  onOpenCreateTask={(listId) => openCreateTaskModal(listId)}
+                  onOpenCreateTask={openCreateTaskModal}
                   onEditTask={openEditTaskModal}
                   onDeleteTask={handleDeleteTask}
                   onRestoreTask={handleRestoreTask}
@@ -958,6 +964,10 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   onToggleListShared={handleToggleListShared}
                   hideDDay={hideDDay}
                   onToggleHideDDay={() => setHideDDay((prev) => !prev)}
+                  orders={taskOrders}
+                  onChangeOrder={(listId, order) => setTaskOrders((prev) => ({ ...prev, [listId]: order }))}
+                  hideCompleted={hideCompleted}
+                  onToggleHideCompleted={() => setHideCompleted((prev) => !prev)}
                 />
                 </Suspense>
               </div>
@@ -1078,6 +1088,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onOpenPanel={openFeaturePanel}
         mobileNavigation={isMobile ? {
           nickname: me.nickname,
+          notifications: bell,
           openProfile: () => openPanel('profile'),
           viewMode,
           selectView: view => navigate({ section: 'calendar', view }),

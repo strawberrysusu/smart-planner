@@ -35,7 +35,7 @@ class HolidayControllerTests {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("203.0.113.7");
 
-        ResponseEntity<?> response = controller.holidays(request, 2026, 2026);
+        ResponseEntity<?> response = controller.holidays(request, null, 2026, 2026);
         HolidayCalendar body = (HolidayCalendar) response.getBody();
 
         assertThat(body.country()).isEqualTo("JP");
@@ -47,12 +47,27 @@ class HolidayControllerTests {
     }
 
     @Test
+    void 설정에서_고른_나라가_접속_위치보다_먼저다() {
+        HolidayController controller = controllerFor("US");
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr("198.51.100.9");
+
+        HolidayCalendar japan = (HolidayCalendar) controller.holidays(request, "JP", 2026, 2026).getBody();
+        HolidayCalendar unknown = (HolidayCalendar) controller.holidays(request, "ZZ", 2026, 2026).getBody();
+
+        assertThat(japan.country()).isEqualTo("JP");
+        assertThat(japan.detected()).isFalse();
+        assertThat(japan.holidays()).containsEntry("2026-09-22", "国民の休日");
+        assertThat(unknown.country()).isEqualTo("US");
+    }
+
+    @Test
     void 미국에서_접속하면_주말_대체일까지_돌려준다() {
         HolidayController controller = controllerFor("US");
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setRemoteAddr("198.51.100.9");
 
-        ResponseEntity<?> response = controller.holidays(request, 2026, 2026);
+        ResponseEntity<?> response = controller.holidays(request, null, 2026, 2026);
         HolidayCalendar body = (HolidayCalendar) response.getBody();
 
         assertThat(body.country()).isEqualTo("US");

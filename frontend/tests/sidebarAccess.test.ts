@@ -417,7 +417,7 @@ for (const width of [390, 916, 1440]) {
     } else {
       await click(find('header button[aria-label="다음 달"]'))
       assert.equal(doc.querySelector(today), null)
-      const buttons = [...doc.querySelectorAll<HTMLElement>('header button')].filter(b => b.textContent.trim() === 'Today')
+      const buttons = [...doc.querySelectorAll<HTMLElement>('header button')].filter(b => b.textContent.trim() === '오늘')
       const button = buttons.find(b => b.classList.contains('md:inline-flex'))
       assert.ok(button)
       await click(button)
@@ -612,7 +612,7 @@ test('휴대폰 검색은 입력란에 초점을 두고 검색어를 입력한 �
   const opener = find('header button[aria-label="일정 및 할 일 검색"]')
   await click(opener)
   const input = find('input[type="search"]')
-  assert.equal(input.getAttribute('placeholder'), 'Search')
+  assert.equal(input.getAttribute('placeholder'), '제목·메모·장소 또는 날짜')
   assert.ok(doc.activeElement === input)
   const filters = 'select[aria-label="검색 기간"]'
   assert.equal(doc.querySelector(filters), null)

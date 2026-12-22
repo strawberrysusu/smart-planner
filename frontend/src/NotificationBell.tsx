@@ -10,14 +10,14 @@ import { tr, trServer } from './i18n'
 
 const REFRESH_MS = 60_000
 
-type Props = { fallback?: TaskAlerts }
+type Props = { fallback?: TaskAlerts; onUnread?: (count: number) => void }
 
-function NotificationBell({ fallback }: Props) {
+function NotificationBell({ fallback, onUnread }: Props) {
   const { preferences } = useSettingsPreferences()
-  return preferences.appNotifications ? <ActiveNotificationBell fallback={fallback} /> : null
+  return preferences.appNotifications ? <ActiveNotificationBell fallback={fallback} onUnread={onUnread} /> : null
 }
 
-function ActiveNotificationBell({ fallback }: Props) {
+function ActiveNotificationBell({ fallback, onUnread }: Props) {
   const [unread, setUnread] = useState(0)
   const [open, setOpen] = useState(false)
   const [serverFailed, setServerFailed] = useState(false)
@@ -69,6 +69,10 @@ function ActiveNotificationBell({ fallback }: Props) {
   const deadlines = useMemo(() => tasks ? upcomingTaskDeadlines(tasks, day) : [], [tasks, day])
   const seen = new Set(fallback?.seen)
   const taskUnread = deadlines.filter(item => !seen.has(item.key)).length
+
+  const totalUnread = serverFailed ? unread + taskUnread : unread
+  useEffect(() => onUnread?.(totalUnread), [onUnread, totalUnread])
+  useEffect(() => () => onUnread?.(0), [onUnread])
 
   useEffect(() => {
     if (!open || !taskUnread || !fallback) return
@@ -137,18 +141,24 @@ function ActiveNotificationBell({ fallback }: Props) {
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        openCount.current += 1
-        listShownFor.current = -1
-        listFailedFor.current = -1
-        setOpen(false)
+        onLeave()
         buttonRef.current?.focus()
       }
     }
+    // 휴대폰에서는 메뉴 안에 있어, 뒤로 가기로 메뉴가 닫히면 목록도 함께 닫는다.
+    function onLeave() {
+      openCount.current += 1
+      listShownFor.current = -1
+      listFailedFor.current = -1
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('popstate', onLeave)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('popstate', onLeave)
     }
   }, [open])
 
@@ -190,7 +200,6 @@ function ActiveNotificationBell({ fallback }: Props) {
     await showList(mine, result.data, false)
   }
 
-  const totalUnread = serverFailed ? unread + taskUnread : unread
   return (
     <div className="bell" ref={boxRef}>
       <button

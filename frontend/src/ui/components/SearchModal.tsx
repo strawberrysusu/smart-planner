@@ -163,7 +163,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   return (
     <div
       onClick={onClose}
-      className={mobile ? 'dark fixed inset-0 z-50 bg-[#202124] text-white scheme-dark' : "fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-start justify-center p-4 pt-12 md:pt-20 animate-backdrop-enter"}
+      className={mobile ? 'fixed inset-0 z-50 bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface' : "fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-start justify-center p-4 pt-12 md:pt-20 animate-backdrop-enter"}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -172,10 +172,10 @@ const OpenSearch: React.FC<SearchModalProps> = ({
         aria-label={tr('캘린더, 일정 및 할 일 검색')}
         className={mobile ? 'flex h-dvh w-full flex-col overflow-hidden' : "w-full max-w-xl rounded-lg bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant shadow-xl overflow-hidden flex flex-col max-h-[78vh] animate-modal-enter"}
       >
-        <div className={mobile ? 'flex shrink-0 items-center gap-3 bg-[#303134] px-4 py-3' : "px-4 py-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low"}>
+        <div className={mobile ? 'flex shrink-0 items-center gap-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-4 py-3' : "px-4 py-3 border-b border-light-outline-variant/60 dark:border-dark-outline-variant/60 flex items-center gap-3 bg-light-surface-container-lowest dark:bg-dark-surface-container-low"}>
           {mobile ? (
             <button type="button" onClick={onClose} aria-label={tr('검색 닫기')}
-              className="grid size-11 shrink-0 place-items-center rounded-full bg-white/10 ring-1 ring-inset ring-white/10">
+              className="grid size-11 shrink-0 place-items-center rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high">
               <span className="material-symbols-outlined text-[28px]" aria-hidden="true">chevron_left</span>
             </button>
           ) : (
@@ -190,9 +190,9 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             maxLength={100}
             aria-label={tr('검색어')}
             onChange={(e) => { setQuery(e.target.value); setPage(0); onQueryChange?.(e.target.value); }}
-            placeholder={mobile ? 'Search' : tr('제목·메모·장소 또는 날짜 (예: 2027-03-15)')}
+            placeholder={mobile ? tr('제목·메모·장소 또는 날짜') : tr('제목·메모·장소 또는 날짜 (예: 2027-03-15)')}
             enterKeyHint="search"
-            className={mobile ? 'min-w-0 flex-1 bg-transparent text-xl text-white caret-white placeholder:text-[#bdc1c6] focus:outline-none' : "flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"}
+            className={mobile ? 'min-w-0 flex-1 bg-transparent text-lg text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 focus:outline-none' : "flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"}
           />
           {query && (
             <button

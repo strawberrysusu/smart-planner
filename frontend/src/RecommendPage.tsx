@@ -240,7 +240,7 @@ function RecommendPage({
                 <RouletteSnow show={snow} />
                 <div className="rw-headline">
                   <p className={resultClass} role="status" aria-atomic="true">
-                    {spinning ? tr('고르는 중...') : winner ? <><span className="rw-badge">{tr('당첨')}</span> {trPreset(winner.title)}</> : !category.items.length ? tr('항목을 추가해 주세요') : food ? tr('오늘 뭐 먹지?') : tr('오늘 뭐 하지?')}
+                    {spinning ? tr('고르는 중...') : winner ? <><span className="rw-badge">{tr('당첨')}</span> {trPreset(winner.title)}</> : !category.items.length ? tr('항목을 추가해 주세요') : !items.length ? tr('항목을 하나 이상 켜 주세요') : food ? tr('오늘 뭐 먹지?') : tr('오늘 뭐 하지?')}
                   </p>
                 </div>
                 <div className="rw-orbit">

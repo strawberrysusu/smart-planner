@@ -290,7 +290,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
   const timeZoneId = useId()
   const autoCompleteId = useId()
   const appNotificationsId = useId()
-  const todaysEventsId = useId()
   const textSizeId = useId()
   const appearanceId = useId()
   const saturdayId = useId()
@@ -444,19 +443,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
               labelledBy={appNotificationsId}
               checked={preferences.appNotifications}
               onChange={value => update('appNotifications', value)}
-            />
-          }
-        />
-        <PreferenceRow
-          icon="today"
-          label={t.todaysEvents}
-          hint={t.todaysEventsHint}
-          labelId={todaysEventsId}
-          control={
-            <PreferenceToggle
-              label={t.todaysEvents}
-              labelledBy={todaysEventsId}
-              checked={false}
             />
           }
         />

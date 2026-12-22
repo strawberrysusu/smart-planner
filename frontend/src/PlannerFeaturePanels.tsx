@@ -109,11 +109,6 @@ export function PlannerFeaturePanels({
             )}
           </Suspense>
         </ErrorBoundary>
-        {featurePanel === 'team' && (
-          <button type="button" className="feature-close" onClick={onClose}>
-            {tr('돌아가기')}
-          </button>
-        )}
       </div>
     </div>
   )
