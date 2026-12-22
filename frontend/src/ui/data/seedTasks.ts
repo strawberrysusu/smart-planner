@@ -30,7 +30,7 @@ export function seedTasks(today: string = todayKey()): TaskItem[] {
       dueDate: addDays(today, 0),
       layer: 'focus',
       spoons: 0.5,
-      completed: true,
+      completed: false,
       starred: false,
       subtasks: [],
       createdAt: 1700000001,

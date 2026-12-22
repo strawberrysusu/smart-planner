@@ -238,7 +238,7 @@ function ShopPage({ onBack, onOpenKokedama, onOpenShowcase, onOpenCalendar, onSp
         </div>
         {product.locked && !product.complete && shop && (
           <div className="flex items-center gap-2 text-sm">
-            <span className="size-12 opacity-50 brightness-0 dark:invert" aria-hidden="true">
+            <span className="size-12 opacity-50 brightness-0" aria-hidden="true">
               <Kokedama stage={product.requiredStage} color="GREEN" accessories={[]} label="" />
             </span>
             {tr('{0} 단계에서 열려요.', tr(product.requiredStage === 'MIDDLE' ? '학생' : '성인'))}

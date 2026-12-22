@@ -48,9 +48,12 @@
 .batch-list button { padding: 0 7px; min-height: 28px; font-size: 0.6875rem; border-radius: 14px; color: #28473b; background: #edf4ef; }
 .batch-picker select { width: 100%; padding: 6px; border: 1px solid #769886; border-radius: 6px; }
 .batch-picker button:disabled:not([aria-pressed='true']) { opacity: .5; }
+/* 하나 남은 날짜는 지울 수 없을 뿐 고른 날짜이므로 흐리게 하지 않는다. */
+.batch-picker .batch-list button:disabled:not([aria-pressed='true']) { opacity: 1; }
 .dark .batch-dates { color: #eee; color-scheme: dark; }
 .dark .batch-mode, .dark .batch-picker select { background: #293331; }
-.dark .batch-picker button:enabled:hover:not([aria-pressed='true']) { color: #203a31; }
+.dark .batch-list button { color: #d6eadf; background: #30463c; }
+.dark .batch-picker button:enabled:hover:not([aria-pressed='true']) { color: #eee; background: #34413d; }
 .dark .batch-grid span { color: #ccc; }
 .dark .batch-grid > [data-tone='red']:not([aria-pressed='true']):not(:hover) { color: #ffa49e; }
 .dark .batch-grid > [data-tone='blue']:not([aria-pressed='true']):not(:hover) { color: #94c7ff; }

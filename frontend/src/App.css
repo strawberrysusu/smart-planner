@@ -550,12 +550,12 @@ a.menu-item {
 
 .settings-preferences .settings-select {
   max-width: 100%;
-  min-height: 44px;
+  min-height: 2.75rem;
   padding: 0 40px 0 16px;
   appearance: none;
   -webkit-appearance: none;
-  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
-  font-size: 14px;
+  font-family: var(--font-label);
+  font-size: 0.875rem;
   font-weight: 500;
   line-height: 1.25rem;
   color: var(--color-light-on-surface);
@@ -691,6 +691,12 @@ a.menu-item {
   line-height: 1.375rem;
   letter-spacing: 0;
   color: var(--color-light-on-surface);
+}
+
+.settings-form .plain-fieldset legend {
+  font-family: 'Instrument Sans', var(--font-east), system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.375rem;
 }
 
 .settings-form label {
@@ -840,7 +846,8 @@ a.menu-item {
   border-color: var(--color-dark-outline-variant);
 }
 
-.dark .settings-form .panel h2 {
+.dark .settings-form .panel h2,
+.dark .settings-form .plain-fieldset legend {
   color: var(--color-dark-on-surface);
 }
 
@@ -1274,6 +1281,15 @@ a.menu-item {
   border-radius: 50%;
 }
 
+.interview-page {
+  width: 100%;
+  max-width: 720px;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .interview {
   max-width: 720px;
   display: flex;
@@ -1431,7 +1447,7 @@ a.menu-item {
 }
 
 .segmented.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
 }
 
 .segmented.three .segment {
@@ -1642,6 +1658,12 @@ a.menu-item {
   --surface: var(--color-dark-surface-container-low, #1a1c1c);
   --text: var(--color-dark-on-surface, #e2e2e2);
   --text-sub: var(--color-dark-on-surface-variant, #9fa3a3);
+}
+
+/* 서랍도 같은 어두운 색이라 한 단계 밝게 하고 테두리를 둘러야 카드로 보인다. */
+.dark .drawer-head .bell-panel {
+  --surface: var(--color-dark-surface-container-high, #282a2a);
+  border: 1px solid var(--color-dark-outline, #707474);
 }
 
 .dark .bell-panel .error {

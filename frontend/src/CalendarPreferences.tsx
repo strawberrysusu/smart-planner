@@ -107,12 +107,12 @@ function PreferenceRow({
         {htmlFor === undefined ? (
           text
         ) : (
-          <label htmlFor={htmlFor} className="block cursor-pointer">
+          <label htmlFor={htmlFor} className="block! cursor-pointer [font-size:inherit]!">
             {text}
           </label>
         )}
       </span>
-      <span className="ml-auto shrink-0">{control}</span>
+      <span className="ml-auto max-w-full shrink-0">{control}</span>
     </div>
   )
 }
@@ -130,16 +130,14 @@ function PreferenceSelect<T extends string>({
   options: Option<T>[]
   onChange: (value: T) => void
 }) {
-  const longest = options.reduce((max, option) => Math.max(max, option.label.length), 0)
   return (
-    <span className="relative inline-flex items-center">
+    <span className="relative inline-flex max-w-full items-center">
       <select
         id={id}
         aria-label={label}
         value={value}
         onChange={event => onChange(event.target.value as T)}
-        className="settings-select"
-        style={{ width: `${Math.max(9, Math.min(15, longest + 6))}rem` }}
+        className="settings-select w-[13rem]"
       >
         {options.map(option => (
           <option key={option.value} value={option.value}>
@@ -229,8 +227,8 @@ function DeviceSession() {
   if (owner === null) return null
   return <>
     <PreferenceRow icon="schedule" label={tr('자동 로그아웃')}
-      hint={status?.enabled ? tr('이 기기에서 {0}분 동안 활동이 없으면 로그아웃합니다.', status.minutes)
-        : status ? tr('이 기기에서 로그인을 유지합니다. 공용 기기에서는 자동 로그아웃을 켜세요.') : ''}
+      hint={status?.enabled ? tr('이 기기에서 {0}분 동안 활동이 없으면 로그아웃해요.', status.minutes)
+        : status ? tr('이 기기에서 로그인을 유지해요. 공용 기기에서는 자동 로그아웃을 켜세요.') : ''}
       control={status && <PreferenceToggle label={tr('자동 로그아웃')} checked={status.enabled}
         onChange={busy ? undefined : next => void change(next)} />} />
     {message && <p role="alert" className="px-4 pb-3 text-sm">{message}</p>}
@@ -316,7 +314,7 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
         <PreferenceRow
           icon="partly_cloudy_night"
           label={snow}
-          hint={tr('설정·목표 화면에 눈이 내려요. 12~2월에만 보여요')}
+          hint={tr('설정·목표 화면에 눈이 내려요. 12~2월에만 보여요.')}
           control={
             <PreferenceToggle
               role="button"

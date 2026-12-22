@@ -76,11 +76,13 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
           ? tr('주간 시간표')
           : tr('{0}일 시간표', dayCount);
   const columns = fullWeek
-    ? 'grid-cols-[38px_repeat(7,minmax(0,1fr))] md:grid-cols-[64px_repeat(7,minmax(0,1fr))] lg:grid-cols-[72px_repeat(7,minmax(0,1fr))]'
+    ? 'grid-cols-[38px_repeat(7,minmax(0,1fr))] md:grid-cols-[4.5rem_repeat(7,minmax(0,1fr))]'
     : '';
   const minDayWidth = dayCount >= 15 ? 40 : dayCount >= 8 ? 52 : dayCount >= 4 ? 96 : 0;
-  const gridStyle = fullWeek ? undefined : { gridTemplateColumns: `64px repeat(${dayCount}, minmax(0, 1fr))` };
-  const rangeStyle = minDayWidth > 0 ? { minWidth: `${64 + dayCount * minDayWidth}px` } : undefined;
+  // '오전 10시'가 큰 글자에서도 잘리지 않게 시간 칸은 글자 크기를 따라간다.
+  const axis = shortRange ? '4.5rem' : 'var(--time-axis, 64px)';
+  const gridStyle = fullWeek ? undefined : { gridTemplateColumns: `${axis} repeat(${dayCount}, minmax(0, 1fr))` };
+  const rangeStyle = minDayWidth > 0 ? { minWidth: `calc(${axis} + ${dayCount * minDayWidth}px)` } : undefined;
   const rangeClass = fullWeek ? 'full-week pb-2' : denseRange ? 'dense-days pb-2' : compactRange ? 'multi-days pb-2' : 'pb-2';
   const scroller = useRef<HTMLDivElement>(null);
   const selectedHeader = useRef<HTMLButtonElement>(null);

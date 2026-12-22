@@ -61,7 +61,7 @@ export const PRESETS: Record<string, Translation> = {
   '내 캘린더': ['My calendar', 'マイカレンダー'],
   '내 할 일': ['My tasks', 'マイタスク'],
   '메뉴': ['Menu', 'メニュー'],
-  '인기 메뉴': ['Popular menu', '人気メニュー'],
+  '인기 메뉴': ['Popular dishes', '人気メニュー'],
   '근무 전후 식사': ['Meals around shifts', '勤務前後の食事'],
   '쉬는 날 할 일': ['Days off', '休みの日にすること'],
   '오늘 뭐 먹지': ['What to eat today', '今日何食べよう'],

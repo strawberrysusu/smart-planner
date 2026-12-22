@@ -16,7 +16,7 @@ const panels = {
 const labels = { repeat: '반복 일정', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
 const icons = { repeat: 'repeat', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
 type Tool = keyof typeof panels
-type PanelProps = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void }
+type PanelProps = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void; noEvents?: boolean }
 export function CalendarTools({ initialId, schedules, onClose, onChanged, restoreTarget, anchorRef }: {
   initialId: number | null; schedules: Schedule[]; onClose: () => void; onChanged: () => void
   restoreTarget?: (node: HTMLDivElement | null) => void
@@ -59,6 +59,8 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, restor
     controls[controls.length - 1]?.focus()
   }
 
+  // 팀 달력에서는 목록이 늘 비어 있으므로 내 달력(restoreTarget이 있을 때)만 판단한다.
+  const noEvents = Boolean(restoreTarget) && schedules.length === 0
   const Panel: ComponentType<PanelProps> = panels[tool]
   const needsTarget = tool === 'repeat' || tool === 'reminders' || tool === 'team' || tool === 'files'
   return createPortal(
@@ -92,7 +94,7 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, restor
           {notice && <p role="status" className="tools-status">{notice}</p>}
           <section key={scheduleId} className="tools-body" aria-label={tr(labels[tool])}>
             {tool === 'trash' && restoreTarget && <div ref={restoreTarget} />}
-            <Suspense fallback={<p role="status" className="tools-status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged} onNotice={setNotice}/></Suspense>
+            <Suspense fallback={<p role="status" className="tools-status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged} onNotice={setNotice} noEvents={noEvents}/></Suspense>
           </section>
         </div>
         {/* 날짜 입력의 연·월·일 사이에서도 Tab을 사용하므로 마지막 필드를 지난 뒤에만 순환한다. */}

@@ -12,6 +12,10 @@ import { isArchived } from '../utils/taskArchive';
 import { MiniCalendar } from './MiniCalendar';
 import { PentaskHomeButton } from './PentaskLogo';
 import { tr } from '../../i18n';
+import { labelDot } from '../labelDot';
+
+// 팀 달력에는 라벨이 한두 개뿐이라 네 칸 그림이 깨져 보인다.
+const LABEL_ICON = ['bg-light-primary-container dark:bg-dark-primary-container', 'bg-lavender-label', 'bg-light-tertiary-container dark:bg-dark-tertiary-container', 'bg-coral-label'];
 
 interface SidebarOptionsProps {
   activeSection: AppSection;
@@ -502,7 +506,7 @@ export function SidebarOptions({
                             >
                               {dday.label}
                             </span>
-                            <span className="truncate">{nextTask.title}</span>
+                            <span className="truncate font-body">{nextTask.title}</span>
                           </div>
                         );
                       })()}
@@ -552,7 +556,8 @@ export function SidebarOptions({
               {/* 목록을 접어도 달력의 일정 필터는 바뀌지 않는다. */}
               <SwitchRow checked={showCalendarList} label={tr('라벨 보기')} onToggle={onToggleCalendarList}>
                 <span className="grid w-2.5 h-2.5 grid-cols-2 gap-px shrink-0">
-                  {categories.slice(0, 4).map((cal) => <span key={cal.id} className={cal.swatchClass} />)}
+                  {(calendarScope === 'team' || categories.length < 4 ? LABEL_ICON : categories.slice(0, 4).map((cal) => labelDot(cal.swatchClass)))
+                    .map((swatch, index) => <span key={index} className={swatch} />)}
                 </span>
               </SwitchRow>
             </div>
@@ -586,7 +591,7 @@ export function SidebarOptions({
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        <span className={`w-3 h-3 rounded-sm shrink-0 ${cal.swatchClass}`} aria-hidden="true" />
+                        <span className={`w-3 h-3 rounded-sm shrink-0 ${labelDot(cal.swatchClass)}`} aria-hidden="true" />
                         <span className="font-body text-body-sm truncate">{cal.label}</span>
                       </span>
                       <span

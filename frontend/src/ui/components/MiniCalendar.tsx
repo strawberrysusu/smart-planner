@@ -136,7 +136,7 @@ export function MiniCalendar({ selectedDate, showHolidays, onSelectDate, onToday
                 title={holiday || lunar ? dateLabel : undefined}
                 aria-pressed={isSelected}
                 aria-current={isToday ? 'date' : undefined}
-                className={`relative w-7 h-7 rounded-full font-mono text-mono-sm tabular-nums flex items-center justify-center transition-colors duration-state-change ${
+                className={`relative size-[min(1.75rem,30px)] rounded-full font-mono text-mono-sm text-[length:min(0.75rem,15px)]! tabular-nums flex items-center justify-center transition-colors duration-state-change ${
                   isToday
                     ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-semibold'
                     : isSelected

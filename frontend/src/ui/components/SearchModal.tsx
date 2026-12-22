@@ -158,6 +158,10 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   const totalResults = filteredEvents.length + filteredTasks.length + monthly.length;
 
 
+  // 네 줄의 이름과 칸을 각각 같은 자리에서 시작한다.
+  const filterRow = 'flex max-w-full flex-wrap items-center gap-2';
+  const filterName = 'w-16 shrink-0 [:lang(en)_&]:w-20';
+  const filterBox = 'w-[9.5rem] min-w-0';
   const createAsTask = scope === 'tasks' || (scope === 'all' && activeSection === 'tasks');
 
   return (
@@ -192,7 +196,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             onChange={(e) => { setQuery(e.target.value); setPage(0); onQueryChange?.(e.target.value); }}
             placeholder={mobile ? tr('제목·메모·장소 또는 날짜') : tr('제목·메모·장소 또는 날짜 (예: 2027-03-15)')}
             enterKeyHint="search"
-            className={mobile ? 'min-w-0 flex-1 bg-transparent text-lg text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 focus:outline-none' : "flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"}
+            className={mobile ? 'min-w-0 flex-1 [&::-webkit-search-cancel-button]:hidden bg-transparent text-lg text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 focus:outline-none' : "flex-1 [&::-webkit-search-cancel-button]:hidden bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"}
           />
           {query && (
             <button
@@ -217,7 +221,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
         </div>
 
         {showResults && <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'contents'}>
-        <div className="px-4 py-2.5 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex items-center justify-between gap-2 overflow-x-auto bg-light-surface dark:bg-dark-surface">
+        <div className="px-4 py-2.5 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-light-surface dark:bg-dark-surface">
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container shrink-0">
             {(
               [
@@ -244,31 +248,33 @@ const OpenSearch: React.FC<SearchModalProps> = ({
               );
             })}
           </div>
-          <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap shrink-0">
+          {(scope === 'tasks' || period === 'month' || page > 0 || response?.data?.hasNext) && <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums whitespace-nowrap shrink-0">
             {scope === 'tasks' ? tr('할 일 {0}건', filteredTasks.length) : period === 'month' ? tr('일정 {0}건', monthly.length) : tr('일정 {0}페이지', page + 1)}
-          </span>
+          </span>}
         </div>
 
-        {scope !== 'tasks' && <div className="px-4 pt-2 flex flex-wrap items-center gap-3 text-body-sm">
-          <label>{tr('검색 기간 ')}<select aria-label={tr('검색 기간')} className="bg-light-surface dark:bg-dark-surface" value={period} onChange={e => { setPeriod(e.target.value as 'global' | 'month'); setPage(0); }}>
+        {scope !== 'tasks' && <div className="shrink-0 px-4 pt-2 flex flex-wrap items-center gap-3 text-body-sm">
+          <label className={filterRow}><span className={filterName}>{tr('검색 기간 ')}</span><select aria-label={tr('검색 기간')} className={`${filterBox} bg-light-surface dark:bg-dark-surface`} value={period} onChange={e => { setPeriod(e.target.value as 'global' | 'month'); setPage(0); }}>
             <option value="global">{tr('전체 기간')}</option><option value="month">{tr('현재 달')}</option>
           </select></label>
           {period === 'month' && <span>{tr('{0} 화면 · 제목·날짜·메모·장소·라벨·색', calendarScope === 'team' ? tr('팀') : tr('개인'))}</span>}
         </div>}
         {wantsEvents && (
-          <div className="px-4 py-3 space-y-2 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
+          <div className="shrink-0 px-4 pt-2 pb-3 space-y-2 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
             <div className="flex flex-wrap items-center gap-2 font-body text-body-sm">
-              <label>{tr('캘린더 ')}<select aria-label={tr('검색할 캘린더')} className="bg-light-surface dark:bg-dark-surface" value={calendar} onChange={e => { setCalendar(e.target.value as CalendarScope); setPage(0); }}>
+              <label className={filterRow}><span className={filterName}>{tr('캘린더 ')}</span><select aria-label={tr('검색할 캘린더')} className={`${filterBox} bg-light-surface dark:bg-dark-surface`} value={calendar} onChange={e => { setCalendar(e.target.value as CalendarScope); setPage(0); }}>
                 <option value="personal">{tr('개인')}</option>
                 {teamMembers && <option value="team">{tr('팀')}</option>}
               </select></label>
-              <span className="text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('일정 제목·메모·장소·날짜 검색')}</span>
+              <span className="max-sm:basis-full max-sm:pl-[4.5rem] text-light-on-surface-variant dark:text-dark-on-surface-variant">{tr('일정 제목·메모·장소·날짜 검색')}</span>
             </div>
             {koreanDay && <p className="text-body-sm">{tr('검색 날짜: {0}', eventTerm)}</p>}
             <div className="flex flex-wrap items-center gap-2 font-body text-body-sm">
-              <label>{tr('시작일 ')}<input className="bg-transparent" type="date" min="1900-01-01" max="2999-12-31" value={from} onChange={e => { setFrom(e.target.value); setPage(0); }} /></label>
-              <label>{tr('종료일 ')}<input className="bg-transparent" type="date" min="1900-01-01" max="2999-12-31" value={to} onChange={e => { setTo(e.target.value); setPage(0); }} /></label>
-              {from || to ? <button type="button" className="underline" onClick={() => { setFrom(''); setTo(''); setPage(0); }}>{tr('기간 초기화')}</button> : <span>{tr('전 기간')}</span>}
+              <label className={filterRow}><span className={filterName}>{tr('시작일 ')}</span><input className={`${filterBox} bg-transparent`} type="date" min="1900-01-01" max="2999-12-31" value={from} onChange={e => { setFrom(e.target.value); setPage(0); }} /></label>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 font-body text-body-sm">
+              <label className={filterRow}><span className={filterName}>{tr('종료일 ')}</span><input className={`${filterBox} bg-transparent`} type="date" min="1900-01-01" max="2999-12-31" value={to} onChange={e => { setTo(e.target.value); setPage(0); }} /></label>
+              {(from || to) && <button type="button" className="underline" onClick={() => { setFrom(''); setTo(''); setPage(0); }}>{tr('기간 초기화')}</button>}
             </div>
           </div>
         )}
@@ -400,7 +406,9 @@ const OpenSearch: React.FC<SearchModalProps> = ({
                 <button key={ev.id ?? 'masked-' + index} type="button"
                   onClick={() => { onSelectResult({ ...hit, matchDate: ev.matchDate }, calendar); onClose(); }}
                   className="w-full px-4 py-3 text-left hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-low flex items-start gap-3">
-                  <span aria-hidden="true" className="material-symbols-outlined text-light-primary dark:text-dark-primary">{ev.id === null ? 'lock' : 'event'}</span>
+                  <span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-light-primary-soft dark:bg-dark-primary-soft text-light-primary dark:text-dark-primary">
+                    <span className="material-symbols-outlined text-[18px]">{ev.id === null ? 'lock' : 'event'}</span>
+                  </span>
                   <span className="flex-1 min-w-0">
                     <span className="block truncate font-title text-title-md text-light-on-surface dark:text-dark-on-surface">{ev.title}</span>
                     <span className="block text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">

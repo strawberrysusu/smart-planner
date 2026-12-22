@@ -194,7 +194,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
     <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
       <div className="px-4 md:px-6 py-4 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex flex-col gap-3 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
             {activeListFilter !== 'all' && (
               <button
                 type="button"
@@ -215,6 +216,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   ? tr('중요')
                   : taskLists.find((l) => l.id === activeListFilter)?.title ?? tr('할 일 목록')}
             </h2>
+            </div>
             <span className="font-mono text-mono-md text-light-tertiary dark:text-dark-tertiary tabular-nums whitespace-nowrap">
               {tr('{0} / {1} 완료 ({2}%)', overallStats.done, overallStats.total, overallStats.percent)}
             </span>
@@ -344,7 +346,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           className="mx-4 md:mx-6 mt-4 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low p-3 flex flex-col gap-2 shrink-0 max-h-64 overflow-y-auto"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="m-0 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+            <h3 className="m-0 shrink-0 whitespace-nowrap font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
               {tr('보관함 {0}개', scopedArchived.length)}
             </h3>
             <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -528,7 +530,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                 <div className="px-3 pt-2.5 pb-1">
                   {isQuickAdding ? (
-                    <div className="p-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-primary/50 dark:border-dark-primary/50 flex flex-col gap-2">
+                    <div data-quick-add className="p-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-primary/50 dark:border-dark-primary/50 flex flex-col gap-2">
                       <input
                         type="text"
                         autoFocus
@@ -548,7 +550,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           }
                         }}
                         placeholder={tr('할 일을 입력하고 Enter를 누르세요...')}
-                        className="w-full bg-transparent text-light-on-surface dark:text-dark-on-surface font-body text-body-md placeholder:text-light-on-surface-variant/70 focus:outline-none"
+                        className="w-full bg-transparent text-light-on-surface dark:text-dark-on-surface font-body text-body-md placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant focus:outline-none"
                       />
                       <div className="flex items-center justify-between">
                         <button
@@ -733,8 +735,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                               {tr('{0} 점', formatSignedSpoons(task.spoons))}
                             </span>
                             {subTotal > 0 && (
-                              <>
-                                <span aria-hidden="true">·</span>
+                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                                <span aria-hidden="true" className="max-sm:hidden">·</span>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -752,7 +754,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                     {isSubOpen ? 'expand_less' : 'expand_more'}
                                   </span>
                                 </button>
-                              </>
+                              </span>
                             )}
                           </div>
 

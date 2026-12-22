@@ -67,8 +67,8 @@ export default function InteractiveKokedama({ view, health, care, hydrated, titl
           </span>
         )}
       </button>
-      <figcaption className="pointer-events-none absolute top-2.5 left-2.5 px-3 py-1 rounded-full bg-[#fffaf0] text-[0.8125rem] font-bold text-[#49352d]">
-        {title ?? tr('{0}월의 이끼풀', Number(view.month.slice(5)))} · {sleeping ? tr('잠자는 중') : tr(STAGE_NAMES[view.stage])}
+      <figcaption className="pointer-events-none absolute top-2.5 left-2.5 max-w-[calc(100%-1.25rem)] px-3 py-1 rounded-2xl text-balance bg-[#fffaf0] text-[0.8125rem] font-bold text-[#49352d]">
+        {title ?? tr('{0}월의 이끼풀', Number(view.month.slice(5)))}&nbsp;· <span className="inline-block">{sleeping ? tr('잠자는 중') : tr(STAGE_NAMES[view.stage])}</span>
       </figcaption>
     </>
   )

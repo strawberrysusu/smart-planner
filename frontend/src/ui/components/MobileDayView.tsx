@@ -52,6 +52,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
   const showLunar = preferences.lunarCalendar;
+  const largestText = preferences.textSize === 'xlarge';
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay, timeZone } = useCalendarClock();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -148,7 +149,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
       )}
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto pb-2">
-        <div className="grid grid-cols-[64px_1fr] md:grid-cols-[72px_1fr] relative min-h-[1440px]">
+        <div className="grid grid-cols-[4.5rem_1fr] relative min-h-[1440px]">
           <div className="border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">
             {hours.map((hr, i) => (
               <div
@@ -195,7 +196,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               const topPx = (startMins / 60) * HOUR_HEIGHT;
               const heightPx = Math.min((limit - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
               const isMicro = rawDurationMins <= 35;
-              const isCompact = !isMicro && heightPx < 54;
+              // 가장 큰 글자에서는 한 시간 칸에 두 줄이 들어가지 않는다.
+              const isCompact = !isMicro && heightPx < (largestText ? 80 : 54);
               const isSelected = ev.id === selectedEventId;
               const menu = quickMenu(ev);
 
@@ -235,7 +237,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   {columns > 1 ? (
                     <>
                       <span className="sticky top-0 text-[0.75rem] font-medium leading-tight truncate">{ev.title}</span>
-                      {heightPx >= 50 && <span className="font-mono text-[0.75rem] font-medium truncate">{formatSliceTime(slice)}</span>}
+                      {heightPx >= (largestText ? 72 : 50) && <span className="font-mono text-[0.75rem] font-medium truncate">{formatSliceTime(slice)}</span>}
                     </>
                   ) : isMicro ? (
                     <>
@@ -257,7 +259,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         </span>
                         <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.title}</span>
                       </div>
-                      <span className="font-mono text-mono-sm font-medium leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap">
+                      <span className={`${largestText ? 'max-md:hidden ' : ''}font-mono text-mono-sm font-medium leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap`}>
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                       </span>
                     </>

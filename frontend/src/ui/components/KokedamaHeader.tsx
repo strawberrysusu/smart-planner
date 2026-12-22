@@ -35,14 +35,14 @@ const NAV_BUTTON = 'inline-flex min-h-10 items-center justify-center gap-1.5 rou
 export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenCalendar, spoons, topRight, dewHelp, dewClassName = '' }: Props) {
   const amount = spoons?.unlimited ? '∞' : spoons?.balance
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 text-light-on-surface dark:text-dark-on-surface">
+    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] text-light-on-surface dark:text-dark-on-surface">
       <div className="flex min-w-0 items-center gap-3">
         <BackLink onClick={onBack} label={tr('돌아가기')} />
         <h1 className="m-0 truncate font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface sm:text-headline-lg">
           {title}
         </h1>
       </div>
-      <nav aria-label={tr('이끼풀 메뉴')} className="flex flex-wrap items-center justify-center gap-2 max-[22rem]:gap-1.5 max-sm:order-last max-sm:basis-full sm:flex-1">
+      <nav aria-label={tr('이끼풀 메뉴')} className="flex flex-wrap items-center justify-center gap-2 max-[22rem]:gap-1.5 max-lg:order-last max-lg:basis-full">
         {SECTIONS.map(({ id, label, Picture }) => {
           const active = id === section
           return (
@@ -63,7 +63,7 @@ export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenC
           )
         })}
       </nav>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2 sm:min-h-11 sm:max-lg:ml-auto lg:justify-end">
         {onOpenCalendar && (
           <button
             type="button"

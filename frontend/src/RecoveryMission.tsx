@@ -260,7 +260,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
         <div className="rw-headline">
           <p className={resultClass} role="status" aria-atomic="true">
             {busy === 'spin' ? tr('고르는 중...')
-              : headline ? <><span className="rw-badge">{tr('당첨')}</span> <strong>{headline}</strong></> : ''}
+              : headline ? <><span className="rw-badge">{tr('당첨')}</span> <strong>{headline}</strong></> : tr('오늘 어떻게 쉬지?')}
           </p>
         </div>
         <div className="rw-orbit">

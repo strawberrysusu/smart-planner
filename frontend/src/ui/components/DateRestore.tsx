@@ -89,7 +89,7 @@ export default function DateRestore({ mobile, target, selectedDate, onRestored }
     {target && createPortal(
       <button type="button" className="tools-restore" disabled={busy} onClick={() => void restore(selectedDate)}>
         <span className="material-symbols-outlined" aria-hidden="true">restore</span>
-        <span>{tr('삭제한 일정 복원')}<small>{selectedDate} · {tr('최근 30일 중 마지막 삭제 1건')}</small></span>
+        <span>{tr('삭제한 일정 복원')}<small>{selectedDate} · {tr('이 날짜에서 가장 최근에 지운 일정 1건을 되살려요. 최근 30일 안에 지운 것만 돼요.')}</small></span>
       </button>, target)}
     {menu && createPortal(<div ref={popup} role="menu" aria-label={tr('{0} 일정', menu.date)} className="event-quick-menu"
       style={{ position: 'fixed', zIndex: 70, maxWidth: 'calc(100vw - 16px)', maxHeight: 'calc(100vh - 16px)' }}
@@ -105,7 +105,7 @@ export default function DateRestore({ mobile, target, selectedDate, onRestored }
       <button type="button" role="menuitem" className="event-quick-item" disabled={busy}
         onClick={event => { event.stopPropagation(); void restore(menu.date) }}>
         <span className="material-symbols-outlined" aria-hidden="true">restore</span>
-        <span>{tr('삭제한 일정 복원')}<small>{tr('최근 30일 중 마지막 삭제 1건')}</small></span>
+        <span>{tr('삭제한 일정 복원')}<small>{tr('이 날짜에서 가장 최근에 지운 일정 1건을 되살려요. 최근 30일 안에 지운 것만 돼요.')}</small></span>
       </button>
     </div>, document.body)}
     {notice && (target

@@ -1,11 +1,13 @@
 * { box-sizing:border-box }
-:root { --ink:#162f32; --quiet:#496466; --teal:#08695c; --line:#cbdcd6; --mint:#e1f4e9; --paper:#fff }
+/* 어두운 화면은 맨 아래에서 색만 바꾼다. */
+:root { color-scheme:light dark; --ink:#162f32; --quiet:#496466; --teal:#08695c; --line:#cbdcd6; --mint:#e1f4e9; --paper:#fff }
 body { margin:0; color:var(--ink); background:#f5f7f1; font:16px/1.65 "Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif; word-break:keep-all; overflow-wrap:anywhere }
 main { max-width:1092px; padding:30px 30px 48px; margin:auto }
 header, .row, .tools, .cases, .controls { display:flex; align-items:center; flex-wrap:wrap; gap:10px }
 header { justify-content:space-between; color:var(--teal); font-weight:800; border-bottom:1px solid var(--line); padding-bottom:14px; font-size:14px }
 .brand { display:flex; gap:10px; align-items:center }
-.mark { display:grid; place-items:center; background:var(--teal); border-radius:9px; width:28px; height:28px; color:white }
+.mark { width:28px; height:28px }
+.ko-only { margin:0 0 12px; font-size:13px; color:var(--quiet) }
 h1,h2,p { margin:0 }
 h1 { font-size:clamp(25px,3.5vw,38px); line-height:1.3; margin:27px 0 9px; letter-spacing:-.05em }
 h2 { font-size:20px; letter-spacing:-.03em; line-height:1.45 }
@@ -69,4 +71,13 @@ footer a { padding:8px 0 }
   .trace { margin:9px 0 0; padding:5px 0; line-height:1.7; font-size:13px }
   .tools { padding:12px 14px }
   .call { margin-top:6px; padding-top:3px }
+}
+@media(prefers-color-scheme:dark) {
+  :root { --ink:#e2e8e5; --quiet:#a9b8b4; --teal:#7bd3ad; --line:#3b4643; --mint:#1d3a30; --paper:#1e2222 }
+  body { background:#121414 }
+  button,select { background:#282c2c }
+  button[aria-pressed=true],.primary { color:#101413 }
+  button:disabled { color:#8b9794; background:#1a1d1d }
+  .meter span { background:#3b4643 }
+  .tools { background:#1e2222 }
 }

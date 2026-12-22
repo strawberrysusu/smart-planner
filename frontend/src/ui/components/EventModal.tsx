@@ -1,5 +1,6 @@
 import { useCreatePopup } from './useCreatePopup';
 import { CreateTabs, type CreateOptions } from './CreatePopup';
+import { labelDot } from '../labelDot';
 import { TimeSelect } from './TimeSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calendar';
@@ -158,6 +159,10 @@ function EventForm(props: EventModalProps) {
   })();
   const recurring = Boolean(repeat || (initialEvent && props.isRecurring));
   const preview = previewRepeat(date, endDate, repeat);
+  // 아직 고르지 않은 종료일은 잘못이 아니므로 경고 대신 칸 옆 안내로 보여 준다. 저장은 그대로 막는다.
+  const [untilTouched, setUntilTouched] = useState(false);
+  const untilHint = tr('반복 종료일은 시작일 다음 날부터 365일 이내로 선택해 주세요.');
+  const untilWaiting = !untilTouched && !until && preview.error === untilHint;
   const [batchSession] = useState(newRequestId);
   const [batch, setBatch] = useState<BatchSelection>({ dates: [], labelId: null });
   const canBatch = !initialEvent && !duplicateFrom && !repeat && date === endDate && date >= minDate && date <= maxDate;
@@ -238,12 +243,12 @@ function EventForm(props: EventModalProps) {
   const dirty = optionsChanged || title !== original.title || Boolean(props.switchKind && original.title);
   const dismiss = useEditorGuard(dirty, onClose, lock);
   const error = ([...title.trim()].length > 50 ? tr('일정 제목은 50자 이하여야 합니다.') : '')
-    || rangeError(fields) || preview.error || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
+    || rangeError(fields) || (untilWaiting ? '' : preview.error) || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
     ? tr('회의 링크는 로그인 정보가 없는 올바른 https:// 주소를 입력해 주세요.') : '')
     || (notes.length > 2000 ? tr('메모는 2000자 이하여야 해요.') : '');
   const blocked = (batching && !canBatch) || (labelOnly
     ? !labels.some(label => label.id === batch.labelId)
-    : !title.trim() || Boolean(error));
+    : !title.trim() || Boolean(error) || untilWaiting);
   const otherMissing = !batching && !labelOnly && Boolean(invalidOther);
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
@@ -450,7 +455,7 @@ function EventForm(props: EventModalProps) {
                           : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
                       }`}
                     >
-                      <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${active && dayColor ? labelTheme(dayColor).swatchClass : cfg.swatchClass}`} aria-hidden="true" />
+                      <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${labelDot(active && dayColor ? labelTheme(dayColor).swatchClass : cfg.swatchClass)}`} aria-hidden="true" />
                       <span className="truncate">{savedName ? (isOther ? `${cfg.label} · ${savedName}` : savedName) : cfg.label}</span>
                     </button>
                   );
@@ -493,7 +498,7 @@ function EventForm(props: EventModalProps) {
             {!batching && !initialEvent && !duplicateFrom && (
               <div className="flex flex-col gap-1.5">
                 <div className="grid grid-cols-2 gap-3">
-                  <label className={`flex min-w-0 flex-col gap-1.5 font-label text-label-md ${repeatMode === 'NONE' ? 'col-span-2' : ''}`}>
+                  <label className={`flex min-w-0 flex-col gap-1.5 font-label text-label-md ${repeatMode === 'NONE' ? 'col-span-2' : repeatMode === 'CUSTOM' || repeatMode === 'ADVANCED' ? 'max-sm:col-span-2' : ''}`}>
                     {tr('반복')}
                     <select aria-label={tr('반복')} value={repeatMode} onChange={e => {
                       const next = e.target.value as RepeatMode;
@@ -511,17 +516,19 @@ function EventForm(props: EventModalProps) {
                       <option value="YEARLY">{date ? tr('매년 {0}월 {1}일', Number(date.slice(5, 7)), Number(date.slice(-2))) : tr('매년')}</option>
                       <optgroup label={tr('사용자 지정')}>
                         <option value="CUSTOM">{tr('직접 날짜 선택')}</option>
-                        <option value="ADVANCED">{tr('사용자 지정 반복…')}</option>
+                        <option value="ADVANCED">{tr('사용자 지정 반복')}</option>
                       </optgroup>
                     </select>
                   </label>
                   {repeatMode !== 'NONE' && repeatMode !== 'CUSTOM' && repeatMode !== 'ADVANCED' && <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
                     {tr('반복 종료일')}
                     <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={until}
-                      onChange={e => { setUntil(e.target.value); setSaveError(''); }}
+                      aria-describedby={untilWaiting ? 'repeat-until-hint' : undefined}
+                      onChange={e => { setUntil(e.target.value); setUntilTouched(true); setSaveError(''); }}
                       className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
                   </label>}
                 </div>
+                {untilWaiting && repeatMode !== 'ADVANCED' && <p id="repeat-until-hint" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{untilHint}</p>}
                 {repeatMode === 'CUSTOM' && <fieldset className="flex flex-col gap-2 rounded border border-light-outline-variant dark:border-dark-outline-variant p-3">
                   <legend className="px-1 font-label text-label-md">{tr('직접 날짜 선택')}</legend>
                   <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -548,7 +555,7 @@ function EventForm(props: EventModalProps) {
                     </button>)}
                   </div>}
                   <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {tr('최대 100회, 시작일 포함 366일 이내에서 선택할 수 있어요.')}
+                    {tr('최대 100회, 시작일 다음 날부터 365일 이내에서 선택할 수 있어요.')}
                   </p>
                 </fieldset>}
                 {repeatMode === 'ADVANCED' && <fieldset className="flex flex-col gap-2 rounded border border-light-outline-variant dark:border-dark-outline-variant p-3">
@@ -593,7 +600,8 @@ function EventForm(props: EventModalProps) {
                     {endMode === 'UNTIL' ? <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
                       {tr('반복 종료일')}
                       <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={until}
-                        onChange={e => { setUntil(e.target.value); setSaveError(''); }}
+                        aria-describedby={untilWaiting ? 'repeat-until-hint' : undefined}
+                        onChange={e => { setUntil(e.target.value); setUntilTouched(true); setSaveError(''); }}
                         className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
                     </label> : <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
                       {tr('반복 횟수 (원본 포함)')}
@@ -602,6 +610,7 @@ function EventForm(props: EventModalProps) {
                         className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
                     </label>}
                   </div>
+                  {untilWaiting && <p id="repeat-until-hint" className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{untilHint}</p>}
                   {advancedFrequency === 'WEEKLY' && <fieldset className="flex flex-col gap-1.5">
                     <legend className="font-label text-label-md">{tr('반복할 요일')}</legend>
                     <div className="flex flex-wrap gap-1.5">
@@ -665,7 +674,7 @@ function EventForm(props: EventModalProps) {
               </div>
             )}
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={!privateToMe && fields.memoShared} disabled={privateToMe || !notes.trim()}
+              <input type="checkbox" checked={!privateToMe && fields.memoShared} disabled={privateToMe || !notes.trim()} className="w-4 h-4 shrink-0"
                 onChange={e => change({ memoShared: e.target.checked })} />
               {tr('메모도 팀원에게 공개 (기본은 나만 보기)')}
             </label>
@@ -689,7 +698,7 @@ function EventForm(props: EventModalProps) {
                 type="checkbox"
                 checked={privateToMe}
                 onChange={(e) => change({ privateToMe: e.target.checked, memoShared: false })}
-                className="w-4 h-4 accent-[#181A1A]"
+                className="w-4 h-4 shrink-0 accent-[#181A1A]"
               />
               {tr('나만 보기 (팀 달력에는 보이지 않아요)')}
             </label>

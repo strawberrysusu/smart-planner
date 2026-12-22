@@ -101,10 +101,11 @@ function patterns(): Pattern[] {
     .sort((a, b) => b.replace(/\{\d+\}/g, '').length - a.replace(/\{\d+\}/g, '').length)
     .map((key) => {
       const slots: number[] = []
-      const source = key.split(/\{(\d+)\}/).map((part, i) => {
+      // 단위 앞의 값은 숫자다. 아무 글자나 받으면 앞 문장의 일부까지 값으로 먹어 문장이 반만 번역된다.
+      const source = key.split(/\{(\d+)\}/).map((part, i, parts) => {
         if (i % 2 === 0) return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
         slots.push(Number(part))
-        return '(.+?)'
+        return /^[분일월개자건]/.test(parts[i + 1]) ? '(\\d+)' : '(.+?)'
       }).join('')
       return { key, shape: new RegExp(`^${source}$`, 's'), slots }
     })

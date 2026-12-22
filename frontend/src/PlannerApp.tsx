@@ -864,7 +864,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
 
         <main inert={inspectorModal} className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest relative">
           {activeSection === 'calendar' && (
-            <div className="hidden md:flex items-center justify-between gap-2 px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
+            <div className="hidden md:flex shrink-0 items-center justify-between gap-2 px-3 py-1 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40">
               <div className="flex items-center gap-1 min-w-0">
                 {!isMobile && teamCalendarTitle}
                 {!teamCalendar && (
@@ -934,7 +934,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
 
           {isMobile && teamCalendar && (
-            <div className="flex md:hidden items-center justify-between gap-2 px-3 py-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface shrink-0">
+            <div className="flex md:hidden flex-wrap [&>span]:grow [&>span]:basis-24 items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface shrink-0">
               {teamCalendarTitle}
               <div className="flex items-center gap-1 shrink-0">
                 {teamCalendarToggles}
@@ -1010,7 +1010,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             type="button"
             onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}
             aria-label={activeSection === 'tasks' ? tr('새 할 일') : tr('새 일정')}
-            className={`md:hidden fixed right-[calc(1rem+env(safe-area-inset-right))] z-20 shrink-0 w-12 h-12 rounded-full planner-create-action shadow-lg active:scale-95 transition-transform flex items-center justify-center ${
+            className={`md:hidden fixed right-[calc(1rem+env(safe-area-inset-right))] z-20 shrink-0 w-12 h-12 rounded-full planner-create-action shadow-lg active:scale-95 transition-transform flex items-center justify-center [main:has([data-quick-add])_&]:hidden ${
               activeSection === 'tasks'
                 ? 'bottom-[calc(1.25rem+env(safe-area-inset-bottom))]'
                 : 'bottom-[calc(1rem+env(safe-area-inset-bottom))]'

@@ -99,6 +99,20 @@
   font-size: 0.625rem;
 }
 
+:root[data-text-size='xlarge'] .month-week:not(.lp-preview-month *) { --month-heading: 44px; }
+:root[data-text-size='xlarge'] .month-more { line-height: 1.2; }
+@media (width >= 48rem) {
+  :root[data-text-size='xlarge'] .month-week:not(.lp-preview-month *) { --month-slot: 30px; min-height: 186px; }
+}
+@media (width < 48rem) {
+  :root[data-text-size='xlarge'] .month-week { --month-row: 128px; }
+}
+
+/* 공휴일 이름은 두 글자도 못 보여 주면 둘째 줄로 밀려 숨는다. 빨간 날짜는 그대로 남는다. */
+.month-holiday { display: flex; flex-wrap: wrap; height: 1.5em; line-height: 1.5; overflow: hidden; }
+.month-holiday::before { content: ''; height: 100%; }
+.month-holiday > span { flex: 1 0 var(--two-letters); min-width: 0; }
+
 .month-lunar:not(.kr-red-date, .kr-blue-date), .month-load { color: var(--text-sub); }
 .month-week-number { margin-inline-end: 2px; font-size: 9px; line-height: 1; color: var(--text-sub); }
 .month-lunar {

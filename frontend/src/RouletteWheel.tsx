@@ -53,7 +53,7 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
                 fill={sliceColor(index, count)} stroke="var(--divider)" strokeWidth={count > 18 ? 1.3 : 2.4}
                 className={winner === item.id ? 'rw-winning-slice' : ''} />
             ))}
-            {count > 0 && <circle className="rw-marker" cx="200" cy="16" r="7" fill="var(--pin)" stroke="white" strokeWidth="2" />}
+            {count > 0 && angle === 0 && <circle className="rw-marker" cx="200" cy="16" r="7" fill="var(--pin)" stroke="white" strokeWidth="2" />}
           </svg>
         </div>
         {items.map((item, index) => {

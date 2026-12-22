@@ -86,6 +86,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn, preview ? 5 : 6);
   const badges = customLabelsByDate(events, dayLabels);
   const sixWeeks = !preview && cells[35].inMonth;
+  // 팀 페이지에는 이달 날짜가 없는 여섯째 주를 그리지 않는다.
+  const weeks = teamMembers && !floatingAdd && !preview && !sixWeeks ? 5 : cells.length / 7;
   const scroller = React.useRef<HTMLDivElement>(null);
   const [below, setBelow] = React.useState(false);
   React.useLayoutEffect(() => {
@@ -111,7 +113,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
             transformOrigin: position, transform: `scale(${zoom / 100})`,
           }} />
         </div>}
-        {Array.from({ length: cells.length / 7 }, (_, row) => {
+        {Array.from({ length: weeks }, (_, row) => {
           const week = cells.slice(row * 7, row * 7 + 7);
           const dates = week.map(cell => cell.iso);
           const bands = teamMembers ? [] : calendarBands(events, dates, 'month').bands.filter(b => b.lane < slots.length);
@@ -142,7 +144,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
               const dueTasks = !teamMembers && onEditTask ? dueTasksForDay(tasks, cell.iso) : [];
               const visibleTasks = dueTasks.slice(0, free.length - singles.length);
               const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length + dueTasks.length - visibleTasks.length;
-              const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개의 일정이 있습니다', hidden);
+              const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개 더 있어요', hidden);
               const short = `+${hidden}${teamMembers ? tr('명') : tr('개')}`;
               const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
               const tone = getSpoonMeterTone(summary, dailyCapacity);
@@ -217,8 +219,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         )}
                       </div>
                       {holiday && (
-                        <span aria-hidden="true" title={holiday} className="kr-red-date min-w-0 flex-1 truncate font-label text-[0.625rem]">
-                          {holiday}
+                        <span aria-hidden="true" title={holiday} className="month-holiday kr-red-date min-w-0 flex-1 font-label text-[0.625rem]"
+                          style={{ '--two-letters': holiday.length > 2 ? '2.7em' : '2em' } as React.CSSProperties}>
+                          <span className="truncate">{holiday}</span>
                         </span>
                       )}
                       {preview && (summary.drain > 0 || summary.recovery > 0) && meter}

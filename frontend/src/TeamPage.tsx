@@ -926,7 +926,7 @@ function TeamCalendar({
             {tr('{0}년 {1}월', year, month + 1)}
           </h2>
           <span className="inline-flex min-w-0 items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface max-w-[180px]">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+            <span className="material-symbols-outlined shrink-0 text-[14px]" aria-hidden="true">
               groups
             </span>
             <span className="truncate">{team.name}</span>

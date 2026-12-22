@@ -129,7 +129,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           }}
           className="inline-flex items-center justify-center w-10 h-10 max-lg:size-[44px] shrink-0 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
         >
-          <span aria-hidden="true" className="text-[1.375rem] leading-none">⋯</span>
+          <span aria-hidden="true" lang="ko" className="text-[1.375rem] leading-none [:lang(ja)_&]:[font-family:'Malgun_Gothic','Apple_SD_Gothic_Neo',sans-serif]">⋯</span>
         </button>
       ),
     };
@@ -268,7 +268,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <h2 tabIndex={-1} ref={hideCollapseButton ? desktopHeading : undefined} className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
               {displayEvent.title}
             </h2>
-            <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+            <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums break-keep">
               {timeString}{eventZone(displayEvent) !== storageZone && ` · ${eventZone(displayEvent)}`}
             </p>
           </div>

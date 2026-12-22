@@ -316,7 +316,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
   const draftIds = new Set(meId === null ? [] : listDrafts(ANSWER_DRAFT, meId).map((d) => d.itemId))
 
   return (
-    <>
+    <div className={embedded ? 'contents' : 'interview-page'}>
       {!embedded && (
         <div className="page-head">
           <div className="page-head-stack">
@@ -454,7 +454,7 @@ function InterviewPage({ onBack, backLabel = tr('돌아가기'), embedded = fals
           </section>
         </div>
       )}
-    </>
+    </div>
   )
 }
 

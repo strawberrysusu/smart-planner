@@ -286,6 +286,8 @@ function LabelSettings({ labels, other, limit, nameMax, nextSeq, onChange, onSta
             </span>
             <span className="sub small label-days">{tr('직접 이름을 적은 라벨')}</span>
             {rewardSelect(other)}
+            {/* 위 줄들의 버튼 네 개 자리만큼 비워 점수 칸을 한 줄로 맞춘다. */}
+            <span className="hidden w-[188px] sm:block" aria-hidden="true" />
           </li>
         )}
       </ul>
