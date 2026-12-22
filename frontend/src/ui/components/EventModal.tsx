@@ -221,7 +221,7 @@ function EventForm(props: EventModalProps) {
     .some(key => key !== 'title' && original[key] !== fields[key]);
   const dirty = optionsChanged || title !== original.title || Boolean(props.switchKind && original.title);
   const dismiss = useEditorGuard(dirty, onClose, lock);
-  const error = (batching && [...title.trim()].length > 50 ? tr('일정 제목은 50자 이하여야 합니다.') : '')
+  const error = ([...title.trim()].length > 50 ? tr('일정 제목은 50자 이하여야 합니다.') : '')
     || rangeError(fields) || preview.error || (fields.meetingUrl.trim() && !safeMeetingUrl(fields.meetingUrl)
     ? tr('회의 링크는 로그인 정보가 없는 올바른 https:// 주소를 입력해 주세요.') : '')
     || (notes.length > 2000 ? tr('메모는 2000자 이하여야 해요.') : '');

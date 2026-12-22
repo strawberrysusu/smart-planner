@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { api, OFFLINE, TIMED_OUT, type User } from './api'
+import { api, type User } from './api'
 import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from './dayLabelChoices'
 import { memoNotice, readSeries, selectedLabel, type OccurrenceScope, type SeriesView } from './review/seriesActions'
 import { offerTrashUndo } from './review/trashUndo'
@@ -171,11 +171,8 @@ export function usePlannerEvents({
         return result.message
       }
       if (result.code === 'SCHEDULE_CHANGED' || result.status === 409) await reloadAfterChange()
-      if (series || result.code === OFFLINE || result.code === TIMED_OUT) {
-        return result.message || tr('요청을 완료하지 못했습니다.')
-      }
-      showToast(result.message)
-      return false
+      // 실제 거절 까닭을 일정 창 안에 남겨 입력을 보존한 채 다시 시도할 수 있게 한다.
+      return result.message || tr('요청을 완료하지 못했습니다.')
     }
     const saved = result.data
     createAttempt.current = null
