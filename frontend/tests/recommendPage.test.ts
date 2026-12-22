@@ -123,6 +123,16 @@ test('동작 줄이기에서는 즉시 당첨되고 같은 메뉴도 연속으�
   assert.deepEqual(calls, [['GET /api/recommend']])
 })
 
+test('당첨 칸은 다른 칸 뒤에 그려져 초록 테두리가 이웃 구분선에 가려지지 않는다', async t => {
+  await mount(t, list([udon, curry]))
+  t.mock.method(crypto, 'getRandomValues', (bytes: Uint8Array) => bytes.fill(0))
+  await click(spin())
+  const paths = [...doc.querySelectorAll('.rw-pie > path')]
+  assert.equal(paths.length, 2)
+  assert.equal(paths.at(-1)?.classList.contains('rw-winning-slice'), true)
+  assert.equal(paths.filter(path => path.classList.contains('rw-winning-slice')).length, 1)
+})
+
 test('일반 모드는 회전 중에 추첨과 편집을 잠그고 회전판이 멈추면 당첨 결과를 공개한다', async t => {
   const device = win.happyDOM.settings.device
   device.prefersReducedMotion = 'no-preference'
