@@ -107,7 +107,7 @@ test('실제 개인 달력의 생성 → 카드/상세 → 편집 → 재조회�
     })
     await changeText('#event-title', '실제 일정'); await changeText('#event-notes', '비공개 메모', true)
     await changeText('form input[type=text]:not(#event-title)', '서울 회의실'); await changeText('form input[type=url]', 'https://meet.example.org/room')
-    await act(async () => { const select = doc.querySelector<HTMLSelectElement>('form select')!; select.value = 'purple'; select.dispatchEvent(new win.Event('change', { bubbles: true })) })
+    await act(async () => { const select = doc.querySelector<HTMLSelectElement>('form select[aria-describedby="event-color-hint"]')!; select.value = 'purple'; select.dispatchEvent(new win.Event('change', { bubbles: true })) })
     await submit()
     assert.equal(writes[0].path, '/api/schedules/range'); assert.ok(writes[0].body.requestId)
     assert.equal(writes[0].body.preventDuplicate, true)

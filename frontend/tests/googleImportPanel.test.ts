@@ -56,10 +56,12 @@ async function preview(count: number, reply?: (n: number) => Response | Promise<
   const posts: RequestInit[] = []
   const changes: number[] = []
   const reads: URLSearchParams[] = []
+  let requestedClientId = ''
   let requestedScope = ''
   let consent: { access_token?: string; error?: string } = { access_token: grant }
   const oauth2 = {
-    initTokenClient(config: { scope: string; callback: (value: typeof consent) => void }) {
+    initTokenClient(config: { client_id: string; scope: string; callback: (value: typeof consent) => void }) {
+      requestedClientId = config.client_id
       requestedScope = config.scope
       return { requestAccessToken: () => config.callback(consent) }
     },
@@ -67,7 +69,6 @@ async function preview(count: number, reply?: (n: number) => Response | Promise<
   }
   Object.assign(win, { google: { accounts: { id: { initialize() {}, renderButton() {} }, oauth2 } } })
   globalThis.fetch = async (path, init) => {
-    if (path === '/api/auth/google/config') return Response.json({ enabled: true, clientId: 'test-client' })
     if (String(path).startsWith('https://www.googleapis.com/calendar/v3/calendars/primary/events?')) {
       reads.push(new URL(String(path)).searchParams)
       return Response.json({ items })
@@ -81,8 +82,8 @@ async function preview(count: number, reply?: (n: number) => Response | Promise<
   await act(async () => root.render(createElement(GoogleImport, { onChanged: () => changes.push(posts.length) })))
   await changeMonth(0, '2098-12')
   await changeMonth(1, '2099-01')
-  await click(button('Google 연결 준비'))
-  await click(button('Google 계정 선택 및 미리보기'))
+  await click(button('Google 캘린더 연결 및 미리보기'))
+  assert.equal(requestedClientId, '499148431913-pn0mjkm5balbe8ddea2s5e8jgbtdv0lj.apps.googleusercontent.com')
   assert.equal(requestedScope, scope)
   assert.equal(reads[0].get('timeMin'), '2098-12-01T00:00:00+09:00')
   assert.equal(reads[0].get('timeMax'), '2099-02-01T00:00:00+09:00')
@@ -101,7 +102,7 @@ test('기간을 바꾸면 이전 선택을 지우고 12개월을 넘는 범위�
   await changeMonth(1, '2099-02')
   assert.doesNotMatch(doc.body.textContent, /일정0|선택한 일정 \d+건/)
   await changeMonth(1, '2099-12')
-  assert.equal(button('Google 계정 선택 및 미리보기').disabled, true)
+  assert.equal(button('Google 캘린더 연결 및 미리보기').disabled, true)
   assert.equal(reads.length, 1)
   assert.equal(posts.length, 0)
 })
@@ -109,7 +110,7 @@ test('기간을 바꾸면 이전 선택을 지우고 12개월을 넘는 범위�
 test('다시 연결할 때 권한을 거부하면 이전 미리보기를 지우고 조회나 저장을 하지 않는다', async () => {
   const { denyNextRequest, reads, posts } = await preview(1)
   denyNextRequest()
-  await click(button('Google 계정 선택 및 미리보기'))
+  await click(button('Google 캘린더 연결 및 미리보기'))
   assert.match(doc.body.textContent, /읽기 권한/)
   assert.doesNotMatch(doc.body.textContent, /일정0|선택한 일정 \d+건/)
   assert.equal(reads.length, 1)

@@ -123,8 +123,8 @@
 .lp-nav { padding-bottom: 8px; }
 .lp-nav > div { justify-content: space-between; gap: 2px; flex-wrap: wrap; }
 .lp-nav > div > button { padding-inline: 10px; font-size: 13px; }
-.lp-nav > div > div { gap: 0; }
-.lp-nav > div > div button { width: 36px; height: 36px; }
+.lp-nav > div > .month-nav-arrows { gap: 0; }
+.lp-nav > div > .month-nav-arrows button { width: 36px; height: 36px; }
 .login-preview .lp-nav > div button:focus-visible { outline-color: var(--lp-green); }
 .lp-nav h1 { margin: 0; font-size: 16px; line-height: 1.3; }
 .lp-nav h1 button { padding-inline: 2px; gap: 2px; min-height: 40px; }

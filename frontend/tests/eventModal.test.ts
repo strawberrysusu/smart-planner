@@ -25,9 +25,16 @@ function render(initialEvent: CalendarEvent | null = null, isOpen = true) {
 }
 function inputs(type: string) { return [...doc.querySelectorAll<HTMLInputElement>(`input[type=${type}]`)] }
 function dates() { return inputs('date').map(n => n.value) }
-function times() { return inputs('time').map(n => n.value) }
+function clocks() { return [...doc.querySelectorAll<HTMLSelectElement>('select[data-time]')] }
+function times() { return clocks().map(n => n.value) }
 function edit(type: string, index: number, value: string) {
   return act(async () => {
+    if (type === 'time') {
+      const select = clocks()[index]
+      select.value = value
+      select.dispatchEvent(new win.Event('change', { bubbles: true }))
+      return
+    }
     const n = inputs(type)[index]
     Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(n, value)
     n.dispatchEvent(new win.Event('input', { bubbles: true }))
@@ -86,7 +93,7 @@ test('여러 날 시간 지정에는 끝 시각이 필요하지만 종일은 두
 test('같은 날 같은/이른 끝 시각은 안 되며, 끝 없는 한 시각 일정은 표시용 끝을 저장하지 않는다', async () => {
   await render({ ...initial, endDate: null, sourceEndTime: null, startTime: '23:58', endTime: '23:55' })
   assert.deepEqual(dates(), ['2026-12-31', '2026-12-31']); assert.deepEqual(times(), ['23:58', ''])
-  await edit('time', 1, '23:58'); await checkBlocked(/늦어야/)
+  await edit('time', 1, '23:45'); await checkBlocked(/늦어야/)
   await edit('time', 1, '09:00'); await checkBlocked(/늦어야/)
   await edit('time', 1, ''); await act(async () => send())
   assert.equal(saved[0].data.endTime, ''); assert.equal(saved[0].data.endDate, initial.date)
@@ -286,7 +293,7 @@ test('복사본은 저장할 때만 한 번 생성하고, 계정 메모와 기�
   assert.equal(inputs('text')[0].value, source.title)
   assert.deepEqual(dates(), [source.date, source.endDate]); assert.deepEqual(times(), ['22:00', '06:30'])
   assert.equal(doc.querySelector('textarea')!.value, source.notes)
-  assert.deepEqual([...doc.querySelectorAll('select')].map(s => s.value), ['purple', '30'])
+  assert.deepEqual([...doc.querySelectorAll<HTMLSelectElement>('select:not([data-time])')].map(s => s.value), ['purple', '30'])
   assert.deepEqual(inputs('checkbox').map(n => n.checked), [false, true])
   assert.equal(inputs('checkbox')[0].disabled, true)
   await edit('text', 0, '새 회의')
@@ -486,4 +493,19 @@ test('공개 회차에서 새 메모를 입력하면 이전 공유 동의가 새
   await act(async () => send())
   assert.equal(saved[0].data.memoShared, false)
   assert.equal(saved[0].data.notes, '새 비공개 내용')
+})
+
+test('15분 단위로 시작 시간을 바꾸면 길이를 유지하고 자정을 넘긴다', async () => {
+  await render()
+  const options = [...clocks()[0].options].map(option => option.value)
+  assert.equal(options.length, 96)
+  assert.ok(options.every(time => /:(00|15|30|45)$/.test(time)))
+  await edit('time', 0, '21:30')
+  assert.deepEqual(times(), ['21:30', '22:30'])
+  await edit('time', 0, '23:45')
+  assert.deepEqual(times(), ['23:45', '00:45'])
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-02'])
+  await edit('time', 0, '08:15')
+  assert.deepEqual(times(), ['08:15', '09:15'])
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-01'])
 })

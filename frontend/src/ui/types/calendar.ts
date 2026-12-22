@@ -105,6 +105,8 @@ export interface TaskItem {
   title: string;
   notes: string;
   dueDate?: string;
+  dueTime?: string;
+  starredAt?: number;
   layer: EnergyLayer;
   spoons: number;
   completed: boolean;

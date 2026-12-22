@@ -108,6 +108,8 @@ export default function DateRestore({ mobile, target, selectedDate, onRestored }
         <span>{tr('삭제한 일정 복원')}<small>{tr('최근 30일 중 마지막 삭제 1건')}</small></span>
       </button>
     </div>, document.body)}
-    {notice && createPortal(<div className="planner-trash-undo" role="status">{notice}</div>, document.body)}
+    {notice && (target
+      ? createPortal(<p className="tools-status" role="status">{notice}</p>, target)
+      : createPortal(<div className="planner-trash-undo" role="status">{notice}</div>, document.body))}
   </>
 }

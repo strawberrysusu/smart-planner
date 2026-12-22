@@ -1,3 +1,4 @@
+import { TimeSelect } from '../ui/components/TimeSelect'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { pendingRequest, type PendingRequest } from '../requestIds'
@@ -87,7 +88,7 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
         <div className="tools-row">
           <label>{tr('새 제목 ')}<input value={title} placeholder={tr('기존 제목 유지')} onChange={e=>setTitle(e.target.value)} /></label>
           <label>{tr('선택 회차의 새 날짜 ')}<input type="date" value={date} onChange={e=>setDate(e.target.value)} /></label>
-          <label>{tr('새 시작 시각 ')}<input type="time" value={time} onChange={e=>setTime(e.target.value)} /></label>
+          <label>{tr('새 시작 시각 ')}<TimeSelect label={tr('새 시작 시각 ')} value={time} onChange={setTime} empty={view.schedule.startTime} /></label>
         </div>
         <p className="tools-hint">{tr('빈 항목은 그대로 둡니다. 날짜는 같은 일수만큼 옮기고, 시작 시각을 바꿔도 각 일정의 길이는 유지합니다.')}</p>
         <div className="tools-actions">

@@ -167,9 +167,11 @@ public class TaskService {
         }
         long createdAt = request.createdAt() == null || request.createdAt() <= 0 ? System.currentTimeMillis()
                 : request.createdAt();
-        Task saved = taskRepository.save(new Task(userId, clientKey, fields.listKey(), fields.title(),
+        Task task = new Task(userId, clientKey, fields.listKey(), fields.title(),
                 fields.notes(), fields.dueDate(), fields.layer(), fields.spoons(), fields.completed(),
-                fields.starred(), createdAt, fields.subtasksJson(), fields.archivedAt(), fields.archiveReason()));
+                fields.starred(), createdAt, fields.subtasksJson(), fields.archivedAt(), fields.archiveReason());
+        task.setDueTime(request.dueTime());
+        Task saved = taskRepository.save(task);
         activity.record(userId, ActivityCategory.TASK, ActivityAction.CREATED, saved.getClientKey(),
                 "할 일 '" + saved.getTitle() + "' 추가했어요.");
         return new CreatedTask(itemOf(saved), true);
@@ -182,6 +184,7 @@ public class TaskService {
         task.update(fields.listKey(), fields.title(), fields.notes(), fields.dueDate(), fields.layer(),
                 fields.spoons(), fields.completed(), fields.starred(), fields.subtasksJson(),
                 fields.archivedAt(), fields.archiveReason());
+        task.setDueTime(request.dueTime());
         activity.record(userId, ActivityCategory.TASK, ActivityAction.UPDATED, task.getClientKey(),
                 "할 일 '" + task.getTitle() + "' 수정했어요.");
         return itemOf(task);
@@ -237,6 +240,10 @@ public class TaskService {
                     "할 일 메모는 " + Task.NOTES_MAX + "자 이하여야 합니다.");
         }
         LocalDate dueDate = dueDateOf(request.dueDate(), storedDue);
+        String time = request.dueTime();
+        if (time != null && !time.isEmpty() && (dueDate == null || !time.matches("([01][0-9]|2[0-3]):(00|15|30|45)"))) {
+            throw new RuleException(HttpStatus.BAD_REQUEST, "마감일과 15분 단위의 마감 시각을 선택해 주세요.");
+        }
         String layer = request.layer() == null || request.layer().isBlank() ? "focus" : request.layer().strip();
         if (!LAYERS.contains(layer)) {
             throw new RuleException(HttpStatus.BAD_REQUEST, "할 일 종류를 다시 골라 주세요.");
@@ -342,7 +349,7 @@ public class TaskService {
         return new TaskItemResponse(task.getClientKey(), task.getListKey(), task.getTitle(), task.getNotes(),
                 task.getDueDate() == null ? null : task.getDueDate().toString(), task.getLayer(), task.getSpoons(),
                 task.isCompleted(), task.isStarred(), readSubtasks(task.getSubtasks()), task.getCreatedAt(),
-                task.getArchivedAt(), task.getArchiveReason(), task.getRevision());
+                task.getArchivedAt(), task.getArchiveReason(), task.getRevision(), task.getDueTime(), task.getStarredAt());
     }
 
     private record Fields(String listKey, String title, String notes, LocalDate dueDate, String layer, double spoons,

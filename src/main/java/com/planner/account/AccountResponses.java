@@ -39,7 +39,7 @@ public final class AccountResponses {
 
     public record TaskView(String id, String listId, String title, String notes, String dueDate, String layer,
             double spoons, boolean completed, boolean starred, List<?> subtasks, long createdAt, Long archivedAt,
-            String archiveReason, Long revision) {
+            String archiveReason, Long revision, String dueTime, Long starredAt) {
     }
 
     public record GoalView(Long id, String title, String targetDate, boolean done, String doneAt, String createdAt) {

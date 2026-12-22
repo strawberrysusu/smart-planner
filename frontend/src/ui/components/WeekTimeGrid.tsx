@@ -297,6 +297,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                 {hours.map((hr, i) => (
                   <button
                     key={hr}
+                    data-slot={iso + '-' + hr}
                     type="button"
                     aria-label={tr('{0} {1}에 일정 추가', formatMonthDay(iso), formatHour12h(hr))}
                     onClick={() => onCreateAtSlot(iso, hr)}

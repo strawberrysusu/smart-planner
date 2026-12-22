@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, getCurrentUserId, googleConfig } from '../api'
+import { api, getCurrentUserId } from '../api'
 import { todayKey } from '../dates'
 import { loadGoogleIdentity } from '../googleIdentity'
 import { tr } from '../i18n'
-import { googleRow, readGoogleMonth, validGoogleRange, type GoogleRow } from './googleCalendar'
+import { GoogleCalendarAccessError, googleRow, readGoogleMonth, validGoogleRange, type GoogleRow } from './googleCalendar'
 import { googleImportBatches } from './googleImportBatches'
 import { swatches } from '../labelColors'
 import { remindText } from '../reminders'
 
+const calendarClientId = '499148431913-pn0mjkm5balbe8ddea2s5e8jgbtdv0lj.apps.googleusercontent.com'
 const scope = 'https://www.googleapis.com/auth/calendar.events.owned.readonly'
 type Grant = { access_token?: string; error?: string }
 type OAuth = {
   initTokenClient(options: {
     client_id: string; scope: string; include_granted_scopes: boolean; prompt: string
-    callback: (grant: Grant) => void; error_callback: () => void
+    callback: (grant: Grant) => void; error_callback: (error: { type: string }) => void
   }): { requestAccessToken(): void }
   hasGrantedAllScopes(grant: Grant, scope: string): boolean
 }
@@ -48,7 +49,8 @@ export function GoogleImport({ onChanged }: { onChanged: () => void }) {
   const [today] = useState(() => todayKey().slice(0, 7))
   const [month, setMonth] = useState(today)
   const [endMonth, setEndMonth] = useState(today)
-  const [clientId, setClientId] = useState('')
+  const [clientId, setClientId] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -72,9 +74,24 @@ export function GoogleImport({ onChanged }: { onChanged: () => void }) {
     setEndMonth(end)
   }
 
+  // 팝업은 사용자 클릭과 같은 실행 흐름에서 열어야 하므로 SDK를 미리 준비한다.
+  useEffect(() => {
+    let active = true
+    async function prepare() {
+      try {
+        await loadGoogleIdentity()
+        if (active) setClientId(calendarClientId)
+      } catch {
+        if (active) setClientId('')
+      }
+    }
+    void prepare()
+    return () => { active = false }
+  }, [attempt])
+
   async function start() {
     const owner = getCurrentUserId()
-    if (owner === null || busy || !validRange) return
+    if (owner === null || busy || !validRange || !clientId) return
     current.current?.abort()
     const action = new AbortController()
     current.current = action
@@ -83,23 +100,13 @@ export function GoogleImport({ onChanged }: { onChanged: () => void }) {
     setBusy(true)
     setMessage(tr('처리 중…'))
     try {
-      if (!clientId) {
-        const config = await googleConfig()
-        if (!config.ok || !config.data?.enabled || !config.data.clientId) throw Error()
-        await loadGoogleIdentity()
-        if (valid()) {
-          setClientId(config.data.clientId)
-          setMessage('')
-        }
-        return
-      }
       const sdk = (window as Window & { google?: { accounts?: { oauth2?: OAuth } } }).google?.accounts?.oauth2
       if (!sdk) throw Error()
       const grant = await new Promise<Grant>((resolve, reject) => {
         const cancel = () => reject(new DOMException('', 'AbortError'))
         action.signal.addEventListener('abort', cancel, { once: true })
-        sdk.initTokenClient({ client_id: clientId, scope, include_granted_scopes: false, prompt: 'select_account',
-          callback: resolve, error_callback: cancel }).requestAccessToken()
+        sdk.initTokenClient({ client_id: clientId, scope, include_granted_scopes: false, prompt: 'select_account consent',
+          callback: resolve, error_callback: error => error.type === 'popup_closed' ? cancel() : reject(new Error()) }).requestAccessToken()
       })
       if (!valid()) return
       if (grant.error || !grant.access_token || !sdk.hasGrantedAllScopes(grant, scope)) {
@@ -118,6 +125,7 @@ export function GoogleImport({ onChanged }: { onChanged: () => void }) {
       setMessage(tr('가져올 수 있는 일정 {0}건 · 제외 {1}건', unique.size, events.length - unique.size))
     } catch (error) {
       if (valid()) setMessage(error instanceof RangeError ? tr('한 번에 500건까지 가져올 수 있어요. 기간을 줄여 주세요.')
+        : error instanceof GoogleCalendarAccessError ? tr('Google 캘린더에 접근할 수 없어요. 다시 연결해 보고 문제가 계속되면 관리자에게 문의하세요.')
         : error instanceof DOMException && error.name === 'AbortError' ? tr('Google 연결이 취소됐어요.')
         : tr('Google 캘린더를 열지 못했어요. 연결 설정과 팝업 허용 여부를 확인하세요.'))
     } finally { if (valid()) setBusy(false) }
@@ -186,11 +194,16 @@ export function GoogleImport({ onChanged }: { onChanged: () => void }) {
     {!validRange && <p role="alert">{tr('시작 월부터 종료 월까지 12개월 이내로 선택해 주세요.')}</p>}
     <p className="tools-hint">{tr('메모·장소·회의 링크도 옮겨요. 색상은 비슷한 색으로 맞추고 반복 일정은 날짜별로 저장해요.')}</p>
     <div className="tools-actions">
-      <button type="button" className={rows.length ? 'tools-secondary' : 'tools-primary'} disabled={!validRange} onClick={() => void start()}>
-        {clientId ? tr('Google 계정 선택 및 미리보기') : tr('Google 연결 준비')}
+      <button type="button" className={rows.length ? 'tools-secondary' : 'tools-primary'} disabled={!validRange || clientId === null} onClick={() => {
+        if (clientId) void start()
+        else if (clientId === '') { setClientId(null); setAttempt(n => n + 1) }
+      }}>
+        {clientId === null ? tr('Google 연결 준비') : clientId ? tr('Google 캘린더 연결 및 미리보기') : tr('Google 연결 다시 시도')}
       </button>
     </div>
-    <p aria-live="polite" className={message ? 'tools-summary' : 'hidden'}>{message}</p>
+    <p aria-live="polite" className={clientId === '' || message ? 'tools-summary' : 'hidden'}>
+      {clientId === '' ? tr('Google 연결 설정과 네트워크를 확인해 주세요.') : message}
+    </p>
     {rows.length > 0 && <>
       <div className="tools-actions justify-between">
         <label className="flex items-center gap-2 min-h-10 cursor-pointer">

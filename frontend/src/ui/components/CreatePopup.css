@@ -1,0 +1,60 @@
+.create-popup {
+  width: min(100%, 29rem);
+  max-height: calc(100dvh - 2rem);
+  overscroll-behavior: contain;
+  border-radius: 1.5rem;
+  gap: .5rem;
+  background: color-mix(in srgb, var(--color-light-surface) 38%, var(--color-light-primary-soft));
+  box-shadow: 0 5px 26px #10243926, 0 1px 5px #10243926;
+}
+.dark .create-popup { background: var(--color-dark-surface-container-low); }
+.create-popup :is(form, fieldset, label, input, select, textarea) { min-width: 0; }
+.create-popup :is(form, fieldset) { gap: .65rem; }
+.create-popup :is(select, input[type=date], input[type=url], input[type=text], textarea) {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border: 0;
+  border-radius: .45rem;
+  min-height: 2.35rem;
+  width: 100%;
+  font-size: .9rem;
+}
+.create-popup :is(#task-title, #event-title) {
+  font-size: 1.3rem;
+  background: transparent;
+  padding: .3rem 0;
+  border-radius: 0;
+  border-bottom: 1px solid currentColor;
+}
+.create-popup :is(#task-title, #event-title):focus {
+  outline: none;
+  box-shadow: 0 2px var(--color-light-primary);
+}
+.create-popup summary {
+  cursor: pointer;
+  font-size: .9rem;
+  padding: .45rem 0;
+  overflow-wrap: anywhere;
+}
+.create-popup details[open] > :not(summary) { margin-top: .55rem; }
+.create-popup .create-actions {
+  position: sticky;
+  bottom: -1rem;
+  padding: .6rem 0 1rem;
+  margin-bottom: -1rem;
+  background: color-mix(in srgb, var(--color-light-surface) 38%, var(--color-light-primary-soft));
+  z-index: 1;
+}
+.dark .create-popup .create-actions { background: var(--color-dark-surface-container-low); }
+@media (max-width: 26rem) {
+  .create-popup .create-dates { grid-template-columns: minmax(0, 1fr); }
+}
+
+.create-popup .create-tabs button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--color-light-primary) 18%, transparent);
+}
+.dark .create-popup .create-tabs button[aria-pressed=true] {
+  background: var(--color-dark-primary-soft);
+}
+.create-popup .batch-dates:has(.batch-picker) { width: 100%; }
+.create-popup details { border-bottom: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.create-popup details[open] { padding-bottom: .6rem; }

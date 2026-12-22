@@ -57,7 +57,7 @@ class TaskApiTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"id":"task-1","listId":"list-focus","title":"제안서 정리","notes":"최신 지표로",
-                                 "dueDate":"2026-12-15","layer":"focus","spoons":1.5,"completed":false,
+                                 "dueDate":"2026-12-15","dueTime":"10:15","layer":"focus","spoons":1.5,"completed":false,
                                  "starred":true,"createdAt":1700000001,
                                  "subtasks":[{"id":"st-1","title":"초안 쓰기","completed":false}]}
                                 """))
@@ -73,6 +73,8 @@ class TaskApiTests {
                 .andExpect(jsonPath("$.lists[0].id").value("list-focus"))
                 .andExpect(jsonPath("$.tasks.length()").value(1))
                 .andExpect(jsonPath("$.tasks[0].title").value("제안서 정리"))
+                .andExpect(jsonPath("$.tasks[0].dueTime").value("10:15"))
+                .andExpect(jsonPath("$.tasks[0].starredAt").isNumber())
                 .andExpect(jsonPath("$.tasks[0].starred").value(true));
 
         mvc.perform(put("/api/tasks/task-1")
@@ -88,6 +90,8 @@ class TaskApiTests {
                 .andExpect(jsonPath("$.revision").value(1))
                 .andExpect(jsonPath("$.title").value("제안서 마무리"))
                 .andExpect(jsonPath("$.completed").value(true))
+                .andExpect(jsonPath("$.dueTime").doesNotExist())
+                .andExpect(jsonPath("$.starredAt").doesNotExist())
                 .andExpect(jsonPath("$.dueDate").doesNotExist());
 
         mvc.perform(put("/api/tasks/task-1").session(session).header(HEADER, "fetch")
@@ -261,6 +265,19 @@ class TaskApiTests {
     }
 
     @Test
+    void rejectsInvalidDueTimes() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-time@example.com", "시간");
+        createList(session, "list-focus");
+        for (String time : new String[] { "10:01", "24:00", "09:60" }) {
+            mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
+                            .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"listId":"list-focus","title":"시간","dueDate":"2027-01-01","dueTime":"%s"}
+                                """.formatted(time)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void aDueDateOutsideTheUsableYearsIsRejected() throws Exception {
         MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-year@example.com", "연도");
         createList(session, "list-focus");
@@ -318,7 +335,7 @@ class TaskApiTests {
         try {
             var creation = pool.submit(() -> transactions.executeWithoutResult(tx -> {
                 tasks.createTask(user, new TaskResponses.TaskRequest("pending", "work", "처리 중", null, null,
-                        null, null, null, null, null, null, null, null, null));
+                        null, null, null, null, null, null, null, null, null, null));
                 created.countDown();
                 try {
                     commit.await(5, TimeUnit.SECONDS);
