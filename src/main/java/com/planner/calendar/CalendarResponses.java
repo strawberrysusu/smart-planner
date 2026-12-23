@@ -33,7 +33,7 @@ public final class CalendarResponses {
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
             String address, String meetingUrl, String eventColor, Schedule.OccurrenceLabel occurrenceLabel, boolean recurring,
-            boolean completed, int spoonReward, boolean allDay) {
+            boolean completed, int spoonReward, boolean allDay, boolean important) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return from(schedule, false);
@@ -45,7 +45,7 @@ public final class CalendarResponses {
                     schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
                     schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(),
                     schedule.getEventColor(), schedule.getOccurrenceLabel(), recurring,
-                    schedule.isCompleted(), schedule.getSpoonReward(), schedule.isAllDay());
+                    schedule.isCompleted(), schedule.getSpoonReward(), schedule.isAllDay(), schedule.isImportant());
         }
     }
 
@@ -83,9 +83,9 @@ public final class CalendarResponses {
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
             String address, String meetingUrl, String eventColor, Boolean preventDuplicate,
-            Schedule.OccurrenceLabel occurrenceLabel, Boolean allDay) {
+            Schedule.OccurrenceLabel occurrenceLabel, Boolean allDay, Boolean important) {
         public Schedule.Details details() {
-            return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor);
+            return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor, important);
         }
     }
 

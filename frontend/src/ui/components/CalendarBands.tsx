@@ -26,7 +26,7 @@ export function CalendarBands({ dates, bands, selectedEventId, quickMenu, onSele
         style={{ gridColumn: `${first + 1} / span ${length}`, gridRow: lane + 1 }}>
         <div className="calendar-band-caption" aria-hidden="true">
           {fromPrevious && <span className="calendar-band-edge">‹</span>}
-          <span className="calendar-band-name">{event.title}</span>
+          <span className="calendar-band-name">{event.important && '★ '}{event.title}</span>
           {!event.isAllDay && length > 1 && <span className="calendar-band-time">{event.startTime} ~ {event.endTime}</span>}
           {avatar && member && (
             <span
@@ -43,7 +43,7 @@ export function CalendarBands({ dates, bands, selectedEventId, quickMenu, onSele
             title={description} aria-label={tr('{0} · {1} 열기', description, formatMonthDay(iso))}
             onClick={e => { e.stopPropagation(); onSelectEvent(event, iso) }}
             className={`${color} calendar-band-day`}>
-            <span className="sr-only">{event.title}</span>
+            <span className="sr-only">{event.important && '★ '}{event.title}</span>
           </button>)}
         </div>
       </div>

@@ -25,9 +25,24 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     List<Notification> findTop30ByUserIdOrderByIdDesc(Long userId);
 
+    @Query("""
+        select u.id from User u where u.deletionRequestedAt is null
+        and coalesce(u.summaryEnabled, true) = true
+        and coalesce(u.summaryPreviousDay, true) = :previousDay
+        and coalesce(u.summaryMinute, 1260) <= :minute
+        and exists (select s.id from Schedule s where s.userId = u.id and s.scheduleDate = :day)
+        and not exists (select n.id from Notification n where n.userId = u.id and n.summaryDate = :day)
+        order by u.id
+        """)
+    List<Long> dueSummaries(java.time.LocalDate day, boolean previousDay, int minute, Pageable page);
+
+    boolean existsByUserIdAndSummaryDate(Long userId, java.time.LocalDate day);
+
     String NOT_TRASHED = " not exists (select 1 from schedules s where s.id = n.schedule_id and s.deleted_at is not null) ";
 
-    String IN_BELL = NOT_TRASHED + " and (n.occurrence_date is null or n.occurrence_date >= :today) ";
+    String IN_BELL = NOT_TRASHED + " and (n.occurrence_date is null or n.occurrence_date >= :today) "
+            + "and (n.summary_date is null or exists (select 1 from schedules ds where ds.user_id = n.user_id "
+            + "and ds.schedule_date = n.summary_date and ds.deleted_at is null)) ";
 
     @Query(value = "select n.* from notifications n where n.user_id = :userId and" + IN_BELL
             + "order by case when n.read_at is null then 0 else 1 end, n.id desc", nativeQuery = true)

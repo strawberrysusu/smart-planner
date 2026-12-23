@@ -85,6 +85,7 @@ class OccurrenceEditService {
                 r.endTime(), r.title(), r.remindMinutes(), r.privateToMe(), r.revision(), r.requestId(), r.memo(),
                 r.memoShared(), r.address(), r.meetingUrl(), r.eventColor(), r.preventDuplicate(),
                 label == null ? null : RepeatService.digest(label.labelId(), label.customName(), label.customColor()));
+        if (r.important() != null) fingerprint = RepeatService.digest(fingerprint, "important", r.important());
         return r.allDay() == null ? fingerprint : RepeatService.digest(fingerprint, r.allDay());
     }
 
@@ -129,7 +130,8 @@ class OccurrenceEditService {
         String memo = changed(pivot.getMemo(), details.memo());
         var patch = new Schedule.Details(memo, memoSharing(row, pivot, memo, details.memoShared()),
                 changed(pivot.getAddress(), details.address()), changed(pivot.getMeetingUrl(), details.meetingUrl()),
-                changed(pivot.getEventColor(), details.eventColor()));
+                changed(pivot.getEventColor(), details.eventColor()),
+                Objects.equals(pivot.isImportant(), details.important()) ? null : details.important());
         return new ScheduleInput(day, endDay, start, end, choose(row.getTitle(), pivot.getTitle(), input.title()),
                 choose(row.getRemindMinutes(), pivot.getRemindMinutes(), input.remindMinutes()),
                 choose(row.isPrivateToMe(), pivot.isPrivateToMe(), input.privateToMe()), patch, null, allDay);

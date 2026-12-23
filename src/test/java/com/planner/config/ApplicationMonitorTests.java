@@ -65,7 +65,7 @@ class ApplicationMonitorTests {
         var tasks = mock(TaskReminderService.class);
         doThrow(new IllegalStateException()).when(schedules).sendDueReminders(any());
         doThrow(new IllegalStateException()).when(tasks).sendDueTaskReminders(any());
-        new ReminderJob(schedules, tasks, Clock.systemUTC()).run();
+        new ReminderJob(schedules, tasks, Clock.systemUTC(), mock(com.planner.notification.DailySummaryService.class)).run();
         assertThat(output.getAll()).contains("job_failure job=ReminderJob.schedule", "job_failure job=ReminderJob.task");
     }
 }

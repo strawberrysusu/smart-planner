@@ -17,6 +17,7 @@ export type DayLabel = {
 export type OccurrenceLabel = { labelId: number; customName: string; customColor: string }
 
 export type ScheduleDetails = {
+  important?: boolean
   allDay?: boolean
   memo?: string | null
   memoShared?: boolean
@@ -205,6 +206,8 @@ export type TeamMonth = {
 }
 
 export type NotificationItem = {
+  summaryDate?: string | null
+  entries?: { title: string; time: string | null; important: boolean }[] | null
   id: number
   message: string
   createdAt: string

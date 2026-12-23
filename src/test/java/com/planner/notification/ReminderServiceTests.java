@@ -69,6 +69,58 @@ class ReminderServiceTests {
     @Autowired
     private ApplicationContext context;
 
+    @Autowired
+    private DailySummaryService summaries;
+
+    @Test
+    void dailySummaryIsPrivateOrderedAndSeparateFromImportantReminders() throws Exception {
+        var session = TestAccounts.surveyed(mvc, "digest@example.com", "요약", "STUDENT", "SOLO");
+        var other = TestAccounts.surveyed(mvc, "digest2@example.com", "다른", "STUDENT", "SOLO");
+        long user = userIdOf(session);
+        String day = "2032-12-24";
+        var evening = at(2032, 12, 23, 21, 0);
+        createSchedule(session, day, "19:00", "저녁", null);
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"date\":\"2032-12-24\",\"startTime\":\"10:00\",\"title\":\"면접\",\"important\":true,\"privateToMe\":true,\"remindMinutes\":60}"))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.important").value(true));
+        summaries.deliver(evening.minusMinutes(1));
+        assertThat(notificationsOf(user)).isEmpty();
+        summaries.deliver(evening);
+        summaries.deliver(evening.plusMinutes(1));
+        assertThat(notificationsOf(user)).hasSize(1);
+        assertThat(notificationsOf(userIdOf(other))).isEmpty();
+        mvc.perform(get("/api/notifications").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(1))
+                .andExpect(jsonPath("$.items[0].entries.length()").value(2))
+                .andExpect(jsonPath("$.items[0].entries[0].important").value(true))
+                .andExpect(jsonPath("$.items[0].entries[0].title").value("면접"))
+                .andExpect(jsonPath("$.items[0].entries[1].time").value("19:00"));
+        reminderService.sendDueReminders(at(2032, 12, 24, 9, 0));
+        assertThat(notificationsOf(user)).hasSize(2);
+    }
+
+    @Test
+    void summarySettingsSupportOffAndSameDayAndRejectInvalidTime() throws Exception {
+        var session = TestAccounts.surveyed(mvc, "digest3@example.com", "설정", "STUDENT", "SOLO");
+        long user = userIdOf(session);
+        createSchedule(session, "2033-12-24", "10:00", "시험", null);
+        mvc.perform(post("/api/notifications/summary").session(session).header(HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"enabled\":true,\"previousDay\":false,\"minute\":1440}"))
+                .andExpect(status().isBadRequest());
+        summaries.update(user, new DailySummaryService.Preferences(false, true, 1260));
+        summaries.deliver(at(2033, 12, 23, 21, 0));
+        assertThat(notificationsOf(user)).isEmpty();
+        summaries.update(user, new DailySummaryService.Preferences(true, false, 480));
+        mvc.perform(get("/api/notifications/summary").session(session))
+                .andExpect(jsonPath("$.previousDay").value(false)).andExpect(jsonPath("$.minute").value(480));
+        summaries.deliver(at(2033, 12, 24, 7, 59));
+        assertThat(notificationsOf(user)).isEmpty();
+        summaries.deliver(at(2033, 12, 24, 8, 0));
+        assertThat(notificationsOf(user)).hasSize(1);
+    }
+
     @AfterEach
     void finishLeftovers() {
         reminderService.sendDueReminders(LocalDateTime.of(2999, 12, 31, 23, 59));

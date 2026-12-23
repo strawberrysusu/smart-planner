@@ -482,7 +482,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                       {calLabel}
                     </span>
                     <span className="font-title text-title-sm text-light-on-surface dark:text-dark-on-surface truncate">
-                      {ev.completed && '✓ '}{ev.title}
+                      {ev.completed && '✓ '}{ev.important && '★ '}{ev.title}
                     </span>
                     <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                       {ev.isAllDay ? tr('종일') : tr('{0} · {1} 점', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}

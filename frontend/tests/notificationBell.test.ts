@@ -236,3 +236,17 @@ test('Esc는 알림 목록만 닫고 바깥 메뉴의 키 처리까지 가지 �
   assert.equal(doc.querySelector('.bell-panel'), null)
   assert.equal(outside, 0)
 })
+
+test('요약은 알림 한 건으로 표시하고 중요한 일정만 강조한다', async () => {
+  const daily = list(1, [9])
+  daily.items[0].summaryDate = '2032-12-24'
+  daily.items[0].entries = [{ time: null, title: '휴가', important: false }, { time: '10:00', title: '면접', important: true }]
+  await render(daily, daily, list(0))
+  expectBadge(1)
+  await toggle()
+  const message = doc.querySelector('.bell-message')!.textContent
+  assert.match(message, /12\/24 일정 2개/)
+  assert.match(message, /종일휴가/)
+  assert.match(message, /10:00★ 면접/)
+  expectBadge(0)
+})

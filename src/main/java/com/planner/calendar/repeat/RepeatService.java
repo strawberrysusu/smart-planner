@@ -142,6 +142,7 @@ public class RepeatService {
                 input.title(), input.remindMinutes(), input.privateToMe(), details.memo(), details.memoShared(),
                 details.address(), details.meetingUrl(), details.eventColor(), frequency, plan.until(), plan.weekdayText());
         // 새 규칙 항목은 기본값이 아니거나 예전 요청에 없던 경우에만 지문에 더해 기존 재시도 지문을 유지한다.
+        if (Boolean.TRUE.equals(details.important())) fingerprint = digest(fingerprint, "important");
         if (plan.interval() != 1) fingerprint = digest(fingerprint, "interval", plan.interval());
         if (frequency == RepeatRule.Frequency.MONTHLY && !plan.monthDay().equals(input.date().getDayOfMonth())) {
             fingerprint = digest(fingerprint, "monthDay", plan.monthDay());
@@ -255,7 +256,7 @@ public class RepeatService {
             var moved=day.atTime(start).plus(duration); end=moved.toLocalTime();
             if(endDay!=null) endDay=moved.toLocalDate();
         }
-        var details = new Schedule.Details(s.getMemo(), s.isMemoShared(), s.getAddress(), s.getMeetingUrl(), s.getEventColor());
+        var details = new Schedule.Details(s.getMemo(), s.isMemoShared(), s.getAddress(), s.getMeetingUrl(), s.getEventColor(), s.isImportant());
         return new ScheduleInput(day, endDay, start, end, title == null ? s.getTitle() : title,
                 s.getRemindMinutes(), s.isPrivateToMe(), details, null, s.isAllDay() && start.equals(LocalTime.MIDNIGHT));
     }

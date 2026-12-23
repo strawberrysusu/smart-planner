@@ -72,7 +72,7 @@ export function WeekOverlapGroup({ group, chartStart, chartEnd, selectedEventId,
           {slices.map(slice => <button key={slice.event.id} type="button" {...quickMenu(slice.event)}
             onClick={() => { close(); onSelectEvent(slice.event, date); }}
             className="shrink-0 min-h-12 rounded-lg text-left px-3 py-2 bg-light-surface-container-low dark:bg-dark-surface-container-low">
-            <span className="block text-sm font-semibold break-all">{slice.event.title}</span>
+            <span className="block text-sm font-semibold break-all">{slice.event.important && '★ '}{slice.event.title}</span>
             <span className="block text-xs tabular-nums">{formatSliceTime(slice)}</span>
           </button>)}
         </div>

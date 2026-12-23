@@ -289,7 +289,17 @@ function BellList({ items }: { items: NotificationItem[] }) {
         <li key={item.id} className={item.read ? undefined : 'unread'}>
           <span className="bell-message">
             {!item.read && <span className="visually-hidden">{tr('새 알림: ')}</span>}
-            {trServer(item.message)}
+            {item.entries && item.summaryDate ? (
+            <span className="flex flex-col gap-1">
+              <strong>{tr('{0} 일정 {1}개', item.summaryDate.slice(5).replace('-', '/'), item.entries.length)}</strong>
+              {item.entries.map((entry, index) => (
+                <span key={index} className="flex gap-2 font-normal">
+                  <span className="min-w-12 shrink-0 tabular-nums">{entry.time ?? tr('종일')}</span>
+                  <span>{entry.important && <strong className="text-amber-700 dark:text-amber-300">★ </strong>}{entry.title}</span>
+                </span>
+              ))}
+            </span>
+          ) : trServer(item.message)}
           </span>
           <span className="bell-time">{shortDateTime(item.createdAt)}</span>
         </li>

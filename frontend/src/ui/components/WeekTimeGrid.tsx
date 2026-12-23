@@ -389,13 +389,13 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                       >
                         {columns > 1 ? (
                           <>
-                            <span className="sticky top-0 text-[0.75rem] font-medium leading-tight break-all line-clamp-2">{ev.title}</span>
+                            <span className="sticky top-0 text-[0.75rem] font-medium leading-tight break-all line-clamp-2">{ev.important && '★ '}{ev.title}</span>
                             {heightPx >= 50 && <span className="font-mono text-[0.75rem] font-medium truncate">{formatSliceTime(slice)}</span>}
                           </>
                         ) : tier === 'micro' && (
                           <>
                             <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate flex-1 min-w-0">
-                              {ev.title}
+                              {ev.important && '★ '}{ev.title}
                             </span>
                             <span className="font-mono text-[0.75rem] font-medium leading-[1.2] tabular-nums opacity-80 shrink-0 hidden xl:inline">
                               {formatSignedSpoons(dailySpoons)}
@@ -407,7 +407,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           <>
                             <div className="flex items-center justify-between gap-1 min-w-0">
                               <span className="font-title text-[0.75rem] leading-[1.25] font-medium truncate min-w-0">
-                                {ev.title}
+                                {ev.important && '★ '}{ev.title}
                               </span>
                               <span
                                 className="material-symbols-outlined text-[12px] shrink-0 hidden lg:inline-block opacity-85"
@@ -426,7 +426,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                           <>
                             <div className="flex items-start justify-between gap-1 min-w-0">
                               <span className="font-title text-[0.75rem] leading-[0.9375rem] font-medium break-keep line-clamp-2 min-w-0">
-                                {ev.title}
+                                {ev.important && '★ '}{ev.title}
                               </span>
                               <span
                                 className="material-symbols-outlined text-[13px] shrink-0 hidden lg:inline-block opacity-85 mt-0.5"
@@ -446,7 +446,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                             <div className="sticky top-1 flex flex-col gap-0.5 min-w-0">
                               <div className="flex items-start justify-between gap-1 min-w-0">
                                 <span className="font-title text-[0.75rem] leading-[1rem] font-medium break-keep line-clamp-2 min-w-0">
-                                  {ev.title}
+                                  {ev.important && '★ '}{ev.title}
                                 </span>
                                 <span
                                   className="material-symbols-outlined text-[13px] shrink-0 hidden lg:inline-block opacity-85 mt-0.5"
@@ -477,7 +477,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                               {formatSignedSpoons(dailySpoons)}
                             </span>
                             <span className="font-title text-[0.75rem] leading-[1.3] font-semibold text-light-on-surface dark:text-dark-on-surface break-keep">
-                              {ev.title}
+                              {ev.important && '★ '}{ev.title}
                             </span>
                           </div>
                           <span className="font-mono text-[0.75rem] text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
