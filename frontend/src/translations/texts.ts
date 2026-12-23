@@ -2345,6 +2345,14 @@ export const TEXTS: Record<string, Translation> = {
   '‘{0}’ 답장을 보냈어요.': ['Reply sent: “{0}”.', '「{0}」と返信しました。'],
   '‘{0}’ 할 일을 지울까요?\n지운 할 일은 되돌릴 수 없어요.': ['Delete the task “{0}”?\nDeleted tasks can’t be restored.', 'やること「{0}」を削除しますか？\n削除したやることは元に戻せません。'],
   '제목·메모·장소 또는 날짜': ['Title, notes, place, or date', 'タイトル・メモ・場所・日付'],
+  '다른 기기나 탭에서 이 할 일을 먼저 바꿔서 저장하지 않았어요. 쓴 글을 복사해 두고 창을 닫은 뒤, 할 일을 다시 열어 주세요.': [
+    'This task was changed on another device or tab first, so your edit was not saved. Copy what you wrote, close this window and open the task again.',
+    '別の端末やタブで先に変更されたため、保存しませんでした。書いた内容をコピーし、この画面を閉じてから、もう一度開いてください。',
+  ],
+  '다른 기기나 탭에서 이 할 일을 지워서 저장하지 못했어요. 필요한 글은 복사해 두고 창을 닫아 주세요.': [
+    'This task was deleted on another device or tab, so your edit could not be saved. Copy anything you need and close this window.',
+    '別の端末やタブで削除されたため、保存できませんでした。必要な内容をコピーして、この画面を閉じてください。',
+  ],
   '할 일을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.': [
     'Couldn’t save the task. Your input is still here. Please try again.',
     'やることを保存できませんでした。入力した内容はそのままです。もう一度お試しください。',

@@ -243,3 +243,27 @@ test('저장이 끝나 창이 닫히는 사이에 또 눌러도 한 번만 저�
   assert.equal(saves, 1)
   assert.equal(close.mock.callCount(), 1)
 })
+
+for (const [name, initialTask] of [['새 할 일', null], ['할 일 수정', dated]] as const) {
+  test(`${name}: 응답을 기다리는 동안 입력을 잠그고, 거절되면 까닭을 보여 주며 적은 글을 남긴다`, async t => {
+    let answer!: (result: boolean | string) => void
+    const { host, close } = await mount(t, { initialTask }, () => new Promise(done => { answer = done }))
+    const title = host.querySelector<HTMLInputElement>('#task-title')!
+    await fill(title, '고친 제목')
+    title.focus()
+    await press(host)
+    // happy-dom은 fieldset의 잠금을 안쪽 칸의 disabled로 알려 주지 않으므로 어느 fieldset에 든 칸인지 본다.
+    const fields = [...host.querySelectorAll('form :is(input, select, textarea, button)')]
+    assert.ok(fields.length > 5)
+    for (const field of fields) assert.ok(field.closest('fieldset[disabled]'), field.outerHTML.slice(0, 80))
+    await act(async () => { title.blur(); answer('다른 기기에서 먼저 바꿨어요.') })
+    assert.equal(close.mock.callCount(), 0)
+    assert.equal(host.querySelector('form fieldset[disabled]'), null)
+    assert.equal(host.querySelector('[role=alert]')!.textContent, '다른 기기에서 먼저 바꿨어요.')
+    assert.equal(title.value, '고친 제목')
+    assert.equal(doc.activeElement, title, '초점이 창 안으로 돌아와 Esc가 듣는다')
+    await press(host)
+    await act(async () => answer(true))
+    assert.equal(close.mock.callCount(), 1)
+  })
+}

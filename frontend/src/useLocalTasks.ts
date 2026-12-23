@@ -20,6 +20,11 @@ import type { EnergyLayer, TaskItem, TaskList } from './ui/types/calendar'
 import { overdueForArchive, unarchived } from './ui/utils/taskArchive'
 import type { TaskSort } from './ui/utils/taskSort'
 
+function sameContent(a: TaskItem, b: TaskItem) {
+  const content = (task: TaskItem) => JSON.stringify({ ...toTaskPayload(task), revision: undefined, createdAt: undefined })
+  return content(a) === content(b)
+}
+
 type TaskPreferences = {
   walkAdded: boolean
   dailyCapacity: number
@@ -157,14 +162,15 @@ export function useLocalTasks({
     return own && revision >= own.from && revision < (own.latest.revision ?? -1) ? own.latest : task
   }
 
-  // 충돌을 알린 뒤 편집 창에서 다시 저장하면 그때 받은 최신 할 일에 고친 칸만 합친다.
-  const conflicted = useRef<TaskItem | null>(null)
-  const newestOf = (task: TaskItem) => {
-    const latest = conflicted.current
-    return latest?.id === task.id && (latest.revision ?? 0) > (task.revision ?? 0) ? latest : task
-  }
+  // 응답을 받지 못한 저장은 서버에 반영됐을 수 있다. 다시 저장할 때 내 변경을 다른 기기의 변경으로 오해하지 않게 한다.
+  const unanswered = useRef(new Map<string, TaskItem>())
+  // 편집 창을 연 뒤 다른 곳에서 바뀌거나 지워져 저장하지 않은 할 일
+  const outdated = useRef(new Map<string, 'changed' | 'deleted'>())
 
-  const sendTask = async (task: TaskItem, previousListId: string, success?: string, method: 'PUT' | 'DELETE' = 'PUT') => {
+  const sendTask = async (
+    task: TaskItem, previousListId: string, success?: string, method: 'PUT' | 'DELETE' = 'PUT', editing = false,
+  ): Promise<TaskItem | null> => {
+    outdated.current.delete(task.id)
     if (task.revision === undefined) {
       showToast(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
       return null
@@ -174,16 +180,27 @@ export function useLocalTasks({
       ? await api<ServerTask>('DELETE', `${path}?revision=${task.revision}`)
       : await api<ServerTask>('PUT', path, toTaskPayload(task))
     if (!result.ok) {
-      showToast(result.message)
+      if (method === 'PUT' && (result.status === 0 || result.status >= 500)) unanswered.current.set(task.id, task)
+      const board = isStale(result, [409]) ? await api<ServerTaskBoard>('GET', '/api/tasks') : null
+      const latest = board?.data?.tasks.find(t => t.id === task.id)
+      const mine = unanswered.current.get(task.id)
+      if (latest && mine && latest.revision === (mine.revision ?? 0) + 1 && sameContent(toTaskItem(latest), mine)) {
+        const arrived = toTaskItem(latest)
+        unanswered.current.delete(task.id)
+        ownSaves.current.set(task.id, { from: mine.revision ?? 0, latest: arrived })
+        boardVersion.current++
+        setTasks(prev => prev.map(t => t.id === task.id && (t.revision ?? 0) < latest.revision ? arrived : t))
+        return sendTask({ ...task, revision: latest.revision }, previousListId, success, method, editing)
+      }
+      if (result.status === 404 || (board?.ok && !latest)) outdated.current.set(task.id, 'deleted')
+      else if (latest && latest.revision !== task.revision) outdated.current.set(task.id, 'changed')
+      // 편집 창은 어떻게 할지를 창 안에서 알린다.
+      if (!editing || !outdated.current.has(task.id)) showToast(result.message)
       if (result.status === 404) {
         boardVersion.current++
         setTasks(prev => prev.filter(t => t.id !== task.id))
-      } else if (isStale(result, [409])) {
-        const board = await api<ServerTaskBoard>('GET', '/api/tasks')
-        if (!board.ok || !board.data) return null
+      } else if (board?.ok && board.data) {
         boardVersion.current++
-        const latest = board.data.tasks.find(t => t.id === task.id)
-        if (latest) conflicted.current = toTaskItem(latest)
         setTasks(prev => prev.flatMap(t => {
           if (t.id !== task.id) return [t]
           if (!latest) return []
@@ -193,6 +210,7 @@ export function useLocalTasks({
       return null
     }
     boardVersion.current++
+    unanswered.current.delete(task.id)
     let saved: TaskItem | null = null
     if (method === 'DELETE') {
       setTasks(prev => prev.filter(t => t.id !== task.id))
@@ -228,8 +246,8 @@ export function useLocalTasks({
       if (!changed) return Promise.resolve(base)
       const creating = creatingLists.current.get(changed.listId)
       return creating
-        ? creating.then(ok => ok && getCurrentUserId() === meId ? sendTask(changed, base.listId, success, method) : null)
-        : sendTask(changed, base.listId, success, method)
+        ? creating.then(ok => ok && getCurrentUserId() === meId ? sendTask(changed, base.listId, success, method, keepAfterFailure) : null)
+        : sendTask(changed, base.listId, success, method, keepAfterFailure)
     }
     const earlier = taskQueue.current.get(task.id)
     const next = earlier
@@ -336,26 +354,33 @@ export function useLocalTasks({
     })
   }
 
-  const handleSaveTask = async (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string): Promise<boolean> => {
+  // 다른 기기에서 먼저 바꾼 할 일은 덮어쓰지 않는다. 공유 목록으로 옮겨졌다면 새 제목이 팀에 보일 수도 있다.
+  const handleSaveTask = async (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string): Promise<boolean | string> => {
     if (existingId) {
       if (editingTask?.id !== existingId) return false
       // 창을 연 뒤 바뀐 별표·완료 상태를 되돌리지 않도록 수정한 필드만 합친다.
       const before: Partial<TaskItem> = editingTask
       const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(
         ([field, value]) => JSON.stringify(value) !== JSON.stringify(before[field as keyof TaskItem])))
-      const saved = await changeTask(newestOf(editingTask), base => {
+      const saved = await changeTask(editingTask, base => {
         const next = { ...base, ...edited }
         // 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
         if (next.archiveReason === 'restored' && 'dueDate' in edited) next.archiveReason = undefined
         return next
       }, tr('할 일을 수정했어요.'), 'PUT', true)
-      return saved !== null
+      if (saved) return true
+      const reason = outdated.current.get(existingId)
+      return reason === 'changed'
+        ? tr('다른 기기나 탭에서 이 할 일을 먼저 바꿔서 저장하지 않았어요. 쓴 글을 복사해 두고 창을 닫은 뒤, 할 일을 다시 열어 주세요.')
+        : reason === 'deleted'
+          ? tr('다른 기기나 탭에서 이 할 일을 지워서 저장하지 못했어요. 필요한 글은 복사해 두고 창을 닫아 주세요.')
+          : false
     }
     return createOnce(data)
   }
 
   const deleteTask = (task: TaskItem) => {
-    changeTask(newestOf(task), base => base, tr('할 일을 지웠어요.'), 'DELETE')
+    changeTask(task, base => base, tr('할 일을 지웠어요.'), 'DELETE')
   }
 
   const handleDeleteTask = (taskId: string) => {
