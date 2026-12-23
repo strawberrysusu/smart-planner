@@ -573,3 +573,34 @@ test('15분 단위로 시작 시간을 바꾸면 길이를 유지하고 자정�
   assert.deepEqual(times(), ['08:15', '09:15'])
   assert.deepEqual(dates(), ['2028-01-01', '2028-01-01'])
 })
+
+const allDaySwitch = () => act(async () => doc.querySelector<HTMLButtonElement>('button[role=switch][aria-label="하루 종일"]')!.click())
+
+test('밤 11시부터 자정까지인 일정은 종일로 바꾸면 하루로, 되돌리면 원래 시각으로 저장한다', async () => {
+  await render(); await edit('time', 0, '23:00')
+  assert.deepEqual([dates(), times()], [['2028-01-01', '2028-01-02'], ['23:00', '00:00']])
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-01'])
+  await edit('date', 0, '2028-01-05')
+  assert.deepEqual(dates(), ['2028-01-05', '2028-01-05'])
+  await allDaySwitch()
+  assert.deepEqual([dates(), times()], [['2028-01-05', '2028-01-06'], ['23:00', '00:00']])
+  await allDaySwitch(); await act(async () => send())
+  assert.deepEqual([saved[0].data.date, saved[0].data.endDate, saved[0].data.isAllDay], ['2028-01-05', '2028-01-05', true])
+})
+
+test('저장된 밤 11시 일정도 종일로 바꾸면 하루가 되고, 다음 날 아침까지인 일정은 이틀로 남는다', async () => {
+  await render({ ...initial, date: '2026-12-15', endDate: '2026-12-16', startTime: '23:00', endTime: '00:00' })
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2026-12-15', '2026-12-15'])
+  await act(async () => root.unmount()); root = createRoot(doc.body.appendChild(doc.createElement('div')))
+  await render({ ...initial, id: 's-8', date: '2026-12-15', endDate: '2026-12-16', startTime: '22:00', endTime: '06:30' })
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2026-12-15', '2026-12-16'])
+})
+
+test('종일로 바꾼 뒤 직접 고른 종료 날짜는 되돌려도 그대로다', async () => {
+  await render(); await edit('time', 0, '23:00'); await allDaySwitch()
+  await edit('date', 1, '2028-01-03'); await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-03'])
+})

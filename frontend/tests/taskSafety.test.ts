@@ -500,3 +500,68 @@ test('충돌을 알린 뒤 같은 창에서 지워도 다른 기기에서 바꾼
   await run(async () => { value.handleDeleteTask('a') })
   assert.equal(db.tasks.length, 0, '최신 내용이 보이는 목록에서는 지울 수 있다')
 })
+
+// 서버에는 저장되고 첫 응답만 잃는다.
+function loseFirstAnswer() {
+  let lost = false
+  globalThis.fetch = async (input, init) => {
+    const response = await server(input, init)
+    if (lost || init?.method !== 'PUT') return response
+    lost = true
+    return new Response(null, { status: 503 })
+  }
+}
+const twoSteps = () => task('a', { subtasks: [{ id: 's1', title: '1', completed: false }, { id: 's2', title: '2', completed: false }] })
+
+test('응답만 잃은 변경 뒤에 다른 것을 바꿔도 앞의 변경이 풀리지 않는다', async () => {
+  const cases: [string, () => unknown, () => unknown, (t: ServerTask) => unknown, unknown][] = [
+    ['세부 단계 둘', () => value.handleToggleSubtask('a', 's1'), () => value.handleToggleSubtask('a', 's2'), t => t.subtasks.map(s => s.completed), [true, true]],
+    ['별표와 완료', () => value.handleToggleStar('a'), () => value.handleToggleTask('a'), t => [t.starred, t.completed], [true, true]],
+    ['세부 단계와 별표', () => value.handleToggleSubtask('a', 's1'), () => value.handleToggleStar('a'), t => [t.subtasks[0].completed, t.starred], [true, true]],
+  ]
+  for (const [name, first, second, read, expected] of cases) {
+    db = { lists: [list], tasks: [twoSteps()] }
+    await open()
+    loseFirstAnswer()
+    await run(first)
+    await run(second)
+    assert.deepEqual(read(db.tasks[0]), expected, name)
+    assert.deepEqual(read(value.tasks[0]), expected, name + ' 화면')
+    globalThis.fetch = server as typeof fetch
+  }
+})
+
+test('목록에서 바꾼 것의 응답을 잃은 뒤 편집 창에서 저장해도 둘 다 남고, 되돌린 칸은 되돌린 대로 저장한다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  loseFirstAnswer()
+  await run(() => value.handleToggleStar('a'))
+  await edit({ title: '고친 제목' })
+  assert.deepEqual([db.tasks[0].starred, db.tasks[0].title], [true, '고친 제목'])
+
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const opened = value.tasks[0]
+  loseFirstAnswer()
+  await edit({ title: '잘못 쓴 제목' }, opened)
+  await edit({ notes: '메모' }, opened)
+  assert.deepEqual([db.tasks[0].title, db.tasks[0].notes], ['a', '메모'])
+})
+
+test('다른 기기에서 새로 만든 목록으로 옮겨진 할 일은 충돌한 뒤 그 목록과 함께 보인다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const opened = value.tasks[0]
+  held = (method, path) => method === 'POST' && path === '/api/tasks/lists'
+  await run(() => value.handleCreateList('만드는 중', 'primary'))
+  const making = value.taskLists[1].id
+  db.lists = [{ ...list, shared: true }, { id: 'new', title: '새 목록', color: 'secondary' }]
+  db.tasks[0] = { ...db.tasks[0], listId: 'new', revision: 1 }
+  await edit({ title: '고침' }, opened)
+  assert.deepEqual(ids(value.taskLists), ['work', making, 'new'])
+  assert.equal(value.taskLists[0].shared, true, '공유 표시도 최신이 된다')
+  assert.equal(value.tasks[0].listId, 'new')
+  assert.equal(db.tasks[0].title, 'a')
+  await release()
+  assert.deepEqual(ids(value.taskLists), ['work', making, 'new'])
+})

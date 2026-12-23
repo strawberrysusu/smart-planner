@@ -113,6 +113,8 @@ function EventForm(props: EventModalProps) {
     return [...new Set(newest.map(event => event.title.trim()).filter(Boolean))].slice(0, 10);
   }, [eventAutoComplete, props.personalSchedules]);
   const [autoOvernight, setAutoOvernight] = useState(!initialEvent && !duplicateFrom && original.date !== original.endDate);
+  // 종일로 바꾸며 뺀 다음 날. 시각이 있는 일정으로 되돌리면 다시 더한다.
+  const [droppedNight, setDroppedNight] = useState(false);
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
   const snapshot = fields.labelDropped ? null : initialEvent?.occurrenceLabel;
@@ -202,8 +204,9 @@ function EventForm(props: EventModalProps) {
   }
   function changeStartDate(next: string) {
     if (next === date) return;
-    const dates = { date: next, ...(endDate === date || autoOvernight ? {
-      endDate: autoOvernight && next && next < maxDate ? addDays(next, 1) : next,
+    const overnight = autoOvernight && !isAllDay;
+    const dates = { date: next, ...(endDate === date || overnight ? {
+      endDate: overnight && next && next < maxDate ? addDays(next, 1) : next,
     } : {}) };
     // 일정에 직접 지정한 라벨은 날짜를 바꿔도 유지한다.
     if (snapshot || fields.dayLabelPicked) {
@@ -223,7 +226,13 @@ function EventForm(props: EventModalProps) {
   // 종일 일정은 시간대를 바꾸지 않으므로 누른 칸의 날짜로 맞춘다.
   function toggleAllDay() {
     if (slot && date === (isAllDay ? slot.date : original.date)) changeStartDate(isAllDay ? original.date : slot.date);
-    change({ isAllDay: !isAllDay });
+    // 밤 11시~자정처럼 다음 날을 쓰지 않는 일정은 종일로 바꿀 때 하루로 맞춘다.
+    const night = isAllDay ? droppedNight : Boolean(date) && endDate > date && (autoOvernight || endTime === '00:00');
+    setDroppedNight(night && !isAllDay);
+    setSaveError('');
+    setFields(prev => ({
+      ...prev, isAllDay: !isAllDay, endDate: night && prev.endDate ? addDays(prev.endDate, isAllDay ? 1 : -1) : prev.endDate,
+    }));
   }
   // 근무 라벨은 시간대를 바꾸지 않으므로, 날짜를 고르지 않았으면 누른 칸의 날짜로 맞춘다.
   function alignBatch(next: BatchSelection): BatchSelection {
@@ -403,7 +412,7 @@ function EventForm(props: EventModalProps) {
               <label className="flex min-w-0 flex-col gap-1.5">
                 <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('종료 날짜')}</span>
                 <input type="date" required min={date || minDate} max={lastAllowed}
-                  value={endDate} onChange={(e) => { setAutoOvernight(false); change({ endDate: e.target.value }); }}
+                  value={endDate} onChange={(e) => { setAutoOvernight(false); setDroppedNight(false); change({ endDate: e.target.value }); }}
                   className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
                 />
               </label>

@@ -155,3 +155,13 @@ test('다른 시간대에서 여러 날짜 등록을 근무 라벨로 바꾸면 
   await click(kind('일정'), '일정')
   assert.match(chosen(), /12월 16일/)
 })
+
+test('뉴욕 여름처럼 누른 칸이 서울 밤 11시여도 종일 일정은 하루로 저장한다', async () => {
+  await act(async () => updatePreference('timeZone', 'America/New_York'))
+  await act(async () => { win.history.pushState(null, '', '/calendar?month=2027-07&selected=2027-07-15'); win.dispatchEvent(new win.PopStateEvent('popstate')) })
+  await click(cell('2027-07-15'), '15일')
+  await fill('#event-title', '현지 휴가')
+  await click(doc.querySelector<HTMLElement>('[role=dialog] [role=switch][aria-label="하루 종일"]'), '하루 종일')
+  await submit()
+  assert.deepEqual([writes[0].date, writes[0].endDate, writes[0].allDay], ['2027-07-15', '2027-07-15', true])
+})
