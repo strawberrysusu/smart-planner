@@ -204,7 +204,7 @@ function EventForm(props: EventModalProps) {
   }
   function changeStartDate(next: string) {
     if (next === date) return;
-    const overnight = autoOvernight && !isAllDay;
+    const overnight = autoOvernight && !droppedNight;
     const dates = { date: next, ...(endDate === date || overnight ? {
       endDate: overnight && next && next < maxDate ? addDays(next, 1) : next,
     } : {}) };
@@ -226,8 +226,8 @@ function EventForm(props: EventModalProps) {
   // 종일 일정은 시간대를 바꾸지 않으므로 누른 칸의 날짜로 맞춘다.
   function toggleAllDay() {
     if (slot && date === (isAllDay ? slot.date : original.date)) changeStartDate(isAllDay ? original.date : slot.date);
-    // 밤 11시~자정처럼 다음 날을 쓰지 않는 일정은 종일로 바꿀 때 하루로 맞춘다.
-    const night = isAllDay ? droppedNight : Boolean(date) && endDate > date && (autoOvernight || endTime === '00:00');
+    // 자정에 끝나는 일정은 다음 날을 쓰지 않으므로 종일로 바꿀 때 그 날짜를 뺀다.
+    const night = isAllDay ? droppedNight : endTime === '00:00' && (date ? endDate > date : autoOvernight);
     setDroppedNight(night && !isAllDay);
     setSaveError('');
     setFields(prev => ({

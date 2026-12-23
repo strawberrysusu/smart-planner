@@ -599,6 +599,37 @@ test('저장된 밤 11시 일정도 종일로 바꾸면 하루가 되고, 다음
   assert.deepEqual(dates(), ['2026-12-15', '2026-12-16'])
 })
 
+test('시작 날짜를 지운 채 종일로 바꿔도 자정에 끝나는 일정은 하루다', async () => {
+  await render(); await edit('time', 0, '23:00'); await edit('date', 0, '')
+  await allDaySwitch(); await edit('date', 0, '2028-01-05')
+  assert.deepEqual(dates(), ['2028-01-05', '2028-01-05'])
+  await allDaySwitch()
+  assert.deepEqual([dates(), times()], [['2028-01-05', '2028-01-06'], ['23:00', '00:00']])
+})
+
+test('다음 날을 쓰는 일정은 끝 시각이 저절로 정해졌든 직접 골랐든 종일로 바꾸면 이틀이다', async () => {
+  const again = async (event: CalendarEvent | null) => {
+    await act(async () => root.unmount()); root = createRoot(doc.body.appendChild(doc.createElement('div')))
+    await render(event)
+  }
+  await render(); await edit('time', 0, '23:30')
+  assert.deepEqual([dates(), times()], [['2028-01-01', '2028-01-02'], ['23:30', '00:30']])
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-02'])
+  await edit('date', 0, '2028-01-05')
+  assert.deepEqual(dates(), ['2028-01-05', '2028-01-06'], '날짜를 옮겨도 이틀이다')
+  await allDaySwitch()
+  assert.deepEqual([dates(), times()], [['2028-01-05', '2028-01-06'], ['23:30', '00:30']])
+
+  await again(null); await edit('date', 1, '2028-01-02'); await edit('time', 0, '23:30'); await edit('time', 1, '00:30')
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-02'])
+
+  await again({ ...initial, date: '2028-01-01', endDate: '2028-01-02', startTime: '23:30', endTime: '00:30' })
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-02'])
+})
+
 test('종일로 바꾼 뒤 직접 고른 종료 날짜는 되돌려도 그대로다', async () => {
   await render(); await edit('time', 0, '23:00'); await allDaySwitch()
   await edit('date', 1, '2028-01-03'); await allDaySwitch()
