@@ -130,7 +130,7 @@ test('설정: 국기 목록에서 언어를 고르면 단어와 나라 이름이
   assert.equal(saved.weekNumbers, true)
   assert.equal(saved.textSize, 'small')
 
-  assert.ok([...host.querySelectorAll('button')].some(button => button.textContent.includes('アカウント設定')))
+  assert.ok([...host.querySelectorAll('button')].some(button => button.textContent.includes('アカウントとカレンダー設定')))
   assert.ok(host.querySelector('a[href="/java-practice.html"]'))
 })
 

@@ -399,20 +399,80 @@ test('수정 저장이 실패하면 실패를 알려 편집 창이 닫히지 않
   assert.equal(db.tasks[0].title, '고침')
 })
 
-test('다른 기기와 충돌한 수정은 한 번 막고, 다시 저장하면 최신 내용에 고친 칸만 합친다', async () => {
+test('다른 기기와 충돌한 수정은 여러 번 저장해도 최신 내용을 덮어쓰지 않는다', async () => {
+  db = { lists: [list, { ...list, id: 'team', shared: true }], tasks: [task('a')] }
+  await open()
+  const editing = value.tasks[0]
+  props = { ...props, editing }
+  await act(async () => root!.render(createElement(Harness, props)))
+  const theirs = { ...db.tasks[0], listId: 'team', notes: '다른 기기 메모', subtasks: [{ id: 's1', title: '다른 기기 단계', completed: false }], revision: 9 }
+  db.tasks[0] = theirs
+  const results: unknown[] = []
+  const mine = { ...editing, title: '나만 볼 제목', notes: '내 메모', subtasks: [{ id: 's2', title: '내 단계', completed: false }] }
+  for (let i = 0; i < 3; i++) await run(async () => results.push(await value.handleSaveTask(mine, 'a')))
+  assert.deepEqual(db.tasks[0], theirs)
+  for (const result of results) assert.match(String(result), /먼저 바꿔서 저장하지 않았어요/)
+  assert.deepEqual(toasts, [], '안내는 편집 창 안에서 한 번만 보여 준다')
+  assert.equal(value.tasks[0].notes, '다른 기기 메모', '창을 다시 열면 최신 내용이 보인다')
+})
+
+test('저장 요청이 겹쳐 거절됐을 뿐 내용이 그대로면 다시 저장할 수 있다', async () => {
   db = { lists: [list], tasks: [task('a')] }
   await open()
   const editing = value.tasks[0]
   props = { ...props, editing }
   await act(async () => root!.render(createElement(Harness, props)))
-  db.tasks[0] = { ...db.tasks[0], notes: '다른 기기 메모', revision: 9 }
-  const results: boolean[] = []
+  let busy = true
+  globalThis.fetch = async (input, init) => busy && init?.method === 'PUT' ? new Response(null, { status: 409 }) : server(input, init)
+  const results: unknown[] = []
   const save = () => run(async () => results.push(await value.handleSaveTask({ ...editing, title: '고침' }, 'a')))
   await save()
-  assert.equal(db.tasks[0].title, editing.title)
+  busy = false
   await save()
   assert.deepEqual(results, [false, true])
-  assert.deepEqual([db.tasks[0].title, db.tasks[0].notes, db.tasks[0].revision], ['고침', '다른 기기 메모', 10])
+  assert.equal(db.tasks[0].title, '고침')
+})
+
+test('저장됐는데 응답만 잃은 수정은 이어서 저장하고, 그사이 다른 기기가 바꿨으면 막는다', async () => {
+  for (const changed of [false, true]) {
+    db = { lists: [list], tasks: [task('a')] }
+    await open()
+    const editing = value.tasks[0]
+    props = { ...props, editing }
+    await act(async () => root!.render(createElement(Harness, props)))
+    let lost = true
+    globalThis.fetch = async (input, init) => {
+      const response = await server(input, init)
+      return lost && init?.method === 'PUT' ? new Response(null, { status: 503 }) : response
+    }
+    const results: unknown[] = []
+    const save = (title: string) => run(async () => results.push(await value.handleSaveTask({ ...editing, title }, 'a')))
+    await save('첫 저장')
+    lost = false
+    if (changed) db.tasks[0] = { ...db.tasks[0], notes: '다른 기기 메모', revision: 2 }
+    await save('이어서 고침')
+    assert.equal(results[0], false)
+    if (changed) {
+      assert.match(String(results[1]), /먼저 바꿔서/)
+      assert.deepEqual([db.tasks[0].title, db.tasks[0].notes], ['첫 저장', '다른 기기 메모'])
+    } else {
+      assert.equal(results[1], true)
+      assert.deepEqual([db.tasks[0].title, value.tasks[0].title, value.tasks[0].revision], ['이어서 고침', '이어서 고침', 2])
+    }
+  }
+})
+
+test('다른 기기에서 지운 할 일을 저장하면 다시 시도하라고 하지 않는다', async () => {
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  const editing = value.tasks[0]
+  props = { ...props, editing }
+  await act(async () => root!.render(createElement(Harness, props)))
+  db.tasks = []
+  let result: unknown
+  await run(async () => { result = await value.handleSaveTask({ ...editing, title: '고침' }, 'a') })
+  assert.match(String(result), /지워서 저장하지 못했어요/)
+  assert.deepEqual([db.tasks.length, value.tasks.length, toasts.length], [0, 0, 0])
 })
 
 test('마감이 지나 보관함으로 옮긴 할 일은 성공한 개수만 한 번 알린다', async () => {
@@ -427,15 +487,16 @@ test('마감이 지나 보관함으로 옮긴 할 일은 성공한 개수만 한
   assert.deepEqual(toasts, [])
 })
 
-test('충돌을 알린 뒤 같은 창에서 지우면 최신 할 일을 지운다', async () => {
+test('충돌을 알린 뒤 같은 창에서 지워도 다른 기기에서 바꾼 할 일은 남는다', async () => {
   db = { lists: [list], tasks: [task('a')] }
   await open()
   const editing = value.tasks[0]
   props = { ...props, editing }
   await act(async () => root!.render(createElement(Harness, props)))
-  db.tasks[0] = { ...db.tasks[0], notes: '다른 기기 메모', revision: 9 }
+  db.tasks[0] = { ...db.tasks[0], title: '다른 기기 제목', revision: 9 }
   await run(async () => { await value.handleSaveTask({ ...editing, title: '고침' }, 'a') })
-  assert.equal(db.tasks.length, 1)
   await run(async () => { value.deleteTask(editing) })
-  assert.equal(db.tasks.length, 0)
+  assert.deepEqual(db.tasks.map(t => t.title), ['다른 기기 제목'])
+  await run(async () => { value.handleDeleteTask('a') })
+  assert.equal(db.tasks.length, 0, '최신 내용이 보이는 목록에서는 지울 수 있다')
 })

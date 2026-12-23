@@ -1,6 +1,5 @@
 import { useCreatePopup } from './useCreatePopup';
 import { CreateTabs, type CreateOptions } from './CreatePopup';
-import { labelDot } from '../labelDot';
 import { TimeSelect } from './TimeSelect';
 import React, { useEffect, useRef, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calendar';
@@ -374,7 +373,7 @@ function EventForm(props: EventModalProps) {
                 autoFocus
                 value={title}
                 onChange={(e) => change({ title: e.target.value })}
-                placeholder={tr('예: 치과 예약, 저녁 약속')}
+                placeholder={tr('예: 프로덕트 싱크, 저녁 약속')}
                 className="w-full px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
               {recentTitles.length > 0 && (
@@ -455,7 +454,7 @@ function EventForm(props: EventModalProps) {
                           : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
                       }`}
                     >
-                      <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${labelDot(active && dayColor ? labelTheme(dayColor).swatchClass : cfg.swatchClass)}`} aria-hidden="true" />
+                      <span className={`w-2.5 h-2.5 rounded-sm shrink-0 ${active && dayColor ? labelTheme(dayColor).swatchClass : cfg.swatchClass}`} aria-hidden="true" />
                       <span className="truncate">{savedName ? (isOther ? `${cfg.label} · ${savedName}` : savedName) : cfg.label}</span>
                     </button>
                   );
@@ -516,7 +515,7 @@ function EventForm(props: EventModalProps) {
                       <option value="YEARLY">{date ? tr('매년 {0}월 {1}일', Number(date.slice(5, 7)), Number(date.slice(-2))) : tr('매년')}</option>
                       <optgroup label={tr('사용자 지정')}>
                         <option value="CUSTOM">{tr('직접 날짜 선택')}</option>
-                        <option value="ADVANCED">{tr('사용자 지정 반복')}</option>
+                        <option value="ADVANCED">{tr('사용자 지정 반복…')}</option>
                       </optgroup>
                     </select>
                   </label>
@@ -555,7 +554,7 @@ function EventForm(props: EventModalProps) {
                     </button>)}
                   </div>}
                   <p className="text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                    {tr('최대 100회, 시작일 다음 날부터 365일 이내에서 선택할 수 있어요.')}
+                    {tr('최대 100회, 시작일 포함 366일 이내에서 선택할 수 있어요.')}
                   </p>
                 </fieldset>}
                 {repeatMode === 'ADVANCED' && <fieldset className="flex flex-col gap-2 rounded border border-light-outline-variant dark:border-dark-outline-variant p-3">
@@ -674,7 +673,7 @@ function EventForm(props: EventModalProps) {
               </div>
             )}
             <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={!privateToMe && fields.memoShared} disabled={privateToMe || !notes.trim()} className="w-4 h-4 shrink-0"
+              <input type="checkbox" checked={!privateToMe && fields.memoShared} disabled={privateToMe || !notes.trim()} className="shrink-0"
                 onChange={e => change({ memoShared: e.target.checked })} />
               {tr('메모도 팀원에게 공개 (기본은 나만 보기)')}
             </label>

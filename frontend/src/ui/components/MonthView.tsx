@@ -11,7 +11,7 @@ import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
 import { useCalendarToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
-import { dueTasksForDay, calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getWeekdayLabels, isoWeekNumber, weekdayClass, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
+import { recoveryTasksForDay, calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getWeekdayLabels, isoWeekNumber, weekdayClass, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
 import { lunarDisplay } from '../../lunarCalendar';
 import { tr } from '../../i18n';
 
@@ -85,39 +85,21 @@ export const MonthView: React.FC<MonthViewProps> = ({
   const anchor = parseIsoDate(selectedDate);
   const cells = getMonthGridDates(anchor.getFullYear(), anchor.getMonth(), weekStartsOn, preview ? 5 : 6);
   const badges = customLabelsByDate(events, dayLabels);
-  const sixWeeks = !preview && cells[35].inMonth;
-  // 팀 페이지에는 이달 날짜가 없는 여섯째 주를 그리지 않는다.
-  const weeks = teamMembers && !floatingAdd && !preview && !sixWeeks ? 5 : cells.length / 7;
-  const scroller = React.useRef<HTMLDivElement>(null);
-  const [below, setBelow] = React.useState(false);
-  React.useLayoutEffect(() => {
-    const box = scroller.current;
-    if (!sixWeeks || !box) return;
-    const measure = () => setBelow(box.scrollHeight - box.clientHeight - box.scrollTop > 40);
-    measure();
-    box.addEventListener('scroll', measure, { passive: true });
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    observer?.observe(box);
-    return () => {
-      box.removeEventListener('scroll', measure);
-      observer?.disconnect();
-    };
-  }, [sixWeeks, contain]);
 
   const rows = contain ? 'h-full overflow-y-auto auto-rows-[1fr]' : preview ? '' : 'auto-rows-fr';
   const grid = (
-      <div ref={contain ? scroller : undefined} className={`grid grow shrink-0 ${rows} ${photo && !contain ? 'with-backdrop' : ''} ${floatingAdd ? 'month-with-add' : ''}`}>
+      <div className={`grid grow shrink-0 ${rows} ${photo && !contain ? 'with-backdrop' : ''} ${floatingAdd ? 'month-with-add' : ''}`}>
         {photo && !contain && <div className="absolute inset-0 -z-10 overflow-hidden pointer-events-none">
           <img src={photo} alt="" className="size-full object-cover" style={{
             opacity: (100 - preferences.photoShade) / 100, objectPosition: position,
             transformOrigin: position, transform: `scale(${zoom / 100})`,
           }} />
         </div>}
-        {Array.from({ length: weeks }, (_, row) => {
+        {Array.from({ length: cells.length / 7 }, (_, row) => {
           const week = cells.slice(row * 7, row * 7 + 7);
           const dates = week.map(cell => cell.iso);
           const bands = teamMembers ? [] : calendarBands(events, dates, 'month').bands.filter(b => b.lane < slots.length);
-          return <div className="month-week" key={dates[0]} data-six-weeks={sixWeeks || undefined} data-extra-week={(row === 5 && !week[0].inMonth) || undefined}>
+          return <div className="month-week" key={dates[0]} data-extra-week={(row === 5 && !week[0].inMonth) || undefined}>
             {week.map((cell, idx) => {
               const isToday = cell.iso === today;
               const isSelected = cell.iso === selectedDate;
@@ -141,10 +123,10 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   else groups.set(member.id, { name: member.name, color: member.badgeClass, count: 1 });
                 }
               }
-              const dueTasks = !teamMembers && onEditTask ? dueTasksForDay(tasks, cell.iso) : [];
-              const visibleTasks = dueTasks.slice(0, free.length - singles.length);
-              const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length + dueTasks.length - visibleTasks.length;
-              const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개 더 있어요', hidden);
+              const recovery = !teamMembers && onEditTask ? recoveryTasksForDay(tasks, cell.iso) : [];
+              const visibleTasks = recovery.slice(0, free.length - singles.length);
+              const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length + recovery.length - visibleTasks.length;
+              const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개의 일정이 있습니다', hidden);
               const short = `+${hidden}${teamMembers ? tr('명') : tr('개')}`;
               const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
               const tone = getSpoonMeterTone(summary, dailyCapacity);
@@ -219,9 +201,8 @@ export const MonthView: React.FC<MonthViewProps> = ({
                         )}
                       </div>
                       {holiday && (
-                        <span aria-hidden="true" title={holiday} className="month-holiday kr-red-date min-w-0 flex-1 font-label text-[0.625rem]"
-                          style={{ '--two-letters': holiday.length > 2 ? '2.7em' : '2em' } as React.CSSProperties}>
-                          <span className="truncate">{holiday}</span>
+                        <span aria-hidden="true" title={holiday} className="kr-red-date min-w-0 flex-1 truncate font-label text-[0.625rem]">
+                          {holiday}
                         </span>
                       )}
                       {preview && (summary.drain > 0 || summary.recovery > 0) && meter}
@@ -285,7 +266,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                           className="min-w-0 h-full flex-1 flex items-center gap-1 px-1 rounded-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95"
                           onDoubleClick={e => e.stopPropagation()}
                           onClick={e => { e.stopPropagation(); onEditTask?.(task); }}>
-                          <span aria-hidden="true" className="material-symbols-outlined shrink-0">{task.layer === 'recovery' ? 'spa' : 'task_alt'}</span>
+                          <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
                           <span className="truncate">{task.title}</span>
                         </button>
                       </div>
@@ -324,7 +305,6 @@ export const MonthView: React.FC<MonthViewProps> = ({
 
   return (
     <div
-      ref={contain ? undefined : scroller}
       className={`flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest overflow-y-auto ${
         flushBottom ? '' : floatingAdd ? 'md:pb-2' : 'pb-2'
       }`}
@@ -345,15 +325,6 @@ export const MonthView: React.FC<MonthViewProps> = ({
         </div>
         {grid}
       </div> : grid}
-      {sixWeeks && below && (
-        <div className="hidden md:flex sticky bottom-0 z-10 h-0 shrink-0 justify-center">
-          <button type="button" onClick={() => scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: 'smooth' })}
-            className="absolute bottom-2 inline-flex min-h-8 items-center gap-1 rounded-full px-3 font-label text-label-sm shadow-md bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink">
-            {tr('아래에 날짜가 더 있어요')}
-            <span aria-hidden="true" className="material-symbols-outlined text-[16px]">expand_more</span>
-          </button>
-        </div>
-      )}
       {teamMembers && detail && (
         <dialog ref={dialog} aria-labelledby="month-member-heading" onClose={() => setDetail(null)}
           className="m-auto w-[min(92vw,420px)] max-h-[80dvh] rounded-xl p-4 shadow-xl bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface backdrop:bg-black/40">

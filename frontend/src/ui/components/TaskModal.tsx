@@ -20,7 +20,7 @@ interface TaskModalProps extends CreateOptions, BalanceProps {
   defaultDate: string;
   defaultTitle?: string;
   onClose: () => void;
-  onSave: (taskData: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => Promise<boolean> | void;
+  onSave: (taskData: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => Promise<boolean | string> | void;
   onDelete?: (taskId: string) => void;
   hideDDay?: boolean;
 }
@@ -65,6 +65,14 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
     active.current = true;
     return () => { active.current = false; };
   }, []);
+  const feedback = useRef<HTMLParagraphElement>(null);
+  const focused = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!saveError) return;
+    feedback.current?.scrollIntoView?.({ block: 'nearest' });
+    // 저장하는 동안 입력을 잠그면 초점이 창 밖으로 나가 Esc가 듣지 않는다.
+    if (document.activeElement === document.body) focused.current?.focus();
+  }, [saveError]);
   const online = useNetworkStatus().online;
   const composing = useRef(false);
   const pendingEnter = useRef(false);
@@ -120,6 +128,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
       return;
     }
     const steps = handleAddSubtask();
+    focused.current = document.activeElement as HTMLElement | null;
     lock.current = true;
     setSaving(true);
     setSaveError('');
@@ -140,13 +149,13 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
     )).catch(() => false);
     if (!active.current) return;
     // 창이 실제로 사라지기 전에 Enter가 또 들어오면 두 개가 생기므로, 저장했으면 잠근 채로 닫는다.
-    if (saved !== false) {
+    if (saved !== false && typeof saved !== 'string') {
       onClose();
       return;
     }
     lock.current = false;
     setSaving(false);
-    setSaveError(tr('할 일을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.'));
+    setSaveError(saved || tr('할 일을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.'));
   };
 
   return (
@@ -199,7 +208,9 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
+        <form onSubmit={handleSubmit} aria-busy={saving}>
+          {/* 응답을 기다리는 동안 더 쓴 글은 창이 닫힐 때 사라지므로 잠가 둔다. */}
+          <fieldset disabled={saving} className="flex min-w-0 flex-col gap-gutter-md">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="task-title" className="sr-only font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
               {tr('할 일 제목')}
@@ -213,7 +224,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={tr('예: 과제 자료 찾기')}
+                placeholder={tr('예: 주간 스프린트 회의록 정리')}
                 className="flex-1 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
               <button
@@ -317,12 +328,12 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           )}
           <details open={Boolean(initialTask?.subtasks.length)}>
             <summary>{tr('에너지 및 세부 단계')}</summary>
-          <div className="grid grid-cols-1 min-[30rem]:grid-cols-3 gap-2 items-start">
-            <div className="min-[30rem]:col-span-2 flex flex-col gap-1.5">
+          <div className="energy-row grid grid-cols-3 gap-2 items-end">
+            <div className="col-span-2 flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('에너지 유형')}
               </span>
-              <div className="grid grid-cols-[repeat(3,auto)] min-[30rem]:grid-cols-3 gap-1.5">
+              <div className="energy-kinds grid grid-cols-3 gap-1.5">
                 {LAYER_CONFIGS.map((cfg) => {
                   const active = layer === cfg.id;
                   return (
@@ -330,7 +341,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                       key={cfg.id}
                       type="button"
                       onClick={() => handleLayerSelect(cfg.id)}
-                      className={`min-h-9 px-2 py-1.5 rounded border font-label text-label-sm whitespace-nowrap transition-colors ${
+                      className={`px-2 py-1.5 rounded border font-label text-label-sm whitespace-nowrap transition-colors ${
                         active
                           ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft border-light-primary dark:border-dark-primary'
                           : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -365,7 +376,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 }}
                 aria-invalid={spoonError}
                 aria-describedby={spoonError ? 'task-spoons-error' : undefined}
-                className="w-full min-h-9 px-2.5 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums"
+                className="w-full px-2.5 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums"
               />
             </div>
           </div>
@@ -442,7 +453,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                   pendingEnter.current = false;
                   if (!composing.current && !e.nativeEvent.isComposing) handleAddSubtask();
                 }}
-                placeholder={tr('세부 단계 입력 후 Enter')}
+                placeholder={tr('세부 단계를 입력하고 Enter를 누르세요...')}
                 className="flex-1 min-w-0 px-3 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
               />
               <button
@@ -471,7 +482,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           </div>
 
           <div className="create-actions flex flex-wrap items-center justify-end gap-2 pt-2">
-            {saveError && <p role="alert" className="w-full font-body text-body-sm text-light-error dark:text-dark-error">{saveError}</p>}
+            {saveError && <p ref={feedback} role="alert" className="w-full font-body text-body-sm text-light-error dark:text-dark-error">{saveError}</p>}
             <button
               type="button"
               onClick={dismiss}
@@ -487,6 +498,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
               {saving ? tr('저장 중…') : initialTask ? tr('저장') : tr('할 일 추가')}
             </button>
           </div>
+          </fieldset>
         </form>
       </div>
     </div>

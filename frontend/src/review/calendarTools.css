@@ -142,7 +142,7 @@
 }
 .tools-card > legend { padding: 0 .35rem; font-size: .875rem; font-weight: 600; color: var(--tools-text); }
 .tools-group { display: flex; flex-direction: column; gap: .75rem; min-width: 0; margin: 0; padding: 0; border: 0; }
-.tools-group > legend { margin-bottom: .6rem; padding: 0; font-size: .8125rem; font-weight: 600; color: var(--tools-muted); }
+.tools-group > legend { padding: 0; font-size: .8125rem; font-weight: 600; color: var(--tools-muted); }
 .tools-row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; }
 .tools-row > label { flex: 1 1 11rem; min-width: 0; }
 .tools-row :where(select, input:not([type="checkbox"]):not([type="radio"])) { width: 100%; }
@@ -233,7 +233,7 @@
   display: flex; flex-direction: column; gap: .45rem; min-width: 0;
   margin: 0; padding: 0; border: 0;
 }
-.reminder-times legend { margin-bottom: .6rem; padding: 0; font-size: .8125rem; font-weight: 600; color: var(--tools-muted); }
+.reminder-times legend { padding: 0; font-size: .8125rem; font-weight: 600; color: var(--tools-muted); }
 .reminder-times label {
   display: flex; align-items: center; gap: .6rem; min-height: 2.75rem;
   padding: .4rem .8rem; border: 1px solid var(--tools-outline); border-radius: .8rem;
@@ -250,7 +250,6 @@
   .calendar-tools > header { padding: max(.85rem, env(safe-area-inset-top)) 1rem .65rem; }
   .calendar-tools > nav { padding-inline: 1rem; }
   .tools-content { padding-inline: 1rem; padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
-  .tools-heading { align-items: center; }
   .tools-heading .tools-subtitle { display: none; }
   .calendar-tools .tools-close { width: 2.75rem; height: 2.75rem; min-height: 2.75rem; }
 }

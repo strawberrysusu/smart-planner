@@ -388,6 +388,10 @@ export function dueTasksForDay<T extends Pick<TaskItem, 'dueDate' | 'completed' 
   return tasks.filter(task => task.dueDate === date && !task.completed && !task.archivedAt);
 }
 
+export function recoveryTasksForDay(tasks: TaskItem[], date: string) {
+  return dueTasksForDay(tasks, date).filter(task => task.layer === 'recovery');
+}
+
 export function calculateDaySpoons(
   events: CalendarEvent[],
   dateIso: string,

@@ -99,9 +99,6 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 .rw-spinning :is(.rw-caption,.rw-ray) { visibility: hidden; opacity: 0; transition: none; }
 .rw-caption { width: 16.2cqw; }
 .rw-caption.rw-compact { width: 14.2cqw; font-size: 3.55cqw; }
-/* 긴 낱말이 있으면 낱말 중간에서 끊기지 않게 글자를 줄인다. */
-.rw-caption.rw-tight { font-size: 3.3cqw; }
-.rw-caption.rw-compact.rw-tight { font-size: 2.9cqw; }
 .rw-label { display: block; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
 .rw-caption .rw-label { display: -webkit-box; white-space: normal; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rw-ray { top: 50%; left: 50%; width: 45%; transform-origin: left center; margin-top: -1.75cqw; padding-left: 14cqw; font-size: 2.95cqw; line-height: 3.5cqw; }
@@ -117,11 +114,11 @@ dialog.rw-shell::backdrop { background: rgb(13 15 15 / 43%); }
 .rw-tabs { display: flex; padding: 4px; gap: 3px; margin: 16px 0; border-radius: 12px; background: var(--wash); }
 .rw-tabs label { display: flex; position: relative; min-width: 0; flex: 1; cursor: pointer; color: var(--secondary); }
 .rw-tabs input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.rw-tabs span { flex: 1; display: grid; place-items: center; min-height: 39px; border-radius: 12px; font-size: 0.875rem; letter-spacing: -.045em; padding: 6px; line-height: 1.27; text-align: center; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; font-weight: 650; }
+.rw-tabs span { flex: 1; display: grid; place-items: center; min-height: 39px; border-radius: 12px; font-size: 0.875rem; letter-spacing: -.045em; padding: 6px; line-height: 1.27; text-align: center; word-break: keep-all; overflow-wrap: anywhere; font-weight: 650; }
 .rw-tabs :checked + span { color: var(--accent); background: var(--tile); font-weight: 800; box-shadow: 0 1px 4px #0d0f0f14; }
 .rw-tabs :focus-visible + span, .rw-shell button:focus-visible, .rw-add input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .rw-tabs :not(:checked):not(:disabled) + span:hover { color: var(--accent); }
-.rw-items { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.25rem), 1fr)); gap: 8px; max-height: 272px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.rw-items { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; max-height: 272px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .rw-items li { min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px; border-radius: 12px; background: var(--tile); border: 1px solid var(--stroke); }
 .rw-items li.rw-selected { background: var(--wash); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--accent); }
 .rw-name { flex: 1; min-width: 0; font-weight: 600; line-height: 1.35; font-size: 0.875rem; word-break: keep-all; overflow-wrap: anywhere; }

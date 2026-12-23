@@ -194,7 +194,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
     <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
       <div className="px-4 md:px-6 py-4 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex flex-col gap-3 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+          <div className="flex [:root[data-text-size=xlarge]_&]:flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
             <div className="flex items-center gap-3 min-w-0">
             {activeListFilter !== 'all' && (
               <button
@@ -477,11 +477,11 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 className="min-w-0 w-full rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant flex flex-col overflow-hidden"
               >
                 <div className="px-4 pt-3.5 pb-3 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex flex-col gap-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex [:root[data-text-size=xlarge]_&]:flex-wrap items-center justify-between gap-2">
                     <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
                       {list.title}
                     </h3>
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 ml-auto max-w-full">
+                    <div className="flex items-center gap-1.5 shrink-0 [:root[data-text-size=xlarge]_&]:flex-wrap [:root[data-text-size=xlarge]_&]:justify-end [:root[data-text-size=xlarge]_&]:ml-auto [:root[data-text-size=xlarge]_&]:max-w-full [:root[data-text-size=xlarge]_&]:shrink">
                       <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                         {doneCount}/{totalCount} · {listPercent}%
                       </span>
@@ -735,8 +735,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
                               {tr('{0} 점', formatSignedSpoons(task.spoons))}
                             </span>
                             {subTotal > 0 && (
-                              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-                                <span aria-hidden="true" className="max-sm:hidden">·</span>
+                              <>
+                                <span aria-hidden="true">·</span>
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -754,7 +754,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                     {isSubOpen ? 'expand_less' : 'expand_more'}
                                   </span>
                                 </button>
-                              </span>
+                              </>
                             )}
                           </div>
 
@@ -882,9 +882,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   <div className="flex items-center gap-2">
                     {(
                       [
-                        { id: 'primary', label: tr('개인 집중') },
-                        { id: 'secondary', label: tr('협업') },
-                        { id: 'tertiary', label: tr('회복') },
+                        { id: 'primary', label: tr('내 업무') },
+                        { id: 'secondary', label: tr('프로덕트') },
+                        { id: 'tertiary', label: tr('리프레시') },
                       ] as { id: TaskList['color']; label: string }[]
                     ).map((c) => (
                       <button
