@@ -76,7 +76,7 @@ const visibility = (value: 'hidden' | 'visible') => act(async () => {
 function expectBadge(n: number) {
   const badge = button().querySelector('.bell-badge')
   assert.equal(badge !== null, n > 0)
-  assert.equal(badge?.textContent, n > 0 ? '' : undefined)
+  assert.equal(badge?.textContent, n > 0 ? (n > 99 ? '99+' : String(n)) : undefined)
   assert.equal(button().getAttribute('aria-label'), n ? `알림, 안 읽은 알림 ${n}개` : '알림')
   if (n) assert.equal(badge?.getAttribute('aria-hidden'), 'true')
 }
@@ -95,6 +95,17 @@ test('0은 숨기고 1분마다 목록 길이가 아닌 실제 총수를 표시�
   expectBadge(0)
   assert.equal(calls.length, 5)
   assert.ok(calls.every(call => call.path === 'GET /api/notifications' && call.background))
+})
+
+test('읽은 알림은 다시 열 때 접어 두고 새 알림 수에 넣지 않는다', async () => {
+  const old = list(0, [1])
+  old.items[0].read = true
+  await render(old, old)
+  await toggle()
+  expectBadge(0)
+  assert.equal(doc.querySelector('details')!.open, false)
+  assert.match(doc.querySelector('summary')!.textContent, /읽은 알림 1개/)
+  assert.equal(calls.length, 2)
 })
 
 test('연 목록에서 안 읽은 번호만 보내고 서버가 돌려준 남은 수를 유지한다', async () => {
@@ -224,4 +235,18 @@ test('Esc는 알림 목록만 닫고 바깥 메뉴의 키 처리까지 가지 �
   win.removeEventListener('keydown', listen)
   assert.equal(doc.querySelector('.bell-panel'), null)
   assert.equal(outside, 0)
+})
+
+test('요약은 알림 한 건으로 표시하고 중요한 일정만 강조한다', async () => {
+  const daily = list(1, [9])
+  daily.items[0].summaryDate = '2032-12-24'
+  daily.items[0].entries = [{ time: null, title: '휴가', important: false }, { time: '10:00', title: '면접', important: true }]
+  await render(daily, daily, list(0))
+  expectBadge(1)
+  await toggle()
+  const message = doc.querySelector('.bell-message')!.textContent
+  assert.match(message, /12\/24 일정 2개/)
+  assert.match(message, /종일휴가/)
+  assert.match(message, /10:00★ 면접/)
+  expectBadge(0)
 })

@@ -170,7 +170,7 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     @Modifying
     @Transactional
     @Query("update Schedule s set s.remindedAt = :now where s.deletedAt is null and s.remindedAt is null and s.remindAt <= :now"
-            + " and (s.scheduleDate < :today or (s.scheduleDate = :today and s.startTime <= :time))")
+            + " and (s.scheduleDate < :today or (s.scheduleDate = :today and s.startTime <= :time and s.remindMinutes <> com.planner.calendar.Schedule.MIDNIGHT))")
     int markStartedAsReminded(@Param("now") LocalDateTime now, @Param("today") LocalDate today,
             @Param("time") LocalTime time);
 

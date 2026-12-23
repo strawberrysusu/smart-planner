@@ -49,6 +49,7 @@ export interface CalendarEvent {
   eventColor?: string;
   isAllDay?: boolean;
   privateToMe?: boolean;
+  important?: boolean;
   remindMinutes?: number | null;
 }
 

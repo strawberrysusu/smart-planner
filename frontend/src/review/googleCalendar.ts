@@ -75,7 +75,7 @@ function details(event: GoogleEvent, fullTitle: string): Partial<GoogleRow> {
     meetingLink(event.conferenceData?.entryPoints?.find(p => p.entryPointType === 'video')?.uri)
   const color = colors[Number(event.colorId)]
   const reminders = event.reminders?.useDefault ? event.defaultReminders : event.reminders?.overrides
-  const reminder = REMIND_CHOICES.find(c => c.minutes != null &&
+  const reminder = REMIND_CHOICES.find(c => c.minutes != null && c.minutes > 0 &&
     reminders?.some(item => item.method === 'popup' && item.minutes === c.minutes))
   if (memo) fields.memo = memo
   if (address) fields.address = address

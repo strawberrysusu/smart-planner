@@ -181,7 +181,7 @@ export function AgendaView({
                           <span className="sr-only">{date} {period && `${formatSliceTime(slice)} `}</span>
                           <span className="shrink-0 w-[6.7rem] @max-[18rem]:w-full text-[0.75rem] font-normal tabular-nums break-keep">{period?.label ?? formatSliceTime(slice)}</span>
                           <span className="min-w-0 flex-1 @max-[18rem]:basis-full [overflow-wrap:anywhere]">
-                            <span className={`block text-[0.875rem] ${continued ? 'font-normal' : 'font-medium'}`}>{event.title}</span>
+                            <span className={`block text-[0.875rem] ${continued ? 'font-normal' : 'font-medium'}`}>{event.important && '★ '}{event.title}</span>
                             {continued && <span className="sr-only">{tr('전날부터 이어지는 일정')}</span>}
                             {showRange && <span className="block text-xs mt-0.5 text-pretty break-keep">{schedule}</span>}
                             {meta && <span className="block text-xs mt-0.5">{meta}</span>}

@@ -70,9 +70,9 @@ test('지도 앱 선택은 숨기고 기존 설정은 유지한다', async () =>
   assert.equal(getSettingsPreferences().defaultMapApp, 'naver')
 })
 
-test('아침 일정 요약은 꺼진 상태로 잠기며 클릭해도 설정을 저장하지 않는다', async () => {
+test('로그인 전에는 요약 설정을 바꿀 수 없다', async () => {
   await act(async () => root.render(createElement(Settings)))
-  const summary = toggle('오늘의 일정')
+  const summary = toggle('하루 일정 요약')
   assert.equal(summary.disabled, true)
   await act(async () => summary.click())
   assert.equal(summary.getAttribute('aria-checked'), 'false')
@@ -100,4 +100,35 @@ test('새 일정에는 최근 개인 제목만 중복 없이 추천하고, 끄�
   await render()
   assert.equal(doc.querySelector('datalist'), null)
   assert.equal(title.value, '회')
+})
+
+test('계정별 요약을 전날 21시에서 당일로 변경하고 끌 수 있다', async () => {
+  const account = await vite.ssrLoadModule('/src/api.ts')
+  account.setCurrentUserId(17)
+  let settings = { enabled: true, previousDay: true, minute: 1260 }
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).endsWith('/notifications/summary')) return Response.json({})
+    if (init?.method === 'POST') settings = JSON.parse(String(init.body))
+    return Response.json(settings)
+  }
+  try {
+    await act(async () => root.render(createElement(Settings)))
+    assert.equal(doc.querySelector<HTMLInputElement>('input[type=time]')!.value, '21:00')
+    await act(async () => {
+      const day = doc.querySelector('select[aria-label="요약 날짜"]')!
+      Object.assign(day, { value: 'same' })
+      day.dispatchEvent(new win.Event('change', { bubbles: true }))
+    })
+    assert.equal(settings.previousDay, false)
+    const clock = doc.querySelector<HTMLInputElement>('input[type=time]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(clock, '08:15')
+      clock.dispatchEvent(new win.Event('input', { bubbles: true }))
+    })
+    await act(async () => clock.parentElement!.querySelector<HTMLButtonElement>('button')!.click())
+    assert.equal(settings.minute, 495)
+    await act(async () => toggle('하루 일정 요약').click())
+    assert.equal(settings.enabled, false)
+    assert.equal(doc.querySelector('input[type=time]'), null)
+  } finally { account.setCurrentUserId(null) }
 })

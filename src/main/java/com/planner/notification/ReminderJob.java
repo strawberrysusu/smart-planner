@@ -16,11 +16,13 @@ public class ReminderJob {
     private final ReminderService reminderService;
     private final TaskReminderService taskReminderService;
     private final Clock clock;
+    private final DailySummaryService summaries;
 
-    public ReminderJob(ReminderService reminderService, TaskReminderService taskReminderService, Clock clock) {
+    public ReminderJob(ReminderService reminderService, TaskReminderService taskReminderService, Clock clock, DailySummaryService summaries) {
         this.reminderService = reminderService;
         this.taskReminderService = taskReminderService;
         this.clock = clock;
+        this.summaries = summaries;
     }
 
     @Scheduled(cron = "0 * * * * *", zone = "Asia/Seoul")
@@ -30,6 +32,11 @@ public class ReminderJob {
             reminderService.sendDueReminders(now);
         } catch (RuntimeException e) {
             ApplicationMonitor.jobFailed("ReminderJob.schedule", e);
+        }
+        try {
+            summaries.deliver(now);
+        } catch (RuntimeException e) {
+            ApplicationMonitor.jobFailed("ReminderJob.summary", e);
         }
         try {
             taskReminderService.sendDueTaskReminders(now);

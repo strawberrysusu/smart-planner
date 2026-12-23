@@ -125,6 +125,7 @@ export function makeEvent(
     memoShared: !hidden && Boolean(schedule.memoShared),
     address: hidden ? '' : schedule.address ?? '',
     meetingUrl: hidden ? '' : safeMeetingUrl(schedule.meetingUrl),
+    ...(personal && schedule.important && { important: true }),
     eventColor,
     privateToMe: schedule.privateToMe,
     remindMinutes: schedule.remindMinutes ?? null,

@@ -16,11 +16,13 @@ public final class NotificationResponses {
     public record NotificationHistoryResponse(List<NotificationItem> items, boolean hasMore, Long nextBefore) {
     }
 
-    public record NotificationItem(Long id, String message, String createdAt, boolean read) {
+    public record NotificationItem(Long id, String message, String createdAt, boolean read,
+            java.time.LocalDate summaryDate, List<DailySummaryService.Entry> entries) {
 
-        public static NotificationItem from(Notification notification) {
+        public static NotificationItem from(Notification notification, List<DailySummaryService.Entry> entries) {
             return new NotificationItem(notification.getId(), notification.getMessage(),
-                    notification.getCreatedAt().format(TIME), notification.getReadAt() != null);
+                    notification.getCreatedAt().format(TIME), notification.getReadAt() != null,
+                    notification.getSummaryDate(), entries);
         }
     }
 
