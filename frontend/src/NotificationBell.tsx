@@ -33,6 +33,7 @@ function ActiveNotificationBell({ fallback, onUnread }: Props) {
   const listShownFor = useRef(-1)
   const listFailedFor = useRef(-1)
   const unreadNow = useRef(0)
+  const listDay = useRef(todayKey())
 
   const showUnread = useCallback((count: number) => {
     unreadNow.current = count
@@ -41,6 +42,7 @@ function ActiveNotificationBell({ fallback, onUnread }: Props) {
 
   const showList = useCallback(
     async (mine: number, list: NotificationList, background: boolean) => {
+      listDay.current = todayKey()
       setItems(list.items)
       listShownFor.current = mine
       listFailedFor.current = -1
@@ -107,7 +109,7 @@ function ActiveNotificationBell({ fallback, onUnread }: Props) {
       if (!unreadOrder.current.apply(seq)) {
         return
       }
-      const changed = result.data.unreadCount !== unreadNow.current
+      const changed = result.data.unreadCount !== unreadNow.current || listDay.current !== todayKey()
       showUnread(result.data.unreadCount)
       const sameOpening = openCount.current === openedAs
       const listNeedsIt =
@@ -202,6 +204,9 @@ function ActiveNotificationBell({ fallback, onUnread }: Props) {
     await showList(mine, result.data, false)
   }
 
+  const fresh = items?.filter(item => !item.read) ?? []
+  const recent = items?.filter(item => item.read) ?? []
+
   return (
     <div className="bell" ref={boxRef}>
       <button
@@ -217,7 +222,7 @@ function ActiveNotificationBell({ fallback, onUnread }: Props) {
           <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"></path>
           <path d="M10 20.5a2 2 0 0 0 4 0"></path>
         </svg>
-        {totalUnread > 0 && <span className="bell-badge" aria-hidden="true" />}
+        {totalUnread > 0 && <span className="bell-badge" aria-hidden="true">{totalUnread > 99 ? '99+' : totalUnread}</span>}
       </button>
 
       {open && (
@@ -261,22 +266,35 @@ function ActiveNotificationBell({ fallback, onUnread }: Props) {
           {items !== null && left > 0 && (
             <p className="sub small">{tr('아직 못 본 알림이 {0}개 더 있어요. 닫았다가 다시 열면 보여요.', left)}</p>
           )}
-          {items !== null && items.length > 0 && (
-            <ul className="bell-list">
-              {items.map((item) => (
-                <li key={item.id} className={item.read ? undefined : 'unread'}>
-                  <span className="bell-message">
-                    {!item.read && <span className="visually-hidden">{tr('새 알림: ')}</span>}
-                    {trServer(item.message)}
-                  </span>
-                  <span className="bell-time">{shortDateTime(item.createdAt)}</span>
-                </li>
-              ))}
-            </ul>
+          {fresh.length > 0 && <BellList items={fresh} />}
+          {recent.length > 0 && (
+            <>
+              {!fresh.length && !deadlines.length && <p className="sub small">{tr('새 알림이 없어요.')}</p>}
+              <details>
+                <summary>{tr('읽은 알림 {0}개', recent.length)}</summary>
+                <BellList items={recent} />
+              </details>
+            </>
           )}
         </section>
       )}
     </div>
+  )
+}
+
+function BellList({ items }: { items: NotificationItem[] }) {
+  return (
+    <ul className="bell-list">
+      {items.map((item) => (
+        <li key={item.id} className={item.read ? undefined : 'unread'}>
+          <span className="bell-message">
+            {!item.read && <span className="visually-hidden">{tr('새 알림: ')}</span>}
+            {trServer(item.message)}
+          </span>
+          <span className="bell-time">{shortDateTime(item.createdAt)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

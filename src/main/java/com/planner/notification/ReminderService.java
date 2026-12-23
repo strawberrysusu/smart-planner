@@ -102,7 +102,7 @@ public class ReminderService {
     private int collectExtraReminders(LocalDateTime now) {
         int created = 0;
         for (int minutes : Schedule.REMIND_CHOICES) {
-            LocalDateTime until = now.plusMinutes(minutes);
+            LocalDateTime until = minutes == Schedule.MIDNIGHT ? now : now.plusMinutes(minutes);
             long after = 0;
             for (int round = 0; round < MAX_ROUNDS; round++) {
                 var batch = extras.candidates(minutes, after, now.toLocalDate(), now.toLocalTime(),
@@ -114,7 +114,7 @@ public class ReminderService {
                             Schedule current = scheduleRepository.findByIdAndUserIdForUpdate(
                                     item.getScheduleId(), item.getUserId()).orElse(null);
                             if (current == null || Integer.valueOf(minutes).equals(current.getRemindMinutes())
-                                    || current.getStartAt().minusMinutes(minutes).isAfter(now)
+                                    || current.reminderTime(minutes).isAfter(now)
                                     || !extras.findByScheduleIdAndMinutes(current.getId(), minutes)
                                             .map(rule -> !rule.skipped(current)).orElse(false)) {
                                 return null;
@@ -133,13 +133,13 @@ public class ReminderService {
     }
 
     private Notification record(Schedule current, int minutes, LocalDateTime now, boolean extra) {
-        if (!now.isBefore(current.getStartAt()) || notificationRepository
+        if (!current.reminderActive(minutes, now) || notificationRepository
                 .existsByScheduleIdAndOccurrenceDateAndOccurrenceTimeAndLeadMinutes(current.getId(),
                         current.getScheduleDate(), current.getStartTime(), minutes)) {
             return null;
         }
         String message = messageOf(current);
-        if (extra) {
+        if (extra && minutes != Schedule.MIDNIGHT) {
             String lead = minutes == 1440 ? "하루" : minutes == 60 ? "1시간" : minutes + "분";
             message += " (" + lead + " 전 알림)";
         }

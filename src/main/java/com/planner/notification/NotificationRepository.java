@@ -27,9 +27,14 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     String NOT_TRASHED = " not exists (select 1 from schedules s where s.id = n.schedule_id and s.deleted_at is not null) ";
 
-    @Query(value = "select n.* from notifications n where n.user_id = :userId and" + NOT_TRASHED
+    String IN_BELL = NOT_TRASHED + " and (n.occurrence_date is null or n.occurrence_date >= :today) ";
+
+    @Query(value = "select n.* from notifications n where n.user_id = :userId and" + IN_BELL
             + "order by case when n.read_at is null then 0 else 1 end, n.id desc", nativeQuery = true)
-    List<Notification> findForBell(@Param("userId") Long userId, Pageable pageable);
+    List<Notification> findForBell(@Param("userId") Long userId, @Param("today") java.time.LocalDate today, Pageable pageable);
+
+    @Query(value = "select count(*) from notifications n where n.user_id = :userId and n.read_at is null and" + IN_BELL, nativeQuery = true)
+    long unreadForBell(@Param("userId") Long userId, @Param("today") java.time.LocalDate today);
 
     @Query(value = "select count(*) from notifications n where n.user_id = :userId and n.read_at is null and" + NOT_TRASHED, nativeQuery = true)
     long countByUserIdAndReadAtIsNull(@Param("userId") Long userId);

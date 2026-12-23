@@ -108,6 +108,25 @@ class ReminderServiceTests {
     }
 
     @Test
+    void fiveMidnightAlertsExpireFromBellButRemainInHistory() throws Exception {
+        var session = TestAccounts.surveyed(mvc, "midnight5@example.com", "알림", "STUDENT", "SOLO");
+        long user = userIdOf(session);
+        var day = LocalDate.of(2031, 3, 10);
+        for (String time : List.of("00:00", "08:00", "12:00", "16:00", "23:59")) {
+            createSchedule(session, day.toString(), time, "일정 " + time, Schedule.MIDNIGHT);
+        }
+        reminderService.sendDueReminders(day.atStartOfDay().minusMinutes(1));
+        assertThat(notificationsOf(user)).isEmpty();
+        reminderService.sendDueReminders(day.atStartOfDay());
+        reminderService.sendDueReminders(day.atStartOfDay().plusMinutes(1));
+        assertThat(notificationsOf(user)).hasSize(5);
+        assertThat(notificationRepository.unreadForBell(user, day)).isEqualTo(5);
+        assertThat(notificationRepository.unreadForBell(user, day.plusDays(1))).isZero();
+        assertThat(notificationRepository.findForBell(user, day.plusDays(1), PageRequest.of(0, 30))).isEmpty();
+        assertThat(notificationRepository.findHistory(user, Long.MAX_VALUE, PageRequest.of(0, 30))).hasSize(5);
+    }
+
+    @Test
     void remindsOnceAtTheRightMinute() throws Exception {
         MockHttpSession session = TestAccounts.surveyed(mvc, "rem-once@example.com", "알림", "STUDENT", "SOLO");
         long userId = userIdOf(session);

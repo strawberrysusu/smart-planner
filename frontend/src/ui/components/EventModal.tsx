@@ -8,11 +8,11 @@ import { timeToMinutes, minutesToTime, resolveEventCalendarId, safeMeetingUrl } 
 import BatchDates, { type BatchSelection } from '../../BatchDates';
 import { newRequestId } from '../../requestIds';
 import { registerBatch } from '../../batchRegistration';
-import { addDays } from '../../dates';
+import { addDays, todayKey } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
 import { previewRepeat, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
 import { convertSlot, storageZone } from '../utils/calendarTimeZone';
-import { REMIND_CHOICES } from '../../reminders';
+import { MIDNIGHT, REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule } from '../../types';
 import { useSettingsPreferences } from '../../settingsPreferences';
 import { useEditorGuard } from '../../useEditorGuard';
@@ -648,7 +648,7 @@ function EventForm(props: EventModalProps) {
                 className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
               >
                 {REMIND_CHOICES.map((choice) => (
-                  <option key={choice.minutes ?? 'none'} value={choice.minutes ?? ''}>
+                  <option key={choice.minutes ?? 'none'} value={choice.minutes ?? ''} disabled={choice.minutes === MIDNIGHT && date <= todayKey() && remindMinutes !== MIDNIGHT}>
                     {tr(choice.text)}
                   </option>
                 ))}

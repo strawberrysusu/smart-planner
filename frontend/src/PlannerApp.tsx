@@ -833,7 +833,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           </Suspense>
         )}
         notificationSlot={isMobile ? undefined : bell}
-        menuAlert={isMobile && unreadAlerts > 0}
+        menuAlert={isMobile ? unreadAlerts : 0}
       />
 
       <div className="flex-1 flex min-h-0 relative" inert={drawerOpen || featurePanel !== null || searchOpen || settingsOpen}>

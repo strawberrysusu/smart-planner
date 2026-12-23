@@ -31,8 +31,9 @@ interface ExtraReminderRepository extends JpaRepository<ExtraReminder, Long> {
           and (s.remindMinutes is null or s.remindMinutes <> r.minutes)
           and (r.skippedDate is null or r.skippedDate <> s.scheduleDate or r.skippedTime <> s.startTime)
           and s.scheduleDate between :today and :last
-          and (s.scheduleDate > :today or s.startTime > :time)
-          and (s.scheduleDate < :last or s.startTime <= :through)
+          and (r.minutes = com.planner.calendar.Schedule.MIDNIGHT or
+               ((s.scheduleDate > :today or s.startTime > :time)
+                and (s.scheduleDate < :last or s.startTime <= :through)))
           and not exists (select n.id from Notification n where n.scheduleId = s.id
                   and n.occurrenceDate = s.scheduleDate and n.occurrenceTime = s.startTime and n.leadMinutes = r.minutes)
         order by r.id

@@ -91,13 +91,14 @@ public class NotificationController {
     }
 
     private NotificationListResponse listOf(Long userId, int size) {
-        List<Notification> rows = notificationRepository.findForBell(userId, PageRequest.of(0, size + 1));
+        var today = java.time.LocalDate.now(clock);
+        List<Notification> rows = notificationRepository.findForBell(userId, today, PageRequest.of(0, size + 1));
         boolean hasMore = rows.size() > size;
         List<NotificationItem> items = new ArrayList<>();
         for (Notification notification : rows.stream().limit(size).toList()) {
             items.add(NotificationItem.from(notification));
         }
-        return new NotificationListResponse(notificationRepository.countByUserIdAndReadAtIsNull(userId), items,
+        return new NotificationListResponse(notificationRepository.unreadForBell(userId, today), items,
                 hasMore);
     }
 
