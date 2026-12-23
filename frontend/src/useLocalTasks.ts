@@ -163,12 +163,12 @@ export function useLocalTasks({
   }
 
   // 응답을 받지 못한 저장은 서버에 반영됐을 수 있다. 다시 저장할 때 내 변경을 다른 기기의 변경으로 오해하지 않게 한다.
-  const unanswered = useRef(new Map<string, TaskItem>())
+  const unanswered = useRef(new Map<string, { sent: TaskItem; base: TaskItem; editing: boolean }>())
   // 편집 창을 연 뒤 다른 곳에서 바뀌거나 지워져 저장하지 않은 할 일
   const outdated = useRef(new Map<string, 'changed' | 'deleted'>())
 
   const sendTask = async (
-    task: TaskItem, previousListId: string, resend: (arrived: TaskItem) => Promise<TaskItem | null>,
+    task: TaskItem, base: TaskItem, resend: (latest: TaskItem) => Promise<TaskItem | null>,
     success?: string, method: 'PUT' | 'DELETE' = 'PUT', editing = false,
   ): Promise<TaskItem | null> => {
     outdated.current.delete(task.id)
@@ -181,17 +181,22 @@ export function useLocalTasks({
       ? await api<ServerTask>('DELETE', `${path}?revision=${task.revision}`)
       : await api<ServerTask>('PUT', path, toTaskPayload(task))
     if (!result.ok) {
-      if (method === 'PUT' && (result.status === 0 || result.status >= 500)) unanswered.current.set(task.id, task)
+      if (method === 'PUT' && (result.status === 0 || result.status >= 500)) {
+        unanswered.current.set(task.id, { sent: task, base, editing })
+      }
       const board = isStale(result, [409]) ? await api<ServerTaskBoard>('GET', '/api/tasks') : null
       const latest = board?.data?.tasks.find(t => t.id === task.id)
       const mine = unanswered.current.get(task.id)
-      if (latest && mine && latest.revision === (mine.revision ?? 0) + 1 && sameContent(toTaskItem(latest), mine)) {
+      if (latest && mine && latest.revision === (mine.sent.revision ?? 0) + 1 && sameContent(toTaskItem(latest), mine.sent)) {
         const arrived = toTaskItem(latest)
+        // 창에서 보낸 저장을 창에서 다시 할 때는 그 저장을 하기 전 내용에 얹는다. 되돌리거나 버린 변경이 남지 않게 한다.
+        const undo = editing && mine.editing && board?.data?.lists.some(l => l.id === mine.base.listId)
+        const current = undo ? { ...mine.base, revision: arrived.revision } : arrived
         unanswered.current.delete(task.id)
-        ownSaves.current.set(task.id, { from: mine.revision ?? 0, latest: arrived })
+        ownSaves.current.set(task.id, { from: mine.sent.revision ?? 0, latest: current })
         boardVersion.current++
-        setTasks(prev => prev.map(t => t.id === task.id && (t.revision ?? 0) < latest.revision ? arrived : t))
-        return resend(arrived)
+        setTasks(prev => prev.map(t => t.id === task.id && (t.revision ?? 0) < latest.revision ? current : t))
+        return resend(current)
       }
       if (result.status === 404 || (board?.ok && !latest)) outdated.current.set(task.id, 'deleted')
       else if (latest && latest.revision !== task.revision) outdated.current.set(task.id, 'changed')
@@ -236,7 +241,7 @@ export function useLocalTasks({
         from: own && own.latest.revision === task.revision ? own.from : task.revision, latest: next,
       })
       // 다른 목록으로 이미 옮긴 할 일은 출발 목록 삭제 때 화면에서만 빠졌을 수 있다.
-      const movedOut = removedLists.current.has(previousListId)
+      const movedOut = removedLists.current.has(base.listId)
       setTasks(prev => movedOut && !prev.some(t => t.id === task.id)
         ? [...prev, next]
         : prev.map(t => t.id === task.id && t.revision === task.revision ? next : t))
@@ -254,7 +259,7 @@ export function useLocalTasks({
     const send = (base: TaskItem): Promise<TaskItem | null> => {
       const changed = patch(base)
       if (!changed) return Promise.resolve(base)
-      const request = () => sendTask(changed, base.listId, send, success, method, keepAfterFailure)
+      const request = () => sendTask(changed, base, send, success, method, keepAfterFailure)
       const creating = creatingLists.current.get(changed.listId)
       return creating
         ? creating.then(ok => ok && getCurrentUserId() === meId ? request() : null)
@@ -378,9 +383,17 @@ export function useLocalTasks({
       for (const [field, value] of Object.entries(data)) {
         if (JSON.stringify(value) !== JSON.stringify(before[field as keyof TaskItem])) fields.add(field)
       }
+      for (const step of data.subtasks) {
+        if (editingTask.subtasks.find(s => s.id === step.id)?.completed !== step.completed) fields.add('step:' + step.id)
+      }
       const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(([field]) => fields.has(field)))
       const saved = await changeTask(editingTask, base => {
         const next = { ...base, ...edited }
+        // 목록에서 체크한 응답이 늦거나 끊기면 창에는 그 체크가 안 보인다. 창에서 바꾸지 않은 체크는 최신 값을 따른다.
+        next.subtasks = next.subtasks.map(step => {
+          const latest = base.subtasks.find(s => s.id === step.id)
+          return latest && !fields.has('step:' + step.id) ? { ...step, completed: latest.completed } : step
+        })
         // 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
         if (next.archiveReason === 'restored' && 'dueDate' in edited) next.archiveReason = undefined
         return next

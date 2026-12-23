@@ -58,7 +58,8 @@ export function usePlannerDialogs({ openOverlay }: Options) {
   }
 
   function beginEditTask(task: TaskItem) {
-    setEditingTask(task)
+    // 같은 할 일을 다시 열어도 앞 창에서 고치던 칸과 섞이지 않게 창마다 새 객체를 쓴다.
+    setEditingTask({ ...task })
     setModalDefaultListId(task.listId)
     setModalDefaultTaskTitle('')
   }

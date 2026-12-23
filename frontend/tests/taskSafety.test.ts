@@ -12,6 +12,7 @@ Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_EN
 const { createRoot } = await import('react-dom/client')
 const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, watch: null } })
 const { useLocalTasks } = await vite.ssrLoadModule('/src/useLocalTasks.ts')
+const { usePlannerDialogs } = await vite.ssrLoadModule('/src/usePlannerDialogs.ts')
 const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts') as typeof import('../src/api.ts')
 const { initialPlanner } = await vite.ssrLoadModule('/src/plannerStorage.ts') as typeof import('../src/plannerStorage.ts')
 const originalFetch = globalThis.fetch
@@ -71,16 +72,18 @@ async function server(input: unknown, init?: RequestInit) {
 }
 
 let value: any
+let dialogs: any
 let saved: LocalPlanner
 let root: ReturnType<typeof createRoot> | undefined
 type Props = { initial: LocalPlanner; store: PlannerStore; retry: number; editing?: TaskItem; today?: string }
 function Harness({ initial, store, retry, editing, today: day = today }: Props) {
+  const windows = usePlannerDialogs({ openOverlay: () => {} })
   const hook = useLocalTasks({
     meId: 1, initial, store, onlineRetryKey: retry, todayIso: day, language: 'ko',
-    editingTask: editing ?? null, recentLabelIds: undefined, panelOpen: false, showToast: (message: string) => toasts.push(message),
+    editingTask: editing ?? windows.editingTask, recentLabelIds: undefined, panelOpen: false, showToast: (message: string) => toasts.push(message),
     preferences: { walkAdded: false, dailyCapacity: 10, showHolidays: true, isDark: false, hideDDay: false, hideCalendarList: false },
   })
-  useLayoutEffect(() => { value = hook })
+  useLayoutEffect(() => { value = hook; dialogs = windows })
   return null
 }
 const settle = () => act(async () => { for (let i = 0; i < 20; i++) await new Promise(done => setTimeout(done, 1)) })
@@ -502,12 +505,11 @@ test('충돌을 알린 뒤 같은 창에서 지워도 다른 기기에서 바꾼
 })
 
 // 서버에는 저장되고 첫 응답만 잃는다.
-function loseFirstAnswer() {
-  let lost = false
+function loseFirstAnswer(times = 1) {
   globalThis.fetch = async (input, init) => {
     const response = await server(input, init)
-    if (lost || init?.method !== 'PUT') return response
-    lost = true
+    if (times === 0 || init?.method !== 'PUT' || !response.ok) return response
+    times--
     return new Response(null, { status: 503 })
   }
 }
@@ -546,6 +548,102 @@ test('목록에서 바꾼 것의 응답을 잃은 뒤 편집 창에서 저장해
   await edit({ title: '잘못 쓴 제목' }, opened)
   await edit({ notes: '메모' }, opened)
   assert.deepEqual([db.tasks[0].title, db.tasks[0].notes], ['a', '메모'])
+})
+
+// 화면처럼 보이는 할 일로 편집 창을 열고, 그 창에서 바꾼 것만 고쳐 저장한다.
+const openTask = () => run(() => dialogs.beginEditTask(value.shownTasks[0]))
+const saveTask = (change: (opened: TaskItem) => Partial<TaskItem>) =>
+  run(() => value.handleSaveTask({ ...dialogs.editingTask, ...change(dialogs.editingTask) }, 'a'))
+const flip = (steps: TaskItem['subtasks'], id: string) => steps.map(s => s.id === id ? { ...s, completed: !s.completed } : s)
+const steps = (t: ServerTask) => t.subtasks.map(s => s.id + (s.completed ? '✓' : ''))
+
+test('목록에서 체크한 응답이 끊기거나 늦어도 편집 창에서 다른 단계를 체크할 때 풀리지 않는다', async () => {
+  db = { lists: [list], tasks: [twoSteps()] }
+  await open()
+  loseFirstAnswer()
+  await run(() => value.handleToggleSubtask('a', 's1'))
+  await openTask()
+  await saveTask(opened => ({ subtasks: flip(opened.subtasks, 's2') }))
+  assert.deepEqual([steps(db.tasks[0]), steps(value.tasks[0])], [['s1✓', 's2✓'], ['s1✓', 's2✓']])
+
+  globalThis.fetch = server as typeof fetch
+  db = { lists: [list], tasks: [twoSteps()] }
+  await open()
+  held = method => method === 'PUT'
+  await run(() => value.handleToggleSubtask('a', 's1'))
+  await openTask()
+  await release()
+  await saveTask(opened => ({ subtasks: flip(opened.subtasks, 's2') }))
+  assert.deepEqual([steps(db.tasks[0]), steps(value.tasks[0])], [['s1✓', 's2✓'], ['s1✓', 's2✓']])
+
+  // 앞 창에서 같은 단계를 건드렸다가 버렸어도, 그 뒤에 목록에서 누른 체크는 남는다.
+  db = { lists: [list], tasks: [twoSteps()] }
+  await open()
+  await openTask()
+  broken = method => method === 'PUT'
+  await saveTask(opened => ({ subtasks: flip(opened.subtasks, 's1') }))
+  broken = () => false
+  loseFirstAnswer()
+  await run(() => value.handleToggleSubtask('a', 's1'))
+  await openTask()
+  await saveTask(opened => ({ subtasks: flip(opened.subtasks, 's2') }))
+  assert.deepEqual([steps(db.tasks[0]), steps(value.tasks[0])], [['s1✓', 's2✓'], ['s1✓', 's2✓']])
+})
+
+test('응답을 잃은 편집 창에서 다시 바꾸면 마지막에 고른 대로 저장한다', async () => {
+  db = { lists: [list], tasks: [twoSteps()] }
+  await open()
+  loseFirstAnswer()
+  await openTask()
+  const added = { id: 's3', title: '3', completed: false }
+  await saveTask(opened => ({ subtasks: [...flip(opened.subtasks, 's2'), added] }))
+  assert.deepEqual(steps(db.tasks[0]), ['s1', 's2✓', 's3'])
+  await saveTask(opened => ({ subtasks: [opened.subtasks[1], { ...added, completed: true }] }))
+  assert.deepEqual([steps(db.tasks[0]), steps(value.tasks[0])], [['s2', 's3✓'], ['s2', 's3✓']])
+
+  // 목록에서 누른 별표도 창에서 켰다가 끄면 끈 대로 저장한다.
+  globalThis.fetch = server as typeof fetch
+  db = { lists: [list], tasks: [task('a')] }
+  await open()
+  loseFirstAnswer()
+  await run(() => value.handleToggleStar('a'))
+  await openTask()
+  broken = method => method === 'GET'
+  await saveTask(() => ({ starred: true }))
+  broken = () => false
+  await saveTask(() => ({ starred: false, notes: '메모' }))
+  assert.deepEqual([db.tasks[0].starred, db.tasks[0].notes], [false, '메모'])
+})
+
+test('응답을 잃은 편집 창을 닫고 다시 열어 저장하면 버린 변경은 빠지고 보이는 대로 저장한다', async () => {
+  for (const times of [1, 2]) {
+    db = { lists: [list], tasks: [twoSteps(), task('b')] }
+    await open()
+    loseFirstAnswer(times)
+    await openTask()
+    for (let i = 0; i < times; i++) {
+      await saveTask(opened => ({ title: '버린 제목', subtasks: [opened.subtasks[0], { id: 's3', title: '우유', completed: false }] }))
+    }
+    assert.deepEqual([db.tasks[0].title, steps(db.tasks[0])], ['버린 제목', ['s1', 's3']])
+    await run(() => value.handleToggleStar('b'))
+    await openTask()
+    await saveTask(opened => ({ subtasks: [...flip(opened.subtasks, 's1'), { id: 's4', title: '우유', completed: false }] }))
+    assert.deepEqual([db.tasks[0].title, steps(db.tasks[0])], ['a', ['s1✓', 's2', 's4']])
+    assert.deepEqual([value.tasks[0].title, steps(value.tasks[0])], ['a', ['s1✓', 's2', 's4']])
+  }
+})
+
+test('옮긴 저장의 응답을 잃고 닫은 사이 다른 기기에서 예전 목록을 지웠으면 옮겨진 목록에 이어 저장한다', async () => {
+  const home: ServerTaskList = { id: 'home', title: '집', color: 'primary' }
+  db = { lists: [list, home], tasks: [task('a')] }
+  await open()
+  loseFirstAnswer()
+  await openTask()
+  await saveTask(() => ({ listId: 'home' }))
+  db.lists = [home]
+  await openTask()
+  await saveTask(() => ({ notes: '메모' }))
+  assert.deepEqual([db.tasks[0].listId, db.tasks[0].notes, value.tasks[0].listId], ['home', '메모', 'home'])
 })
 
 test('다른 기기에서 새로 만든 목록으로 옮겨진 할 일은 충돌한 뒤 그 목록과 함께 보인다', async () => {
