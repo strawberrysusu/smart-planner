@@ -322,7 +322,7 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
             ) : (
               <p className="sub small">
                 {shelf.length === 0
-                  ? tr('내 이끼풀의 매월 마지막 모습이 여기에 남아요.')
+                  ? tr('매월 마지막 모습이 여기에 남아요.')
                   : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
               </p>
             )}
@@ -407,7 +407,7 @@ export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalenda
             <>
               <p className="sub small">
                 {shelf.length === 0
-                  ? tr('내 이끼풀의 매월 마지막 모습이 여기에 남아요.')
+                  ? tr('매월 마지막 모습이 여기에 남아요.')
                   : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
               </p>
               {shelf.length > 0 && (

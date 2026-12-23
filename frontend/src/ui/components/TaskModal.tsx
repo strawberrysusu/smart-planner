@@ -224,7 +224,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={tr('예: 과제 자료 찾기')}
+                placeholder={tr('예: 주간 스프린트 회의록 정리')}
                 className="flex-1 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
               <button
@@ -328,12 +328,12 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           )}
           <details open={Boolean(initialTask?.subtasks.length)}>
             <summary>{tr('에너지 및 세부 단계')}</summary>
-          <div className="grid grid-cols-1 min-[30rem]:grid-cols-3 gap-2 items-start">
-            <div className="min-[30rem]:col-span-2 flex flex-col gap-1.5">
+          <div className="energy-row grid grid-cols-3 gap-2 items-end">
+            <div className="col-span-2 flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('에너지 유형')}
               </span>
-              <div className="grid grid-cols-[repeat(3,auto)] min-[30rem]:grid-cols-3 gap-1.5">
+              <div className="energy-kinds grid grid-cols-3 gap-1.5">
                 {LAYER_CONFIGS.map((cfg) => {
                   const active = layer === cfg.id;
                   return (
@@ -341,7 +341,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                       key={cfg.id}
                       type="button"
                       onClick={() => handleLayerSelect(cfg.id)}
-                      className={`min-h-9 px-2 py-1.5 rounded border font-label text-label-sm whitespace-nowrap transition-colors ${
+                      className={`px-2 py-1.5 rounded border font-label text-label-sm whitespace-nowrap transition-colors ${
                         active
                           ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft border-light-primary dark:border-dark-primary'
                           : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -376,7 +376,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 }}
                 aria-invalid={spoonError}
                 aria-describedby={spoonError ? 'task-spoons-error' : undefined}
-                className="w-full min-h-9 px-2.5 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums"
+                className="w-full px-2.5 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums"
               />
             </div>
           </div>
@@ -453,7 +453,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                   pendingEnter.current = false;
                   if (!composing.current && !e.nativeEvent.isComposing) handleAddSubtask();
                 }}
-                placeholder={tr('세부 단계 입력 후 Enter')}
+                placeholder={tr('세부 단계를 입력하고 Enter를 누르세요...')}
                 className="flex-1 min-w-0 px-3 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
               />
               <button

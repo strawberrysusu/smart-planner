@@ -135,12 +135,6 @@
 .rw-recovery-limit { margin-top: 12px; }
 .rw-recovery .rw-spin:disabled { cursor: default; }
 @media (max-width: 739px) {
-  /* 고를 활동을 긴 목록 아래가 아니라 룰렛 바로 밑에 둔다. */
-  .rw-recovery-result:has(.rw-recovery-dealer),
-  .rw-recovery-result:has(.rw-recovery-dealer) + .rw-recovery-actions {
-    order: -1;
-    margin: 0 0 16px;
-  }
   .rw-recovery-editor .rw-recovery-options {
     order: 0;
     margin-top: 12px;

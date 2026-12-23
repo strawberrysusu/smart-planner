@@ -31,7 +31,7 @@ export function MonthNavigation({
         onClick={onToday}
         className={`${preview ? 'inline-flex' : 'hidden md:inline-flex'} items-center justify-center px-3 lg:px-gutter-md py-gutter-xs min-h-[36px] rounded-full bg-light-surface-container-lowest dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-md hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.97] whitespace-nowrap shrink-0`}
       >
-        {tr('오늘')}
+        {preview ? tr('오늘') : tr('Today')}
       </button>
 
       <div className={`month-nav-arrows ${preview ? 'flex' : 'hidden md:flex'} items-center gap-0.5 lg:gap-gutter-xs`}>

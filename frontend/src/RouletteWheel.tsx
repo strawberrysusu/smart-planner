@@ -1,11 +1,6 @@
 import type { RecommendItem } from './types'
 import { tr, trPreset } from './i18n'
 
-// 한글 한 글자를 1로 볼 때 가장 긴 낱말의 폭
-function longestWord(text: string) {
-  return Math.max(...text.split(/\s+/).map(word => [...word].reduce((width, char) => width + (char < '\u0250' ? 0.55 : 1), 0)))
-}
-
 function sliceColor(index: number, count: number) {
   const color = index % 10
   return `var(--slice-${index === count - 1 && color === 0 ? 1 : color})`
@@ -53,7 +48,7 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
                 fill={sliceColor(index, count)} stroke="var(--divider)" strokeWidth={count > 18 ? 1.3 : 2.4}
                 className={winner === item.id ? 'rw-winning-slice' : ''} />
             ))}
-            {count > 0 && angle === 0 && <circle className="rw-marker" cx="200" cy="16" r="7" fill="var(--pin)" stroke="white" strokeWidth="2" />}
+            {count > 0 && <circle className="rw-marker" cx="200" cy="16" r="7" fill="var(--pin)" stroke="white" strokeWidth="2" />}
           </svg>
         </div>
         {items.map((item, index) => {
@@ -63,11 +58,9 @@ export default function RouletteWheel({ items, angle, winner, spinning, locked, 
             left: `${50 + 35 * Math.sin(radians)}%`, top: `${50 - 35 * Math.cos(radians)}%`,
             transform: 'translate(-50%, -50%)',
           }
-          const title = trPreset(item.title)
-          const long = longestWord(title)
           return (
-            <div key={item.id} className={dense ? 'rw-ray' : `rw-caption${count > 10 ? ' rw-compact' : ''}${long > 4.2 && long <= 5.2 ? ' rw-tight' : ''}`} style={style}>
-              <span className="rw-label" dir="auto">{title}</span>
+            <div key={item.id} className={dense ? 'rw-ray' : `rw-caption${count > 10 ? ' rw-compact' : ''}`} style={style}>
+              <span className="rw-label" dir="auto">{trPreset(item.title)}</span>
             </div>
           )
         })}

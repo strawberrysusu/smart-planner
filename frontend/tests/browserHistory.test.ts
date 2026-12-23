@@ -189,7 +189,7 @@ test('본인 확인이 만료된 뒤 앞으로 가면 계정 정보를 읽기 �
   await click(find('.settings-menu > .settings-row'))
   await type(find(password), 'test-only')
   await click(find('.settings-reauth button[type=submit]'))
-  assert.equal(find('.feature-shell h1').textContent.trim(), '계정 설정')
+  assert.equal(find('.feature-shell h1').textContent.trim(), '계정 및 달력 설정')
   assert.ok(requests.includes('GET /api/settings'))
   assert.ok(!JSON.stringify(win.history.state).includes('verified'))
   await travel('back')
@@ -201,7 +201,7 @@ test('본인 확인이 만료된 뒤 앞으로 가면 계정 정보를 읽기 �
   assert.ok(!requests.includes('GET /api/settings'))
   await type(find(password), 'new-proof')
   await click(find('.settings-reauth button[type=submit]'))
-  assert.equal(find('.feature-shell h1').textContent.trim(), '계정 설정')
+  assert.equal(find('.feature-shell h1').textContent.trim(), '계정 및 달력 설정')
   assert.ok(requests.includes('GET /api/settings'))
 })
 

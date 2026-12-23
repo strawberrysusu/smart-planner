@@ -65,7 +65,7 @@ function FlagSelect<T extends string>({ id, label, labelId, value, options, onCh
   }
 
   return (
-    <div ref={wrapper} className={`relative w-[13rem] max-w-full shrink-0 ${open ? 'z-40' : 'z-10'}`}>
+    <div ref={wrapper} className={`relative w-[11.5rem] max-w-full shrink-0 ${open ? 'z-40' : 'z-10'}`}>
       <button
         type="button"
         id={id}

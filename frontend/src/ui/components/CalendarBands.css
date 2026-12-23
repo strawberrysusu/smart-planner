@@ -71,10 +71,7 @@
 .month-more { grid-row: 3; line-height: 13px; word-break: keep-all; overflow-wrap: anywhere; min-height: 26px; max-height: 100%; overflow: hidden; }
 .month-member { line-height: 1.15; }
 .month-member:hover, .month-more:hover { text-decoration: underline; }
-@container (width < 105px) {
-  .month-time, .month-more > span { display: none; }
-  .month-more::before { content: attr(data-short); }
-}
+@container (width < 105px) { .month-time { display: none; } }
 @container (width < 80px) { .month-more { font-size: 0.625rem; padding-inline: 1px; } }
 .month-single > button { font-size: 12px; line-height: 1.2; }
 @media (width < 48rem) {
@@ -85,13 +82,6 @@
   .month-week { --month-lanes: 1; --month-slot: 28px; --month-meter: 28px; --month-row: 116px; min-height: var(--month-row); }
   .month-more { text-align: center; font-size: 11px; padding-inline: 1px; }
   .month-member { padding-inline: 1px; }
-}
-/* 여섯 주가 모두 필요한 달은 줄을 낮춰 마지막 주까지 한 화면에 담는다. */
-@media (width >= 48rem) and (height < 1060px) {
-  :root:not([data-text-size='xlarge']) .month-week[data-six-weeks] { --month-heading: 28px; --month-slot: 20px; --month-meter: 14px; min-height: 116px; }
-  [data-six-weeks] .month-more { min-height: 14px; }
-  [data-six-weeks] .month-more > span { display: none; }
-  [data-six-weeks] .month-more::before { content: attr(data-short); }
 }
 .month-week .calendar-band.is-all-day .calendar-band-caption::before {
   content: var(--all-day);
@@ -104,14 +94,13 @@
 @media (width >= 48rem) {
   :root[data-text-size='xlarge'] .month-week:not(.lp-preview-month *) { --month-slot: 30px; min-height: 186px; }
 }
+@container (width < 105px) {
+  :root[data-text-size='xlarge'] .month-more > span { display: none; }
+  :root[data-text-size='xlarge'] .month-more::before { content: attr(data-short); }
+}
 @media (width < 48rem) {
   :root[data-text-size='xlarge'] .month-week { --month-row: 128px; }
 }
-
-/* 공휴일 이름은 두 글자도 못 보여 주면 둘째 줄로 밀려 숨는다. 빨간 날짜는 그대로 남는다. */
-.month-holiday { display: flex; flex-wrap: wrap; height: 1.5em; line-height: 1.5; overflow: hidden; }
-.month-holiday::before { content: ''; height: 100%; }
-.month-holiday > span { flex: 1 0 var(--two-letters); min-width: 0; }
 
 .month-lunar:not(.kr-red-date, .kr-blue-date), .month-load { color: var(--text-sub); }
 .month-week-number { margin-inline-end: 2px; font-size: 9px; line-height: 1; color: var(--text-sub); }

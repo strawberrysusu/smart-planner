@@ -336,6 +336,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                     </span>
                     <span>{tr(VIEW_LABELS[mode].label)}</span>
                   </span>
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {VIEW_LABELS[mode].shortcut}
+                  </span>
                 </button>
               );
             })}
@@ -478,6 +481,9 @@ export const TopBar: React.FC<TopBarProps> = ({
                     </span>
                     <span>{tr(VIEW_LABELS[mode].label)}</span>
                   </span>
+                  <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                    {VIEW_LABELS[mode].shortcut}
+                  </span>
                 </button>
               );
             })}
@@ -512,7 +518,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               calendar_month
             </span>
-            <span className="hidden min-[90rem]:inline">{tr('캘린더')}</span>
+            <span className="nav-name hidden xl:inline">{tr('캘린더')}</span>
           </button>
 
           <button
@@ -530,7 +536,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               task_alt
             </span>
-            <span className="hidden min-[90rem]:inline">{tr('할 일')}</span>
+            <span className="nav-name hidden xl:inline">{tr('할 일')}</span>
           </button>
         </div>
       </div>

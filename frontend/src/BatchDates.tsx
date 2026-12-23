@@ -5,7 +5,6 @@ import { useSettingsPreferences } from './settingsPreferences'
 import { weekColumnWeekday, weekdayOrder } from './weekStart'
 import type { Label } from './types'
 import './BatchDates.css'
-import { formatMonthDay } from './ui/utils/calendarUtils'
 import { tr, trPreset, weekdayLabels } from './i18n'
 
 export type { BatchSelection } from './batchRegistration'
@@ -86,11 +85,11 @@ function Picker({ labels, value, onChange }: Pick<Props, 'labels' | 'value' | 'o
           </button>
         ) : <span key={cell.key} />)}
       </div>
-      <strong role="status">{tr('날짜 {0}개 선택', chosen.size)}</strong>
+      <strong role="status">{tr('{0}일 선택', chosen.size)}</strong>
       <div className="batch-list">
         {dates.map(date => (
           <button key={date} type="button" disabled={chosen.size === 1} onClick={() => toggle(date)}
-            aria-label={tr('{0} 선택 해제', date)}>{date.slice(0, 4) === today.slice(0, 4) ? formatMonthDay(date) : tr('{0}년 {1}', date.slice(0, 4), formatMonthDay(date))}{chosen.size > 1 && ' ×'}</button>
+            aria-label={tr('{0} 선택 해제', date)}>{date.slice(2).replaceAll('-', '.')}{chosen.size > 1 && ' ×'}</button>
         ))}
       </div>
     </div>

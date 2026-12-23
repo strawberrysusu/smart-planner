@@ -58,7 +58,7 @@ test('월간 기간 4건과 단일 1건이 겹치면 숨긴 두 건은 해당 �
   await render(month.MonthView, {...props, events: [...events, single], onSelectEvent: noop,
     onOpenScheduleForDate: (iso: string) => { opened = iso }})
   assert.equal(doc.querySelectorAll('.calendar-band').length, 3)
-  const more = [...doc.querySelectorAll('button')].find(el => el.textContent === '+2개 더 있어요')
+  const more = [...doc.querySelectorAll('button')].find(el => el.textContent === '+2개의 일정이 있습니다')
   assert.ok(more)
   await act(async () => more.click())
   assert.equal(opened, props.selectedDate)
@@ -260,7 +260,7 @@ test('개인 월간 8건: PC 3건과 +5, 모바일 1건과 +7, 복원 날짜와 
   const cell = doc.querySelector(`[data-restore-date="${props.selectedDate}"]`)!
   assert.equal(cell.querySelectorAll('.month-single').length, 3)
   assert.ok(cell.textContent.includes('종일'))
-  assert.equal(cell.querySelector('.month-more')?.textContent, '+5개 더 있어요')
+  assert.equal(cell.querySelector('.month-more')?.textContent, '+5개의 일정이 있습니다')
   const width = win.innerWidth
   try {
     await act(async () => win.happyDOM.setInnerWidth(390))

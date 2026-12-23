@@ -132,11 +132,11 @@ function Editor({id, onChanged, onNotice}: {id: number; onChanged: () => void; o
           {customDates.length > 0 && <div className="tools-chips">{customDates.map(day =>
             <button key={day} type="button" className="tools-chip" aria-label={tr('날짜 제거: {0}', day)}
               onClick={()=>setCustomDates(prev=>prev.filter(value=>value!==day))}>{day} ×</button>)}</div>}
-          <p className="tools-hint">{tr('최대 100회, 시작일 다음 날부터 365일 이내에서 선택할 수 있어요.')}</p>
+          <p className="tools-hint">{tr('최대 100회, 시작일 포함 366일 이내에서 선택할 수 있어요.')}</p>
         </fieldset>}
         {preview?.error && <p className="tools-hint">{preview.error}</p>}
         {preview && !preview.error && <p className="tools-hint">{tr('첫 일정 포함 총 {0}회', preview.count)}</p>}
-        <p className="tools-hint">{tr('원본을 포함해 최대 100회, 시작일 다음 날부터 365일 이내까지 만들 수 있어요. 원본은 그대로 두고, 매월 반복에서 해당 날짜가 없는 달은 건너뛰어요.')}</p>
+        <p className="tools-hint">{tr('원본 포함 최대 100회, 366일 이내입니다. 원본은 그대로 두며 매월 해당 날짜가 없는 달은 건너뜁니다.')}</p>
         <p className="tools-hint">{tr('기간·기본 알림·추가 알림·부재중 표시·공개 범위·상세 정보와 색상을 복사합니다. 참석자 초대는 각 회차에서 따로 설정하세요.')}</p>
         <div className="tools-actions"><button type="button" className="tools-primary" disabled={busy || !preview || Boolean(preview.error)} onClick={()=>void send('CREATE')}>{tr('반복 적용')}</button></div>
       </fieldset> : <fieldset disabled={busy} className="tools-group">

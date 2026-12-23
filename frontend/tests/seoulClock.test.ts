@@ -244,7 +244,6 @@ test('회복 미션은 두 와일드카드를 유지하고 딜러의 선택에�
   await tick()
   const options = doc.querySelectorAll<HTMLElement>('button[aria-pressed]')
   assert.equal(options.length, 2)
-  assert.match(doc.querySelector('.rw-headline')!.textContent, /당첨 딜러의 선택/)
   assert.notEqual(options[0].textContent, options[1].textContent)
   assert.doesNotMatch(doc.body.textContent, /할 일 추가/)
   await act(async () => options[1].click())

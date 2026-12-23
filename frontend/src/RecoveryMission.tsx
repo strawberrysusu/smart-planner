@@ -126,8 +126,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
   const titleFor = (activity: WheelEntry) =>
     activity.title + ' · ' + tr('{0}분', activity.minutes ?? CUSTOM_RECOVERY_MINUTES)
   const title = item ? titleFor(item) : ''
-  const headline = item ? title : choices.length ? dealerEntry.title : ''
-  const resultClass = !headline ? 'rw-result' : headline.length > 10 ? 'rw-result rw-picked rw-long' : 'rw-result rw-picked'
+  const resultClass = !item ? 'rw-result' : title.length > 10 ? 'rw-result rw-picked rw-long' : 'rw-result rw-picked'
   const sectors = wheelOrder.map((key, slot) => {
     const color = entryByKey.get(key)?.wildcard ? 'var(--wild)' : slot % 2 ? 'var(--surface)' : 'var(--soft)'
     return `${color} ${step * slot}deg ${step * (slot + 1)}deg`
@@ -260,7 +259,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
         <div className="rw-headline">
           <p className={resultClass} role="status" aria-atomic="true">
             {busy === 'spin' ? tr('고르는 중...')
-              : headline ? <><span className="rw-badge">{tr('당첨')}</span> <strong>{headline}</strong></> : tr('오늘 어떻게 쉬지?')}
+              : item ? <><span className="rw-badge">{tr('당첨')}</span> <strong>{title}</strong></> : ''}
           </p>
         </div>
         <div className="rw-orbit">

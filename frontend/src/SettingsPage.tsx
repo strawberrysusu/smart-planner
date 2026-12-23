@@ -507,7 +507,7 @@ function PasswordForm({ onSaved }: { onSaved: () => void }) {
     <form className="panel" onSubmit={submit} noValidate>
       <h2>{tr('비밀번호')}</h2>
       <label>
-        {tr('현재 비밀번호')}
+        {tr('지금 비밀번호')}
         <input
           type="password"
           value={current}
