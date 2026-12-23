@@ -73,6 +73,9 @@ class MySqlMigrationTests {
                         String.class);
                 assertThat(history).startsWith(existingSchema ? "1:BASELINE" : "1:SQL", "2:SQL", "3:SQL", "4:SQL");
                 assertThat(context.getBean(SchemaCheck.class).findMissing(context.getBean(DataSource.class))).isEmpty();
+                // 이끼풀 경제의 업적·출석 기록(금액 0)도 저장할 수 있어야 일정 추가가 실패하지 않는다.
+                new JdbcTemplate(database).update("insert into spoon_entries (user_id, kind, amount, requested_amount, source_key, month_key, week_start, created_at) values (1, ?, 0, 0, ?, ?, ?, now())",
+                        "EVENT", "first:EVENT", "2026-12", java.sql.Date.valueOf("2026-12-21"));
             }
         }
     }
