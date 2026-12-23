@@ -176,10 +176,15 @@ const fill = (box: HTMLInputElement, value: string) => act(async () => {
   box.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
 })
 
-test('달력에서 연 새 할 일은 고른 날짜를 마감일로 저장한다', async t => {
-  const { deadlines, save } = await mount(t, { anchorDate: '2026-12-14' })
-  await save()
-  assert.deepEqual(deadlines, [{ dueDate: '2026-12-14', dueTime: undefined }])
+test('달력에서 연 새 할 일도 마감일 없이 시작하고, 마감일을 켜면 고른 날짜가 들어간다', async t => {
+  const first = await mount(t, { anchorDate: '2026-12-14' })
+  await first.save()
+  assert.deepEqual(first.deadlines, [{ dueDate: undefined, dueTime: undefined }])
+  const second = await mount(t, { anchorDate: '2026-12-14' })
+  const turnOn = [...second.host.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes('마감일 없음'))!
+  await act(async () => { turnOn.click() })
+  await second.save()
+  assert.deepEqual(second.deadlines, [{ dueDate: '2026-12-14', dueTime: undefined }])
 })
 
 test('추가를 누르지 않은 세부 단계도 저장할 때 함께 들어간다', async t => {
