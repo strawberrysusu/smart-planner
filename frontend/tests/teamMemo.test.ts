@@ -66,3 +66,58 @@ test('고치지 않은 팀 메모는 팀에서 빠지면 지우고, 로그인이
   assert.equal(box().value, '')
   assert.equal(memo.phase, 'denied')
 })
+
+for (const [name, reload] of [['다시 연결될 때', false], ['팀 정보를 다시 읽을 때', true]] as const) {
+  test(`${name} 팀 조회가 실패해도 쓰던 팀 메모를 잃지 않는다`, async () => {
+    const { useCalendarData } = await server.ssrLoadModule('/src/useCalendarData.ts')
+    let reachable = true
+    let team: { id: number } | null | undefined
+    globalThis.fetch = async input => {
+      const path = new URL(String(input), win.location.href).pathname
+      if (path === '/api/teams/me') return reachable ? Response.json({ team: { id: 7, name: '팀' } }) : new Response(null, { status: 503 })
+      if (path === '/api/teams/7/memo') return Response.json({ text: '회의실 3층', revision: 2 })
+      return new Response(null, { status: 503 })
+    }
+    const noop = () => {}
+    function Planner({ online, team: teamReloadKey }: { online: number; team: number }) {
+      const data = useCalendarData({ scope: 'team', month: '2026-12', gridDates: null, timeZone: 'Asia/Seoul', teamReloadKey, reloadTeam: noop, onlineRetryKey: online, showToast: noop })
+      const teamMemo = useTeamMemo(1, data.team?.id, true)
+      useEffect(() => { memo = teamMemo; team = data.team })
+      return createElement('p', null, teamMemo.text)
+    }
+    root = createRoot(doc.body.appendChild(doc.createElement('div')))
+    const show = (online: number, teamKey: number) => act(async () => {
+      root.render(createElement(Planner, { online, team: teamKey }))
+      await new Promise(done => setTimeout(done, 20))
+    })
+    await show(0, 0)
+    const draft = '회의실 3층\n준비물: 노트북'
+    await act(async () => memo.edit(draft))
+    reachable = false
+    await (reload ? show(0, 1) : show(1, 0))
+    // 팀 구성이 바뀌었을 수 있을 때는 전처럼 팀 화면을 비우고, 연결만 끊겼을 때는 그대로 둔다.
+    assert.equal(team?.id ?? null, reload ? null : 7)
+    assert.equal(doc.querySelector('p')!.textContent, reload ? '' : draft)
+    reachable = true
+    await show(reload ? 0 : 2, reload ? 2 : 0)
+    assert.equal(team?.id, 7)
+    assert.equal(doc.querySelector('p')!.textContent, draft)
+  })
+}
+
+test('다른 계정으로 바뀌었다 돌아와도 앞 계정에서 쓰던 팀 메모를 되살리지 않는다', async () => {
+  globalThis.fetch = async () => Response.json({ text: '회의실 3층', revision: 2 })
+  function Member({ user }: { user: number }) {
+    const teamMemo = useTeamMemo(user, 7, true)
+    useEffect(() => { memo = teamMemo })
+    return createElement('p', null, teamMemo.text)
+  }
+  root = createRoot(doc.body.appendChild(doc.createElement('div')))
+  const show = (user: number) => act(async () => root.render(createElement(Member, { user })))
+  await show(1)
+  await act(async () => memo.edit('나만 보던 초안'))
+  assert.equal(doc.querySelector('p')!.textContent, '나만 보던 초안')
+  await show(2)
+  await show(1)
+  assert.equal(doc.querySelector('p')!.textContent, '회의실 3층')
+})

@@ -4,14 +4,20 @@ import { tr } from './i18n'
 
 type Memo = { text: string; revision: number }
 type Phase = 'loading' | 'ready' | 'saving' | 'saved' | 'failed' | 'conflict' | 'left' | 'denied'
-type State = { key: string; base?: Memo; draft: string; phase: Phase }
+type State = { key: string; base?: Memo; draft: string; phase: Phase; unsaved?: State }
 
 export function useTeamMemo(userId: number, teamId: number | undefined, visible: boolean) {
   const key = userId + '/' + teamId
   const [state, setState] = useState<State>({ key, draft: '', phase: 'loading' })
   const version = useRef(0)
   const pending = useRef<'read' | 'write' | null>(null)
-  if (state.key !== key) setState({ key, draft: '', phase: 'loading' })
+  if (state.key !== key) {
+    // 팀 정보를 잠깐 못 읽어 팀이 비었다가 같은 팀으로 돌아오면 쓰던 글을 되살린다.
+    // 계정이 바뀌면 남기지 않는다.
+    const unsaved = !state.key.startsWith(userId + '/') ? undefined
+      : state.base && state.draft !== state.base.text ? { ...state, unsaved: undefined } : state.unsaved
+    setState(unsaved?.key === key ? { ...unsaved, phase: 'ready' } : { key, draft: '', phase: 'loading', unsaved })
+  }
   const current = state.key === key ? state : undefined
   const dirty = !!current?.base && current.draft !== current.base.text
   const phase = current?.phase ?? 'loading'

@@ -168,7 +168,8 @@ export function useLocalTasks({
   const outdated = useRef(new Map<string, 'changed' | 'deleted'>())
 
   const sendTask = async (
-    task: TaskItem, previousListId: string, success?: string, method: 'PUT' | 'DELETE' = 'PUT', editing = false,
+    task: TaskItem, previousListId: string, resend: (arrived: TaskItem) => Promise<TaskItem | null>,
+    success?: string, method: 'PUT' | 'DELETE' = 'PUT', editing = false,
   ): Promise<TaskItem | null> => {
     outdated.current.delete(task.id)
     if (task.revision === undefined) {
@@ -190,7 +191,7 @@ export function useLocalTasks({
         ownSaves.current.set(task.id, { from: mine.revision ?? 0, latest: arrived })
         boardVersion.current++
         setTasks(prev => prev.map(t => t.id === task.id && (t.revision ?? 0) < latest.revision ? arrived : t))
-        return sendTask({ ...task, revision: latest.revision }, previousListId, success, method, editing)
+        return resend(arrived)
       }
       if (result.status === 404 || (board?.ok && !latest)) outdated.current.set(task.id, 'deleted')
       else if (latest && latest.revision !== task.revision) outdated.current.set(task.id, 'changed')
@@ -200,7 +201,16 @@ export function useLocalTasks({
         boardVersion.current++
         setTasks(prev => prev.filter(t => t.id !== task.id))
       } else if (board?.ok && board.data) {
+        const { lists } = board.data
         boardVersion.current++
+        // 다른 기기에서 만든 목록으로 옮겨진 할 일이 화면에서 사라지지 않게 목록도 함께 맞춘다.
+        setTaskLists(prev => [
+          ...prev.map(list => {
+            const fresh = lists.find(l => l.id === list.id)
+            return fresh ? toTaskList(fresh) : list
+          }),
+          ...lists.filter(l => !removedLists.current.has(l.id) && !prev.some(list => list.id === l.id)).map(toTaskList),
+        ])
         setTasks(prev => prev.flatMap(t => {
           if (t.id !== task.id) return [t]
           if (!latest) return []
@@ -241,13 +251,14 @@ export function useLocalTasks({
     task: TaskItem, patch: (base: TaskItem) => TaskItem | null, success?: string,
     method: 'PUT' | 'DELETE' = 'PUT', keepAfterFailure = false,
   ) => {
-    const send = (base: TaskItem) => {
+    const send = (base: TaskItem): Promise<TaskItem | null> => {
       const changed = patch(base)
       if (!changed) return Promise.resolve(base)
+      const request = () => sendTask(changed, base.listId, send, success, method, keepAfterFailure)
       const creating = creatingLists.current.get(changed.listId)
       return creating
-        ? creating.then(ok => ok && getCurrentUserId() === meId ? sendTask(changed, base.listId, success, method, keepAfterFailure) : null)
-        : sendTask(changed, base.listId, success, method, keepAfterFailure)
+        ? creating.then(ok => ok && getCurrentUserId() === meId ? request() : null)
+        : request()
     }
     const earlier = taskQueue.current.get(task.id)
     const next = earlier
@@ -354,14 +365,20 @@ export function useLocalTasks({
     })
   }
 
+  // 실패로 보인 저장도 서버에는 반영됐을 수 있어, 한 번 보낸 칸은 원래 값으로 되돌려도 다시 보낸다.
+  const sentFields = useRef<{ task: TaskItem | null; fields: Set<string> }>({ task: null, fields: new Set() })
   // 다른 기기에서 먼저 바꾼 할 일은 덮어쓰지 않는다. 공유 목록으로 옮겨졌다면 새 제목이 팀에 보일 수도 있다.
   const handleSaveTask = async (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string): Promise<boolean | string> => {
     if (existingId) {
       if (editingTask?.id !== existingId) return false
       // 창을 연 뒤 바뀐 별표·완료 상태를 되돌리지 않도록 수정한 필드만 합친다.
       const before: Partial<TaskItem> = editingTask
-      const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(
-        ([field, value]) => JSON.stringify(value) !== JSON.stringify(before[field as keyof TaskItem])))
+      if (sentFields.current.task !== editingTask) sentFields.current = { task: editingTask, fields: new Set() }
+      const { fields } = sentFields.current
+      for (const [field, value] of Object.entries(data)) {
+        if (JSON.stringify(value) !== JSON.stringify(before[field as keyof TaskItem])) fields.add(field)
+      }
+      const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(([field]) => fields.has(field)))
       const saved = await changeTask(editingTask, base => {
         const next = { ...base, ...edited }
         // 마감일을 새로 정하면 다시 자동 보관 대상이 된다.

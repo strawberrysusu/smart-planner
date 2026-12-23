@@ -179,15 +179,20 @@ export function useCalendarData({
     return () => { active = false }
   }, [scope, team, edges, edgeKey, reloadKey, onlineRetryKey, showToast])
 
+  const teamRetryKey = useRef(onlineRetryKey)
   useEffect(() => {
     let cancelled = false
+    const reconnected = teamRetryKey.current !== onlineRetryKey
+    teamRetryKey.current = onlineRetryKey
     async function load() {
       const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
       if (cancelled) return
       if (result.ok && result.data !== null) {
         setTeam(result.data.team)
       } else {
-        setTeam(null)
+        // 다시 연결된 직후의 통신 실패는 팀이 없다는 뜻이 아니다. 비우면 쓰던 팀 메모까지 사라진다.
+        const unreachable = result.status === 0 || result.status >= 500
+        setTeam(prev => reconnected && unreachable && prev ? prev : null)
       }
     }
     void load()
