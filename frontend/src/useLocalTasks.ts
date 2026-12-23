@@ -387,12 +387,14 @@ export function useLocalTasks({
         if (editingTask.subtasks.find(s => s.id === step.id)?.completed !== step.completed) fields.add('step:' + step.id)
       }
       const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(([field]) => fields.has(field)))
-      const saved = await changeTask(editingTask, base => {
+      // 창에는 번역된 예시 문구가 보인다. 고치지 않은 글까지 번역문으로 저장하지 않게 저장된 원문에서 시작한다.
+      const stored = tasks.find(t => t.id === existingId && t.revision === editingTask.revision) ?? editingTask
+      const saved = await changeTask(stored, base => {
         const next = { ...base, ...edited }
         // 목록에서 체크한 응답이 늦거나 끊기면 창에는 그 체크가 안 보인다. 창에서 바꾸지 않은 체크는 최신 값을 따른다.
         next.subtasks = next.subtasks.map(step => {
           const latest = base.subtasks.find(s => s.id === step.id)
-          return latest && !fields.has('step:' + step.id) ? { ...step, completed: latest.completed } : step
+          return latest ? { ...latest, completed: fields.has('step:' + step.id) ? step.completed : latest.completed } : step
         })
         // 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
         if (next.archiveReason === 'restored' && 'dueDate' in edited) next.archiveReason = undefined

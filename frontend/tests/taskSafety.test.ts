@@ -14,6 +14,8 @@ const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery
 const { useLocalTasks } = await vite.ssrLoadModule('/src/useLocalTasks.ts')
 const { usePlannerDialogs } = await vite.ssrLoadModule('/src/usePlannerDialogs.ts')
 const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts') as typeof import('../src/api.ts')
+const { loadLanguage } = await vite.ssrLoadModule('/src/languagePacks.ts') as typeof import('../src/languagePacks.ts')
+const { updatePreference } = await vite.ssrLoadModule('/src/settingsPreferences.ts') as typeof import('../src/settingsPreferences.ts')
 const { initialPlanner } = await vite.ssrLoadModule('/src/plannerStorage.ts') as typeof import('../src/plannerStorage.ts')
 const originalFetch = globalThis.fetch
 
@@ -630,6 +632,32 @@ test('응답을 잃은 편집 창을 닫고 다시 열어 저장하면 버린 �
     await saveTask(opened => ({ subtasks: [...flip(opened.subtasks, 's1'), { id: 's4', title: '우유', completed: false }] }))
     assert.deepEqual([db.tasks[0].title, steps(db.tasks[0])], ['a', ['s1✓', 's2', 's4']])
     assert.deepEqual([value.tasks[0].title, steps(value.tasks[0])], ['a', ['s1✓', 's2', 's4']])
+  }
+})
+
+test('다른 언어 화면에서 예시 할 일을 고쳐도 고치지 않은 글은 원래 한국어로 저장한다', async t => {
+  t.after(() => updatePreference('language', 'ko'))
+  const sample = initialPlanner().tasks.find(item => item.notes && item.subtasks.length > 1)!
+  const texts = (item: TaskItem | ServerTask) => [item.title, item.notes, ...item.subtasks.map(s => s.title)]
+  for (const language of ['ja', 'en'] as const) {
+    await loadLanguage(language)
+    updatePreference('language', language)
+    db = { lists: [list], tasks: [task('a', { title: sample.title, notes: sample.notes, subtasks: structuredClone(sample.subtasks) })] }
+    await open()
+    await openTask()
+    assert.ok(texts(dialogs.editingTask).every((text, i) => text !== texts(sample)[i]), language + ' 창에는 번역문이 보인다')
+    const [first] = sample.subtasks
+    await saveTask(opened => ({ subtasks: flip(opened.subtasks, first.id) }))
+    assert.deepEqual(texts(db.tasks[0]), texts(sample))
+    assert.equal(db.tasks[0].subtasks[0].completed, !first.completed)
+
+    // 응답을 잃어 다시 저장할 때도 같고, 직접 고친 글은 고친 대로 저장한다.
+    loseFirstAnswer()
+    await openTask()
+    await saveTask(() => ({ title: 'New title' }))
+    await saveTask(() => ({ title: 'New title', starred: true }))
+    assert.deepEqual([texts(db.tasks[0]), db.tasks[0].starred], [['New title', ...texts(sample).slice(1)], true])
+    globalThis.fetch = server as typeof fetch
   }
 })
 
