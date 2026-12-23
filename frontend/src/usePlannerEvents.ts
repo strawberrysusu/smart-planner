@@ -159,7 +159,7 @@ export function usePlannerEvents({
     const payload = {
       date: data.date, endDate: data.endDate ?? data.date,
       startTime: data.startTime, endTime: data.endTime || null, allDay: Boolean(data.isAllDay),
-      title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
+      title: data.title, important: data.important, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
       memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
       meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
       ...(!series && !repeat && { occurrenceLabel }),

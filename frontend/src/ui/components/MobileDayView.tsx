@@ -140,7 +140,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   onClick={() => onSelectEvent(ev, selectedDate)}
                   className={`px-2 py-0.5 rounded-sm font-label text-[12px] truncate ${colorClasses.chip}`}
                 >
-                  {ev.title}
+                  {ev.important && '★ '}{ev.title}
                 </button>
               );
             })}
@@ -236,7 +236,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 >
                   {columns > 1 ? (
                     <>
-                      <span className="sticky top-0 text-[0.75rem] font-medium leading-tight truncate">{ev.title}</span>
+                      <span className="sticky top-0 text-[0.75rem] font-medium leading-tight truncate">{ev.important && '★ '}{ev.title}</span>
                       {heightPx >= (largestText ? 72 : 50) && <span className="font-mono text-[0.75rem] font-medium truncate">{formatSliceTime(slice)}</span>}
                     </>
                   ) : isMicro ? (
@@ -245,7 +245,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="material-symbols-outlined text-[14px] shrink-0 opacity-85" aria-hidden="true">
                           {ev.icon}
                         </span>
-                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.important && '★ '}{ev.title}</span>
                       </div>
                       <span className="font-mono text-[0.75rem] font-medium leading-[1.2] tabular-nums shrink-0 opacity-90 whitespace-nowrap">
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
@@ -257,7 +257,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="material-symbols-outlined text-[15px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>
-                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.important && '★ '}{ev.title}</span>
                       </div>
                       <span className={`${largestText ? 'max-md:hidden ' : ''}font-mono text-mono-sm font-medium leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap`}>
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
@@ -266,7 +266,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   ) : (
                     <>
                       <div className="sticky top-1 flex items-center justify-between gap-2 min-w-0">
-                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium break-keep truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium break-keep truncate">{ev.important && '★ '}{ev.title}</span>
                         <span className="material-symbols-outlined text-[16px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>

@@ -34,7 +34,8 @@ public class Schedule {
 
     public static final int REQUEST_ID_MAX = 64;
 
-    public static final List<Integer> REMIND_CHOICES = List.of(5, 10, 30, 60, 1440);
+    public static final int MIDNIGHT = -1;
+    public static final List<Integer> REMIND_CHOICES = List.of(5, 10, 30, 60, 1440, MIDNIGHT);
 
     public static final int MAX_PER_DAY = 50;
     public static final int MAX_PER_USER = 5000;
@@ -90,6 +91,9 @@ public class Schedule {
     private String meetingUrl;
     @Column(length = 10)
     private String eventColor;
+    private Boolean important;
+
+    public boolean isImportant() { return Boolean.TRUE.equals(important); }
 
     // 보상은 만들 때(라벨을 바꾸면 그때) 고정한다. 나중에 라벨의 보상을 바꿔도 그대로다.
     private Integer spoonReward;
@@ -144,7 +148,11 @@ public class Schedule {
         occurrenceLabelColor = label == null ? null : label.customColor();
     }
 
-    public record Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor) {
+    public record Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor, Boolean important) {
+        public Details(String memo, Boolean memoShared, String address, String meetingUrl, String eventColor) {
+            this(memo, memoShared, address, meetingUrl, eventColor, null);
+        }
+
         public Details {
             memo = bounded(memo, 2000, "메모");
             address = bounded(address, 300, "주소");
@@ -182,6 +190,7 @@ public class Schedule {
         if (patch.memoShared() != null) memoShared = patch.memoShared();
         if (patch.address() != null) address = emptyToNull(patch.address());
         if (patch.meetingUrl() != null) meetingUrl = emptyToNull(patch.meetingUrl());
+        if (patch.important() != null) important = patch.important();
         if (patch.eventColor() != null) eventColor = emptyToNull(patch.eventColor());
         if (memo == null) memoShared = false;
     }
@@ -241,7 +250,16 @@ public class Schedule {
     }
 
     public static LocalDateTime remindAtOf(LocalDate date, LocalTime start, Integer minutes) {
-        return minutes == null ? null : LocalDateTime.of(date, start).minusMinutes(minutes);
+        if (minutes == null) return null;
+        return minutes == MIDNIGHT ? date.atStartOfDay() : LocalDateTime.of(date, start).minusMinutes(minutes);
+    }
+
+    public LocalDateTime reminderTime(int minutes) {
+        return remindAtOf(scheduleDate, startTime, minutes);
+    }
+
+    public boolean reminderActive(int minutes, LocalDateTime now) {
+        return minutes == MIDNIGHT ? scheduleDate.equals(now.toLocalDate()) : now.isBefore(getStartAt());
     }
 
     public boolean wouldRearm(LocalDate date, LocalTime start, Integer minutes) {

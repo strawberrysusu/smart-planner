@@ -28,7 +28,7 @@ interface TopBarProps {
   menuButton: React.Ref<HTMLButtonElement>;
   onToggleMenu: () => void;
   menuLabel: string;
-  menuAlert?: boolean;
+  menuAlert?: number;
   menuExpanded: boolean;
   menuControls: string;
   onOpenSearch: () => void;
@@ -67,7 +67,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   menuButton,
   onToggleMenu,
   menuLabel,
-  menuAlert = false,
+  menuAlert = 0,
   menuExpanded,
   menuControls,
   onOpenSearch,
@@ -550,7 +550,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           ref={menuButton}
           onClick={onToggleMenu}
-          aria-label={menuLabel}
+          aria-label={menuAlert > 0 ? menuLabel + ', ' + tr('알림, 안 읽은 알림 {0}개', menuAlert) : menuLabel}
           title={menuLabel}
           aria-expanded={menuExpanded}
           aria-controls={menuControls}
@@ -559,7 +559,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
             menu
           </span>
-          {menuAlert && <span className="bell-badge" aria-hidden="true" />}
+          {menuAlert > 0 && <span className="bell-badge" aria-hidden="true">{menuAlert > 99 ? '99+' : menuAlert}</span>}
         </button>
 
         <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm min-w-0 md:shrink-0">

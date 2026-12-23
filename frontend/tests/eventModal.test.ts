@@ -635,3 +635,36 @@ test('종일로 바꾼 뒤 직접 고른 종료 날짜는 되돌려도 그대로
   await edit('date', 1, '2028-01-03'); await allDaySwitch()
   assert.deepEqual(dates(), ['2028-01-01', '2028-01-03'])
 })
+
+test('종일 일정에도 당일 자정과 24시간 전을 구분해 저장한다', async () => {
+  await render()
+  await act(async () => doc.querySelector<HTMLButtonElement>('button[role=switch]')!.click())
+  const select = doc.querySelector('option[value="-1"]')!.closest('select') as HTMLSelectElement
+  assert.match(select.textContent, /24시간 전/)
+  assert.match(select.textContent, /당일 0시/)
+  await act(async () => {
+    select.value = '-1'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  await act(async () => send())
+  assert.equal(saved[0].data.remindMinutes, -1)
+  assert.equal(saved[0].data.isAllDay, true)
+})
+
+test('중요 일정을 켜면 한 시간 전을 제안하고 직접 고른 시간은 유지한다', async () => {
+  await render()
+  const star = [...doc.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent.includes('중요 일정'))!
+  const select = doc.querySelector('option[value="1440"]')!.closest('select') as HTMLSelectElement
+  await act(async () => star.click())
+  assert.equal(select.value, '60')
+  await act(async () => {
+    select.value = '10'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  await act(async () => star.click())
+  await act(async () => star.click())
+  assert.equal(select.value, '10')
+  await act(async () => send())
+  assert.equal(saved[0].data.important, true)
+  assert.equal(saved[0].data.remindMinutes, 10)
+})

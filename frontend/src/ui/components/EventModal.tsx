@@ -8,11 +8,11 @@ import { timeToMinutes, minutesToTime, resolveEventCalendarId, safeMeetingUrl } 
 import BatchDates, { type BatchSelection } from '../../BatchDates';
 import { newRequestId } from '../../requestIds';
 import { registerBatch } from '../../batchRegistration';
-import { addDays } from '../../dates';
+import { addDays, todayKey } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
 import { previewRepeat, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
 import { convertSlot, storageZone } from '../utils/calendarTimeZone';
-import { REMIND_CHOICES } from '../../reminders';
+import { MIDNIGHT, REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule } from '../../types';
 import { useSettingsPreferences } from '../../settingsPreferences';
 import { useEditorGuard } from '../../useEditorGuard';
@@ -65,6 +65,7 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
       ?? (initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none'),
     other: (copied?.labelId === -1 ? { customName: copied.customName, customColor: copied.customColor } : null) as OtherLabel | null,
     privateToMe: Boolean(duplicateFrom || initialEvent?.privateToMe),
+    important: Boolean(ev?.important),
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
     memoShared: Boolean(initialEvent?.memoShared),
@@ -116,7 +117,12 @@ function EventForm(props: EventModalProps) {
   // 종일로 바꾸며 뺀 다음 날. 시각이 있는 일정으로 되돌리면 다시 더한다.
   const [droppedNight, setDroppedNight] = useState(false);
   const [fields, setFields] = useState(original);
-  const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, remindMinutes, notes } = fields;
+  const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, notes } = fields;
+  const [manualReminder, setManualReminder] = useState(false);
+  const [referenceTime, setReferenceTime] = useState(Date.now);
+  const autoReminder = fields.important && !original.important && !manualReminder && original.remindMinutes === null;
+  const startMs = Date.parse(date + 'T' + (isAllDay ? '00:00' : startTime) + ':00+09:00');
+  const remindMinutes = autoReminder && startMs - referenceTime > 3600000 ? 60 : fields.remindMinutes;
   const snapshot = fields.labelDropped ? null : initialEvent?.occurrenceLabel;
   const day = snapshot ? { ...snapshot, date } : dayLabels?.find(d => d.date === date);
   const calendarId = other ? '-1' : fields.calendarId;
@@ -187,6 +193,7 @@ function EventForm(props: EventModalProps) {
   }, []);
 
   function change(patch: Partial<Fields>) {
+    setReferenceTime(Date.now());
     setFields(prev => ({ ...prev, ...patch }));
     setSaveError('');
     if ('other' in patch && !patch.other) setOtherNudge(0);
@@ -284,11 +291,12 @@ function EventForm(props: EventModalProps) {
     try {
       const details = {
         title: trimmed,
+        important: fields.important,
         startTime: isAllDay ? '00:00' : startTime,
         endTime: isAllDay ? '23:59' : endTime,
         eventColor: fields.eventColor, address: fields.address.trim(), meetingUrl: fields.meetingUrl.trim(),
         memoShared: !privateToMe && Boolean(notes.trim()) && fields.memoShared,
-        privateToMe, remindMinutes,
+        privateToMe, remindMinutes: autoReminder && startMs - Date.now() <= 3600000 ? null : remindMinutes,
       };
       if (batching) {
         const result = await registerBatch(batch, {
@@ -385,6 +393,12 @@ function EventForm(props: EventModalProps) {
                 placeholder={tr('예: 프로덕트 싱크, 저녁 약속')}
                 className="w-full px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
+              <button type="button" aria-pressed={fields.important} onClick={() => change({ important: !fields.important })}
+                className="inline-flex min-h-10 items-center self-start gap-1.5 rounded-full px-3 text-sm hover:bg-black/5 dark:hover:bg-white/10 aria-pressed:bg-amber-400/15">
+                <span aria-hidden="true" className={fields.important ? 'text-lg text-amber-700 dark:text-amber-300' : 'text-lg'}>{fields.important ? '★' : '☆'}</span>
+                {tr('중요 일정')}
+                {autoReminder && <span className="text-xs opacity-80">· {remindMinutes === 60 ? tr('1시간 전') : tr('알림 없음')}</span>}
+              </button>
               {recentTitles.length > 0 && (
                 <datalist id={titleListId}>
                   {recentTitles.map(value => <option key={value} value={value} />)}
@@ -644,11 +658,14 @@ function EventForm(props: EventModalProps) {
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('알림')}</span>
               <select
                 value={remindMinutes === null ? '' : String(remindMinutes)}
-                onChange={(e) => change({ remindMinutes: e.target.value === '' ? null : Number(e.target.value) })}
+                onChange={(e) => {
+                  setManualReminder(true);
+                  change({ remindMinutes: e.target.value === '' ? null : Number(e.target.value) });
+                }}
                 className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
               >
                 {REMIND_CHOICES.map((choice) => (
-                  <option key={choice.minutes ?? 'none'} value={choice.minutes ?? ''}>
+                  <option key={choice.minutes ?? 'none'} value={choice.minutes ?? ''} disabled={choice.minutes === MIDNIGHT && date <= todayKey() && remindMinutes !== MIDNIGHT}>
                     {tr(choice.text)}
                   </option>
                 ))}

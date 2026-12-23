@@ -21,8 +21,10 @@ import jakarta.persistence.Table;
         @Index(name = "idx_notifications_user_read", columnList = "user_id, read_at"),
         @Index(name = "idx_notifications_created", columnList = "created_at, id"),
         @Index(name = "idx_notifications_task", columnList = "task_id, id") },
-        uniqueConstraints = @UniqueConstraint(name = "uk_notification_occurrence_lead",
-                columnNames = {"schedule_id", "occurrence_date", "occurrence_time", "lead_minutes"}))
+        uniqueConstraints = {
+            @UniqueConstraint(name = "uk_daily_summary", columnNames = {"user_id", "summary_date"}),
+            @UniqueConstraint(name = "uk_notification_occurrence_lead",
+                columnNames = {"schedule_id", "occurrence_date", "occurrence_time", "lead_minutes"})})
 public class Notification {
 
     @Id
@@ -35,6 +37,16 @@ public class Notification {
     private Long scheduleId;
 
     private LocalDate occurrenceDate;
+    private LocalDate summaryDate;
+
+    static Notification summary(Long userId, LocalDate day, LocalDateTime now) {
+        var notice = new Notification(userId, null, day + " 일정 요약", now);
+        notice.summaryDate = day;
+        notice.occurrenceDate = day;
+        return notice;
+    }
+
+    public LocalDate getSummaryDate() { return summaryDate; }
     private LocalTime occurrenceTime;
     private Integer leadMinutes;
 

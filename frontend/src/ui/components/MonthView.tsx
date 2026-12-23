@@ -247,7 +247,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                               isFocused ? 'ring-1 ring-light-ink dark:ring-dark-ink' : ''
                             }`}
                           >
-                            {preview ? <>{minuteClock(startMinute)}<span className="sr-only truncate"> {ev.title}</span></> : <span className="min-w-0 truncate">{ev.title}</span>}
+                            {preview ? <>{minuteClock(startMinute)}<span className="sr-only truncate"> {ev.important && '★ '}{ev.title}</span></> : <span className="min-w-0 truncate">{ev.important && '★ '}{ev.title}</span>}
                             {member?.avatarText && (
                               <span
                                 title={member.name}
@@ -342,7 +342,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
                 onSelectEvent(event, detail.iso);
               }}>
               <span className="block text-xs">{getPrimaryMemberConfig(event, teamMembers)?.name} · {formatEventSchedule(event)}</span>
-              {event.title}
+              {event.important && '★ '}{event.title}
             </button>
           ))}
         </dialog>

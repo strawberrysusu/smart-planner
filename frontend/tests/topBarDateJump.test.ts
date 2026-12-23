@@ -326,3 +326,10 @@ test('주간 부하 표시와 안내는 적정 범위 양끝을 포함하고 초
   assert.match(popup.textContent, /과다/)
   assert.doesNotMatch(popup.textContent, /%/)
 })
+
+test('모바일 메뉴에 새 알림 수를 표시하고 화면 읽기에도 전달한다', async () => {
+  await render('calendar', 'month', true, '2026-12-24', 'personal', { menuAlert: 5, menuLabel: '메뉴' })
+  const badge = doc.querySelector('.bell-badge')!
+  assert.equal(badge.textContent, '5')
+  assert.match(badge.closest('button')!.getAttribute('aria-label')!, /안 읽은 알림 5개/)
+})

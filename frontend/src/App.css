@@ -1618,16 +1618,27 @@ a.menu-item {
 
 .bell-badge {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 9px;
-  height: 9px;
+  top: -2px;
+  right: -3px;
+  min-width: 18px;
+  padding: 0 4px;
   border-radius: 9999px;
-  background: #d92d20;
+  background: #c62828;
+  color: white;
+  font: 700 11px/18px system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+.bell-panel summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: .875rem;
 }
 
 .dark .bell-badge {
-  background: #f87171;
+  background: #fca5a5;
+  color: #401010;
 }
 
 .bell-panel {

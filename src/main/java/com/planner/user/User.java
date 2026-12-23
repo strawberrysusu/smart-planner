@@ -46,6 +46,19 @@ public class User {
     private Boolean goalsShared;
 
     private Boolean emailNotify;
+    private Boolean summaryEnabled;
+    private Boolean summaryPreviousDay;
+    private Integer summaryMinute;
+
+    public boolean summaryEnabled() { return !Boolean.FALSE.equals(summaryEnabled); }
+    public boolean summaryPreviousDay() { return !Boolean.FALSE.equals(summaryPreviousDay); }
+    public int summaryMinute() { return summaryMinute == null ? 21 * 60 : summaryMinute; }
+
+    public void changeSummary(boolean enabled, boolean previousDay, int minute) {
+        summaryEnabled = enabled;
+        summaryPreviousDay = previousDay;
+        summaryMinute = minute;
+    }
 
     @Column(length = 64)
     private String timezone;

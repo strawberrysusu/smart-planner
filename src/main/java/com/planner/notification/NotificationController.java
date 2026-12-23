@@ -34,10 +34,23 @@ public class NotificationController {
 
     private final NotificationRepository notificationRepository;
     private final Clock clock;
+    private final DailySummaryService summaries;
 
-    public NotificationController(NotificationRepository notificationRepository, Clock clock) {
+    public NotificationController(NotificationRepository notificationRepository, Clock clock, DailySummaryService summaries) {
         this.notificationRepository = notificationRepository;
         this.clock = clock;
+        this.summaries = summaries;
+    }
+
+    @GetMapping("/summary")
+    public DailySummaryService.Preferences summary(HttpServletRequest request) {
+        return summaries.preferences(LoginSession.getUserId(request));
+    }
+
+    @PostMapping("/summary")
+    public ResponseEntity<?> summary(@RequestBody DailySummaryService.Preferences value, HttpServletRequest request) {
+        if (value == null || !value.valid()) return badRequest("요약 알림 시간을 확인해 주세요.");
+        return ResponseEntity.ok(summaries.update(LoginSession.getUserId(request), value));
     }
 
     // 배경 조회가 보지 않은 알림까지 읽음 처리하지 않도록 실제 표시한 번호만 POST로 받는다.
@@ -67,7 +80,7 @@ public class NotificationController {
         boolean hasMore = rows.size() > size;
         List<NotificationItem> items = new ArrayList<>();
         for (Notification notification : rows.stream().limit(size).toList()) {
-            items.add(NotificationItem.from(notification));
+            items.add(NotificationItem.from(notification, summaries.entries(notification)));
         }
         Long nextBefore = hasMore && !items.isEmpty() ? items.get(items.size() - 1).id() : null;
         return ResponseEntity.ok(new NotificationHistoryResponse(items, hasMore, nextBefore));
@@ -91,13 +104,14 @@ public class NotificationController {
     }
 
     private NotificationListResponse listOf(Long userId, int size) {
-        List<Notification> rows = notificationRepository.findForBell(userId, PageRequest.of(0, size + 1));
+        var today = java.time.LocalDate.now(clock);
+        List<Notification> rows = notificationRepository.findForBell(userId, today, PageRequest.of(0, size + 1));
         boolean hasMore = rows.size() > size;
         List<NotificationItem> items = new ArrayList<>();
         for (Notification notification : rows.stream().limit(size).toList()) {
-            items.add(NotificationItem.from(notification));
+            items.add(NotificationItem.from(notification, summaries.entries(notification)));
         }
-        return new NotificationListResponse(notificationRepository.countByUserIdAndReadAtIsNull(userId), items,
+        return new NotificationListResponse(notificationRepository.unreadForBell(userId, today), items,
                 hasMore);
     }
 
