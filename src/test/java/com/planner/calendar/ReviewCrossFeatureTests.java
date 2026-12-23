@@ -113,7 +113,9 @@ class ReviewCrossFeatureTests {
         assertThat(reminders.sendDueReminders(day.atTime(13, 30))).isOne();
         assertThat(reminders.sendDueReminders(day.atTime(13, 30))).isZero();
         assertThat(read(t.owner, get("/api/notifications")).read("$.unreadCount", Integer.class)).isOne();
-        assertThat(read(t.guest, get("/api/notifications")).read("$.unreadCount", Integer.class)).isZero();
+        // 초대받은 사람에게는 초대 안내만 있고 주최자의 일정 알림은 가지 않는다.
+        assertThat(read(t.guest, get("/api/notifications")).<List<String>>read("$.items[*].message"))
+                .singleElement().asString().contains("일정에 초대했어요").doesNotContain(title);
     }
 
     @Test

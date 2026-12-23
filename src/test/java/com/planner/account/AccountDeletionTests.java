@@ -60,10 +60,14 @@ class AccountDeletionTests {
         MockHttpSession owner = TestAccounts.surveyed(mvc, "delete-owner@example.com", "주인", "STUDENT", "TEAM");
         MockHttpSession member = TestAccounts.surveyed(mvc, "delete-member@example.com", "팀원", "STUDENT", "TEAM");
         long ownerId = userId(owner);
-        spoons.earn(ownerId, 30, "reward");
+        for (int day = 7; day > 0; day--) {
+            var date = java.time.LocalDate.now(com.planner.config.TimeConfig.ZONE).minusDays(day);
+            db.update("insert into spoon_entries (user_id, amount, requested_amount, kind, source_key, created_at, month_key, week_start) values (?,0,10,'ACTIVITY',?,?,?,?)",
+                    ownerId, "schedule:" + day, date.atStartOfDay(), java.time.YearMonth.from(date).toString(), date);
+        }
         shop.buy(ownerId, SpoonShopItem.NUTRIENT, "color");
         kokedamas.changeColor(ownerId, KokedamaColor.PINK);
-        spoons.earn(userId(member), 10, "reward");
+        spoons.recordActivity(userId(member), 10, "schedule:1");
         String teamBody = mvc.perform(post("/api/teams").session(owner).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"삭제 팀\"}"))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
@@ -128,7 +132,7 @@ class AccountDeletionTests {
         }
         assertThat(teams.existsById(teamId)).isTrue();
         assertThat(teamMembers.findByUserId(userId(member))).isPresent();
-        assertThat(spoons.status(userId(member)).balance()).isEqualTo(10);
+        assertThat(spoons.status(userId(member)).growth().activity()).isEqualTo(10);
     }
 
     @Test

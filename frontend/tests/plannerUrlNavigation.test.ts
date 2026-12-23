@@ -18,6 +18,7 @@ let root: ReturnType<typeof createRoot>
 async function render() {
   globalThis.fetch = async (input) => {
     const url = new URL(String(input), win.location.href)
+    if (url.pathname === '/api/spoons') return Response.json({ enrolled: true, marketUnlocked: true })
     if (url.pathname === '/api/teams/me') return Response.json({ team: null })
     if (url.pathname === '/api/calendar') {
       return Response.json({ month: url.searchParams.get('month'), labels: [], dayLabels: [], schedules: [] })

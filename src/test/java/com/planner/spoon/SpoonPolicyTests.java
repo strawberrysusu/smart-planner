@@ -30,12 +30,12 @@ class SpoonPolicyTests {
     }
 
     @Test
-    void grantsOnlyWhatIsLeftUnderBothLimits() {
-        assertThat(SpoonPolicy.grant(8, 0, 0)).isEqualTo(8);
-        assertThat(SpoonPolicy.grant(8, 47, 100)).isEqualTo(3);
-        assertThat(SpoonPolicy.grant(8, 10, 198)).isEqualTo(2);
-        assertThat(SpoonPolicy.grant(8, 50, 100)).isZero();
-        assertThat(SpoonPolicy.grant(8, 0, 200)).isZero();
+    void zonePayoutsIncludeExactBoundaries() {
+        int[] points = {0, 64, 65, 74, 75, 125, 126, 135, 136, 500};
+        int[] payouts = {40, 40, 80, 80, 100, 100, 80, 80, 60, 60};
+        for (int i = 0; i < points.length; i++) {
+            assertThat(Balance.payout(points[i], 100)).isEqualTo(payouts[i]);
+        }
     }
 
     @Test

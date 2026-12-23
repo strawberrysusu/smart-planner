@@ -8,24 +8,18 @@ interface PentaskLogoProps {
 
 export const PentaskLogo: React.FC<PentaskLogoProps> = ({ className = 'w-4 h-4' }) => {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <polygon
-        points="12,2.5 21,9.2 17.5,20 6.5,20 3,9.2"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinejoin="round"
+    <svg viewBox="125 100 800 800" aria-hidden="true" className={className}>
+      <path
+        className="fill-[#000000] dark:fill-[#f4f7f6]"
+        d="M472 206Q512 180 552 206L641 271Q628 335 648 407L680 430Q758 433 820 401L844 418Q881 446 867 493L758 830Q742 875 694 875H330Q282 875 266 830L157 493Q143 446 180 418Z"
       />
       <path
-        d="M8.5 12.2L11 14.7L15.8 9.6"
-        stroke="#6DB89C"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
+        className="fill-[#ffffff] dark:fill-[#171b19]"
+        d="M648 407L680 430L500 712Q478 741 448 718L325 589Q315 577 325 565L348 541Q360 529 373 541L467 628Z"
+      />
+      <path
+        className="fill-[#3e6b45] dark:fill-[#83cc91]"
+        d="M677 372C641 195 792 141 895 126C907 261 851 397 701 395L809 232Q812 223 803 232Z"
       />
     </svg>
   );
@@ -47,9 +41,7 @@ export function PentaskHomeButton({ activeSection, onClick, inDrawer = false }: 
       onClick={onClick}
       className="inline-flex min-h-10 items-center gap-2 shrink-0 -mx-1.5 px-1.5 rounded-lg cursor-pointer text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-[0.97] transition-colors"
     >
-      <span className={`w-7 h-7 rounded-md bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink flex items-center justify-center ${inDrawer ? '' : 'md:w-8 md:h-8 lg:w-9 lg:h-9 shadow-xs'}`}>
-        <PentaskLogo className={inDrawer ? 'w-4 h-4' : 'w-4 h-4 md:w-[18px] md:h-[18px] lg:w-5 lg:h-5'} />
-      </span>
+      <PentaskLogo className={inDrawer ? 'w-7 h-7' : 'w-7 h-7 md:w-8 md:h-8 lg:w-9 lg:h-9'} />
       <span className={`font-headline text-headline-md tracking-tight whitespace-nowrap ${inDrawer ? '' : 'hidden xl:inline'}`}>
         pentask
       </span>

@@ -5,6 +5,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -38,6 +39,11 @@ public class LabelController {
     public LabelController(LabelService labelService, CreationRequests creations) {
         this.creations = creations;
         this.labelService = labelService;
+    }
+
+    @GetMapping
+    public LabelListResponse list(HttpServletRequest httpRequest) {
+        return listOf(LoginSession.getUserId(httpRequest));
     }
 
     @PostMapping
@@ -135,7 +141,7 @@ public class LabelController {
     }
 
     private LabelListResponse listOf(Long userId) {
-        return new LabelListResponse(labelService.list(userId), labelService.other(userId), Label.MAX_PER_USER);
+        return new LabelListResponse(labelService.list(userId), labelService.other(userId), Label.MAX_PER_USER, Label.NAME_MAX);
     }
 
     private ResponseEntity<MessageResponse> message(HttpStatus status, String text) {

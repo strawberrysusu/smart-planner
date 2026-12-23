@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { Window } from 'happy-dom'
-import { normalizePlannerEntry, takePlannerAction } from '../src/plannerLocation.ts'
+import { normalizePlannerEntry, queuePlannerAction, takePlannerAction } from '../src/plannerLocation.ts'
 
 function useUrl(url: string) {
   const win = new Window({ url })
@@ -36,5 +36,11 @@ test('바로가기 주소가 아닌 기존 주소 정리는 그대로 동작한�
   normalizePlannerEntry()
   assert.equal(win.location.pathname, '/task/')
   assert.equal(win.location.search, '?week=2026-12-17')
+  assert.equal(takePlannerAction(), null)
+})
+
+test('설문에서 예약한 팀 화면 열기는 한 번만 꺼낸다', () => {
+  queuePlannerAction('team')
+  assert.equal(takePlannerAction(), 'team')
   assert.equal(takePlannerAction(), null)
 })

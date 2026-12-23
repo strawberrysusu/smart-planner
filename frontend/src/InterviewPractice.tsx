@@ -202,7 +202,8 @@ function InterviewPractice({
       onUpdated(saved)
       if (!alive.current) {
         if (meId !== null) {
-          if (unsaved === null) {
+          // 저장을 기다리다 '버리기'로 나갔으면 남은 글을 다시 만들지 않는다.
+          if (unsaved === null || loadDraft(ANSWER_DRAFT, meId, questionId) === null) {
             removeDraft(ANSWER_DRAFT, meId, questionId)
           } else {
             saveDraft(ANSWER_DRAFT, meId, questionId, {

@@ -18,6 +18,12 @@
   width: 100%;
   font-size: .9rem;
 }
+/* 라벨 안의 칸이 라벨의 굵은 글씨를 물려받지 않게 한다. */
+.create-popup :is(select, input[type=date], input[type=url], input[type=text]) {
+  font-family: 'Instrument Sans', var(--font-east), system-ui, 'Malgun Gothic', sans-serif;
+  font-weight: 400;
+}
+.create-popup input[type=url] { padding-inline: 12px; }
 .create-popup :is(#task-title, #event-title) {
   font-size: 1.3rem;
   background: transparent;
@@ -45,6 +51,13 @@
   z-index: 1;
 }
 .dark .create-popup .create-actions { background: var(--color-dark-surface-container-low); }
+.create-popup .create-actions > button { white-space: nowrap; }
+/* 테두리가 있는 취소 버튼과 높이를 맞춘다. */
+.create-popup .create-actions > button[type=submit] { border: 1px solid transparent; }
+/* 큰 글자에서 두 시각이 한 줄에 못 들어가면 아래로 내린다. */
+.create-popup .create-times { container-type: inline-size; }
+.create-popup .create-times select { flex: 1 1 6.75rem; width: auto; min-width: 6.75rem; }
+@container (width < 14.6rem) { .create-popup .create-times > span { display: none; } }
 @media (max-width: 26rem) {
   .create-popup .create-dates { grid-template-columns: minmax(0, 1fr); }
 }

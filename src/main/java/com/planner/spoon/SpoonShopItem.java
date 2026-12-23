@@ -73,6 +73,34 @@ public enum SpoonShopItem {
     STAR_ROCK(Slot.BASE),
     STAR_BARREL(Slot.BASE);
 
+    enum Gate {
+        BASIC(KokedamaStage.EARLY), DECORATIVE(KokedamaStage.MIDDLE), RARE(KokedamaStage.LATE);
+
+        final KokedamaStage stage;
+
+        Gate(KokedamaStage stage) {
+            this.stage = stage;
+        }
+
+        boolean locked(Balance growth) {
+            return KokedamaStage.of(growth.sprouts()).compareTo(stage) < 0;
+        }
+    }
+
+    // 판매 가격을 변경해도 해금 조건은 유지한다.
+    Gate gate() {
+        return switch (this) {
+            case WATER, RIBBON, WOOD_STAND, HEART_GLASSES, STAR_GLASSES, PINK_GLASSES, DAISY_GLASSES,
+                    BLUE_GLASSES, OVAL_GLASSES, BOW_GLASSES, ROCK, STUMP, SIGN, FENCE, BOW, STAR, MOON, CLOUD,
+                    SPROUT_PLATE, FLOWER_STAND, CLOVER_STAND, CAT_STAND -> Gate.BASIC;
+            case NUTRIENT, FLOWER_SEED, MUSHROOM, BELL, PIXEL_GLASSES, CAT_GLASSES, GOGGLES, LANTERN, STREET_LAMP,
+                    WATERING_CAN, BEE, LADYBUG, BUTTERFLY, CHICK, FROG, FLOWER_HAT, PARTY_HAT, PARASOL,
+                    STUMP_POT, TEA_BOWL, BASKET, ROCK_POT, TEACUP, WOODEN_BOX, WATERING_POT, STONE_POT -> Gate.DECORATIVE;
+            case LIGHTS, HOUSE, CAT, RABBIT, PANDA, PIG, WINDMILL, CROWN, CRYSTAL, FISHBOWL, MUSHROOM_POT, CAT_POT,
+                    GLASS_BALL, CAULDRON, RIBBON_POT, STAR_ROCK, STAR_BARREL -> Gate.RARE;
+        };
+    }
+
     // 자리별 동시 착용 개수. NONE은 소모품
     public enum Slot {
 

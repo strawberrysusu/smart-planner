@@ -26,15 +26,39 @@ const me = { id: 7, nickname: '나', email: 'me@example.com' }
 
 test('휴식 버퍼는 앞 일정의 공개 범위를 따르고, 한 번에 넣는 산책은 나만 보기다', async () => {
   const sent: { privateToMe: boolean }[] = []
-  globalThis.fetch = async (_path, init) => { sent.push(JSON.parse(String(init?.body))); return Response.json({}) }
+  const revealed: string[] = []
+  globalThis.fetch = async (_path, init) => { sent.push(JSON.parse(String(init?.body))); return Response.json({ id: 1, title: '휴식', date: '2026-12-12', startTime: '11:00', endTime: '11:15', privateToMe: true }) }
   const actions = await run(() => usePlannerEvents({
     me, scope: 'personal', selectedDate: '2026-12-12', isDesktop: true, timeZone: 'Asia/Seoul', personal: null, events: [],
+    choices: { labels: [], dayLabels: [], normalizeLabelId: (id: number) => id },
     hasWalk: false, walkDate: '2026-12-12', dialogs: {}, reloadAfterChange: async () => {}, showToast: noop,
+    revealEvent: (event: { calendarId: string }) => { revealed.push(event.calendarId) },
   }))
   const event = { id: 's-1', date: '2026-12-12', startTime: '10:00', endTime: '11:00', sourceEndTime: '11:00', title: '진료' }
   for (const privateToMe of [true, false]) await actions.handleAddRestBuffer({ ...event, privateToMe })
   await actions.quickAddRecovery()
   assert.deepEqual(sent.map(body => body.privateToMe), [true, false, true])
+  assert.deepEqual(revealed, ['none', 'none', 'none'], '꺼 둔 라벨이어도 방금 넣은 일정은 보이게 한다')
+})
+
+test('일정 저장이 거절되면 서버 안내를 그대로 돌려줘 입력 창에 남긴다', async () => {
+  const toasts: string[] = []
+  globalThis.fetch = async () => Response.json({ code: 'REMINDER_IN_PAST', message: '알림 시각이 이미 지났어요.' }, { status: 400 })
+  const actions = await run(() => usePlannerEvents({
+    me, scope: 'personal', selectedDate: '2026-12-12', isDesktop: true, timeZone: 'Asia/Seoul', personal: null, events: [],
+    choices: { labels: [], dayLabels: [], normalizeLabelId: (id: number) => id }, dayLabelId: null,
+    hasWalk: false, walkDate: '2026-12-12',
+    dialogs: { editingSeries: null, editingRevision: { current: null }, duplicateFrom: null,
+      beginCreateEvent: noop, beginEditEvent: noop, askScope: async () => null },
+    rememberLabel: noop, showToast: (message: string) => { toasts.push(message) }, reloadAfterChange: async () => {},
+    setLoadError: noop, setSelectedEventId: noop, setDesktopPanelOpen: noop, openPanel: noop, closePanel: noop, showSavedEvent: noop,
+  }))
+  const result = await actions.handleSaveEvent({
+    title: '치과', date: '2026-12-12', endDate: '2026-12-12', startTime: '10:00', endTime: '11:00',
+    isAllDay: false, calendarId: 'none', layer: 'focus', spoons: 0, icon: 'event', notes: '', privateToMe: true,
+  })
+  assert.equal(result, '알림 시각이 이미 지났어요.')
+  assert.deepEqual(toasts, [])
 })
 
 test('수락한 모임은 고칠 수 없는 일정으로 내 달력에 보이고 스푼에는 더하지 않는다', async () => {

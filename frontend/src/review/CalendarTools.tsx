@@ -1,21 +1,22 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import type { KeyboardEvent, RefObject } from 'react'
+import type { ComponentType, KeyboardEvent, RefObject } from 'react'
 import type { Schedule } from '../types'
 import './calendarTools.css'
 import { tr } from '../i18n'
+import { useEscapeOutside } from './useEscapeOutside'
 
 const panels = {
   repeat: lazy(() => import('./RepeatPanel').then(m => ({ default: m.RepeatPanel }))),
-  google: lazy(() => import('./GoogleImport').then(m => ({ default: m.GoogleImport }))),
   reminders: lazy(() => import('./RemindersPanel').then(m => ({ default: m.RemindersPanel }))),
   team: lazy(() => import('./TeamToolsPanel').then(m => ({ default: m.TeamToolsPanel }))),
   trash: lazy(() => import('./TrashPanel').then(m => ({ default: m.TrashPanel }))),
   files: lazy(() => import('./IcsPanel').then(m => ({ default: m.IcsPanel }))),
 }
-const labels = { repeat: '반복 일정', google: 'Google 캘린더', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
-const icons = { repeat: 'repeat', google: 'calendar_month', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
+const labels = { repeat: '반복 일정', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
+const icons = { repeat: 'repeat', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
 type Tool = keyof typeof panels
+type PanelProps = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void; noEvents?: boolean }
 export function CalendarTools({ initialId, schedules, onClose, onChanged, restoreTarget, anchorRef }: {
   initialId: number | null; schedules: Schedule[]; onClose: () => void; onChanged: () => void
   restoreTarget?: (node: HTMLDivElement | null) => void
@@ -26,6 +27,9 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, restor
   const [tool, setTool] = useState<Tool>(initialId ? 'repeat' : 'team')
   const [picked, setPicked] = useState<number | null>(initialId)
   const scheduleId = schedules.some(s => s.id === picked) ? picked : null
+  // 대상 일정을 지우면 패널이 새로 만들어지므로 결과 안내는 여기에서 보여 준다.
+  const [notice, setNotice] = useState('')
+  useEscapeOutside(onClose)
 
   useLayoutEffect(() => {
     const returnFocus = () => anchorRef?.current?.focus({ preventScroll: true })
@@ -55,13 +59,15 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, restor
     controls[controls.length - 1]?.focus()
   }
 
-  const Panel = panels[tool]
+  // 팀 달력에서는 목록이 늘 비어 있으므로 내 달력(restoreTarget이 있을 때)만 판단한다.
+  const noEvents = Boolean(restoreTarget) && schedules.length === 0
+  const Panel: ComponentType<PanelProps> = panels[tool]
   const needsTarget = tool === 'repeat' || tool === 'reminders' || tool === 'team' || tool === 'files'
   return createPortal(
-    <div className="calendar-tools-backdrop" onClick={event => {
+    <div className="calendar-tools-backdrop animate-backdrop-enter" onClick={event => {
       if (event.target === event.currentTarget) onClose()
     }}>
-      <div ref={panel} onKeyDown={handleKey} role="dialog" aria-modal="true" aria-labelledby="calendar-tools-title" tabIndex={-1} className="calendar-tools">
+      <div ref={panel} onKeyDown={handleKey} role="dialog" aria-modal="true" aria-labelledby="calendar-tools-title" tabIndex={-1} className="calendar-tools animate-modal-enter">
         <header>
           <div className="tools-heading">
             <span className="tools-mark material-symbols-outlined" aria-hidden="true">tune</span>
@@ -74,20 +80,21 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, restor
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </header>
-        <nav aria-label={tr('일정 도구 선택')}>{(Object.keys(labels) as Tool[]).map(key => <button key={key} type="button" aria-pressed={tool === key} onClick={() => setTool(key)}>
+        <nav aria-label={tr('일정 도구 선택')}>{(Object.keys(labels) as Tool[]).map(key => <button key={key} type="button" aria-pressed={tool === key} onClick={() => { setTool(key); setNotice('') }}>
           <span className="material-symbols-outlined" aria-hidden="true">{icons[key]}</span><span>{tr(labels[key])}</span>
         </button>)}</nav>
         <div key={tool} className="tools-content">
           {needsTarget && <label className="tools-target">
             <span className="tools-target-label">{tr('대상 일정')}</span>
-            <select value={scheduleId ?? ''} onChange={e => setPicked(e.target.value ? Number(e.target.value) : null)}>
+            <select value={scheduleId ?? ''} onChange={e => { setPicked(e.target.value ? Number(e.target.value) : null); setNotice('') }}>
               <option value="">{tr('내 일정 선택')}</option>{schedules.map(s => <option key={s.id} value={s.id}>{s.date} · {s.title}</option>)}
             </select>
             <small>{tr('내 달력에서 보고 있는 달의 저장된 일정을 선택하세요. 받은 초대는 일정 선택 없이 확인할 수 있어요.')}</small>
           </label>}
+          {notice && <p role="status" className="tools-status">{notice}</p>}
           <section key={scheduleId} className="tools-body" aria-label={tr(labels[tool])}>
             {tool === 'trash' && restoreTarget && <div ref={restoreTarget} />}
-            <Suspense fallback={<p role="status" className="tools-status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged}/></Suspense>
+            <Suspense fallback={<p role="status" className="tools-status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged} onNotice={setNotice} noEvents={noEvents}/></Suspense>
           </section>
         </div>
         {/* 날짜 입력의 연·월·일 사이에서도 Tab을 사용하므로 마지막 필드를 지난 뒤에만 순환한다. */}

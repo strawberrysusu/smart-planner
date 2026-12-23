@@ -21,18 +21,27 @@ import com.planner.user.UserRepository;
 @Service
 public class RepeatService {
     public record Registration(String frequency, String until, List<Integer> weekdays,
-                               Schedule.OccurrenceLabel occurrenceLabel) {
+                               Schedule.OccurrenceLabel occurrenceLabel, Integer interval, Integer monthDay,
+                               List<String> dates, Integer count) {
         public Registration(String frequency, String until, List<Integer> weekdays) {
-            this(frequency, until, weekdays, null);
+            this(frequency, until, weekdays, null, null, null, null, null);
+        }
+        public Registration(String frequency, String until, List<Integer> weekdays, Schedule.OccurrenceLabel occurrenceLabel) {
+            this(frequency, until, weekdays, occurrenceLabel, null, null, null, null);
         }
     }
     enum Scope { THIS, FOLLOWING, ALL }
     enum Action { UPDATE, DELETE }
-    record Create(String requestId, String version, RepeatRule.Frequency frequency, String until, List<Integer> weekdays) {}
+    record Create(String requestId, String version, RepeatRule.Frequency frequency, String until, List<Integer> weekdays,
+                  Integer interval, Integer monthDay, List<String> dates, Integer count) {
+        Create(String requestId, String version, RepeatRule.Frequency frequency, String until, List<Integer> weekdays) {
+            this(requestId, version, frequency, until, weekdays, null, null, null, null);
+        }
+    }
     record Change(String requestId, String version, Scope scope, Action action, String title, String date, String startTime) {}
     record Result(int affected) {}
     record View(ScheduleResponse schedule, String version, RepeatRule.Frequency frequency, LocalDate until, String weekdays,
-                int count, int following, LocalDate originalDate) {}
+                int count, int following, LocalDate originalDate, int interval, Integer monthDay, List<String> dates) {}
     record State(Schedule selected, List<RepeatSlot> slots, View view) {}
 
     private final CalendarService calendar;
@@ -64,13 +73,19 @@ public class RepeatService {
     State load(Long owner, Long id, boolean write) {
         Schedule s=(write ? schedules.findByIdAndUserIdForUpdate(id,owner) : schedules.findByIdAndUserId(id,owner)).orElseThrow(RepeatService::missing);
         var key=slots.series(id,owner);
-        if (key.isEmpty()) return new State(s,List.of(),new View(ScheduleResponse.from(s), digest("single",id,s.getRevision()), null,null,"",1,1,s.getScheduleDate()));
+        if (key.isEmpty()) return new State(s,List.of(),new View(ScheduleResponse.from(s), digest("single",id,s.getRevision()), null,null,"",1,1,s.getScheduleDate(),1,null,List.of()));
         var members=slots.members(key.get(),owner);
         var pivot=members.stream().filter(x->x.schedule.getId().equals(id)).findFirst().orElseThrow(RepeatService::missing);
         var b=new StringBuilder("series:").append(key.get()).append(':').append(id);
         for (var x:members) b.append('/').append(x.schedule.getId()).append(':').append(x.schedule.getRevision());
         return new State(s,members,new View(ScheduleResponse.from(s, true),hash(b.toString()),pivot.frequency,pivot.untilDate,pivot.weekdays,
-                members.size(),members.size()-members.indexOf(pivot),pivot.slotDate));
+                members.size(),members.size()-members.indexOf(pivot),pivot.slotDate,pivot.intervalCount,pivot.monthDay,
+                splitDates(pivot.customDates)));
+    }
+
+    private static List<String> splitDates(String text) {
+        if (text == null || text.isBlank()) return List.of();
+        return List.of(text.split(","));
     }
 
     @Transactional(readOnly=true) public View view(Long owner,Long id) { return load(owner,id,false).view(); }
@@ -97,11 +112,16 @@ public class RepeatService {
         User user=lock(owner,req.requestId());
         if (req.weekdays()!=null && req.weekdays().size()>7) throw RepeatRule.bad("요일이 너무 많아요.");
         String fingerprint=digest("create",id,req.version(),req.frequency(),req.until(),req.weekdays());
+        if (req.interval()!=null && req.interval()!=1) fingerprint=digest(fingerprint,"interval",req.interval());
+        if (req.monthDay()!=null) fingerprint=digest(fingerprint,"monthDay",req.monthDay());
+        if (req.dates()!=null && !req.dates().isEmpty()) fingerprint=digest(fingerprint,"dates",String.join(",",req.dates()));
+        if (req.count()!=null) fingerprint=digest(fingerprint,"count",req.count());
         var old=earlier(owner,req.requestId(),fingerprint); if(old!=null) return old;
         var state=load(owner,id,true);
         if(!state.slots().isEmpty() || !state.view().version().equals(req.version())) throw conflict();
         Schedule source=state.selected();
-        var plan=RepeatRule.plan(source.getScheduleDate(),req.frequency(),req.until(),req.weekdays());
+        var plan=RepeatRule.plan(source.getScheduleDate(),req.frequency(),req.until(),req.weekdays(),
+                req.interval(),req.monthDay(),req.dates(),req.count());
         var label = source.getOccurrenceLabel();
         if (label == null) label = calendar.occurrenceLabelForDate(owner, source.getScheduleDate());
         savePlan(user, source, req.frequency(), plan, label);
@@ -114,12 +134,21 @@ public class RepeatService {
         RepeatRule.Frequency frequency;
         try { frequency = RepeatRule.Frequency.valueOf(rule.frequency()); }
         catch (IllegalArgumentException e) { throw RepeatRule.bad("반복 주기를 확인해 주세요."); }
-        var plan = RepeatRule.plan(input.date(), frequency, rule.until(), rule.weekdays());
+        var plan = RepeatRule.plan(input.date(), frequency, rule.until(), rule.weekdays(),
+                rule.interval(), rule.monthDay(), rule.dates(), rule.count());
         User user = lock(owner, key);
         var details = input.details() == null ? new Schedule.Details(null, null, null, null, null) : input.details();
         String fingerprint = digest("register", input.date(), input.endDate(), input.startTime(), input.endTime(),
                 input.title(), input.remindMinutes(), input.privateToMe(), details.memo(), details.memoShared(),
                 details.address(), details.meetingUrl(), details.eventColor(), frequency, plan.until(), plan.weekdayText());
+        // 새 규칙 항목은 기본값이 아니거나 예전 요청에 없던 경우에만 지문에 더해 기존 재시도 지문을 유지한다.
+        if (plan.interval() != 1) fingerprint = digest(fingerprint, "interval", plan.interval());
+        if (frequency == RepeatRule.Frequency.MONTHLY && !plan.monthDay().equals(input.date().getDayOfMonth())) {
+            fingerprint = digest(fingerprint, "monthDay", plan.monthDay());
+        }
+        if (frequency == RepeatRule.Frequency.CUSTOM) {
+            fingerprint = digest(fingerprint, "dates", plan.customDates().stream().map(LocalDate::toString).collect(java.util.stream.Collectors.joining(",")));
+        }
         // 기존 요청의 재시도 지문은 유지하고, 같은 시간의 명시적 시간 일정만 구별한다.
         if (!input.allDay() && Schedule.resolveAllDay(null, input.startTime(), input.endTime())) {
             fingerprint = digest(fingerprint, "timed");

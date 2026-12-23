@@ -28,6 +28,15 @@ export function wallInstant(date: string, time: string, zone: TimeZoneId) {
   return matches.length === 1 ? matches[0] : null
 }
 
+// 날짜와 시(時)를 다른 시간대로 옮긴다. 시간대 전환으로 정할 수 없는 시각이면 null이다.
+export function convertSlot(date: string, hour: number, from: TimeZoneId, to: TimeZoneId) {
+  if (from === to) return { date, hour }
+  const instant = wallInstant(date, String(hour).padStart(2, '0') + ':00', from)
+  if (instant === null) return null
+  const local = zonedClock(instant, to)
+  return { date: local.slice(0, 10), hour: Number(local.slice(11, 13)) }
+}
+
 const projection = new WeakMap<CalendarEvent, { source: CalendarEvent; zone: TimeZoneId }>()
 
 export function storedEvent(event: CalendarEvent) {

@@ -67,6 +67,23 @@ class TeamApiTests {
     }
 
     @Test
+    void leavingAndRejoiningKeepsOneTeamAchievement() throws Exception {
+        var leader = TestAccounts.surveyed(mvc, "badge-owner@example.com", "방장", "STUDENT", "TEAM");
+        var member = TestAccounts.surveyed(mvc, "badge-member@example.com", "참여자", "STUDENT", "TEAM");
+        String code = createTeam(leader, "테스트");
+        long id = teamIdOf(code);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/api/teams/join").session(member).header(HEADER, "fetch")
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + code + "\"}"))
+                    .andExpect(status().isOk());
+            leave(member, id).andExpect(status().isNoContent());
+            mvc.perform(get("/api/spoons").session(member)).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.growth.achievements[1].progress").value(1))
+                    .andExpect(jsonPath("$.balance").value(0));
+        }
+    }
+
+    @Test
     void createJoinSeeCalendarAndLeave() throws Exception {
         MockHttpSession leader = TestAccounts.surveyed(mvc, "team-leader@example.com", "팀장", "SHIFT_WORKER", "TEAM");
         MockHttpSession member = TestAccounts.surveyed(mvc, "team-member@example.com", "팀원", "STUDENT", "TEAM");

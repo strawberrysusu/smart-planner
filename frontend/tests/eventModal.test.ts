@@ -110,6 +110,12 @@ test('연말 야간 일정은 다음 날로 열리고, 명시적 종료 날짜�
     ['s-7', '새 제목', '2026-12-31', '2027-01-03', '22:00', '06:30', '원본 메모', true, 15, ['one']])
 })
 
+test('제목이 50자를 넘으면 저장하지 않고 길이를 안내한다', async () => {
+  await render()
+  await edit('text', 0, '가'.repeat(51))
+  await checkBlocked(/50자/)
+})
+
 test('같은 일정 재등록 안내는 창을 닫지 않고 제목·기간·선택한 색상을 보존한다', async () => {
   const message = '같은 날짜와 시간에 같은 제목의 일정이 이미 있어요.'
   reply = async () => message
@@ -410,6 +416,38 @@ test('회차 기타의 이름·색과 편집 초안은 날짜 이동 후에도 �
   assert.deepEqual(calls[0].slice(1, 4), ['s-7', false, undefined])
 })
 
+test('반복 일정에서도 고른 라벨을 다시 누르면 떼고, 저장된 회차는 라벨 없음을 명시해 보낸다', async () => {
+  const saved = await renderRecurring(7)
+  await pickLabel('기존 회차')
+  await act(async () => send())
+  assert.equal((saved[0][0] as CalendarEvent).calendarId, '8', '떼면 날짜 라벨로 돌아간다')
+  assert.equal((saved[0][0] as CalendarEvent).occurrenceLabel, null)
+  assert.deepEqual(saved[0].slice(1, 4), ['s-7', false, undefined])
+})
+
+test('반복 회차의 기타 라벨도 해제할 수 있다', async () => {
+  const saved = await renderRecurring(-1)
+  await pickLabel('기타 · 기존 회차')
+  await pickLabel('기타 해제')
+  await act(async () => send())
+  assert.equal((saved[0][0] as CalendarEvent).occurrenceLabel, null)
+})
+
+test('새 반복 일정에서 고른 라벨을 다시 누르면 선택하지 않은 상태로 저장한다', async () => {
+  const calls = await renderRecurring(null)
+  await act(async () => {
+    const select = doc.querySelector<HTMLSelectElement>('select[aria-label="반복"]')!
+    select.value = 'DAILY'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  await edit('date', 2, '2028-01-05')
+  await pickLabel('업무')
+  await pickLabel('업무')
+  await act(async () => send())
+  assert.equal((calls[0][0] as CalendarEvent).calendarId, '8')
+  assert.deepEqual(calls[0].slice(1, 4), [undefined, false, undefined])
+})
+
 test('일반 회차의 저장된 이름을 표시하고 직접 선택한 일반 라벨은 기타 취소와 날짜 이동 후에도 유지한다', async () => {
   const calls = await renderRecurring(7)
   assert.match(doc.querySelector('[aria-pressed=true]')!.textContent, /기존 회차/)
@@ -442,6 +480,32 @@ test('반복 추가 시 기타 이름은 필수이고 선택한 색과 이름은
   await edit('date', 0, '2028-01-02')
   await act(async () => send())
   assert.deepEqual(calls[0].slice(2, 4), [true, { customName: '연습', customColor: 'teal' }])
+})
+
+test('반복 등록에서 직접 날짜와 사용자 지정 간격·횟수를 보낸다', async () => {
+  const customCalls = await renderRecurring(null)
+  const main = doc.querySelector<HTMLSelectElement>('select[aria-label="반복"]')!
+  await act(async () => { main.value = 'CUSTOM'; main.dispatchEvent(new win.Event('change', { bubbles: true })) })
+  assert.equal(doc.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled, true)
+  await edit('date', 2, '2028-01-10')
+  await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent === '날짜 추가')!.click())
+  await act(async () => send())
+  assert.deepEqual(customCalls[0][4], { frequency: 'CUSTOM', dates: ['2028-01-10'] })
+
+  const countCalls = await renderRecurring(null)
+  const select = doc.querySelector<HTMLSelectElement>('select[aria-label="반복"]')!
+  await act(async () => { select.value = 'ADVANCED'; select.dispatchEvent(new win.Event('change', { bubbles: true })) })
+  const fieldset = [...doc.querySelectorAll('fieldset')].find(f => [...f.children].some(c => c.tagName === 'LEGEND' && c.textContent === '사용자 지정 반복'))!
+  const selects = [...fieldset.querySelectorAll<HTMLSelectElement>('select')]
+  await act(async () => {
+    const endMode = selects[1]
+    endMode.value = 'COUNT'
+    endMode.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  await edit('number', 0, '2')
+  await edit('number', 1, '4')
+  await act(async () => send())
+  assert.deepEqual(countCalls[0][4], { frequency: 'DAILY', weekdays: [], interval: 2, count: 4 })
 })
 
 test('스냅샷 없는 기존 반복 일정에서 직접 고른 일반 라벨도 날짜 이동으로 바뀌지 않는다', async () => {

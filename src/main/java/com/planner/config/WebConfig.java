@@ -92,7 +92,7 @@ public class WebConfig implements WebMvcConfigurer {
                 .order(3);
 
         registry.addInterceptor(settingsProof)
-                .addPathPatterns("/api/settings", "/api/settings/**", "/api/labels", "/api/labels/**",
+                .addPathPatterns("/api/settings", "/api/settings/**",
                         "/api/account", "/api/account/**",
                         "/api/auth/google/link", "/api/auth/google/link/confirm", "/api/auth/google/pair", "/api/auth/google/unpair")
                 .order(4);

@@ -86,7 +86,7 @@ export function DayLabelPicker({ categories, recentLabelIds = [], day, dayLabelI
         {active ? <>
           {label(active, true)}
           <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-[18px]">expand_more</span>
-        </> : <><span aria-hidden="true" className="text-base">⋯</span><span className="truncate">{tr('더보기')}</span></>}
+        </> : <><span aria-hidden="true" lang="ko" className="text-base [:lang(ja)_&]:[font-family:'Malgun_Gothic','Apple_SD_Gothic_Neo',sans-serif]">⋯</span><span className="truncate">{tr('더보기')}</span></>}
       </button>
     </div>
     <dialog ref={dialog} id={id} aria-modal="true" inert={!open} aria-labelledby={`${id}-title`} aria-describedby={`${id}-hint`}

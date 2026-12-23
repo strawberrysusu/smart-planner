@@ -67,6 +67,17 @@ class ProdProfileServerTests {
     }
 
     @Test
+    void wrongAddressShowsOurPageInsteadOfSpringDefault() throws Exception {
+        HttpResponse<String> page = send("GET", "/login", null, "Accept", "text/html");
+        assertThat(page.statusCode()).isEqualTo(404);
+        assertThat(page.body()).contains("페이지를 찾을 수 없어요").doesNotContain("Whitelabel");
+
+        HttpResponse<String> data = send("GET", "/login", null, "Accept", "application/json");
+        assertThat(data.statusCode()).isEqualTo(404);
+        assertThat(data.headers().firstValue("Content-Type").orElse("")).contains("json");
+    }
+
+    @Test
     void hstsOnlyWhenNginxSaysHttps() throws Exception {
         HttpResponse<String> plain = send("GET", "/api/auth/me", null);
         assertThat(plain.statusCode()).isEqualTo(401);

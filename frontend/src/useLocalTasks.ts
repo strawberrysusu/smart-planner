@@ -4,7 +4,7 @@ import { tr } from './i18n'
 import { type LocalPlanner, type PlannerStore } from './plannerStorage'
 import { useMemoAutosave } from './useMemoAutosave'
 import { recoveryMissionsFrom, type RecoveryMissionOption } from './recoveryMissions'
-import { newRequestId } from './requestIds'
+import { newRequestId, pendingRequest, type PendingRequest } from './requestIds'
 import type { SettingsLanguage } from './settingsPreferences'
 import { showTask, showTaskList } from './ui/data/seedTasks'
 import {
@@ -18,6 +18,7 @@ import {
 } from './ui/data/serverTasks'
 import type { EnergyLayer, TaskItem, TaskList } from './ui/types/calendar'
 import { overdueForArchive, unarchived } from './ui/utils/taskArchive'
+import type { TaskSort } from './ui/utils/taskSort'
 
 type TaskPreferences = {
   walkAdded: boolean
@@ -34,7 +35,6 @@ type Options = {
   store: PlannerStore | null
   onlineRetryKey: number
   todayIso: string
-  selectedDate: string
   language: SettingsLanguage
   editingTask: TaskItem | null
   preferences: TaskPreferences
@@ -44,7 +44,7 @@ type Options = {
 }
 
 export function useLocalTasks({
-  meId, initial, store, onlineRetryKey, todayIso, selectedDate, language, editingTask, preferences,
+  meId, initial, store, onlineRetryKey, todayIso, language, editingTask, preferences,
   recentLabelIds, panelOpen, showToast,
 }: Options) {
   const [taskLists, setTaskLists] = useState<TaskList[]>([])
@@ -55,6 +55,9 @@ export function useLocalTasks({
   const [tasksReady, setTasksReady] = useState(false)
   const [tasksFromServer, setTasksFromServer] = useState(false)
   const [activeListFilter, setActiveListFilter] = useState<'all' | 'starred' | string>('all')
+  // 할 일 화면을 나갔다 와도 정렬과 완료 숨기기가 남도록 여기에 둔다.
+  const [taskOrders, setTaskOrders] = useState<Record<string, TaskSort>>({})
+  const [hideCompleted, setHideCompleted] = useState(false)
   const missingTaskStore = !store && (!tasksFromServer || taskLists.length === 0)
 
   const {
@@ -154,6 +157,13 @@ export function useLocalTasks({
     return own && revision >= own.from && revision < (own.latest.revision ?? -1) ? own.latest : task
   }
 
+  // 충돌을 알린 뒤 편집 창에서 다시 저장하면 그때 받은 최신 할 일에 고친 칸만 합친다.
+  const conflicted = useRef<TaskItem | null>(null)
+  const newestOf = (task: TaskItem) => {
+    const latest = conflicted.current
+    return latest?.id === task.id && (latest.revision ?? 0) > (task.revision ?? 0) ? latest : task
+  }
+
   const sendTask = async (task: TaskItem, previousListId: string, success?: string, method: 'PUT' | 'DELETE' = 'PUT') => {
     if (task.revision === undefined) {
       showToast(tr('내 할 일을 확인할 수 없어요. 새로고침한 뒤 다시 시도해 주세요.'))
@@ -173,6 +183,7 @@ export function useLocalTasks({
         if (!board.ok || !board.data) return null
         boardVersion.current++
         const latest = board.data.tasks.find(t => t.id === task.id)
+        if (latest) conflicted.current = toTaskItem(latest)
         setTasks(prev => prev.flatMap(t => {
           if (t.id !== task.id) return [t]
           if (!latest) return []
@@ -231,12 +242,15 @@ export function useLocalTasks({
     void next.then(() => {
       if (taskQueue.current.get(task.id) === next) taskQueue.current.delete(task.id)
     })
+    return next
   }
 
-  const archiveOverdueTask = useEffectEvent((task: TaskItem, archivedAt: number) => {
+  const archiveOverdue = useEffectEvent(async (overdue: TaskItem[], archivedAt: number) => {
     // 대기 중 완료된 할 일을 ‘마감 지남’으로 덮지 않도록 다시 확인한다.
-    changeTask(task, base => overdueForArchive([base], todayIso).length
-      ? { ...base, archivedAt, archiveReason: 'overdue' } : null)
+    const results = await Promise.all(overdue.map(task => changeTask(task, base => overdueForArchive([base], todayIso).length
+      ? { ...base, archivedAt, archiveReason: 'overdue' } : null)))
+    const moved = results.filter(task => task?.archivedAt === archivedAt).length
+    if (moved > 0 && getCurrentUserId() === meId) showToast(tr('마감이 지난 할 일 {0}개를 보관함으로 옮겼어요.', moved))
   })
   const overdueArchiveDay = useRef('')
   useEffect(() => {
@@ -247,11 +261,7 @@ export function useLocalTasks({
     if (overdue.length === 0) return
     const archivedAt = Date.now()
     // 효과 안에서 동기적으로 상태를 바꾸지 않도록 보관 요청을 한 차례 미룬다.
-    void Promise.resolve().then(() => {
-      for (const task of overdue) {
-        archiveOverdueTask(task, archivedAt)
-      }
-    })
+    void Promise.resolve().then(() => archiveOverdue(overdue, archivedAt))
   }, [tasksReady, tasksFromServer, tasks, todayIso])
 
   const createTask = async (task: TaskItem) => {
@@ -268,6 +278,16 @@ export function useLocalTasks({
     setTasks(prev => prev.some(t => t.id === saved.id) ? prev : [...prev, saved])
     showToast(tr('새 할 일을 추가했어요.'))
     return true
+  }
+
+  // 응답만 잃은 저장을 다시 보내도 할 일이 두 개 생기지 않도록 같은 내용에는 같은 ID를 쓴다.
+  const createAttempt = useRef<PendingRequest<unknown> | null>(null)
+  const createOnce = async (data: Omit<TaskItem, 'id' | 'createdAt'>) => {
+    const attempt = pendingRequest(createAttempt.current, data)
+    createAttempt.current = attempt
+    const created = await createTask({ ...data, id: `task-${attempt.requestId}`, createdAt: Date.now() })
+    if (created && createAttempt.current === attempt) createAttempt.current = null
+    return created
   }
 
   const handleToggleTask = (taskId: string) => {
@@ -304,43 +324,38 @@ export function useLocalTasks({
     const layer: EnergyLayer =
       list?.color === 'tertiary' ? 'recovery' : list?.color === 'secondary' ? 'collab' : 'focus'
     const spoons = layer === 'recovery' ? -1 : 1.5
-    const newTask: TaskItem = {
-      id: `task-${newRequestId()}`,
+    return createOnce({
       listId,
       title,
       notes: '',
-      dueDate: selectedDate,
       layer,
       spoons,
       completed: false,
       starred: activeListFilter === 'starred',
       subtasks: [],
-      createdAt: Date.now(),
-    }
-    return createTask(newTask)
+    })
   }
 
-  const handleSaveTask = (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => {
+  const handleSaveTask = async (data: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string): Promise<boolean> => {
     if (existingId) {
-      if (editingTask?.id !== existingId) return
+      if (editingTask?.id !== existingId) return false
       // 창을 연 뒤 바뀐 별표·완료 상태를 되돌리지 않도록 수정한 필드만 합친다.
       const before: Partial<TaskItem> = editingTask
       const edited: Partial<TaskItem> = Object.fromEntries(Object.entries(data).filter(
         ([field, value]) => JSON.stringify(value) !== JSON.stringify(before[field as keyof TaskItem])))
-      changeTask(editingTask, base => {
+      const saved = await changeTask(newestOf(editingTask), base => {
         const next = { ...base, ...edited }
         // 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
         if (next.archiveReason === 'restored' && 'dueDate' in edited) next.archiveReason = undefined
         return next
       }, tr('할 일을 수정했어요.'), 'PUT', true)
-    } else {
-      const newTask: TaskItem = { ...data, id: `task-${newRequestId()}`, createdAt: Date.now() }
-      void createTask(newTask)
+      return saved !== null
     }
+    return createOnce(data)
   }
 
   const deleteTask = (task: TaskItem) => {
-    changeTask(task, base => base, tr('할 일을 지웠어요.'), 'DELETE')
+    changeTask(newestOf(task), base => base, tr('할 일을 지웠어요.'), 'DELETE')
   }
 
   const handleDeleteTask = (taskId: string) => {
@@ -390,7 +405,7 @@ export function useLocalTasks({
       setTaskLists((prev) => prev.map((item) => (
         item.id === listId ? { ...item, shared: result.data?.shared ?? shared } : item
       )))
-      showToast(shared ? tr('목록을 팀원과 공유해요.') : tr('목록 공유를 껐어요.'))
+      showToast(shared ? tr('목록 공유를 켰어요. 팀에 속해 있으면 팀원에게 보여요.') : tr('목록 공유를 껐어요.'))
     }
     const creating = creatingLists.current.get(listId)
     void (creating ? creating.then((ok) => {
@@ -434,6 +449,7 @@ export function useLocalTasks({
     taskLists, tasks, recoveryMissions, setRecoveryMissions, seenTaskDeadlines, setSeenTaskDeadlines,
     pendingTaskUpload, tasksReady, missingTaskStore,
     activeListFilter, setActiveListFilter,
+    taskOrders, setTaskOrders, hideCompleted, setHideCompleted,
     shownTasks, shownTaskLists, taskCompletedCount,
     createTask, handleToggleTask, handleToggleStar, handleToggleSubtask,
     handleQuickAddTask, handleSaveTask, deleteTask, handleDeleteTask, handleRestoreTask,

@@ -74,6 +74,7 @@ test('날짜와 요일을 언어에 맞는 순서로 적는다', () => {
   assert.equal(koreanDate('2026-12-09'), '12월 9일 수요일')
   assert.equal(remindText(60), '1시간 전')
   updatePreference('language', 'en')
+  assert.equal(tr('{0}년 {1}월', 2026, 12), 'December 2026')
   assert.equal(koreanDate('2026-12-09'), 'Wed, Dec 9')
   assert.equal(shortDateTime('2026-12-09 13:50'), 'Dec 9, 13:50')
   assert.deepEqual(weekdayLabels(true), ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'])
@@ -112,10 +113,44 @@ test("한국어 '이끼풀'은 일본어에서 'こけだま'로 나오고, 상�
   for (const [korean, [, japanese]] of Object.entries(TEXTS)) {
     if (korean.includes('이끼풀')) assert.match(japanese, /こけだま/, korean)
   }
-  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '후기 단계, 청록 색 이끼풀, 작은 집 장식')
+  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '성인 단계, 청록 색 이끼풀, 작은 집 장식')
   updatePreference('language', 'ja')
   assert.equal(tr('이끼풀'), 'こけだま')
-  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '後期、青緑のこけだま、飾り：小さな家')
-  assert.equal(trServer('이슬이 3개 모자라요.'), 'シズクが3個足りません。')
-  assert.equal(trServer("'과제' 보상은 3~8이슬 사이로 정해 주세요."), '「과제」のごほうびは3〜8シズクの間で決めてください。')
+  assert.equal(describe('LATE', 'TEAL', ['HOUSE']), '大人、青緑のこけだま、飾り：小さな家')
+  assert.equal(trServer('이슬이 3개 모자라요.'), 'しずくが3個足りません。')
+  assert.equal(trServer("'과제' 활동 점수는 3~8점 사이로 정해 주세요."), '「과제」の活動ポイントは3〜8点の間で決めてください。')
+})
+
+test('서버 안내는 어느 것도 한국어가 섞이지 않고 끝까지 번역된다', () => {
+  const numbers = new Set<string>()
+  const waits = ['로그인 시도가 너무 많습니다.', 'Google 인증 시도가 너무 많습니다.', '내보내기 요청이 너무 많습니다.',
+    '가져오기 요청이 너무 많습니다.', '현재 비밀번호를 너무 여러 번 틀렸습니다.', '초대 코드를 너무 여러 번 틀렸습니다.']
+  const messages = Object.keys(SERVER).flatMap(key => {
+    const whole = key.startsWith('{0} {1}분 뒤에') ? waits : ['Sample']
+    return whole.map(first => key.replace(/\{(\d+)\}(?=(.?))/gs, (_, index: string, next: string) => {
+      if (/[분일월개자건점]/.test(next) || (next === ')' && key.includes(`#{${index}}`))) { numbers.add(key); return '3' }
+      if (key.endsWith(`다른 항목: {${index}}`)) return '장소, 알림'
+      return index === '0' ? first : 'Sample'
+    }))
+  })
+  assert.ok(numbers.size > 40)
+  for (const language of ['en', 'ja'] as const) {
+    updatePreference('language', language)
+    for (const message of messages) {
+      const shown = trServer(message)
+      assert.doesNotMatch(shown, /[가-힣]/, `${language}: ${message} → ${shown}`)
+      assert.doesNotMatch(shown, /[{}]/, message)
+      if (language === 'en') assert.doesNotMatch(shown, /[ぁ-んァ-ヶ一-龠]/, message)
+    }
+  }
+  assert.equal(trServer('로그인 시도가 너무 많습니다. 5분 뒤에 다시 시도해 주세요.'), 'ログインの試行回数が多すぎます。5分後にもう一度お試しください。')
+  updatePreference('language', 'en')
+  assert.equal(trServer('로그인 시도가 너무 많습니다. 1분 뒤에 다시 시도해 주세요.'), 'Too many sign-in attempts. Please try again in 1 minute.')
+})
+
+test('일정 제목에 들어 있는 한국어와 숫자는 알림 번역에서도 그대로 둔다', () => {
+  updatePreference('language', 'ja')
+  assert.equal(trServer('일정 알림 · 12월 24일 18:30 3분 스피치 연습 (10분 전 알림)'), '予定の通知 · 12月24日 18:30 3분 스피치 연습（10分前の通知）')
+  assert.equal(trServer('오늘 마감: 12월 24일 5일 여행 준비'), '今日が締め切り：12月24日 5일 여행 준비')
+  assert.equal(trServer('지민님이 일정에 초대했어요. 일정 도구 > 팀 약속·부재중에서 답해 주세요.'), '지민さんが予定に招待しました。予定ツール > チームの予定・不在で返信してください。')
 })

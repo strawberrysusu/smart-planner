@@ -1,6 +1,11 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@utility planner-create-action {
+  @apply bg-light-tertiary-container text-light-on-tertiary hover:brightness-90;
+  @apply dark:bg-dark-tertiary-container dark:text-dark-on-tertiary-container dark:hover:brightness-110;
+}
+
 /* 운영 CSP가 외부 글꼴을 차단한다. 아이콘을 추가하면 material-symbols-outlined.woff2도 다시 생성한다. */
 @font-face {
   font-family: 'Alata';
@@ -421,6 +426,23 @@
   --font-title: "Instrument Sans", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
   --font-body: "Instrument Sans", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
   --font-label: "Instrument Sans", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
+  --font-mono: "Source Code Pro", "SFMono-Regular", Menlo, "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", monospace;
+}
+
+/* 달력을 옆으로 넘기다가 브라우저의 뒤로 가기가 함께 실행되지 않게 한다. */
+html:has(.planner-viewport),
+html:has(.planner-viewport) body {
+  overscroll-behavior-x: none;
+}
+
+/* 한국어는 낱말 중간에서 줄을 바꾸지 않는다. 한 줄에 못 들어가는 긴 낱말만 나눈다. */
+:root:lang(ko) body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* 날짜·시각·점수 같은 숫자는 칸이 조금 모자라도 쪼개지 않는다. */
+:root:lang(ko) .tabular-nums {
+  overflow-wrap: normal;
 }
 
 body {
@@ -435,13 +457,13 @@ body {
 
 .kr-red-date { color: #ad2637; }
 .dark .kr-red-date { color: #ff9da4; }
-.kr-red-date-filled { color: #ffb3b8; }
-.dark .kr-red-date-filled { color: #982135; }
+.kr-red-date-filled { color: #ffe1e4; }
+.dark .kr-red-date-filled { color: #741628; }
 
 .kr-blue-date { color: #1d4ed8; }
 .dark .kr-blue-date { color: #93c5fd; }
-.kr-blue-date-filled { color: #bfdbfe; }
-.dark .kr-blue-date-filled { color: #1e3a8a; }
+.kr-blue-date-filled { color: #dfedff; }
+.dark .kr-blue-date-filled { color: #142f72; }
 
 @media (max-height: 32rem), (width < 56rem) {
   .planner-sidebar-content {
@@ -482,10 +504,7 @@ body {
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .planner-viewport > header { height: 48px; padding-inline: 8px; gap: 4px; }
-  @media (width < 48rem) {
-    .planner-viewport > header { height: auto; min-height: 48px; }
-  }
+  .planner-viewport > header { height: auto; min-height: 48px; padding: 1px 8px; gap: 4px; }
   .planner-viewport .month-weekdays > div { padding-block: 3px; }
   .planner-viewport .day-heading { padding-block: 1px; max-height: 24dvh; overflow-y: auto; }
   .planner-viewport .day-all-day { padding-block: 2px; max-height: 16dvh; overflow-y: auto; }

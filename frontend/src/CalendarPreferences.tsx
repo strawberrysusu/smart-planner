@@ -7,7 +7,6 @@ import { hasSettingsProof } from './settingsProof'
 import FlagSelect from './FlagSelect'
 import {
   APPEARANCE_LABELS,
-  MAP_APP_LABELS,
   TEXT_SIZE_LABELS,
   TIME_ZONE_LABELS,
   WEEKDAY_LABELS,
@@ -18,7 +17,6 @@ import {
 import {
   useSettingsPreferences,
   type AppearanceMode,
-  type MapApp,
   type TextSize,
   type TimeZoneId,
 } from './settingsPreferences'
@@ -33,7 +31,6 @@ const TIME_ZONE_ORDER: TimeZoneId[] = [
   'America/Los_Angeles',
   'Europe/London',
 ]
-const MAP_APP_ORDER: MapApp[] = ['google', 'apple', 'naver', 'kakao']
 const TEXT_SIZE_ORDER: TextSize[] = ['small', 'medium', 'large', 'xlarge']
 const APPEARANCE_ORDER: AppearanceMode[] = ['system', 'light', 'dark']
 
@@ -110,12 +107,12 @@ function PreferenceRow({
         {htmlFor === undefined ? (
           text
         ) : (
-          <label htmlFor={htmlFor} className="block cursor-pointer">
+          <label htmlFor={htmlFor} className="block! cursor-pointer [font-size:inherit]!">
             {text}
           </label>
         )}
       </span>
-      <span className="ml-auto shrink-0">{control}</span>
+      <span className="ml-auto max-w-full shrink-0">{control}</span>
     </div>
   )
 }
@@ -133,16 +130,14 @@ function PreferenceSelect<T extends string>({
   options: Option<T>[]
   onChange: (value: T) => void
 }) {
-  const longest = options.reduce((max, option) => Math.max(max, option.label.length), 0)
   return (
-    <span className="relative inline-flex items-center">
+    <span className="relative inline-flex max-w-full items-center">
       <select
         id={id}
         aria-label={label}
         value={value}
         onChange={event => onChange(event.target.value as T)}
-        className="settings-select"
-        style={{ width: `${Math.max(9, Math.min(15, longest + 6))}rem` }}
+        className="settings-select w-[13rem]"
       >
         {options.map(option => (
           <option key={option.value} value={option.value}>
@@ -232,8 +227,8 @@ function DeviceSession() {
   if (owner === null) return null
   return <>
     <PreferenceRow icon="schedule" label={tr('자동 로그아웃')}
-      hint={status?.enabled ? tr('이 기기에서 {0}분 동안 활동이 없으면 로그아웃합니다.', status.minutes)
-        : status ? tr('이 기기에서 로그인을 유지합니다. 공용 기기에서는 자동 로그아웃을 켜세요.') : ''}
+      hint={status?.enabled ? tr('이 기기에서 {0}분 동안 활동이 없으면 로그아웃해요.', status.minutes)
+        : status ? tr('이 기기에서 로그인을 유지해요. 공용 기기에서는 자동 로그아웃을 켜세요.') : ''}
       control={status && <PreferenceToggle label={tr('자동 로그아웃')} checked={status.enabled}
         onChange={busy ? undefined : next => void change(next)} />} />
     {message && <p role="alert" className="px-4 pb-3 text-sm">{message}</p>}
@@ -274,10 +269,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
     value,
     label: TIME_ZONE_LABELS[preferences.language][value],
   }))
-  const mapAppOptions = MAP_APP_ORDER.map(value => ({
-    value,
-    label: MAP_APP_LABELS[preferences.language][value],
-  }))
   const textSizeOptions = TEXT_SIZE_ORDER.map(value => ({
     value,
     label: TEXT_SIZE_LABELS[preferences.language][value],
@@ -296,9 +287,7 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
   const lunarId = useId()
   const timeZoneId = useId()
   const autoCompleteId = useId()
-  const mapAppId = useId()
   const appNotificationsId = useId()
-  const todaysEventsId = useId()
   const textSizeId = useId()
   const appearanceId = useId()
   const saturdayId = useId()
@@ -325,7 +314,7 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
         <PreferenceRow
           icon="partly_cloudy_night"
           label={snow}
-          hint={tr('설정·목표 화면에 눈이 내려요. 12~2월에만 보여요')}
+          hint={tr('설정·목표 화면에 눈이 내려요. 12~2월에만 보여요.')}
           control={
             <PreferenceToggle
               role="button"
@@ -438,21 +427,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
             />
           }
         />
-        <PreferenceRow
-          icon="map"
-          label={t.mapApp}
-          hint={t.mapAppHint}
-          htmlFor={mapAppId}
-          control={
-            <PreferenceSelect
-              id={mapAppId}
-              label={t.mapApp}
-              value={preferences.defaultMapApp}
-              options={mapAppOptions}
-              onChange={value => update('defaultMapApp', value)}
-            />
-          }
-        />
       </PreferenceGroup>
 
       <PreferenceGroup title={t.notificationsGroup} description={t.notificationsDesc}>
@@ -467,19 +441,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
               labelledBy={appNotificationsId}
               checked={preferences.appNotifications}
               onChange={value => update('appNotifications', value)}
-            />
-          }
-        />
-        <PreferenceRow
-          icon="today"
-          label={t.todaysEvents}
-          hint={t.todaysEventsHint}
-          labelId={todaysEventsId}
-          control={
-            <PreferenceToggle
-              label={t.todaysEvents}
-              labelledBy={todaysEventsId}
-              checked={false}
             />
           }
         />

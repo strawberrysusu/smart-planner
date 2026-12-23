@@ -15,6 +15,26 @@ test('양력 날짜를 음력 월·일로 바꾼다', () => {
   assert.equal(lunarLabel('2026-12-15'), '음 11.7')
 })
 
+test('중국 음력과 하루 어긋나는 달도 한국 음력으로 계산한다', () => {
+  resetLunarCacheForTest()
+  const expected = {
+    '2026-10-10': '8.30', '2026-10-11': '9.1', '2026-11-08': '9.29', '2026-11-09': '10.1',
+    '2027-02-07': '1.1', '2028-01-26': '12.30', '2028-01-27': '1.1', '2028-02-24': '1.29', '2028-02-25': '2.1',
+  }
+  for (const [date, label] of Object.entries(expected)) assert.equal(lunarDateFor(date)?.label, label, date)
+})
+
+test('한국 음력을 지원하지 않는 환경에서는 중국 음력으로 이어서 표시한다', t => {
+  const { DateTimeFormat } = Intl
+  t.mock.method(Intl, 'DateTimeFormat', function (locale: string, options: Intl.DateTimeFormatOptions) {
+    return new DateTimeFormat(locale.replace('-ca-dangi', ''), options)
+  })
+  resetLunarCacheForTest()
+  assert.equal(lunarDateFor('2026-02-17')?.label, '1.1')
+  t.mock.restoreAll()
+  resetLunarCacheForTest()
+})
+
 test('윤달은 윤자를 붙이고 잘못된 날짜는 null 이다', () => {
   const leap = lunarDateFor('2025-07-25')
   assert.equal(leap?.leap, true)

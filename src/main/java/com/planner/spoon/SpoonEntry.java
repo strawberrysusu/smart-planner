@@ -12,7 +12,7 @@ import jakarta.persistence.Index;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
-// 고치거나 지우지 않는 기록. 잔액은 저장하지 않고 이번 달 합으로 구해 달이 바뀌면 0이 된다.
+// 활동과 목표는 amount가 0이므로 이슬 잔액에 포함되지 않는다.
 // source_key는 회원마다 유일해 중복 지급·차감을 막는다. 종류는 운영 DB 열 변경 없이 늘리도록 문자열이다.
 @Entity
 @Table(name = "spoon_entries", indexes = {
@@ -22,8 +22,7 @@ import jakarta.persistence.UniqueConstraint;
                 "source_key" }))
 public class SpoonEntry {
 
-    public static final String EARN = "EARN";
-    public static final String SPEND = "SPEND";
+    public static final String PURCHASE = "PURCHASE";
     public static final int SOURCE_KEY_MAX = 100;
 
     @Id
@@ -39,7 +38,7 @@ public class SpoonEntry {
     @Column(nullable = false)
     private int amount;
 
-    // 한도 적용 전 값. 쓴 기록에서는 가격
+    // 활동 점수, 변경할 목표 또는 구매 가격
     @Column(name = "requested_amount", nullable = false)
     private int requestedAmount;
 
@@ -58,7 +57,7 @@ public class SpoonEntry {
     protected SpoonEntry() {
     }
 
-    private SpoonEntry(Long userId, String kind, int amount, int requestedAmount, String sourceKey,
+    SpoonEntry(Long userId, String kind, int amount, int requestedAmount, String sourceKey,
             LocalDateTime now) {
         this.userId = userId;
         this.kind = kind;
@@ -70,12 +69,8 @@ public class SpoonEntry {
         this.createdAt = now;
     }
 
-    static SpoonEntry earned(Long userId, int granted, int reward, String sourceKey, LocalDateTime now) {
-        return new SpoonEntry(userId, EARN, granted, reward, sourceKey, now);
-    }
-
     static SpoonEntry spent(Long userId, int price, String sourceKey, LocalDateTime now) {
-        return new SpoonEntry(userId, SPEND, -price, price, sourceKey, now);
+        return new SpoonEntry(userId, PURCHASE, -price, price, sourceKey, now);
     }
 
     public Long getId() {

@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { currentLanguage, tr } from './i18n'
 import { letterLimit } from './letters'
 import {
@@ -84,6 +84,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
   const [status, setStatus] = useState('')
   const [localCustom, setLocalCustom] = useState<RecoveryMissionOption[]>(() => recoveryMissionsFrom(recoveryMissions))
   const [newTitle, setNewTitle] = useState('')
+  const dealer = useRef<HTMLDivElement>(null)
   const custom = recoveryMissions === undefined ? localCustom : recoveryMissions
 
   const builtinEntries: WheelEntry[] = breaks.map((activity, index) => ({
@@ -125,7 +126,8 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
   const titleFor = (activity: WheelEntry) =>
     activity.title + ' · ' + tr('{0}분', activity.minutes ?? CUSTOM_RECOVERY_MINUTES)
   const title = item ? titleFor(item) : ''
-  const resultClass = !item ? 'rw-result' : title.length > 10 ? 'rw-result rw-picked rw-long' : 'rw-result rw-picked'
+  const headline = item ? title : choices.length ? dealerEntry.title : ''
+  const resultClass = !headline ? 'rw-result' : headline.length > 10 ? 'rw-result rw-picked rw-long' : 'rw-result rw-picked'
   const sectors = wheelOrder.map((key, slot) => {
     const color = entryByKey.get(key)?.wildcard ? 'var(--wild)' : slot % 2 ? 'var(--surface)' : 'var(--soft)'
     return `${color} ${step * slot}deg ${step * (slot + 1)}deg`
@@ -159,6 +161,11 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
     }, duration)
     return () => clearTimeout(timer)
   }, [busy, pending, duration, wheelOrder])
+
+  const choosing = busy === null && choices.length > 0 && winner === null
+  useEffect(() => {
+    if (choosing) dealer.current?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }, [choosing])
 
   function spin() {
     if (busy) return
@@ -253,7 +260,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
         <div className="rw-headline">
           <p className={resultClass} role="status" aria-atomic="true">
             {busy === 'spin' ? tr('고르는 중...')
-              : item ? <><span className="rw-badge">{tr('당첨')}</span> <strong>{title}</strong></> : ''}
+              : headline ? <><span className="rw-badge">{tr('당첨')}</span> <strong>{headline}</strong></> : tr('오늘 어떻게 쉬지?')}
           </p>
         </div>
         <div className="rw-orbit">
@@ -320,7 +327,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
                   <span className="rw-recovery-meta">
                     {entry.dealer
                       ? tr('두 번 돌려 나온 활동 중 하나를 고르세요.')
-                      : <>{tr('{0}분', entry.minutes ?? CUSTOM_RECOVERY_MINUTES)} · {entry.spoons}{tr(' 이슬')}</>}
+                      : <>{tr('{0}분', entry.minutes ?? CUSTOM_RECOVERY_MINUTES)} · {entry.spoons}{tr(' 점')}</>}
                   </span>
                 </span>
                 {entry.custom && entry.optionId && (
@@ -338,7 +345,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
         </ul>
         <div aria-live="polite" className="rw-recovery-result">
           {choices.length > 0 && (busy !== 'spin' || pending.length < 2) && (
-            <div className="rw-recovery-dealer">
+            <div ref={dealer} className="rw-recovery-dealer">
               <strong>{tr('딜러의 선택')}</strong>
               <p>{tr('두 번 돌려 나온 활동 중 하나를 고르세요.')}</p>
               {busy !== 'spin' && choices.map(key => {
@@ -348,7 +355,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
                   <button type="button" key={key} disabled={!!busy} aria-pressed={winner === key}
                     onClick={() => { setWinner(key); setFailed(false) }}
                     className="rw-recovery-choice">
-                    {titleFor(choice)} · {choice.spoons}{tr(' 이슬')}
+                    {titleFor(choice)} · {choice.spoons}{tr(' 점')}
                   </button>
                 )
               })}
@@ -358,7 +365,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
             <p className="rw-recovery-note">{tr('휴대폰을 뒤집어 놓고 15분 동안 아무것도 하지 마세요.')}</p>
           )}
           {!choices.length && item && busy !== 'spin' && (
-            <p className="rw-recovery-score">{item.spoons}{tr(' 이슬')}</p>
+            <p className="rw-recovery-score">{item.spoons}{tr(' 점')}</p>
           )}
           {failed && <p className="rw-error" role="alert">{tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.')}</p>}
           <p className="visually-hidden" aria-live="polite">{status}</p>

@@ -1,15 +1,18 @@
 import { useCreatePopup } from './useCreatePopup';
 import { CreateTabs, type CreateOptions } from './CreatePopup';
+import { DeadlineBalance, type BalanceProps } from './DeadlineBalance';
 import { TimeSelect } from './TimeSelect';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ddayBadgeClass, getDDay } from '../../dday';
 import { LAYER_CONFIGS } from '../data/seedEvents';
 import { type EnergyLayer, type TaskItem, type TaskList, type TaskSubtask } from '../types/calendar';
 import { tr } from '../../i18n';
 import { useEditorGuard } from '../../useEditorGuard';
 import { useNetworkStatus } from '../../useNetworkStatus';
+import { getCurrentUserId } from '../../api';
+import { confirmTaskDelete } from '../confirmTaskDelete';
 
-interface TaskModalProps extends CreateOptions {
+interface TaskModalProps extends CreateOptions, BalanceProps {
   isOpen: boolean;
   initialTask: TaskItem | null;
   taskLists: TaskList[];
@@ -17,7 +20,7 @@ interface TaskModalProps extends CreateOptions {
   defaultDate: string;
   defaultTitle?: string;
   onClose: () => void;
-  onSave: (taskData: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => void;
+  onSave: (taskData: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => Promise<boolean> | void;
   onDelete?: (taskId: string) => void;
   hideDDay?: boolean;
 }
@@ -37,6 +40,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   onSave,
   onDelete,
   hideDDay = false,
+  ...balance
 }) => {
   const anchored = Boolean(anchorDate);
   const popup = useCreatePopup(anchorDate, anchorHour);
@@ -45,13 +49,22 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   const [listId, setListId] = useState(initialTask?.listId ?? (defaultListId || taskLists[0]?.id || 'list-focus'));
   const [notes, setNotes] = useState(initialTask?.notes ?? '');
   const [dueDate, setDueDate] = useState(initialTask?.dueDate || defaultDate);
-  const [hasDueDate, setHasDueDate] = useState(initialTask ? Boolean(initialTask.dueDate) : Boolean(anchorDate));
+  const [hasDueDate, setHasDueDate] = useState(Boolean(initialTask ? initialTask.dueDate : anchorDate));
   const [layer, setLayer] = useState<EnergyLayer>(initialTask?.layer ?? 'focus');
-  const [spoons, setSpoons] = useState(initialTask?.spoons ?? 1.5);
+  const [spoonText, setSpoonText] = useState(String(initialTask?.spoons ?? 1.5));
+  const spoons = Number(spoonText);
+  const [spoonError, setSpoonError] = useState(false);
   const [starred, setStarred] = useState(initialTask?.starred ?? false);
   const [subtasks, setSubtasks] = useState<TaskSubtask[]>(initialTask?.subtasks ?? []);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
-  const [offlineError, setOfflineError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const lock = useRef(false);
+  const active = useRef(true);
+  useEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   const online = useNetworkStatus().online;
   const composing = useRef(false);
   const pendingEnter = useRef(false);
@@ -60,35 +73,57 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
     listId, notes, dueTime: hasDueDate && dueTime, dueDate: hasDueDate ? dueDate : null, layer, spoons, starred, subtasks, newSubtaskTitle,
   });
   const [original] = useState(draft);
-  const titleChanged = title !== (initialTask?.title ?? defaultTitle) || Boolean(switchKind && defaultTitle);
-  const dismiss = useEditorGuard(titleChanged || draft !== original, onClose);
+  const titleChanged = title !== (initialTask?.title ?? '');
+  const dismiss = useEditorGuard(titleChanged || draft !== original, onClose, lock);
 
   const handleAddSubtask = () => {
     const trimmed = newSubtaskTitle.trim();
-    if (!trimmed) return;
-    setSubtasks((prev) => [
-      ...prev,
+    if (!trimmed) return subtasks;
+    const next = [
+      ...subtasks,
       { id: `st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: trimmed, completed: false },
-    ]);
+    ];
+    setSubtasks(next);
     setNewSubtaskTitle('');
+    return next;
+  };
+
+  const chooseSpoons = (text: string) => {
+    setSpoonText(text);
+    setSpoonError(false);
   };
 
   const handleLayerSelect = (nextLayer: EnergyLayer) => {
     setLayer(nextLayer);
-    if (nextLayer === 'recovery' && spoons > 0) setSpoons(-1.5);
-    if (nextLayer !== 'recovery' && spoons < 0) setSpoons(nextLayer === 'focus' ? 2 : 1.5);
+    if (nextLayer === 'recovery' && spoons > 0) chooseSpoons('-1.5');
+    if (nextLayer !== 'recovery' && spoons < 0) chooseSpoons(nextLayer === 'focus' ? '2' : '1.5');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleDelete = async () => {
+    if (!initialTask || !onDelete || lock.current) return;
+    const owner = getCurrentUserId();
+    if (!await confirmTaskDelete(initialTask.title) || !active.current || owner !== getCurrentUserId()) return;
+    onDelete(initialTask.id);
+    onClose();
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = title.trim();
-    if (!trimmed) return;
-    if (!online) {
-      setOfflineError(tr('오프라인 상태라 저장하지 못했어요. 입력한 내용은 그대로 두었어요. 연결이 돌아오면 다시 시도해 주세요.'));
+    if (lock.current) return;
+    if (!trimmed) {
+      setSaveError(tr('할 일 제목을 적어 주세요.'));
       return;
     }
-    setOfflineError('');
-    onSave(
+    if (!online) {
+      setSaveError(tr('오프라인 상태라 저장하지 못했어요. 입력한 내용은 그대로 두었어요. 연결이 돌아오면 다시 시도해 주세요.'));
+      return;
+    }
+    const steps = handleAddSubtask();
+    lock.current = true;
+    setSaving(true);
+    setSaveError('');
+    const saved = await Promise.resolve(onSave(
       {
         listId,
         title: trimmed,
@@ -96,14 +131,22 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
         dueTime: hasDueDate && dueDate && dueTime ? dueTime : undefined,
         dueDate: hasDueDate ? dueDate : undefined,
         layer,
-        spoons: Number(spoons),
+        spoons,
         completed: initialTask?.completed ?? false,
         starred,
-        subtasks,
+        subtasks: steps,
       },
       initialTask?.id
-    );
-    onClose();
+    )).catch(() => false);
+    if (!active.current) return;
+    // 창이 실제로 사라지기 전에 Enter가 또 들어오면 두 개가 생기므로, 저장했으면 잠근 채로 닫는다.
+    if (saved !== false) {
+      onClose();
+      return;
+    }
+    lock.current = false;
+    setSaving(false);
+    setSaveError(tr('할 일을 저장하지 못했어요. 입력한 내용은 그대로예요. 다시 시도해 주세요.'));
   };
 
   return (
@@ -133,10 +176,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             {initialTask && onDelete && (
               <button
                 type="button"
-                onClick={() => {
-                  onDelete(initialTask.id);
-                  onClose();
-                }}
+                onClick={() => void handleDelete()}
+                disabled={saving}
                 aria-label={tr('할 일 삭제')}
                 className="w-8 h-8 rounded-full flex items-center justify-center text-light-error dark:text-dark-error hover:bg-light-error-container dark:hover:bg-dark-error-container"
               >
@@ -159,7 +200,6 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
-          {offlineError && <p role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{offlineError}</p>}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="task-title" className="sr-only font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
               {tr('할 일 제목')}
@@ -173,7 +213,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                 maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder={tr('예: 주간 스프린트 회의록 정리')}
+                placeholder={tr('예: 과제 자료 찾기')}
                 className="flex-1 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md focus:outline-none focus:ring-2 focus:ring-light-primary dark:focus:ring-dark-primary"
               />
               <button
@@ -196,7 +236,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             </div>
           </div>
 
-          <CreateTabs task confirmSwitch={draft !== original} switchKind={switchKind} title={title} date={dueDate} />
+          <CreateTabs task confirmSwitch={saving || draft !== original} switchKind={switchKind} title={title} date={hasDueDate ? dueDate : defaultDate} />
           <div className="create-dates grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="task-list" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
@@ -218,12 +258,13 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <label htmlFor="task-due" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
+                <label htmlFor="task-deadline" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                   {tr('마감일')}
                 </label>
                 <label className="flex items-center gap-1 cursor-pointer font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
                   <input
                     type="checkbox"
+                    id="task-deadline"
                     checked={hasDueDate}
                     onChange={(e) => setHasDueDate(e.target.checked)}
                     className="w-3.5 h-3.5 rounded-sm border-light-outline text-light-primary"
@@ -231,23 +272,20 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                   <span>{tr('설정##마감일')}</span>
                 </label>
               </div>
-              {/* 새 할 일은 마감일 없이 시작해요. 누르면 마감일을 정할 수 있어요. */}
-              {hasDueDate ? (
-                <input
-                  id="task-due"
-                  type="date"
-                  min={dueDate === initialTask?.dueDate ? undefined : "1900-01-01"}
-                  max={dueDate === initialTask?.dueDate ? undefined : "2999-12-31"}
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md disabled:opacity-50"
-                />
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setHasDueDate(true)}
-                  className="w-full px-2.5 py-2 rounded border border-dashed border-light-outline-variant dark:border-dark-outline-variant text-left font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
-                >
+              {hasDueDate ? <input
+                id="task-due"
+                aria-label={tr('마감일')}
+                required
+                type="date"
+                min={dueDate === initialTask?.dueDate ? undefined : "1900-01-01"}
+                max={dueDate === initialTask?.dueDate ? undefined : "2999-12-31"}
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                className="w-full px-2.5 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md"
+              /> : (
+                <button type="button" onClick={() => setHasDueDate(true)}
+                  className="flex items-center gap-2 rounded-lg bg-current/5 px-2.5 min-h-[2.35rem] text-sm">
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
                   {tr('마감일 없음')}
                 </button>
               )}
@@ -270,18 +308,21 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
           </div>
 
           {hasDueDate && dueDate && <label className="flex items-center gap-3 text-sm">
-            <span className="material-symbols-outlined" aria-hidden="true">schedule</span>
+            <span className="material-symbols-outlined shrink-0" aria-hidden="true">schedule</span>
             <span className="shrink-0">{tr('마감 시각')}</span>
             <TimeSelect label={tr('마감 시각')} value={dueTime} onChange={setDueTime} empty={tr('하루 종일')} />
           </label>}
+          {hasDueDate && !initialTask?.completed && dueDate >= '1900-01-01' && dueDate <= '2999-12-31' && (
+            <DeadlineBalance {...balance} dueDate={dueDate} editingId={initialTask?.id} spoons={spoons} onPick={setDueDate} />
+          )}
           <details open={Boolean(initialTask?.subtasks.length)}>
             <summary>{tr('에너지 및 세부 단계')}</summary>
-          <div className="grid grid-cols-3 gap-2 items-end">
-            <div className="col-span-2 flex flex-col gap-1.5">
+          <div className="grid grid-cols-1 min-[30rem]:grid-cols-3 gap-2 items-start">
+            <div className="min-[30rem]:col-span-2 flex flex-col gap-1.5">
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('에너지 유형')}
               </span>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-[repeat(3,auto)] min-[30rem]:grid-cols-3 gap-1.5">
                 {LAYER_CONFIGS.map((cfg) => {
                   const active = layer === cfg.id;
                   return (
@@ -289,7 +330,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                       key={cfg.id}
                       type="button"
                       onClick={() => handleLayerSelect(cfg.id)}
-                      className={`px-2 py-1.5 rounded border font-label text-label-sm whitespace-nowrap transition-colors ${
+                      className={`min-h-9 px-2 py-1.5 rounded border font-label text-label-sm whitespace-nowrap transition-colors ${
                         active
                           ? 'bg-light-primary-soft dark:bg-dark-primary-soft text-light-on-primary-soft dark:text-dark-on-primary-soft border-light-primary dark:border-dark-primary'
                           : 'bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface-variant dark:text-dark-on-surface-variant'
@@ -304,20 +345,33 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
 
             <div className="flex flex-col gap-1.5">
               <label htmlFor="task-spoons" className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
-                {tr('이슬 ({0})', layer === 'recovery' ? '-' : '+')}
+                {tr('예상 부하 ({0})', layer === 'recovery' ? '-' : '+')}
               </label>
               <input
                 id="task-spoons"
                 type="number"
+                required
                 step="0.5"
                 min="-10"
                 max="10"
-                value={spoons}
-                onChange={(e) => setSpoons(parseFloat(e.target.value) || 0)}
-                className="w-full px-2.5 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums"
+                value={spoonText}
+                onChange={(e) => chooseSpoons(e.target.value)}
+                onInvalid={(e) => {
+                  // 접힌 칸에는 브라우저가 초점을 줄 수 없어 저장 버튼이 아무 반응도 하지 않는다.
+                  e.preventDefault();
+                  e.currentTarget.closest('details')!.open = true;
+                  e.currentTarget.focus();
+                  setSpoonError(true);
+                }}
+                aria-invalid={spoonError}
+                aria-describedby={spoonError ? 'task-spoons-error' : undefined}
+                className="w-full min-h-9 px-2.5 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md tabular-nums"
               />
             </div>
           </div>
+          {spoonError && <p id="task-spoons-error" role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">
+            {tr('예상 부하는 -10부터 10까지 0.5 단위로 적어 주세요.')}
+          </p>}
 
           <div className="flex flex-col gap-2">
             <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
@@ -352,7 +406,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                       type="button"
                       onClick={() => setSubtasks((prev) => prev.filter((item) => item.id !== st.id))}
                       aria-label={tr('단계 삭제')}
-                      className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
                     >
                       <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                         close
@@ -388,8 +442,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
                   pendingEnter.current = false;
                   if (!composing.current && !e.nativeEvent.isComposing) handleAddSubtask();
                 }}
-                placeholder={tr('세부 단계를 입력하고 Enter를 누르세요...')}
-                className="flex-1 px-3 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
+                placeholder={tr('세부 단계 입력 후 Enter')}
+                className="flex-1 min-w-0 px-3 py-1.5 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-primary"
               />
               <button
                 type="button"
@@ -416,7 +470,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             />
           </div>
 
-          <div className="create-actions flex items-center justify-end gap-2 pt-2">
+          <div className="create-actions flex flex-wrap items-center justify-end gap-2 pt-2">
+            {saveError && <p role="alert" className="w-full font-body text-body-sm text-light-error dark:text-dark-error">{saveError}</p>}
             <button
               type="button"
               onClick={dismiss}
@@ -426,9 +481,10 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-all duration-200 active:scale-[0.97] whitespace-nowrap shrink-0"
+              disabled={saving}
+              className="disabled:opacity-50 px-5 py-2 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-md hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover transition-all duration-200 active:scale-[0.97] whitespace-nowrap shrink-0"
             >
-              {initialTask ? tr('저장') : tr('할 일 추가')}
+              {saving ? tr('저장 중…') : initialTask ? tr('저장') : tr('할 일 추가')}
             </button>
           </div>
         </form>

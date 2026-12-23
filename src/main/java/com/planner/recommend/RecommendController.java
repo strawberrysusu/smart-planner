@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,6 +17,7 @@ import com.planner.auth.MessageResponse;
 import com.planner.common.Letters;
 import com.planner.common.CreationRequests;
 import com.planner.common.InvalidField;
+import com.planner.recommend.RecommendResponses.DisabledRequest;
 import com.planner.recommend.RecommendResponses.ItemRequest;
 import com.planner.recommend.RecommendResponses.RecommendResponse;
 
@@ -58,6 +60,17 @@ public class RecommendController {
             return message(HttpStatus.CONFLICT, RecommendService.SAME_TITLE);
         }
         return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK).body(recommendService.list(userId));
+    }
+
+    @PutMapping("/items/{itemId}/disabled")
+    public ResponseEntity<?> setDisabled(@PathVariable Long itemId, @RequestBody DisabledRequest request,
+            HttpServletRequest httpRequest) {
+        if (request == null || request.disabled() == null) {
+            throw new InvalidField("disabled", "사용 여부를 정해 주세요.");
+        }
+        Long userId = LoginSession.getUserId(httpRequest);
+        recommendService.setDisabled(userId, itemId, request.disabled());
+        return ResponseEntity.ok(recommendService.list(userId));
     }
 
     @DeleteMapping("/items/{itemId}")

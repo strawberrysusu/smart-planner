@@ -5,7 +5,7 @@ import { DEFAULT_DAY_COUNT, FEATURE_PAGES, plannerUrl, validDay, validDayCount, 
 
 const panels = [
   'settings', 'settings-account', 'settings-interview', 'account', 'profile',
-  'goals', 'interview', 'team', 'recommend', 'kokedama', 'shop', 'showcase', 'background', 'tools', 'drawer', 'inspector', 'event', 'task',
+  'goals', 'interview', 'team', 'recommend', 'kokedama', 'shop', 'showcase', 'background', 'tools', 'google', 'drawer', 'inspector', 'event', 'task',
 ] as const
 export type Panel = typeof panels[number]
 export const showsSnow = (panel: Panel | null) => panel === 'settings' || panel === 'goals'
@@ -91,7 +91,16 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
 
   function commit(next: Screen, push: boolean, url?: string) {
     if (closing.current || restoring.current) return
-    if (push && sameBase(current.current, previous.current)) push = false
+    if (push && overlay.current) {
+      // 겹친 창이 쓰던 기록을 그대로 쓴다. 다른 화면으로 가면 창도 함께 닫는다.
+      push = false
+      const prev = current.current
+      if (next.panel !== prev.panel || next.route.section !== prev.route.section || next.route.search !== prev.route.search) {
+        const finish = overlay.current
+        overlay.current = null
+        finish()
+      }
+    } else if (push && sameBase(current.current, previous.current)) push = false
     if (push) {
       previous.current = current.current
       next.index++
@@ -192,6 +201,8 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
       return
     }
     if (!onlyOverlay) onRestore(prev, next)
+    // 겹친 창에서 고른 날짜는 창을 닫은 뒤에도 유지한다.
+    else if (prev.route.date !== next.route.date) commit({ ...next, route: prev.route }, true, plannerUrl(prev.route))
     finish?.()
   })
 
@@ -210,9 +221,10 @@ export function usePlannerNavigation(owner: number, onRestore: (from: Screen, to
   }
 
   function openOverlay(cancel: () => void) {
-    if (overlay.current || closing.current || restoring.current) return
-    overlay.current = cancel
+    if (overlay.current || closing.current || restoring.current) return false
     commit({ ...current.current }, true)
+    overlay.current = cancel
+    return true
   }
 
   function closeOverlay(then?: () => void) {

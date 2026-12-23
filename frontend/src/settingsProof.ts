@@ -30,7 +30,7 @@ export function saveSettingsProof(token: string, ttlMs: number) {
 export function settingsHeader(path: string, method: string) {
   if (!grant) return
   if (!hasSettingsProof()) return expireSettingsProof()
-  if (/^\/api\/(settings|labels)(?:[/?]|$)/.test(path)
+  if (/^\/api\/settings(?:[/?]|$)/.test(path)
     || (method === 'POST' && /^\/api\/auth\/google\/(link(\/confirm)?|pair|unpair)$/.test(path))) {
     return grant.token
   }

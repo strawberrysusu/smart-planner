@@ -3,7 +3,7 @@ import { ACCOUNT_CHANGED, api } from './api'
 import { tr } from './i18n'
 
 type Memo = { text: string; revision: number }
-type Phase = 'loading' | 'ready' | 'saving' | 'saved' | 'failed' | 'conflict' | 'denied'
+type Phase = 'loading' | 'ready' | 'saving' | 'saved' | 'failed' | 'conflict' | 'left' | 'denied'
 type State = { key: string; base?: Memo; draft: string; phase: Phase }
 
 export function useTeamMemo(userId: number, teamId: number | undefined, visible: boolean) {
@@ -30,8 +30,12 @@ export function useTeamMemo(userId: number, teamId: number | undefined, visible:
     pending.current = null
     setState(prev => {
       if (prev.key !== key) return prev
-      if (result.status === 403 || result.status === 401 || result.code === ACCOUNT_CHANGED) {
+      if (result.status === 401 || result.code === ACCOUNT_CHANGED) {
         return { key, draft: '', phase: 'denied' }
+      }
+      // 팀에서 빠져도 내가 고치던 글만 복사할 수 있게 남긴다.
+      if (result.status === 403) {
+        return prev.base && prev.draft !== prev.base.text ? { ...prev, phase: 'left' } : { key, draft: '', phase: 'left' }
       }
       if (result.status === 409) return { ...prev, phase: 'conflict' }
       const data = result.data
@@ -39,7 +43,8 @@ export function useTeamMemo(userId: number, teamId: number | undefined, visible:
         return { ...prev, phase: 'failed' }
       }
       if (!change && !discard && prev.base && prev.draft !== prev.base.text) {
-        return data.revision === prev.base.revision ? prev : { ...prev, phase: 'conflict' }
+        if (data.revision !== prev.base.revision) return { ...prev, phase: 'conflict' }
+        return prev.phase === 'left' ? { ...prev, phase: 'ready' } : prev
       }
       return { key, base: data, draft: data.text, phase: change ? 'saved' : 'ready' }
     })
@@ -66,10 +71,10 @@ export function useTeamMemo(userId: number, teamId: number | undefined, visible:
 
   return {
     dirty, phase, text: current?.draft ?? '', disabled: !current?.base || phase === 'saving' || phase === 'loading',
-    edit: (draft: string) => setState(prev => prev.key === key && prev.base && prev.phase !== 'saving'
+    edit: (draft: string) => setState(prev => prev.key === key && prev.base && prev.phase !== 'saving' && prev.phase !== 'left'
       ? { ...prev, draft, phase: prev.phase === 'conflict' ? 'conflict' : 'ready' } : prev),
     save: () => {
-      if (!dirty || !current?.base || phase === 'conflict' || pending.current === 'write') return
+      if (!dirty || !current?.base || phase === 'conflict' || phase === 'left' || pending.current === 'write') return
       setState(prev => ({ ...prev, phase: 'saving' }))
       void request({ text: current.draft, revision: current.base.revision })
     },

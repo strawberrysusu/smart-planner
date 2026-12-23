@@ -1,5 +1,6 @@
 [data-time-grid] { container: timetable / inline-size; }
 .week-hour-short { display: none; }
+@container timetable (width >= 48rem) { .multi-days { --time-axis: 4.5rem; } }
 
 @container timetable (width < 48rem) {
   .full-week > .grid, .full-week > .sticky > .grid {

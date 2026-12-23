@@ -33,7 +33,11 @@ function list(unreadCount: number, ids: number[] = []): NotificationList {
   }
 }
 
+const unreadCounts: number[] = []
+const onUnread = (count: number) => { unreadCounts.push(count) }
+
 async function render(...responses: (NotificationList | Promise<NotificationList> | null)[]) {
+  unreadCounts.length = 0
   globalThis.fetch = async (url, options) => {
     calls.push({
       path: `${options?.method} ${url}`,
@@ -49,7 +53,7 @@ async function render(...responses: (NotificationList | Promise<NotificationList
     return startInterval(callback, ms)
   }
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
-  await act(async () => root.render(createElement(NotificationBell)))
+  await act(async () => root.render(createElement(NotificationBell, { onUnread })))
 }
 
 afterEach(async () => {
@@ -198,3 +202,26 @@ for (const keepOpen of [true, false]) {
     }
   })
 }
+
+test('안 읽은 수를 메뉴 버튼에 알리고, 뒤로 가기로 메뉴가 닫히면 목록도 닫는다', async () => {
+  await render(list(2), list(2, [1, 2]), list(0, []))
+  assert.equal(unreadCounts.at(-1), 2)
+  await toggle()
+  assert.ok(doc.querySelector('.bell-panel'))
+  assert.equal(unreadCounts.at(-1), 0)
+  await act(async () => { win.dispatchEvent(new win.Event('popstate')) })
+  assert.equal(doc.querySelector('.bell-panel'), null)
+})
+
+test('Esc는 알림 목록만 닫고 바깥 메뉴의 키 처리까지 가지 않는다', async () => {
+  let outside = 0
+  const listen = () => { outside++ }
+  win.addEventListener('keydown', listen)
+  await render(list(0), list(0, []))
+  await toggle()
+  assert.ok(doc.querySelector('.bell-panel'))
+  await act(async () => { doc.body.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+  win.removeEventListener('keydown', listen)
+  assert.equal(doc.querySelector('.bell-panel'), null)
+  assert.equal(outside, 0)
+})

@@ -49,6 +49,15 @@ test('월간 격자 첫 칸과 요일 머리글도 고른 시작 요일부터 �
   assert.deepEqual(utils.getWeekdayLabels('monday'), ['월', '화', '수', '목', '금', '토', '일'])
 })
 
+test('주 번호는 시작 요일과 관계없이 목요일이 든 ISO 주차를 쓴다', () => {
+  const week = (date: string, start: string) => utils.isoWeekNumber(utils.getWeekDates(date, start))
+  assert.equal(week('2026-12-31', 'monday'), 53)
+  assert.equal(week('2026-12-31', 'sunday'), 53)
+  assert.equal(week('2027-01-04', 'monday'), 1)
+  assert.equal(week('2024-12-30', 'monday'), 1)
+  assert.equal(week('2026-12-22', 'sunday'), 52)
+})
+
 test('기존 월 달력 칸 계산도 시작 요일을 받는다', () => {
   const cells = buildMonthCells(2026, 11, 'monday')
   assert.equal(cells[0].key, '2026-11-30')

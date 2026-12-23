@@ -1,0 +1,79 @@
+.sprout-panel {
+  container-type: inline-size;
+  --accent: var(--color-light-primary);
+  color: var(--text);
+  font-size: .875rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .sprout-panel {
+  --accent: var(--color-dark-primary);
+}
+
+.sprout-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+  padding: clamp(1rem, 3cqi, 1.75rem);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--paper);
+}
+
+.kokedama-shelf-body .sprout-layout {
+  border: 0;
+  padding: 1rem 0;
+}
+
+@container (min-width: 38rem) {
+  .sprout-layout:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+  .sprout-achievements + .sprout-achievements { border-inline-start: 1px solid var(--line); padding-inline-start: 1.5rem; }
+}
+
+.sprout-layout h3,
+.sprout-progress,
+.sprout-bonus {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.sprout-layout h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.sprout-layout h3 small { margin-inline-start: auto; color: var(--accent); }
+.sprout-layout .material-symbols-outlined { font-size: 1.25rem; }
+.sprout-layout p { margin: .5rem 0; color: var(--text-sub); font-size: .8125rem; }
+.sprout-layout p:last-child { margin: 1rem 0 0; font-weight: 500; }
+.sprout-achievements ul { list-style: none; margin: .5rem 0 0; padding: 0; }
+.sprout-achievements li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: .75rem;
+  padding-block: .625rem;
+  color: var(--text-sub);
+  border-bottom: 1px solid var(--line);
+}
+.sprout-achievements strong { color: var(--text); font-weight: 500; }
+.sprout-progress { font-size: .75rem; flex-wrap: wrap; }
+.sprout-bonus { font-weight: 600; gap: .2rem; }
+.sprout-achievements li[data-earned=true], .sprout-bonus { color: var(--accent); }
+
+.sprout-progress progress {
+  height: .375rem;
+  max-width: 100%;
+  width: 4.5rem;
+  appearance: none;
+  overflow: hidden;
+  border: none;
+  border-radius: 1rem;
+  background: var(--line);
+}
+.sprout-progress progress::-webkit-progress-bar { background: var(--line); }
+.sprout-progress progress::-webkit-progress-value { background: var(--accent); border-radius: 1rem; }
+.sprout-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 1rem; }

@@ -426,6 +426,8 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // 버튼이 꺼지기 전에 연달아 눌러도 한 번만 보낸다.
+  const lock = useRef(false)
 
   function handle(result: ApiResult<{ team: Team }>) {
     if (result.ok && result.data !== null) {
@@ -439,18 +441,24 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
 
   async function create(event: { preventDefault: () => void }) {
     event.preventDefault()
+    if (lock.current) return
+    lock.current = true
     setBusy(true)
     setError('')
     const result = await api<{ team: Team }>('POST', '/api/teams', { name })
+    lock.current = false
     setBusy(false)
     handle(result)
   }
 
   async function join(event: { preventDefault: () => void }) {
     event.preventDefault()
+    if (lock.current) return
+    lock.current = true
     setBusy(true)
     setError('')
     const result = await api<{ team: Team }>('POST', '/api/teams/join', { inviteCode: code })
+    lock.current = false
     setBusy(false)
     handle(result)
   }
@@ -691,7 +699,7 @@ function TeamCalendar({
                 {selectedEvent.icon}
               </span>
               <span>
-                {selectedEvent.isAllDay ? tr('종일') : tr('{0} 이슬', formatSignedSpoons(selectedEvent.spoons))}
+                {selectedEvent.isAllDay ? tr('종일') : tr('{0} 점', formatSignedSpoons(selectedEvent.spoons))}
               </span>
             </span>
             {selectedEventMember && (
@@ -912,13 +920,13 @@ function TeamCalendar({
 
   return (
     <div className="flex flex-col gap-3 md:flex-1 md:min-h-0">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:flex-wrap md:pr-24">
-        <div className="flex items-center gap-2 min-w-0 pr-24 md:pr-0">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:flex-wrap">
+        <div className="flex items-center gap-2 min-w-0">
           <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
             {tr('{0}년 {1}월', year, month + 1)}
           </h2>
           <span className="inline-flex min-w-0 items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface max-w-[180px]">
-            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
+            <span className="material-symbols-outlined shrink-0 text-[14px]" aria-hidden="true">
               groups
             </span>
             <span className="truncate">{team.name}</span>

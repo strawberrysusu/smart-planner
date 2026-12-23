@@ -127,12 +127,12 @@ function toRow(props: Map<string, Property>): IcsRow {
 }
 
 export function parseIcs(source: string): IcsRow[] {
-  if (encoder.encode(source).length > MAX_ICS_BYTES) fail(tr('파일은 256 KiB 이하여야 합니다.'))
+  if (encoder.encode(source).length > MAX_ICS_BYTES) fail(tr('파일은 256KB 이하여야 해요.'))
   return parseCalendar(source.replace(/\r\n/g, '\n').replace(/\n[ \t]/g, ''))
 }
 
 export function parseIcsBytes(bytes: Uint8Array): IcsRow[] {
-  if (bytes.length > MAX_ICS_BYTES) fail(tr('파일은 256 KiB 이하여야 합니다.'))
+  if (bytes.length > MAX_ICS_BYTES) fail(tr('파일은 256KB 이하여야 해요.'))
   const out = new Uint8Array(bytes.length)
   let n = 0
   for (let i = 0; i < bytes.length; i++) {

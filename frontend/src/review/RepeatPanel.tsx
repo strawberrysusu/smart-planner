@@ -3,30 +3,38 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../api'
 import { pendingRequest, type PendingRequest } from '../requestIds'
 import { tr, weekdayLabel } from '../i18n'
+import { addDays } from '../dates'
+import { previewRepeat, type Frequency, type RepeatDraft } from '../ui/utils/repeatDraft'
 
-type Props = { scheduleId: number | null; onChanged: () => void }
-type Frequency = 'DAILY' | 'WEEKLY' | 'MONTHLY'
+type Props = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void; noEvents?: boolean }
 type Scope = 'THIS' | 'FOLLOWING' | 'ALL'
 type View = { schedule: { title: string; date: string; startTime: string; allDay?: boolean }; version: string; frequency: Frequency | null;
-  until: string | null; weekdays: string; count: number; following: number; originalDate: string }
-const freqNames = { DAILY: '매일', WEEKLY: '매주', MONTHLY: '매월' }
+  until: string | null; weekdays: string; count: number; following: number; originalDate: string;
+  interval?: number; monthDay?: number | null; dates?: string[] }
+const freqNames: Record<Frequency, string> = { DAILY: '매일', WEEKLY: '매주', MONTHLY: '매월', YEARLY: '매년', CUSTOM: '직접 날짜 선택' }
 const scopeNames = { THIS: '이번만', FOLLOWING: '이번부터', ALL: '전체' }
 const weekdays = [1, 2, 3, 4, 5, 6, 7]
 
-export function RepeatPanel({ scheduleId, onChanged }: Props) {
+export function RepeatPanel({ scheduleId, onChanged, onNotice, noEvents }: Props) {
   return <section aria-label={tr('반복 일정 도구')} className="tools-panel">
-    {scheduleId === null ? <p className="tools-empty">{tr('반복할 내 일정이나 변경할 회차를 먼저 선택하세요.')}</p> :
-      <Editor key={scheduleId} id={scheduleId} onChanged={onChanged} />}
+    {scheduleId === null ? <p className="tools-empty">{noEvents ? tr('지금 보고 있는 달에 내 일정이 없어요. 먼저 새 일정을 추가해 주세요.') : tr('반복할 내 일정이나 변경할 회차를 먼저 선택하세요.')}</p> :
+      <Editor key={scheduleId} id={scheduleId} onChanged={onChanged} onNotice={onNotice} />}
   </section>
 }
 
-function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
+function Editor({id, onChanged, onNotice}: {id: number; onChanged: () => void; onNotice?: (text: string) => void}) {
   const url = `/api/calendar/repeat/${id}`
   const [view,setView] = useState<View | null>(null)
   const [reload,setReload] = useState(0)
   const [freq,setFreq] = useState<Frequency>('DAILY')
   const [until,setUntil] = useState('')
   const [days,setDays] = useState<number[]>([])
+  const [interval,setInterval] = useState('1')
+  const [monthDay,setMonthDay] = useState<number | null>(null)
+  const [endMode,setEndMode] = useState<'UNTIL' | 'COUNT'>('UNTIL')
+  const [repeatCount,setRepeatCount] = useState('3')
+  const [customDates,setCustomDates] = useState<string[]>([])
+  const [dateInput,setDateInput] = useState('')
   const [scope,setScope] = useState<Scope>('THIS')
   const [title,setTitle] = useState(''), [date,setDate] = useState(''), [time,setTime] = useState('')
   const [confirm,setConfirm] = useState(false), [busy,setBusy] = useState(false), [deleted,setDeleted] = useState(false)
@@ -43,17 +51,41 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
   },[url,reload])
 
   function refresh() { setConfirm(false); setView(null); setErr(''); setReload(x=>x+1) }
+  const startDate = view?.schedule.date ?? ''
+  const startDayOfMonth = Number(startDate.slice(-2)) || 1
+  const effectiveMonthDay = monthDay ?? startDayOfMonth
+  const intervalNumber = Number(interval)
+  const draft: RepeatDraft | undefined = view && !view.frequency ? (freq === 'CUSTOM'
+    ? { frequency: 'CUSTOM', dates: [...customDates].sort() }
+    : { frequency: freq, weekdays: freq === 'WEEKLY' ? days : [],
+        ...(intervalNumber !== 1 ? { interval: intervalNumber } : {}),
+        ...(freq === 'MONTHLY' ? { monthDay: effectiveMonthDay } : {}),
+        ...(endMode === 'COUNT' ? { count: Number(repeatCount) } : { until }) }) : undefined
+  const preview = draft ? previewRepeat(startDate, startDate, draft) : null
+  function createBody() {
+    if (!view) return {}
+    return {
+      version: view.version, frequency: freq,
+      weekdays: freq === 'WEEKLY' ? days : [],
+      ...(freq === 'CUSTOM' ? { dates: [...customDates].sort() } : {
+        ...(endMode === 'COUNT' ? { count: Number(repeatCount) } : { until }),
+        ...(intervalNumber !== 1 ? { interval: intervalNumber } : {}),
+        ...(freq === 'MONTHLY' && effectiveMonthDay !== startDayOfMonth ? { monthDay: effectiveMonthDay } : {}),
+      }),
+    }
+  }
   async function send(kind: 'CREATE'|'UPDATE'|'DELETE') {
     if (!view || sending.current) return
     sending.current = true; setBusy(true); setErr(''); setMessage('')
-    const body: Record<string,unknown> = kind === 'CREATE' ? {version:view.version,frequency:freq,until,weekdays:freq==='WEEKLY' ? days : []} :
+    const body: Record<string,unknown> = kind === 'CREATE' ? createBody() :
       {version:view.version,scope,action:kind,...(kind==='UPDATE' ? {title:title||null,date:date||null,startTime:time||null} : {})}
     pending.current = pendingRequest(pending.current,body)
     try {
       const result = await api<{affected:number}>(kind==='CREATE'?'POST':'PUT',url,{...body,requestId:pending.current.requestId})
       if (!result.ok || !result.data) { setErr(result.message || tr('요청을 완료하지 못했습니다.')); return }
       pending.current = null; setConfirm(false); setTitle(''); setDate(''); setTime(''); setScope('THIS')
-      setMessage(kind==='DELETE' ? tr('{0}회 삭제했습니다.', result.data.affected) : kind==='CREATE' ? tr('{0}회 반복 적용했습니다.', result.data.affected) : tr('{0}회 변경했습니다.', result.data.affected))
+      if (kind==='DELETE' && onNotice) onNotice(tr('{0}회 삭제했습니다.', result.data.affected))
+      else setMessage(kind==='DELETE' ? tr('{0}회 삭제했습니다.', result.data.affected) : kind==='CREATE' ? tr('{0}회 반복 적용했습니다.', result.data.affected) : tr('{0}회 변경했습니다.', result.data.affected))
       if (kind==='DELETE') { setDeleted(true); setView(null) } else refresh()
       onChanged()
     } finally { sending.current=false; setBusy(false) }
@@ -69,15 +101,44 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
       {!view.frequency ? <fieldset disabled={busy} className="tools-group">
         <legend>{tr('새 반복 설정')}</legend>
         <div className="tools-row">
-          <label>{tr('주기 ')}<select value={freq} onChange={e=>setFreq(e.target.value as Frequency)}>
+          <label>{tr('주기 ')}<select value={freq} onChange={e=>{ setFreq(e.target.value as Frequency); setErr('') }}>
             {Object.entries(freqNames).map(([v,n])=><option key={v} value={v}>{tr(n)}</option>)}</select></label>
-          <label>{tr('반복 종료일 ')}<input type="date" value={until} onChange={e=>setUntil(e.target.value)}/></label>
+          {freq !== 'CUSTOM' && <label>{tr('반복 간격 ')}<input type="number" min={1} max={100} value={interval}
+            onChange={e=>setInterval(e.target.value)} /></label>}
+          {freq !== 'CUSTOM' && <label>{tr('반복 종료 ')}<select value={endMode} onChange={e=>setEndMode(e.target.value as 'UNTIL' | 'COUNT')}>
+            <option value="UNTIL">{tr('종료일 지정')}</option>
+            <option value="COUNT">{tr('횟수 지정')}</option>
+          </select></label>}
+          {freq !== 'CUSTOM' && endMode === 'UNTIL' && <label>{tr('반복 종료일 ')}<input type="date" value={until}
+            min={startDate ? addDays(startDate, 1) : undefined} max={startDate ? addDays(startDate, 365) : undefined}
+            onChange={e=>setUntil(e.target.value)}/></label>}
+          {freq !== 'CUSTOM' && endMode === 'COUNT' && <label>{tr('반복 횟수 (원본 포함) ')}<input type="number" min={2} max={100}
+            value={repeatCount} onChange={e=>setRepeatCount(e.target.value)} /></label>}
+          {freq === 'MONTHLY' && <label>{tr('매월 날짜 ')}<select value={effectiveMonthDay} onChange={e=>setMonthDay(Number(e.target.value))}>
+            {Array.from({ length: 31 }, (_, index) => index + 1).map(day => <option key={day} value={day}>{tr('{0}일', day)}</option>)}
+          </select></label>}
         </div>
         {freq==='WEEKLY' && <fieldset className="tools-group"><legend>{tr('반복할 요일')}</legend><div className="tools-chips">{weekdays.map(day=><label key={day} className="tools-chip"><input type="checkbox" checked={days.includes(day)}
           onChange={e=>setDays(e.target.checked ? [...days,day].sort((a,b)=>a-b) : days.filter(n=>n!==day))}/> {weekdayLabel(day % 7)}</label>)}</div></fieldset>}
-        <p className="tools-hint">{tr('원본 포함 최대 100회, 366일 이내입니다. 원본은 그대로 두며 매월 해당 날짜가 없는 달은 건너뜁니다.')}</p>
+        {freq === 'CUSTOM' && <fieldset className="tools-group"><legend>{tr('직접 날짜 선택')}</legend>
+          <p className="tools-hint">{tr('시작일({0})은 항상 포함됩니다. 반복할 날짜를 하나씩 추가하세요.', startDate)}</p>
+          <div className="tools-row">
+            <label>{tr('추가할 날짜 ')}<input type="date" value={dateInput}
+              min={startDate ? addDays(startDate, 1) : undefined} max={startDate ? addDays(startDate, 365) : undefined}
+              onChange={e=>setDateInput(e.target.value)} /></label>
+            <div className="tools-actions"><button type="button" className="tools-secondary" disabled={!dateInput || customDates.includes(dateInput)}
+              onClick={()=>{ setCustomDates(prev=>[...new Set([...prev, dateInput])].sort()); setDateInput('') }}>{tr('날짜 추가')}</button></div>
+          </div>
+          {customDates.length > 0 && <div className="tools-chips">{customDates.map(day =>
+            <button key={day} type="button" className="tools-chip" aria-label={tr('날짜 제거: {0}', day)}
+              onClick={()=>setCustomDates(prev=>prev.filter(value=>value!==day))}>{day} ×</button>)}</div>}
+          <p className="tools-hint">{tr('최대 100회, 시작일 다음 날부터 365일 이내에서 선택할 수 있어요.')}</p>
+        </fieldset>}
+        {preview?.error && <p className="tools-hint">{preview.error}</p>}
+        {preview && !preview.error && <p className="tools-hint">{tr('첫 일정 포함 총 {0}회', preview.count)}</p>}
+        <p className="tools-hint">{tr('원본을 포함해 최대 100회, 시작일 다음 날부터 365일 이내까지 만들 수 있어요. 원본은 그대로 두고, 매월 반복에서 해당 날짜가 없는 달은 건너뛰어요.')}</p>
         <p className="tools-hint">{tr('기간·기본 알림·추가 알림·부재중 표시·공개 범위·상세 정보와 색상을 복사합니다. 참석자 초대는 각 회차에서 따로 설정하세요.')}</p>
-        <div className="tools-actions"><button type="button" className="tools-primary" disabled={!until || (freq==='WEEKLY' && !days.length)} onClick={()=>void send('CREATE')}>{tr('반복 적용')}</button></div>
+        <div className="tools-actions"><button type="button" className="tools-primary" disabled={busy || !preview || Boolean(preview.error)} onClick={()=>void send('CREATE')}>{tr('반복 적용')}</button></div>
       </fieldset> : <fieldset disabled={busy} className="tools-group">
         <legend>{tr('반복 회차 관리')}</legend>
         <p className="tools-summary">{tr('{0} {1} · 최초 종료일 {2} · 남은 일정 {3}건', tr(freqNames[view.frequency]), view.weekdays && view.weekdays.split(',').map(n=>weekdayLabel(Number(n) % 7)).join('·'), view.until, view.count)}</p>

@@ -110,7 +110,7 @@ test('팀의 이어지는 날도 가려진 제목·팀원만 사용하며 메뉴
   assert.doesNotMatch(doc.body.innerHTML, /개인 메모|개인 주소|개인 라벨|private.invalid|일정 추가|aria-haspopup/)
 })
 
-test('오늘에만 진한 원, 오늘과 다른 선택일에만 색상 테두리', async () => {
+test('오늘과 선택일에 서로 다른 색의 원을 표시한다', async () => {
   for (const selectedDate of ['2028-02-02', '2028-02-01']) {
     await render([trip], { selectedDate, today: '2028-02-01' })
     const buttons = [...doc.querySelectorAll('button[aria-pressed]')]
@@ -118,8 +118,8 @@ test('오늘에만 진한 원, 오늘과 다른 선택일에만 색상 테두리
     buttons.forEach((button, i) => {
       const marker = button.querySelector('span')!.classList
       assert.equal(button.getAttribute('aria-current'), i === 0 ? 'date' : null)
-      for (const name of ['bg-light-ink', 'dark:bg-dark-ink']) assert.equal(marker.contains(name), i === 0)
-      for (const name of ['ring-2', 'ring-inset', 'ring-light-tertiary', 'dark:ring-dark-tertiary']) {
+      for (const name of ['bg-light-primary', 'dark:bg-dark-primary']) assert.equal(marker.contains(name), i === 0)
+      for (const name of ['bg-light-tertiary-container', 'dark:bg-dark-tertiary', 'text-light-on-tertiary', 'dark:text-dark-on-tertiary']) {
         assert.equal(marker.contains(name), i === 1 && selectedDate === '2028-02-02')
       }
     })

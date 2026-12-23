@@ -36,7 +36,6 @@ const PANEL_LABELS: { panel: 'team' | 'goals' | 'interview' | 'recommend'; label
 const CARD = 'overflow-hidden rounded-lg border border-light-outline-variant bg-light-surface-container-lowest dark:border-dark-outline-variant dark:bg-dark-surface-container-low';
 const CARD_TITLE = 'm-0 font-title text-title-md font-bold text-light-on-surface dark:text-dark-on-surface';
 const CARD_HINT = 'font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant';
-const PREF_ICON = 'grid size-8 shrink-0 place-items-center rounded-full bg-light-surface-container text-light-on-surface-variant dark:bg-dark-surface-container-high dark:text-dark-on-surface-variant';
 
 export const ProfileModal: React.FC<ProfileModalProps> = ({
   isOpen,
@@ -108,7 +107,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   <span className="flex min-w-0 flex-col">
                     <span className="font-body text-body-md font-medium">{tr('계정 설정')}</span>
                     <small className="mt-0.5 font-body text-body-sm font-normal text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      {tr('닉네임·비밀번호·달력·알림·라벨')}
+                      {tr('닉네임·비밀번호·Google 연결·알림')}
                     </small>
                   </span>
                   <span className={`${SETTINGS_ROW_ICON} ml-auto`} aria-hidden="true">chevron_right</span>
@@ -122,13 +121,11 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
             <h3 className={SETTINGS_GROUP_TITLE}>{tr('화면')}</h3>
 
             <div className={CARD}>
-              <div className="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container sm:px-4">
-                <span className={PREF_ICON} aria-hidden="true">
-                  <span className="material-symbols-outlined text-[18px]">contrast</span>
-                </span>
+              <div className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container">
+                <span className={SETTINGS_ROW_ICON} aria-hidden="true">contrast</span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-body text-body-md font-medium text-light-on-surface dark:text-dark-on-surface">
-                    {tr('화면 테마')}
+                    {tr('화면 모드')}
                   </span>
                   <span className={`mt-0.5 block ${CARD_HINT}`}>
                     {isDark ? tr('다크 모드') : tr('라이트 모드')}
@@ -138,7 +135,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   type="button"
                   role="switch"
                   aria-checked={isDark}
-                  aria-label={tr('화면 테마')}
+                  aria-label={tr('화면 모드')}
                   onClick={onToggleTheme}
                   className="inline-flex min-h-11 shrink-0 items-center rounded-full p-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary dark:focus-visible:outline-dark-primary"
                 >
@@ -159,16 +156,16 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
             </div>
 
-            <section className={CARD} aria-label={tr('하루 이슬 목표')}>
+            <section className={CARD} aria-label={tr('하루 예상 부하 기준')}>
               <header className="px-4 pb-3 pt-4">
                 <div className="flex items-start justify-between gap-3">
-                  <h4 className={CARD_TITLE}>{tr('하루 이슬 목표')}</h4>
+                  <h4 className={CARD_TITLE}>{tr('하루 예상 부하 기준')}</h4>
                   <span className="whitespace-nowrap font-mono text-mono-md tabular-nums text-light-primary dark:text-dark-primary">
-                    {tr('{0} 이슬 / 일', dailyCapacity)}
+                    {tr('{0} 점 / 일', dailyCapacity)}
                   </span>
                 </div>
                 <p className={`mt-1 ${CARD_HINT}`}>
-                  {tr('이슬은 이 브라우저에만 저장되는 화면 설정이에요. 일정은 서버에 저장됩니다.')}
+                  {tr('예상 부하 기준은 이 브라우저에만 저장되며 새싹에 영향을 주지 않아요.')}
                 </p>
               </header>
               <div className="flex flex-col gap-2 border-t border-light-outline-variant/70 px-4 py-4 dark:border-dark-outline-variant/70">
@@ -178,14 +175,15 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                   max={16}
                   step={1}
                   value={dailyCapacity}
-                  aria-label={tr('하루 이슬 목표')}
+                  aria-label={tr('하루 예상 부하 기준')}
                   onChange={(e) => onChangeDailyCapacity(Number(e.target.value))}
                   className="w-full accent-light-primary dark:accent-dark-primary"
                 />
-                <div className="flex justify-between font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  <span>{tr('6 (여유)')}</span>
-                  <span>{tr('10 (기본)')}</span>
-                  <span>{tr('16 (넉넉)')}</span>
+                {/* 10은 6~16의 40% 자리라서 양쪽 칸을 2:3으로 나눈다. */}
+                <div className="grid grid-cols-[2fr_auto_3fr] gap-x-1 wrap-normal font-mono text-mono-sm text-[length:min(0.75rem,3.75vw)] text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span>{tr('6 (가볍게)')}</span>
+                  <span className="-translate-x-[10%] text-center">{tr('10 (기본)')}</span>
+                  <span className="text-right">{tr('16 (바쁘게)')}</span>
                 </div>
               </div>
             </section>

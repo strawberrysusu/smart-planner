@@ -24,7 +24,7 @@
   background: var(--color-light-surface-container-lowest, #ffffff);
   color: var(--color-light-on-surface, #1a1c1c);
   box-shadow: 0 1.25rem 3rem rgb(17 24 39 / 24%);
-  font-family: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-family: var(--font-body);
 }
 
 .dark .planner-confirm-dialog {
@@ -37,7 +37,7 @@
 
 .planner-confirm-title {
   margin: 0 0 0.5rem;
-  font-family: "Alata", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-family: var(--font-headline);
   font-size: 1.25rem;
   line-height: 1.6rem;
   font-weight: 400;

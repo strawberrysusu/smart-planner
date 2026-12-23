@@ -1,5 +1,6 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { currentLanguage, tr } from '../../i18n';
+import { useOverlayBack, type OverlayHistory } from '../../useOverlayBack';
 import type { ViewMode } from '../types/calendar';
 import { formatMonthName, formatYearMonth } from '../utils/calendarUtils';
 import { MiniCalendar } from './MiniCalendar';
@@ -10,26 +11,28 @@ interface Props {
   viewMode?: ViewMode;
   onJumpDate: (date: string) => void;
   onToday: () => void;
+  overlay?: OverlayHistory;
 }
 
 const minYear = 1900;
 const maxYear = 2999;
 const twoDigits = (n: number) => String(n).padStart(2, '0');
 
-export function MobileMonthPicker({ selectedDate, showHolidays, viewMode = 'month', onJumpDate, onToday }: Props) {
+export function MobileMonthPicker({ selectedDate, showHolidays, viewMode = 'month', onJumpDate, onToday, overlay }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const back = useOverlayBack(overlay, () => dialog.current?.close());
   const isCalendarSheet = viewMode !== 'month';
   const openDialog = () => {
-    if (!dialog.current) return;
-    if (!dialog.current.open) dialog.current.showModal();
+    if (!dialog.current || dialog.current.open) return;
+    dialog.current.showModal();
     setOpen(true);
+    back.opened();
   };
 
   const month = formatMonthName(selectedDate);
   const label = tr('{0}, 날짜 이동', formatYearMonth(selectedDate));
-  const close = () => dialog.current?.close();
 
   return (
     <>
@@ -43,18 +46,19 @@ export function MobileMonthPicker({ selectedDate, showHolidays, viewMode = 'mont
       </h1>
       <dialog ref={dialog} aria-label={label} onClose={() => {
         setOpen(false);
+        back.close();
         trigger.current?.focus({ preventScroll: true });
       }}
-        onClick={e => { if (e.target === e.currentTarget) close(); }}
+        onClick={e => { if (e.target === e.currentTarget) back.close(); }}
         className={isCalendarSheet
           ? 'fixed inset-x-0 top-0 m-0 w-full max-w-none h-[60dvh] max-h-[90dvh] rounded-b-2xl shadow-xl bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface backdrop:bg-black/40 overflow-hidden'
           : 'fixed inset-0 m-0 h-dvh w-full max-w-none bg-transparent p-0 text-light-on-surface dark:text-dark-on-surface backdrop:bg-transparent overflow-hidden'}>
         {open && (isCalendarSheet ? (
           <div className="flex h-full min-h-0 flex-col p-3">
             <MiniCalendar expanded selectedDate={selectedDate} showHolidays={showHolidays}
-              onHeaderClick={close}
-              onToday={() => { close(); onToday(); }}
-              onSelectDate={date => { close(); onJumpDate(date); }} />
+              onHeaderClick={back.close}
+              onToday={() => { onToday(); back.close(); }}
+              onSelectDate={date => { onJumpDate(date); back.close(); }} />
           </div>
         ) : (
           <div className="mx-3 mt-[max(0.75rem,env(safe-area-inset-top))] rounded-[1.75rem] border border-light-outline-variant/70 bg-light-surface-container-low/95 p-2 shadow-[0_16px_40px_rgba(0,0,0,0.16)] backdrop-blur-xl dark:border-white/10 dark:bg-[#2c2c2e]/95 dark:shadow-[0_16px_40px_rgba(0,0,0,0.5)]">
@@ -71,10 +75,12 @@ interface YearItem {
   label: string;
 }
 
-const WHEEL_ITEM_HEIGHT = 48;
+const WHEEL_ITEM_REM = 3;
 const WHEEL_VISIBLE_ITEMS = 5;
-const WHEEL_HEIGHT = WHEEL_ITEM_HEIGHT * WHEEL_VISIBLE_ITEMS;
-const WHEEL_PADDING = WHEEL_ITEM_HEIGHT * Math.floor(WHEEL_VISIBLE_ITEMS / 2);
+const WHEEL_HEIGHT = `${WHEEL_ITEM_REM * WHEEL_VISIBLE_ITEMS}rem`;
+const WHEEL_PADDING = `${WHEEL_ITEM_REM * Math.floor(WHEEL_VISIBLE_ITEMS / 2)}rem`;
+// 글자 크기 설정에 따라 한 칸의 높이가 달라진다.
+const wheelItemHeight = () => WHEEL_ITEM_REM * (parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16);
 const WHEEL_MASK = 'linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.4) 14%, black 32%, black 68%, rgba(0,0,0,0.4) 86%, transparent 100%)';
 
 function optionTone(distance: number) {
@@ -89,7 +95,7 @@ function useWheelScroll() {
   const scrollToIndex = useCallback((index: number, smooth: boolean) => {
     const el = listRef.current;
     if (!el) return;
-    const top = index * WHEEL_ITEM_HEIGHT;
+    const top = index * wheelItemHeight();
     const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     if (!smooth || reduceMotion) {
       el.scrollTop = top;
@@ -130,7 +136,7 @@ const WheelColumn = memo(function WheelColumn({ label, items, value, onChange }:
     lastValue.current = value;
     if (first || fromScroll.current) {
       fromScroll.current = false;
-      el.scrollTop = selectedIndex * WHEEL_ITEM_HEIGHT;
+      el.scrollTop = selectedIndex * wheelItemHeight();
     } else {
       scrollToIndex(selectedIndex, true);
     }
@@ -149,7 +155,7 @@ const WheelColumn = memo(function WheelColumn({ label, items, value, onChange }:
           scrollTimerRef.current = window.setTimeout(() => {
             const el = listRef.current;
             if (!el) return;
-            const index = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT)));
+            const index = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / wheelItemHeight())));
             const next = items[index]?.value;
             if (next !== undefined && next !== value) {
               fromScroll.current = true;
@@ -230,13 +236,13 @@ const MonthWheelColumn = memo(function MonthWheelColumn({ label, year, month, la
     const prev = previous.current;
     if (!prev) {
       previous.current = { absolute, base: baseAbs };
-      el.scrollTop = Math.max(0, absolute - baseAbs) * WHEEL_ITEM_HEIGHT;
+      el.scrollTop = Math.max(0, absolute - baseAbs) * wheelItemHeight();
       return;
     }
     if (prev.absolute === absolute && prev.base === baseAbs) return;
     previous.current = { absolute, base: baseAbs };
     if (prev.base !== baseAbs) {
-      el.scrollTop = Math.max(0, absolute - baseAbs) * WHEEL_ITEM_HEIGHT;
+      el.scrollTop = Math.max(0, absolute - baseAbs) * wheelItemHeight();
       fromScroll.current = false;
       tapped.current = false;
       animatingRef.current = false;
@@ -252,10 +258,10 @@ const MonthWheelColumn = memo(function MonthWheelColumn({ label, year, month, la
         ((scrolled || clicked) && (index < MONTH_SAFE || index > MONTH_WINDOW - 1 - MONTH_SAFE))) {
         return;
       }
-      if (scrolled) el.scrollTop = index * WHEEL_ITEM_HEIGHT;
+      if (scrolled) el.scrollTop = index * wheelItemHeight();
       return;
     }
-    el.scrollTop = Math.max(0, absolute - baseAbs) * WHEEL_ITEM_HEIGHT;
+    el.scrollTop = Math.max(0, absolute - baseAbs) * wheelItemHeight();
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [absolute, baseAbs]);
 
@@ -278,7 +284,7 @@ const MonthWheelColumn = memo(function MonthWheelColumn({ label, year, month, la
           scrollTimerRef.current = window.setTimeout(() => {
             const el = listRef.current;
             if (!el) return;
-            const index = Math.max(0, Math.min(MONTH_WINDOW - 1, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT)));
+            const index = Math.max(0, Math.min(MONTH_WINDOW - 1, Math.round(el.scrollTop / wheelItemHeight())));
             const targetAbsolute = baseAbs + index;
             if (targetAbsolute !== absolute) {
               if (index < MONTH_SAFE || index > MONTH_WINDOW - 1 - MONTH_SAFE) {

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react'
+import { Fragment, useLayoutEffect, useMemo, useRef } from 'react'
 import { koreanDate } from '../../dates'
 import { getCalendarDay, calendarDateTone } from '../../holidayStore'
 import { useSettingsPreferences } from '../../settingsPreferences'
@@ -135,8 +135,8 @@ export function AgendaView({
                       aria-pressed={selected} aria-current={isToday ? 'date' : undefined} onClick={() => onSelectDate(iso)}
                       className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full pr-1 ${toneClass || muted}`}>
                       <span className={`grid size-10 place-items-center rounded-full text-[1.25rem] font-medium leading-none tabular-nums ${isToday
-                        ? `bg-light-ink text-light-on-ink dark:bg-dark-ink dark:text-dark-on-ink ${filledToneClass}`
-                        : selected ? `ring-2 ring-inset ring-light-tertiary dark:ring-dark-tertiary ${toneClass || 'text-light-on-surface dark:text-dark-on-surface'}`
+                        ? `bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary ${filledToneClass}`
+                        : selected ? `bg-light-tertiary-container dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary ${filledToneClass}`
                           : 'bg-light-surface-container-low dark:bg-dark-surface-container-low'}`}>
                         {Number(iso.slice(8))}
                       </span>
@@ -177,16 +177,19 @@ export function AgendaView({
                           data-agenda-part={period?.part} data-join-next={joinNext || undefined}
                           style={accent ? { '--agenda-accent': accent, color: 'inherit' } as React.CSSProperties : undefined}
                           onClick={() => { onSelectDate(iso); onSelectEvent?.(event, iso) }}
-                          className={`flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left ${getEventColorClasses(event).compactCard} ${active ? 'ring-2 ring-light-ink dark:ring-dark-ink' : ''}`}>
+                          className={`flex min-h-14 w-full items-center gap-3 @max-[18rem]:flex-wrap @max-[18rem]:gap-y-1 rounded-lg px-3 py-2 text-left ${getEventColorClasses(event).compactCard} ${active ? 'ring-2 ring-light-ink dark:ring-dark-ink' : ''}`}>
                           <span className="sr-only">{date} {period && `${formatSliceTime(slice)} `}</span>
-                          <span className="shrink-0 w-[6.7rem] text-[0.75rem] font-normal tabular-nums break-keep">{period?.label ?? formatSliceTime(slice)}</span>
-                          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                          <span className={`shrink-0 ${period ? 'w-[calc(5.7rem+3px)]' : 'w-[6.7rem]'} @max-[18rem]:w-full text-[0.75rem] font-normal tabular-nums break-keep`}>{period?.label ?? formatSliceTime(slice)}</span>
+                          <span className="min-w-0 flex-1 @max-[18rem]:basis-full [overflow-wrap:anywhere]">
                             <span className={`block text-[0.875rem] ${continued ? 'font-normal' : 'font-medium'}`}>{event.title}</span>
                             {continued && <span className="sr-only">{tr('전날부터 이어지는 일정')}</span>}
-                            {showRange && <span className="block text-xs mt-0.5 text-pretty break-keep">{schedule}</span>}
+                            {showRange && <span className="block text-xs mt-0.5 text-pretty break-keep">
+                              {/* 줄이 바뀌어도 '· 종일'만 따로 떨어지지 않게 시작과 끝을 각각 묶는다. */}
+                              {schedule.split(' ~ ').map((part, i, all) => <Fragment key={i}><span className="inline-block">{part}{i < all.length - 1 && ' ~'}</span>{i < all.length - 1 && ' '}</Fragment>)}
+                            </span>}
                             {meta && <span className="block text-xs mt-0.5">{meta}</span>}
                           </span>
-                          {onSelectEvent && !continued && <span aria-hidden="true" className="hidden @sm:block material-symbols-outlined text-lg shrink-0">chevron_right</span>}
+                          {onSelectEvent && !continued && <span aria-hidden="true" className="hidden @sm:block @max-[18rem]:hidden! material-symbols-outlined text-lg shrink-0">chevron_right</span>}
                         </button>
                       </li>
                     )

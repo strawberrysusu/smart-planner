@@ -50,8 +50,6 @@ export type SettingsText = {
   mapAppHint: string
   appNotifications: string
   appNotificationsHint: string
-  todaysEvents: string
-  todaysEventsHint: string
   textSize: string
   textSizeHint: string
   appearance: string
@@ -67,9 +65,9 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     title: '설정',
     lead: '달력과 화면을 내게 맞게 조정해요.',
     accountGroup: '계정',
-    accountTitle: '계정 및 달력 설정',
-    accountHint: '프로필, 비밀번호, Google 연결, 알림, 라벨 관리',
-    accountLead: '프로필, 비밀번호, Google 연결, 알림, 라벨을 관리해요.',
+    accountTitle: '계정 설정',
+    accountHint: '닉네임·비밀번호·Google 연결·알림',
+    accountLead: '프로필, 비밀번호, Google 연결, 알림을 관리해요.',
     learningGroup: '학습',
     interview: '면접 연습',
     vocabulary: '일본어 단어 학습',
@@ -103,10 +101,8 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     mapAppHint: '일정의 장소를 열 때 쓸 지도예요.',
     appNotifications: '앱 알림',
     appNotificationsHint: '끄면 앱 안의 알림 종을 숨기고 알림 조회를 멈춰요. 서버에는 알림이 계속 쌓여요.',
-    todaysEvents: '오늘의 일정',
-    todaysEventsHint: '아침 일정 요약은 준비 중이에요.',
     textSize: '글자 크기',
-    textSizeHint: '기본은 작게예요.',
+    textSizeHint: '처음에는 작게로 되어 있어요.',
     appearance: '화면 모드',
     appearanceHint: '기기 설정을 따르거나 라이트·다크 모드를 골라요.',
     saturdayBlue: '토요일 파란색',
@@ -118,9 +114,9 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     title: 'Settings',
     lead: 'Adjust your calendar and display.',
     accountGroup: 'Account',
-    accountTitle: 'Account & Calendar',
-    accountHint: 'Profile, password, Google link, notifications, labels',
-    accountLead: 'Manage your profile, password, Google link, notifications, and labels.',
+    accountTitle: 'Account settings',
+    accountHint: 'Nickname, password, Google link, alerts',
+    accountLead: 'Manage your profile, password, Google link, and notifications.',
     learningGroup: 'Learning',
     interview: 'Interview practice',
     vocabulary: 'Japanese vocabulary',
@@ -154,8 +150,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     mapAppHint: 'Map app used to open event locations.',
     appNotifications: 'App notifications',
     appNotificationsHint: 'Turning this off hides the bell and stops checking for alerts. Notifications still accumulate on the server.',
-    todaysEvents: 'Today’s Events',
-    todaysEventsHint: 'Morning summaries are not available yet.',
     textSize: 'Text size',
     textSizeHint: 'Small by default.',
     appearance: 'Appearance',
@@ -169,9 +163,9 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     title: '設定',
     lead: 'カレンダーと画面を自分に合わせます。',
     accountGroup: 'アカウント',
-    accountTitle: 'アカウントとカレンダー設定',
-    accountHint: 'プロフィール、パスワード、Google連携、通知、ラベル管理',
-    accountLead: 'プロフィール、パスワード、Google連携、通知、ラベルを管理します。',
+    accountTitle: 'アカウント設定',
+    accountHint: 'ニックネーム・パスワード・Google連携・通知',
+    accountLead: 'プロフィール、パスワード、Google連携、通知を管理します。',
     learningGroup: '学習',
     interview: '面接練習',
     vocabulary: '日本語単語学習',
@@ -205,8 +199,6 @@ const TEXT: Record<SettingsLanguage, SettingsText> = {
     mapAppHint: '予定の場所を開くときに使う地図です。',
     appNotifications: 'アプリ通知',
     appNotificationsHint: 'オフにするとベルを非表示にし、通知の取得を停止します。サーバーには引き続き通知が届きます。',
-    todaysEvents: '今日の予定',
-    todaysEventsHint: '朝の予定のまとめは準備中です。',
     textSize: '文字サイズ',
     textSizeHint: '初期設定は小です。',
     appearance: '画面モード',

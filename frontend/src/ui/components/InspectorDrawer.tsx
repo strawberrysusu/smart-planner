@@ -10,7 +10,7 @@ import { ScheduleSplit, type PinnedMemoProps } from './ScheduleSplit';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import SpoonStatusBar from '../../SpoonStatusBar';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary, type TaskItem } from '../types/calendar';
-import { recoveryTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
+import { dueTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 import { tr } from '../../i18n';
 
 export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEvent; readOnly?: boolean }) {
@@ -129,13 +129,13 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           }}
           className="inline-flex items-center justify-center w-10 h-10 max-lg:size-[44px] shrink-0 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
         >
-          <span aria-hidden="true" className="text-[1.375rem] leading-none">⋯</span>
+          <span aria-hidden="true" lang="ko" className="text-[1.375rem] leading-none [:lang(ja)_&]:[font-family:'Malgun_Gothic','Apple_SD_Gothic_Neo',sans-serif]">⋯</span>
         </button>
       ),
     };
   };
 
-  const recovery = !readOnly && onEditTask ? recoveryTasksForDay(tasks, selectedDate) : [];
+  const dueTasks = !readOnly && onEditTask ? dueTasksForDay(tasks, selectedDate) : [];
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
 
   const tone = getSpoonMeterTone(daySummary, dailyCapacity);
@@ -205,7 +205,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     const spoonString =
       displayEvent.isAllDay
         ? tr('{0} · 종일', calLabel)
-        : tr('{0} · {1} 이슬', calLabel, formatSignedSpoons(displayEvent.spoons));
+        : tr('{0} · {1} 점', calLabel, formatSignedSpoons(displayEvent.spoons));
 
     return (
       <div className="flex flex-col gap-gutter-md h-full min-h-0 overflow-y-auto">
@@ -268,7 +268,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <h2 tabIndex={-1} ref={hideCollapseButton ? desktopHeading : undefined} className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface text-balance">
               {displayEvent.title}
             </h2>
-            <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
+            <p className="font-mono text-mono-md text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums break-keep">
               {timeString}{eventZone(displayEvent) !== storageZone && ` · ${eventZone(displayEvent)}`}
             </p>
           </div>
@@ -291,7 +291,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           )}
         </div>
 
-        {/* 첫 완료에만 보상하며 실제 지급량은 서버가 한도에 따라 정한다. */}
+        {/* 활동은 첫 완료에만 기록한다. */}
         {editable && onToggleComplete && (
           <div className="flex flex-col gap-1.5 shrink-0">
             <button
@@ -310,9 +310,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               {displayEvent.completed ? tr('완료 취소') : tr('완료하기')}
             </button>
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {displayEvent.completed ? tr('완료한 일정이에요. 취소해도 받은 이슬은 그대로예요.')
-                : displayEvent.spoonReward ? tr('처음 완료하면 보상 이슬 {0}개를 받아요. (주간·월간 한도까지)', displayEvent.spoonReward)
-                : tr('일정 수정에서 라벨을 고르면 완료할 때 보상 이슬을 받을 수 있어요.')}
+              {displayEvent.completed ? tr('완료한 일정이에요. 취소해도 기록한 활동은 그대로예요.')
+                : displayEvent.spoonReward ? tr('처음 완료하면 오늘 활동에 {0}점을 더해요.', displayEvent.spoonReward)
+                : tr('라벨이 있는 일정을 처음 완료하면 활동 점수가 쌓여요.')}
             </p>
           </div>
         )}
@@ -360,7 +360,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             onClick={() => onCreateOnDate(selectedDate)}
             aria-label={tr('선택한 날짜에 일정 추가')}
             title={tr('일정 추가')}
-            className="inline-flex items-center justify-center w-8 h-8 max-lg:size-[44px] rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high text-light-primary dark:text-dark-primary hover:bg-light-surface-container-highest dark:hover:bg-dark-surface-container-highest transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 max-lg:size-[44px] rounded-full planner-create-action transition-colors"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               add
@@ -389,7 +389,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         </div>
         <span className="font-mono tabular-nums">{compactSpoonLabel}{netStress >= 0 && `/${dailyCapacity}`}</span>
       </div>
-      {!readOnly && spoonStatus && <SpoonStatusBar status={spoonStatus} />}
+      {!readOnly && spoonStatus?.growth && <SpoonStatusBar status={spoonStatus} />}
 
       {!readOnly && onPickLabel && categories.length > 0 && (
         <DayLabelPicker key={selectedDate} categories={categories} onPickLabel={onPickLabel} onCreateLabel={onCreateLabel}
@@ -435,15 +435,15 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
       <ScheduleSplit teamMemo={teamMemo} desktop={hideCollapseButton} pinnedMemo={pinnedMemo} onSavePinnedMemo={onSavePinnedMemo}
         memoStatus={memoStatus} onRetryMemo={onRetryMemo}>
-        {recovery.map(task => (
+        {dueTasks.map(task => (
           <button key={task.id} type="button" onClick={() => onEditTask?.(task)}
             className="flex shrink-0 items-center gap-2 rounded-md p-3 text-left text-body-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">
-            <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
+            <span aria-hidden="true" className="material-symbols-outlined shrink-0">{task.layer === 'recovery' ? 'spa' : 'task_alt'}</span>
             <span className="flex-1 min-w-0 break-words">{task.title}</span>
-            <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 이슬')}</span>
+            <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 점')}</span>
           </button>
         ))}
-        {sortedDayEvents.length === 0 && recovery.length === 0 ? (
+        {sortedDayEvents.length === 0 && dueTasks.length === 0 ? (
           <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-start gap-2">
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {tr('{0}에는 예정된 일정이 없습니다.', formatMonthDay(selectedDate))}
@@ -451,7 +451,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <button
               type="button"
               onClick={() => onCreateOnDate(selectedDate)}
-              className="inline-flex items-center gap-1 px-3 py-1 max-lg:min-h-[44px] rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm"
+              className="inline-flex items-center gap-1 px-3 py-1 max-lg:min-h-[44px] rounded-full planner-create-action font-label text-label-sm"
             >
               <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                 add
@@ -485,7 +485,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                       {ev.completed && '✓ '}{ev.title}
                     </span>
                     <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-                      {ev.isAllDay ? tr('종일') : tr('{0} · {1} 이슬', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}
+                      {ev.isAllDay ? tr('종일') : tr('{0} · {1} 점', formatSliceTime(slice), formatSignedSpoons(spoonsForSlice(slice)))}
                     </span>
                   </span>
 
@@ -520,7 +520,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
         inert={sheetOpen}
         aria-label={tr('선택한 날짜 일정 및 상세')}
         className={`hidden md:flex flex-col shrink-0 bg-light-surface-container-low dark:bg-dark-surface-container-low border-l border-light-outline-variant dark:border-dark-outline-variant overflow-hidden transition-[width] duration-300 ease-[cubic-bezier(0.2,0,0,1)] ${
-          rightPanelOpen ? 'w-[56px] lg:w-[320px]' : 'w-[56px]'
+          rightPanelOpen ? 'w-[max(56px,3rem)] lg:w-[320px]' : 'w-[max(56px,3rem)]'
         }`}
       >
         <div className="px-3 pt-3 pb-1 flex items-center justify-end shrink-0">
@@ -552,7 +552,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               onClick={() => onCreateOnDate(selectedDate)}
               aria-label={tr('선택한 날짜에 일정 추가')}
               title={tr('새 일정')}
-              className="w-10 h-10 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink shadow-xs hover:bg-light-ink-hover dark:hover:bg-dark-ink-hover hover:scale-105 active:scale-95 flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] cursor-pointer"
+              className="w-10 h-10 rounded-full planner-create-action shadow-xs hover:scale-105 active:scale-95 flex items-center justify-center transition-all duration-200 ease-[cubic-bezier(0.2,0,0,1)] cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                 add
@@ -576,6 +576,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             {sortedDayEvents.slice(0, 6).map((slice) => {
               const ev = slice.event;
               const colorClasses = getEventColorClasses(ev);
+              const member = readOnly ? getPrimaryMemberConfig(ev) : null;
               const isSelected = ev.id === event?.id;
               return (
                 <button
@@ -584,7 +585,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   {...eventMenu(ev)?.gestures}
                   onClick={() => onSelectEvent(ev)}
                   aria-label={tr('{0} 상세 보기', ev.title)}
-                  title={`${ev.title} · ${formatSliceTime(slice)}`}
+                  title={member ? `${ev.title} · ${member.name} · ${formatSliceTime(slice)}` : `${ev.title} · ${formatSliceTime(slice)}`}
                   className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-state-change ${
                     isSelected
                       ? 'bg-light-surface-container-high dark:bg-dark-surface-container-high ring-1 ring-light-ink dark:ring-dark-ink'
@@ -592,7 +593,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   }`}
                 >
                   <span
-                    className={`w-5 h-5 rounded-sm flex items-center justify-center ${colorClasses.badge}`}
+                    className={`w-5 h-5 rounded-sm flex items-center justify-center ${member ? member.badgeClass : colorClasses.badge}`}
                     aria-hidden="true"
                   >
                     <span className="material-symbols-outlined text-[12px]" aria-hidden="true">

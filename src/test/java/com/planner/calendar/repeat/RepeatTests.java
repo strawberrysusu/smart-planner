@@ -109,6 +109,81 @@ class RepeatTests {
         assertThatThrownBy(()->RepeatRule.plan(jan,RepeatRule.Frequency.WEEKLY,"2032-02-04",List.of(0))).isInstanceOf(CalendarRuleException.class);
     }
 
+    @Test void extendedRulesSupportIntervalsCustomMonthlyDaysYearlyAndCount() {
+        var daily = day("2032-01-01");
+        var everyTwoDays = RepeatRule.plan(daily, RepeatRule.Frequency.DAILY, "2032-01-07", List.of(),
+                2, null, null, null);
+        assertThat(everyTwoDays.dates()).containsExactly(daily, day("2032-01-03"), day("2032-01-05"), day("2032-01-07"));
+        var weekly = day("2032-01-05");
+        var biweekly = RepeatRule.plan(weekly, RepeatRule.Frequency.WEEKLY, "2032-01-19", List.of(1, 3),
+                2, null, null, null);
+        assertThat(biweekly.dates()).containsExactly(weekly, day("2032-01-07"), day("2032-01-19"));
+
+        var monthly = day("2032-01-20");
+        var everyOtherMonth = RepeatRule.plan(monthly, RepeatRule.Frequency.MONTHLY, "2032-05-20", List.of(),
+                2, 15, null, null);
+        assertThat(everyOtherMonth.dates()).containsExactly(monthly, day("2032-03-15"), day("2032-05-15"));
+        assertThat(everyOtherMonth.monthDay()).isEqualTo(15);
+        assertThat(everyOtherMonth.interval()).isEqualTo(2);
+
+        var march = day("2032-03-01");
+        assertThat(RepeatRule.plan(march, RepeatRule.Frequency.YEARLY, "2033-03-01", List.of(), null, null, null, null)
+                .dates()).containsExactly(march, day("2033-03-01"));
+        assertThat(RepeatRule.plan(day("2032-01-01"), RepeatRule.Frequency.DAILY, null, List.of(),
+                null, null, null, 5).dates())
+                .containsExactly(day("2032-01-01"), day("2032-01-02"), day("2032-01-03"), day("2032-01-04"), day("2032-01-05"));
+
+        var custom = RepeatRule.plan(day("2032-01-01"), RepeatRule.Frequency.CUSTOM, null, List.of(),
+                null, null, List.of("2032-02-01", "2032-01-10", "2032-01-10"), null);
+        assertThat(custom.dates()).containsExactly(day("2032-01-01"), day("2032-01-10"), day("2032-02-01"));
+        assertThat(custom.customDates()).containsExactly(day("2032-01-10"), day("2032-02-01"));
+        assertThat(custom.until()).isEqualTo(day("2032-02-01"));
+
+        assertThatThrownBy(() -> RepeatRule.plan(daily, RepeatRule.Frequency.DAILY, null, List.of(),
+                null, null, null, 101)).hasMessageContaining("2~100");
+        assertThatThrownBy(() -> RepeatRule.plan(march, RepeatRule.Frequency.YEARLY, null, List.of(),
+                null, null, null, 3)).hasMessageContaining("365일");
+        assertThatThrownBy(() -> RepeatRule.plan(daily, RepeatRule.Frequency.MONTHLY, "2032-02-01", List.of(),
+                null, 0, null, null)).hasMessageContaining("1~31");
+        assertThatThrownBy(() -> RepeatRule.plan(daily, RepeatRule.Frequency.CUSTOM, null, List.of(),
+                null, null, List.of("2032-01-01"), null)).hasMessageContaining("365일");
+        assertThatThrownBy(() -> RepeatRule.plan(daily, RepeatRule.Frequency.CUSTOM, null, List.of(),
+                null, null, List.of("2033-01-02"), null)).hasMessageContaining("365일");
+        assertThatThrownBy(() -> RepeatRule.plan(daily, RepeatRule.Frequency.CUSTOM, null, List.of(),
+                2, null, List.of("2032-01-02"), null)).hasMessageContaining("간격");
+        assertThatThrownBy(() -> RepeatRule.plan(daily, RepeatRule.Frequency.CUSTOM, null, List.of(),
+                null, null, List.of("2032-01-02"), 2)).hasMessageContaining("횟수");
+        assertThatThrownBy(() -> RepeatRule.plan(daily, RepeatRule.Frequency.DAILY, "2032-01-02", List.of(1)))
+                .hasMessageContaining("매주");
+    }
+
+    @Test void createStoresExtendedRuleMetadataAndReplaysOnlyIdenticalRequests() {
+        Long dailyOwner = owner(), dailyId = add(dailyOwner, "2032-01-01").getId();
+        var create = new RepeatService.Create(key(), repeat.view(dailyOwner, dailyId).version(),
+                RepeatRule.Frequency.DAILY, null, List.of(), 2, null, null, 4);
+        assertThat(repeat.create(dailyOwner, dailyId, create).affected()).isEqualTo(4);
+        assertThat(repeat.create(dailyOwner, dailyId, create).affected()).isEqualTo(4);
+        assertThat(rows(dailyOwner)).extracting(Schedule::getScheduleDate)
+                .containsExactly(day("2032-01-01"), day("2032-01-03"), day("2032-01-05"), day("2032-01-07"));
+        var view = repeat.view(dailyOwner, dailyId);
+        assertThat(view.interval()).isEqualTo(2);
+        assertThat(view.until()).isEqualTo(day("2032-01-07"));
+        assertThat(view.count()).isEqualTo(4);
+        assertThatThrownBy(() -> repeat.create(dailyOwner, dailyId, new RepeatService.Create(create.requestId(),
+                create.version(), create.frequency(), create.until(), create.weekdays(), 3, null, null, 4)))
+                .isInstanceOf(CalendarRuleException.class);
+
+        Long customOwner = owner(), customId = add(customOwner, "2032-02-01").getId();
+        repeat.create(customOwner, customId, new RepeatService.Create(key(), repeat.view(customOwner, customId).version(),
+                RepeatRule.Frequency.CUSTOM, null, List.of(), null, null, List.of("2032-02-20", "2032-02-10"), null));
+        assertThat(rows(customOwner)).extracting(Schedule::getScheduleDate)
+                .containsExactly(day("2032-02-01"), day("2032-02-10"), day("2032-02-20"));
+        var customView = repeat.view(customOwner, customId);
+        assertThat(customView.frequency()).isEqualTo(RepeatRule.Frequency.CUSTOM);
+        assertThat(customView.dates()).containsExactly("2032-02-10", "2032-02-20");
+        assertThat(customView.until()).isEqualTo(day("2032-02-20"));
+    }
+
     @Test void copiesAreRealSchedulesAndLegacyChangesAreSingleOccurrence() {
         Long u=owner(),id=add(u,"2032-01-31").getId();
         var create=rule(u,id,"2032-02-03"); repeat.create(u,id,create); repeat.create(u,id,create);

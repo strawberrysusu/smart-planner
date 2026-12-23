@@ -14,7 +14,7 @@ import com.planner.auth.MessageResponse;
 
 import jakarta.servlet.http.HttpServletRequest;
 
-// 스푼 지급은 일정 완료(CalendarController)에서만 한다.
+
 @RestController
 public class SpoonController {
 
@@ -27,6 +27,19 @@ public class SpoonController {
     }
 
     public record BuyRequest(String item, String requestId) {
+    }
+
+    public record TargetRequest(String mode, String when) {
+    }
+
+    @PostMapping("/api/spoons/start")
+    public SpoonService.Status start(HttpServletRequest request) {
+        return spoonService.begin(LoginSession.getUserId(request));
+    }
+
+    @PostMapping("/api/spoons/target")
+    public SpoonService.Status target(@RequestBody TargetRequest body, HttpServletRequest request) {
+        return spoonService.target(LoginSession.getUserId(request), body.mode(), body.when());
     }
 
     @GetMapping("/api/spoons")
