@@ -272,3 +272,11 @@ for (const [name, initialTask] of [['새 할 일', null], ['할 일 수정', dat
     assert.equal(close.mock.callCount(), 1)
   })
 }
+
+test('새 할 일은 에너지 유형에서 회복을 고를 수 없고, 예전에 회복으로 만든 할 일을 열 때만 회복이 남는다', async t => {
+  const kinds = (host: { querySelectorAll: (s: string) => ArrayLike<{ textContent: string | null }> }) => Array.from(host.querySelectorAll('.energy-kinds button'), b => b.textContent)
+  const fresh = await mount(t)
+  assert.deepEqual(kinds(fresh.host), ['개인 집중', '협업'])
+  const old = await mount(t, { initialTask: { ...dated, id: 'rest', layer: 'recovery', spoons: -1.5 } })
+  assert.deepEqual(kinds(old.host), ['개인 집중', '협업', '회복'])
+})

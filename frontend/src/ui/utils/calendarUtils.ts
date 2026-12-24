@@ -388,6 +388,13 @@ export function dueTasksForDay<T extends Pick<TaskItem, 'dueDate' | 'completed' 
   return tasks.filter(task => task.dueDate === date && !task.completed && !task.archivedAt);
 }
 
+// 달력 날짜칸에 체크줄로 보여줄 할 일. 끝낸 할 일은 줄을 긋고 아래로 보낸다.
+export function monthTasksForDay(tasks: TaskItem[], date: string) {
+  return tasks
+    .filter(task => task.dueDate === date && (task.completed || !task.archivedAt))
+    .sort((a, b) => Number(a.completed) - Number(b.completed));
+}
+
 export function recoveryTasksForDay(tasks: TaskItem[], date: string) {
   return dueTasksForDay(tasks, date).filter(task => task.layer === 'recovery');
 }

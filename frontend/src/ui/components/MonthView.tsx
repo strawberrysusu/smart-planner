@@ -11,7 +11,7 @@ import { monthMemberLabels } from '../utils/monthMemberLabels';
 import { calendarBands } from '../utils/calendarBands';
 import { useCalendarToday } from './useSeoulClock';
 import { type CalendarEvent, type MemberConfig, type TaskItem } from '../types/calendar';
-import { recoveryTasksForDay, calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getWeekdayLabels, isoWeekNumber, weekdayClass, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
+import { monthTasksForDay, calculateDaySpoons, formatFullDate, formatSpoonCount, formatEventSchedule, getEventColorClasses, getMonthGridDates, getWeekdayLabels, isoWeekNumber, weekdayClass, getPrimaryMemberConfig, getSpoonMeterTone, parseIsoDate } from '../utils/calendarUtils';
 import { lunarDisplay } from '../../lunarCalendar';
 import { tr } from '../../i18n';
 
@@ -22,6 +22,7 @@ interface MonthViewProps {
   dayLabels?: DayLabel[];
   tasks?: TaskItem[];
   onEditTask?: (task: TaskItem) => void;
+  onToggleTask?: (taskId: string) => void;
   showHolidays?: boolean;
   dailyCapacity: number;
   selectedEventId: string | null;
@@ -43,6 +44,7 @@ export const MonthView: React.FC<MonthViewProps> = ({
   dayLabels,
   tasks = [],
   onEditTask,
+  onToggleTask,
   showHolidays = true,
   dailyCapacity,
   selectedEventId,
@@ -123,9 +125,9 @@ export const MonthView: React.FC<MonthViewProps> = ({
                   else groups.set(member.id, { name: member.name, color: member.badgeClass, count: 1 });
                 }
               }
-              const recovery = !teamMembers && onEditTask ? recoveryTasksForDay(tasks, cell.iso) : [];
-              const visibleTasks = recovery.slice(0, free.length - singles.length);
-              const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length + recovery.length - visibleTasks.length;
+              const dayTasks = !teamMembers && onEditTask ? monthTasksForDay(tasks, cell.iso) : [];
+              const visibleTasks = dayTasks.slice(0, free.length - singles.length);
+              const hidden = teamMembers ? groups.size - slots.length : dayEvents.length - occupied.length - singles.length + dayTasks.length - visibleTasks.length;
               const more = teamMembers ? tr('+{0}명의 팀원', hidden) : tr('+{0}개의 일정이 있습니다', hidden);
               const short = `+${hidden}${teamMembers ? tr('명') : tr('개')}`;
               const summary = calculateDaySpoons(events, cell.iso, dailyCapacity, tasks);
@@ -261,13 +263,21 @@ export const MonthView: React.FC<MonthViewProps> = ({
                       );
                     })}
                     {visibleTasks.map((task, index) => (
-                      <div key={task.id} className="month-single" style={{ gridRow: free[singles.length + index] + 1 }}>
+                      <div key={task.id} className="month-single month-task" data-done={task.completed || undefined} style={{ gridRow: free[singles.length + index] + 1 }}>
+                        <button type="button" role="checkbox" aria-checked={task.completed}
+                          aria-label={task.completed ? tr('완료 취소') + ' · ' + task.title : tr('{0} 완료 표시', task.title)}
+                          disabled={!onToggleTask}
+                          className="month-task-check"
+                          onDoubleClick={e => e.stopPropagation()}
+                          onClick={e => { e.stopPropagation(); onToggleTask?.(task.id); }}>
+                          <span aria-hidden="true" className="material-symbols-outlined">{task.completed ? 'check_box' : 'check_box_outline_blank'}</span>
+                        </button>
                         <button type="button" title={task.title}
-                          className="min-w-0 h-full flex-1 flex items-center gap-1 px-1 rounded-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95"
+                          className="month-task-title min-w-0 h-full flex-1 flex items-center gap-1 text-left rounded-sm hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high"
                           onDoubleClick={e => e.stopPropagation()}
                           onClick={e => { e.stopPropagation(); onEditTask?.(task); }}>
-                          <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
                           <span className="truncate">{task.title}</span>
+                          {task.layer === 'recovery' && <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-[13px]">spa</span>}
                         </button>
                       </div>
                     ))}

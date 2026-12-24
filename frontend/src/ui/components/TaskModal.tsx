@@ -101,6 +101,9 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
     setSpoonError(false);
   };
 
+  // 할 일은 개인 집중과 협업만 고른다. 예전에 회복으로 만든 할 일을 열 때만 회복 칸을 남겨 값이 바뀌지 않게 한다.
+  const layerChoices = LAYER_CONFIGS.filter(cfg => cfg.id !== 'recovery' || initialTask?.layer === 'recovery');
+
   const handleLayerSelect = (nextLayer: EnergyLayer) => {
     setLayer(nextLayer);
     if (nextLayer === 'recovery' && spoons > 0) chooseSpoons('-1.5');
@@ -333,8 +336,8 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
               <span className="font-label text-label-md text-light-on-surface dark:text-dark-on-surface">
                 {tr('에너지 유형')}
               </span>
-              <div className="energy-kinds grid grid-cols-3 gap-1.5">
-                {LAYER_CONFIGS.map((cfg) => {
+              <div className={`energy-kinds grid ${layerChoices.length === 3 ? "grid-cols-3" : "grid-cols-2"} gap-1.5`}>
+                {layerChoices.map((cfg) => {
                   const active = layer === cfg.id;
                   return (
                     <button

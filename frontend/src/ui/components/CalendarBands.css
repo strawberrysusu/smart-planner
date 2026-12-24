@@ -74,6 +74,13 @@
 @container (width < 105px) { .month-time { display: none; } }
 @container (width < 80px) { .month-more { font-size: 0.625rem; padding-inline: 1px; } }
 .month-single > button { font-size: 12px; line-height: 1.2; }
+/* 할 일은 색 띠 없이 체크 표시와 제목만 한 줄로 보여서 일정과 구분한다. */
+.month-task { gap: 1px; }
+.month-task > .month-task-check { display: inline-flex; flex: none; padding: 0; line-height: 1; opacity: 0.75; }
+.month-task > .month-task-check:hover:not(:disabled) { opacity: 1; }
+.month-single.month-task > .month-task-check > span { display: inline; font-size: 14px; }
+.month-task > .month-task-title { padding-inline: 1px; }
+.month-task[data-done] > .month-task-title { text-decoration: line-through; opacity: 0.55; }
 @media (width < 48rem) {
   .month-day-tag, .month-single > button > span:not(.truncate) { display: none; }
   .month-single > button { padding-inline: 1px; }

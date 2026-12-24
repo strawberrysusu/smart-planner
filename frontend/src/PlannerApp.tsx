@@ -984,6 +984,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                       if (task.dueDate && task.dueDate !== selectedDate) selectCalendarDate(task.dueDate)
                       openEditTaskModal(task)
                     }}
+                    onToggleTask={handleToggleTask}
                     teamMembers={scope === 'team' ? members : undefined}
                     {...calendarProps}
                     createOnClick={isDesktop && scope === 'personal'}
