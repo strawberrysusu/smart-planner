@@ -24,6 +24,7 @@ import com.planner.user.UserRepository;
 public class SettingsEmailCode {
     private final UserRepository users;
     private final GoogleIdentityRepository identities;
+    private final SocialIdentityRepository social;
     private final ReminderMailer mailer;
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
@@ -46,21 +47,27 @@ public class SettingsEmailCode {
         boolean expired(Instant now) { return !now.isBefore(created.plusSeconds(300)); }
     }
 
-    public SettingsEmailCode(UserRepository users, GoogleIdentityRepository identities, ReminderMailer mailer, Clock clock) {
+    public SettingsEmailCode(UserRepository users, GoogleIdentityRepository identities, SocialIdentityRepository social,
+            ReminderMailer mailer, Clock clock) {
         this.users = users;
         this.identities = identities;
+        this.social = social;
         this.mailer = mailer;
         this.clock = clock;
         random.nextBytes(secret);
     }
 
-    public boolean allowed(long userId) {
-        return identities.existsByUser_Id(userId);
+    record Links(boolean google, boolean social) {
+        boolean emailAllowed() { return google || social; }
+    }
+
+    Links links(long userId) {
+        return new Links(identities.existsByUser_Id(userId), social.existsByUser_Id(userId));
     }
 
     public boolean available() {
         try {
-            return mailer.isAvailable();
+            return mailer.hasSmtpSender();
         } catch (RuntimeException unavailable) {
             return false;
         }
@@ -129,9 +136,10 @@ public class SettingsEmailCode {
 
     private String registeredEmail(LoginSession.Principal principal) {
         if (principal == null || principal.userId() == null || principal.session() == null
-                || !allowed(principal.userId())) return null;
+                || !links(principal.userId()).emailAllowed()) return null;
         User user = users.findById(principal.userId()).orElse(null);
-        if (user == null || user.getSessionVersion() != principal.version()) return null;
+        if (user == null || !user.isEmailVerified() || user.isDeletionPending()
+                || user.getSessionVersion() != principal.version()) return null;
         String email = user.getEmail();
         return email == null || email.isBlank() ? null : email;
     }

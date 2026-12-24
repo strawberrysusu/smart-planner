@@ -1146,7 +1146,7 @@ class GoogleAuthFlowTests {
     }
 
     private void reauthGoogle(MockHttpSession session, String address) throws Exception {
-        when(mailer.isAvailable()).thenReturn(true);
+        when(mailer.hasSmtpSender()).thenReturn(true);
         mvc.perform(as(session, post("/api/reauth/email").header(HEADER, "fetch")))
                 .andExpect(status().isNoContent());
         var code = ArgumentCaptor.forClass(String.class);

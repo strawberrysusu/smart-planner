@@ -36,6 +36,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.planner.account.AccountDeletionService;
 import com.planner.user.UserRepository;
 
 @SpringBootTest(properties = "planner.mail.enabled=true")
@@ -67,6 +68,7 @@ class PasswordResetApiTests {
     @Autowired AuthService auth;
     @Autowired UserRepository users;
     @Autowired PasswordResetService resets;
+    @Autowired AccountDeletionService deletions;
 
     private ResultActions submit(String path, String json) throws Exception {
         return mvc.perform(post(path).header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON).content(json));
@@ -108,6 +110,20 @@ class PasswordResetApiTests {
         for (String local : new String[]{"known", "missing"}) {
             submit(BASE + "request", "{\"email\":\"" + local + "@example.com\"}").andExpect(status().isTooManyRequests());
         }
+    }
+
+    @Test
+    void pendingDeletionKeepsGenericResponseWithoutSendingOrAcceptingResetCodes() throws Exception {
+        String email = "pending-reset@example.test";
+        var owner = auth.createUser(email, PASSWORD, "테스트");
+        String active = request(email);
+        String priorCode = code();
+        deletions.requestDeletion(owner.getId());
+        confirm(email, priorCode, NEW).andExpect(status().isBadRequest());
+        time.advance(60);
+        assertThat(request(email)).isEqualTo(active);
+        assertThat(sender.last).isNull();
+        assertThat(users.findById(owner.getId()).orElseThrow().isDeletionPending()).isTrue();
     }
 
     @Test

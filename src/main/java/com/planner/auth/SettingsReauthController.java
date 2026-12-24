@@ -54,8 +54,8 @@ public class SettingsReauthController {
 
     @GetMapping
     public Methods methods(HttpServletRequest request) {
-        boolean linked = email.allowed(LoginSession.getUserId(request));
-        return new Methods(linked, email.available(), linked ? google.clientId() : "");
+        var links = email.links(LoginSession.getUserId(request));
+        return new Methods(links.emailAllowed(), email.available(), links.google() ? google.clientId() : "");
     }
 
     @PostMapping("/email")
@@ -101,7 +101,7 @@ public class SettingsReauthController {
             }
             failures.remove(id);
             email.clear(actor);
-            var grant = proof.issue(actor);
+            var grant = proof.issue(actor, !byGoogle && !byCode);
             return grant == null ? error(403, "REAUTH_REQUIRED", "다시 본인 확인을 해 주세요.") : ResponseEntity.ok(grant);
         }
     }

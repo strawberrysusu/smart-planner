@@ -3,6 +3,7 @@ package com.planner.settings;
 import java.util.List;
 
 import com.planner.auth.UserResponse;
+import com.planner.auth.SocialConnections;
 import com.planner.label.LabelSettingResponses.LabelSetting;
 import com.planner.survey.SurveyOptionsResponse.SituationOption;
 
@@ -13,7 +14,7 @@ public final class SettingsResponses {
 
     public record SettingsResponse(UserResponse user, String timezone, boolean emailNotify, boolean mailAvailable,
             List<SituationOption> situations, List<LabelSetting> labels, LabelSetting otherLabel,
-            int labelLimit, int labelNameMax, String teamName) {
+            int labelLimit, int labelNameMax, String teamName, SocialConnections.Links socialLogins) {
     }
 
     public record NicknameRequest(String nickname) {
