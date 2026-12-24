@@ -67,7 +67,8 @@ public class AuthController {
     private static final String TOO_MANY = "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.";
 
     @PostMapping("/signup")
-    public ResponseEntity<?> signup(@RequestBody(required = false) SignupRequest request) {
+    public ResponseEntity<?> signup(@RequestBody(required = false) SignupRequest request,
+            HttpServletRequest httpRequest) {
         if (!signupVerifications.enabled()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new MessageResponse(SIGNUP_DISABLED));
         }
@@ -82,7 +83,8 @@ public class AuthController {
         if (authService.emailExists(email)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(new MessageResponse("이미 가입된 이메일입니다."));
         }
-        if (!signupVerifications.request(email, request.password(), request.nickname().trim())) {
+        if (!signupVerifications.request(email, request.password(), request.nickname().trim(),
+                httpRequest.getRemoteAddr())) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(new MessageResponse(TOO_MANY));
         }
         return ResponseEntity.ok(new MessageResponse(SIGNUP_REQUESTED));

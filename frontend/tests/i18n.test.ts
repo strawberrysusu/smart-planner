@@ -154,3 +154,23 @@ test('일정 제목에 들어 있는 한국어와 숫자는 알림 번역에서�
   assert.equal(trServer('오늘 마감: 12월 24일 5일 여행 준비'), '今日が締め切り：12月24日 5일 여행 준비')
   assert.equal(trServer('지민님이 일정에 초대했어요. 일정 도구 > 팀 약속·부재중에서 답해 주세요.'), '지민さんが予定に招待しました。予定ツール > チームの予定・不在で返信してください。')
 })
+
+test('종일 일정 알림은 종일을 시각 자리에 옮기고 제목은 그대로 둔다', () => {
+  const sent = ['', ' (하루 전 알림)', ' (1시간 전 알림)', ' (10분 전 알림)'].map(lead => `일정 알림 · 12월 24일 종일 종일 회의 3일차${lead}`)
+  assert.deepEqual(sent.map(trServer), sent)
+  updatePreference('language', 'en')
+  assert.deepEqual(sent.map(trServer), [
+    'Event reminder · Dec 24, all day 종일 회의 3일차',
+    'Event reminder · Dec 24, all day 종일 회의 3일차 (1 day before)',
+    'Event reminder · Dec 24, all day 종일 회의 3일차 (1 hour before)',
+    'Event reminder · Dec 24, all day 종일 회의 3일차 (10 min before)',
+  ])
+  assert.equal(trServer('일정 알림 · 12월 24일 18:30 종일 회의 (하루 전 알림)'), 'Event reminder · Dec 24, 18:30 종일 회의 (1 day before)')
+  updatePreference('language', 'ja')
+  assert.deepEqual(sent.map(trServer), [
+    '予定の通知 · 12月24日 終日 종일 회의 3일차',
+    '予定の通知 · 12月24日 終日 종일 회의 3일차（1日前の通知）',
+    '予定の通知 · 12月24日 終日 종일 회의 3일차（1時間前の通知）',
+    '予定の通知 · 12月24日 終日 종일 회의 3일차（10分前の通知）',
+  ])
+})

@@ -73,7 +73,8 @@ public class TeamShares {
         db.update("update schedules set revision = coalesce(revision, 0) + 1 where user_id = ?"
                 + " and id in (select schedule_id from schedule_teams where team_id = ?)", userId, teamId);
         if (!left.isEmpty()) {
-            db.update("update schedules set private_to_me = true where user_id = ?"
+            // 메모 공유도 함께 꺼서, 나중에 다른 팀을 고르기만 해도 예전 팀에 보여 주던 메모가 열리는 일을 막는다
+            db.update("update schedules set private_to_me = true, memo_shared = false where user_id = ?"
                     + " and id in (select schedule_id from schedule_teams where team_id = ?)"
                     + " and not exists (select 1 from schedule_teams o where o.schedule_id = schedules.id and o.team_id <> ?)", userId, teamId, teamId);
             db.update("update task_lists set shared = false where user_id = ?"

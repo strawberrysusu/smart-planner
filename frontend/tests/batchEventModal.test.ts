@@ -141,6 +141,28 @@ test('전체 중복 충돌은 달력 갱신을 한 번 요청하고 통신 실�
   assert.equal(closed, 0)
 })
 
+test('별표를 켠 등록이 중간에 끊겨도 다시 시도할 때 같은 내용과 번호를 보낸다', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-29T14:00:00+09:00') })
+  const sent: { date: string; requestId: string; remindMinutes: number | null }[] = []
+  let cut = true
+  globalThis.fetch = async (_, init) => {
+    const body = JSON.parse(String(init?.body)); sent.push(body)
+    // 둘째 날짜는 서버에 저장됐지만 답을 받지 못했다.
+    if (cut && sent.length === 2) throw new Error('offline')
+    return Response.json({ ...body, id: sent.length, revision: 0 })
+  }
+  const pick = (day: number) => click(`.batch-grid button[aria-label*="12월 ${day}일"]`)
+  await render({ defaultDate: '2026-12-29', defaultStartHour: 10 })
+  await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent.includes('중요 일정'))!.click())
+  await click(toggle); await pick(30); await submit()
+  assert.match(doc.body.textContent, /미완료 1일/)
+  cut = false
+  await pick(31); await submit()
+  assert.deepEqual(sent.map(item => [item.date.slice(-2), item.remindMinutes]), [['29', null], ['30', null], ['30', null], ['31', null]])
+  assert.equal(sent[1].requestId, sent[2].requestId)
+  assert.equal(closed, 1)
+})
+
 test('여러 날짜 등록 달력의 주말 색은 열 위치가 아니라 요일과 토요일 색 설정을 따른다', async () => {
   await render()
   await click(toggle)

@@ -1,9 +1,12 @@
 package com.planner.notification;
 
+import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -57,7 +60,7 @@ public class DailySummaryService {
                     var user = users.findByIdForUpdate(id).orElse(null);
                     if (user == null || !user.summaryEnabled() || user.summaryPreviousDay() != previous
                             || user.summaryMinute() > minute || notifications.existsByUserIdAndSummaryDate(id, day)
-                            || schedules.countByUserIdAndScheduleDate(id, day) == 0) return;
+                            || schedules.findForMonth(List.of(id), day, day).isEmpty()) return;
                     notifications.save(Notification.summary(id, day, now));
                 });
             }
@@ -67,8 +70,15 @@ public class DailySummaryService {
     List<Entry> entries(Notification notice) {
         var day = notice.getSummaryDate();
         if (day == null) return null;
-        return schedules.findByUserIdAndScheduleDateBetweenOrderByScheduleDateAscStartTimeAsc(notice.getUserId(), day, day)
-                .stream().map(s -> new Entry(s.isAllDay() ? null : s.getStartTime().toString().substring(0, 5),
-                        s.getTitle(), s.isImportant())).toList();
+        return schedules.findForMonth(List.of(notice.getUserId()), day, day)
+                .stream().map(s -> new Entry(timeOn(day, s), s.getTitle(), s.isImportant()))
+                .sorted(Comparator.comparing(Entry::time, Comparator.nullsFirst(Comparator.naturalOrder()))).toList();
+    }
+
+    // 전에 시작한 일정은 그날을 넘겨 이어지면 종일(null), 그날 끝나면 0시부터로 적는다
+    private static String timeOn(LocalDate day, Schedule s) {
+        if (s.isAllDay()) return null;
+        if (s.getScheduleDate().equals(day)) return s.getStartTime().toString().substring(0, 5);
+        return s.getEndDate() != null && s.getEndDate().isAfter(day) ? null : "00:00";
     }
 }

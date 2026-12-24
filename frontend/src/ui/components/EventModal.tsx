@@ -1,7 +1,8 @@
 import { useCreatePopup } from './useCreatePopup';
+import { finishTitle, useMobileDialog } from './useMobileDialog';
 import { CreateTabs, type CreateOptions } from './CreatePopup';
 import { TimeSelect } from './TimeSelect';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calendar';
 import { estimateSpoons, labelTheme } from '../data/calendarConfig';
 import { timeToMinutes, minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
@@ -73,7 +74,8 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
     important: Boolean(ev?.important),
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
-    memoShared: Boolean(initialEvent?.memoShared),
+    // 팀에서 나가 나만 보기가 된 일정은 예전 팀에 켠 메모 공개를 다음 팀에 물려주지 않는다.
+    memoShared: Boolean(initialEvent?.memoShared && !initialEvent.privateToMe),
     dayLabelPicked: Boolean(copiedId),
     labelDropped: false,
     address: ev?.address ?? '',
@@ -104,39 +106,17 @@ function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): st
 
 function EventForm(props: EventModalProps) {
   const { initialEvent, duplicateFrom, categories, dayLabels, onClose, onSave } = props;
-  const mobileCreate = props.isMobile && !initialEvent && !duplicateFrom;
+  const mobile = Boolean(props.isMobile);
   const anchored = Boolean(props.anchorDate);
   const { eventAutoComplete, timeZone } = useSettingsPreferences().preferences;
   // 새 일정의 기본 날짜는 서울 기준이다. 달력에서 누른 칸은 선택한 시간대로 되돌려 찾는다.
   const slot = initialEvent || duplicateFrom || timeZone === storageZone ? null
     : convertSlot(props.anchorDate ?? props.defaultDate, props.anchorHour ?? props.defaultStartHour ?? 10, storageZone, timeZone);
   const anchorDate = slot && anchored ? slot.date : props.anchorDate;
-  const popup = useCreatePopup(mobileCreate ? undefined : anchorDate, slot && anchored ? slot.hour : props.anchorHour);
+  const popup = useCreatePopup(mobile ? undefined : anchorDate, slot && anchored ? slot.hour : props.anchorHour);
   const frame = useRef<HTMLDivElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
-  useLayoutEffect(() => {
-    const dialog = popup.current;
-    const layer = frame.current;
-    if (!mobileCreate || !dialog || !layer) return;
-    if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
-
-    // 가상 키보드가 떠도 100dvh는 그대로인 브라우저가 있다.
-    const viewport = window.visualViewport;
-    if (!viewport) return;
-    const fit = () => {
-      layer.style.top = viewport.offsetTop + 'px';
-      layer.style.height = viewport.height + 'px';
-    };
-    fit();
-    viewport.addEventListener('resize', fit);
-    viewport.addEventListener('scroll', fit);
-    return () => {
-      viewport.removeEventListener('resize', fit);
-      viewport.removeEventListener('scroll', fit);
-      layer.style.top = '';
-      layer.style.height = '';
-    };
-  }, [mobileCreate, popup]);
+  useMobileDialog(mobile, popup, frame);
   const [original] = useState(() => initialFields(
     slot && props.anchorDate && props.defaultDate === slot.date ? { ...props, defaultDate: props.anchorDate } : props));
   const titleListId = React.useId();
@@ -156,15 +136,30 @@ function EventForm(props: EventModalProps) {
   const firstTeams = inTeams(duplicateFrom ? []
     : initialEvent ? (initialEvent.privateToMe ? [] : initialEvent.teamIds ?? [])
     : [props.currentTeamId]);
+  // 창을 연 사이 새 일정을 보여 주려던 팀에서 빠지면, 남은 팀에 대신 보여 주지 않고 나만 보기로 둔다.
+  const presetTeam = initialEvent || duplicateFrom ? undefined : firstTeams[0];
+  const [lastPreset, setLastPreset] = useState(presetTeam);
+  if (presetTeam !== lastPreset) {
+    setLastPreset(presetTeam);
+    if (lastPreset && !inTeams([lastPreset]).length && !fields.teamIds && !fields.privateToMe) {
+      setFields(prev => ({ ...prev, teamIds: [], memoShared: false }));
+    }
+  }
   const teamIds = fields.teamIds ? inTeams(fields.teamIds) : firstTeams;
-  const privateToMe = manyTeams ? teamIds.length === 0 : fields.privateToMe;
+  // 직접 고른 범위는 창을 연 사이 팀이 하나로 줄거나 늘어도 그대로 지킨다.
+  const privateToMe = manyTeams || fields.teamIds ? teamIds.length === 0 : fields.privateToMe;
   // 팀이 하나면 이미 보이던 일정의 팀은 서버가 그대로 두고, 새로 보여 줄 때만 그 팀을 적어 보낸다.
   const sharedWith = privateToMe ? undefined : manyTeams ? teamIds
     : teams.length === 1 && (!initialEvent || initialEvent.privateToMe) ? [teams[0].id] : undefined;
   const [manualReminder, setManualReminder] = useState(false);
   const [referenceTime, setReferenceTime] = useState(Date.now);
   const autoReminder = fields.important && !original.important && !manualReminder && original.remindMinutes === null;
-  const startMs = Date.parse(date + 'T' + (isAllDay ? '00:00' : startTime) + ':00+09:00');
+  const [batch, setBatch] = useState<BatchSelection>({ dates: [], labelId: null });
+  // 일부만 등록된 뒤 다시 시도할 때 처음 정한 날. 내용이 달라지면 이미 저장된 날짜가 중복으로 거절된다.
+  const [retryFirst, setRetryFirst] = useState('');
+  // 여러 날짜에 등록할 때는 가려진 시작 날짜가 아니라 고른 날짜 중 가장 이른 날로 알림을 정한다.
+  const firstDate = retryFirst || (batch.dates.length ? [...batch.dates].sort()[0] : date);
+  const startMs = Date.parse(firstDate + 'T' + (isAllDay ? '00:00' : startTime) + ':00+09:00');
   const remindMinutes = autoReminder && startMs - referenceTime > 3600000 ? 60 : fields.remindMinutes;
   const snapshot = fields.labelDropped ? null : initialEvent?.occurrenceLabel;
   const day = snapshot ? { ...snapshot, date } : dayLabels?.find(d => d.date === date);
@@ -214,7 +209,6 @@ function EventForm(props: EventModalProps) {
   const untilHint = tr('반복 종료일은 시작일 다음 날부터 365일 이내로 선택해 주세요.');
   const untilWaiting = !untilTouched && !until && preview.error === untilHint;
   const [batchSession] = useState(newRequestId);
-  const [batch, setBatch] = useState<BatchSelection>({ dates: [], labelId: null });
   const canBatch = !initialEvent && !duplicateFrom && !repeat && date === endDate && date >= minDate && date <= maxDate;
   const batching = batch.dates.length > 0;
   const labelOnly = batch.labelId !== null;
@@ -354,6 +348,7 @@ function EventForm(props: EventModalProps) {
         if (result.failed.length) {
           if (result.conflict || result.failed.length < batch.dates.length) props.onBatchChanged?.('');
           setBatch({ ...batch, dates: result.failed });
+          if (result.failed.length < batch.dates.length) setRetryFirst(firstDate);
           setSaveError(result.message);
         } else {
           props.onBatchChanged?.(result.message);
@@ -392,11 +387,11 @@ function EventForm(props: EventModalProps) {
       <div
         onClick={(e) => {
           e.stopPropagation();
-          if (mobileCreate && e.target !== titleInput.current) titleInput.current?.blur();
+          if (mobile && e.target !== titleInput.current) titleInput.current?.blur();
         }}
         ref={popup}
-        tabIndex={mobileCreate ? -1 : undefined}
-        style={mobileCreate ? { maxHeight: '100%' } : undefined}
+        tabIndex={mobile ? -1 : undefined}
+        style={mobile ? { maxHeight: '100%' } : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={heading}
@@ -442,13 +437,9 @@ function EventForm(props: EventModalProps) {
                 list={recentTitles.length ? titleListId : undefined}
                 type="text"
                 required
-                autoFocus={!mobileCreate}
-                enterKeyHint={mobileCreate ? 'done' : undefined}
-                onKeyDown={e => {
-                  if (!mobileCreate || e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
-                  e.preventDefault();
-                  e.currentTarget.blur();
-                }}
+                autoFocus={!mobile}
+                enterKeyHint={mobile ? 'done' : undefined}
+                onKeyDown={mobile ? finishTitle : undefined}
                 value={title}
                 onChange={(e) => change({ title: e.target.value })}
                 placeholder={tr('예: 프로덕트 싱크, 저녁 약속')}
@@ -470,7 +461,7 @@ function EventForm(props: EventModalProps) {
               {!batching && <CreateTabs confirmSwitch={optionsChanged} switchKind={props.switchKind} title={title}
                 date={slot && date === original.date ? slot.date : date} />}
               {canBatch && <BatchDates selected={date} labels={labels} busy={saving} value={batch}
-                onChange={next => { setBatch(alignBatch(next)); setSaveError(''); }} />}
+                onChange={next => { setBatch(alignBatch(next)); if (!next.dates.length) setRetryFirst(''); setSaveError(''); }} />}
             </div>
             {!labelOnly && <>
             {!batching && <div className="create-dates grid grid-cols-2 gap-gutter-sm">
@@ -726,7 +717,7 @@ function EventForm(props: EventModalProps) {
                 className="w-full min-w-0 px-3 py-2 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md"
               >
                 {REMIND_CHOICES.map((choice) => (
-                  <option key={choice.minutes ?? 'none'} value={choice.minutes ?? ''} disabled={choice.minutes === MIDNIGHT && date <= todayKey() && remindMinutes !== MIDNIGHT}>
+                  <option key={choice.minutes ?? 'none'} value={choice.minutes ?? ''} disabled={choice.minutes === MIDNIGHT && firstDate <= todayKey() && remindMinutes !== MIDNIGHT}>
                     {tr(choice.text)}
                   </option>
                 ))}
@@ -804,7 +795,7 @@ function EventForm(props: EventModalProps) {
                 <input
                   type="checkbox"
                   checked={privateToMe}
-                  onChange={(e) => change({ privateToMe: e.target.checked, memoShared: false })}
+                  onChange={(e) => change({ privateToMe: e.target.checked, teamIds: e.target.checked ? [] : null, memoShared: false })}
                   className="w-4 h-4 shrink-0 accent-[#181A1A]"
                 />
                 {tr('나만 보기 (팀 달력에는 보이지 않아요)')}

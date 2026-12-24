@@ -4,6 +4,7 @@ import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -100,6 +101,34 @@ class ScheduleRequestIdTests {
                         .content(walk.replace("walk-1234", "manual-1234").replace("09-01", "09-02")))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.suggestedWalk").doesNotExist());
+    }
+
+    @Test
+    void suggestedWalkStaysMarkedForItsOwnerAfterSharing() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "walk-share@example.com", "산책", "STUDENT", "TEAM");
+        mvc.perform(post("/api/teams").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"산책 팀\"}"))
+                .andExpect(status().isCreated());
+        String walk = """
+                {"date":"2031-09-03","startTime":"15:30","endTime":"15:50","title":"20분 리프레시 산책",
+                 "privateToMe":true,"requestId":"walk-4321"}
+                """;
+        long id = idOf(mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON).content(walk)).andExpect(status().isCreated()).andReturn());
+        mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(walk.replace("\"privateToMe\":true", "\"privateToMe\":false,\"revision\":0")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.privateToMe").value(false))
+                .andExpect(jsonPath("$.suggestedWalk").value(true))
+                .andExpect(jsonPath("$.requestId").doesNotExist());
+        mvc.perform(get("/api/calendar").param("month", "2031-09").session(session))
+                .andExpect(jsonPath("$.schedules[0].suggestedWalk").value(true));
+        // 팀 달력에는 산책 표시도 요청 번호도 보내지 않는다
+        mvc.perform(get("/api/teams/calendar").param("month", "2031-09").session(session))
+                .andExpect(jsonPath("$.members[0].schedules[0].title").value("20분 리프레시 산책"))
+                .andExpect(jsonPath("$.members[0].schedules[0].suggestedWalk").doesNotExist())
+                .andExpect(jsonPath("$.members[0].schedules[0].requestId").doesNotExist());
     }
 
     @Test

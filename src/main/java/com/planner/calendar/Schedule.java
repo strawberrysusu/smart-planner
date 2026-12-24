@@ -283,7 +283,13 @@ public class Schedule {
     public boolean wouldRearm(LocalDate date, LocalTime start, Integer minutes) {
         LocalDateTime newRemindAt = remindAtOf(date, start, minutes);
         return newRemindAt != null
-                && (!newRemindAt.equals(remindAt) || !LocalDateTime.of(date, start).equals(getStartAt()));
+                && (!newRemindAt.equals(remindAt)
+                    || followsStart(minutes) && !LocalDateTime.of(date, start).equals(getStartAt()));
+    }
+
+    // 당일 0시 알림은 날짜만 따르므로 시작 시각만 바뀌면 다시 확인하거나 보내지 않는다
+    private static boolean followsStart(Integer minutes) {
+        return minutes == null || minutes != MIDNIGHT;
     }
 
     public Long getId() {
@@ -377,7 +383,7 @@ public class Schedule {
 
     private void changeReminder(Integer minutes, LocalDateTime oldStart) {
         LocalDateTime newRemindAt = remindAtOf(scheduleDate, startTime, minutes);
-        if (!Objects.equals(newRemindAt, remindAt) || !getStartAt().equals(oldStart)) {
+        if (!Objects.equals(newRemindAt, remindAt) || followsStart(minutes) && !getStartAt().equals(oldStart)) {
             remindedAt = null;
         }
         remindMinutes = minutes;

@@ -38,6 +38,9 @@ type Props = {
   settingsModal: ComponentProps<typeof SettingsPage>
 }
 
+// 지난 날짜를 마감일로 켜 두면 다음에 열 때 바로 보관함으로 넘어간다. 마감일이 될 날짜가 오늘(서울)부터일 때만 켠다.
+const dueOn = (date: string, { dueByDefault, todayIso }: Props['taskModal']) => Boolean(dueByDefault) && date >= todayIso
+
 export function PlannerOverlays({
   search, eventPopup, popupEvent, onQuickAction, onCloseEventPopup, onNotice,
   scopePrompt, onScopeClose, eventModalOpen, eventModal, taskModalOpen, taskModal,
@@ -80,7 +83,7 @@ export function PlannerOverlays({
       {taskModalOpen && (
         <ErrorBoundary scope="task-modal" resetKey={taskModalOpen} overlay>
           <Suspense fallback={<LoadingScreen />}>
-            <TaskModal isOpen={taskModalOpen} {...taskModal} />
+            <TaskModal isOpen={taskModalOpen} {...taskModal} dueByDefault={dueOn(taskModal.defaultDate, taskModal)} />
           </Suspense>
         </ErrorBoundary>
       )}
@@ -119,6 +122,7 @@ function CalendarEditor({ eventModal, taskModal, allowTaskCreation }: Pick<Props
   // 달력에서 누른 칸 옆에 창을 띄우도록 서울 기준 시각을 화면의 시간대로 되돌린다.
   const cell = convertSlot(eventModal.defaultDate, eventModal.defaultStartHour ?? 10, storageZone, timeZone)
   if (draft.task) return <TaskModal isOpen {...taskModal} {...shared} {...(cell && { anchorDate: cell.date, anchorHour: cell.hour })} initialTask={null}
+    dueByDefault={dueOn(draft.defaultDate, taskModal)}
     defaultListId={taskModal.taskLists[0]?.id ?? ''} onClose={eventModal.onClose} />
   return <EventModal isOpen {...eventModal} {...(creating && shared)} />
 }

@@ -675,9 +675,18 @@ function TeamCalendar({
 
   useEffect(() => {
     let cancelled = false
-    async function load() {
-      setLoadError('')
-      const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${viewMonth}&teamId=${team.id}`)
+    let busy = false
+    let last = ''
+    async function load(background = false) {
+      if (busy || (background && document.hidden)) {
+        return
+      }
+      busy = true
+      if (!background) {
+        setLoadError('')
+      }
+      const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${viewMonth}&teamId=${team.id}`, undefined, { background })
+      busy = false
       if (cancelled) {
         return
       }
@@ -687,20 +696,32 @@ function TeamCalendar({
           return
         }
         if (result.data.month !== viewMonth) {
-          setLoadError(tr('서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
+          if (!background) {
+            setLoadError(tr('서버 응답을 이해하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
+          }
           return
         }
+        // 바뀐 것이 없으면 다시 그리지 않는다.
+        const text = JSON.stringify(result.data)
+        if (text === last) {
+          return
+        }
+        last = text
+        setLoadError('')
         setData({ calendar: result.data, revision: membersRevision })
         onMembers(result.data.members.map((m) => ({ id: m.userId, nickname: m.nickname })))
       } else if (result.status === 404) {
         onTeamChanged(tr('팀 정보가 바뀌었어요.'))
-      } else {
+      } else if (!background) {
         setLoadError(result.message)
       }
     }
     load()
+    // 탭이나 창으로 돌아왔을 때는 아래 useWhenBack이 다시 읽는다.
+    const timer = window.setInterval(() => load(true), 30000)
     return () => {
       cancelled = true
+      window.clearInterval(timer)
     }
   }, [viewMonth, team.id, reloadKey, membersRevision, onMembers, onTeamChanged])
 
@@ -811,7 +832,7 @@ function TeamCalendar({
           </div>
 
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {tr('일정을 고치거나 지우려면 팀 달력으로 돌아가 내 일정을 열어 주세요.')}
+            {tr('내 일정을 고치거나 지우려면 내 달력에서 열어 주세요.')}
           </p>
         </>
       ) : (

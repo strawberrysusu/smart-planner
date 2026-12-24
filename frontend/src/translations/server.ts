@@ -436,6 +436,19 @@ export const SERVER: Record<string, Translation> = {
     '予定の通知 · {0}月{1}日 {2} {3}（{4}分前の通知）',
   ],
   '일정 알림 · {0}월 {1}일 {2} {3}': ['Event reminder · {0:month} {1}, {2} {3}', '予定の通知 · {0}月{1}日 {2} {3}'],
+  '일정 알림 · {0}월 {1}일 종일 {2} (하루 전 알림)': [
+    'Event reminder · {0:month} {1}, all day {2} (1 day before)',
+    '予定の通知 · {0}月{1}日 終日 {2}（1日前の通知）',
+  ],
+  '일정 알림 · {0}월 {1}일 종일 {2} (1시간 전 알림)': [
+    'Event reminder · {0:month} {1}, all day {2} (1 hour before)',
+    '予定の通知 · {0}月{1}日 終日 {2}（1時間前の通知）',
+  ],
+  '일정 알림 · {0}월 {1}일 종일 {2} ({3}분 전 알림)': [
+    'Event reminder · {0:month} {1}, all day {2} ({3} min before)',
+    '予定の通知 · {0}月{1}日 終日 {2}（{3}分前の通知）',
+  ],
+  '일정 알림 · {0}월 {1}일 종일 {2}': ['Event reminder · {0:month} {1}, all day {2}', '予定の通知 · {0}月{1}日 終日 {2}'],
   '{0}님이 일정에 초대했어요. 일정 도구 > 팀 약속·부재중에서 답해 주세요.': [
     '{0} invited you to an event. Reply in Event tools > Team times & away.',
     '{0}さんが予定に招待しました。予定ツール > チームの予定・不在で返信してください。',

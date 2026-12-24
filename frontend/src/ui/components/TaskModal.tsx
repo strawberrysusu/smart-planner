@@ -1,4 +1,5 @@
 import { useCreatePopup } from './useCreatePopup';
+import { finishTitle, useMobileDialog } from './useMobileDialog';
 import { CreateTabs, type CreateOptions } from './CreatePopup';
 import { DeadlineBalance, type BalanceProps } from './DeadlineBalance';
 import { TimeSelect } from './TimeSelect';
@@ -14,6 +15,7 @@ import { confirmTaskDelete } from '../confirmTaskDelete';
 
 interface TaskModalProps extends CreateOptions, BalanceProps {
   isOpen: boolean;
+  isMobile?: boolean;
   initialTask: TaskItem | null;
   taskLists: TaskList[];
   defaultListId: string;
@@ -43,10 +45,14 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   onDelete,
   hideDDay = false,
   dueByDefault = false,
+  isMobile = false,
   ...balance
 }) => {
   const anchored = Boolean(anchorDate);
-  const popup = useCreatePopup(anchorDate, anchorHour);
+  const popup = useCreatePopup(isMobile ? undefined : anchorDate, anchorHour);
+  const frame = useRef<HTMLDivElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  useMobileDialog(isMobile, popup, frame);
   const [dueTime, setDueTime] = useState(initialTask?.dueTime ?? '');
   const [title, setTitle] = useState(initialTask?.title ?? defaultTitle);
   const [listId, setListId] = useState(initialTask?.listId ?? (defaultListId || taskLists[0]?.id || 'list-focus'));
@@ -166,6 +172,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
 
   return (
     <div
+      ref={frame}
       onClick={dismiss}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
@@ -176,8 +183,13 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${anchored ? '' : 'bg-light-on-surface/40 dark:bg-black/60 animate-backdrop-enter'}`}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (isMobile && e.target !== titleInput.current) titleInput.current?.blur();
+        }}
         ref={popup}
+        tabIndex={isMobile ? -1 : undefined}
+        style={isMobile ? { maxHeight: '100%' } : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={initialTask ? tr('할 일 수정') : tr('새 할 일')}
@@ -224,9 +236,12 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
             <div className="flex items-center gap-2">
               <input
                 id="task-title"
+                ref={titleInput}
                 type="text"
                 required
-                autoFocus
+                autoFocus={!isMobile}
+                enterKeyHint={isMobile ? 'done' : undefined}
+                onKeyDown={isMobile ? finishTitle : undefined}
                 maxLength={200}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}

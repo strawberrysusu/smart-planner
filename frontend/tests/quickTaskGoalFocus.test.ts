@@ -16,7 +16,7 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
 const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
 await Promise.all([vite.ssrLoadModule('/src/ui/components/TasksView.tsx'), vite.ssrLoadModule('/src/ui/components/TaskModal.tsx'), vite.ssrLoadModule('/src/GoalsPage.tsx')])
 let root: ReturnType<typeof createRoot>
-async function render(width: number, limit = 20) {
+async function render(width: number, limit = 20, tasks: object[] = []) {
   win.happyDOM.setInnerWidth(width)
   const posts: string[] = []
   const first = deferredResponse()
@@ -24,7 +24,7 @@ async function render(width: number, limit = 20) {
     const url = new URL(String(input), win.location.href)
     const post = init?.method === 'POST'
     if (url.pathname === '/api/tasks') {
-      if (!post) return Response.json({ lists: [{ id: 'work', title: '업무', color: 'primary' }], tasks: [] })
+      if (!post) return Response.json({ lists: [{ id: 'work', title: '업무', color: 'primary' }], tasks })
       const task = JSON.parse(String(init.body))
       posts.push(task.title)
       return posts.length === 1 ? first.promise : Response.json(task)
@@ -154,4 +154,55 @@ test('정렬과 완료 숨기기는 달력에 다녀와도 그대로다', async 
   assert.ok(button('완료 항목 표시'))
   await click(find('button[aria-label="업무 · 정렬 기준"]'))
   assert.ok((find('fieldset label:nth-of-type(5) input') as HTMLInputElement).checked)
+})
+
+test('마감이 지나 보관한 할 일은 위쪽과 목록의 완료 수에서 똑같이 뺀다', async () => {
+  const task = (id: string, more = {}) => ({
+    id, revision: 0, listId: 'work', title: id, notes: '', dueDate: null, layer: 'focus', spoons: 1,
+    completed: false, starred: false, subtasks: [], createdAt: 1, ...more,
+  })
+  await render(1440, 20, [
+    task('남은 일'), task('끝낸 일', { completed: true, archivedAt: 2, archiveReason: 'completed' }),
+    task('지난 일', { dueDate: '2026-12-01', archivedAt: 3, archiveReason: 'overdue' }),
+  ])
+  assert.match(find('main').textContent, /1 \/ 2 완료 \(50%\)/)
+  assert.match(find('header').textContent, /· 1 \/ 2 완료/)
+})
+
+test('할 일 창도 휴대폰에서는 완료 키로 제목 입력을 끝내고, PC에서는 그대로 둔다', async t => {
+  t.after(() => { Reflect.deleteProperty(win.navigator, 'maxTouchPoints') })
+  for (const width of [390, 1440]) {
+    Object.defineProperty(win.navigator, 'maxTouchPoints', { value: width === 390 ? 5 : 0, configurable: true })
+    await render(width)
+    await click(find('main button[aria-label="새 할 일"]'))
+    assert.equal(find('#task-title').getAttribute('enterkeyhint'), width === 390 ? 'done' : null)
+    if (width === 390) await act(async () => { root.unmount(); doc.body.replaceChildren() })
+  }
+})
+
+test('월간 달력에서 만드는 할 일은 마감일이 될 날짜가 오늘부터일 때만 마감일을 켠다', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T12:00:00+09:00') })
+  win.history.replaceState(null, '', '/calendar?month=2026-12&selected=2026-12-15')
+  await render(1440)
+  const until = async (selector: string) => {
+    for (let i = 0; i < 200 && !doc.querySelector(selector); i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+    return find(selector)
+  }
+  const pick = async (cell: string, changed?: string) => {
+    await click(find(`.month-cell[data-restore-date="${cell}"]`))
+    await until('#event-title')
+    if (changed) await type(find('.create-dates input[type=date]'), changed)
+    await click([...doc.querySelectorAll<HTMLElement>('.create-tabs button')].find(el => el.textContent === '할 일')!)
+    if (changed) await click(find('.planner-confirm-ok'))
+    await until('#task-title')
+    const due = doc.querySelector<HTMLInputElement>('#task-due')?.value ?? null
+    await act(async () => { win.history.back() })
+    assert.equal(doc.querySelector('#task-title'), null)
+    return due
+  }
+  assert.equal(await pick('2026-12-14'), null, '지난 날짜는 다음에 열 때 보관함으로 가므로 켜지 않는다')
+  assert.equal(await pick('2026-12-15'), '2026-12-15')
+  assert.equal(await pick('2026-12-20'), '2026-12-20')
+  assert.equal(await pick('2026-12-14', '2026-12-18'), '2026-12-18', '창에서 고친 날짜를 기준으로 정한다')
+  assert.equal(await pick('2026-12-20', '2026-12-10'), null)
 })

@@ -260,6 +260,39 @@ class ManyTeamsTests {
                 other.getId())).isZero();
     }
 
+    private DocumentContext addOnce(String title, boolean privateToMe, int expected, Long... teams) throws Exception {
+        var body = event(title, "2031-05-10", privateToMe, teams);
+        body.put("preventDuplicate", true);
+        return call(me, post("/api/schedules"), body, expected);
+    }
+
+    @Test
+    void theSameEventCanBeAddedForASeparateTeamOnly() throws Exception {
+        addOnce("회의", false, 201, friends.getId());
+        addOnce("회의", false, 201, company.getId());
+        assertThat(shown(friend, friends)).containsExactly("회의");
+        assertThat(shown(worker, company)).containsExactly("회의");
+        addOnce("회의", false, 409, company.getId());
+
+        // 팀이 하나라도 겹치거나 어느 한쪽이 나만 보기면 지금처럼 막는다
+        addOnce("회식", false, 201, friends.getId());
+        var refused = addOnce("회식", false, 409, friends.getId(), company.getId());
+        assertThat(refused.<String>read("$.code")).isEqualTo("DUPLICATE_SCHEDULE");
+        assertThat(refused.<String>read("$.message"))
+                .isEqualTo("같은 날짜와 시간에 같은 제목의 일정이 이미 있어요. 색상은 기존 일정의 편집에서 바꿔 주세요.");
+        addOnce("회식", true, 409);
+        addOnce("회식", false, 409);
+        addOnce("상담", true, 201);
+        addOnce("상담", false, 409, company.getId());
+
+        // 팀을 고르는 칸이 없는 예전 화면은 나만 보기로 만들므로 마찬가지다
+        var old = event("회식", "2031-05-10", false);
+        old.remove("teamIds");
+        old.put("preventDuplicate", true);
+        call(me, post("/api/schedules"), old, 409);
+        assertThat(shown(worker, company)).containsExactly("회의");
+    }
+
     @Test
     void onlyTheFirstTeamReceivesWhatWasAlreadyShared() throws Exception {
         MockHttpSession fresh = person("새내기");
@@ -309,6 +342,29 @@ class ManyTeamsTests {
     private void leaveAgainIsRefused() throws Exception {
         call(me, post("/api/teams/leave"), Map.of("teamId", friends.getId()), 409);
         assertThat(members.countByUserId(id(me))).isEqualTo(1);
+    }
+
+    private long addWithSharedMemo(String title, Long... teams) throws Exception {
+        var body = event(title, "2031-05-10", false, teams);
+        body.putAll(Map.of("memo", title + " 메모", "memoShared", true));
+        return idOf(call(me, post("/api/schedules"), body, 201));
+    }
+
+    @Test
+    void aMemoSharedWithTheLeftTeamIsNotSharedAgainByPickingAnotherTeam() throws Exception {
+        long onlyFriends = addWithSharedMemo("친구만", friends.getId());
+        addWithSharedMemo("둘 다", friends.getId(), company.getId());
+        leave(me, friends);
+        // 다른 팀에 계속 보이는 일정은 메모 공유도 그대로다
+        assertThat(month(worker, company).jsonString()).contains("둘 다 메모");
+
+        var opened = event("친구만", "2031-05-10", false, company.getId());
+        opened.put("revision", 1);
+        var after = call(me, put("/api/schedules/" + onlyFriends), opened, 200);
+        assertThat(after.<String>read("$.memo")).isEqualTo("친구만 메모");
+        assertThat(after.<Boolean>read("$.memoShared")).isFalse();
+        assertThat(shown(worker, company)).containsExactlyInAnyOrder("친구만", "둘 다");
+        assertThat(month(worker, company).jsonString()).contains("둘 다 메모").doesNotContain("친구만 메모");
     }
 
     @Test

@@ -9,3 +9,8 @@ export const VIEW_LABELS: Record<ViewMode, { label: string; shortcut: string; ic
   week: { label: '주간', shortcut: 'W', icon: 'calendar_view_week' },
   month: { label: '월간', shortcut: 'M', icon: 'calendar_view_month' },
 };
+
+// 위 글자의 글쇠 자리. 한글 자판에서는 찍히는 글자가 달라 자리로 찾는다.
+export const VIEW_KEYS: Record<string, ViewMode | undefined> = {
+  KeyA: 'schedule', KeyD: 'day', Digit2: '2day', Digit3: '3day', KeyW: 'week', KeyM: 'month',
+};

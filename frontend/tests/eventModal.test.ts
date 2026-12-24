@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, afterEach, after, test } from 'node:test'
 import { act, createElement } from 'react'
-import { Window, type HTMLSelectElement, type HTMLInputElement, type HTMLButtonElement, type HTMLElement } from 'happy-dom'
+import { Window, type HTMLSelectElement, type HTMLInputElement, type HTMLOptionElement, type HTMLButtonElement, type HTMLElement } from 'happy-dom'
 import { createServer } from 'vite'
 import type { CalendarEvent } from '../src/ui/types/calendar.ts'
 
@@ -667,4 +667,102 @@ test('중요 일정을 켜면 한 시간 전을 제안하고 직접 고른 시�
   await act(async () => send())
   assert.equal(saved[0].data.important, true)
   assert.equal(saved[0].data.remindMinutes, 10)
+})
+
+test('휴대폰에서는 일정 수정·복사 창도 키보드를 먼저 띄우지 않고 완료 키로 저장하지 않는다', async () => {
+  for (const source of [{ initialEvent: initial }, { initialEvent: null, duplicateFrom: initial }]) {
+    await act(async () => root.render(createElement(EventModal, {
+      isOpen: true, isMobile: true, defaultDate: initial.date, categories: [], onClose() {},
+      onSave: (data: Omit<CalendarEvent, 'id'>) => { saved.push({ data }); return true }, ...source,
+    })))
+    const title = doc.querySelector<HTMLInputElement>('#event-title')!
+    assert.ok(doc.activeElement === title.closest('[role=dialog]'))
+    assert.equal(title.getAttribute('enterkeyhint'), 'done')
+    for (const isComposing of [true, false]) {
+      title.focus()
+      const done = new win.KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, isComposing, bubbles: true, cancelable: true })
+      await act(async () => { title.dispatchEvent(done) })
+      assert.ok(done.defaultPrevented)
+      assert.ok(doc.activeElement !== title)
+    }
+    assert.equal(saved.length, 0)
+    await act(async () => root.render(null))
+  }
+  await render(initial)
+  assert.ok(doc.activeElement === doc.querySelector('#event-title'), 'PC에서는 제목에 바로 입력할 수 있다')
+})
+
+test('팀에서 나가 나만 보기가 된 일정은 다른 팀을 골라도 메모 공개가 저절로 켜지지 않는다', async () => {
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, initialEvent: { ...initial, privateToMe: true, memoShared: true, teamIds: [] }, defaultDate: initial.date,
+    categories: [], teams: [{ id: 1, name: '하나팀', memberCount: 2 }, { id: 2, name: '둘팀', memberCount: 2 }], currentTeamId: 1,
+    onClose() {}, onSave: (data: Omit<CalendarEvent, 'id'>) => { saved.push({ data }); return true },
+  })))
+  const box = (text: string) => inputs('checkbox').find(n => n.closest('label')?.textContent.includes(text))!
+  await act(async () => box('둘팀').click())
+  assert.equal(box('메모도 팀원에게 공개').disabled, false)
+  assert.equal(box('메모도 팀원에게 공개').checked, false)
+  await act(async () => send())
+  assert.deepEqual([saved[0].data.teamIds, saved[0].data.memoShared], [[2], false])
+})
+
+test('창을 연 사이 팀에서 빠져도 고른 공개 범위가 남은 팀으로 옮겨 가지 않는다', async () => {
+  const both = [{ id: 1, name: '하나팀', memberCount: 2 }, { id: 2, name: '둘팀', memberCount: 2 }]
+  for (const onlyMe of [true, false]) {
+    const show = (teams: typeof both | undefined, currentTeamId?: number) => act(async () => root.render(createElement(EventModal, {
+      isOpen: true, initialEvent: null, defaultDate: initial.date, defaultTitle: '병원', categories: [], teams, currentTeamId,
+      onClose() {}, onSave: (data: Omit<CalendarEvent, 'id'>) => { saved.push({ data }); return true },
+    })))
+    // 창을 먼저 열고 팀 목록이 나중에 올 때도 같다.
+    await show(undefined)
+    await show(both, 1)
+    if (onlyMe) await act(async () => inputs('checkbox').find(n => n.closest('label')?.textContent.includes('하나팀'))!.click())
+    await show([both[1]], 2)
+    assert.equal(inputs('checkbox').find(n => n.closest('label')?.textContent.includes('나만 보기 (팀'))!.checked, true)
+    await act(async () => send())
+    assert.deepEqual([saved.at(-1)!.data.privateToMe, saved.at(-1)!.data.teamIds], [true, undefined])
+    await act(async () => root.render(null))
+  }
+})
+
+test('휴대폰 키보드가 올라와 창이 줄면 쓰던 칸을 보이는 곳으로 옮긴다', async t => {
+  const viewport = Object.assign(new win.EventTarget(), { offsetTop: 0, height: 800 })
+  Object.defineProperty(win, 'visualViewport', { value: viewport, configurable: true })
+  t.after(() => { Reflect.deleteProperty(win, 'visualViewport') })
+  const moved: string[] = []
+  t.mock.method(win.Element.prototype, 'scrollIntoView', function (this: HTMLElement) { moved.push(this.tagName) })
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, isMobile: true, initialEvent: initial, defaultDate: initial.date, categories: [], onClose() {}, onSave: () => true,
+  })))
+  const layer = doc.querySelector<HTMLElement>('[role=dialog]')!.parentElement as HTMLElement
+  const resize = (height: number) => { viewport.height = height; viewport.dispatchEvent(new win.Event('resize')) }
+  resize(700)
+  assert.deepEqual(moved, [], '아직 쓰는 칸이 없다')
+  doc.querySelector<HTMLElement>('textarea')!.focus()
+  resize(400)
+  assert.equal(layer.style.height, '400px')
+  assert.deepEqual(moved, ['TEXTAREA'])
+  viewport.dispatchEvent(new win.Event('scroll'))
+  resize(800)
+  assert.deepEqual(moved, ['TEXTAREA'], '줄어들 때 한 번만 옮긴다')
+})
+
+test('여러 날짜에 등록할 때 별표 알림은 가려진 시작 날짜가 아니라 고른 날짜를 따른다', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-24T14:00:00+09:00') })
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, initialEvent: null, defaultDate: '2026-12-24', defaultStartHour: 10, defaultTitle: '시험',
+    categories: [], onClose() {}, onSave: () => true,
+  })))
+  const star = () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent.includes('중요 일정'))!
+  const midnight = () => doc.querySelector<HTMLOptionElement>('option[value="-1"]')!
+  const pick = (day: number) => act(async () => doc.querySelector<HTMLButtonElement>(`.batch-grid button[aria-label*="12월 ${day}일"]`)!.click())
+  await act(async () => star().click())
+  assert.match(star().textContent, /알림 없음/)
+  await act(async () => doc.querySelector<HTMLInputElement>('.batch-toggle input')!.click())
+  await pick(28)
+  await pick(29)
+  assert.match(star().textContent, /알림 없음/, '지난 시각인 오늘이 아직 골라져 있다')
+  await pick(24)
+  assert.match(star().textContent, /1시간 전/)
+  assert.equal(midnight().disabled, false)
 })

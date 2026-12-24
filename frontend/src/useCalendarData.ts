@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyUpdate, type MonthUpdate } from './calendarSync'
-import { api } from './api'
+import { api, type ApiResult } from './api'
 import { tr } from './i18n'
 import { myTeamPath, rememberedTeam, rememberTeam, teamsIn } from './teamChoice'
 import type { Meeting, MonthData, MyTeam, Team, TeamBrief, TeamMonth } from './types'
@@ -56,6 +56,39 @@ function watchMonth(month: string, cache: { current: Baseline | undefined },
   }
   void load(false)
   if (!poll) return () => { active = false }
+  const refresh = () => { void load(true) }
+  const timer = window.setInterval(refresh, 30000)
+  document.addEventListener('visibilitychange', refresh)
+  return () => {
+    active = false
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', refresh)
+  }
+}
+
+// 팀원이 고친 일정도 새로고침 없이 보이도록 팀 달력도 같은 주기로 다시 읽는다. 바뀐 것이 없으면 알리지 않는다.
+function watchTeamMonth(month: string, teamId: number, receive: (data: TeamMonth) => void,
+  fail: (result: ApiResult<TeamMonth>, background: boolean) => void, start?: () => void) {
+  let active = true
+  let busy = false
+  let shown = ''
+  async function load(background: boolean) {
+    if (busy || (background && document.hidden)) return
+    busy = true
+    if (!background) start?.()
+    const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${month}&teamId=${teamId}`, undefined, { background })
+    busy = false
+    if (!active) return
+    if (!result.ok || !result.data) {
+      fail(result, background)
+      return
+    }
+    const text = JSON.stringify(result.data)
+    if (text === shown) return
+    shown = text
+    receive(result.data)
+  }
+  void load(false)
   const refresh = () => { void load(true) }
   const timer = window.setInterval(refresh, 30000)
   document.addEventListener('visibilitychange', refresh)
@@ -169,33 +202,25 @@ export function useCalendarData({
 
   useEffect(() => {
     if (scope !== 'team' || !team || edges.length === 0) return
-    let active = true
-    const teamId = team.id
-    const months = edges.map(edge => edge.month)
-    async function loadEdges() {
-      const results = await Promise.all(months.map(async (adjacentMonth) => [
-        adjacentMonth, await api<TeamMonth>('GET', `/api/teams/calendar?month=${adjacentMonth}&teamId=${teamId}`),
-      ] as const))
-      if (!active) return
-      const shared: Record<string, TeamMonth> = {}
-      let failure = ''
-      for (const [adjacentMonth, result] of results) {
-        if (result.ok && result.data) shared[adjacentMonth] = result.data
-        // 팀에서 빠졌다는 404는 이달 달력 요청이 팀을 다시 읽어 알린다.
-        else if (result.status !== 404) failure = result.message
-      }
-      if (failure) showToast(tr('인접한 달의 일정을 불러오지 못했어요. {0}', failure))
-      setNeighbor({ key: edgeKey, shared })
-    }
-    void loadEdges()
-    return () => { active = false }
+    const cleanups = edges.map(({ month: adjacentMonth }) => watchTeamMonth(adjacentMonth, team.id, data => {
+      setNeighbor(prev => prev?.key === edgeKey
+        ? { ...prev, shared: { ...prev.shared, [adjacentMonth]: data } }
+        : { key: edgeKey, shared: { [adjacentMonth]: data } })
+    }, (result, background) => {
+      // 팀에서 빠졌다는 404는 이달 달력 요청이 팀을 다시 읽어 알린다.
+      if (!background && result.status !== 404) showToast(tr('인접한 달의 일정을 불러오지 못했어요. {0}', result.message))
+    }))
+    return () => cleanups.forEach(cleanup => cleanup())
   }, [scope, team, edges, edgeKey, reloadKey, onlineRetryKey, showToast])
 
-  const teamRetryKey = useRef(onlineRetryKey)
+  // 내가 팀을 드나들지 않았는데 팀을 다시 읽을 때 늘린다. 다시 연결됐을 때처럼 통신에 실패해도 보던 팀을 비우지 않는다.
+  const [refreshKey, setRefreshKey] = useState(0)
+  const retryKey = onlineRetryKey + refreshKey
+  const teamRetryKey = useRef(retryKey)
   useEffect(() => {
     let cancelled = false
-    const reconnected = teamRetryKey.current !== onlineRetryKey
-    teamRetryKey.current = onlineRetryKey
+    const reconnected = teamRetryKey.current !== retryKey
+    teamRetryKey.current = retryKey
     async function load() {
       const wanted = picking.current ?? rememberedTeam(userId)
       const result = await api<MyTeam>('GET', myTeamPath(wanted))
@@ -206,7 +231,8 @@ export function useCalendarData({
       if (result.ok && result.data !== null) {
         const next = result.data.team
         const all = teamsIn(result.data)
-        setTeam(next)
+        // 다시 읽은 팀이 그대로면 보던 팀을 유지한다. 새 팀으로 바꾸면 달력을 비웠다가 한 번 더 읽는다.
+        setTeam(prev => reconnected && prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next)
         setTeams(all)
         rememberTeam(userId, next?.id ?? null)
         if (next && wanted !== null && next.id !== wanted) showToast(tr('들어가 있지 않은 팀이라 \'{0}\' 팀을 보여 드려요.', next.name))
@@ -229,7 +255,7 @@ export function useCalendarData({
     return () => {
       cancelled = true
     }
-  }, [userId, teamReloadKey, onlineRetryKey, pickKey, showToast, onTeamsChanged])
+  }, [userId, teamReloadKey, retryKey, pickKey, showToast, onTeamsChanged])
 
   const selectTeam = (id: number) => {
     if (!team || id === (picking.current ?? team.id)) return
@@ -252,23 +278,15 @@ export function useCalendarData({
 
   useEffect(() => {
     if (scope !== 'team' || !team) return
-    const currentTeam = team
-    let cancelled = false
-    async function load() {
+    return watchTeamMonth(month, team.id, data => {
+      setTeamMonth({ team, data })
       setLoadError('')
-      const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${month}&teamId=${currentTeam.id}`)
-      if (cancelled) return
-      if (result.ok && result.data !== null) {
-        setTeamMonth({ team: currentTeam, data: result.data })
-      } else {
-        setLoadError(result.message)
-        if (result.status === 404) reloadTeam()
-      }
-    }
-    void load()
-    return () => {
-      cancelled = true
-    }
+      // 새 팀원의 일정은 팀원 목록에 없으면 걸러진다. 다시 읽은 팀이 그대로면 보던 팀을 유지하므로 되풀이되지 않는다.
+      if (data.members.map(member => member.userId).join() !== team.members.map(member => member.id).join()) setRefreshKey(n => n + 1)
+    }, (result, background) => {
+      if (!background) setLoadError(result.message)
+      if (result.status === 404) reloadTeam()
+    }, () => setLoadError(''))
   }, [scope, month, reloadKey, team, onlineRetryKey, reloadTeam])
 
   // 다른 기기에서 새 팀에 들어갔으면 일정에 모르는 팀 번호가 온다. 팀 목록을 한 번 다시 읽는다.
@@ -282,9 +300,10 @@ export function useCalendarData({
   }, [teams, personalMonth, reloadTeam])
 
   const reload = () => setReloadKey((n) => n + 1)
+  const refreshTeam = () => setRefreshKey((n) => n + 1)
 
   return {
     personalMonth, setPersonal, sharedMonth, team, teams, selectTeam, switching, personal, teamMonth, edges,
-    loadError, setLoadError, reload, reloadKey, teamReloadKey,
+    loadError, setLoadError, reload, refreshTeam, reloadKey, teamReloadKey,
   }
 }

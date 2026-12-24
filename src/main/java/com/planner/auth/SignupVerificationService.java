@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Locale;
@@ -15,10 +16,12 @@ import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import com.planner.common.AttemptLimiter;
 import com.planner.notification.ReminderMailer;
 
 import jakarta.annotation.PreDestroy;
@@ -30,6 +33,8 @@ public class SignupVerificationService {
     private final PasswordEncoder encoder;
     private final Clock clock;
     private final LoginAttemptLimiter sends;
+    private final AttemptLimiter mailsPerIp;
+    private final AttemptLimiter dailyMailsPerIp;
     private final SecureRandom random = new SecureRandom();
     private final byte[] secret = new byte[32];
     private final Map<String, Challenge> challenges = new HashMap<>();
@@ -56,23 +61,31 @@ public class SignupVerificationService {
         boolean expired(Instant now) { return !now.isBefore(created.plusSeconds(600)); }
     }
 
-    public SignupVerificationService(ReminderMailer mailer, PasswordEncoder encoder, Clock clock) {
+    public SignupVerificationService(ReminderMailer mailer, PasswordEncoder encoder, Clock clock,
+            @Value("${planner.signup.mails-per-ip.burst:40}") int burst,
+            @Value("${planner.signup.mails-per-ip.daily:150}") int daily) {
         this.mailer = mailer;
         this.encoder = encoder;
         this.clock = clock;
         this.sends = new LoginAttemptLimiter(clock);
+        this.mailsPerIp = new AttemptLimiter(clock, burst, Duration.ofMinutes(10));
+        this.dailyMailsPerIp = new AttemptLimiter(clock, daily, Duration.ofHours(24));
         random.nextBytes(secret);
         workers.allowCoreThreadTimeOut(true);
     }
 
     boolean enabled() { return mailer.isVerificationMailAvailable(); }
 
-    synchronized boolean request(String email, String rawPassword, String nickname) {
+    synchronized boolean request(String email, String rawPassword, String nickname, String ip) {
         if (!enabled()) return false;
         Instant now = clock.instant();
         Challenge previous = challenges.get(email);
         if (previous != null && now.isBefore(previous.created.plusSeconds(60))) return false;
-        if (challenges.size() >= 10_000 || sends.checkEmailAndCount(email) != null) return false;
+        if (challenges.size() >= 10_000 || !countMail(ip)) return false;
+        if (sends.checkEmailAndCount(email) != null) {
+            undoMail(ip);
+            return false;
+        }
         String passwordHash = encoder.encode(rawPassword);
         String code = nextCode(email, previous);
         Challenge challenge = new Challenge(now, digest(email, code), passwordHash, nickname);
@@ -81,9 +94,25 @@ public class SignupVerificationService {
             workers.execute(() -> deliver(email, challenge, code));
         } catch (RejectedExecutionException full) {
             challenges.remove(email, challenge);
+            undoMail(ip);
             return false;
         }
         return true;
+    }
+
+    // 한 PC가 하루 메일 발송량을 다 쓰지 못하게 한다. 메일을 보내지 않게 된 요청은 세지 않는다.
+    private boolean countMail(String ip) {
+        if (mailsPerIp.checkAndCount(ip) != null) return false;
+        if (dailyMailsPerIp.checkAndCount(ip) != null) {
+            mailsPerIp.undo(ip);
+            return false;
+        }
+        return true;
+    }
+
+    private void undoMail(String ip) {
+        mailsPerIp.undo(ip);
+        dailyMailsPerIp.undo(ip);
     }
 
     private String nextCode(String email, Challenge previous) {

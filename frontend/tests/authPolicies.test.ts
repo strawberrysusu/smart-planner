@@ -46,6 +46,7 @@ test('가입 전에도 각 링크에서 해당 안내 본문과 스타일을 바
     assert.match(content, /6자리/)
     if (link.getAttribute('href') === '/terms.html') {
       assert.match(content, /10분.*5회.*60초/)
+      assert.match(content, /처음 들어가는 팀.*참여 전에 등록한 일정.*두 번째 팀부터는.*고른 일정만/)
     }
     if (link.getAttribute('href') === '/privacy.html') {
       assert.match(content, /해시값/)
@@ -58,6 +59,13 @@ test('가입 전에도 각 링크에서 해당 안내 본문과 스타일을 바
       assert.match(content, /할 일 메모.*공유되지 않아요/)
       assert.match(content, /목표 전체.*목표일/)
       assert.match(content, /팀을 바꿔도 공유 설정은 유지돼요.*가입 전에/)
+      assert.match(content, /여러 팀.*일정은 보여 주기로 고른 팀/)
+      assert.match(content, /첫 팀에 들어가면 가입 전에 등록한 일정도.*두 번째 팀부터는.*자동으로 보이지 않아요/)
+      assert.match(content, /날짜 라벨은.*모든 팀/)
+      assert.match(content, /목록별로 보여 줄 팀을 골라/)
+      assert.match(content, /목표도 보여 줄 팀을 골라/)
+      assert.match(content, /한 팀에서 나가면 그 팀에만 보이던 일정·목록·목표는 나만 보기로/)
+      assert.match(content, /마지막 팀에서 나가도 공유 표시가 남아/)
       assert.doesNotMatch(content, /비공개 일정|팀원에게는 공유되지 않아요/)
     }
     const css = doc.querySelector('link[rel="stylesheet"]')?.getAttribute('href')

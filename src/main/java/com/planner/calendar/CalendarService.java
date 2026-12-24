@@ -8,6 +8,7 @@ import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -428,7 +429,10 @@ public class CalendarService {
             LocalDateTime remindAt = Schedule.remindAtOf(input.date(), input.startTime(), input.remindMinutes());
             boolean alreadyPast = schedule.getStartAt().isBefore(now)
                     || schedule.getRemindAt() != null && schedule.getRemindAt().isBefore(now);
-            if (inSeries && alreadyPast && remindAt.isBefore(now)) {
+            // 아직 시작하지 않은 회차에 알림만 새로 넣은 것이면 지난 알림을 건너뛴다. 지난 날로 옮기는 수정은 전처럼 막는다.
+            boolean stillAhead = input.allDay() ? !input.date().isBefore(now.toLocalDate())
+                    : !input.date().atTime(input.startTime()).isBefore(now);
+            if (inSeries && (alreadyPast || stillAhead) && remindAt.isBefore(now)) {
                 skipReminder = true;
             } else {
                 checkReminderNotPast(remindAt);
@@ -517,7 +521,16 @@ public class CalendarService {
                 .stream().anyMatch(row -> row.getTitle().equals(input.title())
                         && row.isAllDay() == input.allDay()
                         && Objects.equals(row.getEndTime(), input.endTime())
-                        && end.equals(effectiveEnd(row.getScheduleDate(), row.getEndDate(), row.getStartTime(), row.getEndTime())));
+                        && end.equals(effectiveEnd(row.getScheduleDate(), row.getEndDate(), row.getStartTime(), row.getEndTime()))
+                        && !shownToOtherTeams(row, input));
+    }
+
+    // 서로 다른 팀에만 보여 주는 같은 일정은 중복이 아니다.
+    // 팀을 적지 않은 요청은 하나뿐인 팀에 보이거나 나만 보기로 저장되므로 지금처럼 중복으로 본다.
+    private static boolean shownToOtherTeams(Schedule row, ScheduleInput input) {
+        return !input.privateToMe() && input.teamIds() != null && !input.teamIds().isEmpty()
+                && !row.isPrivateToMe() && !row.getTeamIds().isEmpty()
+                && Collections.disjoint(row.getTeamIds(), input.teamIds());
     }
 
     private static LocalDate effectiveEnd(LocalDate date, LocalDate endDate, LocalTime start, LocalTime end) {

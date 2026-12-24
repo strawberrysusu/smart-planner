@@ -48,7 +48,7 @@ public final class CalendarResponses {
                     schedule.getEventColor(), schedule.getOccurrenceLabel(), recurring,
                     schedule.isCompleted(), schedule.getSpoonReward(), schedule.isAllDay(), schedule.isImportant(),
                     schedule.getTeamIds(),
-                    schedule.isPrivateToMe() && schedule.getRequestId() != null && schedule.getRequestId().startsWith("walk-"));
+                    schedule.getRequestId() != null && schedule.getRequestId().startsWith("walk-"));
         }
     }
 

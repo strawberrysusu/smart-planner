@@ -3,6 +3,7 @@ package com.planner.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -14,6 +15,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.test.util.TestPropertyValues;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
@@ -21,6 +23,7 @@ import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.mysql.MySQLContainer;
 
 import com.planner.SmartPlannerApplication;
+import com.planner.notification.NotificationRepository;
 
 class MySqlMigrationTests {
 
@@ -96,6 +99,19 @@ class MySqlMigrationTests {
                     org.assertj.core.api.Assertions.assertThatThrownBy(() -> moved.update(
                             "insert into team_members (joined_at, team_id, user_id) values (now(), 8, 1)"))
                             .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+                    // 일정 요약의 날짜 계산은 H2에서 통과해도 MySQL에서 실패할 수 있어 여기서도 실행해 본다.
+                    moved.update("insert into schedules (user_id, schedule_date, end_date, start_time, end_time, title) values"
+                            + " (1, '2026-12-24', '2026-12-25', '22:00', '00:00', '0시에 끝남'),"
+                            + " (2, '2026-12-23', '2026-12-25', '14:00', '10:00', '여행'),"
+                            + " (3, '2026-12-24', null, '22:00', '07:00', '야간 근무')");
+                    var notices = context.getBean(NotificationRepository.class);
+                    var day = LocalDate.of(2026, 12, 25);
+                    assertThat(notices.dueSummaries(day, true, 21 * 60, PageRequest.of(0, 10))).containsExactly(2L, 3L);
+                    moved.update("insert into notifications (user_id, message, created_at, occurrence_date, summary_date)"
+                            + " select id, '요약', now(), '2026-12-25', '2026-12-25' from users");
+                    assertThat(notices.unreadForBell(1L, day)).isZero();
+                    assertThat(notices.unreadForBell(2L, day)).isOne();
+                    assertThat(notices.unreadForBell(3L, day)).isOne();
                 }
                 // 이끼풀 경제의 업적·출석 기록(금액 0)도 저장할 수 있어야 일정 추가가 실패하지 않는다.
                 new JdbcTemplate(database).update("insert into spoon_entries (user_id, kind, amount, requested_amount, source_key, month_key, week_start, created_at) values (1, ?, 0, 0, ?, ?, ?, now())",
