@@ -1,7 +1,7 @@
 import { useCreatePopup } from './useCreatePopup';
 import { CreateTabs, type CreateOptions } from './CreatePopup';
 import { TimeSelect } from './TimeSelect';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { type CalendarCategoryConfig, type CalendarEvent } from '../types/calendar';
 import { estimateSpoons, labelTheme } from '../data/calendarConfig';
 import { timeToMinutes, minutesToTime, resolveEventCalendarId, safeMeetingUrl } from '../utils/calendarUtils';
@@ -24,6 +24,7 @@ import { useNetworkStatus } from '../../useNetworkStatus';
 
 interface EventModalProps extends CreateOptions {
   isOpen: boolean;
+  isMobile?: boolean;
   isRecurring?: boolean;
   initialEvent: CalendarEvent | null;
   duplicateFrom?: CalendarEvent | null;
@@ -103,12 +104,39 @@ function rangeError({ date, endDate, startTime, endTime, isAllDay }: Fields): st
 
 function EventForm(props: EventModalProps) {
   const { initialEvent, duplicateFrom, categories, dayLabels, onClose, onSave } = props;
+  const mobileCreate = props.isMobile && !initialEvent && !duplicateFrom;
   const anchored = Boolean(props.anchorDate);
   const { eventAutoComplete, timeZone } = useSettingsPreferences().preferences;
   // 새 일정의 기본 날짜는 서울 기준이다. 달력에서 누른 칸은 선택한 시간대로 되돌려 찾는다.
   const slot = initialEvent || duplicateFrom || timeZone === storageZone ? null
     : convertSlot(props.anchorDate ?? props.defaultDate, props.anchorHour ?? props.defaultStartHour ?? 10, storageZone, timeZone);
-  const popup = useCreatePopup(slot && anchored ? slot.date : props.anchorDate, slot && anchored ? slot.hour : props.anchorHour);
+  const anchorDate = slot && anchored ? slot.date : props.anchorDate;
+  const popup = useCreatePopup(mobileCreate ? undefined : anchorDate, slot && anchored ? slot.hour : props.anchorHour);
+  const frame = useRef<HTMLDivElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => {
+    const dialog = popup.current;
+    const layer = frame.current;
+    if (!mobileCreate || !dialog || !layer) return;
+    if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
+
+    // 가상 키보드가 떠도 100dvh는 그대로인 브라우저가 있다.
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+    const fit = () => {
+      layer.style.top = viewport.offsetTop + 'px';
+      layer.style.height = viewport.height + 'px';
+    };
+    fit();
+    viewport.addEventListener('resize', fit);
+    viewport.addEventListener('scroll', fit);
+    return () => {
+      viewport.removeEventListener('resize', fit);
+      viewport.removeEventListener('scroll', fit);
+      layer.style.top = '';
+      layer.style.height = '';
+    };
+  }, [mobileCreate, popup]);
   const [original] = useState(() => initialFields(
     slot && props.anchorDate && props.defaultDate === slot.date ? { ...props, defaultDate: props.anchorDate } : props));
   const titleListId = React.useId();
@@ -356,13 +384,19 @@ function EventForm(props: EventModalProps) {
 
   return (
     <div
+      ref={frame}
       onClick={dismiss}
       onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); dismiss(); } }}
       className={`fixed inset-0 z-50 flex items-center justify-center p-4 ${anchored ? '' : 'bg-light-on-surface/40 dark:bg-black/60 animate-backdrop-enter'}`}
     >
       <div
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (mobileCreate && e.target !== titleInput.current) titleInput.current?.blur();
+        }}
         ref={popup}
+        tabIndex={mobileCreate ? -1 : undefined}
+        style={mobileCreate ? { maxHeight: '100%' } : undefined}
         role="dialog"
         aria-modal="true"
         aria-label={heading}
@@ -403,11 +437,18 @@ function EventForm(props: EventModalProps) {
               </label>
               <input
                 id="event-title"
+                ref={titleInput}
                 autoComplete="off"
                 list={recentTitles.length ? titleListId : undefined}
                 type="text"
                 required
-                autoFocus
+                autoFocus={!mobileCreate}
+                enterKeyHint={mobileCreate ? 'done' : undefined}
+                onKeyDown={e => {
+                  if (!mobileCreate || e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }}
                 value={title}
                 onChange={(e) => change({ title: e.target.value })}
                 placeholder={tr('예: 프로덕트 싱크, 저녁 약속')}
