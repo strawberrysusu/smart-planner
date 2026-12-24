@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { after, afterEach, test } from 'node:test'
+import { after, afterEach, test, type TestContext } from 'node:test'
 import { Window, type HTMLElement, type HTMLInputElement } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
@@ -155,7 +155,13 @@ test('768~895px 세 줄 메뉴 버튼은 덮어 여는 메뉴를 제어한다. E
   assert.equal(blocked(more), true)
 })
 
-test('휴대폰에서 메뉴를 닫으면 메뉴 버튼에, 새 일정을 열면 입력창 대신 대화상자에 초점을 둔다', async () => {
+function useTouch(t: TestContext) {
+  Object.defineProperty(win.navigator, 'maxTouchPoints', { value: 5, configurable: true })
+  t.after(() => { Reflect.deleteProperty(win.navigator, 'maxTouchPoints') })
+}
+
+test('휴대폰에서 메뉴를 닫으면 메뉴 버튼에, 새 일정을 열면 입력창 대신 대화상자에 초점을 둔다', async t => {
+  useTouch(t)
   await render(390)
   const opener = find('header button[aria-label="메뉴 열기"]')
   const more = find(`#planner-drawer ${moreButton}`)
@@ -179,7 +185,8 @@ test('휴대폰에서 메뉴를 닫으면 메뉴 버튼에, 새 일정을 열면
   assert.ok(doc.activeElement === find('#event-title').closest('[role=dialog]'))
 })
 
-test('휴대폰 새 일정은 한글 조합을 유지하고 완료 키로 저장하지 않고 제목 입력을 끝낸다', async () => {
+test('휴대폰 새 일정은 한글 조합을 유지하고 완료 키로 저장하지 않고 제목 입력을 끝낸다', async t => {
+  useTouch(t)
   await render(390)
   await click(find('main button[aria-label="새 일정"]'))
   const title = find('#event-title')
@@ -201,7 +208,7 @@ test('휴대폰 새 일정은 한글 조합을 유지하고 완료 키로 저장
     const done = enter(isComposing)
     title.dispatchEvent(done)
     assert.ok(done.defaultPrevented, '막지 않으면 폼이 제출되어 일정이 바로 저장된다')
-    assert.ok(doc.activeElement !== title)
+    assert.ok(doc.activeElement === title.closest('[role=dialog]'), '초점이 창 안에 남아야 Esc가 듣는다')
   }
   assert.equal(doc.querySelector<HTMLInputElement>('#event-title')!.value, '팀 회의')
   title.focus()
@@ -211,9 +218,10 @@ test('휴대폰 새 일정은 한글 조합을 유지하고 완료 키로 저장
   assert.ok(doc.activeElement !== title)
 })
 
-test('PC 새 일정은 제목에 자동 초점을 두고 Enter의 기존 동작을 유지한다', async () => {
-  await render(1280)
-  await click(find('#planner-sidebar .planner-sidebar-create button'))
+for (const [width, opener] of [[1280, '#planner-sidebar .planner-sidebar-create button'], [640, 'main button[aria-label="새 일정"]']] as const) {
+test(`PC 새 일정은 창이 ${width}px여도 제목에 자동 초점을 두고 Enter의 기존 동작을 유지한다`, async () => {
+  await render(width)
+  await click(find(opener))
   const title = find('#event-title')
   assert.ok(doc.activeElement === title)
   assert.equal(title.hasAttribute('enterkeyhint'), false)
@@ -221,6 +229,7 @@ test('PC 새 일정은 제목에 자동 초점을 두고 Enter의 기존 동작�
   title.dispatchEvent(enter)
   assert.equal(enter.defaultPrevented, false)
 })
+}
 
 for (const width of [1280, 916, 390]) {
   test(`${width}px: 화면 크기에 맞게 달력을 배치하고 설정은 왼쪽 메뉴, 계정 설정은 사용자 아이콘에서 연다`, async (t) => {

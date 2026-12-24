@@ -11,9 +11,14 @@ export function useMobileDialog(enabled: boolean, popup: RefObject<HTMLElement |
     // 가상 키보드가 떠도 100dvh는 그대로인 브라우저가 있다.
     const viewport = window.visualViewport;
     if (!viewport) return;
+    let height = viewport.height;
     const fit = () => {
-      layer.style.top = viewport.offsetTop + 'px';
-      layer.style.height = viewport.height + 'px';
+      layer.style.setProperty('top', viewport.offsetTop + 'px');
+      layer.style.setProperty('height', viewport.height + 'px');
+      // 창이 줄면 쓰던 칸이 아래에 붙은 저장 버튼 줄에 가려질 수 있다.
+      const field = document.activeElement;
+      if (viewport.height < height && field !== dialog && dialog.contains(field)) field?.scrollIntoView?.({ block: 'center' });
+      height = viewport.height;
     };
     fit();
     viewport.addEventListener('resize', fit);
@@ -21,8 +26,8 @@ export function useMobileDialog(enabled: boolean, popup: RefObject<HTMLElement |
     return () => {
       viewport.removeEventListener('resize', fit);
       viewport.removeEventListener('scroll', fit);
-      layer.style.top = '';
-      layer.style.height = '';
+      layer.style.removeProperty('top');
+      layer.style.removeProperty('height');
     };
   }, [enabled, popup, frame]);
 }
@@ -33,5 +38,6 @@ export function finishTitle(e: KeyboardEvent<HTMLInputElement>) {
   e.preventDefault();
   // 한글 조합 중에 누른 '완료'는 13으로 온다. 조합할 글자를 고르는 Enter(229)일 때만 입력을 이어 간다.
   if (e.keyCode === 229 || (e.nativeEvent.isComposing && e.keyCode !== 13)) return;
-  e.currentTarget.blur();
+  // 초점이 창 밖으로 나가면 Esc가 듣지 않는다.
+  e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
 }

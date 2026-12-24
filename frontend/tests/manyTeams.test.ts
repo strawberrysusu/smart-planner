@@ -477,24 +477,38 @@ test('팀 달력에서도 일정 도구에서 보고 있는 달의 내 일정을
   assert.deepEqual(options(), mineOnly)
 })
 
+// 새 팀원이 들어온 뒤의 팀과 팀 달력을 돌려준다.
+const withNewcomer = (call: Call) => {
+  if (call.path === '/api/teams/me') {
+    const data = myTeam(null)
+    data.team!.members.push({ id: 555, nickname: '새 팀원' })
+    return Response.json(data)
+  }
+  if (call.path !== '/api/teams/calendar') return undefined
+  const data = teamCalendar(1, call.query.get('month'))
+  data.members.push({ userId: 555, nickname: '새 팀원', labels: [], dayLabels: [], schedules: [schedule({ id: 551, title: '첫 인사', teamIds: [1] })] })
+  return Response.json(data)
+}
+
 test('팀 달력을 열어 둔 사이 새로 들어온 팀원의 일정도 탭으로 돌아오면 보인다', async () => {
   await openPlanner([1])
   assert.ok(page().includes('현동이와 아이들 일정'))
-  intercept = call => {
-    if (call.path === '/api/teams/me') {
-      const data = myTeam(null)
-      data.team!.members.push({ id: 555, nickname: '새 팀원' })
-      return Response.json(data)
-    }
-    if (call.path !== '/api/teams/calendar') return undefined
-    const data = teamCalendar(1, call.query.get('month'))
-    data.members.push({ userId: 555, nickname: '새 팀원', labels: [], dayLabels: [], schedules: [schedule({ id: 551, title: '첫 인사', teamIds: [1] })] })
-    return Response.json(data)
-  }
+  intercept = withNewcomer
   await act(async () => { doc.dispatchEvent(new win.Event('visibilitychange')) })
   await settle(5)
   assert.ok(page().includes('첫 인사'))
   assert.ok(page().includes('현동이와 아이들 일정'))
+})
+
+test('내 달력을 보는 사이 새로 들어온 팀원의 일정도 팀 달력을 열면 보이고 팀은 한 번만 다시 읽는다', async () => {
+  await openPlanner([1])
+  await click(find('button[aria-pressed]', '내 달력'))
+  intercept = withNewcomer
+  calls = []
+  await click(find('button[aria-pressed]', '팀 달력'))
+  await settle(5)
+  assert.ok(page().includes('첫 인사'))
+  assert.equal(sent('/api/teams/me').length, 1)
 })
 
 test('설정을 닫을 때 팀이 그대로면 팀 달력을 한 번만 다시 읽고, 읽는 동안 보던 일정을 비우지 않는다', async () => {

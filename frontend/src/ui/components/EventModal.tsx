@@ -130,12 +130,15 @@ function EventForm(props: EventModalProps) {
   const [droppedNight, setDroppedNight] = useState(false);
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, notes } = fields;
-  const teams = props.teams ?? [];
+  // 창을 연 뒤 팀 목록이 바뀌면 고른 공개 범위가 남은 팀으로 옮겨 간다. 처음 받은 목록을 쓰고, 그사이 빠진 팀은 서버가 거절한다.
+  const [joined, setJoined] = useState({ teams: props.teams, currentTeamId: props.currentTeamId });
+  if (!joined.teams && props.teams) setJoined({ teams: props.teams, currentTeamId: props.currentTeamId });
+  const teams = joined.teams ?? [];
   const manyTeams = teams.length > 1;
   const inTeams = (ids: (number | undefined)[]) => teams.filter(team => ids.includes(team.id)).map(team => team.id);
   const firstTeams = inTeams(duplicateFrom ? []
     : initialEvent ? (initialEvent.privateToMe ? [] : initialEvent.teamIds ?? [])
-    : [props.currentTeamId]);
+    : [joined.currentTeamId]);
   const teamIds = fields.teamIds ? inTeams(fields.teamIds) : firstTeams;
   const privateToMe = manyTeams ? teamIds.length === 0 : fields.privateToMe;
   // 팀이 하나면 이미 보이던 일정의 팀은 서버가 그대로 두고, 새로 보여 줄 때만 그 팀을 적어 보낸다.
@@ -338,7 +341,7 @@ function EventForm(props: EventModalProps) {
         if (result.failed.length) {
           if (result.conflict || result.failed.length < batch.dates.length) props.onBatchChanged?.('');
           setBatch({ ...batch, dates: result.failed });
-          setRetryFirst(firstDate);
+          if (result.failed.length < batch.dates.length) setRetryFirst(firstDate);
           setSaveError(result.message);
         } else {
           props.onBatchChanged?.(result.message);
@@ -451,7 +454,7 @@ function EventForm(props: EventModalProps) {
               {!batching && <CreateTabs confirmSwitch={optionsChanged} switchKind={props.switchKind} title={title}
                 date={slot && date === original.date ? slot.date : date} />}
               {canBatch && <BatchDates selected={date} labels={labels} busy={saving} value={batch}
-                onChange={next => { setBatch(alignBatch(next)); setRetryFirst(''); setSaveError(''); }} />}
+                onChange={next => { setBatch(alignBatch(next)); if (!next.dates.length) setRetryFirst(''); setSaveError(''); }} />}
             </div>
             {!labelOnly && <>
             {!batching && <div className="create-dates grid grid-cols-2 gap-gutter-sm">

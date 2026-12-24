@@ -706,6 +706,46 @@ test('팀에서 나가 나만 보기가 된 일정은 다른 팀을 골라도 �
   assert.deepEqual([saved[0].data.teamIds, saved[0].data.memoShared], [[2], false])
 })
 
+test('창을 연 사이 팀에서 빠져도 고른 공개 범위가 남은 팀으로 옮겨 가지 않는다', async () => {
+  const both = [{ id: 1, name: '하나팀', memberCount: 2 }, { id: 2, name: '둘팀', memberCount: 2 }]
+  for (const [onlyMe, expected] of [[true, [true, undefined]], [false, [false, [1]]]] as const) {
+    const show = (teams: typeof both | undefined, currentTeamId?: number) => act(async () => root.render(createElement(EventModal, {
+      isOpen: true, initialEvent: null, defaultDate: initial.date, defaultTitle: '병원', categories: [], teams, currentTeamId,
+      onClose() {}, onSave: (data: Omit<CalendarEvent, 'id'>) => { saved.push({ data }); return true },
+    })))
+    // 창을 먼저 열고 팀 목록이 나중에 와도 처음 받은 목록을 쓴다.
+    await show(undefined)
+    await show(both, 1)
+    if (onlyMe) await act(async () => inputs('checkbox').find(n => n.closest('label')?.textContent.includes('하나팀'))!.click())
+    await show([both[1]], 2)
+    await act(async () => send())
+    assert.deepEqual([saved.at(-1)!.data.privateToMe, saved.at(-1)!.data.teamIds], expected)
+    await act(async () => root.render(null))
+  }
+})
+
+test('휴대폰 키보드가 올라와 창이 줄면 쓰던 칸을 보이는 곳으로 옮긴다', async t => {
+  const viewport = Object.assign(new win.EventTarget(), { offsetTop: 0, height: 800 })
+  Object.defineProperty(win, 'visualViewport', { value: viewport, configurable: true })
+  t.after(() => { Reflect.deleteProperty(win, 'visualViewport') })
+  const moved: string[] = []
+  t.mock.method(win.Element.prototype, 'scrollIntoView', function (this: HTMLElement) { moved.push(this.tagName) })
+  await act(async () => root.render(createElement(EventModal, {
+    isOpen: true, isMobile: true, initialEvent: initial, defaultDate: initial.date, categories: [], onClose() {}, onSave: () => true,
+  })))
+  const layer = doc.querySelector<HTMLElement>('[role=dialog]')!.parentElement as HTMLElement
+  const resize = (height: number) => { viewport.height = height; viewport.dispatchEvent(new win.Event('resize')) }
+  resize(700)
+  assert.deepEqual(moved, [], '아직 쓰는 칸이 없다')
+  doc.querySelector<HTMLElement>('textarea')!.focus()
+  resize(400)
+  assert.equal(layer.style.height, '400px')
+  assert.deepEqual(moved, ['TEXTAREA'])
+  viewport.dispatchEvent(new win.Event('scroll'))
+  resize(800)
+  assert.deepEqual(moved, ['TEXTAREA'], '줄어들 때 한 번만 옮긴다')
+})
+
 test('여러 날짜에 등록할 때 별표 알림은 가려진 시작 날짜가 아니라 고른 날짜를 따른다', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-24T14:00:00+09:00') })
   await act(async () => root.render(createElement(EventModal, {

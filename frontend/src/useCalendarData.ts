@@ -67,7 +67,7 @@ function watchMonth(month: string, cache: { current: Baseline | undefined },
 }
 
 // 팀원이 고친 일정도 새로고침 없이 보이도록 팀 달력도 같은 주기로 다시 읽는다. 바뀐 것이 없으면 알리지 않는다.
-function watchTeamMonth(month: string, teamId: number, receive: (data: TeamMonth, background: boolean) => void,
+function watchTeamMonth(month: string, teamId: number, receive: (data: TeamMonth) => void,
   fail: (result: ApiResult<TeamMonth>, background: boolean) => void, start?: () => void) {
   let active = true
   let busy = false
@@ -86,7 +86,7 @@ function watchTeamMonth(month: string, teamId: number, receive: (data: TeamMonth
     const text = JSON.stringify(result.data)
     if (text === shown) return
     shown = text
-    receive(result.data, background)
+    receive(result.data)
   }
   void load(false)
   const refresh = () => { void load(true) }
@@ -278,11 +278,11 @@ export function useCalendarData({
 
   useEffect(() => {
     if (scope !== 'team' || !team) return
-    return watchTeamMonth(month, team.id, (data, background) => {
+    return watchTeamMonth(month, team.id, data => {
       setTeamMonth({ team, data })
       setLoadError('')
-      // 새 팀원의 일정은 팀원 목록에 없으면 걸러진다. 뒤에서 읽었을 때만 팀을 다시 읽어 되풀이되지 않게 한다.
-      if (background && data.members.map(member => member.userId).join() !== team.members.map(member => member.id).join()) setRefreshKey(n => n + 1)
+      // 새 팀원의 일정은 팀원 목록에 없으면 걸러진다. 다시 읽은 팀이 그대로면 보던 팀을 유지하므로 되풀이되지 않는다.
+      if (data.members.map(member => member.userId).join() !== team.members.map(member => member.id).join()) setRefreshKey(n => n + 1)
     }, (result, background) => {
       if (!background) setLoadError(result.message)
       if (result.status === 404) reloadTeam()

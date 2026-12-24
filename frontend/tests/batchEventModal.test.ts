@@ -154,10 +154,10 @@ test('별표를 켠 등록이 중간에 끊겨도 다시 시도할 때 같은 �
   const pick = (day: number) => click(`.batch-grid button[aria-label*="12월 ${day}일"]`)
   await render({ defaultDate: '2026-12-29', defaultStartHour: 10 })
   await act(async () => [...doc.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent.includes('중요 일정'))!.click())
-  await click(toggle); await pick(30); await pick(31); await submit()
-  assert.match(doc.body.textContent, /미완료 2일/)
+  await click(toggle); await pick(30); await submit()
+  assert.match(doc.body.textContent, /미완료 1일/)
   cut = false
-  await submit()
+  await pick(31); await submit()
   assert.deepEqual(sent.map(item => [item.date.slice(-2), item.remindMinutes]), [['29', null], ['30', null], ['30', null], ['31', null]])
   assert.equal(sent[1].requestId, sent[2].requestId)
   assert.equal(closed, 1)
