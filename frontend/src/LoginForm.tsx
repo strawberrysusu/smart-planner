@@ -139,10 +139,11 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
     </main>
   }
 
+  const entry = !emailMode && !confirming
   return (
-    <main className="card auth-card">
+    <main className={entry ? 'card auth-card login-entry' : 'card auth-card'}>
       <h1><PentaskLogo className="login-mark" />pentask</h1>
-      <p className="login-intro">{tr(LOGIN_INTRO)}</p>
+      <p className={entry ? 'sr-only' : 'login-intro'}>{tr(LOGIN_INTRO)}</p>
       {notice !== '' && <p className="notice" role="status">{notice}</p>}
       {emailMode ? (
         <EmailLogin initialEmail={email.trim()} rememberMe={rememberMe} onRememberMeChange={setRememberMe}
@@ -155,7 +156,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
             <AuthField name="email" label={tr('이메일')} placeholder={tr('이메일')} type="email" autoFocus={focusEmail} autoComplete="username"
               value={email} onChange={event => { setEmail(event.target.value); clear('email') }}
               disabled={busy} error={errors.email} />
-            <AuthField name="password" label={tr('비밀번호')} placeholder={tr('비밀번호')} type="password" autoComplete="current-password"
+            <AuthField name="password" label={tr('비밀번호')} placeholder={tr('비밀번호')} type="password" iconToggle autoComplete="current-password"
               value={password} onChange={event => { setPassword(event.target.value); clear('password') }}
               disabled={busy} error={errors.password} />
           </>}
@@ -166,13 +167,6 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
             {sending || redirecting ? tr('확인 중...') : tr('로그인')}
           </button>
         </form>
-        <div className={confirming ? undefined : 'login-providers'}>
-          {!confirming && <SocialButtons disabled={busy} onStart={startSocial} />}
-          {!sending && !redirecting && (
-            <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')}
-              onRecovery={challenge => offerRecovery(challenge, 'google')} onLoginState={onLoginState} />
-          )}
-        </div>
         {!confirming && <div className="login-methods">
           <button type="button" className="link auth-switch" aria-label={tr('처음이면 회원가입')} disabled={busy} onClick={onGoSignup}>
             <strong>{tr('회원가입')}</strong>
@@ -183,16 +177,25 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
             {tr('이메일 인증번호로 로그인')}
           </button>
         </div>}
+        <div className={confirming ? undefined : 'login-providers'}>
+          {!confirming && <SocialButtons disabled={busy} onStart={startSocial} />}
+          {!sending && !redirecting && (
+            <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')}
+              onRecovery={challenge => offerRecovery(challenge, 'google')} onLoginState={onLoginState} />
+          )}
+        </div>
         {recovering && <PasswordRecovery initialEmail={email.trim()} onClose={() => setRecovering(false)} />}
       </>}
-      {!confirming && <AuthPolicies />}
-      <a className="auth-practice" href="/java-practice.html" target="_blank" rel="noopener noreferrer"
-        aria-labelledby="java-practice-title" aria-describedby="java-practice-hint">
-        <span>{tr('기타 체험')}</span>
-        <span id="java-practice-title">{tr('자바 체험 학습')}</span>
-        <span id="java-practice-hint" className="sr-only">{tr('가입 없이 새 탭에서 열기')}</span>
-        <span aria-hidden="true">↗</span>
-      </a>
+      <div className="login-footer">
+        {!confirming && <AuthPolicies />}
+        <a className="auth-practice" href="/java-practice.html" target="_blank" rel="noopener noreferrer"
+          aria-labelledby="java-practice-title" aria-describedby="java-practice-hint">
+          {!entry && <span>{tr('기타 체험')}</span>}
+          <span id="java-practice-title">{tr('자바 체험 학습')}</span>
+          <span id="java-practice-hint" className="sr-only">{tr('가입 없이 새 탭에서 열기')}</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      </div>
     </main>
   )
 }

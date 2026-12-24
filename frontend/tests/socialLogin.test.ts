@@ -98,6 +98,21 @@ for (const query of ['error=denied&error_description=private', 'code=private', '
   })
 }
 
+test('네이버 표시를 켜면 기본 로그인과 계정 도움말 다음에 카카오와 네이버가 보이고 클릭 전에는 인증을 시작하지 않는다', async () => {
+  await visit('/calendar')
+  const actions = doc.querySelectorAll('.login-methods button, .social-login')
+  assert.deepEqual(Array.from(actions, button => button.textContent?.trim()), [
+    '회원가입', '비밀번호 찾기', '이메일 인증번호로 로그인', '카카오 로그인', '네이버 로그인',
+  ])
+  assert.doesNotMatch(doc.body.textContent, /등록된 테스터/)
+  assert.deepEqual(calls, [])
+  answer = () => json({}, 503)
+  await click('.naver-login')
+  assert.deepEqual(calls, [{ path: '/api/auth/social/start', data: { provider: 'naver', rememberMe: false } }])
+  assert.ok(doc.querySelector('.naver-login:not(:disabled)'))
+  assert.ok(doc.querySelector('input[type=password]:not(:disabled)'))
+})
+
 test('네이버 검수 대기 중 일반 화면에서는 카카오만 보인다', async () => {
   enabled.naverReviewOnly = true
   await visit('/')
