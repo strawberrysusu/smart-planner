@@ -511,6 +511,8 @@ test('내 달력을 보는 사이 새로 들어온 팀원의 일정도 팀 달�
   assert.equal(sent('/api/teams/me').length, 1)
 })
 
+const picked = () => all('[role="dialog"] fieldset label').filter(el => el.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked && Object.values(names).includes(el.textContent)).map(el => el.textContent)
+
 test('팀에 막 들어온 뒤 내 일정 추가를 누르면 팀 목록이 늦게 와도 새 팀에 보여 준다', async () => {
   await openPlanner([1])
   // 창 코드를 미리 받아 두어 팀 목록보다 창이 먼저 열리게 한다.
@@ -533,14 +535,13 @@ test('팀에 막 들어온 뒤 내 일정 추가를 누르면 팀 목록이 늦�
   intercept = call => call.path === '/api/teams/me' ? slow.promise.then(response => response.clone()) : undefined
   await click(find('button', '내 일정 추가'))
   await until(() => all('[role="dialog"] button[type="submit"]').length, '새 일정 창')
-  slow.resolve(Response.json(myTeam(3)))
-  await settle(5)
+  assert.deepEqual(picked(), ['독서모임'], '팀 목록을 다시 읽는 답을 기다리지 않는다')
   await type(find('[role="dialog"] input[type="text"]'), '첫 모임')
   await click(find('[role="dialog"] button[type="submit"]'))
   assert.deepEqual(sent('/api/schedules/range', 'POST')[0].body.teamIds, [3])
+  slow.resolve(Response.json(myTeam(3)))
+  await settle(5)
 })
-
-const picked = () => all('[role="dialog"] fieldset label').filter(el => el.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked && Object.values(names).includes(el.textContent)).map(el => el.textContent)
 
 test('팀을 바꾸는 중에 연 새 일정은 달력에 보이게 된 팀으로 저장한다', async () => {
   await openPlanner([1, 2])

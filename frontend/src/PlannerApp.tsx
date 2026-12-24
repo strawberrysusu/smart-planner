@@ -259,7 +259,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     ? getMonthGridDates(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, weekStartsOn, 6).map(cell => cell.iso)
     : gridDates, [viewMode, month, weekStartsOn, gridDates])
   const {
-    personalMonth, setPersonal, sharedMonth, team, teams, selectTeam, switching, personal, teamMonth, edges,
+    personalMonth, setPersonal, sharedMonth, team, teams, setTeams, selectTeam, switching, personal, teamMonth, edges,
     loadError, setLoadError, reload: reloadAfterChange, refreshTeam, reloadKey,
   } = useCalendarData({
     userId: me.id, scope, month, gridDates: visibleDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey,
@@ -1286,6 +1286,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         isMobile={isMobile}
         sidebarOptions={sidebarOptions}
         onClose={closeFeaturePanel}
+        onTeams={setTeams}
         onTeamAddEvent={(date) => {
           reloadTeam()
           navigate({ section: 'calendar', date }, 'replace', true, 'team')

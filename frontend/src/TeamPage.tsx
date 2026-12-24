@@ -94,12 +94,14 @@ function TeamPage({
   showHolidays = true,
   dailyCapacity = 10,
   onAddEvent,
+  onTeams,
   onBack,
 }: {
   meId: number
   showHolidays?: boolean
   dailyCapacity?: number
   onAddEvent: (date: string) => void
+  onTeams?: (teams: TeamBrief[]) => void
   onBack?: () => void
 }) {
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
@@ -115,11 +117,14 @@ function TeamPage({
   const teamSeq = useRef(0)
 
   // 서버가 돌려준 팀을 화면과 기억해 둔 팀에 함께 반영한다.
+  // 일정 창도 같은 목록을 바로 써야 막 들어온 팀 대신 예전 팀에 일정이 보이지 않는다.
   const receive = useCallback((data: MyTeam) => {
+    const all = teamsIn(data)
     setTeam(data.team)
-    setTeams(teamsIn(data))
+    setTeams(all)
+    onTeams?.(all)
     rememberTeam(meId, data.team?.id ?? null)
-  }, [meId])
+  }, [meId, onTeams])
 
   const fetchTeam = useCallback(async (why: LoadWhy, reason: string) => {
     const mine = ++teamSeq.current
