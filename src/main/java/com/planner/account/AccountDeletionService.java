@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,10 +37,12 @@ public class AccountDeletionService {
     private final JdbcTemplate db;
     private final Clock clock;
     private final int graceDays;
+    private final ApplicationEventPublisher events;
 
     public AccountDeletionService(UserRepository users, TeamRepository teams, TeamMemberRepository teamMembers,
             AccountDeletionRepository deletions, NotificationRepository notifications, TeamShares shares, JdbcTemplate db, Clock clock,
-            @Value("${planner.account.deletion-grace-days:" + DEFAULT_GRACE_DAYS + "}") int graceDays) {
+            @Value("${planner.account.deletion-grace-days:" + DEFAULT_GRACE_DAYS + "}") int graceDays,
+            ApplicationEventPublisher events) {
         if (graceDays < 0) {
             throw new IllegalArgumentException("planner.account.deletion-grace-days must not be negative");
         }
@@ -52,6 +55,7 @@ public class AccountDeletionService {
         this.db = db;
         this.clock = clock;
         this.graceDays = graceDays;
+        this.events = events;
     }
 
     public record DeletionResult(String status, LocalDateTime requestedAt, LocalDateTime scheduledFor,
@@ -174,6 +178,8 @@ public class AccountDeletionService {
                         || user.getDeletionScheduledFor().isAfter(now)) continue;
                 leaveTeams(userId);
                 deletePersonalData(userId);
+                db.queryForList("select provider_subject from social_identities where provider = 'kakao' and user_id = ?",
+                        byte[].class, userId).forEach(id -> events.publishEvent(new KakaoUnlink.Target(id)));
                 db.update("delete from users where id = ?", userId);
             }
             record.complete(now);

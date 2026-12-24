@@ -24,6 +24,7 @@ beforeEach(() => {
   reply = () => Response.json({ message: failure }, { status: 401 })
   globalThis.fetch = (async (path, options) => {
     if (path === '/api/auth/google/config') return Response.json({ enabled: false })
+    if (path === '/api/auth/social/config' && options?.method === 'GET') return Response.json({ naver: false, kakao: false })
     assert.ok(path === '/api/auth/login' || path === '/api/auth/signup')
     requests.push({ path, body: JSON.parse(String(options?.body)) })
     return reply()

@@ -1,0 +1,102 @@
+.card.auth-card .login-password {
+  gap: 12px;
+}
+
+.login-password .auth-field label > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.login-password .auth-field {
+  row-gap: 0;
+}
+
+.login-password .auth-field .auth-error {
+  margin-top: 4px;
+}
+
+.auth-card .login-password .auth-field input,
+.card .login-password button[type='submit'] {
+  min-height: 48px;
+  border-radius: 9px;
+}
+
+.login-methods {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  margin-block: 2px;
+}
+
+.card.auth-card .login-methods button,
+.dark .card.auth-card .login-methods button {
+  width: auto;
+  min-height: 44px;
+  padding: 6px clamp(4px, 1.4vw, 9px);
+  margin: 0;
+  border: none;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: none;
+  word-break: keep-all;
+}
+
+.login-providers:not(:empty) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-outline-variant, #dfe7e4);
+}
+
+.dark .login-providers:not(:empty) {
+  border-color: var(--color-dark-outline-variant);
+}
+
+.card .login-providers .google-login {
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.card .login-providers .google-button-host {
+  width: 100%;
+}
+
+.card button.social-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  gap: 9px;
+  padding: 0 12px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+.card .social-login:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+.card .social-login.kakao-login {
+  color: rgb(0 0 0 / 85%);
+  background: #fee500;
+}
+
+.card .social-login.naver-login {
+  color: #fff;
+  background: #03a94d;
+}
+
+.naver-symbol {
+  width: 18px;
+  height: 18px;
+  background: url('./naverLoginIcon.png') center / 44px no-repeat;
+}

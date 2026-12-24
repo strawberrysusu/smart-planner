@@ -46,6 +46,8 @@ public class WebConfig implements WebMvcConfigurer {
             "/api/auth/email-login/config", "/api/auth/email-login/request", "/api/auth/email-login/verify",
             "/api/auth/signup", "/api/auth/signup/verify", "/api/auth/login", "/api/auth/recover", "/api/auth/mail-outbox",
             "/api/auth/google/config",
+            "/api/auth/social/config", "/api/auth/social/start", "/api/auth/social/callback",
+            "/api/auth/social/send", "/api/auth/social/confirm",
             "/api/auth/google/nonce", "/api/auth/google/login", "/api/auth/google/confirm", "/api/auth/google/signup",
             "/api/auth/google/choose", "/api/auth/google/connect", "/api/auth/voca/exchange" };
 

@@ -64,6 +64,7 @@ function bypass(request, url) {
   if (request.method !== 'GET') return true;
   if (url.origin !== self.location.origin) return true;
   return url.pathname.startsWith('/api/')
+    || url.pathname.startsWith('/oauth/')
     || url.pathname === '/sw.js'
     || url.pathname === '/version.json'
     || url.pathname === '/deploy-status.json';

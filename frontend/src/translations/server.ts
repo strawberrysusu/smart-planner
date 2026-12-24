@@ -1,6 +1,17 @@
 import type { Translation } from '../i18n.ts'
 
 export const SERVER: Record<string, Translation> = {
+  '이 계정에 연결할 수 없어요. 기존 로그인 방법으로 다시 시도해 주세요.': ['Could not link this account. Sign in the way you did before.', 'このアカウントを連携できません。これまでの方法でログインしてください。'],
+  '처음 연결할 이메일을 확인해 주세요.': ['Verify the email for this account.', '連携するメールアドレスを確認してください。'],
+  '인증번호를 보냈어요. 10분 안에 입력해 주세요.': ['We sent a code. Enter it within 10 minutes.', '認証コードを送信しました。10分以内に入力してください。'],
+  '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.': ['Too many requests. Please try again later.', 'リクエストが多すぎます。しばらくしてからもう一度お試しください。'],
+  '로그인 요청이 만료됐거나 일치하지 않아요. 처음부터 다시 시도해 주세요.': ['This sign-in request expired or does not match. Start again.', 'ログインリクエストが期限切れか一致しません。最初からやり直してください。'],
+  '현재 사용할 수 없는 로그인 방법이에요.': ['This sign-in method is unavailable.', 'このログイン方法は現在利用できません。'],
+  '인증번호 요청이 많아요. 잠시 후 다시 시도해 주세요.': ['Too many code requests. Try again later.', '認証コードのリクエストが多すぎます。しばらくしてからもう一度お試しください。'],
+  '인증번호가 올바르지 않거나 만료됐어요. 5회 실패하면 다시 요청해 주세요.': ['The code is incorrect or expired. Request a new code after 5 failed attempts.', '認証コードが正しくないか、期限切れです。5回失敗した場合は再送信してください。'],
+  '인증 메일을 보낼 수 없어요. 잠시 후 다시 시도해 주세요.': ['Unable to send a verification email. Please try again later.', '認証メールを送信できません。しばらくしてからもう一度お試しください。'],
+  '로그인 정보를 확인할 수 없어요. 다시 시도해 주세요.': ['Could not verify your sign-in. Please try again.', 'ログイン情報を確認できません。もう一度お試しください。'],
+  '지금은 이 로그인 방법을 사용할 수 없어요. 잠시 후 다시 시도해 주세요.': ['This sign-in method is temporarily unavailable. Please try again later.', 'このログイン方法は現在利用できません。しばらくしてからもう一度お試しください。'],
   '목표는 1~100 사이예요.': ['Choose a target from 1 to 100.', '目標は1〜100で設定してください。'],
   '계획을 선택해 주세요.': ['Choose a pace and start date.', 'ペースと開始日を選んでください。'],
   '목표 변경이 잠겨 있어요.': ['The target is locked.', '目標は変更できません。'],

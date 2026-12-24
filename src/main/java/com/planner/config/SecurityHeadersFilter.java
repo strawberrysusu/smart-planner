@@ -31,6 +31,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
     static final String GOOGLE_CONTENT_SECURITY_POLICY = contentPolicy(true);
     static final String STYLE_NONCE = SecurityHeadersFilter.class.getName() + ".styleNonce";
     private static final Set<String> APP_PAGES = Set.of("/", "/index.html", "/calendar", "/calendar/", "/task", "/task/",
+            "/oauth/naver", "/oauth/kakao",
             "/kokedama", "/kokedama/", "/moss-ball", "/moss-ball/", "/shop", "/shop/", "/showcase", "/showcase/");
     // GIS 기본 버튼의 SVG <g>에 있는 clip-path 한 속성의 SHA-256. 로고 변경 시 공식 SDK로 다시 확인한다.
     private static final String GIS_LOGO_STYLE = "; style-src-attr 'unsafe-hashes' 'sha256-qhuPdMIyitsie5l+rVqi1rLMM5kKX8GH2i6ece7IvkY='";
@@ -54,7 +55,8 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("X-Frame-Options", "DENY");
-        response.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+        boolean callback = request.getRequestURI().startsWith("/oauth/");
+        response.setHeader("Referrer-Policy", callback ? "no-referrer" : "strict-origin-when-cross-origin");
         boolean google = googleLogin.enabled();
         String policy = google ? GOOGLE_CONTENT_SECURITY_POLICY : CONTENT_SECURITY_POLICY;
         if (google && APP_PAGES.contains(request.getRequestURI())) {
@@ -67,7 +69,7 @@ public class SecurityHeadersFilter extends OncePerRequestFilter {
         response.setHeader("Content-Security-Policy", policy);
         if (google) response.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
 
-        if (request.getRequestURI().startsWith("/api/")) {
+        if (callback || request.getRequestURI().startsWith("/api/")) {
             response.setHeader("Cache-Control", "no-store");
         }
 

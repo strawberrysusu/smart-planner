@@ -1,7 +1,9 @@
-import { tr, trRich } from './i18n'
-import { useRef, useState } from 'react'
+import { tr } from './i18n'
+import { useEffect, useRef, useState } from 'react'
 import GoogleAuth, { type GoogleLoginState } from './GoogleAuth'
-import { getCurrentUserId, login, type RecoveryChallenge, type User } from './api'
+import { getCurrentUserId, login, startSocialLogin, type RecoveryChallenge, type User } from './api'
+import { authorizationUrl, hasSocialCallback, type SocialProvider } from './socialCallback'
+import { SocialButtons, SocialReturnFlow } from './SocialLogin'
 import AccountRecovery from './AccountRecovery'
 import { AuthField } from './AuthField'
 import { emailError, useAuthErrors } from './useAuthErrors'
@@ -24,7 +26,9 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
   const [recovering, setRecovering] = useState(false)
-  const [pending, setPending] = useState<(RecoveryChallenge & { method: 'google' | 'email' }) | null>(null)
+  const [pending, setPending] = useState<(RecoveryChallenge & { method?: 'google' | 'email' }) | null>(null)
+  const [returning, setReturning] = useState(hasSocialCallback)
+  const [redirecting, setRedirecting] = useState(false)
   const [emailMode, setEmailMode] = useState(false)
   const { form, errors, report, clear, message, setMessage } = useAuthErrors()
   const [sending, setSending] = useState(false)
@@ -32,9 +36,44 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const [focusEmail, setFocusEmail] = useState(false)
   const loginLock = useRef(false)
   const confirming = googleState === 'confirm' || googleState === 'confirming'
-  const busy = sending || googleState !== 'idle'
+  const busy = sending || redirecting || googleState !== 'idle'
+  const mounted = useRef(false)
 
-  function offerRecovery(challenge: RecoveryChallenge, method: 'google' | 'email') {
+  useEffect(() => {
+    mounted.current = true
+    return () => { mounted.current = false }
+  }, [])
+
+  useEffect(() => {
+    if (!redirecting) return
+    function resume(event: PageTransitionEvent) {
+      if (!event.persisted) return
+      loginLock.current = false
+      setRedirecting(false)
+    }
+    window.addEventListener('pageshow', resume)
+    return () => window.removeEventListener('pageshow', resume)
+  }, [redirecting])
+
+  async function startSocial(provider: SocialProvider) {
+    if (busy || loginLock.current || getCurrentUserId() !== null) return
+    loginLock.current = true
+    setRedirecting(true)
+    setPassword('')
+    report()
+    const result = await startSocialLogin(provider, rememberMe)
+    if (!mounted.current || getCurrentUserId() !== null) return
+    const url = result.ok && authorizationUrl(provider, result.data?.url)
+    if (url) {
+      window.location.assign(url)
+      return
+    }
+    loginLock.current = false
+    setRedirecting(false)
+    setMessage(tr('로그인을 마치지 못했어요. 다시 시도해 주세요.'))
+  }
+
+  function offerRecovery(challenge: RecoveryChallenge, method?: 'google' | 'email') {
     loginLock.current = true
     setPassword('')
     report()
@@ -42,6 +81,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   }
 
   function backToLogin(error = '') {
+    setReturning(false)
     setSending(false)
     setEmailMode(false)
     onLoginState('idle', 'email')
@@ -92,6 +132,13 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
     </main>
   }
 
+  if (returning) {
+    return <main className="card auth-card">
+      <h1><PentaskLogo className="login-mark" />pentask</h1>
+      <SocialReturnFlow onLoggedIn={onLoggedIn} onRecovery={offerRecovery} onBack={backToLogin} />
+    </main>
+  }
+
   return (
     <main className="card auth-card">
       <h1><PentaskLogo className="login-mark" />pentask</h1>
@@ -103,12 +150,12 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
           onRecovery={challenge => offerRecovery(challenge, 'email')}
           onBack={() => { setMessage(''); setEmailMode(false) }} />
       ) : <>
-        <form ref={form} onSubmit={submit} noValidate>
+        <form className="login-password" ref={form} onSubmit={submit} noValidate>
           {!confirming && <>
-            <AuthField name="email" label={tr('이메일')} type="email" autoFocus={focusEmail} autoComplete="username"
+            <AuthField name="email" label={tr('이메일')} placeholder={tr('이메일')} type="email" autoFocus={focusEmail} autoComplete="username"
               value={email} onChange={event => { setEmail(event.target.value); clear('email') }}
               disabled={busy} error={errors.email} />
-            <AuthField name="password" label={tr('비밀번호')} type="password" autoComplete="current-password"
+            <AuthField name="password" label={tr('비밀번호')} placeholder={tr('비밀번호')} type="password" autoComplete="current-password"
               value={password} onChange={event => { setPassword(event.target.value); clear('password') }}
               disabled={busy} error={errors.password} />
           </>}
@@ -116,21 +163,26 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
             disabled={busy && googleState !== 'confirm'} />
           {message && <p className="auth-error" role="alert">{message}</p>}
           <button type="submit" disabled={busy} hidden={confirming}>
-            {sending ? tr('확인 중...') : tr('로그인')}
+            {sending || redirecting ? tr('확인 중...') : tr('로그인')}
           </button>
         </form>
-        {!confirming && <button type="button" className="auth-email-login" disabled={busy} onClick={openEmailLogin}>
-          {tr('이메일 인증번호로 로그인')}
-        </button>}
-        {!sending && !emailMode && (
-          <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')}
-            onRecovery={challenge => offerRecovery(challenge, 'google')} onLoginState={onLoginState} />
-        )}
-        <button type="button" className="link auth-switch" aria-label={tr('처음이면 회원가입')} disabled={busy} hidden={confirming} onClick={onGoSignup}>
-          {trRich('처음이면 {0}', <strong key="signup">{tr('회원가입')}</strong>)}
-        </button>
-        {!confirming && <button type="button" className="auth-recover" disabled={busy}
-          onClick={() => { setPassword(''); setRecovering(true) }}>{tr('비밀번호를 잊으셨나요?')}</button>}
+        <div className={confirming ? undefined : 'login-providers'}>
+          {!confirming && <SocialButtons disabled={busy} onStart={startSocial} />}
+          {!sending && !redirecting && (
+            <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')}
+              onRecovery={challenge => offerRecovery(challenge, 'google')} onLoginState={onLoginState} />
+          )}
+        </div>
+        {!confirming && <div className="login-methods">
+          <button type="button" className="link auth-switch" aria-label={tr('처음이면 회원가입')} disabled={busy} onClick={onGoSignup}>
+            <strong>{tr('회원가입')}</strong>
+          </button>
+          <button type="button" className="auth-recover" disabled={busy}
+            onClick={() => { setPassword(''); setRecovering(true) }}>{tr('비밀번호 찾기')}</button>
+          <button type="button" className="auth-email-login" disabled={busy} onClick={openEmailLogin}>
+            {tr('이메일 인증번호로 로그인')}
+          </button>
+        </div>}
         {recovering && <PasswordRecovery initialEmail={email.trim()} onClose={() => setRecovering(false)} />}
       </>}
       {!confirming && <AuthPolicies />}

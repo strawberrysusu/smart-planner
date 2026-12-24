@@ -48,7 +48,7 @@ export default function GoogleAuth(props: Props) {
   const submitting = useRef(false)
   const section = useRef<HTMLElement>(null)
   const host = useRef<HTMLDivElement>(null)
-  const [prepared, setPrepared] = useState<{ seq: number; deadline: number } | null>(null)
+  const [prepared, setPrepared] = useState<{ seq: number; deadline: number; fit: () => void } | null>(null)
   const generation = useRef(0)
   const latest = useRef(props)
   const expectedId = props.purpose === 'link' ? props.userId : null
@@ -159,9 +159,9 @@ export default function GoogleAuth(props: Props) {
         return fail(expectedId === null && (result.status === 0 || result.status >= 500)
           ? tr(googleUnavailable) : result.message || tr('인증을 준비하지 못했어요. 다시 시도해 주세요.'))
       }
-      if (props.purpose === 'login') setPrepared({ seq, deadline })
+      const fit = renderGooglePopup(sdk, host.current, clientId, nonce, credential => accept(credential, nonce, deadline))
+      if (props.purpose === 'login') setPrepared({ seq, deadline, fit })
       setStage('ready')
-      renderGooglePopup(sdk, host.current, clientId, nonce, credential => accept(credential, nonce, deadline))
     } catch (err) {
       fail(err instanceof Error ? err.message : tr('Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.'))
     }
@@ -185,6 +185,20 @@ export default function GoogleAuth(props: Props) {
       setStage('idle')
     }
     const timer = setTimeout(refreshExpired, Math.max(0, deadline - Date.now()))
+    // Google 버튼의 픽셀 너비만 조정하고 로그인 요청과 nonce는 유지한다.
+    let resizeTimer: ReturnType<typeof setTimeout>
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+      clearTimeout(resizeTimer)
+      resizeTimer = setTimeout(() => {
+        if (!current()) return
+        try { prepared.fit() } catch {
+          generation.current++
+          setError(tr('Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.'))
+          setStage('error')
+        }
+      }, 150)
+    })
+    if (host.current) observer?.observe(host.current)
     const renderCheck = setTimeout(() => {
       if (!current() || host.current?.childElementCount) return
       generation.current++
@@ -196,6 +210,8 @@ export default function GoogleAuth(props: Props) {
     return () => {
       clearTimeout(timer)
       clearTimeout(renderCheck)
+      observer?.disconnect()
+      clearTimeout(resizeTimer)
       document.removeEventListener('visibilitychange', refreshExpired)
       window.removeEventListener('pageshow', refreshExpired)
     }
