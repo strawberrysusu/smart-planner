@@ -358,6 +358,27 @@ class RepeatTests {
         assertThat(list.subList(1,4)).allSatisfy(s->assertThat(s.getRemindedAt()).isNull());
     }
 
+    @Test void turningAWholeSeriesIntoAllDayKeepsTheReminderOfLaterDays() throws Exception {
+        String email=key()+"@example.test";
+        var session=TestAccounts.surveyed(mvc,email,"회원","STUDENT","SOLO");
+        Long u=users.findByEmail(email).orElseThrow().getId();
+        // 첫 회차는 아직 시작 전이지만 종일로 바꾸면 하루 전 0시 알림은 이미 지났다.
+        var start=LocalDateTime.now(com.planner.config.TimeConfig.ZONE).plusMinutes(5).withSecond(0).withNano(0);
+        Long first=schedules.save(new Schedule(u,start.toLocalDate(),start.toLocalTime(),null,"알림",null,true)).getId();
+        repeat.create(u,first,rule(u,first,start.toLocalDate().plusDays(3).toString()));
+        var row=around(u).get(2);
+        mvc.perform(put("/api/calendar/repeat/"+row.getId()+"/edit").session(session).header(TestAccounts.HEADER,"fetch")
+                .contentType(MediaType.APPLICATION_JSON).content("""
+                        {"requestId":"%s","version":"%s","scope":"ALL","schedule":{"date":"%s","allDay":true,"title":"알림",
+                        "remindMinutes":1440,"privateToMe":true,"revision":%d}}
+                        """.formatted(key(),repeat.view(u,row.getId()).version(),row.getScheduleDate(),row.getRevision())))
+                .andExpect(status().isOk());
+        var list=around(u);
+        assertThat(list).hasSize(4).allSatisfy(s->assertThat(s.isAllDay()).isTrue());
+        assertThat(list.get(0).getRemindedAt()).isNotNull();
+        assertThat(list.subList(2,4)).allSatisfy(s->assertThat(s.getRemindedAt()).isNull());
+    }
+
     @Test void repeatCopiesExtraRemindersAndAwayMarker() throws Exception {
         String email=key()+"@example.test";
         var session=TestAccounts.surveyed(mvc,email,"회원","STUDENT","SOLO");

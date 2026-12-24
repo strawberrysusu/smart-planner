@@ -145,8 +145,10 @@ function EventForm(props: EventModalProps) {
   const [referenceTime, setReferenceTime] = useState(Date.now);
   const autoReminder = fields.important && !original.important && !manualReminder && original.remindMinutes === null;
   const [batch, setBatch] = useState<BatchSelection>({ dates: [], labelId: null });
+  // 일부만 등록된 뒤 다시 시도할 때 처음 정한 날. 내용이 달라지면 이미 저장된 날짜가 중복으로 거절된다.
+  const [retryFirst, setRetryFirst] = useState('');
   // 여러 날짜에 등록할 때는 가려진 시작 날짜가 아니라 고른 날짜 중 가장 이른 날로 알림을 정한다.
-  const firstDate = batch.dates.length ? [...batch.dates].sort()[0] : date;
+  const firstDate = retryFirst || (batch.dates.length ? [...batch.dates].sort()[0] : date);
   const startMs = Date.parse(firstDate + 'T' + (isAllDay ? '00:00' : startTime) + ':00+09:00');
   const remindMinutes = autoReminder && startMs - referenceTime > 3600000 ? 60 : fields.remindMinutes;
   const snapshot = fields.labelDropped ? null : initialEvent?.occurrenceLabel;
@@ -336,6 +338,7 @@ function EventForm(props: EventModalProps) {
         if (result.failed.length) {
           if (result.conflict || result.failed.length < batch.dates.length) props.onBatchChanged?.('');
           setBatch({ ...batch, dates: result.failed });
+          setRetryFirst(firstDate);
           setSaveError(result.message);
         } else {
           props.onBatchChanged?.(result.message);
@@ -448,7 +451,7 @@ function EventForm(props: EventModalProps) {
               {!batching && <CreateTabs confirmSwitch={optionsChanged} switchKind={props.switchKind} title={title}
                 date={slot && date === original.date ? slot.date : date} />}
               {canBatch && <BatchDates selected={date} labels={labels} busy={saving} value={batch}
-                onChange={next => { setBatch(alignBatch(next)); setSaveError(''); }} />}
+                onChange={next => { setBatch(alignBatch(next)); setRetryFirst(''); setSaveError(''); }} />}
             </div>
             {!labelOnly && <>
             {!batching && <div className="create-dates grid grid-cols-2 gap-gutter-sm">

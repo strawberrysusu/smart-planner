@@ -430,7 +430,8 @@ public class CalendarService {
             boolean alreadyPast = schedule.getStartAt().isBefore(now)
                     || schedule.getRemindAt() != null && schedule.getRemindAt().isBefore(now);
             // 아직 시작하지 않은 회차에 알림만 새로 넣은 것이면 지난 알림을 건너뛴다. 지난 날로 옮기는 수정은 전처럼 막는다.
-            boolean stillAhead = !input.date().atTime(input.startTime()).isBefore(now);
+            boolean stillAhead = input.allDay() ? !input.date().isBefore(now.toLocalDate())
+                    : !input.date().atTime(input.startTime()).isBefore(now);
             if (inSeries && (alreadyPast || stillAhead) && remindAt.isBefore(now)) {
                 skipReminder = true;
             } else {

@@ -671,7 +671,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
       <div
         onClick={handleCloseMobile}
         inert={!mobileSheetOpen || overlayOpen}
-        aria-hidden={!mobileSheetOpen}
+        aria-hidden={!sheetOpen}
         className={`md:hidden fixed inset-0 z-50 bg-light-on-surface/40 dark:bg-black/60 flex items-end transition-opacity duration-200 ${
           mobileSheetOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}

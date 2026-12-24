@@ -239,7 +239,9 @@ test('보기 단축키는 다른 창이 열려 있거나 할 일 화면·휴대�
     assert.equal(await press('KeyW'), false, layer)
     box.remove()
   }
-  assert.equal(await press('KeyW'), true)
+  // 넓은 화면의 오른쪽 일정 패널은 가리는 창이 아니다.
+  await click(find('button[aria-label="일정 패널 펼치기"]'))
+  assert.equal(await press('KeyW'), true, '일정 패널이 열려 있어도 듣는다')
   assert.equal(win.location.search, '?week=2026-12-21')
 
   await click(find('header button[aria-label="할 일"]'))
