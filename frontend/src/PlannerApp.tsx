@@ -1180,6 +1180,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         allowTaskCreation={scope === 'personal' && tasksReady && !missingTaskStore && shownTaskLists.length > 0}
         eventModalOpen={eventModalOpen}
         eventModal={{
+          isMobile,
           personalSchedules: scope === 'personal' ? personal?.schedules : undefined,
           isRecurring: Boolean(editingSeries),
           initialEvent: editingEvent,

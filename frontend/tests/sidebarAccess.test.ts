@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, afterEach, test } from 'node:test'
-import { Window, type HTMLElement } from 'happy-dom'
+import { Window, type HTMLElement, type HTMLInputElement } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
 
@@ -155,7 +155,7 @@ test('768~895px 세 줄 메뉴 버튼은 덮어 여는 메뉴를 제어한다. E
   assert.equal(blocked(more), true)
 })
 
-test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려주고, 새 일정을 열면 제목 입력에 둔다', async () => {
+test('휴대폰에서 메뉴를 닫으면 메뉴 버튼에, 새 일정을 열면 입력창 대신 대화상자에 초점을 둔다', async () => {
   await render(390)
   const opener = find('header button[aria-label="메뉴 열기"]')
   const more = find(`#planner-drawer ${moreButton}`)
@@ -176,7 +176,45 @@ test('휴대폰은 닫기와 배경 클릭 후 메뉴 버튼에 초점을 돌려
   assert.equal(doc.querySelector('#planner-drawer .planner-sidebar-create'), null)
   await click(find('main button[aria-label="새 일정"]'))
   assert.equal(blocked(more), true)
-  assert.ok(doc.activeElement === find('#event-title'))
+  assert.ok(doc.activeElement === find('#event-title').closest('[role=dialog]'))
+})
+
+test('휴대폰 새 일정은 한글 조합을 유지하고 완료 키로 저장하지 않고 제목 입력을 끝낸다', async () => {
+  await render(390)
+  await click(find('main button[aria-label="새 일정"]'))
+  const title = find('#event-title')
+  assert.equal(title.getAttribute('enterkeyhint'), 'done')
+  await act(async () => {
+    title.focus()
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(title, '팀 회의')
+    title.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
+  })
+  const enter = (isComposing: boolean) => new win.KeyboardEvent('keydown', {
+    key: 'Enter', bubbles: true, cancelable: true, isComposing,
+  })
+  title.dispatchEvent(enter(true))
+  assert.ok(doc.activeElement === title)
+  const done = enter(false)
+  title.dispatchEvent(done)
+  assert.ok(done.defaultPrevented)
+  assert.ok(doc.activeElement !== title)
+  assert.equal(doc.querySelector<HTMLInputElement>('#event-title')!.value, '팀 회의')
+  title.focus()
+  const important = find('#event-title + button[aria-pressed]')
+  await click(important)
+  assert.equal(important.getAttribute('aria-pressed'), 'true')
+  assert.ok(doc.activeElement !== title)
+})
+
+test('PC 새 일정은 제목에 자동 초점을 두고 Enter의 기존 동작을 유지한다', async () => {
+  await render(1280)
+  await click(find('#planner-sidebar .planner-sidebar-create button'))
+  const title = find('#event-title')
+  assert.ok(doc.activeElement === title)
+  assert.equal(title.hasAttribute('enterkeyhint'), false)
+  const enter = new win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+  title.dispatchEvent(enter)
+  assert.equal(enter.defaultPrevented, false)
 })
 
 for (const width of [1280, 916, 390]) {
