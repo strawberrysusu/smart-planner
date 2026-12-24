@@ -184,6 +184,16 @@ async function renderMonth(width = 1280, enabled = true) {
   })
 }
 
+test('주 번호를 켜면 월간 각 주의 첫 칸에만 ISO 주차가 보이고 끄면 사라진다', async () => {
+  await act(async () => updatePreference('weekNumbers', true))
+  await renderMonth()
+  const marks = [...doc.querySelectorAll('.month-week-number')]
+  assert.deepEqual(marks.map(mark => mark.getAttribute('title')), ['49주차', '50주차', '51주차', '52주차', '53주차', '1주차'])
+  assert.ok(marks.every(mark => mark.closest('.month-cell') === mark.closest('.month-week')?.firstElementChild))
+  await act(async () => updatePreference('weekNumbers', false))
+  assert.equal(doc.querySelector('.month-week-number'), null)
+})
+
 function cell(day: number) {
   const date = `2026-12-${String(day).padStart(2, '0')}`
   const node = doc.querySelector(`.month-cell[data-restore-date="${date}"]`)

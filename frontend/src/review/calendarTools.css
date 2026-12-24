@@ -29,7 +29,7 @@
   --tools-on-error: var(--color-light-on-error, #fff);
 
   width: min(44rem, 100%);
-  font-family: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-family: var(--font-body);
   height: min(48rem, 90dvh);
   max-height: 100%;
   padding: 0;
@@ -76,7 +76,7 @@
   background: var(--tools-primary-soft); color: var(--tools-primary); font-size: 1.3rem;
 }
 .calendar-tools h2 {
-  margin: 0; font-family: "Alata", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  margin: 0; font-family: var(--font-headline);
   font-size: 1.375rem; line-height: 1.75rem; font-weight: 400;
 }
 .tools-subtitle { margin: .15rem 0 0; font-size: .8125rem; line-height: 1.4; color: var(--tools-muted); }
@@ -126,7 +126,7 @@
 .calendar-tools :where(p) { font-size: .875rem; line-height: 1.5; text-wrap: pretty; }
 .calendar-tools :where(ul) { display: flex; flex-direction: column; gap: .3rem; padding-inline-start: 1.1rem; }
 .tools-title {
-  margin: 0; font-family: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  margin: 0; font-family: var(--font-body);
   font-size: 1.0625rem; line-height: 1.5rem; font-weight: 600; color: var(--tools-text);
 }
 .tools-hint, .tools-status { margin: 0; font-size: .8125rem; line-height: 1.5; color: var(--tools-muted); }
@@ -187,7 +187,7 @@
 .calendar-tools label.tools-target { display: grid; gap: .45rem; font-weight: 400; }
 
 .calendar-tools button {
-  font-family: "Instrument Sans", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-family: var(--font-body);
   font-size: .875rem; font-weight: 500; min-height: 2.4rem; padding: .4rem .9rem;
   border: 1px solid var(--tools-outline); border-radius: 9999px;
   background: var(--tools-bg); color: var(--tools-text); cursor: pointer;
@@ -276,4 +276,5 @@
   text-align: start;
   font-weight: 600;
 }
+.tools-restore .material-symbols-outlined { flex: none; }
 .tools-restore small { display: block; font-weight: 400; }

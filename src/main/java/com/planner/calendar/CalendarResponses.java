@@ -33,7 +33,8 @@ public final class CalendarResponses {
     public record ScheduleResponse(Long id, String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, boolean privateToMe, long revision, String memo, boolean memoShared,
             String address, String meetingUrl, String eventColor, Schedule.OccurrenceLabel occurrenceLabel, boolean recurring,
-            boolean completed, int spoonReward, boolean allDay) {
+            boolean completed, int spoonReward, boolean allDay, boolean important, List<Long> teamIds,
+            @JsonInclude(JsonInclude.Include.NON_DEFAULT) boolean suggestedWalk) {
 
         public static ScheduleResponse from(Schedule schedule) {
             return from(schedule, false);
@@ -45,7 +46,9 @@ public final class CalendarResponses {
                     schedule.getTitle(), schedule.getRemindMinutes(), schedule.isPrivateToMe(), schedule.getRevision(),
                     schedule.getMemo(), schedule.isMemoShared(), schedule.getAddress(), schedule.getMeetingUrl(),
                     schedule.getEventColor(), schedule.getOccurrenceLabel(), recurring,
-                    schedule.isCompleted(), schedule.getSpoonReward(), schedule.isAllDay());
+                    schedule.isCompleted(), schedule.getSpoonReward(), schedule.isAllDay(), schedule.isImportant(),
+                    schedule.getTeamIds(),
+                    schedule.isPrivateToMe() && schedule.getRequestId() != null && schedule.getRequestId().startsWith("walk-"));
         }
     }
 
@@ -79,13 +82,14 @@ public final class CalendarResponses {
     }
 
     // 고칠 때 privateToMe·revision은 필수다. 빠진 값을 공유로 보면 숨긴 일정이 팀원에게 드러난다. 만들 때 privateToMe가 null이면 팀원에게 공유하며, requestId는 만들 때만 쓴다.
+    // teamIds: 보여 줄 팀. 빈 목록이면 나만 보기고, 생략하면 기존 팀을 유지한다.
     // occurrenceLabel: null이면 그대로, labelId가 0이면 떼고 날짜 라벨을 따른다.
     public record ScheduleRequest(String date, String endDate, String startTime, String endTime, String title,
             Integer remindMinutes, Boolean privateToMe, Long revision, String requestId, String memo, Boolean memoShared,
             String address, String meetingUrl, String eventColor, Boolean preventDuplicate,
-            Schedule.OccurrenceLabel occurrenceLabel, Boolean allDay) {
+            Schedule.OccurrenceLabel occurrenceLabel, Boolean allDay, Boolean important, List<Long> teamIds) {
         public Schedule.Details details() {
-            return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor);
+            return new Schedule.Details(memo, memoShared, address, meetingUrl, eventColor, important);
         }
     }
 

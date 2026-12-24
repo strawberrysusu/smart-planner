@@ -29,6 +29,7 @@ interface SearchModalProps {
   events: CalendarEvent[];
   onSelectCurrent: (event: CalendarEvent, date: string) => void;
   teamMembers?: { id: number; nickname: string }[];
+  teamId?: number;
   tasks: TaskItem[];
   taskLists: TaskList[];
   initialQuery?: string;
@@ -43,7 +44,7 @@ interface SearchModalProps {
 type SearchScope = 'all' | 'events' | 'tasks';
 
 export function SearchModal(props: SearchModalProps) {
-  return props.isOpen ? <OpenSearch key={props.calendarScope + ':' + (props.teamMembers?.map(m => m.id).join(',') ?? '')} {...props} /> : null;
+  return props.isOpen ? <OpenSearch key={props.calendarScope + ':' + (props.teamId ?? '') + ':' + (props.teamMembers?.map(m => m.id).join(',') ?? '')} {...props} /> : null;
 }
 
 const OpenSearch: React.FC<SearchModalProps> = ({
@@ -54,6 +55,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   events,
   onSelectCurrent,
   teamMembers,
+  teamId,
   tasks,
   taskLists,
   initialQuery,
@@ -79,6 +81,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   const eventTerm = koreanDay ? [koreanDay[1] ?? calendarYear, koreanDay[2].padStart(2, '0'), koreanDay[3].padStart(2, '0')].join('-') : term;
   const monthQuery = isMonthQuery(eventTerm);
   const params = new URLSearchParams({ scope: calendar, q: eventTerm, page: String(page), size: '20' });
+  if (calendar === 'team' && teamId) params.set('teamId', String(teamId));
   if (from) params.set('from', from);
   if (to) params.set('to', to);
   const endpoint = '/api/calendar/search?' + params.toString();
@@ -192,7 +195,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
             onChange={(e) => { setQuery(e.target.value); setPage(0); onQueryChange?.(e.target.value); }}
             placeholder={mobile ? 'Search' : tr('제목·메모·장소 또는 날짜 (예: 2027-03-15)')}
             enterKeyHint="search"
-            className={mobile ? 'min-w-0 flex-1 bg-transparent text-xl text-white caret-white placeholder:text-[#bdc1c6] focus:outline-none' : "flex-1 bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"}
+            className={mobile ? 'min-w-0 flex-1 [&::-webkit-search-cancel-button]:hidden bg-transparent text-xl text-white caret-white placeholder:text-[#bdc1c6] focus:outline-none' : "flex-1 [&::-webkit-search-cancel-button]:hidden bg-transparent text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant/70 font-body text-body-md focus:outline-none"}
           />
           {query && (
             <button
@@ -217,7 +220,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
         </div>
 
         {showResults && <div className={mobile ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain' : 'contents'}>
-        <div className="px-4 py-2.5 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex items-center justify-between gap-2 overflow-x-auto bg-light-surface dark:bg-dark-surface">
+        <div className="px-4 py-2.5 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex shrink-0 items-center justify-between gap-2 overflow-x-auto bg-light-surface dark:bg-dark-surface">
           <div className="flex items-center gap-1 p-0.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container shrink-0">
             {(
               [
@@ -249,14 +252,14 @@ const OpenSearch: React.FC<SearchModalProps> = ({
           </span>
         </div>
 
-        {scope !== 'tasks' && <div className="px-4 pt-2 flex flex-wrap items-center gap-3 text-body-sm">
+        {scope !== 'tasks' && <div className="shrink-0 px-4 pt-2 flex flex-wrap items-center gap-3 text-body-sm">
           <label>{tr('검색 기간 ')}<select aria-label={tr('검색 기간')} className="bg-light-surface dark:bg-dark-surface" value={period} onChange={e => { setPeriod(e.target.value as 'global' | 'month'); setPage(0); }}>
             <option value="global">{tr('전체 기간')}</option><option value="month">{tr('현재 달')}</option>
           </select></label>
           {period === 'month' && <span>{tr('{0} 화면 · 제목·날짜·메모·장소·라벨·색', calendarScope === 'team' ? tr('팀') : tr('개인'))}</span>}
         </div>}
         {wantsEvents && (
-          <div className="px-4 py-3 space-y-2 border-b border-light-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
+          <div className="shrink-0 px-4 py-3 space-y-2 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 text-light-on-surface dark:text-dark-on-surface">
             <div className="flex flex-wrap items-center gap-2 font-body text-body-sm">
               <label>{tr('캘린더 ')}<select aria-label={tr('검색할 캘린더')} className="bg-light-surface dark:bg-dark-surface" value={calendar} onChange={e => { setCalendar(e.target.value as CalendarScope); setPage(0); }}>
                 <option value="personal">{tr('개인')}</option>

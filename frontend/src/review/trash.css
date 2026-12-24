@@ -1,8 +1,15 @@
-.planner-trash-undo{position:fixed;z-index:45;left:50%;bottom:max(1.25rem,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:.7rem;width:max-content;max-width:calc(100vw - 2rem);padding:.75rem 1rem;border-radius:.75rem;background:#20342f;color:#fff;box-shadow:0 .25rem 1rem #10292040;font-size:.9rem}
-#planner-undo-slot .planner-trash-undo{position:static;transform:none;margin:0 auto;max-width:calc(100% - 1rem);padding:.25rem .5rem;gap:.25rem}
-.planner-trash-undo span{min-width:0;overflow-wrap:anywhere;line-height:1.35}
-.planner-trash-undo button{min-width:44px;min-height:44px;padding:.5rem;color:#d2ffdb;text-decoration:underline;font-weight:600;white-space:nowrap;cursor:pointer}
-.planner-trash-undo button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+/* 바탕이 많이 비치므로 글자는 테마에 맞는 진한 색을 쓴다. */
+.planner-trash-undo{--undo-tint:rgb(10 92 64 / 25%);--undo-under:rgb(255 255 255 / 85%);position:fixed;z-index:65;left:50%;bottom:max(1.25rem,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:.25rem;width:26rem;max-width:calc(100vw - 2rem);min-height:36px;padding:0 .35rem 0 .875rem;border-radius:.25rem;background:linear-gradient(var(--undo-tint),var(--undo-tint)),var(--undo-under);backdrop-filter:blur(8px);color:#0a3e2e;font-size:.875rem}
+.dark .planner-trash-undo{--undo-tint:rgb(90 200 150 / 25%);--undo-under:rgb(18 20 19 / 85%);color:#e6fff0}
+#planner-undo-slot .planner-trash-undo{--undo-under:transparent;position:static;transform:none;width:100%;max-width:none;backdrop-filter:none}
+/* 버튼이 많거나 창이 좁아 빈칸이 모자라면 바로 아래 요일 줄에 겹쳐 띄운다. */
+.planner-undo-row{container-type:inline-size}
+@container (width < 13rem){.planner-undo-row#planner-undo-slot .planner-trash-undo{--undo-under:rgb(255 255 255 / 85%);position:absolute;top:100%;bottom:auto;left:50%;transform:translateX(-50%);width:20rem;min-height:32px;backdrop-filter:blur(8px)}.dark .planner-undo-row#planner-undo-slot .planner-trash-undo{--undo-under:rgb(18 20 19 / 85%)}.planner-undo-row#planner-undo-slot .planner-trash-undo button{min-height:32px}}
+/* 휴대폰에서는 오른쪽 아래 추가 버튼 자리를 비워 둔다. */
+@media (width < 48rem){#planner-undo-slot .planner-trash-undo{width:auto;min-height:44px;margin:.25rem calc(4.5rem + env(safe-area-inset-right)) max(.5rem,env(safe-area-inset-bottom)) .5rem}#planner-undo-slot .planner-trash-undo button{min-height:44px}}
+.planner-trash-undo span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.planner-trash-undo button{flex:none;min-width:40px;min-height:36px;padding:0 .5rem;font-weight:600;white-space:nowrap;cursor:pointer}
+.planner-trash-undo button:focus-visible{outline:2px solid currentColor;outline-offset:-4px;border-radius:.25rem}
 .planner-trash-list{display:flex;flex-direction:column;gap:.5rem;margin:0;padding:0;list-style:none}
 .planner-trash-list li{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.7rem .85rem;border:1px solid var(--tools-outline,#8885);border-radius:.8rem;background:var(--tools-surface,#fff)}
 .planner-trash-row{display:flex;flex-direction:column;gap:.15rem;min-width:0}

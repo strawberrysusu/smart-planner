@@ -21,6 +21,7 @@ import com.planner.calendar.DateTexts;
 import com.planner.common.Letters;
 import com.planner.common.RuleException;
 import com.planner.notification.NotificationRepository;
+import com.planner.team.TeamShares;
 import com.planner.user.UserRepository;
 import com.planner.task.TaskResponses.Subtask;
 import com.planner.task.TaskResponses.TaskBoardResponse;
@@ -46,9 +47,12 @@ public class TaskService {
     private final NotificationRepository notificationRepository;
     private final ActivityService activity;
     private final ObjectMapper objectMapper;
+    private final TeamShares shares;
 
     public TaskService(UserRepository users, TaskRepository taskRepository, TaskListRepository taskListRepository,
-            NotificationRepository notificationRepository, ActivityService activity, ObjectMapper objectMapper) {
+            NotificationRepository notificationRepository, ActivityService activity, ObjectMapper objectMapper,
+            TeamShares shares) {
+        this.shares = shares;
         this.users = users;
         this.taskRepository = taskRepository;
         this.taskListRepository = taskListRepository;
@@ -125,14 +129,18 @@ public class TaskService {
     }
 
     @Transactional
-    public TaskListResponse changeListShared(Long userId, String clientKey, boolean shared) {
+    public TaskListResponse changeListShared(Long userId, String clientKey, boolean shared, List<Long> teamIds) {
         checkKey(clientKey);
         users.findByIdForUpdate(userId).orElseThrow();
         TaskList list = taskListRepository.findByUserIdAndClientKey(userId, clientKey)
                 .orElseThrow(() -> new RuleException(HttpStatus.NOT_FOUND, "목록을 찾을 수 없습니다."));
-        list.changeShared(shared);
+        TeamShares.Choice choice = shares.choose(userId, shared, teamIds, list.getTeamIds());
+        if (choice == null) {
+            throw new RuleException(HttpStatus.BAD_REQUEST, "공유할 팀을 골라 주세요.");
+        }
+        list.changeShared(choice.shared(), choice.teamIds());
         activity.record(userId, ActivityCategory.TASK, ActivityAction.UPDATED, clientKey,
-                shared ? "할 일 목록 '" + list.getTitle() + "' 공유 켰어요."
+                choice.shared() ? "할 일 목록 '" + list.getTitle() + "' 공유 켰어요."
                         : "할 일 목록 '" + list.getTitle() + "' 공유 껐어요.");
         return listOf(list);
     }
@@ -342,7 +350,8 @@ public class TaskService {
     }
 
     private TaskListResponse listOf(TaskList list) {
-        return new TaskListResponse(list.getClientKey(), list.getTitle(), list.getColor(), list.isShared());
+        return new TaskListResponse(list.getClientKey(), list.getTitle(), list.getColor(), list.isShared(),
+                list.getTeamIds());
     }
 
     private TaskItemResponse itemOf(Task task) {

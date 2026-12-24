@@ -109,6 +109,28 @@ test('산책은 선택한 날 15:30에만 제안하고 시간 경과, 겹침, �
   }
 })
 
+test('다른 시간대의 산책은 낮에 드는 경우만 바뀐 시각으로 제안한다', async () => {
+  const { updatePreference } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
+  const suggested = () => doc.querySelectorAll<HTMLElement>('button[title*="20분 리프레시 산책"]')
+  const summer = { ...props, selectedDate: '2027-06-15' }
+  try {
+    for (const zone of ['America/Los_Angeles', 'America/New_York']) {
+      await act(async () => updatePreference('timeZone', zone))
+      await render(h(week, summer), h(day, summer))
+      assert.equal(suggested().length, 0, zone)
+    }
+    await act(async () => updatePreference('timeZone', 'Europe/London'))
+    await render(h(week, summer), h(day, summer))
+    assert.equal(suggested().length, 2)
+    for (const chip of suggested()) assert.match(chip.title, /^오전 7:30 – 오전 7:50/)
+    assert.doesNotMatch(doc.body.textContent, /오후 3:30/)
+    await render(h(week, props), h(day, props))
+    assert.equal(suggested().length, 0, '런던 겨울에는 06:30이라 권하지 않는다')
+  } finally {
+    await act(async () => updatePreference('timeZone', 'Asia/Seoul'))
+  }
+})
+
 test('23시부터 다음 날 00시까지인 일정은 종료일에 중복되지 않는다', async () => {
   const event = { id: '1', date: selectedDate, title: '야간 복습', startTime: '23:00', endTime: '00:00', layer: 'focus', spoons: 1 }
   await render(h(day, { ...props, events: [event] }))

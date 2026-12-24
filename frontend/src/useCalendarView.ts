@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
 import type { User } from './api'
 import { calendarLabels } from './dayLabelChoices'
-import { inAllLanguages, tr, trPreset } from './i18n'
+import { tr, trPreset } from './i18n'
 import type { SettingsLanguage, TimeZoneId } from './settingsPreferences'
 import type { MonthData, Team, TeamMonth } from './types'
 import { calendarFilters, categoryFromLabel, memberFromUser } from './ui/data/calendarConfig'
-import { labelOn, makeEvent, teamCategories, teamCategoryId, teamEvents } from './ui/data/serverEvents'
+import { isWalkSlot, labelOn, makeEvent, teamCategories, teamCategoryId, teamEvents } from './ui/data/serverEvents'
 import type {
   CalendarCategoryConfig,
   CalendarEvent,
@@ -142,8 +142,9 @@ export function useCalendarView({
     rightPanelOpen, fromSearch, selectedEventId, events, selectedDate])
 
   const selectedDaySummary = useMemo(
-    () => calculateDaySpoons(filteredEvents, selectedDate, dailyCapacity, tasks),
-    [filteredEvents, selectedDate, dailyCapacity, tasks]
+    // 팀 화면은 내 할 일을 표시하지 않으므로 하루 부담에도 더하지 않는다.
+    () => calculateDaySpoons(filteredEvents, selectedDate, dailyCapacity, scope === 'team' ? [] : tasks),
+    [filteredEvents, selectedDate, dailyCapacity, scope, tasks]
   )
   const selectedDayEvents = useMemo(
     () => eventsForDay(filteredEvents, selectedDate),
@@ -180,8 +181,7 @@ export function useCalendarView({
   }, [scope, teamMonth, selectedDate, categories, members, me.id, showMyEvents, showTeamEvents])
 
   const walkDate = storageDateForWalk(selectedDate, timeZone)
-  const hasWalk = scope === 'personal' && storedEvents.some(event => event.date === walkDate &&
-    inAllLanguages('20분 리프레시 산책').includes(event.title) && event.startTime === '15:30' && event.endTime === '15:50')
+  const hasWalk = scope === 'personal' && storedEvents.some(event => event.date === walkDate && isWalkSlot(event))
 
   return {
     personalCategories, choices, categories, members,

@@ -416,6 +416,38 @@ test('회차 기타의 이름·색과 편집 초안은 날짜 이동 후에도 �
   assert.deepEqual(calls[0].slice(1, 4), ['s-7', false, undefined])
 })
 
+test('반복 일정에서도 고른 라벨을 다시 누르면 떼고, 저장된 회차는 라벨 없음을 명시해 보낸다', async () => {
+  const saved = await renderRecurring(7)
+  await pickLabel('기존 회차')
+  await act(async () => send())
+  assert.equal((saved[0][0] as CalendarEvent).calendarId, '8', '떼면 날짜 라벨로 돌아간다')
+  assert.equal((saved[0][0] as CalendarEvent).occurrenceLabel, null)
+  assert.deepEqual(saved[0].slice(1, 4), ['s-7', false, undefined])
+})
+
+test('반복 회차의 기타 라벨도 해제할 수 있다', async () => {
+  const saved = await renderRecurring(-1)
+  await pickLabel('기타 · 기존 회차')
+  await pickLabel('기타 해제')
+  await act(async () => send())
+  assert.equal((saved[0][0] as CalendarEvent).occurrenceLabel, null)
+})
+
+test('새 반복 일정에서 고른 라벨을 다시 누르면 선택하지 않은 상태로 저장한다', async () => {
+  const calls = await renderRecurring(null)
+  await act(async () => {
+    const select = doc.querySelector<HTMLSelectElement>('select[aria-label="반복"]')!
+    select.value = 'DAILY'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  await edit('date', 2, '2028-01-05')
+  await pickLabel('업무')
+  await pickLabel('업무')
+  await act(async () => send())
+  assert.equal((calls[0][0] as CalendarEvent).calendarId, '8')
+  assert.deepEqual(calls[0].slice(1, 4), [undefined, false, undefined])
+})
+
 test('일반 회차의 저장된 이름을 표시하고 직접 선택한 일반 라벨은 기타 취소와 날짜 이동 후에도 유지한다', async () => {
   const calls = await renderRecurring(7)
   assert.match(doc.querySelector('[aria-pressed=true]')!.textContent, /기존 회차/)
@@ -540,4 +572,99 @@ test('15분 단위로 시작 시간을 바꾸면 길이를 유지하고 자정�
   await edit('time', 0, '08:15')
   assert.deepEqual(times(), ['08:15', '09:15'])
   assert.deepEqual(dates(), ['2028-01-01', '2028-01-01'])
+})
+
+const allDaySwitch = () => act(async () => doc.querySelector<HTMLButtonElement>('button[role=switch][aria-label="하루 종일"]')!.click())
+
+test('밤 11시부터 자정까지인 일정은 종일로 바꾸면 하루로, 되돌리면 원래 시각으로 저장한다', async () => {
+  await render(); await edit('time', 0, '23:00')
+  assert.deepEqual([dates(), times()], [['2028-01-01', '2028-01-02'], ['23:00', '00:00']])
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-01'])
+  await edit('date', 0, '2028-01-05')
+  assert.deepEqual(dates(), ['2028-01-05', '2028-01-05'])
+  await allDaySwitch()
+  assert.deepEqual([dates(), times()], [['2028-01-05', '2028-01-06'], ['23:00', '00:00']])
+  await allDaySwitch(); await act(async () => send())
+  assert.deepEqual([saved[0].data.date, saved[0].data.endDate, saved[0].data.isAllDay], ['2028-01-05', '2028-01-05', true])
+})
+
+test('저장된 밤 11시 일정도 종일로 바꾸면 하루가 되고, 다음 날 아침까지인 일정은 이틀로 남는다', async () => {
+  await render({ ...initial, date: '2026-12-15', endDate: '2026-12-16', startTime: '23:00', endTime: '00:00' })
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2026-12-15', '2026-12-15'])
+  await act(async () => root.unmount()); root = createRoot(doc.body.appendChild(doc.createElement('div')))
+  await render({ ...initial, id: 's-8', date: '2026-12-15', endDate: '2026-12-16', startTime: '22:00', endTime: '06:30' })
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2026-12-15', '2026-12-16'])
+})
+
+test('시작 날짜를 지운 채 종일로 바꿔도 자정에 끝나는 일정은 하루다', async () => {
+  await render(); await edit('time', 0, '23:00'); await edit('date', 0, '')
+  await allDaySwitch(); await edit('date', 0, '2028-01-05')
+  assert.deepEqual(dates(), ['2028-01-05', '2028-01-05'])
+  await allDaySwitch()
+  assert.deepEqual([dates(), times()], [['2028-01-05', '2028-01-06'], ['23:00', '00:00']])
+})
+
+test('다음 날을 쓰는 일정은 끝 시각이 저절로 정해졌든 직접 골랐든 종일로 바꾸면 이틀이다', async () => {
+  const again = async (event: CalendarEvent | null) => {
+    await act(async () => root.unmount()); root = createRoot(doc.body.appendChild(doc.createElement('div')))
+    await render(event)
+  }
+  await render(); await edit('time', 0, '23:30')
+  assert.deepEqual([dates(), times()], [['2028-01-01', '2028-01-02'], ['23:30', '00:30']])
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-02'])
+  await edit('date', 0, '2028-01-05')
+  assert.deepEqual(dates(), ['2028-01-05', '2028-01-06'], '날짜를 옮겨도 이틀이다')
+  await allDaySwitch()
+  assert.deepEqual([dates(), times()], [['2028-01-05', '2028-01-06'], ['23:30', '00:30']])
+
+  await again(null); await edit('date', 1, '2028-01-02'); await edit('time', 0, '23:30'); await edit('time', 1, '00:30')
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-02'])
+
+  await again({ ...initial, date: '2028-01-01', endDate: '2028-01-02', startTime: '23:30', endTime: '00:30' })
+  await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-02'])
+})
+
+test('종일로 바꾼 뒤 직접 고른 종료 날짜는 되돌려도 그대로다', async () => {
+  await render(); await edit('time', 0, '23:00'); await allDaySwitch()
+  await edit('date', 1, '2028-01-03'); await allDaySwitch()
+  assert.deepEqual(dates(), ['2028-01-01', '2028-01-03'])
+})
+
+test('종일 일정에도 당일 자정과 24시간 전을 구분해 저장한다', async () => {
+  await render()
+  await act(async () => doc.querySelector<HTMLButtonElement>('button[role=switch]')!.click())
+  const select = doc.querySelector('option[value="-1"]')!.closest('select') as HTMLSelectElement
+  assert.match(select.textContent, /24시간 전/)
+  assert.match(select.textContent, /당일 0시/)
+  await act(async () => {
+    select.value = '-1'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  await act(async () => send())
+  assert.equal(saved[0].data.remindMinutes, -1)
+  assert.equal(saved[0].data.isAllDay, true)
+})
+
+test('중요 일정을 켜면 한 시간 전을 제안하고 직접 고른 시간은 유지한다', async () => {
+  await render()
+  const star = [...doc.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent.includes('중요 일정'))!
+  const select = doc.querySelector('option[value="1440"]')!.closest('select') as HTMLSelectElement
+  await act(async () => star.click())
+  assert.equal(select.value, '60')
+  await act(async () => {
+    select.value = '10'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  await act(async () => star.click())
+  await act(async () => star.click())
+  assert.equal(select.value, '10')
+  await act(async () => send())
+  assert.equal(saved[0].data.important, true)
+  assert.equal(saved[0].data.remindMinutes, 10)
 })

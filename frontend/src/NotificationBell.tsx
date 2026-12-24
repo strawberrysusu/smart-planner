@@ -10,14 +10,14 @@ import { tr, trServer } from './i18n'
 
 const REFRESH_MS = 60_000
 
-type Props = { fallback?: TaskAlerts }
+type Props = { fallback?: TaskAlerts; onUnread?: (count: number) => void }
 
-function NotificationBell({ fallback }: Props) {
+function NotificationBell({ fallback, onUnread }: Props) {
   const { preferences } = useSettingsPreferences()
-  return preferences.appNotifications ? <ActiveNotificationBell fallback={fallback} /> : null
+  return preferences.appNotifications ? <ActiveNotificationBell fallback={fallback} onUnread={onUnread} /> : null
 }
 
-function ActiveNotificationBell({ fallback }: Props) {
+function ActiveNotificationBell({ fallback, onUnread }: Props) {
   const [unread, setUnread] = useState(0)
   const [open, setOpen] = useState(false)
   const [serverFailed, setServerFailed] = useState(false)
@@ -33,6 +33,7 @@ function ActiveNotificationBell({ fallback }: Props) {
   const listShownFor = useRef(-1)
   const listFailedFor = useRef(-1)
   const unreadNow = useRef(0)
+  const listDay = useRef(todayKey())
 
   const showUnread = useCallback((count: number) => {
     unreadNow.current = count
@@ -41,6 +42,7 @@ function ActiveNotificationBell({ fallback }: Props) {
 
   const showList = useCallback(
     async (mine: number, list: NotificationList, background: boolean) => {
+      listDay.current = todayKey()
       setItems(list.items)
       listShownFor.current = mine
       listFailedFor.current = -1
@@ -69,6 +71,10 @@ function ActiveNotificationBell({ fallback }: Props) {
   const deadlines = useMemo(() => tasks ? upcomingTaskDeadlines(tasks, day) : [], [tasks, day])
   const seen = new Set(fallback?.seen)
   const taskUnread = deadlines.filter(item => !seen.has(item.key)).length
+
+  const totalUnread = serverFailed ? unread + taskUnread : unread
+  useEffect(() => onUnread?.(totalUnread), [onUnread, totalUnread])
+  useEffect(() => () => onUnread?.(0), [onUnread])
 
   useEffect(() => {
     if (!open || !taskUnread || !fallback) return
@@ -103,7 +109,7 @@ function ActiveNotificationBell({ fallback }: Props) {
       if (!unreadOrder.current.apply(seq)) {
         return
       }
-      const changed = result.data.unreadCount !== unreadNow.current
+      const changed = result.data.unreadCount !== unreadNow.current || listDay.current !== todayKey()
       showUnread(result.data.unreadCount)
       const sameOpening = openCount.current === openedAs
       const listNeedsIt =
@@ -137,18 +143,26 @@ function ActiveNotificationBell({ fallback }: Props) {
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        openCount.current += 1
-        listShownFor.current = -1
-        listFailedFor.current = -1
-        setOpen(false)
+        // 좁은 화면에서는 메뉴 안에 있으므로 메뉴까지 함께 닫히지 않게 한다.
+        event.stopPropagation()
+        onLeave()
         buttonRef.current?.focus()
       }
     }
+    // 휴대폰에서는 메뉴 안에 있어, 뒤로 가기로 메뉴가 닫히면 목록도 함께 닫는다.
+    function onLeave() {
+      openCount.current += 1
+      listShownFor.current = -1
+      listFailedFor.current = -1
+      setOpen(false)
+    }
     document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
+    window.addEventListener('popstate', onLeave)
     return () => {
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('popstate', onLeave)
     }
   }, [open])
 
@@ -190,7 +204,9 @@ function ActiveNotificationBell({ fallback }: Props) {
     await showList(mine, result.data, false)
   }
 
-  const totalUnread = serverFailed ? unread + taskUnread : unread
+  const fresh = items?.filter(item => !item.read) ?? []
+  const recent = items?.filter(item => item.read) ?? []
+
   return (
     <div className="bell" ref={boxRef}>
       <button
@@ -206,7 +222,7 @@ function ActiveNotificationBell({ fallback }: Props) {
           <path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"></path>
           <path d="M10 20.5a2 2 0 0 0 4 0"></path>
         </svg>
-        {totalUnread > 0 && <span className="bell-badge" aria-hidden="true" />}
+        {totalUnread > 0 && <span className="bell-badge" aria-hidden="true">{totalUnread > 99 ? '99+' : totalUnread}</span>}
       </button>
 
       {open && (
@@ -250,22 +266,45 @@ function ActiveNotificationBell({ fallback }: Props) {
           {items !== null && left > 0 && (
             <p className="sub small">{tr('아직 못 본 알림이 {0}개 더 있어요. 닫았다가 다시 열면 보여요.', left)}</p>
           )}
-          {items !== null && items.length > 0 && (
-            <ul className="bell-list">
-              {items.map((item) => (
-                <li key={item.id} className={item.read ? undefined : 'unread'}>
-                  <span className="bell-message">
-                    {!item.read && <span className="visually-hidden">{tr('새 알림: ')}</span>}
-                    {trServer(item.message)}
-                  </span>
-                  <span className="bell-time">{shortDateTime(item.createdAt)}</span>
-                </li>
-              ))}
-            </ul>
+          {fresh.length > 0 && <BellList items={fresh} />}
+          {recent.length > 0 && (
+            <>
+              {!fresh.length && !deadlines.length && <p className="sub small">{tr('새 알림이 없어요.')}</p>}
+              <details>
+                <summary>{tr('읽은 알림 {0}개', recent.length)}</summary>
+                <BellList items={recent} />
+              </details>
+            </>
           )}
         </section>
       )}
     </div>
+  )
+}
+
+function BellList({ items }: { items: NotificationItem[] }) {
+  return (
+    <ul className="bell-list">
+      {items.map((item) => (
+        <li key={item.id} className={item.read ? undefined : 'unread'}>
+          <span className="bell-message">
+            {!item.read && <span className="visually-hidden">{tr('새 알림: ')}</span>}
+            {item.entries && item.summaryDate ? (
+            <span className="flex flex-col gap-1">
+              <strong>{tr('{0} 일정 {1}개', item.summaryDate.slice(5).replace('-', '/'), item.entries.length)}</strong>
+              {item.entries.map((entry, index) => (
+                <span key={index} className="flex gap-2 font-normal">
+                  <span className="min-w-12 shrink-0 tabular-nums">{entry.time ?? tr('종일')}</span>
+                  <span>{entry.important && <strong className="text-amber-700 dark:text-amber-300">★ </strong>}{entry.title}</span>
+                </span>
+              ))}
+            </span>
+          ) : trServer(item.message)}
+          </span>
+          <span className="bell-time">{shortDateTime(item.createdAt)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 

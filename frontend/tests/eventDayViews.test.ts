@@ -377,3 +377,25 @@ test('월간 모바일: 접두어와 건수가 같은 팀원도 구별하고 이
   await act(async () => buttons[1].click())
   assert.ok(doc.querySelector('dialog[open] h3')?.textContent.includes('달력개발'))
 }))
+
+test('월간 날짜칸은 마감일이 그날인 할 일을 체크줄로 보여주고, 체크하면 완료를 바꾸고 제목을 누르면 편집한다', async () => {
+  const base = { spoons: 2, layer: 'focus', notes: '', completed: false, listId: 'l', starred: false, subtasks: [] }
+  const tasks = [
+    { ...base, id: 't-done', title: '끝낸 일', dueDate: props.selectedDate, completed: true, archivedAt: 1, archiveReason: 'completed' },
+    { ...base, id: 't-open', title: '보고서 제출', dueDate: props.selectedDate },
+    { ...base, id: 't-hidden', title: '보관한 일', dueDate: props.selectedDate, archivedAt: 1, archiveReason: 'manual' },
+    { ...base, id: 't-other', title: '다른 날', dueDate: '2026-12-13' },
+  ]
+  const toggled: string[] = []; const edited: string[] = []
+  await render(month.MonthView, { ...props, events: [], tasks, onToggleTask: (id: string) => toggled.push(id), onEditTask: (t: { id: string }) => edited.push(t.id), onSelectEvent: noop })
+  const cell = doc.querySelector(`[data-restore-date="${props.selectedDate}"]`)!
+  const rows = [...cell.querySelectorAll<TestElement>('.month-task')]
+  assert.deepEqual(rows.map(r => r.querySelector('.month-task-title')!.textContent), ['보고서 제출', '끝낸 일'])
+  assert.equal(rows[0].querySelector('[role="checkbox"]')!.getAttribute('aria-checked'), 'false')
+  assert.equal(rows[1].getAttribute('data-done'), 'true')
+  assert.equal(rows[1].querySelector('[role="checkbox"]')!.getAttribute('aria-checked'), 'true')
+  await act(async () => rows[0].querySelector<TestElement>('[role="checkbox"]')!.click())
+  await act(async () => rows[1].querySelector<TestElement>('.month-task-title')!.click())
+  assert.deepEqual(toggled, ['t-open'])
+  assert.deepEqual(edited, ['t-done'])
+})

@@ -79,7 +79,11 @@
 
 .weekly-meter .weekly-track::after { width: 0.65rem; border-width: 1px; }
 
-@media (width >= 64rem) {
+@media (48rem <= width < 50rem) {
+  .weekly-chevron { display: none; }
+}
+
+@media (width >= 68rem) {
   .weekly-meter { display: flex; gap: 0.625rem; }
   .weekly-meter .weekly-track { width: clamp(5rem, 9vw, 10rem); height: 0.5rem; }
   .weekly-meter .weekly-track::after { width: 0.875rem; border-width: 2px; }

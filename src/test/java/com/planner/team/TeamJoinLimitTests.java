@@ -118,23 +118,35 @@ class TeamJoinLimitTests {
     }
 
     @Test
-    void aMemberGetsTheSameAnswerForRealAndFakeCodes() throws Exception {
+    void aPersonAtTheTeamLimitGetsTheSameAnswerForRealAndFakeCodes() throws Exception {
         MockHttpSession other = TestAccounts.surveyed(mvc, "join-oracle-o@example.com", "다른팀", "STUDENT", "TEAM");
         String realCode = createTeam(other, "진짜 코드 팀");
         MockHttpSession member = TestAccounts.surveyed(mvc, "join-oracle-m@example.com", "팀원", "STUDENT", "TEAM");
-        createTeam(member, "내 팀");
+        for (int i = 0; i < TeamService.MAX_TEAMS; i++) {
+            createTeam(member, "내 팀" + i);
+        }
 
-        String real = join(member, realCode, "10.63.0.1").andExpect(status().isConflict())
+        String real = join(member, realCode, "10.63.0.1").andExpect(status().isForbidden())
                 .andReturn().getResponse().getContentAsString();
-        String fake = join(member, "QQQQQQ", "10.63.0.1").andExpect(status().isConflict())
+        String fake = join(member, "QQQQQQ", "10.63.0.1").andExpect(status().isForbidden())
                 .andReturn().getResponse().getContentAsString();
         var fakeBody = JsonPath.parse(fake);
         var realBody = JsonPath.parse(real);
         assertThat(fakeBody.<String>read("$.requestId")).isNotBlank().isNotEqualTo(realBody.<String>read("$.requestId"));
         assertThat(fakeBody.delete("$.requestId").jsonString()).isEqualTo(realBody.delete("$.requestId").jsonString());
         for (int i = 0; i < TeamController.CODE_TRIES_PER_USER + 2; i++) {
-            join(member, "QQQQQQ", "10.63.0.1").andExpect(status().isConflict());
+            join(member, "QQQQQQ", "10.63.0.1").andExpect(status().isForbidden());
         }
+    }
+
+    @Test
+    void aTeamMemberCannotGuessCodesForeverEither() throws Exception {
+        MockHttpSession member = TestAccounts.surveyed(mvc, "join-guess-m@example.com", "팀원", "STUDENT", "TEAM");
+        createTeam(member, "내 팀");
+        for (int i = 0; i < TeamController.CODE_TRIES_PER_USER; i++) {
+            join(member, wrongCode(i), "10.64.0.1").andExpect(status().isNotFound());
+        }
+        join(member, wrongCode(90), "10.64.0.1").andExpect(status().isTooManyRequests());
     }
 
     @Test

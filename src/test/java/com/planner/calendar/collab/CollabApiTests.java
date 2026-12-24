@@ -37,6 +37,12 @@ class CollabApiTests {
         meeting=schedules.save(new Schedule(h,DAY,LocalTime.NOON,LocalTime.of(12,30),"비공개 회의 제목",null,true));
     }
 
+    // 회의팀에 보여 주기로 고른 일정
+    Schedule share(Schedule schedule) {
+        schedule.shareWith(java.util.Set.of(team.getId()));
+        return schedules.save(schedule);
+    }
+
     String event(String suffix) {return "/schedules/"+meeting.getId()+suffix;}
     String selection(long... ids) {return "{\"date\":\"2026-12-12\",\"memberIds\":"+Arrays.toString(ids)+"}";}
 
@@ -74,7 +80,7 @@ class CollabApiTests {
     }
 
     @Test void awayRangeIsAggregateOnlyAndConsentStaysUnchanged() throws Exception {
-        var vacation=schedules.save(new Schedule(g,DAY.minusDays(1),DAY.plusDays(1),LocalTime.MIDNIGHT,LocalTime.of(23,59),SECRET,null,false,null));
+        var vacation=share(new Schedule(g,DAY.minusDays(1),DAY.plusDays(1),LocalTime.MIDNIGHT,LocalTime.of(23,59),SECRET,null,false,null));
         var away=ROOT+"/schedules/"+vacation.getId()+"/away";
         request(host,put(away),"{\"enabled\":true}").andExpect(status().isNotFound());
         request(guest,put(away),"{\"enabled\":true}").andExpect(status().isOk());
@@ -111,9 +117,9 @@ class CollabApiTests {
     }
 
     @Test void midnightOvernightAndHalfOpenTimeBoundaries() throws Exception {
-        schedules.save(new Schedule(g,DAY.minusDays(1),LocalTime.of(23,0),LocalTime.of(9,30),SECRET,null,false));
-        schedules.save(new Schedule(g,DAY.minusDays(2),DAY,LocalTime.NOON,LocalTime.MIDNIGHT,SECRET,null,false,null));
-        schedules.save(new Schedule(g,DAY,LocalTime.of(17,45),null,SECRET,null,false));
+        share(new Schedule(g,DAY.minusDays(1),LocalTime.of(23,0),LocalTime.of(9,30),SECRET,null,false));
+        share(new Schedule(g,DAY.minusDays(2),DAY,LocalTime.NOON,LocalTime.MIDNIGHT,SECRET,null,false,null));
+        share(new Schedule(g,DAY,LocalTime.of(17,45),null,SECRET,null,false));
         request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$[0].start").value("2026-12-12T09:30:00"));
     }
@@ -150,7 +156,7 @@ class CollabApiTests {
     }
 
     @Test void openEndedEventsBlockOneHourUnlessMarkedAway() throws Exception {
-        var open=schedules.save(new Schedule(g,DAY,LocalTime.of(9,0),null,SECRET,null,false));
+        var open=share(new Schedule(g,DAY,LocalTime.of(9,0),null,SECRET,null,false));
         request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$[0].start").value("2026-12-12T10:00:00"));
         request(guest,put(ROOT+"/schedules/"+open.getId()+"/away"),"{\"enabled\":true}").andExpect(status().isOk());
@@ -181,6 +187,44 @@ class CollabApiTests {
         request(guest,get(ROOT+"/meetings?month=2027-03"),null).andExpect(jsonPath("$.length()").value(0));
         teams.leave(g,team.getId());
         request(guest,get(month),null).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    ResultActions bell(MockHttpSession s) throws Exception { return request(s,get("/api/notifications"),null).andExpect(status().isOk()); }
+
+    @Test void invitedMemberGetsOneNoticeWithoutTitleOrMailAndCancelRemovesIt() throws Exception {
+        invite();
+        request(host,post(ROOT+event("/invites")),selection(g)).andExpect(status().isOk());
+        var b=bell(guest).andExpect(jsonPath("$.unreadCount").value(1)).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].message").value("주최자님이 일정에 초대했어요. 일정 도구 > 팀 약속·부재중에서 답해 주세요."))
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(b).doesNotContain("비공개 회의 제목");
+        assertThat(jdbc.queryForObject("select count(*) from notifications where schedule_id=? and mail_state is null",Integer.class,meeting.getId())).isEqualTo(1);
+        request(host,post(ROOT+event("/invites")),selection(g,o)).andExpect(status().isOk());
+        bell(guest).andExpect(jsonPath("$.items.length()").value(1));
+        bell(other).andExpect(jsonPath("$.items.length()").value(1));
+        bell(host).andExpect(jsonPath("$.items.length()").value(0));
+        request(host,delete(ROOT+event("/invites/"+g)).header(TestAccounts.HEADER,"fetch"),null).andExpect(status().isOk());
+        bell(guest).andExpect(jsonPath("$.items.length()").value(0));
+        bell(other).andExpect(jsonPath("$.items.length()").value(1));
+    }
+
+    @Test void leavingOrRemovingAMemberTakesTheInviteNoticeAway() throws Exception {
+        request(host,post(ROOT+event("/invites")),selection(g,o)).andExpect(status().isOk());
+        teams.leave(g,team.getId());
+        bell(guest).andExpect(jsonPath("$.unreadCount").value(0));
+        bell(other).andExpect(jsonPath("$.unreadCount").value(1));
+        teams.removeMember(h,team.getId(),o);
+        bell(other).andExpect(jsonPath("$.unreadCount").value(0));
+        teams.join(g,team.getInviteCode()); invite();
+        teams.leave(h,team.getId());
+        bell(guest).andExpect(jsonPath("$.unreadCount").value(0));
+    }
+
+    @Test void searchersOwnPrivateEventsCountAsBusy() throws Exception {
+        request(host,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(17));
+        request(guest,post(ROOT+"/slots"),selection(h)).andExpect(jsonPath("$.length()").value(18));
+        var probe=schedules.save(new Schedule(h,DAY,LocalTime.of(12,10),LocalTime.of(12,20),"겹침 확인",null,false));
+        request(host,post(ROOT+"/schedules/"+probe.getId()+"/check"),selection(g)).andExpect(jsonPath("$.conflict").value(true));
     }
 
     @Test void explicitTimedMeetingEndsOneMinuteBeforeAllDayAndRequiresFreshReply() throws Exception {

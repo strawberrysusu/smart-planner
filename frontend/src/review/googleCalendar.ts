@@ -16,7 +16,7 @@ export type GoogleRow = IcsRow & {
   memo?: string; address?: string; meetingUrl?: string; eventColor?: string; remindMinutes?: number
 }
 
-// Google 일정 색상 ID 1~11을 펜태스크에서 지원하는 가까운 색으로 표시한다.
+// Google 일정 색상 ID 1~11을 펜타스크에서 지원하는 가까운 색으로 표시한다.
 const colors = ['', 'blue', 'green', 'purple', 'orange', 'yellow', 'orange', 'teal', 'gray', 'blue', 'green', 'orange']
 const day = 86400000
 const iso = (ms: number) => new Date(ms).toISOString().slice(0, 10)
@@ -75,7 +75,7 @@ function details(event: GoogleEvent, fullTitle: string): Partial<GoogleRow> {
     meetingLink(event.conferenceData?.entryPoints?.find(p => p.entryPointType === 'video')?.uri)
   const color = colors[Number(event.colorId)]
   const reminders = event.reminders?.useDefault ? event.defaultReminders : event.reminders?.overrides
-  const reminder = REMIND_CHOICES.find(c => c.minutes != null &&
+  const reminder = REMIND_CHOICES.find(c => c.minutes != null && c.minutes > 0 &&
     reminders?.some(item => item.method === 'popup' && item.minutes === c.minutes))
   if (memo) fields.memo = memo
   if (address) fields.address = address

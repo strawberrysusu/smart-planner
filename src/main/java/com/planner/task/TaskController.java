@@ -97,7 +97,7 @@ public class TaskController {
                     .body(new MessageResponse("공유 설정을 골라 주세요."));
         }
         return ResponseEntity.ok(taskService.changeListShared(LoginSession.getUserId(httpRequest), id,
-                request.shared()));
+                request.shared(), request.teamIds()));
     }
 
     @DeleteMapping("/lists/{id}")

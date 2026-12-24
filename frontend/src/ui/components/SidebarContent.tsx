@@ -60,6 +60,7 @@ interface SidebarContentProps extends SidebarOptionsProps {
     viewMode: ViewMode;
     selectView: (view: ViewMode) => void;
     nickname: string;
+    notifications?: React.ReactNode;
     openProfile: () => void;
   };
   onSelectTasks?: () => void;
@@ -122,8 +123,9 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
   return (
     <div className="planner-sidebar-content flex flex-col gap-gutter-md h-full min-h-0">
       {isDrawer && (
-        <div className="flex items-center justify-between">
+        <div className="drawer-head relative flex items-center justify-between">
           <PentaskHomeButton inDrawer activeSection={activeSection} onClick={onHome} />
+          {mobileNavigation?.notifications && <span className="topbar-bell ml-auto">{mobileNavigation.notifications}</span>}
           {onCloseDrawer && (
             <button
               type="button"
@@ -361,7 +363,7 @@ export function SidebarOptions({
         </span>
         <span
           className={`material-symbols-outlined text-[16px] shrink-0 ${
-            active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'
+            active ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60'
           }`}
           aria-hidden="true"
         >
@@ -631,7 +633,7 @@ export function SidebarOptions({
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="font-mono text-mono-sm tabular-nums opacity-80">{myEventCount}</span>
-                    <span className={`material-symbols-outlined text-[16px] ${showMyEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'}`} aria-hidden="true">
+                    <span className={`material-symbols-outlined text-[16px] ${showMyEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60'}`} aria-hidden="true">
                       {showMyEvents ? 'check_box' : 'check_box_outline_blank'}
                     </span>
                   </span>
@@ -657,7 +659,7 @@ export function SidebarOptions({
                   </span>
                   <span className="flex items-center gap-2 shrink-0">
                     <span className="font-mono text-mono-sm tabular-nums opacity-80">{teamEventCount}</span>
-                    <span className={`material-symbols-outlined text-[16px] ${showTeamEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60'}`} aria-hidden="true">
+                    <span className={`material-symbols-outlined text-[16px] ${showTeamEvents ? 'text-light-primary dark:text-dark-primary' : 'text-light-on-surface-variant/60 dark:text-dark-on-surface-variant/60'}`} aria-hidden="true">
                       {showTeamEvents ? 'check_box' : 'check_box_outline_blank'}
                     </span>
                   </span>

@@ -46,7 +46,7 @@ public class SpoonService {
             int opening = Math.toIntExact(legacyBalance(userId, now.toLocalDate()));
             entryRepository.save(new SpoonEntry(userId, "START", opening, opening, "balance:start", now));
             if (schedules.existsByUserId(userId)) mark(userId, First.EVENT, now);
-            if (members.findByUserId(userId).isPresent()) mark(userId, First.TEAM, now);
+            if (members.existsByUserId(userId)) mark(userId, First.TEAM, now);
         }
         if (!hasEntry(userId, "balance:v2")) {
             int carried = existing ? growth(userId, now.toLocalDate()).achievementSprouts() : 0;

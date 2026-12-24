@@ -58,13 +58,24 @@ class MultiReminderTests {
         schedules.save(s);
     }
 
+    @Test void midnightExtraRunsOnce() throws Exception {
+        fixture("midnight", null);
+        add(Schedule.MIDNIGHT);
+        var midnight = start.toLocalDate().atStartOfDay();
+        dispatcher.sendDueReminders(midnight.minusMinutes(1));
+        assertThat(count()).isZero();
+        dispatcher.sendDueReminders(midnight);
+        dispatcher.sendDueReminders(midnight.plusMinutes(1));
+        assertThat(count()).isOne();
+    }
+
     @Test void expiredChoicesAndRemovedReminderStayOutOfTheBell() throws Exception {
         fixture("choices", null);
         add(60);
         var soon = LocalDateTime.now(clock).plusMinutes(20).withSecond(0).withNano(0);
         edit(soon, "회의", null);
         mvc.perform(get(endpoint()).session(owner)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.expiredMinutes").value(org.hamcrest.Matchers.contains(30, 60, 1440)))
+                .andExpect(jsonPath("$.expiredMinutes").value(org.hamcrest.Matchers.hasItems(30, 60, 1440)))
                 .andExpect(jsonPath("$.extraMinutes[0]").value(60));
         mvc.perform(delete(endpoint() + "/60").session(owner).header(HEADER, "fetch"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.extraMinutes.length()").value(0));

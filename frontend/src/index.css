@@ -426,6 +426,23 @@
   --font-title: "Instrument Sans", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
   --font-body: "Instrument Sans", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
   --font-label: "Instrument Sans", "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", sans-serif;
+  --font-mono: "Source Code Pro", "SFMono-Regular", Menlo, "Hiragino Sans", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans JP", monospace;
+}
+
+/* 달력을 옆으로 넘기다가 브라우저의 뒤로 가기가 함께 실행되지 않게 한다. */
+html:has(.planner-viewport),
+html:has(.planner-viewport) body {
+  overscroll-behavior-x: none;
+}
+
+/* 한국어는 낱말 중간에서 줄을 바꾸지 않는다. 한 줄에 못 들어가는 긴 낱말만 나눈다. */
+:root:lang(ko) body {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+/* 날짜·시각·점수 같은 숫자는 칸이 조금 모자라도 쪼개지 않는다. */
+:root:lang(ko) .tabular-nums {
+  overflow-wrap: normal;
 }
 
 body {
@@ -487,10 +504,7 @@ body {
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .planner-viewport > header { height: 48px; padding-inline: 8px; gap: 4px; }
-  @media (width < 48rem) {
-    .planner-viewport > header { height: auto; min-height: 48px; }
-  }
+  .planner-viewport > header { height: auto; min-height: 48px; padding: 1px 8px; gap: 4px; }
   .planner-viewport .month-weekdays > div { padding-block: 3px; }
   .planner-viewport .day-heading { padding-block: 1px; max-height: 24dvh; overflow-y: auto; }
   .planner-viewport .day-all-day { padding-block: 2px; max-height: 16dvh; overflow-y: auto; }

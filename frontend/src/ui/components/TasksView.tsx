@@ -3,11 +3,15 @@ import { useSeoulToday } from './useSeoulClock';
 import { ddayBadgeClass, ddayBarClass, getDDay } from '../../dday';
 import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
-import { activeTasks as activeOnly, archivedTasks, countedForProgress, isArchived } from '../utils/taskArchive';
+import { activeTasks as activeOnly, archivedTasks, completedOn, countedForProgress, isArchived } from '../utils/taskArchive';
 import { tr } from '../../i18n';
 import { sortTasks, type TaskSort } from '../utils/taskSort';
 import { TaskSortMenu } from './TaskSortMenu';
-import ShareToggle from './ShareToggle';
+import ShareToggle, { ShareWithTeams } from './ShareToggle';
+import type { TeamBrief } from '../../types';
+import { getCurrentUserId } from '../../api';
+import { confirmDialog } from '../confirmDialog';
+import { confirmTaskDelete } from '../confirmTaskDelete';
 
 interface TasksViewProps {
   taskLists: TaskList[];
@@ -18,15 +22,34 @@ interface TasksViewProps {
   onToggleStar: (taskId: string) => void;
   onToggleSubtask: (taskId: string, subtaskId: string) => void;
   onQuickAddTask: (listId: string, title: string) => Promise<boolean>;
-  onOpenCreateTask: (listId: string) => void;
+  onOpenCreateTask: (listId: string, title?: string) => void;
   onEditTask: (task: TaskItem) => void;
   onDeleteTask: (taskId: string) => void;
   onRestoreTask: (task: TaskItem) => void;
   onCreateList?: (title: string, color: TaskList['color']) => void;
   onDeleteList: (listId: string) => void;
-  onToggleListShared?: (listId: string, shared: boolean) => void;
+  onToggleListShared?: (listId: string, shared: boolean, teamIds?: number[], many?: boolean) => void;
+  teams?: TeamBrief[];
   hideDDay: boolean;
   onToggleHideDDay: () => void;
+  orders?: Record<string, TaskSort>;
+  onChangeOrder: (listId: string, order: TaskSort) => void;
+  hideCompleted: boolean;
+  onToggleHideCompleted: () => void;
+}
+
+function ListShare({ list, teams = [], compact, onShare }: {
+  list: TaskList;
+  teams?: TeamBrief[];
+  compact?: boolean;
+  onShare: NonNullable<TasksViewProps['onToggleListShared']>;
+}) {
+  if (teams.length > 1) {
+    return <ShareWithTeams compact={compact} teams={teams} teamIds={list.teamIds ?? []}
+      onChange={(teamIds) => onShare(list.id, teamIds.length > 0, teamIds, true)} />;
+  }
+  return <ShareToggle compact={compact} checked={Boolean(list.shared)}
+    onChange={(shared) => onShare(list.id, shared, shared && teams.length === 1 ? [teams[0].id] : undefined)} />;
 }
 
 export const TasksView: React.FC<TasksViewProps> = ({
@@ -45,17 +68,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onCreateList,
   onDeleteList,
   onToggleListShared,
+  teams,
   hideDDay,
   onToggleHideDDay,
+  orders,
+  onChangeOrder,
+  hideCompleted,
+  onToggleHideCompleted,
 }) => {
-  const [orders, setOrders] = useState<Record<string, TaskSort>>({});
   const today = useSeoulToday();
   const [quickInputs, setQuickInputs] = useState<Record<string, string>>({});
   const [quickState, setQuickState] = useState<Record<string, 'saving' | 'failed' | undefined>>({});
   const [quickAddOpen, setQuickAddOpen] = useState<Record<string, boolean>>({});
   const [expandedSubtasks, setExpandedSubtasks] = useState<Record<string, boolean>>({});
   const [completedOpen, setCompletedOpen] = useState<Record<string, boolean>>({});
-  const [hideCompleted, setHideCompleted] = useState<boolean>(false);
   const [archiveOpen, setArchiveOpen] = useState<boolean>(false);
   const [leavingIds, setLeavingIds] = useState<Record<string, boolean>>({});
 
@@ -140,6 +166,24 @@ export const TasksView: React.FC<TasksViewProps> = ({
     setQuickAddOpen((prev) => ({ ...prev, [listId]: false }));
   };
 
+  // 할 일과 목록은 휴지통이 없어 지우면 되돌릴 수 없다.
+  const askDeleteTask = async (task: TaskItem) => {
+    const owner = getCurrentUserId();
+    if (await confirmTaskDelete(task.title) && owner === getCurrentUserId()) onDeleteTask(task.id);
+  };
+  const askDeleteList = async (list: TaskList) => {
+    const owner = getCurrentUserId();
+    const count = tasks.filter((t) => t.listId === list.id).length;
+    const confirmed = await confirmDialog({
+      message: count === 0 ? tr('‘{0}’ 목록을 지울까요?', list.title)
+        : tr('‘{0}’ 목록을 지울까요?\n보관한 것까지 할 일 {1}개도 함께 지워지고 되돌릴 수 없어요.', list.title, count),
+      confirmLabel: tr('삭제'),
+      cancelLabel: tr('취소'),
+      danger: true,
+    });
+    if (confirmed && owner === getCurrentUserId()) onDeleteList(list.id);
+  };
+
   const handleCreateListSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = newListTitle.trim();
@@ -167,7 +211,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
     <div className="flex-1 flex flex-col min-w-0 min-h-0 bg-light-surface-container-lowest dark:bg-dark-surface-container-lowest">
       <div className="px-4 md:px-6 py-4 border-b border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex flex-col gap-3 shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex [:root[data-text-size=xlarge]_&]:flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+            <div className="flex items-center gap-3 min-w-0">
             {activeListFilter !== 'all' && (
               <button
                 type="button"
@@ -188,6 +233,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   ? tr('중요')
                   : taskLists.find((l) => l.id === activeListFilter)?.title ?? tr('할 일 목록')}
             </h2>
+            </div>
             <span className="font-mono text-mono-md text-light-tertiary dark:text-dark-tertiary tabular-nums whitespace-nowrap">
               {tr('{0} / {1} 완료 ({2}%)', overallStats.done, overallStats.total, overallStats.percent)}
             </span>
@@ -195,10 +241,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-[34rem]:grid max-[34rem]:grid-cols-2 max-[34rem]:w-full max-[34rem]:[&>button]:justify-center max-[34rem]:[&>button]:whitespace-normal max-[34rem]:[&>button]:px-1">
             {selectedList && onToggleListShared && (
-              <ShareToggle
-                checked={Boolean(selectedList.shared)}
-                onChange={(shared) => onToggleListShared(selectedList.id, shared)}
-              />
+              <ListShare list={selectedList} teams={teams} onShare={onToggleListShared} />
             )}
             <button
               type="button"
@@ -219,7 +262,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
             <button
               type="button"
-              onClick={() => setHideCompleted((prev) => !prev)}
+              onClick={onToggleHideCompleted}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface font-label text-label-sm whitespace-nowrap transition-colors shrink-0"
             >
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
@@ -317,7 +360,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
           className="mx-4 md:mx-6 mt-4 rounded-lg border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-low dark:bg-dark-surface-container-low p-3 flex flex-col gap-2 shrink-0 max-h-64 overflow-y-auto"
         >
           <div className="flex items-center justify-between gap-2">
-            <h3 className="m-0 font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
+            <h3 className="m-0 shrink-0 whitespace-nowrap font-title text-title-sm text-light-on-surface dark:text-dark-on-surface">
               {tr('보관함 {0}개', scopedArchived.length)}
             </h3>
             <span className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -379,7 +422,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       </button>
                       <button
                         type="button"
-                        onClick={() => onDeleteTask(task.id)}
+                        onClick={() => void askDeleteTask(task)}
                         aria-label={tr('{0} 보관함에서 지우기', task.title)}
                         title={tr('보관함에서 지우기')}
                         className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-error-container dark:hover:bg-dark-error-container hover:text-light-error dark:hover:text-dark-error transition-colors"
@@ -428,12 +471,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
             const listTasks = tasks.filter(
               (t) => t.listId === list.id && (activeListFilter !== 'starred' || t.starred)
             );
-            const order = orders[list.id] ?? 'manual';
+            const order = orders?.[list.id] ?? 'manual';
             const visibleListTasks = sortTasks(activeOnly(listTasks), order);
             const statTasks = countedForProgress(listTasks);
 
             const activeTasks = visibleListTasks.filter((t) => !t.completed);
-            const completedTasks = visibleListTasks.filter((t) => t.completed);
+            const completedTasks = sortTasks(listTasks.filter((t) => completedOn(t, today)), order);
             const totalCount = statTasks.length;
             const doneCount = statTasks.filter((t) => t.completed).length;
             const listPercent = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);
@@ -448,30 +491,26 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 className="min-w-0 w-full rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant/80 dark:border-dark-outline-variant flex flex-col overflow-hidden"
               >
                 <div className="px-4 pt-3.5 pb-3 border-b border-light-outline-variant/40 dark:border-dark-outline-variant/40 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex [:root[data-text-size=xlarge]_&]:flex-wrap items-center justify-between gap-2">
                     <h3 className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
                       {list.title}
                     </h3>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 [:root[data-text-size=xlarge]_&]:flex-wrap [:root[data-text-size=xlarge]_&]:justify-end [:root[data-text-size=xlarge]_&]:ml-auto [:root[data-text-size=xlarge]_&]:max-w-full [:root[data-text-size=xlarge]_&]:shrink">
                       <span className="font-mono text-mono-sm text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
                         {doneCount}/{totalCount} · {listPercent}%
                       </span>
                       {onToggleListShared && (
-                        <ShareToggle
-                          compact
-                          checked={Boolean(list.shared)}
-                          onChange={(shared) => onToggleListShared(list.id, shared)}
-                        />
+                        <ListShare compact list={list} teams={teams} onShare={onToggleListShared} />
                       )}
                       <TaskSortMenu title={list.title} order={order}
-                        onChange={next => setOrders(prev => ({ ...prev, [list.id]: next }))} />
+                        onChange={next => onChangeOrder(list.id, next)} />
                       {taskLists.length > 1 && (
                         <button
                           type="button"
-                          onClick={() => onDeleteList(list.id)}
+                          onClick={() => void askDeleteList(list)}
                           aria-label={tr('{0} 목록 삭제', list.title)}
                           title={tr('목록 삭제')}
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant/70 hover:text-light-error dark:hover:text-dark-error hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant/70 dark:text-dark-on-surface-variant/80 hover:text-light-error dark:hover:text-dark-error hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
                         >
                           <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                             delete_outline
@@ -501,7 +540,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                 <div className="px-3 pt-2.5 pb-1">
                   {isQuickAdding ? (
-                    <div className="p-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-primary/50 dark:border-dark-primary/50 flex flex-col gap-2">
+                    <div data-quick-add className="p-2.5 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-primary/50 dark:border-dark-primary/50 flex flex-col gap-2">
                       <input
                         type="text"
                         autoFocus
@@ -521,16 +560,19 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           }
                         }}
                         placeholder={tr('할 일을 입력하고 Enter를 누르세요...')}
-                        className="w-full bg-transparent text-light-on-surface dark:text-dark-on-surface font-body text-body-md placeholder:text-light-on-surface-variant/70 focus:outline-none"
+                        className="w-full bg-transparent text-light-on-surface dark:text-dark-on-surface font-body text-body-md placeholder:text-light-on-surface-variant/70 dark:placeholder:text-dark-on-surface-variant focus:outline-none"
                       />
                       <div className="flex items-center justify-between">
                         <button
                           type="button"
+                          disabled={saving}
                           onClick={() => {
+                            onOpenCreateTask(list.id, (quickInputs[list.id] || '').trim());
+                            setQuickInputs((prev) => ({ ...prev, [list.id]: '' }));
+                            setQuickState((prev) => ({ ...prev, [list.id]: undefined }));
                             setQuickAddOpen((prev) => ({ ...prev, [list.id]: false }));
-                            onOpenCreateTask(list.id);
                           }}
-                          className="font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline whitespace-nowrap shrink-0"
+                          className="disabled:opacity-50 font-label text-label-sm text-light-primary dark:text-dark-primary hover:underline whitespace-nowrap shrink-0"
                         >
                           {tr('자세히')}
                         </button>
@@ -538,15 +580,15 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           <button
                             type="button"
                             onClick={() => setQuickAddOpen((prev) => ({ ...prev, [list.id]: false }))}
-                            className="px-2.5 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
+                            className="px-2.5 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
                           >
                             {tr('취소')}
                           </button>
                           <button
                             type="button"
-                            disabled={saving}
+                            disabled={saving || !quickInputs[list.id]?.trim()}
                             onClick={() => void handleQuickSubmit(list.id)}
-                            className="px-3 py-1 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm whitespace-nowrap shrink-0"
+                            className="disabled:opacity-50 px-3 py-1 rounded-full bg-light-ink dark:bg-dark-ink text-light-on-ink dark:text-dark-on-ink font-label text-label-sm whitespace-nowrap shrink-0"
                           >
                             {saving ? tr('저장 중...') : quickState[list.id] === 'failed' ? tr('다시 시도') : tr('추가')}
                           </button>
@@ -655,7 +697,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                                 className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
                                   task.starred
                                     ? 'text-light-secondary dark:text-dark-secondary'
-                                    : 'opacity-0 group-hover:opacity-100 text-light-on-surface-variant hover:text-light-on-surface'
+                                    : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface dark:hover:text-dark-on-surface'
                                 }`}
                               >
                                 <span
@@ -809,9 +851,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
                             <button
                               type="button"
-                              onClick={() => onDeleteTask(task.id)}
+                              onClick={() => void askDeleteTask(task)}
                               aria-label={tr('{0} 삭제', task.title)}
-                              className="opacity-0 group-hover:opacity-100 w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant hover:text-light-error dark:hover:text-dark-error transition-opacity shrink-0"
+                              className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-error dark:hover:text-dark-error transition-opacity shrink-0"
                             >
                               <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                                 close
@@ -873,7 +915,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setNewListOpen(false)}
-                      className="px-3 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
+                      className="px-3 py-1 rounded-full font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high whitespace-nowrap shrink-0"
                     >
                       {tr('취소')}
                     </button>

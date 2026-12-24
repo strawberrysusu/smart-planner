@@ -45,6 +45,17 @@
   z-index: 1;
 }
 .dark .create-popup .create-actions { background: var(--color-dark-surface-container-low); }
+.create-popup .create-actions > button { white-space: nowrap; }
+/* 큰 글자에서 두 시각이 한 줄에 못 들어가면 아래로 내린다. */
+.create-popup .create-times { container-type: inline-size; }
+.create-popup .create-times select { flex: 1 1 6.75rem; width: auto; min-width: 6.75rem; }
+@container (width < 14.6rem) { .create-popup .create-times > span { display: none; } }
+/* 좁은 화면에서 '개인 집중'이 옆 버튼에 가리지 않게 글자 길이대로 나눈다. 긴 언어와 가장 큰 글자는 한 줄을 다 쓴다. */
+@media (max-width: 30rem) {
+  .create-popup .energy-kinds { grid-template-columns: repeat(3, auto); }
+  :root:is(:not(:lang(ko)), [data-text-size='xlarge']) .create-popup .energy-row { grid-template-columns: minmax(0, 1fr); }
+  :root:is(:not(:lang(ko)), [data-text-size='xlarge']) .create-popup .energy-row > * { grid-column: auto; }
+}
 @media (max-width: 26rem) {
   .create-popup .create-dates { grid-template-columns: minmax(0, 1fr); }
 }

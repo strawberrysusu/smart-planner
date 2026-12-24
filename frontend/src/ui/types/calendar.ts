@@ -49,6 +49,8 @@ export interface CalendarEvent {
   eventColor?: string;
   isAllDay?: boolean;
   privateToMe?: boolean;
+  teamIds?: number[];
+  important?: boolean;
   remindMinutes?: number | null;
 }
 
@@ -123,4 +125,5 @@ export interface TaskList {
   title: string;
   color: 'primary' | 'secondary' | 'tertiary';
   shared?: boolean;
+  teamIds?: number[];
 }

@@ -100,7 +100,7 @@ class ReminderDeliveryService {
                             && item.mailTaskDueDate().equals(t.getDueDate())).isPresent();
         }
         var schedule = schedules.findByIdAndUserId(item.getScheduleId(), item.getUserId()).orElse(null);
-        return schedule != null && now.isBefore(item.occurrence()) && schedule.getStartAt().equals(item.occurrence())
+        return schedule != null && schedule.reminderActive(item.leadMinutes(), now) && schedule.getStartAt().equals(item.occurrence())
                 && (Integer.valueOf(item.leadMinutes()).equals(schedule.getRemindMinutes())
                     || extras.findByScheduleIdAndMinutes(schedule.getId(), item.leadMinutes())
                             .filter(rule -> !rule.skipped(schedule)).isPresent());

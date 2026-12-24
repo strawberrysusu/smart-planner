@@ -30,7 +30,7 @@ test('선택 없음, 기존 알림과 추가 알림 표시, 하루 전 추가·�
     return new Response(JSON.stringify({ primaryMinutes: 10, extraMinutes: extra ? [1440] : [] }))
   }
   await render(null); assert.equal(calls.length, 0); assert.match(doc.body.textContent, /먼저 선택/)
-  await render(12); assert.deepEqual(calls, ['GET /api/schedules/12/extra-reminders']); assert.equal(boxes().length, 5)
+  await render(12); assert.deepEqual(calls, ['GET /api/schedules/12/extra-reminders']); assert.equal(boxes().length, 6)
   assert.ok(boxes()[1].checked && boxes()[1].disabled)
   await act(async () => boxes()[4].click()); assert.equal(boxes()[4].checked, true); assert.equal(changed, 1)
   await act(async () => boxes()[4].click()); assert.equal(boxes()[4].checked, false); assert.equal(changed, 2)

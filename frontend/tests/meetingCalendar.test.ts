@@ -24,17 +24,66 @@ async function run<T>(hook: () => T): Promise<T> {
 const noop = () => {}
 const me = { id: 7, nickname: '나', email: 'me@example.com' }
 
+test('팀 달력에서는 산책을 저장하지 않고 개인 추천은 중복 방지와 나만 보기를 유지한다', async () => {
+  const sent: { privateToMe: boolean; requestId: string; preventDuplicate: boolean }[] = []
+  globalThis.fetch = async (_path, init) => {
+    sent.push(JSON.parse(String(init?.body)))
+    return new Response(null, { status: 204 })
+  }
+  const options = {
+    me, selectedDate: '2026-12-12', isDesktop: true, timeZone: 'Asia/Seoul', personal: null, events: [],
+    hasWalk: false, walkDate: '2026-12-12', dialogs: {}, reloadAfterChange: async () => {}, showToast: noop,
+  }
+  const team = await run(() => usePlannerEvents({ ...options, scope: 'team' }))
+  await team.quickAddRecovery()
+  await team.quickAddRecovery()
+  assert.equal(sent.length, 0)
+  const personal = await run(() => usePlannerEvents({ ...options, scope: 'personal' }))
+  await personal.quickAddRecovery()
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].privateToMe, true)
+  assert.equal(sent[0].preventDuplicate, true)
+  assert.match(sent[0].requestId, /^walk-[a-z0-9-]+$/)
+})
+
+test('산책 추천은 다시 불러와도 날짜 라벨에 관계없이 1.5점 회복하고 같은 제목의 일반 일정은 원래대로 계산한다', async () => {
+  const date = '2026-12-12'
+  const schedule = { id: 1, title: '20분 리프레시 산책', date, startTime: '15:30', endTime: '15:50', privateToMe: true }
+  for (const color of [null, 'yellow', 'green']) {
+    const personal = { month: '2026-12', labels: color ? [{ id: 2, name: '라벨', color }] : [],
+      dayLabels: color ? [{ date, labelId: 2 }] : [], schedules: [{ ...schedule, suggestedWalk: true }] }
+    const options = {
+      me, scope: 'personal', month: personal.month, selectedDate: date, language: 'ko', timeZone: 'Asia/Seoul',
+      sharedMonth: null, team: null, teamMonth: null, visibleLayers: { focus: true, collab: true, recovery: true },
+      calendarChoices: {}, memberChoices: {}, showHolidays: true, showMyEvents: true, showTeamEvents: true,
+      rightPanelOpen: false, fromSearch: false, selectedEventId: null, dailyCapacity: 10, tasks: [],
+    }
+    const view = await run(() => useCalendarView({ ...options, personal }))
+    assert.equal(view.hasWalk, true)
+    assert.equal(view.storedEvents[0].layer, 'recovery')
+    assert.equal(view.storedEvents[0].spoons, -1.5)
+    assert.equal(view.selectedDaySummary.recovery, 1.5)
+    assert.equal(view.selectedDaySummary.drain, 0)
+    const manual = await run(() => useCalendarView({ ...options, personal: { ...personal, schedules: [schedule] } }))
+    assert.equal(manual.storedEvents[0].spoons, color === 'green' ? -0.5 : color === 'yellow' ? 0.5 : 1)
+  }
+})
+
 test('휴식 버퍼는 앞 일정의 공개 범위를 따르고, 한 번에 넣는 산책은 나만 보기다', async () => {
   const sent: { privateToMe: boolean }[] = []
-  globalThis.fetch = async (_path, init) => { sent.push(JSON.parse(String(init?.body))); return Response.json({}) }
+  const revealed: string[] = []
+  globalThis.fetch = async (_path, init) => { sent.push(JSON.parse(String(init?.body))); return Response.json({ id: 1, title: '휴식', date: '2026-12-12', startTime: '11:00', endTime: '11:15', privateToMe: true }) }
   const actions = await run(() => usePlannerEvents({
     me, scope: 'personal', selectedDate: '2026-12-12', isDesktop: true, timeZone: 'Asia/Seoul', personal: null, events: [],
+    choices: { labels: [], dayLabels: [], normalizeLabelId: (id: number) => id },
     hasWalk: false, walkDate: '2026-12-12', dialogs: {}, reloadAfterChange: async () => {}, showToast: noop,
+    revealEvent: (event: { calendarId: string }) => { revealed.push(event.calendarId) },
   }))
   const event = { id: 's-1', date: '2026-12-12', startTime: '10:00', endTime: '11:00', sourceEndTime: '11:00', title: '진료' }
   for (const privateToMe of [true, false]) await actions.handleAddRestBuffer({ ...event, privateToMe })
   await actions.quickAddRecovery()
   assert.deepEqual(sent.map(body => body.privateToMe), [true, false, true])
+  assert.deepEqual(revealed, ['none', 'none', 'none'], '꺼 둔 라벨이어도 방금 넣은 일정은 보이게 한다')
 })
 
 test('일정 저장이 거절되면 서버 안내를 그대로 돌려줘 입력 창에 남긴다', async () => {
@@ -77,7 +126,7 @@ test('팀 전환 뒤 새 모임 조회가 실패해도 이전 팀 모임은 보�
   const root = createRoot(win.document.body.appendChild(win.document.createElement('div')) as unknown as Element)
   let teamId = 1
   globalThis.fetch = async path => {
-    if (path === '/api/teams/me') return Response.json({ team: { id: teamId } })
+    if (String(path).startsWith('/api/teams/me')) return Response.json({ team: { id: teamId } })
     if (String(path).includes('/collab/meetings')) return teamId === 1
       ? Response.json([{ id: 42 }]) : new Response(null, { status: 503 })
     return Response.json({ month: '2026-12', schedules: [], labels: [], dayLabels: [] })
@@ -85,7 +134,7 @@ test('팀 전환 뒤 새 모임 조회가 실패해도 이전 팀 모임은 보�
   function Calendar() {
     const { personal } = useCalendarData({
       scope: 'personal', month: '2026-12', gridDates: null, timeZone: 'Asia/Seoul',
-      teamReloadKey: teamId, reloadTeam: noop, onlineRetryKey: 0, showToast: noop,
+      userId: 1, teamReloadKey: teamId, reloadTeam: noop, onlineRetryKey: 0, showToast: noop, onTeamsChanged: noop,
     })
     return String(personal?.meetings?.length ?? 0)
   }

@@ -33,7 +33,11 @@ function list(unreadCount: number, ids: number[] = []): NotificationList {
   }
 }
 
+const unreadCounts: number[] = []
+const onUnread = (count: number) => { unreadCounts.push(count) }
+
 async function render(...responses: (NotificationList | Promise<NotificationList> | null)[]) {
+  unreadCounts.length = 0
   globalThis.fetch = async (url, options) => {
     calls.push({
       path: `${options?.method} ${url}`,
@@ -49,7 +53,7 @@ async function render(...responses: (NotificationList | Promise<NotificationList
     return startInterval(callback, ms)
   }
   root = createRoot(doc.body.appendChild(doc.createElement('div')))
-  await act(async () => root.render(createElement(NotificationBell)))
+  await act(async () => root.render(createElement(NotificationBell, { onUnread })))
 }
 
 afterEach(async () => {
@@ -72,7 +76,7 @@ const visibility = (value: 'hidden' | 'visible') => act(async () => {
 function expectBadge(n: number) {
   const badge = button().querySelector('.bell-badge')
   assert.equal(badge !== null, n > 0)
-  assert.equal(badge?.textContent, n > 0 ? '' : undefined)
+  assert.equal(badge?.textContent, n > 0 ? (n > 99 ? '99+' : String(n)) : undefined)
   assert.equal(button().getAttribute('aria-label'), n ? `알림, 안 읽은 알림 ${n}개` : '알림')
   if (n) assert.equal(badge?.getAttribute('aria-hidden'), 'true')
 }
@@ -91,6 +95,17 @@ test('0은 숨기고 1분마다 목록 길이가 아닌 실제 총수를 표시�
   expectBadge(0)
   assert.equal(calls.length, 5)
   assert.ok(calls.every(call => call.path === 'GET /api/notifications' && call.background))
+})
+
+test('읽은 알림은 다시 열 때 접어 두고 새 알림 수에 넣지 않는다', async () => {
+  const old = list(0, [1])
+  old.items[0].read = true
+  await render(old, old)
+  await toggle()
+  expectBadge(0)
+  assert.equal(doc.querySelector('details')!.open, false)
+  assert.match(doc.querySelector('summary')!.textContent, /읽은 알림 1개/)
+  assert.equal(calls.length, 2)
 })
 
 test('연 목록에서 안 읽은 번호만 보내고 서버가 돌려준 남은 수를 유지한다', async () => {
@@ -198,3 +213,40 @@ for (const keepOpen of [true, false]) {
     }
   })
 }
+
+test('안 읽은 수를 메뉴 버튼에 알리고, 뒤로 가기로 메뉴가 닫히면 목록도 닫는다', async () => {
+  await render(list(2), list(2, [1, 2]), list(0, []))
+  assert.equal(unreadCounts.at(-1), 2)
+  await toggle()
+  assert.ok(doc.querySelector('.bell-panel'))
+  assert.equal(unreadCounts.at(-1), 0)
+  await act(async () => { win.dispatchEvent(new win.Event('popstate')) })
+  assert.equal(doc.querySelector('.bell-panel'), null)
+})
+
+test('Esc는 알림 목록만 닫고 바깥 메뉴의 키 처리까지 가지 않는다', async () => {
+  let outside = 0
+  const listen = () => { outside++ }
+  win.addEventListener('keydown', listen)
+  await render(list(0), list(0, []))
+  await toggle()
+  assert.ok(doc.querySelector('.bell-panel'))
+  await act(async () => { doc.body.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+  win.removeEventListener('keydown', listen)
+  assert.equal(doc.querySelector('.bell-panel'), null)
+  assert.equal(outside, 0)
+})
+
+test('요약은 알림 한 건으로 표시하고 중요한 일정만 강조한다', async () => {
+  const daily = list(1, [9])
+  daily.items[0].summaryDate = '2032-12-24'
+  daily.items[0].entries = [{ time: null, title: '휴가', important: false }, { time: '10:00', title: '면접', important: true }]
+  await render(daily, daily, list(0))
+  expectBadge(1)
+  await toggle()
+  const message = doc.querySelector('.bell-message')!.textContent
+  assert.match(message, /12\/24 일정 2개/)
+  assert.match(message, /종일휴가/)
+  assert.match(message, /10:00★ 면접/)
+  expectBadge(0)
+})

@@ -33,7 +33,7 @@ class ExtraReminderSettings {
     private Settings view(Schedule s) {
         LocalDateTime now = LocalDateTime.now(clock);
         var expired = Schedule.REMIND_CHOICES.stream()
-                .filter(minutes -> !s.getStartAt().minusMinutes(minutes).isAfter(now)).toList();
+                .filter(minutes -> !s.reminderTime(minutes).isAfter(now)).toList();
         return new Settings(s.getRemindMinutes(), extras.findByScheduleIdOrderByMinutesDesc(s.getId())
                 .stream().map(ExtraReminder::getMinutes).toList(), expired);
     }
@@ -45,7 +45,7 @@ class ExtraReminderSettings {
     public void restored(RemindersResumed event) {
         schedules.findById(event.scheduleId()).ifPresent(schedule -> {
             for (ExtraReminder rule : extras.findByScheduleIdOrderByMinutesDesc(schedule.getId())) {
-                if (!schedule.getStartAt().minusMinutes(rule.getMinutes()).isAfter(event.at())) {
+                if (!schedule.reminderTime(rule.getMinutes()).isAfter(event.at())) {
                     rule.skip(schedule);
                 }
             }
@@ -58,7 +58,7 @@ class ExtraReminderSettings {
         LocalDateTime now = LocalDateTime.now(clock);
         for (ExtraReminder source : extras.findByScheduleIdOrderByMinutesDesc(event.sourceId())) {
             ExtraReminder rule = new ExtraReminder(copy, source.getMinutes());
-            if (!copy.getStartAt().minusMinutes(source.getMinutes()).isAfter(now)) rule.skip(copy);
+            if (!copy.reminderTime(source.getMinutes()).isAfter(now)) rule.skip(copy);
             extras.save(rule);
         }
     }
@@ -74,7 +74,7 @@ class ExtraReminderSettings {
             extras.deleteByScheduleIdAndMinutes(id, minutes);
         } else if (!Integer.valueOf(minutes).equals(s.getRemindMinutes())
                 && !extras.existsByScheduleIdAndMinutes(id, minutes)) {
-            if (!s.getStartAt().minusMinutes(minutes).isAfter(LocalDateTime.now(clock))) {
+            if (!s.reminderTime(minutes).isAfter(LocalDateTime.now(clock))) {
                 throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "이미 지난 알림 시각이에요. 더 짧은 시간을 선택해 주세요.");
             }
             extras.save(new ExtraReminder(s, minutes));

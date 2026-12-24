@@ -242,7 +242,7 @@ public class CalendarController {
         return new ScheduleInput(DateTexts.parseDate(request.date()), DateTexts.parseDate(request.endDate()),
                 DateTexts.parseTime(request.startTime()),
                 endTimeOf(request), Letters.clean(request.title()), request.remindMinutes(), privateToMe, request.details(),
-                request.occurrenceLabel(), request.allDay());
+                request.occurrenceLabel(), request.allDay(), request.teamIds());
     }
 
     public static LocalTime endTimeOf(ScheduleRequest request) {

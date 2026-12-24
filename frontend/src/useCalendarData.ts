@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { applyUpdate, type MonthUpdate } from './calendarSync'
 import { api } from './api'
 import { tr } from './i18n'
-import type { Meeting, MonthData, Team, TeamMonth } from './types'
+import { myTeamPath, rememberedTeam, rememberTeam, teamsIn } from './teamChoice'
+import type { Meeting, MonthData, MyTeam, Team, TeamBrief, TeamMonth } from './types'
 import { displayEdges, withPersonalEdge, withTeamEdge } from './ui/utils/weekEdge'
 
 type CalendarScope = 'personal' | 'team'
 
 type Options = {
+  userId: number
   scope: CalendarScope
   month: string
   gridDates: string[] | null
@@ -16,12 +18,13 @@ type Options = {
   reloadTeam: () => void
   onlineRetryKey: number
   showToast: (message: string) => void
+  onTeamsChanged: () => void
 }
 
 type Baseline = { cursor: string; data: MonthData }
 
 function watchMonth(month: string, cache: { current: Baseline | undefined },
-  receive: (data: MonthData) => void, fail: (message: string) => void) {
+  receive: (data: MonthData) => void, fail: (message: string) => void, poll = true) {
   let active = true
   let busy = false
   let delivered = false
@@ -52,6 +55,7 @@ function watchMonth(month: string, cache: { current: Baseline | undefined },
     receive(data)
   }
   void load(false)
+  if (!poll) return () => { active = false }
   const refresh = () => { void load(true) }
   const timer = window.setInterval(refresh, 30000)
   document.addEventListener('visibilitychange', refresh)
@@ -63,13 +67,19 @@ function watchMonth(month: string, cache: { current: Baseline | undefined },
 }
 
 export function useCalendarData({
-  scope, month, gridDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey, showToast,
+  userId, scope, month, gridDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey, showToast, onTeamsChanged,
 }: Options) {
   const mainCache = useRef<Baseline | undefined>(undefined)
   const edgeCache = useRef<Record<string, { current: Baseline | undefined }>>({})
   const [personalMonth, setPersonal] = useState<MonthData | null>(null)
   const [shared, setTeamMonth] = useState<{ team: Team; data: TeamMonth }>()
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
+  const [teams, setTeams] = useState<TeamBrief[]>()
+  // 고른 팀의 정보가 도착할 때까지는 보던 팀을 그대로 보여 준다. 이름과 일정이 서로 다른 팀으로 섞이지 않는다.
+  const picking = useRef<number | null>(null)
+  const [pickKey, setPickKey] = useState(0)
+  const [switching, setSwitching] = useState(false)
+  const knownTeams = useRef<string | null>(null)
   // 같은 팀에서 구성원이 바뀌면 새 조회가 실패해도 이전 달력과 집계를 다시 쓰지 않는다.
   const sharedMonth = team && shared?.team === team ? shared.data : null
   const [loadError, setLoadError] = useState('')
@@ -83,7 +93,9 @@ export function useCalendarData({
   const edges = useMemo(() => displayEdges(gridDates, month,
     timeZone !== 'Asia/Seoul' && timeZone !== 'Asia/Tokyo'), [gridDates, month, timeZone])
   const adjacentKey = edges.map(edge => edge.month).join(',')
-  const edgeKey = [scope, team?.id, month, adjacentKey, reloadKey, teamReloadKey, onlineRetryKey].join(':')
+  // 저장할 때마다 앞뒤 달 칸이 비었다 차지 않도록, 다시 받는 동안에도 같은 화면의 자료는 계속 보여 준다.
+  // 팀 구성이 바뀌면 빠진 사람의 일정이 남지 않게 버린다.
+  const edgeKey = [scope, month, adjacentKey, ...(scope === 'team' ? [team?.id, teamReloadKey] : [])].join(':')
   const [accepted, setAccepted] = useState<{ team: Team; month: string; rows: Meeting[] }>()
   const personal = useMemo(() => {
     if (personalMonth?.month !== month) return null
@@ -106,9 +118,12 @@ export function useCalendarData({
     async function load() {
       if (busy || document.hidden) return
       busy = true
-      const result = await api<Meeting[]>('GET', `/api/calendar/collab/meetings?month=${month}`, undefined, { background: true })
+      const results = await Promise.all([month, ...adjacentKey.split(',').filter(Boolean)].map(shown =>
+        api<Meeting[]>('GET', `/api/calendar/collab/meetings?month=${shown}`, undefined, { background: true })))
       busy = false
-      if (active && result.ok && Array.isArray(result.data)) setAccepted({ team: currentTeam, month, rows: result.data })
+      if (!active || !results[0].ok || !Array.isArray(results[0].data)) return
+      const rows = new Map(results.flatMap(result => result.ok && Array.isArray(result.data) ? result.data : []).map(row => [row.id, row]))
+      setAccepted({ team: currentTeam, month, rows: [...rows.values()] })
     }
     void load()
     const refresh = () => { void load() }
@@ -119,7 +134,7 @@ export function useCalendarData({
       window.clearInterval(timer)
       document.removeEventListener('visibilitychange', refresh)
     }
-  }, [scope, team, month, reloadKey, onlineRetryKey])
+  }, [scope, team, month, adjacentKey, reloadKey, onlineRetryKey])
   const teamMonth = useMemo(() => {
     if (sharedMonth?.month !== month || sharedMonth.teamId !== team?.id) return null
     let merged = sharedMonth
@@ -150,54 +165,90 @@ export function useCalendarData({
       active = false
       cleanups.forEach(cleanup => cleanup())
     }
-  }, [scope, edges, edgeKey, showToast])
+  }, [scope, edges, edgeKey, reloadKey, onlineRetryKey, showToast])
 
   useEffect(() => {
     if (scope !== 'team' || !team || edges.length === 0) return
     let active = true
+    const teamId = team.id
     const months = edges.map(edge => edge.month)
     async function loadEdges() {
       const results = await Promise.all(months.map(async (adjacentMonth) => [
-        adjacentMonth, await api<TeamMonth>('GET', '/api/teams/calendar?month=' + adjacentMonth),
+        adjacentMonth, await api<TeamMonth>('GET', `/api/teams/calendar?month=${adjacentMonth}&teamId=${teamId}`),
       ] as const))
       if (!active) return
       const shared: Record<string, TeamMonth> = {}
       let failure = ''
       for (const [adjacentMonth, result] of results) {
         if (result.ok && result.data) shared[adjacentMonth] = result.data
-        else failure = result.message
+        // 팀에서 빠졌다는 404는 이달 달력 요청이 팀을 다시 읽어 알린다.
+        else if (result.status !== 404) failure = result.message
       }
       if (failure) showToast(tr('인접한 달의 일정을 불러오지 못했어요. {0}', failure))
       setNeighbor({ key: edgeKey, shared })
     }
     void loadEdges()
     return () => { active = false }
-  }, [scope, team, edges, edgeKey, showToast])
+  }, [scope, team, edges, edgeKey, reloadKey, onlineRetryKey, showToast])
 
+  const teamRetryKey = useRef(onlineRetryKey)
   useEffect(() => {
     let cancelled = false
+    const reconnected = teamRetryKey.current !== onlineRetryKey
+    teamRetryKey.current = onlineRetryKey
     async function load() {
-      const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
+      const wanted = picking.current ?? rememberedTeam(userId)
+      const result = await api<MyTeam>('GET', myTeamPath(wanted))
       if (cancelled) return
+      const picked = picking.current !== null
+      picking.current = null
+      setSwitching(false)
       if (result.ok && result.data !== null) {
-        setTeam(result.data.team)
+        const next = result.data.team
+        const all = teamsIn(result.data)
+        setTeam(next)
+        setTeams(all)
+        rememberTeam(userId, next?.id ?? null)
+        if (next && wanted !== null && next.id !== wanted) showToast(tr('들어가 있지 않은 팀이라 \'{0}\' 팀을 보여 드려요.', next.name))
+        const ids = all.map(item => item.id).sort((a, b) => a - b).join()
+        if (knownTeams.current !== null && knownTeams.current !== ids) {
+          // 팀에 들어가거나 나가면 일정과 할 일 목록이 보이는 팀도 서버에서 바뀐다.
+          setReloadKey(n => n + 1)
+          onTeamsChanged()
+        }
+        knownTeams.current = ids
+      } else if (picked) {
+        showToast(tr('팀을 바꾸지 못했어요. {0}', result.message))
       } else {
-        setTeam(null)
+        // 다시 연결된 직후의 통신 실패는 팀이 없다는 뜻이 아니다. 비우면 쓰던 팀 메모까지 사라진다.
+        const unreachable = result.status === 0 || result.status >= 500
+        setTeam(prev => reconnected && unreachable && prev ? prev : null)
       }
     }
     void load()
     return () => {
       cancelled = true
     }
-  }, [teamReloadKey, onlineRetryKey])
+  }, [userId, teamReloadKey, onlineRetryKey, pickKey, showToast, onTeamsChanged])
+
+  const selectTeam = (id: number) => {
+    if (!team || id === (picking.current ?? team.id)) return
+    picking.current = id === team.id ? null : id
+    setSwitching(picking.current !== null)
+    setPickKey(n => n + 1)
+  }
 
   useEffect(() => {
-    if (scope !== 'personal') return
+    // 팀 응답에는 공유된 라벨만 있다. 새 일정에 쓸 내 라벨과 날짜별 기본값은 해당 월에 한 번만 읽는다.
+    if (scope === 'team') {
+      return watchMonth(month, mainCache, setPersonal,
+        () => showToast(tr('라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.')), false)
+    }
     return watchMonth(month, mainCache, data => {
       setPersonal(data)
       setLoadError('')
     }, setLoadError)
-  }, [scope, month, reloadKey, onlineRetryKey])
+  }, [scope, month, reloadKey, onlineRetryKey, showToast])
 
   useEffect(() => {
     if (scope !== 'team' || !team) return
@@ -205,7 +256,7 @@ export function useCalendarData({
     let cancelled = false
     async function load() {
       setLoadError('')
-      const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${month}`)
+      const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${month}&teamId=${currentTeam.id}`)
       if (cancelled) return
       if (result.ok && result.data !== null) {
         setTeamMonth({ team: currentTeam, data: result.data })
@@ -220,10 +271,20 @@ export function useCalendarData({
     }
   }, [scope, month, reloadKey, team, onlineRetryKey, reloadTeam])
 
+  // 다른 기기에서 새 팀에 들어갔으면 일정에 모르는 팀 번호가 온다. 팀 목록을 한 번 다시 읽는다.
+  const askedTeams = useRef('')
+  useEffect(() => {
+    if (!teams || !personalMonth?.schedules) return
+    const strange = [...new Set(personalMonth.schedules.flatMap(schedule => schedule.teamIds ?? []))]
+      .filter(id => !teams.some(item => item.id === id)).sort((a, b) => a - b).join()
+    if (strange && askedTeams.current !== strange) reloadTeam()
+    askedTeams.current = strange
+  }, [teams, personalMonth, reloadTeam])
+
   const reload = () => setReloadKey((n) => n + 1)
 
   return {
-    personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edges,
+    personalMonth, setPersonal, sharedMonth, team, teams, selectTeam, switching, personal, teamMonth, edges,
     loadError, setLoadError, reload, reloadKey, teamReloadKey,
   }
 }

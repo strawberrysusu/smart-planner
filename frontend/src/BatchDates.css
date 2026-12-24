@@ -35,8 +35,8 @@
 .batch-month button { font-size: 1.3125rem; line-height: 1; }
 .batch-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; gap: 2px; }
 .batch-grid span { color: #626963; font-size: 0.6875rem; }
-.batch-grid > :nth-child(7n+1) { color: #a33b38; }
-.batch-grid > :nth-child(7n) { color: #386098; }
+.batch-grid > [data-tone='red'] { color: #a33b38; }
+.batch-grid > [data-tone='blue'] { color: #386098; }
 .batch-grid button[aria-current='date'] { box-shadow: inset 0 0 0 1px #769886; }
 .batch-grid button[aria-pressed='true'], .batch-grid button[aria-pressed='true']:enabled:hover {
   color: #fff;
@@ -52,5 +52,5 @@
 .dark .batch-mode, .dark .batch-picker select { background: #293331; }
 .dark .batch-picker button:enabled:hover:not([aria-pressed='true']) { color: #203a31; }
 .dark .batch-grid span { color: #ccc; }
-.dark .batch-grid > :nth-child(7n+1):not([aria-pressed='true']):not(:hover) { color: #ffa49e; }
-.dark .batch-grid > :nth-child(7n):not([aria-pressed='true']):not(:hover) { color: #94c7ff; }
+.dark .batch-grid > [data-tone='red']:not([aria-pressed='true']):not(:hover) { color: #ffa49e; }
+.dark .batch-grid > [data-tone='blue']:not([aria-pressed='true']):not(:hover) { color: #94c7ff; }

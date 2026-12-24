@@ -112,7 +112,7 @@ function PreferenceRow({
           </label>
         )}
       </span>
-      <span className="ml-auto shrink-0">{control}</span>
+      <span className="ml-auto max-w-full shrink-0">{control}</span>
     </div>
   )
 }
@@ -132,7 +132,7 @@ function PreferenceSelect<T extends string>({
 }) {
   const longest = options.reduce((max, option) => Math.max(max, option.label.length), 0)
   return (
-    <span className="relative inline-flex items-center">
+    <span className="relative inline-flex max-w-full items-center">
       <select
         id={id}
         aria-label={label}
@@ -195,6 +195,71 @@ function PreferenceToggle({
       </span>
     </button>
   )
+}
+
+type Summary = { enabled: boolean; previousDay: boolean; minute: number }
+
+function SummaryPreferences({ label, hint }: { label: string; hint: string }) {
+  const id = useId()
+  const owner = getCurrentUserId()
+  const [value, setValue] = useState<Summary | null>(null)
+  const [draftTime, setDraftTime] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [attempt, setAttempt] = useState(0)
+  useEffect(() => {
+    if (owner === null) return
+    let active = true
+    api<Summary>('GET', '/api/notifications/summary', undefined, { background: true }).then(result => {
+      if (!active || owner !== getCurrentUserId()) return
+      if (result.ok && result.data) setValue(result.data)
+      else setError(result.message)
+    })
+    return () => { active = false }
+  }, [owner, attempt])
+
+  async function save(next: Summary) {
+    if (busy || owner !== getCurrentUserId()) return
+    setBusy(true)
+    setError('')
+    const result = await api<Summary>('POST', '/api/notifications/summary', next)
+    if (owner !== getCurrentUserId()) return
+    setBusy(false)
+    if (result.ok && result.data) {
+      setValue(result.data)
+      setDraftTime(null)
+    } else setError(result.message)
+  }
+
+  const time = value && [Math.floor(value.minute / 60), value.minute % 60].map(n => String(n).padStart(2, '0')).join(':')
+  return <div>
+    <PreferenceRow icon="today" label={label} hint={hint} labelId={id}
+      control={<PreferenceToggle label={label} labelledBy={id} checked={value?.enabled ?? false}
+        onChange={value && !busy ? enabled => void save({ ...value, enabled }) : undefined} />} />
+    {value?.enabled && time && <fieldset disabled={busy} className="flex flex-wrap items-center justify-end gap-2 px-4 pb-3">
+      <select aria-label={tr('요약 날짜')} className="min-h-11 rounded-lg border px-2 bg-transparent"
+        value={value.previousDay ? 'previous' : 'same'} onChange={event => {
+          const [hour, minute] = (draftTime || time).split(':').map(Number)
+          void save({ ...value, previousDay: event.target.value === 'previous', minute: hour * 60 + minute })
+        }}>
+        <option value="previous">{tr('일정 전날')}</option>
+        <option value="same">{tr('일정 당일')}</option>
+      </select>
+      <input type="time" aria-label={tr('요약 시각 (한국 시간)')} value={draftTime ?? time}
+        className="min-h-11 min-w-0 rounded-lg border px-2 bg-transparent"
+        onChange={event => setDraftTime(event.target.value)} />
+      {draftTime !== null && draftTime !== time && <button type="button" disabled={!draftTime}
+        className="min-h-11 rounded-lg bg-light-primary px-4 text-white disabled:opacity-50"
+        onClick={() => {
+          const [hour, minute] = draftTime.split(':').map(Number)
+          void save({ ...value, minute: hour * 60 + minute })
+        }}>{tr('저장')}</button>}
+    </fieldset>}
+    {busy && <p role="status" className="px-4 pb-2">{tr('저장 중…')}</p>}
+    {error && <p role="alert" className="px-4 pb-2">{error} {!value && <button type="button" onClick={() => {
+      setError(''); setAttempt(n => n + 1)
+    }}>{tr('다시 시도')}</button>}</p>}
+  </div>
 }
 
 type DeviceStatus = { enabled: boolean; minutes: number }
@@ -290,7 +355,6 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
   const timeZoneId = useId()
   const autoCompleteId = useId()
   const appNotificationsId = useId()
-  const todaysEventsId = useId()
   const textSizeId = useId()
   const appearanceId = useId()
   const saturdayId = useId()
@@ -447,19 +511,7 @@ function CalendarPreferences({ children, onBackground }: { children?: ReactNode;
             />
           }
         />
-        <PreferenceRow
-          icon="today"
-          label={t.todaysEvents}
-          hint={t.todaysEventsHint}
-          labelId={todaysEventsId}
-          control={
-            <PreferenceToggle
-              label={t.todaysEvents}
-              labelledBy={todaysEventsId}
-              checked={false}
-            />
-          }
-        />
+        <SummaryPreferences key={getCurrentUserId()} label={t.todaysEvents} hint={t.todaysEventsHint} />
       </PreferenceGroup>
 
       <PreferenceGroup title={t.accessibilityGroup} description={t.accessibilityDesc}>

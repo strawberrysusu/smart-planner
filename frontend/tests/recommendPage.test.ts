@@ -147,6 +147,12 @@ test('비활성화된 메뉴는 목록에 남고 룰렛에서 빠지며 오른�
 
 const tenItems = () => Array.from({ length: 10 }, (_, i) => ({ id: i + 1, title: `메뉴 ${i + 1}` }))
 
+test('모든 항목을 끄면 하나 이상 켜 달라고 안내한다', async t => {
+  await mount(t, list([{ ...udon, disabled: true }, { ...curry, disabled: true }]))
+  assert.equal(result(), '항목을 하나 이상 켜 주세요')
+  assert.equal(spin().disabled, true)
+})
+
 test('룰렛 항목이 열 칸이면 글자를 가로로 둔다', async t => {
   await mount(t, list(tenItems()))
   assert.equal(doc.querySelectorAll('.rw-caption').length, 10)

@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useState } from 'react'
+import React, { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { currentLanguage, tr } from './i18n'
 import { letterLimit } from './letters'
 import {
@@ -84,6 +84,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
   const [status, setStatus] = useState('')
   const [localCustom, setLocalCustom] = useState<RecoveryMissionOption[]>(() => recoveryMissionsFrom(recoveryMissions))
   const [newTitle, setNewTitle] = useState('')
+  const dealer = useRef<HTMLDivElement>(null)
   const custom = recoveryMissions === undefined ? localCustom : recoveryMissions
 
   const builtinEntries: WheelEntry[] = breaks.map((activity, index) => ({
@@ -159,6 +160,11 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
     }, duration)
     return () => clearTimeout(timer)
   }, [busy, pending, duration, wheelOrder])
+
+  const choosing = busy === null && choices.length > 0 && winner === null
+  useEffect(() => {
+    if (choosing) dealer.current?.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' })
+  }, [choosing])
 
   function spin() {
     if (busy) return
@@ -338,7 +344,7 @@ const RecoveryMission = forwardRef<RecoveryMissionHandle, Props>(function Recove
         </ul>
         <div aria-live="polite" className="rw-recovery-result">
           {choices.length > 0 && (busy !== 'spin' || pending.length < 2) && (
-            <div className="rw-recovery-dealer">
+            <div ref={dealer} className="rw-recovery-dealer">
               <strong>{tr('딜러의 선택')}</strong>
               <p>{tr('두 번 돌려 나온 활동 중 하나를 고르세요.')}</p>
               {busy !== 'spin' && choices.map(key => {

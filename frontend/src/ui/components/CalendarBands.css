@@ -68,11 +68,19 @@
 }
 .month-single { display: flex; align-items: center; gap: 3px; }
 .month-member, .month-more { padding-inline: 3px; font-size: 0.75rem; min-width: 0; }
-.month-more { grid-row: 3; line-height: 13px; overflow-wrap: anywhere; min-height: 26px; max-height: 100%; overflow: hidden; }
+.month-more { grid-row: 3; line-height: 13px; word-break: keep-all; overflow-wrap: anywhere; min-height: 26px; max-height: 100%; overflow: hidden; }
+.month-member { line-height: 1.15; }
 .month-member:hover, .month-more:hover { text-decoration: underline; }
 @container (width < 105px) { .month-time { display: none; } }
 @container (width < 80px) { .month-more { font-size: 0.625rem; padding-inline: 1px; } }
 .month-single > button { font-size: 12px; line-height: 1.2; }
+/* 할 일은 색 띠 없이 체크 표시와 제목만 한 줄로 보여서 일정과 구분한다. */
+.month-task { gap: 1px; }
+.month-task > .month-task-check { display: inline-flex; flex: none; padding: 0; line-height: 1; opacity: 0.75; }
+.month-task > .month-task-check:hover:not(:disabled) { opacity: 1; }
+.month-single.month-task > .month-task-check > span { display: inline; font-size: 14px; }
+.month-task > .month-task-title { padding-inline: 1px; }
+.month-task[data-done] > .month-task-title { text-decoration: line-through; opacity: 0.55; }
 @media (width < 48rem) {
   .month-day-tag, .month-single > button > span:not(.truncate) { display: none; }
   .month-single > button { padding-inline: 1px; }
@@ -88,7 +96,21 @@
   font-size: 0.625rem;
 }
 
+:root[data-text-size='xlarge'] .month-week:not(.lp-preview-month *) { --month-heading: 44px; }
+:root[data-text-size='xlarge'] .month-more { line-height: 1.2; }
+@media (width >= 48rem) {
+  :root[data-text-size='xlarge'] .month-week:not(.lp-preview-month *) { --month-slot: 30px; min-height: 186px; }
+}
+@container (width < 105px) {
+  :root[data-text-size='xlarge'] .month-more > span { display: none; }
+  :root[data-text-size='xlarge'] .month-more::before { content: attr(data-short); }
+}
+@media (width < 48rem) {
+  :root[data-text-size='xlarge'] .month-week { --month-row: 128px; }
+}
+
 .month-lunar:not(.kr-red-date, .kr-blue-date), .month-load { color: var(--text-sub); }
+.month-week-number { margin-inline-end: 2px; font-size: 9px; line-height: 1; color: var(--text-sub); }
 .month-lunar {
   margin-inline-start: 3px;
   font-size: 10px;

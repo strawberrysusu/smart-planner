@@ -220,6 +220,26 @@ test('팀 달력에서 할 일로 갔다 돌아오면 팀 달력이 보이고 �
   assert.equal(sidebar('팀 달력').getAttribute('aria-pressed'), 'true')
 })
 
+test('휴대폰에서 월 선택 창과 오늘의 균형을 연 채 뒤로 가면 창만 닫힌다', async () => {
+  await remount(390)
+  await click(find('.planner-topbar h1 button'))
+  const next = find('dialog [role="listbox"][aria-label="월"] [aria-selected="true"]').nextElementSibling as HTMLElement
+  await click(next)
+  await click(next.nextElementSibling as HTMLElement)
+  await travel('back')
+  assert.equal(doc.querySelector('dialog[open]'), null)
+  assert.equal(win.location.search, '?month=2025-05&selected=2025-05-17')
+  await travel('back')
+  assert.equal(win.location.pathname + win.location.search, calendar)
+
+  const balance = find('button[aria-label^="오늘의 균형"]')
+  await click(balance)
+  assert.equal(balance.getAttribute('aria-expanded'), 'true')
+  await travel('back')
+  assert.equal(balance.getAttribute('aria-expanded'), 'false')
+  assert.equal(win.location.pathname + win.location.search, calendar)
+})
+
 test('새 일정에서 뒤로 가면 선택한 날짜가 유지되고 작성 창만 닫힌다', async () => {
   await click(sidebar('새 일정'))
   find('#event-title')
@@ -370,6 +390,8 @@ test('할 일 수정이 충돌하면 최신 내용을 표시하고 다음 변경
   assert.ok(task)
   await click(task)
   await click(find('[role="dialog"] button[aria-label="할 일 삭제"]'))
+  assert.equal(deletedRevision, null)
+  await answerDiscard('confirm')
   assert.equal(deletedRevision, '6')
   assert.ok(!doc.querySelector('main button[aria-label="다른 기기 수정 완료 표시"]'))
 })

@@ -140,13 +140,13 @@ class SettingsApiTests {
 
         putJson(me, "/api/settings/password", "{\"currentPassword\":\"wrong-password\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("지금 비밀번호가 맞지 않습니다."));
+                .andExpect(jsonPath("$.message").value("현재 비밀번호가 맞지 않습니다."));
         putJson(me, "/api/settings/password", "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"short\"}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("비밀번호는 8자 이상이어야 합니다."));
         putJson(me, "/api/settings/password", "{\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("지금 비밀번호를 입력해 주세요."));
+                .andExpect(jsonPath("$.message").value("현재 비밀번호를 입력해 주세요."));
         putJson(me, "/api/settings/password",
                 "{\"currentPassword\":\"" + "a".repeat(100) + "\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isBadRequest());
@@ -268,12 +268,12 @@ class SettingsApiTests {
         for (int i = 0; i < SettingsController.PASSWORD_CHECK_LIMIT; i++) {
             putJson(me, "/api/settings/password", "{\"currentPassword\":\"guess" + i + "\",\"newPassword\":\"new-password-1\"}")
                     .andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.message").value("지금 비밀번호가 맞지 않습니다."));
+                    .andExpect(jsonPath("$.message").value("현재 비밀번호가 맞지 않습니다."));
         }
         String retryAfter = putJson(me, "/api/settings/password",
                         "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"new-password-1\"}")
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.message").value("지금 비밀번호를 너무 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요."))
+                .andExpect(jsonPath("$.message").value("현재 비밀번호를 너무 여러 번 틀렸습니다. 15분 뒤에 다시 시도해 주세요."))
                 .andReturn().getResponse().getHeader("Retry-After");
         assertThat(Integer.parseInt(retryAfter)).isBetween(890, 900);
         mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)

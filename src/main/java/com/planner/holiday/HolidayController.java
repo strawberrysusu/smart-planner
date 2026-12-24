@@ -33,6 +33,7 @@ public class HolidayController {
 
     @GetMapping("/api/holidays")
     public ResponseEntity<?> holidays(HttpServletRequest request,
+            @RequestParam(required = false) String country,
             @RequestParam(required = false) Integer fromYear,
             @RequestParam(required = false) Integer toYear) {
         int currentYear = LocalDate.now(clock).getYear();
@@ -43,14 +44,18 @@ public class HolidayController {
                     .body(new MessageResponse("공휴일 기간이 올바르지 않습니다. 1900~2100년 사이에서 20년 이하로 요청해 주세요."));
         }
 
-        GeoIpService.GeoLocation location = geoIp.locate(request.getRemoteAddr());
-        HolidayCountry country = catalog.resolve(location.countryCode());
+        // 설정에서 고른 나라가 있으면 접속 위치를 확인하지 않는다.
+        HolidayCountry chosen = HolidayCountry.fromCode(country);
+        GeoIpService.GeoLocation location = chosen != null
+                ? new GeoIpService.GeoLocation(request.getRemoteAddr(), chosen.code(), false)
+                : geoIp.locate(request.getRemoteAddr());
+        HolidayCountry shown = chosen != null ? chosen : catalog.resolve(location.countryCode());
 
         Map<String, String> holidays = new LinkedHashMap<>();
-        catalog.between(country, first, last).forEach((date, name) -> holidays.put(date.toString(), name));
+        catalog.between(shown, first, last).forEach((date, name) -> holidays.put(date.toString(), name));
 
         boolean detected = location.detected() && HolidayCountry.fromCode(location.countryCode()) != null;
-        return ResponseEntity.ok(new HolidayCalendar(location.ip(), country.code(), country.displayName(), detected,
+        return ResponseEntity.ok(new HolidayCalendar(location.ip(), shown.code(), shown.displayName(), detected,
                 first, last, holidays));
     }
 }

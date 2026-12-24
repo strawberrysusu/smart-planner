@@ -1,13 +1,24 @@
 package com.planner.task;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -37,6 +48,15 @@ public class TaskList {
     private String color;
 
     private Boolean shared;
+
+    // 이 목록을 보여 줄 팀
+    @ElementCollection(fetch = FetchType.EAGER)
+    @BatchSize(size = 500)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @CollectionTable(name = "task_list_teams", joinColumns = @JoinColumn(name = "task_list_id"),
+            indexes = @Index(name = "idx_task_list_teams_team", columnList = "team_id"))
+    @Column(name = "team_id", nullable = false)
+    private Set<Long> teamIds = new HashSet<>();
 
     @Column(nullable = false)
     private LocalDateTime createdAt;
@@ -77,8 +97,18 @@ public class TaskList {
         return Boolean.TRUE.equals(shared);
     }
 
-    public void changeShared(boolean shared) {
+    public boolean isSharedWith(Long teamId) {
+        return isShared() && teamIds.contains(teamId);
+    }
+
+    public List<Long> getTeamIds() {
+        return teamIds.stream().sorted().toList();
+    }
+
+    public void changeShared(boolean shared, Set<Long> chosen) {
         this.shared = shared;
+        teamIds.retainAll(chosen);
+        teamIds.addAll(chosen);
     }
 
     public LocalDateTime getCreatedAt() {

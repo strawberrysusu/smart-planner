@@ -15,13 +15,14 @@ export function usePlannerPreferences(initial: LocalPlanner, selectedDate: strin
   const [showHolidays, setShowHolidays] = useState(initial.showHolidays)
   useHolidayRevision()
   const holidayYear = Number(selectedDate.slice(0, 4))
-  const holidayLoadedOnce = useRef(false)
+  const holidayCountry = preferences.publicHolidays
+  const loadedCountry = useRef<string | null>(null)
   useEffect(() => {
     if (!showHolidays) return
-    const force = !holidayLoadedOnce.current
-    holidayLoadedOnce.current = true
+    const force = loadedCountry.current !== holidayCountry
+    loadedCountry.current = holidayCountry
     void ensureHolidayYear(holidayYear, force)
-  }, [holidayYear, showHolidays])
+  }, [holidayYear, showHolidays, holidayCountry])
   const [hideDDay, setHideDDay] = useState<boolean>(() => Boolean(initial.hideDDay))
   const [hideCalendarList, setHideCalendarList] = useState(() => Boolean(initial.hideCalendarList))
   const [todayIso, setTodayIso] = useState<string>(() => todayKey())

@@ -6,7 +6,7 @@ import { tr, weekdayLabel } from '../i18n'
 import { addDays } from '../dates'
 import { previewRepeat, type Frequency, type RepeatDraft } from '../ui/utils/repeatDraft'
 
-type Props = { scheduleId: number | null; onChanged: () => void }
+type Props = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void; noEvents?: boolean }
 type Scope = 'THIS' | 'FOLLOWING' | 'ALL'
 type View = { schedule: { title: string; date: string; startTime: string; allDay?: boolean }; version: string; frequency: Frequency | null;
   until: string | null; weekdays: string; count: number; following: number; originalDate: string;
@@ -15,14 +15,14 @@ const freqNames: Record<Frequency, string> = { DAILY: '매일', WEEKLY: '매주'
 const scopeNames = { THIS: '이번만', FOLLOWING: '이번부터', ALL: '전체' }
 const weekdays = [1, 2, 3, 4, 5, 6, 7]
 
-export function RepeatPanel({ scheduleId, onChanged }: Props) {
+export function RepeatPanel({ scheduleId, onChanged, onNotice, noEvents }: Props) {
   return <section aria-label={tr('반복 일정 도구')} className="tools-panel">
-    {scheduleId === null ? <p className="tools-empty">{tr('반복할 내 일정이나 변경할 회차를 먼저 선택하세요.')}</p> :
-      <Editor key={scheduleId} id={scheduleId} onChanged={onChanged} />}
+    {scheduleId === null ? <p className="tools-empty">{noEvents ? tr('지금 보고 있는 달에 내 일정이 없어요. 먼저 새 일정을 추가해 주세요.') : tr('반복할 내 일정이나 변경할 회차를 먼저 선택하세요.')}</p> :
+      <Editor key={scheduleId} id={scheduleId} onChanged={onChanged} onNotice={onNotice} />}
   </section>
 }
 
-function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
+function Editor({id, onChanged, onNotice}: {id: number; onChanged: () => void; onNotice?: (text: string) => void}) {
   const url = `/api/calendar/repeat/${id}`
   const [view,setView] = useState<View | null>(null)
   const [reload,setReload] = useState(0)
@@ -84,7 +84,8 @@ function Editor({id, onChanged}: {id: number; onChanged: () => void}) {
       const result = await api<{affected:number}>(kind==='CREATE'?'POST':'PUT',url,{...body,requestId:pending.current.requestId})
       if (!result.ok || !result.data) { setErr(result.message || tr('요청을 완료하지 못했습니다.')); return }
       pending.current = null; setConfirm(false); setTitle(''); setDate(''); setTime(''); setScope('THIS')
-      setMessage(kind==='DELETE' ? tr('{0}회 삭제했습니다.', result.data.affected) : kind==='CREATE' ? tr('{0}회 반복 적용했습니다.', result.data.affected) : tr('{0}회 변경했습니다.', result.data.affected))
+      if (kind==='DELETE' && onNotice) onNotice(tr('{0}회 삭제했습니다.', result.data.affected))
+      else setMessage(kind==='DELETE' ? tr('{0}회 삭제했습니다.', result.data.affected) : kind==='CREATE' ? tr('{0}회 반복 적용했습니다.', result.data.affected) : tr('{0}회 변경했습니다.', result.data.affected))
       if (kind==='DELETE') { setDeleted(true); setView(null) } else refresh()
       onChanged()
     } finally { sending.current=false; setBusy(false) }

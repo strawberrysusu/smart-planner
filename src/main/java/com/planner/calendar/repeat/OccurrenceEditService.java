@@ -5,7 +5,9 @@ import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,6 +87,8 @@ class OccurrenceEditService {
                 r.endTime(), r.title(), r.remindMinutes(), r.privateToMe(), r.revision(), r.requestId(), r.memo(),
                 r.memoShared(), r.address(), r.meetingUrl(), r.eventColor(), r.preventDuplicate(),
                 label == null ? null : RepeatService.digest(label.labelId(), label.customName(), label.customColor()));
+        if (r.teamIds() != null) fingerprint = RepeatService.digest(fingerprint, "teams", r.teamIds().toString());
+        if (r.important() != null) fingerprint = RepeatService.digest(fingerprint, "important", r.important());
         return r.allDay() == null ? fingerprint : RepeatService.digest(fingerprint, r.allDay());
     }
 
@@ -129,10 +133,15 @@ class OccurrenceEditService {
         String memo = changed(pivot.getMemo(), details.memo());
         var patch = new Schedule.Details(memo, memoSharing(row, pivot, memo, details.memoShared()),
                 changed(pivot.getAddress(), details.address()), changed(pivot.getMeetingUrl(), details.meetingUrl()),
-                changed(pivot.getEventColor(), details.eventColor()));
+                changed(pivot.getEventColor(), details.eventColor()),
+                Objects.equals(pivot.isImportant(), details.important()) ? null : details.important());
+        // 회차마다 고른 팀이 다를 수 있으므로 이번에 바꾼 때만 덮어쓴다
+        boolean sameShare = pivot.isPrivateToMe() == input.privateToMe() && (input.privateToMe() || input.teamIds() == null
+                || Set.copyOf(pivot.getTeamIds()).equals(new HashSet<>(input.teamIds())));
         return new ScheduleInput(day, endDay, start, end, choose(row.getTitle(), pivot.getTitle(), input.title()),
                 choose(row.getRemindMinutes(), pivot.getRemindMinutes(), input.remindMinutes()),
-                choose(row.isPrivateToMe(), pivot.isPrivateToMe(), input.privateToMe()), patch, null, allDay);
+                sameShare ? row.isPrivateToMe() : input.privateToMe(), patch, null, allDay,
+                sameShare ? row.getTeamIds() : input.teamIds());
     }
 
     private static Boolean memoSharing(Schedule row, Schedule pivot, String replacement, Boolean requested) {

@@ -186,6 +186,17 @@ class RepeatOccurrenceApiTests {
                 "scope", scope, "schedule", schedule));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"THIS", "FOLLOWING", "ALL"})
+    void zeroLabelClearsOnlyTheChosenOccurrences(String scope) throws Exception {
+        Long middle = daily().get(1).getId();
+        var command = edit(middle, scope, Map.of());
+        command.put("occurrenceLabel", Map.of("labelId", 0));
+        call(put(EDIT, middle), command, 200);
+        assertThat(rows()).extracting(row -> row.getOccurrenceLabel() == null).containsExactly(
+                scope.equals("ALL"), true, !scope.equals("THIS"));
+    }
+
     private MockHttpSession teammate() throws Exception {
         var peer = TestAccounts.surveyed(mvc, key() + "@example.test", "팀원", "STUDENT", "SOLO");
         var team = call(post("/api/teams"), Map.of("name", "repeat-team"), 201);

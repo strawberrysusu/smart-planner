@@ -19,10 +19,11 @@ export async function restoreSchedule(id: number, revision: number) {
   return api<null>('POST', path + '&keepBoth=true')
 }
 
-export function offerTrashUndo(id: number, revision: number, onChanged: () => void, deleted?: { date: string; title: string }) {
+export function offerTrashUndo(id: number, revision: number, onChanged: () => void, deleted?: { title: string }) {
   offerUndoToast({
-    message: deleted ? tr('{0} · {1} 삭제', deleted.date, deleted.title) : tr('일정을 휴지통으로 옮겼어요.'),
+    message: deleted ? tr('{0} 삭제됨', deleted.title) : tr('일정을 휴지통으로 옮겼어요.'),
     ariaLabel: tr('일정 삭제 실행취소'),
+    slotId: 'planner-undo-slot',
     onUndo: () => restoreSchedule(id, revision),
     doneMessage: tr('원래 일정으로 복원했어요.'),
     onChanged,

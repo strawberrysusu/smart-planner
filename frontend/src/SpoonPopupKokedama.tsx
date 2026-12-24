@@ -42,7 +42,7 @@ export default function SpoonPopupKokedama({ status, onChange, health, onOpen, o
     else setError(result.message)
   }
 
-  const button = 'flex min-w-0 flex-col items-center justify-center gap-1 min-h-16 rounded-2xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-2 py-2.5 hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-md text-light-on-surface dark:text-dark-on-surface text-center leading-tight transition-colors'
+  const button = 'flex min-w-0 flex-col items-center justify-center gap-1 min-h-16 rounded-2xl border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container px-1 py-2.5 whitespace-nowrap hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-label text-label-md text-light-on-surface dark:text-dark-on-surface text-center leading-tight transition-colors'
   return (
     <div className="spoon-popup-kokedama flex flex-col items-center gap-2 p-3 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant/70 dark:border-dark-outline-variant/70">
       {status?.growth && <SpoonStatusBar key={status.growth.target} status={status} onChange={onChange} />}

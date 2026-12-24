@@ -1,7 +1,7 @@
 import { balanceStyle, dailyHealth, healthLabel } from '../../kokedamaHealth';
 import { TargetPicture } from './GrowthPictures';
 import { DropPicture } from './DropPicture';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { VIEW_LABELS } from '../data/calendarViews';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type MemberConfig, type MemberId, type ViewMode } from '../types/calendar';
@@ -11,6 +11,7 @@ import { MobileMonthPicker } from './MobileMonthPicker';
 import { MonthNavigation } from './MonthNavigation';
 import { PentaskHomeButton } from './PentaskLogo';
 import { tr } from '../../i18n';
+import { useOverlayBack, type OverlayHistory } from '../../useOverlayBack';
 
 interface TopBarProps {
   activeSection: AppSection;
@@ -22,11 +23,12 @@ interface TopBarProps {
   onViewModeChange: (mode: ViewMode) => void;
   onDayCountChange?: (count: number) => void;
   mobileDrawerOpen: boolean;
-  mobileCalendar?: { showHolidays: boolean; tools?: React.ReactNode };
+  mobileCalendar?: { showHolidays: boolean; tools?: React.ReactNode; overlay?: OverlayHistory };
   featurePanelOpen?: boolean;
   menuButton: React.Ref<HTMLButtonElement>;
   onToggleMenu: () => void;
   menuLabel: string;
+  menuAlert?: number;
   menuExpanded: boolean;
   menuControls: string;
   onOpenSearch: () => void;
@@ -65,6 +67,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   menuButton,
   onToggleMenu,
   menuLabel,
+  menuAlert = 0,
   menuExpanded,
   menuControls,
   onOpenSearch,
@@ -96,6 +99,12 @@ export const TopBar: React.FC<TopBarProps> = ({
   const spoonMenuRef = useRef<HTMLDivElement | null>(null);
   const mobileSpoonMenuRef = useRef<HTMLDivElement | null>(null);
 
+  const spoonBack = useOverlayBack(mobileCalendar?.overlay, () => setSpoonMenuOpen(false));
+  const closeSpoonMenu = () => {
+    if (spoonMenuOpen) spoonBack.close();
+  };
+  const dismissSpoonMenu = useEffectEvent(closeSpoonMenu);
+
   const closeViewMenu = () => {
     setViewMenuOpen(false);
     setDayMenuOpen(false);
@@ -111,13 +120,13 @@ export const TopBar: React.FC<TopBarProps> = ({
       }
       const target = e.target as Node;
       if (spoonMenuOpen && !spoonMenuRef.current?.contains(target) && !mobileSpoonMenuRef.current?.contains(target)) {
-        setSpoonMenuOpen(false);
+        dismissSpoonMenu();
       }
     };
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         closeViewMenu();
-        setSpoonMenuOpen(false);
+        dismissSpoonMenu();
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -170,7 +179,11 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={() => {
             setViewMenuOpen(false);
-            setSpoonMenuOpen((prev) => !prev);
+            if (spoonMenuOpen) closeSpoonMenu();
+            else {
+              setSpoonMenuOpen(true);
+              spoonBack.opened();
+            }
           }}
           aria-haspopup="dialog"
           aria-expanded={spoonMenuOpen}
@@ -211,7 +224,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               </div>
               {track}
             </div>
-            {spoonPopupSlot?.(() => setSpoonMenuOpen(false))}
+            {spoonPopupSlot?.(closeSpoonMenu)}
           </>
         )}
       </div>
@@ -257,7 +270,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           <button
             type="button"
             onClick={() => {
-              setSpoonMenuOpen(false);
+              closeSpoonMenu();
               if (viewMenuOpen) closeViewMenu();
               else {
                 setViewMenuOpen(true);
@@ -505,7 +518,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               calendar_month
             </span>
-            <span className="hidden xl:inline">{tr('캘린더')}</span>
+            <span className="nav-name hidden xl:inline">{tr('캘린더')}</span>
           </button>
 
           <button
@@ -523,7 +536,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
               task_alt
             </span>
-            <span className="hidden xl:inline">{tr('할 일')}</span>
+            <span className="nav-name hidden xl:inline">{tr('할 일')}</span>
           </button>
         </div>
       </div>
@@ -531,21 +544,22 @@ export const TopBar: React.FC<TopBarProps> = ({
   }
 
   return (
-    <header inert={mobileDrawerOpen || featurePanelOpen} className="max-md:flex-wrap max-md:justify-end max-md:px-2 max-md:gap-1 max-md:min-h-14 max-[26rem]:px-1 max-[26rem]:gap-0 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md md:max-[56rem]:gap-1 md:max-[56rem]:px-2 sticky top-0 z-30 shrink-0">
+    <header inert={mobileDrawerOpen || featurePanelOpen} className="planner-topbar max-md:flex-wrap max-md:justify-end max-md:px-2 max-md:gap-1 max-md:min-h-14 max-[26rem]:px-1 max-[26rem]:gap-0 md:h-16 px-3 md:px-gutter-md border-b border-light-outline-variant/50 md:border-light-outline-variant dark:border-dark-outline-variant bg-light-surface dark:bg-dark-surface flex items-center justify-between gap-2 md:gap-gutter-md md:max-[56rem]:gap-1 md:max-[56rem]:px-2 sticky top-0 z-30 shrink-0">
       <div className="flex items-center gap-2 max-[56rem]:gap-0 lg:gap-gutter-md shrink-0 max-md:mr-auto">
         <button
           type="button"
           ref={menuButton}
           onClick={onToggleMenu}
-          aria-label={menuLabel}
+          aria-label={menuAlert > 0 ? menuLabel + ', ' + tr('알림, 안 읽은 알림 {0}개', menuAlert) : menuLabel}
           title={menuLabel}
           aria-expanded={menuExpanded}
           aria-controls={menuControls}
-          className="inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
+          className="relative inline-flex items-center justify-center w-9 h-9 rounded-full text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-state-change shrink-0"
         >
           <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
             menu
           </span>
+          {menuAlert > 0 && <span className="bell-badge" aria-hidden="true">{menuAlert > 99 ? '99+' : menuAlert}</span>}
         </button>
 
         <div className="flex items-center gap-1.5 md:gap-gutter-sm lg:pr-gutter-sm min-w-0 md:shrink-0">
@@ -555,7 +569,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 
         {activeSection === 'calendar' && mobileCalendar ? (
           <MobileMonthPicker selectedDate={selectedDate} showHolidays={mobileCalendar.showHolidays}
-            viewMode={viewMode} onJumpDate={onJumpDate} onToday={onToday} />
+            viewMode={viewMode} onJumpDate={onJumpDate} onToday={onToday} overlay={mobileCalendar.overlay} />
         ) : activeSection === 'calendar' ? (
           <MonthNavigation
             selectedDate={selectedDate}
@@ -567,7 +581,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             nextLabel={nextLabel}
             onOpen={() => {
               setViewMenuOpen(false);
-              setSpoonMenuOpen(false);
+              closeSpoonMenu();
             }}
           />
         ) : (
@@ -583,6 +597,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       <div ref={mobileSpoonMenuRef} className="md:hidden relative">
+        {spoonMenuOpen && <div aria-hidden="true" className="fixed inset-0 z-40" onClick={closeSpoonMenu} />}
         {renderWeeklyBalance()}
       </div>
 

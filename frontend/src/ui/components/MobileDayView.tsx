@@ -7,10 +7,10 @@ import type { DayLabel } from '../../types';
 import { customLabelsByDate } from '../data/serverEvents';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import { CustomDayBadge } from './CustomDayBadge';
-import { suggestedWalk } from '../utils/suggestedWalk';
+import { suggestedWalk, walkInDaytime } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
-import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, getEventColorClasses, getSpoonMeterTone, formatSpoonCount, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
+import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, formatTime12h, getEventColorClasses, getSpoonMeterTone, formatSpoonCount, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
 import { lunarDateFor } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
@@ -52,6 +52,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const { preferences } = useSettingsPreferences();
   const saturdayBlue = preferences.saturdayBlue;
   const showLunar = preferences.lunarCalendar;
+  const largestText = preferences.textSize === 'xlarge';
   const quickMenu = useEventQuickMenu(onOpenEventMenu);
   const { date: today, minuteOfDay, timeZone } = useCalendarClock();
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -70,7 +71,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const walk = suggestedWalk(selectedDate, timeZone);
   const walkStart = timeToMinutes(walk.startTime);
   const walkEnd = timeToMinutes(walk.endTime);
-  const showSuggestedWalk = !walkAdded && visibleLayers.recovery &&
+  const walkTime = `${formatTime12h(walk.startTime)} – ${formatTime12h(walk.endTime)}`;
+  const showSuggestedWalk = !walkAdded && visibleLayers.recovery && walkInDaytime(walk) &&
     (selectedDate > today || (selectedDate === today && minuteOfDay < walkStart)) &&
     !dayEvents.some(({ slice }) => slice.startMinute < walkEnd && slice.endMinute > walkStart);
   const isToday = selectedDate === today;
@@ -138,7 +140,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   onClick={() => onSelectEvent(ev, selectedDate)}
                   className={`px-2 py-0.5 rounded-sm font-label text-[12px] truncate ${colorClasses.chip}`}
                 >
-                  {ev.title}
+                  {ev.important && '★ '}{ev.title}
                 </button>
               );
             })}
@@ -147,7 +149,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
       )}
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto pb-2">
-        <div className="grid grid-cols-[64px_1fr] md:grid-cols-[72px_1fr] relative min-h-[1440px]">
+        <div className="grid grid-cols-[4.5rem_1fr] relative min-h-[1440px]">
           <div className="border-r border-light-outline-variant/40 dark:border-dark-outline-variant/50 bg-light-surface dark:bg-dark-surface">
             {hours.map((hr, i) => (
               <div
@@ -194,7 +196,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
               const topPx = (startMins / 60) * HOUR_HEIGHT;
               const heightPx = Math.min((limit - startMins) / 60 * HOUR_HEIGHT, Math.max(22, ((endMins - startMins) / 60) * HOUR_HEIGHT - 2));
               const isMicro = rawDurationMins <= 35;
-              const isCompact = !isMicro && heightPx < 54;
+              // 가장 큰 글자에서는 한 시간 칸에 두 줄이 들어가지 않는다.
+              const isCompact = !isMicro && heightPx < (largestText ? 80 : 54);
               const isSelected = ev.id === selectedEventId;
               const menu = quickMenu(ev);
 
@@ -233,8 +236,8 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                 >
                   {columns > 1 ? (
                     <>
-                      <span className="sticky top-0 text-[0.75rem] font-medium leading-tight truncate">{ev.title}</span>
-                      {heightPx >= 50 && <span className="font-mono text-[0.75rem] font-medium truncate">{formatSliceTime(slice)}</span>}
+                      <span className="sticky top-0 text-[0.75rem] font-medium leading-tight truncate">{ev.important && '★ '}{ev.title}</span>
+                      {heightPx >= (largestText ? 72 : 50) && <span className="font-mono text-[0.75rem] font-medium truncate">{formatSliceTime(slice)}</span>}
                     </>
                   ) : isMicro ? (
                     <>
@@ -242,7 +245,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="material-symbols-outlined text-[14px] shrink-0 opacity-85" aria-hidden="true">
                           {ev.icon}
                         </span>
-                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.important && '★ '}{ev.title}</span>
                       </div>
                       <span className="font-mono text-[0.75rem] font-medium leading-[1.2] tabular-nums shrink-0 opacity-90 whitespace-nowrap">
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
@@ -254,16 +257,16 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                         <span className="material-symbols-outlined text-[15px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>
-                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium truncate">{ev.important && '★ '}{ev.title}</span>
                       </div>
-                      <span className="font-mono text-mono-sm font-medium leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap">
+                      <span className={`${largestText ? 'max-md:hidden ' : ''}font-mono text-mono-sm font-medium leading-[1.2] tabular-nums shrink-0 opacity-95 whitespace-nowrap`}>
                         {minuteClock(slice.startMinute)} · {formatSignedSpoons(dailySpoons)}
                       </span>
                     </>
                   ) : (
                     <>
                       <div className="sticky top-1 flex items-center justify-between gap-2 min-w-0">
-                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium break-keep truncate">{ev.title}</span>
+                        <span className="font-title text-[0.75rem] leading-[1.3] font-medium break-keep truncate">{ev.important && '★ '}{ev.title}</span>
                         <span className="material-symbols-outlined text-[16px] shrink-0 opacity-90" aria-hidden="true">
                           {ev.icon}
                         </span>
@@ -285,7 +288,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             {showSuggestedWalk && (
               <button
                 type="button"
-                title={timeZone !== 'Asia/Seoul' ? `${walk.startTime} ~ ${walk.endTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 점)', formatMonthDay(selectedDate))}
+                title={timeZone !== 'Asia/Seoul' ? `${walkTime} · ${tr('20분 리프레시 산책')}` : tr('추천: 20분 산책 · {0} 오후 3:30 – 오후 3:50 (-1.5 점)', formatMonthDay(selectedDate))}
                 onClick={(e) => {
                   e.stopPropagation();
                   onAcceptSuggestedWalk();
@@ -306,7 +309,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
                   </span>
                 </div>
                 <span className="font-mono text-[0.75rem] font-medium leading-[1.2] tabular-nums shrink-0 whitespace-nowrap">
-                  {tr('오후 3:30 · -1.5 점')}
+                  {timeZone === 'Asia/Seoul' ? tr('오후 3:30 · -1.5 점') : `${formatTime12h(walk.startTime)} · ${tr('{0} 점', '-1.5')}`}
                 </span>
               </button>
             )}

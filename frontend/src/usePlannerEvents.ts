@@ -4,7 +4,7 @@ import { calendarLabels, dayLabelChange, OTHER_ID, type DayCustomization } from 
 import { memoNotice, readSeries, selectedLabel, type OccurrenceScope, type SeriesView } from './review/seriesActions'
 import { offerTrashUndo } from './review/trashUndo'
 import type { MonthData, Schedule } from './types'
-import { displayEventInZone, storedEvent } from './ui/utils/calendarTimeZone'
+import { convertSlot, displayEventInZone, storageZone, storedEvent } from './ui/utils/calendarTimeZone'
 import { eventSliceOnDay, formatTime12h } from './ui/utils/calendarUtils'
 import { restAfter } from './ui/utils/restBuffer'
 import { labelOn, makeEvent } from './ui/data/serverEvents'
@@ -28,6 +28,8 @@ type Dialogs = {
 type Options = {
   me: User
   scope: CalendarScope
+  teamId?: number
+  reloadTeam?: () => void
   selectedDate: string
   isDesktop: boolean
   timeZone: TimeZoneId
@@ -47,12 +49,13 @@ type Options = {
   openPanel: (panel: 'event' | 'inspector') => void
   closePanel: (panel: 'inspector') => void
   showSavedEvent: (date: string, mobile: boolean) => void
+  revealEvent: (event: Pick<CalendarEvent, 'layer' | 'calendarId'>) => void
 }
 
 export function usePlannerEvents({
-  me, scope, selectedDate, isDesktop, timeZone, personal, events, choices, dayLabelId,
+  me, scope, teamId, reloadTeam, selectedDate, isDesktop, timeZone, personal, events, choices, dayLabelId,
   hasWalk, walkDate, dialogs, rememberLabel, showToast, reloadAfterChange, setLoadError,
-  setSelectedEventId, setDesktopPanelOpen, openPanel, closePanel, showSavedEvent,
+  setSelectedEventId, setDesktopPanelOpen, openPanel, closePanel, showSavedEvent, revealEvent,
 }: Options) {
   const {
     editingSeries, editingRevision, duplicateFrom, beginCreateEvent, beginEditEvent, askScope,
@@ -74,9 +77,15 @@ export function usePlannerEvents({
   }
 
   const openCreateModal = (dateIso = selectedDate, hour = 10, defaultTitle = '', copy?: CalendarEvent) => {
+    // 달력의 날짜와 시각은 선택한 시간대 기준이고 입력 창은 서울 기준이다.
+    const slot = copy ? { date: dateIso, hour } : convertSlot(dateIso, hour, timeZone, storageZone)
+    if (!slot) {
+      showToast(tr('시간대 전환으로 이 시각을 정할 수 없어요. 서울 기준으로 직접 입력해 주세요.'))
+      return
+    }
     createAttempt.current = null
     opening.current++
-    beginCreateEvent(dateIso, hour, defaultTitle, copy)
+    beginCreateEvent(slot.date, slot.hour, defaultTitle, copy)
     setSelectedEventId(null)
     openPanel('event')
   }
@@ -106,6 +115,12 @@ export function usePlannerEvents({
     )
     openPanel('event')
   }
+
+  // 라벨을 고를 수 없는 빠른 추가도 날짜 라벨이 꺼져 있으면 보이지 않으므로 다시 켠다.
+  const revealQuickAdd = (saved: Schedule) => revealEvent(makeEvent(
+    saved, labelOn(choices.labels, choices.dayLabels, saved.date), String(me.id), {}, `s-${saved.id}`,
+    choices.normalizeLabelId, choices.labels,
+  ))
 
   async function writeDayLabel(date: string, id: number | null, other?: DayCustomization) {
     const current = personal?.dayLabels.find(d => d.date === date)
@@ -146,9 +161,10 @@ export function usePlannerEvents({
     const payload = {
       date: data.date, endDate: data.endDate ?? data.date,
       startTime: data.startTime, endTime: data.endTime || null, allDay: Boolean(data.isAllDay),
-      title: data.title, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
+      title: data.title, important: data.important, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
       memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
       meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
+      ...(data.teamIds && { teamIds: data.teamIds }),
       ...(!series && !repeat && { occurrenceLabel }),
     }
     if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat: rule })
@@ -171,6 +187,8 @@ export function usePlannerEvents({
         return result.message
       }
       if (result.code === 'SCHEDULE_CHANGED' || result.status === 409) await reloadAfterChange()
+      // 창을 연 사이에 팀에서 빠졌으면 고를 수 있는 팀을 새로 보여 준다.
+      if (result.status === 400 && data.teamIds) reloadTeam?.()
       // 실제 거절 까닭을 일정 창 안에 남겨 입력을 보존한 채 다시 시도할 수 있게 한다.
       return result.message || tr('요청을 완료하지 못했습니다.')
     }
@@ -181,13 +199,17 @@ export function usePlannerEvents({
     const displayed = displayEventInZone({ ...data, id: existingId ?? String(saved.id) }, timeZone)
     const savedDate = existingId && eventSliceOnDay(displayed, selectedDate) ? selectedDate : displayed.date
     showSavedEvent(savedDate, !isDesktop)
-    setSelectedEventId(scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`)
+    revealEvent(data)
+    const elsewhere = scope === 'team' && Boolean(data.teamIds && teamId && !data.teamIds.includes(teamId))
+    setSelectedEventId(elsewhere ? null : scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`)
     if (isDesktop) setDesktopPanelOpen(true)
     if (series) {
       showToast(tr('{0}회 변경했습니다.', range === 'ALL' ? series.count : range === 'FOLLOWING' ? series.following : 1))
     } else if (scope === 'team') {
       showToast(
-        existingId ? tr('일정을 저장했어요. 팀 달력에도 반영돼요.') : tr('팀 달력에 함께 보이도록 내 일정으로 추가했어요.')
+        data.privateToMe ? tr('나만 보기로 저장했어요. 팀 달력에는 보이지 않아요.')
+          : elsewhere ? tr('일정을 저장했어요. 지금 보는 팀이 아니라 고른 팀의 달력에 보여요.')
+          : existingId ? tr('일정을 저장했어요. 팀 달력에도 반영돼요.') : tr('팀 달력에 함께 보이도록 내 일정으로 추가했어요.')
       )
     } else {
       showToast(repeat ? tr('반복 일정을 추가했어요.') : existingId ? tr('일정을 저장했어요.') : duplicateFrom ? tr('일정 복사본을 저장했어요.') : tr('일정을 추가했어요.'))
@@ -261,7 +283,7 @@ export function usePlannerEvents({
   }
 
   async function quickAddRecovery() {
-    if (addingWalk.current || hasWalk) return
+    if (scope !== 'personal' || addingWalk.current || hasWalk) return
     addingWalk.current = true
     const body = {
       date: walkDate,
@@ -275,7 +297,8 @@ export function usePlannerEvents({
     quickRecoveryAttempt.current = pendingRequest(quickRecoveryAttempt.current, body)
     const result = await api<Schedule>('POST', '/api/schedules', {
       ...body,
-      requestId: quickRecoveryAttempt.current.requestId,
+      requestId: `walk-${quickRecoveryAttempt.current.requestId}`,
+      preventDuplicate: true,
     })
     addingWalk.current = false
     if (!result.ok) {
@@ -283,6 +306,7 @@ export function usePlannerEvents({
       return
     }
     quickRecoveryAttempt.current = null
+    if (result.data) revealQuickAdd(result.data)
     showToast(timeZone === 'Asia/Seoul' ? tr('오후 3:30에 20분 리프레시 산책을 넣었어요.') : tr('일정을 추가했어요.'))
     await reloadAfterChange()
   }
@@ -298,7 +322,12 @@ export function usePlannerEvents({
       showToast(tr('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.'))
       return
     }
-    const buffer = { ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: Boolean(before.privateToMe) }
+    const own = before.teamIds ?? personal?.schedules.find(s => s.id === myScheduleIdFromEvent(before.id))?.teamIds
+    const shown = own ?? (scope === 'team' && teamId ? [teamId] : undefined)
+    const buffer = {
+      ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: Boolean(before.privateToMe),
+      ...(!before.privateToMe && shown?.length && { teamIds: shown }),
+    }
     restBufferAttempt.current = pendingRequest(restBufferAttempt.current, buffer)
     const result = await api<Schedule>('POST', '/api/schedules/range', {
       ...buffer,
@@ -309,6 +338,7 @@ export function usePlannerEvents({
       return
     }
     restBufferAttempt.current = null
+    if (result.data) revealQuickAdd(result.data)
     showToast(tr('{0} {1}에 15분 휴식 버퍼를 넣었어요.', rest.date, formatTime12h(rest.startTime)))
     await reloadAfterChange()
   }
