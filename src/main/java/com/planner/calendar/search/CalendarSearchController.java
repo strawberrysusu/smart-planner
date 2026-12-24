@@ -26,7 +26,7 @@ public class CalendarSearchController {
     public ResponseEntity<?> search(HttpServletRequest request,
             @RequestParam(defaultValue = "personal") String scope, @RequestParam(defaultValue = "") String q,
             @RequestParam(required = false) String from, @RequestParam(required = false) String to,
-            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(required = false) Long teamId, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         if (!scope.equals("personal") && !scope.equals("team")) return invalid("검색할 캘린더가 올바르지 않습니다.");
         if (page < 0 || page > CalendarSearchService.MAX_PAGE || size < 1 || size > 50)
             return invalid("페이지는 0~10000, 페이지 크기는 1~50 사이여야 합니다.");
@@ -45,7 +45,7 @@ public class CalendarSearchController {
             if (last == null || last.isAfter(end)) last = end;
             term = "";
         }
-        return ResponseEntity.ok(service.search(LoginSession.getUserId(request), scope.equals("team"), term, first, last, page, size));
+        return ResponseEntity.ok(service.search(LoginSession.getUserId(request), scope.equals("team"), teamId, term, first, last, page, size));
     }
 
     private static ResponseEntity<MessageResponse> invalid(String message) {

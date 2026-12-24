@@ -81,7 +81,7 @@ test('팀 전환 뒤 새 모임 조회가 실패해도 이전 팀 모임은 보�
   const root = createRoot(win.document.body.appendChild(win.document.createElement('div')) as unknown as Element)
   let teamId = 1
   globalThis.fetch = async path => {
-    if (path === '/api/teams/me') return Response.json({ team: { id: teamId } })
+    if (String(path).startsWith('/api/teams/me')) return Response.json({ team: { id: teamId } })
     if (String(path).includes('/collab/meetings')) return teamId === 1
       ? Response.json([{ id: 42 }]) : new Response(null, { status: 503 })
     return Response.json({ month: '2026-12', schedules: [], labels: [], dayLabels: [] })
@@ -89,7 +89,7 @@ test('팀 전환 뒤 새 모임 조회가 실패해도 이전 팀 모임은 보�
   function Calendar() {
     const { personal } = useCalendarData({
       scope: 'personal', month: '2026-12', gridDates: null, timeZone: 'Asia/Seoul',
-      teamReloadKey: teamId, reloadTeam: noop, onlineRetryKey: 0, showToast: noop,
+      userId: 1, teamReloadKey: teamId, reloadTeam: noop, onlineRetryKey: 0, showToast: noop, onTeamsChanged: noop,
     })
     return String(personal?.meetings?.length ?? 0)
   }

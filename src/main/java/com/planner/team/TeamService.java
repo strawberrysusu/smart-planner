@@ -39,6 +39,8 @@ import com.planner.task.TaskListRepository;
 import com.planner.task.TaskRepository;
 import com.planner.team.TeamResponses.MemberMonth;
 import com.planner.team.TeamResponses.MemberResponse;
+import com.planner.team.TeamResponses.MyTeamResponse;
+import com.planner.team.TeamResponses.TeamBrief;
 import com.planner.team.TeamResponses.TeamDayLabelResponse;
 import com.planner.team.TeamResponses.TeamGoalResponse;
 import com.planner.team.TeamResponses.TeamMonthResponse;
@@ -55,7 +57,9 @@ public class TeamService {
     private static final int CODE_LENGTH = 6;
     static final int MAX_MEMBERS = 12;
 
-    static final String ALREADY_IN_TEAM = "이미 팀에 들어가 있습니다. 지금은 팀 하나에만 들어갈 수 있습니다.";
+    static final String ALREADY_IN_TEAM = "이미 들어가 있는 팀이에요.";
+    static final int MAX_TEAMS = 10;
+    static final String TEAM_LIMIT = "팀은 최대 " + MAX_TEAMS + "개까지 들어갈 수 있어요. 안 쓰는 팀에서 나간 뒤 다시 해 주세요.";
     static final String TEAM_CHANGED = "팀 정보가 바뀌었습니다. 다시 확인해 주세요.";
     static final String TEAM_FULL = "팀 인원이 가득 찼어요. 한 팀은 최대 " + MAX_MEMBERS + "명이에요.";
     static final String OWNER_ONLY = "방장만 할 수 있어요.";
@@ -72,13 +76,15 @@ public class TeamService {
     private final ActivityService activity;
     private final SpoonService spoons;
     private final NotificationRepository notifications;
+    private final TeamShares shares;
     private final SecureRandom random = new SecureRandom();
 
     public TeamService(TeamRepository teamRepository, TeamMemberRepository teamMemberRepository,
             UserRepository userRepository, LabelRepository labelRepository, DayLabelRepository dayLabelRepository,
             ScheduleRepository scheduleRepository, TaskListRepository taskListRepository,
             TaskRepository taskRepository, GoalRepository goalRepository, ActivityService activity, SpoonService spoons,
-            NotificationRepository notifications) {
+            NotificationRepository notifications, TeamShares shares) {
+        this.shares = shares;
         this.notifications = notifications;
         this.spoons = spoons;
         this.teamRepository = teamRepository;
@@ -97,15 +103,12 @@ public class TeamService {
         return code.trim().toUpperCase(Locale.ROOT);
     }
 
-    public boolean isInTeam(Long userId) {
-        return teamMemberRepository.findByUserId(userId).isPresent();
-    }
-
     @Transactional
     public Team create(Long userId, String name) {
-        userRepository.findByIdForUpdate(userId).orElseThrow();
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow();
+        checkTeamLimit(userId);
         Team team = teamRepository.save(new Team(name.trim(), newInviteCode()));
-        teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        addMember(team, user);
         spoons.recordFirst(userId, SpoonService.First.TEAM);
         activity.record(userId, ActivityCategory.TEAM, ActivityAction.CREATED, team.getId(),
                 "팀 '" + team.getName() + "' 만들었어요.");
@@ -115,35 +118,55 @@ public class TeamService {
     // MySQL 기본 격리 수준에서는 잠금을 기다리기 전의 스냅샷으로 인원을 세게 되므로 READ_COMMITTED가 필요하다
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Team join(Long userId, String inviteCode) {
-        userRepository.findByIdForUpdate(userId).orElseThrow();
-        if (teamMemberRepository.findByUserId(userId).isPresent()) {
-            throw new TeamRuleException(HttpStatus.CONFLICT, ALREADY_IN_TEAM);
-        }
+        User user = userRepository.findByIdForUpdate(userId).orElseThrow();
+        // 코드를 찾기 전에 확인한다. 뒤에서 확인하면 더 들어갈 수 없는 사람이 답을 보고 진짜 코드를 가려낼 수 있다
+        checkTeamLimit(userId);
         String code = normalizeCode(inviteCode);
         // 번호만 읽는다. 팀을 먼저 읽어 두면 잠근 뒤에도 바뀌기 전 코드가 보인다
         Long teamId = teamRepository.findIdByInviteCode(code).orElseThrow(TeamService::codeNotFound);
         Team team = teamRepository.findByIdForUpdate(teamId)
                 .filter(found -> found.getInviteCode().equals(code))
                 .orElseThrow(TeamService::codeNotFound);
+        if (teamMemberRepository.findByTeamIdAndUserId(teamId, userId).isPresent()) {
+            throw new TeamRuleException(HttpStatus.CONFLICT, ALREADY_IN_TEAM);
+        }
         if (teamMemberRepository.countByTeamId(teamId) >= MAX_MEMBERS) {
             throw new TeamRuleException(HttpStatus.FORBIDDEN, TEAM_FULL);
         }
-        teamMemberRepository.save(new TeamMember(team.getId(), userId));
+        addMember(team, user);
         spoons.recordFirst(userId, SpoonService.First.TEAM);
         activity.record(userId, ActivityCategory.TEAM, ActivityAction.JOINED, team.getId(),
                 "팀 '" + team.getName() + "'에 들어갔어요.");
         return team;
     }
 
+    private void checkTeamLimit(Long userId) {
+        if (teamMemberRepository.countByUserId(userId) >= MAX_TEAMS) {
+            throw new TeamRuleException(HttpStatus.FORBIDDEN, TEAM_LIMIT);
+        }
+    }
+
+    private void addMember(Team team, User user) {
+        boolean first = !teamMemberRepository.existsByUserId(user.getId());
+        TeamMember member = new TeamMember(team.getId(), user.getId());
+        member.changeGoalsShared(first && user.isGoalsShared());
+        teamMemberRepository.save(member);
+        if (first) {
+            shares.openToFirstTeam(user.getId(), team.getId());
+        }
+    }
+
     private static TeamRuleException codeNotFound() {
         return new TeamRuleException(HttpStatus.NOT_FOUND, "초대 코드를 찾을 수 없습니다.");
     }
 
-    @Transactional
+    // 들어가기와 같이 회원, 팀 순서로 잠근다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public void leave(Long userId, Long teamId) {
+        userRepository.findByIdForUpdate(userId).orElseThrow();
         Optional<Team> team = teamRepository.findByIdForUpdate(teamId);
-        Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
-        if (team.isEmpty() || me.isEmpty() || !me.get().getTeamId().equals(teamId)) {
+        Optional<TeamMember> me = teamMemberRepository.findByTeamIdAndUserId(teamId, userId);
+        if (team.isEmpty() || me.isEmpty()) {
             throw new TeamRuleException(HttpStatus.CONFLICT, TEAM_CHANGED);
         }
         removeWithInviteNotices(me.get());
@@ -156,12 +179,12 @@ public class TeamService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void removeMember(Long userId, Long teamId, Long targetUserId) {
+        userRepository.findByIdForUpdate(targetUserId).orElseThrow(TeamService::teamChanged);
         Team team = lockAsOwner(userId, teamId);
         if (userId.equals(targetUserId)) {
             throw new TeamRuleException(HttpStatus.BAD_REQUEST, "나는 내보낼 수 없어요. 팀에서 나가기를 이용해 주세요.");
         }
-        TeamMember target = teamMemberRepository.findByUserId(targetUserId)
-                .filter(member -> member.getTeamId().equals(teamId))
+        TeamMember target = teamMemberRepository.findByTeamIdAndUserId(teamId, targetUserId)
                 .orElseThrow(TeamService::teamChanged);
         removeWithInviteNotices(target);
         activity.record(targetUserId, ActivityCategory.TEAM, ActivityAction.LEFT, teamId,
@@ -174,6 +197,7 @@ public class TeamService {
             notifications.deleteByUserIdAndScheduleId((Long) notice[0], (Long) notice[1]);
         }
         teamMemberRepository.delete(member);
+        shares.closeTo(member.getUserId(), member.getTeamId());
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -189,8 +213,7 @@ public class TeamService {
     private Team memoTeam(Long userId, Long teamId, boolean writing) {
         Team team = (writing ? teamRepository.findByIdForUpdate(teamId) : teamRepository.findById(teamId))
                 .orElseThrow(TeamService::memoForbidden);
-        teamMemberRepository.findByUserId(userId).filter(member -> member.getTeamId().equals(teamId))
-                .orElseThrow(TeamService::memoForbidden);
+        teamMemberRepository.findByTeamIdAndUserId(teamId, userId).orElseThrow(TeamService::memoForbidden);
         return team;
     }
 
@@ -218,7 +241,7 @@ public class TeamService {
     // 방장은 따로 저장하지 않는다. 남아 있는 사람 중 가장 먼저 들어온 사람이며 화면의 팀원 목록 첫 번째와 같다
     private Team lockAsOwner(Long userId, Long teamId) {
         Team team = teamRepository.findByIdForUpdate(teamId).orElseThrow(TeamService::teamChanged);
-        if (teamMemberRepository.findByUserId(userId).filter(me -> me.getTeamId().equals(teamId)).isEmpty()) {
+        if (teamMemberRepository.findByTeamIdAndUserId(teamId, userId).isEmpty()) {
             throw teamChanged();
         }
         if (!membersOf(teamId).get(0).getId().equals(userId)) {
@@ -231,33 +254,60 @@ public class TeamService {
         return new TeamRuleException(HttpStatus.CONFLICT, TEAM_CHANGED);
     }
 
-    public TeamResponse myTeam(Long userId) {
-        Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
-        if (me.isEmpty()) {
-            return null;
+    // 고른 팀에서 이미 나왔다면 남은 팀 중 가장 먼저 들어간 팀을 보여 준다
+    public MyTeamResponse myTeam(Long userId, Long wantedId) {
+        List<TeamMember> mine = teamMemberRepository.findByUserIdOrderByJoinedAtAscIdAsc(userId);
+        Map<Long, Team> byId = new HashMap<>();
+        for (Team team : teamRepository.findAllById(mine.stream().map(TeamMember::getTeamId).toList())) {
+            byId.put(team.getId(), team);
         }
-        Optional<Team> found = teamRepository.findById(me.get().getTeamId());
-        if (found.isEmpty()) {
-            teamMemberRepository.delete(me.get());
-            return null;
+        Map<Long, Integer> sizes = new HashMap<>();
+        for (TeamMember member : teamMemberRepository.findByTeamIdIn(byId.keySet())) {
+            sizes.merge(member.getTeamId(), 1, Integer::sum);
         }
-        Team team = found.get();
-
+        List<TeamBrief> teams = new ArrayList<>();
+        for (TeamMember member : mine) {
+            Team team = byId.get(member.getTeamId());
+            if (team == null) {
+                teamMemberRepository.delete(member);
+            } else {
+                teams.add(new TeamBrief(team.getId(), team.getName(), sizes.getOrDefault(team.getId(), 0)));
+            }
+        }
+        if (teams.isEmpty()) {
+            return new MyTeamResponse(null, List.of());
+        }
+        Team team = byId.getOrDefault(wantedId, byId.get(teams.get(0).id()));
         List<MemberResponse> members = new ArrayList<>();
         for (User user : membersOf(team.getId())) {
             members.add(new MemberResponse(user.getId(), user.getNickname()));
         }
-        return new TeamResponse(team.getId(), team.getName(), team.getInviteCode(), members);
+        return new MyTeamResponse(new TeamResponse(team.getId(), team.getName(), team.getInviteCode(), members), teams);
+    }
+
+    // 만들기를 다시 보냈을 때 앞서 만든 팀을 돌려주려고 쓴다
+    public Long newestTeamId(Long userId) {
+        List<TeamMember> mine = teamMemberRepository.findByUserIdOrderByJoinedAtAscIdAsc(userId);
+        return mine.isEmpty() ? null : mine.get(mine.size() - 1).getTeamId();
     }
 
     @Transactional(readOnly = true)
-    public TeamMonthResponse teamMonth(Long userId, YearMonth month) {
-        Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
+    public TeamMonthResponse teamMonth(Long userId, Long teamId, YearMonth month) {
+        Optional<TeamMember> me = teamId == null
+                ? teamMemberRepository.findFirstByUserIdOrderByJoinedAtAscIdAsc(userId)
+                : teamMemberRepository.findByTeamIdAndUserId(teamId, userId);
         Optional<Team> team = me.isEmpty() ? Optional.empty() : teamRepository.findById(me.get().getTeamId());
         if (team.isEmpty()) {
             return null;
         }
-        List<User> users = membersOf(team.get().getId());
+        Long shownTeam = team.get().getId();
+        List<User> users = membersOf(shownTeam);
+        Set<Long> goalSharers = new HashSet<>();
+        for (TeamMember member : teamMemberRepository.findByTeamIdOrderByJoinedAtAscIdAsc(shownTeam)) {
+            if (member.isGoalsShared()) {
+                goalSharers.add(member.getUserId());
+            }
+        }
         List<Long> userIds = new ArrayList<>();
         for (User user : users) {
             userIds.add(user.getId());
@@ -276,9 +326,9 @@ public class TeamService {
             usedLabelIds.put(id, new HashSet<>());
         }
         Set<Long> allUsed = new HashSet<>();
-        // 팀 달력에는 공유한 일정만 보여 준다. "나만 보기" 일정은 주인에게도 팀 달력에서는 숨긴다.
+        // 이 팀에 보여 주기로 고른 일정만 담는다. 나만 보기나 다른 팀에만 보이는 일정은 주인에게도 숨긴다.
         List<Schedule> rows = scheduleRepository.findForMonth(userIds, start, end).stream()
-                .filter(schedule -> !schedule.isPrivateToMe())
+                .filter(schedule -> schedule.isSharedWith(shownTeam))
                 .toList();
         List<DayLabel> monthLabels = new ArrayList<>(
                 dayLabelRepository.findByUserIdInAndLabelDateBetween(userIds, start, end));
@@ -322,7 +372,7 @@ public class TeamService {
             }
             List<TeamTaskListResponse> memberLists = new ArrayList<>();
             for (TaskList list : taskListRepository.findByUserIdOrderByIdAsc(id)) {
-                if (!list.isShared()) {
+                if (!list.isSharedWith(shownTeam)) {
                     continue;
                 }
                 memberLists.add(new TeamTaskListResponse(list.getClientKey(), list.getTitle(), list.getColor(),
@@ -331,7 +381,7 @@ public class TeamService {
             sharedTaskLists.put(id, memberLists);
 
             List<TeamGoalResponse> memberGoals = new ArrayList<>();
-            if (user.isGoalsShared()) {
+            if (goalSharers.contains(id)) {
                 for (Goal goal : goalRepository.findByUserIdOrderByIdAsc(id)) {
                     memberGoals.add(new TeamGoalResponse(goal.getId(), goal.getTitle(),
                             goal.getTargetDate() == null ? null : goal.getTargetDate().toString(), goal.isDone()));
@@ -348,12 +398,13 @@ public class TeamService {
         return new TeamMonthResponse(month.toString(), team.get().getId(), team.get().getName(), members);
     }
 
+    // 설정 화면에는 들어가 있는 팀 이름을 모두 보여 준다
     public String teamNameOf(Long userId) {
-        Optional<TeamMember> me = teamMemberRepository.findByUserId(userId);
-        if (me.isEmpty()) {
-            return null;
+        List<String> names = new ArrayList<>();
+        for (TeamMember member : teamMemberRepository.findByUserIdOrderByJoinedAtAscIdAsc(userId)) {
+            teamRepository.findById(member.getTeamId()).map(Team::getName).ifPresent(names::add);
         }
-        return teamRepository.findById(me.get().getTeamId()).map(Team::getName).orElse(null);
+        return names.isEmpty() ? null : String.join(", ", names);
     }
 
     private List<User> membersOf(Long teamId) {

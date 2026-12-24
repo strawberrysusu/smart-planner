@@ -7,7 +7,8 @@ import { activeTasks as activeOnly, archivedTasks, completedOn, countedForProgre
 import { tr } from '../../i18n';
 import { sortTasks, type TaskSort } from '../utils/taskSort';
 import { TaskSortMenu } from './TaskSortMenu';
-import ShareToggle from './ShareToggle';
+import ShareToggle, { ShareWithTeams } from './ShareToggle';
+import type { TeamBrief } from '../../types';
 import { getCurrentUserId } from '../../api';
 import { confirmDialog } from '../confirmDialog';
 import { confirmTaskDelete } from '../confirmTaskDelete';
@@ -27,13 +28,28 @@ interface TasksViewProps {
   onRestoreTask: (task: TaskItem) => void;
   onCreateList?: (title: string, color: TaskList['color']) => void;
   onDeleteList: (listId: string) => void;
-  onToggleListShared?: (listId: string, shared: boolean) => void;
+  onToggleListShared?: (listId: string, shared: boolean, teamIds?: number[], many?: boolean) => void;
+  teams?: TeamBrief[];
   hideDDay: boolean;
   onToggleHideDDay: () => void;
   orders?: Record<string, TaskSort>;
   onChangeOrder: (listId: string, order: TaskSort) => void;
   hideCompleted: boolean;
   onToggleHideCompleted: () => void;
+}
+
+function ListShare({ list, teams = [], compact, onShare }: {
+  list: TaskList;
+  teams?: TeamBrief[];
+  compact?: boolean;
+  onShare: NonNullable<TasksViewProps['onToggleListShared']>;
+}) {
+  if (teams.length > 1) {
+    return <ShareWithTeams compact={compact} teams={teams} teamIds={list.teamIds ?? []}
+      onChange={(teamIds) => onShare(list.id, teamIds.length > 0, teamIds, true)} />;
+  }
+  return <ShareToggle compact={compact} checked={Boolean(list.shared)}
+    onChange={(shared) => onShare(list.id, shared, shared && teams.length === 1 ? [teams[0].id] : undefined)} />;
 }
 
 export const TasksView: React.FC<TasksViewProps> = ({
@@ -52,6 +68,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
   onCreateList,
   onDeleteList,
   onToggleListShared,
+  teams,
   hideDDay,
   onToggleHideDDay,
   orders,
@@ -224,10 +241,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
           <div className="flex flex-wrap items-center gap-2 min-w-0 max-[34rem]:grid max-[34rem]:grid-cols-2 max-[34rem]:w-full max-[34rem]:[&>button]:justify-center max-[34rem]:[&>button]:whitespace-normal max-[34rem]:[&>button]:px-1">
             {selectedList && onToggleListShared && (
-              <ShareToggle
-                checked={Boolean(selectedList.shared)}
-                onChange={(shared) => onToggleListShared(selectedList.id, shared)}
-              />
+              <ListShare list={selectedList} teams={teams} onShare={onToggleListShared} />
             )}
             <button
               type="button"
@@ -486,11 +500,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         {doneCount}/{totalCount} · {listPercent}%
                       </span>
                       {onToggleListShared && (
-                        <ShareToggle
-                          compact
-                          checked={Boolean(list.shared)}
-                          onChange={(shared) => onToggleListShared(list.id, shared)}
-                        />
+                        <ListShare compact list={list} teams={teams} onShare={onToggleListShared} />
                       )}
                       <TaskSortMenu title={list.title} order={order}
                         onChange={next => onChangeOrder(list.id, next)} />

@@ -13,6 +13,9 @@ import org.springframework.transaction.annotation.Transactional;
 import com.planner.common.RuleException;
 import com.planner.goal.GoalResponses.GoalListResponse;
 import com.planner.goal.GoalResponses.GoalResponse;
+import com.planner.team.TeamMember;
+import com.planner.team.TeamMemberRepository;
+import com.planner.team.TeamShares;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
@@ -23,9 +26,14 @@ public class GoalService {
 
     private final GoalRepository goalRepository;
     private final UserRepository userRepository;
+    private final TeamMemberRepository members;
+    private final TeamShares shares;
     private final Clock clock;
 
-    public GoalService(GoalRepository goalRepository, UserRepository userRepository, Clock clock) {
+    public GoalService(GoalRepository goalRepository, UserRepository userRepository, TeamMemberRepository members,
+            TeamShares shares, Clock clock) {
+        this.members = members;
+        this.shares = shares;
         this.goalRepository = goalRepository;
         this.userRepository = userRepository;
         this.clock = clock;
@@ -38,12 +46,22 @@ public class GoalService {
         for (Goal goal : goalRepository.findByUserIdOrderByIdAsc(userId)) {
             goals.add(GoalResponse.from(goal));
         }
-        return new GoalListResponse(goals, Goal.MAX_PER_USER, Goal.TITLE_MAX, user.isGoalsShared());
+        return new GoalListResponse(goals, Goal.MAX_PER_USER, Goal.TITLE_MAX, user.isGoalsShared(),
+                sharedTeamIds(members.findByUserIdOrderByJoinedAtAscIdAsc(userId)));
     }
 
     @Transactional
-    public GoalListResponse changeShared(Long userId, boolean shared) {
-        lockUser(userId).changeGoalsShared(shared);
+    public GoalListResponse changeShared(Long userId, boolean shared, List<Long> teamIds) {
+        User user = lockUser(userId);
+        List<TeamMember> mine = members.findByUserIdOrderByJoinedAtAscIdAsc(userId);
+        TeamShares.Choice choice = shares.choose(userId, shared, teamIds, sharedTeamIds(mine));
+        if (choice == null) {
+            throw new RuleException(HttpStatus.BAD_REQUEST, "공유할 팀을 골라 주세요.");
+        }
+        user.changeGoalsShared(choice.shared());
+        for (TeamMember member : mine) {
+            member.changeGoalsShared(choice.teamIds().contains(member.getTeamId()));
+        }
         return list(userId);
     }
 
@@ -72,6 +90,10 @@ public class GoalService {
     public void delete(Long userId, Long goalId) {
         lockUser(userId);
         goalRepository.delete(findMine(userId, goalId));
+    }
+
+    private static List<Long> sharedTeamIds(List<TeamMember> mine) {
+        return mine.stream().filter(TeamMember::isGoalsShared).map(TeamMember::getTeamId).sorted().toList();
     }
 
     private Goal findMine(Long userId, Long goalId) {

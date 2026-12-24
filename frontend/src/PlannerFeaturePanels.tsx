@@ -9,7 +9,7 @@ import './Snowfall.css'
 import { GoalsPage, InterviewPage, KokedamaPage, RecommendPage, SettingsPage, ShopPage, ShowcasePage, TeamPage } from './plannerLazy'
 import type { KokedamaHealth } from './kokedamaHealth'
 import type { RecoveryMissionOption } from './recoveryMissions'
-import type { SpoonStatus } from './types'
+import type { SpoonStatus, TeamBrief } from './types'
 import type { SidebarOptionsData } from './PlannerSidebar'
 import { LoadingScreen } from './ui/components/LoadingScreen'
 import { SidebarOptions } from './ui/components/SidebarContent'
@@ -32,6 +32,7 @@ type Props = {
   featurePanel: FeaturePanel
   panel: Panel | null
   me: User
+  teams?: TeamBrief[]
   showHolidays: boolean
   dailyCapacity: number
   isMobile: boolean
@@ -57,7 +58,7 @@ type Props = {
 }
 
 export function PlannerFeaturePanels({
-  health, featurePanel, panel, me, showHolidays, dailyCapacity, isMobile, sidebarOptions,
+  health, featurePanel, panel, me, teams, showHolidays, dailyCapacity, isMobile, sidebarOptions,
   onClose, onTeamAddEvent, onBackground, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
   onOpenFeature, onOpenCalendar, onSpoonsChange, spoons, recovery, recommendInitialTab,
 }: Props) {
@@ -90,7 +91,7 @@ export function PlannerFeaturePanels({
                 onAddEvent={onTeamAddEvent}
               />
             )}
-            {featurePanel === 'goals' && <GoalsPage onBack={onClose} />}
+            {featurePanel === 'goals' && <GoalsPage onBack={onClose} teams={teams} />}
             {featurePanel === 'interview' && <InterviewPage onBack={onClose} />}
             {featurePanel === 'shop' && <ShopPage onBack={onOpenCalendar} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenShowcase={() => onOpenFeature('showcase')} onOpenCalendar={onOpenCalendar} onSpoonsChange={onSpoonsChange} spoons={spoons} />}
             {featurePanel === 'showcase' && <ShowcasePage onBack={onOpenCalendar} onOpenKokedama={() => onOpenFeature('kokedama')} onOpenShop={() => onOpenFeature('shop')} onOpenCalendar={onOpenCalendar} spoons={spoons} />}

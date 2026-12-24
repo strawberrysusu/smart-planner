@@ -104,7 +104,7 @@ class AccountDeletionTests {
                 .andExpect(jsonPath("$.scheduledFor").isString());
         assertThat(owner.isInvalid()).isTrue();
         assertThat(users.findById(ownerId).orElseThrow().isDeletionPending()).isTrue();
-        assertThat(teamMembers.findByUserId(ownerId)).isEmpty();
+        assertThat(teamMembers.findFirstByUserIdOrderByJoinedAtAscIdAsc(ownerId)).isEmpty();
         assertThat(teams.existsById(teamId)).isTrue();
         assertThat(teamMembers.countByTeamId(teamId)).isOne();
         // 유예 기간에는 개인 자료가 남아 있지만 로그인과 요청은 막힌다.
@@ -131,7 +131,7 @@ class AccountDeletionTests {
                     Integer.class, ownerId)).as(table).isZero();
         }
         assertThat(teams.existsById(teamId)).isTrue();
-        assertThat(teamMembers.findByUserId(userId(member))).isPresent();
+        assertThat(teamMembers.findFirstByUserIdOrderByJoinedAtAscIdAsc(userId(member))).isPresent();
         assertThat(spoons.status(userId(member)).growth().activity()).isEqualTo(10);
     }
 

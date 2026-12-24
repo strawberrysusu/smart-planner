@@ -1,7 +1,7 @@
 import { lazy, Suspense, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { ComponentType, KeyboardEvent, RefObject } from 'react'
-import type { Schedule } from '../types'
+import type { Schedule, TeamBrief } from '../types'
 import './calendarTools.css'
 import { tr } from '../i18n'
 import { useEscapeOutside } from './useEscapeOutside'
@@ -16,8 +16,9 @@ const panels = {
 const labels = { repeat: '반복 일정', reminders: '추가 알림', team: '팀 약속·부재중', trash: '휴지통', files: '일정 파일' }
 const icons = { repeat: 'repeat', reminders: 'notifications', team: 'group', trash: 'delete', files: 'swap_vert' }
 type Tool = keyof typeof panels
-type PanelProps = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void; noEvents?: boolean }
-export function CalendarTools({ initialId, schedules, onClose, onChanged, restoreTarget, anchorRef }: {
+type PanelProps = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void; noEvents?: boolean; teams?: TeamBrief[]; teamId?: number }
+export function CalendarTools({ initialId, schedules, onClose, onChanged, restoreTarget, anchorRef, teams, teamId }: {
+  teams?: TeamBrief[]; teamId?: number
   initialId: number | null; schedules: Schedule[]; onClose: () => void; onChanged: () => void
   restoreTarget?: (node: HTMLDivElement | null) => void
   anchorRef?: RefObject<HTMLElement | null>
@@ -94,7 +95,7 @@ export function CalendarTools({ initialId, schedules, onClose, onChanged, restor
           {notice && <p role="status" className="tools-status">{notice}</p>}
           <section key={scheduleId} className="tools-body" aria-label={tr(labels[tool])}>
             {tool === 'trash' && restoreTarget && <div ref={restoreTarget} />}
-            <Suspense fallback={<p role="status" className="tools-status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged} onNotice={setNotice} noEvents={noEvents}/></Suspense>
+            <Suspense fallback={<p role="status" className="tools-status">{tr('불러오는 중…')}</p>}><Panel scheduleId={scheduleId} onChanged={onChanged} onNotice={setNotice} noEvents={noEvents} {...(tool === 'team' && { teams, teamId })}/></Suspense>
           </section>
         </div>
         {/* 날짜 입력의 연·월·일 사이에서도 Tab을 사용하므로 마지막 필드를 지난 뒤에만 순환한다. */}

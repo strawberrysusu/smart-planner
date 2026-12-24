@@ -16,6 +16,7 @@ import com.planner.common.RuleException;
 import com.planner.team.TeamMember;
 import com.planner.team.TeamMemberRepository;
 import com.planner.team.TeamRepository;
+import com.planner.team.TeamShares;
 import com.planner.user.User;
 import com.planner.user.UserRepository;
 
@@ -29,12 +30,13 @@ public class AccountDeletionService {
     private final TeamRepository teams;
     private final TeamMemberRepository teamMembers;
     private final AccountDeletionRepository deletions;
+    private final TeamShares shares;
     private final JdbcTemplate db;
     private final Clock clock;
     private final int graceDays;
 
     public AccountDeletionService(UserRepository users, TeamRepository teams, TeamMemberRepository teamMembers,
-            AccountDeletionRepository deletions, JdbcTemplate db, Clock clock,
+            AccountDeletionRepository deletions, TeamShares shares, JdbcTemplate db, Clock clock,
             @Value("${planner.account.deletion-grace-days:" + DEFAULT_GRACE_DAYS + "}") int graceDays) {
         if (graceDays < 0) {
             throw new IllegalArgumentException("planner.account.deletion-grace-days must not be negative");
@@ -43,6 +45,7 @@ public class AccountDeletionService {
         this.teams = teams;
         this.teamMembers = teamMembers;
         this.deletions = deletions;
+        this.shares = shares;
         this.db = db;
         this.clock = clock;
         this.graceDays = graceDays;
@@ -67,7 +70,7 @@ public class AccountDeletionService {
         }
         user.requestDeletion(now, record.getScheduledFor());
         revokeAccessNow(userId);
-        leaveTeam(userId);
+        leaveTeams(userId);
         return new DeletionResult("PENDING_DELETION", record.getRequestedAt(), record.getScheduledFor(), graceDays);
     }
 
@@ -80,22 +83,23 @@ public class AccountDeletionService {
         db.update("delete from creation_receipts where owner_id = ?", userId);
     }
 
-    private void leaveTeam(Long userId) {
-        var found = teamMembers.findByUserId(userId);
-        if (found.isEmpty()) {
-            return;
-        }
-        Long teamId = found.get().getTeamId();
+    // 두 사람이 같은 팀들에서 동시에 나가도 서로 기다리다 멈추지 않게 팀 번호 순서로 잠근다
+    private void leaveTeams(Long userId) {
+        teamMembers.findByUserIdOrderByJoinedAtAscIdAsc(userId).stream().map(TeamMember::getTeamId).sorted()
+                .forEach(teamId -> leaveTeam(userId, teamId));
+    }
+
+    private void leaveTeam(Long userId, Long teamId) {
         var team = teams.findByIdForUpdate(teamId);
         // 잠금을 기다리는 동안 방장이 내보냈을 수 있다
-        var current = teamMembers.findByUserId(userId).filter(row -> row.getTeamId().equals(teamId));
+        var current = teamMembers.findByTeamIdAndUserId(teamId, userId);
         if (current.isEmpty()) {
             return;
         }
         TeamMember member = current.get();
         db.update("delete from meeting_invites where host_id = ? or guest_id = ?", member.getId(), member.getId());
         teamMembers.delete(member);
-        teamMembers.flush();
+        shares.closeTo(userId, teamId);
         if (team.isPresent() && teamMembers.countByTeamId(teamId) == 0) {
             teams.delete(team.get());
         }
@@ -113,7 +117,7 @@ public class AccountDeletionService {
         for (AccountDeletion record : due) {
             long userId = record.getUserId();
             if (users.existsById(userId)) {
-                leaveTeam(userId);
+                leaveTeams(userId);
                 deletePersonalData(userId);
                 db.update("delete from users where id = ?", userId);
             }
@@ -124,7 +128,7 @@ public class AccountDeletionService {
     }
 
     private void deletePersonalData(Long userId) {
-        // 외래 키 때문에 자식 행부터 지운다. leaveTeam 뒤에도 예전 초대가 남을 수 있어 한 번 더 지운다.
+        // 외래 키 때문에 자식 행부터 지운다. leaveTeams 뒤에도 예전 초대가 남을 수 있어 한 번 더 지운다.
         db.update("delete from meeting_invites where schedule_id in (select id from schedules where user_id = ?)", userId);
         db.update("delete from schedule_away_markers where schedule_id in (select id from schedules where user_id = ?)",
                 userId);

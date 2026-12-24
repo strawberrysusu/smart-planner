@@ -20,6 +20,7 @@ import com.planner.auth.LoginSession;
 import com.planner.auth.MessageResponse;
 import com.planner.calendar.DateTexts;
 import com.planner.common.AttemptLimiter;
+import com.planner.common.CreationRequests;
 import com.planner.common.Letters;
 import com.planner.common.TooManyAttempts;
 import com.planner.team.TeamResponses.CreateTeamRequest;
@@ -40,10 +41,12 @@ public class TeamController {
     static final int CODE_TRIES_PER_IP = 50;
 
     private final TeamService teamService;
+    private final CreationRequests creations;
     private final AttemptLimiter codeTriesByUser;
     private final AttemptLimiter codeTriesByIp;
 
-    public TeamController(TeamService teamService, Clock clock) {
+    public TeamController(TeamService teamService, CreationRequests creations, Clock clock) {
+        this.creations = creations;
         this.teamService = teamService;
         this.codeTriesByUser = new AttemptLimiter(clock, CODE_TRIES_PER_USER, Duration.ofMinutes(15));
         this.codeTriesByIp = new AttemptLimiter(clock, CODE_TRIES_PER_IP, Duration.ofMinutes(15));
@@ -77,8 +80,8 @@ public class TeamController {
     }
 
     @GetMapping("/me")
-    public MyTeamResponse myTeam(HttpServletRequest httpRequest) {
-        return new MyTeamResponse(teamService.myTeam(LoginSession.getUserId(httpRequest)));
+    public MyTeamResponse myTeam(@RequestParam(required = false) Long teamId, HttpServletRequest httpRequest) {
+        return teamService.myTeam(LoginSession.getUserId(httpRequest), teamId);
     }
 
     @PostMapping
@@ -88,15 +91,15 @@ public class TeamController {
             return status(HttpStatus.BAD_REQUEST, "팀 이름은 1~20자로 입력해 주세요.");
         }
         Long userId = LoginSession.getUserId(httpRequest);
-        if (teamService.isInTeam(userId)) {
-            return status(HttpStatus.CONFLICT, TeamService.ALREADY_IN_TEAM);
-        }
+        boolean created;
         try {
-            teamService.create(userId, name);
-        } catch (DataIntegrityViolationException e) {
-            return status(HttpStatus.CONFLICT, TeamService.ALREADY_IN_TEAM);
+            // 여러 팀을 만들 수 있으므로 응답을 못 받아 다시 보낸 요청이 팀을 하나 더 만들지 않게 한다
+            created = creations.run(userId, "team", request.requestId(), request, () -> teamService.create(userId, name));
+        } catch (TeamRuleException e) {
+            return status(e.getStatus(), e.getMessage());
         }
-        return ResponseEntity.status(HttpStatus.CREATED).body(new MyTeamResponse(teamService.myTeam(userId)));
+        return ResponseEntity.status(created ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(teamService.myTeam(userId, teamService.newestTeamId(userId)));
     }
 
     @PostMapping("/join")
@@ -117,8 +120,9 @@ public class TeamController {
         if (wait != null) {
             return TooManyAttempts.answer(wait, "초대 코드를 너무 여러 번 틀렸습니다.");
         }
+        Long joinedId;
         try {
-            teamService.join(userId, request.inviteCode());
+            joinedId = teamService.join(userId, request.inviteCode()).getId();
         } catch (TeamRuleException e) {
             if (e.getStatus() != HttpStatus.NOT_FOUND) {
                 undoCodeTry(userKey, ip);
@@ -129,7 +133,7 @@ public class TeamController {
             return status(HttpStatus.CONFLICT, TeamService.ALREADY_IN_TEAM);
         }
         undoCodeTry(userKey, ip);
-        return ResponseEntity.ok(new MyTeamResponse(teamService.myTeam(userId)));
+        return ResponseEntity.ok(teamService.myTeam(userId, joinedId));
     }
 
     private void undoCodeTry(String userKey, String ip) {
@@ -162,7 +166,7 @@ public class TeamController {
         } catch (TeamRuleException e) {
             return status(e.getStatus(), e.getMessage());
         }
-        return ResponseEntity.ok(new MyTeamResponse(teamService.myTeam(userId)));
+        return ResponseEntity.ok(teamService.myTeam(userId, request.teamId()));
     }
 
     @PostMapping("/invite-code")
@@ -177,18 +181,19 @@ public class TeamController {
         } catch (TeamRuleException e) {
             return status(e.getStatus(), e.getMessage());
         }
-        return ResponseEntity.ok(new MyTeamResponse(teamService.myTeam(userId)));
+        return ResponseEntity.ok(teamService.myTeam(userId, request.teamId()));
     }
 
     @GetMapping("/calendar")
-    public ResponseEntity<?> calendar(@RequestParam(required = false) String month, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> calendar(@RequestParam(required = false) String month,
+            @RequestParam(required = false) Long teamId, HttpServletRequest httpRequest) {
         YearMonth yearMonth = DateTexts.parseMonth(month);
         if (yearMonth == null) {
             return status(HttpStatus.BAD_REQUEST, "month 는 2026-12 같은 모양이어야 합니다.");
         }
-        TeamMonthResponse response = teamService.teamMonth(LoginSession.getUserId(httpRequest), yearMonth);
+        TeamMonthResponse response = teamService.teamMonth(LoginSession.getUserId(httpRequest), teamId, yearMonth);
         if (response == null) {
-            return status(HttpStatus.NOT_FOUND, "아직 팀이 없습니다.");
+            return status(HttpStatus.NOT_FOUND, teamId == null ? "아직 팀이 없습니다." : TeamService.TEAM_CHANGED);
         }
         return ResponseEntity.ok(response);
     }

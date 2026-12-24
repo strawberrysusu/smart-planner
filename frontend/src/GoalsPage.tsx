@@ -5,9 +5,9 @@ import { ddayBadgeClass, type DDayTone } from './dday'
 import { dDayKind, dDayText, goalDateText, msUntilNextSeoulMidnight, sortGoals } from './goals'
 import { seoulTodayNow } from './koreaTime'
 import { letterLimit } from './letters'
-import type { Goal, GoalList } from './types'
+import type { Goal, GoalList, TeamBrief } from './types'
 import BackLink from './ui/components/BackLink'
-import ShareToggle from './ui/components/ShareToggle'
+import ShareToggle, { ShareWithTeams } from './ui/components/ShareToggle'
 import { confirmDialog } from './ui/confirmDialog'
 import { tr } from './i18n'
 import './GoalsPage.css'
@@ -16,9 +16,10 @@ const PANEL = 'overflow-hidden rounded-lg border border-light-outline-variant bg
 
 type Props = {
   onBack: () => void
+  teams?: TeamBrief[]
 }
 
-function GoalsPage({ onBack }: Props) {
+function GoalsPage({ onBack, teams = [] }: Props) {
   const [data, setData] = useState<GoalList | null>(null)
   const [loadError, setLoadError] = useState('')
   const [title, setTitle] = useState('')
@@ -166,8 +167,17 @@ function GoalsPage({ onBack }: Props) {
     await change(
       'PUT',
       '/api/goals/share',
-      { shared: next },
+      { shared: next, ...(next && teams.length === 1 && { teamIds: [teams[0].id] }) },
       next ? tr('목표 공유를 켰어요. 팀에 속해 있으면 팀원에게 보여요.') : tr('목표 공유를 껐어요.'),
+    )
+  }
+
+  async function shareWith(teamIds: number[]) {
+    await change(
+      'PUT',
+      '/api/goals/share',
+      { shared: teamIds.length > 0, teamIds },
+      teamIds.length > 0 ? tr('목표를 고른 팀에 보여 줘요.') : tr('목표 공유를 껐어요.'),
     )
   }
 
@@ -238,11 +248,20 @@ function GoalsPage({ onBack }: Props) {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 font-label text-label-sm">
-                  <ShareToggle
-                    checked={data.shared === true}
-                    disabled={busy}
-                    onChange={(next) => { void toggleShared(next) }}
-                  />
+                  {teams.length > 1 ? (
+                    <ShareWithTeams
+                      teams={teams}
+                      teamIds={data.teamIds ?? []}
+                      disabled={busy}
+                      onChange={(teamIds) => { void shareWith(teamIds) }}
+                    />
+                  ) : (
+                    <ShareToggle
+                      checked={data.shared === true}
+                      disabled={busy}
+                      onChange={(next) => { void toggleShared(next) }}
+                    />
+                  )}
                   {total > 0 && (
                     <>
                       <span className="inline-flex items-center gap-1 rounded-full bg-light-tertiary-soft px-2 py-1 text-light-on-tertiary-soft dark:bg-dark-tertiary-soft dark:text-dark-on-tertiary-soft">

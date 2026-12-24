@@ -5,18 +5,27 @@ import java.net.URISyntaxException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import com.planner.label.Label;
+import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import org.springframework.http.HttpStatus;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -81,6 +90,15 @@ public class Schedule {
     private LocalDateTime remindedAt;
 
     private Boolean privateToMe;
+
+    // 이 일정을 보여 줄 팀. 나만 보기면 비어 있다. 팀이 없는 회원의 일정은 나만 보기가 아니어도 비어 있다가 첫 팀에 들어갈 때 채워진다.
+    @ElementCollection(fetch = FetchType.EAGER)
+    @BatchSize(size = 500)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    @CollectionTable(name = "schedule_teams", joinColumns = @JoinColumn(name = "schedule_id"),
+            indexes = @Index(name = "idx_schedule_teams_team", columnList = "team_id"))
+    @Column(name = "team_id", nullable = false)
+    private Set<Long> teamIds = new HashSet<>();
 
     @Column(length = 2000)
     private String memo;
@@ -310,6 +328,19 @@ public class Schedule {
 
     public boolean isPrivateToMe() {
         return Boolean.TRUE.equals(privateToMe);
+    }
+
+    public List<Long> getTeamIds() {
+        return teamIds.stream().sorted().toList();
+    }
+
+    public boolean isSharedWith(Long teamId) {
+        return !isPrivateToMe() && teamIds.contains(teamId);
+    }
+
+    public void shareWith(Set<Long> chosen) {
+        teamIds.retainAll(chosen);
+        teamIds.addAll(chosen);
     }
 
     public long getRevision() {

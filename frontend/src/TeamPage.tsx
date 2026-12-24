@@ -3,7 +3,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
 import { monthKey, todayKey } from './dates'
 import { letterLimit } from './letters'
-import type { Member, MemberMonth, Team, TeamMonth } from './types'
+import { myTeamPath, rememberedTeam, rememberTeam, teamsIn } from './teamChoice'
+import { pendingRequest, type PendingRequest } from './requestIds'
+import type { Member, MemberMonth, MyTeam, Team, TeamBrief, TeamMonth } from './types'
+import { TeamMenu } from './ui/components/TeamMenu'
 import { MonthView } from './ui/components/MonthView'
 import { memberFromUser, noLabelCategory } from './ui/data/calendarConfig'
 import { labelOn, teamCategories, teamCategoryId, teamEvents } from './ui/data/serverEvents'
@@ -25,7 +28,19 @@ import {
 } from './ui/utils/calendarUtils'
 import { tr } from './i18n'
 
-function SharingNotice() {
+function SharingNotice({ many = false }: { many?: boolean }) {
+  if (many) {
+    return (
+      <>
+        <p className="m-0">{tr('팀원은 내 날짜 라벨과 이 팀에 보여 주기로 고른 일정을 볼 수 있어요. 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 일정 메모는 공유를 켠 경우에만 보여요.')}</p>
+        <p className="m-0">{tr('할 일 목록과 목표도 보여 줄 팀을 따로 골라요. 할 일 메모와 보관한 할 일은 공유되지 않아요.')}</p>
+        <p className="m-0">
+          <strong>{tr('전에 등록한 일정·할 일 목록·목표는 새 팀에 자동으로 보이지 않아요.')}</strong>{' '}
+          {tr('팀에서 나가면 그 팀에만 보이던 것은 나만 보기로 바뀌어요.')}
+        </p>
+      </>
+    )
+  }
   return (
     <>
       <p className="m-0">{tr('팀원은 내 날짜 라벨과 팀 가입 전에 등록한 공개 일정도 볼 수 있어요. 공개 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 일정 메모는 공유를 켠 경우에만 보여요. "나만 보기" 일정은 팀 달력에 표시되지 않아요.')}</p>
@@ -88,6 +103,9 @@ function TeamPage({
   onBack?: () => void
 }) {
   const [team, setTeam] = useState<Team | null | undefined>(undefined)
+  const [teams, setTeams] = useState<TeamBrief[]>([])
+  const [adding, setAdding] = useState<'create' | 'join' | null>(null)
+  const [switching, setSwitching] = useState(false)
   const [failure, setFailure] = useState<LoadFailure | null>(null)
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
@@ -96,16 +114,22 @@ function TeamPage({
   const [membersRevision, setMembersRevision] = useState(0)
   const teamSeq = useRef(0)
 
-  const fetchTeam = useCallback(async (why: LoadWhy, reason: string) => {
+  // 서버가 돌려준 팀을 화면과 기억해 둔 팀에 함께 반영한다.
+  const receive = useCallback((data: MyTeam) => {
+    setTeam(data.team)
+    setTeams(teamsIn(data))
+    rememberTeam(meId, data.team?.id ?? null)
+  }, [meId])
 
+  const fetchTeam = useCallback(async (why: LoadWhy, reason: string) => {
     const mine = ++teamSeq.current
-    const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
+    const result = await api<MyTeam>('GET', myTeamPath(rememberedTeam(meId)))
     if (mine !== teamSeq.current) {
       return
     }
     if (result.ok && result.data !== null) {
       const next = result.data.team
-      setTeam(next)
+      receive(result.data)
       setFailure(null)
       if (why === 'changed') {
         setNotice(`${reason} ${next === null ? tr('지금은 들어가 있는 팀이 없어요.') : tr('지금 들어가 있는 팀({0})을 다시 불러왔어요.', next.name)}`)
@@ -115,7 +139,7 @@ function TeamPage({
     } else if (why !== 'focus') {
       setFailure({ message: result.message, why, reason })
     }
-  }, [])
+  }, [meId, receive])
 
   const reloadTeam = useCallback(
     (why: LoadWhy, reason: string) => {
@@ -123,6 +147,7 @@ function TeamPage({
       setFailure(null)
       setNotice('')
       setError('')
+      setSwitching(false)
       void fetchTeam(why, reason)
     },
     [fetchTeam],
@@ -135,24 +160,50 @@ function TeamPage({
     [reloadTeam],
   )
 
-  const applyTeam = useCallback((next: Team | null) => {
+  const applyTeam = useCallback((next: MyTeam) => {
     teamSeq.current += 1
-    setTeam(next)
+    receive(next)
+    setSwitching(false)
+    setAdding(null)
     setFailure(null)
     setNotice('')
     setError('')
-  }, [])
+  }, [receive])
+
+  // 새 팀의 정보가 올 때까지 보던 팀을 그대로 둔다. 연달아 누르면 마지막에 고른 팀만 남는다.
+  async function switchTeam(id: number) {
+    setError('')
+    const mine = ++teamSeq.current
+    if (id === team?.id) {
+      setSwitching(false)
+      return
+    }
+    setSwitching(true)
+    const result = await api<MyTeam>('GET', myTeamPath(id))
+    if (mine !== teamSeq.current) {
+      return
+    }
+    setSwitching(false)
+    if (!result.ok || result.data === null) {
+      setNotice(tr('팀을 바꾸지 못했어요. {0}', result.message))
+      return
+    }
+    applyTeam(result.data)
+    if (result.data.team && result.data.team.id !== id) {
+      setNotice(tr('들어가 있지 않은 팀이라 \'{0}\' 팀을 보여 드려요.', result.data.team.name))
+    }
+  }
 
   useEffect(() => {
     const seq = teamSeq
     const mine = ++seq.current
     async function load() {
-      const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
+      const result = await api<MyTeam>('GET', myTeamPath(rememberedTeam(meId)))
       if (mine !== seq.current) {
         return
       }
       if (result.ok && result.data !== null) {
-        setTeam(result.data.team)
+        receive(result.data)
       } else {
         setFailure({ message: result.message, why: 'first', reason: '' })
       }
@@ -161,7 +212,7 @@ function TeamPage({
     return () => {
       seq.current += 1
     }
-  }, [])
+  }, [meId, receive])
 
   useWhenBack(() => {
     if (failure !== null) {
@@ -182,7 +233,7 @@ function TeamPage({
       return
     }
     const mine = teamSeq.current
-    const result = await api<{ team: Team | null }>('GET', '/api/teams/me')
+    const result = await api<MyTeam>('GET', myTeamPath(team?.id))
     if (mine !== teamSeq.current || !result.ok || result.data === null) {
       return
     }
@@ -194,7 +245,7 @@ function TeamPage({
     if (next.members.map((m) => m.id).join() !== team.members.map((m) => m.id).join()) {
       setMembersRevision((n) => n + 1)
     }
-    setTeam(next)
+    receive(result.data)
   }
 
   async function manage(path: string, body: { teamId: number; userId?: number }, message: string, confirmLabel: string) {
@@ -204,10 +255,10 @@ function TeamPage({
     }
     setBusy(true)
     setError('')
-    const result = await api<{ team: Team | null }>('POST', path, body)
+    const result = await api<MyTeam>('POST', path, body)
     setBusy(false)
     if (result.ok && result.data !== null) {
-      applyTeam(result.data.team)
+      applyTeam({ team: result.data.team, teams: result.data.teams ?? teams })
       if (body.userId !== undefined) {
         setMembersRevision((n) => n + 1)
       }
@@ -218,9 +269,12 @@ function TeamPage({
     }
   }
 
-  async function leave(teamId: number) {
+  async function leave({ id: teamId, name }: Team) {
+    const others = teams.length > 1
     const confirmed = await confirmDialog({
-      message: tr('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.'),
+      message: others
+        ? tr('\'{0}\' 팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요. 이 팀에만 보이던 일정·할 일 목록·목표는 나만 보기로 바뀌어요.', name)
+        : tr('팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요.'),
       confirmLabel: tr('팀에서 나가기'),
       cancelLabel: tr('취소'),
       danger: true,
@@ -232,8 +286,11 @@ function TeamPage({
     setError('')
     const result = await api<null>('POST', '/api/teams/leave', { teamId })
     setBusy(false)
-    if (result.ok) {
-      applyTeam(null)
+    if (result.ok && others) {
+      rememberTeam(meId, null)
+      reloadTeam('first', '')
+    } else if (result.ok) {
+      applyTeam({ team: null })
     } else if (result.status === 409 && result.code !== ACCOUNT_CHANGED) {
       teamChanged(tr('팀 정보가 바뀌었어요.'))
     } else {
@@ -285,9 +342,35 @@ function TeamPage({
     )
   }
 
+  if (adding !== null) {
+    return <NoTeam key={adding} only={adding} onJoined={applyTeam} onTeamChanged={teamChanged} onBack={() => setAdding(null)} />
+  }
+
   // 서버도 팀원 목록의 첫 번째 사람을 방장으로 본다
   const ownerId = team.members[0]?.id
   const isOwner = ownerId === meId
+
+  const teamMenu = (
+    <TeamMenu
+      teams={teams.map((item) => (item.id === team.id ? { ...item, memberCount: team.members.length } : item))}
+      currentId={team.id}
+      disabled={busy}
+      busy={switching}
+      onSelect={(id) => { void switchTeam(id) }}
+      button={<>
+        <span className="material-symbols-outlined shrink-0 text-[14px]" aria-hidden="true">
+          groups
+        </span>
+        <span className="truncate">{team.name}</span>
+        <span className="material-symbols-outlined shrink-0 text-[18px]" aria-hidden="true">expand_more</span>
+      </>}
+      buttonClass={`inline-flex min-w-0 max-w-[220px] min-h-9 items-center gap-1 pl-2.5 pr-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high ${switching ? 'opacity-60' : ''}`}
+      actions={[
+        { icon: 'add', label: tr('새 팀 만들기'), onClick: () => setAdding('create') },
+        { icon: 'group_add', label: tr('초대 코드로 들어가기'), onClick: () => setAdding('join') },
+      ]}
+    />
+  )
 
   const teamInfo = (
       <section className="panel team-info" aria-labelledby="team-info-title">
@@ -314,7 +397,7 @@ function TeamPage({
         {infoOpen && (
         <div className="team-info-body flex flex-col gap-3 w-full">
         <div className="sub small flex flex-col gap-2">
-          <SharingNotice />
+          <SharingNotice many={teams.length > 1} />
         </div>
         <InviteCode key={team.inviteCode} code={team.inviteCode} />
         {isOwner && (
@@ -372,7 +455,7 @@ function TeamPage({
             type="button"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-light-error/40 text-light-error dark:text-dark-error font-label text-label-sm hover:bg-light-error-container dark:hover:bg-dark-error-container transition-colors disabled:opacity-60"
             disabled={busy}
-            onClick={() => { void leave(team.id) }}
+            onClick={() => { void leave(team) }}
           >
             <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
               logout
@@ -409,6 +492,8 @@ function TeamPage({
         onMembers={updateMembers}
         onTeamChanged={teamChanged}
         infoSlot={teamInfo}
+        menuSlot={teamMenu}
+        many={teams.length > 1}
         onAddEvent={onAddEvent}
       />
     </>
@@ -416,23 +501,26 @@ function TeamPage({
 }
 
 type NoTeamProps = {
-  onJoined: (team: Team) => void
+  only?: 'create' | 'join' // 이미 팀이 있을 때 고른 칸 하나만 보여 준다
+  onJoined: (result: MyTeam) => void
   onTeamChanged: (reason: string) => void
   onBack?: () => void
 }
 
-function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
+function NoTeam({ only, onJoined, onTeamChanged, onBack }: NoTeamProps) {
   const [name, setName] = useState('')
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   // 버튼이 꺼지기 전에 연달아 눌러도 한 번만 보낸다.
   const lock = useRef(false)
+  // 응답을 받지 못해 다시 눌러도 같은 팀이 두 번 만들어지지 않는다.
+  const attempt = useRef<PendingRequest<{ name: string }> | null>(null)
 
-  function handle(result: ApiResult<{ team: Team }>) {
+  function handle(result: ApiResult<MyTeam>) {
     if (result.ok && result.data !== null) {
-      onJoined(result.data.team)
-    } else if (result.status === 409 && result.code !== ACCOUNT_CHANGED) {
+      onJoined(result.data)
+    } else if (!only && result.status === 409 && result.code !== ACCOUNT_CHANGED) {
       onTeamChanged(result.message)
     } else {
       setError(result.message)
@@ -445,7 +533,8 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
     lock.current = true
     setBusy(true)
     setError('')
-    const result = await api<{ team: Team }>('POST', '/api/teams', { name })
+    attempt.current = pendingRequest(attempt.current, { name })
+    const result = await api<MyTeam>('POST', '/api/teams', { name, requestId: attempt.current.requestId })
     lock.current = false
     setBusy(false)
     handle(result)
@@ -457,7 +546,7 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
     lock.current = true
     setBusy(true)
     setError('')
-    const result = await api<{ team: Team }>('POST', '/api/teams/join', { inviteCode: code })
+    const result = await api<MyTeam>('POST', '/api/teams/join', { inviteCode: code })
     lock.current = false
     setBusy(false)
     handle(result)
@@ -467,13 +556,13 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
     <>
       <div className="page-head">
         <div className="page-head-stack">
-          {onBack && <BackLink onClick={onBack} label={tr('돌아가기')} />}
-          <h1>{tr('팀')}</h1>
+          {onBack && <BackLink onClick={onBack} label={only ? tr('팀으로 돌아가기') : tr('돌아가기')} />}
+          <h1>{only === 'create' ? tr('새 팀 만들기') : only === 'join' ? tr('초대 코드로 들어가기') : tr('팀')}</h1>
         </div>
       </div>
       <p className="sub">{tr('팀을 만들면 초대 코드가 생겨요. 코드를 받은 친구가 들어오면 서로의 달력을 같이 볼 수 있어요.')}</p>
       <div className="notice-box on-page flex flex-col gap-2">
-        <SharingNotice />
+        <SharingNotice many={only !== undefined} />
       </div>
 
       {error !== '' && (
@@ -483,7 +572,7 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
       )}
 
       <div className="team-forms">
-        <form className="panel" onSubmit={create} noValidate>
+        {only !== 'join' && <form className="panel" onSubmit={create} noValidate>
           <h2>{tr('새 팀 만들기')}</h2>
           <label>
             {tr('팀 이름 (20자 이하)')}
@@ -492,9 +581,9 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
           <button type="submit" className="btn-primary" disabled={busy}>
             {tr('만들기')}
           </button>
-        </form>
+        </form>}
 
-        <form className="panel" onSubmit={join} noValidate>
+        {only !== 'create' && <form className="panel" onSubmit={join} noValidate>
           <h2>{tr('초대 코드로 들어가기')}</h2>
           <label>
             {tr('초대 코드 (6자리)')}
@@ -510,7 +599,7 @@ function NoTeam({ onJoined, onTeamChanged, onBack }: NoTeamProps) {
           <button type="submit" className="btn-primary" disabled={busy}>
             {tr('들어가기')}
           </button>
-        </form>
+        </form>}
       </div>
     </>
   )
@@ -557,6 +646,8 @@ type TeamCalendarProps = {
   onMembers: (members: Member[]) => void
   onTeamChanged: (reason: string) => void
   infoSlot: ReactNode
+  menuSlot: ReactNode
+  many: boolean
   onAddEvent: (date: string) => void
 }
 
@@ -569,6 +660,8 @@ function TeamCalendar({
   onMembers,
   onTeamChanged,
   infoSlot,
+  menuSlot,
+  many,
   onAddEvent,
 }: TeamCalendarProps) {
   const [selected, setSelected] = useState(() => todayKey())
@@ -584,7 +677,7 @@ function TeamCalendar({
     let cancelled = false
     async function load() {
       setLoadError('')
-      const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${viewMonth}`)
+      const result = await api<TeamMonth>('GET', `/api/teams/calendar?month=${viewMonth}&teamId=${team.id}`)
       if (cancelled) {
         return
       }
@@ -790,7 +883,8 @@ function TeamCalendar({
               {tr('일정')}
             </span>
             <p className="m-0 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-              {tr('팀 달력은 팀원 각자의 일정을 모아 보여 줘요. 내 달력에 일정을 넣으면 팀원에게도 함께 보여요.')}
+              {many ? tr('팀 달력은 팀원 각자가 이 팀에 보여 주기로 고른 일정을 모아 보여 줘요.')
+                : tr('팀 달력은 팀원 각자의 일정을 모아 보여 줘요. 내 달력에 일정을 넣으면 팀원에게도 함께 보여요.')}
             </p>
             {dayEvents.length === 0 ? (
               <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
@@ -921,16 +1015,11 @@ function TeamCalendar({
   return (
     <div className="flex flex-col gap-3 md:flex-1 md:min-h-0">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between md:flex-wrap md:pr-24">
-        <div className="flex items-center gap-2 min-w-0 pr-24 md:pr-0">
+        <div className="flex items-center gap-2 min-w-0">
           <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface tabular-nums whitespace-nowrap">
             {tr('{0}년 {1}월', year, month + 1)}
           </h2>
-          <span className="inline-flex min-w-0 items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm text-light-on-surface dark:text-dark-on-surface max-w-[180px]">
-            <span className="material-symbols-outlined shrink-0 text-[14px]" aria-hidden="true">
-              groups
-            </span>
-            <span className="truncate">{team.name}</span>
-          </span>
+          {menuSlot}
         </div>
         <div className="flex items-center gap-1 whitespace-nowrap">
           <button

@@ -45,6 +45,18 @@ class MySqlMigrationTests {
                 // Flyway 도입 전부터 쓰던 DB에는 표만 있고 마이그레이션 이력은 없다.
                 new ResourceDatabasePopulator(new ClassPathResource("db/migration/V1__planner_schema.sql"))
                         .execute(database);
+                // 팀 하나만 되던 때의 자료. 회원 1·2는 팀 7에 있고 회원 3은 팀이 없다.
+                var old = new JdbcTemplate(database);
+                for (int id = 1; id <= 3; id++) {
+                    old.update("insert into users (id, created_at, email, nickname, password_hash) values (?, now(), ?, ?, 'x')",
+                            id, "m" + id + "@example.org", "회원" + id);
+                }
+                old.update("insert into teams (id, created_at, invite_code, name) values (7, now(), 'ABC234', '예전 팀')");
+                old.update("insert into team_members (id, joined_at, team_id, user_id) values (1, now(), 7, 1), (2, now(), 7, 2)");
+                for (Object[] row : new Object[][] { { 1, 1, false }, { 2, 1, true }, { 3, 2, false }, { 4, 3, false } }) {
+                    old.update("insert into schedules (id, user_id, private_to_me, schedule_date, start_time, title)"
+                            + " values (?, ?, ?, '2026-12-24', '09:00', '예전 일정')", row);
+                }
             }
 
             var app = new SpringApplication(SmartPlannerApplication.class);
@@ -73,6 +85,18 @@ class MySqlMigrationTests {
                         String.class);
                 assertThat(history).startsWith(existingSchema ? "1:BASELINE" : "1:SQL", "2:SQL", "3:SQL", "4:SQL");
                 assertThat(context.getBean(SchemaCheck.class).findMissing(context.getBean(DataSource.class))).isEmpty();
+                if (existingSchema) {
+                    var moved = new JdbcTemplate(database);
+                    assertThat(moved.queryForList("select concat(schedule_id, ':', team_id) from schedule_teams order by schedule_id",
+                            String.class)).containsExactly("1:7", "3:7");
+                    assertThat(moved.queryForObject("select count(*) from team_members", Integer.class)).isEqualTo(2);
+                    // 이제 다른 팀에도 들어갈 수 있지만 같은 팀에 두 번 들어갈 수는 없다.
+                    moved.update("insert into teams (id, created_at, invite_code, name) values (8, now(), 'ABC235', '새 팀')");
+                    moved.update("insert into team_members (joined_at, team_id, user_id) values (now(), 8, 1)");
+                    org.assertj.core.api.Assertions.assertThatThrownBy(() -> moved.update(
+                            "insert into team_members (joined_at, team_id, user_id) values (now(), 8, 1)"))
+                            .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+                }
                 // 이끼풀 경제의 업적·출석 기록(금액 0)도 저장할 수 있어야 일정 추가가 실패하지 않는다.
                 new JdbcTemplate(database).update("insert into spoon_entries (user_id, kind, amount, requested_amount, source_key, month_key, week_start, created_at) values (1, ?, 0, 0, ?, ?, ?, now())",
                         "EVENT", "first:EVENT", "2026-12", java.sql.Date.valueOf("2026-12-21"));

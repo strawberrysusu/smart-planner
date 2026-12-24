@@ -387,10 +387,16 @@ export const SERVER: Record<string, Translation> = {
     '抜けるチームがわかりません。再読み込みしてからもう一度お試しください。',
   ],
   '아직 팀이 없습니다.': ['You don\'t have a team yet.', 'まだチームがありません。'],
-  '이미 팀에 들어가 있습니다. 지금은 팀 하나에만 들어갈 수 있습니다.': [
-    'You\'re already in a team. For now you can join only one.',
-    'すでにチームに参加しています。現在参加できるチームは1つだけです。',
+  '이미 들어가 있는 팀이에요.': ['You\'re already in this team.', 'すでに参加しているチームです。'],
+  '팀은 최대 {0}개까지 들어갈 수 있어요. 안 쓰는 팀에서 나간 뒤 다시 해 주세요.': [
+    'You can be in up to {0} teams. Leave one you don\'t use and try again.',
+    '参加できるチームは最大{0}個です。使わないチームを抜けてからもう一度お試しください。',
   ],
+  '팀 정보가 바뀌었어요. 보여 줄 팀을 다시 골라 주세요.': [
+    'Your teams have changed. Please choose who can see this again.',
+    'チーム情報が変わりました。見せるチームを選び直してください。',
+  ],
+  '공유할 팀을 골라 주세요.': ['Choose a team to share with.', '共有するチームを選んでください。'],
   '팀 정보가 바뀌었습니다. 다시 확인해 주세요.': ['The team information has changed. Please check again.', 'チーム情報が変わりました。もう一度確認してください。'],
   '팀 인원이 가득 찼어요. 한 팀은 최대 12명이에요.': [
     'This team is full. A team can have up to 12 members.',

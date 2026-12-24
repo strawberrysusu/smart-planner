@@ -56,7 +56,7 @@ class SchemaCheckTests {
         assertThat(tables.get("team_members").indexes())
                 .anySatisfy(index -> assertThat(index.name()).isEqualTo("idx_team_members_team"));
         assertThat(tables.get("users").uniqueKeys()).contains(Set.of("email"));
-        assertThat(tables.get("team_members").uniqueKeys()).contains(Set.of("user_id"));
+        assertThat(tables.get("team_members").uniqueKeys()).contains(Set.of("team_id", "user_id")).doesNotContain(Set.of("user_id"));
         assertThat(tables.get("teams").uniqueKeys()).contains(Set.of("invite_code"));
         assertThat(tables.get("labels").uniqueKeys()).contains(Set.of("user_id", "name"));
         assertThat(tables.get("day_labels").uniqueKeys()).contains(Set.of("user_id", "label_date"));

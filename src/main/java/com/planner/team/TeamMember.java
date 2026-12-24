@@ -9,9 +9,12 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "team_members", indexes = @Index(name = "idx_team_members_team", columnList = "team_id"))
+@Table(name = "team_members", indexes = { @Index(name = "idx_team_members_team", columnList = "team_id"),
+        @Index(name = "idx_team_members_user", columnList = "user_id") },
+        uniqueConstraints = @UniqueConstraint(name = "uk_team_members_team_user", columnNames = { "team_id", "user_id" }))
 public class TeamMember {
 
     @Id
@@ -21,11 +24,14 @@ public class TeamMember {
     @Column(nullable = false)
     private Long teamId;
 
-    @Column(nullable = false, unique = true)
+    @Column(nullable = false)
     private Long userId;
 
     @Column(nullable = false)
     private LocalDateTime joinedAt;
+
+    // 목표는 팀마다 따로 공유한다
+    private Boolean goalsShared;
 
     protected TeamMember() {
     }
@@ -50,6 +56,14 @@ public class TeamMember {
 
     public LocalDateTime getJoinedAt() {
         return joinedAt;
+    }
+
+    public boolean isGoalsShared() {
+        return Boolean.TRUE.equals(goalsShared);
+    }
+
+    public void changeGoalsShared(boolean shared) {
+        this.goalsShared = shared;
     }
 
 }

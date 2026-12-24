@@ -5,6 +5,7 @@ export type ServerTaskList = {
   title: string
   color: string
   shared?: boolean
+  teamIds?: number[]
 }
 
 export type ServerTask = {
@@ -52,6 +53,7 @@ export function toTaskList(list: ServerTaskList): TaskList {
     title: list.title,
     color: colorOf(list.color),
     ...(list.shared === true ? { shared: true } : {}),
+    ...(list.shared === true && list.teamIds?.length ? { teamIds: list.teamIds } : {}),
   }
 }
 

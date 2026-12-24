@@ -49,6 +49,11 @@ class CalendarSearchTests {
                 LocalTime.of(22, 0), endTime == null ? null : LocalTime.parse(endTime), title, null, hidden, null));
     }
 
+    Schedule share(Team team, Schedule schedule) {
+        schedule.shareWith(java.util.Set.of(team.getId()));
+        return schedules.saveAndFlush(schedule);
+    }
+
     String read(MockHttpSession who, String... pairs) throws Exception {
         var request = get(API).session(who);
         for (int i = 0; i < pairs.length; i += 2) request.param(pairs[i], pairs[i + 1]);
@@ -74,7 +79,7 @@ class CalendarSearchTests {
         var membership = members.saveAndFlush(new TeamMember(team.getId(), id(peer)));
         add(me, "1999-03-01", null, null, "내 비밀", true);
         add(peer, "2039-03-01", null, null, "동료의 숨은 제목", true);
-        add(peer, "2039-03-02", null, null, "Team%_", false);
+        share(team, add(peer, "2039-03-02", null, null, "Team%_", false));
         add(outsider, "2039-03-01", null, null, "외부 일정", false);
         var trash = add(me, "2039-03-03", null, null, "삭제 일정", false);
         trash.moveToTrash(LocalDateTime.now()); schedules.flush();
@@ -99,9 +104,9 @@ class CalendarSearchTests {
         members.saveAndFlush(new TeamMember(team.getId(), id(peer)));
         add(me, "1999-05-01", null, null, "옛 일정", true)
                 .applyDetails(new Schedule.Details("Cafe%_", false, "서울역", null, null));
-        add(peer, "2040-05-01", null, null, "공개", false)
+        share(team, add(peer, "2040-05-01", null, null, "공개", false))
                 .applyDetails(new Schedule.Details("혼자만", false, "Busan역", null, null));
-        add(peer, "2041-05-01", null, null, "공유", false)
+        share(team, add(peer, "2041-05-01", null, null, "공유", false))
                 .applyDetails(new Schedule.Details("Cafe%_", true, null, null, null));
         add(peer, "2042-05-01", null, null, "숨김", true)
                 .applyDetails(new Schedule.Details("Cafe%_", true, "Busan역", null, null));

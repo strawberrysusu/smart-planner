@@ -142,7 +142,7 @@ class TeamApiTests {
     }
 
     @Test
-    void onePersonOneTeam() throws Exception {
+    void onePersonJoinsSeveralTeamsButEachOnlyOnce() throws Exception {
         MockHttpSession a = TestAccounts.surveyed(mvc, "team-one-a@example.com", "가", "STUDENT", "TEAM");
         MockHttpSession b = TestAccounts.surveyed(mvc, "team-one-b@example.com", "나", "STUDENT", "TEAM");
         createTeam(a, "가팀");
@@ -150,7 +150,14 @@ class TeamApiTests {
 
         mvc.perform(post("/api/teams").session(a).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"또\"}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.team.name").value("또"))
+                .andExpect(jsonPath("$.teams.length()").value(2));
+        mvc.perform(post("/api/teams/join").session(a).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + codeB + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.team.name").value("나팀"))
+                .andExpect(jsonPath("$.teams[2].memberCount").value(2));
         mvc.perform(post("/api/teams/join").session(a).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"inviteCode\":\"" + codeB + "\"}"))
                 .andExpect(status().isConflict());
@@ -226,7 +233,7 @@ class TeamApiTests {
                     },
                     () -> teamService.join(joinerId, code)));
 
-            Optional<TeamMember> joined = teamMemberRepository.findByUserId(joinerId);
+            Optional<TeamMember> joined = teamMemberRepository.findFirstByUserIdOrderByJoinedAtAscIdAsc(joinerId);
             if (teamRepository.existsById(teamId)) {
                 assertThat(joined).isPresent();
                 assertThat(joined.get().getTeamId()).isEqualTo(teamId);

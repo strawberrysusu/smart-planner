@@ -19,6 +19,7 @@ export type EventSource = ScheduleDetails & {
   remindMinutes?: number | null
   completed?: boolean
   spoonReward?: number
+  teamIds?: number[]
 }
 
 const OTHER_LABEL: Label = { id: OTHER_ID, name: '기타', color: 'gray' }
@@ -130,6 +131,7 @@ export function makeEvent(
     privateToMe: schedule.privateToMe,
     remindMinutes: schedule.remindMinutes ?? null,
     ...(personal && { completed: schedule.completed, spoonReward: schedule.spoonReward }),
+    ...(personal && schedule.teamIds && { teamIds: schedule.teamIds }),
   }
 }
 
