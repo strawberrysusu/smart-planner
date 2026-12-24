@@ -1036,6 +1036,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             dayEvents={selectedDayEvents}
             tasks={shownTasks}
             onEditTask={openEditTaskModal}
+            onToggleTask={handleToggleTask}
             daySummary={selectedDaySummary}
             dailyCapacity={dailyCapacity}
             event={isDesktop || rightPanelOpen ? selectedEvent : null}
@@ -1171,6 +1172,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           defaultListId: modalDefaultListId,
           defaultDate: selectedDate,
           defaultTitle: modalDefaultTaskTitle,
+          dueByDefault: activeSection !== 'tasks' && viewMode === 'month',
           onClose: () => closePanel('task'),
           onSave: handleSaveTask,
           onDelete: () => {

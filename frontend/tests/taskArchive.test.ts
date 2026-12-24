@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activeTasks, archivedTasks, countedForProgress, isArchived, overdueForArchive } from '../src/ui/utils/taskArchive.ts'
+import { activeTasks, archivedTasks, completedOn, countedForProgress, isArchived, overdueForArchive } from '../src/ui/utils/taskArchive.ts'
 import type { TaskItem } from '../src/ui/types/calendar.ts'
 
 const today = '2026-12-14'
@@ -61,4 +61,12 @@ test('완료율에는 보관한 지난 마감을 빼고, 다 한 일은 보관�
   const counted = countedForProgress([active, archivedDone, archivedOverdue])
   assert.deepEqual(counted.map((t) => t.id), ['a', 'b'])
   assert.equal(Math.round((counted.filter((t) => t.completed).length / counted.length) * 100), 50)
+})
+
+test("'완료됨'에는 서울 기준 오늘 끝낸 할 일만 들고, 끝낸 날을 모르는 옛 완료는 보관함으로 간다", () => {
+  const todayDone = task({ id: 'today', title: '오늘', completed: true, archivedAt: Date.parse('2026-12-14T00:30:00+09:00'), archiveReason: 'completed' })
+  const yesterday = task({ id: 'old', title: '어제', completed: true, archivedAt: Date.parse('2026-12-13T23:50:00+09:00'), archiveReason: 'completed' })
+  const legacy = task({ id: 'legacy', title: '옛 완료', completed: true })
+  assert.deepEqual([todayDone, yesterday, legacy].filter(t => completedOn(t, today)).map(t => t.id), ['today'])
+  assert.deepEqual(archivedTasks([todayDone, yesterday, legacy]).map(t => t.id), ['today', 'old', 'legacy'])
 })

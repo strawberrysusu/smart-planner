@@ -280,3 +280,9 @@ test('새 할 일은 에너지 유형에서 회복을 고를 수 없고, 예전�
   const old = await mount(t, { initialTask: { ...dated, id: 'rest', layer: 'recovery', spoons: -1.5 } })
   assert.deepEqual(kinds(old.host), ['개인 집중', '협업', '회복'])
 })
+
+test('월간 달력에서 연 새 할 일은 누른 날짜를 마감일로 켠 채 시작한다', async t => {
+  const { save, deadlines } = await mount(t, { anchorDate: '2026-12-20', defaultDate: '2026-12-20', dueByDefault: true })
+  await save()
+  assert.deepEqual(deadlines, [{ dueDate: '2026-12-20', dueTime: undefined }])
+})

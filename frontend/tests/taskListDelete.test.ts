@@ -25,7 +25,7 @@ test('목록과 할 일은 먼저 물어본 뒤에만 지우고, 묻는 사이 �
   }
   await act(async () => root.render(createElement(TasksView, {
     taskLists: [{ id: 'work', title: '업무', color: 'primary' }, { id: 'rest', title: '쉼', color: 'tertiary' }],
-    tasks: [task, { ...task, id: 'b', archivedAt: 5 }, { ...task, id: 'c', title: '끝낸 일', completed: true }],
+    tasks: [task, { ...task, id: 'b', archivedAt: 5 }, { ...task, id: 'c', title: '끝낸 일', completed: true, archivedAt: Date.now(), archiveReason: 'completed' }],
     activeListFilter: 'all', onDeleteList, onDeleteTask,
   })))
   const click = (selector: string) => act(async () => {

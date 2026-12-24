@@ -10,7 +10,7 @@ import { ScheduleSplit, type PinnedMemoProps } from './ScheduleSplit';
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu';
 import SpoonStatusBar from '../../SpoonStatusBar';
 import { type CalendarCategoryConfig, type CalendarEvent, type DaySpoonSummary, type TaskItem } from '../types/calendar';
-import { recoveryTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
+import { monthTasksForDay, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, getCalendarLabel, getEventColorClasses, getPrimaryMemberConfig, getSpoonMeterTone, safeMeetingUrl } from '../utils/calendarUtils';
 import { tr } from '../../i18n';
 
 export function ScheduleDetails({ event, readOnly = false }: { event: CalendarEvent; readOnly?: boolean }) {
@@ -34,6 +34,7 @@ interface InspectorDrawerProps extends PinnedMemoProps {
   dayEvents: CalendarEvent[];
   tasks?: TaskItem[];
   onEditTask?: (task: TaskItem) => void;
+  onToggleTask?: (taskId: string) => void;
   daySummary: DaySpoonSummary;
   dailyCapacity: number;
   event: CalendarEvent | null;
@@ -74,6 +75,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   dayEvents,
   tasks = [],
   onEditTask,
+  onToggleTask,
   daySummary,
   dailyCapacity,
   event,
@@ -135,7 +137,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     };
   };
 
-  const recovery = !readOnly && onEditTask ? recoveryTasksForDay(tasks, selectedDate) : [];
+  const dayTasks = !readOnly && onEditTask ? monthTasksForDay(tasks, selectedDate) : [];
   const sortedDayEvents = useMemo(() => slicesForDay(dayEvents, selectedDate), [dayEvents, selectedDate]);
 
   const tone = getSpoonMeterTone(daySummary, dailyCapacity);
@@ -435,15 +437,24 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
       <ScheduleSplit teamMemo={teamMemo} desktop={hideCollapseButton} pinnedMemo={pinnedMemo} onSavePinnedMemo={onSavePinnedMemo}
         memoStatus={memoStatus} onRetryMemo={onRetryMemo}>
-        {recovery.map(task => (
-          <button key={task.id} type="button" onClick={() => onEditTask?.(task)}
-            className="flex shrink-0 items-center gap-2 rounded-md p-3 text-left text-body-sm bg-light-tertiary-soft dark:bg-dark-tertiary-soft text-light-on-tertiary-soft dark:text-dark-on-tertiary-soft hover:brightness-95">
-            <span aria-hidden="true" className="material-symbols-outlined shrink-0">spa</span>
-            <span className="flex-1 min-w-0 break-words">{task.title}</span>
-            <span className="font-mono">{formatSignedSpoons(task.spoons)}{tr(' 점')}</span>
-          </button>
+        {dayTasks.map(task => (
+          <div key={task.id} data-done={task.completed || undefined}
+            className="day-task flex shrink-0 items-center gap-1 rounded-md border border-dashed border-light-outline-variant dark:border-dark-outline-variant px-2 py-1.5 text-body-sm">
+            <button type="button" role="checkbox" aria-checked={task.completed} disabled={!onToggleTask}
+              aria-label={task.completed ? tr('완료 취소') + ' · ' + task.title : tr('{0} 완료 표시', task.title)}
+              onClick={() => onToggleTask?.(task.id)}
+              className="inline-flex shrink-0 p-1 rounded opacity-80 hover:opacity-100 disabled:opacity-50">
+              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">{task.completed ? 'check_box' : 'check_box_outline_blank'}</span>
+            </button>
+            <button type="button" onClick={() => onEditTask?.(task)}
+              className={`flex flex-1 min-w-0 items-center gap-2 rounded p-1 text-left hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high ${task.completed ? 'line-through opacity-60' : ''}`}>
+              <span className="flex-1 min-w-0 break-words">{task.title}</span>
+              {task.layer === 'recovery' && <span aria-hidden="true" className="material-symbols-outlined shrink-0 text-[16px]">spa</span>}
+              <span className="font-mono shrink-0">{formatSignedSpoons(task.spoons)}{tr(' 점')}</span>
+            </button>
+          </div>
         ))}
-        {sortedDayEvents.length === 0 && recovery.length === 0 ? (
+        {sortedDayEvents.length === 0 && dayTasks.length === 0 ? (
           <div className="p-gutter-md rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant flex flex-col items-start gap-2">
             <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
               {tr('{0}에는 예정된 일정이 없습니다.', formatMonthDay(selectedDate))}

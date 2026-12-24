@@ -3,7 +3,7 @@ import { useSeoulToday } from './useSeoulClock';
 import { ddayBadgeClass, ddayBarClass, getDDay } from '../../dday';
 import { type TaskItem, type TaskList } from '../types/calendar';
 import { formatMonthDay, formatSignedSpoons, formatSpoonCount } from '../utils/calendarUtils';
-import { activeTasks as activeOnly, archivedTasks, countedForProgress, isArchived } from '../utils/taskArchive';
+import { activeTasks as activeOnly, archivedTasks, completedOn, countedForProgress, isArchived } from '../utils/taskArchive';
 import { tr } from '../../i18n';
 import { sortTasks, type TaskSort } from '../utils/taskSort';
 import { TaskSortMenu } from './TaskSortMenu';
@@ -462,7 +462,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             const statTasks = countedForProgress(listTasks);
 
             const activeTasks = visibleListTasks.filter((t) => !t.completed);
-            const completedTasks = visibleListTasks.filter((t) => t.completed);
+            const completedTasks = sortTasks(listTasks.filter((t) => completedOn(t, today)), order);
             const totalCount = statTasks.length;
             const doneCount = statTasks.filter((t) => t.completed).length;
             const listPercent = totalCount === 0 ? 0 : Math.round((doneCount / totalCount) * 100);

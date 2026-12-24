@@ -1,4 +1,5 @@
 import { getDDay } from '../../dday.ts'
+import { seoulToday } from '../../koreaTime.ts'
 import type { TaskItem } from '../types/calendar.ts'
 
 
@@ -12,7 +13,7 @@ export function activeTasks(tasks: TaskItem[]): TaskItem[] {
 
 export function archivedTasks(tasks: TaskItem[]): TaskItem[] {
   return tasks
-    .filter(isArchived)
+    .filter((task) => isArchived(task) || task.completed)
     .sort((a, b) => (b.archivedAt ?? 0) - (a.archivedAt ?? 0))
 }
 
@@ -32,6 +33,11 @@ export function overdueForArchive(tasks: TaskItem[], todayIso: string): TaskItem
 export function unarchived(task: TaskItem, completed: boolean, todayIso: string): TaskItem {
   const overdue = !!task.dueDate && getDDay(task.dueDate, todayIso).tone === 'overdue'
   return { ...task, completed, archivedAt: undefined, archiveReason: overdue ? 'restored' : undefined }
+}
+
+// 할 일 탭의 '완료됨'에는 오늘(서울 기준) 끝낸 할 일만 둔다. 끝낸 날을 모르는 옛 완료는 보관함에서 본다.
+export function completedOn(task: TaskItem, todayIso: string): boolean {
+  return task.completed && typeof task.archivedAt === 'number' && seoulToday(new Date(task.archivedAt)) === todayIso
 }
 
 export function countedForProgress(tasks: TaskItem[]): TaskItem[] {
