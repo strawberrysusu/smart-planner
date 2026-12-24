@@ -246,15 +246,10 @@ for (const width of [1280, 916, 390]) {
       ? ['스케줄', '일간', '2일', '3일', '주간', '월간', '사용자', '내 달력', '팀 달력', '할 일', '허브', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
       : ['내 달력', '팀 달력', '허브', '이끼풀', '상점', '진열장', '목표', '팀 관리', '추천', '설정']
     expected.forEach((name, i) => assert.ok(label(items[start + i]).endsWith(name), name))
-    if (!menuButton) {
-      assert.equal(label(items[start + expected.length]), 'Google 캘린더 연결')
-      assert.equal(items[start + expected.length + 1].getAttribute('aria-label'), '공휴일 표시')
-    }
+    assert.equal(label(items[start + expected.length]), 'Google 캘린더 연결')
+    assert.equal(items[start + expected.length + 1].getAttribute('aria-label'), '공휴일 표시')
+    assert.equal(items[start + expected.length + 2].getAttribute('aria-label'), '라벨 보기')
     assert.doesNotMatch(menu.textContent, /면접 연습|단어 학습|자바 체험 학습|로그아웃/)
-    if (menuButton) {
-      assert.equal(items.length, start + expected.length)
-      assert.doesNotMatch(menu.textContent, /목록|공휴일 표시|멤버 필터/)
-    }
 
     const profile = find(`${menuButton ? '#planner-drawer' : 'header'} button[aria-label="설정 및 프로필"]`)
     await click(profile)
@@ -631,13 +626,45 @@ test('달력 아래에 회복 미션 하단 바를 두지 않는다', async () =
   assert.ok(add.className.includes('fixed'))
 })
 
-test('휴대폰 할 일 필터는 설정에서 선택하고 할 일 화면으로 돌아온다', async () => {
+test('휴대폰 메뉴에서 공휴일과 라벨을 전환하고 Google 캘린더를 연다', async () => {
+  await render(390)
+  const opener = find('header button[aria-label="메뉴 열기"]')
+  await click(opener)
+  const options = '#planner-drawer .planner-options'
+  const holidays = find(options + ' [aria-label="공휴일 표시"]')
+  const before = holidays.getAttribute('aria-checked')
+  await click(holidays)
+  assert.notEqual(holidays.getAttribute('aria-checked'), before)
+  const labels = find(options + ' [aria-label="라벨 보기"]')
+  const list = options + ' section[aria-label="내 캘린더"]'
+  await click(labels)
+  assert.equal(doc.querySelector(list), null)
+  await click(labels)
+  assert.ok(!blocked(find(list)))
+  const filter = find(list + ' button[aria-pressed]')
+  await click(filter)
+  assert.equal(filter.getAttribute('aria-pressed'), 'false')
+  assert.equal(find('#planner-sidebar section[aria-label="내 캘린더"] button').getAttribute('aria-pressed'), 'false')
+  const google = find(options + ' button[aria-haspopup="dialog"]')
+  await click(google)
+  const dialog = find('[aria-labelledby="google-calendar-title"]')
+  assert.ok(blocked(google))
+  assert.ok(doc.activeElement === dialog)
+  await click(find('.calendar-tools .tools-close'))
+  assert.equal(doc.querySelector('#google-calendar-title'), null)
+  assert.ok(doc.activeElement === opener)
+})
+
+test('휴대폰 할 일 필터는 메뉴와 설정에서 선택하고 할 일 화면으로 돌아온다', async () => {
   await render(390)
   const openMenu = () => click(find('header button[aria-label="메뉴 열기"]'))
   await openMenu()
   await click(find('#planner-drawer nav[aria-label="더 보기"] button:first-child'))
   await openMenu()
-  assert.equal(doc.querySelector('#planner-drawer [aria-label="할 일 목록"]'), null)
+  assert.ok(!blocked(find('#planner-drawer [aria-label="할 일 목록"]')))
+  await click(find('#planner-drawer [aria-label="할 일 보기"] button:last-child'))
+  assert.ok(blocked(find('#planner-drawer')))
+  await openMenu()
   await click(find(`#planner-drawer ${moreButton}`))
   find('.settings-menu [aria-label="할 일 목록"]')
   await click(find('.settings-menu [aria-label="할 일 보기"] button:last-child'))

@@ -112,17 +112,18 @@ class SpoonServiceTests {
     }
 
     @Test
-    void firstMilestoneOpensTheShopEvenAfterSpending() {
+    void badgesOpenTheShopAndStackWithMilestones() {
         for (int i = 1; i <= 3; i++) {
             at("2026-12-0%dT12:00".formatted(i));
             spoons.recordActivity(userId, 20, "schedule:" + i);
             assertThat(spoons.status(userId).growth().checkedIn()).isTrue();
-            assertThat(spoons.status(userId).marketUnlocked()).isFalse();
+            assertThat(spoons.status(userId).marketUnlocked()).isTrue();
         }
         at("2026-12-04T00:00");
-        assertThat(spoons.status(userId).balance()).isEqualTo(15);
+        assertThat(spoons.status(userId).balance()).isEqualTo(15 + 27);
         assertThat(spoons.status(userId).growth().checkedIn()).isFalse();
-        spoons.spend(userId, 15, "purchase");
+        spoons.spend(userId, 42, "purchase");
+        assertThat(spoons.status(userId).balance()).isZero();
         assertThat(spoons.status(userId).marketUnlocked()).isTrue();
     }
 
@@ -136,7 +137,7 @@ class SpoonServiceTests {
         at("2026-12-10T00:00");
         assertThat(spoons.status(userId).growth().sprouts()).isEqualTo(60);
         assertThat(spoons.begin(userId).growth().hydration()).isEqualTo(60);
-        assertThat(spoons.status(userId).balance()).isZero();
+        assertThat(spoons.status(userId).balance()).isEqualTo(2 + 3 + 4 + 5);
     }
 
     @Test
@@ -150,13 +151,15 @@ class SpoonServiceTests {
         assertThat(status.growth().dailySprouts()).isEqualTo(2100);
         assertThat(status.growth().achievementSprouts()).isEqualTo(0);
         assertThat(status.growth().sprouts()).isEqualTo(2100);
-        assertThat(status.balance()).isEqualTo(7 * 15 + 3 * 40 + 50 + 150 + 100);
+        assertThat(status.balance() - status.growth().badgeDew()).isEqualTo(7 * 15 + 3 * 40 + 50 + 150 + 100);
         assertThat(spoons.begin(userId)).isEqualTo(status);
         spoons.spend(userId, 50, "buy");
         at("2027-01-01T00:00");
         var january = spoons.status(userId);
         assertThat(january.balance()).isEqualTo(status.balance() - 50);
         assertThat(january.growth().monthDays()).isZero();
+        assertThat(january.growth().badges()).allMatch(b -> b.progress() == 0);
+        assertThat(january.growth().badgeDew()).isEqualTo(status.growth().badgeDew());
         assertThat(january.growth().streak()).isZero();
         assertThat(january.growth().sprouts()).isEqualTo(2500);
         assertThat(january.growth().achievements()).isEqualTo(status.growth().achievements());
@@ -178,6 +181,42 @@ class SpoonServiceTests {
         assertThat(after.dailySprouts()).isEqualTo(540);
         assertThat(after.sprouts()).isEqualTo(540);
         assertThat(after.milestoneDew()).isEqualTo(55);
+    }
+
+    @Test
+    void allMonthlyBadgesAreReachableAndStopPayingAtTheirGoals() {
+        for (int day = 1; day <= 21; day++) {
+            at("2026-12-%02dT12:00".formatted(day));
+            for (int points : List.of(2, 8, 10)) {
+                spoons.recordActivity(userId, points, "schedule:" + day + ":" + points);
+            }
+        }
+        var status = spoons.status(userId);
+        assertThat(status.growth().badges()).allMatch(b -> b.progress() == b.goal());
+        assertThat(status.growth().badgeDew()).isEqualTo(371);
+        at("2027-01-01T00:00");
+        assertThat(spoons.status(userId).growth().badgeDew()).isEqualTo(371);
+    }
+
+    @Test
+    void badgesSettleAtMonthEndAndPayAgainOnlyForNewCompletions() {
+        at("2026-12-31T23:59");
+        spoons.recordActivity(userId, 8, "schedule:a");
+        spoons.recordActivity(userId, 12, "schedule:b");
+        var status = spoons.status(userId);
+        assertThat(status.balance()).isEqualTo(2 + 3 + 4 + 5);
+        assertThat(status.growth().badges()).hasSize(24).extracting(MonthlyBadges.Badge::id).doesNotHaveDuplicates();
+        for (var tier : MonthlyBadges.Tier.values()) {
+            assertThat(status.growth().badges()).filteredOn(b -> b.tier() == tier).hasSize(8);
+        }
+        at("2027-01-01T00:00");
+        spoons.spend(userId, 29, "purchase");
+        assertThat(spoons.status(userId).balance()).isZero();
+        assertThat(spoons.recordActivity(userId, 8, "schedule:a")).isZero();
+        assertThat(spoons.status(userId).growth().badges()).allMatch(b -> b.progress() == 0);
+        spoons.recordActivity(userId, 8, "schedule:c");
+        assertThat(spoons.status(userId).balance()).isEqualTo(2);
+        assertThatThrownBy(() -> spoons.spend(userId, 3, "over")).isInstanceOf(RuleException.class);
     }
 
     @Test
@@ -220,10 +259,10 @@ class SpoonServiceTests {
 
         credit(50);
         assertThat(Together.run(earns)).filteredOn(Integer.valueOf(12)::equals).hasSize(1);
-        assertThat(spoons.status(userId).balance()).isEqualTo(50);
+        assertThat(spoons.status(userId).balance()).isEqualTo(57);
 
         assertThat(Together.run(spends)).filteredOn(SpoonEntry.class::isInstance).hasSize(2);
-        assertThat(spoons.status(userId).balance()).isEqualTo(10);
+        assertThat(spoons.status(userId).balance()).isEqualTo(17);
     }
 
 }

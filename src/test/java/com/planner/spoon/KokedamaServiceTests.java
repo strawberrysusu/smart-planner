@@ -126,6 +126,7 @@ class KokedamaServiceTests {
 
     @Test
     void accessoriesAttachTogetherAndComeBackWhenDetached() {
+        long before = spoons.status(userId).balance();
         assertThatThrownBy(() -> kokedama.attach(userId, SpoonShopItem.BELL, true)).isInstanceOf(RuleException.class);
         buy(SpoonShopItem.BELL);
         buy(SpoonShopItem.RIBBON);
@@ -139,16 +140,17 @@ class KokedamaServiceTests {
                 .contains(new KokedamaService.Accessory(SpoonShopItem.BELL, false));
         assertThatThrownBy(() -> buy(SpoonShopItem.BELL)).isInstanceOf(RuleException.class);
         assertThatThrownBy(() -> buy(SpoonShopItem.RIBBON)).isInstanceOf(RuleException.class);
-        assertThat(spoons.status(userId).balance()).isEqualTo(80);
+        assertThat(spoons.status(userId).balance()).isEqualTo(before - 70);
     }
 
     @Test
     void nutrientIsNotSoldBeyondTheColors() {
+        long before = spoons.status(userId).balance();
         for (int i = 0; i < 5; i++) {
             buy(SpoonShopItem.NUTRIENT);
         }
         assertThatThrownBy(() -> buy(SpoonShopItem.NUTRIENT)).isInstanceOf(RuleException.class);
-        assertThat(spoons.status(userId).balance()).isEqualTo(50);
+        assertThat(spoons.status(userId).balance()).isEqualTo(before - 100);
     }
 
     @Test

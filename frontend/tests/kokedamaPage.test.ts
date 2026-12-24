@@ -389,10 +389,46 @@ test('지난달 기록이 없어도 선반과 진열장에 업적을 보여 주�
       assert.ok(doc.querySelector('dialog[open] .sprout-panel'))
     }
     const panel = doc.querySelector('.sprout-panel')!
+    const history = doc.querySelector('.past-kokedamas')!
+    assert.equal(history.querySelector('h3')!.textContent, '지난 이끼풀')
+    assert.match(history.textContent, /매월 말.*여기에 표시돼요/)
+    assert.ok(history.compareDocumentPosition(panel) & win.Node.DOCUMENT_POSITION_FOLLOWING)
     assert.doesNotMatch(panel.textContent, /새싹/)
     assert.equal(panel.textContent.includes('이슬 모으기'), page === ShowcasePage)
     assert.equal(panel.querySelectorAll('li[data-earned=true]').length, 1)
     assert.equal(panel.querySelectorAll('progress').length, 3)
     assert.match(panel.textContent, /최고 3\/15일/)
+  }
+})
+
+test('월간 배지에서 조건과 지급액을 확인하고 선반으로 돌아간다', async t => {
+  const growth = {
+    badgeMonth: '2026-12', achievements: [], sprouts: 0, target: 20, activity: 4,
+    badges: [
+      { id: 'SEED', tier: 'EASY', progress: 1, goal: 1, reward: 2 },
+      { id: 'HONEY', tier: 'MEDIUM', progress: 4, goal: 80, reward: 12 },
+      { id: 'COMET', tier: 'HARD', progress: 0, goal: 10, reward: 40 },
+    ],
+  }
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+    assert.equal(init.method, 'GET')
+    return Response.json(url.endsWith('/shelf') ? [] : {
+      month: '2026-12', stage: 'EARLY', waterUsed: 0, waterLeft: 0, color: 'GREEN', ownedColors: ['GREEN'], accessories: [],
+    })
+  })
+  const props = { spoons: { marketUnlocked: true, balance: 2, growth }, onBack() {} }
+  await act(async () => root.render(createElement(KokedamaPage, props)))
+  const shelf = doc.querySelector<HTMLDialogElement>('.kokedama-shelf-dialog')!
+  if (!shelf.open) await act(async () => doc.querySelector<HTMLButtonElement>('button[aria-label="선반"]')!.click())
+  const buttons = shelf.querySelectorAll<HTMLButtonElement>('.badge-grid button')
+  assert.equal(buttons.length, 3)
+  const detail = shelf.querySelector<HTMLDialogElement>('.badge-detail')!
+  for (const [i, text] of [/지갑에 지급 완료/, /총 80점/, /10일 연속/].entries()) {
+    await act(async () => buttons[i].click())
+    assert.ok(detail.open)
+    assert.match(detail.textContent, text)
+    assert.ok(detail.textContent.includes('+' + growth.badges[i].reward + ' 이슬'))
+    await act(async () => detail.querySelector<HTMLButtonElement>('button')!.click())
+    assert.ok(!detail.open && shelf.open)
   }
 })
