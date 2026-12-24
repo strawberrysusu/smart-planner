@@ -21,6 +21,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
@@ -29,6 +30,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
+import com.planner.account.AccountDeletionService;
 import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
 import com.planner.support.TestAccounts;
@@ -100,6 +102,12 @@ class ReminderMailTests {
     @Autowired
     private ScheduleRepository scheduleRepository;
 
+    @Autowired
+    private ExtraReminderRepository extras;
+
+    @Autowired
+    private AccountDeletionService accounts;
+
     @AfterEach
     void reset() {
         reminderService.sendDueReminders(LocalDateTime.of(2999, 12, 31, 23, 59));
@@ -124,6 +132,52 @@ class ReminderMailTests {
         User user = userRepository.findByEmail(email).orElseThrow();
         user.changeEmailNotify(true);
         userRepository.save(user);
+    }
+
+    @Test
+    void recoveryDeliversMissedPrimaryAndExtraOnceOnlyForUpcomingSchedules() {
+        User user = new User("recover-reminders@example.com", "not-a-login", "복구");
+        user.changeEmailNotify(true);
+        Long owner = userRepository.save(user).getId();
+        LocalDate day = LocalDate.of(2037, 1, 10);
+        Schedule upcoming = scheduleRepository.save(new Schedule(owner, day, LocalTime.of(9, 0), null, "예정", 30, true));
+        Schedule past = scheduleRepository.save(new Schedule(owner, day, LocalTime.of(8, 57), null, "시작함", 30, true));
+        extras.save(new ExtraReminder(upcoming, 10));
+        extras.save(new ExtraReminder(past, 10));
+
+        accounts.requestDeletion(owner);
+        reminderService.sendDueReminders(day.atTime(8, 51));
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(owner)).isEmpty();
+        assertThat(fakeMailSender.sent).isEmpty();
+        assertThat(scheduleRepository.findById(upcoming.getId()).orElseThrow().getRemindedAt()).isNull();
+
+        accounts.restore(owner, userRepository.findById(owner).orElseThrow().getSessionVersion());
+        reminderService.sendDueReminders(day.atTime(8, 57));
+        reminderService.sendDueReminders(day.atTime(8, 58));
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(owner))
+                .allMatch(n -> upcoming.getId().equals(n.getScheduleId()) && n.mailState() == Notification.MailState.SENT)
+                .extracting(Notification::leadMinutes).containsExactlyInAnyOrder(30, 10);
+        assertThat(fakeMailSender.sent).hasSize(2).allSatisfy(mail -> {
+            assertThat(mail.getTo()).containsExactly(user.getEmail());
+            assertThat(mail.getText()).contains("예정").doesNotContain("시작함");
+        });
+    }
+
+    @Test
+    void pendingOwnersDoNotOccupyTheFirstPageOfEitherReminderQueue() {
+        Long pending = userRepository.save(new User("pending-page@example.com", "not-a-login", "대기")).getId();
+        Long active = userRepository.save(new User("active-page@example.com", "not-a-login", "활성")).getId();
+        LocalDate day = LocalDate.of(2037, 2, 10);
+        for (Long owner : List.of(pending, active)) {
+            Schedule s = scheduleRepository.save(new Schedule(owner, day, LocalTime.of(10, 0), null, "회의", 30, true));
+            extras.save(new ExtraReminder(s, 10));
+        }
+        accounts.requestDeletion(pending);
+        PageRequest first = PageRequest.of(0, 1);
+        assertThat(scheduleRepository.findDueReminders(day.atTime(9, 50), first))
+                .extracting(Schedule::getUserId).containsExactly(active);
+        assertThat(extras.candidates(10, 0, day, LocalTime.of(9, 50), day, LocalTime.of(10, 0), first))
+                .extracting(ExtraReminderRepository.Candidate::getUserId).containsExactly(active);
     }
 
     @Test

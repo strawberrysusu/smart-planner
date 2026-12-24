@@ -84,10 +84,17 @@ public class ReminderService {
         return created;
     }
 
+    // 후보 조회 뒤 탈퇴를 신청한 회원의 알림까지 발송 완료로 처리하지 않도록 회원부터 잠근다.
+    private Schedule lockActiveSchedule(Long userId, Long scheduleId) {
+        return users.findByIdForUpdate(userId)
+                .filter(user -> !user.isDeletionPending())
+                .flatMap(user -> scheduleRepository.findByIdAndUserIdForUpdate(scheduleId, userId))
+                .orElse(null);
+    }
+
     private Notification remindOne(Schedule schedule, LocalDateTime now) {
         return transaction.execute(status -> {
-            Schedule current = scheduleRepository.findByIdAndUserIdForUpdate(schedule.getId(), schedule.getUserId())
-                    .orElse(null);
+            Schedule current = lockActiveSchedule(schedule.getUserId(), schedule.getId());
             if (current == null || current.getRemindedAt() != null || current.getRemindMinutes() == null
                     || !schedule.getRemindAt().equals(current.getRemindAt())) {
                 return null;
@@ -111,8 +118,7 @@ public class ReminderService {
                     after = item.getId();
                     try {
                         Notification one = transaction.execute(status -> {
-                            Schedule current = scheduleRepository.findByIdAndUserIdForUpdate(
-                                    item.getScheduleId(), item.getUserId()).orElse(null);
+                            Schedule current = lockActiveSchedule(item.getUserId(), item.getScheduleId());
                             if (current == null || Integer.valueOf(minutes).equals(current.getRemindMinutes())
                                     || current.reminderTime(minutes).isAfter(now)
                                     || !extras.findByScheduleIdAndMinutes(current.getId(), minutes)
