@@ -3,14 +3,19 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SubmitE
 import AuthPolicies from './AuthPolicies'
 import { getCurrentUserId, googleChoose, googleConfig, googleConfirm, googleConnect, googleLink, googleLinkConfirm,
   googleLogin, googleNonce, googleSignup, googleStatus,
-  type ApiResult, type GoogleAccountChoice, type User } from './api'
+  type ApiResult, type GoogleAccountChoice, type RecoveryChallenge, type User } from './api'
 import { loadGoogleIdentity, renderGooglePopup } from './googleIdentity'
 import { GoogleLoginHelp, GoogleLoginSlot, UnavailableGoogleLogin } from './GoogleLoginEntry'
 import { GooglePairButton } from './ui/components/ScheduleAccountHelp'
 
 export type GoogleLoginState = 'idle' | 'sending' | 'confirm' | 'confirming'
-type Props = { purpose: 'login'; rememberMe: boolean; onLoggedIn: (user: User) => void; onLoginState: (state: GoogleLoginState, focus?: 'email') => boolean }
-  | { purpose: 'link'; userId: number; userEmail: string }
+type Props = {
+  purpose: 'login'
+  rememberMe: boolean
+  onLoggedIn: (user: User) => void
+  onRecovery: (challenge: RecoveryChallenge) => void
+  onLoginState: (state: GoogleLoginState, focus?: 'email') => boolean
+} | { purpose: 'link'; userId: number; userEmail: string }
 type Stage = GoogleLoginState | 'preparing' | 'ready' | 'error' | 'conflict' | 'linked'
 type Challenge = NonNullable<ApiResult<User>['challenge']> & { seq: number; connecting?: boolean }
 const nonceLifetime = 5 * 60_000
@@ -113,6 +118,11 @@ export default function GoogleAuth(props: Props) {
         const result = await googleLogin(credential, context.rememberMe, preparedNonce)
         if (!current()) return
         submitting.current = false
+        if (result.recovery) {
+          generation.current++
+          context.onRecovery(result.recovery)
+          return
+        }
         if (result.challenge) {
           setChallenge({ ...result.challenge, seq: ++generation.current })
           setStage('confirm')

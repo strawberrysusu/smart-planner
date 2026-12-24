@@ -37,7 +37,8 @@ class GooglePairService {
     }
 
     GoogleAccountPair choice(long primaryId) {
-        return pairs.forMember(primaryId).filter(p -> p.primary().getId() == primaryId).orElse(null);
+        return pairs.forMember(primaryId).filter(p -> p.primary().getId() == primaryId
+                && !p.primary().isDeletionPending() && !p.alternate().isDeletionPending()).orElse(null);
     }
 
     User choose(GoogleNonceStore.PendingLogin pending, String account) {
@@ -89,6 +90,7 @@ class GooglePairService {
         if (primary == alternate || (actor.userId() != primary && actor.userId() != alternate)) throw changed();
         User first = users.findByIdForUpdate(Math.min(primary, alternate)).orElseThrow(GooglePairService::changed);
         User last = users.findByIdForUpdate(Math.max(primary, alternate)).orElseThrow(GooglePairService::changed);
+        if (first.isDeletionPending() || last.isDeletionPending()) throw changed();
         User current = actor.userId().equals(first.getId()) ? first : last;
         if (actor.version() != current.getSessionVersion()) throw changed();
         return primary < alternate ? new Members(first, last) : new Members(last, first);

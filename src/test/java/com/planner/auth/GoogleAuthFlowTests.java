@@ -61,6 +61,7 @@ import com.nimbusds.jose.jwk.gen.RSAKeyGenerator;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import com.planner.account.AccountDeletionService;
 import com.planner.config.TimeConfig;
 import com.planner.notification.ReminderMailer;
 import com.planner.support.TestAccounts;
@@ -115,6 +116,7 @@ class GoogleAuthFlowTests {
     }
     @Autowired private TestTime time;
     @Autowired private UserRepository users;
+    @Autowired private AccountDeletionService deletions;
     @Autowired private GoogleNonceStore nonces;
     @MockitoBean private ReminderMailer mailer;
     private final Map<MockHttpSession, HttpHeaders> googleProofs = new IdentityHashMap<>();
@@ -219,6 +221,53 @@ class GoogleAuthFlowTests {
         assertThat(users.existsByEmail(email("binding"))).isFalse();
         var pending = requestSignup("binding", first.session(), credential, false);
         completeSignup(pending, false);
+    }
+
+    @Test
+    void recoveryRequiresFreshGoogleIdentityAndOriginalSubjectEvenForTheSameEmail() throws Exception {
+        String label = "restore-google";
+        var previous = completeSignup(requestSignup(label), false);
+        Long id = (Long) previous.getRequest().getSession(false).getAttribute(LoginSession.USER_ID);
+        var old = issue("login", null);
+        String oldCredential = verified(label, old.nonce());
+        time.advance(Duration.ofSeconds(2));
+        deletions.requestDeletion(id);
+        mvc.perform(submit(oldCredential, true).session(old.session())).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.recoveryTicket").doesNotExist());
+        var wrong = issue("login", null);
+        String sameEmail = signed("restore-other-subject", email(label), wrong.nonce(), time.trusted);
+        mvc.perform(submit(sameEmail, true).session(wrong.session())).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.recoveryTicket").doesNotExist());
+        var login = issue("login", null);
+        String credential = verified(label, login.nonce());
+        var offer = mvc.perform(submit(credential, true).session(login.session())).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED")).andReturn();
+        assertThat(offer.getResponse().getCookie(COOKIE)).isNull();
+        assertAnonymous(login.session());
+        mvc.perform(submit(credential, true).session(login.session())).andExpect(status().isUnauthorized());
+        String ticket = JsonPath.read(offer.getResponse().getContentAsString(), "$.recoveryTicket");
+        var restored = mvc.perform(post("/api/auth/recover").session(login.session()).secure(true)
+                        .header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"recoveryTicket\":\"" + ticket + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id)).andReturn();
+        var session = (MockHttpSession) restored.getRequest().getSession(false);
+        mvc.perform(get(BASE + "status").session(session)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.linked").value(true));
+        var again = issue("login", null);
+        mvc.perform(submit(verified(label, again.nonce()), false).session(again.session()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+    }
+
+    @Test
+    void pendingGoogleIdentityCannotBePairedFromAnotherAccount() throws Exception {
+        var accounts = existingUsers("restore-pair");
+        deletions.requestDeletion((Long) accounts.google().getAttribute(LoginSession.USER_ID));
+        var local = accounts.local();
+        var request = pair(pairCredential(local, accounts.label()), accounts.alternateEmail(), PASSWORD);
+        mvc.perform(asSettings(local, request)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("GOOGLE_PAIR_CONFLICT"));
+        mvc.perform(as(local, get(BASE + "pair"))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.linked").value(false));
     }
 
     @Test

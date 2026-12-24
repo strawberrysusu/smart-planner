@@ -759,6 +759,15 @@ a.menu-item {
   border-radius: 9999px;
 }
 
+.settings-form .account-deletion .btn-secondary:enabled {
+  color: var(--color-light-error);
+  border-color: currentColor;
+}
+
+.dark .settings-form .account-deletion .btn-secondary:enabled {
+  color: var(--color-dark-error);
+}
+
 .settings-form .segmented {
   gap: 10px;
 }

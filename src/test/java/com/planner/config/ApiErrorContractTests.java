@@ -97,7 +97,8 @@ class ApiErrorContractTests {
     void failedDeletionKeepsTheSession() throws Exception {
         var session = user("account");
         long userId = (Long) session.getAttribute(LoginSession.USER_ID);
-        when(deletion.requestDeletion(userId)).thenThrow(new RuleException(HttpStatus.CONFLICT, "이미 삭제된 계정입니다."));
+        when(deletion.requestDeletion(userId, LoginSession.getSessionVersion(session)))
+                .thenThrow(new RuleException(HttpStatus.CONFLICT, "이미 삭제된 계정입니다."));
         error(delete("/api/account").session(session).headers(settingsHeaders(mvc, session)),
                 409, "CONFLICT", "이미 삭제된 계정입니다.");
         assertThat(session.getAttribute(LoginSession.USER_ID)).isEqualTo(userId);

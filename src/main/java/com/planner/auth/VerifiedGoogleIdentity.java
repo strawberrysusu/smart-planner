@@ -1,3 +1,5 @@
 package com.planner.auth;
 
-public record VerifiedGoogleIdentity(String subject, String verifiedEmail, String nonce) {}
+import java.time.Instant;
+
+public record VerifiedGoogleIdentity(String subject, String verifiedEmail, String nonce, Instant issuedAt) {}

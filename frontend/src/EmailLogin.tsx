@@ -1,7 +1,7 @@
 import { tr, trServer } from './i18n'
 import { useEffect, useState } from 'react'
 import { AuthField } from './AuthField'
-import { emailLoginConfig, requestEmailLoginCode, verifyEmailLoginCode, type User } from './api'
+import { emailLoginConfig, requestEmailLoginCode, verifyEmailLoginCode, type RecoveryChallenge, type User } from './api'
 import { emailError } from './useAuthErrors'
 import RememberMe from './RememberMe'
 import { EmailCodeFields } from './EmailCodeFields'
@@ -13,12 +13,13 @@ type Props = {
   rememberMe: boolean
   onRememberMeChange: (checked: boolean) => void
   onLoggedIn: (user: User) => void
+  onRecovery: (challenge: RecoveryChallenge) => void
   onBack: () => void
 }
 
 type Step = 'checking' | 'retry' | 'unavailable' | 'email' | 'code'
 
-export default function EmailLogin({ initialEmail, rememberMe, onRememberMeChange, onLoggedIn, onBack }: Props) {
+export default function EmailLogin({ initialEmail, rememberMe, onRememberMeChange, onLoggedIn, onRecovery, onBack }: Props) {
   const [step, setStep] = useState<Step>('checking')
   const auth = useEmailCode(step, initialEmail)
   const { form, errors, report, message, setMessage, email, trimmedEmail, notice, setNotice,
@@ -75,6 +76,7 @@ export default function EmailLogin({ initialEmail, rememberMe, onRememberMeChang
     auth.begin('verify')
     const result = await verifyEmailLoginCode(trimmedEmail, auth.code, rememberMe)
     auth.finish()
+    if (result.recovery) return onRecovery(result.recovery)
     if (result.ok && result.status === 200 && result.data !== null) {
       onLoggedIn(result.data)
       return

@@ -24,7 +24,10 @@ async function openSettings(t: TestContext) {
     await win.happyDOM.close()
   })
   const user = { id: 2, nickname: '테스트', email: 'test@example.org', situation: 'STUDENT', useType: 'SOLO' }
-  const state = { allowLogout: false, loginCount: 0, logoutCount: 0, allStatus: 503, requests: [] as RequestInit[] }
+  const state = {
+    allowLogout: false, loginCount: 0, logoutCount: 0, allStatus: 503, requests: [] as RequestInit[],
+    deletions: [] as RequestInit[], deleteResponse: () => Promise.resolve(new Response(null, { status: 503 })),
+  }
   t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
     const url = new URL(input, win.location.href)
     switch (url.pathname) {
@@ -42,6 +45,9 @@ async function openSettings(t: TestContext) {
         state.requests.push(init)
         if (state.allStatus === 403) return Response.json({ code: 'REAUTH_REQUIRED' }, { status: 403 })
         return new Response(null, { status: state.allStatus })
+      case '/api/account':
+        state.deletions.push(init)
+        return state.deleteResponse()
       case '/api/auth/google/config': return Response.json({ enabled: false })
       case '/api/teams/me': return Response.json({ team: null })
       case '/api/calendar': return Response.json({ month: url.searchParams.get('month'), labels: [], dayLabels: [], schedules: [] })
@@ -65,7 +71,21 @@ async function openSettings(t: TestContext) {
   assert.ok(settings)
   await act(async () => settings.click())
   await waitFor('.settings-menu')
-  return { state, waitFor, doc, win, user, alert, vite }
+  const click = async (selector: string) => {
+    const node = await waitFor(selector)
+    await act(async () => node.click())
+  }
+  const verify = async () => {
+    const input = await waitFor('.settings-reauth input[type=password]')
+    assert.doesNotMatch(doc.body.textContent, /모든 기기에서 로그아웃|탈퇴 신청/)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(input, 'mock-login')
+      input.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
+    })
+    await click('.settings-reauth button[type=submit]')
+    await waitFor('.settings-account .settings')
+  }
+  return { state, waitFor, doc, win, user, alert, vite, click, verify }
 }
 
 test('설정 로그아웃이 실패하면 창을 유지하고 성공 후 같은 회원으로 다시 들어오면 달력만 열린다', async t => {
@@ -106,21 +126,7 @@ test('설정 로그아웃이 실패하면 창을 유지하고 성공 후 같은 
 })
 
 test('모든 기기 로그아웃은 본인 확인 후에만 가능하고 취소·오류·증명 만료를 성공으로 처리하지 않는다', async t => {
-  const { state, waitFor, doc, win, vite } = await openSettings(t)
-  const click = async (selector: string) => {
-    const node = await waitFor(selector)
-    await act(async () => node.click())
-  }
-  const verify = async () => {
-    const input = await waitFor('.settings-reauth input[type=password]')
-    assert.doesNotMatch(doc.body.textContent, /모든 기기에서 로그아웃/)
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(input, 'mock-login')
-      input.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
-    })
-    await click('.settings-reauth button[type=submit]')
-    await waitFor('.settings-account .settings')
-  }
+  const { state, waitFor, doc, vite, click, verify } = await openSettings(t)
   const request = async (choice: 'cancel' | 'confirm') => {
     const button = [...doc.querySelectorAll<HTMLButtonElement>('.settings-account button')]
       .find(b => b.textContent.trim() === '모든 기기에서 로그아웃')
@@ -153,4 +159,97 @@ test('모든 기기 로그아웃은 본인 확인 후에만 가능하고 취소�
   assert.equal(state.logoutCount, 0)
   assert.equal((await vite.ssrLoadModule('/src/settingsProof.ts')).hasSettingsProof(), false)
   assert.equal((await vite.ssrLoadModule('/src/api.ts')).getCurrentUserId(), null)
+})
+
+const pendingDeletion = () => Response.json({
+  status: 'PENDING_DELETION', graceDays: 15, requestedAt: '2026-12-24T20:00:37', scheduledFor: '2027-01-08T20:00:37.012345',
+})
+
+async function startDeletion(t: TestContext) {
+  const settings = await openSettings(t)
+  const { doc, user, click, verify, waitFor } = settings
+  await click('.settings-menu > .settings-row')
+  await verify()
+  const ask = async () => {
+    const button = await waitFor('.account-deletion button')
+    assert.ok(button.disabled)
+    assert.match(button.closest('section')!.textContent, /마지막 팀원이면 팀도 삭제/)
+    await click('.account-deletion input[type=checkbox]')
+    assert.equal(button.disabled, false)
+    await click('.account-deletion button')
+    assert.ok(doc.querySelector('[role=alertdialog]')!.textContent.includes(user.email))
+    assert.match(doc.querySelector('[role=alertdialog]')!.textContent, /15일/)
+    assert.equal(doc.activeElement, doc.querySelector('[role=alertdialog] button[data-action=cancel]'))
+  }
+  const confirm = () => click('[role=alertdialog] button[data-action=confirm]')
+  return { ...settings, ask, confirm }
+}
+
+test('탈퇴를 취소하거나 확인 중 증명이 만료되면 서버로 보내지 않고, 실패나 잘못된 응답은 성공으로 처리하지 않는다', async t => {
+  const { state, doc, vite, click, verify, ask, confirm } = await startDeletion(t)
+  await ask()
+  await click('[role=alertdialog] button[data-action=cancel]')
+  await ask()
+  const proof = await vite.ssrLoadModule('/src/settingsProof.ts')
+  await act(async () => proof.expireSettingsProof())
+  assert.equal(doc.querySelector('[role=alertdialog]'), null)
+  assert.equal(state.deletions.length, 0)
+  await verify()
+  for (const reply of [
+    () => Promise.reject(new TypeError('offline')),
+    async () => Response.json({ status: 'PENDING_DELETION' }),
+    async () => new Response(null, { status: 503 }),
+  ]) {
+    state.deleteResponse = reply
+    await ask()
+    await confirm()
+    await confirm() // 실패 안내 닫기
+    assert.ok(doc.querySelector('.account-deletion'))
+    assert.ok(proof.hasSettingsProof())
+  }
+  state.deleteResponse = async () => Response.json({ code: 'REAUTH_REQUIRED' }, { status: 403 })
+  await ask()
+  await confirm()
+  assert.equal(state.deletions.length, 4)
+  assert.ok(doc.querySelector('.settings-reauth'))
+  assert.equal(state.logoutCount, 0)
+})
+
+test('탈퇴 신청은 한 번만 전송하고, 세션과 초안을 지우고 다른 탭에 알린 뒤 서버가 정한 복구 기한을 보여 준다', async t => {
+  const { state, doc, win, vite, waitFor, ask, confirm } = await startDeletion(t)
+  const broadcast = t.mock.method(BroadcastChannel.prototype, 'postMessage')
+  win.sessionStorage.setItem('planner-draft:interview:2:1', 'dummy draft')
+  state.deleteResponse = async () => pendingDeletion()
+  await ask()
+  await confirm()
+  await waitFor('.login-layout form')
+  assert.match(doc.querySelector('.notice')!.textContent, /탈퇴를 신청했어요.*2027-01-08 20:00:37.*한국 시간/)
+  assert.equal(state.deletions.length, 1)
+  assert.equal(state.deletions[0].method, 'DELETE')
+  const headers = new Headers(state.deletions[0].headers)
+  assert.equal(headers.get('X-Settings-Proof'), 'mock-proof')
+  assert.equal(headers.get('X-Planner-User'), '2')
+  assert.equal(headers.get('X-Requested-With'), 'fetch')
+  assert.equal(state.logoutCount, 0)
+  assert.equal(state.requests.length, 0)
+  assert.equal(win.sessionStorage.getItem('planner-draft:interview:2:1'), null)
+  assert.deepEqual(broadcast.mock.calls.map(call => call.arguments), [['changed']])
+  assert.equal((await vite.ssrLoadModule('/src/settingsProof.ts')).hasSettingsProof(), false)
+  assert.equal((await vite.ssrLoadModule('/src/api.ts')).getCurrentUserId(), null)
+})
+
+test('탈퇴 응답을 기다리는 동안 계정이 바뀌면 새 계정은 로그인 상태를 유지한다', async t => {
+  const { state, doc, vite, ask, confirm } = await startDeletion(t)
+  const api = await vite.ssrLoadModule('/src/api.ts')
+  let resolve!: (response: Response) => void
+  const pending = new Promise<Response>(done => { resolve = done })
+  state.deleteResponse = () => pending
+  await ask()
+  await confirm()
+  assert.equal(state.deletions.length, 1)
+  api.setCurrentUserId(3)
+  await act(async () => resolve(pendingDeletion()))
+  assert.equal(api.getCurrentUserId(), 3)
+  assert.equal(doc.querySelector('.login-layout'), null)
+  assert.equal(state.logoutCount, 0)
 })

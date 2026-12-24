@@ -553,6 +553,37 @@ class ManyTeamsTests {
     // --- 탈퇴 ---
 
     @Test
+    void restoringAnAccountKeepsPersonalDataWithoutReopeningSharesOrInvitations() throws Exception {
+        long uid = id(me);
+        long meeting = addWithSharedMemo("복구 일정", friends.getId(), company.getId());
+        call(me, post("/api/calendar/collab/schedules/" + meeting + "/invites"), pick(friends, friend), 200);
+        call(me, post("/api/tasks/lists"), Map.of("id", "restore", "title", "복구 목록", "color", "primary"), 201);
+        call(me, post("/api/goals"), Map.of("title", "복구 목표", "requestId", "restore-goal"), 201);
+        var both = Map.of("shared", true, "teamIds", List.of(friends.getId(), company.getId()));
+        call(me, put("/api/tasks/lists/restore/share"), both, 200);
+        call(me, put("/api/goals/share"), both, 200);
+        assertThat(month(friend, friends).jsonString()).contains("복구 일정 메모", "복구 목록", "복구 목표");
+        String notices = "select count(*) from notifications where user_id = ? and schedule_id = ?";
+        assertThat(db.queryForObject(notices, Integer.class, id(friend), meeting)).isOne();
+
+        deletions.requestDeletion(uid);
+        assertThat(db.queryForObject(notices, Integer.class, id(friend), meeting)).isZero();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> teamService.join(uid, friends.getInviteCode()))
+                .isInstanceOf(TeamRuleException.class);
+        int version = db.queryForObject("select session_version from users where id = ?", Integer.class, uid);
+        deletions.restore(uid, version);
+        assertThat(members.countByUserId(uid)).isZero();
+        assertThat(db.queryForObject("select memo from schedules where id = ? and private_to_me = true and memo_shared = false",
+                String.class, meeting)).isEqualTo("복구 일정 메모");
+        assertThat(db.queryForObject("select title from task_lists where user_id = ? and shared = false",
+                String.class, uid)).isEqualTo("복구 목록");
+        assertThat(db.queryForObject("select title from goals where user_id = ?", String.class, uid)).isEqualTo("복구 목표");
+        teamService.join(uid, company.getInviteCode());
+        assertThat(month(worker, company).jsonString()).doesNotContain("복구 일정", "복구 목록", "복구 목표");
+        assertThat(month(friend, friends).jsonString()).doesNotContain("복구 일정", "복구 목록", "복구 목표");
+    }
+
+    @Test
     void deletingTheAccountLeavesEveryTeamAndTheOthersStay() throws Exception {
         add(me, "둘 다", friends.getId(), company.getId());
         Team alone = teamService.create(id(me), "혼자 팀");

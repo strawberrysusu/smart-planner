@@ -38,12 +38,15 @@ public class GoogleAccountService {
     }
 
     public User login(String subject, String verifiedEmail) {
+        User owner = identifyForLogin(subject, verifiedEmail);
+        if (owner.isDeletionPending()) throw loginRequired();
+        return owner;
+    }
+
+    User identifyForLogin(String subject, String verifiedEmail) {
         byte[] key = subjectKey(subject);
         User owner = identities.findOwner(key).orElse(null);
-        if (owner != null) {
-            if (owner.isDeletionPending()) throw loginRequired();
-            return owner;
-        }
+        if (owner != null) return owner;
         String email = requireEmail(verifiedEmail);
         User existing = users.findByEmail(email).orElse(null);
         if (existing != null && existing.isDeletionPending()) throw loginRequired();

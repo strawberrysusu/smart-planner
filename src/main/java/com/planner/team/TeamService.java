@@ -106,7 +106,7 @@ public class TeamService {
     @Transactional
     public Team create(Long userId, String name) {
         User user = userRepository.findByIdForUpdate(userId).orElseThrow();
-        checkTeamLimit(userId);
+        checkTeamLimit(user);
         Team team = teamRepository.save(new Team(name.trim(), newInviteCode()));
         addMember(team, user);
         spoons.recordFirst(userId, SpoonService.First.TEAM);
@@ -120,7 +120,7 @@ public class TeamService {
     public Team join(Long userId, String inviteCode) {
         User user = userRepository.findByIdForUpdate(userId).orElseThrow();
         // 코드를 찾기 전에 확인한다. 뒤에서 확인하면 더 들어갈 수 없는 사람이 답을 보고 진짜 코드를 가려낼 수 있다
-        checkTeamLimit(userId);
+        checkTeamLimit(user);
         String code = normalizeCode(inviteCode);
         // 번호만 읽는다. 팀을 먼저 읽어 두면 잠근 뒤에도 바뀌기 전 코드가 보인다
         Long teamId = teamRepository.findIdByInviteCode(code).orElseThrow(TeamService::codeNotFound);
@@ -140,8 +140,9 @@ public class TeamService {
         return team;
     }
 
-    private void checkTeamLimit(Long userId) {
-        if (teamMemberRepository.countByUserId(userId) >= MAX_TEAMS) {
+    private void checkTeamLimit(User user) {
+        if (user.isDeletionPending()) throw teamChanged();
+        if (teamMemberRepository.countByUserId(user.getId()) >= MAX_TEAMS) {
             throw new TeamRuleException(HttpStatus.FORBIDDEN, TEAM_LIMIT);
         }
     }
@@ -193,9 +194,7 @@ public class TeamService {
 
     // 초대는 팀원과 함께 지워지므로 답할 수 없게 된 초대 알림도 같이 지운다.
     private void removeWithInviteNotices(TeamMember member) {
-        for (Object[] notice : notifications.inviteNoticesOf(member.getId())) {
-            notifications.deleteByUserIdAndScheduleId((Long) notice[0], (Long) notice[1]);
-        }
+        notifications.clearInviteNotices(member.getId());
         teamMemberRepository.delete(member);
         shares.closeTo(member.getUserId(), member.getTeamId());
     }

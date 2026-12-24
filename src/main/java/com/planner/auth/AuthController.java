@@ -138,13 +138,16 @@ public class AuthController {
             return TooManyAttempts.answer(wait, "로그인 시도가 너무 많습니다.");
         }
 
-        User user = authService.login(request.email(), request.password());
+        User user = authService.verifyLoginPassword(request.email(), request.password());
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(new MessageResponse("이메일 또는 비밀번호가 올바르지 않습니다."));
         }
 
         loginAttemptLimiter.loginSucceeded(email, ip);
+        if (user.isDeletionPending()) {
+            return RecoveryTicket.offer(user, Boolean.TRUE.equals(request.rememberMe()), httpRequest, devices, clock);
+        }
         SessionIssuer.start(user, Boolean.TRUE.equals(request.rememberMe()), httpRequest, response, devices, clock);
         return ResponseEntity.ok(UserResponse.from(user));
     }

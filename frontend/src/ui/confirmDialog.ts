@@ -6,6 +6,7 @@ export type ConfirmOptions = {
   confirmLabel?: string
   cancelLabel?: string
   danger?: boolean
+  signal?: AbortSignal
 }
 
 type DialogEvent = {
@@ -50,6 +51,7 @@ let active: ActiveDialog | null = null
 let sequence = 0
 
 function openDialog(options: ConfirmOptions, allowCancel: boolean): Promise<boolean> {
+  if (options.signal?.aborted) return Promise.resolve(false)
   active?.close(false)
   const foundDoc = (globalThis as unknown as { document?: DocumentLike }).document
   const foundWin = (globalThis as unknown as { window?: WindowLike }).window
@@ -106,9 +108,11 @@ function openDialog(options: ConfirmOptions, allowCancel: boolean): Promise<bool
     doc.body.append(overlay)
 
     let settled = false
+    const cancelDialog = () => close(false)
     function close(result: boolean) {
       if (settled) return
       settled = true
+      options.signal?.removeEventListener('abort', cancelDialog)
       win.removeEventListener('keydown', onKeyDown, true)
       doc.removeEventListener('keydown', onKeyDown, true)
       overlay.remove()
@@ -124,6 +128,7 @@ function openDialog(options: ConfirmOptions, allowCancel: boolean): Promise<bool
     }
     const controller: ActiveDialog = { close }
     active = controller
+    options.signal?.addEventListener('abort', cancelDialog)
 
     function onKeyDown(event: DialogEvent) {
       if (settled || event.isComposing) return

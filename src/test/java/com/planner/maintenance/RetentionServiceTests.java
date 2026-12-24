@@ -72,6 +72,7 @@ class RetentionServiceTests {
         accountDeletion.requestDeletion(id);
         LocalDateTime now = LocalDateTime.now(clock);
         db.update("update account_deletions set scheduled_for = ? where user_id = ?", now.minusMinutes(1), id);
+        db.update("update users set deletion_scheduled_for = ? where id = ?", now.minusMinutes(1), id);
 
         RetentionService.Report report = retention.run();
 

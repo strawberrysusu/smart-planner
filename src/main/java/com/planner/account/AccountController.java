@@ -80,7 +80,7 @@ public class AccountController {
     }
 
     private ResponseEntity<?> requestDeletion(Long userId, HttpServletRequest request, HttpServletResponse response) {
-        DeletionResult result = deletion.requestDeletion(userId);
+        DeletionResult result = deletion.requestDeletion(userId, LoginSession.principal(request).version());
         LoginSession.end(request.getSession(false));
         devices.writeCookie(request, response, null);
         return ResponseEntity.ok(new AccountDeletionResponse(result.status(), result.requestedAt().toString(),

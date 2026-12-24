@@ -18,6 +18,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { NetworkBanner } from './NetworkBanner'
 import { PwaUpdatePrompt } from './PwaUpdatePrompt'
 import { queuePlannerAction } from './plannerLocation'
+import { recoveryDeadline } from './recoveryDeadline'
 import { watchUserActivity, whenFirstVisible } from './sessionActivity'
 import { alertDialog } from './ui/confirmDialog'
 import './ui/confirmDialog.css'
@@ -227,7 +228,30 @@ function Session() {
     setMe((prev) => (prev && prev.id === id ? { ...prev, ...fields } : prev))
   }
 
-  async function logout(scope?: 'all') {
+  function finishLogout(notice: string) {
+    clearAllDrafts()
+    changeSession(null)
+    setMe(null)
+    setScreen('login')
+    setBanner('')
+    setNotice(notice)
+    tellOtherTabs()
+  }
+
+  async function logout(scope?: 'all' | 'delete') {
+    if (scope === 'delete') {
+      if (!me || getCurrentUserId() !== me.id) return
+      const result = await api<{ status: string; scheduledFor: string }>('DELETE', '/api/account')
+      if (getCurrentUserId() !== me.id || result.code === ACCOUNT_CHANGED || result.code === 'REAUTH_REQUIRED') return
+      const deadline = recoveryDeadline(result.data?.scheduledFor)
+      if (result.status !== 200 || result.data?.status !== 'PENDING_DELETION' || !deadline) {
+        void alertDialog(result.status >= 400 && result.status < 500 && result.message
+          ? result.message : tr('탈퇴 신청 결과를 확인할 수 없어요. 새로고침 후 로그인 상태를 확인해 주세요.'))
+        return
+      }
+      finishLogout(tr('탈퇴를 신청했어요. {0} (한국 시간)까지 다시 로그인해 탈퇴를 취소할 수 있어요.', deadline))
+      return
+    }
     const all = scope === 'all'
     const result = await api<null>('POST', all ? '/api/settings/logout-all' : '/api/auth/logout')
     if (result.code === ACCOUNT_CHANGED) {
@@ -239,13 +263,7 @@ function Session() {
       }
       return
     }
-    clearAllDrafts()
-    changeSession(null)
-    setMe(null)
-    setScreen('login')
-    setBanner('')
-    setNotice(all ? tr('모든 기기에서 로그아웃했습니다.') : tr('로그아웃했습니다.'))
-    tellOtherTabs()
+    finishLogout(all ? tr('모든 기기에서 로그아웃했습니다.') : tr('로그아웃했습니다.'))
   }
 
   if (startError !== '') {

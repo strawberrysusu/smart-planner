@@ -3,6 +3,7 @@ package com.planner.account;
 import static com.planner.support.TestAccounts.HEADER;
 import static com.planner.support.TestAccounts.settingsHeaders;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,12 +26,14 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.jayway.jsonpath.JsonPath;
 import com.planner.auth.LoginSession;
+import com.planner.common.RuleException;
 import com.planner.spoon.KokedamaColor;
 import com.planner.spoon.KokedamaService;
 import com.planner.spoon.SpoonService;
 import com.planner.spoon.SpoonShopItem;
 import com.planner.spoon.SpoonShopService;
 import com.planner.support.TestAccounts;
+import com.planner.support.Together;
 import com.planner.team.TeamMemberRepository;
 import com.planner.team.TeamRepository;
 import com.planner.user.UserRepository;
@@ -60,6 +64,9 @@ class AccountDeletionTests {
         MockHttpSession owner = TestAccounts.surveyed(mvc, "delete-owner@example.com", "주인", "STUDENT", "TEAM");
         MockHttpSession member = TestAccounts.surveyed(mvc, "delete-member@example.com", "팀원", "STUDENT", "TEAM");
         long ownerId = userId(owner);
+        db.update("insert into google_identities (user_id, google_subject) values (?, ?)", ownerId, new byte[]{1, 4, 8, 3});
+        db.update("insert into notifications (user_id, message, created_at, mail_state, mail_next_at)"
+                + " values (?, '예약 알림', current_timestamp, 'RETRY', current_timestamp)", ownerId);
         for (int day = 7; day > 0; day--) {
             var date = java.time.LocalDate.now(com.planner.config.TimeConfig.ZONE).minusDays(day);
             db.update("insert into spoon_entries (user_id, amount, requested_amount, kind, source_key, created_at, month_key, week_start) values (?,0,10,'ACTIVITY',?,?,?,?)",
@@ -100,9 +107,12 @@ class AccountDeletionTests {
                         .header(HEADER, "fetch"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("PENDING_DELETION"))
-                .andExpect(jsonPath("$.graceDays").value(30))
+                .andExpect(jsonPath("$.graceDays").value(15))
                 .andExpect(jsonPath("$.scheduledFor").isString());
         assertThat(owner.isInvalid()).isTrue();
+        assertThat(db.queryForObject("select count(*) from google_identities where user_id = ?", Integer.class, ownerId)).isOne();
+        assertThat(db.queryForObject("select count(*) from notifications where user_id = ? and mail_state = 'CANCELLED'"
+                + " and mail_next_at is null", Integer.class, ownerId)).isOne();
         assertThat(users.findById(ownerId).orElseThrow().isDeletionPending()).isTrue();
         assertThat(teamMembers.findFirstByUserIdOrderByJoinedAtAscIdAsc(ownerId)).isEmpty();
         assertThat(teams.existsById(teamId)).isTrue();
@@ -111,21 +121,29 @@ class AccountDeletionTests {
         assertThat(db.queryForObject("select count(*) from schedules where user_id = ?", Integer.class, ownerId))
                 .isEqualTo(1);
         assertThat(deletions.findByUserId(ownerId).orElseThrow().isCompleted()).isFalse();
-        mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
+        var prompt = mvc.perform(post("/api/auth/login").header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"delete-owner@example.com\",\"password\":\"plan-test-77\"}"))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED"))
+                .andReturn().getRequest().getSession(false);
+        assertThat(prompt.getAttribute(LoginSession.USER_ID)).isNull();
         mvc.perform(get("/api/teams/me").session(member))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.team.members.length()").value(1));
 
         assertThat(kokedamas.view(ownerId).color()).isEqualTo(KokedamaColor.PINK);
-        int purged = service.purgeDue(LocalDateTime.now(clock).plusDays(31), 100);
+        var deletion = deletions.findByUserId(ownerId).orElseThrow();
+        assertThat(deletion.getScheduledFor()).isEqualTo(deletion.getRequestedAt().plusDays(15));
+        service.purgeDue(deletion.getScheduledFor().minusSeconds(1), 100);
+        assertThat(users.existsById(ownerId)).isTrue();
+        int purged = service.purgeDue(deletion.getScheduledFor(), 100);
         assertThat(purged).isGreaterThanOrEqualTo(1);
         assertThat(users.findById(ownerId)).isEmpty();
         assertThat(deletions.findByUserId(ownerId).orElseThrow().isCompleted()).isTrue();
         for (String table : new String[] { "schedules:user_id", "tasks:user_id", "task_lists:user_id", "goals:user_id",
                 "creation_receipts:owner_id", "activity_logs:user_id", "day_labels:user_id", "labels:user_id",
-                "notifications:user_id", "spoon_entries:user_id", "spoon_items:user_id", "kokedamas:user_id" }) {
+                "notifications:user_id", "spoon_entries:user_id", "spoon_items:user_id", "kokedamas:user_id",
+                "google_identities:user_id" }) {
             String[] parts = table.split(":");
             assertThat(db.queryForObject("select count(*) from " + parts[0] + " where " + parts[1] + " = ?",
                     Integer.class, ownerId)).as(table).isZero();
@@ -133,6 +151,23 @@ class AccountDeletionTests {
         assertThat(teams.existsById(teamId)).isTrue();
         assertThat(teamMembers.findFirstByUserIdOrderByJoinedAtAscIdAsc(userId(member))).isPresent();
         assertThat(spoons.status(userId(member)).growth().activity()).isEqualTo(10);
+    }
+
+    @Test
+    void onlyOneConcurrentRestoreSucceedsAndStaleDeletionCannotDeleteTheRecoveredAccount() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "restore-once@example.com", "복구", "STUDENT", "SOLO");
+        long id = userId(session);
+        int before = LoginSession.getSessionVersion(session);
+        var pending = service.requestDeletion(id, before);
+        int version = users.findById(id).orElseThrow().getSessionVersion();
+        var outcomes = Together.run(List.of(() -> service.restore(id, version), () -> service.restore(id, version)));
+        assertThat(outcomes.stream().filter(RuleException.class::isInstance)).hasSize(1);
+        assertThat(outcomes.stream().filter(com.planner.user.User.class::isInstance)).hasSize(1);
+        assertThat(deletions.findByUserId(id)).isEmpty();
+        assertThatThrownBy(() -> service.requestDeletion(id, before)).isInstanceOf(RuleException.class);
+        service.purgeDue(pending.scheduledFor().plusDays(1), 100);
+        assertThat(users.findById(id).orElseThrow().isDeletionPending()).isFalse();
+        mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isUnauthorized());
     }
 
     @Test

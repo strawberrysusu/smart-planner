@@ -34,6 +34,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import com.jayway.jsonpath.JsonPath;
+import com.planner.account.AccountDeletionService;
 import com.planner.notification.ReminderMailer;
 import com.planner.user.UserRepository;
 
@@ -85,6 +87,7 @@ class EmailLoginApiTests {
     @Autowired AuthService auth;
     @Autowired UserRepository users;
     @Autowired EmailLoginService logins;
+    @Autowired AccountDeletionService deletions;
 
     private ResultActions submit(String path, String json) throws Exception {
         return mvc.perform(post(path).header(HEADER, "fetch").contentType(MediaType.APPLICATION_JSON).content(json));
@@ -184,6 +187,33 @@ class EmailLoginApiTests {
         verify(email, code, false).andExpect(status().isBadRequest());
         mvc.perform(get("/api/auth/me").session(session)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value(email));
+    }
+
+    @Test
+    void onlyAFreshEmailCodeOffersRecoveryAndItNeverSignsInWithoutConfirmation() throws Exception {
+        String email = "mail-recovery@example.com";
+        Long id = auth.createUser(email, PASSWORD, "메일 복구").getId();
+        request(email);
+        String oldCode = code();
+        time.advance(1);
+        deletions.requestDeletion(id);
+        verify(email, oldCode, true).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.recoveryTicket").doesNotExist());
+        time.advance(60);
+        request(email);
+        String fresh = code();
+        var offer = verify(email, fresh, false).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_RECOVERY_REQUIRED")).andReturn();
+        var session = (MockHttpSession) offer.getRequest().getSession(false);
+        assertThat(session.getAttribute(LoginSession.USER_ID)).isNull();
+        verify(email, fresh, false).andExpect(status().isBadRequest());
+        String ticket = JsonPath.read(offer.getResponse().getContentAsString(), "$.recoveryTicket");
+        var restored = mvc.perform(post("/api/auth/recover").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"recoveryTicket\":\"" + ticket + "\",\"rememberMe\":true}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id)).andReturn();
+        assertThat(restored.getResponse().getCookie("PLANNER_REMEMBER")).isNull();
+        assertThat(users.findById(id).orElseThrow().isDeletionPending()).isFalse();
     }
 
     @Test

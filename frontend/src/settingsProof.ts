@@ -31,6 +31,7 @@ export function settingsHeader(path: string, method: string) {
   if (!grant) return
   if (!hasSettingsProof()) return expireSettingsProof()
   if (/^\/api\/settings(?:[/?]|$)/.test(path)
+    || (method === 'DELETE' && path === '/api/account')
     || (method === 'POST' && /^\/api\/auth\/google\/(link(\/confirm)?|pair|unpair)$/.test(path))) {
     return grant.token
   }

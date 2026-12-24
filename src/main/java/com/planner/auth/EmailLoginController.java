@@ -65,6 +65,9 @@ public class EmailLoginController {
         if (body.code() == null || !body.code().matches("[0-9]{6}")) return response(400, INVALID_CODE);
         User user = logins.verify(email, body.code());
         if (user == null) return response(400, INVALID_CODE);
+        if (user.isDeletionPending()) {
+            return RecoveryTicket.offer(user, Boolean.TRUE.equals(body.rememberMe()), request, devices, clock);
+        }
         SessionIssuer.start(user, Boolean.TRUE.equals(body.rememberMe()), request, response, devices, clock);
         return ResponseEntity.ok(UserResponse.from(user));
     }

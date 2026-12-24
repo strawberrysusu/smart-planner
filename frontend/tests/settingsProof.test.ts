@@ -9,7 +9,7 @@ afterEach(() => {
   setCurrentUserId(null)
 })
 
-test('계정 설정과 Google 연결 변경에만 증명을 전달한다', () => {
+test('계정 설정과 회원 탈퇴, Google 연결 변경에만 증명을 전달한다', () => {
   saveSettingsProof('test', 600000)
   for (const path of ['/api/settings', '/api/settings/nickname', '/api/auth/google/link',
     '/api/auth/google/link/confirm', '/api/auth/google/pair', '/api/auth/google/unpair']) {
@@ -20,6 +20,23 @@ test('계정 설정과 Google 연결 변경에만 증명을 전달한다', () =>
     assert.equal(settingsHeader(path, 'POST'), undefined, path)
   }
   assert.equal(settingsHeader('/api/auth/google/pair', 'GET'), undefined)
+  assert.equal(settingsHeader('/api/account', 'DELETE'), 'test')
+  assert.equal(settingsHeader('/api/account', 'POST'), undefined)
+  assert.equal(settingsHeader('/api/auth/recover', 'POST'), undefined)
+  assert.equal(settingsHeader('/api/account-other', 'DELETE'), undefined)
+})
+
+test('탈퇴 요청이 401을 반환하면 로그인 상태를 확인해도 자동으로 다시 신청하지 않는다', async t => {
+  setCurrentUserId(2)
+  saveSettingsProof('test', 600000)
+  const sent: string[] = []
+  t.mock.method(globalThis, 'fetch', async (path: string) => {
+    sent.push(path)
+    return path === '/api/auth/me' ? Response.json({ id: 2 }) : new Response(null, { status: 401 })
+  })
+  const result = await api('DELETE', '/api/account')
+  assert.equal(result.status, 401)
+  assert.deepEqual(sent, ['/api/account', '/api/auth/me'])
 })
 
 test('재입장해도 10분을 넘겨 연장하지 않는다', t => {

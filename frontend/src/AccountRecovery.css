@@ -1,0 +1,25 @@
+.account-recovery {
+  display: grid;
+  gap: 14px;
+  padding: 16px 0 4px;
+  word-break: keep-all;
+}
+
+.account-recovery .email-login-status {
+  text-align: center;
+  margin-bottom: 0;
+}
+
+.account-recovery time {
+  display: block;
+  margin-top: 2px;
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dark .account-recovery button:first-of-type {
+  background: var(--color-dark-ink);
+  color: var(--color-dark-on-ink);
+}

@@ -58,7 +58,7 @@ public class DailySummaryService {
             for (Long id : notifications.dueSummaries(day, previous, minute, PageRequest.of(0, 500))) {
                 transaction.executeWithoutResult(status -> {
                     var user = users.findByIdForUpdate(id).orElse(null);
-                    if (user == null || !user.summaryEnabled() || user.summaryPreviousDay() != previous
+                    if (user == null || user.isDeletionPending() || !user.summaryEnabled() || user.summaryPreviousDay() != previous
                             || user.summaryMinute() > minute || notifications.existsByUserIdAndSummaryDate(id, day)
                             || schedules.findForMonth(List.of(id), day, day).isEmpty()) return;
                     notifications.save(Notification.summary(id, day, now));
