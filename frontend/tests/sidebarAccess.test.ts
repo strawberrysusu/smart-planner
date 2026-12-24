@@ -189,15 +189,20 @@ test('휴대폰 새 일정은 한글 조합을 유지하고 완료 키로 저장
     Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(title, '팀 회의')
     title.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
   })
-  const enter = (isComposing: boolean) => new win.KeyboardEvent('keydown', {
-    key: 'Enter', bubbles: true, cancelable: true, isComposing,
+  const enter = (isComposing: boolean, keyCode = 13) => new win.KeyboardEvent('keydown', {
+    key: 'Enter', bubbles: true, cancelable: true, isComposing, keyCode,
   })
-  title.dispatchEvent(enter(true))
+  const picking = enter(true, 229)
+  title.dispatchEvent(picking)
+  assert.ok(picking.defaultPrevented)
   assert.ok(doc.activeElement === title)
-  const done = enter(false)
-  title.dispatchEvent(done)
-  assert.ok(done.defaultPrevented)
-  assert.ok(doc.activeElement !== title)
+  for (const isComposing of [true, false]) {
+    title.focus()
+    const done = enter(isComposing)
+    title.dispatchEvent(done)
+    assert.ok(done.defaultPrevented, '막지 않으면 폼이 제출되어 일정이 바로 저장된다')
+    assert.ok(doc.activeElement !== title)
+  }
   assert.equal(doc.querySelector<HTMLInputElement>('#event-title')!.value, '팀 회의')
   title.focus()
   const important = find('#event-title + button[aria-pressed]')

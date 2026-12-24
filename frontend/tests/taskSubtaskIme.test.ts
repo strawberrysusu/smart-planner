@@ -286,3 +286,35 @@ test('월간 달력에서 연 새 할 일은 누른 날짜를 마감일로 켠 �
   await save()
   assert.deepEqual(deadlines, [{ dueDate: '2026-12-20', dueTime: undefined }])
 })
+
+test('휴대폰에서는 새 할 일·할 일 수정 창이 키보드를 먼저 띄우지 않고, 완료 키는 저장하지 않고 입력만 끝낸다', async t => {
+  for (const initialTask of [null, { ...dated, id: 'phone' }]) {
+    const host = doc.createElement('div')
+    doc.body.appendChild(host)
+    const root = createRoot(host)
+    t.after(async () => {
+      await act(async () => root.unmount())
+      host.remove()
+    })
+    const save = t.mock.fn()
+    await act(async () => root.render(createElement(TaskModal, {
+      isOpen: true, isMobile: true, initialTask, defaultTitle: '면접 준비', defaultDate: '2026-12-14',
+      taskLists: [{ id: 'focus', title: '집중' }], defaultListId: 'focus', onClose() {}, onSave: save,
+      tasks: [], events: [], dailyCapacity: 10, todayIso: '2026-12-14',
+    })))
+    const title = host.querySelector<HTMLInputElement>('#task-title')!
+    assert.ok(doc.activeElement === title.closest('[role=dialog]'))
+    assert.equal(title.getAttribute('enterkeyhint'), 'done')
+    for (const isComposing of [true, false]) {
+      title.focus()
+      const done = new win.KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, isComposing, bubbles: true, cancelable: true })
+      await act(async () => { title.dispatchEvent(done) })
+      assert.ok(done.defaultPrevented)
+      assert.ok(doc.activeElement !== title)
+    }
+    title.focus()
+    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="중요 표시"], button[aria-label="중요 표시 해제"]')!.click())
+    assert.ok(doc.activeElement !== title, '다른 설정을 누르면 키보드가 내려간다')
+    assert.equal(save.mock.callCount(), 0)
+  }
+})
