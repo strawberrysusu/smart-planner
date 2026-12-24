@@ -29,11 +29,12 @@ test('소개는 로고 바로 다음 한 번만 나오고 자바 학습은 가�
   assert.ok(doc.querySelector('.auth-recover'))
 })
 
-test('제공자 설정이 없으면 인증용 버튼·외부 SDK·추가 소셜 요청을 만들지 않는다', async () => {
+test('제공자 설정이 없으면 내부 설정 조회만 하고 인증용 버튼·외부 SDK·외부 요청을 만들지 않는다', async () => {
   await login()
   assert.equal(doc.querySelector('script[src],iframe,.google-auth'), null)
   assert.doesNotMatch(doc.body.textContent, /Google로 로그인|카카오로|네이버로|Apple로/)
-  assert.deepEqual([...new Set(calls)], ['/api/auth/google/config'])
+  assert.deepEqual([...new Set(calls)].sort(), ['/api/auth/google/config', '/api/auth/social/config'])
+  assert.equal(doc.querySelector('button.social-login'), null)
 })
 
 test('회원가입 제출 이전과 로그인 양쪽에서 안내 문서를 열 수 있다', async () => {

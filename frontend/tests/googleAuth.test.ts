@@ -55,6 +55,7 @@ const sdk = { accounts: { id: {
 before(() => {
   globalThis.fetch = (async (path, options) => {
     assert.ok(typeof path === 'string' && path.startsWith('/api/'), 'only first-party API')
+    if (path === '/api/auth/social/config' && options?.method === 'GET') return json({ naver: false, kakao: false })
     requests.push({ path, method: options?.method ?? 'GET', body: typeof options?.body === 'string' ? JSON.parse(options.body) : null,
       headers: (options?.headers ?? {}) as Record<string, string> })
     return reply(path)

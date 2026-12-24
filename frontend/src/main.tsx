@@ -10,7 +10,9 @@ import { normalizePlannerEntry } from './plannerLocation'
 import { continueVocaLogin, isVocaReturn } from './vocaLogin'
 import { currentLanguage, tr } from './i18n'
 import { loadLanguage } from './languagePacks'
+import { captureSocialCallback } from './socialCallback'
 
+captureSocialCallback()
 installErrorDiagnostics()
 installNetworkListeners()
 if (import.meta.env.PROD) registerServiceWorker()

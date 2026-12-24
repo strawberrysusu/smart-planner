@@ -29,6 +29,7 @@ beforeEach(() => {
   responses = []
   globalThis.fetch = (async (path, options) => {
     if (path === '/api/auth/google/config') return Response.json({ enabled: false })
+    if (path === '/api/auth/social/config' && options?.method === 'GET') return Response.json({ naver: false, kakao: false })
     calls.push({
       method: options?.method ?? 'GET',
       path: String(path),

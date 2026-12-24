@@ -146,6 +146,20 @@ public class ReminderMailer {
         deliverHtml(to, subject, text, loginCodeHtml(code), "email-login", code);
     }
 
+    public void sendSocialEnrollmentCode(String to, String provider, String code) {
+        String name = switch (provider) {
+            case "naver" -> "네이버";
+            case "kakao" -> "카카오";
+            default -> throw new IllegalArgumentException("Unsupported login provider");
+        };
+        String purpose = name + " 계정 연결 또는 회원가입";
+        String heading = purpose + " 인증번호";
+        String text = "인증번호: " + code + "\n" + purpose + "을 직접 요청한 경우에만 10분 안에 입력해 주세요."
+                + "\n누구에게도 인증번호를 알려 주지 마세요. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.";
+        deliverHtml(to, "[펜타스크] " + heading, text,
+                codeHtml(code, heading, "직접 요청한 " + purpose, purpose + " 확인 절차"), "social-enrollment", code);
+    }
+
     public void sendSignupCode(String to, String code) {
         String subject = "[펜타스크] 회원가입 인증번호";
         String text = "인증번호: " + code + "\n10분 안에 회원가입 화면에 입력해 주세요."

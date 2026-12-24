@@ -2,6 +2,7 @@ import { clearSettingsProof, expireSettingsProof, settingsHeader } from './setti
 import { tr, trServer } from './i18n.ts'
 import { beginNetworkRequest, isOnline, SLOW_REQUEST_MS } from './networkStatus.ts'
 import { recoveryDeadline } from './recoveryDeadline.ts'
+import { takeSocialCallback, type SocialProvider, type SocialReturn } from './socialCallback.ts'
 
 export type User = {
   id: number
@@ -17,6 +18,8 @@ export type GoogleSignupChallenge = { signupTicket: string; email: string }
 export type GoogleChoiceChallenge = { choiceTicket: string; email: string; alternateEmail: string }
 export type GoogleAccountChoice = 'primary' | 'alternate'
 export type RecoveryChallenge = { recoveryTicket: string; scheduledFor: string }
+export type SocialEnrollment = { provider: SocialProvider; ticket: string }
+export type SocialConfig = Record<SocialProvider, boolean> & { naverReviewOnly: boolean }
 
 export type ApiResult<T> = {
   ok: boolean
@@ -24,6 +27,7 @@ export type ApiResult<T> = {
   data: T | null
   challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
   recovery?: RecoveryChallenge
+  enrollment?: SocialEnrollment
   message: string
   requestId?: string
   details?: { field: string; message: string }[]
@@ -44,6 +48,7 @@ let currentUserId: number | null = null
 
 export function setCurrentUserId(id: number | null) {
   if (id === null || id !== currentUserId) clearSettingsProof()
+  if (id !== null) takeSocialCallback()
   currentUserId = id
 }
 
@@ -176,6 +181,7 @@ function isAuthPath(path: string) {
     || path === '/api/auth/google/choose' || path === '/api/auth/google/connect'
     || path === '/api/auth/email-login/config' || path === '/api/auth/email-login/request'
     || path === '/api/auth/email-login/verify'
+    || path.startsWith('/api/auth/social/')
 }
 
 export function login(email: string, password: string, rememberMe: boolean) {
@@ -184,6 +190,26 @@ export function login(email: string, password: string, rememberMe: boolean) {
 
 export function recoverAccount(recoveryTicket: string) {
   return api<User>('POST', '/api/auth/recover', { recoveryTicket })
+}
+
+export function socialConfig() {
+  return api<SocialConfig>('GET', '/api/auth/social/config', undefined, { background: true })
+}
+
+export function startSocialLogin(provider: SocialProvider, rememberMe: boolean) {
+  return api<{ url: string }>('POST', '/api/auth/social/start', { provider, rememberMe })
+}
+
+export function exchangeSocialCode(callback: SocialReturn) {
+  return api<User>('POST', '/api/auth/social/callback', callback)
+}
+
+export function sendSocialCode(ticket: string, email: string) {
+  return api<{ message: string }>('POST', '/api/auth/social/send', { ticket, email })
+}
+
+export function confirmSocialEmail(ticket: string, email: string, code: string) {
+  return api<User>('POST', '/api/auth/social/confirm', { ticket, email, code })
 }
 
 export function emailLoginConfig() {
@@ -372,12 +398,22 @@ async function send<T>(
   const message = pickMessage(response.status, data)
 
   if (method === 'POST' && sentAs === null && response.status === 409 && code === 'ACCOUNT_RECOVERY_REQUIRED'
-    && (path === '/api/auth/login' || path === '/api/auth/google/login' || path === '/api/auth/email-login/verify')
+    && (path === '/api/auth/login' || path === '/api/auth/google/login' || path === '/api/auth/email-login/verify'
+      || path === '/api/auth/social/callback')
     && typeof data === 'object' && data !== null && 'recoveryTicket' in data && typeof data.recoveryTicket === 'string'
     && data.recoveryTicket.trim() && 'scheduledFor' in data && typeof data.scheduledFor === 'string'
     && recoveryDeadline(data.scheduledFor)) {
     const recovery = { recoveryTicket: data.recoveryTicket, scheduledFor: data.scheduledFor }
     return { ok: false, status: response.status, data: null, message, code, recovery, ...metadata }
+  }
+
+  if (method === 'POST' && sentAs === null && path === '/api/auth/social/callback'
+    && response.status === 409 && code === 'SOCIAL_ENROLL'
+    && typeof data === 'object' && data !== null && 'provider' in data
+    && (data.provider === 'naver' || data.provider === 'kakao')
+    && 'ticket' in data && typeof data.ticket === 'string' && data.ticket.trim()) {
+    const enrollment: SocialEnrollment = { provider: data.provider, ticket: data.ticket }
+    return { ok: false, status: response.status, data: null, message, code, enrollment, ...metadata }
   }
 
   const differentEmail = path === '/api/auth/google/link' && code === 'GOOGLE_DIFFERENT_EMAIL'

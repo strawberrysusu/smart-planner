@@ -1,6 +1,17 @@
 import type { Translation } from '../i18n.ts'
 
 export const TEXTS: Record<string, Translation> = {
+  '네이버': ['Naver', 'NAVER'],
+  '카카오': ['Kakao', 'Kakao'],
+  '네이버 로그인': ['Login with Naver', 'NAVERでログイン'],
+  '카카오 로그인': ['Login with Kakao', 'Kakaoでログイン'],
+  '검수 전에는 등록된 테스터만 네이버로 로그인할 수 있어요.': ['Only registered testers can sign in with Naver before approval.', '審査が完了するまでは、登録済みのテスターのみNAVERでログインできます。'],
+  '비밀번호 찾기': ['Forgot password?', 'パスワードを忘れた方'],
+  '로그인을 마치지 못했어요. 다시 시도해 주세요.': ['Could not complete sign-in. Please try again.', 'ログインを完了できませんでした。もう一度お試しください。'],
+  '{0} 계정 연결': ['Link your {0} account', '{0}アカウントを連携'],
+  '처음 한 번만 이메일을 확인해요. 기존 일정이 있다면 펜타스크에 가입한 이메일을 입력하세요.': ['Verify your email once. To keep your events, enter the email you already use for pentask.', '初回のみメール認証が必要です。既存の予定を引き継ぐ場合はpentaskに登録済みのメールアドレスを入力してください。'],
+  '동의하고 연결하기': ['Agree and link account', '同意して連携'],
+  '위 이메일로 가입한 펜타스크 계정에 {0} 로그인을 연결해요. 가입한 적이 없으면 새 계정을 만들어요.': ['We’ll link {0} sign-in to the pentask account with the email above. If you don’t have one, we’ll create one.', '上記メールアドレスのpentaskアカウントに{0}ログインを連携します。未登録の場合は新規アカウントを作成します。'],
   '회원 탈퇴': ['Delete account', '退会'],
   '신청 즉시 모든 기기에서 로그아웃돼요. 15일 안에 다시 로그인해 탈퇴를 취소하면 일정과 할 일을 되찾을 수 있어요.': ['You will be signed out on all devices. Sign in again within 15 days and cancel deletion to recover your events and tasks.', '申請すると、すべての端末からログアウトします。15日以内に再度ログインして退会を取り消すと、予定とタスクを復元できます。'],
   '모든 팀에서 바로 나가며, 마지막 팀원이면 팀도 삭제돼요. 계정을 복구해도 팀 소속과 약속 초대는 돌아오지 않아요.': ['You will leave all teams immediately. Teams where you are the last member will be deleted. Team memberships and meeting invitations cannot be restored.', 'すべてのチームからすぐに退出します。最後のメンバーだった場合、チームも削除されます。チームへの参加状況と予定への招待は復元できません。'],

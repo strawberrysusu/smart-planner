@@ -7,7 +7,8 @@ type GoogleIdentity = {
     callback: (response: { credential?: string }) => void
   }): void
   renderButton(container: HTMLElement, options: {
-    type: 'standard'; theme: 'outline'; size: 'large'; text: 'continue_with'; locale: 'ko' | 'en' | 'ja'
+    type: 'standard'; theme: 'outline' | 'filled_black'; size: 'large'; text: 'continue_with'; locale: 'ko' | 'en' | 'ja'
+    width?: number
   }): void
 }
 
@@ -64,5 +65,17 @@ export function renderGooglePopup(sdk: GoogleIdentity, container: HTMLElement, c
       onCredential(response?.credential ?? '')
     },
   })
-  sdk.renderButton(container, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale: buttonLocale() })
+  const login = container.closest('.login-providers')
+  let lastWidth = -1
+  function fit() {
+    const width = Math.min(400, login?.clientWidth ?? 0)
+    if (used || width === lastWidth) return
+    if (lastWidth !== -1) container.replaceChildren()
+    lastWidth = width
+    const theme = login?.closest('.dark') ? 'filled_black' : 'outline'
+    sdk.renderButton(container, { type: 'standard', theme, size: 'large', text: 'continue_with',
+      locale: buttonLocale(), ...(width && { width }) })
+  }
+  fit()
+  return fit
 }
