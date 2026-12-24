@@ -41,7 +41,9 @@ class ReminderDeliveryService {
     }
 
     Notification save(Notification item, LocalDate taskDueDate) {
-        if (mailer.remindersEnabled() && users.findById(item.getUserId()).filter(u -> u.isEmailNotify()).isPresent()) {
+        var user = users.findById(item.getUserId()).orElse(null);
+        if (user == null || user.isDeletionPending()) return null;
+        if (mailer.remindersEnabled() && user.isEmailNotify()) {
             item.queueMail(taskDueDate);
         }
         return notifications.save(item);
@@ -76,7 +78,8 @@ class ReminderDeliveryService {
 
     private MailState send(Notification item, LocalDateTime now) {
         var user = users.findById(item.getUserId()).orElse(null);
-        if (user == null || !user.isEmailNotify() || !stillDue(item, now, user.zone())) return MailState.CANCELLED;
+        if (user == null || user.isDeletionPending() || !user.isEmailNotify()
+                || !stillDue(item, now, user.zone())) return MailState.CANCELLED;
         try {
             if (item.getTaskId() == null) {
                 mailer.send(user.getEmail(), item.getMessage());

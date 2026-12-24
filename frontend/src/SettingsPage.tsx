@@ -385,9 +385,59 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, embedd
             onSaved={(user) => patchUser(user.id, { situation: user.situation })}
           />
           <EmailForm data={data} onSaved={(on) => setData((prev) => prev && { ...prev, emailNotify: on })} />
+          <AccountDeletion user={data.user} onLogout={onLogout} />
         </div>
       )}
     </div>
+  )
+}
+
+function AccountDeletion({ user, onLogout }: { user: User; onLogout: Logout }) {
+  const [acknowledged, setAcknowledged] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const dialog = useRef<AbortController | null>(null)
+  useEffect(() => () => dialog.current?.abort(), [])
+
+  async function confirmDeletion() {
+    if (!acknowledged || busy) return
+    dialog.current = new AbortController()
+    setBusy(true)
+    try {
+      const confirmed = await confirmDialog({
+        signal: dialog.current.signal,
+        title: tr('회원 탈퇴를 신청할까요?'),
+        message: user.email + '\n\n' + tr('15일이 지나면 계정과 개인 자료를 복구할 수 없어요. 저장하지 않은 내용은 사라질 수 있어요.'),
+        cancelLabel: tr('계정 유지'),
+        confirmLabel: tr('탈퇴 신청'),
+        danger: true,
+      })
+      if (confirmed && !dialog.current.signal.aborted && getCurrentUserId() === user.id && hasSettingsProof()) {
+        await onLogout('delete')
+      }
+    } finally {
+      dialog.current = null
+      setAcknowledged(false)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel account-deletion" aria-labelledby="account-deletion-title">
+      <h2 id="account-deletion-title">{tr('회원 탈퇴')}</h2>
+      <p className="sub small">{tr('신청 즉시 모든 기기에서 로그아웃돼요. 15일 안에 다시 로그인해 탈퇴를 취소하면 일정과 할 일을 되찾을 수 있어요.')}</p>
+      <ul className="sub small flex flex-col gap-2 list-disc pl-5">
+        <li>{tr('모든 팀에서 바로 나가며, 마지막 팀원이면 팀도 삭제돼요. 계정을 복구해도 팀 소속과 약속 초대는 돌아오지 않아요.')}</li>
+        <li>{tr('일정·메모·할 일 목록·목표는 공유가 해제돼요.')}</li>
+        <li>{tr('다른 계정과의 연동은 해제돼요.')}</li>
+      </ul>
+      <label className="check">
+        <input type="checkbox" checked={acknowledged} disabled={busy} onChange={event => setAcknowledged(event.target.checked)} />
+        {tr('팀과 초대에 미치는 영향을 확인했어요.')}
+      </label>
+      <button type="button" className="btn-secondary" disabled={!acknowledged || busy} onClick={confirmDeletion}>
+        {tr('탈퇴 신청')}
+      </button>
+    </section>
   )
 }
 

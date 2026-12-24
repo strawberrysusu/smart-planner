@@ -89,6 +89,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     @Query("select i.guest.userId, i.schedule.id from MeetingInvite i where i.guest.id = :memberId or i.host.id = :memberId")
     List<Object[]> inviteNoticesOf(@Param("memberId") Long memberId);
 
+    default void clearInviteNotices(Long memberId) {
+        for (Object[] notice : inviteNoticesOf(memberId)) {
+            deleteByUserIdAndScheduleId((Long) notice[0], (Long) notice[1]);
+        }
+    }
+
     @Modifying
     @Transactional
     @Query("delete from Notification n where n.userId = :userId and n.scheduleId = :scheduleId")

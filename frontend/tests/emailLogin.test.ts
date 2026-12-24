@@ -76,6 +76,73 @@ const click = (selector: string) => act(async () => {
   ;(node as InstanceType<typeof win.HTMLElement>).click()
 })
 
+const recovery = () => Response.json({
+  code: 'ACCOUNT_RECOVERY_REQUIRED', recoveryTicket: 'mock-recovery', scheduledFor: '2030-01-02T09:15:24.812345',
+}, { status: 409 })
+
+async function pendingPassword(...more: Response[]) {
+  await mount(recovery(), ...more)
+  await type('email', email)
+  await type('password', 'test-only')
+  await clickButton('로그인')
+}
+
+test('비밀번호를 맞혀도 복구 전에는 로그인하지 않고, 탈퇴 유지 시 비밀번호와 확인값을 버린다', async () => {
+  await pendingPassword(Response.json(user))
+  assert.deepEqual(logged, [])
+  assert.equal(doc.activeElement?.textContent, '탈퇴 신청을 취소할까요?')
+  assert.equal(doc.querySelector('time')?.textContent, '2030-01-02 09:15:24')
+  assert.match(doc.body.textContent, /영구 삭제.*한국 시간.*팀에는 다시 가입/)
+  assert.doesNotMatch(doc.body.innerHTML, /mock-recovery|test-only/)
+  assert.equal(doc.querySelector('input'), null)
+  await clickButton('탈퇴 신청 유지')
+  assert.equal(input('password').value, '')
+  assert.equal(input('email').value, email)
+  assert.deepEqual(calls.map(c => c.path), ['/api/auth/login'])
+  assert.deepEqual(logged, [])
+  await type('password', 'test-only')
+  await clickButton('로그인')
+  assert.deepEqual(logged, [{ user, method: 'email' }])
+})
+
+test('이메일 코드 확인 후 복구를 선택하면 확인값만 한 번 전송하고 로그인한다', async () => {
+  await mount(enabled(), sent(), recovery(), Response.json(user))
+  await clickButton('이메일 인증번호로 로그인')
+  await type('email', email)
+  await clickButton('인증번호 받기')
+  await type('code', '012345')
+  await clickButton('로그인')
+  assert.deepEqual(logged, [])
+  assert.equal(doc.querySelector('input[name=code]'), null)
+  const restore = button('계정 복구하고 로그인')
+  await act(async () => { restore.click(); restore.click() })
+  assert.deepEqual(calls.slice(3), [{ method: 'POST', path: '/api/auth/recover', body: { recoveryTicket: 'mock-recovery' } }])
+  assert.deepEqual(logged, [{ user, method: 'email' }])
+})
+
+for (const [code, expected] of [
+  ['ACCOUNT_RECOVERY_EXPIRED', /만료/],
+  ['ACCOUNT_RECOVERY_CLOSED', /기한이 지났어요/],
+  ['SERVER_ERROR', /복구 결과를 확인하지 못했어요/],
+] as const) {
+  test('복구 요청 실패 시 확인값을 재사용하지 않고 로그인으로 돌아간다 ' + code, async () => {
+    await pendingPassword(Response.json({ code }, { status: code === 'SERVER_ERROR' ? 500 : 409 }))
+    await clickButton('계정 복구하고 로그인')
+    assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', expected)
+    assert.equal(input('password').value, '')
+    assert.deepEqual(calls.map(c => c.path), ['/api/auth/login', '/api/auth/recover'])
+    assert.deepEqual(logged, [])
+  })
+}
+
+test('브라우저에서 페이지를 벗어나면 복구 화면을 유지하지 않는다', async () => {
+  await pendingPassword()
+  await act(async () => { win.dispatchEvent(new win.Event('pagehide')) })
+  assert.equal(input('password').value, '')
+  assert.deepEqual(calls.map(c => c.path), ['/api/auth/login'])
+  assert.deepEqual(logged, [])
+})
+
 test('이메일 인증번호로 로그인: 이메일 확인, 재전송 안내, 6자리 코드 검증과 로그인 유지', async () => {
   await mount(enabled(), sent(), error('인증번호가 올바르지 않거나 만료되었습니다. 5회 실패하면 다시 요청해 주세요.'), Response.json(user))
   await clickButton('이메일 인증번호로 로그인')

@@ -65,7 +65,8 @@ public class GoogleCredentialVerifier {
             if (!JWSAlgorithm.RS256.equals(jwt.getHeader().getAlgorithm()) || jwt.getHeader().getKeyID() == null
                     || jwt.getHeader().getKeyID().isBlank()) throw invalid();
             JWTClaimsSet claims = processor.process(jwt, null);
-            return new VerifiedGoogleIdentity(claims.getSubject(), claims.getStringClaim("email"), claims.getStringClaim("nonce"));
+            return new VerifiedGoogleIdentity(claims.getSubject(), claims.getStringClaim("email"),
+                    claims.getStringClaim("nonce"), claims.getIssueTime().toInstant());
         } catch (KeySourceException unavailable) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Google 인증을 잠시 사용할 수 없습니다.");
         } catch (ParseException | BadJOSEException | JOSEException | IllegalArgumentException invalidToken) {

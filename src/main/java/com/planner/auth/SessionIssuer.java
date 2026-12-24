@@ -9,6 +9,18 @@ import jakarta.servlet.http.HttpSession;
 final class SessionIssuer {
     private SessionIssuer() {}
 
+    static boolean anonymous(HttpServletRequest request, PersistentLoginService devices) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            synchronized (session) {
+                try { if (session.getAttribute(LoginSession.USER_ID) != null) return false; }
+                catch (IllegalStateException expired) { return false; }
+            }
+        }
+        String presented = PersistentLoginService.presented(request);
+        return presented == null || devices.valid(PersistentLoginService.hash(presented)) == null;
+    }
+
     static void start(User user, boolean rememberMe, HttpServletRequest httpRequest, HttpServletResponse response,
             PersistentLoginService devices, Clock clock) {
         HttpSession previous = httpRequest.getSession(false);

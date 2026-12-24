@@ -1,6 +1,7 @@
 import { clearSettingsProof, expireSettingsProof, settingsHeader } from './settingsProof.ts'
 import { tr, trServer } from './i18n.ts'
 import { beginNetworkRequest, isOnline, SLOW_REQUEST_MS } from './networkStatus.ts'
+import { recoveryDeadline } from './recoveryDeadline.ts'
 
 export type User = {
   id: number
@@ -15,12 +16,14 @@ export type GoogleLinkChallenge = { linkTicket: string; email: string }
 export type GoogleSignupChallenge = { signupTicket: string; email: string }
 export type GoogleChoiceChallenge = { choiceTicket: string; email: string; alternateEmail: string }
 export type GoogleAccountChoice = 'primary' | 'alternate'
+export type RecoveryChallenge = { recoveryTicket: string; scheduledFor: string }
 
 export type ApiResult<T> = {
   ok: boolean
   status: number
   data: T | null
   challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
+  recovery?: RecoveryChallenge
   message: string
   requestId?: string
   details?: { field: string; message: string }[]
@@ -29,7 +32,7 @@ export type ApiResult<T> = {
 }
 
 export const ACCOUNT_CHANGED = 'ACCOUNT_CHANGED'
-export type Logout = (scope?: 'all') => void | Promise<void>
+export type Logout = (scope?: 'all' | 'delete') => void | Promise<void>
 
 export const SCHEDULE_CHANGED = 'SCHEDULE_CHANGED'
 
@@ -168,7 +171,7 @@ function checkLoginAgain(background: boolean): Promise<LoginCheck> {
 
 function isAuthPath(path: string) {
   return path === '/api/auth/login' || path === '/api/auth/me' || path === '/api/auth/logout' || path === '/api/auth/signup'
-    || path === '/api/auth/signup/verify'
+    || path === '/api/auth/signup/verify' || path === '/api/auth/recover'
     || path === '/api/auth/google/login' || path === '/api/auth/google/confirm' || path === '/api/auth/google/signup'
     || path === '/api/auth/google/choose' || path === '/api/auth/google/connect'
     || path === '/api/auth/email-login/config' || path === '/api/auth/email-login/request'
@@ -177,6 +180,10 @@ function isAuthPath(path: string) {
 
 export function login(email: string, password: string, rememberMe: boolean) {
   return api<User>('POST', '/api/auth/login', { email, password, rememberMe })
+}
+
+export function recoverAccount(recoveryTicket: string) {
+  return api<User>('POST', '/api/auth/recover', { recoveryTicket })
 }
 
 export function emailLoginConfig() {
@@ -364,6 +371,15 @@ async function send<T>(
 
   const message = pickMessage(response.status, data)
 
+  if (method === 'POST' && sentAs === null && response.status === 409 && code === 'ACCOUNT_RECOVERY_REQUIRED'
+    && (path === '/api/auth/login' || path === '/api/auth/google/login' || path === '/api/auth/email-login/verify')
+    && typeof data === 'object' && data !== null && 'recoveryTicket' in data && typeof data.recoveryTicket === 'string'
+    && data.recoveryTicket.trim() && 'scheduledFor' in data && typeof data.scheduledFor === 'string'
+    && recoveryDeadline(data.scheduledFor)) {
+    const recovery = { recoveryTicket: data.recoveryTicket, scheduledFor: data.scheduledFor }
+    return { ok: false, status: response.status, data: null, message, code, recovery, ...metadata }
+  }
+
   const differentEmail = path === '/api/auth/google/link' && code === 'GOOGLE_DIFFERENT_EMAIL'
   if (method === 'POST' && response.status === 409 && (path === '/api/auth/google/login' || differentEmail)
     && typeof data === 'object' && data !== null && 'email' in data && isGoogleEmail(data.email)) {
@@ -391,7 +407,8 @@ async function send<T>(
     const googleMutation = method === 'POST' && (path === '/api/auth/google/link' || path === '/api/auth/google/link/confirm'
       || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair'
       || (path === '/api/reauth' && typeof body === 'object' && body !== null && 'credential' in body))
-    if (check === 'same' && mayRetry && !googleMutation) {
+    const deletingAccount = method === 'DELETE' && path === '/api/account'
+    if (check === 'same' && mayRetry && !googleMutation && !deletingAccount) {
       return send<T>(method, path, body, options, false)
     }
     if (check === 'other') {

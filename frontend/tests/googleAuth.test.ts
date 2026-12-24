@@ -379,6 +379,45 @@ const googleArea = () => {
   return area
 }
 
+for (const outcome of ['success', 'account', 'unmount', 'offline'] as const) {
+  test('Google 본인 확인 후 탈퇴 취소는 한 번만 전송하고 현재 화면에서만 로그인한다 ' + outcome, async () => {
+    Object.assign(win, { google: sdk })
+    const normal = reply
+    const deferred = pendingReply()
+    const restorePath = '/api/auth/recover'
+    reply = path => {
+      if (path === googleLoginPath) return json({
+        code: 'ACCOUNT_RECOVERY_REQUIRED', recoveryTicket: 'mock-recovery', scheduledFor: '2030-05-12T23:59',
+      }, 409)
+      if (path === restorePath) {
+        if (outcome === 'offline') throw new TypeError('Failed to fetch')
+        return deferred.promise
+      }
+      return normal(path)
+    }
+    await loginForm()
+    await credential(0); await credential(0)
+    assert.deepEqual(requests.map(r => r.path), loginPaths)
+    assert.deepEqual(loggedIn, [])
+    assert.equal(doc.querySelector('iframe,input'), null)
+    assert.equal(doc.querySelector('time')?.textContent, '2030-05-12 23:59')
+    await click('계정 복구하고 로그인')
+    const attempts = requests.filter(r => r.path === restorePath)
+    assert.equal(attempts.length, 1)
+    assert.equal(attempts[0].headers['X-Requested-With'], 'fetch')
+    assert.deepEqual(attempts[0].body, { recoveryTicket: 'mock-recovery' })
+    if (outcome === 'offline') {
+      assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /복구 결과를 확인하지 못했어요/)
+    } else {
+      assert.ok(button('탈퇴 신청 유지').disabled)
+      if (outcome === 'account') setCurrentUserId(8)
+      if (outcome === 'unmount') await act(async () => root.render(null))
+      await act(async () => deferred.resolve(json(user)))
+    }
+    assert.deepEqual(loggedIn, outcome === 'success' ? [user] : [])
+  })
+}
+
 test('StrictMode에서도 공식 버튼 하나만 준비하고 첫 클릭은 바로 Google로 전달된다', async () => {
   let clicks = 0
   Object.assign(win, { google: { accounts: { id: { ...sdk.accounts.id,

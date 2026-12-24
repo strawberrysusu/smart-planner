@@ -212,8 +212,14 @@ public class User {
         if (deletionRequestedAt == null) {
             deletionRequestedAt = now;
             deletionScheduledFor = scheduledFor;
-            invalidateSessions();
+            logoutAllDevices();
         }
+    }
+
+    public void cancelDeletion() {
+        deletionRequestedAt = null;
+        deletionScheduledFor = null;
+        logoutAllDevices();
     }
 
 }

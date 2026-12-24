@@ -5,6 +5,7 @@ import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -92,7 +93,7 @@ public class EmailLoginService {
 
     private void deliver(String email, Challenge challenge, String code) {
         User user = users.findByEmail(email).orElse(null);
-        if (user == null || user.isDeletionPending() || !email.equals(user.getEmail())) return;
+        if (user == null || !email.equals(user.getEmail()) || !eligible(user, challenge)) return;
         Account account = new Account(user.getId(), user.getSessionVersion());
         synchronized (this) {
             if (challenges.get(email) != challenge || challenge.expired(clock.instant())) return;
@@ -119,11 +120,18 @@ public class EmailLoginService {
         challenge.attempts = 0;
         Account account = challenge.recipient;
         User user = users.findById(account.id()).orElse(null);
-        if (user == null || user.isDeletionPending() || !email.equals(user.getEmail())
+        if (user == null || !email.equals(user.getEmail()) || !eligible(user, challenge)
                 || user.getSessionVersion() != account.version()) {
             return null;
         }
         return user;
+    }
+
+    private boolean eligible(User user, Challenge challenge) {
+        if (!user.isDeletionPending()) return true;
+        // 발송 대기 중에 탈퇴했으면 탈퇴 이전에 요청한 코드로 복구할 수 없다.
+        return user.getDeletionScheduledFor() != null && LocalDateTime.now(clock).isBefore(user.getDeletionScheduledFor())
+                && !LocalDateTime.ofInstant(challenge.created, clock.getZone()).isBefore(user.getDeletionRequestedAt());
     }
 
     private byte[] digest(String email, String code) {

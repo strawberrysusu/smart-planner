@@ -528,3 +528,22 @@ test('API errors preserve the request ID and structured validation details', asy
   assert.equal(result.code, 'BAD_REQUEST')
   assert.deepEqual(result.details, details)
 })
+
+test('복구 안내는 로그인 중 올바른 확인값과 기한을 함께 받은 경우에만 표시한다', async () => {
+  const response = { code: 'ACCOUNT_RECOVERY_REQUIRED', recoveryTicket: 'mock-only', scheduledFor: '2030-02-10T03:45:23' }
+  for (const data of [
+    { ...response, recoveryTicket: '  ' },
+    { ...response, scheduledFor: '2030-02-30T03:45:23' },
+    { ...response, scheduledFor: '2030-02-10T03:45:23Z' },
+    { ...response, scheduledFor: null },
+    { ...response, code: 'OTHER' },
+  ]) {
+    fakeFetch(() => Response.json(data, { status: 409 }))
+    assert.equal((await login('mock@example.test', 'mock-only', false)).recovery, undefined)
+  }
+  fakeFetch(() => Response.json(response, { status: 409 }))
+  assert.equal((await api('POST', '/api/auth/google/link')).recovery, undefined)
+  assert.equal((await api('GET', '/api/auth/login')).recovery, undefined)
+  setCurrentUserId(7)
+  assert.equal((await login('mock@example.test', 'mock-only', false)).recovery, undefined)
+})

@@ -140,7 +140,12 @@ public class GoogleAuthController {
             if (!anonymous(req)) return accountChanged();
             User user;
             try {
-                user = accounts.login(identity.subject(), identity.verifiedEmail());
+                user = accounts.identifyForLogin(identity.subject(), identity.verifiedEmail());
+                if (user.isDeletionPending()) {
+                    long requested = user.getDeletionRequestedAt().atZone(clock.getZone()).toEpochSecond();
+                    if (identity.issuedAt().getEpochSecond() < requested) throw GoogleCredentialVerifier.invalid();
+                    return RecoveryTicket.offer(user, Boolean.TRUE.equals(body.rememberMe()), req, devices, clock);
+                }
                 var pair = pairs.choice(user.getId());
                 if (pair != null) {
                     var pending = nonces.begin(session, user.getId(), pair.id(), identity);
@@ -372,15 +377,7 @@ public class GoogleAuthController {
     }
 
     private boolean anonymous(HttpServletRequest req) {
-        HttpSession session = req.getSession(false);
-        if (session != null) {
-            synchronized (session) {
-                try { if (session.getAttribute(LoginSession.USER_ID) != null) return false; }
-                catch (IllegalStateException expired) { return false; }
-            }
-        }
-        String presented = PersistentLoginService.presented(req);
-        return presented == null || devices.valid(PersistentLoginService.hash(presented)) == null;
+        return SessionIssuer.anonymous(req, devices);
     }
 
     private static ResponseEntity<CodeMessageResponse> accountChanged() {

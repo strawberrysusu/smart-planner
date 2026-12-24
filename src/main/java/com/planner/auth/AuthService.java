@@ -43,6 +43,12 @@ public class AuthService {
     }
 
     public User login(String email, String rawPassword) {
+        User user = verifyLoginPassword(email, rawPassword);
+        return user == null || user.isDeletionPending() ? null : user;
+    }
+
+    // 탈퇴 대기 회원의 비밀번호 확인은 복구 절차에서만 사용한다. 계정 연결에는 login을 사용한다.
+    User verifyLoginPassword(String email, String rawPassword) {
         if (rawPassword.getBytes(StandardCharsets.UTF_8).length > 72) {
             return null;
         }
@@ -63,7 +69,7 @@ public class AuthService {
         if (!passwordEncoder.matches(rawPassword, user.getPasswordHash())) {
             return null;
         }
-        if (!user.isEmailVerified() || user.isDeletionPending()) {
+        if (!user.isEmailVerified()) {
             return null;
         }
         return user;

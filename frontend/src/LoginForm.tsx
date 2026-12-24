@@ -1,7 +1,8 @@
 import { tr, trRich } from './i18n'
 import { useRef, useState } from 'react'
 import GoogleAuth, { type GoogleLoginState } from './GoogleAuth'
-import { getCurrentUserId, login, type User } from './api'
+import { getCurrentUserId, login, type RecoveryChallenge, type User } from './api'
+import AccountRecovery from './AccountRecovery'
 import { AuthField } from './AuthField'
 import { emailError, useAuthErrors } from './useAuthErrors'
 import { PentaskLogo } from './ui/components/PentaskLogo'
@@ -23,6 +24,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
   const [recovering, setRecovering] = useState(false)
+  const [pending, setPending] = useState<(RecoveryChallenge & { method: 'google' | 'email' }) | null>(null)
   const [emailMode, setEmailMode] = useState(false)
   const { form, errors, report, clear, message, setMessage } = useAuthErrors()
   const [sending, setSending] = useState(false)
@@ -31,6 +33,21 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const loginLock = useRef(false)
   const confirming = googleState === 'confirm' || googleState === 'confirming'
   const busy = sending || googleState !== 'idle'
+
+  function offerRecovery(challenge: RecoveryChallenge, method: 'google' | 'email') {
+    loginLock.current = true
+    setPassword('')
+    report()
+    setPending({ ...challenge, method })
+  }
+
+  function backToLogin(error = '') {
+    setSending(false)
+    setEmailMode(false)
+    onLoginState('idle', 'email')
+    setMessage(error)
+    setPending(null)
+  }
 
   function onLoginState(state: GoogleLoginState, focus?: 'email') {
     if (state === 'sending' && loginLock.current) return false
@@ -51,6 +68,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
     loginLock.current = true
     setSending(true)
     const result = await login(email.trim(), password, rememberMe)
+    if (result.recovery) return offerRecovery(result.recovery, 'email')
     if (result.ok && result.data !== null) {
       onLoggedIn(result.data, 'email')
       return
@@ -67,6 +85,13 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
     setEmailMode(true)
   }
 
+  if (pending) {
+    return <main className="card auth-card">
+      <h1><PentaskLogo className="login-mark" />pentask</h1>
+      <AccountRecovery challenge={pending} onBack={backToLogin} onLoggedIn={user => onLoggedIn(user, pending.method)} />
+    </main>
+  }
+
   return (
     <main className="card auth-card">
       <h1><PentaskLogo className="login-mark" />pentask</h1>
@@ -75,6 +100,7 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
       {emailMode ? (
         <EmailLogin initialEmail={email.trim()} rememberMe={rememberMe} onRememberMeChange={setRememberMe}
           onLoggedIn={user => onLoggedIn(user, 'email')}
+          onRecovery={challenge => offerRecovery(challenge, 'email')}
           onBack={() => { setMessage(''); setEmailMode(false) }} />
       ) : <>
         <form ref={form} onSubmit={submit} noValidate>
@@ -97,7 +123,8 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
           {tr('이메일 인증번호로 로그인')}
         </button>}
         {!sending && !emailMode && (
-          <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')} onLoginState={onLoginState} />
+          <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')}
+            onRecovery={challenge => offerRecovery(challenge, 'google')} onLoginState={onLoginState} />
         )}
         <button type="button" className="link auth-switch" aria-label={tr('처음이면 회원가입')} disabled={busy} hidden={confirming} onClick={onGoSignup}>
           {trRich('처음이면 {0}', <strong key="signup">{tr('회원가입')}</strong>)}
