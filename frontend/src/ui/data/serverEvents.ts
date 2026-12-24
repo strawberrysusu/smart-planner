@@ -1,12 +1,13 @@
 import { isAllDaySchedule } from '../../allDay'
 import { OTHER_ID } from '../../dayLabelChoices'
-import { trPreset } from '../../i18n'
+import { inAllLanguages, trPreset } from '../../i18n'
 import { categoryFromLabel, estimateSpoons, labelColorKey, labelIcon, labelLayer } from './calendarConfig'
 import type { CalendarCategoryConfig, CalendarEvent } from '../types/calendar'
 import type { DayLabel, Label, MemberMonth, OccurrenceLabel, ScheduleDetails } from '../../types'
 import { minutesToTime, safeMeetingUrl, timeToMinutes } from '../utils/calendarUtils'
 
 export type EventSource = ScheduleDetails & {
+  suggestedWalk?: boolean
   occurrenceLabel?: OccurrenceLabel | null
   recurring?: boolean
   id?: number | null
@@ -23,6 +24,11 @@ export type EventSource = ScheduleDetails & {
 }
 
 const OTHER_LABEL: Label = { id: OTHER_ID, name: '기타', color: 'gray' }
+
+export function isWalkSlot(event: Pick<EventSource, 'title' | 'startTime' | 'endTime'>) {
+  return event.startTime === '15:30' && event.endTime === '15:50' &&
+    inAllLanguages('20분 리프레시 산책').includes(event.title)
+}
 
 function customDayLabel(day: DayLabel, base?: Label) {
   const name = day.customName?.trim()
@@ -103,7 +109,10 @@ export function makeEvent(
   const dayColor = label?.color ?? 'gray'
   const eventColor = hidden ? undefined : schedule.eventColor || undefined
   const local = personal ? notes['personal:' + schedule.id] : undefined
-  const themeLayer = labelLayer(dayColor)
+  // 제안으로 추가한 산책만 고정 회복량을 쓴다. 사용자가 다른 일정으로 고치면 일반 계산을 따른다.
+  const walk = personal && schedule.suggestedWalk && !occurrenceLabel && !isAllDay &&
+    (!schedule.endDate || schedule.endDate === schedule.date) && isWalkSlot(schedule)
+  const themeLayer = walk ? 'recovery' : labelLayer(dayColor)
   return {
     id: eventId,
     ...(occurrenceLabel !== undefined && { occurrenceLabel }),
@@ -119,7 +128,7 @@ export function makeEvent(
     ...(label?.isCustom && { customLabelName: label.name, customLabelColor: dayColor }),
     colorLabel: labelColorKey(eventColor ?? dayColor),
     members: [memberId],
-    spoons: estimateSpoons(themeLayer, schedule.startTime, schedule.endTime ?? '', isAllDay, schedule.date, schedule.endDate),
+    spoons: walk ? -1.5 : estimateSpoons(themeLayer, schedule.startTime, schedule.endTime ?? '', isAllDay, schedule.date, schedule.endDate),
     icon: label ? labelIcon(dayColor) : 'event',
     notes: hidden ? '' : schedule.memo ?? '',
     legacyLocalNote: typeof local === 'string' ? local : undefined,

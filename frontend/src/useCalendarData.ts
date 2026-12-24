@@ -24,7 +24,7 @@ type Options = {
 type Baseline = { cursor: string; data: MonthData }
 
 function watchMonth(month: string, cache: { current: Baseline | undefined },
-  receive: (data: MonthData) => void, fail: (message: string) => void) {
+  receive: (data: MonthData) => void, fail: (message: string) => void, poll = true) {
   let active = true
   let busy = false
   let delivered = false
@@ -55,6 +55,7 @@ function watchMonth(month: string, cache: { current: Baseline | undefined },
     receive(data)
   }
   void load(false)
+  if (!poll) return () => { active = false }
   const refresh = () => { void load(true) }
   const timer = window.setInterval(refresh, 30000)
   document.addEventListener('visibilitychange', refresh)
@@ -238,12 +239,16 @@ export function useCalendarData({
   }
 
   useEffect(() => {
-    if (scope !== 'personal') return
+    // 팀 응답에는 공유된 라벨만 있다. 새 일정에 쓸 내 라벨과 날짜별 기본값은 해당 월에 한 번만 읽는다.
+    if (scope === 'team') {
+      return watchMonth(month, mainCache, setPersonal,
+        () => showToast(tr('라벨을 확인하지 못했어요. 새로고침한 뒤 다시 확인해 주세요.')), false)
+    }
     return watchMonth(month, mainCache, data => {
       setPersonal(data)
       setLoadError('')
     }, setLoadError)
-  }, [scope, month, reloadKey, onlineRetryKey])
+  }, [scope, month, reloadKey, onlineRetryKey, showToast])
 
   useEffect(() => {
     if (scope !== 'team' || !team) return
@@ -269,7 +274,7 @@ export function useCalendarData({
   // 다른 기기에서 새 팀에 들어갔으면 일정에 모르는 팀 번호가 온다. 팀 목록을 한 번 다시 읽는다.
   const askedTeams = useRef('')
   useEffect(() => {
-    if (!teams || !personalMonth) return
+    if (!teams || !personalMonth?.schedules) return
     const strange = [...new Set(personalMonth.schedules.flatMap(schedule => schedule.teamIds ?? []))]
       .filter(id => !teams.some(item => item.id === id)).sort((a, b) => a - b).join()
     if (strange && askedTeams.current !== strange) reloadTeam()

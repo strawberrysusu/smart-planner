@@ -3,6 +3,7 @@ import { after, afterEach, beforeEach, test } from 'node:test'
 import { Window } from 'happy-dom'
 import { act, createElement, useLayoutEffect } from 'react'
 import { createServer } from 'vite'
+import { archivedTasks } from '../src/ui/utils/taskArchive.ts'
 import type { ServerTask, ServerTaskList } from '../src/ui/data/serverTasks.ts'
 import type { LocalPlanner, PlannerStore } from '../src/plannerStorage.ts'
 import type { TaskItem } from '../src/ui/types/calendar.ts'
@@ -174,6 +175,21 @@ test('A2 지난 할 일을 복원하거나 완료를 풀면 새로고침해도 �
   await edit({ dueDate: '2026-12-02' })
   await open()
   assert.equal(db.tasks[0].archiveReason, 'overdue')
+})
+
+test('완료 시각이 없는 예전 할 일도 복원하면 완료가 풀리고 다시 열어도 보관함에 남지 않는다', async () => {
+  db = { lists: [list], tasks: [
+    task('legacy', { completed: true }),
+    task('done', { completed: true, archivedAt: 5, archiveReason: 'completed' }),
+  ] }
+  await open()
+  const archived = archivedTasks(value.tasks)
+  assert.equal(archived.length, 2)
+  for (const item of archived) await run(() => value.handleRestoreTask(item))
+  assert.deepEqual(db.tasks.map(t => t.completed), [false, false])
+  await open()
+  assert.deepEqual(ids(value.tasks), ['legacy', 'done'])
+  assert.deepEqual(archivedTasks(value.tasks), [])
 })
 
 test('B2 응답 전에 다른 단추를 눌러도 두 변경이 모두 남는다', async () => {

@@ -26,6 +26,7 @@ export type ScheduleDetails = {
   eventColor?: string | null
 }
 export type Schedule = ScheduleDetails & {
+  suggestedWalk?: boolean
   recurring?: boolean
   occurrenceLabel?: OccurrenceLabel | null
   id: number

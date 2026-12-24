@@ -711,7 +711,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const timeGridProps = {
     ...calendarProps, onSelectDate: selectCalendarDate, visibleLayers,
     onCreateAtSlot: (iso: string, hour: number) => openCreateModal(iso, hour),
-    walkAdded: hasWalk, onAcceptSuggestedWalk: quickAddRecovery,
+    walkAdded: scope === 'team' || hasWalk, onAcceptSuggestedWalk: quickAddRecovery,
   }
 
   const sidebarOptions = {

@@ -283,7 +283,7 @@ export function usePlannerEvents({
   }
 
   async function quickAddRecovery() {
-    if (addingWalk.current || hasWalk) return
+    if (scope !== 'personal' || addingWalk.current || hasWalk) return
     addingWalk.current = true
     const body = {
       date: walkDate,
@@ -297,7 +297,8 @@ export function usePlannerEvents({
     quickRecoveryAttempt.current = pendingRequest(quickRecoveryAttempt.current, body)
     const result = await api<Schedule>('POST', '/api/schedules', {
       ...body,
-      requestId: quickRecoveryAttempt.current.requestId,
+      requestId: `walk-${quickRecoveryAttempt.current.requestId}`,
+      preventDuplicate: true,
     })
     addingWalk.current = false
     if (!result.ok) {

@@ -423,8 +423,7 @@ export function useLocalTasks({
 
   const handleRestoreTask = (shown: TaskItem) => {
     const task = tasks.find((t) => t.id === shown.id) ?? shown
-    changeTask(task, base => unarchived(base, base.archiveReason === 'completed' ? false : base.completed, todayIso),
-      tr('보관함에서 복원했어요.'))
+    changeTask(task, base => unarchived(base, false, todayIso), tr('보관함에서 복원했어요.'))
   }
 
   const handleCreateList = (title: string, color: TaskList['color']) => {
