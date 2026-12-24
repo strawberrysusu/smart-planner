@@ -6,7 +6,12 @@ import java.util.List;
 
 public record Balance(int activity, int target, Integer pendingTarget, LocalDate activatesOn, boolean checkedIn, Pace mode, Pace pendingMode,
         int projectedSprouts, int sprouts, int hydration, int balancedDays, int streak, int weekDays, int monthDays,
-        long milestoneDew, boolean openingDew, int dailySprouts, int achievementSprouts, List<Achievement> achievements) {
+        long milestoneDew, boolean openingDew, int dailySprouts, int achievementSprouts, List<Achievement> achievements,
+        String badgeMonth, List<MonthlyBadges.Badge> badges, long badgeDew) {
+
+    long totalDew() {
+        return milestoneDew + badgeDew;
+    }
 
     public enum Pace {
         LIGHT(15), STEADY(20), FULL(30);
@@ -56,12 +61,17 @@ public record Balance(int activity, int target, Integer pendingTarget, LocalDate
         boolean event = false, team = false, opening = false;
         Integer pending = null;
         LocalDate activation = null;
-        long dew = 0;
+        long dew = 0, badgeDew = 0;
+        MonthlyBadges badges = new MonthlyBadges();
         int index = 0;
         LocalDate first = history.isEmpty() ? today : history.get(0).getDay();
         for (LocalDate day = first; !day.isAfter(today); day = day.plusDays(1)) {
             if (day.getDayOfWeek() == DayOfWeek.MONDAY) week = 0;
-            if (day.getDayOfMonth() == 1) month = 0;
+            if (day.getDayOfMonth() == 1) {
+                month = 0;
+                badgeDew += badges.dew();
+                badges = new MonthlyBadges();
+            }
             if (day.equals(activation)) {
                 target = pending;
                 pending = null;
@@ -69,8 +79,9 @@ public record Balance(int activity, int target, Integer pendingTarget, LocalDate
             }
             checkedIn = false;
             activity = 0;
+            SpoonEntryRepository.Day row = null;
             if (index < history.size() && day.equals(history.get(index).getDay())) {
-                var row = history.get(index++);
+                row = history.get(index++);
                 // 전환일 전까지 확정된 보상은 당시 규칙으로 보존한다.
                 opening |= row.getOpening() > 0;
                 if (row.getGauge() != null) {
@@ -93,6 +104,7 @@ public record Balance(int activity, int target, Integer pendingTarget, LocalDate
                 bonus = (event ? 15 : 0) + (team ? 20 : 0) + (bestStreak >= 3 ? 25 : 0)
                         + (bestWeek >= 5 ? 40 : 0) + (bestMonth >= 15 ? 75 : 0);
             }
+            if (current) badges.count(day, row, activity, target, !day.equals(today));
             if (day.equals(today)) break;
             hydration = current ? payout(activity, target) : legacyPayout(activity, target);
             sprouts += hydration;
@@ -118,6 +130,7 @@ public record Balance(int activity, int target, Integer pendingTarget, LocalDate
         if (total >= KokedamaStage.STUDENT) dew += 50;
         if (total >= KokedamaStage.ADULT) dew += 150;
         return new Balance(activity, target, pending, activation, checkedIn, Pace.from(target), Pace.from(pending), payout(activity, target),
-                total, hydration, balanced, streak, week, month, dew, opening, sprouts, bonus, achievements);
+                total, hydration, balanced, streak, week, month, dew, opening, sprouts, bonus, achievements,
+                SpoonPolicy.monthKey(today), badges.badges(), badgeDew + badges.dew());
     }
 }

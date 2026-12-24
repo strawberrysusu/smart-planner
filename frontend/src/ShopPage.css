@@ -15,6 +15,18 @@
   color: var(--ink);
 }
 
+.shop > header nav button:not([aria-current]):is(:hover, :focus-visible) {
+  background-color: var(--color-light-on-primary-container);
+  border-color: var(--color-light-primary);
+  color: var(--color-light-on-primary-soft);
+}
+
+.dark .shop > header nav button:not([aria-current]):is(:hover, :focus-visible) {
+  background-color: var(--color-dark-primary-container);
+  border-color: var(--color-dark-primary);
+  color: var(--color-dark-on-primary-container);
+}
+
 .shop-filter {
   position: absolute;
   width: 0;

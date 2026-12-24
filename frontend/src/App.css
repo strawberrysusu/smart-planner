@@ -575,7 +575,7 @@ a.menu-item {
   }
 
   :is(.settings-menu, .settings-account) :is(.back-link, .settings-lead, .text-body-md, .text-label-md, .text-label-lg, .settings-select),
-  .settings-menu .planner-options :is(button, .planner-switch-row) .text-body-sm {
+  :is(.settings-menu, .planner-drawer-overlay) .planner-options :is(button, .planner-switch-row) .text-body-sm {
     font-size: 1rem;
     line-height: 1.5rem;
   }
@@ -585,28 +585,28 @@ a.menu-item {
     line-height: 1.5rem;
   }
 
-  .settings-menu .planner-options button:not([role="switch"]),
-  .settings-menu .planner-switch-row,
+  :is(.settings-menu, .planner-drawer-overlay) .planner-options button:not([role="switch"]),
+  :is(.settings-menu, .planner-drawer-overlay) .planner-switch-row,
   .settings-menu .settings-preferences :is(button:not([role="switch"]), .settings-select, [role="option"]) {
     min-height: 3rem;
   }
 
-  .settings-menu .planner-switch-row {
+  :is(.settings-menu, .planner-drawer-overlay) .planner-switch-row {
     position: relative;
   }
 
   /* 누르는 동안에도 행 전체가 터치 영역의 기준이 되도록 한다. */
-  .settings-menu .planner-switch-row button:active {
+  :is(.settings-menu, .planner-drawer-overlay) .planner-switch-row button:active {
     scale: none;
   }
 
-  .settings-menu .planner-switch-row button::after {
+  :is(.settings-menu, .planner-drawer-overlay) .planner-switch-row button::after {
     content: '';
     position: absolute;
     inset: 0;
   }
 
-  .settings-menu .planner-options button .material-symbols-outlined {
+  :is(.settings-menu, .planner-drawer-overlay) .planner-options button .material-symbols-outlined {
     font-size: 1.375rem;
   }
 }

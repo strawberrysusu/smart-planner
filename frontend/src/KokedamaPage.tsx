@@ -313,40 +313,58 @@ function KokedamaPage({ health, onBack, onOpenShop, onOpenShowcase, onOpenCalend
               <h2 id="kokedama-shelf-title" className={big && 'kokedama-shelf-month'}>{big ? shelvedMonth(big) : tr('선반')}</h2>
               <button type="button" className="btn-secondary" onClick={() => shelfDialog.current?.close()}>{tr('닫기')}</button>
             </div>
-            {!big && growth?.achievements && <AchievementPanel growth={growth} />}
             {big ? (
               <div className="kokedama-shelf-big">
                 <ShelvedPicture past={big} />
                 <p>{shelvedText(big)}</p>
               </div>
             ) : (
-              <p className="sub small">
-                {shelf.length === 0
-                  ? tr('매월 마지막 모습이 여기에 남아요.')
-                  : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
-              </p>
-            )}
-            {!big && shelf.length > 0 && (
-              <ul className="kokedama-shelf">
-                {shelf.map((past) => (
-                  <li key={past.month}>
-                    <button
-                      type="button"
-                      aria-label={tr('{0} 크게 보기', `${shelvedMonth(past)}, ${shelvedText(past)}`)}
-                      autoFocus={past.month === picked?.month}
-                      onClick={() => setPicked({ month: past.month, big: true })}
-                    >
-                      <ShelvedPicture past={past} />
-                      <span>{shelvedMonth(past)}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <PastKokedamas shelf={shelf} focusMonth={picked?.month} onPick={month => setPicked({ month, big: true })} />
+                {growth?.achievements && <AchievementPanel growth={growth} />}
+              </>
             )}
           </div>
         </dialog>
       )}
     </div>
+  )
+}
+
+function PastKokedamas({ shelf, focusMonth, onPick }: {
+  shelf: ShelvedKokedama[]
+  focusMonth?: string
+  onPick: (month: string) => void
+}) {
+  return (
+    <section className="past-kokedamas" aria-label={tr('지난 이끼풀')}>
+      <div className="past-kokedamas-summary">
+        {shelf.length === 0 && <ShelfPicture className="size-12 shrink-0" />}
+        <div>
+          <h3>{tr('지난 이끼풀')}</h3>
+          <p>{shelf.length === 0
+            ? tr('매월 말에 키운 이끼풀의 마지막 모습이 여기에 표시돼요.')
+            : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}</p>
+        </div>
+      </div>
+      {shelf.length > 0 && (
+        <ul className="kokedama-shelf">
+          {shelf.map(past => (
+            <li key={past.month}>
+              <button
+                type="button"
+                aria-label={tr('{0} 크게 보기', `${shelvedMonth(past)}, ${shelvedText(past)}`)}
+                autoFocus={past.month === focusMonth}
+                onClick={() => onPick(past.month)}
+              >
+                <ShelvedPicture past={past} />
+                <span>{shelvedMonth(past)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }
 
@@ -387,7 +405,6 @@ export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalenda
         onOpenCalendar={onOpenCalendar}
         spoons={spoons}
       />
-      {!big && spoons?.growth?.achievements && <AchievementPanel marketUnlocked={spoons.marketUnlocked} growth={spoons.growth} />}
       {error !== '' && <p className="error" role="alert">{error}</p>}
       {shelf === null && error === '' && <p className="sub">{tr('불러오는 중...')}</p>}
       {shelf !== null && (
@@ -404,32 +421,11 @@ export function ShowcasePage({ onBack, onOpenKokedama, onOpenShop, onOpenCalenda
               </div>
             </>
           ) : (
-            <>
-              <p className="sub small">
-                {shelf.length === 0
-                  ? tr('매월 마지막 모습이 여기에 남아요.')
-                  : tr('지난달까지 키운 이끼풀이에요. 누르면 크게 볼 수 있어요.')}
-              </p>
-              {shelf.length > 0 && (
-                <ul className="kokedama-shelf">
-                  {shelf.map((past) => (
-                    <li key={past.month}>
-                      <button
-                        type="button"
-                        aria-label={tr('{0} 크게 보기', `${shelvedMonth(past)}, ${shelvedText(past)}`)}
-                        onClick={() => setPicked(past.month)}
-                      >
-                        <ShelvedPicture past={past} />
-                        <span>{shelvedMonth(past)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </>
+            <PastKokedamas shelf={shelf} onPick={setPicked} />
           )}
         </section>
       )}
+      {!big && spoons?.growth?.achievements && <AchievementPanel marketUnlocked={spoons.marketUnlocked} growth={spoons.growth} />}
     </div>
   )
 }
