@@ -37,23 +37,9 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const loginLock = useRef(false)
   const confirming = googleState === 'confirm' || googleState === 'confirming'
   const busy = sending || redirecting || googleState !== 'idle'
-  const mounted = useRef(false)
+  const socialAttempt = useRef<AbortController | null>(null)
 
-  useEffect(() => {
-    mounted.current = true
-    return () => { mounted.current = false }
-  }, [])
-
-  useEffect(() => {
-    if (!redirecting) return
-    function resume(event: PageTransitionEvent) {
-      if (!event.persisted) return
-      loginLock.current = false
-      setRedirecting(false)
-    }
-    window.addEventListener('pageshow', resume)
-    return () => window.removeEventListener('pageshow', resume)
-  }, [redirecting])
+  useEffect(() => () => socialAttempt.current?.abort(), [])
 
   async function startSocial(provider: SocialProvider) {
     if (busy || loginLock.current || getCurrentUserId() !== null) return
@@ -61,16 +47,33 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
     setRedirecting(true)
     setPassword('')
     report()
-    const result = await startSocialLogin(provider, rememberMe)
-    if (!mounted.current || getCurrentUserId() !== null) return
-    const url = result.ok && authorizationUrl(provider, result.data?.url)
-    if (url) {
-      window.location.assign(url)
-      return
+    const attempt = new AbortController()
+    socialAttempt.current = attempt
+    const { signal } = attempt
+    function resume() {
+      if (signal.aborted) return
+      attempt.abort()
+      loginLock.current = false
+      setRedirecting(false)
     }
-    loginLock.current = false
-    setRedirecting(false)
-    setMessage(tr('로그인을 마치지 못했어요. 다시 시도해 주세요.'))
+    window.addEventListener('keydown', event => { if (event.key === 'Escape') resume() }, { signal })
+    window.addEventListener('pageshow', event => { if (event.persisted) resume() }, { signal })
+    try {
+      const result = await startSocialLogin(provider, rememberMe)
+      if (signal.aborted || getCurrentUserId() !== null) return resume()
+      const url = result.ok && authorizationUrl(provider, result.data?.url)
+      if (!url) throw new Error()
+      const navigation = (window as Window & { navigation?: EventTarget }).navigation
+      navigation?.addEventListener('navigateerror', resume, { signal })
+      // 브라우저의 중지 버튼으로 이동을 취소해도 이벤트가 오지 않을 수 있다.
+      const timer = window.setTimeout(resume, 10_000)
+      signal.addEventListener('abort', () => window.clearTimeout(timer), { once: true })
+      window.location.assign(url)
+    } catch {
+      if (signal.aborted) return
+      resume()
+      setMessage(tr('로그인을 마치지 못했어요. 다시 시도해 주세요.'))
+    }
   }
 
   function offerRecovery(challenge: RecoveryChallenge, method?: 'google' | 'email') {
@@ -179,12 +182,14 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
         </div>}
         <div className={confirming ? undefined : 'login-providers'}>
           {!confirming && <SocialButtons disabled={busy} onStart={startSocial} />}
-          {!sending && !redirecting && (
+          {!sending && !redirecting && !recovering && (
             <GoogleAuth purpose="login" rememberMe={rememberMe} onLoggedIn={user => onLoggedIn(user, 'google')}
+              onResetPassword={address => { setEmail(address); setRecovering(true) }}
               onRecovery={challenge => offerRecovery(challenge, 'google')} onLoginState={onLoginState} />
           )}
         </div>
-        {recovering && <PasswordRecovery initialEmail={email.trim()} onClose={() => setRecovering(false)} />}
+        {recovering && <PasswordRecovery initialEmail={email.trim()} onClose={() => setRecovering(false)}
+          onEmailLogin={address => { setEmail(address); setRecovering(false); openEmailLogin() }} />}
       </>}
       <div className="login-footer">
         {!confirming && <AuthPolicies />}

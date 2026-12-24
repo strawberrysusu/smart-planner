@@ -40,7 +40,27 @@
   clip-path: inset(50%);
 }
 .login-password .auth-field { row-gap: 0; }
-.login-password .auth-field .auth-error { margin-top: 4px; }
+.login-password .auth-field .auth-error { grid-area: 3 / 1; margin-top: 4px; }
+
+.email-login .social-confirm-email {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: .875rem;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.email-login .social-confirm-email input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: #00756c;
+}
+.social-confirm-email bdi { font-weight: 700; }
 
 .login-entry .login-password .auth-field input:not(:focus):not([aria-invalid=true]) {
   border-color: var(--login-line);

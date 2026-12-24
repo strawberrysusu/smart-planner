@@ -55,7 +55,7 @@ public class WebConfig implements WebMvcConfigurer {
             "/api/reauth", "/api/reauth/email", "/api/auth/google/link", "/api/auth/google/link/confirm",
             "/api/auth/local-key", "/api/auth/voca/authorize",
             "/api/calendar/account-summary", "/api/auth/google/pair", "/api/auth/google/unpair",
-            "/api/account", "/api/account/**" };
+            "/api/settings/social/**", "/api/account", "/api/account/**" };
 
     private static AccountMatchInterceptor strictAccountMatch() {
         return new AccountMatchInterceptor() {
@@ -102,6 +102,7 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(new LoginActivityInterceptor(devices, clock))
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(PUBLIC_AUTH).excludePathPatterns("/api/auth/logout", "/api/settings/logout-all")
+                .excludePathPatterns("/api/settings/social/**")
                 .order(5);
     }
 

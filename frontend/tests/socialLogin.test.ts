@@ -15,6 +15,7 @@ const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
 const original = globalThis.fetch
 const user = { id: 12, email: 'member@example.test', nickname: '테스트' }
 const callback = '/api/auth/social/callback'
+const kakaoUrl = 'https://kauth.kakao.com/oauth/authorize?response_type=code&state=s&redirect_uri=https://app.example.test/oauth/kakao'
 const calls: { path: string; data: unknown }[] = []
 const loggedIn: unknown[] = []
 let root: ReturnType<typeof createRoot>
@@ -121,6 +122,59 @@ test('네이버 검수 대기 중 일반 화면에서는 카카오만 보인다'
   assert.deepEqual(calls, [])
 })
 
+test('Esc로 취소한 요청이 늦게 끝나도 다음 로그인 시도를 가로채지 않는다', async t => {
+  const go = t.mock.method(win.location, 'assign', () => {})
+  let resolveFirst!: (value: Response) => void
+  const first = new Promise<Response>(resolve => { resolveFirst = resolve })
+  answer = () => first
+  await visit('/calendar')
+  await click('.kakao-login')
+  await click('.kakao-login')
+  assert.equal(calls.length, 1)
+  await act(async () => { win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' })) })
+  assert.ok(doc.querySelector('input[type=password]:not(:disabled)'))
+  answer = () => json({ url: kakaoUrl })
+  await click('.kakao-login')
+  await act(async () => resolveFirst(json({ url: kakaoUrl + '&old=1' })))
+  assert.deepEqual(go.mock.calls.map(item => item.arguments), [[kakaoUrl]])
+  assert.ok(doc.querySelector('.kakao-login:disabled'))
+  await act(async () => { win.dispatchEvent(Object.assign(new win.Event('pageshow'), { persisted: true })) })
+  assert.ok(doc.querySelector('.kakao-login:not(:disabled)'))
+  await click('.kakao-login')
+  assert.equal(go.mock.callCount(), 2)
+})
+
+test('인증 페이지로 이동 도중 Esc나 브라우저 중지 버튼을 눌러도 로그인 화면이 풀린다', async t => {
+  const go = t.mock.method(win.location, 'assign', () => {})
+  answer = () => json({ url: kakaoUrl })
+  await visit('/calendar')
+  await click('.kakao-login')
+  assert.equal(go.mock.callCount(), 1)
+  await act(async () => { win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' })) })
+  assert.ok(doc.querySelector('.naver-login:not(:disabled)'))
+  const timers = t.mock.method(win, 'setTimeout')
+  await click('.kakao-login')
+  assert.equal(go.mock.callCount(), 2)
+  assert.ok(doc.querySelector('.kakao-login:disabled'))
+  const timer = timers.mock.calls.find(call => call.arguments[1] === 10_000)
+  assert.ok(timer)
+  await act(async () => { timer.arguments[0]() })
+  assert.ok(doc.querySelector('input[type=password]:not(:disabled)'))
+  await click('.kakao-login')
+  assert.equal(go.mock.callCount(), 3)
+})
+
+test('브라우저가 인증 페이지 이동을 거부하면 안내 후 다른 방법으로 로그인할 수 있다', async t => {
+  t.mock.method(win.location, 'assign', () => { throw new Error('blocked') })
+  answer = () => json({ url: kakaoUrl })
+  await visit('/calendar')
+  await click('.kakao-login')
+  assert.ok(doc.querySelector('[role=alert]'))
+  assert.ok(doc.querySelector('.naver-login:not(:disabled)'))
+  await click('.naver-login')
+  assert.equal(calls.length, 2)
+})
+
 test('검수 주소에서는 등록된 테스터 안내와 함께 노출하고 유지 선택만 전송한다', async () => {
   enabled.naverReviewOnly = true
   answer = () => json({ url: 'https://other.example.test/' })
@@ -139,6 +193,7 @@ test('처음 연결은 이메일 발송 뒤 주소와 동의 안내를 보고 �
     : path.endsWith('/send') ? json({ message: 'sent' }) : json(user)
   await visit('/oauth/kakao?state=s&code=c')
   assert.ok(doc.querySelector('input[name=email]'))
+  assert.match(doc.body.textContent, /기존 일정과 할 일/)
   assert.equal(doc.querySelector('input[type=password]'), null)
   await input('email', 'bad')
   await click('button[type=submit]')
@@ -149,6 +204,14 @@ test('처음 연결은 이메일 발송 뒤 주소와 동의 안내를 보고 �
   assert.doesNotMatch(doc.body.innerHTML, /example-ticket/)
   assert.ok(doc.querySelector('form a[href="/privacy.html"]'))
   assert.match(doc.body.textContent, /동의하고 연결하기/)
+  assert.match(doc.body.textContent, /새 계정.*옮겨지지 않아요/)
+  assert.equal(doc.querySelector('label bdi')?.textContent, user.email)
+  assert.match(doc.querySelector('label.social-confirm-email')!.textContent, /카카오 로그인/)
+  await input('code', '123456')
+  assert.ok(doc.querySelector('button[type=submit]:disabled'))
+  await act(async () => { doc.querySelector('form')!.dispatchEvent(new win.Event('submit', { bubbles: true, cancelable: true })) })
+  assert.equal(calls.length, 2)
+  await click('input[type=checkbox]')
   await input('code', '234')
   await click('button[type=submit]')
   assert.equal(calls.length, 2)
@@ -157,6 +220,34 @@ test('처음 연결은 이메일 발송 뒤 주소와 동의 안내를 보고 �
   await click('button[type=submit]')
   assert.deepEqual(calls.slice(1), [
     { path: '/api/auth/social/send', data: { ticket: 'example-ticket', email: user.email } },
+    { path: '/api/auth/social/confirm', data: { ticket: 'example-ticket', email: user.email, code: '123456' } },
+  ])
+  assert.deepEqual(loggedIn, [user])
+})
+
+test('네이버 연결 이메일을 고치면 이전 동의와 인증번호를 지우고 새 주소만 확인한다', async () => {
+  answer = path => path === callback ? json({ code: 'SOCIAL_ENROLL', provider: 'naver', ticket: 'example-ticket' }, 409)
+    : path.endsWith('/send') ? json({ message: 'sent' }) : json(user)
+  await visit('/oauth/naver?state=s&code=c')
+  await input('email', 'other@example.test')
+  await click('button[type=submit]')
+  await input('code', '654321')
+  await click('input[type=checkbox]')
+  await click('.email-login-address button')
+  await input('email', user.email)
+  await click('button[type=submit]')
+  assert.doesNotMatch(doc.body.textContent, /other@example/)
+  assert.equal(doc.querySelector('label bdi')?.textContent, user.email)
+  const code = doc.querySelector('input[name=code]')
+  assert.ok(code instanceof win.HTMLInputElement)
+  assert.equal(code.value, '')
+  assert.ok(doc.querySelector('input[type=checkbox]:not(:checked)'))
+  await input('code', '123456')
+  await click('button[type=submit]')
+  assert.deepEqual(loggedIn, [])
+  await click('input[type=checkbox]')
+  await click('button[type=submit]')
+  assert.deepEqual(calls.filter(call => call.path.endsWith('/confirm')), [
     { path: '/api/auth/social/confirm', data: { ticket: 'example-ticket', email: user.email, code: '123456' } },
   ])
   assert.deepEqual(loggedIn, [user])

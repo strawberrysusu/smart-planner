@@ -9,9 +9,10 @@ export const TEXTS: Record<string, Translation> = {
   '비밀번호 찾기': ['Forgot password?', 'パスワードを忘れた方'],
   '로그인을 마치지 못했어요. 다시 시도해 주세요.': ['Could not complete sign-in. Please try again.', 'ログインを完了できませんでした。もう一度お試しください。'],
   '{0} 계정 연결': ['Link your {0} account', '{0}アカウントを連携'],
-  '처음 한 번만 이메일을 확인해요. 기존 일정이 있다면 펜타스크에 가입한 이메일을 입력하세요.': ['Verify your email once. To keep your events, enter the email you already use for pentask.', '初回のみメール認証が必要です。既存の予定を引き継ぐ場合はpentaskに登録済みのメールアドレスを入力してください。'],
+  '기존 일정과 할 일을 보려면 펜타스크에 가입한 이메일을 입력하세요. 처음이라면 사용할 이메일을 입력하세요.': ['To see your events and tasks, enter the email you already use for pentask. If you’re new, enter the email you’d like to use.', '既存の予定やタスクを表示するには、pentaskに登録済みのメールアドレスを入力してください。初めての方は、ご希望のメールアドレスを入力してください。'],
   '동의하고 연결하기': ['Agree and link account', '同意して連携'],
-  '위 이메일로 가입한 펜타스크 계정에 {0} 로그인을 연결해요. 가입한 적이 없으면 새 계정을 만들어요.': ['We’ll link {0} sign-in to the pentask account with the email above. If you don’t have one, we’ll create one.', '上記メールアドレスのpentaskアカウントに{0}ログインを連携します。未登録の場合は新規アカウントを作成します。'],
+  '등록되지 않은 이메일이면 새 계정이 생겨요. 다른 계정의 일정과 할 일은 옮겨지지 않아요.': ['An unregistered email creates a new account. Events and tasks from another account won’t carry over.', '未登録のメールアドレスの場合は、新しいアカウントが作成されます。別のアカウントの予定やタスクは引き継がれません。'],
+  '{0}에 {1} 로그인을 연결할게요.': ['Link {1} sign-in to {0}.', '{0}に{1}ログインを連携します。'],
   '회원 탈퇴': ['Delete account', '退会'],
   '신청 즉시 모든 기기에서 로그아웃돼요. 15일 안에 다시 로그인해 탈퇴를 취소하면 일정과 할 일을 되찾을 수 있어요.': ['You will be signed out on all devices. Sign in again within 15 days and cancel deletion to recover your events and tasks.', '申請すると、すべての端末からログアウトします。15日以内に再度ログインして退会を取り消すと、予定とタスクを復元できます。'],
   '모든 팀에서 바로 나가며, 마지막 팀원이면 팀도 삭제돼요. 계정을 복구해도 팀 소속과 약속 초대는 돌아오지 않아요.': ['You will leave all teams immediately. Teams where you are the last member will be deleted. Team memberships and meeting invitations cannot be restored.', 'すべてのチームからすぐに退出します。最後のメンバーだった場合、チームも削除されます。チームへの参加状況と予定への招待は復元できません。'],
@@ -120,6 +121,7 @@ export const TEXTS: Record<string, Translation> = {
     'この端末もログアウトします。他の端末では次の通信時に再ログインが必要です。未保存の内容が失われる場合があります。',
   ],
   '모든 기기에서 로그아웃했습니다.': ['Signed out on all devices.', 'すべての端末からログアウトしました。'],
+  '간편 로그인 연결을 해제하고 모든 기기에서 로그아웃했어요.': ['Social sign-in disconnected. You’ve been signed out on all devices.', 'ソーシャルログインの連携を解除し、すべての端末からログアウトしました。'],
   '다시 시도': ['Try again', '再試行'],
   '확인 중...': ['Checking...', '確認中...'],
   '가입이 완료되었습니다. 로그인해 주세요.': ['Your account has been created. Please sign in.', '登録が完了しました。ログインしてください。'],
@@ -218,6 +220,22 @@ export const TEXTS: Record<string, Translation> = {
   '연결 확인 시간이 지났어요.': ['The time to confirm the connection has passed.', '連携確認の有効期限が切れました。'],
   '연결을 완료하지 못했어요.': ['Couldn\'t complete the connection.', '連携を完了できませんでした。'],
   '연결 상태 다시 확인': ['Check the connection again', '連携状態を再確認'],
+  '연결된 간편 로그인': ['Linked sign-in methods', '連携中のログイン方法'],
+  '{0} 로그인 연결 해제': ['Unlink {0} sign-in', '{0}ログインの連携を解除'],
+  '{0} 로그인 연결을 해제할까요?': ['Unlink {0} sign-in?', '{0}ログインの連携を解除しますか？'],
+  '펜타스크에서만 {0} 로그인 연결을 해제하고 모든 기기에서 로그아웃해요. 계정과 저장한 자료는 유지돼요. 동의 철회는 {0}에서 별도로 진행해 주세요.': [
+    'This unlinks {0} sign-in in Pentask only and signs you out on all devices. Your account and saved data stay intact. To revoke consent, go to {0} separately.',
+    'ペンタスク側の{0}ログイン連携を解除し、すべての端末からログアウトします。アカウントと保存済みのデータは残ります。同意の取り消しは別途{0}で行ってください。',
+  ],
+  '{0} 연결을 해제하기 전에 펜타스크 비밀번호로 다시 로그인할 수 있는지 확인해 주세요.': [
+    'Before unlinking {0}, verify that you can sign back in with your pentask password.',
+    '{0}との連携を解除する前に、pentaskのパスワードで再度ログインできることを確認してください。',
+  ],
+  '비밀번호를 모르거나 만든 적이 없다면 로그아웃 후 비밀번호 찾기에서 설정해 주세요.': [
+    'If you forgot your password or never set one, sign out and use “Forgot password?” to set one.',
+    'パスワードを忘れた場合や未設定の場合は、ログアウト後に「パスワードを忘れた方」から設定してください。',
+  ],
+  '펜타스크 비밀번호로 다시 확인': ['Verify with your Pentask password', 'ペンタスクのパスワードで再確認'],
   '로그인 옵션 다시 확인': ['Check sign-in options again', 'ログイン方法を再確認'],
   'Google 로그인 사용 여부를 확인하고 있어요.': ['Checking whether Google sign-in is available.', 'Googleログインが使えるか確認しています。'],
   'Google 로그인': ['Google sign-in', 'Googleログイン'],
@@ -254,6 +272,14 @@ export const TEXTS: Record<string, Translation> = {
   '네이버나 Google 비밀번호가 아닌 기존 펜타스크 비밀번호를 입력해 주세요.': [
     'Enter your existing Pentask password, not your Naver or Google password.',
     'NAVERやGoogleのパスワードではなく、既存のペンタスクのパスワードを入力してください。',
+  ],
+  '카카오·네이버로 가입해 펜타스크 비밀번호가 없다면 비밀번호 찾기에서 먼저 설정한 뒤 Google 로그인을 다시 시도해 주세요.': [
+    'If you signed up with Kakao or Naver and have no Pentask password, set one with “Forgot password?” and try signing in with Google again.',
+    'KakaoやNAVERで登録し、ペンタスクのパスワードがない場合は「パスワードを忘れた方」から設定し、もう一度Googleでログインしてください。',
+  ],
+  '펜타스크 비밀번호가 없다면 로그아웃 후 비밀번호 찾기에서 먼저 설정해 주세요.': [
+    'If you have no Pentask password, sign out and use “Forgot password?” to set one first.',
+    'ペンタスクのパスワードがない場合は、ログアウト後に「パスワードを忘れた方」から設定してください。',
   ],
   '기존 펜타스크 이메일': ['Existing Pentask email', '既存のペンタスクのメールアドレス'],
   '기존 펜타스크 비밀번호': ['Existing Pentask password', '既存のペンタスクのパスワード'],
@@ -1993,9 +2019,10 @@ export const TEXTS: Record<string, Translation> = {
     'Google専用のアカウントの場合は、ログイン画面で登録時に使ったGoogleアカウントでログインしてください。',
   ],
   '로그인으로 돌아가기': ['Back to sign in', 'ログインに戻る'],
-  '가입한 이메일을 입력하면 인증번호를 받을 수 있어요.': [
-    'Enter your sign-up email to get a verification code.',
-    '登録したメールアドレスを入力すると、認証番号を受け取れます。',
+  '가입할 때 사용한 이메일을 입력해 주세요.': ['Enter the email you signed up with.', '登録したメールアドレスを入力してください。'],
+  '탈퇴 신청 중에는 비밀번호 재설정 메일이 오지 않아요. 신청 후 15일 안에 이메일 인증번호로 로그인해 탈퇴를 취소할 수 있어요.': [
+    'We don’t send password reset emails while deletion is pending. Sign in with an email code within 15 days of your request to cancel deletion.',
+    '退会申請中はパスワード再設定メールが届きません。申請から15日以内にメールの認証番号でログインすると、退会を取り消せます。',
   ],
   '이메일 변경': ['Change email', 'メールアドレスを変更'],
   '{0} 메일이 보이지 않으면 스팸함도 확인하세요.': [

@@ -28,6 +28,7 @@ interface ExtraReminderRepository extends JpaRepository<ExtraReminder, Long> {
         select r.id as id, s.userId as userId, s.id as scheduleId
         from ExtraReminder r join r.schedule s
         where r.minutes = :minutes and r.id > :after
+          and exists (select u.id from User u where u.id = s.userId and u.deletionRequestedAt is null)
           and (s.remindMinutes is null or s.remindMinutes <> r.minutes)
           and (r.skippedDate is null or r.skippedDate <> s.scheduleDate or r.skippedTime <> s.startTime)
           and s.scheduleDate between :today and :last

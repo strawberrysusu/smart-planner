@@ -1,5 +1,6 @@
 package com.planner.auth;
 
+import java.util.List;
 import java.util.Optional;
 
 import com.planner.user.User;
@@ -12,4 +13,11 @@ public interface SocialIdentityRepository extends JpaRepository<SocialIdentity, 
     Optional<User> findOwner(@Param("provider") String provider, @Param("subject") byte[] subject);
 
     boolean existsByUser_IdAndProvider(long userId, String provider);
+
+    boolean existsByUser_Id(long userId);
+
+    @Query("select i.provider from SocialIdentity i where i.user.id = :id order by i.provider")
+    List<String> providers(@Param("id") long id);
+
+    long deleteByUser_IdAndProvider(long userId, String provider);
 }

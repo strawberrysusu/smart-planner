@@ -7,6 +7,7 @@ import CalendarPreferences from './CalendarPreferences'
 import { colorOf } from './labelColors'
 import LabelSettings from './LabelSettings'
 import GoogleAuth from './GoogleAuth'
+import SocialLoginSettings from './SocialLoginSettings'
 import InterviewPage from './InterviewPage'
 import { canLeavePage } from './leaveGuard'
 import { settingsText } from './settingsI18n'
@@ -160,7 +161,9 @@ function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogo
     return <SettingsModalShell title={t.accountTitle} onClose={onBack}>{notice}</SettingsModalShell>
   }
   if (view === 'account') {
-    const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal} onPasswordSaved={passwordSaved} onLogout={onLogout} />
+    const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal}
+      onPasswordSaved={passwordSaved} onLogout={onLogout}
+      onRecheck={() => { clearSettingsProof(); setProof('verify') }} />
     const canGoBackToMenu = initialView === 'menu'
     return inModal
       ? <SettingsModalShell title={t.accountTitle} onBack={canGoBackToMenu ? backToSettings : undefined} onClose={onBack}>{account}</SettingsModalShell>
@@ -322,7 +325,9 @@ function LabelSettingsSection() {
   )
 }
 
-function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, embedded = false }: Props & { embedded?: boolean; onPasswordSaved: () => void; onLogout: Logout }) {
+function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, onRecheck, embedded = false }: Props & {
+  embedded?: boolean; onPasswordSaved: () => void; onLogout: Logout; onRecheck: () => void
+}) {
   const { preferences } = useSettingsPreferences()
   const t = settingsText(preferences.language)
   const [data, setData] = useState<SettingsData | null>(null)
@@ -379,6 +384,7 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, embedd
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
           <PasswordForm onSaved={onPasswordSaved} />
           <LogoutAll userId={data.user.id} onLogout={onLogout} />
+          <SocialLoginSettings user={data.user} socialLogins={data.socialLogins} onLogout={onLogout} onRecheck={onRecheck} />
           <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />
           <SituationForm
             data={data}

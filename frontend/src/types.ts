@@ -1,4 +1,5 @@
 import type { User } from './api.ts'
+import type { SocialProvider } from './socialCallback.ts'
 
 export type Label = {
   id: number
@@ -313,6 +314,7 @@ export type GoalList = {
 
 export type SettingsData = {
   user: User
+  socialLogins?: { providers: SocialProvider[]; passwordRequired: boolean }
   emailNotify: boolean
   mailAvailable: boolean
   situations: SituationOption[]

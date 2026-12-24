@@ -41,7 +41,7 @@ public class PasswordResetController {
         if (!resets.request(email, request.getRemoteAddr())) {
             return response(429, "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.");
         }
-        return response(200, "가입된 이메일이라면 인증번호를 보내드립니다. 10분 안에 입력해 주세요.");
+        return response(200, "비밀번호를 재설정할 수 있는 계정에만 인증번호를 보내드립니다. 10분 안에 입력해 주세요.");
     }
 
     @PostMapping("/confirm")

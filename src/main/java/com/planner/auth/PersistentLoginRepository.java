@@ -30,6 +30,10 @@ interface PersistentLoginRepository extends JpaRepository<PersistentLogin, Strin
     void revoke(String hash);
 
     @Modifying
+    @Query("delete from PersistentLogin p where p.userId = :userId")
+    void revokeAll(long userId);
+
+    @Modifying
     @Query("delete from PersistentLogin p where p.expiresAt <= :now")
     int purge(Instant now);
 }

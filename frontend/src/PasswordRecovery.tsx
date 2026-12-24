@@ -5,7 +5,7 @@ import { api } from './api'
 import { emailError } from './useAuthErrors'
 import './PasswordRecovery.css'
 
-type Props = { initialEmail: string; onClose: () => void }
+type Props = { initialEmail: string; onClose: () => void; onEmailLogin: (email: string) => void }
 type Step = 'loading' | 'retry' | 'help' | 'email' | 'reset' | 'done'
 type Field = 'email' | 'code' | 'newPassword' | 'repeat'
 type Errors = Partial<Record<Field, string>>
@@ -13,7 +13,7 @@ const base = '/api/auth/password-reset'
 const labels = { email: '이메일', code: '인증번호', newPassword: '새 비밀번호', repeat: '새 비밀번호 확인' }
 const emptySecrets = { code: '', newPassword: '', repeat: '' }
 
-export default function PasswordRecovery({ initialEmail, onClose }: Props) {
+export default function PasswordRecovery({ initialEmail, onClose, onEmailLogin }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const locked = useRef(false)
@@ -205,6 +205,14 @@ export default function PasswordRecovery({ initialEmail, onClose }: Props) {
   }
 
   const requestText = busy === 'request' ? tr('요청 중…') : wait ? tr('{0}초 후 다시 요청', wait) : step === 'reset' ? tr('인증번호 다시 받기') : tr('인증번호 받기')
+  const recoverAccount = (
+    <div className="recovery-hint">
+      <p>{tr('탈퇴 신청 중에는 비밀번호 재설정 메일이 오지 않아요. 신청 후 15일 안에 이메일 인증번호로 로그인해 탈퇴를 취소할 수 있어요.')}</p>
+      <button type="button" className="recovery-login" disabled={!!busy} onClick={() => onEmailLogin(email)}>
+        {tr('이메일 인증번호로 로그인')}
+      </button>
+    </div>
+  )
   return createPortal(
     <dialog ref={dialog} className="password-recovery" aria-labelledby="recovery-title" aria-modal="true"
       onKeyDown={handleKey} onCancel={event => { event.preventDefault(); onClose() }}>
@@ -233,9 +241,10 @@ export default function PasswordRecovery({ initialEmail, onClose }: Props) {
         void submit(step === 'email' ? 'request' : 'confirm')
       }}>
         {step === 'email' ? <>
-          <p>{tr('가입한 이메일을 입력하면 인증번호를 받을 수 있어요.')}</p>
+          <p>{tr('가입할 때 사용한 이메일을 입력해 주세요.')}</p>
           {field('email')}
           {validRequest && <button className="recovery-resend" type="button" disabled={!!busy} onClick={resumeReset}>{tr('인증번호 입력으로 돌아가기')}</button>}
+          {recoverAccount}
         </> : <>
           <div className="recovery-address">
             <strong>{email}</strong>
@@ -243,6 +252,7 @@ export default function PasswordRecovery({ initialEmail, onClose }: Props) {
           </div>
           <input type="hidden" name="email" autoComplete="username" value={email} />
           <p role="status">{tr('{0} 메일이 보이지 않으면 스팸함도 확인하세요.', notice)}</p>
+          {recoverAccount}
           {field('code', tr('숫자 6자리 · 10분간 유효 · 최대 5회 시도'))}
           {exhausted && <p role="alert">{tr('5회 시도했어요. 새 인증번호를 요청해 주세요.')}</p>}
           {!exhausted && expired && <p role="alert">{tr('인증번호가 만료됐어요. 새 번호를 요청해 주세요.')}</p>}

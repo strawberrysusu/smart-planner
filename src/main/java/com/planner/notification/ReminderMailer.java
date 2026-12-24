@@ -134,7 +134,7 @@ public class ReminderMailer {
         if (!deliver(to, "[펜타스크] 설정 변경 본인 확인 인증번호",
                 "인증번호: " + code + "\n설정 변경을 요청한 화면에서 5분 안에 입력해 주세요."
                 + "\n비밀번호 재설정에는 사용할 수 없습니다. 누구에게도 인증번호를 알려 주지 마세요."
-                + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.")) {
+                + "\n본인이 요청하지 않았다면 이 메일을 무시해 주세요.", false)) {
             throw new IllegalStateException("Mail unavailable");
         }
     }
@@ -270,10 +270,6 @@ public class ReminderMailer {
         boolean delivered = deliver(to, subject, text, requireEnabled);
         addToOutbox(kind, to, subject, text, null, code);
         return delivered;
-    }
-
-    private boolean deliver(String to, String subject, String text) {
-        return deliver(to, subject, text, true);
     }
 
     private boolean deliver(String to, String subject, String text, boolean requireEnabled) {

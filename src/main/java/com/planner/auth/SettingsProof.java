@@ -16,6 +16,7 @@ import jakarta.servlet.http.HttpSession;
 @Component
 public final class SettingsProof implements HandlerInterceptor {
     private static final String KEY = SettingsProof.class.getName();
+    private static final String PASSWORD_VERIFIED = KEY + ".password";
     private static final long TTL = Duration.ofMinutes(10).toMillis();
     private final SecureRandom random = new SecureRandom();
     private final Clock clock;
@@ -26,10 +27,10 @@ public final class SettingsProof implements HandlerInterceptor {
         @Override public String toString() { return "Grant [redacted]"; }
     }
 
-    private record Access(long userId, int version, long expiresAt) {}
+    private record Access(long userId, int version, long expiresAt, boolean passwordVerified) {}
     private static final class Grants extends LinkedHashMap<String, Access> {}
 
-    Grant issue(LoginSession.Principal actor) {
+    Grant issue(LoginSession.Principal actor, boolean passwordVerified) {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
@@ -45,7 +46,7 @@ public final class SettingsProof implements HandlerInterceptor {
             long now = clock.millis();
             grants.values().removeIf(a -> a.expiresAt() <= now || a.version() != actor.version());
             if (grants.size() >= 32) grants.remove(grants.keySet().iterator().next());
-            grants.put(token, new Access(actor.userId(), actor.version(), now + TTL));
+            grants.put(token, new Access(actor.userId(), actor.version(), now + TTL, passwordVerified));
             session.setAttribute(KEY, grants);
             return new Grant(token, TTL);
         }
@@ -57,14 +58,18 @@ public final class SettingsProof implements HandlerInterceptor {
                 && session.getAttribute(LoginSession.PENDING_VERSION) == null;
     }
 
-    private boolean valid(LoginSession.Principal actor, String token) {
-        if (actor == null || actor.session() == null || token == null || token.length() != 43) return false;
+    public static boolean passwordVerified(HttpServletRequest request) {
+        return Boolean.TRUE.equals(request.getAttribute(PASSWORD_VERIFIED));
+    }
+
+    private Access verifiedAccess(LoginSession.Principal actor, String token) {
+        if (actor == null || actor.session() == null || token == null || token.length() != 43) return null;
         HttpSession session = actor.session();
         synchronized (session) {
-            if (!current(session, actor) || !(session.getAttribute(KEY) instanceof Grants grants)) return false;
+            if (!current(session, actor) || !(session.getAttribute(KEY) instanceof Grants grants)) return null;
             Access access = grants.get(token);
             return access != null && access.userId() == actor.userId() && access.version() == actor.version()
-                    && clock.millis() < access.expiresAt();
+                    && clock.millis() < access.expiresAt() ? access : null;
         }
     }
 
@@ -73,7 +78,11 @@ public final class SettingsProof implements HandlerInterceptor {
         if ("/api/auth/google/pair".equals(request.getAttribute(org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))
                 && ("GET".equals(request.getMethod()) || "HEAD".equals(request.getMethod()))) return true;
         try {
-            if (valid(LoginSession.principal(request), request.getHeader("X-Settings-Proof"))) return true;
+            var access = verifiedAccess(LoginSession.principal(request), request.getHeader("X-Settings-Proof"));
+            if (access != null) {
+                request.setAttribute(PASSWORD_VERIFIED, access.passwordVerified());
+                return true;
+            }
         } catch (IllegalStateException expiredSession) {
         }
         response.setStatus(403);

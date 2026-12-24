@@ -17,7 +17,7 @@ const originalNow = Date.now
 const calls: unknown[] = []
 const json = (message: string, status = 200) => Response.json({ message }, { status })
 const enabled = () => Response.json({ enabled: true, message: '사용 가능' })
-const sent = () => json('가입된 이메일이라면 인증번호를 보내드립니다.')
+const sent = () => json('비밀번호를 재설정할 수 있는 계정에만 인증번호를 보내드립니다. 10분 안에 입력해 주세요.')
 let root: ReturnType<typeof createRoot>
 let opener: InstanceType<typeof win.HTMLButtonElement>
 let responses: Response[]
@@ -88,7 +88,7 @@ test('항목별 오류, 비밀번호 보기, 앞자리 0 보존, 완료 후 로�
   assert.equal(input('email').getAttribute('aria-invalid'), 'true')
   await type('email', email)
   await click('인증번호 받기')
-  assert.match(dialog().textContent, /가입된 이메일이라면/)
+  assert.match(dialog().textContent, /비밀번호를 재설정할 수 있는 계정에만 인증번호를 보내드립니다/)
   assert.ok(doc.activeElement === input('code'))
   await type('code', '12345a')
   await type('newPassword', '가'.repeat(25))

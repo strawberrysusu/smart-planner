@@ -30,6 +30,7 @@ class SettingsEmailCodeTests {
     private final Clock clock = mock(Clock.class);
     private final UserRepository users = mock(UserRepository.class);
     private final GoogleIdentityRepository identities = mock(GoogleIdentityRepository.class);
+    private final SocialIdentityRepository social = mock(SocialIdentityRepository.class);
     private final User user = new User(EMAIL, "unused", "회원");
     private final JavaMailSender sender = mock(JavaMailSender.class);
     private final List<SimpleMailMessage> messages = new ArrayList<>();
@@ -47,7 +48,7 @@ class SettingsEmailCodeTests {
         var beans = new DefaultListableBeanFactory();
         beans.registerSingleton("sender", sender);
         var mailer = new ReminderMailer(beans.getBeanProvider(JavaMailSender.class), true, "");
-        codes = new SettingsEmailCode(users, identities, mailer, clock);
+        codes = new SettingsEmailCode(users, identities, social, mailer, clock);
         when(users.findById(1L)).thenReturn(Optional.of(user));
         when(identities.existsByUser_Id(1L)).thenReturn(true);
         when(clock.instant()).thenReturn(Instant.EPOCH);
@@ -69,11 +70,11 @@ class SettingsEmailCodeTests {
     }
 
     @Test
-    void requiresGoogleLinkAndLiveSession() {
-        assertThat(codes.allowed(1L)).isTrue();
+    void requiresDirectLinkAndLiveSession() {
+        assertThat(codes.links(1L).emailAllowed()).isTrue();
         assertThat(codes.send(new LoginSession.Principal(1L, 0, "device", null, false))).isEqualTo("REAUTH_MAIL");
         when(identities.existsByUser_Id(1L)).thenReturn(false);
-        assertThat(codes.allowed(1L)).isFalse();
+        assertThat(codes.links(1L).emailAllowed()).isFalse();
         assertThat(codes.send(owner)).isEqualTo("REAUTH_MAIL");
         verifyNoInteractions(sender);
     }
@@ -166,7 +167,7 @@ class SettingsEmailCodeTests {
     @Test
     void unavailableSenderFailsClosed() {
         var mailer = new ReminderMailer(new DefaultListableBeanFactory().getBeanProvider(JavaMailSender.class), true, "");
-        codes = new SettingsEmailCode(users, identities, mailer, clock);
+        codes = new SettingsEmailCode(users, identities, social, mailer, clock);
         assertThat(codes.available()).isFalse();
         assertThat(codes.send(owner)).isEqualTo("REAUTH_MAIL");
         verifyNoInteractions(sender);

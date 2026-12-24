@@ -164,7 +164,12 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
     @Query("select s from Schedule s where s.id = :id and s.userId = :userId")
     Optional<Schedule> findByIdAndUserIdForUpdate(@Param("id") Long id, @Param("userId") Long userId);
 
-    @Query("select s from Schedule s where s.deletedAt is null and s.remindedAt is null and s.remindAt <= :now order by s.remindAt asc, s.id asc")
+    @Query("""
+            select s from Schedule s
+            where s.deletedAt is null and s.remindedAt is null and s.remindAt <= :now
+              and exists (select u.id from User u where u.id = s.userId and u.deletionRequestedAt is null)
+            order by s.remindAt asc, s.id asc
+            """)
     List<Schedule> findDueReminders(@Param("now") LocalDateTime now, Pageable pageable);
 
     @Modifying

@@ -11,6 +11,7 @@ import {
   setCurrentUserId,
   setSessionExpiredHandler,
   type ApiResult,
+  type LogoutScope,
   type User,
 } from './api'
 import { ANSWER_DRAFT, clearAllDrafts, listDrafts, ORPHAN_DRAFT } from './drafts'
@@ -238,7 +239,19 @@ function Session() {
     tellOtherTabs()
   }
 
-  async function logout(scope?: 'all' | 'delete') {
+  async function logout(scope?: LogoutScope) {
+    if (scope === 'unlink-kakao' || scope === 'unlink-naver') {
+      if (!me || getCurrentUserId() !== me.id) return
+      const provider = scope === 'unlink-kakao' ? 'kakao' : 'naver'
+      const result = await api<null>('DELETE', `/api/settings/social/${provider}`)
+      if (getCurrentUserId() !== me.id || result.code === ACCOUNT_CHANGED || result.code === 'REAUTH_REQUIRED') return
+      if (result.status !== 204) {
+        void alertDialog(result.message || tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'))
+        return
+      }
+      finishLogout(tr('간편 로그인 연결을 해제하고 모든 기기에서 로그아웃했어요.'))
+      return
+    }
     if (scope === 'delete') {
       if (!me || getCurrentUserId() !== me.id) return
       const result = await api<{ status: string; scheduledFor: string }>('DELETE', '/api/account')

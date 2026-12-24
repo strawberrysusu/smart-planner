@@ -6,6 +6,8 @@ import java.time.Duration;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,8 +18,11 @@ import com.planner.auth.LoginSession;
 import com.planner.auth.PersistentLoginService;
 import com.planner.auth.MessageResponse;
 import com.planner.auth.SignupValidator;
+import com.planner.auth.SettingsProof;
+import com.planner.auth.SocialConnections;
 import com.planner.auth.UserResponse;
 import com.planner.common.AttemptLimiter;
+import com.planner.common.RuleException;
 import com.planner.common.TooManyAttempts;
 import com.planner.label.Label;
 import com.planner.label.LabelService;
@@ -53,10 +58,13 @@ public class SettingsController {
     private final SurveyService surveyService;
     private final ReminderMailer reminderMailer;
     private final TeamService teamService;
+    private final SocialConnections social;
     private final AttemptLimiter passwordChecks;
 
     public SettingsController(SettingsService settingsService, LabelService labelService, SurveyService surveyService,
-            ReminderMailer reminderMailer, TeamService teamService, Clock clock, PersistentLoginService devices) {
+            ReminderMailer reminderMailer, TeamService teamService, Clock clock, PersistentLoginService devices,
+            SocialConnections social) {
+        this.social = social;
         this.settingsService = settingsService;
         this.devices = devices;
         this.labelService = labelService;
@@ -72,7 +80,22 @@ public class SettingsController {
         User user = settingsService.findUser(userId);
         return new SettingsResponse(UserResponse.from(user), user.zone().getId(), user.isEmailNotify(),
                 reminderMailer.isAvailable(), surveyService.situationOptions(), labelService.list(userId),
-                labelService.other(userId), Label.MAX_PER_USER, Label.NAME_MAX, teamService.teamNameOf(userId));
+                labelService.other(userId), Label.MAX_PER_USER, Label.NAME_MAX, teamService.teamNameOf(userId),
+                social.links(userId, SettingsProof.passwordVerified(httpRequest)));
+    }
+
+    @DeleteMapping("/social/{provider:kakao|naver}")
+    public ResponseEntity<?> unlink(@PathVariable String provider, HttpServletRequest request,
+            HttpServletResponse response) {
+        var actor = LoginSession.principal(request);
+        try {
+            social.unlink(actor, provider, SettingsProof.passwordVerified(request));
+        } catch (RuleException failure) {
+            return message(failure.getStatus(), failure.getMessage());
+        }
+        LoginSession.end(actor.session());
+        devices.writeCookie(request, response, null);
+        return ResponseEntity.noContent().build();
     }
 
     @PutMapping("/nickname")

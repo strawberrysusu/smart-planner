@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { after, afterEach, beforeEach, test } from 'node:test'
 import { Window } from 'happy-dom'
 import { createServer } from 'vite'
@@ -80,6 +81,22 @@ test('빈 로그인과 잘못된 이메일: 첫 오류로 이동하고 수정한
   await submit()
   assert.ok(doc.activeElement === field('password'))
   assert.equal(requests.length, 0)
+})
+
+test('로그인 오류는 이메일과 비밀번호 입력칸보다 아래 줄에 표시한다', async t => {
+  const style = doc.createElement('style')
+  style.textContent = ['AuthFields', 'SocialLogin'].map(file =>
+    readFileSync(new URL('../src/' + file + '.css', import.meta.url), 'utf8')).join('\n')
+  doc.head.appendChild(style)
+  t.after(() => style.remove())
+  await login()
+  await submit()
+  for (const name of ['email', 'password']) {
+    const box = field(name)
+    const error = doc.getElementById(box.getAttribute('aria-describedby')!)!
+    const row = (element: typeof box | typeof error) => parseInt(win.getComputedStyle(element).getPropertyValue('grid-area'))
+    assert.ok(row(error) > row(box))
+  }
 })
 
 test('비밀번호 보기와 숨기기는 가입 확인 칸과 독립적이고 제출하지 않는다', async () => {

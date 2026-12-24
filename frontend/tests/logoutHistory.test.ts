@@ -26,6 +26,7 @@ async function openSettings(t: TestContext) {
   const user = { id: 2, nickname: '테스트', email: 'test@example.org', situation: 'STUDENT', useType: 'SOLO' }
   const state = {
     allowLogout: false, loginCount: 0, logoutCount: 0, allStatus: 503, requests: [] as RequestInit[],
+    providers: [] as string[], unlinkStatus: 503, unlinks: [] as RequestInit[],
     deletions: [] as RequestInit[], deleteResponse: () => Promise.resolve(new Response(null, { status: 503 })),
   }
   t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
@@ -37,10 +38,14 @@ async function openSettings(t: TestContext) {
       case '/api/reauth': return Response.json(init.method === 'POST'
         ? { token: 'mock-proof', ttlMs: 600000 } : { emailAllowed: false, mailAvailable: false })
       case '/api/settings': return Response.json({
+        socialLogins: { providers: state.providers, passwordRequired: false },
         user, emailNotify: false, mailAvailable: false, situations: [], useTypes: [], teamName: null,
         labels: [], otherLabel: { id: -1, name: '기타', color: 'gray', dayCount: 0, spoonReward: 2, spoonMin: 1, spoonMax: 5 },
         labelLimit: 10, labelNameMax: 10,
       })
+      case '/api/settings/social/naver':
+        state.unlinks.push(init)
+        return new Response(null, { status: state.unlinkStatus })
       case '/api/settings/logout-all':
         state.requests.push(init)
         if (state.allStatus === 403) return Response.json({ code: 'REAUTH_REQUIRED' }, { status: 403 })
@@ -156,6 +161,34 @@ test('모든 기기 로그아웃은 본인 확인 후에만 가능하고 취소�
   await waitFor('.login-layout form')
   assert.match(doc.body.textContent, /모든 기기에서 로그아웃했습니다/)
   assert.equal(state.requests.length, 3)
+  assert.equal(state.logoutCount, 0)
+  assert.equal((await vite.ssrLoadModule('/src/settingsProof.ts')).hasSettingsProof(), false)
+  assert.equal((await vite.ssrLoadModule('/src/api.ts')).getCurrentUserId(), null)
+})
+
+test('간편 로그인 해제는 확인한 계정으로 요청하고 204를 받아야 세션을 정리한다', async t => {
+  const { state, waitFor, doc, vite, click, verify } = await openSettings(t)
+  state.providers = ['naver']
+  await click('.settings-menu > .settings-row')
+  await verify()
+  const unlink = async () => {
+    await click('[aria-labelledby=social-logins-title] button')
+    await click('[role=alertdialog] button[data-action=confirm]')
+  }
+  await unlink()
+  const sent = state.unlinks[0]
+  assert.equal(sent.method, 'DELETE')
+  const headers = new Headers(sent.headers)
+  assert.equal(headers.get('X-Settings-Proof'), 'mock-proof')
+  assert.equal(headers.get('X-Planner-User'), '2')
+  assert.equal(headers.get('X-Requested-With'), 'fetch')
+  await click('[role=alertdialog] button[data-action=confirm]')
+  assert.ok(doc.querySelector('.settings-account'))
+  state.unlinkStatus = 204
+  await unlink()
+  await waitFor('.login-layout form')
+  assert.match(doc.body.textContent, /간편 로그인 연결을 해제하고 모든 기기에서 로그아웃했어요/)
+  assert.equal(state.unlinks.length, 2)
   assert.equal(state.logoutCount, 0)
   assert.equal((await vite.ssrLoadModule('/src/settingsProof.ts')).hasSettingsProof(), false)
   assert.equal((await vite.ssrLoadModule('/src/api.ts')).getCurrentUserId(), null)

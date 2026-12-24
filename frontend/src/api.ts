@@ -36,7 +36,8 @@ export type ApiResult<T> = {
 }
 
 export const ACCOUNT_CHANGED = 'ACCOUNT_CHANGED'
-export type Logout = (scope?: 'all' | 'delete') => void | Promise<void>
+export type LogoutScope = 'all' | 'delete' | `unlink-${SocialProvider}`
+export type Logout = (scope?: LogoutScope) => void | Promise<void>
 
 export const SCHEDULE_CHANGED = 'SCHEDULE_CHANGED'
 
@@ -443,8 +444,8 @@ async function send<T>(
     const googleMutation = method === 'POST' && (path === '/api/auth/google/link' || path === '/api/auth/google/link/confirm'
       || path === '/api/auth/google/pair' || path === '/api/auth/google/unpair'
       || (path === '/api/reauth' && typeof body === 'object' && body !== null && 'credential' in body))
-    const deletingAccount = method === 'DELETE' && path === '/api/account'
-    if (check === 'same' && mayRetry && !googleMutation && !deletingAccount) {
+    const endingSessions = method === 'DELETE' && (path === '/api/account' || path.startsWith('/api/settings/social/'))
+    if (check === 'same' && mayRetry && !googleMutation && !endingSessions) {
       return send<T>(method, path, body, options, false)
     }
     if (check === 'other') {
