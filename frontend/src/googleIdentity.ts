@@ -7,7 +7,7 @@ type GoogleIdentity = {
     callback: (response: { credential?: string }) => void
   }): void
   renderButton(container: HTMLElement, options: {
-    type: 'standard'; theme: 'outline'; size: 'large'; text: 'signin_with' | 'continue_with'; locale: 'ko' | 'en' | 'ja'
+    type: 'standard'; theme: 'outline'; size: 'medium' | 'large'; text: 'signin' | 'continue_with'; locale: 'ko' | 'en' | 'ja'
     width?: string
     logo_alignment?: 'center'
   }): void
@@ -67,15 +67,18 @@ export function renderGooglePopup(sdk: GoogleIdentity, container: HTMLElement, c
     },
   })
   const login = container.closest('.login-providers')
+  // medium은 개인 계정이 표시되지 않는다. 공식 버튼 전체를 32px에서 50px로 비례 확대한다.
+  const scale = 50 / 32
+  if (login) container.style.setProperty('--google-login-scale', String(scale))
   let lastWidth = -1
   function fit() {
-    const width = Math.min(400, login?.clientWidth ?? 0)
+    const width = login ? Math.min(400, Math.round(login.clientWidth / scale)) : 0
     if (used || width === lastWidth) return
     if (lastWidth !== -1) container.replaceChildren()
     lastWidth = width
     sdk.renderButton(container, {
-      type: 'standard', theme: 'outline', size: 'large', locale: buttonLocale(),
-      text: login ? 'signin_with' : 'continue_with',
+      type: 'standard', theme: 'outline', size: login ? 'medium' : 'large', locale: buttonLocale(),
+      text: login ? 'signin' : 'continue_with',
       ...(login && { logo_alignment: 'center' as const }),
       ...(width && { width: String(width) }),
     })
