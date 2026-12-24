@@ -231,7 +231,8 @@ export function useCalendarData({
       if (result.ok && result.data !== null) {
         const next = result.data.team
         const all = teamsIn(result.data)
-        setTeam(next)
+        // 다시 읽은 팀이 그대로면 보던 팀을 유지한다. 새 팀으로 바꾸면 달력을 비웠다가 한 번 더 읽는다.
+        setTeam(prev => reconnected && prev && JSON.stringify(prev) === JSON.stringify(next) ? prev : next)
         setTeams(all)
         rememberTeam(userId, next?.id ?? null)
         if (next && wanted !== null && next.id !== wanted) showToast(tr('들어가 있지 않은 팀이라 \'{0}\' 팀을 보여 드려요.', next.name))
