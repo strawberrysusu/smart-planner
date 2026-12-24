@@ -126,10 +126,10 @@ public class SpoonService {
         LocalDate monday = SpoonPolicy.weekStart(today);
         Balance growth = growth(userId, today);
         Long wallet = entryRepository.wallet(userId);
-        long balance = wallet == null ? legacyBalance(userId, today) : wallet + growth.milestoneDew();
+        long balance = wallet == null ? legacyBalance(userId, today) : wallet + growth.totalDew();
         return new Status(unlimited ? Long.MAX_VALUE : balance, growth,
                 schedules.countWeeklySetbacks(userId, monday, monday.plusWeeks(1), today, now.toLocalTime()) > 0, unlimited, hasEntry(userId, "balance:v2"),
-                unlimited || balance > 0 || growth.milestoneDew() > 0 || growth.openingDew());
+                unlimited || balance > 0 || growth.totalDew() > 0 || growth.openingDew());
     }
 
     @Transactional(readOnly = true)
@@ -159,7 +159,7 @@ public class SpoonService {
         }
         LocalDateTime now = LocalDateTime.now(clock);
         start(userId, now);
-        long balance = entryRepository.wallet(userId) + growth(userId, now.toLocalDate()).milestoneDew();
+        long balance = entryRepository.wallet(userId) + growth(userId, now.toLocalDate()).totalDew();
         if (!unlimited && balance < price) {
             throw new RuleException(HttpStatus.CONFLICT, "이슬이 " + (price - balance) + "개 모자라요.");
         }

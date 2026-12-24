@@ -127,7 +127,10 @@ class SpoonScheduleApiTests {
         String again = complete(scheduleOf(undone), true);
         assertThat(number(again, "$.grantedSpoons")).isZero();
         assertThat((Boolean) JsonPath.read(again, "$.alreadyRewarded")).isTrue();
-        assertThat(number(send(get("/api/spoons"), null, 200), "$.balance")).isZero();
+        assertThat(number(done, "$.spoons.growth.badges[0].reward")).isEqualTo(2);
+        assertThat(number(again, "$.spoons.growth.badges[1].progress")).isEqualTo(1);
+        assertThat(number(done, "$.spoons.balance")).isIn(2, 6);
+        assertThat(number(send(get("/api/spoons"), null, 200), "$.balance")).isEqualTo(number(done, "$.spoons.balance"));
     }
 
     @Test
@@ -199,14 +202,15 @@ class SpoonScheduleApiTests {
     }
 
     @Test
-    void activityIsUncappedButNeverPaysDewDirectly() throws Exception {
+    void activityIsUncappedButPaysOnlyEarnedBadges() throws Exception {
         int interview = label("면접");
         changeReward(interview, "12", 200);
         int[] expected = { 12, 12, 12, 12, 12, 12 };
         for (int i = 0; i < expected.length; i++) {
             String done = complete(create("면접 " + i, with(interview)), true);
             assertThat(number(done, "$.grantedSpoons")).isEqualTo(expected[i]);
-            assertThat(number(done, "$.spoons.balance")).isZero();
+            int weekend = number(done, "$.spoons.growth.badges[4].progress") * 4;
+            assertThat(number(done, "$.spoons.balance")).isEqualTo(2 + 5 + weekend + (i > 0 ? 3 : 0));
             assertThat((Boolean) JsonPath.read(done, "$.schedule.completed")).isTrue();
         }
     }

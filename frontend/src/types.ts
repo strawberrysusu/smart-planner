@@ -46,7 +46,17 @@ export type Achievement = {
   goal: number
 }
 
+export type MonthlyBadge = {
+  id: keyof typeof import('./monthlyBadges.ts').monthlyBadges
+  tier: 'EASY' | 'MEDIUM' | 'HARD'
+  goal: number
+  progress: number
+  reward: number
+}
+
 export type Growth = {
+  badges?: MonthlyBadge[]
+  badgeMonth?: string
   achievements: Achievement[]
   dailySprouts: number
   achievementSprouts: number

@@ -26,6 +26,9 @@ public interface SpoonEntryRepository extends JpaRepository<SpoonEntry, Long> {
     interface Day {
         LocalDate getDay();
         long getActivity();
+        long getCompletions();
+        int getLowest();
+        int getHighest();
         long getEventCount();
         long getTeamCount();
         Integer getTarget();
@@ -39,6 +42,9 @@ public interface SpoonEntryRepository extends JpaRepository<SpoonEntry, Long> {
     @Query("""
             select cast(e.createdAt as LocalDate) as day,
                 sum(case when e.kind = 'ACTIVITY' then e.requestedAmount else 0 end) as activity,
+                sum(case when e.kind = 'ACTIVITY' then 1 else 0 end) as completions,
+                min(case when e.kind = 'ACTIVITY' then e.requestedAmount else null end) as lowest,
+                max(case when e.kind = 'ACTIVITY' then e.requestedAmount else null end) as highest,
                 sum(case when e.kind = 'EVENT' then 1 else 0 end) as eventCount,
                 sum(case when e.kind = 'TEAM' then 1 else 0 end) as teamCount,
                 max(case when e.kind = 'GAUGE' then e.requestedAmount else null end) as gauge,

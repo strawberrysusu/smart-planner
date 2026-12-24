@@ -284,7 +284,7 @@ export const SidebarContent: React.FC<SidebarContentProps> = (props) => {
           </nav>
         )}
 
-        {!mobileNavigation && <SidebarOptions {...props} onDone={onCloseDrawer} />}
+        <SidebarOptions {...props} onDone={onCloseDrawer} />
       </div>
     </div>
   );
@@ -535,6 +535,7 @@ export function SidebarOptions({
               {onOpenGoogleCalendar && (
                 <button
                   type="button"
+                  aria-haspopup="dialog"
                   onClick={(event) => onOpenGoogleCalendar(event.currentTarget)}
                   className="w-full flex items-center justify-start gap-2 min-h-9 rounded-full px-3 text-left text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high transition-colors"
                 >

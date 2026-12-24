@@ -35,14 +35,14 @@ const NAV_BUTTON = 'inline-flex min-h-10 items-center justify-center gap-1.5 rou
 export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenCalendar, spoons, topRight, dewHelp, dewClassName = '' }: Props) {
   const amount = spoons?.unlimited ? '∞' : spoons?.balance
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 text-light-on-surface dark:text-dark-on-surface">
-      <div className="flex min-w-0 items-center gap-3">
-        <BackLink onClick={onBack} label={tr('돌아가기')} />
+    <header className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 lg:flex lg:gap-4 text-light-on-surface dark:text-dark-on-surface">
+      <div className="flex min-w-0 items-center gap-2 lg:gap-3">
+        <BackLink className="max-sm:size-11 max-sm:min-w-0! max-sm:shrink-0 max-sm:px-0! max-sm:text-[0px]! max-sm:gap-0!" onClick={onBack} label={tr('돌아가기')} />
         <h1 className="m-0 truncate font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface sm:text-headline-lg">
           {title}
         </h1>
       </div>
-      <nav aria-label={tr('이끼풀 메뉴')} className="flex flex-1 flex-wrap items-center justify-center gap-2">
+      <nav aria-label={tr('이끼풀 메뉴')} className="order-last col-span-full grid grid-cols-3 gap-2 lg:order-none lg:flex lg:flex-1 lg:justify-center">
         {SECTIONS.map(({ id, label, Picture }) => {
           const active = id === section
           return (
@@ -51,7 +51,7 @@ export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenC
               type="button"
               aria-current={active ? 'page' : undefined}
               onClick={() => { if (!active) onOpen?.(id) }}
-              className={`${NAV_BUTTON} ${
+              className={`${NAV_BUTTON} max-lg:min-h-11 max-lg:px-1! max-sm:gap-1! max-[400px]:flex-col max-[400px]:py-1 ${
                 active
                   ? 'border-light-primary bg-light-primary text-light-on-primary font-semibold dark:border-dark-primary dark:bg-dark-primary dark:text-dark-on-primary'
                   : 'border-light-outline-variant bg-light-surface-container-lowest text-light-on-surface hover:bg-light-surface-container-high dark:border-dark-outline-variant dark:bg-dark-surface-container-low dark:text-dark-on-surface dark:hover:bg-dark-surface-container-high'
@@ -63,15 +63,15 @@ export default function KokedamaHeader({ section, title, onBack, onOpen, onOpenC
           )
         })}
       </nav>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-1 lg:gap-2">
         {onOpenCalendar && (
           <button
             type="button"
             onClick={onOpenCalendar}
-            className={`${NAV_BUTTON} border-transparent bg-transparent text-light-on-surface-variant hover:bg-light-surface-container-high dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-high`}
+            className={`${NAV_BUTTON} max-sm:size-11 max-sm:p-0! border-transparent bg-transparent text-light-on-surface-variant hover:bg-light-surface-container-high dark:text-dark-on-surface-variant dark:hover:bg-dark-surface-container-high`}
           >
             <CalendarPicture className="size-6 shrink-0" />
-            <span>{tr('캘린더')}</span>
+            <span className="max-sm:sr-only">{tr('캘린더')}</span>
           </button>
         )}
         {topRight}

@@ -297,11 +297,11 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   useLayoutEffect(() => {
     if (drawerOpen && !wasDrawerOpen.current) {
       drawerCloseButton.current?.focus()
-    } else if (!drawerOpen && wasDrawerOpen.current && !eventModalOpen && !taskModalOpen && !searchOpen && !featurePanel) {
+    } else if (!drawerOpen && wasDrawerOpen.current && !googleOpen && !eventModalOpen && !taskModalOpen && !searchOpen && !featurePanel) {
       menuButton.current?.focus()
     }
     wasDrawerOpen.current = drawerOpen
-  }, [drawerOpen, eventModalOpen, taskModalOpen, searchOpen, featurePanel])
+  }, [drawerOpen, googleOpen, eventModalOpen, taskModalOpen, searchOpen, featurePanel])
 
   useLayoutEffect(() => {
     if (featurePanel || !panelOpener.current) return
@@ -709,7 +709,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     showHolidays,
     onToggleHolidays: () => setShowHolidays((prev) => !prev),
     onOpenGoogleCalendar: (opener: HTMLElement) => {
-      googleButton.current = opener
+      googleButton.current = drawerOpen ? menuButton.current : opener
       openPanel('google')
     },
     showCalendarList: !hideCalendarList,
