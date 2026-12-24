@@ -3,6 +3,8 @@ package com.planner.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 import javax.sql.DataSource;
@@ -73,6 +75,20 @@ class MySqlMigrationTests {
                         String.class);
                 assertThat(history).startsWith(existingSchema ? "1:BASELINE" : "1:SQL", "2:SQL", "3:SQL", "4:SQL");
                 assertThat(context.getBean(SchemaCheck.class).findMissing(context.getBean(DataSource.class))).isEmpty();
+
+                var jdbc = new JdbcTemplate(database);
+                Object[][] entries = {
+                        {"EARN", 5, 10}, {"SPEND", -3, 3}, {"PURCHASE", -5, 5},
+                        {"START", 0, 0}, {"START", 30, 30}, {"GAUGE", 0, 0},
+                        {"ACTIVITY", 0, 8}, {"TARGET", 0, 70}, {"PACE", 0, 65}, {"WEEKPACE", 0, 80},
+                        {"EVENT", 0, 0}, {"TEAM", 0, 0}, {"CHECKIN", 0, 0},
+                };
+                for (int i = 0; i < entries.length; i++) {
+                    jdbc.update("insert into spoon_entries (user_id, amount, requested_amount, kind, source_key,"
+                                    + " created_at, month_key, week_start) values (?,?,?,?,?,?,?,?)",
+                            999L, entries[i][1], entries[i][2], entries[i][0], "test:kind:" + i,
+                            LocalDateTime.of(2026, 12, 22, 12, 0), "2026-12", LocalDate.of(2026, 12, 21));
+                }
             }
         }
     }
