@@ -122,6 +122,22 @@
   min-width: 0;
 }
 .login-providers .google-button-host:empty { display: none; }
+.login-providers .google-button-host:not(:empty) {
+  height: 50px;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  color-scheme: light;
+  background: #fff;
+}
+.login-providers .google-button-host > div {
+  flex: none;
+  transform: scale(var(--google-login-scale));
+}
+.login-providers .google-button-host:focus-within {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
 .login-entry .google-login-help { font-size: .75rem; }
 .login-entry .google-login-help summary { color: var(--login-muted); }
 .card button.social-login {

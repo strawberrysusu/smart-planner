@@ -241,7 +241,7 @@ test('이메일 로그인 중 Google 버튼을 제거하고 늦은 팝업 응답
   assert.deepEqual(loggedIn, [user])
 })
 
-test('다크 모드 로그인도 흰 Google 버튼을 쓰고 너비를 바꿀 때 기존 인증 요청을 유지한다', async () => {
+test('로그인에서만 비개인화된 흰 Google 버튼을 50px로 맞추고 너비가 바뀌어도 인증 요청을 유지한다', async () => {
   const { renderGooglePopup } = await server.ssrLoadModule('/src/googleIdentity.ts')
   const dark = doc.createElement('div')
   dark.className = 'dark'
@@ -252,7 +252,7 @@ test('다크 모드 로그인도 흰 Google 버튼을 쓰고 너비를 바꿀 �
   providers.appendChild(host)
   let width = 359
   Object.defineProperty(providers, 'clientWidth', { get: () => width })
-  const draws: { theme: string; text: string; width?: string; logo_alignment?: string }[] = []
+  const draws: { theme: string; size: string; text: string; width?: string; logo_alignment?: string }[] = []
   const google = { ...sdk.accounts.id, renderButton(target: TestElement, options: typeof draws[number]) {
     draws.push(options)
     target.appendChild(doc.createElement('iframe'))
@@ -260,21 +260,34 @@ test('다크 모드 로그인도 흰 Google 버튼을 쓰고 너비를 바꿀 �
   const received: string[] = []
   const fit = renderGooglePopup(google, host, 'test-client', 'test-request', (value: string) => received.push(value))
   assert.equal(draws[0].theme, 'outline')
-  assert.equal(draws[0].width, '359')
+  assert.equal(draws[0].size, 'medium')
+  assert.equal(draws[0].text, 'signin')
+  assert.equal(draws[0].logo_alignment, 'center')
+  const scale = Number(host.style.getPropertyValue('--google-login-scale'))
+  assert.equal(32 * scale, 50)
   fit()
   width = 288
   fit()
   width = 450
   fit()
-  assert.deepEqual(draws.map(draw => draw.width), ['359', '288', '400'])
+  width = 800
+  fit()
+  assert.equal(draws.length, 4)
+  for (const [i, expected] of [359, 288, 450].entries()) {
+    assert.ok(Math.abs(Number(draws[i].width) * scale - expected) < 1)
+  }
+  assert.equal(draws[3].width, '400')
   assert.equal(host.childElementCount, 1)
   assert.equal(configs.length, 1)
   configs[0].callback({ credential: 'mock-only' })
   configs[0].callback({ credential: 'duplicate' })
   assert.deepEqual(received, ['mock-only'])
-  const settingsHost = dark.appendChild(doc.createElement('div'))
+  const settingsHost = doc.createElement('div')
+  dark.appendChild(settingsHost)
   renderGooglePopup(google, settingsHost, 'test-client', 'test-settings', () => {})
   assert.equal(draws.at(-1)?.width, undefined)
+  assert.equal(draws.at(-1)?.size, 'large')
+  assert.equal(settingsHost.style.getPropertyValue('--google-login-scale'), '')
   assert.equal(draws.at(-1)?.theme, 'outline')
   assert.equal(draws.at(-1)?.text, 'continue_with')
   assert.equal(draws.at(-1)?.logo_alignment, undefined)
@@ -284,7 +297,7 @@ for (const [language, locale, choices] of [
   ['ko-KR', 'ko', []], ['en-US', 'en', []], ['ja-JP', 'ja', []], ['fr-FR', 'ko', []],
   ['en-US', 'ko', ['ko']], ['en-US', 'ko', ['ja', 'ko']], ['en-US', 'ja', ['ja']], ['ko-KR', 'en', ['en']],
 ] as const) {
-  test(`${language} 설정 ${choices.join('→') || '기본'} 버튼은 문서 스타일 nonce와 공식 large 규격을 사용한다`, async () => {
+  test(`${language} 설정 ${choices.join('→') || '기본'} 로그인은 문서 스타일 nonce와 공식 medium 규격을 사용한다`, async () => {
     const { updatePreference, resetSettingsPreferencesForTest } = await server.ssrLoadModule('/src/settingsPreferences.ts')
     updatePreference('weekNumbers', true)
     const saved = () => JSON.parse(win.localStorage.getItem('smart-planner:settings:v1')!)
@@ -320,7 +333,7 @@ for (const [language, locale, choices] of [
       await loginForm()
       assert.equal(loaded, true)
       assert.deepEqual({ ...(options as object) }, {
-        type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', logo_alignment: 'center', locale,
+        type: 'standard', theme: 'outline', size: 'medium', text: 'signin', logo_alignment: 'center', locale,
       })
       assert.notEqual(configs[0].nonce, entry.nonce)
     } finally {
