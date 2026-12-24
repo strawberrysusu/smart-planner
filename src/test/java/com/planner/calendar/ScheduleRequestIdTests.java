@@ -4,6 +4,7 @@ import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
@@ -73,6 +74,32 @@ class ScheduleRequestIdTests {
         assertThat(again.getResponse().getStatus()).isEqualTo(200);
         assertThat(idOf(again)).isEqualTo(idOf(first));
         assertThat(scheduleRepository.countByUserIdAndScheduleDate(userId, LocalDate.of(2031, 9, 1))).isEqualTo(1);
+    }
+
+    @Test
+    void suggestedWalkSurvivesReloadWithoutExposingRequestIdsOrChangingManualEvents() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "walk-reload@example.com", "산책", "STUDENT", "SOLO");
+        String walk = """
+                {"date":"2031-09-01","startTime":"15:30","endTime":"15:50","title":"20분 리프레시 산책",
+                 "privateToMe":true,"preventDuplicate":true,"requestId":"walk-1234"}
+                """;
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(walk))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.suggestedWalk").value(true))
+                .andExpect(jsonPath("$.requestId").doesNotExist());
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON).content(walk.replace("walk-1234", "walk-5678")))
+                .andExpect(status().isConflict());
+        mvc.perform(get("/api/calendar").param("month", "2031-09").session(session))
+                .andExpect(jsonPath("$.schedules.length()").value(1))
+                .andExpect(jsonPath("$.schedules[0].suggestedWalk").value(true))
+                .andExpect(jsonPath("$.schedules[0].privateToMe").value(true));
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(walk.replace("walk-1234", "manual-1234").replace("09-01", "09-02")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.suggestedWalk").doesNotExist());
     }
 
     @Test
