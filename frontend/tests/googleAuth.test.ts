@@ -241,6 +241,45 @@ test('이메일 로그인 중 Google 버튼을 제거하고 늦은 팝업 응답
   assert.deepEqual(loggedIn, [user])
 })
 
+test('다크 모드 로그인도 흰 Google 버튼을 쓰고 너비를 바꿀 때 기존 인증 요청을 유지한다', async () => {
+  const { renderGooglePopup } = await server.ssrLoadModule('/src/googleIdentity.ts')
+  const dark = doc.createElement('div')
+  dark.className = 'dark'
+  const providers = doc.createElement('div')
+  providers.className = 'login-providers'
+  const host = doc.createElement('div')
+  dark.appendChild(providers)
+  providers.appendChild(host)
+  let width = 359
+  Object.defineProperty(providers, 'clientWidth', { get: () => width })
+  const draws: { theme: string; text: string; width?: string; logo_alignment?: string }[] = []
+  const google = { ...sdk.accounts.id, renderButton(target: TestElement, options: typeof draws[number]) {
+    draws.push(options)
+    target.appendChild(doc.createElement('iframe'))
+  } }
+  const received: string[] = []
+  const fit = renderGooglePopup(google, host, 'test-client', 'test-request', (value: string) => received.push(value))
+  assert.equal(draws[0].theme, 'outline')
+  assert.equal(draws[0].width, '359')
+  fit()
+  width = 288
+  fit()
+  width = 450
+  fit()
+  assert.deepEqual(draws.map(draw => draw.width), ['359', '288', '400'])
+  assert.equal(host.childElementCount, 1)
+  assert.equal(configs.length, 1)
+  configs[0].callback({ credential: 'mock-only' })
+  configs[0].callback({ credential: 'duplicate' })
+  assert.deepEqual(received, ['mock-only'])
+  const settingsHost = dark.appendChild(doc.createElement('div'))
+  renderGooglePopup(google, settingsHost, 'test-client', 'test-settings', () => {})
+  assert.equal(draws.at(-1)?.width, undefined)
+  assert.equal(draws.at(-1)?.theme, 'outline')
+  assert.equal(draws.at(-1)?.text, 'continue_with')
+  assert.equal(draws.at(-1)?.logo_alignment, undefined)
+})
+
 for (const [language, locale, choices] of [
   ['ko-KR', 'ko', []], ['en-US', 'en', []], ['ja-JP', 'ja', []], ['fr-FR', 'ko', []],
   ['en-US', 'ko', ['ko']], ['en-US', 'ko', ['ja', 'ko']], ['en-US', 'ja', ['ja']], ['ko-KR', 'en', ['en']],
@@ -280,7 +319,9 @@ for (const [language, locale, choices] of [
     try {
       await loginForm()
       assert.equal(loaded, true)
-      assert.deepEqual({ ...(options as object) }, { type: 'standard', theme: 'outline', size: 'large', text: 'continue_with', locale })
+      assert.deepEqual({ ...(options as object) }, {
+        type: 'standard', theme: 'outline', size: 'large', text: 'signin_with', logo_alignment: 'center', locale,
+      })
       assert.notEqual(configs[0].nonce, entry.nonce)
     } finally {
       doc.head.appendChild = append
@@ -322,7 +363,10 @@ test('공식 버튼을 미리 준비하며 최신 로그인 유지 선택으로 
   assert.match(help.textContent, /팝업 차단/)
   const order = [...doc.querySelectorAll('button, iframe')]
   const frame = doc.querySelector('iframe')
-  assert.ok(frame && order.indexOf(button('로그인')) < order.indexOf(frame) && order.indexOf(frame) < order.indexOf(button(/회원가입/)))
+  assert.ok(frame)
+  const sequence = [button('로그인'), button(/회원가입/), button('비밀번호 찾기'), button('이메일 인증번호로 로그인'), frame]
+  const positions = sequence.map(item => order.indexOf(item))
+  assert.ok(positions.every((pos, i) => pos >= 0 && (i === 0 || positions[i - 1] < pos)))
   assert.ok(googleArea().textContent.includes(pairGuide))
   assert.equal(hasButton(pairName), false)
   assert.match(googleArea().textContent, /이메일과 달라도.*기존 아이디에 연결/)

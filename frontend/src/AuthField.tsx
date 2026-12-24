@@ -4,9 +4,9 @@ import './AuthFields.css'
 
 export type Field = 'email' | 'password' | 'passwordConfirm' | 'nickname' | 'code'
 
-type Props = ComponentProps<'input'> & { name: Field; label: string; hint?: string; error?: string }
+type Props = ComponentProps<'input'> & { name: Field; label: string; hint?: string; error?: string; iconToggle?: boolean }
 
-export function AuthField({ name, label, hint, error, type = 'text', ...input }: Props) {
+export function AuthField({ name, label, hint, error, type = 'text', iconToggle, ...input }: Props) {
   const [visible, setVisible] = useState(false)
   const id = `auth-${name}`
   const action = visible ? tr('숨기기') : tr('보기')
@@ -21,7 +21,14 @@ export function AuthField({ name, label, hint, error, type = 'text', ...input }:
       </label>
       {type === 'password' && (
         <button type="button" className="auth-toggle" aria-label={visible ? tr('{0} 숨기기', label) : tr('{0} 보기', label)} aria-controls={id}
-          aria-pressed={visible} disabled={input.disabled} onClick={() => setVisible(!visible)}>{action}</button>
+          aria-pressed={visible} disabled={input.disabled} onClick={() => setVisible(!visible)}>
+          {iconToggle ? <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+            <circle cx="12" cy="12" r="3" />
+            {!visible && <path d="M3 3l18 18" />}
+          </svg> : action}
+        </button>
       )}
       {error && <p id={`${id}-error`} className="auth-error">{error}</p>}
       {hint && <p id={`${id}-hint`} className="auth-hint">{hint}</p>}

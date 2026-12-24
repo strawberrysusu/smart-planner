@@ -1,102 +1,195 @@
-.card.auth-card .login-password {
-  gap: 12px;
+.login-layout .card.login-entry {
+  --login-ink: #16221d;
+  --login-muted: #5b6561;
+  --login-line: #cfd5d2;
+  --login-field: #fff;
+  --login-action: #192c24;
+  --login-on-action: white;
+  padding: 32px 20px 16px;
+  border-radius: 22px;
+  letter-spacing: -.025em;
 }
+.dark .login-layout .card.login-entry {
+  --login-ink: var(--text);
+  --login-muted: var(--text-sub);
+  --login-line: #464f4b;
+  --login-field: #1e2320;
+  --login-action: #ecf6ef;
+  --login-on-action: #15241f;
+}
+.login-layout .login-entry h1 {
+  font-size: 2.75rem;
+  letter-spacing: -.045em;
+  color: var(--login-ink);
+  gap: 10px;
+  margin-bottom: 30px;
+}
+.login-entry .login-mark {
+  width: 1em;
+  height: 1em;
+  margin-top: .12em;
+}
+.card.auth-card .login-password { gap: 10px; }
 
-.login-password .auth-field label > span {
+.login-password .auth-field label > span,
+.login-password .auth-remember:not(:has(input:checked, [aria-expanded=true])) #remember-login-help {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
 }
+.login-password .auth-field { row-gap: 0; }
+.login-password .auth-field .auth-error { margin-top: 4px; }
 
-.login-password .auth-field {
-  row-gap: 0;
+.login-entry .login-password .auth-field input:not(:focus):not([aria-invalid=true]) {
+  border-color: var(--login-line);
+}
+.login-entry .login-password .auth-field input,
+.dark .login-entry .login-password .auth-field input {
+  min-height: 50px;
+  background: var(--login-field);
+  padding-inline-start: 16px;
+  border-radius: 8px;
+}
+.login-entry .login-password button.auth-toggle {
+  display: grid;
+  place-items: center;
+  min-width: 48px;
+  color: var(--login-muted);
+}
+.login-entry .auth-remember .remember-login {
+  gap: 9px;
+  font-size: .9rem;
+  color: var(--login-ink);
+}
+.login-entry .auth-remember input { width: 19px; height: 19px; }
+.login-entry .login-password button.auth-details { color: var(--login-muted); }
+.card.login-entry .login-password button[type=submit] {
+  min-height: 50px;
+  border-radius: 8px;
+  background: var(--login-action);
+  color: var(--login-on-action);
+  font-size: 1.0625rem;
+  font-weight: 700;
 }
 
-.login-password .auth-field .auth-error {
-  margin-top: 4px;
-}
-
-.auth-card .login-password .auth-field input,
-.card .login-password button[type='submit'] {
-  min-height: 48px;
-  border-radius: 9px;
-}
-
-.login-methods {
+.login-methods, .login-entry .login-footer {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  margin-block: 2px;
 }
-
+.login-methods {
+  margin: 6px -8px 14px;
+}
 .card.auth-card .login-methods button,
 .dark .card.auth-card .login-methods button {
+  position: relative;
   width: auto;
   min-height: 44px;
-  padding: 6px clamp(4px, 1.4vw, 9px);
+  padding: 4px clamp(8px, 2.8vw, 13px);
   margin: 0;
   border: none;
-  font-size: 0.8125rem;
+  font-size: .875rem;
   font-weight: 500;
+  color: var(--login-muted);
   background: none;
   word-break: keep-all;
 }
+.login-entry .login-methods button + button::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: calc(50% - .45em);
+  height: .9em;
+  border-left: 1px solid var(--login-line);
+}
+.card.login-entry .login-methods .auth-switch strong { color: var(--login-ink); }
 
 .login-providers:not(:empty) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px solid var(--color-outline-variant, #dfe7e4);
 }
-
-.dark .login-providers:not(:empty) {
-  border-color: var(--color-dark-outline-variant);
-}
-
 .card .login-providers .google-login {
   margin: 0;
   padding: 0;
   border: none;
 }
-
-.card .login-providers .google-button-host {
+.login-providers :is(.google-login,.google-login-slot,.google-button-host) {
   width: 100%;
+  min-width: 0;
 }
-
+.login-providers .google-button-host:empty { display: none; }
+.login-entry .google-login-help { font-size: .75rem; }
+.login-entry .google-login-help summary { color: var(--login-muted); }
 .card button.social-login {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 46px;
+  min-height: 50px;
   gap: 9px;
   padding: 0 12px;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
   border-radius: 8px;
 }
-
 .card .social-login:focus-visible {
   outline: 2px solid var(--text);
   outline-offset: 3px;
 }
-
 .card .social-login.kakao-login {
   color: rgb(0 0 0 / 85%);
   background: #fee500;
 }
-
 .card .social-login.naver-login {
   color: #fff;
   background: #03a94d;
 }
-
 .naver-symbol {
   width: 18px;
   height: 18px;
   background: url('./naverLoginIcon.png') center / 44px no-repeat;
+}
+.login-entry .login-footer {
+  column-gap: 14px;
+  margin-top: 12px;
+}
+.login-entry .login-footer .auth-policies {
+  margin: 0;
+  gap: 14px;
+  font-size: .75rem;
+}
+.login-entry .login-footer .auth-practice,
+.login-entry .login-footer .auth-policies a {
+  font-size: .75rem;
+  min-height: 36px;
+  margin: 0;
+  color: var(--login-muted);
+  border: 0;
+  text-decoration: none;
+}
+.login-entry .login-footer .auth-practice #java-practice-title {
+  margin: 0;
+  font-weight: 400;
+}
+.login-entry .auth-policies a:last-child { font-weight: 600; }
+.login-entry .login-footer a:hover { text-decoration: underline; }
+@media (max-width: 899px) {
+  .login-layout .card.login-entry { padding-block: 26px 12px; }
+  .login-layout .login-entry h1 { font-size: 2.4375rem; margin-bottom: 24px; }
+  .login-methods { margin-bottom: 10px; }
+  .card.auth-card .login-methods button,
+  .dark .card.auth-card .login-methods button { font-size: .8125rem; padding-inline: 9px; }
+}
+@media (max-width: 365px) {
+  .login-layout .card.login-entry { padding-inline: 14px; }
+  .card.auth-card .login-methods button,
+  .dark .card.auth-card .login-methods button { font-size: .75rem; padding-inline: 6px; }
+  .login-entry .login-footer, .login-entry .login-footer .auth-policies { column-gap: 8px; }
+}
+@media (max-width: 425px) {
+  .login-methods:not(:lang(ko)) .auth-email-login { flex-basis: 100%; }
+  .login-methods:not(:lang(ko)) button.auth-email-login::before { display: none; }
 }
