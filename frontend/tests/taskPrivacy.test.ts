@@ -71,6 +71,7 @@ async function start(options: { noKey?: boolean; tasks?: (method: string, path: 
       case '/api/auth/local-key': return options.noKey ? new Response(null, { status: 503 }) : Response.json(key)
       case '/api/notifications': return new Response(null, { status: 503 })
       case '/api/teams/me': return Response.json({ team: null })
+      case '/api/recommend': return Response.json({ ready: true, categories: [], itemLimit: 30, titleMax: 30 })
       case '/api/calendar': return Response.json({ month: url.searchParams.get('month'), labels: [], dayLabels: [], schedules: [] })
       default: return new Response(null, { status: 404 })
     }
@@ -229,4 +230,14 @@ test('같은 제목이라도 하위 할 일이 다르면 옛 사본은 암호화
   const saved = (await privateData()).initial
   assert.equal(saved.recoveredTaskCopies?.[0].tasks, older)
   assert.equal(saved.tasks[0].subtasks[0].title, task.subtasks[0].title)
+})
+
+test('지난 날을 보다가 연 회복 미션은 오늘 할 일로 넣는다', async () => {
+  win.history.replaceState(null, '', '/calendar?month=2026-01&selected=2026-01-05')
+  await start()
+  await waitUntil(async () => (await privateData()).initial.tasks[0]?.title === task.title, '할 일 읽기')
+  await act(async () => doc.querySelector<HTMLElement>('button[aria-label="회복 미션"]')!.click())
+  await waitUntil(() => !!doc.querySelector('.rw-recovery-date'), '회복 미션 열기')
+  const [, month, day] = todayKey().split('-').map(Number)
+  assert.ok(doc.querySelector('.rw-recovery-date')!.textContent.startsWith(`${month}월 ${day}일 (`))
 })

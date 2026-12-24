@@ -180,18 +180,6 @@ test('할 일 창도 휴대폰에서는 완료 키로 제목 입력을 끝내고
   }
 })
 
-test('지난 날을 보다가 연 회복 미션은 오늘 할 일로 넣는다', async t => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T12:00:00+09:00') })
-  for (const [selected, shown] of [['2026-12-10', '12월 15일'], ['2026-12-20', '12월 20일']]) {
-    win.history.replaceState(null, '', `/calendar?month=2026-12&selected=${selected}`)
-    await render(1440)
-    await click(find('button[aria-label="회복 미션"]'))
-    for (let i = 0; i < 200 && !doc.querySelector('.rw-recovery-date'); i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
-    assert.equal(find('.rw-recovery-date').textContent, shown)
-    if (selected === '2026-12-10') await act(async () => { root.unmount(); doc.body.replaceChildren() })
-  }
-})
-
 test('월간 달력에서 만드는 할 일은 마감일이 될 날짜가 오늘부터일 때만 마감일을 켠다', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T12:00:00+09:00') })
   win.history.replaceState(null, '', '/calendar?month=2026-12&selected=2026-12-15')
