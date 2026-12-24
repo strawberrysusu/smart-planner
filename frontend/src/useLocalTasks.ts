@@ -39,6 +39,7 @@ type Options = {
   initial: LocalPlanner
   store: PlannerStore | null
   onlineRetryKey: number
+  reloadKey?: number
   todayIso: string
   language: SettingsLanguage
   editingTask: TaskItem | null
@@ -49,7 +50,7 @@ type Options = {
 }
 
 export function useLocalTasks({
-  meId, initial, store, onlineRetryKey, todayIso, language, editingTask, preferences,
+  meId, initial, store, onlineRetryKey, reloadKey, todayIso, language, editingTask, preferences,
   recentLabelIds, panelOpen, showToast,
 }: Options) {
   const [taskLists, setTaskLists] = useState<TaskList[]>([])
@@ -149,7 +150,7 @@ export function useLocalTasks({
     }
     void load()
     return () => { cancelled = true }
-  }, [meId, initial, store, onlineRetryKey])
+  }, [meId, initial, store, onlineRetryKey, reloadKey])
 
   // 화면에는 새 목록이 먼저 보이므로 서버가 생성을 확인할 때까지 후속 요청을 보류한다.
   const creatingLists = useRef(new Map<string, Promise<boolean>>())
@@ -442,35 +443,46 @@ export function useLocalTasks({
     showToast(tr('"{0}" 목록을 만들었어요.', title))
   }
 
-  const handleToggleListShared = (listId: string, shared: boolean) => {
+  // 여러 팀을 잇달아 고르면 보낸 순서대로 저장하고, 화면은 마지막 응답만 따른다.
+  const sharing = useRef(new Map<string, { turn: number; saved: Pick<TaskList, 'shared' | 'teamIds'>; last?: Promise<void> }>())
+  const handleToggleListShared = (listId: string, shared: boolean, teamIds?: number[], many = false) => {
     const list = taskLists.find((item) => item.id === listId)
-    if (!list || Boolean(list.shared) === shared) return
-    const previous = Boolean(list.shared)
-    setTaskLists((prev) => prev.map((item) => (item.id === listId ? { ...item, shared } : item)))
-    const revert = () => setTaskLists((prev) => prev.map((item) => (item.id === listId ? { ...item, shared: previous } : item)))
+    if (!list || (teamIds ? (list.teamIds ?? []).join() === teamIds.join() : Boolean(list.shared) === shared)) return
+    const job = sharing.current.get(listId) ?? { turn: 0, saved: { shared: Boolean(list.shared), teamIds: list.teamIds } }
+    const turn = ++job.turn
+    sharing.current.set(listId, job)
+    const show = (share: Pick<TaskList, 'shared' | 'teamIds'>) =>
+      setTaskLists((prev) => prev.map((item) => (item.id === listId ? { ...item, ...share } : item)))
+    show({ shared, teamIds })
+    const settle = () => {
+      if (turn !== job.turn) return
+      show(job.saved)
+      sharing.current.delete(listId)
+    }
     const send = async () => {
-      const result = await api<{ id: string; shared?: boolean }>(
-        'PUT', `/api/tasks/lists/${encodeURIComponent(listId)}/share`, { shared },
+      const result = await api<{ id: string; shared?: boolean; teamIds?: number[] }>(
+        'PUT', `/api/tasks/lists/${encodeURIComponent(listId)}/share`, { shared, ...(teamIds && { teamIds }) },
       )
       if (!result.ok) {
-        revert()
+        settle()
         showToast(result.message)
         return
       }
       boardVersion.current++
-      setTaskLists((prev) => prev.map((item) => (
-        item.id === listId ? { ...item, shared: result.data?.shared ?? shared } : item
-      )))
-      showToast(shared ? tr('목록 공유를 켰어요. 팀에 속해 있으면 팀원에게 보여요.') : tr('목록 공유를 껐어요.'))
+      job.saved = { shared: result.data?.shared ?? shared, teamIds: result.data?.teamIds ?? teamIds }
+      settle()
+      showToast(!shared ? tr('목록 공유를 껐어요.')
+        : many ? tr('목록을 고른 팀에 보여 줘요.') : tr('목록 공유를 켰어요. 팀에 속해 있으면 팀원에게 보여요.'))
     }
     const creating = creatingLists.current.get(listId)
-    void (creating ? creating.then((ok) => {
+    const begin = () => creating ? creating.then((ok) => {
       if (!ok || getCurrentUserId() !== meId) {
-        revert()
+        settle()
         return undefined
       }
       return send()
-    }) : send())
+    }) : send()
+    job.last = job.last ? job.last.then(begin) : begin()
   }
 
   const handleDeleteList = (listId: string) => {

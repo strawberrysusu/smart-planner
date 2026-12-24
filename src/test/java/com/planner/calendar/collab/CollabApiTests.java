@@ -37,6 +37,12 @@ class CollabApiTests {
         meeting=schedules.save(new Schedule(h,DAY,LocalTime.NOON,LocalTime.of(12,30),"비공개 회의 제목",null,true));
     }
 
+    // 회의팀에 보여 주기로 고른 일정
+    Schedule share(Schedule schedule) {
+        schedule.shareWith(java.util.Set.of(team.getId()));
+        return schedules.save(schedule);
+    }
+
     String event(String suffix) {return "/schedules/"+meeting.getId()+suffix;}
     String selection(long... ids) {return "{\"date\":\"2026-12-12\",\"memberIds\":"+Arrays.toString(ids)+"}";}
 
@@ -74,7 +80,7 @@ class CollabApiTests {
     }
 
     @Test void awayRangeIsAggregateOnlyAndConsentStaysUnchanged() throws Exception {
-        var vacation=schedules.save(new Schedule(g,DAY.minusDays(1),DAY.plusDays(1),LocalTime.MIDNIGHT,LocalTime.of(23,59),SECRET,null,false,null));
+        var vacation=share(new Schedule(g,DAY.minusDays(1),DAY.plusDays(1),LocalTime.MIDNIGHT,LocalTime.of(23,59),SECRET,null,false,null));
         var away=ROOT+"/schedules/"+vacation.getId()+"/away";
         request(host,put(away),"{\"enabled\":true}").andExpect(status().isNotFound());
         request(guest,put(away),"{\"enabled\":true}").andExpect(status().isOk());
@@ -111,9 +117,9 @@ class CollabApiTests {
     }
 
     @Test void midnightOvernightAndHalfOpenTimeBoundaries() throws Exception {
-        schedules.save(new Schedule(g,DAY.minusDays(1),LocalTime.of(23,0),LocalTime.of(9,30),SECRET,null,false));
-        schedules.save(new Schedule(g,DAY.minusDays(2),DAY,LocalTime.NOON,LocalTime.MIDNIGHT,SECRET,null,false,null));
-        schedules.save(new Schedule(g,DAY,LocalTime.of(17,45),null,SECRET,null,false));
+        share(new Schedule(g,DAY.minusDays(1),LocalTime.of(23,0),LocalTime.of(9,30),SECRET,null,false));
+        share(new Schedule(g,DAY.minusDays(2),DAY,LocalTime.NOON,LocalTime.MIDNIGHT,SECRET,null,false,null));
+        share(new Schedule(g,DAY,LocalTime.of(17,45),null,SECRET,null,false));
         request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$[0].start").value("2026-12-12T09:30:00"));
     }
@@ -150,7 +156,7 @@ class CollabApiTests {
     }
 
     @Test void openEndedEventsBlockOneHourUnlessMarkedAway() throws Exception {
-        var open=schedules.save(new Schedule(g,DAY,LocalTime.of(9,0),null,SECRET,null,false));
+        var open=share(new Schedule(g,DAY,LocalTime.of(9,0),null,SECRET,null,false));
         request(other,post(ROOT+"/slots"),selection(g)).andExpect(jsonPath("$.length()").value(16))
                 .andExpect(jsonPath("$[0].start").value("2026-12-12T10:00:00"));
         request(guest,put(ROOT+"/schedules/"+open.getId()+"/away"),"{\"enabled\":true}").andExpect(status().isOk());

@@ -10,7 +10,11 @@ public final class TeamResponses {
     private TeamResponses() {
     }
 
-    public record MyTeamResponse(TeamResponse team) {
+    // team은 지금 보는 팀, teams는 들어가 있는 팀 전체다
+    public record MyTeamResponse(TeamResponse team, List<TeamBrief> teams) {
+    }
+
+    public record TeamBrief(Long id, String name, int memberCount) {
     }
 
     public record TeamResponse(Long id, String name, String inviteCode, List<MemberResponse> members) {
@@ -40,7 +44,7 @@ public final class TeamResponses {
     public record TeamGoalResponse(Long id, String title, String targetDate, boolean done) {
     }
 
-    public record CreateTeamRequest(String name) {
+    public record CreateTeamRequest(String name, String requestId) {
     }
 
     public record JoinTeamRequest(String inviteCode) {

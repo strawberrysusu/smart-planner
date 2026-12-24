@@ -3,8 +3,9 @@ import { api, getCurrentUserId, isStale } from '../api'
 import { seoulTodayNow } from '../koreaTime'
 import './TeamToolsPanel.css'
 import { tr } from '../i18n'
+import type { TeamBrief } from '../types'
 
-type Props = { scheduleId: number | null; onChanged: () => void }
+type Props = { scheduleId: number | null; onChanged: () => void; teams?: TeamBrief[]; teamId?: number }
 type Member = { id: number; nickname: string }
 type Reply = 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'TENTATIVE'
 type Guest = { userId: number; nickname: string; reply: Reply }
@@ -17,10 +18,14 @@ const labels = { PENDING: '응답 전', ACCEPTED: '참석', DECLINED: '거절', 
 const replies = ['ACCEPTED', 'DECLINED', 'TENTATIVE'] as const
 
 export function TeamToolsPanel(props: Props) {
-  return <Tools key={`${getCurrentUserId()}:${props.scheduleId}`} {...props} />
+  const [picked, setPicked] = useState<number>()
+  const { teams = [] } = props
+  const teamId = teams.some(team => team.id === picked) ? picked : props.teamId
+  // 팀을 바꾸면 고른 팀원과 결과가 다른 팀 것과 섞이지 않게 처음부터 다시 만든다.
+  return <Tools key={`${getCurrentUserId()}:${props.scheduleId}:${teamId}`} {...props} teamId={teamId} onPickTeam={setPicked} />
 }
 
-function Tools({ scheduleId, onChanged }: Props) {
+function Tools({ scheduleId, onChanged, teams = [], teamId, onPickTeam }: Props & { onPickTeam: (id: number) => void }) {
   const [members, setMembers] = useState<Member[]>([])
   const [inbox, setInbox] = useState<Invitation[]>([])
   const [moreMembers, setMoreMembers] = useState(false)
@@ -36,9 +41,10 @@ function Tools({ scheduleId, onChanged }: Props) {
   const live = useRef(true)
   const locked = useRef(false)
   const ownPath = `${route}/schedules/${scheduleId}`
+  const teamBody = teamId === undefined ? {} : { teamId }
   useEffect(() => {
     let valid = true; live.current = true
-    Promise.all([api<Member[]>('GET', `${route}/members`), api<Invitation[]>('GET', `${route}/inbox`),
+    Promise.all([api<Member[]>('GET', `${route}/members${teamId === undefined ? '' : `?teamId=${teamId}`}`), api<Invitation[]>('GET', `${route}/inbox`),
       scheduleId === null ? null : api<Owner>('GET', ownPath)]).then(([m, i, o]) => {
         if (!valid) return
         if (m.ok) { setMembers(m.data ?? []); setMoreMembers(m.data?.length === 30) }
@@ -48,7 +54,7 @@ function Tools({ scheduleId, onChanged }: Props) {
         setLoading(false)
       })
     return () => { valid = false; live.current = false }
-  }, [scheduleId, ownPath])
+  }, [scheduleId, ownPath, teamId])
 
   async function run(work: () => Promise<void>) {
     if (locked.current) return
@@ -58,7 +64,7 @@ function Tools({ scheduleId, onChanged }: Props) {
 
   async function more(kind: 'members' | 'inbox') {
     if (kind === 'members') {
-      const r = await api<Member[]>('GET', `${route}/members?after=${members[members.length-1].id}`)
+      const r = await api<Member[]>('GET', `${route}/members?after=${members[members.length-1].id}${teamId === undefined ? '' : `&teamId=${teamId}`}`)
       if (!live.current) return
       if (r.ok && r.data) { setMembers([...members,...r.data]); setMoreMembers(r.data.length === 30) } else setMessage(r.message)
     } else {
@@ -107,13 +113,13 @@ function Tools({ scheduleId, onChanged }: Props) {
 
   async function findSlots() {
     setSlots(null)
-    const r = await api<Slot[]>('POST', `${route}/slots`, {memberIds:selected,date})
+    const r = await api<Slot[]>('POST', `${route}/slots`, {memberIds:selected,date,...teamBody})
     if (!live.current) return
     if (r.ok) setSlots(r.data ?? []); else setMessage(r.message)
   }
 
   async function inspect() {
-    const r = await api<Check>('POST', `${ownPath}/check`, {memberIds:selected})
+    const r = await api<Check>('POST', `${ownPath}/check`, {memberIds:selected,...teamBody})
     if (!live.current) return null
     if (r.ok && r.data) { setCheck(r.data); return r.data }
     setCheck(null); setMessage(r.message); return null
@@ -122,7 +128,7 @@ function Tools({ scheduleId, onChanged }: Props) {
   async function invite() {
     const current = await inspect()
     if (!current || !live.current || (current.conflict && (!check?.conflict || current.awayConflict !== check.awayConflict))) return
-    const r = await api('POST', `${ownPath}/invites`, {memberIds:selected})
+    const r = await api('POST', `${ownPath}/invites`, {memberIds:selected,...teamBody})
     if (!live.current) return
     if (!r.ok) { setMessage(r.message); return }
     const o = await api<Owner>('GET',ownPath)
@@ -151,6 +157,9 @@ function Tools({ scheduleId, onChanged }: Props) {
       {owner.guests.length > 0 && <><strong className="tools-section-label">{tr('보낸 초대')}</strong><ul className="collab-guests">{owner.guests.map(g => <li key={g.userId}><span>{g.nickname}</span><span>{tr(labels[g.reply])}</span><button type="button" className="tools-secondary" aria-label={tr('{0}님 초대 취소', g.nickname)} onClick={() => run(() => cancelInvite(g))}>{tr('초대 취소')}</button></li>)}</ul></>}
     </fieldset>}
     {!loading && <fieldset disabled={busy} className="tools-card"><legend>{tr('팀원과 시간 맞추기')}</legend>
+      {teams.length > 1 && <div className="tools-row"><label>{tr('함께할 팀')}<select value={teamId} onChange={e => onPickTeam(Number(e.target.value))}>
+        {teams.map(team => <option key={team.id} value={team.id}>{team.name}</option>)}
+      </select></label></div>}
       {!members.length && <p className="tools-empty">{tr('선택할 다른 팀원이 없어요. 팀에 등록된 팀원만 선택할 수 있어요.')}</p>}
       {!!members.length && <><p className="tools-hint">{tr('나와 함께할 팀원을 최대 12명 선택하세요.')}</p><div className="tools-chips">{members.map(m => <label key={m.id} className="tools-chip"><input type="checkbox" checked={selected.includes(m.id)} disabled={!selected.includes(m.id) && selected.length>=12} onChange={() => toggle(m.id)} /> {m.nickname}</label>)}</div></>}
       {moreMembers && <button type="button" className="tools-secondary" onClick={() => run(() => more('members'))}>{tr('팀원 더 보기')}</button>}

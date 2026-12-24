@@ -2368,4 +2368,43 @@ export const TEXTS: Record<string, Translation> = {
     'Delete the list “{0}”?\nIts {1} {1|task|tasks}, including any archived ones, will be deleted too. This can’t be undone.',
     'リスト「{0}」を削除しますか？\nアーカイブ済みを含むやること{1}件も一緒に削除され、元に戻せません。',
   ],
+  // 여러 팀
+  '팀으로 돌아가기': ['Back to team', 'チームに戻る'],
+  '팀 달력은 팀원 각자가 이 팀에 보여 주기로 고른 일정을 모아 보여 줘요.': [
+    'The team calendar gathers the events each member chose to share with this team.',
+    'チームカレンダーは、各メンバーがこのチームに見せると選んだ予定をまとめて表示します。',
+  ],
+  '팀 바꾸기': ['Switch team', 'チームを切り替え'],
+  '들어가 있지 않은 팀이라 \'{0}\' 팀을 보여 드려요.': ['You\'re not in that team, so we\'re showing “{0}”.', '参加していないチームのため、「{0}」を表示しています。'],
+  '팀을 바꾸지 못했어요. {0}': ['Couldn\'t switch teams. {0}', 'チームを切り替えられませんでした。{0}'],
+  '이 일정을 보여줄 팀': ['Teams that can see this event', 'この予定を見せるチーム'],
+  '고른 팀이 없어서 나만 볼 수 있어요.': ['No team selected, so only you can see it.', 'チームを選んでいないため、自分だけに表示されます。'],
+  '고른 팀의 달력에만 보여요.': ['It appears only on the selected teams\' calendars.', '選んだチームのカレンダーにだけ表示されます。'],
+  '일정을 저장했어요. 지금 보는 팀이 아니라 고른 팀의 달력에 보여요.': ['Event saved. It appears on the teams you selected, not on the one you\'re viewing.', '予定を保存しました。今見ているチームではなく、選んだチームのカレンダーに表示されます。'],
+  '{0}개 팀에 공유': ['Shared with {0} teams', '{0}チームに共有'],
+  '보여 줄 팀': ['Share with', '見せるチーム'],
+  '보여 줄 팀: {0}': ['Shared with: {0}', '見せるチーム: {0}'],
+  '목표를 고른 팀에 보여 줘요.': ['Your goals are shared with the selected teams.', '目標を選んだチームに表示します。'],
+  '목록을 고른 팀에 보여 줘요.': ['This list is shared with the selected teams.', 'リストを選んだチームに表示します。'],
+  '함께할 팀': ['Team', '一緒に調整するチーム'],
+  '팀원은 내 날짜 라벨과 이 팀에 보여 주기로 고른 일정을 볼 수 있어요. 일정은 제목·날짜·시간·색상·주소·회의 링크가 보여요. 일정 메모는 공유를 켠 경우에만 보여요.': [
+    'Team members can see your day labels and the events you chose to share with this team. Events show their title, date, time, color, address, and meeting link. Event notes appear only if you turned on sharing for them.',
+    'チームメンバーは、自分の日付ラベルと、このチームに見せると選んだ予定を見られます。予定はタイトル・日付・時間・色・住所・会議リンクが表示されます。予定のメモは共有をオンにした場合だけ表示されます。',
+  ],
+  '할 일 목록과 목표도 보여 줄 팀을 따로 골라요. 할 일 메모와 보관한 할 일은 공유되지 않아요.': [
+    'You also choose which teams can see each task list and your goals. Task notes and archived tasks are never shared.',
+    'やることリストと目標も、見せるチームを個別に選びます。やることのメモとアーカイブしたやることは共有されません。',
+  ],
+  '전에 등록한 일정·할 일 목록·목표는 새 팀에 자동으로 보이지 않아요.': [
+    'Events, task lists, and goals you already have aren\'t shown to a new team automatically.',
+    '以前に登録した予定・やることリスト・目標は、新しいチームに自動では表示されません。',
+  ],
+  '팀에서 나가면 그 팀에만 보이던 것은 나만 보기로 바뀌어요.': [
+    'If you leave a team, anything shared only with that team becomes private.',
+    'チームを抜けると、そのチームだけに見せていたものは自分だけの表示に変わります。',
+  ],
+  '\'{0}\' 팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요. 이 팀에만 보이던 일정·할 일 목록·목표는 나만 보기로 바뀌어요.': [
+    'Leave “{0}”? The team is deleted when its last member leaves. Events, task lists, and goals shared only with this team will become private.',
+    '「{0}」から抜けますか？最後の1人が抜けるとチームはなくなります。このチームだけに見せていた予定・やることリスト・目標は、自分だけの表示に変わります。',
+  ],
 }

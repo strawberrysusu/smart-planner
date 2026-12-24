@@ -13,7 +13,7 @@ import { COLOR_CHOICES, swatches } from '../../labelColors';
 import { previewRepeat, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
 import { convertSlot, storageZone } from '../utils/calendarTimeZone';
 import { MIDNIGHT, REMIND_CHOICES } from '../../reminders';
-import type { DayLabel, Schedule } from '../../types';
+import type { DayLabel, Schedule, TeamBrief } from '../../types';
 import { useSettingsPreferences } from '../../settingsPreferences';
 import { useEditorGuard } from '../../useEditorGuard';
 import { confirmDialog } from '../confirmDialog';
@@ -34,6 +34,8 @@ interface EventModalProps extends CreateOptions {
   categories: CalendarCategoryConfig[];
   dayLabels?: DayLabel[];
   defaultCalendarId?: string | null;
+  teams?: TeamBrief[];
+  currentTeamId?: number;
   onClose: () => void;
   onBatchChanged?: (message: string) => void;
   onCreateLabel?: CreateLabel;
@@ -65,6 +67,8 @@ function initialFields({ initialEvent, duplicateFrom, defaultDate, defaultStartH
       ?? (initialEvent ? resolveEventCalendarId(initialEvent) : defaultCalendarId ?? 'none'),
     other: (copied?.labelId === -1 ? { customName: copied.customName, customColor: copied.customColor } : null) as OtherLabel | null,
     privateToMe: Boolean(duplicateFrom || initialEvent?.privateToMe),
+    // 직접 고르기 전에는 null. 팀 목록이 늦게 와도 처음 값을 맞춰 보여 준다.
+    teamIds: null as number[] | null,
     important: Boolean(ev?.important),
     remindMinutes: ev?.remindMinutes ?? null,
     notes: ev?.notes ?? '',
@@ -117,7 +121,18 @@ function EventForm(props: EventModalProps) {
   // 종일로 바꾸며 뺀 다음 날. 시각이 있는 일정으로 되돌리면 다시 더한다.
   const [droppedNight, setDroppedNight] = useState(false);
   const [fields, setFields] = useState(original);
-  const { title, date, endDate, startTime, endTime, isAllDay, other, privateToMe, notes } = fields;
+  const { title, date, endDate, startTime, endTime, isAllDay, other, notes } = fields;
+  const teams = props.teams ?? [];
+  const manyTeams = teams.length > 1;
+  const inTeams = (ids: (number | undefined)[]) => teams.filter(team => ids.includes(team.id)).map(team => team.id);
+  const firstTeams = inTeams(duplicateFrom ? []
+    : initialEvent ? (initialEvent.privateToMe ? [] : initialEvent.teamIds ?? [])
+    : [props.currentTeamId]);
+  const teamIds = fields.teamIds ? inTeams(fields.teamIds) : firstTeams;
+  const privateToMe = manyTeams ? teamIds.length === 0 : fields.privateToMe;
+  // 팀이 하나면 이미 보이던 일정의 팀은 서버가 그대로 두고, 새로 보여 줄 때만 그 팀을 적어 보낸다.
+  const sharedWith = privateToMe ? undefined : manyTeams ? teamIds
+    : teams.length === 1 && (!initialEvent || initialEvent.privateToMe) ? [teams[0].id] : undefined;
   const [manualReminder, setManualReminder] = useState(false);
   const [referenceTime, setReferenceTime] = useState(Date.now);
   const autoReminder = fields.important && !original.important && !manualReminder && original.remindMinutes === null;
@@ -197,6 +212,10 @@ function EventForm(props: EventModalProps) {
     setFields(prev => ({ ...prev, ...patch }));
     setSaveError('');
     if ('other' in patch && !patch.other) setOtherNudge(0);
+  }
+  function toggleTeam(id: number) {
+    const next = inTeams(teamIds.includes(id) ? teamIds.filter(item => item !== id) : [...teamIds, id]);
+    change({ teamIds: next.join() === firstTeams.join() ? null : next, ...(next.length === 0 && { memoShared: false }) });
   }
   function changeStartTime(next: string) {
     const duration = timeToMinutes(endTime) - timeToMinutes(startTime) + (autoOvernight ? 1440 : 0);
@@ -296,6 +315,7 @@ function EventForm(props: EventModalProps) {
         endTime: isAllDay ? '23:59' : endTime,
         eventColor: fields.eventColor, address: fields.address.trim(), meetingUrl: fields.meetingUrl.trim(),
         memoShared: !privateToMe && Boolean(notes.trim()) && fields.memoShared,
+        ...(sharedWith && { teamIds: sharedWith }),
         privateToMe, remindMinutes: autoReminder && startMs - Date.now() <= 3600000 ? null : remindMinutes,
       };
       if (batching) {
@@ -718,15 +738,37 @@ function EventForm(props: EventModalProps) {
             </label>
             <p className="font-body text-body-sm">{privateToMe ? tr('주소와 회의 링크는 나만 볼 수 있어요.') : tr('공개 일정의 주소와 회의 링크는 팀원에게도 보여요.')}</p>
             </details>
-            <label className="flex items-center gap-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-              <input
-                type="checkbox"
-                checked={privateToMe}
-                onChange={(e) => change({ privateToMe: e.target.checked, memoShared: false })}
-                className="w-4 h-4 shrink-0 accent-[#181A1A]"
-              />
-              {tr('나만 보기 (팀 달력에는 보이지 않아요)')}
-            </label>
+            {manyTeams ? (
+              <fieldset className="flex min-w-0 flex-col gap-1.5">
+                <legend className="mb-1.5 font-label text-label-md text-light-on-surface dark:text-dark-on-surface">{tr('이 일정을 보여줄 팀')}</legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {teams.map(team => (
+                    <label key={team.id} className={`inline-flex min-h-9 max-w-full cursor-pointer items-center gap-2 rounded-full border px-3 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface transition-colors ${
+                      teamIds.includes(team.id)
+                        ? 'border-light-primary dark:border-dark-primary bg-light-primary-soft dark:bg-dark-primary-soft'
+                        : 'border-light-outline-variant dark:border-dark-outline-variant'
+                    }`}>
+                      <input type="checkbox" checked={teamIds.includes(team.id)} onChange={() => toggleTeam(team.id)}
+                        className="w-4 h-4 shrink-0 accent-[#181A1A]" />
+                      <span className="truncate">{team.name}</span>
+                    </label>
+                  ))}
+                </div>
+                <p role="status" className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  {privateToMe ? tr('고른 팀이 없어서 나만 볼 수 있어요.') : tr('고른 팀의 달력에만 보여요.')}
+                </p>
+              </fieldset>
+            ) : (
+              <label className="flex items-center gap-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+                <input
+                  type="checkbox"
+                  checked={privateToMe}
+                  onChange={(e) => change({ privateToMe: e.target.checked, memoShared: false })}
+                  className="w-4 h-4 shrink-0 accent-[#181A1A]"
+                />
+                {tr('나만 보기 (팀 달력에는 보이지 않아요)')}
+              </label>
+            )}
 
             </>}
             {saveError && <p ref={feedback} role="alert" className="font-body text-body-sm text-light-error dark:text-dark-error">{saveError}</p>}

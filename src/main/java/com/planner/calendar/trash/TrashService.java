@@ -99,7 +99,7 @@ public class TrashService {
 
     private record Row(LocalDate date, long revision, LocalDateTime deleted, String title,
                        LocalDate endDate, LocalTime start, LocalTime end, String memo, boolean memoShared,
-                       String address, String meetingUrl, String color, boolean privateToMe, Integer remindMinutes, boolean allDay) {
+                       String address, String meetingUrl, String color, boolean privateToMe, Integer remindMinutes, boolean allDay, List<Long> teamIds) {
         private static LocalDate effectiveEnd(LocalDate date, LocalDate endDate, LocalTime start, LocalTime end) {
             if (endDate != null) return endDate;
             return end != null && end.isBefore(start) ? date.plusDays(1) : date;
@@ -117,7 +117,7 @@ public class TrashService {
             if (!Objects.equals(address, other.getAddress())) differences.add("장소");
             if (!Objects.equals(meetingUrl, other.getMeetingUrl())) differences.add("회의 링크");
             if (!Objects.equals(color, other.getEventColor())) differences.add("색상");
-            if (privateToMe != other.isPrivateToMe()) differences.add("공개 범위");
+            if (privateToMe != other.isPrivateToMe() || !teamIds.equals(other.getTeamIds())) differences.add("공개 범위");
             if (!Objects.equals(remindMinutes, other.getRemindMinutes())) differences.add("알림");
             var last = effectiveEnd(date, endDate, start, end);
             String time = allDay ? "종일"
@@ -145,7 +145,8 @@ public class TrashService {
                         r.getString("title"), r.getObject("end_date", LocalDate.class), r.getObject("start_time", LocalTime.class),
                         r.getObject("end_time", LocalTime.class), r.getString("memo"), r.getBoolean("memo_shared"),
                         r.getString("address"), r.getString("meeting_url"), r.getString("event_color"),
-                        r.getBoolean("private_to_me"), r.getObject("remind_minutes", Integer.class), allDay(r)),
+                        r.getBoolean("private_to_me"), r.getObject("remind_minutes", Integer.class), allDay(r),
+                        db.queryForList("select team_id from schedule_teams where schedule_id = ? order by team_id", Long.class, id)),
                 userId, id).stream().findFirst().orElseThrow(TrashService::notFound);
         var now = LocalDateTime.now(clock);
         if (!row.deleted().isAfter(now.minusDays(DAYS))) throw notFound();

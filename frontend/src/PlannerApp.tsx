@@ -29,6 +29,8 @@ import type { QuickAction } from './ui/components/EventQuickMenu'
 import type { OpenEventMenu } from './ui/components/useEventQuickMenu'
 import { copyEventText, eventText } from './ui/utils/eventShare'
 import { InspectorDrawer } from './ui/components/InspectorDrawer'
+import { TeamMenu } from './ui/components/TeamMenu'
+import { rememberedTeam } from './teamChoice'
 import { storedEvent, zonedClock } from './ui/utils/calendarTimeZone'
 import { BackgroundEditor } from './ui/components/BackgroundEditor'
 import DateRestore from './ui/components/DateRestore'
@@ -109,6 +111,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   const [teamReloadKey, setTeamReloadKey] = useState(0)
   const reloadTeam = useCallback(() => setTeamReloadKey(n => n + 1), [])
   const onlineRetryKey = useOnlineRetry()
+  const [taskReloadKey, setTaskReloadKey] = useState(0)
+  const reloadTasks = useCallback(() => setTaskReloadKey(n => n + 1), [])
   const [{ id: selectedEventId, fromSearch }, setEventSelection] = useState<{ id: string | null; fromSearch: boolean }>({ id: null, fromSearch: false })
   const setSelectedEventId = (id: string | null, fromSearch = false) => setEventSelection({ id, fromSearch })
   const opening = useRef(0)
@@ -213,7 +217,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     handleQuickAddTask, handleSaveTask, deleteTask, handleDeleteTask, handleRestoreTask,
     handleCreateList, handleDeleteList, handleToggleListShared,
   } = useLocalTasks({
-    meId: me.id, initial, store, onlineRetryKey, todayIso, language, editingTask,
+    meId: me.id, initial, store, onlineRetryKey, reloadKey: taskReloadKey, todayIso, language, editingTask,
     preferences: {
       walkAdded, dailyCapacity, showHolidays, isDark, hideDDay, hideCalendarList,
     },
@@ -246,14 +250,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     ? getMonthGridDates(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, weekStartsOn, 6).map(cell => cell.iso)
     : gridDates, [viewMode, month, weekStartsOn, gridDates])
   const {
-    personalMonth, setPersonal, sharedMonth, team, personal, teamMonth, edges,
+    personalMonth, setPersonal, sharedMonth, team, teams, selectTeam, switching, personal, teamMonth, edges,
     loadError, setLoadError, reload: reloadAfterChange, reloadKey,
   } = useCalendarData({
-    scope, month, gridDates: visibleDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey,
-    showToast: setToastMessage,
+    userId: me.id, scope, month, gridDates: visibleDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey,
+    showToast: setToastMessage, onTeamsChanged: reloadTasks,
   })
+  // 팀 관리 화면에서 막 바꾼 팀도 바로 따르도록 기억해 둔 팀을 먼저 본다.
+  const currentTeamId = rememberedTeam(me.id) ?? team?.id
 
-  const teamMemo = useTeamMemo(me.id, team?.id, scope === 'team' && activeSection === 'calendar' && rightPanelOpen)
+  const teamMemo = useTeamMemo(me.id, team?.id, scope === 'team' && activeSection === 'calendar' && rightPanelOpen, teams?.map(item => item.id))
 
   const {
     personalCategories, choices, categories, members,
@@ -281,7 +287,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     busy, openCreateModal, openEditModal, handlePickLabel, handleSaveEvent, handleDeleteEvent,
     quickAddRecovery, handleAddRestBuffer,
   } = usePlannerEvents({
-    me, scope, selectedDate, isDesktop, timeZone, personal, events, choices,
+    me, scope, teamId: team?.id, reloadTeam, selectedDate, isDesktop, timeZone, personal, events, choices,
     dayLabelId, hasWalk, walkDate,
     dialogs: {
       editingSeries, editingRevision, duplicateFrom, beginCreateEvent, beginEditEvent, askScope,
@@ -370,7 +376,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       setToastMessage(tr('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.'))
       return
     }
-    if ((teamMemo.dirty || memoStatus === 'failed') && !window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
+    if ((teamMemo.unsaved || memoStatus === 'failed') && !window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
     return onLogout(scope)
   }
 
@@ -390,6 +396,13 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     } else {
       changeScope()
     }
+  }
+
+  const handleSelectTeam = (id: number) => {
+    setSelectedEventId(null)
+    setEventPopup(null)
+    handleResetMembers()
+    selectTeam(id)
   }
 
   const handleHome = () => {
@@ -734,12 +747,33 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   const profileInitial = me.nickname.slice(0, 1) || tr('나')
   const teamCalendar = activeSection === 'calendar' && scope === 'team' && team
+  // 팀이 여럿이면 이름으로 구분하므로 좁은 화면에서는 이름만 보인다.
+  const onlyTeamName = isMobile && (teams?.length ?? 0) > 1
+  const teamCalendarName = teamCalendar && <>
+    <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
+      groups
+    </span>
+    <span className="truncate">{onlyTeamName ? team.name : tr('팀 달력 · {0}', team.name)}</span>
+  </>
   const teamCalendarTitle = teamCalendar && (
     <span className="flex items-center gap-1.5 min-w-0 font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-      <span className="material-symbols-outlined text-[16px] text-light-primary dark:text-dark-primary" aria-hidden="true">
-        groups
-      </span>
-      <span className="truncate">{tr('팀 달력 · {0}', team.name)}</span>
+      {teams && teams.length > 1 ? (
+        <TeamMenu
+          teams={teams}
+          currentId={team.id}
+          onSelect={handleSelectTeam}
+          busy={switching}
+          buttonLabel={onlyTeamName ? tr('팀 달력 · {0}', team.name) : undefined}
+          button={<>
+            {teamCalendarName}
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">expand_more</span>
+          </>}
+          buttonClass={`-ml-1.5 inline-flex min-w-0 min-h-9 items-center gap-1.5 rounded-full px-2 transition-colors hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high ${switching ? 'opacity-60' : ''}`}
+          actions={[{
+            icon: 'group_add', label: tr('팀 관리'), onClick: () => openFeaturePanel('team'),
+          }]}
+        />
+      ) : teamCalendarName}
     </span>
   )
   const teamCalendarToggles = teamCalendar && (
@@ -904,7 +938,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
           {toolsOpen && (
             <ErrorBoundary scope="calendar-tools" resetKey={toolsOpen} overlay>
-              <CalendarTools restoreTarget={scope === 'personal' ? setRestoreTarget : undefined} initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')} anchorRef={toolsButton}/>
+              <CalendarTools teams={teams} teamId={team?.id} restoreTarget={scope === 'personal' ? setRestoreTarget : undefined} initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')} anchorRef={toolsButton}/>
             </ErrorBoundary>
           )}
           {googleOpen && (
@@ -964,6 +998,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   onCreateList={tasksReady && !missingTaskStore ? handleCreateList : undefined}
                   onDeleteList={handleDeleteList}
                   onToggleListShared={handleToggleListShared}
+                  teams={teams}
                   hideDDay={hideDDay}
                   onToggleHideDDay={() => setHideDDay((prev) => !prev)}
                   orders={taskOrders}
@@ -1112,6 +1147,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           onQueryChange: updateSearchQuery,
           onSelectCurrent: (ev, date) => handleSelectSearchResult(ev, date),
           teamMembers: team?.members,
+          teamId: team?.id,
           tasks: shownTasks,
           taskLists: shownTaskLists,
           onClose: closeSearch,
@@ -1154,6 +1190,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           categories: personalCategories,
           dayLabels: choices.dayLabels,
           defaultCalendarId: choices.dayLabels.find(d => d.date === modalDefaultDate)?.labelId.toString() ?? null,
+          teams,
+          currentTeamId,
           onClose: () => { closePanel('event'); clearDuplicateFrom() },
           onBatchChanged: (message) => {
             if (message) setToastMessage(message)
@@ -1189,7 +1227,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           onToggleTheme: toggleTheme,
           nickname: me.nickname,
           email: me.email,
-          teamName: team?.name ?? null,
+          teamName: teams?.length ? teams.map(item => item.name).join(', ') : null,
           categories: categories.filter((c) => c.id !== 'none'),
           onOpenPanel: openFeaturePanel,
           onOpenSettings: openSettings,
@@ -1212,6 +1250,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         featurePanel={featurePanel}
         panel={panel}
         me={me}
+        teams={teams}
         showHolidays={showHolidays}
         dailyCapacity={dailyCapacity}
         isMobile={isMobile}

@@ -29,6 +29,7 @@ interface SearchModalProps {
   events: CalendarEvent[];
   onSelectCurrent: (event: CalendarEvent, date: string) => void;
   teamMembers?: { id: number; nickname: string }[];
+  teamId?: number;
   tasks: TaskItem[];
   taskLists: TaskList[];
   initialQuery?: string;
@@ -43,7 +44,7 @@ interface SearchModalProps {
 type SearchScope = 'all' | 'events' | 'tasks';
 
 export function SearchModal(props: SearchModalProps) {
-  return props.isOpen ? <OpenSearch key={props.calendarScope + ':' + (props.teamMembers?.map(m => m.id).join(',') ?? '')} {...props} /> : null;
+  return props.isOpen ? <OpenSearch key={props.calendarScope + ':' + (props.teamId ?? '') + ':' + (props.teamMembers?.map(m => m.id).join(',') ?? '')} {...props} /> : null;
 }
 
 const OpenSearch: React.FC<SearchModalProps> = ({
@@ -54,6 +55,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   events,
   onSelectCurrent,
   teamMembers,
+  teamId,
   tasks,
   taskLists,
   initialQuery,
@@ -79,6 +81,7 @@ const OpenSearch: React.FC<SearchModalProps> = ({
   const eventTerm = koreanDay ? [koreanDay[1] ?? calendarYear, koreanDay[2].padStart(2, '0'), koreanDay[3].padStart(2, '0')].join('-') : term;
   const monthQuery = isMonthQuery(eventTerm);
   const params = new URLSearchParams({ scope: calendar, q: eventTerm, page: String(page), size: '20' });
+  if (calendar === 'team' && teamId) params.set('teamId', String(teamId));
   if (from) params.set('from', from);
   if (to) params.set('to', to);
   const endpoint = '/api/calendar/search?' + params.toString();

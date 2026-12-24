@@ -64,7 +64,8 @@ public class GoalController {
         if (request == null || request.shared() == null) {
             return message(HttpStatus.BAD_REQUEST, "공유 설정을 골라 주세요.");
         }
-        return ResponseEntity.ok(goalService.changeShared(LoginSession.getUserId(httpRequest), request.shared()));
+        return ResponseEntity.ok(goalService.changeShared(LoginSession.getUserId(httpRequest), request.shared(),
+                request.teamIds()));
     }
 
     @PutMapping("/{id}/done")

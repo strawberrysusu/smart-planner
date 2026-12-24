@@ -40,6 +40,7 @@ export type Schedule = ScheduleDetails & {
   revision: number
   completed?: boolean
   spoonReward?: number
+  teamIds?: number[]
 }
 
 export type Achievement = {
@@ -169,6 +170,11 @@ export type Team = {
   members: Member[]
 }
 
+export type TeamBrief = { id: number; name: string; memberCount: number }
+
+// team은 지금 보는 팀, teams는 들어가 있는 팀 전체다.
+export type MyTeam = { team: Team | null; teams?: TeamBrief[] }
+
 export type TeamTask = {
   title: string
   completed: boolean
@@ -292,6 +298,7 @@ export type GoalList = {
   limit: number
   titleMax: number
   shared?: boolean
+  teamIds?: number[]
 }
 
 export type SettingsData = {

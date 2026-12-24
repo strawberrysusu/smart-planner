@@ -15,7 +15,8 @@ public final class GoalResponses {
         }
     }
 
-    public record GoalListResponse(List<GoalResponse> goals, int limit, int titleMax, boolean shared) {
+    public record GoalListResponse(List<GoalResponse> goals, int limit, int titleMax, boolean shared,
+            List<Long> teamIds) {
     }
 
     public record GoalRequest(String title, String targetDate, String requestId) {
@@ -24,7 +25,7 @@ public final class GoalResponses {
     public record DoneRequest(Boolean done) {
     }
 
-    public record GoalShareRequest(Boolean shared) {
+    public record GoalShareRequest(Boolean shared, List<Long> teamIds) {
     }
 
 }

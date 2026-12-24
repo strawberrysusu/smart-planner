@@ -28,6 +28,8 @@ type Dialogs = {
 type Options = {
   me: User
   scope: CalendarScope
+  teamId?: number
+  reloadTeam?: () => void
   selectedDate: string
   isDesktop: boolean
   timeZone: TimeZoneId
@@ -51,7 +53,7 @@ type Options = {
 }
 
 export function usePlannerEvents({
-  me, scope, selectedDate, isDesktop, timeZone, personal, events, choices, dayLabelId,
+  me, scope, teamId, reloadTeam, selectedDate, isDesktop, timeZone, personal, events, choices, dayLabelId,
   hasWalk, walkDate, dialogs, rememberLabel, showToast, reloadAfterChange, setLoadError,
   setSelectedEventId, setDesktopPanelOpen, openPanel, closePanel, showSavedEvent, revealEvent,
 }: Options) {
@@ -162,6 +164,7 @@ export function usePlannerEvents({
       title: data.title, important: data.important, remindMinutes: data.remindMinutes ?? null, privateToMe: Boolean(data.privateToMe),
       memo: data.notes, memoShared: Boolean(data.memoShared), address: data.address ?? '',
       meetingUrl: data.meetingUrl ?? '', eventColor: data.eventColor ?? '',
+      ...(data.teamIds && { teamIds: data.teamIds }),
       ...(!series && !repeat && { occurrenceLabel }),
     }
     if (!existingId) createAttempt.current = pendingRequest(createAttempt.current, { payload, repeat: rule })
@@ -184,6 +187,8 @@ export function usePlannerEvents({
         return result.message
       }
       if (result.code === 'SCHEDULE_CHANGED' || result.status === 409) await reloadAfterChange()
+      // 창을 연 사이에 팀에서 빠졌으면 고를 수 있는 팀을 새로 보여 준다.
+      if (result.status === 400 && data.teamIds) reloadTeam?.()
       // 실제 거절 까닭을 일정 창 안에 남겨 입력을 보존한 채 다시 시도할 수 있게 한다.
       return result.message || tr('요청을 완료하지 못했습니다.')
     }
@@ -195,13 +200,15 @@ export function usePlannerEvents({
     const savedDate = existingId && eventSliceOnDay(displayed, selectedDate) ? selectedDate : displayed.date
     showSavedEvent(savedDate, !isDesktop)
     revealEvent(data)
-    setSelectedEventId(scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`)
+    const elsewhere = scope === 'team' && Boolean(data.teamIds && teamId && !data.teamIds.includes(teamId))
+    setSelectedEventId(elsewhere ? null : scope === 'team' ? `t-${me.id}-${saved.id}` : `s-${saved.id}`)
     if (isDesktop) setDesktopPanelOpen(true)
     if (series) {
       showToast(tr('{0}회 변경했습니다.', range === 'ALL' ? series.count : range === 'FOLLOWING' ? series.following : 1))
     } else if (scope === 'team') {
       showToast(
         data.privateToMe ? tr('나만 보기로 저장했어요. 팀 달력에는 보이지 않아요.')
+          : elsewhere ? tr('일정을 저장했어요. 지금 보는 팀이 아니라 고른 팀의 달력에 보여요.')
           : existingId ? tr('일정을 저장했어요. 팀 달력에도 반영돼요.') : tr('팀 달력에 함께 보이도록 내 일정으로 추가했어요.')
       )
     } else {
@@ -315,7 +322,12 @@ export function usePlannerEvents({
       showToast(tr('종료 시각이 정해진 일정 뒤에 휴식을 추가할 수 있어요.'))
       return
     }
-    const buffer = { ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: Boolean(before.privateToMe) }
+    const own = before.teamIds ?? personal?.schedules.find(s => s.id === myScheduleIdFromEvent(before.id))?.teamIds
+    const shown = own ?? (scope === 'team' && teamId ? [teamId] : undefined)
+    const buffer = {
+      ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: Boolean(before.privateToMe),
+      ...(!before.privateToMe && shown?.length && { teamIds: shown }),
+    }
     restBufferAttempt.current = pendingRequest(restBufferAttempt.current, buffer)
     const result = await api<Schedule>('POST', '/api/schedules/range', {
       ...buffer,

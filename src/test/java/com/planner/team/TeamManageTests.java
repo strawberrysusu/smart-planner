@@ -70,7 +70,7 @@ class TeamManageTests {
 
     private Team createTeam(Person owner) throws Exception {
         send(owner, "/api/teams", "{\"name\":\"관리 팀\"}").andExpect(status().isCreated());
-        long teamId = teamMemberRepository.findByUserId(owner.id()).orElseThrow().getTeamId();
+        long teamId = teamMemberRepository.findFirstByUserIdOrderByJoinedAtAscIdAsc(owner.id()).orElseThrow().getTeamId();
         return teamRepository.findById(teamId).orElseThrow();
     }
 
@@ -178,7 +178,7 @@ class TeamManageTests {
         join(extra, team.getInviteCode())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("팀 인원이 가득 찼어요. 한 팀은 최대 12명이에요."));
-        assertThat(teamMemberRepository.findByUserId(extra.id())).isEmpty();
+        assertThat(teamMemberRepository.findFirstByUserIdOrderByJoinedAtAscIdAsc(extra.id())).isEmpty();
     }
 
     @Test
@@ -222,7 +222,7 @@ class TeamManageTests {
         } finally {
             pool.shutdownNow();
         }
-        assertThat(teamMemberRepository.findByUserId(late.id())).isEmpty();
+        assertThat(teamMemberRepository.findFirstByUserIdOrderByJoinedAtAscIdAsc(late.id())).isEmpty();
     }
 
     // 팀 행을 잠근 채 first 를 처리하는 동안 탈퇴 요청이 들어온다
@@ -257,7 +257,7 @@ class TeamManageTests {
 
         deleteAccountWhile(() -> teamService.removeMember(owner.id(), team.getId(), member.id()), member.id());
 
-        assertThat(teamMemberRepository.findByUserId(member.id())).isEmpty();
+        assertThat(teamMemberRepository.findFirstByUserIdOrderByJoinedAtAscIdAsc(member.id())).isEmpty();
         assertThat(teamRepository.existsById(team.getId())).isTrue();
     }
 

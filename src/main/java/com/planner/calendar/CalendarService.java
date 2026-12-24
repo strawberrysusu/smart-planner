@@ -7,6 +7,7 @@ import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -26,11 +27,13 @@ import com.planner.calendar.CalendarResponses.DayLabelResponse;
 import com.planner.calendar.CalendarResponses.MonthResponse;
 import com.planner.calendar.CalendarResponses.ScheduleResponse;
 import com.planner.common.Letters;
+import com.planner.common.RuleException;
 import com.planner.label.Label;
 import com.planner.label.LabelRepository;
 import com.planner.label.LabelResponse;
 import com.planner.spoon.SpoonPolicy;
 import com.planner.spoon.SpoonService;
+import com.planner.team.TeamShares;
 import com.planner.user.UserRepository;
 
 @Service
@@ -44,11 +47,13 @@ public class CalendarService {
     private final ActivityService activity;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final TeamShares shares;
 
     public CalendarService(UserRepository userRepository, LabelRepository labelRepository,
             DayLabelRepository dayLabelRepository, ScheduleRepository scheduleRepository, SpoonService spoonService,
             ActivityService activity,
-            Clock clock, ApplicationEventPublisher events) {
+            Clock clock, ApplicationEventPublisher events, TeamShares shares) {
+        this.shares = shares;
         this.events = events;
         this.userRepository = userRepository;
         this.labelRepository = labelRepository;
@@ -61,7 +66,8 @@ public class CalendarService {
 
     public record ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
             Integer remindMinutes, boolean privateToMe, Schedule.Details details, Schedule.OccurrenceLabel occurrenceLabel,
-            Boolean allDay) {
+            Boolean allDay, Collection<Long> teamIds) {
+        // teamIds가 null이면 보여 줄 팀을 고르지 않은 요청이다
         public ScheduleInput {
             if (allDay == null) {
                 allDay = Schedule.resolveAllDay(null, startTime, endTime);
@@ -70,6 +76,12 @@ public class CalendarService {
                 startTime = LocalTime.MIDNIGHT;
                 endTime = LocalTime.of(23, 59);
             }
+        }
+
+        public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
+                Integer remindMinutes, boolean privateToMe, Schedule.Details details,
+                Schedule.OccurrenceLabel occurrenceLabel, Boolean allDay) {
+            this(date, endDate, startTime, endTime, title, remindMinutes, privateToMe, details, occurrenceLabel, allDay, null);
         }
 
         public ScheduleInput(LocalDate date, LocalDate endDate, LocalTime startTime, LocalTime endTime, String title,
@@ -353,8 +365,14 @@ public class CalendarService {
             throw new CalendarRuleException(HttpStatus.BAD_REQUEST,
                     "일정은 모두 " + Schedule.MAX_PER_USER + "개까지 넣을 수 있어요. 지난 일정을 지운 뒤 넣어 주세요.");
         }
+        // 팀이 여럿인데 어느 팀인지 알 수 없으면 엉뚱한 팀에 보이지 않도록 나만 보기로 둔다
+        TeamShares.Choice share = teamsFor(userId, input, List.of());
+        if (share == null) {
+            share = TeamShares.Choice.NONE;
+        }
         Schedule fresh = new Schedule(userId, input.date(), input.endDate(), input.startTime(),
-                input.endTime(), input.title(), input.remindMinutes(), input.privateToMe(), requestId, input.allDay());
+                input.endTime(), input.title(), input.remindMinutes(), !share.shared(), requestId, input.allDay());
+        fresh.shareWith(share.teamIds());
         fresh.applyDetails(input.details());
         applyLabel(userId, fresh, input.occurrenceLabel());
         fixReward(userId, fresh);
@@ -369,6 +387,14 @@ public class CalendarService {
                     scheduleSummary("추가했어요", saved));
         }
         return new Created(saved, true);
+    }
+
+    private TeamShares.Choice teamsFor(Long userId, ScheduleInput input, List<Long> current) {
+        try {
+            return shares.choose(userId, !input.privateToMe(), input.teamIds(), current);
+        } catch (RuleException e) {
+            throw new CalendarRuleException(e.getStatus(), e.getMessage());
+        }
     }
 
     public Schedule findByRequestId(Long userId, String requestId) {
@@ -417,10 +443,15 @@ public class CalendarService {
                 || !Objects.equals(input.endTime(), schedule.getEndTime())
                 || !effectiveEnd(input.date(), endDate, input.startTime(), input.endTime()).equals(effectiveEnd(
                         schedule.getScheduleDate(), schedule.getEndDate(), schedule.getStartTime(), schedule.getEndTime()));
+        TeamShares.Choice share = teamsFor(userId, input, schedule.getTeamIds());
+        if (share == null) {
+            throw new CalendarRuleException(HttpStatus.BAD_REQUEST, "화면이 오래되었습니다. 새로고침한 뒤 다시 해 주세요.");
+        }
         schedule.applyDetails(input.details());
         applyLabel(userId, schedule, input.occurrenceLabel());
+        schedule.shareWith(share.teamIds());
         schedule.update(input.date(), endDate, input.startTime(), input.endTime(), input.title(), input.remindMinutes(),
-                input.privateToMe(), input.allDay());
+                !share.shared(), input.allDay());
         if (skipReminder) {
             schedule.skipReminder(now);
         }
