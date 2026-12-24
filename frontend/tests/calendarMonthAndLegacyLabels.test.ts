@@ -180,3 +180,22 @@ test('모바일 팀 관리의 제목과 오늘·내 일정 추가 동작은 두 
   assert.ok(row.parentElement!.classList.contains('flex-col'))
   assert.ok(!row.querySelector('h2'))
 })
+
+test('팀 관리: 뒤에서 다시 읽은 응답이 다른 달 것이면 보던 달력과 팀원을 그대로 둔다', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T05:00:00Z') })
+  const startInterval = win.setInterval
+  let tick = () => {}
+  win.setInterval = (callback, ms) => {
+    if (ms === 30_000) tick = () => { callback() }
+    return startInterval.call(win, callback, ms)
+  }
+  t.after(() => { win.setInterval = startInterval })
+  let wrong = false
+  const requests = await renderTeam(month => wrong ? teamMonth('2026-11', '무효팀원') : teamMonth(month, '정상팀원'))
+  wrong = true
+  await act(async () => tick())
+  assert.deepEqual(requests, ['2026-12', '2026-12'])
+  checkMonth('2026년 12월', 15)
+  assert.match(doc.body.textContent, /정상팀원/)
+  assert.doesNotMatch(doc.body.textContent, /무효팀원|서버 응답을 이해하지 못했습니다/)
+})

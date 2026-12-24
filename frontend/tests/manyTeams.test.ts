@@ -442,3 +442,75 @@ test('할 일 목록의 팀을 잇달아 골라도 보낸 순서대로 저장하
   await settle(5)
   assert.deepEqual(menuItems().map(el => el.getAttribute('aria-checked')), ['true', 'true'])
 })
+
+test('팀 달력에서도 일정 도구에서 보고 있는 달의 내 일정을 고를 수 있다', async () => {
+  const events = [{ id: 1, title: '친구 약속', teamIds: [1] }, { id: 2, title: '혼자 보는 일정', teamIds: [] }]
+  await openPlanner([1, 2], events, '2026-12-31')
+  const options = () => all('.calendar-tools select option').map(el => el.textContent)
+  const openTools = () => click(find('main button[aria-label="일정 도구"]'))
+  const closeTools = () => click(find('button[aria-label="일정 도구 닫기"]'))
+  const mineOnly = ['내 일정 선택', '2026-12-15 · 친구 약속', '2026-12-15 · 혼자 보는 일정']
+  await openTools()
+  for (const tool of ['반복 일정', '추가 알림']) {
+    await click(find('.calendar-tools nav button', tool))
+    assert.deepEqual(options(), mineOnly)
+    assert.equal((find('.calendar-tools select') as unknown as HTMLInputElement).value, '')
+  }
+  await click(find('.calendar-tools nav button', '휴지통'))
+  assert.equal(all('.calendar-tools .tools-restore').length, 0, '날짜로 복원하기는 내 달력에만 있다')
+  await closeTools()
+
+  // 옮긴 달을 아직 읽지 못했으면 지난달 일정을 고르게 하지 않는다.
+  const january = deferredResponse()
+  intercept = call => call.path === '/api/calendar' && call.query.get('month') === '2027-01' ? january.promise : undefined
+  await click(find('header button[aria-label="다음 날"]'))
+  await openTools()
+  await click(find('.calendar-tools nav button', '반복 일정'))
+  assert.deepEqual(options(), ['내 일정 선택'])
+  await closeTools()
+  await act(async () => january.resolve(Response.json({ month: '2027-01', labels: [], dayLabels: [], schedules: [] })))
+  await click(find('header button[aria-label="이전 날"]'))
+
+  await click(find('button[aria-pressed]', '내 달력'))
+  await openTools()
+  await click(find('.calendar-tools nav button', '반복 일정'))
+  assert.deepEqual(options(), mineOnly)
+})
+
+test('팀 달력을 열어 둔 사이 새로 들어온 팀원의 일정도 탭으로 돌아오면 보인다', async () => {
+  await openPlanner([1])
+  assert.ok(page().includes('현동이와 아이들 일정'))
+  intercept = call => {
+    if (call.path === '/api/teams/me') {
+      const data = myTeam(null)
+      data.team!.members.push({ id: 555, nickname: '새 팀원' })
+      return Response.json(data)
+    }
+    if (call.path !== '/api/teams/calendar') return undefined
+    const data = teamCalendar(1, call.query.get('month'))
+    data.members.push({ userId: 555, nickname: '새 팀원', labels: [], dayLabels: [], schedules: [schedule({ id: 551, title: '첫 인사', teamIds: [1] })] })
+    return Response.json(data)
+  }
+  await act(async () => { doc.dispatchEvent(new win.Event('visibilitychange')) })
+  await settle(5)
+  assert.ok(page().includes('첫 인사'))
+  assert.ok(page().includes('현동이와 아이들 일정'))
+})
+
+test('설정을 닫을 때 팀이 그대로면 팀 달력을 한 번만 다시 읽고, 읽는 동안 보던 일정을 비우지 않는다', async () => {
+  await openPlanner([1, 2], [{ id: 1, title: '친구 약속', teamIds: [1] }])
+  await click(find('#planner-sidebar nav[aria-label="더 보기"] button:last-child'))
+  await until(() => all('.settings-menu').length, '설정')
+  const slow = deferredResponse()
+  intercept = call => call.path === '/api/teams/calendar' ? slow.promise.then(response => response.clone()) : undefined
+  calls = []
+  await act(async () => { win.history.back() })
+  await settle(5)
+  assert.equal(all('.settings-menu').length, 0)
+  assert.ok(page().includes('친구 약속'))
+  assert.deepEqual([sent('/api/teams/me').length, sent('/api/teams/calendar').length, sent('/api/calendar').length], [1, 1, 1])
+  rows = [{ id: 1, title: '바뀐 약속', teamIds: [1] }]
+  slow.resolve(Response.json(teamCalendar(1, '2026-12')))
+  await settle(5)
+  assert.ok(page().includes('바뀐 약속') && !page().includes('친구 약속'))
+})

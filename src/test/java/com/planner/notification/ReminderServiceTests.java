@@ -15,6 +15,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -31,6 +32,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import com.jayway.jsonpath.JsonPath;
 import com.planner.calendar.CalendarService;
@@ -39,6 +41,8 @@ import com.planner.calendar.Schedule;
 import com.planner.calendar.ScheduleRepository;
 import com.planner.support.TestAccounts;
 import com.planner.support.Together;
+import com.planner.user.User;
+import com.planner.user.UserRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -71,6 +75,9 @@ class ReminderServiceTests {
 
     @Autowired
     private DailySummaryService summaries;
+
+    @Autowired
+    private UserRepository users;
 
     @Test
     void dailySummaryIsPrivateOrderedAndSeparateFromImportantReminders() throws Exception {
@@ -119,6 +126,81 @@ class ReminderServiceTests {
         assertThat(notificationsOf(user)).isEmpty();
         summaries.deliver(at(2033, 12, 24, 8, 0));
         assertThat(notificationsOf(user)).hasSize(1);
+    }
+
+    private long summaryUser() {
+        return users.save(new User(UUID.randomUUID() + "@example.com", "not-a-login", "요약")).getId();
+    }
+
+    private Schedule save(long user, LocalDate from, LocalDate to, String start, String end, String title) {
+        return scheduleRepository.save(new Schedule(user, from, to, LocalTime.parse(start),
+                end == null ? null : LocalTime.parse(end), title, null, true, null));
+    }
+
+    // 일정 하나뿐인 회원으로 보낼 사람 찾기, 만들기 직전 확인, 종 목록, 요약 내용이 모두 같은 답을 내는지 본다
+    private List<String> summaryTimes(LocalDate day, LocalDate from, LocalDate to, String start, String end) {
+        long user = summaryUser();
+        save(user, from, to, start, end, "일정");
+        LocalDateTime evening = day.minusDays(1).atTime(21, 0);
+        boolean due = notificationRepository.dueSummaries(day, true, 21 * 60, PageRequest.of(0, 500)).contains(user);
+        summaries.deliver(evening);
+        assertThat(notificationsOf(user)).hasSize(due ? 1 : 0);
+        Notification notice = due ? notificationsOf(user).get(0)
+                : notificationRepository.save(Notification.summary(user, day, evening));
+        assertThat(notificationRepository.unreadForBell(user, day)).isEqualTo(due ? 1 : 0);
+        assertThat(summaries.entries(notice)).hasSize(due ? 1 : 0);
+        return summaries.entries(notice).stream().map(entry -> entry.time() == null ? "종일" : entry.time()).toList();
+    }
+
+    @Test
+    void dailySummaryCountsEveryEventTheCalendarShowsThatDay() {
+        LocalDate day = LocalDate.of(2034, 6, 15);
+        assertThat(summaryTimes(day, day, day, "10:00", "11:00")).containsExactly("10:00");
+        assertThat(summaryTimes(day, day, day, "00:00", "23:59")).containsExactly("종일");
+
+        // 전에 시작한 일정은 그날을 넘겨 이어지면 종일, 그날 끝나면 0시부터로 적는다
+        assertThat(summaryTimes(day, day.minusDays(2), day.plusDays(2), "14:00", "10:00")).containsExactly("종일");
+        assertThat(summaryTimes(day, day.minusDays(1), day.plusDays(1), "14:00", "00:00")).containsExactly("종일");
+        assertThat(summaryTimes(day, day.minusDays(Schedule.MAX_RANGE_DAYS - 1), day, "00:00", "23:59"))
+                .containsExactly("종일");
+        assertThat(summaryTimes(day, day.minusDays(2), day, "14:00", "10:00")).containsExactly("00:00");
+        assertThat(summaryTimes(day, day.minusDays(1), null, "22:00", "07:00")).containsExactly("00:00");
+
+        // 그날 0시에 끝난 일정과 그날에 걸치지 않는 일정은 세지 않는다
+        assertThat(summaryTimes(day, day.minusDays(2), day, "14:00", "00:00")).isEmpty();
+        assertThat(summaryTimes(day, day.minusDays(1), null, "22:00", "00:00")).isEmpty();
+        assertThat(summaryTimes(day, day.minusDays(2), null, "22:00", "07:00")).isEmpty();
+        assertThat(summaryTimes(day, day.minusDays(1), null, "21:00", null)).isEmpty();
+        assertThat(summaryTimes(day, day.minusDays(3), day.minusDays(1), "09:00", "18:00")).isEmpty();
+        assertThat(summaryTimes(day, day.plusDays(1), day.plusDays(2), "09:00", "18:00")).isEmpty();
+    }
+
+    @Test
+    void dailySummaryPutsUntimedEntriesFirstAndLeavesTrashOut() {
+        LocalDate day = LocalDate.of(2034, 7, 15);
+        long user = summaryUser();
+        List<Schedule> shown = List.of(save(user, day, day, "09:00", "10:00", "회의"),
+                save(user, day.minusDays(1), null, "22:00", "07:00", "야간 근무"),
+                save(user, day.minusDays(1), day.plusDays(1), "14:00", "10:00", "출장"),
+                save(user, day, day, "00:00", "23:59", "휴가"));
+        trash(save(user, day.minusDays(1), day.plusDays(1), "14:00", "10:00", "버린 여행"));
+        long onlyTrash = summaryUser();
+        trash(save(onlyTrash, day.minusDays(1), day.plusDays(1), "14:00", "10:00", "버린 일정"));
+
+        summaries.deliver(day.minusDays(1).atTime(21, 0));
+        assertThat(notificationsOf(onlyTrash)).isEmpty();
+        Notification notice = notificationsOf(user).get(0);
+        assertThat(summaries.entries(notice)).extracting(DailySummaryService.Entry::title)
+                .containsExactly("출장", "휴가", "야간 근무", "회의");
+
+        shown.forEach(this::trash);
+        assertThat(summaries.entries(notice)).isEmpty();
+        assertThat(notificationRepository.unreadForBell(user, day)).isZero();
+    }
+
+    private void trash(Schedule schedule) {
+        schedule.moveToTrash(LocalDateTime.now(clock));
+        scheduleRepository.save(schedule);
     }
 
     @AfterEach
@@ -392,6 +474,62 @@ class ReminderServiceTests {
 
         assertThat(notificationsOf(userId)).extracting(Notification::getMessage)
                 .containsExactly("일정 알림 · 7월 11일 14:20 회의", "일정 알림 · 7월 11일 14:00 회의");
+    }
+
+    private ResultActions edit(MockHttpSession session, long id, String json) throws Exception {
+        return mvc.perform(put("/api/schedules/" + id).session(session).header(HEADER, "fetch")
+                .contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    @Test
+    void midnightReminderIsNeitherRefusedNorSentAgainWhenOnlyTheTimeChanges() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "rem-midnight-edit@example.com", "당일", "STUDENT", "SOLO");
+        long userId = userIdOf(session);
+        LocalDate today = LocalDate.now(clock);
+        long id = scheduleRepository.save(new Schedule(userId, today, LocalTime.of(14, 0), null, "회의",
+                Schedule.MIDNIGHT, false)).getId();
+        reminderService.sendDueReminders(today.atStartOfDay());
+        assertThat(notificationsOf(userId)).hasSize(1);
+
+        edit(session, id, editJson(today.toString(), "15:00", "회의", Schedule.MIDNIGHT, 0)).andExpect(status().isOk());
+        edit(session, id, "{\"date\":\"" + today + "\",\"allDay\":true,\"title\":\"회의\",\"remindMinutes\":"
+                + Schedule.MIDNIGHT + ",\"privateToMe\":false,\"revision\":1}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allDay").value(true));
+        assertThat(scheduleRepository.findById(id).orElseThrow().getRemindedAt()).isEqualTo(today.atStartOfDay());
+        reminderService.sendDueReminders(today.atTime(0, 1));
+        assertThat(notificationsOf(userId)).hasSize(1);
+
+        // 날짜를 옮기면 지금처럼 지난 날은 거절하고, 새 날에는 0시에 다시 알린다
+        LocalDate tomorrow = today.plusDays(1);
+        edit(session, id, editJson(today.minusDays(1).toString(), "15:00", "회의", Schedule.MIDNIGHT, 2))
+                .andExpect(status().isBadRequest());
+        edit(session, id, editJson(tomorrow.toString(), "15:00", "회의", Schedule.MIDNIGHT, 2)).andExpect(status().isOk());
+        reminderService.sendDueReminders(tomorrow.atStartOfDay());
+        assertThat(notificationsOf(userId)).hasSize(2);
+
+        // 알림이 없던 오늘 일정에 당일 0시 알림을 새로 고르는 것도 지금처럼 거절한다
+        long late = scheduleRepository.save(new Schedule(userId, today, LocalTime.of(23, 59), null, "야근", null, false))
+                .getId();
+        edit(session, late, editJson(today.toString(), "23:59", "야근", Schedule.MIDNIGHT, 0))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void allDayReminderSaysAllDayOnItsOwnDateInAnyTimeZone() throws Exception {
+        MockHttpSession session = TestAccounts.surveyed(mvc, "rem-allday@example.com", "종일", "STUDENT", "SOLO");
+        long userId = userIdOf(session);
+        User user = users.findById(userId).orElseThrow();
+        user.changeTimezone("America/New_York");
+        users.save(user);
+        mvc.perform(post("/api/schedules").session(session).header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"date\":\"2031-03-12\",\"allDay\":true,\"title\":\"휴가\",\"remindMinutes\":60}"))
+                .andExpect(status().isCreated());
+        createSchedule(session, "2031-03-12", "00:00", "자정 회의", 60);
+
+        reminderService.sendDueReminders(at(2031, 3, 11, 23, 0));
+        assertThat(notificationsOf(userId)).extracting(Notification::getMessage).containsExactlyInAnyOrder(
+                "일정 알림 · 3월 12일 종일 휴가", "일정 알림 · 3월 11일 11:00 자정 회의");
     }
 
     @Test

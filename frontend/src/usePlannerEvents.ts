@@ -68,6 +68,7 @@ export function usePlannerEvents({
   const quickRecoveryAttempt = useRef<PendingRequest<unknown> | null>(null)
   const restBufferAttempt = useRef<PendingRequest<unknown> | null>(null)
   const addingWalk = useRef(false)
+  const addingRest = useRef('')
 
   const myScheduleIdFromEvent = (eventId: string): number | null => {
     const prefix = `t-${me.id}-`
@@ -328,13 +329,19 @@ export function usePlannerEvents({
       ...rest, title: tr('15분 휴식 버퍼'), remindMinutes: null, privateToMe: Boolean(before.privateToMe),
       ...(!before.privateToMe && shown?.length && { teamIds: shown }),
     }
+    // 저장이 끝나기 전에 같은 일정에서 또 누르면 보내지 않는다. 다른 일정에는 바로 붙일 수 있다.
+    const key = JSON.stringify(buffer)
+    if (addingRest.current === key) return
+    addingRest.current = key
     restBufferAttempt.current = pendingRequest(restBufferAttempt.current, buffer)
     const result = await api<Schedule>('POST', '/api/schedules/range', {
       ...buffer,
       requestId: restBufferAttempt.current.requestId,
+      preventDuplicate: true,
     })
+    if (addingRest.current === key) addingRest.current = ''
     if (!result.ok) {
-      showToast(result.message)
+      showToast(result.code === 'DUPLICATE_SCHEDULE' ? tr('이미 휴식 버퍼가 있어요.') : result.message)
       return
     }
     restBufferAttempt.current = null

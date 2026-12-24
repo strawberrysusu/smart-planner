@@ -18,6 +18,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.planner.notification.ReminderMailer;
@@ -57,11 +58,13 @@ class SignupConflictTests {
         };
         var providers = new DefaultListableBeanFactory();
         ReminderMailer mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), false, "", true);
-        SignupVerificationService verifications = new SignupVerificationService(mailer, passwordEncoder, Clock.systemUTC());
+        SignupVerificationService verifications = new SignupVerificationService(mailer, passwordEncoder, Clock.systemUTC(),
+                40, 150);
         AuthController controller = new AuthController(failing, null, Clock.systemUTC(), Duration.ofMinutes(30), null,
                 verifications);
         try {
-            var response = controller.signup(new SignupRequest("conflict-none@example.com", "plan-test-77", "제약"));
+            var response = controller.signup(new SignupRequest("conflict-none@example.com", "plan-test-77", "제약"),
+                    new MockHttpServletRequest());
             assertThat(response.getStatusCode().value()).isEqualTo(200);
             String code = waitForCode(mailer);
             assertThatThrownBy(() -> controller.verifySignup(
@@ -82,11 +85,12 @@ class SignupConflictTests {
             for (int i = 0; i < 4; i++) {
                 var providers = new DefaultListableBeanFactory();
                 ReminderMailer mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), false, "", true);
-                SignupVerificationService service = new SignupVerificationService(mailer, passwordEncoder, Clock.systemUTC());
+                SignupVerificationService service = new SignupVerificationService(mailer, passwordEncoder, Clock.systemUTC(),
+                        40, 150);
                 services.add(service);
                 AuthController controller = new AuthController(auth, null, Clock.systemUTC(),
                         Duration.ofMinutes(30), null, service);
-                controller.signup(new SignupRequest(email, "plan-test-77", "동시가입" + i));
+                controller.signup(new SignupRequest(email, "plan-test-77", "동시가입" + i), new MockHttpServletRequest());
                 String code = waitForCode(mailer);
                 jobs.add(() -> controller.verifySignup(new AuthController.SignupVerification(email, code)));
             }

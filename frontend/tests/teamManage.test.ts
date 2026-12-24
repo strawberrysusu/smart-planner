@@ -130,3 +130,61 @@ test('내보내기 뒤 달력을 다시 불러오지 못해도 이전 팀원은 
   assert.equal(months, 1)
   assert.ok(!doc.body.textContent.includes('둘째'))
 })
+
+test('팀 관리를 열어 두면 30초마다 조용히 다시 읽고, 고른 일정과 실패하기 전 달력은 그대로 둔다', async () => {
+  const { todayKey } = await vite.ssrLoadModule('/src/dates.ts')
+  const startInterval = win.setInterval
+  let tick = async () => {}
+  win.setInterval = (callback, ms) => {
+    if (ms === 30_000) tick = async () => { await callback() }
+    return startInterval.call(win, callback, ms)
+  }
+  const calls: boolean[] = []
+  let titles = ['주간 회의']
+  let status = 200
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input), win.location.href)
+    if (url.pathname === '/api/teams/me') return Response.json({ team: status === 404 ? null : { id: 5, name: '예시팀', inviteCode: 'AAAAAA', members } })
+    calls.push(new Headers(init?.headers).get('X-Planner-Background') === '1')
+    if (status !== 200) return Response.json({ message: '서버 점검 중' }, { status })
+    return Response.json({ teamId: 5, teamName: '예시팀', month: url.searchParams.get('month'), members: members.map((m) => ({
+      userId: m.id, nickname: m.nickname, labels: [], dayLabels: [],
+      schedules: m.id === 1 ? [] : titles.map((title, i) => (
+        { id: i + 1, date: todayKey(), title, startTime: `1${i}:00`, endTime: `1${i}:30`, privateToMe: false })),
+    })) })
+  }
+  const panel = () => find('aside').textContent
+  try {
+    root = createRoot(doc.body.appendChild(doc.createElement('div')))
+    await act(async () => root.render(createElement(TeamPage, { meId: 1, onAddEvent() {} })))
+    await click(find('aside button', '주간 회의'))
+    assert.ok(panel().includes('일정을 고치거나 지우려면 내 달력에서 그 일정을 열어 주세요.'))
+
+    const detail = find('aside h3', '주간 회의')
+    await act(tick)
+    assert.deepEqual(calls, [false, true], '세션을 늘리지 않는 조회여야 한다')
+    titles = ['주간 회의', '새 약속']
+    await act(tick)
+    assert.ok(find('aside h3', '주간 회의') === detail, '보던 일정이 닫히지 않는다')
+    await click(find('aside button', '돌아가기'))
+    assert.match(panel(), /주간 회의.*새 약속/)
+
+    status = 503
+    await act(tick)
+    assert.equal(doc.querySelector('[role=alert]'), null)
+    assert.match(panel(), /주간 회의.*새 약속/)
+
+    calls.length = 0
+    Object.defineProperty(doc, 'hidden', { configurable: true, value: true })
+    await act(tick)
+    assert.deepEqual(calls, [])
+    Object.defineProperty(doc, 'hidden', { configurable: true, value: false })
+
+    status = 404
+    await act(tick)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    assert.match(doc.body.textContent, /팀 정보가 바뀌었어요.*지금은 들어가 있는 팀이 없어요/)
+  } finally {
+    win.setInterval = startInterval
+  }
+})

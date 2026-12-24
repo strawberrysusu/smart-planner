@@ -48,7 +48,9 @@ import type {
   TaskItem,
   ViewMode,
 } from './ui/types/calendar'
+import { VIEW_KEYS } from './ui/data/calendarViews'
 import { addMonths, eventSliceOnDay, formatMonthDay, getMonthGridDates, getWeekDates } from './ui/utils/calendarUtils'
+import { countedForProgress } from './ui/utils/taskArchive'
 import { PlannerDesktopSidebar, PlannerMobileDrawer } from './PlannerSidebar'
 import { dailyHealth } from './kokedamaHealth'
 import { useSeoulToday } from './ui/components/useSeoulClock'
@@ -58,6 +60,12 @@ import { MobileDayView, ScheduleView, SpoonPopupKokedama, TasksView, WeekTimeGri
 import { tr, trPreset } from './i18n'
 
 type CalendarScope = 'personal' | 'team'
+
+const inSettings = (panel: string | null) => panel === 'account' || Boolean(panel?.startsWith('settings'))
+
+// 닫힌 서랍과 팝업도 화면에 남아 있어 inert와 aria-hidden으로 가려낸다. 보기 메뉴는 연 채로 단축키를 쓰므로 뺀다.
+const popupOpen = () => [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"], #notification-panel')]
+  .some(el => !el.closest('[inert], [aria-hidden="true"], header [role="menu"]'))
 
 type Props = {
   me: User
@@ -123,6 +131,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   } = usePlannerNavigation(me.id, (prev, next) => {
     opening.current++
     if (prev.panel === 'team') reloadTeam()
+    if (inSettings(prev.panel) && !inSettings(next.panel)) reloadAfterSettings()
     if (prev.scope !== next.scope || prev.route.date !== next.route.date || prev.route.section !== next.route.section) {
       setSelectedEventId(null)
     }
@@ -251,11 +260,16 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     : gridDates, [viewMode, month, weekStartsOn, gridDates])
   const {
     personalMonth, setPersonal, sharedMonth, team, teams, selectTeam, switching, personal, teamMonth, edges,
-    loadError, setLoadError, reload: reloadAfterChange, reloadKey,
+    loadError, setLoadError, reload: reloadAfterChange, refreshTeam, reloadKey,
   } = useCalendarData({
     userId: me.id, scope, month, gridDates: visibleDates, timeZone, teamReloadKey, reloadTeam, onlineRetryKey,
     showToast: setToastMessage, onTeamsChanged: reloadTasks,
   })
+  // 설정에서 바꾼 라벨과 닉네임이 달력에 바로 보이게 한다.
+  function reloadAfterSettings() {
+    refreshTeam()
+    reloadAfterChange()
+  }
   // 팀 관리 화면에서 막 바꾼 팀도 바로 따르도록 기억해 둔 팀을 먼저 본다.
   const currentTeamId = rememberedTeam(me.id) ?? team?.id
 
@@ -329,6 +343,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     else menuButton.current?.focus()
   }, [featurePanel])
 
+  const viewMenuCloser = useRef<() => void>(null)
   const handleShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (e.isComposing || e.keyCode === 229) return
     if (featurePanel || toolsOpen || googleOpen || eventPopup || eventModalOpen || taskModalOpen || settingsOpen || document.querySelector('dialog[open]')) return
@@ -339,6 +354,14 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       closePanel('drawer')
     } else if (e.key === 'Escape' && searchOpen) {
       closeSearch()
+    } else {
+      const view = VIEW_KEYS[e.code]
+      if (!view || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      if (isMobile || activeSection !== 'calendar' || panel || searchOpen || popupOpen()
+        || document.activeElement?.closest('input, textarea, select, [contenteditable]')) return
+      e.preventDefault()
+      viewMenuCloser.current?.()
+      navigate({ section: 'calendar', view })
     }
   })
   useEffect(() => {
@@ -826,6 +849,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         viewMode={viewMode}
         dayCount={dayCount}
         onViewModeChange={(mode) => navigate({ section: 'calendar', view: mode })}
+        viewMenuCloser={viewMenuCloser}
         onDayCountChange={handleSelectDayCount}
         mobileDrawerOpen={drawerOpen}
         mobileCalendar={isMobile ? { showHolidays, overlay: { open: openOverlay, close: closeOverlay }, tools: <button type="button" ref={toolsButton} aria-label={tr('일정 도구')} aria-haspopup="dialog" aria-expanded={toolsOpen} onClick={toggleTools}
@@ -845,7 +869,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onNext={() => movePeriod(1)}
         growth={spoonStatus?.growth}
         taskCompletedCount={taskCompletedCount}
-        taskTotalCount={tasks.length}
+        taskTotalCount={countedForProgress(tasks).length}
         isDark={isDark}
         onToggleTheme={toggleTheme}
         onOpenProfile={() => openPanel('profile')}
@@ -938,7 +962,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           )}
           {toolsOpen && (
             <ErrorBoundary scope="calendar-tools" resetKey={toolsOpen} overlay>
-              <CalendarTools teams={teams} teamId={team?.id} restoreTarget={scope === 'personal' ? setRestoreTarget : undefined} initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={scope === 'personal' && personal?.month === month ? personalMonth?.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')} anchorRef={toolsButton}/>
+              <CalendarTools teams={teams} teamId={team?.id} restoreTarget={scope === 'personal' ? setRestoreTarget : undefined} initialId={scope === 'personal' && selectedEvent?.id.startsWith('s-') ? Number(selectedEvent.id.slice(2)) : null} schedules={personalMonth?.month === month ? personalMonth.schedules ?? [] : []} onChanged={reloadAfterChange} onClose={() => closePanel('tools')} anchorRef={toolsButton}/>
             </ErrorBoundary>
           )}
           {googleOpen && (
@@ -1203,6 +1227,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         }}
         taskModalOpen={taskModalOpen}
         taskModal={{
+          isMobile,
           initialTask: editingTask,
           tasks, dailyCapacity, todayIso,
           calendarMonth: scope === 'personal' && personal ? month : undefined,

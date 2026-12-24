@@ -1,6 +1,8 @@
 package com.planner.notification;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -10,6 +12,8 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.planner.calendar.Schedule;
 
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
@@ -25,16 +29,28 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     List<Notification> findTop30ByUserIdOrderByIdDesc(Long userId);
 
+    // 그날 시작했거나, 전에 시작해 그날까지 이어지는 일정이 있는 회원을 찾는다.
+    // 달력(ScheduleRepository.findOverlappingDates)과 아래 IN_BELL도 같은 기준이라 함께 고쳐야 한다.
     @Query("""
         select u.id from User u where u.deletionRequestedAt is null
         and coalesce(u.summaryEnabled, true) = true
         and coalesce(u.summaryPreviousDay, true) = :previousDay
         and coalesce(u.summaryMinute, 1260) <= :minute
-        and exists (select s.id from Schedule s where s.userId = u.id and s.scheduleDate = :day)
+        and exists (select s.id from Schedule s where s.userId = u.id and s.scheduleDate between :earliest and :day
+            and (s.scheduleDate = :day or s.endDate > :day
+                or (s.endDate = :day and (s.endTime is null or s.endTime <> :midnight))
+                or (s.endDate is null and s.scheduleDate = :dayBefore
+                    and s.endTime < s.startTime and s.endTime <> :midnight)))
         and not exists (select n.id from Notification n where n.userId = u.id and n.summaryDate = :day)
         order by u.id
         """)
-    List<Long> dueSummaries(java.time.LocalDate day, boolean previousDay, int minute, Pageable page);
+    List<Long> findDueSummaries(LocalDate day, LocalDate dayBefore, LocalDate earliest, LocalTime midnight,
+            boolean previousDay, int minute, Pageable page);
+
+    default List<Long> dueSummaries(LocalDate day, boolean previousDay, int minute, Pageable page) {
+        return findDueSummaries(day, day.minusDays(1), day.minusDays(Schedule.MAX_RANGE_DAYS - 1L), LocalTime.MIDNIGHT,
+                previousDay, minute, page);
+    }
 
     boolean existsByUserIdAndSummaryDate(Long userId, java.time.LocalDate day);
 
@@ -42,7 +58,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     String IN_BELL = NOT_TRASHED + " and (n.occurrence_date is null or n.occurrence_date >= :today) "
             + "and (n.summary_date is null or exists (select 1 from schedules ds where ds.user_id = n.user_id "
-            + "and ds.schedule_date = n.summary_date and ds.deleted_at is null)) ";
+            + "and ds.deleted_at is null and ds.schedule_date <= n.summary_date "
+            + "and ds.schedule_date >= n.summary_date - interval '" + (Schedule.MAX_RANGE_DAYS - 1) + "' day "
+            + "and (ds.schedule_date = n.summary_date or ds.end_date > n.summary_date "
+            + "or (ds.end_date = n.summary_date and (ds.end_time is null or ds.end_time <> time '00:00:00')) "
+            + "or (ds.end_date is null and ds.schedule_date = n.summary_date - interval '1' day "
+            + "and ds.end_time < ds.start_time and ds.end_time <> time '00:00:00')))) ";
 
     @Query(value = "select n.* from notifications n where n.user_id = :userId and" + IN_BELL
             + "order by case when n.read_at is null then 0 else 1 end, n.id desc", nativeQuery = true)

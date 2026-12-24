@@ -161,3 +161,92 @@ test('31일 보기는 두 달 경계를 넘어 세 달의 일정을 한 줄에 �
   assert.equal(requests.filter(month => month === '2027-02').length, 1)
   assert.equal(requests.filter(month => month === '2027-03').length, 1)
 })
+
+test('보기 메뉴에 적힌 글자는 한글 자판에서도 듣고, 메뉴가 열려 있으면 고른 뒤 닫는다', async () => {
+  await render('/calendar?month=2026-12&selected=2026-12-21', [], {})
+  const press = async (code: string, options = {}) => {
+    const event = new win.KeyboardEvent('keydown', { key: 'ㅁ', code, bubbles: true, cancelable: true, ...options })
+    await act(async () => { (doc.activeElement ?? doc.body).dispatchEvent(event) })
+    return event.defaultPrevented
+  }
+  const month = '?month=2026-12&selected=2026-12-21'
+  for (const [code, search] of [
+    ['KeyW', '?week=2026-12-21'], ['KeyD', '?day=2026-12-21'], ['Digit2', '?2day=2026-12-21'],
+    ['Digit3', '?3day=2026-12-21'], ['KeyA', '?schedule=2026-12-21'], ['KeyM', month],
+  ]) {
+    assert.equal(await press(code), true)
+    assert.equal(win.location.search, search)
+  }
+
+  const picker = find('header button[aria-label="캘린더 보기 방식"]')
+  const opened = () => picker.getAttribute('aria-expanded') === 'true'
+  for (const [code, search] of [['KeyW', '?week=2026-12-21'], ['Digit3', '?3day=2026-12-21'], ['KeyM', month], ['KeyM', month]]) {
+    await click(picker)
+    assert.ok(opened())
+    await press(code)
+    assert.equal(win.location.search, search)
+    assert.equal(opened(), false)
+  }
+
+  // 메뉴 안에서 일수를 적는 숫자는 단축키가 아니다.
+  await click(picker)
+  const item = (text: string) => [...doc.querySelectorAll<HTMLElement>('header [role="menuitem"]')].find(el => el.textContent.includes(text))!
+  await click(item('일수'))
+  await click(item('직접 입력'))
+  const days = find('header input[type="number"]')
+  await act(async () => days.focus())
+  assert.equal(await press('Digit2'), false)
+  assert.equal(win.location.search, month)
+  assert.ok(opened())
+  await click(picker)
+
+  for (const held of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { shiftKey: true }, { repeat: true }, { isComposing: true }]) {
+    await act(async () => { (doc.activeElement as unknown as HTMLElement | null)?.blur() })
+    assert.equal(await press('KeyW', held), false, JSON.stringify(held))
+  }
+  assert.equal(await press('KeyQ'), false)
+  assert.equal(win.location.search, month)
+})
+
+test('보기 단축키는 다른 창이 열려 있거나 할 일 화면·휴대폰일 때는 듣지 않는다', async () => {
+  await render('/calendar?month=2026-12&selected=2026-12-21', [], {})
+  const press = async (code: string) => {
+    await act(async () => { (doc.activeElement as unknown as HTMLElement | null)?.blur() })
+    const event = new win.KeyboardEvent('keydown', { key: 'w', code, bubbles: true, cancelable: true })
+    await act(async () => { doc.body.dispatchEvent(event) })
+    return event.defaultPrevented
+  }
+  const back = () => act(async () => { win.history.back() })
+  const balance = find('header button[aria-label^="오늘의 균형"]')
+  await click(balance)
+  assert.equal(await press('KeyW'), false, '오늘의 균형')
+  await click(balance)
+  await click(find('header button[aria-label*="날짜 이동"]'))
+  assert.equal(await press('KeyW'), false, '날짜 이동')
+  await click(find('header button[aria-label*="날짜 이동"]'))
+  for (const opener of [
+    'header button[aria-label="일정 및 할 일 검색"]', 'header button[aria-label="설정 및 프로필"]',
+    'main button[aria-label="일정 도구"]', 'main button[aria-label="새 일정"]',
+  ]) {
+    await click(find(opener))
+    assert.equal(await press('KeyW'), false, opener)
+    await back()
+  }
+  for (const layer of ['<section id="notification-panel"></section>', '<div role="menu"></div>', '<div role="alertdialog"></div>']) {
+    const box = doc.createElement('div')
+    box.innerHTML = layer
+    doc.body.appendChild(box)
+    assert.equal(await press('KeyW'), false, layer)
+    box.remove()
+  }
+  assert.equal(await press('KeyW'), true)
+  assert.equal(win.location.search, '?week=2026-12-21')
+
+  await click(find('header button[aria-label="할 일"]'))
+  assert.equal(await press('KeyM'), false)
+  assert.equal(win.location.pathname, '/task/')
+  await click(find('header button[aria-label="캘린더"]'))
+  await act(async () => { win.happyDOM.setInnerWidth(390) })
+  assert.equal(await press('KeyM'), false, '휴대폰에는 이 메뉴가 없다')
+  assert.equal(win.location.search, '?week=2026-12-21')
+})

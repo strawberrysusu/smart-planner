@@ -11,7 +11,7 @@ import { suggestedWalk, walkInDaytime } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatEventSchedule, formatSliceTime, formatTime12h, getEventColorClasses, getSpoonMeterTone, formatSpoonCount, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
-import { lunarDateFor } from '../../lunarCalendar';
+import { lunarDisplay } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
 interface MobileDayViewProps {
@@ -79,7 +79,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
   const date = parseIsoDate(selectedDate);
   const day = getCalendarDay(selectedDate, showHolidays);
   const selectedHoliday = day.holiday;
-  const lunar = showLunar ? lunarDateFor(selectedDate) : null;
+  const lunar = showLunar ? lunarDisplay(selectedDate, preferences.language) : null;
   const summary = calculateDaySpoons(events, selectedDate, dailyCapacity, tasks);
   const tone = getSpoonMeterTone(summary, dailyCapacity);
   const dateLabel = [formatFullDate(selectedDate), lunar?.fullLabel, selectedHoliday, tone.label].filter(Boolean).join(' · ');
@@ -103,7 +103,7 @@ export const MobileDayView: React.FC<MobileDayViewProps> = ({
             <span className={`font-label text-label-sm font-medium uppercase ${dateToneClass(day, saturdayBlue)}`}>
               {weekdayLabel(date.getDay())}
             </span>
-            {lunar && <span title={lunar.fullLabel} className="text-xs">음 {lunar.label}</span>}
+            {lunar && <span title={lunar.fullLabel} className="text-xs">{tr('음 {0}', lunar.label)}</span>}
           </button>
           <div className="flex items-center gap-2" title={tone.label}>
             <div className="w-16 h-1.5 rounded-full bg-light-surface-container-high dark:bg-dark-surface-container-high overflow-hidden">

@@ -12,6 +12,7 @@ import com.planner.support.TestAccounts;
 import com.planner.support.Together;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -116,6 +117,18 @@ class MultiReminderTests {
         fresh.sendDueReminders(due.plusMinutes(1)); assertThat(count()).isEqualTo(2);
         edit(start.plusDays(2), "옮긴 일정", null);
         fresh.sendDueReminders(start.plusDays(2)); assertThat(count()).isEqualTo(2);
+    }
+
+    @Test void allDayRemindersKeepTheLeadSuffix() throws Exception {
+        fixture("allday", null);
+        var s = schedules.findById(id).orElseThrow();
+        s.update(start.toLocalDate(), start.toLocalDate(), LocalTime.MIDNIGHT, LocalTime.of(23, 59), "휴가", null, false);
+        schedules.save(s);
+        add(1440); add(60); add(10);
+        dispatcher.sendDueReminders(start.toLocalDate().atStartOfDay().minusMinutes(5));
+        assertThat(db.queryForList("select message from notifications where schedule_id=?", String.class, id))
+                .containsExactlyInAnyOrder("일정 알림 · 1월 2일 종일 휴가 (하루 전 알림)",
+                        "일정 알림 · 1월 2일 종일 휴가 (1시간 전 알림)", "일정 알림 · 1월 2일 종일 휴가 (10분 전 알림)");
     }
 
     @Test void preUpgradeMarkerWithoutNewReceiptIsNotReplayed() throws Exception {

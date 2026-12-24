@@ -147,6 +147,11 @@ public class ReminderService {
     }
 
     private String messageOf(Schedule schedule) {
+        if (schedule.isAllDay()) {
+            // 종일 일정은 시각이 없으므로 회원 시간대로 옮기지 않고 정해 둔 날짜를 그대로 쓴다
+            return "일정 알림 · " + schedule.getScheduleDate().getMonthValue() + "월 "
+                    + schedule.getScheduleDate().getDayOfMonth() + "일 종일 " + schedule.getTitle();
+        }
         var zone = users.findById(schedule.getUserId()).orElseThrow().zone();
         return "일정 알림 · " + schedule.getStartAt().atZone(TimeConfig.ZONE).withZoneSameInstant(zone).format(SCHEDULE_TIME) + " " + schedule.getTitle();
     }

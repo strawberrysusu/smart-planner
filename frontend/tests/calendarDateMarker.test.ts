@@ -17,6 +17,8 @@ const { MonthView } = await vite.ssrLoadModule('/src/ui/components/MonthView.tsx
 const { makeEvent } = await vite.ssrLoadModule('/src/ui/data/serverEvents.ts')
 const { SidebarContent } = await vite.ssrLoadModule('/src/ui/components/SidebarContent.tsx')
 const { MobileDayView } = await vite.ssrLoadModule('/src/ui/components/MobileDayView.tsx')
+const { AgendaView } = await vite.ssrLoadModule('/src/ui/components/AgendaView.tsx')
+const { WeekTimeGrid } = await vite.ssrLoadModule('/src/ui/components/WeekTimeGrid.tsx')
 const { resetSettingsPreferencesForTest, updatePreference } = await vite.ssrLoadModule('/src/settingsPreferences.ts')
 let root: ReturnType<typeof createRoot>
 beforeEach(() => {
@@ -314,4 +316,30 @@ test('미완료 할 일의 중간·가득·회복과 완료된 할 일을 구분
   checkMeter(16, '10 / 10 점', 100)
   checkMeter(17, '-3 점', 30)
   checkMeter(18, '0 / 10 점', 0)
+})
+
+test('일간·주간·스케줄의 음력은 한국어 표기를 지키고 영어와 일본어에서는 그 말로 적는다', async () => {
+  const event = makeEvent({ id: 1, date: '2026-12-24', title: 'A', startTime: '10:00', endTime: '11:00', privateToMe: false },
+    { id: 2, name: 'B', color: 'blue' }, '2', {}, 's-1')
+  const props = {
+    selectedDate: '2026-12-24', events: [event], showHolidays: false, walkAdded: true, dailyCapacity: 10, selectedEventId: null,
+    visibleLayers: { recovery: true, focus: true, collab: true }, onSelectDate() {}, onSelectEvent() {}, onCreateAtSlot() {}, onAcceptSuggestedWalk() {},
+  }
+  try {
+    await act(async () => updatePreference('lunarCalendar', true))
+    for (const [language, label, full] of [
+      ['ko', '음 11.16', '음력 11월 16일'], ['en', 'Lunar 11.16', 'Lunar month 11, day 16'], ['ja', '旧暦 11.16', '旧暦11月16日'],
+    ]) {
+      await act(async () => { await updatePreference('language', language) })
+      for (const [name, view] of [['스케줄', AgendaView], ['일간', MobileDayView], ['주간', WeekTimeGrid]]) {
+        await act(async () => root.render(h(view, props)))
+        const shown = [...doc.querySelectorAll('span[title]')].filter(node => node.getAttribute('title') === full)
+        assert.deepEqual(shown.map(node => node.textContent), [label], `${language} ${name}`)
+        assert.ok([...doc.querySelectorAll('button[aria-label]')].some(node => node.getAttribute('aria-label')!.includes(full)), `${language} ${name}`)
+        if (language !== 'ko') assert.doesNotMatch(doc.body.innerHTML, /음력|음 /, `${language} ${name}`)
+      }
+    }
+  } finally {
+    await act(async () => { await updatePreference('language', 'ko') })
+  }
 })

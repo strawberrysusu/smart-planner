@@ -6,7 +6,7 @@ import type { CalendarEvent, MemberConfig } from '../types/calendar'
 import { agendaInProgress, monthAgenda, nextAgendaSlice } from '../utils/agenda'
 import { lastCalendarDay } from '../utils/calendarBands'
 import { formatEventSchedule, formatSliceTime, formatYearMonth, getEventColorClasses, getPrimaryMemberConfig, parseIsoDate } from '../utils/calendarUtils'
-import { lunarDateFor } from '../../lunarCalendar'
+import { lunarDisplay } from '../../lunarCalendar'
 import { minuteClock, type EventDaySlice } from '../utils/eventDay'
 import { useEventQuickMenu, type OpenEventMenu } from './useEventQuickMenu'
 import { useCalendarClock } from './useSeoulClock'
@@ -122,7 +122,7 @@ export function AgendaView({
             const toneClass = isRed ? 'kr-red-date' : isBlue ? 'kr-blue-date' : ''
             const filledToneClass = isRed ? 'kr-red-date-filled' : isBlue ? 'kr-blue-date-filled' : ''
             const date = koreanDate(iso)
-            const lunar = showLunar ? lunarDateFor(iso) : null
+            const lunar = showLunar ? lunarDisplay(iso, preferences.language) : null
             const dateLabel = [date, lunar?.fullLabel].filter(Boolean).join(', ')
             const isToday = iso === today
             const selected = iso === selectedDate
@@ -143,7 +143,7 @@ export function AgendaView({
                       <span className="font-label text-[0.75rem] font-medium uppercase">
                         {tr('{0}요일', weekdayLabel(parseIsoDate(iso).getDay()))}
                       </span>
-                      {lunar && <span title={lunar.fullLabel} className={`text-xs font-normal tabular-nums ${muted}`}>음 {lunar.label}</span>}
+                      {lunar && <span title={lunar.fullLabel} className={`text-xs font-normal tabular-nums ${muted}`}>{tr('음 {0}', lunar.label)}</span>}
                       {isToday && <span className="text-xs font-medium">{tr('오늘')}</span>}
                     </button>
                     {holiday && <span className="kr-red-date text-xs">{holiday}</span>}

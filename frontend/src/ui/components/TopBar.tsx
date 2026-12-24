@@ -1,7 +1,7 @@
 import { balanceStyle, dailyHealth, healthLabel } from '../../kokedamaHealth';
 import { TargetPicture } from './GrowthPictures';
 import { DropPicture } from './DropPicture';
-import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useImperativeHandle, useRef, useState } from 'react';
 import { VIEW_LABELS } from '../data/calendarViews';
 import { MEMBER_CONFIGS } from '../data/seedEvents';
 import { type AppSection, type MemberConfig, type MemberId, type ViewMode } from '../types/calendar';
@@ -21,6 +21,8 @@ interface TopBarProps {
   viewMode: ViewMode;
   dayCount?: number;
   onViewModeChange: (mode: ViewMode) => void;
+  // 단축키로 보기를 고른 뒤 열려 있던 메뉴를 닫을 때 쓴다.
+  viewMenuCloser?: React.Ref<() => void>;
   onDayCountChange?: (count: number) => void;
   mobileDrawerOpen: boolean;
   mobileCalendar?: { showHolidays: boolean; tools?: React.ReactNode; overlay?: OverlayHistory };
@@ -60,6 +62,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   viewMode,
   dayCount,
   onViewModeChange,
+  viewMenuCloser,
   onDayCountChange,
   mobileDrawerOpen,
   mobileCalendar,
@@ -111,6 +114,7 @@ export const TopBar: React.FC<TopBarProps> = ({
     setCustomDaysOpen(false);
     setCustomDaysError('');
   };
+  useImperativeHandle(viewMenuCloser, () => closeViewMenu, []);
 
   useEffect(() => {
     if (!viewMenuOpen && !spoonMenuOpen) return;

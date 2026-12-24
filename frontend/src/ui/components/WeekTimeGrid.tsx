@@ -15,7 +15,7 @@ import { suggestedWalk, walkInDaytime } from '../utils/suggestedWalk';
 import { useCalendarClock } from './useSeoulClock';
 import { type CalendarEvent, type EnergyLayer, type TaskItem } from '../types/calendar';
 import { calculateDaySpoons, formatFullDate, formatHour12h, formatMonthDay, formatSignedSpoons, formatSpoonCount, formatEventSchedule, formatSliceTime, formatTime12h, getEventColorClasses, getSpoonMeterTone, getWeekDates, isoWeekNumber, parseIsoDate, timeToMinutes } from '../utils/calendarUtils';
-import { lunarDateFor } from '../../lunarCalendar';
+import { lunarDisplay } from '../../lunarCalendar';
 import { tr, weekdayLabel } from '../../i18n';
 
 interface WeekTimeGridProps {
@@ -164,7 +164,7 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
               const { holiday } = day;
               const toneClass = dateToneClass(day, saturdayBlue);
               const badge = badges.get(iso);
-              const lunar = showLunar ? lunarDateFor(iso) : null;
+              const lunar = showLunar ? lunarDisplay(iso, preferences.language) : null;
               const dateLabel = [formatFullDate(iso), lunar?.fullLabel, holiday, badge?.name].filter(Boolean).join(' · ');
               const dayNum = d.getDate();
               const dayLabel = weekdayLabel(d.getDay());
@@ -223,8 +223,8 @@ export const WeekTimeGrid: React.FC<WeekTimeGridProps> = ({
                   </div>
                   {lunar && (
                     <span aria-hidden="true" title={lunar.fullLabel}
-                      className="font-label text-[0.5rem] leading-none tabular-nums text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                      음 {lunar.label}
+                      className="font-label text-[0.5rem] leading-none tabular-nums whitespace-nowrap text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                      {tr('음 {0}', lunar.label)}
                     </span>
                   )}
 

@@ -121,3 +121,38 @@ test('다른 계정으로 바뀌었다 돌아와도 앞 계정에서 쓰던 팀 
   await show(1)
   assert.equal(doc.querySelector('p')!.textContent, '회의실 3층')
 })
+
+test('설정을 닫고 팀을 다시 읽다 실패해도 보던 팀과 쓰던 팀 메모를 비우지 않는다', async () => {
+  const { useCalendarData } = await server.ssrLoadModule('/src/useCalendarData.ts')
+  let reachable = true
+  let data: { team?: { id: number; name: string } | null; refreshTeam(): void }
+  globalThis.fetch = async input => {
+    const path = new URL(String(input), win.location.href).pathname
+    if (path === '/api/teams/me') return reachable ? Response.json({ team: { id: 7, name: '팀', members: [] } }) : new Response(null, { status: 503 })
+    if (path === '/api/teams/7/memo') return Response.json({ text: '회의실 3층', revision: 2 })
+    return new Response(null, { status: 503 })
+  }
+  const noop = () => {}
+  function Planner() {
+    const calendar = useCalendarData({ userId: 1, scope: 'team', month: '2026-12', gridDates: null, timeZone: 'Asia/Seoul', teamReloadKey: 0, reloadTeam: noop, onlineRetryKey: 0, showToast: noop, onTeamsChanged: noop })
+    const teamMemo = useTeamMemo(1, calendar.team?.id, true)
+    useEffect(() => { memo = teamMemo; data = calendar })
+    return createElement('p', null, teamMemo.text)
+  }
+  root = createRoot(doc.body.appendChild(doc.createElement('div')))
+  const settle = () => act(async () => { await new Promise(done => setTimeout(done, 20)) })
+  await act(async () => root.render(createElement(Planner)))
+  await settle()
+  await act(async () => memo.edit('회의실 3층\n준비물: 노트북'))
+  const before = data!.team
+  reachable = false
+  await act(async () => data.refreshTeam())
+  await settle()
+  assert.equal(data!.team, before)
+  assert.equal(doc.querySelector('p')!.textContent, '회의실 3층\n준비물: 노트북')
+  reachable = true
+  await act(async () => data.refreshTeam())
+  await settle()
+  assert.notEqual(data!.team, before, '연결되면 새로 읽은 팀으로 바뀐다')
+  assert.equal(doc.querySelector('p')!.textContent, '회의실 3층\n준비물: 노트북')
+})

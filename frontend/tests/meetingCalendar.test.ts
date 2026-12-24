@@ -3,6 +3,7 @@ import { after, test } from 'node:test'
 import { Window } from 'happy-dom'
 import { createServer } from 'vite'
 import { act, createElement } from 'react'
+import { deferredResponse } from './deferredResponse.ts'
 
 const win = new Window({ url: 'http://localhost/' })
 Object.assign(globalThis, { window: win, document: win.document, IS_REACT_ACT_ENVIRONMENT: true })
@@ -84,6 +85,44 @@ test('휴식 버퍼는 앞 일정의 공개 범위를 따르고, 한 번에 넣�
   await actions.quickAddRecovery()
   assert.deepEqual(sent.map(body => body.privateToMe), [true, false, true])
   assert.deepEqual(revealed, ['none', 'none', 'none'], '꺼 둔 라벨이어도 방금 넣은 일정은 보이게 한다')
+})
+
+test('휴식 버퍼는 저장하는 동안 또 눌러도 한 번만 보내고, 이미 있으면 짧게 알린다', async () => {
+  const sent: { startTime: string; requestId: string; preventDuplicate?: boolean }[] = []
+  const toasts: string[] = []
+  const slow = deferredResponse()
+  let answer: () => Response | Promise<Response> = () => slow.promise
+  globalThis.fetch = async (_path, init) => { sent.push(JSON.parse(String(init?.body))); return answer() }
+  const { handleAddRestBuffer: press } = await run(() => usePlannerEvents({
+    me, scope: 'personal', selectedDate: '2026-12-12', isDesktop: true, timeZone: 'Asia/Seoul', personal: null, events: [],
+    choices: { labels: [], dayLabels: [], normalizeLabelId: (id: number) => id },
+    hasWalk: false, walkDate: '2026-12-12', dialogs: {}, reloadAfterChange: async () => {}, revealEvent: noop,
+    showToast: (message: string) => { toasts.push(message) },
+  }))
+  const event = { id: 's-1', date: '2026-12-12', startTime: '10:00', endTime: '11:00', sourceEndTime: '11:00', title: '진료' }
+  const other = { ...event, id: 's-2', startTime: '13:00', endTime: '14:00', sourceEndTime: '14:00' }
+  const saved = () => Response.json({ id: 9, title: '15분 휴식 버퍼', date: '2026-12-12', startTime: '11:00', endTime: '11:15', privateToMe: true })
+
+  const presses = [press(event), press(event)]
+  answer = saved
+  await press(other)
+  assert.deepEqual(sent.map(body => body.startTime), ['11:00', '14:00'], '같은 일정은 한 번, 다른 일정은 바로 보낸다')
+  assert.ok(sent.every(body => body.preventDuplicate))
+  slow.resolve(saved())
+  await Promise.all(presses)
+  assert.equal(toasts.length, 2)
+
+  answer = () => Response.json({ code: 'DUPLICATE_SCHEDULE', message: '같은 날짜와 시간에 같은 제목의 일정이 이미 있어요. 색상은 기존 일정의 편집에서 바꿔 주세요.' }, { status: 409 })
+  await press(event)
+  assert.equal(toasts.at(-1), '이미 휴식 버퍼가 있어요.')
+
+  answer = () => Response.json({ message: '하루에 일정은 50개까지 넣을 수 있어요.' }, { status: 400 })
+  await press(event)
+  assert.equal(toasts.at(-1), '하루에 일정은 50개까지 넣을 수 있어요.')
+  answer = saved
+  await press(event)
+  assert.equal(sent.length, 5)
+  assert.equal(sent[4].requestId, sent[3].requestId, '거절된 뒤 다시 누르면 같은 요청 번호로 보낸다')
 })
 
 test('일정 저장이 거절되면 서버 안내를 그대로 돌려줘 입력 창에 남긴다', async () => {

@@ -335,6 +335,29 @@ class RepeatTests {
         assertThatThrownBy(()->repeat.change(u,id,change)).hasMessageContaining("이미 지났어요");
     }
 
+    @Test void addingAReminderToAWholeSeriesSkipsOnlyTheAlertThatHasPassed() throws Exception {
+        String email=key()+"@example.test";
+        var session=TestAccounts.surveyed(mvc,email,"회원","STUDENT","SOLO");
+        Long u=users.findByEmail(email).orElseThrow().getId();
+        // 첫 회차는 두 시간 뒤에 시작하므로 24시간 전 알림 시각은 이미 지났다.
+        var start=LocalDateTime.now(com.planner.config.TimeConfig.ZONE).plusHours(2).withSecond(0).withNano(0);
+        Long first=schedules.save(new Schedule(u,start.toLocalDate(),start.toLocalTime(),null,"알림",null,true)).getId();
+        repeat.create(u,first,rule(u,first,start.toLocalDate().plusDays(3).toString()));
+        for (String scope : List.of("THIS","ALL")) {
+            var row=around(u).get(scope.equals("ALL") ? 2 : 0);
+            String body="""
+                    {"requestId":"%s","version":"%s","scope":"%s","schedule":{"date":"%s","startTime":"%s","title":"알림",
+                    "remindMinutes":1440,"privateToMe":true,"revision":%d}}
+                    """.formatted(key(),repeat.view(u,row.getId()).version(),scope,row.getScheduleDate(),row.getStartTime(),row.getRevision());
+            mvc.perform(put("/api/calendar/repeat/"+row.getId()+"/edit").session(session).header(TestAccounts.HEADER,"fetch")
+                    .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(scope.equals("ALL") ? status().isOk() : status().isBadRequest());
+        }
+        var list=around(u);
+        assertThat(list).hasSize(4).allSatisfy(s->assertThat(s.getRemindMinutes()).isEqualTo(1440));
+        assertThat(list.get(0).getRemindedAt()).isNotNull();
+        assertThat(list.subList(1,4)).allSatisfy(s->assertThat(s.getRemindedAt()).isNull());
+    }
+
     @Test void repeatCopiesExtraRemindersAndAwayMarker() throws Exception {
         String email=key()+"@example.test";
         var session=TestAccounts.surveyed(mvc,email,"회원","STUDENT","SOLO");

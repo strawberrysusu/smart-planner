@@ -549,3 +549,70 @@ for (const [name, heading] of [['설정', '설정'], ['목표', '목표'], ['추
     checkCalendar()
   })
 }
+
+test('설정을 닫을 때만 내 달력과 팀을 한 번씩 다시 읽는다', async () => {
+  const reads = () => requests.filter(request => request === 'GET /api/calendar' || request === 'GET /api/teams/me').sort()
+  const once = reads()
+  assert.equal(once.filter(request => request === 'GET /api/teams/me').length, 1)
+  const openAccount = async () => {
+    await click(find('header button[aria-label="설정 및 프로필"]'))
+    const button = [...find('[aria-label="프로필과 설정"]').querySelectorAll<HTMLElement>('button')].find(el => el.textContent.includes('계정 설정'))
+    assert.ok(button)
+    await click(button)
+    find(password)
+  }
+
+  requests.length = 0
+  await click(sidebar('목표'))
+  await travel('back')
+  await click(find('header button[aria-label="설정 및 프로필"]'))
+  await travel('back')
+  await click(sidebar('설정'))
+  await click(find('.settings-menu > .settings-row'))
+  await travel('back')
+  await click(find('.settings-menu button[aria-haspopup="dialog"]'))
+  find('dialog.photo-editor')
+  await travel('back')
+  find('.settings-menu')
+  assert.deepEqual(reads(), [], '다른 화면을 닫거나 설정 안에서 옮겨 다닐 때는 읽지 않는다')
+  await travel('back')
+  checkCalendar()
+  assert.deepEqual(reads(), once)
+
+  requests.length = 0
+  await openAccount()
+  assert.deepEqual(reads(), [])
+  await travel('back')
+  checkCalendar()
+  assert.deepEqual(reads(), once)
+})
+
+test('설정을 닫을 때 팀 조회가 실패해도 보던 팀 달력이 팀 없음 안내로 바뀌지 않는다', async () => {
+  await click(sidebar('팀 달력'))
+  assert.match(find('main').textContent, /팀 달력 · 예시팀/)
+  await click(sidebar('설정'))
+  const answer = globalThis.fetch
+  globalThis.fetch = (input, init) => String(input).includes('/api/teams/me')
+    ? Promise.resolve(new Response(null, { status: 503 })) : answer(input, init)
+  await travel('back')
+  checkCalendar()
+  assert.match(find('main').textContent, /팀 달력 · 예시팀/)
+  assert.doesNotMatch(doc.body.textContent, /아직 팀이 없어요/)
+})
+
+test('설정에서 바꾼 라벨과 닉네임은 설정을 닫자마자 달력에 보인다', async () => {
+  await click(sidebar('설정'))
+  const answer = globalThis.fetch
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input), win.location.href)
+    if (url.pathname === '/api/teams/me') return Response.json({ team: { ...team, members: [{ ...me, nickname: '새이름' }] } })
+    if (url.pathname === '/api/calendar') return Response.json({
+      month: url.searchParams.get('month'), labels: [{ id: 3, name: '새라벨', color: 'blue' }], dayLabels: [], schedules: [],
+    })
+    return answer(input, init)
+  }
+  await travel('back')
+  assert.match(find('#planner-sidebar').textContent, /새라벨/)
+  await click(sidebar('팀 달력'))
+  assert.match(find('section[aria-label="팀원 필터"]').textContent, /새이름/)
+})
