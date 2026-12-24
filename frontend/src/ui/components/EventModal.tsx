@@ -130,20 +130,24 @@ function EventForm(props: EventModalProps) {
   const [droppedNight, setDroppedNight] = useState(false);
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, notes } = fields;
-  // 창을 연 뒤 팀에서 빠지면 고른 공개 범위가 남은 팀으로 옮겨 간다. 지금 보는 팀이 든 목록을 받으면 그대로 쓰고, 빠진 팀은 서버가 거절한다.
-  // 팀에 막 들어온 직후에는 새 팀이 든 목록이 창보다 늦게 온다.
-  const latest = { teams: props.teams, currentTeamId: props.currentTeamId };
-  const complete = props.teams && (!props.currentTeamId || props.teams.some(team => team.id === props.currentTeamId));
-  const [joined, setJoined] = useState(complete ? latest : null);
-  if (!joined && complete) setJoined(latest);
-  const { teams = [], currentTeamId } = joined ?? latest;
+  const teams = props.teams ?? [];
   const manyTeams = teams.length > 1;
   const inTeams = (ids: (number | undefined)[]) => teams.filter(team => ids.includes(team.id)).map(team => team.id);
   const firstTeams = inTeams(duplicateFrom ? []
     : initialEvent ? (initialEvent.privateToMe ? [] : initialEvent.teamIds ?? [])
-    : [currentTeamId]);
+    : [props.currentTeamId]);
+  // 창을 연 사이 새 일정을 보여 주려던 팀에서 빠지면, 남은 팀에 대신 보여 주지 않고 나만 보기로 둔다.
+  const presetTeam = initialEvent || duplicateFrom ? undefined : firstTeams[0];
+  const [lastPreset, setLastPreset] = useState(presetTeam);
+  if (presetTeam !== lastPreset) {
+    setLastPreset(presetTeam);
+    if (lastPreset && !inTeams([lastPreset]).length && !fields.teamIds && !fields.privateToMe) {
+      setFields(prev => ({ ...prev, teamIds: [], memoShared: false }));
+    }
+  }
   const teamIds = fields.teamIds ? inTeams(fields.teamIds) : firstTeams;
-  const privateToMe = manyTeams ? teamIds.length === 0 : fields.privateToMe;
+  // 직접 고른 범위는 창을 연 사이 팀이 하나로 줄거나 늘어도 그대로 지킨다.
+  const privateToMe = manyTeams || fields.teamIds ? teamIds.length === 0 : fields.privateToMe;
   // 팀이 하나면 이미 보이던 일정의 팀은 서버가 그대로 두고, 새로 보여 줄 때만 그 팀을 적어 보낸다.
   const sharedWith = privateToMe ? undefined : manyTeams ? teamIds
     : teams.length === 1 && (!initialEvent || initialEvent.privateToMe) ? [teams[0].id] : undefined;
@@ -791,7 +795,7 @@ function EventForm(props: EventModalProps) {
                 <input
                   type="checkbox"
                   checked={privateToMe}
-                  onChange={(e) => change({ privateToMe: e.target.checked, memoShared: false })}
+                  onChange={(e) => change({ privateToMe: e.target.checked, teamIds: e.target.checked ? [] : null, memoShared: false })}
                   className="w-4 h-4 shrink-0 accent-[#181A1A]"
                 />
                 {tr('나만 보기 (팀 달력에는 보이지 않아요)')}

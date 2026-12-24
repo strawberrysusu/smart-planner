@@ -38,6 +38,5 @@ export function finishTitle(e: KeyboardEvent<HTMLInputElement>) {
   e.preventDefault();
   // 한글 조합 중에 누른 '완료'는 13으로 온다. 조합할 글자를 고르는 Enter(229)일 때만 입력을 이어 간다.
   if (e.keyCode === 229 || (e.nativeEvent.isComposing && e.keyCode !== 13)) return;
-  // 초점이 창 밖으로 나가면 Esc가 듣지 않는다.
-  e.currentTarget.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
+  e.currentTarget.blur();
 }

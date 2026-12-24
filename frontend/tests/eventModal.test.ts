@@ -708,18 +708,19 @@ test('팀에서 나가 나만 보기가 된 일정은 다른 팀을 골라도 �
 
 test('창을 연 사이 팀에서 빠져도 고른 공개 범위가 남은 팀으로 옮겨 가지 않는다', async () => {
   const both = [{ id: 1, name: '하나팀', memberCount: 2 }, { id: 2, name: '둘팀', memberCount: 2 }]
-  for (const [onlyMe, expected] of [[true, [true, undefined]], [false, [false, [1]]]] as const) {
+  for (const onlyMe of [true, false]) {
     const show = (teams: typeof both | undefined, currentTeamId?: number) => act(async () => root.render(createElement(EventModal, {
       isOpen: true, initialEvent: null, defaultDate: initial.date, defaultTitle: '병원', categories: [], teams, currentTeamId,
       onClose() {}, onSave: (data: Omit<CalendarEvent, 'id'>) => { saved.push({ data }); return true },
     })))
-    // 창을 먼저 열고 팀 목록이 나중에 와도 처음 받은 목록을 쓴다.
+    // 창을 먼저 열고 팀 목록이 나중에 올 때도 같다.
     await show(undefined)
     await show(both, 1)
     if (onlyMe) await act(async () => inputs('checkbox').find(n => n.closest('label')?.textContent.includes('하나팀'))!.click())
     await show([both[1]], 2)
+    assert.equal(inputs('checkbox').find(n => n.closest('label')?.textContent.includes('나만 보기 (팀'))!.checked, true)
     await act(async () => send())
-    assert.deepEqual([saved.at(-1)!.data.privateToMe, saved.at(-1)!.data.teamIds], expected)
+    assert.deepEqual([saved.at(-1)!.data.privateToMe, saved.at(-1)!.data.teamIds], [true, undefined])
     await act(async () => root.render(null))
   }
 })

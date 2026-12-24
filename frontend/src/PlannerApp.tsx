@@ -272,8 +272,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
   }
   // 팀 관리 화면에서 막 바꾼 팀도 바로 따르도록 기억해 둔 팀을 먼저 본다.
   const currentTeamId = rememberedTeam(me.id) ?? team?.id
-  // 창을 좁힌 PC에는 화면 키보드가 없으므로 제목 칸에서 전처럼 Enter로 저장한다.
-  const touchKeyboard = isMobile && window.navigator.maxTouchPoints > 0
+  // 창을 좁힌 PC는 터치 화면이어도 실제 키보드를 쓰므로 제목 칸에서 전처럼 Enter로 저장한다.
+  const touchKeyboard = isMobile && window.matchMedia('(pointer: coarse)').matches
 
   const teamMemo = useTeamMemo(me.id, team?.id, scope === 'team' && activeSection === 'calendar' && rightPanelOpen, teams?.map(item => item.id))
 

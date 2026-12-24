@@ -540,6 +540,43 @@ test('팀에 막 들어온 뒤 내 일정 추가를 누르면 팀 목록이 늦�
   assert.deepEqual(sent('/api/schedules/range', 'POST')[0].body.teamIds, [3])
 })
 
+const picked = () => all('[role="dialog"] fieldset label').filter(el => el.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked && Object.values(names).includes(el.textContent)).map(el => el.textContent)
+
+test('팀을 바꾸는 중에 연 새 일정은 달력에 보이게 된 팀으로 저장한다', async () => {
+  await openPlanner([1, 2])
+  await openNewEvent()
+  await click(find('[role="dialog"] button[aria-label="닫기"]'))
+  await settle(5)
+  const slow = deferredResponse()
+  intercept = call => call.path === '/api/teams/me' ? slow.promise.then(response => response.clone()) : undefined
+  await pick('회사팀')
+  await openNewEvent()
+  assert.deepEqual(picked(), ['현동이와 아이들'])
+  slow.resolve(Response.json(myTeam(2)))
+  await settle(5)
+  assert.deepEqual(picked(), ['회사팀'])
+  await type(find('[role="dialog"] input[type="text"]'), '주간 회의')
+  await click(find('[role="dialog"] button[type="submit"]'))
+  assert.deepEqual(sent('/api/schedules/range', 'POST')[0].body.teamIds, [2])
+})
+
+test('창을 연 사이 보던 팀에서 빠지면 저장을 다시 눌러도 남은 팀에 보이지 않고 나만 보기로 저장한다', async () => {
+  await openPlanner([1, 2, 3])
+  await openNewEvent()
+  await type(find('[role="dialog"] input[type="text"]'), '병원')
+  mine = [2, 3]
+  intercept = call => call.path === '/api/schedules/range' && (call.body.teamIds as number[] | undefined)?.includes(1)
+    ? Response.json({ message: '팀 정보가 바뀌었어요. 보여 줄 팀을 다시 골라 주세요.' }, { status: 400 }) : undefined
+  await click(find('[role="dialog"] button[type="submit"]'))
+  await settle(5)
+  assert.match(find('[role="dialog"] form').textContent, /보여 줄 팀을 다시 골라 주세요/)
+  assert.deepEqual(picked(), [])
+  assert.match(find('[role="dialog"] form').textContent, /고른 팀이 없어서 나만 볼 수 있어요/)
+  await click(find('[role="dialog"] button[type="submit"]'))
+  const last = sent('/api/schedules/range', 'POST').at(-1)!.body
+  assert.deepEqual([last.privateToMe, last.teamIds], [true, undefined])
+})
+
 test('설정을 닫을 때 팀이 그대로면 팀 달력을 한 번만 다시 읽고, 읽는 동안 보던 일정을 비우지 않는다', async () => {
   await openPlanner([1, 2], [{ id: 1, title: '친구 약속', teamIds: [1] }])
   await click(find('#planner-sidebar nav[aria-label="더 보기"] button:last-child'))
