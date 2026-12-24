@@ -619,10 +619,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     }
     openFeaturePanel('recommend', { recovery: true })
   }
+  // 지난 날짜를 마감일로 넣으면 다음에 열 때 바로 보관함으로 넘어간다.
+  const recoveryDate = selectedDate < todayIso ? todayIso : selectedDate
   const addRecoveryTask = (title: string, spoons: number) => createTask({
     id: `task-${newRequestId()}`,
     listId: taskLists.find(list => list.color === 'tertiary')?.id ?? taskLists[0]?.id ?? 'list-care',
-    title, spoons, dueDate: selectedDate, layer: 'recovery', notes: '',
+    title, spoons, dueDate: recoveryDate, layer: 'recovery', notes: '',
     completed: false, starred: false, subtasks: [], createdAt: Date.now(),
   })
 
@@ -1302,7 +1304,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         onSpoonsChange={acceptStatus}
         spoons={spoonStatus}
         recovery={{
-          date: selectedDate, onAdd: addRecoveryTask,
+          date: recoveryDate, onAdd: addRecoveryTask,
           missions: recoveryMissions, onMissionsChange: setRecoveryMissions,
         }}
         recommendInitialTab={recommendRecovery ? 'recovery' : null}

@@ -736,7 +736,7 @@ export const TEXTS: Record<string, Translation> = {
   '비공개 일정': ['Private event', '非公開の予定'],
   '내 일정을 고치거나 지우려면 내 달력에서 열어 주세요.': [
     'To edit or delete your own event, open it in My calendar.',
-    '予定を編集・削除するには、自分のカレンダーでその予定を開いてください。',
+    '自分の予定を編集・削除するには、自分のカレンダーで開いてください。',
   ],
   '선택한 날짜': ['Selected date', '選択した日'],
   '팀 날짜 라벨': ['Team date labels', 'チームの日付ラベル'],

@@ -169,12 +169,26 @@ test('마감이 지나 보관한 할 일은 위쪽과 목록의 완료 수에서
   assert.match(find('header').textContent, /· 1 \/ 2 완료/)
 })
 
-test('할 일 창도 휴대폰에서는 완료 키로 제목 입력을 끝내고, PC에서는 그대로 둔다', async () => {
+test('할 일 창도 휴대폰에서는 완료 키로 제목 입력을 끝내고, PC에서는 그대로 둔다', async t => {
+  t.after(() => { Reflect.deleteProperty(win.navigator, 'maxTouchPoints') })
   for (const width of [390, 1440]) {
+    Object.defineProperty(win.navigator, 'maxTouchPoints', { value: width === 390 ? 5 : 0, configurable: true })
     await render(width)
     await click(find('main button[aria-label="새 할 일"]'))
     assert.equal(find('#task-title').getAttribute('enterkeyhint'), width === 390 ? 'done' : null)
     if (width === 390) await act(async () => { root.unmount(); doc.body.replaceChildren() })
+  }
+})
+
+test('지난 날을 보다가 연 회복 미션은 오늘 할 일로 넣는다', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-15T12:00:00+09:00') })
+  for (const [selected, shown] of [['2026-12-10', '12월 15일'], ['2026-12-20', '12월 20일']]) {
+    win.history.replaceState(null, '', `/calendar?month=2026-12&selected=${selected}`)
+    await render(1440)
+    await click(find('button[aria-label="회복 미션"]'))
+    for (let i = 0; i < 200 && !doc.querySelector('.rw-recovery-date'); i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+    assert.equal(find('.rw-recovery-date').textContent, shown)
+    if (selected === '2026-12-10') await act(async () => { root.unmount(); doc.body.replaceChildren() })
   }
 })
 
