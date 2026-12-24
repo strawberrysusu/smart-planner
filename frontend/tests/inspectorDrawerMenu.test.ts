@@ -130,7 +130,7 @@ test('접힌 사이드바도 원본 일정의 빠른 메뉴를 열고, 모바일
   }
 })
 
-test('월간 달력은 그날 마감인 할 일을 모두 체크줄로, 날짜 패널은 미완료 회복 할 일을 열고 팀 화면에서는 숨긴다', async () => {
+test('월간 달력은 그날 마감인 할 일을 모두 체크줄로, 날짜 패널도 그날 마감인 할 일을 보여 주고 팀 화면에서는 숨긴다', async () => {
   const { MonthView } = await server.ssrLoadModule('/src/ui/components/MonthView.tsx')
   const task = { id: 'rest', dueDate: selectedDate, title: '산책 · 20분', layer: 'recovery', spoons: -1.5, completed: false }
   const opened: unknown[] = []
@@ -150,7 +150,9 @@ test('월간 달력은 그날 마감인 할 일을 모두 체크줄로, 날짜 �
   assert.match(doc.body.textContent, /완료한 휴식/)
   assert.doesNotMatch(doc.body.textContent, /보관한 휴식/)
   await render(props)
-  assert.doesNotMatch(doc.body.textContent, /예정된 일정이 없습니다|완료한 휴식/)
+  assert.doesNotMatch(doc.body.textContent, /예정된 일정이 없습니다|보관한 휴식/)
+  assert.match(doc.body.textContent, /과제 제출/)
+  assert.match(doc.body.textContent, /완료한 휴식/)
   const row = [...doc.querySelectorAll('button')].find(button => button.textContent.includes(task.title))!
   await act(async () => row.click())
   assert.deepEqual(opened, [task, task])
@@ -176,4 +178,16 @@ test('모바일 팀 메모는 공유 대상을 표시하고 접었다 펴도 같
   const submit = [...panel.querySelectorAll<TestElement>('button')].find(el => el.textContent === '저장')!
   await act(async () => submit.click())
   assert.equal(save.mock.callCount(), 1)
+})
+
+test('날짜 패널의 할 일 체크는 완료를 바꾸고, 제목은 편집 창을 연다', async () => {
+  const task = { id: 'due', dueDate: selectedDate, title: '보고서 제출', layer: 'focus', spoons: 2, completed: false }
+  const toggled: string[] = []; const opened: unknown[] = []
+  await render({ tasks: [task], onEditTask: (t: unknown) => opened.push(t), onToggleTask: (id: string) => toggled.push(id) })
+  const row = doc.querySelector<TestElement>('.day-task')!
+  assert.equal(row.querySelector('[role="checkbox"]')!.getAttribute('aria-checked'), 'false')
+  await act(async () => row.querySelector<TestElement>('[role="checkbox"]')!.click())
+  await act(async () => [...row.querySelectorAll<TestElement>('button')].find(b => b.textContent.includes('보고서 제출'))!.click())
+  assert.deepEqual(toggled, ['due'])
+  assert.deepEqual(opened, [task])
 })

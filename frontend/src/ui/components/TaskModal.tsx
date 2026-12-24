@@ -23,6 +23,8 @@ interface TaskModalProps extends CreateOptions, BalanceProps {
   onSave: (taskData: Omit<TaskItem, 'id' | 'createdAt'>, existingId?: string) => Promise<boolean | string> | void;
   onDelete?: (taskId: string) => void;
   hideDDay?: boolean;
+  // 월간 달력에서 연 새 할 일은 누른 날짜를 마감일로 켜 둔다.
+  dueByDefault?: boolean;
 }
 
 export const TaskModal: React.FC<TaskModalProps> = ({ isOpen, ...props }) => {
@@ -40,6 +42,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   onSave,
   onDelete,
   hideDDay = false,
+  dueByDefault = false,
   ...balance
 }) => {
   const anchored = Boolean(anchorDate);
@@ -49,7 +52,7 @@ const TaskForm: React.FC<Omit<TaskModalProps, 'isOpen'>> = ({
   const [listId, setListId] = useState(initialTask?.listId ?? (defaultListId || taskLists[0]?.id || 'list-focus'));
   const [notes, setNotes] = useState(initialTask?.notes ?? '');
   const [dueDate, setDueDate] = useState(initialTask?.dueDate || defaultDate);
-  const [hasDueDate, setHasDueDate] = useState(Boolean(initialTask?.dueDate));
+  const [hasDueDate, setHasDueDate] = useState(Boolean(initialTask ? initialTask.dueDate : dueByDefault));
   const [layer, setLayer] = useState<EnergyLayer>(initialTask?.layer ?? 'focus');
   const [spoonText, setSpoonText] = useState(String(initialTask?.spoons ?? 1.5));
   const spoons = Number(spoonText);
