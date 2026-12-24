@@ -8,11 +8,12 @@ type Props = {
   onChangeEmail: () => void
   onResend: () => Promise<void>
   submitLabel: string
+  submitDisabled?: boolean
   autoFocus?: boolean
   children?: ReactNode
 }
 
-export function EmailCodeFields({ auth, onChangeEmail, onResend, submitLabel, autoFocus, children }: Props) {
+export function EmailCodeFields({ auth, onChangeEmail, onResend, submitLabel, submitDisabled, autoFocus, children }: Props) {
   const { trimmedEmail, busy, setCode, report, setNow, notice, code, errors, clear,
     exhausted, expired, message, validRequest, wait, requestText } = auth
   return <>
@@ -36,7 +37,7 @@ export function EmailCodeFields({ auth, onChangeEmail, onResend, submitLabel, au
     {!exhausted && expired && <p className="auth-error" role="alert">{tr('인증번호가 만료됐어요. 새 번호를 요청해 주세요.')}</p>}
     {children}
     {message && <p className="auth-error" role="alert">{message}</p>}
-    <button type="submit" disabled={busy !== null || !validRequest}>
+    <button type="submit" disabled={busy !== null || !validRequest || submitDisabled}>
       {busy === 'verify' ? tr('확인 중...') : submitLabel}
     </button>
     <button type="button" className="auth-recover" disabled={busy !== null || wait > 0}

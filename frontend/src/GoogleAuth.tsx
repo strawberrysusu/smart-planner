@@ -14,6 +14,7 @@ type Props = {
   rememberMe: boolean
   onLoggedIn: (user: User) => void
   onRecovery: (challenge: RecoveryChallenge) => void
+  onResetPassword: (email: string) => void
   onLoginState: (state: GoogleLoginState, focus?: 'email') => boolean
 } | { purpose: 'link'; userId: number; userEmail: string }
 type Stage = GoogleLoginState | 'preparing' | 'ready' | 'error' | 'conflict' | 'linked'
@@ -385,6 +386,15 @@ export default function GoogleAuth(props: Props) {
           <button type="submit" className="btn-primary" disabled={sending}>{link ? tr('Google 연결 완료') : tr('연결하고 로그인')}</button>
           <button type="button" className="btn-secondary" disabled={sending} onClick={() => endConfirmation()}>{tr('취소')}</button>
         </form>
+        {props.purpose === 'login' ? <>
+          <p className="sub small">{tr('카카오·네이버로 가입해 펜타스크 비밀번호가 없다면 비밀번호 찾기에서 먼저 설정한 뒤 Google 로그인을 다시 시도해 주세요.')}</p>
+          <button type="button" className="auth-recover" disabled={sending} onClick={() => {
+            if (submitting.current || challenge.seq !== generation.current || getCurrentUserId() !== null) return
+            const address = challenge.connecting ? email.current?.value.trim() ?? '' : challenge.email
+            endConfirmation()
+            props.onResetPassword(address)
+          }}>{tr('비밀번호 찾기')}</button>
+        </> : <p className="sub small">{tr('펜타스크 비밀번호가 없다면 로그아웃 후 비밀번호 찾기에서 먼저 설정해 주세요.')}</p>}
       </section>
     )
   }

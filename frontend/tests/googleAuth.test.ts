@@ -638,6 +638,27 @@ test('401 GOOGLE_PASSWORD_INVALID만 같은 티켓으로 다시 제출하고 Goo
   assert.deepEqual(loggedIn, [user])
 })
 
+test('비밀번호가 없을 때 Google 연결을 취소하고 같은 이메일로 재설정을 시작한다', async () => {
+  await startConfirmation(() => json(user))
+  assert.match(googleArea().textContent, /카카오.*네이버.*비밀번호 찾기/)
+  await changeInput('password', 'cancel-only')
+  await click('비밀번호 찾기')
+  const address = doc.querySelector('dialog input[type=email]')
+  const password = doc.querySelector('input[type=password]')
+  assert.ok(address instanceof win.HTMLInputElement && password instanceof win.HTMLInputElement)
+  assert.equal(address.value, user.email)
+  assert.equal(password.value, '')
+  await credential(0)
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, '/api/auth/password-reset/config'])
+  assert.deepEqual(loggedIn, [])
+  await click('닫기')
+  assert.equal(button('로그인').disabled, false)
+  assert.equal(configs.length, 2)
+  await credential(1)
+  assert.equal(button(confirmName).disabled, false)
+  assert.equal(requests.some(r => r.path === confirmPath), false)
+})
+
 test('취소하면 연결 요청 없이 비밀번호를 버리고 새 Google 인증부터 시작한다', async () => {
   await startConfirmation(() => json(user))
   await changeInput('password', 'cancel-only'); await click('취소'); await credential(0)
@@ -714,6 +735,17 @@ async function startConnect(respond: () => Response | Promise<Response>) {
   assert.equal(button(confirmName).type, 'submit')
   assert.deepEqual(requests.map(r => r.path), loginPaths)
 }
+
+test('다른 Google 주소에서 비밀번호를 찾으면 직접 적은 기존 펜타스크 이메일을 사용한다', async () => {
+  await startConnect(() => json(user))
+  await changeInput('email', user.email)
+  await click('비밀번호 찾기')
+  const address = doc.querySelector('dialog input[type=email]')
+  assert.ok(address instanceof win.HTMLInputElement)
+  assert.equal(address.value, user.email)
+  assert.deepEqual(requests.map(r => r.path), [...loginPaths, '/api/auth/password-reset/config'])
+  assert.deepEqual(loggedIn, [])
+})
 
 test('다른 Google 주소를 기존 네이버 아이디에 연결하면 새 가입 없이 기존 회원으로 한 번만 로그인한다', async () => {
   const pending = pendingReply()

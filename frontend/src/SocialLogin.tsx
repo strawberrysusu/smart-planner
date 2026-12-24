@@ -6,7 +6,7 @@ import {
 import { AuthField } from './AuthField'
 import AuthPolicies from './AuthPolicies'
 import { EmailCodeFields } from './EmailCodeFields'
-import { tr } from './i18n'
+import { tr, trRich } from './i18n'
 import { isNaverReview, takeSocialCallback, type SocialProvider } from './socialCallback'
 import { emailError } from './useAuthErrors'
 import { useEmailCode } from './useEmailCode'
@@ -89,8 +89,10 @@ export function SocialReturnFlow(props: FlowProps) {
 
 function VerifySocialEmail({ enrollment, onLoggedIn, onBack }: FlowProps & { enrollment: SocialEnrollment }) {
   const [step, setStep] = useState<'email' | 'code'>('email')
+  const [confirmedEmail, setConfirmedEmail] = useState('')
   const auth = useEmailCode(step)
   const { form, errors, report, message, setMessage, trimmedEmail, busy, wait } = auth
+  const confirmed = confirmedEmail !== '' && confirmedEmail === trimmedEmail
   const { provider, ticket } = enrollment
   const providerName = provider === 'naver' ? tr('네이버') : tr('카카오')
   const active = useRef(false)
@@ -108,12 +110,13 @@ function VerifySocialEmail({ enrollment, onLoggedIn, onBack }: FlowProps & { enr
     const now = auth.finish(result.status)
     if (result.ok && result.status === 200 && typeof result.data?.message === 'string') {
       auth.sent(trimmedEmail, now, tr('인증번호를 보내드렸어요. 10분 안에 입력해 주세요.'))
+      setConfirmedEmail('')
       setStep('code')
     } else setMessage(result.message || tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'))
   }
 
   async function confirm() {
-    if (getCurrentUserId() !== null || !auth.canVerify()) return
+    if (getCurrentUserId() !== null || !confirmed || !auth.canVerify()) return
     report()
     auth.begin('verify')
     const result = await confirmSocialEmail(ticket, trimmedEmail, auth.code)
@@ -132,16 +135,21 @@ function VerifySocialEmail({ enrollment, onLoggedIn, onBack }: FlowProps & { enr
     }}>
       {step === 'email' ? <>
         <h2 className="email-login-title">{tr('{0} 계정 연결', providerName)}</h2>
-        <p className="email-login-lead">{tr('처음 한 번만 이메일을 확인해요. 기존 일정이 있다면 펜타스크에 가입한 이메일을 입력하세요.')}</p>
+        <p className="email-login-lead">{tr('기존 일정과 할 일을 보려면 펜타스크에 가입한 이메일을 입력하세요. 처음이라면 사용할 이메일을 입력하세요.')}</p>
         <AuthField name="email" label={tr('이메일')} type="email" autoComplete="email" value={auth.email}
           disabled={busy !== null} error={errors.email} onChange={event => auth.changeEmail(event.target.value)} />
         {message && <p className="auth-error" role="alert">{message}</p>}
         <button type="submit" disabled={busy !== null || wait > 0}>{auth.requestText}</button>
         {auth.validRequest && <button type="button" className="auth-recover" disabled={busy !== null}
           onClick={() => { auth.setCode(''); report(); setStep('code') }}>{tr('인증번호 입력으로 돌아가기')}</button>}
-      </> : <EmailCodeFields auth={auth} onChangeEmail={() => setStep('email')} onResend={send}
-        submitLabel={tr('동의하고 연결하기')} autoFocus>
-        <p className="email-login-lead">{tr('위 이메일로 가입한 펜타스크 계정에 {0} 로그인을 연결해요. 가입한 적이 없으면 새 계정을 만들어요.', providerName)}</p>
+      </> : <EmailCodeFields auth={auth} onChangeEmail={() => { setConfirmedEmail(''); setStep('email') }} onResend={send}
+        submitLabel={tr('동의하고 연결하기')} submitDisabled={!confirmed} autoFocus>
+        <p className="email-login-lead">{tr('등록되지 않은 이메일이면 새 계정이 생겨요. 다른 계정의 일정과 할 일은 옮겨지지 않아요.')}</p>
+        <label className="social-confirm-email">
+          <input type="checkbox" required checked={confirmed} disabled={busy !== null}
+            onChange={event => setConfirmedEmail(event.target.checked ? trimmedEmail : '')} />
+          <span>{trRich('{0}에 {1} 로그인을 연결할게요.', <bdi>{trimmedEmail}</bdi>, providerName)}</span>
+        </label>
         <AuthPolicies />
       </EmailCodeFields>}
     </form>

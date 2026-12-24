@@ -106,6 +106,35 @@ test('비밀번호를 맞혀도 복구 전에는 로그인하지 않고, 탈퇴 
   assert.deepEqual(logged, [{ user, method: 'email' }])
 })
 
+for (const sentReset of [false, true]) {
+  test('비밀번호 찾기에서 탈퇴 유예 안내를 보고 이메일 인증으로 이동한다 ' + (sentReset ? '요청 후' : '요청 전'), async () => {
+    const resetResponse = Response.json({ message: '비밀번호를 재설정할 수 있는 계정에만 인증번호를 보내드립니다. 10분 안에 입력해 주세요.' })
+    await mount(enabled(), ...(sentReset ? [resetResponse] : []), enabled(), sent(), recovery())
+    await clickButton('비밀번호 찾기')
+    const address = doc.querySelector('dialog input[name="email"]')
+    assert.ok(address instanceof win.HTMLInputElement)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(address, email)
+      address.dispatchEvent(new win.Event('input', { bubbles: true }))
+    })
+    if (sentReset) await clickButton('인증번호 받기')
+    assert.match(doc.querySelector('dialog')?.textContent ?? '', /탈퇴 신청 중에는.*15일/)
+    await click('dialog .recovery-login')
+    assert.equal(doc.querySelector('dialog'), null)
+    assert.equal(input('email').value, email)
+    assert.equal(doc.querySelector('input[type="password"]'), null)
+    await clickButton('인증번호 받기')
+    await type('code', '012345')
+    await clickButton('로그인')
+    assert.equal(doc.activeElement?.textContent, '탈퇴 신청을 취소할까요?')
+    assert.deepEqual(calls.map(c => c.path), [
+      '/api/auth/password-reset/config', ...(sentReset ? ['/api/auth/password-reset/request'] : []),
+      '/api/auth/email-login/config', '/api/auth/email-login/request', '/api/auth/email-login/verify',
+    ])
+    assert.deepEqual(logged, [])
+  })
+}
+
 test('이메일 코드 확인 후 복구를 선택하면 확인값만 한 번 전송하고 로그인한다', async () => {
   await mount(enabled(), sent(), recovery(), Response.json(user))
   await clickButton('이메일 인증번호로 로그인')

@@ -79,6 +79,8 @@ export const SERVER: Record<string, Translation> = {
     '別のタブでアカウントが変わりました。画面を再読み込みします。',
   ],
   'Google 로그인이 설정되지 않았습니다.': ['Google sign-in is not set up.', 'Googleログインが設定されていません。'],
+  '연결 상태가 바뀌었어요. 설정을 다시 열어 주세요.': ['Your sign-in methods changed. Reopen settings.', '連携状態が変わりました。設定を開き直してください。'],
+  '펜타스크 비밀번호로 본인 확인을 해 주세요.': ['Verify your identity with your pentask password.', 'pentaskのパスワードで本人確認をしてください。'],
   'Google 인증 시도가 너무 많습니다.': ['Too many Google verification attempts.', 'Google認証の試行回数が多すぎます。'],
   'Google 인증 요청 형식이 올바르지 않습니다.': ['Invalid Google verification request.', 'Google認証リクエストの形式が正しくありません。'],
   'Google 인증을 잠시 사용할 수 없습니다.': ['Google verification is temporarily unavailable.', 'Google認証は一時的に使えません。'],
@@ -502,6 +504,10 @@ export const SERVER: Record<string, Translation> = {
   '가입된 이메일이라면 인증번호를 보내드립니다. 10분 안에 입력해 주세요.': [
     'If this email is registered, we\'ll send a verification code. Enter it within 10 minutes.',
     '登録済みのメールアドレスであれば、認証番号をお送りします。10分以内に入力してください。',
+  ],
+  '비밀번호를 재설정할 수 있는 계정에만 인증번호를 보내드립니다. 10분 안에 입력해 주세요.': [
+    'We only send codes for accounts eligible for a password reset. Enter the code within 10 minutes.',
+    'パスワードを再設定できるアカウントにのみ認証番号をお送りします。10分以内に入力してください。',
   ],
   '인증번호가 올바르지 않거나 만료되었습니다. 5회 실패하면 다시 요청해 주세요.': [
     'The code is incorrect or has expired. After 5 failed tries, request a new one.',

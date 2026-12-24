@@ -174,6 +174,7 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
           onVerify={(credential, preparedNonce) => void submit({ credential, preparedNonce })} />
       )}
       <form onSubmit={verify} noValidate>
+        {!email && !googleClientId && methods?.emailAllowed && methods.mailAvailable && <p>{t.socialHint}</p>}
         {email && (
           <div>
             <p role="status">{sentAt ? t.sent : t.emailHint}</p>
