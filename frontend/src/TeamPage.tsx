@@ -832,7 +832,7 @@ function TeamCalendar({
           </div>
 
           <p className="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-            {tr('일정을 고치거나 지우려면 내 달력에서 그 일정을 열어 주세요.')}
+            {tr('내 일정을 고치거나 지우려면 내 달력에서 열어 주세요.')}
           </p>
         </>
       ) : (

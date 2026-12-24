@@ -734,8 +734,8 @@ export const TEXTS: Record<string, Translation> = {
   '{0} 이슬': ['{0} Dew', '{0} しずく'],
   '나만 보기': ['Only me', '自分だけ表示'],
   '비공개 일정': ['Private event', '非公開の予定'],
-  '일정을 고치거나 지우려면 내 달력에서 그 일정을 열어 주세요.': [
-    'To edit or delete an event, open it in My calendar.',
+  '내 일정을 고치거나 지우려면 내 달력에서 열어 주세요.': [
+    'To edit or delete your own event, open it in My calendar.',
     '予定を編集・削除するには、自分のカレンダーでその予定を開いてください。',
   ],
   '선택한 날짜': ['Selected date', '選択した日'],

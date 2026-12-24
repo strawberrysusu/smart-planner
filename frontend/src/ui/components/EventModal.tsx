@@ -130,15 +130,18 @@ function EventForm(props: EventModalProps) {
   const [droppedNight, setDroppedNight] = useState(false);
   const [fields, setFields] = useState(original);
   const { title, date, endDate, startTime, endTime, isAllDay, other, notes } = fields;
-  // 창을 연 뒤 팀 목록이 바뀌면 고른 공개 범위가 남은 팀으로 옮겨 간다. 처음 받은 목록을 쓰고, 그사이 빠진 팀은 서버가 거절한다.
-  const [joined, setJoined] = useState({ teams: props.teams, currentTeamId: props.currentTeamId });
-  if (!joined.teams && props.teams) setJoined({ teams: props.teams, currentTeamId: props.currentTeamId });
-  const teams = joined.teams ?? [];
+  // 창을 연 뒤 팀에서 빠지면 고른 공개 범위가 남은 팀으로 옮겨 간다. 지금 보는 팀이 든 목록을 받으면 그대로 쓰고, 빠진 팀은 서버가 거절한다.
+  // 팀에 막 들어온 직후에는 새 팀이 든 목록이 창보다 늦게 온다.
+  const latest = { teams: props.teams, currentTeamId: props.currentTeamId };
+  const complete = props.teams && (!props.currentTeamId || props.teams.some(team => team.id === props.currentTeamId));
+  const [joined, setJoined] = useState(complete ? latest : null);
+  if (!joined && complete) setJoined(latest);
+  const { teams = [], currentTeamId } = joined ?? latest;
   const manyTeams = teams.length > 1;
   const inTeams = (ids: (number | undefined)[]) => teams.filter(team => ids.includes(team.id)).map(team => team.id);
   const firstTeams = inTeams(duplicateFrom ? []
     : initialEvent ? (initialEvent.privateToMe ? [] : initialEvent.teamIds ?? [])
-    : [joined.currentTeamId]);
+    : [currentTeamId]);
   const teamIds = fields.teamIds ? inTeams(fields.teamIds) : firstTeams;
   const privateToMe = manyTeams ? teamIds.length === 0 : fields.privateToMe;
   // 팀이 하나면 이미 보이던 일정의 팀은 서버가 그대로 두고, 새로 보여 줄 때만 그 팀을 적어 보낸다.

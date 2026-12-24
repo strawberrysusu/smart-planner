@@ -511,6 +511,35 @@ test('내 달력을 보는 사이 새로 들어온 팀원의 일정도 팀 달�
   assert.equal(sent('/api/teams/me').length, 1)
 })
 
+test('팀에 막 들어온 뒤 내 일정 추가를 누르면 팀 목록이 늦게 와도 새 팀에 보여 준다', async () => {
+  await openPlanner([1])
+  // 창 코드를 미리 받아 두어 팀 목록보다 창이 먼저 열리게 한다.
+  await openNewEvent()
+  await click(find('[role="dialog"] button[aria-label="닫기"]'))
+  await settle(5)
+  await click(find('#planner-sidebar nav[aria-label="더 보기"] button', '팀'))
+  await until(() => badge(), '팀 화면')
+  await click(badge())
+  await click(find('[role="menuitem"]', '초대 코드로 들어가기'))
+  await type(find('form input'), 'CODE03')
+  intercept = call => {
+    if (call.path !== '/api/teams/join') return undefined
+    mine = [1, 3]
+    return Response.json(myTeam(3))
+  }
+  await click(find('form button[type="submit"]'))
+  assert.match(badge().textContent, /독서모임/)
+  const slow = deferredResponse()
+  intercept = call => call.path === '/api/teams/me' ? slow.promise.then(response => response.clone()) : undefined
+  await click(find('button', '내 일정 추가'))
+  await until(() => all('[role="dialog"] button[type="submit"]').length, '새 일정 창')
+  slow.resolve(Response.json(myTeam(3)))
+  await settle(5)
+  await type(find('[role="dialog"] input[type="text"]'), '첫 모임')
+  await click(find('[role="dialog"] button[type="submit"]'))
+  assert.deepEqual(sent('/api/schedules/range', 'POST')[0].body.teamIds, [3])
+})
+
 test('설정을 닫을 때 팀이 그대로면 팀 달력을 한 번만 다시 읽고, 읽는 동안 보던 일정을 비우지 않는다', async () => {
   await openPlanner([1, 2], [{ id: 1, title: '친구 약속', teamIds: [1] }])
   await click(find('#planner-sidebar nav[aria-label="더 보기"] button:last-child'))

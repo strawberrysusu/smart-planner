@@ -158,7 +158,7 @@ test('팀 관리를 열어 두면 30초마다 조용히 다시 읽고, 고른 �
     root = createRoot(doc.body.appendChild(doc.createElement('div')))
     await act(async () => root.render(createElement(TeamPage, { meId: 1, onAddEvent() {} })))
     await click(find('aside button', '주간 회의'))
-    assert.ok(panel().includes('일정을 고치거나 지우려면 내 달력에서 그 일정을 열어 주세요.'))
+    assert.ok(panel().includes('내 일정을 고치거나 지우려면 내 달력에서 열어 주세요.'))
 
     const detail = find('aside h3', '주간 회의')
     await act(tick)
