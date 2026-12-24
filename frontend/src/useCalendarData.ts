@@ -303,7 +303,7 @@ export function useCalendarData({
   const refreshTeam = () => setRefreshKey((n) => n + 1)
 
   return {
-    personalMonth, setPersonal, sharedMonth, team, teams, selectTeam, switching, personal, teamMonth, edges,
+    personalMonth, setPersonal, sharedMonth, team, teams, setTeams, selectTeam, switching, personal, teamMonth, edges,
     loadError, setLoadError, reload, refreshTeam, reloadKey, teamReloadKey,
   }
 }

@@ -39,6 +39,7 @@ type Props = {
   sidebarOptions: SidebarOptionsData
   onClose: () => void
   onTeamAddEvent: (date: string) => void
+  onTeams: (teams: TeamBrief[]) => void
   onBackground?: () => void
   onSettingsSectionChange: (section: 'menu' | 'account' | 'interview') => void
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
@@ -59,7 +60,7 @@ type Props = {
 
 export function PlannerFeaturePanels({
   health, featurePanel, panel, me, teams, showHolidays, dailyCapacity, isMobile, sidebarOptions,
-  onClose, onTeamAddEvent, onBackground, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
+  onClose, onTeamAddEvent, onTeams, onBackground, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
   onOpenFeature, onOpenCalendar, onSpoonsChange, spoons, recovery, recommendInitialTab,
 }: Props) {
   if (featurePanel === 'recommend') {
@@ -89,6 +90,7 @@ export function PlannerFeaturePanels({
                 dailyCapacity={dailyCapacity}
                 onBack={onClose}
                 onAddEvent={onTeamAddEvent}
+                onTeams={onTeams}
               />
             )}
             {featurePanel === 'goals' && <GoalsPage onBack={onClose} teams={teams} />}
