@@ -48,12 +48,12 @@ test('삭제 직후 실행취소는 가장 최근 삭제만 처리하고 바뀐 
 })
 
 
-test('삭제 알림은 요약과 분리된 전용 행에서 날짜와 제목을 텍스트로 알린다', () => {
+test('삭제 알림은 요약과 분리된 전용 자리에서 제목을 텍스트로 알린다', () => {
   const slot = doc.createElement('div')
   slot.id = 'planner-undo-slot'
   doc.body.append(slot)
-  offerTrashUndo(12, 2, () => {}, { date: '2027-01-01', title: '<새해>' })
-  assert.equal(slot.querySelector('[role=status]')?.textContent, '2027-01-01 · <새해> 삭제')
+  offerTrashUndo(12, 2, () => {}, { title: '<새해>' })
+  assert.equal(slot.querySelector('[role=status]')?.textContent, '<새해> 삭제됨')
   slot.querySelector<HTMLButtonElement>('button:last-child')!.click()
   assert.equal(slot.childElementCount, 0)
   slot.remove()

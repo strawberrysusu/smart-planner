@@ -883,6 +883,8 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
                   </>
                 )}
               </div>
+              {/* 삭제 알림 자리. 달력 밖의 빈칸이라 알림이 떠도 달력이 밀리거나 가려지지 않는다. */}
+              {!isMobile && <div id="planner-undo-slot" className="planner-undo-row relative z-20 self-stretch flex-1 min-w-0 flex items-center justify-center" />}
               <div className="flex items-center gap-1 shrink-0">
                 {!isMobile && teamCalendarToggles}
                 {!isMobile && teamCalendar && (
@@ -1005,7 +1007,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
             </ErrorBoundary>
           )}
 
-          <div id="planner-undo-slot" className="shrink-0" />
+          {isMobile && <div id="planner-undo-slot" className="shrink-0" />}
           <button
             type="button"
             onClick={() => activeSection === 'tasks' ? openCreateTaskModal() : openCreateModal(selectedDate, 10)}

@@ -11,6 +11,7 @@ export type UndoToastOptions = {
   ariaLabel?: string
   undoLabel?: string
   dismissLabel?: string
+  slotId?: string // 알림을 넣을 자리. 없으면 화면 아래에 띄운다.
 }
 
 let dismissPrevious: (() => void) | undefined
@@ -28,11 +29,13 @@ export function offerUndoToast(options: UndoToastOptions) {
   undo.textContent = options.undoLabel ?? tr('실행취소')
   const close = document.createElement('button')
   close.type = 'button'
-  close.textContent = options.dismissLabel ?? tr('닫기')
+  close.setAttribute('aria-label', options.dismissLabel ?? tr('닫기'))
+  close.textContent = '✕'
   bar.append(message, undo, close)
-  const slot = document.getElementById('planner-undo-slot') ?? document.body
+  const slot = (options.slotId && document.getElementById(options.slotId)) || document.body
   slot.append(bar)
   message.textContent = options.message
+  message.title = options.message
   let timer: number | undefined
 
   function dismiss() {
