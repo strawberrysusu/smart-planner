@@ -68,7 +68,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 - 깃허브에는 서버에 들어올 열쇠가 없습니다. 서버가 깃허브에서 받아 오기만 합니다. 저장소에 글을 쓸 수 있는 사람도 서버에는 들어올 수 없습니다.
 - 자동으로 바뀌는 것은 jar 하나뿐입니다. `deploy/` 의 파일(스크립트, `compose.yml`, nginx 설정)과 비밀값 파일은 서버 관리자가 손으로만 바꿉니다(아래 "deploy 파일을 고쳤을 때").
 - 받은 jar 는 `build-info.json` 의 지문과 같아야 쓰고, 바꾸기 전에 DB 를 백업합니다. 백업이 안 되면 바꾸지 않습니다.
-- 되돌릴 때 DB 는 되돌리지 않습니다. 그래서 새 열은 비워 둘 수 있게(NULL 허용) 만들고, 열 이름을 바꾸거나 지우지 않습니다(README "main에 올리면 사이트에 반영돼요").
+- 되돌릴 때 DB 는 되돌리지 않습니다. 그래서 새 열은 비워 둘 수 있게(NULL 허용) 만들고, 쓰던 열은 한 번에 이름을 바꾸거나 지우지 않습니다(README "DB의 표를 바꿀 때").
 - 한 빌드를 끝까지 처리하면(올림·되돌림·포기) 그 빌드는 다시 시도하지 않습니다. 내려받기처럼 잠깐 생긴 문제면 1분 간격으로 다섯 번까지 다시 해 봅니다.
 - 빌드는 깃허브의 실행 번호로 구분합니다. 실행 번호가 지금 올라가 있는 것보다 작거나 같은 빌드(예전 실행을 다시 돌린 것)는 올리지 않고, 같은 커밋이라도 Run workflow 로 새로 돌려서 번호가 커지면 다시 올립니다.
 - **DB 새로 만들기**: Run workflow 에서 "DB 새로 만들기"를 체크한 실행만 `build-info.json` 에 `"resetDb": true` 가 들어갑니다. 서버는 앱을 멈추고, 백업하고, `smart_planner` DB 를 지웠다 다시 만든 뒤 새 버전을 켭니다(새 코드대로 표를 처음부터 만들고 기본 내용을 다시 넣음). 앱을 멈추지 못하거나, DB 에 물어보지 못하거나, 백업하지 못하면 지우지 않습니다. DB 에 표는 있는데 users 표만 없을 때(되돌리다 만 것처럼 반쯤 된 DB)도 "비었다"로 치지 않고 지우지 않습니다. 새 버전이 켜지지 않으면 이전 jar 로 되돌리고 DB 도 방금 한 백업으로 되돌립니다. 같은 실행 번호로는 한 번만 지웁니다(`state/last-reset-run`). 팀원이 쓰는 순서는 README "DB 새로 만들기"에 있습니다.
@@ -88,7 +88,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 지금 `live` 의 빌드를 다시 받아 올리기 (손으로 되돌린 뒤 등) | 서버에서 `rm ~/smart-planner/state/last-handled ~/smart-planner/state/deployed-run` (1분 안에 백업하고 다시 올림. DB 새로 만들기는 다시 하지 않음) |
 | 멈춤(hold)인지 보기 / 풀기 | 서버에서 `cat ~/smart-planner/state/hold` (파일이 있으면 멈춤). 풀기: `cd ~/smart-planner && bash restore-db.sh <auto-deploy.log 끝에 적힌 백업 파일>`. DB 가 멀쩡한 것을 직접 확인했으면 `rm state/hold` 후 `sudo docker compose start smart-planner` |
 | 같은 main 을 새로 빌드해서 올리기 | 깃허브 Actions → `테스트·빌드·사이트 반영` → Run workflow (branch: main). 실행 번호가 커져서 서버가 새로 받아 올립니다 |
-| DB 새로 만들기 (표의 구조를 바꾼 뒤) | 같은 Run workflow 화면에서 "DB 새로 만들기"를 체크하고 실행. 팀원 누구나 할 수 있음 (README "DB 새로 만들기") |
+| DB 새로 만들기 (모든 데이터를 지우기로 정했을 때만) | 같은 Run workflow 화면에서 "DB 새로 만들기"를 체크하고 실행 (README "DB 새로 만들기"). 표의 구조를 바꿨을 때는 쓰지 않음. 구조 변경은 `db/migration` 의 SQL 파일이 배포할 때 적용함 |
 
 ## deploy 파일을 고쳤을 때
 
@@ -197,9 +197,9 @@ grep -c '^MYSQL_ROOT_PASSWORD=[0-9a-f]\{48\}$' mysql.env
 ls -l planner.env mysql.env
 ```
 
-`1`, `1`, 그리고 두 파일 모두 `-rw-------` 가 나오면 됩니다. 메일 알림을 켤 때만 `nano planner.env` 로 아래쪽 메일 줄을 채웁니다(처음에는 꺼 둔 채로 시작). `planner.env` 를 고친 뒤에는 `cd ~/smart-planner && sudo docker compose up -d --no-deps --force-recreate smart-planner` 로 앱 상자를 새로 만들어야 새 값이 들어갑니다(`restart` 는 예전 값을 그대로 씁니다).
+`1`, `1`, 그리고 두 파일 모두 `-rw-------` 가 나오면 됩니다. 가입 인증번호를 보내려면 `nano planner.env` 로 아래쪽 메일 줄(`SPRING_MAIL_…`)을 채웁니다. 비워 두면 이메일·카카오·네이버로 새로 가입할 수 없습니다. 일정 알림 메일은 `PLANNER_MAIL_ENABLED=true` 일 때만 갑니다(처음에는 꺼 둔 채로 시작). `planner.env` 를 고친 뒤에는 `cd ~/smart-planner && sudo docker compose up -d --no-deps --force-recreate smart-planner` 로 앱 상자를 새로 만들어야 새 값이 들어갑니다(`restart` 는 예전 값을 그대로 씁니다).
 
-메일을 켜기 전에 알아 둘 것: 가입할 때 이메일이 정말 그 사람 것인지 확인하지 않습니다. 누가 남의 주소로 가입하고 설정에서 이메일 알림을 켜면, 그 주소로 일정 제목과 시간이 갑니다. 그래서 메일 보내기(`PLANNER_MAIL_ENABLED=true`)는 팀이 직접 관리하는 주소로 가입한 계정만 쓰는 동안(발표·시연)만 켜고, 처음 보는 사람이 가입할 수 있게 공개할 때는 끄거나 이메일 확인 기능을 먼저 만듭니다.
+일정 알림 메일을 켜기 전에 알아 둘 것: 지금은 메일로 받은 인증번호를 입력해야 가입이 끝납니다(2026-12-16 추가). 그 전에 만든 계정은 주소를 확인하지 않았으므로, 알림을 켜면 다른 사람 주소로 일정 제목과 시간이 갈 수 있습니다.
 
 ### 3단계. DB 켜고 계정 만들기
 

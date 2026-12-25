@@ -126,6 +126,7 @@ export const TEXTS: Record<string, Translation> = {
   '확인 중...': ['Checking...', '確認中...'],
   '가입이 완료되었습니다. 로그인해 주세요.': ['Your account has been created. Please sign in.', '登録が完了しました。ログインしてください。'],
   '닫기': ['Close', '閉じる'],
+  '뒤로': ['Back', '戻る'],
   '일정 도움말 닫기': ['Close event help', '予定のヘルプを閉じる'],
   '서버에 연결할 수 없습니다. 서버가 켜져 있는지 확인한 뒤 다시 시도해 주세요.': [
     'Can\'t connect to the server. Check that it is running, then try again.',
@@ -653,6 +654,10 @@ export const TEXTS: Record<string, Translation> = {
   '닉네임 (1~20자)': ['Nickname (1–20 characters)', 'ニックネーム（1～20文字）'],
   '닉네임 저장': ['Save nickname', 'ニックネームを保存'],
   '새 비밀번호와 확인이 서로 달라요.': ['The new password and confirmation don\'t match.', '新しいパスワードと確認用が一致しません。'],
+  '비밀번호를 바꾸면 로그아웃되어 저장하지 않은 메모가 사라질 수 있어요. 계속할까요?': [
+    'Changing your password may sign you out and discard unsaved notes. Continue?',
+    'パスワードを変更するとログアウトされ、保存していないメモが失われる場合があります。続けますか？',
+  ],
   '비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.': [
     'Password changed. Use the new one the next time you sign in.',
     'パスワードを変更しました。次回のログインから新しいパスワードを使ってください。',
@@ -695,9 +700,9 @@ export const TEXTS: Record<string, Translation> = {
   '이메일 알림을 껐어요.': ['Email notifications are off.', 'メール通知をオフにしました。'],
   '이메일 알림': ['Email notifications', 'メール通知'],
   '일정 알림을 이메일({0})로도 받기': ['Also get event reminders by email ({0})', '予定の通知をメール（{0}）でも受け取る'],
-  '켜면 가입한 이메일로 일정 제목과 시간이 가요. 이메일 주소가 정말 내 것인지는 확인하지 않으니, 주소가 맞는지 먼저 확인해 주세요.': [
-    'When on, event titles and times are sent to your sign-up email. We don\'t verify that the address is yours, so please check it first.',
-    'オンにすると、登録したメールアドレスに予定のタイトルと時間が届きます。本人のアドレスかどうかは確認しないため、先に正しいか確認してください。',
+  '켜면 가입한 이메일로 일정 제목과 시간이 가요.': [
+    'When on, event titles and times are sent to your sign-up email.',
+    'オンにすると、登録したメールアドレスに予定のタイトルと時間が届きます。',
   ],
   '지금은 서버에서 메일을 보내지 않아요. 켜 두면 서버에서 메일 보내기를 시작한 뒤부터 받아요. 종 모양 버튼의 알림은 그대로 와요.': [
     'The server isn\'t sending email right now. If you turn this on, you\'ll get emails once it starts. Notifications from the bell button still work.',
@@ -999,9 +1004,9 @@ export const TEXTS: Record<string, Translation> = {
     'Choose between 2 and 100 occurrences including the original.',
     '元の予定を含めて2～100回で選んでください。',
   ],
-  '365일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.': [
-    'Not enough occurrences fit within 365 days. Adjust the interval or count.',
-    '365日以内に指定した回数を収められません。間隔か回数を調整してください。',
+  '{0}일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.': [
+    'Not enough occurrences fit within {0} days. Adjust the interval or count.',
+    '{0}日以内に指定した回数を収められません。間隔か回数を調整してください。',
   ],
   '첫 일정 포함 총 {0}회': ['{0} {0|occurrence|occurrences} including the first', '最初の予定を含めて合計{0}回'],
   '반복할 내 일정이나 변경할 회차를 먼저 선택하세요.': ['First choose one of your events to repeat, or an occurrence to change.', '先に、繰り返す自分の予定か、変更する回を選んでください。'],
@@ -1018,9 +1023,9 @@ export const TEXTS: Record<string, Translation> = {
   '주기': ['Frequency', '周期'],
   '반복 종료일': ['Repeat until', '繰り返しの終了日'],
   '반복할 요일': ['Days to repeat', '繰り返す曜日'],
-  '원본 포함 최대 100회, 366일 이내입니다. 원본은 그대로 두며 매월 해당 날짜가 없는 달은 건너뜁니다.': [
-    'Up to 100 occurrences within 366 days, including the original. The original is kept, and months without that date are skipped.',
-    '元の予定を含めて最大100回、366日以内です。元の予定はそのまま残り、毎月の場合、該当日がない月はスキップします。',
+  '원본 포함 최대 100회, 시작일 다음 날부터 {0}일 이내입니다. 원본은 그대로 두며 매월 해당 날짜가 없는 달은 건너뜁니다.': [
+    'Up to 100 occurrences including the original, within {0} days after the start date. The original is kept, and months without that date are skipped.',
+    '元の予定を含めて最大100回、開始日の翌日から{0}日以内です。元の予定はそのまま残り、毎月の場合、該当日がない月はスキップします。',
   ],
   '기간·기본 알림·추가 알림·부재중 표시·공개 범위·상세 정보와 색상을 복사합니다. 참석자 초대는 각 회차에서 따로 설정하세요.': [
     'Duration, default and additional reminders, away status, visibility, details, and color are copied. Set invitations for each occurrence separately.',
@@ -1087,6 +1092,10 @@ export const TEXTS: Record<string, Translation> = {
   '충돌 경고에는 제목이나 사유가 나오지 않아요. 기존 팀 캘린더의 공개 설정은 바뀌지 않아요.': [
     'Conflict warnings don\'t show titles or reasons. The team calendar\'s visibility settings don\'t change.',
     '重複の警告にタイトルや理由は表示されません。既存のチームカレンダーの公開設定は変わりません。',
+  ],
+  '나만 보기 일정은 부재중으로 표시해도 팀원의 빈 시간 찾기와 충돌 확인에 반영되지 않아요.': [
+    'Events only you can see aren\'t counted in teammates\' free-time search or conflict checks, even when marked as away.',
+    '自分だけに表示する予定は、不在に設定してもメンバーの空き時間検索や重複の確認には反映されません。',
   ],
   '보낸 초대': ['Sent invitations', '送った招待'],
   '팀원과 시간 맞추기': ['Find a time with teammates', 'メンバーと時間を合わせる'],
@@ -1632,9 +1641,9 @@ export const TEXTS: Record<string, Translation> = {
   '{0}개 활성': ['{0} active', '{0}件 有効'],
   '일정 구분': ['Event groups', '予定の区分'],
   '{0}개': ['{0} {0|event|events}', '{0}件'],
-  '내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 각자의 라벨 색으로 보여요.': [
-    'Your events are marked \'Me\'. Teammates\' events use their own label colors.',
-    '自分の予定は「私」の印で区別されます。メンバーの予定はそれぞれのラベルの色で表示されます。',
+  '내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 일정마다 고른 색으로 보여요.': [
+    'Your events are marked \'Me\'. Teammates\' events use the color chosen for each event.',
+    '自分の予定は「私」の印で区別されます。メンバーの予定は、予定ごとに選んだ色で表示されます。',
   ],
   '팀원 필터': ['Team member filter', 'メンバーの絞り込み'],
   '멤버 필터': ['Member filter', 'メンバーの絞り込み'],
@@ -1816,9 +1825,9 @@ export const TEXTS: Record<string, Translation> = {
   '일정 제목을 확인해 주세요.': ['Check the event title.', '予定のタイトルを確認してください。'],
   '장소를 확인하거나 장소 포함을 해제해 주세요.': ['Check the place, or turn off including it.', '場所を確認するか、場所を含める設定を外してください。'],
   '일정의 날짜와 시각을 확인해 주세요.': ['Check the event date and time.', '予定の日付と時刻を確認してください。'],
-  '반복 종료일은 시작일 다음 날부터 365일 이내로 선택해 주세요.': [
-    'Choose a repeat end date within 365 days from the day after the start.',
-    '繰り返しの終了日は、開始日の翌日から365日以内で選択してください。',
+  '반복 종료일은 시작일 다음 날부터 {0}일 이내로 선택해 주세요.': [
+    'Choose a repeat end date within {0} days after the start date.',
+    '繰り返しの終了日は、開始日の翌日から{0}日以内で選択してください。',
   ],
   '최대 100회까지 등록할 수 있어요. 반복 종료일을 앞당겨 주세요.': [
     'You can add up to 100 times. Choose an earlier end date.',

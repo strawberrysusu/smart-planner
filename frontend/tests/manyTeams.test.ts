@@ -16,6 +16,7 @@ const vite = await createServer({ configFile: false, server: { middlewareMode: t
 const { default: PlannerApp } = await vite.ssrLoadModule('/src/PlannerApp.tsx')
 const { default: TeamPage } = await vite.ssrLoadModule('/src/TeamPage.tsx')
 const { default: GoalsPage } = await vite.ssrLoadModule('/src/GoalsPage.tsx')
+const { setCurrentUserId } = await vite.ssrLoadModule('/src/api.ts')
 const { TeamToolsPanel } = await vite.ssrLoadModule('/src/review/TeamToolsPanel.tsx')
 
 type Call = { method: string; path: string; query: URLSearchParams; body: Record<string, unknown> }
@@ -370,6 +371,26 @@ test('이미 들어간 팀의 초대 코드를 넣으면 보던 팀을 두고 �
   assert.match(find('[role="alert"]').textContent, /이미 들어가 있는 팀이에요/)
   await click(find('button', '돌아가기'))
   assert.match(badge().textContent, /현동이와 아이들/)
+})
+
+test('팀이 없다는 안내 창은 Escape로도 닫혀 내 달력으로 돌아간다', async () => {
+  await openPlanner([])
+  find('[role="dialog"]', '아직 팀이 없어요')
+  await act(async () => { win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' })) })
+  await settle(20)
+  assert.equal(all('[role="dialog"]', '아직 팀이 없어요').length, 0)
+  assert.equal(find('button[aria-pressed]', '내 달력').getAttribute('aria-pressed'), 'true')
+})
+
+test('나가기 확인 창이 떠 있는 동안 계정이 바뀌면 새 계정을 팀에서 빼지 않는다', async () => {
+  await openTeamPage([1, 2])
+  await click(find('[data-team-info-toggle]'))
+  await click(find('button', '팀에서 나가기'))
+  const dialog = find('dialog, [role="alertdialog"], [role="dialog"]', '나갈까요')
+  setCurrentUserId(101)
+  await click([...dialog.querySelectorAll('button')].find(el => el.textContent.includes('나가기')) as unknown as HTMLElement)
+  setCurrentUserId(null)
+  assert.equal(sent('/api/teams/leave', 'POST').length, 0)
 })
 
 test('한 팀에서 나가면 남은 팀이 그대로 열린다', async () => {

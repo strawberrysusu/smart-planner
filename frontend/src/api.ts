@@ -25,6 +25,7 @@ export type ApiResult<T> = {
   ok: boolean
   status: number
   data: T | null
+  sessionEnded?: boolean
   challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
   recovery?: RecoveryChallenge
   enrollment?: SocialEnrollment
@@ -36,7 +37,7 @@ export type ApiResult<T> = {
 }
 
 export const ACCOUNT_CHANGED = 'ACCOUNT_CHANGED'
-export type LogoutScope = 'all' | 'delete' | `unlink-${SocialProvider}`
+export type LogoutScope = 'all' | 'delete' | 'password' | `unlink-${SocialProvider}`
 export type Logout = (scope?: LogoutScope) => void | Promise<void>
 
 export const SCHEDULE_CHANGED = 'SCHEDULE_CHANGED'
@@ -380,7 +381,9 @@ async function send<T>(
     if (!readable) {
       return invalidResponse<T>(response.status)
     }
-    return { ok: true, status: response.status, data: data as T, message: '', code: '' }
+    const result: ApiResult<T> = { ok: true, status: response.status, data: data as T, message: '', code: '' }
+    if (path === '/api/settings/password') result.sessionEnded = response.headers.get('X-Planner-Session-Ended') === 'true'
+    return result
   }
 
   const code = pickCode(data)

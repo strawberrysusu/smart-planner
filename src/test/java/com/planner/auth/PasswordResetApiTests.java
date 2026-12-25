@@ -127,6 +127,23 @@ class PasswordResetApiTests {
     }
 
     @Test
+    void onlyASuccessfulResetClearsEarlierWrongLogins() throws Exception {
+        String email = "wrong-then-reset@example.com";
+        auth.createUser(email, PASSWORD, "테스트");
+        for (int attempt = 0; attempt < 5; attempt++) login(email, "wrong-password").andExpect(status().isUnauthorized());
+        request(email);
+        String code = code();
+        confirm(email, "000000".equals(code) ? "111111" : "000000", NEW).andExpect(status().isBadRequest());
+        login(email, PASSWORD).andExpect(status().isTooManyRequests());
+        confirm(email, code, NEW).andExpect(status().isOk());
+        login(email, NEW).andExpect(status().isOk());
+    }
+
+    private ResultActions login(String email, String password) throws Exception {
+        return submit("/api/auth/login", "{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}");
+    }
+
+    @Test
     void resetOnlyOnceAndRevokeSessionAndPersistentCookie() throws Exception {
         String email = "session@example.com";
         auth.createUser(email, PASSWORD, "테스트");

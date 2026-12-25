@@ -551,14 +551,14 @@ export function SidebarOptions({
                 <span className="w-2.5 h-2.5 rounded-sm bg-holiday-red shrink-0" />
               </SwitchRow>
               {/* 목록을 접어도 달력의 일정 필터는 바뀌지 않는다. */}
-              <SwitchRow checked={showCalendarList} label={tr('라벨 보기')} onToggle={onToggleCalendarList}>
+              {categories.length > 0 && <SwitchRow checked={showCalendarList} label={tr('라벨 보기')} onToggle={onToggleCalendarList}>
                 <span className="grid w-2.5 h-2.5 grid-cols-2 gap-px shrink-0">
                   {categories.slice(0, 4).map((cal) => <span key={cal.id} className={cal.swatchClass} />)}
                 </span>
-              </SwitchRow>
+              </SwitchRow>}
             </div>
 
-            {showCalendarList && <section
+            {showCalendarList && categories.length > 0 && <section
               aria-label={calendarScope === 'team' ? tr('팀 라벨') : tr('내 캘린더')}
               className="pt-gutter-sm border-t border-light-outline-variant dark:border-dark-outline-variant flex flex-col gap-1.5 shrink-0"
             >
@@ -666,7 +666,7 @@ export function SidebarOptions({
                 </button>
 
                 <p className="px-3 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                  {tr('내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 각자의 라벨 색으로 보여요.')}
+                  {tr('내 일정은 ‘나’ 표시로 구분돼요. 팀원 일정은 일정마다 고른 색으로 보여요.')}
                 </p>
               </section>
             )}

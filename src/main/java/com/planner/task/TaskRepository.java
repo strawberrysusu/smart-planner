@@ -30,6 +30,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     void deleteByUserIdAndListKey(Long userId, String listKey);
 
     @Query("select t from Task t join User u on u.id = t.userId where coalesce(u.timezone, 'Asia/Seoul') = :zone"
+            + " and u.deletionRequestedAt is null"
             + " and t.completed = false and t.dueDate is not null and t.archivedAt is null"
             + " and t.dueDate between :from and :to"
             + " and (t.remindedTone is null or t.remindedTone <> "

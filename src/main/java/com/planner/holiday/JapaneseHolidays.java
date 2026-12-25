@@ -41,7 +41,7 @@ final class JapaneseHolidays {
         }
 
         addCitizenHolidays(year, out);
-        addSubstituteHolidays(out);
+        addSubstituteHolidays(year, out);
         addCitizenHolidays(year, out);
     }
 
@@ -71,10 +71,11 @@ final class JapaneseHolidays {
         }
     }
 
-    private static void addSubstituteHolidays(Map<LocalDate, String> out) {
+    // out에는 옆 해의 공휴일도 들어 있다. 그 해 것만 보지 않으면 이미 넣은 대체휴일 뒤에 하루씩 더 붙는다.
+    private static void addSubstituteHolidays(int year, Map<LocalDate, String> out) {
         List<LocalDate> sundayHolidays = new ArrayList<>();
         for (LocalDate date : out.keySet()) {
-            if (date.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            if (date.getYear() == year && date.getDayOfWeek() == DayOfWeek.SUNDAY) {
                 sundayHolidays.add(date);
             }
         }

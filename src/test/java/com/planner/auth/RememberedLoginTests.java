@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -305,7 +306,8 @@ class RememberedLoginTests {
         mvc.perform(put("/api/settings/password").session(homeSession).cookie(homeCookie).headers(settingsHeaders(mvc, homeSession)).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"plan-test-88\"}"))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isNoContent())
+                .andExpect(header().string("X-Planner-Session-Ended", "true"));
         denied(homeCookie);
         denied(otherDevice);
         mvc.perform(get(ME).session(session(other)).cookie(otherDevice)).andExpect(status().isUnauthorized());

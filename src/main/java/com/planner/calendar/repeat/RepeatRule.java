@@ -43,17 +43,20 @@ final class RepeatRule {
             throw bad("매월 반복할 때만 날짜를 선택해 주세요.");
         }
         boolean byCount = count != null;
+        // 윤일이 끼면 다음 해 같은 날짜가 366일 뒤라서, 매년 반복만 그날까지 허용한다.
+        long span = frequency == Frequency.YEARLY
+                ? Math.max(MAX_DAYS - 1, ChronoUnit.DAYS.between(start, start.plusYears(1))) : MAX_DAYS - 1;
         LocalDate until;
         if (byCount) {
             if (count < 2 || count > MAX_COUNT) throw bad("원본을 포함해 2~100회 사이로 선택해 주세요.");
             until = null;
         } else {
             until = DateTexts.parseDate(end);
-            if (until == null || !until.isAfter(start) || ChronoUnit.DAYS.between(start, until) >= MAX_DAYS) {
-                throw bad("반복 종료일은 시작일 다음 날부터 시작일 포함 366일 안에서 선택해 주세요.");
+            if (until == null || !until.isAfter(start) || ChronoUnit.DAYS.between(start, until) > span) {
+                throw bad("반복 종료일은 시작일 다음 날부터 " + span + "일 이내로 선택해 주세요.");
             }
         }
-        long limitDays = byCount ? MAX_DAYS - 1 : ChronoUnit.DAYS.between(start, until);
+        long limitDays = byCount ? span : ChronoUnit.DAYS.between(start, until);
         LocalDate limit = start.plusDays(limitDays);
         var dates = new ArrayList<LocalDate>();
         dates.add(start);
@@ -66,7 +69,7 @@ final class RepeatRule {
             if (byCount && dates.size() == count) break;
         }
         if (byCount) {
-            if (dates.size() < count) throw bad("365일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.");
+            if (dates.size() < count) throw bad(span + "일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.");
             until = last;
         } else if (dates.size() < 2) {
             throw bad("기간 안에 추가할 회차가 없어요.");

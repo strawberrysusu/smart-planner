@@ -14,9 +14,11 @@ import jakarta.servlet.http.HttpServletRequest;
 public class PasswordResetController {
     private static final String DISABLED = "메일 발송이 설정되지 않아 비밀번호 재설정을 사용할 수 없습니다.";
     private final PasswordResetService resets;
+    private final LoginAttemptLimiter attempts;
 
-    public PasswordResetController(PasswordResetService resets) {
+    public PasswordResetController(PasswordResetService resets, LoginAttemptLimiter attempts) {
         this.resets = resets;
+        this.attempts = attempts;
     }
 
     record Config(boolean enabled, String message) {}
@@ -55,6 +57,7 @@ public class PasswordResetController {
                 || !resets.confirm(email, body.code(), body.newPassword())) {
             return response(400, "인증번호가 올바르지 않거나 만료되었습니다. 5회 실패하면 다시 요청해 주세요.");
         }
+        attempts.passwordReset(email);
         return response(200, "비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.");
     }
 

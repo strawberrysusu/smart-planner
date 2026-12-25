@@ -17,8 +17,8 @@ export type HolidayCalendarResponse = {
 export type CalendarDay = { isWeekend: boolean; isSaturday: boolean; holiday: string | null; isRed: boolean }
 
 let names: Record<string, string> = {}
-let loadedFromYear = Number.POSITIVE_INFINITY
-let loadedToYear = Number.NEGATIVE_INFINITY
+// 먼 해로 건너뛸 수 있어 구간이 아니라 받은 해를 하나씩 기억한다.
+let loadedYears = new Set<number>()
 let calendar: HolidayCalendarResponse | null = null
 let loadedCountry: string | null = null
 let loading: Promise<boolean> | null = null
@@ -51,7 +51,7 @@ function currentCountry() {
 }
 
 function covered(year: number) {
-  return currentCountry() && year >= loadedFromYear && year <= loadedToYear
+  return currentCountry() && loadedYears.has(year)
 }
 
 function isHolidayCalendar(value: HolidayCalendarResponse | null): value is HolidayCalendarResponse {
@@ -81,12 +81,10 @@ async function load(year: number): Promise<boolean> {
   const data = result.data
   if (calendar !== null && (calendar.country !== data.country || loadedCountry !== country)) {
     names = {}
-    loadedFromYear = Number.POSITIVE_INFINITY
-    loadedToYear = Number.NEGATIVE_INFINITY
+    loadedYears = new Set()
   }
   names = { ...names, ...data.holidays }
-  loadedFromYear = Math.min(loadedFromYear, data.fromYear)
-  loadedToYear = Math.max(loadedToYear, data.toYear)
+  for (let loaded = data.fromYear; loaded <= data.toYear; loaded++) loadedYears.add(loaded)
   calendar = data
   loadedCountry = country
   emit()
@@ -155,8 +153,7 @@ export function getHolidayInfo() {
 
 export function resetHolidayStoreForTest() {
   names = {}
-  loadedFromYear = Number.POSITIVE_INFINITY
-  loadedToYear = Number.NEGATIVE_INFINITY
+  loadedYears = new Set()
   calendar = null
   loading = null
   emit()

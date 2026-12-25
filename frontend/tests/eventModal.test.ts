@@ -71,6 +71,25 @@ test('새 일정의 종료 날짜는 같은 날로 따라가지만, 사용자가
   assert.deepEqual([saved[0].data.date, saved[0].data.endDate], dates())
 })
 
+test('윤일을 지나는 매년 반복은 기본·사용자 지정 모두 실제 종료일 상한과 같은 일수를 안내한다', async () => {
+  await render()
+  const select = async (selector: string, value: string) => act(async () => {
+    const control = doc.querySelector<HTMLSelectElement>(selector)!
+    control.value = value
+    control.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  const check = (max: string, days: string) => {
+    assert.equal(doc.querySelector<HTMLInputElement>('input[aria-describedby="repeat-until-hint"]')?.max, max)
+    assert.ok(doc.querySelector('#repeat-until-hint')?.textContent.includes(days))
+  }
+  await select('select[aria-label="반복"]', 'YEARLY')
+  check('2029-01-01', '366일')
+  await select('select[aria-label="반복"]', 'ADVANCED')
+  check('2028-12-31', '365일')
+  await select('fieldset fieldset select', 'YEARLY')
+  check('2029-01-01', '366일')
+})
+
 test('거꾸로 된 날짜는 저장할 수 없고 윤년 366일은 가능하지만 367일은 안 된다', async () => {
   await render(); await edit('date', 1, '2027-12-31'); await checkBlocked(/종료 날짜.*이후/)
   await edit('date', 1, '2029-01-01'); await checkBlocked(/366일/)

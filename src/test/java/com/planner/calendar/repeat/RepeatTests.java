@@ -105,7 +105,7 @@ class RepeatTests {
         assertThat(RepeatRule.plan(jan,RepeatRule.Frequency.WEEKLY,"2032-02-09",List.of(1,5)).dates()).containsExactly(jan,day("2032-02-02"),day("2032-02-06"),day("2032-02-09"));
         assertThat(RepeatRule.plan(jan,RepeatRule.Frequency.DAILY,jan.plusDays(99).toString(),null).dates()).hasSize(100);
         assertThatThrownBy(()->RepeatRule.plan(jan,RepeatRule.Frequency.DAILY,jan.plusDays(100).toString(),null)).hasMessageContaining("100");
-        assertThatThrownBy(()->RepeatRule.plan(jan,RepeatRule.Frequency.MONTHLY,jan.plusDays(366).toString(),null)).hasMessageContaining("366");
+        assertThatThrownBy(()->RepeatRule.plan(jan,RepeatRule.Frequency.MONTHLY,jan.plusDays(366).toString(),null)).hasMessageContaining("365일 이내");
         assertThatThrownBy(()->RepeatRule.plan(jan,RepeatRule.Frequency.WEEKLY,"2032-02-04",List.of(0))).isInstanceOf(CalendarRuleException.class);
     }
 
@@ -129,6 +129,19 @@ class RepeatTests {
         var march = day("2032-03-01");
         assertThat(RepeatRule.plan(march, RepeatRule.Frequency.YEARLY, "2033-03-01", List.of(), null, null, null, null)
                 .dates()).containsExactly(march, day("2033-03-01"));
+        // 2028년 2월 29일이 끼면 다음 해 같은 날짜가 366일 뒤다.
+        var beforeLeapDay = day("2027-05-05");
+        for (var plan : List.of(
+                RepeatRule.plan(beforeLeapDay, RepeatRule.Frequency.YEARLY, "2028-05-05", List.of()),
+                RepeatRule.plan(beforeLeapDay, RepeatRule.Frequency.YEARLY, null, List.of(), null, null, null, 2))) {
+            assertThat(plan.dates()).containsExactly(beforeLeapDay, day("2028-05-05"));
+        }
+        assertThatThrownBy(() -> RepeatRule.plan(beforeLeapDay, RepeatRule.Frequency.YEARLY, "2028-05-06", List.of()))
+                .hasMessageContaining("366일 이내");
+        assertThatThrownBy(() -> RepeatRule.plan(beforeLeapDay, RepeatRule.Frequency.YEARLY, null, List.of(),
+                null, null, null, 3)).hasMessageContaining("366일 안에");
+        assertThatThrownBy(() -> RepeatRule.plan(beforeLeapDay, RepeatRule.Frequency.MONTHLY, "2028-05-05", List.of()))
+                .hasMessageContaining("365일 이내");
         assertThat(RepeatRule.plan(day("2032-01-01"), RepeatRule.Frequency.DAILY, null, List.of(),
                 null, null, null, 5).dates())
                 .containsExactly(day("2032-01-01"), day("2032-01-02"), day("2032-01-03"), day("2032-01-04"), day("2032-01-05"));

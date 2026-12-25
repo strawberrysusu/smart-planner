@@ -79,6 +79,14 @@ export const SERVER: Record<string, Translation> = {
     '別のタブでアカウントが変わりました。画面を再読み込みします。',
   ],
   'Google 로그인이 설정되지 않았습니다.': ['Google sign-in is not set up.', 'Googleログインが設定されていません。'],
+  '이메일 도메인을 확인할 수 없습니다. 주소를 다시 확인해 주세요.': [
+    'We couldn\'t find that email domain. Check the address and try again.',
+    'メールアドレスのドメインを確認できません。アドレスをもう一度確認してください。',
+  ],
+  '탈퇴를 신청한 계정이에요. 비밀번호나 이메일 인증번호로 로그인해 주세요.': [
+    'Deletion was requested for this account. Sign in with your password or an email code.',
+    '退会を申請したアカウントです。パスワードまたはメールの認証番号でログインしてください。',
+  ],
   '연결 상태가 바뀌었어요. 설정을 다시 열어 주세요.': ['Your sign-in methods changed. Reopen settings.', '連携状態が変わりました。設定を開き直してください。'],
   '펜타스크 비밀번호로 본인 확인을 해 주세요.': ['Verify your identity with your pentask password.', 'pentaskのパスワードで本人確認をしてください。'],
   'Google 인증 시도가 너무 많습니다.': ['Too many Google verification attempts.', 'Google認証の試行回数が多すぎます。'],
@@ -254,9 +262,9 @@ export const SERVER: Record<string, Translation> = {
     'タイトルは、前後の空白や非表示の書式文字を含まない1～50文字にしてください。',
   ],
   '잘못된 날짜 또는 시각입니다.': ['Invalid date or time.', '不正な日付または時刻です。'],
-  '반복 종료일은 시작일 다음 날부터 시작일 포함 366일 안에서 선택해 주세요.': [
-    'Choose a repeat end date from the day after the start, within 366 days including the start date.',
-    '繰り返しの終了日は、開始日の翌日から、開始日を含む366日以内で選んでください。',
+  '반복 종료일은 시작일 다음 날부터 {0}일 이내로 선택해 주세요.': [
+    'Choose a repeat end date within {0} days after the start date.',
+    '繰り返しの終了日は、開始日の翌日から{0}日以内で選択してください。',
   ],
   '요일은 월요일(1)부터 일요일(7)까지 선택해 주세요.': ['Choose days from Monday (1) to Sunday (7).', '曜日は月曜日(1)から日曜日(7)までで選んでください。'],
   '매주 반복일 때만 요일을 한 개 이상 선택해 주세요.': ['Choose one or more days only for weekly repeats.', '毎週の繰り返しのときだけ、曜日を1つ以上選んでください。'],
@@ -265,7 +273,7 @@ export const SERVER: Record<string, Translation> = {
   '월 반복 날짜는 1~31일 사이로 선택해 주세요.': ['Choose a day of the month from 1 to 31.', '毎月の日付は1～31日で選んでください。'],
   '매월 반복할 때만 날짜를 선택해 주세요.': ['Choose a day of the month only for monthly repeats.', '毎月の繰り返しのときだけ日付を選んでください。'],
   '원본을 포함해 2~100회 사이로 선택해 주세요.': ['Choose between 2 and 100 occurrences including the original.', '元の予定を含めて2～100回で選んでください。'],
-  '365일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.': ['Not enough occurrences fit within 365 days. Adjust the interval or count.', '365日以内に指定した回数を収められません。間隔か回数を調整してください。'],
+  '{0}일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.': ['Not enough occurrences fit within {0} days. Adjust the interval or count.', '{0}日以内に指定した回数を収められません。間隔か回数を調整してください。'],
   '직접 날짜 선택에는 반복 간격을 사용할 수 없어요.': ['A repeat interval cannot be used with specific dates.', '日付の直接選択では繰り返し間隔を使えません。'],
   '직접 날짜 선택에는 반복 횟수를 사용할 수 없어요.': ['An occurrence count cannot be used with specific dates.', '日付の直接選択では繰り返し回数を使えません。'],
   '직접 선택한 날짜는 시작일 다음 날부터 365일 이내에서 한 개 이상 선택해 주세요.': ['Choose one or more dates from the day after the start, within 365 days.', '直接選択する日付は開始日の翌日から365日以内で1つ以上選んでください。'],

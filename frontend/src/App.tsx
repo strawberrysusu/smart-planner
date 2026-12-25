@@ -25,7 +25,7 @@ import { alertDialog } from './ui/confirmDialog'
 import './ui/confirmDialog.css'
 import './App.css'
 import './LoginLayout.css'
-import { tr } from './i18n'
+import { tr, trServer } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
 
 const ScheduleAccountHelp = lazy(() => import('./ui/components/ScheduleAccountHelp').then(m => ({ default: m.ScheduleAccountHelp })))
@@ -59,11 +59,17 @@ function App() {
 
 function changeSession(id: number | null) {
   setCurrentUserId(id)
+  clearPlannerEntry(null)
+}
+
+function clearPlannerEntry(keepOwner: number | null) {
   const state = window.history.state
-  if (!state?.planner) return
+  if (!state?.planner || (keepOwner !== null && state.planner.owner === keepOwner)) return
   const next = { ...state }
   delete next.planner
-  window.history.replaceState(next, '')
+  const url = new URL(window.location.href)
+  url.searchParams.delete('search')
+  window.history.replaceState(next, '', url.href)
 }
 
 function Session() {
@@ -94,6 +100,7 @@ function Session() {
         return
       }
       if (result.ok && result.data !== null) {
+        clearPlannerEntry(result.data.id)
         setCurrentUserId(result.data.id)
         setMe(result.data)
         setBanner(draftReminder(result.data.id))
@@ -187,7 +194,14 @@ function Session() {
     }
     document.addEventListener('visibilitychange', onVisible)
 
+    // 달력이 뒤로 간 주소를 읽기 전에 이전 회원의 검색어를 비운다.
+    function onHistoryChange() {
+      if (ready.current) clearPlannerEntry(getCurrentUserId())
+    }
+    window.addEventListener('popstate', onHistoryChange, true)
+
     return () => {
+      window.removeEventListener('popstate', onHistoryChange, true)
       setSessionExpiredHandler(null)
       setAccountChangedHandler(null)
       accountChannel?.close()
@@ -229,8 +243,8 @@ function Session() {
     setMe((prev) => (prev && prev.id === id ? { ...prev, ...fields } : prev))
   }
 
-  function finishLogout(notice: string) {
-    clearAllDrafts()
+  function finishLogout(notice: string, keepDrafts = false) {
+    if (!keepDrafts) clearAllDrafts()
     changeSession(null)
     setMe(null)
     setScreen('login')
@@ -240,6 +254,11 @@ function Session() {
   }
 
   async function logout(scope?: LogoutScope) {
+    if (scope === 'password') {
+      // 로그아웃을 고른 것이 아니므로 쓰던 면접 답은 다시 로그인한 뒤 이어 쓸 수 있게 둔다.
+      finishLogout(trServer('비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.'), true)
+      return
+    }
     if (scope === 'unlink-kakao' || scope === 'unlink-naver') {
       if (!me || getCurrentUserId() !== me.id) return
       const provider = scope === 'unlink-kakao' ? 'kakao' : 'naver'

@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       reset_db:
-        description: 'DB 새로 만들기 — 가입한 계정·일정이 모두 지워집니다. 표의 구조를 바꾼 뒤에만 체크하세요'
+        description: 'DB 새로 만들기 — 가입한 계정·일정이 모두 지워집니다. 모두 지우기로 팀이 정했을 때만 체크하세요'
         type: boolean
         default: false
 

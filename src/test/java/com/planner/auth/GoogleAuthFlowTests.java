@@ -237,6 +237,8 @@ class GoogleAuthFlowTests {
         var wrong = issue("login", null);
         String sameEmail = signed("restore-other-subject", email(label), wrong.nonce(), time.trusted);
         mvc.perform(submit(sameEmail, true).session(wrong.session())).andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("LOGIN_REQUIRED"))
+                .andExpect(jsonPath("$.message").value("탈퇴를 신청한 계정이에요. 비밀번호나 이메일 인증번호로 로그인해 주세요."))
                 .andExpect(jsonPath("$.recoveryTicket").doesNotExist());
         var login = issue("login", null);
         String credential = verified(label, login.nonce());

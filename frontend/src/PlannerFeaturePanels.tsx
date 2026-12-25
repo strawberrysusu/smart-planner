@@ -44,6 +44,7 @@ type Props = {
   onSettingsSectionChange: (section: 'menu' | 'account' | 'interview') => void
   onMeChange: (id: number, fields: Partial<Pick<User, 'nickname' | 'situation' | 'useType'>>) => void
   onLogout: Logout
+  beforePasswordChange: () => boolean
   vocaUrl: string
   onOpenFeature: (panel: 'kokedama' | 'shop' | 'showcase') => void // 이끼풀·상점·진열장 화면이 서로를 열 때
   onOpenCalendar: () => void // 이끼풀 머리말의 캘린더 단추와 세 화면의 돌아가기
@@ -60,7 +61,7 @@ type Props = {
 
 export function PlannerFeaturePanels({
   health, featurePanel, panel, me, teams, showHolidays, dailyCapacity, isMobile, sidebarOptions,
-  onClose, onTeamAddEvent, onTeams, onBackground, onSettingsSectionChange, onMeChange, onLogout, vocaUrl,
+  onClose, onTeamAddEvent, onTeams, onBackground, onSettingsSectionChange, onMeChange, onLogout, beforePasswordChange, vocaUrl,
   onOpenFeature, onOpenCalendar, onSpoonsChange, spoons, recovery, recommendInitialTab,
 }: Props) {
   if (featurePanel === 'recommend') {
@@ -107,6 +108,7 @@ export function PlannerFeaturePanels({
                 onMeChange={onMeChange}
                 onBack={onClose}
                 onLogout={onLogout}
+                beforePasswordChange={beforePasswordChange}
                 vocaUrl={vocaUrl}
               />
             )}

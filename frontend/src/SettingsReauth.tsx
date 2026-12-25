@@ -6,11 +6,11 @@ import { useSettingsPreferences } from './settingsPreferences'
 import { reauthError, reauthText } from './SettingsReauthText'
 import './SettingsReauth.css'
 
-type Props = { onSuccess: () => void; onCancel: () => void; expired?: boolean }
+type Props = { onSuccess: () => void; onCancel: () => void; expired?: boolean; passwordOnly?: boolean }
 type Methods = { emailAllowed: boolean; mailAvailable: boolean; googleClientId?: string }
 type Proof = { token: string; ttlMs: number }
 
-export default function SettingsReauth({ onSuccess, onCancel, expired = false }: Props) {
+export default function SettingsReauth({ onSuccess, onCancel, expired = false, passwordOnly = false }: Props) {
   const { preferences } = useSettingsPreferences()
   const t = reauthText[preferences.language]
   const id = useId()
@@ -27,7 +27,8 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
   const [error, setError] = useState('')
   const [sentAt, setSentAt] = useState(0)
   const [wait, setWait] = useState(0)
-  const googleClientId = methods?.googleClientId
+  const googleClientId = passwordOnly ? undefined : methods?.googleClientId
+  const emailAllowed = !passwordOnly && methods?.emailAllowed
 
   useLayoutEffect(() => {
     const el = dialog.current!
@@ -174,7 +175,8 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
           onVerify={(credential, preparedNonce) => void submit({ credential, preparedNonce })} />
       )}
       <form onSubmit={verify} noValidate>
-        {!email && !googleClientId && methods?.emailAllowed && methods.mailAvailable && <p>{t.socialHint}</p>}
+        {!email && !googleClientId && emailAllowed && methods?.mailAvailable && <p>{t.socialHint}</p>}
+        {(passwordOnly || methods?.emailAllowed === false) && <p>{t.passwordHint}</p>}
         {email && (
           <div>
             <p role="status">{sentAt ? t.sent : t.emailHint}</p>
@@ -213,7 +215,7 @@ export default function SettingsReauth({ onSuccess, onCancel, expired = false }:
             }}>{t.retry}</button>
           </div>
         )}
-        {methods?.emailAllowed && (methods.mailAvailable ? (
+        {emailAllowed && (methods?.mailAvailable ? (
           <button type="button" className="reauth-link" disabled={!!busy} onClick={() => {
             setEmail(!email)
             setValue('')

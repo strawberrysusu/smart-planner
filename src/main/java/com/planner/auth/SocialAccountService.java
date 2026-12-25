@@ -54,7 +54,7 @@ public class SocialAccountService {
                     byte[] secret = new byte[32];
                     random.nextBytes(secret);
                     String hash = passwords.encode(Base64.getUrlEncoder().withoutPadding().encodeToString(secret));
-                    owner = users.save(new User(email, hash, "플래너 회원"));
+                    owner = users.save(new User(email, hash, User.temporaryNickname()));
                 } else {
                     owner = users.findByIdForUpdate(recipient.id()).orElseThrow(SocialAccountService::conflict);
                     if (!eligible(owner, email) || owner.getSessionVersion() != recipient.version()

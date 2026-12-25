@@ -93,7 +93,9 @@ public class TaskReminderService {
 
     private Notification remindOne(Task task, LocalDateTime now, LocalDate today, String zone) {
         return transaction.execute(status -> {
-            if (users.findByIdForUpdate(task.getUserId()).filter(u -> u.zone().getId().equals(zone)).isEmpty()) return null;
+            // 후보 조회 뒤 탈퇴를 신청한 회원의 알림을 보낸 것으로 표시하면 복구한 뒤에도 다시 오지 않는다.
+            if (users.findByIdForUpdate(task.getUserId())
+                    .filter(u -> !u.isDeletionPending() && u.zone().getId().equals(zone)).isEmpty()) return null;
             String tone = Task.toneOf(task.getDueDate(), today);
             if (tone == null) {
                 return null;

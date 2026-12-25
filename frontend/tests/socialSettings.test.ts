@@ -18,18 +18,31 @@ const logouts: string[] = []
 let root: ReturnType<typeof createRoot>
 let socialLogins: { providers: string[]; passwordRequired: boolean } | undefined
 let verification: unknown
+let stillSignedIn: boolean
+let sessionQueries: number
+let methods: { emailAllowed: boolean; mailAvailable: boolean; googleClientId?: string }
 
 beforeEach(() => {
   logouts.length = 0
   verification = null
   socialLogins = undefined
+  methods = { emailAllowed: true, mailAvailable: true }
+  stillSignedIn = true
+  sessionQueries = 0
   setCurrentUserId(user.id)
   proof.saveSettingsProof('mock-initial', 600_000)
   root = createRoot(doc.body.appendChild(doc.createElement('div')) as unknown as HTMLElement)
   globalThis.fetch = async (path, init) => {
     if (path === '/api/settings') return Response.json({ user, situations: [], emailNotify: false, mailAvailable: true, socialLogins })
     if (path === '/api/auth/google/config') return Response.json({ enabled: false })
-    if (path === '/api/reauth' && init?.method === 'GET') return Response.json({ emailAllowed: true, mailAvailable: true })
+    if (path === '/api/settings/password' && init?.method === 'PUT') {
+      return new Response(null, { status: 204, headers: { 'X-Planner-Session-Ended': String(!stillSignedIn) } })
+    }
+    if (path === '/api/auth/me') {
+      sessionQueries++
+      return new Response(null, { status: 503 })
+    }
+    if (path === '/api/reauth' && init?.method === 'GET') return Response.json(methods)
     if (path === '/api/reauth/email' && init?.method === 'POST') return new Response(null, { status: 204 })
     if (path === '/api/reauth' && init?.method === 'POST') {
       verification = JSON.parse(String(init.body))
@@ -96,6 +109,7 @@ test('소셜 회원은 Google 버튼 없이 가입 이메일로 본인 확인을
   })))
   assert.ok(!doc.querySelector('.reauth-google, .settings-account'))
   assert.match(doc.body.textContent, /가입할 때 인증한 이메일/)
+  assert.doesNotMatch(doc.body.textContent, /비밀번호 찾기/)
   await click('이메일 인증번호로 확인하기')
   await click('인증번호 받기')
   assert.match(doc.body.textContent, /5분 안에 입력/)
@@ -118,6 +132,10 @@ test('마지막 연결은 비밀번호로 재확인하고 갱신된 설정을 �
   assert.doesNotMatch(doc.body.textContent, /네이버 로그인 연결 해제/)
   await click('펜타스크 비밀번호로 다시 확인')
   assert.equal(proof.hasSettingsProof(), false)
+  // 이메일 번호로는 이 단계를 통과할 수 없으므로 권하지 않는다.
+  const dialog = doc.querySelector('.settings-reauth')?.textContent ?? ''
+  assert.match(dialog, /만든 적이 없다면 로그아웃 후 비밀번호 찾기/)
+  assert.doesNotMatch(dialog, /이메일/)
   const input = doc.querySelector('.settings-reauth input[type=password]')
   assert.ok(input instanceof win.HTMLInputElement)
   await act(async () => {
@@ -131,6 +149,34 @@ test('마지막 연결은 비밀번호로 재확인하고 갱신된 설정을 �
   await decide('confirm')
   assert.deepEqual(logouts, ['unlink-naver'])
 })
+
+test('비밀번호로만 본인 확인할 수 있으면 비밀번호를 만드는 방법을 알려 준다', async () => {
+  proof.clearSettingsProof()
+  methods = { emailAllowed: false, mailAvailable: true, googleClientId: '' }
+  await act(async () => root.render(createElement(SettingsPage, {
+    initialView: 'account', onMeChange() {}, onBack() {}, vocaUrl: '', onLogout() {},
+  })))
+  const dialog = doc.querySelector('.settings-reauth')?.textContent ?? ''
+  assert.match(dialog, /만든 적이 없다면 로그아웃 후 비밀번호 찾기/)
+  assert.doesNotMatch(dialog, /이메일/)
+})
+
+for (const signedIn of [true, false]) {
+  test('비밀번호를 바꾼 뒤 이 기기의 로그인이 ' + (signedIn ? '남아 있으면 바꿨다고 안내한다' : '끝났으면 새 비밀번호로 로그인하도록 안내한다'), async () => {
+    await mount()
+    stillSignedIn = signedIn
+    const inputs = [...doc.querySelectorAll('.settings input[type=password]')]
+    assert.equal(inputs.length, 3)
+    await act(async () => inputs.forEach((input, index) => {
+      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(input, index ? 'mock-new-password' : 'mock-login')
+      input.dispatchEvent(new win.Event('input', { bubbles: true }))
+    }))
+    await click('비밀번호 바꾸기')
+    assert.equal(sessionQueries, 0)
+    assert.deepEqual(logouts, signedIn ? [] : ['password'])
+    if (signedIn) assert.match(doc.body.textContent, /비밀번호를 바꿨어요\. 다음 로그인부터/)
+  })
+}
 
 for (const action of ['계정 전환', '인증 만료', '화면 닫기']) {
   test('연결 해제 확인 중 ' + action + ' 시 요청하지 않는다', async () => {

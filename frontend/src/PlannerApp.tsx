@@ -291,6 +291,9 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     rightPanelOpen, fromSearch, selectedEventId, dailyCapacity, tasks,
   })
 
+  // 팀 일정은 모두 '라벨 없음'이라, 끄면 전부 사라지는 이 항목은 팀 달력의 목록에 넣지 않는다.
+  const sidebarCategories = scope === 'team' ? categories.filter((c) => c.id !== 'none') : categories
+
   const revealEvent = (event: Pick<CalendarEvent, 'layer' | 'calendarId'>) => {
     if (!visibleLayers[event.layer]) setVisibleLayers((prev) => ({ ...prev, [event.layer]: true }))
     if (event.calendarId && !activeCalendars[event.calendarId]) {
@@ -354,8 +357,12 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
       toggleSearch()
     } else if (e.key === 'Escape' && drawerOpen) {
       closePanel('drawer')
+    } else if (e.key === 'Escape' && profileOpen) {
+      closePanel('profile')
     } else if (e.key === 'Escape' && searchOpen) {
       closeSearch()
+    } else if (e.key === 'Escape' && scope === 'team' && team === null && !panel) {
+      dismissTeam()
     } else {
       const view = VIEW_KEYS[e.code]
       if (!view || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
@@ -396,12 +403,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setRecentLabelIds((prev = []) => [key, ...prev.filter(item => item !== key)].slice(0, 3))
   }
 
-  const handleLogout: Logout = (scope) => {
+  function canLeaveMemos(message: string) {
     if (teamMemo.phase === 'saving' || memoStatus === 'saving' || (memoStatus === 'failed' && localSavePending.current)) {
       setToastMessage(tr('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.'))
-      return
+      return false
     }
-    if ((teamMemo.unsaved || memoStatus === 'failed') && !window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
+    return !(teamMemo.unsaved || memoStatus === 'failed') || window.confirm(message)
+  }
+
+  const beforePasswordChange = () => canLeaveMemos(tr('비밀번호를 바꾸면 로그아웃되어 저장하지 않은 메모가 사라질 수 있어요. 계속할까요?'))
+
+  const handleLogout: Logout = (scope) => {
+    // 비밀번호 변경은 요청 전에 확인한다. 성공 후에는 이미 서버에서 로그아웃된 상태다.
+    if (scope !== 'password' && !canLeaveMemos(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
     return onLogout(scope)
   }
 
@@ -714,7 +728,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     cancelRewardSettingsJump()
     closePanel('account')
     window.setTimeout(() => {
-      document.querySelector<HTMLElement>('header button[aria-label="설정 및 프로필"]')?.focus()
+      document.querySelector<HTMLElement>(`header button[aria-label="${tr('설정 및 프로필')}"]`)?.focus()
     }, 0)
   }
 
@@ -762,7 +776,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     showCalendarList: !hideCalendarList,
     onToggleCalendarList: () => setHideCalendarList(prev => !prev),
     hideDDay,
-    categories,
+    categories: sidebarCategories,
     members,
     calendarScope: scope,
     showMyEvents,
@@ -904,7 +918,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           activeSection={activeSection}
           sidebarPinned={sidebarPinned}
           activeCalendars={activeCalendars}
-          categories={categories}
+          categories={sidebarCategories}
           activeListFilter={activeListFilter}
           onChangeListFilter={setActiveListFilter}
           onToggleCalendar={handleToggleCalendar}
@@ -1270,6 +1284,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           onMeChange,
           onBack: closeSettings,
           onLogout: handleLogout,
+          beforePasswordChange,
           vocaUrl: vocaLink,
         }}
       />
@@ -1299,6 +1314,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         }}
         onMeChange={onMeChange}
         onLogout={handleLogout}
+        beforePasswordChange={beforePasswordChange}
         vocaUrl={vocaLink}
         onOpenFeature={openFeaturePanel}
         onOpenCalendar={openCalendar}

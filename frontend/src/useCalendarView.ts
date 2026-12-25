@@ -74,14 +74,15 @@ export function useCalendarView({
   // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, team, me, language])
 
+  // 팀 일정에는 개인 라벨이 붙지 않아 모두 '라벨 없음'이다. 내 달력에서 이 표시를 껐어도 팀 일정을 숨기지 않는다.
   const activeCalendars = useMemo(() => Object.fromEntries(
-    categories.map(({ id }) => [id, calendarChoices[id] ?? true]),
-  ), [categories, calendarChoices])
+    categories.map(({ id }) => [id, (scope === 'team' && id === 'none') || (calendarChoices[id] ?? true)]),
+  ), [categories, calendarChoices, scope])
   const visibleDayLabels = useMemo(() => scope === 'personal'
     ? choices.dayLabels.filter(d => activeCalendars[String(d.labelId)]) : [], [scope, choices, activeCalendars])
   const activeMembers = useMemo(() => Object.fromEntries(
-    members.map(({ id }) => [id, memberChoices[id] ?? true]),
-  ), [members, memberChoices])
+    members.map(({ id }) => [id, scope === 'personal' || memberChoices[id] !== false]),
+  ), [members, memberChoices, scope])
 
   setCalendarConfig(categories, members)
 
@@ -164,7 +165,12 @@ export function useCalendarView({
   const teamDayLabels = useMemo(() => {
     if (scope !== 'team' || !teamMonth) return []
     return teamMonth.members
-      .filter((member) => (member.userId === me.id ? showMyEvents : showTeamEvents))
+      .filter((member) => (member.userId === me.id ? showMyEvents : showTeamEvents)
+        && activeMembers[String(member.userId)] !== false)
+      .filter((member) => {
+        const label = labelOn(member.labels, member.dayLabels, selectedDate, 'team')
+        return !label || activeCalendars[teamCategoryId(label)] !== false
+      })
       .map((member) => {
         const label = labelOn(member.labels, member.dayLabels, selectedDate, 'team')
         const category = label ? categories.find((c) => c.id === teamCategoryId(label)) : undefined
@@ -178,7 +184,7 @@ export function useCalendarView({
           badgeClass: config?.badgeClass ?? '',
         }
       })
-  }, [scope, teamMonth, selectedDate, categories, members, me.id, showMyEvents, showTeamEvents])
+  }, [scope, teamMonth, selectedDate, categories, activeCalendars, activeMembers, members, me.id, showMyEvents, showTeamEvents])
 
   const walkDate = storageDateForWalk(selectedDate, timeZone)
   const hasWalk = scope === 'personal' && storedEvents.some(event => event.date === walkDate && isWalkSlot(event))

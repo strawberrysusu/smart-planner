@@ -29,6 +29,7 @@ class SocialAccountServiceDbTests {
         String email = "new-social@example.com";
         User created = accounts.enroll("naver", "Case", email, accounts.recipient(email));
         assertThat(created.getEmail()).isEqualTo(email);
+        assertThat(created.getNickname()).matches("플래너 회원 [1-9][0-9]{3}");
         assertThat(created.getPasswordHash()).startsWith("$2");
         assertThat(created.isEmailVerified()).isTrue();
         assertThat(created.isEmailNotify()).isFalse();

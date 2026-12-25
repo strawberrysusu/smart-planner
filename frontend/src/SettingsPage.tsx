@@ -33,6 +33,7 @@ type Props = {
 }
 
 type SettingsMenuProps = Props & {
+  beforePasswordChange?: () => boolean
   onBackground?: () => void
   plannerOptions?: ReactNode
   onLogout: Logout
@@ -91,13 +92,13 @@ function SettingsModalShell({
       >
         <header className="flex items-start gap-3 border-b border-light-outline-variant dark:border-dark-outline-variant px-5 py-4 shrink-0">
           <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-            {onBack && <BackLink onClick={onBack} label="뒤로" />}
+            {onBack && <BackLink onClick={onBack} label={tr('뒤로')} />}
             <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">{title}</h2>
             {subtitle && (
               <p className="mt-0.5 font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">{subtitle}</p>
             )}
           </div>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="닫기" className={`mt-0.5 ${iconButton}`}>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label={tr('닫기')} className={`mt-0.5 ${iconButton}`}>
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </header>
@@ -107,10 +108,10 @@ function SettingsModalShell({
   )
 }
 
-function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
+function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogout, beforePasswordChange, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
   const direct = initialView === 'account'
   const [localSection, setLocalSection] = useState<'menu' | 'account' | 'interview'>(initialView)
-  const [proof, setProof] = useState<'verify' | 'expired' | 'verified'>(() => hasSettingsProof() ? 'verified' : 'verify')
+  const [proof, setProof] = useState<'verify' | 'password' | 'expired' | 'verified'>(() => hasSettingsProof() ? 'verified' : 'verify')
   const requested = section ?? localSection
   const view = requested === 'account' && !hasSettingsProof() ? (proof === 'expired' ? 'expired' : 'verify') : requested
   const changeSection = onSectionChange ?? setLocalSection
@@ -148,9 +149,11 @@ function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogo
   const verification = (view === 'verify' || view === 'expired') && (
     <SettingsReauth
       expired={view === 'expired'}
+      passwordOnly={proof === 'password'}
       onSuccess={() => setProof('verified')}
       onCancel={() => {
         if (direct) return onBack()
+        setProof('verify')
         backToSettings()
         accountButton.current?.focus()
       }}
@@ -162,8 +165,8 @@ function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogo
   }
   if (view === 'account') {
     const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal}
-      onPasswordSaved={passwordSaved} onLogout={onLogout}
-      onRecheck={() => { clearSettingsProof(); setProof('verify') }} />
+      onPasswordSaved={passwordSaved} onLogout={onLogout} beforePasswordChange={beforePasswordChange}
+      onRecheck={() => { clearSettingsProof(); setProof('password') }} />
     const canGoBackToMenu = initialView === 'menu'
     return inModal
       ? <SettingsModalShell title={t.accountTitle} onBack={canGoBackToMenu ? backToSettings : undefined} onClose={onBack}>{account}</SettingsModalShell>
@@ -325,7 +328,8 @@ function LabelSettingsSection() {
   )
 }
 
-function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, onRecheck, embedded = false }: Props & {
+function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, beforePasswordChange, onRecheck, embedded = false }: Props & {
+  beforePasswordChange?: () => boolean
   embedded?: boolean; onPasswordSaved: () => void; onLogout: Logout; onRecheck: () => void
 }) {
   const { preferences } = useSettingsPreferences()
@@ -382,7 +386,7 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, onRech
       {data !== null && (
         <div className="settings settings-form">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
-          <PasswordForm onSaved={onPasswordSaved} />
+          <PasswordForm beforeChange={beforePasswordChange} onSaved={onPasswordSaved} onSignedOut={() => void onLogout('password')} />
           <LogoutAll userId={data.user.id} onLogout={onLogout} />
           <SocialLoginSettings user={data.user} socialLogins={data.socialLogins} onLogout={onLogout} onRecheck={onRecheck} />
           <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />
@@ -532,7 +536,9 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
   )
 }
 
-function PasswordForm({ onSaved }: { onSaved: () => void }) {
+function PasswordForm({ beforeChange, onSaved, onSignedOut }: {
+  beforeChange?: () => boolean; onSaved: () => void; onSignedOut: () => void
+}) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -546,6 +552,7 @@ function PasswordForm({ onSaved }: { onSaved: () => void }) {
       setError(tr('새 비밀번호와 확인이 서로 달라요.'))
       return
     }
+    if (busy || beforeChange?.() === false) return
     setBusy(true)
     const result = await api<null>('PUT', '/api/settings/password', { currentPassword: current, newPassword: next })
     setBusy(false)
@@ -553,7 +560,8 @@ function PasswordForm({ onSaved }: { onSaved: () => void }) {
       setCurrent('')
       setNext('')
       setConfirm('')
-      onSaved()
+      if (result.sessionEnded) onSignedOut()
+      else onSaved()
     } else {
       setError(result.message)
     }
@@ -708,7 +716,7 @@ function EmailForm({ data, onSaved }: { data: SettingsData; onSaved: (on: boolea
         {tr('일정 알림을 이메일({0})로도 받기', data.user.email)}
       </label>
       <p className="sub small">
-        {tr('켜면 가입한 이메일로 일정 제목과 시간이 가요. 이메일 주소가 정말 내 것인지는 확인하지 않으니, 주소가 맞는지 먼저 확인해 주세요.')}
+        {tr('켜면 가입한 이메일로 일정 제목과 시간이 가요.')}
       </p>
       {!data.mailAvailable && (
         <p className="notice-box">

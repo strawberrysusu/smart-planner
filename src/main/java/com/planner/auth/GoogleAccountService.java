@@ -49,7 +49,10 @@ public class GoogleAccountService {
         if (owner != null) return owner;
         String email = requireEmail(verifiedEmail);
         User existing = users.findByEmail(email).orElse(null);
-        if (existing != null && existing.isDeletionPending()) throw loginRequired();
+        if (existing != null && existing.isDeletionPending()) {
+            throw new AccountException(HttpStatus.UNAUTHORIZED, "LOGIN_REQUIRED",
+                    "탈퇴를 신청한 계정이에요. 비밀번호나 이메일 인증번호로 로그인해 주세요.");
+        }
         if (existing != null) throw new LinkRequired(existing.getId());
         throw new SignupRequired();
     }
@@ -65,7 +68,7 @@ public class GoogleAccountService {
             byte[] secret = new byte[32];
             random.nextBytes(secret);
             String hash = passwords.encode(Base64.getUrlEncoder().withoutPadding().encodeToString(secret));
-            User created = users.save(new User(email, hash, "플래너 회원"));
+            User created = users.save(new User(email, hash, User.temporaryNickname()));
             identities.saveAndFlush(new GoogleIdentity(key, created));
             return created;
         });

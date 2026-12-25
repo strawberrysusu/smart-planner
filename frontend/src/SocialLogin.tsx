@@ -78,7 +78,8 @@ export function SocialReturnFlow(props: FlowProps) {
       if (result.enrollment?.provider === callback.provider) return setEnrollment(result.enrollment)
       const user = authenticated(result)
       if (user) handlers.current.onLoggedIn(user)
-      else handlers.current.onBack(tr('로그인을 마치지 못했어요. 다시 시도해 주세요.'))
+      else handlers.current.onBack(result.code === 'ACCOUNT_RECOVERY_CLOSED' || result.status === 429
+        ? result.message : tr('로그인을 마치지 못했어요. 다시 시도해 주세요.'))
     })
     return () => { active = false }
   }, [])

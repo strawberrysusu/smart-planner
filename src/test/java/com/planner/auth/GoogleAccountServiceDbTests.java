@@ -38,6 +38,7 @@ class GoogleAccountServiceDbTests {
         User user = google.signup("new-sub", "New@Example.com");
         assertThat(user.getEmail()).isEqualTo("new@example.com");
         assertThat(SignupValidator.nicknameError(user.getNickname())).isNull();
+        assertThat(user.getNickname()).matches("플래너 회원 [1-9][0-9]{3}");
         assertThat(user.getSituation()).isNull();
         assertThat(user.getUseType()).isNull();
         assertThat(user.isEmailNotify()).isFalse();

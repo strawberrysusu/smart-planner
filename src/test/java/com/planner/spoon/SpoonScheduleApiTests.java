@@ -19,6 +19,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -33,6 +34,9 @@ class SpoonScheduleApiTests {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate db;
 
     private MockHttpSession session;
 
@@ -154,6 +158,91 @@ class SpoonScheduleApiTests {
 
         int other = label("수업");
         assertThat(number(create("새 일정", with(other)), "$.spoonReward")).isEqualTo(2);
+    }
+
+    @Test
+    void completingPaysForTheDayLabelChosenAfterTheScheduleWasMade() throws Exception {
+        String made = create("라벨보다 먼저 만든 일정", "");
+        String unlabeled = create("라벨 없이 끝낸 일정", "");
+        assertThat(number(made, "$.spoonReward")).isZero();
+        assertThat(number(complete(unlabeled, true), "$.grantedSpoons")).isZero();
+
+        dayLabel(label("과제"), 0);
+        // 이 동작이 생기기 전에 날짜 라벨을 붙인 일정에는 0점이 남아 있다.
+        db.update("update schedules set spoon_label_id = null, spoon_reward = 0 where id = ?", number(made, "$.id"));
+        String done = complete(made, true);
+        assertThat(number(done, "$.grantedSpoons")).isEqualTo(4);
+        assertThat(number(done, "$.schedule.spoonReward")).isEqualTo(4);
+        String again = complete(scheduleOf(complete(scheduleOf(done), false)), true);
+        assertThat(number(again, "$.grantedSpoons")).isZero();
+    }
+
+    private void dayLabel(int label, int previous) throws Exception {
+        send(put("/api/day-labels/2026-12-20"), "{\"labelId\":" + label + ",\"previousLabelId\":" + previous + "}", 200);
+    }
+
+    private int shownReward(String made) throws Exception {
+        List<Integer> rewards = JsonPath.read(send(get("/api/calendar?month=2026-12"), null, 200),
+                "$.schedules[?(@.id==" + number(made, "$.id") + ")].spoonReward");
+        return rewards.get(0);
+    }
+
+    @Test
+    void changingTheDayLabelMovesTheRewardOfSchedulesThatFollowIt() throws Exception {
+        int homework = label("과제");
+        int study = label("공부");
+        String follows = create("날짜 라벨을 따르는 일정", "");
+        String own = create("라벨을 고른 일정", with(study));
+        String finished = scheduleOf(complete(create("이미 끝낸 일정", ""), true));
+        String trashed = create("지웠다가 되살릴 일정", "");
+        send(delete("/api/schedules/" + number(trashed, "$.id") + "?revision=0"), null, 204);
+
+        dayLabel(homework, 0);
+        send(post("/api/calendar/trash/" + number(trashed, "$.id") + "/restore?revision=1"), null, 204);
+        assertThat(shownReward(follows)).isEqualTo(4);
+        assertThat(shownReward(trashed)).isEqualTo(4);
+        assertThat(shownReward(own)).isEqualTo(3);
+        assertThat(shownReward(finished)).isZero();
+        assertThat(number(complete(finished, false), "$.schedule.spoonReward")).isEqualTo(4);
+
+        dayLabel(study, homework);
+        assertThat(shownReward(follows)).isEqualTo(3);
+        send(delete("/api/day-labels/2026-12-20?labelId=" + study), null, 204);
+        assertThat(shownReward(follows)).isZero();
+        assertThat(shownReward(own)).isEqualTo(3);
+        assertThat(number(complete(follows, true), "$.grantedSpoons")).isZero();
+    }
+
+    @Test
+    void completingKeepsTheRewardOfALabelChosenOnTheSchedule() throws Exception {
+        int homework = label("과제");
+        String made = create("라벨을 고른 일정", with(homework));
+        dayLabel(label("공부"), 0);
+        send(delete("/api/labels/" + homework + "?dayCount=0").headers(settingsHeaders(mvc, session)), null, 200);
+        assertThat(shownReward(made)).isEqualTo(4);
+        assertThat(number(complete(made, true), "$.grantedSpoons")).isEqualTo(4);
+    }
+
+    @Test
+    void titleEditsKeepTheDeletedLabelRewardUntilTheScheduleLabelChanges() throws Exception {
+        int homework = label("과제");
+        String kept = create("제목만 수정할 일정", with(homework));
+        String dropped = create("라벨을 뗄 일정", with(homework));
+        String replaced = create("라벨을 바꿀 일정", with(homework));
+        dayLabel(label("공부"), 0);
+        send(delete("/api/labels/" + homework + "?dayCount=0").headers(settingsHeaders(mvc, session)), null, 200);
+
+        String edited = send(put("/api/schedules/range/" + number(kept, "$.id")),
+                schedule("제목만 수정", ",\"revision\":0"), 200);
+        assertThat(shownReward(edited)).isEqualTo(4);
+        assertThat(number(complete(edited, true), "$.grantedSpoons")).isEqualTo(4);
+
+        String followsDay = send(put("/api/schedules/range/" + number(dropped, "$.id")),
+                schedule("라벨을 뗄 일정", ",\"revision\":0" + with(0)), 200);
+        assertThat(number(complete(followsDay, true), "$.grantedSpoons")).isEqualTo(3);
+        String changed = send(put("/api/schedules/range/" + number(replaced, "$.id")),
+                schedule("라벨을 바꿀 일정", ",\"revision\":0" + with(label("수업"))), 200);
+        assertThat(number(complete(changed, true), "$.grantedSpoons")).isEqualTo(2);
     }
 
     @Test

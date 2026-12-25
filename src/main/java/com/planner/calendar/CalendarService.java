@@ -176,7 +176,8 @@ public class CalendarService {
 
     private Long shownLabelId(Long owner, Schedule schedule) {
         var own = schedule.getOccurrenceLabel();
-        if (own != null && isUsable(owner, own.labelId())) {
+        // 설정에서 라벨을 지워도 일정에 남은 라벨의 확정 점수는 제목 수정 등으로 바뀌지 않는다.
+        if (own != null && (own.labelId().equals(schedule.getSpoonLabelId()) || isUsable(owner, own.labelId()))) {
             return own.labelId();
         }
         return dayLabelRepository.findByUserIdAndLabelDate(owner, schedule.getScheduleDate())
@@ -204,6 +205,8 @@ public class CalendarService {
         boolean alreadyRewarded = false;
         if (schedule.isCompleted() != completed) {
             schedule.changeCompleted(completed ? LocalDateTime.now(clock) : null);
+            // 끝낸 동안이나 예전 버전에서 날짜 라벨이 바뀌었으면 보상이 옛 라벨에 맞춰져 있다. 라벨을 직접 고른 일정은 이미 맞다.
+            if (schedule.getOccurrenceLabel() == null) fixReward(userId, schedule);
             if (completed && schedule.getSpoonReward() > 0) {
                 String sourceKey = "schedule:" + id;
                 alreadyRewarded = spoonService.hasEntry(userId, sourceKey);
@@ -282,6 +285,9 @@ public class CalendarService {
         } else {
             dayLabel.changeLabel(labelId);
         }
+        if (dayLabel.getLabelId() != now) {
+            scheduleRepository.changeDayReward(userId, date, dayLabel.getLabelId(), rewardOf(userId, dayLabel.getLabelId()));
+        }
         return found.isPresent() ? dayLabel : dayLabelRepository.save(dayLabel);
     }
 
@@ -307,6 +313,7 @@ public class CalendarService {
         }
         checkCustomRevision(found.get(), previousCustomRevision);
         dayLabelRepository.delete(found.get());
+        scheduleRepository.changeDayReward(userId, date, null, 0);
     }
 
     private static void checkCustomRevision(DayLabel current, String previousCustomRevision) {

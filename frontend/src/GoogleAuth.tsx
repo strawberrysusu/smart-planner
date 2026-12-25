@@ -306,6 +306,9 @@ export default function GoogleAuth(props: Props) {
       if (props.purpose === 'link' && result.code === 'GOOGLE_LINK_CONFLICT') {
         endConfirmation(tr(linkConflict))
         setStage('conflict')
+      } else if (result.code === 'GOOGLE_LINK_CONFLICT' && result.message) {
+        // 다시 인증해도 결과가 같으므로 이유를 그대로 보여 준다.
+        endConfirmation(result.message)
       } else endConfirmation(tr('{0} Google 인증을 다시 시작해 주세요.', reason))
     }
   }

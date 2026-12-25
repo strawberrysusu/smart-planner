@@ -32,6 +32,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import com.jayway.jsonpath.JsonPath;
 import com.planner.config.TimeConfig;
 import com.planner.support.TestAccounts;
+import com.planner.user.UserRepository;
 
 @SpringBootTest(properties = "planner.mail.enabled=false")
 @AutoConfigureMockMvc
@@ -57,6 +58,7 @@ class SettingsReauthTests {
 
     @Autowired MockMvc mvc;
     @Autowired TestTime time;
+    @Autowired UserRepository users;
 
     private MockHttpSession account(String email) throws Exception {
         return TestAccounts.surveyed(mvc, email, "재인증", "STUDENT", "SOLO");
@@ -211,6 +213,18 @@ class SettingsReauthTests {
         password(account("reauth-unaffected@example.com"), PASSWORD).andExpect(status().isOk());
         time.now = time.now.plusMillis(TTL_MS);
         password(another, PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void wrongPasswordsBeforeAPasswordResetAreNotCountedAfterwards() throws Exception {
+        String email = "reauth-reset@example.com";
+        var session = account(email);
+        for (int attempt = 0; attempt < 5; attempt++) password(session, "wrong-password");
+        password(login(email), PASSWORD).andExpect(status().isTooManyRequests());
+        var user = users.findByEmail(email).orElseThrow();
+        user.changePasswordHash(user.getPasswordHash()); // 재설정처럼 세션 버전만 올린다
+        users.save(user);
+        password(login(email), PASSWORD).andExpect(status().isOk());
     }
 
     @Test
