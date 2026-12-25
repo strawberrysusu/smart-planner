@@ -52,6 +52,7 @@ function Editor({id, onChanged, onNotice}: {id: number; onChanged: () => void; o
 
   function refresh() { setConfirm(false); setView(null); setErr(''); setReload(x=>x+1) }
   const startDate = view?.schedule.date ?? ''
+  const span = repeatSpan(startDate, freq)
   const startDayOfMonth = Number(startDate.slice(-2)) || 1
   const effectiveMonthDay = monthDay ?? startDayOfMonth
   const intervalNumber = Number(interval)
@@ -110,7 +111,7 @@ function Editor({id, onChanged, onNotice}: {id: number; onChanged: () => void; o
             <option value="COUNT">{tr('횟수 지정')}</option>
           </select></label>}
           {freq !== 'CUSTOM' && endMode === 'UNTIL' && <label>{tr('반복 종료일 ')}<input type="date" value={until}
-            min={startDate ? addDays(startDate, 1) : undefined} max={startDate ? addDays(startDate, repeatSpan(startDate, freq)) : undefined}
+            min={startDate ? addDays(startDate, 1) : undefined} max={startDate ? addDays(startDate, span) : undefined}
             onChange={e=>setUntil(e.target.value)}/></label>}
           {freq !== 'CUSTOM' && endMode === 'COUNT' && <label>{tr('반복 횟수 (원본 포함) ')}<input type="number" min={2} max={100}
             value={repeatCount} onChange={e=>setRepeatCount(e.target.value)} /></label>}
@@ -136,7 +137,7 @@ function Editor({id, onChanged, onNotice}: {id: number; onChanged: () => void; o
         </fieldset>}
         {preview?.error && <p className="tools-hint">{preview.error}</p>}
         {preview && !preview.error && <p className="tools-hint">{tr('첫 일정 포함 총 {0}회', preview.count)}</p>}
-        <p className="tools-hint">{tr('원본 포함 최대 100회, 366일 이내입니다. 원본은 그대로 두며 매월 해당 날짜가 없는 달은 건너뜁니다.')}</p>
+        <p className="tools-hint">{tr('원본 포함 최대 100회, 시작일 다음 날부터 {0}일 이내입니다. 원본은 그대로 두며 매월 해당 날짜가 없는 달은 건너뜁니다.', span)}</p>
         <p className="tools-hint">{tr('기간·기본 알림·추가 알림·부재중 표시·공개 범위·상세 정보와 색상을 복사합니다. 참석자 초대는 각 회차에서 따로 설정하세요.')}</p>
         <div className="tools-actions"><button type="button" className="tools-primary" disabled={busy || !preview || Boolean(preview.error)} onClick={()=>void send('CREATE')}>{tr('반복 적용')}</button></div>
       </fieldset> : <fieldset disabled={busy} className="tools-group">

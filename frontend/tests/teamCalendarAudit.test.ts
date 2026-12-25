@@ -25,14 +25,14 @@ const find = (selector: string, text = '') => {
   return el
 }
 const click = (el: HTMLElement) => act(async () => el.click())
-async function render(date = span.date, memo?: (options?: RequestInit) => Response) {
+async function render(date = span.date, memo?: (options?: RequestInit) => Response, personal: (typeof span)[] = []) {
   win.history.replaceState(null, '', `/calendar?month=${date.slice(0,7)}&selected=${date}`)
   globalThis.fetch = async (input, options) => {
     const url = new URL(String(input), win.location.href)
     if (url.pathname === '/api/teams/1/memo' && memo) return memo(options)
     const month = url.searchParams.get('month')
     if (url.pathname === '/api/teams/me') return Response.json({ team: { id: 1, name: '예시팀', members: [me] } })
-    if (url.pathname === '/api/calendar') return Response.json({ month, labels: [], dayLabels: [], schedules: [] })
+    if (url.pathname === '/api/calendar') return Response.json({ month, labels: [], dayLabels: [], schedules: personal })
     if (url.pathname === '/api/teams/calendar') return Response.json({ teamId: 1, teamName: '예시팀', month, members: [
       { userId: me.id, nickname: me.nickname, dayLabels: [], labels: [], schedules: month === '2026-12' ? [span, midnight] : [span, single] },
     ] })
@@ -205,6 +205,20 @@ test('팀 달력에서만 나를 포함한 팀원 필터를 보여 준다', asyn
   await click(find('button[aria-pressed]', '내 달력'))
   assert.equal(doc.querySelector('section[aria-label="팀원 필터"]'), null)
   assert.equal(doc.querySelector('section[aria-label="멤버 필터"]'), null)
+})
+
+test('팀원 필터에서 나를 숨겨도 내 달력은 보이고 돌아오면 팀 필터는 유지된다', async () => {
+  const personal = { ...span, id: 42, title: '내 개인 일정', privateToMe: true }
+  await render(span.date, undefined, [personal])
+  const myFilter = () => find('section[aria-label="팀원 필터"] button[aria-pressed]', '나')
+  assert.ok(doc.body.textContent.includes(span.title))
+  await click(myFilter())
+  assert.ok(!doc.body.textContent.includes(span.title))
+  await click(find('button[aria-pressed]', '내 달력'))
+  assert.ok(doc.body.textContent.includes(personal.title))
+  await click(find('button[aria-pressed]', '팀 달력'))
+  assert.equal(myFilter().getAttribute('aria-pressed'), 'false')
+  assert.ok(!doc.body.textContent.includes(span.title))
 })
 
 test('데스크톱에서 개인·팀 달력 간 이동에만 화면 전환을 적용한다', async () => {

@@ -81,8 +81,8 @@ export function useCalendarView({
   const visibleDayLabels = useMemo(() => scope === 'personal'
     ? choices.dayLabels.filter(d => activeCalendars[String(d.labelId)]) : [], [scope, choices, activeCalendars])
   const activeMembers = useMemo(() => Object.fromEntries(
-    members.map(({ id }) => [id, memberChoices[id] ?? true]),
-  ), [members, memberChoices])
+    members.map(({ id }) => [id, scope === 'personal' || memberChoices[id] !== false]),
+  ), [members, memberChoices, scope])
 
   setCalendarConfig(categories, members)
 

@@ -44,6 +44,10 @@ export function repeatSpan(start: string, frequency?: Frequency): number {
   return nextYear === null ? 365 : Math.max(365, nextYear - startDay)
 }
 
+export function repeatUntilHint(days: number) {
+  return tr('반복 종료일은 시작일 다음 날부터 {0}일 이내로 선택해 주세요.', days)
+}
+
 function matches(start: number, day: number, frequency: Frequency, interval: number, weekdays: Set<number>, monthDay: number | null) {
   const date = new Date(day * DAY)
   switch (frequency) {
@@ -75,9 +79,9 @@ export function previewRepeat(start: string, end: string, rule?: RepeatDraft): R
   const startDay = dayOf(start)
   const endDay = dayOf(end)
   const invalid = (error: string): RepeatPreview => ({ count: 0, error, last: '' })
-  if (startDay === null || endDay === null) return invalid(tr('반복 종료일은 시작일 다음 날부터 365일 이내로 선택해 주세요.'))
+  const limitDays = repeatSpan(start, rule.frequency)
+  if (startDay === null || endDay === null || endDay < startDay) return invalid(repeatUntilHint(limitDays))
   const span = endDay - startDay
-  if (span < 0) return invalid(tr('반복 종료일은 시작일 다음 날부터 365일 이내로 선택해 주세요.'))
   const startDate = new Date(startDay * DAY)
   if (rule.frequency === 'CUSTOM') {
     const raw = rule.dates ?? []
@@ -120,11 +124,11 @@ export function previewRepeat(start: string, end: string, rule?: RepeatDraft): R
       return invalid(tr('원본을 포함해 2~100회 사이로 선택해 주세요.'))
     }
     wanted = count
-    limit = startDay + repeatSpan(start, rule.frequency)
+    limit = startDay + limitDays
   } else {
     const untilDay = rule.until ? dayOf(rule.until) : null
-    if (untilDay === null || untilDay <= startDay || untilDay - startDay > repeatSpan(start, rule.frequency)) {
-      return invalid(tr('반복 종료일은 시작일 다음 날부터 365일 이내로 선택해 주세요.'))
+    if (untilDay === null || untilDay <= startDay || untilDay - startDay > limitDays) {
+      return invalid(repeatUntilHint(limitDays))
     }
     limit = untilDay
   }
@@ -139,6 +143,6 @@ export function previewRepeat(start: string, end: string, rule?: RepeatDraft): R
     if (last + span > MAX_DAY) return invalid(tr('마지막 일정은 2999년 안에 끝나야 해요.'))
     if (byCount && count === wanted) return { count, error: '', last: isoDay(last) }
   }
-  if (byCount) return invalid(tr('365일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.'))
+  if (byCount) return invalid(tr('{0}일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.', limitDays))
   return count > 1 ? { count, error: '', last: isoDay(last) } : invalid(tr('추가 회차가 없어요. 반복 종료일을 더 늦게 선택해 주세요.'))
 }

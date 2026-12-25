@@ -11,7 +11,7 @@ import { newRequestId } from '../../requestIds';
 import { registerBatch } from '../../batchRegistration';
 import { addDays, todayKey } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
-import { previewRepeat, repeatSpan, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
+import { previewRepeat, repeatSpan, repeatUntilHint, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
 import { convertSlot, storageZone } from '../utils/calendarTimeZone';
 import { MIDNIGHT, REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule, TeamBrief } from '../../types';
@@ -206,7 +206,8 @@ function EventForm(props: EventModalProps) {
   const preview = previewRepeat(date, endDate, repeat);
   // 아직 고르지 않은 종료일은 잘못이 아니므로 경고 대신 칸 옆 안내로 보여 준다. 저장은 그대로 막는다.
   const [untilTouched, setUntilTouched] = useState(false);
-  const untilHint = tr('반복 종료일은 시작일 다음 날부터 365일 이내로 선택해 주세요.');
+  const repeatDays = repeatSpan(date, repeat?.frequency);
+  const untilHint = repeatUntilHint(repeatDays);
   const untilWaiting = !untilTouched && !until && preview.error === untilHint;
   const [batchSession] = useState(newRequestId);
   const canBatch = !initialEvent && !duplicateFrom && !repeat && date === endDate && date >= minDate && date <= maxDate;
@@ -308,7 +309,7 @@ function EventForm(props: EventModalProps) {
   const otherMissing = !batching && !labelOnly && Boolean(invalidOther);
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
-  const untilLimit = date ? addDays(date, repeatSpan(date, repeat?.frequency)) : maxDate;
+  const untilLimit = date ? addDays(date, repeatDays) : maxDate;
   const lastUntil = untilLimit < maxDate ? untilLimit : maxDate;
   const selectedCategory = categories.find(c => c.id === calendarId);
   const savedLabel = !fields.dayLabelPicked && !other && day?.labelId.toString() === calendarId ? day : undefined;

@@ -53,7 +53,7 @@ final class RepeatRule {
         } else {
             until = DateTexts.parseDate(end);
             if (until == null || !until.isAfter(start) || ChronoUnit.DAYS.between(start, until) > span) {
-                throw bad("반복 종료일은 시작일 다음 날부터 시작일 포함 366일 안에서 선택해 주세요.");
+                throw bad("반복 종료일은 시작일 다음 날부터 " + span + "일 이내로 선택해 주세요.");
             }
         }
         long limitDays = byCount ? span : ChronoUnit.DAYS.between(start, until);
@@ -69,7 +69,7 @@ final class RepeatRule {
             if (byCount && dates.size() == count) break;
         }
         if (byCount) {
-            if (dates.size() < count) throw bad("365일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.");
+            if (dates.size() < count) throw bad(span + "일 안에 요청한 횟수를 채울 수 없어요. 간격이나 횟수를 조정해 주세요.");
             until = last;
         } else if (dates.size() < 2) {
             throw bad("기간 안에 추가할 회차가 없어요.");
