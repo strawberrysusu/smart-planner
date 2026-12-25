@@ -2,6 +2,7 @@ package com.planner.task;
 
 import static com.planner.support.TestAccounts.HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -25,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.planner.auth.LoginSession;
+import com.planner.common.RuleException;
 import com.planner.support.TestAccounts;
 
 @SpringBootTest
@@ -177,6 +179,7 @@ class TaskApiTests {
     void deletingAListDeletesItsTasks() throws Exception {
         MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-api-e@example.com", "목록지움");
         createList(session, "list-temp");
+        createList(session, "list-keep");
         mvc.perform(post("/api/tasks").session(session).header(HEADER, "fetch")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -186,10 +189,22 @@ class TaskApiTests {
                                 """))
                 .andExpect(status().isCreated());
 
-        mvc.perform(delete("/api/tasks/lists/list-temp").session(session).header(HEADER, "fetch"))
-                .andExpect(status().isNoContent());
+        // 다른 기기에서 넣은 할 일을 모르는 화면(0개)이나 개수를 보내지 않는 예전 화면에서는 지우지 않는다.
+        for (String shown : new String[] { "?taskCount=0", "" }) {
+            mvc.perform(delete("/api/tasks/lists/list-temp" + shown).session(session).header(HEADER, "fetch"))
+                    .andExpect(status().isConflict());
+        }
         mvc.perform(get("/api/tasks").session(session).header(HEADER, "fetch"))
-                .andExpect(jsonPath("$.lists.length()").value(0))
+                .andExpect(jsonPath("$.lists.length()").value(2))
+                .andExpect(jsonPath("$.tasks.length()").value(1));
+
+        mvc.perform(delete("/api/tasks/lists/list-temp?taskCount=1").session(session).header(HEADER, "fetch"))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/tasks/lists/list-keep?taskCount=0").session(session).header(HEADER, "fetch"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("마지막 할 일 목록은 지울 수 없어요."));
+        mvc.perform(get("/api/tasks").session(session).header(HEADER, "fetch"))
+                .andExpect(jsonPath("$.lists.length()").value(1))
                 .andExpect(jsonPath("$.tasks.length()").value(0));
     }
 
@@ -324,10 +339,11 @@ class TaskApiTests {
     }
 
     @Test
-    void deletingAListAlsoRemovesACreationStillCommitting(@Autowired TaskService tasks,
+    void aCreationStillCommittingKeepsItsListFromBeingDeleted(@Autowired TaskService tasks,
             @Autowired TransactionTemplate transactions) throws Exception {
         var session = TestAccounts.signUpAndLogin(mvc, "task-list-race@example.com", "목록");
         createList(session, "work");
+        createList(session, "rest");
         Long user = (Long) session.getAttribute(LoginSession.USER_ID);
         var created = new CountDownLatch(1);
         var commit = new CountDownLatch(1);
@@ -345,7 +361,7 @@ class TaskApiTests {
                 }
             }));
             assertThat(created.await(5, TimeUnit.SECONDS)).isTrue();
-            var deletion = pool.submit(() -> tasks.deleteList(user, "work"));
+            var deletion = pool.submit(() -> tasks.deleteList(user, "work", 0L));
             try {
                 deletion.get(500, TimeUnit.MILLISECONDS);
             } catch (java.util.concurrent.TimeoutException expected) {
@@ -354,10 +370,10 @@ class TaskApiTests {
                 commit.countDown();
             }
             creation.get(5, TimeUnit.SECONDS);
-            deletion.get(5, TimeUnit.SECONDS);
+            assertThatThrownBy(() -> deletion.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(RuleException.class);
             var board = tasks.board(user);
-            assertThat(board.lists()).isEmpty();
-            assertThat(board.tasks()).isEmpty();
+            assertThat(board.lists()).hasSize(2);
+            assertThat(board.tasks()).hasSize(1);
         } finally {
             commit.countDown();
             pool.shutdownNow();

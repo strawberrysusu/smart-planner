@@ -27,7 +27,7 @@ interface TasksViewProps {
   onDeleteTask: (taskId: string) => void;
   onRestoreTask: (task: TaskItem) => void;
   onCreateList?: (title: string, color: TaskList['color']) => void;
-  onDeleteList: (listId: string) => void;
+  onDeleteList: (listId: string, shownTasks: number) => void;
   onToggleListShared?: (listId: string, shared: boolean, teamIds?: number[], many?: boolean) => void;
   teams?: TeamBrief[];
   hideDDay: boolean;
@@ -181,7 +181,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       cancelLabel: tr('취소'),
       danger: true,
     });
-    if (confirmed && owner === getCurrentUserId()) onDeleteList(list.id);
+    if (confirmed && owner === getCurrentUserId()) onDeleteList(list.id, count);
   };
 
   const handleCreateListSubmit = (e: React.FormEvent) => {

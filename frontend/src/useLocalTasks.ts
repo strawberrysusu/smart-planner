@@ -102,6 +102,7 @@ export function useLocalTasks({
   const boardVersion = useRef(0)
   // 삭제가 확정된 목록은 뒤늦게 도착한 생성·이동 응답으로 다시 채우지 않는다.
   const removedLists = useRef(new Set<string>())
+  const [conflictKey, setConflictKey] = useState(0)
   useEffect(() => {
     const version = boardVersion.current
     let cancelled = false
@@ -150,7 +151,7 @@ export function useLocalTasks({
     }
     void load()
     return () => { cancelled = true }
-  }, [meId, initial, store, onlineRetryKey, reloadKey])
+  }, [meId, initial, store, onlineRetryKey, reloadKey, conflictKey])
 
   // 화면에는 새 목록이 먼저 보이므로 서버가 생성을 확인할 때까지 후속 요청을 보류한다.
   const creatingLists = useRef(new Map<string, Promise<boolean>>())
@@ -490,13 +491,15 @@ export function useLocalTasks({
     job.last = job.last ? job.last.then(begin) : begin()
   }
 
-  const handleDeleteList = (listId: string) => {
+  // shown은 지우기 전에 물어본 창이 보여 준 할 일 수다. 서버의 수와 다르면 지우지 않는다.
+  const handleDeleteList = (listId: string, shown = tasks.filter(t => t.listId === listId).length) => {
     if (taskLists.length <= 1) return
     // 목록 삭제 실패 시 대기 중인 할 일 변경까지 되돌리지 않도록 응답을 기다린다.
     const send = async () => {
-      const result = await api('DELETE', `/api/tasks/lists/${encodeURIComponent(listId)}`)
+      const result = await api('DELETE', `/api/tasks/lists/${encodeURIComponent(listId)}?taskCount=${shown}`)
       if (!result.ok && result.status !== 404) {
         showToast(result.message)
+        if (isStale(result, [409])) setConflictKey(n => n + 1)
         return
       }
       boardVersion.current++

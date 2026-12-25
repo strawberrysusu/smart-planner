@@ -385,6 +385,11 @@ export const SERVER: Record<string, Translation> = {
     'You can save up to {0} tasks in total. Delete old tasks, then add this one.',
     'やることは全部で{0}件まで保存できます。古いものを削除してから追加してください。',
   ],
+  '다른 기기에서 이 목록의 할 일이 바뀌어서 지우지 않았어요. 새로고침해서 확인한 뒤 다시 지워 주세요.': [
+    'The tasks in this list changed on another device, so nothing was deleted. Refresh, check the list, then delete it again.',
+    '別の端末でこのリストのやることが変わったため、削除しませんでした。再読み込みして確認してから、もう一度削除してください。',
+  ],
+  '마지막 할 일 목록은 지울 수 없어요.': ['The last task list can\'t be deleted.', '最後のやることリストは削除できません。'],
   '할 일을 찾을 수 없습니다.': ['Task not found.', 'やることが見つかりません。'],
   '할 일 내용을 다시 보내 주세요.': ['Please send the task again.', 'やることの内容をもう一度送ってください。'],
   '할 일 목록을 다시 골라 주세요.': ['Please choose the task list again.', 'やることリストを選び直してください。'],
