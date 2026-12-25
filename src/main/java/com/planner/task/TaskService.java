@@ -145,13 +145,22 @@ public class TaskService {
         return listOf(list);
     }
 
+    // 할 일에는 휴지통이 없다. 지우는 화면이 보던 개수(shownTasks)와 다르면 다른 기기에서 넣은 할 일이 있을 수 있어 멈춘다.
     @Transactional
-    public void deleteList(Long userId, String clientKey) {
+    public void deleteList(Long userId, String clientKey, Long shownTasks) {
         checkKey(clientKey);
         // 생성·이동과 같은 회원 잠금을 잡아, 삭제된 목록에 할 일만 남지 않게 한다.
         users.findByIdForUpdate(userId).orElseThrow();
         TaskList list = taskListRepository.findByUserIdAndClientKey(userId, clientKey).orElseThrow(
                 () -> new RuleException(HttpStatus.NOT_FOUND, "목록을 찾을 수 없습니다."));
+        if (shownTasks == null || taskRepository.countByUserIdAndListKey(userId, clientKey) != shownTasks) {
+            throw new RuleException(HttpStatus.CONFLICT,
+                    "다른 기기에서 이 목록의 할 일이 바뀌어서 지우지 않았어요. 새로고침해서 확인한 뒤 다시 지워 주세요.");
+        }
+        // 목록이 하나도 없으면 기기에 저장된 예전 목록을 다시 올린다. 두 기기가 하나씩 지워도 마지막은 남긴다.
+        if (taskListRepository.countByUserId(userId) <= 1) {
+            throw new RuleException(HttpStatus.CONFLICT, "마지막 할 일 목록은 지울 수 없어요.");
+        }
         notificationRepository.deleteByUserAndTaskList(userId, clientKey);
         taskRepository.deleteByUserIdAndListKey(userId, clientKey);
         taskListRepository.deleteByUserIdAndClientKey(userId, clientKey);

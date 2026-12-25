@@ -322,6 +322,23 @@ test('B1 다른 기기에서 수정 후 새 요청이 대기 중이어도 옛 �
   assert.equal(db.tasks[0].starred, true)
 })
 
+test('다른 기기에서 할 일을 넣은 목록은 지우지 않고 그 할 일을 보여 준다', async () => {
+  db = { lists: [list, { ...list, id: 'rest' }], tasks: [] }
+  await open()
+  db.tasks.push(task('phone'))
+  const shown: (string | null)[] = []
+  globalThis.fetch = async (input, init) => {
+    if (init?.method !== 'DELETE') return server(input, init)
+    shown.push(new URL(String(input), win.location.href).searchParams.get('taskCount'))
+    return shown.at(-1) === String(db.tasks.length) ? server(input, init)
+      : Response.json({ message: '지우지 않았어요' }, { status: 409 })
+  }
+  await run(() => value.handleDeleteList('work', 0))
+  assert.deepEqual([ids(value.taskLists), ids(value.tasks), toasts], [['work', 'rest'], ['phone'], ['지우지 않았어요']])
+  await run(() => value.handleDeleteList('work', 1))
+  assert.deepEqual([ids(value.taskLists), ids(value.tasks), shown], [['rest'], [], ['0', '1']])
+})
+
 test('B2 목록 삭제 실패 시 대기 중이던 수정 결과를 되돌리지 않는다', async () => {
   db = { lists: [list, { ...list, id: 'other' }], tasks: [task('a')] }
   await open()

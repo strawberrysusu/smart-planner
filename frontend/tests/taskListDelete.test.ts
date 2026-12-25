@@ -41,7 +41,7 @@ test('목록과 할 일은 먼저 물어본 뒤에만 지우고, 묻는 사이 �
   assert.equal(onDeleteList.mock.callCount(), 0)
   await click('button[aria-label="업무 목록 삭제"]')
   await answer('confirm')
-  assert.deepEqual(onDeleteList.mock.calls.map(call => call.arguments), [['work']])
+  assert.deepEqual(onDeleteList.mock.calls.map(call => call.arguments), [['work', 3]])
 
   await act(async () => [...doc.querySelectorAll('button')].find(b => b.textContent.startsWith('완료됨'))!.click())
   await click('button[aria-label="끝낸 일 삭제"]')

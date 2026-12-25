@@ -27,6 +27,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     long countByUserId(Long userId);
 
+    long countByUserIdAndListKey(Long userId, String listKey);
+
     void deleteByUserIdAndListKey(Long userId, String listKey);
 
     @Query("select t from Task t join User u on u.id = t.userId where coalesce(u.timezone, 'Asia/Seoul') = :zone"

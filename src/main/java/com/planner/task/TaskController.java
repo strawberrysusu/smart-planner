@@ -101,8 +101,9 @@ public class TaskController {
     }
 
     @DeleteMapping("/lists/{id}")
-    public ResponseEntity<?> deleteList(@PathVariable String id, HttpServletRequest httpRequest) {
-        taskService.deleteList(LoginSession.getUserId(httpRequest), id);
+    public ResponseEntity<?> deleteList(@PathVariable String id, @RequestParam(required = false) Long taskCount,
+            HttpServletRequest httpRequest) {
+        taskService.deleteList(LoginSession.getUserId(httpRequest), id, taskCount);
         return ResponseEntity.noContent().build();
     }
 
