@@ -19,6 +19,7 @@ let root: ReturnType<typeof createRoot>
 let socialLogins: { providers: string[]; passwordRequired: boolean } | undefined
 let verification: unknown
 let stillSignedIn: boolean
+let sessionQueries: number
 let methods: { emailAllowed: boolean; mailAvailable: boolean; googleClientId?: string }
 
 beforeEach(() => {
@@ -27,14 +28,20 @@ beforeEach(() => {
   socialLogins = undefined
   methods = { emailAllowed: true, mailAvailable: true }
   stillSignedIn = true
+  sessionQueries = 0
   setCurrentUserId(user.id)
   proof.saveSettingsProof('mock-initial', 600_000)
   root = createRoot(doc.body.appendChild(doc.createElement('div')) as unknown as HTMLElement)
   globalThis.fetch = async (path, init) => {
     if (path === '/api/settings') return Response.json({ user, situations: [], emailNotify: false, mailAvailable: true, socialLogins })
     if (path === '/api/auth/google/config') return Response.json({ enabled: false })
-    if (path === '/api/settings/password' && init?.method === 'PUT') return new Response(null, { status: 204 })
-    if (path === '/api/auth/me') return stillSignedIn ? Response.json(user) : Response.json({ message: '로그인이 필요합니다.' }, { status: 401 })
+    if (path === '/api/settings/password' && init?.method === 'PUT') {
+      return new Response(null, { status: 204, headers: { 'X-Planner-Session-Ended': String(!stillSignedIn) } })
+    }
+    if (path === '/api/auth/me') {
+      sessionQueries++
+      return new Response(null, { status: 503 })
+    }
     if (path === '/api/reauth' && init?.method === 'GET') return Response.json(methods)
     if (path === '/api/reauth/email' && init?.method === 'POST') return new Response(null, { status: 204 })
     if (path === '/api/reauth' && init?.method === 'POST') {
@@ -165,6 +172,7 @@ for (const signedIn of [true, false]) {
       input.dispatchEvent(new win.Event('input', { bubbles: true }))
     }))
     await click('비밀번호 바꾸기')
+    assert.equal(sessionQueries, 0)
     assert.deepEqual(logouts, signedIn ? [] : ['password'])
     if (signedIn) assert.match(doc.body.textContent, /비밀번호를 바꿨어요\. 다음 로그인부터/)
   })

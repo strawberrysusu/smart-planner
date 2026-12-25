@@ -25,6 +25,7 @@ export type ApiResult<T> = {
   ok: boolean
   status: number
   data: T | null
+  sessionEnded?: boolean
   challenge?: GoogleLinkChallenge | GoogleSignupChallenge | GoogleChoiceChallenge
   recovery?: RecoveryChallenge
   enrollment?: SocialEnrollment
@@ -380,7 +381,9 @@ async function send<T>(
     if (!readable) {
       return invalidResponse<T>(response.status)
     }
-    return { ok: true, status: response.status, data: data as T, message: '', code: '' }
+    const result: ApiResult<T> = { ok: true, status: response.status, data: data as T, message: '', code: '' }
+    if (path === '/api/settings/password') result.sessionEnded = response.headers.get('X-Planner-Session-Ended') === 'true'
+    return result
   }
 
   const code = pickCode(data)

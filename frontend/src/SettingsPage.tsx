@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { api, checkAccount, getCurrentUserId, type Logout, type User } from './api'
+import { api, getCurrentUserId, type Logout, type User } from './api'
 import { confirmDialog } from './ui/confirmDialog'
 import SettingsReauth from './SettingsReauth'
 import { clearSettingsProof, hasSettingsProof } from './settingsProof'
@@ -33,6 +33,7 @@ type Props = {
 }
 
 type SettingsMenuProps = Props & {
+  beforePasswordChange?: () => boolean
   onBackground?: () => void
   plannerOptions?: ReactNode
   onLogout: Logout
@@ -107,7 +108,7 @@ function SettingsModalShell({
   )
 }
 
-function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogout, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
+function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogout, beforePasswordChange, vocaUrl, variant = 'page', initialView = 'menu', section, onSectionChange }: SettingsMenuProps) {
   const direct = initialView === 'account'
   const [localSection, setLocalSection] = useState<'menu' | 'account' | 'interview'>(initialView)
   const [proof, setProof] = useState<'verify' | 'password' | 'expired' | 'verified'>(() => hasSettingsProof() ? 'verified' : 'verify')
@@ -164,7 +165,7 @@ function SettingsPage({ onBackground, plannerOptions, onMeChange, onBack, onLogo
   }
   if (view === 'account') {
     const account = <AccountSettings onMeChange={onMeChange} onBack={backToSettings} embedded={inModal}
-      onPasswordSaved={passwordSaved} onLogout={onLogout}
+      onPasswordSaved={passwordSaved} onLogout={onLogout} beforePasswordChange={beforePasswordChange}
       onRecheck={() => { clearSettingsProof(); setProof('password') }} />
     const canGoBackToMenu = initialView === 'menu'
     return inModal
@@ -327,7 +328,8 @@ function LabelSettingsSection() {
   )
 }
 
-function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, onRecheck, embedded = false }: Props & {
+function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, beforePasswordChange, onRecheck, embedded = false }: Props & {
+  beforePasswordChange?: () => boolean
   embedded?: boolean; onPasswordSaved: () => void; onLogout: Logout; onRecheck: () => void
 }) {
   const { preferences } = useSettingsPreferences()
@@ -384,7 +386,7 @@ function AccountSettings({ onMeChange, onBack, onPasswordSaved, onLogout, onRech
       {data !== null && (
         <div className="settings settings-form">
           <NicknameForm user={data.user} onSaved={(user) => patchUser(user.id, { nickname: user.nickname })} />
-          <PasswordForm onSaved={onPasswordSaved} onSignedOut={() => void onLogout('password')} />
+          <PasswordForm beforeChange={beforePasswordChange} onSaved={onPasswordSaved} onSignedOut={() => void onLogout('password')} />
           <LogoutAll userId={data.user.id} onLogout={onLogout} />
           <SocialLoginSettings user={data.user} socialLogins={data.socialLogins} onLogout={onLogout} onRecheck={onRecheck} />
           <GoogleAuth key={data.user.id} purpose="link" userId={data.user.id} userEmail={data.user.email} />
@@ -534,7 +536,9 @@ function NicknameForm({ user, onSaved }: { user: User; onSaved: (user: User) => 
   )
 }
 
-function PasswordForm({ onSaved, onSignedOut }: { onSaved: () => void; onSignedOut: () => void }) {
+function PasswordForm({ beforeChange, onSaved, onSignedOut }: {
+  beforeChange?: () => boolean; onSaved: () => void; onSignedOut: () => void
+}) {
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -548,16 +552,15 @@ function PasswordForm({ onSaved, onSignedOut }: { onSaved: () => void; onSignedO
       setError(tr('새 비밀번호와 확인이 서로 달라요.'))
       return
     }
+    if (busy || beforeChange?.() === false) return
     setBusy(true)
     const result = await api<null>('PUT', '/api/settings/password', { currentPassword: current, newPassword: next })
-    // 로그인 유지로 들어온 기기는 서버가 이 로그인도 함께 끝낸다.
-    const signedOut = result.ok && (await checkAccount('conflict')).status === 401
     setBusy(false)
     if (result.ok) {
       setCurrent('')
       setNext('')
       setConfirm('')
-      if (signedOut) onSignedOut()
+      if (result.sessionEnded) onSignedOut()
       else onSaved()
     } else {
       setError(result.message)

@@ -165,7 +165,7 @@ public class SettingsController {
         if (result.outcome() == PasswordChange.CHANGED_ELSEWHERE) {
             return message(HttpStatus.CONFLICT, "그사이 다른 곳에서 비밀번호가 바뀌어서 바꾸지 않았습니다. 바뀐 비밀번호로 다시 해 주세요.");
         }
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.noContent().header("X-Planner-Session-Ended", Boolean.toString(remembered)).build();
     }
 
     @PutMapping("/situation")

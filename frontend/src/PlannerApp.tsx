@@ -403,14 +403,19 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
     setRecentLabelIds((prev = []) => [key, ...prev.filter(item => item !== key)].slice(0, 3))
   }
 
-  const handleLogout: Logout = (scope) => {
-    // 비밀번호를 바꿔 서버에서 이미 로그인이 끝났다. 취소할 수 없으므로 묻지 않는다.
-    if (scope === 'password') return onLogout(scope)
+  function canLeaveMemos(message: string) {
     if (teamMemo.phase === 'saving' || memoStatus === 'saving' || (memoStatus === 'failed' && localSavePending.current)) {
       setToastMessage(tr('저장 중이에요. 저장이 끝난 뒤 다시 눌러 주세요.'))
-      return
+      return false
     }
-    if ((teamMemo.unsaved || memoStatus === 'failed') && !window.confirm(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
+    return !(teamMemo.unsaved || memoStatus === 'failed') || window.confirm(message)
+  }
+
+  const beforePasswordChange = () => canLeaveMemos(tr('비밀번호를 바꾸면 로그아웃되어 저장하지 않은 메모가 사라질 수 있어요. 계속할까요?'))
+
+  const handleLogout: Logout = (scope) => {
+    // 비밀번호 변경은 요청 전에 확인한다. 성공 후에는 이미 서버에서 로그아웃된 상태다.
+    if (scope !== 'password' && !canLeaveMemos(tr('저장하지 않은 변경 사항을 버릴까요?'))) return
     return onLogout(scope)
   }
 
@@ -1279,6 +1284,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
           onMeChange,
           onBack: closeSettings,
           onLogout: handleLogout,
+          beforePasswordChange,
           vocaUrl: vocaLink,
         }}
       />
@@ -1308,6 +1314,7 @@ function PlannerScreen({ me, onLogout, onMeChange, notificationSlot, store }: Pr
         }}
         onMeChange={onMeChange}
         onLogout={handleLogout}
+        beforePasswordChange={beforePasswordChange}
         vocaUrl={vocaLink}
         onOpenFeature={openFeaturePanel}
         onOpenCalendar={openCalendar}
