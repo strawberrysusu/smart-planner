@@ -399,6 +399,11 @@ export function useLocalTasks({
         })
         // 마감일을 새로 정하면 다시 자동 보관 대상이 된다.
         if (next.archiveReason === 'restored' && 'dueDate' in edited) next.archiveReason = undefined
+        // 마감이 지나 보관한 할 일은 마감을 미루거나 없애면 보관함에서 꺼낸다.
+        if (next.archiveReason === 'overdue' && 'dueDate' in edited) {
+          const active = unarchived(next, next.completed, todayIso)
+          if (!active.archiveReason) return active
+        }
         return next
       }, tr('할 일을 수정했어요.'), 'PUT', true)
       if (saved) return true

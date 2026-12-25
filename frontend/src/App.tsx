@@ -25,7 +25,7 @@ import { alertDialog } from './ui/confirmDialog'
 import './ui/confirmDialog.css'
 import './App.css'
 import './LoginLayout.css'
-import { tr } from './i18n'
+import { tr, trServer } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
 
 const ScheduleAccountHelp = lazy(() => import('./ui/components/ScheduleAccountHelp').then(m => ({ default: m.ScheduleAccountHelp })))
@@ -229,8 +229,8 @@ function Session() {
     setMe((prev) => (prev && prev.id === id ? { ...prev, ...fields } : prev))
   }
 
-  function finishLogout(notice: string) {
-    clearAllDrafts()
+  function finishLogout(notice: string, keepDrafts = false) {
+    if (!keepDrafts) clearAllDrafts()
     changeSession(null)
     setMe(null)
     setScreen('login')
@@ -240,6 +240,11 @@ function Session() {
   }
 
   async function logout(scope?: LogoutScope) {
+    if (scope === 'password') {
+      // 로그아웃을 고른 것이 아니므로 쓰던 면접 답은 다시 로그인한 뒤 이어 쓸 수 있게 둔다.
+      finishLogout(trServer('비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.'), true)
+      return
+    }
     if (scope === 'unlink-kakao' || scope === 'unlink-naver') {
       if (!me || getCurrentUserId() !== me.id) return
       const provider = scope === 'unlink-kakao' ? 'kakao' : 'naver'

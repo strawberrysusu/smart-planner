@@ -100,6 +100,11 @@ public class User {
         this.emailVerified = true;
     }
 
+    // 간편 가입은 이름을 묻지 않는다. 모두 같은 이름이면 팀에서 구분할 수 없어 숫자를 붙인다.
+    public static String temporaryNickname() {
+        return "플래너 회원 " + (1000 + RANDOM.nextInt(9000));
+    }
+
     public String ensureLocalKey() {
         if (localKey == null) {
             byte[] bytes = new byte[32];

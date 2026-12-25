@@ -9,8 +9,8 @@
 1. [SignupForm.tsx](../../frontend/src/SignupForm.tsx)의 `submit`이 비밀번호와 확인 칸을 비교해요. 둘이 다르면 여기서 멈춰요. 같으면 이메일·비밀번호·닉네임 세 값만 `POST /api/auth/signup`으로 보내요.
 2. [AuthController.java](../../src/main/java/com/planner/auth/AuthController.java)를 열어 `@RequestMapping("/api/auth")`과 `@PostMapping("/signup")`을 찾아요. 두 부분을 이으면 방금 본 주소가 돼요. `@`로 시작하는 표시는 스프링이 어느 메서드를 부를지 정하는 데 쓰여요.
 3. [SignupValidator.java](../../src/main/java/com/planner/auth/SignupValidator.java)에서 이메일 모양, 비밀번호 길이와 쉬운 조합, 닉네임을 확인해요. 틀린 값은 `400`, 이미 가입한 주소는 `409`로 응답해요.
-4. [AuthService.java](../../src/main/java/com/planner/auth/AuthService.java)의 `createUser`는 비밀번호 원문 대신 BCrypt로 만든 해시를 저장해요. 같은 비밀번호를 새로 해시해도 값이 달라질 수 있어서 로그인할 때는 `matches`를 사용해요.
-5. 회원을 만들면 `201`이 돌아와요. [App.tsx](../../frontend/src/App.tsx)의 `onSignedUp`은 로그인 창을 열어요. 아직 내 일정을 읽을 수 있는 상태는 아니에요.
+4. 값이 맞아도 아직 회원을 만들지 않아요. [SignupVerificationService.java](../../src/main/java/com/planner/auth/SignupVerificationService.java)가 6자리 인증번호를 메일로 보내고, 번호와 비밀번호 해시를 10분 동안만 기억해요. 비밀번호는 원문 대신 BCrypt로 만든 해시를 써요. 같은 비밀번호를 새로 해시해도 값이 달라질 수 있어서 로그인할 때는 `matches`를 사용해요.
+5. 메일로 받은 번호를 `POST /api/auth/signup/verify`로 보내면 [AuthService.java](../../src/main/java/com/planner/auth/AuthService.java)의 `createUserWithPasswordHash`가 회원을 저장하고 `201`이 돌아와요. [App.tsx](../../frontend/src/App.tsx)의 `onSignedUp`은 로그인 창을 열어요. 아직 내 일정을 읽을 수 있는 상태는 아니에요.
 
 ### 다음 요청 때도 내가 누군지 어떻게 알까요?
 
@@ -32,7 +32,7 @@
 
 - 공용 PC에서는 로그인 유지를 끄고, 끝나면 로그아웃해요. 유지하지 않을 때 30분간 사용하지 않으면 다시 로그인해야 해요. 글을 쓰는 동안에는 [sessionActivity.ts](../../frontend/src/sessionActivity.ts)가 키 입력 같은 조작을 감지해요.
 - 개인 기기에서 로그인을 유지하면 세션이 사라져도 기기 인증이 유효한 동안 다시 확인할 수 있어요. 서버의 [PersistentLoginService.java](../../src/main/java/com/planner/auth/PersistentLoginService.java)와 [LoginCheckInterceptor.java](../../src/main/java/com/planner/config/LoginCheckInterceptor.java)를 함께 봐요. 자동 조회 자체로 만료를 계속 미루지 않아요.
-- Google 로그인은 [선택 기능](../google-login.md)이에요. 서버가 기능을 꺼 둔 경우에는 안내만 보여요. 이메일이 일치해도 기존 회원은 먼저 로그인하고 설정에서 직접 연결해요.
+- Google 로그인은 [선택 기능](../google-login.md)이에요. 서버가 기능을 꺼 둔 경우에는 버튼이 보이지 않아요. 이메일이 일치하는 기존 회원은 처음 한 번 펜타스크 비밀번호를 확인하면 연결돼요.
 
 ### 여기까지 이해했는지 확인해요
 

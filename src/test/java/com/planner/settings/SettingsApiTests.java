@@ -261,6 +261,27 @@ class SettingsApiTests {
     }
 
     @Test
+    void wrongCurrentPasswordsBeforeAResetAreNotCountedAfterwards() throws Exception {
+        String email = "set-pw-reset@example.com";
+        String change = "{\"currentPassword\":\"plan-test-77\",\"newPassword\":\"new-password-1\"}";
+        MockHttpSession me = TestAccounts.surveyed(mvc, email, "재설정", "STUDENT", "SOLO");
+        for (int i = 0; i < SettingsController.PASSWORD_CHECK_LIMIT; i++) {
+            putJson(me, "/api/settings/password", "{\"currentPassword\":\"guess" + i + "\",\"newPassword\":\"new-password-1\"}")
+                    .andExpect(status().isBadRequest());
+        }
+        putJson(me, "/api/settings/password", change).andExpect(status().isTooManyRequests());
+
+        var user = userRepository.findByEmail(email).orElseThrow();
+        user.changePasswordHash(user.getPasswordHash()); // 재설정처럼 세션 버전만 올린다
+        userRepository.save(user);
+        MockHttpSession again = (MockHttpSession) mvc.perform(post("/api/auth/login").header(HEADER, "fetch")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"plan-test-77\"}"))
+                .andExpect(status().isOk()).andReturn().getRequest().getSession(false);
+        putJson(again, "/api/settings/password", change).andExpect(status().isNoContent());
+    }
+
+    @Test
     void wrongCurrentPasswordIsLimitedPerAccount() throws Exception {
         MockHttpSession me = TestAccounts.surveyed(mvc, "set-pw-limit@example.com", "제한", "STUDENT", "SOLO");
         MockHttpSession other = TestAccounts.surveyed(mvc, "set-pw-limit2@example.com", "다른사람", "STUDENT", "SOLO");

@@ -36,7 +36,7 @@ export type ApiResult<T> = {
 }
 
 export const ACCOUNT_CHANGED = 'ACCOUNT_CHANGED'
-export type LogoutScope = 'all' | 'delete' | `unlink-${SocialProvider}`
+export type LogoutScope = 'all' | 'delete' | 'password' | `unlink-${SocialProvider}`
 export type Logout = (scope?: LogoutScope) => void | Promise<void>
 
 export const SCHEDULE_CHANGED = 'SCHEDULE_CHANGED'

@@ -84,14 +84,34 @@ test('팀 날짜 라벨은 회원이 달라도 같은 이름이면 하나만 보
   assert.equal(study()[0].getAttribute('aria-pressed'), 'true')
   assert.ok(doc.body.textContent?.includes('내 스터디'))
   assert.ok(doc.body.textContent?.includes('팀원 스터디'))
+  // 팀 일정은 모두 라벨이 없어서, 끄면 전부 사라지는 '라벨 없음'은 팀 목록에 넣지 않는다.
+  assert.doesNotMatch(section().textContent, /라벨 없음/)
+  const dayLabels = () => [...doc.querySelectorAll<HTMLElement>('span')].find(el => el.textContent === '팀 날짜 라벨')?.parentElement?.textContent ?? ''
+  assert.match(dayLabels(), /스터디/)
   await click(study()[0])
   assert.equal(study()[0].getAttribute('aria-pressed'), 'false')
+  assert.doesNotMatch(dayLabels(), /스터디/)
   assert.ok(doc.body.textContent?.includes('내 스터디'))
   assert.ok(doc.body.textContent?.includes('팀원 스터디'))
   await click(study()[0])
   assert.equal(study()[0].getAttribute('aria-pressed'), 'true')
+  assert.match(dayLabels(), /사용자스터디.*팀원스터디/)
+  await click(find('section[aria-label="팀원 필터"] button', '팀원'))
+  assert.match(dayLabels(), /사용자스터디/)
+  assert.doesNotMatch(dayLabels(), /팀원스터디/)
+  await click(find('section[aria-label="팀원 필터"] button', '팀원'))
   assert.ok(doc.body.textContent?.includes('내 스터디'))
   assert.ok(doc.body.textContent?.includes('팀원 스터디'))
+})
+
+test('내 달력에서 라벨 없음을 껐어도 팀 달력의 일정은 보인다', async () => {
+  await render()
+  assert.ok(!doc.querySelector('[aria-label="라벨 보기"], section[aria-label="팀 라벨"]'))
+  await click(find('button[aria-pressed]', '내 달력'))
+  await click(find('section[aria-label="내 캘린더"] button', '라벨 없음'))
+  assert.equal(find('section[aria-label="내 캘린더"] button', '라벨 없음').getAttribute('aria-pressed'), 'false')
+  await click(find('button[aria-pressed]', '팀 달력'))
+  assert.ok(doc.body.textContent.includes(span.title))
 })
 
 test('팀 전체 기간 검색은 필터를 바꾸지 않고 고른 일정만 표시한다', async () => {

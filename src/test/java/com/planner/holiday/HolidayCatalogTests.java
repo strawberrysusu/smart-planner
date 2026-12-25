@@ -74,6 +74,15 @@ class HolidayCatalogTests {
     }
 
     @Test
+    void 일본의_대체휴일은_여러_해를_함께_계산해도_하루만_생긴다() {
+        Map<LocalDate, String> holidays = catalog.between(HolidayCountry.JP, 2025, 2027);
+
+        assertThat(holidays.entrySet().stream().filter(day -> day.getValue().equals("振替休日")).map(Map.Entry::getKey))
+                .containsExactly(LocalDate.of(2025, 2, 24), LocalDate.of(2025, 5, 6), LocalDate.of(2025, 11, 24),
+                        LocalDate.of(2026, 5, 6), LocalDate.of(2027, 3, 22));
+    }
+
+    @Test
     void 미국의_연방공휴일과_주말_대체일을_찾는다() {
         Map<LocalDate, String> holidays = catalog.between(HolidayCountry.US, 2026, 2026);
 

@@ -177,6 +177,20 @@ test('A2 지난 할 일을 복원하거나 완료를 풀면 새로고침해도 �
   assert.equal(db.tasks[0].archiveReason, 'overdue')
 })
 
+test('마감이 지나 보관된 할 일은 마감을 미루거나 없애면 보관함에서 나오고, 여전히 지난 날이면 남는다', async () => {
+  for (const [dueDate, archived] of [['2026-12-02', true], ['2026-12-20', false], [undefined, false]] as const) {
+    db = { lists: [list], tasks: [task('late', { dueDate: '2026-12-01' })] }
+    await open()
+    assert.equal(db.tasks[0].archiveReason, 'overdue')
+    await edit({ title: '제목만' })
+    assert.equal(db.tasks[0].archiveReason, 'overdue')
+    await edit({ dueDate })
+    await open()
+    assert.equal(db.tasks[0].dueDate ?? undefined, dueDate)
+    assert.deepEqual([Boolean(db.tasks[0].archivedAt), db.tasks[0].archiveReason ?? null], [archived, archived ? 'overdue' : null])
+  }
+})
+
 test('완료 시각이 없는 예전 할 일도 복원하면 완료가 풀리고 다시 열어도 보관함에 남지 않는다', async () => {
   db = { lists: [list], tasks: [
     task('legacy', { completed: true }),

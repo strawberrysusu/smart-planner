@@ -11,7 +11,7 @@ import { newRequestId } from '../../requestIds';
 import { registerBatch } from '../../batchRegistration';
 import { addDays, todayKey } from '../../dates';
 import { COLOR_CHOICES, swatches } from '../../labelColors';
-import { previewRepeat, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
+import { previewRepeat, repeatSpan, weekdayOf, type RepeatDraft } from '../utils/repeatDraft';
 import { convertSlot, storageZone } from '../utils/calendarTimeZone';
 import { MIDNIGHT, REMIND_CHOICES } from '../../reminders';
 import type { DayLabel, Schedule, TeamBrief } from '../../types';
@@ -308,6 +308,8 @@ function EventForm(props: EventModalProps) {
   const otherMissing = !batching && !labelOnly && Boolean(invalidOther);
   const limit = date ? addDays(date, 365) : maxDate;
   const lastAllowed = limit < maxDate ? limit : maxDate;
+  const untilLimit = date ? addDays(date, repeatSpan(date, repeat?.frequency)) : maxDate;
+  const lastUntil = untilLimit < maxDate ? untilLimit : maxDate;
   const selectedCategory = categories.find(c => c.id === calendarId);
   const savedLabel = !fields.dayLabelPicked && !other && day?.labelId.toString() === calendarId ? day : undefined;
   const dayColor = other?.customColor ?? savedLabel?.customColor;
@@ -596,7 +598,7 @@ function EventForm(props: EventModalProps) {
                   </label>
                   {repeatMode !== 'NONE' && repeatMode !== 'CUSTOM' && repeatMode !== 'ADVANCED' && <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
                     {tr('반복 종료일')}
-                    <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={until}
+                    <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastUntil} value={until}
                       aria-describedby={untilWaiting ? 'repeat-until-hint' : undefined}
                       onChange={e => { setUntil(e.target.value); setUntilTouched(true); setSaveError(''); }}
                       className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />
@@ -673,7 +675,7 @@ function EventForm(props: EventModalProps) {
                     </label>
                     {endMode === 'UNTIL' ? <label className="flex min-w-0 flex-col gap-1.5 font-label text-label-md">
                       {tr('반복 종료일')}
-                      <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastAllowed} value={until}
+                      <input type="date" required min={date ? addDays(date, 1) : minDate} max={lastUntil} value={until}
                         aria-describedby={untilWaiting ? 'repeat-until-hint' : undefined}
                         onChange={e => { setUntil(e.target.value); setUntilTouched(true); setSaveError(''); }}
                         className="w-full min-w-0 rounded border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low px-2 py-2 text-body-md" />

@@ -17,14 +17,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.planner.account.AccountDeletionService;
 import com.planner.support.TestAccounts;
 import com.planner.task.Task;
 import com.planner.task.TaskList;
 import com.planner.task.TaskListRepository;
 import com.planner.task.TaskRepository;
+import com.planner.user.UserRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,6 +48,12 @@ class TaskReminderServiceTests {
 
     @Autowired
     private NotificationRepository notificationRepository;
+
+    @Autowired
+    private AccountDeletionService accounts;
+
+    @Autowired
+    private UserRepository users;
 
     @BeforeEach
     @AfterEach
@@ -74,6 +83,25 @@ class TaskReminderServiceTests {
         notifications = notificationRepository.findTop30ByUserIdOrderByIdDesc(userId);
         assertThat(notifications).hasSize(2);
         assertThat(notifications.get(0).getMessage()).isEqualTo("오늘 마감: 12월 15일 제안서 정리");
+    }
+
+    @Test
+    void deadlineReachedWhileDeletionIsPendingIsRemindedOnceAfterRecovery() throws Exception {
+        MockHttpSession session = TestAccounts.signUpAndLogin(mvc, "task-rem-recover@example.com", "복구");
+        long userId = userIdOf(session);
+        saveTask(userId, "task-recover", LocalDate.of(2026, 12, 15));
+
+        accounts.requestDeletion(userId);
+        assertThat(taskRepository.findDueTaskReminders("Asia/Seoul", LocalDate.of(2026, 12, 15), LocalDate.of(2026, 12, 8),
+                LocalDate.of(2026, 12, 18), PageRequest.of(0, 1))).isEmpty();
+        assertThat(taskReminderService.sendDueTaskReminders(LocalDateTime.of(2026, 12, 15, 10, 0))).isZero();
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(userId)).isEmpty();
+
+        accounts.restore(userId, users.findById(userId).orElseThrow().getSessionVersion());
+        assertThat(taskReminderService.sendDueTaskReminders(LocalDateTime.of(2026, 12, 15, 10, 1))).isEqualTo(1);
+        assertThat(notificationRepository.findTop30ByUserIdOrderByIdDesc(userId)).singleElement()
+                .extracting(Notification::getMessage).isEqualTo("오늘 마감: 12월 15일 제안서 정리");
+        assertThat(taskReminderService.sendDueTaskReminders(LocalDateTime.of(2026, 12, 15, 10, 2))).isZero();
     }
 
     @Test

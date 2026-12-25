@@ -43,17 +43,20 @@ final class RepeatRule {
             throw bad("매월 반복할 때만 날짜를 선택해 주세요.");
         }
         boolean byCount = count != null;
+        // 윤일이 끼면 다음 해 같은 날짜가 366일 뒤라서, 매년 반복만 그날까지 허용한다.
+        long span = frequency == Frequency.YEARLY
+                ? Math.max(MAX_DAYS - 1, ChronoUnit.DAYS.between(start, start.plusYears(1))) : MAX_DAYS - 1;
         LocalDate until;
         if (byCount) {
             if (count < 2 || count > MAX_COUNT) throw bad("원본을 포함해 2~100회 사이로 선택해 주세요.");
             until = null;
         } else {
             until = DateTexts.parseDate(end);
-            if (until == null || !until.isAfter(start) || ChronoUnit.DAYS.between(start, until) >= MAX_DAYS) {
+            if (until == null || !until.isAfter(start) || ChronoUnit.DAYS.between(start, until) > span) {
                 throw bad("반복 종료일은 시작일 다음 날부터 시작일 포함 366일 안에서 선택해 주세요.");
             }
         }
-        long limitDays = byCount ? MAX_DAYS - 1 : ChronoUnit.DAYS.between(start, until);
+        long limitDays = byCount ? span : ChronoUnit.DAYS.between(start, until);
         LocalDate limit = start.plusDays(limitDays);
         var dates = new ArrayList<LocalDate>();
         dates.add(start);

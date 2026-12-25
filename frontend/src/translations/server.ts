@@ -79,6 +79,14 @@ export const SERVER: Record<string, Translation> = {
     '別のタブでアカウントが変わりました。画面を再読み込みします。',
   ],
   'Google 로그인이 설정되지 않았습니다.': ['Google sign-in is not set up.', 'Googleログインが設定されていません。'],
+  '이메일 도메인을 확인할 수 없습니다. 주소를 다시 확인해 주세요.': [
+    'We couldn\'t find that email domain. Check the address and try again.',
+    'メールアドレスのドメインを確認できません。アドレスをもう一度確認してください。',
+  ],
+  '탈퇴를 신청한 계정이에요. 비밀번호나 이메일 인증번호로 로그인해 주세요.': [
+    'Deletion was requested for this account. Sign in with your password or an email code.',
+    '退会を申請したアカウントです。パスワードまたはメールの認証番号でログインしてください。',
+  ],
   '연결 상태가 바뀌었어요. 설정을 다시 열어 주세요.': ['Your sign-in methods changed. Reopen settings.', '連携状態が変わりました。設定を開き直してください。'],
   '펜타스크 비밀번호로 본인 확인을 해 주세요.': ['Verify your identity with your pentask password.', 'pentaskのパスワードで本人確認をしてください。'],
   'Google 인증 시도가 너무 많습니다.': ['Too many Google verification attempts.', 'Google認証の試行回数が多すぎます。'],

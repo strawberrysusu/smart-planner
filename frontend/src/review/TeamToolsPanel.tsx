@@ -153,7 +153,7 @@ function Tools({ scheduleId, onChanged, teams = [], teamId, onPickTeam }: Props 
     </fieldset>}
     {owner && <fieldset disabled={busy} className="tools-card"><legend>{tr('내 일정의 부재중 표시')}</legend>
       <label className="tools-chip"><input type="checkbox" checked={owner.away} onChange={() => run(markAway)} />{tr(' 부재중')}</label>
-      <p className="tools-hint">{tr('충돌 경고에는 제목이나 사유가 나오지 않아요. 기존 팀 캘린더의 공개 설정은 바뀌지 않아요.')}</p>
+      <p className="tools-hint">{tr('충돌 경고에는 제목이나 사유가 나오지 않아요. 기존 팀 캘린더의 공개 설정은 바뀌지 않아요.')} {tr('나만 보기 일정은 부재중으로 표시해도 팀원의 빈 시간 찾기와 충돌 확인에 반영되지 않아요.')}</p>
       {owner.guests.length > 0 && <><strong className="tools-section-label">{tr('보낸 초대')}</strong><ul className="collab-guests">{owner.guests.map(g => <li key={g.userId}><span>{g.nickname}</span><span>{tr(labels[g.reply])}</span><button type="button" className="tools-secondary" aria-label={tr('{0}님 초대 취소', g.nickname)} onClick={() => run(() => cancelInvite(g))}>{tr('초대 취소')}</button></li>)}</ul></>}
     </fieldset>}
     {!loading && <fieldset disabled={busy} className="tools-card"><legend>{tr('팀원과 시간 맞추기')}</legend>

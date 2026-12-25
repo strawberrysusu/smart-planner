@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { previewRepeat, weekdayOf } from '../src/ui/utils/repeatDraft.ts'
+import { previewRepeat, repeatSpan, weekdayOf } from '../src/ui/utils/repeatDraft.ts'
 
 test('월요일 야간 일정과 일요일 회차를 기기 시간대와 무관하게 계산한다', () => {
   assert.equal(weekdayOf('2032-03-01'), 1)
@@ -26,6 +26,17 @@ test('간격·지정 월일·매년·횟수·직접 날짜를 미리 계산한�
   assert.ok(previewRepeat('2032-01-01','2032-01-01',{frequency:'CUSTOM',dates:[]}).error)
   assert.ok(previewRepeat('2032-01-01','2032-01-01',{frequency:'CUSTOM',dates:['2032-01-01']}).error)
   assert.ok(previewRepeat('2032-01-01','2032-01-01',{frequency:'CUSTOM',dates:['2033-01-02']}).error)
+})
+test('윤일이 끼면 매년 반복만 다음 해 같은 날짜까지 고를 수 있다', () => {
+  const yearly = { frequency: 'YEARLY', weekdays: [] } as const
+  const plan = (rule: { until?: string; count?: number }) => previewRepeat('2027-05-05', '2027-05-05', { ...yearly, weekdays: [], ...rule })
+  assert.deepEqual(plan({ until: '2028-05-05' }), { count: 2, error: '', last: '2028-05-05' })
+  assert.deepEqual(plan({ count: 2 }), { count: 2, error: '', last: '2028-05-05' })
+  assert.ok(plan({ until: '2028-05-06' }).error)
+  assert.ok(previewRepeat('2027-05-05', '2027-05-05', { frequency: 'MONTHLY', weekdays: [], until: '2028-05-05' }).error)
+  assert.equal(repeatSpan('2027-05-05', 'YEARLY'), 366)
+  assert.equal(repeatSpan('2027-05-05', 'DAILY'), 365)
+  for (const start of ['2026-12-25', '2027-02-28', '2028-02-29', '2028-03-01']) assert.equal(repeatSpan(start, 'YEARLY'), 365, start)
 })
 test('빈 종료일, 100회 초과, 마지막 일정의 연도 초과를 막는다', () => {
   const check = (until:string) => previewRepeat('2027-01-01','2027-01-01',{frequency:'DAILY',weekdays:[],until})

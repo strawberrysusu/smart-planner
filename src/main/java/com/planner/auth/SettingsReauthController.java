@@ -40,7 +40,7 @@ public class SettingsReauthController {
         java.util.Arrays.setAll(locks, i -> new Object());
     }
 
-    private record Failure(int count, long until) {}
+    private record Failure(int count, long until, int version) {}
     record Methods(boolean emailAllowed, boolean mailAvailable, String googleClientId) {}
     record Check(String password, String code, String credential, String preparedNonce) {
         @Override public String toString() { return "Check [redacted]"; }
@@ -52,6 +52,12 @@ public class SettingsReauthController {
         return new LoginSession.Principal(actor.userId(), actor.version(), actor.deviceHash(), request.getSession(false), false);
     }
 
+    // 비밀번호를 새로 만들면 세션 버전이 바뀐다. 예전 비밀번호로 틀린 횟수는 이어서 세지 않는다.
+    private Failure failure(LoginSession.Principal actor) {
+        Failure failure = failures.get(actor.userId());
+        return failure == null || failure.version() != actor.version() ? null : failure;
+    }
+
     @GetMapping
     public Methods methods(HttpServletRequest request) {
         var links = email.links(LoginSession.getUserId(request));
@@ -61,7 +67,7 @@ public class SettingsReauthController {
     @PostMapping("/email")
     public ResponseEntity<?> send(HttpServletRequest request) {
         var actor = actor(request);
-        Failure failure = failures.get(actor.userId());
+        Failure failure = failure(actor);
         if (blocked(failure)) return limited(failure);
         String error = email.send(actor);
         if (error == null) return ResponseEntity.noContent().build();
@@ -76,13 +82,13 @@ public class SettingsReauthController {
         boolean byGoogle = body.credential() != null || body.preparedNonce() != null;
         VerifiedGoogleIdentity identity = null;
         if (byGoogle && body.password() == null && body.code() == null) {
-            Failure failure = failures.get(id);
+            Failure failure = failure(actor);
             if (blocked(failure)) return limited(failure);
             // Google 서명 키를 가져오는 동안 다른 회원의 인증을 잠그지 않는다.
             identity = google.verify(actor, body.credential(), body.preparedNonce());
         }
         synchronized (locks[Math.floorMod(id, locks.length)]) {
-            Failure failure = failures.get(id);
+            Failure failure = failure(actor);
             if (blocked(failure)) return limited(failure);
             boolean byCode = body.code() != null;
             boolean verified = byGoogle ? google.matches(actor, identity)
@@ -92,7 +98,7 @@ public class SettingsReauthController {
                 long now = clock.millis();
                 if (failures.size() >= 10000) failures.values().removeIf(f -> f.until() <= now);
                 int count = failure != null && failure.until() > now ? failure.count() + 1 : 1;
-                Failure next = new Failure(count, now + WINDOW);
+                Failure next = new Failure(count, now + WINDOW, actor.version());
                 failures.put(id, next);
                 if (blocked(next)) return limited(next);
                 if (byGoogle) return error(403, "REAUTH_GOOGLE", "연결된 Google 계정으로 다시 확인해 주세요.");

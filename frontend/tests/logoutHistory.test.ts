@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
-import { Window, type HTMLButtonElement, type HTMLInputElement, type HTMLElement } from 'happy-dom'
+import { Window, type HTMLButtonElement, type HTMLInputElement, type HTMLElement, type HTMLTextAreaElement } from 'happy-dom'
 import { act, createElement } from 'react'
 import { createServer } from 'vite'
 
-async function openSettings(t: TestContext) {
+async function openSettings(t: TestContext, before?: (win: Window) => Promise<void>, team: object | null = null) {
   const win = new Window({ url: 'http://localhost/calendar?agenda=2026-12' })
   const doc = win.document
   Object.assign(globalThis, {
@@ -25,14 +25,17 @@ async function openSettings(t: TestContext) {
   })
   const user = { id: 2, nickname: '테스트', email: 'test@example.org', situation: 'STUDENT', useType: 'SOLO' }
   const state = {
-    allowLogout: false, loginCount: 0, logoutCount: 0, allStatus: 503, requests: [] as RequestInit[],
+    allowLogout: false, loginCount: 0, logoutCount: 0, allStatus: 503, requests: [] as RequestInit[], signedOut: false,
     providers: [] as string[], unlinkStatus: 503, unlinks: [] as RequestInit[],
     deletions: [] as RequestInit[], deleteResponse: () => Promise.resolve(new Response(null, { status: 503 })),
   }
   t.mock.method(globalThis, 'fetch', async (input: string, init: RequestInit) => {
     const url = new URL(input, win.location.href)
     switch (url.pathname) {
-      case '/api/auth/me': return Response.json(user)
+      case '/api/auth/me': return state.signedOut ? new Response(null, { status: 401 }) : Response.json(user)
+      case '/api/settings/password': state.signedOut = true; return new Response(null, { status: 204 })
+      case '/api/teams/1/memo': return Response.json({ text: '회의실 3층', revision: 1 })
+      case '/api/teams/calendar': return Response.json({ teamId: 1, teamName: '예시팀', month: url.searchParams.get('month'), members: [] })
       case '/api/auth/logout': state.logoutCount++; return new Response(null, { status: state.allowLogout ? 204 : 503 })
       case '/api/auth/login': state.loginCount++; return Response.json(user)
       case '/api/reauth': return Response.json(init.method === 'POST'
@@ -54,7 +57,7 @@ async function openSettings(t: TestContext) {
         state.deletions.push(init)
         return state.deleteResponse()
       case '/api/auth/google/config': return Response.json({ enabled: false })
-      case '/api/teams/me': return Response.json({ team: null })
+      case '/api/teams/me': return Response.json({ team })
       case '/api/calendar': return Response.json({ month: url.searchParams.get('month'), labels: [], dayLabels: [], schedules: [] })
       default: return new Response(null, { status: 404 })
     }
@@ -72,6 +75,7 @@ async function openSettings(t: TestContext) {
   const { default: App } = await vite.ssrLoadModule('/src/App.tsx')
   await act(async () => root.render(createElement(App)))
   await waitFor('#planner-sidebar')
+  await before?.(win)
   const settings = [...doc.querySelectorAll<HTMLInputElement>('#planner-sidebar button')].find(button => button.textContent.trim().endsWith('설정'))
   assert.ok(settings)
   await act(async () => settings.click())
@@ -163,6 +167,38 @@ test('모든 기기 로그아웃은 본인 확인 후에만 가능하고 취소�
   assert.equal(state.requests.length, 3)
   assert.equal(state.logoutCount, 0)
   assert.equal((await vite.ssrLoadModule('/src/settingsProof.ts')).hasSettingsProof(), false)
+  assert.equal((await vite.ssrLoadModule('/src/api.ts')).getCurrentUserId(), null)
+})
+
+test('비밀번호를 바꿔 이 기기의 로그인도 끝나면 묻지 않고 로그인 화면으로 가며 쓰던 면접 답은 남긴다', async t => {
+  const type = (win: Window, node: HTMLElement, value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(node), 'value')!.set!.call(node, value)
+    node.dispatchEvent(new win.InputEvent('input', { bubbles: true }))
+  })
+  const team = { id: 1, name: '예시팀', members: [{ id: 2, nickname: '테스트' }] }
+  const { doc, win, vite, waitFor, click, verify } = await openSettings(t, async win => {
+    const button = [...win.document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(b => b.textContent.includes('팀 달력'))
+    await act(async () => button!.click())
+    await act(async () => win.document.querySelector<HTMLButtonElement>('button[aria-label="일정 패널 펼치기"]')!.click())
+    const memo = () => [...win.document.querySelectorAll<HTMLTextAreaElement>('textarea[aria-label="팀 고정 메모"]')].find(box => !box.disabled)
+    for (let i = 0; i < 200 && !memo(); i++) await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)) })
+    assert.equal(memo()?.value, '회의실 3층')
+    await type(win, memo()!, '저장하지 않은 팀 메모')
+    assert.equal(memo()?.value, '저장하지 않은 팀 메모')
+  }, team)
+  const asked = t.mock.fn(() => false)
+  Object.assign(win, { confirm: asked })
+  win.sessionStorage.setItem('planner-draft:interview:2:1', 'dummy draft')
+  await click('.settings-menu > .settings-row')
+  await verify()
+  const inputs = [...doc.querySelectorAll<HTMLInputElement>('.settings-account input[type=password]')]
+  assert.equal(inputs.length, 3)
+  for (const [i, value] of ['mock-login', 'mock-new-password', 'mock-new-password'].entries()) await type(win, inputs[i], value)
+  await act(async () => inputs[2].closest('form')!.querySelector<HTMLButtonElement>('button[type=submit], button')!.click())
+  await waitFor('.login-layout form')
+  assert.match(doc.querySelector('.notice')!.textContent, /비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요/)
+  assert.equal(asked.mock.callCount(), 0)
+  assert.equal(win.sessionStorage.getItem('planner-draft:interview:2:1'), 'dummy draft')
   assert.equal((await vite.ssrLoadModule('/src/api.ts')).getCurrentUserId(), null)
 })
 

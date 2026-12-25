@@ -122,6 +122,14 @@ test('큰 화면에서 916px로 줄이면 왼쪽 달력은 남고 오른쪽 상�
   assert.equal(panel.getAttribute('aria-expanded'), 'true')
 })
 
+test('프로필 창은 다른 창처럼 Escape로 닫힌다', async () => {
+  await render(1280)
+  await click(find('header button[aria-label="설정 및 프로필"]'))
+  find('[role="dialog"][aria-label="프로필과 설정"]')
+  await act(async () => { win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' })) })
+  assert.ok(!doc.querySelector('[role="dialog"][aria-label="프로필과 설정"]'))
+})
+
 test('768~895px 세 줄 메뉴 버튼은 덮어 여는 메뉴를 제어한다. Escape로 닫으면 그 버튼에 초점이 돌아온다', async () => {
   await render(768)
   const toggle = find('header button[aria-label="메뉴 열기"]')

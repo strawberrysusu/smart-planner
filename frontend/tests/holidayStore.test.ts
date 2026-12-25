@@ -146,6 +146,20 @@ test('토요일 파란색 설정은 공휴일이 아닌 토요일만 파랗게 �
   assert.equal(dateToneClass(getCalendarDay('2026-12-15'), true), '')
 })
 
+test('먼 해로 건너뛴 뒤 그 사이 해를 열면 그해 공휴일을 받는다', async () => {
+  const sent = fakeFetch(url => {
+    const from = Number(/fromYear=(\d+)/.exec(url)![1])
+    return answer(calendar('KR', '대한민국', from, from + 2, { [`${from + 1}-10-09`]: '한글날' }))
+  })
+  await ensureHolidayYear(2026)
+  await ensureHolidayYear(2020)
+  await ensureHolidayYear(2024)
+  assert.equal(sent.length, 3)
+  for (const year of [2020, 2024, 2026]) assert.equal(getCalendarDay(`${year}-10-09`).holiday, '한글날', String(year))
+  await ensureHolidayYear(2025)
+  assert.equal(sent.length, 3)
+})
+
 test('설정에서 고른 나라의 공휴일을 요청하고, 바꾸면 이전 나라의 공휴일은 남기지 않는다', async () => {
   const sent = fakeFetch(url => url.includes('country=JP')
     ? answer(calendar('JP', '日本', 2025, 2027, { '2026-11-23': '勤労感謝の日' }))

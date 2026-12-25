@@ -263,6 +263,20 @@ test('로그인 시 탈퇴 예약은 복구 여부를 확인하며 유지 선택
   assert.deepEqual(loggedIn, [])
 })
 
+for (const [status, code, message, shown] of [
+  [409, 'ACCOUNT_RECOVERY_CLOSED', '탈퇴 취소 기한이 지났어요.', '탈퇴 취소 기한이 지났어요.'],
+  [429, 'TOO_MANY_REQUESTS', '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.', '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.'],
+  [401, 'UNAUTHORIZED', '내부 사유', '로그인을 마치지 못했어요. 다시 시도해 주세요.'],
+] as const) {
+  test('로그인 실패 안내는 다시 시도해도 소용없는 이유만 그대로 보여 준다 ' + status, async () => {
+    answer = () => json({ code, message }, status)
+    await visit('/oauth/kakao?state=s&code=c')
+    assert.equal(doc.querySelector('[role=alert]')?.textContent, shown)
+    assert.ok(doc.querySelector('input[type=password]'))
+    assert.deepEqual(loggedIn, [])
+  })
+}
+
 test('콜백 교환 도중 다른 계정으로 바뀌면 늦은 성공 응답을 쓰지 않는다', async () => {
   let resolve!: (response: Response) => void
   const pending = new Promise<Response>(done => { resolve = done })

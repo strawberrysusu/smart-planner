@@ -1149,6 +1149,8 @@ for (const settings of [false, true]) {
       await begin(() => json(status < 300 ? naverUser : { code, message: '다시 인증해 주세요.' }, status))
       await changeInput('password', 'test-only'); await click(submit); await credential(0)
       assert.ok(doc.querySelector('[role=alert]'))
+      // 다시 인증해도 소용없는 충돌만 서버가 알려 준 이유를 보여 준다.
+      if (!settings) assert.equal(doc.querySelector('[role=alert]')!.textContent === '다시 인증해 주세요.', code === 'GOOGLE_LINK_CONFLICT')
       assert.equal(hasButton(submit), false)
       assert.equal(hasButton(signupName), false)
       assert.equal(hasButton(pairName), settings && code === 'GOOGLE_LINK_CONFLICT')

@@ -1,6 +1,6 @@
 import { ScheduleDetails } from './ui/components/InspectorDrawer'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ACCOUNT_CHANGED, api, type ApiResult } from './api'
+import { ACCOUNT_CHANGED, api, getCurrentUserId, type ApiResult } from './api'
 import { monthKey, todayKey } from './dates'
 import { letterLimit } from './letters'
 import { myTeamPath, rememberedTeam, rememberTeam, teamsIn } from './teamChoice'
@@ -254,8 +254,10 @@ function TeamPage({
   }
 
   async function manage(path: string, body: { teamId: number; userId?: number }, message: string, confirmLabel: string) {
+    // 확인 창이 떠 있는 동안 다른 탭에서 계정이 바뀌면 새 계정에 적용하지 않는다.
+    const askedBy = getCurrentUserId()
     const confirmed = await confirmDialog({ message, confirmLabel, cancelLabel: tr('취소'), danger: true })
-    if (!confirmed) {
+    if (!confirmed || getCurrentUserId() !== askedBy) {
       return
     }
     setBusy(true)
@@ -276,6 +278,7 @@ function TeamPage({
 
   async function leave({ id: teamId, name }: Team) {
     const others = teams.length > 1
+    const askedBy = getCurrentUserId()
     const confirmed = await confirmDialog({
       message: others
         ? tr('\'{0}\' 팀에서 나갈까요? 마지막 한 명이 나가면 팀이 없어져요. 이 팀에만 보이던 일정·할 일 목록·목표는 나만 보기로 바뀌어요.', name)
@@ -284,7 +287,7 @@ function TeamPage({
       cancelLabel: tr('취소'),
       danger: true,
     })
-    if (!confirmed) {
+    if (!confirmed || getCurrentUserId() !== askedBy) {
       return
     }
     setBusy(true)

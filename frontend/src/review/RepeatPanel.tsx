@@ -4,7 +4,7 @@ import { api } from '../api'
 import { pendingRequest, type PendingRequest } from '../requestIds'
 import { tr, weekdayLabel } from '../i18n'
 import { addDays } from '../dates'
-import { previewRepeat, type Frequency, type RepeatDraft } from '../ui/utils/repeatDraft'
+import { previewRepeat, repeatSpan, type Frequency, type RepeatDraft } from '../ui/utils/repeatDraft'
 
 type Props = { scheduleId: number | null; onChanged: () => void; onNotice?: (text: string) => void; noEvents?: boolean }
 type Scope = 'THIS' | 'FOLLOWING' | 'ALL'
@@ -110,7 +110,7 @@ function Editor({id, onChanged, onNotice}: {id: number; onChanged: () => void; o
             <option value="COUNT">{tr('횟수 지정')}</option>
           </select></label>}
           {freq !== 'CUSTOM' && endMode === 'UNTIL' && <label>{tr('반복 종료일 ')}<input type="date" value={until}
-            min={startDate ? addDays(startDate, 1) : undefined} max={startDate ? addDays(startDate, 365) : undefined}
+            min={startDate ? addDays(startDate, 1) : undefined} max={startDate ? addDays(startDate, repeatSpan(startDate, freq)) : undefined}
             onChange={e=>setUntil(e.target.value)}/></label>}
           {freq !== 'CUSTOM' && endMode === 'COUNT' && <label>{tr('반복 횟수 (원본 포함) ')}<input type="number" min={2} max={100}
             value={repeatCount} onChange={e=>setRepeatCount(e.target.value)} /></label>}

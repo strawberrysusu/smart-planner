@@ -160,6 +160,15 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
 
     long countByUserId(Long userId);
 
+    // 라벨을 직접 고르지 않은 일정은 그 날짜의 라벨을 따른다. 휴지통에 있는 일정도 복원한 뒤 맞게 보이도록 함께 바꾼다.
+    @Modifying
+    @Query(value = """
+            update schedules set spoon_label_id = :labelId, spoon_reward = :reward
+             where user_id = :userId and schedule_date = :date and completed_at is null and occurrence_label_id is null
+            """, nativeQuery = true)
+    int changeDayReward(@Param("userId") Long userId, @Param("date") LocalDate date, @Param("labelId") Long labelId,
+            @Param("reward") int reward);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Schedule s where s.id = :id and s.userId = :userId")
     Optional<Schedule> findByIdAndUserIdForUpdate(@Param("id") Long id, @Param("userId") Long userId);

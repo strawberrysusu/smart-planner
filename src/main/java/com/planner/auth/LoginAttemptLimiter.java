@@ -70,6 +70,11 @@ public class LoginAttemptLimiter {
         }
     }
 
+    // 메일로 본인을 확인하고 비밀번호를 새로 만든 회원이 예전에 틀린 횟수 때문에 막히지 않게 한다.
+    public synchronized void passwordReset(String email) {
+        byEmail.remove(emailKey(email));
+    }
+
     private Duration waitTime(Attempts attempts, int limit, Instant now) {
         if (attempts == null || attempts.count() < limit) {
             return null;
