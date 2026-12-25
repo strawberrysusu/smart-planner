@@ -1,44 +1,124 @@
-# 스마트 플래너 (smart-planner)
+<div align="center">
+  <img src="frontend/public/icon-192.png" width="72" height="72" alt="">
+  <h1>pentask · 펜타스크</h1>
+  <p><strong>내 일정과 팀의 약속을 한눈에</strong></p>
+  <p>
+    <a href="https://pentask.duckdns.org/calendar"><strong>펜타스크 열기</strong></a> ·
+    <a href="#로컬-실행">로컬 실행</a> ·
+    <a href="#개발-가이드">개발 가이드</a>
+  </p>
+</div>
 
-날짜마다 라벨을 붙이는 내 캘린더와, 초대 코드로 모인 팀의 캘린더예요. 일정 알림, 추천 룰렛, 면접 연습, 목표도 들어 있어요.
+펜타스크는 **개인 일정과 할 일을 관리하고 팀원과 약속을 공유하는 웹 플래너**입니다. 금요일 발표 시간은 팀 달력에 공유하고, 목요일까지 끝낼 자료 검토는 내 할 일로 관리할 수 있습니다.
 
-**[펜타스크 열기](https://pentask.duckdns.org)** · [기존 주소](https://smart-planner.duckdns.org)로도 같은 계정과 일정을 사용할 수 있어요. 처음 여는 주소에서는 다시 로그인하세요.
+## 주요 화면
 
-## 오늘 처음이라면
+<table>
+  <tr>
+    <th width="50%">내 달력</th>
+    <th width="50%">팀 달력</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <a href="docs/screenshots/calendar.png"><img src="docs/screenshots/calendar.png" alt="12월 월간 달력에 수업, 팀 회의, 수영 일정과 마감일이 있는 할 일이 표시된 모습" width="100%"></a>
+      <br>색으로 일정을 구분하고 할 일의 마감일을 함께 봅니다.
+    </td>
+    <td valign="top">
+      <a href="docs/screenshots/team-week.png"><img src="docs/screenshots/team-week.png" alt="졸업 프로젝트 팀의 주간 시간표와 선택한 날짜의 팀원별 일정 및 고정 메모" width="100%"></a>
+      <br>팀원별로 빈 시간을 비교하고 공지는 팀 메모에 남깁니다.
+    </td>
+  </tr>
+  <tr>
+    <th>할 일</th>
+    <th>이끼풀 키우기</th>
+  </tr>
+  <tr>
+    <td valign="top">
+      <a href="docs/screenshots/tasks.png"><img src="docs/screenshots/tasks.png" alt="프로젝트, 취업 준비, 일상으로 나눈 할 일 목록과 남은 일수, 세부 단계, 완료율" width="100%"></a>
+      <br>큰 일을 단계별로 나누고 목록마다 진행률을 확인합니다.
+    </td>
+    <td valign="top">
+      <a href="docs/screenshots/kokedama.png"><img src="docs/screenshots/kokedama.png" alt="새싹을 모아 키운 이끼풀과 색상, 장식, 화분을 고르는 화면" width="100%"></a>
+      <br>하루 활동 목표에 맞춰 새싹을 모으고 이끼풀을 키웁니다.
+    </td>
+  </tr>
+</table>
 
-**첫 목표는 ‘제목을 공백으로 두면 왜 저장할 수 없을까?’를 내 말로 설명하는 거예요.** 전부 설치하기 전에 원하는 줄에서 시작하세요. 실제 화면에는 `pentask`라는 이름이 보여요.
+### 모바일 · 다크 모드
 
-| 지금 할 일 | 필요한 것 | 따라갈 곳 |
+<table>
+  <tr>
+    <th width="33%">일정 목록</th>
+    <th width="33%">할 일과 마감일</th>
+    <th width="33%">이끼풀</th>
+  </tr>
+  <tr>
+    <td><a href="docs/screenshots/mobile-agenda.png"><img src="docs/screenshots/mobile-agenda.png" width="100%" alt="휴대폰에서 시간순으로 본 오늘과 다음 날의 일정"></a></td>
+    <td><a href="docs/screenshots/mobile-tasks.png"><img src="docs/screenshots/mobile-tasks.png" width="100%" alt="휴대폰에서 확인하는 발표 자료 검토 단계와 마감일"></a></td>
+    <td><a href="docs/screenshots/mobile-kokedama.png"><img src="docs/screenshots/mobile-kokedama.png" width="100%" alt="다크 모드에서 본 이끼풀과 오늘의 활동 균형"></a></td>
+  </tr>
+</table>
+
+<sub>실제 앱에 예시 데이터를 넣어 캡처했습니다. 이미지를 누르면 크게 볼 수 있습니다.</sub>
+
+## 처음 사용하는 방법
+
+> **가입 없이 체험하기**<br>[로그인 화면](https://pentask.duckdns.org/calendar)에서 **게스트로 체험하기**를 누르고 날짜를 골라 일정을 추가해 보세요. 휴대폰에서는 **예시 일정 보기**를 먼저 펼치세요. 체험 중 입력한 내용은 저장되지 않습니다.
+
+1. **팀에 모이기** — 한 명이 **팀 관리**에서 팀을 만들고 초대 코드를 전달합니다. 나머지 팀원은 코드로 가입합니다.
+2. **약속 공유하기** — 새 일정을 만들 때 공유할 팀을 고릅니다. 개인 약속은 **나만 보기**로 두면 팀 달력에 표시되지 않습니다.
+3. **진행 상황 확인하기** — 할 일 목록과 목표는 기본적으로 비공개입니다. 공유할 팀을 선택하면 팀원이 완료 여부를 볼 수 있습니다.
+
+> **첫 팀에 가입하기 전**<br>기존 일정 중 ‘나만 보기’로 설정하지 않은 일정도 첫 팀에 보입니다. 공유 일정의 주소와 회의 링크도 함께 보이므로 가입 전에 확인하세요. 날짜에 붙인 라벨은 모든 소속 팀에 표시됩니다. [공유 범위 자세히 보기](https://pentask.duckdns.org/privacy.html)
+
+## 일정 하나가 저장되는 과정
+
+| 단계 | 하는 일 | 관련 코드 |
 | --- | --- | --- |
-| 한 줄씩 실행해 보기 | 브라우저 | [자바 체험 학습](https://pentask.duckdns.org/java-practice.html)을 로그인 없이 열고 ‘공백 3칸’에서 **다음 줄** 누르기 |
-| 버튼 눌러 보기 | 브라우저 | [플래너](https://pentask.duckdns.org)에서 로그인하고 **새 일정** 열기. 제목에 공백만 넣었다가 ‘치과 예약’으로 바꿀 때 창 아래 **일정 추가** 버튼이 켜지는지 보기 |
-| 자바 한 파일 실행하기 | JDK 17 | [IntelliJ를 처음 여는 단계부터](docs/team/practice/README.md) · [연습 1 완성본](docs/team/practice/answers/Answer1TitleCheck.java) |
-| 기호부터 읽기 | 설치 없이 가능 | [자바 첫 수업](docs/java-first.md)에서 점·괄호·세미콜론, 변수와 메서드를 한 줄씩 읽기 |
-| 창을 띄우는 파일 찾기 | 코드만 열어도 돼요 | [화면별 길잡이](frontend/README.md) · [버튼에서 서버까지](docs/explain/01-request-flow.md) |
-| 내 PC에서 전체 사이트 켜기 | 아래 프로그램 4개와 JDK 17 | [설치와 실행](#내-컴퓨터에서-켜기) · [막혔을 때 찾아보는 팀원 안내서](docs/beginner-guide.md) |
-| 고친 내용 확인하기 | 바꾼 부분에 따라 달라요 | [테스트 방법](#테스트-돌려-보기) · [팀에 공유하기](#고친-것-올리기) |
+| 1. 입력 | 날짜와 시간을 고르고 제목을 입력합니다. | [EventModal.tsx](frontend/src/ui/components/EventModal.tsx) |
+| 2. 요청 | **일정 추가**를 누르면 화면이 서버에 입력한 내용을 보냅니다. | [usePlannerEvents.ts](frontend/src/usePlannerEvents.ts) |
+| 3. 확인 | 서버가 로그인한 회원, 일정 시간, 공유할 팀을 확인합니다. | [CalendarController.java](src/main/java/com/planner/calendar/CalendarController.java) · [CalendarService.java](src/main/java/com/planner/calendar/CalendarService.java) |
+| 4. 저장 | JPA를 통해 MySQL의 `schedules` 테이블에 기록합니다. | [Schedule.java](src/main/java/com/planner/calendar/Schedule.java) · [ScheduleRepository.java](src/main/java/com/planner/calendar/ScheduleRepository.java) |
 
-처음 가입하면 이메일로 로그인한 뒤 상황 하나와 ‘혼자 쓰기’를 고르고 **시작하기**를 눌러요. 버튼 변화만 볼 때는 저장하지 않고 창을 닫아도 돼요.
+| 구성 | 사용 기술 |
+| --- | --- |
+| 화면 | React · TypeScript · Vite · Tailwind CSS |
+| 서버 | Java 17 · Spring Boot · Spring Data JPA |
+| 데이터와 배포 | MySQL 8 · Flyway · Docker Compose · GitHub Actions |
 
-### 코드에서 길을 잃었을 때
+## 로컬 실행
 
-1. IntelliJ에서 Shift를 두 번 누르고 [EventModal.tsx](frontend/src/ui/components/EventModal.tsx)를 찾아요. Ctrl+F(맥은 ⌘F)로 `!title.trim()`을 검색해요. 공백만 넣으면 이 조건 때문에 버튼이 꺼져요. 아직 서버에 요청이 가지 않아요. [CalendarController.java](src/main/java/com/planner/calendar/CalendarController.java)에서 `일정 제목을 입력해 주세요`도 찾아보세요. 다른 방식으로 빈 제목이 서버까지 왔을 때를 대비한 두 번째 검사예요.
-2. [버튼에서 서버까지](docs/explain/01-request-flow.md)에서 일정 제목이 어떤 파일을 거쳐 저장되는지 따라가요. 파일 이름이 낯설면 [코드 읽는 법](docs/beginner-guide.md#9-코드-읽는-법)을 참고하세요.
-3. [기능별 설명 11편](#설명-문서)에서 궁금한 화면을 골라요. 관련 테스트에서 어떤 값을 넣고 어떤 결과를 기대하는지도 살펴보세요.
+Git, JDK 17, Node.js 24, MySQL 8이 필요합니다. 처음 설치한다면 아래 **설치부터 첫 실행까지**를 펼쳐 보세요.
 
-> 공용 PC에서는 **이 기기에서 로그인 유지**를 끄고 사용 후 로그아웃하세요. 일정은 계정에 저장돼요. 초대로 들어온 팀원은 서로의 공개 일정을 볼 수 있어요. ‘나만 보기’ 일정은 팀 달력에 보이지 않고, 일정 메모는 공개를 선택한 경우에만 공유해요.
->
-> **서버에 저장된 할 일과 목록**은 두 주소에서 함께 볼 수 있어요. **고정 메모와 일부 보기 설정**은 브라우저가 주소마다 따로 보관해요. 기존 주소에서 필요한 메모를 복사하고 새 주소에 할 일이 모두 보이는지 확인하세요. 사이트 데이터를 지우면 브라우저에만 남은 자료는 복구할 수 없어요. [저장 방식과 공용 PC 주의 사항](frontend/README.md#이-기기의-개인-자료)을 확인하세요.
+1. [저장소](https://github.com/strawberrysusu/smart-planner)를 내려받고 프로젝트 폴더 `smart-planner`를 엽니다.
+2. 로컬 MySQL에서 [DB 생성 SQL](docs/db/01_create_database.sql)의 `your-password`를 본인이 정한 값으로 바꿔 한 번 실행합니다. 비밀번호를 넣은 SQL 파일은 저장소에 올리지 마세요.
+3. [설정 예시](config/secret.properties.example)를 `config/secret.properties`로 복사하고 `spring.datasource.password`에 같은 값을 넣습니다.
+4. 프로젝트 폴더에서 터미널을 두 개 열고 아래 명령을 각각 실행합니다.
 
-## 나는 어디까지 하면 되나요
+**터미널 1 · 서버**
 
-하려는 일에 따라 준비할 것이 달라요.
+```powershell
+.\gradlew.bat bootRun
+```
 
-| 하려는 일 | 설치할 것 | 볼 곳 |
-| --- | --- | --- |
-| 사이트를 써 보기만 해요 | 없음 | 위의 사이트 주소로 들어가서 가입하면 돼요 |
-| 시안, 문구 표, 써 본 후기 같은 파일을 올려요 | 없음 | [파일만 올리기](#파일만-올리기) |
-| 코드를 고치거나 내 컴퓨터에서 켜 봐요 | 프로그램 4개 | [내 컴퓨터에서 켜기](#내-컴퓨터에서-켜기) |
+macOS와 Linux에서는 `./gradlew bootRun`을 사용합니다.
+
+**터미널 2 · 화면**
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+[localhost:5173](http://localhost:5173)에서 접속합니다. 로컬에서 메일 발송을 설정하지 않았다면 같은 PC의 [개발용 발송함](http://localhost:8080/api/auth/mail-outbox)에서 가입 인증번호를 확인할 수 있습니다.
+
+## 개발 가이드
+
+[화면별 코드 찾기](frontend/README.md) · [요청과 응답 흐름](docs/explain/01-request-flow.md) · [팀 달력](docs/explain/04-calendar-team.md) · [동시 수정 처리](docs/explain/08-concurrency.md) · [배포 안내](docs/deploy.md)
+
+<details>
+<summary><strong>설치부터 첫 실행까지 · Windows와 macOS</strong></summary>
 
 ## 먼저 알아 둘 말
 
@@ -193,6 +273,11 @@ npm run dev
 - 화면: 터미널을 누르고 `Ctrl+C`를 눌러요. Mac도 `control+C`예요.
 - 서버: IntelliJ 아래쪽 `Run` 창의 빨간 네모를 눌러요.
 
+</details>
+
+<details>
+<summary><strong>실행 오류 해결 · 포트와 DB 연결</strong></summary>
+
 ## 자주 막히는 곳
 
 | 보이는 것 | 까닭 | 이렇게 해요 |
@@ -232,6 +317,52 @@ lsof -i :8080
 `PID` 칸의 번호를 보고 `kill 번호`를 적어요.
 
 화면은 5173이 쓰이고 있으면 5174처럼 다음 번호로 스스로 바꿔 켜져요. 터미널에 나온 주소로 들어가면 돼요.
+
+</details>
+
+<details>
+<summary><strong>테스트 실행과 두 계정으로 팀 기능 확인하기</strong></summary>
+
+## 팀 기능을 한 컴퓨터에서 시험하기
+
+팀 기능은 두 계정이 있어야 시험할 수 있어요. 같은 브라우저 창의 탭들은 로그인을 같이 쓰기 때문에 한 번에 한 계정만 돼요. 탭 B에서 다른 계정으로 로그인하면 탭 A도 그 계정 화면으로 바뀌어요. 일부러 그렇게 만들었어요(설명 문서 08번).
+
+두 계정을 동시에 쓰려면 일반 창과 시크릿 창을 하나씩 열고 각각 다른 계정으로 로그인해요. Chrome에서 시크릿 창은 Windows는 `Ctrl+Shift+N`, Mac은 `⌘⇧N`이에요.
+
+각자 로컬에서 실행하면 PC마다 별도의 DB를 쓰기 때문에 서로의 계정이 보이지 않아요. 팀 기능을 같이 써 보려면 사이트(`https://pentask.duckdns.org`)에서 해요.
+
+## 테스트 돌려 보기
+
+고친 뒤에 다른 곳이 망가지지 않았는지 컴퓨터가 대신 확인해 주는 거예요. 올리면 깃허브가 알아서 돌리니까, 미리 보고 싶을 때만 해요.
+
+서버 테스트는 `smart-planner` 폴더에서 해요.
+
+Windows (PowerShell):
+
+```powershell
+.\gradlew.bat test
+```
+
+Mac (터미널):
+
+```bash
+./gradlew test
+```
+
+테스트는 MySQL 대신 메모리 속 DB를 써서 MySQL이 꺼져 있어도 돌아가요. 결과는 `build/reports/tests/test/index.html`을 브라우저로 열면 볼 수 있어요.
+
+화면 테스트는 `frontend` 폴더에서 해요. Windows와 Mac이 같아요.
+
+```
+npm test
+```
+
+날짜 계산, 알림 값, 서버 답 처리(`api.ts`), 추천 룰렛의 무작위 선택, 한국 시간 계산, 면접 연습의 시계와 글자 수 계산, 목표의 D-day와 정렬, 단어 학습 주소 검사를 확인해요. Node 24에서 확인했어요. Node 20에는 TypeScript 파일을 바로 읽는 기능이 없어서 이 명령만 돌지 않아요(화면 켜기와 빌드는 돼요). `npm run build`로 타입 검사와 화면 빌드도 확인하세요. `npm run lint`는 흔한 실수를 알려 줘요. [현재 자동 검사](.github/workflows/deploy.yml)는 lint가 실패해도 다음 단계로 진행하므로 경고는 따로 읽어 보세요.
+
+</details>
+
+<details>
+<summary><strong>코드 받기 · 브랜치와 PR · 파일 올리기</strong></summary>
 
 ## 최신 코드 받기
 
@@ -280,6 +411,11 @@ lsof -i :8080
 3. 파일을 끌어다 놓고 아래의 초록색 `Commit changes`를 눌러요.
 
 올린 사람 이름으로 기록이 남아요. `docs` 폴더와 `.md` 파일만 바꾼 것은 사이트와 상관없어서, 올려도 사이트는 그대로예요.
+
+</details>
+
+<details>
+<summary><strong>운영 배포와 DB 변경 시 주의 사항</strong></summary>
 
 ## main에 올리면 사이트에 반영돼요
 
@@ -346,41 +482,10 @@ AI 도구에게 이 두 가지를 같이 시켜요.
 - 화면이나 서버의 문구를 바꾸면 `src/test`와 `frontend/tests`에서 그 문장을 확인하는 테스트를 찾고, 의도한 변경인지 확인한 뒤 검사하기. 실패한 테스트를 없애거나 검사 조건을 줄이지 않기.
 - 엔티티(`@Entity`)에 있던 필드의 이름이나 종류를 바꾸거나, 필드를 지우거나, 중복 금지 약속(유일 키)을 바꾸는 변경이면 PR에 기존 데이터 영향, 데이터를 유지하는 방법, 실패했을 때 되돌리는 방법을 적기. 실습 중에 운영 DB를 초기화하지 않기.
 
-## 팀 기능을 한 컴퓨터에서 시험하기
+</details>
 
-팀 기능은 두 계정이 있어야 시험할 수 있어요. 같은 브라우저 창의 탭들은 로그인을 같이 쓰기 때문에 한 번에 한 계정만 돼요. 탭 B에서 다른 계정으로 로그인하면 탭 A도 그 계정 화면으로 바뀌어요. 일부러 그렇게 만들었어요(설명 문서 08번).
-
-두 계정을 동시에 쓰려면 일반 창과 시크릿 창을 하나씩 열고 각각 다른 계정으로 로그인해요. Chrome에서 시크릿 창은 Windows는 `Ctrl+Shift+N`, Mac은 `⌘⇧N`이에요.
-
-팀원끼리 각자의 컴퓨터로는 서로의 계정이 보이지 않아요. DB가 따로라서 그래요. 팀 기능을 같이 써 보려면 사이트(`https://pentask.duckdns.org`)에서 해요.
-
-## 테스트 돌려 보기
-
-고친 뒤에 다른 곳이 망가지지 않았는지 컴퓨터가 대신 확인해 주는 거예요. 올리면 깃허브가 알아서 돌리니까, 미리 보고 싶을 때만 해요.
-
-서버 테스트는 `smart-planner` 폴더에서 해요.
-
-Windows (PowerShell):
-
-```powershell
-.\gradlew.bat test
-```
-
-Mac (터미널):
-
-```bash
-./gradlew test
-```
-
-테스트는 MySQL 대신 메모리 속 DB를 써서 MySQL이 꺼져 있어도 돌아가요. 결과는 `build/reports/tests/test/index.html`을 브라우저로 열면 볼 수 있어요.
-
-화면 테스트는 `frontend` 폴더에서 해요. Windows와 Mac이 같아요.
-
-```
-npm test
-```
-
-날짜 계산, 알림 값, 서버 답 처리(`api.ts`), 추천 룰렛의 무작위 선택, 한국 시간 계산, 면접 연습의 시계와 글자 수 계산, 목표의 D-day와 정렬, 단어 학습 주소 검사를 확인해요. Node 24에서 확인했어요. Node 20에는 TypeScript 파일을 바로 읽는 기능이 없어서 이 명령만 돌지 않아요(화면 켜기와 빌드는 돼요). `npm run build`로 타입 검사와 화면 빌드도 확인하세요. `npm run lint`는 흔한 실수를 알려 줘요. [현재 자동 검사](.github/workflows/deploy.yml)는 lint가 실패해도 다음 단계로 진행하므로 경고는 따로 읽어 보세요.
+<details>
+<summary><strong>선택 기능 설정과 배포 파일 만들기</strong></summary>
 
 ## 설정의 "일본어 단어 학습" 링크
 
@@ -410,6 +515,11 @@ Mac (터미널):
 
 - [12월 11~12일 달력 작업과 검증 기록](docs/worklog/2026-12-11-calendar.md)
 - [검토자가 직접 확인할 기능·데이터 보호 체크리스트](docs/calendar-review-guide.md)
+
+</details>
+
+<details>
+<summary><strong>여러 날 일정 · 공휴일 · 로그인과 계정 연결</strong></summary>
 
 ## 여러 날에 걸친 일정 넣기
 
@@ -446,13 +556,59 @@ IP 위치 조회를 끄거나 기본 나라를 바꾸려면 `src/main/resources/
 - **연동 해제:** 같은 메뉴에서 연동된 이메일을 확인하고 **연동 해제 → 연동 해제 확인**을 선택하세요. 기존 이메일 계정은 모든 기기에서 로그아웃돼요. 두 계정의 자료와 원래 로그인 방법은 그대로 남아요.
 - **공용 기기:** Google로 로그인해도 아래의 **이 기기에서 로그인 유지** 선택이 적용돼요. 플래너 로그아웃과 Google 계정 로그아웃은 별개예요.
 
-Google은 본인 확인만 맡아요. Gmail·Drive 접근 권한은 요청하지 않아요. 운영자는 [Google 로그인 설정 및 확인](docs/google-login.md)을 참고하세요.
+Google 로그인은 본인 확인에 사용합니다. Google 캘린더에서 일정을 가져올 때는 별도로 권한을 요청합니다. Gmail·Drive 접근 권한은 요청하지 않아요. 운영자는 [Google 로그인 설정 및 확인](docs/google-login.md)을 참고하세요.
 
 ## 로그인 유지
 
 개인 기기에서는 로그인할 때 **이 기기에서 로그인 유지**를 켜 두세요(처음에는 꺼져 있어요). 같은 브라우저로 다시 열면 30분이 지나거나 서버가 재시작돼도 비밀번호를 다시 입력하지 않아도 돼요. 계속 사용하는 개인 기기에는 별도의 30분·90일 자동 로그아웃이 없어요. 기기 인증은 최대 400일이며 실제 사용 시 갱신돼요. 장기간 쓰지 않아 인증이 만료되거나, 브라우저가 쿠키를 지우거나, 직접 로그아웃하면 다시 로그인해야 해요. 비밀번호를 바꾸면 기존에 로그인을 유지하던 기기에서도 새 비밀번호로 다시 로그인해야 해요.
 
 공용 PC에서는 이 옵션을 끄고, 사용이 끝나면 **로그아웃**하세요. 옵션을 꺼도 화면을 조작하는 동안에는 로그인 시간을 갱신하지만, 30분간 사용하지 않으면 다시 로그인해야 해요. 업데이트 전에 이미 열려 있던 계정에는 장기 로그인이 자동으로 추가되지 않아요. 적용하려면 새 로그인 화면에서 한 번 로그인하세요.
+
+</details>
+
+<details>
+<summary><strong>처음 코드를 읽는 팀원을 위한 연습</strong></summary>
+
+## 오늘 처음이라면
+
+**첫 목표는 ‘제목을 공백으로 두면 왜 저장할 수 없을까?’를 내 말로 설명하는 거예요.** 전부 설치하기 전에 원하는 줄에서 시작하세요. 실제 화면에는 `pentask`라는 이름이 보여요.
+
+| 지금 할 일 | 필요한 것 | 따라갈 곳 |
+| --- | --- | --- |
+| 한 줄씩 실행해 보기 | 브라우저 | [자바 체험 학습](https://pentask.duckdns.org/java-practice.html)을 로그인 없이 열고 ‘공백 3칸’에서 **다음 줄** 누르기 |
+| 버튼 눌러 보기 | 브라우저 | [플래너](https://pentask.duckdns.org)에서 로그인하고 **새 일정** 열기. 제목에 공백만 넣었다가 ‘치과 예약’으로 바꿀 때 창 아래 **일정 추가** 버튼이 켜지는지 보기 |
+| 자바 한 파일 실행하기 | JDK 17 | [IntelliJ를 처음 여는 단계부터](docs/team/practice/README.md) · [연습 1 완성본](docs/team/practice/answers/Answer1TitleCheck.java) |
+| 기호부터 읽기 | 설치 없이 가능 | [자바 첫 수업](docs/java-first.md)에서 점·괄호·세미콜론, 변수와 메서드를 한 줄씩 읽기 |
+| 창을 띄우는 파일 찾기 | 코드만 열어도 돼요 | [화면별 길잡이](frontend/README.md) · [버튼에서 서버까지](docs/explain/01-request-flow.md) |
+| 내 PC에서 전체 사이트 켜기 | 아래 프로그램 4개와 JDK 17 | [설치와 실행](#내-컴퓨터에서-켜기) · [막혔을 때 찾아보는 팀원 안내서](docs/beginner-guide.md) |
+| 고친 내용 확인하기 | 바꾼 부분에 따라 달라요 | [테스트 방법](#테스트-돌려-보기) · [팀에 공유하기](#고친-것-올리기) |
+
+처음 가입하면 이메일로 로그인한 뒤 상황 하나와 ‘혼자 쓰기’를 고르고 **시작하기**를 눌러요. 버튼 변화만 볼 때는 저장하지 않고 창을 닫아도 돼요.
+
+### 코드에서 길을 잃었을 때
+
+1. IntelliJ에서 Shift를 두 번 누르고 [EventModal.tsx](frontend/src/ui/components/EventModal.tsx)를 찾아요. Ctrl+F(맥은 ⌘F)로 `!title.trim()`을 검색해요. 공백만 넣으면 이 조건 때문에 버튼이 꺼져요. 아직 서버에 요청이 가지 않아요. [CalendarController.java](src/main/java/com/planner/calendar/CalendarController.java)에서 `일정 제목을 입력해 주세요`도 찾아보세요. 다른 방식으로 빈 제목이 서버까지 왔을 때를 대비한 두 번째 검사예요.
+2. [버튼에서 서버까지](docs/explain/01-request-flow.md)에서 일정 제목이 어떤 파일을 거쳐 저장되는지 따라가요. 파일 이름이 낯설면 [코드 읽는 법](docs/beginner-guide.md#9-코드-읽는-법)을 참고하세요.
+3. [기능별 설명 11편](#설명-문서)에서 궁금한 화면을 골라요. 관련 테스트에서 어떤 값을 넣고 어떤 결과를 기대하는지도 살펴보세요.
+
+> 공용 PC에서는 **이 기기에서 로그인 유지**를 끄고 사용 후 로그아웃하세요. 일정은 계정에 저장돼요. 초대로 들어온 팀원은 서로의 공개 일정을 볼 수 있어요. ‘나만 보기’ 일정은 팀 달력에 보이지 않고, 일정 메모는 공개를 선택한 경우에만 공유해요.
+>
+> **서버에 저장된 할 일과 목록**은 두 주소에서 함께 볼 수 있어요. **고정 메모와 일부 보기 설정**은 브라우저가 주소마다 따로 보관해요. 기존 주소에서 필요한 메모를 복사하고 새 주소에 할 일이 모두 보이는지 확인하세요. 사이트 데이터를 지우면 브라우저에만 남은 자료는 복구할 수 없어요. [저장 방식과 공용 PC 주의 사항](frontend/README.md#이-기기의-개인-자료)을 확인하세요.
+
+## 나는 어디까지 하면 되나요
+
+하려는 일에 따라 준비할 것이 달라요.
+
+| 하려는 일 | 설치할 것 | 볼 곳 |
+| --- | --- | --- |
+| 사이트를 써 보기만 해요 | 없음 | 위의 사이트 주소로 들어가서 가입하면 돼요 |
+| 시안, 문구 표, 써 본 후기 같은 파일을 올려요 | 없음 | [파일만 올리기](#파일만-올리기) |
+| 코드를 고치거나 내 컴퓨터에서 켜 봐요 | 프로그램 4개 | [내 컴퓨터에서 켜기](#내-컴퓨터에서-켜기) |
+
+</details>
+
+<details>
+<summary><strong>전체 기능 목록과 주제별 설명 문서 11편</strong></summary>
 
 ## 지금 되는 기능
 
@@ -463,7 +619,7 @@ Google은 본인 확인만 맡아요. Gmail·Drive 접근 권한은 요청하지
 - 일정·할 일 마감 알림: 오른쪽 위 종 버튼, 켜 두면 이메일도
 - 할 일: 목록·중요 보기, 마감 D-Day 그라데이션 배지, 마감이 지나거나 다 한 일은 보관함으로 이동(복원 가능), D-Day 숨기기
 - 설정: 닉네임, 비밀번호, 상황, 라벨의 이름·색·순서 바꾸기와 만들기·지우기, 이메일 알림 켜기
-- 회원 탈퇴: 설정에서 본인 확인 후 신청, 15일 안에 다시 로그인하면 복구
+- 회원 탈퇴: 설정에서 본인 확인 후 신청, 15일 안에 다시 로그인해 복구를 선택하면 개인 자료 복원
 - [추천 룰렛](docs/explain/09-recommend.md): ‘인기 메뉴’(기본 10종)와 기존 맞춤 목록에서 항목 편집, 12시 방향 포인터는 고정하고 룰렛 칸을 돌려 하나 뽑기
 - 면접 연습: 상황별 기본 질문, 시간 재며 연습하고 횟수 남기기, 답 적어 두기
 - 목표: 날짜까지 D-day, 다 했음 체크
@@ -488,3 +644,7 @@ Google은 본인 확인만 맡아요. Gmail·Drive 접근 권한은 요청하지
 - [09. 추천 (룰렛)](docs/explain/09-recommend.md)
 - [10. 면접 연습 (쉬운 판)](docs/explain/10-interview.md)
 - [11. 목표와 단어 학습 연결](docs/explain/11-goals.md)
+
+</details>
+
+[기존 서비스 주소](https://smart-planner.duckdns.org) · [개인정보 처리 안내](https://pentask.duckdns.org/privacy.html) · [이용약관](https://pentask.duckdns.org/terms.html)
