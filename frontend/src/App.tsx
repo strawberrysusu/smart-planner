@@ -59,11 +59,17 @@ function App() {
 
 function changeSession(id: number | null) {
   setCurrentUserId(id)
+  clearPlannerEntry(null)
+}
+
+function clearPlannerEntry(keepOwner: number | null) {
   const state = window.history.state
-  if (!state?.planner) return
+  if (!state?.planner || (keepOwner !== null && state.planner.owner === keepOwner)) return
   const next = { ...state }
   delete next.planner
-  window.history.replaceState(next, '')
+  const url = new URL(window.location.href)
+  url.searchParams.delete('search')
+  window.history.replaceState(next, '', url.href)
 }
 
 function Session() {
@@ -94,6 +100,7 @@ function Session() {
         return
       }
       if (result.ok && result.data !== null) {
+        clearPlannerEntry(result.data.id)
         setCurrentUserId(result.data.id)
         setMe(result.data)
         setBanner(draftReminder(result.data.id))
@@ -187,7 +194,14 @@ function Session() {
     }
     document.addEventListener('visibilitychange', onVisible)
 
+    // 달력이 뒤로 간 주소를 읽기 전에 이전 회원의 검색어를 비운다.
+    function onHistoryChange() {
+      if (ready.current) clearPlannerEntry(getCurrentUserId())
+    }
+    window.addEventListener('popstate', onHistoryChange, true)
+
     return () => {
+      window.removeEventListener('popstate', onHistoryChange, true)
       setSessionExpiredHandler(null)
       setAccountChangedHandler(null)
       accountChannel?.close()
