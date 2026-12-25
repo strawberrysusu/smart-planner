@@ -224,6 +224,28 @@ class SpoonScheduleApiTests {
     }
 
     @Test
+    void titleEditsKeepTheDeletedLabelRewardUntilTheScheduleLabelChanges() throws Exception {
+        int homework = label("과제");
+        String kept = create("제목만 수정할 일정", with(homework));
+        String dropped = create("라벨을 뗄 일정", with(homework));
+        String replaced = create("라벨을 바꿀 일정", with(homework));
+        dayLabel(label("공부"), 0);
+        send(delete("/api/labels/" + homework + "?dayCount=0").headers(settingsHeaders(mvc, session)), null, 200);
+
+        String edited = send(put("/api/schedules/range/" + number(kept, "$.id")),
+                schedule("제목만 수정", ",\"revision\":0"), 200);
+        assertThat(shownReward(edited)).isEqualTo(4);
+        assertThat(number(complete(edited, true), "$.grantedSpoons")).isEqualTo(4);
+
+        String followsDay = send(put("/api/schedules/range/" + number(dropped, "$.id")),
+                schedule("라벨을 뗄 일정", ",\"revision\":0" + with(0)), 200);
+        assertThat(number(complete(followsDay, true), "$.grantedSpoons")).isEqualTo(3);
+        String changed = send(put("/api/schedules/range/" + number(replaced, "$.id")),
+                schedule("라벨을 바꿀 일정", ",\"revision\":0" + with(label("수업"))), 200);
+        assertThat(number(complete(changed, true), "$.grantedSpoons")).isEqualTo(2);
+    }
+
+    @Test
     void rewardFollowsTheLabelShownOnTheSchedule() throws Exception {
         int homework = label("과제");
         int study = label("공부");

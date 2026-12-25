@@ -176,7 +176,8 @@ public class CalendarService {
 
     private Long shownLabelId(Long owner, Schedule schedule) {
         var own = schedule.getOccurrenceLabel();
-        if (own != null && isUsable(owner, own.labelId())) {
+        // 설정에서 라벨을 지워도 일정에 남은 라벨의 확정 점수는 제목 수정 등으로 바뀌지 않는다.
+        if (own != null && (own.labelId().equals(schedule.getSpoonLabelId()) || isUsable(owner, own.labelId()))) {
             return own.labelId();
         }
         return dayLabelRepository.findByUserIdAndLabelDate(owner, schedule.getScheduleDate())
