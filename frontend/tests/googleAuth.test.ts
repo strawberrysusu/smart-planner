@@ -371,7 +371,9 @@ for (const [language, locale, choices] of [
   })
 }
 
-test('활성 설정이면 클릭 없이 SDK를 로드하고 실패 시 수동 재시도한다', async () => {
+test('SDK 로드 실패 안내는 언어를 바꾸면 즉시 번역하며 수동으로만 재시도한다', async t => {
+  const { resetSettingsPreferencesForTest } = await server.ssrLoadModule('/src/settingsPreferences.ts')
+  t.after(async () => { await act(async () => resetSettingsPreferencesForTest()) })
   Object.assign(win, { google: { accounts: { id: {} } } })
   let src = ''
   const head = doc.head
@@ -386,6 +388,18 @@ test('활성 설정이면 클릭 없이 SDK를 로드하고 실패 시 수동 �
   assert.equal(src, 'https://accounts.google.com/gsi/client?hl=' + (/^en/i.test(win.navigator.language) ? 'en' : 'ko'))
   assert.deepEqual(requests.map(r => r.path), [configPath], 'SDK가 준비되기 전에 nonce를 요청하면 안 된다')
   assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', /불러오지 못했어요/)
+  const select = doc.querySelector('.login-language select')
+  assert.ok(select instanceof win.HTMLSelectElement)
+  const { loadLanguage } = await server.ssrLoadModule('/src/languagePacks.ts')
+  for (const [code, expected] of [['ja', /Googleボタンを読み込めませんでした/], ['en', /Couldn't load the Google button/], ['ko', /불러오지 못했어요/]] as const) {
+    if (code !== 'ko') await loadLanguage(code)
+    await act(async () => {
+      select.value = code
+      select.dispatchEvent(new win.Event('change', { bubbles: true }))
+    })
+    assert.match(doc.querySelector('[role=alert]')?.textContent ?? '', expected)
+  }
+  assert.deepEqual(requests.map(r => r.path), [configPath])
   Object.assign(win, { google: sdk })
   await click('다시 시도')
   assert.equal(configs.length, 1)
