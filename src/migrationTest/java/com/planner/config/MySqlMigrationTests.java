@@ -22,7 +22,7 @@ import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.mysql.MySQLContainer;
 
-import com.planner.SmartPlannerApplication;
+import com.planner.PentaskApplication;
 import com.planner.notification.NotificationRepository;
 
 class MySqlMigrationTests {
@@ -62,7 +62,7 @@ class MySqlMigrationTests {
                 }
             }
 
-            var app = new SpringApplication(SmartPlannerApplication.class);
+            var app = new SpringApplication(PentaskApplication.class);
             app.setWebApplicationType(WebApplicationType.NONE);
             app.setAdditionalProfiles("prod");
             app.addInitializers(context -> TestPropertyValues.of(

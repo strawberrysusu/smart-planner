@@ -198,7 +198,7 @@ class ReminderMailTests {
         assertThat(fakeMailSender.sent).hasSize(1);
         SimpleMailMessage mail = fakeMailSender.sent.get(0);
         assertThat(mail.getTo()).containsExactly("mail-on@example.com");
-        assertThat(mail.getSubject()).isEqualTo("[스마트 플래너] 일정 알림");
+        assertThat(mail.getSubject()).isEqualTo("[펜타스크] 일정 알림");
         assertThat(mail.getText()).startsWith("일정 알림 · 1월 10일 09:00 아침 회의");
     }
 

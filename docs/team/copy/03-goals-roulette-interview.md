@@ -208,10 +208,10 @@
 [InterviewPage.tsx]: ../../../frontend/src/InterviewPage.tsx
 [InterviewPractice.tsx]: ../../../frontend/src/InterviewPractice.tsx
 [InterviewService.java]: ../../../src/main/java/com/planner/interview/InterviewService.java
-[old-RecommendPage.tsx]: https://github.com/strawberrysusu/smart-planner/blob/7590e9deafdef90dc53a5132cb9ee886853aea41/frontend/src/RecommendPage.tsx
+[old-RecommendPage.tsx]: https://github.com/strawberrysusu/pentask/blob/7590e9deafdef90dc53a5132cb9ee886853aea41/frontend/src/RecommendPage.tsx
 [practice.ts]: ../../../frontend/src/practice.ts
 [RecommendController.java]: ../../../src/main/java/com/planner/recommend/RecommendController.java
 [RecommendPage.tsx]: ../../../frontend/src/RecommendPage.tsx
 [RecommendService.java]: ../../../src/main/java/com/planner/recommend/RecommendService.java
 [RouletteWheel.tsx]: ../../../frontend/src/RouletteWheel.tsx
-[ScheduleFields.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleFields.tsx
+[ScheduleFields.tsx]: https://github.com/strawberrysusu/pentask/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleFields.tsx

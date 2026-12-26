@@ -871,7 +871,6 @@ export const TEXTS: Record<string, Translation> = {
   '아직 연습 안 함': ['Not practiced yet', 'まだ練習していません'],
   '연습 {0}번 · 마지막 {1}월 {2}일': ['Practiced {0} {0|time|times} · last on {1:month} {2}', '練習{0}回 · 最後は{1}月{2}日'],
   '{0}분 전': ['{0} min before', '{0}分前'],
-  '스마트 플래너': ['Smart Planner', 'スマートプランナー'],
   '일정 도구 닫기': ['Close event tools', '予定ツールを閉じる'],
   '일정 도구 선택': ['Choose an event tool', '予定ツールを選択'],
   '대상 일정': ['Event', '対象の予定'],

@@ -8,7 +8,7 @@
 
 | 구분 | 내 PC에서 개발할 때 | 실제 사이트에서 |
 | --- | --- | --- |
-| 브라우저가 여는 곳 | Vite가 알려 준 주소, 보통 `localhost:5173` | [스마트 플래너](https://smart-planner.duckdns.org) |
+| 브라우저가 여는 곳 | Vite가 알려 준 주소, 보통 `localhost:5173` | [펜타스크](https://pentask.duckdns.org) |
 | 화면 파일을 주는 곳 | [Vite](../../frontend/vite.config.ts)가 개발 중인 화면을 보여 줘요. | nginx가 요청을 전달하고 스프링이 배포 파일에 들어 있는 화면을 보내 줘요. |
 | 저장 요청 | Vite가 `/api`를 `localhost:8080`으로 넘겨요. | nginx가 같은 사이트의 요청을 서버 안쪽 `127.0.0.1:8090`으로 넘겨요. [Compose](../../deploy/compose.yml)가 앱 컨테이너의 8080번과 연결해요. |
 | 저장되는 곳 | 내 PC에서 준비한 MySQL | 전용 서버의 MySQL 컨테이너 |
@@ -20,7 +20,7 @@
 [deploy.yml](../../.github/workflows/deploy.yml)을 열고 아래 영문 이름을 차례로 검색하세요. yml은 들여쓰기로 어느 단계에 속하는지 표현하는 설정 파일이에요. `needs`는 앞 단계가 성공해야 다음 일을 할 수 있다는 뜻이에요.
 
 1. **test**. 코드를 합쳐 달라는 요청(PR)이 올라오면 서버 테스트, 화면 테스트, 화면 빌드 확인을 해요. 화면의 문법과 타입까지 검사해요. 린트는 흔한 실수를 찾는 도구예요. 이 설정에서는 린트만 실패해도 뒤 단계가 계속될 수 있어요.
-2. **build**. 앱 변경이 `main`에 들어가면 검사 뒤 [build.gradle](../../build.gradle)의 `bootJar`를 실행해요. 화면을 빌드해서 자바 실행 파일인 `smart-planner.jar`에 함께 담아요. 완성본과 버전 정보를 GitHub의 `live` 릴리스에 올려요.
+2. **build**. 앱 변경이 `main`에 들어가면 검사 뒤 [build.gradle](../../build.gradle)의 `bootJar`를 실행해요. 화면을 빌드해서 자바 실행 파일인 `pentask.jar`에 함께 담아요. 완성본과 버전 정보를 GitHub의 `live` 릴리스에 올려요.
 3. **서버에서 받기**. [타이머](../../deploy/systemd/planner-autodeploy.timer)가 정기적으로 [자동 배포 스크립트](../../deploy/auto-deploy.sh)를 실행해요. 서버는 새 버전을 확인하고 파일이 온전히 도착했는지 확인한 뒤 백업과 교체를 진행해요.
 4. **confirm**. 사이트가 어떤 버전으로 답하는지와 서버가 교체를 끝냈다고 기록했는지 함께 봐요. 검사까지 자동화하는 과정을 CI, 통과한 앱을 실제 서버까지 보내는 과정을 여기서는 CD라고 불러요.
 
@@ -28,8 +28,8 @@
 
 ### 배포하지 않고 직접 확인하기
 
-- [실행 목록](https://github.com/strawberrysusu/smart-planner/actions)에서 `main`에 반영한 앱 변경을 골라요. 테스트만 성공한 PR과 실제 배포 실행을 구별해요.
-- [현재 버전](https://smart-planner.duckdns.org/version.json)의 `short`는 실행 중인 커밋의 앞자리, `run`은 빌드 번호예요. [서버의 배포 기록](https://smart-planner.duckdns.org/deploy-status.json)과 같은 커밋인지, `state`가 `ok`인지 비교해요.
+- [실행 목록](https://github.com/strawberrysusu/pentask/actions)에서 `main`에 반영한 앱 변경을 골라요. 테스트만 성공한 PR과 실제 배포 실행을 구별해요.
+- [현재 버전](https://pentask.duckdns.org/version.json)의 `short`는 실행 중인 커밋의 앞자리, `run`은 빌드 번호예요. [서버의 배포 기록](https://pentask.duckdns.org/deploy-status.json)과 같은 커밋인지, `state`가 `ok`인지 비교해요.
 - 빌드 전 테스트가 실패했다면 새 실행 파일을 만들지 않아요. 마지막 사이트 확인에서 실패했다면 실제 반영 상태가 다를 수 있어요. 위 두 주소와 실패한 단계의 안내를 먼저 살펴보세요.
 
 **연습 중에는 ‘DB 새로 만들기’를 선택하지 마세요.** 실제 회원과 일정을 지우는 운영 작업이에요. 복구나 서버 관리가 필요할 때는 [운영 문서](../deploy.md)에서 담당자가 확인할 수 있어요.
@@ -38,9 +38,9 @@
 
 > 아래는 개발 당시의 기록이에요. 예전 화면과 줄 번호가 포함돼 있어요. 지금 코드를 찾을 때는 위의 파일과 함수 이름을 기준으로 보세요.
 
-지금까지는 내 PC에서 서버(8080)와 화면(5173)을 따로 켜고 `localhost`로 열었습니다. 9단계에서는 다른 사람도 `https://smart-planner.duckdns.org`로 들어올 수 있게 올릴 준비를 했습니다. 이 글은 무엇을 왜 그렇게 했는지 설명합니다. 실제로 서버에서 치는 명령은 [docs/deploy.md](../deploy.md)에 따로 모아 두었습니다.
+지금까지는 내 PC에서 서버(8080)와 화면(5173)을 따로 켜고 `localhost`로 열었습니다. 9단계에서는 다른 사람도 `https://pentask.duckdns.org`로 들어올 수 있게 올릴 준비를 했습니다. 이 글은 무엇을 왜 그렇게 했는지 설명합니다. 실제로 서버에서 치는 명령은 [docs/deploy.md](../deploy.md)에 따로 모아 두었습니다.
 
-파일 이름과 줄 번호를 함께 누르면 그 설명을 작성할 때의 코드를 볼 수 있습니다. 같은 파일도 설명마다 버전이 다를 수 있습니다.
+파일 이름과 줄 번호를 함께 누르면 그 설명을 작성할 때의 코드를 볼 수 있습니다. 같은 파일도 설명마다 버전이 다를 수 있습니다. 다만 사이트 주소, 실행 클래스(`PentaskApplication`), jar 이름(`pentask.jar`)은 지금 이름으로 바꿔 적어서, 옛 코드를 열면 예전 이름이 보입니다.
 
 ## 플래너 전용 서버
 
@@ -50,10 +50,10 @@
 
 ```
 브라우저 ──https──▶ nginx (서버 입구, 80·443번 문)
-                     ├─ smart-planner.duckdns.org ───▶ 스마트 플래너 상자 (서버 안 8090)
+                     ├─ pentask.duckdns.org ─────────▶ 펜타스크 상자 (서버 안 8090)
                      └─ 그 밖의 이름, IP로 바로 접속 ──▶ 거절
 
-스마트 플래너 상자 ──▶ 플래너 전용 MySQL 상자 안의 smart_planner DB
+펜타스크 상자 ──▶ 플래너 전용 MySQL 상자 안의 smart_planner DB
 ```
 
 서버 안의 프로그램은 컨테이너(Docker)라는 상자에 하나씩 담겨 돕니다. 상자는 앱 상자와 DB 상자 둘입니다. 메모리가 1GB 밖에 없어서 상자마다 상한을 걸었습니다. 앱은 메모리 512MB(실제로는 250MB 안팎), CPU 코어 1.5개까지이고, DB 는 메모리 384MB, CPU 코어 1개까지입니다. 둘을 합치면 메모리가 거의 다 차므로 디스크의 2GB 를 스왑(메모리가 모자랄 때 디스크를 대신 쓰는 것)으로 두었습니다. 서버 전체 메모리가 모자라면 DB 보다 앱이 먼저 꺼지고, 도커가 앱을 다시 켭니다.
@@ -86,15 +86,15 @@
 
 ## 이름이 맞는 요청만 받기
 
-서버 입구의 nginx 는 "어느 이름으로 찾아왔는지"를 보고 받을지 정합니다. 브라우저는 요청을 보낼 때 `smart-planner.duckdns.org` 처럼 찾아온 이름을 같이 보내기 때문에 가능한 일입니다. 우리 이름이 아니거나 IP 로 바로 들어온 요청은 `deploy/nginx/00-reject.conf` 가 대답 없이 끊습니다(443번은 인증서도 보여 주지 않습니다). 인터넷에는 아무 서버에나 IP 로 들어와 보는 프로그램이 많아서, 그런 요청이 앱까지 가지 않게 하려는 것입니다.
+서버 입구의 nginx 는 "어느 이름으로 찾아왔는지"를 보고 받을지 정합니다. 브라우저는 요청을 보낼 때 `pentask.duckdns.org` 처럼 찾아온 이름을 같이 보내기 때문에 가능한 일입니다. 우리 이름이 아니거나 IP 로 바로 들어온 요청은 `deploy/nginx/00-reject.conf` 가 대답 없이 끊습니다(443번은 인증서도 보여 주지 않습니다). 인터넷에는 아무 서버에나 IP 로 들어와 보는 프로그램이 많아서, 그런 요청이 앱까지 가지 않게 하려는 것입니다.
 
-`deploy/nginx/smart-planner.conf` 가 스마트 플래너 몫입니다.
+`deploy/nginx/smart-planner.conf` 가 펜타스크 몫입니다.
 
 | 줄 | 뜻 |
 |---|---|
 | 15 | 가입·로그인 요청 수 세기: 접속 주소 하나당 1분에 60번. 비밀번호 계산이 무거워서, 한 사람이 쏟아부어 서버 CPU를 다 쓰는 일을 막습니다 |
 | 18~26 | 80번(http)으로 오면 같은 주소의 https로 보냅니다(301) |
-| 29~32 | 443번(https)으로 `smart-planner.duckdns.org`를 찾아온 요청만 받습니다 |
+| 29~32 | 443번(https)으로 `pentask.duckdns.org`나 `smart-planner.duckdns.org`를 찾아온 요청만 받습니다 |
 | 35~36 | 이 이름의 인증서 |
 | 50~52 | 주소에 `;` 가 든 요청은 400 으로 돌려보냅니다. 스프링은 `/api/auth/signup;x=1` 도 가입으로 처리하는데, 아래 요청 수 제한은 주소가 정확히 `/api/auth/signup` 일 때만 걸려서 `;` 를 붙이면 제한을 건너뛸 수 있었습니다(2026-12-11 점검에서 찾음) |
 | 62 | `X-Forwarded-For`: 실제로 접속한 사람의 주소. 사용자가 이 머리글을 직접 넣어 보내도 nginx가 자기가 본 주소로 덮어씁니다 |
@@ -103,23 +103,23 @@
 | 77~87 | 로그인·가입만 15줄의 요청 수 제한을 겁니다(넘치면 429) |
 | 91~93 | 스프링의 기본 오류 주소 `/error` 를 바깥에서 부르면 404 |
 | 97~104 | 자동 배포 결과 파일 `/deploy-status.json` (아래 "main 에 올리면 사이트에 반영") |
-| 106~108 | 그 밖의 요청을 서버 안의 127.0.0.1:8090(스마트 플래너 상자)으로 넘깁니다 |
+| 106~108 | 그 밖의 요청을 서버 안의 127.0.0.1:8090(펜타스크 상자)으로 넘깁니다 |
 
 ## https와 인증서
 
 https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸지 못하게 암호로 싸는 방식입니다. 그러려면 "이 이름의 주인이 맞다"는 인증서가 필요하고, 무료로 주는 Let's Encrypt에서 받습니다. 받는 도구(certbot)가 90일마다 자동으로 새로 받고, 새로 받은 뒤 nginx 를 다시 읽게 합니다. 2026-12-11 에 새로 받는 연습(`certbot renew --dry-run`)을 해서 통과했습니다.
 
-암호를 푸는 일은 nginx가 합니다. 그래서 스마트 플래너 상자에는 암호가 풀린 http 요청이 들어옵니다. 앱은 nginx가 붙여 준 `X-Forwarded-Proto: https`를 보고 "원래는 https로 들어온 요청"이라고 알아챕니다. 이 머리글을 믿으라는 설정이 [`application-prod.properties` 14줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L14)입니다. 머리글은 nginx처럼 같은 서버 안(127.x, 172.16~31.x 같은 내부 주소)에서 온 요청일 때만 믿습니다.
+암호를 푸는 일은 nginx가 합니다. 그래서 펜타스크 상자에는 암호가 풀린 http 요청이 들어옵니다. 앱은 nginx가 붙여 준 `X-Forwarded-Proto: https`를 보고 "원래는 https로 들어온 요청"이라고 알아챕니다. 이 머리글을 믿으라는 설정이 [`application-prod.properties` 14줄](https://github.com/strawberrysusu/pentask/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L14)입니다. 머리글은 nginx처럼 같은 서버 안(127.x, 172.16~31.x 같은 내부 주소)에서 온 요청일 때만 믿습니다.
 
 ## jar 하나에 화면 넣기
 
 개발할 때는 화면 서버(Vite, 5173)가 화면 파일을 주고, `/api` 요청만 스프링 서버(8080)로 넘겼습니다. 운영 서버에서는 화면 서버를 따로 띄우지 않습니다. 화면을 미리 빌드해서 스프링 jar 파일 안에 넣고, 스프링이 화면 파일과 API를 둘 다 줍니다. 주소가 하나라서 로그인 쿠키도 그대로 쓰입니다.
 
-[`build.gradle` 53~90줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/build.gradle#L53-L90)입니다.
+[`build.gradle` 53~90줄](https://github.com/strawberrysusu/pentask/blob/11f2e24eb400873d11bb643898786d565918d449/build.gradle#L53-L90)입니다.
 
 1. `./gradlew bootJar`를 하면 먼저 55~63줄의 `npmInstall`이 `frontend` 폴더에서 `npm ci`를 합니다. `package-lock.json`에 적힌 판 그대로 설치합니다.
 2. 65~76줄의 `npmBuild`가 `npm run build`를 합니다. TypeScript 검사를 하고 `frontend/dist`에 화면 파일(`index.html`, `assets/index-….js`, `assets/index-….css`)을 만듭니다.
-3. 78~85줄: `dist` 안의 파일을 jar 안의 `static` 폴더에 넣고, jar 이름을 `smart-planner.jar`로 정합니다.
+3. 78~85줄: `dist` 안의 파일을 jar 안의 `static` 폴더에 넣고, jar 이름을 `pentask.jar`로 정합니다.
 4. 스프링은 `static` 폴더의 파일을 그대로 보내 줍니다. 주소가 `/`이면 `static/index.html`을 줍니다.
 
 이 일은 `bootJar`에만 걸려 있습니다. `./gradlew test`나 IntelliJ에서 서버를 켤 때는 npm을 돌리지 않으므로 개발할 때는 지금처럼 `npm run dev`를 따로 켭니다. 입력 파일이 그대로면 Gradle이 1·2번을 건너뜁니다.
@@ -130,9 +130,9 @@ https는 브라우저와 서버 사이의 내용을 남이 엿보거나 바꾸�
 
 | 파일 | 머리글 | 어디서 |
 |---|---|---|
-| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | [`WebConfig.java` 67~71줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/java/com/planner/config/WebConfig.java#L67-L71) |
-| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | [`application.properties` 14~15줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L14-L15) |
-| `/api/...`의 모든 답 | `no-store` (브라우저가 저장하지 않음) | [`SecurityHeadersFilter.java` 52줄](https://github.com/strawberrysusu/smart-planner/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/java/com/planner/config/SecurityHeadersFilter.java#L52) |
+| `/assets/index-….js`, `.css` | `max-age=31536000, public, immutable` (1년 동안 다시 묻지 않음) | [`WebConfig.java` 67~71줄](https://github.com/strawberrysusu/pentask/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/java/com/planner/config/WebConfig.java#L67-L71) |
+| `index.html`, `favicon.svg` | `no-cache` (쓸 때마다 바뀌었는지 물음), 파일 시각(`Last-Modified`)은 붙이지 않음 | [`application.properties` 14~15줄](https://github.com/strawberrysusu/pentask/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application.properties#L14-L15) |
+| `/api/...`의 모든 답 | `no-store` (브라우저가 저장하지 않음) | [`SecurityHeadersFilter.java` 52줄](https://github.com/strawberrysusu/pentask/blob/ca69262eaf70079087b90a63dbff6a77faeb5424/src/main/java/com/planner/config/SecurityHeadersFilter.java#L52) |
 
 `assets` 파일은 이름에 내용의 지문이 붙어서 내용이 바뀌면 이름도 바뀝니다. 새 버전을 올리면 새 `index.html`이 새 이름을 가리키므로 오래 저장해도 됩니다. 반대로 `index.html`을 오래 저장하면 새 버전을 올린 뒤에도 예전 화면이 뜨거나, 지워진 예전 파일을 찾다가 빈 화면이 될 수 있어서 매번 묻게 했습니다.
 
@@ -142,7 +142,7 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 ## 운영 설정과 비밀번호
 
-내 PC용 설정(`application.properties`)은 그대로 두고, 운영 서버에서만 덧씌우는 파일 [`application-prod.properties` 2~24줄](https://github.com/strawberrysusu/smart-planner/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L2-L24)을 살펴봅니다. 서버를 켤 때 `SPRING_PROFILES_ACTIVE=prod`를 주면 이 파일도 읽습니다.
+내 PC용 설정(`application.properties`)은 그대로 두고, 운영 서버에서만 덧씌우는 파일 [`application-prod.properties` 2~24줄](https://github.com/strawberrysusu/pentask/blob/290904193d02a57f25a7b018a78c35d7e6130201/src/main/resources/application-prod.properties#L2-L24)을 살펴봅니다. 서버를 켤 때 `SPRING_PROFILES_ACTIVE=prod`를 주면 이 파일도 읽습니다.
 
 | 줄 | 설정 | 이유 |
 |---|---|---|
@@ -176,16 +176,16 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 학원처럼 여러 사람이 같은 IP로 나가면, 성공한 로그인은 IP 횟수에서 빠지지만 여러 사람의 틀린 시도(오타, 가입하기 전에 로그인해 보기)는 한데 쌓입니다. 처음에는 IP 기준이 20번이라 반 전체의 오타만으로도 그 IP의 모든 사람이 맞는 비밀번호로도 15분 동안 로그인하지 못했습니다(독립 리뷰 A3·D7). 그래서 100번으로 넉넉히 올렸습니다. 한 사람이 쏟아붓는 것은 nginx가 IP 하나당 1분에 60번으로 먼저 막습니다.
 
-가입은 영문·숫자로 된 이메일만 받으므로, 로그인할 때도 그 모양이 아닌 이메일은 DB를 찾아보지 않고 "이메일 또는 비밀번호가 올바르지 않습니다."로 답합니다([`AuthService.java` 61줄](https://github.com/strawberrysusu/smart-planner/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/AuthService.java#L61), 독립 리뷰 A2·D4·E2). 운영 MySQL은 이메일을 비교할 때 `kím@…`(악센트), `ｋim@…`(전각 글자), 보이지 않는 글자가 끼어든 이메일을 모두 `kim@…`과 같은 이메일로 찾아 줍니다. 시도 횟수는 보낸 글자 그대로 세므로, 예전에는 이렇게 바꿔 쓴 이메일마다 5번씩 새로 넣어 볼 수 있었습니다. 내 PC의 MySQL에서 다섯 번 틀려 막힌 계정에 세 가지 바꿔 쓴 이메일로 모두 로그인되는 것을 확인했고, 고친 뒤에는 셋 다 401입니다. 없는 이메일과 똑같이 가짜 값으로 비밀번호 비교를 한 번 해서 걸리는 시간도 같습니다.
+가입은 영문·숫자로 된 이메일만 받으므로, 로그인할 때도 그 모양이 아닌 이메일은 DB를 찾아보지 않고 "이메일 또는 비밀번호가 올바르지 않습니다."로 답합니다([`AuthService.java` 61줄](https://github.com/strawberrysusu/pentask/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/AuthService.java#L61), 독립 리뷰 A2·D4·E2). 운영 MySQL은 이메일을 비교할 때 `kím@…`(악센트), `ｋim@…`(전각 글자), 보이지 않는 글자가 끼어든 이메일을 모두 `kim@…`과 같은 이메일로 찾아 줍니다. 시도 횟수는 보낸 글자 그대로 세므로, 예전에는 이렇게 바꿔 쓴 이메일마다 5번씩 새로 넣어 볼 수 있었습니다. 내 PC의 MySQL에서 다섯 번 틀려 막힌 계정에 세 가지 바꿔 쓴 이메일로 모두 로그인되는 것을 확인했고, 고친 뒤에는 셋 다 401입니다. 없는 이메일과 똑같이 가짜 값으로 비밀번호 비교를 한 번 해서 걸리는 시간도 같습니다.
 
 로그인 버튼을 누르면 이렇게 지나갑니다.
 
-1. [`LoginForm.tsx` 38줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/frontend/src/LoginForm.tsx#L38)의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `POST /api/auth/login`을 보냅니다.
-2. [`AuthController.java` 78줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/auth/AuthController.java#L78)에서 접속한 곳의 주소를 꺼내고, 79줄에서 `LoginAttemptLimiter`에게 "이 이메일, 이 주소로 해 봐도 되나?"를 묻습니다.
-3. [`LoginAttemptLimiter.java` 52줄](https://github.com/strawberrysusu/smart-planner/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/LoginAttemptLimiter.java#L52) `checkAndCount`: 막혀 있으면 풀릴 때까지 남은 시간을 돌려주고(60줄), 아니면 이번 시도를 한 번 셉니다(63줄). 규칙의 숫자는 27~29줄에 있습니다.
-4. 막혀 있으면 [`AuthController.java` 81줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/auth/AuthController.java#L81)에서 [`TooManyAttempts.java` 19줄](https://github.com/strawberrysusu/smart-planner/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/common/TooManyAttempts.java#L19)의 `answer`로 갑니다. 상태 코드 429(요청이 너무 많음)와 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요." 같은 문장, 몇 초 뒤에 다시 하면 되는지 적은 `Retry-After` 머리글을 돌려줍니다. 비밀번호 바꾸기와 초대 코드의 시도 제한도 같은 `answer`로 429를 만듭니다.
+1. [`LoginForm.tsx` 38줄](https://github.com/strawberrysusu/pentask/blob/11f2e24eb400873d11bb643898786d565918d449/frontend/src/LoginForm.tsx#L38)의 `onSubmit={submit}` 때문에 17줄의 `submit`이 실행되고, 23줄에서 `POST /api/auth/login`을 보냅니다.
+2. [`AuthController.java` 78줄](https://github.com/strawberrysusu/pentask/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/auth/AuthController.java#L78)에서 접속한 곳의 주소를 꺼내고, 79줄에서 `LoginAttemptLimiter`에게 "이 이메일, 이 주소로 해 봐도 되나?"를 묻습니다.
+3. [`LoginAttemptLimiter.java` 52줄](https://github.com/strawberrysusu/pentask/blob/0f9b709dc4eaf779080cb054b320273c50f069c4/src/main/java/com/planner/auth/LoginAttemptLimiter.java#L52) `checkAndCount`: 막혀 있으면 풀릴 때까지 남은 시간을 돌려주고(60줄), 아니면 이번 시도를 한 번 셉니다(63줄). 규칙의 숫자는 27~29줄에 있습니다.
+4. 막혀 있으면 [`AuthController.java` 81줄](https://github.com/strawberrysusu/pentask/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/auth/AuthController.java#L81)에서 [`TooManyAttempts.java` 19줄](https://github.com/strawberrysusu/pentask/blob/44632e4d20252c1ced35e6095f7752eb3c0ed936/src/main/java/com/planner/common/TooManyAttempts.java#L19)의 `answer`로 갑니다. 상태 코드 429(요청이 너무 많음)와 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요." 같은 문장, 몇 초 뒤에 다시 하면 되는지 적은 `Retry-After` 머리글을 돌려줍니다. 비밀번호 바꾸기와 초대 코드의 시도 제한도 같은 `answer`로 429를 만듭니다.
 5. 막혀 있지 않으면 85줄에서 지금까지처럼 비밀번호를 비교하고, 맞으면 91줄에서 기록을 정리한 뒤 로그인시킵니다.
-6. 화면은 [`api.ts` 194줄](https://github.com/strawberrysusu/smart-planner/blob/d3543ed7e369c25a4b8deecc9eb394253976ed25/frontend/src/api.ts#L194)의 `pickMessage`가 서버 문장을 꺼내고, [`LoginForm.tsx` 29줄](https://github.com/strawberrysusu/smart-planner/blob/d3543ed7e369c25a4b8deecc9eb394253976ed25/frontend/src/LoginForm.tsx#L29)이 그 문장을 빨간 글씨로 보여 줍니다. 화면 코드는 고치지 않았습니다.
+6. 화면은 [`api.ts` 194줄](https://github.com/strawberrysusu/pentask/blob/d3543ed7e369c25a4b8deecc9eb394253976ed25/frontend/src/api.ts#L194)의 `pickMessage`가 서버 문장을 꺼내고, [`LoginForm.tsx` 29줄](https://github.com/strawberrysusu/pentask/blob/d3543ed7e369c25a4b8deecc9eb394253976ed25/frontend/src/LoginForm.tsx#L29)이 그 문장을 빨간 글씨로 보여 줍니다. 화면 코드는 고치지 않았습니다.
 
 운영 서버에서 "접속한 곳의 주소"는 nginx가 `X-Forwarded-For`에 적어 준 실제 주소입니다(위 "이름이 맞는 요청만 받기" 62줄). 내 PC의 Docker에서 nginx를 거쳐 가짜 주소를 매번 바꿔 넣어 보내 봤는데, nginx가 덮어써서 같은 주소로 세어졌고 그때 기준인 20번째에서 막혔습니다(지금 기준은 100번).
 
@@ -214,9 +214,9 @@ API의 답(내 일정, 이메일, 팀원 일정)에는 `Cache-Control: no-store`
 
 운영 서버 컴퓨터의 시간대는 영국 기준(UTC)입니다. 그대로 두면 가입 시각 같은 값이 9시간 어긋나게 저장됩니다. 그래서 세 곳에서 한국 시간으로 정했습니다.
 
-1. [`SmartPlannerApplication.java` 17줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/java/com/planner/SmartPlannerApplication.java#L17): 프로그램이 켜지자마자 기본 시간대를 한국 시간으로 정합니다. 어떻게 켜든 이 줄이 돌기 때문에 이것만으로도 충분합니다.
-2. [`deploy/compose.yml` 79줄](https://github.com/strawberrysusu/smart-planner/blob/a36033d9d38757fcd8277e810a5b0d88e790fce7/deploy/compose.yml#L79)의 `-Duser.timezone=Asia/Seoul`과 84줄의 `TZ`: 상자 설정에도 같은 값을 적었습니다. DB 상자도 31줄에서 한국 시간입니다.
-3. 서버를 켤 때 [`TimeConfig.java` 30줄](https://github.com/strawberrysusu/smart-planner/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/java/com/planner/config/TimeConfig.java#L30)이 "JVM 기본 시간대: Asia/Seoul"을 기록에 남깁니다. 운영 서버에서 이 줄을 보면 확인됩니다.
+1. [`PentaskApplication.java` 17줄](https://github.com/strawberrysusu/pentask/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/java/com/planner/SmartPlannerApplication.java#L17): 프로그램이 켜지자마자 기본 시간대를 한국 시간으로 정합니다. 어떻게 켜든 이 줄이 돌기 때문에 이것만으로도 충분합니다.
+2. [`deploy/compose.yml` 79줄](https://github.com/strawberrysusu/pentask/blob/a36033d9d38757fcd8277e810a5b0d88e790fce7/deploy/compose.yml#L79)의 `-Duser.timezone=Asia/Seoul`과 84줄의 `TZ`: 상자 설정에도 같은 값을 적었습니다. DB 상자도 31줄에서 한국 시간입니다.
+3. 서버를 켤 때 [`TimeConfig.java` 30줄](https://github.com/strawberrysusu/pentask/blob/11f2e24eb400873d11bb643898786d565918d449/src/main/java/com/planner/config/TimeConfig.java#L30)이 "JVM 기본 시간대: Asia/Seoul"을 기록에 남깁니다. 운영 서버에서 이 줄을 보면 확인됩니다.
 
 확인할 때는 일부러 자바를 UTC로 켰는데도 기록에 `Asia/Seoul`이 찍혔고, 가입 시각과 알림 시각이 한국 시간으로 저장됐습니다.
 
@@ -229,7 +229,7 @@ DB 는 앱 상자 옆의 MySQL 상자(`smart-planner-mysql`) 하나입니다. �
 - 49줄: MySQL 관리자 비밀번호는 MySQL 상자 안의 환경변수를 상자 안에서 바로 씁니다. 그래서 비밀번호가 화면이나 서버 기록에 나오지 않습니다. 관리자 비밀번호는 서버의 `mysql.env` 에 있습니다.
 - 27줄: `planner` 비밀번호는 `planner.env`에서 읽습니다. 두 파일 모두 서버에만 있고 주인만 읽을 수 있습니다(`chmod 600`).
 
-MySQL의 문(3306)은 서버 바깥에 열려 있지 않습니다. 스마트 플래너 상자는 같은 도커 네트워크 안에서 `mysql`이라는 이름으로 찾아갑니다.
+MySQL의 문(3306)은 서버 바깥에 열려 있지 않습니다. 펜타스크 상자는 같은 도커 네트워크 안에서 `mysql`이라는 이름으로 찾아갑니다.
 
 ## main 에 올리면 사이트에 반영 (자동 배포)
 
@@ -262,7 +262,7 @@ MySQL의 문(3306)은 서버 바깥에 열려 있지 않습니다. 스마트 플
 
 1. IntelliJ의 서버(8080)를 끕니다. `npm run dev`도 끕니다.
 2. 프로젝트 폴더에서 `gradlew bootJar`를 실행합니다. 처음에는 npm 설치 때문에 1분쯤 걸립니다.
-3. 같은 폴더에서 `java -jar build/libs/smart-planner.jar`를 실행합니다. 이 폴더에서 켜야 `config/secret.properties`를 찾습니다.
+3. 같은 폴더에서 `java -jar build/libs/pentask.jar`를 실행합니다. 이 폴더에서 켜야 `config/secret.properties`를 찾습니다.
 4. 브라우저에서 `http://localhost:8080`을 엽니다. 5173이 아니라 8080 하나에서 로그인 화면이 뜹니다.
 5. F12의 Network 탭에서 아무 요청이나 눌러 Response Headers를 보면 `X-Frame-Options: DENY`, `Content-Security-Policy` 같은 머리글이 있습니다.
 6. 없는 이메일로 비밀번호를 다섯 번 틀린 뒤 한 번 더 누르면 "로그인 시도가 너무 많습니다. 15분 뒤에 다시 시도해 주세요."가 보입니다. 서버를 껐다 켜면 풀립니다.

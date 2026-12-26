@@ -83,7 +83,7 @@ const [email, setEmail] = useState('')
 
 ### 같은 기능처럼 보이는 파일이 두 개 있을 때
 
-[CalendarPage](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx), [ScheduleForm](https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleForm.tsx), [MenuPage](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx)는 예전 화면을 공부할 때 참고해요. 지금 첫 달력에서 새 일정을 눌렀다면 `App → PlannerApp → EventModal` 순서로 찾아야 맞아요. 공통 부품은 다른 화면에서 계속 쓸 수 있으니 파일 이름만 보고 지우지 마세요.
+[CalendarPage](https://github.com/strawberrysusu/pentask/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/CalendarPage.tsx), [ScheduleForm](https://github.com/strawberrysusu/pentask/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/ScheduleForm.tsx), [MenuPage](https://github.com/strawberrysusu/pentask/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx)는 예전 화면을 공부할 때 참고해요. 지금 첫 달력에서 새 일정을 눌렀다면 `App → PlannerApp → EventModal` 순서로 찾아야 맞아요. 공통 부품은 다른 화면에서 계속 쓸 수 있으니 파일 이름만 보고 지우지 마세요.
 
 ### Material Symbols 아이콘 추가와 폰트 재생성
 
@@ -92,7 +92,7 @@ const [email, setEmail] = useState('')
 검사 범위는 화면 소스·번역·상수·정적 HTML/CSS와 서버 `src/main`입니다. JSX, `icon` 속성, 객체·튜플, 조건식과 색상별 라벨 매핑을 읽습니다. 서버는 현재 라벨 색을 보내고 `calendarConfig.ts`가 아이콘을 정합니다. 임의의 서버 문자열이나 조합한 문자열을 아이콘으로 바로 쓰지 말고 가능한 이름을 명시한 매핑을 사용하세요. 새 동적 표현 방식은 `scripts/material-symbols.mjs`와 `tests/materialSymbols.test.ts`에 함께 추가하세요.
 
 1. 새 이름을 `scripts/material-symbols.txt`에 한 줄씩 추가하세요. 기존 별칭을 지우지 마세요.
-2. [고정 원본](https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/public/fonts/material-symbols-outlined.woff2)이 있는 Git 이력과 Python 3.10 이상이 필요합니다. 얕은 복제라면 먼저 원본 커밋까지 이력을 가져오세요. 아래는 macOS/Linux 예시입니다.
+2. [고정 원본](https://github.com/strawberrysusu/pentask/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/public/fonts/material-symbols-outlined.woff2)이 있는 Git 이력과 Python 3.10 이상이 필요합니다. 얕은 복제라면 먼저 원본 커밋까지 이력을 가져오세요. 아래는 macOS/Linux 예시입니다.
 
 ```sh
 python3 -m venv /tmp/planner-font

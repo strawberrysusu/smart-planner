@@ -118,7 +118,7 @@ jobs:
           short="${GITHUB_SHA::7}"
           reset="false"; [ "$RESET_DB" = "true" ] && reset="true"
           jar="smart-planner-${short}.jar"
-          cp build/libs/smart-planner.jar "$jar"
+          cp build/libs/pentask.jar "$jar"
           sha="$(sha256sum "$jar" | cut -d' ' -f1)"
           printf '{"commit":"%s","jar":"%s","sha256":"%s","run":%s,"resetDb":%s,"builtAt":"%s","runUrl":"%s"}\n' \
             "$GITHUB_SHA" "$jar" "$sha" "$GITHUB_RUN_NUMBER" "$reset" "$(date '+%Y-%m-%d %H:%M:%S KST')" \

@@ -1,7 +1,7 @@
 # 플래너 DB 를 백업한다 (deploy/check-recovery.sh, 최근 60개 보관). planner-backup.timer 가 매일 부른다
 # 놓을 곳: /etc/systemd/system/planner-backup.service
 [Unit]
-Description=smart-planner daily database backup
+Description=pentask daily database backup
 After=docker.service
 
 [Service]

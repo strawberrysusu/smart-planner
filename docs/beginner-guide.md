@@ -1,14 +1,14 @@
-# 스마트 플래너 팀원 안내서
+# 펜타스크 팀원 안내서
 
 2026년 12월 12일에 실행 방법과 학습 순서를 점검했어요.
 
 ## 오늘 하나만 해 본다면
 
-먼저 [자바 체험 학습](https://smart-planner.duckdns.org/java-practice.html)을 열어 보세요. 가입하거나 설치하지 않아도 돼요. [자바 첫 수업](java-first.md)에서 ‘치과 예약’ 한 문장이 어떻게 검사되는지 보고 [연습 1 완성본](team/practice/answers/Answer1TitleCheck.java)을 실행해 보세요. [연습하는 법](team/practice/README.md)에 프로젝트를 처음 만드는 단계부터 있어요.
+먼저 [자바 체험 학습](https://pentask.duckdns.org/java-practice.html)을 열어 보세요. 가입하거나 설치하지 않아도 돼요. [자바 첫 수업](java-first.md)에서 ‘치과 예약’ 한 문장이 어떻게 검사되는지 보고 [연습 1 완성본](team/practice/answers/Answer1TitleCheck.java)을 실행해 보세요. [연습하는 법](team/practice/README.md)에 프로젝트를 처음 만드는 단계부터 있어요.
 
 **한 줄로 말해 보세요.** 예를 들어 “제목에 공백만 있으면 첫 검사에서 끝나니까 길이를 셀 차례가 안 온다”면 충분해요. 다음에 [실제 화면 경로](explain/01-request-flow.md)를 열어 버튼을 끄는 곳과 서버가 다시 확인하는 곳을 따로 찾아봐요.
 
-이 글은 스마트 플래너 저장소를 처음 만지는 팀원을 위한 안내서예요. 프로그래밍, 터미널, Git을 한 번도 써 본 적이 없는 사람을 생각하고 썼어요. 처음 나오는 낱말은 그 자리에서 풀었어요. 다시 찾아보고 싶으면 맨 끝의 [낱말 모음](#12-낱말-모음)을 봐요.
+이 글은 펜타스크 저장소를 처음 만지는 팀원을 위한 안내서예요. 프로그래밍, 터미널, Git을 한 번도 써 본 적이 없는 사람을 생각하고 썼어요. 처음 나오는 낱말은 그 자리에서 풀었어요. 다시 찾아보고 싶으면 맨 끝의 [낱말 모음](#12-낱말-모음)을 봐요.
 
 [README](../README.md)는 "무엇을 누르는지"를 짧게 모은 글이에요. 이 글은 그 옆에 "그게 무엇이고 왜 하는지", "잘되면 무엇이 보이는지", "안 되면 어떻게 하는지"를 채웠어요. 이미 해 본 부분은 건너뛰고 [막혔을 때 찾는 순서](#부록에서-막힌-곳-다시-찾기)에서 증상에 맞는 장을 골라도 돼요.
 
@@ -18,7 +18,7 @@
 
 | 하려는 일 | 읽을 곳 |
 | --- | --- |
-| 사이트를 써 보기만 해요 | 2장만 읽고 https://smart-planner.duckdns.org 에 들어가서 가입해요. |
+| 사이트를 써 보기만 해요 | 2장만 읽고 https://pentask.duckdns.org 에 들어가서 가입해요. |
 | 시안, 문구 표 같은 파일만 올려요 | 2장, 4장, README의 [파일만 올리기](../README.md#파일만-올리기) |
 | 코드를 고치거나 내 컴퓨터에서 켜 봐요 | 전체 실행은 5~6장, 코드 읽기는 9장, 공유는 7~8장 |
 
@@ -135,7 +135,7 @@ Mac 키 표시는 이렇게 읽어요.
 
 | | 내 컴퓨터 | 실제 사이트 |
 | --- | --- | --- |
-| 주소 | `http://localhost:5173` | https://smart-planner.duckdns.org |
+| 주소 | `http://localhost:5173` | https://pentask.duckdns.org |
 | 화면과 서버 | 따로 켜요(5173, 8080). | jar 파일 하나에 같이 들어 있어요. |
 | DB | 내 컴퓨터의 MySQL | 사이트를 돌리는 서버 컴퓨터의 MySQL |
 | 누가 보나요 | 나만 | 누구나 |
@@ -173,15 +173,15 @@ Mac: 세 가지가 있어요. 셋 다 안에서 zsh(지셸)라는 같은 프로�
 ### 어느 창을 쓰나요
 
 - 코드를 처음 받을 때(5-3)는 PowerShell이나 Mac의 터미널 앱을 써요. 아직 IntelliJ에 프로젝트가 열려 있지 않아서 IntelliJ의 Terminal 탭을 쓸 수 없어요.
-- 프로젝트를 연 뒤에는 IntelliJ의 Terminal 탭이 편해요. 이 탭은 처음부터 프로젝트 폴더(`smart-planner`)에서 열려서, 폴더를 옮길 일이 줄어요.
+- 프로젝트를 연 뒤에는 IntelliJ의 Terminal 탭이 편해요. 이 탭은 처음부터 프로젝트 폴더(`pentask`)에서 열려서, 폴더를 옮길 일이 줄어요.
 - 둘은 같은 프로그램이 다른 창에서 도는 거예요. 같은 명령이 똑같이 돼요. 다른 점은 처음 열리는 폴더예요. PowerShell과 Mac 터미널 앱은 내 사용자 폴더에서 열려요.
 
 ### 줄 앞의 글자(프롬프트) 읽기
 
 터미널을 열면 줄 앞에 글자가 조금 보이고 그 뒤에서 커서가 깜빡여요. 이것을 프롬프트라고 해요. "명령을 기다리고 있어요"라는 표시이고, 지금 있는 폴더도 알려 줘요.
 
-- Windows: `PS C:\Dev\smart-planner>`처럼 보여요. `PS`는 PowerShell이라는 표시이고, 그 뒤가 지금 있는 폴더예요. 줄 앞에 `PS`가 없으면 명령 프롬프트(cmd)라는 다른 프로그램이 열린 거예요. 이 글의 Windows 명령은 PowerShell용이라서, PowerShell을 다시 열어요.
-- Mac: `이름@MacBook-Air smart-planner %`처럼 보여요. `이름@MacBook-Air`는 사용자 이름과 컴퓨터 이름이에요. 그 뒤의 `smart-planner`가 지금 있는 폴더의 이름이고, `%`가 명령을 기다리는 표시예요. 사용자 폴더에 있을 때는 폴더 이름 자리에 `~`가 보여요.
+- Windows: `PS C:\Dev\pentask>`처럼 보여요. `PS`는 PowerShell이라는 표시이고, 그 뒤가 지금 있는 폴더예요. 줄 앞에 `PS`가 없으면 명령 프롬프트(cmd)라는 다른 프로그램이 열린 거예요. 이 글의 Windows 명령은 PowerShell용이라서, PowerShell을 다시 열어요.
+- Mac: `이름@MacBook-Air pentask %`처럼 보여요. `이름@MacBook-Air`는 사용자 이름과 컴퓨터 이름이에요. 그 뒤의 `pentask`가 지금 있는 폴더의 이름이고, `%`가 명령을 기다리는 표시예요. 사용자 폴더에 있을 때는 폴더 이름 자리에 `~`가 보여요.
 
 ### 명령을 적고 Enter를 눌러요
 
@@ -205,7 +205,7 @@ Mac: 세 가지가 있어요. 셋 다 안에서 zsh(지셸)라는 같은 프로�
 pwd
 ```
 
-지금 있는 폴더의 전체 위치를 보여 줘요. Windows는 `Path` 아래에 `C:\Dev\smart-planner`처럼, Mac은 `/Users/이름/Dev/smart-planner`처럼 나와요.
+지금 있는 폴더의 전체 위치를 보여 줘요. Windows는 `Path` 아래에 `C:\Dev\pentask`처럼, Mac은 `/Users/이름/Dev/pentask`처럼 나와요.
 
 ```
 ls
@@ -234,18 +234,18 @@ cd ..
 Windows:
 
 ```powershell
-cd C:\Dev\smart-planner\frontend
+cd C:\Dev\pentask\frontend
 ```
 
-`C:` 드라이브의 `Dev` 폴더 안, `smart-planner` 폴더 안의 `frontend` 폴더로 가요.
+`C:` 드라이브의 `Dev` 폴더 안, `pentask` 폴더 안의 `frontend` 폴더로 가요.
 
 Mac:
 
 ```bash
-cd ~/Dev/smart-planner/frontend
+cd ~/Dev/pentask/frontend
 ```
 
-`~`는 내 사용자 폴더(`/Users/이름`)라는 뜻이에요. 그 안의 `Dev/smart-planner/frontend`로 가요.
+`~`는 내 사용자 폴더(`/Users/이름`)라는 뜻이에요. 그 안의 `Dev/pentask/frontend`로 가요.
 
 폴더 이름을 앞 몇 글자만 적고 Tab 키를 누르면 나머지를 채워 줘요. 오타가 줄어요.
 
@@ -273,7 +273,7 @@ Windows에서는 멈출 때 `일괄 작업을 끝내시겠습니까 (Y/N)?`(영�
 | `인식되지 않습니다`, `is not recognized as the name of a cmdlet`(Windows), `command not found`(Mac) | 그런 이름의 프로그램을 찾지 못했어요. 설치하지 않았거나, 설치하기 전에 열어 둔 터미널이에요. | 설치했다면 터미널을 닫고 새로 열어요. IntelliJ의 Terminal 탭이면 IntelliJ를 껐다 켜요. |
 | `Cannot find path`, `경로는 존재하지 않으므로 찾을 수 없습니다`, `No such file or directory` | 그런 폴더나 파일이 없어요. 이름이 틀렸거나, 지금 있는 폴더가 생각과 달라요. | `pwd`와 `ls`로 지금 위치를 보고 다시 옮겨요. |
 | `Could not read package.json`, `ENOENT` | npm이 `package.json`을 찾지 못했어요. `frontend` 폴더 밖에서 npm 명령을 적었어요. | `cd frontend`로 들어가서 다시 적어요. |
-| `fatal: not a git repository` | Git 명령을 저장소 폴더 밖에서 적었어요. | `smart-planner` 폴더나 그 안으로 옮겨서 다시 적어요. |
+| `fatal: not a git repository` | Git 명령을 저장소 폴더 밖에서 적었어요. | `pentask` 폴더나 그 안으로 옮겨서 다시 적어요. |
 | `npm.ps1 파일을 로드할 수 없습니다`, `running scripts is disabled on this system`(Windows) | PowerShell이 npm의 실행 파일 하나를 막았어요. | `npm` 대신 `npm.cmd`라고 적어요. 5-7에 예가 있어요. |
 | `LF will be replaced by CRLF`(Windows) | 줄바꿈 글자를 Windows 방식으로 바꿔 둔다는 안내예요. | 오류가 아니에요. 넘어가요. |
 | `npm warn deprecated` | 받는 재료 중 오래된 것이 있다는 안내예요. | 오류가 아니에요. 넘어가요. |
@@ -292,7 +292,7 @@ Git은 내 컴퓨터에 설치하는 프로그램이에요. 인터넷이 없어�
 
 ### 깃허브는 공유 폴더예요
 
-깃허브(GitHub)는 인터넷에 있는 공유 폴더 같은 사이트예요. 팀원들이 각자 만든 저장 지점을 이곳에 올리고, 남이 올린 것을 받아 가요. 우리 프로젝트의 주소는 https://github.com/strawberrysusu/smart-planner 예요.
+깃허브(GitHub)는 인터넷에 있는 공유 폴더 같은 사이트예요. 팀원들이 각자 만든 저장 지점을 이곳에 올리고, 남이 올린 것을 받아 가요. 우리 프로젝트의 주소는 https://github.com/strawberrysusu/pentask 예요.
 
 이 저장소는 공개(public)라서 누구나 볼 수 있고, 누구나 받을 수 있어요. 올리는 일은 저장소 주인이 초대한 팀원만 할 수 있어요.
 
@@ -309,7 +309,7 @@ Git이 없어도 깃허브 사이트에서 파일을 바로 올릴 수는 있어
 
 ### 낱말 하나씩
 
-**저장소(repository)**: 프로젝트 하나의 모든 파일과 저장 지점 기록을 담은 폴더예요. 깃허브에 있는 것이 모두가 같이 쓰는 저장소이고, 내 컴퓨터의 `C:\Dev\smart-planner`(Mac은 `~/Dev/smart-planner`)는 그것을 복사해 온 내 저장소예요.
+**저장소(repository)**: 프로젝트 하나의 모든 파일과 저장 지점 기록을 담은 폴더예요. 깃허브에 있는 것이 모두가 같이 쓰는 저장소이고, 내 컴퓨터의 `C:\Dev\pentask`(Mac은 `~/Dev/pentask`)는 그것을 복사해 온 내 저장소예요.
 
 **clone(클론, 받기)**: 깃허브의 저장소를 기록까지 통째로 내 컴퓨터에 복사하는 일이에요. 처음 한 번만 해요. ZIP으로 받은 것과는 달라요. ZIP에는 지금의 파일만 있고, 저장 지점 기록과 "어느 공유 폴더에서 왔는지"가 없어요. 그래서 ZIP으로 받으면 IntelliJ에 Git 메뉴가 뜨지 않고, 최신 코드를 다시 받을 수도 없어요.
 
@@ -389,7 +389,7 @@ README의 "내 컴퓨터에서 켜기" 1~5번과 같은 일이에요. 단계마�
 3. 사람인지 확인하는 퍼즐을 풀고, 이메일로 온 숫자를 적어요.
 4. 몇 가지 질문이 나오면 넘어가도 돼요. 요금제는 무료(`Free`)로 충분해요.
 5. 내 사용자 이름을 저장소 주인에게 알려요.
-6. 초대 메일이 오면 메일 안의 `View invitation` 단추를 누르고, 열린 화면에서 `Accept invitation` 단추를 눌러요. 메일이 안 보이면 깃허브에 로그인한 채로 https://github.com/strawberrysusu/smart-planner/invitations 에 들어가도 돼요.
+6. 초대 메일이 오면 메일 안의 `View invitation` 단추를 누르고, 열린 화면에서 `Accept invitation` 단추를 눌러요. 메일이 안 보이면 깃허브에 로그인한 채로 https://github.com/strawberrysusu/pentask/invitations 에 들어가도 돼요.
 
 **잘되면 이렇게 보여요**
 
@@ -500,10 +500,10 @@ cd C:\Dev
 `Dev` 폴더로 들어가요. 줄 앞이 `PS C:\Dev>`로 바뀌어요.
 
 ```powershell
-git clone https://github.com/strawberrysusu/smart-planner.git
+git clone https://github.com/strawberrysusu/pentask.git
 ```
 
-깃허브의 저장소를 지금 폴더 안에 `smart-planner`라는 이름으로 통째로 복사해요.
+깃허브의 저장소를 지금 폴더 안에 `pentask`라는 이름으로 통째로 복사해요.
 
 Mac:
 
@@ -520,21 +520,21 @@ cd ~/Dev
 `Dev` 폴더로 들어가요. 줄 앞의 폴더 이름이 `Dev`로 바뀌어요.
 
 ```bash
-git clone https://github.com/strawberrysusu/smart-planner.git
+git clone https://github.com/strawberrysusu/pentask.git
 ```
 
-깃허브의 저장소를 지금 폴더 안에 `smart-planner`라는 이름으로 통째로 복사해요.
+깃허브의 저장소를 지금 폴더 안에 `pentask`라는 이름으로 통째로 복사해요.
 
 **잘되면 이렇게 보여요**
 
-- `Cloning into 'smart-planner'...`가 나오고, `Receiving objects: 100%`, `Resolving deltas: 100%` 같은 줄이 지나간 뒤 프롬프트가 다시 나와요.
+- `Cloning into 'pentask'...`가 나오고, `Receiving objects: 100%`, `Resolving deltas: 100%` 같은 줄이 지나간 뒤 프롬프트가 다시 나와요.
 - 로그인 창은 뜨지 않아요. 저장소가 공개라서 받을 때는 로그인이 필요 없어요.
-- `Dev` 폴더 안에 `smart-planner` 폴더가 생겨요. Windows 파일 탐색기에서는 `내 PC > 로컬 디스크 (C:) > Dev > smart-planner`예요. Mac의 Finder에서는 `⌘⇧H`를 누르면 열리는 사용자 폴더 안의 `Dev > smart-planner`예요.
+- `Dev` 폴더 안에 `pentask` 폴더가 생겨요. Windows 파일 탐색기에서는 `내 PC > 로컬 디스크 (C:) > Dev > pentask`예요. Mac의 Finder에서는 `⌘⇧H`를 누르면 열리는 사용자 폴더 안의 `Dev > pentask`예요.
 
 **안 되면**
 
 - `git`을 `인식되지 않습니다`, `command not found`: 5-2의 Git 설치를 하고 터미널을 새로 열어요.
-- `destination path 'smart-planner' already exists`: 같은 이름의 폴더가 이미 있어요. 예전에 ZIP으로 받은 폴더일 수 있어요. 그 폴더의 이름을 `smart-planner-old`처럼 바꾸고 다시 받아요. 예전 폴더에서 고친 파일이 있었다면 새 폴더의 같은 자리로 옮겨 붙여요.
+- `destination path 'pentask' already exists`: 같은 이름의 폴더가 이미 있어요. 예전에 ZIP으로 받은 폴더일 수 있어요. 그 폴더의 이름을 `pentask-old`처럼 바꾸고 다시 받아요. 예전 폴더에서 고친 파일이 있었다면 새 폴더의 같은 자리로 옮겨 붙여요.
 - 로그인 창이 떴어요: 주소에 오타가 있을 가능성이 커요. 없는 저장소 주소를 적어도 로그인 창이 떠요. 위의 명령을 그대로 복사해서 다시 적어요.
 
 ### 5-4. IntelliJ로 열고 JDK 17 맞추기
@@ -575,7 +575,7 @@ README 2번의 뒷부분과 같은 일이에요.
 **하는 법**
 
 1. IntelliJ를 켜고 `Open`(열기)을 눌러요. 이미 다른 프로젝트가 열려 있으면 `File > Open`(파일 > 열기)을 눌러요.
-2. 5-3에서 받은 `smart-planner` 폴더를 고르고 `OK`를 눌러요. Windows는 `C:\Dev\smart-planner`, Mac은 사용자 폴더 안의 `Dev/smart-planner`예요.
+2. 5-3에서 받은 `pentask` 폴더를 고르고 `OK`를 눌러요. Windows는 `C:\Dev\pentask`, Mac은 사용자 폴더 안의 `Dev/pentask`예요.
 3. 이 프로젝트를 믿겠냐고 물으면 `Trust Project`를 눌러요. 내려받은 코드 안의 설정을 실행해도 되느냐는 물음이에요. 우리 팀 저장소라서 믿어도 돼요.
 4. IntelliJ가 바로 Gradle 불러오기를 시작하거나 `Load Gradle Project`를 물을 수 있어요. 물으면 눌러요. JDK가 아직 없는 컴퓨터에서는 이때 아래쪽 `Build` 창에 빨간 오류가 날 수 있어요. 고장이 아니니 그대로 5번으로 가요.
 5. JDK 17을 정해요.
@@ -593,9 +593,9 @@ README 2번의 뒷부분과 같은 일이에요.
 
 **잘되면 이렇게 보여요**
 
-- 오른쪽 `Gradle` 창에 `smart-planner`가 보여요. README에 적힌 "다 불러온" 표시예요.
+- 오른쪽 `Gradle` 창에 `pentask`가 보여요. README에 적힌 "다 불러온" 표시예요.
 - 오른쪽 아래에서 돌던 진행 막대가 사라져요.
-- `src/main/java/com/planner/SmartPlannerApplication.java`를 열면 `main`이 적힌 줄 왼쪽에 초록색 세모가 보이고, 코드에 빨간 밑줄이 없어요.
+- `src/main/java/com/planner/PentaskApplication.java`를 열면 `main`이 적힌 줄 왼쪽에 초록색 세모가 보이고, 코드에 빨간 밑줄이 없어요.
 - 창 맨 위 왼쪽(옛 화면에서는 오른쪽 아래)에 `main`이라는 브랜치 이름이 보여요. Git이 이어졌다는 표시예요.
 
 **안 되면**
@@ -653,7 +653,7 @@ SQL(에스큐엘)은 DB에 하는 말이에요. "DB를 만들어 줘", "계정�
 **하는 법**
 
 1. MySQL Workbench를 켜요. 첫 화면에서 `Local instance`로 시작하는 상자를 누르고, 5-2에서 정한 `root` 비밀번호를 넣어요.
-2. `File > Open SQL Script`를 누르고 `smart-planner` 폴더 안의 `docs/db/01_create_database.sql`을 열어요. Windows는 `C:\Dev\smart-planner\docs\db`, Mac은 사용자 폴더 안의 `Dev/smart-planner/docs/db`에 있어요. 파일 내용이 가운데 큰 칸에 열려요. 이 칸이 SQL을 적고 실행하는 곳이라, 따로 붙여 넣을 필요는 없어요.
+2. `File > Open SQL Script`를 누르고 `pentask` 폴더 안의 `docs/db/01_create_database.sql`을 열어요. Windows는 `C:\Dev\pentask\docs\db`, Mac은 사용자 폴더 안의 `Dev/pentask/docs/db`에 있어요. 파일 내용이 가운데 큰 칸에 열려요. 이 칸이 SQL을 적고 실행하는 곳이라, 따로 붙여 넣을 필요는 없어요.
 3. 비밀번호를 바꿔요. `IDENTIFIED BY` 바로 뒤의 `'your-password'`에서 따옴표 안의 글자만 내 비밀번호로 바꿔요.
    - 같은 글자 `your-password`가 `--`로 시작하는 설명 줄에도 몇 번 나와요. 설명 줄은 실행되지 않아서, 거기를 바꿔도 비밀번호는 바뀌지 않아요. 꼭 `IDENTIFIED BY` 줄을 바꿔요.
    - 양쪽의 따옴표(`'`)는 지우지 않아요. 따옴표는 "여기부터 여기까지가 글자"라는 표시예요. 지우면 MySQL이 문장을 읽지 못해요.
@@ -773,7 +773,7 @@ Windows의 메모장이나 파일 탐색기로 이 파일을 만들면 이름 �
 
 | 보이는 것 | 까닭 | 이렇게 해요 |
 | --- | --- | --- |
-| `Access denied … (using password: NO)` | 서버가 비밀번호 파일을 읽지 못했어요. 파일이 없거나, 이름이나 위치가 달라요. | 이름이 `secret.properties`인지, `smart-planner/config/` 바로 안에 있는지 봐요. `secret.properties.txt`처럼 되어 있으면 이름을 고쳐요. |
+| `Access denied … (using password: NO)` | 서버가 비밀번호 파일을 읽지 못했어요. 파일이 없거나, 이름이나 위치가 달라요. | 이름이 `secret.properties`인지, `pentask/config/` 바로 안에 있는지 봐요. `secret.properties.txt`처럼 되어 있으면 이름을 고쳐요. |
 | `Access denied … (using password: YES)` | 비밀번호는 읽었는데 MySQL이 맞지 않다고 했어요. SQL을 아직 실행하지 않아 planner 계정이 없을 때도 이렇게 나와요. | 5-5의 `IDENTIFIED BY` 줄과 이 파일의 글자가 같은지, 빈칸이나 따옴표나 한글이 없는지 봐요. 그래도 모르겠으면 5-5의 "planner 비밀번호를 잊었거나 바꾸고 싶을 때"로 둘을 다시 맞춰요. |
 
 ### 5-7. 화면에 필요한 것 받기
@@ -793,14 +793,14 @@ README 5번과 같아요.
 **하는 법**
 
 1. IntelliJ 아래쪽의 `Terminal`(터미널) 탭을 눌러요. 안 보이면 Windows는 `Alt+F12`, Mac은 `⌥F12`를 눌러요.
-2. 줄 앞이 `smart-planner`로 끝나는지 봐요. Windows는 `PS C:\Dev\smart-planner>`, Mac은 `smart-planner %`로 끝나요.
+2. 줄 앞이 `pentask`로 끝나는지 봐요. Windows는 `PS C:\Dev\pentask>`, Mac은 `pentask %`로 끝나요.
 3. 아래 두 명령을 한 줄씩 적고 Enter를 눌러요.
 
 ```
 cd frontend
 ```
 
-`frontend` 폴더로 들어가요. 줄 앞이 Windows는 `smart-planner\frontend>`, Mac은 `frontend %`로 바뀌어요.
+`frontend` 폴더로 들어가요. 줄 앞이 Windows는 `pentask\frontend>`, Mac은 `frontend %`로 바뀌어요.
 
 ```
 npm install
@@ -842,17 +842,17 @@ Windows는 보통 컴퓨터를 켜면 MySQL도 같이 켜져요. Mac은 컴퓨�
 
 **하는 법**
 
-1. 프로젝트 창에서 `src > main > java > com > planner`를 차례로 펼치고 `SmartPlannerApplication`을 두 번 눌러 열어요. `Shift`(Mac은 `⇧`)를 빠르게 두 번 누르고 `SmartPlannerApplication`을 적어도 찾아져요.
+1. 프로젝트 창에서 `src > main > java > com > planner`를 차례로 펼치고 `PentaskApplication`을 두 번 눌러 열어요. `Shift`(Mac은 `⇧`)를 빠르게 두 번 누르고 `PentaskApplication`을 적어도 찾아져요.
 2. `main`이 적힌 줄 왼쪽의 초록색 세모를 누르고 `Run`(실행)을 골라요.
-3. 아래쪽 `Run` 창에 글자가 쏟아져요. `Started SmartPlannerApplication`이 나오면 켜진 거예요. 처음에는 몇 분 걸릴 수 있어요.
+3. 아래쪽 `Run` 창에 글자가 쏟아져요. `Started PentaskApplication`이 나오면 켜진 거예요. 처음에는 몇 분 걸릴 수 있어요.
 
-한 번 켜고 나면 IntelliJ 위쪽 막대에 `SmartPlannerApplication`이 생겨요. 다음부터는 그 옆의 초록색 세모를 눌러도 돼요.
+한 번 켜고 나면 IntelliJ 위쪽 막대에 `PentaskApplication`이 생겨요. 다음부터는 그 옆의 초록색 세모를 눌러도 돼요.
 
 **정상일 때 보이는 것**
 
 - 맨 처음에 `Spring`이라는 큰 글자 그림과 `:: Spring Boot ::`가 나와요.
 - `Hibernate:`로 시작하는 줄이 잔뜩 쏟아져도 정상이에요. 서버가 DB에 하는 말(SQL)을 보여 주는 줄이에요. 개발할 때 보려고 `application.properties`에서 켜 두었어요(`spring.jpa.show-sql=true`). 처음 켤 때는 표를 만드는 말(`create table`)이 많이 나와요.
-- `WARN`이라고 적힌 줄이 섞여 있어도, 끝에 `Started SmartPlannerApplication`이 나오면 켜진 거예요.
+- `WARN`이라고 적힌 줄이 섞여 있어도, 끝에 `Started PentaskApplication`이 나오면 켜진 거예요.
 - 켜진 뒤에도 1분마다 `Hibernate:` 줄이 조금씩 늘어나요. 알릴 때가 된 일정이 있는지 1분마다 찾는 작업이에요.
 - `Run` 창은 끝나지 않고 계속 열려 있어요. 서버가 주문서(요청)를 기다리는 중이에요.
 
@@ -876,7 +876,7 @@ Mac에서 방화벽을 켜 둔 사람은 들어오는 연결을 허용할지 묻
 
 **하는 법**
 
-1. IntelliJ의 `Terminal`(터미널) 탭에서 지금 있는 곳이 `frontend`인지 봐요. Windows는 줄 앞에 `smart-planner\frontend`가 보이면 맞아요. Mac은 줄이 `frontend %`로 끝나면 맞아요. 아니면 `cd frontend`를 적어요.
+1. IntelliJ의 `Terminal`(터미널) 탭에서 지금 있는 곳이 `frontend`인지 봐요. Windows는 줄 앞에 `pentask\frontend`가 보이면 맞아요. Mac은 줄이 `frontend %`로 끝나면 맞아요. 아니면 `cd frontend`를 적어요.
 2. 아래를 적고 Enter를 눌러요.
 
 ```
@@ -927,7 +927,7 @@ Mac 터미널에서는 줄 앞에 지금 폴더 이름만 보여서 `frontend %`
 ### 다음에 켤 때
 
 1. IntelliJ를 켜요. 지난번 프로젝트가 열려요.
-2. 위쪽 막대의 `SmartPlannerApplication` 옆 초록색 세모로 서버를 켜요.
+2. 위쪽 막대의 `PentaskApplication` 옆 초록색 세모로 서버를 켜요.
 3. Terminal 탭에서 지금 폴더가 `frontend`인지 보고 `npm run dev`를 적어요.
 4. 브라우저에서 `http://localhost:5173`을 열어요.
 
@@ -977,7 +977,7 @@ Mac 터미널에서는 줄 앞에 지금 폴더 이름만 보여서 `frontend %`
 
 ### 터미널로 하기
 
-`smart-planner` 폴더에서 해요. IntelliJ의 Terminal 탭은 처음부터 그 폴더예요. `frontend` 폴더에 들어가 있으면 `cd ..`로 한 칸 나와요. 명령 안의 `fix-login-text`는 예로 든 브랜치 이름이라, 내가 정한 이름으로 바꿔 적어요.
+`pentask` 폴더에서 해요. IntelliJ의 Terminal 탭은 처음부터 그 폴더예요. `frontend` 폴더에 들어가 있으면 `cd ..`로 한 칸 나와요. 명령 안의 `fix-login-text`는 예로 든 브랜치 이름이라, 내가 정한 이름으로 바꿔 적어요.
 
 ```
 git switch main
@@ -1050,7 +1050,7 @@ git push -u origin fix-login-text
 
 ### 깃허브에서 PR 열고 합치기
 
-1. https://github.com/strawberrysusu/smart-planner 에 들어가요. 위쪽에 노란 띠와 `Compare & pull request` 단추가 보이면 눌러요. 안 보이면 `Pull requests` 탭의 `New pull request` 단추를 누르고, 왼쪽 `base:`는 `main`으로 두고 오른쪽 `compare:`에서 내 브랜치를 골라요.
+1. https://github.com/strawberrysusu/pentask 에 들어가요. 위쪽에 노란 띠와 `Compare & pull request` 단추가 보이면 눌러요. 안 보이면 `Pull requests` 탭의 `New pull request` 단추를 누르고, 왼쪽 `base:`는 `main`으로 두고 오른쪽 `compare:`에서 내 브랜치를 골라요.
 2. 제목과 설명을 적고 `Create pull request` 단추를 눌러요. 제목은 커밋 메시지처럼 무엇을 바꿨는지 한 줄이면 돼요.
 3. 아래쪽에 테스트 상태가 보여요.
    - 노란 점과 `Some checks haven't completed yet`: 테스트가 도는 중이에요. 몇 분 기다려요.
@@ -1205,7 +1205,7 @@ README의 [고친 것 올리기](../README.md#고친-것-올리기) 앞부분이
 전부 돌리기:
 
 1. 오른쪽의 `Gradle` 창(코끼리 그림)을 열어요.
-2. `smart-planner > Tasks > verification`을 차례로 펼쳐요.
+2. `pentask > Tasks > verification`을 차례로 펼쳐요.
 3. `test`를 두 번 눌러요.
 4. 아래쪽 `Run` 창에 테스트 이름이 하나씩 나타나요. 다 끝나기까지 몇 분 걸려요.
 
@@ -1244,7 +1244,7 @@ npm test
 
 ### 터미널로 서버 테스트 돌리기
 
-README의 [테스트 돌려 보기](../README.md#테스트-돌려-보기)에 있는 방법이에요. `smart-planner` 폴더에서 해요.
+README의 [테스트 돌려 보기](../README.md#테스트-돌려-보기)에 있는 방법이에요. `pentask` 폴더에서 해요.
 
 Windows:
 
@@ -1292,7 +1292,7 @@ Mac:
 | 무엇을 받아서 돌려주나요? | 메서드 이름 옆 괄호 안의 값과 `return` 뒤의 값을 비교해요. |
 | 낯선 기호는 어떻게 읽나요? | [자바 첫 수업](java-first.md)에서 짧은 예제로 확인해요. |
 
-서버를 처음 켜는 코드는 [SmartPlannerApplication.java](../src/main/java/com/planner/SmartPlannerApplication.java)의 `main`에 있어요.
+서버를 처음 켜는 코드는 [PentaskApplication.java](../src/main/java/com/planner/PentaskApplication.java)의 `main`에 있어요.
 
 ### 처음 읽을 순서
 
@@ -1373,8 +1373,8 @@ Git이 들어 있는 Mac 개발자 도구를 설치하는 창을 띄워요.
 | 보이는 것 | 까닭 | 이렇게 해요 |
 | --- | --- | --- |
 | IntelliJ에 Git 메뉴가 없어요. 맨 위에 `Version control`만 보여요. | ZIP으로 받았거나 Git이 깔려 있지 않아요. | Git을 설치하고 IntelliJ를 껐다 켜요. ZIP으로 받았다면 5-3대로 다시 받아요. |
-| 폴더 이름이 `smart-planner-main`이에요. | ZIP으로 받은 폴더예요. | 5-3대로 다시 받아요. |
-| `destination path 'smart-planner' already exists` | 같은 이름의 폴더가 이미 있어요. | 옛 폴더의 이름을 바꾸고 다시 받아요(5-3). |
+| 폴더 이름이 `pentask-main`이에요. | ZIP으로 받은 폴더예요. | 5-3대로 다시 받아요. |
+| `destination path 'pentask' already exists` | 같은 이름의 폴더가 이미 있어요. | 옛 폴더의 이름을 바꾸고 다시 받아요(5-3). |
 | 코드를 받을 때(clone) 로그인 창이 떠요. | 저장소가 공개라 원래는 로그인이 필요 없어요. 주소에 오타가 있을 가능성이 커요. | README의 주소를 그대로 복사해서 다시 적어요. |
 | `Author identity unknown`, `Please tell me who you are` | 커밋에 적을 이름과 이메일을 아직 정하지 않았어요. | 7장의 `git config` 두 명령을 적어요. |
 | Mac 터미널이 `Username for 'https://github.com'`을 물어요. | 터미널에서 깃허브에 로그인하는 준비가 안 됐어요. | `control+C`로 멈추고 IntelliJ로 푸시해요(7장). |
@@ -1459,7 +1459,7 @@ kill 12345
 | `localhost:8080`을 열었더니 `404`나 `Whitelabel Error Page`가 나와요. | IntelliJ에서 따로 켠 서버에는 개발 화면 파일이 없어요. | 화면 터미널의 `Local` 주소를 열어요. 화면을 포함해 만든 jar는 서버 주소에서도 화면을 보여 줘요. |
 | `localhost:5173`을 열었더니 연결을 거부했다는 화면(`ERR_CONNECTION_REFUSED`)이 떠요. | 화면이 꺼져 있어요. | `frontend` 폴더에서 `npm run dev`를 적어요. |
 | 브라우저 탭에 Vite 그림이 보여요. | 탭의 작은 그림만 그런 거예요. | 고장이 아니에요. 그대로 써요. |
-| 화면 가운데에 `Vite + React`와 `count is 0`이 보여요. | 우리 프로젝트가 아닌 다른 폴더를 켰어요. | 5-3에서 받은 `smart-planner` 폴더를 열고 다시 켜요. |
+| 화면 가운데에 `Vite + React`와 `count is 0`이 보여요. | 우리 프로젝트가 아닌 다른 폴더를 켰어요. | 5-3에서 받은 `pentask` 폴더를 열고 다시 켜요. |
 | 주소가 5174처럼 다른 번호로 나와요. | 5173을 다른 것이 쓰고 있어요. | 터미널에 나온 주소로 들어가요. |
 | 다른 팀원이 가입한 계정이 내 컴퓨터에서 안 보여요. | DB가 사람마다 따로예요. | 팀 기능을 같이 써 보려면 실제 사이트에서 해요. |
 | 한 브라우저에서 두 계정을 동시에 쓰고 싶어요. | 같은 창의 탭들은 로그인을 같이 써요. | 일반 창과 시크릿 창에서 각각 로그인해요. README의 [팀 기능을 한 컴퓨터에서 시험하기](../README.md#팀-기능을-한-컴퓨터에서-시험하기)를 봐요. |
@@ -1494,7 +1494,7 @@ kill 12345
 저는 프로그래밍을 처음 배우는 사람이에요. 쉬운 말로 한 단계씩 알려 주세요.
 - 컴퓨터: Windows 11 (Mac이면 Apple 칩인지 인텔인지도 적기)
 - 프로젝트: Spring Boot(자바 17, Gradle) 서버 + React(Vite) 화면 + MySQL 8.0
-- 하던 일: 예) IntelliJ에서 SmartPlannerApplication의 초록색 세모를 눌러 서버를 켬
+- 하던 일: 예) IntelliJ에서 PentaskApplication의 초록색 세모를 눌러 서버를 켬
 - 바로 전에 한 일: 예) MySQL Workbench에서 DB 만들기 SQL을 실행함
 - 나온 오류(그대로 붙여 넣음):
 

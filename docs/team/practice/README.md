@@ -4,7 +4,7 @@
 
 ## 아무것도 설치하지 않았다면
 
-[자바 체험 학습 바로 열기](https://smart-planner.duckdns.org/java-practice.html)를 눌러요. 회원가입 없이 브라우저에서 바로 시작할 수 있어요. 플래너의 로그인 화면이나 로그인 후 메뉴에서 **자바 체험 학습**을 눌러도 새 탭으로 열려요.
+[자바 체험 학습 바로 열기](https://pentask.duckdns.org/java-practice.html)를 눌러요. 회원가입 없이 브라우저에서 바로 시작할 수 있어요. 플래너의 로그인 화면이나 로그인 후 메뉴에서 **자바 체험 학습**을 눌러도 새 탭으로 열려요.
 
 인터넷 없이 연습하려면 [한 파일로 된 오프라인 실습](first-title.html)을 열고 GitHub의 **Download raw file**(내려받기)을 눌러요. 저장한 `first-title.html`을 더블클릭하면 돼요. 웹에서 쓰는 버전은 [frontend/public](../../../frontend/public) 안에 HTML(화면 구조), CSS(모양), JS(다음 줄로 넘어가는 동작)로 나뉘어 있어요.
 

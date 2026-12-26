@@ -8,12 +8,12 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import com.planner.config.TimeConfig;
 
 @SpringBootApplication
-public class SmartPlannerApplication {
+public class PentaskApplication {
 
     public static void main(String[] args) {
         TimeZone.setDefault(TimeZone.getTimeZone(TimeConfig.ZONE));
 
-        SpringApplication.run(SmartPlannerApplication.class, args);
+        SpringApplication.run(PentaskApplication.class, args);
     }
 
 }

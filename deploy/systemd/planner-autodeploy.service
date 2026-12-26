@@ -1,7 +1,7 @@
 # 자동 배포 한 번 (deploy/auto-deploy.sh). planner-autodeploy.timer 가 1분마다 부른다
 # 놓을 곳: /etc/systemd/system/planner-autodeploy.service
 [Unit]
-Description=smart-planner auto deploy (pull the latest build from GitHub)
+Description=pentask auto deploy (pull the latest build from GitHub)
 After=network-online.target docker.service
 Wants=network-online.target
 

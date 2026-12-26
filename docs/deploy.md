@@ -1,6 +1,6 @@
 # 펜타스크 배포 순서서 (pentask.duckdns.org)
 
-스마트 플래너는 **플래너 전용 서버** 한 대에서 돕니다(AWS Lightsail 인스턴스 `planner-prod`). 2026-12-11 에 VocaMaster 서버에서 옮겼고, 지금은 VocaMaster 와 아무것도 같이 쓰지 않습니다. 평소의 배포는 자동입니다. `main` 에 올리면 깃허브가 테스트하고 jar 를 만들고, 서버가 스스로 받아 갑니다(아래 "자동 배포").
+펜타스크는 **플래너 전용 서버** 한 대에서 돕니다(AWS Lightsail 인스턴스 `planner-prod`). 2026-12-11 에 VocaMaster 서버에서 옮겼고, 지금은 VocaMaster 와 아무것도 같이 쓰지 않습니다. 평소의 배포는 자동입니다. `main` 에 올리면 깃허브가 테스트하고 jar 를 만들고, 서버가 스스로 받아 갑니다(아래 "자동 배포").
 
 이 문서에는 자동 배포가 도는 방식, 서버를 처음부터 다시 세우는 순서, 문제가 생겼을 때 치는 명령을 모았습니다. 명령은 그대로 복사해서 씁니다. 왜 이렇게 했는지는 [팀원용 설명 07번](explain/07-deploy.md)에 있습니다.
 
@@ -38,7 +38,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 | 자동 배포 | `planner-autodeploy.timer`(1분마다) → `auto-deploy.sh`. 기록 `state/auto-deploy.log`, 결과 `https://pentask.duckdns.org/deploy-status.json` |
 | 백업 | `planner-backup.timer`(매일 04:10 KST)와 자동 배포 직전. `backups/` 에 최근 60개 |
 | 서버 자체 점검 | 매시 00분과 30분에 `planner-uptime.timer`가 첫 화면·로그인 상태 조회·MySQL·인증서를 확인합니다. 실패하면 1분 뒤에 한 번 더 시도하고 결과를 서버에 남깁니다. |
-| 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (10시간마다)](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml). 10시간 구간마다 첫 예약 실행에서 사이트를 점검합니다. 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달합니다. |
+| 바깥에서 확인 | 깃허브 Actions [사이트 살아 있나 (10시간마다)](https://github.com/strawberrysusu/pentask/actions/workflows/uptime.yml). 10시간 구간마다 첫 예약 실행에서 사이트를 점검합니다. 실패하면 시간표를 마지막으로 수정한 사람에게 GitHub 알림 설정에 따라 전달합니다. |
 | 업데이트 | 보안 업데이트를 04:00~04:20 KST 에 깔고, 다시 켜야 하면 05:00 KST 에 스스로 다시 켬 |
 
 ## 규칙
@@ -92,7 +92,7 @@ smart-planner 상자 ──도커 네트워크 smart-planner_planner──▶ sm
 
 ## deploy 파일을 고쳤을 때
 
-자동 배포는 `deploy/` 를 서버로 옮기지 않습니다. 고친 파일만 내 PC 의 PowerShell 에서 올립니다(저장소 폴더 `C:\Dev\smart-planner`).
+자동 배포는 `deploy/` 를 서버로 옮기지 않습니다. 고친 파일만 내 PC 의 PowerShell 에서 올립니다(저장소 폴더에서 실행).
 
 ```powershell
 scp deploy\compose.yml deploy\backup-db.sh deploy\check-recovery.sh deploy\restore-db.sh deploy\create-db.sh deploy\setup-server.sh planner-aws:smart-planner/
@@ -156,7 +156,7 @@ ssh planner-aws "cd ~/smart-planner && sha256sum compose.yml auto-deploy.sh"
 
 ### 1단계. 파일 올리기와 기본 세팅
 
-내 PC 의 PowerShell 에서(저장소 폴더 `C:\Dev\smart-planner`):
+내 PC 의 PowerShell 에서(저장소 폴더에서 실행):
 
 ```powershell
 ssh planner-aws "mkdir -p ~/smart-planner/app ~/smart-planner/backups ~/smart-planner/nginx ~/smart-planner/systemd && chmod 700 ~/smart-planner"
@@ -241,7 +241,7 @@ tail -n 5 ~/smart-planner/state/auto-deploy.log
 sudo docker logs smart-planner 2>&1 | grep -E 'profile is active|JVM 기본 시간대|DB 모양 확인|Started|WARN|ERROR'
 ```
 
-1분 안에 릴리스 `live` 의 최신 jar 를 받아 앱을 켭니다. 처음에는 DB 가 비어 있어서 백업을 건너뜁니다. 기대: `{"commit":"…"}` 한 줄, 기록 끝에 `빌드 … 올라감`, 앱 기록에 `"prod"`, `JVM 기본 시간대: Asia/Seoul`, `DB 모양 확인: ... 모두 있습니다.`, `Started SmartPlannerApplication`. 앱이 켜지면서 표 15개를 만듭니다. `WARN` 은 톰캣의 `Creation of SecureRandom instance ...` 한 줄은 괜찮고, 그 밖의 `WARN`·`ERROR` 가 있으면 멈추고 봅니다.
+1분 안에 릴리스 `live` 의 최신 jar 를 받아 앱을 켭니다. 처음에는 DB 가 비어 있어서 백업을 건너뜁니다. 기대: `{"commit":"…"}` 한 줄, 기록 끝에 `빌드 … 올라감`, 앱 기록에 `"prod"`, `JVM 기본 시간대: Asia/Seoul`, `DB 모양 확인: ... 모두 있습니다.`, `Started PentaskApplication`. 앱이 켜지면서 표 15개를 만듭니다. `WARN` 은 톰캣의 `Creation of SecureRandom instance ...` 한 줄은 괜찮고, 그 밖의 `WARN`·`ERROR` 가 있으면 멈추고 봅니다.
 
 옛 데이터를 옮겨 올 때는 이 단계 뒤에 백업 파일(`smart_planner-….sql.gz`)을 서버의 `~/smart-planner/backups/` 에 올리고:
 
@@ -326,7 +326,7 @@ curl -sk -o /dev/null https://127.0.0.1/; echo "ip direct curl exit $?"
 1. 브라우저에서 `https://pentask.duckdns.org`와 `https://smart-planner.duckdns.org`를 각각 열어 주소가 그대로 유지되고 로그인 화면이 뜨는지 확인합니다.
 2. 깃허브 Actions → `사이트 살아 있나 (10시간마다)` → Run workflow. 수동 실행은 예약과 관계없이 바로 점검합니다. ✅ 가 나오면 **수동으로 확인한 그 시점**에 첫 화면, API, DB, 인증서 검사가 통과한 것입니다.
 
-   [예약 실행 목록](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml?query=event%3Aschedule)에서 실행을 열고 `확인` 단계가 실제로 실행됐는지 보세요. 점검을 생략한 실행도 초록색으로 표시됩니다. [GitHub 예약 실행 안내](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따르면 예약이 늦어지거나 누락될 수 있습니다. 실행 자체가 없으면 해당 회차의 실패 알림도 없습니다. 지속적인 장애 알림이 필요하면 별도 외부 감시를 설정하고 실제 알림 수신까지 확인하세요.
+   [예약 실행 목록](https://github.com/strawberrysusu/pentask/actions/workflows/uptime.yml?query=event%3Aschedule)에서 실행을 열고 `확인` 단계가 실제로 실행됐는지 보세요. 점검을 생략한 실행도 초록색으로 표시됩니다. [GitHub 예약 실행 안내](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)에 따르면 예약이 늦어지거나 누락될 수 있습니다. 실행 자체가 없으면 해당 회차의 실패 알림도 없습니다. 지속적인 장애 알림이 필요하면 별도 외부 감시를 설정하고 실제 알림 수신까지 확인하세요.
 
 ### 9단계. 내 PC 전용 열쇠로 바꾸기
 
@@ -356,10 +356,10 @@ ssh planner-aws 'cp ~/.ssh/authorized_keys ~/.ssh/authorized_keys.bak && sed -i 
 ```
 
 ```powershell
-scp build\libs\smart-planner.jar planner-aws:smart-planner/app/smart-planner.jar.new
+scp build\libs\pentask.jar planner-aws:smart-planner/app/smart-planner.jar.new
 ```
 
-`npm run dev` 가 켜져 있으면 먼저 끕니다(`npm ci` 가 파일을 다시 깔 때 Windows 가 잡고 있으면 실패합니다). 메뉴의 "단어 학습" 링크를 넣으려면 그 전에 `frontend/.env.production.local` 에 `VITE_VOCA_URL=https://단어-사이트-주소` 를 적어 둡니다(자동 배포는 저장소 설정의 변수 `VITE_VOCA_URL` 을 씁니다). 올린 jar 의 지문을 두 쪽에서 비교합니다(`(Get-FileHash build\libs\smart-planner.jar -Algorithm SHA256).Hash.ToLower()` 와 서버의 `sha256sum ~/smart-planner/app/smart-planner.jar.new`). 같으면 서버에서:
+`npm run dev` 가 켜져 있으면 먼저 끕니다(`npm ci` 가 파일을 다시 깔 때 Windows 가 잡고 있으면 실패합니다). 메뉴의 "단어 학습" 링크를 넣으려면 그 전에 `frontend/.env.production.local` 에 `VITE_VOCA_URL=https://단어-사이트-주소` 를 적어 둡니다(자동 배포는 저장소 설정의 변수 `VITE_VOCA_URL` 을 씁니다). 올린 jar 의 지문을 두 쪽에서 비교합니다(`(Get-FileHash build\libs\pentask.jar -Algorithm SHA256).Hash.ToLower()` 와 서버의 `sha256sum ~/smart-planner/app/smart-planner.jar.new`). 같으면 서버에서:
 
 ```bash
 cd ~/smart-planner
@@ -514,7 +514,7 @@ SQL
 | 어디에서 | 어떻게 확인하나요? | 한계 |
 | --- | --- | --- |
 | 서버 자체 | 매시 00분과 30분에 [점검 스크립트](../deploy/planner-uptime.sh)가 두 공개 주소에 접속하고 DB에 `SELECT 1`을 요청합니다. 인증서가 14일 넘게 남았는지도 확인합니다. | 결과는 서버의 작업 기록에 남습니다. 서버 전원이 꺼져 있는 동안에는 검사하거나 알릴 수 없습니다. |
-| GitHub | UTC 기준 짝수 시각의 13분마다 [워크플로](https://github.com/strawberrysusu/smart-planner/actions/workflows/uptime.yml)가 실행을 시도합니다. 자정을 넘어 이어지는 10시간 구간마다 첫 예약에서만 기본 주소와 기존 주소를 점검합니다. | 예약 지연이나 누락으로 실제 간격은 달라질 수 있습니다. 이전 기록을 조회하지 못하면 경고를 남기고 점검합니다. |
+| GitHub | UTC 기준 짝수 시각의 13분마다 [워크플로](https://github.com/strawberrysusu/pentask/actions/workflows/uptime.yml)가 실행을 시도합니다. 자정을 넘어 이어지는 10시간 구간마다 첫 예약에서만 기본 주소와 기존 주소를 점검합니다. | 예약 지연이나 누락으로 실제 간격은 달라질 수 있습니다. 이전 기록을 조회하지 못하면 경고를 남기고 점검합니다. |
 | 운영자가 설정한 PC | 이 프로젝트의 기기 전용 Codex 예약이 30분 간격으로 공개 사이트의 첫 화면·로그인 전 응답·배포 결과·인증서를 확인합니다. | 해당 PC와 앱이 실행돼야 합니다. 서버를 다시 설치하거나 저장소를 내려받는 것만으로 이 예약이 생기지 않습니다. |
 
 서버 점검이 실패하면 60초 뒤에 한 번 더 실행합니다. 잠깐의 배포 중단이었는지, 계속 오류가 나는지 두 기록을 함께 확인하세요. 원격 PC 점검과 서버 점검은 별도로 실행됩니다. 24시간 외부에서 지켜보며 장애 메일을 보내는 서비스까지 설정된 상태는 아닙니다.

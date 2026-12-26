@@ -116,11 +116,11 @@ public class ReminderMailer {
     }
 
     public void send(String to, String text) {
-        send(to, "[스마트 플래너] 일정 알림", text);
+        send(to, "[펜타스크] 일정 알림", text);
     }
 
     public void send(String to, String subject, String text) {
-        deliverLogged(to, subject, text + "\n\n스마트 플래너에서 이메일 알림을 켠 분께 보내는 메일입니다."
+        deliverLogged(to, subject, text + "\n\n펜타스크에서 이메일 알림을 켠 분께 보내는 메일입니다."
                 + "\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.", "reminder", null, true);
     }
 
@@ -157,7 +157,7 @@ public class ReminderMailer {
         String text = "인증번호: " + code + "\n" + purpose + "을 직접 요청한 경우에만 10분 안에 입력해 주세요."
                 + "\n누구에게도 인증번호를 알려 주지 마세요. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.";
         deliverHtml(to, "[펜타스크] " + heading, text,
-                codeHtml(code, heading, "직접 요청한 " + purpose, purpose + " 확인 절차"), "social-enrollment", code);
+                codeHtml(code, heading, "직접 요청한 " + purpose, purpose + " 확인 절차를"), "social-enrollment", code);
     }
 
     public void sendSignupCode(String to, String code) {
@@ -168,11 +168,11 @@ public class ReminderMailer {
     }
 
     static String loginCodeHtml(String code) {
-        return codeHtml(code, "이메일 로그인 인증번호", "로그인", "이메일 로그인 인증");
+        return codeHtml(code, "이메일 로그인 인증번호", "로그인", "이메일 로그인 인증을");
     }
 
     static String signupCodeHtml(String code) {
-        return codeHtml(code, "회원가입 인증번호", "회원가입", "회원가입 이메일 확인");
+        return codeHtml(code, "회원가입 인증번호", "회원가입", "회원가입 이메일 확인을");
     }
 
     private static String codeHtml(String code, String heading, String screen, String purpose) {
@@ -212,8 +212,8 @@ public class ReminderMailer {
                 + "font-size:13px;line-height:1.65;\">보안을 위해 인증번호를 누구에게도 알려 주지 마세요.<br>"
                 + "본인이 요청하지 않았다면 이 메일을 무시해 주세요.</td></tr></table>"
                 + "<p style=\"margin:28px 0 0;padding-top:20px;border-top:1px solid #E8EEEC;color:#747777;"
-                + "font-size:12px;line-height:1.6;\">스마트 플래너 · pentask<br>"
-                + "이 메일은 " + purpose + "를 위해 발송되었습니다.</p>"
+                + "font-size:12px;line-height:1.6;\">pentask<br>"
+                + "이 메일은 " + purpose + " 위해 발송되었습니다.</p>"
                 + "</td></tr></table></td></tr></table></body></html>";
     }
 

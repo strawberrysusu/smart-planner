@@ -2,7 +2,7 @@
 
 새 일정 제목을 검사할 때 **글자를 받는 곳**, **판단하는 곳**, **결과를 보여 주는 곳**을 구별해 봐요. 처음에는 한 줄을 읽을 때마다 지금 들어 있는 값을 종이에 써 봐도 좋아요.
 
-- 설치 전에는 [자바 체험 학습](https://smart-planner.duckdns.org/java-practice.html)을 브라우저로 열어 보세요. 로그인 없이 선택한 예시 하나가 지나가는 줄을 보여 줘요.
+- 설치 전에는 [자바 체험 학습](https://pentask.duckdns.org/java-practice.html)을 브라우저로 열어 보세요. 로그인 없이 선택한 예시 하나가 지나가는 줄을 보여 줘요.
 - 자바를 아직 실행해 본 적이 없으면 [IntelliJ에서 연습 1 켜기](team/practice/README.md)부터 시작하세요.
 - 지금 실행하지 못해도 [완성본](team/practice/answers/Answer1TitleCheck.java)을 열고 아래 결과를 짚어 볼 수 있어요.
 - [자바 파일 8개 목록](team/practice/README.md#순서)에서 다음 주제를 골라도 돼요. 서버는 나중에 켜도 돼요.
