@@ -44,3 +44,49 @@ test('회원가입 제출 이전과 로그인 양쪽에서 안내 문서를 열 
   assert.equal(doc.querySelectorAll('form .auth-policies a').length, 2)
   assert.ok(doc.querySelector('form .auth-policies + button[type=submit]'))
 })
+
+test('로그인 전에 언어를 바꾸면 입력을 유지하고 다음 방문에도 같은 언어를 쓴다', async () => {
+  await act(async () => root.render(createElement(Login, { notice: '로그아웃했습니다.', onLoggedIn: assert.fail, onGoSignup: assert.fail })))
+  const select = doc.querySelector('.login-language select')
+  assert.ok(select instanceof win.HTMLSelectElement)
+  assert.deepEqual([...select.options].map(option => option.textContent), ['한국어', '日本語', 'English'])
+  const email = doc.querySelector('input[type=email]')
+  assert.ok(email instanceof win.HTMLInputElement)
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, 'value')!.set!.call(email, 'example@example.test')
+    email.dispatchEvent(new win.Event('input', { bubbles: true }))
+  })
+  const { loadLanguage } = await vite.ssrLoadModule('/src/languagePacks.ts')
+  await loadLanguage('ja')
+  await act(async () => {
+    select.value = 'ja'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.equal(select.getAttribute('aria-label'), '言語')
+  assert.equal(doc.querySelector('.notice')?.textContent, 'ログアウトしました。')
+  assert.equal(email.placeholder, 'メールアドレス')
+  assert.equal(email.value, 'example@example.test')
+  assert.equal(doc.querySelector('button[type=submit]')!.textContent, 'ログイン')
+  const restored = await vite.ssrLoadModule('/src/settingsPreferences.ts?login-language')
+  assert.equal(restored.selectedLanguage(), 'ja')
+})
+
+test('일본어 브라우저는 일본어로 시작하되 저장된 언어를 우선하고 다른 설정은 바꾸지 않는다', async t => {
+  const key = 'smart-planner:settings:v1'
+  t.after(() => {
+    Reflect.deleteProperty(win.navigator, 'language')
+    win.localStorage.clear()
+  })
+  for (const [index, [locale, saved, expected]] of [
+    ['ja-JP', undefined, 'ja'], ['ja', undefined, 'ja'], ['JA-jp', 'invalid', 'ja'],
+    ['ja-JP', 'ko', 'ko'], ['ja-JP', 'en', 'en'], ['en-US', undefined, 'ko'],
+  ].entries()) {
+    Object.defineProperty(win.navigator, 'language', { configurable: true, value: locale })
+    win.localStorage.setItem(key, JSON.stringify({ language: saved, weekNumbers: true }))
+    const prefs = await vite.ssrLoadModule('/src/settingsPreferences.ts?browser-' + index)
+    assert.equal(prefs.getSettingsPreferences().language, expected)
+    assert.equal(prefs.getSettingsPreferences().weekNumbers, true)
+    assert.equal(prefs.getSettingsPreferences().timeZone, 'Asia/Seoul')
+    assert.equal(prefs.selectedLanguage(), saved === 'invalid' ? undefined : saved)
+  }
+})

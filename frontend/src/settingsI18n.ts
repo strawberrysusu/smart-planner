@@ -234,7 +234,7 @@ const LANGUAGE_NAMES: Record<SettingsLanguage, Record<SettingsLanguage, string>>
   en: { ko: 'Korean', ja: 'Japanese', en: 'English' },
   ja: { ko: '韓国語', ja: '日本語', en: '英語' },
 }
-const LANGUAGE_NATIVE: Record<SettingsLanguage, { name: string; reading?: string }> = {
+export const LANGUAGE_NATIVE: Record<SettingsLanguage, { name: string; reading?: string }> = {
   ko: { name: '한국어' },
   ja: { name: '日本語', reading: 'にほんご' },
   en: { name: 'English' },

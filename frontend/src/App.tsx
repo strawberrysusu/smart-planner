@@ -25,7 +25,7 @@ import { alertDialog } from './ui/confirmDialog'
 import './ui/confirmDialog.css'
 import './App.css'
 import './LoginLayout.css'
-import { tr, trServer } from './i18n'
+import { tr } from './i18n'
 import { useSettingsPreferences } from './settingsPreferences'
 
 const ScheduleAccountHelp = lazy(() => import('./ui/components/ScheduleAccountHelp').then(m => ({ default: m.ScheduleAccountHelp })))
@@ -72,6 +72,9 @@ function clearPlannerEntry(keepOwner: number | null) {
   window.history.replaceState(next, '', url.href)
 }
 
+// 로그인 화면에서도 언어를 바꿀 수 있어 안내문은 표시할 때 번역한다.
+type LoginNotice = string | { deadline: string }
+
 function Session() {
   const { language } = useSettingsPreferences().preferences
   useEffect(() => {
@@ -81,7 +84,7 @@ function Session() {
 
   const [me, setMe] = useState<User | null | undefined>(undefined)
   const [screen, setScreen] = useState<'login' | 'signup'>('login')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<LoginNotice>('')
   const [startError, setStartError] = useState('')
   const [banner, setBanner] = useState('')
   const [showGoogleHelp, setShowGoogleHelp] = useState(false)
@@ -108,7 +111,7 @@ function Session() {
         changeSession(null)
         setMe(null)
         if (result.code === SESSION_ENDED) {
-          setNotice(result.message)
+          setNotice(result.serverText || result.message)
         }
       } else {
         setStartError(startErrorMessage(result))
@@ -156,10 +159,10 @@ function Session() {
         setScreen('login')
         setBanner('')
         if (result.code === SESSION_ENDED) {
-          setNotice(result.message)
+          setNotice(result.serverText || result.message)
         } else {
           setNotice(
-            why === 'broadcast' ? tr('다른 탭에서 로그아웃했습니다. 다시 로그인해 주세요.') : tr('로그인이 풀렸습니다. 다시 로그인해 주세요.'),
+            why === 'broadcast' ? '다른 탭에서 로그아웃했습니다. 다시 로그인해 주세요.' : '로그인이 풀렸습니다. 다시 로그인해 주세요.',
           )
         }
       }
@@ -173,7 +176,7 @@ function Session() {
       setMe(null)
       setScreen('login')
       setBanner('')
-      setNotice(result.code === SESSION_ENDED ? result.message : tr('로그인이 만료되었습니다. 다시 로그인해 주세요.'))
+      setNotice(result.code === SESSION_ENDED ? result.message : '로그인이 만료되었습니다. 다시 로그인해 주세요.')
     })
     setAccountChangedHandler(() => {
       recheckAccount('conflict')
@@ -243,7 +246,7 @@ function Session() {
     setMe((prev) => (prev && prev.id === id ? { ...prev, ...fields } : prev))
   }
 
-  function finishLogout(notice: string, keepDrafts = false) {
+  function finishLogout(notice: LoginNotice, keepDrafts = false) {
     if (!keepDrafts) clearAllDrafts()
     changeSession(null)
     setMe(null)
@@ -256,7 +259,7 @@ function Session() {
   async function logout(scope?: LogoutScope) {
     if (scope === 'password') {
       // 로그아웃을 고른 것이 아니므로 쓰던 면접 답은 다시 로그인한 뒤 이어 쓸 수 있게 둔다.
-      finishLogout(trServer('비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.'), true)
+      finishLogout('비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.', true)
       return
     }
     if (scope === 'unlink-kakao' || scope === 'unlink-naver') {
@@ -268,7 +271,7 @@ function Session() {
         void alertDialog(result.message || tr('응답을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.'))
         return
       }
-      finishLogout(tr('간편 로그인 연결을 해제하고 모든 기기에서 로그아웃했어요.'))
+      finishLogout('간편 로그인 연결을 해제하고 모든 기기에서 로그아웃했어요.')
       return
     }
     if (scope === 'delete') {
@@ -281,7 +284,7 @@ function Session() {
           ? result.message : tr('탈퇴 신청 결과를 확인할 수 없어요. 새로고침 후 로그인 상태를 확인해 주세요.'))
         return
       }
-      finishLogout(tr('탈퇴를 신청했어요. {0} (한국 시간)까지 다시 로그인해 탈퇴를 취소할 수 있어요.', deadline))
+      finishLogout({ deadline })
       return
     }
     const all = scope === 'all'
@@ -295,7 +298,7 @@ function Session() {
       }
       return
     }
-    finishLogout(all ? tr('모든 기기에서 로그아웃했습니다.') : tr('로그아웃했습니다.'))
+    finishLogout(all ? '모든 기기에서 로그아웃했습니다.' : '로그아웃했습니다.')
   }
 
   if (startError !== '') {
@@ -332,7 +335,7 @@ function Session() {
       <ErrorBoundary scope="signup" resetKey="signup">
         <SignupForm
           onSignedUp={() => {
-            setNotice(tr('가입이 완료되었습니다. 로그인해 주세요.'))
+            setNotice('가입이 완료되었습니다. 로그인해 주세요.')
             setScreen('login')
           }}
           onGoLogin={() => {
@@ -349,7 +352,7 @@ function Session() {
       <ErrorBoundary scope="login" resetKey="login">
         <div className="login-layout">
           <LoginForm
-            notice={notice}
+            notice={typeof notice === 'string' ? notice : tr('탈퇴를 신청했어요. {0} (한국 시간)까지 다시 로그인해 탈퇴를 취소할 수 있어요.', notice.deadline)}
             onLoggedIn={(user, method) => {
               setShowGoogleHelp(method === 'google')
               changeSession(user.id)

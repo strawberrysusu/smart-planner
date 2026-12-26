@@ -29,6 +29,29 @@
   height: 1em;
   margin-top: .12em;
 }
+.login-entry .login-language {
+  position: relative;
+  width: fit-content;
+  margin: -22px 0 0 auto;
+  color: var(--login-muted);
+  font-size: .8125rem;
+}
+.login-entry .login-language span {
+  position: absolute;
+  inset: 50% auto auto 8px;
+  transform: translateY(-50%);
+  font-size: 18px;
+  pointer-events: none;
+}
+.login-language select {
+  cursor: pointer;
+  padding-inline: 32px 4px;
+  border: none;
+  color: inherit;
+  background: transparent;
+}
+.login-language select:hover { background: var(--bg); }
+.login-language select:focus-visible { outline: 2px solid var(--accent); }
 .card.auth-card .login-password { gap: 10px; }
 
 .login-password .auth-field label > span,

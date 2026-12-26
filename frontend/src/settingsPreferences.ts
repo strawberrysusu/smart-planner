@@ -34,8 +34,11 @@ export type SettingsPreferences = {
   photoShade: number
 }
 
+// 저장된 언어가 없는 첫 방문에만 브라우저의 기본 언어를 따른다. 공휴일과 시간대는 별도 설정이다.
+const browser = browserWindow()?.navigator
+const browserLocale = browser?.language || browser?.languages?.[0]
 export const DEFAULT_SETTINGS_PREFERENCES: SettingsPreferences = {
-  language: 'ko',
+  language: /^ja(?:-|$)/i.test(browserLocale ?? '') ? 'ja' : 'ko',
   publicHolidays: 'KR',
   weekStartsOn: 'sunday',
   weekNumbers: false,
@@ -165,7 +168,10 @@ type MediaQuery = {
   addEventListener?: (type: string, listener: () => void) => void
   addListener?: (listener: () => void) => void
 }
-type BrowserWindow = { matchMedia?: (query: string) => MediaQuery }
+type BrowserWindow = {
+  matchMedia?: (query: string) => MediaQuery
+  navigator?: { language?: string; languages?: readonly string[] }
+}
 type RootElement = {
   dataset: Record<string, string | undefined>
   style: { fontSize: string; colorScheme: string }
@@ -173,7 +179,9 @@ type RootElement = {
 }
 type BrowserDocument = { documentElement: RootElement | null }
 
-const browserWindow = () => (globalThis as { window?: BrowserWindow }).window
+function browserWindow() {
+  return (globalThis as { window?: BrowserWindow }).window
+}
 const browserDocument = () => (globalThis as { document?: BrowserDocument }).document
 
 function prefersDarkNow(): boolean {

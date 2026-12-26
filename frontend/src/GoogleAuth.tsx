@@ -1,4 +1,4 @@
-import { tr } from './i18n'
+import { currentLanguage, tr, trServer } from './i18n'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type SubmitEvent } from 'react'
 import AuthPolicies from './AuthPolicies'
 import { getCurrentUserId, googleChoose, googleConfig, googleConfirm, googleConnect, googleLink, googleLinkConfirm,
@@ -38,6 +38,7 @@ function loggedInUser(result: ApiResult<User | null>) {
 }
 
 export default function GoogleAuth(props: Props) {
+  const language = currentLanguage()
   const [clientId, setClientId] = useState<string | null>(null)
   const [configError, setConfigError] = useState('')
   const [reload, setReload] = useState(0)
@@ -67,12 +68,12 @@ export default function GoogleAuth(props: Props) {
       const result = await googleConfig()
       if (!active || getCurrentUserId() !== expectedId) return
       if (!result.ok || typeof result.data?.enabled !== 'boolean') {
-        setConfigError(expectedId === null ? tr(googleUnavailable) : result.message || tr('연결 설정을 확인하지 못했어요.'))
+        setConfigError(expectedId === null ? googleUnavailable : result.message || tr('연결 설정을 확인하지 못했어요.'))
         return
       }
       const id = result.data.enabled && typeof result.data.clientId === 'string' ? result.data.clientId.trim() : ''
       if (result.data.enabled && !id) {
-        setConfigError(tr('Google 로그인 설정을 확인하지 못했어요.'))
+        setConfigError('Google 로그인 설정을 확인하지 못했어요.')
         return
       }
       if (id && expectedId !== null) {
@@ -177,7 +178,7 @@ export default function GoogleAuth(props: Props) {
 
   useEffect(() => {
     if (expectedId !== null || stage !== 'ready' || !prepared) return
-    const { seq, deadline } = prepared
+    const { seq, deadline, fit } = prepared
     const current = () => generation.current === seq && !submitting.current && getCurrentUserId() === null
     function refreshExpired() {
       if (!current() || document.hidden || Date.now() < deadline) return
@@ -186,18 +187,20 @@ export default function GoogleAuth(props: Props) {
       setStage('idle')
     }
     const timer = setTimeout(refreshExpired, Math.max(0, deadline - Date.now()))
-    // Google 버튼의 픽셀 너비만 조정하고 로그인 요청과 nonce는 유지한다.
+    // 너비나 언어가 바뀌면 Google 버튼만 다시 그리고 기존 인증 요청은 유지한다.
     let resizeTimer: ReturnType<typeof setTimeout>
+    function fitButton() {
+      if (!current()) return
+      try { fit() } catch {
+        generation.current++
+        setError(tr('Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.'))
+        setStage('error')
+      }
+    }
+    fitButton()
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       clearTimeout(resizeTimer)
-      resizeTimer = setTimeout(() => {
-        if (!current()) return
-        try { prepared.fit() } catch {
-          generation.current++
-          setError(tr('Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.'))
-          setStage('error')
-        }
-      }, 150)
+      resizeTimer = setTimeout(fitButton, 150)
     })
     if (host.current) observer?.observe(host.current)
     const renderCheck = setTimeout(() => {
@@ -216,7 +219,7 @@ export default function GoogleAuth(props: Props) {
       document.removeEventListener('visibilitychange', refreshExpired)
       window.removeEventListener('pageshow', refreshExpired)
     }
-  }, [expectedId, stage, prepared])
+  }, [expectedId, stage, prepared, language])
 
   function endConfirmation(message = '', focus?: 'email') {
     if (submitting.current || challenge?.seq !== generation.current) return
@@ -317,8 +320,8 @@ export default function GoogleAuth(props: Props) {
   const canRetry = stage === 'error' || stage === 'conflict'
   if (configError) {
     const retry = <button type="button" className="btn-secondary" onClick={() => { setConfigError(''); setClientId(null); setReload(n => n + 1) }}>{link ? tr('연결 상태 다시 확인') : tr('로그인 옵션 다시 확인')}</button>
-    return link ? <div className="google-auth"><p className="error" role="alert">{configError}</p>{retry}</div>
-      : <UnavailableGoogleLogin hint={configError} error retry={retry} />
+    return link ? <div className="google-auth"><p className="error" role="alert">{trServer(configError)}</p>{retry}</div>
+      : <UnavailableGoogleLogin hint={trServer(configError)} error retry={retry} />
   }
   if (clientId === null) return link ? null : <UnavailableGoogleLogin hint={tr('Google 로그인 사용 여부를 확인하고 있어요.')} />
   if (!clientId) return null
