@@ -1,4 +1,4 @@
-import { tr } from './i18n'
+import { tr, trServer } from './i18n'
 import { useEffect, useRef, useState } from 'react'
 import GoogleAuth, { type GoogleLoginState } from './GoogleAuth'
 import { getCurrentUserId, login, startSocialLogin, type RecoveryChallenge, type User } from './api'
@@ -12,6 +12,8 @@ import AuthPolicies from './AuthPolicies'
 import PasswordRecovery from './PasswordRecovery'
 import EmailLogin from './EmailLogin'
 import RememberMe from './RememberMe'
+import { LANGUAGE_NATIVE, settingsText } from './settingsI18n'
+import { useSettingsPreferences, type SettingsLanguage } from './settingsPreferences'
 
 import { LOGIN_INTRO } from './loginCopy'
 
@@ -22,6 +24,7 @@ type Props = {
 }
 
 function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
+  const { preferences: { language }, update } = useSettingsPreferences()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(false)
@@ -145,9 +148,20 @@ function LoginForm({ notice, onLoggedIn, onGoSignup }: Props) {
   const entry = !emailMode && !confirming
   return (
     <main className={entry ? 'card auth-card login-entry' : 'card auth-card'}>
+      {entry && <label className="login-language">
+        <span className="material-symbols-outlined" aria-hidden="true">language</span>
+        <select aria-label={settingsText(language).language} value={language} disabled={busy}
+          onChange={event => {
+            report()
+            void update('language', event.target.value as SettingsLanguage)
+          }}>
+          {Object.entries(LANGUAGE_NATIVE).map(([code, { name }]) =>
+            <option key={code} value={code} lang={code}>{name}</option>)}
+        </select>
+      </label>}
       <h1><PentaskLogo className="login-mark" />pentask</h1>
       <p className={entry ? 'sr-only' : 'login-intro'}>{tr(LOGIN_INTRO)}</p>
-      {notice !== '' && <p className="notice" role="status">{notice}</p>}
+      {notice !== '' && <p className="notice" role="status">{trServer(notice)}</p>}
       {emailMode ? (
         <EmailLogin initialEmail={email.trim()} rememberMe={rememberMe} onRememberMeChange={setRememberMe}
           onLoggedIn={user => onLoggedIn(user, 'email')}

@@ -71,13 +71,16 @@ export function renderGooglePopup(sdk: GoogleIdentity, container: HTMLElement, c
   const scale = 50 / 32
   if (login) container.style.setProperty('--google-login-scale', String(scale))
   let lastWidth = -1
+  let lastLocale: string | undefined
   function fit() {
     const width = login ? Math.min(400, Math.round(login.clientWidth / scale)) : 0
-    if (used || width === lastWidth) return
+    const locale = buttonLocale()
+    if (used || (width === lastWidth && locale === lastLocale)) return
     if (lastWidth !== -1) container.replaceChildren()
     lastWidth = width
+    lastLocale = locale
     sdk.renderButton(container, {
-      type: 'standard', theme: 'outline', size: login ? 'medium' : 'large', locale: buttonLocale(),
+      type: 'standard', theme: 'outline', size: login ? 'medium' : 'large', locale,
       text: login ? 'signin' : 'continue_with',
       ...(login && { logo_alignment: 'center' as const }),
       ...(width && { width: String(width) }),

@@ -400,6 +400,7 @@ async function send<T>(
   }
 
   const message = pickMessage(response.status, data)
+  const serverText = typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string' ? data.message : undefined
 
   if (method === 'POST' && sentAs === null && response.status === 409 && code === 'ACCOUNT_RECOVERY_REQUIRED'
     && (path === '/api/auth/login' || path === '/api/auth/google/login' || path === '/api/auth/email-login/verify'
@@ -456,11 +457,10 @@ async function send<T>(
       return staleResult()
     }
     if (check === 'none' && onSessionExpired !== null) {
-      onSessionExpired({ message, code })
+      onSessionExpired({ message: serverText || message, code })
     }
   }
 
-  const serverText = typeof data === 'object' && data !== null && 'message' in data && typeof data.message === 'string' ? data.message : undefined
   return { ok: false, status: response.status, data: null, message, code, ...metadata, ...(serverText && { serverText }) }
 }
 

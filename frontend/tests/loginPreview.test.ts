@@ -176,6 +176,58 @@ test('게스트 종료 시 변경한 예시 일정, 할 일 체크와 입력값�
   assert.equal(win.sessionStorage.length, 0)
 })
 
+async function switchToJapanese() {
+  await act(async () => {
+    await updatePreference('language', 'ja')
+    // App의 Session이 언어 설정을 구독하고 미리보기를 다시 렌더링한다.
+    root.render(createElement(LoginPreview))
+  })
+}
+
+test('일본어 미리보기와 게스트 달력의 일정, 날짜, 입력란, 접근성 문구를 확인한다', async () => {
+  await switchToJapanese()
+  await click('サンプルの予定を表示')
+  const assertLocalized = () => {
+    assert.doesNotMatch(doc.body.textContent, /[가-힣]/)
+    for (const el of doc.querySelectorAll('[aria-label], [title], [placeholder]')) {
+      for (const attr of ['aria-label', 'title', 'placeholder']) {
+        assert.doesNotMatch(el.getAttribute(attr) ?? '', /[가-힣]/)
+      }
+    }
+    assert.ok(doc.body.textContent.includes('チームの定例会議'))
+    assert.ok(doc.body.textContent.includes('発表資料の確認'))
+  }
+  assertLocalized()
+  await click('ゲストとして体験する')
+  assertLocalized()
+  assert.match(selected().getAttribute('aria-label')!, /月\d+日（.）、予定2件/)
+  await enterTitle('書店に寄る')
+  await click('予定を追加')
+  await click('「書店に寄る」を削除')
+  assert.equal(events().length, 2)
+})
+
+test('게스트 체험 중 언어를 바꿀 때 예시만 번역하고 직접 입력한 제목과 변경 내용은 보존한다', async () => {
+  await click('게스트로 체험하기')
+  await click('팀 주간 회의 삭제')
+  await enterTitle('한강 러닝')
+  await click('일정 추가')
+  await act(async () => task().click())
+  await enterTitle('입력 중')
+  await switchToJapanese()
+
+  assert.ok(button('「한강 러닝」を削除'))
+  assert.ok(button('「漢江沿いのランニング」を削除'))
+  assert.equal(events().length, 2)
+  assert.ok(task().checked)
+  const input = doc.querySelector<import('happy-dom').HTMLInputElement>('input[type=text]')!
+  assert.equal(input.value, '입력 중')
+  assert.equal(input.placeholder, '新しい予定')
+  await click('「한강 러닝」を削除')
+  assert.equal(events().length, 1)
+  await click('体験を終了')
+})
+
 test('서울 자정과 탭 복귀 시 오늘 표시만 이동하고 예시 일정과 선택일은 보존한다', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: Date.parse('2026-12-20T14:59:59Z') })
   await click('게스트로 체험하기')

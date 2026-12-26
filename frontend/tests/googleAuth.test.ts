@@ -293,6 +293,31 @@ test('로그인에서만 비개인화된 흰 Google 버튼을 50px로 맞추고 
   assert.equal(draws.at(-1)?.logo_alignment, undefined)
 })
 
+test('로그인 언어 변경은 Google 버튼만 번역하고 인증 요청을 다시 보내지 않는다', async t => {
+  const { resetSettingsPreferencesForTest } = await server.ssrLoadModule('/src/settingsPreferences.ts')
+  t.after(async () => { await act(async () => resetSettingsPreferencesForTest()) })
+  const { loadLanguage } = await server.ssrLoadModule('/src/languagePacks.ts')
+  await loadLanguage('ja')
+  const locales: string[] = []
+  Object.assign(win, { google: { accounts: { id: { ...sdk.accounts.id,
+    renderButton(host: TestElement, options: {locale: string}) {
+      locales.push(options.locale)
+      host.appendChild(doc.createElement('iframe'))
+    },
+  } } } })
+  await loginForm()
+  const select = doc.querySelector('.login-language select')
+  assert.ok(select instanceof win.HTMLSelectElement)
+  await act(async () => {
+    select.value = 'ja'
+    select.dispatchEvent(new win.Event('change', { bubbles: true }))
+  })
+  assert.equal(locales.at(-1), 'ja')
+  assert.equal(doc.querySelectorAll('iframe').length, 1)
+  assert.equal(configs.length, 1)
+  assert.deepEqual(requests.map(r => r.path), [configPath, noncePath])
+})
+
 for (const [language, locale, choices] of [
   ['ko-KR', 'ko', []], ['en-US', 'en', []], ['ja-JP', 'ja', []], ['fr-FR', 'ko', []],
   ['en-US', 'ko', ['ko']], ['en-US', 'ko', ['ja', 'ko']], ['en-US', 'ja', ['ja']], ['ko-KR', 'en', ['en']],

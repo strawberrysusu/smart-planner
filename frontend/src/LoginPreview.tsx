@@ -15,13 +15,13 @@ const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -
 
 function todaySamples(date: string) {
   return [
-    { id: 1, date, startTime: '10:00', title: tr('팀 주간 회의') },
-    { id: 2, date, startTime: '18:30', title: tr('한강 러닝') },
+    { id: 1, date, startTime: '10:00', title: '팀 주간 회의', sample: true },
+    { id: 2, date, startTime: '18:30', title: '한강 러닝', sample: true },
   ]
 }
 
 function previewEvents(today: string): CalendarEvent[] {
-  const [meeting, run] = todaySamples(today)
+  const [meeting, run] = todaySamples(today).map(event => ({ ...event, title: tr(event.title) }))
   const base = { notes: '', icon: '', spoons: 0 }
   const events: CalendarEvent[] = [
     { ...base, ...meeting, id: 'meeting', endTime: '11:00', layer: 'collab', colorLabel: 'slate-blue' },
@@ -99,7 +99,9 @@ function GuestCalendar() {
   const activeDay = useRef<HTMLButtonElement>(null)
   const focusDay = useRef(true)
   const titleInput = useRef<HTMLInputElement>(null)
+  // 체험 중 언어를 바꿔도 직접 쓴 제목은 예시와 같은 글자라도 그대로 둔다.
   const visible = sortByTime(events.filter(event => event.date === selected))
+    .map(event => event.sample ? { ...event, title: tr(event.title) } : event)
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>
@@ -180,7 +182,7 @@ function GuestCalendar() {
       <form autoComplete="off" onSubmit={e => {
         e.preventDefault()
         if (!title.trim() || !time) return
-        setEvents([...events, { id: nextId.current++, date: selected, startTime: time, title: title.trim() }])
+        setEvents([...events, { id: nextId.current++, date: selected, startTime: time, title: title.trim(), sample: false }])
         setTitle('')
         titleInput.current?.focus()
       }}>
