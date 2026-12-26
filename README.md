@@ -90,7 +90,7 @@
 
 Git, JDK 17, Node.js 24, MySQL 8이 필요합니다. 처음 설치한다면 아래 **설치부터 첫 실행까지**를 펼쳐 보세요.
 
-1. [저장소](https://github.com/strawberrysusu/smart-planner)를 내려받고 프로젝트 폴더 `smart-planner`를 엽니다.
+1. [저장소](https://github.com/strawberrysusu/pentask)를 내려받고 프로젝트 폴더 `pentask`를 엽니다.
 2. 로컬 MySQL에서 [DB 생성 SQL](docs/db/01_create_database.sql)의 `your-password`를 본인이 정한 값으로 바꿔 한 번 실행합니다. 비밀번호를 넣은 SQL 파일은 저장소에 올리지 마세요.
 3. [설정 예시](config/secret.properties.example)를 `config/secret.properties`로 복사하고 `spring.datasource.password`에 같은 값을 넣습니다.
 4. 프로젝트 폴더에서 터미널을 두 개 열고 아래 명령을 각각 실행합니다.
@@ -183,7 +183,7 @@ Windows (PowerShell):
 ```powershell
 mkdir -Force C:\Dev
 cd C:\Dev
-git clone https://github.com/strawberrysusu/smart-planner.git
+git clone https://github.com/strawberrysusu/pentask.git
 ```
 
 Mac (터미널):
@@ -191,25 +191,25 @@ Mac (터미널):
 ```bash
 mkdir -p ~/Dev
 cd ~/Dev
-git clone https://github.com/strawberrysusu/smart-planner.git
+git clone https://github.com/strawberrysusu/pentask.git
 ```
 
-끝나면 `Dev` 폴더 안에 `smart-planner` 폴더가 생겨요. 이 글은 이 위치를 기준으로 적었어요.
+끝나면 `Dev` 폴더 안에 `pentask` 폴더가 생겨요. 이 글은 이 위치를 기준으로 적었어요.
 
 이제 IntelliJ에서 열어요.
 
 1. IntelliJ를 켜고 `Open`(열기)을 눌러요. 이미 다른 프로젝트가 열려 있으면 `File > Open`(파일 > 열기)을 눌러요.
-2. 방금 받은 `smart-planner` 폴더를 고르고 `OK`를 눌러요. Windows는 `C:\Dev\smart-planner`, Mac은 사용자 폴더 안의 `Dev/smart-planner`예요.
+2. 방금 받은 `pentask` 폴더를 고르고 `OK`를 눌러요. Windows는 `C:\Dev\pentask`, Mac은 사용자 폴더 안의 `Dev/pentask`예요.
 3. 이 프로젝트를 믿겠냐고 물으면 `Trust Project`를 눌러요.
 4. 자바를 정해요. `File > Project Structure`(파일 > 프로젝트 구조)를 열고 `SDK` 칸을 눌러요. `17`로 시작하는 것이 있으면 고르고, 없으면 `Download JDK`를 눌러 `Version`을 `17`로 맞춘 뒤 `Download`를 눌러요.
 5. `Load Gradle Project`를 물으면 눌러요. 이미 불러오다가 오류가 났으면 오른쪽 `Gradle` 창의 새로 고침을 눌러요. 처음에는 몇 분 걸려요.
 
-오른쪽 `Gradle` 창(코끼리 그림)에 `smart-planner`가 보이고 오류 없이 끝났는지 봐요. 자바 버전 오류가 계속되면 [팀원 안내서](docs/beginner-guide.md)에서 `Gradle JVM`을 검색해 프로젝트와 Gradle이 둘 다 17을 쓰는지 확인해요.
+오른쪽 `Gradle` 창(코끼리 그림)에 `pentask`가 보이고 오류 없이 끝났는지 봐요. 자바 버전 오류가 계속되면 [팀원 안내서](docs/beginner-guide.md)에서 `Gradle JVM`을 검색해 프로젝트와 Gradle이 둘 다 17을 쓰는지 확인해요.
 
 ### 3. DB 만들기
 
 1. MySQL Workbench를 켜요. 첫 화면의 `Local instance`로 시작하는 상자를 누르고, 1번에서 정한 `root` 비밀번호를 넣어요.
-2. `File > Open SQL Script`를 누르고 `smart-planner` 폴더 안의 `docs/db/01_create_database.sql`을 열어요.
+2. `File > Open SQL Script`를 누르고 `pentask` 폴더 안의 `docs/db/01_create_database.sql`을 열어요.
 3. `IDENTIFIED BY 'your-password'`에서 작은따옴표 안의 `your-password`만 본인이 정한 비밀번호로 바꿔요. 맨 앞에 `--`가 붙은 줄은 설명이라 바꿔도 적용되지 않아요. `root`와 다른 연습용 비밀번호를 정하고 4번에서도 같은 값을 써요.
 4. 글 위쪽의 번개 모양 단추를 눌러요. 아래쪽 `Output`에 초록색 체크가 줄줄이 나오면 된 거예요.
 5. 창을 닫을 때 저장하겠냐고 물으면 `Don't Save`를 눌러요. 비밀번호가 적힌 채로 저장되면 깃허브에 올라갈 수 있어요.
@@ -249,13 +249,13 @@ npm install
 
 **서버 켜기**
 
-1. 프로젝트 창에서 `src > main > java > com > planner`를 차례로 펼치고 `SmartPlannerApplication`을 두 번 눌러 열어요.
+1. 프로젝트 창에서 `src > main > java > com > planner`를 차례로 펼치고 `PentaskApplication`을 두 번 눌러 열어요.
 2. `main`이 적힌 줄 왼쪽의 초록색 세모를 누르고 `Run`(실행)을 골라요.
-3. 아래 창에 `Started SmartPlannerApplication`이 나오면 켜진 거예요. 처음에는 몇 분 걸릴 수 있어요.
+3. 아래 창에 `Started PentaskApplication`이 나오면 켜진 거예요. 처음에는 몇 분 걸릴 수 있어요.
 
 **화면 켜기**
 
-1. IntelliJ의 `Terminal`(터미널) 탭에서 지금 있는 곳이 `frontend`인지 봐요. Windows PowerShell이나 Mac 터미널에서 `pwd`로 경로를 확인해요. 맨 끝이 `smart-planner\frontend`(Mac은 `smart-planner/frontend`)면 맞아요. 끝이 `smart-planner`면 `cd frontend`를 적어요.
+1. IntelliJ의 `Terminal`(터미널) 탭에서 지금 있는 곳이 `frontend`인지 봐요. Windows PowerShell이나 Mac 터미널에서 `pwd`로 경로를 확인해요. 맨 끝이 `pentask\frontend`(Mac은 `pentask/frontend`)면 맞아요. 끝이 `pentask`면 `cd frontend`를 적어요.
 2. 아래를 적고 Enter를 눌러요.
 
 ```
@@ -288,7 +288,7 @@ npm run dev
 | 브라우저에 `서버에 연결할 수 없습니다`가 떠요. 터미널에는 `http proxy error`가 나와요. | 화면만 켜져 있고 서버가 꺼져 있어요. | 6번의 "서버 켜기"를 해요. |
 | `localhost:8080`을 열었더니 404가 나와요. | IntelliJ에서 서버만 켜면 8080에 화면 파일이 없어요. | `npm run dev`를 켠 터미널의 `Local` 주소를 열어요. 화면을 함께 넣은 jar를 실행한 경우에는 서버 주소에서도 화면이 열려요. |
 | 브라우저 탭에 Vite 그림이 보여요. | 탭의 작은 그림만 그런 거예요. 고장이 아니에요. | 그대로 쓰면 돼요. |
-| 화면 가운데에 `Vite + React`와 `count is 0`이 보여요. | 우리 프로젝트가 아닌 다른 폴더를 켰어요. | 2번에서 받은 `smart-planner` 폴더를 열고 다시 켜요. |
+| 화면 가운데에 `Vite + React`와 `count is 0`이 보여요. | 우리 프로젝트가 아닌 다른 폴더를 켰어요. | 2번에서 받은 `pentask` 폴더를 열고 다시 켜요. |
 | 서버 창에 `Access denied … (using password: NO)`가 나와요. | 비밀번호 파일이 없거나 이름이 달라요. | 4번을 다시 봐요. 파일 이름은 `secret.properties`예요. |
 | 서버 창에 `Access denied … (using password: YES)`가 나와요. | 비밀번호가 다르거나 `planner` 계정이 없을 수 있어요. | 3번에서 계정 만들기가 성공했는지, 4번의 등호 뒤가 같은 비밀번호인지 확인해요. |
 | 서버 창에 `Unknown database 'smart_planner'`가 나와요. | DB를 아직 만들지 않았어요. | 3번을 해요. |
@@ -335,7 +335,7 @@ lsof -i :8080
 
 고친 뒤에 다른 곳이 망가지지 않았는지 컴퓨터가 대신 확인해 주는 거예요. 올리면 깃허브가 알아서 돌리니까, 미리 보고 싶을 때만 해요.
 
-서버 테스트는 `smart-planner` 폴더에서 해요.
+서버 테스트는 `pentask` 폴더에서 해요.
 
 Windows (PowerShell):
 
@@ -507,7 +507,7 @@ Mac (터미널):
 ./gradlew bootJar
 ```
 
-화면(React)을 빌드해서 jar 안에 같이 넣어요. 결과는 `build/libs/smart-planner.jar` 하나이고, 이 파일만 켜도 `/`에서 화면이, `/api`에서 서버가 답해요. 처음에는 `frontend`에서 `npm ci`를 하므로 Node.js가 있어야 해요. Windows에서는 `npm run dev`를 끄고 실행해요. 켜 둔 채로 하면 설치 중인 파일이 잠겨서 실패할 수 있어요. 테스트와 IntelliJ 실행은 npm을 돌리지 않아요.
+화면(React)을 빌드해서 jar 안에 같이 넣어요. 결과는 `build/libs/pentask.jar` 하나이고, 이 파일만 켜도 `/`에서 화면이, `/api`에서 서버가 답해요. 처음에는 `frontend`에서 `npm ci`를 하므로 Node.js가 있어야 해요. Windows에서는 `npm run dev`를 끄고 실행해요. 켜 둔 채로 하면 설치 중인 파일이 잠겨서 실패할 수 있어요. 테스트와 IntelliJ 실행은 npm을 돌리지 않아요.
 
 사이트를 돌리는 서버는 플래너 전용 AWS Lightsail 서버예요. 서버를 처음부터 세우는 순서와 운영 명령은 [docs/deploy.md](docs/deploy.md)에, 서버에 놓는 파일은 [deploy](deploy/) 폴더에 있어요. 왜 그렇게 했는지는 설명 문서 07번에 있어요.
 

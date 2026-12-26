@@ -89,7 +89,7 @@ public class GeoIpService {
             HttpRequest request = HttpRequest.newBuilder(uri)
                     .timeout(timeout)
                     .header("Accept", "application/json")
-                    .header("User-Agent", "smart-planner/1.0")
+                    .header("User-Agent", "pentask/1.0")
                     .GET()
                     .build();
             HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

@@ -4,7 +4,7 @@
 set -euo pipefail
 umask 022
 
-REPO="${REPO:-strawberrysusu/smart-planner}"
+REPO="${REPO:-strawberrysusu/pentask}"
 BASE_URL="${BASE_URL:-https://github.com/${REPO}/releases/download/live}"
 # https 만 허용한다. 서버에서 연습할 때만 CURL_PROTO='=file'
 CURL_PROTO="${CURL_PROTO:-=https}"

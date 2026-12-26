@@ -34,6 +34,19 @@ class LoginCodeMailTests {
     }
 
     @Test
+    void codeMailFooterNamesTheServiceAndReadsNaturally() {
+        assertThat(ReminderMailer.loginCodeHtml("012345"))
+                .contains(">pentask<br>이 메일은 이메일 로그인 인증을 위해 발송되었습니다.");
+        assertThat(ReminderMailer.signupCodeHtml("012345"))
+                .contains(">pentask<br>이 메일은 회원가입 이메일 확인을 위해 발송되었습니다.");
+        var providers = new DefaultListableBeanFactory();
+        var mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), false, "", true);
+        mailer.sendSocialEnrollmentCode("planner@example.com", "kakao", "012345");
+        assertThat(mailer.outboxMessages().get(0).html())
+                .contains(">pentask<br>이 메일은 카카오 계정 연결 또는 회원가입 확인 절차를 위해 발송되었습니다.");
+    }
+
+    @Test
     void sendLoginCodeDoesNothingWhenMailIsDisabledOrMissing() {
         var providers = new DefaultListableBeanFactory();
         var mailer = new ReminderMailer(providers.getBeanProvider(JavaMailSender.class), false, "", false);

@@ -66,7 +66,7 @@ export function foldIcsLine(line: string) {
 }
 
 export function writeIcs(rows: IcsRow[], now = Date.now()) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smart Planner//Local calendar//KO', 'CALSCALE:GREGORIAN']
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//pentask//Local calendar//KO', 'CALSCALE:GREGORIAN']
   for (const r of rows) {
     lines.push('BEGIN:VEVENT', `UID:${escapeIcsText(r.uid)}`, `DTSTAMP:${stamp(now)}`, `SUMMARY:${escapeIcsText(r.title)}`, 'CLASS:PRIVATE')
     const end = r.endDate ?? r.date

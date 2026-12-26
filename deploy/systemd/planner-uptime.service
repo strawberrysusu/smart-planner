@@ -1,5 +1,5 @@
 [Unit]
-Description=Smart Planner HTTPS, MySQL and certificate check
+Description=pentask HTTPS, MySQL and certificate check
 Wants=network-online.target
 After=network-online.target docker.service
 StartLimitIntervalSec=5min

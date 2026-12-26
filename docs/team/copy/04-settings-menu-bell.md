@@ -25,7 +25,7 @@
 <details>
 <summary>처음 조사한 표와 팀 제안 펼치기</summary>
 
-> 처음 조사한 문구와 팀 제안은 그대로예요. 파일 이름을 눌러 열고 옆의 검색어를 찾아보세요. 테스트 이름은 조사 당시 기준이에요. **당시 코드**는 조사한 버전으로 연결해요.
+> 처음 조사한 문구와 팀 제안은 그대로예요(서비스 이름만 지금 이름으로 고쳤어요). 파일 이름을 눌러 열고 옆의 검색어를 찾아보세요. 테스트 이름은 조사 당시 기준이에요. **당시 코드**는 조사한 버전으로 연결해요.
 
 2026-12-09에 코드에서 모음
 
@@ -148,12 +148,12 @@
 | M10 | 로그아웃 버튼 [MenuPage.tsx] `로그아웃` | `로그아웃` | | |
 | M11 | 로그아웃 실패 알림 창 [App.tsx] `window.alert(result.message)` | `{서버나 연결 오류 문장}` | | |
 | M12 | 왼쪽/아래 메뉴 묶음 (화면 읽기) [SidebarContent.tsx] `더 보기` | `메뉴` | `주 메뉴` | 그 안의 "메뉴" 칸과 이름이 같아 화면 읽기에서 헷갈림 |
-| M13 | 왼쪽 메뉴 위 앱 이름 [PentaskLogo.tsx] `pentask` | `스마트 플래너` | | |
+| M13 | 왼쪽 메뉴 위 앱 이름 [PentaskLogo.tsx] `pentask` | `pentask` | | |
 | M14 | 메뉴 칸 이름 [SidebarContent.tsx] `내 달력`, `팀 달력`, `추천` · [TopBar.tsx] `menuLabel` | `내 캘린더` / `팀` / `추천` / `메뉴` | | |
 | M15 | 위쪽 안내 닫기 버튼 [App.tsx] `tr('닫기')` | `닫기` | | |
 | M16 | 위쪽 안내: 저장 안 한 면접 답 [App.tsx] `draftReminder` | `저장하지 않은 면접 답이 이 탭에 남아 있어요. 메뉴 > 면접 연습에서 이어서 쓸 수 있어요.` | | |
 | M17 | 위쪽 안내: 다른 탭에서 다른 계정 로그인 [App.tsx] `다른 탭에서 {0}` | `다른 탭에서 {닉네임} 계정으로 로그인해서, 이 탭도 {닉네임} 계정 화면으로 바꿨어요.` | | |
-| M18 | 처음 확인 중 [App.tsx] `확인 중...` | `스마트 플래너` / `확인 중...` | `스마트 플래너` / `불러오는 중...` | 무엇을 확인하는지 안 보임. 다른 화면은 "불러오는 중..." |
+| M18 | 처음 확인 중 [App.tsx] `확인 중...` | `pentask` / `확인 중...` | `pentask` / `불러오는 중...` | 무엇을 확인하는지 안 보임. 다른 화면은 "불러오는 중..." |
 | M19 | 처음 확인 실패: 서버에 못 닿음 [App.tsx] `startErrorMessage` | `서버에 연결할 수 없습니다. 서버가 켜져 있는지 확인한 뒤 다시 시도해 주세요.` | `서버에 연결할 수 없어요. 잠시 뒤 다시 시도해 주세요.` | 합니다체. 쓰는 사람은 서버를 켤 수 없음 |
 | M20 | 처음 확인 실패: 서버 오류 [App.tsx] `startErrorMessage` | `서버 안에서 오류가 났습니다. (상태 코드 {코드}) 잠시 뒤 다시 시도해 주세요.` | `서버에 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요. (상태 코드 {코드})` | 합니다체 → 해요체, 코드는 맨 뒤로 |
 | M21 | 처음 확인 실패: 답을 못 읽음 [App.tsx] `startErrorMessage` | `서버 응답을 이해하지 못했습니다. 화면 서버의 /api 연결 설정을 확인해 주세요.` | `서버 답을 읽지 못했어요. 잠시 뒤 다시 시도해 주세요.` | 합니다체. "/api 연결 설정"은 개발자 말 |
@@ -188,8 +188,8 @@
 | B10 | 알림 문장 (서버) [ReminderService.java] `messageOf` · 테스트: `ReminderMailTests`, `ReminderServiceTests` | `{남은 시간} 일정: {월}월 {일}일 {시:분} {일정 제목}` | | |
 | B11 | 알림 문장의 남은 시간 (서버) [ReminderService.java] `String lead` (현재는 추가 알림 표시) · 테스트: `ReminderMailTests`, `ReminderServiceTests` | `{분}분 뒤` / `{시}시간 뒤` / `{시}시간 {분}분 뒤` / `하루 뒤` | `{분}분 뒤` (0분이면 `곧`) / `{시}시간 뒤` / `{시}시간 {분}분 뒤` / `하루 뒤` | 시작 직전에 알리면 "0분 뒤 일정"이 나올 수 있음 |
 | B12 | 일정 알림 고르기 값 (캘린더 일정 칸에서 씀) [reminders.ts] `REMIND_CHOICES`, `remindText` · 테스트: `reminders.test.ts` | `알림 없음` / `5분 전` / `10분 전` / `30분 전` / `1시간 전` / `하루 전` (그 밖: `{분}분 전`) | | |
-| B13 | 알림 메일 제목 (서버) [ReminderMailer.java] `[스마트 플래너] 일정 알림` · 테스트: `ReminderMailTests` | `[스마트 플래너] 일정 알림` | | |
-| B14 | 알림 메일 끝줄 (서버) [ReminderMailer.java] `이메일 알림을 켠` | `스마트 플래너에서 이메일 알림을 켠 분께 보내는 메일입니다.\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.` | | |
+| B13 | 알림 메일 제목 (서버) [ReminderMailer.java] `[펜타스크] 일정 알림` · 테스트: `ReminderMailTests` | `[펜타스크] 일정 알림` | | |
+| B14 | 알림 메일 끝줄 (서버) [ReminderMailer.java] `이메일 알림을 켠` | `펜타스크에서 이메일 알림을 켠 분께 보내는 메일입니다.\n그만 받으려면 메뉴 > 설정에서 이메일 알림을 꺼 주세요.` | | |
 
 ## 공통으로 본 점
 
@@ -211,9 +211,9 @@
 [LabelSettings.tsx]: ../../../frontend/src/LabelSettings.tsx
 [LockConflictAdvice.java]: ../../../src/main/java/com/planner/config/LockConflictAdvice.java
 [LoginCheckInterceptor.java]: ../../../src/main/java/com/planner/config/LoginCheckInterceptor.java
-[MenuPage.tsx]: https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx
+[MenuPage.tsx]: https://github.com/strawberrysusu/pentask/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx
 [NotificationBell.tsx]: ../../../frontend/src/NotificationBell.tsx
-[old-LabelSettings.tsx]: https://github.com/strawberrysusu/smart-planner/blob/7590e9deafdef90dc53a5132cb9ee886853aea41/frontend/src/LabelSettings.tsx
+[old-LabelSettings.tsx]: https://github.com/strawberrysusu/pentask/blob/7590e9deafdef90dc53a5132cb9ee886853aea41/frontend/src/LabelSettings.tsx
 [PentaskLogo.tsx]: ../../../frontend/src/ui/components/PentaskLogo.tsx
 [PresetLabelSeeder.java]: ../../../src/main/java/com/planner/label/PresetLabelSeeder.java
 [ReminderMailer.java]: ../../../src/main/java/com/planner/notification/ReminderMailer.java

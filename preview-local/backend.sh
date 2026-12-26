@@ -49,7 +49,7 @@ start)
   echo "Not ready; check $STATE/backend.log and backend.err" >&2; exit 1 ;;
 _run)
   cd "$STATE"
-  exec /usr/bin/env -i HOME="$HOME" PATH="$BASE_PATH" LANG=en_US.UTF-8 "$2/bin/java" "-Dpentask.preview.state=$STATE" -Xmx512m -cp "$(cat backend.cp)" com.planner.SmartPlannerApplication --spring.config.location=file:./backend.properties ;;
+  exec /usr/bin/env -i HOME="$HOME" PATH="$BASE_PATH" LANG=en_US.UTF-8 "$2/bin/java" "-Dpentask.preview.state=$STATE" -Xmx512m -cp "$(cat backend.cp)" com.planner.PentaskApplication --spring.config.location=file:./backend.properties ;;
 status) if ready; then echo "READY $URL (PID $(jobpid))"; else echo 'NOT READY'; exit 1; fi ;;
 stop)
   pid="$(jobpid)"

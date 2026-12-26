@@ -84,7 +84,7 @@ class ReminderDeliveryService {
             if (item.getTaskId() == null) {
                 mailer.send(user.getEmail(), item.getMessage());
             } else {
-                mailer.send(user.getEmail(), "[스마트 플래너] 할 일 마감 알림", item.getMessage());
+                mailer.send(user.getEmail(), "[펜타스크] 할 일 마감 알림", item.getMessage());
             }
             return MailState.SENT;
         } catch (RuntimeException failure) {

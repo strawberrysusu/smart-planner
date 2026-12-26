@@ -6,7 +6,7 @@ plugins {
 
 group = 'com.planner'
 version = '0.0.1-SNAPSHOT'
-description = 'smart-planner'
+description = 'pentask'
 
 java {
     toolchain {
@@ -96,7 +96,7 @@ def npmBuild = tasks.register('npmBuild', Exec) {
 }
 
 tasks.named('bootJar') {
-    archiveFileName = 'smart-planner.jar'
+    archiveFileName = 'pentask.jar'
     // 프로필 설정이 누락돼도 배포 파일에는 로컬 인증번호 발송함이 없어야 한다.
     exclude '**/LocalMailOutboxController*.class'
     from(npmBuild) {

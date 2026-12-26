@@ -2,7 +2,7 @@
 # 놓을 곳: /etc/systemd/system/planner-autodeploy.timer
 # 켜기: sudo systemctl enable --now planner-autodeploy.timer     멈추기: sudo systemctl stop planner-autodeploy.timer
 [Unit]
-Description=smart-planner auto deploy, every minute
+Description=pentask auto deploy, every minute
 
 [Timer]
 OnCalendar=*:*:20

@@ -71,7 +71,7 @@
 
 우리 프로젝트의 첫 코드입니다. 화면에 버튼이 하나 있고, 누르면 서버가 보낸 인사말이 그 아래에 뜹니다. 기능이라고 부르기엔 작지만 앞으로 만들 로그인, 캘린더, 팀 기능이 전부 이 길을 똑같이 지나갑니다. 그래서 이 한 장을 먼저 읽어 두면 뒤에 나오는 코드를 따라가기가 쉽습니다.
 
-줄 번호는 이 글을 쓴 시점의 코드(커밋 `fd706e5`) 기준입니다. 그 뒤로 `App.tsx`는 로그인과 캘린더 화면으로 바뀌어서, 지금 파일에서는 이 글의 줄을 찾을 수 없습니다. 깃허브에서 [커밋 `fd706e5`](https://github.com/strawberrysusu/smart-planner/tree/fd706e56068f7391e72d20bf5611c86dc259e7fd)를 열면 이 글과 똑같은 코드를 볼 수 있습니다. 요청이 화면 → 프록시 → 컨트롤러 → 화면으로 가는 길 자체는 지금도 같습니다.
+줄 번호는 이 글을 쓴 시점의 코드(커밋 `fd706e5`) 기준입니다. 그 뒤로 `App.tsx`는 로그인과 캘린더 화면으로 바뀌어서, 지금 파일에서는 이 글의 줄을 찾을 수 없습니다. 깃허브에서 [커밋 `fd706e5`](https://github.com/strawberrysusu/pentask/tree/fd706e56068f7391e72d20bf5611c86dc259e7fd)를 열면 이 글과 똑같은 코드를 볼 수 있습니다. 다만 인사말 속 서비스 이름과 실행 클래스 이름(`PentaskApplication`)은 지금 이름으로 바꿔 적었습니다. 요청이 화면 → 프록시 → 컨트롤러 → 화면으로 가는 길 자체는 지금도 같습니다.
 
 ## 프로그램이 두 개 돌아간다
 
@@ -80,7 +80,7 @@
 | 이름 | 하는 일 | 폴더 | 켜는 법 | 번호 |
 |---|---|---|---|---|
 | 화면 서버 | 브라우저에 화면을 보내 준다 (React) | `frontend/` | 터미널에서 `frontend` 폴더로 들어가 `npm run dev` | 5173 |
-| 스프링 서버 | 요청을 받아서 답을 만든다 (Spring Boot) | `src/` | IntelliJ에서 `SmartPlannerApplication`을 열고 main 왼쪽의 초록색 세모 버튼 | 8080 |
+| 스프링 서버 | 요청을 받아서 답을 만든다 (Spring Boot) | `src/` | IntelliJ에서 `PentaskApplication`을 열고 main 왼쪽의 초록색 세모 버튼 | 8080 |
 
 5173, 8080 같은 번호는 포트라고 부릅니다. 컴퓨터 한 대에서 프로그램 여러 개가 동시에 손님을 받으려면 문이 따로 있어야 하는데, 그 문에 붙은 번호입니다. `localhost`는 "지금 이 컴퓨터"라는 뜻이라서 `localhost:5173`은 "내 컴퓨터의 5173번 문"이 됩니다.
 
@@ -111,7 +111,7 @@
 
 ## 1. 버튼을 누른다
 
-[`frontend/src/App.tsx` 32~34줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L32-L34)
+[`frontend/src/App.tsx` 32~34줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L32-L34)
 
 ```tsx
 <button type="button" onClick={askServer}>
@@ -123,7 +123,7 @@
 
 ## 2. 화면 코드가 서버에 요청을 보낸다
 
-[`frontend/src/App.tsx` 12줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L12)
+[`frontend/src/App.tsx` 12줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L12)
 
 ```tsx
 const response = await fetch('/api/hello')
@@ -139,7 +139,7 @@ const response = await fetch('/api/hello')
 
 ## 3. 프록시가 요청을 스프링 서버로 넘긴다
 
-[`frontend/vite.config.ts` 7~12줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/vite.config.ts#L7-L12)
+[`frontend/vite.config.ts` 7~12줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/vite.config.ts#L7-L12)
 
 ```ts
 server: {
@@ -157,7 +157,7 @@ server: {
 
 ## 4. 컨트롤러가 요청을 받는다
 
-[`src/main/java/com/planner/HelloController.java` 9~17줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/src/main/java/com/planner/HelloController.java#L9-L17) (설명 주석은 빼고 옮겼습니다)
+[`src/main/java/com/planner/HelloController.java` 9~17줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/src/main/java/com/planner/HelloController.java#L9-L17) (설명 주석은 빼고 옮겼습니다)
 
 ```java
 @RestController
@@ -165,7 +165,7 @@ public class HelloController {
 
     @GetMapping("/api/hello")
     public Map<String, String> hello() {
-        return Map.of("message", "안녕하세요, 스마트 플래너 서버입니다");
+        return Map.of("message", "안녕하세요, 펜타스크 서버입니다");
     }
 
 }
@@ -183,7 +183,7 @@ public class HelloController {
 메서드가 돌려준 Map을 스프링이 아래 글자로 바꿔서 보냅니다. 이 변환은 스프링이 알아서 해 주기 때문에 우리가 쓴 코드는 없습니다.
 
 ```json
-{"message":"안녕하세요, 스마트 플래너 서버입니다"}
+{"message":"안녕하세요, 펜타스크 서버입니다"}
 ```
 
 이 모양을 JSON이라고 합니다. 중괄호 안에 `"이름표":"값"`을 적는 약속이고, 화면과 서버가 데이터를 주고받을 때 거의 항상 이 모양을 씁니다. 스프링 서버를 켠 상태에서 브라우저 주소창에 `http://localhost:8080/api/hello`를 직접 치면 이 글자를 그대로 볼 수 있습니다.
@@ -192,7 +192,7 @@ public class HelloController {
 
 ## 6. 화면의 글자가 바뀐다
 
-[`frontend/src/App.tsx` 21~22줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L21-L22)
+[`frontend/src/App.tsx` 21~22줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L21-L22)
 
 ```tsx
 const data = await response.json()
@@ -200,7 +200,7 @@ setMessage(data.message)
 ```
 
 - 21줄 `response.json()`은 글자로 온 답을 다시 이름표와 값 묶음으로 풀어서 data에 담습니다.
-- 22줄 `data.message`는 그 묶음에서 이름표가 message인 값, 그러니까 "안녕하세요, 스마트 플래너 서버입니다"를 꺼냅니다.
+- 22줄 `data.message`는 그 묶음에서 이름표가 message인 값, 그러니까 "안녕하세요, 펜타스크 서버입니다"를 꺼냅니다.
 - 22줄 `setMessage(...)`는 꺼낸 글자를 message 칸에 넣습니다.
 
 message 칸은 같은 파일 6줄에서 만들었습니다.
@@ -225,18 +225,18 @@ const [message, setMessage] = useState('아직 서버에 물어보지 않았습�
 |---|---|---|
 | 화면을 처음 열었을 때 | 아직 서버에 물어보지 않았습니다. | 6줄 |
 | 버튼을 누르고 답을 기다리는 동안 | 그대로 | 12줄에서 기다리는 중 |
-| 답이 도착한 뒤 | 안녕하세요, 스마트 플래너 서버입니다 | 21줄, 22줄 |
+| 답이 도착한 뒤 | 안녕하세요, 펜타스크 서버입니다 | 21줄, 22줄 |
 
 ## 잘 안 될 때
 
 화면에 뜨는 문장을 보면 어디가 문제인지 알 수 있습니다.
 
-"서버가 정상 답을 주지 않았습니다. (상태 코드 502)"가 뜨면 스프링 서버(8080)가 꺼져 있는 것입니다. 화면 서버는 요청을 받았는데 넘겨줄 곳이 없어서 502라는 번호로 전달 실패를 알려 준 것입니다. 이 문장은 [`App.tsx` 15~18줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L15-L18)에서 만듭니다. `response.ok`는 답이 정상일 때만 참이고, 앞에 붙은 `!`는 "아니면"이라는 뜻입니다. IntelliJ에서 서버를 켜고 버튼을 다시 누르면 됩니다.
+"서버가 정상 답을 주지 않았습니다. (상태 코드 502)"가 뜨면 스프링 서버(8080)가 꺼져 있는 것입니다. 화면 서버는 요청을 받았는데 넘겨줄 곳이 없어서 502라는 번호로 전달 실패를 알려 준 것입니다. 이 문장은 [`App.tsx` 15~18줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L15-L18)에서 만듭니다. `response.ok`는 답이 정상일 때만 참이고, 앞에 붙은 `!`는 "아니면"이라는 뜻입니다. IntelliJ에서 서버를 켜고 버튼을 다시 누르면 됩니다.
 
-"서버에 연결하지 못했습니다."가 뜨면 요청이 화면 서버에도 닿지 못한 것입니다. `npm run dev`를 돌리던 터미널을 닫았을 때 이렇게 됩니다. 이 문장은 [`App.tsx` 23~26줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L23-L26)의 `catch` 부분에서 만듭니다. `try { } catch { }`는 "일단 해 보고, 도중에 실패하면 catch 안으로 와라"는 구조입니다.
+"서버에 연결하지 못했습니다."가 뜨면 요청이 화면 서버에도 닿지 못한 것입니다. `npm run dev`를 돌리던 터미널을 닫았을 때 이렇게 됩니다. 이 문장은 [`App.tsx` 23~26줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L23-L26)의 `catch` 부분에서 만듭니다. `try { } catch { }`는 "일단 해 보고, 도중에 실패하면 catch 안으로 와라"는 구조입니다.
 
 ## 확인해 보기
 
-주소는 세 파일에 한 번씩 나옵니다. [`App.tsx` 12줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L12)의 `/api/hello`, [`vite.config.ts` 10줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/vite.config.ts#L10)의 `/api`, [`HelloController.java` 13줄](https://github.com/strawberrysusu/smart-planner/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/src/main/java/com/planner/HelloController.java#L13)의 `/api/hello`입니다. 화면 쪽 주소와 컨트롤러 쪽 주소의 글자가 한 자라도 다르면 연결이 끊깁니다. 새 기능을 만들 때도 이 두 군데를 맞추는 일이 반복되고, 프록시 설정은 주소가 `/api`로 시작하기만 하면 다시 손댈 일이 없습니다.
+주소는 세 파일에 한 번씩 나옵니다. [`App.tsx` 12줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/src/App.tsx#L12)의 `/api/hello`, [`vite.config.ts` 10줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/frontend/vite.config.ts#L10)의 `/api`, [`HelloController.java` 13줄](https://github.com/strawberrysusu/pentask/blob/fd706e56068f7391e72d20bf5611c86dc259e7fd/src/main/java/com/planner/HelloController.java#L13)의 `/api/hello`입니다. 화면 쪽 주소와 컨트롤러 쪽 주소의 글자가 한 자라도 다르면 연결이 끊깁니다. 새 기능을 만들 때도 이 두 군데를 맞추는 일이 반복되고, 프록시 설정은 주소가 `/api`로 시작하기만 하면 다시 손댈 일이 없습니다.
 
 </details>

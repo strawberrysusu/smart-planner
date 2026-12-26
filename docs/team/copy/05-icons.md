@@ -65,8 +65,8 @@
 [GoalsPage.tsx]: ../../../frontend/src/GoalsPage.tsx
 [InterviewPage.tsx]: ../../../frontend/src/InterviewPage.tsx
 [LabelSettings.tsx]: ../../../frontend/src/LabelSettings.tsx
-[MenuPage.tsx]: https://github.com/strawberrysusu/smart-planner/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx
-[MonthNav.tsx]: https://github.com/strawberrysusu/smart-planner/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/MonthNav.tsx
+[MenuPage.tsx]: https://github.com/strawberrysusu/pentask/blob/4041200ba750ead60907851ef8deb9d75a284114/frontend/src/MenuPage.tsx
+[MonthNav.tsx]: https://github.com/strawberrysusu/pentask/blob/0e5e334b6517eaaacf4a6c8cf1729e7e2ff7d9cf/frontend/src/MonthNav.tsx
 [NotificationBell.tsx]: ../../../frontend/src/NotificationBell.tsx
 [SettingsPage.tsx]: ../../../frontend/src/SettingsPage.tsx
 [SidebarContent.tsx]: ../../../frontend/src/ui/components/SidebarContent.tsx

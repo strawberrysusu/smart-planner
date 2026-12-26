@@ -86,7 +86,7 @@ export function parsePlannerRoute(input: string, today = todayKey()): PlannerRou
   const fallback = defaultPlannerRoute(today)
   let url: URL
   try {
-    url = new URL(input, 'http://smart-planner.local')
+    url = new URL(input, 'http://pentask.local')
   } catch {
     return fallback
   }
