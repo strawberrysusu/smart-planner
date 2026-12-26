@@ -1,4 +1,3 @@
-import { tr } from './i18n'
 import { selectedLanguage } from './settingsPreferences.ts'
 
 type GoogleIdentity = {
@@ -40,7 +39,7 @@ export function loadGoogleIdentity(): Promise<GoogleIdentity> {
       if (sdk) resolve(sdk)
       else {
         script.remove()
-        reject(new Error(tr(loadError)))
+        reject(new Error(loadError))
       }
     }
     const timer = setTimeout(() => finish(), 12_000)

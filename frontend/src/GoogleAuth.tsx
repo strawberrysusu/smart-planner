@@ -159,13 +159,13 @@ export default function GoogleAuth(props: Props) {
       const nonce = result.data?.nonce
       if (!result.ok || typeof nonce !== 'string' || !nonce.trim() || Date.now() >= deadline) {
         return fail(expectedId === null && (result.status === 0 || result.status >= 500)
-          ? tr(googleUnavailable) : result.message || tr('인증을 준비하지 못했어요. 다시 시도해 주세요.'))
+          ? googleUnavailable : result.serverText || result.message || '인증을 준비하지 못했어요. 다시 시도해 주세요.')
       }
       const fit = renderGooglePopup(sdk, host.current, clientId, nonce, credential => accept(credential, nonce, deadline))
       if (props.purpose === 'login') setPrepared({ seq, deadline, fit })
       setStage('ready')
     } catch (err) {
-      fail(err instanceof Error ? err.message : tr('Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.'))
+      fail(err instanceof Error ? err.message : 'Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.')
     }
   }, [clientId, expectedId, props.purpose])
 
@@ -193,7 +193,7 @@ export default function GoogleAuth(props: Props) {
       if (!current()) return
       try { fit() } catch {
         generation.current++
-        setError(tr('Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.'))
+        setError('Google 버튼을 준비하지 못했어요. 다시 시도해 주세요.')
         setStage('error')
       }
     }
@@ -206,7 +206,7 @@ export default function GoogleAuth(props: Props) {
     const renderCheck = setTimeout(() => {
       if (!current() || host.current?.childElementCount) return
       generation.current++
-      setError(tr('Google 버튼이 표시되지 않아요. 브라우저 차단 설정을 확인하거나 이메일로 로그인해 주세요.'))
+      setError('Google 버튼이 표시되지 않아요. 브라우저 차단 설정을 확인하거나 이메일로 로그인해 주세요.')
       setStage('error')
     }, 10_000)
     document.addEventListener('visibilitychange', refreshExpired)
@@ -387,7 +387,7 @@ export default function GoogleAuth(props: Props) {
             <input type="password" ref={password} autoComplete="current-password" required disabled={sending}
               style={{ minWidth: 0, fontSize: '1rem' }} aria-invalid={!!error && error !== tr(invalidEmail)} aria-describedby={describedBy} />
           </label>
-          {error && <p id="google-confirm-error" className="error" role="alert">{error}</p>}
+          {error && <p id="google-confirm-error" className="error" role="alert">{trServer(error)}</p>}
           {sending && <p role="status">{tr('비밀번호를 확인하고 있어요.')}</p>}
           <button type="submit" className="btn-primary" disabled={sending}>{link ? tr('Google 연결 완료') : tr('연결하고 로그인')}</button>
           <button type="button" className="btn-secondary" disabled={sending} onClick={() => endConfirmation()}>{tr('취소')}</button>
@@ -412,7 +412,7 @@ export default function GoogleAuth(props: Props) {
         {stage === 'sending' && <span role="status">{tr('Google 계정을 확인하고 있어요.')}</span>}
         {canRetry && <button type="button" className="btn-secondary" onClick={start}>{tr('다시 시도')}</button>}
       </GoogleLoginSlot>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <p className="error" role="alert">{trServer(error)}</p>}
       <GoogleLoginHelp refresh={stage === 'ready' ? start : undefined} />
     </section>
   }
@@ -421,7 +421,7 @@ export default function GoogleAuth(props: Props) {
       <h2>{tr('Google 계정 연결')}</h2>
       <div className="google-button-host" ref={host} />
       {stage !== 'linked' && stage !== 'conflict' && <p className="sub small">{tr('연결할 본인 Google 계정을 선택하세요. 이메일이 다르면 기존 펜타스크 비밀번호로 확인해요. 연결해도 비밀번호는 바뀌지 않아요.')}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <p className="error" role="alert">{trServer(error)}</p>}
       {stage === 'linked' ? <p role="status">{tr('Google 계정이 연결되어 있어요.')}</p> : <>
         {stage === 'preparing' && <p role="status">{tr('Google 버튼을 준비하고 있어요.')}</p>}
         {stage === 'sending' && <p role="status">{tr('Google 계정을 확인하고 있어요.')}</p>}
